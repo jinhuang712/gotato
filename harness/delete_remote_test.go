@@ -173,6 +173,7 @@ func dependOn(t *testing.T, node *clusterNode, parent string) *dependents {
 }
 
 func (d *dependents) schedules(t *testing.T) map[string]scheduleEntry {
+	t.Helper()
 	items, err := d.node.h.orch.sched.book.read()
 	if err != nil {
 		t.Fatal(err)
@@ -236,6 +237,7 @@ func (d *dependents) deletedWith(t *testing.T, parent string) {
 // with cause.
 func cannotTell(cause error) func(*testing.T, *deleteCluster) {
 	return func(t *testing.T, c *deleteCluster) {
+		t.Helper()
 		c.claims(t)
 		c.liveness.down.Store(&cause)
 		defer c.liveness.down.Store(nil)
@@ -260,6 +262,7 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 	t.Parallel()
 	for name, refused := range map[string]func(*testing.T, *deleteCluster){
 		"it may not forward": func(t *testing.T, c *deleteCluster) {
+			t.Helper()
 			c.writer.runs(t, c.parent)
 			c.notWriter(t, <-c.deletes(t))
 			if !c.writer.h.isRunning(c.parent) {
@@ -284,6 +287,7 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 			}
 		},
 		"the writer claims it while the delete waits": func(t *testing.T, c *deleteCluster) {
+			t.Helper()
 			unlock := sync.OnceFunc(c.other.h.sessionLife.lock(c.parent))
 			defer unlock()
 			answers := c.deletes(t)

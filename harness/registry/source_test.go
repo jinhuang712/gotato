@@ -94,7 +94,7 @@ func TestRegistryWithCustomSourceAndBaseInstruction(t *testing.T) {
 		t.Fatalf("second Pin: %v", err)
 	}
 	if snap2 == snap1 || snap2.Hash == snap1.Hash {
-		t.Fatalf("updated source did not build a new Snapshot")
+		t.Fatal("updated source did not build a new Snapshot")
 	}
 	if reg.Held("s1") != snap1 {
 		t.Error("s1's active pin was mutated by s2's rebuild")

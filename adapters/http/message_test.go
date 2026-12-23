@@ -55,7 +55,7 @@ func TestMessageIsQueuedForTheRunInFlight(t *testing.T) {
 	}
 
 	// The message Events are in the stored Events the endpoint serves.
-	req, _ := http.NewRequest(http.MethodGet, a.server.URL+"/v1/sessions/"+id+"/events?kind=message_queued", nil)
+	req, _ := http.NewRequest(http.MethodGet, a.server.URL+"/v1/sessions/"+id+"/events?kind=message_queued", http.NoBody)
 	events, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)

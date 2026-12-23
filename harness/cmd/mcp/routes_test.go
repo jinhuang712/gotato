@@ -325,7 +325,7 @@ func TestACheckTellsTheClientsOnceOfWhatItFound(t *testing.T) {
 			for i, want := range []int32{1, 0} {
 				told.Store(0)
 				rec := httptest.NewRecorder()
-				mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, strings.ReplaceAll(contract.RouteCheckMCPServer, "{id}", "fix"), nil))
+				mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, strings.ReplaceAll(contract.RouteCheckMCPServer, "{id}", "fix"), http.NoBody))
 				if says := `"state":"` + string(tc.state) + `"`; rec.Code != tc.status || tc.state != "" && !strings.Contains(rec.Body.String(), says) {
 					t.Fatalf("check %d = %d %s, want %d with %s", i+1, rec.Code, rec.Body, tc.status, says)
 				}

@@ -59,7 +59,7 @@ func TestPinRebuildsWhenAFileChanges(t *testing.T) {
 		t.Fatal("a new skill kept the snapshot")
 	}
 	if _, ok := added.Skill("new"); !ok {
-		t.Errorf("the new snapshot lacks the new skill")
+		t.Error("the new snapshot lacks the new skill")
 	}
 
 	if err := os.Remove(rule); err != nil {
@@ -104,7 +104,7 @@ func TestPinFromSeveralGoroutines(t *testing.T) {
 	wg.Wait()
 	for i := range workers {
 		if r.Pinned(models.SessionID(string(rune('a'+i)))) != nil {
-			t.Errorf("a released Session is still pinned")
+			t.Error("a released Session is still pinned")
 		}
 	}
 }

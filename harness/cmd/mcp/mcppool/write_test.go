@@ -149,7 +149,7 @@ func TestAToolToggleOnlyAffectsNewRuns(t *testing.T) {
 		t.Fatalf("Change = %+v, %v; want echo on and the server's line counted", changed, err)
 	}
 	if _, kept := readWritten(t, filepath.Join(dir, contract.MCPFile)).Servers["a"]["disabledTools"]; kept {
-		t.Errorf("the file keeps an empty disabledTools")
+		t.Error("the file keeps an empty disabledTools")
 	}
 	last, releaseLast := p.Pin()
 	defer releaseLast()

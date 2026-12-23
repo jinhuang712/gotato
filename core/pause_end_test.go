@@ -20,6 +20,7 @@ func TestAPausedRunIsEnded(t *testing.T) {
 		"abort":  {func(_ *testing.T, s *Session, _ context.CancelFunc) { s.Abort() }, RunStatusCanceled},
 		"cancel": {func(_ *testing.T, _ *Session, cancel context.CancelFunc) { cancel() }, RunStatusCanceled},
 		"close": {func(t *testing.T, s *Session, _ context.CancelFunc) {
+			t.Helper()
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			if err := s.Close(ctx); err != nil {

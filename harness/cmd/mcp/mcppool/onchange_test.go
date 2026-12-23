@@ -245,6 +245,7 @@ func TestNobodyIsToldOfAServerThatLeft(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "no-such-server")
 	leave := map[string]func(t *testing.T, p *Pool){
 		"retired": func(t *testing.T, p *Pool) {
+			t.Helper()
 			if err := p.Remove("fix"); err != nil {
 				t.Fatal(err)
 			}

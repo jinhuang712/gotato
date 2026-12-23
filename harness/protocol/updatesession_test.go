@@ -41,7 +41,7 @@ func TestUpdateSessionSpec(t *testing.T) {
 		t.Errorf("spec = %s %s, want %s read", spec.ID, spec.Effect, contract.ToolUpdateSession)
 	}
 	if spec.Description == "" || len(spec.InputSchema) == 0 {
-		t.Errorf("spec has no description or schema")
+		t.Error("spec has no description or schema")
 	}
 }
 

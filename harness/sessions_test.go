@@ -175,7 +175,7 @@ func TestGetSessionAndReadOnlyViewFacts(t *testing.T) {
 	}
 
 	// Oversized limit is clamped to listLimit.
-	q, err := parseListQuery(httptest.NewRequest(http.MethodGet, contract.RouteSessions+"?limit=999999", nil))
+	q, err := parseListQuery(httptest.NewRequest(http.MethodGet, contract.RouteSessions+"?limit=999999", http.NoBody))
 	if err != nil || q.Limit != listLimit {
 		t.Fatalf("clamped limit = %d (%v), want %d", q.Limit, err, listLimit)
 	}
@@ -365,7 +365,7 @@ func TestEventsNoticeSessions(t *testing.T) {
 	defer release()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+contract.RouteEvents, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+contract.RouteEvents, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package compaction_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -80,7 +81,7 @@ func TestTheRecapRequestIsTheNextCallsContextAndOneAskAfterIt(t *testing.T) {
 	prefix.Sampling.MaxTokens = next.Sampling.MaxTokens
 	want, _ := json.Marshal(next)
 	got, _ := json.Marshal(prefix)
-	if string(want) != string(got) {
+	if !bytes.Equal(want, got) {
 		t.Fatalf("the prefix differs from the next call's Context:\n got %s\nwant %s", got, want)
 	}
 	if sent.Sampling.MaxTokens != 8192 || compaction.DefaultRecapMaxTokens != 8192 {
@@ -179,7 +180,7 @@ func TestEachFailureRuleLeavesTheSegmentWithoutARecap(t *testing.T) {
 				t.Errorf("the Segment has a Recap: %+v", result.Compaction)
 			}
 			if !strings.Contains(dump(segment.Messages), "3 of 412 failed.") || len(segment.ToolCalls) == 0 {
-				t.Errorf("the Segment lost its conversation or its tool call lines")
+				t.Error("the Segment lost its conversation or its tool call lines")
 			}
 			if u := result.Compaction.RecapUsage; u == nil || u.InputTokens != 900 {
 				t.Errorf("RecapUsage = %+v, the model call was made and spent tokens", u)

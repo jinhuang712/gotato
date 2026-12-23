@@ -1,6 +1,7 @@
 package host_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -62,7 +63,7 @@ func TestInstanceEventsKeepTheirKindsAndJSON(t *testing.T) {
 				t.Fatalf("the core read %#v, want an UnknownEvent of kind %s", back, tc.kind)
 			}
 			again, err := core.MarshalEvent(back)
-			if err != nil || string(again) != string(data) {
+			if err != nil || !bytes.Equal(again, data) {
 				t.Fatalf("round trip = %s (%v), want %s", again, err, data)
 			}
 		})

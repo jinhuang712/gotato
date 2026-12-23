@@ -23,6 +23,7 @@ type follow struct {
 // newFollow opens s1, whose Run goes, with a follow-up of the person in its
 // queue. s2 is the conversation beside it.
 func newFollow(t *testing.T) (*follow, *conversation) {
+	t.Helper()
 	r := newRig(t)
 	r.daemon.held = make(chan Watcher, 8)
 	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})

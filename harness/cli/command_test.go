@@ -43,7 +43,7 @@ func TestRunJSONDiagnosticsIncludeConfigWarnings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, bytes.Replace(raw, []byte(`"endpoint"`), []byte(`"wrong_key":true,"endpoint"`), 1), 0600); err != nil {
+	if err := os.WriteFile(path, bytes.Replace(raw, []byte(`"endpoint"`), []byte(`"wrong_key":true,"endpoint"`), 1), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, notes bytes.Buffer

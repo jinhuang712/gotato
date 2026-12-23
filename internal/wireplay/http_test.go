@@ -79,6 +79,7 @@ func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n"))
 		}},
 		{"anthropic messages", wire.AnthropicMessages{}, func(t *testing.T, w http.ResponseWriter) {
+			t.Helper()
 			writeSSE(t, w, `{"type":"message_start","message":{"usage":{"input_tokens":1}}}`)
 			writeSSE(t, w, `{"type":"message_stop"}`)
 		}},
@@ -98,6 +99,7 @@ func TestEveryAPIReportsRetriesAsEvents(t *testing.T) {
 			http.Error(w, "secret provider detail", http.StatusServiceUnavailable)
 		}, "the provider answered 503"},
 		{"transport", func(t *testing.T, w http.ResponseWriter) {
+			t.Helper()
 			conn, _, err := w.(http.Hijacker).Hijack()
 			if err != nil {
 				t.Errorf("hijack: %v", err)

@@ -130,7 +130,7 @@ func (r *rig) notices() <-chan string {
 	r.t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	r.t.Cleanup(cancel)
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+contract.RouteEvents, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+contract.RouteEvents, http.NoBody)
 	if err != nil {
 		r.t.Fatal(err)
 	}

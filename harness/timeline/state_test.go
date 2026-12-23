@@ -14,6 +14,7 @@ import (
 )
 
 func updateRun(t *testing.T, q *seq, update contract.SessionUpdate, status core.RunStatus) []core.Event {
+	t.Helper()
 	c := call(t, models.ToolCallID("u-"+string(q.run)), contract.ToolUpdateSession, update)
 	events := []core.Event{
 		core.RunStarted{Header: q.stored()},

@@ -203,6 +203,7 @@ var all = []string{"+admission", "+pin", "+servers", "-servers", "-pin", "-admis
 
 var rollbackStages = []rollbackStage{
 	{"the scope lock fails", contract.Prompt{Text: "hi"}, func(t *testing.T, r *rollbackRig) func() {
+		t.Helper()
 		locks := filepath.Join(r.dataDir, scopeLockDir)
 		if err := errors.Join(os.RemoveAll(locks), os.WriteFile(locks, nil, scopeLockFileMode)); err != nil {
 			t.Fatal(err)
@@ -229,6 +230,7 @@ var rollbackStages = []rollbackStage{
 		return nil
 	}, "is not offered", all},
 	{"remember is turned off meanwhile", contract.Prompt{Text: contract.RememberCommand}, func(t *testing.T, r *rollbackRig) func() {
+		t.Helper()
 		r.during = func() {
 			off := false
 			if _, err := r.flags.Set(contract.SetExperimental{Remember: &off}); err != nil {
@@ -251,6 +253,7 @@ var rollbackStages = []rollbackStage{
 	}, "panicked: a bug in Pin", []string{"+admission", "-admission"}},
 	{"the notices fail", contract.Prompt{Text: "hi", Before: "nobody"}, func(*testing.T, *rollbackRig) func() { return nil }, "nobody", all},
 	{"the Runner refuses", contract.Prompt{Text: "hi"}, func(t *testing.T, r *rollbackRig) func() {
+		t.Helper()
 		other := r.create(t.TempDir()).ID
 		if err := r.h.startRun(t.Context(), other, contract.Prompt{Text: "work"}); err != nil {
 			t.Fatal(err)

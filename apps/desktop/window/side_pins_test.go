@@ -335,7 +335,7 @@ func TestShrunkCardsGrowBackAfterAWhile(t *testing.T) {
 	a.convs.sessions.Set(a.convs.sessions.Peek()[:4])
 	settle(tt)
 	if a.side.fit.folds().others == foldOf(sizeFull) {
-		t.Errorf("the cards grew back at once")
+		t.Error("the cards grew back at once")
 	}
 	tt.Advance(fitSettle)
 	settle(tt)
@@ -352,10 +352,10 @@ func TestTheViewPanelTurnsShrinkToFitOnAndOff(t *testing.T) {
 	}
 	r.view("Shrink to fit")
 	if !loadPrefs(path).SideFit {
-		t.Errorf("the switch left shrink to fit off")
+		t.Error("the switch left shrink to fit off")
 	}
 	r.view("Shrink to fit")
 	if loadPrefs(path).SideFit {
-		t.Errorf("the switch left shrink to fit on")
+		t.Error("the switch left shrink to fit on")
 	}
 }

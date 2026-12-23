@@ -1,6 +1,7 @@
 package http_test
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -39,12 +40,12 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 					t.Fatalf("%s: header %s = %q, the run route sent %q", route, header, got, want.Header.Get(header))
 				}
 			}
-			if string(data) != string(wantBody) {
+			if !bytes.Equal(data, wantBody) {
 				t.Fatalf("%s body = %s, the run route sent %s", route, data, wantBody)
 			}
 		}
 		if want.Header.Get(httpapi.NotRunHeader) != "true" {
-			t.Fatalf("the refusal is not marked not run")
+			t.Fatal("the refusal is not marked not run")
 		}
 	}
 

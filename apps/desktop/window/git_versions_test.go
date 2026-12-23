@@ -13,7 +13,7 @@ import (
 func writeVersion(t *testing.T, root, name, text string) string {
 	t.Helper()
 	path := filepath.Join(root, name)
-	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return path
@@ -44,7 +44,7 @@ func TestGitVersions(t *testing.T) {
 	}
 
 	sub := filepath.Join(root, "workspace")
-	if err := os.Mkdir(sub, 0700); err != nil {
+	if err := os.Mkdir(sub, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	const name = "-file [1] with spaces"

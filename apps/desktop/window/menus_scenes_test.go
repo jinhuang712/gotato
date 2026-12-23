@@ -45,6 +45,7 @@ func sampledRig(t *testing.T) *rig {
 func menuScenes() []menuScene {
 	return []menuScene{
 		{"more", func(t *testing.T) *ui.Tester {
+			t.Helper()
 			r := sampledRig(t)
 			if err := r.tt.Click("More"); err != nil {
 				t.Fatal(err)

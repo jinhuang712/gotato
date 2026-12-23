@@ -127,7 +127,7 @@ func TestServeAnswersAndEndsWhenIdle(t *testing.T) {
 func TestAClientKeepsTheDaemon(t *testing.T) {
 	s := start(context.Background(), t)
 	ctx, cancel := context.WithCancel(t.Context())
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://daemon"+contract.RouteEvents, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://daemon"+contract.RouteEvents, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

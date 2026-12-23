@@ -1,6 +1,7 @@
 package host_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"slices"
@@ -70,7 +71,7 @@ func TestInspectMatchesTheNextRun(t *testing.T) {
 	sent, _ := model.LastRequest()
 	want, _ := json.Marshal(report.Request)
 	got, _ := json.Marshal(sent)
-	if string(got) != string(want) {
+	if !bytes.Equal(got, want) {
 		t.Fatalf("the Run sent a different request\n got: %s\nwant: %s", got, want)
 	}
 }

@@ -262,7 +262,7 @@ func TestChangedServerCountsAtTheNextRun(t *testing.T) {
 		t.Errorf("the Run in flight's echo = %q, want the old definition's", got)
 	}
 	if got := lines(t, oldLog, "exit"); got != 0 {
-		t.Fatalf("the old server exited while a Run held it")
+		t.Fatal("the old server exited while a Run held it")
 	}
 	release()
 	eventually(t, "the old server's exit", func() bool { return lines(t, oldLog, "exit") == 1 })

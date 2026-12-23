@@ -43,6 +43,7 @@ func (s *sendTestState) target() string {
 }
 
 func (s *sendTestState) handleModel(t *testing.T, ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
+	t.Helper()
 	user := lastUserText(req)
 	atResult := lastIsToolResult(req)
 	switch {

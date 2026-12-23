@@ -83,6 +83,7 @@ func TestStreamRestartsWhenInterruptedBeforeOutput(t *testing.T) {
 	}{
 		{"connection reset", func(t *testing.T, w http.ResponseWriter) { dropConnection(t, w, roleChunk) }},
 		{"clean close without [DONE]", func(_ *testing.T, w http.ResponseWriter) {
+			t.Helper()
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = w.Write([]byte(roleChunk))
 		}},

@@ -631,7 +631,7 @@ func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 		t.Fatalf("fork with no_subagents = %d", code)
 	}
 	if !forked.NoSubagents {
-		t.Fatalf("forked.NoSubagents = false, want true")
+		t.Fatal("forked.NoSubagents = false, want true")
 	}
 	if status, _ := r.prompt(forked.ID, contract.Prompt{Text: "fork-no-sub"}); status != http.StatusAccepted {
 		t.Fatalf("prompt forked = %d", status)

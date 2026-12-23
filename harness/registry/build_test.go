@@ -60,7 +60,7 @@ func TestClaudeFileIsTheFallback(t *testing.T) {
 		t.Errorf("rules = %+v, want AGENTS.md alone", snap.Rules)
 	}
 	if strings.Contains(rendered(snap), "claude rule") {
-		t.Errorf("instruction holds CLAUDE.md beside AGENTS.md")
+		t.Error("instruction holds CLAUDE.md beside AGENTS.md")
 	}
 }
 
@@ -104,10 +104,10 @@ func TestSkillsMergeSortAndSkip(t *testing.T) {
 		t.Errorf("instruction lacks the workspace review:\n%s", rendered(snap))
 	}
 	if _, ok := snap.Skill("silent"); ok {
-		t.Errorf("a skill with no description is listed")
+		t.Error("a skill with no description is listed")
 	}
 	if _, err := snap.SkillBody("missing"); err == nil {
-		t.Errorf("SkillBody(missing) gives no error")
+		t.Error("SkillBody(missing) gives no error")
 	}
 }
 

@@ -65,7 +65,7 @@ func TestModelsShowUnderTheirProvider(t *testing.T) {
 		t.Errorf("DeepSeek's models are not under Anthropic's: %q", r.tt.Texts())
 	}
 	if _, ok := r.tt.AccessNamed("$2 in, $10 out, per million tokens"); !ok {
-		t.Errorf("the cost of Sonnet 5.5 does not name its rates")
+		t.Error("the cost of Sonnet 5.5 does not name its rates")
 	}
 }
 
@@ -91,7 +91,7 @@ func TestAddingAKeyCallsTheDaemonAndClearsTheField(t *testing.T) {
 	r.tt.Type("sk-made-up-42")
 	r.tt.Frame()
 	if r.shows("sk-made-up-42") {
-		t.Errorf("the key is drawn as it is typed")
+		t.Error("the key is drawn as it is typed")
 	}
 	r.click("Add", func() bool {
 		var n int
@@ -104,7 +104,7 @@ func TestAddingAKeyCallsTheDaemonAndClearsTheField(t *testing.T) {
 		}
 	})
 	if r.app.models.keyDraft.Peek() != "" || r.app.models.keyOpen.Peek() != "" {
-		t.Errorf("the field still holds the key")
+		t.Error("the field still holds the key")
 	}
 }
 
@@ -129,7 +129,7 @@ func TestTheSwitchAndDefaultCallTheDaemon(t *testing.T) {
 	r, d := newModelsRig(t)
 	toggle, ok := r.tt.AccessByRole(ui.RoleSwitch, "Offer Opus 5.5")
 	if !ok {
-		t.Fatalf("no switch for Opus 5.5")
+		t.Fatal("no switch for Opus 5.5")
 	}
 	r.tt.ClickAt(ui.Point{X: toggle.Bounds.X + toggle.Bounds.W/2, Y: toggle.Bounds.Y + toggle.Bounds.H/2})
 	r.until("the switch", func() bool {
@@ -215,7 +215,7 @@ func TestASizeIsTypedInItsRow(t *testing.T) {
 	r.tt.Frame()
 	r.until("the sizes are asked for again", func() bool { return len(r.asks()) > asks })
 	if r.app.prefs.Peek().SuggestSize {
-		t.Errorf("the menu left suggestions on")
+		t.Error("the menu left suggestions on")
 	}
 }
 

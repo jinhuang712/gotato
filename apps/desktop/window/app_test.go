@@ -58,7 +58,7 @@ func TestShiftEnterBreaksTheLine(t *testing.T) {
 		t.Errorf("the composer holds %q", r.app.draft.Peek())
 	}
 	if n := r.daemon.count(func() int { return len(r.daemon.created) }); n != 0 {
-		t.Errorf("a line break sent a message")
+		t.Error("a line break sent a message")
 	}
 }
 

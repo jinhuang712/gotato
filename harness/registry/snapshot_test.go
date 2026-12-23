@@ -24,7 +24,7 @@ func TestARunReadsTheSkillItPinned(t *testing.T) {
 		t.Errorf("new snapshot body = %q, want the new body", body)
 	}
 	if r.Pinned("s1") != old || r.Pinned("s2") != fresh {
-		t.Errorf("Pinned does not give each Session its own snapshot")
+		t.Error("Pinned does not give each Session its own snapshot")
 	}
 }
 
@@ -50,7 +50,7 @@ func TestReadersFollowPinsAndReleases(t *testing.T) {
 	}
 	releaseTwo()
 	if r.Pinned("s2") != again || again.Readers() != 1 {
-		t.Errorf("the replaced pin's release dropped the new one")
+		t.Error("the replaced pin's release dropped the new one")
 	}
 	releaseAgain()
 	if again.Readers() != 0 || r.Pinned("s2") != nil {

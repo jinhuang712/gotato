@@ -316,6 +316,7 @@ func TestANoticeBetweenRunsOutlivesItsInstance(t *testing.T) {
 	stores := map[string]func(t *testing.T) store.Store{
 		"memory": func(*testing.T) store.Store { return memStore() },
 		"file": func(t *testing.T) store.Store {
+			t.Helper()
 			st, err := store.NewFileStore(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
@@ -499,6 +500,7 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 		act func(ctx context.Context, t *testing.T, r *host.Runner, id string)
 	}{
 		{"a step of a Run", core.EventKindReplyStarted, func(ctx context.Context, t *testing.T, r *host.Runner, id string) {
+			t.Helper()
 			if _, err := r.Run(ctx, host.RunRequest{SessionID: id, Prompt: "first"}); err == nil {
 				t.Fatal("the Run did not see the fault")
 			}

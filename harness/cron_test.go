@@ -64,7 +64,7 @@ func TestParseCronErrors(t *testing.T) {
 		t.Fatalf("parseCron impossible date: %v", err)
 	}
 	if _, ok := impossible.nextAfter(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)); ok {
-		t.Fatalf("Feb 31 matched a date")
+		t.Fatal("Feb 31 matched a date")
 	}
 }
 

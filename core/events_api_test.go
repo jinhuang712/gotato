@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"runtime"
@@ -270,7 +271,7 @@ func TestAnEventOfAnotherPackageRoundTrips(t *testing.T) {
 		t.Fatalf("an UnknownEvent has class %q: its JSON does not say", unknown.Class())
 	}
 	again, err := core.MarshalEvent(back)
-	if err != nil || string(again) != string(data) {
+	if err != nil || !bytes.Equal(again, data) {
 		t.Fatalf("round trip = %s (%v), want %s", again, err, data)
 	}
 

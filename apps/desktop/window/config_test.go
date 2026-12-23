@@ -36,7 +36,7 @@ func TestCommandAndOpenWindowPreserveEachOthersChanges(t *testing.T) {
 func TestConfigRefusesToReplaceUnreadablePreferences(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "window.json")
 	const broken = "{"
-	if err := os.WriteFile(path, []byte(broken), 0600); err != nil {
+	if err := os.WriteFile(path, []byte(broken), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := Configure(path, map[string]string{"theme": "dark"}); err == nil {

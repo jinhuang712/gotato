@@ -33,6 +33,7 @@ func TestWriteFileAtomicWritesWhereALinkLeads(t *testing.T) {
 		"absolute": func(t *testing.T, path, kept string) { link(t, kept, path) },
 		"relative": func(t *testing.T, path, _ string) { link(t, filepath.Join("..", "kept", "file"), path) },
 		"through another": func(t *testing.T, path, kept string) {
+			t.Helper()
 			link(t, kept, path+".between")
 			link(t, path+".between", path)
 		},

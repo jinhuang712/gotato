@@ -1,6 +1,7 @@
 package wireplay
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -256,7 +257,7 @@ func TestFakeStreamCutAfterTextAndInArgumentsIsRetriedAndSucceeds(t *testing.T) 
 					t.Fatalf("model_retried Events = %d: %v", got, recorder.Kinds())
 				}
 				requests := fake.Requests()
-				if requests[0].Outcome != "cut" || string(requests[0].Body) != string(requests[1].Body) {
+				if requests[0].Outcome != "cut" || !bytes.Equal(requests[0].Body, requests[1].Body) {
 					t.Fatalf("the cut request was not sent again unchanged: %v / %v", requests[0].Outcome, requests[1].Outcome)
 				}
 			})

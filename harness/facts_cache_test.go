@@ -194,6 +194,7 @@ func TestFactsCachePruneIsCalledOffByANewRun(t *testing.T) {
 	t.Parallel()
 	for what, mark := range map[string]func(t *testing.T, h *Harness){
 		"a Run is reserved": func(t *testing.T, h *Harness) {
+			t.Helper()
 			if err := h.reserve("s"); err != nil {
 				t.Fatal(err)
 			}

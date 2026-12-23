@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strings"
@@ -208,7 +209,7 @@ func TestRunIDNeverReachesTheModel(t *testing.T) {
 
 	got, _ := json.Marshal(ForModel(with))
 	want, _ := json.Marshal(ForModel(without))
-	if string(got) != string(want) || strings.Contains(string(got), "run-secret") {
+	if !bytes.Equal(got, want) || strings.Contains(string(got), "run-secret") {
 		t.Fatalf("ForModel kept the RunID:\n%s\nwant\n%s", got, want)
 	}
 
@@ -226,7 +227,7 @@ func TestRunIDNeverReachesTheModel(t *testing.T) {
 	}
 	requestA, _ := json.Marshal(a.requests[0])
 	requestB, _ := json.Marshal(b.requests[0])
-	if string(requestA) != string(requestB) || strings.Contains(string(requestA), "run-secret") {
+	if !bytes.Equal(requestA, requestB) || strings.Contains(string(requestA), "run-secret") {
 		t.Fatalf("a RunID changed the request:\n%s\n%s", requestA, requestB)
 	}
 }

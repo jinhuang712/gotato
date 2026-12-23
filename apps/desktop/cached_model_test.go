@@ -32,6 +32,7 @@ type cachedModel struct {
 }
 
 func newCachedModel(t *testing.T) *cachedModel {
+	t.Helper()
 	m := &cachedModel{}
 	m.FuncModel = testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
 		usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: m.uses(t, request), Model: pricedModel}
@@ -47,6 +48,7 @@ func (*cachedModel) Config() models.ModelConfig {
 
 // uses is what a request uses, in tokens of four bytes.
 func (m *cachedModel) uses(t *testing.T, request models.ModelRequest) models.Usage {
+	t.Helper()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	// The outputs differ from each other and from every other figure of the ledger.
@@ -104,6 +106,7 @@ func (m *cachedModel) total() models.Usage {
 // noteReply reads the note when the person asks for it, writes a Recap when
 // asked for one, and else answers with the number of messages it was sent.
 func noteReply(t *testing.T, request models.ModelRequest) testkit.Script {
+	t.Helper()
 	last := request.Messages[len(request.Messages)-1]
 	switch text := models.TextOf(last); {
 	case strings.HasPrefix(text, recapAsk):

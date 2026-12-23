@@ -258,7 +258,7 @@ func TestMidstreamOverflow(t *testing.T) {
 			t.Errorf("%s: %d %s", api.name, r.status, r.body)
 		}
 		if !strings.Contains(r.body, "fake") && !strings.Contains(r.body, "f") {
-			t.Errorf("no text before the overflow")
+			t.Error("no text before the overflow")
 		}
 		if !strings.Contains(failed.body, "response.failed") || !strings.Contains(failed.body, "context_length_exceeded") {
 			t.Errorf("failed variant: %s", failed.body)

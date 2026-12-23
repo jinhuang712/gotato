@@ -33,6 +33,7 @@ var streamCut = ui.Rect{W: rigWidth, H: rigHeight / 2}
 
 // foldOpensScene opens the work of an ended Run with a click on Worked.
 func foldOpensScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	r.alone()
 	r.tt.Resize(rigWidth, tallHeight)
@@ -53,6 +54,7 @@ func foldOpensScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // workFoldsScene folds the work away as the model starts its reply.
 func workFoldsScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	r.alone()
 	rest := r.sampleUntil(lastToolResult)
@@ -69,6 +71,7 @@ func workFoldsScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // replyStreamsScene shows the reply as its pieces arrive.
 func replyStreamsScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	r.alone()
 	r.tt.Resize(rigWidth, tallHeight)
@@ -94,6 +97,7 @@ func replyStreamsScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // cardArrivesScene brings the progress card over the composer as the first
 // call starts, while the message stands at the top.
 func cardArrivesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	r.alone()
 	rest := r.sampleUntil(func(e core.Event) bool {
@@ -113,6 +117,7 @@ func cardArrivesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // briefRollScene rolls the one line of brief work to the next call.
 func briefRollScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newBriefRun(t, committedCall("c2"), ui.TesterOptions{})
 	ring := workRing(t, r.tt)
 	cut := ui.Rect{X: float32(ring.Min.X / snapScale), Y: float32(ring.Min.Y / snapScale), W: float32(ring.Dx() / snapScale), H: float32(ring.Dy() / snapScale)}
@@ -146,6 +151,7 @@ func sidebarScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // composerMovesScene sends the first message of a new conversation, which
 // carries the composer to the foot.
 func composerMovesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	return r.tt, ui.Rect{}, func(func(int)) {
 		r.say("hello", 0)
@@ -175,6 +181,7 @@ func buttonScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // effortsScene opens the effort menu and picks an effort.
 func effortsScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	at, _ := r.tt.Find("High")
 	cut := ui.Rect{X: at.X - padControl*3, Y: at.Y - rigHeight/3, W: effortWidth + panelGap*4, H: rigHeight/3 + controlHeight*2}
@@ -192,6 +199,7 @@ func effortsScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // effortFadesScene picks a model with a long name, then one that takes no
 // effort.
 func effortFadesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	c := r.app.catalog.Peek()
 	c.Models = append(c.Models, contract.ModelInfo{ID: "model-c", Name: "A model with a much longer name", Efforts: []string{"low", "high"}})

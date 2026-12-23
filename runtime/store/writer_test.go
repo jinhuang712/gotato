@@ -504,6 +504,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 		{
 			name: "idle",
 			prepare: func(t *testing.T, st store.Records, id string) {
+				t.Helper()
 				writer, err := store.OpenWriter(ctx, st, id, "instance-a")
 				if err != nil {
 					t.Fatal(err)
@@ -517,6 +518,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 		{
 			name: "writer_gone: busy holder",
 			prepare: func(t *testing.T, st store.Records, id string) {
+				t.Helper()
 				if _, err := store.OpenWriter(ctx, st, id, "instance-a"); err != nil {
 					t.Fatal(err)
 				}
@@ -542,6 +544,7 @@ func TestOpeningAnotherInstancesRecordWritesAClaimWithItsReason(t *testing.T) {
 		{
 			name: "waited",
 			prepare: func(t *testing.T, st store.Records, id string) {
+				t.Helper()
 				writer, err := store.OpenWriter(ctx, st, id, "instance-a")
 				if err != nil {
 					t.Fatal(err)

@@ -53,7 +53,7 @@ func TestRememberCostsNothingWhileOffAndCountsAtTheNextRunOnceOn(t *testing.T) {
 		t.Fatalf("the model was told %d times of remember once it is on, want once", n)
 	}
 	if got, want := asJSON(t, req2.Tools), asJSON(t, req1.Tools); got != want {
-		t.Fatalf("enabling experimental.remember mid-Session mutated Tools prefix")
+		t.Fatal("enabling experimental.remember mid-Session mutated Tools prefix")
 	}
 }
 

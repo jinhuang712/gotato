@@ -110,6 +110,7 @@ func inMemory(_ *testing.T, server *sdk.Server) gmcp.Transport {
 }
 
 func overHTTP(t *testing.T, server *sdk.Server) gmcp.Transport {
+	t.Helper()
 	handler := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
 	httpServer := httptest.NewServer(handler)
 	t.Cleanup(httpServer.Close)

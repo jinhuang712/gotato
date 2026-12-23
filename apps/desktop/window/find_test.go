@@ -42,7 +42,7 @@ func TestFindInTheConversation(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
 	if r.app.find.open.Peek() || r.shows("2 of 4") {
-		t.Errorf("Escape left the field open")
+		t.Error("Escape left the field open")
 	}
 }
 
@@ -222,6 +222,6 @@ func TestFindHits(t *testing.T) {
 		t.Errorf("the folds are %+v", hits)
 	}
 	if findHits(rows, "") != nil || findCount(0, 0) != "No matches" {
-		t.Errorf("an empty query found something")
+		t.Error("an empty query found something")
 	}
 }

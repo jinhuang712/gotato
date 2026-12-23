@@ -30,7 +30,7 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 			t.Errorf("configured header = %q", got)
 		}
 		if r.Header.Get("Authorization") != "" {
-			t.Errorf("unexpected Authorization header")
+			t.Error("unexpected Authorization header")
 		}
 		if err := json.NewDecoder(r.Body).Decode(&received); err != nil {
 			t.Errorf("decode: %v", err)

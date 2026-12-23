@@ -82,7 +82,7 @@ func (f *frames) next() (frame, error) {
 func openSession(t *testing.T, server *httptest.Server, id, query string, headers map[string]string) (*http.Response, *frames, context.CancelFunc) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/v1/sessions/"+id+"/stream"+query, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+"/v1/sessions/"+id+"/stream"+query, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +235,7 @@ func TestSessionStreamRefusesWhatItCannotResume(t *testing.T) {
 	}
 	for _, c := range cases {
 		resp, _, _ := func() (*http.Response, *frames, context.CancelFunc) {
-			req, _ := http.NewRequest(http.MethodGet, server.URL+"/v1/sessions/"+c.id+"/stream"+c.query, nil)
+			req, _ := http.NewRequest(http.MethodGet, server.URL+"/v1/sessions/"+c.id+"/stream"+c.query, http.NoBody)
 			for k, v := range c.headers {
 				req.Header.Set(k, v)
 			}
@@ -539,6 +539,7 @@ func resumeByHeader(epoch string, k int) (string, map[string]string) {
 // epoch it was told, by Last-Event-ID or by the after parameter. It returns the
 // Events of the uncut reader and of the cut one, the two parts joined.
 func cutAndResume(t *testing.T, task reftasks.Task, k int, resume resumeStyle) (uncut, resumed []storedFrame) {
+	t.Helper()
 	server, runner := taskRunner(t, task)
 	created, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: task.Name, Messages: task.History})
 	if err != nil {

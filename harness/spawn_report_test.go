@@ -28,6 +28,7 @@ type helpers struct {
 }
 
 func newHelpers(t *testing.T, n int, change func(*testConfig)) *helpers {
+	t.Helper()
 	s := &helpers{n: n, release: make(chan struct{}), answer: make(chan struct{})}
 	s.rig, _ = newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
 		switch user := testkit.UserText(req); {

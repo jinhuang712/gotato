@@ -90,7 +90,7 @@ func TestJSONLWithLastMessage(t *testing.T) {
 
 func TestFailedRunPreservesAnswerFile(t *testing.T) {
 	o := options{output: filepath.Join(t.TempDir(), "answer")}
-	if err := os.WriteFile(o.output, []byte("prior"), 0600); err != nil {
+	if err := os.WriteFile(o.output, []byte("prior"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer

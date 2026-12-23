@@ -1,6 +1,7 @@
 package compaction_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -144,7 +145,7 @@ func TestSegmentBytesAreStableAndEveryInstanceBuildsTheSameRequest(t *testing.T)
 	if len(segments) != 2 {
 		t.Fatalf("segments = %d, want 2", len(segments))
 	}
-	if again, _ := json.Marshal(segments[0].Messages); string(again) != string(first) {
+	if again, _ := json.Marshal(segments[0].Messages); !bytes.Equal(again, first) {
 		t.Fatalf("Segment 1 changed:\n%s\n%s", first, again)
 	}
 	// The second Segment closed the first one's kept tail, "thanks"/"welcome".
@@ -160,10 +161,10 @@ func TestSegmentBytesAreStableAndEveryInstanceBuildsTheSameRequest(t *testing.T)
 	}
 	live, _ := json.Marshal(core.ForModel(f.rec.Messages()))
 	reloaded, _ := json.Marshal(core.ForModel(loaded.Messages()))
-	if string(live) != string(reloaded) {
+	if !bytes.Equal(live, reloaded) {
 		t.Fatalf("a reloaded Record builds another request:\n%s\n%s", live, reloaded)
 	}
-	if got, _ := json.Marshal(loaded.Segments()[0].Messages); string(got) != string(first) {
+	if got, _ := json.Marshal(loaded.Segments()[0].Messages); !bytes.Equal(got, first) {
 		t.Fatalf("Segment 1 after a reload:\n%s", got)
 	}
 	if len(loaded.Compactions()) != 2 {

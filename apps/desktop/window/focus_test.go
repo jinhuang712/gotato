@@ -103,7 +103,7 @@ func TestTheEffortMenuTakesTheKeys(t *testing.T) {
 		t.Fatal("Escape left the menu open")
 	}
 	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {
-		t.Errorf("Escape on the menu stopped the Run")
+		t.Error("Escape on the menu stopped the Run")
 	}
 }
 
@@ -132,7 +132,7 @@ func TestEscapeClosesAPanelBeforeItStopsTheRun(t *testing.T) {
 		t.Fatal("Escape left the panel open")
 	}
 	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {
-		t.Fatalf("Escape on a panel stopped the Run")
+		t.Fatal("Escape on a panel stopped the Run")
 	}
 	r.openModels()
 	r.tt.ClickAt(ui.Point{X: rigWidth / 2, Y: headerHeight * 2})

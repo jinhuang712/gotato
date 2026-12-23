@@ -259,6 +259,7 @@ func TestAdmitterReleaseRunsOnceWhenTheRunEnds(t *testing.T) {
 		fail bool
 	}{
 		{"a Run that completes", func(t *testing.T, runner *host.Runner, _ *testkit.FakeModel, block chan struct{}) {
+			t.Helper()
 			close(block)
 			if _, err := runner.Run(ctx, host.RunRequest{Prompt: "go"}); err != nil {
 				t.Fatal(err)

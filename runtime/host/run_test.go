@@ -1,6 +1,7 @@
 package host_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -547,7 +548,7 @@ func TestTheModelsRecapIsOffUnlessTheAgentTurnsItOn(t *testing.T) {
 		t.Fatalf("compact = %+v, %v", result, err)
 	}
 	if len(asks(model)) != 0 {
-		t.Fatalf("the model was asked for a Recap by default")
+		t.Fatal("the model was asked for a Recap by default")
 	}
 }
 
@@ -576,7 +577,7 @@ func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T
 	prefix.Sampling.MaxTokens = before.Request.Sampling.MaxTokens
 	want, _ := json.Marshal(before.Request)
 	got, _ := json.Marshal(prefix)
-	if string(want) != string(got) || len(sent[0].Messages) != n+1 {
+	if !bytes.Equal(want, got) || len(sent[0].Messages) != n+1 {
 		t.Fatalf("the Recap's request does not start with the next call's request:\n got %s\nwant %s", got, want)
 	}
 	if sent[0].CacheKey == "" || sent[0].CacheKey != before.Request.CacheKey {

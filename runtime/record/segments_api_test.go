@@ -417,7 +417,7 @@ func TestCloseSegmentWritesBothTogether(t *testing.T) {
 					continue
 				}
 				if i+1 >= len(entries) || entries[i+1].Kind != core.EventKindCompactionEnded || entries[i+1].Seq != entry.Seq+1 {
-					t.Fatalf("segment_closed is not followed by the Checkpoint that lists it")
+					t.Fatal("segment_closed is not followed by the Checkpoint that lists it")
 				}
 				return
 			}

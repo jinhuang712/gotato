@@ -9,6 +9,7 @@ import (
 
 // newOutline opens a conversation of n short exchanges.
 func newOutline(t *testing.T, n int) *talk {
+	t.Helper()
 	k := newTalk(t)
 	k.tt.Resize(snapWidth, shortHeight)
 	for i := range n {

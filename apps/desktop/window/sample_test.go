@@ -58,6 +58,7 @@ func sampleTools() []models.Tool {
 // sampleScripts are the model's turns of the sample Run: it reports its
 // steps, reads, edits, runs the tests, and answers.
 func sampleScripts(t *testing.T) []testkit.Script {
+	t.Helper()
 	steps := func(states ...contract.StepState) contract.SessionUpdate {
 		labels := []string{"Read chat.go", "Move the state to session.go", "Run the window tests"}
 		update := contract.SessionUpdate{Title: "Split the chat window"}

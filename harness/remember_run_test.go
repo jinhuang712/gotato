@@ -125,6 +125,7 @@ func (r *rememberRig) proposed(slugs ...string) {
 // proposes is a reply that calls remember for the rule slug, after pick looked
 // the tool up. The calls are named after slug.
 func proposes(t *testing.T, slug string) func() (testkit.Script, error) {
+	t.Helper()
 	return func() (testkit.Script, error) {
 		return testkit.ToolCalls(
 			mcpCall(t, models.ToolCallID("pick-"+slug), models.PickToolName, map[string]string{"query": contract.ToolRemember}),

@@ -105,13 +105,13 @@ func TestTheHeaderMenu(t *testing.T) {
 	r.until("the compaction reaches the Daemon", func() bool { return r.daemon.count(func() int { return r.daemon.compacts }) == 1 })
 	open("Rename")
 	if !r.app.rename.on(renameTarget{id: "s1", inHeader: true}) {
-		t.Errorf("the header shows no field")
+		t.Error("the header shows no field")
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
 	open("Open Context")
 	if !r.app.panes.showsContext() {
-		t.Errorf("the Context view does not show")
+		t.Error("the Context view does not show")
 	}
 }
 
@@ -132,7 +132,7 @@ func TestTheHeaderMenuWhileARunGoes(t *testing.T) {
 	}
 	r.tt.Advance(snapSettle)
 	if n := r.daemon.count(func() int { return r.daemon.deleted }); n != 0 {
-		t.Errorf("a running conversation was deleted")
+		t.Error("a running conversation was deleted")
 	}
 }
 

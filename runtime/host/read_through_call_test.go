@@ -1,6 +1,7 @@
 package host_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -88,7 +89,7 @@ func checkDeclared(t *testing.T, requests []models.ModelRequest, want ...string)
 		if got := toolIDsOf(request); !slices.Equal(got, want) {
 			t.Errorf("request %d declares %q, want %q", i+1, got, want)
 		}
-		if tools, _ := json.Marshal(request.Tools); string(tools) != string(first) {
+		if tools, _ := json.Marshal(request.Tools); !bytes.Equal(tools, first) {
 			t.Errorf("request %d declares its tools in other bytes than the first", i+1)
 		}
 		for _, message := range request.Messages {
@@ -104,7 +105,7 @@ func checkKept(t *testing.T, step int, prev, next models.ModelRequest) {
 	t.Helper()
 	before, _ := json.Marshal(prev.Messages)
 	after, _ := json.Marshal(next.Messages[:min(len(prev.Messages), len(next.Messages))])
-	if string(before) != string(after) || prev.SystemInstructions != next.SystemInstructions {
+	if !bytes.Equal(before, after) || prev.SystemInstructions != next.SystemInstructions {
 		t.Errorf("request %d changed what request %d sent", step+1, step)
 	}
 }

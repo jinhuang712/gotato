@@ -503,7 +503,7 @@ func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
 		return ok
 	})
 
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvB.URL+path(contract.RuntimeRouteStream, s.ID), nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, srvB.URL+path(contract.RuntimeRouteStream, s.ID), http.NoBody)
 	resp, err := srvB.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -625,7 +625,7 @@ func TestRefusedSSEFallsBackAndSignalsMoved(t *testing.T) {
 
 	reqCtx, cancel := context.WithTimeout(ctx, waitFor)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(reqCtx, http.MethodGet, podB.server.URL+path(contract.RuntimeRouteStream, s.ID), nil)
+	req, _ := http.NewRequestWithContext(reqCtx, http.MethodGet, podB.server.URL+path(contract.RuntimeRouteStream, s.ID), http.NoBody)
 	resp, err := podB.server.Client().Do(req)
 	if err != nil {
 		t.Fatal(err)

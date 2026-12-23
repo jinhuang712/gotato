@@ -1,6 +1,7 @@
 package timeline_test
 
 import (
+	"bytes"
 	"slices"
 	"strings"
 	"testing"
@@ -102,7 +103,7 @@ func TestToolLifecycle(t *testing.T) {
 	s := fold(events)
 	wantKinds(t, s, timeline.ItemTool)
 	tool := s.Items()[0].Tool
-	if tool.State != timeline.ToolPending || string(tool.Args) != string(c.Arguments) {
+	if tool.State != timeline.ToolPending || !bytes.Equal(tool.Args, c.Arguments) {
 		t.Fatalf("pending tool = %+v", tool)
 	}
 	s.Apply(core.ToolStarted{Header: q.stored(), CallID: "c1", ToolID: contract.ToolBash})

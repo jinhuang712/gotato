@@ -491,6 +491,7 @@ func (m *mem) Instance(ctx context.Context, id string) (store.InstanceState, err
 // survives reports whether the suite passes on a store with the mutation.
 func survives(suite func(t *testing.T, shared *store.MemoryStore, mutate func(m *mem)), mutate func(m *mem)) bool {
 	tests := []testing.InternalTest{{Name: "suite", F: func(t *testing.T) {
+		t.Helper()
 		suite(t, store.NewMemoryStore(), mutate)
 	}}}
 	return testing.RunTests(func(string, string) (bool, error) { return true, nil }, tests)
@@ -508,6 +509,7 @@ func records(t *testing.T, _ *store.MemoryStore, mutate func(m *mem)) {
 }
 
 func liveness(t *testing.T, _ *store.MemoryStore, mutate func(m *mem)) {
+	t.Helper()
 	storetest.RunLiveness(t, func() (storetest.OpenLiveness, func(), error) {
 		shared := store.NewMemoryStore()
 		return func() store.Liveness {

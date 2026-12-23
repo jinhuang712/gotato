@@ -241,6 +241,7 @@ func TestPeekRefusesWhatItMayNotRead(t *testing.T) {
 func TestPeekChecksTheGroupOfTheRecordItReads(t *testing.T) {
 	t.Parallel()
 	replace := func(t *testing.T, before, now string) *peekRig {
+		t.Helper()
 		p := newPeekRig(t)
 		p.write(peekPeer, before)
 		known := p.h.authorizeSend(t.Context(), peekCaller, peekPeer)

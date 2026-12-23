@@ -15,6 +15,7 @@ import (
 // newQueue opens a conversation whose Run goes, with a message queued from
 // each source: q1, q2 and so on.
 func newQueue(t *testing.T, sources ...core.MessageSource) *talk {
+	t.Helper()
 	k := newTalk(t)
 	k.asks("A task")
 	for i, source := range sources {

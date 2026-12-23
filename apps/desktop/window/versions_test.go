@@ -25,6 +25,7 @@ func (k *talk) goesBack(kept uint64) {
 // newVersions opens a conversation whose second message was sent anew: the
 // first try led to a third message, whose Run ended with the Event left.
 func newVersions(t *testing.T) (k *talk, left uint64) {
+	t.Helper()
 	k = newTalk(t)
 	k.exchange("First", "One")
 	kept := k.number

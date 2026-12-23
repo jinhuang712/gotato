@@ -11,6 +11,7 @@ import (
 // slowRig is a window in a new conversation, whose Daemon answers when the
 // test says so.
 func slowRig(t *testing.T) *rig {
+	t.Helper()
 	r := newRig(t)
 	r.daemon.slow = make(chan error)
 	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s2", Title: "Another task"}})

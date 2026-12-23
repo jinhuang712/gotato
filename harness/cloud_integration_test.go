@@ -248,7 +248,7 @@ func assertZeroShellRequests(t *testing.T, reqs []models.ModelRequest, lookup *m
 		t.Errorf("Turn 1 messages missing registry.Source rule: %q", allUserText.String())
 	}
 	if slices.ContainsFunc(reqs[0].Tools, func(ts models.ToolSpec) bool { return ts.ID == contract.ToolBash }) {
-		t.Errorf("DisableShell pod exposed bash tool")
+		t.Error("DisableShell pod exposed bash tool")
 	}
 	if !strings.Contains(toolResultText(reqs[1], "c1"), "Cloud Doc") {
 		t.Errorf("web_fetch result = %q, want Cloud Doc", toolResultText(reqs[1], "c1"))

@@ -350,6 +350,7 @@ func TestInstructionsDescribeTheToolSetUnlessTheTeamDid(t *testing.T) {
 // askingTransport reaches askingServer; over stdio the test binary is that
 // server.
 func askingTransport(t *testing.T, tc transportCase) gmcp.Transport {
+	t.Helper()
 	if tc.name != "stdio" {
 		return tc.make(t, askingServer())
 	}

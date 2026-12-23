@@ -503,7 +503,7 @@ func TestARunPastTheCeilingMergesTheOldestSegmentsToo(t *testing.T) {
 	}
 	n := len(third)
 	if third[n-1].Role != models.RoleToolResult || third[n-1].ToolResult.CallID != "c2" {
-		t.Fatalf("the request does not end with the latest tool result")
+		t.Fatal("the request does not end with the latest tool result")
 	}
 }
 

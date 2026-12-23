@@ -360,6 +360,7 @@ func TestSideRowsWorkInEveryGrouping(t *testing.T) {
 // conversations is shown in other ways, and as the person types in the rest
 // of the window.
 func madeByChoosing(t *testing.T, n int) (chosen, typed int) {
+	t.Helper()
 	r, _ := sideRig(t)
 	list := make([]contract.SessionInfo, n)
 	for i := range list {

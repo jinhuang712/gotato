@@ -57,7 +57,7 @@ func TestShortcutsDrawOneCapPerKey(t *testing.T) {
 		}
 	}
 	if slices.Contains(tt.Texts(), ui.ShortcutText(ui.Cmd, ui.KeyN)) {
-		t.Errorf("two keys share one cap")
+		t.Error("two keys share one cap")
 	}
 }
 

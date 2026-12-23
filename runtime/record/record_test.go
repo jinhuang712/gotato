@@ -260,7 +260,7 @@ func TestForkIsIndependentState(t *testing.T) {
 		t.Fatalf("parent metadata mutated: %v", parent.Metadata())
 	}
 	if len(child.Runs()) != 0 || len(child.Events()) != 0 {
-		t.Fatalf("fork should start with empty run/event records")
+		t.Fatal("fork should start with empty run/event records")
 	}
 }
 

@@ -533,10 +533,10 @@ func TestFreshSpawnSharesParentCacheKeyAndPrefix(t *testing.T) {
 		t.Fatalf("CacheKey parent=%q child=%q, want identical non-empty key", parentReq.CacheKey, childReq.CacheKey)
 	}
 	if childReq.SystemInstructions != parentReq.SystemInstructions {
-		t.Fatalf("SystemInstructions diverged between parent and fresh child")
+		t.Fatal("SystemInstructions diverged between parent and fresh child")
 	}
 	if asJSON(t, childReq.Tools) != asJSON(t, parentReq.Tools) {
-		t.Fatalf("Tools diverged between parent and fresh child")
+		t.Fatal("Tools diverged between parent and fresh child")
 	}
 	if len(parentReq.Messages) < 2 || len(childReq.Messages) < 2 {
 		t.Fatalf("messages too short: parent=%d child=%d", len(parentReq.Messages), len(childReq.Messages))

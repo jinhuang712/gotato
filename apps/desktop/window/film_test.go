@@ -37,6 +37,7 @@ type film struct {
 // newFilm starts a strip of the part cut of the window tt draws, in DIPs. A
 // zero cut keeps the whole window.
 func newFilm(t *testing.T, tt *ui.Tester, name string, cut ui.Rect) *film {
+	t.Helper()
 	return &film{t: t, tt: tt, name: name, cut: cut}
 }
 

@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -52,7 +53,7 @@ func TestToolResultCommitsPayloadOnce(t *testing.T) {
 		if m.Role != models.RoleToolResult || m.ToolResult == nil || m.ToolResult.Content != nil {
 			t.Fatalf("%s: want Tool Result metadata without content, got %+v", source, m)
 		}
-		if len(m.Parts) != 2 || models.TextOf(m) != output || m.Parts[1].Kind != models.ContentKindImage || string(m.Parts[1].Data) != string(image) {
+		if len(m.Parts) != 2 || models.TextOf(m) != output || m.Parts[1].Kind != models.ContentKindImage || !bytes.Equal(m.Parts[1].Data, image) {
 			t.Fatalf("%s: want text and image in Parts, got %+v", source, m.Parts)
 		}
 		encoded, err := json.Marshal(m)

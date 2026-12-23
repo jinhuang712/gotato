@@ -109,6 +109,7 @@ func refuse(status int, body string) func(w http.ResponseWriter, r *http.Request
 }
 
 func newScript(t *testing.T, answers ...func(w http.ResponseWriter, r *http.Request)) (*script, *Client) {
+	t.Helper()
 	s := &script{t: t, answers: answers}
 	socket := filepath.Join(shortDir(t), "d.sock")
 	serveSocket(t, socket, s)
@@ -117,7 +118,6 @@ func newScript(t *testing.T, answers ...func(w http.ResponseWriter, r *http.Requ
 
 // drain reads a Stream to its end.
 func drain(t *testing.T, s *Stream) ([]core.Event, error) {
-	t.Helper()
 	var events []core.Event
 	for {
 		event, err := s.Next(context.Background())

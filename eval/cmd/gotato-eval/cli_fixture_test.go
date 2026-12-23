@@ -10,8 +10,8 @@ import (
 func TestCLIFixtureRejectsProxyAndToolDirectives(t *testing.T) {
 	h := &heldRun{}
 	for _, req := range []*http.Request{
-		httptest.NewRequest(http.MethodConnect, "external.invalid:443", nil),
-		httptest.NewRequest(http.MethodPost, "http://external.invalid/v1/messages", nil),
+		httptest.NewRequest(http.MethodConnect, "external.invalid:443", http.NoBody),
+		httptest.NewRequest(http.MethodPost, "http://external.invalid/v1/messages", http.NoBody),
 		httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"messages":[{"role":"user","content":"[quirk:load=foo]"}]}`)),
 		httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"messages":[{"role":"user","content":"\u0075se-tool"}]}`)),
 	} {

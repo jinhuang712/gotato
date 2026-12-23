@@ -66,7 +66,7 @@ func TestThePageDrawsThePartsOfATrialThatTellsThem(t *testing.T) {
 		t.Errorf("%d charts, want 6 for the task whose trial tells its parts and 3 for the other", n)
 	}
 	if !strings.Contains(page, "Prompt tokens a compaction closes") || !strings.Contains(page, "tool_result bash 75") {
-		t.Errorf("the page lacks the closable curve or the largest part")
+		t.Error("the page lacks the closable curve or the largest part")
 	}
 }
 

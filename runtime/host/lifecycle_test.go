@@ -136,6 +136,7 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	newRunner := func(t *testing.T) (*host.Runner, *faultStore, string) {
+		t.Helper()
 		store := &faultStore{parts: partsOf(memStore())}
 		runner := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
 		s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})

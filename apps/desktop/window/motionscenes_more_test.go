@@ -40,6 +40,7 @@ func beside(h float32) ui.Rect {
 // messageGlidesScene sends a second message in a conversation whose Run
 // ended, and it glides to the top of the view.
 func messageGlidesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	k := newTalk(t)
 	k.asks("First question")
 	k.says("First answer", 3)
@@ -62,6 +63,7 @@ func jumpPillScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // messageBarScene points at a message, which shows its bar, and leaves it.
 func messageBarScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	c := newChat(t)
 	c.say("Sort my downloads folder by type", "Done. Pictures, documents and installers each have a folder of their own.")
 	c.say("Now split each folder by month", "Each folder is split by month now.")
@@ -78,6 +80,7 @@ func messageBarScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // cardSizeScene takes the card over the composer to a large size, and back.
 func cardSizeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newCardRig(t)
 	r.putBoth(placeComposer, cardSmall)
 	return r.tt, ui.Rect{X: 340, Y: snapHeight - 340, W: 740, H: 340}, func(roll func(int)) {
@@ -90,6 +93,7 @@ func cardSizeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // cardDragScene drags the Context card of the sidebar over the Progress card,
 // which makes room for it, and drops it there.
 func cardDragScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newCardRig(t)
 	r.putBoth(placeSidebar, cardMedium)
 	from := r.at("Context card", cardPadX, cardPadY)
@@ -114,6 +118,7 @@ var composerCut = ui.Rect{X: sidebarWidth, Y: 200, W: rigWidth - sidebarWidth, H
 // on the composer: the ring and its pill come, then the tiles, their names
 // and the picture, which is made a moment later.
 func attachFadeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	dir := t.TempDir()
 	photo, note := filepath.Join(dir, "photo.png"), filepath.Join(dir, "notes.txt")
@@ -143,6 +148,7 @@ func attachFadeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // selectorPanelScene opens the model selector and picks the second model,
 // which closes the panel and takes the effort away.
 func selectorPanelScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	_, label := r.app.picker.modelLabel()
 	return r.tt, composerCut, func(roll func(int)) {
@@ -159,6 +165,7 @@ func selectorPanelScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // outlinePanelScene rests the pointer on the lines of the outline, which
 // opens the list of the messages, moves it down the lines, and leaves.
 func outlinePanelScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	k := newOutline(t, 6)
 	lines, ok := k.tt.Find("Messages")
 	if !ok {
@@ -179,6 +186,7 @@ func outlinePanelScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // greetingScene opens a new conversation, whose greeting is typed letter by
 // letter.
 func greetingScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	k := newTalk(t)
 	k.tt.Resize(rigWidth, rigHeight)
 	k.rest()

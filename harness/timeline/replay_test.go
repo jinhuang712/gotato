@@ -44,7 +44,7 @@ func TestReplayIsHarmless(t *testing.T) {
 		}
 	}
 	if !slices.EqualFunc(before, snapshot(live), itemEqual) {
-		t.Fatalf("replay changed the state")
+		t.Fatal("replay changed the state")
 	}
 
 	fresh := fold(storedOnly(events))

@@ -57,7 +57,7 @@ func TestPathScopedRulesActivateDedupAndPreservePrefix(t *testing.T) {
 	}
 	// Turn 2 must include activated Go rule once (and still not TS rule), keeping Turn 1 prefix intact.
 	if got, want := asJSON(t, req2.Messages[:len(req1.Messages)]), asJSON(t, req1.Messages); got != want {
-		t.Fatalf("Turn 2 broke Turn 1 message prefix")
+		t.Fatal("Turn 2 broke Turn 1 message prefix")
 	}
 	if n := countNoticesContaining(req2, "<system:rules_activated>", "Keep Go files formatted"); n != 1 {
 		t.Fatalf("Turn 2 rules_activated count = %d, want 1", n)
@@ -178,7 +178,7 @@ func TestPathScopedRulesCompactionAndScopeSwitchAndScratchpad(t *testing.T) {
 	s.run(session.ID, "first in A", model, 2)
 	reqAfterA, _ := model.LastRequest()
 	if !hasAnyText(reqAfterA, "Global Go rule.") || !hasAnyText(reqAfterA, "Workspace A Go rule.") {
-		t.Fatalf("Run 1 failed to activate global + wsA path rules")
+		t.Fatal("Run 1 failed to activate global + wsA path rules")
 	}
 	s.run(session.ID, "second round before compact", model, 3)
 
@@ -207,7 +207,7 @@ func TestPathScopedRulesCompactionAndScopeSwitchAndScratchpad(t *testing.T) {
 		t.Fatal("wsB path rule leaked before touching wsB file")
 	}
 	if n := countNoticesContaining(reqBAfterRead, "<system:rules_activated>", "Workspace B Go rule."); n != 1 {
-		t.Fatalf("wsB path rule did not activate after reading pkg/b.go")
+		t.Fatal("wsB path rule did not activate after reading pkg/b.go")
 	}
 	// Global Go rule stayed active across scope switch and must not be re-activated on pkg/b.go.
 	if n := countNoticesContaining(reqBAfterRead, "<system:rules_activated>", "Global Go rule."); n != 1 {

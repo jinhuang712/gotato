@@ -146,7 +146,7 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
 	if r.app.panes.shown() == paneSearch {
-		t.Errorf("Escape left the search open")
+		t.Error("Escape left the search open")
 	}
 }
 

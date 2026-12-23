@@ -235,7 +235,7 @@ func TestALargeToolResultIsSpilledAndReadInPages(t *testing.T) {
 			continue
 		}
 		if !strings.HasSuffix(rest, "\nEnd of result:c1.") {
-			t.Fatalf("last page does not end the result")
+			t.Fatal("last page does not end the result")
 		}
 		got = append(got, strings.TrimSuffix(rest, "\nEnd of result:c1."))
 		break

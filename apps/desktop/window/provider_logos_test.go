@@ -68,7 +68,7 @@ func TestProviderLogosParse(t *testing.T) {
 // unknown one finds none.
 func TestProviderLogoLookup(t *testing.T) {
 	if providerLogo(contract.ProviderChatGPT) != providerLogos["openai"] {
-		t.Errorf("chatgpt does not show the logo of openai")
+		t.Error("chatgpt does not show the logo of openai")
 	}
 	for _, id := range []string{
 		contract.ProviderChatGPT, "anthropic", "openai", "google", "openrouter", "deepseek",

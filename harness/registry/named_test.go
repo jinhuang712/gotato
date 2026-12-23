@@ -39,6 +39,7 @@ func (n *named) snapshot(t *testing.T) *Snapshot { return current(t, n.reg, n.wo
 // LayerFolder; a folder with no AGENTS.md gives its CLAUDE.md, and a file of
 // white space gives no block.
 func TestNamedRulesComeInTheOrderOfTheLayers(t *testing.T) {
+	t.Helper()
 	n := newNamed(t)
 	writeFile(t, filepath.Join(n.global, "AGENTS.md"), "global")
 	writeFile(t, filepath.Join(n.workspace, "AGENTS.md"), "own")

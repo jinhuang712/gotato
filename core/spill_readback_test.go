@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -157,7 +158,7 @@ func TestThePreviewShowsTheCallOfAReadToolBehindCall(t *testing.T) {
 	}
 	first, _ := json.Marshal(model.offered[0])
 	for request := range model.offered {
-		if sent, _ := json.Marshal(model.offered[request]); string(sent) != string(first) || slices.Contains(model.toolIDs(request), ref.ReadResult) {
+		if sent, _ := json.Marshal(model.offered[request]); !bytes.Equal(sent, first) || slices.Contains(model.toolIDs(request), ref.ReadResult) {
 			t.Errorf("request %d declares %v", request, model.toolIDs(request))
 		}
 	}

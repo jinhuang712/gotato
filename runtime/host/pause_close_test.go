@@ -21,6 +21,7 @@ func TestAPausedRunIsStopped(t *testing.T) {
 		reconnect bool
 	}{
 		"abort": {stop: func(t *testing.T, p *pausable) {
+			t.Helper()
 			if err := p.AbortSession(context.Background(), p.id); err != nil {
 				t.Error(err)
 			}

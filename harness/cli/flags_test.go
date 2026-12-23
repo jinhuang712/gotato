@@ -13,7 +13,7 @@ func TestRunFlagsAndReceipt(t *testing.T) {
 	req := new(requests)
 	fakeProvider(t, req.ServeHTTP)
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "brief.txt"), []byte("brief"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "brief.txt"), []byte("brief"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, _, err := invoke(t.Context(), "ping", "--temporary", "-C", dir, "-m", model, "-f", "brief.txt", "--format", "json", "-")

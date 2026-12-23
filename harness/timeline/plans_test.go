@@ -21,7 +21,10 @@ type planner struct {
 	calls  int
 }
 
-func newPlanner(t *testing.T) *planner { return &planner{t: t, q: newSeq()} }
+func newPlanner(t *testing.T) *planner {
+	t.Helper()
+	return &planner{t: t, q: newSeq()}
+}
 
 // says adds one accepted report and returns when it was accepted.
 func (p *planner) says(u contract.SessionUpdate) time.Time {

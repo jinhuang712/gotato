@@ -92,7 +92,7 @@ func watch(t *testing.T, base, sessionID string) *watcher {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	w := &watcher{cancel: cancel, done: make(chan struct{})}
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/sessions/"+sessionID+"/stream", nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/v1/sessions/"+sessionID+"/stream", http.NoBody)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		cancel()

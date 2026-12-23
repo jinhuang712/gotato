@@ -1,6 +1,7 @@
 package core_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strings"
@@ -75,7 +76,7 @@ func TestInspectContextMatchesTheNextTurn(t *testing.T) {
 	}
 	want, _ := json.Marshal(inspection.Request)
 	got, _ := json.Marshal(sent)
-	if string(got) != string(want) {
+	if !bytes.Equal(got, want) {
 		t.Fatalf("the Turn sent a different request\n got: %s\nwant: %s", got, want)
 	}
 	built := recorder.OfKind(core.EventKindContextBuilt)

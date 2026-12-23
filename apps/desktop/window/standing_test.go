@@ -28,6 +28,7 @@ type talk struct {
 
 // newTalk opens an empty conversation in a short window.
 func newTalk(t *testing.T) *talk {
+	t.Helper()
 	k := &talk{rig: newRig(t)}
 	k.tt.Resize(rigWidth, shortHeight)
 	k.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})

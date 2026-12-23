@@ -105,7 +105,7 @@ func TestAKeySavedThroughTheDaemon(t *testing.T) {
 		t.Fatalf("remove key = %d", status)
 	}
 	if p := r.providerOf("anthropic"); p.Provider.Connected {
-		t.Errorf("after removing the key the provider is still connected")
+		t.Error("after removing the key the provider is still connected")
 	}
 	for _, answer := range append(answers, logged.Bytes()) {
 		if bytes.Contains(answer, []byte(madeUpKey)) {
@@ -138,7 +138,7 @@ func TestChoicesKeepThePersonsOwnProviders(t *testing.T) {
 	}
 	for _, m := range c.Models {
 		if m.ID == "anthropic/claude-opus-5-5" {
-			t.Errorf("a hidden model is offered")
+			t.Error("a hidden model is offered")
 		}
 	}
 	var doc struct {

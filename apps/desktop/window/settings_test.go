@@ -45,6 +45,6 @@ func TestEscapeLeavesSettings(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
 	if r.app.panes.settingsShown.Peek() || r.shows("Keymap") {
-		t.Errorf("Escape left Settings open")
+		t.Error("Escape left Settings open")
 	}
 }

@@ -115,6 +115,7 @@ func tinyReply(pieces ...string) http.HandlerFunc {
 
 // tinyCut writes pieces and drops the connection.
 func tinyCut(t *testing.T, pieces ...string) http.HandlerFunc {
+	t.Helper()
 	return func(w http.ResponseWriter, _ *http.Request) {
 		var raw strings.Builder
 		for _, piece := range pieces {
@@ -125,7 +126,6 @@ func tinyCut(t *testing.T, pieces ...string) http.HandlerFunc {
 }
 
 func tinyClient(t *testing.T, server *tinyServer, conn wire.Connection, opts ...wire.Option) *wire.Client {
-	t.Helper()
 	conn.Endpoint = server.URL + "/generate"
 	client, err := wire.New(tinyWire{}, conn, models.ModelConfig{Name: "tiny-1", Facts: models.ModelFacts{Window: models.WindowTokens(8000)}},
 		append([]wire.Option{wire.WithRetry(wire.Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)

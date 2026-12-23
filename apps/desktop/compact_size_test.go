@@ -37,6 +37,7 @@ const (
 type readerModel struct{ *testkit.FuncModel }
 
 func newReaderModel(t *testing.T) readerModel {
+	t.Helper()
 	return readerModel{testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
 		bytes, read, task := 0, 0, ""
 		for _, m := range request.Messages {

@@ -102,6 +102,7 @@ func TestWriterOfADeletedRecordCannotAppendToARecordCreatedAgain(t *testing.T) {
 	stores := map[string]func(t *testing.T) store.Records{
 		"memory": func(*testing.T) store.Records { return store.NewMemoryStore() },
 		"file": func(t *testing.T) store.Records {
+			t.Helper()
 			st, err := store.NewFileStore(t.TempDir())
 			if err != nil {
 				t.Fatal(err)

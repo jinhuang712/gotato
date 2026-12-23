@@ -113,6 +113,7 @@ func tinyReply(pieces ...string) http.HandlerFunc {
 
 // tinyCut writes pieces and drops the connection.
 func tinyCut(t *testing.T, pieces ...string) http.HandlerFunc {
+	t.Helper()
 	return func(w http.ResponseWriter, _ *http.Request) {
 		var raw strings.Builder
 		for _, piece := range pieces {

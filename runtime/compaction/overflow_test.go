@@ -1,6 +1,7 @@
 package compaction_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -87,11 +88,11 @@ func TestOverflowRecapStripsTailPreservesPrefixAndCapsMaxTokens(t *testing.T) {
 	}
 	wantPrefix, _ := json.Marshal(refused.Messages[:prefixLen])
 	gotPrefix, _ := json.Marshal(sent.Messages[:prefixLen])
-	if string(gotPrefix) != string(wantPrefix) {
+	if !bytes.Equal(gotPrefix, wantPrefix) {
 		t.Fatalf("recap prefix diverges from refused request:\n got %s\nwant %s", gotPrefix, wantPrefix)
 	}
 	if sent.SystemInstructions != refused.SystemInstructions || sent.CacheKey != refused.CacheKey {
-		t.Errorf("system or cache key changed between refused request and overflow recap")
+		t.Error("system or cache key changed between refused request and overflow recap")
 	}
 }
 

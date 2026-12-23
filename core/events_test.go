@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"go/ast"
@@ -131,7 +132,7 @@ func TestUnknownKindIsKept(t *testing.T) {
 		t.Fatalf("event = %#v", event)
 	}
 	again, _ := json.Marshal(unknown)
-	if string(again) != string(data) {
+	if !bytes.Equal(again, data) {
 		t.Fatalf("an unknown Event is passed on as it was: %s", again)
 	}
 }
@@ -213,7 +214,7 @@ func TestEventFieldsAreWrittenOneWay(t *testing.T) {
 func jsonEqual(a, b any) bool {
 	x, _ := json.Marshal(a)
 	y, _ := json.Marshal(b)
-	return string(x) == string(y)
+	return bytes.Equal(x, y)
 }
 
 // classOfKind is the class of the type that decodes the kind, or "" when

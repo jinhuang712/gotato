@@ -72,7 +72,7 @@ func TestEventsNoticeTasks(t *testing.T) {
 	t.Parallel()
 	tasks := &fakeTasks{}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.Tasks = tasks })
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, nil)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestEventsNoticeTasksSwap(t *testing.T) {
 	tasks := &fakeTasks{}
 	tasks.put(1, 1)
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) { cfg.Tasks = tasks })
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, nil)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.server.URL+contract.RouteEvents, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+path(contract.RuntimeRouteStream, id), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+path(contract.RuntimeRouteStream, id), http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,13 +272,13 @@ func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 // and GET RouteSession returns full LastRun/LastReply parity with listSessions.
 func TestSessionDeleteMatchAndGetSessionLastReply(t *testing.T) {
 	t.Parallel()
-	if !isSessionDelete(httptest.NewRequest(http.MethodDelete, "/v1/sessions/s1", nil)) {
+	if !isSessionDelete(httptest.NewRequest(http.MethodDelete, "/v1/sessions/s1", http.NoBody)) {
 		t.Error("isSessionDelete rejected DELETE /v1/sessions/s1")
 	}
-	if isSessionDelete(httptest.NewRequest(http.MethodDelete, "/daemon/v1/sessions/s1/messages/m1", nil)) {
+	if isSessionDelete(httptest.NewRequest(http.MethodDelete, "/daemon/v1/sessions/s1/messages/m1", http.NoBody)) {
 		t.Error("isSessionDelete matched message withdrawal DELETE")
 	}
-	if isSessionDelete(httptest.NewRequest(http.MethodGet, "/v1/sessions/s1", nil)) {
+	if isSessionDelete(httptest.NewRequest(http.MethodGet, "/v1/sessions/s1", http.NoBody)) {
 		t.Error("isSessionDelete matched GET")
 	}
 
@@ -332,7 +332,7 @@ func endingRig(t *testing.T, edit func(*testConfig)) (r *rig, id string, release
 // the status once the handler returned.
 func (r *rig) serveDelete(ctx context.Context, id string) <-chan int {
 	status := make(chan int, 1)
-	request := httptest.NewRequest(http.MethodDelete, path(contract.RuntimeRouteSession, id), nil).WithContext(ctx)
+	request := httptest.NewRequest(http.MethodDelete, path(contract.RuntimeRouteSession, id), http.NoBody).WithContext(ctx)
 	go func() {
 		answer := httptest.NewRecorder()
 		r.h.Handler().ServeHTTP(answer, request)
@@ -395,6 +395,7 @@ func TestDeleteRefusesActiveRunAndStopsOnCancel(t *testing.T) {
 }
 
 func deleteDuringARun(t *testing.T) {
+	t.Helper()
 	g := newGates(answer("done"))
 	r := newRig(t, nil, withModel(g.model()))
 	s := r.create(t.TempDir())
@@ -411,6 +412,7 @@ func deleteDuringARun(t *testing.T) {
 }
 
 func deleteDuringAFollowOnRun(t *testing.T) {
+	t.Helper()
 	g := newGates(refuse(), answer("follow-done"))
 	r := newRig(t, nil, withModel(g.model()))
 	s := r.create(t.TempDir())
@@ -432,6 +434,7 @@ func deleteDuringAFollowOnRun(t *testing.T) {
 }
 
 func deleteCanceledWhileWaiting(t *testing.T) {
+	t.Helper()
 	r, id, release := endingRig(t, nil)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -449,6 +452,7 @@ func deleteCanceledWhileWaiting(t *testing.T) {
 }
 
 func deleteCanceledWhileLocked(t *testing.T) {
+	t.Helper()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	id := r.create(t.TempDir()).ID
 	info, err := r.h.orch.sched.add(&scheduleEntry{
@@ -483,6 +487,7 @@ func deleteCanceledWhileLocked(t *testing.T) {
 }
 
 func deleteCanceledDuringAReservation(t *testing.T) {
+	t.Helper()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	id := r.create(t.TempDir()).ID
 	if err := r.h.reserve(id); err != nil {

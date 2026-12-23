@@ -209,7 +209,7 @@ func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 	}
 	r.until("the refusal shows", func() bool { return r.shows("The server could not be changed: the file does not parse") })
 	if r.app.mcp.list.Peek().Servers[2].Disabled {
-		t.Errorf("a refused change is shown as made")
+		t.Error("a refused change is shown as made")
 	}
 	if changes, _ := r.daemon.mcp.sent(); len(changes) != 2 {
 		t.Errorf("the Daemon took the refused change: %q", changes)

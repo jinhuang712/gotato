@@ -1,6 +1,7 @@
 package compaction_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -195,7 +196,7 @@ func TestALaterCompactionLeavesAnEarlierSegmentsBytes(t *testing.T) {
 	if len(segments) < 2 {
 		t.Fatalf("segments = %d", len(segments))
 	}
-	if after, _ := json.Marshal(segments[0]); string(after) != string(before) {
+	if after, _ := json.Marshal(segments[0]); !bytes.Equal(after, before) {
 		t.Errorf("Segment 1 changed:\n%s\n%s", before, after)
 	}
 }
@@ -228,6 +229,6 @@ func TestDigestHandlesInvalidUTF8InAnEarlierRecap(t *testing.T) {
 	t.Parallel()
 	merged := core.Segment{Number: 3, Merged: []core.MergedSegment{{Number: 1}, {Number: 2}}, Recap: "## What happened\n- \xff" + strings.Repeat("a", 1200)}
 	if digest := compaction.MergeDigest([]core.Segment{merged}, nil); !utf8.ValidString(digest) {
-		t.Errorf("invalid UTF-8 in digest")
+		t.Error("invalid UTF-8 in digest")
 	}
 }

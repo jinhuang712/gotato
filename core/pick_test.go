@@ -1,6 +1,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -81,7 +82,7 @@ func TestAToolIsPickedAndCalledWhileTheToolListStaysTheSame(t *testing.T) {
 		if got := model.toolIDs(request); !slices.Equal(got, []string{"bash", models.CallToolName, models.PickToolName}) {
 			t.Errorf("request %d declares %v", request, got)
 		}
-		if sent, _ := json.Marshal(model.offered[request]); string(sent) != string(first) {
+		if sent, _ := json.Marshal(model.offered[request]); !bytes.Equal(sent, first) {
 			t.Errorf("request %d has another tool list:\n%s\n%s", request, first, sent)
 		}
 	}

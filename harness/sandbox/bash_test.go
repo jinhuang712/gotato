@@ -78,7 +78,7 @@ func TestBashCutsWideOutput(t *testing.T) {
 		}
 	}
 	if !strings.HasPrefix(first, strings.Repeat("0", 98)+"1\n") || !strings.HasSuffix(last, "1000\n") {
-		t.Fatalf("the cut does not keep the first and the last line")
+		t.Fatal("the cut does not keep the first and the last line")
 	}
 	if want := "[Output cut here: lines 21 to 980 of 1000, 96000 of 100000 bytes. Read them with read, offset=21 and limit=960. All of it: "; !strings.HasPrefix(note, want) {
 		t.Fatalf("note = %q, want it to start with %q", note, want)
