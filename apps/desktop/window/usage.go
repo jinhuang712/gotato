@@ -10,8 +10,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// usage is what the cards of the cost, cache, speed and what the conversation used
-// read of the open conversation. Each is a memo, so that a card reads its
+// usage is what the cards of the cost, the cache and the speed read of the open
+// conversation. Each is a memo, so that a card reads its
 // numbers again only as they change, and a nil one says the card has nothing to
 // show.
 type usage struct {
@@ -53,7 +53,7 @@ func samePtr[T any](x, y *T) bool {
 	return x == y || (x != nil && y != nil && reflect.DeepEqual(*x, *y))
 }
 
-// follow keeps what the open conversation cost and used, so that the cards
+// follow keeps what the open conversation cost, so that the cards
 // read it again as it changes and not on every Event.
 func (u *usage) follow() {
 	u.tick = ui.NewSignal(0)

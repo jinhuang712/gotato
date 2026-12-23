@@ -115,7 +115,7 @@ type App struct {
 	// background tasks.
 	files    filesView
 	taskCard taskCard
-	// usage is what the open conversation cost and used.
+	// usage is what the open conversation cost, with its cache and its speed.
 	usage usage
 	// used is the extensions and the sources it used.
 	used ledgerView
