@@ -100,6 +100,13 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `Compaction.ElapsedMS`, `Compaction.RecapElapsedMS`, `Compaction.SoftCeilingTokens`, and `CompactionFailed.ElapsedMS` record compaction and Recap durations and the active soft ceiling; `Compaction.TokensBefore` and `TokensAfter` scale by the measured `TokenRate` when known, and idle compaction skips emitting a zero-work canceled failure when a caller arrives during writer resume.
 - Fixed: Overflow retry records `ModelRetried` with the provider's refusal message before sending the shortened request, and `prepareCall` commits notices queued by a `TurnPreparer` before rebuilding the Turn's request.
 - Added: `compaction.ModelRecap.MergeModel` lets segment merges run on a lower-effort model while first-time segment recaps stay on the Session's model for prompt-cache reuse.
+- Fixed: `ModelRecap` asks for the Recap of a merge with the sampling defaults of the model that writes it, so the lower reasoning effort of a `MergeModel` reaches the provider; the request held the output limit alone.
+- Fixed: A merge with no compaction before it records the provider's token rate it measured; it cleared the counts first, and a later size estimate fell back to 4 bytes a token.
+- Fixed: A Compact that closes nothing reports `tokens_before` and `tokens_after` in the provider's tokens, as one that ran does; it reported estimated ones.
+- Fixed: An inspection asks a Trigger of the host's own also when no ceiling is in force, as a Run does, so `compaction_pending` is right for it.
+- Changed: A merge whose Recap failed ends with that failure's code as the `cause` of its `compaction_failed`, and `MergeResult.Error` holds the failure's public text.
+- Changed: A Recap writer that panics fails with `extension_failure`, as any other part does; it was `model_failure`.
+- Changed: A Segment part whose tag only starts like one of Gotato's four, such as `<recapture>`, is refused; it passed for a `<recap>`.
 
 <a id="runtime-changelog-go"></a>
 ### Go
@@ -115,6 +122,9 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: Three reasons in Events have types: `core.MessageDropped.Why` is a `core.DropWhy`, `core.MessageRejected.Why` a `core.RejectWhy` and `core.SessionUnloaded.Why` a `core.UnloadWhy`, each with its constants; each was a `string`. The JSON is the same.
 - Breaking: A second `core.WithReadBack` fails `NewSession`, as every other single-valued option does, where the last one won; `core.WithToolFilter(nil)` fails too, where it was ignored.
 - Changed: A nil `context.Context` is no longer replaced by `context.Background()`.
+- Fixed: A Record made with `record.FromDocument` numbers its Events on from the Document's and counts the Runs from before its Checkpoint; it began at 1 again and forgot them. The JSON of a `record.Document` gains `parent_seq` and `earlier_runs`.
+- Changed: A Registry refuses an AgentProfile with a nil among its `Tools`, `ToolSources` or `PickSources`, which panicked the first TaskSpec that named it, and a stored document with text after its JSON.
+- Changed: A profile whose compaction names a time zone that other Instances cannot look up, such as `time.Local`, has no document (`profile.ErrNotData`); it was written as UTC or under a name that reading it refuses.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo
@@ -149,6 +159,13 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: Of two wrong arguments, the refusal of a Tool call names the first by name; it named either.
 - Changed: A Transcript whose `Capabilities` panics fails a Run only when a Tool Result has to be stored apart.
 - Changed: An ID that holds a space or a control character outside ASCII gets no ref, as one that holds a space did not.
+- Fixed: The Instance that takes a Session over writes a result for each Tool call its last writer left open, a `tool_result_committed` with the code `interrupted`; a load answered them in memory alone, so a Segment closed later named results that `read_result` could not find, and `read_segment` left them out and called the Segment complete. A Record taken over by an earlier version keeps such refs.
+- Changed: A message that a stopped Instance had queued is dropped with a `message_dropped` at every take-over; it was so only when a Run was open, and stayed queued in the log otherwise.
+- Changed: The ID of a result Gotato writes for an open call names the reply too, `repair-<reply>-<call>`, since a model may use a call ID twice.
+- Fixed: A fork taken while a reply streams holds that reply with the notice that it was cut off, so the model is sent it; the fork held the reply alone, which is never sent.
+- Fixed: A fork at the Entry that closes a Segment (`ForkRequest.At`) takes the `compaction_ended` written with it; the fork held the Segment without the Context that uses it.
+- Fixed: A clone of a log with a `null` Entry fails with `invalid_argument` instead of a panic, and an Entry that cannot be read always gives that code with its cause.
+- Changed: A Rewind that names neither `Before` nor `After`, or both, is refused before the Session is read, and the text names the two fields.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
