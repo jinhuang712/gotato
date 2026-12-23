@@ -1,7 +1,6 @@
 package window
 
 import (
-	"context"
 	"slices"
 	"time"
 
@@ -55,18 +54,6 @@ func taskStateOf(t contract.TaskInfo) int {
 	default:
 		return taskFailed
 	}
-}
-
-// tasksRunning is how many background tasks of a conversation run. A binding
-// that calls it follows the Daemon's tasks.
-func (a *App) tasksRunning(session string) int {
-	running := 0
-	for _, t := range a.tasks.Get() {
-		if t.Session == session && t.Running {
-			running++
-		}
-	}
-	return running
 }
 
 // tasksOf are the tasks of a conversation, running ones first with the one that
@@ -127,7 +114,7 @@ func (c taskSum) words() string { return wordsOf(c.tallies([taskStates]s.Color{}
 // them again as they change. A task that stays in view after the person went
 // back in the conversation is still one the Daemon lists.
 func (v *taskCard) followTasks() {
-	v.tasksHere = ui.NewMemoFunc(func() []contract.TaskInfo { return tasksOf(v.a.tasks.Get(), v.a.convs.currentID()) }, slices.Equal)
+	v.tasksHere = ui.NewMemoFunc(v.tasks.here, slices.Equal)
 }
 
 // took writes how long a task ran, and "0s" under a second, which seconds
@@ -146,36 +133,6 @@ func (v *taskCard) taskTime(t contract.TaskInfo) func() string {
 		text := took(t.EndedAt.Sub(t.StartedAt))
 		return func() string { return text }
 	}
-	now := v.a.now.everySecond()
+	now := v.now.everySecond()
 	return func() string { return took(now.Get().Sub(t.StartedAt)) }
-}
-
-// reloadTasks asks the Daemon for its background tasks.
-func (a *App) reloadTasks() {
-	if a.daemon.Backend == nil {
-		return
-	}
-	go func() {
-		tasks, err := a.daemon.Tasks(a.daemon.ctx)
-		if err != nil {
-			return
-		}
-		a.daemon.post(func() { a.tasks.Set(tasks) })
-	}()
-}
-
-// stopTask stops a background task and reads the tasks again.
-func (v *taskCard) stopTask(id string) {
-	a := v.a
-	if a.daemon.Backend == nil {
-		return
-	}
-	tell(a.daemon, func(ctx context.Context) error {
-		return a.daemon.StopTask(ctx, id)
-	}, func(err error) {
-		if err != nil {
-			a.problem.Set(problemOf("The background task could not be stopped", err))
-		}
-		a.reloadTasks()
-	})
 }

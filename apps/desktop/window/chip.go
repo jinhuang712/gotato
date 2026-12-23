@@ -122,10 +122,10 @@ const (
 // and the solid one for the file under the pointer.
 func (h *handing) draftChips() []ui.TextRange {
 	var out []ui.TextRange
-	for _, c := range chipsIn(h.a.draft.Get(), h.files.Get()) {
-		box := ui.TextRange{Start: c.left, End: c.right, Background: h.a.look.fill2, Radius: chipRadius, PaddingX: chipPad}
+	for _, c := range chipsIn(h.draft.Get(), h.files.Get()) {
+		box := ui.TextRange{Start: c.left, End: c.right, Background: h.look.fill2, Radius: chipRadius, PaddingX: chipPad}
 		if h.lit.Get() == c.file.Label {
-			box.Background, box.Color = h.a.look.solid, h.a.look.onSolid
+			box.Background, box.Color = h.look.solid, h.look.onSolid
 		}
 		out = append(out, box)
 	}
@@ -141,20 +141,20 @@ func onlyMarks(text string) bool {
 // files opens the file.
 func (h *handing) bubbleText(cv *conversation, it *timeline.Item, files []handed) ui.Element {
 	if len(files) == 0 {
-		return ui.Spans(func() []ui.Span { return h.a.foundSpans(cv, it.ID, "", it.Text) }).Selectable()
+		return ui.Spans(func() []ui.Span { return h.foundSpans(cv, it.ID, "", it.Text) }).Selectable()
 	}
 	labels := byLabel(files)
 	text := written(it.Text, labels)
 	runes := []rune(text)
 	words := func(from, to int) {
-		ui.Spans(func() []ui.Span { return h.a.foundSpans(cv, it.ID, string(runes[:from]), string(runes[from:to])) })
+		ui.Spans(func() []ui.Span { return h.foundSpans(cv, it.ID, string(runes[:from]), string(runes[from:to])) })
 	}
 	return ui.RichText(func() {
 		at := 0
 		for _, c := range chipsIn(text, labels) {
 			words(at, c.left)
-			ui.Text(string(runes[c.left:c.right])).Style(s.Background(h.a.look.fill2), s.Radius(chipRadius), s.Padding(1, chipPad), s.TextColor(h.a.look.text)).
-				OnClick(func() { h.openFile(c.file) })
+			ui.Text(string(runes[c.left:c.right])).Style(s.Background(h.look.fill2), s.Radius(chipRadius), s.Padding(1, chipPad), s.TextColor(h.look.text)).
+				OnClick(func() { h.opener.openFile(c.file.Path) })
 			at = c.right
 		}
 		words(at, len(runes))

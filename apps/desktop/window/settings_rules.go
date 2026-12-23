@@ -202,9 +202,9 @@ func (k *keptRules) keptRule(path string) {
 	off := func() bool { return !rule().Enabled }
 	ui.Row().Group().Style(s.Padding(0, rowEnd, 0, 0), s.MinHeight(keptRuleHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		text := ui.Row()
-		opens := a.opensRule(path)
+		opens := a.opener.opensRule(path)
 		if opens {
-			text = ui.ButtonBase().Label(says).Tooltip("Open " + filepath.Base(path)).OnClick(func() { a.cfg.OpenPath(path) })
+			text = ui.ButtonBase().Label(says).Tooltip("Open " + filepath.Base(path)).OnClick(func() { a.opener.open(path) })
 		}
 		text.Key("text").Style(s.Grow(1), s.MinWidth(0), s.Padding(keptRulePad, 0, keptRulePad, rowStart), s.Gap(rowGap), s.Justify(s.Start), s.Align(s.Center), s.TextColor(a.look.text), s.When(off, s.TextColor(a.look.muted))).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {

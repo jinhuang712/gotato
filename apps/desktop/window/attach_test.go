@@ -371,8 +371,8 @@ func committed(number uint64, id, text string, files ...contract.Attachment) cor
 func TestASentMessageShowsItsFiles(t *testing.T) {
 	r := newRig(t)
 	var opened, revealed []string
-	r.app.cfg.OpenPath = func(p string) { opened = append(opened, p) }
-	r.app.cfg.Reveal = func(p string) { revealed = append(revealed, p) }
+	r.app.opener.open = func(p string) { opened = append(opened, p) }
+	r.app.opener.reveal = func(p string) { revealed = append(revealed, p) }
 	r.running()
 	dir := t.TempDir()
 	shot, script := filepath.Join(dir, "shot.png"), filepath.Join(dir, "run.command")

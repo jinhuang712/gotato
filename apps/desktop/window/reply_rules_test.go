@@ -60,7 +60,7 @@ func inFolder(folder string, rules ...string) string {
 func TestAReplySaysWhatRulesItWasGiven(t *testing.T) {
 	var opened []string
 	k := newTalk(t)
-	k.app.cfg.OpenPath = func(path string) { opened = append(opened, path) }
+	k.app.opener.open = func(path string) { opened = append(opened, path) }
 	alpha, beta := filepath.Join(t.TempDir(), "alpha"), filepath.Join(t.TempDir(), "beta")
 	owner, ownerFile := ruleIn(t, alpha, "owner", "**/*.py", "Every `*.py` file names its **owner**.")
 	short, _ := ruleIn(t, alpha, "short", "", "Keep every reply short.")
@@ -102,7 +102,7 @@ func TestAReplySaysWhatRulesItWasGiven(t *testing.T) {
 // A rule whose file is gone opens nothing.
 func TestARuleWithNoFileIsNoButton(t *testing.T) {
 	k := newTalk(t)
-	k.app.cfg.OpenPath = func(path string) { t.Errorf("opened %q", path) }
+	k.app.opener.open = func(path string) { t.Errorf("opened %q", path) }
 	alpha := t.TempDir()
 	short, path := ruleIn(t, alpha, "short", "", "Keep every reply short.")
 	k.arrives("Start")
@@ -120,14 +120,14 @@ func TestARuleWithNoFileIsNoButton(t *testing.T) {
 
 func TestOnlyAFileOfMarkdownIsOpenedAsARule(t *testing.T) {
 	r := newRig(t)
-	r.app.cfg.OpenPath = func(string) {}
+	r.app.opener.open = func(string) {}
 	dir := t.TempDir()
 	for name, want := range map[string]bool{"rule.md": true, "AGENTS.MD": true, "run.command": false, "tool.app": false} {
 		path := filepath.Join(dir, name)
 		if err := os.WriteFile(path, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if got := r.app.opensRule(path); got != want {
+		if got := r.app.opener.opensRule(path); got != want {
 			t.Errorf("opens %s = %v, want %v", name, got, want)
 		}
 	}
@@ -136,7 +136,7 @@ func TestOnlyAFileOfMarkdownIsOpenedAsARule(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{bundle, "rule.md", filepath.Join(dir, "missing.md")} {
-		if r.app.opensRule(path) {
+		if r.app.opener.opensRule(path) {
 			t.Errorf("opens %s", path)
 		}
 	}
@@ -210,7 +210,7 @@ func TestSnapshotReplyRules(t *testing.T) {
 	draw := func(name string, size image.Point, rules []timeline.Rule, press func(tt *ui.Tester)) {
 		t.Helper()
 		a, cv := sampleConversation(t, nil)
-		a.cfg.OpenPath = func(string) {}
+		a.opener.open = func(string) {}
 		for _, it := range cv.live.Peek().Items() {
 			it.Rules = rules
 		}

@@ -124,7 +124,7 @@ func TestStopStopsATask(t *testing.T) {
 	r.daemon.mu.Lock()
 	r.daemon.tasks = []contract.TaskInfo{{ID: "t1", Session: "s1", Running: true, StartedAt: time.Now().Add(-time.Minute)}}
 	r.daemon.mu.Unlock()
-	r.app.reloadTasks()
+	r.app.tasks.reload()
 	r.until("the tasks load", func() bool { return len(r.app.tasks.Peek()) == 1 })
 	r.openPriced()
 	r.app.room.overviewShown.Set(true)
@@ -158,7 +158,7 @@ func TestChangedFileMenu(t *testing.T) {
 		t.Errorf("the clipboard holds %q", got)
 	}
 	var revealed string
-	r.app.cfg.Reveal = func(path string) { revealed = path }
+	r.app.opener.reveal = func(path string) { revealed = path }
 	if err := r.tt.RightClick("chat.go, changed"); err != nil {
 		t.Fatal(err)
 	}

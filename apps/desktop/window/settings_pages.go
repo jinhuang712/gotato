@@ -27,17 +27,11 @@ func (a *App) globalDir() string {
 	return filepath.Join(a.cfg.Home, ".config", "gotato")
 }
 
-// fileActions are the actions of a row that names a file: open it, and
-// show it in Finder.
-func (a *App) fileActions(path string) []rowAction {
-	return append(a.openAction("Open", path), a.revealAction(path)...)
-}
-
 // spaceSkillRow builds one skill of a Workspace's view: its name, its
 // description, from, which names where it comes from, and its actions, which,
 // like a folder's, show under the pointer alone.
 func (a *App) spaceSkillRow(sk contract.SkillInfo, from string) {
-	a.settingRow(sk.Path, sk.Name, a.skillBody(sk, from, ""), func() { a.hoverActions(sk.Path, a.fileActions(sk.Path)) })
+	a.settingRow(sk.Path, sk.Name, a.skillBody(sk, from, ""), func() { a.hoverActions(sk.Path, a.opener.fileActions(sk.Path)) })
 }
 
 // skillBody builds what a skill's row says besides its name: its description
@@ -72,7 +66,7 @@ func (a *App) aboutPage() {
 			for _, f := range []struct{ key, name, path string }{
 				{"sessions", "Conversations", sessions}, {"logs", "Logs", logs}, {"config", "Configuration", a.globalDir()},
 			} {
-				a.aboutRow(f.key, f.name, func() { a.pathValue(f.path).Style(style.TextColor(a.look.text2)) }, a.openAction("Open", f.path)...)
+				a.aboutRow(f.key, f.name, func() { a.pathValue(f.path).Style(style.TextColor(a.look.text2)) }, a.opener.openAction("Open", f.path)...)
 			}
 		})
 	})

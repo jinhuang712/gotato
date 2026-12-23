@@ -27,22 +27,6 @@ func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, ope
 		if output := toolOutput(it); output != "" {
 			m.Item("Copy output", ui.KeyU).OnClick(func() { c.WriteClipboard(output) })
 		}
-		a.toolFileItem(m, cv, it.Tool)
+		a.opener.fileItem(m, a.toolFile(cv, it.Tool))
 	})
-}
-
-// toolFileItem offers the same action as clicking the path on a tool line.
-func (a *App) toolFileItem(m *letterMenu, cv *conversation, t *timeline.ToolCall) {
-	path := a.toolFile(cv, t)
-	if path == "" {
-		return
-	}
-	open := func() { a.openToolFile(cv, t) }
-	pictured := a.thumbs.pictured(handed{Path: path})
-	switch {
-	case pictured && a.cfg.OpenPath != nil:
-		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(open)
-	case !pictured && a.cfg.Reveal != nil:
-		m.Reveal(open)
-	}
 }

@@ -68,7 +68,7 @@ func spaceSnapApp(p Prefs) *App {
 	a.convs.sessions.Set(snapSpaceSessions())
 	a.prefs.Set(p)
 	a.cfg.PickFolder = func(string) (string, bool) { return "", false }
-	a.cfg.Reveal = func(string) {}
+	a.opener.reveal = func(string) {}
 	return a
 }
 

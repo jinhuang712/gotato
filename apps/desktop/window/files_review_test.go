@@ -120,7 +120,7 @@ func reviewed(t *testing.T) (*cardRig, *talk) {
 func TestTheFilesPageHasTwoGroups(t *testing.T) {
 	r, k := reviewed(t)
 	var opened []string
-	r.app.cfg.Reveal = func(path string) { opened = append(opened, path) }
+	r.app.opener.reveal = func(path string) { opened = append(opened, path) }
 	r.saysAll("3 files", "1 changed, 2 read", "+1", "new text")
 	main, layout, ideas := r.mustFind("main.go, changed"), r.mustFind("layout.go, code"), r.mustFind("ideas.md, documents")
 	if main.Y >= layout.Y || layout.Y >= ideas.Y || layout.H != pageRow {

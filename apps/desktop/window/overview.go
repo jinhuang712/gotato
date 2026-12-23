@@ -30,16 +30,3 @@ func (a *App) overview(cv *conversation) {
 		})
 	})
 }
-
-// pathMenu gives a row of a file the menu a right click opens: copy its
-// path, and show it in Finder when the window can.
-func (h *handing) pathMenu(row ui.Element, path string) {
-	a := h.a
-	c := ui.Current()
-	a.popups.contextMenu(row, func(m *letterMenu) {
-		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(path) })
-		if a.cfg.Reveal != nil {
-			m.Reveal(func() { a.cfg.Reveal(path) })
-		}
-	})
-}

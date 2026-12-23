@@ -114,12 +114,12 @@ func TestTheMenuOfAUsedFileRevealsIt(t *testing.T) {
 func TestTheMenuOfATaskOpensItsLogAndStopsIt(t *testing.T) {
 	r := newRig(t)
 	var opened []string
-	r.app.cfg.OpenPath = func(path string) { opened = append(opened, path) }
+	r.app.opener.open = func(path string) { opened = append(opened, path) }
 	// [CONCURRENCY] the App's first load of the tasks may still be reading them.
 	r.daemon.mu.Lock()
 	r.daemon.tasks = []contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: ago(time.Minute)}}
 	r.daemon.mu.Unlock()
-	r.app.reloadTasks()
+	r.app.tasks.reload()
 	r.until("the tasks load", func() bool { return len(r.app.tasks.Peek()) == 1 })
 	r.openPriced()
 	r.app.room.overviewShown.Set(true)

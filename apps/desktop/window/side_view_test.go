@@ -211,7 +211,7 @@ func TestSideFoldedGroupShowsARun(t *testing.T) {
 func TestSideHeaderPlusAndMenu(t *testing.T) {
 	r, _ := sideRig(t)
 	var shown []string
-	r.app.cfg.Reveal = func(path string) { shown = append(shown, path) }
+	r.app.opener.reveal = func(path string) { shown = append(shown, path) }
 	r.app.open("s1")
 	settle(r.tt)
 	if err := r.tt.Hover("alpha"); err != nil {

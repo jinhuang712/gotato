@@ -149,9 +149,9 @@ func (m *modelsView) modelsMenu() {
 			a.prefs.keep(p)
 		})
 		menu.Separator()
-		if a.cfg.OpenPath != nil {
-			menu.Item("Open models.json", ui.KeyM).OnClick(func() { a.cfg.OpenPath(m.modelsFile()) })
-			menu.Item("Open key file", ui.KeyK).OnClick(func() { a.cfg.OpenPath(m.keyFile()) })
+		if a.opener.open != nil {
+			menu.Item("Open models.json", ui.KeyM).OnClick(func() { a.opener.open(m.modelsFile()) })
+			menu.Item("Open key file", ui.KeyK).OnClick(func() { a.opener.open(m.keyFile()) })
 		}
 		menu.Item("Refresh catalog", ui.KeyR).Icon(iconReconnect).OnClick(m.refreshCatalog)
 	})

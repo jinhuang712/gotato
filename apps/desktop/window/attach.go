@@ -42,7 +42,7 @@ func (h *handing) handPaths(paths []string) {
 // hand puts the chips of files where the caret is. The Label of each file is
 // its kind, and gets the next number of the conversation.
 func (h *handing) hand(files []contract.Attachment) {
-	if len(files) == 0 || h.a.draft.field == nil {
+	if len(files) == 0 || h.draft.field == nil {
 		return
 	}
 	known, next := maps.Clone(h.files.Peek()), h.lastNumber()
@@ -54,8 +54,8 @@ func (h *handing) hand(files []contract.Attachment) {
 		known[f.Label], chips[i] = file, file.chip()
 	}
 	h.files.Set(known)
-	h.a.draft.insert(func(before, after []rune) string { return spaced(strings.Join(chips, " "), before, after) })
-	h.a.draft.focus()
+	h.draft.insert(func(before, after []rune) string { return spaced(strings.Join(chips, " "), before, after) })
+	h.draft.focus()
 }
 
 // spaced is chips with the spaces that part them from the text before and
@@ -87,7 +87,7 @@ func (h *handing) lastNumber() int {
 	for _, f := range h.files.Peek() {
 		last = max(last, numberIn(f.Label))
 	}
-	if cv := ui.Untrack(h.a.convs.current); cv != nil {
+	if cv := ui.Untrack(h.convs.current); cv != nil {
 		for _, f := range cv.files() {
 			last = max(last, numberIn(f.Label))
 		}
@@ -139,8 +139,8 @@ func (h *handing) adopt(text string, files []contract.Attachment) string {
 // unhand takes a file out of the draft: each of its chips, with the space
 // that would be left over. The caret stays beside the words it was at.
 func (h *handing) unhand(label string) {
-	_, caret := h.a.draft.field.TextSelection()
-	for _, c := range slices.Backward(chipsIn(h.a.draft.Peek(), h.files.Peek())) {
+	_, caret := h.draft.field.TextSelection()
+	for _, c := range slices.Backward(chipsIn(h.draft.Peek(), h.files.Peek())) {
 		if c.file.Label != label {
 			continue
 		}
@@ -148,8 +148,8 @@ func (h *handing) unhand(label string) {
 			caret = max(c.start, caret-cut)
 		}
 	}
-	h.a.draft.field.SetTextSelection(caret, caret)
-	h.a.draft.focus()
+	h.draft.field.SetTextSelection(caret, caret)
+	h.draft.focus()
 }
 
 // pasteInto returns what a paste into the composer does: it hands over the
@@ -174,18 +174,14 @@ func (h *handing) pasteInto(clipboard ui.Clipboard) func(text string) bool {
 	}
 }
 
-// AttachFiles lets the person pick files to hand over. It is what the menu's
-// Attach Files does.
-func (a *App) AttachFiles() { a.handing.pickFiles() }
-
-// pickFiles asks the person for files while the conversation shows, and hands
-// over those they pick.
-func (h *handing) pickFiles() {
-	if h.a.cfg.PickFiles == nil || h.a.panes.shown() != paneBody {
+// AttachFiles lets the person pick files to hand over, while the conversation
+// shows. It is what the menu's Attach Files does.
+func (a *App) AttachFiles() {
+	if a.cfg.PickFiles == nil || a.panes.shown() != paneBody {
 		return
 	}
 	go func() {
-		paths := h.a.cfg.PickFiles(h.a.cfg.Home)
-		h.a.daemon.post(func() { h.handPaths(paths) })
+		paths := a.cfg.PickFiles(a.cfg.Home)
+		a.daemon.post(func() { a.handing.handPaths(paths) })
 	}()
 }

@@ -125,7 +125,7 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 	r.daemon.mcp.mu.Lock()
 	r.daemon.mcp.list = list
 	r.daemon.mcp.mu.Unlock()
-	r.app.cfg.OpenPath = func(string) {}
+	r.app.opener.open = func(string) {}
 	r.app.panes.settingsShown.Set(true)
 	r.app.panes.settingsPage.Set(pageMCP)
 	want := mcpAsk

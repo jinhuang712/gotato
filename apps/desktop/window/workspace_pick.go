@@ -141,7 +141,7 @@ func (s *spaceState) placeActions() {
 func (s *spaceState) placeVisit(dir string) {
 	row := pickRow{label: "Reveal in Finder", icon: menuLaunch}
 	// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
-	visit := s.a.cfg.Reveal
+	visit := s.a.opener.reveal
 	if w, ok := s.byDir(dir); ok {
 		row, visit = pickRow{label: "Open Workspace", icon: iconWorkspace}, func(string) { s.open(w.ID) }
 	}

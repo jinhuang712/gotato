@@ -122,7 +122,7 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 		})
 		v.standing(t)
 	})
-	v.card.taskMenu(head, t, v.card.logOf(t))
+	v.card.taskMenu(head, t)
 }
 
 // message is the latest line of a task of the list, or why there is none.
@@ -164,7 +164,7 @@ func (v *tasksView) standing(t contract.TaskInfo) {
 // stop builds Stop, whose text ends where that of the other states does.
 func (v *tasksView) stop(id string) {
 	v.textButton("stop-"+id, "Stop", taskStopIcon, nil).Label("Stop").
-		Style(s.TextColor(v.look.bad), s.Margin(0, -padControl, 0, 0), s.NoShrink(true)).OnClick(func() { v.card.stopTask(id) })
+		Style(s.TextColor(v.look.bad), s.Margin(0, -padControl, 0, 0), s.NoShrink(true)).OnClick(func() { v.card.tasks.stop(id) })
 }
 
 // blockOutput builds the end of a task's output, and under it how the task

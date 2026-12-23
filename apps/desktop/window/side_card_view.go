@@ -72,7 +72,7 @@ func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	tick.Get()
 	s, _ := a.convs.session(it.row.ID)
 	s = a.convs.withEvents(s)
-	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.now()), place: it.sub, pinned: it.pinned, tasks: a.tasksRunning(s.ID)}
+	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.now()), place: it.sub, pinned: it.pinned, tasks: a.tasks.running(s.ID)}
 	if s.Running {
 		c.live = a.convs.live(s)
 	}

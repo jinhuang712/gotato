@@ -1,7 +1,6 @@
 package window
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -87,12 +86,12 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 	if r.Slug == "" {
 		most = fileLines
 	}
-	says, holds, opens := ruleWords(r.Text), a.ruleHolds(r), a.opensRule(r.Path)
+	says, holds, opens := ruleWords(r.Text), a.ruleHolds(r), a.opener.opensRule(r.Path)
 	row := ui.Row()
 	if opens {
 		row = ui.ButtonBase().Label(says+", "+holds).OnClick(func() {
 			open.Set(false)
-			a.cfg.OpenPath(r.Path)
+			a.opener.open(r.Path)
 		}).Style(rowGround, s.Justify(s.Start))
 	}
 	row.Key("rule-"+r.Path+"#"+r.Slug).Group().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(gapLoose, gapLoose+2), s.Radius(radiusPick), s.Gap(gapLoose+2), s.Align(s.Start)).Children(func() {
@@ -114,16 +113,6 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 
 // ruleNews are the words beside a rule that says something else than before.
 var ruleNews = map[timeline.RuleState]string{timeline.RuleNew: "New", timeline.RuleChanged: "Changed"}
-
-// opensRule reports whether the window opens the file at path as a rule's.
-func (a *App) opensRule(path string) bool {
-	// [SECURITY] the path is read from the conversation, and opening a script or an app would run it, so only a file of Markdown is opened.
-	if a.cfg.OpenPath == nil || !filepath.IsAbs(path) || !strings.EqualFold(filepath.Ext(path), ".md") {
-		return false
-	}
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().IsRegular()
-}
 
 // ruleWords is what a rule says, without the marks of its Markdown and the
 // empty lines.

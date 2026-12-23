@@ -2,7 +2,6 @@ package window
 
 import (
 	"slices"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -22,19 +21,24 @@ var taskStopIcon = icon(`<rect x="3.9" y="3.9" width="8.2" height="8.2" rx="1.8"
 // taskCard is the background tasks of the open conversation: the card, its rows
 // and what a row does.
 type taskCard struct {
-	// a is the App the tasks belong to.
-	a *App
+	kit
+	tasks  *taskList
+	now    clock
+	cards  *cardsView
+	opener *opener
+
 	// tasksHere are the background tasks of the open conversation, in the order
 	// a card lists them.
 	tasksHere *ui.Memo[[]contract.TaskInfo]
 }
 
-func newTaskCard(a *App) taskCard { return taskCard{a: a} }
+func newTaskCard(k kit, l *taskList, now clock, cards *cardsView, o *opener) taskCard {
+	return taskCard{kit: k, tasks: l, now: now, cards: cards, opener: o}
+}
 
 // taskInks are the colors of the icons of the states of a task.
 func (v *taskCard) taskInks() [taskStates]s.Color {
-	a := v.a
-	return [taskStates]s.Color{a.look.ok, a.look.text2, a.look.text2, a.look.bad}
+	return [taskStates]s.Color{v.look.ok, v.look.text2, v.look.text2, v.look.bad}
 }
 
 // taskTallies are the states that a task is in, as the card counts them.
@@ -91,23 +95,22 @@ func mediumOf(tasks []contract.TaskInfo) mediumKey {
 // it is one line.
 func (v *taskCard) tasksSmall(card CardPref, now taskSum) {
 	if card.Place == placeComposer {
-		v.a.lineFace(tasksTitle, v.taskTallies(now))
+		v.lineFace(tasksTitle, v.taskTallies(now))
 		return
 	}
-	v.a.smallFace(tasksTitle, now.total(), v.taskTallies(now))
+	v.smallFace(tasksTitle, now.total(), v.taskTallies(now))
 }
 
 // tasksMedium builds the medium card: the title with the states at its end, and
 // under it a line for each task that runs.
 func (v *taskCard) tasksMedium(now mediumKey) {
-	a := v.a
-	a.tallyTitle(tasksTitle, v.taskTallies(now.sum))
+	v.tallyTitle(tasksTitle, v.taskTallies(now.sum))
 	ui.Column().Style(s.Margin(filesOver, 0, 0, 0)).Children(func() {
 		for _, t := range now.lines[:now.n] {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-				a.mark(taskIcons[taskStateOf(t)], v.taskInks()[taskStateOf(t)], iconSize)
+				v.mark(taskIcons[taskStateOf(t)], v.taskInks()[taskStateOf(t)], iconSize)
 				ui.Text(t.Command).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextColor(v.taskInk(t))).TruncateMiddle()
-				a.figuresOf(v.taskTime(t), a.look.muted)
+				v.figuresOf(v.taskTime(t), v.look.muted)
 			})
 		}
 	})
@@ -117,9 +120,9 @@ func (v *taskCard) tasksMedium(now mediumKey) {
 // failure, so that the eye goes to what runs and what failed.
 func (v *taskCard) taskInk(t contract.TaskInfo) s.Color {
 	if state := taskStateOf(t); state == taskDone || state == taskStopped {
-		return v.a.look.muted
+		return v.look.muted
 	}
-	return v.a.look.text
+	return v.look.text
 }
 
 // tasksBody is the height of what a medium or large card of the tasks of the
@@ -142,9 +145,9 @@ func (v *taskCard) tasksLine() float32 {
 // task.
 func (v *taskCard) tasksWhole() {
 	ui.DynamicOn(func() int { return len(v.tasksHere.Get()) }, func(n int) {
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.a.counted(tasksTitle, n) })
+		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.counted(tasksTitle, n) })
 	})
-	v.a.cards.rowsBox(cardTasks, v.tasksList)
+	v.cards.rowsBox(cardTasks, v.tasksList)
 }
 
 // tasksList builds every task of the conversation, at most filesShown of them in
@@ -153,35 +156,24 @@ func (v *taskCard) tasksList(columns func() int) {
 	rowList(v.tasksHere.Get, fitted(columns, func() int { return len(v.tasksHere.Get()) }), filesShown, v.taskCell)
 }
 
-// logOf is the path of the log of a task that the window can open, and "" for
-// none.
-func (v *taskCard) logOf(t contract.TaskInfo) string {
-	// [SECURITY] opening a script or an app would run it, so only a log is opened.
-	if v.a.cfg.OpenPath == nil || !strings.HasSuffix(t.Log, ".log") {
-		return ""
-	}
-	return t.Log
-}
-
 // taskCell builds one task: the icon of its state, its command over its time,
 // and while it runs Stop under the pointer. A click opens its log, and a right
 // click offers the log, the command and what the card's own menu does.
 func (v *taskCard) taskCell(t contract.TaskInfo) {
-	a := v.a
-	state, log := taskStateOf(t), v.logOf(t)
-	cell := a.rowCell("task-"+t.ID, t.Command+", "+taskWords[state], ground).Group().Tooltip(t.Command)
-	if log != "" {
-		cell.OnClick(func() { a.cfg.OpenPath(log) })
+	state, log := taskStateOf(t), t.Log
+	cell := v.rowCell("task-"+t.ID, t.Command+", "+taskWords[state], ground).Group().Tooltip(t.Command)
+	if v.opener.opensLog(log) {
+		cell.OnClick(func() { v.opener.open(log) })
 	}
 	cell.Children(func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(taskIcons[state], v.taskInks()[state], iconSize) })
-		a.rowText(t.Command, v.taskInk(t), v.taskTime(t), s.FontFeatures("tnum"))
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { v.mark(taskIcons[state], v.taskInks()[state], iconSize) })
+		v.rowText(t.Command, v.taskInk(t), v.taskTime(t), s.FontFeatures("tnum"))
 		if t.Running {
 			v.stopButton(t.ID)
 		}
 	})
-	v.taskMenu(cell, t, log)
-	a.cards.followRow(cell, "task-"+t.ID)
+	v.taskMenu(cell, t)
+	v.cards.followRow(cell, "task-"+t.ID)
 }
 
 // stopButton builds Stop of a running task, which shows while the pointer or the
@@ -189,21 +181,21 @@ func (v *taskCard) taskCell(t contract.TaskInfo) {
 func (v *taskCard) stopButton(id string) {
 	const inset = (barHeight - stepIcon) / 2
 	ui.Box().Style(s.Margin((fileRow-barHeight)/2, -inset, 0, 0), s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
-		v.a.queueButton("stop-"+id, taskStopIcon, "Stop").OnClick(func() { v.stopTask(id) })
+		v.queueButton("stop-"+id, taskStopIcon, "Stop").OnClick(func() { v.tasks.stop(id) })
 	})
 }
 
 // taskMenu gives a task its menu: its log while the window can open it, its
 // command, Stop while it runs, and then what the card's menu offers.
-func (v *taskCard) taskMenu(cell ui.Element, t contract.TaskInfo, log string) {
+func (v *taskCard) taskMenu(cell ui.Element, t contract.TaskInfo) {
 	c := ui.Current()
-	v.a.cards.cardRowMenu(cell, cardTasks, func(m *letterMenu) {
-		if log != "" {
-			m.Item("Open log", ui.KeyO).Icon(iconToolRead).OnClick(func() { v.a.cfg.OpenPath(log) })
+	v.cards.cardRowMenu(cell, cardTasks, func(m *letterMenu) {
+		if v.opener.opensLog(t.Log) {
+			m.Item("Open log", ui.KeyO).Icon(iconToolRead).OnClick(func() { v.opener.open(t.Log) })
 		}
 		m.Item("Copy command", ui.KeyC).Icon(iconToolBash).OnClick(func() { c.WriteClipboard(t.Command) })
 		if t.Running {
-			m.Item("Stop", ui.KeyT).Danger(iconStop).OnClick(func() { v.stopTask(t.ID) })
+			m.Item("Stop", ui.KeyT).Danger(iconStop).OnClick(func() { v.tasks.stop(t.ID) })
 		}
 	})
 }

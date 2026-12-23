@@ -21,8 +21,8 @@ type usedView struct {
 func usedRig(t *testing.T, card string) *usedView {
 	t.Helper()
 	r := &usedView{cardRig: usageRig(t)}
-	r.app.cfg.OpenPath = func(path string) { r.opened = append(r.opened, path) }
-	r.app.cfg.Reveal = func(path string) { r.revealed = append(r.revealed, path) }
+	r.app.opener.open = func(path string) { r.opened = append(r.opened, path) }
+	r.app.opener.reveal = func(path string) { r.revealed = append(r.revealed, path) }
 	r.putCard(cardFiles, placeSidebar, cardSmall)
 	r.putCard(card, placeSidebar, cardLarge)
 	return r

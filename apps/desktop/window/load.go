@@ -34,7 +34,7 @@ func (a *App) reload() {
 	a.reloadState()
 	a.reloadSessions()
 	a.spaces.reload()
-	a.reloadTasks()
+	a.tasks.reload()
 	a.mcp.reloadMCP()
 	a.suggested.reloadSuggested()
 }
@@ -160,7 +160,7 @@ func (a *App) noticed(n contract.Notice) {
 	case contract.NoticeCatalog:
 		a.reload()
 	case contract.NoticeTasks:
-		a.reloadTasks()
+		a.tasks.reload()
 	case contract.NoticeMCPServers:
 		a.mcp.changed.Set(a.mcp.changed.Peek() + 1)
 		a.mcp.reloadMCP()

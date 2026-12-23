@@ -42,8 +42,12 @@ func (f handed) number() string {
 // the next message carries: those whose chip it holds. So deleting a chip
 // takes its file out, and undoing that puts it back.
 type handing struct {
-	// a is the App the files are handed over in.
-	a *App
+	kit
+	draft  *draft
+	convs  *conversations
+	thumbs *thumbs
+	opener *opener
+
 	// files are the files the draft may name, by label.
 	files *ui.Signal[map[string]handed]
 	// over says files are dragged over the window, and lit is the label of the
@@ -58,8 +62,8 @@ type handing struct {
 	regained string
 }
 
-func newHanding(a *App) handing {
-	return handing{a: a, files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""), sent: map[string][]handed{}}
+func newHanding(k kit, d *draft, convs *conversations, th *thumbs, o *opener) handing {
+	return handing{kit: k, draft: d, convs: convs, thumbs: th, opener: o, files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""), sent: map[string][]handed{}}
 }
 
 // keyOf is the key of a file's picture: the hash of a file with no path, and
@@ -110,7 +114,7 @@ func (h *handing) arrival(text string, files []handed) s.Attr {
 	delete(h.sent, text)
 	for i, f := range files {
 		if i < len(before) {
-			h.a.thumbs.rename(before[i].key, f.key)
+			h.thumbs.rename(before[i].key, f.key)
 		}
 	}
 	shown := ui.NewAnimated(0, fadeMotion)
@@ -123,7 +127,7 @@ func (h *handing) arrival(text string, files []handed) s.Attr {
 func (h *handing) dropSent() {
 	known := h.files.Peek()
 	kept := map[string]handed{}
-	for _, f := range namedIn(h.a.draft.Peek()+"\n"+h.a.draft.back.Peek().kept, known) {
+	for _, f := range namedIn(h.draft.Peek()+"\n"+h.draft.back.Peek().kept, known) {
 		kept[f.Label] = f
 	}
 	if len(kept) != len(known) {

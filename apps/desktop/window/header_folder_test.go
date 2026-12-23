@@ -13,7 +13,7 @@ import (
 func TestTheFolderStandsUnderTheTitle(t *testing.T) {
 	r := newRigListing(t, []contract.SessionInfo{{ID: "s1", Title: "Sort the invoices", Workspace: "/Users/sam/invoices"}})
 	var shown []string
-	r.app.cfg.Reveal = func(path string) { shown = append(shown, path) }
+	r.app.opener.reveal = func(path string) { shown = append(shown, path) }
 	r.app.workspace.Set("/Users/sam/new")
 	// The sidebar names the conversation too.
 	r.app.ToggleSidebar()

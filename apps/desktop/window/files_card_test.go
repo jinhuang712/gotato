@@ -173,8 +173,8 @@ func TestFilesCardTotal(t *testing.T) {
 func TestAClickOnAChangedFile(t *testing.T) {
 	r, _ := filesRig(t, append(slices.Clone(workFiles), timeline.FileChange{Path: workFolder + "/chart.png", Created: true})...)
 	var opened, revealed []string
-	r.app.cfg.OpenPath = func(p string) { opened = append(opened, p) }
-	r.app.cfg.Reveal = func(p string) { revealed = append(revealed, p) }
+	r.app.opener.open = func(p string) { opened = append(opened, p) }
+	r.app.opener.reveal = func(p string) { revealed = append(revealed, p) }
 	for _, label := range []string{"chart.png, new", "match.py, new", "old.xlsx, deleted"} {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatalf("%v: %q", err, r.tt.Texts())
@@ -235,7 +235,7 @@ func TestFilesCardDetails(t *testing.T) {
 // A card is dragged by a file in it, which does not open.
 func TestDragTheCardByAFile(t *testing.T) {
 	r, _ := filesRig(t, workFiles...)
-	r.app.cfg.Reveal = func(p string) { t.Errorf("%s was revealed", p) }
+	r.app.opener.reveal = func(p string) { t.Errorf("%s was revealed", p) }
 	file, _ := r.tt.Find("match.py, new")
 	from := ui.Point{X: file.X + file.W/2, Y: file.Y + file.H/2}
 	r.tt.Press(from, 0)
@@ -254,7 +254,7 @@ func TestDragTheCardByAFile(t *testing.T) {
 // Finder only while the file is there.
 func TestTheMenuOfAChangedFile(t *testing.T) {
 	r, _ := filesRig(t, workFiles...)
-	r.app.cfg.Reveal = func(string) {}
+	r.app.opener.reveal = func(string) {}
 	for label, there := range map[string]bool{"match.py, new": true, "old.xlsx, deleted": false} {
 		if err := r.tt.RightClick(label); err != nil {
 			t.Fatal(err)

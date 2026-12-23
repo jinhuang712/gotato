@@ -108,7 +108,7 @@ func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string])
 		cell.Style(s.When(func() bool { return selected.Get() == f.Path }, s.Background(a.look.fill2)))
 		cell.OnClick(func() { selected.Set(f.Path) })
 	} else if !f.Deleted {
-		cell.OnClick(func() { a.handing.openFile(handed{Path: f.Path}) })
+		cell.OnClick(func() { a.opener.openFile(f.Path) })
 	}
 	cell.Children(func() {
 		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { v.kindMark(changeKind(f), iconSize) })
@@ -160,8 +160,8 @@ func (v *filesView) fileMenu(cell ui.Element, f timeline.FileChange) {
 			m.Item("View diff", ui.KeyD).Icon(iconToolEdit).OnClick(func() { a.panes.openInspection(inspectionTarget{card: cardFiles, item: f.Path}) })
 		}
 		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(f.Path) })
-		if a.cfg.Reveal != nil && !f.Deleted {
-			m.Reveal(func() { a.cfg.Reveal(f.Path) })
+		if !f.Deleted {
+			a.opener.revealItem(m, f.Path)
 		}
 	})
 }

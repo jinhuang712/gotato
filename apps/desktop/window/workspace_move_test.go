@@ -173,7 +173,7 @@ func TestAMessageSentAnewWaitsForTheMove(t *testing.T) {
 func TestAFolderStaysWhileARunGoes(t *testing.T) {
 	r := moveRig(t)
 	var shown []string
-	r.app.cfg.Reveal = func(path string) { shown = append(shown, path) }
+	r.app.opener.reveal = func(path string) { shown = append(shown, path) }
 	started := core.NewHeader("s1", "r1", 0)
 	started.Number = 1
 	r.feed(core.RunStarted{Header: started})

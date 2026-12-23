@@ -61,7 +61,7 @@ func TestTheModelsMenuOpensItsFiles(t *testing.T) {
 // With no way to open a path, no row offers to.
 func TestSettingsHideActionsItCannotDo(t *testing.T) {
 	a := settingsApp(pageAbout, new([]string), new([]string))
-	a.cfg.OpenPath, a.cfg.Reveal = nil, nil
+	a.opener.open, a.opener.reveal = nil, nil
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	tt.Frame()
 	if !slices.Contains(tt.Texts(), "Logs") {

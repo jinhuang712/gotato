@@ -61,10 +61,8 @@ func (a *App) toolFile(cv *conversation, t *timeline.ToolCall) string {
 	return filepath.Join(info.Workspace, t.Summary)
 }
 
-// openToolFile opens the file a tool call names as openFile opens a file
-// handed over: a picture, and any other file in the Finder.
+// openToolFile opens the file a tool call names: a picture, and any other file
+// in the Finder.
 func (a *App) openToolFile(cv *conversation, t *timeline.ToolCall) {
-	if path := a.toolFile(cv, t); path != "" {
-		a.handing.openFile(handed{Path: path})
-	}
+	a.opener.openFile(a.toolFile(cv, t))
 }

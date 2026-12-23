@@ -47,7 +47,7 @@ func TestTheMenuOfAUsedFile(t *testing.T) {
 	if got, want := r.tt.Clipboard(), "/Users/sam/dev/gotato/data/costs.csv"; got != want {
 		t.Errorf("the clipboard holds %q, want %q", got, want)
 	}
-	r.app.cfg.Reveal = nil
+	r.app.opener.reveal = nil
 	if err := r.tt.RightClick("cards.go, code"); err != nil {
 		t.Fatal(err)
 	}

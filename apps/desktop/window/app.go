@@ -137,6 +137,8 @@ type App struct {
 	// and popups opens the menus and the panels over it.
 	prefs  *preferences
 	popups *popups
+	// opener opens a path, or shows it in Finder.
+	opener *opener
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState
@@ -152,8 +154,8 @@ type App struct {
 	// Agent suggests.
 	rules     keptRules
 	suggested suggestedRules
-	// tasks are the Daemon's background tasks, newest first.
-	tasks *ui.Signal[[]contract.TaskInfo]
+	// tasks are the Daemon's background tasks.
+	tasks *taskList
 	// rename is the title the person edits, moreOpen says whether the
 	// header's menu shows, and find is the find field of the conversation.
 	rename   renaming
@@ -197,13 +199,14 @@ func New(cfg Config) *App {
 		status:      ui.NewSignalFunc(contract.Status{}, nil),
 		link:        ui.NewSignal(linkUp),
 		startFailed: ui.NewSignal(false),
-		tasks:       ui.NewSignalFunc([]contract.TaskInfo(nil), nil),
 		started:     ui.NewSignal(0),
 		draft:       newDraft(),
 		workspace:   ui.NewSignal(cfg.Workspace),
 		prefs:       newPreferences(cfg.PrefsPath),
 	}
 	a.popups = &popups{prefs: a.prefs}
+	a.tasks = newTaskList(a.daemon, a.convs, a.problem)
+	a.opener = &opener{open: cfg.OpenPath, reveal: cfg.Reveal, thumbs: &a.thumbs, popups: a.popups}
 	a.now = func() time.Time { return a.cfg.Now() }
 	a.initViews()
 	return a
@@ -221,7 +224,7 @@ func (a *App) initViews() {
 	a.sizes = newCompactSizes(a.daemon, a.now, a.prefs, a.convs, &a.picker)
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
-	a.handing = newHanding(a)
+	a.handing = newHanding(a.kit, a.draft, a.convs, &a.thumbs, a.opener)
 	a.picker = newModelPicker(a.kit, a.convs, a.catalog, a.popups)
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)
@@ -230,7 +233,7 @@ func (a *App) initViews() {
 	a.used = newLedgerView(a.kit, a.convs, &a.cards)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)
-	a.taskCard = newTaskCard(a)
+	a.taskCard = newTaskCard(a.kit, a.tasks, a.now, &a.cards, a.opener)
 	a.room = newRoomView(a)
 	a.rename = newRenaming(a.kit, a.prefs, a.convs, a.problem, a.reloadSessions)
 	a.side = newSidebar(a)

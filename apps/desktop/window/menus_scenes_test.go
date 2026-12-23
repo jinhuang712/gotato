@@ -35,7 +35,7 @@ func sampledRig(t *testing.T) *rig {
 	t.Helper()
 	r := newRigListing(t, sampleList)
 	r.app.cfg.SaveFile = func(string, []byte) {}
-	r.app.cfg.Reveal = func(string) {}
+	r.app.opener.reveal = func(string) {}
 	r.sampled()
 	return r
 }
@@ -76,7 +76,7 @@ func menuScenes() []menuScene {
 		}, []string{"Rename R", "Pin P", "Fork F", "Copy Session ID I", "Delete D"}},
 		{"folder", func(t *testing.T) *ui.Tester {
 			r, _ := sideRig(t)
-			r.app.cfg.Reveal = func(string) {}
+			r.app.opener.reveal = func(string) {}
 			return rightClicked(t, r.tt, "alpha")
 		}, []string{"New conversation here N", "Copy path C", "Reveal in Finder F"}},
 		{"workspace", func(t *testing.T) *ui.Tester {

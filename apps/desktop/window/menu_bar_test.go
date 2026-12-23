@@ -191,7 +191,7 @@ func TestMenuBarHelpAndExport(t *testing.T) {
 	saved := make(chan string, 1)
 	r.app.cfg.SaveFile = func(_ string, data []byte) { saved <- string(data) }
 	var opened string
-	r.app.cfg.OpenPath = func(path string) { opened = path }
+	r.app.opener.open = func(path string) { opened = path }
 	r.app.status.Set(contract.Status{DataDir: "/data"})
 	r.sampled()
 	r.pickBar(bar["Export Conversation as Markdown…"])

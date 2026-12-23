@@ -85,7 +85,7 @@ func TestTheLetterOfADisabledEntryDoesNothing(t *testing.T) {
 // the entry whose label starts with it.
 func TestALetterNoEntryHasMovesNothing(t *testing.T) {
 	r, _ := sideRig(t)
-	r.app.cfg.Reveal = func(string) {}
+	r.app.opener.reveal = func(string) {}
 	rightClicked(t, r.tt, "alpha")
 	r.tt.Key(0, ui.KeyDown)
 	r.tt.Key(0, ui.KeyR)

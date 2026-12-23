@@ -112,7 +112,7 @@ func foundRuns(spot findSpot, id, before, text string) []foundRun {
 // marked, the current one more strongly, as foundRuns cuts it. With
 // nothing to find, it is text alone. A binding that calls it follows the
 // field.
-func (a *App) foundSpans(cv *conversation, id, before, text string) []ui.Span {
+func (k kit) foundSpans(cv *conversation, id, before, text string) []ui.Span {
 	spot := findSpot{}
 	if cv.spot != nil {
 		spot = cv.spot.Get()
@@ -123,9 +123,9 @@ func (a *App) foundSpans(cv *conversation, id, before, text string) []ui.Span {
 		spans[i] = ui.Span{Text: r.text}
 		switch {
 		case r.now:
-			spans[i].Style = s.Of(s.Background(a.look.foundNow), s.Radius(markRadius))
+			spans[i].Style = s.Of(s.Background(k.look.foundNow), s.Radius(markRadius))
 		case r.marked:
-			spans[i].Style = s.Of(s.Background(a.look.found), s.Radius(markRadius))
+			spans[i].Style = s.Of(s.Background(k.look.found), s.Radius(markRadius))
 		}
 	}
 	return spans

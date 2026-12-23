@@ -132,22 +132,6 @@ func (a *App) pageTitle(page int) {
 // keep settingsTitleGap between them.
 const settingsRowInset = settingRowPad
 
-// openAction and revealAction open a path, and show it in Finder. Each is
-// absent when the window was given no way to do it.
-func (a *App) openAction(label, path string) []rowAction {
-	if a.cfg.OpenPath == nil || path == "" {
-		return nil
-	}
-	return []rowAction{{label, func() { a.cfg.OpenPath(path) }}}
-}
-
-func (a *App) revealAction(path string) []rowAction {
-	if a.cfg.Reveal == nil || path == "" {
-		return nil
-	}
-	return []rowAction{{"Reveal in Finder", func() { a.cfg.Reveal(path) }}}
-}
-
 // pathValue builds a path in the code face, on one line, cut in its middle
 // when it is too long.
 func (a *App) pathValue(path string) ui.Element {

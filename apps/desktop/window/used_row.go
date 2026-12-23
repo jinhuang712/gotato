@@ -38,13 +38,8 @@ func (v *cardsView) usedActOf(card string, it usedItem) usedAct {
 	switch card {
 	case cardFiles:
 		return usedAct{
-			click: func() { a.handing.openFile(handed{Path: it.Detail}) },
-			menu: func(m *letterMenu) {
-				m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(it.Detail) })
-				if a.cfg.Reveal != nil {
-					m.Reveal(func() { a.cfg.Reveal(it.Detail) })
-				}
-			},
+			click: func() { a.opener.openFile(it.Detail) },
+			menu:  func(m *letterMenu) { a.opener.pathItems(m, c, it.Detail) },
 		}
 	case cardExtensions:
 		return usedAct{menu: func(m *letterMenu) {

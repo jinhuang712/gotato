@@ -74,7 +74,7 @@ const (
 // stays made while it is closed, since a tile moves only in a row that showed
 // before it.
 func (h *handing) handedStrip() {
-	files := ui.NewMemoFunc(func() []handed { return namedIn(h.a.draft.Get(), h.files.Get()) }, nil)
+	files := ui.NewMemoFunc(func() []handed { return namedIn(h.draft.Get(), h.files.Get()) }, nil)
 	several := func() bool { return len(files.Get()) > 1 }
 	open := ui.AnimateTo(func() float32 {
 		if len(files.Get()) == 0 {
@@ -101,7 +101,7 @@ func (h *handing) tile(f handed, several func() bool) {
 			}
 		}).Children(func() {
 		h.opens(f).Style(s.Width(tileSize), s.Height(tileSize), s.Radius(radiusControl)).Children(func() {
-			picture := h.a.thumbs.of(f)
+			picture := h.thumbs.of(f)
 			ui.Show(func() bool { return picture.Get() != nil }, func() {
 				h.picture(picture, radiusControl)
 				ui.Show(several, func() { h.badge(f) })
@@ -121,18 +121,18 @@ func (h *handing) tile(f handed, several func() bool) {
 // pictures are there before a name could be read.
 func (h *handing) namedTile(f handed, several func() bool) {
 	named := ui.NewAnimated(1, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
-	if h.a.thumbs.pictured(f) {
+	if h.thumbs.pictured(f) {
 		named.Jump(0)
 		named.Set(1)
 	}
-	ui.Box().Style(filling, s.Background(h.a.look.fill2))
+	ui.Box().Style(filling, s.Background(h.look.fill2))
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(tilePad), s.Align(s.Start), ui.LiveOpacity(named)).Children(func() {
-		ui.Row().Style(s.Gap(tileInset), s.TextColor(h.a.look.text2)).Children(func() {
+		ui.Row().Style(s.Gap(tileInset), s.TextColor(h.look.text2)).Children(func() {
 			h.fileIcon(f)
 			ui.Show(several, func() { h.numberOf(f) })
 		})
 		ui.Spacer()
-		ui.Text(f.name()).Style(s.FontSize(sizeTile), s.LineHeight(tileLine), s.MaxLines(2), s.TextColor(h.a.look.text))
+		ui.Text(f.name()).Style(s.FontSize(sizeTile), s.LineHeight(tileLine), s.MaxLines(2), s.TextColor(h.look.text))
 	})
 }
 
@@ -165,20 +165,8 @@ func (h *handing) opens(f handed) ui.Element {
 	if f.Path == "" {
 		return b
 	}
-	h.pathMenu(b, f.Path)
-	return b.OnClick(func() { h.openFile(f) })
-}
-
-// openFile opens a file the person handed over.
-func (h *handing) openFile(f handed) {
-	open := h.a.cfg.Reveal
-	// [SECURITY] opening a script or an app would run it, so only what the system shows is opened.
-	if h.a.thumbs.pictured(f) {
-		open = h.a.cfg.OpenPath
-	}
-	if open != nil && f.Path != "" {
-		open(f.Path)
-	}
+	h.opener.pathMenu(b, f.Path)
+	return b.OnClick(func() { h.opener.openFile(f.Path) })
 }
 
 // picture fills its parent, rounded by radius, with a file's picture, cut at
@@ -186,7 +174,7 @@ func (h *handing) openFile(f handed) {
 // apart from a white window.
 func (h *handing) picture(of *ui.Signal[ui.ImageSource], radius float32) {
 	ui.Image(of).Fit(ui.Cover).ObjectPosition(0, 0).Style(filling, pictureMotion)
-	ui.Box().Style(filling, s.ZIndex(1), s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: h.a.look.line2, Inset: true}))
+	ui.Box().Style(filling, s.ZIndex(1), s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: h.look.line2, Inset: true}))
 }
 
 // pictureMotion fades in a picture that was made after its place showed.

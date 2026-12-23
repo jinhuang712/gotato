@@ -41,7 +41,7 @@ func (h *handing) sentFile(f handed) {
 		height = shotAlone
 	}
 	switch {
-	case !h.a.thumbs.pictured(f):
+	case !h.thumbs.pictured(f):
 		h.fileLine(f)
 	case strings.HasPrefix(f.Label, contract.AttachedImage):
 		h.shot(f, height*shapeOf(f.Note), height, h.badge)
@@ -53,8 +53,8 @@ func (h *handing) sentFile(f handed) {
 // shot builds the picture of a sent file, with what over lays on it. Its size
 // is known from the message, so nothing moves as the picture arrives.
 func (h *handing) shot(f handed, width, height float32, over func(handed)) {
-	picture := h.a.thumbs.of(f)
-	h.opens(f).Key("shot-"+f.Label).Style(s.Width(min(width, bubbleWidth)), s.Height(height), s.Radius(radiusShot), s.Background(h.a.look.fill)).Children(func() {
+	picture := h.thumbs.of(f)
+	h.opens(f).Key("shot-"+f.Label).Style(s.Width(min(width, bubbleWidth)), s.Height(height), s.Radius(radiusShot), s.Background(h.look.fill)).Children(func() {
 		ui.Show(func() bool { return picture.Get() != nil }, func() { h.picture(picture, radiusShot) })
 		over(f)
 	})
@@ -71,13 +71,13 @@ func (h *handing) pageFoot(f handed) {
 // fileLine builds a sent file with no picture: its icon, its name and its
 // size.
 func (h *handing) fileLine(f handed) {
-	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight+gapLoose), s.Padding(0, blockPad), s.Radius(radiusShot), s.Background(h.a.look.fill2), s.MaxWidth(bubbleWidth)).Children(func() {
-		ui.Row().Style(s.Gap(gapLoose), s.MinWidth(0), s.TextColor(h.a.look.text2)).Children(func() {
+	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight+gapLoose), s.Padding(0, blockPad), s.Radius(radiusShot), s.Background(h.look.fill2), s.MaxWidth(bubbleWidth)).Children(func() {
+		ui.Row().Style(s.Gap(gapLoose), s.MinWidth(0), s.TextColor(h.look.text2)).Children(func() {
 			h.fileIcon(f)
 			h.numberOf(f)
-			ui.Text(f.name()).Style(s.FontSize(sizeUI), s.TextColor(h.a.look.text), s.SingleLine(true), s.MinWidth(0))
+			ui.Text(f.name()).Style(s.FontSize(sizeUI), s.TextColor(h.look.text), s.SingleLine(true), s.MinWidth(0))
 			if _, size, ok := strings.Cut(f.Note, ", "); ok {
-				ui.Text(size).Style(s.FontSize(sizeCaption), s.TextColor(h.a.look.muted), s.SingleLine(true), s.NoShrink(true))
+				ui.Text(size).Style(s.FontSize(sizeCaption), s.TextColor(h.look.muted), s.SingleLine(true), s.NoShrink(true))
 			}
 		})
 	})

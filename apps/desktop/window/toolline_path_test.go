@@ -28,8 +28,8 @@ func newPathRig(t *testing.T) *pathRig {
 	t.Helper()
 	list := []contract.SessionInfo{{ID: "s1", Title: "Paths", Workspace: "/work/app", UpdatedAt: fixedNow}}
 	r := &pathRig{rig: newRigListing(t, list)}
-	r.app.cfg.OpenPath = func(p string) { r.opened = append(r.opened, p) }
-	r.app.cfg.Reveal = func(p string) { r.revealed = append(r.revealed, p) }
+	r.app.opener.open = func(p string) { r.opened = append(r.opened, p) }
+	r.app.opener.reveal = func(p string) { r.revealed = append(r.revealed, p) }
 	r.app.open("s1")
 	for _, e := range pathEvents(t) {
 		r.daemon.events <- e

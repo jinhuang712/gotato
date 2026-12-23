@@ -110,10 +110,7 @@ func (b *sidebar) headMenu(head ui.Element, dir string) {
 	c := ui.Current()
 	a.popups.contextMenu(head, func(m *letterMenu) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(dir) })
-		m.Item("Copy path", ui.KeyC).Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
-		if a.cfg.Reveal != nil {
-			m.Reveal(func() { a.cfg.Reveal(dir) }).Disabled(dir == "")
-		}
+		a.opener.pathItems(m, c, dir)
 		b.order.resetItem(m)
 	})
 }

@@ -51,7 +51,7 @@ type tasksCardView struct {
 func tasksRig(t *testing.T, tasks ...contract.TaskInfo) *tasksCardView {
 	t.Helper()
 	r := &tasksCardView{cardRig: newCardRig(t)}
-	r.app.cfg.OpenPath = func(path string) { r.opened = append(r.opened, path) }
+	r.app.opener.open = func(path string) { r.opened = append(r.opened, path) }
 	for _, name := range []string{cardContext, cardProgress, cardFiles} {
 		r.app.cards.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
@@ -205,7 +205,7 @@ func TestAClickOnATask(t *testing.T) {
 // A window that cannot open a path opens none, and a task has no click then.
 func TestATaskWithNoWayToOpenItsLog(t *testing.T) {
 	r := tasksRig(t, workTasks...)
-	r.app.cfg.OpenPath = nil
+	r.app.opener.open = nil
 	r.app.tasks.Set(nil)
 	settle(r.tt)
 	r.app.tasks.Set(workTasks)
@@ -227,8 +227,8 @@ func TestStopOnATask(t *testing.T) {
 	r.daemon.mu.Lock()
 	r.daemon.tasks = []contract.TaskInfo{{ID: "t1", Session: "s1", Command: "sleep 60", Log: "/tmp/t1.log", Running: true, StartedAt: time.Now().Add(-time.Minute)}}
 	r.daemon.mu.Unlock()
-	r.app.cfg.OpenPath = func(p string) { t.Errorf("%s was opened", p) }
-	r.app.reloadTasks()
+	r.app.opener.open = func(p string) { t.Errorf("%s was opened", p) }
+	r.app.tasks.reload()
 	r.until("the tasks load", func() bool { return len(r.app.tasks.Peek()) == 1 })
 	r.openPriced()
 	r.app.room.overviewShown.Set(true)

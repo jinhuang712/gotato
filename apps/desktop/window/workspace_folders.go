@@ -121,7 +121,7 @@ const spaceFolderName = 220
 func (s *spaceState) folderActions(f contract.WorkspaceFolder, full string, src folderSource) {
 	var actions []rowAction
 	if !f.Missing {
-		actions = s.a.revealAction(full)
+		actions = s.a.opener.revealAction(full)
 	}
 	actions = append(actions, rowAction{"Remove", func() {
 		rest := slices.DeleteFunc(paths(src.list()), func(p string) bool { return p == f.Path })

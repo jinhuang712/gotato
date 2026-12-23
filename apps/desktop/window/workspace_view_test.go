@@ -215,7 +215,7 @@ func TestRevealAFolderAndRemoveTheLast(t *testing.T) {
 	r.app.spaces.reload()
 	r.until("the list loads", func() bool { return len(r.app.spaces.list.Peek().Workspaces[2].Folders) == 2 })
 	var shown []string
-	r.app.cfg.Reveal = func(path string) { shown = append(shown, path) }
+	r.app.opener.reveal = func(path string) { shown = append(shown, path) }
 	r.app.spaces.open("taxes")
 	r.until("the view shows", func() bool { return r.shows("Folders") })
 	if _, ok := r.tt.Find("Reveal in Finder"); !ok {

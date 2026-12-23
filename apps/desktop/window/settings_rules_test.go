@@ -198,7 +198,7 @@ func TestARuleOpensItsFileAndTheAgentChangesIt(t *testing.T) {
 	}
 	r := newRig(t)
 	var opened []string
-	r.app.cfg.OpenPath = func(path string) { opened = append(opened, path) }
+	r.app.opener.open = func(path string) { opened = append(opened, path) }
 	r.daemon.rules.kept = kept
 	r.app.panes.settingsPage.Set(pageRules)
 	r.app.panes.settingsShown.Set(true)

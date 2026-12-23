@@ -14,8 +14,8 @@ import (
 // written to opened and revealed.
 func settingsApp(page int, opened, revealed *[]string) *App {
 	a := sampleApp()
-	a.cfg.OpenPath = func(p string) { *opened = append(*opened, p) }
-	a.cfg.Reveal = func(p string) { *revealed = append(*revealed, p) }
+	a.opener.open = func(p string) { *opened = append(*opened, p) }
+	a.opener.reveal = func(p string) { *revealed = append(*revealed, p) }
 	a.panes.settingsShown.Set(true)
 	a.panes.settingsPage.Set(page)
 	c := a.catalog.Peek()

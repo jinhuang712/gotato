@@ -16,8 +16,8 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 	help := &mygo.MenuItem{Label: "Help", Submenu: []*mygo.MenuItem{
 		a.barItem("Keyboard Shortcuts", "shortcuts", nil, a.showShortcuts),
 		a.barItem("Open Daemon Logs", "", func() bool {
-			return a.status.Get().DataDir != "" && a.cfg.OpenPath != nil
-		}, func() { a.cfg.OpenPath(dataPath(a.status.Peek().DataDir, logsDir)) }),
+			return a.status.Get().DataDir != "" && a.opener.open != nil
+		}, func() { a.opener.open(dataPath(a.status.Peek().DataDir, logsDir)) }),
 	}}
 	if runtime.GOOS == "darwin" {
 		help.Role = mygo.RoleHelp
