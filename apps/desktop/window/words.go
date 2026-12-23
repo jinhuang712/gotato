@@ -104,7 +104,7 @@ const (
 // brief writes a path in a few words: a short one whole, and of a long one
 // only its last names after an ellipsis.
 func brief(path string) string {
-	if len(path) <= briefPath {
+	if utf8.RuneCountInString(path) <= briefPath {
 		return path
 	}
 	names := strings.Split(path, "/")

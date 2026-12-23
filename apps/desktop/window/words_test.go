@@ -14,6 +14,7 @@ func TestBriefKeepsTheEndOfALongPath(t *testing.T) {
 	for path, want := range map[string]string{
 		"~/dev/projects/gotato": "~/dev/projects/gotato",
 		"/var/folders/zs/hzg86f9d11j5xltb28qtt4pr0000gn/T/work/002": "…/work/002",
+		"/Users/sam/项目/客户资料/二零二六年/合同与发票/已签署":                        "/Users/sam/项目/客户资料/二零二六年/合同与发票/已签署",
 		"averyveryveryveryveryveryveryveryveryverylongsinglename":   "averyveryveryveryveryveryveryveryveryverylongsinglename",
 	} {
 		if got := brief(path); got != want {

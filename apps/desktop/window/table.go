@@ -25,7 +25,7 @@ const tableFrame = 2
 // width. A reply with no table, or with no width yet, keeps the theme's. The
 // columns are measured once, the first time a width asks for them, with the
 // theme as th is when fitTables is called; th itself is left as it is.
-func (a *App) fitTables(col ui.Element, text string, th *markdown.Theme) func() float32 {
+func fitTables(col ui.Element, text string, th *markdown.Theme) func() float32 {
 	theme := *th
 	if !strings.Contains(text, "|") {
 		return func() float32 { return theme.TableMaxColumn }
@@ -77,7 +77,7 @@ func measureTables(text string, th *markdown.Theme) [][]float32 {
 	doc := parser.New(parser.Default)
 	doc.Set(text)
 	var out [][]float32
-	for i := 0; i < doc.Len(); i++ {
+	for i := range doc.Len() {
 		if b := doc.Block(i); b.Kind == parser.Table {
 			out = append(out, measureTable(doc, i, th))
 		}
@@ -105,11 +105,20 @@ func measureTable(doc *parser.Document, i int, th *markdown.Theme) []float32 {
 }
 
 // cellSpans are the spans a cell's text is measured with: its code in the
-// code font, the rest in the body's, all in weight.
-func cellSpans(inlines []parser.Inline, th *markdown.Theme, weight s.Weight) []ui.Span {
+// code font, the rest in the body's, what is bold in its weight and all else in
+// plain.
+func cellSpans(inlines []parser.Inline, th *markdown.Theme, plain s.Weight) []ui.Span {
 	var spans []ui.Span
-	for _, in := range inlines {
+	// bold is where the last bold part ends.
+	bold := 0
+	for i, in := range inlines {
+		weight := plain
+		if i < bold {
+			weight = th.StrongWeight
+		}
 		switch in.Kind {
+		case parser.Strong:
+			bold = max(bold, in.Next)
 		case parser.Code:
 			spans = append(spans, ui.Span{Text: in.Text, Style: s.Of(s.Font(th.CodeFont), s.FontSize(th.CodeSize*th.FontSize), s.FontWeight(weight))})
 		case parser.Text, parser.SoftBreak:

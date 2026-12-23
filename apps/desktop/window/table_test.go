@@ -96,3 +96,19 @@ func TestATableFitsTheColumn(t *testing.T) {
 		}
 	}
 }
+
+// A cell is measured with its bold words in the weight they are drawn in, also
+// where code stands among them, and what follows them in its own.
+func TestABoldCellIsMeasuredBold(t *testing.T) {
+	th := sampleApp().markdownTheme()
+	width := func(cell string) float32 {
+		return measureTables("| A |\n|---|\n| "+cell+" |\n", th)[0][0]
+	}
+	plain, bold := width("wide words of a cell"), width("**wide words of a cell**")
+	if bold <= plain {
+		t.Errorf("a bold cell is %v wide, and a plain one %v", bold, plain)
+	}
+	if part := width("**wide words** of a cell"); part <= plain || part >= bold {
+		t.Errorf("a cell that is bold in part is %v wide, want it between %v and %v", part, plain, bold)
+	}
+}

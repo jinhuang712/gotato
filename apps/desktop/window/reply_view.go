@@ -38,7 +38,7 @@ func (a *App) reply(v *streamView, it *timeline.Item) {
 	}
 	fitted := *v.theme
 	fitted.FontSize = ui.Untrack(a.prefs.bodySize)
-	widest := a.fitTables(col, it.Text, &fitted)
+	widest := fitTables(col, it.Text, &fitted)
 	col.Children(func() {
 		ui.DynamicOn(func() replyLook {
 			return replyLook{size: a.prefs.bodySize(), wrap: a.prefs.Get().WrapCode, widest: widest()}
