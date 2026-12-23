@@ -35,7 +35,7 @@ var providerLabelAttrs = style.Of(style.FontSize(sizeUI), style.SingleLine(true)
 // its provider, and the panel that changes it. The button is its words, with
 // no chevron: the ground under the pointer says it opens.
 func (p *modelPicker) modelButton(showProvider func() bool) {
-	b := footerButton("model", p.a.modelOpen).Style(style.MinWidth(0)).
+	b := footerButton("model", p.modelOpen).Style(style.MinWidth(0)).
 		Tooltip(p.modelTip)
 	b.Children(func() {
 		ctx := ui.Current()
@@ -63,9 +63,9 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 		})
 	})
 	b.OnClick(func() {
-		p.a.modelOpen.Set(!p.a.modelOpen.Peek())
+		p.modelOpen.Set(!p.modelOpen.Peek())
 	})
-	p.a.popover(b, p.a.modelOpen, func(panel ui.Element) {
+	p.a.popover(b, p.modelOpen, func(panel ui.Element) {
 		p.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		p.modelRows()
@@ -123,8 +123,8 @@ func (p *modelPicker) modelRows() {
 			row.AutoFocus()
 		}
 		row.OnClick(func() {
-			p.a.pickedModel.Set(id)
-			p.a.modelOpen.Set(false)
+			p.pickedModel.Set(id)
+			p.modelOpen.Set(false)
 		})
 	})
 }

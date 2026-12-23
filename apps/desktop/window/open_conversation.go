@@ -24,8 +24,8 @@ func (a *App) open(id string) {
 // whatever else is in its place, and follows it.
 func (a *App) choose(id string) {
 	a.problem.Set("")
-	a.pickedModel.Set("")
-	a.pickedEffort.Set("")
+	a.picker.pickedModel.Set("")
+	a.picker.pickedEffort.Set("")
 	if a.cfg.Backend != nil {
 		a.followNow(id)
 	}

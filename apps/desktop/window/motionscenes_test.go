@@ -200,8 +200,8 @@ func effortFadesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	at, _ := r.tt.Find("High")
 	cut := ui.Rect{X: at.X - selectorWidth*2, Y: at.Y - controlHeight, W: selectorWidth * 3, H: controlHeight * 2}
 	return r.tt, cut, func(roll func(int)) {
-		r.app.pickedModel.Set("model-c")
+		r.app.picker.pickedModel.Set("model-c")
 		roll(40)
-		r.app.pickedModel.Set("model-b")
+		r.app.picker.pickedModel.Set("model-b")
 	}
 }

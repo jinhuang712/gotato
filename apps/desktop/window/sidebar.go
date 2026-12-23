@@ -123,7 +123,7 @@ func (a *App) startNew() {
 	a.collapseInspection()
 	a.selected.Set("")
 	a.showOnly(paneBody)
-	a.pickedModel.Set("")
-	a.pickedEffort.Set("")
+	a.picker.pickedModel.Set("")
+	a.picker.pickedEffort.Set("")
 	a.focusComposer()
 }

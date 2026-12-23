@@ -253,7 +253,7 @@ func TestThePlanIsNamedByTheSelector(t *testing.T) {
 	if !r.shows(lineOnPlan) {
 		t.Errorf("on the plan's model the window shows %q", r.tt.Texts())
 	}
-	r.app.pickedModel.Set(key.ID)
+	r.app.picker.pickedModel.Set(key.ID)
 	r.tt.Frame()
 	if r.shows(lineOnPlan) {
 		t.Errorf("on a key's model the window shows %q", r.tt.Texts())

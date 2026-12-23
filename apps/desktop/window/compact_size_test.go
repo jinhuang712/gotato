@@ -76,12 +76,12 @@ func TestASuggestedSizeIsPutAway(t *testing.T) {
 	r.daemon.sizes = suggestedFor("model-a")
 	r.endRun(r.running())
 	r.until("the suggestion shows", func() bool { return r.shows(askedSize) })
-	r.app.pickedModel.Set("model-b")
+	r.app.picker.pickedModel.Set("model-b")
 	r.tt.Frame()
 	if r.shows(askedSize) {
 		t.Error("the suggestion for one model shows with another in use")
 	}
-	r.app.pickedModel.Set("")
+	r.app.picker.pickedModel.Set("")
 	r.tt.Frame()
 	if err := r.tt.Click("Dismiss"); err != nil {
 		t.Fatal(err)

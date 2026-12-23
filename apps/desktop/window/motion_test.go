@@ -381,8 +381,8 @@ func TestTheEffortMenuOpensAndClosesOnAPick(t *testing.T) {
 	}
 	f.roll(filmFrames / 2)
 	f.save()
-	if r.app.effortOpen.Peek() || r.app.pickedEffort.Peek() != "low" {
-		t.Errorf("the menu is open %v with the effort %q", r.app.effortOpen.Peek(), r.app.pickedEffort.Peek())
+	if r.app.picker.effortOpen.Peek() || r.app.picker.pickedEffort.Peek() != "low" {
+		t.Errorf("the menu is open %v with the effort %q", r.app.picker.effortOpen.Peek(), r.app.picker.pickedEffort.Peek())
 	}
 }
 
@@ -398,7 +398,7 @@ func TestTheEffortButtonKeepsToTheNameAndFades(t *testing.T) {
 	r.tt.Frame()
 	at, _ := r.tt.Find("High")
 	f := newFilm(t, r.tt, "effort-fades", ui.Rect{X: at.X - selectorWidth, Y: at.Y - controlHeight, W: selectorWidth * 2, H: controlHeight * 2})
-	r.app.pickedModel.Set("model-c")
+	r.app.picker.pickedModel.Set("model-c")
 	r.tt.Advance(midway)
 	f.shoot()
 	name, _ := r.tt.Find(long)
@@ -410,7 +410,7 @@ func TestTheEffortButtonKeepsToTheNameAndFades(t *testing.T) {
 		y := place(t, r.tt, "model-b")
 		return rows(r.tt, y, y+controlHeight/2)
 	}
-	r.app.pickedModel.Set("model-b")
+	r.app.picker.pickedModel.Set("model-b")
 	r.tt.Advance(midway)
 	f.shoot()
 	fading := footer()

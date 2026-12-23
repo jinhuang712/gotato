@@ -22,13 +22,13 @@ func (p *modelPicker) effortButton() {
 
 // effortMenuButton builds the button of the efforts and its menu.
 func (p *modelPicker) effortMenuButton() {
-	closeWithButton(p.a.effortOpen)
-	b := footerButton("effort", p.a.effortOpen).Style(footerMotion).Tooltip("Effort")
+	closeWithButton(p.effortOpen)
+	b := footerButton("effort", p.effortOpen).Style(footerMotion).Tooltip("Effort")
 	b.Children(p.effortLabel)
 	b.OnClick(func() {
-		p.a.effortOpen.Set(!p.a.effortOpen.Peek())
+		p.effortOpen.Set(!p.effortOpen.Peek())
 	})
-	p.a.popover(b, p.a.effortOpen, func(panel ui.Element) {
+	p.a.popover(b, p.effortOpen, func(panel ui.Element) {
 		p.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		ui.For(p.modelEfforts, func(e string) string { return e }, p.effortRow)
@@ -83,7 +83,7 @@ func (p *modelPicker) effortRow(effort string) {
 		row.AutoFocus()
 	}
 	row.OnClick(func() {
-		p.a.pickedEffort.Set(effort)
-		p.a.effortOpen.Set(false)
+		p.pickedEffort.Set(effort)
+		p.effortOpen.Set(false)
 	})
 }

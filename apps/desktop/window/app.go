@@ -143,13 +143,6 @@ type App struct {
 	handing handing
 	thumbs  thumbs
 
-	// pickedModel and pickedEffort are what the person chose for the next
-	// Run; modelOpen and effortOpen say whether the menu of the models and
-	// that of the efforts show.
-	pickedModel  *ui.Signal[string]
-	pickedEffort *ui.Signal[string]
-	modelOpen    *ui.Signal[bool]
-	effortOpen   *ui.Signal[bool]
 	// sendOpen says whether the menu of ways to send shows.
 	sendOpen *ui.Signal[bool]
 	// picker is the choice of the model and the effort, and compose the
@@ -248,8 +241,6 @@ func New(cfg Config) *App {
 		draft:         ui.NewSignal(""),
 		workspace:     ui.NewSignal(cfg.Workspace),
 		back:          ui.NewSignal(goingBack{}),
-		pickedModel:   ui.NewSignal(""),
-		pickedEffort:  ui.NewSignal(""),
 		prefs:         ui.NewSignalFunc(prefs, nil),
 		keys:          prefs.activeKeys(),
 	}
@@ -260,8 +251,6 @@ func New(cfg Config) *App {
 // initViews gives a new App the state of its views: every menu and every pane
 // in the conversation's place closed, and nothing typed, dragged or read.
 func (a *App) initViews() {
-	a.modelOpen = ui.NewSignal(false)
-	a.effortOpen = ui.NewSignal(false)
 	a.sendOpen = ui.NewSignal(false)
 	a.moreOpen = ui.NewSignal(false)
 	a.settingsShown = ui.NewSignal(false)

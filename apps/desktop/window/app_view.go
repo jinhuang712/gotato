@@ -115,7 +115,7 @@ func (a *App) unpaneled() bool {
 // composerPanelOpen says a panel of the composer shows: the models, the
 // efforts, the ways to send or the places to work in.
 func (a *App) composerPanelOpen() bool {
-	return a.modelOpen.Get() || a.effortOpen.Get() || a.sendOpen.Get() || a.spaces.pickOpen.Get()
+	return a.picker.modelOpen.Get() || a.picker.effortOpen.Get() || a.sendOpen.Get() || a.spaces.pickOpen.Get()
 }
 
 // ToggleSidebar shows or hides the sidebar. While the window is too

@@ -41,8 +41,8 @@ func TestTheComposerKeepsTheFocus(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.typingAfter("a model was picked")
-	if r.app.modelOpen.Peek() || r.app.pickedModel.Peek() != "model-b" {
-		t.Errorf("picking a model left the panel open %v with %q", r.app.modelOpen.Peek(), r.app.pickedModel.Peek())
+	if r.app.picker.modelOpen.Peek() || r.app.picker.pickedModel.Peek() != "model-b" {
+		t.Errorf("picking a model left the panel open %v with %q", r.app.picker.modelOpen.Peek(), r.app.picker.pickedModel.Peek())
 	}
 	r.openModels()
 	r.tt.Key(0, ui.KeyEscape)
@@ -67,7 +67,7 @@ func (r *rig) openModels() {
 		r.t.Fatal(err)
 	}
 	r.tt.Advance(ended)
-	if !r.app.modelOpen.Peek() {
+	if !r.app.picker.modelOpen.Peek() {
 		r.t.Fatal("the model panel did not open")
 	}
 }
@@ -79,7 +79,7 @@ func (r *rig) openEfforts() {
 		r.t.Fatal(err)
 	}
 	r.tt.Advance(ended)
-	if !r.app.effortOpen.Peek() {
+	if !r.app.picker.effortOpen.Peek() {
 		r.t.Fatal("the effort menu did not open")
 	}
 }
@@ -93,13 +93,13 @@ func TestTheEffortMenuTakesTheKeys(t *testing.T) {
 	r.tt.Key(0, ui.KeyUp)
 	r.tt.Key(0, ui.KeyEnter)
 	r.typingAfter("an effort was picked")
-	if r.app.effortOpen.Peek() || r.app.pickedEffort.Peek() != "low" {
-		t.Errorf("Up and Enter left the menu open %v with %q", r.app.effortOpen.Peek(), r.app.pickedEffort.Peek())
+	if r.app.picker.effortOpen.Peek() || r.app.picker.pickedEffort.Peek() != "low" {
+		t.Errorf("Up and Enter left the menu open %v with %q", r.app.picker.effortOpen.Peek(), r.app.picker.pickedEffort.Peek())
 	}
 	r.openEfforts()
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Advance(ended)
-	if r.app.effortOpen.Peek() {
+	if r.app.picker.effortOpen.Peek() {
 		t.Fatal("Escape left the menu open")
 	}
 	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {
@@ -115,8 +115,8 @@ func TestTheModelPanelTakesTheKeys(t *testing.T) {
 	r.tt.Key(0, ui.KeyDown)
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Advance(ended)
-	if r.app.modelOpen.Peek() || r.app.pickedModel.Peek() != "model-b" {
-		t.Errorf("Down and Enter left the panel open %v with %q", r.app.modelOpen.Peek(), r.app.pickedModel.Peek())
+	if r.app.picker.modelOpen.Peek() || r.app.picker.pickedModel.Peek() != "model-b" {
+		t.Errorf("Down and Enter left the panel open %v with %q", r.app.picker.modelOpen.Peek(), r.app.picker.pickedModel.Peek())
 	}
 }
 
@@ -128,7 +128,7 @@ func TestEscapeClosesAPanelBeforeItStopsTheRun(t *testing.T) {
 	r.openModels()
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Advance(ended)
-	if r.app.modelOpen.Peek() {
+	if r.app.picker.modelOpen.Peek() {
 		t.Fatal("Escape left the panel open")
 	}
 	if n := r.daemon.count(func() int { return r.daemon.aborts }); n != 0 {
@@ -137,7 +137,7 @@ func TestEscapeClosesAPanelBeforeItStopsTheRun(t *testing.T) {
 	r.openModels()
 	r.tt.ClickAt(ui.Point{X: rigWidth / 2, Y: headerHeight * 2})
 	r.tt.Advance(ended)
-	if r.app.modelOpen.Peek() {
+	if r.app.picker.modelOpen.Peek() {
 		t.Fatal("a click outside left the panel open")
 	}
 	r.tt.Key(0, ui.KeyEscape)
@@ -194,7 +194,7 @@ func TestEffortMenuClosesWhenItsButtonHides(t *testing.T) {
 	r.openEfforts()
 	r.tt.Resize(320, rigHeight)
 	settle(r.tt)
-	if r.app.effortOpen.Peek() || !r.app.stoppable() {
+	if r.app.picker.effortOpen.Peek() || !r.app.stoppable() {
 		t.Error("the hidden effort menu still intercepts Escape")
 	}
 	r.tt.Resize(rigWidth, rigHeight)

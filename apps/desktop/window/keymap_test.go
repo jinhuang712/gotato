@@ -131,7 +131,7 @@ func TestKeymapClosesPanelBeforeStoppingRun(t *testing.T) {
 	r.openModels()
 	r.tt.Key(ui.Cmd, ui.KeyG)
 	settle(r.tt)
-	if r.app.modelOpen.Peek() || r.daemon.count(func() int { return r.daemon.aborts }) != 0 {
+	if r.app.picker.modelOpen.Peek() || r.daemon.count(func() int { return r.daemon.aborts }) != 0 {
 		t.Fatal("remapped escape should only close the model panel")
 	}
 	r.tt.Type("text")

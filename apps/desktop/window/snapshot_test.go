@@ -138,13 +138,13 @@ func sampleApp() *App {
 
 func TestSnapshotModelSelector(t *testing.T) {
 	a := sampleApp()
-	a.modelOpen.Set(true)
+	a.picker.modelOpen.Set(true)
 	snap(t, "selector", snapWidth, snapHeight, a.View)
 }
 
 func TestSnapshotEffortMenu(t *testing.T) {
 	a := sampleApp()
-	a.effortOpen.Set(true)
+	a.picker.effortOpen.Set(true)
 	snap(t, "efforts", snapWidth, snapHeight, a.View)
 }
 

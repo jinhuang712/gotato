@@ -54,8 +54,8 @@ func TestTheEffortMenuListsTheModelsOwnEfforts(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Advance(ended)
-	if r.app.effortOpen.Peek() || r.app.picker.effort() != "low" {
-		t.Errorf("picking Low left the menu open %v with %q", r.app.effortOpen.Peek(), r.app.picker.effort())
+	if r.app.picker.effortOpen.Peek() || r.app.picker.effort() != "low" {
+		t.Errorf("picking Low left the menu open %v with %q", r.app.picker.effortOpen.Peek(), r.app.picker.effort())
 	}
 	r.openModels()
 	if err := r.tt.Click("model-b"); err != nil {
@@ -154,7 +154,7 @@ func TestOneEffortIsWordsWithNoMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Advance(ended)
-	if r.app.effortOpen.Peek() {
+	if r.app.picker.effortOpen.Peek() {
 		t.Error("a click on the one effort opened a menu")
 	}
 }
@@ -208,7 +208,7 @@ func TestNextStepLeavesRoomForThePlanModel(t *testing.T) {
 	c.Providers = []contract.ProviderInfo{{ID: contract.ProviderChatGPT, Connected: true}}
 	c.Models = []contract.ModelInfo{{ID: c.DefaultModel, Provider: "ChatGPT", Name: "GPT-6", Efforts: sampleEfforts}}
 	r.app.catalog.Set(c)
-	r.app.pickedEffort.Set("xhigh")
+	r.app.picker.pickedEffort.Set("xhigh")
 	r.tt.Resize(390, rigHeight)
 	r.tt.Type("one more thing")
 	settle(r.tt)

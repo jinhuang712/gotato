@@ -1,20 +1,39 @@
 package window
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/egoist/mygo/ui"
+)
 
 // modelPicker is the choice of the model and the effort of the next Run, and
 // the menus of the composer that change it.
 type modelPicker struct {
 	// a is the App the choice is made in.
 	a *App
+	// pickedModel and pickedEffort are what the person chose for the next
+	// Run; modelOpen and effortOpen say whether the menu of the models and
+	// that of the efforts show.
+	pickedModel  *ui.Signal[string]
+	pickedEffort *ui.Signal[string]
+	modelOpen    *ui.Signal[bool]
+	effortOpen   *ui.Signal[bool]
 }
 
-func newModelPicker(a *App) modelPicker { return modelPicker{a: a} }
+func newModelPicker(a *App) modelPicker {
+	return modelPicker{
+		a:            a,
+		pickedModel:  ui.NewSignal(""),
+		pickedEffort: ui.NewSignal(""),
+		modelOpen:    ui.NewSignal(false),
+		effortOpen:   ui.NewSignal(false),
+	}
+}
 
 // model is the model the next Run uses: the one picked here, else the one
 // the conversation used last, else the Daemon's default.
 func (p *modelPicker) model() string {
-	if picked := p.a.pickedModel.Get(); picked != "" {
+	if picked := p.pickedModel.Get(); picked != "" {
 		return picked
 	}
 	if s, ok := p.a.session(p.a.selected.Get()); ok && s.Model != "" {
@@ -27,7 +46,7 @@ func (p *modelPicker) model() string {
 // efforts the model takes: none when it takes none.
 func (p *modelPicker) effort() string {
 	want := p.a.catalog.Get().DefaultEffort
-	if picked := p.a.pickedEffort.Get(); picked != "" {
+	if picked := p.pickedEffort.Get(); picked != "" {
 		want = picked
 	} else if s, ok := p.a.session(p.a.selected.Get()); ok && s.Effort != "" {
 		want = s.Effort
