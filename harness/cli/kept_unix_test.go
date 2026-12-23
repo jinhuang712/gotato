@@ -6,8 +6,6 @@ import (
 	"context"
 	"errors"
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -58,10 +56,9 @@ func stopDaemons(t *testing.T, home string) {
 // pidOfSocket reads the process ID from a Daemon's socket name.
 func pidOfSocket(t *testing.T, socket string) int {
 	t.Helper()
-	name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(socket), "daemon-"), ".sock")
-	pid, err := strconv.Atoi(name)
-	if err != nil {
-		t.Fatalf("the socket %s names no process: %v", socket, err)
+	pid := contract.SocketPID(socket)
+	if pid == 0 {
+		t.Fatalf("the socket %s names no process", socket)
 	}
 	return pid
 }

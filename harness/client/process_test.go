@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -93,9 +92,8 @@ func buildHelper(t *testing.T) string {
 // stopHelper ends the helper behind socket when the test ends.
 func stopHelper(t *testing.T, socket string) int {
 	t.Helper()
-	name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(socket), "daemon-"), ".sock")
-	pid, err := strconv.Atoi(name)
-	if err != nil {
+	pid := contract.SocketPID(socket)
+	if pid == 0 {
 		t.Fatalf("socket %s names no pid", socket)
 	}
 	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGTERM) })
