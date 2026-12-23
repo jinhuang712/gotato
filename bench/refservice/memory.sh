@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Measures GOALS.md B8: resident memory (RSS) of the reference service, idle
-# and after 200 GET /healthz and 200 POST /v1/sessions. Prints one JSON object
-# on stdout.
+# Measures the goal "Memory per task": the resident memory (RSS) of the
+# reference service, idle and after 200 GET /healthz and 200 POST /v1/sessions.
+# Prints one JSON object on stdout.
 set -euo pipefail
 
 health=200

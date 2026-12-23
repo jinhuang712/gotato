@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Measures GOALS.md C1: modules and stripped binary size of the reference
-# service. Prints one JSON object on stdout.
+# Measures the goal "Footprint": the modules and the stripped binary size of the
+# reference service. Prints one JSON object on stdout.
 set -euo pipefail
 
 cd "$(dirname "$0")"
