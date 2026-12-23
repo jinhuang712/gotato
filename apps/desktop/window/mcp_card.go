@@ -18,9 +18,9 @@ var (
 
 // mcpHere is the MCP servers as the open conversation has them: one that is off
 // for it alone is off here too.
-func (a *App) mcpHere() contract.MCPServerList {
-	list := a.mcp.list.Get()
-	info, _ := a.session(a.convID())
+func (v *mcpView) mcpHere() contract.MCPServerList {
+	list := v.list.Get()
+	info, _ := v.a.session(v.a.convID())
 	if len(info.MCPOff) == 0 {
 		return list
 	}
@@ -61,22 +61,22 @@ func (m mcpSummary) ratio() string {
 	return fmt.Sprintf("%d/%d", m.connected, m.total)
 }
 
-func (a *App) mcpTally(m mcpSummary) tally {
+func (v *mcpView) mcpTally(m mcpSummary) tally {
 	if m.failed > 0 {
-		return tally{iconAlert, a.look.bad, m.failed, "failed"}
+		return tally{iconAlert, v.a.look.bad, m.failed, "failed"}
 	}
 	word := "tools"
 	if m.tools == 1 {
 		word = "tool"
 	}
-	return tally{mcpToolsIcon, a.look.text2, m.tools, word}
+	return tally{mcpToolsIcon, v.a.look.text2, m.tools, word}
 }
 
 // mcpLineWidth includes the MCP label, the connection ratio
 // and one tally of enabled tools or failed connections.
-func (a *App) mcpLineWidth() float32 {
-	m := mcpSummaryOf(a.mcpHere())
-	t := a.mcpTally(m)
+func (v *mcpView) mcpLineWidth() float32 {
+	m := mcpSummaryOf(v.mcpHere())
+	t := v.mcpTally(m)
 	return iconSize + kindGap + 2*kindApart + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
 }
 
@@ -91,30 +91,31 @@ const (
 	mcpStatusShare = 2
 )
 
-func (a *App) mcpCardHeight(card CardPref) float32 {
+func (v *mcpView) mcpCardHeight(card CardPref) float32 {
 	if card.Size == cardLarge {
-		return mcpHeadGap + float32(len(a.mcp.list.Get().Servers))*mcpCardRow
+		return mcpHeadGap + float32(len(v.list.Get().Servers))*mcpCardRow
 	}
 	return mcpCardRow
 }
 
-func (a *App) mcpCard(card CardPref) {
+func (v *mcpView) mcpCard(card CardPref) {
 	ui.Dynamic(func() {
-		list := a.mcpHere()
+		list := v.mcpHere()
 		summary := mcpSummaryOf(list)
 		switch card.Size {
 		case cardSmall:
-			a.mcpSmallCard(card, summary)
+			v.mcpSmallCard(card, summary)
 		case cardMedium:
-			a.mcpMediumCard(summary)
+			v.mcpMediumCard(summary)
 		case cardLarge:
-			a.mcpLargeCard(list, summary)
+			v.mcpLargeCard(list, summary)
 		}
 	})
 }
 
-func (a *App) mcpSmallCard(card CardPref, m mcpSummary) {
-	t := a.mcpTally(m)
+func (v *mcpView) mcpSmallCard(card CardPref, m mcpSummary) {
+	a := v.a
+	t := v.mcpTally(m)
 	if card.Place == placeComposer {
 		ui.Row().Style(s.Height(s.Fill), s.Align(s.Center), s.Gap(kindApart)).Children(func() {
 			a.figures("MCP", a.look.text2).Style(s.Grow(1))
@@ -130,9 +131,10 @@ func (a *App) mcpSmallCard(card CardPref, m mcpSummary) {
 	})
 }
 
-func (a *App) mcpMediumCard(m mcpSummary) {
+func (v *mcpView) mcpMediumCard(m mcpSummary) {
+	a := v.a
 	a.headLine("MCP servers", func() { a.figures(m.ratio()+" connected", a.look.text2) })
-	t := a.mcpTally(m)
+	t := v.mcpTally(m)
 	note := t.says() + " enabled"
 	switch {
 	case m.failed == 1:
@@ -155,32 +157,34 @@ var (
 	mcpToolsCell = s.Of(s.Width(mcpToolsWidth), s.TextAlign(s.End))
 )
 
-func (a *App) mcpStatusCell(mark *ui.SVG, ink s.Color, text string, textInk s.Color) ui.Element {
+func (v *mcpView) mcpStatusCell(mark *ui.SVG, ink s.Color, text string, textInk s.Color) ui.Element {
 	return ui.Row().Style(s.Width(0), s.Grow(mcpStatusShare), s.MinWidth(mcpStatusWidth), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		if mark == nil {
 			ui.Box().Style(s.Width(iconSize), s.NoShrink(true))
 		} else {
-			a.mark(mark, ink, iconSize)
+			v.a.mark(mark, ink, iconSize)
 		}
-		a.figures(text, textInk)
+		v.a.figures(text, textInk)
 	})
 }
 
-func (a *App) mcpLargeCard(list contract.MCPServerList, m mcpSummary) {
+func (v *mcpView) mcpLargeCard(list contract.MCPServerList, m mcpSummary) {
+	a := v.a
 	ui.Row().Style(mcpColumns, s.Height(cardHead), s.Margin(0, 0, mcpHeadGap, 0)).Children(func() {
 		ui.Row().Style(mcpNameCell).Children(func() {
 			ui.Box().Style(s.Width(cardIconSlot), s.NoShrink(true))
 			a.figures("MCP servers", a.look.text2)
 		})
-		a.mcpStatusCell(nil, a.look.text2, m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
+		v.mcpStatusCell(nil, a.look.text2, m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
 		a.figures("Tools", a.look.text2).Style(mcpToolsCell, cardActive(s.X(-cardIconSlot))).Tooltip("Enabled tools")
 	})
 	for _, server := range list.Servers {
-		a.mcpCardServer(server)
+		v.mcpCardServer(server)
 	}
 }
 
-func (a *App) mcpCardServer(server contract.MCPServerInfo) {
+func (v *mcpView) mcpCardServer(server contract.MCPServerInfo) {
+	a := v.a
 	nameInk, statusInk, countInk := a.look.text, a.look.text2, a.look.muted
 	state, mark, ink := "Idle", clockIcon, a.look.muted
 	count := "—"
@@ -198,7 +202,7 @@ func (a *App) mcpCardServer(server contract.MCPServerInfo) {
 	}
 	ui.Row().Style(mcpColumns, s.Height(mcpCardRow)).Children(func() {
 		ui.Text(server.Name).Tooltip(server.Name).Style(mcpNameCell, s.TextColor(nameInk)).TruncateMiddle()
-		a.mcpStatusCell(mark, ink, state, statusInk)
+		v.mcpStatusCell(mark, ink, state, statusInk)
 		a.figures(count, countInk).Style(mcpToolsCell)
 	})
 }

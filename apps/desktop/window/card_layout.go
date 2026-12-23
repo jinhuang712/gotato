@@ -156,7 +156,7 @@ func (v *cardsView) cardBody(c CardPref, wide float32) float32 {
 	case cardFiles:
 		return v.a.files.filesBody(c, wide)
 	case cardMCP:
-		return v.a.mcpCardHeight(c)
+		return v.a.mcp.mcpCardHeight(c)
 	case cardTasks:
 		return v.a.taskCard.tasksBody(c, wide)
 	case cardCost:
@@ -180,7 +180,7 @@ func (v *cardsView) lineWidth(name string) float32 {
 	case cardFiles:
 		return v.a.files.filesLine()
 	case cardMCP:
-		return v.a.mcpLineWidth()
+		return v.a.mcp.mcpLineWidth()
 	case cardTasks:
 		return v.a.taskCard.tasksLine()
 	case cardCost:
