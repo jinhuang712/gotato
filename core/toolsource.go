@@ -10,8 +10,8 @@ import (
 // sorted by ID. While the Session is idle it is the set its next Turn offers;
 // during a Run it is the set of the most recent Turn. A Tool behind call is not
 // among them; ToolSets lists those of a ToolSet.
-func (a *Session) Tools() []models.ToolSpec {
-	specs := cloneToolSpecs(a.tools.view.Load().specs())
+func (s *Session) Tools() []models.ToolSpec {
+	specs := cloneToolSpecs(s.tools.view.Load().specs())
 	slices.SortFunc(specs, compareSpecs)
 	return specs
 }
@@ -31,8 +31,8 @@ type ToolSetStatus struct {
 // install order. A Tool above the Effect cap is left out, as it is never
 // offered. A Tool the WithToolFilter keep refuses is still listed, so a
 // caller can name it to switch it back on.
-func (a *Session) ToolSets() []ToolSetStatus {
-	sets := slices.Clone(a.tools.view.Load().sets)
+func (s *Session) ToolSets() []ToolSetStatus {
+	sets := slices.Clone(s.tools.view.Load().sets)
 	for i := range sets {
 		sets[i].Tools = cloneToolSpecs(sets[i].Tools)
 	}

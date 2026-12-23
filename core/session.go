@@ -127,17 +127,17 @@ func NewSession(ctx context.Context, options ...SessionOption) (*Session, error)
 	if cfg.contextBuilder == nil {
 		cfg.contextBuilder = FullHistoryContext()
 	}
-	a := assemble(&cfg, caps, spillPage, registry)
-	a.def.extensions.report = a.reportExtension
-	go a.loop()
-	return a, nil
+	s := assemble(&cfg, caps, spillPage, registry)
+	s.def.extensions.report = s.reportExtension
+	go s.loop()
+	return s, nil
 }
 
 // assemble builds the Session's parts from cfg, the Transcript's caps, the
 // ReadBack's spillPage and the Tool registry.
 func assemble(cfg *sessionConfig, caps Capabilities, spillPage int, registry *toolRegistry) *Session {
 	id := sessionIDFor(caps)
-	a := &Session{
+	s := &Session{
 		def: sessionDef{
 			id: id, model: cfg.model, instruction: cfg.instruction, extensions: cfg.extensions, limits: cfg.limits,
 			spillPage: spillPage, sampling: cfg.sampling, cacheKey: cfg.cacheKey, contextBuilder: cfg.contextBuilder,
@@ -148,8 +148,8 @@ func assemble(cfg *sessionConfig, caps Capabilities, spillPage int, registry *to
 		queue:   newControlQueue(cfg.limits),
 		host:    sessionHost{onRunStart: cfg.onRunStart, handoff: cfg.handoff, requestID: cfg.requestID},
 	}
-	a.initEvents(cfg, caps)
-	return a
+	s.initEvents(cfg, caps)
+	return s
 }
 
 // sessionIDFor returns the ID the Transcript declares, or a new one.
@@ -163,9 +163,9 @@ func sessionIDFor(caps Capabilities) models.SessionID {
 
 // initEvents sets up the Session's Journal and Feed from cfg and the
 // Transcript's caps.
-func (a *Session) initEvents(cfg *sessionConfig, caps Capabilities) {
+func (s *Session) initEvents(cfg *sessionConfig, caps Capabilities) {
 	if caps.Journal != nil {
-		a.events.journal = caps.Journal
+		s.events.journal = caps.Journal
 	} else {
 		// A Transcript that keeps no Events: they are numbered in memory,
 		// after the last number of a Feed the host shares with other Runs.
@@ -173,15 +173,15 @@ func (a *Session) initEvents(cfg *sessionConfig, caps Capabilities) {
 		if cfg.feed != nil {
 			journal.last = cfg.feed.lastNumber()
 		}
-		a.events.journal = journal
+		s.events.journal = journal
 	}
-	a.events.feed = cfg.feed
+	s.events.feed = cfg.feed
 	// A host's Feed is sent its stored Events by the host's Journal; the
 	// Session sends only those it numbers itself (see sessionEvents.sendStored).
-	a.events.sendStored = cfg.feed == nil || caps.Journal == nil
-	if a.events.feed == nil {
-		a.events.feed = newFeed(caps.Events)
-		a.events.ownFeed = true
+	s.events.sendStored = cfg.feed == nil || caps.Journal == nil
+	if s.events.feed == nil {
+		s.events.feed = newFeed(caps.Events)
+		s.events.ownFeed = true
 	}
 }
 
@@ -203,35 +203,35 @@ type promptResponse struct {
 }
 
 // ID is the Session's ID.
-func (a *Session) ID() models.SessionID { return a.def.id }
+func (s *Session) ID() models.SessionID { return s.def.id }
 
 // Status is where the Session is in its life. It reports
 // SessionStatusClosing as soon as Close is requested, until the Session is
 // closed.
-func (a *Session) Status() SessionStatus { return a.life.status() }
+func (s *Session) Status() SessionStatus { return s.life.status() }
 
 // Done returns a channel that is closed once the Session has closed: after
 // Close, when no Run is left and the Session has stopped accepting messages.
-func (a *Session) Done() <-chan struct{} { return a.life.done }
+func (s *Session) Done() <-chan struct{} { return s.life.done }
 
 // Subscribe starts a Subscription to the Session's stored Events and deltas,
 // from now on, across Runs. Subscribe before the first Prompt to see
 // everything. A subscriber that reads slowly slows only itself: the Session
 // never waits for it.
-func (a *Session) Subscribe(ctx context.Context, options ...SubscribeOption) (Subscription, error) {
-	return a.events.feed.Subscribe(ctx, options...)
+func (s *Session) Subscribe(ctx context.Context, options ...SubscribeOption) (Subscription, error) {
+	return s.events.feed.Subscribe(ctx, options...)
 }
 
 // published returns how many Events the Session has published: its stored
 // Events and its deltas. A test that reads a Subscription compares it with how
 // many it has read, to know that it has seen everything.
-func (a *Session) published() uint64 { return a.events.feed.published() }
+func (s *Session) published() uint64 { return s.events.feed.published() }
 
 // SubscribeRun starts a Subscription to the next Run that starts: its Events
 // and deltas, from its RunStarted to its RunEnded, with the same numbers the
 // Session's stream gives them. Call it before Prompt.
-func (a *Session) SubscribeRun(ctx context.Context) (Subscription, error) {
-	return a.events.feed.Subscribe(ctx, SubscribeNextRun()...)
+func (s *Session) SubscribeRun(ctx context.Context) (Subscription, error) {
+	return s.events.feed.Subscribe(ctx, SubscribeNextRun()...)
 }
 
 // Prompt appends message as the user's Message and runs it to a settled
@@ -240,30 +240,30 @@ func (a *Session) SubscribeRun(ctx context.Context) (Subscription, error) {
 // CodeSessionClosed after Close. Canceling ctx aborts the Run, and Prompt
 // then returns the Run's settled result, with status canceled or
 // deadline_exceeded, once the Run has ended under ctx.
-func (a *Session) Prompt(ctx context.Context, message models.Message) (RunResult, error) {
-	return a.runPrompt(ctx, newControl(message, MessageSourcePrompt))
+func (s *Session) Prompt(ctx context.Context, message models.Message) (RunResult, error) {
+	return s.runPrompt(ctx, newControl(message, MessageSourcePrompt))
 }
 
 // runPrompt starts a Run with c, a message that does not wait: with a Run in
 // flight it is refused at once.
-func (a *Session) runPrompt(ctx context.Context, c control) (RunResult, error) {
+func (s *Session) runPrompt(ctx context.Context, c control) (RunResult, error) {
 	if err := validateUserMessage(c.message, "Prompt"); err != nil {
 		return RunResult{}, err
 	}
-	return a.submit(sessionCommand{operation: "Prompt", ctx: ctx, prompt: &c})
+	return s.submit(sessionCommand{operation: "Prompt", ctx: ctx, prompt: &c})
 }
 
 // Continue runs the Loop without appending a user Message. It is valid only
 // when the committed transcript already ends in a Model-continuable state.
-func (a *Session) Continue(ctx context.Context) (RunResult, error) {
-	return a.submit(sessionCommand{operation: "Continue", ctx: ctx})
+func (s *Session) Continue(ctx context.Context) (RunResult, error) {
+	return s.submit(sessionCommand{operation: "Continue", ctx: ctx})
 }
 
 // submit takes the admission token, hands a command to the Session goroutine
 // and waits for its RunResult. Only one Run is admitted at a time (CodeBusy).
-func (a *Session) submit(cmd sessionCommand) (RunResult, error) {
+func (s *Session) submit(cmd sessionCommand) (RunResult, error) {
 	cmd.result = make(chan promptResponse, 1)
-	if err := a.admit(cmd); err != nil {
+	if err := s.admit(cmd); err != nil {
 		return RunResult{}, err
 	}
 	return settled(cmd)
@@ -272,24 +272,24 @@ func (a *Session) submit(cmd sessionCommand) (RunResult, error) {
 // admit takes the admission token and hands cmd to the Session goroutine,
 // which gives the token back once the Run ends. When it returns an error,
 // nothing was handed over.
-func (a *Session) admit(cmd sessionCommand) error {
+func (s *Session) admit(cmd sessionCommand) error {
 	// A context that has ended admits nothing: without the check the select
 	// below picks at random between sending the command and giving up.
 	if err := cmd.ctx.Err(); err != nil {
 		return notRunBeforeAdmission(err, cmd.operation)
 	}
-	if err := a.life.take(cmd.operation); err != nil {
+	if err := s.life.take(cmd.operation); err != nil {
 		return err
 	}
 	select {
-	case a.life.commands <- cmd:
+	case s.life.commands <- cmd:
 		return nil
 	case <-cmd.ctx.Done():
-		a.life.giveBack()
+		s.life.giveBack()
 		return notRunBeforeAdmission(cmd.ctx.Err(), cmd.operation)
-	case <-a.life.closeSignal:
-		a.life.giveBack()
-		return a.life.admissionError(cmd.operation)
+	case <-s.life.closeSignal:
+		s.life.giveBack()
+		return s.life.admissionError(cmd.operation)
 	}
 }
 
@@ -328,10 +328,10 @@ func notRunBeforeAdmission(cause error, operation string) *models.RuntimeError {
 }
 
 // Transcript returns the Transcript this Session commits to.
-func (a *Session) Transcript() Transcript { return a.history.transcript }
+func (s *Session) Transcript() Transcript { return s.history.transcript }
 
 // isDurable reports whether the Session's Events are stored.
-func (a *Session) isDurable() (stored bool, failure *models.RuntimeError) {
-	caps, failure := a.history.capabilities()
+func (s *Session) isDurable() (stored bool, failure *models.RuntimeError) {
+	caps, failure := s.history.capabilities()
 	return caps.Durable && failure == nil, failure
 }

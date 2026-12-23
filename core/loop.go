@@ -9,11 +9,11 @@ import (
 
 // executeRun runs the one canonical Loop. A nil prompt is a Continue: the Run
 // appends no user Message and picks up the committed transcript as it stands.
-func (a *Session) executeRun(ctx context.Context, prompt *control) (RunResult, error) {
-	r := a.begin(ctx)
+func (s *Session) executeRun(ctx context.Context, prompt *control) (RunResult, error) {
+	r := s.begin(ctx)
 	defer r.leave()
 	failure := r.announce()
-	a.stage(RunStarted{Header: r.header(), RequestID: a.host.requestID})
+	s.stage(RunStarted{Header: r.header(), RequestID: s.host.requestID})
 	if failure != nil {
 		return r.end(nil, failure)
 	}

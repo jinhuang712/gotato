@@ -99,8 +99,8 @@ func humanBytes(n int) string {
 // keepsSpilled reports whether the Session's Transcript keeps what the spill
 // writes: a record.Record or store.Writer declares Capabilities.Spill; over
 // any other Transcript a Tool Result is committed whole.
-func (a *Session) keepsSpilled() (keeps bool, failure *models.RuntimeError) {
-	caps, failure := a.history.capabilities()
+func (s *Session) keepsSpilled() (keeps bool, failure *models.RuntimeError) {
+	caps, failure := s.history.capabilities()
 	return caps.Spill && failure == nil, failure
 }
 
@@ -111,22 +111,22 @@ func (a *Session) keepsSpilled() (keeps bool, failure *models.RuntimeError) {
 // it: a preview in place of the text, the Parts that are not text kept as they
 // were, and Spilled set.
 func (t *turn) spill(toolID string, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
-	r, a := t.run, t.run.s
+	r, s := t.run, t.run.s
 	// With no ReadBack nothing would read the body back.
-	if a.def.spillPage < 1 || textBytes(result.Content) <= a.def.spillPage {
+	if s.def.spillPage < 1 || textBytes(result.Content) <= s.def.spillPage {
 		return result, nil
 	}
-	if keeps, failure := a.keepsSpilled(); failure != nil || !keeps {
+	if keeps, failure := s.keepsSpilled(); failure != nil || !keeps {
 		return result, failure
 	}
 	// The Tool already ran: a canceled Run still stores its body.
 	ctx, cancel := finalContext(r.ctx)
 	defer cancel()
 	body := spillBody(result.Content)
-	if err := a.flush(ctx); err != nil {
+	if err := s.flush(ctx); err != nil {
 		return result, err
 	}
-	written, err := a.writeEvents(ctx, []Event{ToolResultSpilled{Header: r.header(), CallID: result.CallID, ToolID: toolID, Bytes: len(body), Body: body}})
+	written, err := s.writeEvents(ctx, []Event{ToolResultSpilled{Header: r.header(), CallID: result.CallID, ToolID: toolID, Bytes: len(body), Body: body}})
 	if err != nil {
 		return result, err
 	}
@@ -136,7 +136,7 @@ func (t *turn) spill(toolID string, result models.ToolResult) (models.ToolResult
 	}
 	name := ref.Result(string(result.CallID)).String()
 	tools := t.request.tools
-	preview := spillPreview(body, resultPages(tools, name, body, a.def.spillPage), min(int(a.def.limits.SpillPreviewBytes), a.def.spillPage), firstPageCall(tools, name))
+	preview := spillPreview(body, resultPages(tools, name, body, s.def.spillPage), min(int(s.def.limits.SpillPreviewBytes), s.def.spillPage), firstPageCall(tools, name))
 	result.Content = spilledContent(result.Content, preview)
 	result.Spilled = &models.SpilledResult{Seq: seq, Bytes: len(body)}
 	return result, nil

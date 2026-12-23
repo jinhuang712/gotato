@@ -8,8 +8,8 @@ import (
 
 // keepsQueued says whether a Run that ends with status leaves its queues for
 // the host.
-func (a *Session) keepsQueued(status RunStatus) bool {
-	return a.host.handoff && (status == RunStatusCompleted || status == RunStatusFailed)
+func (s *Session) keepsQueued(status RunStatus) bool {
+	return s.host.handoff && (status == RunStatusCompleted || status == RunStatusFailed)
 }
 
 // Queued is a message that waited in a queue when a Run ended.
@@ -42,9 +42,9 @@ func (q Queued) control() control {
 // order they were accepted. It is for a host that set withQueueHandoff, between
 // Runs: it takes them without a drop Event, and the host starts the next Run
 // with them (requeue) or reports them (dropQueued).
-func (a *Session) takeQueued() []Queued {
+func (s *Session) takeQueued() []Queued {
 	var out []Queued
-	for _, c := range a.queue.drainAll() {
+	for _, c := range s.queue.drainAll() {
 		out = append(out, Queued{Message: c.message, Source: c.source, number: c.number})
 	}
 	return out
@@ -56,9 +56,9 @@ func (a *Session) takeQueued() []Queued {
 // room and then into the FollowUp queue, and a Run takes the Steer queue
 // before the FollowUp queue. The queue limits apply; it returns the messages
 // that did not fit.
-func (a *Session) requeue(messages []Queued) (rest []Queued) {
+func (s *Session) requeue(messages []Queued) (rest []Queued) {
 	for _, m := range messages {
-		if !a.putAgain(m.control()) {
+		if !s.putAgain(m.control()) {
 			rest = append(rest, m)
 		}
 	}
@@ -67,34 +67,34 @@ func (a *Session) requeue(messages []Queued) (rest []Queued) {
 
 // putAgain puts one message of requeue in a queue that has room for it.
 // [CONCURRENCY] the gate and the put are one step under run.mu, so a message never lands in a Session that closed.
-func (a *Session) putAgain(c control) bool {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	if !a.run.takes(c) {
+func (s *Session) putAgain(c control) bool {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	if !s.run.takes(c) {
 		return false
 	}
 	if c.kind == kindNotice {
-		return a.queue.add(c)
+		return s.queue.add(c)
 	}
 	c.kind = kindSteer
-	if a.queue.add(c) {
+	if s.queue.add(c) {
 		return true
 	}
 	c.kind = kindFollowUp
-	return a.queue.add(c)
+	return s.queue.add(c)
 }
 
 // promptQueued is Prompt for a message a settled Run left queued, with which
 // its host starts the next Run: the message is committed with the source it
 // was queued under.
-func (a *Session) promptQueued(ctx context.Context, queued Queued) (RunResult, error) {
-	return a.runPrompt(ctx, queued.control())
+func (s *Session) promptQueued(ctx context.Context, queued Queued) (RunResult, error) {
+	return s.runPrompt(ctx, queued.control())
 }
 
 // dropQueued reports messages that will not run: a message_dropped Event for
 // each, with why.
-func (a *Session) dropQueued(messages []Queued, why DropWhy) {
+func (s *Session) dropQueued(messages []Queued, why DropWhy) {
 	for _, m := range messages {
-		a.drop(newControl(m.Message, m.Source), why)
+		s.drop(newControl(m.Message, m.Source), why)
 	}
 }

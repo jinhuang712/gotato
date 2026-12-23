@@ -47,23 +47,23 @@ type PauseState struct {
 //
 // runID names the Run to pause, and empty means the one in flight. Pause fails
 // with invalid_state when that Run is not in flight, or is writing its end.
-func (a *Session) Pause(runID models.RunID, key string) (PauseState, error) {
+func (s *Session) Pause(runID models.RunID, key string) (PauseState, error) {
 	if key == "" {
 		// [CONTRACT] callers that leave the key out would share one hold, and each would release the others'.
 		return PauseState{}, runtimeError(models.CodeInvalidArgument, "Pause", "a pause needs a key", nil)
 	}
 	// [LIVENESS] a Session that closes ends its paused Run, so it takes no pause.
-	if err := a.life.admissionError("Pause"); err != nil {
+	if err := s.life.admissionError("Pause"); err != nil {
 		return PauseState{}, err
 	}
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	r := a.run.current
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	r := s.run.current
 	if r == nil || r.ending || (runID != "" && runID != r.id) {
 		return PauseState{}, notInFlight("Pause")
 	}
 	r.pause.hold(key)
-	return a.run.pauseState(), nil
+	return s.run.pauseState(), nil
 }
 
 // Resume releases key, and the Run goes on from where it stopped once no key
@@ -76,29 +76,29 @@ func (a *Session) Pause(runID models.RunID, key string) (PauseState, error) {
 // invalid_state and leaves the pause of the Run that follows alone. It fails
 // with session_closing or session_closed once the Session closes, which ends a
 // paused Run.
-func (a *Session) Resume(runID models.RunID, key string) (PauseState, error) {
+func (s *Session) Resume(runID models.RunID, key string) (PauseState, error) {
 	if runID == "" {
 		// [CONTRACT] a late Resume that names no Run would release the pause of a later one.
 		return PauseState{}, runtimeError(models.CodeInvalidArgument, "Resume", "a resume names its Run", nil)
 	}
 	// [CONTRACT] a Session that closes ends its paused Run, so a resume it took would promise a Run that does not go on.
-	if err := a.life.admissionError("Resume"); err != nil {
+	if err := s.life.admissionError("Resume"); err != nil {
 		return PauseState{}, err
 	}
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	if !a.run.releaseKey(runID, key) {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	if !s.run.releaseKey(runID, key) {
 		return PauseState{}, notInFlight("Resume")
 	}
-	return a.run.pauseState(), nil
+	return s.run.pauseState(), nil
 }
 
 // PauseState reports how the pause of the Run in flight stands now. It is the
 // zero PauseState with no Run in flight.
-func (a *Session) PauseState() PauseState {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	return a.run.pauseState()
+func (s *Session) PauseState() PauseState {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	return s.run.pauseState()
 }
 
 // heldKeys are the keys that hold a Run, each with the Runs before it that the
@@ -183,24 +183,24 @@ func (s *sessionRun) releaseKey(runID models.RunID, key string) bool {
 // takePause removes and returns the keys the last Run left, or those of
 // seedPause when no Run began to take them. It is for a host that set
 // withQueueHandoff, with takeQueued.
-func (a *Session) takePause() heldKeys {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	left := a.run.left
+func (s *Session) takePause() heldKeys {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	left := s.run.left
 	if left == nil {
-		left = a.run.seeded
+		left = s.run.seeded
 	}
-	a.run.left, a.run.seeded = nil, nil
+	s.run.left, s.run.seeded = nil, nil
 	return left
 }
 
 // seedPause makes the next Run of the Session start held by keys, which
 // takePause returned from the Session of the Run before it. The Session owns
 // them from then on, and Resume releases them already.
-func (a *Session) seedPause(keys heldKeys) {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	a.run.seeded = keys
+func (s *Session) seedPause(keys heldKeys) {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	s.run.seeded = keys
 }
 
 // pauseState is the PauseState now. The caller holds mu.

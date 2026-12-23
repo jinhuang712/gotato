@@ -31,26 +31,26 @@ type ContextInspection struct {
 // The snapshot it builds from has no RunID and is Turn 1, as at the start of
 // a Run. A ContextTransformer whose output depends on the Run or the Turn, or a
 // ToolSource that changes during a Run, makes a later Turn differ.
-func (a *Session) InspectContext(ctx context.Context) (ContextInspection, error) {
+func (s *Session) InspectContext(ctx context.Context) (ContextInspection, error) {
 	if err := ctx.Err(); err != nil {
 		return ContextInspection{}, runtimeError(codeForContext(err), "InspectContext", "context ended", err)
 	}
 	// Holding the admission token keeps a Run from starting while the
 	// Context is built from the Transcript and the Tool registry.
-	if err := a.life.take("InspectContext"); err != nil {
+	if err := s.life.take("InspectContext"); err != nil {
 		return ContextInspection{}, err
 	}
-	defer a.life.giveBack()
-	if a.tools.hasSources() {
-		got, failure := a.tools.askSources(ctx)
+	defer s.life.giveBack()
+	if s.tools.hasSources() {
+		got, failure := s.tools.askSources(ctx)
 		if failure == nil {
-			failure = a.tools.show(got)
+			failure = s.tools.show(got)
 		}
 		if failure != nil {
 			return ContextInspection{}, failure
 		}
 	}
-	next, failure := a.assembleTurn(ctx, "", 1)
+	next, failure := s.assembleTurn(ctx, "", 1)
 	if failure != nil {
 		return ContextInspection{}, failure
 	}

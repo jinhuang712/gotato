@@ -43,38 +43,38 @@ type sessionEvents struct {
 // (a queued message, an Abort, a drop). It names no Run: writeEvents stamps the
 // Run and the Turn when it numbers the Event, so an Event of a Run is always
 // between that Run's run_started and run_ended.
-func (a *Session) nowHeader() Header {
-	return NewHeader(a.def.id, "", 0)
+func (s *Session) nowHeader() Header {
+	return NewHeader(s.def.id, "", 0)
 }
 
 // stage queues stored Events of the step in progress. They ride the write of
 // the step, in flush, and reach subscribers only after it. Only the Session
 // goroutine stages.
-func (a *Session) stage(events ...Event) {
-	a.events.staged = append(a.events.staged, events...)
+func (s *Session) stage(events ...Event) {
+	s.events.staged = append(s.events.staged, events...)
 }
 
 // flush writes the staged Events, and then sends them (see
 // sessionEvents.sendStored). A failed write fails the Run: nothing that was not
 // stored is sent.
-func (a *Session) flush(ctx context.Context) *models.RuntimeError {
-	if len(a.events.staged) == 0 {
+func (s *Session) flush(ctx context.Context) *models.RuntimeError {
+	if len(s.events.staged) == 0 {
 		return nil
 	}
-	events := a.events.staged
-	a.events.staged = nil
-	return a.write(ctx, events...)
+	events := s.events.staged
+	s.events.staged = nil
+	return s.write(ctx, events...)
 }
 
 // flushNumbered is flush that also returns the number of the last staged Event
 // of the given kind, 0 when it wrote none.
-func (a *Session) flushNumbered(ctx context.Context, kind EventKind) (uint64, *models.RuntimeError) {
-	if len(a.events.staged) == 0 {
+func (s *Session) flushNumbered(ctx context.Context, kind EventKind) (uint64, *models.RuntimeError) {
+	if len(s.events.staged) == 0 {
 		return 0, nil
 	}
-	events := a.events.staged
-	a.events.staged = nil
-	written, err := a.writeEvents(ctx, events)
+	events := s.events.staged
+	s.events.staged = nil
+	written, err := s.writeEvents(ctx, events)
 	if err != nil {
 		return 0, err
 	}
@@ -98,8 +98,8 @@ func numberOf(written []Event, kind EventKind) uint64 {
 // Journal sends them, it has done so by the time Write returns. It is safe to
 // call from any goroutine: an Event written between two steps of a Run, such as
 // a queued message or an Abort, has a Header that names no Run (nowHeader).
-func (a *Session) write(ctx context.Context, events ...Event) *models.RuntimeError {
-	_, err := a.writeEvents(ctx, events)
+func (s *Session) write(ctx context.Context, events ...Event) *models.RuntimeError {
+	_, err := s.writeEvents(ctx, events)
 	return err
 }
 
@@ -111,12 +111,12 @@ func (a *Session) write(ctx context.Context, events ...Event) *models.RuntimeErr
 // the open Run and its Turn as it is numbered, or left without a Run when none
 // is open, so that no Event of a Run falls outside its run_started and
 // run_ended, whichever goroutine wrote it.
-func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *models.RuntimeError) {
-	a.events.mu.Lock()
-	defer a.events.mu.Unlock()
-	events, span := a.openSpan(events)
-	written, err := a.writeJournal(ctx, events)
-	a.closeSpan(events, span, err)
+func (s *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *models.RuntimeError) {
+	s.events.mu.Lock()
+	defer s.events.mu.Unlock()
+	events, span := s.openSpan(events)
+	written, err := s.writeJournal(ctx, events)
+	s.closeSpan(events, span, err)
 	if stopped := stoppedBy(ctx, "Journal", err); stopped != nil {
 		return nil, stopped
 	}
@@ -124,11 +124,11 @@ func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *mo
 		return nil, journalError(err)
 	}
 	for _, event := range written {
-		if number := event.Head().Number; number > a.events.last.Load() {
-			a.events.last.Store(number)
+		if number := event.Head().Number; number > s.events.last.Load() {
+			s.events.last.Store(number)
 		}
-		if a.events.sendStored {
-			a.events.feed.publish(withoutBody(event))
+		if s.events.sendStored {
+			s.events.feed.publish(withoutBody(event))
 		}
 	}
 	return written, nil
@@ -146,10 +146,10 @@ type span struct {
 // returns the Events to write and the span they fall in. An Abort that came
 // before the span opened is written right after run_started.
 // [CONCURRENCY] caller holds events.mu; the span opens and abortBeforeStart is read in one run.mu step, so an Abort either sees the span open or is written here.
-func (a *Session) openSpan(events []Event) ([]Event, span) {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	r := a.run.current
+func (s *Session) openSpan(events []Event) ([]Event, span) {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	r := s.run.current
 	if r == nil {
 		return events, span{}
 	}
@@ -165,7 +165,7 @@ func (a *Session) openSpan(events []Event) ([]Event, span) {
 			r.open, r.openTurn = true, 0
 			if r.abortBeforeStart {
 				r.abortBeforeStart = false
-				out = append(out, AbortRequested{Header: NewHeader(a.def.id, r.id, 0)})
+				out = append(out, AbortRequested{Header: NewHeader(s.def.id, r.id, 0)})
 			}
 		case EventKindTurnStarted:
 			r.openTurn = event.Head().Turn
@@ -179,13 +179,13 @@ func (a *Session) openSpan(events []Event) ([]Event, span) {
 // closeSpan closes the Run's span after a successful write of run_ended or
 // restores the open Turn after a failed write.
 // [CONCURRENCY] caller holds events.mu: nothing is numbered inside the Run after its run_ended.
-func (a *Session) closeSpan(events []Event, before span, writeErr error) {
+func (s *Session) closeSpan(events []Event, before span, writeErr error) {
 	r := before.run
 	if r == nil {
 		return
 	}
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
 	if writeErr != nil {
 		// [DATA-LOSS] a failed write leaves the previous Turn open in the journal.
 		r.openTurn = before.turn
@@ -198,24 +198,24 @@ func (a *Session) closeSpan(events []Event, before span, writeErr error) {
 
 // send sends a delta at once. It is marked with the number of the stored Event
 // it follows, and never stored.
-func (a *Session) send(event Event) {
-	a.events.feed.publish(event)
+func (s *Session) send(event Event) {
+	s.events.feed.publish(event)
 }
 
 // reportExtension stores an ExtensionFailed Event for an advisory extension
 // that failed during a Run, on the Session goroutine. An inspection of the
 // Context runs the same extensions with no Run in flight, and stores nothing.
-func (a *Session) reportExtension(stage string, failure *models.RuntimeError) {
-	a.run.mu.Lock()
-	r := a.run.current
-	a.run.mu.Unlock()
+func (s *Session) reportExtension(stage string, failure *models.RuntimeError) {
+	s.run.mu.Lock()
+	r := s.run.current
+	s.run.mu.Unlock()
 	if r != nil {
-		a.stage(ExtensionFailed{Header: r.header(), Stage: stage, Code: failure.Code})
+		s.stage(ExtensionFailed{Header: r.header(), Stage: stage, Code: failure.Code})
 	}
 }
 
 // writeJournal writes events to the Journal; a panic in it is an error.
-func (a *Session) writeJournal(ctx context.Context, events []Event) (written []Event, err error) {
+func (s *Session) writeJournal(ctx context.Context, events []Event) (written []Event, err error) {
 	defer recoverPanic("Journal", &err)
-	return a.events.journal.Write(ctx, events)
+	return s.events.journal.Write(ctx, events)
 }

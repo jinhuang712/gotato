@@ -160,9 +160,9 @@ func prefixHash(request models.ModelRequest) string {
 // buildContext runs the ContextBuilder under the same panic guard as an
 // Extension and falls back to the snapshot's system instructions when the
 // builder leaves them empty.
-func (a *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (ModelContext, *models.RuntimeError) {
+func (s *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (ModelContext, *models.RuntimeError) {
 	built, failure := guard(ctx, "ContextBuilder", func() (ModelContext, error) {
-		return a.def.contextBuilder.Build(ctx, snapshot)
+		return s.def.contextBuilder.Build(ctx, snapshot)
 	})
 	if failure != nil {
 		return ModelContext{}, failure
@@ -195,31 +195,31 @@ type turnBuild struct {
 // prompt caching: static system and tools first, the append-only history last.
 // A Turn and InspectContext both call it, so an inspection shows the bytes a
 // Turn sends.
-func (a *Session) assembleTurn(ctx context.Context, runID models.RunID, turn models.TurnNumber) (turnBuild, *models.RuntimeError) {
-	messages, failure := a.history.messages()
+func (s *Session) assembleTurn(ctx context.Context, runID models.RunID, turn models.TurnNumber) (turnBuild, *models.RuntimeError) {
+	messages, failure := s.history.messages()
 	if failure != nil {
 		return turnBuild{}, failure
 	}
 	snapshot := ContextSnapshot{
-		SessionID:          a.def.id,
+		SessionID:          s.def.id,
 		RunID:              runID,
 		Turn:               turn,
-		SystemInstructions: a.def.instruction,
+		SystemInstructions: s.def.instruction,
 		Messages:           cloneMessages(messages),
 	}
-	built, failure := a.buildContext(ctx, snapshot)
+	built, failure := s.buildContext(ctx, snapshot)
 	if failure != nil {
 		return turnBuild{}, failure
 	}
 	view := snapshot
 	view.SystemInstructions, view.Messages = built.SystemInstructions, built.Messages
-	if built.Messages, failure = a.def.extensions.transformContext(ctx, view); failure != nil {
+	if built.Messages, failure = s.def.extensions.transformContext(ctx, view); failure != nil {
 		return turnBuild{}, failure
 	}
-	tools := a.tools.view.Load()
+	tools := s.tools.view.Load()
 	request, prefix := assembleRequestOrdered(built, tools.specs())
-	request.Sampling = a.def.sampling
-	request.CacheKey = a.def.cacheKey
+	request.Sampling = s.def.sampling
+	request.CacheKey = s.def.cacheKey
 	return turnBuild{snapshot: snapshot, built: built, request: request, prefix: prefix, tools: tools}, nil
 }
 

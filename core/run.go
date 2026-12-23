@@ -85,14 +85,14 @@ type runShared struct {
 }
 
 // begin makes a new Run under ctx the one in flight.
-func (a *Session) begin(ctx context.Context) *run {
-	r := &run{s: a, id: models.RunID(nextID("run")), started: time.Now(), caller: ctx}
+func (s *Session) begin(ctx context.Context) *run {
+	r := &run{s: s, id: models.RunID(nextID("run")), started: time.Now(), caller: ctx}
 	r.ctx, r.stop = context.WithCancel(ctx)
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	r.pause = newPauseGate(a.run.seeded)
-	a.run.seeded, a.run.left = nil, nil
-	a.run.current = r
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	r.pause = newPauseGate(s.run.seeded)
+	s.run.seeded, s.run.left = nil, nil
+	s.run.current = r
 	return r
 }
 
@@ -154,10 +154,10 @@ func (r *run) metrics() RunMetrics {
 // Abort cancels the current Run, and writes an AbortRequested Event before the
 // Run's RunEnded. It does not close the Session, and it is a no-op when no Run
 // is active.
-func (a *Session) Abort() {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	if r := a.run.current; r != nil {
+func (s *Session) Abort() {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	if r := s.run.current; r != nil {
 		r.abort()
 	}
 }

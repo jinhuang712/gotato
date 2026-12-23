@@ -72,9 +72,9 @@ func (r *run) cutBy(cancel context.CancelFunc) (done func()) {
 }
 
 // openStream calls Model.Stream; a panic in it is an error.
-func (a *Session) openStream(ctx context.Context, request models.ModelRequest) (stream models.ModelStream, err error) {
+func (s *Session) openStream(ctx context.Context, request models.ModelRequest) (stream models.ModelStream, err error) {
 	defer recoverPanic("Model", &err)
-	return a.def.model.Stream(ctx, request)
+	return s.def.model.Stream(ctx, request)
 }
 
 // closeStream closes a stream, and ignores its error and its panic.
@@ -212,13 +212,13 @@ func (r *assistantReader) resetPart() {
 
 // retried handles the Model's report that it sends the request again.
 func (r *assistantReader) retried(retry models.ModelRetry) {
-	a := r.run.s
+	s := r.run.s
 	retried := ModelRetried{Header: r.run.header(), Attempt: retry.Attempt, WaitMS: millis(retry.Wait), Error: retry.Error}
 	received := r.reply.Message()
 	if len(received.Parts) == 0 && len(received.ToolCalls) == 0 {
 		// A retry before any output falls between steps: it gets a write of
 		// its own.
-		r.keepWriteErr(a.write(r.run.ctx, retried))
+		r.keepWriteErr(s.write(r.run.ctx, retried))
 		return
 	}
 	// The stream was cut after some output and the same request is sent
@@ -226,15 +226,15 @@ func (r *assistantReader) retried(retry models.ModelRetry) {
 	// Cut-off reply with no notice, which the model is not sent, and the new
 	// reply is a reply of its own, so a reader that saw model_retried drops
 	// the old one.
-	a.stage(retried)
+	s.stage(retried)
 	// [LIMITATION] the void reply is kept as a log: one the Transcript refuses is lost, and the reply that replaces it goes on.
 	if partial := r.reply.CutOff(); partial.ID != "" {
 		_ = r.run.commit(partial, cutOffBy(models.CodeModelFailure))
 	}
 	r.id = newMessageID()
-	r.reply = models.NewReplyBuilder(models.Message{ID: r.id, RunID: r.run.id, Model: received.Model}, a.def.limits.MaxMessageBytes)
+	r.reply = models.NewReplyBuilder(models.Message{ID: r.id, RunID: r.run.id, Model: received.Model}, s.def.limits.MaxMessageBytes)
 	r.resetPart()
-	a.stage(ReplyStarted{Header: r.run.header(), MessageID: r.id})
+	s.stage(ReplyStarted{Header: r.run.header(), MessageID: r.id})
 	r.keepWriteErr(r.run.flush())
 }
 

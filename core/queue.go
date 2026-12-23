@@ -25,8 +25,8 @@ import (
 // to its place in the queue, so the end of the Run drops it (run_ended) or,
 // under withQueueHandoff, takeQueued returns it. The one message whose commit
 // failed is dropped with commit_failed, since it would fail again.
-func (a *Session) Steer(ctx context.Context, message models.Message) error {
-	return a.queueMessage(ctx, "Steer", newControl(message, MessageSourceSteer))
+func (s *Session) Steer(ctx context.Context, message models.Message) error {
+	return s.queueMessage(ctx, "Steer", newControl(message, MessageSourceSteer))
 }
 
 // Interrupt delivers a Message that cuts the model call in flight short. The
@@ -38,44 +38,44 @@ func (a *Session) Steer(ctx context.Context, message models.Message) error {
 // MessageSourceInterrupt. It fails with invalid_state when no Run is in
 // flight, or when the Run ends before the Interrupt reaches its queue.
 // ctx and a nil result mean what they mean for Steer.
-func (a *Session) Interrupt(ctx context.Context, message models.Message) error {
-	if !a.inRun() {
+func (s *Session) Interrupt(ctx context.Context, message models.Message) error {
+	if !s.inRun() {
 		return runtimeError(models.CodeInvalidState, "Interrupt", "no Run is in flight", nil)
 	}
-	if err := a.queueMessage(ctx, "Interrupt", newControl(message, MessageSourceInterrupt)); err != nil {
+	if err := s.queueMessage(ctx, "Interrupt", newControl(message, MessageSourceInterrupt)); err != nil {
 		return err
 	}
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
 	// The Message may have been consumed already, at a boundary that fell
 	// between the queueing and this check.
-	if r := a.run.current; r != nil && r.callCancel != nil && a.queue.interrupting() {
+	if r := s.run.current; r != nil && r.callCancel != nil && s.queue.interrupting() {
 		r.callCancel()
 	}
 	return nil
 }
 
 // inRun reports whether a Run is in flight.
-func (a *Session) inRun() bool {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	return a.run.current != nil
+func (s *Session) inRun() bool {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	return s.run.current != nil
 }
 
 // FollowUp supplies the continuation to use where the Run would otherwise
 // settle. It is not a general external request queue: the buffer is bounded
 // and belongs to this Session. ctx and a nil result mean what they mean for
 // Steer.
-func (a *Session) FollowUp(ctx context.Context, message models.Message) error {
-	return a.queueMessage(ctx, "FollowUp", newControl(message, MessageSourceFollowUp))
+func (s *Session) FollowUp(ctx context.Context, message models.Message) error {
+	return s.queueMessage(ctx, "FollowUp", newControl(message, MessageSourceFollowUp))
 }
 
 // queueMessage accepts a message of the user.
-func (a *Session) queueMessage(ctx context.Context, operation string, c control) error {
+func (s *Session) queueMessage(ctx context.Context, operation string, c control) error {
 	if err := validateUserMessage(c.message, operation); err != nil {
 		return err
 	}
-	_, err := a.accept(ctx, operation, c)
+	_, err := s.accept(ctx, operation, c)
 	return err
 }
 
@@ -84,49 +84,49 @@ func (a *Session) queueMessage(ctx context.Context, operation string, c control)
 // ends in one of three ways, and the Record has an Event for each: the message
 // is refused, or it waits, or its Run or its Session ended meanwhile and it is
 // dropped. It returns the number of the Event that says that it waits.
-func (a *Session) accept(ctx context.Context, operation string, c control) (uint64, error) {
-	if err := a.life.admissionError(operation); err != nil {
+func (s *Session) accept(ctx context.Context, operation string, c control) (uint64, error) {
+	if err := s.life.admissionError(operation); err != nil {
 		return 0, err
 	}
 	if err := ctx.Err(); err != nil {
 		return 0, notRunBeforeAdmission(err, operation)
 	}
 	c.message = withID(c.message.Clone())
-	if err := controlSizeError(a.def.limits, c.message, operation); err != nil {
-		return 0, a.reject(ctx, c, RejectWhyTooLarge, err)
+	if err := controlSizeError(s.def.limits, c.message, operation); err != nil {
+		return 0, s.reject(ctx, c, RejectWhyTooLarge, err)
 	}
 	// The place is reserved before the message is written as queued, so a
 	// message that is reported queued is never refused for want of room.
-	if !a.queue.reserve(c.kind) {
-		return 0, a.reject(ctx, c, RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, operation, operation+" buffer is full", nil))
+	if !s.queue.reserve(c.kind) {
+		return 0, s.reject(ctx, c, RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, operation, operation+" buffer is full", nil))
 	}
 	// [CONTRACT] the message is written as queued before it can be committed, so the Record never shows a commit with no queueing.
-	queued := c.queued(a.nowHeader())
-	written, failure := a.writeEvents(ctx, []Event{queued})
+	queued := c.queued(s.nowHeader())
+	written, failure := s.writeEvents(ctx, []Event{queued})
 	if failure != nil {
-		a.queue.release(c.kind)
+		s.queue.release(c.kind)
 		return 0, failure
 	}
 	c.number = numberOf(written, queued.Kind())
-	if why := a.place(c); why != "" {
-		a.drop(c, why)
+	if why := s.place(c); why != "" {
+		s.drop(c, why)
 		return 0, droppedError(operation, why)
 	}
 	return c.number, nil
 }
 
 // reject reports a message that never waits, and returns err, which says why.
-func (a *Session) reject(ctx context.Context, c control, why RejectWhy, err error) error {
+func (s *Session) reject(ctx context.Context, c control, why RejectWhy, err error) error {
 	// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
-	_ = a.write(ctx, c.rejected(a.nowHeader(), why))
+	_ = s.write(ctx, c.rejected(s.nowHeader(), why))
 	return err
 }
 
 // drop reports a message that waited, or was reported to, and that no Run will
 // take.
-func (a *Session) drop(c control, why DropWhy) {
+func (s *Session) drop(c control, why DropWhy) {
 	// [LIMITATION] the message_dropped is best effort: nobody waits for it, and one the Journal refuses leaves its message_queued open in the Record.
-	_ = a.write(context.Background(), c.dropped(a.nowHeader(), why))
+	_ = s.write(context.Background(), c.dropped(s.nowHeader(), why))
 }
 
 // droppedError is the error of an operation whose message was dropped as it
@@ -141,14 +141,14 @@ func droppedError(operation string, why DropWhy) *models.RuntimeError {
 // place puts a message in the place reserved for it, once it is written as
 // queued, or gives the place back and says why no Run will take it.
 // [CONCURRENCY] the gate and the fill run under run.mu, so a message is never queued after the last drop pass or into the next Run.
-func (a *Session) place(c control) DropWhy {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	if !a.run.takes(c) {
-		a.queue.release(c.kind)
+func (s *Session) place(c control) DropWhy {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	if !s.run.takes(c) {
+		s.queue.release(c.kind)
 		return DropWhyRunEnded
 	}
-	if !a.queue.fill(c) {
+	if !s.queue.fill(c) {
 		return DropWhySessionClosed
 	}
 	return ""
@@ -176,11 +176,11 @@ func (s *sessionRun) takes(c control) bool {
 // invalid_state when no such message waits, because a Run took it already or
 // it was dropped. An Interrupt takes effect as it is sent, so it cannot be
 // withdrawn.
-func (a *Session) withdraw(id models.MessageID) (models.Message, error) {
-	c, ok := a.queue.withdraw(id)
+func (s *Session) withdraw(id models.MessageID) (models.Message, error) {
+	c, ok := s.queue.withdraw(id)
 	if !ok {
 		return models.Message{}, runtimeError(models.CodeInvalidState, "Withdraw", "the message does not wait", nil)
 	}
-	a.drop(c, DropWhyWithdrawn)
+	s.drop(c, DropWhyWithdrawn)
 	return c.message, nil
 }

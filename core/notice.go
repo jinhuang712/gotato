@@ -133,11 +133,11 @@ func renderNotice(message models.Message) string {
 // own label, and the model reads it as the name of the notice's tag, so it
 // holds only ASCII letters, digits, "_" and "-"; Gotato's own kinds are
 // reserved and refused. The queue is bounded by Limits.MaxNotices.
-func (a *Session) Notice(ctx context.Context, kind, text string) (uint64, error) {
+func (s *Session) Notice(ctx context.Context, kind, text string) (uint64, error) {
 	if ReservedNoticeKind(kind) {
 		return 0, runtimeError(models.CodeInvalidArgument, "Notice", "notice kind "+kind+" is reserved", nil)
 	}
-	return a.queueNotice(ctx, newNotice(models.NoticeSourceService, kind, text))
+	return s.queueNotice(ctx, newNotice(models.NoticeSourceService, kind, text))
 }
 
 // noticeError is why message cannot be queued as a notice, or nil: it needs
@@ -162,9 +162,9 @@ func noticeError(message models.Message) error {
 // queueNotice queues a notice Message, of any source and kind, as Notice does.
 // It is for the host that speaks for Gotato, such as the host layer's
 // time_away; a service's own notice goes through Notice.
-func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint64, error) {
+func (s *Session) queueNotice(ctx context.Context, message models.Message) (uint64, error) {
 	if err := noticeError(message); err != nil {
 		return 0, err
 	}
-	return a.accept(ctx, "Notice", newControl(message, MessageSourceNotice))
+	return s.accept(ctx, "Notice", newControl(message, MessageSourceNotice))
 }
