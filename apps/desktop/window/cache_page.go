@@ -52,7 +52,7 @@ func (v *cacheView) main(layout ui.Reader[trendLayout]) {
 		}, nil)
 	}, func() {
 		v.ending()
-		// A compaction can be the one request that used the cache, and the charts draw replies.
+		// [IMPORTANT] the charts end the app with no reply to draw, as when a compaction alone used the cache.
 		ui.Show(func() bool { return len(v.series.Get().replies) > 0 }, func() { v.charts(layout) })
 		ui.DynamicOn(func() cacheFigures { return cacheFigures{layout.Get(), v.series.Get().writes} }, v.figures)
 	})

@@ -11,8 +11,11 @@ import (
 // done, and the Daemon's reason.
 
 // problemOf is a failure in the person's words: what could not be done,
-// and the Daemon's reason when it gave one.
+// and the Daemon's reason when it gave one, or that there is no Daemon.
 func problemOf(failed string, err error) string {
+	if errors.Is(err, errNoDaemon) {
+		return withReason(failed, err.Error())
+	}
 	var e *client.Error
 	if !errors.As(err, &e) || e.Message == "" {
 		return sentence(failed)

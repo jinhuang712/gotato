@@ -1,6 +1,12 @@
 package window
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// errNoDaemon answers every call of a window whose Daemon did not start.
+var errNoDaemon = errors.New("the Daemon did not start")
 
 // daemon is how the window asks the Daemon: off the UI thread, for as long as
 // the window is open, with the answer taken back on the UI thread.
@@ -14,10 +20,16 @@ type daemon struct {
 	post func(fn func())
 }
 
-// ask runs call off the UI thread, and then with its answer on it.
+// ask runs call off the UI thread, and then with its answer on it. With no
+// Daemon the answer is errNoDaemon.
 func ask[T any](d daemon, call func(ctx context.Context) (T, error), then func(answer T, err error)) {
 	go func() {
-		answer, err := call(d.ctx)
+		var answer T
+		err := errNoDaemon
+		// [CONTRACT] a window with no Daemon opens and says so, and a change made in it is refused.
+		if d.Backend != nil {
+			answer, err = call(d.ctx)
+		}
 		d.post(func() { then(answer, err) })
 	}()
 }
@@ -25,7 +37,10 @@ func ask[T any](d daemon, call func(ctx context.Context) (T, error), then func(a
 // tell is ask for a call that answers only whether it was done.
 func tell(d daemon, call func(ctx context.Context) error, then func(err error)) {
 	go func() {
-		err := call(d.ctx)
+		err := errNoDaemon
+		if d.Backend != nil {
+			err = call(d.ctx)
+		}
 		d.post(func() { then(err) })
 	}()
 }

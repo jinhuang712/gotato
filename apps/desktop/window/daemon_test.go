@@ -16,7 +16,7 @@ func TestAnswersComeThroughPost(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
 	posts := make(chan func(), 1)
-	d := daemon{ctx: ctx, post: func(fn func()) { posts <- fn }}
+	d := daemon{Backend: &fakeDaemon{}, ctx: ctx, post: func(fn func()) { posts <- fn }}
 
 	var answer string
 	var problem error
@@ -45,10 +45,12 @@ func TestAnswersComeThroughPost(t *testing.T) {
 }
 
 // The window opens also when the Daemon did not start. Every page of Settings
-// and every pane then opens with nothing behind it, and asks for nothing.
+// and every pane then opens with nothing behind it, and a change is refused with
+// the reason.
 func TestPanesOpenWithNoDaemon(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := New(Config{Post: func(fn func()) { fn() }, Home: "/home/sam", Problem: "The Daemon did not start."})
+		posts := make(chan func(), 1)
+		a := New(Config{Post: func(fn func()) { posts <- fn }, Home: "/home/sam", Problem: "The Daemon did not start."})
 		a.Start()
 		r := &cardRig{t, a, ui.NewTester(a.View, snapWidth, snapHeight)}
 		r.saysAll("The Daemon did not start.")
@@ -56,7 +58,11 @@ func TestPanesOpenWithNoDaemon(t *testing.T) {
 		for page := range settingsPages {
 			a.panes.settingsPage.Set(page)
 			settle(r.tt)
-			synctest.Wait()
+			if page == pageRules {
+				r.click("Suggest rules")
+				(<-posts)()
+				r.saysAll("The change could not be saved: the Daemon did not start.")
+			}
 		}
 		a.ToggleSettings()
 		a.OpenSearch()
@@ -67,6 +73,9 @@ func TestPanesOpenWithNoDaemon(t *testing.T) {
 		a.startNewIn("/home/sam/shop")
 		settle(r.tt)
 		synctest.Wait()
+		if len(posts) > 0 {
+			t.Error("the window asked a Daemon it does not have")
+		}
 		a.Close()
 	})
 }

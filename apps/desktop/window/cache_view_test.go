@@ -279,6 +279,7 @@ func TestCacheOfACompactionAlone(t *testing.T) {
 	r.saysAll("Total input", "90,000", "Cache hit", "80,000", "Not cached", "10,000")
 	r.saysNone("Hit rate chart", "Input tokens chart", "No cache use yet")
 	r.key(0, ui.KeyLeft)
+	r.click("Cache misses")
 	r.tt.Image()
 }
 
