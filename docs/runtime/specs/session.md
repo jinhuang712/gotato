@@ -47,11 +47,12 @@ The live Session is one package and one goroutine, built from parts that each do
    history  the Transcript and its encoded size; a result too large for a Message is replaced   no lock
             by one that says why
    tools    the registry of installed Tools, seen as a view that nobody edits                   no lock
-   queue    the messages that wait for a Run (Steer, FollowUp, Interrupt, notice)               its own lock
-   host     what the host set: the Run-start call, the hand-off of leftovers, the request ID    no lock
+   inbox    what waits for a Run: the messages (Steer, FollowUp, Interrupt, notice) and the     its own lock
+            keys that pause it; the host may own it, and gives it to the next Run's Session
+   host     what the host set: the Run-start call, whether it owns the inbox, the request ID    no lock
 ```
 
-The locks are taken in one order: events, then run, then queue, and no call into the host is made under any of them.
+The locks are taken in one order: events, then run, then inbox, and no call into the host is made under any of them.
 
 <a id="runtime-spec-session-who-may-set-what"></a>
 ## Who may set what

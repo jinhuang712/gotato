@@ -89,8 +89,8 @@
 // A Session is built from parts that each do one job, declared in the file of
 // their job: def and host (session.go), life (sessionlifecycle.go), run
 // (run.go), events (eventwrite.go), history (history.go), tools
-// (toolregistry.go) and queue (controlqueue.go). Three have a lock, taken in
-// this order: events, run, queue. The lock of the events is held while the
+// (toolregistry.go) and inbox (inbox.go). Three have a lock, taken in
+// this order: events, run, inbox. The lock of the events is held while the
 // Journal writes and the Feed sends, so that Events go out in the order of
 // their numbers; no other call into host code is made under a lock. A part is
 // read and tested alone, and the Session calls them in order.
