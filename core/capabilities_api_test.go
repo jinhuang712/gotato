@@ -124,7 +124,7 @@ func TestNewSessionRefusesASingleValuedOptionGivenTwice(t *testing.T) {
 		{"WithRequestID", func() core.SessionOption { return withRequestID("r") }},
 		{"WithDeferToolSets", withDeferToolSets},
 		{"WithRunStart", func() core.SessionOption { return withRunStart(func(models.RunID) {}) }},
-		{"WithQueueHandoff", func() core.SessionOption { return withQueueHandoff() }},
+		{"WithInbox", func() core.SessionOption { return withInbox(newInbox()) }},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -166,7 +166,7 @@ func TestNewSessionRefusesAnOptionGivenNil(t *testing.T) {
 		"WithExtension": core.WithExtension(nil), "WithTranscript": core.WithTranscript(nil), "WithReadBack": core.WithReadBack(nil),
 		"WithToolSet": core.WithToolSet(nil), "WithFoldedToolSet": core.WithFoldedToolSet(nil), "WithActiveToolSet": core.WithActiveToolSet(nil),
 		"WithToolSource": core.WithToolSource(nil), "WithPickSource": core.WithPickSource(nil), "WithToolSearcher": core.WithToolSearcher(nil),
-		"WithToolFilter": core.WithToolFilter(nil), "WithRunStart": withRunStart(nil), "WithFeed": withFeed(nil),
+		"WithToolFilter": core.WithToolFilter(nil), "WithRunStart": withRunStart(nil), "WithFeed": withFeed(nil), "WithInbox": withInbox(nil),
 	} {
 		_, err := core.NewSession(t.Context(), option)
 		if !models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), "("+name+")") {

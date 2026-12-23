@@ -13,7 +13,8 @@ import (
 func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
-	session, err := NewSession(context.Background(), WithModel(model), withQueueHandoff())
+	waits := &inbox{}
+	session, err := NewSession(context.Background(), WithModel(model), withInbox(waits))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +33,7 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 	if err := <-done; !models.IsCode(err, models.CodeCanceled) {
 		t.Fatalf("the aborted Run ended with %v, want canceled", err)
 	}
-	if left := session.takeQueued(); len(left) != 0 {
+	if left := waits.Empty(); len(left) != 0 {
 		t.Fatalf("a canceled Run left %d messages for the host", len(left))
 	}
 }
@@ -42,7 +43,8 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{{{Kind: "unknown"}}}, started: make(chan int, 4), gate: make(chan struct{}, 4)}
-	session, err := NewSession(context.Background(), WithModel(model), withQueueHandoff())
+	waits := &inbox{}
+	session, err := NewSession(context.Background(), WithModel(model), withInbox(waits))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,9 +64,9 @@ func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 	if err := <-done; err == nil {
 		t.Fatal("the Run did not fail")
 	}
-	left := session.takeQueued()
+	left := waits.Empty()
 	if len(left) != 1 || models.TextOf(left[0].Message) != "kept" {
-		t.Fatalf("takeQueued = %+v, want the queued message", left)
+		t.Fatalf("the inbox holds %+v, want the queued message", left)
 	}
 	for _, event := range seen.events() {
 		if _, ok := event.(MessageDropped); ok {

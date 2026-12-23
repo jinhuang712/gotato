@@ -300,27 +300,17 @@ func TestNoticeRefusals(t *testing.T) {
 	}
 }
 
-// A host that takes the queue between Runs gets the notices in it, in order,
-// and requeue puts them in another Session's.
+// A host puts the notices that wait in the Record in the inbox of the next
+// Session, in order, and they follow the prompt of its Run.
 func TestNoticesSurviveAHandoff(t *testing.T) {
 	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{finalScript("ok")}}
-	from := newNoticeSession(t, model)
-	to := newNoticeSession(t, model)
+	to := newNoticeSession(t, model, withInbox(&inbox{}))
 	ctx := context.Background()
-	if _, err := from.Notice(ctx, "a", "first"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := from.Notice(ctx, "b", "second"); err != nil {
-		t.Fatal(err)
-	}
-	taken := from.takeQueued()
-	if len(taken) != 2 || taken[0].Source != MessageSourceNotice || models.TextOf(taken[0].Message) != "first" || models.TextOf(taken[1].Message) != "second" {
-		t.Fatalf("taken = %+v", taken)
-	}
-	if rest := to.requeue(taken); len(rest) != 0 {
-		t.Fatalf("rest = %+v", rest)
-	}
+	to.fillInbox([]PendingNotice{
+		{MessageID: "1", Source: models.NoticeSourceService, Kind: "a", Text: "first"},
+		{MessageID: "2", Source: models.NoticeSourceService, Kind: "b", Text: "second"},
+	})
 	if _, err := to.Prompt(ctx, models.UserMessage("go")); err != nil {
 		t.Fatal(err)
 	}

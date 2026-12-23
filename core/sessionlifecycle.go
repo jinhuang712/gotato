@@ -57,9 +57,10 @@ func (s *Session) serve(cmd sessionCommand) (RunResult, error) {
 }
 
 func (s *Session) finishClose() {
-	s.dropLeftoverControl()
-	// The keys a Run left go with the messages it left.
-	s.takePause()
+	s.seal()
+	if !s.host.ownsInbox {
+		s.dropLeftoverControl()
+	}
 	if s.events.ownFeed {
 		// A Session that owns its Feed says it left, and ends its streams.
 		// A host's Feed outlives the Session, and the host closes it.
@@ -74,7 +75,7 @@ func (s *Session) finishClose() {
 // its last boundary. Each is a MessageDropped, so a caller that was told it
 // was queued also learns that it was not taken.
 func (s *Session) dropLeftoverControl() {
-	for _, c := range s.queue.seal() {
+	for _, c := range s.inbox.drain(everyControl) {
 		s.drop(c, DropWhySessionClosed)
 	}
 }

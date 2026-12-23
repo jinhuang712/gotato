@@ -2,7 +2,6 @@ package core
 
 import (
 	"maps"
-	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -56,14 +55,11 @@ func (s *Session) Pause(runID models.RunID, key string) (PauseState, error) {
 	if err := s.life.admissionError("Pause"); err != nil {
 		return PauseState{}, err
 	}
-	s.run.mu.Lock()
-	defer s.run.mu.Unlock()
-	r := s.run.current
-	if r == nil || r.ending || (runID != "" && runID != r.id) {
+	state, held := s.inbox.hold(runID, key)
+	if !held {
 		return PauseState{}, notInFlight("Pause")
 	}
-	r.pause.hold(key)
-	return s.run.pauseState(), nil
+	return state, nil
 }
 
 // Resume releases key, and the Run goes on from where it stopped once no key
@@ -85,35 +81,23 @@ func (s *Session) Resume(runID models.RunID, key string) (PauseState, error) {
 	if err := s.life.admissionError("Resume"); err != nil {
 		return PauseState{}, err
 	}
-	s.run.mu.Lock()
-	defer s.run.mu.Unlock()
-	if !s.run.releaseKey(runID, key) {
+	state, released := s.inbox.Resume(runID, key)
+	if !released {
 		return PauseState{}, notInFlight("Resume")
 	}
-	return s.run.pauseState(), nil
+	return state, nil
 }
 
 // PauseState reports how the pause of the Run in flight stands now. It is the
 // zero PauseState with no Run in flight.
-func (s *Session) PauseState() PauseState {
-	s.run.mu.Lock()
-	defer s.run.mu.Unlock()
-	return s.run.pauseState()
-}
+func (s *Session) PauseState() PauseState { return s.inbox.pauseState() }
 
 // heldKeys are the keys that hold a Run, each with the Runs before it that the
-// key held already: none for a key of the Run itself. It is an alias because the
-// host names the type too (see internal/hostlink).
-type heldKeys = map[string]map[models.RunID]struct{}
+// key held already: none for a key of the Run itself.
+type heldKeys map[string]map[models.RunID]struct{}
 
-// heldOn reports whether keys has key from the earlier Run runID.
-func heldOn(keys heldKeys, key string, runID models.RunID) bool {
-	_, held := keys[key][runID]
-	return held
-}
-
-// pauseGate stops a Run at its safe points while a key is held. It belongs to
-// one Run, whose end empties it (beginEnd). sessionRun.mu guards it.
+// pauseGate stops a Run at its safe points while a key is held. It belongs
+// to the inbox, whose mu guards it.
 type pauseGate struct {
 	keys heldKeys
 	// resumed is closed when the last key goes; it is nil while there is none.
@@ -161,88 +145,14 @@ func (g *pauseGate) handOver(runID models.RunID) heldKeys {
 	return left
 }
 
-// releaseKey releases key for a caller that names the Run runID: the one in
-// flight, or an earlier one the key came from. The key holds the Run in flight,
-// or waits for the next one, or is what the last Run left. It reports whether
-// the Run named had a say. The caller holds mu.
-func (s *sessionRun) releaseKey(runID models.RunID, key string) bool {
-	r := s.current
-	switch {
-	case r != nil && (runID == r.id && !r.ending || heldOn(r.pause.keys, key, runID)):
-		r.pause.release(key)
-	case heldOn(s.seeded, key, runID):
-		delete(s.seeded, key)
-	case heldOn(s.left, key, runID):
-		delete(s.left, key)
-	default:
-		return false
-	}
-	return true
-}
-
-// takePause removes and returns the keys the last Run left, or those of
-// seedPause when no Run began to take them. It is for a host that set
-// withQueueHandoff, with takeQueued.
-func (s *Session) takePause() heldKeys {
-	s.run.mu.Lock()
-	defer s.run.mu.Unlock()
-	left := s.run.left
-	if left == nil {
-		left = s.run.seeded
-	}
-	s.run.left, s.run.seeded = nil, nil
-	return left
-}
-
-// seedPause makes the next Run of the Session start held by keys, which
-// takePause returned from the Session of the Run before it. The Session owns
-// them from then on, and Resume releases them already.
-func (s *Session) seedPause(keys heldKeys) {
-	s.run.mu.Lock()
-	defer s.run.mu.Unlock()
-	s.run.seeded = keys
-}
-
-// pauseState is the PauseState now. The caller holds mu.
-func (s *sessionRun) pauseState() PauseState {
-	r := s.current
-	if r == nil || r.ending {
-		return PauseState{}
-	}
-	return PauseState{RunID: r.id, Keys: slices.Sorted(maps.Keys(r.pause.keys)), Waiting: r.pause.waiting}
-}
-
-// await marks the Run as waiting when it is paused, and returns the channel
-// that closes as it is resumed. It returns nil when the Run is not paused.
-func (r *run) await() <-chan struct{} {
-	r.s.run.mu.Lock()
-	defer r.s.run.mu.Unlock()
-	r.pause.waiting = r.pause.resumed != nil
-	return r.pause.resumed
-}
-
-// stopWaiting says the paused Run waits no more, since it is to end.
-func (r *run) stopWaiting() {
-	r.s.run.mu.Lock()
-	defer r.s.run.mu.Unlock()
-	r.pause.waiting = false
-}
-
-// paused reports whether a key holds the Run.
-func (r *run) paused() bool {
-	r.s.run.mu.Lock()
-	defer r.s.run.mu.Unlock()
-	return r.pause.resumed != nil
-}
-
 // awaitResume waits until the Run is not paused. It fails when the Run is to
 // end instead.
 func (r *run) awaitResume() *models.RuntimeError {
 	for {
-		resumed := r.await()
+		resumed := r.s.inbox.await()
 		// [CONTRACT] the end of a paused Run wins over a resume that is there too, so a stopped Run makes no model call.
 		if failure := r.pauseFailure(); failure != nil {
-			r.stopWaiting()
+			r.s.inbox.stopWaiting()
 			return failure
 		}
 		if resumed == nil {
@@ -274,7 +184,7 @@ func (r *run) pauseFailure() *models.RuntimeError {
 // hold stops a paused Run at this safe point until it is resumed, and reports
 // whether it stopped. It fails when the Run is to end instead.
 func (r *run) hold() (held bool, failure *models.RuntimeError) {
-	if !r.paused() {
+	if !r.s.inbox.Paused() {
 		return false, nil
 	}
 	// [DATA-LOSS] what the Run did is stored before it waits, or a crash during a long pause loses it.

@@ -25,7 +25,7 @@ func TestStartedSessionWaitsForTheRunToStart(t *testing.T) {
 		want   error
 	}{
 		"started": {func(h *runHandle) { h.begin("run-1") }, nil},
-		"settled": {func(h *runHandle) { h.detachLive(func([]core.Queued) bool { return false }) }, ErrNoRun},
+		"settled": {func(h *runHandle) { h.detachLive(mayFollow) }, ErrNoRun},
 		"over":    {func(h *runHandle) { h.finish() }, ErrNoRun},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -59,7 +59,7 @@ func TestStartedSessionWaitsForTheRunThatFollows(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	newLive := func() *core.Session {
-		live, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), withQueueHandoff())
+		live, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), withInbox(newInbox()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,7 +81,7 @@ func TestStartedSessionWaitsForTheRunThatFollows(t *testing.T) {
 			t.Errorf("%s: startedSession = %p, %v; want the deadline of ctx", when, live, err)
 		}
 	}
-	h.detachLive(func([]core.Queued) bool { return true })
+	h.detachLive(mayFollow)
 	waits("before the handle is armed again")
 	h.follow(func() {})
 	waits("before the live Session is there")
@@ -152,13 +152,21 @@ func TestAPausedRunThatFollowsEndsWithTheRunner(t *testing.T) {
 	}
 }
 
-// The keys of a settled Run are on its handle until the live Session of the next
-// takes them, however long that takes, and end with a handle no Run takes them on.
+// The keys of a settled Run answer on its handle until the Run that follows
+// begins, however long that takes, and end with a handle no Run takes them on.
 func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	newLive := func() *core.Session {
-		live, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), withQueueHandoff())
+	newLive := func(h *runHandle) *core.Session {
+		var live *core.Session
+		live, err := core.NewSession(ctx, withInbox(h.inbox), core.WithModel(testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
+			for _, key := range []string{"user", "parent"} {
+				if _, err := live.Pause("", key); err != nil {
+					return nil, err
+				}
+			}
+			return nil, errors.New("provider down")
+		})))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -170,42 +178,42 @@ func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 		do   func(*runHandle)
 	}{
 		{"still attached", func(*runHandle) {}},
-		{"detached", func(h *runHandle) { h.detachLive(func([]core.Queued) bool { return true }) }},
-		{"messages taken", func(h *runHandle) { h.takeNext() }},
+		{"detached", func(h *runHandle) { h.detachLive(mayFollow) }},
 		{"armed again", func(h *runHandle) { h.follow(func() {}) }},
-		{"attached again", func(h *runHandle) { h.attachLive(newLive()) }},
+		{"attached again", func(h *runHandle) { h.attachLive(newLive(h)) }},
 	}
 	for last := range steps {
 		t.Run(steps[last].name, func(t *testing.T) {
 			t.Parallel()
 			h := newRunHandle("", func() {})
-			live := newLive()
+			live := newLive(h)
 			h.attachLive(live)
-			h.begin("run-1")
-			// No Run begins, so the Session hands on what it was given.
-			seedPause(live, heldKeys{"user": {"run-1": {}}, "parent": {"run-1": {}}})
+			result, _ := live.Prompt(ctx, models.UserMessage("go"))
+			if result.Status != core.RunStatusFailed {
+				t.Fatalf("the Run = %q, want failed", result.Status)
+			}
 			if err := live.FollowUp(ctx, models.UserMessage("left")); err != nil {
 				t.Fatal(err)
 			}
 			for _, step := range steps[:last+1] {
 				step.do(h)
 			}
-			if _, err := h.resume("run-2", "user", changeNow); !gone(err) {
-				t.Fatalf("resume by another Run = %v, want refused", err)
+			if _, released := h.inbox.Resume("run-2", "user"); released {
+				t.Fatal("another Run released the key")
 			}
-			if state, err := h.resume("run-1", "user", changeNow); err != nil || state.RunID != "" {
-				t.Fatalf("resume = %+v, %v; want released and the empty state", state, err)
+			if state, released := h.inbox.Resume(result.RunID, "user"); !released || state.RunID != "" {
+				t.Fatalf("resume = %+v, %v; want released and the empty state", state, released)
 			}
-			if _, err := h.resume("run-1", "user", changeNow); !gone(err) {
-				t.Fatalf("a second resume = %v, want refused", err)
+			if _, released := h.inbox.Resume(result.RunID, "user"); released {
+				t.Fatal("a second resume released the key again")
+			}
+			if !h.inbox.Paused() {
+				t.Fatal("the handle does not say that the next Run is paused")
 			}
 			if last < len(steps)-1 && last > 0 {
-				if !h.paused() {
-					t.Fatal("the handle does not say that the next Run is paused")
-				}
 				h.finish()
-				if _, err := h.resume("run-1", "parent", changeNow); !gone(err) || h.paused() {
-					t.Fatalf("resume on a handle that is over = %v, want its keys gone", err)
+				if _, released := h.inbox.Resume(result.RunID, "parent"); released || h.inbox.Paused() {
+					t.Fatal("a handle that is over has a key, want its keys gone")
 				}
 			}
 		})
@@ -217,7 +225,7 @@ func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 func TestAnInterruptWaitsForTheRunToBegin(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	live, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), withQueueHandoff())
+	live, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), withInbox(newInbox()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,5 +282,5 @@ func TestAnAbortByIDNeverStopsTheRunThatFollows(t *testing.T) {
 	}
 }
 
-// changeNow makes a change of a pause as a Runner that is open does.
-func changeNow(change pauseChange) (core.PauseState, error) { return change() }
+// mayFollow lets a Run follow with whatever messages are left.
+func mayFollow() core.DropWhy { return "" }

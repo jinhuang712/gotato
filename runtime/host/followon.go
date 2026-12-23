@@ -1,30 +1,6 @@
 package host
 
-import (
-	"context"
-
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/models"
-)
-
-// followOn is a Run that follows another with the messages it left: the first
-// is the new Run's prompt, with the ID it was queued under, and the rest wait
-// in its queues, in order. The keys that still held the settled Run wait on the
-// handle (runHandle.nextPause).
-type followOn struct {
-	first core.Queued
-	rest  []core.Queued
-}
-
-// dropped is the message_dropped Event of each message the Run was to take,
-// with why.
-func (f *followOn) dropped(sessionID string, why core.DropWhy) []core.Event {
-	events := make([]core.Event, 0, 1+len(f.rest))
-	for _, m := range append([]core.Queued{f.first}, f.rest...) {
-		events = append(events, core.MessageDropped{Header: sessionHeader(sessionID), MessageID: m.Message.ID, Source: m.Source, Why: why})
-	}
-	return events
-}
+import "context"
 
 // followOn runs the Runs that follow a settled one, one after the other, while
 // messages are left to run, and then ends the admitted Run. It is called on
@@ -34,7 +10,7 @@ func (f *followOn) dropped(sessionID string, why core.DropWhy) []core.Event {
 // Session lock like a Run that waits for it, so the one-Run-per-Session rule
 // holds, and they count as the admitted Run until the last one ends, so a
 // drain waits for them.
-func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Queued, release func()) {
+func (r *Runner) followOn(ctx context.Context, handle *runHandle, release func()) {
 	// [LIVENESS] the following Runs outlive the request that started the first, and stop through the handle.
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	handle.follow(cancel)
@@ -42,17 +18,15 @@ func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Qu
 		defer release()
 		defer r.unregisterHandle(handle)
 		defer cancel()
-		for len(next) > 0 {
-			first := next[0]
+		for follows := true; follows; {
 			// The messages came after the Run's own request, so its Timeout
 			// and Agent override are not theirs: the Agent's RunTimeout bounds
 			// the Run, and its Agent is the one the Record names.
-			request := RunRequest{SessionID: handle.sessionID, Prompt: models.TextOf(first.Message)}
+			request := RunRequest{SessionID: handle.sessionID}
 			// The result needs no caller: the following Run is seen in its Events and in the Record.
-			st := &runState{r: r, request: request, handle: handle, follow: &followOn{first: first, rest: next[1:]}, queue: QueuePolicyWait, sessionID: handle.sessionID}
+			st := &runState{r: r, request: request, handle: handle, follows: true, queue: QueuePolicyWait, sessionID: handle.sessionID}
 			_, _ = st.serve(runCtx, runCtx)
-			next = handle.takeNext()
-			if len(next) > 0 {
+			if follows = st.leaves; follows {
 				handle.follow(cancel)
 			}
 		}

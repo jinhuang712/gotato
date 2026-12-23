@@ -149,7 +149,8 @@ func failsPaused(t *testing.T, keys []string, options ...SessionOption) (s *Sess
 // ID of each Run they held until they are released once.
 func TestThePauseGoesThroughEachRunThatFollows(t *testing.T) {
 	t.Parallel()
-	s, first := failsPaused(t, []string{"a", "b", "c"}, withQueueHandoff())
+	waits := &inbox{}
+	s, first := failsPaused(t, []string{"a", "b", "c"}, withInbox(waits))
 	// Between two Runs a key is released by the ID of the Run that is over.
 	if state, err := s.Resume(first, "c"); err != nil || state.RunID != "" || len(state.Keys) != 0 {
 		t.Fatalf("Resume between two Runs = %+v, %v; want the zero state", state, err)
@@ -160,20 +161,16 @@ func TestThePauseGoesThroughEachRunThatFollows(t *testing.T) {
 
 	// The second Run fails before it waits.
 	var second models.RunID
-	left := s.takePause()
-	s = newSearchSession(t, hookModelOf(), withQueueHandoff(), withRunStart(func(run models.RunID) {
+	s = newSearchSession(t, hookModelOf(), withInbox(waits), withRunStart(func(run models.RunID) {
 		second = run
 		panic("no start")
 	}))
-	s.seedPause(left)
 	if response := awaitRun(t, goPrompt(context.Background(), s, "second")); response.result.Status != RunStatusFailed {
 		t.Fatalf("the second Run = %q, want failed", response.result.Status)
 	}
 
 	model := hookModelOf(finalScript("done"), finalScript("next"))
-	left = s.takePause()
-	s = newSearchSession(t, model, withQueueHandoff())
-	s.seedPause(left)
+	s = newSearchSession(t, model, withInbox(waits))
 	done := goPrompt(context.Background(), s, "third")
 	state := awaitPaused(t, s)
 	third := state.RunID
@@ -198,59 +195,66 @@ func TestThePauseGoesThroughEachRunThatFollows(t *testing.T) {
 }
 
 // The keys a Run left are for the Run its host starts with its messages: they
-// go when there is none to start, and hold no other Run of the Session.
+// go when there is none to start, and hold no other Run.
 func TestAPauseIsNotLeftToAnotherRun(t *testing.T) {
 	t.Parallel()
 	keys := []string{"user"}
-	t.Run("no handoff", func(t *testing.T) {
+	t.Run("no host", func(t *testing.T) {
 		t.Parallel()
 		s, _ := failsPaused(t, keys)
-		if left := s.takePause(); len(left) != 0 {
-			t.Fatalf("a Run that keeps no queue left %v", left)
+		if s.inbox.Paused() {
+			t.Fatalf("a Run of a Session with no host left %v", s.inbox.pause.keys)
 		}
-	})
-	t.Run("next run", func(t *testing.T) {
-		t.Parallel()
-		s, _ := failsPaused(t, keys, withQueueHandoff())
 		completed(t, goPrompt(context.Background(), s, "next"))
-		if left := s.takePause(); len(left) != 0 {
-			t.Fatalf("the next Run left %v", left)
+	})
+	t.Run("no message", func(t *testing.T) {
+		t.Parallel()
+		waits := &inbox{}
+		s, _ := failsPaused(t, keys, withInbox(waits))
+		if s.settleInbox("") || waits.Paused() {
+			t.Fatalf("a Run that left no message left %v", waits.pause.keys)
+		}
+		s = newSearchSession(t, hookModelOf(finalScript("next")), withInbox(waits))
+		completed(t, goPrompt(context.Background(), s, "next"))
+		if waits.Paused() {
+			t.Fatalf("the next Run left %v", waits.pause.keys)
 		}
 	})
-	t.Run("closed", func(t *testing.T) {
+	t.Run("messages dropped", func(t *testing.T) {
 		t.Parallel()
-		s, _ := failsPaused(t, keys, withQueueHandoff())
-		if err := s.Close(context.Background()); err != nil {
+		waits := &inbox{}
+		s, _ := failsPaused(t, keys, withInbox(waits))
+		if err := s.Steer(context.Background(), models.UserMessage("left")); err != nil {
 			t.Fatal(err)
 		}
-		if left := s.takePause(); len(left) != 0 {
-			t.Fatalf("a closed Session left %v", left)
+		if s.settleInbox(DropWhyDraining) || waits.Paused() {
+			t.Fatalf("a Run that none may follow left %v", waits.pause.keys)
 		}
 	})
 	t.Run("stopped", func(t *testing.T) {
 		t.Parallel()
-		s := newSearchSession(t, hookModelOf(finalScript("next")), withQueueHandoff())
-		s.seedPause(heldKeys{"user": {"run-0": {}}})
+		waits := &inbox{pause: newPauseGate(heldKeys{"user": {"run-0": {}}})}
+		s := newSearchSession(t, hookModelOf(finalScript("next")), withInbox(waits))
 		done := goPrompt(context.Background(), s, "go")
 		awaitPaused(t, s)
 		s.Abort()
 		if response := awaitRun(t, done); response.result.Status != RunStatusCanceled {
 			t.Fatalf("the stopped Run = %q, want canceled", response.result.Status)
 		}
-		if left := s.takePause(); len(left) != 0 {
-			t.Fatalf("a stopped Run left %v", left)
+		if waits.Paused() {
+			t.Fatalf("a stopped Run left %v", waits.pause.keys)
 		}
 		completed(t, goPrompt(context.Background(), s, "next"))
 	})
 }
 
-// The keys given to a Session before its Run begins are released as those of the
-// Run before it, and go on to the next Session when no Run began.
+// The keys that wait for a Run are released as those of the Run before it, and go
+// on waiting when no Run began.
 func TestAPauseThatWaitsForItsRun(t *testing.T) {
 	t.Parallel()
 	model := hookModelOf(finalScript("done"))
-	s := newSearchSession(t, model, withQueueHandoff())
-	s.seedPause(heldKeys{"a": {"run-0": {}}, "b": {"run-0": {}}})
+	waits := &inbox{pause: newPauseGate(heldKeys{"a": {"run-0": {}}, "b": {"run-0": {}}})}
+	s := newSearchSession(t, model, withInbox(waits))
 	if _, err := s.Resume("run-1", "a"); !models.IsCode(err, models.CodeInvalidState) {
 		t.Fatalf("Resume by a Run the key never held = %v, want invalid_state", err)
 	}
@@ -262,11 +266,9 @@ func TestAPauseThatWaitsForItsRun(t *testing.T) {
 	if _, err := s.Prompt(ended, models.UserMessage("go")); err == nil || model.calls() != 0 {
 		t.Fatalf("Prompt with an ended ctx = %v after %d model calls", err, model.calls())
 	}
-	left := s.takePause()
-	if !heldOn(left, "b", "run-0") || len(left) != 1 {
-		t.Fatalf("a Session with no Run left %v, want b", left)
+	if _, held := waits.pause.keys["b"]["run-0"]; !held || len(waits.pause.keys) != 1 {
+		t.Fatalf("a Session with no Run left %v, want b", waits.pause.keys)
 	}
-	s.seedPause(left)
 	mustResume(t, s, "run-0", "b")
 	completed(t, goPrompt(context.Background(), s, "go"))
 }

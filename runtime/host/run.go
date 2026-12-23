@@ -209,12 +209,12 @@ func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *
 	}()
 	st := &runState{r: r, request: request, task: task, stream: stream, handle: handle, queue: queue, sessionID: request.SessionID}
 	out, err := st.serve(ctx, runCtx)
-	if next := handle.takeNext(); len(next) > 0 {
+	if st.leaves {
 		// Messages the Run accepted after its last point of taking them run in
 		// a Run that follows it, on this Instance and under the same
 		// admission. This call returns with its own Run's result.
 		followed = true
-		r.followOn(ctx, handle, next, release)
+		r.followOn(ctx, handle, release)
 		return out, err
 	}
 	return r.reconnectAfterDrain(ctx, handle, out, release), err

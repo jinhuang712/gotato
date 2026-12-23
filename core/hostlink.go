@@ -16,19 +16,15 @@ func init() {
 	// The options that tie a Session to its host.
 	hostlink.WithFeed = withFeed
 	hostlink.WithRunStart = withRunStart
-	hostlink.WithQueueHandoff = withQueueHandoff
+	hostlink.WithInbox = withInbox
+	hostlink.NewInbox = func() hostInbox { return &inbox{} }
 	hostlink.WithRequestID = withRequestID
 	hostlink.WithDeferToolSets = withDeferToolSets
 
-	// What a Run leaves, the messages and the pause.
-	hostlink.TakeQueued = (*Session).takeQueued
-	hostlink.TakePause = (*Session).takePause
-	hostlink.SeedPause = (*Session).seedPause
-	hostlink.Requeue = (*Session).requeue
-	hostlink.DropQueued = (*Session).dropQueued
-	hostlink.PromptQueued = func(ctx context.Context, s *Session, queued Queued) (RunResult, error) {
-		return s.promptQueued(ctx, queued)
-	}
+	// What outlives a Run: the inbox, before, in and after the Run.
+	hostlink.FillInbox = (*Session).fillInbox
+	hostlink.RunNext = func(ctx context.Context, s *Session) (RunResult, error) { return s.runNext(ctx) }
+	hostlink.SettleInbox = (*Session).settleInbox
 
 	// What a host asks of a live Session.
 	hostlink.Withdraw = (*Session).withdraw

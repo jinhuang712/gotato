@@ -185,27 +185,6 @@ func TestOversizedControlMessageIsRefusedAtTheDoor(t *testing.T) {
 	}
 }
 
-// Requeue into a Session that has closed must hand every message back as
-// rest, so the host can report it, instead of holding it where nothing will
-// take it.
-func TestRequeueIntoAClosedSessionReturnsEveryMessage(t *testing.T) {
-	t.Parallel()
-	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Close(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	in := []core.Queued{
-		{Message: models.UserMessage("steer"), Source: core.MessageSourceSteer},
-		{Message: models.UserMessage("follow"), Source: core.MessageSourceFollowUp},
-	}
-	if rest := requeue(s, in); len(rest) != len(in) {
-		t.Fatalf("Requeue into a closed Session returned %d of %d messages as rest", len(rest), len(in))
-	}
-}
-
 // appEvent is an Event defined outside the core: it embeds Header and states
 // its own Kind and Class, and needs no MarshalJSON.
 type appEvent struct {
@@ -302,78 +281,5 @@ func TestAFeedHonoursTheClassAnEventStates(t *testing.T) {
 		if err != nil || event.Kind() != want {
 			t.Fatalf("Next = %v, %v, want %s", event, err, want)
 		}
-	}
-}
-
-// gatedJournal is a Transcript and Journal that holds the write of a
-// notice_queued Event until the test lets it go.
-type gatedJournal struct {
-	mu       sync.Mutex
-	messages []models.Message
-	last     uint64
-	entered  chan struct{}
-	release  chan struct{}
-	once     sync.Once
-}
-
-func (j *gatedJournal) Len() int { j.mu.Lock(); defer j.mu.Unlock(); return len(j.messages) }
-func (j *gatedJournal) Messages() []models.Message {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	return append([]models.Message(nil), j.messages...)
-}
-func (j *gatedJournal) Capabilities() core.Capabilities { return core.Capabilities{Journal: j} }
-func (j *gatedJournal) Append(m models.Message) error {
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	j.messages = append(j.messages, m)
-	return nil
-}
-
-func (j *gatedJournal) Write(_ context.Context, events []core.Event) ([]core.Event, error) {
-	for _, event := range events {
-		if _, ok := event.(core.NoticeQueued); ok {
-			j.once.Do(func() {
-				close(j.entered)
-				<-j.release
-			})
-		}
-	}
-	j.mu.Lock()
-	defer j.mu.Unlock()
-	out := make([]core.Event, len(events))
-	for i, event := range events {
-		j.last++
-		out[i] = withNumber(event, j.last)
-	}
-	return out, nil
-}
-
-// A Notice holds its place in the queue while its Event is written: a notice
-// that arrives meanwhile, here one a Run puts back, finds the queue full. The
-// check of the limit and the claim of the place are one step, not a check
-// before a write and an append after it.
-func TestANoticeBeingWrittenHoldsItsPlaceInTheQueue(t *testing.T) {
-	t.Parallel()
-	journal := &gatedJournal{entered: make(chan struct{}), release: make(chan struct{})}
-	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), core.WithTranscript(journal), core.WithLimits(core.Limits{MaxNotices: 1}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = s.Close(context.Background()) }()
-	first := make(chan error, 1)
-	go func() {
-		_, err := s.Notice(context.Background(), "k", "first")
-		first <- err
-	}()
-	<-journal.entered // the first notice has passed the check and waits in its write
-	other := core.PendingNotice{MessageID: "other", Kind: "k", Source: models.NoticeSourceService, Text: "other"}
-	rest := requeue(s, []core.Queued{other.Queued()})
-	close(journal.release)
-	if err := <-first; err != nil {
-		t.Fatal(err)
-	}
-	if len(rest) != 1 {
-		t.Fatalf("a second notice fit a queue of 1 whose place was held: rest = %d", len(rest))
 	}
 }

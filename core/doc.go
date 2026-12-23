@@ -66,11 +66,12 @@
 //     command loop). run.go (the Run in flight, Abort), loop.go, turn.go and
 //     modelcall.go (its Turns), runend.go (its one end), pause.go (Pause,
 //     Resume), queue.go (Steer, FollowUp, and how any message begins to wait),
-//     notice.go (Notice), commit.go (how a message gets into the Transcript) and
-//     handoff.go (what a Run leaves to its host). request.go (the Model's
-//     request), estimate.go (its size by part), reply.go (reading the Model's
-//     reply), history.go and eventwrite.go (what a Turn writes), inspect.go
-//     (InspectContext) and spill.go (a long result kept out of the Context). For
+//     notice.go (Notice), commit.go (how a message gets into the Transcript),
+//     inbox.go (what waits for a Run and outlives it) and handoff.go (how a host
+//     passes that on). request.go (the Model's request), estimate.go (its size by
+//     part), reply.go (reading the Model's reply), history.go and eventwrite.go
+//     (what a Turn writes), inspect.go (InspectContext) and spill.go (a long
+//     result kept out of the Context). For
 //     Tools toolview.go (the Tools at one moment), toolcatalog.go (how a view is
 //     made), toolregistry.go and toolrefresh.go (asking the host for them),
 //     toolsource.go (what a caller reads of them), pick.go and callthrough.go

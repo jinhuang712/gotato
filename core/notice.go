@@ -95,7 +95,7 @@ func cutOffHidden(messages []models.Message, i int) bool {
 	return next.Role != models.RoleNotice || next.Notice == nil || next.Notice.Kind != NoticeReplyCutOff || next.Notice.Source != models.NoticeSourceGotato
 }
 
-// Queued returns the queue entry of the pending notice, for requeue.
+// Queued returns the queue entry of the pending notice, for fillInbox.
 func (p PendingNotice) Queued() Queued {
 	message := newNotice(p.Source, p.Kind, p.Text)
 	message.ID = p.MessageID

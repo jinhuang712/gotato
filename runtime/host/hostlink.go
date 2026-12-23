@@ -13,10 +13,14 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// heldKeys are the keys that hold a paused Run, each with the Runs before it
-// that the key held already. The host carries them from one Run to the next, and
-// releases one that a resume finds on the way.
-type heldKeys = map[string]map[models.RunID]struct{}
+// hostInbox is what waits for the Runs of one admission: the messages, and the
+// keys that pause a Run. It is an alias because the core, whose inbox it is,
+// names the type too (core.hostInbox says what each method does).
+type hostInbox = interface {
+	Paused() bool
+	Resume(runID models.RunID, key string) (core.PauseState, bool)
+	Empty() []core.Queued
+}
 
 // The calls the core keeps for the host of its Sessions (decision 048). The core
 // hands them over through internal/hostlink as untyped values; their types are
@@ -26,21 +30,19 @@ type heldKeys = map[string]map[models.RunID]struct{}
 var (
 	withFeed          = hostlink.WithFeed.(func(*core.Feed) core.SessionOption)
 	withRunStart      = hostlink.WithRunStart.(func(func(models.RunID)) core.SessionOption)
-	withQueueHandoff  = hostlink.WithQueueHandoff.(func() core.SessionOption)
+	withInbox         = hostlink.WithInbox.(func(hostInbox) core.SessionOption)
 	withRequestID     = hostlink.WithRequestID.(func(string) core.SessionOption)
 	withDeferToolSets = hostlink.WithDeferToolSets.(func() core.SessionOption)
 
-	takeQueued   = hostlink.TakeQueued.(func(*core.Session) []core.Queued)
-	takePause    = hostlink.TakePause.(func(*core.Session) heldKeys)
-	seedPause    = hostlink.SeedPause.(func(*core.Session, heldKeys))
-	requeue      = hostlink.Requeue.(func(*core.Session, []core.Queued) []core.Queued)
-	dropQueued   = hostlink.DropQueued.(func(*core.Session, []core.Queued, core.DropWhy))
-	withdraw     = hostlink.Withdraw.(func(*core.Session, models.MessageID) (models.Message, error))
-	promptQueued = hostlink.PromptQueued.(func(context.Context, *core.Session, core.Queued) (core.RunResult, error))
-	writeEvents  = hostlink.WriteEvents.(func(context.Context, *core.Session, []core.Event) ([]core.Event, error))
-	statusOf     = hostlink.StatusOf.(func(models.ErrorCode) core.RunStatus)
-	maxNotices   = hostlink.MaxNotices.(func(core.Limits) int)
-	settleGrace  = hostlink.SettleGrace.(time.Duration)
+	newInbox    = hostlink.NewInbox.(func() hostInbox)
+	fillInbox   = hostlink.FillInbox.(func(*core.Session, []core.PendingNotice))
+	settleInbox = hostlink.SettleInbox.(func(*core.Session, core.DropWhy) bool)
+	runNext     = hostlink.RunNext.(func(context.Context, *core.Session) (core.RunResult, error))
+	withdraw    = hostlink.Withdraw.(func(*core.Session, models.MessageID) (models.Message, error))
+	writeEvents = hostlink.WriteEvents.(func(context.Context, *core.Session, []core.Event) ([]core.Event, error))
+	statusOf    = hostlink.StatusOf.(func(models.ErrorCode) core.RunStatus)
+	maxNotices  = hostlink.MaxNotices.(func(core.Limits) int)
+	settleGrace = hostlink.SettleGrace.(time.Duration)
 
 	feedLast        = hostlink.FeedLast.(func(*core.Feed) uint64)
 	newFeed         = hostlink.NewFeed.(func(core.EventSource) *core.Feed)

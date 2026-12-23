@@ -17,17 +17,17 @@ import (
 // untracked inflight slot.
 type runHandle struct {
 	sessionID string
+	// inbox goes from the live Session of one Run to that of the next, with the
+	// messages and the keys that are left.
+	inbox hostInbox
 	// liveMu is held while a message for the Run goes to its live Session, which
 	// may take as long as a store write (messages.go). The live Session changes
 	// under liveMu and mu both, so no message goes to one that is withdrawn, and
 	// is read under either.
 	//
 	// Lock order: liveMu, then mu, then the locks of the live Session that no
-	// write holds (core.Session.Pause, Resume and PauseState).
+	// write holds (core.Session.Pause and PauseState). The inbox has a leaf lock.
 	liveMu sync.Mutex
-	// next holds the messages a settled Run left in its queues, for the Run that
-	// follows it (guarded by liveMu).
-	next []core.Queued
 
 	// mu guards what follows, and is never held across a call that may read or
 	// write the store, so a call that takes it alone answers at once.
@@ -36,10 +36,6 @@ type runHandle struct {
 	// coming says a live Session is still to come: of the Run, or of the one that
 	// follows it.
 	coming bool
-	// nextPause are the keys that still held the settled Run, for the Run that
-	// follows it. They wait here until that Run has a live Session to take them,
-	// however long it waits for the Session.
-	nextPause heldKeys
 	// stopNext keeps a stop that came once the Run had settled, for the Run that
 	// follows it.
 	stopNext bool
@@ -70,6 +66,7 @@ func newRunHandle(sessionID string, cancel context.CancelFunc) *runHandle {
 		sessionID: sessionID,
 		run:       handledRun{cancel: cancel},
 		coming:    true,
+		inbox:     newInbox(),
 		changed:   make(chan struct{}),
 	}
 }
@@ -104,16 +101,12 @@ func (h *runHandle) changeLocked() {
 	h.changed = make(chan struct{})
 }
 
-// attachLive makes the Run's live Session reachable for messages and for a stop,
-// and gives it the keys that hold the Run from the one before it.
-// [CONCURRENCY] the keys move under mu, so a resume finds them on the handle or in the live Session, and never in neither.
+// attachLive makes the Run's live Session reachable for messages and for a stop.
 func (h *runHandle) attachLive(live *core.Session) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	seedPause(live, h.nextPause)
-	h.nextPause = nil
 	h.run.live, h.coming = live, false
 	h.changeLocked()
 }
@@ -126,36 +119,23 @@ func (h *runHandle) begin(runID models.RunID) {
 	h.changeLocked()
 }
 
-// detachLive withdraws the live Session once its Run has settled, and takes
-// what its queues still hold, in one step under the lock a message is
-// delivered under: a message is either in the Run's queue here, or it finds no
-// live Session and starts a Run of its own. When the Run is to be followed by
-// another (follow), the handle waits for that Run's live Session, so a
-// message that arrives meanwhile queues behind the leftovers instead of
-// jumping ahead of them, and a pause or a resume finds that Run. The keys that
-// still hold the settled Run go on to that Run, and to no other.
-//
-// The notices the Run left are returned and not followed: a notice asks for
-// no work, so it waits for the next Run instead of starting one.
-func (h *runHandle) detachLive(follow func([]core.Queued) bool) (notices []core.Queued) {
+// detachLive withdraws the live Session once its Run has settled, and takes the
+// inbox back from it, in one step under the lock a message is delivered under: a
+// message is either in the inbox here, or it finds no live Session and starts a
+// Run of its own. When messages are left another Run follows, and the handle
+// waits for its live Session: a message that arrives meanwhile queues behind
+// them instead of jumping ahead, and a pause finds that Run. dropWhy says why
+// none may follow, empty when one may.
+func (h *runHandle) detachLive(dropWhy func() core.DropWhy) (follows bool) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
-	live := h.run.live
-	var left []core.Queued
-	if live != nil {
-		notices, left = splitNotices(takeQueued(live))
-	}
-	// The messages that are not followed are reported dropped here, which writes:
-	// mu is not held yet.
-	followed := len(left) > 0 && follow(left)
+	// What is dropped is reported here, which writes: mu is not held yet.
+	follows = settleInbox(h.run.live, dropWhy())
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.run.live = nil
-	if followed {
-		h.next, h.nextPause, h.coming = left, takePause(live), true
-	}
+	h.run.live, h.coming = nil, follows
 	h.changeLocked()
-	return notices
+	return follows
 }
 
 // follow makes the handle that of the Run that follows the settled one, which
@@ -168,52 +148,16 @@ func (h *runHandle) follow(cancel context.CancelFunc) {
 	h.stopNext = false
 }
 
-// takeNext returns the leftovers the settled Run handed over, once. The keys
-// that held it stay for attachLive.
-func (h *runHandle) takeNext() []core.Queued {
-	h.liveMu.Lock()
-	defer h.liveMu.Unlock()
-	next := h.next
-	h.next = nil
-	return next
-}
-
-// paused reports whether a key holds the Run, or is to hold the one that
-// follows it. The keys of a live Session whose Run has not begun are not seen:
-// that Run asks again as it starts.
-func (h *runHandle) paused() bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return len(h.nextPause) > 0 || (h.run.live != nil && len(h.run.live.PauseState().Keys) > 0)
-}
-
-// resume releases key for a caller that names the Run runID, wherever the key is
-// now: in the live Session, or here while the Run it is to hold has none yet. It
-// fails as core.Session.Resume does, or with ErrNoRun, when that Run had no say.
-// change makes the release (Runner.changePause), under mu.
-func (h *runHandle) resume(runID models.RunID, key string, change func(pauseChange) (core.PauseState, error)) (core.PauseState, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return change(func() (core.PauseState, error) {
-		if h.run.live != nil {
-			return h.run.live.Resume(runID, key)
-		}
-		if _, held := h.nextPause[key][runID]; !held {
-			return core.PauseState{}, ErrNoRun
-		}
-		delete(h.nextPause, key)
-		return core.PauseState{}, nil
-	})
-}
-
-// finish says the handle is over, so whoever waits for a live Session stops
-// waiting. Keys that no Run came to take go with it.
+// finish says the handle is over: whoever waits for a live Session stops
+// waiting, and a key that no Run came for goes.
 func (h *runHandle) finish() {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.run.live, h.coming, h.nextPause = nil, false, nil
+	h.run.live, h.coming = nil, false
+	// The messages are gone already: only keys can be left.
+	h.inbox.Empty()
 	close(h.changed)
 }
 

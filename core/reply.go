@@ -65,7 +65,7 @@ func (r *run) cutBy(cancel context.CancelFunc) (done func()) {
 		r.callCancel = cut
 	}
 	set(cancel)
-	if r.s.queue.interrupting() {
+	if r.s.inbox.interrupting() {
 		cancel()
 	}
 	return func() { set(nil) }

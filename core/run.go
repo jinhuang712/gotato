@@ -9,17 +9,16 @@ import (
 )
 
 // sessionRun is the place of the Run in flight. It is the second of the
-// Session's locks in order: events, then run, then queue (the queue's own lock
-// is a leaf), and nothing is called into the host while mu is held.
+// Session's locks in order: events, then run, then inbox, which
+// is a leaf. Nothing is called into the host while mu is held.
 type sessionRun struct {
 	mu sync.Mutex
 	// current is the Run in flight, or nil. mu guards it, and runShared of the
 	// Run it points to.
 	current *run
-	// seeded are the keys the next Run starts held by (seedPause), and left those
-	// the last Run left with its queues, for the host to take with them
-	// (takePause). A left key holds no later Run of this Session by itself.
-	seeded, left heldKeys
+	// sealed says that the Session takes no message more: it closed, or gave its
+	// inbox back to the host.
+	sealed bool
 	// endingHook, for tests, runs when a Run has begun to write its end.
 	endingHook func()
 }
@@ -69,15 +68,13 @@ type runShared struct {
 	// abortAsked says a stop of this Run was asked for: one stop of a Run is
 	// one fact, so a later Abort has nothing left to stop and writes nothing.
 	abortAsked bool
-	// keeps says the ending Run leaves its queues for the host
-	// (withQueueHandoff), so a message taken in meanwhile is kept, not dropped.
+	// keeps says the ending Run leaves its messages for the host
+	// (withInbox), so a message taken in meanwhile is kept, not dropped.
 	keeps bool
 	// stop cancels the Run, and callCancel the model call in flight, which an
 	// Interrupt triggers.
 	stop       context.CancelFunc
 	callCancel context.CancelFunc
-	// pause holds the Run at its safe points while it is paused (Pause).
-	pause pauseGate
 	// aborts counts the AbortRequested writes in flight, so the Run's RunEnded
 	// is written after them: it is added to under mu while the Run is not
 	// ending, and waited on once it is.
@@ -90,9 +87,8 @@ func (s *Session) begin(ctx context.Context) *run {
 	r.ctx, r.stop = context.WithCancel(ctx)
 	s.run.mu.Lock()
 	defer s.run.mu.Unlock()
-	r.pause = newPauseGate(s.run.seeded)
-	s.run.seeded, s.run.left = nil, nil
 	s.run.current = r
+	s.inbox.begin(r.id)
 	return r
 }
 

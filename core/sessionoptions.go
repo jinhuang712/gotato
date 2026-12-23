@@ -61,17 +61,20 @@ func withRunStart(fn func(models.RunID)) SessionOption {
 	})
 }
 
-// withQueueHandoff makes the Session keep the messages (Steer, FollowUp,
-// Interrupt) still queued when a Run completes or fails, instead of dropping
-// them at its end, so the host can take them with takeQueued and start the
-// next Run with them. A Run that is canceled, or ends on its deadline, still
-// drops them. A message a failed Run took and did not commit counts as still
-// queued, and is kept too. A host that sets it must call takeQueued, or
-// dropQueued, after every Run; Close drops what is left (message_dropped,
-// session_closed).
-func withQueueHandoff() SessionOption {
-	return single("WithQueueHandoff", func(c *sessionConfig) error {
-		c.handoff = true
+// withInbox gives the Session the inbox of its host in place of one of its own.
+// When a Run completes or fails, the messages still queued stay in it instead of
+// being dropped, with the keys that hold the Run, for the Run that follows: the
+// host gives the same inbox to the Session of that one. A Run that is canceled,
+// or ends on its deadline, still drops them. A message a failed Run took and did
+// not commit counts as still queued, and stays too. The host calls fillInbox
+// before the Run and settleInbox after it: Close leaves the inbox alone.
+func withInbox(given hostInbox) SessionOption {
+	return single("WithInbox", func(c *sessionConfig) error {
+		own, ok := given.(*inbox)
+		if !ok {
+			return runtimeError(models.CodeInvalidArgument, "WithInbox", "the inbox is not one of this package", nil)
+		}
+		c.inbox = own
 		return nil
 	})
 }

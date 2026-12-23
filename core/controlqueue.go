@@ -36,8 +36,8 @@ type control struct {
 	seq     uint64
 	message models.Message
 	source  MessageSource
-	// kind is the queue it waits in: a Requeued FollowUp may wait among the
-	// Steers.
+	// kind is the queue it waits in: a FollowUp that an earlier Run left may wait
+	// among the Steers.
 	kind controlKind
 	// number is the number of the Event that said it waits, 0 with none.
 	number uint64
@@ -85,18 +85,20 @@ func (c control) rejected(header Header, why RejectWhy) Event {
 // is queued always has its place. mu is a leaf lock: the caller may hold
 // Session.run.mu, and takes nothing while it holds mu.
 type controlQueue struct {
-	mu     sync.Mutex
-	items  []control
-	held   [controlKinds]int
-	limit  [controlKinds]int
-	sealed bool
-	seq    uint64
+	mu    sync.Mutex
+	items []control
+	held  [controlKinds]int
+	limit [controlKinds]int
+	seq   uint64
 }
 
-func newControlQueue(limits Limits) *controlQueue {
-	return &controlQueue{limit: [controlKinds]int{
+// limitTo bounds the queues by the limits of the Session that has them now.
+func (q *controlQueue) limitTo(limits Limits) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.limit = [controlKinds]int{
 		kindSteer: controlCapacity(limits.MaxSteerMessages), kindFollowUp: controlCapacity(limits.MaxFollowUpMessages), kindNotice: controlCapacity(limits.MaxNotices),
-	}}
+	}
 }
 
 // maxControlCapacity bounds the control queues, whatever the configured limit.
@@ -149,29 +151,21 @@ func (q *controlQueue) release(kind controlKind) {
 	q.mu.Unlock()
 }
 
-// fill puts a message in the place reserved for it, stamping its order. It
-// reports false when the queue is sealed: the place is given back, and nothing
-// is queued.
-func (q *controlQueue) fill(c control) bool {
+// fill puts a message in the place reserved for it, stamping its order.
+func (q *controlQueue) fill(c control) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.held[c.kind]--
-	if q.sealed {
-		return false
-	}
 	q.push(c)
-	return true
 }
 
-// add puts a message in the queue of its kind when that has room, and reports
-// whether it did: reserve and fill in one step, for a message that was
-// reported queued already.
-func (q *controlQueue) add(c control) bool {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if q.sealed || !q.hasRoom(c.kind) {
+// put is push into the queue of kind, for a message that was reported queued
+// already, and reports false when that has no room. The caller holds mu.
+func (q *controlQueue) put(c control, kind controlKind) bool {
+	if !q.hasRoom(kind) {
 		return false
 	}
+	c.kind = kind
 	q.push(c)
 	return true
 }
@@ -213,7 +207,7 @@ func (q *controlQueue) takeAtSettlement() *lease {
 func (q *controlQueue) takeNotices() *lease {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.lease(func(c control) bool { return c.kind == kindNotice })
+	return q.lease(isNotice)
 }
 
 // lease is the messages a Run took from the queue, which it must settle: each
@@ -266,31 +260,20 @@ func (q *controlQueue) withdraw(id models.MessageID) (control, bool) {
 	return taken[0], true
 }
 
-// drain removes and returns every message that waits for the Run in flight:
-// all but the notices, which wait for whatever Run comes next.
-func (q *controlQueue) drain() []control {
+// drain removes the messages that pick selects and returns them in order.
+func (q *controlQueue) drain(pick func(control) bool) []control {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.split(func(c control) bool { return c.kind != kindNotice })
+	return q.split(pick)
 }
 
-// drainAll removes and returns every message that waits.
-func (q *controlQueue) drainAll() []control {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	return q.split(everyControl)
-}
+func isNotice(c control) bool { return c.kind == kindNotice }
+
+// isMessage selects what waits for the Run in flight: all but the notices, which
+// wait for whatever Run comes next.
+func isMessage(c control) bool { return !isNotice(c) }
 
 func everyControl(control) bool { return true }
-
-// seal closes the queue for good: nothing is put in it after it. It removes
-// and returns what waits.
-func (q *controlQueue) seal() []control {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.sealed = true
-	return q.split(everyControl)
-}
 
 // split removes the messages that pick selects and returns them in order. The
 // caller holds mu.

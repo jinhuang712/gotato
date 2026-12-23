@@ -40,10 +40,15 @@ var (
 	// WithRunStart is func(func(models.RunID)) core.SessionOption: the
 	// Session calls it with each Run's ID as the Run starts.
 	WithRunStart any
-	// WithQueueHandoff is func() core.SessionOption: a Session keeps the
-	// messages still queued when a Run completes or fails, for the host to
-	// take.
-	WithQueueHandoff any
+	// NewInbox is func() of an inbox: the messages that wait for a Run and the
+	// keys that pause it, which the host owns for as long as Runs follow one
+	// another. The type is the core's, and the host has it as the interface
+	// core.hostInbox spells out.
+	NewInbox any
+	// WithInbox is func(an inbox) core.SessionOption: the Session takes its
+	// messages and its pause from the inbox, and leaves in it what its Run did
+	// not take, instead of dropping that when the Run or the Session ends.
+	WithInbox any
 	// WithRequestID is func(string) core.SessionOption: the caller's
 	// identifier of the request that makes the Session run.
 	WithRequestID any
@@ -51,32 +56,22 @@ var (
 	// ToolSets, and the first Run resolves them.
 	WithDeferToolSets any
 
-	// TakeQueued is func(*core.Session) []core.Queued: it removes and
-	// returns the messages that wait in a Session's queues, without an Event.
-	TakeQueued any
-	// TakePause is func(*core.Session) map[string]map[models.RunID]struct{}:
-	// it removes and returns the keys that still held a Run as it left its
-	// queues for the host, each with the Runs it held, or those of SeedPause
-	// when no Run began.
-	TakePause any
-	// SeedPause is func(*core.Session, map[string]map[models.RunID]struct{}):
-	// the Session's next Run starts paused under the keys that TakePause
-	// returned from another Session.
-	SeedPause any
-	// Requeue is func(*core.Session, []core.Queued) []core.Queued: it
-	// puts messages taken from another Session into this one's queues and
-	// returns those that did not fit.
-	Requeue any
-	// DropQueued is func(*core.Session, []core.Queued, core.DropWhy): it
-	// reports messages that will not run, with why.
-	DropQueued any
+	// FillInbox is func(*core.Session, []core.PendingNotice): before the Run it
+	// readies the host's inbox, with the notices that wait in the Record, and
+	// drops what the queues have no room for (queue_full).
+	FillInbox any
+	// RunNext is func(context.Context, *core.Session) (core.RunResult, error):
+	// Prompt with the first message that the Run before left in the inbox,
+	// committed with the source it was queued under. It drops the message when
+	// the Run failed before it committed that (run_failed).
+	RunNext any
+	// SettleInbox is func(*core.Session, core.DropWhy) bool: after the Run it
+	// takes the inbox back, without the notices, and reports whether messages are
+	// left for a Run that follows. It drops them when it is given a reason.
+	SettleInbox any
 	// Withdraw is func(*core.Session, models.MessageID) (models.Message,
 	// error): it takes back a Steer or a FollowUp that still waits.
 	Withdraw any
-	// PromptQueued is func(context.Context, *core.Session, core.Queued)
-	// (core.RunResult, error): Prompt with a message a settled Run left
-	// queued, committed with the source it was queued under.
-	PromptQueued any
 	// WriteEvents is func(context.Context, *core.Session, []core.Event)
 	// ([]core.Event, error): writes stored Events through the Session's Journal,
 	// stamped with the open Run and Turn, under events.mu.

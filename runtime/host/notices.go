@@ -177,18 +177,6 @@ func writeNoticeQueued(ctx context.Context, writer *store.Writer, request Notice
 	return 0, err
 }
 
-// splitNotices separates the notices from the other messages a Run left.
-func splitNotices(left []core.Queued) (notices, rest []core.Queued) {
-	for _, queued := range left {
-		if queued.Source == core.MessageSourceNotice {
-			notices = append(notices, queued)
-		} else {
-			rest = append(rest, queued)
-		}
-	}
-	return notices, rest
-}
-
 // queueTimeAway queues the time_away notice of a message that starts a Run
 // after the Session was idle longer than the Agent's threshold (F4.4). The
 // idle time is read from the Record: from the end of its last Run to now, so a

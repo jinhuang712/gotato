@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -27,9 +26,9 @@ type runState struct {
 	task   *taskRun
 	stream *runStream
 	handle *runHandle
-	// follow is what a Run that follows another takes from it, nil once its
-	// live Session has it or it was reported dropped.
-	follow *followOn
+	// follows says that the Run follows another, whose messages it takes from the
+	// handle's inbox, and leaves that it left some there itself.
+	follows, leaves bool
 	// queue is what the Run does on a busy Session.
 	queue QueuePolicy
 
@@ -108,7 +107,6 @@ func (st *runState) serveLocked(ctx, runCtx context.Context) error {
 	var result core.RunResult
 	result, st.runErr = st.promptWithDeadline(ctx, live)
 	st.handle.markSettled()
-	st.dropUntakenFollow(live, result)
 	st.detach(runCtx, live)
 	call(st.r.hooks.beforeRelease)
 	st.persist(runCtx, &result)
@@ -162,14 +160,14 @@ func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compa
 		st.track.set(runID)
 		handle.begin(runID)
 		r.offerPauses(st.sessionID, handle.view().live)
-		if handle.paused() && r.closed.Load() {
+		if handle.inbox.Paused() && r.closed.Load() {
 			// [LIVENESS] Close looks for paused Runs once, and may have done so before this one held its keys.
 			handle.stop()
 		}
 		handle.abortIfStopped()
 	})
 	live, auto, err := r.buildSession(runCtx, *st.spec, st.s, buildConfig{writer: st.writer()},
-		onRunStart, withFeed(st.feed.Feed), withQueueHandoff(), withRequestID(st.request.RequestID), withDeferToolSets())
+		onRunStart, withFeed(st.feed.Feed), withInbox(handle.inbox), withRequestID(st.request.RequestID), withDeferToolSets())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -183,45 +181,20 @@ func (st *runState) startRun(ctx, runCtx context.Context) (*core.Session, *compa
 	return live, auto, nil
 }
 
-// queueWaiting queues in the live Session what waits for it: the notice of
-// a long absence, the notices that wait in the Record and the messages that
-// followed the first one.
+// queueWaiting readies what waits for the Run in the inbox: the notice of a long
+// absence, the notices that wait in the Record, and the messages of the Run
+// before. The notices in the Record were queued and not committed, by an earlier
+// Run or by a call between Runs, on this Instance or another, and go in after
+// this Run's prompt.
 func (st *runState) queueWaiting(ctx context.Context, live *core.Session) {
-	r, s, follow := st.r, st.s, st.follow
-	// The notices that wait in the Record are read before this Run queues
-	// any of its own.
-	kept := s.PendingNotices()
-	if follow == nil && !st.request.Continue {
+	// The Record is read before this Run queues any notice of its own.
+	kept := st.s.PendingNotices()
+	if !st.follows && !st.request.Continue {
 		// A message that starts a Run after a long absence is followed by
 		// a notice with the time.
-		r.queueTimeAway(ctx, *st.spec, s, live)
+		st.r.queueTimeAway(ctx, *st.spec, st.s, live)
 	}
-	requeueNotices(live, kept)
-	if follow != nil {
-		// The messages that waited behind the first one wait in this Run's
-		// queues, in order, before anything new can reach them.
-		requeueOrDrop(live, follow.rest)
-	}
-}
-
-// requeueNotices queues the notices kept in the Record in the live Session, and
-// drops those its queue has no room for. They were queued and not committed, by
-// an earlier Run or by a call between Runs, on this Instance or another, and go
-// in after this Run's prompt. The Record is where they wait.
-func requeueNotices(live *core.Session, kept []core.PendingNotice) {
-	queued := make([]core.Queued, len(kept))
-	for i, notice := range kept {
-		queued[i] = notice.Queued()
-	}
-	requeueOrDrop(live, queued)
-}
-
-// requeueOrDrop puts messages into the queues of the live Session, in order, and
-// reports dropped those that do not fit.
-func requeueOrDrop(live *core.Session, queued []core.Queued) {
-	if rest := requeue(live, queued); len(rest) > 0 {
-		dropQueued(live, rest, core.DropWhyQueueFull)
-	}
+	fillInbox(live, kept)
 }
 
 // promptWithDeadline runs the Run's prompt, or its continuation, on the live
@@ -245,27 +218,11 @@ func (st *runState) promptWithDeadline(ctx context.Context, live *core.Session) 
 	switch {
 	case st.request.Continue:
 		return live.Continue(promptCtx)
-	case st.follow != nil:
-		return promptQueued(promptCtx, live, st.follow.first)
+	case st.follows:
+		return runNext(promptCtx, live)
 	default:
 		return live.Prompt(promptCtx, models.UserMessage(st.request.Prompt))
 	}
-}
-
-// dropUntakenFollow reports the first message of a following Run as dropped
-// when the Run ended without committing it as its prompt (it failed before
-// that, as a Session at its message limit does): its message_queued is in the
-// Record, and no one else would close it.
-// [DATA-LOSS] a message reported queued must end committed or dropped, and the Run that never committed it does not drop it.
-func (st *runState) dropUntakenFollow(live *core.Session, result core.RunResult) {
-	if st.follow == nil || (st.runErr == nil && result.Status == core.RunStatusCompleted) {
-		return
-	}
-	first := st.follow.first
-	if slices.ContainsFunc(live.Transcript().Messages(), func(m models.Message) bool { return m.ID == first.Message.ID }) {
-		return
-	}
-	dropQueued(live, []core.Queued{first}, core.DropWhyRunFailed)
 }
 
 // dropFollow reports the messages a following Run was to take as dropped, with
@@ -276,11 +233,14 @@ func (st *runState) dropUntakenFollow(live *core.Session, result core.RunResult)
 // the Session or a Session deleted meanwhile, they go to the Instance's stream
 // alone: the drop is not stored.
 func (st *runState) dropFollow(runCtx context.Context) {
-	if st.follow == nil {
+	left := st.handle.inbox.Empty()
+	if len(left) == 0 {
 		return
 	}
-	events := st.follow.dropped(st.sessionID, core.DropWhyRunFailed)
-	st.follow = nil
+	events := make([]core.Event, len(left))
+	for i, m := range left {
+		events[i] = core.MessageDropped{Header: sessionHeader(st.sessionID), MessageID: m.Message.ID, Source: m.Source, Why: core.DropWhyRunFailed}
+	}
 	if st.held != nil {
 		if _, err := st.held.writer.Write(runCtx, events); err == nil {
 			return

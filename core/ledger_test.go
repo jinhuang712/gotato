@@ -120,21 +120,22 @@ func dropWhys(events []Event, texts map[models.MessageID]string) map[string]stri
 
 // A Run that fails while it commits what it took from the queue loses none of
 // it: what it committed is committed, the message that failed is dropped with
-// commit_failed, and the rest waits: for the host under handoff, else it is
+// commit_failed, and the rest waits: in the inbox of the host, else it is
 // dropped when the Run ends.
 func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 	t.Parallel()
 	const steers = 3
-	for _, handoff := range []bool{false, true} {
+	for _, hosted := range []bool{false, true} {
 		for fits := range steers {
-			t.Run(fmt.Sprintf("handoff=%v/commits=%d", handoff, fits), func(t *testing.T) {
+			t.Run(fmt.Sprintf("hosted=%v/commits=%d", hosted, fits), func(t *testing.T) {
 				limits := DefaultLimits()
 				// The prompt, the tool call and its result are three messages.
 				limits.MaxMessages = uint32(3 + fits)
 				model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
 				options := []SessionOption{WithModel(model), WithTools(&scriptedTool{}), WithLimits(limits)}
-				if handoff {
-					options = append(options, withQueueHandoff())
+				waits := &inbox{}
+				if hosted {
+					options = append(options, withInbox(waits))
 				}
 				session, err := NewSession(context.Background(), options...)
 				if err != nil {
@@ -163,18 +164,18 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 					t.Fatalf("Run error = %v, want limit_exceeded", runErr)
 				}
 				failed, rest := ids[fits], ids[fits+1:]
-				var left []Queued
-				if handoff {
-					left = session.takeQueued()
-					if len(left) != len(rest) {
-						t.Fatalf("takeQueued = %d messages, want the %d that were not committed", len(left), len(rest))
+				if hosted {
+					if len(waits.items) != len(rest) {
+						t.Fatalf("the inbox holds %d messages, want the %d that were not committed", len(waits.items), len(rest))
 					}
-					for i, queued := range left {
-						if queued.Message.ID != rest[i] {
-							t.Fatalf("takeQueued[%d] = %s, want %s: the order is lost", i, queued.Message.ID, rest[i])
+					for i, left := range waits.items {
+						if left.message.ID != rest[i] {
+							t.Fatalf("message %d in the inbox is %s, want %s: the order is lost", i, left.message.ID, rest[i])
 						}
 					}
-					session.dropQueued(left, "run_failed")
+					if session.settleInbox("run_failed") {
+						t.Fatal("a Run follows with messages that were dropped")
+					}
 				}
 				if err := session.Close(context.Background()); err != nil {
 					t.Fatal(err)
@@ -188,7 +189,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 					t.Fatalf("the message that failed was dropped with %q, want commit_failed: %v", got, whys)
 				}
 				wantRest := "run_ended"
-				if handoff {
+				if hosted {
 					wantRest = "run_failed"
 				}
 				for _, id := range rest {
@@ -225,11 +226,13 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 			if _, err := session.Prompt(context.Background(), models.UserMessage("go")); !models.IsCode(err, models.CodeLimitExceeded) {
 				t.Fatalf("Run error = %v, want limit_exceeded", err)
 			}
-			waiting := session.takeQueued()
+			waiting := session.inbox.drain(isNotice)
 			if len(waiting) != notices-fits-1 {
 				t.Fatalf("%d notices wait, want %d", len(waiting), notices-fits-1)
 			}
-			session.dropQueued(waiting, "run_ended")
+			for _, notice := range waiting {
+				session.drop(notice, "run_ended")
+			}
 			if err := session.Close(context.Background()); err != nil {
 				t.Fatal(err)
 			}
@@ -249,7 +252,8 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 func TestACommittedMessageIsNeverPutBack(t *testing.T) {
 	t.Parallel()
 	model := &recordingModel{scripts: [][]models.ModelEvent{toolCallScript(), finalScript("done")}, started: make(chan int, 8), gate: make(chan struct{}, 8)}
-	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), withQueueHandoff(), WithTranscript(&failSteerJournal{}))
+	waits := &inbox{}
+	session, err := NewSession(context.Background(), WithModel(model), WithTools(&scriptedTool{}), withInbox(waits), WithTranscript(&failSteerJournal{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,8 +273,8 @@ func TestACommittedMessageIsNeverPutBack(t *testing.T) {
 	if runErr := <-done; runErr == nil {
 		t.Fatal("the Run did not fail")
 	}
-	left := session.takeQueued()
+	left := waits.Empty()
 	if len(left) != 1 || models.TextOf(left[0].Message) != "s1" {
-		t.Fatalf("takeQueued = %+v, want only the message the Transcript did not take", left)
+		t.Fatalf("the inbox holds %+v, want only the message the Transcript did not take", left)
 	}
 }

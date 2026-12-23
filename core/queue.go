@@ -23,7 +23,7 @@ import (
 //
 // A message the Run took and could not commit is still queued: it goes back
 // to its place in the queue, so the end of the Run drops it (run_ended) or,
-// under withQueueHandoff, takeQueued returns it. The one message whose commit
+// under withInbox, the next Run takes it. The one message whose commit
 // failed is dropped with commit_failed, since it would fail again.
 func (s *Session) Steer(ctx context.Context, message models.Message) error {
 	return s.queueMessage(ctx, "Steer", newControl(message, MessageSourceSteer))
@@ -49,7 +49,7 @@ func (s *Session) Interrupt(ctx context.Context, message models.Message) error {
 	defer s.run.mu.Unlock()
 	// The Message may have been consumed already, at a boundary that fell
 	// between the queueing and this check.
-	if r := s.run.current; r != nil && r.callCancel != nil && s.queue.interrupting() {
+	if r := s.run.current; r != nil && r.callCancel != nil && s.inbox.interrupting() {
 		r.callCancel()
 	}
 	return nil
@@ -97,14 +97,14 @@ func (s *Session) accept(ctx context.Context, operation string, c control) (uint
 	}
 	// The place is reserved before the message is written as queued, so a
 	// message that is reported queued is never refused for want of room.
-	if !s.queue.reserve(c.kind) {
+	if !s.inbox.reserve(c.kind) {
 		return 0, s.reject(ctx, c, RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, operation, operation+" buffer is full", nil))
 	}
 	// [CONTRACT] the message is written as queued before it can be committed, so the Record never shows a commit with no queueing.
 	queued := c.queued(s.nowHeader())
 	written, failure := s.writeEvents(ctx, []Event{queued})
 	if failure != nil {
-		s.queue.release(c.kind)
+		s.inbox.release(c.kind)
 		return 0, failure
 	}
 	c.number = numberOf(written, queued.Kind())
@@ -144,20 +144,30 @@ func droppedError(operation string, why DropWhy) *models.RuntimeError {
 func (s *Session) place(c control) DropWhy {
 	s.run.mu.Lock()
 	defer s.run.mu.Unlock()
-	if !s.run.takes(c) {
-		s.queue.release(c.kind)
+	switch {
+	case s.run.sealed:
+		s.inbox.release(c.kind)
+		return DropWhySessionClosed
+	case !s.run.takes(c):
+		s.inbox.release(c.kind)
 		return DropWhyRunEnded
 	}
-	if !s.queue.fill(c) {
-		return DropWhySessionClosed
-	}
+	s.inbox.fill(c)
 	return ""
+}
+
+// seal says that the Session takes no message more.
+// [DATA-LOSS] it runs before the last drain of the inbox, so no message is queued behind that where nobody looks.
+func (s *Session) seal() {
+	s.run.mu.Lock()
+	defer s.run.mu.Unlock()
+	s.run.sealed = true
 }
 
 // takes reports whether c may wait now. The write of its Event waits for the
 // Session's write lock, so the Run may have begun to end since the caller was
 // admitted. A Run that is ending has dropped its queue already or is about to,
-// unless it leaves the queue for the host (withQueueHandoff). An Interrupt needs
+// unless it leaves the queue for the host (withInbox). An Interrupt needs
 // a Run in flight: one that finds it over would cancel the first model call of
 // the next. A notice waits for the next Run in any case. The caller holds mu.
 func (s *sessionRun) takes(c control) bool {
@@ -177,7 +187,7 @@ func (s *sessionRun) takes(c control) bool {
 // it was dropped. An Interrupt takes effect as it is sent, so it cannot be
 // withdrawn.
 func (s *Session) withdraw(id models.MessageID) (models.Message, error) {
-	c, ok := s.queue.withdraw(id)
+	c, ok := s.inbox.withdraw(id)
 	if !ok {
 		return models.Message{}, runtimeError(models.CodeInvalidState, "Withdraw", "the message does not wait", nil)
 	}

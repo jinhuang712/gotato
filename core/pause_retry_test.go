@@ -156,7 +156,8 @@ func TestASteerIsNotTakenByARunThatDoesNotRetry(t *testing.T) {
 	var s *Session
 	model := hookModelOf(finalScript("unused"))
 	overflowsOnce(model, func() { mustPause(t, s, "user") })
-	s = newSearchSession(t, model, withQueueHandoff())
+	waits := &inbox{}
+	s = newSearchSession(t, model, withInbox(waits))
 	seen := recordAll(t, s)
 	done := goPrompt(context.Background(), s, "go")
 	state := awaitPaused(t, s)
@@ -167,7 +168,7 @@ func TestASteerIsNotTakenByARunThatDoesNotRetry(t *testing.T) {
 	if response := awaitRun(t, done); !models.IsCode(response.err, models.CodeContextOverflow) || model.calls() != 1 {
 		t.Fatalf("the Run ended with %v after %d model calls, want the refusal after 1", response.err, model.calls())
 	}
-	if left := s.takeQueued(); len(left) != 1 || models.TextOf(left[0].Message) != "steer" {
+	if left := waits.Empty(); len(left) != 1 || models.TextOf(left[0].Message) != "steer" {
 		t.Fatalf("the Run left %+v, want the steer", left)
 	}
 	if containsUserText(s.Transcript().Messages(), "steer") || countKind(seen.kinds(), EventKindModelRetried) != 0 {

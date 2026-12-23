@@ -60,6 +60,7 @@ var fileLayer = map[string]int{
 	"handoff.go":          layerSession,
 	"hostlink.go":         layerSession,
 	"history.go":          layerSession,
+	"inbox.go":            layerSession,
 	"inspect.go":          layerSession,
 	"loop.go":             layerSession,
 	"modelcall.go":        layerSession,

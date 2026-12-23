@@ -171,11 +171,11 @@ func TestTheDeadlineOfAPausedRunWinsOverTheClose(t *testing.T) {
 	}
 	for ctx, want := range map[context.Context]models.ErrorCode{expired: models.CodeDeadlineExceeded, context.Background(): models.CodeCanceled} {
 		paused := &run{s: s, ctx: ctx}
-		paused.pause.hold("user")
+		s.inbox.pause.hold("user")
 		if err := paused.awaitResume(); err == nil || err.Code != want {
 			t.Errorf("awaitResume = %v, want %s", err, want)
 		}
-		if paused.pause.waiting {
+		if s.inbox.pause.waiting {
 			t.Error("a Run that is to end still says it waits")
 		}
 	}

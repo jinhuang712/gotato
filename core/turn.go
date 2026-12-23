@@ -45,14 +45,14 @@ func (t *turn) commitReply() (uint64, *models.RuntimeError) {
 // Run.
 func (t *turn) afterModelError(modelErr *models.RuntimeError) *models.RuntimeError {
 	r := t.run
-	if modelErr.Code == models.CodeCanceled && r.ctx.Err() == nil && r.s.queue.interrupting() {
+	if modelErr.Code == models.CodeCanceled && r.ctx.Err() == nil && r.s.inbox.interrupting() {
 		// An Interrupt cut the call short: the text it had sent is kept as
 		// a Cut-off reply, and the Interrupt starts the next Turn.
 		if err := t.keepCutOff(modelErr.Code, true); err != nil {
 			return err
 		}
 		r.s.stage(t.ended(models.StopReasonCutOff))
-		_, failure := r.commitTaken(r.s.queue.takeBetweenTurns())
+		_, failure := r.commitTaken(r.s.inbox.takeBetweenTurns())
 		return failure
 	}
 	// The text the Model sent before its stream broke is committed, so the
@@ -108,7 +108,7 @@ func (t *turn) endAnswerTurn(replyNumber uint64) (*answer, *models.RuntimeError)
 		return &answer{message: t.assistant, stopped: decision}, nil
 	}
 	// Safe boundary at settlement: Steer and FollowUp both apply here.
-	injected, failure := r.takeFrom(r.s.queue.takeAtSettlement)
+	injected, failure := r.takeFrom(r.s.inbox.takeAtSettlement)
 	if failure != nil || injected {
 		return nil, failure
 	}

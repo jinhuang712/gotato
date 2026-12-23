@@ -176,10 +176,15 @@ func (r *Runner) checkResumeInput(ctx context.Context, sessionID string, runID m
 // It reports handled once one did, or refused the call for another reason than
 // that it has no such key.
 func (r *Runner) resumeHandles(ctx context.Context, handles []*runHandle, runID models.RunID, key string) (core.PauseState, bool, error) {
-	open := func(change pauseChange) (core.PauseState, error) { return r.changePause(ctx, change) }
 	for _, handle := range handles {
 		call(r.hooks.beforePause)
-		state, err := handle.resume(runID, key, open)
+		state, err := r.changePause(ctx, func() (core.PauseState, error) {
+			state, released := handle.inbox.Resume(runID, key)
+			if !released {
+				return state, ErrNoRun
+			}
+			return state, nil
+		})
 		if !gone(err) {
 			return state, true, err
 		}
@@ -187,12 +192,9 @@ func (r *Runner) resumeHandles(ctx context.Context, handles []*runHandle, runID 
 	return core.PauseState{}, false, nil
 }
 
-// pauseChange is one change of the pause of a Run.
-type pauseChange func() (core.PauseState, error)
-
 // changePause makes change, unless it is refused (pauseRefused), in one step with
 // that check.
-func (r *Runner) changePause(ctx context.Context, change pauseChange) (core.PauseState, error) {
+func (r *Runner) changePause(ctx context.Context, change func() (core.PauseState, error)) (core.PauseState, error) {
 	r.pauseMu.RLock()
 	defer r.pauseMu.RUnlock()
 	if err := r.pauseRefused(ctx); err != nil {
@@ -232,7 +234,7 @@ func noRunIfGone(err error) error {
 // one.
 func (r *Runner) stopPaused() {
 	for _, handle := range r.runs.All() {
-		if handle.paused() {
+		if handle.inbox.Paused() {
 			handle.stop()
 		}
 	}

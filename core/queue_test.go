@@ -8,54 +8,32 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A message accepted as the Run ends is taken by the host, in the order it was
-// accepted, and runs in the next Run of another Session; one that does not fit
-// is returned, and dropQueued reports it.
-func TestTakeQueuedKeepsAcceptanceOrderAcrossQueues(t *testing.T) {
+// A Notice holds its place in the queue while its Event is written: a notice
+// that arrives meanwhile, here one from the Record, finds the queue full. The
+// check of the limit and the claim of the place are one step, not a check
+// before a write and an append after it.
+func TestANoticeBeingWrittenHoldsItsPlaceInTheQueue(t *testing.T) {
 	t.Parallel()
-	first, err := NewSession(context.Background(), WithModel(&recordingModel{scripts: [][]models.ModelEvent{finalScript("a")}}), withQueueHandoff())
+	journal := &journalTranscript{hold: make(chan struct{}), writing: make(chan struct{}, 1), holdKinds: map[EventKind]bool{EventKindNoticeQueued: true}}
+	s, err := NewSession(context.Background(), WithModel(&recordingModel{}), WithTranscript(journal), WithLimits(Limits{MaxNotices: 1}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = first.Close(context.Background()) }()
-	// Accepted after the Run's last point of taking messages.
-	first.run.endingHook = func() {
-		for _, send := range []func(context.Context, models.Message) error{first.FollowUp, first.Steer, first.FollowUp} {
-			if err := send(context.Background(), models.UserMessage("m")); err != nil {
-				t.Error(err)
-			}
-		}
-	}
-	seen := recordAll(t, first)
-	if _, err := first.Prompt(context.Background(), models.UserMessage("go")); err != nil {
+	defer func() { _ = s.Close(context.Background()) }()
+	first := make(chan error, 1)
+	go func() {
+		_, err := s.Notice(context.Background(), "k", "first")
+		first <- err
+	}()
+	<-journal.writing // the first notice has passed the check and waits in its write
+	rest := s.inbox.refill([]control{newControl(newNotice(models.NoticeSourceService, "k", "other"), MessageSourceNotice)})
+	close(journal.hold)
+	if err := <-first; err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range seen.events() {
-		if dropped, ok := event.(MessageDropped); ok {
-			t.Fatalf("a message was dropped at the end of a completed Run: %+v", dropped)
-		}
+	if len(rest) != 1 {
+		t.Fatalf("a second notice fit a queue of 1 whose place was held: rest = %d", len(rest))
 	}
-
-	left := first.takeQueued()
-	if len(left) != 3 || left[0].Source != MessageSourceFollowUp || left[1].Source != MessageSourceSteer || left[2].Source != MessageSourceFollowUp {
-		t.Fatalf("takeQueued = %+v, want the three in the order they were accepted", left)
-	}
-	if again := first.takeQueued(); len(again) != 0 {
-		t.Fatalf("takeQueued twice = %d messages", len(again))
-	}
-
-	limits := DefaultLimits()
-	limits.MaxSteerMessages, limits.MaxFollowUpMessages = 1, 1
-	second, err := NewSession(context.Background(), WithModel(&recordingModel{}), WithLimits(limits))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = second.Close(context.Background()) }()
-	rest := second.requeue(left)
-	if len(rest) != 1 || rest[0].Message.ID != left[2].Message.ID {
-		t.Fatalf("requeue returned %+v, want only the last message", rest)
-	}
-	second.dropQueued(rest, "queue_full")
 }
 
 func TestContinueAppendsNoUserMessage(t *testing.T) {

@@ -8,9 +8,10 @@ import (
 
 func TestAMessagePutBackKeepsItsPlaceAmongTheOthers(t *testing.T) {
 	t.Parallel()
-	q := newControlQueue(Limits{MaxSteerMessages: 4, MaxFollowUpMessages: 4, MaxNotices: 4})
-	q.add(control{message: models.Message{ID: "follow"}, source: MessageSourceFollowUp, kind: kindFollowUp})
-	q.add(control{message: models.Message{ID: "steer"}, source: MessageSourceSteer, kind: kindSteer})
+	q := &controlQueue{}
+	q.limitTo(Limits{MaxSteerMessages: 4, MaxFollowUpMessages: 4, MaxNotices: 4})
+	q.put(control{message: models.Message{ID: "follow"}, source: MessageSourceFollowUp}, kindFollowUp)
+	q.put(control{message: models.Message{ID: "steer"}, source: MessageSourceSteer}, kindSteer)
 
 	// A Run between Turns takes the Steer and leaves the FollowUp, then fails
 	// before it commits the Steer.
@@ -21,7 +22,7 @@ func TestAMessagePutBackKeepsItsPlaceAmongTheOthers(t *testing.T) {
 	taken.putBack()
 
 	var got []models.MessageID
-	for _, c := range q.drainAll() {
+	for _, c := range q.drain(everyControl) {
 		got = append(got, c.message.ID)
 	}
 	if len(got) != 2 || got[0] != "follow" || got[1] != "steer" {

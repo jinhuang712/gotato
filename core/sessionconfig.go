@@ -23,7 +23,7 @@ type sessionConfig struct {
 	maxEffect      models.ToolEffect
 	feed           *Feed
 	onRunStart     func(models.RunID)
-	handoff        bool
+	inbox          *inbox
 	requestID      string
 	// given holds the single-valued options already applied, so one given twice
 	// is refused (once).

@@ -46,9 +46,9 @@ type Session struct {
 	history sessionHistory
 	// tools is the Tool registry, whose view any goroutine may read.
 	tools *toolRegistry
-	// queue holds the messages that wait for a Run (Steer, FollowUp,
-	// Interrupt, notice); see controlQueue.
-	queue *controlQueue
+	// inbox holds the messages that wait for a Run (Steer, FollowUp, Interrupt,
+	// notice), and the keys that pause it.
+	inbox *inbox
 	// host is what the host set through options.
 	host sessionHost
 }
@@ -76,9 +76,9 @@ type sessionDef struct {
 type sessionHost struct {
 	// onRunStart is called with the ID of each Run as it starts (withRunStart).
 	onRunStart func(models.RunID)
-	// handoff keeps the messages still queued when a Run completes or fails,
-	// for the host to take (takeQueued); see withQueueHandoff.
-	handoff bool
+	// ownsInbox says that the inbox is the host's (withInbox), and outlives the
+	// Session.
+	ownsInbox bool
 	// requestID is the caller's request identifier, recorded in RunStarted.
 	requestID string
 }
@@ -145,10 +145,14 @@ func assemble(cfg *sessionConfig, caps Capabilities, spillPage int, registry *to
 		life:    newSessionLife(),
 		tools:   registry,
 		history: sessionHistory{transcript: cfg.transcript},
-		queue:   newControlQueue(cfg.limits),
-		host:    sessionHost{onRunStart: cfg.onRunStart, handoff: cfg.handoff, requestID: cfg.requestID},
+		inbox:   cfg.inbox,
+		host:    sessionHost{onRunStart: cfg.onRunStart, ownsInbox: cfg.inbox != nil, requestID: cfg.requestID},
 	}
 	s.initEvents(cfg, caps)
+	if s.inbox == nil {
+		s.inbox = &inbox{}
+	}
+	s.inbox.limitTo(cfg.limits)
 	return s
 }
 

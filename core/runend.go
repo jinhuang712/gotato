@@ -84,16 +84,15 @@ func (r *run) writeEnd(ended RunEnded) *models.RuntimeError {
 // sessionRun.takes): what is queued by then is dropped once, and nothing slips in
 // behind that.
 func (r *run) beginEnd(status RunStatus) (keeps bool) {
-	keeps = r.s.keepsQueued(status)
+	keeps = r.s.host.ownsInbox && (status == RunStatusCompleted || status == RunStatusFailed)
 	r.s.run.mu.Lock()
 	defer r.s.run.mu.Unlock()
 	r.ending, r.keeps = true, keeps
 	if keeps {
-		// The keys that still hold the Run hold the one that follows with its
-		// messages.
-		r.s.run.left = r.pause.handOver(r.id)
+		r.s.inbox.handOver()
+	} else {
+		r.s.inbox.end()
 	}
-	r.pause = pauseGate{}
 	return keeps
 }
 

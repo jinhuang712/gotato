@@ -81,14 +81,14 @@ func (r *run) commitTaken(taken *lease) (injected bool, failure *models.RuntimeE
 // commitQueuedNotices commits every notice that waits, right before a model
 // call.
 func (r *run) commitQueuedNotices() *models.RuntimeError {
-	_, failure := r.commitTaken(r.s.queue.takeNotices())
+	_, failure := r.commitTaken(r.s.inbox.takeNotices())
 	return failure
 }
 
 // boundary is the safe boundary between two Turns: Steer applies, and FollowUp
 // waits for the settlement.
 func (r *run) boundary() *models.RuntimeError {
-	_, failure := r.takeFrom(r.s.queue.takeBetweenTurns)
+	_, failure := r.takeFrom(r.s.inbox.takeBetweenTurns)
 	return failure
 }
 
@@ -106,7 +106,7 @@ func (r *run) takeFrom(take func() *lease) (injected bool, failure *models.Runti
 // reaches its end. Nothing may continue after RunEnded, so a leftover message
 // must not silently reappear inside the next Run. A notice waits on.
 func (r *run) dropWaiting() {
-	for _, c := range r.s.queue.drain() {
+	for _, c := range r.s.inbox.drain(isMessage) {
 		r.s.stage(c.dropped(r.header(), DropWhyRunEnded))
 	}
 }

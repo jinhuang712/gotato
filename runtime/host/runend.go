@@ -9,31 +9,12 @@ import (
 	"github.com/jinhuang712/gotato/runtime/compaction"
 )
 
-// detach ends a settled Run's live Session: the messages it left in its
-// queues are taken in the same step that stops delivering to it, and a Run
-// follows with them unless something ends the work they were meant for. It
-// then closes the live Session and lets the Run's stream finish before the
-// save.
+// detach ends a settled Run's live Session: a Run follows with the messages it
+// left in the inbox, unless something ends the work they were meant for. It then
+// closes the live Session and lets the Run's stream finish before the save.
 func (st *runState) detach(runCtx context.Context, live *core.Session) {
-	r, handle := st.r, st.handle
-	call(r.hooks.beforeDetach)
-	// A notice from a service the Run left waits for the next Run, even
-	// when the Run was stopped, since it asks for no work: its
-	// notice_queued is in the Record, and the next Run queues it again.
-	// Gotato's own notices, such as time_away, mattered only at the time.
-	notices := handle.detachLive(func(left []core.Queued) bool {
-		why := st.dropReason(runCtx)
-		if why != "" {
-			dropQueued(live, left, why)
-			return false
-		}
-		return true
-	})
-	for _, notice := range notices {
-		if notice.Message.Notice != nil && notice.Message.Notice.Source == models.NoticeSourceGotato {
-			dropQueued(live, []core.Queued{notice}, core.DropWhyRunEnded)
-		}
-	}
+	call(st.r.hooks.beforeDetach)
+	st.leaves = st.handle.detachLive(func() core.DropWhy { return st.dropReason(runCtx) })
 	_ = live.Close(context.Background())
 	// End is idempotent: here it lets the stream finish before the save, and
 	// serve's deferred call covers the returns that never get this far.
