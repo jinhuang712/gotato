@@ -205,9 +205,8 @@ func (s *subscription) inSequence(number uint64) bool {
 		return false
 	}
 	if number > s.cursor+1 {
-		// An Event was written that this Feed was not given: another
-		// Instance wrote it. Read it, and what follows, from the
-		// Record.
+		// An Event was written that this Feed was not given: another Instance
+		// wrote it. Read it, and what follows, from the Record.
 		s.fallBehind()
 		return false
 	}

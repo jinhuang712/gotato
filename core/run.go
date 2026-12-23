@@ -29,6 +29,8 @@ type sessionRun struct {
 // from the one before it. Its fields are used from the Session goroutine only,
 // but for those of runShared.
 type run struct {
+	runShared
+
 	s       *Session
 	id      models.RunID
 	started time.Time
@@ -47,8 +49,6 @@ type run struct {
 	// batch is the Tool batch of the last committed assistant Message, while
 	// some of its calls still have no committed result.
 	batch openBatch
-
-	runShared
 }
 
 // runShared is the part of a Run that Abort, Pause, Interrupt and the write of

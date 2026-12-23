@@ -22,117 +22,14 @@ const (
 	SessionStatusClosed  SessionStatus = "closed"
 )
 
-// NewSession builds a live Session from an Agent's parts, given as options,
-// and starts it. A Model is required. The Session takes its ID from its
-// Transcript when the Transcript declares one (Capabilities.ID, as a
-// record.Record does), and generates one otherwise. A single-valued option
-// given twice fails with invalid_argument, naming it, and so does a Transcript
-// that declares Durable without a Journal and Events. Close it when it is no longer needed.
-//
-// ctx covers the work NewSession does before the Session exists: resolving
-// the ToolSets installed active and the ones the Session's earlier Runs
-// activated. When ctx ends first, it fails with canceled or deadline_exceeded
-// and builds nothing. ctx does not outlive the call; the Session's own Runs
-// take their contexts as before.
-func NewSession(ctx context.Context, options ...SessionOption) (*Session, error) {
-	if err := ctx.Err(); err != nil {
-		e := runtimeError(codeForContext(err), "NewSession", "context ended", err)
-		e.NotRun = true
-		return nil, e
-	}
-	cfg := sessionConfig{}
-	if err := cfg.apply(options); err != nil {
-		return nil, err
-	}
-	if cfg.model == nil {
-		return nil, runtimeError(models.CodeInvalidArgument, "NewSession", "a Model is required", nil)
-	}
-	cfg.limits = cfg.limits.withDefaults()
-	spillPage, err := cfg.installReadBack()
-	if err != nil {
-		return nil, err
-	}
-	if err := cfg.overModelSampling(); err != nil {
-		return nil, err
-	}
-	caps, err := cfg.transcriptCapabilities()
-	if err != nil {
-		return nil, err
-	}
-	registry, err := newToolRegistry(ctx, &cfg)
-	if err != nil {
-		return nil, err
-	}
-	if cfg.contextBuilder == nil {
-		cfg.contextBuilder = FullHistoryContext()
-	}
-	a := newSession(&cfg, caps, spillPage, registry)
-	a.def.extensions.report = a.reportExtension
-	go a.loop()
-	return a, nil
-}
-
-// newSession builds the Session's parts from cfg, the Transcript's caps, the
-// ReadBack's spillPage and the Tool registry.
-func newSession(cfg *sessionConfig, caps Capabilities, spillPage int, registry *toolRegistry) *Session {
-	id := sessionIDFor(caps)
-	a := &Session{
-		def: sessionDef{
-			id: id, model: cfg.model, instruction: cfg.instruction, extensions: cfg.extensions, limits: cfg.limits,
-			spillPage: spillPage, sampling: cfg.sampling, cacheKey: cfg.cacheKey, contextBuilder: cfg.contextBuilder,
-		},
-		life:    newSessionLife(),
-		tools:   registry,
-		history: sessionHistory{transcript: cfg.transcript},
-		queue:   newControlQueue(cfg.limits),
-		host:    sessionHost{onRunStart: cfg.onRunStart, handoff: cfg.handoff, requestID: cfg.requestID},
-	}
-	a.initEvents(cfg, caps)
-	return a
-}
-
-// sessionIDFor returns the ID the Transcript declares, or a new one.
-func sessionIDFor(caps Capabilities) models.SessionID {
-	id := models.SessionID(nextID("session"))
-	if caps.ID != "" {
-		id = models.SessionID(caps.ID)
-	}
-	return id
-}
-
-// initEvents sets up the Session's Journal and Feed from cfg and the
-// Transcript's caps.
-func (a *Session) initEvents(cfg *sessionConfig, caps Capabilities) {
-	if caps.Journal != nil {
-		a.events.journal = caps.Journal
-	} else {
-		// A Transcript that keeps no Events: they are numbered in memory,
-		// after the last number of a Feed the host shares with other Runs.
-		journal := &memoryJournal{}
-		if cfg.feed != nil {
-			journal.last = cfg.feed.lastNumber()
-		}
-		a.events.journal = journal
-	}
-	a.events.feed = cfg.feed
-	// A host's Feed is sent its stored Events by the host's Journal; the
-	// Session sends only those it numbers itself (see sessionEvents.sendStored).
-	a.events.sendStored = cfg.feed == nil || caps.Journal == nil
-	if a.events.feed == nil {
-		a.events.feed = newFeed(caps.Events)
-		a.events.ownFeed = true
-	}
-}
-
 // Session is a live Session: one conversation running one Agent. Prompt,
 // Continue, Steer, Interrupt, FollowUp and Abort drive its Loop; Pause and
-// Resume hold its Run and let it go on; Subscribe
-// and SubscribeRun stream its Events; Status and Done report its life; Tools
-// and InspectContext show what its next Turn would send.
+// Resume hold its Run and let it go on; Subscribe and SubscribeRun stream its
+// Events; Status and Done report its life; Tools and InspectContext show what
+// its next Turn would send.
 //
-// The Runner builds one from a record.Record when a Run needs it, keeps it
-// warm in memory between Runs (host.WarmPolicy), and closes it when it
-// leaves memory. The Record stays the truth.
+// The Runner builds one from a record.Record when a Run needs it and closes it
+// when the Run is over. The Record stays the truth.
 type Session struct {
 	// def is what the Agent gave, which nothing changes once the Session runs,
 	// so it has no lock.
@@ -186,13 +83,115 @@ type sessionHost struct {
 	requestID string
 }
 
+// NewSession builds a live Session from an Agent's parts, given as options, and
+// starts it. A Model is required. The Session takes its ID from its Transcript
+// when the Transcript declares one (Capabilities.ID, as a record.Record does),
+// and generates one otherwise. A single-valued option given twice fails with
+// invalid_argument, naming it, and so does a Transcript that declares Durable
+// without a Journal and Events. Close it when it is no longer needed.
+//
+// ctx covers the work NewSession does before the Session exists: resolving
+// the ToolSets installed active and the ones the Session's earlier Runs
+// activated. When ctx ends first, it fails with canceled or deadline_exceeded
+// and builds nothing. ctx does not outlive the call; the Session's own Runs
+// take their contexts as before.
+func NewSession(ctx context.Context, options ...SessionOption) (*Session, error) {
+	if err := ctx.Err(); err != nil {
+		e := runtimeError(codeForContext(err), "NewSession", "context ended", err)
+		e.NotRun = true
+		return nil, e
+	}
+	cfg := sessionConfig{}
+	if err := cfg.apply(options); err != nil {
+		return nil, err
+	}
+	if cfg.model == nil {
+		return nil, runtimeError(models.CodeInvalidArgument, "NewSession", "a Model is required", nil)
+	}
+	cfg.limits = cfg.limits.withDefaults()
+	spillPage, err := cfg.installReadBack()
+	if err != nil {
+		return nil, err
+	}
+	if err := cfg.overModelSampling(); err != nil {
+		return nil, err
+	}
+	caps, err := cfg.transcriptCapabilities()
+	if err != nil {
+		return nil, err
+	}
+	registry, err := newToolRegistry(ctx, &cfg)
+	if err != nil {
+		return nil, err
+	}
+	if cfg.contextBuilder == nil {
+		cfg.contextBuilder = FullHistoryContext()
+	}
+	a := assemble(&cfg, caps, spillPage, registry)
+	a.def.extensions.report = a.reportExtension
+	go a.loop()
+	return a, nil
+}
+
+// assemble builds the Session's parts from cfg, the Transcript's caps, the
+// ReadBack's spillPage and the Tool registry.
+func assemble(cfg *sessionConfig, caps Capabilities, spillPage int, registry *toolRegistry) *Session {
+	id := sessionIDFor(caps)
+	a := &Session{
+		def: sessionDef{
+			id: id, model: cfg.model, instruction: cfg.instruction, extensions: cfg.extensions, limits: cfg.limits,
+			spillPage: spillPage, sampling: cfg.sampling, cacheKey: cfg.cacheKey, contextBuilder: cfg.contextBuilder,
+		},
+		life:    newSessionLife(),
+		tools:   registry,
+		history: sessionHistory{transcript: cfg.transcript},
+		queue:   newControlQueue(cfg.limits),
+		host:    sessionHost{onRunStart: cfg.onRunStart, handoff: cfg.handoff, requestID: cfg.requestID},
+	}
+	a.initEvents(cfg, caps)
+	return a
+}
+
+// sessionIDFor returns the ID the Transcript declares, or a new one.
+func sessionIDFor(caps Capabilities) models.SessionID {
+	id := models.SessionID(nextID("session"))
+	if caps.ID != "" {
+		id = models.SessionID(caps.ID)
+	}
+	return id
+}
+
+// initEvents sets up the Session's Journal and Feed from cfg and the
+// Transcript's caps.
+func (a *Session) initEvents(cfg *sessionConfig, caps Capabilities) {
+	if caps.Journal != nil {
+		a.events.journal = caps.Journal
+	} else {
+		// A Transcript that keeps no Events: they are numbered in memory,
+		// after the last number of a Feed the host shares with other Runs.
+		journal := &memoryJournal{}
+		if cfg.feed != nil {
+			journal.last = cfg.feed.lastNumber()
+		}
+		a.events.journal = journal
+	}
+	a.events.feed = cfg.feed
+	// A host's Feed is sent its stored Events by the host's Journal; the
+	// Session sends only those it numbers itself (see sessionEvents.sendStored).
+	a.events.sendStored = cfg.feed == nil || caps.Journal == nil
+	if a.events.feed == nil {
+		a.events.feed = newFeed(caps.Events)
+		a.events.ownFeed = true
+	}
+}
+
 // sessionCommand is a Prompt or Continue handed to the Session goroutine; the
 // goroutine answers on result.
 type sessionCommand struct {
 	// operation names the call for its errors: "Prompt" or "Continue".
 	operation string
 	ctx       context.Context
-	// prompt is the message the Run starts with, nil for a Continue.
+	// runPrompt is the message the Run starts with, nil for a Continue.
 	prompt *control
 	result chan promptResponse
 }
@@ -242,12 +241,12 @@ func (a *Session) SubscribeRun(ctx context.Context) (Subscription, error) {
 // then returns the Run's settled result, with status canceled or
 // deadline_exceeded, once the Run has ended under ctx.
 func (a *Session) Prompt(ctx context.Context, message models.Message) (RunResult, error) {
-	return a.prompt(ctx, newControl(message, MessageSourcePrompt))
+	return a.runPrompt(ctx, newControl(message, MessageSourcePrompt))
 }
 
-// prompt starts a Run with c, a message that does not wait: with a Run in
+// runPrompt starts a Run with c, a message that does not wait: with a Run in
 // flight it is refused at once.
-func (a *Session) prompt(ctx context.Context, c control) (RunResult, error) {
+func (a *Session) runPrompt(ctx context.Context, c control) (RunResult, error) {
 	if err := validateUserMessage(c.message, "Prompt"); err != nil {
 		return RunResult{}, err
 	}

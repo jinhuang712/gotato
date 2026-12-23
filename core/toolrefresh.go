@@ -4,6 +4,13 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// The Stage of an ExtensionFailed that no Extension's failure published: the
+// ToolSet it names after toolSetStage did not resolve, or a ToolSource failed.
+const (
+	toolSetStage    = "toolset:"
+	toolSourceStage = "toolsource"
+)
+
 // prepareToolSets resolves the ToolSets at the start of the Run. The first Run
 // uses NewSession's resolution when there is one. A ToolSet that fails is
 // skipped with an ExtensionFailed Event.
@@ -28,7 +35,7 @@ func (r *run) prepareToolSets() *models.RuntimeError {
 		return failure
 	}
 	for _, name := range tools.view.Load().unavailable() {
-		r.s.stage(ExtensionFailed{Header: r.header(), Stage: "toolset:" + name, Code: models.CodeToolResolutionFailure})
+		r.s.stage(ExtensionFailed{Header: r.header(), Stage: toolSetStage + name, Code: models.CodeToolResolutionFailure})
 	}
 	return nil
 }
@@ -49,6 +56,6 @@ func (r *run) refreshTools() *models.RuntimeError {
 	if ended := contextFailure(r.ctx, "ToolSource"); ended != nil {
 		return ended
 	}
-	r.s.stage(ExtensionFailed{Header: r.header(), Stage: "toolsource", Code: failure.Code})
+	r.s.stage(ExtensionFailed{Header: r.header(), Stage: toolSourceStage, Code: failure.Code})
 	return nil
 }

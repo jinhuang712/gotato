@@ -89,7 +89,8 @@ func (r *run) beginEnd(status RunStatus) (keeps bool) {
 	defer r.s.run.mu.Unlock()
 	r.ending, r.keeps = true, keeps
 	if keeps {
-		// The keys that still hold the Run hold the one that follows with its messages.
+		// The keys that still hold the Run hold the one that follows with its
+		// messages.
 		r.s.run.left = r.pause.handOver(r.id)
 	}
 	r.pause = pauseGate{}

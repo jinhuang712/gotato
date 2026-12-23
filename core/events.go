@@ -73,10 +73,11 @@ const (
 	DropWhyRunEnded DropWhy = "run_ended"
 	// DropWhyCommitFailed means the Run took the message and could not commit it.
 	DropWhyCommitFailed DropWhy = "commit_failed"
-	// DropWhyRunFailed means the Run that was to start with the message failed before its live
-	// Session took it.
+	// DropWhyRunFailed means the Run that was to start with the message failed
+	// before its live Session took it.
 	DropWhyRunFailed DropWhy = "run_failed"
-	// DropWhyQueueFull means the queue of the following Run had no room for the message.
+	// DropWhyQueueFull means the queue of the following Run had no room for the
+	// message.
 	DropWhyQueueFull DropWhy = "queue_full"
 	// DropWhySessionClosed means the Session closed while the message waited.
 	DropWhySessionClosed DropWhy = "session_closed"
@@ -84,8 +85,8 @@ const (
 	DropWhyDraining DropWhy = "draining"
 	// DropWhyWriterFailed means the Writer could no longer write.
 	DropWhyWriterFailed DropWhy = "writer_failed"
-	// DropWhyWriterGone means the Writer that queued the message died, and the Instance that
-	// took the Session over writes the drop.
+	// DropWhyWriterGone means the Writer that queued the message died, and the
+	// Instance that took the Session over writes the drop.
 	DropWhyWriterGone DropWhy = "writer_gone"
 	// DropWhyRewound means the Session went back to before the message.
 	DropWhyRewound DropWhy = "rewound"
@@ -117,8 +118,8 @@ const (
 	UnloadWhyTTL UnloadWhy = "ttl"
 	// UnloadWhyEvicted means the warm copy made room for another Session.
 	UnloadWhyEvicted UnloadWhy = "evicted"
-	// UnloadWhyTakenOver means another Instance wrote the Record or deleted it, so the copy was out
-	// of date.
+	// UnloadWhyTakenOver means another Instance wrote the Record or deleted it,
+	// so the copy was out of date.
 	UnloadWhyTakenOver UnloadWhy = "taken_over"
 	// UnloadWhyDeleted means this Instance deleted the Session.
 	UnloadWhyDeleted UnloadWhy = "deleted"
@@ -180,7 +181,7 @@ const (
 	// MessageSourceInterrupt is a Message that cut the model call in flight short
 	// and started the next Turn of the same Run.
 	MessageSourceInterrupt MessageSource = "interrupt"
-	// MessageSourceNotice is a notice (F4.4): in message_dropped and
+	// MessageSourceNotice is a notice: in message_dropped and
 	// message_rejected it says what kind of message was dropped or refused.
 	MessageSourceNotice MessageSource = "notice"
 )
@@ -192,8 +193,7 @@ type Compaction struct {
 	ReplacedMessages int              `json:"replaced_messages"`
 	FromMessageID    models.MessageID `json:"from_message_id,omitempty"`
 	ToMessageID      models.MessageID `json:"to_message_id,omitempty"`
-	// Recap names what wrote the Recap, or "none" when the Segment
-	// has none.
+	// Recap names what wrote the Recap, or "none" when the Segment has none.
 	Recap string `json:"recap"`
 	// RecapError says why a Recap that was asked for is missing: the code of
 	// the failure (a model_failure, a context_overflow, a deadline_exceeded, a
@@ -513,8 +513,8 @@ type MessageCommitted struct {
 }
 
 // NoticeQueued is published when a notice from a service or an extension waits
-// for the next model call (F4.4). Text is kept so that the notice can be
-// rebuilt from the Event.
+// for the next model call. Text is kept so that the notice can be rebuilt from
+// the Event.
 type NoticeQueued struct {
 	Header
 
@@ -678,11 +678,11 @@ type CompactionEnded struct {
 	Notices []PendingNotice `json:"notices,omitempty"`
 }
 
-// SessionRewound is published when a Session goes back to where it stood
-// before an earlier user Message, or after the Run that one started
-// (host.Runner.Rewind). It is a Checkpoint: it
-// holds the Segments by number and the Messages the Context held then, so a
-// load that starts here needs nothing before it.
+// SessionRewound is published when a Session goes back to where it stood before
+// an earlier user Message, or after the Run that one started
+// (host.Runner.Rewind). It is a Checkpoint: it holds the Segments by number and
+// the Messages the Context held then, so a load that starts here needs nothing
+// before it.
 //
 // The Events numbered after Kept, up to this one, are left behind: they stay
 // in the Record, and the history goes from Kept to this Event.
@@ -756,9 +756,10 @@ type SessionUnloaded struct {
 // ---- The store and extensions -----------------------------------------------
 
 // ExtensionFailed is published when an advisory extension fails, and the Run
-// goes on. It is also the warning for a ToolSet that did not resolve at the
-// start of a Run: Stage is "toolset:<name>" and Code is
-// tool_resolution_failure.
+// goes on: Stage is the stage it failed at, such as "PreToolUse". It is also the
+// warning for a ToolSet that did not resolve at the start of a Run, with the
+// Stage "toolset:<name>", and for a ToolSource that failed before a model call,
+// with the Stage "toolsource": the Run goes on with the Tools it last supplied.
 type ExtensionFailed struct {
 	Header
 

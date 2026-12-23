@@ -88,7 +88,7 @@ func (a *Session) putAgain(c control) bool {
 // its host starts the next Run: the message is committed with the source it
 // was queued under.
 func (a *Session) promptQueued(ctx context.Context, queued Queued) (RunResult, error) {
-	return a.prompt(ctx, queued.control())
+	return a.runPrompt(ctx, queued.control())
 }
 
 // dropQueued reports messages that will not run: a message_dropped Event for

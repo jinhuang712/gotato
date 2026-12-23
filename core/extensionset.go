@@ -120,8 +120,8 @@ func preparerFailure(ctx context.Context, err *models.RuntimeError) *models.Runt
 	if own, ok := errors.AsType[*models.RuntimeError](err.Cause); ok {
 		return own
 	}
-	// A preparer that failed while the Run was being stopped reports
-	// the stop, not a failure of its own.
+	// A preparer that failed while the Run was being stopped reports the stop,
+	// not a failure of its own.
 	if stopped := contextFailure(ctx, "TurnPreparer"); stopped != nil {
 		return stopped
 	}

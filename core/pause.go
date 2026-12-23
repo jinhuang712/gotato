@@ -25,13 +25,13 @@ type PauseState struct {
 // or the Tools in flight, which finish first (PauseState.Waiting).
 //
 // A paused Run begins no model call and starts no Tool: the Tool calls of a
-// reply that arrives meanwhile wait, before their Pre chain. It
-// is the same Run once it is resumed: nothing is added to the Transcript, no
-// Event says it paused, and no Turn is repeated. Its messages keep their way
-// in: a Steer or an Interrupt that arrives while the Run waits does not resume
-// it, and is committed before its next model call. A reply that ends the Run
-// still ends it. A model call is in flight until the Model is done with it, its
-// own retries and backoff included, and so is a TurnPreparer at work, such as a
+// reply that arrives meanwhile wait, before their Pre chain. It is the same Run
+// once it is resumed: nothing is added to the Transcript, no Event says it
+// paused, and no Turn is repeated. Its messages keep their way in: a Steer or
+// an Interrupt that arrives while the Run waits does not resume it, and is
+// committed before its next model call. A reply that ends the Run still ends
+// it. A model call is in flight until the Model is done with it, its own
+// retries and backoff included, and so is a TurnPreparer at work, such as a
 // compaction.
 //
 // Each key holds the Run on its own, and the Run goes on when Resume has

@@ -21,16 +21,19 @@ type throughTool struct{}
 func (throughTool) Spec() models.ToolSpec {
 	return models.ToolSpec{
 		ID: models.CallToolName, Name: models.CallToolName,
-		Description: "Run a tool that is not in your list, by its name and with the arguments its definition asks for. Definitions come from notices in the conversation and from pick.",
-		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"name":{"type":"string","description":"Name of the tool"},"parameters":{"type":"object","description":"Arguments for the tool, as its definition asks"}},"required":["name"]}`),
-		Effect:      models.ToolEffectRead,
+		Description: "Run a tool that is not in your list, by its name and with the arguments its definition asks for. " +
+			"Definitions come from notices in the conversation and from pick.",
+		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{` +
+			`"name":{"type":"string","description":"Name of the tool"},"parameters":{"type":"object","description":"Arguments for the tool, as its definition asks"}},"required":["name"]}`),
+		Effect: models.ToolEffectRead,
 	}
 }
 
 // Execute runs for a call that could not be opened and still fits the schema,
 // such as one that names call itself.
 func (throughTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
-	return models.ToolResult{}, runtimeError(models.CodeToolArgumentFailure, models.CallToolName, `call takes {"name": name, "parameters": {...}}, where name is a tool found with pick or defined in a notice`, nil)
+	const shape = `call takes {"name": name, "parameters": {...}}, where name is a tool found with pick or defined in a notice`
+	return models.ToolResult{}, runtimeError(models.CodeToolArgumentFailure, models.CallToolName, shape, nil)
 }
 
 // openCalls opens every call of a reply that was made through call.

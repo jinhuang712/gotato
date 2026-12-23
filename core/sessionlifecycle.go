@@ -9,9 +9,9 @@ import (
 
 // Close stops the Session: it takes no new Run, lets the one in flight finish
 // (Abort ends it sooner), and drops the messages still queued. A paused Run
-// ends as canceled where it waits, or would next. Close returns when
-// the Session's goroutine is done, or ctx.Err() if ctx ends first, and it is
-// safe to call more than once.
+// ends as canceled where it waits, or would next. Close returns when the
+// Session's goroutine is done, or ctx.Err() if ctx ends first, and it is safe
+// to call more than once.
 func (a *Session) Close(ctx context.Context) error {
 	a.life.closeOnce.Do(func() { close(a.life.closeSignal) })
 	select {

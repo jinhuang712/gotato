@@ -29,7 +29,7 @@ type ContextInspection struct {
 // flight.
 //
 // The snapshot it builds from has no RunID and is Turn 1, as at the start of
-// a Run. A ContextTransformer whose output depends on the Run or the Turn, or
+// a Run. A ContextTransformer whose output depends on the Run or the Turn, or a
 // ToolSource that changes during a Run, makes a later Turn differ.
 func (a *Session) InspectContext(ctx context.Context) (ContextInspection, error) {
 	if err := ctx.Err(); err != nil {

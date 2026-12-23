@@ -7,10 +7,10 @@ import (
 )
 
 // This file holds the package's Extensions: the interfaces a team implements to
-// extend Gotato, with the values they are given (decision 058). Most replace a
-// default, and six wrap the Loop at a fixed stage. core/extensions_test.go
-// fails when an exported interface or function type is declared in another
-// file and is not listed there with a reason.
+// extend Gotato, with the values they are given. Most replace a default, and
+// six wrap the Loop at a fixed stage. core/extensions_test.go fails when an
+// exported interface or function type is declared in another file and is not
+// listed there with a reason.
 
 // ToolSource supplies Tools whose set may change between Turns. The Session
 // asks every installed ToolSource for its Tools at the start of each Turn and
@@ -48,7 +48,7 @@ type ToolSearcher interface {
 // Extensions remain post-processing.
 // [EXTENSION] a host replaces how the Model's view is built from the Transcript; the Session's own builder is the default.
 type ContextBuilder interface {
-	Build(context.Context, ContextSnapshot) (ModelContext, error)
+	Build(ctx context.Context, snapshot ContextSnapshot) (ModelContext, error)
 }
 
 // Transcript is the committed history a Session runs against: it is the
@@ -71,26 +71,23 @@ type ContextBuilder interface {
 type Transcript interface {
 	Len() int
 	Messages() []models.Message
-	Append(models.Message) error
+	Append(message models.Message) error
 	Capabilities() Capabilities
 }
 
 // Journal is what a Transcript declares in Capabilities when it keeps the
-// Session's stored Events, numbered, as the Entries of its Record. The Session calls
-// Write under its write lock, which numbers the Events in order, so Writes do
-// not overlap, but from any goroutine: the Session's own at the end of each
-// step, after the step's Messages are committed through Append, and the
+// Session's stored Events, numbered, as the Entries of its Record. The Session
+// calls Write under its write lock, which numbers the Events in order, so
+// Writes do not overlap, but from any goroutine: the Session's own at the end
+// of each step, after the step's Messages are committed through Append, and the
 // goroutine of a Steer, a Notice or an Abort for an Event of its own. When a
-// step's write fails, the Run fails
-// with its error, and the Events of the step are not sent. record.Record and
-// store.Writer implement it; a Session whose Transcript declares no Journal
-// numbers its Events in memory.
+// step's write fails, the Run fails with its error, and the Events of the step
+// are not sent. record.Record and store.Writer implement it; a Session whose
+// Transcript declares no Journal numbers its Events in memory.
 //
-// Write is called under the Session's write-ordering lock, which numbers the
-// Events and sends them in one order, so it must not call back into the
-// Session (Subscribe, Prompt, Abort or any other method). A panic in it fails
-// the Run.
-// [EXTENSION] a store other than record.Record plugs in here; no Gotato package implements it besides session.
+// Since the lock is held, Write must not call back into the Session (Subscribe,
+// Prompt, Abort or any other method). A panic in it fails the Run.
+// [EXTENSION] a store of your own plugs in here; record.Record and store.Writer are the ones in the repository.
 type Journal interface {
 	// Write keeps events as the next Entries, in order, and returns every
 	// Event it wrote with its Number: the Events it was given, and any that
@@ -122,15 +119,14 @@ type EventSource interface {
 //
 // PageBytes is the most one page holds, in bytes, with the lines a read tool
 // writes around the text: a longer page would be spilled itself. It is the line
-// past which a Tool Result is spilled, the size of a page of every read tool, and
-// what the preview counts its pages by, so the three cannot disagree. A
+// past which a Tool Result is spilled, the size of a page of every read tool,
+// and what the preview counts its pages by, so the three cannot disagree. A
 // read_result Tool with a method ResultPages(name, body string) int says itself
 // how many pages it makes of the body a ref names, and the preview says that
 // number. The Session asks PageBytes once, in NewSession, and refuses a value
 // below 1. The Tools it offers are declared; a host that wants them behind call
-// installs them with WithPickSource, and a ReadBack that offers none for the page
-// size.
-// compaction.ReadBack is the default.
+// installs them with WithPickSource, and a ReadBack that offers none for the
+// page size. compaction.ReadBack is the default.
 // [EXTENSION] a host replaces where originals are read from, how a page is cut and how a read is worded.
 type ReadBack interface {
 	ToolSource
@@ -239,32 +235,32 @@ type StopDecision struct {
 // ContextTransformer selects, adds, prunes, or compacts the context sent to
 // the Model. Its output is not stored as the Core transcript.
 type ContextTransformer interface {
-	Transform(context.Context, ContextSnapshot) ([]models.Message, error)
+	Transform(ctx context.Context, snapshot ContextSnapshot) ([]models.Message, error)
 }
 
 // MessageConverter adapts committed Messages into the shape one Model
 // expects. Converters run in installation order and preserve roles and Tool
 // identity unless a provider representation change is explicit.
 type MessageConverter interface {
-	Convert(context.Context, []models.Message) ([]models.Message, error)
+	Convert(ctx context.Context, messages []models.Message) ([]models.Message, error)
 }
 
 // PreToolUse runs after complete assembly, resolution, and Schema validation.
 // Components run in installation order until one blocks or fails.
 type PreToolUse interface {
-	Before(context.Context, models.ToolUse) (PreToolDecision, error)
+	Before(ctx context.Context, use models.ToolUse) (PreToolDecision, error)
 }
 
 // PostToolUse runs in reverse installation order over executed, blocked,
 // failed, and canceled outcomes. Whatever it returns, Core keeps the fields it
-// owns as they were: CallID, Executed and Spilled.
+// owns as they were: CallID, Code, Executed and Spilled.
 type PostToolUse interface {
-	After(context.Context, models.ToolResult) (models.ToolResult, error)
+	After(ctx context.Context, result models.ToolResult) (models.ToolResult, error)
 }
 
 // TurnStopper runs after turn_end and before continuation selection.
 type TurnStopper interface {
-	Stop(context.Context, TurnSnapshot) (StopDecision, error)
+	Stop(ctx context.Context, snapshot TurnSnapshot) (StopDecision, error)
 }
 
 // TurnPreparer is an Extension stage that runs inside the Session goroutine
@@ -277,11 +273,11 @@ type TurnStopper interface {
 //
 // A preparer that rewrote the Transcript returns TurnPrepared{Changed: true},
 // and the Loop builds the request again from it. An error ends the Run; one
-// that is a *RuntimeError ends it with that code, any other ends it
-// with CodeExtensionFailure.
+// that is a *RuntimeError ends it with that code, any other ends it with
+// CodeExtensionFailure.
 // [EXTENSION] a host rewrites the Transcript before a Turn builds its request; compaction.AutoCompactor is the one in the repository.
 type TurnPreparer interface {
-	PrepareTurn(context.Context, PendingTurn) (TurnPrepared, error)
+	PrepareTurn(ctx context.Context, pending PendingTurn) (TurnPrepared, error)
 }
 
 // AdvisoryExtension marks an Extension whose failure is recorded rather than

@@ -89,9 +89,10 @@ func (r *run) lateResult(plan toolPlan, returned models.ToolResult) models.ToolR
 	return withSafeError(result, fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", models.CodeDeadlineExceeded, r.s.def.limits.ToolCallDeadline))
 }
 
-// withSafeError sets the SafeError of result to why, and puts why on a line before the Content when there is any: a provider is sent the SafeError
-// only of a result with no text. It goes first because a spilled result keeps
-// its start.
+// withSafeError sets the SafeError of result to why, and puts why on a line
+// before the Content when there is any: a provider is sent the SafeError only
+// of a result with no text. It goes first because a spilled result keeps its
+// start.
 func withSafeError(result models.ToolResult, why string) models.ToolResult {
 	result.SafeError = why
 	if len(result.Content) > 0 {

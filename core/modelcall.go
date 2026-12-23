@@ -92,15 +92,15 @@ func (t *turn) prepare(refused *models.RuntimeError) (changed bool, failure *mod
 	if failure != nil || !changed {
 		return false, failure
 	}
-	if failure = r.s.history.measure(); failure != nil {
+	if failure := r.s.history.measure(); failure != nil {
 		return false, failure
 	}
 	// Commit any notices queued by a TurnPreparer (for example segment_closed
 	// right after compaction) before rebuilding the Turn's request.
-	if failure = r.commitQueuedNotices(); failure != nil {
+	if failure := r.commitQueuedNotices(); failure != nil {
 		return false, failure
 	}
-	if failure = r.refreshTools(); failure != nil {
+	if failure := r.refreshTools(); failure != nil {
 		return false, failure
 	}
 	return true, t.build()

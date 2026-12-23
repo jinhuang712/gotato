@@ -34,8 +34,10 @@ type pickTool struct {
 func (t *pickTool) Spec() models.ToolSpec {
 	return models.ToolSpec{
 		ID: models.PickToolName, Name: models.PickToolName, Description: t.description,
-		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{"query":{"type":"string","description":"Words of what you need, an exact name, or the name of a group"}},"required":["query"]}`),
-		// It only reads, and the Tools it finds pass the Effect cap like any other, so it stays visible under every cap.
+		InputSchema: json.RawMessage(`{"type":"object","additionalProperties":false,"properties":{` +
+			`"query":{"type":"string","description":"Words of what you need, an exact name, or the name of a group"}},"required":["query"]}`),
+		// It only reads, and the Tools it finds pass the Effect cap like any
+		// other, so it stays visible under every cap.
 		Effect: models.ToolEffectRead,
 	}
 }
@@ -167,7 +169,8 @@ func ToolDefinition(spec models.ToolSpec) string {
 	var out bytes.Buffer
 	encoder := json.NewEncoder(&out)
 	encoder.SetEscapeHTML(false)
-	// A schema is checked when its Tool enters the registry; one that is not JSON leaves the name and the description.
+	// A schema is checked when its Tool enters the registry; one that is not
+	// JSON leaves the name and the description.
 	if encoder.Encode(definition) != nil {
 		return nameLine(spec)
 	}

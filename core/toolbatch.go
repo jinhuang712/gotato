@@ -39,11 +39,11 @@ func (t *turn) runToolBatch() (settled settledBatch, failure *models.RuntimeErro
 	}
 	r.batch.outcomes = make(map[int]models.ToolResult, len(plans))
 	r.settlePreflighted(plans)
-	// Results commit in source order, as soon as every call before them
-	// has settled: after each group runs, and for the calls that settled at
-	// preflight. So a crash loses at most the group in flight.
-	// Execution may be sequential or bounded parallel. Completion Events
-	// follow actual completion order; commitment stays source ordered.
+	// Results commit in source order, as soon as every call before them has
+	// settled: after each group runs, and for the calls that settled at
+	// preflight. So a crash loses at most the group in flight. Execution may be
+	// sequential or bounded parallel. Completion Events follow actual
+	// completion order; commitment stays source ordered.
 	for _, group := range groupPlans(plans, int(r.s.def.limits.MaxParallelTools)) {
 		if failure := t.runGroup(plans, group); failure != nil {
 			return settledBatch{}, failure
@@ -98,7 +98,7 @@ func (t *turn) runGroup(plans []toolPlan, group []int) *models.RuntimeError {
 }
 
 // commitResults commits the results of the calls of the batch before end that
-// are not committed yet, and adds what each came to to settled.
+// are not committed yet, and counts each in settled.
 func (t *turn) commitResults(settled *settledBatch, end int) *models.RuntimeError {
 	r := t.run
 	for r.batch.next < end {

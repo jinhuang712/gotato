@@ -35,9 +35,10 @@ func (t *turn) commitReply() (uint64, *models.RuntimeError) {
 	if len(calls) > 0 && t.assistant.StopReason != models.StopReasonMaxTokens {
 		t.assistant.StopReason = models.StopReasonToolCalls
 	}
-	if err := r.commit(t.assistant, func(header Header, reply models.Message) Event {
+	ended := func(header Header, reply models.Message) Event {
 		return ReplyEnded{Header: header, Message: reply, Model: reply.Model, StopReason: reply.StopReason, ToolCalls: len(calls)}
-	}); err != nil {
+	}
+	if err := r.commit(t.assistant, ended); err != nil {
 		return 0, err
 	}
 	r.batch = openBatch{calls: calls}

@@ -78,7 +78,7 @@ func (w *forwarder) advance(ctx context.Context, state queueState) (ended bool, 
 	}
 }
 
-// catchUp reads the next batch of stored Events after after from the source
+// catchUp reads the next batch of stored Events that follow after from the source
 // into pending, or rejoins the live Events once it has read them all. ended
 // is true when the stream ended without an error.
 func (w *forwarder) catchUp(ctx context.Context, after uint64) (ended bool, err error) {
@@ -100,9 +100,9 @@ func (w *forwarder) catchUp(ctx context.Context, after uint64) (ended bool, err 
 	if w.rejoin() {
 		return false, nil
 	}
-	// The source holds nothing the Feed has published since: give
-	// a store that is slow to show its last write a moment, and then
-	// give up, because the Events are not coming.
+	// The source holds nothing the Feed has published since: give a store that
+	// is slow to show its last write a moment, and then give up, because the
+	// Events are not coming.
 	w.empty++
 	if w.empty > catchUpRetries {
 		return false, ErrEventsLost

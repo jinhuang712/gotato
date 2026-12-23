@@ -73,9 +73,9 @@ func assembleRequestOrdered(built ModelContext, tools []models.ToolSpec) (models
 //
 // Text that imitates one of Gotato's four tags (see EscapeTags) is escaped in
 // user and assistant text, json Parts (with the JSON escape for "<", so the
-// value stays), Tool Result content and SafeError, so neither a
-// user, outside data nor the model's own words can speak as the system. A Part
-// marked MetaTag is Gotato's own tagged text and is left as it is.
+// value stays), Tool Result content and SafeError, so neither a user, outside
+// data nor the model's own words can speak as the system. A Part marked MetaTag
+// is Gotato's own tagged text and is left as it is.
 func ForModel(messages []models.Message) []models.Message {
 	out := make([]models.Message, 0, len(messages))
 	for i, message := range messages {
@@ -128,8 +128,8 @@ func toolResultForModel(source *models.ToolResult) *models.ToolResult {
 }
 
 // escapePartText escapes the text of a text or json Part. A json Part is sent
-// to the model as text, so it is escaped too, with jsonLessThan
-// in place of "&lt;" so the JSON keeps its value.
+// to the model as text, so it is escaped too, with jsonLessThan in place of
+// "&lt;" so the JSON keeps its value.
 func escapePartText(part models.ContentPart) string {
 	switch part.Kind {
 	case models.ContentKindText:
@@ -237,8 +237,8 @@ func (b *turnBuild) contextBuilt(header Header) ContextBuilt {
 		Tools:            len(b.request.Tools),
 	}
 	contextBuilt.Parts = estimateContext(b.built, b.request)
-	// The builder's Metadata keeps its own key, so it can never replace
-	// a count above with its string form.
+	// The builder's Metadata keeps its own key, so it can never replace a count
+	// above with its string form.
 	if len(b.built.Metadata) > 0 {
 		contextBuilt.Metadata = maps.Clone(b.built.Metadata)
 	}

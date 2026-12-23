@@ -139,10 +139,10 @@ func WithCacheKey(key string) SessionOption {
 
 // WithMaxEffect caps the Effect of the Tools the Session offers. A Tool above
 // the cap, including one in a ToolSet, is never found by pick, never run by
-// call and never shown to the Model, and a call to it fails
-// with a result that says the Tool exists but this Session does not allow it. A Tool that declares no Effect ranks as
-// ToolEffectDestructive, so any lower cap hides it. ToolEffectUnspecified means
-// no cap, which is the default.
+// call and never shown to the Model, and a call to it fails with a result that
+// says the Tool exists but this Session does not allow it. A Tool that declares
+// no Effect ranks as ToolEffectDestructive, so any lower cap hides it.
+// ToolEffectUnspecified means no cap, which is the default.
 func WithMaxEffect(effect models.ToolEffect) SessionOption {
 	return single("WithMaxEffect", func(c *sessionConfig) error {
 		if !effect.Valid() {
@@ -298,9 +298,10 @@ func WithToolSearcher(searcher ToolSearcher) SessionOption {
 }
 
 // WithReadBack installs the ReadBack that gives the Session its read tools and
-// its page size, and turns the spill of large Tool Results on. NewSession
-// fails with CodeInvalidArgument when its PageBytes is below 1 or it panics. Its Tools are asked with every other
-// ToolSource, so a Tool ID it shares with another fails the Session whole.
+// its page size, and turns the spill of large Tool Results on. NewSession fails
+// with CodeInvalidArgument when its PageBytes is below 1 or it panics. Its
+// Tools are asked with every other ToolSource, so a Tool ID it shares with
+// another fails the Session whole.
 func WithReadBack(readBack ReadBack) SessionOption {
 	return single("WithReadBack", func(c *sessionConfig) error {
 		if readBack == nil {
@@ -316,14 +317,13 @@ func WithReadBack(readBack ReadBack) SessionOption {
 //
 // A Transcript declares what it can do in Capabilities (the ID the Session
 // takes, a Journal that stores and numbers Events, whether they are durable,
-// whether a large Tool Result is spilled, an EventSource a Subscription
-// catches up from). A
-// wrapper that embeds the concrete type forwards it; any other writes the
-// declaration in code, so one that forgets a capability says so. NewSession
-// refuses a Transcript that declares Durable without a Journal and Events. A
-// Session whose Transcript has no Journal stores nothing and numbers
-// its Events in memory (host.Runner does this on purpose for a Run that is
-// not saved).
+// whether a large Tool Result is spilled, an EventSource a Subscription catches
+// up from). A wrapper that embeds the concrete type forwards it; any other
+// writes the declaration in code, so one that forgets a capability says so.
+// NewSession refuses a Transcript that declares Durable without a Journal and
+// Events. A Session whose Transcript has no Journal stores nothing and numbers
+// its Events in memory (host.Runner does this on purpose for a Run that is not
+// saved).
 func WithTranscript(transcript Transcript) SessionOption {
 	return single("WithTranscript", func(c *sessionConfig) error {
 		if transcript == nil {
