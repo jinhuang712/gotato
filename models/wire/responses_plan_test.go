@@ -51,7 +51,7 @@ func TestAChatGPTPlanRequestCarriesOnlyWhatThePlanTakes(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := <-bodies
-	if body["store"] != false || body["stream"] != true || body["instructions"] != "be brief" {
+	if store, sent := body["store"].(bool); !sent || store || !isTrue(body["stream"]) || body["instructions"] != "be brief" {
 		t.Errorf("store, stream, instructions = %v %v %v", body["store"], body["stream"], body["instructions"])
 	}
 	for _, refused := range []string{"tools", "max_output_tokens", "temperature", "prompt_cache_options", "prompt_cache_retention",

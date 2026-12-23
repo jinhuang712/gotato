@@ -59,7 +59,8 @@ func (w ChatCompletions) checkReasoning(sampling models.Sampling) error {
 	if sampling.ReasoningEffort == "" && sampling.ReasoningSummary == "" {
 		return nil
 	}
-	return models.ErrorOf(models.CodeNotSupported, "model: Sampling.ReasoningEffort and ReasoningSummary are not sent by Chat Completions; set ChatCompletions.SendEffort for the effort, use the Responses wire, or leave them empty")
+	return models.ErrorOf(models.CodeNotSupported, "model: Sampling.ReasoningEffort and ReasoningSummary are not sent by Chat Completions; "+
+		"set ChatCompletions.SendEffort for the effort, use the Responses wire, or leave them empty")
 }
 
 // encodeRequest is the JSON body of a call, with the names its functions are

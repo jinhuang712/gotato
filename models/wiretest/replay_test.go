@@ -176,7 +176,7 @@ func TestGeminiThoughtSignaturesMustBeReplayedInTheToolLoop(t *testing.T) {
 		_ = json.Unmarshal([]byte(e), &raw)
 		for _, cand := range raw.Candidates {
 			for _, p := range cand.Content.Parts {
-				if p["thought"] == true && p["thoughtSignature"] != nil {
+				if isThought, _ := p["thought"].(bool); isThought && p["thoughtSignature"] != nil {
 					thoughtPart = p
 				}
 				if p["functionCall"] != nil {

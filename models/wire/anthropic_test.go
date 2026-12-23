@@ -77,7 +77,7 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if received["model"] != "model-m" || received["stream"] != true || received["max_tokens"] != float64(defaultAnthropicMaxTokens) {
+	if received["model"] != "model-m" || !isTrue(received["stream"]) || received["max_tokens"] != float64(defaultAnthropicMaxTokens) {
 		t.Fatalf("request = %+v", received)
 	}
 	kinds := make([]models.ModelEventKind, len(events))
@@ -183,7 +183,7 @@ func TestAnthropicRequestReplaysReasoningMergesToolResultsAndPlacesCacheMarkers(
 	if results.Content[0]["type"] != "tool_result" || results.Content[0]["is_error"] != nil || results.Content[0]["cache_control"] != nil {
 		t.Fatalf("first tool_result = %+v", results.Content[0])
 	}
-	if results.Content[1]["is_error"] != true || results.Content[1]["content"] != "missing" || results.Content[1]["cache_control"] == nil {
+	if !isTrue(results.Content[1]["is_error"]) || results.Content[1]["content"] != "missing" || results.Content[1]["cache_control"] == nil {
 		t.Fatalf("second tool_result = %+v", results.Content[1])
 	}
 	if results.Content[2]["type"] != "text" || results.Content[2]["text"] != "continue" {

@@ -235,7 +235,7 @@ var overflowPhrases = []string{
 	"exceeds the context window",    // OpenAI Responses and others
 	"input is too long",             // proxies in front of other providers
 	"model_context_window_exceeded", // Anthropic Messages, the window ran out during the reply
-	// [LIVENESS] a Context keeps its images until a compaction, so a Session past a provider's count of images would be refused at every request; as an overflow the request is compacted and sent again.
+	// [LIVENESS] a Context keeps its images until a compaction, so one past the provider's count would be refused for good; an overflow is compacted and sent again.
 	"too many images",                      // Anthropic Messages, more images and documents than one request takes
 	"too much media",                       // Anthropic Messages, the same when the images stand in Tool Results
 	"exceeds the maximum number of tokens", // Google Gemini REST API

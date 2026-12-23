@@ -271,3 +271,9 @@ var wireEncoders = map[apiKind]func(models.ModelConfig, models.ModelRequest) ([]
 	APIAnthropicMessages: encodeAnthropicRequest,
 	APIGemini:            encodeGeminiRequest,
 }
+
+// isTrue reports whether v, a value read from JSON, is true.
+func isTrue(v any) bool {
+	is, _ := v.(bool)
+	return is
+}
