@@ -143,8 +143,6 @@ type App struct {
 	handing handing
 	thumbs  thumbs
 
-	// sendOpen says whether the menu of ways to send shows.
-	sendOpen *ui.Signal[bool]
 	// picker is the choice of the model and the effort, and compose the
 	// composer with its controls.
 	picker  modelPicker
@@ -251,7 +249,6 @@ func New(cfg Config) *App {
 // initViews gives a new App the state of its views: every menu and every pane
 // in the conversation's place closed, and nothing typed, dragged or read.
 func (a *App) initViews() {
-	a.sendOpen = ui.NewSignal(false)
 	a.moreOpen = ui.NewSignal(false)
 	a.settingsShown = ui.NewSignal(false)
 	a.settingsPage = ui.NewSignal(0)

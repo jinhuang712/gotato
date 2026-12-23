@@ -211,11 +211,11 @@ func TestSendMenuClosesWhenTheRunEnds(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if !r.app.sendOpen.Peek() {
+	if !r.app.compose.sendOpen.Peek() {
 		t.Fatal("the send menu did not open")
 	}
 	r.endRun(cv)
-	if r.app.sendOpen.Peek() || r.app.draft.Peek() != "keep this" {
+	if r.app.compose.sendOpen.Peek() || r.app.draft.Peek() != "keep this" {
 		t.Error("the Run ended with the send menu open or the draft lost")
 	}
 	r.typingAfter("the Run ended")

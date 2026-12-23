@@ -35,9 +35,13 @@ const (
 type composerView struct {
 	// a is the App the composer belongs to.
 	a *App
+	// sendOpen says whether the menu of ways to send shows.
+	sendOpen *ui.Signal[bool]
 }
 
-func newComposerView(a *App) composerView { return composerView{a: a} }
+func newComposerView(a *App) composerView {
+	return composerView{a: a, sendOpen: ui.NewSignal(false)}
+}
 
 // dock builds what stays under the conversation, in the reading column: the
 // blocks over the composer, the composer, and under it the folder picker of a

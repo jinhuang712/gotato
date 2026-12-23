@@ -58,11 +58,11 @@ func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
 // sendMenu builds the menu of the ways to send a message while a Run goes.
 // Its first way takes the focus as the menu shows.
 func (c *composerView) sendMenu() {
-	closeWithButton(c.a.sendOpen)
+	closeWithButton(c.sendOpen)
 	b := c.a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
-		Style(sendAction, s.When(c.a.sendOpen, s.Background(c.a.look.onSolid.Alpha(alphaLineStrong)))).
-		OnClick(func() { c.a.sendOpen.Set(!c.a.sendOpen.Peek()) })
-	c.a.popover(b, c.a.sendOpen, func(panel ui.Element) {
+		Style(sendAction, s.When(c.sendOpen, s.Background(c.a.look.onSolid.Alpha(alphaLineStrong)))).
+		OnClick(func() { c.sendOpen.Set(!c.sendOpen.Peek()) })
+	c.a.popover(b, c.sendOpen, func(panel ui.Element) {
 		c.a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		for i, way := range sendWays {
@@ -71,7 +71,7 @@ func (c *composerView) sendMenu() {
 				line.AutoFocus()
 			}
 			line.OnClick(func() {
-				c.a.sendOpen.Set(false)
+				c.sendOpen.Set(false)
 				c.a.send(way.kind)
 			})
 		}
