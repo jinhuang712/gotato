@@ -77,7 +77,7 @@ The tool list comes before the Transcript, so a change to it makes the provider 
    same bytes
 ```
 
-So a definition is always appended to the Transcript, on every Wire API alike. The list changes only when a tool the request declares does: a `ToolSource` gives other tools at a Turn, or a ToolSet comes, goes or changes between two Runs. A program whose tools change often puts them behind `call`.
+So a definition is always appended to the Transcript, on every Wire API alike. The list changes when a tool the request declares does, as a `ToolSource` gives other tools at a Turn, or when an installed ToolSet fails, comes back or changes between two Runs, since the description of `pick` tells of it. A program whose tools change often puts them behind `call`.
 
 <a id="runtime-spec-tools-mcp-as-a-toolset"></a>
 ## MCP as a ToolSet
@@ -122,4 +122,4 @@ The `ReadBack` supplies tools and sets the page size used for spilling and pagin
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary) and [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its), *Tools*, and decisions *The Effect cap and tools that check their own arguments replace an approval system*, *A tool above the Effect cap is hidden from the model*, *Only the Agent sets the Effect cap*, *A Tool is the unit of loading, found through a catalog*, *A large Tool Result is spilled into the Record, and read in pages* and *A bash for large results lives in its own project*.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

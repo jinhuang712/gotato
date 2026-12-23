@@ -48,6 +48,25 @@ func TestARootToolCannotTakeANameOfTheCatalog(t *testing.T) {
 	_ = agent.Close(context.Background())
 }
 
+// A declared Tool whose Name is the ID of a Tool behind call does not take its
+// calls, and still answers to a Name that nothing else has.
+func TestAToolBehindCallKeepsItsCalls(t *testing.T) {
+	t.Parallel()
+	declared := []models.Tool{aliasTool{id: "root_fetch", name: "web_fetch"}, aliasTool{id: "root_read", name: "read"}}
+	model := &recordingModel{scripts: [][]models.ModelEvent{
+		through("behind", `{"name":"web_fetch","parameters":{}}`),
+		callTool("named", "read"),
+		finalScript("done"),
+	}}
+	agent := newSearchSession(t, model, WithTools(declared...), WithPickSource(&dynamicTestSource{tools: []models.Tool{aliasTool{id: "web_fetch"}}}))
+	runEvents(t, agent, "go")
+	for request, want := range map[int][2]string{1: {"behind", "ran web_fetch"}, 2: {"named", "ran root_read"}} {
+		if got := models.TextOf(models.Message{Parts: resultOf(t, model, request, want[0]).Content}); got != want[1] {
+			t.Errorf("the call %s came to %q, want %q", want[0], got, want[1])
+		}
+	}
+}
+
 // A ToolSource that supplies a name of the catalog keeps its last set, and
 // the Runs go on: an active ToolSet that grows the same name later does not
 // collide with it.

@@ -276,7 +276,7 @@ func (r *toolRegistry) reachedSpecs() []models.ToolSpec {
 }
 
 // aliasStatic lets the ID and the Name of every visible static Tool resolve
-// too, where no visible Tool holds them already.
+// too, where no Tool the Model can call has them as its ID.
 func (r *toolRegistry) aliasStatic() {
 	// A local Tool name stays reachable when it is unambiguous, so a Model
 	// that answers with the bare name still resolves.
@@ -292,10 +292,10 @@ func (r *toolRegistry) aliasStatic() {
 
 // alias lets name resolve to entry, unless name is empty or taken.
 func (r *toolRegistry) alias(name string, entry toolEntry) {
-	if name == "" {
-		return
-	}
-	if _, taken := r.byQualified[name]; !taken {
+	_, declared := r.byQualified[name]
+	// [CONTRACT] the ID of a Tool behind call names that Tool: a declared one with the same Name does not take its calls.
+	_, reached := r.reached[name]
+	if name != "" && !declared && !reached {
 		r.byQualified[name] = entry
 	}
 }
