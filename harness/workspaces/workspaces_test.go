@@ -3,12 +3,14 @@ package workspaces
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"unicode/utf8"
 
@@ -323,6 +325,31 @@ func TestChangeRenamesAndKeepsTheRest(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(info.Dir); len(entries) != 1 {
 		t.Errorf("the directory holds %d files after the writes, want workspace.json alone", len(entries))
+	}
+}
+
+// Two Daemons that change one Workspace at once lose no change, and the text
+// around it stays as the person wrote it.
+func TestTwoStoresLoseNoChange(t *testing.T) {
+	d := newDesk(t)
+	info := d.create(t, "Taxes")
+	peer := New(Config{GlobalDir: d.global, Home: d.home})
+	for i := range 10 {
+		d.write(t, info.ID, "workspace.json", `{"note": "a & b",  "name": "Old", "folders": []}`)
+		name, folders := fmt.Sprint("New ", i), []string{"/one"}
+		var wg sync.WaitGroup
+		for s, c := range map[*Store]contract.ChangeWorkspace{d.Store: {Name: &name}, peer: {Folders: &folders}} {
+			wg.Go(func() {
+				if _, err := s.Change(info.ID, c); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		wg.Wait()
+		want := fmt.Sprintf(`{"note": "a & b",  "name": "New %d", "folders": ["/one"]}`, i)
+		if got := d.file(t, info.ID, "workspace.json"); got != want {
+			t.Fatalf("workspace.json = %s, want %s", got, want)
+		}
 	}
 }
 

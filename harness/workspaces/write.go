@@ -1,7 +1,6 @@
 package workspaces
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -11,7 +10,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
 const (
@@ -22,10 +23,29 @@ const (
 	// maxRulesBytes bounds the rules a change carries and reads back.
 	maxRulesBytes = 256 << 10
 
+	// lockName is the lock of every Workspace, beside their directories.
+	lockName = ".workspaces.lock"
+	lockMode = 0o600
+
 	rootMode = 0o700
 	dirMode  = 0o755
 	fileMode = 0o644
 )
+
+// lock waits until no other change of a Workspace is under way, and makes the
+// directory they are in.
+//
+// [CONCURRENCY] a change reads a file, changes it and writes it whole; two at once, also in two Daemons, would lose one.
+func (s *Store) lock() (release func(), err error) {
+	if err := os.MkdirAll(s.root, rootMode); err != nil {
+		return nil, fmt.Errorf("workspaces: make %s: %w", s.root, err)
+	}
+	release, err = filelock.Acquire(filepath.Join(s.root, lockName), lockMode)
+	if err != nil {
+		return nil, fmt.Errorf("workspaces: %w", err)
+	}
+	return release, nil
+}
 
 // Create makes a Workspace: a directory named for it, with its workspace.json.
 func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) {
@@ -36,12 +56,18 @@ func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) 
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	doc := document{}
+	doc, err := settingsfile.Parse(nil)
+	if err != nil {
+		return contract.WorkspaceInfo{}, err
+	}
 	if err := s.setSettings(doc, &name, &c.Folders); err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	release, err := s.lock()
+	if err != nil {
+		return contract.WorkspaceInfo{}, err
+	}
+	defer release()
 	id, err := s.makeDir(name)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
@@ -79,9 +105,6 @@ func (s *Store) checked(raw []string) ([]Folder, error) {
 // name, with -2, -3 after it when it is taken. Names that differ only in case
 // are one, as on the file systems of macOS and Windows.
 func (s *Store) makeDir(name string) (string, error) {
-	if err := os.MkdirAll(s.root, rootMode); err != nil {
-		return "", fmt.Errorf("workspaces: make %s: %w", s.root, err)
-	}
 	entries, err := os.ReadDir(s.root)
 	if err != nil {
 		return "", fmt.Errorf("workspaces: read %s: %w", s.root, err)
@@ -115,8 +138,11 @@ func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.Workspac
 	if s.root == "" {
 		return contract.WorkspaceInfo{}, ErrNoDir
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	release, err := s.lock()
+	if err != nil {
+		return contract.WorkspaceInfo{}, err
+	}
+	defer release()
 	w, doc, err := s.open(id)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
@@ -134,7 +160,7 @@ func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.Workspac
 // apply checks the whole change, and then writes it. A name or a folders list
 // that is not given stays in the file as it is, also when it holds what the
 // reader could not use.
-func (s *Store) apply(w Workspace, doc document, c contract.ChangeWorkspace) error {
+func (s *Store) apply(w Workspace, doc *settingsfile.Document, c contract.ChangeWorkspace) error {
 	if err := checkRules(w, c.Rules); err != nil {
 		return err
 	}
@@ -151,20 +177,22 @@ func (s *Store) apply(w Workspace, doc document, c contract.ChangeWorkspace) err
 
 // setSettings puts the name and the folders that are given into doc, or
 // refuses them.
-func (s *Store) setSettings(doc document, name *string, folders *[]string) error {
+func (s *Store) setSettings(doc *settingsfile.Document, name *string, folders *[]string) error {
 	if name != nil {
 		clean, err := cleanName(*name)
 		if err != nil {
 			return err
 		}
-		doc[keyName], _ = json.Marshal(clean)
+		if err := doc.Set(clean, keyName); err != nil {
+			return err
+		}
 	}
 	if folders != nil {
 		list, err := s.checked(*folders)
 		if err != nil {
 			return err
 		}
-		doc[keyFolders], _ = json.Marshal(append([]string{}, paths(list)...))
+		return doc.Set(append([]string{}, paths(list)...), keyFolders)
 	}
 	return nil
 }
@@ -226,8 +254,11 @@ func (s *Store) Remove(id string) error {
 	if s.root == "" {
 		return ErrNoDir
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
+	release, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer release()
 	w, _, err := s.open(id)
 	if err != nil {
 		return err
@@ -240,12 +271,8 @@ func (s *Store) Remove(id string) error {
 }
 
 // writeDocument writes doc as workspace.json of dir.
-func writeDocument(dir string, doc document) error {
-	data, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return fmt.Errorf("workspaces: encode %s: %w", contract.WorkspaceFile, err)
-	}
-	return writeWhole(filepath.Join(dir, contract.WorkspaceFile), append(data, '\n'))
+func writeDocument(dir string, doc *settingsfile.Document) error {
+	return writeWhole(filepath.Join(dir, contract.WorkspaceFile), doc.Text())
 }
 
 // writeWhole writes data to a temporary file beside path and renames it over

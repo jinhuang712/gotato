@@ -21,9 +21,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
 // Config says where the Workspaces live.
@@ -40,8 +40,6 @@ type Config struct {
 // directory. It is safe for concurrent use.
 type Store struct {
 	root, home string
-	// mu keeps one change at a time, so two changes of one file do not lose one.
-	mu sync.Mutex
 }
 
 // New returns a Store over cfg.
@@ -75,10 +73,6 @@ type Workspace struct {
 	// Problems are what could not be read of its files.
 	Problems []string
 }
-
-// document is workspace.json as a map, so the keys this code does not know
-// stay as they were written.
-type document map[string]json.RawMessage
 
 const (
 	keyName    = "name"
@@ -142,7 +136,7 @@ func (s *Store) Scan() (list []Workspace, problems []string) {
 // open reads the Workspace of an ID, and the document its workspace.json
 // holds, which is nil when the file cannot be read. A directory with no
 // workspace.json, or one that is a link, is no Workspace: ErrNotFound.
-func (s *Store) open(id string) (Workspace, document, error) {
+func (s *Store) open(id string) (Workspace, *settingsfile.Document, error) {
 	if s.root == "" || !validID(id) {
 		return Workspace{}, nil, fail(ErrNotFound, "%q names no Workspace", id)
 	}
@@ -161,22 +155,19 @@ func (s *Store) open(id string) (Workspace, document, error) {
 		w.Problems = []string{err.Error()}
 		return w, nil, nil
 	}
-	var doc document
-	if err := json.Unmarshal(data, &doc); err != nil {
+	doc, err := settingsfile.Parse(data)
+	if err != nil {
 		w.Problems = []string{fmt.Sprintf("%s does not parse: %v", path, err)}
 		return w, nil, nil
-	}
-	if doc == nil {
-		doc = document{}
 	}
 	s.fill(&w, doc)
 	return w, doc, nil
 }
 
 // fill reads the name and the folders of a document into w.
-func (s *Store) fill(w *Workspace, doc document) {
+func (s *Store) fill(w *Workspace, doc *settingsfile.Document) {
 	var name string
-	if raw, ok := doc[keyName]; ok {
+	if raw := doc.Get(keyName); raw != nil {
 		if err := json.Unmarshal(raw, &name); err != nil {
 			w.Problems = append(w.Problems, fmt.Sprintf("the name in %s is not text", contract.WorkspaceFile))
 		}
@@ -186,7 +177,7 @@ func (s *Store) fill(w *Workspace, doc document) {
 	} else {
 		w.Problems = append(w.Problems, fmt.Sprintf("%s names no Workspace; its directory name stands in", contract.WorkspaceFile))
 	}
-	raw, problems := rawFolders(doc[keyFolders])
+	raw, problems := rawFolders(doc.Get(keyFolders))
 	folders, more := s.folderList(raw)
 	w.Folders, w.Problems = folders, append(append(w.Problems, problems...), more...)
 }
