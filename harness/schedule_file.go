@@ -52,12 +52,15 @@ type scheduleBook struct {
 
 // read returns the schedules as they are now. They are the caller's own.
 func (b *scheduleBook) read() (schedules, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
+	if b.path == "" {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+	}
+	// [LIVENESS] the file is replaced as a whole, so a read needs no lock and does not wait for a Daemon that holds it.
 	return b.load()
 }
 
-// load is read for a caller that holds mu.
+// load is read for a caller that holds mu, or that needs none.
 func (b *scheduleBook) load() (schedules, error) {
 	raw, err := b.kept, error(nil)
 	if b.path != "" {

@@ -53,6 +53,7 @@ func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) peerL
 				}
 			}
 		case err != nil && !isGone(err):
+			found.any = true
 			// [LIVENESS] a Daemon that is slow once keeps its Sessions, so their streams do not move back and forth.
 			maps.Copy(found.at, runsAt(before, socket))
 		}

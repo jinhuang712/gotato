@@ -56,10 +56,14 @@ func newScheduler(h *Harness) *scheduler {
 	if h.cfg.DataDir != "" {
 		s.book.path = filepath.Join(h.cfg.DataDir, schedulesFile)
 	}
-	if err := s.book.recover(h.now()); err != nil {
-		log.Printf("harness: the schedules are not looked at: %v", err)
-	}
 	return s
+}
+
+// settleMissed settles the schedules that came due while no Daemon ran.
+func (s *scheduler) settleMissed() {
+	if err := s.book.recover(s.h.now()); err != nil {
+		log.Printf("harness: the missed schedules are not settled: %v", err)
+	}
 }
 
 func (s *scheduler) start() {

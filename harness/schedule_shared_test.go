@@ -2,10 +2,12 @@ package harness
 
 import (
 	"context"
+	"fmt"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,11 +20,11 @@ import (
 )
 
 // scheduleDesk is Daemons on one data directory, oldest first, with one clock.
-// Each looks at the others when it is told to.
 type scheduleDesk struct {
 	t       *testing.T
 	clk     *fakeClock
 	dir     string
+	run     string
 	daemons []*rig
 
 	mu  sync.Mutex
@@ -33,36 +35,43 @@ func newScheduleDesk(t *testing.T, daemons int) *scheduleDesk {
 	t.Helper()
 	d := &scheduleDesk{t: t, clk: &fakeClock{cur: time.Now().Round(0)}, dir: t.TempDir(), ran: map[string]int{}}
 	// A socket's path has a limit that t.TempDir passes.
-	sockets, err := os.MkdirTemp("/tmp", "gs")
+	run, err := os.MkdirTemp("/tmp", "gs")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.RemoveAll(sockets) })
-	socket := func(i int) string { return filepath.Join(sockets, string(rune('a'+i))) }
-	for i := range daemons {
-		r, _ := newFuncRig(t, d.model, func(c *testConfig) {
-			c.DataDir = d.dir
-			c.Peers = func() []string {
-				var others []string
-				for j := range daemons {
-					if j != i {
-						others = append(others, socket(j))
-					}
-				}
-				return others
-			}
-		})
-		r.h.setClock(d.clk.now)
-		listener, err := net.Listen("unix", socket(i))
-		if err != nil {
-			t.Fatal(err)
-		}
-		server := &http.Server{Handler: r.h.Handler(), ReadHeaderTimeout: waitFor}
-		go func() { _ = server.Serve(listener) }()
-		t.Cleanup(func() { _ = server.Close() })
-		d.daemons = append(d.daemons, r)
+	t.Cleanup(func() { _ = os.RemoveAll(run) })
+	d.run = run
+	for range daemons {
+		d.start(d.others)
 	}
 	return d
+}
+
+// others are the sockets of the Daemons that run but for the one on socket.
+func (d *scheduleDesk) others(socket string) []string {
+	sockets, _ := filepath.Glob(filepath.Join(d.run, "*"))
+	return slices.DeleteFunc(sockets, func(other string) bool { return other == socket })
+}
+
+// start starts one more Daemon, which knows the ones that peers gives for its
+// socket.
+func (d *scheduleDesk) start(peers func(socket string) []string) *rig {
+	d.t.Helper()
+	socket := filepath.Join(d.run, string(rune('a'+len(d.daemons))))
+	r, _ := newFuncRig(d.t, d.model, func(c *testConfig) {
+		c.DataDir = d.dir
+		c.Peers = func() []string { return peers(socket) }
+	})
+	r.h.setClock(d.clk.now)
+	listener, err := net.Listen("unix", socket)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	server := &http.Server{Handler: r.h.Handler(), ReadHeaderTimeout: waitFor}
+	go func() { _ = server.Serve(listener) }()
+	d.t.Cleanup(func() { _ = server.Close() })
+	d.daemons = append(d.daemons, r)
+	return r
 }
 
 // model counts the Runs of each prompt, the line after the one that says that a
@@ -154,6 +163,50 @@ func TestTwoDaemonsShareTheSchedules(t *testing.T) {
 	}
 	if _, ok := older.scheduled(kept.ID); !ok {
 		t.Error("a schedule made in one Daemon is lost")
+	}
+}
+
+// Two Daemons that do not know of each other see a schedule come due at once,
+// and one of them runs it.
+func TestTwoDaemonsClaimATickOnce(t *testing.T) {
+	t.Parallel()
+	const ticks = 8
+	d := newScheduleDesk(t, 0)
+	alone := func(string) []string { return nil }
+	d.start(alone)
+	d.start(alone)
+	for i := range ticks {
+		d.add(d.daemons[0], fmt.Sprint("once-", i), contract.ScheduleKindOnce, "10m", 10*time.Minute)
+	}
+	d.pass(10 * time.Minute)
+	for i := range ticks {
+		eventually(t, "the schedule ran", func() bool { return d.runs(fmt.Sprint("once-", i)) > 0 })
+	}
+	eventually(t, "the Daemons rest", func() bool {
+		return d.daemons[0].h.orch.activeSpawnSlots()+d.daemons[1].h.orch.activeSpawnSlots() == 0
+	})
+	for i := range ticks {
+		if got := d.runs(fmt.Sprint("once-", i)); got != 1 {
+			t.Errorf("schedule %d ran %d times, want once", i, got)
+		}
+	}
+}
+
+// A schedule that waits in one Daemon is not missed when another one starts.
+func TestAWaitingScheduleOutlivesTheStartOfADaemon(t *testing.T) {
+	t.Parallel()
+	d := newScheduleDesk(t, 1)
+	for range maxConcurrentSpawns {
+		d.daemons[0].h.orch.acquireSpawnSlot()
+	}
+	once := d.add(d.daemons[0], "once", contract.ScheduleKindOnce, "10m", -2*maxScheduleWait)
+	younger := d.start(d.others)
+	eventually(t, "the schedule is settled", func() bool {
+		info, _ := younger.scheduled(once.ID)
+		return info.LastStatus != ""
+	})
+	if info, _ := younger.scheduled(once.ID); info.LastStatus != string(core.RunStatusCompleted) || d.runs("once") != 1 {
+		t.Errorf("the schedule is %+v and ran %d times, want one completed Run", info, d.runs("once"))
 	}
 }
 

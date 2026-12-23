@@ -333,9 +333,11 @@ func (h *Harness) startBackground() {
 	if h.cfg.SweepScratch != nil {
 		h.settler.runBackground(func() { h.sweepScratch(h.ctx) })
 	}
-	if h.orch.sched != nil {
-		h.orch.sched.start()
+	// [DATA-LOSS] while another Daemon runs, a schedule that is overdue waits for a slot there and was not missed.
+	if h.cfg.Peers == nil || !h.askPeers(h.ctx, nil).any {
+		h.orch.sched.settleMissed()
 	}
+	h.orch.sched.start()
 	h.orch.wg.Go(func() { h.reconcilePendingNotifies("") })
 }
 
