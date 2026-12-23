@@ -109,11 +109,8 @@ func showsItsContextAndCompacts(t *testing.T, server *httptest.Server, id string
 	for _, prompt := range []string{"a", "b"} {
 		call(t, server, http.MethodPost, "/v1/sessions/"+id+"/runs", map[string]any{"prompt": prompt})
 	}
-	status, body = call(t, server, http.MethodPost, "/v1/sessions/"+id+"/compact", map[string]any{"keep_messages": 2})
-	var compact map[string]any
-	_ = json.Unmarshal(body, &compact)
-	if status != http.StatusOK || compact["replaced"] != true || compact["messages_after"] != float64(6) {
-		t.Fatalf("compact = %d %v", status, compact)
+	if done := compact(t, server, id, map[string]any{"keep_messages": 2}); !done.Replaced || done.MessagesAfter != 6 {
+		t.Fatalf("compact = %+v", done)
 	}
 }
 

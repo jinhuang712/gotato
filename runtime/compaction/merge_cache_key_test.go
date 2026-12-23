@@ -106,6 +106,7 @@ func TestMergeModelIsUsedForMergesWhileModelWritesRegularRecaps(t *testing.T) {
 // model of an Agent with a reasoning effort has.
 type tuned struct {
 	*testkit.FuncModel
+
 	sampling models.Sampling
 }
 

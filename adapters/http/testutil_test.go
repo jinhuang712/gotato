@@ -61,6 +61,36 @@ func call(t *testing.T, server *httptest.Server, method, path string, body any) 
 	return resp.StatusCode, out.Bytes()
 }
 
+// compacted is what the compact route answers, by the names it goes under on the
+// wire.
+type compacted struct {
+	Replaced      bool   `json:"replaced"`
+	Reason        string `json:"reason"`
+	MessagesAfter int    `json:"messages_after"`
+	Compaction    *struct {
+		Segment          int    `json:"segment"`
+		Recap            string `json:"recap"`
+		ReplacedMessages int    `json:"replaced_messages"`
+	} `json:"compaction"`
+	Merge *struct {
+		Merged   bool   `json:"merged"`
+		Recap    string `json:"recap"`
+		Replaced []int  `json:"replaced"`
+	} `json:"merge"`
+}
+
+// compact compacts the Session id over HTTP with the request, which the server
+// is to accept.
+func compact(t *testing.T, server *httptest.Server, id string, request map[string]any) compacted {
+	t.Helper()
+	status, body := call(t, server, http.MethodPost, "/v1/sessions/"+id+"/compact", request)
+	var out compacted
+	if err := json.Unmarshal(body, &out); err != nil || status != http.StatusOK {
+		t.Fatalf("compact = %d %s (%v)", status, body, err)
+	}
+	return out
+}
+
 // newSession creates a Session over HTTP and returns its ID.
 func newSession(t *testing.T, server *httptest.Server, agent string) string {
 	t.Helper()
