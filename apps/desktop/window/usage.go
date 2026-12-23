@@ -23,12 +23,9 @@ type usage struct {
 	catalog modelCatalog
 
 	requests *ui.Memo[[]timeline.TurnUsage]
-	// replies is requests with the output of a reply whose Turn has not ended,
-	// which the speed is measured from.
-	replies *ui.Memo[[]timeline.TurnUsage]
-	cost    *ui.Memo[*costSummary]
-	cache   *ui.Memo[*cacheSummary]
-	speed   *ui.Memo[*speedSummary]
+	cost     *ui.Memo[*costSummary]
+	cache    *ui.Memo[*cacheSummary]
+	speed    *ui.Memo[*speedSummary]
 	// ends, kinds, facts and curve are the parts of the cache that the card
 	// shows apart, so that the countdown, which changes each minute, remakes
 	// only itself.

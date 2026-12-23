@@ -60,7 +60,7 @@ func (l *turnLog) apply(e core.Event, run Run) bool {
 	case core.ReplyEnded:
 		l.clock.calls = e.Message.ToolCalls
 		if t := l.openTurn(); t != nil {
-			t.Model = e.Model
+			t.Model, t.Usage = e.Model, e.Message.Usage
 		}
 		l.clock.finishReply(l.openTurn(), e)
 	case core.ReplyCutOff:

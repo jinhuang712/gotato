@@ -49,3 +49,18 @@ func TestALoadedSkillNamesTheOrigin(t *testing.T) {
 		t.Errorf("after a skill was loaded: %+v, want %+v", got, want)
 	}
 }
+
+// What a request used is known as its reply ends, before the tools it asked for
+// ran, and stays known when its Turn never ends.
+func TestARequestIsCountedAsItsReplyEnds(t *testing.T) {
+	q, reply := newSeq(), replyMsg("a1", "Reading.", "", models.ToolCall{ID: "c1", ToolID: contract.ToolRead})
+	reply.Usage = models.Usage{InputTokens: 1_000, CacheReadTokens: 800, OutputTokens: 50}
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.TurnStarted{Header: turnAt(1, q.stored())},
+		core.ReplyEnded{Header: turnAt(1, q.stored()), Message: reply},
+	})
+	if got := s.Requests()[0].Usage; got != reply.Usage {
+		t.Errorf("the request used %+v, want %+v", got, reply.Usage)
+	}
+}

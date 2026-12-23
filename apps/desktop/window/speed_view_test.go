@@ -305,7 +305,6 @@ func TestSpeedFollowsReplies(t *testing.T) {
 		t.Fatalf("Event %d is a %T, want the end of a reply", split, events[split])
 	}
 	cv.state().Apply(ended)
-	cv.replyOutput = replyOutput{ended.RunID, ended.Turn, ended.Message.Usage.OutputTokens}
 	cv.live.Notify()
 	r.reads("162.7", "1.92")
 	if !r.shows("67") {
@@ -320,7 +319,7 @@ func TestSpeedOfOneReply(t *testing.T) {
 	r.click("By time")
 	r.reads("122.0", "1.56")
 	for axis := range 2 {
-		plot := newSpeedPlot(speedSeriesOf(r.app.usage.replies.Peek()).within(speedWindow{}), axis)
+		plot := newSpeedPlot(speedSeriesOf(r.app.usage.requests.Peek()).within(speedWindow{}), axis)
 		if !plot.curve[speedRate].alone(0) {
 			t.Errorf("axis %d draws no dot", axis)
 		}

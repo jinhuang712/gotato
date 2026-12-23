@@ -21,10 +21,8 @@ type conversation struct {
 	feed *feed
 	// live holds the state the Events fold into. The state changes in place,
 	// so what changes it tells the signal, and a view reads it with state.
-	live *ui.Signal[*timeline.State]
-	// replyOutput arrives before the ledger's TurnEnded usage.
-	replyOutput replyOutput
-	history     contextHistory
+	live    *ui.Signal[*timeline.State]
+	history contextHistory
 	// contextMessages is the last inspection that the Context view loaded.
 	contextMessages *requestMessages
 	// budget is the segment budget the Context view read last.

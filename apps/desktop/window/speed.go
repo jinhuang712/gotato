@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -96,45 +95,11 @@ func withLiveSpeed(sum speedSummary, live timeline.LiveSpeed) (speedSummary, boo
 	return sum, len(sum.Curve) > 0 || sum.Live
 }
 
-// replyOutput holds the count at ReplyEnded until the ledger reports it in
-// TurnEnded, which can follow tool execution.
-type replyOutput struct {
-	run    models.RunID
-	turn   models.TurnNumber
-	tokens uint64
-}
-
-// withReplyOutput supplies the count only to the Speed card's own input.
-func withReplyOutput(requests []timeline.TurnUsage, reply replyOutput) []timeline.TurnUsage {
-	if len(requests) == 0 || reply.tokens == 0 {
-		return requests
-	}
-	i := len(requests) - 1
-	last := requests[i]
-	if last.IsCompaction() || last.Run != reply.run || last.Turn != reply.turn || last.Usage.OutputTokens != 0 {
-		return requests
-	}
-	last.Usage.OutputTokens = reply.tokens
-	requests = slices.Clone(requests)
-	requests[i] = last
-	return requests
-}
-
 // followSpeed tracks measurements separately from the live estimate so a
 // delta does not recompute the historical curve.
 func (u *usage) followSpeed() {
-	reply := ui.NewMemo(func() replyOutput {
-		if cv := u.conv(); cv != nil {
-			cv.state()
-			return cv.replyOutput
-		}
-		return replyOutput{}
-	})
-	u.replies = ui.NewMemoFunc(func() []timeline.TurnUsage {
-		return withReplyOutput(u.requests.Get(), reply.Get())
-	}, slices.Equal[[]timeline.TurnUsage])
 	settled := ui.NewMemoFunc(func() *speedSummary {
-		sum, _ := speedOf(u.replies.Get(), timeline.LiveSpeed{})
+		sum, _ := speedOf(u.requests.Get(), timeline.LiveSpeed{})
 		return &sum
 	}, samePtr[speedSummary])
 	live := ui.NewMemo(func() timeline.LiveSpeed {

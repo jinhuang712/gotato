@@ -123,7 +123,7 @@ func plotted(t *testing.T, axis int) *speedPlot {
 func (r *cardRig) sample(m speedMetric, number int) ui.Point {
 	r.t.Helper()
 	area := r.chartArea(m)
-	n := len(speedSeriesOf(r.app.usage.replies.Peek()).samples)
+	n := len(speedSeriesOf(r.app.usage.requests.Peek()).samples)
 	return ui.Point{X: area.X + area.W*float32(number-1)/float32(n-1), Y: area.Y + area.H/2}
 }
 

@@ -259,10 +259,9 @@ func (u *usage) savedText(requests []timeline.TurnUsage) string {
 }
 
 // cacheEnds says when the cache ends: the provider's time to keep it after the
-// last request that reached the provider started. A Turn's request counts as
-// soon as its reply ended, which names its model, though its usage comes with
-// the end of the Turn, tools included; the request of a compaction counts by
-// its usage. A compaction since that request ended the cache, as the next
+// last request that reached the provider started. A request counts by its
+// usage, and that of a Turn by the model its reply named too, since a provider
+// may report no usage. A compaction since that request ended the cache, as the next
 // request sends another prompt, and the card says "Compacted" and not
 // "Expired", which is for the time that ran out. A compaction that failed counts
 // for neither, since the next request sends the prompt of the last Turn.
