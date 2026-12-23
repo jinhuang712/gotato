@@ -254,9 +254,11 @@ The package `testkit` is `internal/testkit`: every module of this repository imp
 | prove a `store.Records`, `store.Liveness`, `store.Lister` or `store.Definitions` adapter keeps its contract | `storetest.RunRecords`, `RunLiveness`, `RunLister`, `RunDefinitions` in `runtime/store/storetest` |
 | capture every Event of a live Session or a Subscription in order | `testkit.RecordEvents(session)` right after `core.NewSession`, or `testkit.RecordSubscription(sub)`; read `Events()`, `Kinds()`, `OfKind(kind)` |
 | a pre-populated Session Record | `testkit.NewRecord("q", "a", ...)` |
+| a Store in memory, or a double of one | `testkit.MemStore()`; a double embeds `testkit.StoreParts` and overrides what it changes, and `testkit.AsStore` makes a Store of it; `testkit.NewFailingStore(kind, err)` fails the writes that hold an Event of one kind |
 | a provider's wire API and its quirks over HTTP: a refusal as too long (before output and mid-stream), a cut stream, cached tokens, a reasoning replay, a mid-conversation `system` or `developer` message, a slow reply | `wiretest.New()` in `models/wiretest` behind `httptest.NewServer`; quirks by `[quirk:name]` in the last user text; `g.Requests()` records every request; in the module `models`, `go run ./wiretest/cmd/fakemodel` serves it on a port |
 | the echo and demo models used by the CLI and the reference service | `testkit.EchoModel`, `testkit.DemoModel`, `testkit.DemoEchoTool()` |
 | the reference workload's tasks, with their fake models and checks | `reftasks.ReferenceTasks()` in `internal/reftasks`; `reftasks.ToolSearchTask()` is the one whose tools are behind `call`, with `Task.Options` for its ToolSets; `reftasks.LongSession(reftasks.LongSessionConfig{Turns, PerRun, ResultBytes, Window, Recap})` builds a Session that compacts and merges, and `LongSessionTask()` is the 2,000-Turn task of the long-Session goal (`O4` in `pmo`), played only when named |
+| compare what two plays of a task said | `reftasks.Shape(messages)`, which leaves out their IDs, usage and model |
 | play tasks through a Runner and measure them (Runtime `eval` items in `pmo`) | `workload.Run` in `internal/workload`; `go run ./internal/cmd/gotato-workload` prints the report |
 
 <a id="agents-cli-scenario-loop"></a>
