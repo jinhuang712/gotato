@@ -110,20 +110,7 @@ func (ps *preferences) keep(p Prefs) {
 	}
 	// [LIMITATION] A preference that could not be kept still applies until the window closes.
 	_ = updatePrefs(ps.path, func(disk *Prefs) error {
-		// [DATA-LOSS] A running window can predate a command-line edit.
-		p.Keymap = disk.Keymap
-		p.Theme = edited(before.Theme, p.Theme, disk.Theme)
-		p.TextSize = edited(before.TextSize, p.TextSize, disk.TextSize)
-		p.Detail = edited(before.Detail, p.Detail, disk.Detail)
-		p.Zoom = edited(before.Zoom, p.Zoom, disk.Zoom)
-		p.WrapCode = edited(before.WrapCode, p.WrapCode, disk.WrapCode)
-		p.SuggestSize = edited(before.SuggestSize, p.SuggestSize, disk.SuggestSize)
-		p.SideFit = edited(before.SideFit, p.SideFit, disk.SideFit)
-		for _, v := range viewSettings {
-			*v.field(&p) = edited(*v.field(&before), *v.field(&p), *v.field(disk))
-		}
-		p.Cards = mergedCards(before, p, *disk)
-		*disk = p
+		*disk = merged(before, p, *disk)
 		return nil
 	})
 }
