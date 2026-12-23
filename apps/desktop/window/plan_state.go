@@ -35,7 +35,7 @@ func (c *conversations) plan() plan {
 	if p.now < 0 {
 		p.now = stepAt(sem.Steps, timeline.StepBlocked)
 	}
-	p.state = planStateOf(p, c.runStopped())
+	p.state = planStateOf(p, c.runShown())
 	if p.state == planDone {
 		p.now = -1
 	}
@@ -47,28 +47,33 @@ func stepAt(steps []timeline.Step, state timeline.StepState) int {
 	return slices.IndexFunc(steps, func(st timeline.Step) bool { return st.State == state })
 }
 
-// planStateOf is how a plan stands: a finished one stays so, and any other is
-// the last report of a Run the person stopped, or what its step now says.
-func planStateOf(p plan, stopped bool) planState {
+// planStateOf is how a plan stands: a finished one stays so, one whose Run the
+// person stopped is stopped, and any other is what its step now says. A step in
+// progress is under way only while its Run goes.
+func planStateOf(p plan, run timeline.Run) planState {
 	switch {
 	case len(p.steps) > 0 && p.done == len(p.steps):
 		return planDone
-	case stopped:
+	case run.Status == core.RunStatusCanceled:
 		return planStopped
 	case p.now < 0:
 		return planPending
 	case p.steps[p.now].step.State == timeline.StepBlocked:
 		return planBlocked
+	case !run.Running:
+		return planStopped
 	default:
 		return planRunning
 	}
 }
 
-// runStopped reports whether the person stopped the last Run of the open
-// conversation, as it stands on screen.
-func (c *conversations) runStopped() bool {
-	cv := c.current()
-	return cv != nil && !cv.elsewhere() && cv.state().Run().Status == core.RunStatusCanceled
+// runShown is the last Run of the open conversation as it stands on screen, and
+// none while the person looks at another version, in which no Run goes.
+func (c *conversations) runShown() timeline.Run {
+	if cv := c.current(); cv != nil && !cv.elsewhere() {
+		return cv.state().Run()
+	}
+	return timeline.Run{}
 }
 
 func samePlan(x, y plan) bool {

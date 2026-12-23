@@ -237,6 +237,21 @@ func TestExpandedProgressStopped(t *testing.T) {
 	}
 }
 
+// A step left in progress is not under way once its Run is over, however it
+// ended. A plan that waits for its first step or that is blocked still says so.
+func TestExpandedProgressAfterItsRun(t *testing.T) {
+	for marks, want := range map[string]string{"dddippp": "Stopped", "ppppppp": "Pending", "ddddbpp": "Blocked"} {
+		for _, status := range []core.RunStatus{core.RunStatusCompleted, core.RunStatusFailed} {
+			k := planView(t, draftSteps, marks, draftStatus)
+			k.feed(core.RunEnded{Header: k.head(), Status: status})
+			settle(k.tt)
+			if k.shows("In progress") || !k.shows(want) {
+				t.Errorf("%s after a Run that %s: %q, want %q", marks, status, k.tt.Texts(), want)
+			}
+		}
+	}
+}
+
 func TestExpandedProgressWithNoSteps(t *testing.T) {
 	k := planView(t, draftSteps, "dddippp", draftStatus)
 	k.plans(nil, "", "")
