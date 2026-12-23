@@ -113,7 +113,7 @@ func TestTheWindowBringsADaemonBackAfterAKill(t *testing.T) {
 	killed := time.Now()
 	waitFor(t, "the killed Daemon to end", func() bool { return dead(first.PID) })
 	v.pump("the call to show as interrupted", func() bool {
-		return v.shows("interrupted") && !v.shows("Reconnecting")
+		return v.shows("interrupted") && !v.shows("Reconnecting") && !v.shows("Running")
 	})
 	t.Logf("the window recovered %s after the kill", time.Since(killed).Round(time.Millisecond))
 	second, err := c.Status(ctx)

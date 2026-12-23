@@ -8,8 +8,9 @@ package contract
 import "strings"
 
 // CauseInterrupted is the cause the runtime ends a Run with when the Instance
-// that ran it stopped. A call of such a Run that was running has no result:
-// it was interrupted, and nothing says whether it took effect.
+// that ran it stopped, and the code of the result it gives each call of that
+// Run that had none. For a call that was running, nothing says whether it took
+// effect.
 const CauseInterrupted = "interrupted"
 
 // The IDs of the environment tools and the protocol tools.

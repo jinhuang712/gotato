@@ -87,14 +87,16 @@ func (item *Item) takeResult(e core.ToolResultCommitted) {
 	item.Tool.Metadata = maps.Clone(result.Metadata)
 	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning || item.Tool.endedByRun {
 		item.Tool.State = stateOf(e.Status)
-		item.Tool.endedByRun, item.Tool.Interrupted = false, false
+		item.Tool.endedByRun = false
+		item.Tool.Interrupted = result.Code == contract.CauseInterrupted && result.Executed
 	}
 }
 
 // runEnded ends the calls that have neither ended nor got a result when
 // their Run ends: no call of a Run that ended is still running. A call that
-// was running when its Run ended as interrupted is marked so. A result
-// stored after the Run's end still says how its call ended.
+// was running when its Run ended as interrupted is marked so: a Session settled
+// by an earlier version holds no result for it. A result stored after the Run's
+// end still says how its call ended.
 func (b *toolBook) runEnded(status core.RunStatus, cause models.ErrorCode) {
 	clear(b.running)
 	state := ToolFailed

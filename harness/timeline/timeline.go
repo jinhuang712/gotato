@@ -136,7 +136,7 @@ type ToolCall struct {
 	// Spilled is set when the result was cut and is read in pages.
 	Spilled bool
 	// Interrupted is set on a call that was running when the Instance that
-	// ran it stopped: it has no result, and whether it took effect is unknown.
+	// ran it stopped: whether it took effect is unknown.
 	Interrupted bool
 	// endedByRun is set while the State is the end of the call's Run and
 	// not a result of its own.

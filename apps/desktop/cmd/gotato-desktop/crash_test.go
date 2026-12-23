@@ -269,9 +269,9 @@ func buildProgram(t *testing.T) string {
 }
 
 // A Daemon killed while bash runs leaves a call with no result. The next
-// Daemon ends the Run as interrupted and stores no result for the call; the
-// next Prompt sends the model the runtime's answer for it, and nothing runs
-// the call again.
+// Daemon ends the Run as interrupted and stores the runtime's answer for the
+// call, once; the next Prompt sends the model that answer, and nothing runs the
+// call again.
 func TestAKillDuringAToolCallIsRecorded(t *testing.T) {
 	bin := buildProgram(t)
 	provider := &crashProvider{}
@@ -350,11 +350,15 @@ func runEnded(e core.Event) bool {
 }
 
 // checkInterrupted checks that the Events a new Daemon serves end the Run
-// as interrupted and hold no result of the call.
+// as interrupted and hold one result of the call, which says that it stopped.
 func checkInterrupted(t *testing.T, events []core.Event) {
 	t.Helper()
-	if results := resultsOfCall(events, crashCall); len(results) != 0 {
-		t.Fatalf("the Session holds %d stored results of the call, want none; its Events: %v", len(results), kinds(events))
+	results := resultsOfCall(events, crashCall)
+	if len(results) != 1 {
+		t.Fatalf("the Session holds %d stored results of the call, want one; its Events: %v", len(results), kinds(events))
+	}
+	if result := results[0].Message.ToolResult; result.Code != contract.CauseInterrupted || result.SafeError != record.StoppedToolResult || !result.Executed {
+		t.Fatalf("the stored result of the call is %+v, want it stopped with an unknown effect", result)
 	}
 	var ended *core.RunEnded
 	for _, e := range events {

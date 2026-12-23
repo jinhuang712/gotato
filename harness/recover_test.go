@@ -122,6 +122,8 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	}
 	if ran, waited := results["c1"][0], results["c2"][0]; !ran.Executed || ran.SafeError != record.StoppedToolResult || waited.Executed {
 		t.Errorf("stored results = %+v and %+v, want c1 stopped and c2 not run", ran, waited)
+	} else if ran.Code != contract.CauseInterrupted || waited.Code != contract.CauseInterrupted {
+		t.Errorf("stored results carry the codes %q and %q, want both interrupted", ran.Code, waited.Code)
 	}
 	if n := r.runsEnded("crashed", core.RunStatusFailed); n != 1 {
 		t.Errorf("the interrupted Run ended %d times", n)

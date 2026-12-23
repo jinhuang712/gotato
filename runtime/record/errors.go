@@ -6,8 +6,8 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// codeInterrupted is the cause of a Run, or of a reply, that ended because the
-// Instance that ran it stopped. Stored logs hold it.
+// codeInterrupted is the cause of a Run, of a reply or of a Tool call that ended
+// because the Instance that ran it stopped. Stored logs hold it.
 const codeInterrupted models.ErrorCode = "interrupted"
 
 var (

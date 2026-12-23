@@ -325,3 +325,31 @@ func TestACallOfAnInterruptedRunIsMarked(t *testing.T) {
 		t.Fatalf("the call that never started is %s, interrupted %v", waiting.State, waiting.Interrupted)
 	}
 }
+
+// The result that settles a call of a stopped Instance marks it interrupted,
+// and one of a call that never started does not.
+func TestASettledCallIsMarkedInterrupted(t *testing.T) {
+	q := newSeq()
+	settled := func(call models.ToolCallID, executed bool) core.Event {
+		result := &models.ToolResult{CallID: call, Status: models.ToolResultStatusFailed, Code: contract.CauseInterrupted, Executed: executed}
+		return core.ToolResultCommitted{Header: q.stored(), CallID: call, Status: result.Status,
+			Message: models.Message{ID: models.MessageID("r-" + call), Role: models.RoleToolResult, ToolResult: result}}
+	}
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "",
+			call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "sleep 60"}),
+			call(t, "c2", contract.ToolBash, contract.BashArgs{Command: "true"}))},
+		core.ToolStarted{Header: q.stored(), CallID: "c1", ToolID: contract.ToolBash},
+		settled("c1", true),
+		settled("c2", false),
+		core.RunEnded{Header: q.stored(), Status: core.RunStatusFailed, Cause: contract.CauseInterrupted},
+	})
+	started, waiting := s.Items()[0].Tool, s.Items()[1].Tool
+	if started.State != timeline.ToolFailed || !started.Interrupted {
+		t.Errorf("the call that ran is %s, interrupted %v", started.State, started.Interrupted)
+	}
+	if waiting.State != timeline.ToolFailed || waiting.Interrupted {
+		t.Errorf("the call that never started is %s, interrupted %v", waiting.State, waiting.Interrupted)
+	}
+}
