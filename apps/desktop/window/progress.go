@@ -122,7 +122,8 @@ func (v *cardsView) progressFace(card CardPref) {
 	}
 }
 
-// stepUnderWay shows the step with its status mark unless the card already has a mark on this line.
+// stepUnderWay shows the step with its status mark unless the card already has a
+// mark on this line.
 func (v *cardsView) stepUnderWay(card CardPref) {
 	ui.DynamicOn(func() contract.Step { return v.a.convs.plan().inCard() }, func(st contract.Step) {
 		look := stepLookOf(st)

@@ -56,10 +56,10 @@ func toolVerb(t *timeline.ToolCall) string {
 }
 
 // toolMeta is the short fact at the end of a line: how a call that did not
-// complete ended, the lines a change added and removed, a command's exit
-// code, how many files it changed, or how long a slow call took. A call that went well and fast says
-// nothing, and so does one still to end, whose line counts its seconds
-// itself.
+// complete ended, the lines a change added and removed, a command's exit code,
+// how many files it changed, or how long a slow call took. A call that went well
+// and fast says nothing, and so does one still to end, whose line counts its
+// seconds itself.
 func toolMeta(t *timeline.ToolCall) string {
 	if t.State == timeline.ToolPending || t.State == timeline.ToolRunning {
 		return ""

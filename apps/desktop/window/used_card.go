@@ -46,7 +46,8 @@ func (v *ledgerView) follow() {
 	v.sources = usedMemo(ledger, usedSources)
 }
 
-// sameLedger reports whether two ledgers hold the same skills and sources, which the cards of what the conversation used show.
+// sameLedger reports whether two ledgers hold the same skills and sources, which
+// the cards of what the conversation used show.
 func sameLedger(x, y timeline.Ledger) bool {
 	return slices.Equal(x.Skills, y.Skills) && slices.Equal(x.Sources, y.Sources)
 }

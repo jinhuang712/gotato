@@ -34,8 +34,8 @@ func (l listing) split(all []contract.SessionInfo) (pins, rest []contract.Sessio
 }
 
 // comparePins orders two pinned Sessions: the one whose card asks more of the
-// person first, and the one that changed last first among those that say the same. Pinned is the
-// one group whose rows move as a state changes.
+// person first, and the one that changed last first among those that say the
+// same. Pinned is the one group whose rows move as a state changes.
 func (l listing) comparePins(a, b contract.SessionInfo) int {
 	return cmp.Or(
 		cmp.Compare(stateOf(b, l.prefs, l.now), stateOf(a, l.prefs, l.now)),

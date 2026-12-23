@@ -50,7 +50,8 @@ type requestPart struct {
 	tokens int
 }
 
-// partDetails are what one part of a request holds, the largest first. A notice has none: ContextBuilt holds one estimate for all of them.
+// partDetails are what one part of a request holds, the largest first. A notice
+// has none: ContextBuilt holds one estimate for all of them.
 func partDetails(held []core.ContextPart, in partKind) []requestPart {
 	var out []requestPart
 	for _, p := range held {
