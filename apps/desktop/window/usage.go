@@ -60,7 +60,7 @@ func sameLedger(x, y timeline.Ledger) bool {
 	return slices.Equal(x.Skills, y.Skills) && slices.Equal(x.Sources, y.Sources)
 }
 
-// followUsage keeps what the open conversation cost and used, so that the cards
+// follow keeps what the open conversation cost and used, so that the cards
 // read it again as it changes and not on every Event.
 func (u *usage) follow() {
 	u.tick = ui.NewSignal(0)
