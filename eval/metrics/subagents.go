@@ -51,17 +51,20 @@ func Subagents(calls []trace.Call) (spawns, turns int) {
 
 // BytesAfterSpawn is how many bytes of Tool Results the main session took in
 // after its first sub-agent answered, those of further spawns left out. It is
-// what delegating did not save, absent when no sub-agent answered.
+// what delegating did not save, absent when no sub-agent answered a spawn: a
+// trace does not say when one in the background did.
 func BytesAfterSpawn(calls []trace.Call) *int {
 	first := slices.IndexFunc(calls, func(c trace.Call) bool {
-		return c.Tool == spawnToolID && c.Status == trace.StatusOK && c.Subagent != nil
+		return c.Tool == spawnToolID && c.Status == trace.StatusOK && c.Subagent != nil && waited(c.Subagent)
 	})
 	if first < 0 {
 		return nil
 	}
 	total := 0
 	for _, c := range calls[first+1:] {
-		if c.Tool != spawnToolID && c.ResultBytes != nil {
+		// A call of the same reply was made before the answer was read.
+		beside := c.Request != 0 && c.Request == calls[first].Request
+		if c.Tool != spawnToolID && c.ResultBytes != nil && !beside {
 			total += *c.ResultBytes
 		}
 	}

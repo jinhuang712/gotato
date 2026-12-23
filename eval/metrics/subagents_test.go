@@ -72,11 +72,14 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 }
 
 // Only what the main session reads after the first answer counts: not what it
-// read before, not the answers, and not a spawn that was refused.
+// read before or asked for beside the spawn, not the answers, not a spawn that
+// was refused, and not one that went on in the background.
 func TestBytesAfterSpawn(t *testing.T) {
 	read := func(n int) trace.Call { return trace.Call{Tool: "read", Status: trace.StatusOK, ResultBytes: &n} }
 	refused := trace.Call{Tool: "spawn", Status: trace.StatusFailed, Executed: new(false)}
 	answered := trace.Call{Tool: "spawn", Status: trace.StatusOK, ResultBytes: new(900), Subagent: &trace.SubagentUsage{Mode: "wait"}}
+	background := trace.Call{Tool: "spawn", Status: trace.StatusOK, ResultBytes: new(90), Subagent: &trace.SubagentUsage{Mode: "notify"}}
+	in := func(request int, c trace.Call) trace.Call { c.Request = request; return c }
 	for _, tc := range []struct {
 		name  string
 		calls []trace.Call
@@ -85,6 +88,8 @@ func TestBytesAfterSpawn(t *testing.T) {
 		{"never delegated", []trace.Call{read(10), refused, read(20)}, nil},
 		{"read nothing again", []trace.Call{read(10), answered, answered}, new(0)},
 		{"read again", []trace.Call{read(10), answered, read(20), answered, read(30)}, new(50)},
+		{"read while one works in the background", []trace.Call{background, read(20)}, nil},
+		{"read beside the spawn, in one reply", []trace.Call{in(1, answered), in(1, read(20)), in(2, read(30))}, new(30)},
 	} {
 		got := BytesAfterSpawn(tc.calls)
 		if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
