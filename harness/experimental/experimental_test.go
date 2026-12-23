@@ -37,7 +37,7 @@ func TestStoreDefaultsPersistenceAndUnknownKeys(t *testing.T) {
 	}
 
 	// Reload from a second Store instance sees the persisted value.
-	if !New(dir).EnabledRemember() {
+	if !New(dir).RememberEnabled() {
 		t.Fatal("reloaded store did not see remember=true")
 	}
 
@@ -64,10 +64,34 @@ func TestStoreReportsCorruptFileAndSupportsInMemoryMode(t *testing.T) {
 	}
 
 	mem := New("")
-	if mem.EnabledRemember() {
+	if mem.RememberEnabled() {
 		t.Fatal("in-memory default should be false")
 	}
-	if _, err := mem.Set(contract.SetExperimental{Remember: &on}); err != nil || !mem.EnabledRemember() {
-		t.Fatalf("in-memory Set(true) failed: err=%v enabled=%v", err, mem.EnabledRemember())
+	if _, err := mem.Set(contract.SetExperimental{Remember: &on}); err != nil || !mem.RememberEnabled() {
+		t.Fatalf("in-memory Set(true) failed: err=%v enabled=%v", err, mem.RememberEnabled())
+	}
+}
+
+// What is wrong with the file is told with its cause, also by the change that
+// leaves it so.
+func TestAProblemIsToldAfterAChangeToo(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	path := filepath.Join(dir, contract.ExperimentalFile)
+	if err := os.WriteFile(path, []byte(`{"remember": "yes"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := New(dir)
+	state, err := s.Set(contract.SetExperimental{})
+	if err != nil || len(state.Problems) != 1 || !strings.HasPrefix(state.Problems[0], path+": remember ") {
+		t.Errorf("Set = %+v, %v, want the problem of the flag", state, err)
+	}
+	for text, want := range map[string]string{"{": "unexpected end", "null": "null"} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := s.Get().Problems; len(got) != 1 || !strings.Contains(got[0], want) {
+			t.Errorf("the problems of %s are %q, want %q", text, got, want)
+		}
 	}
 }

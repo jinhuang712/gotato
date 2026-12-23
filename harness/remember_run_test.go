@@ -284,7 +284,7 @@ type switchedFlags struct {
 	reads atomic.Int32
 }
 
-func (s *switchedFlags) EnabledRemember() bool { return s.reads.Add(-1) >= 0 }
+func (s *switchedFlags) RememberEnabled() bool { return s.reads.Add(-1) >= 0 }
 
 // A /remember that was on when it was read and off when its Run was admitted
 // is refused, and takes the Session back to no earlier message.

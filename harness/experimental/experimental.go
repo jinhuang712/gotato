@@ -50,8 +50,8 @@ func (s *Store) stateOf(doc *settingsfile.Document) (state contract.Experimental
 	return state
 }
 
-// EnabledRemember reports whether the person turned on remember.
-func (s *Store) EnabledRemember() bool {
+// RememberEnabled reports whether the person turned on remember.
+func (s *Store) RememberEnabled() bool {
 	return s.Get().Flags.Remember
 }
 

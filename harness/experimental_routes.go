@@ -11,7 +11,7 @@ import (
 type ExperimentalService interface {
 	Get() contract.ExperimentalState
 	Set(patch contract.SetExperimental) (contract.ExperimentalState, error)
-	EnabledRemember() bool
+	RememberEnabled() bool
 }
 
 var errNoExperimental = models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon has no experimental feature store configured")

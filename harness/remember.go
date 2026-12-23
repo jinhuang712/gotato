@@ -66,7 +66,7 @@ func rememberInstructions(note, workspace string) string {
 // rememberEnabled reports whether the feature is on now. It reads a file, so no
 // caller holds mu.
 func (h *Harness) rememberEnabled() bool {
-	return h.cfg.Proposals != nil && h.cfg.Experimental != nil && h.cfg.Experimental.EnabledRemember()
+	return h.cfg.Proposals != nil && h.cfg.Experimental != nil && h.cfg.Experimental.RememberEnabled()
 }
 
 // pinRemember gives the admitted Run about to start the feature as it is now,

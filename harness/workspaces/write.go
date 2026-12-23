@@ -33,10 +33,13 @@ const (
 )
 
 // lock waits until no other change of a Workspace is under way, and makes the
-// directory they are in.
+// directory they are in. With no configuration directory it is ErrNoDir.
 //
 // [CONCURRENCY] a change reads a file, changes it and writes it whole; two at once, also in two Daemons, would lose one.
 func (s *Store) lock() (release func(), err error) {
+	if s.root == "" {
+		return nil, ErrNoDir
+	}
 	if err := os.MkdirAll(s.root, rootMode); err != nil {
 		return nil, fmt.Errorf("workspaces: make %s: %w", s.root, err)
 	}
@@ -49,9 +52,6 @@ func (s *Store) lock() (release func(), err error) {
 
 // Create makes a Workspace: a directory named for it, with its workspace.json.
 func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) {
-	if s.root == "" {
-		return contract.WorkspaceInfo{}, ErrNoDir
-	}
 	name, err := cleanName(c.Name)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
@@ -81,7 +81,7 @@ func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) 
 
 // cleanName is a name on one line, with its spaces single, or a refusal.
 func cleanName(name string) (string, error) {
-	name = strings.Join(strings.Fields(name), " ")
+	name = oneLine(name)
 	switch {
 	case name == "":
 		return "", fail(ErrInvalid, "the name is blank")
@@ -89,16 +89,6 @@ func cleanName(name string) (string, error) {
 		return "", fail(ErrInvalid, "the name is longer than %d characters", maxNameRunes)
 	}
 	return name, nil
-}
-
-// checked reads the folders of a change, each once, or refuses the change
-// that names one that cannot stand.
-func (s *Store) checked(raw []string) ([]Folder, error) {
-	folders, problems := s.folderList(raw)
-	if len(problems) > 0 {
-		return nil, fail(ErrInvalid, "%s", problems[0])
-	}
-	return folders, nil
 }
 
 // makeDir makes the directory of a new Workspace: the name as a directory
@@ -132,12 +122,10 @@ func (s *Store) makeDir(name string) (string, error) {
 }
 
 // Change changes the name, the folders or the rules of a Workspace, each
-// only when c gives it. A change that is refused changes nothing, except that
-// the rules are written after the settings.
+// only when c gives it. A change that is refused changes nothing. The settings are
+// written before the rules, so when the rules cannot be written, the settings have
+// changed.
 func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error) {
-	if s.root == "" {
-		return contract.WorkspaceInfo{}, ErrNoDir
-	}
 	release, err := s.lock()
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
@@ -188,11 +176,11 @@ func (s *Store) setSettings(doc *settingsfile.Document, name *string, folders *[
 		}
 	}
 	if folders != nil {
-		list, err := s.checked(*folders)
-		if err != nil {
-			return err
+		list, problems := s.folderList(*folders)
+		if len(problems) > 0 {
+			return fail(ErrInvalid, "%s", strings.Join(problems, "; "))
 		}
-		return doc.Set(append([]string{}, paths(list)...), keyFolders)
+		return doc.Set(paths(list), keyFolders)
 	}
 	return nil
 }
@@ -251,9 +239,6 @@ func readRules(dir string) (string, error) {
 // is touched. The directory is then a plain folder, whose Sessions go on with
 // its rules and skills and without its bound folders.
 func (s *Store) Remove(id string) error {
-	if s.root == "" {
-		return ErrNoDir
-	}
 	release, err := s.lock()
 	if err != nil {
 		return err

@@ -174,7 +174,7 @@ func (s *Store) fill(w *Workspace, doc *settingsfile.Document) {
 			w.Problems = append(w.Problems, fmt.Sprintf("the name in %s is not text", contract.WorkspaceFile))
 		}
 	}
-	if name = strings.Join(strings.Fields(name), " "); name != "" {
+	if name = oneLine(name); name != "" {
 		w.Name = name
 	} else {
 		w.Problems = append(w.Problems, fmt.Sprintf("%s names no Workspace; its directory name stands in", contract.WorkspaceFile))
@@ -183,6 +183,9 @@ func (s *Store) fill(w *Workspace, doc *settingsfile.Document) {
 	folders, more := s.folderList(raw)
 	w.Folders, w.Problems = folders, append(append(w.Problems, problems...), more...)
 }
+
+// oneLine is a name on one line, with its spaces single.
+func oneLine(name string) string { return strings.Join(strings.Fields(name), " ") }
 
 // rawFolders reads the list of folders of a document, as written. What is not
 // text is named in problems and left out.

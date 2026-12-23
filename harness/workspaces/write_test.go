@@ -131,3 +131,13 @@ func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
 		t.Errorf("writeWhole into a missing directory = %v", err)
 	}
 }
+
+// A change that names several folders that cannot stand says what is wrong with
+// each.
+func TestARefusedChangeNamesEveryBadFolder(t *testing.T) {
+	t.Parallel()
+	_, err := newDesk(t).Create(contract.NewWorkspace{Name: "Taxes", Folders: []string{"one", "two"}})
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), `"one"`) || !strings.Contains(err.Error(), `"two"`) {
+		t.Errorf("err = %v, want both folders", err)
+	}
+}

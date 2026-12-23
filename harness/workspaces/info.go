@@ -12,7 +12,7 @@ func (s *Store) List() contract.WorkspaceList {
 	found, problems := s.Scan()
 	list := contract.WorkspaceList{Workspaces: make([]contract.WorkspaceInfo, len(found)), Problems: problems}
 	for i, w := range found {
-		list.Workspaces[i] = infoOf(w)
+		list.Workspaces[i] = readInfo(w)
 	}
 	return list
 }
@@ -23,11 +23,11 @@ func (s *Store) info(id string) (contract.WorkspaceInfo, error) {
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	return infoOf(w), nil
+	return readInfo(w), nil
 }
 
-// infoOf is w as the routes answer it, with the text of its rules.
-func infoOf(w Workspace) contract.WorkspaceInfo {
+// readInfo is w as the routes answer it, with the text of its rules.
+func readInfo(w Workspace) contract.WorkspaceInfo {
 	info := contract.WorkspaceInfo{
 		ID: w.ID, Name: w.Name, Dir: w.Dir,
 		Folders:  make([]contract.WorkspaceFolder, len(w.Folders)),
