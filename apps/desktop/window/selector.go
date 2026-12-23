@@ -76,7 +76,8 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 // footerButton is a button of the composer's footer whose ground stays while
 // the panel open says shows.
 func footerButton(key string, open *ui.Signal[bool]) ui.Element {
-	return ui.ButtonBase().Key(key).Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeUI), style.When(open, style.Background(colors.fill)), ground)
+	return ui.ButtonBase().Key(key).Style(style.Height(controlHeight), style.Radius(radiusControl), style.FontSize(sizeUI),
+		style.Padding(0, padControl, 0, padControl), style.When(open, style.Background(colors.fill)), ground)
 }
 
 // modelEntry is one row of the selector: a model, and the name of its

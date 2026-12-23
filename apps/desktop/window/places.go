@@ -71,7 +71,7 @@ func (p places) icon(dir string) *ui.SVG {
 // folder that holds it when another folder among them has the same name.
 type placeName struct{ name, near string }
 
-// names names the places of dirs as they stand together. A named Workspace is
+// names says how the places of dirs are called as they stand together. A named Workspace is
 // known by its name alone.
 func (p places) names(dirs []string) map[string]placeName {
 	count := map[string]int{}

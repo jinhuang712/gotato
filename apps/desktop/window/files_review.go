@@ -74,7 +74,8 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 			ui.Show(local.Get, func() {
 				a.textButton("session-edits", "Session edits", contextBack, nil).Label("Session edits").OnClick(func() { local.Set(false) })
 			}, func() {
-				a.textButton("compare-head", "Compare with HEAD", compareIcon, nil).Label("Compare with HEAD").Tooltip("Compare the local working tree with HEAD, including changes outside this session").OnClick(func() { local.Set(true) })
+				a.textButton("compare-head", "Compare with HEAD", compareIcon, nil).Label("Compare with HEAD").
+					Tooltip("Compare the local working tree with HEAD, including changes outside this session").OnClick(func() { local.Set(true) })
 			})
 		}
 	})

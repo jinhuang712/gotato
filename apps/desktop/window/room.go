@@ -79,7 +79,7 @@ func newRoomView(prefs *preferences, over *panes, setMinSize func(width, height 
 	}
 }
 
-// under reports whether the room there is is too little. One that is not
+// under reports whether a room is smaller than what is needed. One that is not
 // measured yet is not.
 func under(have, need float32) bool { return have > 0 && have < need }
 

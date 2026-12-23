@@ -26,6 +26,9 @@ const (
 // alone, and its card says what it shows: the line then stays the same while its
 // Session changes, and the list keeps the card.
 type sideItem struct {
+	// placeName is the words of a header: of a folder, a Workspace, a day or Pinned.
+	placeName
+
 	kind itemKind
 	key  string
 	// session is the ID of the conversation of an itemRow.
@@ -34,10 +37,8 @@ type sideItem struct {
 	// under the header of it, and pinned says the row stands under Pinned.
 	sub    string
 	pinned bool
-	// path is the folder of an itemFolder, and placeName the words of its header
-	// or of a day's.
+	// path is the folder of an itemFolder.
 	path string
-	placeName
 	// space is the ID of the named Workspace an itemWorkspace heads.
 	space string
 	// folded says the group of a header is folded, and tally counts the

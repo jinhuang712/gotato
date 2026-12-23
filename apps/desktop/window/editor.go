@@ -56,12 +56,12 @@ func editorViewOf(t *timeline.ToolCall, out string) editorView {
 	return view
 }
 
-// atoiOr is the number s writes, or or when it writes none.
-func atoiOr(s string, or int) int {
+// atoiOr is the number s writes, and usual when it writes none.
+func atoiOr(s string, usual int) int {
 	if n, err := strconv.Atoi(s); err == nil {
 		return n
 	}
-	return or
+	return usual
 }
 
 // editorBlock builds what a call returned as a code editor shows a file:
