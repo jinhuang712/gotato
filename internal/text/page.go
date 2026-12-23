@@ -26,7 +26,8 @@ func Cut(s string, limit int) int {
 func Prefix(s string, limit int) string { return s[:Cut(s, limit)] }
 
 // SplitLines splits text at its line breaks, and cuts a line longer than limit
-// bytes into pieces of at most that many, on a rune boundary.
+// bytes into pieces of at most that many, on a rune boundary. It keeps an empty
+// line as one, but for those at the end of text, which it drops.
 func SplitLines(text string, limit int) []string {
 	if text == "" {
 		return nil
@@ -35,7 +36,7 @@ func SplitLines(text string, limit int) []string {
 	limit = max(limit, 1)
 	var out []string
 	for line := range strings.SplitSeq(strings.TrimRight(text, "\n"), "\n") {
-		whole := line == "" // an empty line is kept as one
+		empty := line == ""
 		for len(line) > limit {
 			cut := Cut(line, limit)
 			if cut == 0 {
@@ -45,7 +46,7 @@ func SplitLines(text string, limit int) []string {
 			out = append(out, line[:cut])
 			line = line[cut:]
 		}
-		if line != "" || whole {
+		if line != "" || empty {
 			out = append(out, line)
 		}
 	}

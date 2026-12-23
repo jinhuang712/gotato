@@ -10,8 +10,7 @@ import (
 // Instance its name.
 func NewID() string {
 	var buf [16]byte
-	if _, err := rand.Read(buf[:]); err != nil {
-		panic("record: crypto/rand failed: " + err.Error())
-	}
+	// Read fills buf and never fails: without random bytes it ends the program.
+	_, _ = rand.Read(buf[:])
 	return hex.EncodeToString(buf[:])
 }
