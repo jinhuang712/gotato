@@ -11,13 +11,14 @@ const (
 )
 
 type chatRequest struct {
-	Model         string             `json:"model"`
-	Messages      []chatMessage      `json:"messages"`
-	Tools         []chatTool         `json:"tools,omitempty"`
-	Stream        bool               `json:"stream"`
-	StreamOptions *chatStreamOptions `json:"stream_options,omitempty"`
-	Temperature   *float64           `json:"temperature,omitempty"`
-	MaxTokens     uint32             `json:"max_tokens,omitempty"`
+	Model           string             `json:"model"`
+	Messages        []chatMessage      `json:"messages"`
+	Tools           []chatTool         `json:"tools,omitempty"`
+	Stream          bool               `json:"stream"`
+	StreamOptions   *chatStreamOptions `json:"stream_options,omitempty"`
+	Temperature     *float64           `json:"temperature,omitempty"`
+	MaxTokens       uint32             `json:"max_tokens,omitempty"`
+	ReasoningEffort string             `json:"reasoning_effort,omitempty"`
 }
 
 type chatStreamOptions struct {

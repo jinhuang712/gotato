@@ -26,7 +26,7 @@ func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
 			echoResult("call_1"),
 		}}
 	}
-	chat, _, err := encodeChatRequest(modelOf(models.ModelFacts{}), request("fc_1"))
+	chat, _, err := ChatCompletions{}.encodeRequest(modelOf(models.ModelFacts{}), request("fc_1"))
 	if err != nil {
 		t.Fatal(err)
 	}

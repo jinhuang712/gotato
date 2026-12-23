@@ -147,7 +147,7 @@ func (f Found) build(effort string) (models.Model, error) {
 	case catalog.WireResponses:
 		wireAPI = wire.Responses{ChatGPTPlan: f.Account.ID == ChatGPT}
 	case catalog.WireChatCompletions:
-		wireAPI = chatWithEffort{}
+		wireAPI = wire.ChatCompletions{SendEffort: true}
 	case catalog.WireGemini:
 		wireAPI = wire.Gemini{}
 		conn.Endpoint = geminiEndpoint(conn.Endpoint, f.Name)

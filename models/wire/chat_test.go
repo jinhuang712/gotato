@@ -313,7 +313,7 @@ func TestClientStreamDefaultsEmptyToolArguments(t *testing.T) {
 // Reasoning is omitted from requests to providers that never produced it,
 // so a strict provider sees no unknown field.
 func TestChatRequestOmitsEmptyReasoning(t *testing.T) {
-	body, _, err := encodeChatRequest(modelOf(models.ModelFacts{}), models.ModelRequest{Messages: []models.Message{models.UserMessage("q"), models.AssistantMessage("a")}})
+	body, _, err := ChatCompletions{}.encodeRequest(modelOf(models.ModelFacts{}), models.ModelRequest{Messages: []models.Message{models.UserMessage("q"), models.AssistantMessage("a")}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -39,16 +39,6 @@ func toolSchema(spec models.ToolSpec, fallback string) (json.RawMessage, error) 
 	return json.RawMessage(schema), nil
 }
 
-// refuseReasoningConfig refuses a request that sets Sampling.ReasoningEffort
-// or ReasoningSummary on a wire API that sends neither; the setting would
-// otherwise be accepted and do nothing.
-func refuseReasoningConfig(wire string, sampling models.Sampling) error {
-	if sampling.ReasoningEffort == "" && sampling.ReasoningSummary == "" {
-		return nil
-	}
-	return models.ErrorOf(models.CodeNotSupported, fmt.Sprintf("model: Sampling.ReasoningEffort and ReasoningSummary are not sent by %s; use the Responses wire or leave them empty", wire))
-}
-
 // refuseReasoningSummary refuses a request that sets Sampling.ReasoningSummary
 // on a wire API that sends the effort and not the summary; the setting would
 // otherwise be accepted and do nothing.

@@ -17,6 +17,11 @@ type ChatCompletions struct {
 	// no field: the Chat Completions API names none of its own. "none" is the
 	// same. It must not name a field the request already sends.
 	CacheKeyField string
+	// SendEffort sends Sampling.ReasoningEffort as the body field
+	// reasoning_effort, which many of the servers that speak this API take.
+	// Unset, a request with an effort is refused, since a server that does not
+	// know the field ignores it or refuses the call.
+	SendEffort bool
 }
 
 // Validate refuses a CacheKeyField that names a field the request already
@@ -35,25 +40,33 @@ var chatReservedFields = []string{"tool_choice", "parallel_tool_calls", "max_com
 
 // Encode implements API. The model's facts steer one thing: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history.
-// It sends Sampling.Temperature and MaxTokens, and refuses a request that sets a
-// reasoning effort or summary, which it cannot carry.
+// It sends Sampling.Temperature and MaxTokens, and the ReasoningEffort with
+// SendEffort. It refuses a ReasoningSummary, which it cannot carry, and an
+// effort it was not told to send.
 func (w ChatCompletions) Encode(call Call) (*Request, error) {
-	body, names, err := encodeChatRequest(call.Model, call.Request)
+	body, names, err := w.encodeRequest(call.Model, call.Request)
 	if err != nil {
 		return nil, err
 	}
-	return bearerRequest(call, body, w.cacheKeyField(), func() Decoder { return newChatDecoder(names) })
+	return bearerRequest(call, body, w.CacheKeyField, func() Decoder { return newChatDecoder(names) })
 }
 
-func (w ChatCompletions) cacheKeyField() string {
-	if w.CacheKeyField == cacheKeyFieldNone {
-		return ""
+// checkReasoning refuses the reasoning settings this wire does not send: they
+// would otherwise be accepted and do nothing.
+func (w ChatCompletions) checkReasoning(sampling models.Sampling) error {
+	if w.SendEffort {
+		return refuseReasoningSummary("Chat Completions", sampling)
 	}
-	return w.CacheKeyField
+	if sampling.ReasoningEffort == "" && sampling.ReasoningSummary == "" {
+		return nil
+	}
+	return models.ErrorOf(models.CodeNotSupported, "model: Sampling.ReasoningEffort and ReasoningSummary are not sent by Chat Completions; set ChatCompletions.SendEffort for the effort, use the Responses wire, or leave them empty")
 }
 
-func encodeChatRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
-	if err := refuseReasoningConfig("Chat Completions", request.Sampling); err != nil {
+// encodeRequest is the JSON body of a call, with the names its functions are
+// sent by.
+func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
+	if err := w.checkReasoning(request.Sampling); err != nil {
 		return nil, toolNames{}, err
 	}
 	request, names, err := prepared(request, model.Facts, isReasoningText)
@@ -65,13 +78,14 @@ func encodeChatRequest(model models.ModelConfig, request models.ModelRequest) ([
 		return nil, toolNames{}, err
 	}
 	body, err := json.Marshal(chatRequest{
-		Model:         model.Name,
-		Messages:      chatMessages(request, names),
-		Tools:         tools,
-		Stream:        true,
-		StreamOptions: &chatStreamOptions{IncludeUsage: true},
-		Temperature:   request.Sampling.Temperature,
-		MaxTokens:     request.Sampling.MaxTokens,
+		Model:           model.Name,
+		Messages:        chatMessages(request, names),
+		Tools:           tools,
+		Stream:          true,
+		StreamOptions:   &chatStreamOptions{IncludeUsage: true},
+		Temperature:     request.Sampling.Temperature,
+		MaxTokens:       request.Sampling.MaxTokens,
+		ReasoningEffort: request.Sampling.ReasoningEffort,
 	})
 	if err != nil {
 		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)

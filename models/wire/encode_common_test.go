@@ -195,6 +195,27 @@ func TestResponsesEncoderInventsNoInstructionOrVerbosity(t *testing.T) {
 	}
 }
 
+// Chat Completions sends the effort when it is told to, and refuses a summary
+// all the same.
+func TestChatSendsTheEffortItIsToldTo(t *testing.T) {
+	encode := func(sampling models.Sampling) (*Request, error) {
+		return ChatCompletions{SendEffort: true}.Encode(Call{
+			Model:   modelOf(models.ModelFacts{}),
+			Request: models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}, Sampling: sampling},
+		})
+	}
+	request, err := encode(models.Sampling{ReasoningEffort: "high"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(request.Body), `"reasoning_effort":"high"`) {
+		t.Errorf("the body has no effort: %s", request.Body)
+	}
+	if _, err := encode(models.Sampling{ReasoningEffort: "high", ReasoningSummary: "auto"}); !models.IsCode(err, models.CodeNotSupported) {
+		t.Errorf("a summary: err = %v, want not_supported", err)
+	}
+}
+
 // ReasoningEffort and ReasoningSummary are sent where the wire can carry them
 // and refused with not_supported where it cannot, never ignored. Anthropic
 // Messages carries the effort and not the summary.
