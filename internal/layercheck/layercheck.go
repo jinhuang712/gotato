@@ -1,15 +1,16 @@
-// Package layercheck holds a package's files to the layers the package states
-// for them: a file may use a declaration of its own layer or of a lower one,
-// never of a higher one. The packages that layer their files (core, record,
-// store) each state their layers in a layers_test.go and run this one check,
-// so the rule is written once. The module models, which imports nothing of
-// this module, holds a copy of its own in models/internal/layercheck.
+// Package layercheck holds a package's files to the layers stated for them: a
+// file may use a declaration of its own layer or of a lower one, never of a
+// higher one. The packages that layer their files (core, record, compaction,
+// store) state their layers in a layers_test.go and run this one check. The
+// layers of the package models are stated beside those of core, since the
+// module models imports nothing of this repository.
 //
 // It is a test tool: it imports the standard library only, and no shipped
 // package imports it outside its tests.
 package layercheck
 
 import (
+	"cmp"
 	"fmt"
 	"go/ast"
 	"go/importer"
@@ -22,8 +23,12 @@ import (
 	"testing"
 )
 
-// Check is what a package states about the layers of its files.
+// Check is what a test states about the layers of a package's files. The
+// messages call Layers fileLayer and BackEdges knownBackEdges, which is what the
+// tests call the variables they give.
 type Check struct {
+	// Dir is the package's folder, and the folder the test runs in when empty.
+	Dir string
 	// Package is the package's name.
 	Package string
 	// Layers gives the layer of every non-test file, from 1 up. A file that is
@@ -38,11 +43,10 @@ type Check struct {
 	Unit string
 }
 
-// Run checks the package in the current directory, which is where its test
-// runs, and fails t with one line for each problem.
+// Run checks the package, and fails t with one line for each problem.
 func Run(t *testing.T, c Check) {
 	t.Helper()
-	problems, err := Problems(".", c)
+	problems, err := Problems(c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,15 +55,13 @@ func Run(t *testing.T, c Check) {
 	}
 }
 
-// Problems returns what is wrong with the layers of the package in dir, in a
-// fixed order: the files with no layer and the listed files that do not exist,
-// then the uses that point up, then the stale entries of BackEdges.
-func Problems(dir string, c Check) ([]string, error) {
-	if c.Unit == "" {
-		c.Unit = "layer"
-	}
+// Problems returns what is wrong with the layers of the package, in a fixed
+// order: the files with no layer and the listed files that do not exist, then
+// the uses that point up, then the stale entries of BackEdges.
+func Problems(c Check) ([]string, error) {
+	c.Unit = cmp.Or(c.Unit, "layer")
 	fset := token.NewFileSet()
-	files, names, err := parseFiles(fset, dir)
+	files, names, err := parseFiles(fset, c.Dir)
 	if err != nil {
 		return nil, err
 	}

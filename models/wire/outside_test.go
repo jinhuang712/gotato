@@ -19,9 +19,8 @@ import (
 
 // This file is written as a team outside Gotato writes a wire API: in a
 // package of its own, with the exported names of models and wire alone. It
-// imports nothing under models/internal and no test helper of the package
-// wire, so it stops compiling when a wire API needs a name that is not
-// exported.
+// imports no test helper of the package wire, so it stops compiling when a wire
+// API needs a name that is not exported.
 
 // wordsWire is a wire API no provider speaks. A request is a JSON object of
 // the model's name and the last user text, with the key in the header

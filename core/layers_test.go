@@ -1,6 +1,7 @@
 package core
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/layercheck"
@@ -98,4 +99,32 @@ var knownBackEdges = map[string]string{}
 func TestFileLayers(t *testing.T) {
 	t.Parallel()
 	layercheck.Run(t, layercheck.Check{Package: "core", Layers: fileLayer, BackEdges: knownBackEdges})
+}
+
+// modelsFileLayer gives the layer of every non-test file of the package models,
+// by the same rule and the same words. It stands here because the module models
+// imports nothing of this repository, and the check is part of it.
+var modelsFileLayer = map[string]int{
+	// values
+	"doc.go":         layerValues,
+	"callthrough.go": layerValues,
+	"clone.go":       layerValues,
+	"errors.go":      layerValues,
+	"model.go":       layerValues,
+	"retry.go":       layerValues,
+	"tool.go":        layerValues,
+	"types.go":       layerValues,
+	"window.go":      layerValues,
+	// the Extensions
+	"extensions.go": layerExtensions,
+	// mechanism: a Tool from a Go function, and the reading of a reply
+	"reply.go":      layerMechanism,
+	"toolfunc.go":   layerMechanism,
+	"toolschema.go": layerMechanism,
+}
+
+// TestFileLayersOfModels enforces the layers of modelsFileLayer.
+func TestFileLayersOfModels(t *testing.T) {
+	t.Parallel()
+	layercheck.Run(t, layercheck.Check{Dir: filepath.Join(moduleRoot(t), "models"), Package: "models", Layers: modelsFileLayer})
 }

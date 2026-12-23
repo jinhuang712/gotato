@@ -29,11 +29,11 @@ func twoFiles(t *testing.T, more string) string {
 // that uses a lower one is not.
 func TestAUseOfAHigherLayerIsAProblem(t *testing.T) {
 	layers := map[string]int{"low.go": 1, "high.go": 2}
-	got, err := Problems(twoFiles(t, ""), Check{Package: "p", Layers: layers})
+	got, err := Problems(Check{Dir: twoFiles(t, ""), Package: "p", Layers: layers})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("problems = %v, err = %v; want none", got, err)
 	}
-	got, err = Problems(twoFiles(t, usesHigh), Check{Package: "p", Layers: layers})
+	got, err = Problems(Check{Dir: twoFiles(t, usesHigh), Package: "p", Layers: layers})
 	want := []string{"low.go -> high.go points up (a file may use only its own layer or a lower one); move the declaration down or its user up"}
 	if err != nil || !slices.Equal(got, want) {
 		t.Fatalf("problems = %v, err = %v; want %v", got, err, want)
@@ -45,7 +45,8 @@ func TestAUseOfAHigherLayerIsAProblem(t *testing.T) {
 // for a layer in the messages. A file with no layer stands below every layer,
 // so what it uses points up until it is listed.
 func TestTheListsAreHeldToTheFiles(t *testing.T) {
-	got, err := Problems(twoFiles(t, ""), Check{
+	got, err := Problems(Check{
+		Dir:       twoFiles(t, ""),
 		Package:   "p",
 		Layers:    map[string]int{"low.go": 1, "gone.go": 1},
 		BackEdges: map[string]string{"low.go -> high.go": "was needed once"},
@@ -64,7 +65,8 @@ func TestTheListsAreHeldToTheFiles(t *testing.T) {
 
 // A known upward use is no problem while it exists.
 func TestAKnownUpwardUseIsNoProblem(t *testing.T) {
-	got, err := Problems(twoFiles(t, usesHigh), Check{
+	got, err := Problems(Check{
+		Dir:       twoFiles(t, usesHigh),
 		Package:   "p",
 		Layers:    map[string]int{"low.go": 1, "high.go": 2},
 		BackEdges: map[string]string{"low.go -> high.go": "a reason"},
