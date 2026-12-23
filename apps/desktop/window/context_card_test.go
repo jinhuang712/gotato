@@ -31,7 +31,7 @@ func newCardRig(t *testing.T) *cardRig {
 		return models
 	})
 	a.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	r := &cardRig{t, a, ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)}
 	settle(r.tt)
 	return r
@@ -131,10 +131,10 @@ func TestContextCardMenu(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
-	r.app.overviewShown.Set(false)
+	r.app.room.overviewShown.Set(false)
 	settle(r.tt)
 	r.pick("Move to the sidebar")
-	if !r.app.overviewShown.Peek() {
+	if !r.app.room.overviewShown.Peek() {
 		t.Error("the card went to a sidebar that does not show")
 	}
 }
@@ -238,7 +238,7 @@ func TestSnapshotContextCards(t *testing.T) {
 	for _, place := range cardPlaces {
 		for _, size := range cardSizes[place] {
 			a, _ := pricedApp(t)
-			a.overviewShown.Set(true)
+			a.room.overviewShown.Set(true)
 			a.cards.setCard(CardPref{Name: cardContext, Place: place, Size: size})
 			snap(t, "card-"+place+"-"+size, snapWidth+overviewWidth, snapHeight, a.View)
 			snapEach(t, "card-"+place+"-"+size+"-hover", image.Pt(snapWidth+overviewWidth, snapHeight), a.View, func(tt *ui.Tester) {

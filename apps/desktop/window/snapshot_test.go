@@ -180,7 +180,7 @@ func TestSnapshotRunning(t *testing.T) {
 
 func TestSnapshotOverview(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	snap(t, "overview", snapWidth+overviewWidth, snapHeight, a.View)
 }
 

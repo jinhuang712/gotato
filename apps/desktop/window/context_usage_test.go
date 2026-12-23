@@ -16,7 +16,7 @@ import (
 func TestCostOnlyWithRates(t *testing.T) {
 	r := newRig(t)
 	cv := r.openPriced()
-	r.app.overviewShown.Set(true)
+	r.app.room.overviewShown.Set(true)
 	r.app.openInspection(inspectionTarget{card: usageTarget})
 	r.tt.Frame()
 	if r.shows("$") || r.shows("Cost") {

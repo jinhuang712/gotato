@@ -122,16 +122,16 @@ func (a *App) composerPanelOpen() bool {
 // narrow for it, the choice lasts until the window has room again.
 func (a *App) ToggleSidebar() {
 	if ui.Untrack(a.room.narrow) {
-		a.sideNarrow.Set(!a.sideNarrow.Peek())
+		a.room.sideNarrow.Set(!a.room.sideNarrow.Peek())
 		return
 	}
-	a.sidebarHidden.Set(!a.sidebarHidden.Peek())
+	a.room.sidebarHidden.Set(!a.room.sidebarHidden.Peek())
 }
 
 // ToggleOverview shows or hides the Overview pane.
 func (a *App) ToggleOverview() {
 	if ui.Untrack(a.room.overviewSeen) {
-		a.overviewShown.Set(false)
+		a.room.overviewShown.Set(false)
 		return
 	}
 	a.room.openOverview()

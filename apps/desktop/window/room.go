@@ -58,12 +58,23 @@ const (
 type roomView struct {
 	// a is the App the room belongs to.
 	a *App
+	// sidebarHidden and overviewShown say which side panes the person
+	// chose to show, and sideNarrow whether they asked for the sidebar
+	// while the window is too narrow for it (narrow).
+	sidebarHidden *ui.Signal[bool]
+	overviewShown *ui.Signal[bool]
+	sideNarrow    *ui.Signal[bool]
 	// size is the size of the window's content, which a zoom makes smaller. It
 	// is nil until followRoom reads it.
 	size ui.Reader[ui.Size]
+	// squeezed are the cards over the composer that stand as one line for want
+	// of room. It is nil until followRoom reads the room.
+	squeezed *ui.Memo[[]string]
 }
 
-func newRoomView(a *App) roomView { return roomView{a: a} }
+func newRoomView(a *App) roomView {
+	return roomView{a: a, sidebarHidden: ui.NewSignal(false), overviewShown: ui.NewSignal(false), sideNarrow: ui.NewSignal(false)}
+}
 
 // MinSize is the smallest size of the window at the zoom the person chose,
 // which leaves room for Stop beside the Overview.
@@ -90,10 +101,10 @@ func (r *roomView) followRoom() {
 	r.a.keys["zoom_out"].bind(r.a.ZoomOut)
 	r.a.keys["actual_size"].bind(r.a.ActualSize)
 	r.size = c.Size()
-	r.a.squeezed = ui.NewMemoFunc(r.squeezedCards, slices.Equal[[]string])
+	r.squeezed = ui.NewMemoFunc(r.squeezedCards, slices.Equal[[]string])
 	ui.Watch(r.narrow, func(narrow, _ bool) {
 		if !narrow {
-			r.a.sideNarrow.Set(false)
+			r.sideNarrow.Set(false)
 		}
 	})
 }
@@ -129,7 +140,7 @@ func (r *roomView) narrow() bool {
 		return false
 	}
 	need := float32(sidebarWidth + 1 + roomConversation)
-	if r.a.overviewShown.Get() && r.a.pane() == paneBody {
+	if r.overviewShown.Get() && r.a.pane() == paneBody {
 		need += overviewWidth + 1
 	}
 	w := r.size.Get().Width
@@ -151,9 +162,9 @@ func (r *roomView) low() bool {
 // for it there.
 func (r *roomView) sideShown() bool {
 	if r.narrow() {
-		return r.a.sideNarrow.Get()
+		return r.sideNarrow.Get()
 	}
-	return !r.a.sidebarHidden.Get()
+	return !r.sidebarHidden.Get()
 }
 
 // crowded reports whether the window has too little room for both side panes
@@ -170,25 +181,25 @@ func (r *roomView) crowded() bool {
 // place to the sidebar they asked for since. It comes back as the sidebar
 // goes.
 func (r *roomView) overviewYields() bool {
-	return r.a.overviewShown.Get() && r.a.sideNarrow.Get() && r.crowded()
+	return r.overviewShown.Get() && r.sideNarrow.Get() && r.crowded()
 }
 
 // overviewSeen reports whether the Overview stands beside the conversation.
-func (r *roomView) overviewSeen() bool { return r.a.overviewShown.Get() && !r.overviewYields() }
+func (r *roomView) overviewSeen() bool { return r.overviewShown.Get() && !r.overviewYields() }
 
 // openOverview shows the Overview, in the sidebar's place when there is no
 // room for both.
 func (r *roomView) openOverview() {
 	if ui.Untrack(r.crowded) {
-		r.a.sideNarrow.Set(false)
+		r.sideNarrow.Set(false)
 	}
-	r.a.overviewShown.Set(true)
+	r.overviewShown.Set(true)
 }
 
 // Keep the source card in view on return from inspection, including MCP Settings.
 func (r *roomView) overviewMounted() bool {
 	pane := r.a.pane()
-	return r.a.overviewShown.Get() && (pane == paneBody || pane == paneContext || pane == paneSettings && r.a.settingsPage.Get() == pageMCP)
+	return r.overviewShown.Get() && (pane == paneBody || pane == paneContext || pane == paneSettings && r.a.settingsPage.Get() == pageMCP)
 }
 
 // folded reports whether a card stands at its small size, whatever size the
@@ -205,7 +216,7 @@ func (r *roomView) smallOnly(c CardPref) bool {
 }
 
 func (r *roomView) isSqueezed(name string) bool {
-	return r.a.squeezed != nil && slices.Contains(r.a.squeezed.Get(), name)
+	return r.squeezed != nil && slices.Contains(r.squeezed.Get(), name)
 }
 
 // squeezedCards are the large cards over the composer that stand as one line

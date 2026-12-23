@@ -44,7 +44,7 @@ func TestOverviewReturnsFromMCPServers(t *testing.T) {
 	r.daemon.mcp.list = mcpPictured()
 	r.daemon.mcp.mu.Unlock()
 	r.openPriced()
-	r.app.overviewShown.Set(true)
+	r.app.room.overviewShown.Set(true)
 	r.untilShows("MCP servers card")
 	const height = 335
 	r.tt.Resize(snapWidth+overviewWidth, height)

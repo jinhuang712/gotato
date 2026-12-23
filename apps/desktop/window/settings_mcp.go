@@ -42,7 +42,7 @@ func (v *mcpView) mcpVisible() bool {
 	if a.settingsShown.Peek() {
 		return a.settingsPage.Peek() == pageMCP
 	}
-	return a.overviewShown.Peek() || a.prefs.Peek().card(cardMCP).Place == placeComposer
+	return a.room.overviewShown.Peek() || a.prefs.Peek().card(cardMCP).Place == placeComposer
 }
 
 // reloadMCP reads the shared pool without starting any servers.

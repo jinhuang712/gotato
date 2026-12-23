@@ -120,16 +120,16 @@ func TestAnIdleWindowDrawsNothing(t *testing.T) {
 // one that opens sets it.
 func TestTheCountdownRunsOnlyWhileTheCardIsInView(t *testing.T) {
 	c := newQuiet(t)
-	c.app.overviewShown.Set(false)
+	c.app.room.overviewShown.Set(false)
 	settle(c.tt)
 	hidden := c.tt.Timers()
-	c.app.overviewShown.Set(true)
+	c.app.room.overviewShown.Set(true)
 	settle(c.tt)
 	if c.tt.Timers() != hidden+1 {
 		t.Errorf("the card in view sets %d timers over %d", c.tt.Timers(), hidden)
 	}
 	c.putCard(cardCache, placeComposer, cardSmall)
-	c.app.overviewShown.Set(false)
+	c.app.room.overviewShown.Set(false)
 	settle(c.tt)
 	if c.tt.Timers() != hidden+1 {
 		t.Errorf("the card over the composer sets %d timers over %d", c.tt.Timers(), hidden)

@@ -87,7 +87,7 @@ func TestDragACardByItsList(t *testing.T) {
 	k.tt.Resize(snapWidth+overviewWidth, snapHeight)
 	k.asks("A long task")
 	k.reports(stepsShown+2, 1)
-	k.app.overviewShown.Set(true)
+	k.app.room.overviewShown.Set(true)
 	k.rest()
 	r := &cardRig{t, k.app, k.tt}
 	from := r.at("Progress card", cardPadX, cardHead+2*stepRow)
@@ -173,15 +173,15 @@ func TestADragOpensTheSidebar(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			r := newCardRig(t)
 			r.putBoth(placeComposer, cardLarge)
-			r.app.overviewShown.Set(false)
+			r.app.room.overviewShown.Set(false)
 			settle(r.tt)
 			r.hold("Context card", edge)
-			if !r.app.overviewShown.Peek() {
+			if !r.app.room.overviewShown.Peek() {
 				t.Fatal("the sidebar did not open")
 			}
 			c.end(r)
 			settle(r.tt)
-			if got := r.app.overviewShown.Peek(); got != c.shown {
+			if got := r.app.room.overviewShown.Peek(); got != c.shown {
 				t.Errorf("the sidebar shows: %v, want %v", got, c.shown)
 			}
 			if got := r.app.prefs.Peek().card(cardContext).Place == placeSidebar; got != c.shown {

@@ -101,12 +101,6 @@ type App struct {
 	// another failed.
 	startFailed *ui.Signal[bool]
 
-	// sidebarHidden and overviewShown say which side panes the person
-	// chose to show, and sideNarrow whether they asked for the sidebar
-	// while the window is too narrow for it (roomView.narrow).
-	sidebarHidden *ui.Signal[bool]
-	overviewShown *ui.Signal[bool]
-	sideNarrow    *ui.Signal[bool]
 	// room is the room the window's content has, and what shows in it.
 	room roomView
 
@@ -156,9 +150,6 @@ type App struct {
 	keys  map[string]binding
 	// inspection holds the expanded card and any selected timeline entry.
 	inspection *ui.Signal[inspectionTarget]
-	// squeezed are the cards over the composer that stand as one line for want
-	// of room.
-	squeezed *ui.Memo[[]string]
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState
@@ -216,31 +207,28 @@ func New(cfg Config) *App {
 	prefs := loadPrefs(cfg.PrefsPath)
 	ctx, stop := context.WithCancel(context.Background())
 	a := &App{
-		cfg:           cfg,
-		look:          colors,
-		ctx:           ctx,
-		stop:          stop,
-		convs:         map[string]*conversation{},
-		followed:      ui.NewSignal(0),
-		loaded:        ui.NewSignal(false),
-		problem:       ui.NewSignal(cfg.Problem),
-		unsent:        ui.NewSignalFunc[[]unsent](nil, nil),
-		sessions:      ui.NewSignalFunc([]contract.SessionInfo(nil), nil),
-		selected:      ui.NewSignal(""),
-		catalog:       ui.NewSignalFunc(contract.Catalog{}, nil),
-		status:        ui.NewSignalFunc(contract.Status{}, nil),
-		link:          ui.NewSignal(linkUp),
-		startFailed:   ui.NewSignal(false),
-		tasks:         ui.NewSignalFunc([]contract.TaskInfo(nil), nil),
-		sidebarHidden: ui.NewSignal(false),
-		overviewShown: ui.NewSignal(false),
-		sideNarrow:    ui.NewSignal(false),
-		started:       ui.NewSignal(0),
-		draft:         ui.NewSignal(""),
-		workspace:     ui.NewSignal(cfg.Workspace),
-		back:          ui.NewSignal(goingBack{}),
-		prefs:         ui.NewSignalFunc(prefs, nil),
-		keys:          prefs.activeKeys(),
+		cfg:         cfg,
+		look:        colors,
+		ctx:         ctx,
+		stop:        stop,
+		convs:       map[string]*conversation{},
+		followed:    ui.NewSignal(0),
+		loaded:      ui.NewSignal(false),
+		problem:     ui.NewSignal(cfg.Problem),
+		unsent:      ui.NewSignalFunc[[]unsent](nil, nil),
+		sessions:    ui.NewSignalFunc([]contract.SessionInfo(nil), nil),
+		selected:    ui.NewSignal(""),
+		catalog:     ui.NewSignalFunc(contract.Catalog{}, nil),
+		status:      ui.NewSignalFunc(contract.Status{}, nil),
+		link:        ui.NewSignal(linkUp),
+		startFailed: ui.NewSignal(false),
+		tasks:       ui.NewSignalFunc([]contract.TaskInfo(nil), nil),
+		started:     ui.NewSignal(0),
+		draft:       ui.NewSignal(""),
+		workspace:   ui.NewSignal(cfg.Workspace),
+		back:        ui.NewSignal(goingBack{}),
+		prefs:       ui.NewSignalFunc(prefs, nil),
+		keys:        prefs.activeKeys(),
 	}
 	a.initViews()
 	return a

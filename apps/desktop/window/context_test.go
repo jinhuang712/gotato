@@ -127,7 +127,7 @@ func TestStopStopsATask(t *testing.T) {
 	r.app.reloadTasks()
 	r.until("the tasks load", func() bool { return len(r.app.tasks.Peek()) == 1 })
 	r.openPriced()
-	r.app.overviewShown.Set(true)
+	r.app.room.overviewShown.Set(true)
 	r.tt.Frame()
 	if err := r.tt.Click("Stop"); err != nil {
 		t.Fatalf("%v: %q", err, r.tt.Texts())
@@ -145,7 +145,7 @@ func TestStopStopsATask(t *testing.T) {
 func TestChangedFileMenu(t *testing.T) {
 	r := newRig(t)
 	r.openPriced()
-	r.app.overviewShown.Set(true)
+	r.app.room.overviewShown.Set(true)
 	r.tt.Frame()
 	if err := r.tt.RightClick("chat.go, changed"); err != nil {
 		t.Fatalf("%v: %q", err, r.tt.Texts())
@@ -216,6 +216,6 @@ func TestSnapshotContextView(t *testing.T) {
 
 func TestSnapshotFullOverview(t *testing.T) {
 	a, _ := pricedApp(t)
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	snap(t, "overview-full", snapWidth+overviewWidth, snapHeight, a.View)
 }

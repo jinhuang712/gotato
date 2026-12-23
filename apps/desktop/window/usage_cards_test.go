@@ -33,7 +33,7 @@ func usageRig(t *testing.T) *cardRig {
 func rigOf(t *testing.T, a *App) *cardRig {
 	t.Helper()
 	a.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	r := &cardRig{t, a, ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)}
 	settle(r.tt)
 	return r
@@ -88,7 +88,7 @@ func TestAnOlderLayoutGetsTheNewCards(t *testing.T) {
 	if got := a.prefs.Peek().layout(); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the layout is %+v, want %+v", got, want)
 	}
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	r := &cardRig{t, a, ui.NewTester(a.View, snapWidth+overviewWidth, snapHeight)}
 	settle(r.tt)
 	for _, label := range usageLabels {

@@ -197,7 +197,7 @@ func (l *lifting) keepCards(name string) {
 // for the card closes if the card did not stay there.
 func (l *lifting) cardDown() {
 	if l.opened && l.a.prefs.Peek().card(l.name.Peek()).Place != placeSidebar {
-		l.a.overviewShown.Set(false)
+		l.a.room.overviewShown.Set(false)
 	}
 	l.landing.Set(false)
 	l.name.Set("")

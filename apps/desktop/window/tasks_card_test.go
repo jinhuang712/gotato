@@ -231,7 +231,7 @@ func TestStopOnATask(t *testing.T) {
 	r.app.reloadTasks()
 	r.until("the tasks load", func() bool { return len(r.app.tasks.Peek()) == 1 })
 	r.openPriced()
-	r.app.overviewShown.Set(true)
+	r.app.room.overviewShown.Set(true)
 	r.app.cards.setCard(CardPref{Name: cardTasks, Place: placeSidebar, Size: cardLarge})
 	settle(r.tt)
 	row, ok := r.tt.Find("sleep 60, running")

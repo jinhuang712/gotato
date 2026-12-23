@@ -51,7 +51,7 @@ func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 		a.spaces.edit.name.Set("Taxes 2026")
 		a.search.shown.Set(true)
 		a.search.text.Set("chat.go")
-		a.overviewShown.Set(true)
+		a.room.overviewShown.Set(true)
 		a.find.open.Set(true)
 		a.picker.modelOpen.Set(true)
 		a.selected.Set("s1")
@@ -70,7 +70,7 @@ func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 		if a.settingsPage.Peek() != pageKeymap || a.spaces.edit.name.Peek() != "Taxes 2026" || a.search.text.Peek() != "chat.go" {
 			t.Errorf("keeping %v changed what a pane holds", keep)
 		}
-		if !a.overviewShown.Peek() || !a.find.open.Peek() || !a.picker.modelOpen.Peek() || a.selected.Peek() != "s1" || a.draft.Peek() != "a draft" {
+		if !a.room.overviewShown.Peek() || !a.find.open.Peek() || !a.picker.modelOpen.Peek() || a.selected.Peek() != "s1" || a.draft.Peek() != "a draft" {
 			t.Errorf("keeping %v changed what is no pane", keep)
 		}
 	}

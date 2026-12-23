@@ -138,7 +138,7 @@ func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
 	for _, height := range []float32{roomLow, 700, 780, 900} {
 		r.tt.Resize(snapWidth, height)
 		inView("in a window that is this high", height)
-		if gone := r.app.squeezed.Peek(); len(gone) == 0 || slices.Contains(gone, p.Cards[0].Name) && height > 700 {
+		if gone := r.app.room.squeezed.Peek(); len(gone) == 0 || slices.Contains(gone, p.Cards[0].Name) && height > 700 {
 			t.Errorf("at %v the cards that give way are %q", height, gone)
 		}
 	}
@@ -158,7 +158,7 @@ func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
 	}
 	r.tt.Resize(snapWidth, 2400)
 	settle(r.tt)
-	if gone := r.app.squeezed.Peek(); len(gone) != 0 {
+	if gone := r.app.room.squeezed.Peek(); len(gone) != 0 {
 		t.Errorf("in a high window %q still give way", gone)
 	}
 }

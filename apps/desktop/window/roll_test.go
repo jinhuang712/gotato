@@ -38,7 +38,7 @@ func newBriefRun(t *testing.T, stop func(e core.Event) bool, opts ui.TesterOptio
 	}
 	a, cv := conversationOf(events, stop)
 	setDetail(a, detailBrief)
-	a.sidebarHidden.Set(true)
+	a.room.sidebarHidden.Set(true)
 	tt := ui.NewTesterWith(a.View, snapWidth, sheetHeight, opts)
 	tt.SetScale(snapScale)
 	settle(tt)

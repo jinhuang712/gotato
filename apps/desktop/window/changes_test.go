@@ -91,7 +91,7 @@ func changedApp(t *testing.T) *App {
 	}
 	a.convs["s1"] = cv
 	a.selected.Set("s1")
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	return a
 }
 

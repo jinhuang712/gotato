@@ -81,7 +81,7 @@ func filesRig(t *testing.T, files ...timeline.FileChange) (*cardRig, *talk) {
 	for _, name := range []string{cardContext, cardProgress} {
 		k.app.cards.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
-	k.app.overviewShown.Set(true)
+	k.app.room.overviewShown.Set(true)
 	k.asks("Sort the invoices")
 	k.changes(files...)
 	return &cardRig{t, k.app, k.tt}, k

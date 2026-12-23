@@ -127,7 +127,7 @@ func TestSnapshotProgressCards(t *testing.T) {
 	for _, place := range cardPlaces {
 		for _, size := range cardSizes[place] {
 			a, _ := pricedApp(t)
-			a.overviewShown.Set(true)
+			a.room.overviewShown.Set(true)
 			for _, name := range cardNames {
 				a.cards.setCard(CardPref{Name: name, Place: place, Size: size})
 			}

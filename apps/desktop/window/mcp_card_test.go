@@ -22,7 +22,7 @@ func TestMCPCardIcons(t *testing.T) {
 // neither offers a retry or touches a connection.
 func TestMCPOverviewLeadsToSettingsWithoutRetry(t *testing.T) {
 	r := newRig(t)
-	r.app.overviewShown.Set(true)
+	r.app.room.overviewShown.Set(true)
 	r.running()
 	if r.shows("MCP servers") {
 		t.Fatal("empty Overview shows MCP")
@@ -154,6 +154,6 @@ func TestMCPCompactCardsCountFailures(t *testing.T) {
 func TestSnapshotMCPOverview(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
 	a.mcp.list.Set(mcpPictured())
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	snap(t, "settings-mcp-overview", snapWidth+overviewWidth, snapHeight, a.View)
 }

@@ -35,7 +35,7 @@ func TestTheWorkSitsUnderWorkingAndFoldsToWorked(t *testing.T) {
 		a, _ := conversationOf(sampleEventsOf(t, recapScripts(t), longReadTools()), lastToolResult)
 		setDetail(a, detail)
 		// The sidebar says Working too, of the conversation that runs.
-		a.sidebarHidden.Set(true)
+		a.room.sidebarHidden.Set(true)
 		tt := ui.NewTester(a.View, snapWidth, sheetHeight)
 		settle(tt)
 		working, live := tt.Find("Working")

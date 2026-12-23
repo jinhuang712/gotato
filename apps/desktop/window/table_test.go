@@ -57,7 +57,7 @@ func replyConversation(t *testing.T, text string) *App {
 func TestSnapshotWideTable(t *testing.T) {
 	for name, text := range map[string]string{"wide-table": wideTable, "many-columns": manyColumns} {
 		a := replyConversation(t, text)
-		a.overviewShown.Set(true)
+		a.room.overviewShown.Set(true)
 		snap(t, name, narrowWidth, snapHeight, a.View)
 	}
 }
@@ -84,7 +84,7 @@ func TestATableFitsTheColumn(t *testing.T) {
 		fits       bool
 	}{{wideTable, wideCell, true}, {manyColumns, "tau upsilon", false}} {
 		a := replyConversation(t, c.text)
-		a.overviewShown.Set(true)
+		a.room.overviewShown.Set(true)
 		tt := ui.NewTesterWith(a.View, narrowWidth, snapHeight, ui.TesterOptions{})
 		tt.Advance(snapSettle)
 		// The person's message ends at the column's right edge. Text cut

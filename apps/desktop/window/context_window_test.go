@@ -70,7 +70,7 @@ func inspectionSample(t *testing.T) *App {
 		return ms
 	})
 	a.sizes.now.Set(contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: a.picker.model(), Tokens: 96000}}})
-	a.overviewShown.Set(true)
+	a.room.overviewShown.Set(true)
 	a.ToggleContext()
 	return a
 }
