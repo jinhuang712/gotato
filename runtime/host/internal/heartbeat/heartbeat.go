@@ -30,14 +30,6 @@ const beatsPerTTL = 3
 // alive: another Instance may hold its Sessions by now.
 var ErrLapsed = lostRow("service: this instance's liveness row may have expired")
 
-// ErrLapsedNotRun is ErrLapsed as open and create return it: the guard refused
-// the Claim, the first write, so nothing was written and nothing ran.
-var ErrLapsedNotRun = func() *models.RuntimeError {
-	e := lostRow(ErrLapsed.Message)
-	e.NotRun = true
-	return e
-}()
-
 // ErrClosed refuses a write once Close has removed this Instance's row. It is
 // a conflict, as ErrLapsed is.
 var ErrClosed = lostRow("service: the runner is closed")
@@ -54,18 +46,8 @@ func lostRow(message string) *models.RuntimeError {
 // Lapsed reports whether err is ErrLapsed itself. errors.Is cannot tell it
 // from ErrClosed or a store's conflict, which all match store.ErrConflict.
 func Lapsed(err error) bool {
-	var runtimeErr *models.RuntimeError
-	return errors.As(err, &runtimeErr) && (runtimeErr == ErrLapsed || runtimeErr == ErrLapsedNotRun)
-}
-
-// NotRunIfLapsed marks a refusal of the Claim by the guard as not run: it is
-// the first write, so nothing was written. Any other error is returned as it
-// is.
-func NotRunIfLapsed(err error) error {
-	if Lapsed(err) {
-		return ErrLapsedNotRun
-	}
-	return err
+	typed, ok := errors.AsType[*models.RuntimeError](err)
+	return ok && typed == ErrLapsed
 }
 
 // Config says what a Row writes and what it tells its Instance.

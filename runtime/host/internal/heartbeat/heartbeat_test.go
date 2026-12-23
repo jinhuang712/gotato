@@ -189,18 +189,12 @@ func TestCloseRemovesTheRowAndRefusesLaterWrites(t *testing.T) {
 	}
 }
 
-func TestLapsedAndNotRunIfLapsedTellTheGuardFromOtherConflicts(t *testing.T) {
-	if !Lapsed(ErrLapsed) || !Lapsed(ErrLapsedNotRun) {
+func TestLapsedTellsTheGuardFromOtherConflicts(t *testing.T) {
+	if !Lapsed(ErrLapsed) {
 		t.Fatal("Lapsed missed the guard's own refusal")
 	}
 	if Lapsed(ErrClosed) || Lapsed(store.ErrConflict) || Lapsed(nil) {
 		t.Fatal("Lapsed matched a refusal that is not the guard's")
-	}
-	if got := NotRunIfLapsed(ErrLapsed); got != ErrLapsedNotRun || !ErrLapsedNotRun.NotRun {
-		t.Fatalf("NotRunIfLapsed = %v", got)
-	}
-	if got := NotRunIfLapsed(ErrClosed); got != ErrClosed {
-		t.Fatalf("NotRunIfLapsed changed another error: %v", got)
 	}
 	if !errors.Is(ErrLapsed, store.ErrConflict) {
 		t.Fatal("ErrLapsed does not match store.ErrConflict, so a lost-race check would miss it")

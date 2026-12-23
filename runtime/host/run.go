@@ -30,8 +30,6 @@ type RunRequest struct {
 	// TaskSpec is a TaskSpec the request carries, run as Task is. It excludes
 	// Task. It must only narrow its AgentProfile (profile.TaskSpec.Narrow).
 	TaskSpec *profile.TaskSpec
-	// task is the TaskSpec the Run found, from Task or TaskSpec.
-	task *taskRun
 	// Prompt is the user input. It is required unless Continue is set.
 	Prompt string
 	// Continue resumes the loop of a Session without a new Message. It takes
@@ -106,7 +104,7 @@ type RunResponse struct {
 // The zero response, with an empty SessionID, therefore means the request did
 // not run; a non-empty SessionID means a Run started and settled.
 func (r *Runner) Run(ctx context.Context, request RunRequest) (RunResponse, error) {
-	return r.run(ctx, request, nil)
+	return r.run(ctx, request, nil, r.bounds.Queue)
 }
 
 // StreamRun executes one Run and delivers every Event of its stream to sink as
@@ -133,7 +131,7 @@ func (r *Runner) StreamRun(ctx context.Context, request RunRequest, sink func(co
 func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admitted func(), sink func(core.Event) error) (RunResponse, error) {
 	if sink == nil {
 		if admitted == nil {
-			return r.run(ctx, request, nil)
+			return r.Run(ctx, request)
 		}
 		// The call still fires on admission: the Events go nowhere.
 		sink = func(core.Event) error { return nil }
@@ -141,7 +139,7 @@ func (r *Runner) StreamRunAdmitted(ctx context.Context, request RunRequest, admi
 	stream := &runStream{started: make(chan struct{})}
 	done := make(chan streamOutcome, 1)
 	go func() {
-		result, err := r.run(ctx, request, stream)
+		result, err := r.run(ctx, request, stream, r.bounds.Queue)
 		done <- streamOutcome{result, err}
 	}()
 	var out streamOutcome
@@ -172,31 +170,32 @@ type streamOutcome struct {
 	err    error
 }
 
-func (r *Runner) run(ctx context.Context, request RunRequest, stream *runStream) (RunResponse, error) {
-	return r.runWith(ctx, request, stream, false)
+// run executes a Run, on a busy Session as queue says.
+func (r *Runner) run(ctx context.Context, request RunRequest, stream *runStream, queue QueuePolicy) (RunResponse, error) {
+	out, err := r.admitAndServe(ctx, request, stream, queue)
+	if out.SessionID == "" {
+		// [CONTRACT] the zero response says that nothing ran, and so does its error, whichever layer refused the Run.
+		return out, asNotRun(err)
+	}
+	out.RequestID = request.RequestID
+	return out, err
 }
 
-// runWith is run; wait makes the Run wait for a busy Session, as a Run that
-// follows another does.
-func (r *Runner) runWith(ctx context.Context, request RunRequest, stream *runStream, wait bool) (RunResponse, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
+func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *runStream, queue QueuePolicy) (RunResponse, error) {
 	if err := validateRunRequest(request); err != nil {
 		return RunResponse{}, err
 	}
-	task, agent, err := r.resolveRunTask(ctx, request)
+	task, err := r.resolveTask(ctx, request.Task, request.TaskSpec, request.Agent)
 	if err != nil {
 		return RunResponse{}, err
 	}
-	request.task = task
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
-	handle := newRunHandle(request.SessionID, cancelRun, wait)
+	handle := newRunHandle(request.SessionID, cancelRun)
 	// The Run registers as it is admitted, in one step, so the limits count it
 	// at once and Drain and AbortSession reach it even while it is still
 	// loading its Session.
-	release, err := r.admitRun(ctx, handle, request, agent)
+	release, err := r.admitRun(ctx, handle, admissionOf(request, task))
 	if err != nil {
 		return RunResponse{}, err
 	}
@@ -207,10 +206,8 @@ func (r *Runner) runWith(ctx context.Context, request RunRequest, stream *runStr
 			release()
 		}
 	}()
-	out, err := r.serve(ctx, runCtx, r.newRun(request, stream, handle, nil))
-	if out.SessionID != "" {
-		out.RequestID = request.RequestID
-	}
+	st := &runState{r: r, request: request, task: task, stream: stream, handle: handle, queue: queue, sessionID: request.SessionID}
+	out, err := st.serve(ctx, runCtx)
 	if next := handle.takeNext(); len(next) > 0 {
 		// Messages the Run accepted after its last point of taking them run in
 		// a Run that follows it, on this Instance and under the same
@@ -226,10 +223,13 @@ func (r *Runner) runWith(ctx context.Context, request RunRequest, stream *runStr
 // break a contract, before the Run is admitted.
 func validateRunRequest(request RunRequest) error {
 	if !request.Continue && strings.TrimSpace(request.Prompt) == "" {
-		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: prompt is required"))
+		return models.ErrorOf(models.CodeInvalidArgument, "host: prompt is required")
 	}
 	if request.Continue && strings.TrimSpace(request.Prompt) != "" {
-		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: continue takes no prompt"))
+		return models.ErrorOf(models.CodeInvalidArgument, "host: continue takes no prompt")
+	}
+	if request.SessionID != "" && (request.Task != "" || request.TaskSpec != nil) {
+		return models.ErrorOf(models.CodeInvalidArgument, "host: a Run of a TaskSpec opens a new Session, so it takes no SessionID")
 	}
 	// [CONTRACT] a key under the Runner's prefix is refused, not dropped or overridden, before the Run is admitted or anything is written.
 	if err := refuseReserved(request.Metadata); err != nil {
@@ -240,33 +240,16 @@ func validateRunRequest(request RunRequest) error {
 	}
 	// [CONTRACT] a client's negative timeout is refused, not read as no bound.
 	if request.Timeout < 0 {
-		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: timeout must not be negative"))
+		return models.ErrorOf(models.CodeInvalidArgument, "host: timeout must not be negative")
 	}
 	return nil
 }
 
-// resolveRunTask finds the TaskSpec a request runs, if any, and the
-// AgentProfile the Run is for.
-func (r *Runner) resolveRunTask(ctx context.Context, request RunRequest) (*taskRun, string, error) {
-	if request.SessionID != "" && (request.Task != "" || request.TaskSpec != nil) {
-		return nil, "", notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a Run of a TaskSpec opens a new Session, so it takes no SessionID"))
-	}
-	task, err := r.resolveTask(ctx, request.Task, request.TaskSpec, request.Agent)
-	if err != nil {
-		return nil, "", err
-	}
-	// The AgentProfile the Run is for: the request's, or the TaskSpec's own.
-	agent := request.Agent
-	if task != nil {
-		agent = task.spec.Profile
-	}
-	return task, agent, nil
-}
-
 // admitRun admits the Run and reports it: run_rejected with why when it is
 // refused, run_requested when it is admitted.
-func (r *Runner) admitRun(ctx context.Context, handle *runHandle, request RunRequest, agent string) (func(), error) {
-	release, err := r.admit(ctx, handle, request, agent)
+func (r *Runner) admitRun(ctx context.Context, handle *runHandle, admission Admission) (func(), error) {
+	header := core.NewHeader(models.SessionID(admission.SessionID), "", 0)
+	release, err := r.admit(ctx, handle, admission)
 	if err != nil {
 		why := "at_capacity"
 		switch {
@@ -275,10 +258,10 @@ func (r *Runner) admitRun(ctx context.Context, handle *runHandle, request RunReq
 		case errors.Is(err, ErrOverloaded):
 			why = "activation_limit"
 		}
-		r.notice(RunRejected{Header: core.NewHeader(models.SessionID(request.SessionID), "", 0), Why: why}, agent)
+		r.notice(RunRejected{Header: header, Why: why}, admission.Agent)
 		return nil, err
 	}
-	r.notice(RunRequested{Header: core.NewHeader(models.SessionID(request.SessionID), "", 0), Agent: agent}, agent)
+	r.notice(RunRequested{Header: header, Agent: admission.Agent}, admission.Agent)
 	return release, nil
 }
 

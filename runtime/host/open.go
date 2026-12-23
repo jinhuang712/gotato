@@ -97,7 +97,7 @@ func (r *Runner) claimStored(ctx context.Context, sessionID string, watch watche
 	for {
 		c, err := r.claimOnce(ctx, sessionID, wait.waited, watch)
 		if !errors.Is(err, errHolderBusy) && (!errors.Is(err, store.ErrConflict) || lapsed(err)) {
-			return c, storeFailureOf(ctx, notRunIfLapsed(err))
+			return c, storeFailureOf(ctx, err)
 		}
 		if err := r.waitToOpen(ctx, sessionID, &wait); err != nil {
 			return nil, err

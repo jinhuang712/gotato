@@ -70,10 +70,6 @@ func (r *Runner) markDraining(ctx context.Context) error { return r.instance.Mar
 // lapsed reports whether err is the refusal of the Instance's own guard.
 func lapsed(err error) bool { return heartbeat.Lapsed(err) }
 
-// notRunIfLapsed marks a refusal of the Claim by the guard as not run: it is the
-// first write, so nothing was written. Any other error is returned as it is.
-func notRunIfLapsed(err error) error { return heartbeat.NotRunIfLapsed(err) }
-
 // Close removes this Runner's Liveness row, so other Instances take its
 // Sessions over at once instead of waiting for the row to expire, and the
 // store keeps nothing of this Instance. Call it after Drain. A closed Runner

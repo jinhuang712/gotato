@@ -103,9 +103,6 @@ type MessageResult struct {
 // alone and not stored. A writer that dies loses them, as it loses any
 // accepted message.
 func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResult, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if request.Kind == "" {
 		request.Kind = MessageKindSteer
 	}
@@ -130,7 +127,12 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 		// [CONTRACT] QueueOnly never starts a synchronous Run when the Session is idle.
 		return result, ErrNoRun
 	}
-	run, err := r.runWith(ctx, RunRequest{SessionID: request.SessionID, Prompt: request.Text, RequestID: request.RequestID}, nil, waited)
+	queue := r.bounds.Queue
+	if waited {
+		// The Run before it has ended, so a message that waited for that is not refused.
+		queue = QueuePolicyWait
+	}
+	run, err := r.run(ctx, RunRequest{SessionID: request.SessionID, Prompt: request.Text, RequestID: request.RequestID}, nil, queue)
 	// A Run that was refused before it ran (a missing Session, a drain, a full
 	// Instance) has no response to give: Run stays nil.
 	if err == nil || run.SessionID != "" {
@@ -146,9 +148,6 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 // as it is sent. For a Run on another live Instance it returns not_writer, as
 // Send does.
 func (r *Runner) Withdraw(ctx context.Context, sessionID, messageID string) (models.Message, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	handle, err := r.runHere(ctx, sessionID)
 	if err != nil {
 		return models.Message{}, err

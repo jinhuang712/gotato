@@ -6,12 +6,11 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
-	"github.com/jinhuang712/gotato/runtime/record"
-
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -24,11 +23,15 @@ import (
 type runState struct {
 	r       *Runner
 	request RunRequest
-	stream  *runStream
-	handle  *runHandle
+	// task is the TaskSpec a new Session is opened for, from the request.
+	task   *taskRun
+	stream *runStream
+	handle *runHandle
 	// follow is what a Run that follows another takes from it, nil once its
 	// live Session has it or it was reported dropped.
 	follow *followOn
+	// queue is what the Run does on a busy Session.
+	queue QueuePolicy
 
 	sessionID string
 	s         *record.Record
@@ -37,18 +40,13 @@ type runState struct {
 	held *claimed
 	// feed is the Feed of the Record, or the Run's own when it is not saved.
 	feed  *feedUse
-	track *tracker
+	track tracker
 	// spec is the AgentProfile the Run runs, set once it is known. A Run that
 	// builds a new Session knows it from the start.
 	spec *profile.AgentProfile
 
 	out    RunResponse
 	runErr error
-}
-
-// newRun is the state of one admitted Run of request, before it is served.
-func (r *Runner) newRun(request RunRequest, stream *runStream, handle *runHandle, follow *followOn) *runState {
-	return &runState{r: r, request: request, stream: stream, handle: handle, follow: follow, track: &tracker{}, sessionID: request.SessionID}
 }
 
 // writer is the Session's Writer, nil for a Run that is not saved.
@@ -60,7 +58,7 @@ func (st *runState) writer() *store.Writer {
 }
 
 // serve runs one admitted Run.
-func (r *Runner) serve(ctx, runCtx context.Context, st *runState) (RunResponse, error) {
+func (st *runState) serve(ctx, runCtx context.Context) (RunResponse, error) {
 	// The Run's stream ends with the Run: what is queued is still delivered.
 	defer st.stream.end()
 	defer st.leaveFeed()
@@ -71,24 +69,15 @@ func (r *Runner) serve(ctx, runCtx context.Context, st *runState) (RunResponse, 
 		// A newly created Session has a generated ID; retarget the handle so
 		// AbortSession can find it for the rest of the Run.
 		st.sessionID = st.s.ID()
-		r.retargetHandle(st.handle, st.sessionID)
+		st.r.retargetHandle(st.handle, st.sessionID)
 	}
-	err := r.sessionLock(runCtx, st.sessionID, st.queue(), func() error {
+	err := st.r.sessionLock(runCtx, st.sessionID, st.queue, func() error {
 		return st.serveLocked(ctx, runCtx)
 	})
 	if err != nil {
 		return st.endUnstarted(runCtx, err)
 	}
 	return st.out, st.runErr
-}
-
-// queue is the queue policy the Run takes the Session lock under.
-func (st *runState) queue() QueuePolicy {
-	// A Run that follows another waits for the Session whatever the busy policy.
-	if st.follow != nil || st.handle.wait {
-		return QueuePolicyWait
-	}
-	return st.r.bounds.Queue
 }
 
 // leaveFeed gives back the Feed of the Run, when it got that far.

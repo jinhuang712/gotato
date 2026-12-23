@@ -51,7 +51,8 @@ func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Qu
 			// the Run, and its Agent is the one the Record names.
 			request := RunRequest{SessionID: handle.sessionID, Prompt: models.TextOf(first.Message)}
 			// The result needs no caller: the following Run is seen in its Events and in the Record.
-			_, _ = r.serve(runCtx, runCtx, r.newRun(request, nil, handle, &followOn{first: first, rest: next[1:]}))
+			st := &runState{r: r, request: request, handle: handle, follow: &followOn{first: first, rest: next[1:]}, queue: QueuePolicyWait, sessionID: handle.sessionID}
+			_, _ = st.serve(runCtx, runCtx)
 			next = handle.takeNext()
 			if len(next) > 0 {
 				r.rearm(handle, cancel)

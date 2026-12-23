@@ -118,10 +118,8 @@ func profileError(err error) error {
 	if errors.Is(err, profile.ErrNotRegistered) {
 		return ErrUnknownAgent
 	}
-	if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
-		marked := *typed
-		marked.NotRun, marked.Cause = true, err
-		return &marked
+	if _, ok := errors.AsType[*models.RuntimeError](err); ok {
+		return asNotRun(err)
 	}
 	refused := models.ErrorOf(models.CodeStoreFailure, fmt.Sprintf("host: %v", err))
 	refused.NotRun, refused.Cause = true, err

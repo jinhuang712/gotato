@@ -21,7 +21,7 @@ func (st *runState) makeSession(ctx, runCtx context.Context) error {
 		return st.watch(ctx, st.feed.Feed)
 	}
 	r := st.r
-	fresh, spec, err := r.newSession(ctx, st.request.Agent, st.request.task, st.request.Metadata)
+	fresh, spec, err := r.newSession(ctx, st.request.Agent, st.task, st.request.Metadata)
 	if err != nil {
 		return err
 	}
@@ -47,8 +47,8 @@ func (st *runState) makeSession(ctx, runCtx context.Context) error {
 func (st *runState) makeUnsavedSession() {
 	st.s = record.New()
 	setAll(st.s, st.request.Metadata)
-	if st.request.task != nil {
-		st.s.Set(metaTask, st.request.task.snapshot)
+	if st.task != nil {
+		st.s.Set(metaTask, st.task.snapshot)
 	}
 	st.feed = ownFeed()
 }
@@ -123,12 +123,12 @@ func (st *runState) resolveAgent(ctx context.Context) error {
 func (st *runState) findAgent(ctx context.Context) (profile.AgentProfile, error) {
 	r, request := st.r, st.request
 	switch {
-	case request.task != nil:
-		return r.resolveNarrowed(ctx, request.task)
+	case st.task != nil:
+		return r.resolveNarrowed(ctx, st.task)
 	case request.Agent != "":
 		if _, task := st.s.Get(metaTask); task {
 			// [CONTRACT] a Session opened for a TaskSpec keeps its AgentProfile: the snapshot narrows that one alone.
-			return profile.AgentProfile{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a Session opened for a TaskSpec keeps its AgentProfile"))
+			return profile.AgentProfile{}, models.ErrorOf(models.CodeInvalidArgument, "host: a Session opened for a TaskSpec keeps its AgentProfile")
 		}
 		return r.agentNamed(ctx, request.Agent)
 	}

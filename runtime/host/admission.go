@@ -76,8 +76,7 @@ func (r refusal) Unwrap() error { return r.err }
 // still take it, unless a warm Session can be evicted to make room; then the
 // Admitter decides. It returns the func that ends the admission, to call
 // exactly once when the Run is over: the Admitter's release, then the count.
-func (r *Runner) admit(ctx context.Context, handle *runHandle, request RunRequest, agent string) (func(), error) {
-	admission := admissionOf(handle, request, agent)
+func (r *Runner) admit(ctx context.Context, handle *runHandle, admission Admission) (func(), error) {
 	decide := func(counts runs.Counts) (release func(), err error) {
 		defer func() {
 			// [CONTRACT] a panic in the Admitter refuses the Run; it does not take the Runner down with the table's lock held.
@@ -107,11 +106,12 @@ func (r *Runner) admit(ctx context.Context, handle *runHandle, request RunReques
 	}
 }
 
-// admissionOf is the Admission the Admitter is asked about for a Run.
-func admissionOf(handle *runHandle, request RunRequest, agent string) Admission {
-	admission := Admission{SessionID: handle.sessionID, Agent: agent}
-	if request.task != nil {
-		admission.Task = request.task.spec.Name
+// admissionOf is what the Admitter is asked about for a Run of request, on the
+// AgentProfile of its TaskSpec when it is of one.
+func admissionOf(request RunRequest, task *taskRun) Admission {
+	admission := Admission{SessionID: request.SessionID, Agent: request.Agent}
+	if task != nil {
+		admission.Agent, admission.Task = task.spec.Profile, task.spec.Name
 	}
 	return admission
 }
@@ -144,21 +144,15 @@ func (r *Runner) endAdmission(release func()) func() {
 	})
 }
 
-// refusedByAdmitter makes the Admitter's error the Run's: a Run it refuses
-// never started, so it is marked not run, and an error that is not typed is
+// refusedByAdmitter makes the Admitter's error the Run's: one that has no code is
 // answered as limit_exceeded. The Admitter's own error stays in the chain, for
 // errors.Is.
 func refusedByAdmitter(err error) error {
-	if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
-		if typed.NotRun {
-			return err
-		}
-		marked := *typed
-		marked.NotRun, marked.Cause = true, err
-		return &marked
+	if _, ok := errors.AsType[*models.RuntimeError](err); ok {
+		return err
 	}
 	refused := models.ErrorOf(models.CodeLimitExceeded, "host: "+err.Error())
-	refused.NotRun, refused.Cause = true, err
+	refused.Cause = err
 	return refused
 }
 

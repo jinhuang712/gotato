@@ -104,24 +104,45 @@ type notPersisted struct{ cause error }
 func (e notPersisted) Error() string   { return ErrNotPersisted.Error() + ": " + e.cause.Error() }
 func (e notPersisted) Unwrap() []error { return []error{e.cause, ErrNotPersisted} }
 
+// notRun is an error of a request of which nothing ran. It reads as the error it
+// is made of, and errors.As finds the marked copy first.
+type notRun struct {
+	error
+
+	marked *models.RuntimeError
+}
+
+func (e notRun) Unwrap() []error { return []error{e.marked, e.error} }
+
+// asNotRun marks err as the refusal of a request of which nothing ran, where the
+// place that returns it knows so and the one that made it could not. An error
+// with no code, such as that of the caller's own context, is returned as it is.
+func asNotRun(err error) error {
+	typed, ok := errors.AsType[*models.RuntimeError](err)
+	if !ok || typed.NotRun {
+		return err
+	}
+	marked := *typed
+	marked.NotRun = true
+	return notRun{err, &marked}
+}
+
 // storeFailureOf classifies an error of a store call that made no Run write:
-// a load, a create, a heartbeat, a delete. A store's raw error becomes
+// a load, a create, a claim, a heartbeat, a delete. A store's raw error becomes
 // store_failure, retryable, and marked not run, since nothing of a Run had
-// happened, so a caller can send the request elsewhere. A failure
-// that is typed already keeps its code (not_found and conflict are the
-// store's answers); a store_failure from a write that landed no Run step gets
-// the not-run mark. An error of the caller's own context is returned as it is.
+// happened, so a caller can send the request elsewhere; the refusal of the
+// Instance's own guard is marked too. Any other error that is typed already is
+// the store's answer, such as not_found and conflict, and is returned as it is,
+// and so is an error of the caller's own context.
 func storeFailureOf(ctx context.Context, err error) error {
 	if err == nil || ctx.Err() != nil {
 		return err
 	}
 	if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
-		if typed.Code != models.CodeStoreFailure || typed.NotRun {
-			return err
+		if typed.Code == models.CodeStoreFailure || lapsed(err) {
+			return asNotRun(err)
 		}
-		marked := *typed
-		marked.NotRun = true
-		return &marked
+		return err
 	}
 	failure := models.ErrorOf(models.CodeStoreFailure, "host: the store could not be reached")
 	failure.Operation, failure.Cause, failure.NotRun = "host.Store", err, true

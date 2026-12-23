@@ -35,9 +35,6 @@ func (l *latch) closeLocked() {
 type runHandle struct {
 	sessionID string
 	runStop
-	// wait makes the Run wait for a busy Session whatever the admission
-	// policy: a message that waited for the Run before it to end.
-	wait bool
 	// over is closed when the Run is unregistered, after it has released its
 	// Session.
 	over     chan struct{}
@@ -69,12 +66,11 @@ type runHandle struct {
 	nextPause heldKeys
 }
 
-func newRunHandle(sessionID string, cancel context.CancelFunc, wait bool) *runHandle {
+func newRunHandle(sessionID string, cancel context.CancelFunc) *runHandle {
 	h := &runHandle{
 		sessionID: sessionID,
 		ready:     newLatch(),
 		begun:     newLatch(),
-		wait:      wait,
 		over:      make(chan struct{}),
 	}
 	h.cancel = cancel

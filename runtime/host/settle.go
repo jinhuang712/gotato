@@ -24,9 +24,6 @@ const settleMaxAttempts = 5
 // address. A draining Runner refuses with ErrDraining, and a missing Session
 // returns a not-found error.
 func (r *Runner) Settle(ctx context.Context, sessionID string) (bool, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
@@ -130,7 +127,7 @@ func (r *Runner) trySettleOnce(ctx context.Context, sessionID string) (settled, 
 	case errors.Is(err, store.ErrConflict) && !lapsed(err):
 		return false, true, err
 	}
-	return false, false, storeFailureOf(ctx, notRunIfLapsed(err))
+	return false, false, storeFailureOf(ctx, err)
 }
 
 // dropOutdatedCopy drops the warm copy of a Session, under its lock, because

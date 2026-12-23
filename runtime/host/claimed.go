@@ -197,7 +197,7 @@ func (r *Runner) create(ctx context.Context, rec *record.Record, feed *feedUse, 
 		return nil, ErrSessionExists
 	}
 	if err := r.landed(rec, err); err != nil {
-		return nil, storeFailureOf(ctx, notRunIfLapsed(err))
+		return nil, storeFailureOf(ctx, err)
 	}
 	r.endOutdated(ctx, rec.ID(), rec.RecordEpoch())
 	return writer, nil
