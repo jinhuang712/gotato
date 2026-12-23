@@ -1,30 +1,24 @@
 package accounts
 
 import (
-	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
-// The modes of the files and the directory the writers make: the person's
+// configDirMode is the mode of the directory the writers make: the person's
 // only.
-const (
-	keyFileMode    = 0o600
-	modelsFileMode = 0o600
-	configDirMode  = 0o700
-)
+const configDirMode = 0o700
 
 // The keys of the models file the writers change.
 const (
@@ -37,11 +31,6 @@ const (
 
 // variableName is what a variable of the key file looks like.
 var variableName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
-
-// writing keeps one change of the person's files at a time.
-//
-// [CONCURRENCY] each writer reads a file, changes it and writes it whole; two at once would lose one change.
-var writing sync.Mutex
 
 // SetKey writes the line variable=value to the key file of dir: it replaces
 // the variable's line, or appends one, and keeps every other line as it is.
@@ -65,16 +54,16 @@ func editKeys(dir, variable, line string) error {
 	if !variableName.MatchString(variable) {
 		return fmt.Errorf("%w: %q is not a variable's name", ErrInvalid, variable)
 	}
-	writing.Lock()
-	defer writing.Unlock()
-	path := filepath.Join(dir, contract.KeyFile)
-	raw, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("provider: read %s: %w", path, err)
-	}
+	return settingsfile.Edit(filepath.Join(dir, contract.KeyFile), func(text []byte) ([]byte, error) {
+		return withLine(text, variable, line), nil
+	})
+}
+
+// withLine is the text of a key file with line in place of those of variable.
+func withLine(text []byte, variable, line string) []byte {
 	var out []string
 	placed := line == ""
-	for _, old := range lines(raw) {
+	for _, old := range lines(text) {
 		name, _, found := strings.Cut(strings.TrimSpace(old), "=")
 		if !found || strings.TrimSpace(name) != variable {
 			out = append(out, old)
@@ -87,11 +76,10 @@ func editKeys(dir, variable, line string) error {
 	if !placed {
 		out = append(out, line)
 	}
-	text := strings.Join(out, "\n")
-	if text != "" {
-		text += "\n"
+	if len(out) == 0 {
+		return nil
 	}
-	return writeWhole(path, []byte(text), keyFileMode)
+	return []byte(strings.Join(out, "\n") + "\n")
 }
 
 // lines are the lines of a file, with no empty last one.
@@ -111,9 +99,36 @@ func (s Setup) ShowModel(dir string, m contract.ShowModel) error {
 	if !ok {
 		return fmt.Errorf("%w: no provider has the model %s", ErrInvalid, m.Model)
 	}
-	return editSettings(dir, func(doc map[string]json.RawMessage) error {
-		return putJSON(doc, keyShow, s.showing(contract.ShowModel{Model: found.ID, Shown: m.Shown}))
+	return editSettings(dir, func(doc *settingsfile.Document) error {
+		shown, err := shownIn(doc)
+		if err != nil {
+			return err
+		}
+		s.show = shown
+		return s.setShown(doc, contract.ShowModel{Model: found.ID, Shown: m.Shown})
 	})
+}
+
+// shownIn is the list of models shown that doc names now, which another change
+// may have made since the Setup was read.
+func shownIn(doc *settingsfile.Document) (list []string, err error) {
+	if raw := doc.Get(keyShow); raw != nil {
+		err = json.Unmarshal(raw, &list)
+	}
+	if err != nil {
+		return nil, doesNotParse(keyShow, err)
+	}
+	return list, nil
+}
+
+// setShown shows or hides the model of m's whole ID in the models file.
+func (s Setup) setShown(doc *settingsfile.Document, m contract.ShowModel) error {
+	list := s.showing(m)
+	if len(list) == 0 {
+		doc.Delete(keyShow)
+		return nil
+	}
+	return doc.Set(list, keyShow)
 }
 
 // showing is the list of models shown once the model of m's whole ID is
@@ -143,13 +158,18 @@ func (s Setup) SetDefault(dir, id string) error {
 	if !ok {
 		return fmt.Errorf("%w: no provider has the model %s", ErrInvalid, id)
 	}
-	return editSettings(dir, func(doc map[string]json.RawMessage) error {
+	return editSettings(dir, func(doc *settingsfile.Document) error {
+		shown, err := shownIn(doc)
+		if err != nil {
+			return err
+		}
+		s.show = shown
 		if !s.Shows(found.ID) {
-			if err := putJSON(doc, keyShow, s.showing(contract.ShowModel{Model: found.ID, Shown: true})); err != nil {
+			if err := s.setShown(doc, contract.ShowModel{Model: found.ID, Shown: true}); err != nil {
 				return err
 			}
 		}
-		return putJSON(doc, keyDefault, Choice{Model: found.ID, Effort: found.EffortOr(s.Default.Effort)})
+		return doc.Set(Choice{Model: found.ID, Effort: found.EffortOr(s.Default.Effort)}, keyDefault)
 	})
 }
 
@@ -161,28 +181,62 @@ func (s Setup) SetSoftCeiling(dir string, c contract.SetSoftCeiling) error {
 	if !ok {
 		return fmt.Errorf("%w: no provider has the model %s", ErrInvalid, c.Model)
 	}
-	return editNamed(dir, keySoftCeilings, func(stated map[string]int) {
-		stated[found.ID] = c.Tokens
+	return editSettings(dir, func(doc *settingsfile.Document) error {
 		if c.Tokens == 0 {
-			delete(stated, found.ID)
+			return dropNamed(doc, keySoftCeilings, found.ID)
 		}
+		return doc.Set(c.Tokens, keySoftCeilings, found.ID)
 	})
 }
 
-// SetScenario puts a scenario in place of the one of its name in the models
-// file of dir, and keeps the others; one that states nothing is taken away,
-// and the key with the last one.
+// SetScenario changes the scenario of a name in the models file of dir to what
+// c states, and keeps the others and the keys the person wrote beside those of
+// a scenario; one that states nothing is taken away, and the key with the last
+// one.
 func (s Setup) SetScenario(dir string, c contract.NamedScenario) error {
 	stated := c.Scenario
 	if err := s.checkScenario(c.Name, &stated); err != nil {
 		return err
 	}
-	return editNamed(dir, keyScenarios, func(all map[string]any) {
-		all[c.Name] = stated
+	return editSettings(dir, func(doc *settingsfile.Document) error {
 		if stated == (contract.Scenario{}) {
-			delete(all, c.Name)
+			return dropNamed(doc, keyScenarios, c.Name)
 		}
+		return restate(doc, stated, keyScenarios, c.Name)
 	})
+}
+
+// restate changes the scenario at path to what stated says, key by key.
+func restate(doc *settingsfile.Document, stated contract.Scenario, path ...string) error {
+	var was contract.Scenario
+	if raw := doc.Get(path...); raw != nil {
+		if err := json.Unmarshal(raw, &was); err != nil {
+			return doesNotParse(strings.Join(path, "."), err)
+		}
+	}
+	before, now := statedKeys(was), statedKeys(stated)
+	for key := range before {
+		if _, kept := now[key]; !kept {
+			doc.Delete(append(path, key)...)
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(now)) {
+		if now[key] == before[key] {
+			continue
+		}
+		if err := doc.Set(now[key], append(path, key)...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// statedKeys are the keys of a scenario in the models file that say something.
+func statedKeys(c contract.Scenario) map[string]any {
+	keys := map[string]any{}
+	raw, _ := json.Marshal(c)
+	_ = json.Unmarshal(raw, &keys)
+	return keys
 }
 
 // checkScenario refuses a scenario no spawn could use, and gives its model the
@@ -208,90 +262,57 @@ func (s Setup) checkScenario(name string, c *contract.Scenario) error {
 	return nil
 }
 
-// editNamed changes the values a key of the models file of dir holds by name,
-// and drops the key with the last of them.
-func editNamed[V any](dir, key string, change func(named map[string]V)) error {
-	return editSettings(dir, func(doc map[string]json.RawMessage) error {
-		named := map[string]V{}
-		if raw, ok := doc[key]; ok {
-			if err := json.Unmarshal(raw, &named); err != nil {
-				return fmt.Errorf("%w: %s of %s does not parse: %v", ErrInvalid, key, contract.ModelsFile, err)
-			}
-		}
-		change(named)
-		if len(named) == 0 {
-			delete(doc, key)
-			return nil
-		}
-		return putJSON(doc, key, named)
-	})
+// dropNamed takes the value of a name away from those a key of the models file
+// holds, and drops the key with the last of them.
+func dropNamed(doc *settingsfile.Document, key, name string) error {
+	doc.Delete(key, name)
+	raw := doc.Get(key)
+	if raw == nil {
+		return nil
+	}
+	var left map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &left); err != nil {
+		return doesNotParse(key, err)
+	}
+	if len(left) == 0 {
+		doc.Delete(key)
+	}
+	return nil
+}
+
+// doesNotParse refuses a change of what a key of the models file holds when
+// that is not what it should be.
+func doesNotParse(key string, err error) error {
+	return fmt.Errorf("%s does not parse: %v", key, err)
 }
 
 // AddProvider names a provider in the models file of dir: an empty entry
 // adds the catalog's provider of that ID, and a full one a provider of the
 // person's own. A provider named already is left as it is.
 func AddProvider(dir, id string, e Entry) error {
-	return editSettings(dir, func(doc map[string]json.RawMessage) error {
-		providers := map[string]json.RawMessage{}
-		if raw, ok := doc[keyProviders]; ok {
-			if err := json.Unmarshal(raw, &providers); err != nil {
-				return fmt.Errorf("provider: read the providers of %s: %w", contract.ModelsFile, err)
-			}
-		}
-		if _, ok := providers[id]; ok {
+	return editSettings(dir, func(doc *settingsfile.Document) error {
+		if doc.Get(keyProviders, id) != nil {
 			return nil
 		}
-		raw, err := json.Marshal(e)
-		if err != nil {
-			return fmt.Errorf("provider: encode the provider %s: %w", id, err)
-		}
-		providers[id] = raw
-		return putJSON(doc, keyProviders, providers)
+		return doc.Set(e, keyProviders, id)
 	})
 }
 
-// putJSON sets a key of the models file to value, and removes it when value
-// is an empty list.
-func putJSON(doc map[string]json.RawMessage, key string, value any) error {
-	if list, ok := value.([]string); ok && len(list) == 0 {
-		delete(doc, key)
-		return nil
-	}
-	raw, err := json.Marshal(value)
-	if err != nil {
-		return fmt.Errorf("provider: encode %s: %w", key, err)
-	}
-	doc[key] = raw
-	return nil
-}
-
-// editSettings reads the models file of dir, lets change change the keys it
-// means to, and writes it whole, indented. The keys it does not change stay
-// as the person wrote them.
-func editSettings(dir string, change func(doc map[string]json.RawMessage) error) error {
-	writing.Lock()
-	defer writing.Unlock()
+// editSettings lets change change the keys of the models file of dir that it
+// means to. The rest stays as the person wrote it.
+func editSettings(dir string, change func(doc *settingsfile.Document) error) error {
 	path := filepath.Join(dir, contract.ModelsFile)
-	doc := map[string]json.RawMessage{}
-	raw, err := os.ReadFile(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-	case err != nil:
-		return fmt.Errorf("provider: read %s: %w", path, err)
-	case len(bytes.TrimSpace(raw)) > 0:
+	return settingsfile.Edit(path, func(text []byte) ([]byte, error) {
 		// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.
-		if err := json.Unmarshal(raw, &doc); err != nil {
-			return fmt.Errorf("%w: %s does not parse: %v", ErrInvalid, path, err)
+		doc, err := settingsfile.Parse(text)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s does not parse: %v", ErrInvalid, path, err)
 		}
-	}
-	if err := change(doc); err != nil {
-		return err
-	}
-	out, err := json.MarshalIndent(doc, "", "  ")
-	if err != nil {
-		return fmt.Errorf("provider: encode %s: %w", path, err)
-	}
-	return writeWhole(path, append(out, '\n'), modelsFileMode)
+		if err := change(doc); err != nil {
+			return nil, fmt.Errorf("%w: %s: %v", ErrInvalid, contract.ModelsFile, err)
+		}
+		return doc.Text(), nil
+	})
 }
 
 // writeWhole writes data to a temporary file beside path and renames it

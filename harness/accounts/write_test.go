@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -42,8 +43,8 @@ func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 		t.Errorf("connected = %v, want both", got)
 	}
 	info, err := os.Stat(filepath.Join(dir, contract.KeyFile))
-	if err != nil || info.Mode().Perm() != keyFileMode {
-		t.Errorf("key file mode = %v %v, want %v", info.Mode().Perm(), err, os.FileMode(keyFileMode))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("key file mode = %v %v, want 0600", info.Mode().Perm(), err)
 	}
 	if err := RemoveKey(dir, "DEEPSEEK_API_KEY"); err != nil {
 		t.Fatal(err)
@@ -55,8 +56,8 @@ func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 		t.Errorf("connected = %v, want anthropic", got)
 	}
 	entries, _ := os.ReadDir(dir)
-	if len(entries) != 1 {
-		t.Errorf("the directory holds %d files, want only the key file", len(entries))
+	if len(entries) != 2 {
+		t.Errorf("the directory holds %v, want only the key file and the lock", entries)
 	}
 }
 
@@ -130,6 +131,69 @@ func TestABrokenModelsFileIsKept(t *testing.T) {
 	}
 }
 
+// A change leaves the text of the models file around it as the person wrote it:
+// the order, the spacing, and a key they wrote inside a scenario.
+func TestAChangeLeavesTheModelsFileAsWritten(t *testing.T) {
+	dir := t.TempDir()
+	const before = `{
+  "scenarios": {
+    "reading": {"effort": "high", "my_note": "a & b", "description": "long files"},
+    "b": { "context": "fork" }
+  },
+  "providers": {"gw": {"endpoint": "https://gw.test/v1?a=1&b=2"}},
+`
+	write(t, dir, contract.ModelsFile, before+"  \"default\": {\"model\": \"x/y\"}\n}\n")
+	set := func(name string, c contract.Scenario) {
+		t.Helper()
+		if err := Read(testCatalog(), dir, env{}.get).SetScenario(dir, contract.NamedScenario{Name: name, Scenario: c}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("reading", contract.Scenario{Context: "fork", Description: "long files"})
+	want := strings.Replace(before, `{"effort": "high", "my_note": "a & b", "description": "long files"}`,
+		`{"my_note": "a & b", "description": "long files", "context": "fork"}`, 1) + "  \"default\": {\"model\": \"x/y\"}\n}\n"
+	if got := read(t, dir, contract.ModelsFile); got != want {
+		t.Errorf("models file:\n%s\nwant:\n%s", got, want)
+	}
+	// A scenario that states nothing goes, and the key with the last one.
+	set("reading", contract.Scenario{})
+	set("b", contract.Scenario{})
+	if got := read(t, dir, contract.ModelsFile); strings.Contains(got, "scenarios") || !strings.Contains(got, `?a=1&b=2`) {
+		t.Errorf("models file after the scenarios went:\n%s", got)
+	}
+}
+
+// Changes made at once, each from a Setup read before the others', lose none.
+func TestChangesAtOnceLoseNone(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+	s := Read(testCatalog(), dir, env{}.get)
+	hidden := []string{"anthropic/a5", "anthropic/a4", "anthropic/a3"}
+	var wg sync.WaitGroup
+	for _, id := range hidden {
+		wg.Go(func() {
+			if err := s.ShowModel(dir, contract.ShowModel{Model: id}); err != nil {
+				t.Error(err)
+			}
+		})
+		wg.Go(func() {
+			if err := SetKey(dir, strings.ToUpper(id[len(id)-2:])+"_KEY", "made-up"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	s = Read(testCatalog(), dir, env{}.get)
+	for _, id := range hidden {
+		if s.Shows(id) {
+			t.Errorf("%s is shown again", id)
+		}
+	}
+	if keys := strings.Count(read(t, dir, contract.KeyFile), "\n"); keys != 1+len(hidden) {
+		t.Errorf("the key file holds %d keys, want %d", keys, 1+len(hidden))
+	}
+}
+
 // Adding a catalog's provider names it, as added, and a provider of one's
 // own joins the providers with its models.
 func TestAddProvider(t *testing.T) {
@@ -172,7 +236,7 @@ func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
 	if err := os.WriteFile(path, []byte("a longer old text"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeWhole(path, []byte("new"), keyFileMode); err != nil {
+	if err := writeWhole(path, []byte("new"), chatGPTFileMode); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.ReadFile(path); err != nil || string(got) != "new" {
@@ -191,7 +255,7 @@ func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(taken, "child"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := writeWhole(taken, []byte("new"), keyFileMode); err == nil || !strings.HasPrefix(err.Error(), "provider: write "+taken+": ") {
+	if err := writeWhole(taken, []byte("new"), chatGPTFileMode); err == nil || !strings.HasPrefix(err.Error(), "provider: write "+taken+": ") {
 		t.Errorf("writeWhole over a directory = %v", err)
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 2 {
@@ -200,7 +264,7 @@ func TestWriteWholeReplacesTheFileOrLeavesNothing(t *testing.T) {
 
 	// A parent that is a file cannot be made a directory.
 	parent := filepath.Join(path, "sub")
-	if err := writeWhole(filepath.Join(parent, "x"), nil, keyFileMode); err == nil || !strings.HasPrefix(err.Error(), "provider: make "+parent+": ") {
+	if err := writeWhole(filepath.Join(parent, "x"), nil, chatGPTFileMode); err == nil || !strings.HasPrefix(err.Error(), "provider: make "+parent+": ") {
 		t.Errorf("writeWhole under a file = %v", err)
 	}
 }
