@@ -96,14 +96,14 @@ func TestPromptsThatCannotBeReadAreAnError(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := promptsOf(options{promptsFile: path}, strings.NewReader("")); err == nil {
+		if _, err := promptsOf(&options{promptsFile: path}, strings.NewReader("")); err == nil {
 			t.Errorf("%s: no error for %s", name, content)
 		}
 	}
-	if _, err := promptsOf(options{promptsFile: filepath.Join(dir, "missing")}, strings.NewReader("")); err == nil {
+	if _, err := promptsOf(&options{promptsFile: filepath.Join(dir, "missing")}, strings.NewReader("")); err == nil {
 		t.Error("no error for a missing prompts file")
 	}
-	got, err := promptsOf(options{promptsFile: writePrompts(t, "a", "b")}, strings.NewReader(""))
+	got, err := promptsOf(&options{promptsFile: writePrompts(t, "a", "b")}, strings.NewReader(""))
 	if err != nil || len(got) != 2 || got[0] != "a" || got[1] != "b" {
 		t.Errorf("prompts = %v, %v, want a and b", got, err)
 	}

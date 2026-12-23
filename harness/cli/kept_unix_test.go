@@ -70,7 +70,7 @@ func pidOfSocket(t *testing.T, socket string) int {
 // daemonOf is a Client of the Daemon the command started under home.
 func daemonOf(t *testing.T, home string) *client.Client {
 	t.Helper()
-	c, err := connect(context.Background(), home)
+	c, err := client.Connect(context.Background(), ConnectConfig(home, ""))
 	if err != nil {
 		t.Fatal(err)
 	}

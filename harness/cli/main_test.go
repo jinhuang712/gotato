@@ -273,7 +273,7 @@ func TestPromptsFileLeavesStandardInputAlone(t *testing.T) {
 	fakeProvider(t, pong)
 	prompts := writePrompts(t, "only")
 	var out bytes.Buffer
-	err := (Command{}).run(context.Background(), []string{"--temporary", "--prompts", prompts}, failingReader{}, &out, io.Discard)
+	err := invocation{stdin: failingReader{}, out: &out, notes: io.Discard}.run(context.Background(), []string{"--temporary", "--prompts", prompts})
 	if err != nil || out.String() != "pong\n" {
 		t.Errorf("printed %q with error %v", out.String(), err)
 	}
@@ -296,7 +296,7 @@ func TestTheTextPrintsTheLastReplyOfACompletedRun(t *testing.T) {
 	}
 	for status, want := range cases {
 		var out bytes.Buffer
-		r := options{}.renderer(&out)
+		r := (&options{}).renderer(&out)
 		for _, e := range events(status) {
 			if err := r.render(e); err != nil {
 				t.Fatal(err)

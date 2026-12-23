@@ -44,13 +44,13 @@ func TestChangeAScenario(t *testing.T) {
 		{args: []string{"set", "new", "--context", "fork"}, want: contract.NamedScenario{Name: "new", Context: "fork"}},
 		{args: []string{"remove", "search"}, want: contract.NamedScenario{Name: "search", Disabled: true}},
 		{args: []string{"remove", "translate"}, want: contract.NamedScenario{Name: "translate"}},
-		{args: []string{"set", "new"}, fail: "use scenarios set NAME with"},
-		{args: []string{"set", "review", "high"}, fail: "use scenarios set NAME with"},
+		{args: []string{"set", "new"}, fail: "a new scenario needs --model"},
+		{args: []string{"set", "review", "high"}, fail: "use gotato config scenarios set NAME"},
 		{args: []string{"set", "review", "--bogus", "x"}, fail: "bogus"},
 		{args: []string{"remove", "nothing"}, fail: "no scenario nothing"},
 	} {
 		sent = nil
-		_, err := configureScenarios(t.Context(), c, tc.args)
+		_, err := operate(t, c, nil, append([]string{"config", "scenarios"}, tc.args...)...)
 		if tc.fail != "" {
 			if err == nil || !strings.Contains(err.Error(), tc.fail) || sent != nil {
 				t.Errorf("%q = %v, sent %+v, want it refused with %q", tc.args, err, sent, tc.fail)

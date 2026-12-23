@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"time"
 )
@@ -23,12 +25,14 @@ const (
 	markTick  = 125 * time.Millisecond
 	markWidth = 5
 	markRows  = (markWidth + 1) / 2
-	// Erase just the three rows the mark occupied.
-	markBlank = "     \r"
-	markClear = "\r" + markBlank + "\x1b[B" + markBlank + "\x1b[B" + markBlank + "\x1b[2A"
 )
 
 var (
+	// markUp takes the cursor from the last row of the mark to the first.
+	markUp = fmt.Sprintf("\r\x1b[%dA", markRows-1)
+	// markClear writes blanks over the rows of the mark and nothing else.
+	markClear = "\r" + strings.Join(slices.Repeat([]string{strings.Repeat(" ", markWidth) + "\r"}, markRows), "\x1b[B") + strings.TrimPrefix(markUp, "\r")
+
 	markGray = cell{"2;138;138;138", "5;245"}
 	// Go blue and the three steps of its trail. The indexed palette keeps
 	// even the faintest step distinct from the gray track.
@@ -38,26 +42,32 @@ var (
 		{"2;97;149;161", "5;73"},
 		{"2;121;142;147", "5;67"},
 	}
+	// markPath is the ring in the order the light runs along it, as column and
+	// row.
 	markPath = [...][2]int{{4, 2}, {4, 1}, {3, 0}, {2, 0}, {1, 0}, {0, 1}, {0, 2}, {0, 3}, {1, 4}, {2, 4}, {3, 4}, {4, 3}}
+	// markGap is the square of the ring that is dark but for the light, which
+	// opens the G, and markBar the bar in the middle of it.
+	markGap = [2]int{4, 1}
+	markBar = [...][2]int{{2, 2}, {3, 2}}
 )
 
-func (cmd Command) progressFor(o options, out, notes io.Writer) *progress {
-	if !terminal(out) || !terminal(notes) {
+func (inv invocation) progressFor(o *options) *progress {
+	if !terminal(inv.out) || !terminal(inv.notes) {
 		return nil
 	}
-	return cmd.markFor(o, notes, os.Getenv)
+	return inv.markFor(o, os.Getenv)
 }
 
-func (cmd Command) markFor(o options, w io.Writer, getenv func(string) string) *progress {
+func (inv invocation) markFor(o *options, getenv func(string) string) *progress {
 	// [CONTRACT] Machine-readable output, NO_COLOR and dumb terminals stay byte-identical without the mark.
-	if cmd.jsonErrors || o.json || o.format != "text" || getenv("NO_COLOR") != "" {
+	if inv.jsonErrors || o.format != formatText || getenv("NO_COLOR") != "" {
 		return nil
 	}
 	if term := getenv("TERM"); term == "" || term == "dumb" {
 		return nil
 	}
 	colorterm := getenv("COLORTERM")
-	return &progress{w: w, truecolor: colorterm == "truecolor" || colorterm == "24bit"}
+	return &progress{w: inv.notes, truecolor: colorterm == "truecolor" || colorterm == "24bit"}
 }
 
 // drawMark shares the printer lock with the watch. A tick racing the end
@@ -79,9 +89,11 @@ func (m *progress) clear() {
 }
 
 func markFrame(n int) (g [markWidth][markWidth]cell) {
-	g[2][2], g[2][3] = markGray, markGray
+	for _, p := range markBar {
+		g[p[1]][p[0]] = markGray
+	}
 	for _, p := range markPath {
-		if p != [2]int{4, 1} {
+		if p != markGap {
 			g[p[1]][p[0]] = markGray
 		}
 	}
@@ -112,7 +124,7 @@ func (m *progress) frame(n int) string {
 		}
 		b.WriteString("\x1b[0m")
 	}
-	b.WriteString("\r\x1b[2A")
+	b.WriteString(markUp)
 	return b.String()
 }
 

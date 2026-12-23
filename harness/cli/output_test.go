@@ -63,7 +63,7 @@ func checkAnswerFile(t *testing.T, path, want string) {
 }
 
 func TestJSONLWithLastMessage(t *testing.T) {
-	for _, o := range []options{{json: true}, {format: "jsonl"}} {
+	for _, o := range []options{{format: formatJSONL}, {format: formatJSONL, temporary: true}} {
 		var out, want bytes.Buffer
 		o.output = filepath.Join(t.TempDir(), "answer")
 		r, finish := o.outputFor(&out, "session")
@@ -130,7 +130,7 @@ func TestReceiptDistinguishesTimeoutFromInterruption(t *testing.T) {
 
 func TestInterruptKeepsItsCauseWhenCleanupTimesOut(t *testing.T) {
 	var out bytes.Buffer
-	_, finish := (options{format: "json"}).outputFor(&out, "id")
+	_, finish := (&options{format: "json"}).outputFor(&out, "id")
 	err := finish(errors.Join(errInterrupted, context.DeadlineExceeded))
 	var got receipt
 	if exitCode(err) != exitInterrupted || json.Unmarshal(out.Bytes(), &got) != nil || got.Status != core.RunStatusCanceled {
@@ -138,29 +138,26 @@ func TestInterruptKeepsItsCauseWhenCleanupTimesOut(t *testing.T) {
 	}
 }
 
-// An answer written to a link changes the file it leads to, which keeps its
-// mode, and the link stays.
+// An answer file keeps the link by which it is reached and the mode it has.
 func TestWriteAnswerFollowsALink(t *testing.T) {
-	dir := t.TempDir()
-	target, link := filepath.Join(dir, "answer.txt"), filepath.Join(dir, "link.txt")
-	if err := os.WriteFile(target, []byte("old"), 0o640); err != nil {
+	kept, path := filepath.Join(t.TempDir(), "kept"), filepath.Join(t.TempDir(), "answer")
+	if err := os.WriteFile(kept, []byte("old"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(target, link); err != nil {
-		t.Skipf("no links here: %v", err)
-	}
-	if err := writeAnswer(link, "new"); err != nil {
+	if err := os.Chmod(kept, 0o640); err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(target)
-	if err != nil || string(got) != "new" {
-		t.Errorf("the target holds %q, %v", got, err)
+	if err := os.Symlink(kept, path); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
 	}
-	info, err := os.Lstat(link)
-	if err != nil || info.Mode()&os.ModeSymlink == 0 {
-		t.Errorf("the link is %v, %v", info, err)
+	if err := writeAnswer(path, "new"); err != nil {
+		t.Fatal(err)
 	}
-	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o640 {
-		t.Errorf("the target is %v, %v, want its mode kept", info, err)
+	checkAnswerFile(t, kept, "new")
+	if to, err := os.Readlink(path); err != nil || to != kept {
+		t.Errorf("the answer file leads to %q, %v", to, err)
+	}
+	if info, err := os.Stat(kept); err != nil || info.Mode().Perm() != 0o640 {
+		t.Errorf("the answer file has the mode %v, %v", info.Mode(), err)
 	}
 }

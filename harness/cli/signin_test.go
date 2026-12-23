@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/accounts"
 	"github.com/jinhuang712/gotato/harness/accounts/chatgpttest"
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
 )
@@ -53,7 +55,8 @@ func TestASignInPrintsItsOutcome(t *testing.T) {
 	}()
 	var out lockedBuffer
 	done := make(chan error, 1)
-	go func() { done <- providerSignIn(t.Context(), c, contract.ProviderChatGPT, &out) }()
+	in := &input{args: []string{contract.ProviderChatGPT}, out: &out, daemon: func(context.Context) (*client.Client, error) { return c, nil }}
+	go func() { done <- signIn(t.Context(), in) }()
 	var authorize string
 	deadline := time.Now().Add(10 * time.Second)
 	for authorize == "" {

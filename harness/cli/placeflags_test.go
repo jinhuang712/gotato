@@ -33,7 +33,7 @@ func TestTheFlagsOfAPlace(t *testing.T) {
 			if err := f.Parse(strings.Fields(c.args)); err != nil {
 				t.Fatal(err)
 			}
-			p.notePlace(f)
+			p.note(f)
 			err := p.check()
 			if c.problem == "" && err != nil {
 				t.Fatalf("refused: %v", err)

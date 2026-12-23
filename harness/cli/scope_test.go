@@ -29,26 +29,25 @@ func TestSessionWorkspaceAndUnboundFlag(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := client.New(client.Config{BaseURL: srv.URL})
-	ctx := context.Background()
 
-	if _, err := sessionWorkspace(ctx, c, "s-1", []string{"--cd", dir}); err != nil {
+	if _, err := operate(t, c, nil, "session", "workspace", "s-1", "--cd", dir); err != nil {
 		t.Fatalf("sessionWorkspace --cd: %v", err)
 	}
 	if gotPath != "/daemon/v1/sessions/s-1/workspace" || gotReq.Workspace == "" || gotReq.Detach {
 		t.Fatalf("assign got path=%s req=%+v", gotPath, gotReq)
 	}
 
-	if _, err := sessionWorkspace(ctx, c, "s-1", []string{"--detach"}); err != nil {
+	if _, err := operate(t, c, nil, "session", "workspace", "s-1", "--detach"); err != nil {
 		t.Fatalf("sessionWorkspace --detach: %v", err)
 	}
 	if !gotReq.Detach || gotReq.Workspace != "" {
 		t.Fatalf("detach got req=%+v", gotReq)
 	}
 
-	if _, err := sessionWorkspace(ctx, c, "s-1", nil); !errors.Is(err, ErrUsage) {
+	if _, err := operate(t, c, nil, "session", "workspace", "s-1"); !errors.Is(err, ErrUsage) {
 		t.Fatalf("missing flags err = %v, want ErrUsage", err)
 	}
-	if _, err := sessionWorkspace(ctx, c, "s-1", []string{"--cd", dir, "--detach"}); !errors.Is(err, ErrUsage) {
+	if _, err := operate(t, c, nil, "session", "workspace", "s-1", "--cd", dir, "--detach"); !errors.Is(err, ErrUsage) {
 		t.Fatalf("conflicting flags err = %v, want ErrUsage", err)
 	}
 
@@ -97,7 +96,7 @@ func TestContinueForkUnboundSelectsDirParentAndWorkspaceHelpIsRequired(t *testin
 	// M12: --continue --fork --unbound must pick the directory's latest session, not an unrelated unbound one.
 	c := client.New(client.Config{BaseURL: srv.URL})
 	o := options{dir: dir, workspace: "", cont: true, fork: true, unbound: true}
-	id, _, err := sessionFor(context.Background(), c, o.workspace, o)
+	id, _, err := sessionFor(context.Background(), c, &o)
 	if err != nil {
 		t.Fatalf("sessionFor: %v", err)
 	}

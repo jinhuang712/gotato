@@ -1,48 +1,42 @@
 package cli
 
 import (
-	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
-	"io"
-	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-const runUsage = "usage: gotato [flags] [PROMPT...]"
+const runUsage = "gotato [flags] [PROMPT...]"
 
 type options struct {
-	model, effort                  string
-	promptsFile, promptFile        string
-	format, output                 string
-	json, cont, temporary          bool
-	fork, dryRun, desktop, literal bool
-	noSubagents, unbound           bool
 	placeFlags
-	session, workspace    string
-	timeout               time.Duration
-	files, words, prompts []string
-	attachments           []contract.Attachment
+	typed
+
+	model, effort           string
+	promptsFile, promptFile string
+	format                  format
+	output                  string
+	cont, temporary         bool
+	fork, dryRun, desktop   bool
+	noSubagents, unbound    bool
+	session, workspace      string
+	timeout                 time.Duration
+	files, prompts          []string
+	attachments             []contract.Attachment
 }
 
 func (o *options) flags() *flag.FlagSet {
-	f := flag.NewFlagSet("gotato", flag.ContinueOnError)
-	f.SetOutput(io.Discard)
+	f := newFlagSet("gotato")
+	o.format = formatText
 	f.StringVar(&o.dir, "cd", "", "Use DIR as the workspace and base for relative paths")
 	f.StringVar(&o.model, "model", "", "Choose provider/model")
 	f.StringVar(&o.effort, "effort", "", "Set the reasoning effort for this run")
 	f.StringVar(&o.promptFile, "prompt-file", "", "Read one text prompt from FILE or - for stdin")
 	f.StringVar(&o.promptsFile, "prompts", "", "Read a JSON array of prompts from FILE or - for stdin")
-	f.Func("file", "Attach a file, image or folder to the first prompt (repeatable)", func(path string) error {
-		o.files = append(o.files, path)
-		return nil
-	})
+	f.Var(repeated{values: &o.files}, "file", "Attach a file, image or folder to the first prompt (repeatable)")
 	f.BoolVar(&o.cont, "continue", false, "Continue the newest top-level session in the selected directory")
 	f.StringVar(&o.session, "resume", "", "Resume a Desktop or CLI session by ID in its original workspace")
 	f.BoolVar(&o.desktop, "desktop", false, "Show this same session in Desktop while the terminal follows it")
@@ -54,94 +48,80 @@ func (o *options) flags() *flag.FlagSet {
 	f.BoolVar(&o.unbound, "unbound", false, "Start a new or forked session with no bound folder or Workspace")
 	f.BoolVar(&o.noSubagents, "no-subagents", false, "Disable subagent tools (spawn, send, peek and control) for a new or forked session")
 	f.DurationVar(&o.timeout, "timeout", 0, "Stop this invocation after a duration such as 30s or 5m")
-	f.StringVar(&o.format, "format", "text", "Output text, json (one result) or jsonl (event stream)")
-	f.BoolVar(&o.json, "json", false, "Stream one JSON object per event, equivalent to --format jsonl")
+	f.Var(choice[format]{&o.format, outputFormats}, "format", "Output text, json (one result) or jsonl (event stream)")
+	f.Bool("json", false, "Stream one JSON object per event, equivalent to --format jsonl")
 	f.StringVar(&o.output, "output-last-message", "", "Write the last successful answer to FILE")
 	f.BoolVar(&o.dryRun, "dry-run", false, "Validate inputs and print a JSON plan without starting the Daemon or a model")
-	for long, short := range runAliases {
-		f.Var(f.Lookup(long).Value, short, long)
-	}
+	addShortNames(f)
 	return f
 }
 
-var outputFormats = []string{"text", "json", "jsonl"}
+// format is the form in which the answers of a Run are printed.
+type format string
 
-var runAliases = map[string]string{
+const (
+	// formatText is each answer as it stands, and the default.
+	formatText format = "text"
+	// formatJSON is one receipt, once the last Run has ended.
+	formatJSON format = "json"
+	// formatJSONL is each Event on its own line, as it comes.
+	formatJSONL format = "jsonl"
+)
+
+var outputFormats = []format{formatText, formatJSON, formatJSONL}
+
+// shortNames are the flags with a second name, of one letter.
+var shortNames = map[string]string{
 	"cd": "C", "model": "m", "file": "f", "resume": "r", "continue": "c", "output-last-message": "o",
 }
 
-// parseTextFlags separates literal text after -- before flag.Parse can
-// consume the separator as a missing flag value.
-func parseTextFlags(f *flag.FlagSet, args []string) (words []string, literal bool, err error) {
-	end := slices.Index(args, "--")
-	flags := args
-	if end >= 0 {
-		flags = args[:end]
-	}
-	if err := f.Parse(flags); err != nil {
-		return nil, false, err
-	}
-	if end >= 0 && f.NArg() == 0 {
-		return args[end+1:], true, nil
-	}
-	// [CONTRACT] A misplaced operation flag must not silently send work to the wrong session.
-	for _, word := range f.Args() {
-		if !strings.HasPrefix(word, "-") {
-			continue
-		}
-		name, _, _ := strings.Cut(strings.TrimPrefix(word, "-"), "=")
-		if strings.HasPrefix(word, "--") || word == "-h" || f.Lookup(name) != nil {
-			return nil, false, errors.New("put flags before text, or use -- before literal text")
+// addShortNames gives the flags that f has their second name.
+func addShortNames(f *flag.FlagSet) {
+	for long, short := range shortNames {
+		if v := f.Lookup(long); v != nil {
+			f.Var(v.Value, short, long)
 		}
 	}
-	if end >= 0 {
-		return nil, false, errors.New("put -- before the first prompt word")
-	}
-	return f.Args(), false, nil
 }
 
 func parseOptions(args []string) (options, error) {
 	var o options
 	f := o.flags()
 	var err error
-	o.words, o.literal, err = parseTextFlags(f, args)
+	o.typed, err = readTyped(f, args)
 	switch {
 	case errors.Is(err, flag.ErrHelp):
 		return o, errHelp
 	case err != nil:
-		return o, fmt.Errorf("%w: %w", ErrUsage, err)
+		return o, usagef("%w", err)
 	}
-	if err := o.noteGiven(f); err != nil {
-		return o, err
+	o.note(f)
+	// [CONTRACT] An empty or missing ID must never turn a resume into a new Session.
+	if given(f, "resume") && !isID(o.session) {
+		return o, usagef("--resume requires a session ID")
+	}
+	if given(f, "json") {
+		if o.format == formatJSON {
+			return o, usagef("choose --json for events or --format json for one result")
+		}
+		o.format = formatJSONL
 	}
 	if err := o.check(); err != nil {
 		return o, err
 	}
 	if err := o.resolvePaths(); err != nil {
-		return o, fmt.Errorf("%w: %w", ErrUsage, err)
+		return o, usagef("%w", err)
 	}
 	return o, nil
 }
 
-// noteGiven notes the flags that were given, which an empty value does not
-// tell, and refuses a resume of no session.
-func (o *options) noteGiven(f *flag.FlagSet) error {
-	o.notePlace(f)
-	resumed := flagVisited(f, "resume") || flagVisited(f, runAliases["resume"])
-	// [CONTRACT] An empty or missing ID must never turn a resume into a new Session.
-	if resumed && (strings.TrimSpace(o.session) == "" || strings.HasPrefix(o.session, "-")) {
-		return fmt.Errorf("%w: --resume requires a session ID", ErrUsage)
-	}
-	return nil
-}
-
 // resumes says the Run starts from an existing session.
-func (o options) resumes() bool { return o.cont || o.session != "" }
+func (o *options) resumes() bool { return o.cont || o.session != "" }
 
 // goesOn says the Run is of an existing session itself, and not of a copy.
-func (o options) goesOn() bool { return o.resumes() && !o.fork }
+func (o *options) goesOn() bool { return o.resumes() && !o.fork }
 
-func (o options) check() error {
+func (o *options) check() error {
 	for _, check := range []func() error{o.checkTarget, o.checkScope, o.placeFlags.check, o.checkPlace, o.checkIO} {
 		if err := check(); err != nil {
 			return err
@@ -150,123 +130,57 @@ func (o options) check() error {
 	return nil
 }
 
-func (o options) checkTarget() error {
+func (o *options) checkTarget() error {
 	switch {
 	case o.desktop && o.temporary:
-		return fmt.Errorf("%w: --desktop requires a persistent session", ErrUsage)
+		return usagef("--desktop requires a persistent session")
 	case o.cont && o.session != "":
-		return fmt.Errorf("%w: choose --continue or --resume", ErrUsage)
+		return usagef("choose --continue or --resume")
 	case o.temporary && o.resumes():
-		return fmt.Errorf("%w: --temporary keeps no conversation to resume", ErrUsage)
+		return usagef("--temporary keeps no conversation to resume")
 	case o.fork && !o.resumes():
-		return fmt.Errorf("%w: --fork needs --continue or --resume", ErrUsage)
+		return usagef("--fork needs --continue or --resume")
 	}
 	return nil
 }
 
-func (o options) checkScope() error {
+func (o *options) checkScope() error {
 	switch {
 	case o.session != "" && o.dirSet && !o.fork:
-		return fmt.Errorf("%w: a named session already has a workspace, omit --cd or add --fork", ErrUsage)
+		return usagef("a named session already has a workspace, omit --cd or add --fork")
 	case o.unbound && o.dirSet:
-		return fmt.Errorf("%w: choose --unbound or --cd, not both", ErrUsage)
+		return usagef("choose --unbound or --cd, not both")
 	case o.unbound && o.goesOn():
-		return fmt.Errorf("%w: --unbound applies only to a new or forked session", ErrUsage)
+		return usagef("--unbound applies only to a new or forked session")
 	case o.noSubagents && o.goesOn():
-		return fmt.Errorf("%w: --no-subagents applies only to a new or forked session", ErrUsage)
+		return usagef("--no-subagents applies only to a new or forked session")
 	}
 	return nil
 }
 
 // checkPlace refuses the point of a copy where nothing is copied, and a new
 // title for a session that has one.
-func (o options) checkPlace() error {
+func (o *options) checkPlace() error {
 	if (o.beforeSet || o.atSet) && !o.fork {
-		return fmt.Errorf("%w: --before and --at require --fork", ErrUsage)
+		return usagef("--before and --at require --fork")
 	}
 	if o.titleSet && o.goesOn() {
-		return fmt.Errorf("%w: use session rename to change an existing title", ErrUsage)
+		return usagef("use session rename to change an existing title")
 	}
 	return nil
 }
 
-func (o options) checkIO() error {
+func (o *options) checkIO() error {
 	if (o.promptFile != "" || o.promptsFile != "") && len(o.words) > 0 {
-		return fmt.Errorf("%w: choose a file or prompt words", ErrUsage)
+		return usagef("choose a file or prompt words")
 	}
 	if o.promptFile != "" && o.promptsFile != "" {
-		return fmt.Errorf("%w: choose --prompt-file or --prompts", ErrUsage)
-	}
-	if !slices.Contains(outputFormats, o.format) {
-		return fmt.Errorf("%w: --format must be text, json or jsonl", ErrUsage)
-	}
-	if o.json && o.format == "json" {
-		return fmt.Errorf("%w: choose --json for events or --format json for one result", ErrUsage)
+		return usagef("choose --prompt-file or --prompts")
 	}
 	if o.timeout < 0 {
-		return fmt.Errorf("%w: negative timeout", ErrUsage)
+		return usagef("negative timeout")
 	}
 	return nil
-}
-
-// promptsOf reads prompt words, one plain file or an ordered JSON batch.
-func promptsOf(o options, stdin io.Reader) ([]string, error) {
-	if o.promptsFile != "" {
-		return promptBatch(o.promptsFile, stdin)
-	}
-	prompt := strings.TrimSpace(strings.Join(o.words, " "))
-	if len(o.words) == 0 || !o.literal && prompt == "-" {
-		raw, err := promptBytes(o.promptFile, stdin)
-		if err != nil {
-			return nil, err
-		}
-		prompt = strings.TrimSpace(string(raw))
-	}
-	if prompt == "" {
-		return nil, fmt.Errorf("%w: no prompt given", ErrUsage)
-	}
-	return []string{prompt}, nil
-}
-
-func promptBatch(path string, stdin io.Reader) ([]string, error) {
-	data, err := promptBytes(path, stdin)
-	if err != nil {
-		return nil, err
-	}
-	var prompts []string
-	if err := json.Unmarshal(data, &prompts); err != nil {
-		return nil, fmt.Errorf("%w: read prompts: %w", ErrUsage, err)
-	}
-	if len(prompts) == 0 || slices.ContainsFunc(prompts, func(p string) bool { return strings.TrimSpace(p) == "" }) {
-		return nil, fmt.Errorf("%w: expected a nonempty list of nonempty prompts", ErrUsage)
-	}
-	return prompts, nil
-}
-
-func promptBytes(path string, stdin io.Reader) ([]byte, error) {
-	if path == "" || path == "-" {
-		data, err := io.ReadAll(stdin)
-		if err != nil {
-			return nil, fmt.Errorf("read the prompt from standard input: %w", err)
-		}
-		return data, nil
-	}
-	return os.ReadFile(path)
-}
-
-func directory(name string) (string, error) {
-	dir, err := filepath.Abs(name)
-	if err != nil {
-		return "", err
-	}
-	info, err := os.Stat(dir)
-	if err != nil {
-		return "", err
-	}
-	if !info.IsDir() {
-		return "", fmt.Errorf("%s is not a directory", dir)
-	}
-	return filepath.EvalSymlinks(dir)
 }
 
 func (o *options) resolvePaths() error {
@@ -295,32 +209,3 @@ func (o *options) resolvePaths() error {
 	}
 	return nil
 }
-
-func attachment(dir, name string, number int) (contract.Attachment, error) {
-	if name == "" {
-		return contract.Attachment{}, errors.New("empty attachment path")
-	}
-	if !filepath.IsAbs(name) {
-		name = filepath.Join(dir, name)
-	}
-	info, err := os.Stat(name)
-	if err != nil {
-		return contract.Attachment{}, err
-	}
-	kind := contract.AttachedFile
-	switch {
-	case info.IsDir():
-		kind = contract.AttachedFolder
-	case !info.Mode().IsRegular():
-		return contract.Attachment{}, fmt.Errorf("expected file or folder: %s", name)
-	case slices.Contains(imageEndings, strings.ToLower(filepath.Ext(name))):
-		kind = contract.AttachedImage
-	}
-	a := contract.Attachment{Path: name, Label: fmt.Sprintf("%s #%d", kind, number)}
-	if !a.Valid() {
-		return contract.Attachment{}, errors.New("invalid attachment path")
-	}
-	return a, nil
-}
-
-var imageEndings = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".tiff", ".tif", ".bmp"}

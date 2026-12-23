@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -30,30 +29,29 @@ func TestProposalsCommandsRouteToDaemon(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := client.New(client.Config{BaseURL: srv.URL})
-	ctx := context.Background()
 
-	if _, err := proposalsCommand(ctx, c, []string{"list"}); err != nil {
+	if _, err := operate(t, c, nil, "rules", "proposals", "list"); err != nil {
 		t.Fatalf("proposals list: %v", err)
 	}
 	if gotMethod != http.MethodGet || gotPath != contract.RouteRuleProposals || gotQuery != "status=pending" {
 		t.Fatalf("list hit %s %s?%s", gotMethod, gotPath, gotQuery)
 	}
 
-	if _, err := proposalsCommand(ctx, c, []string{"list", "--status", "all"}); err != nil {
+	if _, err := operate(t, c, nil, "rules", "proposals", "list", "--status", "all"); err != nil {
 		t.Fatalf("proposals list all: %v", err)
 	}
 	if gotQuery != "" {
 		t.Fatalf("list all query = %q, want empty", gotQuery)
 	}
 
-	if _, err := proposalsCommand(ctx, c, []string{"approve", "rp_1", "--body", "Updated body.", "--priority", "high"}); err != nil {
+	if _, err := operate(t, c, nil, "rules", "proposals", "approve", "rp_1", "--body", "Updated body.", "--priority", "high"); err != nil {
 		t.Fatalf("proposals approve: %v", err)
 	}
 	if gotMethod != http.MethodPost || gotPath != "/daemon/v1/rule-proposals/rp_1/approve" || gotBody["body"] != "Updated body." {
 		t.Fatalf("approve hit %s %s body=%+v", gotMethod, gotPath, gotBody)
 	}
 
-	if _, err := proposalsCommand(ctx, c, []string{"dismiss", "rp_1"}); err != nil {
+	if _, err := operate(t, c, nil, "rules", "proposals", "dismiss", "rp_1"); err != nil {
 		t.Fatalf("proposals dismiss: %v", err)
 	}
 	if gotMethod != http.MethodPost || gotPath != "/daemon/v1/rule-proposals/rp_1/dismiss" {

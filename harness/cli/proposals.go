@@ -3,104 +3,92 @@ package cli
 import (
 	"context"
 	"flag"
-	"fmt"
-	"io"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-func proposalsCommand(ctx context.Context, c *client.Client, args []string) (any, error) {
-	if len(args) == 0 {
-		return proposalsList(ctx, c, nil)
-	}
-	switch args[0] {
-	case "list":
-		return proposalsList(ctx, c, args[1:])
-	case "approve":
-		return proposalsApprove(ctx, c, args[1:])
-	case "dismiss":
-		return proposalsDismiss(ctx, c, args[1:])
-	default:
-		return nil, fmt.Errorf("%w: use rules proposals list, approve, or dismiss", ErrUsage)
+// proposalStatusAll is the word for the proposals of every status, which the
+// Daemon is asked for with none.
+const proposalStatusAll = "all"
+
+func proposalOperations() []operation {
+	return []operation{
+		listProposalsOperation(),
+		approveProposalOperation(),
+		{
+			path: "rules proposals dismiss", args: []argument{required("ID")}, effect: "edit", out: object("id status"), example: `"$id"`,
+			summary: "Dismiss a pending rule proposal without changing rule files.",
+			note:    "Get proposal IDs from rules proposals list.",
+			run: func(ctx context.Context, in *input) error {
+				return in.ask(ctx, func(c *client.Client) (any, error) { return c.DismissRuleProposal(ctx, in.arg(0)) })
+			},
+		},
 	}
 }
 
-type proposalFlags struct {
-	status, scope, slug, desc, priority, body string
-	required                                  bool
-	paths                                     []string
-}
-
-func (f *proposalFlags) flagSet(action string) *flag.FlagSet {
-	fs := flag.NewFlagSet(action, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	switch action {
-	case "list":
-		fs.StringVar(&f.status, "status", contract.ProposalStatusPending, "filter status: pending, approved, dismissed, or all")
-	case "approve":
-		fs.StringVar(&f.scope, "scope", "", "override scope: global or workspace")
-		fs.StringVar(&f.slug, "slug", "", "override rule slug")
-		fs.StringVar(&f.desc, "description", "", "override one-line summary")
-		fs.BoolVar(&f.required, "required", true, "override required flag")
-		fs.StringVar(&f.priority, "priority", "", "override priority: high, normal, or low")
-		fs.StringVar(&f.body, "body", "", "override rule Markdown body")
-		fs.Func("path", "override path globs (repeatable)", func(v string) error {
-			f.paths = append(f.paths, v)
-			return nil
-		})
-	}
-	return fs
-}
-
-func proposalsList(ctx context.Context, c *client.Client, args []string) (any, error) {
-	var f proposalFlags
-	if err := parseNoPositional(f.flagSet("list"), args); err != nil {
-		return nil, err
-	}
-	status := strings.TrimSpace(f.status)
-	if status == "all" {
-		status = ""
-	}
-	switch status {
-	case "", contract.ProposalStatusPending, contract.ProposalStatusApproved, contract.ProposalStatusDismissed:
-		return c.RuleProposals(ctx, status)
-	default:
-		return nil, fmt.Errorf("%w: --status must be pending, approved, dismissed, or all", ErrUsage)
+func listProposalsOperation() operation {
+	var status string
+	return operation{
+		path: "rules proposals list", form: "[--status pending|approved|dismissed|all]",
+		flags: func(f *flag.FlagSet) {
+			f.StringVar(&status, "status", contract.ProposalStatusPending, "filter status: pending, approved, dismissed, or all")
+		},
+		effect: effectRead, out: object("proposals problems?"), example: "--status pending",
+		summary: "List queued rule proposals from the remember tool.",
+		note:    "Defaults to pending proposals awaiting approval.",
+		run: func(ctx context.Context, in *input) error {
+			asked := strings.TrimSpace(status)
+			known := []string{"", proposalStatusAll, contract.ProposalStatusPending, contract.ProposalStatusApproved, contract.ProposalStatusDismissed}
+			if !slices.Contains(known, asked) {
+				return usagef("--status must be pending, approved, dismissed, or all")
+			}
+			if asked == proposalStatusAll {
+				asked = ""
+			}
+			return in.ask(ctx, func(c *client.Client) (any, error) { return c.RuleProposals(ctx, asked) })
+		},
 	}
 }
 
-func proposalsApprove(ctx context.Context, c *client.Client, args []string) (any, error) {
-	id, rest, err := requireLeadingSlug("rules proposals approve ID", args)
-	if err != nil {
-		return nil, err
+func approveProposalOperation() operation {
+	var (
+		change     contract.ApproveProposal
+		desc, body string
+		hard       bool
+		paths      []string
+	)
+	return operation{
+		path: "rules proposals approve", form: "ID [--body TEXT] [--priority LEVEL]", args: []argument{required("ID")},
+		flags: func(f *flag.FlagSet) {
+			f.StringVar(&change.Scope, "scope", "", "override scope: global or workspace")
+			f.StringVar(&change.Slug, "slug", "", "override rule slug")
+			f.StringVar(&desc, "description", "", "override one-line summary")
+			f.BoolVar(&hard, "required", true, "override required flag")
+			f.StringVar(&change.Priority, "priority", "", "override priority: high, normal, or low")
+			f.StringVar(&body, "body", "", "override rule Markdown body")
+			f.Var(repeated{values: &paths}, "path", "override path globs (repeatable)")
+		},
+		effect: "edit", out: object("proposal rule"), example: `"$id"`,
+		summary: "Approve a pending rule proposal and write the rule file.",
+		note:    "Optional flags override fields before writing. Returns conflict if the file changed on disk.",
+		run: func(ctx context.Context, in *input) error {
+			change.Description = ifGiven(in, "description", &desc)
+			change.Required = ifGiven(in, "required", &hard)
+			change.Body = ifGiven(in, "body", &body)
+			change.Paths = ifGiven(in, "path", &paths)
+			return in.ask(ctx, func(c *client.Client) (any, error) { return c.ApproveRuleProposal(ctx, in.arg(0), change) })
+		},
 	}
-	var f proposalFlags
-	fs := f.flagSet("approve")
-	if err := parseNoPositional(fs, rest); err != nil {
-		return nil, err
-	}
-	ov := contract.ApproveProposal{Scope: f.scope, Slug: f.slug, Priority: f.priority}
-	if flagVisited(fs, "description") {
-		ov.Description = &f.desc
-	}
-	if flagVisited(fs, "required") {
-		ov.Required = &f.required
-	}
-	if flagVisited(fs, "body") {
-		ov.Body = &f.body
-	}
-	if flagVisited(fs, "path") {
-		paths := append([]string(nil), f.paths...)
-		ov.Paths = &paths
-	}
-	return c.ApproveRuleProposal(ctx, id, ov)
 }
 
-func proposalsDismiss(ctx context.Context, c *client.Client, args []string) (any, error) {
-	if len(args) != 1 || strings.TrimSpace(args[0]) == "" || strings.HasPrefix(args[0], "-") {
-		return nil, fmt.Errorf("%w: use rules proposals dismiss ID", ErrUsage)
+// ifGiven is value when the person gave the flag, and nil else, which leaves
+// the proposal as it is.
+func ifGiven[T any](in *input, name string, value *T) *T {
+	if !in.given(name) {
+		return nil
 	}
-	return c.DismissRuleProposal(ctx, args[0])
+	return value
 }

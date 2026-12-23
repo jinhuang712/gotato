@@ -3,8 +3,6 @@ package cli
 import (
 	"context"
 	"flag"
-	"fmt"
-	"io"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/client"
@@ -12,286 +10,265 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-func rulesCommand(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
-	if len(args) == 0 {
-		return nil, fmt.Errorf("%w: expected a rules action", ErrUsage)
-	}
-	switch args[0] {
-	case "list":
-		return rulesList(ctx, c, args[1:])
-	case "show":
-		return rulesShow(ctx, c, args[1:])
-	case "set":
-		return rulesSet(ctx, c, args[1:], in)
-	case "enable":
-		return rulesToggle(ctx, c, args[1:], "enable")
-	case "disable":
-		return rulesToggle(ctx, c, args[1:], "disable")
-	case "delete":
-		return rulesDelete(ctx, c, args[1:])
-	case "proposals":
-		return proposalsCommand(ctx, c, args[1:])
-	default:
-		return nil, fmt.Errorf("%w: unknown rules action %q", ErrUsage, args[0])
+func ruleOperations() []operation {
+	return []operation{
+		listRulesOperation(),
+		showRuleOperation(),
+		setRuleOperation(),
+		turnRuleOperation("enable", "Enable an existing Gotato atomic rule."),
+		turnRuleOperation("disable", "Disable an existing Gotato atomic rule without deleting it."),
+		deleteRuleOperation(),
 	}
 }
 
-type ruleFlags struct {
-	scope, dir, desc, priority, body, revision string
-	required, enabled, everywhere              bool
-	paths                                      []string
-}
-
-func (f *ruleFlags) setFlags(name string) *flag.FlagSet {
-	fs := flag.NewFlagSet(name, flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	switch name {
-	case "list":
-		fs.StringVar(&f.dir, "dir", "", "optional workspace directory")
-		fs.BoolVar(&f.everywhere, "everywhere", false, "rules of every Workspace and of every folder a session works in")
-	case "show", "enable", "disable":
-		fs.StringVar(&f.scope, "scope", "", "rule scope: global or workspace")
-		fs.StringVar(&f.dir, "dir", "", "workspace directory (implies workspace scope)")
-	case "delete":
-		fs.StringVar(&f.scope, "scope", "", "rule scope: global or workspace")
-		fs.StringVar(&f.dir, "dir", "", "workspace directory (implies workspace scope)")
-		fs.StringVar(&f.revision, "revision", "", "optional expected file revision")
-	case "set":
-		f.addSetFlags(fs)
+func listRulesOperation() operation {
+	var (
+		dir        string
+		everywhere bool
+	)
+	return operation{
+		path: "rules list", form: "[--dir DIR|--everywhere]",
+		flags: func(f *flag.FlagSet) {
+			f.StringVar(&dir, "dir", "", "optional workspace directory")
+			f.BoolVar(&everywhere, "everywhere", false, "rules of every Workspace and of every folder a session works in")
+		},
+		effect: effectRead, out: object("rules workspace? problems?"), example: "--dir .",
+		summary:  "List Gotato atomic rules across global and optional workspace layers.",
+		note:     "Global rules always appear; pass --dir to include a folder or named Workspace, or --everywhere for all of them.",
+		describe: func(m *manual) { m.Rules = map[string]any{"exclusive": [][]string{{"--dir", "--everywhere"}}} },
+		run: func(ctx context.Context, in *input) error {
+			workspace, err := in.dirOf("dir", dir)
+			switch {
+			case err != nil:
+				return err
+			case everywhere && workspace != "":
+				return usagef("--everywhere takes no --dir")
+			}
+			return in.ask(ctx, func(c *client.Client) (any, error) {
+				if everywhere {
+					return c.RulesEverywhere(ctx)
+				}
+				return c.Rules(ctx, workspace)
+			})
+		},
 	}
-	return fs
 }
 
-func (f *ruleFlags) addSetFlags(fs *flag.FlagSet) {
-	fs.StringVar(&f.scope, "scope", "", "rule scope: global or workspace")
-	fs.StringVar(&f.dir, "dir", "", "workspace directory (implies workspace scope)")
-	fs.StringVar(&f.desc, "description", "", "short one-line summary")
-	fs.BoolVar(&f.required, "required", true, "true for hard constraint, false for preference")
-	fs.StringVar(&f.priority, "priority", "normal", "high, normal, or low")
-	fs.BoolVar(&f.enabled, "enabled", true, "whether the rule is active")
-	fs.StringVar(&f.body, "body", "", "rule Markdown body (or - / omit to read stdin)")
-	fs.StringVar(&f.revision, "revision", "", "optional expected file revision")
-	fs.Func("path", "path glob triggering this rule (repeatable), or \"\" for none", func(v string) error {
-		if v == "" {
-			f.paths = nil
-			return nil
+func showRuleOperation() operation {
+	var layer ruleLayer
+	return operation{
+		path: "rules show", form: "SLUG [--scope global|workspace] [--dir DIR]", args: []argument{required("SLUG")}, flags: layer.flags,
+		effect: effectRead, out: object("key slug layer required priority enabled body revision"), example: "no-emoji",
+		summary: "Inspect one Gotato atomic rule and its revision.",
+		note:    "Defaults to workspace scope when --dir is given, otherwise global.",
+		run: func(ctx context.Context, in *input) error {
+			if err := layer.settle(in); err != nil {
+				return err
+			}
+			return in.ask(ctx, func(c *client.Client) (any, error) { return c.Rule(ctx, layer.scope, layer.dir, in.arg(0)) })
+		},
+	}
+}
+
+// turnRuleOperation is rules enable, or disable.
+func turnRuleOperation(name, summary string) operation {
+	var layer ruleLayer
+	return operation{
+		path: "rules " + name, form: "SLUG [--scope global|workspace] [--dir DIR]", args: []argument{required("SLUG")}, flags: layer.flags,
+		effect: "edit", out: object("key slug enabled revision"), example: "no-emoji",
+		summary: summary,
+		note:    "Takes effect on the next Run of any matching session.",
+		run: func(ctx context.Context, in *input) error {
+			if err := layer.settle(in); err != nil {
+				return err
+			}
+			enabled := name == "enable"
+			change := contract.SetRuleEnabled{Scope: layer.scope, Workspace: layer.dir, Enabled: &enabled}
+			return in.ask(ctx, func(c *client.Client) (any, error) { return c.SetRuleEnabled(ctx, in.arg(0), change) })
+		},
+	}
+}
+
+func deleteRuleOperation() operation {
+	var (
+		layer    ruleLayer
+		revision string
+	)
+	return operation{
+		path: "rules delete", form: "SLUG [--scope global|workspace] [--dir DIR] [--revision REV]", args: []argument{required("SLUG")},
+		flags: func(f *flag.FlagSet) {
+			layer.flags(f)
+			revisionFlag(f, &revision)
+		},
+		effect: "remove", out: ok(), example: "no-emoji",
+		summary: "Delete a Gotato atomic rule file.",
+		note:    "Pass --revision for optimistic concurrency checking.",
+		run: func(ctx context.Context, in *input) error {
+			if err := layer.settle(in); err != nil {
+				return err
+			}
+			expected, err := in.revisionOf(revision)
+			if err != nil {
+				return err
+			}
+			return in.change(ctx, func(c *client.Client) error {
+				return c.DeleteRule(ctx, layer.scope, layer.dir, in.arg(0), expected)
+			})
+		},
+	}
+}
+
+// ruleEdit is what the flags of rules set give.
+type ruleEdit struct {
+	ruleLayer
+
+	desc, priority, body, revision string
+	required, enabled              bool
+	paths                          []string
+}
+
+func (e *ruleEdit) flags(f *flag.FlagSet) {
+	e.ruleLayer.flags(f)
+	revisionFlag(f, &e.revision)
+	f.StringVar(&e.desc, "description", "", "short one-line summary")
+	f.BoolVar(&e.required, "required", true, "true for hard constraint, false for preference")
+	f.StringVar(&e.priority, "priority", "normal", "high, normal, or low")
+	f.BoolVar(&e.enabled, "enabled", true, "whether the rule is active")
+	f.StringVar(&e.body, "body", "", "rule Markdown body (or - / omit to read stdin)")
+	f.Var(repeated{values: &e.paths, blankClears: true}, "path", "path glob triggering this rule (repeatable), or \"\" for none")
+}
+
+func setRuleOperation() operation {
+	var edit ruleEdit
+	return operation{
+		path: "rules set", form: "SLUG [--scope global|workspace] [--dir DIR] [--body TEXT]", args: []argument{required("SLUG")}, flags: edit.flags,
+		effect: "edit", out: object("key slug layer required priority enabled revision"), example: "no-emoji --body 'Do not use emoji.'",
+		summary:  "Create or update one Gotato atomic rule.",
+		note:     "Reads Markdown body from stdin when --body is omitted or -. Any other flag left out keeps what an existing rule has.",
+		describe: func(m *manual) { m.IO["stdin"] = "Markdown rule body if --body is omitted or -" },
+		run:      func(ctx context.Context, in *input) error { return setRule(ctx, in, edit) },
+	}
+}
+
+// setRule makes a rule, or changes what the flags give of one that is there.
+func setRule(ctx context.Context, in *input, edit ruleEdit) error {
+	if err := edit.settle(in); err != nil {
+		return err
+	}
+	expected, err := in.revisionOf(edit.revision)
+	if err != nil {
+		return err
+	}
+	if edit.body, err = ruleBody(edit.body, in); err != nil {
+		return err
+	}
+	rule := contract.SaveRule{
+		Scope: edit.scope, Workspace: edit.dir, Slug: in.arg(0), Description: edit.desc, Required: &edit.required,
+		Priority: edit.priority, Enabled: &edit.enabled, Paths: edit.paths, Body: edit.body, ExpectedRevision: expected,
+	}
+	return in.ask(ctx, func(c *client.Client) (any, error) {
+		now, err := c.Rule(ctx, rule.Scope, rule.Workspace, rule.Slug)
+		switch {
+		case err == nil:
+			keepRule(&rule, now, in)
+		case !client.IsCode(err, string(models.CodeNotFound)):
+			return nil, err
 		}
-		f.paths = append(f.paths, v)
-		return nil
+		return c.SaveRule(ctx, rule)
 	})
 }
 
-func rulesList(ctx context.Context, c *client.Client, args []string) (any, error) {
-	var f ruleFlags
-	fs := f.setFlags("list")
-	if err := parseNoPositional(fs, args); err != nil {
-		return nil, err
-	}
-	ws, err := optionalDirFlag(fs, f.dir)
-	if err != nil {
-		return nil, err
-	}
-	if f.everywhere {
-		if ws != "" {
-			return nil, fmt.Errorf("%w: --everywhere takes no --dir", ErrUsage)
-		}
-		return c.RulesEverywhere(ctx)
-	}
-	return c.Rules(ctx, ws)
-}
-
-type ruleTarget struct {
-	slug, scope, ws string
-	rev             *string
-	flags           ruleFlags
-	// given reports whether the person gave a flag.
-	given func(name string) bool
-}
-
-// keep fills the flags that were not given from the rule as it stands, and
-// expects that nobody changes it meanwhile.
-func (t *ruleTarget) keep(cur contract.AtomicRuleInfo) {
-	f := &t.flags
+// keepRule fills what the person did not give of a rule from the rule as it
+// stands, and expects that nobody changes it meanwhile.
+func keepRule(rule *contract.SaveRule, now contract.AtomicRuleInfo, in *input) {
 	for name, take := range map[string]func(){
-		"description": func() { f.desc = cur.Description },
-		"required":    func() { f.required = cur.Required },
-		"priority":    func() { f.priority = cur.Priority },
-		"enabled":     func() { f.enabled = cur.Enabled },
-		"path":        func() { f.paths = cur.Paths },
-		"revision":    func() { t.rev = &cur.Revision },
+		"description": func() { rule.Description = now.Description },
+		"required":    func() { rule.Required = &now.Required },
+		"priority":    func() { rule.Priority = now.Priority },
+		"enabled":     func() { rule.Enabled = &now.Enabled },
+		"path":        func() { rule.Paths = now.Paths },
+		"revision":    func() { rule.ExpectedRevision = &now.Revision },
 	} {
-		if !t.given(name) {
+		if !in.given(name) {
 			take()
 		}
 	}
 }
 
-func parseRuleTarget(action string, args []string) (ruleTarget, error) {
-	slug, rest, err := requireLeadingSlug("rules "+action+" SLUG", args)
-	if err != nil {
-		return ruleTarget{}, err
-	}
-	var f ruleFlags
-	fs := f.setFlags(action)
-	if err := parseNoPositional(fs, rest); err != nil {
-		return ruleTarget{}, err
-	}
-	scope, ws, err := resolveRuleScope(fs, f.scope, f.dir)
-	if err != nil {
-		return ruleTarget{}, err
-	}
-	rev, err := optionalRevisionFlag(fs, f.revision)
-	if err != nil {
-		return ruleTarget{}, err
-	}
-	given := func(name string) bool { return flagVisited(fs, name) }
-	return ruleTarget{slug: slug, scope: scope, ws: ws, rev: rev, flags: f, given: given}, nil
+// ruleLayer is where a rule is kept, as the flags of its operation say it.
+type ruleLayer struct{ scope, dir string }
+
+func (l *ruleLayer) flags(f *flag.FlagSet) {
+	f.StringVar(&l.scope, "scope", "", "rule scope: global or workspace")
+	f.StringVar(&l.dir, "dir", "", "workspace directory (implies workspace scope)")
 }
 
-func rulesShow(ctx context.Context, c *client.Client, args []string) (any, error) {
-	t, err := parseRuleTarget("show", args)
+// settle makes the layer the one that the Daemon is asked for: a scope, and the
+// whole path of its directory when it has one.
+func (l *ruleLayer) settle(in *input) error {
+	dir, err := in.dirOf("dir", l.dir)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return c.Rule(ctx, t.scope, t.ws, t.slug)
-}
-
-// rulesSet makes a rule, or changes what the flags give of one that is there.
-func rulesSet(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
-	t, err := parseRuleTarget("set", args)
-	if err != nil {
-		return nil, err
-	}
-	body, err := resolveRuleBody(t.flags.body, in)
-	if err != nil {
-		return nil, err
-	}
-	cur, err := c.Rule(ctx, t.scope, t.ws, t.slug)
+	l.dir, l.scope = dir, strings.TrimSpace(l.scope)
 	switch {
-	case err == nil:
-		t.keep(cur)
-	case !client.IsCode(err, string(models.CodeNotFound)):
-		return nil, err
-	}
-	req := contract.SaveRule{
-		Scope:            t.scope,
-		Workspace:        t.ws,
-		Slug:             t.slug,
-		Description:      t.flags.desc,
-		Required:         &t.flags.required,
-		Priority:         t.flags.priority,
-		Enabled:          &t.flags.enabled,
-		Paths:            t.flags.paths,
-		Body:             body,
-		ExpectedRevision: t.rev,
-	}
-	return c.SaveRule(ctx, req)
-}
-
-func rulesToggle(ctx context.Context, c *client.Client, args []string, action string) (any, error) {
-	t, err := parseRuleTarget(action, args)
-	if err != nil {
-		return nil, err
-	}
-	enabled := action == "enable"
-	return c.SetRuleEnabled(ctx, t.slug, contract.SetRuleEnabled{Scope: t.scope, Workspace: t.ws, Enabled: &enabled})
-}
-
-func rulesDelete(ctx context.Context, c *client.Client, args []string) (any, error) {
-	t, err := parseRuleTarget("delete", args)
-	if err != nil {
-		return nil, err
-	}
-	return serviceChanged(c.DeleteRule(ctx, t.scope, t.ws, t.slug, t.rev))
-}
-
-func requireLeadingSlug(usage string, args []string) (string, []string, error) {
-	if len(args) == 0 || strings.TrimSpace(args[0]) == "" || strings.HasPrefix(args[0], "-") {
-		return "", nil, fmt.Errorf("%w: use %s [flags]", ErrUsage, usage)
-	}
-	return args[0], args[1:], nil
-}
-
-func parseNoPositional(fs *flag.FlagSet, args []string) error {
-	if err := fs.Parse(args); err != nil {
-		return fmt.Errorf("%w: %w", ErrUsage, err)
-	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("%w: unexpected argument %q", ErrUsage, fs.Arg(0))
+	case l.scope == "" && dir != "":
+		l.scope = contract.RuleScopeWorkspace
+	case l.scope == "":
+		l.scope = contract.RuleScopeGlobal
+	case l.scope == contract.RuleScopeWorkspace && dir == "":
+		if l.dir, err = directory("."); err != nil {
+			return usagef("%w", err)
+		}
+	case l.scope != contract.RuleScopeGlobal && l.scope != contract.RuleScopeWorkspace:
+		return usagef("--scope must be global or workspace")
 	}
 	return nil
 }
 
-func optionalDirFlag(fs *flag.FlagSet, raw string) (string, error) {
-	if !flagVisited(fs, "dir") {
+func revisionFlag(f *flag.FlagSet, revision *string) {
+	f.StringVar(revision, "revision", "", "optional expected file revision")
+}
+
+// revisionOf is the revision a change expects, or nil when none was given.
+func (in *input) revisionOf(revision string) (*string, error) {
+	if !in.given("revision") {
+		return nil, nil
+	}
+	if strings.TrimSpace(revision) == "" {
+		return nil, usagef("--revision must not be empty")
+	}
+	return &revision, nil
+}
+
+// dirOf is the whole path of a directory that a flag gave, or "" when the flag
+// was not given.
+func (in *input) dirOf(name, value string) (string, error) {
+	if !in.given(name) {
 		return "", nil
 	}
-	if strings.TrimSpace(raw) == "" {
-		return "", fmt.Errorf("%w: --dir requires a directory", ErrUsage)
+	if strings.TrimSpace(value) == "" {
+		return "", usagef("--%s requires a directory", name)
 	}
-	dir, err := directory(raw)
+	dir, err := directory(value)
 	if err != nil {
-		return "", fmt.Errorf("%w: %w", ErrUsage, err)
+		return "", usagef("%w", err)
 	}
 	return dir, nil
 }
 
-func optionalRevisionFlag(fs *flag.FlagSet, raw string) (*string, error) {
-	if !flagVisited(fs, "revision") {
-		return nil, nil
+// ruleBody is the body a flag gave, or that of standard input.
+func ruleBody(given string, in *input) (string, error) {
+	if given != "" && given != "-" {
+		return given, nil
 	}
-	if strings.TrimSpace(raw) == "" {
-		return nil, fmt.Errorf("%w: --revision must not be empty", ErrUsage)
-	}
-	rev := raw
-	return &rev, nil
-}
-
-func resolveRuleScope(fs *flag.FlagSet, scope, rawDir string) (string, string, error) {
-	ws, err := optionalDirFlag(fs, rawDir)
-	if err != nil {
-		return "", "", err
-	}
-	scope = strings.TrimSpace(scope)
-	if scope == "" {
-		if ws != "" {
-			return contract.RuleScopeWorkspace, ws, nil
-		}
-		return contract.RuleScopeGlobal, "", nil
-	}
-	if scope == contract.RuleScopeWorkspace && ws == "" {
-		ws, err = directory(".")
-		if err != nil {
-			return "", "", fmt.Errorf("%w: %w", ErrUsage, err)
-		}
-	}
-	if scope != contract.RuleScopeGlobal && scope != contract.RuleScopeWorkspace {
-		return "", "", fmt.Errorf("%w: --scope must be global or workspace", ErrUsage)
-	}
-	return scope, ws, nil
-}
-
-func resolveRuleBody(raw string, in io.Reader) (string, error) {
-	if raw != "" && raw != "-" {
-		return raw, nil
-	}
-	data, err := readServiceInput(in)
+	data, err := readInput(in.stdin)
 	if err != nil {
 		return "", err
 	}
 	body := strings.TrimSpace(string(data))
 	if body == "" {
-		return "", fmt.Errorf("%w: rule body is required via --body or stdin", ErrUsage)
+		return "", usagef("rule body is required via --body or stdin")
 	}
 	return body, nil
-}
-
-func flagVisited(fs *flag.FlagSet, name string) bool {
-	found := false
-	fs.Visit(func(v *flag.Flag) {
-		if v.Name == name {
-			found = true
-		}
-	})
-	return found
 }

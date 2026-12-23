@@ -11,7 +11,7 @@ import (
 // and admission of its prompt. A live delta can also arrive mid-reply.
 func TestOnlyTheSubmittedRunReachesTheCLI(t *testing.T) {
 	var out bytes.Buffer
-	p := &printer{render: options{json: true}.renderer(&out), runs: 1, ended: make(chan core.RunEnded, 2)}
+	p := &printer{render: (&options{format: formatJSONL}).renderer(&out), runs: 1, ended: make(chan core.RunEnded, 2)}
 	id := p.expect()
 	p.apply(core.TextDelta{RunID: "desktop", Text: "secret"})
 	p.apply(core.RunStarted{RunID: "desktop", RequestID: "other", Number: 1})

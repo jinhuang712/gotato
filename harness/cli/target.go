@@ -10,10 +10,10 @@ import (
 )
 
 // sessionFor is the Session the prompts go to, and the number of the last
-// stored Event it held before them. It is a new Session whose Workspace is
-// workspace, or, by --continue, the newest Session of workspace that has no
-// Parent, or the one --resume names.
-func sessionFor(ctx context.Context, c *client.Client, workspace string, o options) (id string, after uint64, err error) {
+// stored Event it held before them. It is a new Session, or the newest
+// conversation of the directory by --continue, or the one --resume names, or a
+// copy of either by --fork.
+func sessionFor(ctx context.Context, c *client.Client, o *options) (id string, after uint64, err error) {
 	switch {
 	case o.session != "":
 		id = o.session
@@ -23,7 +23,7 @@ func sessionFor(ctx context.Context, c *client.Client, workspace string, o optio
 		}
 	default:
 		var created contract.SessionInfo
-		created, err = c.NewSession(ctx, contract.NewSession{Workspace: workspace, Model: o.model, Effort: o.effort, NoSubagents: o.noSubagents})
+		created, err = c.NewSession(ctx, contract.NewSession{Workspace: o.workspace, Model: o.model, Effort: o.effort, NoSubagents: o.noSubagents})
 		return created.ID, 0, err
 	}
 	if o.fork {

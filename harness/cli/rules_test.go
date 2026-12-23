@@ -36,46 +36,46 @@ func TestRulesCommandsRouteToDaemon(t *testing.T) {
 	c := client.New(client.Config{BaseURL: srv.URL})
 	ctx := context.Background()
 
-	if _, err := rulesCommand(ctx, c, []string{"list", "--dir", ws}, nil); err != nil {
+	if _, err := operate(t, c, nil, "rules", "list", "--dir", ws); err != nil {
 		t.Fatalf("rules list: %v", err)
 	}
 	if gotMethod != http.MethodGet || gotPath != contract.RouteRules || !strings.Contains(gotQuery, "workspace=") {
 		t.Fatalf("list hit %s %s?%s", gotMethod, gotPath, gotQuery)
 	}
 
-	if _, err := rulesCommand(ctx, c, []string{"list", "--everywhere"}, nil); err != nil || gotPath != contract.RouteRules || gotQuery != "everywhere=true" {
+	if _, err := operate(t, c, nil, "rules", "list", "--everywhere"); err != nil || gotPath != contract.RouteRules || gotQuery != "everywhere=true" {
 		t.Fatalf("list --everywhere hit %s?%s, %v", gotPath, gotQuery, err)
 	}
 
-	if _, err := rulesCommand(ctx, c, []string{"set", "no-emoji", "--priority", "high", "--path", "**/*.go"}, strings.NewReader("No emoji.\n")); err != nil {
+	if _, err := operate(t, c, strings.NewReader("No emoji.\n"), "rules", "set", "no-emoji", "--priority", "high", "--path", "**/*.go"); err != nil {
 		t.Fatalf("rules set: %v", err)
 	}
 	if gotMethod != http.MethodPost || gotPath != contract.RouteRules || gotBody["slug"] != "no-emoji" || gotBody["body"] != "No emoji." {
 		t.Fatalf("set hit %s %s body=%+v", gotMethod, gotPath, gotBody)
 	}
 
-	if _, err := rulesCommand(ctx, c, []string{"show", "no-emoji"}, nil); err != nil {
+	if _, err := operate(t, c, nil, "rules", "show", "no-emoji"); err != nil {
 		t.Fatalf("rules show: %v", err)
 	}
 	if gotMethod != http.MethodGet || gotPath != "/daemon/v1/rules/no-emoji" || gotQuery != "scope=global" {
 		t.Fatalf("show hit %s %s?%s", gotMethod, gotPath, gotQuery)
 	}
 
-	if _, err := rulesCommand(ctx, c, []string{"disable", "no-emoji"}, nil); err != nil {
+	if _, err := operate(t, c, nil, "rules", "disable", "no-emoji"); err != nil {
 		t.Fatalf("rules disable: %v", err)
 	}
-	if gotMethod != http.MethodPost || gotPath != "/daemon/v1/rules/no-emoji" || gotBody["enabled"] != false {
+	if gotMethod != http.MethodPost || gotPath != "/daemon/v1/rules/no-emoji" || !says(gotBody["enabled"], false) {
 		t.Fatalf("disable hit %s %s body=%+v", gotMethod, gotPath, gotBody)
 	}
 
-	if _, err := rulesCommand(ctx, c, []string{"enable", "no-emoji"}, nil); err != nil {
+	if _, err := operate(t, c, nil, "rules", "enable", "no-emoji"); err != nil {
 		t.Fatalf("rules enable: %v", err)
 	}
-	if gotMethod != http.MethodPost || gotBody["enabled"] != true {
+	if gotMethod != http.MethodPost || !says(gotBody["enabled"], true) {
 		t.Fatalf("enable hit %s body=%+v", gotMethod, gotBody)
 	}
 
-	if _, err := rulesCommand(ctx, c, []string{"delete", "no-emoji", "--revision", "rev1"}, nil); err != nil {
+	if _, err := operate(t, c, nil, "rules", "delete", "no-emoji", "--revision", "rev1"); err != nil {
 		t.Fatalf("rules delete: %v", err)
 	}
 	if gotMethod != http.MethodDelete || !strings.Contains(gotQuery, "revision=rev1") {
@@ -92,7 +92,7 @@ func TestRulesCommandsRouteToDaemon(t *testing.T) {
 		{"list", "--dir", ""},
 		{"list", "--dir", ws, "--everywhere"},
 	} {
-		if _, err := rulesCommand(ctx, c, bad, nil); !errors.Is(err, ErrUsage) {
+		if _, err := operate(t, c, nil, append([]string{"rules"}, bad...)...); !errors.Is(err, ErrUsage) {
 			t.Fatalf("rules %v err = %v, want ErrUsage", bad, err)
 		}
 	}
@@ -140,7 +140,7 @@ func TestRulesSetKeepsWhatIsLeftOut(t *testing.T) {
 	} {
 		missing = tc.missing
 		tc.want.Scope, tc.want.Slug = contract.RuleScopeGlobal, "style"
-		if _, err := rulesCommand(t.Context(), c, append([]string{"set", "style"}, tc.args...), nil); err != nil {
+		if _, err := operate(t, c, nil, append([]string{"rules", "set", "style"}, tc.args...)...); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 		if !reflect.DeepEqual(saved, tc.want) {

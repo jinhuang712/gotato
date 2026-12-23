@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -92,7 +93,12 @@ func TestOutputSelectorValidationPreservesOperands(t *testing.T) {
 		"config set KEY --json", "config providers add --json",
 	} {
 		cmd := Command{Preferences: func(string, []string) (any, error) { return nil, nil }}
-		if err := cmd.outputUsage(strings.Fields(args)); err != nil {
+		op, rest, ok := find(cmd.operations(), strings.Fields(args))
+		if !ok {
+			continue
+		}
+		_, err := op.parse(rest)
+		if _, advised := errors.AsType[*outputUsageError](err); advised {
 			t.Errorf("output validation for %q: %v", args, err)
 		}
 	}

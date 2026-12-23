@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -48,49 +47,62 @@ func (h *helperRuns) note(e core.Event) {
 // reported and the Runs their reports started have ended, and fails when the
 // last of those did not complete. A conversation with no such helper waits for
 // nothing.
-func (p *printer) settle(ctx context.Context, c *client.Client, session string) error {
-	p.mu.Lock()
-	started := p.helpers.started
-	p.mu.Unlock()
-	if !started {
+func (f *follower) settle(ctx context.Context) error {
+	if !f.printer.startedHelper() {
 		return nil
 	}
 	tick := time.NewTicker(settleTick)
 	defer tick.Stop()
 	for {
-		settled, err := p.settled(ctx, c, session)
+		settled, err := f.settled(ctx)
 		switch {
 		case ctx.Err() != nil:
-			return p.leave(ctx, c, session)
+			return f.leave(ctx)
 		case err != nil:
 			return err
 		case settled:
-			return p.reported()
+			return f.printer.reported()
 		}
 		select {
 		case <-tick.C:
-		case err := <-p.watched:
+		case err := <-f.watched:
 			return err
 		case <-ctx.Done():
-			return p.leave(ctx, c, session)
+			return f.leave(ctx)
 		}
 	}
 }
 
+// startedHelper reports whether a Run printed here started a background
+// helper.
+func (p *printer) startedHelper() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.helpers.started
+}
+
+// printing reports whether a Run printed here goes on.
+func (p *printer) printing() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.current != ""
+}
+
 // settled says no report is on its way, no Run goes on, and the watch has
 // read the Session to its end. A Run that did not complete settles at once.
-func (p *printer) settled(ctx context.Context, c *client.Client, session string) (bool, error) {
+func (f *follower) settled(ctx context.Context) (bool, error) {
+	p := f.printer
 	p.mu.Lock()
 	done := p.done
 	p.mu.Unlock()
 	if done {
 		return true, nil
 	}
-	info, err := c.Session(ctx, session)
+	info, err := f.client.Session(ctx, f.session)
 	if err != nil || info.Running || info.Helpers > 0 {
 		return false, err
 	}
-	head, err := lastEventOf(ctx, c, session)
+	head, err := lastEventOf(ctx, f.client, f.session)
 	if err != nil {
 		return false, err
 	}
@@ -114,15 +126,11 @@ func (p *printer) reported() error {
 // leave answers Control+C while the command waits for helpers: it stops the
 // Run a report started, if one goes on. A helper itself goes on in the
 // Daemon, as it does after Stop in the window.
-func (p *printer) leave(ctx context.Context, c *client.Client, session string) error {
-	p.mu.Lock()
-	running := p.current != ""
-	p.mu.Unlock()
-	if !running {
+func (f *follower) leave(ctx context.Context) error {
+	if !f.printer.printing() {
 		return errInterrupted
 	}
-	// [LIVENESS] a Daemon that does not answer cannot hold the command after Control+C.
-	wait, cancel := context.WithTimeout(context.WithoutCancel(ctx), abortWait)
+	wait, cancel := afterInterrupt(ctx)
 	defer cancel()
-	return errors.Join(errInterrupted, c.Abort(wait, session))
+	return errors.Join(errInterrupted, f.client.Abort(wait, f.session))
 }

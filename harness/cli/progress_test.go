@@ -118,26 +118,30 @@ func TestMarkOnlyForColorTextTerminals(t *testing.T) {
 		}
 	}
 	text := options{format: "text"}
-	if m := (Command{}).markFor(text, nil, env("TERM", "xterm-256color")); m == nil || m.truecolor {
+	if m := (invocation{}).markFor(&text, env("TERM", "xterm-256color")); m == nil || m.truecolor {
 		t.Fatalf("256-color terminal: %+v", m)
 	}
-	if m := (Command{}).markFor(text, nil, env("TERM", "xterm-256color", "COLORTERM", "truecolor")); m == nil || !m.truecolor {
+	if m := (invocation{}).markFor(&text, env("TERM", "xterm-256color", "COLORTERM", "truecolor")); m == nil || !m.truecolor {
 		t.Fatalf("truecolor terminal: %+v", m)
 	}
+	asked, err := parseOptions([]string{"--json", "ping"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, c := range map[string]struct {
-		cmd Command
+		inv invocation
 		o   options
 		env func(string) string
 	}{
 		"jsonl":       {o: options{format: "jsonl"}, env: env("TERM", "xterm")},
-		"--json":      {o: options{format: "text", json: true}, env: env("TERM", "xterm")},
+		"--json":      {o: asked, env: env("TERM", "xterm")},
 		"json":        {o: options{format: "json"}, env: env("TERM", "xterm")},
-		"json-errors": {cmd: Command{jsonErrors: true}, o: text, env: env("TERM", "xterm")},
+		"json-errors": {inv: invocation{jsonErrors: true}, o: text, env: env("TERM", "xterm")},
 		"NO_COLOR":    {o: text, env: env("TERM", "xterm", "NO_COLOR", "1")},
 		"dumb":        {o: text, env: env("TERM", "dumb")},
 		"no TERM":     {o: text, env: env()},
 	} {
-		if m := c.cmd.markFor(c.o, nil, c.env); m != nil {
+		if m := c.inv.markFor(&c.o, c.env); m != nil {
 			t.Errorf("%s shows the mark", name)
 		}
 	}
@@ -172,7 +176,7 @@ func TestRedirectedOutputIsNoTerminal(t *testing.T) {
 			t.Errorf("%T counts as a terminal", out)
 		}
 	}
-	if m := (Command{}).progressFor(options{format: "text"}, file, devNull); m != nil {
+	if m := (invocation{out: file, notes: devNull}).progressFor(&options{format: "text"}); m != nil {
 		t.Fatal("redirected streams show the mark")
 	}
 }
@@ -182,7 +186,7 @@ func TestRedirectedOutputIsNoTerminal(t *testing.T) {
 func TestMarkClearsBeforeEachAnswer(t *testing.T) {
 	var term bytes.Buffer
 	m := &progress{w: &term, truecolor: true}
-	p := &printer{render: options{format: "text"}.renderer(&term), runs: 2, ended: make(chan core.RunEnded, 2), mark: m}
+	p := &printer{render: (&options{format: "text"}).renderer(&term), runs: 2, ended: make(chan core.RunEnded, 2), mark: m}
 	for i, answer := range []string{"first", "second"} {
 		term.Reset()
 		id := p.expect()

@@ -27,9 +27,9 @@ func isDaemon(args []string) bool {
 // `<this program> daemon` when it finds none of this build, and names the
 // folder of its socket in the environment.
 func (cmd Command) runDaemon() error {
-	home, err := os.UserHomeDir()
+	home, err := homeDir()
 	if err != nil {
-		return fmt.Errorf("find the home directory: %w", err)
+		return err
 	}
 	dirs := local.DirsOf(home)
 	if dir := os.Getenv(client.EnvRunDir); dir != "" {
@@ -38,9 +38,22 @@ func (cmd Command) runDaemon() error {
 	return local.ServeDaemon(dirs, cmd.toolProvider(dirs.Global), os.Stderr)
 }
 
-// connect finds the Daemon of this build under a home directory, or starts
-// this program as one, and returns a Client of it.
-func connect(ctx context.Context, home string) (*client.Client, error) {
+// homeDir is the person's home directory.
+func homeDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("find the home directory: %w", err)
+	}
+	return home, nil
+}
+
+// connect finds the Daemon of this build under the person's home directory, or
+// starts this program as one, and returns a Client of it.
+func connect(ctx context.Context) (*client.Client, error) {
+	home, err := homeDir()
+	if err != nil {
+		return nil, err
+	}
 	return client.Connect(ctx, ConnectConfig(home, ""))
 }
 

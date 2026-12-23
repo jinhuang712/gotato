@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -96,8 +95,7 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 			}))
 			defer daemon.Close()
 			c := client.New(client.Config{BaseURL: daemon.URL})
-			var out bytes.Buffer
-			err := serviceConfig(t.Context(), c, strings.Fields(tt.command), strings.NewReader(tt.input), &out)
+			out, err := operate(t, c, strings.NewReader(tt.input), append([]string{"config"}, strings.Fields(tt.command)...)...)
 			switch {
 			case tt.failure == "" && err != nil:
 				t.Fatal(err)
@@ -108,7 +106,7 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 			if want == "" && tt.failure == "" {
 				want = `{"ok":true}`
 			}
-			checkServiceJSON(t, out.String(), want)
+			checkServiceJSON(t, out, want)
 		})
 	}
 }
@@ -122,16 +120,15 @@ func TestServiceConfigRejectsInvalidInputWithoutEchoingIt(t *testing.T) {
 		{"mcp put", `{"name":"demo","env":{"TOKEN":false}} fake-secret`},
 		{"mcp put", `{"name":"demo","command":"ignored"} {"env":{"TOKEN":"fake-secret"}}`},
 		{"mcp put", "null"},
-		{"mcp put", strings.Repeat(" ", maxServiceInputBytes) + "{}"},
+		{"mcp put", strings.Repeat(" ", maxInputBytes) + "{}"},
 		{"mcp tool toggle demo example", ""},
 		{"scenarios set", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.command, func(t *testing.T) {
-			var out bytes.Buffer
-			err := serviceConfig(t.Context(), nil, strings.Fields(tt.command), strings.NewReader(tt.input), &out)
-			if !errors.Is(err, ErrUsage) || strings.Contains(err.Error(), "fake-secret") || out.Len() != 0 {
-				t.Errorf("want usage error without input or output, got %v and %q", err, out.String())
+			out, err := operate(t, nil, strings.NewReader(tt.input), append([]string{"config"}, strings.Fields(tt.command)...)...)
+			if !errors.Is(err, ErrUsage) || strings.Contains(err.Error(), "fake-secret") || out != "" {
+				t.Errorf("want usage error without input or output, got %v and %q", err, out)
 			}
 		})
 	}
@@ -174,13 +171,13 @@ func TestConfigSignInHoldsDaemonUntilConnected(t *testing.T) {
 	}))
 	defer daemon.Close()
 	c := client.New(client.Config{BaseURL: daemon.URL})
-	var out bytes.Buffer
-	if err := serviceConfig(t.Context(), c, []string{"providers", "sign-in", "chatgpt"}, nil, &out); err != nil {
+	out, err := operate(t, c, nil, "config", "providers", "sign-in", "chatgpt")
+	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if len(lines) != 2 {
-		t.Fatalf("expected URL and outcome, got %q", out.String())
+		t.Fatalf("expected URL and outcome, got %q", out)
 	}
 	checkServiceJSON(t, lines[0], pending)
 	checkServiceJSON(t, lines[1], connected)

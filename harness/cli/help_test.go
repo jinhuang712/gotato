@@ -31,7 +31,7 @@ func TestCommandDiscovery(t *testing.T) {
 		var root struct {
 			Version  int `json:"help_version"`
 			Build    string
-			Commands []operation
+			Commands []entry
 			Options  []struct{ Name string }
 		}
 		raw := exec("--help", "--json")

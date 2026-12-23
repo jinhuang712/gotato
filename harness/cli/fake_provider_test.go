@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
@@ -109,8 +110,47 @@ func (r *requests) seen() []string {
 // returns what it printed and said.
 func invoke(ctx context.Context, stdin string, args ...string) (out, notes string, err error) {
 	var o, n bytes.Buffer
-	err = (Command{}).run(ctx, args, strings.NewReader(stdin), &o, &n)
+	err = invocation{stdin: strings.NewReader(stdin), out: &o, notes: &n}.run(ctx, args)
 	return o.String(), n.String(), err
+}
+
+// operate runs the operation of args as the program does, against the Daemon of
+// c, with stdin as its standard input, and returns what it printed.
+func operate(t *testing.T, c *client.Client, stdin io.Reader, args ...string) (string, error) {
+	t.Helper()
+	op, rest, ok := find(Command{}.operations(), args)
+	if !ok {
+		return "", ErrUsage
+	}
+	in, err := op.parse(rest)
+	if err != nil {
+		return "", err
+	}
+	var out bytes.Buffer
+	in.stdin, in.out = stdin, &out
+	in.daemon = func(context.Context) (*client.Client, error) { return c, nil }
+	err = op.run(t.Context(), in)
+	return out.String(), err
+}
+
+// says reports whether v, a value read from JSON, is the boolean want, and is
+// there.
+func says(v any, want bool) bool {
+	got, ok := v.(bool)
+	return ok && got == want
+}
+
+// answerOf is what operate printed, as a T.
+func answerOf[T any](t *testing.T, c *client.Client, stdin io.Reader, args ...string) (answer T, err error) {
+	t.Helper()
+	out, err := operate(t, c, stdin, args...)
+	if err != nil {
+		return answer, err
+	}
+	if err := json.Unmarshal([]byte(out), &answer); err != nil {
+		t.Fatalf("%q printed %q: %v", args, out, err)
+	}
+	return answer, nil
 }
 
 // eventsOf parses the lines printed, failing on one that is not JSON.

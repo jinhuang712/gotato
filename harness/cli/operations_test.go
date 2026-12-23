@@ -25,7 +25,7 @@ func TestManagementOutputContracts(t *testing.T) {
 		}
 	}
 	events := cmd.manual("session events")
-	if events.IO["cursor"] != "events[-1].number" || events.IO["follow"] != false {
+	if events.IO["cursor"] != "events[-1].number" || !says(events.IO["follow"], false) {
 		t.Errorf("event page: %v", events.IO)
 	}
 	if len(events.Options) != 2 || events.Options[1].Default != 100 || events.Options[1].Minimum == nil || *events.Options[1].Minimum != 1 {
@@ -36,7 +36,7 @@ func TestManagementOutputContracts(t *testing.T) {
 		t.Fatalf("fork options: %+v", fork.Options)
 	}
 	settings := cmd.manual("config set")
-	if settings.IO["atomic"] != true || !reflect.DeepEqual(settings.IO["verify_argv"], []string{"config", "get", "KEY"}) {
+	if !says(settings.IO["atomic"], true) || !reflect.DeepEqual(settings.IO["verify_argv"], []string{"config", "get", "KEY"}) {
 		t.Errorf("edit: %v", settings.IO)
 	}
 }

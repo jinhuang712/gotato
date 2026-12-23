@@ -2,7 +2,7 @@ package cli
 
 import (
 	"context"
-	"fmt"
+	"flag"
 	"slices"
 	"strings"
 
@@ -49,34 +49,34 @@ type historyStep struct {
 
 type rewindSpan struct{ kept, seq uint64 }
 
-func sessionHistoryCommand(ctx context.Context, c *client.Client, id string, args []string) (any, error) {
-	var o sessionOperands
-	if err := parseSessionFlags(o.flags("history"), args); err != nil {
-		return nil, err
+func sessionHistoryOperation() operation {
+	var limit int
+	return operation{
+		path: "session history", form: "ID [--limit N]", args: []argument{required("ID")},
+		flags:  func(f *flag.FlagSet) { f.IntVar(&limit, "limit", 0, "maximum runs from the end (zero for all)") },
+		effect: effectRead, out: object("session_id record_epoch head runs"), example: `"$id"`,
+		summary: "List runs and entry numbers for forking.",
+		note:    "Use runs[].before_seq, end_seq or steps[].seq with session fork --at, or runs[].message_id with --before.",
+		describe: func(m *manual) {
+			m.IO["follow"] = false
+			m.IO["next_argv"] = []string{"session", "fork", "ID", "--at", "SEQ"}
+		},
+		run: func(ctx context.Context, in *input) error {
+			if err := checkLimit(limit); err != nil {
+				return err
+			}
+			return in.ask(ctx, func(c *client.Client) (any, error) { return historyOf(ctx, c, in.arg(0), limit) })
+		},
 	}
-	// [CONTRACT] A negative limit cannot name a number of runs.
-	if o.limit < 0 {
-		return nil, fmt.Errorf("%w: --limit must be nonnegative", ErrUsage)
-	}
-	stream, err := c.Stream(ctx, id, client.Position{})
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = stream.Close() }()
-	epoch, head := stream.Epoch(), stream.Head()
+}
+
+func historyOf(ctx context.Context, c *client.Client, session string, limit int) (sessionHistory, error) {
 	b := historyBuilder{runs: []historyRun{}, open: -1, calls: map[models.ToolCallID]string{}}
-	// [LIVENESS] Reading past the opening head waits for a live event.
-	for n := uint64(0); n < head; {
-		event, err := stream.Next(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if event.Head().Number > n {
-			b.apply(event)
-			n = event.Head().Number
-		}
-	}
-	return b.finish(id, epoch, head, o.limit), nil
+	epoch, head, err := storedEvents(ctx, c, session, client.Position{}, func(event core.Event) bool {
+		b.apply(event)
+		return true
+	})
+	return b.finish(session, epoch, head, limit), err
 }
 
 type historyBuilder struct {

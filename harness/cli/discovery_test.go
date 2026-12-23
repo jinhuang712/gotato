@@ -101,7 +101,7 @@ func TestNeverSubmitAmbiguousText(t *testing.T) {
 		}
 	}
 	for _, args := range [][]string{{"stop", "--kind", "interrupt"}, {"stop", "--help"}} {
-		if _, err := sessionMessage(t.Context(), nil, "id", args, strings.NewReader("")); err == nil {
+		if _, err := operate(t, nil, strings.NewReader(""), append([]string{"session", "message", "id"}, args...)...); err == nil {
 			t.Errorf("misplaced message flag: %v", args)
 		}
 	}
@@ -116,12 +116,12 @@ func TestNeverSubmitAmbiguousText(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		text, err := promptsOf(got, strings.NewReader("private stdin"))
+		text, err := promptsOf(&got, strings.NewReader("private stdin"))
 		if err != nil || len(text) != 1 || text[0] != tc.want {
 			t.Errorf("%q: got %q (%v)", tc.args, text, err)
 		}
 	}
-	if _, err := promptsOf(options{words: []string{""}}, strings.NewReader("private stdin")); err == nil {
+	if _, err := promptsOf(&options{words: []string{""}}, strings.NewReader("private stdin")); err == nil {
 		t.Error("explicit empty text consumed stdin")
 	}
 }

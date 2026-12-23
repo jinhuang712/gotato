@@ -60,7 +60,7 @@ func TestRunReadsBatchesAndValidatesCombinations(t *testing.T) {
 	if !got.fork || !got.noSubagents || got.at != 12 || !got.dirSet || got.dir != wantDir || got.title != "Branch A" {
 		t.Fatalf("parsed fork options = %+v", got)
 	}
-	prompts, err := promptsOf(options{promptsFile: "-"}, strings.NewReader(`["one","two"]`))
+	prompts, err := promptsOf(&options{promptsFile: "-"}, strings.NewReader(`["one","two"]`))
 	if err != nil || strings.Join(prompts, ",") != "one,two" {
 		t.Fatalf("got %q (%v)", prompts, err)
 	}

@@ -15,7 +15,7 @@ import (
 
 // renderer receives Events in order until the watch stops.
 type renderer interface {
-	render(core.Event) error
+	render(event core.Event) error
 }
 
 type receipt struct {
@@ -41,23 +41,21 @@ type runReceipt struct {
 }
 
 type runOutput struct {
-	out          io.Writer
-	format, path string
-	reply        strings.Builder
-	completed    bool
-	result       receipt
+	out       io.Writer
+	format    format
+	path      string
+	reply     strings.Builder
+	completed bool
+	result    receipt
 }
 
-func (o options) renderer(out io.Writer) renderer {
+func (o *options) renderer(out io.Writer) renderer {
 	r, _ := o.outputFor(out, "")
 	return r
 }
 
 // outputFor returns the live renderer and the final write once the watch stops.
-func (o options) outputFor(out io.Writer, session string) (renderer, func(error) error) {
-	if o.json {
-		o.format = "jsonl"
-	}
+func (o *options) outputFor(out io.Writer, session string) (renderer, func(error) error) {
 	r := &runOutput{out: out, format: o.format, path: o.output,
 		result: receipt{SessionID: session, Temporary: o.temporary, Runs: []runReceipt{}},
 	}
@@ -65,7 +63,7 @@ func (o options) outputFor(out io.Writer, session string) (renderer, func(error)
 }
 
 func (r *runOutput) render(event core.Event) error {
-	if r.format == "jsonl" {
+	if r.format == formatJSONL {
 		if r.path == "" {
 			return writeEvent(r.out, event)
 		}
@@ -103,20 +101,24 @@ func writeEvent(out io.Writer, event core.Event) error {
 func (r *runOutput) end(e core.RunEnded) error {
 	var answer string
 	r.result.Status = e.Status
-	if e.Status == core.RunStatusCompleted {
+	completed := e.Status == core.RunStatusCompleted
+	if completed {
 		answer = r.reply.String()
 		r.completed = true
 		r.result.Answer = answer
-		if r.format == "" || r.format == "text" {
-			_, err := fmt.Fprintln(r.out, answer)
-			return err
-		}
 	}
-	if r.format == "json" {
+	switch r.format {
+	case formatJSONL:
+	case formatJSON:
 		r.result.Runs = append(r.result.Runs, runReceipt{
 			RunID: e.RunID, Status: e.Status, Answer: answer, Turns: e.Turns, ToolCalls: e.ToolCalls,
 			ElapsedMS: e.ElapsedMS, Usage: e.Usage, Cause: e.Cause, Error: e.Error, StopReason: e.StopReason,
 		})
+	default:
+		if completed {
+			_, err := fmt.Fprintln(r.out, answer)
+			return err
+		}
 	}
 	return nil
 }
@@ -125,7 +127,7 @@ func (r *runOutput) finish(err error) error {
 	if r.path != "" && r.completed {
 		err = errors.Join(err, writeAnswer(r.path, r.result.Answer))
 	}
-	if r.format != "json" {
+	if r.format != formatJSON {
 		return err
 	}
 	if err != nil {
@@ -144,14 +146,14 @@ func (r *runOutput) finish(err error) error {
 	return errors.Join(err, json.NewEncoder(r.out).Encode(r.result))
 }
 
-// newAnswerMode is the mode of a new file for an answer: it is the person's
-// alone.
-const newAnswerMode = 0o600
+// answerMode is that of a new answer file. One that is there keeps its own.
+const answerMode = 0o600
 
-// writeAnswer makes answer the whole of the file path leads to, which keeps its
-// mode when it is there.
+// writeAnswer puts the answer in the file at path.
+//
+// [DATA-LOSS] an answer that is there is replaced only by a whole new one.
 func writeAnswer(path, answer string) error {
-	mode := os.FileMode(newAnswerMode)
+	mode := os.FileMode(answerMode)
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
 	}

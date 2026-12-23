@@ -3,156 +3,131 @@ package cli
 import (
 	"context"
 	"flag"
-	"fmt"
-	"io"
-	"slices"
-	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-func sessionCommand(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
-	// [CONTRACT] Only list can run without a session ID.
-	if len(args) > 0 && args[0] == "list" {
-		return listSessions(ctx, c, args[1:])
-	}
-	if len(args) < 2 || !isID(args[1]) {
-		return nil, fmt.Errorf("%w: expected a session action and ID", ErrUsage)
-	}
-	action, id, rest := args[0], args[1], args[2:]
-	switch action {
-	case "history":
-		return sessionHistoryCommand(ctx, c, id, rest)
-	case "events":
-		return sessionEvents(ctx, c, id, rest)
-	case "message":
-		return sessionMessage(ctx, c, id, rest, in)
-	case "fork":
-		return sessionFork(ctx, c, id, rest)
-	case "workspace":
-		return sessionWorkspace(ctx, c, id, rest)
-	default:
-		return sessionAction(ctx, c, action, id, rest)
+func sessionOperations() []operation {
+	return []operation{
+		listSessionsOperation(),
+		sessionQuery("show", "Inspect one session and preview its last reply.",
+			"pause is pausing or paused while a run is held, and running stays true. The reply preview can be shorter than the original answer.",
+			"id running pause? last?",
+			func(ctx context.Context, c *client.Client, id string) (any, error) { return c.Session(ctx, id) }),
+		sessionHistoryOperation(),
+		sessionEventsOperation(),
+		sessionQuery("context", "Inspect the context for the next model turn.",
+			"The next request can include private text. It may differ from earlier requests.",
+			"session_id approx_tokens request",
+			func(ctx context.Context, c *client.Client, id string) (any, error) { return c.Context(ctx, id) }),
+		sessionMessageOperation(),
+		{
+			path: "session withdraw", args: []argument{required("ID"), required("MESSAGE_ID")}, effect: "withdraw", out: object("text"), example: `"$id" "$message"`,
+			summary: "Take back a queued message.",
+			note:    "Only pending instructions can be withdrawn. Use the message_id from session message.",
+			run: func(ctx context.Context, in *input) error {
+				return in.ask(ctx, func(c *client.Client) (any, error) { return c.Withdraw(ctx, in.arg(0), in.arg(1)) })
+			},
+		},
+		sessionOrder("stop", "Request a stop for the current run.",
+			"Tools may already have changed files. Check session show before continuing.", (*client.Client).Abort),
+		verified(sessionOrder("pause", "Pause the current run and the helpers it depends on.",
+			"Work in flight can finish first. Check pause in session show. Go on with session resume, or end the run with session stop.", (*client.Client).Pause)),
+		verified(sessionOrder("resume", "Let a paused run go on where it is.",
+			"Lifts only the pause from session pause. Sends no prompt and starts no run. Check session show. For a new prompt use gotato --resume ID.", (*client.Client).Resume)),
+		sessionForkOperation(),
+		{
+			path: "session rename", args: []argument{required("ID"), words("TITLE")}, effect: "edit", out: object("id"), example: `"$id" 'API review'`,
+			summary: "Change the title of a session.",
+			note:    "The session ID stays the same.",
+			run: func(ctx context.Context, in *input) error {
+				return in.order(ctx, func(c *client.Client) error { return c.Rename(ctx, in.arg(0), in.arg(1)) })
+			},
+		},
+		sessionWorkspaceOperation(),
 	}
 }
 
-// isID reports whether word can be an ID, and is not a flag in its place.
-func isID(word string) bool { return word != "" && !strings.HasPrefix(word, "-") }
-
-func sessionFork(ctx context.Context, c *client.Client, id string, rest []string) (any, error) {
-	var o sessionOperands
-	flags := o.flags("fork")
-	if err := parseSessionFlags(flags, rest); err != nil {
-		return nil, err
+// sessionQuery reads one thing about a session.
+func sessionQuery(name, summary, note, fields string, question func(ctx context.Context, c *client.Client, id string) (any, error)) operation {
+	return operation{
+		path: "session " + name, args: []argument{required("ID")}, effect: effectRead, out: object(fields), example: `"$id"`,
+		summary: summary, note: note,
+		run: func(ctx context.Context, in *input) error {
+			return in.ask(ctx, func(c *client.Client) (any, error) { return question(ctx, c, in.arg(0)) })
+		},
 	}
-	o.notePlace(flags)
-	if err := o.check(); err != nil {
-		return nil, err
-	}
-	var dir string
-	if o.dirSet {
-		var err error
-		if dir, err = directory(o.dir); err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrUsage, err)
-		}
-	}
-	return c.Fork(ctx, id, contract.Fork{Before: o.before, At: o.at, Workspace: dir, Title: o.title})
 }
 
-func sessionAction(ctx context.Context, c *client.Client, action, id string, args []string) (any, error) {
-	ack := map[string]string{"id": id}
-	switch len(args) {
-	case 0:
-		switch action {
-		case "stop":
-			return ack, c.Abort(ctx, id)
-		case "pause":
-			return ack, c.Pause(ctx, id)
-		case "resume":
-			return ack, c.Resume(ctx, id)
-		case "context":
-			return c.Context(ctx, id)
-		case "show":
-			return c.Session(ctx, id)
-		}
-	case 1:
-		switch action {
-		case "rename":
-			return ack, c.Rename(ctx, id, args[0])
-		case "withdraw":
-			return c.Withdraw(ctx, id, args[0])
-		}
+// sessionOrder changes what the Run of a session does. The effect is named as
+// the order is.
+func sessionOrder(name, summary, note string, order func(c *client.Client, ctx context.Context, id string) error) operation {
+	return operation{
+		path: "session " + name, args: []argument{required("ID")}, effect: name, out: object("id"), example: `"$id"`,
+		summary: summary, note: note,
+		run: func(ctx context.Context, in *input) error {
+			return in.order(ctx, func(c *client.Client) error { return order(c, ctx, in.arg(0)) })
+		},
 	}
-	return nil, fmt.Errorf("%w: invalid arguments for session %s", ErrUsage, action)
 }
 
-type sessionOperands struct {
-	placeFlags
-
-	search, kind string
-	limit        int
-	after        uint64
+// verified is an order whose effect session show tells.
+func verified(op operation) operation {
+	op.describe = func(m *manual) { m.IO["verify_argv"] = []string{"session", "show", "ID"} }
+	return op
 }
 
-func (o *sessionOperands) flags(action string) *flag.FlagSet {
-	flags := flag.NewFlagSet(action, flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	switch action {
-	case "list":
-		flags.StringVar(&o.dir, "dir", "", "workspace directory")
-		flags.StringVar(&o.search, "search", "", "title or conversation text")
-		flags.IntVar(&o.limit, "limit", 0, "maximum sessions (zero for all)")
-	case "history":
-		flags.IntVar(&o.limit, "limit", 0, "maximum runs from the end (zero for all)")
-	case "events":
-		const defaultEventLimit = 100
-		flags.Uint64Var(&o.after, "after", 0, "last event number seen")
-		flags.IntVar(&o.limit, "limit", defaultEventLimit, "maximum events")
-	case "fork":
-		flags.Uint64Var(&o.at, "at", 0, "keep history through entry number SEQ (inclusive)")
-		flags.StringVar(&o.before, "before", "", "first message to omit")
-		flags.StringVar(&o.dir, "cd", "", "use DIR as the forked session's workspace")
-		flags.Var(flags.Lookup("cd").Value, "C", "cd")
-		flags.StringVar(&o.title, "title", "", "name the forked session")
-	case "message":
-		flags.StringVar(&o.kind, "kind", contract.MessageSteer, "message kind")
-	}
-	return flags
+// order has the Daemon do something to the session that the first operand
+// names, and prints its ID.
+func (in *input) order(ctx context.Context, do func(c *client.Client) error) error {
+	return in.ask(ctx, func(c *client.Client) (any, error) { return map[string]string{"id": in.arg(0)}, do(c) })
 }
 
-func parseSessionFlags(flags *flag.FlagSet, args []string) error {
-	if err := flags.Parse(args); err != nil {
-		return fmt.Errorf("%w: %w", ErrUsage, err)
+func listSessionsOperation() operation {
+	var (
+		dir, search string
+		limit       int
+	)
+	return operation{
+		path: "session list", form: "[--limit N] [--dir DIR] [--search TEXT]",
+		flags: func(f *flag.FlagSet) {
+			f.StringVar(&dir, "dir", "", "workspace directory")
+			f.StringVar(&search, "search", "", "title or conversation text")
+			f.IntVar(&limit, "limit", 0, "maximum sessions (zero for all)")
+		},
+		effect: effectRead, out: object("sessions"), example: "--dir . --limit 5",
+		summary: "Find sessions by folder or search text.",
+		note:    "Read sessions[].id. Inspect with session show or session events. Use --resume ID for an idle session, session message ID to steer active work.",
+		describe: func(m *manual) {
+			m.IO["id_field"] = "sessions[].id"
+			m.IO["next_argv"] = []string{"session", "history", "ID"}
+		},
+		run: func(ctx context.Context, in *input) error {
+			if err := checkLimit(limit); err != nil {
+				return err
+			}
+			path := ""
+			if dir != "" {
+				var err error
+				if path, err = directory(dir); err != nil {
+					return err
+				}
+			}
+			return in.ask(ctx, func(c *client.Client) (any, error) {
+				rows, err := matchingSessions(ctx, c, search)
+				return sessionList(rows, path, limit), err
+			})
+		},
 	}
-	if flags.NArg() > 0 {
-		return fmt.Errorf("%w: unexpected argument %q", ErrUsage, flags.Arg(0))
+}
+
+// checkLimit refuses a number of things that is less than none.
+func checkLimit(limit int) error {
+	if limit < 0 {
+		return usagef("--limit must be nonnegative")
 	}
 	return nil
-}
-
-func listSessions(ctx context.Context, c *client.Client, args []string) (any, error) {
-	var o sessionOperands
-	if err := parseSessionFlags(o.flags("list"), args); err != nil {
-		return nil, err
-	}
-	// [CONTRACT] A negative limit cannot name a number of sessions.
-	if o.limit < 0 {
-		return nil, fmt.Errorf("%w: --limit must be nonnegative", ErrUsage)
-	}
-	if o.dir != "" {
-		path, err := directory(o.dir)
-		if err != nil {
-			return nil, err
-		}
-		o.dir = path
-	}
-	rows, err := matchingSessions(ctx, c, o.search)
-	if err != nil {
-		return nil, err
-	}
-	return sessionList(rows, o.dir, o.limit), nil
 }
 
 func sessionList(rows []contract.SessionInfo, dir string, limit int) contract.SessionList {
@@ -187,58 +162,97 @@ func matchingSessions(ctx context.Context, c *client.Client, query string) ([]co
 	return rows, nil
 }
 
-var messageKinds = []string{contract.MessageSteer, contract.MessageFollowUp, contract.MessageInterrupt}
-
-func sessionMessage(ctx context.Context, c *client.Client, id string, args []string, in io.Reader) (any, error) {
-	var o sessionOperands
-	flags := o.flags("message")
-	words, literal, err := parseTextFlags(flags, args)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrUsage, err)
+func sessionMessageOperation() operation {
+	kind := contract.MessageSteer
+	kinds := choice[string]{&kind, []string{contract.MessageSteer, contract.MessageFollowUp, contract.MessageInterrupt}}
+	return operation{
+		path: "session message", form: "ID [--kind steer|follow_up|interrupt] [TEXT...]",
+		args:   []argument{required("ID"), {Name: "TEXT", Type: typeText, Count: countAny}},
+		flags:  func(f *flag.FlagSet) { f.Var(kinds, "kind", "message kind") },
+		effect: "send", out: object("queued message_id? text?"), example: `"$id" --kind steer 'Focus on tests'`,
+		summary: "Send an instruction to a session.",
+		note: "Put --kind before text. Steer at next turn (default), follow_up after the run, interrupt now. " +
+			"Idle: steer and follow_up start a run. Interrupt requires active work. A queued message can be withdrawn by message_id.",
+		describe: func(m *manual) {
+			m.IO["stdin"] = "text if omitted or -"
+			m.IO["active"] = map[string]string{"steer": "next_turn", "follow_up": "after_run", "interrupt": "interrupt_now"}
+			m.IO["idle"] = map[string]string{"steer": "start", "follow_up": "start", "interrupt": "reject"}
+			m.IO["withdraw_argv"] = []string{"session", "withdraw", "ID", "MESSAGE_ID"}
+		},
+		run: func(ctx context.Context, in *input) error {
+			text, err := in.prompt(in.stdin)
+			if err != nil {
+				return err
+			}
+			return in.ask(ctx, func(c *client.Client) (any, error) {
+				return c.Send(ctx, in.arg(0), contract.Message{Kind: kind, Text: text})
+			})
+		},
 	}
-	// [CONTRACT] Reject unknown kinds before waiting for stdin.
-	if !slices.Contains(messageKinds, o.kind) {
-		return nil, fmt.Errorf("%w: invalid message kind %q", ErrUsage, o.kind)
-	}
-	text, err := promptsOf(options{words: words, literal: literal}, in)
-	if err != nil {
-		return nil, err
-	}
-	return c.Send(ctx, id, contract.Message{Kind: o.kind, Text: text[0]})
 }
 
-type eventPage struct {
-	Epoch  string       `json:"record_epoch"`
-	Head   uint64       `json:"head"`
-	Events []core.Event `json:"events"`
+func sessionForkOperation() operation {
+	var place placeFlags
+	return operation{
+		path: "session fork", form: "ID [--at SEQ|--before MSG] [--cd DIR] [--title TEXT]", args: []argument{required("ID")},
+		flags: func(f *flag.FlagSet) {
+			f.Uint64Var(&place.at, "at", 0, "keep history through entry number SEQ (inclusive)")
+			f.StringVar(&place.before, "before", "", "first message to omit")
+			f.StringVar(&place.dir, "cd", "", "use DIR as the forked session's workspace")
+			f.StringVar(&place.title, "title", "", "name the forked session")
+			addShortNames(f)
+		},
+		effect: "create", out: object("id workspace title"), example: `"$id" --at 10`,
+		summary:  "Copy history into a separate session.",
+		note:     "Use session history ID to find SEQ or MSG. --at cuts mid-Run too. Pass --cd DIR to set the forked session's workspace.",
+		describe: func(m *manual) { m.Rules = map[string]any{"exclusive": [][]string{{"--at", "--before"}}} },
+		run: func(ctx context.Context, in *input) error {
+			place.note(in.flags)
+			if err := place.check(); err != nil {
+				return err
+			}
+			dir, err := in.dirOf("cd", place.dir)
+			if err != nil {
+				return err
+			}
+			fork := contract.Fork{Before: place.before, At: place.at, Workspace: dir, Title: place.title}
+			return in.ask(ctx, func(c *client.Client) (any, error) { return c.Fork(ctx, in.arg(0), fork) })
+		},
+	}
 }
 
-func sessionEvents(ctx context.Context, c *client.Client, id string, args []string) (any, error) {
-	var o sessionOperands
-	if err := parseSessionFlags(o.flags("events"), args); err != nil {
-		return nil, err
+func sessionWorkspaceOperation() operation {
+	var (
+		dir    string
+		detach bool
+	)
+	return operation{
+		path: "session workspace", form: "ID (--cd DIR | --detach)", args: []argument{required("ID")},
+		flags: func(f *flag.FlagSet) {
+			f.StringVar(&dir, "cd", "", "assign or switch the session to DIR")
+			f.BoolVar(&detach, "detach", false, "detach the session from its workspace (make it unbound)")
+			addShortNames(f)
+		},
+		effect: "edit", out: object("id workspace"), example: `"$id" --cd .`,
+		summary: "Assign, switch, or detach a session's workspace between runs.",
+		note:    "Refused while a run is active. Next run delivers scope deltas without breaking cache prefixes.",
+		describe: func(m *manual) {
+			m.Rules = map[string]any{"exclusive": [][]string{{"--cd", "--detach"}}, "required_one": [][]string{{"--cd", "--detach"}}}
+		},
+		run: func(ctx context.Context, in *input) error {
+			switch given := in.given("cd"); {
+			case detach && given:
+				return usagef("choose --cd or --detach, not both")
+			case !detach && !given:
+				return usagef("pass --cd DIR or --detach")
+			}
+			workspace, err := in.dirOf("cd", dir)
+			if err != nil {
+				return err
+			}
+			return in.ask(ctx, func(c *client.Client) (any, error) {
+				return c.SetSessionWorkspace(ctx, in.arg(0), contract.SetSessionWorkspace{Workspace: workspace, Detach: detach})
+			})
+		},
 	}
-	// [CONTRACT] Every page must allow progress through the stored events.
-	if o.limit <= 0 {
-		return nil, fmt.Errorf("%w: --limit must be positive", ErrUsage)
-	}
-	stream, err := c.Stream(ctx, id, client.Position{After: o.after})
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = stream.Close() }()
-	page := eventPage{Epoch: stream.Epoch(), Head: stream.Head(), Events: []core.Event{}}
-	// [LIVENESS] Reading past the opening head waits for a live event.
-	for n := o.after; n < page.Head && len(page.Events) < o.limit; {
-		event, err := stream.Next(ctx)
-		if err != nil {
-			return nil, err
-		}
-		// A delta repeats the preceding number. New event kinds can still advance it.
-		if event.Head().Number > n {
-			page.Events = append(page.Events, event)
-			n = event.Head().Number
-		}
-	}
-	return page, nil
 }
