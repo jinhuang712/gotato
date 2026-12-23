@@ -93,8 +93,8 @@ func longSession(compactions int, again func(i int) int) []core.Event {
 	return s.events
 }
 
-// read reads Sessions of Events.
-func read(sessions ...[]core.Event) []History {
+// readAll reads Sessions of Events.
+func readAll(sessions ...[]core.Event) []History {
 	var out []History
 	for _, events := range sessions {
 		out = append(out, Read(events, testAgent, func(agent string) string { return agent }))
@@ -110,7 +110,7 @@ func TestABalancedSizeIsSuggested(t *testing.T) {
 	for s := range 6 {
 		sessions = append(sessions, longSession(4, func(i int) int { return 3000 + 1000*((s+i)%5) }))
 	}
-	histories := read(sessions...)
+	histories := readAll(sessions...)
 	again := Measure(histories)
 	if again.Compactions != 24 || again.mean < 4000 || again.mean > 6000 {
 		t.Fatalf("reread = %+v, want about 5K on 24 compactions", again)
@@ -147,7 +147,7 @@ func TestNothingIsSuggestedUntilItIsSure(t *testing.T) {
 		"one Session":               sessions(1, 24, alike),
 		"far apart from each other": sessions(6, 4, func(i int) int { return 150_000 * (i % 2) }),
 	} {
-		histories := read(events...)
+		histories := readAll(events...)
 		if got := Suggest(histories, Measure(histories), opus); got != nil {
 			t.Errorf("%s: suggested %+v", name, got)
 		}
@@ -161,7 +161,7 @@ func TestASizeHoldsWhatACompactionLeaves(t *testing.T) {
 		Input: 0.1, CacheRead: 0.01, CacheWrite: 0.2, Output: 0.5,
 		Tiers: []contract.RateTier{{AboveTokens: 100_000, Input: 0.5, CacheRead: 0.05, CacheWrite: 1, Output: 2.5}},
 	}}
-	w := workOn(read(longSession(4, func(int) int { return 20_000 })), haiku)
+	w := workOn(readAll(longSession(4, func(int) int { return 20_000 })), haiku)
 	best := w.balance(20_000)
 	if left := 6000 + mergePast(best) + tailTokens + 20_000; best <= left {
 		t.Errorf("best = %.0f, and a compaction leaves up to %.0f", best, left)
@@ -179,7 +179,7 @@ func TestAForkCountsItsOwnRequestsAlone(t *testing.T) {
 	s.events[0] = core.SessionCreated{CreatedAt: forked, Metadata: map[string]string{testAgent: testModel}}
 	s.at = forked
 	s.request(1000, "f3.go", 100)
-	h := read(s.events)[0]
+	h := readAll(s.events)[0]
 	if len(h.requests) != 1 || !h.requests[0].apart || h.requests[0].again != 100 {
 		t.Errorf("requests of the fork = %+v", h.requests)
 	}

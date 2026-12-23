@@ -27,6 +27,8 @@ const (
 // How the runtime compacts, as far as a replay needs it: the tail a
 // compaction keeps whole, the smallest stretch an idle one closes, how long
 // before the cache expires it runs, and when it runs with a short cache.
+//
+// [WORKAROUND] the runtime exports none of these numbers; the tests compare the tail and the merge with what it does. They go when it answers for them.
 const (
 	tailTokens     = 20_000
 	idleMinTokens  = 20_000
@@ -36,11 +38,12 @@ const (
 	// keptShare is how much of what it closes a Segment keeps: 4% to 7% in 4
 	// compactions of work with tools, with claude-haiku-5-5.
 	keptShare = 0.05
-	// The Segments merge past an eighth of the room the soft ceiling leaves
-	// beside the tail and 32K tokens read again, between 4K and 50K, down to
-	// half of that.
-	mergeShare, leastMerge, mostMerge, mergeTo = 0.125, 4_000, 50_000, 0.5
-	mergeBeside                                = tailTokens + 32_000
+	// The Segments merge past one part in mergeDivisor of the room a soft
+	// ceiling leaves beside the tail and what is read again, between leastMerge
+	// and mostMerge, down to mergeTo of that. A small ceiling keeps a shorter
+	// tail and leaves less to read again: a quarter and a third of it at most.
+	mergeDivisor, leastMerge, mostMerge, mergeTo = 8, 4_000, 50_000, 0.5
+	tailDivisor, rereadTokens, rereadDivisor     = 4, 32_000, 3
 	// recapTokens is what the model writes for a Recap, its reasoning with it.
 	recapTokens = 2_000
 )
@@ -48,7 +51,8 @@ const (
 // mergePast is the size past which the Segments merge, at a soft ceiling of
 // size, which is LeastTokens or more.
 func mergePast(size float64) float64 {
-	return min(max((size-mergeBeside)*mergeShare, leastMerge), mostMerge)
+	room := size - min(tailTokens, size/tailDivisor) - min(rereadTokens, size/rereadDivisor)
+	return min(max(room/mergeDivisor, leastMerge), mostMerge)
 }
 
 // Model is what a replay needs of a model.
@@ -94,6 +98,16 @@ func Suggest(histories []History, again Reread, m Model) *contract.SuggestedCeil
 	}
 }
 
+// work is the person's work on one model, as rows of requests that go on from
+// one another, with the mean of what a request adds and gets.
+type work struct {
+	model     Model
+	front     float64
+	rows      [][]played
+	count     int
+	step, out float64
+}
+
 // sizeFor is the size that balances the work when mean is read again after a
 // compaction, rounded up. It is known only when the sizes for low and high lie
 // close enough to it.
@@ -111,16 +125,6 @@ func (w work) sizeFor(low, mean, high float64) (size float64, known bool) {
 
 // less is how much less then is than now, as a share of now.
 func less(then, now float64) float64 { return 1 - then/now }
-
-// work is the person's work on one model, as rows of requests that go on from
-// one another, with the mean of what a request adds and gets.
-type work struct {
-	model     Model
-	front     float64
-	rows      [][]played
-	count     int
-	step, out float64
-}
 
 // played is one request of the replay: what it adds to the Context, in tokens,
 // and what it gets.
