@@ -88,7 +88,7 @@ func (a *Session) accept(ctx context.Context, operation string, c control) (uint
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if err := a.admissionError(operation); err != nil {
+	if err := a.life.admissionError(operation); err != nil {
 		return 0, err
 	}
 	if err := ctx.Err(); err != nil {

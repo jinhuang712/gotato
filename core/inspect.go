@@ -38,17 +38,12 @@ func (a *Session) InspectContext(ctx context.Context) (ContextInspection, error)
 	if err := ctx.Err(); err != nil {
 		return ContextInspection{}, runtimeError(codeForContext(err), "InspectContext", "context ended", err)
 	}
-	if err := a.admissionError("InspectContext"); err != nil {
-		return ContextInspection{}, err
-	}
 	// Holding the admission token keeps a Run from starting while the
 	// Context is built from the Transcript and the Tool registry.
-	select {
-	case a.life.admission <- struct{}{}:
-	default:
-		return ContextInspection{}, runtimeError(models.CodeBusy, "InspectContext", "Session is processing a Run", nil)
+	if err := a.life.take("InspectContext"); err != nil {
+		return ContextInspection{}, err
 	}
-	defer func() { <-a.life.admission }()
+	defer a.life.giveBack()
 	if a.tools.hasSources() {
 		got, failure := a.tools.askSources(ctx)
 		if failure == nil {

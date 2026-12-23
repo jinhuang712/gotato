@@ -7,12 +7,13 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// SessionStatus is where a live Session is in its life: created, idle while
-// it waits for a Run, busy during one, then closing and closed.
+// SessionStatus is where a live Session is in its life: idle while it waits
+// for a Run, busy during one, then closing and closed.
 type SessionStatus string
 
-// The statuses of a live Session. A Session starts created, is idle between
-// Runs and busy during one, and ends closing, then closed.
+// The statuses of a live Session. NewSession returns an idle one, so nobody
+// sees it created. It is busy during a Run or an InspectContext, and ends
+// closing, then closed.
 const (
 	SessionStatusCreated SessionStatus = "created"
 	SessionStatusIdle    SessionStatus = "idle"
@@ -70,10 +71,7 @@ func NewSession(ctx context.Context, options ...SessionOption) (*Session, error)
 	}
 	a := newSession(&cfg, caps, spillPage, registry)
 	a.def.extensions.report = a.reportExtension
-	a.life.init()
-	a.life.setStatus(SessionStatusCreated)
 	go a.loop()
-	<-a.life.ready
 	return a, nil
 }
 
@@ -86,6 +84,7 @@ func newSession(cfg *sessionConfig, caps Capabilities, spillPage int, registry *
 			id: id, model: cfg.model, instruction: cfg.instruction, extensions: cfg.extensions, limits: cfg.limits,
 			spillPage: spillPage, sampling: cfg.sampling, cacheKey: cfg.cacheKey, contextBuilder: cfg.contextBuilder,
 		},
+		life:    newSessionLife(),
 		tools:   registry,
 		history: sessionHistory{transcript: cfg.transcript},
 		queue:   newControlQueue(controlCapacity(cfg.limits.MaxSteerMessages), controlCapacity(cfg.limits.MaxFollowUpMessages), controlCapacity(cfg.limits.MaxNotices)),
@@ -185,9 +184,9 @@ type Session struct {
 	// def is what the Agent gave, which nothing changes once the Session runs,
 	// so it has no lock.
 	def sessionDef
-	// life is the Session's life: its commands, the admission of a Run, its
-	// status and its close.
-	life sessionLife
+	// life is the Session's life: its commands, the admission of a Run and its
+	// close.
+	life *sessionLife
 	// run is the Run in flight.
 	run sessionRun
 	// events is the Session's stored Events: the Journal, what is staged, the
@@ -263,13 +262,7 @@ func (a *Session) ID() models.SessionID { return a.def.id }
 // Status is where the Session is in its life. It reports
 // SessionStatusClosing as soon as Close is requested, until the Session is
 // closed.
-func (a *Session) Status() SessionStatus {
-	status := decodeSessionStatus(a.life.status.Load())
-	if a.life.closeRequested.Load() && status != SessionStatusClosed {
-		return SessionStatusClosing
-	}
-	return status
-}
+func (a *Session) Status() SessionStatus { return a.life.status() }
 
 // Done returns a channel that is closed once the Session has closed: after
 // Close, when no Run is left and the Session has stopped accepting messages.
@@ -337,28 +330,23 @@ func (a *Session) submit(cmd sessionCommand) (RunResult, error) {
 // which gives the token back once the Run ends. When it returns an error,
 // nothing was handed over.
 func (a *Session) admit(cmd sessionCommand) error {
-	if err := a.admissionError(cmd.operation); err != nil {
-		return err
-	}
 	// A context that has ended admits nothing: without the check the select
 	// below picks at random between sending the command and giving up.
 	if err := cmd.ctx.Err(); err != nil {
 		return notRunBeforeAdmission(err, cmd.operation)
 	}
-	select {
-	case a.life.admission <- struct{}{}:
-	default:
-		return runtimeError(models.CodeBusy, cmd.operation, "Session is already processing a Run", nil)
+	if err := a.life.take(cmd.operation); err != nil {
+		return err
 	}
 	select {
 	case a.life.commands <- cmd:
 		return nil
 	case <-cmd.ctx.Done():
-		<-a.life.admission
+		a.life.giveBack()
 		return notRunBeforeAdmission(cmd.ctx.Err(), cmd.operation)
 	case <-a.life.closeSignal:
-		<-a.life.admission
-		return a.admissionError(cmd.operation)
+		a.life.giveBack()
+		return a.life.admissionError(cmd.operation)
 	}
 }
 

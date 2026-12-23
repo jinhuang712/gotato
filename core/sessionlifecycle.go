@@ -3,23 +3,9 @@ package core
 import (
 	"context"
 	"sync"
-	"sync/atomic"
 
 	"github.com/jinhuang712/gotato/models"
 )
-
-// admissionError is the error for an operation on a Session that is closing
-// or closed, and nil otherwise.
-func (a *Session) admissionError(operation string) error {
-	switch a.Status() {
-	case SessionStatusClosing:
-		return runtimeError(models.CodeSessionClosing, operation, "Session is closing", nil)
-	case SessionStatusClosed:
-		return runtimeError(models.CodeSessionClosed, operation, "Session is closed", nil)
-	default:
-		return nil
-	}
-}
 
 // Close stops the Session: it takes no new Run, lets the one in flight finish
 // (Abort ends it sooner), and drops the messages still queued. A paused Run
@@ -30,11 +16,7 @@ func (a *Session) Close(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	a.life.closeOnce.Do(func() {
-		a.life.closeRequested.Store(true)
-		a.life.setStatus(SessionStatusClosing)
-		close(a.life.closeSignal)
-	})
+	a.life.closeOnce.Do(func() { close(a.life.closeSignal) })
 	select {
 	case <-a.life.done:
 		return nil
@@ -46,77 +28,48 @@ func (a *Session) Close(ctx context.Context) error {
 // loop is the Session goroutine: it takes one command at a time, and runs it
 // to its end, until Close.
 func (a *Session) loop() {
-	a.life.setStatus(SessionStatusIdle)
-	close(a.life.ready)
 	defer a.finishClose()
-
 	for {
 		select {
 		case <-a.life.closeSignal:
 			return
 		case cmd := <-a.life.commands:
-			if closing := a.serve(cmd); closing {
-				return
-			}
+			result, err := a.serve(cmd)
+			// [CONCURRENCY] the caller that receives the result must be able to start its next operation at once, not find this command's token held and be told Busy.
+			a.life.giveBack()
+			cmd.result <- promptResponse{result: result, err: err}
 		}
 	}
 }
 
-// serve runs one Prompt or Continue command and delivers its result. It
-// reports whether the Session is closing, so its goroutine ends.
-func (a *Session) serve(cmd sessionCommand) (closing bool) {
-	err := a.admissionError(cmd.operation)
-	if err == nil && cmd.prompt == nil {
-		if messages, failure := a.history.messages(); failure != nil {
-			err = failure
-		} else {
-			err = validateContinuable(messages)
+// serve runs one Prompt or Continue command.
+func (a *Session) serve(cmd sessionCommand) (RunResult, error) {
+	if err := a.life.admissionError(cmd.operation); err != nil {
+		return RunResult{}, err
+	}
+	if cmd.prompt == nil {
+		messages, failure := a.history.messages()
+		if failure != nil {
+			return RunResult{}, failure
+		}
+		if err := validateContinuable(messages); err != nil {
+			return RunResult{}, err
 		}
 	}
-	if err != nil {
-		a.reply(cmd, promptResponse{err: err})
-		return false
-	}
-	a.life.setStatus(SessionStatusBusy)
-	result, err := a.executeRun(cmd.ctx, cmd.prompt)
-	closing = a.life.closeRequested.Load()
-	resp := promptResponse{result: result, err: err}
-	if closing {
-		a.reply(cmd, resp)
-	} else {
-		a.replyIdle(cmd, resp)
-	}
-	return closing
-}
-
-// reply gives the admission token back, and only then delivers resp to the
-// caller.
-// [CONCURRENCY] the caller that receives resp must be able to start its next operation at once, not find this command's token held and be told Busy.
-func (a *Session) reply(cmd sessionCommand, resp promptResponse) {
-	<-a.life.admission
-	cmd.result <- resp
-}
-
-// replyIdle is reply for a Session that stays open: it records Idle once the
-// admission token is back, before it delivers resp.
-func (a *Session) replyIdle(cmd sessionCommand, resp promptResponse) {
-	<-a.life.admission
-	a.life.setStatus(SessionStatusIdle)
-	cmd.result <- resp
+	return a.executeRun(cmd.ctx, cmd.prompt)
 }
 
 func (a *Session) finishClose() {
 	a.dropLeftoverControl()
 	// The keys a Run left go with the messages it left.
 	a.takePause()
-	a.life.setStatus(SessionStatusClosed)
 	if a.events.ownFeed {
 		// A Session that owns its Feed says it left, and ends its streams.
 		// A host's Feed outlives the Session, and the host closes it.
 		a.events.feed.publish(SessionUnloaded{Header: NewHeader(a.def.id, "", 0), Why: UnloadWhyClose})
 		a.events.feed.Close()
 	}
-	a.life.doneOnce.Do(func() { close(a.life.done) })
+	close(a.life.done)
 }
 
 // dropLeftoverControl reports a message that waited in a queue when the Session
@@ -130,79 +83,75 @@ func (a *Session) dropLeftoverControl() {
 }
 
 // sessionLife is the Session's life: the commands its goroutine takes, the
-// token that admits one Run at a time, its status and its close. It holds no
-// lock: its state is channels and atomics, so a caller never waits on it.
+// token that admits one Run at a time, and its close. It holds no lock and no
+// status of its own: the channels are the facts that status reads.
 type sessionLife struct {
 	commands  chan sessionCommand
 	admission chan struct{}
-	// status is the encoded SessionStatus.
-	status atomic.Uint32
-	// closeRequested says Close was called; closeSignal is closed by the first.
-	closeRequested atomic.Bool
-	closeSignal    chan struct{}
-	closeOnce      sync.Once
-	// ready is closed when the goroutine is serving, done when it has ended.
-	ready    chan struct{}
-	done     chan struct{}
-	doneOnce sync.Once
+	// closeSignal is closed by the first Close, done when the goroutine ended.
+	closeSignal chan struct{}
+	closeOnce   sync.Once
+	done        chan struct{}
 }
 
-// init makes the channels; it is called once, before the goroutine starts.
-func (l *sessionLife) init() {
-	l.commands = make(chan sessionCommand)
-	l.admission = make(chan struct{}, 1)
-	l.closeSignal = make(chan struct{})
-	l.ready = make(chan struct{})
-	l.done = make(chan struct{})
-}
-
-// setStatus stores a status.
-func (l *sessionLife) setStatus(status SessionStatus) {
-	l.status.Store(encodeSessionStatus(status))
-}
-
-// The numbers a SessionStatus is stored as, atomically.
-const (
-	statusCodeUnknown uint32 = iota
-	statusCodeCreated
-	statusCodeIdle
-	statusCodeBusy
-	statusCodeClosing
-	statusCodeClosed
-)
-
-// encodeSessionStatus maps a status to the number stored atomically.
-func encodeSessionStatus(status SessionStatus) uint32 {
-	switch status {
-	case SessionStatusCreated:
-		return statusCodeCreated
-	case SessionStatusIdle:
-		return statusCodeIdle
-	case SessionStatusBusy:
-		return statusCodeBusy
-	case SessionStatusClosing:
-		return statusCodeClosing
-	case SessionStatusClosed:
-		return statusCodeClosed
-	default:
-		return statusCodeUnknown
+func newSessionLife() *sessionLife {
+	return &sessionLife{
+		commands:    make(chan sessionCommand),
+		admission:   make(chan struct{}, 1),
+		closeSignal: make(chan struct{}),
+		done:        make(chan struct{}),
 	}
 }
 
-// decodeSessionStatus is the inverse of encodeSessionStatus.
-func decodeSessionStatus(status uint32) SessionStatus {
-	switch status {
-	case statusCodeCreated:
-		return SessionStatusCreated
-	case statusCodeIdle:
-		return SessionStatusIdle
-	case statusCodeBusy:
-		return SessionStatusBusy
-	case statusCodeClosing:
-		return SessionStatusClosing
-	case statusCodeClosed:
+// status is where the Session is in its life. Idle says that a Prompt would
+// not be refused as busy.
+func (l *sessionLife) status() SessionStatus {
+	switch {
+	case isClosed(l.done):
 		return SessionStatusClosed
+	case isClosed(l.closeSignal):
+		return SessionStatusClosing
+	case len(l.admission) > 0:
+		return SessionStatusBusy
+	}
+	return SessionStatusIdle
+}
+
+// take takes the admission token for operation, or says why it cannot be had.
+func (l *sessionLife) take(operation string) error {
+	if err := l.admissionError(operation); err != nil {
+		return err
+	}
+	select {
+	case l.admission <- struct{}{}:
+		return nil
 	default:
-		return SessionStatusCreated
+		return runtimeError(models.CodeBusy, operation, "Session is already processing a Run", nil)
+	}
+}
+
+// giveBack returns the admission token.
+func (l *sessionLife) giveBack() { <-l.admission }
+
+// admissionError is the error for an operation on a Session that is closing
+// or closed, and nil otherwise.
+func (l *sessionLife) admissionError(operation string) error {
+	switch l.status() {
+	case SessionStatusClosing:
+		return runtimeError(models.CodeSessionClosing, operation, "Session is closing", nil)
+	case SessionStatusClosed:
+		return runtimeError(models.CodeSessionClosed, operation, "Session is closed", nil)
+	default:
+		return nil
+	}
+}
+
+// isClosed reports whether signal, on which nothing is ever sent, is closed.
+func isClosed(signal <-chan struct{}) bool {
+	select {
+	case <-signal:
+		return true
+	default:
+		return false
 	}
 }

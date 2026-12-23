@@ -53,7 +53,7 @@ func (a *Session) Pause(runID models.RunID, key string) (PauseState, error) {
 		return PauseState{}, runtimeError(models.CodeInvalidArgument, "Pause", "a pause needs a key", nil)
 	}
 	// [LIVENESS] a Session that closes ends its paused Run, so it takes no pause.
-	if err := a.admissionError("Pause"); err != nil {
+	if err := a.life.admissionError("Pause"); err != nil {
 		return PauseState{}, err
 	}
 	a.run.mu.Lock()
@@ -82,7 +82,7 @@ func (a *Session) Resume(runID models.RunID, key string) (PauseState, error) {
 		return PauseState{}, runtimeError(models.CodeInvalidArgument, "Resume", "a resume names its Run", nil)
 	}
 	// [CONTRACT] a Session that closes ends its paused Run, so a resume it took would promise a Run that does not go on.
-	if err := a.admissionError("Resume"); err != nil {
+	if err := a.life.admissionError("Resume"); err != nil {
 		return PauseState{}, err
 	}
 	a.run.mu.Lock()
