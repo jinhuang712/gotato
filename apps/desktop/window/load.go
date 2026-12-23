@@ -27,6 +27,9 @@ func (a *App) Start() {
 // reload asks the Daemon for its state, its catalog and its Sessions. The
 // calls run off the UI thread and their answers are set on it.
 func (a *App) reload() {
+	if a.daemon.Backend == nil {
+		return
+	}
 	workspace := a.workspace.Peek()
 	go func() {
 		status, err := a.daemon.Status(a.daemon.ctx)

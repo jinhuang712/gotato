@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // An answer of the Daemon reaches the window through post alone, and a call
@@ -39,4 +42,31 @@ func TestAnswersComeThroughPost(t *testing.T) {
 	if !errors.Is(problem, refused) {
 		t.Fatalf("tell gave %v, want the refusal", problem)
 	}
+}
+
+// The window opens also when the Daemon did not start. Every page of Settings
+// and every pane then opens with nothing behind it, and asks for nothing.
+func TestPanesOpenWithNoDaemon(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		a := New(Config{Post: func(fn func()) { fn() }, Home: "/home/sam", Problem: "The Daemon did not start."})
+		a.Start()
+		r := &cardRig{t, a, ui.NewTester(a.View, snapWidth, snapHeight)}
+		r.saysAll("The Daemon did not start.")
+		a.ToggleSettings()
+		for page := range settingsPages {
+			a.panes.settingsPage.Set(page)
+			settle(r.tt)
+			synctest.Wait()
+		}
+		a.ToggleSettings()
+		a.OpenSearch()
+		settle(r.tt)
+		r.tt.Type("a word")
+		a.spaces.openNew()
+		settle(r.tt)
+		a.startNewIn("/home/sam/shop")
+		settle(r.tt)
+		synctest.Wait()
+		a.Close()
+	})
 }
