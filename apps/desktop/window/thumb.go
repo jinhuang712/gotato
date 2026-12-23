@@ -40,31 +40,36 @@ var previewEndings = []string{
 // errNoPicture is the error of a file that no picture is made of.
 var errNoPicture = errors.New("window: no picture of this file")
 
+// previewer draws a file as a picture whose longest edge is as given.
+type previewer = func(ctx context.Context, path string, pixels int) (image.Image, error)
+
 // thumbs are the pictures of files, made off the UI thread and kept for as
 // long as there is room.
 type thumbs struct {
-	// a is the App whose settings and context the pictures are made with.
-	a *App
+	// ctx ends with the window, preview draws a file that is not an image, nil
+	// where nothing can, and post runs a func on the UI thread.
+	ctx     context.Context
+	preview previewer
+	post    func(fn func())
 
 	made  map[string]*ui.Signal[ui.ImageSource]
 	order []string
 	slots chan struct{}
 }
 
-func newThumbs(a *App) thumbs {
-	return thumbs{a: a, made: map[string]*ui.Signal[ui.ImageSource]{}, slots: make(chan struct{}, thumbsAtOnce)}
+func newThumbs(ctx context.Context, preview previewer, post func(fn func())) thumbs {
+	return thumbs{ctx: ctx, preview: preview, post: post, made: map[string]*ui.Signal[ui.ImageSource]{}, slots: make(chan struct{}, thumbsAtOnce)}
 }
 
 // pictured reports whether a picture can be made of a file.
 func (t *thumbs) pictured(f handed) bool {
 	ending := strings.ToLower(filepath.Ext(f.Path))
-	return f.Path == "" || slices.Contains(imageEndings, ending) || (t.a.cfg.Preview != nil && slices.Contains(previewEndings, ending))
+	return f.Path == "" || slices.Contains(imageEndings, ending) || (t.preview != nil && slices.Contains(previewEndings, ending))
 }
 
 // of returns the picture of a file, which is nil until it is made, and
 // stays nil when it cannot be.
 func (t *thumbs) of(f handed) *ui.Signal[ui.ImageSource] {
-	a := t.a
 	if held, ok := t.made[f.key]; ok {
 		return held
 	}
@@ -80,12 +85,12 @@ func (t *thumbs) of(f handed) *ui.Signal[ui.ImageSource] {
 	t.made[f.key], t.order = picture, append(t.order, f.key)
 	go func() {
 		t.slots <- struct{}{}
-		img, err := makeThumb(a.ctx, f, a.cfg.Preview)
+		img, err := makeThumb(t.ctx, f, t.preview)
 		<-t.slots
 		if err != nil {
 			return
 		}
-		a.cfg.Post(func() { picture.Set(ui.NewBitmap(img)) })
+		t.post(func() { picture.Set(ui.NewBitmap(img)) })
 	}()
 	return picture
 }
@@ -103,7 +108,7 @@ func (t *thumbs) rename(from, to string) {
 // makeThumb makes the picture of a file. The system draws what it can, which
 // turns a photo upright and knows the first page of a document; a PNG and a
 // GIF need no help.
-func makeThumb(ctx context.Context, f handed, preview func(context.Context, string, int) (image.Image, error)) (image.Image, error) {
+func makeThumb(ctx context.Context, f handed, preview previewer) (image.Image, error) {
 	ending := strings.ToLower(filepath.Ext(f.Path))
 	plain := f.Path == "" || ending == ".png" || ending == ".gif"
 	if !plain && preview != nil {

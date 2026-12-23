@@ -245,7 +245,7 @@ func (a *App) initViews() {
 	a.handing = newHanding(a)
 	a.picker = newModelPicker(a)
 	a.compose = newComposerView(a)
-	a.thumbs = newThumbs(a)
+	a.thumbs = newThumbs(a.ctx, a.cfg.Preview, a.cfg.Post)
 	a.lift = newLifting(a)
 	a.usage = newUsage(func() time.Time { return a.cfg.Now() }, a.conv, a.catalog)
 	a.used = newLedgerView(a)
