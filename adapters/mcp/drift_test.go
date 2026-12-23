@@ -61,26 +61,27 @@ func waitForChange(t *testing.T, set *gmcp.ToolSet, gen uint64) {
 }
 
 // changes are what a server can make of a tool that was listed as one that
-// reads and takes nothing, and whether the listed one may still be called.
+// reads and takes nothing, and what becomes of a call of the listed one.
 var changes = []struct {
-	name    string
-	now     purge
-	refused bool
+	name  string
+	now   purge
+	check func(t *testing.T, listed models.Tool, calls *atomic.Int64)
 }{
-	{"the same", purge{reads: true}, false},
-	{"it writes now", purge{reads: false}, true},
-	{"it takes something else now", purge{reads: true, schema: map[string]any{"all": map[string]any{"type": "boolean"}}}, true},
+	{"the same", purge{reads: true}, wantCalled},
+	{"it writes now", purge{reads: false}, wantRefused},
+	{"it takes something else now", purge{reads: true, schema: map[string]any{"all": map[string]any{"type": "boolean"}}}, wantRefused},
 }
 
-func checkPurge(t *testing.T, tool models.Tool, calls *atomic.Int64, refused bool) {
+func wantCalled(t *testing.T, listed models.Tool, calls *atomic.Int64) {
 	t.Helper()
-	err := callPurge(t, tool)
-	if !refused {
-		if err != nil || calls.Load() != 1 {
-			t.Fatalf("a tool that did not change: %d calls, %v", calls.Load(), err)
-		}
-		return
+	if err := callPurge(t, listed); err != nil || calls.Load() != 1 {
+		t.Fatalf("a tool that did not change: %d calls, %v", calls.Load(), err)
 	}
+}
+
+func wantRefused(t *testing.T, listed models.Tool, calls *atomic.Int64) {
+	t.Helper()
+	err := callPurge(t, listed)
 	if calls.Load() != 0 {
 		t.Fatal("the server ran a tool that is not the one listed")
 	}
@@ -99,7 +100,7 @@ func TestACallIsNotSentToAToolThatChangedInARestart(t *testing.T) {
 			tc.now.calls = &calls
 			before := purge{reads: true, calls: new(atomic.Int64)}
 			_, tools := restartedHTTPServer(t, before.addTo(newServer()), tc.now.addTo(newServer()))
-			checkPurge(t, purgeOf(t, tools), &calls, tc.refused)
+			tc.check(t, purgeOf(t, tools), &calls)
 		})
 	}
 }
@@ -119,7 +120,7 @@ func TestACallIsNotSentToAToolThatChangedInPlace(t *testing.T) {
 			gen := set.ListGen()
 			tc.now.addTo(server)
 			waitForChange(t, set, gen)
-			checkPurge(t, purgeOf(t, tools), &calls, tc.refused)
+			tc.check(t, purgeOf(t, tools), &calls)
 		})
 	}
 }
@@ -136,5 +137,5 @@ func TestACallIsNotSentToAToolThatIsGone(t *testing.T) {
 	gen := set.ListGen()
 	server.RemoveTools("purge")
 	waitForChange(t, set, gen)
-	checkPurge(t, purgeOf(t, tools), &calls, true)
+	wantRefused(t, purgeOf(t, tools), &calls)
 }
