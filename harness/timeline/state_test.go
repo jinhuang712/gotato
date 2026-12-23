@@ -169,6 +169,38 @@ func TestADroppedMessageKeepsItsFiles(t *testing.T) {
 	}
 }
 
+// A Client that reads the Events again from the first on still has the texts
+// that only it knew: of a message that waits, of one that was dropped, and of
+// one no Event named yet.
+func TestRenewKeepsTheTextsNoEventCarries(t *testing.T) {
+	q := newSeq()
+	file := contract.Attachment{Label: "File #1", Path: "/tmp/a.txt"}
+	events := []core.Event{
+		core.MessageQueued{Header: q.stored(), MessageID: "m1", Source: core.MessageSourceFollowUp},
+		core.MessageQueued{Header: q.stored(), MessageID: "m2", Source: core.MessageSourceFollowUp},
+		core.MessageDropped{Header: q.stored(), MessageID: "m1", Source: core.MessageSourceFollowUp, Why: "run_ended"},
+	}
+	s := timeline.New()
+	applyAll(s, events)
+	s.NoteQueued("m1", contract.JoinAttachments("read [File #1]", []contract.Attachment{file}))
+	s.NoteQueued("m2", "then Z")
+	s.NoteQueued("m3", "and last")
+	events = append(events, core.MessageQueued{Header: q.stored(), MessageID: "m3", Source: core.MessageSourceFollowUp})
+	for range 2 {
+		s = timeline.Renew(s)
+		if len(s.Queue()) != 0 || len(s.Dropped()) != 0 {
+			t.Fatalf("a renewed State holds queue %+v, dropped %+v", s.Queue(), s.Dropped())
+		}
+	}
+	applyAll(s, events)
+	if got := s.Dropped(); len(got) != 1 || got[0].Text != "read [File #1]" || len(got[0].Files) != 1 {
+		t.Errorf("dropped = %+v", got)
+	}
+	if got := s.Queue(); len(got) != 2 || got[0].Text != "then Z" || got[1].Text != "and last" {
+		t.Errorf("queue = %+v", got)
+	}
+}
+
 func TestLedger(t *testing.T) {
 	q := newSeq()
 	calls := []models.ToolCall{

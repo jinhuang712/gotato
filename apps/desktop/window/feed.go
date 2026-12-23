@@ -90,14 +90,15 @@ func (f *feed) take() (events []core.Event, anew, ok bool) {
 	return events, anew, true
 }
 
-// freshTimeline drops the inspection and reply counts tied to the old history.
+// freshTimeline drops what is tied to the old history, all but the texts of
+// the messages that wait or were dropped, which no Event brings back.
 // The caller publishes the new timeline once any replay is complete.
 func (cv *conversation) freshTimeline() *timeline.State {
 	cv.replyOutput = replyOutput{}
 	cv.history = contextHistory{revision: cv.history.revision + 1}
 	cv.contextMessages = nil
 	cv.budget = segmentBudget{}
-	return timeline.New()
+	return timeline.Renew(cv.live.Peek())
 }
 
 // drain folds what the feed holds into the state, on the UI thread, and

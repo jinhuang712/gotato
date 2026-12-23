@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -25,6 +26,15 @@ func newMailbox() mailbox { return mailbox{notes: map[models.MessageID]string{}}
 // or after the message_queued Event.
 func (s *State) NoteQueued(id models.MessageID, text string) { s.mail.note(id, text) }
 
+// Renew returns an empty State to take the place of s, for the Events of the
+// same conversation from the first on. It keeps the texts NoteQueued gave of
+// the messages that wait or were dropped, because no Event carries them.
+func Renew(s *State) *State {
+	next := New()
+	next.mail.notes = s.mail.texts()
+	return next
+}
+
 // Queue returns the messages waiting.
 func (s *State) Queue() []Queued { return slices.Clone(s.mail.queue) }
 
@@ -39,6 +49,17 @@ func (m *mailbox) note(id models.MessageID, text string) {
 		}
 	}
 	m.notes[id] = text
+}
+
+// texts are the texts the Client gave of the messages not in the conversation.
+func (m *mailbox) texts() map[models.MessageID]string {
+	texts := maps.Clone(m.notes)
+	for _, q := range slices.Concat(m.queue, m.dropped) {
+		if q.Text != "" || len(q.Files) > 0 {
+			texts[q.ID] = contract.JoinAttachments(q.Text, q.Files)
+		}
+	}
+	return texts
 }
 
 func (m *mailbox) queued(e core.MessageQueued) bool {
