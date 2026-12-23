@@ -4,10 +4,18 @@ import (
 	"context"
 	"errors"
 	"math"
+	"strconv"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/store"
+)
+
+// The keys of what a refusal tells its caller in Details.
+const (
+	detailWriter       = "writer"
+	detailRetryAfterMS = "retry_after_ms"
 )
 
 // notWriter answers a message for a Run that another Instance writes. It was
@@ -17,7 +25,7 @@ func notWriter(instance, address string) *models.RuntimeError {
 	e := errorOf(CodeNotWriter, "host: the session's run is going on another instance")
 	e.Details = map[string]string{"writer_instance": instance}
 	if address != "" {
-		e.Details["writer"] = address
+		e.Details[detailWriter] = address
 		e.Message += " (" + address + ")"
 	}
 	return e
@@ -26,11 +34,26 @@ func notWriter(instance, address string) *models.RuntimeError {
 // WriterOf returns the advertised address in a not_writer error, and whether
 // err is one. The address is empty when the writer advertises none.
 func WriterOf(err error) (address string, ok bool) {
-	var runtimeErr *models.RuntimeError
-	if !errors.As(err, &runtimeErr) || runtimeErr.Code != CodeNotWriter {
+	runtimeErr, ok := errors.AsType[*models.RuntimeError](err)
+	if !ok || runtimeErr.Code != CodeNotWriter {
 		return "", false
 	}
-	return runtimeErr.Details["writer"], true
+	return runtimeErr.Details[detailWriter], true
+}
+
+// RetryAfterOf returns how long to wait before the request that err refused is
+// worth sending again, and whether err says so. A Session that runs on another
+// Instance is refused with such a wait.
+func RetryAfterOf(err error) (wait time.Duration, ok bool) {
+	runtimeErr, ok := errors.AsType[*models.RuntimeError](err)
+	if !ok {
+		return 0, false
+	}
+	ms, parseErr := strconv.ParseInt(runtimeErr.Details[detailRetryAfterMS], 10, 64)
+	if parseErr != nil || ms <= 0 {
+		return 0, false
+	}
+	return time.Duration(ms) * time.Millisecond, true
 }
 
 // reachStore makes one cheap read of the Session's Record with the request's

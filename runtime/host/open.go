@@ -189,7 +189,7 @@ func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWai
 func busyElsewhere(retryAfter time.Duration) error {
 	busy := models.ErrorOf(models.CodeBusy, "host: the session is running on another instance")
 	busy.Cause = ErrBusy
-	busy.Details = map[string]string{"retry_after_ms": strconv.FormatInt(retryAfter.Milliseconds(), 10)}
+	busy.Details = map[string]string{detailRetryAfterMS: strconv.FormatInt(retryAfter.Milliseconds(), 10)}
 	return busy
 }
 

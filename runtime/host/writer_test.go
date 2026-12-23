@@ -79,6 +79,9 @@ func TestBusyElsewhereWaitsThenRefuses(t *testing.T) {
 	if !errors.As(err, &runtimeErr) || runtimeErr.Details["retry_after_ms"] == "" {
 		t.Fatalf("busy error = %+v, want a retry_after_ms", runtimeErr)
 	}
+	if wait, ok := host.RetryAfterOf(err); !ok || wait != 200*time.Millisecond {
+		t.Fatalf("RetryAfterOf = %v, %v; want the wait of the heartbeat", wait, ok)
+	}
 	if waited := time.Since(began); waited < 150*time.Millisecond {
 		t.Fatalf("refused after %v, want a wait first", waited)
 	}
@@ -370,5 +373,21 @@ func TestTwoInstancesOpenOneIdleSessionAtOnce(t *testing.T) {
 				t.Fatalf("messages = %d, want %d", got, want)
 			}
 		})
+	}
+}
+
+// Only a refusal that names a wait has one, and a wait of nothing is none.
+func TestRetryAfterOfReadsOnlyAWaitThatIsThere(t *testing.T) {
+	t.Parallel()
+	for name, err := range map[string]error{
+		"no error":       nil,
+		"another error":  errors.New("x"),
+		"no wait":        host.ErrBusy,
+		"a wait of zero": &models.RuntimeError{Code: models.CodeBusy, Details: map[string]string{"retry_after_ms": "0"}},
+		"no number":      &models.RuntimeError{Code: models.CodeBusy, Details: map[string]string{"retry_after_ms": "soon"}},
+	} {
+		if wait, ok := host.RetryAfterOf(err); ok || wait != 0 {
+			t.Errorf("%s: RetryAfterOf = %v, %v; want none", name, wait, ok)
+		}
 	}
 }

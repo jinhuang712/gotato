@@ -5,9 +5,9 @@ import (
 	"errors"
 	"io"
 	"log"
+	"math"
 	"net/http"
 	"strconv"
-	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -44,7 +44,6 @@ func writeError(w http.ResponseWriter, err error) {
 		if own, ok := daemonStatus[body.Code]; ok {
 			status = own
 		}
-		writeRetryAfter(w, runtimeErr)
 	}
 	if isNotFound(err) {
 		status, body.Code = http.StatusNotFound, string(models.CodeNotFound)
@@ -58,13 +57,12 @@ func writeError(w http.ResponseWriter, err error) {
 	writeJSON(w, status, body)
 }
 
-func writeRetryAfter(w http.ResponseWriter, runtimeErr *models.RuntimeError) {
-	if ms, err := strconv.ParseInt(runtimeErr.Details["retry_after_ms"], 10, 64); err == nil && ms > 0 {
-		w.Header().Set("Retry-After", strconv.FormatInt(wholeSeconds(time.Duration(ms)*time.Millisecond), 10))
-	}
-}
-
 func writeErrorHeaders(w http.ResponseWriter, err error, body *errorBody) {
+	if wait, ok := host.RetryAfterOf(err); ok {
+		// Retry-After counts whole seconds, rounded up so that it never names
+		// a time before the Session is free.
+		w.Header().Set("Retry-After", strconv.FormatInt(int64(math.Ceil(wait.Seconds())), 10))
+	}
 	if writer, ok := host.WriterOf(err); ok && writer != "" {
 		body.Writer = writer
 		w.Header().Set(httpapi.WriterHeader, writer)
@@ -133,12 +131,4 @@ func writeBodyTooLarge(w http.ResponseWriter) {
 		Code:    codeBodyTooLarge,
 		Message: "harness: request body too large",
 	})
-}
-
-func wholeSeconds(d time.Duration) int64 {
-	seconds := int64(d / time.Second)
-	if d%time.Second > 0 {
-		seconds++
-	}
-	return seconds
 }
