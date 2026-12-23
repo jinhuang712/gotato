@@ -39,21 +39,18 @@ func Configure(path string, edits map[string]string, resets ...string) error {
 // line each. Settings of the same values that follow each other share a line.
 func SettingsHelp() string {
 	var help strings.Builder
-	line := func(names, values string) { fmt.Fprintf(&help, "  %-12s %s\n", names, values) }
+	line := func(names, values string) { fmt.Fprintf(&help, "  %-11s  %s\n", names, values) }
 	for i := 0; i < len(windowSettings); {
 		names, values := windowSettings[i].name, windowSettings[i].values()
 		for i++; i < len(windowSettings) && windowSettings[i].values() == values; i++ {
 			names += ", " + windowSettings[i].name
 		}
-		if strings.Contains(names, ",") {
-			names += "   "
-		}
 		line(names, values)
 	}
 	line(cardSetting+".NAME", "sidebar.small, sidebar.medium, sidebar.large,")
 	line("", "composer.small or composer.large")
-	line(cardSetting+"."+orderSetting+" ", "all card names, comma-separated in display order")
-	line(keymapSetting+".ACTION ", "chord, or an empty string to unbind")
+	line(cardSetting+"."+orderSetting, "all card names, comma-separated in display order")
+	line(keymapSetting+".ACTION", "chord, or an empty string to unbind")
 	return help.String()
 }
 

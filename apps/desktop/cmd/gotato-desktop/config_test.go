@@ -77,7 +77,7 @@ const wantPreferenceHelp = `Window preferences (applied on next launch)
   text_size    small | default | large
   zoom         0.8 | 0.9 | 1 | 1.1 | 1.25 | 1.5 | 1.75 | 2
   detail       brief | default | verbose
-  wrap_code, suggest_size, side_fit    true | false
+  wrap_code, suggest_size, side_fit  true | false
   side_group   folder | date | none
   side_sort    recent | created | name
   side_show    all | running | 7days | 30days
