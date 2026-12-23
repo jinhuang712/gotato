@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"slices"
@@ -180,5 +181,22 @@ func TestACostIsEstimatedFromWhatIsKnown(t *testing.T) {
 		if got := c.estimate(task); got != want {
 			t.Errorf("estimate(%s) = %v, want %v", task, got, want)
 		}
+	}
+}
+
+// The slots alternate the runners on each trial of each task, the base first.
+func TestSlotsAlternateTheSides(t *testing.T) {
+	base, head := &runner{}, &runner{}
+	var got []string
+	for _, s := range slotsOf(stubTasks(t, "a", "b"), 2, base, head) {
+		side := "head"
+		if s.runner == base {
+			side = "base"
+		}
+		got = append(got, fmt.Sprintf("%s%d%s", s.task.ID, s.n, side))
+	}
+	want := []string{"a1base", "a1head", "a2base", "a2head", "b1base", "b1head", "b2base", "b2head"}
+	if !slices.Equal(got, want) {
+		t.Errorf("slots %v, want %v", got, want)
 	}
 }

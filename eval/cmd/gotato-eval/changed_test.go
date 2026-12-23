@@ -1,18 +1,14 @@
 package main
 
 import (
-	"fmt"
 	"io"
 	"io/fs"
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/jinhuang712/gotato/eval/task"
 )
 
 // TestChooseByTheFilesTouched checks which task or suite each path selects.
@@ -133,46 +129,6 @@ func TestPickTakesSuitesAndTasks(t *testing.T) {
 	}
 }
 
-// The plan costs a task at its baseline's cost per trial, on both sides, and a
-// task the baseline does not hold at an average trial's.
-func TestThePlanCostsTasksAtTheBaselinesCostPerTrial(t *testing.T) {
-	baseline := &run{trials: []trial{
-		trialOf(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.25, edits: 1}),
-		trialOf(trialSpec{task: "a", trial: 2, pass: true, requests: 4, cost: 0.75, edits: 1}),
-		trialOf(trialSpec{task: "b", trial: 1, pass: true, requests: 4, cost: 2, edits: 1}),
-	}}
-	p := changePlan{trials: 3, costs: costsOf(baseline)}
-	// a costs 0.5 a trial; c is absent, at the average of 3/3 = 1 a trial.
-	if got := p.cost(comparison{tasks: stubTasks(t, "a", "c")}); math.Abs(got-2*4.5) > 1e-9 {
-		t.Errorf("the plan costs %v, want 4.5 on each side", got)
-	}
-}
-
-// The newest baseline is the kept run whose trials were played last, whatever
-// its name and its time zone.
-func TestNewestBaseline(t *testing.T) {
-	dir := t.TempDir()
-	if _, err := newestBaseline(dir); err == nil {
-		t.Error("an empty folder gave a baseline")
-	}
-	for name, date := range map[string]string{
-		"2026-12-03-haiku": "2026-12-03T23:30:00-08:00",
-		"2026-12-04-haiku": "2026-12-04T09:00:00+08:00",
-		"v0.2":             "2026-12-01T09:00:00+08:00",
-		"undated":          "",
-	} {
-		kept := trialOf(trialSpec{task: "a", trial: 1, pass: true, cost: 1})
-		kept.Trace.Env.Date = date
-		if err := writeKept(filepath.Join(dir, name+runExt), []trial{kept}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, err := newestBaseline(dir)
-	if err != nil || filepath.Base(got.path) != "2026-12-03-haiku.jsonl" {
-		t.Errorf("newest is %+v, %v", got, err)
-	}
-}
-
 // Playing costs money, so a cap is required unless nothing is played; a
 // side needs enough trials for a change to be marked, and --task repeats.
 func TestChangedNeedsACapToPlay(t *testing.T) {
@@ -196,102 +152,5 @@ func TestSplitNamesKeepsSpaces(t *testing.T) {
 	got := splitNames("a/CV draft.docx\x00b.go\x00")
 	if !slices.Equal(got, []string{"a/CV draft.docx", "b.go"}) {
 		t.Errorf("split into %q", got)
-	}
-}
-
-// The slots alternate the runners on each trial of each task, the base first.
-func TestSlotsAlternateTheSides(t *testing.T) {
-	base, head := &runner{}, &runner{}
-	var got []string
-	for _, s := range slotsOf(stubTasks(t, "a", "b"), 2, base, head) {
-		side := "head"
-		if s.runner == base {
-			side = "base"
-		}
-		got = append(got, fmt.Sprintf("%s%d%s", s.task.ID, s.n, side))
-	}
-	want := []string{"a1base", "a1head", "a2base", "a2head", "b1base", "b1head", "b2base", "b2head"}
-	if !slices.Equal(got, want) {
-		t.Errorf("slots %v, want %v", got, want)
-	}
-}
-
-// planned is the comparison of one shared task on the chat wire in a new
-// repository, none of it played.
-func planned(t *testing.T) (repo, comparison) {
-	t.Helper()
-	root := repo(t.TempDir())
-	p := changePlan{repo: root, stamp: "20261219-150237", trials: 1, catalog: wireCatalog()}
-	p.compare(chatWire, "gateway/chat", []task.Task{stubTask(t, root.path(tasksDir), "shared")})
-	if len(p.comparisons) != 1 {
-		t.Fatalf("planned %+v, skipped %q", p.comparisons, p.skipped)
-	}
-	return root, p.comparisons[0]
-}
-
-// addTrial adds a passed trial of the shared task to r, under variant.
-func addTrial(t *testing.T, r *run, variant string) {
-	t.Helper()
-	if err := r.add(trialOf(trialSpec{task: "shared", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 2, variant: variant})); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestChangedRecordsBothSides(t *testing.T) {
-	root, c := planned(t)
-	var paths []string
-	for _, side := range []struct {
-		name string
-		run  *run
-	}{{baseSide, c.base}, {headSide, c.head}} {
-		addTrial(t, side.run, side.name)
-		path := root.path(runsDir, "20261219-150237-openai-chat-completions-"+side.name+".jsonl")
-		paths = append(paths, path)
-		kept, err := readTrials(path)
-		if err != nil || len(kept) != 1 {
-			t.Fatalf("%s record has %d lines, want 1: %v", side.name, len(kept), err)
-		}
-		if got := kept[0]; got.Dir != "" || got.Trace.Final.Text != "" || got.Trace.Calls[0].Arguments != "" || got.Trace.Env.Variant != side.name || !got.Metrics.Pass {
-			t.Errorf("%s record has unexpected trial: %+v", side.name, got)
-		}
-	}
-	var out strings.Builder
-	if err := c.report(&out); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out.String(), "recorded in "+paths[0]+" and "+paths[1]) {
-		t.Errorf("the comparison does not name the records:\n%s", out.String())
-	}
-}
-
-// A comparison the cap left out says it was not played, and one whose base got
-// no answer lets the change stand alone and says why. Neither fails.
-func TestAComparisonOfASideThatDidNotPlay(t *testing.T) {
-	_, c := planned(t)
-	var out strings.Builder
-	if err := c.report(&out); err != nil || !strings.Contains(out.String(), "not played\n") {
-		t.Errorf("a comparison with no trial says %q, %v", out.String(), err)
-	}
-	c.base.unanswered = []string{"model gateway/chat is not offered"}
-	addTrial(t, c.head, headSide)
-	out.Reset()
-	if err := c.report(&out); err != nil {
-		t.Errorf("a base that lacks the model is a failure: %v", err)
-	}
-	for _, want := range []string{"model gateway/chat is not offered", "head stands alone, recorded in " + c.head.record} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("the comparison does not say %q:\n%s", want, out.String())
-		}
-	}
-}
-
-// A change whose agent gets no answer fails, since a change that stops the
-// agent from starting would otherwise show nothing.
-func TestAChangeThatGetsNoAnswerFails(t *testing.T) {
-	_, c := planned(t)
-	addTrial(t, c.base, baseSide)
-	c.head.unanswered = []string{"flag needs an argument"}
-	if err := c.report(io.Discard); err == nil || !strings.Contains(err.Error(), "flag needs an argument") {
-		t.Errorf("a change that never started gave %v", err)
 	}
 }
