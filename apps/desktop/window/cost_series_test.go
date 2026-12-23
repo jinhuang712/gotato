@@ -3,6 +3,7 @@ package window
 import (
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -324,6 +325,23 @@ func TestMoneyTicks(t *testing.T) {
 	for v, want := range map[float64]string{0: "$0", 0.05: "$0.05", 0.15000000000000002: "$0.15", 0.125: "$0.125", 0.002: "$0.002", 1.5: "$1.50", 5: "$5.00", 20: "$20", 12.5: "$12.50"} {
 		if got := moneyTick(v); got != want {
 			t.Errorf("%v is written %q, want %q", v, got, want)
+		}
+	}
+}
+
+// Each amount an axis names reads otherwise than the others, however little a
+// conversation cost.
+func TestAmountTicksDiffer(t *testing.T) {
+	series, _ := recordCosts(t, costRecord)
+	for highest := 1e-7; highest < 1000; highest *= 1.7 {
+		for _, count := range []int{costSumTicks, costBarTicks} {
+			seen := map[string]bool{}
+			for _, tick := range amountTicks(newCostPlot(series).scale(highest), count) {
+				if v, err := strconv.ParseFloat(tick.Label[1:], 64); err != nil || seen[tick.Label] || (v == 0) != (tick.At == 0) {
+					t.Errorf("up to $%.8f the axis says %q at %v, twice or not as it is: %v", highest, tick.Label, tick.At, seen)
+				}
+				seen[tick.Label] = true
+			}
 		}
 	}
 }

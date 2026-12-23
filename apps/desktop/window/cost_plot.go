@@ -27,8 +27,9 @@ const (
 	// compactionDash and compactionApart are the dashes of the compactions' line.
 	compactionDash  = 4
 	compactionApart = 4
-	// moneyDigits is how fine an amount on an axis is written, and wholeMoney
-	// the amount from which it has no cents.
+	// moneyDigits is how many digits an amount on an axis has from its first one
+	// on, enough for the round steps of an axis, and wholeMoney the amount from
+	// which it has no cents.
 	moneyDigits = 4
 	wholeMoney  = 10
 )
@@ -99,7 +100,7 @@ func (p *costPlot) scale(highest float64) chart.Linear {
 	return scale
 }
 
-// moneyTick writes a round amount: $0, $0.05, $0.125, $1.50, $20.
+// moneyTick writes a round amount: $0, $0.00002, $0.05, $0.125, $1.50, $20.
 func moneyTick(v float64) string {
 	switch {
 	case v == 0:
@@ -107,7 +108,8 @@ func moneyTick(v float64) string {
 	case v >= wholeMoney && v == math.Trunc(v):
 		return "$" + strconv.FormatFloat(v, 'f', 0, 64)
 	}
-	text := strconv.FormatFloat(v, 'f', moneyDigits, 64)
+	leading := int(math.Floor(math.Log10(v))) + 1
+	text := strconv.FormatFloat(v, 'f', max(moneyDigits-leading, len("00")), 64)
 	cents := strings.Index(text, ".") + len(".00")
 	return "$" + text[:cents] + strings.TrimRight(text[cents:], "0")
 }
