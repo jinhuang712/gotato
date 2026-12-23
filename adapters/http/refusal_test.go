@@ -86,26 +86,7 @@ func TestBusyOnAnotherInstanceAnswers409WithRetryAfter(t *testing.T) {
 // error in the stream. The refusal is marked not run, as the runtime says: no
 // Run started, so another instance may take it.
 func TestStreamingRoutesAnswerCapacityBeforeTheStream(t *testing.T) {
-	gate := make(chan struct{})
-	model := testkit.NewFakeModel(testkit.Text("done"))
-	model.Block = gate
-	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: testkit.MemStore(),
-
-		Admitter: host.Limits{MaxActiveRuns: 1},
-	}, []profile.AgentProfile{{Name: "gated", Model: model}}...))
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := httptest.NewServer(httpapi.New(runner))
-	t.Cleanup(server.Close)
-	held := make(chan struct{})
-	go func() {
-		defer close(held)
-		_, _ = runner.Run(context.Background(), host.RunRequest{Prompt: "hold"})
-	}()
-	t.Cleanup(func() { close(gate); <-held })
-	testkit.Eventually(t, "the held Run to reach the model", func() bool { return model.Calls() > 0 })
+	server, runner := heldServer(t, host.Config{Admitter: host.Limits{MaxActiveRuns: 1}})
 	fresh, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "gated"})
 	if err != nil {
 		t.Fatal(err)
@@ -121,18 +102,21 @@ func TestStreamingRoutesAnswerCapacityBeforeTheStream(t *testing.T) {
 	}
 }
 
-// fullServer returns a server whose Runner holds one Session in a held Run and
-// refuses to activate a second.
+// fullServer is a heldServer whose Runner refuses to activate a second Session.
 func fullServer(t *testing.T) (*httptest.Server, *host.Runner) {
+	t.Helper()
+	return heldServer(t, host.Config{Bounds: host.Bounds{MaxActiveSessions: 1}})
+}
+
+// heldServer returns a server of cfg whose Runner holds one Session of the
+// Agent "gated" in a Run that stays in its model call for the whole test.
+func heldServer(t *testing.T, cfg host.Config) (*httptest.Server, *host.Runner) {
 	t.Helper()
 	gate := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	model.Block = gate
-	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: testkit.MemStore(),
-
-		Bounds: host.Bounds{MaxActiveSessions: 1},
-	}, []profile.AgentProfile{{Name: "gated", Model: model}}...))
+	cfg.Store = testkit.MemStore()
+	runner, err := host.New(workload.WithAgents(cfg, []profile.AgentProfile{{Name: "gated", Model: model}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
