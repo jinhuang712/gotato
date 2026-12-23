@@ -146,6 +146,28 @@ func TestAMessageWaitsForTheMove(t *testing.T) {
 	r.pump("the message is sent", func() bool { return prompts() == 1 })
 }
 
+// So does one sent in place of an earlier message, and the message after it
+// does not overtake it.
+func TestAMessageSentAnewWaitsForTheMove(t *testing.T) {
+	r := moveRig(t)
+	r.daemon.moves.gate = make(chan struct{})
+	r.press("~/alpha")
+	r.press("beta")
+	r.pump("the Daemon is asked", func() bool { return len(r.daemon.moves.list()) == 1 })
+	r.app.back.Set(goingBack{key: "m1", before: "m1"})
+	r.say("Take this instead", 0)
+	r.say("And then this", 0)
+	settle(r.tt)
+	if n := r.daemon.count(func() int { return len(r.daemon.prompts) }); n != 0 {
+		t.Fatal("a message went before the folder changed")
+	}
+	close(r.daemon.moves.gate)
+	r.pump("both are sent", func() bool { return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 2 })
+	if first := r.daemon.prompts[0]; first.Text != "Take this instead" || first.Before != "m1" {
+		t.Errorf("the first message sent is %+v", first)
+	}
+}
+
 // While a Run goes the panel offers no other place and says why, and still
 // shows the folder in Finder.
 func TestAFolderStaysWhileARunGoes(t *testing.T) {

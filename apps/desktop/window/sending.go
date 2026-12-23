@@ -46,7 +46,7 @@ func (a *App) submit(kind, text string) {
 	if back := a.back.Peek(); cv != nil && back.key != "" {
 		a.stayHere()
 		cv.stands.sending = true
-		go a.promptBack(cv, prompt, back)
+		cv.inOrder(func() { a.promptBack(cv, prompt, back) })
 		return
 	}
 	if cv != nil && cv.state().Run().Running {
