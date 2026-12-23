@@ -38,7 +38,8 @@ func (l trendReference) paint(p *ui.Painter, r ui.Rect, y, width float32, ink s.
 
 // referenceToggle builds the button that shows and hides a reference line, with
 // a sample of the line, its name and its value.
-func (a *App) referenceToggle(l trendReference, chart string, on *ui.Signal[bool], value func() string) {
+func (v *speedView) referenceToggle(l trendReference, chart string, on *ui.Signal[bool], value func() string) {
+	a := v.a
 	name := l.name + " " + chart
 	ui.ToggleBase(on).Key(name).Label(name).
 		Style(s.Height(controlHeight), s.Padding(0, gapTight), s.Radius(radiusPick), s.Gap(gapTight), s.NoShrink(true), ground, trendOff(on)).

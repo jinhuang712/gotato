@@ -94,7 +94,7 @@ func (v *cacheView) ringToggle() {
 		Style(s.Height(controlHeight), s.Padding(0, gapTight), s.Radius(radiusPick), s.Gap(gapTight), s.NoShrink(true), ground, trendOff(v.rings)).
 		Children(func() {
 			ui.Box().Style(s.Width(ringMark), s.Height(ringMark), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
-				a.paintRing(p, r.X+r.W/2, r.Y+r.H/2, (ringMark-ringLine)/2)
+				v.paintRing(p, r.X+r.W/2, r.Y+r.H/2, (ringMark-ringLine)/2)
 			})
 			a.figuresOf(func() string { return plural(len(v.shown.Get().missed), "miss") }, a.look.text2)
 		})
@@ -133,15 +133,16 @@ func (v *cacheView) ending() {
 	saved := ui.NewMemo(func() string { return a.savedText(v.shown.Get().requests) })
 	ui.Show(func() bool { return a.usage.ends.Get().Known || saved.Get() != "" }, func() {
 		ui.Row().Key("ending").Style(s.Wrap(true), s.Gap(cacheEndApart), s.GapY(gapTight), s.NoShrink(true), s.Margin(0, 0, cacheEndUnder, 0)).Children(func() {
-			ui.DynamicOn(a.usage.ends.Get, a.endsLine)
-			ui.DynamicOn(saved.Get, a.savedLine)
+			ui.DynamicOn(a.usage.ends.Get, v.endsLine)
+			ui.DynamicOn(saved.Get, v.savedLine)
 		})
 	})
 }
 
 // endsLine says in words when the cache ends, in the warning color while the end
 // is near.
-func (a *App) endsLine(e cacheEnd) {
+func (v *cacheView) endsLine(e cacheEnd) {
+	a := v.a
 	if !e.Known {
 		return
 	}
@@ -159,7 +160,8 @@ func (a *App) endsLine(e cacheEnd) {
 	}
 }
 
-func (a *App) savedLine(saved string) {
+func (v *cacheView) savedLine(saved string) {
+	a := v.a
 	switch saved {
 	case "":
 	case savedNothing:

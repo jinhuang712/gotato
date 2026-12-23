@@ -54,7 +54,7 @@ func (v *mcpSession) page() {
 			}
 			v.rows(func() []mcpLine { return serverLines(v.list.Get(), v.uses.Get()) }, func(l mcpLine) string { return l.name })
 			ui.Row().Style(s.Margin(gapLoose, 0, 0, -gapLoose), s.NoShrink(true)).Children(func() {
-				a.textButton("mcp-manage", "Manage in Settings", iconSettings, nil).OnClick(a.openMCPSettings)
+				a.textButton("mcp-manage", "Manage in Settings", iconSettings, nil).OnClick(v.openMCPSettings)
 			})
 		})
 	}, func() {
@@ -108,24 +108,24 @@ func (v *mcpSession) bar() {
 		}
 		for _, p := range pieces.Get() {
 			ui.Box().Key(p.name).Tooltip(p.name+" · "+tokensText(p.tokens)).
-				Style(s.Width(0), s.Grow(float32(p.tokens)), s.Height(s.Fill), s.Background(v.a.serverInk(p.color)))
+				Style(s.Width(0), s.Grow(float32(p.tokens)), s.Height(s.Fill), s.Background(v.serverInk(p.color)))
 		}
 	})
 }
 
 // serverInk is the color of a server by its place. Past the colors there are,
 // servers share a gray and are told apart by their names.
-func (a *App) serverInk(place int) s.Color {
+func (v *mcpSession) serverInk(place int) s.Color {
 	order := [...]int{partConversation, partTools, partSegments, partResults, partNotices, partInstructions}
 	if place >= len(order) {
-		return a.look.muted
+		return v.a.look.muted
 	}
-	return a.look.parts[order[place]]
+	return v.a.look.parts[order[place]]
 }
 
 // openMCPSettings goes to what holds for every conversation: the servers that
 // are bound and how each is connected.
-func (a *App) openMCPSettings() {
-	a.settingsPage.Set(pageMCP)
-	a.ToggleSettings()
+func (v *mcpSession) openMCPSettings() {
+	v.a.settingsPage.Set(pageMCP)
+	v.a.ToggleSettings()
 }

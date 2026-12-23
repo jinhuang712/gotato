@@ -44,10 +44,10 @@ type speedChart struct {
 
 var iconPulse = icon(`<path d="M1.5 8.8h3l2-5.6 2.7 9.6 2-6 1.3 2h2"/>`)
 
-func (a *App) speedCharts() [speedMetrics]speedChart {
+func (v *speedView) speedCharts() [speedMetrics]speedChart {
 	return [...]speedChart{
-		{metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: a.look.running, least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot}},
-		{metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: a.look.parts[2], least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart},
+		{metric: speedRate, title: "Output speed", unit: "tok/s", mark: iconPulse, ink: v.a.look.running, least: rateLeast, most: rateMost, room: trendRoom{speedGutter, speedGutterThin, trendFoot}},
+		{metric: speedDelay, title: "First token", unit: "s", mark: clockIcon, ink: v.a.look.parts[2], least: delayLeast, most: delayMost, room: trendRoom{speedGutter, speedGutterThin, trendAxisFoot}, over: trendApart},
 	}
 }
 
@@ -56,7 +56,7 @@ func (a *App) speedCharts() [speedMetrics]speedChart {
 // pointer leaves them.
 func (v *speedView) charts(layout ui.Reader[trendLayout]) {
 	trendCharts("Speed charts", v.spoken, v.step, v.cursor.leave, func() {
-		for _, c := range v.a.speedCharts() {
+		for _, c := range v.speedCharts() {
 			title := trendTitle{mark: c.mark, ink: c.ink, name: c.title, unit: c.unit, least: speedReadLeast, read: func() string { return v.reading(c.metric) }}
 			ui.DynamicOn(layout.Get, func(l trendLayout) { v.a.trendHeading(title, l, c.over, func() { v.references(c) }) })
 			v.chart(c)
@@ -69,8 +69,8 @@ func (v *speedView) references(c speedChart) {
 		return func() string { return metricText(c.metric, of(v.shown.Get().speedFigures)[c.metric]) }
 	}
 	on := v.lines[c.metric]
-	v.a.referenceToggle(averageLine, c.title, on.average, value(func(f speedFigures) speedValues { return f.average }))
-	v.a.referenceToggle(medianLine, c.title, on.median, value(func(f speedFigures) speedValues { return f.median }))
+	v.referenceToggle(averageLine, c.title, on.average, value(func(f speedFigures) speedValues { return f.average }))
+	v.referenceToggle(medianLine, c.title, on.median, value(func(f speedFigures) speedValues { return f.median }))
 }
 
 // chart builds the drawing of one measure.
@@ -141,7 +141,7 @@ func (v *speedView) paintCursor(p *ui.Painter, r ui.Rect, c speedChart) {
 	switch at.kind {
 	case pickGap:
 		from, to := plot.span(at.index)
-		v.a.paintCursorSpan(p, r, chart.X(r, from), chart.X(r, to))
+		v.paintCursorSpan(p, r, chart.X(r, from), chart.X(r, to))
 	case pickReply:
 		x := chart.X(r, plot.xs[at.index-plot.first])
 		if at != plot.latest() || v.cursor.pinned() {

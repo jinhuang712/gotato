@@ -190,7 +190,7 @@ func (v *mcpSession) row(line *ui.Memo[mcpLine]) {
 // facts are the parts of a row that say something.
 func (v *mcpSession) facts(l mcpLine) {
 	a := v.a
-	ink, under, dot := a.look.text, a.look.muted, a.serverInk(l.color)
+	ink, under, dot := a.look.text, a.look.muted, v.serverInk(l.color)
 	switch l.tone {
 	case mcpToneFailed:
 		under, dot = a.look.bad, a.look.bad
@@ -209,13 +209,14 @@ func (v *mcpSession) facts(l mcpLine) {
 			ui.Text(l.under).Style(s.FontSize(sizeCaption), s.TextColor(under), s.SingleLine(true))
 		}
 	})
-	a.pair(l.context)
-	ui.Show(v.showsCalls, func() { a.pair(l.calls) })
-	ui.Show(func() bool { return v.tab.Get() == mcpTabServers && v.showsProcess() }, func() { a.pair(l.process) })
+	v.pair(l.context)
+	ui.Show(v.showsCalls, func() { v.pair(l.calls) })
+	ui.Show(func() bool { return v.tab.Get() == mcpTabServers && v.showsProcess() }, func() { v.pair(l.process) })
 }
 
 // pair is a column's two lines, the second quiet, or one quiet line.
-func (a *App) pair(lines [2]string) {
+func (v *mcpSession) pair(lines [2]string) {
+	a := v.a
 	ui.Column().Style(s.Width(mcpUseColumn), s.NoShrink(true), s.Align(s.End), s.Gap(1)).Children(func() {
 		if lines[0] == "" {
 			return

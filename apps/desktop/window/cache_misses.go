@@ -32,7 +32,7 @@ func (v *cacheView) missList(charts ui.Element) {
 				return
 			}
 			for _, r := range slices.Backward(shown.missed) {
-				v.a.missRow(r, shown.clock(r, v.a.zone())).OnClick(func() {
+				v.missRow(r, shown.clock(r, v.a.zone())).OnClick(func() {
 					v.list.Set(false)
 					v.cursor.pin(r.turn.Number)
 					charts.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
@@ -44,7 +44,8 @@ func (v *cacheView) missList(charts ui.Element) {
 
 // missRow builds the row of one miss: when it was, its reason, and the hit rate
 // before it and at it.
-func (a *App) missRow(r cacheReply, clock string) ui.Element {
+func (v *cacheView) missRow(r cacheReply, clock string) ui.Element {
+	a := v.a
 	return ui.ButtonBase().Key(r.turn.Number).Label("Miss "+clock).Style(trendRow, s.Gap(missApart)).Children(func() {
 		a.figures(clock, a.look.text2)
 		ui.Row().Style(s.Gap(gapTight), s.Grow(1), s.MinWidth(0)).Children(func() {

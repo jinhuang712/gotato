@@ -37,7 +37,7 @@ func (k *kit) kindInk(kind int) s.Color {
 }
 
 // missInk is the color of the rings on the misses.
-func (a *App) missInk() s.Color { return a.kindInk(kindFresh) }
+func (v *cacheView) missInk() s.Color { return v.a.kindInk(kindFresh) }
 
 // charts builds the two charts, which share the cursor.
 func (v *cacheView) charts(layout ui.Reader[trendLayout]) {
@@ -104,7 +104,7 @@ func (v *cacheView) paintRate(p *ui.Painter, r, box ui.Rect) {
 		if reply.missed {
 			x, y := chart.X(r, plot.xs[i]), chart.Y(r, plot.rates.ys[i])
 			paintDot(p, x, y, ringRadius, a.look.canvas)
-			a.paintRing(p, x, y, ringRadius)
+			v.paintRing(p, x, y, ringRadius)
 		}
 	}
 }
@@ -119,8 +119,8 @@ func (v *cacheView) paintInput(p *ui.Painter, r, box ui.Rect) {
 }
 
 // paintRing draws the ring that marks a miss.
-func (a *App) paintRing(p *ui.Painter, x, y, radius float32) {
-	p.StrokePath((&ui.Path{}).Circle(x, y, radius), ringLine, a.missInk())
+func (v *cacheView) paintRing(p *ui.Painter, x, y, radius float32) {
+	p.StrokePath((&ui.Path{}).Circle(x, y, radius), ringLine, v.missInk())
 }
 
 // marked is the index of the reply both charts mark, and whether the cursor is
@@ -142,7 +142,7 @@ func (v *cacheView) paintRateCursor(p *ui.Painter, r ui.Rect) {
 		v.a.paintCursorLine(p, r, x)
 	}
 	if on && plot.replies[i].missed && v.rings.Peek() {
-		ink = v.a.missInk()
+		ink = v.missInk()
 	}
 	v.a.paintCursorDot(p, x, chart.Y(r, plot.rates.ys[i]), ink)
 }
