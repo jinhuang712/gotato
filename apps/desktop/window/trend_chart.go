@@ -113,9 +113,13 @@ func (c trendChart) build() {
 	})
 }
 
+// tickText shapes one value of an axis.
+func tickText(p *ui.Painter, label string) *ui.TextLayout {
+	return p.ShapeText(label, s.Of(s.FontSize(trendLabelSize), s.FontFeatures("tnum")), 0)
+}
+
 // paintTick writes one value of an axis, centered on y, and at x as align says.
-func (k *kit) paintTick(p *ui.Painter, label string, x, y float32, align s.Alignment) {
-	text := p.ShapeText(label, s.Of(s.FontSize(trendLabelSize), s.FontFeatures("tnum")), 0)
+func (k *kit) paintTick(p *ui.Painter, text *ui.TextLayout, x, y float32, align s.Alignment) {
 	switch align {
 	case s.End:
 		x -= text.Width
@@ -128,23 +132,37 @@ func (k *kit) paintTick(p *ui.Painter, label string, x, y float32, align s.Align
 // paintValues writes the values of the vertical axis beside the area r.
 func (k *kit) paintValues(p *ui.Painter, r ui.Rect, ticks []chart.Tick) {
 	for _, t := range ticks {
-		k.paintTick(p, t.Label, r.X-trendLabelGap, chart.Y(r, t.At), s.End)
+		k.paintTick(p, tickText(p, t.Label), r.X-trendLabelGap, chart.Y(r, t.At), s.End)
 	}
 }
 
 // paintAxis writes the ticks of the shared axis at the foot of the box around
-// the area r. The last one keeps inside the box.
+// the area r.
 func (k *kit) paintAxis(p *ui.Painter, r, box ui.Rect, ticks []chart.Tick) {
 	y := box.Y + box.H - trendLabelSize/2
-	half := p.ShapeText("00:00", s.Of(s.FontSize(trendLabelSize)), 0).Width / 2
 	for _, t := range ticks {
-		x := chart.X(r, t.At)
-		if x+half > box.X+box.W {
-			k.paintTick(p, t.Label, box.X+box.W, y, s.End)
-			continue
-		}
-		k.paintTick(p, t.Label, x, y, s.Center)
+		text := tickText(p, t.Label)
+		x, align := axisSpot(chart.X(r, t.At), text.Width, box.X+box.W)
+		k.paintTick(p, text, x, y, align)
 	}
+}
+
+// axisSpot is where a label as wide as wide stands for a tick at x: centered
+// under it, or against the edge it would reach past.
+func axisSpot(x, wide, edge float32) (at float32, align s.Alignment) {
+	if x+wide/2 > edge {
+		return edge, s.End
+	}
+	return x, s.Center
+}
+
+// tickRoom is the least room between two labels of the shared axis in a chart of
+// the given width.
+func tickRoom(width float32) float32 {
+	if width < trendNarrow {
+		return replyThin
+	}
+	return replyRoom
 }
 
 // evenly spaces n points over the axis.
@@ -161,11 +179,7 @@ func evenly(n int) []float32 {
 // the given width, and round numbers between.
 func replyTicks(xs []float32, number func(i int) int, width float32) []chart.Tick {
 	n := len(xs)
-	room := float32(replyRoom)
-	if width < trendNarrow {
-		room = replyThin
-	}
-	every := replySpacing(width/float32(max(n-1, 1)), room)
+	every := replySpacing(width/float32(max(n-1, 1)), tickRoom(width))
 	var out []chart.Tick
 	for i, at := range xs {
 		x := at * width

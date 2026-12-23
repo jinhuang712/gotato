@@ -144,10 +144,6 @@ func (p *costPlot) columns(width float32) []int {
 // places while a time is not known.
 func (p *costPlot) labels(width float32, now clock) []chart.Tick {
 	n := len(p.requests)
-	room := float32(replyRoom)
-	if width < trendNarrow {
-		room = replyThin
-	}
 	write := p.axisText(now)
 	var out []chart.Tick
 	add := func(i int) {
@@ -155,7 +151,7 @@ func (p *costPlot) labels(width float32, now clock) []chart.Tick {
 			out = append(out, chart.Tick{At: p.xs[i], Label: text})
 		}
 	}
-	every := replySpacing(width/float32(n), room)
+	every := replySpacing(width/float32(n), tickRoom(width))
 	for i := 0; i < n-1; i += every {
 		if i == 0 || (p.xs[n-1]-p.xs[i])*width > endRoom {
 			add(i)
