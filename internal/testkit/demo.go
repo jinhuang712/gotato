@@ -2,7 +2,6 @@ package testkit
 
 import (
 	"context"
-	"encoding/json"
 	"slices"
 	"strings"
 
@@ -12,96 +11,81 @@ import (
 
 // EchoModel answers "echo: <last user text>" and ends the Turn. It is the
 // CLI's default Model.
-type EchoModel struct{}
+type EchoModel struct{ noConfig }
 
 // Stream implements models.Model.
 func (EchoModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
-	text := ""
-	for _, v := range slices.Backward(request.Messages) {
-		if v.Role == models.RoleUser {
-			text = promptText(v)
-			break
-		}
-	}
-	return &stream{events: Text("echo: " + text)}, nil
+	prompt, _ := lastPrompt(request)
+	return &stream{events: Text("echo: " + prompt)}, nil
 }
-
-// Config states nothing: no window, no retention, no sampling.
-func (EchoModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 // DemoModel exercises the Tool loop deterministically: when the last user
 // text is "use-tool" and no tool result follows it, it calls demo.echo with
 // {"value":"from-tool"}; when it is "use-big-tool" it calls demo.echo with a
-// value of demoBigBytes bytes, which the Session spills; otherwise it answers
-// "demo response: <text>".
-type DemoModel struct{}
+// value of more than demoBigBytes bytes, which the Session spills; otherwise
+// it answers "demo response: <text>".
+type DemoModel struct{ noConfig }
 
-// demoRecap is what DemoModel answers when it is asked for a Recap (a last
-// user message that text.IsRecapAsk accepts: the ask of a compaction or of a
-// merge), so a compaction with the model's Recap can run in the CLI without
-// a provider.
-const demoRecap = "## What happened\n- the user talked with the demo model\n## Key facts\n- the demo tool returned from-tool"
-
-// demoBigBytes is the size of the value DemoModel passes to demo.echo for the
-// prompt "use-big-tool": past one page, so the result is spilled.
-const demoBigBytes = 48 << 10
+const (
+	// demoRecap is what DemoModel answers when it is asked for a Recap (a last
+	// user message that text.IsRecapAsk accepts: the ask of a compaction or of
+	// a merge), so a compaction with the model's Recap can run in the CLI
+	// without a provider.
+	demoRecap = "## What happened\n- the user talked with the demo model\n## Key facts\n- the demo tool returned from-tool"
+	// demoLine is the line that DemoModel repeats in a large value.
+	demoLine = "demo line of a large tool result\n"
+	// demoBigBytes is the size that the value DemoModel passes to demo.echo for
+	// the prompt "use-big-tool" exceeds: past one page, so the result is
+	// spilled.
+	demoBigBytes = 48 << 10
+)
 
 // DemoToolID is the Tool DemoModel calls.
 const DemoToolID = "demo.echo"
 
 // Stream implements models.Model.
 func (DemoModel) Stream(_ context.Context, request models.ModelRequest) (models.ModelStream, error) {
-	lastUser := ""
-	hasToolResult := false
-	for _, message := range slices.Backward(request.Messages) {
-		if message.Role == models.RoleToolResult {
-			hasToolResult = true
-		}
-		if message.Role == models.RoleUser && lastUser == "" {
-			lastUser = promptText(message)
-			break
-		}
-	}
-	if text.IsRecapAsk(lastUser) {
-		return &stream{events: Text(demoRecap)}, nil
-	}
-	if strings.TrimSpace(lastUser) == "use-tool" && !hasToolResult {
-		return &stream{events: ToolCalls(models.ToolCall{ID: "call-1", ToolID: DemoToolID, Arguments: []byte(`{"value":"from-tool"}`)})}, nil
-	}
-	if strings.TrimSpace(lastUser) == "use-big-tool" && !hasToolResult {
-		value := strings.Repeat("demo line of a large tool result\n", demoBigBytes/33+1)
-		arguments, _ := json.Marshal(map[string]string{"value": value})
-		return &stream{events: ToolCalls(models.ToolCall{ID: "call-big", ToolID: DemoToolID, Arguments: arguments})}, nil
-	}
-	return &stream{events: Text("demo response: " + lastUser)}, nil
+	return &stream{events: playDemo(request)}, nil
 }
 
-// Config states nothing: no window, no retention, no sampling.
-func (DemoModel) Config() models.ModelConfig { return models.ModelConfig{} }
+func playDemo(request models.ModelRequest) Script {
+	prompt, answered := lastPrompt(request)
+	switch command := strings.TrimSpace(prompt); {
+	case text.IsRecapAsk(prompt):
+		return Text(demoRecap)
+	case command == "use-tool" && !answered:
+		return ToolCalls(call("call-1", DemoToolID, map[string]string{"value": "from-tool"}))
+	case command == "use-big-tool" && !answered:
+		return ToolCalls(call("call-big", DemoToolID, map[string]string{"value": strings.Repeat(demoLine, demoBigBytes/len(demoLine)+1)}))
+	}
+	return Text("demo response: " + prompt)
+}
 
-// promptText returns the first text part of a Message: the user's prompt.
-func promptText(message models.Message) string {
-	for _, part := range message.Parts {
-		if part.Kind == models.ContentKindText {
-			return part.Text
+// lastPrompt returns the text of the last user Message of a request, and
+// whether a Tool Result follows it.
+func lastPrompt(request models.ModelRequest) (prompt string, answered bool) {
+	for _, message := range slices.Backward(request.Messages) {
+		switch message.Role {
+		case models.RoleToolResult:
+			answered = true
+		case models.RoleUser:
+			return PromptText(message), answered
 		}
 	}
-	return ""
+	return "", answered
 }
 
 // DemoEchoTool is the Tool DemoModel calls: it returns its "value" argument.
 func DemoEchoTool() models.Tool {
-	tool, err := models.NewFuncTool(DemoToolID, "Returns the value passed to it.", func(_ context.Context, in struct {
+	return MustTool(DemoToolID, "Returns the value passed to it.", models.ToolEffectUnspecified, func(_ context.Context, in struct {
 		Value string `json:"value" description:"text to echo back"`
 	}) (string, error) {
 		return in.Value, nil
 	})
-	if err != nil {
-		panic(err)
-	}
-	return tool
 }
 
 // DemoModel and EchoModel each implement an Extension, which the compiler checks here.
-var _ models.Model = DemoModel{}
-var _ models.Model = EchoModel{}
+var (
+	_ models.Model = DemoModel{}
+	_ models.Model = EchoModel{}
+)

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"io"
@@ -48,9 +49,11 @@ type testConfig struct {
 }
 
 // newRig builds a Harness on a fake model and a directory of its own, with
-// the person's models of its GlobalDir. edit changes the Config before New.
+// the person's models of its GlobalDir. A test that asks no model gives nil.
+// edit changes the Config before New.
 func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig {
 	t.Helper()
+	model = cmp.Or(model, testkit.NewFakeModel())
 	r := &rig{t: t, model: model}
 	cfg := testConfig{
 		DataDir: t.TempDir(),

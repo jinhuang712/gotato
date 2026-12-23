@@ -102,6 +102,28 @@ func TestFakeModelRequestsAreIsolated(t *testing.T) {
 	}
 }
 
+// The code under test may change a request after the call; the recording keeps
+// what was sent.
+func TestAFakeKeepsTheRequestAsItWasSent(t *testing.T) {
+	fake := testkit.NewFakeModel(testkit.Text("a"))
+	computed := testkit.NewFuncModel(func(context.Context, models.ModelRequest) (testkit.Script, error) {
+		return testkit.Text("a"), nil
+	})
+	for _, model := range []interface {
+		models.Model
+		Requests() []models.ModelRequest
+	}{fake, computed} {
+		request := models.ModelRequest{Messages: []models.Message{models.UserMessage("sent")}}
+		if _, err := model.Stream(context.Background(), request); err != nil {
+			t.Fatal(err)
+		}
+		request.Messages[0].Parts[0].Text = "changed"
+		if got := models.TextOf(model.Requests()[0].Messages[0]); got != "sent" {
+			t.Errorf("%T recorded %q", model, got)
+		}
+	}
+}
+
 func TestReplayModelCountsItsRecordedCalls(t *testing.T) {
 	model := testkit.NewReplayModel(testkit.Text("hi"))
 	if model.Remaining() != 1 {

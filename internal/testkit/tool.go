@@ -35,7 +35,7 @@ func (t *FakeTool) Spec() models.ToolSpec { return t.spec }
 // Execute implements models.Tool.
 func (t *FakeTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	t.mu.Lock()
-	t.uses = append(t.uses, use)
+	t.uses = append(t.uses, cloneToolUse(use))
 	handler, err, result := t.Handler, t.Err, t.Result
 	t.mu.Unlock()
 	if handler != nil {
@@ -47,8 +47,8 @@ func (t *FakeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	return result.Clone(), nil
 }
 
-// Uses returns the recorded ToolUses, deep-copied so a caller cannot mutate
-// the recording the fake keeps.
+// Uses returns the recorded ToolUses. They are copied on the way in and on the
+// way out, so nobody can change the recording the fake keeps.
 func (t *FakeTool) Uses() []models.ToolUse {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -74,3 +74,14 @@ func (t *FakeTool) Calls() int {
 
 // FakeTool implements this Extension, which the compiler checks here.
 var _ models.Tool = (*FakeTool)(nil)
+
+// MustTool builds a Tool from a function, as models.NewFuncTool does, with the
+// Effect given. It panics when the function's types have no schema, which is a
+// slip in the test's own code.
+func MustTool[In, Out any](id, description string, effect models.ToolEffect, run func(context.Context, In) (Out, error)) models.Tool {
+	tool, err := models.NewFuncTool(id, description, run)
+	if err != nil {
+		panic("testkit: " + err.Error())
+	}
+	return models.ToolWithEffect(tool, effect)
+}

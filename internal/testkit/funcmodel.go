@@ -3,58 +3,47 @@ package testkit
 import (
 	"context"
 	"strings"
-	"sync"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
-// FuncModel decides each Model call from the request it receives. Use it
-// when a fixed script order would be racy: several agents sharing one Model,
-// or an agent whose inputs arrive in a nondeterministic grouping. fn may
-// block on ctx (for example on a test gate); an error it returns fails the
-// call like a provider error.
-type FuncModel struct {
-	mu       sync.Mutex
-	fn       func(context.Context, models.ModelRequest) (Script, error)
-	requests []models.ModelRequest
-}
+// ModelFunc is a Model that answers each request with the Script the function
+// returns for it. An error the function returns fails the call like a
+// provider's. It keeps no state and no copy of the requests, so one value
+// serves any number of Sessions at once.
+type ModelFunc func(context.Context, models.ModelRequest) (Script, error)
 
-// NewFuncModel creates a FuncModel.
-func NewFuncModel(fn func(context.Context, models.ModelRequest) (Script, error)) *FuncModel {
-	return &FuncModel{fn: fn}
-}
-
-// Stream implements models.Model. fn receives a copy of the request.
-func (m *FuncModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
-	m.mu.Lock()
-	m.requests = append(m.requests, request)
-	m.mu.Unlock()
-	events, err := m.fn(ctx, cloneRequest(request))
+// Stream implements models.Model.
+func (f ModelFunc) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
+	script, err := f(ctx, request)
 	if err != nil {
 		return nil, err
 	}
-	return &stream{events: events}, nil
+	return &stream{events: script}, nil
 }
 
-// Config states nothing: no window, no retention, no sampling.
-func (m *FuncModel) Config() models.ModelConfig { return models.ModelConfig{} }
+// Config implements models.Model: no window, no retention and no sampling.
+func (ModelFunc) Config() models.ModelConfig { return models.ModelConfig{} }
 
-// Calls returns how many times Stream was called.
-func (m *FuncModel) Calls() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.requests)
+// FuncModel is a ModelFunc that records every ModelRequest it received. Use it
+// when a fixed script order would be racy: several agents sharing one Model,
+// or an agent whose inputs arrive in a nondeterministic grouping. The function
+// gets a copy of the request, and may block on its context, for example on a
+// test gate.
+type FuncModel struct {
+	noConfig
+	requestLog
+
+	answer ModelFunc
 }
 
-// Requests returns the ModelRequests received so far, with cloned Messages.
-func (m *FuncModel) Requests() []models.ModelRequest {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	out := make([]models.ModelRequest, len(m.requests))
-	for i, request := range m.requests {
-		out[i] = cloneRequest(request)
-	}
-	return out
+// NewFuncModel creates a FuncModel.
+func NewFuncModel(answer ModelFunc) *FuncModel { return &FuncModel{answer: answer} }
+
+// Stream implements models.Model.
+func (m *FuncModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
+	m.add(request)
+	return m.answer.Stream(ctx, cloneRequest(request))
 }
 
 // ToolResults returns the text of every tool result in a request, in order:
@@ -65,14 +54,14 @@ func ToolResults(request models.ModelRequest) []string {
 		if msg.Role != models.RoleToolResult {
 			continue
 		}
-		out = append(out, toolResultText(msg))
+		out = append(out, ToolResultText(msg))
 	}
 	return out
 }
 
-// toolResultText returns the text of one tool result Message: its Parts, else
+// ToolResultText returns the text of one tool result Message: its Parts, else
 // the result content, else its safe error.
-func toolResultText(msg models.Message) string {
+func ToolResultText(msg models.Message) string {
 	var b strings.Builder
 	for _, p := range msg.Parts {
 		b.WriteString(p.Text)
@@ -101,5 +90,18 @@ func UserText(request models.ModelRequest) string {
 	return b.String()
 }
 
-// FuncModel implements this Extension, which the compiler checks here.
-var _ models.Model = (*FuncModel)(nil)
+// PromptText returns the first text part of a Message: the user's prompt.
+func PromptText(message models.Message) string {
+	for _, part := range message.Parts {
+		if part.Kind == models.ContentKindText {
+			return part.Text
+		}
+	}
+	return ""
+}
+
+// ModelFunc and FuncModel each implement an Extension, which the compiler checks here.
+var (
+	_ models.Model = ModelFunc(nil)
+	_ models.Model = (*FuncModel)(nil)
+)

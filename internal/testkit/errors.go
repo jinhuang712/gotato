@@ -6,12 +6,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-var (
-	// ErrScriptExhausted is returned by ReplayModel when the recording runs out.
-	// It wraps io.ErrUnexpectedEOF, so errors.Is matches either sentinel.
-	ErrScriptExhausted = func() *models.RuntimeError {
-		e := models.ErrorOf(models.CodeModelFailure, "testkit: script exhausted")
-		e.Cause = io.ErrUnexpectedEOF
-		return e
-	}()
-)
+// ErrScriptExhausted is returned by ReplayModel when the recording runs out.
+// It wraps io.ErrUnexpectedEOF, so errors.Is matches either sentinel.
+var ErrScriptExhausted = &models.RuntimeError{
+	Code:    models.CodeModelFailure,
+	Message: "testkit: script exhausted",
+	Cause:   io.ErrUnexpectedEOF,
+}
