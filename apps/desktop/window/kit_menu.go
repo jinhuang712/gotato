@@ -19,32 +19,37 @@ const (
 	menuPad = 10
 )
 
+// menuRowOf builds one row of a panel, which parts fills from its start.
+func (k *kit) menuRowOf(key string, parts func()) ui.Element {
+	return ui.ButtonBase().Key(key).FocusRing(false).
+		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(k.look.text), rowGround).
+		Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Center)).Children(parts)
+		})
+}
+
 // menuRow builds one row of a panel: a label, with a check mark at its end
 // while marked, when marked is given.
 func (k *kit) menuRow(key, label string, marked func() bool) ui.Element {
-	return ui.ButtonBase().Key(key).Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(k.look.text), rowGround).FocusRing(false).
-		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-				ui.Text(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				if marked != nil {
-					ui.Show(marked, func() {
-						ui.Icon(iconCheck).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(k.look.text2))
-					})
-				}
-			})
-		})
+	return k.menuRowOf(key, func() {
+		menuLabel(label)
+		if marked != nil {
+			ui.Show(marked, func() { k.mark(iconCheck, k.look.text2, iconSize) })
+		}
+	})
 }
 
 // menuLine builds one row of a menu: a label, and a muted note at its end.
 func (k *kit) menuLine(key, label, note string) ui.Element {
-	return ui.ButtonBase().Key(key).FocusRing(false).
-		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(k.look.text), rowGround).
-		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-				ui.Text(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				ui.Text(note).Style(s.SingleLine(true), s.TextColor(k.look.muted), s.FontSize(sizeCaption))
-			})
-		})
+	return k.menuRowOf(key, func() {
+		menuLabel(label)
+		ui.Text(note).Style(s.SingleLine(true), s.TextColor(k.look.muted), s.FontSize(sizeCaption))
+	})
+}
+
+// menuLabel builds the label of a row, which takes the room the rest leaves.
+func menuLabel(label string) {
+	ui.Text(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 }
 
 // providerLabel names a provider over its models, with over points of room

@@ -158,22 +158,18 @@ func (s *spaceState) placeVisit(dir string) {
 // muted color when the place has one, and a check mark at the end while it
 // is the place in use.
 func (s *spaceState) placeRow(key string, p pickRow) ui.Element {
-	return ui.ButtonBase().Key(key).Style(style.Height(menuRow), style.Padding(0, menuPad, 0, menuPad), style.Radius(radiusPick), rowGround,
-		style.FontSize(sizeUI), style.TextColor(s.a.look.text), style.Disabled(style.Opacity(alphaMuted))).FocusRing(false).
-		Children(func() {
-			ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose), style.Align(style.Center)).Children(func() {
-				ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(s.a.look.text2))
-				ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0), style.MaxWidth(placeNameWidth))
-				if p.note != "" {
-					ui.Text(p.note).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
-				} else {
-					ui.Spacer()
-				}
-				if p.picked {
-					ui.Icon(iconCheck).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(s.a.look.text2))
-				}
-			})
-		})
+	return s.a.menuRowOf(key, func() {
+		s.a.mark(p.icon, s.a.look.text2, iconSize)
+		ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0), style.MaxWidth(placeNameWidth))
+		if p.note != "" {
+			ui.Text(p.note).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
+		} else {
+			ui.Spacer()
+		}
+		if p.picked {
+			s.a.mark(iconCheck, s.a.look.text2, iconSize)
+		}
+	}).Style(style.Disabled(style.Opacity(alphaMuted)))
 }
 
 // pickPlace makes the conversation work in dir, and closes the panel.

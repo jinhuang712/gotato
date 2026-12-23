@@ -125,13 +125,11 @@ func (o *outline) width(tick int) float32 {
 func (a *App) outlineList(o *outline) {
 	list := ui.List(o.asked.Get, func(message string) string { return message }, func(message string, row ui.ListRow) {
 		here := func() bool { return o.here.Get() == row.Index() }
-		ui.ButtonBase().Key("outline-"+message).
-			Style(s.Width(s.Fill), s.Height(menuRow), s.Padding(0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text2), rowGround,
-				s.When(here, s.TextColor(a.look.text), s.FontWeight(weightMedium)), s.When(func() bool { return o.lit.Get() == row.Index() }, s.Background(a.look.fill2))).
-			FocusRing(false).OnClick(func() { o.goTo(message) }).
-			Children(func() {
-				ui.Text(func() string { return o.view.index.Get().title(message) }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextAlign(s.Start))
-			})
+		a.menuRowOf("outline-"+message, func() {
+			ui.Text(func() string { return o.view.index.Get().title(message) }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		}).Style(s.Width(s.Fill), s.TextColor(a.look.text2), s.When(here, s.TextColor(a.look.text), s.FontWeight(weightMedium)),
+			s.When(func() bool { return o.lit.Get() == row.Index() }, s.Background(a.look.fill2))).
+			OnClick(func() { o.goTo(message) })
 	}).RowHeight(menuRow)
 	list.Style(s.Height(func() float32 { return float32(min(len(o.asked.Get()), outlineRows)) * menuRow }))
 	place := ui.NewScrollState()
