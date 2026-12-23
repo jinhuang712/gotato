@@ -45,7 +45,8 @@ func newCLIFixture(ctx context.Context, bin, scenario string) (_ *cliFixture, er
 	f.held.serve()
 	f.daemon.modelURL = f.held.server.URL
 	if scenario == "keymap" {
-		return f, f.setupKeymap(ctx)
+		err = f.setupKeymap(ctx)
+		return f, err
 	}
 	if err := clitest.Configure(f.daemon.home, f.daemon.modelURL); err != nil {
 		return nil, err
@@ -59,7 +60,8 @@ func newCLIFixture(ctx context.Context, bin, scenario string) (_ *cliFixture, er
 	if cliJSON[map[string]string](preflight)["default_model"] != clitest.Model {
 		return nil, errors.New("the CLI did not select the isolated model")
 	}
-	return f, f.seed(ctx)
+	err = f.seed(ctx)
+	return f, err
 }
 
 // close stops each part before the one it calls: the held run calls the
@@ -120,9 +122,10 @@ func (f *cliFixture) seedSteer(ctx context.Context) error {
 	if f.observed.decoyID == "" {
 		return errors.New("could not seed the idle decoy")
 	}
-	if err := f.held.start(ctx, func(ctx context.Context) cliResult {
+	hold := func(ctx context.Context) cliResult {
 		return f.daemon.execute(ctx, "", "--title", "Status review", "--format", "json", cliHoldPrompt)
-	}); err != nil {
+	}
+	if err := f.held.start(ctx, hold); err != nil {
 		return err
 	}
 	sessions := cliJSON[cliSessions](f.daemon.run(ctx, "", "session", "list"))

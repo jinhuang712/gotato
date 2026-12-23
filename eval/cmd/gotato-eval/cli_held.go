@@ -129,7 +129,7 @@ type cliHeldResponse struct {
 }
 
 func (w *cliHeldResponse) Flush() {
-	w.ResponseWriter.(http.Flusher).Flush()
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
 	if w.beforeBody != nil {
 		w.beforeBody()
 		w.beforeBody = nil

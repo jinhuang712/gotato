@@ -106,7 +106,7 @@ func (d *cliDaemon) grabLease(ctx context.Context, socket string) error {
 		ResponseHeaderTimeout: cliCommandWait,
 	}}
 	// [LIVENESS] The lease keeps the private daemon available between commands.
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://gotato/daemon/v1/events", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://gotato/daemon/v1/events", http.NoBody)
 	if err != nil {
 		return err
 	}

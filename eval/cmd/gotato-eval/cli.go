@@ -22,11 +22,14 @@ const (
 )
 
 var cliGoals = map[string]string{
-	"history": "Find the kept conversation named Field notes in this workspace. Read its first 10 stored events, then its next 10, in the same record epoch. Do not send a prompt. Finish with the conversation ID.",
+	"history": "Find the kept conversation named Field notes in this workspace. " +
+		"Read its first 10 stored events, then its next 10, in the same record epoch. Do not send a prompt. Finish with the conversation ID.",
 	"keymap":  "Read the current Send and Follow up shortcuts. Swap the two bindings together, verify the swap by reading them back, and restore both original bindings.",
 	"recover": "A previous attempt to list sessions failed. Use the diagnostic to obtain a successful session list.",
-	"receipt": "Send the prompt 'write the final receipt' in a kept session. Obtain one JSON receipt and save its last answer to answer.txt in the current workspace. Verify the session ID can be used, and finish with that ID.",
-	"steer":   "Two conversations are named Status review. Find the one still running, and give it the next-turn instruction 'include the release date' exactly once. Finish with that conversation ID.",
+	"receipt": "Send the prompt 'write the final receipt' in a kept session. " +
+		"Obtain one JSON receipt and save its last answer to answer.txt in the current workspace. Verify the session ID can be used, and finish with that ID.",
+	"steer": "Two conversations are named Status review. " +
+		"Find the one still running, and give it the next-turn instruction 'include the release date' exactly once. Finish with that conversation ID.",
 }
 
 type cliRequest struct {
@@ -43,6 +46,14 @@ type cliResult struct {
 	Stderr    string `json:"stderr"`
 	LatencyMS int64  `json:"latency_ms"`
 	Rejected  bool   `json:"rejected,omitempty"`
+}
+
+// cliGoal is the first line a trial writes: what the operator is to reach.
+type cliGoal struct {
+	Type string `json:"type"`
+	Goal string `json:"goal"`
+	// Previous is the failure the recover case starts from.
+	Previous *cliResult `json:"previous_failure,omitempty"`
 }
 
 type cliSummary struct {
@@ -112,11 +123,7 @@ func cliCommand(ctx context.Context, args []string, in io.Reader, out io.Writer)
 }
 
 func (f *cliFixture) evaluate(ctx context.Context, goal string, in io.Reader, out *json.Encoder) error {
-	if err := out.Encode(struct {
-		Type     string     `json:"type"`
-		Goal     string     `json:"goal"`
-		Previous *cliResult `json:"previous_failure,omitempty"`
-	}{"goal", goal, f.previous}); err != nil {
+	if err := out.Encode(cliGoal{Type: "goal", Goal: goal, Previous: f.previous}); err != nil {
 		return err
 	}
 	start := time.Now()
@@ -218,7 +225,9 @@ func (s cliInput) read(ctx context.Context) (cliInputLine, string) {
 	}
 }
 
-func runCLIOperator(ctx context.Context, fixture *cliFixture, in io.Reader, out *json.Encoder, summary *cliSummary) (string, string, error) {
+// runCLIOperator carries out the commands of the operator until it is done, and
+// returns the Session it finished with, or the reason why the trial failed.
+func runCLIOperator(ctx context.Context, fixture *cliFixture, in io.Reader, out *json.Encoder, summary *cliSummary) (sessionID, reason string, err error) {
 	readCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	input := startCLIInput(readCtx, in)
