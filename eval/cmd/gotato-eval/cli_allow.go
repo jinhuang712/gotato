@@ -36,18 +36,14 @@ func cliAllowed(args []string, workspace, scenario string) bool {
 }
 
 func cliAllowedHelp(args []string) bool {
-	switch args[0] {
-	case "help", "--help", "-h":
+	if args[0] == "help" || cliIsHelp(args[0]) {
 		return true
 	}
 
 	// [SECURITY] Help is safe for known topics only. A trailing --help can
 	// otherwise be an operand of a command that opens a window or connects.
-	help := args
-	if len(help) > 1 && help[len(help)-1] == "--json" {
-		help = help[:len(help)-1]
-	}
-	if len(help) > 1 && slices.Contains([]string{"-h", "--help"}, help[len(help)-1]) {
+	help := cliWithoutJSON(args)
+	if len(help) > 1 && cliIsHelp(help[len(help)-1]) {
 		switch strings.Join(help[:len(help)-1], " ") {
 		case "session", "session list", "session show", "session events", "session context", "session message",
 			"config", "config list", "config get", "config set", "config reset",

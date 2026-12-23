@@ -296,17 +296,20 @@ func cliHelpRead(args []string, stdin string) bool {
 	if slices.Contains(args, "--") {
 		return false
 	}
-	if args[len(args)-1] == "--json" && len(args) > 1 {
-		args = args[:len(args)-1]
-	}
-	switch args[0] {
-	case "help", "--help", "-h":
-		return true
-	}
-	switch args[len(args)-1] {
-	case "--help", "-h":
+	args = cliWithoutJSON(args)
+	if args[0] == "help" || cliIsHelp(args[0]) || cliIsHelp(args[len(args)-1]) {
 		return true
 	}
 	return len(args) == 1 && slices.Contains([]string{"session", "config", "workspace", "task"}, args[0]) ||
 		len(args) == 2 && args[0] == "config" && slices.Contains([]string{"models", "providers", "mcp"}, args[1])
+}
+
+func cliIsHelp(word string) bool { return word == "--help" || word == "-h" }
+
+// cliWithoutJSON is args without the --json that ends them.
+func cliWithoutJSON(args []string) []string {
+	if n := len(args) - 1; n > 0 && args[n] == "--json" {
+		return args[:n]
+	}
+	return args
 }

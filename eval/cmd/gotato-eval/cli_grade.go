@@ -12,17 +12,27 @@ func (f *cliFixture) grade(ctx context.Context, id string) string {
 	case "history":
 		return f.gradeHistory(ctx, id)
 	case "keymap":
-		if !f.observed.restored || f.observed.invalidKeyEdit || !maps.Equal(f.daemon.readKeys(ctx), f.observed.initialKeys) {
-			return "the original bindings, verified swap, and restoration were not observed"
-		}
+		return f.gradeKeymap(ctx)
 	case "recover":
-		if !f.observed.foundSession || !f.readOnly() {
-			return "a successful session-list read without prompting was not observed"
-		}
+		return f.gradeRecover()
 	case "receipt":
 		return f.gradeReceipt(id)
 	case "steer":
 		return f.gradeSteer(ctx, id)
+	}
+	return ""
+}
+
+func (f *cliFixture) gradeKeymap(ctx context.Context) string {
+	if !f.observed.restored || f.observed.invalidKeyEdit || !maps.Equal(f.daemon.readKeys(ctx), f.observed.initialKeys) {
+		return "the original bindings, verified swap, and restoration were not observed"
+	}
+	return ""
+}
+
+func (f *cliFixture) gradeRecover() string {
+	if !f.observed.foundSession || !f.readOnly() {
+		return "a successful session-list read without prompting was not observed"
 	}
 	return ""
 }

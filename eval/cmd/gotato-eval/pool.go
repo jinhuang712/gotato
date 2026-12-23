@@ -105,24 +105,8 @@ func (p *pool) play(ctx context.Context, all []turn) error {
 // failed, the context's end, or the cap reached with no trial running.
 func (p *pool) wait(ctx context.Context, tn turn) error {
 	for {
-		p.mu.Lock()
-		failed, running := p.failed, len(p.running)
-		committed := p.spent + p.runningCost()
-		alone := adapter.SignsIn(tn.side.model) && p.runs(tn.side.model)
-		p.mu.Unlock()
-		switch {
-		case failed != nil:
-			return failed
-		case ctx.Err() != nil:
-			return ctx.Err()
-		case committed >= p.maxCost:
-			if running == 0 {
-				return errCostCap
-			}
-		// [SECURITY] two processes that renew one sign-in at once can lose it, so its trials run one at a time.
-		case alone:
-		case running == 0 || p.room(running):
-			return nil
+		if ready, err := p.ready(ctx, tn); ready || err != nil {
+			return err
 		}
 		select {
 		case <-p.ended:
@@ -130,6 +114,29 @@ func (p *pool) wait(ctx context.Context, tn turn) error {
 		case <-ctx.Done():
 		}
 	}
+}
+
+// ready reports whether tn may start now, or why it never may, as wait says.
+func (p *pool) ready(ctx context.Context, tn turn) (bool, error) {
+	p.mu.Lock()
+	failed, running := p.failed, len(p.running)
+	committed := p.spent + p.runningCost()
+	alone := adapter.SignsIn(tn.side.model) && p.runs(tn.side.model)
+	p.mu.Unlock()
+	switch {
+	case failed != nil:
+		return false, failed
+	case ctx.Err() != nil:
+		return false, ctx.Err()
+	case committed >= p.maxCost && running == 0:
+		return false, errCostCap
+	case committed >= p.maxCost:
+		return false, nil
+	// [SECURITY] two processes that renew one sign-in at once can lose it, so its trials run one at a time.
+	case alone:
+		return false, nil
+	}
+	return running == 0 || p.room(running), nil
 }
 
 // start counts tn as running, and every running trial as having run beside

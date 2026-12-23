@@ -199,19 +199,34 @@ func (o *cliObserved) checkKeyWrite(current map[string]string) {
 // noteReceipt reads a reply for the receipt of the final answer, which counts only
 // once hasAnswer finds the answer in the file, and for a later use of its session.
 func (o *cliObserved) noteReceipt(args []string, res cliResult, hasAnswer func(string) bool) {
-	if len(args) >= 3 && o.receiptID != "" && args[0] == "session" && args[2] == o.receiptID {
-		if args[1] == "show" && cliJSON[cliSession](res).ID == o.receiptID ||
-			args[1] == "events" && cliJSON[cliEventPage](res).Epoch != "" {
-			o.receiptVerified = true
-		}
+	if o.readsReceipt(args, res) {
+		o.receiptVerified = true
 	}
-	r := cliJSON[cliReceipt](res)
-	if r.SessionID == "" || r.Temporary || r.Status != "completed" || r.Answer != cliReceiptAnswer ||
-		len(r.Runs) != 1 || r.Runs[0].ID == "" || r.Runs[0].Status != "completed" || r.Runs[0].Answer != r.Answer {
-		return
+	if r := cliJSON[cliReceipt](res); r.answered() && hasAnswer(r.Answer) {
+		o.receiptID, o.receiptVerified = r.SessionID, false
 	}
-	if !hasAnswer(r.Answer) {
-		return
+}
+
+// readsReceipt reports whether a command read the session the receipt names.
+func (o *cliObserved) readsReceipt(args []string, res cliResult) bool {
+	if o.receiptID == "" || len(args) < 3 || args[0] != "session" || args[2] != o.receiptID {
+		return false
 	}
-	o.receiptID, o.receiptVerified = r.SessionID, false
+	switch args[1] {
+	case "show":
+		return cliJSON[cliSession](res).ID == o.receiptID
+	case "events":
+		return cliJSON[cliEventPage](res).Epoch != ""
+	}
+	return false
+}
+
+// answered reports whether the receipt is of one completed run of a kept
+// session that gave the answer.
+func (r cliReceipt) answered() bool {
+	if r.SessionID == "" || r.Temporary || r.Status != "completed" || r.Answer != cliReceiptAnswer || len(r.Runs) != 1 {
+		return false
+	}
+	run := r.Runs[0]
+	return run.ID != "" && run.Status == "completed" && run.Answer == r.Answer
 }

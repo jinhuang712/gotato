@@ -313,16 +313,21 @@ func parseSubagentUsage(meta map[string]string) *trace.SubagentUsage {
 		CacheReadTokens:  parseMetaUint(meta[metaCacheReadTokens]),
 		CacheWriteTokens: parseMetaUint(meta[metaCacheWriteTokens]),
 		PeakInputTokens:  parseMetaUint(meta[metaChildPeakTokens]),
-	}
-	if raw := meta[metaSpawnLatencyMS]; raw != "" {
-		if ms, err := strconv.ParseFloat(raw, 64); err == nil && ms >= 0 {
-			u.SpawnLatencyMS = &ms
-		}
+		SpawnLatencyMS:   parseMetaMS(meta[metaSpawnLatencyMS]),
 	}
 	if u.SessionID == "" && u.Mode == "" && u.Status == "" && u.SpawnLatencyMS == nil && u.Turns == 0 && u.InputTokens == 0 && u.OutputTokens == 0 {
 		return nil
 	}
 	return &u
+}
+
+// parseMetaMS is raw as milliseconds, absent when it holds none.
+func parseMetaMS(raw string) *float64 {
+	ms, err := strconv.ParseFloat(raw, 64)
+	if err != nil || ms < 0 {
+		return nil
+	}
+	return &ms
 }
 
 func parseMetaInt(raw string) int {
