@@ -16,7 +16,7 @@ func (h *Harness) Leases() contract.Leases {
 	leases := contract.Leases{
 		Clients:   h.hub.count(),
 		Runs:      max(h.ledger.count(), h.runner.ActiveRuns()),
-		Schedules: h.activeSchedules(),
+		Schedules: h.orch.sched.activeCount(),
 	}
 	if h.cfg.Tasks != nil {
 		leases.Tasks = h.cfg.Tasks.Running()

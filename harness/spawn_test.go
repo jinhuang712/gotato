@@ -548,7 +548,7 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 	if _, err := r.h.Runner().Record(t.Context(), helperID); !isNotFound(err) {
 		t.Fatalf("helper %s still exists after parent delete: err=%v", helperID, err)
 	}
-	if n := r.h.activeSchedules(); n != 0 {
+	if n := r.h.orch.sched.activeCount(); n != 0 {
 		t.Fatalf("active schedules after parent delete = %d, want 0", n)
 	}
 	_ = s1

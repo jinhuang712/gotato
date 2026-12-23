@@ -3,6 +3,8 @@ package harness
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"log"
+	"maps"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -16,6 +18,9 @@ const (
 	minScheduleInterval = time.Second
 	maxAfterDelay       = 30 * 24 * time.Hour
 	scheduleIDBytes     = 4
+	// maxScheduleWait is how long the scheduler rests at most. A timer stands
+	// still while the computer sleeps, so the clock is read again this often.
+	maxScheduleWait = time.Minute
 )
 
 var errNoSchedule = models.ErrorOf(models.CodeNotFound, "harness: no such schedule")
@@ -27,30 +32,29 @@ type scheduleEntry struct {
 	// MCPOff names the MCP servers that were off for the parent Session when it
 	// made the schedule, or when it was deleted. A firing reads them once the
 	// parent is gone.
-	MCPOff  []string `json:"mcp_off,omitempty"`
-	running bool
+	MCPOff []string `json:"mcp_off,omitempty"`
 }
 
+// scheduler runs the schedules of a book as they come due. Each Daemon on a
+// data directory has one, and a tick goes to the one that claims it in the book.
 type scheduler struct {
-	h     *Harness
-	path  string
-	mu    sync.Mutex
-	items map[string]*scheduleEntry
-	wake  chan struct{}
+	h    *Harness
+	book scheduleBook
+	wake chan struct{}
+
+	mu sync.Mutex
+	// running are the schedules whose Run goes on here.
+	running map[string]bool
 }
 
 func newScheduler(h *Harness) *scheduler {
-	var path string
+	s := &scheduler{h: h, wake: make(chan struct{}, 1), running: map[string]bool{}}
 	if h.cfg.DataDir != "" {
-		path = filepath.Join(h.cfg.DataDir, schedulesFile)
+		s.book.path = filepath.Join(h.cfg.DataDir, schedulesFile)
 	}
-	s := &scheduler{
-		h:     h,
-		path:  path,
-		items: map[string]*scheduleEntry{},
-		wake:  make(chan struct{}, 1),
+	if err := s.book.recover(h.now()); err != nil {
+		log.Printf("harness: the schedules are not looked at: %v", err)
 	}
-	s.items = loadScheduleFile(path, h.now())
 	return s
 }
 
@@ -65,27 +69,41 @@ func (s *scheduler) poke() {
 	}
 }
 
-func (s *scheduler) activeCount() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	n := 0
-	for _, item := range s.items {
-		if item.Enabled || item.running {
-			n++
-		}
-	}
-	return n
+// changed wakes the scheduler and tells the Clients.
+func (s *scheduler) changed() {
+	s.poke()
+	s.h.hub.send(contract.NoticeSchedules)
 }
 
-func (s *scheduler) list() []contract.ScheduleInfo {
+// activeCount is how many schedules keep the Daemon alive: those whose Run goes
+// on here, and those that wait, unless a younger Daemon runs them.
+func (s *scheduler) activeCount() int {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]contract.ScheduleInfo, 0, len(s.items))
-	for _, item := range s.items {
+	active := maps.Clone(s.running)
+	s.mu.Unlock()
+	if s.h.peers.hasYounger() {
+		return len(active)
+	}
+	items, _ := s.book.read()
+	for id, item := range items {
+		if item.Enabled {
+			active[id] = true
+		}
+	}
+	return len(active)
+}
+
+func (s *scheduler) list() ([]contract.ScheduleInfo, error) {
+	items, err := s.book.read()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]contract.ScheduleInfo, 0, len(items))
+	for _, item := range items {
 		out = append(out, item.ScheduleInfo)
 	}
 	slices.SortFunc(out, func(a, b contract.ScheduleInfo) int { return b.CreatedAt.Compare(a.CreatedAt) })
-	return out
+	return out, nil
 }
 
 func (s *scheduler) add(entry *scheduleEntry) (contract.ScheduleInfo, error) {
@@ -96,116 +114,91 @@ func (s *scheduler) add(entry *scheduleEntry) (contract.ScheduleInfo, error) {
 	entry.ID = id
 	entry.CreatedAt = s.h.now()
 	entry.Enabled = true
-
-	s.mu.Lock()
-	s.items[id] = entry
-	err = saveScheduleFile(s.path, s.items)
-	if err != nil {
-		delete(s.items, id)
-	}
-	s.mu.Unlock()
-	if err != nil {
+	if err := s.book.change(func(items schedules) bool {
+		items[id] = entry
+		return true
+	}); err != nil {
 		return contract.ScheduleInfo{}, err
 	}
-	s.poke()
-	s.h.hub.send(contract.NoticeSchedules)
+	s.changed()
 	return entry.ScheduleInfo, nil
 }
 
 func (s *scheduler) cancel(id string) error {
-	s.mu.Lock()
-	prev, ok := s.items[id]
-	if !ok {
-		s.mu.Unlock()
-		return errNoSchedule
-	}
-	delete(s.items, id)
-	err := saveScheduleFile(s.path, s.items)
-	if err != nil {
-		s.items[id] = prev
-	}
-	s.mu.Unlock()
-	if err != nil {
+	found := false
+	if err := s.book.change(func(items schedules) bool {
+		_, found = items[id]
+		delete(items, id)
+		return found
+	}); err != nil {
 		return err
 	}
-	s.poke()
-	s.h.hub.send(contract.NoticeSchedules)
+	if !found {
+		return errNoSchedule
+	}
+	s.changed()
 	return nil
 }
 
 func (s *scheduler) cancelForParent(parentID string) {
-	s.mu.Lock()
-	changed := false
-	for id, item := range s.items {
-		if item.ParentSession == parentID && item.Mode == contract.SpawnModeNotify {
-			delete(s.items, id)
-			changed = true
-		}
-	}
-	if changed {
-		_ = saveScheduleFile(s.path, s.items)
-	}
-	s.mu.Unlock()
-	if changed {
-		s.poke()
-		s.h.hub.send(contract.NoticeSchedules)
+	canceled := false
+	err := s.book.change(func(items schedules) bool {
+		before := len(items)
+		maps.DeleteFunc(items, func(_ string, item *scheduleEntry) bool {
+			return item.ParentSession == parentID && item.Mode == contract.SpawnModeNotify
+		})
+		canceled = len(items) != before
+		return canceled
+	})
+	if err == nil && canceled {
+		s.changed()
 	}
 }
 
 // keepMCPOff gives the schedules that outlive the Session parentID the MCP
 // servers that are off for it. No Client sees them, so it sends no notice.
 func (s *scheduler) keepMCPOff(parentID string, off []string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	changed := false
-	for _, item := range s.items {
-		if item.ParentSession != parentID || item.Mode == contract.SpawnModeNotify || slices.Equal(item.MCPOff, off) {
-			continue
+	_ = s.book.change(func(items schedules) (changed bool) {
+		for _, item := range items {
+			if item.ParentSession != parentID || item.Mode == contract.SpawnModeNotify || slices.Equal(item.MCPOff, off) {
+				continue
+			}
+			item.MCPOff = off
+			changed = true
 		}
-		item.MCPOff = slices.Clone(off)
-		changed = true
-	}
-	if changed {
-		_ = saveScheduleFile(s.path, s.items)
-	}
+		return changed
+	})
 }
 
 // keptMCPOff is what the schedule that entry is a copy of has as off now, or
 // what entry has when that schedule is gone.
 func (s *scheduler) keptMCPOff(entry scheduleEntry) []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if item := s.items[entry.ID]; item != nil {
-		return slices.Clone(item.MCPOff)
+	items, _ := s.book.read()
+	if item := items[entry.ID]; item != nil {
+		return item.MCPOff
 	}
 	return slices.Clone(entry.MCPOff)
 }
 
 func (s *scheduler) loop() {
 	for {
-		due, wait := s.collectDue()
-		for _, entry := range due {
-			s.fire(entry)
+		for _, entry := range s.claimDue() {
+			s.h.orch.wg.Go(func() {
+				defer s.end(entry.ID)
+				s.h.runScheduled(entry)
+			})
 		}
-		if !s.waitForNext(wait) {
+		if !s.rest() {
 			return
 		}
 	}
 }
 
-func (s *scheduler) waitForNext(wait time.Duration) bool {
-	if s.h.ctx.Err() != nil {
-		return false
-	}
-	if wait <= 0 {
-		select {
-		case <-s.h.ctx.Done():
-			return false
-		case <-s.wake:
-			return true
-		}
-	}
-	timer := time.NewTimer(wait)
+// rest waits until the next schedule comes due, or until something changed, and
+// reports whether the scheduler goes on.
+func (s *scheduler) rest() bool {
+	items, _ := s.book.read()
+	timer := time.NewTimer(restBefore(items, s.h.now()))
 	defer timer.Stop()
 	select {
 	case <-s.h.ctx.Done():
@@ -217,77 +210,112 @@ func (s *scheduler) waitForNext(wait time.Duration) bool {
 	}
 }
 
-func (s *scheduler) collectDue() (due []scheduleEntry, wait time.Duration) {
-	now := s.h.now()
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	var earliest time.Time
-	changed := false
-	for _, item := range s.items {
-		if !item.Enabled || item.NextRunAt.IsZero() {
-			continue
+// restBefore is how long the scheduler may rest before the next of the schedules
+// comes due. One that is due already waits for a slot, or for another Daemon.
+func restBefore(items schedules, now time.Time) time.Duration {
+	wait := maxScheduleWait
+	for _, item := range items {
+		if item.Enabled && item.NextRunAt.After(now) {
+			wait = min(wait, item.NextRunAt.Sub(now))
 		}
-		if entry, fire, updated := checkDueEntry(item, now); updated {
-			changed = true
-			if fire {
-				due = append(due, entry)
-			}
-		}
-		earliest = earlierTime(earliest, item)
 	}
-	if changed {
-		_ = saveScheduleFile(s.path, s.items)
-	}
-	if !earliest.IsZero() {
-		wait = max(earliest.Sub(now), time.Millisecond)
-	}
-	return due, wait
+	return wait
 }
 
-func (s *scheduler) fire(entry scheduleEntry) {
-	s.h.orch.wg.Go(func() {
-		defer s.finishFire(entry.ID)
-		if s.h.isDraining() {
-			return
+// claimDue takes the schedules that are due for this Daemon, each with a slot
+// for its Run. The caller runs each and ends it.
+func (s *scheduler) claimDue() []scheduleEntry {
+	// [LIVENESS] the younger of two Daemons runs the schedules, so the older one ends once its own work is done.
+	if s.h.isDraining() || s.h.peers.hasYounger() {
+		return nil
+	}
+	now := s.h.now()
+	// The file is locked and written only when there is something to claim.
+	if items, err := s.book.read(); err != nil || len(items.due(now)) == 0 {
+		return nil
+	}
+	var claimed []scheduleEntry
+	err := s.book.change(func(items schedules) (changed bool) {
+		claimed, changed = s.claim(items.due(now), now)
+		return changed
+	})
+	if err != nil {
+		// [DATA-LOSS] a claim that was not saved would run again at the next look, or in another Daemon.
+		for _, entry := range claimed {
+			s.end(entry.ID)
 		}
-		s.h.runScheduled(entry)
+		return nil
+	}
+	return claimed
+}
+
+// claim moves each of the schedules in due on to its next tick, but for those
+// that wait for a slot, and returns the ones to run.
+func (s *scheduler) claim(due []*scheduleEntry, now time.Time) (claimed []scheduleEntry, changed bool) {
+	for _, item := range due {
+		fires, waits := s.begin(item.ID)
+		if waits {
+			continue
+		}
+		if fires {
+			item.LastRunAt = now
+			item.RunCount++
+			claimed = append(claimed, *item)
+		}
+		advanceSchedule(item, now)
+		changed = true
+	}
+	return claimed, changed
+}
+
+// begin takes a slot for a Run of the schedule. It fires unless its last Run
+// still goes, and waits while no slot is free.
+func (s *scheduler) begin(id string) (fires, waits bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.running[id] {
+		return false, false
+	}
+	if !s.h.orch.acquireSpawnSlot() {
+		return false, true
+	}
+	s.running[id] = true
+	return true, false
+}
+
+// end gives back what begin took.
+func (s *scheduler) end(id string) {
+	s.mu.Lock()
+	delete(s.running, id)
+	s.mu.Unlock()
+	s.h.orch.releaseSpawnSlot()
+	s.h.hub.send(contract.NoticeSchedules)
+}
+
+// giveBack makes a tick due again that this Daemon claimed and did not run.
+func (s *scheduler) giveBack(entry scheduleEntry) {
+	_ = s.book.change(func(items schedules) bool {
+		item := items[entry.ID]
+		if item == nil {
+			return false
+		}
+		item.Enabled, item.NextRunAt = true, entry.NextRunAt
+		item.RunCount--
+		return true
 	})
 }
 
-func (s *scheduler) finishFire(id string) {
-	s.mu.Lock()
-	if item := s.items[id]; item != nil {
-		item.running = false
-		_ = saveScheduleFile(s.path, s.items)
-	}
-	s.mu.Unlock()
-	s.h.hub.send(contract.NoticeSchedules)
-}
-
 func (s *scheduler) recordOutcome(id, sessionID, status string) {
-	s.mu.Lock()
-	if item := s.items[id]; item != nil {
+	_ = s.book.change(func(items schedules) bool {
+		item := items[id]
+		if item == nil {
+			return false
+		}
 		item.LastSessionID = sessionID
 		item.LastStatus = status
-		_ = saveScheduleFile(s.path, s.items)
-	}
-	s.mu.Unlock()
+		return true
+	})
 	s.h.hub.send(contract.NoticeSchedules)
-}
-
-func checkDueEntry(item *scheduleEntry, now time.Time) (entry scheduleEntry, fire, updated bool) {
-	if item.NextRunAt.After(now) {
-		return scheduleEntry{}, false, false
-	}
-	if !item.running {
-		item.running = true
-		item.LastRunAt = now
-		item.RunCount++
-		entry = *item
-		fire = true
-	}
-	advanceSchedule(item, now)
-	return entry, fire, true
 }
 
 func advanceSchedule(item *scheduleEntry, now time.Time) {
@@ -321,16 +349,6 @@ func advanceSchedule(item *scheduleEntry, now time.Time) {
 			item.NextRunAt = time.Time{}
 		}
 	}
-}
-
-func earlierTime(earliest time.Time, item *scheduleEntry) time.Time {
-	if !item.Enabled || item.NextRunAt.IsZero() {
-		return earliest
-	}
-	if earliest.IsZero() || item.NextRunAt.Before(earliest) {
-		return item.NextRunAt
-	}
-	return earliest
 }
 
 func newScheduleID() (string, error) {

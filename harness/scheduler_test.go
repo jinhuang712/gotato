@@ -42,10 +42,11 @@ func (c *fakeClock) set(t time.Time) {
 // fire again. The outcome is recorded before the firing ends, and a tick
 // between the two is skipped as an overlap.
 func intervalFiringEnded(s *scheduler) bool {
+	items, _ := s.book.read()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for _, item := range s.items {
-		if item.Kind == contract.ScheduleKindInterval && !item.running && item.LastStatus == string(core.RunStatusCompleted) {
+	for _, item := range items {
+		if item.Kind == contract.ScheduleKindInterval && !s.running[item.ID] && item.LastStatus == string(core.RunStatusCompleted) {
 			return true
 		}
 	}
@@ -181,16 +182,11 @@ func TestSchedulerStartupRecovery(t *testing.T) {
 		c.DataDir = dir
 	})
 
-	list := r.h.orch.sched.list()
-	byID := map[string]contract.ScheduleInfo{}
-	for _, item := range list {
-		byID[item.ID] = item
-	}
-	once := byID["sched-once1"]
+	once, _ := r.scheduled("sched-once1")
 	if once.Enabled || once.LastStatus != contract.CauseInterrupted || !once.NextRunAt.IsZero() {
 		t.Fatalf("missed once recovery = %+v, want disabled interrupted", once)
 	}
-	rec := byID["sched-int1"]
+	rec, _ := r.scheduled("sched-int1")
 	if !rec.Enabled || !rec.NextRunAt.After(time.Now().Add(-time.Second)) {
 		t.Fatalf("missed interval recovery = %+v, want enabled with future NextRunAt", rec)
 	}
@@ -236,24 +232,29 @@ func TestScheduleFileSaveSharesNoTemporaryFile(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "data")
 	path := filepath.Join(dir, schedulesFile)
-	items := func(id string) map[string]*scheduleEntry {
-		return map[string]*scheduleEntry{id: {ScheduleInfo: contract.ScheduleInfo{ID: id}}}
+	book := scheduleBook{path: path}
+	put := func(id string) error {
+		return book.change(func(items schedules) bool {
+			clear(items)
+			items[id] = &scheduleEntry{ID: id}
+			return true
+		})
 	}
-	if err := saveScheduleFile(path, items("sched-first")); err != nil {
+	if err := put("sched-first"); err != nil {
 		t.Fatalf("save into a missing directory: %v", err)
 	}
 	other := path + ".tmp"
 	if err := os.WriteFile(other, []byte("half"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := saveScheduleFile(path, items("sched-second")); err != nil {
+	if err := put("sched-second"); err != nil {
 		t.Fatal(err)
 	}
 	if raw, err := os.ReadFile(other); err != nil || string(raw) != "half" {
 		t.Errorf("the other writer's file holds %q, err=%v, want it untouched", raw, err)
 	}
-	if stored := loadScheduleFile(path, time.Now()); len(stored) != 1 || stored["sched-second"] == nil {
-		t.Errorf("the file holds %+v, want sched-second alone", stored)
+	if stored, err := book.read(); err != nil || len(stored) != 1 || stored["sched-second"] == nil {
+		t.Errorf("the file holds %+v, err=%v, want sched-second alone", stored, err)
 	}
 	info, err := os.Stat(path)
 	if err != nil {
@@ -268,8 +269,8 @@ func TestScheduleFileSaveSharesNoTemporaryFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 2 {
-		t.Errorf("the directory holds %v, want the file and the other writer's alone", entries)
+	if len(entries) != 3 {
+		t.Errorf("the directory holds %v, want the file, its lock and the other writer's alone", entries)
 	}
 }
 
@@ -290,28 +291,24 @@ func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
 		return info.ID
 	}
 	detached, notify, other := add("p", contract.SpawnModeDetach), add("p", contract.SpawnModeNotify), add("q", contract.SpawnModeDetach)
-	if err := os.Remove(s.path); err != nil {
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(s.book.path, old, old); err != nil {
 		t.Fatal(err)
 	}
 	s.keepMCPOff("p", []string{"fix"})
 	s.keepMCPOff("none", []string{"more"})
-	if _, err := os.Stat(s.path); !os.IsNotExist(err) {
+	if info, err := os.Stat(s.book.path); err != nil || !info.ModTime().Equal(old) {
 		t.Errorf("the file was written with nothing changed: %v", err)
 	}
-	off := []string{"late", "more"}
-	s.keepMCPOff("p", off)
-	off[0] = "edited"
-	s.mu.Lock()
-	held := slices.Clone(s.items[detached].MCPOff)
-	s.mu.Unlock()
-	stored := loadScheduleFile(s.path, time.Now())
+	s.keepMCPOff("p", []string{"late", "more"})
+	stored, err := s.book.read()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for id, want := range map[string][]string{detached: {"late", "more"}, notify: {"fix"}, other: {"fix"}} {
 		if entry := stored[id]; entry == nil || !slices.Equal(entry.MCPOff, want) {
 			t.Errorf("the file holds %+v, want %q off", entry, want)
 		}
-	}
-	if !slices.Equal(held, []string{"late", "more"}) {
-		t.Errorf("the schedule has %q off, want late and more", held)
 	}
 }
 
@@ -327,9 +324,11 @@ func TestAFiringCopiedBeforeTheDeleteHasWhatTheDeleteKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.mu.Lock()
-	copied := *s.items[info.ID]
-	s.mu.Unlock()
+	items, err := s.book.read()
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := *items[info.ID]
 	s.keepMCPOff("gone", []string{"late", "more"})
 	for range 2 {
 		off := r.h.scheduledLaunch(copied).caller.mcpOff

@@ -27,27 +27,37 @@ const askTimeout = time.Second
 // resolved.
 const peerURL = "http://daemon"
 
-// askPeers asks each other Daemon which Sessions it runs and how many
-// background tasks. before is what the last look found.
-func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) (at map[string]peerRun, tasks int) {
-	at = map[string]peerRun{}
+// peerLook is what a look found: the Sessions and the count of background tasks
+// that run in the other Daemons, and whether there is any other and a younger one.
+type peerLook struct {
+	at           map[string]peerRun
+	tasks        int
+	any, younger bool
+}
+
+// askPeers asks each other Daemon what it runs. before is what the last look
+// found.
+func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) peerLook {
+	found := peerLook{at: map[string]peerRun{}}
 	for _, socket := range h.cfg.Peers() {
 		status, err := statusOf(ctx, socket)
 		switch {
 		case err == nil && status.DataDir == h.cfg.DataDir:
-			tasks += status.Leases.Tasks
+			found.any = true
+			found.younger = found.younger || !status.Draining && status.StartedAt.After(h.started)
+			found.tasks += status.Leases.Tasks
 			for _, session := range status.Running {
-				at[session.ID] = peerRun{
+				found.at[session.ID] = peerRun{
 					socket: socket, title: session.Title, pause: session.Pause,
 					byPerson: slices.Contains(status.Paused, session.ID),
 				}
 			}
 		case err != nil && !isGone(err):
 			// [LIVENESS] a Daemon that is slow once keeps its Sessions, so their streams do not move back and forth.
-			maps.Copy(at, runsAt(before, socket))
+			maps.Copy(found.at, runsAt(before, socket))
 		}
 	}
-	return at, tasks
+	return found
 }
 
 // runsAt returns the part of at that runs in the Daemon on socket.

@@ -295,9 +295,9 @@ func (r *scheduleRig) planned(from string, off ...string) string {
 // schedule is the one schedule there is.
 func (r *scheduleRig) schedule() contract.ScheduleInfo {
 	r.t.Helper()
-	list := r.h.orch.sched.list()
-	if len(list) != 1 {
-		r.t.Fatalf("the schedules are %+v, want one", list)
+	list, err := r.h.orch.sched.list()
+	if err != nil || len(list) != 1 {
+		r.t.Fatalf("the schedules are %+v, err=%v, want one", list, err)
 	}
 	return list[0]
 }
@@ -305,9 +305,10 @@ func (r *scheduleRig) schedule() contract.ScheduleInfo {
 // keptOff is what the file holds as off for the one schedule there is.
 func (r *scheduleRig) keptOff() []string {
 	r.t.Helper()
-	entry := loadScheduleFile(r.h.orch.sched.path, r.clk.now())[r.schedule().ID]
+	items, err := r.h.orch.sched.book.read()
+	entry := items[r.schedule().ID]
 	if entry == nil {
-		r.t.Fatal("the schedule is not in the file")
+		r.t.Fatalf("the schedule is not in the file: %v", err)
 	}
 	return entry.MCPOff
 }

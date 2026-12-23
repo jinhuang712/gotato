@@ -167,19 +167,18 @@ func dependOn(t *testing.T, node *clusterNode, parent string) *dependents {
 		notifies: planned(contract.SpawnModeNotify), outlives: planned(contract.SpawnModeDetach),
 	}
 	node.runs(t, d.working)
-	d.before, d.idleSeq = d.schedules(), d.seq(t, d.idle)
+	d.before, d.idleSeq = d.schedules(t), d.seq(t, d.idle)
 	return d
 }
 
-func (d *dependents) schedules() map[string]scheduleEntry {
-	s := d.node.h.orch.sched
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func (d *dependents) schedules(t *testing.T) map[string]scheduleEntry {
+	items, err := d.node.h.orch.sched.book.read()
+	if err != nil {
+		t.Fatal(err)
+	}
 	entries := map[string]scheduleEntry{}
-	for id, item := range s.items {
-		entry := *item
-		entry.MCPOff = slices.Clone(item.MCPOff)
-		entries[id] = entry
+	for id, item := range items {
+		entries[id] = *item
 	}
 	return entries
 }
@@ -197,7 +196,7 @@ func (d *dependents) seq(t *testing.T, id string) uint64 {
 // untouched fails the test unless all is as it was before the delete.
 func (d *dependents) untouched(t *testing.T) {
 	t.Helper()
-	if got := d.schedules(); !reflect.DeepEqual(got, d.before) {
+	if got := d.schedules(t); !reflect.DeepEqual(got, d.before) {
 		t.Errorf("schedules = %+v, want %+v", got, d.before)
 	}
 	if !d.node.h.isRunning(d.working) || d.seq(t, d.working) == 0 {
@@ -223,7 +222,7 @@ func (d *dependents) deletedWith(t *testing.T, parent string) {
 	if d.seq(t, d.detached) == 0 {
 		t.Error("the detached Session was deleted")
 	}
-	left := d.schedules()
+	left := d.schedules(t)
 	if _, ok := left[d.notifies]; ok {
 		t.Error("the notify schedule is still there")
 	}

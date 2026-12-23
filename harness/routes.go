@@ -98,8 +98,8 @@ func (h *Harness) mountSessionRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+contract.RouteTasks, h.tasks)
 	mux.HandleFunc("POST "+contract.RouteStopTask, h.stopTask)
 	mux.HandleFunc("GET "+contract.RouteTaskOutput, h.taskOutput)
-	mux.HandleFunc("GET "+contract.RouteSchedules, h.listSchedulesRoute)
-	mux.HandleFunc("DELETE "+contract.RouteSchedule, h.deleteScheduleRoute)
+	mux.HandleFunc("GET "+contract.RouteSchedules, h.orch.sched.serveList)
+	mux.HandleFunc("DELETE "+contract.RouteSchedule, h.orch.sched.serveDelete)
 	mux.HandleFunc("POST "+contract.RouteShutdown, h.shutdownRequested)
 }
 

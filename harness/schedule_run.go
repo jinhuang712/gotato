@@ -2,14 +2,15 @@ package harness
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
@@ -47,31 +48,41 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
 	}, nil
 }
 
+// runScheduled runs one tick of a schedule, for which the caller holds a slot.
 func (h *Harness) runScheduled(entry scheduleEntry) {
-	if !h.orch.acquireSpawnSlot() {
-		h.orch.sched.recordOutcome(entry.ID, "", "overloaded")
+	childID, handle, err := h.launchScheduled(entry)
+	switch {
+	case err == nil:
+		h.awaitScheduledOutcome(entry, childID, handle)
+		return
+	case h.isDraining():
+		h.orch.sched.giveBack(entry)
 		return
 	}
-	defer h.orch.releaseSpawnSlot()
+	h.orch.sched.recordOutcome(entry.ID, childID, string(core.RunStatusFailed))
+	// A schedule that comes again says so in the list alone; the parent of one that never comes back waits for its report.
+	if entry.Kind == contract.ScheduleKindOnce && entry.Mode == contract.SpawnModeNotify && entry.ParentSession != "" && !h.isHumanStopped(h.ctx, entry.ParentSession) {
+		text := contract.FormatSpawnCallback(entry.ID, string(core.RunStatusFailed), "The scheduled session could not start: "+err.Error())
+		_, _, _ = h.deliverToSession(h.ctx, entry.ParentSession, host.MessageKindSteer, text)
+	}
+}
+
+// launchScheduled creates the Session of a tick and starts its Run.
+func (h *Harness) launchScheduled(entry scheduleEntry) (childID string, handle *launchHandle, err error) {
 	req := h.scheduledLaunch(entry)
 	child, err := h.createSpawnedSession(h.ctx, req)
 	if err != nil {
-		h.orch.sched.recordOutcome(entry.ID, "", "failed")
-		return
+		return "", nil, err
 	}
 	promptText := buildSpawnPrompt(spawnPromptSpec{
 		ctxMode: req.plan.ctxMode, mode: req.plan.mode, callerID: req.callerID,
 		output: req.plan.output, prompt: req.plan.prompt,
 	})
-	handle, err := h.startRunHandle(h.ctx, child.ID, contract.Prompt{Text: promptText, Model: req.model, Effort: req.effort}, nil)
-	if err != nil {
-		if isHelperMode(entry.Mode) {
-			_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), child.ID)
-		}
-		h.orch.sched.recordOutcome(entry.ID, child.ID, "failed")
-		return
+	handle, err = h.startRunHandle(h.ctx, child.ID, contract.Prompt{Text: promptText, Model: req.model, Effort: req.effort}, nil)
+	if err != nil && isHelperMode(entry.Mode) {
+		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), child.ID)
 	}
-	h.awaitScheduledOutcome(entry, child.ID, handle)
+	return child.ID, handle, err
 }
 
 func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
@@ -80,17 +91,16 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) spawnLaunch {
 		workspace: entry.Workspace, model: entry.Model, effort: entry.Effort,
 		spawnDepth: entry.SpawnDepth, mcpOff: slices.Clone(entry.MCPOff),
 	}
-	if entry.ParentSession != "" {
-		if parent, err := h.facts(h.ctx, entry.ParentSession); err == nil {
-			caller.cacheKey, caller.mcpOff = parent.cacheKey, parent.mcpOff
-			if entry.Context == contract.SpawnContextFork {
-				caller = parent
-				ctxMode = contract.SpawnContextFork
-			}
-		} else if h.orch.sched != nil {
-			// [CONCURRENCY] a delete after entry was copied gave the schedule the parent's last switches before the parent went.
-			caller.mcpOff = h.orch.sched.keptMCPOff(entry)
-		}
+	parent, err := h.facts(h.ctx, entry.ParentSession)
+	switch {
+	case entry.ParentSession == "":
+	case err != nil:
+		// [CONCURRENCY] a delete after entry was copied gave the schedule the parent's last switches before the parent went.
+		caller.mcpOff = h.orch.sched.keptMCPOff(entry)
+	case entry.Context == contract.SpawnContextFork:
+		caller, ctxMode = parent, contract.SpawnContextFork
+	default:
+		caller.cacheKey, caller.mcpOff = parent.cacheKey, parent.mcpOff
 	}
 	return spawnLaunch{
 		callerID:  entry.ParentSession,
@@ -120,37 +130,25 @@ func (h *Harness) awaitScheduledOutcome(entry scheduleEntry, childID string, han
 	}
 }
 
-func (h *Harness) listSchedulesRoute(w http.ResponseWriter, _ *http.Request) {
-	items := []contract.ScheduleInfo{}
-	if h.orch.sched != nil {
-		items = h.orch.sched.list()
+func (s *scheduler) serveList(w http.ResponseWriter, _ *http.Request) {
+	items, err := s.list()
+	if err != nil {
+		writeError(w, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, contract.ScheduleList{Schedules: items})
 }
 
-func (h *Harness) deleteScheduleRoute(w http.ResponseWriter, r *http.Request) {
-	if h.orch.sched == nil {
-		writeError(w, errNoSchedule)
-		return
-	}
-	if err := h.orch.sched.cancel(r.PathValue("id")); err != nil {
-		if errors.Is(err, errNoSchedule) {
-			writeError(w, errNoSchedule)
-			return
-		}
+func (s *scheduler) serveDelete(w http.ResponseWriter, r *http.Request) {
+	if err := s.cancel(r.PathValue("id")); err != nil {
 		writeError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h *Harness) activeSchedules() int {
-	if h.orch.sched == nil {
-		return 0
-	}
-	return h.orch.sched.activeCount()
-}
-
+// now is the time of the wall clock. What a time.Time holds beside it stands
+// still while the computer sleeps, and would make a schedule late by as long.
 func (h *Harness) now() time.Time {
 	h.orch.mu.Lock()
 	clk := h.clock
@@ -158,7 +156,7 @@ func (h *Harness) now() time.Time {
 	if clk != nil {
 		return clk()
 	}
-	return time.Now()
+	return time.Now().Round(0)
 }
 
 func (h *Harness) setClock(clk func() time.Time) {

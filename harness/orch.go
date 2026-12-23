@@ -81,6 +81,10 @@ func (o *orchState) releaseSpawnSlot() {
 		o.activeSpawns--
 	}
 	o.mu.Unlock()
+	if o.sched != nil {
+		// A schedule may wait for the slot.
+		o.sched.poke()
+	}
 }
 
 func (o *orchState) activeSpawnSlots() int {

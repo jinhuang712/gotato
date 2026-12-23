@@ -457,7 +457,10 @@ func deleteCanceledWhileLocked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stored := func() bool { return loadScheduleFile(r.h.orch.sched.path, time.Now())[info.ID] != nil }
+	stored := func() bool {
+		_, ok := r.scheduled(info.ID)
+		return ok
+	}
 	unlock := sync.OnceFunc(r.h.sessionLife.lock(id))
 	t.Cleanup(unlock)
 	ctx, cancel := context.WithCancel(t.Context())
