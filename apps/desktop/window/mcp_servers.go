@@ -166,6 +166,8 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 		OnClick(func() { v.turn(f, server, target) })
 }
 
+// checkButton builds the button that connects a server, or tries again after a
+// failure and tells of it to a pointer that rests on it.
 func (v *mcpView) checkButton(server contract.MCPServerInfo, busy func() bool, f *form) {
 	st := standingOf(server)
 	action, hint := "Connect", st.word

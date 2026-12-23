@@ -88,6 +88,8 @@ func (c *composerView) focusAfterPanels() {
 	})
 }
 
+// closeWithButton closes a menu as its button goes.
+//
 // [LIVENESS] a hidden menu must release Escape and return focus to the composer.
 func closeWithButton(open *ui.Signal[bool]) {
 	ui.OnCleanup(func() { open.Set(false) })

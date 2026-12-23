@@ -37,12 +37,14 @@ func (c *composerView) runControls(size ui.Reader[ui.Size]) {
 	})
 }
 
-// Each half of the split button responds to the pointer independently.
+// The opacities of a half of the split button under the pointer and as it is
+// pressed: each half answers for itself.
 const (
 	sendHover   = 0.8
 	sendPressed = 0.6
 )
 
+// sendAction is the look of a half of the split button.
 var sendAction = s.Of(s.TextColor(colors.onSolid), s.Hover(s.Opacity(sendHover)), s.Pressed(s.Opacity(sendPressed)))
 
 // nextStepButton names when Enter takes effect. The chevron opens the

@@ -125,7 +125,8 @@ func (p suggestion) sameText() bool {
 	return p.Action == contract.ProposalActionUpdate && strings.TrimSpace(p.Was) == strings.TrimSpace(p.Body)
 }
 
-// The priorities of a rule that are not the normal one, in words.
+// rulePriorities are the priorities of a rule that are not the normal one, in
+// words.
 var rulePriorities = map[string]string{"high": "high priority", "low": "low priority"}
 
 // weight says how much a suggested rule counts, and nothing when that is as much

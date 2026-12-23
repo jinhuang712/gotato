@@ -88,10 +88,12 @@ func (g grid) look(tables ...[]tableRow) tableLook {
 	return t
 }
 
-// A table uses the available width, with the type and the spacing of the card it
-// is on.
+// gridLayout is the layout of a table in the width it has, with the type and the
+// spacing of the card it is on.
 type gridLayout func(width float32) grid
 
+// placeGrid is the layout of the table of a card, which takes three columns over
+// the composer until its width is known.
 func (v *cardsView) placeGrid(card string) gridLayout {
 	return func(width float32) grid {
 		if width == 0 && v.a.prefs.Peek().card(card).Place == placeComposer {
@@ -101,5 +103,6 @@ func (v *cardsView) placeGrid(card string) gridLayout {
 	}
 }
 
-// In a single column the chart scales with the row height.
+// chartHeight is the height of a chart beside the table, which grows with its
+// rows.
 func (g grid) chartHeight() float32 { return curveTall * g.tall / tableTall }

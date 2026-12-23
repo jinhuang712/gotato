@@ -2,8 +2,11 @@ package window
 
 import "github.com/egoist/mygo/ui"
 
+// usageTarget names the page of what the requests used, which has no card.
 const usageTarget = "usage"
 
+// inspectionTarget is the page of a card, by the card's name, and the item it
+// opens at.
 type inspectionTarget struct {
 	card string
 	item string
@@ -26,6 +29,7 @@ type inspectionRows struct {
 	target string
 }
 
+// row is whether the row of a key is open.
 func (r *inspectionRows) row(key string) *ui.Signal[bool] {
 	if r.open[key] == nil {
 		r.open[key] = ui.NewSignal(false)

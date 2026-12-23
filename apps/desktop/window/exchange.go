@@ -110,11 +110,13 @@ func (k *keptRow) now() (streamRow, int) {
 	return k.last, k.lastAt
 }
 
+// row is the row of now.
 func (k *keptRow) row() streamRow {
 	row, _ := k.now()
 	return row
 }
 
+// at is the place of now.
 func (k *keptRow) at() int {
 	_, at := k.now()
 	return at

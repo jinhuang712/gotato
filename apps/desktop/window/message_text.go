@@ -7,6 +7,8 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// messageRole is who a message of the request comes from, as the person reads
+// it. A Segment goes to the model as a message of the user.
 func messageRole(role models.Role, text string) string {
 	switch role {
 	case models.RoleUser:
@@ -25,6 +27,7 @@ func messageRole(role models.Role, text string) string {
 	}
 }
 
+// messageBody is all a message tells the model, as text.
 func messageBody(m models.Message) string {
 	var lines []string
 	var safeError string
@@ -65,6 +68,7 @@ func messagePart(p models.ContentPart) string {
 	}
 }
 
+// messageMedia stands for a part that is no text, with its detail when known.
 func messageMedia(kind, detail string) string {
 	if detail != "" {
 		return "[" + kind + ": " + detail + "]"
@@ -72,6 +76,7 @@ func messageMedia(kind, detail string) string {
 	return "[" + kind + "]"
 }
 
+// messagePreview is the start of a body on one line.
 func messagePreview(body string) string {
 	n := 0
 	for i := range body {

@@ -116,8 +116,8 @@ func (v *cardsView) rowsBox(card string, list func(columns func() int)) {
 	box.Children(func() { list(columns.Get) })
 }
 
-// In the expanded view only the row is present. Card size and placement
-// belong to the card itself.
+// cardRowMenu gives a row of a card the menu of its items, and under them those
+// of the card, which a row on the card's page has none of.
 func (v *cardsView) cardRowMenu(cell ui.Element, card string, items func(m *letterMenu)) {
 	v.a.popups.contextMenu(cell, func(m *letterMenu) {
 		items(m)

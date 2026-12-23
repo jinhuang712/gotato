@@ -98,8 +98,8 @@ func (f searchFilter) offered(places []foundPlace) []foundPlace {
 }
 
 // freeLetter takes for name the key of its first letter that no other entry of a
-// menu has, or of the first letter of the alphabet that none has, and is false
-// when all are taken.
+// menu has, or of the first letter of the alphabet that none has, and marks it as
+// used. It is false when all are taken.
 func freeLetter(name string, used map[ui.Key]bool) (ui.Key, bool) {
 	for _, r := range strings.ToUpper(name) + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
 		if r < 'A' || r > 'Z' {

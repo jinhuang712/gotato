@@ -55,7 +55,8 @@ type thumbs struct {
 	post    func(fn func())
 
 	// made holds the pictures by the key of their file, order those keys from
-	// the oldest, and slots a place for each picture that is being made.
+	// the oldest, which goes first, and slots a place for each picture that is
+	// being made.
 	made  map[string]*ui.Signal[ui.ImageSource]
 	order []string
 	slots chan struct{}

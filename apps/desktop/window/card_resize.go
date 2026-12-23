@@ -90,8 +90,9 @@ func clickedLine(ev ui.PointerEvent, press ui.Point, card CardPref) bool {
 	return line && ev.Kind == ui.PointerRelease && ev.Button == 0 && squareApart(press, ev.Window) < cornerSlop*cornerSlop
 }
 
-// The bottom edge stays by the composer. Pulling one grip's length
-// selects the other size without requiring a drag outside the window.
+// composerDragSize is the size a card over the composer takes after a drag of
+// delta. Its bottom edge stays, so pulling the length of one grip is enough: a
+// longer pull would have to leave the window.
 func composerDragSize(initial string, delta float32) string {
 	switch {
 	case delta >= cornerSize:

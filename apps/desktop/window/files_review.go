@@ -104,6 +104,7 @@ func (v *filesView) workingDiff(root, path string) {
 			rows = noDiff(err)
 		}
 		a.daemon.post(func() {
+			// [LIVENESS] a person who left the diff no longer waits for it; one that took too long says so.
 			if ctx.Err() != context.Canceled {
 				result.Set(rows)
 			}

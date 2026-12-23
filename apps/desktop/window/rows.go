@@ -179,7 +179,7 @@ func each(items []*timeline.Item) []streamRow {
 // isText reports whether an item is something the model said.
 func isText(it *timeline.Item) bool { return it.Kind == timeline.ItemReply }
 
-// lastFunc is the index of the last item that is, or -1.
+// lastFunc is the index of the last item for which is holds, or -1.
 func lastFunc(items []*timeline.Item, is func(*timeline.Item) bool) int {
 	for i, it := range slices.Backward(items) {
 		if is(it) {

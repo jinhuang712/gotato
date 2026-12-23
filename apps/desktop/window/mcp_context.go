@@ -11,11 +11,13 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// mcpSize is what a server or a tool takes, in tokens.
 type mcpSize struct {
 	name   string
 	tokens int
 }
 
+// mcpEstimate is what the servers take together, and each server and tool of it.
 type mcpEstimate struct {
 	total          int
 	servers, tools []mcpSize
@@ -92,6 +94,8 @@ func (v *mcpView) groupChoice() {
 // distinct even when both round to 1k.
 func mcpTokenLabel(total int) string { return "≈ " + plural(total, "token") }
 
+// total builds what all the servers take, and their share of the window of the
+// model when that is known.
 func (v *mcpView) total(usage mcpEstimate, window int) {
 	a := v.a
 	a.block().Style(s.Padding(rowStart), s.Gap(rowGap), s.NoShrink(true)).Children(func() {
@@ -111,6 +115,8 @@ func (v *mcpView) total(usage mcpEstimate, window int) {
 	ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Margin(gapLoose, rowEnd, settingsGroupGap, rowStart))
 }
 
+// breakdown builds the table of what each of rows takes, the first one the
+// largest.
 func (v *mcpView) breakdown(title string, rows []mcpSize) {
 	a := v.a
 	if len(rows) == 0 {
@@ -131,6 +137,7 @@ func (v *mcpView) breakdown(title string, rows []mcpSize) {
 	})
 }
 
+// bar builds a bar filled as far as value is of full.
 func (v *mcpView) bar(value, full int) {
 	ui.Row().Style(s.Height(mcpBarHeight), s.Width(s.Fill), s.Background(v.a.look.fill2), s.Radius(partsRound)).Children(func() {
 		ui.Box().Style(s.Height(s.Fill), s.Grow(float32(value)), s.Background(partSigns[partTools].ink), s.Radius(partsRound))

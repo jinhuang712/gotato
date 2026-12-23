@@ -40,6 +40,8 @@ func (v *mcpView) here() contract.MCPServerList {
 	return withOff(v.list.Get(), info.MCPOff)
 }
 
+// tally is what the card counts: the connections that failed, or the enabled
+// tools when none did.
 func (v *mcpView) tally(m mcpSummary) tally {
 	if m.failed > 0 {
 		return tally{iconAlert, v.a.look.bad, m.failed, "failed"}
@@ -47,8 +49,8 @@ func (v *mcpView) tally(m mcpSummary) tally {
 	return tally{mcpToolsIcon, v.a.look.text2, m.tools, pluralWord(m.tools, "tool")}
 }
 
-// lineWidth includes the MCP label, the connection ratio
-// and one tally of enabled tools or failed connections.
+// lineWidth is the width of the card on one line: its name, how many servers
+// are connected, and its tally.
 func (v *mcpView) lineWidth() float32 {
 	m := mcpSummaryOf(v.here())
 	t := v.tally(m)
@@ -66,6 +68,7 @@ const (
 	mcpStatusShare = 2
 )
 
+// cardHeight is the height of the card below its head.
 func (v *mcpView) cardHeight(card CardPref) float32 {
 	if card.Size == cardLarge {
 		return mcpHeadGap + float32(len(v.list.Get().Servers))*mcpCardRow
@@ -73,6 +76,7 @@ func (v *mcpView) cardHeight(card CardPref) float32 {
 	return mcpCardRow
 }
 
+// face builds the card at its size.
 func (v *mcpView) face(card CardPref) {
 	ui.Dynamic(func() {
 		list := v.here()
@@ -133,6 +137,8 @@ var (
 	mcpToolsCell = s.Of(s.Width(mcpToolsWidth), s.TextAlign(s.End))
 )
 
+// statusCell builds the column of a server's state: a mark, or its room for
+// none, and a word.
 func (v *mcpView) statusCell(mark *ui.SVG, ink s.Color, text string, textInk s.Color) ui.Element {
 	return ui.Row().Style(s.Width(0), s.Grow(mcpStatusShare), s.MinWidth(mcpStatusWidth), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		if mark == nil {

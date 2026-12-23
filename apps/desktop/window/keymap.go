@@ -162,6 +162,8 @@ func (g shortcutGroup) bindingOf(s shortcut) (binding, error) {
 	return b, nil
 }
 
+// parseBinding reads a chord as Prefs.Keymap holds it, and refuses one that the
+// window could not take.
 func parseBinding(chord string) (binding, error) {
 	if chord == "" {
 		return binding{}, nil
@@ -216,16 +218,19 @@ func belongsToField(k ui.KeyShortcut) bool {
 	return k.Mods&^ui.Shift == 0 && !function && k.Key != ui.KeyEnter && k.Key != ui.KeyEscape
 }
 
+// bind has the shortcut run fn while the component that is built shows.
 func (b binding) bind(fn func()) {
 	if !b.IsZero() {
 		ui.Shortcut(b.Mods, b.Key, fn)
 	}
 }
 
+// matches reports whether a key pressed with mods is the shortcut.
 func (b binding) matches(key ui.Key, mods ui.Modifiers) bool {
 	return !b.IsZero() && key == b.Key && mods == b.Mods
 }
 
+// caps are the keys of the shortcut as they stand on a keyboard, one each.
 func (b binding) caps() []string {
 	if b.IsZero() {
 		return nil

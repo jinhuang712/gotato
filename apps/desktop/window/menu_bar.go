@@ -65,8 +65,10 @@ func (a *App) barItem(label string, action shortcutID, enabled func() bool, run 
 	return item
 }
 
+// inBody reports whether the conversation's place shows no other view.
 func (a *App) inBody() bool { return a.panes.shown() == paneBody }
 
+// inConversation reports whether a conversation shows.
 func (a *App) inConversation() bool {
 	cv := a.convs.current()
 	return a.inBody() && cv != nil && cv.read.Get()

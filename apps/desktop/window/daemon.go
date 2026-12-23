@@ -70,7 +70,9 @@ func tell(d *daemon, change func(daemon Backend, ctx context.Context) error, the
 	}, func(_ struct{}, err error) { then(err) })
 }
 
-// answer runs take on the UI thread, unless what asked is gone by then.
+// answer runs take on the UI thread.
+//
+// [LIVENESS] what asked may be gone by then, and its answer goes with it.
 func (d *daemon) answer(take func()) {
 	d.post(func() {
 		if d.ctx.Err() == nil {

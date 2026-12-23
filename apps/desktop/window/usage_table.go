@@ -20,8 +20,8 @@ const (
 // usageHeads are the heads of the usage table's columns, cost last.
 var usageHeads = []string{"Request", "Input", "Cache hit", "Cache write", "Output", "First token", "tok/s", "Cost"}
 
-// The compact table keeps all the measures visible at the width of a
-// narrow conversation. Header tooltips retain the full names.
+// usageLayout is how the usage table is set in the width it has. A narrow one
+// keeps every measure under a short head, whose tooltip has the full name.
 type usageLayout struct {
 	request, gap, size float32
 	widths             [7]float32

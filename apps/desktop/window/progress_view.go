@@ -79,8 +79,8 @@ func (v *progressView) page() {
 	ui.Show(v.inHistory, func() { scrolled(ui.ScrollView(), v.history) })
 }
 
-// scrolled builds a part of the view in a pane, which it is given the scroll
-// place of.
+// scrolled builds a part of the view in a pane, and gives it the scroll place
+// and the width of that pane.
 func scrolled(pane ui.Element, build func(place *ui.ScrollState, width func() float32)) {
 	place := ui.NewScrollState()
 	pagePane(pane, place).Children(func() {
@@ -99,8 +99,8 @@ func (v *progressView) current(place *ui.ScrollState, width func() float32) {
 }
 
 // keepsPlace has the open plan of a part stay where it is in the pane as what
-// stands over it grows or shrinks, as far as the pane scrolls. over is the height of all that stands over
-// the plan at a place, apart from what never changes.
+// stands over it grows or shrinks, as far as the pane scrolls. over is the height
+// of all that stands over the plan at a place, apart from what never changes.
 func (v *progressView) keepsPlace(place *ui.ScrollState, list planList, over func(at int) float32) {
 	type spot struct {
 		plan uint64

@@ -79,7 +79,8 @@ func (t stateTally) words() string {
 	return wordsOf(states)
 }
 
-// The room between two marks of one state on a folded group's line, in points.
+// markGap is the room between two marks of one state on a folded group's line,
+// in points.
 const markGap = 3
 
 // foldedEnd builds the end of a folded header: the states of its

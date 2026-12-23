@@ -15,6 +15,7 @@ func pagePane(pane ui.Element, place *ui.ScrollState) ui.Element {
 	return pane
 }
 
+// settingsScroll builds a page of Settings, which scrolls in its column.
 func (k *kit) settingsScroll(body func()) {
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Style(s.MinWidth(0)).Children(func() {
 		k.settingsColumn(ui.Column()).Children(body)
@@ -27,6 +28,7 @@ func (*kit) settingsColumn(col ui.Element) ui.Element {
 	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
 }
 
+// inspectionColumn shapes the column a card's page is drawn in.
 var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(inspectionGap, inspectionPad, inspectionPad, inspectionPad), s.Gap(gapLoose))
 
 // inspectionPage builds a page that scrolls as a whole, as wide as wide at most.
@@ -55,6 +57,8 @@ func (k *kit) hint(text string) {
 	ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(k.look.muted), s.Padding(gapTight, 0))
 }
 
+// headingRow builds a heading with what right builds at its end, which may be
+// nil.
 func headingRow(title string, right func()) {
 	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0)).Children(func() {
 		heading(title)
@@ -65,11 +69,13 @@ func headingRow(title string, right func()) {
 	})
 }
 
+// heading builds the title of a part of a page.
 func heading(title string) {
 	ui.Text(title).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.NoShrink(true))
 }
 
-// inspectionRow keeps the chevron and numeric columns in place when open.
+// inspectionRow builds a row of a table that opens: line builds its columns,
+// which stay in place, and body what shows under it.
 func (k *kit) inspectionRow(key, title string, open *ui.Signal[bool], line, body func()) {
 	row := k.foldButton(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), s.Gap(contextRowGap))
 	row.Children(func() {
@@ -81,16 +87,20 @@ func (k *kit) inspectionRow(key, title string, open *ui.Signal[bool], line, body
 	})
 }
 
+// inspectionName builds the name of a row, which takes the room the figures
+// leave.
 func inspectionName(name string) ui.Element {
 	return ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(sizeUI), s.SingleLine(true))
 }
 
+// foldButton builds the line that opens and closes what lies under it.
 func (*kit) foldButton(key, label string, open *ui.Signal[bool]) ui.Element {
 	return ui.ButtonBase().Key(key).Label(label).Expanded(open).
 		Style(s.Justify(s.Start), s.Gap(gapTight), s.Radius(radiusControl), s.Cursor(s.CursorPointer), ground).
 		OnClick(func() { open.Set(!open.Peek()) })
 }
 
+// foldMark builds the chevron of a foldButton, down while it is open.
 func (k *kit) foldMark(open *ui.Signal[bool]) {
 	ui.Show(open.Get, func() { k.mark(iconDown, k.look.muted, iconSize) }, func() { k.mark(iconRight, k.look.muted, iconSize) })
 }
@@ -158,6 +168,8 @@ func (k *kit) trendHeading(t trendTitle, l trendLayout, over float32, beside fun
 	})
 }
 
+// trendTitle builds the name of a chart, its reading and its note, which takes a
+// place of its own when the view is narrow.
 func (k *kit) trendTitle(t trendTitle, l trendLayout) {
 	k.mark(t.mark, t.ink, trendHeadIcon)
 	heading(t.name)

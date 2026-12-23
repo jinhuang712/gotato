@@ -99,6 +99,7 @@ func (v *costView) unfold(place int) {
 	v.reveal(place)
 }
 
+// reveal has the list scroll to a request, also to the one it went to last.
 func (v *costView) reveal(place int) {
 	v.shown.Set(costReveal{place, v.shown.Peek().turn + 1})
 }
@@ -127,6 +128,8 @@ func (v *costView) sort() {
 	v.reveal(v.order.Peek()[0])
 }
 
+// dismiss closes the notes, or else lets the cursor go, and reports whether
+// there was anything to close.
 func (v *costView) dismiss() bool {
 	if v.notes.Peek() {
 		v.notes.Set(false)
@@ -168,6 +171,7 @@ func (v *costView) one() string {
 	return ""
 }
 
+// named is what triggered the request under the cursor.
 func (v *costView) named() string {
 	if r, on := v.under(); on {
 		return v.name(r).title
