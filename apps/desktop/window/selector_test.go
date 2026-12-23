@@ -117,8 +117,8 @@ func TestThePanelGroupsByProvider(t *testing.T) {
 // no provider of it.
 func TestTheButtonNamesTheProvider(t *testing.T) {
 	r := newRig(t)
-	if p, name := r.app.picker.modelLabel(); p != "" || name != "model-a" {
-		t.Errorf("label = %q %q, want model-a with no provider", p, name)
+	if got := r.app.picker.modelLabel(); got != (modelLabel{name: "model-a"}) {
+		t.Errorf("label = %q %q, want model-a with no provider", got.provider, got.name)
 	}
 	if r.shows("/") {
 		t.Errorf("the footer shows %q, want no slash without a provider", r.tt.Texts())

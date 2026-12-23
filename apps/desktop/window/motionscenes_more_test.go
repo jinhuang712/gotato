@@ -151,7 +151,7 @@ func attachFadeScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 func selectorPanelScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	t.Helper()
 	r := newRig(t)
-	_, label := r.app.picker.modelLabel()
+	label := r.app.picker.modelLabel().name
 	return r.tt, composerCut, func(roll func(int)) {
 		if err := r.tt.Click(label); err != nil {
 			t.Fatal(err)

@@ -17,13 +17,15 @@ const (
 	panelGap = 8
 	// menuRow is the height of one row of a panel.
 	menuRow = 30
+	// menuPad is the room left and right of it.
+	menuPad = 10
 )
 
 // providerWidth is the most room the provider's name takes in the model's
 // button, in points; a longer name is cut.
 const providerWidth = 120
 
-// providerCutSlack adds a fraction of a DIP to ShapeText's truncated width
+// providerCutSlack adds a fraction of a point to ShapeText's truncated width
 // so floating-point rounding never drops one more glyph when laying out again.
 const providerCutSlack = 0.05
 
@@ -41,13 +43,12 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 		ctx := ui.Current()
 		ui.Row().Style(style.Gap(gapTight), style.MinWidth(0)).Children(func() {
 			ui.Show(func() bool {
-				provider, _ := p.modelLabel()
-				return provider != "" && showProvider()
+				return p.modelLabel().provider != "" && showProvider()
 			}, func() {
-				ui.Text(func() string { provider, _ := p.modelLabel(); return provider }).
+				ui.Text(func() string { return p.modelLabel().provider }).
 					Style(style.TextColor(p.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0),
 						style.Width(func() style.Length {
-							provider, _ := p.modelLabel()
+							provider := p.modelLabel().provider
 							if provider == "" {
 								return style.Auto
 							}
@@ -58,7 +59,7 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 						}))
 				ui.Text("/").Style(style.TextColor(p.look.muted), style.NoShrink(true))
 			})
-			ui.Text(func() string { _, name := p.modelLabel(); return name }).
+			ui.Text(func() string { return p.modelLabel().name }).
 				Style(style.TextColor(p.look.text2), style.SingleLine(true), style.MinWidth(0))
 		})
 	})
@@ -137,6 +138,3 @@ func providersOffered(offered []contract.ModelInfo) int {
 	}
 	return len(seen)
 }
-
-// menuPad is the room left and right of a row of a panel.
-const menuPad = 10

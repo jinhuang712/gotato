@@ -7,19 +7,32 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The sizes of a menu's letters, in points: the least room between the
-// longest label and the letter at the end of its row, the room the row keeps
-// between its parts, the width of the column the letters stand in, so that
-// they line up, and the width of the column of marks.
+// The sizes of a menu, in points.
 const (
+	// menuWidth is the least width of its panel, menuPanelPad and menuPanelEdge the
+	// room inside it and its border, and menuPlaceGap how far it stands from the
+	// button that opens it. Its shadow falls menuShadowDrop under it and spreads
+	// menuShadowBlur.
+	menuWidth      = 180
+	menuPanelPad   = 4
+	menuPanelEdge  = 1
+	menuPlaceGap   = 4
+	menuShadowDrop = 6
+	menuShadowBlur = 20
+	// menuRowMinH is the least height of a row, menuRowPadY and menuRowPadX the room
+	// over and under its label and beside it, and menuRowGap the room between its
+	// parts. menuLineGap is the room over and under the line between two groups.
+	menuRowMinH = 24
+	menuRowPadY = 6
+	menuRowPadX = 8
+	menuRowGap  = 8
+	menuLineGap = 4
+	// menuLetterGap is the least room between the longest label and the letter at the
+	// end of its row, and menuLetterWidth and menuMarkWidth the widths of the columns
+	// that the letters and the marks line up in.
 	menuLetterGap   = 24
-	menuRowGap      = 8
 	menuLetterWidth = 12
 	menuMarkWidth   = 14
-	menuRowMinH     = 24
-	menuPanelPad    = 4
-	menuPanelEdge   = 1
-	menuPlaceGap    = 4
 )
 
 // The look of a menu: its panel, a row and the highlight of the row with the
@@ -69,17 +82,12 @@ type letterItem struct {
 	run  func()
 }
 
-// Item adds an entry that the key, one of KeyA to KeyZ, runs as a click does.
+// Item adds an entry that the key, one of KeyA to KeyZ or Key0 to Key9,
+// runs as a click does.
 func (m *letterMenu) Item(label string, key ui.Key) *letterItem {
 	it := &letterItem{label: label, key: key}
 	m.items = append(m.items, it)
 	return it
-}
-
-// Reveal adds the entry that shows a file or a folder in Finder, which show
-// does.
-func (m *letterMenu) Reveal(show func()) *letterItem {
-	return m.Item("Reveal in Finder", ui.KeyF).Icon(iconFolder).OnClick(show)
 }
 
 // Separator adds a line between two groups of entries.

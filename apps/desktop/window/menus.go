@@ -7,27 +7,6 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// iconMore is the icon of the header's menu: three dots in a row.
-var iconMore = icon(`<circle cx="3.5" cy="8" r=".9" fill="currentColor" stroke="none"/>` +
-	`<circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r=".9" fill="currentColor" stroke="none"/>`)
-
-// moreShown is the ground of the header's menu button while its menu
-// shows: filled, wherever the pointer is.
-var moreShown = s.Of(s.Background(colors.fill), s.Hover(s.Background(colors.fill)), s.Pressed(s.Background(colors.fill)))
-
-// The sizes of a menu, in points: the least width of its panel, the room in
-// a row over and under its label, and beside it, the room over and under the
-// line between two groups, and how far under the panel its shadow falls and
-// how far it spreads.
-const (
-	menuWidth      = 180
-	menuRowPadY    = 6
-	menuRowPadX    = 8
-	menuLineGap    = 4
-	menuShadowDrop = 6
-	menuShadowBlur = 20
-)
-
 // headerMenu builds the header's menu button and its menu: what the person
 // does to the open conversation as a whole. The menu lines up with the
 // button's end, under it.
@@ -44,12 +23,7 @@ func (a *App) headerMenu(cv *conversation) {
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })
 	})
-	a.iconButtonIn(more.Key("conversation-menu"), iconMore, "More", controlHeight, iconSize).Style(s.Dynamic(func() s.Attr {
-		if a.moreOpen.Get() {
-			return moreShown
-		}
-		return s.Attr{}
-	}))
+	a.moreButton(more.Key("conversation-menu"), "More", a.moreOpen)
 }
 
 // shareItems are the items of the header's menu that take the

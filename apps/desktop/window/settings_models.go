@@ -178,10 +178,5 @@ func (m *modelsView) modelsMenu() {
 		}
 		menu.Item("Refresh catalog", ui.KeyR).Icon(iconReconnect).OnClick(m.refreshCatalog)
 	})
-	a.iconButtonIn(more.Key("models-menu"), iconMore, "More", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
-		if m.menuOpen.Get() {
-			return moreShown
-		}
-		return s.Attr{}
-	}))
+	a.moreButton(more.Key("models-menu"), "More", m.menuOpen).Style(s.NoShrink(true))
 }

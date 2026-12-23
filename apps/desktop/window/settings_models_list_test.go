@@ -13,8 +13,8 @@ func TestCostOf(t *testing.T) {
 		in, out float64
 		want    int
 	}{{0.1, 0.5, 1}, {1, 5, 2}, {2, 10, 2}, {4, 20, 3}, {8, 40, 4}} {
-		if got := priceSteps(contract.Rates{Input: tc.in, Output: tc.out}); got != tc.want {
-			t.Errorf("costOf(%v, %v) = %d, want %d", tc.in, tc.out, got, tc.want)
+		if got := dollarSigns(contract.Rates{Input: tc.in, Output: tc.out}); got != tc.want {
+			t.Errorf("dollarSigns(%v, %v) = %d, want %d", tc.in, tc.out, got, tc.want)
 		}
 	}
 }

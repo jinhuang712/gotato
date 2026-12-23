@@ -93,24 +93,27 @@ func effortAmong(efforts []string, want string) string {
 
 // modelLabel names the model of the next Run and its provider, as the person
 // reads them; the provider is empty when the catalog does not know it.
-func (p *modelPicker) modelLabel() (provider, name string) {
+func (p *modelPicker) modelLabel() modelLabel {
 	if p.model() == "" {
-		return "", "No model"
+		return modelLabel{name: "No model"}
 	}
 	m, _ := p.catalog.info(p.model())
-	return m.Provider, p.catalog.name(p.model())
+	return modelLabel{m.Provider, p.catalog.name(p.model())}
 }
+
+// modelLabel is a model and its provider, in the words of the catalog.
+type modelLabel struct{ provider, name string }
 
 // modelTip keeps the provider and plan available when the footer narrows.
 func (p *modelPicker) modelTip() string {
-	provider, name := p.modelLabel()
+	label := p.modelLabel()
 	if p.onPlan() {
-		return name + " · " + lineOnPlan
+		return label.name + " · " + lineOnPlan
 	}
-	if provider != "" {
-		return provider + " / " + name
+	if label.provider != "" {
+		return label.provider + " / " + label.name
 	}
-	return name
+	return label.name
 }
 
 // windowTokens is the size of the context window of the model in use, or 0

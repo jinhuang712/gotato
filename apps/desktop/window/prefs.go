@@ -64,7 +64,7 @@ type Prefs struct {
 	// turns it on.
 	SideFit bool `json:"side_fit"`
 	// SeenSince is when the window first kept track of the results the person
-	// looked at, and Seen when each of them ended, by Session.
+	// looked at, and Seen when each result they looked at ended, by Session.
 	SeenSince time.Time            `json:"seen_since,omitzero"`
 	Seen      map[string]time.Time `json:"seen,omitempty"`
 	// RulesLeft are the changes of the rules that the Daemon had not taken as

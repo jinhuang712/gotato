@@ -5,8 +5,6 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-
-	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The folders the Settings view points at, under the Daemon's data folder.
@@ -25,29 +23,6 @@ func (a *App) globalDir() string {
 		return dir
 	}
 	return filepath.Join(a.cfg.Home, ".config", "gotato")
-}
-
-// spaceSkillRow builds one skill of a Workspace's view: its name, its
-// description, from, which names where it comes from, and its actions, which,
-// like a folder's, show under the pointer alone.
-func (a *App) spaceSkillRow(sk contract.SkillInfo, from string) {
-	a.settingRow(sk.Path, sk.Name, a.skillBody(sk, from, ""), func() { a.hoverActions(sk.Path, a.opener.fileActions(sk.Path)) })
-}
-
-// skillBody builds what a skill's row says besides its name: its description
-// and, under it, from and path.
-func (a *App) skillBody(sk contract.SkillInfo, from, path string) func() {
-	return func() {
-		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			a.value(sk.Description)
-			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
-				a.label(from).Style(style.NoShrink(true))
-				if path != "" {
-					a.pathValue(path).Style(style.TextColor(a.look.muted))
-				}
-			})
-		})
-	}
 }
 
 // aboutPage says which version runs and where the app keeps its files: the

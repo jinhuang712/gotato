@@ -15,8 +15,8 @@ const (
 	dayOlder
 )
 
-// The headers of the date groups, from the newest day to the oldest, and
-// how many days back each reaches.
+// dayNames are the headers of the date groups, from the newest day to the
+// oldest.
 var dayNames = [...]string{"Today", "Yesterday", "Last 7 days", "Last 30 days", "Older"}
 
 // dayIDs name the date groups in Prefs.Days, in the order of dayNames.

@@ -2,6 +2,7 @@ package window
 
 import (
 	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness/contract"

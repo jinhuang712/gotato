@@ -164,6 +164,14 @@ const (
 	caretGap   = 3
 )
 
+// The type of the line a new conversation opens with: its size and tracking are in
+// points.
+const (
+	greetingSize     = 22
+	greetingWeight   = 600
+	greetingTracking = -0.45
+)
+
 // greetingStyle is how the line a new conversation opens with is set: the
 // one large text of the window, heavy, and set tight.
 var greetingStyle = s.Of(s.FontSize(greetingSize), s.FontWeight(s.Weight(greetingWeight)), s.LetterSpacing(greetingTracking))
@@ -187,20 +195,6 @@ func (a *App) startHeight() float32 {
 	return ui.ShapeText(greetings[0], greetingStyle, 0).Height + startGap
 }
 
-// startGap is the room between the line a new conversation opens with and
-// the composer, and startBelow how much more of the pane's free room is
-// under the composer than over the line.
-const (
-	startGap   = 22
-	startBelow = 1.5
-)
-
-// The line a new conversation opens with is the one large text of the
-// window: heavy, and set tight.
-const (
-	greetingWeight   = 600
-	greetingTracking = -0.45
-)
-
-// greetingSize is the size of the line a new conversation opens with.
-const greetingSize = 22
+// startGap is the room between the line a new conversation opens with and the
+// composer, in points.
+const startGap = 22

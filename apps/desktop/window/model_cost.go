@@ -26,7 +26,7 @@ func (m *modelsView) costMarks(r *contract.Rates) {
 	if r == nil {
 		return
 	}
-	n := priceSteps(*r)
+	n := dollarSigns(*r)
 	tip := fmt.Sprintf("%s in, %s out, per million tokens", price(r.Input), price(r.Output))
 	ui.Row().Label(tip).Tooltip(tip).Children(func() {
 		for i := range costSteps {
@@ -39,8 +39,8 @@ func (m *modelsView) costMarks(r *contract.Rates) {
 	})
 }
 
-// priceSteps is how many $ of costSteps a model's rates come to.
-func priceSteps(r contract.Rates) int {
+// dollarSigns is how many $ of costSteps a model's rates come to.
+func dollarSigns(r contract.Rates) int {
 	blend := (inputParts*r.Input + r.Output) / (inputParts + 1)
 	n := 1
 	for _, bound := range costBounds {

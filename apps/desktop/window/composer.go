@@ -93,6 +93,10 @@ func closeWithButton(open *ui.Signal[bool]) {
 	ui.OnCleanup(func() { open.Set(false) })
 }
 
+// startBelow is how much more of the free room of a new conversation is under the
+// composer than over its line.
+const startBelow = 1.5
+
 // underDock builds the room under the dock: in a new conversation more of
 // the pane's free room than over the composer, so that the composer sits a
 // little over the middle, and none in a conversation. The room grows and

@@ -101,8 +101,8 @@ func (u *usage) followCache() {
 // comes back after that change was due reads the time at once.
 func (u *usage) followCountdown() {
 	c := ui.Current()
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
+	var rest pause
+	ui.OnCleanup(rest.end)
 	type due struct {
 		at time.Time
 		// tick changes with every timer, so that one that came before its time
@@ -110,11 +110,9 @@ func (u *usage) followCountdown() {
 		tick int
 	}
 	ui.Watch(func() due { return due{u.ends.Get().until, u.tick.Get()} }, func(d, _ due) {
-		cancel()
-		cancel = func() {}
-		if d.at.IsZero() {
-			return
+		rest.end()
+		if !d.at.IsZero() {
+			rest.after(c, d.at.Sub(u.now()), func() { bump(u.tick) })
 		}
-		cancel = c.After(d.at.Sub(u.now()), func() { bump(u.tick) })
 	})
 }

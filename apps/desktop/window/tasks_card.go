@@ -216,7 +216,7 @@ func (v *taskCard) taskCell(t contract.TaskInfo) {
 func (v *taskCard) stopButton(id string) {
 	const inset = (barHeight - stepIcon) / 2
 	ui.Box().Style(s.Margin((listRow-barHeight)/2, -inset, 0, 0), s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1))).Children(func() {
-		v.queueButton("stop-"+id, taskStopIcon, "Stop").OnClick(func() { v.tasks.stop(id) })
+		v.rowButton("stop-"+id, taskStopIcon, "Stop").OnClick(func() { v.tasks.stop(id) })
 	})
 }
 

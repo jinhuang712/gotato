@@ -74,8 +74,8 @@ func (b *sidebar) followClock(tick *ui.Signal[int]) {
 	a := b.a
 	c := ui.Current()
 	starts := ui.NewMemoFunc(a.convs.runStarts, slices.Equal[[]time.Time])
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
+	var wait pause
+	ui.OnCleanup(wait.end)
 	ui.Watch(func() time.Time {
 		tick.Get()
 		now := a.now()
@@ -90,12 +90,10 @@ func (b *sidebar) followClock(tick *ui.Signal[int]) {
 		}
 		return now.Add(wait)
 	}, func(at, _ time.Time) {
-		cancel()
-		cancel = func() {}
-		if at.IsZero() {
-			return
+		wait.end()
+		if !at.IsZero() {
+			wait.after(c, at.Sub(a.now()), func() { bump(tick) })
 		}
-		cancel = c.After(at.Sub(a.now()), func() { bump(tick) })
 	})
 }
 

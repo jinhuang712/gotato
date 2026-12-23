@@ -82,7 +82,7 @@ func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.Workspac
 			// Room parts the rows, with no line between them.
 			ui.Column().Key("skills").Children(func() {
 				for _, sk := range skills {
-					s.a.spaceSkillRow(sk, s.skillHome(sk, info.Get()))
+					s.a.skillRow(sk, s.skillHome(sk, info.Get()))
 				}
 			})
 		})
@@ -96,4 +96,16 @@ func (s *spaceState) skillHome(sk contract.SkillInfo, w contract.WorkspaceInfo) 
 		return filepath.Base(folder)
 	}
 	return "Workspace"
+}
+
+// skillRow builds one skill of a Workspace's view: its name, its description, from,
+// which names where it comes from, and its actions, which, like a folder's, show
+// under the pointer alone.
+func (a *App) skillRow(sk contract.SkillInfo, from string) {
+	a.settingRow(sk.Path, sk.Name, func() {
+		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
+			a.value(sk.Description)
+			ui.Row().Style(style.Gap(gapLoose)).Children(func() { a.label(from).Style(style.NoShrink(true)) })
+		})
+	}, func() { a.hoverActions(sk.Path, a.opener.fileActions(sk.Path)) })
 }

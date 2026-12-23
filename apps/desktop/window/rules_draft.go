@@ -29,11 +29,10 @@ type rulesDraft struct {
 	id    string
 	text  *ui.Signal[string]
 	saved string
-	// saving says a save of the text sent is on its way, and stop cancels the
-	// pause that ends in a save, when one runs.
+	// saving says a save of the text sent is on its way, and pause ends in one.
 	saving bool
 	sent   string
-	stop   func()
+	pause  pause
 	// clock runs the pause.
 	clock *ui.Context
 	// conflict says the file was changed meanwhile and the person has not
@@ -83,29 +82,18 @@ func (d *rulesDraft) read(file string) {
 // typed arms the pause that ends in a save: the rules are saved once the
 // person stopped typing for rulesPause.
 func (d *rulesDraft) typed() {
-	d.cancelPause()
+	d.pause.end()
 	if d.conflict.Peek() {
 		return
 	}
-	d.stop = d.clock.After(rulesPause, func() {
-		d.stop = nil
-		d.save()
-	})
-}
-
-// cancelPause drops the pause that was to end in a save.
-func (d *rulesDraft) cancelPause() {
-	if d.stop != nil {
-		d.stop()
-		d.stop = nil
-	}
+	d.pause.after(d.clock, rulesPause, d.save)
 }
 
 // save sends the rules to the Daemon, from the text the last save left
 // in the file. One save goes at a time, and none while a conflict waits for
 // the person's answer.
 func (d *rulesDraft) save() {
-	d.cancelPause()
+	d.pause.end()
 	text := d.text.Peek()
 	if d.saving || d.conflict.Peek() || text == d.saved {
 		return
@@ -163,7 +151,7 @@ func (s *spaceState) keepRules() {
 
 // keep saves at once what the pause or a save under way has not saved yet.
 func (d *rulesDraft) keep(ctx context.Context, backend Backend) {
-	d.cancelPause()
+	d.pause.end()
 	if !d.dirty() || d.conflict.Peek() {
 		return
 	}
@@ -188,7 +176,7 @@ func (d *rulesDraft) answered(text string, w contract.WorkspaceInfo, err error) 
 		d.saved = text
 		d.failed.Set("")
 		d.changed(w)
-		if d.dirty() && d.stop == nil {
+		if d.dirty() && !d.pause.waits() {
 			d.save()
 		}
 	case client.IsCode(err, string(models.CodeConflict)):

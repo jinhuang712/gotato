@@ -149,6 +149,7 @@ func (a *App) pasteQuote() {
 func (a *App) expandToolCalls() {
 	cv := a.convs.current()
 	verbose := a.detail() == detailVerbose
+	cv.holdPlace()
 	cv.eachTool(func(id, work string) {
 		cv.open.Set(id, !verbose)
 		cv.open.Add(work)
@@ -159,13 +160,13 @@ func (a *App) expandToolCalls() {
 func (a *App) collapseToolCalls() {
 	cv := a.convs.current()
 	verbose := a.detail() == detailVerbose
+	cv.holdPlace()
 	cv.eachTool(func(id, _ string) { cv.open.Set(id, verbose) })
 }
 
 // eachTool visits the calls in the displayed branch, even outside the
 // viewport. A tool call always belongs to a row of work.
 func (cv *conversation) eachTool(visit func(id, work string)) {
-	cv.holdPlace()
 	for _, row := range ui.Untrack(cv.rows) {
 		for _, it := range row.work {
 			if it.Kind == timeline.ItemTool {

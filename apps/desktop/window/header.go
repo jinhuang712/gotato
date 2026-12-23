@@ -89,9 +89,10 @@ const (
 	titleLine = 1.25
 )
 
-// title is the title of the open conversation, or of the Settings view. A
-// conversation with no message yet has none. A binding that calls it
-// follows what it reads.
+// title is what the header names: the open conversation, or the view of a
+// Workspace or of the search. It is empty while Settings show, whose page has a
+// title of its own, and for a conversation with no message yet. A binding that
+// calls it follows what it reads.
 func (a *App) title() string {
 	switch a.panes.shown() {
 	case paneSettings:

@@ -62,7 +62,7 @@ func TestTheComposerKeepsTheFocus(t *testing.T) {
 // openModels opens the model panel with a click on its button.
 func (r *rig) openModels() {
 	r.t.Helper()
-	_, label := r.app.picker.modelLabel()
+	label := r.app.picker.modelLabel().name
 	if err := r.tt.Click(label); err != nil {
 		r.t.Fatal(err)
 	}

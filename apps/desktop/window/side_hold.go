@@ -24,13 +24,13 @@ const holdRest = 1500 * time.Millisecond
 // orderHold keeps the list's order still while the pointer moves over it,
 // until the pointer leaves or rests.
 type orderHold struct {
-	held   *ui.Signal[*heldOrder]
-	cancel func()
+	held *ui.Signal[*heldOrder]
+	rest pause
 }
 
 // newOrderHold returns a hold that holds nothing.
 func newOrderHold() orderHold {
-	return orderHold{held: ui.NewSignal[*heldOrder](nil), cancel: func() {}}
+	return orderHold{held: ui.NewSignal[*heldOrder](nil)}
 }
 
 // keep is called as the pointer moves over the list: it keeps the order on
@@ -49,13 +49,11 @@ func (h *orderHold) keep(c *ui.Context, shown []sideItem, sessions []contract.Se
 		}
 		h.held.Set(order)
 	}
-	h.cancel()
-	h.cancel = c.After(holdRest, h.release)
+	h.rest.after(c, holdRest, h.release)
 }
 
 // release lets the list take the order its conversations now have.
 func (h *orderHold) release() {
-	h.cancel()
-	h.cancel = func() {}
+	h.rest.end()
 	h.held.Set(nil)
 }

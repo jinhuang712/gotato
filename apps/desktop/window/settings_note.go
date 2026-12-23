@@ -25,7 +25,7 @@ func everyConversation(*conversation) bool { return true }
 // withSettingsNote is rows with settingsNote under them while run goes on with
 // the settings from before a change. A binding that calls it follows both.
 func (cv *conversation) withSettingsNote(rows []streamRow, run timeline.Run) []streamRow {
-	if changed := cv.oldSettings.Get(); !run.Running || changed == "" || changed != run.ID {
+	if changed := cv.oldSettings.Get(); !run.Running || changed != run.ID {
 		return rows
 	}
 	return append(rows, streamRow{item: settingsNote})

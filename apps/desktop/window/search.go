@@ -26,9 +26,9 @@ type searching struct {
 	filter *ui.Signal[searchFilter]
 	// asking is the search in flight, which ends as the person types on.
 	asking asking
-	// clock runs the pause, and stop ends the pause that waits.
+	// clock runs the pause between the last key and the question.
 	clock *ui.Context
-	stop  func()
+	pause pause
 	// field is the field, while the view shows.
 	field ui.Element
 }
@@ -65,27 +65,19 @@ func (s *searching) open() {
 // typed asks for the text once the person stops typing, and forgets
 // what was found for a field that was emptied.
 func (s *searching) typed() {
-	s.cancelPause()
+	s.pause.end()
 	if strings.TrimSpace(s.text.Peek()) == "" {
 		s.asking.drop()
 		s.found.Set(searchFound{})
 		return
 	}
-	s.stop = s.clock.After(searchPause, s.run)
-}
-
-// cancelPause drops the pause that was to end in a question.
-func (s *searching) cancelPause() {
-	if s.stop != nil {
-		s.stop()
-		s.stop = nil
-	}
+	s.pause.after(s.clock, searchPause, s.run)
 }
 
 // run asks the Daemon for the text of the field, said by the one
 // chosen. What was found before stays until the answer comes.
 func (s *searching) run() {
-	s.cancelPause()
+	s.pause.end()
 	text, by := strings.TrimSpace(s.text.Peek()), s.by.Peek()
 	if text == "" {
 		return

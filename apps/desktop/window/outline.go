@@ -147,15 +147,14 @@ func (o *outline) click() {
 // opens once it rests on them, and closes once it has left both.
 func (o *outline) hover() func(in bool) {
 	c := ui.Current()
-	cancel := func() {}
-	ui.OnCleanup(func() { cancel() })
+	var rest pause
+	ui.OnCleanup(rest.end)
 	return func(in bool) {
-		cancel()
 		wait := outlineCloses
 		if in {
 			wait = outlineOpens
 		}
-		cancel = c.After(wait, func() { o.open.Set(in) })
+		rest.after(c, wait, func() { o.open.Set(in) })
 	}
 }
 

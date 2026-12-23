@@ -63,10 +63,13 @@ func (o *opener) fileItem(m *letterMenu, path string) {
 	}
 }
 
+// revealLabel is what shows a file or a folder in Finder.
+const revealLabel = "Reveal in Finder"
+
 // revealItem offers in a menu to show the file at path in Finder.
 func (o *opener) revealItem(m *letterMenu, path string) {
 	if o.reveal != nil {
-		m.Reveal(func() { o.reveal(path) }).Disabled(path == "")
+		m.Item(revealLabel, ui.KeyF).Icon(iconFolder).OnClick(func() { o.reveal(path) }).Disabled(path == "")
 	}
 }
 
@@ -95,7 +98,7 @@ func (o *opener) revealAction(path string) []rowAction {
 	if o.reveal == nil || path == "" {
 		return nil
 	}
-	return []rowAction{{"Reveal in Finder", func() { o.reveal(path) }}}
+	return []rowAction{{revealLabel, func() { o.reveal(path) }}}
 }
 
 func (o *opener) fileActions(path string) []rowAction {

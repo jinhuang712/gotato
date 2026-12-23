@@ -34,7 +34,7 @@ const markWeight = weightMedium + 100
 // hold the text.
 func (s *searching) view() {
 	s.clock = ui.Current()
-	ui.OnCleanup(s.cancelPause)
+	ui.OnCleanup(s.pause.end)
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		column := style.Of(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin))
 		ui.Column().Style(column, style.Padding(gapLoose, inspectionPad, inspectionPad, inspectionPad), style.Gap(searchGap)).Children(func() {

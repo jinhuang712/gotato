@@ -97,10 +97,14 @@ func (d *draft) stayHere() {
 // binding that calls it follows the pick.
 func (d *draft) goesBack() bool { return d.back.Get().key != "" }
 
-// [WORKAROUND] MyGo reveals the caret on edits but not when the viewport shrinks.
+// followCaret keeps the caret in view as the field, whose size is given, gets
+// lower.
+//
+// [WORKAROUND] MyGo reveals the caret on edits but not when the viewport shrinks, and this can go once it does.
+//
 // Setting the selection splits a typing step, so wait out MyGo's one-second
 // undo group. Any further typing has already brought the caret into view.
-func (d *draft) followCaret(field ui.Reader[ui.Size], lines ui.Reader[ui.TextLines]) {
+func (d *draft) followCaret(size ui.Reader[ui.Size], lines ui.Reader[ui.TextLines]) {
 	clock := ui.Current()
 	var typingUntil time.Time
 	d.field.OnChange(func() { typingUntil = clock.Now().Add(time.Second) })
@@ -113,7 +117,7 @@ func (d *draft) followCaret(field ui.Reader[ui.Size], lines ui.Reader[ui.TextLin
 			d.field.SetTextSelection(start, end)
 		}
 	}
-	ui.Watch(field.Get, func(now, before ui.Size) {
+	ui.Watch(size.Get, func(now, before ui.Size) {
 		if now.Height >= before.Height || now.Height >= lines.Peek().Height() {
 			return
 		}

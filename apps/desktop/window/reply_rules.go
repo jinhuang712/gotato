@@ -171,33 +171,3 @@ var fileKinds = map[string]string{
 	".html": "HTML", ".css": "CSS", ".sql": "SQL", ".sh": "shell", ".md": "Markdown", ".json": "JSON", ".yaml": "YAML", ".yml": "YAML", ".toml": "TOML",
 	".csv": "CSV", ".pdf": "PDF",
 }
-
-// movedLine builds the quiet line over a message of the person that says where
-// the conversation works from there on, when that is another place than before.
-func (a *App) movedLine(cv *conversation, it *timeline.Item) {
-	ui.DynamicOn(func() string {
-		cv.state()
-		return a.movedWords(it.Moved)
-	}, func(words string) {
-		if words == "" {
-			return
-		}
-		ui.Row().Key("moved").Style(s.Justify(s.End), s.Gap(gapTight-1), s.Padding(0, gapTight/2, gapLoose, 0), s.TextColor(a.look.text2)).Children(func() {
-			ui.Icon(a.spaces.places().icon(it.Moved.Folder)).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
-			ui.Text(words).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.MinWidth(0))
-		})
-	})
-}
-
-// movedWords says where a conversation works now, and nothing for no change.
-func (a *App) movedWords(to *timeline.Place) string {
-	switch {
-	case to == nil:
-		return ""
-	case to.Name != "":
-		return "Now working in " + to.Name
-	case to.Folder == "":
-		return "Now working without a folder"
-	}
-	return "Now working in " + a.spaces.places().folder(to.Folder)
-}

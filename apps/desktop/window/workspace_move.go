@@ -3,9 +3,14 @@ package window
 import (
 	"context"
 
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/models"
+
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // workIn makes a conversation work in dir, or in no folder when dir is "". With
@@ -52,4 +57,34 @@ func notMoved(err error) string {
 func (s *spaceState) pickFolder() {
 	cv := s.a.convs.current()
 	s.askFolder(s.a.workspaceOf(cv), func(dir string) { s.workIn(cv, dir) })
+}
+
+// movedLine builds the quiet line over a message of the person that says where
+// the conversation works from there on, when that is another place than before.
+func (a *App) movedLine(cv *conversation, it *timeline.Item) {
+	ui.DynamicOn(func() string {
+		cv.state()
+		return a.movedWords(it.Moved)
+	}, func(words string) {
+		if words == "" {
+			return
+		}
+		ui.Row().Key("moved").Style(style.Justify(style.End), style.Gap(gapTight-1), style.Padding(0, gapTight/2, gapLoose, 0), style.TextColor(a.look.text2)).Children(func() {
+			ui.Icon(a.spaces.places().icon(it.Moved.Folder)).Style(style.Width(toolIconSize), style.Height(toolIconSize), style.NoShrink(true))
+			ui.Text(words).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
+		})
+	})
+}
+
+// movedWords says where a conversation works now, and nothing for no change.
+func (a *App) movedWords(to *timeline.Place) string {
+	switch {
+	case to == nil:
+		return ""
+	case to.Name != "":
+		return "Now working in " + to.Name
+	case to.Folder == "":
+		return "Now working without a folder"
+	}
+	return "Now working in " + a.spaces.places().folder(to.Folder)
 }

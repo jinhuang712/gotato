@@ -56,7 +56,8 @@ func TestTheFitStepsDownAtOnceAndUpWithAMargin(t *testing.T) {
 	if f.fold != steps[0] {
 		t.Fatalf("a list that fits is drawn at %+v", f.fold)
 	}
-	if moved := f.settle(steps, heightsOf(700, 600, 390, 380, 300), 400, now); !moved || f.fold != steps[2] {
+	f.settle(steps, heightsOf(700, 600, 390, 380, 300), 400, now)
+	if f.fold != steps[2] {
 		t.Fatalf("a list too tall at two steps is drawn at %+v", f.fold)
 	}
 	if at, waits := f.growsAgain(now); !waits || !at.Equal(now.Add(fitSettle)) {
@@ -120,9 +121,7 @@ func TestPinnedCardsFoldLast(t *testing.T) {
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	var fit tieredFit
 	h := fitHeights{pinned: [fitStepsMost]float32{300, 280, 260, 240, 220}, others: [fitStepsMost]float32{500, 300, 250, 200, 80}}
-	if !fit.settle(sideFull, h, 400, now) {
-		t.Fatal("nothing changed as the list was first fitted")
-	}
+	fit.settle(sideFull, h, 400, now)
 	if fit.pinned.fold != foldOf(sideFull) || fit.others.fold != foldOf(sideMinimal) {
 		t.Errorf("with Pinned of 300 in a room of 400 the folds are %+v and %+v", fit.pinned.fold, fit.others.fold)
 	}

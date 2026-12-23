@@ -216,12 +216,7 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 			m.changeFiles("The key could not be removed", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.RemoveKey(ctx, p.ID) })
 		})
 	})
-	a.iconButtonIn(more.Key("menu-"+p.ID), iconMore, p.Name+" menu", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
-		if open.Get() {
-			return moreShown
-		}
-		return s.Attr{}
-	}))
+	a.moreButton(more.Key("menu-"+p.ID), p.Name+" menu", open).Style(s.NoShrink(true))
 }
 
 // openKey opens the key field of a provider, empty.

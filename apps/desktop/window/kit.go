@@ -54,13 +54,33 @@ func (k *kit) iconButtonIn(b ui.Element, svg *ui.SVG, label string, height, icon
 		Children(func() { ui.Icon(svg).Style(s.Width(icon), s.Height(icon)) })
 }
 
+// iconMore is the icon of the button of a menu: three dots in a row.
+var iconMore = icon(`<circle cx="3.5" cy="8" r=".9" fill="currentColor" stroke="none"/>` +
+	`<circle cx="8" cy="8" r=".9" fill="currentColor" stroke="none"/><circle cx="12.5" cy="8" r=".9" fill="currentColor" stroke="none"/>`)
+
+// moreShown is the ground of the button of a menu while its menu shows: filled,
+// wherever the pointer is.
+var moreShown = s.Of(s.Background(colors.fill), s.Hover(s.Background(colors.fill)), s.Pressed(s.Background(colors.fill)))
+
+// moreButton lays out more, the button of a menu, as three dots with a label, filled
+// while open says that its menu shows.
+func (k *kit) moreButton(more ui.Element, label string, open ui.Reader[bool]) ui.Element {
+	return k.iconButtonIn(more, iconMore, label, controlHeight, iconSize).Style(s.Dynamic(func() s.Attr {
+		if open.Get() {
+			return moreShown
+		}
+		return s.Attr{}
+	}))
+}
+
 // barButton builds an iconButton of the bar's height.
 func (k *kit) barButton(key string, svg *ui.SVG, label string) ui.Element {
 	return k.iconButton(key, svg, label).Style(s.Width(barHeight), s.Height(barHeight), s.Radius(radiusControl-2))
 }
 
-// queueButton builds one of the buttons of a queued message.
-func (k *kit) queueButton(key string, svg *ui.SVG, label string) ui.Element {
+// rowButton builds a button at the end of a row, as of a queued message or a
+// task.
+func (k *kit) rowButton(key string, svg *ui.SVG, label string) ui.Element {
 	return k.iconButtonOf(key, svg, label, barHeight, stepIcon).Style(s.Width(barHeight), s.Radius(radiusControl-2), s.TextColor(k.look.muted), s.Hover(s.TextColor(k.look.text2)))
 }
 

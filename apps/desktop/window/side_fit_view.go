@@ -32,9 +32,9 @@ type fitting struct {
 	shown *ui.Signal[fitFolds]
 	model tieredFit
 	// wake moves on once the cards may step up again, since nothing else
-	// may change by then to settle them, and cancel ends the wait for it.
-	wake   *ui.Signal[int]
-	cancel func()
+	// may change by then to settle them, and rest is the wait for it.
+	wake *ui.Signal[int]
+	rest pause
 	// shaped is how tall each line of a card came out, by what it shows.
 	shaped map[cardLine]float32
 	// last is what the folds were last settled for, and drawn tells how tall
@@ -45,7 +45,7 @@ type fitting struct {
 
 // newFitting returns a fit that has settled nothing.
 func newFitting(k kit, prefs *preferences, side *sidebar) fitting {
-	return fitting{kit: k, prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), cancel: func() {}, shaped: map[cardLine]float32{}, drawn: func() float32 { return 0 }}
+	return fitting{kit: k, prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), shaped: map[cardLine]float32{}, drawn: func() float32 { return 0 }}
 }
 
 // folds are the folds the cards are drawn at: every card at the chosen size,
@@ -85,7 +85,7 @@ type fitInput struct {
 func (f *fitting) follow(list ui.Element, items *ui.Memo[[]sideItem], tick *ui.Signal[int]) {
 	c := ui.Current()
 	size := list.Size()
-	ui.OnCleanup(func() { f.cancel() })
+	ui.OnCleanup(f.rest.end)
 	ui.Watch(func() fitInput {
 		p := f.prefs.Get()
 		in := fitInput{on: p.SideFit, largest: viewSize.value(p), room: size.Get().Height, woken: f.wake.Get()}
@@ -99,8 +99,8 @@ func (f *fitting) follow(list ui.Element, items *ui.Memo[[]sideItem], tick *ui.S
 // refit settles the folds for an input, and waits for the moment the cards
 // may step up again.
 func (f *fitting) refit(c *ui.Context, in fitInput) {
-	f.cancel()
-	f.cancel, f.last = func() {}, in
+	f.rest.end()
+	f.last = in
 	if !in.on {
 		f.model = tieredFit{}
 		return
@@ -112,7 +112,7 @@ func (f *fitting) refit(c *ui.Context, in fitInput) {
 	f.model.settle(in.largest, in.heights, in.room, now)
 	f.shown.Set(fitFolds{others: f.model.others.fold, pinned: f.model.pinned.fold})
 	if at, waits := f.model.growsAgain(now); waits {
-		f.cancel = c.After(at.Sub(now), func() { bump(f.wake) })
+		f.rest.after(c, at.Sub(now), func() { bump(f.wake) })
 	}
 }
 

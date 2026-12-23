@@ -62,9 +62,8 @@ type foldFit struct {
 // far as it must at once. It steps up only when the larger step leaves
 // fitMargin spare and fitSettle has passed since the last step down, or
 // without either once the room is larger than the one it stepped down in:
-// what it stepped down for is gone then. It reports whether the fold changed.
-func (f *foldFit) settle(steps []cardFold, height func(step int) float32, room float32, now time.Time) bool {
-	before := f.fold
+// what it stepped down for is gone then.
+func (f *foldFit) settle(steps []cardFold, height func(step int) float32, room float32, now time.Time) {
 	// A fold that is no step is one of another size chosen: start from the
 	// largest.
 	at := max(0, slices.Index(steps, f.fold))
@@ -83,7 +82,6 @@ func (f *foldFit) settle(steps []cardFold, height func(step int) float32, room f
 		}
 	}
 	f.fold = steps[at]
-	return f.fold != before
 }
 
 // grows reports whether the cards may step up now, and how much room a
@@ -121,16 +119,12 @@ type tieredFit struct {
 	others, pinned foldFit
 }
 
-// settle moves both folds for how tall the list is at each step. It reports
-// whether a fold changed.
-func (t *tieredFit) settle(largest string, h fitHeights, room float32, now time.Time) bool {
+// settle moves both folds for how tall the list is at each step.
+func (t *tieredFit) settle(largest string, h fitHeights, room float32, now time.Time) {
 	steps := foldSteps(largest)
-	moved := t.pinned.settle(steps, func(i int) float32 { return h.pinned[i] }, room, now)
+	t.pinned.settle(steps, func(i int) float32 { return h.pinned[i] }, room, now)
 	above := h.pinned[slices.Index(steps, t.pinned.fold)]
-	if t.others.settle(steps, func(i int) float32 { return above + h.others[i] }, room, now) {
-		moved = true
-	}
-	return moved
+	t.others.settle(steps, func(i int) float32 { return above + h.others[i] }, room, now)
 }
 
 // growsAgain is when the first of the two groups may step up again, while

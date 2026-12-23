@@ -138,7 +138,7 @@ func (s *spaceState) placeActions() {
 // placeVisit builds the way to the place in use: the view of a Workspace, or
 // a folder in Finder. No folder has none.
 func (s *spaceState) placeVisit(dir string) {
-	row := pickRow{label: "Reveal in Finder", icon: menuLaunch}
+	row := pickRow{label: revealLabel, icon: menuLaunch}
 	// [SECURITY] opening a folder that is an app would run it, so the folder is shown and not opened.
 	visit := s.a.opener.reveal
 	if w, ok := s.places().byDir(dir); ok {

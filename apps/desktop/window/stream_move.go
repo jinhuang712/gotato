@@ -27,12 +27,10 @@ var atOnce = ui.Animation{Duration: time.Nanosecond}
 
 // followRows moves the stream as its rows change, for as long as it shows.
 func (v *streamView) followRows() {
-	c, folded := ui.Current(), func() {}
-	ui.OnCleanup(func() { folded() })
-	v.onceFolded = func(fn func()) {
-		folded()
-		folded = c.After(foldTime, fn)
-	}
+	c := ui.Current()
+	var fold pause
+	ui.OnCleanup(fold.end)
+	v.onceFolded = func(fn func()) { fold.after(c, foldTime, fn) }
 	ui.WatchFunc(v.index.Get, func(ix, _ streamIndex) {
 		// The rows of a history that is read anew say nothing until it is whole.
 		if v.cv.read.Peek() {

@@ -36,7 +36,7 @@ func newMCPView(a *App) mcpView {
 
 // noticed reads the servers again as the Daemon says that they changed.
 func (v *mcpView) noticed() {
-	v.changed.Set(v.changed.Peek() + 1)
+	bump(v.changed)
 	v.list.reload()
 }
 
