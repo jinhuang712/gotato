@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -35,6 +37,10 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "a test of the commands", files: []string{"harness/cmd/mcp/pool_test.go"}},
 		{name: "the MCP routes", files: []string{"harness/mcp.go"}, suites: []string{"mcp"}},
 		{name: "the spawn tool", files: []string{"harness/spawn.go"}, suites: []string{"delegation"}},
+		{name: "what spawn names and the tools beside it", files: []string{"harness/scenarios.go", "harness/send.go", "harness/send_wait.go", "harness/control.go", "harness/peek.go", "harness/contract/peek.go"}, suites: []string{"delegation"}},
+		{name: "the tools behind call", files: []string{"core/pick.go", "core/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go"}, suites: []string{"mcp"}},
+		{name: "the tool that suggests a rule", files: []string{"harness/remember.go", "harness/contract/rules.go", "harness/contract/rulenotice.go"}, suites: []string{"configuration"}},
+		{name: "the arguments of the machine's tools", files: []string{"harness/contract/contract.go"}, suites: []string{"smoke", "edit"}},
 		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "instruction rendering", files: []string{"harness/registry/render.go"}, suites: []string{"smoke", "configuration"}},
 		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},
@@ -54,6 +60,37 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		if (len(got.files) == 0) != (len(c.suites)+len(c.tasks) == 0) {
 			t.Errorf("%s: named %v as choosing", c.name, got.files)
 		}
+	}
+}
+
+// A file that writes a tool, or describes an argument of one, holds text the
+// model reads, so a change of it plays a task.
+func TestEveryTextOfAToolChoosesATask(t *testing.T) {
+	const root = "../../.."
+	toolText := regexp.MustCompile(` description:"|models\.NewFuncTool|models\.ToolSpec\{\n`)
+	found := 0
+	for _, dir := range []string{"core", "harness", "adapters"} {
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {
+			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+				return err
+			}
+			source, err := os.ReadFile(path)
+			if err != nil || !toolText.Match(source) {
+				return err
+			}
+			found++
+			name, err := filepath.Rel(root, path)
+			if name = filepath.ToSlash(name); len(choose([]string{name}).files) == 0 {
+				t.Errorf("%s holds the text of a tool and chooses no task", name)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if found < 10 {
+		t.Errorf("found the text of a tool in %d files, want the sandbox, the web, the protocol and the harness's own", found)
 	}
 }
 

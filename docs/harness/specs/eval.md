@@ -184,13 +184,14 @@ The tasks are the ones `--task` names, or else the ones the files the branch tou
 | The change | Plays |
 |---|---|
 | Documents, a test, test data, any other code | no trial |
-| A tool of the machine or its description (`harness/sandbox/`) | `smoke` and `edit` |
+| A tool of the machine, its description or its arguments (`harness/sandbox/`, `harness/contract/contract.go`) | `smoke` and `edit` |
 | How `view` sends an image (its files in `harness/sandbox/`) | `image` too |
 | A tool of the web (`harness/web/`) | `web` |
 | The command module or MCP integration (`harness/cmd/`, `adapters/mcp/`, `harness/mcp.go`, and the former `harness/mcppool/`) | `mcp` |
+| `pick` and `call`, and what the model is told of the tools behind them (`core/pick.go`, `core/callthrough.go`, `harness/offers.go`, `harness/postoffice/tools.go`) | `mcp` |
 | A protocol tool or the instruction | `smoke` |
-| The `spawn` tool and what a spawned Session is told (`harness/spawn*`, `harness/orch.go`, `harness/contract/agent.go`) | `delegation` |
-| How the rules and skills of a folder are found, and how a rule for some paths reaches the model (`harness/registry/`, `harness/rules/`, `harness/path_rules.go`, `harness/postoffice/rules.go`) | `configuration` |
+| The `spawn` tool, its scenarios and what a spawned Session is told (`harness/spawn*`, `harness/scenarios.go`, `harness/orch.go`, `harness/contract/agent.go`), and the tools `send`, `peek` and `control` | `delegation` |
+| How the rules and skills of a folder are found, how a rule for some paths reaches the model, and the tool `remember` (`harness/registry/`, `harness/rules/`, `harness/path_rules.go`, `harness/postoffice/rules.go`, `harness/remember.go`, `harness/contract/rule*`) | `configuration` |
 | The Context, compaction, caching | `context` |
 | A task | that task |
 | The code of a model wire (`models/wire/`, `models/provider/`, `harness/accounts/`) | `smoke`, on a model of each wire it touches |
@@ -244,4 +245,4 @@ The replay counts distinct package filenames in the source Recaps and output of 
 
 The replay also reports tool calls in the final Run and counts the names listed in the answer. In each count, `expected` is the number of edited files and `other` counts the remaining names. For the answer, every extra name counts, even one outside the package.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

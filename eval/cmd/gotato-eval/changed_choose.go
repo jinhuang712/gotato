@@ -22,8 +22,9 @@ type trigger struct {
 // triggers are the files whose change shows in what the model sees or does.
 // Any other file plays no trial: its Tier 0 tests cover it.
 var triggers = []trigger{
-	// The tools of a machine, their descriptions and the cutting of their output.
-	{paths: []string{"harness/sandbox/"}, suites: []string{"smoke", "edit"}},
+	// The tools of a machine, their descriptions and the cutting of their
+	// output. The contract describes their arguments.
+	{paths: []string{"harness/sandbox/", "harness/contract/contract.go"}, suites: []string{"smoke", "edit"}},
 	// How view sends an image: its rule, its cutting and its text.
 	{
 		paths: []string{
@@ -38,14 +39,28 @@ var triggers = []trigger{
 	// of the commands, which holds the MCP servers and gives them to gotato;
 	// harness/mcppool is where an older tree keeps the pool.
 	{paths: []string{"adapters/mcp/", "harness/cmd/", "harness/mcppool/", "harness/mcp.go"}, suites: []string{"mcp"}},
+	// The tools behind call: how pick finds one and call runs it, and the
+	// notice that tells the model of them.
+	{paths: []string{"core/pick.go", "core/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go"}, suites: []string{"mcp"}},
 	// The protocol tools and the instruction.
 	{paths: []string{"harness/protocol/", "harness/registry/instruction.go", "harness/registry/render.go"}, suites: []string{"smoke"}},
-	// The spawn tool: its description, its arguments and what a spawned Session is told.
-	{paths: []string{"harness/spawn", "harness/orch.go", "harness/contract/agent.go"}, suites: []string{"delegation"}},
-	// How the rules and skills of a folder are found and loaded, and how a
-	// rule for some paths reaches the model.
+	// The spawn tool: its description, its arguments, the scenarios it names
+	// and what a spawned Session is told; and the tools beside it, which send
+	// to a Session, read it and stop it.
 	{
-		paths:  []string{"harness/registry/", "harness/rules/", "harness/path_rules.go", "harness/postoffice/rules.go"},
+		paths: []string{
+			"harness/spawn", "harness/orch.go", "harness/contract/agent.go", "harness/scenarios.go",
+			"harness/send", "harness/control.go", "harness/peek", "harness/contract/peek.go",
+		},
+		suites: []string{"delegation"},
+	},
+	// How the rules and skills of a folder are found and loaded, how a rule
+	// for some paths reaches the model, and the tool that suggests a rule.
+	{
+		paths: []string{
+			"harness/registry/", "harness/rules/", "harness/path_rules.go", "harness/postoffice/rules.go",
+			"harness/remember.go", "harness/contract/rule",
+		},
 		suites: []string{"configuration"},
 	},
 	// The Context, compaction and caching.
