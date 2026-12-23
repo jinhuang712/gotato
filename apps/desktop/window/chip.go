@@ -139,15 +139,17 @@ func onlyMarks(text string) bool {
 
 // bubbleText builds the words of the person's message. The chip of one of its
 // files opens the file.
-func (h *handing) bubbleText(cv *conversation, it *timeline.Item, files []handed) ui.Element {
+func (h *handing) bubbleText(v *streamView, it *timeline.Item, files []handed) ui.Element {
 	if len(files) == 0 {
-		return ui.Spans(func() []ui.Span { return h.foundSpans(cv, it.ID, "", it.Text) }).Selectable()
+		return ui.Spans(func() []ui.Span { return h.foundSpans(v.spot.Get(), it.ID, "", it.Text) }).Selectable()
 	}
 	labels := byLabel(files)
 	text := written(it.Text, labels)
 	runes := []rune(text)
 	words := func(from, to int) {
-		ui.Spans(func() []ui.Span { return h.foundSpans(cv, it.ID, string(runes[:from]), string(runes[from:to])) })
+		ui.Spans(func() []ui.Span {
+			return h.foundSpans(v.spot.Get(), it.ID, string(runes[:from]), string(runes[from:to]))
+		})
 	}
 	return ui.RichText(func() {
 		at := 0

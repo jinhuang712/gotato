@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -38,25 +37,13 @@ type conversation struct {
 	// read says the history was read, and the conversation can show.
 	read *ui.Signal[bool]
 
-	// list is the stream's list, once the view made it. place is where the
-	// list was scrolled to, which the list of a later view starts at, and
-	// atEnd says the list showed its end when it was last seen: such a
-	// conversation opens at its end again, whatever came since.
-	list  *ui.ListElement[string, string]
-	place *ui.ScrollState
-	atEnd bool
-	// stands moves the list by itself.
-	stands *standing
+	// place is where the person left the stream, which its next showing starts
+	// from, and view the stream while it shows, or nil.
+	place *streamPlace
+	view  *streamView
 	// version is the message whose version of the conversation the person
 	// looks at, and "" for the conversation as it stands.
 	version *ui.Signal[models.MessageID]
-	// found is the row the find field went to, and spot its current match
-	// and what it looks for, once the view made it, which the texts that
-	// mark their matches follow.
-	found *ui.Signal[foundRow]
-	spot  *ui.Memo[findSpot]
-	// theme is the look of the replies' Markdown, once the view made it.
-	theme *markdown.Theme
 	// open holds the items the person unfolded, by their ID, and held those
 	// whose fold the person turned and that still move.
 	open *ui.Set[string]
@@ -81,13 +68,39 @@ type conversation struct {
 	dismissed int
 }
 
+// streamPlace is where the person left the stream of a conversation, kept from
+// one showing of it to the next.
+type streamPlace struct {
+	// scroll is where the list was scrolled to. atEnd says it showed its end:
+	// such a conversation opens at its end again, whatever came since.
+	scroll *ui.ScrollState
+	atEnd  bool
+	// top is the message that has the room to stand at the top of the view.
+	top *ui.Signal[string]
+	// newest is the last message of the person that was seen, and seen says the
+	// stream showed before, so that another one arrived since.
+	newest string
+	seen   bool
+	// sending says the person sent a message that has not arrived: it goes to
+	// the top wherever they scrolled.
+	sending bool
+	// before is where the person left the conversation as it stands for another
+	// version.
+	before spot
+}
+
+// newStreamPlace returns the place of a stream that never showed.
+func newStreamPlace() *streamPlace {
+	return &streamPlace{scroll: ui.NewScrollState(), atEnd: true, top: ui.NewSignal("")}
+}
+
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
 		id: id, stop: stop,
 		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false),
 		open: ui.NewSet[string](), held: map[string]bool{},
-		place: ui.NewScrollState(), atEnd: true, stands: newStanding(), found: ui.NewSignal(foundRow{}),
+		place:   newStreamPlace(),
 		version: ui.NewSignal(models.MessageID("")), oldSettings: ui.NewSignal(models.RunID("")), helpers: ui.NewSignal(helperCost{}),
 		problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""),
 	}
@@ -96,6 +109,13 @@ func newConversation(id string, stop context.CancelFunc) *conversation {
 // state is what the conversation's Events folded into so far. A binding
 // that calls it runs again after every Event.
 func (cv *conversation) state() *timeline.State { return cv.live.Get() }
+
+// rows are the rows of the stream, of the version the person looks at. A
+// binding that calls it follows the conversation.
+func (cv *conversation) rows() []streamRow {
+	run := cv.state().Run()
+	return cv.withSettingsNote(streamRows(cv.shown().Items, run), run)
+}
 
 // toggle opens or closes the fold of an item, as the person clicked it,
 // and keeps the reader's place while it moves.
@@ -108,12 +128,14 @@ func (cv *conversation) toggle(key string) {
 // holdPlace keeps the row under the pointer where it is while the rows
 // around it change height.
 func (cv *conversation) holdPlace() {
-	if cv.list != nil {
-		cv.list.HoldPlace()
+	if cv.view != nil {
+		cv.view.list.HoldPlace()
 	}
 }
 
 // scrollToEnd shows the end of the conversation, and follows it from then on.
 func (cv *conversation) scrollToEnd() {
-	cv.stands.followEnd()
+	if cv.view != nil {
+		cv.view.followEnd()
+	}
 }

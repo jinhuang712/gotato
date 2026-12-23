@@ -26,12 +26,13 @@ const (
 // what was done, what it was done to, and a fact about how it went. A click
 // unfolds what came back. The line has no ground, no mark and no button
 // that approves anything.
-func (a *App) toolLine(cv *conversation, it *timeline.Item) {
+func (a *App) toolLine(v *streamView, it *timeline.Item) {
+	cv := v.cv
 	// At the verbose level a call shows unfolded, and a click folds it.
 	open := func() bool { return cv.open.Has(it.ID) != (a.detail() == detailVerbose) }
 	a.fold(folding{key: it.ID, open: open, cv: cv}, func(*ui.Animated) {
 		line := ui.ButtonBase().Key("tool-" + it.ID).Group().Style(s.Height(toolRow))
-		line.Children(func() { a.toolWords(cv, it.ID, it.Tool, open) })
+		line.Children(func() { a.toolWords(v, it.ID, it.Tool, open) })
 		a.toolMenu(line, cv, it, open)
 		line.OnClick(func() {
 			cv.toggle(it.ID)
@@ -44,7 +45,8 @@ func (a *App) toolLine(cv *conversation, it *timeline.Item) {
 // with no icon of its own shows a plug and its name. They follow the call as
 // it runs and ends, and the name and the target mark the matches of the find
 // field. Nothing of the line pulses, since only the live line of the Run does.
-func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open func() bool) {
+func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open func() bool) {
+	cv := v.cv
 	state := func() timeline.ToolState {
 		cv.state()
 		return t.State
@@ -61,7 +63,7 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
 		a.toolMark(glyph, verb, strong)
 		if !known {
-			ui.Spans(func() []ui.Span { return a.foundSpans(cv, id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+			ui.Spans(func() []ui.Span { return a.foundSpans(v.spot.Get(), id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
 		}
 		recap := func() string {
 			cv.state()
@@ -77,7 +79,7 @@ func (a *App) toolWords(cv *conversation, id string, t *timeline.ToolCall, open 
 		ui.Show(func() bool {
 			cv.state()
 			return t.Summary != "" && (recap() == "" || a.detail() == detailDefault)
-		}, func() { a.toolTarget(cv, id, t, soft) })
+		}, func() { a.toolTarget(v, id, t, soft) })
 		meta := s.Of(s.FontSize(sizeCaption), soft, s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		ui.Show(func() bool { return state() == timeline.ToolRunning && !t.Started.IsZero() }, func() {
 			ui.Text(a.now.ticking(func() time.Time { return t.Started })).Style(meta)

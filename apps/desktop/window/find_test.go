@@ -95,7 +95,7 @@ func TestFindRevisitsOneMatch(t *testing.T) {
 	if !k.seen("One needle") {
 		t.Fatal("the match in an earlier exchange is out of view")
 	}
-	k.app.convs.byID["s1"].list.ScrollBy(540)
+	k.app.convs.byID["s1"].view.list.ScrollBy(540)
 	k.rest()
 	if k.seen("One needle") {
 		t.Fatal("the reader could not scroll away")
@@ -177,7 +177,7 @@ func TestFindMarksTheWords(t *testing.T) {
 			t.Errorf("match %d marks its whole row %q", at, row)
 		}
 		now := 0
-		for _, r := range foundRuns(findSpotOf(hits, at, "chat.go"), h.item, "", texts[h.item]) {
+		for _, r := range foundRuns(findSpotOf(hits, at, findSpot{query: "chat.go"}), h.item, "", texts[h.item]) {
 			if r.now {
 				now++
 			}
@@ -200,11 +200,11 @@ func TestFindSpot(t *testing.T) {
 	}
 	hits := []findHit{{item: "a"}, {item: "b"}, {item: "b"}, {item: "c"}}
 	for at, want := range []findSpot{{query: "x", item: "a"}, {query: "x", item: "b"}, {query: "x", item: "b", nth: 1}, {query: "x", item: "c"}, {query: "x", item: "a"}} {
-		if got := findSpotOf(hits, at, "x"); got != want {
+		if got := findSpotOf(hits, at, findSpot{query: "x"}); got != want {
 			t.Errorf("at %d the spot is %+v, want %+v", at, got, want)
 		}
 	}
-	if findSpotOf(nil, 0, "x") != (findSpot{}) {
+	if findSpotOf(nil, 0, findSpot{query: "x"}) != (findSpot{}) {
 		t.Error("no match has a spot")
 	}
 }

@@ -19,11 +19,12 @@ var fileTools = []string{contract.ToolRead, contract.ToolWrite, contract.ToolEdi
 // target is one file is a link of its own inside the line: MyGo gives a
 // click to the innermost button alone, so a click on the path opens the file
 // and leaves the fold, and a click on the rest of the line folds it.
-func (a *App) toolTarget(cv *conversation, id string, t *timeline.ToolCall, soft s.Attr) {
+func (a *App) toolTarget(v *streamView, id string, t *timeline.ToolCall, soft s.Attr) {
+	cv := v.cv
 	target := func() ui.Element {
 		return ui.Spans(func() []ui.Span {
 			cv.state()
-			return a.foundSpans(cv, id, toolLead(t), t.Summary)
+			return a.foundSpans(v.spot.Get(), id, toolLead(t), t.Summary)
 		}).Style(s.Font("monospace"), s.FontSize(sizeCode), soft, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 	}
 	if !slices.Contains(fileTools, t.ToolID) {

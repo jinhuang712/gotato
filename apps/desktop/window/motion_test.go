@@ -147,7 +147,7 @@ func TestWorkFoldingAwayHoldsTheReadersPlace(t *testing.T) {
 	r.tt.Advance(ended)
 	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	r.tt.Advance(ended)
-	if r.app.convs.byID["s1"].list.AtEnd() {
+	if r.app.convs.byID["s1"].view.list.AtEnd() {
 		t.Fatal("the view did not scroll up")
 	}
 	top := place(t, r.tt, "Split chat.go so the window only draws. Keep the tests green.")
@@ -185,13 +185,13 @@ func TestAMessageKeepsItsPlaceAsACardGrowsOverTheComposer(t *testing.T) {
 		return ok
 	})
 	settle(r.tt)
-	p := r.app.convs.byID["s1"].stands
-	if y, ok := p.under(p.top.Peek()); !ok || y != 0 {
+	v := r.app.convs.byID["s1"].view
+	if y, ok := v.under(v.cv.place.top.Peek()); !ok || y != 0 {
 		t.Fatalf("the message is %v under the top of the view, want 0", y)
 	}
 	stays := func(when string) {
 		t.Helper()
-		if y, _ := p.under(p.top.Peek()); y < -1 || y > 1 {
+		if y, _ := v.under(v.cv.place.top.Peek()); y < -1 || y > 1 {
 			t.Fatalf("%s: the message is %.1f under the top of the view as the card grows, want 0", when, y)
 		}
 	}

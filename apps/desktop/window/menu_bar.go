@@ -173,7 +173,7 @@ func (a *App) collapseToolCalls() {
 // viewport. A tool call always belongs to a row of work.
 func (cv *conversation) eachTool(visit func(id, work string)) {
 	cv.holdPlace()
-	for _, row := range cv.stands.index.rows {
+	for _, row := range ui.Untrack(cv.rows) {
 		for _, it := range row.work {
 			if it.Kind == timeline.ItemTool {
 				visit(it.ID, row.key())

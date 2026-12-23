@@ -28,21 +28,22 @@ type replyLook struct {
 // shows, so it is made anew when its look changes: the text size or the
 // wrapping of code the person chose, or the widest its tables' columns may
 // grow, as the toolkit lays a table out again only as a new view.
-func (a *App) reply(cv *conversation, it *timeline.Item) {
+func (a *App) reply(v *streamView, it *timeline.Item) {
+	cv := v.cv
 	col := ui.Column().Style(s.Gap(gapLoose)).Selectable()
 	a.replyMenu(col, cv, it)
 	cutOff := func() bool {
 		cv.state()
 		return it.CutOff
 	}
-	fitted := *cv.theme
+	fitted := *v.theme
 	fitted.FontSize = ui.Untrack(a.prefs.bodySize)
 	widest := a.fitTables(col, it.Text, &fitted)
 	col.Children(func() {
 		ui.DynamicOn(func() replyLook {
 			return replyLook{size: a.prefs.bodySize(), wrap: a.prefs.Get().WrapCode, widest: widest()}
 		}, func(look replyLook) {
-			theme := *cv.theme
+			theme := *v.theme
 			theme.FontSize, theme.TableMaxColumn = look.size, look.widest
 			opts := markdown.Options{Theme: &theme, Reveal: &shownAsItComes, ShareSelection: true, WrapCode: look.wrap}
 			md := markdown.Stream(func() string {
@@ -53,9 +54,9 @@ func (a *App) reply(cv *conversation, it *timeline.Item) {
 				return !it.Streaming
 			}, &opts)
 			md.HighlightText(&ui.TextHighlight{
-				Terms: func() []string { return cv.spot.Get().needles() },
+				Terms: func() []string { return v.spot.Get().needles() },
 				Current: func() int {
-					if spot := cv.spot.Get(); spot.item == it.ID && cv.found.Get().move == a.find.moves.Get() {
+					if spot := v.spot.Get(); spot.item == it.ID && v.found.Get().move == a.find.moves.Get() {
 						return spot.nth
 					}
 					return -1

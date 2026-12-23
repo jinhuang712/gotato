@@ -76,12 +76,12 @@ func TestMenuBarJump(t *testing.T) {
 	k.until("history", cv.read.Peek)
 	k.asks("Explain the changes")
 	k.says("The answer", 40)
-	if cv.list.AtEnd() || bar["Expand All Tool Calls"].IsEnabled() {
+	if cv.view.list.AtEnd() || bar["Expand All Tool Calls"].IsEnabled() {
 		t.Fatal("expected a long reply without tools")
 	}
 	r.pickBar(bar["Jump to Bottom"])
 	k.rest()
-	if !cv.list.AtEnd() {
+	if !cv.view.list.AtEnd() {
 		t.Fatal("jump did not reach the end")
 	}
 }

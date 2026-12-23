@@ -27,72 +27,77 @@ type glide struct {
 	near bool
 }
 
+// newGlide returns a stream that is not on its way.
+func newGlide() glide {
+	return glide{on: ui.NewSignal(false), way: ui.NewAnimated(0, ui.Animation{Duration: glideTime, Ease: ui.EaseOut})}
+}
+
 // glideTo takes the stream to a message, from the frame after the one that
 // lays out the rows that changed.
-func (p *standing) glideTo(key string) {
-	p.list.HoldPlace()
-	p.to, p.from, p.near = key, 0, false
-	p.on.Set(true)
-	p.setOff()
+func (v *streamView) glideTo(key string) {
+	v.list.HoldPlace()
+	v.to, v.from, v.near = key, 0, false
+	v.on.Set(true)
+	v.setOff()
 }
 
 // setOff starts the way over.
-func (p *standing) setOff() {
-	p.way.Jump(1)
-	p.way.Set(0)
+func (v *streamView) setOff() {
+	v.way.Jump(1)
+	v.way.Set(0)
 }
 
 // moveOn scrolls the stream to where it is on its way, with left of it to go.
 // It ends at the message, or where the person scrolls.
-func (p *standing) moveOn(left float32) {
+func (v *streamView) moveOn(left float32) {
 	// A whole way left is no frame yet.
-	if !p.on.Peek() || left == 1 {
+	if !v.on.Peek() || left == 1 {
 		return
 	}
 	// Work that arrives meanwhile does not take the list back to its end.
-	p.list.HoldPlace()
-	y, made := p.under(p.to)
+	v.list.HoldPlace()
+	y, made := v.under(v.to)
 	switch {
-	case p.from == 0:
-		p.leave(y, made)
-	case !made || math.Abs(float64(y-p.at)) > 1:
-		p.on.Set(false)
+	case v.from == 0:
+		v.leave(y, made)
+	case !made || math.Abs(float64(y-v.at)) > 1:
+		v.on.Set(false)
 	default:
-		p.at = p.from * left
-		p.show(p.at)
-		p.on.Set(left > 0)
+		v.at = v.from * left
+		v.show(v.at)
+		v.on.Set(left > 0)
 	}
 }
 
 // leave sets the stream off to a message that is y away. One that is farther
 // than the view is tall is brought near first, and glides the rest.
-func (p *standing) leave(y float32, made bool) {
-	switch in, ok := p.index.of(p.to); {
-	case made && (p.near || math.Abs(float64(y)) <= float64(p.tall())):
-		p.from, p.at = y, y
-		p.on.Set(y != 0)
-	case ok && !p.near:
-		p.near = true
-		away := p.tall() / 2
-		if first, _ := p.list.Visible(); in <= first {
+func (v *streamView) leave(y float32, made bool) {
+	switch in, ok := v.index.Peek().of(v.to); {
+	case made && (v.near || math.Abs(float64(y)) <= float64(v.tall())):
+		v.from, v.at = y, y
+		v.on.Set(y != 0)
+	case ok && !v.near:
+		v.near = true
+		away := v.tall() / 2
+		if first, _ := v.list.Visible(); in <= first {
 			away = -away
 		}
-		p.show(away)
+		v.show(away)
 	default:
-		p.toTop(p.to)
-		p.on.Set(false)
+		v.jumpTo(v.to)
+		v.on.Set(false)
 	}
-	if p.on.Peek() {
-		p.setOff()
+	if v.on.Peek() {
+		v.setOff()
 	}
 }
 
 // show scrolls the stream so that the message is y under the top of the view.
-func (p *standing) show(y float32) {
-	if in, ok := p.index.of(p.to); ok {
-		p.list.Reveal(in, -y, p.tall())
+func (v *streamView) show(y float32) {
+	if in, ok := v.index.Peek().of(v.to); ok {
+		v.list.Reveal(in, -y, v.tall())
 	}
 }
 
 // tall is how tall the view is, without the room at its edges.
-func (p *standing) tall() float32 { return p.list.LayoutBounds().H - 2*streamPad }
+func (v *streamView) tall() float32 { return v.list.LayoutBounds().H - 2*streamPad }

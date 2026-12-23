@@ -51,10 +51,9 @@ func ticksFor(n int, room float32) int {
 // outline is the messages of the person in one conversation, as the view
 // beside it shows them.
 type outline struct {
-	cv    *conversation
-	index *ui.Memo[streamIndex]
-	// size is the size of the stream, and window that of the window.
-	size, window ui.Reader[ui.Size]
+	view *streamView
+	// window is the size of the window.
+	window ui.Reader[ui.Size]
 	// asked is the exchanges the messages start, and here the message in
 	// view.
 	asked *ui.Memo[[]int]
@@ -65,14 +64,13 @@ type outline struct {
 	lit  *ui.Signal[int]
 }
 
-// outlineOf returns the outline of a conversation in a stream of size, with its
-// list closed.
-func outlineOf(cv *conversation, index *ui.Memo[streamIndex], size ui.Reader[ui.Size]) *outline {
-	o := &outline{cv: cv, index: index, size: size, window: ui.Current().Size(), open: ui.NewSignal(false), lit: ui.NewSignal(-1)}
-	o.asked = ui.NewMemoFunc(func() []int { return index.Get().asked() }, slices.Equal)
+// outlineOf returns the outline of a stream, with its list closed.
+func outlineOf(v *streamView) *outline {
+	o := &outline{view: v, window: ui.Current().Size(), open: ui.NewSignal(false), lit: ui.NewSignal(-1)}
+	o.asked = ui.NewMemoFunc(func() []int { return v.index.Get().asked() }, slices.Equal)
 	o.here = ui.NewMemo(func() int {
-		cv.place.Y()
-		cv.place.MaxY()
+		v.cv.place.scroll.Y()
+		v.cv.place.scroll.MaxY()
 		at, _ := o.at()
 		return at
 	})
@@ -85,13 +83,13 @@ func outlineOf(cv *conversation, index *ui.Memo[streamIndex], size ui.Reader[ui.
 func (o *outline) top() float32 {
 	tall := float32(o.ticks())*tickPitch + outlineGap + 2*stepHeight
 	room := o.window.Get().Height - headerHeight - dockRest
-	return min((room-tall)/2, o.size.Get().Height-outlineInset-tall)
+	return min((room-tall)/2, o.view.list.Size().Get().Height-outlineInset-tall)
 }
 
 // ticks is how many lines the outline draws: none where the margin beside
 // the column has no room for them to stand clear of the text.
 func (o *outline) ticks() int {
-	size := o.size.Get()
+	size := o.view.list.Size().Get()
 	if (size.Width-columnWidth)/2 < outlineLeft+controlHeight+outlineInset {
 		return 0
 	}
@@ -108,9 +106,9 @@ func (o *outline) first() int {
 // at is the message the top of the view is in, or on its way to, and whether
 // the message itself stands there rather than what answers it.
 func (o *outline) at() (message int, stands bool) {
-	in, stands := ui.Untrack(o.cv.stands.reached), true
+	in, stands := ui.Untrack(o.view.headedFor), true
 	if in < 0 {
-		in, stands = o.cv.stands.inView()
+		in, stands = o.view.inView()
 	}
 	message, _ = slices.BinarySearch(o.asked.Get(), in+1)
 	return max(message-1, 0), stands
@@ -130,7 +128,7 @@ func (o *outline) step(by int) (message int, ok bool) {
 func (o *outline) goTo(message int) {
 	o.open.Set(false)
 	if asked := o.asked.Peek(); message >= 0 && message < len(asked) {
-		o.cv.stands.goTo(asked[message])
+		o.view.goTo(asked[message])
 	}
 }
 

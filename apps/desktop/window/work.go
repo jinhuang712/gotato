@@ -26,14 +26,14 @@ const (
 // lines; a thought alone shows as its own line. The lines fold away as the
 // work ends, rather than vanish. The rules the reply was given stand at the
 // other end of that line. A hairline parts the work from the reply under it.
-func (a *App) work(cv *conversation, key string, row func() streamRow) {
+func (a *App) work(v *streamView, key string, row func() streamRow) {
 	ui.Show(func() bool { return row().folds() }, func() {
-		a.workFold(cv, key, row)
+		a.workFold(v, key, row)
 	}, func() {
 		if ui.Untrack(row).over != "" {
 			a.besideRules(row, func() {})
 		} else if lines := ui.Untrack(row).work; len(lines) > 0 {
-			a.thought(cv, lines[0], row)
+			a.thought(v.cv, lines[0], row)
 		}
 	})
 	ui.Show(func() bool { return row().parted }, func() {
@@ -43,7 +43,8 @@ func (a *App) work(cv *conversation, key string, row func() streamRow) {
 
 // workFold builds a run of work as a fold: open while it goes, and as the
 // person left it once it is over.
-func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
+func (a *App) workFold(v *streamView, key string, row func() streamRow) {
+	cv := v.cv
 	live := func() bool { return row().live }
 	// At the brief level live work stands as one line that rolls to the
 	// newest call, until the person unfolds it.
@@ -53,11 +54,11 @@ func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
 		ui.Show(live, func() { a.workingLine(cv, key, shown) }, func() {
 			a.besideRules(row, func() { a.workedLine(cv, key, row, shown) })
 		})
-		a.briefLine(cv, key, row)
+		a.briefLine(v, key, row)
 	}, func() {
 		ui.Column().Style(style.Gap(workGap)).Children(func() {
 			ui.For(func() []*timeline.Item { return row().work }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
-				a.workItem(cv, it)
+				a.workItem(v, it)
 			})
 		})
 	})
@@ -65,12 +66,12 @@ func (a *App) workFold(cv *conversation, key string, row func() streamRow) {
 
 // workItem builds one line of work. What the model said on the way stands
 // among the lines with no bar of its own.
-func (a *App) workItem(cv *conversation, it *timeline.Item) {
+func (a *App) workItem(v *streamView, it *timeline.Item) {
 	if !isText(it) {
-		a.item(cv, it)
+		a.item(v, it)
 		return
 	}
-	ui.Column().Style(style.Padding(gapTight, 0)).Children(func() { a.reply(cv, it) })
+	ui.Column().Style(style.Padding(gapTight, 0)).Children(func() { a.reply(v, it) })
 }
 
 // workedLine builds the one line that work which is over folds to, with a

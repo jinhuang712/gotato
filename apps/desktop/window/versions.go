@@ -47,22 +47,24 @@ func (cv *conversation) versionBy(it *timeline.Item, by int) *timeline.Item {
 
 // versions builds the arrows between the messages that were sent in one
 // another's place, which show only where there are several.
-func (a *App) versions(cv *conversation, it *timeline.Item) {
+func (a *App) versions(v *streamView, it *timeline.Item) {
+	cv := v.cv
 	ui.Show(func() bool { return len(cv.state().Versions(it)) > 1 }, func() {
 		ui.Row().Style(s.Height(barHeight), s.Margin(barGap, 0, 0, 0)).Children(func() {
-			a.versionArrow(cv, it, -1, "Previous version", iconLeft)
+			a.versionArrow(v, it, -1, "Previous version", iconLeft)
 			ui.Text(func() string {
 				all := cv.state().Versions(it)
 				return fmt.Sprintf("%d / %d", slices.Index(all, it)+1, len(all))
 			}).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
-			a.versionArrow(cv, it, 1, "Next version", iconRight)
+			a.versionArrow(v, it, 1, "Next version", iconRight)
 		})
 	})
 }
 
 // versionArrow builds the arrow to the version by places away, which is off
 // where there is none, and while a Run goes.
-func (a *App) versionArrow(cv *conversation, it *timeline.Item, by int, label string, svg *ui.SVG) {
+func (a *App) versionArrow(v *streamView, it *timeline.Item, by int, label string, svg *ui.SVG) {
+	cv := v.cv
 	none := func() bool { return cv.versionBy(it, by) == nil }
 	arrow := a.iconButtonOf(label+it.ID, svg, label, barHeight, arrowIcon).Style(s.Width(arrowWidth), s.Radius(radiusControl-2), s.When(none, s.TextColor(a.look.muted)))
 	arrow.Disabled(func() bool { return none() || a.convs.running() })
@@ -74,33 +76,28 @@ func (a *App) versionArrow(cv *conversation, it *timeline.Item, by int, label st
 	})
 	arrow.OnClick(func() {
 		if to := cv.versionBy(it, by); to != nil {
-			a.showVersion(cv, it, to)
+			a.showVersion(v, it, to)
 		}
 	})
 }
 
 // showVersion shows the conversation as it last stood with the message to in
 // place of from, which stays where from is in the view.
-func (a *App) showVersion(cv *conversation, from, to *timeline.Item) {
+func (a *App) showVersion(v *streamView, from, to *timeline.Item) {
 	a.draft.stayHere()
-	if !ui.Untrack(cv.elsewhere) {
-		cv.stands.leaves()
+	if !ui.Untrack(v.cv.elsewhere) {
+		v.keepBefore()
 	}
-	cv.stands.keeps(from.ID, to.ID)
-	cv.version.Set(to.Message)
+	v.stayAt(from.ID, to.ID)
+	v.cv.version.Set(to.Message)
 	// The button that was pressed went with its message.
 	a.draft.focus()
 }
 
-// toCurrent shows the open conversation as it stands, where the person left
-// it.
-func (a *App) toCurrent() {
-	cv := a.convs.current()
-	if cv == nil {
-		return
-	}
+// toCurrent shows the conversation as it stands, where the person left it.
+func (a *App) toCurrent(v *streamView) {
 	a.draft.stayHere()
-	cv.stands.returns()
-	cv.version.Set("")
+	v.stay = v.cv.place.before
+	v.cv.version.Set("")
 	a.draft.focus()
 }

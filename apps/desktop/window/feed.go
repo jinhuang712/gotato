@@ -220,7 +220,7 @@ func (c *conversations) listedRunning(id string) bool {
 // release ends the follow of a conversation and drops its history.
 func (cv *conversation) release() {
 	cv.stop()
-	cv.feed, cv.list, cv.theme, cv.stands.list = nil, nil, nil, nil
+	cv.feed = nil
 	cv.live.Set(cv.freshTimeline())
 }
 

@@ -153,10 +153,10 @@ func TestALongConversationGlidesAtOnce(t *testing.T) {
 	}
 	k.rest()
 	k.wantTop("one up", "Question 89")
-	k.app.convs.byID["s1"].stands.goTo(0)
+	k.app.convs.byID["s1"].view.goTo(0)
 	k.rest()
 	k.wantTop("the first", "Question 1")
-	k.app.convs.byID["s1"].stands.goTo(60)
+	k.app.convs.byID["s1"].view.goTo(60)
 	k.rest()
 	k.wantTop("one far below", "Question 61")
 	// The list opens around the line under the pointer.
@@ -182,10 +182,10 @@ func TestTheOutlineStaysAsTheComposerGrows(t *testing.T) {
 	k := newOutline(t, 6)
 	k.tt.Resize(snapWidth, snapHeight)
 	k.rest()
-	before, list := place(t, k.tt, "Messages"), k.app.convs.byID["s1"].list.LayoutBounds().H
+	before, list := place(t, k.tt, "Messages"), k.app.convs.byID["s1"].view.list.LayoutBounds().H
 	k.app.draft.Set("one\ntwo\nthree\nfour\nfive")
 	k.rest()
-	if h := k.app.convs.byID["s1"].list.LayoutBounds().H; h >= list {
+	if h := k.app.convs.byID["s1"].view.list.LayoutBounds().H; h >= list {
 		t.Fatalf("the conversation is %v high, as before", h)
 	}
 	if y := place(t, k.tt, "Messages"); y != before {

@@ -16,7 +16,7 @@ var rollMotion = ui.Animation{Duration: foldTime, Ease: ui.EaseOut}
 // briefLine builds the one line of live work at the brief level, under the
 // line that says the Run goes on, unless the person unfolded the work. As the
 // Run ends it folds away, rather than vanish.
-func (a *App) briefLine(cv *conversation, key string, row func() streamRow) {
+func (a *App) briefLine(v *streamView, key string, row func() streamRow) {
 	stays := ui.AnimateTo(func() float32 {
 		if row().live {
 			return 1
@@ -24,7 +24,7 @@ func (a *App) briefLine(cv *conversation, key string, row func() streamRow) {
 		return 0
 	}, foldMotion)
 	shows := func() bool {
-		return a.detail() == detailBrief && !cv.open.Has(key) && stays.Get() > 0 && newestRecapped(row().work) != ""
+		return a.detail() == detailBrief && !v.cv.open.Has(key) && stays.Get() > 0 && newestRecapped(row().work) != ""
 	}
 	ui.Show(shows, func() {
 		ui.Column().Style(style.Overflow(style.ClipY), style.Dynamic(func() style.Attr {
@@ -32,7 +32,7 @@ func (a *App) briefLine(cv *conversation, key string, row func() streamRow) {
 				return style.Of(style.Height(toolRow * at))
 			}
 			return style.Attr{}
-		})).Children(func() { a.rollLine(cv, row) })
+		})).Children(func() { a.rollLine(v, row) })
 	})
 }
 
@@ -40,7 +40,7 @@ func (a *App) briefLine(cv *conversation, key string, row func() streamRow) {
 // newest call that carries a tool call recap, which rolls up over the one
 // before as it comes. With the system's Reduce Motion on it takes its place
 // at once.
-func (a *App) rollLine(cv *conversation, row func() streamRow) {
+func (a *App) rollLine(v *streamView, row func() streamRow) {
 	newest := func() string { return newestRecapped(row().work) }
 	r := newRoll(ui.Untrack(newest))
 	reduce := ui.Current().Preferences
@@ -57,7 +57,7 @@ func (a *App) rollLine(cv *conversation, row func() streamRow) {
 	ui.ZStack().Key("roll").Style(style.Height(toolRow), style.Width(style.Fill), style.Justify(style.Start), style.Overflow(style.ClipY)).Children(func() {
 		ui.For(func() []*timeline.Item { return r.lines(row().work) }, func(it *timeline.Item) string { return it.ID }, func(it *timeline.Item) {
 			ui.Row().Style(style.Height(toolRow), style.Width(style.Fill), style.Dynamic(func() style.Attr { return r.offset(it.ID) })).Children(func() {
-				a.toolWords(cv, it.ID, it.Tool, func() bool { return false })
+				a.toolWords(v, it.ID, it.Tool, func() bool { return false })
 			})
 		})
 	})

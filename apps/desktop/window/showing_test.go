@@ -62,7 +62,7 @@ func TestTheMessageAtTheTopIsThereOnTheWayBack(t *testing.T) {
 	if cv := k.app.convs.byID["s1"]; cv.feed != nil {
 		t.Fatal("the conversation was not let go")
 	}
-	if k.opens("s1").stands.on.Peek() {
+	if k.opens("s1").view.on.Peek() {
 		t.Error("the stream glides to a message that was there before")
 	}
 	k.rest()
@@ -80,7 +80,7 @@ func TestARunIsWhereItWasLeftOnTheWayBack(t *testing.T) {
 	k.wantTop("before leaving", "Second question")
 	k.opens("s2")
 	k.rest()
-	if k.opens("s1").stands.on.Peek() {
+	if k.opens("s1").view.on.Peek() {
 		t.Error("the stream glides to a message that was there before")
 	}
 	k.rest()

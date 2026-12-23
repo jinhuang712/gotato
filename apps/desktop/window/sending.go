@@ -53,7 +53,7 @@ func (a *App) submit(backend Backend, kind, text string) {
 	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
 	if back := a.draft.back.Peek(); cv != nil && back.key != "" {
 		a.draft.stayHere()
-		cv.stands.sending = true
+		cv.place.sending = true
 		cv.inOrder(func() { a.promptBack(backend, cv, prompt, back) })
 		return
 	}
@@ -66,7 +66,7 @@ func (a *App) submit(backend Backend, kind, text string) {
 		go a.begin(backend, a.workspace.Peek(), prompt, a.started.Peek())
 		return
 	}
-	cv.stands.sending = true
+	cv.place.sending = true
 	prompt.After = string(ui.Untrack(cv.shown).Last)
 	cv.inOrder(func() { a.prompt(backend, cv, kind, prompt) })
 }
@@ -182,7 +182,7 @@ func notSent(err error) string {
 // "" when the line over the composer already says what to do.
 func (a *App) refused(cv *conversation, text string, err error) string {
 	delete(a.handing.sent, strings.TrimSpace(text))
-	cv.stands.sending = false
+	cv.place.sending = false
 	if a.models.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 		return ""
 	}

@@ -14,8 +14,8 @@ import (
 // compaction builds the rule of a compaction. A click unfolds the Recap the
 // model wrote of what was closed, when there is one; what the model is sent
 // in full stays in the Context view.
-func (a *App) compaction(cv *conversation, it *timeline.Item) {
-	text := compactionText(it.Compaction)
+func (a *App) compaction(v *streamView, it *timeline.Item) {
+	cv, text := v.cv, compactionText(it.Compaction)
 	if it.Text == "" {
 		a.compactionMenu(a.ruleWith(iconCompaction, text), cv, it)
 		return
@@ -26,15 +26,15 @@ func (a *App) compaction(cv *conversation, it *timeline.Item) {
 			a.ruleWith(iconCompaction, text).Style(s.When(open, s.TextColor(a.look.text2)), s.GroupHover(s.TextColor(a.look.text2)))
 		}).OnClick(func() { cv.toggle(it.ID) })
 		a.compactionMenu(line, cv, it)
-	}, func() { a.recapBlock(cv, it.Text) })
+	}, func() { a.recapBlock(v, it.Text) })
 }
 
 // recapBlock builds the Recap the model wrote of what a compaction closed, as
 // a quiet note in a filled block: its text in the secondary color at the size
 // of the window's words, and its headings no larger, so that it does not read
 // as a reply.
-func (a *App) recapBlock(cv *conversation, recap string) {
-	theme := *cv.theme
+func (a *App) recapBlock(v *streamView, recap string) {
+	theme := *v.theme
 	theme.FontSize, theme.Text = sizeUI, a.look.text2
 	for i := range theme.Headings {
 		theme.Headings[i] = markdown.HeadingStyle{Size: 1, Weight: s.Weight(weightMedium), Color: a.look.text, Top: recapHeadTop, Bottom: recapHeadBottom}

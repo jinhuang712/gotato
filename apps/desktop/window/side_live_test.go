@@ -100,7 +100,7 @@ func TestARunningConversationIsFollowedUnopened(t *testing.T) {
 		t.Errorf("the conversation does not show as it opens: %q", r.tt.Texts())
 	}
 	settle(r.tt)
-	if !cv.list.AtEnd() || cv.version.Peek() != "" {
+	if !cv.view.list.AtEnd() || cv.version.Peek() != "" {
 		t.Error("the conversation did not open at its end")
 	}
 	if len(r.daemon.held) != 0 {

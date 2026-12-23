@@ -66,23 +66,13 @@ func (v *tasksView) output(key logKey, place *outputPlace) outputList {
 func keepOutput(list *ui.ListElement[outputRow, int], place *outputPlace, log *ui.Signal[logShown]) *ui.ScrollState {
 	at := ui.NewScrollState()
 	if !place.atEnd {
-		// [IMPORTANT] a list that follows its end shows its end in its first layout, over the place it is given, unless it is held.
-		list.HoldPlace()
 		// Lines that were dropped since took their height with them.
 		gone := firstRow(log.Peek().rows) - place.first
 		at.ScrollTo(place.x, max(0, place.y-float32(gone)*outputPitch))
 	}
-	list.TrackScroll(at)
+	keepPlace(list, at, &place.atEnd)
 	ui.Watch(func() ui.Point { return ui.Point{X: at.X(), Y: at.Y()} }, func(now, _ ui.Point) {
 		place.x, place.y, place.first = now.X, now.Y, firstRow(log.Peek().rows)
-	})
-	seen := false
-	ui.Watch(list.AtEnd, func(end, _ bool) {
-		// [IMPORTANT] a list says it is not at its end before its first layout, which must not count as the place the person left.
-		if end || seen {
-			place.atEnd = end
-		}
-		seen = seen || end
 	})
 	return at
 }

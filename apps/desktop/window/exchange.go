@@ -5,20 +5,10 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// streamView is what the rows of one conversation's stream share: where each
-// row is, the row the find field marks, and the first row the next message
-// leaves behind.
-type streamView struct {
-	cv    *conversation
-	index *ui.Memo[streamIndex]
-	mark  *ui.Memo[string]
-	left  *ui.Memo[int]
-}
-
-// over is the room over the row at, within its exchange: none over its first
+// gapOver is the room over the row at, within its exchange: none over its first
 // row, so that every message stands at the same place at the top of the view,
 // and none under a row whose bar parts the two.
-func (v streamView) over(at int) float32 {
+func (v *streamView) gapOver(at int) float32 {
 	ix := v.index.Get()
 	if at <= 0 || at >= len(ix.rows) || ix.exchanges[ix.in[at]].from == at || ix.rows[at-1].hasBar() {
 		return 0
@@ -26,8 +16,8 @@ func (v streamView) over(at int) float32 {
 	return streamGap
 }
 
-// under is the room under the exchange of a key, which parts it from the next.
-func (v streamView) under(key string) float32 {
+// gapUnder is the room under the exchange of a key, which parts it from the next.
+func (v *streamView) gapUnder(key string) float32 {
 	ix := v.index.Get()
 	i, ok := ix.of(key)
 	if !ok || i == len(ix.exchanges)-1 || ix.rows[ix.exchanges[i].to-1].hasBar() {
@@ -36,26 +26,26 @@ func (v streamView) under(key string) float32 {
 	return streamGap
 }
 
+// madeExchange is what an exchange that is made is drawn in: the whole of it, and
+// its rows, as high as they are whatever room the exchange has.
+type madeExchange struct{ whole, rows ui.Element }
+
 // exchange builds one message of the person with all that answers it. The
-// one that stands at the top of the view is at least as tall as the view.
-func (a *App) exchange(v streamView, key string, tall func() float32) {
-	col := ui.Column().Style(s.Width(s.Fill), s.Dynamic(func() s.Attr { return s.Of(s.MinHeight(tall()), s.Padding(0, 0, v.under(key), 0)) }))
-	v.cv.stands.made[key] = col
-	var rows ui.Element
-	ui.OnCleanup(func() {
-		if v.cv.stands.made[key] == col {
-			delete(v.cv.stands.made, key)
-		}
-		if v.cv.stands.holds[key] == rows {
-			delete(v.cv.stands.holds, key)
-		}
-	})
-	col.Children(func() {
-		rows = ui.Column().Style(s.Width(s.Fill)).Children(func() {
+// one that has the room is at least as tall as the view.
+func (a *App) exchange(v *streamView, key string) {
+	var made madeExchange
+	made.whole = ui.Column().Style(s.Width(s.Fill), s.Dynamic(func() s.Attr { return s.Of(s.MinHeight(v.room(key)), s.Padding(0, 0, v.gapUnder(key), 0)) }))
+	made.whole.Children(func() {
+		made.rows = ui.Column().Style(s.Width(s.Fill)).Children(func() {
 			ui.For(func() []string { return v.index.Get().exchange(key) }, func(row string) string { return row }, func(row string) { a.streamRow(v, row) })
 		})
 	})
-	v.cv.stands.holds[key] = rows
+	v.made[key] = made
+	ui.OnCleanup(func() {
+		if v.made[key] == made {
+			delete(v.made, key)
+		}
+	})
 }
 
 // streamRow builds one row of the stream in the reading column: an item, or
@@ -63,10 +53,10 @@ func (a *App) exchange(v streamView, key string, tall func() float32) {
 // row of the current match of the find field is marked and brought into view,
 // and the rows the next message leaves behind are faint. A row stays made
 // while its key stays: what it shows changes in its bindings.
-func (a *App) streamRow(v streamView, key string) {
+func (a *App) streamRow(v *streamView, key string) {
 	kept := &keptRow{index: v.index, key: key}
 	first := ui.Untrack(kept.row)
-	over := ui.NewMemo(func() float32 { return v.over(kept.at()) })
+	over := ui.NewMemo(func() float32 { return v.gapOver(kept.at()) })
 	outer := ui.Row().Style(s.Justify(s.Center), s.Dynamic(func() s.Attr { return s.Padding(over.Get(), dockPad, 0, dockPad) }))
 	if key != workingKey {
 		outer.Style(foldsAway)
@@ -78,18 +68,18 @@ func (a *App) streamRow(v streamView, key string) {
 		v.bringFound(col, key)
 		col.Children(func() {
 			if first.item != nil {
-				a.item(v.cv, first.item)
+				a.item(v, first.item)
 				return
 			}
-			a.work(v.cv, key, kept.row)
+			a.work(v, key, kept.row)
 		})
 	})
 }
 
 // bringFound brings the row of a key into view as the find field goes to it.
-func (v streamView) bringFound(row ui.Element, key string) {
+func (v *streamView) bringFound(row ui.Element, key string) {
 	ui.Watch(func() int {
-		if found := v.cv.found.Get(); found.key == key {
+		if found := v.found.Get(); found.key == key {
 			return found.move
 		}
 		return 0

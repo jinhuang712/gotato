@@ -38,12 +38,13 @@ func (r streamRow) hasBar() bool {
 // from there on when that is another place, with its bar: its time, Copy, and
 // for a message that started a Run, Edit, Rewind and Fork. The arrows between
 // its versions stand beside the bar.
-func (a *App) userMessage(cv *conversation, it *timeline.Item) {
+func (a *App) userMessage(v *streamView, it *timeline.Item) {
+	cv := v.cv
 	a.movedLine(cv, it)
 	ui.Row().Children(func() {
 		ui.Spacer()
 		ui.Column().Group().Style(s.Align(s.End), s.MinWidth(0)).Children(func() {
-			a.userBubble(cv, it)
+			a.userBubble(v, it)
 			ui.Row().Children(func() {
 				ui.Row().Key("bar-" + it.ID).Style(barLook).Children(func() {
 					a.barTime(cv, it)
@@ -54,7 +55,7 @@ func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 						a.barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
 					}
 				})
-				a.versions(cv, it)
+				a.versions(v, it)
 			})
 		})
 	})
@@ -62,16 +63,16 @@ func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 
 // replyMessage builds the model's reply with its bar, which holds its time
 // and Copy once the reply is whole.
-func (a *App) replyMessage(cv *conversation, it *timeline.Item) {
+func (a *App) replyMessage(v *streamView, it *timeline.Item) {
 	ui.Column().Group().Children(func() {
-		a.reply(cv, it)
+		a.reply(v, it)
 		ui.Row().Key("bar-" + it.ID).Style(barLook).Children(func() {
 			ui.Show(func() bool {
-				cv.state()
+				v.cv.state()
 				return !it.Streaming
 			}, func() {
 				a.barCopy(it.ID, func() string { return plainText(it.Text) })
-				a.barTime(cv, it)
+				a.barTime(v.cv, it)
 			})
 		})
 	})

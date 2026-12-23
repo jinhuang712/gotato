@@ -110,13 +110,8 @@ func foundRuns(spot findSpot, id, before, text string) []foundRun {
 
 // foundSpans is text of the item id with each match of the find field
 // marked, the current one more strongly, as foundRuns cuts it. With
-// nothing to find, it is text alone. A binding that calls it follows the
-// field.
-func (k kit) foundSpans(cv *conversation, id, before, text string) []ui.Span {
-	spot := findSpot{}
-	if cv.spot != nil {
-		spot = cv.spot.Get()
-	}
+// nothing to find, it is text alone.
+func (k kit) foundSpans(spot findSpot, id, before, text string) []ui.Span {
 	runs := foundRuns(spot, id, before, text)
 	spans := make([]ui.Span, len(runs))
 	for i, r := range runs {

@@ -69,7 +69,7 @@ func (k *talk) asks(text string) {
 func (k *talk) arrives(text string) {
 	k.run++
 	cv := k.app.convs.byID["s1"]
-	cv.stands.sending = true
+	cv.place.sending = true
 	cv.live.Peek().Apply(core.RunStarted{Header: k.head()})
 	m := models.UserMessage(text)
 	m.ID = models.MessageID(text)
@@ -113,7 +113,7 @@ func (k *talk) goesOn() {
 // seen reports whether text is in view, and not only made beside it.
 func (k *talk) seen(text string) bool {
 	at, ok := k.tt.Find(text)
-	list := k.app.convs.byID["s1"].list.LayoutBounds()
+	list := k.app.convs.byID["s1"].view.list.LayoutBounds()
 	return ok && at.Y >= list.Y && at.Y+at.H <= list.Y+list.H
 }
 
@@ -171,10 +171,10 @@ func TestTheViewLeavesAReaderAlone(t *testing.T) {
 	k.wantTop("the next text", "A question")
 	k.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, scrollUp)
 	k.rest()
-	before := k.app.convs.byID["s1"].place.Y()
+	before := k.app.convs.byID["s1"].place.scroll.Y()
 	k.goesOn()
 	k.works(3)
-	if y := k.app.convs.byID["s1"].place.Y(); y != before || before == 0 {
+	if y := k.app.convs.byID["s1"].place.scroll.Y(); y != before || before == 0 {
 		t.Errorf("the view moved from %v to %v under a person who scrolled", before, y)
 	}
 }
@@ -244,7 +244,7 @@ func TestTheJumpShowsOnceSomethingIsOutOfView(t *testing.T) {
 		k.tt.Scroll(over, 0, -(barGap+barHeight)*3/4)
 		k.rest()
 		if got := k.shows("Jump to latest"); got != want {
-			t.Errorf("the jump shows: %t, want %t, with %v of the conversation below the view", got, want, k.app.convs.byID["s1"].place.MaxY()-k.app.convs.byID["s1"].place.Y())
+			t.Errorf("the jump shows: %t, want %t, with %v of the conversation below the view", got, want, k.app.convs.byID["s1"].place.scroll.MaxY()-k.app.convs.byID["s1"].place.scroll.Y())
 		}
 	}
 }

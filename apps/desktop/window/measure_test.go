@@ -233,18 +233,18 @@ func TestMeasureFramesWhileAConversationScrolls(t *testing.T) {
 	skipUnlessMeasuring(t)
 	history, _ := longEvents(t)
 	w := newLongWindow(history)
-	if w.cv.list == nil || !w.cv.list.AtEnd() {
+	if w.cv.view == nil || !w.cv.view.list.AtEnd() {
 		t.Fatal("the conversation does not open at its end")
 	}
 	x, y := float32(sidebarWidth+(snapWidth-sidebarWidth)/2), float32(snapHeight/2)
 	var s samples
 	for range measureScrollMax {
-		if first, _ := w.cv.list.Visible(); first == 0 {
+		if first, _ := w.cv.view.list.Visible(); first == 0 {
 			break
 		}
 		w.timed(&s, func() { w.tt.Scroll(ui.Point{X: x, Y: y}, 0, -measureScrollStep) })
 	}
-	if first, _ := w.cv.list.Visible(); first != 0 {
+	if first, _ := w.cv.view.list.Visible(); first != 0 {
 		t.Fatalf("after %d steps the first row in view is %d", len(s.calls), first)
 	}
 	how := fmt.Sprintf("%d messages; tt.Scroll by %d DIPs (a touchpad scroll, at once) from the end to the start, %d steps",

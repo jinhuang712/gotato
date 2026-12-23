@@ -34,14 +34,14 @@ func TestADraggedSelectionIsCopied(t *testing.T) {
 func TestAThousandMessagesOpenAtTheirEnd(t *testing.T) {
 	history, _ := longEvents(t)
 	w := newLongWindow(history)
-	first, last := w.cv.list.Visible()
-	if !w.cv.list.AtEnd() || last-first > rowsInView {
-		t.Fatalf("rows %d to %d show, at the end %v", first, last, w.cv.list.AtEnd())
+	first, last := w.cv.view.list.Visible()
+	if !w.cv.view.list.AtEnd() || last-first > rowsInView {
+		t.Fatalf("rows %d to %d show, at the end %v", first, last, w.cv.view.list.AtEnd())
 	}
 	if made := strings.Count(strings.Join(w.tt.Texts(), "\n"), "what changed in the window?"); made == 0 || made > rowsInView {
 		t.Errorf("%d of the person's messages are made, want only those in view", made)
 	}
-	w.cv.list.ScrollTo(0, style.Start)
+	w.cv.view.list.ScrollTo(0, style.Start)
 	w.tt.Advance(snapSettle)
 	if _, ok := w.tt.Find("Question 0: what changed in the window?"); !ok {
 		t.Errorf("the first message does not show: %q", w.tt.Texts())

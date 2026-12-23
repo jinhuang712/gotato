@@ -45,12 +45,12 @@ var (
 // has two messages: a line for each message of the person, the one in view
 // darker, and under them the buttons to the message before and the next. The
 // pointer on the lines opens the list of the messages.
-func (a *App) outline(cv *conversation, index *ui.Memo[streamIndex], size ui.Reader[ui.Size]) {
-	o := outlineOf(cv, index, size)
+func (a *App) outline(v *streamView) {
+	o := outlineOf(v)
 	ui.Show(func() bool { return len(o.asked.Get()) > 1 && o.ticks() > 0 }, func() {
 		ui.Column().Key("outline").Style(s.Position(s.Absolute), s.Left(outlineLeft), s.Gap(outlineGap), s.Top(o.top)).OnScroll(func(ev ui.ScrollEvent) bool {
 			_, dy := ev.Distance()
-			return cv.list.ScrollBy(dy)
+			return v.list.ScrollBy(dy)
 		}).Children(func() {
 			a.outlineTicks(o)
 			ui.Column().Children(func() {
@@ -127,12 +127,12 @@ func (o *outline) width(tick int) float32 {
 func (a *App) outlineList(o *outline) {
 	list := ui.List(o.asked.Get, func(in int) int { return in }, func(in int, row ui.ListRow) {
 		here := func() bool { return o.here.Get() == row.Index() }
-		ui.ButtonBase().Key("outline-"+o.index.Peek().messages[in]).
+		ui.ButtonBase().Key("outline-"+o.view.index.Peek().messages[in]).
 			Style(s.Width(s.Fill), s.Height(menuRow), s.Padding(0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text2), rowGround,
 				s.When(here, s.TextColor(a.look.text), s.FontWeight(weightMedium)), s.When(func() bool { return o.lit.Get() == row.Index() }, s.Background(a.look.fill2))).
 			FocusRing(false).OnClick(func() { o.goTo(row.Index()) }).
 			Children(func() {
-				ui.Text(func() string { return o.index.Get().title(in) }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextAlign(s.Start))
+				ui.Text(func() string { return o.view.index.Get().title(in) }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextAlign(s.Start))
 			})
 	}).RowHeight(menuRow)
 	list.Style(s.Height(func() float32 { return float32(min(len(o.asked.Get()), outlineRows)) * menuRow }))
@@ -157,7 +157,7 @@ func (a *App) outlineList(o *outline) {
 func (a *App) outlineStep(o *outline, by int, svg *ui.SVG, label string) {
 	none := func() bool {
 		o.here.Get()
-		o.cv.place.Y()
+		o.view.cv.place.scroll.Y()
 		_, ok := o.step(by)
 		return !ok
 	}

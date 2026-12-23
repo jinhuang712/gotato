@@ -157,14 +157,14 @@ func TestCommandDownJumpsToTheEnd(t *testing.T) {
 	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	f.roll(filmFrames / 2)
 	r.tt.Advance(ended)
-	if cv.list.AtEnd() || !r.shows("Jump to latest") {
+	if cv.view.list.AtEnd() || !r.shows("Jump to latest") {
 		t.Fatal("the view did not scroll up, or shows no way back")
 	}
 	r.tt.Key(ui.Cmd, ui.KeyDown)
 	f.roll(filmFrames / 2)
 	f.save()
 	r.tt.Advance(ended)
-	if !cv.list.AtEnd() || r.shows("Jump to latest") {
+	if !cv.view.list.AtEnd() || r.shows("Jump to latest") {
 		t.Error("Command+Down did not jump to the end")
 	}
 }

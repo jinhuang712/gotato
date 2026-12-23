@@ -39,19 +39,20 @@ func (s findSpot) needles() []string {
 	return []string{s.query}
 }
 
-// findSpotOf is the spot of the current match at among hits, for query.
-func findSpotOf(hits []findHit, at int, query string) findSpot {
-	if len(hits) == 0 {
+// findSpotOf is what the field looks for with the current match at among hits,
+// and the zero one with no hit to mark.
+func findSpotOf(hits []findHit, at int, looksFor findSpot) findSpot {
+	hit, ok := currentHit(hits, at)
+	if !ok {
 		return findSpot{}
 	}
-	i := wrapAt(at, len(hits))
-	nth := 0
-	for _, h := range hits[:i] {
-		if h.item == hits[i].item {
-			nth++
+	for _, h := range hits[:wrapAt(at, len(hits))] {
+		if h.item == hit.item {
+			looksFor.nth++
 		}
 	}
-	return findSpot{query: query, item: hits[i].item, nth: nth}
+	looksFor.item = hit.item
+	return looksFor
 }
 
 // replyIndex keeps the visible text of finished replies while Find is open.
@@ -178,12 +179,30 @@ func (f *finder) goTo(at int) {
 	f.moves.Set(f.moves.Peek() + 1)
 }
 
+// look looks for the text of the field in the rows of a stream, and tells the
+// stream what its texts and its rows mark. It returns every match.
+func (f *finder) look(v *streamView) *ui.Memo[[]findHit] {
+	replies := replyIndex{}
+	hits := ui.NewMemoFunc(func() []findHit {
+		if !f.open.Get() {
+			clear(replies)
+			return nil
+		}
+		return replies.hits(v.index.Get().rows, findSpot{query: f.query.Get(), words: f.words.Get()})
+	}, nil)
+	v.mark = ui.NewMemo(func() string { return markedRow(v.index.Get(), hits.Get(), f.at.Get()) })
+	v.spot = ui.NewMemo(func() findSpot {
+		return findSpotOf(hits.Get(), f.at.Get(), findSpot{query: f.query.Get(), words: f.words.Get()})
+	})
+	return hits
+}
+
 // follow brings the current match into view each time it moves: it
 // opens the fold that holds it and scrolls to its row. A conversation that
 // opens while the field is open stays where it opens, unless a move waits
 // that no view has shown yet.
-func (f *finder) follow(cv *conversation, index *ui.Memo[streamIndex], hits *ui.Memo[[]findHit]) {
-	ui.Watch(func() int { return targetHit(hits.Get(), f.target.Get(), cv.id) }, func(at, _ int) {
+func (f *finder) follow(v *streamView, hits *ui.Memo[[]findHit]) {
+	ui.Watch(func() int { return targetHit(hits.Get(), f.target.Get(), v.cv.id) }, func(at, _ int) {
 		if at < 0 {
 			return
 		}
@@ -197,23 +216,26 @@ func (f *finder) follow(cv *conversation, index *ui.Memo[streamIndex], hits *ui.
 		f.shown = moves
 		hit, ok := currentHit(hits.Peek(), f.at.Peek())
 		if !ok {
-			cv.found.Set(foundRow{move: moves})
+			v.found.Set(foundRow{move: moves})
 			return
 		}
-		cv.revealHit(index.Peek(), hit, moves)
+		v.revealHit(hit, moves)
 	})
 }
 
-func (cv *conversation) revealHit(ix streamIndex, hit findHit, moves int) {
+// revealHit brings a match into view: it opens the fold that holds it and
+// scrolls to its row.
+func (v *streamView) revealHit(hit findHit, moves int) {
+	ix := v.index.Peek()
 	if hit.fold != "" {
-		cv.open.Add(hit.fold)
+		v.cv.open.Add(hit.fold)
 	}
 	// Mount the exchange first. Markdown reveals the word itself,
 	// so centering its entire row would scroll straight past it.
 	at := ix.in[hit.row]
 	if hit.markdown {
-		if _, made := cv.stands.made[ix.messages[at]]; !made {
-			cv.list.ScrollTo(at, 0)
+		if _, made := v.made[ix.messages[at]]; !made {
+			v.list.ScrollTo(at, 0)
 		}
 		// [WORKAROUND] MyGo reveals a changed ordinal only. Release it
 		// between moves, and let folded work open before revealing it.
@@ -221,12 +243,12 @@ func (cv *conversation) revealHit(ix streamIndex, hit findHit, moves int) {
 		if hit.fold != "" {
 			wait = foldTime
 		}
-		ui.OnCleanup(ui.Current().After(wait, func() { cv.found.Set(foundRow{move: moves}) }))
+		ui.OnCleanup(ui.Current().After(wait, func() { v.found.Set(foundRow{move: moves}) }))
 		return
 	}
 	key := ix.rows[hit.row].key()
-	cv.list.ScrollTo(at, 0)
-	cv.found.Set(foundRow{key: key, move: moves})
+	v.list.ScrollTo(at, 0)
+	v.found.Set(foundRow{key: key, move: moves})
 }
 
 // foundRow records the find move. A reply reveals its own match and

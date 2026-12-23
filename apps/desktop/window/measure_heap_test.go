@@ -94,11 +94,11 @@ func embeddedDaemon() (*modelsDaemon, string, int) {
 func conversationHeap(t *testing.T, history []core.Event, at ui.Point) float64 {
 	t.Helper()
 	w := newLongWindow(history)
-	if w.cv.list == nil {
+	if w.cv.view == nil {
 		t.Fatal("the conversation shows no stream")
 	}
 	for range measureScrollMax {
-		if first, _ := w.cv.list.Visible(); first == 0 {
+		if first, _ := w.cv.view.list.Visible(); first == 0 {
 			break
 		}
 		w.tt.Scroll(at, 0, -measureScrollStep)

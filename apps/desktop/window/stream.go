@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -23,76 +24,112 @@ const (
 	lineHeight = 1.66
 )
 
-// stream builds the conversation from the top down, in the reading column,
-// drawn only where it is in view: what the person said, the work, which folds
-// to one line once it is over, and the final reply under it. Where it stands
-// by itself is its standing's to say.
+// streamView is one showing of a conversation's stream: all that is made with
+// it, and goes with it. What the window remembers of the conversation until the
+// next showing is the conversation's place.
+type streamView struct {
+	cv *conversation
+	// index is where each row is, and list the exchanges, which are drawn only
+	// where they are in view.
+	index *ui.Memo[streamIndex]
+	list  *ui.ListElement[string, string]
+	// theme is the look of the replies' Markdown.
+	theme *markdown.Theme
+
+	// spot is what the find field looks for and its current match, mark the row
+	// it marks whole, and found the row it went to last.
+	spot  *ui.Memo[findSpot]
+	mark  *ui.Memo[string]
+	found *ui.Signal[foundRow]
+	// left is the first row that the next message leaves behind.
+	left *ui.Memo[int]
+
+	// made is each exchange that is drawn, by its key.
+	made map[string]madeExchange
+	glide
+	// text is the text the model writes or wrote last, when it does not work on
+	// under it.
+	text string
+	// stay is where the rows that come put a message.
+	stay spot
+	// onceFolded runs fn once work that starts to fold is folded.
+	onceFolded func(fn func())
+}
+
+// stream builds the conversation from the top down, in the reading column: what
+// the person said, the work, which folds to one line once it is over, and the
+// final reply under it.
 func (a *App) stream(cv *conversation) {
-	cv.theme = a.markdownTheme()
-	index := ui.NewMemoFunc(func() streamIndex {
-		run := cv.state().Run()
-		return indexRows(cv.withSettingsNote(streamRows(cv.shown().Items, run), run))
-	}, nil)
-	replies := replyIndex{}
-	hits := ui.NewMemoFunc(func() []findHit {
-		if !a.find.open.Get() {
-			clear(replies)
-			return nil
-		}
-		return replies.hits(index.Get().rows, findSpot{query: a.find.query.Get(), words: a.find.words.Get()})
-	}, nil)
-	mark := ui.NewMemo(func() string { return markedRow(index.Get(), hits.Get(), a.find.at.Get()) })
-	cv.spot = ui.NewMemo(func() findSpot {
-		spot := findSpotOf(hits.Get(), a.find.at.Get(), a.find.query.Get())
-		spot.words = a.find.words.Get()
-		return spot
-	})
-	left := ui.NewMemo(func() int {
-		if at, ok := index.Get().at[a.draft.back.Get().key]; ok {
+	v := &streamView{
+		cv: cv, theme: a.markdownTheme(), found: ui.NewSignal(foundRow{}), made: map[string]madeExchange{},
+		index: ui.NewMemoFunc(func() streamIndex { return indexRows(cv.rows()) }, nil),
+		glide: newGlide(),
+	}
+	v.left = ui.NewMemo(func() int {
+		if at, ok := v.index.Get().at[a.draft.back.Get().key]; ok {
 			return at
 		}
 		return math.MaxInt
 	})
-	view := streamView{cv: cv, index: index, mark: mark, left: left}
-	var height ui.Reader[ui.Size]
-	cv.list = ui.List(func() []string { return index.Get().messages }, func(key string) string { return key }, func(key string, _ ui.ListRow) {
-		a.exchange(view, key, func() float32 {
-			if cv.stands.top.Get() != key {
-				return 0
-			}
-			return height.Get().Height - 2*streamPad
-		})
-	}).FollowEnd().FollowAnimation(ui.Smooth)
-	height = cv.list.Size()
-	// [IMPORTANT] a row with no width is sized by its content: the list then shapes the text of a reply on one line and at its widest word, at each frame it streams.
-	cv.list.RowStyle(s.Width(s.Fill))
-	cv.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0),
-		s.When(a.find.open.Get, s.Margin(findInset+findHeight, 0, 0, 0)))
-	a.keepPlace(cv)
-	a.stand(cv, index)
-	fadeEdges(cv.list.Element)
-	a.find.follow(cv, index, hits)
-	a.pills(cv)
-	a.outline(cv, index, height)
+	hits := a.find.look(v)
+	a.streamList(v)
+	cv.view = v
+	ui.OnCleanup(func() {
+		// Another showing may be made before this one goes.
+		if cv.view == v {
+			cv.view = nil
+		}
+	})
+	ui.Watch(v.way.Get, func(left, _ float32) { v.moveOn(left) })
+	v.followRows()
+	a.find.follow(v, hits)
+	a.pills(v)
+	a.outline(v)
 	a.find.bar(hits)
 }
 
-// keepPlace starts the stream's list where the conversation was left, and
-// keeps where it is scrolled to from then on. A conversation left at its end
-// starts at its end, so that it shows what came while another was open.
-func (a *App) keepPlace(cv *conversation) {
-	if cv.atEnd {
-		cv.place = ui.NewScrollState()
-	} else {
-		// [IMPORTANT] a list that follows its end shows its end in its first layout, over the place it is given, unless it is held.
-		cv.list.HoldPlace()
+// streamList builds the list of the exchanges, and starts it where the
+// conversation was left.
+func (a *App) streamList(v *streamView) {
+	v.list = ui.List(func() []string { return v.index.Get().messages }, func(key string) string { return key }, func(key string, _ ui.ListRow) {
+		a.exchange(v, key)
+	}).FollowEnd().FollowAnimation(ui.Smooth)
+	// [IMPORTANT] a row with no width is sized by its content: the list then shapes the text of a reply on one line and at its widest word, at each frame it streams.
+	v.list.RowStyle(s.Width(s.Fill))
+	v.list.Style(s.Grow(1), s.MinHeight(0), s.Padding(streamPad, 0),
+		s.When(a.find.open.Get, s.Margin(findInset+findHeight, 0, 0, 0)))
+	place := v.cv.place
+	if place.atEnd {
+		// What came while another conversation was open shows.
+		place.scroll = ui.NewScrollState()
 	}
-	cv.list.TrackScroll(cv.place)
+	keepPlace(v.list, place.scroll, &place.atEnd)
+	fadeEdges(v.list.Element)
+}
+
+// room is the least height of the exchange of a key: that of the view for the
+// one that has the room.
+func (v *streamView) room(key string) float32 {
+	if v.cv.place.top.Get() != key {
+		return 0
+	}
+	return v.list.Size().Get().Height - 2*streamPad
+}
+
+// keepPlace starts a list that follows its end where the person left it, and
+// keeps in atEnd whether it shows its end from then on. scroll is where it is
+// scrolled to.
+func keepPlace[T any, K comparable](list *ui.ListElement[T, K], scroll *ui.ScrollState, atEnd *bool) {
+	if !*atEnd {
+		// [IMPORTANT] a list that follows its end shows its end in its first layout, over the place it is given, unless it is held.
+		list.HoldPlace()
+	}
+	list.TrackScroll(scroll)
 	seen := false
-	ui.Watch(cv.list.AtEnd, func(at, _ bool) {
+	ui.Watch(list.AtEnd, func(at, _ bool) {
 		// [IMPORTANT] a list says it is not at its end before its first layout, which must not count as the place the person left.
 		if at || seen {
-			cv.atEnd = at
+			*atEnd = at
 		}
 		seen = seen || at
 	})
@@ -100,39 +137,39 @@ func (a *App) keepPlace(cv *conversation) {
 
 // pills builds what floats over the composer, side by side: the way back from
 // another version, and the way to the end of the conversation.
-func (a *App) pills(cv *conversation) {
+func (a *App) pills(v *streamView) {
 	ui.Row().Key("pills").Style(s.NoShrink(true), s.Justify(s.Center), s.Gap(gapLoose), s.Height(0)).Children(func() {
-		ui.Show(cv.elsewhere, func() {
-			a.pill("current", "Back to current version", iconBack).OnClick(a.toCurrent)
+		ui.Show(v.cv.elsewhere, func() {
+			a.pill("current", "Back to current version", iconBack).OnClick(func() { a.toCurrent(v) })
 		})
 		// [IMPORTANT] a list not yet laid out is not at its end either; the
 		// pill would flash as a conversation opens.
 		ui.Show(func() bool {
-			atEnd := cv.list.AtEnd()
-			first, last := cv.list.Visible()
+			atEnd := v.list.AtEnd()
+			first, last := v.list.Visible()
 			// The bar under the last reply shows nothing until the pointer is there.
-			return last >= first && !atEnd && cv.stands.below(cv.place) > barGap+barHeight && !cv.stands.on.Get()
+			return last >= first && !atEnd && v.below() > barGap+barHeight && !v.on.Get()
 		}, func() {
-			a.pill("jump", "Jump to latest", iconDown).OnClick(cv.scrollToEnd)
+			a.pill("jump", "Jump to latest", iconDown).OnClick(v.followEnd)
 		})
 	})
 }
 
 // item builds one item of the conversation by its kind.
-func (a *App) item(cv *conversation, it *timeline.Item) {
+func (a *App) item(v *streamView, it *timeline.Item) {
 	switch it.Kind {
 	case timeline.ItemUser:
-		a.userMessage(cv, it)
+		a.userMessage(v, it)
 	case timeline.ItemThinking:
-		a.thinking(cv, it, func(line func()) { line() })
+		a.thinking(v.cv, it, func(line func()) { line() })
 	case timeline.ItemReply:
-		a.replyMessage(cv, it)
+		a.replyMessage(v, it)
 	case timeline.ItemTool:
-		a.toolLine(cv, it)
+		a.toolLine(v, it)
 	case timeline.ItemNotice:
 		a.notice(it)
 	case timeline.ItemCompaction:
-		a.compaction(cv, it)
+		a.compaction(v, it)
 	case timeline.ItemRunEnd:
 		a.runEnd(it)
 	}
@@ -141,16 +178,16 @@ func (a *App) item(cv *conversation, it *timeline.Item) {
 // userBubble builds the person's message: its files, and its text under them,
 // filled and no wider than bubbleWidth. A message that is files alone has no
 // text to show, and its menu opens on the files.
-func (a *App) userBubble(cv *conversation, it *timeline.Item) {
+func (a *App) userBubble(v *streamView, it *timeline.Item) {
 	files := handedOf(it)
 	message := ui.Column().Style(s.Align(s.End), s.MinWidth(0), a.handing.arrival(it.Text, files))
 	message.Children(func() {
 		a.handing.sentFiles(files)
 		if len(files) > 0 && onlyMarks(it.Text) {
-			a.userMenu(message, cv, it)
+			a.userMenu(message, v.cv, it)
 			return
 		}
-		bubble := a.handing.bubbleText(cv, it, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
-		a.userMenu(bubble, cv, it)
+		bubble := a.handing.bubbleText(v, it, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+		a.userMenu(bubble, v.cv, it)
 	})
 }

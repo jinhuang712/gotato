@@ -30,13 +30,13 @@ func TestAConversationKeepsItsPlace(t *testing.T) {
 	r.alone()
 	r.sampleUntil(lastToolResult)
 	r.tt.Advance(ended)
-	if cv := r.leaveAndReturn(); !cv.list.AtEnd() {
+	if cv := r.leaveAndReturn(); !cv.view.list.AtEnd() {
 		t.Fatal("a conversation left at its end did not come back at its end")
 	}
 	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	r.tt.Advance(ended)
 	cv := r.app.convs.byID["s1"]
-	if cv.list.AtEnd() {
+	if cv.view.list.AtEnd() {
 		t.Fatal("the view did not scroll up")
 	}
 	// The upper rows of the stream, over the line at the top of the work that
@@ -46,11 +46,11 @@ func TestAConversationKeepsItsPlace(t *testing.T) {
 		bottom = live.Y - gapTight
 	}
 	top := func() []byte { return rows(r.tt, headerHeight, bottom).Pix }
-	first, _ := cv.list.Visible()
+	first, _ := cv.view.list.Visible()
 	before := top()
 	cv = r.leaveAndReturn()
-	if got, _ := cv.list.Visible(); cv.list.AtEnd() || got != first {
-		t.Errorf("the conversation came back at row %d, at its end %v; it was left at row %d", got, cv.list.AtEnd(), first)
+	if got, _ := cv.view.list.Visible(); cv.view.list.AtEnd() || got != first {
+		t.Errorf("the conversation came back at row %d, at its end %v; it was left at row %d", got, cv.view.list.AtEnd(), first)
 	}
 	if !bytes.Equal(top(), before) {
 		t.Error("the conversation came back at another place than it was left at")
@@ -70,7 +70,7 @@ func TestAConversationThatIsOverIsLetGoAndComesBack(t *testing.T) {
 	r.tt.Advance(ended)
 	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	r.tt.Advance(ended)
-	first, _ := cv.list.Visible()
+	first, _ := cv.view.list.Visible()
 	before := rows(r.tt, headerHeight, headerHeight+scrollUp*2).Pix
 
 	r.app.startNew()
@@ -81,8 +81,8 @@ func TestAConversationThatIsOverIsLetGoAndComesBack(t *testing.T) {
 	r.app.open("s1")
 	r.until("the history is read again", func() bool { return cv.read.Peek() })
 	r.tt.Advance(ended)
-	if got, _ := cv.list.Visible(); cv.list.AtEnd() || got != first {
-		t.Errorf("the conversation came back at row %d, at its end %v; it was left at row %d", got, cv.list.AtEnd(), first)
+	if got, _ := cv.view.list.Visible(); cv.view.list.AtEnd() || got != first {
+		t.Errorf("the conversation came back at row %d, at its end %v; it was left at row %d", got, cv.view.list.AtEnd(), first)
 	}
 	if !bytes.Equal(rows(r.tt, headerHeight, headerHeight+scrollUp*2).Pix, before) {
 		t.Error("the conversation does not look as it was left")
