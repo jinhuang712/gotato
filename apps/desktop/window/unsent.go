@@ -33,24 +33,44 @@ func (a *App) giveBack(m unsent) {
 
 // takeUp puts a message that was not sent in the composer, files and all, over
 // what the person typed since, and reports whether it did. While they are in
-// another conversation or edit an earlier message it waits in a line of its own.
+// another conversation, edit an earlier message or compose a word with an input
+// method it waits in a line of its own.
 func (a *App) takeUp(m unsent) bool {
-	if a.convs.selected.Peek() != m.session || a.back.Peek().edits {
-		// [DATA-LOSS] the composer holds what the person types for another message.
+	if a.convs.selected.Peek() != m.session || a.back.Peek().edits || a.composing() {
+		// [DATA-LOSS] the composer holds what the person types for another message, or a word that a change of the text would drop.
 		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 		return false
 	}
-	a.write(over(a.handing.adopt(m.text, m.files), a.draft.Peek()))
+	a.write(a.handing.regain(m, a.draft.Peek()))
 	a.focusComposer()
 	return true
 }
+
+// composing reports whether the person composes a word with an input method.
+func (a *App) composing() bool {
+	return a.composer != nil && ui.Untrack(a.composer.Composing)
+}
+
+// textsApart is what stands between two texts of one draft.
+const textsApart = "\n\n"
 
 // over is a draft of text and, under it, what the person typed.
 func over(text, typed string) string {
 	if strings.TrimSpace(typed) == "" {
 		return text
 	}
-	return text + "\n\n" + typed
+	return text + textsApart + typed
+}
+
+// regain is a draft with a message that came back in it: under those that came
+// back before it, and over what the person typed since.
+func (h *handing) regain(m unsent, draft string) string {
+	text := h.adopt(m.text, m.files)
+	if typed, ok := strings.CutPrefix(draft, h.regained); ok && h.regained != "" && (typed == "" || strings.HasPrefix(typed, textsApart)) {
+		text, draft = h.regained+textsApart+text, strings.TrimPrefix(typed, textsApart)
+	}
+	h.regained = text
+	return over(text, draft)
 }
 
 // unsentHere is the refused messages that the window shows: those of the open
@@ -98,7 +118,7 @@ func (a *App) restoreUnsent() {
 	if len(back) > 0 && back[0].session != a.convs.selected.Peek() {
 		a.startNew()
 	}
-	for _, m := range slices.Backward(back) {
+	for _, m := range back {
 		a.takeUp(m)
 	}
 }

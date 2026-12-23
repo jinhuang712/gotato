@@ -188,7 +188,7 @@ func (a *App) lostLine(key string, text func() string, restorable func() bool, r
 // restoreLost puts every message that was dropped back into the composer, in
 // the order they were sent, over what the person is typing.
 func (a *App) restoreLost() {
-	for _, message := range slices.Backward(a.convs.dropped()) {
+	for _, message := range a.convs.dropped() {
 		if message.Text != "" {
 			a.takeUp(unsent{session: a.convs.selected.Peek(), text: message.Text, files: message.Files})
 		}

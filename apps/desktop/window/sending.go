@@ -37,6 +37,9 @@ func (a *App) submit(kind, text string) {
 	}
 	a.problem.Set("")
 	cv := a.convs.current()
+	if cv != nil {
+		cv.problem.Set("")
+	}
 	files, shown := a.handing.carried(text), namedIn(text, a.handing.files.Peek())
 	text = said(text)
 	if len(files) > 0 {
@@ -133,7 +136,6 @@ func (a *App) sent(id, text string, files []contract.Attachment, err error) {
 	switch {
 	case cv == nil:
 	case err == nil:
-		cv.problem.Set("")
 		a.handing.dropSent()
 	default:
 		a.giveBack(unsent{session: id, text: text, files: files, why: a.refused(cv, text, err)})

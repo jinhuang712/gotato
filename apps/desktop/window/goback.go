@@ -80,7 +80,7 @@ func (a *App) promptBack(cv *conversation, p contract.Prompt, back goingBack) {
 	p.Before = string(back.before)
 	err := a.daemon.Prompt(a.daemon.ctx, cv.id, p)
 	a.daemon.post(func() {
-		if err != nil && a.convs.selected.Peek() == cv.id && !ui.Untrack(a.goesBack) && a.draft.Peek() == back.kept {
+		if err != nil && a.convs.selected.Peek() == cv.id && !ui.Untrack(a.goesBack) && a.draft.Peek() == back.kept && !a.composing() {
 			cv.problem.Set(a.refused(cv, p.Text, err))
 			a.write(a.handing.adopt(p.Text, p.Attachments))
 			a.back.Set(back)

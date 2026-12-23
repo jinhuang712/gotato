@@ -53,6 +53,9 @@ type handing struct {
 	// sent are the files of the messages sent from here that do not show in
 	// the conversation yet, by the message's text without the space around it.
 	sent map[string][]handed
+	// regained is the text at the top of the draft that came back unsent, as
+	// far as the draft still starts with it.
+	regained string
 }
 
 func newHanding(a *App) handing {

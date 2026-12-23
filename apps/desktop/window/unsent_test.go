@@ -2,6 +2,7 @@ package window
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -135,6 +136,67 @@ func TestAMessageRefusedWhileElsewhere(t *testing.T) {
 	}
 	if r.shows("not sent") {
 		t.Error("the line stays after the messages came back")
+	}
+}
+
+// Messages that the Daemon refuses one after the other come back in the order
+// they were sent, over what the person typed since.
+func TestRefusedMessagesKeepTheirOrder(t *testing.T) {
+	r := slowRig(t)
+	r.running()
+	r.say("first", 0)
+	r.say("second", 0)
+	r.tt.Type("typed since")
+	r.daemon.slow <- errRefused
+	r.until("the first is back", func() bool { return strings.HasPrefix(r.app.draft.Peek(), "first") })
+	r.daemon.slow <- errRefused
+	r.until("the second is back", func() bool { return strings.Contains(r.app.draft.Peek(), "second") })
+	if got := r.app.draft.Peek(); got != "first\n\nsecond\n\ntyped since" {
+		t.Errorf("the composer holds %q", got)
+	}
+}
+
+// The reason a message came back stays when the Daemon takes the one after it,
+// until the person sends again.
+func TestTheReasonOfARefusalStays(t *testing.T) {
+	r := slowRig(t)
+	r.running()
+	r.say("first", 0)
+	r.say("second", 0)
+	r.daemon.slow <- errRefused
+	r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
+	r.daemon.slow <- nil
+	<-r.app.convs.byID["s1"].lastSent
+	r.until("both answers are taken", func() bool { return len(r.posts) == 0 })
+	if r.app.draft.Peek() != "first" || !r.shows(errRefused.Message) {
+		t.Errorf("with %q in the composer the window shows %q", r.app.draft.Peek(), r.tt.Texts())
+	}
+	r.say("", 0)
+	settle(r.tt)
+	if r.shows(errRefused.Message) {
+		t.Error("the reason stays as the message is sent again")
+	}
+	r.daemon.slow <- nil
+}
+
+// A refusal that comes while the person composes a word with an input method
+// leaves the word alone, and the message waits in its line.
+func TestARefusalLeavesAWordUnderCompositionAlone(t *testing.T) {
+	r := slowRig(t)
+	r.running()
+	r.say("first", 0)
+	r.tt.Type("typed ")
+	r.tt.Compose("ni", 2)
+	r.daemon.slow <- errRefused
+	r.until("the refusal shows", func() bool { return r.shows("not sent") || r.shows(errRefused.Message) })
+	if !r.app.composer.Composing() || r.app.draft.Peek() != "typed " {
+		t.Errorf("composing %v, with %q in the composer", r.app.composer.Composing(), r.app.draft.Peek())
+	}
+	r.tt.Type("你")
+	r.clickNamed("Restore draft")
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "first\n\ntyped 你" {
+		t.Errorf("the composer holds %q", got)
 	}
 }
 
