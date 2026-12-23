@@ -9,9 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/core"
-
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"

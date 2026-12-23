@@ -5,11 +5,10 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // A new ErrorCode must be given a status on purpose: this fails until the

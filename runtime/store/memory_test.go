@@ -4,9 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // A caller that changes the Metadata or the last Run of a Load or List result, or of the

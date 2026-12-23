@@ -46,9 +46,8 @@ import (
 // How Records grows, for those who write an adapter:
 //
 //   - Records gains no methods after 0.3.0. A later capability is an optional
-//     interface that a caller discovers by type assertion, as Lister is and
-//     Journal.Durable is, so an adapter written today keeps compiling and
-//     working.
+//     interface that a caller discovers by type assertion, as Lister is, so an
+//     adapter written today keeps compiling and working.
 //   - What Load, Log and List return is the caller's to read and the store's
 //     to keep: a caller must not modify it, and an adapter with a cache may
 //     return it without a copy. MemoryStore returns copies.
@@ -73,9 +72,9 @@ type Records interface {
 	// the Record's last position.
 	Append(ctx context.Context, id string, after uint64, entries []record.Entry, h record.Header) error
 	// Load returns, from one read of the Record, the Entries of Layer fact
-	// from the last Checkpoint on (Loaded.Entries); the segment_closed Entries before that Checkpoint
-	// (Loaded.Segments), which it may list by number; the last position; and
-	// the Header of the last write. An adapter reads the Entry's Kind for the
+	// from the last Checkpoint on (Loaded.Entries); the segment_closed Entries
+	// before that Checkpoint (Loaded.Segments), which it may list by number; the
+	// last position; and the Header of the last write. An adapter reads the Entry's Kind for the
 	// Segments, as it reads it for the Checkpoint.
 	Load(ctx context.Context, id string) (record.Loaded, error)
 	// Log returns the Entries, facts and log, after position after, in order:
@@ -129,6 +128,6 @@ type Definitions interface {
 	// A kind or name that CheckDefinitionKey refuses is ErrInvalidID.
 	SaveDefinition(ctx context.Context, kind, name string, doc []byte) error
 	// LoadDefinition returns the document stored under (kind, name), or an
-	// error that errors.Is ErrNotFound when there is none.
+	// error that errors.Is record.ErrNotFound when there is none.
 	LoadDefinition(ctx context.Context, kind, name string) ([]byte, error)
 }

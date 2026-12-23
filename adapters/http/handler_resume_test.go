@@ -13,14 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 func runOnce(t *testing.T, runner *host.Runner) host.RunResponse {

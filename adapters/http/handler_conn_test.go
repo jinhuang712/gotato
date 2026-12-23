@@ -13,15 +13,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // hangingModel streams nothing until its call ends, as a slow provider does.
@@ -43,8 +42,7 @@ func (hangingStream) Recv(ctx context.Context) (models.ModelEvent, error) {
 
 func (hangingStream) Close() error { return nil }
 
-// A client that disconnects mid-stream still gets its Run settled and saved
-// (GOALS.md O7).
+// A client that disconnects mid-stream still gets its Run settled and saved.
 func TestStreamDisconnectSettlesAndSavesTheRun(t *testing.T) {
 	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "slow", Model: hangingModel{}}}...))
 	if err != nil {

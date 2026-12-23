@@ -1,8 +1,6 @@
 package store
 
-import (
-	"github.com/jinhuang712/gotato/models"
-)
+import "github.com/jinhuang712/gotato/models"
 
 var (
 	// ErrInvalidID is returned by a Store for a Session ID or an Instance ID it
@@ -10,15 +8,15 @@ var (
 	// store refuses the IDs CheckID does, and may refuse more.
 	ErrInvalidID = models.ErrorOf(models.CodeInvalidArgument, "store: invalid id")
 
-	// ErrExists is returned by Store.Create for an ID the store already holds.
+	// ErrExists is returned by Records.Create for an ID the store already holds.
 	ErrExists = models.ErrorOf(models.CodeInvalidState, "store: already exists")
 
-	// ErrConflict is returned by Store.Append when the position after its head is
+	// ErrConflict is returned by Records.Append when the position after its head is
 	// already taken, or the head is not where the writer read it: another writer
 	// wrote first. It carries models.CodeConflict.
 	ErrConflict = models.ErrorOf(models.CodeConflict, "store: another writer wrote to this Record first")
 
-	// ErrExpired is returned by Store.Beat for a Liveness row that has expired.
+	// ErrExpired is returned by Liveness.Beat for a Liveness row that has expired.
 	// An expired row never comes back to life: its Instance must start again
 	// with a new identity.
 	ErrExpired = models.ErrorOf(models.CodeInvalidState, "store: liveness row expired")

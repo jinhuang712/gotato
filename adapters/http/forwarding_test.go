@@ -95,7 +95,7 @@ type embedderForward struct {
 }
 
 // message is how an embedder forwards a message it was not the writer of, with
-// its own HTTP client (FEATURES.md → F9.5.2).
+// its own HTTP client.
 func (e embedderForward) message(ctx context.Context, req host.MessageRequest) (*http.Response, error) {
 	_, err := e.runner.Send(ctx, req)
 	addr, ok := host.WriterOf(err)

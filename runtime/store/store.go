@@ -1,8 +1,6 @@
 package store
 
-import (
-	"github.com/jinhuang712/gotato/runtime/record"
-)
+import "github.com/jinhuang712/gotato/runtime/record"
 
 // InstanceRow is one Instance's Liveness row.
 type InstanceRow struct {
@@ -24,8 +22,8 @@ type InstanceState struct {
 	Address  string `json:"address,omitempty"`
 }
 
-// Store is the two Extensions of a Session's storage: the Records it keeps, and the
-// Liveness rows of the Instances that run them. Each is an interface of its
+// Store is the two Extensions of a Session's storage: the Records it keeps, and
+// the Liveness rows of the Instances that run them. Each is an interface of its
 // own, so a service may keep them in two databases. Gotato calls what each
 // declares and finds an optional capability by type assertion on the field,
 // as it finds Lister in Records, so a type that wraps one must pass on the

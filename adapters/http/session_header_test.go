@@ -7,9 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/runtime/host"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // The session-id header is how the load balancer finds a Session's writer, so
