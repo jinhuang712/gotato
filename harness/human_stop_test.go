@@ -88,7 +88,7 @@ func TestAStopTheStoreRefusedHolds(t *testing.T) {
 
 // Every metadata key of a Session that the contract names is known as the
 // Harness's own, so no Client sets one and each fork treats it on purpose.
-func TestEverySessionKeyIsTheHarnesss(t *testing.T) {
+func TestTheHarnessKnowsEverySessionKey(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob("contract/*.go")
 	if err != nil {
@@ -121,7 +121,8 @@ func TestEverySessionKeyIsTheHarnesss(t *testing.T) {
 			return true
 		})
 	}
-	if want := len(harnessKeys) - 3; named != want {
-		t.Errorf("the contract names %d keys, and the Harness knows %d of it", named, want)
+	own := []string{scopeLeaseKey, retiredMCPTools, retiredRememberTool}
+	if want := len(harnessKeys) - len(own); named != want {
+		t.Errorf("the contract names %d keys, and the Harness knows %d of it beside its own %q", named, want, own)
 	}
 }
