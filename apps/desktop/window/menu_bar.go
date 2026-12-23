@@ -65,7 +65,7 @@ func (a *App) barItem(label, action string, enabled func() bool, run func()) *my
 	return item
 }
 
-func (a *App) inBody() bool { return a.pane() == paneBody }
+func (a *App) inBody() bool { return a.panes.shown() == paneBody }
 
 func (a *App) inConversation() bool {
 	cv := a.convs.current()
@@ -130,8 +130,8 @@ func (a *App) viewMenu() *mygo.MenuItem {
 }
 
 func (a *App) showShortcuts() {
-	a.settingsPage.Set(pageKeymap)
-	if !a.settingsShown.Peek() {
+	a.panes.settingsPage.Set(pageKeymap)
+	if !a.panes.settingsShown.Peek() {
 		a.ToggleSettings()
 	}
 }

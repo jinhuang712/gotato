@@ -73,7 +73,7 @@ func (k *keptRules) none() bool {
 // Workspace shows them.
 func (k *keptRules) refreshRules() {
 	a := k.a
-	page := a.settingsShown.Peek() && a.settingsPage.Peek() == pageRules
+	page := a.panes.settingsShown.Peek() && a.panes.settingsPage.Peek() == pageRules
 	if page || a.spaces.target.Peek().id != "" {
 		k.reloadRules()
 	}

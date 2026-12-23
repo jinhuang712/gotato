@@ -86,7 +86,7 @@ func TestCacheCursorPins(t *testing.T) {
 	r.saysAll("Hit rate 92.9%")
 	r.key(0, ui.KeyEscape)
 	r.saysAll("Hit rate 81.2%")
-	if !r.app.showsContext() {
+	if !r.app.panes.showsContext() {
 		t.Error("Escape with a pinned cursor collapsed the view")
 	}
 }
@@ -186,7 +186,7 @@ func TestCacheEscapeOrder(t *testing.T) {
 		r.saysAll(step.gone)
 		r.key(0, ui.KeyEscape)
 		r.saysNone(step.gone)
-		if r.app.showsContext() != step.open {
+		if r.app.panes.showsContext() != step.open {
 			t.Fatalf("without %q the view is open: %v", step.gone, !step.open)
 		}
 	}
@@ -261,7 +261,7 @@ func TestCacheEmpty(t *testing.T) {
 	r.saysNone("Hit rate chart", "Cache misses", "Cache expires in")
 	r.key(0, ui.KeyLeft)
 	r.key(0, ui.KeyEscape)
-	if r.app.showsContext() {
+	if r.app.panes.showsContext() {
 		t.Error("Escape did not collapse the empty view")
 	}
 }

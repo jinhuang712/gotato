@@ -8,7 +8,7 @@ func TestTheFirstHeadingsOfSettingsStandAlike(t *testing.T) {
 	r, _ := newModelsRig(t)
 	gap := func(page int, name, head string) float32 {
 		t.Helper()
-		r.app.settingsPage.Set(page)
+		r.app.panes.settingsPage.Set(page)
 		settle(r.tt)
 		var title float64
 		for _, info := range r.tt.Access().Nodes {

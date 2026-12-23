@@ -59,7 +59,7 @@ func (a *App) contextView(cv *conversation, target inspectionTarget) {
 	view := a.chartView(cv, target)
 	a.keys["escape"].bind(func() {
 		if view == nil || !view.dismiss() {
-			a.collapseInspection()
+			a.panes.collapseInspection()
 		}
 	})
 	if _, known := a.sizes.of(a.picker.model()); target.card == cardContext && !known && a.sizes.asks == 0 && a.daemon.Backend != nil {
@@ -105,7 +105,7 @@ func (a *App) inspectionHeader(card string, cv *conversation, view chartView) {
 		case cardContext, usageTarget, cardCost, cardCache, cardSpeed:
 			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { c.WriteClipboard(a.contextJSON(cv)) })
 		}
-		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.collapseInspection)
+		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.collapseInspection)
 	})
 }
 

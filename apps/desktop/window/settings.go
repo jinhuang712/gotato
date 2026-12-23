@@ -49,10 +49,10 @@ var settingsPages = []string{"Models", "MCP servers", "Rules", "Appearance", "Ke
 // goes back to the conversation.
 func (a *App) settings() {
 	a.keys["escape"].bind(func() {
-		a.settingsShown.Set(false)
+		a.panes.settingsShown.Set(false)
 	})
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-		ui.DynamicOn(a.settingsPage.Get, a.settingsPageView)
+		ui.DynamicOn(a.panes.settingsPage.Get, a.settingsPageView)
 	})
 }
 
@@ -62,11 +62,11 @@ func (a *App) settingsSide() {
 	ui.Column().Style(s.Padding(0, sidePad, sidePad, sidePad), s.Gap(1)).Children(func() {
 		a.sideAction("back", iconLeft, "Settings").
 			Style(s.TextColor(a.look.text), s.FontWeight(s.Weight(weightMedium)), s.Margin(0, 0, settingsBackGap, 0)).
-			OnClick(func() { a.settingsShown.Set(false) })
+			OnClick(func() { a.panes.settingsShown.Set(false) })
 		for i, name := range settingsPages {
 			a.sideAction("page-"+name, pageIcons[i], name).
-				Style(s.When(func() bool { return a.settingsPage.Get() == i }, sideOn)).
-				OnClick(func() { a.settingsPage.Set(i) })
+				Style(s.When(func() bool { return a.panes.settingsPage.Get() == i }, sideOn)).
+				OnClick(func() { a.panes.settingsPage.Set(i) })
 		}
 	})
 }

@@ -20,7 +20,7 @@ var (
 func snapPage(t *testing.T, a *App, name, card string, size image.Point) {
 	t.Helper()
 	snapEach(t, name, size, func() {
-		a.openInspection(inspectionTarget{card: card})
+		a.panes.openInspection(inspectionTarget{card: card})
 		a.View()
 	}, func(tt *ui.Tester) { settle(tt) })
 }

@@ -49,7 +49,7 @@ func (v *cardsView) cacheCard(card CardPref) cardFace {
 	return cardFace{
 		title: cacheTitle,
 		body: func() {
-			ui.Show(func() bool { return v.a.pane() == paneBody }, v.a.usage.followCountdown)
+			ui.Show(func() bool { return v.a.panes.shown() == paneBody }, v.a.usage.followCountdown)
 			v.cacheFace(card)
 		},
 	}

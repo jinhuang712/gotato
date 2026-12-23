@@ -192,7 +192,7 @@ func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
 
 // openCard opens what a click on a card leads to.
 func (v *cardsView) openCard(name string) {
-	v.a.openInspection(inspectionTarget{card: name})
+	v.a.panes.openInspection(inspectionTarget{card: name})
 }
 
 // cardMenu fills the menu of a card: the sizes it has where it stands, which

@@ -139,7 +139,7 @@ func (s *spaceState) byDir(dir string) (contract.WorkspaceInfo, bool) {
 // the conversation's place, and with what the person did in an earlier view
 // forgotten.
 func (s *spaceState) show(target wsTarget, folders []string) {
-	s.a.showOnly(paneWorkspace)
+	s.a.panes.showOnly(paneWorkspace)
 	s.edit.reset(folders)
 	s.skills.Set(nil)
 	s.target.Set(target)

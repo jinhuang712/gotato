@@ -64,7 +64,7 @@ func earlierViewAt(t *testing.T, now time.Time, left []leftPlan, marks string) *
 		k.leaves(p)
 	}
 	k.plans(draftSteps, marks, draftStatus)
-	k.app.openInspection(inspectionTarget{card: cardProgress})
+	k.app.panes.openInspection(inspectionTarget{card: cardProgress})
 	settle(k.tt)
 	return k
 }
@@ -251,7 +251,7 @@ func TestAClearedPlanKeepsItsHistory(t *testing.T) {
 	for place, says := range map[string]string{placeComposer: "2 earlier plans", placeSidebar: "earlier"} {
 		k := earlierView(t, leftPlans[:1], "dddippp")
 		k.app.cards.setCard(CardPref{Name: cardProgress, Place: place, Size: cardLarge})
-		k.app.collapseInspection()
+		k.app.panes.collapseInspection()
 		k.plans(nil, "", "")
 		settle(k.tt)
 		k.wantSays("the card "+place, says)
@@ -263,7 +263,7 @@ func TestAClearedPlanKeepsItsHistory(t *testing.T) {
 		k.clicks(leftPlans[0].name)
 		k.escapes()
 		k.escapes()
-		if k.app.showsContext() {
+		if k.app.panes.showsContext() {
 			t.Errorf("%s: escape leaves the view open: %q", place, k.tt.Texts())
 		}
 	}
@@ -284,7 +284,7 @@ func TestEscapeLeavesTheHistoryStepByStep(t *testing.T) {
 	k.escapes()
 	k.wantSays("twice", "Up next")
 	k.escapes()
-	if k.app.showsContext() {
+	if k.app.panes.showsContext() {
 		t.Errorf("the third leaves the view open: %q", k.tt.Texts())
 	}
 }
@@ -366,7 +366,7 @@ func TestSnapshotExpandedProgressHistory(t *testing.T) {
 	}
 	for place, name := range map[string]string{placeComposer: "composer", placeSidebar: "sidebar"} {
 		k := earlierView(t, leftPlans, "")
-		k.app.collapseInspection()
+		k.app.panes.collapseInspection()
 		k.app.cards.setCard(CardPref{Name: cardProgress, Place: place, Size: cardLarge})
 		snapEach(t, "progress-cleared-card-"+name, at, k.app.View, settle)
 	}

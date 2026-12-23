@@ -63,7 +63,7 @@ func TestSpeedCursorPins(t *testing.T) {
 	r.tt.ClickAt(at)
 	r.key(0, ui.KeyEscape)
 	r.reads("162.7", "1.92")
-	if !r.app.showsContext() {
+	if !r.app.panes.showsContext() {
 		t.Error("Escape with a pinned cursor collapsed the view")
 	}
 }
@@ -249,14 +249,14 @@ func TestSpeedEscapeOrder(t *testing.T) {
 			t.Fatalf("%q does not show: %q", step.gone, r.tt.Texts())
 		}
 		r.key(0, ui.KeyEscape)
-		if r.shows(step.gone) || r.app.showsContext() != step.open {
-			t.Fatalf("after Escape %q shows %v and the view is open %v", step.gone, r.shows(step.gone), r.app.showsContext())
+		if r.shows(step.gone) || r.app.panes.showsContext() != step.open {
+			t.Fatalf("after Escape %q shows %v and the view is open %v", step.gone, r.shows(step.gone), r.app.panes.showsContext())
 		}
 	}
 	r = recordRig(t)
 	r.click("Compaction gaps")
 	r.key(0, ui.KeyEscape)
-	if r.shows("Between replies") || !r.app.showsContext() {
+	if r.shows("Between replies") || !r.app.panes.showsContext() {
 		t.Error("Escape did not close the list alone")
 	}
 }
@@ -270,7 +270,7 @@ func TestSpeedWithoutTimes(t *testing.T) {
 	})
 	a, _ := usageAppWith(t, events)
 	r := &cardRig{t, a, ui.NewTester(a.View, speedTestWidth, speedTestHeight)}
-	a.openInspection(inspectionTarget{card: cardSpeed})
+	a.panes.openInspection(inspectionTarget{card: cardSpeed})
 	settle(r.tt)
 	_ = r.tt.Click("By time")
 	_ = r.tt.Click("Time window: All replies")
@@ -295,7 +295,7 @@ func TestSpeedFollowsReplies(t *testing.T) {
 	})
 	a, cv := usageAppWith(t, events[:split])
 	r := &cardRig{t, a, ui.NewTester(a.View, speedTestWidth, speedTestHeight)}
-	a.openInspection(inspectionTarget{card: cardSpeed})
+	a.panes.openInspection(inspectionTarget{card: cardSpeed})
 	r.reads("198.1", "1.69")
 	ended, ok := events[split].(core.ReplyEnded)
 	if !ok {
@@ -332,7 +332,7 @@ func TestSpeedCursorOverAThousandReplies(t *testing.T) {
 		r := &cardRig{t, a, ui.NewTester(a.View, speedTestWidth, speedTestHeight)}
 		settle(r.tt)
 		before := r.tt.Stats().Made
-		a.openInspection(inspectionTarget{card: cardSpeed})
+		a.panes.openInspection(inspectionTarget{card: cardSpeed})
 		settle(r.tt)
 		return r, r.tt.Stats().Made - before
 	}

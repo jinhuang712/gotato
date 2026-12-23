@@ -17,12 +17,12 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 		}
 		return 0
 	}, foldMotion)
-	ui.Row().Key("header").Hidden(a.showsContext).DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
+	ui.Row().Key("header").Hidden(a.panes.showsContext).DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
 		return s.Padding(0, headerPad, 0, headerPad+clear.Get())
 	})).Children(func() {
 		a.iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
 		a.headerTitle()
-		ui.Show(func() bool { return a.pane() == paneBody }, func() {
+		ui.Show(func() bool { return a.panes.shown() == paneBody }, func() {
 			ui.DynamicOn(a.convs.currentID, func(id string) {
 				if cv := a.convs.byID[id]; cv != nil {
 					a.headerMenu(cv)
@@ -38,13 +38,13 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 func (a *App) headerTitle() {
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
 		ui.Show(func() bool {
-			return a.rename.on(renameTarget{id: a.convs.selected.Get(), inHeader: true}) && !a.settingsShown.Get()
+			return a.rename.on(renameTarget{id: a.convs.selected.Get(), inHeader: true}) && !a.panes.settingsShown.Get()
 		}, func() {
 			a.rename.field().Style(s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.Width(s.Fill))
 		}, func() {
 			ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.SingleLine(true), s.MaxWidth(s.Fill))
 		})
-		ui.Show(func() bool { return a.pane() == paneBody && a.convs.current() != nil }, a.headerFolder)
+		ui.Show(func() bool { return a.panes.shown() == paneBody && a.convs.current() != nil }, a.headerFolder)
 	})
 }
 
@@ -93,7 +93,7 @@ const (
 // conversation with no message yet has none. A binding that calls it
 // follows what it reads.
 func (a *App) title() string {
-	if a.settingsShown.Get() {
+	if a.panes.settingsShown.Get() {
 		return ""
 	}
 	if a.spaces.shows() {

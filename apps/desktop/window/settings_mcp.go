@@ -39,8 +39,8 @@ func newMCPView(a *App) mcpView {
 
 func (v *mcpView) mcpVisible() bool {
 	a := v.a
-	if a.settingsShown.Peek() {
-		return a.settingsPage.Peek() == pageMCP
+	if a.panes.settingsShown.Peek() {
+		return a.panes.settingsPage.Peek() == pageMCP
 	}
 	return a.room.overviewShown.Peek() || a.prefs.Peek().card(cardMCP).Place == placeComposer
 }

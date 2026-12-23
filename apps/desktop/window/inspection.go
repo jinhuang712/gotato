@@ -3,8 +3,8 @@ package window
 import "github.com/egoist/mygo/ui"
 
 // showsContext reports whether an inspection is open over the conversation.
-func (a *App) showsContext() bool {
-	return a.inspection.Get().card != "" && !a.settingsShown.Get() && a.convs.current() != nil
+func (p *panes) showsContext() bool {
+	return p.inspection.Get().card != "" && !p.settingsShown.Get() && p.convs.current() != nil
 }
 
 const usageTarget = "usage"
@@ -14,30 +14,30 @@ type inspectionTarget struct {
 	item string
 }
 
-func (a *App) openContextAt(item string) {
-	a.openInspection(inspectionTarget{card: cardContext, item: item})
+func (p *panes) openContextAt(item string) {
+	p.openInspection(inspectionTarget{card: cardContext, item: item})
 }
 
-func (a *App) openInspection(target inspectionTarget) {
-	if a.convs.byID[a.convs.selected.Peek()] == nil {
+func (p *panes) openInspection(target inspectionTarget) {
+	if p.convs.byID[p.convs.selected.Peek()] == nil {
 		return
 	}
-	a.inspection.Set(target)
-	a.showOnly(paneContext)
+	p.inspection.Set(target)
+	p.showOnly(paneContext)
 }
 
-func (a *App) collapseInspection() {
-	a.inspection.Set(inspectionTarget{})
+func (p *panes) collapseInspection() {
+	p.inspection.Set(inspectionTarget{})
 }
 
 // ToggleContext opens Context from the conversation or another card.
 // Invoking it again returns to the conversation.
 func (a *App) ToggleContext() {
-	if a.inspection.Peek().card == cardContext {
-		a.collapseInspection()
+	if a.panes.inspection.Peek().card == cardContext {
+		a.panes.collapseInspection()
 		return
 	}
-	a.openContextAt("")
+	a.panes.openContextAt("")
 }
 
 func (a *App) contextKeys() {

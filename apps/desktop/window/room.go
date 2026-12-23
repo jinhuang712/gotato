@@ -140,7 +140,7 @@ func (r *roomView) narrow() bool {
 		return false
 	}
 	need := float32(sidebarWidth + 1 + roomConversation)
-	if r.overviewShown.Get() && r.a.pane() == paneBody {
+	if r.overviewShown.Get() && r.a.panes.shown() == paneBody {
 		need += overviewWidth + 1
 	}
 	w := r.size.Get().Width
@@ -198,8 +198,8 @@ func (r *roomView) openOverview() {
 
 // Keep the source card in view on return from inspection, including MCP Settings.
 func (r *roomView) overviewMounted() bool {
-	pane := r.a.pane()
-	return r.overviewShown.Get() && (pane == paneBody || pane == paneContext || pane == paneSettings && r.a.settingsPage.Get() == pageMCP)
+	pane := r.a.panes.shown()
+	return r.overviewShown.Get() && (pane == paneBody || pane == paneContext || pane == paneSettings && r.a.panes.settingsPage.Get() == pageMCP)
 }
 
 // folded reports whether a card stands at its small size, whatever size the

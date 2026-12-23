@@ -143,7 +143,7 @@ func snapCard(t *testing.T, a *App, name, label string) {
 	at := image.Pt(snapWidth+overviewWidth, snapHeight)
 	snap(t, name, at.X, at.Y, a.View)
 	snapEach(t, name+"-open", at, func() {
-		a.collapseInspection()
+		a.panes.collapseInspection()
 		a.View()
 	}, func(tt *ui.Tester) {
 		settle(tt)

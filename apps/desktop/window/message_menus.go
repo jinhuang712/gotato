@@ -39,7 +39,7 @@ func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 		m.Separator()
 		m.Item("Quote in the composer", ui.KeyQ).Icon(menuQuote).OnClick(func() { a.quote(cmp.Or(selected, it.Text)) })
 		if len(cv.live.Peek().Requests()) > 0 {
-			m.Item("Open usage", ui.KeyO).Icon(usageMark).OnClick(func() { a.openInspection(inspectionTarget{card: usageTarget}) })
+			m.Item("Open usage", ui.KeyO).Icon(usageMark).OnClick(func() { a.panes.openInspection(inspectionTarget{card: usageTarget}) })
 		}
 	})
 }
@@ -49,7 +49,7 @@ func (a *App) compactionMenu(line ui.Element, cv *conversation, it *timeline.Ite
 	a.contextMenu(line, func(m *letterMenu) {
 		// [CONTRACT] An earlier version can include a compaction absent from the current Context.
 		if it.Compaction != nil && slices.Contains(cv.live.Peek().Items(), it) {
-			m.Item("Open in Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.openContextAt(it.ID) })
+			m.Item("Open in Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.panes.openContextAt(it.ID) })
 		}
 		if it.Text != "" {
 			m.Item("Copy recap", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Text) })

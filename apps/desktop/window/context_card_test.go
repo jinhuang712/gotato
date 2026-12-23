@@ -149,7 +149,7 @@ func TestContextCardOpensContext(t *testing.T) {
 				t.Fatal(err)
 			}
 			settle(r.tt)
-			if !r.app.showsContext() {
+			if !r.app.panes.showsContext() {
 				t.Errorf("%s, %s: the Context view did not open", place, size)
 			}
 		}
@@ -166,7 +166,7 @@ func TestContextCardArrowOverComposer(t *testing.T) {
 	settle(r.tt)
 	r.tt.ClickAt(arrow)
 	settle(r.tt)
-	if !r.app.showsContext() {
+	if !r.app.panes.showsContext() {
 		t.Error("the arrow did not open the Context view")
 	}
 }
@@ -178,7 +178,7 @@ func TestContextCardKeyboard(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEnter)
 	settle(r.tt)
-	if !r.app.showsContext() {
+	if !r.app.panes.showsContext() {
 		t.Error("Enter did not open the Context view")
 	}
 }

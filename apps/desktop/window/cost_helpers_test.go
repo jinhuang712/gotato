@@ -36,7 +36,7 @@ func TestHelperCostOf(t *testing.T) {
 func TestTheCostOfTheSubAgents(t *testing.T) {
 	r := newRig(t)
 	cv := r.openPriced()
-	r.app.openInspection(inspectionTarget{card: cardCost})
+	r.app.panes.openInspection(inspectionTarget{card: cardCost})
 	settle(r.tt)
 	const whole = "101,800"
 	if r.shows("Sub-agents") || !r.shows(whole) {
@@ -50,7 +50,7 @@ func TestTheCostOfTheSubAgents(t *testing.T) {
 		r.daemon.helpers, r.daemon.helpersErr = helpers, err
 	}
 	set(someHelpers(), nil)
-	r.app.openInspection(inspectionTarget{card: cardCost})
+	r.app.panes.openInspection(inspectionTarget{card: cardCost})
 	settle(r.tt)
 	r.untilShows("Sub-agents")
 	for _, want := range []string{"Not in the total", "28,400 tokens", "$0.142", whole} {
@@ -69,6 +69,6 @@ func TestTheCostOfTheSubAgents(t *testing.T) {
 func TestSnapshotCostHelpers(t *testing.T) {
 	a, cv := costViewApp(t, costRecord)
 	cv.helpers.Set(helperCostOf(someHelpers()))
-	a.openInspection(inspectionTarget{card: cardCost})
+	a.panes.openInspection(inspectionTarget{card: cardCost})
 	snap(t, "cost-helpers", costTestWidth, costTestHeight, a.View)
 }

@@ -37,15 +37,15 @@ func TestKeymapFromPrefs(t *testing.T) {
 		}
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyI)
-	if a.showsContext() {
+	if a.panes.showsContext() {
 		t.Fatal("old shortcut opened context")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
 	settle(tt)
-	if !a.showsContext() {
+	if !a.panes.showsContext() {
 		t.Fatal("remapped shortcut did not open context")
 	}
-	a.settingsShown.Set(true)
+	a.panes.settingsShown.Set(true)
 	a.showShortcuts()
 	settle(tt)
 	if !slices.Contains(tt.Texts(), "K") || slices.Contains(tt.Texts(), "N") {
@@ -53,7 +53,7 @@ func TestKeymapFromPrefs(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyG)
 	settle(tt)
-	if a.settingsShown.Peek() {
+	if a.panes.settingsShown.Peek() {
 		t.Fatal("remapped escape did not leave settings")
 	}
 }

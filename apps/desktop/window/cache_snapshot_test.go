@@ -45,7 +45,7 @@ func TestSnapshotCache(t *testing.T) {
 	} {
 		a, _ := cacheApp(t, c.inputs)
 		view := func() {
-			a.openInspection(inspectionTarget{card: cardCache})
+			a.panes.openInspection(inspectionTarget{card: cardCache})
 			a.View()
 		}
 		snapEach(t, "cache-"+c.name, image.Pt(c.width, speedSnapHeight), view, func(tt *ui.Tester) {

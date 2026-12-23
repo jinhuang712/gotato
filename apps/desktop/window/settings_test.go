@@ -16,8 +16,8 @@ func settingsApp(page int, opened, revealed *[]string) *App {
 	a := sampleApp()
 	a.cfg.OpenPath = func(p string) { *opened = append(*opened, p) }
 	a.cfg.Reveal = func(p string) { *revealed = append(*revealed, p) }
-	a.settingsShown.Set(true)
-	a.settingsPage.Set(page)
+	a.panes.settingsShown.Set(true)
+	a.panes.settingsPage.Set(page)
 	c := a.catalog.Peek()
 	c.Workspace = "/Users/sam/dev/gotato"
 	a.catalog.Set(c)
@@ -44,7 +44,7 @@ func TestEscapeLeavesSettings(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.app.settingsShown.Peek() || r.shows("Keymap") {
+	if r.app.panes.settingsShown.Peek() || r.shows("Keymap") {
 		t.Errorf("Escape left Settings open")
 	}
 }

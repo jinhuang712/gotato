@@ -126,6 +126,6 @@ func (v *mcpSession) serverInk(place int) s.Color {
 // openMCPSettings goes to what holds for every conversation: the servers that
 // are bound and how each is connected.
 func (v *mcpSession) openMCPSettings() {
-	v.a.settingsPage.Set(pageMCP)
+	v.a.panes.settingsPage.Set(pageMCP)
 	v.a.ToggleSettings()
 }

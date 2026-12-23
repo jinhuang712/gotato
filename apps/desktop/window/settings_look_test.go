@@ -22,8 +22,8 @@ func TestAppearanceChangeIsKept(t *testing.T) {
 	if got := a.prefs.Peek(); got.Theme != "light" || got.TextSize != "small" {
 		t.Fatalf("New read %+v", got)
 	}
-	a.settingsShown.Set(true)
-	a.settingsPage.Set(pageAppearance)
+	a.panes.settingsShown.Set(true)
+	a.panes.settingsPage.Set(pageAppearance)
 	tt := ui.NewTester(a.View, rigWidth, rigHeight)
 	for _, label := range []string{"Dark", "Large", "Wrap", "Brief"} {
 		if err := tt.Click(label); err != nil {
@@ -43,8 +43,8 @@ func TestAppearanceChangeIsKept(t *testing.T) {
 // Every key of a shortcut is drawn on a cap of its own.
 func TestShortcutsDrawOneCapPerKey(t *testing.T) {
 	a := sampleApp()
-	a.settingsShown.Set(true)
-	a.settingsPage.Set(pageKeymap)
+	a.panes.settingsShown.Set(true)
+	a.panes.settingsPage.Set(pageKeymap)
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	tt.Frame()
 	keys := []string{"⌘", "N", "⇧", "↩", "esc"}
@@ -65,8 +65,8 @@ func TestShortcutsDrawOneCapPerKey(t *testing.T) {
 // the way it leaves stays drawn over it all the way.
 func TestASegmentThumbSlidesUnderTheNames(t *testing.T) {
 	r := newRig(t)
-	r.app.settingsShown.Set(true)
-	r.app.settingsPage.Set(pageAppearance)
+	r.app.panes.settingsShown.Set(true)
+	r.app.panes.settingsPage.Set(pageAppearance)
 	settle(r.tt)
 	first, ok := r.tt.Find("Brief")
 	last, found := r.tt.Find("Verbose")

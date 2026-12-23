@@ -93,7 +93,7 @@ func speedRig(t *testing.T, replies []speedReply, width, height float32) *cardRi
 	t.Helper()
 	a, _ := usageAppWith(t, speedEvents(replies))
 	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
-	a.openInspection(inspectionTarget{card: cardSpeed})
+	a.panes.openInspection(inspectionTarget{card: cardSpeed})
 	settle(r.tt)
 	return r
 }

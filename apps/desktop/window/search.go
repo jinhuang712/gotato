@@ -63,7 +63,7 @@ func (a *App) OpenSearch() { a.search.open() }
 // open shows the search view alone, gives its field the focus, and looks for
 // the text it held again.
 func (s *searching) open() {
-	s.a.showOnly(paneSearch)
+	s.a.panes.showOnly(paneSearch)
 	s.shown.Set(true)
 	if s.field.Valid() {
 		s.field.Focus()

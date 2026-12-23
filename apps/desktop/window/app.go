@@ -135,15 +135,11 @@ type App struct {
 	// composer with its controls.
 	picker  modelPicker
 	compose composerView
-	// settingsShown says the Settings view shows in place of the
-	// conversation, and settingsPage which of its pages is open.
-	settingsShown *ui.Signal[bool]
-	settingsPage  *ui.Signal[int]
+	// panes is what shows under the header.
+	panes *panes
 	// prefs are how the person likes the window to look.
 	prefs *ui.Signal[Prefs]
 	keys  map[string]binding
-	// inspection holds the expanded card and any selected timeline entry.
-	inspection *ui.Signal[inspectionTarget]
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState
@@ -224,11 +220,9 @@ func New(cfg Config) *App {
 // in the conversation's place closed, and nothing typed, dragged or read.
 func (a *App) initViews() {
 	a.moreOpen = ui.NewSignal(false)
-	a.settingsShown = ui.NewSignal(false)
-	a.settingsPage = ui.NewSignal(0)
-	a.inspection = ui.NewSignal(inspectionTarget{})
 	a.spaces = newSpaceState(a)
 	a.search = newSearching(a)
+	a.panes = newPanes(a.convs, &a.spaces, &a.search)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
 	a.sizes = newCompactSizes(a)

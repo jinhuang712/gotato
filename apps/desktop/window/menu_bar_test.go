@@ -205,7 +205,7 @@ func TestMenuBarHelpAndExport(t *testing.T) {
 	}
 	r.pickBar(bar["Keyboard Shortcuts"])
 	r.pickBar(bar["Keyboard Shortcuts"])
-	if r.app.pane() != paneSettings || r.app.settingsPage.Peek() != pageKeymap || bar["Fork Session"].IsEnabled() {
+	if r.app.panes.shown() != paneSettings || r.app.panes.settingsPage.Peek() != pageKeymap || bar["Fork Session"].IsEnabled() {
 		t.Fatal("expected Keymap with session commands disabled")
 	}
 }

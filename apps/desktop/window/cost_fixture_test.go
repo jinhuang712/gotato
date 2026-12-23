@@ -192,7 +192,7 @@ func costRig(t *testing.T, steps []costStep, width, height float32) *cardRig {
 func costRigOf(t *testing.T, a *App, width, height float32) *cardRig {
 	t.Helper()
 	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
-	a.openInspection(inspectionTarget{card: cardCost})
+	a.panes.openInspection(inspectionTarget{card: cardCost})
 	settle(r.tt)
 	return r
 }

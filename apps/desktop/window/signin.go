@@ -69,18 +69,12 @@ func (v *signInView) leave() {
 // connected. A binding that calls it follows the catalog.
 func (m *modelsView) unconnected() bool { return m.a.loaded.Get() && !m.a.catalog.Get().KeySet }
 
-// openModels shows the Models page of Settings.
-func (a *App) openModels() {
-	a.settingsPage.Set(pageModels)
-	a.settingsShown.Set(true)
-}
-
 // connectLine builds the line over the composer that leads to the Models
 // page while the Daemon answers and no provider is connected.
 func (m *modelsView) connectLine() {
 	a := m.a
 	ui.Show(func() bool { return m.unconnected() && a.link.Get() == linkUp }, func() {
-		ui.ButtonBase().Key("connect").OnClick(a.openModels).
+		ui.ButtonBase().Key("connect").OnClick(a.panes.openModels).
 			Style(s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(a.look.text2), s.Background(a.look.fill), s.Hover(s.Background(a.look.fill2))).
 			Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Start)).Children(func() {

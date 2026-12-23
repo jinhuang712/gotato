@@ -124,8 +124,8 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 	r.daemon.mcp.list = list
 	r.daemon.mcp.mu.Unlock()
 	r.app.cfg.OpenPath = func(string) {}
-	r.app.settingsShown.Set(true)
-	r.app.settingsPage.Set(pageMCP)
+	r.app.panes.settingsShown.Set(true)
+	r.app.panes.settingsPage.Set(pageMCP)
 	want := mcpAsk
 	if len(list.Servers) > 0 {
 		want = list.Servers[len(list.Servers)-1].Name
@@ -228,8 +228,8 @@ func TestTheMCPPageAsksTheAgentForAnyOtherChange(t *testing.T) {
 		}
 		settle(r.tt)
 		draft := r.app.draft.Peek()
-		if r.app.settingsShown.Peek() || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "/.config/gotato/mcp.json") {
-			t.Errorf("asking the Agent left Settings shown %v with the draft %q", r.app.settingsShown.Peek(), draft)
+		if r.app.panes.settingsShown.Peek() || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "/.config/gotato/mcp.json") {
+			t.Errorf("asking the Agent left Settings shown %v with the draft %q", r.app.panes.settingsShown.Peek(), draft)
 		}
 	}
 }

@@ -34,8 +34,8 @@ func (a *App) View() {
 			a.spaces.keys()
 			a.search.keys()
 			a.body()
-			ui.Show(a.settingsShown, a.settings)
-			ui.DynamicOn(a.inspection.Get, func(target inspectionTarget) {
+			ui.Show(a.panes.settingsShown, a.settings)
+			ui.DynamicOn(a.panes.inspection.Get, func(target inspectionTarget) {
 				if target.card != "" {
 					a.contextView(a.convs.current(), target)
 				}
@@ -51,7 +51,7 @@ func (a *App) View() {
 		a.stayHere()
 		a.convs.letGo(before)
 	})
-	ui.Watch(a.pane, func(now, was pane) {
+	ui.Watch(a.panes.shown, func(now, was pane) {
 		if now == paneBody && was != paneBody {
 			// The composer takes the focus only once it shows again.
 			a.focusComposer()
@@ -71,7 +71,7 @@ func (a *App) windowWidth() float32 { return a.root.LayoutBounds().W }
 func (a *App) body() {
 	a.shortcuts()
 	basis := ui.AnimateTo(a.startHeight, foldMotion)
-	ui.Column().Hidden(func() bool { return a.pane() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).
+	ui.Column().Hidden(func() bool { return a.panes.shown() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).
 		OnFileDrop(a.handing.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
 		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
 			ui.DynamicOn(a.convs.currentID, func(id string) {
@@ -90,7 +90,7 @@ func (a *App) body() {
 // shortcuts takes a conversation key only while it has something to do,
 // so that it reaches what else would take it.
 func (a *App) shortcuts() {
-	ui.Show(func() bool { return a.pane() == paneBody && a.convs.current() != nil }, func() {
+	ui.Show(func() bool { return a.panes.shown() == paneBody && a.convs.current() != nil }, func() {
 		a.keys["jump_to_end"].bind(func() { a.convs.current().scrollToEnd() })
 		a.keys["find"].bind(a.find.show)
 	})
@@ -110,7 +110,7 @@ func (a *App) stoppable() bool {
 // unpaneled says the conversation shows with no panel open that Escape
 // closes first.
 func (a *App) unpaneled() bool {
-	return a.pane() == paneBody && !a.composerPanelOpen()
+	return a.panes.shown() == paneBody && !a.composerPanelOpen()
 }
 
 // composerPanelOpen says a panel of the composer shows: the models, the
@@ -140,9 +140,9 @@ func (a *App) ToggleOverview() {
 
 // ToggleSettings shows the Settings view, or goes back to the conversation.
 func (a *App) ToggleSettings() {
-	a.settingsShown.Set(!a.settingsShown.Peek())
-	if a.settingsShown.Peek() {
-		a.showOnly(paneSettings)
+	a.panes.settingsShown.Set(!a.panes.settingsShown.Peek())
+	if a.panes.settingsShown.Peek() {
+		a.panes.showOnly(paneSettings)
 		a.reload()
 	}
 }

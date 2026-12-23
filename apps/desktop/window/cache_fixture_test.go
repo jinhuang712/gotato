@@ -83,7 +83,7 @@ func cacheRig(t *testing.T, inputs []models.Usage, width, height float32) *cardR
 func cacheRigOf(t *testing.T, a *App, width, height float32) *cardRig {
 	t.Helper()
 	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
-	a.openInspection(inspectionTarget{card: cardCache})
+	a.panes.openInspection(inspectionTarget{card: cardCache})
 	settle(r.tt)
 	return r
 }

@@ -186,7 +186,7 @@ func TestSnapshotOverview(t *testing.T) {
 
 func TestSnapshotSettings(t *testing.T) {
 	a := sampleApp()
-	a.settingsShown.Set(true)
+	a.panes.settingsShown.Set(true)
 	a.status.Set(contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
 		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1}})
 	snap(t, "settings", snapWidth, snapHeight, a.View)

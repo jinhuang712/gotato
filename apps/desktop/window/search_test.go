@@ -114,8 +114,8 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 	r.daemon.records = map[string][]core.Event{"s1": sampleEvents(t)}
 	r.daemon.found = []contract.SessionFound{found}
 	r.clickNamed("Search")
-	if r.app.pane() != paneSearch || !r.tt.Focused("Search") {
-		t.Fatalf("Search opened %v, showing %q", r.app.pane(), r.tt.Texts())
+	if r.app.panes.shown() != paneSearch || !r.tt.Focused("Search") {
+		t.Fatalf("Search opened %v, showing %q", r.app.panes.shown(), r.tt.Texts())
 	}
 	r.tt.Type("chat")
 	r.tt.Advance(searchPause / 2)
@@ -135,8 +135,8 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 
 	r.clickNamed("Edited apps/desktop/window/chat.go")
 	r.until("the match shows", func() bool { return r.shows("3 of 4") })
-	if r.app.pane() != paneBody || r.app.convs.selected.Peek() != "s1" || r.app.find.query.Peek() != "chat.go" {
-		t.Errorf("the match opened %v, %q, finding %q", r.app.pane(), r.app.convs.selected.Peek(), r.app.find.query.Peek())
+	if r.app.panes.shown() != paneBody || r.app.convs.selected.Peek() != "s1" || r.app.find.query.Peek() != "chat.go" {
+		t.Errorf("the match opened %v, %q, finding %q", r.app.panes.shown(), r.app.convs.selected.Peek(), r.app.find.query.Peek())
 	}
 
 	r.clickNamed("Search")
@@ -145,7 +145,7 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.app.pane() == paneSearch {
+	if r.app.panes.shown() == paneSearch {
 		t.Errorf("Escape left the search open")
 	}
 }

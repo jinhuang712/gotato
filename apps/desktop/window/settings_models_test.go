@@ -269,7 +269,7 @@ func TestFindAnotherProvider(t *testing.T) {
 // for the provider.
 func TestAskTheAgent(t *testing.T) {
 	r, _ := newModelsRig(t)
-	r.click("Something else? Ask the agent", func() bool { return !r.app.settingsShown.Peek() })
+	r.click("Something else? Ask the agent", func() bool { return !r.app.panes.settingsShown.Peek() })
 	if got := r.app.draft.Peek(); got != modelsDraft(r.app.models.modelsFile()) {
 		t.Errorf("the composer holds %q", got)
 	}

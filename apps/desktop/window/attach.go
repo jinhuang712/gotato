@@ -179,7 +179,7 @@ func (a *App) AttachFiles() { a.handing.pickFiles() }
 // pickFiles asks the person for files while the conversation shows, and hands
 // over those they pick.
 func (h *handing) pickFiles() {
-	if h.a.cfg.PickFiles == nil || h.a.pane() != paneBody {
+	if h.a.cfg.PickFiles == nil || h.a.panes.shown() != paneBody {
 		return
 	}
 	go func() {

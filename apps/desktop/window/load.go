@@ -45,7 +45,7 @@ func (a *App) reload() {
 				a.loaded.Set(true)
 				// [CONTRACT] first-start setup must not cover a requested Session.
 				if first && !catalog.KeySet && a.convs.selected.Peek() == "" {
-					a.openModels()
+					a.panes.openModels()
 				}
 			}
 		})

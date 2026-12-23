@@ -47,9 +47,9 @@ func newSidebar(a *App) sidebar {
 // show, their pages in their place.
 func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 	a := b.a
-	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill), style.Background(a.look.chrome), style.When(a.showsContext, style.Background(a.look.fill))).Children(func() {
+	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill), style.Background(a.look.chrome), style.When(a.panes.showsContext, style.Background(a.look.fill))).Children(func() {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
-		ui.Show(a.settingsShown, a.settingsSide, func() {
+		ui.Show(a.panes.settingsShown, a.settingsSide, func() {
 			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
 				ui.Row().Style(style.Gap(sideGap)).Children(func() {
 					a.sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
@@ -79,7 +79,7 @@ func (b *sidebar) sidePane(bar ui.Reader[ui.TitleBar]) {
 			style.Width(func() style.Length { return style.Px(w.Get()) })).
 		Children(func() {
 			b.sidebar(bar)
-			ui.Show(a.showsContext, func() { ui.Box().Style(style.Width(1), style.Background(a.look.fill)) }, a.divider)
+			ui.Show(a.panes.showsContext, func() { ui.Box().Style(style.Width(1), style.Background(a.look.fill)) }, a.divider)
 		})
 }
 
@@ -116,7 +116,7 @@ func (b *sidebar) sideFoot() {
 	ui.Column().Style(style.NoShrink(true), style.Padding(sidePad)).Children(func() {
 		a.sideAction("settings", iconSettings, "Settings").
 			Style(style.Dynamic(func() style.Attr {
-				if a.settingsShown.Get() {
+				if a.panes.settingsShown.Get() {
 					return sideOn
 				}
 				return style.Attr{}
@@ -140,9 +140,9 @@ func (a *App) startNew() {
 	a.problem.Set("")
 	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
 	// to show for a moment, followSeen would keep a result nobody saw as looked at.
-	a.collapseInspection()
+	a.panes.collapseInspection()
 	a.convs.selected.Set("")
-	a.showOnly(paneBody)
+	a.panes.showOnly(paneBody)
 	a.picker.pickedModel.Set("")
 	a.picker.pickedEffort.Set("")
 	a.focusComposer()

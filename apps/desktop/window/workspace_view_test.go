@@ -56,8 +56,8 @@ func TestTheWorkspaceViewHoldsEveryPart(t *testing.T) {
 	if got := r.app.title(); got != "Workspace" {
 		t.Errorf("the title is %q", got)
 	}
-	if r.app.pane() != paneWorkspace {
-		t.Errorf("the pane is %v", r.app.pane())
+	if r.app.panes.shown() != paneWorkspace {
+		t.Errorf("the pane is %v", r.app.panes.shown())
 	}
 	if r.shows("Not available") != r.shows("Scans") {
 		t.Error("the missing folder is not told apart")

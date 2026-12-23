@@ -51,7 +51,7 @@ func planView(t *testing.T, labels []string, marks, status string) *talk {
 	k.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
 	k.asks("Keep the drafts")
 	k.plans(labels, marks, status)
-	k.app.openInspection(inspectionTarget{card: cardProgress})
+	k.app.panes.openInspection(inspectionTarget{card: cardProgress})
 	settle(k.tt)
 	return k
 }
@@ -249,7 +249,7 @@ func TestExpandedProgressEscapes(t *testing.T) {
 	k := planView(t, draftSteps, "dddippp", draftStatus)
 	k.tt.Key(0, ui.KeyEscape)
 	settle(k.tt)
-	if k.app.showsContext() {
+	if k.app.panes.showsContext() {
 		t.Errorf("escape leaves the view open: %q", k.tt.Texts())
 	}
 }

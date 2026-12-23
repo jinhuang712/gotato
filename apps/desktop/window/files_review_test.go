@@ -54,7 +54,7 @@ func TestFileMenuReview(t *testing.T) {
 	}
 	k.rest()
 	k.click("View diff")
-	if r.app.inspection.Peek().item != filepath.Join(workFolder, "old.xlsx") || !r.shows("Compare with HEAD") {
+	if r.app.panes.inspection.Peek().item != filepath.Join(workFolder, "old.xlsx") || !r.shows("Compare with HEAD") {
 		t.Fatalf("wrong review: %q", r.tt.Texts())
 	}
 	k.click("Compare with HEAD")
@@ -75,7 +75,7 @@ func TestFileReviewWorkingTree(t *testing.T) {
 	writeVersion(t, root, "task.txt", "working copy\n")
 	r, k := filesRig(t, timeline.FileChange{Path: path})
 	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: root}})
-	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.app.panes.openInspection(inspectionTarget{card: cardFiles})
 	k.rest()
 	if !r.shows("No recorded diff for this change") || r.shows("working copy") {
 		t.Fatal(r.tt.Texts())
@@ -93,7 +93,7 @@ func TestFileReviewWorkingTree(t *testing.T) {
 
 func TestFirstChangeWhileReviewing(t *testing.T) {
 	r, k := filesRig(t)
-	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.app.panes.openInspection(inspectionTarget{card: cardFiles})
 	k.rest()
 	const path = workFolder + "/hello.txt"
 	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: path, Content: "hello"}, map[string]string{contract.MetaPath: path, contract.MetaAdded: "1", contract.MetaCreated: "true"})
@@ -110,7 +110,7 @@ func reviewed(t *testing.T) (*cardRig, *talk) {
 	k.reads("notes/ideas.md", "layout.go", "main.go")
 	k.changeCall(contract.ToolEdit, contract.EditArgs{Path: workFolder + "/main.go", OldText: "old text", NewText: "new text"}, map[string]string{contract.MetaPath: workFolder + "/main.go", contract.MetaAdded: "1", contract.MetaRemoved: "1"})
 	k.rest()
-	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.app.panes.openInspection(inspectionTarget{card: cardFiles})
 	settle(r.tt)
 	return r, k
 }
@@ -153,7 +153,7 @@ func TestTheFilesPageInANarrowWindow(t *testing.T) {
 func TestTheFilesPageOfReadsAlone(t *testing.T) {
 	r, k := filesRig(t)
 	k.reads("notes/ideas.md", "layout.go")
-	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.app.panes.openInspection(inspectionTarget{card: cardFiles})
 	settle(r.tt)
 	r.saysAll("2 files", "2 read", "work/notes")
 	r.saysNone("Changed", "No files changed", "Compare with HEAD")
@@ -170,7 +170,7 @@ func TestTheFilesPageOfReadsAlone(t *testing.T) {
 // The page of files that were only changed has no heading for those read.
 func TestTheFilesPageOfChangesAlone(t *testing.T) {
 	r, _ := filesRig(t, workFiles...)
-	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.app.panes.openInspection(inspectionTarget{card: cardFiles})
 	r.saysAll("5 files", "Changed")
 	r.saysNone("Read")
 }

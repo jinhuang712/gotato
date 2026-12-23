@@ -36,7 +36,7 @@ func longSources(t *testing.T, pages int) *cardRig {
 		k.changeCall(contract.ToolWebFetch, contract.WebFetchArgs{URL: fmt.Sprintf("https://docs.example.com/%d", i)}, map[string]string{contract.MetaTitle: longPage(i)})
 	}
 	k.rest()
-	r.app.openInspection(inspectionTarget{card: cardSources})
+	r.app.panes.openInspection(inspectionTarget{card: cardSources})
 	settle(r.tt)
 	return r
 }

@@ -171,7 +171,7 @@ func TestTheGroundUnderThePointer(t *testing.T) {
 // ground under the pointer and opens on a click, and a search has neither.
 func TestTheRowsOfTheSourcesPage(t *testing.T) {
 	r := usedRig(t, cardSources)
-	r.app.openInspection(inspectionTarget{card: cardSources})
+	r.app.panes.openInspection(inspectionTarget{card: cardSources})
 	settle(r.tt)
 	for label, opens := range map[string]bool{"Invoice rules, web pages": true, "tax codes, searches": false} {
 		r.tt.MoveTo(ui.Point{})

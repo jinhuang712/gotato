@@ -96,7 +96,7 @@ func TestInspectionRowActionsStayWithItem(t *testing.T) {
 		{cardTasks, "npm run dev, running", "Copy command", "npm run dev"},
 	} {
 		r := usageRig(t)
-		r.app.openInspection(inspectionTarget{card: item.card})
+		r.app.panes.openInspection(inspectionTarget{card: item.card})
 		settle(r.tt)
 		if err := r.tt.RightClick(item.name); err != nil {
 			t.Fatal(err)
@@ -117,7 +117,7 @@ func TestInspectionRowActionsStayWithItem(t *testing.T) {
 
 func TestExpandedProgressHeaderOnlyCollapses(t *testing.T) {
 	r := usageRig(t)
-	r.app.openInspection(inspectionTarget{card: cardProgress})
+	r.app.panes.openInspection(inspectionTarget{card: cardProgress})
 	settle(r.tt)
 	if _, ok := r.tt.Find("Copy checklist"); ok {
 		t.Errorf("the header copies: %q", r.tt.Texts())
@@ -132,7 +132,7 @@ func TestExpandedProgressHeaderOnlyCollapses(t *testing.T) {
 func TestExpandedMeasurementScale(t *testing.T) {
 	for _, tc := range []struct{ card, curve string }{{cardCache, "Hit rate chart"}, {cardSpeed, "Output speed chart"}} {
 		r := usageRig(t)
-		r.app.openInspection(inspectionTarget{card: tc.card})
+		r.app.panes.openInspection(inspectionTarget{card: tc.card})
 		for _, width := range []float32{1280, 480} {
 			r.tt.Resize(width, snapHeight)
 			settle(r.tt)
@@ -145,7 +145,7 @@ func TestExpandedMeasurementScale(t *testing.T) {
 
 func TestExpandedUsageFillsColumn(t *testing.T) {
 	r := usageRig(t)
-	r.app.openInspection(inspectionTarget{card: usageTarget})
+	r.app.panes.openInspection(inspectionTarget{card: usageTarget})
 	settle(r.tt)
 	request, cost := r.mustFind("Request"), r.mustFind("Cost")
 	if width := cost.X + cost.W - request.X; width < contextMaxWidth-2*contextPad-1 {
@@ -155,7 +155,7 @@ func TestExpandedUsageFillsColumn(t *testing.T) {
 
 func TestExpandedCounts(t *testing.T) {
 	r := usageRig(t)
-	r.app.openInspection(inspectionTarget{card: cardFiles})
+	r.app.panes.openInspection(inspectionTarget{card: cardFiles})
 	settle(r.tt)
 	if !r.shows("15 files") {
 		t.Errorf("Files has no total: %q", r.tt.Texts())
@@ -164,7 +164,7 @@ func TestExpandedCounts(t *testing.T) {
 
 func TestUsageColumnsAtNarrowWidth(t *testing.T) {
 	r := usageRig(t)
-	r.app.openInspection(inspectionTarget{card: usageTarget})
+	r.app.panes.openInspection(inspectionTarget{card: usageTarget})
 	for _, w := range []float32{480, 1200} {
 		r.tt.Resize(w, snapHeight)
 		settle(r.tt)

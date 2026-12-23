@@ -19,7 +19,7 @@ func TestOpenSessionFromAnotherView(t *testing.T) {
 	settle(r.tt)
 	r.app.OpenSession(cv.id)
 	settle(r.tt)
-	if r.app.pane() != paneBody || !r.typing() || r.app.draft.Peek() != "a draft" {
+	if r.app.panes.shown() != paneBody || !r.typing() || r.app.draft.Peek() != "a draft" {
 		t.Fatalf("expected the conversation and its draft, got %q", r.tt.Texts())
 	}
 	if cv.feed != feed {
