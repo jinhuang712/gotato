@@ -35,7 +35,7 @@ func (h *Harness) setExperimental(w http.ResponseWriter, r *http.Request) {
 	}
 	state, err := h.cfg.Experimental.Set(patch)
 	if err != nil {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, err.Error()))
+		writeError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeExperimental)

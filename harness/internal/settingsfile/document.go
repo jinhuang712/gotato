@@ -3,7 +3,6 @@ package settingsfile
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -27,7 +26,7 @@ func Parse(text []byte) (*Document, error) {
 		return nil, err
 	}
 	if members == nil {
-		return nil, errors.New("root value is null")
+		return nil, errNull
 	}
 	return &Document{text: slices.Clone(text)}, nil
 }
@@ -49,6 +48,19 @@ func (d *Document) Get(path ...string) json.RawMessage {
 	return slices.Clone(json.RawMessage(d.text[at:end]))
 }
 
+// Decode reads the value at path into into, and reports whether there is one. A
+// value of another form is an error that names the path.
+func (d *Document) Decode(into any, path ...string) (found bool, err error) {
+	raw := d.Get(path...)
+	if raw == nil {
+		return false, nil
+	}
+	if err := json.Unmarshal(raw, into); err != nil {
+		return true, &shapeError{fmt.Sprintf("%s does not parse: %v", strings.Join(path, "."), err)}
+	}
+	return true, nil
+}
+
 // Set puts value at path. Objects on the way are made where they are missing
 // or null, and one that holds something else is an error.
 func (d *Document) Set(value any, path ...string) error {
@@ -56,7 +68,7 @@ func (d *Document) Set(value any, path ...string) error {
 	for i, name := range path {
 		obj := objectAt(d.text, at)
 		if !obj.ok {
-			return fmt.Errorf("%s is not an object", strings.Join(path[:i], "."))
+			return &shapeError{strings.Join(path[:i], ".") + " is not an object"}
 		}
 		m, found := obj.last(name)
 		rest := path[i+1:]

@@ -1,13 +1,8 @@
-// Package experimental reads and persists optional experimental feature toggles
-// under <GlobalDir>/experimental.json, preserving unknown keys across updates.
+// Package experimental keeps the person's switches of the features that are
+// still tried out, in the experimental file of the configuration directory.
 package experimental
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"os"
-	"path/filepath"
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -16,85 +11,68 @@ import (
 
 const keyRemember = "remember"
 
-// Store manages the Daemon's experimental feature flags. It is safe for
-// concurrent use across goroutines and local peer Daemons sharing GlobalDir.
+// Store is the person's flags. It is safe for concurrent use, also by other
+// Daemons that share the directory.
 type Store struct {
-	dir string
-	mu  sync.Mutex
-	mem contract.ExperimentalFlags
+	file settingsfile.File
+
+	mu sync.Mutex
+	// kept are the flags of a Store with no directory; guarded by mu.
+	kept contract.ExperimentalFlags
 }
 
-// New returns a Store rooted at globalDir, or an in-memory Store when globalDir
-// is empty.
+// New returns the Store of a configuration directory, or one that keeps the
+// flags in memory when globalDir is empty.
 func New(globalDir string) *Store {
-	return &Store{dir: globalDir}
+	return &Store{file: settingsfile.In(globalDir, contract.ExperimentalFile)}
 }
 
-// Get returns the current experimental flags and any parse/read problems.
+// Get is the flags as they stand, and what could not be read of them.
 func (s *Store) Get() contract.ExperimentalState {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.dir == "" {
-		return contract.ExperimentalState{Flags: s.mem}
+	if s.file.Path() == "" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return contract.ExperimentalState{Flags: s.kept}
 	}
-	flags, probs := readFlags(s.filePath())
-	return contract.ExperimentalState{Flags: flags, Problems: probs}
+	doc, err := s.file.Read()
+	if err != nil {
+		return contract.ExperimentalState{Problems: []string{err.Error()}}
+	}
+	return s.stateOf(doc)
 }
 
-// EnabledRemember reports whether experimental.remember is currently enabled.
+// stateOf is the flags a document holds. A flag that is not a boolean is off
+// and a problem.
+func (s *Store) stateOf(doc *settingsfile.Document) (state contract.ExperimentalState) {
+	if _, err := doc.Decode(&state.Flags.Remember, keyRemember); err != nil {
+		state.Problems = []string{s.file.Path() + ": remember must be boolean"}
+	}
+	return state
+}
+
+// EnabledRemember reports whether the person turned on remember.
 func (s *Store) EnabledRemember() bool {
 	return s.Get().Flags.Remember
 }
 
-// Set updates the non-nil fields in patch atomically and returns the new state.
-func (s *Store) Set(patch contract.SetExperimental) (contract.ExperimentalState, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.dir == "" {
+// Set changes the flags that patch gives, and returns the state after it.
+func (s *Store) Set(patch contract.SetExperimental) (state contract.ExperimentalState, err error) {
+	if s.file.Path() == "" {
+		s.mu.Lock()
+		defer s.mu.Unlock()
 		if patch.Remember != nil {
-			s.mem.Remember = *patch.Remember
+			s.kept.Remember = *patch.Remember
 		}
-		return contract.ExperimentalState{Flags: s.mem}, nil
+		return contract.ExperimentalState{Flags: s.kept}, nil
 	}
-	path := s.filePath()
-	if err := settingsfile.Edit(path, func(text []byte) ([]byte, error) {
-		file, err := settingsfile.Parse(text)
-		if err != nil {
-			return nil, fmt.Errorf("experimental: cannot update corrupt %s: %w", path, err)
-		}
+	err = s.file.Change(func(doc *settingsfile.Document) error {
 		if patch.Remember != nil {
-			err = file.Set(*patch.Remember, keyRemember)
+			if err := doc.Set(*patch.Remember, keyRemember); err != nil {
+				return err
+			}
 		}
-		return file.Text(), err
-	}); err != nil {
-		return contract.ExperimentalState{}, err
-	}
-	flags, _ := readFlags(path)
-	return contract.ExperimentalState{Flags: flags}, nil
-}
-
-func (s *Store) filePath() string {
-	return filepath.Join(s.dir, contract.ExperimentalFile)
-}
-
-func readFlags(path string) (contract.ExperimentalFlags, []string) {
-	data, err := os.ReadFile(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return contract.ExperimentalFlags{}, nil
-	}
-	if err != nil {
-		return contract.ExperimentalFlags{}, []string{fmt.Sprintf("%s: %v", path, err)}
-	}
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(data, &doc); err != nil || doc == nil {
-		return contract.ExperimentalFlags{}, []string{fmt.Sprintf("%s: invalid JSON object", path)}
-	}
-	var flags contract.ExperimentalFlags
-	var probs []string
-	if raw, ok := doc[keyRemember]; ok {
-		if err := json.Unmarshal(raw, &flags.Remember); err != nil {
-			probs = append(probs, fmt.Sprintf("%s: remember must be boolean", path))
-		}
-	}
-	return flags, probs
+		state = s.stateOf(doc)
+		return nil
+	})
+	return state, err
 }
