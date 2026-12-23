@@ -184,7 +184,7 @@ func TestSpeedEmptyRange(t *testing.T) {
 	r.click("Time window: All replies")
 	r.tt.Drag(r.track(0.83), r.track(0.89))
 	settle(r.tt)
-	if !r.shows("No samples in this range") || !r.shows("The selected time falls within a compaction gap.") || r.shows("Peak speed") {
+	if !r.shows("No replies in this range") || !r.shows("The selected time falls within a compaction gap.") || r.shows("Peak speed") {
 		t.Fatalf("the empty range shows %q", r.tt.Texts())
 	}
 	r.key(0, ui.KeyEscape)

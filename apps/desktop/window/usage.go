@@ -102,9 +102,10 @@ func (u *usage) holds(name string) bool {
 		return u.costFigures.Get().known
 	case cardCache:
 		return u.cache.Get().used
-	default:
+	case cardSpeed:
 		return u.speedNow.Get().Latest > 0
 	}
+	return false
 }
 
 // followCountdown sets one timer for the next change of the cache's countdown,

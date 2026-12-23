@@ -136,10 +136,12 @@ func TestACompactionIsInFlightUntilItEnds(t *testing.T) {
 		core.RunEnded{Header: q.stored(), Status: core.RunStatusFailed},
 	} {
 		s := timeline.New()
-		if s.Apply(core.CompactionStarted{}); !s.Compacting() {
+		s.Apply(core.CompactionStarted{})
+		if !s.Compacting() {
 			t.Error("a compaction that started is not in flight")
 		}
-		if s.Apply(end); s.Compacting() {
+		s.Apply(end)
+		if s.Compacting() {
 			t.Errorf("a compaction is in flight after %s", end.Kind())
 		}
 	}

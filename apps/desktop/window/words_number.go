@@ -33,10 +33,12 @@ func grouped(n int) string {
 	return text
 }
 
-// The counts a number of tokens is written in past them.
+// The counts a number of tokens is written in past them. From wholeThousands on
+// the thousands have no decimal.
 const (
-	thousand = 1000
-	million  = 1000 * thousand
+	thousand       = 1000
+	wholeThousands = 10 * thousand
+	million        = 1000 * thousand
 )
 
 // thousands writes a count of tokens in a few characters: 820, 4.1k, 38k,
@@ -45,7 +47,7 @@ func thousands(n int) string {
 	switch {
 	case n < thousand:
 		return strconv.Itoa(n)
-	case n < 10*thousand:
+	case n < wholeThousands:
 		return fmt.Sprintf("%.1fk", float64(n)/thousand)
 	case n < million:
 		return fmt.Sprintf("%dk", n/thousand)

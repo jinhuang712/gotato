@@ -17,6 +17,7 @@ type contextLimits struct {
 	known              bool
 }
 
+// The sizes of the part that says how full the window is, in points.
 const (
 	contextFigure     = 22
 	contextShare      = 17
@@ -70,7 +71,8 @@ func (p *contextPage) capacityBar(ctx timeline.Context, l contextLimits) {
 		a.contextMeter(ctx, l.window, contextBar, p.rows).Style(s.Width(s.Fill))
 		for _, v := range []int{l.soft, l.hard} {
 			if v > 0 && v < l.window {
-				ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), s.Left(s.Percent(100*float32(v)/float32(l.window))), s.Top(-contextTickOver), s.Height(contextBar+2*contextTickOver), s.Width(contextTickWidth), s.Radius(1), s.Background(a.look.muted))
+				place := s.Of(s.Position(s.Absolute), s.Left(s.Percent(100*float32(v)/float32(l.window))), s.Top(-contextTickOver))
+				ui.Box().IgnoreInput(true).Style(place, s.Height(contextBar+2*contextTickOver), s.Width(contextTickWidth), s.Radius(1), s.Background(a.look.muted))
 			}
 		}
 	})

@@ -89,7 +89,7 @@ func (v *speedView) notesPanel() { v.trendNotes(speedNotes) }
 
 // emptyRange stands in place of the charts of a window with no replies.
 func (v *speedView) emptyRange() {
-	v.trendNothing(iconCompaction, "No samples in this range", func() string { return v.shown.Get().emptyReason() }, func() {
+	v.trendNothing(iconCompaction, "No replies in this range", func() string { return v.shown.Get().emptyReason() }, func() {
 		v.textButton("speed-full", "Show all replies", nil, nil).Style(s.Background(v.look.fill), s.Margin(gapLoose, 0, 0, 0)).OnClick(func() {
 			v.window.Set(speedWindow{})
 			v.period.Set(false)
@@ -97,7 +97,7 @@ func (v *speedView) emptyRange() {
 	})
 }
 
-// figures builds the figures of the window in one row, or in pairs.
+// totals builds the figures of the window in one row, or in pairs.
 func (v *speedView) totals(l trendLayout) {
 	named := func(mark *ui.SVG, name string) func() { return func() { v.trendFigureName(mark, name) } }
 	of := func(text func(*speedShown) string) func() string {

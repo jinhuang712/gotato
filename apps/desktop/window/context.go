@@ -7,6 +7,9 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
+// The sizes of the Context's page and of the views that share its form, in
+// points. contextColumns is the width from which a page has two columns, and
+// contextFromOpacity is how much a view shows as it begins to come in.
 const (
 	contextPad          = 28
 	contextGap          = 34

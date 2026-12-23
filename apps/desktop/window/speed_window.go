@@ -53,6 +53,10 @@ func (w speedWindow) label(zone *time.Location) string {
 const (
 	clockLayout = "15:04:05"
 	dayLayout   = "Jan 2"
+	// minuteLayout is a time without its seconds, and dayMinuteLayout one with
+	// its day.
+	minuteLayout    = "15:04"
+	dayMinuteLayout = dayLayout + ", " + minuteLayout
 )
 
 func sameDay(x, y time.Time) bool { return x.Format(time.DateOnly) == y.Format(time.DateOnly) }
@@ -65,7 +69,7 @@ func clockWithin(at, first, last time.Time, zone *time.Location) string {
 	case sameDay(first.In(zone), last.In(zone)):
 		return at.In(zone).Format(clockLayout)
 	}
-	return at.In(zone).Format(dayLayout + ", 15:04")
+	return at.In(zone).Format(dayMinuteLayout)
 }
 
 // clocksText writes when a range starts and ends, with the days when it spans
@@ -75,8 +79,7 @@ func clocksText(r timeRange, zone *time.Location) string {
 	if sameDay(from, to) {
 		return r.clocks(zone)
 	}
-	const layout = dayLayout + ", 15:04"
-	return from.Format(layout) + " – " + to.Format(layout)
+	return from.Format(dayMinuteLayout) + " – " + to.Format(dayMinuteLayout)
 }
 
 // in is the range in another time zone.
@@ -163,7 +166,7 @@ func metricText(m speedMetric, v float64) string {
 		return notKnown
 	case m == speedDelay:
 		return strconv.FormatFloat(v, 'f', 2, 64)
-	case v >= 10*thousand:
+	case v >= wholeThousands:
 		return thousands(int(v))
 	}
 	return strconv.FormatFloat(v, 'f', 1, 64)

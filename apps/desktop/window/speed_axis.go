@@ -35,7 +35,7 @@ func clockTicks(r timeRange, width float32, zone *time.Location) []chart.Tick {
 	scale := chart.NewTime(r.from.In(zone), r.to.In(zone))
 	ticks := scale.Ticks(max(2, int(width/room)))
 	at := func(t chart.Tick) time.Time { return time.UnixMilli(int64(math.Round(t.Value))).In(zone) }
-	layout := "15:04"
+	layout := minuteLayout
 	if slices.ContainsFunc(ticks, func(t chart.Tick) bool { return at(t).Second() != 0 }) {
 		layout = clockLayout
 	}

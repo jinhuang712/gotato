@@ -72,28 +72,23 @@ func money(v float64) string {
 	}
 }
 
-// costCells are the cost cell of each request and of the totals, and
-// whether the table has a cost column at all: none when no request has
-// rates. A total shows only when every request that used tokens has rates.
-func (u *usage) costCells(turns []timeline.TurnUsage) (rows [][]string, total []string, priced bool) {
-	rows = make([][]string, len(turns))
+// costCells are the cost of each request and of all of them, "" for one that is
+// not known, and nothing at all when no request has rates: the table then has no
+// column of costs. The total is known only when every request that used tokens
+// has rates.
+func (u *usage) costCells(turns []timeline.TurnUsage) (costs []string, total string, priced bool) {
+	costs = make([]string, len(turns))
 	ratesOf := u.catalog.ratesOf()
 	for i, t := range turns {
 		if rates := ratesOf(t); rates != nil {
-			rows[i], priced = []string{money(timeline.Cost(t.Usage, *rates))}, true
+			costs[i], priced = money(timeline.Cost(t.Usage, *rates)), true
 		}
 	}
 	if !priced {
-		return make([][]string, len(turns)), nil, false
+		return nil, "", false
 	}
-	for i := range rows {
-		if rows[i] == nil {
-			rows[i] = []string{""}
-		}
-	}
-	total = []string{""}
 	if cost, ok := u.spent(turns); ok {
-		total = []string{money(cost)}
+		total = money(cost)
 	}
-	return rows, total, true
+	return costs, total, true
 }

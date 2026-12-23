@@ -8,7 +8,8 @@ import (
 	s "github.com/egoist/mygo/style"
 )
 
-// The sizes of the list of the misses, in points.
+// The sizes of the list of the misses, in points: the room over a miss and over
+// its rates, and the width of the time it came at.
 const (
 	missApart = 15
 	missRates = 7

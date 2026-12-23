@@ -191,7 +191,7 @@ func (p *costPlot) axisText(zone *time.Location) func(i int) string {
 	if slices.ContainsFunc(p.requests, func(r costRequest) bool { return r.turn.StartedAt.IsZero() }) {
 		return func(i int) string { return strconv.Itoa(i + 1) }
 	}
-	layout := "15:04"
+	layout := minuteLayout
 	if !sameDay(at(0), at(len(p.requests)-1)) {
 		layout = dayLayout
 	}

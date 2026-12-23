@@ -102,7 +102,7 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 	open := rows.row(it.ID)
 	row := a.messageToggle(it.ID, counts, open).Style(s.Height(controlHeight), s.Padding(0, gapLoose/2)).Children(func() {
 		if !cp.At.IsZero() {
-			a.label(cp.At.Local().Format("15:04"))
+			a.label(cp.At.Local().Format(minuteLayout))
 		}
 		inspectionName(compactionReason(it.Why))
 		if cp.Segment > 0 {

@@ -41,14 +41,21 @@ func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
 	rows := []usageRow{{key: "usage-head", head: true, cells: heads, color: a.look.muted, weight: weightRegular}}
 	// Reverse the display only. Costs and compaction keys retain their original index.
 	for i, t := range slices.Backward(requests) {
-		rows = append(rows, a.requestRow(i, t, costs[i]))
+		row := a.requestRow(i, t)
+		if priced {
+			row.cells = append(row.cells, costs[i])
+		}
+		rows = append(rows, row)
 	}
 	average, _ := timeline.AverageSpeed(requests)
-	total := append(rowCells("Total", timeline.Sum(requests), "", usageSpeed(average)), totalCost...)
+	total := rowCells("Total", timeline.Sum(requests), "", usageSpeed(average))
+	if priced {
+		total = append(total, totalCost)
+	}
 	return append(rows, usageRow{key: "usage-total", cells: total, color: a.look.text, weight: weightMedium})
 }
 
-func (a *App) requestRow(i int, t timeline.TurnUsage, cost []string) usageRow {
+func (a *App) requestRow(i int, t timeline.TurnUsage) usageRow {
 	name := strconv.Itoa(t.Number)
 	key, ink := "turn-"+name, a.look.text
 	if t.IsCompaction() {
@@ -58,7 +65,7 @@ func (a *App) requestRow(i int, t timeline.TurnUsage, cost []string) usageRow {
 		}
 	}
 	rate, _ := timeline.Speed(t)
-	cells := append(rowCells(name, t.Usage, firstToken(t.FirstToken), usageSpeed(rate)), cost...)
+	cells := rowCells(name, t.Usage, firstToken(t.FirstToken), usageSpeed(rate))
 	row := usageRow{key: key, cells: cells, color: ink, weight: weightRegular}
 	row.title, row.tip = usageIdentity(t, name)
 	row.mark = usageGlyph(t)
@@ -66,7 +73,7 @@ func (a *App) requestRow(i int, t timeline.TurnUsage, cost []string) usageRow {
 		row.ref = "#" + name
 	}
 	if !t.StartedAt.IsZero() {
-		row.stamp = t.StartedAt.In(a.now.zone()).Format("15:04:05")
+		row.stamp = t.StartedAt.In(a.now.zone()).Format(clockLayout)
 		row.tip += "\n" + messageTime(t.StartedAt, a.now())
 	}
 	if model := cmp.Or(t.Model, t.Asked); model != "" {
@@ -183,7 +190,7 @@ func (a *App) usageLine(r usageRow, l usageLayout) {
 			ui.Text(r.title).Style(s.SingleLine(true), s.FontSize(sizeUI), s.TextColor(r.color), s.Grow(1), s.MinWidth(0)).Tooltip(r.tip)
 			a.label(r.stamp).Style(s.NoShrink(true), s.FontFeatures("tnum"))
 		})
-		a.usageCells(r, l, func() { a.label(cmp.Or(r.ref, "Recap")).Style(s.FontFeatures("tnum")) })
+		a.usageCells(r, l, func() { a.label(cmp.Or(r.ref, compactionRow)).Style(s.FontFeatures("tnum")) })
 		return
 	}
 	a.usageCells(r, l, func() {

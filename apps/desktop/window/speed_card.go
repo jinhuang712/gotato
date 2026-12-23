@@ -204,5 +204,5 @@ func speedTip(curve []speedPoint, at int) string {
 	if t := firstToken(point.FirstToken); t != "" {
 		first = ", first token " + t
 	}
-	return fmt.Sprintf("Request %d: %s%s, output %d", point.Turn, knownSpeed(point.TokensPerSec), first, point.Output)
+	return fmt.Sprintf("Reply %d: %s%s, output %d", point.Turn, knownSpeed(point.TokensPerSec), first, point.Output)
 }

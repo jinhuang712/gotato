@@ -19,15 +19,22 @@ const (
 	trackReach  = 9
 	trackRound  = 3.5
 	trackNotch  = 4
-	trackQuiet  = 0.6
-	trackWash   = 0.09
-	trackRing   = 0.45
+	// trackRangeRound rounds the chosen range.
+	trackRangeRound = 3
 	// trackCurveIn is the room between the bed of the track and its curve, and
 	// trackGripIn that between the track and a handle, over and under each.
 	trackCurveIn = 1
 	trackGripIn  = 2
 	// trackStep is how far an arrow key moves or resizes the range.
 	trackStep = 15 * time.Second
+)
+
+// How strong the ink of the track is: the curve outside the range, and the fill
+// and the border of the range.
+const (
+	trackQuiet = 0.6
+	trackWash  = 0.09
+	trackRing  = 0.45
 )
 
 // track builds the small speed curve of the whole session, on which the person
@@ -124,9 +131,9 @@ func (v *speedView) paintTrack(p *ui.Painter, r ui.Rect, whole *speedPlot) {
 	line := whole.curve[speedRate]
 	line.paint(p, curve, look.text2.Alpha(trackQuiet), trackStroke)
 	chosen := ui.Rect{X: from, Y: bed.Y, W: to - from, H: bed.H}
-	p.Fill(chosen, look.running.Alpha(trackWash), trackInset)
+	p.Fill(chosen, look.running.Alpha(trackWash), trackRangeRound)
 	p.Clip(chosen, 0, func() { line.paint(p, curve, look.running, trackStroke) })
-	p.Border(chosen, look.running.Alpha(trackRing), 1, trackInset)
+	p.Border(chosen, look.running.Alpha(trackRing), 1, trackRangeRound)
 	v.paintGrip(p, r, from)
 	v.paintGrip(p, r, to)
 }
