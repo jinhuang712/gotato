@@ -52,6 +52,8 @@ A sweep of every view of the window took out what its design stance rules out. A
 
 ---
 
+Copy, a rule, a recap and a card take the marks of Markdown out as the conversation draws them, so code comes out as it was written. A line that begins with `#` was lost, and so were `__` and `**` inside code. A copied table has a tab between its cells, and a copied quote has no `>`. An exported conversation calls an interrupted tool call interrupted, where it said failed.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
@@ -79,6 +81,14 @@ A conversation works in the Workspace or the folder picked for it, from a panel 
 
 ---
 
+What the window shows of the Daemon is the Daemon's last word, with the changes you just made over it:
+
+- a change the Daemon refuses goes back by itself, and takes no other change with it;
+- a list that was asked for before a change can no longer bring back a stopped task, an old title or an old folder;
+- a new conversation is listed once, where it could stand twice for a moment.
+
+In a window whose Daemon did not start, a new conversation, a rename, a delete, a stop, a fork and a compaction are refused with the reason. They did nothing and said nothing.
+
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
 
@@ -103,6 +113,10 @@ Settings → Models now shows each provider's logo in place of the first-letter 
 Settings → Rules now hides `No rules yet` while broken rule files are listed, surfaces `experimental.json` problems once, and shortens home paths in error lines. The Workspace view now lists broken or unreadable rule files and bound folders under their owning place with full paths in tooltips. The suggested rule card now explains metadata-only updates (keeping the summary visible inside its scroll area and following Workspace renames), surfaces non-default preference or priority attributes, and shows the `Settings changed` waiting note when approving a rule during an active task. Reply rules wrap long path lists across two lines so the folder name stays visible.
 
 ---
+
+The page of the models follows the Daemon while it is open: a refresh of the catalog and a change made with the command show at once. A default or a switch that is refused goes back.
+
+Preferences that are a link stay a link, and the file it leads to is the one that changes. The link was replaced, and that file kept its old text.
 
 <a id="desktop-changelog-inspection"></a>
 ### Inspection
