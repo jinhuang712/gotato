@@ -23,8 +23,8 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 		a.iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
 		a.headerTitle()
 		ui.Show(func() bool { return a.pane() == paneBody }, func() {
-			ui.DynamicOn(a.convID, func(id string) {
-				if cv := a.convs[id]; cv != nil {
+			ui.DynamicOn(a.convs.currentID, func(id string) {
+				if cv := a.convs.byID[id]; cv != nil {
 					a.headerMenu(cv)
 				}
 			})
@@ -38,13 +38,13 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 func (a *App) headerTitle() {
 	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
 		ui.Show(func() bool {
-			return a.rename.on(renameTarget{id: a.selected.Get(), inHeader: true}) && !a.settingsShown.Get()
+			return a.rename.on(renameTarget{id: a.convs.selected.Get(), inHeader: true}) && !a.settingsShown.Get()
 		}, func() {
 			a.rename.field().Style(s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.Width(s.Fill))
 		}, func() {
 			ui.Text(a.title).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.LineHeight(titleLine), s.SingleLine(true), s.MaxWidth(s.Fill))
 		})
-		ui.Show(func() bool { return a.pane() == paneBody && a.conv() != nil }, a.headerFolder)
+		ui.Show(func() bool { return a.pane() == paneBody && a.convs.current() != nil }, a.headerFolder)
 	})
 }
 
@@ -68,7 +68,7 @@ func (a *App) headerFolder() {
 // folder writes the folder of the open conversation, or of a new one: the
 // name of its Workspace, when it works in one.
 func (a *App) folder() string {
-	dir := a.workspaceOf(a.conv())
+	dir := a.workspaceOf(a.convs.current())
 	if w, ok := a.spaces.byDir(dir); ok {
 		return w.Name
 	}
@@ -102,7 +102,7 @@ func (a *App) title() string {
 	if a.search.shows() {
 		return "Search"
 	}
-	if s, ok := a.session(a.selected.Get()); ok {
+	if s, ok := a.convs.session(a.convs.selected.Get()); ok {
 		return s.Title
 	}
 	return ""

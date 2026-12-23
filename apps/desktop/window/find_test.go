@@ -95,7 +95,7 @@ func TestFindRevisitsOneMatch(t *testing.T) {
 	if !k.seen("One needle") {
 		t.Fatal("the match in an earlier exchange is out of view")
 	}
-	k.app.convs["s1"].list.ScrollBy(540)
+	k.app.convs.byID["s1"].list.ScrollBy(540)
 	k.rest()
 	if k.seen("One needle") {
 		t.Fatal("the reader could not scroll away")
@@ -150,7 +150,7 @@ func TestFindWhileAReplyStreams(t *testing.T) {
 func TestFindOpensASourceOnlySearchResult(t *testing.T) {
 	k := newTalk(t)
 	k.exchange("Where?", "[Guide](https://example.com/reference)")
-	cv := k.app.convs["s1"]
+	cv := k.app.convs.byID["s1"]
 	item := cv.live.Peek().Items()[1].ID
 	k.exchange("Anything else?", strings.Repeat("More text.\n\n", 48))
 	k.app.search.found.Set(searchFound{text: "reference"})

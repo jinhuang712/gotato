@@ -18,7 +18,7 @@ func seenRig(t *testing.T) (*rig, string) {
 	r, path := sideRig(t)
 	p := tracking()
 	r.app.setPrefs(p)
-	r.app.sessions.Set([]contract.SessionInfo{
+	r.app.convs.sessions.Set([]contract.SessionInfo{
 		{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: lastRun("completed", time.Hour)},
 		{ID: "s2", Title: "Two", UpdatedAt: fixedNow, Last: lastRun("failed", 2*time.Hour)},
 	})
@@ -29,7 +29,7 @@ func seenRig(t *testing.T) (*rig, string) {
 // state is the state of the card of a Session.
 func (r *rig) state(id string) cardState {
 	r.t.Helper()
-	s, ok := r.app.session(id)
+	s, ok := r.app.convs.session(id)
 	if !ok {
 		r.t.Fatalf("no Session %s", id)
 	}
@@ -49,7 +49,7 @@ func TestAResultIsLookedAtOnceOpened(t *testing.T) {
 		t.Errorf("once opened the states are %d and %d", r.state("s1"), r.state("s2"))
 	}
 	again := loadPrefs(path)
-	for _, s := range r.app.sessions.Peek() {
+	for _, s := range r.app.convs.sessions.Peek() {
 		if got, want := stateOf(s, again, fixedNow), r.state(s.ID); got != want {
 			t.Errorf("a window that starts again gives %s the state %d, want %d", s.ID, got, want)
 		}
@@ -64,7 +64,7 @@ func TestAResultThatComesWhileItShows(t *testing.T) {
 	r.app.open("s1")
 	settle(r.tt)
 	set := func(ago time.Duration) {
-		r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: lastRun("completed", ago)}})
+		r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: lastRun("completed", ago)}})
 		settle(r.tt)
 	}
 	set(30 * time.Minute)
@@ -82,7 +82,7 @@ func TestAResultThatComesWhileItShows(t *testing.T) {
 		t.Error("the result is new after its conversation showed again")
 	}
 	r.app.startNew()
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: true}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: true}})
 	set(10 * time.Minute)
 	if r.state("s1") != cardIdle {
 		t.Error("the same result, listed again, is new")
@@ -96,7 +96,7 @@ func TestAResultThatComesBehindAnotherApp(t *testing.T) {
 	r.app.open("s1")
 	settle(r.tt)
 	r.tt.SetWindowActive(false)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: lastRun("completed", time.Minute)}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: lastRun("completed", time.Minute)}})
 	settle(r.tt)
 	if r.state("s1") != cardDone {
 		t.Error("a result that came behind another app counts as looked at")
@@ -112,7 +112,7 @@ func TestAResultThatComesBehindAnotherApp(t *testing.T) {
 // else going on, and an idle window draws nothing until then.
 func TestANewResultGrowsOldByTheClock(t *testing.T) {
 	a := cardApp(t, Prefs{SideSize: sizeFull})
-	a.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
+	a.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.SetFocused(false)
 	tt.Advance(snapSettle)
@@ -135,7 +135,7 @@ func TestANewResultGrowsOldByTheClock(t *testing.T) {
 // until its 7 days end.
 func TestAFoldedGroupShowsANewResult(t *testing.T) {
 	a := cardApp(t, Prefs{})
-	a.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", Workspace: "/Users/sam/照片", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
+	a.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", Workspace: "/Users/sam/照片", UpdatedAt: fixedNow.Add(-2 * time.Hour), Last: lastRun("completed", 2*time.Hour)}})
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.Advance(snapSettle)
 	marked := func() bool {
@@ -163,18 +163,18 @@ func TestSeenResultsAreForgotten(t *testing.T) {
 		t.Fatalf("the file keeps %d results, want 2", n)
 	}
 	r.app.startNew()
-	r.app.sessions.Set(nil)
+	r.app.convs.sessions.Set(nil)
 	settle(r.tt)
 	if n := len(loadPrefs(path).Seen); n != 2 {
 		t.Errorf("a list that did not arrive leaves %d results", n)
 	}
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Last: lastRun("completed", time.Hour)}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Last: lastRun("completed", time.Hour)}})
 	settle(r.tt)
 	if seen := loadPrefs(path).Seen; len(seen) != 1 || seen["s1"].IsZero() {
 		t.Errorf("after a deletion the file keeps %v", seen)
 	}
 	r.app.cfg.Now = func() time.Time { return fixedNow.Add(8 * day) }
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Last: lastRun("completed", time.Hour)}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Last: lastRun("completed", time.Hour)}})
 	settle(r.tt)
 	if seen := loadPrefs(path).Seen; len(seen) != 0 {
 		t.Errorf("after 8 days the file keeps %v", seen)
@@ -192,7 +192,7 @@ func TestSeenResultsWriteOnlyChanges(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Last: lastRun("completed", time.Hour)}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Last: lastRun("completed", time.Hour)}})
 	settle(r.tt)
 	r.app.startNew()
 	settle(r.tt)

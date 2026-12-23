@@ -42,7 +42,7 @@ func (r *renaming) on(t renameTarget) bool {
 // the title it has.
 func (r *renaming) start(t renameTarget) {
 	title := ""
-	if s, ok := r.a.session(t.id); ok {
+	if s, ok := r.a.convs.session(t.id); ok {
 		title = s.Title
 	}
 	r.fresh = true
@@ -99,17 +99,17 @@ func (r *renaming) selectFresh(field *ui.TextInputElement) {
 func (r *renaming) keep(text string) {
 	id, title := r.target.Peek().id, strings.TrimSpace(text)
 	r.target.Set(renameTarget{})
-	s, ok := r.a.session(id)
+	s, ok := r.a.convs.session(id)
 	if !ok || title == "" || title == s.Title || r.a.daemon.Backend == nil {
 		return
 	}
-	sessions := slices.Clone(r.a.sessions.Peek())
+	sessions := slices.Clone(r.a.convs.sessions.Peek())
 	for i := range sessions {
 		if sessions[i].ID == id {
 			sessions[i].Title = title
 		}
 	}
-	r.a.sessions.Set(sessions)
+	r.a.convs.sessions.Set(sessions)
 	go func() {
 		if err := r.a.daemon.Rename(r.a.daemon.ctx, id, title); err != nil {
 			r.a.daemon.post(func() {

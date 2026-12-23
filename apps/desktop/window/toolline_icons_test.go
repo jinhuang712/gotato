@@ -64,8 +64,8 @@ func toolsConversation(t *testing.T, cases []toolCase) (*App, *conversation) {
 	for _, e := range events {
 		state.Apply(e)
 	}
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	now := fixedNow.Add(time.Duration(number+4) * time.Second)
 	a.cfg.Now = func() time.Time { return now }
 	return a, cv

@@ -57,7 +57,7 @@ func earlierViewAt(t *testing.T, now time.Time, left []leftPlan, marks string) *
 	k := newTalk(t)
 	k.app.cfg.Now = func() time.Time { return now }
 	k.tt.Resize(snapWidth, snapHeight)
-	k.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
+	k.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
 	k.at = planNow
 	k.asks("Keep the drafts")
 	for _, p := range left {
@@ -292,9 +292,9 @@ func TestEscapeLeavesTheHistoryStepByStep(t *testing.T) {
 // Reading the history asks the Daemon for nothing and changes no plan.
 func TestTheHistoryOnlyReads(t *testing.T) {
 	k := earlierView(t, leftPlans, "dddippp")
-	before, prompts := k.app.semantic(), len(k.daemon.prompts)
+	before, prompts := k.app.convs.semantic(), len(k.daemon.prompts)
 	k.clicks("Show all", leftPlans[3].name, leftPlans[3].name, "Current", leftPlans[4].name)
-	if after := k.app.semantic(); !slices.Equal(after.Steps, before.Steps) || after.Status != before.Status || len(k.daemon.prompts) != prompts || k.app.convs["s1"].state().Head() != k.number {
+	if after := k.app.convs.semantic(); !slices.Equal(after.Steps, before.Steps) || after.Status != before.Status || len(k.daemon.prompts) != prompts || k.app.convs.byID["s1"].state().Head() != k.number {
 		t.Errorf("the plan is %+v after %+v, with %d prompts", after, before, len(k.daemon.prompts)-prompts)
 	}
 }

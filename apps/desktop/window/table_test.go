@@ -49,8 +49,8 @@ func replyConversation(t *testing.T, text string) *App {
 	for _, e := range recorder.Events() {
 		cv.live.Peek().Apply(e)
 	}
-	a.convs["s2"] = cv
-	a.selected.Set("s2")
+	a.convs.byID["s2"] = cv
+	a.convs.selected.Set("s2")
 	return a
 }
 

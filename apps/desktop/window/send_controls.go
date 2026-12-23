@@ -14,7 +14,7 @@ import (
 func (c *composerView) runControls(size ui.Reader[ui.Size]) {
 	empty := func() bool { return strings.TrimSpace(c.a.draft.Get()) == "" }
 	typed := func() bool { return !empty() }
-	ui.Show(c.a.running, func() {
+	ui.Show(c.a.convs.running, func() {
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose+2)).Children(func() {
 			ui.Show(typed, func() { c.nextStepButton(size) })
 			c.a.round("stop", iconStop, "Stop").OnClick(c.a.abort)

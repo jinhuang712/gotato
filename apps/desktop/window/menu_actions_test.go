@@ -24,7 +24,7 @@ func byLetter(t *testing.T, tt *ui.Tester, at string, letter ui.Key) {
 // in the header's menu deletes the open conversation at the Daemon.
 func TestTheMenusOfAConversationCopyAndDelete(t *testing.T) {
 	r := sampledRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Fix login"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Fix login"}})
 	settle(r.tt)
 	rightClicked(t, r.tt, "Fix login")
 	r.pick("Copy Session ID")
@@ -33,7 +33,7 @@ func TestTheMenusOfAConversationCopyAndDelete(t *testing.T) {
 	}
 	r.pick("More")
 	r.tt.Key(0, ui.KeyD)
-	r.until("the conversation closes", func() bool { return r.app.selected.Peek() == "" })
+	r.until("the conversation closes", func() bool { return r.app.convs.selected.Peek() == "" })
 	if n := r.daemon.count(func() int { return r.daemon.deleted }); n != 1 {
 		t.Errorf("the Daemon was asked to delete %d conversations", n)
 	}
@@ -53,7 +53,7 @@ func TestTheMenuOfAMessageGoesBack(t *testing.T) {
 	r.app.stayHere()
 	settle(r.tt)
 	byLetter(t, r.tt, "second question", ui.KeyF)
-	r.until("the fork opens", func() bool { return r.app.selected.Peek() == "s1-fork" })
+	r.until("the fork opens", func() bool { return r.app.convs.selected.Peek() == "s1-fork" })
 }
 
 // Copy takes a reply as it reads, and Copy as Markdown as the model wrote it.

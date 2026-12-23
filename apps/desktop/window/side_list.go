@@ -41,7 +41,7 @@ func (b *sidebar) conversations() {
 	b.fit.follow(list.Element, items, tick)
 	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).
 		ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: sidePad, ThumbWidth: sideThumbWidth}).
-		OnPointerMove(func(_, _ float32) { b.hold.keep(c, items.Peek(), b.a.sessions.Peek()) }).
+		OnPointerMove(func(_, _ float32) { b.hold.keep(c, items.Peek(), b.a.convs.sessions.Peek()) }).
 		OnHover(func(in bool) {
 			if !in {
 				b.hold.release()
@@ -124,9 +124,9 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 	l := listing{group: viewGroup.value(p), sort: viewSort.value(p), show: viewShow.value(p), now: a.cfg.Now(), home: a.cfg.Home, folded: foldedSet(p.Folded), order: b.order.dirs(), seen: p, spaces: a.spaces.list.Get().Workspaces,
 		days: p.Days, pinned: p.Pinned, pinnedFolded: p.PinnedFolded, hold: b.hold.held.Get()}
 	if l.show != showAll {
-		l.keep = a.selected.Get()
+		l.keep = a.convs.selected.Get()
 	}
-	return arrange(a.sessions.Get(), l)
+	return arrange(a.convs.sessions.Get(), l)
 }
 
 // followClock moves tick on as the next age of a row under an hour changes, as
@@ -135,13 +135,13 @@ func (b *sidebar) sideLines(tick *ui.Signal[int]) []sideItem {
 func (b *sidebar) followClock(tick *ui.Signal[int]) {
 	a := b.a
 	c := ui.Current()
-	starts := ui.NewMemoFunc(a.runStarts, slices.Equal[[]time.Time])
+	starts := ui.NewMemoFunc(a.convs.runStarts, slices.Equal[[]time.Time])
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
 	ui.Watch(func() time.Time {
 		tick.Get()
 		now := a.cfg.Now()
-		wait, ok := nextChange(a.sessions.Get(), now, a.prefs.Get())
+		wait, ok := nextChange(a.convs.sessions.Get(), now, a.prefs.Get())
 		for _, at := range starts.Get() {
 			if next, soon := nextMinute(at, now); soon && (!ok || next < wait) {
 				wait, ok = next, true
@@ -171,7 +171,7 @@ type openIn struct{ id, dir, group string }
 func (b *sidebar) unfoldOpen() {
 	a := b.a
 	ui.Watch(func() openIn {
-		s, _ := a.session(a.selected.Get())
+		s, _ := a.convs.session(a.convs.selected.Get())
 		return openIn{s.ID, s.Workspace, viewGroup.value(a.prefs.Get())}
 	}, func(in, _ openIn) {
 		if in.id != "" {

@@ -54,7 +54,7 @@ func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 		a.room.overviewShown.Set(true)
 		a.find.open.Set(true)
 		a.picker.modelOpen.Set(true)
-		a.selected.Set("s1")
+		a.convs.selected.Set("s1")
 		a.draft.Set("a draft")
 
 		a.showOnly(keep)
@@ -70,7 +70,7 @@ func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 		if a.settingsPage.Peek() != pageKeymap || a.spaces.edit.name.Peek() != "Taxes 2026" || a.search.text.Peek() != "chat.go" {
 			t.Errorf("keeping %v changed what a pane holds", keep)
 		}
-		if !a.room.overviewShown.Peek() || !a.find.open.Peek() || !a.picker.modelOpen.Peek() || a.selected.Peek() != "s1" || a.draft.Peek() != "a draft" {
+		if !a.room.overviewShown.Peek() || !a.find.open.Peek() || !a.picker.modelOpen.Peek() || a.convs.selected.Peek() != "s1" || a.draft.Peek() != "a draft" {
 			t.Errorf("keeping %v changed what is no pane", keep)
 		}
 	}
@@ -240,7 +240,7 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 				r.app.setPrefs(tracking())
 				ends := func(ago time.Duration) time.Time {
 					last := lastRun("completed", ago)
-					r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: last}})
+					r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "One", UpdatedAt: fixedNow, Last: last}})
 					settle(r.tt)
 					return last.EndedAt
 				}
@@ -252,8 +252,8 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 
 				start(r, bar, cover.button)
 				r.wantPane("a new conversation", paneBody)
-				if r.app.selected.Peek() != "" || r.state("s1") != cardDone {
-					t.Errorf("with %q open the covered result has the state %d, want %d", r.app.selected.Peek(), r.state("s1"), cardDone)
+				if r.app.convs.selected.Peek() != "" || r.state("s1") != cardDone {
+					t.Errorf("with %q open the covered result has the state %d, want %d", r.app.convs.selected.Peek(), r.state("s1"), cardDone)
 				}
 				for where, p := range map[string]Prefs{"window": r.app.prefs.Peek(), "file": loadPrefs(path)} {
 					if got := p.Seen["s1"]; !got.Equal(looked) {

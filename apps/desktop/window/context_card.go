@@ -79,7 +79,7 @@ func (n contextNow) figure() (figure, of string) {
 // shows under its title.
 func (v *cardsView) contextBody(c CardPref) float32 {
 	body := float32(cardBarOver + cardBar)
-	if held := len(heldParts(v.a.conv().state().Context())); c.Size == cardLarge && held > 0 {
+	if held := len(heldParts(v.a.convs.current().state().Context())); c.Size == cardLarge && held > 0 {
 		body += cardBarUnder + float32((held+1)/2)*cardPart
 	}
 	return body
@@ -87,7 +87,7 @@ func (v *cardsView) contextBody(c CardPref) float32 {
 
 // contextWidth is the width of what the small card over the composer says.
 func (v *cardsView) contextWidth() float32 {
-	figure, of := contextNow{v.a.conv().state().Context(), v.a.picker.windowTokens()}.figure()
+	figure, of := contextNow{v.a.convs.current().state().Context(), v.a.picker.windowTokens()}.figure()
 	return textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
 }
 

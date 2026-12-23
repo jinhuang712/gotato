@@ -71,11 +71,9 @@ type App struct {
 	daemon daemon
 	stop   context.CancelFunc
 
-	// convs holds the conversations opened or followed so far, by Session ID,
-	// most of them let go. followed changes each time one is added, so a view
-	// that reads a conversation of convs follows it in the map's place.
-	convs    map[string]*conversation
-	followed *ui.Signal[int]
+	// convs is the conversations: the Daemon's list, the open one, and what
+	// the window follows of each.
+	convs *conversations
 	// loaded says the Daemon's catalog arrived, and problem what the last
 	// call that belongs to no conversation could not do.
 	loaded  *ui.Signal[bool]
@@ -84,12 +82,8 @@ type App struct {
 	// elsewhere, in the order they were sent.
 	unsent *ui.Signal[[]unsent]
 
-	// sessions is the Daemon's list, most recently updated first, and
-	// selected the ID of the open one ("" before the first message of a new
-	// conversation).
-	sessions       *ui.Signal[[]contract.SessionInfo]
-	sessionRequest uint64 // latest list request issued on the UI thread
-	selected       *ui.Signal[string]
+	// sessionRequest is the latest request of the list of Sessions.
+	sessionRequest uint64
 	// catalog is what a new Run would be built from: the models, and whether
 	// a key is set.
 	catalog modelCatalog
@@ -200,18 +194,16 @@ func New(cfg Config) *App {
 	}
 	prefs := loadPrefs(cfg.PrefsPath)
 	ctx, stop := context.WithCancel(context.Background())
+	d := daemon{Backend: cfg.Backend, ctx: ctx, post: cfg.Post}
 	a := &App{
 		cfg:         cfg,
 		look:        colors,
-		daemon:      daemon{Backend: cfg.Backend, ctx: ctx, post: cfg.Post},
+		daemon:      d,
 		stop:        stop,
-		convs:       map[string]*conversation{},
-		followed:    ui.NewSignal(0),
+		convs:       newConversations(d),
 		loaded:      ui.NewSignal(false),
 		problem:     ui.NewSignal(cfg.Problem),
 		unsent:      ui.NewSignalFunc[[]unsent](nil, nil),
-		sessions:    ui.NewSignalFunc([]contract.SessionInfo(nil), nil),
-		selected:    ui.NewSignal(""),
 		catalog:     newModelCatalog(),
 		status:      ui.NewSignalFunc(contract.Status{}, nil),
 		link:        ui.NewSignal(linkUp),
@@ -247,7 +239,7 @@ func (a *App) initViews() {
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)
 	a.lift = newLifting(a)
-	a.usage = newUsage(func() time.Time { return a.cfg.Now() }, a.conv, a.catalog)
+	a.usage = newUsage(func() time.Time { return a.cfg.Now() }, a.convs.current, a.catalog)
 	a.used = newLedgerView(a)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)
@@ -264,14 +256,4 @@ func (a *App) initViews() {
 func (a *App) Close() {
 	a.spaces.keepRules()
 	a.stop()
-}
-
-// session finds a Session of the list by its ID.
-func (a *App) session(id string) (contract.SessionInfo, bool) {
-	for _, s := range a.sessions.Get() {
-		if s.ID == id {
-			return s, true
-		}
-	}
-	return contract.SessionInfo{}, false
 }

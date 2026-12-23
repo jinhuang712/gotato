@@ -197,7 +197,7 @@ func (s *searching) foundListed() []contract.SessionFound {
 	found := s.found.Get().sessions
 	shown := make([]contract.SessionFound, 0, len(found))
 	for _, f := range found {
-		if info, ok := s.a.session(f.Session.ID); ok {
+		if info, ok := s.a.convs.session(f.Session.ID); ok {
 			f.Session = info
 			shown = append(shown, f)
 		}

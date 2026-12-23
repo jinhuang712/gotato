@@ -39,7 +39,7 @@ func sideRig(t *testing.T) (*rig, string) {
 	r := newRigListing(t, nil)
 	r.app.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
 	r.app.cfg.Now = func() time.Time { return fixedNow }
-	r.app.sessions.Set(sideList())
+	r.app.convs.sessions.Set(sideList())
 	r.tt.Frame()
 	return r, r.app.cfg.PrefsPath
 }
@@ -195,7 +195,7 @@ func TestSideFoldedGroupShowsARun(t *testing.T) {
 	r, _ := sideRig(t)
 	list := sideList()
 	list[1].Running = true
-	r.app.sessions.Set(list)
+	r.app.convs.sessions.Set(list)
 	r.app.side.toggleFold(alphaDir)
 	settle(r.tt)
 	if r.shows("2") || !r.shows("1 running, 1 idle") {
@@ -221,12 +221,12 @@ func TestSideHeaderPlusAndMenu(t *testing.T) {
 	if err := r.tt.Click("New conversation here"); err != nil {
 		t.Fatal(err)
 	}
-	if r.app.selected.Peek() != "" || r.app.workspace.Peek() != betaDir {
-		t.Errorf("the plus left %q open, working in %q", r.app.selected.Peek(), r.app.workspace.Peek())
+	if r.app.convs.selected.Peek() != "" || r.app.workspace.Peek() != betaDir {
+		t.Errorf("the plus left %q open, working in %q", r.app.convs.selected.Peek(), r.app.workspace.Peek())
 	}
 	r.choose("alpha", "New conversation here")
-	if r.app.workspace.Peek() != alphaDir || r.app.selected.Peek() != "" {
-		t.Errorf("the menu left %q open, working in %q", r.app.selected.Peek(), r.app.workspace.Peek())
+	if r.app.workspace.Peek() != alphaDir || r.app.convs.selected.Peek() != "" {
+		t.Errorf("the menu left %q open, working in %q", r.app.convs.selected.Peek(), r.app.workspace.Peek())
 	}
 	r.choose("alpha", "Copy path")
 	if got := r.tt.Clipboard(); got != alphaDir {
@@ -263,7 +263,7 @@ func TestSideNotShownRow(t *testing.T) {
 	r, _ := sideRig(t)
 	list := sideList()
 	list[0].Running = true
-	r.app.sessions.Set(list)
+	r.app.convs.sessions.Set(list)
 	r.app.open("s3")
 	settle(r.tt)
 	if r.shows("not shown") {
@@ -341,8 +341,8 @@ func TestSideRowsWorkInEveryGrouping(t *testing.T) {
 		if err := r.tt.Click("Zebra"); err != nil {
 			t.Fatal(err)
 		}
-		if r.app.selected.Peek() != "s2" {
-			t.Errorf("%s: a click on a row opened %q", g.label, r.app.selected.Peek())
+		if r.app.convs.selected.Peek() != "s2" {
+			t.Errorf("%s: a click on a row opened %q", g.label, r.app.convs.selected.Peek())
 		}
 		if g.value == groupDate {
 			// A day older than yesterday is folded until the person unfolds it.
@@ -368,7 +368,7 @@ func madeByChoosing(t *testing.T, n int) (chosen, typed int) {
 			UpdatedAt: fixedNow.Add(-time.Duration(i) * time.Minute), CreatedAt: fixedNow.Add(-time.Duration(i) * time.Hour),
 		}
 	}
-	r.app.sessions.Set(list)
+	r.app.convs.sessions.Set(list)
 	settle(r.tt)
 	before := r.tt.Stats()
 	r.view("Date")
@@ -401,7 +401,7 @@ func TestSideListMovesOnAtMidnight(t *testing.T) {
 	start := midnight.Add(-20 * time.Minute)
 	a := sampleApp()
 	a.prefs.Set(Prefs{SideGroup: groupDate})
-	a.sessions.Set([]contract.SessionInfo{
+	a.convs.sessions.Set([]contract.SessionInfo{
 		{ID: "s1", Title: "Early", UpdatedAt: start.Add(-5 * time.Hour), CreatedAt: start.Add(-9 * time.Hour)},
 		{ID: "s2", Title: "Last week", UpdatedAt: start.Add(-6 * day), CreatedAt: start.Add(-9 * day)},
 	})

@@ -29,7 +29,7 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 			a.barItem("Attach Files…", "attach_files", a.inBody, a.AttachFiles),
 			a.barItem("Export Conversation as Markdown…", "", func() bool {
 				return a.inConversation() && a.cfg.SaveFile != nil
-			}, func() { a.export(a.conv()) }),
+			}, func() { a.export(a.convs.current()) }),
 			mygo.Separator(),
 			a.barItem("Settings…", "settings", nil, a.ToggleSettings),
 		}},
@@ -54,10 +54,10 @@ func (a *App) barItem(label, action string, enabled func() bool, run func()) *my
 		ui.Watch(enabled, func(on, _ bool) { item.SetEnabled(on) })
 	}
 	item.Click = func(*mygo.MenuItem, *mygo.Window) {
-		selected := a.selected.Peek()
+		selected := a.convs.selected.Peek()
 		c.Post(func() {
 			// [CONCURRENCY] A pane or Run can change before the window handles the native click.
-			if enabled == nil || (a.selected.Peek() == selected && enabled()) {
+			if enabled == nil || (a.convs.selected.Peek() == selected && enabled()) {
 				run()
 			}
 		})
@@ -68,18 +68,18 @@ func (a *App) barItem(label, action string, enabled func() bool, run func()) *my
 func (a *App) inBody() bool { return a.pane() == paneBody }
 
 func (a *App) inConversation() bool {
-	cv := a.conv()
+	cv := a.convs.current()
 	return a.inBody() && cv != nil && cv.read.Get()
 }
 
 func (a *App) sessionMenu() *mygo.MenuItem {
-	idle := ui.NewMemo(func() bool { return a.inConversation() && !a.sessionRunning(a.convID()) })
+	idle := ui.NewMemo(func() bool { return a.inConversation() && !a.sessionRunning(a.convs.currentID()) })
 	return &mygo.MenuItem{Label: "Session", Submenu: []*mygo.MenuItem{
-		a.barItem("Rename Title", "", a.inConversation, func() { a.rename.start(renameTarget{id: a.convID(), inHeader: true}) }),
-		a.barItem("Fork Session", "", idle.Get, func() { a.forkWhole(a.convID()) }),
+		a.barItem("Rename Title", "", a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.currentID(), inHeader: true}) }),
+		a.barItem("Fork Session", "", idle.Get, func() { a.forkWhole(a.convs.currentID()) }),
 		mygo.Separator(),
-		a.barItem("Stop Run", "stop", func() bool { return a.inBody() && a.running() }, a.abort),
-		a.barItem("Compact Context Now", "", idle.Get, func() { a.compact(a.conv()) }),
+		a.barItem("Stop Run", "stop", func() bool { return a.inBody() && a.convs.running() }, a.abort),
+		a.barItem("Compact Context Now", "", idle.Get, func() { a.compact(a.convs.current()) }),
 	}}
 }
 
@@ -92,7 +92,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 		{Role: mygo.RolePasteAndMatchStyle}, {Role: mygo.RoleDelete}, {Role: mygo.RoleSelectAll},
 		mygo.Separator(),
 		a.barItem("Copy Conversation as Markdown", "", a.inConversation, func() {
-			ui.Current().WriteClipboard(conversationMarkdown(a.conv().shown().Items))
+			ui.Current().WriteClipboard(conversationMarkdown(a.convs.current().shown().Items))
 		}),
 		a.barItem("Paste as Quoted Context", "", func() bool {
 			return a.inBody() && a.composer != nil && !a.composer.Composing()
@@ -109,7 +109,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 
 func (a *App) viewMenu() *mygo.MenuItem {
 	tools := ui.NewMemo(func() bool {
-		return a.inConversation() && slices.ContainsFunc(a.conv().shown().Items, func(it *timeline.Item) bool {
+		return a.inConversation() && slices.ContainsFunc(a.convs.current().shown().Items, func(it *timeline.Item) bool {
 			return it.Kind == timeline.ItemTool
 		})
 	})
@@ -119,7 +119,7 @@ func (a *App) viewMenu() *mygo.MenuItem {
 		a.barItem("Context", "context", nil, a.ToggleContext),
 		a.barItem("Search", "search", nil, a.OpenSearch),
 		mygo.Separator(),
-		a.barItem("Jump to Bottom", "jump_to_end", a.inConversation, func() { a.conv().scrollToEnd() }),
+		a.barItem("Jump to Bottom", "jump_to_end", a.inConversation, func() { a.convs.current().scrollToEnd() }),
 		a.barItem("Expand All Tool Calls", "", tools.Get, a.expandToolCalls),
 		a.barItem("Collapse All Tool Calls", "", tools.Get, a.collapseToolCalls),
 		mygo.Separator(),
@@ -153,7 +153,7 @@ func (a *App) pasteQuote() {
 // expandToolCalls opens the work containing each call as well as its
 // output. Verbose already opens the output unless the person folded it.
 func (a *App) expandToolCalls() {
-	cv := a.conv()
+	cv := a.convs.current()
 	verbose := a.detail() == detailVerbose
 	cv.eachTool(func(id, work string) {
 		cv.open.Set(id, !verbose)
@@ -163,7 +163,7 @@ func (a *App) expandToolCalls() {
 
 // collapseToolCalls leaves the surrounding work and its other folds alone.
 func (a *App) collapseToolCalls() {
-	cv := a.conv()
+	cv := a.convs.current()
 	verbose := a.detail() == detailVerbose
 	cv.eachTool(func(id, _ string) { cv.open.Set(id, verbose) })
 }

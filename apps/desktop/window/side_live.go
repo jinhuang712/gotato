@@ -26,9 +26,9 @@ type liveFacts struct {
 
 // live is what the window knows of the Run of a Session the list says is
 // running. A binding that calls it follows the conversation's Events.
-func (a *App) live(s contract.SessionInfo) liveFacts {
-	a.followed.Get()
-	cv := a.convs[s.ID]
+func (c *conversations) live(s contract.SessionInfo) liveFacts {
+	c.followed.Get()
+	cv := c.byID[s.ID]
 	if cv == nil {
 		return liveFacts{}
 	}
@@ -38,9 +38,9 @@ func (a *App) live(s contract.SessionInfo) liveFacts {
 // withEvents is a Session as the list says it, with what the Events of its
 // conversation say of a Run the list does not know yet, when the window
 // follows them. A binding that calls it follows the conversation's Events.
-func (a *App) withEvents(s contract.SessionInfo) contract.SessionInfo {
-	a.followed.Get()
-	cv := a.convs[s.ID]
+func (c *conversations) withEvents(s contract.SessionInfo) contract.SessionInfo {
+	c.followed.Get()
+	cv := c.byID[s.ID]
 	if cv == nil {
 		return s
 	}
@@ -140,13 +140,13 @@ func lastSaid(items []*timeline.Item) string {
 
 // runStarts is when each Run in flight started, as far as the window knows. A
 // binding that calls it follows the list, and the Events of what runs.
-func (a *App) runStarts() []time.Time {
+func (c *conversations) runStarts() []time.Time {
 	var starts []time.Time
-	for _, s := range a.sessions.Get() {
+	for _, s := range c.sessions.Get() {
 		if !s.Running {
 			continue
 		}
-		if at := a.live(s).since; !at.IsZero() {
+		if at := c.live(s).since; !at.IsZero() {
 			starts = append(starts, at)
 		}
 	}
@@ -155,7 +155,7 @@ func (a *App) runStarts() []time.Time {
 
 // anyRunning reads the full list, independent of the window's selection and filters.
 func (a *App) anyRunning() bool {
-	return a.link.Get() == linkUp && slices.ContainsFunc(a.sessions.Get(), func(s contract.SessionInfo) bool { return s.Running })
+	return a.link.Get() == linkUp && slices.ContainsFunc(a.convs.sessions.Get(), func(s contract.SessionInfo) bool { return s.Running })
 }
 
 // followRunning follows every conversation the list says is running, also one
@@ -164,17 +164,17 @@ func (a *App) followRunning() {
 	if show := a.cfg.SetRunning; show != nil {
 		ui.Watch(a.anyRunning, func(running, _ bool) { show(running) })
 	}
-	ui.WatchFunc(a.sessions.Get, func(list, _ []contract.SessionInfo) {
+	ui.WatchFunc(a.convs.sessions.Get, func(list, _ []contract.SessionInfo) {
 		if a.daemon.Backend == nil {
 			return
 		}
 		for _, s := range list {
 			if s.Running {
-				a.followNow(s.ID)
+				a.convs.followNow(s.ID)
 			}
 		}
-		for id := range a.convs {
-			a.letGo(id)
+		for id := range a.convs.byID {
+			a.convs.letGo(id)
 		}
 	}, nil)
 }
@@ -182,32 +182,32 @@ func (a *App) followRunning() {
 // followNow follows a conversation that is not followed yet, and makes it
 // when the window has none: as the person opens it, or as the list says it
 // runs while the person never opened it.
-func (a *App) followNow(id string) {
-	cv, ok := a.convs[id]
+func (c *conversations) followNow(id string) {
+	cv, ok := c.byID[id]
 	if !ok {
 		cv = newConversation(id, func() {})
-		a.convs[id] = cv
-		a.followed.Update(func(n int) int { return n + 1 })
+		c.byID[id] = cv
+		c.followed.Update(func(n int) int { return n + 1 })
 	}
 	if cv.feed == nil {
-		a.follow(cv)
+		c.follow(cv)
 	}
 }
 
 // letGo ends the follow of a conversation that neither shows nor runs, by its
 // Events and by the list, and drops its history, which the Daemon keeps. What
 // the person did to its view stays, so it comes back as it was left.
-func (a *App) letGo(id string) {
-	cv := a.convs[id]
-	if cv == nil || cv.feed == nil || !cv.read.Peek() || a.selected.Peek() == id || cv.live.Peek().Run().Running || ui.Untrack(func() bool { return a.listedRunning(id) }) {
+func (c *conversations) letGo(id string) {
+	cv := c.byID[id]
+	if cv == nil || cv.feed == nil || !cv.read.Peek() || c.selected.Peek() == id || cv.live.Peek().Run().Running || ui.Untrack(func() bool { return c.listedRunning(id) }) {
 		return
 	}
 	cv.release()
 }
 
 // listedRunning reports whether the list says a conversation is running.
-func (a *App) listedRunning(id string) bool {
-	s, _ := a.session(id)
+func (c *conversations) listedRunning(id string) bool {
+	s, _ := c.session(id)
 	return s.Running
 }
 
@@ -221,8 +221,8 @@ func (cv *conversation) release() {
 // unfollowed takes the error that ended the follow of a conversation. The open
 // one says it. Any other is let go without a word, and is followed again as it
 // opens, or as the list changes while it runs.
-func (a *App) unfollowed(cv *conversation, err error) {
-	if a.selected.Peek() != cv.id {
+func (c *conversations) unfollowed(cv *conversation, err error) {
+	if c.selected.Peek() != cv.id {
 		cv.release()
 		cv.down.Set(false)
 		return

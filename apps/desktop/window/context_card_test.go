@@ -68,7 +68,7 @@ func (r *cardRig) box() ui.Rect {
 // request when large, in both places.
 func TestContextCardSizes(t *testing.T) {
 	r := newCardRig(t)
-	now := contextNow{r.app.conv().live.Peek().Context(), r.app.picker.windowTokens()}
+	now := contextNow{r.app.convs.current().live.Peek().Context(), r.app.picker.windowTokens()}
 	figure, of := now.figure()
 	for _, place := range cardPlaces {
 		for _, size := range cardSizes[place] {

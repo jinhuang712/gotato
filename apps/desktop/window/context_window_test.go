@@ -61,8 +61,8 @@ func inspectionSample(t *testing.T) *App {
 		{Kind: core.ContextPartKindSegment, Name: "5", Tokens: 900},
 	}})
 	cv.budget.tokens = 5500
-	a.convs[cv.id] = cv
-	a.selected.Set(cv.id)
+	a.convs.byID[cv.id] = cv
+	a.convs.selected.Set(cv.id)
 	setCatalogModels(a, func(ms []contract.ModelInfo) []contract.ModelInfo {
 		for i := range ms {
 			ms[i].WindowTokens = 128000

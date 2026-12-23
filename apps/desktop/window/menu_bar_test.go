@@ -54,7 +54,7 @@ func TestMenuBarSession(t *testing.T) {
 	r.pickBar(bar["Compact Context Now"])
 	r.until("compact", func() bool { return r.daemon.count(func() int { return r.daemon.compacts }) == 1 })
 	r.pickBar(bar["Fork Session"])
-	r.until("fork", func() bool { return r.app.selected.Peek() == "s1-fork" })
+	r.until("fork", func() bool { return r.app.convs.selected.Peek() == "s1-fork" })
 }
 
 func TestMenuBarRunning(t *testing.T) {
@@ -72,7 +72,7 @@ func TestMenuBarJump(t *testing.T) {
 	k := &talk{rig: r}
 	k.app.open("s1")
 	k.feed(core.SessionCreated{Header: k.head()})
-	cv := k.app.conv()
+	cv := k.app.convs.current()
 	k.until("history", cv.read.Peek)
 	k.asks("Explain the changes")
 	k.says("The answer", 40)
@@ -124,8 +124,8 @@ func TestMenuBarDoesNotRetargetAClick(t *testing.T) {
 	r.sampled()
 	rename := bar["Rename Title"]
 	rename.Click(rename, nil)
-	r.app.convs["s2"] = newConversation("s2", func() {})
-	r.app.selected.Set("s2")
+	r.app.convs.byID["s2"] = newConversation("s2", func() {})
+	r.app.convs.selected.Set("s2")
 	settle(r.tt)
 	if target := r.app.rename.target.Peek(); target.id != "" {
 		t.Fatalf("rename followed a delayed click to %q", target.id)

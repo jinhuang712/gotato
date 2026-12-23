@@ -20,7 +20,7 @@ func TestEnterStartsARunInANewConversation(t *testing.T) {
 	r := newRig(t)
 	r.say("hello", 0)
 	r.until("the prompt reaches the Daemon", func() bool {
-		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 && r.app.selected.Peek() != ""
+		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 && r.app.convs.selected.Peek() != ""
 	})
 	if got := r.daemon.created[0].Workspace; got != "/Users/sam" {
 		t.Errorf("the Session was created in %q", got)
@@ -31,8 +31,8 @@ func TestEnterStartsARunInANewConversation(t *testing.T) {
 	if r.app.draft.Peek() != "" {
 		t.Errorf("the composer still holds %q", r.app.draft.Peek())
 	}
-	if r.app.selected.Peek() != "s1" {
-		t.Errorf("the new conversation is not open: %q", r.app.selected.Peek())
+	if r.app.convs.selected.Peek() != "s1" {
+		t.Errorf("the new conversation is not open: %q", r.app.convs.selected.Peek())
 	}
 }
 
@@ -186,7 +186,7 @@ func TestARefusedMessageKeepsWhatIsTyped(t *testing.T) {
 // as the person sent it and in their order.
 func TestMessagesBeforeARunShowsAreQueued(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.daemon.busy = &client.Error{Code: string(models.CodeBusy), Message: "a Run goes"}
 	r.say("also the README", 0)
@@ -221,13 +221,13 @@ func TestNoKeyShowsABanner(t *testing.T) {
 // reply follows it, and a click unfolds its tool calls.
 func TestARunShowsInTheWindow(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	events := sampleEvents(t)
 	for _, e := range events {
 		r.daemon.events <- e
 	}
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	r.until("the reply shows", func() bool { return !cv.live.Peek().Run().Running && r.shows("The window now only draws") })
 	if r.shows("apps/desktop/window/chat.go") {
 		t.Errorf("the work is not folded once the reply follows: %q", r.tt.Texts())
@@ -294,14 +294,14 @@ func TestARefusedTitleGoesBack(t *testing.T) {
 // goes back to a new conversation when it was the open one.
 func TestTheRowMenuDeletesAConversation(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.tt.Frame()
 	if err := r.tt.RightClick("A task"); err != nil {
 		t.Fatal(err)
 	}
 	r.pick("Delete")
-	r.until("the conversation closes", func() bool { return r.app.selected.Peek() == "" })
+	r.until("the conversation closes", func() bool { return r.app.convs.selected.Peek() == "" })
 	if n := r.daemon.count(func() int { return r.daemon.deleted }); n != 1 {
 		t.Errorf("the Daemon was asked to delete %d conversations", n)
 	}

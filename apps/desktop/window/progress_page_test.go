@@ -48,7 +48,7 @@ func planView(t *testing.T, labels []string, marks, status string) *talk {
 	t.Helper()
 	k := newTalk(t)
 	k.tt.Resize(snapWidth, snapHeight)
-	k.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
+	k.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Conversation drafts"}})
 	k.asks("Keep the drafts")
 	k.plans(labels, marks, status)
 	k.app.openInspection(inspectionTarget{card: cardProgress})

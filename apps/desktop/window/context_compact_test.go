@@ -141,7 +141,7 @@ func TestARefusedCompactionFromTheMoreMenu(t *testing.T) {
 func TestSnapshotContextRefusedCompaction(t *testing.T) {
 	a := inspectionSample(t)
 	// Compact now stands only while the conversation runs nothing.
-	a.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Split the chat window", UpdatedAt: fixedNow}})
-	a.convs["s1"].refusedCompaction.Set("The history could not be compacted: the model did not answer within 2 minutes (HTTP 529, overloaded_error). Try again in a moment.")
+	a.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "Split the chat window", UpdatedAt: fixedNow}})
+	a.convs.byID["s1"].refusedCompaction.Set("The history could not be compacted: the model did not answer within 2 minutes (HTTP 529, overloaded_error). Try again in a moment.")
 	snap(t, "context-compact-refused", 1320, 778, a.View)
 }

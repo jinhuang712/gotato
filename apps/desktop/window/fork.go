@@ -48,9 +48,9 @@ func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 			problem.Set(problemOf("The conversation could not be forked", err))
 			return
 		}
-		list := a.sessions.Peek()
+		list := a.convs.sessions.Peek()
 		if !slices.ContainsFunc(list, func(s contract.SessionInfo) bool { return s.ID == info.ID }) {
-			a.sessions.Set(append([]contract.SessionInfo{info}, list...))
+			a.convs.sessions.Set(append([]contract.SessionInfo{info}, list...))
 		}
 		a.stayHere()
 		a.open(info.ID)

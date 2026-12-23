@@ -89,8 +89,8 @@ func changedApp(t *testing.T) *App {
 	for _, e := range recorder.Events() {
 		cv.live.Peek().Apply(e)
 	}
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	a.room.overviewShown.Set(true)
 	return a
 }

@@ -64,13 +64,13 @@ func menuScenes() []menuScene {
 		}, []string{"Rename R", "Fork F", "Copy as Markdown M", "Copy Session ID I", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}},
 		{"conversation-running", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
-			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+			r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
 		}, []string{"Rename R", "Pin P", "Fork F", "Copy Session ID I", "Delete D"}},
 		{"conversation", func(t *testing.T) *ui.Tester {
 			r := newRig(t)
-			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+			r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 			r.tt.Frame()
 			return rightClicked(t, r.tt, "A task")
 		}, []string{"Rename R", "Pin P", "Fork F", "Copy Session ID I", "Delete D"}},

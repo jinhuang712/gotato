@@ -56,7 +56,7 @@ func (v *cardsView) cardsIn(place string) {
 		ui.For(func() []standing {
 			var out []standing
 			for _, spot := range spots.Get() {
-				out = append(out, standing{v.a.convID(), spot.card.Name})
+				out = append(out, standing{v.a.convs.currentID(), spot.card.Name})
 			}
 			return out
 		}, func(c standing) standing { return c }, func(c standing) { v.cardCell(c.name, spots) })
@@ -85,8 +85,8 @@ func (v *cardsView) growsTo(field ui.Element, tall func() float32, moved func())
 	height := ui.NewAnimated(tall(), sizeMotion)
 	moves := false
 	ui.Watch(func() grown {
-		cv := v.a.conv()
-		return grown{v.a.convID(), cv != nil && cv.read.Get(), tall()}
+		cv := v.a.convs.current()
+		return grown{v.a.convs.currentID(), cv != nil && cv.read.Get(), tall()}
 	}, func(is, was grown) {
 		moves = is.conv == was.conv && was.read
 		if !moves {
@@ -163,7 +163,7 @@ func lastSpot(name string, spots ui.Reader[[]cardSpot]) ui.Reader[cardSpot] {
 // room for a dragged one, and while it is dragged its spot, filled faintly,
 // fades in where it is.
 func (v *cardsView) cardMoves(name string) func() s.Attr {
-	match := cardMatch{v.a.convID(), name}
+	match := cardMatch{v.a.convs.currentID(), name}
 	flies := ui.Animate(&ui.Transition{Animation: sizeMotion, Position: true, Size: true, Match: match})
 	yields := ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Match: match})
 	stays := s.Of(ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Opacity: true}), s.Background(v.a.look.fill), s.BorderColor(s.Transparent))
@@ -182,7 +182,7 @@ func (v *cardsView) cardMoves(name string) func() s.Attr {
 // cardButton builds what a card shows and what opens from it.
 func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
 	now := card.Peek()
-	face := v.face(v.a.conv(), now)
+	face := v.face(v.a.convs.current(), now)
 	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
 		s.When(func() bool { return v.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, v.cardInside) })
@@ -199,7 +199,7 @@ func (v *cardsView) openCard(name string) {
 // are off while it stands as one line for want of room, and the way to the
 // other place.
 func (v *cardsView) cardMenu(m *letterMenu, card CardPref) {
-	if steps := v.a.semantic().Steps; card.Name == cardProgress && len(steps) > 0 {
+	if steps := v.a.convs.semantic().Steps; card.Name == cardProgress && len(steps) > 0 {
 		c := ui.Current()
 		m.Item("Copy checklist", ui.KeyC).Icon(menuChecklist).OnClick(func() { c.WriteClipboard(progressMarkdown(steps)) })
 		m.Separator()

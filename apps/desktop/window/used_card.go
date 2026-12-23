@@ -30,7 +30,7 @@ func newLedgerView(a *App) ledgerView { return ledgerView{a: a} }
 // as it changes and not on every Event.
 func (v *ledgerView) follow() {
 	ledger := ui.NewMemoFunc(func() timeline.Ledger {
-		if cv := v.a.conv(); cv != nil {
+		if cv := v.a.convs.current(); cv != nil {
 			return cv.state().Ledger()
 		}
 		return timeline.Ledger{}

@@ -135,8 +135,8 @@ func TestASearchOpensAConversationAtItsMatch(t *testing.T) {
 
 	r.clickNamed("Edited apps/desktop/window/chat.go")
 	r.until("the match shows", func() bool { return r.shows("3 of 4") })
-	if r.app.pane() != paneBody || r.app.selected.Peek() != "s1" || r.app.find.query.Peek() != "chat.go" {
-		t.Errorf("the match opened %v, %q, finding %q", r.app.pane(), r.app.selected.Peek(), r.app.find.query.Peek())
+	if r.app.pane() != paneBody || r.app.convs.selected.Peek() != "s1" || r.app.find.query.Peek() != "chat.go" {
+		t.Errorf("the match opened %v, %q, finding %q", r.app.pane(), r.app.convs.selected.Peek(), r.app.find.query.Peek())
 	}
 
 	r.clickNamed("Search")
@@ -166,7 +166,7 @@ func TestEnterOpensOnlyWhatTheTextFound(t *testing.T) {
 	r.tt.Type("xyz")
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Frame()
-	if got := r.app.selected.Peek(); got != "" || !r.app.search.shows() {
+	if got := r.app.convs.selected.Peek(); got != "" || !r.app.search.shows() {
 		t.Errorf("Enter opened %q, which an earlier text found", got)
 	}
 	r.until("the search looks at once", func() bool { return r.shows("No conversation holds “taskxyz”.") })
@@ -187,8 +187,8 @@ func TestASearchOpensWhatItFoundFirst(t *testing.T) {
 	r.until("the search answers", func() bool { return r.shows("1 conversation, 0 matches") })
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Frame()
-	if r.app.selected.Peek() != "s1" || r.app.find.open.Peek() {
-		t.Errorf("Enter opened %q, with the find open: %v", r.app.selected.Peek(), r.app.find.open.Peek())
+	if r.app.convs.selected.Peek() != "s1" || r.app.find.open.Peek() {
+		t.Errorf("Enter opened %q, with the find open: %v", r.app.convs.selected.Peek(), r.app.find.open.Peek())
 	}
 
 	r.daemon.mu.Lock()

@@ -32,7 +32,7 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 		c.a.composer.ReplaceText(start, end, "\n")
 		return true
 	case c.a.keys["jump_to_end"].matches(k.Key, k.Mods):
-		if cv := c.a.conv(); cv != nil {
+		if cv := c.a.convs.current(); cv != nil {
 			cv.scrollToEnd()
 		}
 		return false

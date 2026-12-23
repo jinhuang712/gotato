@@ -121,7 +121,7 @@ func (a *App) setPin(id string, on bool) {
 	}
 	p.Pinned = pinned
 	a.setPrefs(p)
-	if a.selected.Peek() == id {
+	if a.convs.selected.Peek() == id {
 		a.reveal(id)
 	}
 }

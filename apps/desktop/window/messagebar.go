@@ -107,8 +107,8 @@ func (k *kit) barCopy(id string, text func() string) {
 // barAction builds a button that changes where the conversation stands,
 // which is off while a Run goes and says so.
 func (a *App) barAction(key string, svg *ui.SVG, label string) ui.Element {
-	return a.barButton(key, svg, label).Disabled(a.running).Tooltip(func() string {
-		if a.running() {
+	return a.barButton(key, svg, label).Disabled(a.convs.running).Tooltip(func() string {
+		if a.convs.running() {
 			return "Stop the task first"
 		}
 		return label

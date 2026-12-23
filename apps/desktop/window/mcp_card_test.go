@@ -76,23 +76,23 @@ func TestMCPCardFollowsTheSwitchOfItsConversation(t *testing.T) {
 		t.Fatalf("the card shows %q", r.tt.Texts())
 	}
 	switched := func(id string, off ...string) {
-		sessions := slices.Clone(r.app.sessions.Peek())
+		sessions := slices.Clone(r.app.convs.sessions.Peek())
 		for i := range sessions {
 			if sessions[i].ID == id {
 				sessions[i].MCPOff = off
 			}
 		}
-		r.app.sessions.Set(sessions)
+		r.app.convs.sessions.Set(sessions)
 		settle(r.tt)
 	}
-	switched(r.app.convID(), "github")
+	switched(r.app.convs.currentID(), "github")
 	if !r.shows("0/3") || r.shows("Connected") {
 		t.Errorf("with github off here the card shows %q", r.tt.Texts())
 	}
 	if r.app.mcp.list.Peek().Servers[0].State != contract.MCPStateConnected {
 		t.Error("the switch of a conversation changed the shared list")
 	}
-	switched(r.app.convID())
+	switched(r.app.convs.currentID())
 	if !r.shows("1/3") {
 		t.Errorf("with github on again the card shows %q", r.tt.Texts())
 	}

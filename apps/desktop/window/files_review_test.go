@@ -74,7 +74,7 @@ func TestFileReviewWorkingTree(t *testing.T) {
 	git("-c", "user.name=Test", "-c", "user.email=test@example.org", "commit", "-qm", "base")
 	writeVersion(t, root, "task.txt", "working copy\n")
 	r, k := filesRig(t, timeline.FileChange{Path: path})
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: root}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Workspace: root}})
 	r.app.openInspection(inspectionTarget{card: cardFiles})
 	k.rest()
 	if !r.shows("No recorded diff for this change") || r.shows("working copy") {

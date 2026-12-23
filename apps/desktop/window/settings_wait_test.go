@@ -16,8 +16,8 @@ func runningIn(a *App, id, dir, model string) *conversation {
 	head := core.NewHeader(models.SessionID(id), models.RunID("run-"+id), 1)
 	head.Number = 1
 	cv.live.Peek().Apply(core.RunStarted{Header: head})
-	a.convs[id] = cv
-	a.sessions.Set(append(a.sessions.Peek(), contract.SessionInfo{ID: id, Workspace: dir, Model: model}))
+	a.convs.byID[id] = cv
+	a.convs.sessions.Set(append(a.convs.sessions.Peek(), contract.SessionInfo{ID: id, Workspace: dir, Model: model}))
 	return cv
 }
 
@@ -33,7 +33,7 @@ func noted(cv *conversation) bool {
 func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 	a := New(Config{Home: "/home/sam"})
 	t.Cleanup(a.Close)
-	a.sessions.Set(nil)
+	a.convs.sessions.Set(nil)
 	a.spaces.list.Set(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w", Dir: "/spaces/w", Folders: []contract.WorkspaceFolder{{Path: "~/shop"}, {Path: "/work/shop"}}}}})
 	for name, c := range map[string]struct {
 		dir   string
@@ -47,22 +47,22 @@ func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 		}
 	}
 	for folder, holds := range map[string]bool{"/home/sam/shop": true, "/spaces/w": true, "/home/sam": false, "/home/sam/shop/api": false, "/work": false, "/spaces": false} {
-		if got := a.givenRulesOf(a.convs["space"], folder); got != holds {
+		if got := a.givenRulesOf(a.convs.byID["space"], folder); got != holds {
 			t.Errorf("a conversation in the Workspace works in %q: %v", folder, got)
 		}
 	}
 
 	shop := func(cv *conversation) bool { return a.givenRulesOf(cv, "/work/shop") }
 	atRest := newConversation("rest", func() {})
-	a.convs["rest"] = atRest
-	a.settingsChanged(shop)
-	for name, cv := range a.convs {
+	a.convs.byID["rest"] = atRest
+	a.convs.settingsChanged(shop)
+	for name, cv := range a.convs.byID {
 		if want := name == "folder" || name == "space"; noted(cv) != want {
 			t.Errorf("a rule of the folder is noted in %q: %v", name, noted(cv))
 		}
 	}
 
-	folder := a.convs["folder"]
+	folder := a.convs.byID["folder"]
 	end := core.NewHeader("folder", "run-folder", 1)
 	end.Number = 2
 	folder.live.Peek().Apply(core.RunEnded{Header: end, Status: core.RunStatusCompleted})
@@ -76,8 +76,8 @@ func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 		t.Error("the note stands in the next task, which has the new settings")
 	}
 
-	a.settingsChanged(everyConversation)
-	for name, cv := range a.convs {
+	a.convs.settingsChanged(everyConversation)
+	for name, cv := range a.convs.byID {
 		if want := name != "rest"; noted(cv) != want {
 			t.Errorf("a change that concerns every task is noted in %q: %v", name, noted(cv))
 		}
@@ -136,7 +136,7 @@ func TestSnapshotSettingsNote(t *testing.T) {
 		s, ok := e.(core.ToolStarted)
 		return ok && string(s.CallID) == "c2"
 	})
-	a.settingsChanged(everyConversation)
+	a.convs.settingsChanged(everyConversation)
 	if cv.live.Peek().Run() == (timeline.Run{}) || !noted(cv) {
 		t.Fatal("the sample's task is not told")
 	}

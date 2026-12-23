@@ -218,7 +218,7 @@ var sideCut = ui.Rect{W: sidebarWidth + 1, H: 260}
 func sideTalks(first contract.SessionInfo) (*App, *ui.Tester) {
 	first.ID, first.Title, first.UpdatedAt = "s", "Sort the invoices", fixedNow
 	a := sideApp([]contract.SessionInfo{first, {ID: "t", Title: "Fix the login page", UpdatedAt: fixedNow.Add(-time.Hour)}}, tracking())
-	a.selected.Set("t")
+	a.convs.selected.Set("t")
 	tt := ui.NewTester(a.View, sideSnapWidth, sideSnapHeight)
 	settle(tt)
 	return a, tt
@@ -236,9 +236,9 @@ func sideMarkPulseScene(*testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 func sideCardFadeScene(*testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	a, tt := sideTalks(contract.SessionInfo{})
 	state := func(running bool, last *contract.LastRun) {
-		list := slices.Clone(a.sessions.Peek())
+		list := slices.Clone(a.convs.sessions.Peek())
 		list[0].Running, list[0].Last = running, last
-		a.sessions.Set(list)
+		a.convs.sessions.Set(list)
 	}
 	return tt, sideCut, func(roll func(int)) {
 		state(false, lastRun("completed", time.Minute))

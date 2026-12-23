@@ -53,10 +53,10 @@ func notMoved(err error) string {
 
 // placeSession shows a conversation in dir, in the header and in the sidebar.
 func (s *spaceState) placeSession(id, dir string) {
-	sessions := slices.Clone(s.a.sessions.Peek())
+	sessions := slices.Clone(s.a.convs.sessions.Peek())
 	if i := slices.IndexFunc(sessions, func(info contract.SessionInfo) bool { return info.ID == id }); i >= 0 {
 		sessions[i].Workspace = dir
-		s.a.sessions.Set(sessions)
+		s.a.convs.sessions.Set(sessions)
 	}
 }
 
@@ -66,7 +66,7 @@ func (s *spaceState) pickFolder() {
 	if s.a.cfg.PickFolder == nil {
 		return
 	}
-	cv := s.a.conv()
+	cv := s.a.convs.current()
 	from := s.a.workspaceOf(cv)
 	go func() {
 		if dir, ok := s.a.cfg.PickFolder(from); ok {

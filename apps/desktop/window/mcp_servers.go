@@ -29,7 +29,7 @@ func (v *mcpView) mcpAction(server contract.MCPServerInfo, target contract.MCPSt
 				v.problem.Set(problem)
 			}
 			if info.Name != "" && info.Disabled != server.Disabled {
-				a.settingsChanged(everyConversation)
+				a.convs.settingsChanged(everyConversation)
 			}
 			v.keep(info)
 			v.reloadMCP()

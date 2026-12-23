@@ -54,7 +54,7 @@ func (a *App) toolFile(cv *conversation, t *timeline.ToolCall) string {
 	if filepath.IsAbs(t.Summary) {
 		return t.Summary
 	}
-	info, ok := a.session(cv.id)
+	info, ok := a.convs.session(cv.id)
 	if !ok || info.Workspace == "" {
 		return ""
 	}

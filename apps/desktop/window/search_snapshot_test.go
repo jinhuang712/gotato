@@ -15,7 +15,7 @@ import (
 // its title alone.
 func snapFound(a *App) []contract.SessionFound {
 	byID := map[string]contract.SessionInfo{}
-	for _, s := range a.sessions.Peek() {
+	for _, s := range a.convs.sessions.Peek() {
 		byID[s.ID] = s
 	}
 	return []contract.SessionFound{
@@ -38,7 +38,7 @@ func snapFound(a *App) []contract.SessionFound {
 // text, and what it found.
 func searchSnapApp(text string, found func(*App) []contract.SessionFound) *App {
 	a := spaceSnapApp(Prefs{Folded: []string{"/Users/sam/.config/gotato/workspaces/passport"}})
-	a.sessions.Update(func(list []contract.SessionInfo) []contract.SessionInfo {
+	a.convs.sessions.Update(func(list []contract.SessionInfo) []contract.SessionInfo {
 		return append(slices.Clone(list), contract.SessionInfo{ID: "a9", Title: "Refund for the concert", UpdatedAt: fixedNow.Add(-9 * day)})
 	})
 	a.search.shown.Set(true)

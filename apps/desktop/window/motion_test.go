@@ -27,7 +27,7 @@ const (
 // stop reports true for, and returns the Events that follow it.
 func (r *rig) sampleUntil(stop func(e core.Event) bool) []core.Event {
 	r.t.Helper()
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	r.tt.Frame()
 	events := sampleEvents(r.t)
@@ -147,7 +147,7 @@ func TestWorkFoldingAwayHoldsTheReadersPlace(t *testing.T) {
 	r.tt.Advance(ended)
 	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	r.tt.Advance(ended)
-	if r.app.convs["s1"].list.AtEnd() {
+	if r.app.convs.byID["s1"].list.AtEnd() {
 		t.Fatal("the view did not scroll up")
 	}
 	top := place(t, r.tt, "Split chat.go so the window only draws. Keep the tests green.")
@@ -185,7 +185,7 @@ func TestAMessageKeepsItsPlaceAsACardGrowsOverTheComposer(t *testing.T) {
 		return ok
 	})
 	settle(r.tt)
-	p := r.app.convs["s1"].stands
+	p := r.app.convs.byID["s1"].stands
 	if y, ok := p.under(p.top.Peek()); !ok || y != 0 {
 		t.Fatalf("the message is %v under the top of the view, want 0", y)
 	}
@@ -254,7 +254,7 @@ func TestAFoldOpensOverItsTime(t *testing.T) {
 func TestTheLiveLinePulsesWithoutMakingElements(t *testing.T) {
 	r := newRig(t)
 	r.alone()
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.running()
 	word, ok := r.tt.Find("Working")
 	if !ok {
@@ -325,7 +325,7 @@ func TestTheComposerMovesToTheFoot(t *testing.T) {
 	f := newFilm(t, r.tt, "composer-moves", ui.Rect{X: sidebarWidth, W: rigWidth - sidebarWidth, H: rigHeight})
 	middle := place(t, r.tt, "model-a")
 	r.say("hello", 0)
-	r.pump("the conversation opens", func() bool { return r.app.selected.Peek() == "s1" })
+	r.pump("the conversation opens", func() bool { return r.app.convs.selected.Peek() == "s1" })
 	r.tt.Advance(midway)
 	f.shoot()
 	between := place(t, r.tt, "model-a")

@@ -41,9 +41,9 @@ func sideSample() []contract.SessionInfo {
 // and the view of p.
 func sideApp(list []contract.SessionInfo, p Prefs) *App {
 	a := sampleApp()
-	a.sessions.Set(list)
+	a.convs.sessions.Set(list)
 	a.prefs.Set(p)
-	a.selected.Set("a3")
+	a.convs.selected.Set("a3")
 	return a
 }
 

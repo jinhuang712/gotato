@@ -123,7 +123,7 @@ func briefRollScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 func livePulseScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	r := newRig(t)
 	r.alone()
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.running()
 	settle(r.tt)
 	return r.tt, streamCut, func(func(int)) {}
@@ -149,7 +149,7 @@ func composerMovesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	r := newRig(t)
 	return r.tt, ui.Rect{}, func(func(int)) {
 		r.say("hello", 0)
-		r.pump("the conversation opens", func() bool { return r.app.selected.Peek() == "s1" })
+		r.pump("the conversation opens", func() bool { return r.app.convs.selected.Peek() == "s1" })
 	}
 }
 

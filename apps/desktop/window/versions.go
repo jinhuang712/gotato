@@ -65,9 +65,9 @@ func (a *App) versions(cv *conversation, it *timeline.Item) {
 func (a *App) versionArrow(cv *conversation, it *timeline.Item, by int, label string, svg *ui.SVG) {
 	none := func() bool { return cv.versionBy(it, by) == nil }
 	arrow := a.iconButtonOf(label+it.ID, svg, label, barHeight, arrowIcon).Style(s.Width(arrowWidth), s.Radius(radiusControl-2), s.When(none, s.TextColor(a.look.muted)))
-	arrow.Disabled(func() bool { return none() || a.running() })
+	arrow.Disabled(func() bool { return none() || a.convs.running() })
 	arrow.Tooltip(func() string {
-		if a.running() {
+		if a.convs.running() {
 			return "Stop the task first"
 		}
 		return label
@@ -95,7 +95,7 @@ func (a *App) showVersion(cv *conversation, from, to *timeline.Item) {
 // toCurrent shows the open conversation as it stands, where the person left
 // it.
 func (a *App) toCurrent() {
-	cv := a.conv()
+	cv := a.convs.current()
 	if cv == nil {
 		return
 	}

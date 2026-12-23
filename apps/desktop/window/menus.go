@@ -59,8 +59,8 @@ func (a *App) menuRunning(id string) func() bool {
 }
 
 func (a *App) sessionRunning(id string) bool {
-	cv := a.convs[id]
-	return a.listedRunning(id) || cv != nil && cv.state().Run().Running
+	cv := a.convs.byID[id]
+	return a.convs.listedRunning(id) || cv != nil && cv.state().Run().Running
 }
 
 // shareItems are the items of the header's menu that take the

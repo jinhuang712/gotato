@@ -56,12 +56,12 @@ func pricedEvents(t *testing.T) []core.Event {
 // openPriced opens the priced sample in the rig, once its Run ended.
 func (r *rig) openPriced() *conversation {
 	r.t.Helper()
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	for _, e := range pricedEvents(r.t) {
 		r.daemon.events <- e
 	}
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	r.until("the Run ends", func() bool { return cv.live.Peek().Run().Status == core.RunStatusCompleted })
 	return cv
 }
@@ -194,8 +194,8 @@ func pricedApp(t *testing.T) (*App, *conversation) {
 	state.Apply(core.CompactionEnded{Header: head, Why: core.CompactionWhyPastCeiling,
 		Compaction: &core.Compaction{At: head.Time, TokensBefore: 184_200, TokensAfter: 41_800}})
 	cv.live.Notify()
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
 	return a, cv
 }

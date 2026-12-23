@@ -25,7 +25,7 @@ const (
 // queued is the messages that wait for the Run of the open conversation. A
 // binding that calls it follows the conversation's Events.
 func (a *App) queued() []timeline.Queued {
-	if cv := a.conv(); cv != nil {
+	if cv := a.convs.current(); cv != nil {
 		return cv.state().Queue()
 	}
 	return nil
@@ -114,7 +114,7 @@ func (a *App) removeQueued(id models.MessageID) {
 // withdraw takes a queued message of the open conversation back, and hands
 // its text to then.
 func (a *App) withdraw(id models.MessageID, then func(text string)) {
-	cv := a.conv()
+	cv := a.convs.current()
 	if cv == nil || a.daemon.Backend == nil {
 		return
 	}

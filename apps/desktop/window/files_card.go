@@ -155,7 +155,7 @@ func (v *filesView) filesDetails() {
 		total := sum.total()
 		a.inspectionCounts(plural(total.files, "file"), sum.words(), v.kindTallies(sum), func() { v.changeTotals(total) })
 	})
-	cv, target := a.conv(), a.inspection.Peek().item
+	cv, target := a.convs.current(), a.inspection.Peek().item
 	ui.Show(v.hasDiffs, func() { v.fileReview(cv, target) }, func() {
 		v.filesPage(func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) {
 			a.cards.usedLine(cardFiles, it, func() string { return v.folderOf(it.Detail) })

@@ -56,7 +56,7 @@ type bannerLine struct {
 // banner builds the bannerLine over the composer while there is one. It
 // blocks nothing.
 func (a *App) banner() {
-	a.lineBlock(ui.NewMemo(func() bannerLine { return a.bannerText(a.conv()) }))
+	a.lineBlock(ui.NewMemo(func() bannerLine { return a.bannerText(a.convs.current()) }))
 }
 
 // lineBlock builds a bannerLine as a block with its icon, while it has a text.
@@ -96,7 +96,7 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 // the order they were sent. A binding that calls it follows the conversation's
 // Events.
 func (a *App) droppedHere() []timeline.Queued {
-	if cv := a.conv(); cv != nil {
+	if cv := a.convs.current(); cv != nil {
 		return cv.dropped()
 	}
 	return nil
@@ -115,7 +115,7 @@ func (cv *conversation) dropped() []timeline.Queued {
 
 // clearDropped puts the dropped messages of the open conversation away.
 func (a *App) clearDropped() {
-	if cv := a.conv(); cv != nil {
+	if cv := a.convs.current(); cv != nil {
 		cv.dismissed = len(cv.live.Peek().Dropped())
 		cv.live.Notify()
 	}

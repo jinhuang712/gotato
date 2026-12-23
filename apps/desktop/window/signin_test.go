@@ -331,7 +331,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 			d.catalog.Models[0].Name = "GPT"
 		}
 		a := sampleApp()
-		a.sessions.Set(nil)
+		a.convs.sessions.Set(nil)
 		a.catalog.Set(d.catalog)
 		a.loaded.Set(true)
 		a.openModels()

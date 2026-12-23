@@ -157,9 +157,9 @@ func TestContextMessagesCacheByHeadAndRetry(t *testing.T) {
 func openMessageInspection(t *testing.T) (*rig, *conversation) {
 	t.Helper()
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	r.until("the conversation to load", cv.read.Peek)
 	r.app.ToggleContext()
 	settle(r.tt)
@@ -296,8 +296,8 @@ func compactionUsageApp() (*App, *conversation) {
 	state.Apply(core.CompactionFailed{Cause: models.CodeCanceled, RecapUsage: &models.Usage{InputTokens: 9_800, OutputTokens: 310}})
 	state.Apply(core.CompactionFailed{Cause: models.CodeStoreFailure, RecapUsage: &models.Usage{InputTokens: 4_400, OutputTokens: 160}})
 	inspectionTurn(state, 2, 14_200, 816, 12*time.Second)
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	return a, cv
 }
 

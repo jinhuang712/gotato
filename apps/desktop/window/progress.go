@@ -23,8 +23,8 @@ const (
 
 // semantic is what the Agent reported in the open conversation, and none
 // in a new one. A binding that calls it follows the conversation's Events.
-func (a *App) semantic() timeline.Semantic {
-	if cv := a.conv(); cv != nil {
+func (c *conversations) semantic() timeline.Semantic {
+	if cv := c.current(); cv != nil {
 		return cv.shown().Semantic
 	}
 	return timeline.Semantic{}
@@ -39,7 +39,7 @@ type numberedStep struct {
 
 // numberedSteps is the steps of the open conversation, each with its place.
 func (a *App) numberedSteps() []numberedStep {
-	steps := a.semantic().Steps
+	steps := a.convs.semantic().Steps
 	out := make([]numberedStep, len(steps))
 	for i, st := range steps {
 		out[i] = numberedStep{i, st}
@@ -71,7 +71,7 @@ type progressNow struct {
 }
 
 // progressNow reads the progress of the open conversation.
-func (a *App) progressNow() progressNow { return progressOf(a.semantic()) }
+func (a *App) progressNow() progressNow { return progressOf(a.convs.semantic()) }
 
 // progressOf is the progress in what an Agent reported.
 func progressOf(sem timeline.Semantic) progressNow {
@@ -108,7 +108,7 @@ func (v *cardsView) progressCard(card CardPref) cardFace {
 func (v *cardsView) progressBody(c CardPref) float32 {
 	steps := 1
 	if c.Size == cardLarge {
-		steps = min(len(v.a.semantic().Steps), stepsShown)
+		steps = min(len(v.a.convs.semantic().Steps), stepsShown)
 	}
 	return stepsOver + float32(steps)*stepRow
 }
@@ -125,7 +125,7 @@ func (v *cardsView) progressLine() float32 {
 // planCleared reports whether no plan stands in the open conversation and
 // earlier ones remain. Its card then is the way to them.
 func (a *App) planCleared() bool {
-	cv := a.conv()
+	cv := a.convs.current()
 	if cv == nil {
 		return false
 	}
@@ -135,7 +135,7 @@ func (a *App) planCleared() bool {
 
 // earlierPlans are the plans before the present one, the newest first.
 func (a *App) earlierPlans() []timeline.Plan {
-	if cv := a.conv(); cv != nil {
+	if cv := a.convs.current(); cv != nil {
 		return cv.shown().EarlierPlans
 	}
 	return nil
@@ -198,13 +198,13 @@ func (v *cardsView) steps() {
 	a := v.a
 	list := ui.List(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { v.step(n.step) }).RowHeight(stepRow)
 	list.RowStyle(s.Width(s.Fill))
-	list.Style(s.Height(func() float32 { return float32(min(len(a.semantic().Steps), stepsShown)) * stepRow }))
+	list.Style(s.Height(func() float32 { return float32(min(len(a.convs.semantic().Steps), stepsShown)) * stepRow }))
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
 	fadeMore(list.Element, place, stepRow)
 	type reported struct{ now, of int }
 	ui.Watch(func() reported {
-		steps := a.semantic().Steps
+		steps := a.convs.semantic().Steps
 		return reported{stepNow(steps), len(steps)}
 	}, func(is, was reported) {
 		if was.of == 0 {

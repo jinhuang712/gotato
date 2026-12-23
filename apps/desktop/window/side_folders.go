@@ -208,7 +208,7 @@ func foldedSet(folded []string) map[string]bool {
 // reveal unfolds what hides a conversation in the list as it is grouped:
 // Pinned for a pinned one, and for any other its folder or its day.
 func (a *App) reveal(id string) {
-	s, ok := a.session(id)
+	s, ok := a.convs.session(id)
 	if !ok {
 		return
 	}

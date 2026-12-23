@@ -346,14 +346,14 @@ func TestStopOnThePage(t *testing.T) {
 func TestALateAnswerIsDropped(t *testing.T) {
 	r := newRig(t)
 	r.daemon.logs.set("tests", testRun, false)
-	r.app.convs["s1"] = newConversation("s1", func() {})
-	r.app.selected.Set("s1")
+	r.app.convs.byID["s1"] = newConversation("s1", func() {})
+	r.app.convs.selected.Set("s1")
 	r.app.tasks.Set(pageTasks[:1])
 	settle(r.tt)
 	open := ui.NewSignal(true)
 	var v *tasksView
 	tt := ui.NewTester(func() {
-		v = r.app.newTasksView(r.app.convs["s1"])
+		v = r.app.newTasksView(r.app.convs.byID["s1"])
 		ui.Show(open.Get, v.page)
 	}, 1300, 900)
 	log := func() string { return v.log(logKey{id: "tests"}).Peek().latest }

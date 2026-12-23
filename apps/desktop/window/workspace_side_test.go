@@ -61,7 +61,7 @@ func spaceSide(t *testing.T) *rig {
 	r := newRigSpaces(t, spaceSessions(), spaceSpaces())
 	r.app.cfg.PrefsPath = filepath.Join(t.TempDir(), "window.json")
 	r.app.cfg.Now = func() time.Time { return fixedNow }
-	r.app.sessions.Set(spaceSessions())
+	r.app.convs.sessions.Set(spaceSessions())
 	r.app.cfg.PickFolder = func(string) (string, bool) { return "/Users/sam/Desktop", true }
 	r.tt.Frame()
 	settle(r.tt)
@@ -159,8 +159,8 @@ func TestTheMenuOfAWorkspace(t *testing.T) {
 	r := spaceSide(t)
 	rightClicked(t, r.tt, "Taxes").Key(0, ui.KeyN)
 	settle(r.tt)
-	if got := r.app.workspace.Peek(); got != taxesDir || r.app.selected.Peek() != "" {
-		t.Errorf("a new conversation works in %q with %q open, want it in %q", got, r.app.selected.Peek(), taxesDir)
+	if got := r.app.workspace.Peek(); got != taxesDir || r.app.convs.selected.Peek() != "" {
+		t.Errorf("a new conversation works in %q with %q open, want it in %q", got, r.app.convs.selected.Peek(), taxesDir)
 	}
 	rightClicked(t, r.tt, "Taxes").Key(0, ui.KeyR)
 	settle(r.tt)

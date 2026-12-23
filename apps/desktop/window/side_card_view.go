@@ -70,17 +70,17 @@ func (b *sidebar) sideCardOf(it sideItem, tick *ui.Signal[int]) sideCard {
 func (b *sidebar) cardSourceOf(it sideItem, tick *ui.Signal[int]) cardSource {
 	a := b.a
 	tick.Get()
-	s, _ := a.session(it.row.ID)
-	s = a.withEvents(s)
+	s, _ := a.convs.session(it.row.ID)
+	s = a.convs.withEvents(s)
 	c := cardSource{session: s, state: stateOf(s, a.prefs.Get(), a.cfg.Now()), place: it.sub, pinned: it.pinned, tasks: a.tasksRunning(s.ID)}
 	if s.Running {
-		c.live = a.live(s)
+		c.live = a.convs.live(s)
 	}
 	return c
 }
 
 // isOpen reports whether the card is that of the open conversation.
-func (b *sidebar) isOpen(c sideCard) bool { return b.a.selected.Get() == c.id }
+func (b *sidebar) isOpen(c sideCard) bool { return b.a.convs.selected.Get() == c.id }
 
 // sideGround builds the ground of a card, with what fill builds on it: the
 // color of its state, which fades as the state changes, or the gray of the open
@@ -189,7 +189,7 @@ func (b *sidebar) sideAge(c sideCard) {
 	}
 	ui.Text(func() string {
 		c.tick.Get()
-		a.sessions.Get()
+		a.convs.sessions.Get()
 		since := c.facts.Get().since
 		if since.IsZero() {
 			return ""

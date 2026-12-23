@@ -96,12 +96,12 @@ func (a *App) remove(id string) {
 			a.problem.Set(problemOf("The conversation could not be deleted", err))
 			return
 		}
-		if cv := a.convs[id]; cv != nil {
+		if cv := a.convs.byID[id]; cv != nil {
 			cv.stop()
-			delete(a.convs, id)
+			delete(a.convs.byID, id)
 		}
 		a.setPin(id, false)
-		if a.selected.Peek() == id {
+		if a.convs.selected.Peek() == id {
 			a.startNew()
 		}
 		a.reloadSessions()
@@ -141,7 +141,7 @@ func (a *App) startNew() {
 	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
 	// to show for a moment, followSeen would keep a result nobody saw as looked at.
 	a.collapseInspection()
-	a.selected.Set("")
+	a.convs.selected.Set("")
 	a.showOnly(paneBody)
 	a.picker.pickedModel.Set("")
 	a.picker.pickedEffort.Set("")

@@ -23,7 +23,7 @@ func (r *rig) sampled() *conversation {
 	for _, e := range sampleEvents(r.t) {
 		r.daemon.events <- e
 	}
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	r.until("the reply shows", func() bool { return !cv.live.Peek().Run().Running && r.shows("The window now only draws") })
 	return cv
 }
@@ -51,7 +51,7 @@ func (r *rig) pick(item string) {
 // the Daemon and in the list, and Escape leaves it as it was.
 func TestTheRowMenuRenamesAConversation(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.tt.Frame()
 	r.choose("A task", "Rename")
 	if r.app.rename.target.Peek().id != "s1" {
@@ -187,7 +187,7 @@ func TestHeaderForkAndSessionID(t *testing.T) {
 	}
 	r.pick("More")
 	r.tt.Key(0, ui.KeyF)
-	r.until("the whole conversation forks", func() bool { return r.app.selected.Peek() == "s1-fork" })
+	r.until("the whole conversation forks", func() bool { return r.app.convs.selected.Peek() == "s1-fork" })
 	r.daemon.mu.Lock()
 	defer r.daemon.mu.Unlock()
 	if len(r.daemon.forks) != 1 || r.daemon.forks[0].Before != "" || r.app.draft.Peek() != "still writing" {
@@ -211,7 +211,7 @@ func TestHeaderWhileRunningStillCopiesID(t *testing.T) {
 
 func TestHeaderMenuWhenListSeesRunFirst(t *testing.T) {
 	r := sampledRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
 	r.pick("More")
 	for _, key := range []ui.Key{ui.KeyF, ui.KeyC, ui.KeyD} {
 		r.tt.Key(0, key)
@@ -224,7 +224,7 @@ func TestHeaderMenuWhenListSeesRunFirst(t *testing.T) {
 func TestHeaderMenuFollowsRunWhileOpen(t *testing.T) {
 	r := sampledRig(t)
 	r.pick("More")
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: true}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: true}})
 	settle(r.tt)
 	for _, action := range []string{"Fork", "Compact now", "Delete"} {
 		if item, ok := r.tt.AccessNamed(action); !ok || !item.Disabled {
@@ -241,7 +241,7 @@ func TestHeaderMenuFollowsRunWhileOpen(t *testing.T) {
 	if !menuOpen(r.tt) || r.app.forking {
 		t.Fatal("Fork still ran by letter")
 	}
-	r.app.sessions.Set(sampleList)
+	r.app.convs.sessions.Set(sampleList)
 	settle(r.tt)
 	if item, ok := r.tt.AccessNamed("Fork"); !ok || item.Disabled {
 		t.Fatal("Fork did not become available again")
@@ -253,7 +253,7 @@ func TestToolMenuFoldsAndCopiesInput(t *testing.T) {
 	r.pick("Worked")
 	settle(r.tt)
 	var tool *timeline.Item
-	for _, it := range r.app.conv().state().Items() {
+	for _, it := range r.app.convs.current().state().Items() {
 		if it.Tool != nil && fullCommand(it.Tool) == sampleCommand {
 			tool = it
 			break
@@ -268,12 +268,12 @@ func TestToolMenuFoldsAndCopiesInput(t *testing.T) {
 	}
 	r.choose(sampleCommand, "Expand")
 	settle(r.tt)
-	if !r.app.conv().open.Has(tool.ID) {
+	if !r.app.convs.current().open.Has(tool.ID) {
 		t.Fatal("request to expand did not open the command")
 	}
 	r.choose(sampleCommand, "Collapse")
 	settle(r.tt)
-	if r.app.conv().open.Has(tool.ID) {
+	if r.app.convs.current().open.Has(tool.ID) {
 		t.Fatal("request to collapse left the command open")
 	}
 }
@@ -327,7 +327,7 @@ func TestCompactionMenuCopiesAndRevealsMerge(t *testing.T) {
 	cp := merge.Compaction
 	text := compactionText(cp)
 	r.choose(text, "Copy recap")
-	if r.tt.Clipboard() != sampleMergedRecap || r.app.conv().open.Has(merge.ID) {
+	if r.tt.Clipboard() != sampleMergedRecap || r.app.convs.current().open.Has(merge.ID) {
 		t.Fatalf("expected to copy the folded recap, got %q", r.tt.Clipboard())
 	}
 	r.choose(text, "Open in Context")

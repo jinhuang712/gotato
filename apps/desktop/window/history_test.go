@@ -15,7 +15,7 @@ func heldConversation(t *testing.T) (*rig, *conversation, Watcher, []core.Event)
 	r := newRigListing(t, sampleList)
 	r.daemon.held = make(chan Watcher, 1)
 	r.app.open("s1")
-	return r, r.app.convs["s1"], <-r.daemon.held, sampleEvents(t)
+	return r, r.app.convs.byID["s1"], <-r.daemon.held, sampleEvents(t)
 }
 
 // applied runs what the App posted and returns how many items the

@@ -181,7 +181,7 @@ func (a *App) start() {
 // free room is shared out, and 0 in a conversation. A binding that calls it
 // follows which conversation is open.
 func (a *App) startHeight() float32 {
-	if a.conv() != nil {
+	if a.convs.current() != nil {
 		return 0
 	}
 	return ui.ShapeText(greetings[0], greetingStyle, 0).Height + startGap

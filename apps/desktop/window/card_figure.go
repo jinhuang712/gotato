@@ -77,7 +77,7 @@ func (v *cardsView) face(cv *conversation, card CardPref) cardFace {
 // edge.
 func (v *cardsView) cardInside(card CardPref) {
 	ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), cardPad(card), cardFades).Children(func() {
-		if cv := v.a.conv(); cv != nil {
+		if cv := v.a.convs.current(); cv != nil {
 			v.face(cv, card).body()
 			v.cardControls(card)
 		}

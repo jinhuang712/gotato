@@ -144,7 +144,7 @@ func newFilesView(a *App) filesView { return filesView{a: a} }
 // read it again as a file changes and not on every Event.
 func (v *filesView) followChanges() {
 	v.changes = ui.NewMemoFunc(func() changes {
-		cv := v.a.conv()
+		cv := v.a.convs.current()
 		if cv == nil {
 			return changes{}
 		}

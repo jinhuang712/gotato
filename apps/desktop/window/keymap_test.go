@@ -19,8 +19,8 @@ func TestKeymapFromPrefs(t *testing.T) {
 	}
 	a := New(Config{PrefsPath: path})
 	t.Cleanup(a.Close)
-	a.convs["s1"] = newConversation("s1", func() {})
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = newConversation("s1", func() {})
+	a.convs.selected.Set("s1")
 	menu := map[string]string{}
 	tt := ui.NewTester(func() {
 		a.View()

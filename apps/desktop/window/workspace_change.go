@@ -24,7 +24,7 @@ func (s *spaceState) open(id string) {
 // another Workspace.
 func (s *spaceState) openNew() {
 	var folders []string
-	dir := s.a.workspaceOf(s.a.conv())
+	dir := s.a.workspaceOf(s.a.convs.current())
 	if _, named := s.byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
 		folders = []string{dir}
 	}

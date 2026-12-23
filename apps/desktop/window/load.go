@@ -44,7 +44,7 @@ func (a *App) reload() {
 				a.catalog.Set(catalog)
 				a.loaded.Set(true)
 				// [CONTRACT] first-start setup must not cover a requested Session.
-				if first && !catalog.KeySet && a.selected.Peek() == "" {
+				if first && !catalog.KeySet && a.convs.selected.Peek() == "" {
 					a.openModels()
 				}
 			}
@@ -70,7 +70,7 @@ func (a *App) reloadSessions() {
 			a.lost(err)
 			return
 		}
-		a.sessions.Set(list)
+		a.convs.sessions.Set(list)
 		a.link.Set(linkUp)
 		a.startFailed.Set(false)
 	})

@@ -46,7 +46,7 @@ func cardApp(t *testing.T, p Prefs) *App {
 	for _, e := range events[:readingAt(events)] {
 		cv.live.Peek().Apply(e)
 	}
-	a.convs["a1"] = cv
+	a.convs.byID["a1"] = cv
 	return a
 }
 
@@ -79,11 +79,11 @@ func TestSnapshotCards(t *testing.T) {
 		}
 	})
 	a := cardApp(t, Prefs{})
-	a.selected.Set("a1")
+	a.convs.selected.Set("a1")
 	snapSide(t, "conv-open-running", a, nothing)
 	// Each folder is folded, and the failure is in one of its own.
 	folded := cardApp(t, Prefs{})
-	list := folded.sessions.Peek()
+	list := folded.convs.sessions.Peek()
 	for i, s := range list {
 		if s.ID == "a5" {
 			list[i].Workspace = "/Users/sam/照片"
@@ -94,7 +94,7 @@ func TestSnapshotCards(t *testing.T) {
 			folded.side.toggleFold(dir)
 		}
 	}
-	folded.selected.Set("")
+	folded.convs.selected.Set("")
 	snapSide(t, "conv-folded", folded, nothing)
 	snapSide(t, "conv-panel", cardApp(t, Prefs{}), func(tt *ui.Tester) {
 		if err := tt.Click("View"); err != nil {
@@ -179,9 +179,9 @@ func TestCardsChangeInPlace(t *testing.T) {
 	tt := ui.NewTester(a.View, sideSnapWidth, sideSnapHeight)
 	settle(tt)
 	set := func(i int, last *contract.LastRun) {
-		next := append([]contract.SessionInfo{}, a.sessions.Peek()...)
+		next := append([]contract.SessionInfo{}, a.convs.sessions.Peek()...)
 		next[i].Last = last
-		a.sessions.Set(next)
+		a.convs.sessions.Set(next)
 		settle(tt)
 	}
 	tt.Scroll(ui.Point{X: sidebarWidth / 2, Y: sideSnapHeight / 2}, 0, 600)
@@ -216,7 +216,7 @@ func TestCardGroundFades(t *testing.T) {
 		title, _ := tt.Find("Talk")
 		at := func() color.RGBA { return tt.Image().RGBAAt(int(title.X)-rowIndent-2, int(title.Y+title.H/2)) }
 		idle := at()
-		a.sessions.Set([]contract.SessionInfo{{ID: "s", Title: "Talk", UpdatedAt: fixedNow, Last: lastRun("completed", time.Minute)}})
+		a.convs.sessions.Set([]contract.SessionInfo{{ID: "s", Title: "Talk", UpdatedAt: fixedNow, Last: lastRun("completed", time.Minute)}})
 		tt.Frame()
 		tt.Frame()
 		first := at()
@@ -235,8 +235,8 @@ func TestCardGroundFades(t *testing.T) {
 // the only thing that has an age under an hour.
 func TestARunsAgeFollowsTheClock(t *testing.T) {
 	a := cardApp(t, Prefs{SideSize: sizeMinimal})
-	list := a.sessions.Peek()[:1]
-	a.sessions.Set(list)
+	list := a.convs.sessions.Peek()[:1]
+	a.convs.sessions.Set(list)
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.Advance(time.Second)
 	if !tt.HasExactText("2m") {

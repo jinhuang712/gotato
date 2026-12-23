@@ -31,11 +31,11 @@ func newQuiet(t *testing.T) *quietRig {
 // the App's last request.
 func quietOf(t *testing.T, a *App, after time.Duration) *quietRig {
 	t.Helper()
-	requests := a.conv().state().Requests()
+	requests := a.convs.current().state().Requests()
 	last := requests[len(requests)-1].StartedAt
 	c := &quietRig{cardRig: rigOf(t, a), clock: after}
 	a.cfg.Now = func() time.Time { return last.Add(c.clock) }
-	a.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", UpdatedAt: last.Add(-48 * time.Hour)}})
+	a.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", UpdatedAt: last.Add(-48 * time.Hour)}})
 	// A task that runs counts its seconds, which is a timer of its own.
 	a.tasks.Set(nil)
 	c.tt.ClickAt(ui.Point{X: 100, Y: 600})
@@ -105,11 +105,11 @@ func TestAnIdleWindowDrawsNothing(t *testing.T) {
 	if c.tt.Timers() != none+1 {
 		t.Fatalf("a cache that lasts sets %d timers over %d", c.tt.Timers(), none)
 	}
-	state := c.app.conv().state()
+	state := c.app.convs.current().state()
 	head := core.NewHeader("s1", "", 0)
 	head.Number = state.Head() + 1
 	state.Apply(core.CompactionEnded{Header: head, Why: core.CompactionWhyPastCeiling, Compaction: &core.Compaction{At: head.Time, TokensBefore: 90_000, TokensAfter: 20_000}})
-	c.app.conv().live.Notify()
+	c.app.convs.current().live.Notify()
 	settle(c.tt)
 	if !c.says("Compacted") || c.tt.Timers() != none || c.frames(time.Hour) != 0 {
 		t.Errorf("after a compaction the card says %q, with %d timers over %d", c.cardTexts("Cache card"), c.tt.Timers(), none)

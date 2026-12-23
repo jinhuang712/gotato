@@ -41,7 +41,7 @@ func (s *spaceState) placeButton() {
 			style.When(s.pickOpen, style.Background(s.a.look.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
-			ui.DynamicOn(func() *ui.SVG { return s.placeIcon(s.a.workspaceOf(s.a.conv())) }, func(svg *ui.SVG) {
+			ui.DynamicOn(func() *ui.SVG { return s.placeIcon(s.a.workspaceOf(s.a.convs.current())) }, func(svg *ui.SVG) {
 				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize))
 			})
 			ui.Text(s.a.folder).Style(style.SingleLine(true))
@@ -64,7 +64,7 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 // inSpace says the place a conversation works in is a named Workspace. A
 // binding that calls it follows the choice.
 func (s *spaceState) inSpace() bool {
-	_, ok := s.byDir(s.a.workspaceOf(s.a.conv()))
+	_, ok := s.byDir(s.a.workspaceOf(s.a.convs.current()))
 	return ok
 }
 
@@ -75,9 +75,9 @@ func (s *spaceState) places() (spaces, folders []pickRow) {
 	for _, w := range s.list.Get().Workspaces {
 		spaces = append(spaces, pickRow{dir: w.Dir, label: w.Name, icon: iconWorkspace})
 	}
-	picked := s.a.workspaceOf(s.a.conv())
+	picked := s.a.workspaceOf(s.a.convs.current())
 	dirs := []string{}
-	for _, info := range s.a.sessions.Get() {
+	for _, info := range s.a.convs.sessions.Get() {
 		dir := info.Workspace
 		if _, named := s.byDir(dir); dir != "" && !named && !slices.Contains(dirs, dir) {
 			dirs = append(dirs, dir)
@@ -99,8 +99,8 @@ func (s *spaceState) places() (spaces, folders []pickRow) {
 // panel opens. No place is offered while a Run goes, which keeps its folder.
 func (s *spaceState) placeRows() {
 	spaces, folders := s.places()
-	picked := s.a.workspaceOf(s.a.conv())
-	ui.Show(s.a.running, func() {
+	picked := s.a.workspaceOf(s.a.convs.current())
+	ui.Show(s.a.convs.running, func() {
 		ui.Text("The folder can change once the task ends.").Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.Padding(gapTight, menuPad))
 	})
 	all := append(slices.Clone(spaces), folders...)
@@ -114,7 +114,7 @@ func (s *spaceState) placeRows() {
 		if i == max(focus, 0) {
 			row.AutoFocus()
 		}
-		row.Disabled(s.a.running).OnClick(func() { s.pickPlace(p.dir) })
+		row.Disabled(s.a.convs.running).OnClick(func() { s.pickPlace(p.dir) })
 	}
 	s.a.panelRule()
 	s.placeActions()
@@ -125,12 +125,12 @@ func (s *spaceState) placeRows() {
 // with the system's dialog, and a new Workspace.
 func (s *spaceState) placeActions() {
 	if s.a.cfg.PickFolder != nil {
-		s.placeRow("choose-folder", pickRow{label: "Choose folder…", icon: iconFolder}).Disabled(s.a.running).OnClick(func() {
+		s.placeRow("choose-folder", pickRow{label: "Choose folder…", icon: iconFolder}).Disabled(s.a.convs.running).OnClick(func() {
 			s.pickOpen.Set(false)
 			s.pickFolder()
 		})
 	}
-	s.placeRow("new-workspace", pickRow{label: "New Workspace…", icon: iconWorkspace}).Disabled(s.a.running).OnClick(func() {
+	s.placeRow("new-workspace", pickRow{label: "New Workspace…", icon: iconWorkspace}).Disabled(s.a.convs.running).OnClick(func() {
 		s.pickOpen.Set(false)
 		s.openNew()
 	})
@@ -179,7 +179,7 @@ func (s *spaceState) placeRow(key string, p pickRow) ui.Element {
 // pickPlace makes the conversation work in dir, and closes the panel.
 func (s *spaceState) pickPlace(dir string) {
 	s.pickOpen.Set(false)
-	s.workIn(s.a.conv(), dir)
+	s.workIn(s.a.convs.current(), dir)
 }
 
 // folderIn is the bound folder of a Workspace that holds dir, written in

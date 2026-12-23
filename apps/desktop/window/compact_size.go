@@ -44,7 +44,7 @@ func (c *compactSizes) follow() {
 	opened := a.cfg.Now()
 	// The end is read by its time: a short Run may start and end before the window looks.
 	ended := func() time.Time {
-		if cv := a.conv(); cv != nil {
+		if cv := a.convs.current(); cv != nil {
 			return cv.state().Run().EndedAt
 		}
 		return time.Time{}
@@ -97,8 +97,8 @@ func (c *compactSizes) set(model string, tokens int) {
 			c.problem.Set(problemOf("The size could not be changed", err))
 			return
 		}
-		a.settingsChanged(func(cv *conversation) bool {
-			info, ok := a.session(cv.id)
+		a.convs.settingsChanged(func(cv *conversation) bool {
+			info, ok := a.convs.session(cv.id)
 			return ok && info.Model == model
 		})
 		c.load()
@@ -112,7 +112,7 @@ func (c *compactSizes) set(model string, tokens int) {
 func (c *compactSizes) hinted() (contract.SoftCeiling, bool) {
 	a := c.a
 	prefs := a.prefs.Get()
-	if a.conv() == nil || a.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, a.picker.model()) {
+	if a.convs.current() == nil || a.convs.running() || !prefs.SuggestSize || slices.Contains(prefs.SizesPutAway, a.picker.model()) {
 		return contract.SoftCeiling{}, false
 	}
 	for _, size := range c.now.Get().Models {

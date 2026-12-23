@@ -36,7 +36,7 @@ func (p *modelPicker) model() string {
 	if picked := p.pickedModel.Get(); picked != "" {
 		return picked
 	}
-	if s, ok := p.a.session(p.a.selected.Get()); ok && s.Model != "" {
+	if s, ok := p.a.convs.session(p.a.convs.selected.Get()); ok && s.Model != "" {
 		return s.Model
 	}
 	return p.a.catalog.Get().DefaultModel
@@ -48,7 +48,7 @@ func (p *modelPicker) effort() string {
 	want := p.a.catalog.Get().DefaultEffort
 	if picked := p.pickedEffort.Get(); picked != "" {
 		want = picked
-	} else if s, ok := p.a.session(p.a.selected.Get()); ok && s.Effort != "" {
+	} else if s, ok := p.a.convs.session(p.a.convs.selected.Get()); ok && s.Effort != "" {
 		want = s.Effort
 	}
 	return effortAmong(p.modelEfforts(), want)

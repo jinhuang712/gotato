@@ -20,13 +20,13 @@ type unsent struct {
 // files and all, over what they typed since, with the reason over it. While
 // they are in another conversation it waits in a line of its own.
 func (a *App) giveBack(m unsent) {
-	if a.selected.Peek() != m.session {
+	if a.convs.selected.Peek() != m.session {
 		// [DATA-LOSS] the composer holds what the person types for another conversation.
 		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 		return
 	}
 	problem := a.problem
-	if cv := a.convs[m.session]; cv != nil {
+	if cv := a.convs.byID[m.session]; cv != nil {
 		problem = cv.problem
 	}
 	problem.Set(m.why)
@@ -37,7 +37,7 @@ func (a *App) giveBack(m unsent) {
 // conversation, or else those of new ones, which have no other place. A
 // binding that calls it follows both.
 func (a *App) unsentHere() []unsent {
-	all, open := a.unsent.Get(), a.selected.Get()
+	all, open := a.unsent.Get(), a.convs.selected.Get()
 	of := func(session string) []unsent {
 		return slices.DeleteFunc(slices.Clone(all), func(m unsent) bool { return m.session != session })
 	}
@@ -53,11 +53,11 @@ func (a *App) unsentText() string {
 	switch {
 	case len(here) == 0:
 		return ""
-	case len(here) > 1 && here[0].session == "" && a.selected.Get() != "":
+	case len(here) > 1 && here[0].session == "" && a.convs.selected.Get() != "":
 		return plural(len(here), "message") + " of new conversations were not sent."
 	case len(here) > 1:
 		return plural(len(here), "message") + " were not sent."
-	case here[0].session == "" && a.selected.Get() != "":
+	case here[0].session == "" && a.convs.selected.Get() != "":
 		return "The first message of a new conversation was not sent."
 	}
 	return cmp.Or(here[0].why, sentence(failedToSend))
@@ -75,7 +75,7 @@ func (a *App) givenBack() {
 // order they were sent, over what the person is typing.
 func (a *App) restoreUnsent() {
 	back := a.dismissUnsent()
-	if len(back) > 0 && back[0].session != a.selected.Peek() {
+	if len(back) > 0 && back[0].session != a.convs.selected.Peek() {
 		a.startNew()
 	}
 	for _, m := range slices.Backward(back) {

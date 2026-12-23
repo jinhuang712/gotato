@@ -163,7 +163,7 @@ func TestMenuDangerColor(t *testing.T) {
 		r.tt.SetScale(snapScale)
 		r.pick("More")
 		for _, busy := range []bool{false, true, false} {
-			r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: busy}})
+			r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Running: busy}})
 			settle(r.tt)
 			row, ok := r.tt.Find("Delete")
 			if !ok {

@@ -118,10 +118,10 @@ const stepLeast = 120
 // and the extensions and sources once the conversation used one.
 func (v *cardsView) speaks(name string) bool {
 	switch {
-	case v.a.conv() == nil:
+	case v.a.convs.current() == nil:
 		return false
 	case name == cardProgress:
-		return len(v.a.semantic().Steps) > 0 || v.a.planCleared()
+		return len(v.a.convs.semantic().Steps) > 0 || v.a.planCleared()
 	case name == cardFiles:
 		return v.a.files.changes.Get().sum.total().files > 0
 	case name == cardMCP:

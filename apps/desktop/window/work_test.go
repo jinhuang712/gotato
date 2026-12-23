@@ -15,7 +15,7 @@ import (
 // text before it is done, and the conversation says that the Run goes on.
 func TestAToolCallBeingWrittenShowsAsWork(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	started := core.NewHeader("s1", "run-1", 1)
 	started.Number = 1

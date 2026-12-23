@@ -35,7 +35,7 @@ func TestAKindOfInputLooksTheSameEverywhere(t *testing.T) {
 func TestTheLinesOverTheComposerHaveOneHeight(t *testing.T) {
 	k := newQueue(t, core.MessageSourceFollowUp)
 	k.feed(core.MessageDropped{Header: k.head(), MessageID: "q1", Source: core.MessageSourceFollowUp, Why: "run_ended"})
-	k.app.convs["s1"].problem.Set(notSent(&client.Error{Message: "the key was rejected"}))
+	k.app.convs.byID["s1"].problem.Set(notSent(&client.Error{Message: "the key was rejected"}))
 	k.rest()
 	banner, dropped := k.mustBoxOver("The message was not sent: the key was rejected."), k.mustBoxOver("A queued message was not sent: the task ended first.")
 	if diff := banner - dropped; diff < -1 || diff > 1 {
@@ -69,7 +69,7 @@ func TestATaskWithNoOutputSaysSo(t *testing.T) {
 	r := newRig(t)
 	v := r.app.newTasksView(r.running())
 	for running, want := range map[bool]string{true: "No output yet", false: "No output"} {
-		v.a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: v.a.selected.Peek(), Command: "true", Running: running}})
+		v.a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: v.a.convs.selected.Peek(), Command: "true", Running: running}})
 		if got := v.noneYet("t1"); got != want {
 			t.Errorf("running %v: %q, want %q", running, got, want)
 		}

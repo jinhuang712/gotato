@@ -34,7 +34,7 @@ func newPathRig(t *testing.T) *pathRig {
 	for _, e := range pathEvents(t) {
 		r.daemon.events <- e
 	}
-	r.cv = r.app.convs["s1"]
+	r.cv = r.app.convs.byID["s1"]
 	r.until("the reply shows", func() bool { return !r.cv.live.Peek().Run().Running && r.shows("Done.") })
 	if err := r.tt.Click("Worked"); err != nil {
 		t.Fatal(err)

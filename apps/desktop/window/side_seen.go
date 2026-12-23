@@ -71,9 +71,9 @@ func (a *App) followSeen() {
 		open string
 	}
 	ui.WatchFunc(func() view {
-		v := view{list: a.sessions.Get()}
+		v := view{list: a.convs.sessions.Get()}
 		if active.Get() && a.pane() == paneBody {
-			v.open = a.selected.Get()
+			v.open = a.convs.selected.Get()
 		}
 		return v
 	}, func(v, _ view) {

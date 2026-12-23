@@ -113,8 +113,8 @@ func compactedApp(t *testing.T) (*App, *conversation) {
 	for _, e := range compactedEvents(t) {
 		cv.live.Peek().Apply(e)
 	}
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	return a, cv
 }
 
@@ -155,11 +155,11 @@ func TestUsageCountsTheRequestOfACompaction(t *testing.T) {
 // openCompacted opens the sample of compactions in the rig.
 func (r *rig) openCompacted() *conversation {
 	r.t.Helper()
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	events := compactedEvents(r.t)
 	r.hand(events)
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	head := events[len(events)-1].Head().Number
 	r.until("the compactions arrive", func() bool { return cv.live.Peek().Head() == head })
 	return cv

@@ -37,19 +37,19 @@ func (a *App) View() {
 			ui.Show(a.settingsShown, a.settings)
 			ui.DynamicOn(a.inspection.Get, func(target inspectionTarget) {
 				if target.card != "" {
-					a.contextView(a.conv(), target)
+					a.contextView(a.convs.current(), target)
 				}
 			})
 			ui.Show(a.spaces.shows, a.spaces.view)
 			ui.Show(a.search.shows, a.search.view)
 		})
 		ui.Show(a.room.overviewMounted, func() {
-			ui.DynamicOn(a.convID, func(id string) { a.overview(a.convs[id]) })
+			ui.DynamicOn(a.convs.currentID, func(id string) { a.overview(a.convs.byID[id]) })
 		})
 	})
-	ui.Watch(a.selected.Get, func(_, before string) {
+	ui.Watch(a.convs.selected.Get, func(_, before string) {
 		a.stayHere()
-		a.letGo(before)
+		a.convs.letGo(before)
 	})
 	ui.Watch(a.pane, func(now, was pane) {
 		if now == paneBody && was != paneBody {
@@ -74,8 +74,8 @@ func (a *App) body() {
 	ui.Column().Hidden(func() bool { return a.pane() != paneBody }).Style(s.Grow(1), s.MinHeight(0)).
 		OnFileDrop(a.handing.handPaths).OnFileDragOver(a.handing.over.Set).Children(func() {
 		ui.Column().Key("over-dock").Style(s.Grow(1), s.MinHeight(0), s.Basis(func() s.Length { return s.Px(basis.Get()) })).Children(func() {
-			ui.DynamicOn(a.convID, func(id string) {
-				if cv := a.convs[id]; cv != nil {
+			ui.DynamicOn(a.convs.currentID, func(id string) {
+				if cv := a.convs.byID[id]; cv != nil {
 					ui.Show(cv.read, func() { a.stream(cv) })
 					return
 				}
@@ -90,8 +90,8 @@ func (a *App) body() {
 // shortcuts takes a conversation key only while it has something to do,
 // so that it reaches what else would take it.
 func (a *App) shortcuts() {
-	ui.Show(func() bool { return a.pane() == paneBody && a.conv() != nil }, func() {
-		a.keys["jump_to_end"].bind(func() { a.conv().scrollToEnd() })
+	ui.Show(func() bool { return a.pane() == paneBody && a.convs.current() != nil }, func() {
+		a.keys["jump_to_end"].bind(func() { a.convs.current().scrollToEnd() })
 		a.keys["find"].bind(a.find.show)
 	})
 	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { a.keys["escape"].bind(a.stayHere) })
@@ -104,7 +104,7 @@ func (a *App) shortcuts() {
 // stoppable says Escape would stop a Run: one is in flight in the open
 // conversation, and there is nothing that Escape closes first.
 func (a *App) stoppable() bool {
-	return a.running() && a.unpaneled() && !a.goesBack()
+	return a.convs.running() && a.unpaneled() && !a.goesBack()
 }
 
 // unpaneled says the conversation shows with no panel open that Escape

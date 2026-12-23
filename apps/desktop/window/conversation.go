@@ -115,21 +115,6 @@ func (cv *conversation) scrollToEnd() {
 	cv.stands.followEnd()
 }
 
-// conv returns the open conversation, or nil for a new one with no Session
-// yet. A binding that calls it follows which one is open.
-func (a *App) conv() *conversation {
-	return a.convs[a.selected.Get()]
-}
-
-// convID is the ID of the open conversation, and "" while none is open. It
-// is the key what shows one conversation is made anew by.
-func (a *App) convID() string {
-	if cv := a.conv(); cv != nil {
-		return cv.id
-	}
-	return ""
-}
-
 // focusComposer puts the keyboard in the composer.
 func (a *App) focusComposer() {
 	if a.composer != nil {

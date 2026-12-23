@@ -49,7 +49,7 @@ func TestALongProgressScrolls(t *testing.T) {
 	k := newTalk(t)
 	k.tt.Resize(snapWidth, snapHeight)
 	k.asks("A long task")
-	height := func() float32 { return k.app.convs["s1"].list.LayoutBounds().H }
+	height := func() float32 { return k.app.convs.byID["s1"].list.LayoutBounds().H }
 	k.reports(3, 0)
 	short := height()
 	k.reports(stepsShown, 0)

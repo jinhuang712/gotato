@@ -27,7 +27,7 @@ func (a *App) submit(kind, text string) {
 		return
 	}
 	a.problem.Set("")
-	cv := a.conv()
+	cv := a.convs.current()
 	files, shown := a.handing.carried(text), namedIn(text, a.handing.files.Peek())
 	text = said(text)
 	if len(files) > 0 {
@@ -68,10 +68,10 @@ func (a *App) begin(workspace string, p contract.Prompt, started int) {
 	answered := make(chan struct{})
 	defer close(answered)
 	a.daemon.post(func() {
-		a.sessions.Set(append([]contract.SessionInfo{info}, a.sessions.Peek()...))
-		a.followNow(info.ID)
-		a.convs[info.ID].lastSent = answered
-		if a.selected.Peek() == "" && a.started.Peek() == started {
+		a.convs.sessions.Set(append([]contract.SessionInfo{info}, a.convs.sessions.Peek()...))
+		a.convs.followNow(info.ID)
+		a.convs.byID[info.ID].lastSent = answered
+		if a.convs.selected.Peek() == "" && a.started.Peek() == started {
 			a.choose(info.ID)
 		}
 	})
@@ -120,7 +120,7 @@ func (a *App) queue(cv *conversation, m contract.Message) {
 
 // sent records how a message went: a refused one goes back to the person.
 func (a *App) sent(id, text string, files []contract.Attachment, err error) {
-	cv := a.convs[id]
+	cv := a.convs.byID[id]
 	switch {
 	case cv == nil:
 	case err == nil:
@@ -167,7 +167,7 @@ func (a *App) refused(cv *conversation, text string, err error) string {
 // is one request: a further press while that Run is stopping asks the Daemon
 // for nothing, unless the Daemon refused the first.
 func (a *App) abort() {
-	cv := a.conv()
+	cv := a.convs.current()
 	if cv == nil || a.daemon.Backend == nil {
 		return
 	}

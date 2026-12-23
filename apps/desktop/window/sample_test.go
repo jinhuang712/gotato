@@ -130,10 +130,10 @@ func conversationOf(events []core.Event, stop func(e core.Event) bool) (*App, *c
 			break
 		}
 	}
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	now := state.Run().StartedAt.Add(14 * time.Second)
-	a.sessions.Update(func(list []contract.SessionInfo) []contract.SessionInfo {
+	a.convs.sessions.Update(func(list []contract.SessionInfo) []contract.SessionInfo {
 		list = slices.Clone(list)
 		for i := range list {
 			list[i].UpdatedAt = now.Add(list[i].UpdatedAt.Sub(fixedNow))

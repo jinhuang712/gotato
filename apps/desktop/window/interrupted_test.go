@@ -36,12 +36,12 @@ func crashedEvents(t *testing.T) []core.Event {
 // live work, and the composer starts a new Run.
 func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	for _, e := range crashedEvents(t) {
 		r.feed(e)
 	}
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	r.until("the work folds", func() bool { return r.shows("Worked") })
 	if err := r.tt.Click("Worked"); err != nil {
 		t.Fatal(err)
@@ -74,7 +74,7 @@ func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 // cause, so the person reads the reason where the Run failed.
 func TestAFailedRunShowsWhatTheProviderAnswered(t *testing.T) {
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	head := func(n uint64) core.Header {
 		h := core.NewHeader("s1", "run-1", 1)

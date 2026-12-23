@@ -29,7 +29,7 @@ func TestContextMeterAndCheckpoint(t *testing.T) {
 	if got != 1 {
 		t.Fatalf("Notices appears %d times after opening Conversation", got)
 	}
-	cv := a.conv()
+	cv := a.convs.current()
 	h := core.NewHeader("s1", "", 0)
 	h.Number = cv.live.Peek().Head() + 1
 	cv.drain(&feed{inbox: []core.Event{core.CompactionEnded{Header: h, Segments: []int{3, 4, 5}}}})
@@ -52,7 +52,7 @@ func TestNoticesStandAlone(t *testing.T) {
 		t.Fatal("current tail must still include notices")
 	}
 	var report contextReport
-	if err := json.Unmarshal([]byte(a.contextJSON(a.conv())), &report); err != nil {
+	if err := json.Unmarshal([]byte(a.contextJSON(a.convs.current())), &report); err != nil {
 		t.Fatal(err)
 	}
 	if c := report.Context; c.NoticeTokens != 2700 || c.HistoryTokens != 40400 || c.TotalTokens != 76800 {

@@ -14,12 +14,12 @@ func (r *rig) leaveAndReturn() *conversation {
 	r.t.Helper()
 	r.app.startNew()
 	r.tt.Advance(ended)
-	if r.app.selected.Peek() != "" {
+	if r.app.convs.selected.Peek() != "" {
 		r.t.Fatal("the new conversation did not open")
 	}
 	r.app.open("s1")
 	r.tt.Advance(ended)
-	return r.app.convs["s1"]
+	return r.app.convs.byID["s1"]
 }
 
 // A conversation scrolled up is where it was left when the person comes
@@ -35,7 +35,7 @@ func TestAConversationKeepsItsPlace(t *testing.T) {
 	}
 	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	r.tt.Advance(ended)
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	if cv.list.AtEnd() {
 		t.Fatal("the view did not scroll up")
 	}

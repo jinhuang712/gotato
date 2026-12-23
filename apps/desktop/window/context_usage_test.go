@@ -83,7 +83,7 @@ func TestRequestLabelUsesToolPurposeAndSegment(t *testing.T) {
 
 func TestUsageOrderAndIdentity(t *testing.T) {
 	r := usageRig(t)
-	state := r.app.conv().state()
+	state := r.app.convs.current().state()
 	requests := state.Requests()
 	original := slices.Clone(requests)
 	rows := r.app.usageRows(requests)
@@ -107,7 +107,7 @@ func TestUsageOrderAndIdentity(t *testing.T) {
 			t.Errorf("missing message or tool identity at %v: %s", width, text)
 		}
 	}
-	if strings.Contains(r.app.contextJSON(r.app.conv()), "Go on.") {
+	if strings.Contains(r.app.contextJSON(r.app.convs.current()), "Go on.") {
 		t.Fatal("report exposed user text")
 	}
 }

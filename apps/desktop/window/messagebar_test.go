@@ -21,7 +21,7 @@ type chat struct {
 func newChat(t *testing.T) *chat {
 	t.Helper()
 	r := newRig(t)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	return &chat{r: r}
 }
@@ -271,7 +271,7 @@ func TestForkOpensASecondConversation(t *testing.T) {
 			r.tt.Type(typed)
 			r.act("second question", "Fork from here")
 			r.act("second question", "Fork from here")
-			r.until("the fork opens", func() bool { return r.app.selected.Peek() == "s1-fork" })
+			r.until("the fork opens", func() bool { return r.app.convs.selected.Peek() == "s1-fork" })
 			r.tt.Frame()
 			if got := r.app.draft.Peek(); got != want || !r.typing() {
 				t.Errorf("the composer holds %q, typing %v, want %q", got, r.typing(), want)
@@ -296,7 +296,7 @@ func TestARefusedForkSaysWhy(t *testing.T) {
 	r.daemon.refuse = errRefused
 	r.act("first question", "Fork from here")
 	r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
-	if got := r.app.selected.Peek(); got != "s1" {
+	if got := r.app.convs.selected.Peek(); got != "s1" {
 		t.Errorf("the window opened %q", got)
 	}
 }

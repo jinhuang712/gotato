@@ -85,7 +85,7 @@ func (h *handing) lastNumber() int {
 	for _, f := range h.files.Peek() {
 		last = max(last, numberIn(f.Label))
 	}
-	if cv := ui.Untrack(h.a.conv); cv != nil {
+	if cv := ui.Untrack(h.a.convs.current); cv != nil {
 		for _, f := range cv.files() {
 			last = max(last, numberIn(f.Label))
 		}

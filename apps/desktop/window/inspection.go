@@ -4,7 +4,7 @@ import "github.com/egoist/mygo/ui"
 
 // showsContext reports whether an inspection is open over the conversation.
 func (a *App) showsContext() bool {
-	return a.inspection.Get().card != "" && !a.settingsShown.Get() && a.conv() != nil
+	return a.inspection.Get().card != "" && !a.settingsShown.Get() && a.convs.current() != nil
 }
 
 const usageTarget = "usage"
@@ -19,7 +19,7 @@ func (a *App) openContextAt(item string) {
 }
 
 func (a *App) openInspection(target inspectionTarget) {
-	if a.convs[a.selected.Peek()] == nil {
+	if a.convs.byID[a.convs.selected.Peek()] == nil {
 		return
 	}
 	a.inspection.Set(target)

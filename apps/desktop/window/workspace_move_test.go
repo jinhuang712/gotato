@@ -155,7 +155,7 @@ func TestAFolderStaysWhileARunGoes(t *testing.T) {
 	started := core.NewHeader("s1", "r1", 0)
 	started.Number = 1
 	r.feed(core.RunStarted{Header: started})
-	r.until("the Run goes", r.app.running)
+	r.until("the Run goes", r.app.convs.running)
 	r.press("~/alpha")
 	if !r.shows("The folder can change once the task ends.") {
 		t.Errorf("the panel shows %q", r.tt.Texts())

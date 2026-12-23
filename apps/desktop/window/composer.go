@@ -62,14 +62,14 @@ func (c *composerView) dock() {
 // down with the rest of the dock, and the folder stands in the header.
 func (c *composerView) folderPicker() {
 	shown := ui.AnimateTo(func() float32 {
-		if c.a.conv() == nil {
+		if c.a.convs.current() == nil {
 			return 1
 		}
 		return 0
 	}, foldMotion)
 	box := ui.Box().Style(s.NoShrink(true), s.Padding(0, composerPadSide-padControl), s.Height(func() float32 { return dockMore + (controlHeight-dockMore)*shown.Get() }), s.Opacity(shown.Get))
 	box.Children(func() {
-		ui.Show(func() bool { return c.a.conv() == nil }, func() {
+		ui.Show(func() bool { return c.a.convs.current() == nil }, func() {
 			ui.Row().Children(func() {
 				c.a.spaces.placeButton()
 			})
@@ -99,7 +99,7 @@ func closeWithButton(open *ui.Signal[bool]) {
 // shrinks as one turns into the other, which carries the composer.
 func (c *composerView) underDock() {
 	room := ui.AnimateTo(func() float32 {
-		if c.a.conv() == nil {
+		if c.a.convs.current() == nil {
 			return startBelow
 		}
 		return 0
@@ -112,7 +112,7 @@ func (c *composerView) underDock() {
 // follows both.
 func (a *App) workspaceOf(cv *conversation) string {
 	if cv != nil {
-		if info, ok := a.session(cv.id); ok {
+		if info, ok := a.convs.session(cv.id); ok {
 			return info.Workspace
 		}
 	}
@@ -123,19 +123,12 @@ func (a *App) workspaceOf(cv *conversation) string {
 // the open conversation.
 func (c *composerView) composerHint() string {
 	switch {
-	case c.a.running():
+	case c.a.convs.running():
 		return "Add a message"
-	case c.a.conv() != nil:
+	case c.a.convs.current() != nil:
 		return "Reply"
 	}
 	return "Describe a task"
-}
-
-// running reports whether a Run goes in the open conversation. A binding
-// that calls it follows the conversation and its Events.
-func (a *App) running() bool {
-	cv := a.conv()
-	return cv != nil && cv.state().Run().Running
 }
 
 // composerCard builds the composer: the text the person types and, under
@@ -151,13 +144,13 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 			c.a.handing.handedStrip()
 			ui.Row().Style(s.Align(s.Start)).Children(func() { c.draftField(dock, size) })
 		})
-		showProvider := func() bool { return !c.a.running() || size.Get().Width > hideProviderAt }
+		showProvider := func() bool { return !c.a.convs.running() || size.Get().Width > hideProviderAt }
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			if c.a.cfg.PickFiles != nil {
 				c.a.iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
 			}
 			c.a.picker.modelButton(showProvider)
-			ui.Show(func() bool { return !c.a.running() || size.Get().Width > hideEffortAt }, c.a.picker.effortButton)
+			ui.Show(func() bool { return !c.a.convs.running() || size.Get().Width > hideEffortAt }, c.a.picker.effortButton)
 			ui.Show(showProvider, c.a.models.planLabel)
 			ui.Spacer()
 			c.runControls(size)

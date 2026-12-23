@@ -42,7 +42,7 @@ func TestOpenSessionBeforeTheCatalogArrives(t *testing.T) {
 	r.tt = ui.NewTester(r.app.View, rigWidth, rigHeight)
 	r.app.Start()
 	r.app.OpenSession("from-cli")
-	r.until("history and catalog", func() bool { return r.app.loaded.Peek() && r.app.conv().read.Peek() })
+	r.until("history and catalog", func() bool { return r.app.loaded.Peek() && r.app.convs.current().read.Peek() })
 	if !r.shows("The window now only draws") {
 		t.Fatalf("the requested conversation is hidden: %q", r.tt.Texts())
 	}

@@ -145,7 +145,7 @@ func (s *spaceState) create() {
 	}
 	s.making = true
 	e.failed.Set(spaceFail{})
-	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, s.a.conv()
+	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, s.a.convs.current()
 	ask(s.a.daemon, func(ctx context.Context) (contract.WorkspaceInfo, error) {
 		return s.a.daemon.NewWorkspace(ctx, body)
 	}, func(w contract.WorkspaceInfo, err error) {

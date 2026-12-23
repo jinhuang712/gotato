@@ -107,7 +107,7 @@ type suggestion struct {
 // to, or the one that came to its place once it was answered. It has no ID
 // while none waits. A binding that calls it follows the suggestions.
 func (r *suggestedRules) suggestionNow() suggestion {
-	session := r.a.selected.Get()
+	session := r.a.convs.selected.Get()
 	list, place := suggestedIn(r.list.Get(), session), r.at.Get()
 	if len(list) == 0 {
 		return suggestion{}
@@ -146,7 +146,7 @@ func (r *suggestedRules) approveSuggestion() {
 		_, err := a.daemon.ApproveRuleProposal(ctx, id, contract.ApproveProposal{})
 		return err
 	}, func(p suggestion) {
-		a.settingsChanged(func(cv *conversation) bool {
+		a.convs.settingsChanged(func(cv *conversation) bool {
 			return p.Scope == contract.RuleScopeGlobal || a.givenRulesOf(cv, p.Workspace)
 		})
 	})

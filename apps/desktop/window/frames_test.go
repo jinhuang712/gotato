@@ -118,11 +118,11 @@ func TestAnIdleWindowBuildsOnlyForTheCaret(t *testing.T) {
 // nothing at all: it draws no frame.
 func TestAnIdleWindowWithNothingRunningDrawsNothing(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	still := slices.Clone(a.sessions.Peek())
+	still := slices.Clone(a.convs.sessions.Peek())
 	for i := range still {
 		still[i].Running = false
 	}
-	a.sessions.Set(still)
+	a.convs.sessions.Set(still)
 	tt := ui.NewTesterWith(a.View, snapWidth, snapHeight, ui.TesterOptions{})
 	tt.Advance(snapSettle)
 	tt.SetFocused(false)
@@ -145,7 +145,7 @@ func idleSidebar(t *testing.T, sessions []contract.SessionInfo) *ui.Tester {
 	for i := range moved {
 		moved[i].UpdatedAt = base.Add(moved[i].UpdatedAt.Sub(fixedNow))
 	}
-	a.sessions.Set(moved)
+	a.convs.sessions.Set(moved)
 	tt := ui.NewTesterWith(onTesterClock(a), snapWidth, snapHeight, ui.TesterOptions{Now: base})
 	tt.SetFocused(false)
 	tt.Advance(snapSettle)

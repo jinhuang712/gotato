@@ -150,7 +150,7 @@ func (k *keptRules) turn(key string, do func(context.Context) error, undo func()
 			undo()
 			k.problem.Set(problemOf("The change could not be saved", err))
 		} else {
-			a.settingsChanged(holds)
+			a.convs.settingsChanged(holds)
 		}
 		k.reloadRules()
 	})

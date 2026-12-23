@@ -316,7 +316,7 @@ func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.W
 	// A list is nil until it arrives: one that came later, also an empty
 	// one, would replace what a test set.
 	r.until("the catalog and the lists load", func() bool {
-		return r.app.loaded.Peek() && r.app.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.heard)
+		return r.app.loaded.Peek() && r.app.convs.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.heard)
 	})
 	return r
 }
@@ -408,7 +408,7 @@ func (r *rig) hand(events []core.Event) {
 
 // unread reports whether a conversation holds Events it has not applied.
 func (r *rig) unread() bool {
-	for _, cv := range r.app.convs {
+	for _, cv := range r.app.convs.byID {
 		if cv.feed == nil {
 			continue
 		}
@@ -440,12 +440,12 @@ func (r *rig) say(text string, mods ui.Modifiers) {
 // running opens the conversation "s1" with a Run in flight.
 func (r *rig) running() *conversation {
 	r.t.Helper()
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	r.app.open("s1")
 	head := core.NewHeader("s1", "run-1", 0)
 	head.Number = 1
 	r.daemon.events <- core.RunStarted{Header: head}
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	r.until("the Run shows", func() bool { return cv.live.Peek().Run().Running })
 	return cv
 }

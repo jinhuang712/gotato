@@ -76,7 +76,7 @@ func TestAFolderIsDraggedByItsHeader(t *testing.T) {
 
 	list := append(sideList(), contract.SessionInfo{ID: "s5", Title: "Yesterday", Workspace: "/work/new", UpdatedAt: fixedNow})
 	list[0].UpdatedAt = fixedNow
-	r.app.sessions.Set(list)
+	r.app.convs.sessions.Set(list)
 	settle(r.tt)
 	r.wantOrder("after a change in beta and a new folder", "alpha", "Fix login", "Apple", "beta", "Zebra", "Old news", "Yesterday")
 
@@ -153,7 +153,7 @@ func TestADraggedFolderScrollsTheList(t *testing.T) {
 	for i := range folders {
 		list = append(list, contract.SessionInfo{ID: fmt.Sprintf("s%d", i), Title: fmt.Sprintf("Task %d", i), Workspace: fmt.Sprintf("/work/f%02d", i), UpdatedAt: fixedNow.Add(-time.Duration(i) * time.Minute)})
 	}
-	r.app.sessions.Set(list)
+	r.app.convs.sessions.Set(list)
 	settle(r.tt)
 	from := r.hold("f00")
 	foot := ui.Point{X: from.X, Y: r.headAt("Settings").Y - 2*headHeight}

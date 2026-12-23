@@ -50,7 +50,7 @@ func TestUpGoesToTheMessageOfTheReplyInView(t *testing.T) {
 	k := newOutline(t, 2)
 	k.asks("A long one")
 	k.says("The answer", 30)
-	k.app.convs["s1"].scrollToEnd()
+	k.app.convs.byID["s1"].scrollToEnd()
 	k.rest()
 	k.press("Previous message", 1)
 	k.wantTop("up within the reply", "A long one")
@@ -152,10 +152,10 @@ func TestALongConversationGlidesAtOnce(t *testing.T) {
 	}
 	k.rest()
 	k.wantTop("one up", "Question 89")
-	k.app.convs["s1"].stands.goTo(0)
+	k.app.convs.byID["s1"].stands.goTo(0)
 	k.rest()
 	k.wantTop("the first", "Question 1")
-	k.app.convs["s1"].stands.goTo(60)
+	k.app.convs.byID["s1"].stands.goTo(60)
 	k.rest()
 	k.wantTop("one far below", "Question 61")
 	// The list opens around the line under the pointer.
@@ -181,10 +181,10 @@ func TestTheOutlineStaysAsTheComposerGrows(t *testing.T) {
 	k := newOutline(t, 6)
 	k.tt.Resize(snapWidth, snapHeight)
 	k.rest()
-	before, list := place(t, k.tt, "Messages"), k.app.convs["s1"].list.LayoutBounds().H
+	before, list := place(t, k.tt, "Messages"), k.app.convs.byID["s1"].list.LayoutBounds().H
 	k.app.draft.Set("one\ntwo\nthree\nfour\nfive")
 	k.rest()
-	if h := k.app.convs["s1"].list.LayoutBounds().H; h >= list {
+	if h := k.app.convs.byID["s1"].list.LayoutBounds().H; h >= list {
 		t.Fatalf("the conversation is %v high, as before", h)
 	}
 	if y := place(t, k.tt, "Messages"); y != before {

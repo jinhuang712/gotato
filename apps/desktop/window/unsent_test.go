@@ -12,7 +12,7 @@ import (
 func slowRig(t *testing.T) *rig {
 	r := newRig(t)
 	r.daemon.slow = make(chan error)
-	r.app.sessions.Set([]contract.SessionInfo{{ID: "s2", Title: "Another task"}})
+	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s2", Title: "Another task"}})
 	r.app.startNew()
 	settle(r.tt)
 	return r
@@ -23,7 +23,7 @@ func (r *rig) made() {
 	r.t.Helper()
 	r.daemon.slow <- nil
 	r.daemon.slow <- nil
-	r.until("the conversation is made", func() bool { return r.app.convs["s1"] != nil })
+	r.until("the conversation is made", func() bool { return r.app.convs.byID["s1"] != nil })
 }
 
 // The first message of a new conversation takes its time. What the person
@@ -34,8 +34,8 @@ func TestASlowFirstMessage(t *testing.T) {
 		r.say("first", 0)
 		r.tt.Type("second")
 		r.made()
-		if r.app.selected.Peek() != "s1" || r.app.draft.Peek() != "second" {
-			t.Errorf("the window shows %q, and the composer holds %q", r.app.selected.Peek(), r.app.draft.Peek())
+		if r.app.convs.selected.Peek() != "s1" || r.app.draft.Peek() != "second" {
+			t.Errorf("the window shows %q, and the composer holds %q", r.app.convs.selected.Peek(), r.app.draft.Peek())
 		}
 	})
 	t.Run("made while the person reads another", func(t *testing.T) {
@@ -43,7 +43,7 @@ func TestASlowFirstMessage(t *testing.T) {
 		r.say("first", 0)
 		r.app.open("s2")
 		r.made()
-		if got := r.app.selected.Peek(); got != "s2" {
+		if got := r.app.convs.selected.Peek(); got != "s2" {
 			t.Errorf("the window went to %q", got)
 		}
 	})
@@ -52,7 +52,7 @@ func TestASlowFirstMessage(t *testing.T) {
 		r.say("first", 0)
 		r.app.startNew()
 		r.made()
-		if got := r.app.selected.Peek(); got != "" {
+		if got := r.app.convs.selected.Peek(); got != "" {
 			t.Errorf("the window went to %q", got)
 		}
 	})
@@ -65,7 +65,7 @@ func TestASlowFirstMessage(t *testing.T) {
 			t.Error("Settings closed")
 		}
 		r.app.ToggleSettings()
-		if got := r.app.selected.Peek(); got != "s1" {
+		if got := r.app.convs.selected.Peek(); got != "s1" {
 			t.Errorf("behind Settings the window shows %q", got)
 		}
 	})
@@ -95,8 +95,8 @@ func TestAFirstMessageRefusedWhileElsewhere(t *testing.T) {
 	}
 	r.clickNamed("Restore draft")
 	settle(r.tt)
-	if r.app.selected.Peek() != "" || r.app.draft.Peek() != "first\n\nfor another task" {
-		t.Errorf("the window shows %q, and the composer holds %q", r.app.selected.Peek(), r.app.draft.Peek())
+	if r.app.convs.selected.Peek() != "" || r.app.draft.Peek() != "first\n\nfor another task" {
+		t.Errorf("the window shows %q, and the composer holds %q", r.app.convs.selected.Peek(), r.app.draft.Peek())
 	}
 	if r.shows("not sent") {
 		t.Error("the line stays after the message came back")

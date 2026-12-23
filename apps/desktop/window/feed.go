@@ -24,14 +24,14 @@ type feed struct {
 // follow starts to read the conversation's Events, until its stop is called.
 // They reach the UI thread in batches, so that a burst of deltas redraws
 // once, and the history in one batch, so that a long conversation opens whole.
-func (a *App) follow(cv *conversation) {
-	ctx, stop := context.WithCancel(a.daemon.ctx)
+func (c *conversations) follow(cv *conversation) {
+	ctx, stop := context.WithCancel(c.daemon.ctx)
 	f := &feed{reading: true, anew: true}
 	cv.stop, cv.feed = stop, f
 	cv.read.Set(false)
 	// post runs fn on the UI thread unless the conversation was let go since.
 	post := func(fn func()) {
-		a.daemon.post(func() {
+		c.daemon.post(func() {
 			if cv.feed == f {
 				fn()
 			}
@@ -41,12 +41,12 @@ func (a *App) follow(cv *conversation) {
 		if f.deliver(change) {
 			post(func() {
 				cv.drain(f)
-				a.letGo(cv.id)
+				c.letGo(cv.id)
 			})
 		}
 	}
 	go func() {
-		err := a.daemon.Watch(ctx, cv.id, Watcher{
+		err := c.daemon.Watch(ctx, cv.id, Watcher{
 			Apply:    func(e core.Event) { deliver(func() { f.inbox = append(f.inbox, e) }) },
 			CaughtUp: func() { deliver(func() { f.reading = false }) },
 			Reset:    func() { deliver(func() { f.inbox, f.reading, f.anew = nil, true, true }) },
@@ -59,7 +59,7 @@ func (a *App) follow(cv *conversation) {
 			},
 		})
 		if err != nil && ctx.Err() == nil {
-			post(func() { a.unfollowed(cv, err) })
+			post(func() { c.unfollowed(cv, err) })
 		}
 	}()
 }

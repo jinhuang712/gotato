@@ -98,8 +98,8 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 	for _, e := range noticeDemoEvents("s1") {
 		state.Apply(e)
 	}
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	a.sizes.now.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
 	a.loaded.Set(true)
 	a.link.Set(linkUp)
@@ -187,8 +187,8 @@ func TestACutOffReplySaysWhyItStops(t *testing.T) {
 	} {
 		cv.live.Peek().Apply(e)
 	}
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	tt := ui.NewTester(a.View, snapWidth, snapHeight)
 	settle(tt)
 	at := -1
@@ -210,8 +210,8 @@ func TestSnapshotNoticeIcons(t *testing.T) {
 	for _, e := range noticeDemoEvents("s1") {
 		state.Apply(e)
 	}
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	cv.problem.Set("The API key for Anthropic was rejected (HTTP 401).")
 	a.sizes.now.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
 	snap(t, "notice-icons", snapWidth, snapHeight, a.View)

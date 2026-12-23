@@ -142,8 +142,8 @@ func newLongWindow(history []core.Event) *longWindow {
 	for _, e := range history {
 		w.cv.live.Peek().Apply(e)
 	}
-	w.app.convs["s1"] = w.cv
-	w.app.selected.Set("s1")
+	w.app.convs.byID["s1"] = w.cv
+	w.app.convs.selected.Set("s1")
 	w.setRunning(false)
 	w.tt = ui.NewTesterWith(onTesterClock(w.app), snapWidth, snapHeight, ui.TesterOptions{Dark: true})
 	w.tt.SetScale(snapScale)
@@ -154,9 +154,9 @@ func newLongWindow(history []core.Event) *longWindow {
 // setRunning marks whether a Run of the long conversation goes in the
 // sidebar's list.
 func (w *longWindow) setRunning(running bool) {
-	sessions := slices.Clone(w.app.sessions.Peek())
+	sessions := slices.Clone(w.app.convs.sessions.Peek())
 	sessions[0].Running = running
-	w.app.sessions.Set(sessions)
+	w.app.convs.sessions.Set(sessions)
 }
 
 // apply folds one Event into the long conversation, as the window does.

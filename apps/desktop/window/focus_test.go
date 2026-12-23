@@ -25,7 +25,7 @@ func (r *rig) typingAfter(what string) {
 func TestTheComposerKeepsTheFocus(t *testing.T) {
 	r := newRig(t)
 	r.say("hello", 0)
-	r.pump("the conversation opens", func() bool { return r.app.selected.Peek() == "s1" })
+	r.pump("the conversation opens", func() bool { return r.app.convs.selected.Peek() == "s1" })
 	r.typingAfter("the first message moved it to the foot")
 	r.tt.Type("more")
 	r.tt.Frame()
@@ -47,7 +47,7 @@ func TestTheComposerKeepsTheFocus(t *testing.T) {
 	r.openModels()
 	r.tt.Key(0, ui.KeyEscape)
 	r.typingAfter("Escape closed the panel")
-	r.app.sessions.Set(append(slices.Clone(r.app.sessions.Peek()), contract.SessionInfo{ID: "s2", Title: "Another task"}))
+	r.app.convs.sessions.Set(append(slices.Clone(r.app.convs.sessions.Peek()), contract.SessionInfo{ID: "s2", Title: "Another task"}))
 	r.tt.Frame()
 	if err := r.tt.Click("Another task"); err != nil {
 		t.Fatal(err)
@@ -152,7 +152,7 @@ func TestCommandDownJumpsToTheEnd(t *testing.T) {
 	r.tt.Resize(rigWidth, shortHeight)
 	r.sampleUntil(lastToolResult)
 	r.tt.Advance(ended)
-	cv := r.app.convs["s1"]
+	cv := r.app.convs.byID["s1"]
 	f := newFilm(t, r.tt, "jump-pill", ui.Rect{X: sidebarWidth, W: rigWidth - sidebarWidth, H: shortHeight})
 	r.tt.Scroll(ui.Point{X: rigWidth/2 + sidebarWidth/2, Y: headerHeight + scrollUp}, 0, -scrollUp)
 	f.roll(filmFrames / 2)

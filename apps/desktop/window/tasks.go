@@ -127,7 +127,7 @@ func (c taskSum) words() string { return wordsOf(c.tallies([taskStates]s.Color{}
 // them again as they change. A task that stays in view after the person went
 // back in the conversation is still one the Daemon lists.
 func (v *taskCard) followTasks() {
-	v.tasksHere = ui.NewMemoFunc(func() []contract.TaskInfo { return tasksOf(v.a.tasks.Get(), v.a.convID()) }, slices.Equal)
+	v.tasksHere = ui.NewMemoFunc(func() []contract.TaskInfo { return tasksOf(v.a.tasks.Get(), v.a.convs.currentID()) }, slices.Equal)
 }
 
 // everySecond is the window's clock, set once a second for as long as the

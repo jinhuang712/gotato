@@ -19,7 +19,7 @@ func newQueue(t *testing.T, sources ...core.MessageSource) *talk {
 	k.asks("A task")
 	for i, source := range sources {
 		id := models.MessageID(fmt.Sprint("q", i+1))
-		k.app.convs["s1"].live.Peek().NoteQueued(id, "text of "+string(id))
+		k.app.convs.byID["s1"].live.Peek().NoteQueued(id, "text of "+string(id))
 		k.feed(core.MessageQueued{Header: k.head(), MessageID: id, Source: source})
 	}
 	k.rest()
@@ -114,7 +114,7 @@ func TestAMessageTakenFirstIsNoProblem(t *testing.T) {
 	k.pressOn("q1", "Edit")
 	k.asked(1)
 	k.rest()
-	if cv := k.app.convs["s1"]; cv.problem.Peek() != "" || k.app.draft.Peek() != "" {
+	if cv := k.app.convs.byID["s1"]; cv.problem.Peek() != "" || k.app.draft.Peek() != "" {
 		t.Errorf("the window says %q, and the composer holds %q", cv.problem.Peek(), k.app.draft.Peek())
 	}
 }

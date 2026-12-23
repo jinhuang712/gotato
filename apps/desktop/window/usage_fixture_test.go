@@ -253,8 +253,8 @@ func usageAppWith(t *testing.T, events []core.Event) (*App, *conversation) {
 		state.Apply(e)
 	}
 	cv.live.Notify()
-	a.convs["s1"] = cv
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = cv
+	a.convs.selected.Set("s1")
 	a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
 	a.cfg.Now = func() time.Time { return fixedNow }
 	return a, cv

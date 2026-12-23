@@ -127,8 +127,8 @@ func TestUsageCardsShowWhenTheyHaveSomethingToSay(t *testing.T) {
 		}
 	}
 	a := sampleApp()
-	a.convs["s1"] = newConversation("s1", func() {})
-	a.selected.Set("s1")
+	a.convs.byID["s1"] = newConversation("s1", func() {})
+	a.convs.selected.Set("s1")
 	bare := rigOf(t, a)
 	for name := range usageLabels {
 		if _, ok := bare.tt.Find(usageLabels[name]); ok {

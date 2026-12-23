@@ -20,7 +20,7 @@ var (
 // for it alone is off here too.
 func (v *mcpView) mcpHere() contract.MCPServerList {
 	list := v.list.Get()
-	info, _ := v.a.session(v.a.convID())
+	info, _ := v.a.convs.session(v.a.convs.currentID())
 	if len(info.MCPOff) == 0 {
 		return list
 	}

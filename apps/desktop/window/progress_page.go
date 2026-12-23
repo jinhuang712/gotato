@@ -125,7 +125,7 @@ func (v *progressView) planBar(report *ui.Memo[plan]) {
 			case planStopped:
 				ink = a.look.muted
 			}
-			return segmentsOf(a.semantic().Steps, ink, size.Get().Width)
+			return segmentsOf(a.convs.semantic().Steps, ink, size.Get().Width)
 		}, v.segments)
 	})
 }

@@ -14,8 +14,8 @@ var settingsNote = &timeline.Item{ID: "settings-changed", Kind: timeline.ItemNot
 // settingsChanged marks the Runs in flight that go on with the settings from
 // before a change: a Run keeps its MCP servers, rules and compaction size
 // until it ends. holds reports whether the change concerns a conversation.
-func (a *App) settingsChanged(holds func(cv *conversation) bool) {
-	for _, cv := range a.convs {
+func (c *conversations) settingsChanged(holds func(cv *conversation) bool) {
+	for _, cv := range c.byID {
 		if run := cv.live.Peek().Run(); run.Running && holds(cv) {
 			cv.oldSettings.Set(run.ID)
 		}
@@ -26,7 +26,7 @@ func (a *App) settingsChanged(holds func(cv *conversation) bool) {
 // works in that very folder, or in a named Workspace that binds it. A folder
 // under another is not given the rules of the one over it.
 func (a *App) givenRulesOf(cv *conversation, folder string) bool {
-	info, _ := a.session(cv.id)
+	info, _ := a.convs.session(cv.id)
 	if info.Workspace == "" || folder == "" {
 		return false
 	}
