@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -203,7 +204,7 @@ func deleteCanceledWhileLocked(t *testing.T) {
 	t.Helper()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	id := r.create(t.TempDir()).ID
-	info, err := r.h.orch.sched.add(&scheduleEntry{
+	info, err := r.h.orch.sched.add(&schedule.Entry{
 		ParentSession: id, Mode: contract.SpawnModeNotify, Kind: contract.ScheduleKindOnce, NextRunAt: time.Now().Add(time.Hour),
 	})
 	if err != nil {

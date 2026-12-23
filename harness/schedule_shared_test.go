@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -94,7 +95,7 @@ func (d *scheduleDesk) runs(prompt string) int {
 // add makes a schedule of a detached Session in the Daemon r.
 func (d *scheduleDesk) add(r *rig, prompt, kind, expr string, in time.Duration) contract.ScheduleInfo {
 	d.t.Helper()
-	info, err := r.h.orch.sched.add(&scheduleEntry{
+	info, err := r.h.orch.sched.add(&schedule.Entry{
 		Kind: kind, Expr: expr, Prompt: prompt, Mode: contract.SpawnModeDetach, NextRunAt: d.clk.now().Add(in)})
 	if err != nil {
 		d.t.Fatal(err)
@@ -219,7 +220,7 @@ func TestTwoDaemonsChangeTheSchedulesAtOnce(t *testing.T) {
 	for _, r := range d.daemons {
 		for range each {
 			wg.Go(func() {
-				_, err := r.h.orch.sched.add(&scheduleEntry{Kind: contract.ScheduleKindOnce, NextRunAt: d.clk.now().Add(time.Hour)})
+				_, err := r.h.orch.sched.add(&schedule.Entry{Kind: contract.ScheduleKindOnce, NextRunAt: d.clk.now().Add(time.Hour)})
 				if err != nil {
 					t.Error(err)
 				}
@@ -264,26 +265,26 @@ func TestTheYoungerDaemonHasTheSchedules(t *testing.T) {
 func TestTheSchedulerReadsTheClockAgain(t *testing.T) {
 	t.Parallel()
 	now := time.Now().Round(0)
-	at := func(in time.Duration) *scheduleEntry {
-		return &scheduleEntry{Enabled: true, NextRunAt: now.Add(in)}
+	at := func(in time.Duration) *schedule.Entry {
+		return &schedule.Entry{Enabled: true, NextRunAt: now.Add(in)}
 	}
 	for name, tc := range map[string]struct {
-		items schedules
+		items schedule.Items
 		want  time.Duration
 	}{
 		"none":           {nil, maxScheduleWait},
-		"far off":        {schedules{"a": at(9 * time.Hour)}, maxScheduleWait},
-		"soon":           {schedules{"a": at(9 * time.Hour), "b": at(5 * time.Second)}, 5 * time.Second},
-		"due and unrun":  {schedules{"a": at(-time.Second)}, maxScheduleWait},
-		"soon, disabled": {schedules{"a": {ScheduleInfo: contract.ScheduleInfo{NextRunAt: now.Add(time.Second)}}}, maxScheduleWait},
+		"far off":        {schedule.Items{"a": at(9 * time.Hour)}, maxScheduleWait},
+		"soon":           {schedule.Items{"a": at(9 * time.Hour), "b": at(5 * time.Second)}, 5 * time.Second},
+		"due and unrun":  {schedule.Items{"a": at(-time.Second)}, maxScheduleWait},
+		"soon, disabled": {schedule.Items{"a": {ScheduleInfo: contract.ScheduleInfo{NextRunAt: now.Add(time.Second)}}}, maxScheduleWait},
 	} {
 		if got := restBefore(tc.items, now); got != tc.want {
 			t.Errorf("%s: rest = %s, want %s", name, got, tc.want)
 		}
 	}
 	r := newRig(t, testkit.NewFakeModel(), nil)
-	_, _, next, errMsg := r.h.validateSpawnSchedule(contract.SpawnArgs{After: "1h"})
-	if errMsg != "" || next != next.Round(0) {
+	_, next, errMsg := r.h.validateSpawnSchedule(contract.SpawnArgs{After: "1h"})
+	if errMsg != "" || next.String() != next.Round(0).String() {
 		t.Errorf("the schedule is due at %v %s, want a time of the wall clock alone", next, errMsg)
 	}
 }
@@ -317,17 +318,17 @@ func TestADamagedScheduleFileIsKept(t *testing.T) {
 	const damaged = `[{"id":"sched-1","prompt":"precious"`
 	d := newScheduleDesk(t, 1)
 	r := d.daemons[0]
-	path := filepath.Join(d.dir, schedulesFile)
+	path := filepath.Join(d.dir, schedule.File)
 	if err := os.WriteFile(path, []byte(damaged), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_, err := r.h.orch.sched.add(&scheduleEntry{})
+	_, err := r.h.orch.sched.add(&schedule.Entry{})
 	if err == nil || !strings.Contains(err.Error(), "cannot be read") {
 		t.Errorf("add = %v, want a refusal", err)
 	}
 	r.h.orch.sched.cancelForParent("")
 	var answer struct{ Message string }
-	if status := r.do(http.MethodGet, contract.RouteSchedules, nil, &answer); status < http.StatusInternalServerError || !strings.Contains(answer.Message, schedulesFile) {
+	if status := r.do(http.MethodGet, contract.RouteSchedules, nil, &answer); status < http.StatusInternalServerError || !strings.Contains(answer.Message, schedule.File) {
 		t.Errorf("list = %d %q, want an error that names the file", status, answer.Message)
 	}
 	if raw, err := os.ReadFile(path); err != nil || string(raw) != damaged {
@@ -341,7 +342,7 @@ func TestAScheduleThatCannotStartTellsItsParent(t *testing.T) {
 	d := newScheduleDesk(t, 1)
 	r := d.daemons[0]
 	parent := r.create(t.TempDir()).ID
-	info, err := r.h.orch.sched.add(&scheduleEntry{
+	info, err := r.h.orch.sched.add(&schedule.Entry{
 		Kind: contract.ScheduleKindOnce, Expr: "10m", Prompt: "once", Mode: contract.SpawnModeNotify, ParentSession: parent,
 		Model: "nobody/nothing", NextRunAt: d.clk.now().Add(10 * time.Minute)})
 	if err != nil {
@@ -363,13 +364,13 @@ func TestATickOfADaemonThatEndsIsGivenBack(t *testing.T) {
 	d := newScheduleDesk(t, 1)
 	r := d.daemons[0]
 	once := d.add(r, "once", contract.ScheduleKindOnce, "10m", 10*time.Minute)
-	entry := scheduleEntry{ScheduleInfo: once}
-	claim := func(items schedules) bool {
-		advanceSchedule(items[once.ID], once.NextRunAt)
+	entry := schedule.Entry{ScheduleInfo: once}
+	claim := func(items schedule.Items) bool {
+		items[once.ID].Advance(once.NextRunAt)
 		items[once.ID].RunCount++
 		return true
 	}
-	if err := r.h.orch.sched.book.change(claim); err != nil {
+	if err := r.h.orch.sched.book.Change(claim); err != nil {
 		t.Fatal(err)
 	}
 	r.h.beginDrain()

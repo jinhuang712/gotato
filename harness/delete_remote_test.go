@@ -16,6 +16,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -144,7 +145,7 @@ type dependents struct {
 	node                    *clusterNode
 	working, idle, detached string
 	notifies, outlives      string
-	before                  map[string]scheduleEntry
+	before                  map[string]schedule.Entry
 	idleSeq                 uint64
 }
 
@@ -154,7 +155,7 @@ func dependOn(t *testing.T, node *clusterNode, parent string) *dependents {
 		return node.stores(t, map[string]string{contract.SessionParent: parent, contract.SessionSpawnMode: mode})
 	}
 	planned := func(mode string) string {
-		info, err := node.h.orch.sched.add(&scheduleEntry{
+		info, err := node.h.orch.sched.add(&schedule.Entry{
 			Kind: contract.ScheduleKindOnce, Prompt: "later", Mode: mode, ParentSession: parent, NextRunAt: time.Now().Add(time.Hour),
 			MCPOff: []string{"fix"},
 		})
@@ -173,13 +174,13 @@ func dependOn(t *testing.T, node *clusterNode, parent string) *dependents {
 	return d
 }
 
-func (d *dependents) schedules(t *testing.T) map[string]scheduleEntry {
+func (d *dependents) schedules(t *testing.T) map[string]schedule.Entry {
 	t.Helper()
-	items, err := d.node.h.orch.sched.book.read()
+	items, err := d.node.h.orch.sched.book.Read()
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries := map[string]scheduleEntry{}
+	entries := map[string]schedule.Entry{}
 	for id, item := range items {
 		entries[id] = *item
 	}

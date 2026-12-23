@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +16,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -38,11 +38,19 @@ func (c *fakeClock) set(t time.Time) {
 	c.mu.Unlock()
 }
 
+// setClock has the scheduler read the time from now.
+func (h *Harness) setClock(now func() time.Time) {
+	s := h.orch.sched
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clock = now
+}
+
 // intervalFiringEnded reports whether an interval schedule completed a Run and can
 // fire again. The outcome is recorded before the firing ends, and a tick
 // between the two is skipped as an overlap.
 func intervalFiringEnded(s *scheduler) bool {
-	items, _ := s.book.read()
+	items, _ := s.book.Read()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, item := range items {
@@ -162,7 +170,7 @@ func TestSchedulerStartupRecovery(t *testing.T) {
 		NextRunAt: past,
 		Enabled:   true,
 	}
-	seed := []*scheduleEntry{
+	seed := []*schedule.Entry{
 		{ScheduleInfo: onceInfo},
 		{ScheduleInfo: intInfo},
 	}
@@ -170,7 +178,7 @@ func TestSchedulerStartupRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, schedulesFile), raw, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, schedule.File), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -226,54 +234,6 @@ func TestSpawnScheduleValidationRejectsInvalidArgs(t *testing.T) {
 	}
 }
 
-// A save writes through a temporary file of its own: what another writer has
-// under the name saves once shared stays as it is and is in no one's way.
-func TestScheduleFileSaveSharesNoTemporaryFile(t *testing.T) {
-	t.Parallel()
-	dir := filepath.Join(t.TempDir(), "data")
-	path := filepath.Join(dir, schedulesFile)
-	book := scheduleBook{path: path}
-	put := func(id string) error {
-		return book.change(func(items schedules) bool {
-			clear(items)
-			items[id] = &scheduleEntry{ID: id}
-			return true
-		})
-	}
-	if err := put("sched-first"); err != nil {
-		t.Fatalf("save into a missing directory: %v", err)
-	}
-	other := path + ".tmp"
-	if err := os.WriteFile(other, []byte("half"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := put("sched-second"); err != nil {
-		t.Fatal(err)
-	}
-	if raw, err := os.ReadFile(other); err != nil || string(raw) != "half" {
-		t.Errorf("the other writer's file holds %q, err=%v, want it untouched", raw, err)
-	}
-	if stored, err := book.read(); err != nil || len(stored) != 1 || stored["sched-second"] == nil {
-		t.Errorf("the file holds %+v, err=%v, want sched-second alone", stored, err)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if runtime.GOOS != "windows" {
-		if got := info.Mode().Perm(); got != scheduleFilePerm {
-			t.Errorf("the file has mode %o, want %o", got, scheduleFilePerm)
-		}
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 3 {
-		t.Errorf("the directory holds %v, want the file, its lock and the other writer's alone", entries)
-	}
-}
-
 // What a delete keeps goes to the detached schedules of that Session alone, and
 // the file is written only when one of them changes.
 func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
@@ -282,7 +242,7 @@ func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
 	s := r.h.orch.sched
 	add := func(parent, mode string) string {
 		t.Helper()
-		info, err := s.add(&scheduleEntry{
+		info, err := s.add(&schedule.Entry{
 			ParentSession: parent, Mode: mode, Kind: contract.ScheduleKindOnce, NextRunAt: time.Now().Add(time.Hour), MCPOff: []string{"fix"},
 		})
 		if err != nil {
@@ -292,16 +252,16 @@ func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
 	}
 	detached, notify, other := add("p", contract.SpawnModeDetach), add("p", contract.SpawnModeNotify), add("q", contract.SpawnModeDetach)
 	old := time.Now().Add(-time.Hour).Truncate(time.Second)
-	if err := os.Chtimes(s.book.path, old, old); err != nil {
+	if err := os.Chtimes(s.book.Path, old, old); err != nil {
 		t.Fatal(err)
 	}
 	s.keepMCPOff("p", []string{"fix"})
 	s.keepMCPOff("none", []string{"more"})
-	if info, err := os.Stat(s.book.path); err != nil || !info.ModTime().Equal(old) {
+	if info, err := os.Stat(s.book.Path); err != nil || !info.ModTime().Equal(old) {
 		t.Errorf("the file was written with nothing changed: %v", err)
 	}
 	s.keepMCPOff("p", []string{"late", "more"})
-	stored, err := s.book.read()
+	stored, err := s.book.Read()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,13 +278,13 @@ func TestAFiringCopiedBeforeTheDeleteHasWhatTheDeleteKept(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(), nil)
 	s := r.h.orch.sched
-	info, err := s.add(&scheduleEntry{
+	info, err := s.add(&schedule.Entry{
 		ParentSession: "gone", Mode: contract.SpawnModeDetach, Kind: contract.ScheduleKindOnce, NextRunAt: time.Now().Add(time.Hour), MCPOff: []string{"fix"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	items, err := s.book.read()
+	items, err := s.book.Read()
 	if err != nil {
 		t.Fatal(err)
 	}

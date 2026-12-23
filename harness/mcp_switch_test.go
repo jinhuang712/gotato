@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -240,7 +241,7 @@ func TestAScheduledSessionHasTheSwitchOfItsParent(t *testing.T) {
 		r.switchServer(parent.ID, "fix", off)
 		for _, from := range []string{contract.SpawnContextFresh, contract.SpawnContextFork} {
 			for _, mode := range []string{contract.SpawnModeNotify, contract.SpawnModeDetach} {
-				entry := scheduleEntry{ID: "s1", ParentSession: parent.ID, Context: from, Mode: mode, Model: model, Effort: effort}
+				entry := schedule.Entry{ID: "s1", ParentSession: parent.ID, Context: from, Mode: mode, Model: model, Effort: effort}
 				launch, err := r.h.scheduledLaunch(entry)
 				if err != nil {
 					t.Fatalf("%s, %s: %v", from, mode, err)
@@ -311,7 +312,7 @@ func (r *scheduleRig) schedule() contract.ScheduleInfo {
 // keptOff is what the file holds as off for the one schedule there is.
 func (r *scheduleRig) keptOff() []string {
 	r.t.Helper()
-	items, err := r.h.orch.sched.book.read()
+	items, err := r.h.orch.sched.book.Read()
 	entry := items[r.schedule().ID]
 	if entry == nil {
 		r.t.Fatalf("the schedule is not in the file: %v", err)
@@ -446,7 +447,7 @@ func TestADetachedScheduleOfALostSessionKeepsWhatWasOffAtFirst(t *testing.T) {
 func TestAScheduleWithoutKeptSwitchesFires(t *testing.T) {
 	t.Parallel()
 	dir, clk := t.TempDir(), &fakeClock{cur: time.Now()}
-	writeFile(t, dir, schedulesFile, `[{"id":"sched-old","kind":"interval","expr":"5m","prompt":"tick","mode":"detach","context":"fresh",
+	writeFile(t, dir, schedule.File, `[{"id":"sched-old","kind":"interval","expr":"5m","prompt":"tick","mode":"detach","context":"fresh",
 		"parent_session":"gone","model":"anthropic/claude-opus-5-5","effort":"low","created_at":"2026-01-02T03:04:05Z",
 		"next_run_at":"`+clk.now().Add(5*time.Minute).Format(time.RFC3339)+`","run_count":0,"enabled":true,"collab_group":"g"}]`)
 	r := newScheduleRig(t, dir, clk)

@@ -250,8 +250,7 @@ type Harness struct {
 	peers peers
 
 	// orch holds multi-agent orchestration state and the local scheduler.
-	orch  orchState
-	clock func() time.Time
+	orch orchState
 
 	// pauses holds which Runs are paused, and by whom.
 	pauses pauses

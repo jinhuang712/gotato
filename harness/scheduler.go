@@ -12,36 +12,21 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/models"
 )
 
-const (
-	minScheduleInterval = time.Second
-	maxAfterDelay       = 30 * 24 * time.Hour
-	scheduleIDBytes     = 4
-	// maxScheduleWait is how long the scheduler rests at most. A timer stands
-	// still while the computer sleeps, so the clock is read again this often.
-	maxScheduleWait = time.Minute
-)
+// maxScheduleWait is how long the scheduler rests at most. A timer stands still
+// while the computer sleeps, so the clock is read again this often.
+const maxScheduleWait = time.Minute
 
 var errNoSchedule = models.ErrorOf(models.CodeNotFound, "harness: no such schedule")
-
-type scheduleEntry struct {
-	contract.ScheduleInfo
-
-	CollabGroup string `json:"collab_group,omitempty"`
-	SpawnDepth  int    `json:"spawn_depth,omitempty"`
-	// MCPOff names the MCP servers that were off for the parent Session when it
-	// made the schedule, or when it was deleted. A firing reads them once the
-	// parent is gone.
-	MCPOff []string `json:"mcp_off,omitempty"`
-}
 
 // scheduler runs the schedules of a book as they come due. Each Daemon on a
 // data directory has one, and a tick goes to the one that claims it in the book.
 type scheduler struct {
 	h    *Harness
-	book scheduleBook
+	book schedule.Book
 	wake chan struct{}
 	// leftToYounger says that a Daemon that started after this one runs the
 	// schedules, by the last look at the others.
@@ -50,21 +35,37 @@ type scheduler struct {
 	mu sync.Mutex
 	// running are the schedules whose Run goes on here.
 	running map[string]bool
+	// clock gives the time in a test, and is nil otherwise.
+	clock func() time.Time
 }
 
 func newScheduler(h *Harness) *scheduler {
 	s := &scheduler{h: h, wake: make(chan struct{}, 1), running: map[string]bool{}}
 	if h.cfg.DataDir != "" {
-		s.book.path = filepath.Join(h.cfg.DataDir, schedulesFile)
+		s.book.Path = filepath.Join(h.cfg.DataDir, schedule.File)
 	}
 	return s
 }
 
 // settleMissed settles the schedules that came due while no Daemon ran.
 func (s *scheduler) settleMissed() {
-	if err := s.book.recover(s.h.now()); err != nil {
+	now := s.now()
+	// One that came due just now is not missed: this Daemon runs it, or one that still goes is about to.
+	if err := s.book.SettleMissed(now.Add(-maxScheduleWait), now); err != nil {
 		log.Printf("harness: the missed schedules are not settled: %v", err)
 	}
+}
+
+// now is the time of the wall clock. What a time.Time holds beside it stands
+// still while the computer sleeps, and would make a schedule late by as long.
+func (s *scheduler) now() time.Time {
+	s.mu.Lock()
+	clock := s.clock
+	s.mu.Unlock()
+	if clock != nil {
+		return clock()
+	}
+	return time.Now().Round(0)
 }
 
 func (s *scheduler) start() {
@@ -94,7 +95,7 @@ func (s *scheduler) activeCount() int {
 		return len(active)
 	}
 	// [LIVENESS] a file that cannot be read runs no schedule, so it keeps no Daemon alive. claimDue logs why.
-	items, _ := s.book.read()
+	items, _ := s.book.Read()
 	for id, item := range items {
 		if item.Enabled {
 			active[id] = true
@@ -104,7 +105,7 @@ func (s *scheduler) activeCount() int {
 }
 
 func (s *scheduler) list() ([]contract.ScheduleInfo, error) {
-	items, err := s.book.read()
+	items, err := s.book.Read()
 	if err != nil {
 		return nil, err
 	}
@@ -116,18 +117,13 @@ func (s *scheduler) list() ([]contract.ScheduleInfo, error) {
 	return out, nil
 }
 
-func (s *scheduler) add(entry *scheduleEntry) (contract.ScheduleInfo, error) {
-	id, err := newScheduleID()
-	if err != nil {
-		return contract.ScheduleInfo{}, err
-	}
-	entry.ID = id
-	entry.CreatedAt = s.h.now()
-	entry.Enabled = true
-	if err := s.book.change(func(items schedules) bool {
-		items[id] = entry
+func (s *scheduler) add(entry *schedule.Entry) (contract.ScheduleInfo, error) {
+	entry.ID, entry.CreatedAt, entry.Enabled = newScheduleID(), s.now(), true
+	err := s.book.Change(func(items schedule.Items) bool {
+		items[entry.ID] = entry
 		return true
-	}); err != nil {
+	})
+	if err != nil {
 		return contract.ScheduleInfo{}, err
 	}
 	s.changed()
@@ -136,11 +132,12 @@ func (s *scheduler) add(entry *scheduleEntry) (contract.ScheduleInfo, error) {
 
 func (s *scheduler) cancel(id string) error {
 	found := false
-	if err := s.book.change(func(items schedules) bool {
+	err := s.book.Change(func(items schedule.Items) bool {
 		_, found = items[id]
 		delete(items, id)
 		return found
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 	if !found {
@@ -150,17 +147,30 @@ func (s *scheduler) cancel(id string) error {
 	return nil
 }
 
+// edit is Change of the book for a caller that goes on when it fails, which is
+// logged with what is left undone. It reports whether something was changed.
+func (s *scheduler) edit(undone string, change func(items schedule.Items) (changed bool)) bool {
+	changed := false
+	err := s.book.Change(func(items schedule.Items) bool {
+		changed = change(items)
+		return changed
+	})
+	if err != nil {
+		log.Printf("harness: %s: %v", undone, err)
+	}
+	return changed && err == nil
+}
+
+// cancelForParent cancels the schedules that report to the Session parentID.
 func (s *scheduler) cancelForParent(parentID string) {
-	canceled := false
-	err := s.book.change(func(items schedules) bool {
+	canceled := s.edit("the schedules of "+parentID+" are not canceled", func(items schedule.Items) bool {
 		before := len(items)
-		maps.DeleteFunc(items, func(_ string, item *scheduleEntry) bool {
+		maps.DeleteFunc(items, func(_ string, item *schedule.Entry) bool {
 			return item.ParentSession == parentID && item.Mode == contract.SpawnModeNotify
 		})
-		canceled = len(items) != before
-		return canceled
+		return len(items) != before
 	})
-	if err == nil && canceled {
+	if canceled {
 		s.changed()
 	}
 }
@@ -168,7 +178,7 @@ func (s *scheduler) cancelForParent(parentID string) {
 // keepMCPOff gives the schedules that outlive the Session parentID the MCP
 // servers that are off for it. No Client sees them, so it sends no notice.
 func (s *scheduler) keepMCPOff(parentID string, off []string) {
-	_ = s.book.change(func(items schedules) (changed bool) {
+	s.edit("the schedules of "+parentID+" do not know its MCP servers", func(items schedule.Items) (changed bool) {
 		for _, item := range items {
 			if item.ParentSession != parentID || item.Mode == contract.SpawnModeNotify || slices.Equal(item.MCPOff, off) {
 				continue
@@ -182,8 +192,8 @@ func (s *scheduler) keepMCPOff(parentID string, off []string) {
 
 // keptMCPOff is what the schedule that entry is a copy of has as off now, or
 // what entry has when that schedule is gone.
-func (s *scheduler) keptMCPOff(entry scheduleEntry) ([]string, error) {
-	items, err := s.book.read()
+func (s *scheduler) keptMCPOff(entry schedule.Entry) ([]string, error) {
+	items, err := s.book.Read()
 	if err != nil {
 		return nil, err
 	}
@@ -211,8 +221,8 @@ func (s *scheduler) loop() {
 // reports whether the scheduler goes on.
 func (s *scheduler) rest() bool {
 	// A file that cannot be read now is looked at again after maxScheduleWait.
-	items, _ := s.book.read()
-	timer := time.NewTimer(restBefore(items, s.h.now()))
+	items, _ := s.book.Read()
+	timer := time.NewTimer(restBefore(items, s.now()))
 	defer timer.Stop()
 	select {
 	case <-s.h.ctx.Done():
@@ -226,7 +236,7 @@ func (s *scheduler) rest() bool {
 
 // restBefore is how long the scheduler may rest before the next of the schedules
 // comes due. One that is due already waits for a slot, or for another Daemon.
-func restBefore(items schedules, now time.Time) time.Duration {
+func restBefore(items schedule.Items, now time.Time) time.Duration {
 	wait := maxScheduleWait
 	for _, item := range items {
 		if item.Enabled && item.NextRunAt.After(now) {
@@ -238,27 +248,28 @@ func restBefore(items schedules, now time.Time) time.Duration {
 
 // claimDue takes the schedules that are due for this Daemon, each with a slot
 // for its Run. The caller runs each and ends it.
-func (s *scheduler) claimDue() []scheduleEntry {
+func (s *scheduler) claimDue() []schedule.Entry {
 	// [LIVENESS] the younger of two Daemons runs the schedules, so the older one ends once its own work is done.
 	if s.h.isDraining() || s.leftToYounger.Load() {
 		return nil
 	}
-	now := s.h.now()
+	now := s.now()
 	// The file is locked and written only when there is something to claim.
-	items, err := s.book.read()
+	items, err := s.book.Read()
 	if err != nil {
 		log.Printf("harness: no schedule runs: %v", err)
 		return nil
 	}
-	if len(items.due(now)) == 0 {
+	if len(items.Due(now)) == 0 {
 		return nil
 	}
-	var claimed []scheduleEntry
-	err = s.book.change(func(items schedules) (changed bool) {
-		claimed, changed = s.claim(items.due(now), now)
+	var claimed []schedule.Entry
+	err = s.book.Change(func(items schedule.Items) (changed bool) {
+		claimed, changed = s.claim(items.Due(now), now)
 		return changed
 	})
 	if err != nil {
+		log.Printf("harness: the schedules that are due do not run: %v", err)
 		// [DATA-LOSS] a claim that was not saved would run again at the next look, or in another Daemon.
 		for _, entry := range claimed {
 			s.end(entry.ID)
@@ -270,36 +281,47 @@ func (s *scheduler) claimDue() []scheduleEntry {
 
 // claim moves each of the schedules in due on to its next tick, but for those
 // that wait for a slot, and returns the ones to run.
-func (s *scheduler) claim(due []*scheduleEntry, now time.Time) (claimed []scheduleEntry, changed bool) {
+func (s *scheduler) claim(due []*schedule.Entry, now time.Time) (claimed []schedule.Entry, changed bool) {
 	for _, item := range due {
-		fires, waits := s.begin(item.ID)
-		if waits {
+		switch s.begin(item.ID) {
+		case tickWaits:
 			continue
-		}
-		if fires {
+		case tickFires:
 			item.LastRunAt = now
 			item.RunCount++
 			claimed = append(claimed, *item)
+		case tickSkipped:
 		}
-		advanceSchedule(item, now)
+		item.Advance(now)
 		changed = true
 	}
 	return claimed, changed
 }
 
-// begin takes a slot for a Run of the schedule. It fires unless its last Run
-// still goes, and waits while no slot is free.
-func (s *scheduler) begin(id string) (fires, waits bool) {
+// tick is what becomes of a schedule that is due.
+type tick int
+
+const (
+	// tickFires has its Run start now.
+	tickFires tick = iota
+	// tickSkipped passes, since the last Run of the schedule still goes.
+	tickSkipped
+	// tickWaits stays due, since no slot is free.
+	tickWaits
+)
+
+// begin takes a slot for a Run of the schedule when it fires.
+func (s *scheduler) begin(id string) tick {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.running[id] {
-		return false, false
+		return tickSkipped
 	}
 	if !s.h.orch.acquireSpawnSlot() {
-		return false, true
+		return tickWaits
 	}
 	s.running[id] = true
-	return true, false
+	return tickFires
 }
 
 // end gives back what begin took.
@@ -312,8 +334,8 @@ func (s *scheduler) end(id string) {
 }
 
 // giveBack makes a tick due again that this Daemon claimed and did not run.
-func (s *scheduler) giveBack(entry scheduleEntry) {
-	_ = s.book.change(func(items schedules) bool {
+func (s *scheduler) giveBack(entry schedule.Entry) {
+	s.edit("the schedule "+entry.ID+" missed a run", func(items schedule.Items) bool {
 		item := items[entry.ID]
 		if item == nil {
 			return false
@@ -324,8 +346,10 @@ func (s *scheduler) giveBack(entry scheduleEntry) {
 	})
 }
 
+// recordOutcome notes how the last Run of the schedule ended, and in which
+// Session.
 func (s *scheduler) recordOutcome(id, sessionID, status string) {
-	_ = s.book.change(func(items schedules) bool {
+	s.edit("the last run of "+id+" is not noted", func(items schedule.Items) bool {
 		item := items[id]
 		if item == nil {
 			return false
@@ -337,43 +361,9 @@ func (s *scheduler) recordOutcome(id, sessionID, status string) {
 	s.h.hub.send(contract.NoticeSchedules)
 }
 
-func advanceSchedule(item *scheduleEntry, now time.Time) {
-	switch item.Kind {
-	case contract.ScheduleKindOnce:
-		item.Enabled = false
-		item.NextRunAt = time.Time{}
-	case contract.ScheduleKindInterval:
-		d, err := time.ParseDuration(item.Expr)
-		if err != nil || d < minScheduleInterval {
-			item.Enabled = false
-			item.NextRunAt = time.Time{}
-			return
-		}
-		next := item.NextRunAt.Add(d)
-		for !next.After(now) {
-			next = next.Add(d)
-		}
-		item.NextRunAt = next
-	case contract.ScheduleKindCron:
-		parsed, err := parseCron(item.Expr)
-		if err != nil {
-			item.Enabled = false
-			item.NextRunAt = time.Time{}
-			return
-		}
-		if next, ok := parsed.nextAfter(now); ok {
-			item.NextRunAt = next
-		} else {
-			item.Enabled = false
-			item.NextRunAt = time.Time{}
-		}
-	}
-}
-
-func newScheduleID() (string, error) {
-	b := make([]byte, scheduleIDBytes)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return "sched-" + hex.EncodeToString(b), nil
+// newScheduleID is short, since a person and a model read it.
+func newScheduleID() string {
+	var id [4]byte
+	_, _ = rand.Read(id[:]) // It never fails.
+	return "sched-" + hex.EncodeToString(id[:])
 }

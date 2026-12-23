@@ -1,37 +1,34 @@
 package harness
 
 import (
-	"context"
 	"fmt"
-	"net/http"
 	"slices"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
+// scheduleSpawn keeps the spawn for the time it is to run at.
 func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
-	spec := contract.ScheduleInfo{
-		Kind:          req.plan.schedKind,
-		Expr:          req.plan.schedExpr,
+	info, err := h.orch.sched.add(&schedule.Entry{
+		Kind:          req.plan.timing.Kind,
+		Expr:          req.plan.timing.Expr,
+		NextRunAt:     req.plan.first,
 		Prompt:        req.plan.prompt,
 		Mode:          req.plan.mode,
 		Context:       req.plan.ctxMode,
+		Output:        req.plan.output,
 		ParentSession: req.callerID,
 		Workspace:     req.workspace,
 		Model:         req.model,
 		Effort:        req.effort,
-		Output:        req.plan.output,
-		NextRunAt:     req.plan.nextRun,
-	}
-	info, err := h.orch.sched.add(&scheduleEntry{
-		ScheduleInfo: spec,
-		CollabGroup:  req.group,
-		SpawnDepth:   req.caller.spawnDepth,
-		MCPOff:       slices.Clone(req.caller.mcpOff),
+		CollabGroup:   req.group,
+		SpawnDepth:    req.caller.spawnDepth,
+		MCPOff:        slices.Clone(req.caller.mcpOff),
 	})
 	if err != nil {
 		return failedToolResult("Cannot create schedule: " + err.Error()), nil
@@ -49,7 +46,7 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) (models.ToolResult, error) {
 }
 
 // runScheduled runs one tick of a schedule, for which the caller holds a slot.
-func (h *Harness) runScheduled(entry scheduleEntry) {
+func (h *Harness) runScheduled(entry schedule.Entry) {
 	childID, handle, err := h.launchScheduled(entry)
 	switch {
 	case err == nil:
@@ -72,7 +69,7 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 }
 
 // launchScheduled creates the Session of a tick and starts its Run.
-func (h *Harness) launchScheduled(entry scheduleEntry) (childID string, handle *launchHandle, err error) {
+func (h *Harness) launchScheduled(entry schedule.Entry) (childID string, handle *launchHandle, err error) {
 	req, err := h.scheduledLaunch(entry)
 	if err != nil {
 		return "", nil, err
@@ -81,21 +78,14 @@ func (h *Harness) launchScheduled(entry scheduleEntry) (childID string, handle *
 	if err != nil {
 		return "", nil, err
 	}
-	promptText := buildSpawnPrompt(spawnPromptSpec{
-		ctxMode: req.plan.ctxMode, mode: req.plan.mode, callerID: req.callerID,
-		output: req.plan.output, prompt: req.plan.prompt,
-	})
-	handle, err = h.startRun(h.ctx, child.ID, contract.Prompt{Text: promptText, Model: req.model, Effort: req.effort}, nil)
-	if err != nil && isHelperMode(entry.Mode) {
-		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), child.ID)
-	}
+	handle, err = h.startChild(h.ctx, child.ID, req, nil)
 	return child.ID, handle, err
 }
 
 // scheduledLaunch is the spawn of a tick, with what its parent has now. It fails
 // when that cannot be read, and takes what the entry kept once the parent is
 // gone.
-func (h *Harness) scheduledLaunch(entry scheduleEntry) (spawnLaunch, error) {
+func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 	ctxMode := contract.SpawnContextFresh
 	caller := facts{
 		workspace: entry.Workspace, model: entry.Model, effort: entry.Effort,
@@ -132,7 +122,7 @@ func (h *Harness) scheduledLaunch(entry scheduleEntry) (spawnLaunch, error) {
 	}, nil
 }
 
-func (h *Harness) awaitScheduledOutcome(entry scheduleEntry, childID string, handle *launchHandle) {
+func (h *Harness) awaitScheduledOutcome(entry schedule.Entry, childID string, handle *launchHandle) {
 	select {
 	case outcome := <-handle.done:
 		status, text := outcome.report()
@@ -142,39 +132,4 @@ func (h *Harness) awaitScheduledOutcome(entry scheduleEntry, childID string, han
 		}
 	case <-h.ctx.Done():
 	}
-}
-
-func (s *scheduler) serveList(w http.ResponseWriter, _ *http.Request) {
-	items, err := s.list()
-	if err != nil {
-		writeError(w, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, contract.ScheduleList{Schedules: items})
-}
-
-func (s *scheduler) serveDelete(w http.ResponseWriter, r *http.Request) {
-	if err := s.cancel(r.PathValue("id")); err != nil {
-		writeError(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-// now is the time of the wall clock. What a time.Time holds beside it stands
-// still while the computer sleeps, and would make a schedule late by as long.
-func (h *Harness) now() time.Time {
-	h.orch.mu.Lock()
-	clk := h.clock
-	h.orch.mu.Unlock()
-	if clk != nil {
-		return clk()
-	}
-	return time.Now().Round(0)
-}
-
-func (h *Harness) setClock(clk func() time.Time) {
-	h.orch.mu.Lock()
-	h.clock = clk
-	h.orch.mu.Unlock()
 }

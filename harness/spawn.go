@@ -71,7 +71,7 @@ func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress mod
 		callerID: callerID, callID: string(use.CallID), group: group,
 		caller: callerFacts, model: model, effort: effort, workspace: workspace, plan: plan,
 	}
-	if plan.schedKind != "" {
+	if !plan.first.IsZero() {
 		return h.scheduleSpawn(req)
 	}
 	return h.executeSpawn(ctx, req, progress)
@@ -128,10 +128,6 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 		h.orch.releaseSpawnSlot()
 		return failedToolResult("Cannot create spawned session: " + err.Error()), nil
 	}
-	childPrompt := buildSpawnPrompt(spawnPromptSpec{
-		ctxMode: req.plan.ctxMode, mode: req.plan.mode, callerID: req.callerID,
-		output: req.plan.output, prompt: req.plan.prompt,
-	})
 	var stats *spawnStats
 	var onEvent func(core.Event)
 	if req.plan.mode == contract.SpawnModeWait {
@@ -141,16 +137,9 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 		h.orch.waits.beginSpawn(req.callerID, child.ID)
 		defer h.orch.waits.endSpawn(child.ID)
 	}
-	handle, err := h.startRun(ctx, child.ID, contract.Prompt{
-		Text:   childPrompt,
-		Model:  req.model,
-		Effort: req.effort,
-	}, onEvent)
+	handle, err := h.startChild(ctx, child.ID, req, onEvent)
 	if err != nil {
 		h.orch.releaseSpawnSlot()
-		if isHelperMode(req.plan.mode) {
-			_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), child.ID)
-		}
 		return failedToolResult("Cannot start spawned session: " + err.Error()), nil
 	}
 	switch req.plan.mode {
@@ -163,6 +152,16 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 		h.watchDetachSpawn(handle)
 		return spawnAsyncResult(child.ID, req.plan.mode, millisSince(startedAt), fmt.Sprintf("Started independent session %s.", child.ID)), nil
 	}
+}
+
+// startChild starts the Run of a Session that createSpawnedSession made. A helper
+// that cannot start is deleted again, since nobody knows of it.
+func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunch, onEvent func(core.Event)) (*launchHandle, error) {
+	handle, err := h.startRun(ctx, childID, contract.Prompt{Text: req.prompt(), Model: req.model, Effort: req.effort}, onEvent)
+	if err != nil && isHelperMode(req.plan.mode) {
+		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), childID)
+	}
+	return handle, err
 }
 
 func effectiveCacheKey(f facts, id string) string {

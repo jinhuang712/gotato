@@ -2,10 +2,12 @@ package harness
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/schedule"
 )
 
 type validatedSpawn struct {
@@ -18,9 +20,10 @@ type validatedSpawn struct {
 	presetModel bool
 	workspace   string
 	output      string
-	schedKind   string
-	schedExpr   string
-	nextRun     time.Time
+	// timing and first say when a schedule comes due, and first is zero for a
+	// spawn that starts now.
+	timing schedule.Timing
+	first  time.Time
 }
 
 func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string) {
@@ -32,11 +35,11 @@ func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string
 	if errMsg != "" {
 		return validatedSpawn{}, errMsg
 	}
-	schedKind, schedExpr, nextRun, errMsg := h.validateSpawnSchedule(args)
+	timing, first, errMsg := h.validateSpawnSchedule(args)
 	if errMsg != "" {
 		return validatedSpawn{}, errMsg
 	}
-	mode, errMsg := validateSpawnMode(args.Mode, schedKind)
+	mode, errMsg := validateSpawnMode(args.Mode, timing)
 	if errMsg != "" {
 		return validatedSpawn{}, errMsg
 	}
@@ -52,14 +55,14 @@ func (h *Harness) validateSpawn(args contract.SpawnArgs) (validatedSpawn, string
 		prompt: prompt, mode: mode, ctxMode: ctxMode,
 		model: strings.TrimSpace(args.Model), effort: strings.TrimSpace(args.Effort), workspace: strings.TrimSpace(args.Workspace),
 		presetModel: presetModel,
-		output:      output, schedKind: schedKind, schedExpr: schedExpr, nextRun: nextRun,
+		output:      output, timing: timing, first: first,
 	}, ""
 }
 
-func validateSpawnMode(raw, schedKind string) (string, string) {
-	mode := strings.TrimSpace(raw)
+func validateSpawnMode(raw string, timing schedule.Timing) (mode, errMsg string) {
+	mode = strings.TrimSpace(raw)
 	if mode == "" {
-		if schedKind != "" {
+		if timing.Kind != "" {
 			return contract.SpawnModeNotify, ""
 		}
 		return contract.SpawnModeWait, ""
@@ -67,14 +70,14 @@ func validateSpawnMode(raw, schedKind string) (string, string) {
 	if mode != contract.SpawnModeWait && mode != contract.SpawnModeNotify && mode != contract.SpawnModeDetach {
 		return "", fmt.Sprintf("invalid mode %q; use wait, notify, or detach.", mode)
 	}
-	if schedKind != "" && mode == contract.SpawnModeWait {
+	if timing.Kind != "" && mode == contract.SpawnModeWait {
 		return "", "mode='wait' cannot be combined with after, every, or cron; use mode='notify' or mode='detach'."
 	}
 	return mode, ""
 }
 
-func validateSpawnContext(raw string) (string, string) {
-	ctxMode := strings.TrimSpace(raw)
+func validateSpawnContext(raw string) (ctxMode, errMsg string) {
+	ctxMode = strings.TrimSpace(raw)
 	if ctxMode == "" {
 		return contract.SpawnContextFresh, ""
 	}
@@ -84,51 +87,28 @@ func validateSpawnContext(raw string) (string, string) {
 	return ctxMode, ""
 }
 
-func (h *Harness) validateSpawnSchedule(args contract.SpawnArgs) (kind, expr string, next time.Time, errMsg string) {
-	after, every, cronExpr := strings.TrimSpace(args.After), strings.TrimSpace(args.Every), strings.TrimSpace(args.Cron)
-	n := countNonEmpty(after, every, cronExpr)
-	if n == 0 {
-		return "", "", time.Time{}, ""
+// validateSpawnSchedule reads when the spawn is to run: its timing and the first
+// time, both zero for one that starts now.
+func (h *Harness) validateSpawnSchedule(args contract.SpawnArgs) (timing schedule.Timing, first time.Time, errMsg string) {
+	given := slices.DeleteFunc([]schedule.Timing{
+		{Kind: contract.ScheduleKindOnce, Expr: strings.TrimSpace(args.After)},
+		{Kind: contract.ScheduleKindInterval, Expr: strings.TrimSpace(args.Every)},
+		{Kind: contract.ScheduleKindCron, Expr: strings.TrimSpace(args.Cron)},
+	}, func(t schedule.Timing) bool { return t.Expr == "" })
+	switch len(given) {
+	case 0:
+		return schedule.Timing{}, time.Time{}, ""
+	case 1:
+	default:
+		return schedule.Timing{}, time.Time{}, "specify at most one of after, every, or cron."
 	}
-	if n > 1 {
-		return "", "", time.Time{}, "specify at most one of after, every, or cron."
+	timing, errMsg = schedule.Parse(given[0].Kind, given[0].Expr)
+	if errMsg != "" {
+		return schedule.Timing{}, time.Time{}, errMsg
 	}
-	now := h.now()
-	if after != "" {
-		return parseDurationSchedule("after", contract.ScheduleKindOnce, after, now)
-	}
-	if every != "" {
-		return parseDurationSchedule("every", contract.ScheduleKindInterval, every, now)
-	}
-	return parseCronSchedule(cronExpr, now)
-}
-
-func countNonEmpty(values ...string) int {
-	n := 0
-	for _, s := range values {
-		if s != "" {
-			n++
-		}
-	}
-	return n
-}
-
-func parseDurationSchedule(label, kind, raw string, now time.Time) (string, string, time.Time, string) {
-	d, err := time.ParseDuration(raw)
-	if err != nil || d < minScheduleInterval || d > maxAfterDelay {
-		return "", "", time.Time{}, fmt.Sprintf("invalid %s duration %q (must be between %s and %s).", label, raw, minScheduleInterval, maxAfterDelay)
-	}
-	return kind, raw, now.Add(d), ""
-}
-
-func parseCronSchedule(cronExpr string, now time.Time) (string, string, time.Time, string) {
-	parsed, err := parseCron(cronExpr)
-	if err != nil {
-		return "", "", time.Time{}, err.Error()
-	}
-	nextAt, ok := parsed.nextAfter(now)
+	first, ok := timing.Next(time.Time{}, h.orch.sched.now())
 	if !ok {
-		return "", "", time.Time{}, fmt.Sprintf("cron expression %q has no upcoming trigger.", cronExpr)
+		return schedule.Timing{}, time.Time{}, fmt.Sprintf("cron expression %q has no upcoming trigger.", timing.Expr)
 	}
-	return contract.ScheduleKindCron, cronExpr, nextAt, ""
+	return timing, first, ""
 }

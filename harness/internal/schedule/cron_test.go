@@ -1,10 +1,8 @@
-package harness
+package schedule
 
 import (
 	"testing"
 	"time"
-
-	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 func TestParseCronAndNextAfter(t *testing.T) {
@@ -122,7 +120,7 @@ func TestCronNextAfterTheClocksGoForward(t *testing.T) {
 				if !got.Equal(want) {
 					t.Errorf("next = %v, want %v", got, want)
 				}
-			case <-time.After(testkit.HangLimit):
+			case <-time.After(10 * time.Second):
 				t.Fatal("the search does not end")
 			}
 		})

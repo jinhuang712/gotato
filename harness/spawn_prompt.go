@@ -7,24 +7,18 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-type spawnPromptSpec struct {
-	ctxMode  string
-	mode     string
-	callerID string
-	output   string
-	prompt   string
-}
-
-func buildSpawnPrompt(spec spawnPromptSpec) string {
-	var prefix []string
-	if spec.ctxMode == contract.SpawnContextFork {
-		prefix = append(prefix, "Note: You are a forked session split off mid-turn from an active conversation. Any interrupted or unfinished tool call immediately above belongs to the parent session — do not re-run it; focus only on the task below.")
+// prompt is what the Run of the spawned Session is started with: its task, after
+// what it must know of being spawned.
+func (l spawnLaunch) prompt() string {
+	var lines []string
+	if l.plan.ctxMode == contract.SpawnContextFork {
+		lines = append(lines, "Note: You are a forked session split off mid-turn from an active conversation. Any interrupted or unfinished tool call immediately above belongs to the parent session — do not re-run it; focus only on the task below.")
 	}
-	if spec.mode != contract.SpawnModeWait && spec.callerID != "" {
-		prefix = append(prefix, fmt.Sprintf("Origin session: %s (you can communicate with it using send if needed).", spec.callerID))
+	if l.plan.mode != contract.SpawnModeWait && l.callerID != "" {
+		lines = append(lines, fmt.Sprintf("Origin session: %s (you can communicate with it using send if needed).", l.callerID))
 	}
-	prefix = append(prefix, spawnDisciplineLine(spec.mode, spec.output))
-	return strings.Join(prefix, "\n") + "\n\n" + spec.prompt
+	lines = append(lines, spawnDisciplineLine(l.plan.mode, l.plan.output))
+	return strings.Join(lines, "\n") + "\n\n" + l.plan.prompt
 }
 
 func spawnDisciplineLine(mode, output string) string {
