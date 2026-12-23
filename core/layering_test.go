@@ -31,8 +31,9 @@ const modulePath = "github.com/jinhuang712/gotato"
 // never appear here.
 //
 // adapters/mcp and adapters/http are modules of their own, but they are shipped
-// packages, so they are held to the same table: adapters/mcp may import models
-// and core and nothing else, and adapters/http the layers up to host.
+// packages, so they are held to the same table: adapters/mcp may import models,
+// core and the text helpers and nothing else, and adapters/http the layers up to
+// host.
 //
 // models, the vocabulary of a model call, and models/wire are the module
 // models, which imports nothing of this repository and holds that rule in its
@@ -61,7 +62,7 @@ var allowedImports = map[string][]string{
 	"runtime/host/internal/runs":            {"runtime/host/internal/warm"},
 	"runtime/host/internal/warm":            {"runtime/host/internal/clock"},
 	"adapters/http":                         {"core", "runtime/compaction", "runtime/host", "models", "runtime/record", "runtime/store"},
-	"adapters/mcp":                          {"core", "models"},
+	"adapters/mcp":                          {"core", "internal/text", "models"},
 }
 
 // layerOrder is the order of the layers of decision 050, from the lowest: a
