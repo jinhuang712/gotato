@@ -17,7 +17,7 @@ const finalWriteTimeout = 10 * time.Second
 // ended: it keeps ctx's values, drops its cancellation, and is bounded.
 func finalContext(ctx context.Context) (context.Context, context.CancelFunc) {
 	// [DATA-LOSS] the Run's last writes still happen when its caller canceled, and a stalled Journal cannot hold them for good.
-	return context.WithTimeout(context.WithoutCancel(ctx), finalWriteTimeout)
+	return context.WithTimeoutCause(context.WithoutCancel(ctx), finalWriteTimeout, errFinalWriteTimeout)
 }
 
 // replyPartEvery and replyPartBytes bound how much of a streaming reply a

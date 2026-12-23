@@ -40,6 +40,9 @@ var (
 	// answers both alike. The core states it as a string because the code is
 	// the host's.
 	ErrEventsLost = models.ErrorOf(models.ErrorCode("cannot_resume"), "gotato: the Events this subscriber missed are no longer available")
+
+	// errFinalWriteTimeout is the cause of a finalContext that ran out of time.
+	errFinalWriteTimeout = errors.New("the Run's last write took too long")
 )
 
 // contextFailure returns the RuntimeError of an ended ctx, and nil while it
@@ -49,6 +52,22 @@ func contextFailure(ctx context.Context, operation string) *models.RuntimeError 
 		return runtimeError(codeForContext(err), operation, err.Error(), err)
 	}
 	return nil
+}
+
+// stoppedBy is the RuntimeError of a call that failed with err because its ctx
+// ended, with the code that says so, and nil when err is a failure of its own.
+// The end of a last write (finalContext) is the store's failure to answer in
+// time, and not a stop that anybody asked for.
+func stoppedBy(ctx context.Context, operation string, err error) *models.RuntimeError {
+	if ctx.Err() == nil || errors.Is(context.Cause(ctx), errFinalWriteTimeout) || !isContextError(err) {
+		return nil
+	}
+	return runtimeError(codeForContext(ctx.Err()), operation, ctx.Err().Error(), err)
+}
+
+// isContextError reports whether err is, or wraps, the error of an ended ctx.
+func isContextError(err error) bool {
+	return errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 }
 
 // classifyModelError turns an error from a Model into a RuntimeError: a
@@ -63,7 +82,7 @@ func classifyModelError(err error, runCtx, modelCtx context.Context, limit time.
 	if err == nil {
 		return runtimeError(models.CodeModelFailure, "Model", "unknown Model failure", nil)
 	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if isContextError(err) {
 		return classifyModelContextError(err, runCtx, modelCtx, limit)
 	}
 	return classifyModelFailure(err)

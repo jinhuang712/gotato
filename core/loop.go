@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
@@ -108,18 +107,25 @@ func (st *runState) fail(err *models.RuntimeError) (RunResult, error) {
 	if err == nil {
 		err = runtimeError(models.CodeInternalInvariant, "Run", "nil terminal error", nil)
 	}
-	result := RunResult{RunID: st.runID, Status: RunStatusFailed, Usage: st.usage, Metrics: st.metrics(), Error: err}
-	if errors.Is(err.Cause, context.Canceled) || err.Code == models.CodeCanceled {
-		result.Status = RunStatusCanceled
-	}
-	if err.Code == models.CodeDeadlineExceeded {
-		result.Status = RunStatusDeadlineExceeded
-	}
+	result := RunResult{RunID: st.runID, Status: statusOf(err.Code), Usage: st.usage, Metrics: st.metrics(), Error: err}
 	turn := st.currentTurn()
 	st.a.closeOpenCalls(st.runID, &st.batch, err, result.Status)
 	// [LIMITATION] the Run already fails with err; a run_ended the Journal refuses too is not reported beside it.
 	_ = st.end(turn, result, nil)
 	return result, err
+}
+
+// statusOf is the status of a Run that did not complete, by the code of the
+// failure that ended it. The code is the one thing asked: whoever made the
+// failure knew whether a ctx had ended, and a Cause no longer tells it.
+func statusOf(code models.ErrorCode) RunStatus {
+	switch code {
+	case models.CodeCanceled:
+		return RunStatusCanceled
+	case models.CodeDeadlineExceeded:
+		return RunStatusDeadlineExceeded
+	}
+	return RunStatusFailed
 }
 
 // settle ends the Run as completed with assistant as its final Message, and

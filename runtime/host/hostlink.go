@@ -37,6 +37,7 @@ var (
 	withdraw     = hostlink.Withdraw.(func(*core.Session, models.MessageID) (models.Message, error))
 	promptQueued = hostlink.PromptQueued.(func(context.Context, *core.Session, core.Queued) (core.RunResult, error))
 	writeEvents  = hostlink.WriteEvents.(func(context.Context, *core.Session, []core.Event) ([]core.Event, error))
+	statusOf     = hostlink.StatusOf.(func(models.ErrorCode) core.RunStatus)
 
 	feedLast        = hostlink.FeedLast.(func(*core.Feed) uint64)
 	newFeed         = hostlink.NewFeed.(func(core.EventSource) *core.Feed)

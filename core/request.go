@@ -163,7 +163,7 @@ func prefixHash(request models.ModelRequest) string {
 // builder leaves them empty.
 func (a *Session) buildContext(ctx context.Context, snapshot ContextSnapshot) (ModelContext, *models.RuntimeError) {
 	var built ModelContext
-	if err := guard("ContextBuilder", func() error {
+	if err := guard(ctx, "ContextBuilder", func() error {
 		result, failure := a.def.contextBuilder.Build(ctx, snapshot)
 		built = result
 		return failure

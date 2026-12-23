@@ -78,6 +78,9 @@ var (
 	PromptQueued any
 	// WriteEvents is func(context.Context, *core.Session, []core.Event) ([]core.Event, error): writes stored Events through the Session's Journal, stamped with the open Run and Turn, under events.mu.
 	WriteEvents any
+	// StatusOf is func(models.ErrorCode) core.RunStatus: the status of a Run
+	// that a failure with the code ended.
+	StatusOf any
 	// Published is func(*core.Session) uint64: how many Events the Session
 	// has published.
 	Published any

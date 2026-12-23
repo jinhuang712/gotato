@@ -318,8 +318,8 @@ func TestATurnPreparerEndsTheRunWithItsError(t *testing.T) {
 			if !models.IsCode(err, tc.want) || model.calls() != 0 {
 				t.Fatalf("result = %+v, err = %v, %d calls; want %s before any call", result, err, model.calls(), tc.want)
 			}
-			if tc.err == context.Canceled && result.Status != RunStatusCanceled {
-				t.Errorf("status = %s, want %s", result.Status, RunStatusCanceled)
+			if result.Status != RunStatusFailed {
+				t.Errorf("status = %s, want %s: nobody canceled the Run", result.Status, RunStatusFailed)
 			}
 		})
 	}

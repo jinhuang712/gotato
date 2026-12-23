@@ -76,7 +76,7 @@ func (s extensionSet) prepareTurn(ctx context.Context, pending PendingTurn) (boo
 	for _, preparer := range s.preparers {
 		current := preparer
 		var prepared TurnPrepared
-		err := guard("TurnPreparer", func() error {
+		err := guard(ctx, "TurnPreparer", func() error {
 			var failure error
 			prepared, failure = current.PrepareTurn(ctx, pending)
 			return failure
@@ -95,8 +95,10 @@ func (s extensionSet) prepareTurn(ctx context.Context, pending PendingTurn) (boo
 // preparerFailure is the failure that ends the Run when a blocking
 // TurnPreparer failed with err.
 func preparerFailure(ctx context.Context, err *models.RuntimeError) *models.RuntimeError {
-	var own *models.RuntimeError
-	if errors.As(err.Cause, &own) && own != nil {
+	if stopped := stoppedBy(ctx, "TurnPreparer", err); stopped != nil {
+		return stopped
+	}
+	if own, ok := errors.AsType[*models.RuntimeError](err.Cause); ok {
 		return own
 	}
 	// A preparer that failed while the Run was being stopped reports
@@ -128,8 +130,12 @@ func (s extensionSet) advisory(extension any, failure *models.RuntimeError) bool
 // guard runs one Extension stage, converting a panic into an ordinary error so
 // a misbehaving Extension cannot take down the Session goroutine.
 // [LIVENESS] a panicking Extension would end the Session goroutine; its text stays on the Cause, not the Message a client reads.
-func guard(stage string, call func() error) *models.RuntimeError {
+func guard(ctx context.Context, stage string, call func() error) *models.RuntimeError {
 	if failure := callHost("extension", call); failure != nil {
+		// A stage that hands on the end of its ctx was stopped with the Run.
+		if stopped := stoppedBy(ctx, stage, failure); stopped != nil {
+			return stopped
+		}
 		// The extension's own text, or what it panicked with, stays on the
 		// Cause: Message reaches HTTP clients, and a foreign error may carry
 		// what they must not read.
@@ -157,7 +163,7 @@ func (s extensionSet) runTransformers(ctx context.Context, snapshot ContextSnaps
 		current := transformer
 		view := snapshot
 		view.Messages = cloneMessages(messages)
-		if err := guard("ContextTransformer", func() error {
+		if err := guard(ctx, "ContextTransformer", func() error {
 			result, failure := current.Transform(ctx, view)
 			produced = result
 			return failure
@@ -179,7 +185,7 @@ func (s extensionSet) runConverters(ctx context.Context, messages []models.Messa
 		var produced []models.Message
 		current := converter
 		input := cloneMessages(messages)
-		if err := guard("MessageConverter", func() error {
+		if err := guard(ctx, "MessageConverter", func() error {
 			result, failure := current.Convert(ctx, input)
 			produced = result
 			return failure
@@ -202,7 +208,7 @@ func (s extensionSet) beforeTool(ctx context.Context, use models.ToolUse) (PreTo
 		current := component
 		view := use
 		view.Arguments = slices.Clone(use.Arguments)
-		if err := guard("PreToolUse", func() error {
+		if err := guard(ctx, "PreToolUse", func() error {
 			result, failure := current.Before(ctx, view)
 			decision = result
 			return failure
@@ -242,7 +248,7 @@ func (s extensionSet) afterTool(ctx context.Context, result models.ToolResult) (
 		var produced models.ToolResult
 
 		input := result.Clone()
-		if err := guard("PostToolUse", func() error {
+		if err := guard(ctx, "PostToolUse", func() error {
 			out, failure := current.After(ctx, input)
 			produced = out
 			return failure
@@ -262,7 +268,7 @@ func (s extensionSet) stopTurn(ctx context.Context, snapshot TurnSnapshot) (Stop
 	for _, stopper := range s.stoppers {
 		var decision StopDecision
 		current := stopper
-		if err := guard("TurnStopper", func() error {
+		if err := guard(ctx, "TurnStopper", func() error {
 			result, failure := current.Stop(ctx, snapshot)
 			decision = result
 			return failure

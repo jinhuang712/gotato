@@ -171,7 +171,7 @@ func TestSafeErrorKeepsOnlyPublicText(t *testing.T) {
 // the Cause.
 func TestGuardDoesNotCarryRawErrorText(t *testing.T) {
 	t.Parallel()
-	failure := guard("stage", func() error { return errors.New("password=hunter2") })
+	failure := guard(context.Background(), "stage", func() error { return errors.New("password=hunter2") })
 	if failure == nil || strings.Contains(failure.Error(), "hunter2") || failure.Cause == nil {
 		t.Fatalf("failure = %v", failure)
 	}

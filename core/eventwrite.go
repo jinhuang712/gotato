@@ -122,6 +122,9 @@ func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *mo
 	events, previousTurn := a.openSpan(events)
 	written, err := a.writeJournal(ctx, events)
 	a.closeSpan(events, previousTurn, err)
+	if stopped := stoppedBy(ctx, "Journal", err); stopped != nil {
+		return nil, stopped
+	}
 	if err != nil {
 		return nil, journalError(err)
 	}

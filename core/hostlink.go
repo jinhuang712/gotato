@@ -48,6 +48,7 @@ func init() {
 		}
 		return written, nil
 	}
+	hostlink.StatusOf = statusOf
 	hostlink.Published = func(s *Session) uint64 { return s.published() }
 
 	hostlink.FeedLast = func(f *Feed) uint64 { return f.lastNumber() }

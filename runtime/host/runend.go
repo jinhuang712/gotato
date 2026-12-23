@@ -150,7 +150,7 @@ func (st *runState) respond(spec profile.AgentProfile, auto *compaction.AutoComp
 			out.Result.Error = foreignError(models.CodeInternalInvariant, "host: the Run failed", runErr)
 		}
 		if out.Result.Status == "" {
-			out.Result.Status = runStatusForError(runErr)
+			out.Result.Status = statusOf(out.Result.Error.Code)
 		}
 	}
 	st.out = out
@@ -194,21 +194,7 @@ func canceledRunResult(sessionID, agent string, err error) RunResponse {
 	return RunResponse{
 		SessionID: sessionID,
 		Agent:     agent,
-		Result:    core.RunResult{Status: runStatusForError(err), Error: foreignError(code, message, err)},
-	}
-}
-
-// runStatusForError classifies a terminal error when the Session itself did not
-// report a status: a caller-canceled context is a canceled Run, not a
-// failure, and the Session's Run record says the same.
-func runStatusForError(err error) core.RunStatus {
-	switch {
-	case errors.Is(err, context.Canceled), models.IsCode(err, models.CodeCanceled):
-		return core.RunStatusCanceled
-	case errors.Is(err, context.DeadlineExceeded), models.IsCode(err, models.CodeDeadlineExceeded):
-		return core.RunStatusDeadlineExceeded
-	default:
-		return core.RunStatusFailed
+		Result:    core.RunResult{Status: statusOf(code), Error: foreignError(code, message, err)},
 	}
 }
 
