@@ -37,7 +37,7 @@ func (a *App) toolTarget(v *streamView, id string, t *timeline.ToolCall, soft s.
 	}
 	ui.ButtonBase().Key("tool-path-"+id).Label(path).FocusRing(false).
 		Style(s.Shrink(1), s.MinWidth(0), s.Justify(s.Start), s.Cursor(s.CursorPointer)).
-		OnClick(func() { a.openToolFile(cv, t) }).
+		OnClick(func() { a.opener.openFile(a.toolFile(cv, t)) }).
 		Children(func() { target().Style(s.Hover(s.Underline(true))) })
 }
 
@@ -60,10 +60,4 @@ func (a *App) toolFile(cv *conversation, t *timeline.ToolCall) string {
 		return ""
 	}
 	return filepath.Join(info.Workspace, t.Summary)
-}
-
-// openToolFile opens the file a tool call names: a picture, and any other file
-// in the Finder.
-func (a *App) openToolFile(cv *conversation, t *timeline.ToolCall) {
-	a.opener.openFile(a.toolFile(cv, t))
 }

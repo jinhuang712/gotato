@@ -95,15 +95,15 @@ func TestAReaderStopsAndTriesAgain(t *testing.T) {
 	r := newLogRig()
 	r.daemon.logs.set("t", "all\n", true)
 	r.daemon.logs.fail("t", errors.New("no connection"))
-	if now := r.pull(logPeek, false); now.read || now.problem != "Could not read the output. Trying again." {
+	if now := r.pull(logPeek, false); now.read || now.problem.words() != "Could not read the output. Trying again." {
 		t.Errorf("after a failed read: %+v", now)
 	}
 	r.daemon.logs.fail("t", &client.Error{Code: contract.CodeOutputGone})
-	if now := r.pull(logPeek, false); now.problem != "The output was removed" {
+	if now := r.pull(logPeek, false); now.problem.words() != "The output was removed" {
 		t.Errorf("after the output was removed: %+v", now)
 	}
 	r.daemon.logs.fail("t", nil)
-	if now := r.pull(logPeek, false); now.problem != "" || now.latest != "all" {
+	if now := r.pull(logPeek, false); now.problem != readWell || now.latest != "all" {
 		t.Errorf("after a read that went well: %+v", now)
 	}
 	reads := r.daemon.logs.reads("t")

@@ -151,7 +151,7 @@ func (v *tasksView) panel(task *ui.Memo[contract.TaskInfo]) {
 			ui.Spacer()
 			v.latestButton("latest-full", list)
 			ui.Row().Style(s.Gap(gapTight), s.Padding(0, padControl, 0, 0)).Children(func() {
-				ui.Show(func() bool { return !list.strays() || log.Get().problem != "" }, func() {
+				ui.Show(func() bool { return !list.strays() || log.Get().problem != readWell }, func() {
 					ui.DynamicOn(task.Get, func(t contract.TaskInfo) { v.followNote(t, key) })
 				})
 			})
@@ -163,7 +163,7 @@ func (v *tasksView) panel(task *ui.Memo[contract.TaskInfo]) {
 // followNote says that the full log is followed, or how it ended.
 func (v *tasksView) followNote(t contract.TaskInfo, key logKey) {
 	log := v.log(key)
-	ui.DynamicOn(func() bool { return t.Running && log.Get().problem == "" }, func(following bool) {
+	ui.DynamicOn(func() bool { return t.Running && log.Get().problem == readWell }, func(following bool) {
 		if !following {
 			v.outputNote(t, key)
 			return

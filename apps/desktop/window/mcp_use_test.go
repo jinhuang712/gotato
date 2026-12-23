@@ -140,14 +140,14 @@ func TestAServersRowSaysHowItStands(t *testing.T) {
 		server contract.SessionMCPServer
 		want   mcpLine
 	}{
-		{servers[0], mcpLine{name: "github", under: "Connected · 7 of 8 tools", color: uses.servers["github"].color, on: true,
-			context: [2]string{"73%", "12.8k tokens"}, calls: [2]string{"14 calls", "1.2 s avg"}, process: [2]string{"84 MB", "2% CPU"}}},
-		{servers[1], mcpLine{name: "figma", under: "Connected · 3 of 3 tools", color: uses.servers["figma"].color, on: true,
-			context: [2]string{"27%", "4.8k tokens"}, calls: [2]string{"3 calls", "3.8 s avg"}, process: [2]string{"Remote"}}},
-		{servers[2], mcpLine{name: "tracker", under: "Connection failed", why: "The server answered 401", tone: mcpToneFailed, color: uses.servers["tracker"].color, on: true}},
-		{servers[3], mcpLine{name: "browser", under: "Off · 3 tools", tone: mcpToneOff}},
-		{disabled, mcpLine{name: "old", under: "Off in Settings · 1 tool", tone: mcpToneOff, fixed: true}},
-		{idle, mcpLine{name: "new", under: "Idle", on: true, context: [2]string{"0%", "0 tokens"}, calls: [2]string{"Not called"}, process: [2]string{"Not running"}}},
+		{servers[0], mcpLine{key: "github", name: "github", under: "Connected · 7 of 8 tools", color: uses.servers["github"].color, on: true,
+			counted: true, context: [2]string{"73%", "12.8k tokens"}, calls: [2]string{"14 calls", "1.2 s avg"}, process: [2]string{"84 MB", "2% CPU"}}},
+		{servers[1], mcpLine{key: "figma", name: "figma", under: "Connected · 3 of 3 tools", color: uses.servers["figma"].color, on: true,
+			counted: true, context: [2]string{"27%", "4.8k tokens"}, calls: [2]string{"3 calls", "3.8 s avg"}, process: [2]string{"Remote"}}},
+		{servers[2], mcpLine{key: "tracker", name: "tracker", under: "Connection failed", tip: "The server answered 401", tone: mcpToneFailed, color: uses.servers["tracker"].color, on: true}},
+		{servers[3], mcpLine{key: "browser", name: "browser", under: "Off · 3 tools", tone: mcpToneOff}},
+		{disabled, mcpLine{key: "old", name: "old", under: "Off in Settings · 1 tool", tone: mcpToneOff, fixed: true}},
+		{idle, mcpLine{key: "new", name: "new", under: "Idle", on: true, counted: true, context: [2]string{"0%", "0 tokens"}, calls: [2]string{"Not called"}, process: [2]string{"Not running"}}},
 	} {
 		if got := serverLine(c.server, uses); got != c.want {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.server.Name, got, c.want)

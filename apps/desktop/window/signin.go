@@ -33,9 +33,9 @@ const signInStarting = "starting"
 // signInView is the sign-in with ChatGPT as the Models page shows it.
 type signInView struct {
 	// state is signInStarting or one of the contract's states, and "" when
-	// there is no sign-in to show. failed says why one failed.
+	// there is no sign-in to show. failed is why one failed.
 	state  *ui.Signal[string]
-	failed *ui.Signal[string]
+	failed *ui.Signal[signInFailure]
 	// asked counts the answers that said the sign-in still waits: each one
 	// sets the next question.
 	asked *ui.Signal[int]
@@ -45,10 +45,30 @@ type signInView struct {
 	attempt *daemon
 }
 
+// signInFailure is why a sign-in failed.
+type signInFailure struct {
+	// noBrowser says the person's browser could not be opened.
+	noBrowser bool
+	// reason is the Daemon's own, and "" when it gave none.
+	reason string
+}
+
+// words says the failure with "sign-in" in it once: a reason that names the
+// sign-in already stands alone, with a capital.
+func (f signInFailure) words() string {
+	if f.noBrowser {
+		return "Your browser could not be opened."
+	}
+	if heart := heartOf(f.reason); strings.Contains(heart, "sign-in") {
+		return sentence(capitalized(heart))
+	}
+	return withReason(signInFailed, f.reason)
+}
+
 // newSignInView returns a signInView with no sign-in.
 func newSignInView() signInView {
 	return signInView{
-		state: ui.NewSignal(""), failed: ui.NewSignal(""), asked: ui.NewSignal(0),
+		state: ui.NewSignal(""), failed: ui.NewSignal(signInFailure{}), asked: ui.NewSignal(0),
 	}
 }
 
@@ -103,7 +123,7 @@ func (m *modelsView) startSignIn() {
 		return daemon.SignIn(ctx, contract.ProviderChatGPT)
 	}, func(started contract.SignIn, err error) {
 		if err != nil {
-			m.signInFailed(signInProblem(daemonReason(err)))
+			m.signInFailed(signInFailure{reason: daemonReason(err)})
 			return
 		}
 		v.state.Set(contract.SignInPending)
@@ -116,24 +136,15 @@ func (m *modelsView) openSignIn(window *ui.Context, url string) {
 	attempt := m.signIn.attempt
 	window.OpenURLThen(url, func(err error) {
 		if err != nil && attempt.ctx.Err() == nil {
-			m.signInFailed("Your browser could not be opened.")
+			m.signInFailed(signInFailure{noBrowser: true})
 		}
 	})
 }
 
 // signInFailed shows a sign-in that failed, with why.
-func (m *modelsView) signInFailed(why string) {
+func (m *modelsView) signInFailed(why signInFailure) {
 	m.signIn.failed.Set(why)
 	m.signIn.state.Set(contract.SignInFailed)
-}
-
-// signInProblem words a failed sign-in with "sign-in" in it once: a reason that
-// names the sign-in already stands alone, with a capital.
-func signInProblem(reason string) string {
-	if heart := heartOf(reason); strings.Contains(heart, "sign-in") {
-		return sentence(capitalized(heart))
-	}
-	return withReason(signInFailed, reason)
 }
 
 // followSignIn asks the Daemon how a sign-in stands, signInPoll after it
@@ -164,7 +175,7 @@ func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
 	_, refused := errors.AsType[*client.Error](err)
 	switch {
 	case refused:
-		m.signInFailed(signInProblem(daemonReason(err)))
+		m.signInFailed(signInFailure{reason: daemonReason(err)})
 	case err != nil || now.State == contract.SignInPending:
 		// A Daemon that does not answer is asked again, as one that waits is.
 		v.asked.Set(v.asked.Peek() + 1)
@@ -172,7 +183,7 @@ func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
 		v.state.Set(contract.SignInConnected)
 		m.planConnected()
 	default:
-		m.signInFailed(signInProblem(now.Message))
+		m.signInFailed(signInFailure{reason: now.Message})
 	}
 }
 

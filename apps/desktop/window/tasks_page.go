@@ -130,10 +130,10 @@ func (v *tasksView) message(id string) func() string {
 	log := v.log(logKey{id: id})
 	return func() string {
 		now := log.Get()
-		if now.latest == "" && now.problem == "" && now.read {
+		if now.latest == "" && now.problem == readWell && now.read {
 			return v.noneYet(id)
 		}
-		return cmp.Or(now.problem, now.latest)
+		return cmp.Or(now.problem.words(), now.latest)
 	}
 }
 
@@ -194,10 +194,10 @@ func (v *tasksView) outputNote(t contract.TaskInfo, key logKey) {
 	say := func(text string, ink s.Color) {
 		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true))
 	}
-	ui.DynamicOn(func() string { return log.Get().problem }, func(problem string) {
+	ui.DynamicOn(func() readProblem { return log.Get().problem }, func(problem readProblem) {
 		switch {
-		case problem != "":
-			say(problem, v.look.text2)
+		case problem != readWell:
+			say(problem.words(), v.look.text2)
 		case t.Running:
 			v.mark(liveIcon, v.look.ok, iconSize-1)
 			say("Live", v.look.ok)

@@ -346,7 +346,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 	shot("start", false, func(*App) {})
 	shot("composer", false, func(a *App) { a.panes.settingsShown.Set(false) })
 	shot("waiting", false, func(a *App) { v(a).state.Set(contract.SignInPending) })
-	shot("failed", false, func(a *App) { a.models.signInFailed(signInProblem(declined)) })
+	shot("failed", false, func(a *App) { a.models.signInFailed(signInFailure{reason: declined}) })
 	shot("signed-in", true, func(a *App) { v(a).state.Set(contract.SignInConnected) })
 	shot("plan", true, func(a *App) { a.panes.settingsShown.Set(false) })
 }
@@ -359,8 +359,8 @@ func TestAFailedSignInSaysSignInOnce(t *testing.T) {
 		"access_denied": "The sign-in failed: access_denied.",
 		"":              "The sign-in failed.",
 	} {
-		if got := signInProblem(in); got != want {
-			t.Errorf("signInProblem(%q) = %q, want %q", in, got, want)
+		if got := (signInFailure{reason: in}).words(); got != want {
+			t.Errorf("the reason %q reads %q, want %q", in, got, want)
 		}
 	}
 }

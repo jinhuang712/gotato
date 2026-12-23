@@ -9,9 +9,12 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// toolVerbs are the words for what each tool did and, while it runs, does.
-// A tool with no entry is named by its ID.
-var toolVerbs = map[string][2]string{
+// verb is the words for what a tool did and, while it runs, does.
+type verb struct{ did, does string }
+
+// toolVerbs are the verbs of the tools. A tool with no entry is named by its
+// ID.
+var toolVerbs = map[string]verb{
 	contract.ToolRead:      {"Read", "Reading"},
 	contract.ToolWrite:     {"Wrote", "Writing"},
 	contract.ToolEdit:      {"Edited", "Editing"},
@@ -26,19 +29,19 @@ var toolVerbs = map[string][2]string{
 // toolVerb is the word a tool call's line starts with: for a tool with no
 // verb of its own, its name in words.
 func toolVerb(t *timeline.ToolCall) string {
-	verbs, ok := toolVerbs[t.ToolID]
+	words, ok := toolVerbs[t.ToolID]
 	if !ok {
 		return toolName(t.ToolID)
 	}
 	if t.State == timeline.ToolPending || t.State == timeline.ToolRunning {
-		return verbs[1]
+		return words.does
 	}
-	return verbs[0]
+	return words.did
 }
 
 // toolMeta is the short fact at the end of a line: how a call that did not
 // complete ended, the lines a change added and removed, a command's exit
-// code, or how long a slow call took. A call that went well and fast says
+// code, how many files it changed, or how long a slow call took. A call that went well and fast says
 // nothing, and so does one still to end, whose line counts its seconds
 // itself.
 func toolMeta(t *timeline.ToolCall) string {
@@ -60,7 +63,8 @@ func toolMeta(t *timeline.ToolCall) string {
 	return seconds(t.Elapsed)
 }
 
-// changedCount is how many files a command's result says it changed.
+// changedCount is how many files a command's result says it changed, and none
+// for a result that says nothing the window can read.
 func changedCount(meta map[string]string) int {
 	var files []contract.ChangedFile
 	_ = json.Unmarshal([]byte(meta[contract.MetaChanged]), &files)

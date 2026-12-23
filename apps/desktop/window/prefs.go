@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -85,6 +86,19 @@ const (
 	bodyLarge = 17
 )
 
+// detailLevel is how much of each tool call a conversation shows: at the
+// brief level its tool call recap alone, at the default one the recap and
+// the target, at the verbose one the recap with the call unfolded as a code
+// editor shows a file. It is the index of its value in details.
+type detailLevel int
+
+// The detail levels.
+const (
+	detailBrief detailLevel = iota
+	detailDefault
+	detailVerbose
+)
+
 // defaultPrefs are the Prefs of a person who chose nothing.
 func defaultPrefs() Prefs {
 	return Prefs{Theme: themes[0], TextSize: textSizes[1], Detail: details[detailDefault], Zoom: 1, WrapCode: true, SuggestSize: true}
@@ -131,4 +145,12 @@ func (ps *preferences) bodySize() float32 {
 		return bodyLarge
 	}
 	return sizeBody
+}
+
+// detail is the detail level the person chose on the Appearance page.
+func (a *App) detail() detailLevel {
+	if i := slices.Index(details, a.prefs.Get().Detail); i >= 0 {
+		return detailLevel(i)
+	}
+	return detailDefault
 }

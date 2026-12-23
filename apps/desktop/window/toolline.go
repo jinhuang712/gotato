@@ -1,7 +1,6 @@
 package window
 
 import (
-	"slices"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -40,8 +39,9 @@ func (a *App) toolLine(v *streamView, it *timeline.Item) {
 	}, func() { a.toolBody(cv, it) })
 }
 
-// toolWords builds a tool call's line, the item id: the icon of the tool, the
-// target in the code font, and the fact at the end when there is one. A tool
+// toolWords builds a tool call's line, the item id: the icon of the tool, its
+// recap when the model gave one, the target in the code font, and the fact at
+// the end when there is one. A tool
 // with no icon of its own shows a plug and its name. They follow the call as
 // it runs and ends, and the name and the target mark the matches of the find
 // field. Nothing of the line pulses, since only the live line of the Run does.
@@ -91,27 +91,6 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 			ui.Text(fact).Hidden(func() bool { return fact() == "" }).Style(meta)
 		})
 	})
-}
-
-// detailLevel is how much of each tool call a conversation shows: at the
-// brief level its tool call recap alone, at the default one the recap and
-// the target, at the verbose one the recap with the call unfolded as a code
-// editor shows a file. It is the index of its value in details.
-type detailLevel int
-
-// The detail levels.
-const (
-	detailBrief detailLevel = iota
-	detailDefault
-	detailVerbose
-)
-
-// detail is the detail level the person chose on the Appearance page.
-func (a *App) detail() detailLevel {
-	if i := slices.Index(details, a.prefs.Get().Detail); i >= 0 {
-		return detailLevel(i)
-	}
-	return detailDefault
 }
 
 // toolMark builds the icon a tool's line starts with, in the verb's color. The

@@ -38,10 +38,14 @@ const (
 // mcpLine is one row of the page as it shows. It is comparable, so that a row
 // is built again only when something in it changed.
 type mcpLine struct {
-	name, under, why string
-	tone             mcpTone
-	color            int
-	// Each column shows two lines, or one in a quiet ink.
+	// key names the row in its list, and tip is what the pointer is told.
+	key, name, under, tip string
+
+	tone  mcpTone
+	color int
+	// counted says the columns of the context and the calls are filled. Each
+	// column shows two lines, or one in a quiet ink.
+	counted                 bool
 	context, calls, process [2]string
 	// on is the switch, and fixed says this page cannot turn it.
 	on, fixed bool
@@ -50,7 +54,7 @@ type mcpLine struct {
 // serverLine is a server's row.
 func serverLine(server contract.SessionMCPServer, uses mcpUses) mcpLine {
 	use := uses.servers[server.Name]
-	line := mcpLine{name: server.Name, color: use.color, on: !server.Off && !server.Disabled, fixed: server.Disabled}
+	line := mcpLine{key: server.Name, name: server.Name, color: use.color, on: !server.Off && !server.Disabled, fixed: server.Disabled}
 	line.standing(server)
 	if line.tone == mcpToneOn || use.tokens > 0 || use.calls > 0 {
 		line.fill(use, uses)
@@ -66,7 +70,7 @@ func (l *mcpLine) standing(server contract.SessionMCPServer) {
 	tools := plural(len(server.Tools), "tool")
 	switch {
 	case server.State == contract.MCPStateFailed && l.on:
-		l.tone, l.under, l.why = mcpToneFailed, "Connection failed", mcpFailure(server.MCPServerInfo)
+		l.tone, l.under, l.tip = mcpToneFailed, "Connection failed", mcpFailure(server.MCPServerInfo)
 		return
 	case server.Disabled:
 		l.tone, l.under = mcpToneOff, "Off in Settings"
@@ -86,6 +90,7 @@ func (l *mcpLine) standing(server contract.SessionMCPServer) {
 }
 
 func (l *mcpLine) fill(use mcpUse, uses mcpUses) {
+	l.counted = true
 	l.context = [2]string{uses.share(use), tokensText(use.tokens)}
 	l.calls = [2]string{"Not called"}
 	if use.calls > 0 {
@@ -116,7 +121,7 @@ func serverLines(list []contract.SessionMCPServer, uses mcpUses) []mcpLine {
 		if known[name] {
 			continue
 		}
-		line := mcpLine{name: name, under: "Not in Settings", tone: mcpToneOff, color: uses.servers[name].color, fixed: true}
+		line := mcpLine{key: name, name: name, under: "Not in Settings", tone: mcpToneOff, color: uses.servers[name].color, fixed: true}
 		line.fill(uses.servers[name], uses)
 		lines = append(lines, line)
 	}
@@ -150,7 +155,7 @@ func toolLines(list []contract.SessionMCPServer, uses mcpUses) []mcpLine {
 	})
 	lines := make([]mcpLine, len(rows))
 	for i, r := range rows {
-		lines[i] = mcpLine{name: r.use.tool, under: said[r.id], why: r.id, color: r.use.color}
+		lines[i] = mcpLine{key: r.id, name: r.use.tool, under: said[r.id], tip: r.id, color: r.use.color}
 		lines[i].fill(r.use, uses)
 	}
 	return lines
@@ -158,19 +163,19 @@ func toolLines(list []contract.SessionMCPServer, uses mcpUses) []mcpLine {
 
 // rows builds a list, each row under a key that outlives a change of its
 // numbers or its place.
-func (v *mcpSession) rows(read func() []mcpLine, key func(mcpLine) string) {
+func (v *mcpSession) rows(read func() []mcpLine) {
 	lines := ui.NewMemoFunc(read, slices.Equal)
 	keys := func() []string {
 		var out []string
 		for _, line := range lines.Get() {
-			out = append(out, key(line))
+			out = append(out, line.key)
 		}
 		return out
 	}
 	ui.For(keys, func(k string) string { return k }, func(k string) {
 		line := ui.NewMemo(func() mcpLine {
 			for _, l := range lines.Get() {
-				if key(l) == k {
+				if l.key == k {
 					return l
 				}
 			}
@@ -200,14 +205,14 @@ func (v *mcpSession) facts(l mcpLine) {
 		under, dot = v.look.bad, v.look.bad
 	case mcpToneOff:
 		ink = v.look.muted
-		if l.context[0] == "" {
+		if !l.counted {
 			dot = v.look.fill2
 		}
 	}
 	ui.Row().Style(s.Width(mcpUseLead), s.Height(mcpUseRow), s.Padding(mcpUseLift, 0, 0, 0), s.Align(s.Start), s.NoShrink(true)).Children(func() {
 		ui.Box().Style(s.Width(mcpUseDot), s.Height(mcpUseDot), s.Radius(mcpUseDot/2), s.Background(dot))
 	})
-	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Tooltip(l.why).Children(func() {
+	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Tooltip(l.tip).Children(func() {
 		ui.Text(l.name).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true)).TruncateMiddle()
 		if l.under != "" {
 			ui.Text(l.under).Style(s.FontSize(sizeCaption), s.TextColor(under), s.SingleLine(true))

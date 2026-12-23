@@ -161,7 +161,7 @@ func (m *modelsView) noteOf(p contract.ProviderInfo) (string, bool) {
 		case signInStarting, contract.SignInPending:
 			return lineWaiting, false
 		case contract.SignInFailed:
-			return m.signIn.failed.Get(), true
+			return m.signIn.failed.Get().words(), true
 		}
 	}
 	switch {

@@ -50,10 +50,10 @@ func (v *mcpSession) page() {
 		v.tabs()
 		ui.DynamicOn(v.tab.Get, func(tab int) {
 			if tab == mcpTabTools {
-				v.rows(func() []mcpLine { return toolLines(v.list.Get(), v.uses.Get()) }, func(l mcpLine) string { return l.why })
+				v.rows(func() []mcpLine { return toolLines(v.list.Get(), v.uses.Get()) })
 				return
 			}
-			v.rows(func() []mcpLine { return serverLines(v.list.Get(), v.uses.Get()) }, func(l mcpLine) string { return l.name })
+			v.rows(func() []mcpLine { return serverLines(v.list.Get(), v.uses.Get()) })
 			ui.Row().Style(s.Margin(gapLoose, 0, 0, -gapLoose), s.NoShrink(true)).Children(func() {
 				v.textButton("mcp-manage", "Manage in Settings", iconSettings, nil).OnClick(v.manage)
 			})

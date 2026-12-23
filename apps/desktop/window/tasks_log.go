@@ -50,9 +50,35 @@ type logShown struct {
 	latest  string
 	columns int
 	// read says a read succeeded, cut that earlier output is left out, and
-	// problem what the last read could not do.
+	// problem what the last read met.
 	read, cut bool
-	problem   string
+	problem   readProblem
+}
+
+// readProblem is why an output could not be read.
+type readProblem int
+
+const (
+	readWell readProblem = iota
+	// readGone is an output that was removed, readElsewhere one the Daemon
+	// cannot reach, and readFailed any other failure, after which it is read
+	// again.
+	readGone
+	readElsewhere
+	readFailed
+)
+
+// words says the problem, and nothing after a read that went well.
+func (p readProblem) words() string {
+	switch p {
+	case readGone:
+		return "The output was removed"
+	case readElsewhere:
+		return "The output is not available here"
+	case readFailed:
+		return "Could not read the output. Trying again."
+	}
+	return ""
 }
 
 // taskLog is an output as it was read so far.
@@ -67,7 +93,7 @@ type taskLog struct {
 	due     time.Time
 	read    bool
 	done    bool
-	problem string
+	problem readProblem
 }
 
 // restart has the next read begin at the end of the output again.
@@ -203,7 +229,7 @@ func (r *taskReader) pull(ctx context.Context, w logWant) {
 func (r *taskReader) catchUp(ctx context.Context, id string, l *taskLog) {
 	for range logPasses {
 		out, err := r.read(ctx, id, l.at, 0)
-		l.problem = outputProblem(err)
+		l.problem = readProblemOf(err)
 		if err != nil {
 			l.due = time.Now().Add(failedEvery)
 			return
@@ -215,16 +241,16 @@ func (r *taskReader) catchUp(ctx context.Context, id string, l *taskLog) {
 	}
 }
 
-// outputProblem says why an output could not be read, or "" for no error.
-func outputProblem(err error) string {
+// readProblemOf is the problem that a read met.
+func readProblemOf(err error) readProblem {
 	switch {
 	case err == nil:
-		return ""
+		return readWell
 	case client.IsCode(err, contract.CodeOutputGone):
-		return "The output was removed"
+		return readGone
 	case client.IsCode(err, contract.CodeOutputUnavailable):
-		return "The output is not available here"
+		return readElsewhere
 	default:
-		return "Could not read the output. Trying again."
+		return readFailed
 	}
 }
