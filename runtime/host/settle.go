@@ -151,10 +151,9 @@ func (r *Runner) settleOnce(ctx context.Context, sessionID string) (*store.Write
 		withOnlyRunning(),
 		store.WithIdle(),
 	}
-	mark := r.streamMark()
 	writer, err := store.OpenWriter(ctx, r.store.Records, sessionID, name, options...)
 	if err == nil && writer != nil {
-		r.cutStreams(ctx, sessionID, writer.Record().RecordEpoch(), writer.Record().Head(), mark)
+		r.endOutdated(ctx, sessionID, writer.Record().RecordEpoch())
 	}
 	return writer, early, err
 }

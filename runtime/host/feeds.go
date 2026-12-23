@@ -156,27 +156,3 @@ func ForAgents(agents ...string) core.SubscribeOption {
 		return label != "" && keep[label]
 	})
 }
-
-// feedSubscription gives a Session's Feed back when its Subscription ends.
-type feedSubscription struct {
-	core.Subscription
-
-	once    sync.Once
-	release func()
-}
-
-func (s *feedSubscription) Next(ctx context.Context) (core.Event, error) {
-	event, err := s.Subscription.Next(ctx)
-	if err != nil && ctx.Err() == nil {
-		s.done()
-	}
-	return event, err
-}
-
-func (s *feedSubscription) Close() error {
-	err := s.Subscription.Close()
-	s.done()
-	return err
-}
-
-func (s *feedSubscription) done() { s.once.Do(s.release) }

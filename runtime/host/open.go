@@ -72,7 +72,6 @@ func (r *Runner) create(ctx context.Context, s *record.Record, agent string, opt
 		return nil, err
 	}
 	name := r.id()
-	mark := r.streamMark()
 	publish := r.publisher(keyOf(s), agent)
 	options = append([]store.WriterOption{withGuard(func() error { return r.guardFor(name) }), withPublisher(publish)}, options...)
 	writer, err := store.CreateWriter(ctx, r.store.Records, s, name, options...)
@@ -80,7 +79,7 @@ func (r *Runner) create(ctx context.Context, s *record.Record, agent string, opt
 		return nil, ErrSessionExists
 	}
 	if err == nil {
-		r.cutStreams(ctx, s.ID(), s.RecordEpoch(), s.Head(), mark)
+		r.endOutdated(ctx, s.ID(), s.RecordEpoch())
 	}
 	return writer, storeFailureOf(ctx, notRunIfLapsed(err))
 }
@@ -141,12 +140,11 @@ func (r *Runner) openOnce(ctx context.Context, sessionID string, wait openWait) 
 	if wait.waited {
 		options = append(options, withWaited())
 	}
-	mark := r.streamMark()
 	writer, err := store.OpenWriter(ctx, r.store.Records, sessionID, name, options...)
 	// A conflict here means another Instance claimed or wrote first:
 	// look again, as for a busy holder.
 	if err == nil {
-		r.cutStreams(ctx, sessionID, writer.Record().RecordEpoch(), writer.Record().Head(), mark)
+		r.endOutdated(ctx, sessionID, writer.Record().RecordEpoch())
 		return writer, early, nil
 	}
 	return nil, nil, err

@@ -39,14 +39,7 @@ func (r *Runner) epochVerifier(sessionID, epoch string) func(ctx context.Context
 		if err != nil || first == epoch {
 			return err
 		}
-		now, err := r.store.Records.Load(ctx, sessionID)
-		if err != nil {
-			return err
-		}
-		if now.Header.Epoch != epoch {
-			return cannotResume("the Record was created again", now.Header.Epoch, now.Seq)
-		}
-		return nil
+		return r.sameEpoch(ctx, sessionID, epoch)
 	}
 }
 
@@ -64,37 +57,17 @@ func (r *Runner) firstEpoch(ctx context.Context, sessionID string) (string, erro
 	return "", err
 }
 
-// startOpenedStream starts the stream, and closes sub and returns the error
-// when the Record's epoch changed while the stream opened.
-func (r *Runner) startOpenedStream(ctx context.Context, stream *SessionStream, sub *feedSubscription, loaded record.Loaded) error {
-	epoch := loaded.Header.Epoch
-	for {
-		recheck, older, over := r.startStream(stream)
-		if !recheck {
-			for _, old := range older {
-				old.failWith(cannotResume("the Record was created again", epoch, loaded.Seq))
-			}
-			if over {
-				stream.endWith(NewReconnect("draining"))
-			}
-			return nil
-		}
-		if err := r.recheckEpoch(ctx, stream.sessionID, epoch); err != nil {
-			_ = sub.Close()
-			return err
-		}
-	}
-}
-
-// recheckEpoch reads the epoch of the Record again, and returns ErrCannotResume
-// when it is not epoch.
-func (r *Runner) recheckEpoch(ctx context.Context, sessionID, epoch string) error {
-	// While this stream read the Record, this Instance saw the Record
-	// with another epoch, or deleted it: read the epoch again, to know
-	// which of the two is older.
+// sameEpoch reads the Record again, and returns ErrCannotResume when its epoch
+// is not epoch.
+func (r *Runner) sameEpoch(ctx context.Context, sessionID, epoch string) error {
 	now, err := r.store.Records.Load(ctx, sessionID)
 	if err == nil && now.Header.Epoch != epoch {
-		err = cannotResume("the Record was created again", now.Header.Epoch, now.Seq)
+		return recordReplaced(now)
 	}
 	return err
+}
+
+// recordReplaced ends a stream whose Record was created again as now.
+func recordReplaced(now record.Loaded) error {
+	return cannotResume("the Record was created again", now.Header.Epoch, now.Seq)
 }

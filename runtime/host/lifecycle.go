@@ -150,7 +150,7 @@ func (r *Runner) DeleteSession(ctx context.Context, sessionID string) error {
 			r.unloaded(sessionID, warm.Agent, core.UnloadWhyDeleted)
 		}
 		r.notice(SessionDeleted{Header: core.NewHeader(models.SessionID(sessionID), "", 0)}, "")
-		r.endSessionStreams(sessionID, record.ErrNotFound)
+		r.endOutdated(ctx, sessionID, "")
 		return nil
 	})
 }
