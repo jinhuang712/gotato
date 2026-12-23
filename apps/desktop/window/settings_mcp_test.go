@@ -267,7 +267,7 @@ func TestSnapshotMCPServers(t *testing.T) {
 	snap(t, "settings-mcp-narrow", 640, 480, small.View)
 	small.mcp.usage.Set(true)
 	snap(t, "settings-mcp-narrow-usage", 640, 480, small.View)
-	for i, name := range []string{"servers", "tools"} {
+	for i, name := range []string{"by-server", "by-tool"} {
 		a := page()
 		a.mcp.usage.Set(true)
 		a.mcp.by.Set(i)
