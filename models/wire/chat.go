@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -23,6 +24,9 @@ type ChatCompletions struct {
 func (w ChatCompletions) Validate() error {
 	return checkCacheKeyField(w.CacheKeyField, reflect.TypeFor[chatRequest](), chatReservedFields)
 }
+
+// ChatCompletions implements this Extension.
+var _ API = ChatCompletions{}
 
 // chatReservedFields are the top-level fields the request carries besides the
 // ones its encoder struct declares: fields the API takes that a cache key must
@@ -52,11 +56,7 @@ func encodeChatRequest(model models.ModelConfig, request models.ModelRequest) ([
 	if err := refuseReasoningConfig("Chat Completions", request.Sampling); err != nil {
 		return nil, toolNames{}, err
 	}
-	names, err := newToolNames(request)
-	if err != nil {
-		return nil, toolNames{}, err
-	}
-	messages, err := chatMessages(model, request, names)
+	request, names, err := prepared(request, model.Facts, isReasoningText)
 	if err != nil {
 		return nil, toolNames{}, err
 	}
@@ -64,10 +64,15 @@ func encodeChatRequest(model models.ModelConfig, request models.ModelRequest) ([
 	if err != nil {
 		return nil, toolNames{}, err
 	}
-	payload := chatRequest{Model: model.Name, Messages: messages, Tools: tools, Stream: true, StreamOptions: &chatStreamOptions{IncludeUsage: true}}
-	payload.Temperature = request.Sampling.Temperature
-	payload.MaxTokens = request.Sampling.MaxTokens
-	body, err := json.Marshal(payload)
+	body, err := json.Marshal(chatRequest{
+		Model:         model.Name,
+		Messages:      chatMessages(request, names),
+		Tools:         tools,
+		Stream:        true,
+		StreamOptions: &chatStreamOptions{IncludeUsage: true},
+		Temperature:   request.Sampling.Temperature,
+		MaxTokens:     request.Sampling.MaxTokens,
+	})
 	if err != nil {
 		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
@@ -75,32 +80,30 @@ func encodeChatRequest(model models.ModelConfig, request models.ModelRequest) ([
 }
 
 // chatMessages converts the system instructions and the history into the
-// request's messages.
-func chatMessages(model models.ModelConfig, request models.ModelRequest, names toolNames) ([]chatMessage, error) {
+// request's messages. A tool message carries text only, and the tool messages
+// of a reply must directly follow it, so the images of a run of Tool Results go
+// in one user message after the whole run.
+func chatMessages(request models.ModelRequest, names toolNames) []chatMessage {
 	messages := make([]chatMessage, 0, len(request.Messages)+1)
 	if request.SystemInstructions != "" {
-		messages = append(messages, chatMessage{Role: "system", Content: request.SystemInstructions})
+		messages = append(messages, chatMessage{Role: chatRoleSystem, Content: request.SystemInstructions})
 	}
-	start := roundStart(request.Messages)
 	var images []models.ContentPart
-	for i, message := range request.Messages {
-		if message.Role != models.RoleToolResult {
-			messages, images = flushChatImages(messages, images)
-		}
-		replay := keepsReasoning(model.Facts.RoundReasoning, i, start)
-		converted, err := convertChatMessage(message, names, replay)
-		if err != nil {
-			return nil, err
-		}
-		// A reply that was only reasoning has nothing left to send.
-		if replay == reasoningDropped && converted.Role == "assistant" && converted.Content == "" && len(converted.ToolCalls) == 0 && models.ReasoningOf(message) != "" {
+	for _, message := range request.Messages {
+		if message.Role == models.RoleToolResult {
+			messages = append(messages, chatToolResult(message))
+			images = append(images, imagesOf(message)...)
 			continue
 		}
-		messages = append(messages, converted)
-		images = append(images, chatToolResultImages(message)...)
+		messages = appendChatImages(messages, images)
+		images = nil
+		if message.Role == models.RoleAssistant {
+			messages = append(messages, chatReply(message, names))
+		} else {
+			messages = append(messages, chatUserMessage(message.Parts))
+		}
 	}
-	messages, _ = flushChatImages(messages, images)
-	return messages, nil
+	return appendChatImages(messages, images)
 }
 
 // chatAttachedImages opens the user message that carries the images of a run
@@ -110,29 +113,13 @@ const chatAttachedImages = "Attached image(s) from tool results:"
 // chatImageNote ends the text of a tool message whose images follow.
 const chatImageNote = "\n[The image(s) of this result follow in the next user message.]"
 
-// chatToolResultImages is the images of a Tool Result Message, and none for
-// any other Message.
-func chatToolResultImages(message models.Message) []models.ContentPart {
-	if message.Role != models.RoleToolResult {
-		return nil
-	}
-	return toolResultImages(message)
-}
-
-// flushChatImages adds one user message that carries images, if there are
-// any, and returns the messages with no images left pending. A tool message
-// carries text only, and the tool messages of a reply must directly follow
-// it, so the images of a run of Tool Results go after the whole run.
-func flushChatImages(messages []chatMessage, images []models.ContentPart) ([]chatMessage, []models.ContentPart) {
+// appendChatImages adds the user message that carries images, if there are any.
+func appendChatImages(messages []chatMessage, images []models.ContentPart) []chatMessage {
 	if len(images) == 0 {
-		return messages, nil
+		return messages
 	}
-	parts := make([]chatContentPart, 0, len(images)+1)
-	parts = append(parts, chatContentPart{Type: "text", Text: chatAttachedImages})
-	for _, image := range images {
-		parts = append(parts, chatContentPart{Type: "image_url", ImageURL: &chatImageURL{URL: imageDataURL(image)}})
-	}
-	return append(messages, chatMessage{Role: "user", Parts: parts}), nil
+	caption := models.ContentPart{Kind: models.ContentKindText, Text: chatAttachedImages}
+	return append(messages, chatUserMessage(slices.Insert(images, 0, caption)))
 }
 
 // chatTools encodes the tools as functions.
@@ -148,154 +135,44 @@ func chatTools(specs []models.ToolSpec, names toolNames) ([]chatTool, error) {
 	return tools, nil
 }
 
-func convertChatMessage(message models.Message, names toolNames, replay reasoningReplay) (chatMessage, error) {
-	if message.Role == models.RoleToolResult {
-		return chatToolResultMessage(message), nil
+// chatUserMessage is what a person, a notice or the images of Tool Results say:
+// their text alone as a string, or text and images as a list. The API has no
+// system message in the middle of a conversation, so a notice goes as a user
+// message, whose tag tells it apart.
+func chatUserMessage(parts []models.ContentPart) chatMessage {
+	message := models.Message{Parts: parts}
+	if len(imagesOf(message)) == 0 {
+		return chatMessage{Role: chatRoleUser, Content: models.TextOf(message)}
 	}
-	role, err := chatRole(message.Role)
-	if err != nil {
-		return chatMessage{}, err
+	out := chatMessage{Role: chatRoleUser}
+	for _, part := range parts {
+		if part.Kind == models.ContentKindImage {
+			out.Parts = append(out.Parts, chatContentPart{Type: "image_url", ImageURL: &chatImageURL{URL: imageDataURL(part)}})
+		} else {
+			out.Parts = append(out.Parts, chatContentPart{Type: "text", Text: part.Text})
+		}
 	}
-	if err := checkChatParts(message.Parts); err != nil {
-		return chatMessage{}, err
-	}
-	out := chatMessage{Role: role, Content: models.TextOf(message)}
-	if role == string(models.RoleAssistant) && replay == reasoningKept {
-		out.ReasoningContent = models.ReasoningOf(message)
-	}
-	if out.ToolCalls, err = chatToolCalls(message.ToolCalls, names); err != nil {
-		return chatMessage{}, err
-	}
-	return out, nil
+	return out
 }
 
-// chatToolResultMessage is a Tool Result as a tool message.
-func chatToolResultMessage(message models.Message) chatMessage {
-	content := toolResultOutput(message)
-	if len(toolResultImages(message)) > 0 {
+// chatReply is a reply with its reasoning and its Tool Calls.
+func chatReply(message models.Message, names toolNames) chatMessage {
+	out := chatMessage{Role: chatRoleAssistant, Content: models.TextOf(message), ReasoningContent: models.ReasoningOf(message)}
+	for _, call := range message.ToolCalls {
+		out.ToolCalls = append(out.ToolCalls, chatToolCall{
+			ID: string(call.ID), Type: "function",
+			Function:     chatFunctionCall{Name: names.of(call.ToolID), Arguments: string(call.Arguments)},
+			ExtraContent: callExtra(call.Signature),
+		})
+	}
+	return out
+}
+
+// chatToolResult is a Tool Result as a tool message.
+func chatToolResult(message models.Message) chatMessage {
+	content := resultText(message)
+	if len(imagesOf(message)) > 0 {
 		content += chatImageNote
 	}
-	callID := ""
-	if message.ToolResult != nil {
-		callID = string(message.ToolResult.CallID)
-	}
-	return chatMessage{Role: "tool", Content: content, ToolCallID: callID}
+	return chatMessage{Role: chatRoleTool, Content: content, ToolCallID: string(message.ToolResult.CallID)}
 }
-
-// chatRole is the wire role of a user, notice or assistant Message; it refuses
-// any other role.
-func chatRole(messageRole models.Role) (string, error) {
-	role := string(messageRole)
-	if messageRole == models.RoleNotice {
-		// Chat Completions has no system message mid-conversation: a notice
-		// (F4.4) goes as a user message on the wire, and the Record keeps
-		// it a notice. Its tag comes from where the notice is built.
-		role = string(models.RoleUser)
-	}
-	if role != string(models.RoleUser) && role != string(models.RoleAssistant) {
-		return "", fmt.Errorf("model: unsupported Message role %q", role)
-	}
-	return role, nil
-}
-
-// checkChatParts refuses a Part with content that is neither text nor
-// reasoning.
-func checkChatParts(parts []models.ContentPart) error {
-	for _, part := range parts {
-		if part.Kind != models.ContentKindText && part.Kind != models.ContentKindReasoning && (part.Text != "" || len(part.Data) > 0) {
-			return fmt.Errorf("model: unsupported content kind %q", part.Kind)
-		}
-	}
-	return nil
-}
-
-// chatToolCalls replays the Tool Calls of an assistant Message.
-func chatToolCalls(calls []models.ToolCall, names toolNames) ([]chatToolCall, error) {
-	var out []chatToolCall
-	for _, call := range calls {
-		toolID, arguments := call.Written()
-		name := names.of(toolID)
-		wire := chatToolCall{ID: string(call.ID), Type: "function", Function: chatFunctionCall{Name: name, Arguments: string(replayArguments(arguments))}}
-		// The call's extra_content goes back as it came. Another wire API's
-		// artifact, such as a Responses item ID, is not an object.
-		if isJSONObject(call.Signature) {
-			wire.ExtraContent = json.RawMessage(call.Signature)
-		}
-		out = append(out, wire)
-	}
-	return out, nil
-}
-
-type chatRequest struct {
-	Model         string             `json:"model"`
-	Messages      []chatMessage      `json:"messages"`
-	Tools         []chatTool         `json:"tools,omitempty"`
-	Stream        bool               `json:"stream"`
-	StreamOptions *chatStreamOptions `json:"stream_options,omitempty"`
-	Temperature   *float64           `json:"temperature,omitempty"`
-	MaxTokens     uint32             `json:"max_tokens,omitempty"`
-}
-
-type chatStreamOptions struct {
-	IncludeUsage bool `json:"include_usage"`
-}
-type chatTool struct {
-	Type     string       `json:"type"`
-	Function chatFunction `json:"function"`
-}
-type chatFunction struct {
-	Name        string          `json:"name"`
-	Description string          `json:"description,omitempty"`
-	Parameters  json.RawMessage `json:"parameters"`
-}
-type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content,omitempty"`
-	// ReasoningContent is the model's thinking (DeepSeek), streamed as
-	// delta.reasoning_content; a thinking model requires it back.
-	ReasoningContent string         `json:"reasoning_content,omitempty"`
-	ToolCalls        []chatToolCall `json:"tool_calls,omitempty"`
-	ToolCallID       string         `json:"tool_call_id,omitempty"`
-	// Parts, when set, is sent as the content in place of Content: text and
-	// images, which only a user message carries.
-	Parts []chatContentPart `json:"-"`
-}
-
-// MarshalJSON sends Parts as the content when the message has them.
-func (m chatMessage) MarshalJSON() ([]byte, error) {
-	type plain chatMessage
-	if len(m.Parts) == 0 {
-		return json.Marshal(plain(m))
-	}
-	return json.Marshal(struct {
-		plain
-
-		Content []chatContentPart `json:"content"`
-	}{plain(m), m.Parts})
-}
-
-// chatContentPart is one piece of a message's content: text or an image.
-type chatContentPart struct {
-	Type     string        `json:"type"`
-	Text     string        `json:"text,omitempty"`
-	ImageURL *chatImageURL `json:"image_url,omitempty"`
-}
-
-type chatImageURL struct {
-	URL string `json:"url"`
-}
-type chatToolCall struct {
-	ID       string           `json:"id"`
-	Type     string           `json:"type"`
-	Function chatFunctionCall `json:"function"`
-	// ExtraContent is provider data on a call, kept as it came: Gemini puts
-	// the thought signature it requires back here (google.thought_signature).
-	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
-}
-type chatFunctionCall struct {
-	Name      string `json:"name"`
-	Arguments string `json:"arguments"`
-}
-
-// ChatCompletions implements this Extension, which the compiler checks here.
-var _ API = ChatCompletions{}

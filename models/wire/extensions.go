@@ -3,19 +3,24 @@ package wire
 import "github.com/jinhuang712/gotato/models"
 
 // This file holds the package's Extensions: the interfaces and function types a
-// team implements to extend Gotato, with the values they are given (decision
-// 058). gotato/extensions_test.go fails when an exported interface or function
-// type is declared in another file and is not listed there with a reason.
+// team implements to extend Gotato. core/extensions_test.go fails when an
+// exported interface or function type is declared in another file and is not
+// listed there with a reason.
 
 // API is the first layer of a Client: how a request and its reply are
 // written on the wire. It holds the shape of one protocol and nothing else: a
 // wire never sends, retries or classifies, and nothing under it reads its
-// bytes, so the rule that a request only grows at its end (DESIGNS.md,
-// guideline 2) is the wire's own to keep.
+// bytes, so the rule that a request only grows at its end is the wire's own to
+// keep.
 //
 // ChatCompletions, Responses, AnthropicMessages and Gemini are the shipped
 // wires. A new protocol is one type outside Gotato, passed to New like these;
 // it reuses the Connection, the Retry and the Classifier as they are.
+//
+// The shipped wires first make the request sendable, one step for all of them
+// that decides what is sent: a Message with nothing to send and the reasoning
+// of another wire are left out there. A wire written outside Gotato gets the
+// request as the caller made it.
 //
 // A wire that also has a method Validate() error is checked by New once, so a
 // mistake in its settings is refused before the first call, not at it.
@@ -24,7 +29,7 @@ type API interface {
 	// itself sets, and the Decoder of its reply. It is called once per Stream,
 	// and the Request it returns is sent again as it is when the transport
 	// retries or the stream restarts.
-	Encode(Call) (*Request, error)
+	Encode(call Call) (*Request, error)
 }
 
 // Decoder turns the events of one reply into ModelEvents. It is never called
@@ -42,7 +47,7 @@ type Decoder interface {
 	// answers done, as a chat reply does after a finish reason without a
 	// closing [DONE]; one that cannot answers nothing, and the Client treats
 	// the reply as cut off and sends the request again.
-	Decode(SSEEvent) (events []models.ModelEvent, done bool, err error)
+	Decode(event SSEEvent) (events []models.ModelEvent, done bool, err error)
 }
 
 // Classifier says what a Failure means. DefaultClassifier is the one a Client

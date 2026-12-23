@@ -259,13 +259,5 @@ func singleValues(header http.Header) map[string]string {
 	return out
 }
 
-// withDefault returns value, or fallback when value is empty.
-func withDefault(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
-}
-
 // Client implements this Extension, which the compiler checks here.
 var _ models.Model = (*Client)(nil)

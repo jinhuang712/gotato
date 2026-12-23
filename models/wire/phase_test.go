@@ -84,9 +84,9 @@ func TestAnthropicAsksForNotesAndReadsThemAsCommentary(t *testing.T) {
 	if got := phasesOf(m); !slices.Equal(got, []string{": ", "commentary: Found it."}) {
 		t.Fatalf("parts = %q", got)
 	}
-	blocks, err := anthropicAssistantBlocks(m, toolNames{}, reasoningKept)
-	if err != nil || len(blocks) != 3 || blocks[1]["type"] != "thinking" || blocks[1]["thinking"] != "Found it." || blocks[1]["signature"] != "sig-2" {
-		t.Fatalf("sent back = %v (%v), want the note as the block it came in", blocks, err)
+	blocks := anthropicBlocks(readied(t, m, isAnthropicReasoning), toolNames{})
+	if len(blocks) != 3 || blocks[1]["type"] != "thinking" || blocks[1]["thinking"] != "Found it." || blocks[1]["signature"] != "sig-2" {
+		t.Fatalf("sent back = %v, want the note as the block it came in", blocks)
 	}
 }
 
@@ -122,10 +122,7 @@ func TestResponsesMessageKeepsItsPhase(t *testing.T) {
 		message models.Message
 		want    []string
 	}{{m, []string{"commentary", "final_answer"}}, {models.AssistantMessage("plain"), []string{""}}} {
-		items, err := convertResponsesMessage(tc.message, toolNames{}, reasoningKept)
-		if err != nil {
-			t.Fatal(err)
-		}
+		items := responsesItems{}.of([]models.Message{readied(t, tc.message, isResponsesReasoning)})
 		var got []string
 		for _, item := range items {
 			raw, err := json.Marshal(item)

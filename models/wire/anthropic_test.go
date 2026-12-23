@@ -217,7 +217,7 @@ func TestAnthropicCacheBreakpointsKeepTheLastFour(t *testing.T) {
 			}
 		}
 	}
-	if got.System[0]["cache_control"] != nil || marked != maxAnthropicCacheBreakpoints {
+	if got.System[0]["cache_control"] != nil || marked != maxAnthropicCacheMarkers {
 		t.Fatalf("system marker = %v, message markers = %d", got.System[0]["cache_control"], marked)
 	}
 }

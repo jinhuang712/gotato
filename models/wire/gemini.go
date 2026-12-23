@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -10,19 +11,23 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// geminiSyntheticCallIDPrefix marks tool call IDs synthesized when Gemini omits
-// functionCall.id, so the encoder omits them when replaying history.
-//
-// geminiSkipThoughtSignature instructs Gemini to bypass strict thought-signature
-// validation when replaying unsigned tool calls (such as cross-model handoffs).
 const (
+	// geminiSyntheticCallIDPrefix begins a call ID made up here, since Gemini
+	// may omit functionCall.id. Such an ID is not sent back.
 	geminiSyntheticCallIDPrefix = "gemini_call_"
-	geminiSkipThoughtSignature  = "skip_thought_signature_validator"
+	// geminiSkipThoughtSignature has Gemini take a call it did not sign.
+	geminiSkipThoughtSignature = "skip_thought_signature_validator"
+	// geminiUnknownTool names the function of a Tool Result whose call is not
+	// in the request.
+	geminiUnknownTool = "unknown_tool"
 )
 
 // Gemini is the Google Gemini REST wire API (generateContent and
 // streamGenerateContent). The zero value is the default.
 type Gemini struct{}
+
+// Gemini implements this Extension.
+var _ API = Gemini{}
 
 // Encode implements API. It writes a GenerateContentRequest body and puts the
 // API key in the x-goog-api-key header. It sends Sampling's Temperature,
@@ -50,7 +55,7 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 	if err := refuseReasoningSummary("Gemini", request.Sampling); err != nil {
 		return nil, toolNames{}, err
 	}
-	names, err := newToolNames(request)
+	request, names, err := prepared(request, model.Facts, isGeminiReasoning)
 	if err != nil {
 		return nil, toolNames{}, err
 	}
@@ -58,13 +63,9 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 	if err != nil {
 		return nil, toolNames{}, err
 	}
-	contents, err := geminiContents(model.Facts.RoundReasoning, request.Messages, names)
-	if err != nil {
-		return nil, toolNames{}, err
-	}
 	payload := geminiRequest{
 		Tools:            tools,
-		Contents:         contents,
+		Contents:         geminiContents(request.Messages, names),
 		GenerationConfig: geminiGenConfigOf(request.Sampling),
 	}
 	if request.SystemInstructions != "" {
@@ -77,28 +78,17 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 	return body, names, nil
 }
 
+// geminiGenConfigOf is the generation settings a Sampling asks for, or nil when
+// it asks for none.
 func geminiGenConfigOf(sampling models.Sampling) *geminiGenConfig {
-	var cfg geminiGenConfig
-	set := false
-	if sampling.Temperature != nil {
-		cfg.Temperature = sampling.Temperature
-		set = true
-	}
-	if sampling.MaxTokens != 0 {
-		cfg.MaxOutputTokens = sampling.MaxTokens
-		set = true
-	}
+	config := geminiGenConfig{Temperature: sampling.Temperature, MaxOutputTokens: sampling.MaxTokens}
 	if sampling.ReasoningEffort != "" {
-		cfg.ThinkingConfig = &geminiThinkingConfig{
-			IncludeThoughts: true,
-			ThinkingLevel:   strings.ToUpper(sampling.ReasoningEffort),
-		}
-		set = true
+		config.ThinkingConfig = &geminiThinkingConfig{IncludeThoughts: true, ThinkingLevel: strings.ToUpper(sampling.ReasoningEffort)}
 	}
-	if !set {
+	if config == (geminiGenConfig{}) {
 		return nil
 	}
-	return &cfg
+	return &config
 }
 
 func geminiTools(specs []models.ToolSpec, names toolNames) ([]geminiTool, error) {
@@ -116,199 +106,132 @@ func geminiTools(specs []models.ToolSpec, names toolNames) ([]geminiTool, error)
 	return []geminiTool{{FunctionDeclarations: decls}}, nil
 }
 
-func geminiContents(roundReasoning bool, messages []models.Message, names toolNames) ([]geminiContent, error) {
-	start := roundStart(messages)
+// geminiContents converts the history into turns, which alternate: what
+// follows a turn of the same role joins it.
+func geminiContents(messages []models.Message, names toolNames) []geminiContent {
 	callNames := make(map[models.ToolCallID]string)
 	contents := make([]geminiContent, 0, len(messages))
-	for i, message := range messages {
-		role, parts, err := geminiMessageParts(message, names, callNames, keepsReasoning(roundReasoning, i, start))
-		if err != nil {
-			return nil, err
+	for _, message := range messages {
+		var turn geminiContent
+		switch message.Role {
+		case models.RoleAssistant:
+			for _, call := range message.ToolCalls {
+				callNames[call.ID] = names.of(call.ToolID)
+			}
+			turn = geminiContent{Role: "model", Parts: geminiReplyParts(message, names)}
+		case models.RoleToolResult:
+			name := cmp.Or(callNames[message.ToolResult.CallID], geminiUnknownTool)
+			turn = geminiContent{Role: "user", Parts: []geminiPart{geminiToolResult(message, name)}}
+		default:
+			turn = geminiContent{Role: "user", Parts: geminiUserParts(message.Parts)}
 		}
-		if len(parts) > 0 {
-			contents = appendGeminiContent(contents, role, parts)
+		if last := len(contents) - 1; last >= 0 && contents[last].Role == turn.Role {
+			contents[last].Parts = append(contents[last].Parts, turn.Parts...)
+		} else if len(turn.Parts) > 0 {
+			contents = append(contents, turn)
 		}
 	}
-	return contents, nil
+	return contents
 }
 
-func appendGeminiContent(contents []geminiContent, role string, parts []geminiPart) []geminiContent {
-	if last := len(contents) - 1; last >= 0 && contents[last].Role == role {
-		contents[last].Parts = append(contents[last].Parts, parts...)
-		return contents
+func geminiUserParts(parts []models.ContentPart) []geminiPart {
+	out := make([]geminiPart, 0, len(parts))
+	for _, part := range parts {
+		if part.Kind == models.ContentKindImage {
+			out = append(out, geminiPart{InlineData: geminiInlineData(part)})
+		} else {
+			out = append(out, geminiPart{Text: part.Text})
+		}
 	}
-	return append(contents, geminiContent{Role: role, Parts: parts})
+	return out
 }
 
-func geminiMessageParts(message models.Message, names toolNames, callNames map[models.ToolCallID]string, replay reasoningReplay) (string, []geminiPart, error) {
-	switch message.Role {
-	case models.RoleUser, models.RoleNotice:
-		return "user", geminiUserParts(message), nil
-	case models.RoleAssistant:
-		parts, err := geminiAssistantParts(message, names, callNames, replay)
-		return "model", parts, err
-	case models.RoleToolResult:
-		return "user", geminiToolResultParts(message, callNames), nil
-	default:
-		return "", nil, fmt.Errorf("model: unsupported Message role %q", message.Role)
-	}
-}
-
-func geminiUserParts(message models.Message) []geminiPart {
+func geminiReplyParts(message models.Message, names toolNames) []geminiPart {
 	var parts []geminiPart
 	for _, part := range message.Parts {
-		switch part.Kind {
-		case models.ContentKindText, models.ContentKindJSON:
-			if part.Text != "" {
-				parts = append(parts, geminiPart{Text: part.Text})
-			}
-		case models.ContentKindImage:
-			if len(part.Data) > 0 {
-				parts = append(parts, geminiPart{InlineData: geminiInlineBlob(part)})
-			}
+		if part.Kind == models.ContentKindReasoning {
+			parts = appendGeminiThought(parts, part.Signature)
+		} else {
+			parts = append(parts, geminiPart{Text: part.Text})
 		}
+	}
+	return append(parts, geminiCalls(message.ToolCalls, names)...)
+}
+
+// appendGeminiThought adds a thought as it came, or puts the signature of a
+// text on the text before it.
+func appendGeminiThought(parts []geminiPart, artifact []byte) []geminiPart {
+	var thought geminiThoughtArtifact
+	if json.Unmarshal(artifact, &thought) != nil {
+		return parts
+	}
+	if thought.Thought {
+		return append(parts, geminiPart{Thought: true, Text: thought.Text, ThoughtSignature: thought.ThoughtSignature})
+	}
+	if thought.ThoughtSignature == "" {
+		return parts
+	}
+	if last := len(parts) - 1; last >= 0 && !parts[last].Thought && parts[last].ThoughtSignature == "" {
+		parts[last].ThoughtSignature = thought.ThoughtSignature
+		return parts
+	}
+	return append(parts, geminiPart{ThoughtSignature: thought.ThoughtSignature})
+}
+
+// geminiCalls is the calls of a reply. Gemini signs the first of them, and
+// refuses calls none of which is signed, as another model's are.
+func geminiCalls(calls []models.ToolCall, names toolNames) []geminiPart {
+	parts := make([]geminiPart, 0, len(calls))
+	signed := false
+	for _, call := range calls {
+		signature := geminiCallThought(call.Signature)
+		signed = signed || signature != ""
+		parts = append(parts, geminiPart{
+			FunctionCall:     &geminiFunctionCall{ID: geminiCallID(call.ID), Name: names.of(call.ToolID), Args: call.Arguments},
+			ThoughtSignature: signature,
+		})
+	}
+	if len(parts) > 0 && !signed {
+		parts[0].ThoughtSignature = geminiSkipThoughtSignature
 	}
 	return parts
 }
 
-func geminiAssistantParts(message models.Message, names toolNames, callNames map[models.ToolCallID]string, replay reasoningReplay) ([]geminiPart, error) {
-	var parts []geminiPart
-	for _, part := range message.Parts {
-		if part.Kind == models.ContentKindReasoning && replay == reasoningDropped {
-			continue
-		}
-		var err error
-		if parts, err = appendGeminiAssistantPart(parts, part); err != nil {
-			return nil, err
-		}
+// geminiToolResult is a Tool Result as the response of the function name.
+func geminiToolResult(message models.Message, name string) geminiPart {
+	key := "output"
+	if resultFailed(message) {
+		key = "error"
 	}
-	return appendGeminiToolCalls(parts, message.ToolCalls, names, callNames)
-}
-
-func appendGeminiAssistantPart(parts []geminiPart, part models.ContentPart) ([]geminiPart, error) {
-	switch part.Kind {
-	case models.ContentKindReasoning:
-		return appendGeminiThoughtPart(parts, part.Signature), nil
-	case models.ContentKindText:
-		if part.Text != "" {
-			return append(parts, geminiPart{Text: part.Text}), nil
-		}
-	case models.ContentKindImage, models.ContentKindJSON:
-		if len(part.Data) > 0 || part.Text != "" {
-			return nil, fmt.Errorf("model: assistant content kind %q is unsupported", part.Kind)
-		}
-	}
-	return parts, nil
-}
-
-func appendGeminiThoughtPart(parts []geminiPart, signature []byte) []geminiPart {
-	if len(signature) == 0 {
-		return parts
-	}
-	var art geminiThoughtArtifact
-	if json.Unmarshal(signature, &art) != nil || !art.GeminiThought {
-		return parts
-	}
-	if art.Thought {
-		return append(parts, geminiPart{Thought: true, Text: art.Text, ThoughtSignature: art.ThoughtSignature})
-	}
-	if art.ThoughtSignature == "" {
-		return parts
-	}
-	if n := len(parts); n > 0 && !parts[n-1].Thought && parts[n-1].FunctionCall == nil && parts[n-1].ThoughtSignature == "" {
-		parts[n-1].ThoughtSignature = art.ThoughtSignature
-		return parts
-	}
-	return append(parts, geminiPart{ThoughtSignature: art.ThoughtSignature})
-}
-
-func appendGeminiToolCalls(parts []geminiPart, calls []models.ToolCall, names toolNames, callNames map[models.ToolCallID]string) ([]geminiPart, error) {
-	hasSig := anyGeminiCallSignature(calls)
-	for i, call := range calls {
-		toolID, arguments := call.Written()
-		name := names.of(toolID)
-		callNames[call.ID] = name
-		sig := extractGeminiThoughtSignature(call.Signature)
-		if !hasSig && i == 0 {
-			sig = geminiSkipThoughtSignature
-		}
-		parts = append(parts, geminiPart{
-			FunctionCall: &geminiFunctionCall{
-				ID:   geminiCallID(call.ID),
-				Name: name,
-				Args: json.RawMessage(replayArguments(arguments)),
-			},
-			ThoughtSignature: sig,
-		})
-	}
-	return parts, nil
-}
-
-func anyGeminiCallSignature(calls []models.ToolCall) bool {
-	for _, call := range calls {
-		if extractGeminiThoughtSignature(call.Signature) != "" {
-			return true
-		}
-	}
-	return false
-}
-
-func geminiToolResultParts(message models.Message, callNames map[models.ToolCallID]string) []geminiPart {
-	var callID models.ToolCallID
-	failed := false
-	if message.ToolResult != nil {
-		callID = message.ToolResult.CallID
-		failed = message.ToolResult.Status != "" && message.ToolResult.Status != models.ToolResultStatusOK
-	}
-	name := callNames[callID]
-	if name == "" {
-		if callID != "" {
-			name = providerFunctionName(string(callID))
-		} else {
-			name = "unknown_tool"
-		}
-	}
-	respKey := "output"
-	if failed {
-		respKey = "error"
-	}
-	resp := &geminiFunctionResponse{
-		ID:       geminiCallID(callID),
+	response := &geminiFunctionResponse{
+		ID:       geminiCallID(message.ToolResult.CallID),
 		Name:     name,
-		Response: map[string]any{respKey: toolResultOutput(message)},
+		Response: map[string]any{key: resultText(message)},
 	}
-	for _, img := range toolResultImages(message) {
-		resp.Parts = append(resp.Parts, geminiFunctionRespPart{InlineData: geminiInlineBlob(img)})
+	for _, image := range imagesOf(message) {
+		response.Parts = append(response.Parts, geminiFunctionRespPart{InlineData: geminiInlineData(image)})
 	}
-	return []geminiPart{{FunctionResponse: resp}}
+	return geminiPart{FunctionResponse: response}
 }
 
+// geminiCallID is the ID Gemini gave a call, or empty for one made up here.
 func geminiCallID(id models.ToolCallID) string {
-	s := string(id)
-	if strings.HasPrefix(s, geminiSyntheticCallIDPrefix) {
+	if strings.HasPrefix(string(id), geminiSyntheticCallIDPrefix) {
 		return ""
 	}
-	return s
+	return string(id)
 }
 
-func extractGeminiThoughtSignature(sig []byte) string {
-	if !isJSONObject(sig) {
+// geminiCallThought is the thought signature in the Signature of a call, or
+// empty when it has none.
+func geminiCallThought(signature []byte) string {
+	var extra geminiCallSignature
+	if json.Unmarshal(callExtra(signature), &extra) != nil || extra.Google == nil {
 		return ""
 	}
-	var wrap geminiCallSignature
-	if json.Unmarshal(sig, &wrap) != nil || wrap.Google == nil {
-		return ""
-	}
-	return wrap.Google.ThoughtSignature
+	return extra.Google.ThoughtSignature
 }
 
-func geminiInlineBlob(part models.ContentPart) *geminiBlob {
-	mimeType := part.MIMEType
-	if mimeType == "" {
-		mimeType = "application/octet-stream"
-	}
-	return &geminiBlob{MIMEType: mimeType, Data: base64.StdEncoding.EncodeToString(part.Data)}
+func geminiInlineData(image models.ContentPart) *geminiBlob {
+	return &geminiBlob{MIMEType: image.MIMEType, Data: base64.StdEncoding.EncodeToString(image.Data)}
 }
-
-// Gemini implements this Extension, which the compiler checks here.
-var _ API = Gemini{}

@@ -55,20 +55,6 @@ func requestHeaders(ctx context.Context) map[string]string {
 	return maps.Clone(headers)
 }
 
-// withAnthropicBeta adds a beta to a comma-separated anthropic-beta list, after
-// any betas the Connection or the request context already names.
-func withAnthropicBeta(current, beta string) string {
-	for name := range strings.SplitSeq(current, ",") {
-		if strings.TrimSpace(name) == beta {
-			return current
-		}
-	}
-	if current != "" {
-		return current + "," + beta
-	}
-	return beta
-}
-
 // validHeaderName reports whether name is an HTTP header field name: one or
 // more token characters (RFC 9110).
 func validHeaderName(name string) bool {
