@@ -7,9 +7,12 @@ import (
 	"io"
 )
 
-// maxInputBytes is the most that the Daemon takes in one request, so more
-// could not be sent.
-const maxInputBytes = 1 << 20
+const (
+	mebibyte = 1 << 20
+	// maxInputBytes is the most that the Daemon takes in one request, so more
+	// could not be sent.
+	maxInputBytes = mebibyte
+)
 
 // readInput reads what an operation takes from standard input.
 func readInput(stdin io.Reader) ([]byte, error) {
@@ -20,7 +23,7 @@ func readInput(stdin io.Reader) ([]byte, error) {
 	}
 	// [LIVENESS] limit the amount buffered from a piped input.
 	if len(data) > maxInputBytes {
-		return nil, usagef("stdin exceeds %d MiB", maxInputBytes>>20)
+		return nil, usagef("stdin exceeds %d MiB", maxInputBytes/mebibyte)
 	}
 	return data, nil
 }
