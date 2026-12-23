@@ -266,6 +266,22 @@ func TestCacheEmpty(t *testing.T) {
 	}
 }
 
+// Compactions alone can use the cache, as when every reply was stopped before it
+// reported its usage. The charts have no reply to draw then, and the totals show.
+func TestCacheOfACompactionAlone(t *testing.T) {
+	a, _ := usageAppWith(t, []core.Event{core.CompactionEnded{
+		Number: 1, Time: speedStart,
+		Compaction: &core.Compaction{Segment: 1, At: speedStart, TokensBefore: 90_000, TokensAfter: 9000,
+			RecapUsage: &models.Usage{InputTokens: 90_000, CacheReadTokens: 80_000, OutputTokens: 900}},
+	}})
+	r := &cardRig{t, a, ui.NewTester(a.View, speedTestWidth, speedTestHeight)}
+	a.panes.openInspection(inspectionTarget{card: cardCache})
+	r.saysAll("Total input", "90,000", "Cache hit", "80,000", "Not cached", "10,000")
+	r.saysNone("Hit rate chart", "Input tokens chart", "No cache use yet")
+	r.key(0, ui.KeyLeft)
+	r.tt.Image()
+}
+
 // One reply alone stands on both charts.
 func TestCacheOfOneReply(t *testing.T) {
 	r := cacheRig(t, []models.Usage{{InputTokens: 1000, CacheReadTokens: 300, CacheWriteTokens: 600}}, speedTestWidth, speedTestHeight)
