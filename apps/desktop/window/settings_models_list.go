@@ -183,7 +183,7 @@ func (m *modelsView) groupHead(p contract.ProviderInfo) {
 	}
 	ui.Row().Style(s.Height(groupRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		a.providerMark(p.ID, p.Name, groupMarkSize)
-		ui.Text(p.Name).Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.TextColor(a.look.text2), s.SingleLine(true))
+		ui.Text(p.Name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(a.look.text2), s.SingleLine(true))
 		ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }

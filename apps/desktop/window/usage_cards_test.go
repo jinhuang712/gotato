@@ -339,8 +339,8 @@ func TestDefaultOverviewCardRows(t *testing.T) {
 	if boxes[3].Y <= boxes[2].Y+boxes[2].H {
 		t.Errorf("the small cards stand at %v over the tasks at %v", boxes[3], boxes[2])
 	}
-	if got := len(r.app.prefs.Peek().layout()); got != len(cardNames()) {
-		t.Errorf("the layout holds %d cards, want %d", got, len(cardNames()))
+	if got := len(r.app.prefs.Peek().layout()); got != len(deckNames()) {
+		t.Errorf("the layout holds %d cards, want %d", got, len(deckNames()))
 	}
 }
 

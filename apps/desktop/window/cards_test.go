@@ -24,8 +24,8 @@ func edgeOf(t *testing.T, tt *ui.Tester, label string) ui.Rect {
 	return ui.Rect{X: box.X - 1, Y: box.Y - 1, W: box.W + 2, H: box.H + 2}
 }
 
-// cardNames are the cards in the order they stand in.
-func cardNames() []string {
+// deckNames are the cards in the order they stand in.
+func deckNames() []string {
 	var names []string
 	for _, kind := range cardDeck() {
 		names = append(names, kind.name)
@@ -35,7 +35,7 @@ func cardNames() []string {
 
 // putBoth gives every card a place and a size.
 func (r *cardRig) putBoth(place, size string) {
-	for _, name := range cardNames() {
+	for _, name := range deckNames() {
 		r.app.cards.setCard(CardPref{Name: name, Place: place, Size: size})
 	}
 	settle(r.tt)
@@ -137,7 +137,7 @@ func TestSnapshotProgressCards(t *testing.T) {
 		for _, size := range cardSizes[place] {
 			a, _ := pricedApp(t)
 			a.room.overviewShown.Set(true)
-			for _, name := range cardNames() {
+			for _, name := range deckNames() {
 				a.cards.setCard(CardPref{Name: name, Place: place, Size: size})
 			}
 			snapCard(t, a, "cards-"+place+"-"+size, "Progress card")

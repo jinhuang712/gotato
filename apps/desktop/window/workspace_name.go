@@ -21,7 +21,7 @@ func (p *spacePage) nameButton(info *ui.Memo[contract.WorkspaceInfo]) {
 		Style(style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl),
 			style.Radius(radiusControl), style.Align(style.Center), style.AlignSelf(style.Start), style.MaxWidth(style.Fill), ground).
 		Children(func() {
-			ui.Text(func() string { return info.Get().Name }).Style(style.FontSize(pageTitleSize), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true), style.MinWidth(0))
+			ui.Text(func() string { return info.Get().Name }).Style(style.FontSize(pageTitleSize), style.FontWeight(weightMedium), style.SingleLine(true), style.MinWidth(0))
 		}).
 		OnClick(func() { p.startRename(info.Peek()) })
 }
@@ -51,7 +51,7 @@ func (s *spaceState) nameField(p *spacePage, enter func(text string), escape fun
 		return true
 	})
 	field.Key("name-field").Label("Name").
-		Style(style.FontSize(pageTitleSize), style.FontWeight(style.Weight(weightMedium)), style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl),
+		Style(style.FontSize(pageTitleSize), style.FontWeight(weightMedium), style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl),
 			style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), style.Background(s.a.look.fill), style.PlaceholderColor(s.a.look.muted), style.MinWidth(0)).
 		OnFocus(func(on bool) {
 			if on && p.selectName {

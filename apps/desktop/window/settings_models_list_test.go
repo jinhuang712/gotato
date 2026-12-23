@@ -8,7 +8,7 @@ import (
 
 // A cost is one to four $, by what three parts input and one part output
 // cost per million tokens.
-func TestCostOf(t *testing.T) {
+func TestDollarSigns(t *testing.T) {
 	for _, tc := range []struct {
 		in, out float64
 		want    int
