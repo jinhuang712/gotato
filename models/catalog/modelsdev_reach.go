@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"strings"
 )
 
@@ -12,12 +13,13 @@ const (
 	npmGoogle    = "@ai-sdk/google"
 )
 
-// The base URLs of the providers the source gives no URL for.
-const (
-	anthropicBase = "https://api.anthropic.com/v1"
-	openAIBase    = "https://api.openai.com/v1"
-	googleBase    = "https://generativelanguage.googleapis.com/v1beta"
-)
+// ownBases are the base URLs of the providers the source gives no URL for, by
+// the wire each is spoken to in.
+var ownBases = map[Wire]string{
+	WireAnthropicMessages: "https://api.anthropic.com/v1",
+	WireResponses:         "https://api.openai.com/v1",
+	WireGemini:            "https://generativelanguage.googleapis.com/v1beta",
+}
 
 // The shapes a model of the source may name, which pick a wire of their own.
 const (
@@ -36,7 +38,7 @@ func ownReach(p devProvider, m devModel) (Wire, string, bool) {
 	if !known {
 		return "", "", false
 	}
-	return reach(wire, orValue(own.API, p.API), own.Shape)
+	return reach(wire, cmp.Or(own.API, p.API), own.Shape)
 }
 
 // providerWire is the wire of a provider's package: Anthropic's package is
@@ -55,8 +57,8 @@ func providerWire(npm string) Wire {
 	}
 }
 
-// modelWire is the wire of a model's own package, and false for a package
-// none of the four wires is: a model's own package names its protocol.
+// modelWire is the wire of a model's own package, which names its protocol, and
+// false for a package that none of the four wires speaks.
 func modelWire(npm string) (Wire, bool) {
 	if npm == npmAnthropic || npm == npmOpenAI || npm == npmCompat || npm == npmGoogle {
 		return providerWire(npm), true
@@ -68,16 +70,7 @@ func modelWire(npm string) (Wire, bool) {
 // wire. The providers the source gives no URL for have their own; a base
 // URL that needs a variable filled in is not reached.
 func reach(wire Wire, api, shape string) (Wire, string, bool) {
-	base := api
-	switch {
-	case base != "":
-	case wire == WireAnthropicMessages:
-		base = anthropicBase
-	case wire == WireResponses:
-		base = openAIBase
-	case wire == WireGemini:
-		base = googleBase
-	}
+	base := cmp.Or(api, ownBases[wire])
 	switch shape {
 	case shapeResponses:
 		wire = WireResponses
@@ -90,7 +83,8 @@ func reach(wire Wire, api, shape string) (Wire, string, bool) {
 	return wire, Endpoint(wire, base), true
 }
 
-// Endpoint is the complete URL of a wire at a base URL.
+// Endpoint is the URL of a wire at a base URL, as Provider.Endpoint holds it:
+// complete, but for WireGemini, whose URL goes on with the model's name.
 func Endpoint(wire Wire, base string) string {
 	base = strings.TrimRight(base, "/")
 	switch wire {

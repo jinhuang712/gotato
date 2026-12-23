@@ -48,8 +48,9 @@ var ErrNotConnected = errors.New("provider: the model's provider has no key")
 // Account is a provider with its key: the catalog's facts, and the key that
 // connects it.
 type Account struct {
-	ID string
 	catalog.Provider
+
+	ID string
 	// key is the provider's key; empty is not connected. It is never
 	// written out.
 	key string
@@ -79,16 +80,17 @@ func (a Account) Model(name string) Found {
 
 // Found is a model of a provider.
 type Found struct {
+	catalog.Model
+
 	// ID is the model's whole ID, "<provider>/<model>", and Name its ID
 	// at its provider.
 	ID, Name string
 	Account  Account
-	catalog.Model
 }
 
-// Find finds a model of accounts by its whole ID. An ID with no known
-// provider is the model of the first connected provider that has it, as a
-// Session made before IDs named providers stored it.
+// Find finds a model of accounts by its whole ID. An ID that names no provider
+// of accounts is a model's own name, and is that of the first connected
+// provider that has it.
 func Find(accounts []Account, id string) (Found, bool) {
 	if provider, name, ok := strings.Cut(id, idSeparator); ok {
 		for _, a := range accounts {
@@ -130,7 +132,7 @@ type Conn struct {
 // Conn is how the model is reached.
 func (f Found) Conn() Conn {
 	return Conn{
-		Wire:           catalog.Wire(cmp.Or(string(f.Wire), string(f.Account.Wire))),
+		Wire:           cmp.Or(f.Wire, f.Account.Wire),
 		Endpoint:       cmp.Or(f.Endpoint, f.Account.Endpoint),
 		CacheKeyHeader: f.Account.CacheKeyHeader,
 		key:            f.Account.key,
@@ -157,6 +159,9 @@ func (f Found) build(effort string) (models.Model, error) {
 	return wire.New(wireAPI, wire.Connection{Endpoint: conn.Endpoint, APIKey: conn.key, CacheKeyHeader: conn.CacheKeyHeader}, f.Describe(effort))
 }
 
+// geminiEndpoint is the URL of a model of the Gemini API, which has the model's
+// name in its path. The catalog's endpoint ends before the name; a person's own
+// may be the whole URL, or hold "{model}" where the name goes.
 func geminiEndpoint(endpoint, model string) string {
 	escaped := url.PathEscape(model)
 	switch {
@@ -169,14 +174,9 @@ func geminiEndpoint(endpoint, model string) string {
 	}
 }
 
-// Describe is what the Model of f at an effort says of itself: the name its
-// provider knows it by, its window, how long its prompt cache is kept, the
-// prompt size where its first higher rate starts, how hard it works, whether it takes images and how large,
-// whether its provider binds reasoning to the prefix it was written under,
-// whether it takes a system message in mid-conversation and writes notes
-// between its Tool calls,
-// and, when the catalog knows it, the longest reply it may write; a model the
-// catalog states no length for keeps its wire's default.
+// Describe is what the Model of f at an effort says of itself, as far as the
+// catalog knows it. A model the catalog states no reply length for keeps its
+// wire's default.
 func (f Found) Describe(effort string) models.ModelConfig {
 	window := models.WindowUnknown()
 	if f.Window > 0 {

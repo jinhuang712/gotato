@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -22,9 +23,11 @@ const FileName = "catalog.json"
 
 // userAgent is the User-Agent of a fetch: the program, nothing about the
 // person.
-const userAgent = "gotato-desktop"
+const userAgent = "gotato"
 
 // maxSourceBytes is the largest source a fetch reads.
+//
+// [LIVENESS] an answer that never ends would grow in memory without bound.
 const maxSourceBytes = 64 << 20
 
 // dirMode is the permission of a directory the Store makes: the person's
@@ -53,8 +56,8 @@ type Store struct {
 	mu      sync.Mutex
 	loaded  bool
 	current Catalog
-	// kept are the IDs of the providers whose models current holds.
-	kept    []string
+	// held are the IDs of the providers whose models current holds.
+	held    []string
 	problem error
 	// fetched is the catalog of a Refresh of a Store with no directory.
 	fetched *Catalog
@@ -62,9 +65,7 @@ type Store struct {
 
 // NewStore returns the Store of cfg. It reads nothing yet.
 func NewStore(cfg StoreConfig) *Store {
-	if cfg.Source == "" {
-		cfg.Source = SourceURL
-	}
+	cfg.Source = cmp.Or(cfg.Source, SourceURL)
 	if cfg.Client == nil {
 		cfg.Client = &http.Client{Timeout: fetchTimeout}
 	}
@@ -72,7 +73,7 @@ func NewStore(cfg StoreConfig) *Store {
 }
 
 // Lean is the catalog in use with the models of only the providers keep
-// accepts; nil keep accepts none. A kept copy that cannot be read gives the
+// accepts; nil keep accepts none. A saved copy that cannot be read gives the
 // embedded catalog and the error that says why.
 func (s *Store) Lean(keep func(id string, p Provider) bool) (Catalog, error) {
 	s.mu.Lock()
@@ -81,26 +82,23 @@ func (s *Store) Lean(keep func(id string, p Provider) bool) (Catalog, error) {
 		s.current, s.problem = s.read(nil)
 		s.loaded = true
 	}
-	var kept []string
+	var asked []string
 	for _, id := range slices.Sorted(maps.Keys(s.current.Providers)) {
 		if keep != nil && keep(id, s.current.Providers[id]) {
-			kept = append(kept, id)
+			asked = append(asked, id)
 		}
 	}
-	if !slices.Equal(kept, s.kept) {
-		s.current, s.problem = s.read(kept)
-		s.kept = kept
+	if !slices.Equal(asked, s.held) {
+		s.current, s.problem = s.read(asked)
+		s.held = asked
 	}
 	return s.current, s.problem
 }
 
 // read reads the catalog in use with the models of the providers of ids:
-// the kept copy, or the embedded catalog when there is none.
+// the saved copy, or the embedded catalog when there is none.
 func (s *Store) read(ids []string) (Catalog, error) {
-	want := map[string]bool{}
-	for _, id := range ids {
-		want[id] = true
-	}
+	want := func(id string) bool { return slices.Contains(ids, id) }
 	if s.fetched != nil {
 		return *s.fetched, nil
 	}
@@ -120,18 +118,18 @@ func (s *Store) read(ids []string) (Catalog, error) {
 	if err != nil {
 		return scanEmbedded(want), fmt.Errorf("catalog: read %s: %w", path, err)
 	}
-	// [DATA-LOSS] a copy kept before Gotato stated a fact of its own, such as which models bind reasoning, would be read without it.
+	// [DATA-LOSS] a copy saved before Gotato stated a fact of its own, such as which models bind reasoning, would be read without it.
 	return withOwnFacts(c), nil
 }
 
-// Refresh fetches the source again, keeps it, and makes it the catalog in
+// Refresh fetches the source again, saves it, and makes it the catalog in
 // use. On a failure the catalog in use stays as it was.
 func (s *Store) Refresh(ctx context.Context) (Catalog, error) {
 	c, err := s.fetch(ctx)
 	if err != nil {
 		return Catalog{}, err
 	}
-	if err := s.keep(c); err != nil {
+	if err := s.save(c); err != nil {
 		return Catalog{}, err
 	}
 	s.mu.Lock()
@@ -139,13 +137,13 @@ func (s *Store) Refresh(ctx context.Context) (Catalog, error) {
 	if s.cfg.Dir == "" {
 		s.fetched = &c
 	}
-	s.loaded, s.kept = false, nil
+	s.loaded, s.held = false, nil
 	return c, nil
 }
 
 // fetch reads the source and trims it.
 func (s *Store) fetch(ctx context.Context) (Catalog, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.Source, nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.cfg.Source, http.NoBody)
 	if err != nil {
 		return Catalog{}, fmt.Errorf("catalog: fetch: %w", err)
 	}
@@ -159,9 +157,12 @@ func (s *Store) fetch(ctx context.Context) (Catalog, error) {
 	if response.StatusCode != http.StatusOK {
 		return Catalog{}, fmt.Errorf("catalog: fetch: the source answered %s", response.Status)
 	}
-	raw, err := io.ReadAll(io.LimitReader(response.Body, maxSourceBytes))
+	raw, err := io.ReadAll(io.LimitReader(response.Body, maxSourceBytes+1))
 	if err != nil {
 		return Catalog{}, fmt.Errorf("catalog: fetch: %w", err)
+	}
+	if len(raw) > maxSourceBytes {
+		return Catalog{}, fmt.Errorf("catalog: fetch: the source is larger than %d bytes", maxSourceBytes)
 	}
 	c, err := FromModelsDev(raw)
 	if err != nil {
@@ -174,21 +175,21 @@ func (s *Store) fetch(ctx context.Context) (Catalog, error) {
 	return c, nil
 }
 
-// keep writes c to the directory, whole or not at all.
-func (s *Store) keep(c Catalog) error {
+// save writes c to the directory, whole or not at all.
+func (s *Store) save(c Catalog) error {
 	if s.cfg.Dir == "" {
 		return nil
 	}
 	raw, err := json.Marshal(c)
 	if err != nil {
-		return fmt.Errorf("catalog: keep: %w", err)
+		return fmt.Errorf("catalog: save: %w", err)
 	}
 	if err := os.MkdirAll(s.cfg.Dir, dirMode); err != nil {
-		return fmt.Errorf("catalog: keep: %w", err)
+		return fmt.Errorf("catalog: save: %w", err)
 	}
 	temp, err := os.CreateTemp(s.cfg.Dir, FileName+".*")
 	if err != nil {
-		return fmt.Errorf("catalog: keep: %w", err)
+		return fmt.Errorf("catalog: save: %w", err)
 	}
 	_, err = temp.Write(raw)
 	err = errors.Join(err, temp.Close())
@@ -196,9 +197,9 @@ func (s *Store) keep(c Catalog) error {
 		err = os.Rename(temp.Name(), filepath.Join(s.cfg.Dir, FileName))
 	}
 	if err != nil {
-		// [DATA-LOSS] a half-written copy never stays beside the kept one.
+		// [DATA-LOSS] a half-written copy never stays beside the saved one.
 		_ = os.Remove(temp.Name())
-		return fmt.Errorf("catalog: keep: %w", err)
+		return fmt.Errorf("catalog: save: %w", err)
 	}
 	return nil
 }

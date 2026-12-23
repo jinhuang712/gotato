@@ -14,7 +14,24 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
+	"github.com/jinhuang712/gotato/models/wiretest"
 )
+
+// The catalog and the fake server name the four wire APIs alike. Neither
+// imports the other, since the server keeps what the client says out of its
+// own.
+func TestTheWiresHaveOneNameEach(t *testing.T) {
+	for named, played := range map[catalog.Wire]string{
+		catalog.WireAnthropicMessages: wiretest.APIAnthropic,
+		catalog.WireResponses:         wiretest.APIResponses,
+		catalog.WireChatCompletions:   wiretest.APIChat,
+		catalog.WireGemini:            wiretest.APIGemini,
+	} {
+		if string(named) != played {
+			t.Errorf("the catalog says %q and the fake server %q", named, played)
+		}
+	}
+}
 
 // account is the provider p of the facts in JSON, with a key.
 func account(t *testing.T, key, facts string) provider.Account {

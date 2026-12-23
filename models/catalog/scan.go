@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -13,9 +14,15 @@ var skipModels = json.WithUnmarshalers(json.UnmarshalFromFunc(func(d *jsontext.D
 	return d.SkipValue()
 }))
 
+// Parse reads a Catalog in its own form, as Store keeps it.
+func Parse(raw []byte) (Catalog, error) { return scan(bytes.NewReader(raw), every) }
+
+// every accepts every provider.
+func every(string) bool { return true }
+
 // scan reads a Catalog in its own form from r as it streams by: every
-// provider, with the models of only the providers want names.
-func scan(r io.Reader, want map[string]bool) (Catalog, error) {
+// provider, with the models of only the providers want accepts.
+func scan(r io.Reader, want func(id string) bool) (Catalog, error) {
 	// The check for a name twice in an object would hold every name of the
 	// catalog; the catalog is written by json.Marshal, which names each once.
 	d := jsontext.NewDecoder(r, jsontext.AllowDuplicateNames(true))
@@ -41,7 +48,7 @@ func scan(r io.Reader, want map[string]bool) (Catalog, error) {
 }
 
 // scanProviders reads the object of the providers into providers.
-func scanProviders(d *jsontext.Decoder, providers map[string]Provider, want map[string]bool) error {
+func scanProviders(d *jsontext.Decoder, providers map[string]Provider, want func(id string) bool) error {
 	if _, err := d.ReadToken(); err != nil {
 		return err
 	}
@@ -53,7 +60,7 @@ func scanProviders(d *jsontext.Decoder, providers map[string]Provider, want map[
 		id := token.String()
 		var p Provider
 		opts := skipModels
-		if want[id] {
+		if want(id) {
 			opts = nil
 		}
 		if err := json.UnmarshalDecode(d, &p, opts); err != nil {

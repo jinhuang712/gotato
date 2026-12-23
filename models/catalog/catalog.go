@@ -7,11 +7,10 @@ package catalog
 
 import (
 	"bytes"
+	"cmp"
 	"compress/gzip"
 	_ "embed"
-	"encoding/json"
 	"fmt"
-	"io"
 	"maps"
 	"slices"
 	"sync"
@@ -52,7 +51,9 @@ type Provider struct {
 	// one to set first.
 	Env  []string `json:"env,omitempty"`
 	Wire Wire     `json:"wire,omitempty"`
-	// Endpoint is the complete URL requests are posted to.
+	// Endpoint is the complete URL requests are posted to. That of WireGemini
+	// ends before the model's name, which its API has in the path: package
+	// provider puts it there.
 	Endpoint string `json:"endpoint,omitempty"`
 	// CacheKeyHeader names the HTTP header that carries a Session's cache key
 	// (models.ModelRequest.CacheKey), one for each conversation, for a
@@ -118,12 +119,12 @@ func (m Model) TakesImages() bool { return slices.Contains(m.Inputs, InputImage)
 // put over p's model of that ID, or added.
 func (p Provider) Over(o Provider) Provider {
 	out := p
-	out.Name = orValue(o.Name, p.Name)
-	out.Wire = Wire(orValue(string(o.Wire), string(p.Wire)))
-	out.Endpoint = orValue(o.Endpoint, p.Endpoint)
-	out.CacheKeyHeader = orValue(o.CacheKeyHeader, p.CacheKeyHeader)
+	out.Name = cmp.Or(o.Name, p.Name)
+	out.Wire = cmp.Or(o.Wire, p.Wire)
+	out.Endpoint = cmp.Or(o.Endpoint, p.Endpoint)
+	out.CacheKeyHeader = cmp.Or(o.CacheKeyHeader, p.CacheKeyHeader)
 	if len(o.Env) > 0 {
-		out.Env = append(append([]string(nil), o.Env...), p.Env...)
+		out.Env = slices.Concat(o.Env, p.Env)
 	}
 	out.Models = maps.Clone(p.Models)
 	if out.Models == nil {
@@ -138,58 +139,27 @@ func (p Provider) Over(o Provider) Provider {
 // Over returns m with every fact o states put over it.
 func (m Model) Over(o Model) Model {
 	out := m
-	out.Name = orValue(o.Name, m.Name)
-	out.Wire = Wire(orValue(string(o.Wire), string(m.Wire)))
-	out.Endpoint = orValue(o.Endpoint, m.Endpoint)
-	out.Released = orValue(o.Released, m.Released)
-	if o.Window > 0 {
-		out.Window = o.Window
-	}
-	if o.Output > 0 {
-		out.Output = o.Output
-	}
+	out.Name = cmp.Or(o.Name, m.Name)
+	out.Wire = cmp.Or(o.Wire, m.Wire)
+	out.Endpoint = cmp.Or(o.Endpoint, m.Endpoint)
+	out.Released = cmp.Or(o.Released, m.Released)
+	out.Window = cmp.Or(o.Window, m.Window)
+	out.Output = cmp.Or(o.Output, m.Output)
+	out.Rates = cmp.Or(o.Rates, m.Rates)
+	out.ImageEdgePixels = cmp.Or(o.ImageEdgePixels, m.ImageEdgePixels)
+	out.ImagePixels = cmp.Or(o.ImagePixels, m.ImagePixels)
+	out.CacheMinutes = cmp.Or(o.CacheMinutes, m.CacheMinutes)
+	// An empty list states that the model takes none, where nil states nothing.
 	if o.Efforts != nil {
 		out.Efforts = o.Efforts
 	}
-	if o.Rates != nil {
-		out.Rates = o.Rates
-	}
 	if o.Inputs != nil {
 		out.Inputs = o.Inputs
-	}
-	if o.ImageEdgePixels > 0 {
-		out.ImageEdgePixels = o.ImageEdgePixels
-	}
-	if o.ImagePixels > 0 {
-		out.ImagePixels = o.ImagePixels
-	}
-	if o.CacheMinutes > 0 {
-		out.CacheMinutes = o.CacheMinutes
 	}
 	out.ThinkingBinding = m.ThinkingBinding || o.ThinkingBinding
 	out.MidSystem = m.MidSystem || o.MidSystem
 	out.ProgressNotes = m.ProgressNotes || o.ProgressNotes
 	return out
-}
-
-// orValue is value, or fallback when value is empty.
-func orValue(value, fallback string) string {
-	if value == "" {
-		return fallback
-	}
-	return value
-}
-
-// Parse reads a Catalog in its own form, as Store keeps it.
-func Parse(raw []byte) (Catalog, error) {
-	var c Catalog
-	if err := json.Unmarshal(raw, &c); err != nil {
-		return Catalog{}, fmt.Errorf("catalog: parse: %w", err)
-	}
-	if c.Providers == nil {
-		c.Providers = map[string]Provider{}
-	}
-	return c, nil
 }
 
 // SnapshotFile is the name of the trimmed catalog the program carries,
@@ -201,26 +171,16 @@ const SnapshotFile = "snapshot.json.gz"
 //go:embed snapshot.json.gz
 var snapshot []byte
 
-// embedded is the snapshot, parsed once.
-var embedded = sync.OnceValues(func() (Catalog, error) {
-	reader, err := gzip.NewReader(bytes.NewReader(snapshot))
-	if err != nil {
-		return Catalog{}, fmt.Errorf("catalog: read the snapshot: %w", err)
-	}
-	raw, err := io.ReadAll(reader)
-	if err != nil {
-		return Catalog{}, fmt.Errorf("catalog: read the snapshot: %w", err)
-	}
-	c, err := Parse(raw)
-	if err != nil {
-		return Catalog{}, err
-	}
-	return withOwnFacts(c), nil
-})
+// embedded is the snapshot, read once.
+var embedded = sync.OnceValue(func() Catalog { return scanEmbedded(every) })
+
+// Embedded is the catalog the program carries. Its maps are shared: a caller
+// copies what it changes.
+func Embedded() Catalog { return embedded() }
 
 // scanEmbedded is the catalog the program carries, with the models of only
-// the providers want names.
-func scanEmbedded(want map[string]bool) Catalog {
+// the providers want accepts.
+func scanEmbedded(want func(id string) bool) Catalog {
 	reader, err := gzip.NewReader(bytes.NewReader(snapshot))
 	if err == nil {
 		var c Catalog
@@ -240,14 +200,3 @@ type Source interface {
 
 // Lean is c itself: a catalog in memory holds every model already.
 func (c Catalog) Lean(func(id string, p Provider) bool) (Catalog, error) { return c, nil }
-
-// Embedded is the catalog the program carries. Its maps are shared: a caller
-// copies what it changes.
-func Embedded() Catalog {
-	c, err := embedded()
-	if err != nil {
-		// [IMPORTANT] the snapshot is written by our own program and checked by a test; a broken one is a build mistake.
-		panic(err)
-	}
-	return c
-}
