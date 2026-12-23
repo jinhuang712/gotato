@@ -125,6 +125,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A Record made with `record.FromDocument` numbers its Events on from the Document's and counts the Runs from before its Checkpoint; it began at 1 again and forgot them. The JSON of a `record.Document` gains `parent_seq` and `earlier_runs`.
 - Changed: A Registry refuses an AgentProfile with a nil among its `Tools`, `ToolSources` or `PickSources`, which panicked the first TaskSpec that named it, and a stored document with text after its JSON.
 - Changed: A profile whose compaction names a time zone that other Instances cannot look up, such as `time.Local`, has no document (`profile.ErrNotData`); it was written as UTC or under a name that reading it refuses.
+- Breaking: `host.RunRejected.Why` is a `host.RunRejectedWhy` and `host.RunWaiting.Why` a `host.RunWaitingWhy`, each with a constant for every reason; each was a `string`. The JSON is the same.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo
@@ -166,6 +167,15 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A fork at the Entry that closes a Segment (`ForkRequest.At`) takes the `compaction_ended` written with it; the fork held the Segment without the Context that uses it.
 - Fixed: A clone of a log with a `null` Entry fails with `invalid_argument` instead of a panic, and an Entry that cannot be read always gives that code with its cause.
 - Changed: A Rewind that names neither `Before` nor `After`, or both, is refused before the Session is read, and the text names the two fields.
+- Fixed: A pause that names no Run and comes while a Run is ending holds the Run that follows it, however short that one is; it could be lost, and the call answered that no Run was going.
+- Fixed: Every Run that is refused before it started says so in its error (`models.NotRun`), also one the core refuses; the HTTP API answered `not_run` false for that one.
+- Fixed: `session_fenced`, `store_write_failed` and `session_unloaded` are published once for each write that failed and each Session that left memory; they could come twice, and `session_unloaded` was missing when a warm Session was in use as the Instance drained. `session_fenced` says the position of the refused write, which was always 0, and a release that fails after a change between Runs is told too.
+- Fixed: A delete that fails, a Run that is refused and a caller that gives up leave the warm copy of the Session in memory with its timers; they dropped it, or began its time again.
+- Fixed: A Session made for a Run that never started is deleted under its Claim, also when the caller gave up while it was made.
+- Changed: When the work on a Session and its release both fail, the call returns the error of the work; `Runner.Rewind` returned the one of the release.
+- Changed: The Events of a change between Runs carry the Session's Agent, so `ForAgents` lets them through, and the keys of an `Update` are written in the order of their names.
+- Changed: The text of an error of the host starts with `host:`, and an AgentProfile or a TaskSpec that is not known is named; some texts started with `service:`.
+- Changed: An empty Session ID, a reserved metadata key and a wrong cache key are refused before the profile store is read. A nil `context.Context` is an error of the caller, as in the standard library, where the host replaced it.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store

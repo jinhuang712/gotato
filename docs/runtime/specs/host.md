@@ -103,7 +103,7 @@ After a Run the Instance keeps the Record and its Writer in memory, with no Clai
  next request, on this Instance:
    cancel any idle compaction (the request is served first)
    head check: does the Store hold Entries after my head?
-     no  ─▶ resume: write a Claim again (same Epoch) ─▶ run on the copy, nothing loaded
+     no  ─▶ claim it again (same Epoch) ─▶ run on the copy, nothing loaded
      yes ─▶ another Instance wrote: drop the copy, load from the last Checkpoint
 ```
 
@@ -112,7 +112,7 @@ The copy holds no Claim, so another Instance can take the Session over at any ti
 <a id="runtime-spec-host-a-runner-is-built-from"></a>
 ## A Runner is built from parts
 
-A Runner does seven jobs, and each is a part with its own lock and file, called in order (*The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*).
+A Runner does eight jobs, and each is a part with its own lock and file, called in order (*The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*).
 
 ```text
  Runner
@@ -123,6 +123,7 @@ A Runner does seven jobs, and each is a part with its own lock and file, called 
    feeds      the Instance's stream and the Feed of each Record in use
    streams    the Session streams open for clients
    releases   the Sessions whose release write failed, repaired on the heartbeat
+   asks       the pauses that wait for a Run to take them
    + the definitions, the store, one clock (internal/clock) and the test hooks
 ```
 
@@ -161,7 +162,7 @@ A message for a Run goes to the Writer; an Instance that is not the Writer says 
 
 On the Writer's Instance, `Runner.SetMetadata` stores and publishes each changed key as `metadata_changed`. During a saved Run the Event carries the open Run and Turn. An empty value deletes the key. Between Runs the Runner claims and releases the Session for the write. If a local Run is unsaved or releasing the Session, the call waits for the Session lock.
 
-For a live Run, `Runner.PauseSession(ctx, sessionID, runID, key)`, `Runner.ResumeSession(ctx, sessionID, runID, key)` and `Runner.PauseState(ctx, sessionID)` expose [the Loop's pause state](session.md#runtime-spec-session-pause). Active keys carry onto an automatic follow-on Run started for queued messages and can be lifted with either the original or follow-on Run ID. The Writer keeps the Claim and the Run's place in admission. With no Run in flight these calls return `ErrNoRun`. An Abort, Close or the deadline of a Drain can still stop a paused Run.
+For a live Run, `Runner.PauseSession(ctx, sessionID, runID, key)`, `Runner.ResumeSession(ctx, sessionID, runID, key)` and `Runner.PauseState(ctx, sessionID)` expose [the Loop's pause state](session.md#runtime-spec-session-pause). A pause with no `runID` holds the Run going, or the next one to begin when that one is ending. Active keys carry onto an automatic follow-on Run started for queued messages and can be lifted with either the original or follow-on Run ID. The Writer keeps the Claim and the Run's place in admission. With no Run in flight these calls return `ErrNoRun`. An Abort, Close or the deadline of a Drain can still stop a paused Run.
 
 <a id="runtime-spec-host-bounded-writes"></a>
 ## Bounded writes
@@ -173,4 +174,4 @@ A write of the Writer has a bound of its own, so a Run's last write outlives a c
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [Stay inside the boundary](../DESIGNS.md#stay-inside-the-boundary), [No instance is special](../DESIGNS.md#no-instance-is-special) and [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time), *Many instances*, and decisions *The store is the truth, and memory is a cache*, *One writer per Session, by a claim with an epoch*, *No Session is bound to an instance, and many instances behave like one*, *Correctness is Gotato's, routing is the infrastructure's*, *Instances coordinate through the store's conditional writes, with one liveness row each*, *A warm copy is a cache with a head check, not a lock*, *When the hash missed, the answer names the writer* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

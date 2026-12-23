@@ -123,13 +123,13 @@ An Instance proves it is alive with one row, however many Sessions it holds. `Be
 <a id="runtime-spec-store-the-writer"></a>
 ## The Writer
 
-A Writer writes one Record's Entries to a Store as the Instance that holds its Claim. Every change to the Record queues an Entry, and `Flush` writes what is queued in one write.
+A Writer writes one Record's Entries to a Store as the Instance that holds its Claim. Every change to the Record queues an Entry, and `Flush` writes what is queued in one write. The host loads a Record and claims it in two steps, so it can look at who holds the Record before it writes.
 
 ```text
  CreateWriter   a new Record: write session_created with the first Claim            Create
- OpenWriter     Load; ask the host's holder check; claim with the next Epoch;      Load, then Append
-                end a Run that never ended as `interrupted`
- resume         claim again on a warm copy, with the same Epoch                     Append
+ OpenWriter     Load, then claim                                                    Load, then Append
+ claim          write a Claim, with the next Epoch on a Record another Instance     Append
+                held, and end a Run that never ended as `interrupted`
  Stale          does the Store hold Entries after my head?                          Log(after=head, limit=1)
  Flush, Release write what is queued; Release adds session_released                 Append
 ```
@@ -168,4 +168,4 @@ A write goes to a temporary file, is synced, and is then linked to its name. Lin
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth), [No instance is special](../DESIGNS.md#no-instance-is-special), [A Session has one writer at a time](../DESIGNS.md#a-session-has-one-writer-at-a-time) and [The contract is versioned, and a break is written down](../DESIGNS.md#the-contract-is-versioned-and-a-break-is), *Store*, and decisions *The store is the truth, and memory is a cache*, *A conformance suite ships with the store contract*, *The Record is an append-only log*, *One writer per Session, by a claim with an epoch*, *Instances coordinate through the store's conditional writes, with one liveness row each*, *The store contract holds only what every store must do*, *Each package is one layer, named for its job*, *Every Entry a rebuild reads is a fact* and *A delete keeps nothing, and the Record epoch tells two lives of an ID apart*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.4 -->
