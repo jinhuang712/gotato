@@ -14,9 +14,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/signal"
-	"sort"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -33,47 +34,22 @@ var wires = map[string]wire.API{
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
-	if err := run(ctx, os.Args[1:], os.Stdout, os.Getenv); err != nil {
+	err := run(ctx, os.Args[1:], os.Stdout, os.Getenv)
+	stop()
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "modelcall:", err)
-		stop()
 		os.Exit(1)
 	}
 }
 
-// run reads the flags, calls the model once with the prompt and writes the
+// run calls the model that args name once with the prompt, and writes the
 // reply's text to out. The key is read from the environment through env.
 func run(ctx context.Context, args []string, out io.Writer, env func(string) string) error {
-	flags := flag.NewFlagSet("modelcall", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	api := flags.String("wire", "anthropic-messages", "the wire API: "+strings.Join(wireNames(), ", "))
-	endpoint := flags.String("endpoint", "", "the complete URL requests are posted to")
-	name := flags.String("model", "", "the model's name")
-	keyEnv := flags.String("key-env", "", "the environment variable that holds the API key; empty sends no key")
-	if err := flags.Parse(args); err != nil {
-		return err
-	}
-	spoken, known := wires[*api]
-	if !known {
-		return fmt.Errorf("the wire %q is none of %s", *api, strings.Join(wireNames(), ", "))
-	}
-	if flags.NArg() != 1 {
-		return errors.New("give the prompt as one argument")
-	}
-	key := ""
-	if *keyEnv != "" {
-		if key = env(*keyEnv); key == "" {
-			return fmt.Errorf("the environment variable %s is empty", *keyEnv)
-		}
-	}
-	model, err := wire.New(spoken, wire.Connection{Endpoint: *endpoint, APIKey: key}, models.ModelConfig{
-		Name:  *name,
-		Facts: models.ModelFacts{Window: models.WindowUnknown()},
-	})
+	model, prompt, err := parse(args, env)
 	if err != nil {
 		return err
 	}
-	reply, err := call(ctx, model, flags.Arg(0))
+	reply, err := call(ctx, model, prompt)
 	if err != nil {
 		return err
 	}
@@ -81,14 +57,49 @@ func run(ctx context.Context, args []string, out io.Writer, env func(string) str
 	return err
 }
 
+// parse reads the model and the prompt from the arguments.
+func parse(args []string, env func(string) string) (models.Model, string, error) {
+	names := strings.Join(slices.Sorted(maps.Keys(wires)), ", ")
+	flags := flag.NewFlagSet("modelcall", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	api := flags.String("wire", "anthropic-messages", "the wire API: "+names)
+	endpoint := flags.String("endpoint", "", "the complete URL requests are posted to")
+	name := flags.String("model", "", "the model's name")
+	keyEnv := flags.String("key-env", "", "the environment variable that holds the API key; empty sends no key")
+	if err := flags.Parse(args); err != nil {
+		return nil, "", err
+	}
+	spoken, known := wires[*api]
+	if !known {
+		return nil, "", fmt.Errorf("the wire %q is none of %s", *api, names)
+	}
+	if flags.NArg() != 1 {
+		return nil, "", errors.New("give the prompt as one argument")
+	}
+	key := ""
+	if *keyEnv != "" {
+		if key = env(*keyEnv); key == "" {
+			return nil, "", fmt.Errorf("the environment variable %s is empty", *keyEnv)
+		}
+	}
+	model, err := wire.New(spoken, wire.Connection{Endpoint: *endpoint, APIKey: key}, models.ModelConfig{
+		Name:  *name,
+		Facts: models.ModelFacts{Window: models.WindowUnknown()},
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	return model, flags.Arg(0), nil
+}
+
 // call sends one user text and reads the reply to its end. When the Model
 // says it sends the request again, what was received is dropped, since the
 // new reply is the whole reply.
 func call(ctx context.Context, model models.Model, prompt string) (models.Message, error) {
-	reply := models.NewReplyBuilder(models.Message{}, 0)
-	ctx = models.WithModelRetryReporter(ctx, func(models.ModelRetry) {
-		reply = models.NewReplyBuilder(models.Message{}, 0)
-	})
+	var reply *models.ReplyBuilder
+	begin := func() { reply = models.NewReplyBuilder(models.Message{}, 0) }
+	begin()
+	ctx = models.WithModelRetryReporter(ctx, func(models.ModelRetry) { begin() })
 	stream, err := model.Stream(ctx, models.ModelRequest{Messages: []models.Message{models.UserMessage(prompt)}})
 	if err != nil {
 		return models.Message{}, err
@@ -104,14 +115,4 @@ func call(ctx context.Context, model models.Model, prompt string) (models.Messag
 		}
 	}
 	return reply.Message(), nil
-}
-
-// wireNames returns the names of the wire APIs, in order.
-func wireNames() []string {
-	names := make([]string, 0, len(wires))
-	for name := range wires {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	return names
 }
