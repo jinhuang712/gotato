@@ -177,3 +177,7 @@ func (ix streamIndex) exchange(key string) []string {
 	}
 	return ix.keys[ix.exchanges[i].from:ix.exchanges[i].to]
 }
+
+// findMarkStyle gives the row of the current match the ground of a selected
+// row, reaching past its edges so that its text does not move.
+var findMarkStyle = s.Of(s.Background(colors.fill2), s.Radius(radiusControl), s.Margin(-gapTight, -gapLoose), s.Padding(gapTight, gapLoose))

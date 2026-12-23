@@ -9,8 +9,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// toolMenu uses the same fold as the line itself, including the verbose
-// default. Copy input keeps the original arguments, not the line's summary.
+// toolMenu gives a tool call's line its menu, whose first entry folds and unfolds
+// the call as a click on the line does. Copy input keeps the original arguments, not the line's summary.
 func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, open func() bool) {
 	c := ui.Current()
 	a.popups.contextMenu(line, func(m *letterMenu) {

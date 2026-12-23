@@ -2,8 +2,6 @@ package window
 
 import (
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -25,9 +23,9 @@ func (l listing) tallyOf(rows []contract.SessionInfo) stateTally {
 	return t
 }
 
-// summaryOrder is the order the eye meets the states in on a folded group's
-// line: what went wrong, then what is finished, then what still goes.
-var summaryOrder = [...]cardState{cardFailed, cardDone, cardRunning}
+// urgency is the states in the order they ask for the person: what went wrong,
+// then what is finished, what still goes, and what says nothing.
+var urgency = [...]cardState{cardFailed, cardDone, cardRunning, cardIdle}
 
 // markLimit is how many conversations in one state get a mark each on a
 // folded group's line. The eye takes in about four things without counting,
@@ -61,8 +59,8 @@ func (r summaryRun) marks() int {
 // else goes on, so a quiet group still says how many it holds.
 func (t stateTally) runs() []summaryRun {
 	var runs []summaryRun
-	for _, state := range summaryOrder {
-		if t[state] > 0 {
+	for _, state := range urgency {
+		if t[state] > 0 && state != cardIdle {
 			runs = append(runs, summaryRun{state, t[state]})
 		}
 	}
@@ -74,27 +72,18 @@ func (t stateTally) runs() []summaryRun {
 
 // tallyWords are the states of a tally in words, for the tooltip and for a
 // person who does not see the marks.
-var tallyWords = map[cardState]string{cardFailed: "failed", cardDone: "done", cardRunning: "running", cardIdle: "idle"}
+var tallyWords = [...]string{cardFailed: "failed", cardDone: "done", cardRunning: "running", cardIdle: "idle"}
 
 // words says every state of the group, idle included: "1 failed, 2 running,
 // 5 idle".
 func (t stateTally) words() string {
-	var parts []string
-	for _, state := range append(summaryOrder[:], cardIdle) {
+	var states []tally
+	for _, state := range urgency {
 		if t[state] > 0 {
-			parts = append(parts, strconv.Itoa(t[state])+" "+tallyWords[state])
+			states = append(states, tally{n: t[state], word: tallyWords[state]})
 		}
 	}
-	return strings.Join(parts, ", ")
-}
-
-// total is how many conversations the tally counts.
-func (t stateTally) total() int {
-	n := 0
-	for _, c := range t {
-		n += c
-	}
-	return n
+	return wordsOf(states)
 }
 
 // The room between two marks of one state on a folded group's line, in points.
@@ -117,13 +106,4 @@ func (b *sidebar) foldedEnd(it sideItem) {
 			})
 		}
 	})
-}
-
-// stateSince is when a Session's card last changed what it says: when its
-// last Run ended, else when the conversation last changed.
-func stateSince(s contract.SessionInfo) time.Time {
-	if !s.Running && s.Last != nil && !s.Last.EndedAt.IsZero() {
-		return s.Last.EndedAt
-	}
-	return s.UpdatedAt
 }

@@ -22,13 +22,14 @@ func webAddress(address string) bool {
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
 }
 
-// openPage opens a page's address in the browser, as a link in a reply is
-// opened.
-func (v *cardsView) openPage(address string) {
+// pageOpener returns what opens a page's address in the browser, as a link in a
+// reply is opened, and nil for an address of no page.
+func (*cardsView) pageOpener(address string) func() {
 	// [SECURITY] the address comes from the model, and any scheme but http and https would open an app or a file.
-	if webAddress(address) {
-		ui.Current().OpenURL(address)
+	if !webAddress(address) {
+		return nil
 	}
+	return func() { ui.Current().OpenURL(address) }
 }
 
 // usedActOf is what an item of the card of the given name does.
@@ -51,26 +52,20 @@ func (v *cardsView) usedActOf(card string, it usedItem) usedAct {
 			m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Title) })
 		}}
 	}
-	act := usedAct{menu: func(m *letterMenu) {
-		if webAddress(it.Address) {
-			m.Item("Open in browser", ui.KeyO).Icon(iconToolPage).OnClick(func() { v.openPage(it.Address) })
+	open := v.pageOpener(it.Address)
+	return usedAct{click: open, menu: func(m *letterMenu) {
+		if open != nil {
+			m.Item("Open in browser", ui.KeyO).Icon(iconToolPage).OnClick(open)
 		}
 		m.Item("Copy address", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Address) })
 	}}
-	if webAddress(it.Address) {
-		act.click = func() { v.openPage(it.Address) }
-	}
-	return act
 }
 
 // usedUnder is the line under the name of an item: the folder of a file, "Skill",
 // the host of a page, or "Search".
 func (v *cardsView) usedUnder(card string, it usedItem) func() string {
-	switch card {
-	case cardFiles:
+	if card == cardFiles {
 		return func() string { return v.a.files.folderOf(it.Detail) }
-	case cardExtensions:
-		return func() string { return "Skill" }
 	}
 	return func() string { return it.Detail }
 }

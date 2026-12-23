@@ -68,7 +68,7 @@ func (a *App) headerFolder() {
 // folder writes the folder of the open conversation, or of a new one: the
 // name of its Workspace, when it works in one.
 func (a *App) folder() string {
-	dir := a.workspaceOf(a.convs.current())
+	dir := a.here()
 	if w, ok := a.spaces.byDir(dir); ok {
 		return w.Name
 	}

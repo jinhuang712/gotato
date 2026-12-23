@@ -33,14 +33,10 @@ func (l listing) split(all []contract.SessionInfo) (pins, rest []contract.Sessio
 	return pins, rest
 }
 
-// pinRank is where its state puts a pinned card: what went wrong first, then
-// what is finished, what runs, and what says nothing.
+// pinRank is where its state puts a pinned card.
 func pinRank(state cardState) int {
-	return slices.Index(pinOrder[:], state)
+	return slices.Index(urgency[:], state)
 }
-
-// pinOrder is the states of a pinned card in the order of their cards.
-var pinOrder = [...]cardState{cardFailed, cardDone, cardRunning, cardIdle}
 
 // comparePins orders two pinned Sessions: by what their cards say, and the
 // one that changed last first among those that say the same. Pinned is the
@@ -131,4 +127,13 @@ func (a *App) togglePinned() {
 	p := a.prefs.Peek()
 	p.PinnedFolded = !p.PinnedFolded
 	a.prefs.keep(p)
+}
+
+// stateSince is when a Session's card last changed what it says: when its
+// last Run ended, else when the conversation last changed.
+func stateSince(s contract.SessionInfo) time.Time {
+	if !s.Running && s.Last != nil && !s.Last.EndedAt.IsZero() {
+		return s.Last.EndedAt
+	}
+	return s.UpdatedAt
 }

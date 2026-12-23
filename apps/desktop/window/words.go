@@ -47,14 +47,6 @@ const (
 	wordCompacting = "Compacting"
 )
 
-// sendWays are the ways to send a message while a Run goes, with the keys
-// of each.
-var sendWays = []struct{ kind, label, action string }{
-	{contract.MessageSteer, "Send at the next step", "send"},
-	{contract.MessageFollowUp, "Send when the task ends", "follow_up"},
-	{contract.MessageInterrupt, "Interrupt and send", "interrupt"},
-}
-
 // queueNote says when a queued message is taken, for the ones that are not
 // taken at the next step.
 func queueNote(source string) string {
@@ -76,9 +68,8 @@ const (
 )
 
 // seconds writes a duration as the person reads it: 4s, 12s, 2m 05s, 3h 05m,
-// 11d 21h.
-// Under a second it writes nothing, because a time that short tells the
-// person nothing.
+// 11d 21h. Under a second it writes nothing, because a time that short tells
+// the person nothing.
 func seconds(d time.Duration) string {
 	switch {
 	case d < time.Second:
@@ -121,4 +112,12 @@ func capitalized(text string) string {
 		return text
 	}
 	return string(unicode.ToUpper(r)) + text[size:]
+}
+
+// short writes a path with the home directory as "~".
+func (a *App) short(path string) string {
+	if a.cfg.Home != "" && (path == a.cfg.Home || strings.HasPrefix(path, a.cfg.Home+"/")) {
+		return "~" + strings.TrimPrefix(path, a.cfg.Home)
+	}
+	return path
 }

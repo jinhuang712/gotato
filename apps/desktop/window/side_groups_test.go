@@ -335,3 +335,12 @@ func TestSideValuesAndFolds(t *testing.T) {
 		t.Errorf("the list given changed to %q", folded)
 	}
 }
+
+// total is how many conversations the tally counts.
+func (t stateTally) total() int {
+	n := 0
+	for _, c := range t {
+		n += c
+	}
+	return n
+}

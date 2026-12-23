@@ -10,10 +10,10 @@ import (
 )
 
 // textRun is a run of a text that a search looked in: marked when it is the
-// text looked for.
+// text looked for, and now when it is the current match of the find field too.
 type textRun struct {
-	text   string
-	marked bool
+	text        string
+	marked, now bool
 }
 
 // markedRuns cuts text into runs, marking each place that holds one of
@@ -23,7 +23,7 @@ type textRun struct {
 func markedRuns(text string, needles ...string) []textRun {
 	runes, lower := []rune(text), []rune(strings.ToLower(text))
 	places := matchPlaces(lower, needles)
-	if len(places) == 0 || len(lower) != len(runes) {
+	if len(places) == 0 {
 		return []textRun{{text: text}}
 	}
 	var runs []textRun
@@ -44,8 +44,9 @@ func markedRuns(text string, needles ...string) []textRun {
 // textPlace is a place in a text, from one letter up to another.
 type textPlace struct{ from, to int }
 
-// matchPlaces uses the same order as MyGo's TextHighlight in replies.
-// Take the first match, longest at the same start, then skip overlaps.
+// matchPlaces is where lower holds one of needles: of two that overlap the
+// first, and the longest of those that start together, as MyGo's TextHighlight
+// has it in replies.
 func matchPlaces(lower []rune, needles []string) []textPlace {
 	var places []textPlace
 	for _, n := range needles {
@@ -80,32 +81,23 @@ func appendNeedlePlaces(places []textPlace, lower, needle []rune) []textPlace {
 	return places
 }
 
-// foundRun is a run of a text the find field looks in: a match when marked,
-// and its current match when now.
-type foundRun struct {
-	text        string
-	marked, now bool
-}
-
 // foundRuns cuts text of the item id into runs, marking each match of spot
 // and its current one. before is the text of the item that comes before it,
 // whose matches count first.
-func foundRuns(spot findSpot, id, before, text string) []foundRun {
+func foundRuns(spot findSpot, id, before, text string) []textRun {
 	if spot.query == "" {
-		return []foundRun{{text: text}}
+		return []textRun{{text: text}}
 	}
 	needles := spot.needles()
 	runs := markedRuns(text, needles...)
-	out := make([]foundRun, len(runs))
 	nth := len(matchPlaces([]rune(strings.ToLower(before)), needles))
 	for i, r := range runs {
-		out[i] = foundRun{text: r.text, marked: r.marked}
 		if r.marked {
-			out[i].now = spot.item == id && spot.nth == nth
+			runs[i].now = spot.item == id && spot.nth == nth
 			nth++
 		}
 	}
-	return out
+	return runs
 }
 
 // foundSpans is text of the item id with each match of the find field
@@ -125,7 +117,3 @@ func (k kit) foundSpans(spot findSpot, id, before, text string) []ui.Span {
 	}
 	return spans
 }
-
-// findMarkStyle gives the row of the current match the ground of a selected
-// row, reaching past its edges so that its text does not move.
-var findMarkStyle = s.Of(s.Background(colors.fill2), s.Radius(radiusControl), s.Margin(-gapTight, -gapLoose), s.Padding(gapTight, gapLoose))

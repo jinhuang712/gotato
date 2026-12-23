@@ -76,7 +76,7 @@ func (s *spaceState) open(id string) *spacePage {
 // another Workspace.
 func (s *spaceState) openNew() *spacePage {
 	p := s.newPage("")
-	dir := s.a.workspaceOf(s.a.convs.current())
+	dir := s.a.here()
 	if _, named := s.byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
 		p.folders.Set([]string{dir})
 	}

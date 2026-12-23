@@ -132,23 +132,24 @@ func (s *spaceState) folderActions(f contract.WorkspaceFolder, full string, src 
 // addFolder asks the person for a folder with the system's dialog and adds it
 // to the list, unless it is there.
 func (s *spaceState) addFolder(src folderSource) {
-	if s.a.cfg.PickFolder == nil {
-		return
-	}
 	from := s.a.cfg.Home
 	if list := src.list(); len(list) > 0 {
 		from = s.expand(list[len(list)-1].Path)
 	}
-	go func() {
-		dir, ok := s.a.cfg.PickFolder(from)
-		if !ok {
-			return
+	s.askFolder(from, func(dir string) {
+		if now := paths(src.list()); !slices.Contains(now, dir) {
+			src.set(append(now, dir))
 		}
-		s.a.daemon.post(func() {
-			now := paths(src.list())
-			if !slices.Contains(now, dir) {
-				src.set(append(now, dir))
-			}
-		})
+	})
+}
+
+// askFolder asks the person for a folder with the system's dialog, which starts
+// at from, and runs then with the one they choose. The buttons that lead here
+// show only where there is such a dialog.
+func (s *spaceState) askFolder(from string, then func(dir string)) {
+	go func() {
+		if dir, ok := s.a.cfg.PickFolder(from); ok {
+			s.a.daemon.post(func() { then(dir) })
+		}
 	}()
 }

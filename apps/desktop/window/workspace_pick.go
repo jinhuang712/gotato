@@ -41,7 +41,7 @@ func (s *spaceState) placeButton() {
 			style.When(s.pickOpen, style.Background(s.a.look.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
-			ui.DynamicOn(func() *ui.SVG { return s.placeIcon(s.a.workspaceOf(s.a.convs.current())) }, func(svg *ui.SVG) {
+			ui.DynamicOn(func() *ui.SVG { return s.placeIcon(s.a.here()) }, func(svg *ui.SVG) {
 				ui.Icon(svg).Style(style.Width(iconSize), style.Height(iconSize))
 			})
 			ui.Text(s.a.folder).Style(style.SingleLine(true))
@@ -64,18 +64,17 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 // inSpace says the place a conversation works in is a named Workspace. A
 // binding that calls it follows the choice.
 func (s *spaceState) inSpace() bool {
-	_, ok := s.byDir(s.a.workspaceOf(s.a.convs.current()))
+	_, ok := s.byDir(s.a.here())
 	return ok
 }
 
-// places are the rows of the panel: the named Workspaces, and the last plain
+// places are the rows of the panel, with picked the place in use: the named Workspaces, and the last plain
 // folders that conversations worked in, with the folder picked before them
 // when it is not one of them, and no folder after them.
-func (s *spaceState) places() (spaces, folders []pickRow) {
+func (s *spaceState) places(picked string) (spaces, folders []pickRow) {
 	for _, w := range s.list.Get().Workspaces {
 		spaces = append(spaces, pickRow{dir: w.Dir, label: w.Name, icon: iconWorkspace})
 	}
-	picked := s.a.workspaceOf(s.a.convs.current())
 	dirs := []string{}
 	for _, info := range s.a.convs.sessions.Get() {
 		dir := info.Workspace
@@ -98,8 +97,8 @@ func (s *spaceState) places() (spaces, folders []pickRow) {
 // each group under a line. The row of the place in use takes the focus as the
 // panel opens. No place is offered while a Run goes, which keeps its folder.
 func (s *spaceState) placeRows() {
-	spaces, folders := s.places()
-	picked := s.a.workspaceOf(s.a.convs.current())
+	picked := s.a.here()
+	spaces, folders := s.places(picked)
 	ui.Show(s.a.convs.running, func() {
 		ui.Text("The folder can change once the task ends.").Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.Padding(gapTight, menuPad))
 	})

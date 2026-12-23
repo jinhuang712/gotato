@@ -50,14 +50,6 @@ func notMoved(err error) string {
 // pickFolder lets the person choose the folder the conversation works in
 // with the system's dialog.
 func (s *spaceState) pickFolder() {
-	if s.a.cfg.PickFolder == nil {
-		return
-	}
 	cv := s.a.convs.current()
-	from := s.a.workspaceOf(cv)
-	go func() {
-		if dir, ok := s.a.cfg.PickFolder(from); ok {
-			s.a.daemon.post(func() { s.workIn(cv, dir) })
-		}
-	}()
+	s.askFolder(s.a.workspaceOf(cv), func(dir string) { s.workIn(cv, dir) })
 }

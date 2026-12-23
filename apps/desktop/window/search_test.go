@@ -205,14 +205,14 @@ func TestMarkedRuns(t *testing.T) {
 		text, find string
 		want       []textRun
 	}{
-		{"Read chat.go and CHAT.GO", "chat.go", []textRun{{"Read ", false}, {"chat.go", true}, {" and ", false}, {"CHAT.GO", true}}},
-		{"有一笔退款还没到账", "退款", []textRun{{"有一笔", false}, {"退款", true}, {"还没到账", false}}},
-		{"nothing here", "refund", []textRun{{"nothing here", false}}},
-		{"refund", "", []textRun{{"refund", false}}},
-		{"The refund of May", "MAY refund", []textRun{{"The ", false}, {"refund", true}, {" of ", false}, {"May", true}}},
-		{"refunded", "fund refund ed", []textRun{{"refund", true}, {"ed", true}}},
-		{"abcde", "a ab bc cde", []textRun{{"ab", true}, {"cde", true}}},
-		{"退款在五月", "五月 退款", []textRun{{"退款", true}, {"在", false}, {"五月", true}}},
+		{"Read chat.go and CHAT.GO", "chat.go", []textRun{{text: "Read "}, {text: "chat.go", marked: true}, {text: " and "}, {text: "CHAT.GO", marked: true}}},
+		{"有一笔退款还没到账", "退款", []textRun{{text: "有一笔"}, {text: "退款", marked: true}, {text: "还没到账"}}},
+		{"nothing here", "refund", []textRun{{text: "nothing here"}}},
+		{"refund", "", []textRun{{text: "refund"}}},
+		{"The refund of May", "MAY refund", []textRun{{text: "The "}, {text: "refund", marked: true}, {text: " of "}, {text: "May", marked: true}}},
+		{"refunded", "fund refund ed", []textRun{{text: "refund", marked: true}, {text: "ed", marked: true}}},
+		{"abcde", "a ab bc cde", []textRun{{text: "ab", marked: true}, {text: "cde", marked: true}}},
+		{"退款在五月", "五月 退款", []textRun{{text: "退款", marked: true}, {text: "在"}, {text: "五月", marked: true}}},
 	}
 	for _, c := range cases {
 		if got := markedRuns(c.text, contract.SearchWords(c.find)...); !slices.Equal(got, c.want) {
@@ -267,7 +267,7 @@ func TestASearchOfSeveralWordsFindsEachWord(t *testing.T) {
 }
 
 // markedTexts is the texts of the runs that are marked.
-func markedTexts(runs []foundRun) []string {
+func markedTexts(runs []textRun) []string {
 	var marked []string
 	for _, r := range runs {
 		if r.marked {

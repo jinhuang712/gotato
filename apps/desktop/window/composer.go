@@ -119,6 +119,10 @@ func (a *App) workspaceOf(cv *conversation) string {
 	return a.workspace.Get()
 }
 
+// here is the folder the open conversation works in, or a new one will. A
+// binding that calls it follows both.
+func (a *App) here() string { return a.workspaceOf(a.convs.current()) }
+
 // composerHint is the composer's placeholder: what the next message does in
 // the open conversation.
 func (c *composerView) composerHint() string {

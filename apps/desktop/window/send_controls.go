@@ -9,6 +9,14 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// sendWays are the ways to send a message while a Run goes, with the keys
+// of each.
+var sendWays = []struct{ kind, label, action string }{
+	{contract.MessageSteer, "Send at the next step", "send"},
+	{contract.MessageFollowUp, "Send when the task ends", "follow_up"},
+	{contract.MessageInterrupt, "Interrupt and send", "interrupt"},
+}
+
 // runControls keeps Stop at the right edge throughout a Run. A draft
 // adds the ways to send on its left without moving the stop target.
 func (c *composerView) runControls(size ui.Reader[ui.Size]) {

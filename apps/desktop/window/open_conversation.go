@@ -1,6 +1,13 @@
 package window
 
-import "github.com/egoist/mygo/ui"
+import (
+	"context"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
 
 // NewConversation opens an empty conversation. It is what the menu's New
 // Conversation does.
@@ -44,4 +51,51 @@ type standpoint struct {
 // still stands where they asked.
 func (a *App) stands() standpoint {
 	return standpoint{ui.Untrack(a.panes.shown), a.convs.selected.Peek(), a.started.Peek()}
+}
+
+// startNew opens an empty conversation: its Session is created with its
+// first message.
+func (a *App) startNew() {
+	a.started.Update(func(n int) int { return n + 1 })
+	a.problem.Set("")
+	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
+	// to show for a moment, followSeen would keep a result nobody saw as looked at.
+	a.convs.selected.Set("")
+	a.panes.showOnly(paneBody)
+	a.picker.pickedModel.Set("")
+	a.picker.pickedEffort.Set("")
+	a.draft.focus()
+}
+
+// askAgent opens a new conversation whose composer asks the Agent for what
+// text says, over what the person is typing.
+func (a *App) askAgent(text string) {
+	a.draft.stayHere()
+	typed := a.draft.Peek()
+	a.startNew()
+	// A second press finds the text of the first.
+	if !strings.HasPrefix(typed, text) {
+		a.draft.Set(over(text, typed))
+	}
+}
+
+// remove deletes a conversation that has no Run in flight, and closes it
+// when it is the open one.
+func (a *App) remove(id string) {
+	a.convs.sessions.change(change[[]contract.SessionInfo]{key: id, send: func(daemon Backend, ctx context.Context) error {
+		return daemon.Delete(ctx, id)
+	}}, func(err error) {
+		if err != nil {
+			a.problem.Set(problemOf("The conversation could not be deleted", err))
+			return
+		}
+		if cv := a.convs.byID[id]; cv != nil {
+			cv.stop()
+			delete(a.convs.byID, id)
+		}
+		a.setPin(id, false)
+		if a.convs.selected.Peek() == id {
+			a.startNew()
+		}
+	})
 }

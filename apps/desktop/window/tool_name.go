@@ -6,11 +6,10 @@ import (
 )
 
 // toolName is the ID of a tool the window has no verb for, such as one of an
-// MCP server, written as words, since the line speaks the person's words and
-// not the runtime's: its parts, which an underscore, a dash, a dot or a capital
-// starts, apart and in lower case, but one all in capitals, and the first
-// letter a capital. "weather_lookup" is "Weather lookup", "github__getPR" is
-// "Github get PR".
+// MCP server, written as words. An underscore, a dash, a dot or a capital starts
+// a new word. The words are in lower case, apart from the first letter of all
+// and from a word that is all in capitals: "weather_lookup" is "Weather lookup",
+// and "github__getPR" is "Github get PR".
 func toolName(id string) string {
 	var words []string
 	for _, part := range strings.FieldsFunc(id, toolNameBreak) {

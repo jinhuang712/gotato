@@ -24,10 +24,13 @@ var outputFont = s.Of(s.Font("monospace"), s.FontSize(sizeCaption), s.SingleLine
 // followingIcon marks an output that is followed.
 var followingIcon = icon(`<path d="M8 2.8v7M5 7l3 3 3-3M3.5 13h9"/>`)
 
-// outputPlace is where an output is scrolled to: at its end, which it follows,
-// or y under the line that was its first one then.
+// outputPlace is where an output is scrolled to.
 type outputPlace struct {
+	// atEnd says it is at its end, which it follows. The rest counts only while
+	// it is not.
 	atEnd bool
+	// x and y are how far it is scrolled, and first the number of the line that
+	// was its first one then.
 	x, y  float32
 	first int
 }

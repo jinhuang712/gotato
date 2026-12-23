@@ -60,7 +60,7 @@ func TestUsedExtensions(t *testing.T) {
 	if got.Total != 2 || !slices.Equal(got.Kinds, []usedKind{{"Skills", 2}}) {
 		t.Errorf("card = %+v", got)
 	}
-	if got.Items[0].Title != "docs" || got.Items[1].Title != "go" || got.Items[0].Detail != "Skills" {
+	if got.Items[0].Title != "docs" || got.Items[1].Title != "go" || got.Items[0].Detail != "Skill" {
 		t.Errorf("items = %+v", got.Items)
 	}
 }

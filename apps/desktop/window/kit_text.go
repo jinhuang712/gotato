@@ -1,6 +1,7 @@
 package window
 
 import (
+	"math"
 	"strconv"
 
 	s "github.com/egoist/mygo/style"
@@ -199,4 +200,10 @@ func (k *kit) keycaps(keys []string) {
 			})
 		}
 	})
+}
+
+// textWidth is the width of a text in the given size, with figures of one width,
+// up to the next whole point.
+func textWidth(text string, size float32) float32 {
+	return float32(math.Ceil(float64(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width)))
 }

@@ -85,14 +85,17 @@ func (a *App) unsentHere() []unsent {
 // unsentText says how many messages were refused, and why when it is one.
 func (a *App) unsentText() string {
 	here := a.unsentHere()
-	switch {
-	case len(here) == 0:
+	if len(here) == 0 {
 		return ""
-	case len(here) > 1 && here[0].session == "" && a.convs.selected.Get() != "":
+	}
+	// elsewhere says the messages were for new conversations, and another shows.
+	elsewhere := here[0].session == "" && a.convs.selected.Get() != ""
+	switch {
+	case len(here) > 1 && elsewhere:
 		return plural(len(here), "message") + " of new conversations were not sent."
 	case len(here) > 1:
 		return plural(len(here), "message") + " were not sent."
-	case here[0].session == "" && a.convs.selected.Get() != "":
+	case elsewhere:
 		return "The first message of a new conversation was not sent."
 	}
 	return cmp.Or(here[0].why, sentence(failedToSend))

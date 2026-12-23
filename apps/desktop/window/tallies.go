@@ -2,7 +2,6 @@ package window
 
 import (
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 
@@ -17,9 +16,10 @@ const (
 	kindGap   = 6
 	kindApart = 10
 	// kindSmall is the size of an icon in a small card of the sidebar, smallGap
-	// and smallApart the room around it, and tightGap and tightApart the same
-	// for a card that counts more than tightOver in all or shows more than
-	// tightKinds icons, whose counts and icons take more room.
+	// the room between it and its count, smallApart that between two of them, and
+	// tightGap and tightApart the same for a card that counts more than tightOver
+	// in all or shows more than tightKinds icons, whose counts and icons take more
+	// room.
 	kindSmall  = 12
 	smallGap   = 3
 	smallApart = 9
@@ -70,10 +70,4 @@ func smallGaps(total, kinds int) (gap, apart float32) {
 		return tightGap, tightApart
 	}
 	return smallGap, smallApart
-}
-
-// textWidth is the width of a text in the given size, with figures of one width,
-// up to the next whole point.
-func textWidth(text string, size float32) float32 {
-	return float32(math.Ceil(float64(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width)))
 }

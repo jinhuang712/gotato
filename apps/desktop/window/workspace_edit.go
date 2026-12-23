@@ -53,11 +53,9 @@ func (s *spaceState) delete(p *spacePage) {
 func (s *spaceState) newBody(p *spacePage) {
 	blank := func() bool { return strings.TrimSpace(p.name.Get()) == "" }
 	create := func() { s.create(p) }
-	ui.Column().Style(style.Gap(gapTight)).Children(func() {
-		ui.Row().Style(style.Gap(gapLoose), style.Align(style.Start)).Children(func() {
-			s.nameField(p, func(string) { create() }, s.close, func(string) {}).Style(style.Grow(1))
-			s.closeButton().OnClick(s.close)
-		})
+	ui.Row().Style(style.Gap(gapLoose), style.Align(style.Start)).Children(func() {
+		s.nameField(p, func(string) { create() }, s.close, func(string) {}).Style(style.Grow(1))
+		s.closeButton().OnClick(s.close)
 	})
 	s.foldersSection(p, draftSource(p))
 	ui.Column().Style(style.Gap(gapTight)).Children(func() {

@@ -112,7 +112,7 @@ func mediumTasks(tasks []contract.TaskInfo) []contract.TaskInfo {
 	return tasks[:min(running, mediumLines)]
 }
 
-// mediumKey is what the medium card shows, which it is made anew as it changes.
+// mediumKey is what the medium card shows, which is made anew as this changes.
 type mediumKey struct {
 	sum   taskSum
 	lines [mediumLines]contract.TaskInfo

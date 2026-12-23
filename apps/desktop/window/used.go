@@ -59,8 +59,8 @@ var fileKindEndings = map[string][]string{
 	},
 }
 
-// codeNames are the files of source with no ending of their own, by name in
-// lower case.
+// codeNames are the files of source that are known by their name, here in
+// lower case, and not by their ending.
 var codeNames = []string{
 	"makefile", "dockerfile", "justfile", "rakefile", "gemfile", "procfile", "cmakelists.txt",
 	".gitignore", ".gitattributes", ".editorconfig", ".dockerignore",
@@ -99,14 +99,14 @@ func readFiles(l timeline.Ledger) []usedItem {
 	return out
 }
 
-// The kinds of the Extensions card.
+// extensionSkills is the one kind of the Extensions card.
 const extensionSkills = "Skills"
 
 // usedExtensions is the Extensions card: the skills a conversation loaded.
 func usedExtensions(l timeline.Ledger) usedCard {
 	items := make([]usedItem, len(l.Skills))
 	for i, skill := range l.Skills {
-		items[len(items)-1-i] = usedItem{Title: skill, Detail: extensionSkills, Kind: extensionSkills}
+		items[len(items)-1-i] = usedItem{Title: skill, Detail: "Skill", Kind: extensionSkills}
 	}
 	return usedCardOf(items, []string{extensionSkills})
 }

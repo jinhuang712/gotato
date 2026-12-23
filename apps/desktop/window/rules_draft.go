@@ -13,6 +13,9 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
+// rulesPause is how long after the last key the rules are saved.
+const rulesPause = 800 * time.Millisecond
+
 // rulesDraft is the text of the rules of one Workspace as the person edits it.
 // text is what the field holds, and saved the text the file is known to hold:
 // the next save starts from it.

@@ -135,7 +135,7 @@ func (v *filesView) fileLines(c changeCount) {
 // of the bound folder that holds it, or whole outside them.
 func (v *filesView) folderOf(path string) string {
 	a := v.a
-	root, dir := a.workspaceOf(a.convs.current()), filepath.Dir(path)
+	root, dir := a.here(), filepath.Dir(path)
 	if w, ok := a.spaces.byDir(root); ok {
 		// A Workspace's own directory is no folder the person knows, so a file
 		// is written from the bound folder that holds it.

@@ -4,7 +4,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -12,12 +11,10 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// The sizes of the rules field, in points: how many lines it is at least,
-// and how long after the last key the rules are saved.
+// The rules field shows rulesLines lines at least, and grows to rulesMaxLines
+// before it scrolls.
 const (
-	rulesLines = 5
-	rulesPause = 800 * time.Millisecond
-	// rulesMaxLines is the most lines the field grows to before it scrolls.
+	rulesLines    = 5
 	rulesMaxLines = 40
 )
 
