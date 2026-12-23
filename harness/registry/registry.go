@@ -39,6 +39,9 @@ type Config struct {
 	// system instruction shared across all Sessions. Empty uses
 	// GlobalInstruction().
 	BaseInstruction string
+	// Subagents reports whether a Session has subagents: GlobalInstruction tells
+	// one that has none nothing of them. Nil means that every Session has them.
+	Subagents func(session models.SessionID) bool
 	// DefaultWorkspace is the durable Gotato-owned default working directory
 	// surfaced in the <workspace> block of unbound Sessions (workspace == "").
 	DefaultWorkspace string
@@ -235,6 +238,14 @@ func (r *Registry) baseInstruction() string {
 	return GlobalInstruction()
 }
 
+// instructionOf returns the instruction of session.
+func (r *Registry) instructionOf(session models.SessionID) string {
+	if r.cfg.BaseInstruction == "" && r.cfg.Subagents != nil && !r.cfg.Subagents(session) {
+		return instructionWithoutSubagents()
+	}
+	return r.baseInstruction()
+}
+
 func (r *Registry) entry(workspace string) *workspaceEntry {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -286,10 +297,10 @@ func (r *Registry) ContextBuilder() core.ContextBuilder {
 		if err != nil {
 			return built, err
 		}
-		if snap := r.Held(snapshot.SessionID); snap != nil {
-			built.SystemInstructions, built.System = snap.Instruction, nil
+		if r.Held(snapshot.SessionID) != nil {
+			built.SystemInstructions, built.System = r.instructionOf(snapshot.SessionID), nil
 		} else if built.SystemInstructions == "" && len(built.System) == 0 && len(snapshot.Messages) > 0 {
-			built.SystemInstructions = r.baseInstruction()
+			built.SystemInstructions = r.instructionOf(snapshot.SessionID)
 		}
 		built.Messages = leadWithSetting(built.Messages)
 		return built, nil

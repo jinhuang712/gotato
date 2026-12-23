@@ -4,6 +4,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func TestEmptyLayersGiveTheFixedInstruction(t *testing.T) {
@@ -65,9 +68,9 @@ func TestTheInstructionIsTheSameOnASecondBuild(t *testing.T) {
 // Neither instruction lists spawn, send, peek and control with the tools a
 // request declares: a notice defines them. Only how to collaborate tells the two
 // apart.
-func TestGlobalInstructionWithoutSubagentsOmitsCollaboration(t *testing.T) {
+func TestInstructionWithoutSubagentsOmitsCollaboration(t *testing.T) {
 	full := GlobalInstruction()
-	trimmed := GlobalInstructionWithoutSubagents()
+	trimmed := instructionWithoutSubagents()
 	if got := strings.Replace(full, collaborationSection+"\n\n", "", 1); got != trimmed || full == trimmed {
 		t.Errorf("without its collaboration section the instruction is\n%s\nwant\n%s", got, trimmed)
 	}
@@ -78,7 +81,7 @@ func TestGlobalInstructionWithoutSubagentsOmitsCollaboration(t *testing.T) {
 	}
 	for _, word := range []string{"spawn", "send", "peek", "control", "collaborat"} {
 		if strings.Contains(trimmed, word) {
-			t.Errorf("GlobalInstructionWithoutSubagents still speaks of %q:\n%s", word, trimmed)
+			t.Errorf("instructionWithoutSubagents still speaks of %q:\n%s", word, trimmed)
 		}
 	}
 	for name, instruction := range map[string]string{"full": full, "trimmed": trimmed} {
@@ -99,4 +102,30 @@ func TestGlobalInstructionWithoutSubagentsOmitsCollaboration(t *testing.T) {
 // context, matching the golden layout of a plain folder.
 func rendered(snap *Snapshot) string {
 	return snap.Instruction + "\n\n" + snap.WorkspaceContext
+}
+
+// The ContextBuilder tells a Session of subagents only when it has them, with a
+// pin and without. A base instruction of the caller's is what it is.
+func TestContextBuilderAsksWhoHasSubagents(t *testing.T) {
+	workspace := t.TempDir()
+	some := []models.Message{models.UserMessage("hello")}
+	for name, c := range map[string]struct{ base, alone, helped string }{
+		"ours":         {"", instructionWithoutSubagents(), GlobalInstruction()},
+		"the caller's": {"Base.", "Base.", "Base."},
+	} {
+		r := New(Config{BaseInstruction: c.base, Subagents: func(id models.SessionID) bool { return id != "alone" }})
+		for id, want := range map[models.SessionID]string{"alone": c.alone, "helped": c.helped} {
+			for _, pin := range []bool{false, true} {
+				if pin {
+					if _, _, err := r.Pin(id, workspace); err != nil {
+						t.Fatal(err)
+					}
+				}
+				built, err := r.ContextBuilder().Build(t.Context(), core.ContextSnapshot{SessionID: id, Messages: some})
+				if err != nil || built.SystemInstructions != want {
+					t.Errorf("%s, %s, pinned=%v: got %q, %v", name, id, pin, built.SystemInstructions, err)
+				}
+			}
+		}
+	}
 }

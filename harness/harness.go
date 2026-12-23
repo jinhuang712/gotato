@@ -73,6 +73,10 @@ type Config struct {
 	// NewModel builds the model of a model ID and an effort. Nil builds it
 	// with Models.
 	NewModel func(model, effort string) (models.Model, error)
+	// Ready is called once with the Harness, before any Run, schedule or other
+	// work of it starts, so that the functions of this Config can ask it. New
+	// may still fail after it. Nil does nothing.
+	Ready func(h *Harness)
 	// Tools are the native tools of every Agent: every request declares them.
 	Tools []models.Tool
 	// InternalTools are Gotato's own tools beside the native ones. The model
@@ -276,6 +280,9 @@ func New(cfg Config) (*Harness, error) {
 	h.streamCtx, h.streamCancel = context.WithCancel(h.ctx)
 	if h.canForwardAny() {
 		h.remoteWatch = newRemoteWatchers(h.ctx, h.streamPollInterval(), h.remoteWriterAddressStatus)
+	}
+	if cfg.Ready != nil {
+		cfg.Ready(h)
 	}
 	if err := h.watch(); err != nil {
 		h.cancel()

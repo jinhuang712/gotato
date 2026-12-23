@@ -82,8 +82,8 @@ func GlobalInstruction() string {
 	return strings.Join([]string{preamble, collaborationSection, toolsSection, rulesSection, environmentSection()}, "\n\n")
 }
 
-// GlobalInstructionWithoutSubagents returns the static system instruction with
+// instructionWithoutSubagents returns the static system instruction with
 // the collaboration section omitted.
-func GlobalInstructionWithoutSubagents() string {
+func instructionWithoutSubagents() string {
 	return strings.Join([]string{preamble, toolsSection, rulesSection, environmentSection()}, "\n\n")
 }
