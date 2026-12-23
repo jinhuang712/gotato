@@ -148,6 +148,8 @@ Breaking Go API change. An `Executor` says with `SharesFiles` whether its comman
 - `web.New` returns no error, and `web.Config.Keep` with `ReadOn` replaces `Scratchpad` and `Spill`;
 - a `BackgroundExecutor` lists its tasks as `contract.TaskInfo`; `sandbox.Task`, `ExecResult.Observed` and `BackgroundExecutor.Running` are gone.
 
+A pool of MCP servers over a `Store` of the application no longer names `mcp.json` in its problems and refusals, and a closed one says that the servers are closed. `harness.MCPServers` names what a `ToolProvider` of MCP servers implements, so the compiler finds a method that is missing.
+
 <a id="harness-changelog-configuration"></a>
 ### Configuration
 
@@ -164,6 +166,18 @@ The fixed instruction tells the Agent to change Gotato's configuration with `got
 Top-level `SystemInstructions` is now globally static across Sessions and Workspaces: `<workspace>`, `<instructions>`, `<folder_instructions>`, and `<skills>` enter once at Run 1 as an append-only `<system:workspace_context>` notice (hidden from Desktop chat bubbles), mid-session disk edits append tail delta notices (`rules_changed` with updated rule bodies, `skill_changed`, `workspace_context`) without mutating earlier messages or the system prefix, and compaction mechanically strips stale configuration notices from closed Segments (preserving call group numbering) and emits a fresh `<system:workspace_context>` notice.
 
 ---
+
+A refused change of the settings says whose mistake it is:
+
+- before, a disk that could not be read or written while an experimental feature was switched was answered as a wrong request; now it is a failure of the Daemon;
+- before, a provider could be added under a key variable that no key can be written to, such as `MY-KEY`; now it is refused, and a `models.json` that holds one says so in the problems;
+- before, some changes were still written to a `models.json` with a value of the wrong form; now every change waits until the person puts it right;
+- before, two providers of one name added at once both passed; now the second is refused;
+- an empty `models.json` states nothing, where it was a problem.
+
+A sign-in with ChatGPT that is stopped or runs out of time says so, where it could say `context canceled`. A renewal that comes back after another process signed in keeps the newer sign-in, which it wrote over. A refusal by OpenAI names what was asked, the status and the code.
+
+Breaking Go API change. `accounts.Accounts` makes every change of a person's files itself. `accounts.Read`, `Setup`, `Settings`, `Entry`, `Choice`, `Account`, `ErrInvalid` and the functions `AddProvider`, `SetKey` and `RemoveKey` are gone, and `Accounts.Choose` no longer returns whether the effort was taken: the effort it returns says so.
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
@@ -189,6 +203,10 @@ A Run that does not complete says why: the event that ends it carries what its e
 ---
 
 An answer written to a file that is a link goes to the file the link leads to, and keeps its mode; the link was replaced, and that file kept its old text. On Windows the command beside the app is found.
+
+A wrong use of a command starts no Daemon, and says how the command is written: `use gotato session show ID`. An ID, a provider or a model that begins with a dash is refused as a flag in the wrong place, and `--format` and `--kind` refuse a word they do not know. Every query that is asked for JSON says that it prints JSON already, `config --help` lists the scenario commands, and an address in an answer keeps its `&`, which was written `\u0026`.
+
+Breaking Go API change in `harness/contract` and `harness/client`. The notices a model reads are `Letter…`, such as `LetterRulesChanged`, and `Notice…` are the ones a Client hears. `SendExpect`, `SpawnStatus` and `AgentEnvelopeKind` are types, `MaxTaskOutput` is `MaxTaskOutputBytes`, and the name of a Daemon's socket is in the contract: `SocketPath`, `SocketPID`, `Sockets` and `EnvRunDir`, which leave `client` and `daemon`. An envelope no longer carries the expression of a schedule in its `Status`.
 
 <a id="harness-changelog-model"></a>
 ### Model

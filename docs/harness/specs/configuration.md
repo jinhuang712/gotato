@@ -22,7 +22,7 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 <a id="harness-spec-configuration-models-file"></a>
 ## Models file (`models.json`)
 
-`~/.config/gotato/models.json` names the default model and effort, the models shown in selectors, soft compaction ceilings, and any provider or model overrides over the built-in catalog. A provider named there overlays the catalog's provider of the same ID; one the catalog lacks keeps only the facts stated in the file (never inheriting facts from a catalog model of the same name). Unknown or misspelled keys are reported as problems without discarding valid entries.
+`~/.config/gotato/models.json` names the default model and effort, the models shown in selectors, soft compaction ceilings, and any provider or model overrides over the built-in catalog. A provider named there overlays the catalog's provider of the same ID; one the catalog lacks keeps only the facts stated in the file (never inheriting facts from a catalog model of the same name). Unknown or misspelled keys are reported as problems without discarding valid entries. A value of the wrong form is a problem too, and Gotato changes the file only after the person puts it right.
 
 | Of | Key | States |
 |---|---|---|
@@ -38,7 +38,7 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 | | `wire` | `anthropic-messages`, `openai-responses`, `openai-chat-completions` or `google-gemini` |
 | | `endpoint` | the complete URL its requests are posted to |
 | | `cache_key_header` | the HTTP header its requests carry the conversation's cache key in, for a provider that routes a conversation and its prompt cache by one; the catalog names `x-opencode-session` for OpenCode and OpenCode Go |
-| | `key`, `env` | the variable that holds its key, and further ones to try |
+| | `key`, `env` | the variable that holds its key, named with letters, digits and underscores, and further ones to try |
 | | `models` | its models, by ID |
 | a model | `name`, `released` | its name, and the day it came out, which orders the newest first |
 | | `window`, `output` | its context window and its longest reply, in tokens |
