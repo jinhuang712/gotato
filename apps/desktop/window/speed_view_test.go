@@ -63,7 +63,7 @@ func TestSpeedCursorPins(t *testing.T) {
 	r.tt.ClickAt(at)
 	r.key(0, ui.KeyEscape)
 	r.reads("162.7", "1.92")
-	if !r.app.panes.showsContext() {
+	if !r.app.panes.showsInspection() {
 		t.Error("Escape with a pinned cursor collapsed the view")
 	}
 }
@@ -252,14 +252,14 @@ func TestSpeedEscapeOrder(t *testing.T) {
 			t.Fatalf("%q does not show: %q", step.gone, r.tt.Texts())
 		}
 		r.key(0, ui.KeyEscape)
-		if r.shows(step.gone) || r.app.panes.showsContext() != step.open {
-			t.Fatalf("after Escape %q shows %v and the view is open %v", step.gone, r.shows(step.gone), r.app.panes.showsContext())
+		if r.shows(step.gone) || r.app.panes.showsInspection() != step.open {
+			t.Fatalf("after Escape %q shows %v and the view is open %v", step.gone, r.shows(step.gone), r.app.panes.showsInspection())
 		}
 	}
 	r = recordRig(t)
 	r.click("Compaction gaps")
 	r.key(0, ui.KeyEscape)
-	if r.shows("Between replies") || !r.app.panes.showsContext() {
+	if r.shows("Between replies") || !r.app.panes.showsInspection() {
 		t.Error("Escape did not close the list alone")
 	}
 }
@@ -392,7 +392,7 @@ func TestSpeedNotesScrollIntoView(t *testing.T) {
 	r.tt.Scroll(ui.Point{X: 800, Y: 250}, 0, 2000)
 	settle(r.tt)
 	r.click("How it’s measured")
-	if box := r.mustFind(speedNotes[0]); box.Y < contextHeaderHeight || box.Y+box.H > 420 {
+	if box := r.mustFind(speedNotes[0]); box.Y < inspectionHeadTall || box.Y+box.H > 420 {
 		t.Errorf("the notes stand at %v", box)
 	}
 }

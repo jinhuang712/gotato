@@ -56,7 +56,7 @@ func (a *App) stands() standpoint {
 // startNew opens an empty conversation: its Session is created with its
 // first message.
 func (a *App) startNew() {
-	a.started.Update(func(n int) int { return n + 1 })
+	bump(a.started)
 	a.problem.Set("")
 	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
 	// to show for a moment, followSeen would keep a result nobody saw as looked at.

@@ -30,7 +30,7 @@ const (
 )
 
 // stressed sets a total apart from what it counts.
-var stressed = s.FontWeight(s.Weight(weightMedium))
+var stressed = s.FontWeight(weightMedium)
 
 // tally is one thing a card counts: its icon in its color, how many there are,
 // and the word that says what they are.

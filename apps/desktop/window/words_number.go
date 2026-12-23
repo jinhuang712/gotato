@@ -17,14 +17,17 @@ const notKnown = "—"
 
 // plural writes n things, with "es" after a word that ends in "ch" or
 // "ss".
-func plural(n int, word string) string {
+func plural(n int, word string) string { return grouped(n) + " " + pluralWord(n, word) }
+
+// pluralWord is the word for n things.
+func pluralWord(n int, word string) string {
 	if n == 1 {
-		return "1 " + word
+		return word
 	}
 	if end := word[len(word)-2:]; end == "ch" || end == "ss" {
 		word += "e"
 	}
-	return grouped(n) + " " + word + "s"
+	return word + "s"
 }
 
 // groupDigits is how many digits stand between two commas.
@@ -73,12 +76,7 @@ func scaled(n, whole int) string {
 func countTick(v float64) string { return fineThousands(int(math.Round(v))) }
 
 // tokensText writes a count of tokens with its unit.
-func tokensText(n int) string {
-	if n == 1 {
-		return "1 token"
-	}
-	return fineThousands(n) + " tokens"
-}
+func tokensText(n int) string { return fineThousands(n) + " " + pluralWord(n, "token") }
 
 // decimalBase is the base that decimals are counted in.
 const decimalBase = 10
@@ -112,7 +110,8 @@ const (
 )
 
 // shareText writes a share between 0 and 1 in whole percent, and fineShare to a
-// tenth of one. A share above nothing never reads as none: it is "<1%" or
+// tenth of one, for a hit rate, which moves by little, and for what the MCP
+// servers take of a context window, which is little. A share above nothing never reads as none: it is "<1%" or
 // "<0.1%".
 func shareText(v float64) string { return shareTo(v, 0) }
 func fineShare(v float64) string { return shareTo(v, 1) }

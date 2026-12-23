@@ -140,7 +140,7 @@ func (h *handing) namedTile(f handed, several func() bool) {
 const nameWait = 400 * time.Millisecond
 
 // fileIcon builds the icon of a file with no picture.
-func (h *handing) fileIcon(f handed) {
+func (*handing) fileIcon(f handed) {
 	mark := iconFile
 	if strings.HasPrefix(f.Label, contract.AttachedFolder) {
 		mark = iconFolder
@@ -150,11 +150,11 @@ func (h *handing) fileIcon(f handed) {
 
 // numberOf builds a file's number, the one its chip in the text has, unless
 // the file is alone.
-func (h *handing) numberOf(f handed) {
+func (*handing) numberOf(f handed) {
 	if f.alone {
 		return
 	}
-	ui.Text(f.number()).Style(s.FontSize(sizeBadge), s.FontWeight(s.Weight(weightMedium)), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
+	ui.Text(f.number()).Style(s.FontSize(sizeBadge), s.FontWeight(weightMedium), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 }
 
 // opens builds the button that a file shows as. A press opens an image or a

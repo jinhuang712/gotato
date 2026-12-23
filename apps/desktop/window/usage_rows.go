@@ -20,13 +20,22 @@ const compactionRow = "Compaction"
 // usageRow is one row of the usage table: its key, its cells, and the color
 // and weight of its text. head says that it names the columns.
 type usageRow struct {
-	key                    string
-	head                   bool
-	cells                  []string
-	color                  s.Color
-	weight                 int
-	title, ref, stamp, tip string
+	key    string
+	head   bool
+	cells  []string
+	color  s.Color
+	weight int
+	// request is what the row says of its request, nil for the heads and the
+	// totals, which are of none.
+	request *usageRequest
+}
+
+// usageRequest is what a row says of its request besides the figures: its icon,
+// its title and the tip on it, its number, "" for a compaction's, and when it
+// was sent.
+type usageRequest struct {
 	mark                   *ui.SVG
+	title, tip, ref, stamp string
 }
 
 // usageRows are the rows of the usage table: the heads, one row per
@@ -65,20 +74,23 @@ func (a *App) requestRow(i int, t timeline.TurnUsage) usageRow {
 	}
 	rate, _ := timeline.Speed(t)
 	cells := rowCells(name, t.Usage, latency(t.FirstToken), rateText(rate))
-	row := usageRow{key: key, cells: cells, color: ink, weight: weightRegular}
-	row.title, row.tip = usageIdentity(t, name)
-	row.mark = usageGlyph(t)
+	return usageRow{key: key, cells: cells, color: ink, weight: weightRegular, request: a.usageRequestOf(t, name)}
+}
+
+func (a *App) usageRequestOf(t timeline.TurnUsage, name string) *usageRequest {
+	out := &usageRequest{mark: usageGlyph(t)}
+	out.title, out.tip = usageIdentity(t, name)
 	if !t.IsCompaction() {
-		row.ref = "#" + name
+		out.ref = "#" + name
 	}
 	if !t.StartedAt.IsZero() {
-		row.stamp = a.now.second(t.StartedAt)
-		row.tip += "\n" + a.now.moment(t.StartedAt)
+		out.stamp = a.now.second(t.StartedAt)
+		out.tip += "\n" + a.now.moment(t.StartedAt)
 	}
 	if model := cmp.Or(t.Model, t.Asked); model != "" {
-		row.tip += "\n" + model
+		out.tip += "\n" + model
 	}
-	return row
+	return out
 }
 
 func failedCompactionName(cause models.ErrorCode) string {
@@ -160,42 +172,46 @@ func toolInput(origin timeline.RequestOrigin) (title, full string) {
 	}
 }
 
-// Keep the same numeric columns on a narrow window. The title uses
-// a separate line above them when the first column can only hold the ID.
+// usageLine builds a row. Its columns of numbers stay the same in a narrow
+// window, where the title takes a line above them, as the first column can only
+// hold the number.
 func (a *App) usageLine(r usageRow, l usageLayout) {
-	if r.title == "" {
+	of := r.request
+	switch {
+	case of == nil:
 		a.usageCells(r, l, func() { ui.Text(r.cells[0]).Style(s.FontSize(l.size), s.TextColor(r.color), s.SingleLine(true)) })
-		return
-	}
-	if l.request < usageRequestWidth {
+	case l.request < usageRequestWidth:
 		ui.Row().Style(s.Gap(gapLoose), s.Margin(gapLoose, 0, 0, 0)).Children(func() {
-			a.mark(r.mark, a.look.text2, iconSize)
-			ui.Text(r.title).Style(s.SingleLine(true), s.FontSize(sizeUI), s.TextColor(r.color), s.Grow(1), s.MinWidth(0)).Tooltip(r.tip)
-			a.label(r.stamp).Style(s.NoShrink(true), s.FontFeatures("tnum"))
+			a.mark(of.mark, a.look.text2, iconSize)
+			ui.Text(of.title).Style(s.SingleLine(true), s.FontSize(sizeUI), s.TextColor(r.color), s.Grow(1), s.MinWidth(0)).Tooltip(of.tip)
+			a.label(of.stamp).Style(s.NoShrink(true), s.FontFeatures("tnum"))
 		})
-		a.usageCells(r, l, func() { a.label(cmp.Or(r.ref, compactionRow)).Style(s.FontFeatures("tnum")) })
-		return
+		a.usageCells(r, l, func() { a.label(cmp.Or(of.ref, compactionRow)).Style(s.FontFeatures("tnum")) })
+	default:
+		a.usageCells(r, l, func() { a.usageTitle(*of, r.color) })
 	}
-	a.usageCells(r, l, func() {
-		ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-			a.mark(r.mark, a.look.text2, iconSize)
-			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-				ui.Text(r.title).Style(s.FontSize(sizeUI), s.TextColor(r.color), s.SingleLine(true)).Tooltip(r.tip)
-				ref := r.ref
-				if ref != "" && r.stamp != "" {
-					ref += " · "
-				}
-				if ref+r.stamp != "" {
-					a.label(ref + r.stamp).Style(s.FontFeatures("tnum"))
-				}
-			})
+}
+
+// usageTitle builds what a request was sent for over its number and its time.
+func (a *App) usageTitle(of usageRequest, ink s.Color) {
+	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
+		a.mark(of.mark, a.look.text2, iconSize)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Text(of.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true)).Tooltip(of.tip)
+			under := of.ref
+			if under != "" && of.stamp != "" {
+				under += " · "
+			}
+			if under += of.stamp; under != "" {
+				a.label(under).Style(s.FontFeatures("tnum"))
+			}
 		})
 	})
 }
 
 func (a *App) usageCells(r usageRow, l usageLayout, first func()) {
 	height := float32(usageRowHeight)
-	if r.title != "" && l.request >= usageRequestWidth {
+	if r.request != nil && l.request >= usageRequestWidth {
 		height += cardHead
 	}
 	ui.Row().Key(r.key).Style(s.Height(height), s.NoShrink(true), s.Gap(l.gap), s.FontWeight(s.Weight(r.weight))).Children(func() {

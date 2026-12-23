@@ -55,7 +55,7 @@ func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
 				ui.Show(func() bool { return size.Get().Width > hideSendArrowAt }, func() {
 					c.a.mark(iconUp, c.a.look.onSolid, iconSize)
 				})
-				ui.Text("Next step").Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
+				ui.Text("Next step").Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true))
 			})
 		})
 		ui.Box().Style(s.Width(1), s.Height(iconSize), s.Background(c.a.look.onSolid.Alpha(dividerAlpha)))

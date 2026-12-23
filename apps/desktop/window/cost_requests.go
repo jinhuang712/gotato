@@ -47,15 +47,15 @@ func (v *costView) ledger(layout ui.Reader[trendLayout], kept func() float32) {
 	head := ui.Column().Key("requests-head").Style(s.NoShrink(true), s.Background(v.look.canvas), staying, s.Padding(requestsOver, gapTight, 0, gapTight), staysAt(layout, kept))
 	tall := head.Size()
 	head.Children(func() {
-		contextHead("Requests", nil)
+		headingRow("Requests", nil)
 		ui.Row().Style(s.Height(controlHeight), s.Margin(-(controlHeight+gapTight), 0, gapTight, 0)).Children(func() {
-			v.labelOf(func() string { return grouped(len(v.series.Get().requests)) }).Style(s.FontFeatures("tnum"), s.Padding(0, 0, 0, textWidth("Requests", contextHeadingSize)+2*gapLoose))
+			v.labelOf(func() string { return grouped(len(v.series.Get().requests)) }).Style(s.FontFeatures("tnum"), s.Padding(0, 0, 0, textWidth("Requests", headingSize)+2*gapLoose))
 			ui.Spacer()
 			v.textButtonOf("cost-sort", v.sorting, iconSort, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(v.sort)
 		})
 		ui.DynamicOn(func() costPane { return costPane{layout.Get(), v.form.Get()} }, v.columnNames)
 	})
-	ui.Column().Key("requests").Style(s.NoShrink(true), s.Padding(0, 0, contextPad, 0)).Children(func() {
+	ui.Column().Key("requests").Style(s.NoShrink(true), s.Padding(0, 0, inspectionPad, 0)).Children(func() {
 		ui.DynamicOn(layout.Get, func(l trendLayout) {
 			v.rows(l, func() []int { above, _ := v.parted(); return above })
 			type unfolded struct {

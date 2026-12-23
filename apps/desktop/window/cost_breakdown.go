@@ -38,10 +38,10 @@ const estimatedWhy = "What a kind of content comes to is the share of the input 
 // breakdown builds the total by kind of token and by content, side by side where
 // there is room.
 func (v *costView) breakdown(series *costSeries, l trendLayout) {
-	row := ui.Row().Key("breakdown").Style(s.NoShrink(true), s.Align(s.Start), s.Gap(contextColumnGap), s.Margin(0, 0, contextGap-gapTight, 0))
+	row := ui.Row().Key("breakdown").Style(s.NoShrink(true), s.Align(s.Start), s.Gap(contextColumnGap), s.Margin(0, 0, inspectionGap-gapTight, 0))
 	each := s.Of(s.NoShrink(true), s.MinWidth(0), s.Gap(0))
 	if l.stacked {
-		row.Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Gap(contextGap-gapLoose))
+		row.Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Gap(inspectionGap-gapLoose))
 	} else {
 		each = s.Of(each, s.Grow(1), s.Basis(0), s.NoShrink(false))
 	}
@@ -52,7 +52,7 @@ func (v *costView) breakdown(series *costSeries, l trendLayout) {
 }
 
 func (v *costView) byKind(series *costSeries) {
-	contextHead("By pricing", func() {
+	headingRow("By pricing", func() {
 		switch {
 		case !series.priced:
 			v.figures("Price not known", v.look.text2)
@@ -128,7 +128,7 @@ func (v *costView) shareAndAmount(series *costSeries, amount float64, ink s.Colo
 }
 
 func (v *costView) byContent(series *costSeries) {
-	contextHead("By content", func() {
+	headingRow("By content", func() {
 		ui.Row().Style(s.Gap(gapTight)).Tooltip(estimatedWhy).Children(func() {
 			v.figures("Estimated", v.look.text2)
 			v.mark(iconAbout, v.look.muted, trendFigureIcon)
@@ -165,7 +165,7 @@ func (v *costView) contentLine(series *costSeries, content costContent, open *ui
 		v.mark(content.mark, v.look.text2, iconSize)
 		ui.Text(content.name).Style(s.FontSize(sizeUI), s.SingleLine(true))
 		if open != nil {
-			v.messageChevron(open)
+			v.foldMark(open)
 		}
 	})
 	v.contentTrack(series, content, contentBar)

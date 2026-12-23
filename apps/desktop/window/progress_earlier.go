@@ -94,7 +94,7 @@ func (v *progressView) earlier(list planList) {
 	ui.Column().Style(s.NoShrink(true), s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 		ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0), s.Gap(gapLoose)).Children(func() {
 			v.mark(contextClock, v.look.text2, contextMarkSize)
-			contextHeading("Earlier plans")
+			heading("Earlier plans")
 			v.figuresOf(func() string { return strconv.Itoa(len(v.plans.Get())) }, v.look.muted)
 			ui.Spacer()
 			ui.Show(func() bool { return len(v.plans.Get()) > earlierShown }, func() {
@@ -120,7 +120,7 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 	open := ui.NewMemo(func() bool { return list.open.Get() == p.Number })
 	row := ui.ButtonBase().Label(p.Name).Expanded(open).
 		Style(s.Radius(radiusControl), s.Justify(s.Start), s.Gap(progressStepGap), s.NoShrink(true),
-			s.Padding(0, contextInset), s.Margin(0, -contextInset), ground, s.When(open, s.Background(v.look.fill))).
+			s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), ground, s.When(open, s.Background(v.look.fill))).
 		OnClick(func() {
 			if open.Peek() {
 				list.open.Set(0)

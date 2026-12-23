@@ -18,8 +18,8 @@ const tasksPageTitle = "Background tasks"
 const (
 	// tasksWidth is the width of the column of the tasks, and fullLogWidth that
 	// of the full log.
-	tasksWidth   = 690 + 2*contextPad
-	fullLogWidth = 730 + 2*contextPad
+	tasksWidth   = 690 + 2*inspectionPad
+	fullLogWidth = 730 + 2*inspectionPad
 	// taskGap is the room between two tasks, and taskGroupGap that under the title
 	// of a group.
 	taskGap      = 9
@@ -62,7 +62,7 @@ func (v *tasksView) page() {
 // list builds the tasks in two groups, those that run and those that ended.
 func (v *tasksView) list() {
 	pagePane(ui.ScrollView(), v.place).Children(func() {
-		ui.Column().Style(inspectionColumn, s.MaxWidth(tasksWidth), s.Gap(contextGap)).Children(func() {
+		ui.Column().Style(inspectionColumn, s.MaxWidth(tasksWidth), s.Gap(inspectionGap)).Children(func() {
 			v.group("Running", true)
 			v.group("Finished", false)
 			ui.Show(func() bool { return len(v.card.tasksHere.Get()) == 0 }, func() { v.label("No background tasks") })
@@ -78,7 +78,7 @@ func (v *tasksView) group(title string, running bool) {
 	}
 	ui.Show(func() bool { return len(tasks()) > 0 }, func() {
 		ui.Column().Style(s.NoShrink(true), s.Gap(taskGap)).Children(func() {
-			ui.Row().Style(s.Margin(0, 0, taskGroupGap-taskGap, 0)).Children(func() { contextHeading(title) })
+			ui.Row().Style(s.Margin(0, 0, taskGroupGap-taskGap, 0)).Children(func() { heading(title) })
 			ui.For(tasks, func(t contract.TaskInfo) string { return t.ID }, v.taskBlock)
 		})
 	})
@@ -111,7 +111,7 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapTight)).Children(func() {
 			ui.Row().Style(s.Gap(taskNameGap)).Children(func() {
 				ui.Row().Style(s.Gap(gapTight), s.MinWidth(0), s.Shrink(1)).Children(func() {
-					v.messageChevron(open)
+					v.foldMark(open)
 					ui.Text(func() string { return v.nameOf(t) }).Style(s.FontSize(sizeTask), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
 				})
 				ui.Text(v.card.taskTime(t)).Style(s.FontSize(sizeUI), s.TextColor(v.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))

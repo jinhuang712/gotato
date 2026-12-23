@@ -10,12 +10,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-const (
-	speedTitle      = "Speed"
-	speedMediumRows = 3
-	speedDetailRows = 5
-	speedWideRows   = 3
-)
+// speedTitle names the card of the speed.
+const speedTitle = "Speed"
 
 // speedMeasure is a line of the card of the speed: its name, and what it says of
 // the latest reading and of the figures of the whole conversation, nothing while
@@ -27,11 +23,20 @@ type speedMeasure struct {
 
 var (
 	speedLatest   = speedMeasure{"Latest", func(now speedReading, _ speedFigures) string { return now.words() }}
-	speedFirst    = speedMeasure{"First token", func(now speedReading, _ speedFigures) string { return latency(now.FirstToken) }}
+	speedFirst    = speedMeasure{"First token", func(now speedReading, _ speedFigures) string { return latency(now.firstToken) }}
 	speedAverage  = speedMeasure{"Average", func(_ speedReading, whole speedFigures) string { return knownSpeed(whole.average[speedRate]) }}
 	speedPeak     = speedMeasure{"Peak", func(_ speedReading, whole speedFigures) string { return knownSpeed(whole.peak) }}
 	speedAvgFirst = speedMeasure{"Average first token", func(_ speedReading, whole speedFigures) string { return delayText(whole.average[speedDelay]) }}
 	speedOutput   = speedMeasure{"Output", func(_ speedReading, whole speedFigures) string { return grouped(int(whole.output)) }}
+)
+
+// The lines of the medium card and of the large one, which sets them in two
+// columns beside the curve where it is wide.
+var (
+	speedMedium = []speedMeasure{speedLatest, speedAverage, speedFirst}
+	speedLeft   = []speedMeasure{speedLatest, speedAverage}
+	speedRight  = []speedMeasure{speedPeak, speedAvgFirst, speedOutput}
+	speedLarge  = slices.Concat(speedLeft, speedRight)
 )
 
 // delayText writes seconds to the first token, and nothing for a time that is
@@ -52,7 +57,7 @@ var speedIcon = icon(`<path d="M3 12a6 6 0 1 1 10 0M8 10l3-4"/><circle cx="8" cy
 func speedCard() cardKind {
 	return cardKind{
 		name: cardSpeed, title: speedTitle, icon: speedIcon, place: placeSidebar, size: cardSmall,
-		speaks: func(a *App) bool { return a.usage.speedNow.Get().Latest > 0 },
+		speaks: func(a *App) bool { return a.usage.speedNow.Get().rate > 0 },
 		body:   func(a *App, _ *conversation, card CardPref) { a.cards.speedFace(card) },
 		tall:   func(_ *App, card CardPref, wide float32) float32 { return speedBody(card, wide) },
 		line:   func(a *App) float32 { return a.cards.speedWidth() },
@@ -66,18 +71,18 @@ func (v *cardsView) speedFace(card CardPref) {
 	switch {
 	case card.Size == cardMedium:
 		v.speedHead()
-		v.speedTable(mediumGrid, listOver, speedLatest, speedAverage, speedFirst)
+		v.speedTable(mediumGrid, listOver, speedMedium)
 	case card.Size == cardLarge:
 		v.speedHead()
 		v.speedWhole()
 	case card.Place == placeComposer:
 		v.a.oneLine(speedTitle, func() {
-			v.a.figuresOf(v.speedRate, v.a.look.text)
+			v.a.figuresOf(v.nowSpeed, v.a.look.text)
 			v.speedClock(endsIcon)
 		})
 	default:
 		ui.DynamicOn(v.a.usage.speedNow.Get, func(r speedReading) {
-			if r.Latest > 0 {
+			if r.rate > 0 {
 				v.a.cardFigure(speedTitle, r.number(), perSecond, v.a.look.text)
 			}
 		})
@@ -85,12 +90,12 @@ func (v *cardsView) speedFace(card CardPref) {
 	}
 }
 
-func (v *cardsView) speedRate() string {
+func (v *cardsView) nowSpeed() string {
 	return v.a.usage.speedNow.Get().words()
 }
 
 func (v *cardsView) speedClock(size float32) {
-	text := ui.NewMemo(func() string { return latency(v.a.usage.speedNow.Get().FirstToken) })
+	text := ui.NewMemo(func() string { return latency(v.a.usage.speedNow.Get().firstToken) })
 	ui.Show(func() bool { return text.Get() != "" }, func() {
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
 			v.a.mark(clockIcon, v.a.look.text2, size)
@@ -102,7 +107,7 @@ func (v *cardsView) speedClock(size float32) {
 func (v *cardsView) speedHead() {
 	v.a.headLine(speedTitle, func() {
 		v.speedClock(endsIcon)
-		v.a.figuresOf(v.speedRate, v.a.look.text).Style(stressed)
+		v.a.figuresOf(v.nowSpeed, v.a.look.text).Style(stressed)
 	})
 }
 
@@ -111,8 +116,8 @@ func (v *cardsView) speedHead() {
 func (v *cardsView) speedWhole() {
 	v.a.wideBox(v.placeGrid(cardSpeed), func(g grid) {
 		if g.columns == 1 {
-			v.speedChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
-			v.speedTable(g, curveOver, speedLatest, speedAverage, speedPeak, speedAvgFirst, speedOutput)
+			v.speedCurveBox(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
+			v.speedTable(g, curveOver, speedLarge)
 			return
 		}
 		v.speedWide(g.column())
@@ -122,56 +127,59 @@ func (v *cardsView) speedWhole() {
 func (v *cardsView) speedWide(g grid) {
 	column := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
 	ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(listApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		v.speedChart(speedWideRows*g.tall - curveSide).Style(column)
-		ui.Column().Style(column, s.AlignSelf(s.Start)).Children(func() { v.speedTable(g, 0, speedLatest, speedAverage) })
-		ui.Column().Style(column).Children(func() { v.speedTable(g, 0, speedPeak, speedAvgFirst, speedOutput) })
+		v.speedCurveBox(speedColumns(g) - curveSide).Style(column)
+		ui.Column().Style(column, s.AlignSelf(s.Start)).Children(func() { v.speedTable(g, 0, speedLeft) })
+		ui.Column().Style(column).Children(func() { v.speedTable(g, 0, speedRight) })
 	})
 }
 
-func (v *cardsView) speedTable(g grid, over float32, measures ...speedMeasure) {
-	values := ui.NewMemo(func() [speedDetailRows]string {
+// speedTable builds a line for each of the measures that is known.
+func (v *cardsView) speedTable(g grid, over float32, measures []speedMeasure) {
+	values := ui.NewMemoFunc(func() []string {
 		now, whole := v.a.usage.speedNow.Get(), v.a.usage.speedWhole.Get().speedFigures
-		var out [speedDetailRows]string
+		out := make([]string, len(measures))
 		for i, m := range measures {
 			out[i] = m.text(now, whole)
 		}
 		return out
-	})
-	ui.DynamicOn(values.Get, func(values [speedDetailRows]string) {
-		// A measure that is not known is not a row.
+	}, slices.Equal[[]string])
+	ui.Dynamic(func() {
 		var lines []tableRow
 		for i, m := range measures {
-			if values[i] != "" {
-				lines = append(lines, tableRow{name: m.name, value: values[i]})
+			if value := values.Get()[i]; value != "" {
+				lines = append(lines, tableRow{name: m.name, value: value})
 			}
 		}
 		v.a.table(g.look(lines), over, lines)
 	})
 }
 
+// speedColumns is the height of the two columns beside the curve.
+func speedColumns(g grid) float32 { return float32(len(speedRight)) * g.tall }
+
 func speedBody(c CardPref, wide float32) float32 {
 	if c.Size == cardMedium {
-		return mediumGrid.height(speedMediumRows, listOver)
+		return mediumGrid.height(len(speedMedium), listOver)
 	}
 	g := gridOf(inside(wide))
 	if g.columns > 1 {
-		return curveSide + speedWideRows*g.tall
+		return curveSide + speedColumns(g)
 	}
-	return curveOver + curveTall + g.height(speedDetailRows, curveOver)
+	return curveOver + curveTall + g.height(len(speedLarge), curveOver)
 }
 
 func (v *cardsView) speedWidth() float32 {
 	read := v.a.usage.speedNow.Get()
 	wide := textWidth(speedTitle, sizeCaption) + gapLoose + textWidth(read.words(), sizeCaption)
-	if first := latency(read.FirstToken); first != "" {
+	if first := latency(read.firstToken); first != "" {
 		wide += gapLoose + endsIcon + endsGap + textWidth(first, sizeCaption)
 	}
 	return wide
 }
 
-// speedChart draws only on changes to measured replies. Its tooltip reads
+// speedCurveBox draws only on changes to measured replies. Its tooltip reads
 // the original points rather than the smoothed path.
-func (v *cardsView) speedChart(tall float32) ui.Element {
+func (v *cardsView) speedCurveBox(tall float32) ui.Element {
 	curve := v.a.usage.speedCurve
 	at := ui.NewSignal(-1)
 	box := ui.Box().Label("Speed curve").Style(s.Width(s.Fill), s.Height(tall), s.NoShrink(true))
@@ -192,13 +200,13 @@ func (v *cardsView) paintSpeed(p *ui.Painter, r ui.Rect) {
 	if len(curve) == 0 {
 		return
 	}
-	peak := curve[0].TokensPerSec
+	peak := curve[0].rate
 	for _, point := range curve[1:] {
-		peak = max(peak, point.TokensPerSec)
+		peak = max(peak, point.rate)
 	}
 	ys := make([]float32, len(curve))
 	for i, point := range curve {
-		ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(point.TokensPerSec/peak))
+		ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(point.rate/peak))
 	}
 	p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, v.a.look.running)
 }
@@ -212,8 +220,8 @@ func speedTip(curve []speedPoint, at int) string {
 	}
 	point := curve[min(at, len(curve)-1)]
 	first := ""
-	if t := latency(point.FirstToken); t != "" {
+	if t := latency(point.firstToken); t != "" {
 		first = ", first token " + t
 	}
-	return fmt.Sprintf("Reply %d: %s%s, output %d", point.Turn, knownSpeed(point.TokensPerSec), first, point.Output)
+	return fmt.Sprintf("Reply %d: %s%s, output %d", point.turn, knownSpeed(point.rate), first, point.output)
 }

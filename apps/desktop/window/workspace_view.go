@@ -23,7 +23,7 @@ func (s *spaceState) view() {
 	ui.DynamicOn(s.page.Get, func(p *spacePage) {
 		pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 			ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin),
-				style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(contextGap)).Children(func() {
+				style.Padding(gapLoose, inspectionPad, inspectionPad, inspectionPad), style.Gap(inspectionGap)).Children(func() {
 				if p.id == "" {
 					s.newBody(p)
 					return

@@ -57,11 +57,11 @@ func TestReadFiles(t *testing.T) {
 // The Extensions card holds the skills, the latest loaded first.
 func TestUsedExtensions(t *testing.T) {
 	got := usedExtensions(timeline.Ledger{Skills: []string{"go", "docs"}})
-	if got.Total != 2 || !slices.Equal(got.Kinds, []usedKind{{"Skills", 2}}) {
+	if got.total != 2 || !slices.Equal(got.kinds, []usedKind{{"Skills", 2}}) {
 		t.Errorf("card = %+v", got)
 	}
-	if got.Items[0].Title != "docs" || got.Items[1].Title != "go" || got.Items[0].Detail != "Skill" {
-		t.Errorf("items = %+v", got.Items)
+	if got.items[0].title != "docs" || got.items[1].title != "go" || got.items[0].detail != "Skill" {
+		t.Errorf("items = %+v", got.items)
 	}
 }
 
@@ -75,11 +75,11 @@ func TestUsedSources(t *testing.T) {
 		{Address: "http://example.test:8080/a"},
 		{Words: "rust traits"},
 	}})
-	if got.Total != 4 {
-		t.Errorf("total = %d", got.Total)
+	if got.total != 4 {
+		t.Errorf("total = %d", got.total)
 	}
-	if want := []usedKind{{"Web pages", 2}, {"Searches", 2}}; !slices.Equal(got.Kinds, want) {
-		t.Errorf("kinds = %+v, want %+v", got.Kinds, want)
+	if want := []usedKind{{"Web pages", 2}, {"Searches", 2}}; !slices.Equal(got.kinds, want) {
+		t.Errorf("kinds = %+v, want %+v", got.kinds, want)
 	}
 	want := []usedItem{
 		{"rust traits", "Search", "Searches", ""},
@@ -87,8 +87,8 @@ func TestUsedSources(t *testing.T) {
 		{"Tutorial: Get started", "go.dev", "Web pages", "https://go.dev/doc/tutorial?x=1"},
 		{"go generics", "Search", "Searches", ""},
 	}
-	if !slices.Equal(got.Items, want) {
-		t.Errorf("items = %+v, want %+v", got.Items, want)
+	if !slices.Equal(got.items, want) {
+		t.Errorf("items = %+v, want %+v", got.items, want)
 	}
 }
 
@@ -98,11 +98,11 @@ func TestUsedCardsWithNothing(t *testing.T) {
 	for name, card := range map[string]usedCard{
 		"extensions": usedExtensions(timeline.Ledger{}), "sources": usedSources(timeline.Ledger{}),
 	} {
-		if card.Total != 0 || len(card.Kinds) != 0 || len(card.Items) != 0 {
+		if card.total != 0 || len(card.kinds) != 0 || len(card.items) != 0 {
 			t.Errorf("%s: %+v", name, card)
 		}
 	}
-	if got := usedSources(timeline.Ledger{Sources: []timeline.Source{{Words: "x"}}}); len(got.Kinds) != 1 || got.Kinds[0].Name != "Searches" {
-		t.Errorf("sources = %+v, want the searches alone", got.Kinds)
+	if got := usedSources(timeline.Ledger{Sources: []timeline.Source{{Words: "x"}}}); len(got.kinds) != 1 || got.kinds[0].name != "Searches" {
+		t.Errorf("sources = %+v, want the searches alone", got.kinds)
 	}
 }

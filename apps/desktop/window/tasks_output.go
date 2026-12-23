@@ -105,11 +105,11 @@ func (v *tasksView) latestButton(key string, list outputList) {
 func (v *tasksView) fullLog(id string) {
 	c := ui.Current()
 	task := ui.NewMemo(func() contract.TaskInfo { t, _ := v.task(id); return t })
-	ui.Column().Style(inspectionColumn, s.MaxWidth(fullLogWidth), s.Padding(contextGap-gapLoose-gapTight, contextPad, contextPad, contextPad), s.Grow(1), s.MinHeight(0)).Children(func() {
+	ui.Column().Style(inspectionColumn, s.MaxWidth(fullLogWidth), s.Padding(inspectionGap-gapLoose-gapTight, inspectionPad, inspectionPad, inspectionPad), s.Grow(1), s.MinHeight(0)).Children(func() {
 		v.textButton("tasks-back", tasksPageTitle, contextBack, nil).Style(s.AlignSelf(s.Start), s.Margin(0, 0, 0, -padControl), s.NoShrink(true)).OnClick(func() { v.dismiss() })
 		ui.DynamicOn(task.Get, func(t contract.TaskInfo) {
 			ui.Row().Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight, 0, 0, 0)).Children(func() {
-				ui.Text(func() string { return v.nameOf(t) }).Tooltip(t.Command).Style(s.FontSize(contextHeadingSize), s.FontWeight(weightBold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				ui.Text(func() string { return v.nameOf(t) }).Tooltip(t.Command).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 				v.iconButton("copy-command", iconCopy, "Copy command").OnClick(func() { c.WriteClipboard(t.Command) })
 				if t.Running {
 					v.stop(t.ID)

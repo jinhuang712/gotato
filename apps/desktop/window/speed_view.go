@@ -24,6 +24,8 @@ type speedView struct {
 	now   clock
 	usage *usage
 
+	// axis is what the charts go by, replies or time, and window the part of the
+	// session they show. lines says which reference lines each has.
 	axis   *ui.Signal[int]
 	window *ui.Signal[speedWindow]
 	cursor *trendPointer[speedPick]
@@ -31,6 +33,8 @@ type speedView struct {
 	// period, gaps and notes say which panels are open.
 	period, gaps, notes *ui.Signal[bool]
 
+	// series is every reply, shown the part of it in the window, plot what the
+	// charts draw of that, and pick what the cursor is on.
 	series *ui.Memo[*speedSeries]
 	shown  *ui.Memo[*speedShown]
 	plot   *ui.Memo[*speedPlot]

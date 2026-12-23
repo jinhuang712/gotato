@@ -29,8 +29,8 @@ func (*kit) figuresOf(text func() string, ink s.Color) ui.Element {
 }
 
 // cell builds one right-aligned number of a fixed width.
-func (*kit) cell(text string, width float32, color s.Color) ui.Element {
-	return ui.Text(text).Style(s.Width(width), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(color), s.SingleLine(true))
+func (*kit) cell(text string, width float32, ink s.Color) ui.Element {
+	return ui.Text(text).Style(s.Width(width), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(ink), s.SingleLine(true))
 }
 
 // factLine builds one line of the facts of the Context, which shows while
@@ -77,7 +77,7 @@ func (k *kit) ruleWith(glyph *ui.SVG, text string) (caption ui.Element) {
 
 // headName builds the name of a group in its header.
 func (k *kit) headName(name string) ui.Element {
-	return ui.Text(name).Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.TextColor(k.look.muted),
+	return ui.Text(name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(k.look.muted),
 		s.SingleLine(true), s.MinWidth(0))
 }
 
@@ -85,16 +85,7 @@ func (k *kit) headName(name string) ui.Element {
 // and its count at the end.
 func (k *kit) rowsHead(name string, count int, over float32) {
 	ui.Column().Style(s.Padding(over, listPad, 0, listPad)).Children(func() {
-		contextHead(name, func() { k.figures(strconv.Itoa(count), k.look.muted) })
-	})
-}
-
-// cardTitle builds the first line of a card: its name, and at its end a fact
-// in the color ink.
-func (k *kit) cardTitle(title string, fact func() string, ink s.Color) {
-	ui.Row().Style(cardHeading, s.Height(cardHead), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
-		ui.Text(title).Style(s.FontSize(sizeCaption), s.TextColor(k.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		ui.Text(fact).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true), s.FontFeatures("tnum"))
+		headingRow(name, func() { k.figures(strconv.Itoa(count), k.look.muted) })
 	})
 }
 
@@ -124,10 +115,9 @@ func (k *kit) totalFigure(total string) func() {
 
 // cardFigure builds what a small card of the sidebar shows: its name, and
 // under it one figure in the color ink, and what it is of, at the foot of a
-// band of cardBand, with any line the caller builds under the band. The figure is never
-// cut: when the room is short the unit gives way, and is left out. A figure
-// that is still too wide was to be written in a scaled form (12k, 1.2M) by its
-// caller, as thousands does.
+// band of cardBand. The caller builds any line under the band. The figure is
+// never cut: where the room is short, the unit is left out. The caller gives
+// the figure in few characters, as thousands writes it.
 func (k *kit) cardFigure(title, figure, of string, ink s.Color) {
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Padding(0, 0, 0, cardIconSlot)).Children(func() {
 		ui.Text(title).Style(s.FontSize(sizeCaption), s.TextColor(k.look.text2), s.SingleLine(true), s.LetterSpacing(-0.2))
@@ -137,7 +127,7 @@ func (k *kit) cardFigure(title, figure, of string, ink s.Color) {
 
 // cardNumber draws the figure band beneath a small card heading.
 func (k *kit) cardNumber(figure, of string, ink s.Color) {
-	figureStyle := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
+	figureStyle := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(weightMedium), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
 	if !figureFits(figure, of, figureStyle) {
 		of = ""
 	}

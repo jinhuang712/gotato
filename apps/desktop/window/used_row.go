@@ -39,25 +39,25 @@ func (v *cardsView) usedActOf(card string, it usedItem) usedAct {
 	switch card {
 	case cardFiles:
 		return usedAct{
-			click: func() { a.opener.openFile(it.Detail) },
-			menu:  func(m *letterMenu) { a.opener.pathItems(m, c, it.Detail) },
+			click: func() { a.opener.openFile(it.detail) },
+			menu:  func(m *letterMenu) { a.opener.pathItems(m, c, it.detail) },
 		}
 	case cardExtensions:
 		return usedAct{menu: func(m *letterMenu) {
-			m.Item("Copy name", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Title) })
+			m.Item("Copy name", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.title) })
 		}}
 	}
-	if it.Address == "" {
+	if it.address == "" {
 		return usedAct{menu: func(m *letterMenu) {
-			m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Title) })
+			m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.title) })
 		}}
 	}
-	open := v.pageOpener(it.Address)
+	open := v.pageOpener(it.address)
 	return usedAct{click: open, menu: func(m *letterMenu) {
 		if open != nil {
 			m.Item("Open in browser", ui.KeyO).Icon(iconToolPage).OnClick(open)
 		}
-		m.Item("Copy address", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Address) })
+		m.Item("Copy address", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.address) })
 	}}
 }
 
@@ -65,14 +65,14 @@ func (v *cardsView) usedActOf(card string, it usedItem) usedAct {
 // the host of a page, or "Search".
 func (v *cardsView) usedUnder(card string, it usedItem) func() string {
 	if card == cardFiles {
-		return func() string { return v.a.files.folderOf(it.Detail) }
+		return func() string { return v.a.files.folderOf(it.detail) }
 	}
-	return func() string { return it.Detail }
+	return func() string { return it.detail }
 }
 
 // key names an item among those the conversation used.
 func (it usedItem) key() string {
-	return it.Kind + "-" + it.Title + "-" + it.Detail + "-" + it.Address
+	return it.kind + "-" + it.title + "-" + it.detail + "-" + it.address
 }
 
 // usedCell builds one item of what the conversation used in its card: the icon
@@ -80,8 +80,8 @@ func (it usedItem) key() string {
 func (v *cardsView) usedCell(card string, it usedItem) {
 	a := v.a
 	v.usedButton(card, it, func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(usedMarks[it.Kind], a.look.text2, iconSize) })
-		a.rowText(it.Title, a.look.text, v.usedUnder(card, it), s.Of())
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(usedMarks[it.kind], a.look.text2, iconSize) })
+		a.rowText(it.title, a.look.text, v.usedUnder(card, it), s.Of())
 	})
 }
 
@@ -92,8 +92,8 @@ func (v *cardsView) usedCell(card string, it usedItem) {
 func (v *cardsView) usedLine(card string, it usedItem, side func() string) {
 	a := v.a
 	v.usedButton(card, it, func() {
-		a.mark(usedMarks[it.Kind], a.look.text2, iconSize)
-		ui.Text(it.Title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+		a.mark(usedMarks[it.kind], a.look.text2, iconSize)
+		ui.Text(it.title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		if side != nil {
 			a.figuresOf(side, a.look.muted).Style(s.MaxWidth(s.Percent(sideMost))).TruncateMiddle()
 		}
@@ -112,14 +112,14 @@ func (v *cardsView) usedButton(card string, it usedItem, inside func()) ui.Eleme
 		hover = ground
 	}
 	key := card + "-" + it.key()
-	cell := a.rowCell(key, it.Title+", "+strings.ToLower(it.Kind), hover)
+	cell := a.rowCell(key, it.title+", "+strings.ToLower(it.kind), hover)
 	switch {
 	case card == cardFiles:
-		cell.Tooltip(it.Detail)
-	case it.Address != "":
-		cell.Tooltip(it.Address)
+		cell.Tooltip(it.detail)
+	case it.address != "":
+		cell.Tooltip(it.address)
 	default:
-		cell.Tooltip(it.Title)
+		cell.Tooltip(it.title)
 	}
 	if act.click != nil {
 		cell.OnClick(act.click)

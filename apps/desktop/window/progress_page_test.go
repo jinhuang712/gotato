@@ -202,7 +202,7 @@ func TestExpandedProgressKeepsItsScroll(t *testing.T) {
 	k.tt.Scroll(ui.Point{X: snapWidth / 2, Y: shortHeight / 2}, 0, 200)
 	settle(k.tt)
 	before := k.mustBox("In progress")
-	if before.Y > contextHeaderHeight {
+	if before.Y > inspectionHeadTall {
 		t.Fatalf("the view did not scroll: %v", before)
 	}
 	k.plans(labels, "ddddd"+"i"+strings.Repeat("p", 14), draftStatus)
@@ -264,7 +264,7 @@ func TestExpandedProgressEscapes(t *testing.T) {
 	k := planView(t, draftSteps, "dddippp", draftStatus)
 	k.tt.Key(0, ui.KeyEscape)
 	settle(k.tt)
-	if k.app.panes.showsContext() {
+	if k.app.panes.showsInspection() {
 		t.Errorf("escape leaves the view open: %q", k.tt.Texts())
 	}
 }

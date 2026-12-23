@@ -7,9 +7,29 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-var contextMotion = s.Of(
-	s.Enter(s.X(contextReveal), s.Opacity(contextFromOpacity)),
-	s.Exit(s.X(contextReveal), s.Opacity(0)),
+// The sizes of an expanded view, in points.
+const (
+	// inspectionPad is the room beside a page, inspectionGap the room over it and
+	// between two parts, and inspectionMost the width a wide one takes at most.
+	inspectionPad  = 28
+	inspectionGap  = 34
+	inspectionMost = 950
+	// inspectionInset is the room around the view, and in a row that reaches past
+	// its column.
+	inspectionInset    = 7
+	inspectionHeadTall = 51
+	// headingSize is the text of the heading of a page and of a part of it.
+	headingSize = 14
+	// inspectionSlide is how far a view comes in from, and inspectionFaint how
+	// much of it shows as it begins to.
+	inspectionSlide = 20
+	inspectionFaint = 0.3
+)
+
+// inspectionMotion is how an expanded view comes in and goes.
+var inspectionMotion = s.Of(
+	s.Enter(s.X(inspectionSlide), s.Opacity(inspectionFaint)),
+	s.Exit(s.X(inspectionSlide), s.Opacity(0)),
 	ui.Animate(&ui.Transition{Animation: foldMotion, ExitDuration: panelExitTime, Opacity: true, Pose: true}),
 )
 
@@ -48,7 +68,7 @@ type cardPage struct {
 func pageOf(card string) cardPage {
 	if card == usageTarget {
 		return cardPage{title: "Usage", icon: usageMark, reports: true, view: func(a *App, _ *conversation, _ string) chartView {
-			return plainPage(func() { a.wideInspection(a.usageSection) })
+			return plainPage(func() { inspectionPage(inspectionMost, a.usageSection) })
 		}}
 	}
 	kind := cardOf(card)
@@ -71,9 +91,9 @@ func listPage(build func(), look ...s.Attr) plainPage {
 	}
 }
 
-// contextView occupies the conversation and Overview. The conversation stays
+// inspectionView occupies the conversation and Overview. The conversation stays
 // mounted underneath, retaining its draft, selection and scroll position.
-func (a *App) contextView(cv *conversation, target inspectionTarget) {
+func (a *App) inspectionView(cv *conversation, target inspectionTarget) {
 	page := pageOf(target.card)
 	view := page.view(a, cv, target.item)
 	a.prefs.keys["escape"].bind(func() {
@@ -81,8 +101,8 @@ func (a *App) contextView(cv *conversation, target inspectionTarget) {
 			a.panes.collapseInspection()
 		}
 	})
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(contextInset), s.Background(a.look.fill)).Children(func() {
-		ui.Column().Key("context-window").Style(contextMotion, s.Grow(1), s.MinHeight(0), s.Background(a.look.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(inspectionInset), s.Background(a.look.fill)).Children(func() {
+		ui.Column().Key("context-window").Style(inspectionMotion, s.Grow(1), s.MinHeight(0), s.Background(a.look.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
 			a.inspectionHeader(page, cv, view)
 			view.page()
 		})
@@ -93,12 +113,12 @@ func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) 
 	c := ui.Current()
 	bar := c.TitleBar()
 	title := func() { a.inspectionTitle(page) }
-	ui.Row().DragWindow().Style(s.Height(contextHeaderHeight), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
-		left := float32(contextPad - gapTight)
+	ui.Row().DragWindow().Style(s.Height(inspectionHeadTall), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
+		left := float32(inspectionPad - gapTight)
 		if !a.room.sideShown() {
 			left += bar.Get().Left
 		}
-		return s.Padding(0, contextPad/2, 0, left)
+		return s.Padding(0, inspectionPad/2, 0, left)
 	})).Children(func() {
 		previewed, ok := view.(withPreview)
 		if ok {
@@ -123,6 +143,6 @@ func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) 
 // inspectionTitle names the page, and the conversation beside it.
 func (a *App) inspectionTitle(page cardPage) {
 	a.mark(page.icon, a.look.text, contextMarkSize+1)
-	contextHeading(page.title)
+	heading(page.title)
 	a.labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
 }

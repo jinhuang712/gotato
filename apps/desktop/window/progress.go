@@ -108,10 +108,10 @@ func (v *cardsView) progressFace(card CardPref) {
 	count := func() string { return a.convs.plan().count().spaced() }
 	switch {
 	case card.Size == cardLarge:
-		a.cardTitle(progressTitle, count, a.look.muted)
+		a.headLine(progressTitle, func() { a.figuresOf(count, a.look.muted) })
 		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(v.steps)
 	case card.Size == cardMedium:
-		a.cardTitle(progressTitle, count, a.look.muted)
+		a.headLine(progressTitle, func() { a.figuresOf(count, a.look.muted) })
 		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card) })
 	case card.Place == placeComposer:
 		ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
@@ -176,7 +176,7 @@ func (v *cardsView) stepLook(st contract.Step) stepLook {
 	case contract.StepDone:
 		return stepLook{iconDone, a.look.muted, s.Strikethrough(true)}
 	case contract.StepInProgress:
-		return stepLook{iconNow, a.look.text, s.FontWeight(s.Weight(weightMedium))}
+		return stepLook{iconNow, a.look.text, s.FontWeight(weightMedium)}
 	case contract.StepBlocked:
 		return stepLook{mark: iconAlert, ink: a.look.warn}
 	default:

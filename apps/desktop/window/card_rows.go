@@ -121,7 +121,7 @@ func (v *cardsView) rowsBox(card string, list func(columns func() int)) {
 func (v *cardsView) cardRowMenu(cell ui.Element, card string, items func(m *letterMenu)) {
 	v.a.popups.contextMenu(cell, func(m *letterMenu) {
 		items(m)
-		if !v.a.panes.showsContext() {
+		if !v.a.panes.showsInspection() {
 			m.Separator()
 			v.cardMenu(m, v.a.prefs.Peek().card(card))
 		}

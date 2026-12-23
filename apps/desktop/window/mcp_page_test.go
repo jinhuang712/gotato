@@ -36,7 +36,7 @@ func mcpSessionRig(t *testing.T) *rig {
 // there counts for this conversation alone.
 func TestTheMCPCardOpensTheServersOfTheConversation(t *testing.T) {
 	r := mcpSessionRig(t)
-	if r.app.panes.settingsShown.Peek() || !r.app.panes.showsContext() {
+	if r.app.panes.settingsShown.Peek() || !r.app.panes.showsInspection() {
 		t.Fatal("the card opened Settings")
 	}
 	for _, want := range []string{"17.6k", "Share\nCalls\nProcess", "Connected · 7 of 8 tools", "84 MB", "2% CPU", "Remote", "Connection failed", "Off · 3 tools", "Manage in Settings"} {
@@ -143,7 +143,7 @@ func TestTheMCPPageReadsWhileItIsOpen(t *testing.T) {
 	r.until("a read after the notice", func() bool { return r.mcpReads() > before })
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
-	if r.app.panes.showsContext() {
+	if r.app.panes.showsInspection() {
 		t.Fatal("Escape left the page open")
 	}
 	before = r.mcpReads()

@@ -7,26 +7,16 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The sizes of the Context's page and of the views that share its form, in
-// points. contextColumns is the width from which a page has two columns, and
-// contextFromOpacity is how much a view shows as it begins to come in.
+// The sizes of the Context's page and of the pages with rows like its own, in
+// points. contextColumns is the width from which a page has two columns.
 const (
-	contextPad          = 28
-	contextGap          = 34
-	contextBar          = 10
-	swatchSize          = 8
-	contextColumns      = 710
-	contextRowHeight    = 35
-	contextRowGap       = 9
-	contextInset        = 7
-	contextMaxWidth     = 950
-	contextHeadingSize  = 14
-	contextHeaderHeight = 51
-	contextMarkSize     = 16
-	contextNumberWidth  = 56
-	contextReveal       = 20
-	contextFromOpacity  = 0.3
-	contextColumnGap    = 46
+	contextBar         = 10
+	contextColumns     = 710
+	contextRowHeight   = 35
+	contextRowGap      = 9
+	contextMarkSize    = 16
+	contextNumberWidth = 56
+	contextColumnGap   = 46
 )
 
 var (
@@ -100,9 +90,9 @@ func (p *contextPage) previewButton() {
 // page builds the preview while it is open, over the page itself, which stays
 // made and keeps its scroll place.
 func (p *contextPage) page() {
-	ui.Show(p.preview.Get, func() { p.a.inspectionPage(p.nextRequest) })
+	ui.Show(p.preview.Get, func() { inspectionPage(columnWidth, p.nextRequest) })
 	pagePane(ui.ScrollView().Hidden(p.preview.Get), ui.NewScrollState()).Children(func() {
-		panel := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(contextMaxWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(contextGap))
+		panel := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(inspectionMost), s.Margin(0, s.AutoMargin), s.Padding(inspectionGap, inspectionPad, inspectionPad, inspectionPad), s.Gap(inspectionGap))
 		width := panel.Size()
 		panel.Children(func() {
 			p.capacity()
@@ -128,7 +118,7 @@ func (p *contextPage) columns(wide func() bool) {
 			p.compactionPanel()
 			return
 		}
-		col := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(contextGap))
+		col := s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(inspectionGap))
 		ui.Row().Style(s.Gap(contextColumnGap), s.Align(s.Start)).Children(func() {
 			ui.Column().Style(col).Children(func() { p.breakdown(); p.compactionPanel() })
 			ui.Column().Style(col).Children(p.segmentPanel)

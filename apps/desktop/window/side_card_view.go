@@ -171,7 +171,7 @@ func (b *sidebar) sideMark(c sideCard) {
 func (b *sidebar) sideTitle(c sideCard) {
 	strong := func() bool { return b.isOpen(c) || c.facts.Get().state != cardIdle }
 	ui.Text(func() string { return c.facts.Get().title }).
-		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.When(strong, style.TextColor(b.a.look.text), style.FontWeight(style.Weight(weightMedium))))
+		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.When(strong, style.TextColor(b.a.look.text), style.FontWeight(weightMedium)))
 }
 
 // sideAge builds a card's age, which follows the clock and the list: how long
@@ -195,7 +195,7 @@ func (b *sidebar) sideAge(c sideCard) {
 		}
 		return age(a.now().Sub(since))
 	}).Style(style.FontSize(sizeCaption), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"),
-		style.When(told, style.FontWeight(style.Weight(weightMedium))))
+		style.When(told, style.FontWeight(weightMedium)))
 }
 
 // sideUnder builds the lines under a card's title, in line with it.

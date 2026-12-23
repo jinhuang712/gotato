@@ -16,18 +16,18 @@ const (
 
 // speedPoint is the measured speed and timing of one Turn.
 type speedPoint struct {
-	Turn         int
-	TokensPerSec float64
-	FirstToken   time.Duration
-	Output       uint64
+	turn       int
+	rate       float64
+	firstToken time.Duration
+	output     uint64
 }
 
 // speedReading is the latest throughput and time to first token, estimated
 // while a reply streams. The zero value is that nothing was measured.
 type speedReading struct {
-	Latest     float64
-	FirstToken time.Duration
-	Live       bool
+	rate       float64
+	firstToken time.Duration
+	live       bool
 }
 
 // liveReading estimates the speed of the reply that streams. It uses only time
@@ -50,7 +50,7 @@ func speedNow(live timeline.LiveSpeed, curve []speedPoint) speedReading {
 		return reading
 	}
 	last := curve[len(curve)-1]
-	return speedReading{Latest: last.TokensPerSec, FirstToken: last.FirstToken}
+	return speedReading{rate: last.rate, firstToken: last.firstToken}
 }
 
 // followSpeed follows the replies apart from the live estimate, so that a delta
@@ -71,8 +71,8 @@ func (u *usage) followSpeed() {
 // number writes a reading the same way at every size, marked with a tilde while
 // estimated, and nothing for one that is not known.
 func (r speedReading) number() string {
-	n := rateText(r.Latest)
-	if n != "" && r.Live {
+	n := rateText(r.rate)
+	if n != "" && r.live {
 		return "~" + n
 	}
 	return n
@@ -87,4 +87,4 @@ func (r speedReading) words() string {
 }
 
 // knownSpeed writes a measured rate with its unit.
-func knownSpeed(rate float64) string { return speedReading{Latest: rate}.words() }
+func knownSpeed(rate float64) string { return speedReading{rate: rate}.words() }

@@ -36,7 +36,7 @@ func TestSpeedCardSettlesWithoutPricingOrCache(t *testing.T) {
 	}
 	r.feed(core.TurnEnded{Header: head(5 * time.Second), Usage: message.Usage})
 	now, whole, curve := r.app.usage.speedNow.Peek(), r.app.usage.speedWhole.Peek(), r.app.usage.speedCurve.Peek()
-	if now.Live || now.Latest != 68 || whole.output != 136 || len(curve) != 1 {
+	if now.live || now.rate != 68 || whole.output != 136 || len(curve) != 1 {
 		t.Errorf("the ledger gives %+v, output %d and %+v, want a single settled point", now, whole.output, curve)
 	}
 }
@@ -92,7 +92,7 @@ func TestARateIsWrittenTheSameWayAtEverySize(t *testing.T) {
 		{38000, false, "38k", "38k tok/s"},
 		{141242938, false, "141.2M", "141.2M tok/s"},
 	} {
-		r := speedReading{Latest: c.rate, Live: c.live}
+		r := speedReading{rate: c.rate, live: c.live}
 		if got := r.number(); got != c.number {
 			t.Errorf("number(%v) = %q, want %q", c.rate, got, c.number)
 		}
@@ -110,7 +110,7 @@ func TestARateIsWrittenTheSameWayAtEverySize(t *testing.T) {
 
 // The figure of a small card is never cut: the unit gives way before it.
 func TestASmallCardFigureKeepsItsRoom(t *testing.T) {
-	style := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(s.Weight(weightMedium)), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
+	style := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(weightMedium), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
 	if !figureFits("141", "tok/s", style) {
 		t.Error("a rate of three digits and its unit do not fit a small card")
 	}

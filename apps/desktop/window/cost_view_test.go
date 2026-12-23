@@ -42,7 +42,7 @@ func (r *cardRig) lit(row string) bool {
 func (r *cardRig) inPane(name string, height float32) bool {
 	r.t.Helper()
 	head, box := r.mustFind("Requests"), r.mustFind(name)
-	return box.Y > head.Y && box.Y+box.H <= height-contextInset
+	return box.Y > head.Y && box.Y+box.H <= height-inspectionInset
 }
 
 // The view opens on the whole conversation, the total the same as the card's.
@@ -190,7 +190,7 @@ func TestCostClickReveals(t *testing.T) {
 	if !r.inPane(row, height) || !r.inPane("Reply #3 · 09:14:00 · "+pricedName, height) || !r.lit(row) {
 		t.Errorf("the row stands at %v", r.mustFind(row))
 	}
-	if chart := r.mustFind("Per request chart"); chart.Y < contextHeaderHeight {
+	if chart := r.mustFind("Per request chart"); chart.Y < inspectionHeadTall {
 		t.Errorf("the bars went out of view, to %v", chart)
 	}
 	r.tt.MoveTo(r.costPoint("Per request chart", 20, 24))
@@ -302,7 +302,7 @@ func TestCostEscapeOrder(t *testing.T) {
 		r.saysAll(step.gone)
 		r.key(0, ui.KeyEscape)
 		r.saysNone(step.gone)
-		if r.app.panes.showsContext() != step.open {
+		if r.app.panes.showsInspection() != step.open {
 			t.Fatalf("without %q the view is open: %v", step.gone, !step.open)
 		}
 	}
@@ -343,7 +343,7 @@ func TestCostEmpty(t *testing.T) {
 	r.key(0, ui.KeyLeft)
 	r.key(0, ui.KeyEnter)
 	r.key(0, ui.KeyEscape)
-	if r.app.panes.showsContext() {
+	if r.app.panes.showsInspection() {
 		t.Error("Escape did not collapse the empty view")
 	}
 }
@@ -407,7 +407,7 @@ func (r *cardRig) fits(parts []string, width, height float32) {
 	for i, name := range parts {
 		box := r.mustFind(name)
 		boxes[i] = box
-		if box.X < 0 || box.X+box.W > width-contextInset {
+		if box.X < 0 || box.X+box.W > width-inspectionInset {
 			r.t.Errorf("%s at %vx%v stands at %v", name, width, height, box)
 		}
 		for j, other := range boxes[:i] {

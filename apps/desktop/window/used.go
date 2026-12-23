@@ -13,25 +13,25 @@ import (
 
 // usedKind is a kind of what a conversation used, and how many of it.
 type usedKind struct {
-	Name  string
-	Count int
+	name  string
+	count int
 }
 
-// usedItem is one thing a conversation used: Title is the line the card
-// shows, Detail the line under it, and Kind the name of its kind. Address is
+// usedItem is one thing a conversation used: title is the line the card
+// shows, detail the line under it, and kind the name of its kind. address is
 // the address of a web page, and empty for what is not one.
 type usedItem struct {
-	Title, Detail, Kind, Address string
+	title, detail, kind, address string
 }
 
 // usedCard is what the Extensions and Sources cards show: the count of
 // what the conversation used, the kinds that hold something with their counts,
-// and the items, latest used first. A card with no items, whose Total is 0, is
+// and the items, latest used first. A card with no items, whose total is 0, is
 // not shown.
 type usedCard struct {
-	Total int
-	Kinds []usedKind
-	Items []usedItem
+	total int
+	kinds []usedKind
+	items []usedItem
 }
 
 // The kinds of file, each with an icon of its own.
@@ -93,7 +93,7 @@ func readFiles(l timeline.Ledger) []usedItem {
 	var out []usedItem
 	for _, path := range slices.Backward(l.Read) {
 		if !changed[path] {
-			out = append(out, usedItem{Title: filepath.Base(path), Detail: path, Kind: fileKindOf(path)})
+			out = append(out, usedItem{title: filepath.Base(path), detail: path, kind: fileKindOf(path)})
 		}
 	}
 	return out
@@ -106,7 +106,7 @@ const extensionSkills = "Skills"
 func usedExtensions(l timeline.Ledger) usedCard {
 	items := make([]usedItem, len(l.Skills))
 	for i, skill := range l.Skills {
-		items[len(items)-1-i] = usedItem{Title: skill, Detail: "Skill", Kind: extensionSkills}
+		items[len(items)-1-i] = usedItem{title: skill, detail: "Skill", kind: extensionSkills}
 	}
 	return usedCardOf(items, []string{extensionSkills})
 }
@@ -124,9 +124,9 @@ const (
 func usedSources(l timeline.Ledger) usedCard {
 	items := make([]usedItem, len(l.Sources))
 	for i, src := range l.Sources {
-		item := usedItem{Title: src.Words, Detail: "Search", Kind: sourceSearches}
+		item := usedItem{title: src.Words, detail: "Search", kind: sourceSearches}
 		if src.Address != "" {
-			item = usedItem{Title: cmp.Or(src.Title, withoutScheme(src.Address)), Detail: hostOf(src.Address), Kind: sourcePages, Address: src.Address}
+			item = usedItem{title: cmp.Or(src.Title, withoutScheme(src.Address)), detail: hostOf(src.Address), kind: sourcePages, address: src.Address}
 		}
 		items[len(items)-1-i] = item
 	}
@@ -153,16 +153,16 @@ func hostOf(address string) string {
 // usedCardOf counts items by their kinds, in the order of kinds, and leaves
 // out a kind that holds none.
 func usedCardOf(items []usedItem, kinds []string) usedCard {
-	card := usedCard{Total: len(items), Items: items}
+	card := usedCard{total: len(items), items: items}
 	for _, name := range kinds {
 		n := 0
 		for _, it := range items {
-			if it.Kind == name {
+			if it.kind == name {
 				n++
 			}
 		}
 		if n > 0 {
-			card.Kinds = append(card.Kinds, usedKind{name, n})
+			card.kinds = append(card.kinds, usedKind{name, n})
 		}
 	}
 	return card

@@ -277,7 +277,7 @@ func TestTheFullLog(t *testing.T) {
 	p.backToList("Escape")
 	p.tt.Key(0, ui.KeyEscape)
 	settle(p.tt)
-	if p.app.panes.showsContext() {
+	if p.app.panes.showsInspection() {
 		t.Error("Escape leaves the list open")
 	}
 }

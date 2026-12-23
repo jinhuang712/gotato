@@ -45,7 +45,7 @@ func (p *contextPage) activeSegments(segments []timeline.Segment, budget ui.Read
 	for _, segment := range segments {
 		used += segment.Tokens
 	}
-	contextHead("Segments", func() { p.segmentsHeld(used, budget) })
+	headingRow("Segments", func() { p.segmentsHeld(used, budget) })
 	for _, segment := range segments {
 		p.segmentRow(segment)
 	}
@@ -129,8 +129,8 @@ func (p *contextPage) segmentRow(seg timeline.Segment) {
 		for _, m := range seg.Merged {
 			name := "Original #" + strconv.Itoa(m.Number)
 			show := rows.row(number + name)
-			a.messageToggle("segment-"+number+"-"+name, name, show).Style(s.Height(controlHeight)).Children(func() {
-				a.messageChevron(show)
+			a.foldButton("segment-"+number+"-"+name, name, show).Style(s.Height(controlHeight)).Children(func() {
+				a.foldMark(show)
 				a.label("#" + strconv.Itoa(m.Number))
 				inspectionName(segmentTitle(m.Recap))
 				a.label(p.segmentSpan(m.From, m.To)).Style(s.MinWidth(0))

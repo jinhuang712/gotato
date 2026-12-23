@@ -148,7 +148,7 @@ func TestExpandedUsageFillsColumn(t *testing.T) {
 	r.app.panes.openInspection(inspectionTarget{card: usageTarget})
 	settle(r.tt)
 	request, cost := r.mustFind("Request"), r.mustFind("Cost")
-	if width := cost.X + cost.W - request.X; width < contextMaxWidth-2*contextPad-1 {
+	if width := cost.X + cost.W - request.X; width < inspectionMost-2*inspectionPad-1 {
 		t.Fatalf("ledger width %v, want the width of the inspection", width)
 	}
 }
@@ -169,7 +169,7 @@ func TestUsageColumnsAtNarrowWidth(t *testing.T) {
 		r.tt.Resize(w, snapHeight)
 		settle(r.tt)
 		cost := r.mustFind("Cost")
-		if cost.X+cost.W > w-contextPad-contextInset+1 {
+		if cost.X+cost.W > w-inspectionPad-inspectionInset+1 {
 			t.Errorf("rightmost usage column at %v, outside %v", cost, w)
 		}
 		if w > columnWidth && !r.shows("First token") {

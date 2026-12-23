@@ -86,7 +86,7 @@ func TestCacheCursorPins(t *testing.T) {
 	r.saysAll("Hit rate 92.9%")
 	r.key(0, ui.KeyEscape)
 	r.saysAll("Hit rate 81.2%")
-	if !r.app.panes.showsContext() {
+	if !r.app.panes.showsInspection() {
 		t.Error("Escape with a pinned cursor collapsed the view")
 	}
 }
@@ -153,7 +153,7 @@ func TestCacheMissList(t *testing.T) {
 	r.click("Miss 07:21:20")
 	r.saysNone("Back to charts")
 	r.saysAll("Hit rate 35.7%", "Input tokens 10,033", "07:21:20 · Compacted")
-	if head := r.mustFind("Hit rate 35.7%"); head.Y < contextHeaderHeight || head.Y > 560/2 {
+	if head := r.mustFind("Hit rate 35.7%"); head.Y < inspectionHeadTall || head.Y > 560/2 {
 		t.Errorf("the charts stand at %v", head)
 	}
 }
@@ -187,7 +187,7 @@ func TestCacheEscapeOrder(t *testing.T) {
 		r.saysAll(step.gone)
 		r.key(0, ui.KeyEscape)
 		r.saysNone(step.gone)
-		if r.app.panes.showsContext() != step.open {
+		if r.app.panes.showsInspection() != step.open {
 			t.Fatalf("without %q the view is open: %v", step.gone, !step.open)
 		}
 	}
@@ -226,13 +226,13 @@ func TestCacheCountdownRebuildsNoPage(t *testing.T) {
 	r.saysAll("42m")
 	chart, before := r.mustFind("Hit rate chart"), r.tt.Stats().Made
 	now = now.Add(time.Minute)
-	a.usage.tick.Set(a.usage.tick.Peek() + 1)
+	bump(a.usage.tick)
 	r.saysAll("41m")
 	if made := r.tt.Stats().Made - before; made > 6 || r.mustFind("Hit rate chart") != chart {
 		t.Errorf("a minute made %d elements", made)
 	}
 	now = now.Add(time.Hour)
-	a.usage.tick.Set(a.usage.tick.Peek() + 1)
+	bump(a.usage.tick)
 	r.saysAll("Cache expired")
 }
 
@@ -262,7 +262,7 @@ func TestCacheEmpty(t *testing.T) {
 	r.saysNone("Hit rate chart", "Cache misses", "Cache expires in")
 	r.key(0, ui.KeyLeft)
 	r.key(0, ui.KeyEscape)
-	if r.app.panes.showsContext() {
+	if r.app.panes.showsInspection() {
 		t.Error("Escape did not collapse the empty view")
 	}
 }
@@ -300,7 +300,7 @@ func TestCacheLegendOfLargeInputs(t *testing.T) {
 		r.tt.Resize(width, speedTestHeight)
 		settle(r.tt)
 		total, first, last := r.mustFind("Input tokens 420,000"), r.mustFind("310,000"), r.mustFind("2,000")
-		if last.X+last.W > width-contextPad-contextInset+1 || (first.Y < total.Y+total.H && first.X < total.X+total.W) {
+		if last.X+last.W > width-inspectionPad-inspectionInset+1 || (first.Y < total.Y+total.H && first.X < total.X+total.W) {
 			t.Errorf("at %v the legend runs from %v to %v beside %v", width, first, last, total)
 		}
 	}
@@ -320,7 +320,7 @@ func TestCacheFitsTheWindow(t *testing.T) {
 			boxes := make([]ui.Rect, len(parts))
 			for i, name := range parts {
 				boxes[i] = r.mustFind(name)
-				if boxes[i].X < 0 || boxes[i].X+boxes[i].W > width-contextInset {
+				if boxes[i].X < 0 || boxes[i].X+boxes[i].W > width-inspectionInset {
 					t.Errorf("%s at %vx%v stands at %v", name, width, height, boxes[i])
 				}
 				for j, other := range boxes[:i] {

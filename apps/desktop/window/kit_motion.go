@@ -34,7 +34,7 @@ type folding struct {
 // given how far the fold is open, from 0 to 1, to turn its chevron; body
 // builds what the fold holds, which grows into view as it opens and
 // shrinks away as it closes. body runs each time the fold starts to open.
-func (k *kit) fold(f folding, head func(shown *ui.Animated), body func()) {
+func (*kit) fold(f folding, head func(shown *ui.Animated), body func()) {
 	shown := ui.AnimateTo(func() float32 {
 		if f.open() {
 			return 1

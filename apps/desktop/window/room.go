@@ -199,7 +199,7 @@ func (r *roomView) openOverview() {
 // Keep the source card in view on return from inspection, including MCP Settings.
 func (r *roomView) overviewMounted() bool {
 	pane := r.a.panes.shown()
-	return r.overviewShown.Get() && (pane == paneBody || pane == paneContext || pane == paneSettings && r.a.panes.settingsPage.Get() == pageMCP)
+	return r.overviewShown.Get() && (pane == paneBody || pane == paneInspection || pane == paneSettings && r.a.panes.settingsPage.Get() == pageMCP)
 }
 
 // folded reports whether a card stands at its small size, whatever size the

@@ -60,7 +60,8 @@ func (r *suggestedRules) ruleCard() {
 				ui.Show(func() bool { return now.Get().of > 1 }, func() { r.suggestionPager(now) })
 				ui.Spacer()
 				a.textButton("dismiss-rule", "Dismiss", nil, nil).Style(s.NoShrink(true), s.Height(answerHeight), s.Padding(0, dismissPad)).OnClick(r.dismissSuggestion)
-				a.textButton("approve-rule", "Approve", nil, nil).Style(s.NoShrink(true), s.Height(answerHeight), s.Padding(0, approvePad), solidLook, sendAction, s.Hover(s.Background(a.look.solid))).OnClick(r.approveSuggestion)
+				a.textButton("approve-rule", "Approve", nil, nil).
+					Style(s.NoShrink(true), s.Height(answerHeight), s.Padding(0, approvePad), solidLook, sendAction, s.Hover(s.Background(a.look.solid))).OnClick(r.approveSuggestion)
 			})
 		})
 	})
@@ -97,7 +98,7 @@ func (r *suggestedRules) suggestedWords(p suggestion) {
 func (r *suggestedRules) suggestedText(p suggestion) {
 	a := r.a
 	was, say := strings.TrimSpace(p.Was), strings.TrimSpace(p.Body)
-	look := s.Of(s.TextColor(a.look.text), s.FontWeight(s.Weight(weightMedium)))
+	look := s.Of(s.TextColor(a.look.text), s.FontWeight(weightMedium))
 	switch {
 	case p.Action == contract.ProposalActionDisable:
 		was, say = say, ""

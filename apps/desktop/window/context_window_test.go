@@ -160,14 +160,14 @@ func TestContextFollowsConversation(t *testing.T) {
 	r := newRig(t)
 	r.app.ToggleContext()
 	r.openPriced()
-	if r.app.panes.showsContext() {
+	if r.app.panes.showsInspection() {
 		t.Fatal("empty-window shortcut carried into a new conversation")
 	}
 	r.app.ToggleContext()
 	settle(r.tt)
 	r.app.ToggleSettings()
 	settle(r.tt)
-	if r.shows("Breakdown") || r.app.panes.showsContext() {
+	if r.shows("Breakdown") || r.app.panes.showsInspection() {
 		t.Fatal("Context and Settings shown together")
 	}
 	r.app.ToggleSettings()

@@ -91,7 +91,7 @@ func staysAt(layout ui.Reader[trendLayout], top func() float32) s.Attr {
 
 // unpriced says that the price is not known, and for want of which rates.
 func (v *costView) unpriced() {
-	v.block().Key("unpriced").Style(s.NoShrink(true), s.Padding(gapLoose+2, trendNotePad), s.Margin(0, 0, contextPad-gapTight, 0)).Children(func() {
+	v.block().Key("unpriced").Style(s.NoShrink(true), s.Padding(gapLoose+2, trendNotePad), s.Margin(0, 0, inspectionPad-gapTight, 0)).Children(func() {
 		ui.Text(func() string { return v.unpricedText(v.series.Get().unpriced) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.text2))
 	})
 }

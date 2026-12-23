@@ -38,12 +38,12 @@ func TestKeymapFromPrefs(t *testing.T) {
 		}
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyI)
-	if a.panes.showsContext() {
+	if a.panes.showsInspection() {
 		t.Fatal("old shortcut opened context")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
 	settle(tt)
-	if !a.panes.showsContext() {
+	if !a.panes.showsInspection() {
 		t.Fatal("remapped shortcut did not open context")
 	}
 	a.panes.settingsShown.Set(true)

@@ -97,7 +97,7 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 			ui.Text(holds).Style(s.FontSize(sizeCaption), s.TextColor(under), s.MaxLines(holdLines))
 		})
 		if word := ruleNews[r.State]; word != "" {
-			ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.TextColor(a.look.text), s.NoShrink(true), s.Margin(1, 0, 0, 0))
+			ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(a.look.text), s.NoShrink(true), s.Margin(1, 0, 0, 0))
 		}
 		// The room of the icon stays, so that the words beside it line up.
 		ui.Box().Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.Margin(2, 0, 0, 0)).Children(func() {

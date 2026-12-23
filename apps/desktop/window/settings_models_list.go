@@ -231,7 +231,7 @@ func (m *modelsView) modelRow(x contract.ShownModel) {
 				ui.Text(thousands(x.WindowTokens)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 			}
 		})
-		modelCell(colCost, s.Justify(s.Center), func() { m.cost(x.Rates) })
+		modelCell(colCost, s.Justify(s.Center), func() { m.costMarks(x.Rates) })
 		modelCell(colSize, s.Justify(s.Start), func() {
 			if x.Shown {
 				m.sizeCell(x.ID, name, lit, typing)

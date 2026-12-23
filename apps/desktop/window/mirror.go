@@ -84,7 +84,7 @@ func (m *mirror[T]) learn(edit func(T) T) {
 	m.said = edit(m.said)
 	m.lay()
 	// What follows the count reads what is shown.
-	m.words.Set(m.words.Peek() + 1)
+	bump(m.words)
 	// [DATA-LOSS] an answer under way may not know yet what was learned.
 	if m.reading.waits() {
 		m.reload()
@@ -125,3 +125,7 @@ func (m *mirror[T]) lay() {
 	}
 	m.shown.Set(shown)
 }
+
+// bump counts a signal up, whose readers follow that something changed and not
+// how often.
+func bump[N int | uint64](count *ui.Signal[N]) { count.Set(count.Peek() + 1) }

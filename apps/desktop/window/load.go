@@ -116,7 +116,7 @@ func (a *App) noticed(n contract.Notice) {
 	case contract.NoticeTasks:
 		a.tasks.reload()
 	case contract.NoticeMCPServers:
-		a.mcp.changed.Set(a.mcp.changed.Peek() + 1)
+		bump(a.mcp.changed)
 		a.mcp.list.reload()
 	case contract.NoticeRules, contract.NoticeRuleProposals, contract.NoticeExperimental:
 		a.rules.refreshRules()

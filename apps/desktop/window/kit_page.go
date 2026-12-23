@@ -23,21 +23,16 @@ func (k *kit) settingsScroll(body func()) {
 
 // settingsColumn shapes the column a page is drawn in, centered as the
 // conversation's.
-func (k *kit) settingsColumn(col ui.Element) ui.Element {
+func (*kit) settingsColumn(col ui.Element) ui.Element {
 	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
 }
 
-var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(contextGap, contextPad, contextPad, contextPad), s.Gap(gapLoose))
+var inspectionColumn = s.Of(s.Width(s.Fill), s.MaxWidth(columnWidth), s.Margin(0, s.AutoMargin), s.Padding(inspectionGap, inspectionPad, inspectionPad, inspectionPad), s.Gap(gapLoose))
 
-func (k *kit) inspectionPage(contents func()) {
+// inspectionPage builds a page that scrolls as a whole, as wide as wide at most.
+func inspectionPage(wide float32, contents func()) {
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-		ui.Column().Style(inspectionColumn).Children(contents)
-	})
-}
-
-func (k *kit) wideInspection(contents func()) {
-	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-		ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth)).Children(contents)
+		ui.Column().Style(inspectionColumn, s.MaxWidth(wide)).Children(contents)
 	})
 }
 
@@ -46,8 +41,8 @@ const sectionHeadHeight = cardRow + 4
 
 // section builds one section of a page: a title and its lines under it. It
 // has no ground and no edge.
-func (k *kit) section(title string, lines func()) ui.Element {
-	return ui.Column().Children(func() {
+func (*kit) section(title string, lines func()) {
+	ui.Column().Children(func() {
 		ui.Row().Style(s.Height(sectionHeadHeight)).Children(func() {
 			ui.Text(title).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		})
@@ -60,9 +55,9 @@ func (k *kit) hint(text string) {
 	ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(k.look.muted), s.Padding(gapTight, 0))
 }
 
-func contextHead(title string, right func()) {
+func headingRow(title string, right func()) {
 	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0)).Children(func() {
-		contextHeading(title)
+		heading(title)
 		ui.Spacer()
 		if right != nil {
 			right()
@@ -70,34 +65,33 @@ func contextHead(title string, right func()) {
 	})
 }
 
-func contextHeading(title string) {
-	ui.Text(title).Style(s.FontSize(contextHeadingSize), s.FontWeight(weightBold), s.SingleLine(true), s.NoShrink(true))
+func heading(title string) {
+	ui.Text(title).Style(s.FontSize(headingSize), s.FontWeight(weightBold), s.SingleLine(true), s.NoShrink(true))
 }
 
 // inspectionRow keeps the chevron and numeric columns in place when open.
-func (k *kit) inspectionRow(key, title string, open *ui.Signal[bool], line, body func()) ui.Element {
-	row := k.messageToggle(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, contextInset), s.Margin(0, -contextInset), s.Gap(contextRowGap))
+func (k *kit) inspectionRow(key, title string, open *ui.Signal[bool], line, body func()) {
+	row := k.foldButton(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), s.Gap(contextRowGap))
 	row.Children(func() {
 		line()
-		k.messageChevron(open)
+		k.foldMark(open)
 	})
 	ui.Show(open.Get, func() {
-		k.block().Style(s.Radius(radiusControl), s.Padding(cardPadY, cardPadX), s.Margin(gapTight/2, 0, contextInset, 0), s.Gap(gapTight)).Children(body)
+		k.block().Style(s.Radius(radiusControl), s.Padding(cardPadY, cardPadX), s.Margin(gapTight/2, 0, inspectionInset, 0), s.Gap(gapTight)).Children(body)
 	})
-	return row
 }
 
 func inspectionName(name string) ui.Element {
 	return ui.Text(name).Style(s.Grow(1), s.MinWidth(0), s.FontSize(sizeUI), s.SingleLine(true))
 }
 
-func (k *kit) messageToggle(key, label string, open *ui.Signal[bool]) ui.Element {
+func (*kit) foldButton(key, label string, open *ui.Signal[bool]) ui.Element {
 	return ui.ButtonBase().Key(key).Label(label).Expanded(open).
 		Style(s.Justify(s.Start), s.Gap(gapTight), s.Radius(radiusControl), s.Cursor(s.CursorPointer), ground).
 		OnClick(func() { open.Set(!open.Peek()) })
 }
 
-func (k *kit) messageChevron(open *ui.Signal[bool]) {
+func (k *kit) foldMark(open *ui.Signal[bool]) {
 	ui.Show(open.Get, func() { k.mark(iconDown, k.look.muted, iconSize) }, func() { k.mark(iconRight, k.look.muted, iconSize) })
 }
 
@@ -114,7 +108,7 @@ func (k *kit) trendNotesButton(key string, open *ui.Signal[bool]) {
 
 // trendNotes builds the notes on how a view measures, and scrolls to them.
 func (k *kit) trendNotes(notes []string) {
-	block := k.block().Key("notes").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Gap(gapTight), s.Margin(0, 0, contextPad-gapTight, 0)).Children(func() {
+	block := k.block().Key("notes").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Gap(gapTight), s.Margin(0, 0, inspectionPad-gapTight, 0)).Children(func() {
 		for _, note := range notes {
 			ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(k.look.text2))
 		}
@@ -127,7 +121,7 @@ func (k *kit) trendNotes(notes []string) {
 func (k *kit) trendNothing(mark *ui.SVG, title string, why func() string, more func()) {
 	ui.Column().Key("nothing").Style(s.Grow(1), s.MinHeight(trendEmpty), s.Align(s.Center), s.Justify(s.Center), s.Gap(gapLoose)).Children(func() {
 		k.mark(mark, k.look.text2, trendEmptyIcon)
-		contextHeading(title)
+		heading(title)
 		ui.Text(why).Style(s.FontSize(sizeUI), s.TextColor(k.look.text2), s.TextAlign(s.Center))
 		if more != nil {
 			more()
@@ -137,8 +131,8 @@ func (k *kit) trendNothing(mark *ui.SVG, title string, why func() string, more f
 
 // trendChoice makes b the button at the right of a view that names what its
 // charts show and opens the way to choose it.
-func (k *kit) trendChoice(b ui.Element, name func() string, open *ui.Signal[bool]) ui.Element {
-	return b.Style(s.Height(controlHeight), s.NoShrink(true), s.Padding(0, padControl), s.Margin(0, -padControl, 0, 0), s.Radius(radiusControl), s.Gap(gapTight), ground).
+func (k *kit) trendChoice(b ui.Element, name func() string, open *ui.Signal[bool]) {
+	b.Style(s.Height(controlHeight), s.NoShrink(true), s.Padding(0, padControl), s.Margin(0, -padControl, 0, 0), s.Radius(radiusControl), s.Gap(gapTight), ground).
 		Children(func() {
 			k.mark(clockIcon, k.look.text2, iconSize)
 			k.figuresOf(name, k.look.text2)
@@ -166,7 +160,7 @@ func (k *kit) trendHeading(t trendTitle, l trendLayout, over float32, beside fun
 
 func (k *kit) trendTitle(t trendTitle, l trendLayout) {
 	k.mark(t.mark, t.ink, trendHeadIcon)
-	contextHeading(t.name)
+	heading(t.name)
 	note := func() {
 		if t.note != nil {
 			text := k.figuresOf(t.note, k.look.text2)
@@ -229,7 +223,7 @@ func (k *kit) trendFigureButton(mark *ui.SVG, name string, open *ui.Signal[bool]
 // trendList builds a list under the charts, closed by the button that leads
 // back to them, and scrolls to it.
 func (k *kit) trendList(title string, open *ui.Signal[bool], rows func()) {
-	list := ui.Column().Key("list").Style(inspectionColumn, s.MaxWidth(contextMaxWidth), s.Padding(0, contextPad, contextPad, contextPad), s.NoShrink(true)).Children(func() {
+	list := ui.Column().Key("list").Style(inspectionColumn, s.MaxWidth(inspectionMost), s.Padding(0, inspectionPad, inspectionPad, inspectionPad), s.NoShrink(true)).Children(func() {
 		k.block().Style(s.Padding(trendNotePad)).Children(func() {
 			ui.Row().Style(s.Margin(0, 0, gapLoose, 0)).Children(func() {
 				ui.Text(title).Style(s.FontSize(sizeCaption), s.FontWeight(weightBold))

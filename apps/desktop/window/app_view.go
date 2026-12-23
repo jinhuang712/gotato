@@ -20,7 +20,7 @@ func (a *App) View() {
 	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).OnKey(a.popups.heldKey)
 	a.root = window
 	a.files.followChanges()
-	a.taskCard.followTasks()
+	a.taskCard.follow()
 	a.usage.follow()
 	a.used.follow()
 	a.lift.lifts()
@@ -37,7 +37,7 @@ func (a *App) View() {
 			ui.Show(a.panes.settingsShown, a.settings)
 			ui.DynamicOn(a.panes.inspection.Get, func(target inspectionTarget) {
 				if target.card != "" {
-					a.contextView(a.convs.current(), target)
+					a.inspectionView(a.convs.current(), target)
 				}
 			})
 			ui.Show(a.spaces.shows, a.spaces.view)

@@ -159,7 +159,7 @@ func (v *progressView) planNow() {
 				ui.Text(heading).Style(s.FontSize(progressHeading), s.FontWeight(weightBold), s.LineHeight(leading))
 			})
 			ui.Show(func() bool { return status() != "" }, func() {
-				ui.Text(status).Style(s.FontSize(contextHeadingSize), s.LineHeight(leading), s.TextColor(v.look.text2))
+				ui.Text(status).Style(s.FontSize(headingSize), s.LineHeight(leading), s.TextColor(v.look.text2))
 			})
 		})
 	})
@@ -180,7 +180,7 @@ func (v *progressView) planBlockedSteps() {
 	steps := func() []numberedStep { return v.report.Get().blocked() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
-			ui.Show(func() bool { return v.report.Get().state != planBlocked }, func() { contextHead("Blocked", nil) })
+			ui.Show(func() bool { return v.report.Get().state != planBlocked }, func() { headingRow("Blocked", nil) })
 			v.planRows(steps, iconAlert, v.look.warn, v.look.text)
 		})
 	})
@@ -191,7 +191,7 @@ func (v *progressView) planNext() {
 	steps := func() []numberedStep { return v.report.Get().next() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
-			contextHead("Up next", nil)
+			headingRow("Up next", nil)
 			v.planRows(steps, iconTodo, v.look.muted, v.look.text)
 		})
 	})
@@ -205,7 +205,7 @@ func (v *progressView) planCompleted(unfolded *ui.Signal[bool]) {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			ui.DynamicOn(func() bool { return v.report.Get().state == planDone }, func(finished bool) {
 				if finished {
-					contextHead("Completed", nil)
+					headingRow("Completed", nil)
 					v.planRows(steps, iconDone, v.look.ok, v.look.text2)
 					return
 				}
@@ -218,10 +218,10 @@ func (v *progressView) planCompleted(unfolded *ui.Signal[bool]) {
 
 // completedToggle builds the heading that folds the done steps.
 func (v *progressView) completedToggle(count func() int, unfolded *ui.Signal[bool]) {
-	row := v.messageToggle("progress-completed", "Completed steps", unfolded)
-	row.Style(s.Height(controlHeight), s.AlignSelf(s.Start), s.Padding(0, contextInset), s.Margin(0, -contextInset)).Children(func() {
-		ui.Text("Completed").Style(s.FontSize(contextHeadingSize), s.TextColor(v.look.text2), s.SingleLine(true))
+	row := v.foldButton("progress-completed", "Completed steps", unfolded)
+	row.Style(s.Height(controlHeight), s.AlignSelf(s.Start), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset)).Children(func() {
+		ui.Text("Completed").Style(s.FontSize(headingSize), s.TextColor(v.look.text2), s.SingleLine(true))
 		ui.Text(func() string { return strconv.Itoa(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
-		v.messageChevron(unfolded)
+		v.foldMark(unfolded)
 	})
 }

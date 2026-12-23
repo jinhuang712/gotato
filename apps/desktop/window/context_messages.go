@@ -111,7 +111,7 @@ func (p *contextPage) contextMessageRow(m contextMessage) {
 	open := ui.NewSignal(false)
 	a.block().Style(s.Radius(radiusControl), s.Padding(gapTight), s.Gap(gapTight)).Children(func() {
 		ui.Row().Style(s.Align(s.Start), s.Gap(gapTight)).Children(func() {
-			a.messageToggle("message-"+m.index, m.role+" "+m.index, open).
+			a.foldButton("message-"+m.index, m.role+" "+m.index, open).
 				Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Grow(1), s.MinWidth(0), s.Padding(0, gapTight, gapTight, gapTight)).Children(func() {
 				p.contextMessageHead(m, open)
 				ui.Show(func() bool { return !open.Get() }, func() {
@@ -130,7 +130,7 @@ func (p *contextPage) contextMessageRow(m contextMessage) {
 func (p *contextPage) contextMessageHead(m contextMessage, open *ui.Signal[bool]) {
 	a := p.a
 	ui.Row().Style(s.Height(controlHeight), s.Gap(gapTight)).Children(func() {
-		a.messageChevron(open)
+		a.foldMark(open)
 		a.figures(m.role, a.look.text2).Style(s.Padding(1, gapTight), s.Radius(radiusPick), s.Background(a.look.fill2))
 		ui.Text(m.index).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		a.figures("~"+thousands(m.tokens)+" tok", a.look.muted)

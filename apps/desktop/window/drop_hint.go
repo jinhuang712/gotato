@@ -13,7 +13,7 @@ func (h *handing) dropHint() {
 		ui.Box().Key("drop-ring").Style(filling, s.Radius(radiusComposer), s.Shadow(s.BoxShadow{Spread: dropRing, Color: h.look.muted, Inset: true}), dropMotion)
 		ui.Row().Key("drop-hint").Style(s.Position(s.Absolute), s.Top(-dropPill/2), s.Left(0), s.Width(s.Fill), s.Justify(s.Center), pillUp).Children(func() {
 			ui.Row().Style(s.Height(dropPill), s.Padding(0, dropPad), s.Radius(dropPill/2), s.Background(h.look.solid), s.TextColor(h.look.onSolid)).Children(func() {
-				ui.Text("Drop to attach").Style(s.FontSize(sizeCaption), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true))
+				ui.Text("Drop to attach").Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.SingleLine(true))
 			})
 		})
 	})

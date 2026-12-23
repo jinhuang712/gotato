@@ -84,11 +84,7 @@ func (v *mcpView) mcpTally(m mcpSummary) tally {
 	if m.failed > 0 {
 		return tally{iconAlert, v.a.look.bad, m.failed, "failed"}
 	}
-	word := "tools"
-	if m.tools == 1 {
-		word = "tool"
-	}
-	return tally{mcpToolsIcon, v.a.look.text2, m.tools, word}
+	return tally{mcpToolsIcon, v.a.look.text2, m.tools, pluralWord(m.tools, "tool")}
 }
 
 // mcpLineWidth includes the MCP label, the connection ratio
@@ -99,8 +95,8 @@ func (v *mcpView) mcpLineWidth() float32 {
 	return iconSize + kindGap + 2*kindApart + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
 }
 
-// The large card uses the same columns in both places. Leave enough room
-// for the checked circle and “Connected” even in the sidebar.
+// The sizes of the medium and the large card, in points, and the shares of the
+// room that a name and a state take.
 const (
 	mcpCardRow     = 24
 	mcpHeadGap     = 6
@@ -167,9 +163,10 @@ func (v *mcpView) mcpMediumCard(m mcpSummary) {
 	})
 }
 
-// Both places give the state column enough width for its icon and
-// "Connected". The remaining width is shared with the name. The last
-// column stays at the right edge regardless of the number of digits.
+// The columns of the large card, the same in both places. That of the state keeps
+// room for its icon and "Connected", also in the sidebar, the name takes the rest
+// with it, and the count of tools stays at the right edge however many digits it
+// has.
 var (
 	mcpColumns   = s.Of(s.NoShrink(true), s.Gap(rowGap), s.Align(s.Center))
 	mcpNameCell  = s.Of(s.Width(0), s.Grow(mcpNameShare), s.MinWidth(0), s.FontSize(sizeCaption), s.SingleLine(true))
@@ -206,7 +203,7 @@ func (v *mcpView) mcpCardServer(server contract.MCPServerInfo) {
 	a := v.a
 	nameInk, statusInk, countInk := a.look.text, a.look.text2, a.look.muted
 	state, mark, ink := "Idle", clockIcon, a.look.muted
-	count := "—"
+	count := notKnown
 	switch server.State {
 	case contract.MCPStateConnected:
 		n, _ := mcpToolTotals(server)

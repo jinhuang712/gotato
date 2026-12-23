@@ -69,7 +69,8 @@ type lifting struct {
 }
 
 func newLifting(k kit, prefs *preferences, room *roomView, view *cardsView, windowWidth func() float32) lifting {
-	return lifting{kit: k, prefs: prefs, room: room, view: view, windowWidth: windowWidth, name: ui.NewSignal(""), kept: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
+	return lifting{kit: k, prefs: prefs, room: room, view: view, windowWidth: windowWidth,
+		name: ui.NewSignal(""), kept: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
 		cells: map[string]ui.Element{}, fields: map[string]ui.Element{}}
 }
 
@@ -131,7 +132,7 @@ func (l *lifting) carry(name string, at ui.Point) {
 	if !l.gripped {
 		l.gripped, l.grip = true, ui.Point{X: (at.X - l.box.X) / l.box.W, Y: at.Y - l.box.Y}
 	}
-	if l.cards.Peek() == nil {
+	if l.cards.Peek() == nil { // The pointer left the window, which put the cards back, and came in again.
 		l.cards.Set(l.prefs.Peek().layout())
 	}
 	l.landing.Set(false)

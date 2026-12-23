@@ -37,7 +37,7 @@ func (a *App) recapBlock(v *streamView, recap string) {
 	theme := *v.theme
 	theme.FontSize, theme.Text = sizeUI, a.look.text2
 	for i := range theme.Headings {
-		theme.Headings[i] = markdown.HeadingStyle{Size: 1, Weight: s.Weight(weightMedium), Color: a.look.text, Top: recapHeadTop, Bottom: recapHeadBottom}
+		theme.Headings[i] = markdown.HeadingStyle{Size: 1, Weight: weightMedium, Color: a.look.text, Top: recapHeadTop, Bottom: recapHeadBottom}
 	}
 	opts := markdown.Options{Theme: &theme, Reveal: &shownAsItComes, ShareSelection: true}
 	ui.Column().Selectable().Style(s.Radius(radiusBlock), s.Background(a.look.fill), s.Padding(gapLoose+2, toolPad)).Children(func() {

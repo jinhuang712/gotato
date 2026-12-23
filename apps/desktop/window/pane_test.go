@@ -20,7 +20,7 @@ func openPanes(a *App) []pane {
 		open = append(open, paneSettings)
 	}
 	if a.panes.inspection.Peek() != (inspectionTarget{}) {
-		open = append(open, paneContext)
+		open = append(open, paneInspection)
 	}
 	if a.spaces.page.Peek() != nil {
 		open = append(open, paneWorkspace)
@@ -36,11 +36,11 @@ func openPanes(a *App) []pane {
 func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 	context := inspectionTarget{card: cardContext, item: "m1"}
 	for keep, want := range map[pane][]pane{
-		paneBody:      nil,
-		paneSettings:  {paneSettings},
-		paneContext:   {paneContext},
-		paneWorkspace: {paneWorkspace},
-		paneSearch:    {paneSearch},
+		paneBody:       nil,
+		paneSettings:   {paneSettings},
+		paneInspection: {paneInspection},
+		paneWorkspace:  {paneWorkspace},
+		paneSearch:     {paneSearch},
 	} {
 		a := New(Config{})
 		t.Cleanup(a.Close)
@@ -62,7 +62,7 @@ func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
 		if got := openPanes(a); !slices.Equal(got, want) {
 			t.Errorf("keeping %v left %v open, want %v", keep, got, want)
 		}
-		if keep == paneContext && a.panes.inspection.Peek() != context {
+		if keep == paneInspection && a.panes.inspection.Peek() != context {
 			t.Errorf("the inspection kept is of %+v", a.panes.inspection.Peek())
 		}
 		if keep == paneWorkspace && a.spaces.page.Peek() != space {
@@ -88,7 +88,7 @@ func TestShowOnlyOfClosedPanesWakesNothing(t *testing.T) {
 		}, func(_, _ []any) { woken++ }, nil)
 	}, rigWidth, rigHeight).Frame()
 	woken = 0
-	for _, keep := range []pane{paneBody, paneSettings, paneContext, paneWorkspace, paneSearch} {
+	for _, keep := range []pane{paneBody, paneSettings, paneInspection, paneWorkspace, paneSearch} {
 		a.panes.showOnly(keep)
 	}
 	if woken != 0 {
@@ -114,7 +114,7 @@ var paneWays = []paneWay{
 	{"a conversation", paneBody, func(a *App) { a.open("s2") }},
 	{"New conversation", paneBody, (*App).startNew},
 	{"Settings", paneSettings, (*App).ToggleSettings},
-	{"Context", paneContext, func(a *App) { a.panes.openContextAt("") }},
+	{"Context", paneInspection, func(a *App) { a.panes.openContextAt("") }},
 	{"a Workspace", paneWorkspace, func(a *App) { a.spaces.open("taxes") }},
 	{"a new Workspace", paneWorkspace, func(a *App) { a.spaces.openNew() }},
 	{"Search", paneSearch, (*App).OpenSearch},
@@ -149,7 +149,7 @@ func TestEveryPaneGivesItsPlaceToEveryOther(t *testing.T) {
 				continue // The way to Settings is the way out of it too.
 			}
 			r.app.open("s1")
-			if to.to == paneContext && from.name == "New conversation" {
+			if to.to == paneInspection && from.name == "New conversation" {
 				continue // There is no conversation to inspect.
 			}
 			from.open(r.app)
@@ -204,7 +204,7 @@ func TestModelsPageOverAPaneGoesBackToIt(t *testing.T) {
 func TestContextOfNoConversationClosesNothing(t *testing.T) {
 	r := spaceSide(t)
 	for _, from := range paneWays {
-		if from.to == paneContext || from.name == "a conversation" {
+		if from.to == paneInspection || from.name == "a conversation" {
 			continue
 		}
 		r.app.startNew()
@@ -230,7 +230,7 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 		open         func(a *App)
 	}{
 		{"Settings", rulesAsk, paneSettings, func(a *App) { a.panes.settingsPage.Set(pageRules); a.ToggleSettings() }},
-		{"Context", "New conversation", paneContext, func(a *App) { a.panes.openContextAt("") }},
+		{"Context", "New conversation", paneInspection, func(a *App) { a.panes.openContextAt("") }},
 		{"a Workspace", "New conversation", paneWorkspace, func(a *App) { a.spaces.openNew() }},
 		{"Search", "New conversation", paneSearch, (*App).OpenSearch},
 	} {

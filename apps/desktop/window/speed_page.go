@@ -45,7 +45,7 @@ func (v *speedView) main(layout ui.Reader[trendLayout]) {
 // time window on the right.
 func (v *speedView) controls(layout ui.Reader[trendLayout]) {
 	timed := func() bool { return v.series.Get().timed }
-	ui.Row().Key("controls").Style(s.NoShrink(true), s.Gap(trendRowGap), s.Margin(0, 0, contextGap-gapLoose, 0)).Children(func() {
+	ui.Row().Key("controls").Style(s.NoShrink(true), s.Gap(trendRowGap), s.Margin(0, 0, inspectionGap-gapLoose, 0)).Children(func() {
 		seg := v.segmentFrame(v.axis)
 		seg.Group.Label("Horizontal axis").KeepFocus().Style(s.Width(2*speedAxisWay+2*segmentInset), s.NoShrink(true)).Children(func() {
 			for i, name := range []string{"By reply", "By time"} {

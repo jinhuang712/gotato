@@ -64,7 +64,7 @@ func (v *costView) helpersLine() {
 			return
 		}
 		ui.Row().Key("helpers").Label("Sub-agents").Tooltip("What the sub-agents this conversation started used, and those they started").
-			Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight-contextGap, 0, contextGap-gapTight, 0)).Children(func() {
+			Style(s.Height(controlHeight), s.Gap(gapLoose), s.NoShrink(true), s.Margin(gapTight-inspectionGap, 0, inspectionGap-gapTight, 0)).Children(func() {
 			v.mark(iconHelpers, v.look.text2, iconSize)
 			ui.Text("Sub-agents").Style(s.FontSize(sizeUI), s.SingleLine(true))
 			v.figures(grouped(sum.count), v.look.muted)

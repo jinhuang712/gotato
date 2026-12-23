@@ -94,7 +94,7 @@ func placeOf(p core.ContextPart) (group int, name string) {
 func (p *contextPage) breakdown() {
 	a, cv := p.a, p.cv
 	ui.Column().Children(func() {
-		contextHead("Breakdown", func() {
+		headingRow("Breakdown", func() {
 			ui.Show(func() bool { return cv.state().Context().TotalTokens > 0 }, func() { a.label("Last request") })
 		})
 		ui.DynamicOn(p.contents.Get, func(held *timeline.Contents) {

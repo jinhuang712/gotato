@@ -141,7 +141,7 @@ func (v *cardsView) arrange(cards []CardPref, card CardPref, room float32, cente
 		if !ok {
 			continue
 		}
-		far := apart(center, ui.Point{X: spot.box.X + spot.box.W/2, Y: spot.box.Y + spot.box.H/2})
+		far := squareApart(center, ui.Point{X: spot.box.X + spot.box.W/2, Y: spot.box.Y + spot.box.H/2})
 		if best == nil || far < least {
 			best, least = tried, far
 		}
@@ -149,5 +149,5 @@ func (v *cardsView) arrange(cards []CardPref, card CardPref, room float32, cente
 	return best
 }
 
-// apart is how far two points are from each other, squared.
-func apart(p, q ui.Point) float32 { return (p.X-q.X)*(p.X-q.X) + (p.Y-q.Y)*(p.Y-q.Y) }
+// squareApart is how far two points are from each other, squared.
+func squareApart(p, q ui.Point) float32 { return (p.X-q.X)*(p.X-q.X) + (p.Y-q.Y)*(p.Y-q.Y) }

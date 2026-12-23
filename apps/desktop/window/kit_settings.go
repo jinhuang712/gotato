@@ -2,7 +2,8 @@ package window
 
 import (
 	"strconv"
-	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -16,8 +17,8 @@ func (k *kit) settingsBlock(key string, rows func()) {
 }
 
 // plainBlock builds a block whose rows no line parts.
-func (k *kit) plainBlock(key string, rows func()) ui.Element {
-	return k.block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, 0, blockInset, 0)).Children(rows)
+func (k *kit) plainBlock(key string, rows func()) {
+	k.block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, 0, blockInset, 0)).Children(rows)
 }
 
 // partHeadRow builds the head of a part of the page: its icon and its name,
@@ -25,7 +26,7 @@ func (k *kit) plainBlock(key string, rows func()) ui.Element {
 func (k *kit) partHeadRow(svg *ui.SVG, name string, end func()) {
 	ui.Row().Style(s.Height(partHead), s.Padding(0, rowEnd, 0, rowStart), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
 		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(k.look.text2), s.NoShrink(true))
-		ui.Text(name).Style(s.FontSize(sizeUI), s.FontWeight(s.Weight(weightMedium)), s.SingleLine(true), s.Grow(1))
+		ui.Text(name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1))
 		end()
 	})
 }
@@ -40,7 +41,7 @@ func (k *kit) partLabel(name string) {
 // settingRow builds one row of a group: its name on the left, what body
 // builds on the right, and at its end what end builds. The name and the first
 // line of the value share a baseline.
-func (k *kit) settingRow(key, name string, body, end func()) ui.Element {
+func (*kit) settingRow(key, name string, body, end func()) ui.Element {
 	return ui.Row().Key(key).Group().
 		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Baseline)).
 		Children(func() {
@@ -53,7 +54,7 @@ func (k *kit) settingRow(key, name string, body, end func()) ui.Element {
 // controlRow builds a row whose value is a control, which is centered on
 // the row's name and keeps its width: where the row is narrow, the name
 // takes two lines first.
-func (k *kit) controlRow(key, name string, control func()) {
+func (*kit) controlRow(key, name string, control func()) {
 	ui.Row().Key(key).Group().
 		Style(s.MinHeight(settingRowHeight), s.Padding(settingRowPad, 0, settingRowPad, 0), s.Gap(gapLoose*2), s.Align(s.Center)).
 		Children(func() {
@@ -74,7 +75,7 @@ func (k *kit) aboutRow(key, name string, value func(), actions ...rowAction) {
 }
 
 // value builds a row's value as plain text, which wraps.
-func (k *kit) value(text string) ui.Element {
+func (*kit) value(text string) ui.Element {
 	return ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.Grow(1), s.MinWidth(0))
 }
 
@@ -131,7 +132,7 @@ func (k *kit) askButton(key string, svg *ui.SVG, label string, do func()) {
 }
 
 // askIcon builds an icon in the room of a provider's mark.
-func (k *kit) askIcon(svg *ui.SVG) {
+func (*kit) askIcon(svg *ui.SVG) {
 	ui.Box().Style(s.Width(providerMarkSize), s.Height(providerMarkSize), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Icon(svg).Style(s.Width(iconSize), s.Height(iconSize))
 	})
@@ -146,7 +147,8 @@ func (k *kit) connectButton(key string, label func() string) ui.Element {
 // field builds a text field of the page: filled, with no border.
 func (k *kit) field(key string, value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	in := ui.TextInputBase(value).Placeholder(placeholder)
-	in.Key(key).Style(s.FontSize(sizeUI), s.Height(fieldHeight), s.Padding(0, padControl+2, 0, padControl+2), s.Radius(radiusControl), s.Background(k.look.canvas), s.PlaceholderColor(k.look.muted), s.MinWidth(0))
+	in.Key(key).Style(s.FontSize(sizeUI), s.Height(fieldHeight), s.Padding(0, padControl+2, 0, padControl+2),
+		s.Radius(radiusControl), s.Background(k.look.canvas), s.PlaceholderColor(k.look.muted), s.MinWidth(0))
 	return in
 }
 
@@ -162,6 +164,12 @@ func (k *kit) pageProblems(failed []*ui.Signal[string], inFiles func() []string)
 	})
 }
 
+// firstLetter is the first letter of a name, in upper case.
+func firstLetter(name string) string {
+	r, _ := utf8.DecodeRuneInString(name)
+	return string(unicode.ToUpper(r))
+}
+
 // providerMark builds the mark of a provider on a tile of the canvas, with a
 // hairline around it: the logo of its ID in the color of the text, or the
 // first letter of its name when it has no logo.
@@ -174,9 +182,9 @@ func (k *kit) providerMark(id, name string, size float32) {
 		}
 		letter := "?"
 		if name != "" {
-			letter = strings.ToUpper(string([]rune(name)[0]))
+			letter = firstLetter(name)
 		}
-		ui.Text(letter).Style(s.FontSize(size*markLetter), s.FontWeight(s.Weight(weightMedium)), s.TextColor(k.look.text2), s.SingleLine(true))
+		ui.Text(letter).Style(s.FontSize(size*markLetter), s.FontWeight(weightMedium), s.TextColor(k.look.text2), s.SingleLine(true))
 	})
 }
 
@@ -226,7 +234,7 @@ func (k *kit) menuLine(key, label, note string) ui.Element {
 // rowCell builds the button of one row of a card, with the ground the pointer
 // fills it with: hover, or none for a row that does nothing. key names it
 // among its siblings and label to a screen reader.
-func (k *kit) rowCell(key, label string, hover s.Attr) ui.Element {
+func (*kit) rowCell(key, label string, hover s.Attr) ui.Element {
 	cell := ui.ButtonBase().Key(key).Label(label)
 	return cell.Style(s.Height(listRow), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(gapLoose), s.Padding(0, listPad), s.Radius(radiusControl-cardPadX/2), s.Align(s.Start), s.Justify(s.Start), hover)
 }
@@ -265,9 +273,7 @@ func (k *kit) tallyTitle(title string, tallies []tally) {
 		total += t.n
 	}
 	gap, apart := smallGaps(total, len(tallies))
-	ui.Row().Style(cardHeading, s.Height(cardHead), s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
-		k.figures(title, k.look.text2)
-		ui.Spacer()
+	k.headLine(title, func() {
 		ui.Row().Style(s.Gap(apart), s.NoShrink(true)).Children(func() { k.tallyLine(tallies, kindSmall, gap) })
 	})
 }
@@ -283,9 +289,8 @@ func (k *kit) counted(title string, n int) {
 // lineFace builds what a small card over the composer shows: its title and its
 // tallies, in one line.
 func (k *kit) lineFace(title string, tallies []tally) {
-	ui.Row().Style(s.Height(s.Fill), s.Gap(kindApart)).Children(func() {
-		k.figures(title, k.look.text2).Style(s.Grow(1))
-		k.tallyLine(tallies, iconSize, kindGap)
+	k.oneLine(title, func() {
+		ui.Row().Style(s.Gap(kindApart), s.NoShrink(true)).Children(func() { k.tallyLine(tallies, iconSize, kindGap) })
 	})
 }
 

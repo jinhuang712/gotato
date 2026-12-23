@@ -41,10 +41,10 @@ func trendPage(key string, stacked float32, main func(layout ui.Reader[trendLayo
 	scroll := pagePane(ui.ScrollView().Key(key), ui.NewScrollState())
 	pane := scroll.Size()
 	scroll.Children(func() {
-		charts := ui.Column().Style(inspectionColumn, s.MaxWidth(contextMaxWidth), s.NoShrink(true), s.Gap(0), s.MinHeight(func() float32 { return pane.Get().Height }))
+		charts := ui.Column().Style(inspectionColumn, s.MaxWidth(inspectionMost), s.NoShrink(true), s.Gap(0), s.MinHeight(func() float32 { return pane.Get().Height }))
 		size := charts.Size()
 		layout := ui.NewMemo(func() trendLayout {
-			width := size.Get().Width - 2*contextPad
+			width := size.Get().Width - 2*inspectionPad
 			return trendLayout{stacked: width < stacked, paired: width < trendPaired, low: pane.Get().Height < trendLow}
 		})
 		charts.Children(func() { main(layout) })

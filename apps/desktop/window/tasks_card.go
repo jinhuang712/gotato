@@ -12,8 +12,8 @@ import (
 // tasksTitle names the card of the background tasks.
 const tasksTitle = "Background"
 
-// mediumLines is the most running tasks the medium card lists.
-const mediumLines = 3
+// mediumTasksMost is the most running tasks the medium card lists.
+const mediumTasksMost = 3
 
 // taskStopIcon is the icon of Stop: an outlined square.
 var taskStopIcon = icon(`<rect x="3.9" y="3.9" width="8.2" height="8.2" rx="1.8"/>`)
@@ -33,14 +33,16 @@ type taskCard struct {
 	tasksHere *ui.Memo[[]contract.TaskInfo]
 }
 
+// newTaskCard makes the card of the background tasks. It holds nothing to read
+// until follow has made its memo, which belongs to the window that builds.
 func newTaskCard(k kit, l *taskList, now clock, cards *cardsView, o *opener) taskCard {
 	return taskCard{kit: k, tasks: l, now: now, cards: cards, opener: o}
 }
 
-// followTasks keeps the tasks of the open conversation, so that the cards read
+// follow keeps the tasks of the open conversation, so that the cards read
 // them again as they change. A task that stays in view after the person went
 // back in the conversation is still one the Daemon lists.
-func (v *taskCard) followTasks() {
+func (v *taskCard) follow() {
 	v.tasksHere = ui.NewMemoFunc(v.tasks.here, slices.Equal)
 }
 
@@ -98,7 +100,7 @@ func (v *taskCard) tasksFace(card CardPref) {
 }
 
 // mediumTasks are the tasks the medium card lists: those that run, at most
-// mediumLines, or, with none running, the one that ended last.
+// mediumTasksMost, or, with none running, the one that ended last.
 func mediumTasks(tasks []contract.TaskInfo) []contract.TaskInfo {
 	running := slices.IndexFunc(tasks, func(t contract.TaskInfo) bool { return !t.Running })
 	switch {
@@ -107,13 +109,13 @@ func mediumTasks(tasks []contract.TaskInfo) []contract.TaskInfo {
 	case running == 0:
 		return tasks[:min(1, len(tasks))]
 	}
-	return tasks[:min(running, mediumLines)]
+	return tasks[:min(running, mediumTasksMost)]
 }
 
 // mediumKey is what the medium card shows, which is made anew as this changes.
 type mediumKey struct {
 	sum   taskSum
-	lines [mediumLines]contract.TaskInfo
+	lines [mediumTasksMost]contract.TaskInfo
 	n     int
 }
 

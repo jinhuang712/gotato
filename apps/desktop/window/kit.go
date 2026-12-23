@@ -31,7 +31,7 @@ const (
 )
 
 // mark builds an icon of the given size in a color.
-func (k *kit) mark(svg *ui.SVG, ink s.Color, size float32) {
+func (*kit) mark(svg *ui.SVG, ink s.Color, size float32) {
 	ui.Icon(svg).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(ink))
 }
 
@@ -111,7 +111,7 @@ func (k *kit) round(key string, svg *ui.SVG, label string) ui.Element {
 var solidLook = s.Of(s.Background(colors.solid), s.TextColor(colors.onSolid))
 
 // solid gives a button the look of the primary action.
-func (k *kit) solid(b ui.Element) ui.Element {
+func (*kit) solid(b ui.Element) ui.Element {
 	return b.Style(solidLook)
 }
 

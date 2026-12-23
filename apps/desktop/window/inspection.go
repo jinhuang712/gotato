@@ -2,8 +2,8 @@ package window
 
 import "github.com/egoist/mygo/ui"
 
-// showsContext reports whether an inspection is open over the conversation.
-func (p *panes) showsContext() bool {
+// showsInspection reports whether an inspection is open over the conversation.
+func (p *panes) showsInspection() bool {
 	return p.inspection.Get().card != "" && !p.settingsShown.Get() && p.convs.current() != nil
 }
 
@@ -19,11 +19,12 @@ func (p *panes) openContextAt(item string) {
 }
 
 func (p *panes) openInspection(target inspectionTarget) {
+	// [CONTRACT] an expanded view is one of an open conversation, and a menu can ask for one as none is.
 	if p.convs.byID[p.convs.selected.Peek()] == nil {
 		return
 	}
 	p.inspection.Set(target)
-	p.showOnly(paneContext)
+	p.showOnly(paneInspection)
 }
 
 func (p *panes) collapseInspection() {

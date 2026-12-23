@@ -23,7 +23,7 @@ func (p *contextPage) compactionPanel() {
 	a, cv := p.a, p.cv
 	open := p.rows.row("history")
 	ui.Column().Children(func() {
-		contextHead("Compaction", func() {
+		headingRow("Compaction", func() {
 			ui.Show(func() bool { return cv.read.Get() && !p.busy() && cv.state().Context().TotalTokens > 0 }, func() {
 				a.textButton("compact-context", "Compact now", iconCompaction, nil).Style(s.Margin(0, -padControl, 0, 0)).OnClick(func() { a.compact(cv) })
 			})
@@ -100,7 +100,7 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 	cp := it.Compaction
 	counts := fmt.Sprintf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter))
 	open := rows.row(it.ID)
-	row := a.messageToggle(it.ID, counts, open).Style(s.Height(controlHeight), s.Padding(0, gapLoose/2)).Children(func() {
+	row := a.foldButton(it.ID, counts, open).Style(s.Height(controlHeight), s.Padding(0, gapLoose/2)).Children(func() {
 		if !cp.At.IsZero() {
 			a.label(a.now.minute(cp.At))
 		}
@@ -109,7 +109,7 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 			a.label("#" + strconv.Itoa(cp.Segment))
 		}
 		ui.Text(fineThousands(cp.TokensBefore)+" → "+fineThousands(cp.TokensAfter)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(a.look.text2), s.SingleLine(true))
-		a.messageChevron(open)
+		a.foldMark(open)
 	})
 	if rows.target == it.ID {
 		rows.target = ""

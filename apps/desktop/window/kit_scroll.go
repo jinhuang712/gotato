@@ -108,6 +108,9 @@ func (k *kit) tableFigure(text string, wide, size float32, ink s.Color) {
 	k.figures(text, ink).Style(s.FontSize(size), s.Width(wide), s.TextAlign(s.End))
 }
 
+// swatchSize is the size of the mark of a part of a bar or of a chart, in points.
+const swatchSize = 8
+
 // swatch builds the mark of a row that stands for a part of a bar, a square in
 // the color look.parts has at i.
 func (k *kit) swatch(i int) func() {
@@ -131,7 +134,7 @@ func (k *kit) glyph(svg *ui.SVG) func() {
 }
 
 // wideBox rebuilds a measurement only when its grid changes.
-func (k *kit) wideBox(layout gridLayout, build func(g grid)) {
+func (*kit) wideBox(layout gridLayout, build func(g grid)) {
 	box := ui.Column().Style(s.NoShrink(true))
 	size := box.Size()
 	box.Children(func() {

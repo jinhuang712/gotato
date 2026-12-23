@@ -28,6 +28,9 @@ type ledgerView struct {
 	extensions, sources *ui.Memo[*usedCard]
 }
 
+// newLedgerView makes the view of what the open conversation used. It holds
+// nothing to read until follow has made its memos, which belong to the window that
+// builds.
 func newLedgerView(k kit, convs *conversations, cards *cardsView) ledgerView {
 	return ledgerView{kit: k, convs: convs, cards: cards}
 }
@@ -54,7 +57,7 @@ func sameLedger(x, y timeline.Ledger) bool {
 // holds nothing.
 func usedMemo(ledger *ui.Memo[timeline.Ledger], of func(timeline.Ledger) usedCard) *ui.Memo[*usedCard] {
 	return ui.NewMemoFunc(func() *usedCard {
-		if card := of(ledger.Get()); card.Total > 0 {
+		if card := of(ledger.Get()); card.total > 0 {
 			return &card
 		}
 		return nil
@@ -110,29 +113,29 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 	tallies := v.usedTallies(u)
 	switch {
 	case card.Size == cardMedium:
-		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.Total)))
-		rows := make([]tableRow, len(u.Kinds))
-		for i, k := range u.Kinds {
-			rows[i] = tableRow{mark: v.glyph(usedMarks[k.Name]), name: k.Name, value: strconv.Itoa(k.Count)}
+		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.total)))
+		rows := make([]tableRow, len(u.kinds))
+		for i, k := range u.kinds {
+			rows[i] = tableRow{mark: v.glyph(usedMarks[k.name]), name: k.name, value: strconv.Itoa(k.count)}
 		}
 		v.table(mediumGrid.look(rows), listOver, rows)
 	case card.Size == cardLarge:
-		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.Total)))
+		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.total)))
 		v.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l, columns) })
 	case card.Place == placeComposer:
 		v.lineFace(l.title, tallies)
 	default:
-		fit, gap, apart := smallFits(tallies, u.Total)
-		v.smallFaceWith(l.title, u.Total, fit, gap, apart)
+		fit, gap, apart := smallFits(tallies, u.total)
+		v.smallFaceWith(l.title, u.total, fit, gap, apart)
 	}
 }
 
 // usedTallies are the kinds of what the conversation used, each as its icon
 // and its count.
 func (v *ledgerView) usedTallies(u *usedCard) []tally {
-	out := make([]tally, len(u.Kinds))
-	for i, k := range u.Kinds {
-		out[i] = tally{usedMarks[k.Name], v.look.text2, k.Count, strings.ToLower(k.Name)}
+	out := make([]tally, len(u.kinds))
+	for i, k := range u.kinds {
+		out[i] = tally{usedMarks[k.name], v.look.text2, k.count, strings.ToLower(k.name)}
 	}
 	return out
 }
@@ -167,7 +170,7 @@ func tallyRun(tallies []tally, gap, apart float32) float32 {
 func (v *ledgerView) listedList(l usedList, columns func() int) {
 	rowList(func() []usedItem {
 		if u := l.used(v).Get(); u != nil {
-			return u.Items
+			return u.items
 		}
 		return nil
 	}, columns, listShown, func(it usedItem) { v.cards.usedCell(l.card, it) })
@@ -188,19 +191,19 @@ func usedGroups(u *usedCard) []rowGroup[usedItem] {
 	if u == nil {
 		return nil
 	}
-	out := make([]rowGroup[usedItem], len(u.Kinds))
-	for i, k := range u.Kinds {
-		out[i] = rowGroup[usedItem]{name: k.Name, count: k.Count, rows: slices.DeleteFunc(slices.Clone(u.Items), func(it usedItem) bool { return it.Kind != k.Name })}
+	out := make([]rowGroup[usedItem], len(u.kinds))
+	for i, k := range u.kinds {
+		out[i] = rowGroup[usedItem]{name: k.name, count: k.count, rows: slices.DeleteFunc(slices.Clone(u.items), func(it usedItem) bool { return it.kind != k.name })}
 	}
 	return out
 }
 
 // pageHost reads the host of a web page, and is nil for any other item.
 func pageHost(it usedItem) func() string {
-	if it.Address == "" {
+	if it.address == "" {
 		return nil
 	}
-	return func() string { return it.Detail }
+	return func() string { return it.detail }
 }
 
 // listedBody is the height of what a medium or large card of what the
@@ -210,9 +213,9 @@ func listedBody(u *usedCard, c CardPref, wide float32) float32 {
 		return 0
 	}
 	if c.Size == cardMedium {
-		return listOver + float32(len(u.Kinds))*kindRow
+		return listOver + float32(len(u.kinds))*kindRow
 	}
-	return listOver + listHeight(len(u.Items), listColumns(inside(wide)), listShown) - listTrim
+	return listOver + listHeight(len(u.items), listColumns(inside(wide)), listShown) - listTrim
 }
 
 // listedWidth is the width of what the small card over the composer says.

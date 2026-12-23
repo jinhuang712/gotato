@@ -72,7 +72,7 @@ func (v *progressView) historyBar() {
 // currentButton says how the present plan stands, and leads back to it.
 func (v *progressView) currentButton() {
 	ui.ButtonBase().Key("progress-current").Label("Back to the current plan").
-		Style(s.Height(controlHeight), s.Padding(0, contextInset), s.Margin(0, -contextInset, 0, 0), s.Radius(radiusControl), s.Gap(gapTight), s.NoShrink(true), ground).
+		Style(s.Height(controlHeight), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset, 0, 0), s.Radius(radiusControl), s.Gap(gapTight), s.NoShrink(true), ground).
 		OnClick(func() { v.part.Set(progressCurrent) }).
 		Children(func() {
 			ui.DynamicOn(func() planState { return v.report.Get().state }, func(state planState) {

@@ -37,7 +37,7 @@ func (s *searching) view() {
 	ui.OnCleanup(s.cancelPause)
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		column := style.Of(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin))
-		ui.Column().Style(column, style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(searchGap)).Children(func() {
+		ui.Column().Style(column, style.Padding(gapLoose, inspectionPad, inspectionPad, inspectionPad), style.Gap(searchGap)).Children(func() {
 			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
 				s.textField()
 				s.a.iconButton("close-search", iconClose, "Close").OnClick(s.close)

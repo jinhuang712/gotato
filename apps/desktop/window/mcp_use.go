@@ -2,6 +2,7 @@ package window
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"time"
 
@@ -57,7 +58,7 @@ func mcpUsesOf(list []contract.SessionMCPServer, parts []core.ContextPart, items
 			uses.addTool(item.Tool.ToolID, callUse(item.Tool))
 		}
 	}
-	uses.color()
+	uses.giveColors()
 	return uses
 }
 
@@ -102,16 +103,12 @@ func callUse(call *timeline.ToolCall) mcpUse {
 	return use
 }
 
-// color gives each server its color by its name, so none changes with a sort
-// or a new call.
-func (u mcpUses) color() {
-	names := make([]string, 0, len(u.servers))
-	for name := range u.servers {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	for name, use := range u.servers {
-		use.color = slices.Index(names, name)
+// giveColors gives each server its color by its name, so none changes with a
+// sort or a new call.
+func (u *mcpUses) giveColors() {
+	for i, name := range slices.Sorted(maps.Keys(u.servers)) {
+		use := u.servers[name]
+		use.color = i
 		u.servers[name] = use
 	}
 	for id, use := range u.tools {
@@ -121,7 +118,7 @@ func (u mcpUses) color() {
 }
 
 // share is what use takes of all servers together.
-func (u mcpUses) share(use mcpUse) string {
+func (u *mcpUses) share(use mcpUse) string {
 	if u.total == 0 {
 		return "0%"
 	}
@@ -129,7 +126,7 @@ func (u mcpUses) share(use mcpUse) string {
 }
 
 // averageText is the average time of the calls that ended.
-func (u mcpUse) averageText() string {
+func (u *mcpUse) averageText() string {
 	if u.ended == 0 {
 		return ""
 	}

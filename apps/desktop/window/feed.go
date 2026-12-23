@@ -177,7 +177,7 @@ func (c *conversations) followNow(id string) {
 	if !ok {
 		cv = newConversation(id, func() {})
 		c.byID[id] = cv
-		c.followed.Update(func(n int) int { return n + 1 })
+		bump(c.followed)
 	}
 	if cv.feed == nil {
 		c.follow(cv, backend)

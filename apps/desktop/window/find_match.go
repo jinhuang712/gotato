@@ -174,7 +174,7 @@ func (f *finder) move(step int) { f.goTo(f.at.Peek() + step) }
 // goTo makes the match at the current one, and brings it into view.
 func (f *finder) goTo(at int) {
 	f.at.Set(at)
-	f.moves.Set(f.moves.Peek() + 1)
+	bump(f.moves)
 }
 
 // look looks for the text of the field in the rows of a stream, and tells the

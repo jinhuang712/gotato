@@ -34,7 +34,7 @@ func (l *lifting) sizeTo(name string, at ui.Point) {
 	best, least := now.Size, float32(math.Inf(1))
 	for _, size := range cardSizes[now.Place] {
 		cards[i].Size = size
-		if far := apart(at, l.cornerAt(cards, now)); far < least {
+		if far := squareApart(at, l.cornerAt(cards, now)); far < least {
 			best, least = size, far
 		}
 	}
@@ -48,7 +48,8 @@ func (l *lifting) resizeCard(card CardPref, size string) {
 	}
 }
 
-// cornerAt is where the corner of a card would be in the sidebar for the given arrangement.
+// cornerAt is where the corner of a card would be in its place for the given
+// arrangement.
 func (l *lifting) cornerAt(cards []CardPref, card CardPref) ui.Point {
 	field := l.fields[card.Place].LayoutBounds()
 	spots := l.view.spots(card.Place, cards, field.W)
@@ -86,7 +87,7 @@ func (l *lifting) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) fu
 // clicked and not dragged: the card is one button, its grip included.
 func clickedLine(ev ui.PointerEvent, press ui.Point, card CardPref) bool {
 	line := card.Size == cardSmall && card.Place == placeComposer
-	return line && ev.Kind == ui.PointerRelease && ev.Button == 0 && apart(press, ev.Window) < cornerSlop*cornerSlop
+	return line && ev.Kind == ui.PointerRelease && ev.Button == 0 && squareApart(press, ev.Window) < cornerSlop*cornerSlop
 }
 
 // The bottom edge stays by the composer. Pulling one grip's length

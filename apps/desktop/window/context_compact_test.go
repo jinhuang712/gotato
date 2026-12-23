@@ -125,7 +125,7 @@ func TestARefusedCompactionFromTheMoreMenu(t *testing.T) {
 	r.tt.Frame()
 	r.pick("Compact now")
 	r.until("the refusal shows", func() bool { return r.shows(compactRefusal) })
-	if r.app.panes.showsContext() || r.times(compactRefusal) != 1 {
+	if r.app.panes.showsInspection() || r.times(compactRefusal) != 1 {
 		t.Fatalf("over the composer: %q", r.tt.Texts())
 	}
 

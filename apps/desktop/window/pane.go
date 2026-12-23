@@ -10,8 +10,8 @@ const (
 	paneBody pane = iota
 	// paneSettings is the Settings view.
 	paneSettings
-	// paneContext is the Context view.
-	paneContext
+	// paneInspection is the expanded view of a card.
+	paneInspection
 	// paneWorkspace is the view of a named Workspace.
 	paneWorkspace
 	// paneSearch is the search of every conversation.
@@ -56,8 +56,8 @@ func (p *panes) shown() pane {
 		return paneWorkspace
 	case p.search.shows():
 		return paneSearch
-	case p.showsContext():
-		return paneContext
+	case p.showsInspection():
+		return paneInspection
 	}
 	return paneBody
 }
@@ -70,7 +70,7 @@ func (p *panes) shown() pane {
 // stay, and so do the page of Settings, the rules typed into a Workspace, the
 // Overview beside the conversation and the find field over it.
 func (p *panes) showOnly(keep pane) {
-	if keep != paneContext {
+	if keep != paneInspection {
 		p.collapseInspection()
 	}
 	if keep != paneSettings {

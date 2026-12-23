@@ -112,7 +112,7 @@ func (f *fitting) refit(c *ui.Context, in fitInput) {
 	f.model.settle(in.largest, in.heights, in.room, now)
 	f.shown.Set(fitFolds{others: f.model.others.fold, pinned: f.model.pinned.fold})
 	if at, waits := f.model.growsAgain(now); waits {
-		f.cancel = c.After(at.Sub(now), func() { f.wake.Set(f.wake.Peek() + 1) })
+		f.cancel = c.After(at.Sub(now), func() { bump(f.wake) })
 	}
 }
 
@@ -225,7 +225,7 @@ func (f *fitting) lineLook(kind lineKind, ink style.Color) style.Attr {
 	case linePlace:
 		return style.Of(style.FontSize(sizeUnder), style.TextColor(f.look.muted), style.SingleLine(true))
 	case lineState:
-		return style.Of(style.FontSize(sizeCaption), style.TextColor(ink), style.FontWeight(style.Weight(weightMedium)), style.SingleLine(true))
+		return style.Of(style.FontSize(sizeCaption), style.TextColor(ink), style.FontWeight(weightMedium), style.SingleLine(true))
 	case lineText:
 		return style.Of(style.FontSize(sizeCaption), style.TextColor(f.look.text2), style.MaxLines(textLines))
 	}

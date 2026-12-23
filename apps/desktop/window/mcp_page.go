@@ -33,7 +33,7 @@ func (a *App) mcpSessionPage(cv *conversation) {
 	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
 		page := ui.Column().Style(inspectionColumn, s.Gap(0))
 		size := page.Size()
-		v.width = func() float32 { return size.Get().Width - 2*contextPad }
+		v.width = func() float32 { return size.Get().Width - 2*inspectionPad }
 		page.Children(v.page)
 	})
 }
@@ -65,10 +65,10 @@ func (v *mcpSession) page() {
 // head is what all servers take, and on the servers' list how they part it.
 // The bar keeps its room on the tools' list, so that the tabs stay in place.
 func (v *mcpSession) head() {
-	ui.Column().Style(s.Gap(cardPadY), s.NoShrink(true), s.Margin(0, 0, contextGap, 0)).Children(func() {
+	ui.Column().Style(s.Gap(cardPadY), s.NoShrink(true), s.Margin(0, 0, inspectionGap, 0)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight)).Children(func() {
 			ui.Text(func() string { return fineThousands(v.uses.Get().total) }).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
-			quiet := s.Of(s.FontSize(contextHeadingSize), s.TextColor(v.look.text2))
+			quiet := s.Of(s.FontSize(headingSize), s.TextColor(v.look.text2))
 			ui.Text("tokens").Style(quiet)
 			ui.Spacer()
 			ui.Text(func() string {
@@ -76,7 +76,7 @@ func (v *mcpSession) head() {
 				if window <= 0 {
 					return ""
 				}
-				return shareText(float64(v.uses.Get().total)/float64(window)) + " of context"
+				return fineShare(float64(v.uses.Get().total)/float64(window)) + " of context"
 			}).Style(quiet)
 		})
 		ui.Row().Style(s.Height(contextBar), s.Radius(partsRound), s.Overflow(s.Clip), s.Gap(1)).Children(func() {

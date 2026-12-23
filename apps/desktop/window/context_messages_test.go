@@ -254,7 +254,7 @@ func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 func assertUsageColumns(t *testing.T, r *cardRig, rows []usageRow) {
 	t.Helper()
 	want := []string{"Request", "Input", "Cache hit", "Cache write", "Output", "First token", "tok/s", "Cost"}
-	if !slices.Equal(rows[0].cells, want) || regularUsage.width(len(want)) > columnWidth-2*contextPad {
+	if !slices.Equal(rows[0].cells, want) || regularUsage.width(len(want)) > columnWidth-2*inspectionPad {
 		t.Fatalf("usage heading or total width: %v, %vpt", rows[0].cells, regularUsage.width(len(want)))
 	}
 	for i, heading := range want[1:] {
@@ -263,7 +263,7 @@ func assertUsageColumns(t *testing.T, r *cardRig, rows []usageRow) {
 		}
 	}
 	first, last := r.mustFind("Request"), r.mustFind("Cost")
-	if last.X+last.W-first.X > contextMaxWidth-2*contextPad || first.Y != last.Y {
+	if last.X+last.W-first.X > inspectionMost-2*inspectionPad || first.Y != last.Y {
 		t.Errorf("usage headings stand at %v and %v", first, last)
 	}
 	for _, label := range []string{"tok/s", "Compaction (canceled)", "Compaction (failed)", "64", "68", "66"} {

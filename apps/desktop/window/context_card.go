@@ -124,20 +124,15 @@ func (v *cardsView) contextFace(card CardPref, now contextNow) {
 		v.a.cardFigure(contextTitle, figure, of, ink)
 		return
 	}
-	head := ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapTight), s.TextColor(v.a.look.text2))
-	if card.Size == cardSmall {
-		head.Style(s.Margin((controlHeight-2*cardBorder-cardHead)/2, 0, 0, 0))
-	} else {
-		head.Style(cardHeading)
-	}
-	head.Children(func() {
-		ui.Text(contextTitle).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+	full := func() {
 		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(v.a.look.muted)}}).
 			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"))
-	})
+	}
 	if card.Size == cardSmall {
+		v.a.oneLine(contextTitle, full)
 		return
 	}
+	v.a.headLine(contextTitle, full)
 	bar := v.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
 	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
 		v.partsGrid(now.ctx)

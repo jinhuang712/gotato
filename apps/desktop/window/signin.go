@@ -178,7 +178,7 @@ func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
 		m.signInFailed(signInFailure{reason: daemonReason(err)})
 	case err != nil || now.State == contract.SignInPending:
 		// A Daemon that does not answer is asked again, as one that waits is.
-		v.asked.Set(v.asked.Peek() + 1)
+		bump(v.asked)
 	case now.State == contract.SignInConnected:
 		v.state.Set(contract.SignInConnected)
 		m.planConnected()

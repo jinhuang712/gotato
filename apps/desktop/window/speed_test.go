@@ -26,7 +26,7 @@ func TestTheSpeedCurveKeepsRecentTimedTurns(t *testing.T) {
 	if len(curve) != speedCurveCap {
 		t.Fatalf("the curve has %d points, want %d", len(curve), speedCurveCap)
 	}
-	if first, last := curve[0], curve[speedCurveCap-1]; first.Turn != 2 || last != (speedPoint{speedCurveCap + 1, 68, 2 * time.Second, 136}) {
+	if first, last := curve[0], curve[speedCurveCap-1]; first.turn != 2 || last != (speedPoint{speedCurveCap + 1, 68, 2 * time.Second, 136}) {
 		t.Errorf("curve starts at %+v and ends at %+v", first, last)
 	}
 	got := speedNow(timeline.LiveSpeed{}, curve)
@@ -52,14 +52,14 @@ func TestTheLiveSpeedWaitsForDeltas(t *testing.T) {
 	}
 	live.LastAt = at.Add(time.Second)
 	live.Bytes = 1
-	if got := speedNow(live, nil); got.Latest != 1 {
+	if got := speedNow(live, nil); got.rate != 1 {
 		t.Errorf("one byte reads %+v, want ~1 tok/s", got)
 	}
 }
 
 func TestLiveSpeedKeepsTheLastMeasuredRateUntilReady(t *testing.T) {
 	requests := []timeline.TurnUsage{{Number: 1, ReplyElapsed: time.Second, Usage: models.Usage{OutputTokens: 68}}}
-	if got := speedNow(timeline.LiveSpeed{Active: true}, speedSeriesOf(requests).curve()); got.Live || got.Latest != 68 {
+	if got := speedNow(timeline.LiveSpeed{Active: true}, speedSeriesOf(requests).curve()); got.live || got.rate != 68 {
 		t.Errorf("while the first token is awaited the reading is %+v, want 68 tok/s", got)
 	}
 }

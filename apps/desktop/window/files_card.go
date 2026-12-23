@@ -66,7 +66,7 @@ func filesCard() cardKind {
 		tall: func(a *App, card CardPref, wide float32) float32 { return a.files.filesBody(card, wide) },
 		line: func(a *App) float32 { return a.files.filesLine() },
 		page: cardPage{view: func(a *App, _ *conversation, _ string) chartView {
-			return listPage(a.files.filesDetails, s.When(a.files.hasDiffs, s.MaxWidth(contextMaxWidth)))
+			return listPage(a.files.filesDetails, s.When(a.files.hasDiffs, s.MaxWidth(inspectionMost)))
 		}},
 	}
 }
@@ -163,7 +163,7 @@ func (v *filesView) filesDetails() {
 	cv, target := a.convs.current(), a.panes.inspection.Peek().item
 	ui.Show(v.hasDiffs, func() { v.fileReview(cv, target) }, func() {
 		v.filesPage(func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) {
-			a.cards.usedLine(cardFiles, it, func() string { return v.folderOf(it.Detail) })
+			a.cards.usedLine(cardFiles, it, func() string { return v.folderOf(it.detail) })
 		})
 	})
 }

@@ -46,6 +46,8 @@ type usage struct {
 	speedNow   *ui.Memo[speedReading]
 }
 
+// newUsage makes the usage of the open conversation. It holds nothing to read
+// until follow has made its memos, which belong to the window that builds.
 func newUsage(now clock, conv func() *conversation, catalog modelCatalog) usage {
 	return usage{now: now, conv: conv, catalog: catalog}
 }
@@ -113,6 +115,6 @@ func (u *usage) followCountdown() {
 		if d.at.IsZero() {
 			return
 		}
-		cancel = c.After(d.at.Sub(u.now()), func() { u.tick.Set(u.tick.Peek() + 1) })
+		cancel = c.After(d.at.Sub(u.now()), func() { bump(u.tick) })
 	})
 }

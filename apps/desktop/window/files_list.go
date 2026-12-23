@@ -156,7 +156,7 @@ func (v *filesView) fileMenu(cell ui.Element, f timeline.FileChange) {
 	a := v.a
 	c := ui.Current()
 	a.cards.cardRowMenu(cell, cardFiles, func(m *letterMenu) {
-		if !a.panes.showsContext() {
+		if !a.panes.showsInspection() {
 			m.Item("View diff", ui.KeyD).Icon(iconToolEdit).OnClick(func() { a.panes.openInspection(inspectionTarget{card: cardFiles, item: f.Path}) })
 		}
 		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(f.Path) })

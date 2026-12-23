@@ -45,7 +45,7 @@ func newSidebar(a *App) sidebar {
 func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 	a := b.a
 	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill),
-		style.Background(a.look.chrome), style.When(a.panes.showsContext, style.Background(a.look.fill))).Children(func() {
+		style.Background(a.look.chrome), style.When(a.panes.showsInspection, style.Background(a.look.fill))).Children(func() {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
 		ui.Show(a.panes.settingsShown, a.settingsSide, func() {
 			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
@@ -77,7 +77,7 @@ func (b *sidebar) sidePane(bar ui.Reader[ui.TitleBar]) {
 			style.Width(func() style.Length { return style.Px(w.Get()) })).
 		Children(func() {
 			b.sidebar(bar)
-			ui.Show(a.panes.showsContext, func() { ui.Box().Style(style.Width(1), style.Background(a.look.fill)) }, a.divider)
+			ui.Show(a.panes.showsInspection, func() { ui.Box().Style(style.Width(1), style.Background(a.look.fill)) }, a.divider)
 		})
 }
 

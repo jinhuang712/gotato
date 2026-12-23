@@ -271,7 +271,7 @@ func TestAClearedPlanKeepsItsHistory(t *testing.T) {
 		k.clicks(leftPlans[0].name)
 		k.escapes()
 		k.escapes()
-		if k.app.panes.showsContext() {
+		if k.app.panes.showsInspection() {
 			t.Errorf("%s: escape leaves the view open: %q", place, k.tt.Texts())
 		}
 	}
@@ -292,7 +292,7 @@ func TestEscapeLeavesTheHistoryStepByStep(t *testing.T) {
 	k.escapes()
 	k.wantSays("twice", "Up next")
 	k.escapes()
-	if k.app.panes.showsContext() {
+	if k.app.panes.showsInspection() {
 		t.Errorf("the third leaves the view open: %q", k.tt.Texts())
 	}
 }

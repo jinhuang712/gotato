@@ -50,7 +50,7 @@ func quietOf(t *testing.T, a *App, after time.Duration) *quietRig {
 // moved tells the cache the clock moved, which the window learns of from the
 // timer it set, and lets everything settle.
 func (c *quietRig) moved() {
-	c.app.usage.tick.Set(c.app.usage.tick.Peek() + 1)
+	bump(c.app.usage.tick)
 	settle(c.tt)
 }
 

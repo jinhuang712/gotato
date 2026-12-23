@@ -27,7 +27,7 @@ func (v *speedView) periodButton(timed func() bool) {
 func (v *speedView) periodPanel() {
 	dates := func() string { return v.now.days(v.shown.Get().timeRange) }
 	clocks := func() string { return v.now.seconds(v.shown.Get().timeRange) }
-	v.block().Key("speed-period-panel").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Margin(-gapLoose, 0, contextPad-gapTight, 0)).Children(func() {
+	v.block().Key("speed-period-panel").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Margin(-gapLoose, 0, inspectionPad-gapTight, 0)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Gap(gapLoose), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 				v.figuresOf(dates, v.look.text).Style(s.FontWeight(weightBold))
