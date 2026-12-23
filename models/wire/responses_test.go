@@ -61,13 +61,9 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 	}
 	defer func() { _ = stream.Close() }()
 
-	var events []models.ModelEvent
-	for {
-		event, recvErr := stream.Recv(context.Background())
-		if recvErr != nil {
-			break
-		}
-		events = append(events, event)
+	events, err := collectEvents(t, stream)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if len(events) != 5 {
 		t.Fatalf("events = %+v", events)

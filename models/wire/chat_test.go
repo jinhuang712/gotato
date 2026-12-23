@@ -181,13 +181,9 @@ func TestClientStreamNormalizesTextAndUsage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	var events []models.ModelEvent
-	for {
-		event, recvErr := stream.Recv(context.Background())
-		if recvErr != nil {
-			break
-		}
-		events = append(events, event)
+	events, err := collectEvents(t, stream)
+	if err != nil {
+		t.Fatal(err)
 	}
 	if len(events) != 3 {
 		t.Fatalf("events = %+v", events)
