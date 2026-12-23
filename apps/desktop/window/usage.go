@@ -15,8 +15,13 @@ import (
 // numbers again only as they change, and a nil one says the card has nothing to
 // show.
 type usage struct {
-	// a is the App whose open conversation is counted.
-	a        *App
+	// now is the clock the cache's end is counted from, conv the open
+	// conversation, and catalog the models with their rates. A memo that reads
+	// one of the last two follows it.
+	now     func() time.Time
+	conv    func() *conversation
+	catalog modelCatalog
+
 	requests *ui.Memo[[]timeline.TurnUsage]
 	// replies is requests with the output of a reply whose Turn has not ended,
 	// which the speed is measured from.
@@ -38,7 +43,9 @@ type usage struct {
 	tick *ui.Signal[int]
 }
 
-func newUsage(a *App) usage { return usage{a: a} }
+func newUsage(now func() time.Time, conv func() *conversation, catalog modelCatalog) usage {
+	return usage{now: now, conv: conv, catalog: catalog}
+}
 
 // cacheFact is what the large card of the cache says besides the kinds of
 // input: how many Turns missed, why the last one did, and what the cache saved.
@@ -58,7 +65,7 @@ func samePtr[T any](x, y *T) bool {
 func (u *usage) follow() {
 	u.tick = ui.NewSignal(0)
 	u.requests = ui.NewMemoFunc(func() []timeline.TurnUsage {
-		if cv := u.a.conv(); cv != nil {
+		if cv := u.conv(); cv != nil {
 			return cv.state().Requests()
 		}
 		return nil
@@ -78,11 +85,11 @@ func (u *usage) follow() {
 // request used the cache.
 func (u *usage) cacheNow() *cacheSummary {
 	u.tick.Get()
-	cv := u.a.conv()
+	cv := u.conv()
 	if cv == nil {
 		return nil
 	}
-	facts := cacheFacts{Requests: u.requests.Get(), Compacted: cv.state().Compacted(), Now: u.a.cfg.Now()}
+	facts := cacheFacts{Requests: u.requests.Get(), Compacted: cv.state().Compacted(), Now: u.now()}
 	if sum, ok := u.cacheOf(facts); ok {
 		return &sum
 	}
@@ -140,13 +147,13 @@ func (u *usage) followCountdown() {
 		if sum == nil || sum.Ends.Next == 0 {
 			return time.Time{}
 		}
-		return u.a.cfg.Now().Add(sum.Ends.Next)
+		return u.now().Add(sum.Ends.Next)
 	}, func(at, _ time.Time) {
 		cancel()
 		cancel = func() {}
 		if at.IsZero() {
 			return
 		}
-		cancel = c.After(at.Sub(u.a.cfg.Now()), func() { u.tick.Set(u.tick.Peek() + 1) })
+		cancel = c.After(at.Sub(u.now()), func() { u.tick.Set(u.tick.Peek() + 1) })
 	})
 }

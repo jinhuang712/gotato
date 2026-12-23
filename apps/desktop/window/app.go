@@ -247,7 +247,7 @@ func (a *App) initViews() {
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a)
 	a.lift = newLifting(a)
-	a.usage = newUsage(a)
+	a.usage = newUsage(func() time.Time { return a.cfg.Now() }, a.conv, a.catalog)
 	a.used = newLedgerView(a)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)

@@ -218,7 +218,7 @@ func anyModel(contract.ModelInfo) bool { return true }
 // cacheMinutes is how long the provider of the model a reply names keeps the
 // prompt cache. Zero is not known.
 func (u *usage) cacheMinutes(model string) int {
-	m, _ := u.a.catalog.named(model, anyModel)
+	m, _ := u.catalog.named(model, anyModel)
 	return m.CacheMinutes
 }
 

@@ -61,7 +61,7 @@ func (c modelCatalog) named(model string, want func(contract.ModelInfo) bool) (c
 
 // ratesOf finds the rates of the model a reply names.
 func (u *usage) ratesOf(model string) (contract.Rates, bool) {
-	m, ok := u.a.catalog.named(model, func(m contract.ModelInfo) bool { return m.Rates != nil })
+	m, ok := u.catalog.named(model, func(m contract.ModelInfo) bool { return m.Rates != nil })
 	if !ok {
 		return contract.Rates{}, false
 	}
