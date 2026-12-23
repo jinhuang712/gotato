@@ -54,6 +54,10 @@ A sweep of every view of the window took out what its design stance rules out. A
 
 Copy, a rule, a recap and a card take the marks of Markdown out as the conversation draws them, so code comes out as it was written. A line that begins with `#` was lost, and so were `__` and `**` inside code. A copied table has a tab between its cells, and a copied quote has no `>`. An exported conversation calls an interrupted tool call interrupted, where it said failed.
 
+Leaving a conversation as its answer begins no longer ends the app. A conversation that is opened again with the find field open stays where it was left, where it went to the last match.
+
+A column of a table is as wide as its bold words, which wrapped, and a short path with Chinese names is shown whole. In the output of a task a tab stops where a terminal's does, also after wide characters, and a full log that is closed and opened again at once keeps its lines.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
@@ -88,6 +92,12 @@ What the window shows of the Daemon is the Daemon's last word, with the changes 
 - a new conversation is listed once, where it could stand twice for a moment.
 
 In a window whose Daemon did not start, a new conversation, a rename, a delete, a stop, a fork and a compaction are refused with the reason. They did nothing and said nothing.
+
+An answer of the Daemon goes to the view that asked:
+
+- a Workspace or a fork that is made after you went elsewhere is listed, and no longer takes you to it;
+- a deleted Workspace closes its own view, and not another one you opened meanwhile;
+- a refusal that comes once its view is closed is said over the composer with what was refused, where it stood in whichever view was open, or was lost.
 
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
