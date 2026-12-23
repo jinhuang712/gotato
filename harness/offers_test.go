@@ -300,7 +300,7 @@ func TestTheToolsFollowTheConversation(t *testing.T) {
 	r.completes(s.ID, contract.Prompt{Text: "third", Before: r.messageID(s.ID, "second")}, 3)
 	expect("back to before it was told of", 2, "new.echo", "old.echo")
 	fork := r.fork(s.ID, "")
-	r.completes(fork.ID, contract.Prompt{Text: "fourth"}, 3)
+	r.completes(fork.ID, contract.Prompt{Text: "fourth"}, 4)
 	expect("a fork", 2, "new.echo", "old.echo")
 	r.completes(r.fork(s.ID, "first").ID, contract.Prompt{Text: "again"}, 1)
 	expect("a fork of nothing", 1, "new.echo", "old.echo")
