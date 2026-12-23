@@ -144,7 +144,7 @@ type testHooks struct {
 	// takes messages.
 	beforeDetach func()
 	// beforePause runs when PauseSession or ResumeSession is about to change a
-	// pause, and has seen that the Runner is open.
+	// pause, before the last look at whether the Runner is open.
 	beforePause func()
 	// closing runs when Close has closed the Runner, and has not looked for paused
 	// Runs yet.

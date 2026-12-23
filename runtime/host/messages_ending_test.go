@@ -92,9 +92,8 @@ func TestAStopAndANoticeWhileARunIsEnding(t *testing.T) {
 
 // AbortRun(first) names a Run that already settled (its end is
 // stored, only its save is pending). Its documented answer is ErrNoRun, "already
-// stopped". The handle still carries the first Run's ID and its stopped flag
-// is never cleared by rearm, so the call succeeds and cancels the Run that
-// follows with the messages the first one left.
+// stopped". The handle still carries the first Run's ID then, and an abort that
+// it took would cancel the Run that follows with the messages the first one left.
 func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 	t.Parallel()
 	store := newKindGate(memStore(), core.EventKindSessionReleased)
