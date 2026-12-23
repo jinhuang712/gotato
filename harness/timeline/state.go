@@ -141,7 +141,7 @@ func (s *State) applySession(e core.Event) bool {
 		return true
 	case core.SegmentClosed:
 		s.compaction.closed = e.Segment
-		s.rules.segmentClosed(e.Segment)
+		s.segmentClosed(e.Segment)
 		return false
 	case core.CompactionEnded:
 		return s.compactionEnded(e)

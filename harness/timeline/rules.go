@@ -224,13 +224,22 @@ func (w *ruleWatch) askedAnew(message *Item) {
 	w.given.rules = rules
 }
 
-// segmentClosed marks the rules for some files whose notice the Segment took
-// out of the Context: the harness gives each again as a Tool call touches such
-// a file, while it gives the rules that always hold again at once.
-func (w *ruleWatch) segmentClosed(segment core.Segment) {
+// segmentClosed folds in a Segment, and keeps what it left for a Session that
+// goes back to a point after it.
+func (s *State) segmentClosed(segment core.Segment) {
 	if len(segment.Merged) > 0 {
 		return
 	}
+	s.rules.segmentClosed(segment, s.head)
+	s.past.given = append(s.past.given, s.rules.given)
+}
+
+// segmentClosed marks the rules for some files whose notice the Segment of the
+// Event number took out of the Context: the harness gives each again as a Tool
+// call touches such a file, while it gives the rules that always hold again at
+// once.
+func (w *ruleWatch) segmentClosed(segment core.Segment, number uint64) {
+	w.given.number = number
 	w.given.rules = slices.Clone(w.given.rules)
 	for i, r := range w.given.rules {
 		if len(r.Paths) > 0 && r.at <= segment.Source.ToNumber {

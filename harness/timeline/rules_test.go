@@ -246,6 +246,30 @@ func TestACompactionTakesOutARuleForSomeFiles(t *testing.T) {
 	wantGiven(t, s, "five", "short", "owner")
 }
 
+// A rule for some files that a compaction took out stays out when the Session
+// goes back to a point after the compaction.
+func TestGoingBackLeavesOutWhatACompactionTookOut(t *testing.T) {
+	k := &scoped{q: newSeq()}
+	k.asks("1", [2]string{inContext, withRules(shortRule)}, [2]string{activates, activated(ownerRule)})
+	k.says("one")
+	k.add(core.SegmentClosed{Header: k.q.stored(), Segment: core.Segment{Number: 1, Source: core.SegmentSource{FromNumber: 1, ToNumber: k.q.number}}})
+	k.ends(core.RunStatusCompleted)
+	k.asks("2")
+	k.says("two")
+	k.ends(core.RunStatusCompleted)
+	kept := k.q.number
+	k.asks("3")
+	k.says("three")
+	k.ends(core.RunStatusCompleted)
+	k.add(core.SessionRewound{Header: k.q.stored(), Before: "u-3", Kept: kept})
+	k.asks("4")
+	k.says("four")
+	s := fold(k.events)
+
+	wantGiven(t, s, "two", "short")
+	wantGiven(t, s, "four", "short")
+}
+
 // A key names the rule of its own folder: not one of the same name in a folder
 // whose path starts the same, nor in a folder inside it.
 func TestARemovedRuleIsTheOneOfItsFolder(t *testing.T) {
