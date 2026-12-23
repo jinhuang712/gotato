@@ -60,12 +60,10 @@ func mergeRecapOf(segment core.Segment, loc *time.Location) (name, recap string)
 // text, with the note of what was left out, is cut at a rune boundary to 120
 // bytes more than that, which only a single line that is longer can reach.
 func mergeDigest(segments []core.Segment, loc *time.Location) string {
-	if loc == nil {
-		loc = time.UTC
-	}
+	zone := zoneOf(loc)
 	lines := make([]string, 0, len(segments))
 	for _, segment := range segments {
-		lines = append(lines, digestLine(segment, loc))
+		lines = append(lines, digestLine(segment, zone))
 	}
 	const heading = "## What happened\n"
 	dropped := 0

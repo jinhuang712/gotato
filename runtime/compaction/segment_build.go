@@ -3,6 +3,7 @@ package compaction
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -12,7 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The defaults of a Segment built by code (FEATURES.md → F5.1.3).
+// The defaults of a Segment built by code.
 const (
 	// defaultMessageTokens is how long a user Message or a final reply may be
 	// in a Segment before it is folded, in estimated tokens (bytes ÷ 4).
@@ -87,10 +88,7 @@ func (c CodeSegments) Build(closed []models.Message, info SegmentInfo) (core.Seg
 // with an omission marker when space permits. A merge takes the newest
 // whole blocks that fit before groups of tool calls and the user's words.
 func (c CodeSegments) BuildWithFacts(closed []models.Message, info SegmentInfo, facts string) (core.Segment, error) {
-	loc := info.Location
-	if loc == nil {
-		loc = time.UTC
-	}
+	say := info.words()
 	number := info.Number
 	segment := core.Segment{Number: number, From: info.From, To: info.To}
 
@@ -112,12 +110,12 @@ func (c CodeSegments) BuildWithFacts(closed []models.Message, info SegmentInfo, 
 	if info.BudgetTokens > 0 && len(fixed) > 0 {
 		info.BudgetTokens -= (partsBytes(fixed) + text.BytesPerToken - 1) / text.BytesPerToken
 	}
-	showNewest(items, orDefault(c.ToolLines, defaultToolLines), linesRoom(info), loc, style)
+	showNewest(items, orDefault(c.ToolLines, defaultToolLines), linesRoom(info), say.zone, style)
 
-	pieces := piecesOf(items, number, loc, style)
+	pieces := piecesOf(items, number, say.zone, style)
 	words, newest := withinSegment(pieces, info)
 	var out messageList
-	out.add(models.RoleUser, taggedPart(core.TagSegment, headerAttrs(number, segment, loc), headerText(info, len(newest) < len(pieces))))
+	out.add(models.RoleUser, taggedPart(core.TagSegment, say.headerAttrs(strconv.Itoa(number), info.From, info.To), headerText(info, len(newest) < len(pieces))))
 	out.add(models.RoleUser, fixed...)
 	out.add(models.RoleUser, words...)
 	for _, p := range newest {
@@ -216,17 +214,6 @@ func (l *messageList) add(role models.Role, parts ...models.ContentPart) {
 	l.messages = append(l.messages, models.Message{Role: role, Parts: slices.Clone(parts)})
 }
 
-func headerAttrs(number int, segment core.Segment, loc *time.Location) [][2]string {
-	attrs := numberAttr(number)
-	if !segment.From.IsZero() {
-		attrs = append(attrs, [2]string{"from", segment.From.In(loc).Format(time.RFC3339)})
-	}
-	if !segment.To.IsZero() {
-		attrs = append(attrs, [2]string{"to", segment.To.In(loc).Format(time.RFC3339)})
-	}
-	return attrs
-}
-
 // headerText is the text of the header of Segment info.Number, worded by
 // whether a Recap ends it and whether older messages are left out.
 func headerText(info SegmentInfo, leavesOut bool) string {
@@ -238,12 +225,7 @@ func headerText(info SegmentInfo, leavesOut bool) string {
 	case info.Recap != "":
 		upTo = fmt.Sprintf("The messages up to recap %d are word for word", number)
 	}
-	if info.throughCall {
-		return fmt.Sprintf("Segment %d. %s; reasoning,\nintermediate steps, tool calls and their results were left out. read_result returns what a ref\nstands for: %s\nlists tool calls, each with the ref of its result.\n%s returns the segment in full;\n%s searches all segments.",
-			number, upTo, throughCall(ref.ReadResult, readResultInput{Ref: ref.Calls(number, 1).String()}),
-			throughCall(ref.ReadSegment, readSegmentInput{Segment: number}), throughCall(ref.ReadSegment, readSegmentInput{Find: "text"}))
-	}
-	return fmt.Sprintf("Segment %[1]d. %[2]s; reasoning,\nintermediate steps, tool calls and their results were left out. read_result(ref) returns\nwhat a ref stands for: calls:%[1]d.1 lists tool calls, each with the ref of its result.\nread_segment(%[1]d) returns the segment in full; read_segment(find=\"text\") searches all segments.", number, upTo)
+	return info.words().segmentHeader(number, upTo)
 }
 
 // CodeSegments implements this Extension, which the compiler checks here.

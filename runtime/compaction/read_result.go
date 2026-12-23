@@ -12,12 +12,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// readResultInput is the input of read_result.
-type readResultInput struct {
-	Ref  string `json:"ref" description:"Copy a ref from the conversation, e.g. calls:3.2, result:call_9a2 or msg:m12"`
-	Page int    `json:"page,omitempty" description:"Page number, starting at 1"`
-}
-
 // resultTool returns the read_result tool. It reads the full text of a Tool
 // Result or a Message by its ref, page by page, from the Originals, so a
 // spilled result, one a Segment left out and a message a Segment kept are read
@@ -128,12 +122,7 @@ func (r ReadBack) readPage(kind, name, body string, page int) (string, error) {
 
 // resultFrame is the frame of the pages of the body a ref names.
 func (r ReadBack) resultFrame(kind, name, body string) frame {
-	return frame{name: name, head: bodyHead(kind, name, body), more: func(next int) string {
-		if r.ThroughCall {
-			return throughCall(ref.ReadResult, readResultInput{Ref: name, Page: next})
-		}
-		return fmt.Sprintf("%s(ref=%q, page=%d)", ref.ReadResult, name, next)
-	}}
+	return frame{name: name, head: bodyHead(kind, name, body), more: func(next int) string { return r.words().result(name, next) }}
 }
 
 // bodyHead is the head of the pages of body.

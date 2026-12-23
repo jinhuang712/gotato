@@ -44,6 +44,7 @@ var fileLayer = map[string]int{
 	"reading.go":         layerFoundation,
 	"tokens.go":          layerFoundation,
 	"tool_call_recap.go": layerFoundation,
+	"words.go":           layerExtensions,
 	// build and read-back
 	"find_text.go":       layerSegments,
 	"merge_digest.go":    layerSegments,

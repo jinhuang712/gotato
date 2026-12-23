@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
@@ -38,16 +37,13 @@ func recapModelRequest(request RecapRequest, maxTokens uint32) (models.ModelRequ
 // The five headings of a Recap, in the order the message asks for them.
 var recapHeadings = []string{"What happened", "Key facts", "Decisions", "Open items", "Where it stands"}
 
-// recapAsk is the message that asks for a Recap (FEATURES.md → F5.1.4). It is a
+// recapAsk is the message that asks for a Recap. It is a
 // request for work, so it carries no tag, and it is never stored.
 func recapAsk(request RecapRequest) string {
-	loc := request.Location
-	if loc == nil {
-		loc = time.UTC
-	}
+	zone := zoneOf(request.Location)
 	span := "the messages after the last segment"
 	if !request.From.IsZero() {
-		span += ", from " + request.From.In(loc).Format("2006-01-02 15:04")
+		span += ", from " + request.From.In(zone).Format("2006-01-02 15:04")
 	}
 	number := "this segment"
 	if request.Segment > 0 {
@@ -136,10 +132,7 @@ const recapHeadingBlock = `## What happened     what the user asked for, and wha
 // recapAsk it is a request for work, so it carries no tag, and it is never
 // stored.
 func mergeRecapAsk(request MergeRequest) string {
-	loc := request.Location
-	if loc == nil {
-		loc = time.UTC
-	}
+	zone := zoneOf(request.Location)
 	label := rangeLabel(request.numbers())
 	var b strings.Builder
 	fmt.Fprintf(&b, `%[3]s the recaps below. They close the oldest stretch of the
@@ -171,7 +164,7 @@ keep each ID with its value in a compact list. State each outcome once.
 `)
 	}
 	for _, segment := range request.Segments {
-		name, recap := mergeRecapOf(segment, loc)
+		name, recap := mergeRecapOf(segment, zone)
 		fmt.Fprintf(&b, "\n--- recap of %s ---\n%s\n--- end ---\n", name, recap)
 	}
 	return b.String()

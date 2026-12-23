@@ -1,7 +1,6 @@
 package core
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -75,9 +74,10 @@ func firstPageCall(tools *toolView, name string) string {
 
 // firstPageThroughCall is firstPageCall of a read_result that is behind call.
 func firstPageThroughCall(name string) string {
-	// [CONTRACT] call takes JSON, and a call ID is the provider's own text: %q would escape some of it as Go does and not as JSON.
-	quoted, _ := json.Marshal(name)
-	return fmt.Sprintf(`%s {"name":%q,"parameters":{"ref":%s,"page":1}}`, models.CallToolName, ref.ReadResult, quoted)
+	return text.CallThrough(models.CallToolName, ref.ReadResult, struct {
+		Ref  string `json:"ref"`
+		Page int    `json:"page"`
+	}{name, 1})
 }
 
 // The sizes humanBytes writes a length in.

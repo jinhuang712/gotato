@@ -161,7 +161,7 @@ const segmentBudgetDivisor = 2
 // budget, the Segments' own.
 func (c compacting) segmentInfo(closed []models.Message, budget int, recap string) SegmentInfo {
 	info := SegmentInfo{
-		Number: c.store.NextSegment(), Location: c.location(), Recap: recap, BudgetTokens: max(budget/segmentBudgetDivisor, 1),
+		Number: c.store.NextSegment(), Location: zoneOf(c.Location), Recap: recap, BudgetTokens: max(budget/segmentBudgetDivisor, 1),
 		Position: c.store.Position, throughCall: c.ThroughCall,
 	}
 	if metadata, ok := c.store.(interface {

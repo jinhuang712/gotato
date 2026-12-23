@@ -134,13 +134,6 @@ func (p CompactPolicy) overriddenBy(o CompactPolicy) CompactPolicy {
 	return p
 }
 
-func (p CompactPolicy) location() *time.Location {
-	if p.Location == nil {
-		return time.UTC
-	}
-	return p.Location
-}
-
 // segmentsBudget returns the most the Segments of a Context may hold, in
 // tokens, under the ceiling in force: an eighth of the room the ceiling leaves
 // once the kept tail and what the model reads again are in, so that however

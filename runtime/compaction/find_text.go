@@ -37,7 +37,7 @@ func (r ReadBack) findText(ctx context.Context, in readSegmentInput) (string, er
 	}
 	name := fmt.Sprintf("%q", in.Find)
 	return r.page(frame{name: name, head: bodyHead("Search for", name, body), more: func(next int) string {
-		return r.searchCall(in, next)
+		return r.words().search(readSegmentInput{Segment: in.Segment, Find: in.Find, Page: next})
 	}}, in.Page, linesOf(body))
 }
 
@@ -65,18 +65,6 @@ func (r ReadBack) foundText(ctx context.Context, numbers []int, find string) (st
 	return body, nil
 }
 
-// searchCall writes the call that reads the page next of the search in.
-func (r ReadBack) searchCall(in readSegmentInput, next int) string {
-	if r.ThroughCall {
-		return throughCall(ref.ReadSegment, readSegmentInput{Segment: in.Segment, Find: in.Find, Page: next})
-	}
-	where := ""
-	if in.Segment != 0 {
-		where = fmt.Sprintf(", segment=%d", in.Segment)
-	}
-	return fmt.Sprintf("%s(find=%q%s, page=%d)", ref.ReadSegment, in.Find, where, next)
-}
-
 // findInSegment returns the lines of one Segment's originals that hold want, and
 // whether the originals are all there.
 func (r ReadBack) findInSegment(ctx context.Context, number int, want string) (lines []string, complete bool, err error) {
@@ -102,7 +90,8 @@ func foundIn(number int, message models.Message, want string) []string {
 			if at < 0 {
 				continue
 			}
-			if found++; found > foundLinesPerText {
+			found++
+			if found > foundLinesPerText {
 				out = append(out, fmt.Sprintf("segment %d [%s] more lines in %s", number, label, from))
 				return
 			}

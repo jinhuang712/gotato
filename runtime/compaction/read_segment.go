@@ -23,13 +23,6 @@ const minLinesPerPage = 2
 // whole.
 const wholeArgsChars = 1 << 30
 
-// readSegmentInput is the input of read_segment.
-type readSegmentInput struct {
-	Segment int    `json:"segment,omitempty" description:"Original segment number, e.g. 2 within 1-3. Omit with find to search all segments."`
-	Find    string `json:"find,omitempty" description:"Case-insensitive text to find. Returns matching lines with refs."`
-	Page    int    `json:"page,omitempty" description:"Page number, starting at 1"`
-}
-
 // segmentTool returns the read_segment tool. It reads a Segment's Messages
 // back from the Originals, tool calls and tool results included, so what a
 // compaction left out of the Context is still there to read, and a Segment
@@ -96,25 +89,16 @@ func (r ReadBack) readSegment(ctx context.Context, in readSegmentInput) (string,
 		return fmt.Sprintf("The messages of segment %d were removed from the Record, so only what the conversation keeps of it is left: its recap and its tool call lines.", in.Segment), nil
 	}
 
-	loc := r.Location
-	if loc == nil {
-		loc = time.UTC
-	}
 	head := func(page, pages int) string {
 		var b strings.Builder
-		writeRefHeading(&b, in.Segment, found, loc)
+		writeRefHeading(&b, in.Segment, found, r.words().zone)
 		fmt.Fprintf(&b, ". Its messages as they were, tool calls and tool results included; reasoning is left out. Page %d of %d.\n", page, pages)
 		if !complete {
 			b.WriteString("Some of this segment's messages were removed from the Record, so the first ones may be missing.\n")
 		}
 		return b.String()
 	}
-	more := func(next int) string {
-		if r.ThroughCall {
-			return throughCall(ref.ReadSegment, readSegmentInput{Segment: in.Segment, Page: next})
-		}
-		return fmt.Sprintf("%s(segment=%d, page=%d)", ref.ReadSegment, in.Segment, next)
-	}
+	more := func(next int) string { return r.words().segment(in.Segment, next) }
 	return r.page(frame{name: fmt.Sprintf("segment %d", in.Segment), head: head, more: more}, in.Page,
 		func(most int) []string { return renderOriginals(messages, most) })
 }

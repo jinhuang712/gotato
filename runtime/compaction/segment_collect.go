@@ -21,13 +21,13 @@ import (
 // of them.
 func collect(closed []models.Message, settings SegmentSettings, info SegmentInfo, position func(models.MessageID) (core.MessagePosition, bool)) []item {
 	c := collector{
-		showRefs:    info.Recap == "",
-		results:     resultsByCall(closed),
-		argChars:    orDefault(settings.ArgChars, defaultArgChars),
-		limit:       orDefault(settings.MessageTokens, defaultMessageTokens),
-		number:      info.Number,
-		position:    position,
-		throughCall: info.throughCall,
+		showRefs: info.Recap == "",
+		results:  resultsByCall(closed),
+		argChars: orDefault(settings.ArgChars, defaultArgChars),
+		limit:    orDefault(settings.MessageTokens, defaultMessageTokens),
+		number:   info.Number,
+		position: position,
+		words:    info.words(),
 	}
 	final := finalReplies(closed)
 	for i, message := range closed {
@@ -61,8 +61,8 @@ type collector struct {
 	position func(models.MessageID) (core.MessagePosition, bool)
 	items    []item
 	pending  []callLine
-	// throughCall words the line of a folded Message for read tools behind call.
-	throughCall bool
+	// words says how a folded Message is read whole.
+	words words
 }
 
 // resultsByCall maps each tool call's ID to its result among messages.
@@ -224,16 +224,10 @@ func (c *collector) keptParts(message models.Message) []models.ContentPart {
 // readWhole writes the call that returns the Message id whole: by its ref, or
 // with its Segment when the ID cannot stand in one.
 func (c *collector) readWhole(id models.MessageID) string {
-	name, safe := ref.Message(string(id)).String(), ref.Safe(string(id))
-	switch {
-	case safe && c.throughCall:
-		return throughCall(ref.ReadResult, readResultInput{Ref: name})
-	case safe:
-		return fmt.Sprintf("read_result(%q)", name)
-	case c.throughCall:
-		return throughCall(ref.ReadSegment, readSegmentInput{Segment: c.number})
+	if ref.Safe(string(id)) {
+		return c.words.result(ref.Message(string(id)).String(), 0)
 	}
-	return fmt.Sprintf("read_segment(%d)", c.number)
+	return c.words.segment(c.number, 0)
 }
 
 // lastBytes returns the last n bytes of s, less a rune cut in half.

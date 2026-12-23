@@ -148,6 +148,9 @@ type SegmentInfo struct {
 	throughCall bool
 }
 
+// words are those of the Session the Segment is for.
+func (i SegmentInfo) words() words { return wordsIn(i.Location, i.throughCall) }
+
 // Builder renders the closed Messages as a Segment: the Messages the Context
 // holds in their place and the line of each tool call. The frame stamps
 // Number, From, To, Source and Merged and the Message IDs,
