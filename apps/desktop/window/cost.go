@@ -4,8 +4,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/egoist/mygo/ui"
-
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -25,9 +23,11 @@ var costGroups = [costGroupCount]costGroup{
 	{"Cached", []tokenKind{tokenHit}},
 }
 
-// The sources a cost comes from, in the order the card lists them.
+// costSource is where a cost comes from, in the order the card lists them.
+type costSource int
+
 const (
-	costFromConversation = iota
+	costFromConversation costSource = iota
 	costFromImages
 	costFromFiles
 	costFromCommands
@@ -36,22 +36,19 @@ const (
 	costSourceCount
 )
 
-// costSources are the names and the icons of the sources.
-var costSources = [costSourceCount]struct {
-	name string
-	mark *ui.SVG
-}{
-	{"Conversation", icon(`<path d="M3 4.8A1.8 1.8 0 0 1 4.8 3h6.4A1.8 1.8 0 0 1 13 4.8v4.4a1.8 1.8 0 0 1-1.8 1.8H7l-2.8 2.3V11A1.6 1.6 0 0 1 3 9.4z"/>`)},
-	{"Images", icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><circle cx="6" cy="6.4" r="1.1"/><path d="m3 11.6 3.2-3 2.2 2 2-1.8 2.8 2.6"/>`)},
-	{"Files", icon(`<path d="M9 2.5H5A1.5 1.5 0 0 0 3.5 4v8A1.5 1.5 0 0 0 5 13.5h6a1.5 1.5 0 0 0 1.5-1.5V6z"/><path d="M9 2.5V6h3.5"/>`)},
-	{"Commands", icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="m5.2 6.2 1.9 1.8-1.9 1.8M8.6 10h2.3"/>`)},
-	{"Web", icon(`<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c3.2 3.4 3.2 7.8 0 11.2M8 2.4c-3.2 3.4-3.2 7.8 0 11.2"/>`)},
-	{"Compaction", icon(`<path d="M8 2v4M5.8 4.2 8 6.2l2.2-2M8 14v-4M5.8 11.8 8 9.8l2.2 2M3 8h10"/>`)},
+// sourceSigns are the signs of the sources, which have no colors.
+var sourceSigns = [costSourceCount]sign{
+	costFromConversation: {name: "Conversation", mark: icon(`<path d="M3 4.8A1.8 1.8 0 0 1 4.8 3h6.4A1.8 1.8 0 0 1 13 4.8v4.4a1.8 1.8 0 0 1-1.8 1.8H7l-2.8 2.3V11A1.6 1.6 0 0 1 3 9.4z"/>`)},
+	costFromImages:       {name: "Images", mark: icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><circle cx="6" cy="6.4" r="1.1"/><path d="m3 11.6 3.2-3 2.2 2 2-1.8 2.8 2.6"/>`)},
+	costFromFiles:        {name: "Files", mark: iconFile},
+	costFromCommands:     {name: "Commands", mark: icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="m5.2 6.2 1.9 1.8-1.9 1.8M8.6 10h2.3"/>`)},
+	costFromWeb:          {name: "Web", mark: icon(`<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c3.2 3.4 3.2 7.8 0 11.2M8 2.4c-3.2 3.4-3.2 7.8 0 11.2"/>`)},
+	costFromCompaction:   {name: "Compaction", mark: icon(`<path d="M8 2v4M5.8 4.2 8 6.2l2.2-2M8 14v-4M5.8 11.8 8 9.8l2.2 2M3 8h10"/>`)},
 }
 
 // costSourceOf is the source the results of a Tool belong to. A Tool with no
 // source of its own is the conversation's.
-func costSourceOf(tool string) int {
+func costSourceOf(tool string) costSource {
 	switch tool {
 	case contract.ToolView:
 		return costFromImages
@@ -89,7 +86,7 @@ func (s *costSeries) figures() costFigures {
 		}
 	}
 	for kind, amount := range s.split.contents {
-		switch kind {
+		switch contentKind(kind) {
 		case contentCompaction:
 			out.sources[costFromCompaction] += amount
 		case contentResults:

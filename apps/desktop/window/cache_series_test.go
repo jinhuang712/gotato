@@ -37,10 +37,10 @@ func TestCacheStack(t *testing.T) {
 	for i, want := range [][inputKinds]uint64{{1000, 1000, 300}, {2000, 1400, 1400}, {4000, 2100, 600}} {
 		for kind, level := range want {
 			if got := plot.replies[i].level(tokenKind(kind)); got != level {
-				t.Errorf("reply %d, %s: the edge is at %d, want %d", i+1, tokenNames[kind], got, level)
+				t.Errorf("reply %d, %s: the edge is at %d, want %d", i+1, tokenSigns[kind].name, got, level)
 			}
 			if y := plot.bands[kind].ys[i]; math.Abs(float64(y-plot.scale.At(float64(level)))) > 1e-6 {
-				t.Errorf("reply %d, %s: the band is drawn at %v", i+1, tokenNames[kind], y)
+				t.Errorf("reply %d, %s: the band is drawn at %v", i+1, tokenSigns[kind].name, y)
 			}
 		}
 	}

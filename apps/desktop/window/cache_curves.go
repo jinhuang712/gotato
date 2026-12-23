@@ -53,7 +53,7 @@ func (v *cardsView) paintCurves(p *ui.Painter, r ui.Rect) {
 		for i, tokens := range curve {
 			ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(tokens.share(kind)))
 		}
-		p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, v.a.tokenInk(kind))
+		p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, tokenSigns[kind].ink)
 	}
 }
 

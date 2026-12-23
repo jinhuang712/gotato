@@ -7,9 +7,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The kinds of content of the requests, in the order of look.contents.
+// contentKind is a kind of content of the requests.
+type contentKind int
+
 const (
-	contentResults = iota
+	contentResults contentKind = iota
 	contentOutput
 	contentHistory
 	contentInstructions
@@ -18,21 +20,26 @@ const (
 	contentKinds
 )
 
-// contentNames name the kinds of content as the person reads them. The card's
-// Conversation is not History: it has the output and some tools in it.
-var contentNames = [contentKinds]string{"Tool results", "Output", "History", "Instructions", compactionRow, "User input"}
-
 var iconInstructions = icon(`<rect x="3" y="2.3" width="10" height="11.4" rx="1.6"/><path d="M5.8 5.4h4.4M5.8 8h4.4M5.8 10.6h2.4"/>`)
 
-// contentMarks are the icons of the kinds of content.
-var contentMarks = [contentKinds]*ui.SVG{iconToolBash, iconOutput, iconChat, iconInstructions, iconCompaction, iconYou}
+// contentSigns are the signs of the kinds of content. The card's Conversation is
+// not History: it has the output and some tools in it.
+var contentSigns = [contentKinds]sign{
+	contentResults:      {"Tool results", iconToolBash, colors.contents[contentResults]},
+	contentOutput:       {"Output", iconOutput, colors.contents[contentOutput]},
+	contentHistory:      {"History", iconChat, colors.contents[contentHistory]},
+	contentInstructions: {"Instructions", iconInstructions, colors.contents[contentInstructions]},
+	contentCompaction:   {compactionRow, iconCompaction, colors.contents[contentCompaction]},
+	contentUser:         {"User input", iconYou, colors.contents[contentUser]},
+}
 
 // costContent is one kind of content of the requests and what it comes to. tools
-// are the tools that make up the results, each of them of that kind.
+// are the tools that make up the results, each of them of that kind and in its
+// color, with a name and an icon of its own.
 type costContent struct {
-	kind   int
-	name   string
-	mark   *ui.SVG
+	sign
+
+	kind   contentKind
 	amount float64
 	tools  []costContent
 }
@@ -86,8 +93,9 @@ func (c *costSplit) add(r *costRequest) {
 // tools when there were results.
 func (c *costSplit) rows() []costContent {
 	var rows []costContent
-	for kind, amount := range c.contents {
-		row := costContent{kind: kind, name: contentNames[kind], mark: contentMarks[kind], amount: amount}
+	for i, amount := range c.contents {
+		kind := contentKind(i)
+		row := costContent{sign: contentSigns[kind], kind: kind, amount: amount}
 		switch {
 		case (kind == contentCompaction || kind == contentUser) && amount == 0, kind == contentResults && len(c.tools) == 0:
 			continue
@@ -107,13 +115,18 @@ func (c *costSplit) toolRows() []costContent {
 		if mark == nil {
 			mark = iconToolOther
 		}
-		rows = append(rows, costContent{kind: contentResults, name: toolName(id), mark: mark, amount: amount})
+		rows = append(rows, resultRow(toolName(id), mark, amount))
 	}
 	sortByAmount(rows)
 	if past := len(rows) - toolsShown; past > 1 {
-		rows = append(rows[:toolsShown:toolsShown], costContent{kind: contentResults, name: plural(past, "other tool"), mark: iconToolOther, amount: contentSum(rows[toolsShown:])})
+		rows = append(rows[:toolsShown:toolsShown], resultRow(plural(past, "other tool"), iconToolOther, contentSum(rows[toolsShown:])))
 	}
 	return rows
+}
+
+// resultRow is what some of the tool results come to.
+func resultRow(name string, mark *ui.SVG, amount float64) costContent {
+	return costContent{sign: sign{name, mark, contentSigns[contentResults].ink}, kind: contentResults, amount: amount}
 }
 
 // sortByAmount sorts contents by amount, and by name where that is the same.

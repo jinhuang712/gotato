@@ -24,7 +24,7 @@ func recordCosts(t *testing.T, steps []costStep) (*costSeries, *conversation) {
 }
 
 // content is the amount of a content of a series, 0 for one that is not there.
-func (s *costSeries) content(kind int) float64 {
+func (s *costSeries) content(kind contentKind) float64 {
 	for _, c := range s.contents {
 		if c.kind == kind {
 			return c.amount
@@ -44,7 +44,7 @@ func TestCostSeriesOfTheRecord(t *testing.T) {
 	}
 	for kind, want := range [tokenKinds]string{tokenHit: "$0.232", tokenFresh: "$0.253", tokenWrite: "$0.188", tokenOutput: "$0.332"} {
 		if got := series.text(series.amounts[kind]); got != want {
-			t.Errorf("%s comes to %s, want %s", tokenNames[kind], got, want)
+			t.Errorf("%s comes to %s, want %s", tokenSigns[kind].name, got, want)
 		}
 	}
 	if got := series.text(series.at(10).amount); got != "$0.139" {
@@ -94,7 +94,7 @@ func TestCostContentsRunWithTheTotal(t *testing.T) {
 		sum := 0.0
 		for kind, amount := range r.contents {
 			if sum += amount; amount < before[kind] {
-				t.Errorf("at request %d %s falls from %v to %v", i+1, contentNames[kind], before[kind], amount)
+				t.Errorf("at request %d %s falls from %v to %v", i+1, contentSigns[kind].name, before[kind], amount)
 			}
 		}
 		if !sameCost(sum, r.sum) {
@@ -102,7 +102,7 @@ func TestCostContentsRunWithTheTotal(t *testing.T) {
 		}
 		before = r.contents
 	}
-	if len(series.contents) != contentKinds || before[contentCompaction] == 0 {
+	if len(series.contents) != int(contentKinds) || before[contentCompaction] == 0 {
 		t.Fatalf("the contents are %+v", series.contents)
 	}
 	for _, c := range series.contents {

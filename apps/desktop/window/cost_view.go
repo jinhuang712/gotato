@@ -189,7 +189,7 @@ func (v *costView) spoken() string {
 	place, _ := v.cursor.at()
 	parts := []string{fmt.Sprintf("Request %d of %d: %s", place, len(series.requests), v.name(r).title), v.one() + unit}
 	for _, kind := range series.kinds() {
-		parts = append(parts, strings.ToLower(tokenNames[kind])+" "+series.text(r.amounts[kind]))
+		parts = append(parts, tokenSigns[kind].word()+" "+series.text(r.amounts[kind]))
 	}
 	parts = append(parts, "cumulative "+v.sum())
 	for _, content := range series.contents {

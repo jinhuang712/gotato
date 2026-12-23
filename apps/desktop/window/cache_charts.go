@@ -32,7 +32,7 @@ const (
 )
 
 // missInk is the color of the rings on the misses.
-func (v *cacheView) missInk() s.Color { return v.tokenInk(tokenFresh) }
+func (v *cacheView) missInk() s.Color { return tokenSigns[tokenFresh].ink }
 
 // charts builds the two charts, which share the cursor.
 func (v *cacheView) charts(layout ui.Reader[trendLayout]) {
@@ -72,8 +72,8 @@ func (v *cacheView) legend(l trendLayout) {
 		ui.DynamicOn(func() bool { return v.series.Get().writes }, func(bool) {
 			for _, kind := range v.series.Peek().kinds() {
 				ui.Row().Key(kind).Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-					trendDot(v.tokenInk(kind))
-					v.figures(tokenNames[kind], v.look.text2)
+					trendDot(tokenSigns[kind].ink)
+					v.figures(tokenSigns[kind].name, v.look.text2)
 					ui.Show(func() bool { _, on := v.under(); return on }, func() {
 						v.figuresOf(func() string {
 							r, _ := v.under()
@@ -108,7 +108,7 @@ func (v *cacheView) paintInput(p *ui.Painter, r, box ui.Rect) {
 	v.paintValues(p, r, plot.scale.Ticks(cacheTicks))
 	v.paintAxis(p, r, box, plot.labels(r.W))
 	for _, kind := range plot.kinds() {
-		plot.bands[kind].paint(p, r, v.tokenInk(kind), trendStrokeThin)
+		plot.bands[kind].paint(p, r, tokenSigns[kind].ink, trendStrokeThin)
 	}
 }
 
@@ -151,6 +151,6 @@ func (v *cacheView) paintInputCursor(p *ui.Painter, r ui.Rect) {
 		v.paintCursorLine(p, r, x)
 	}
 	for _, kind := range plot.kinds() {
-		v.paintCursorDot(p, x, chart.Y(r, plot.bands[kind].ys[i]), v.tokenInk(kind))
+		v.paintCursorDot(p, x, chart.Y(r, plot.bands[kind].ys[i]), tokenSigns[kind].ink)
 	}
 }

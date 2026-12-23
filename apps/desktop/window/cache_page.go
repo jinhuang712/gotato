@@ -117,8 +117,8 @@ func (v *cacheView) totals(f cacheFigures) {
 		for _, kind := range v.series.Peek().kinds() {
 			v.trendFigure(func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
-					trendDot(v.tokenInk(kind))
-					v.figures(tokenNames[kind], v.look.text2)
+					trendDot(tokenSigns[kind].ink)
+					v.figures(tokenSigns[kind].name, v.look.text2)
 				})
 			}, count(func(c *cacheShown) int { return int(c.tokens[kind]) }), unit).Style(each)
 		}

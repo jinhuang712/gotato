@@ -112,7 +112,7 @@ func (v *cacheView) spoken() string {
 	}
 	parts := []string{fmt.Sprintf("Reply %d: hit rate %s", r.turn.Number, v.rate()), "total input " + v.input()}
 	for _, kind := range v.series.Get().kinds() {
-		parts = append(parts, strings.ToLower(tokenNames[kind])+" "+grouped(int(r.tokens[kind])))
+		parts = append(parts, tokenSigns[kind].word()+" "+grouped(int(r.tokens[kind])))
 	}
 	if r.missed {
 		parts = append(parts, "missed: "+missWords[r.why])

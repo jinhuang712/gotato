@@ -112,17 +112,16 @@ func (k *kit) tableFigure(text string, wide, size float32, ink s.Color) {
 const swatchSize = 8
 
 // swatch builds the mark of a row that stands for a part of a bar, a square in
-// the color look.parts has at i.
-func (k *kit) swatch(i int) func() {
+// its color.
+func (*kit) swatch(ink s.Color) func() {
 	return func() {
-		ui.Row().Style(s.Width(tableMark), s.Justify(s.Center), s.NoShrink(true)).Children(func() { k.partMark(i) })
+		ui.Row().Style(s.Width(tableMark), s.Justify(s.Center), s.NoShrink(true)).Children(func() { partMark(ink) })
 	}
 }
 
-// partMark builds the mark of part i of a request: a small square in its
-// color.
-func (k *kit) partMark(i int) {
-	ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.NoShrink(true), s.Radius(partsRound), s.Background(k.look.parts[i]))
+// partMark builds the mark of a part of a bar: a small square in its color.
+func partMark(ink s.Color) {
+	ui.Box().Style(s.Width(swatchSize), s.Height(swatchSize), s.NoShrink(true), s.Radius(partsRound), s.Background(ink))
 }
 
 // glyph builds the mark of a row that stands for a thing, an icon in the

@@ -259,8 +259,8 @@ func (v *costView) identity(r costRequest) string {
 
 func (v *costView) detailKind(r costRequest, kind tokenKind) {
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
-		trendDot(v.tokenInk(kind))
-		v.figures(tokenNames[kind], v.look.text2)
+		trendDot(tokenSigns[kind].ink)
+		v.figures(tokenSigns[kind].name, v.look.text2)
 	})
 	tokens := grouped(int(r.tokens[kind])) + " tokens"
 	if r.priced {

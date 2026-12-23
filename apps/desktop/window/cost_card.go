@@ -60,7 +60,7 @@ func (v *cardsView) costWhole(c costFigures, layout gridLayout) {
 	ui.Row().Style(s.Height(cardBar), s.Gap(partsGap), s.Margin(cardBarOver, 0, 0, 0), s.NoShrink(true)).Children(func() {
 		for i, cost := range c.groups {
 			if cost > 0 {
-				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(cost)), s.Basis(0), s.Radius(partsRound), s.Background(v.a.tokenInk(costGroups[i].kinds[0])))
+				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(cost)), s.Basis(0), s.Radius(partsRound), s.Background(tokenSigns[costGroups[i].kinds[0]].ink))
 			}
 		}
 	})
@@ -83,9 +83,9 @@ func (v *cardsView) costRows(c costFigures) (kinds, sources []tableRow) {
 		return tableRow{mark: mark, name: name, share: shareText(share), value: money(cost)}
 	}
 	for i, group := range costGroups {
-		kinds = append(kinds, row(v.a.swatch(tokenInks[group.kinds[0]]), group.name, c.groups[i]))
+		kinds = append(kinds, row(v.a.swatch(tokenSigns[group.kinds[0]].ink), group.name, c.groups[i]))
 	}
-	for i, source := range costSources {
+	for i, source := range sourceSigns {
 		if c.sources[i] > 0 {
 			sources = append(sources, row(v.a.glyph(source.mark), source.name, c.sources[i]))
 		}

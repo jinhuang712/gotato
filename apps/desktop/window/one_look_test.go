@@ -96,7 +96,7 @@ func TestOneMarkForOneThing(t *testing.T) {
 	if mark, _, _ := (&progressView{kit: costApp().kit}).planLook(planStopped); taskIcons[taskStopped] != mark {
 		t.Error("a stopped plan and a stopped task have two marks")
 	}
-	if contentMarks[contentResults] != breakdownMarks[partResults] {
+	if contentSigns[contentResults].mark != breakdownMarks[partResults] {
 		t.Error("the tool results have two icons")
 	}
 }

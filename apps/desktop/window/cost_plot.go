@@ -71,7 +71,7 @@ func newCostPlot(series *costSeries) *costPlot {
 
 // contentCurve is the running sum of a kind of content. That of the compactions,
 // which no message caused, is dashed.
-func (p *costPlot) contentCurve(kind int) *trendCurve {
+func (p *costPlot) contentCurve(kind contentKind) *trendCurve {
 	c := &trendCurve{xs: p.xs, ys: make([]float32, len(p.requests))}
 	for i, r := range p.requests {
 		c.ys[i] = p.sums.At(r.contents[kind])

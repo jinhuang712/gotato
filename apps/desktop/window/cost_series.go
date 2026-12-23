@@ -114,27 +114,19 @@ func (s *costSeries) addUp() {
 	s.contents = s.split.rows()
 }
 
-// contentOrder is the kinds of content a series has, from 1, the highest first,
-// and then 0.
-type contentOrder [contentKinds]int
-
-func (s *costSeries) order() contentOrder {
-	var order contentOrder
-	for i, c := range s.contents {
-		order[i] = c.kind + 1
-	}
-	return order
+// contentOrder is the kinds of content a series has, the highest first. It can be
+// compared, so that a legend is built again only as the order changes.
+type contentOrder struct {
+	kinds [contentKinds]contentKind
+	held  int
 }
 
-// kinds are the kinds of content of an order.
-func (o contentOrder) kinds() []int {
-	var out []int
-	for _, kind := range o {
-		if kind > 0 {
-			out = append(out, kind-1)
-		}
+func (s *costSeries) order() contentOrder {
+	order := contentOrder{held: len(s.contents)}
+	for i, c := range s.contents {
+		order.kinds[i] = c.kind
 	}
-	return out
+	return order
 }
 
 // kinds are the kinds the view shows: the writes only when a request reported

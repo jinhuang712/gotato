@@ -85,8 +85,8 @@ func TestCacheKindsAndCurve(t *testing.T) {
 			t.Errorf("kind %d = %d at %v, want %d tokens", kind, tokens[kind], share, want)
 		}
 	}
-	if tokenNames[tokenHit] != "Cache hit" || tokenNames[tokenWrite] != "Cache write" || tokenNames[tokenFresh] != "Not cached" {
-		t.Errorf("kinds = %+v", tokenNames)
+	if tokenSigns[tokenHit].name != "Cache hit" || tokenSigns[tokenWrite].name != "Cache write" || tokenSigns[tokenFresh].name != "Not cached" {
+		t.Errorf("kinds = %+v", tokenSigns)
 	}
 	if len(curve) != 24 {
 		t.Fatalf("curve holds %d Turns, want 24", len(curve))

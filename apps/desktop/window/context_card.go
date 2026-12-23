@@ -179,7 +179,7 @@ func (v *cardsView) partsGrid(ctx timeline.Context) {
 // partCell builds one part of the request in half a line of the card.
 func (v *cardsView) partCell(i, tokens int) {
 	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(cardPartMark)).Children(func() {
-		v.a.partMark(i)
+		partMark(v.a.look.parts[i])
 		ui.Text(partNames[i]).Style(s.FontSize(sizeCardPart), s.LetterSpacing(-0.2), s.TextColor(v.a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Text(fineThousands(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"))
 	})

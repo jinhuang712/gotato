@@ -143,8 +143,8 @@ func TestCostContentLines(t *testing.T) {
 		series, _ := recordCosts(t, steps)
 		plot, n := newCostPlot(series), len(series.requests)
 		for kind, curve := range plot.contents {
-			if (curve == nil) != (kind == contentCompaction && name == "record") {
-				t.Fatalf("%s: %s has the line %v", name, contentNames[kind], curve)
+			if (curve == nil) != (contentKind(kind) == contentCompaction && name == "record") {
+				t.Fatalf("%s: %s has the line %v", name, contentSigns[kind].name, curve)
 			}
 			if curve == nil {
 				continue
@@ -156,7 +156,7 @@ func TestCostContentLines(t *testing.T) {
 				}
 			}
 			if seen < 4 {
-				t.Errorf("%s: the line of %s shows at %d of 6 requests", name, contentNames[kind], seen)
+				t.Errorf("%s: the line of %s shows at %d of 6 requests", name, contentSigns[kind].name, seen)
 			}
 		}
 	}

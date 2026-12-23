@@ -1,8 +1,6 @@
 package window
 
 import (
-	s "github.com/egoist/mygo/style"
-
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -23,14 +21,14 @@ const (
 // inputKinds is how many kinds are input. They stand before the output.
 const inputKinds = tokenOutput
 
-// tokenNames name the kinds of token as the person reads them.
-var tokenNames = [tokenKinds]string{"Cache hit", "Cache write", "Not cached", "Output"}
-
-// tokenInks are their colors, which are those of parts of the Context.
-var tokenInks = [tokenKinds]int{partSegments, partNotices, partTools, partConversation}
-
-// tokenInk is the color of a kind of token, wherever the window shows it.
-func (k kit) tokenInk(kind tokenKind) s.Color { return k.look.parts[tokenInks[kind]] }
+// tokenSigns are the signs of the kinds of token, which have no icons. Their
+// colors are those of parts of the Context.
+var tokenSigns = [tokenKinds]sign{
+	tokenHit:    {name: "Cache hit", ink: colors.parts[partSegments]},
+	tokenWrite:  {name: "Cache write", ink: colors.parts[partNotices]},
+	tokenFresh:  {name: "Not cached", ink: colors.parts[partTools]},
+	tokenOutput: {name: "Output", ink: colors.parts[partConversation]},
+}
 
 // tokenCounts is how many tokens there are of each kind.
 type tokenCounts [tokenKinds]uint64

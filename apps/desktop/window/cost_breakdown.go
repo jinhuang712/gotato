@@ -93,7 +93,7 @@ func (v *costView) ring(series *costSeries) {
 				p.StrokePath((&ui.Path{}).Circle(x, y, (ringSize-ringBand)/2), ringBand, v.look.fill2)
 			}
 			for i, part := range parts {
-				p.FillPath(chart.Sector(x, y, ringSize/2-ringBand, ringSize/2, part), v.tokenInk(kinds[i]))
+				p.FillPath(chart.Sector(x, y, ringSize/2-ringBand, ringSize/2, part), tokenSigns[kinds[i]].ink)
 			}
 		}).
 		Children(func() {
@@ -110,9 +110,9 @@ func (v *costView) ring(series *costSeries) {
 // amount.
 func (v *costView) kindRow(series *costSeries, kind tokenKind) {
 	ui.Row().Key(kind).Style(s.Height(partTall), s.Gap(gapLoose)).Children(func() {
-		trendDot(v.tokenInk(kind))
+		trendDot(tokenSigns[kind].ink)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ui.Text(tokenNames[kind]).Style(s.FontSize(sizeUI), s.SingleLine(true))
+			ui.Text(tokenSigns[kind].name).Style(s.FontSize(sizeUI), s.SingleLine(true))
 			if series.priced {
 				v.figures(grouped(int(series.tokens[kind]))+" tokens", v.look.muted).Style(s.FontSize(trendLabelSize))
 			}
@@ -189,6 +189,6 @@ func (v *costView) contentTrack(series *costSeries, content costContent, tall fl
 		share = float32(amount / most)
 	}
 	ui.Box().Label(fmt.Sprintf("%s of the total", shareText(series.share(amount)))).Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Height(tall)).Draw(func(p *ui.Painter, r ui.Rect) {
-		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*share, 1), H: r.H}, v.look.contents[content.kind], partsRound)
+		p.Fill(ui.Rect{X: r.X, Y: r.Y, W: max(r.W*share, 1), H: r.H}, content.ink, partsRound)
 	})
 }

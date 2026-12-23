@@ -104,8 +104,8 @@ type look struct {
 	found, foundNow s.Color
 	// parts follows the category order of partNames.
 	parts [partCount]s.Color
-	// contents are the colors of what the cost was spent on, in the order of
-	// contentNames. None is that of a kind of token, but for the output, which
+	// contents are the colors of what the cost was spent on, by kind of content.
+	// None is that of a kind of token, but for the output, which
 	// is the same in both.
 	contents [contentKinds]s.Color
 	// shadow is the shadow under the composer and the popovers, and glint

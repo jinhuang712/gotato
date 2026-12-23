@@ -71,7 +71,7 @@ func (v *costView) charts(layout ui.Reader[trendLayout], bars func(build func())
 
 			order contentOrder
 		}
-		ui.DynamicOn(func() contentPane { return contentPane{pane(), v.series.Get().order()} }, func(p contentPane) { v.contentLegend(p.costPane, p.order.kinds()) })
+		ui.DynamicOn(func() contentPane { return contentPane{pane(), v.series.Get().order()} }, func(p contentPane) { v.contentLegend(p.costPane, p.order.kinds[:p.order.held]) })
 		v.chart(trendChart{name: "Cumulative chart", least: costSumTall, most: costSumTall, room: trendRoom{costGutter, costGutter, trendFoot}, paint: v.paintSums, cursor: v.paintSumCursor})
 		bars(func() {
 			ui.DynamicOn(pane, func(p costPane) {
@@ -115,18 +115,18 @@ func (v *costView) peakButton() {
 func (v *costView) legend(p costPane) {
 	var entries []legendEntry
 	for _, kind := range v.series.Peek().kinds() {
-		entries = append(entries, legendEntry{tokenNames[kind], v.tokenInk(kind), func(r costRequest) float64 { return r.amounts[kind] }})
+		entries = append(entries, legendEntry{tokenSigns[kind].name, tokenSigns[kind].ink, func(r costRequest) float64 { return r.amounts[kind] }})
 	}
 	v.legendRow(p, entries)
 }
 
 // contentLegend names the lines under the total, over their chart. All kinds
 // together are too long for one line of a stacked view.
-func (v *costView) contentLegend(p costPane, kinds []int) {
-	p.paired = p.paired || p.stacked && len(kinds) == contentKinds
+func (v *costView) contentLegend(p costPane, kinds []contentKind) {
+	p.paired = p.paired || p.stacked && len(kinds) == int(contentKinds)
 	var entries []legendEntry
 	for _, kind := range kinds {
-		entries = append(entries, legendEntry{contentNames[kind], v.look.contents[kind], func(r costRequest) float64 { return r.contents[kind] }})
+		entries = append(entries, legendEntry{contentSigns[kind].name, contentSigns[kind].ink, func(r costRequest) float64 { return r.contents[kind] }})
 	}
 	row := ui.Row().Key("content-legend").Style(s.NoShrink(true))
 	if p.stacked {
@@ -178,7 +178,7 @@ func (v *costView) paintSums(p *ui.Painter, r, box ui.Rect) {
 	plot.curve.paint(p, r, v.look.running, trendWidth(box.W))
 	for kind, curve := range plot.contents {
 		if curve != nil {
-			curve.paint(p, r, v.look.contents[kind], contentStroke)
+			curve.paint(p, r, contentSigns[kind].ink, contentStroke)
 		}
 	}
 }
@@ -197,7 +197,7 @@ func (v *costView) paintSumCursor(p *ui.Painter, r ui.Rect) {
 		v.paintCursorLine(p, r, x)
 		for kind, curve := range plot.contents {
 			if curve != nil {
-				v.paintCursorDot(p, x, chart.Y(r, curve.ys[place-1]), v.look.contents[kind])
+				v.paintCursorDot(p, x, chart.Y(r, curve.ys[place-1]), contentSigns[kind].ink)
 			}
 		}
 	}
@@ -223,7 +223,7 @@ func (v *costView) paintBar(p *ui.Painter, r ui.Rect, place int) {
 		level += request.amounts[kind]
 		top := chart.Y(r, plot.bars.At(level))
 		if tall := y - top; tall > 0 {
-			p.Fill(ui.Rect{X: column.X, Y: top, W: column.W, H: max(tall-costBarGap, tall*half)}, v.tokenInk(kind), min(barRound, column.W*barRoundShare))
+			p.Fill(ui.Rect{X: column.X, Y: top, W: column.W, H: max(tall-costBarGap, tall*half)}, tokenSigns[kind].ink, min(barRound, column.W*barRoundShare))
 		}
 		y = top
 	}

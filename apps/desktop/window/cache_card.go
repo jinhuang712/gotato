@@ -131,7 +131,7 @@ func (v *cardsView) cacheKinds(g grid, over float32) {
 	ui.DynamicOn(v.a.usage.tokens.Get, func(tokens tokenCounts) {
 		rows := make([]tableRow, inputKinds)
 		for kind := range inputKinds {
-			rows[kind] = tableRow{mark: v.a.swatch(tokenInks[kind]), name: tokenNames[kind], share: shareText(tokens.share(kind)), value: thousands(int(tokens[kind]))}
+			rows[kind] = tableRow{mark: v.a.swatch(tokenSigns[kind].ink), name: tokenSigns[kind].name, share: shareText(tokens.share(kind)), value: thousands(int(tokens[kind]))}
 		}
 		v.a.table(g.look(rows), over, rows)
 	})
