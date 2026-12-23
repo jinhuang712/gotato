@@ -125,17 +125,11 @@ func live(t *testing.T, sub Subscription) {
 	if !ok {
 		t.Fatalf("Subscription = %T, want *subscription", sub)
 	}
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	eventually(t, "the subscription to go live", func() bool {
 		s.mu.Lock()
-		behind := s.behind
-		s.mu.Unlock()
-		if !behind {
-			return
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatal("the subscription never went live")
+		defer s.mu.Unlock()
+		return !s.behind
+	})
 }
 
 // A number that is not the next one means an Event was written that the Feed

@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"reflect"
 	"runtime"
@@ -170,20 +171,12 @@ func TestSubscribeDoesNotLeakGoroutines(t *testing.T) {
 	if remaining != 0 {
 		t.Fatalf("the Feed retained %d subscriptions after Close", remaining)
 	}
-	// The per-subscription waiter goroutines must exit too. Poll to the exact
-	// baseline (no slack) so a real leak fails, tolerating transient runtime
-	// goroutines until the deadline.
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	// The goroutine that waits for each subscription must exit too. The count
+	// goes back to what it was, with no slack, so that a real leak fails.
+	eventually(t, fmt.Sprintf("no more than the %d goroutines of before", before), func() bool {
 		runtime.GC()
-		if runtime.NumGoroutine() <= before {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("goroutines before=%d after=%d", before, runtime.NumGoroutine())
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+		return runtime.NumGoroutine() <= before
+	})
 }
 
 // Next returns the context's error, not io.EOF, when the context given to

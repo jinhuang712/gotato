@@ -87,18 +87,13 @@ func work(t *testing.T, c *client.Client, d desk) {
 // atRest waits until no conversation runs.
 func atRest(t *testing.T, c *client.Client) {
 	t.Helper()
-	for deadline := time.Now().Add(e2eWait); ; time.Sleep(time.Millisecond) {
+	testkit.Eventually(t, "every conversation to rest", func() bool {
 		sessions, err := c.Sessions(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !slices.ContainsFunc(sessions, func(s contract.SessionInfo) bool { return s.Running }) {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("a conversation still runs")
-		}
-	}
+		return !slices.ContainsFunc(sessions, func(s contract.SessionInfo) bool { return s.Running })
+	})
 }
 
 // writeParts writes the files the conversations read, sizeReads for each task.

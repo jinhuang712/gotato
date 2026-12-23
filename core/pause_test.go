@@ -76,17 +76,13 @@ func completed(t *testing.T, done <-chan promptResponse) RunResult {
 }
 
 // awaitPaused waits until the Run has stopped at a safe point.
-func awaitPaused(t *testing.T, s *Session) PauseState {
+func awaitPaused(t *testing.T, s *Session) (state PauseState) {
 	t.Helper()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		if state := s.PauseState(); state.Waiting {
-			return state
-		}
-		time.Sleep(time.Millisecond)
-	}
-	t.Fatalf("the paused Run never stopped: %+v", s.PauseState())
-	return PauseState{}
+	eventually(t, "the paused Run to stop", func() bool {
+		state = s.PauseState()
+		return state.Waiting
+	})
+	return state
 }
 
 func mustPause(t *testing.T, s *Session, key string) PauseState {

@@ -105,6 +105,18 @@ func finalScript(text string) []models.ModelEvent {
 	return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: text}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}
 }
 
+// eventually waits until ok holds, and fails the test when it does not. It is
+// testkit.Eventually for the tests inside this package, which testkit imports.
+func eventually(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	const limit = 30 * time.Second
+	for deadline := time.Now().Add(limit); !ok(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("waited %s in vain for %s", limit, what)
+		}
+	}
+}
+
 func waitForCall(t *testing.T, started chan int, want int) {
 	t.Helper()
 	select {

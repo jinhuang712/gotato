@@ -17,9 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 
 	"github.com/jinhuang712/gotato/harness/client"
-	"github.com/jinhuang712/gotato/harness/cmd/mcp"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/daemon"
 	"github.com/jinhuang712/gotato/harness/local"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -146,34 +144,7 @@ func liveKey(t *testing.T) string {
 func startLiveDaemon(t *testing.T, d desk, key string) (*client.Client, func()) {
 	t.Helper()
 	global := configure(t, d, liveKeyVariable+"="+key+"\n")
-	harness, err := local.New(local.Config{DataDir: d.data, GlobalDir: global, Version: "live", ToolProvider: mcp.NewToolProvider(global)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	served := make(chan error, 1)
-	go func() {
-		served <- daemon.Serve(ctx, daemon.Config{Harness: harness.Harness, RunDir: d.run, Grace: time.Hour})
-	}()
-	stop := func() {
-		cancel()
-		if err := <-served; err != nil {
-			t.Errorf("the Daemon ended with %v", err)
-		}
-		if err := harness.Close(context.Background()); err != nil {
-			t.Errorf("closing the harness: %v", err)
-		}
-	}
-	c := client.New(client.Config{Socket: contract.SocketPath(d.run, os.Getpid())})
-	deadline := time.Now().Add(e2eWait)
-	for !c.Healthy(context.Background()) {
-		if time.Now().After(deadline) {
-			stop()
-			t.Fatal("the Daemon did not answer")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	return c, stop
+	return serveDaemon(t, d, local.Config{DataDir: d.data, GlobalDir: global, Version: "live"})
 }
 
 // work types one task, presses Enter, and draws the window on the real

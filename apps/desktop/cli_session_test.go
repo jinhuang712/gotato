@@ -264,15 +264,13 @@ func (d *cliDay) history(id string) cliHistory {
 // moment after its Run ended.
 func (d *cliDay) settled(id string) cliHistory {
 	d.t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
-		page := d.history(id)
-		if n := len(page.Events); n > 0 && page.Events[n-1].Kind == "session_released" {
-			return page
-		}
-		if time.Now().After(deadline) {
-			d.t.Fatalf("Session %s was not released: %+v", id, page.Events)
-		}
-	}
+	var page cliHistory
+	testkit.Eventually(d.t, "the release of the Session "+id, func() bool {
+		page = d.history(id)
+		n := len(page.Events)
+		return n > 0 && page.Events[n-1].Kind == "session_released"
+	})
+	return page
 }
 
 func (h cliHistory) runs() []string {

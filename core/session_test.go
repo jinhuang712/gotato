@@ -207,13 +207,7 @@ func TestSessionCloseWhileBusyIsBounded(t *testing.T) {
 		_, runErr := agent.Prompt(context.Background(), models.UserMessage("blocking"))
 		promptDone <- runErr
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for agent.Status() != SessionStatusBusy {
-		if time.Now().After(deadline) {
-			t.Fatal("Session did not become Busy")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	eventually(t, "the Session to become Busy", func() bool { return agent.Status() == SessionStatusBusy })
 	closeCtx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
 	defer cancel()
 	if err := agent.Close(closeCtx); !errors.Is(err, context.DeadlineExceeded) {

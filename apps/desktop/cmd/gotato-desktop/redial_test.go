@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/apps/desktop/window"
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // The offscreen window's size, and how far its clock moves while nothing
@@ -111,7 +112,7 @@ func TestTheWindowBringsADaemonBackAfterAKill(t *testing.T) {
 		t.Fatalf("kill the Daemon: %v", err)
 	}
 	killed := time.Now()
-	waitFor(t, "the killed Daemon to end", func() bool { return dead(first.PID) })
+	testkit.Eventually(t, "the killed Daemon to end", func() bool { return dead(first.PID) })
 	v.pump("the call to show as interrupted", func() bool {
 		return v.shows("interrupted") && !v.shows("Reconnecting") && !v.shows("Running")
 	})

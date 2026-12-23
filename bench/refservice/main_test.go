@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // buildBinary builds the service stripped, the way C1 measures it.
@@ -53,20 +55,15 @@ func startOnce(tb testing.TB, bin string) time.Duration {
 		tb.Fatalf("unexpected first line %q", line)
 	}
 	url := fmt.Sprintf("http://%s/healthz", addr)
-	deadline := begin.Add(30 * time.Second)
-	for {
+	testkit.Eventually(tb, "the service to answer on /healthz", func() bool {
 		resp, err := http.Get(url)
-		if err == nil {
-			_ = resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return time.Since(begin)
-			}
+		if err != nil {
+			return false
 		}
-		if time.Now().After(deadline) {
-			tb.Fatalf("healthz not ready: %v", err)
-		}
-		time.Sleep(time.Millisecond)
-	}
+		_ = resp.Body.Close()
+		return resp.StatusCode == http.StatusOK
+	})
+	return time.Since(begin)
 }
 
 func TestStartupServesHealthz(t *testing.T) {

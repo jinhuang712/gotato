@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -106,88 +105,50 @@ func (d *day) under(text, label string) {
 // names it, and the header too.
 func (d *day) opened(title string) {
 	d.t.Helper()
-	timeout := time.After(e2eWait)
-	for {
-		named := 0
-		for _, text := range d.tt.Texts() {
-			if text == title {
-				named++
-			}
-		}
-		if named > 1 {
-			return
-		}
-		select {
-		case fn := <-d.posts:
-			fn()
-			d.tt.Frame()
-		case <-timeout:
-			d.t.Fatalf("%q did not open; the window shows %q", title, d.tt.Texts())
-		}
-	}
+	d.pump("the conversation "+title+" to open", func() bool {
+		texts := d.tt.Texts()
+		first := slices.Index(texts, title)
+		return first >= 0 && slices.Contains(texts[first+1:], title)
+	})
 }
 
 // deletes deletes the conversation titled title once its Run has ended.
 func (d *day) deletes(title string) {
 	d.t.Helper()
-	for deadline := time.Now().Add(e2eWait); time.Now().Before(deadline); time.Sleep(e2eIdle) {
-		sessions, err := d.client.Sessions(d.t.Context())
-		if err != nil {
-			d.t.Fatal(err)
-		}
-		at := slices.IndexFunc(sessions, func(s contract.SessionInfo) bool { return s.Title == title && !s.Running })
-		if at < 0 {
-			continue
-		}
-		if err := d.client.Delete(d.t.Context(), sessions[at].ID); err != nil {
-			d.t.Fatal(err)
-		}
-		return
+	ended := listed(d.t, d.client, title, func(s contract.SessionInfo) bool { return !s.Running })
+	if err := d.client.Delete(d.t.Context(), ended.ID); err != nil {
+		d.t.Fatal(err)
 	}
-	d.t.Fatalf("no conversation %q whose Run ended", title)
 }
 
 // asked is the next request to the model, while the window goes on.
 func (d *day) asked() modelCall {
 	d.t.Helper()
-	timeout := time.After(e2eWait)
-	for {
+	var call modelCall
+	d.pump("a request to the model", func() bool {
 		select {
-		case call := <-d.model:
-			return call
-		case fn := <-d.posts:
-			fn()
-			d.tt.Frame()
-		case <-timeout:
-			d.t.Fatalf("the model was not asked; the window shows %q", d.tt.Texts())
+		case call = <-d.model:
+			return true
+		default:
+			return false
 		}
-	}
+	})
+	return call
 }
 
 // over waits until the Run of the open conversation is over in the window.
 func (d *day) over() {
 	d.t.Helper()
-	timeout := time.After(e2eWait)
-	for slices.Contains(d.tt.Texts(), "Stop") {
-		select {
-		case fn := <-d.posts:
-			fn()
-			d.tt.Frame()
-		case <-timeout:
-			d.t.Fatalf("the Run never ended; the window shows %q", d.tt.Texts())
-		}
-	}
+	d.pump("the Run to end", func() bool { return !slices.Contains(d.tt.Texts(), "Stop") })
 }
 
 // file waits until a command wrote the file name in the workspace.
 func (d *day) file(name string) {
 	d.t.Helper()
-	for deadline := time.Now().Add(e2eWait); time.Now().Before(deadline); time.Sleep(e2eIdle) {
-		if _, err := os.Stat(filepath.Join(d.workspace, name)); err == nil {
-			return
-		}
-	}
-	d.t.Fatalf("no command wrote %s", name)
+	testkit.Eventually(d.t, "a command to write "+name, func() bool {
+		_, err := os.Stat(filepath.Join(d.workspace, name))
+		return err == nil
+	})
 }
 
 // write writes a file of the workspace.

@@ -142,13 +142,9 @@ func serveDaemon(t *testing.T, d desk, cfg local.Config) (*client.Client, func()
 		}
 	}
 	c := client.New(client.Config{Socket: contract.SocketPath(d.run, os.Getpid())})
-	deadline := time.Now().Add(e2eWait)
-	for !c.Healthy(context.Background()) {
-		if time.Now().After(deadline) {
-			stop()
-			t.Fatal("the Daemon did not answer")
-		}
-		time.Sleep(10 * time.Millisecond)
+	if !testkit.Within(testkit.HangLimit, func() bool { return c.Healthy(context.Background()) }) {
+		stop()
+		t.Fatal("the Daemon did not answer")
 	}
 	return c, stop
 }
@@ -212,6 +208,23 @@ func (v *view) untilGone(text string) {
 		}
 		return ""
 	})
+}
+
+// pump runs what the window posted until ok holds. The window's clock stands
+// still meanwhile, which it does not in wait.
+func (v *view) pump(what string, ok func() bool) {
+	v.t.Helper()
+	timeout := time.After(e2eWait)
+	for !ok() {
+		select {
+		case fn := <-v.posts:
+			fn()
+			v.tt.Frame()
+		case <-time.After(e2eIdle):
+		case <-timeout:
+			v.t.Fatalf("waited %s in vain for %s; the window shows %q", e2eWait, what, v.tt.Texts())
+		}
+	}
 }
 
 // wait runs what the window posted, as until says, until missing says

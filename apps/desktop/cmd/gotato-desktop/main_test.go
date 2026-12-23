@@ -17,10 +17,11 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// firstRunWait is how long the test waits for the Daemon to end.
+// firstRunWait is how long the test waits for the first reply.
 const firstRunWait = 10 * time.Second
 
 // On a machine that never ran Gotato Desktop, with no key set, the window's
@@ -75,13 +76,7 @@ func TestAFirstRunStartsTheDaemon(t *testing.T) {
 	if err := daemon.Shutdown(ctx); err != nil {
 		t.Fatalf("shutdown: %v", err)
 	}
-	deadline := time.Now().Add(firstRunWait)
-	for daemon.Healthy(ctx) {
-		if time.Now().After(deadline) {
-			t.Fatal("the Daemon still answers after a shutdown")
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	testkit.Eventually(t, "the Daemon to go after its shutdown", func() bool { return !daemon.Healthy(ctx) })
 }
 
 // answer is a whole Anthropic Messages stream that says "pong".

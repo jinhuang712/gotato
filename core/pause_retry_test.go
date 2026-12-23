@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -244,9 +243,9 @@ func TestARunStoppedBeforeItsRetryTakesNoSteer(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustResume(t, s, run, "call")
-	for state := awaitPaused(t, s); !slices.Equal(state.Keys, []string{"preparation"}); state = awaitPaused(t, s) {
-		time.Sleep(time.Millisecond)
-	}
+	eventually(t, "the Run to stop for the preparation alone", func() bool {
+		return slices.Equal(awaitPaused(t, s).Keys, []string{"preparation"})
+	})
 	s.Abort()
 	if response := awaitRun(t, done); response.result.Status != RunStatusCanceled || model.calls() != 1 {
 		t.Fatalf("the stopped Run = %q after %d calls, want canceled after 1", response.result.Status, model.calls())

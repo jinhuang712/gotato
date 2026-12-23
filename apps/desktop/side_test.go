@@ -3,8 +3,8 @@ package desktop_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -34,22 +34,19 @@ func heldModel(release <-chan error) models.Model {
 // holds, and returns it.
 func listed(t *testing.T, c *client.Client, title string, ok func(contract.SessionInfo) bool) contract.SessionInfo {
 	t.Helper()
-	deadline := time.Now().Add(e2eWait)
-	for {
+	var found contract.SessionInfo
+	testkit.Eventually(t, "the Daemon to list "+title+" so", func() bool {
 		sessions, err := c.Sessions(context.Background())
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, s := range sessions {
-			if s.Title == title && ok(s) {
-				return s
-			}
+		at := slices.IndexFunc(sessions, func(s contract.SessionInfo) bool { return s.Title == title && ok(s) })
+		if at >= 0 {
+			found = sessions[at]
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the Daemon never listed %q so: %+v", title, sessions)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+		return at >= 0
+	})
+	return found
 }
 
 // task types a task into an empty conversation and leaves the conversation,

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -146,19 +147,14 @@ func recordAll(t *testing.T, s *Session) *recorder {
 // events returns the Events once the recorder has read all that the Session
 // published.
 func (r *recorder) events() []Event {
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	r.t.Helper()
+	var got []Event
+	eventually(r.t, "the recorder to read what the Session published", func() bool {
 		r.mu.Lock()
-		count := uint64(len(r.got))
-		r.mu.Unlock()
-		if count >= r.s.published() {
-			break
-		}
-		time.Sleep(time.Millisecond)
-	}
-	r.mu.Lock()
-	got := append([]Event(nil), r.got...)
-	r.mu.Unlock()
+		defer r.mu.Unlock()
+		got = slices.Clone(r.got)
+		return uint64(len(got)) >= r.s.published()
+	})
 	requireRunSpans(r.t, got)
 	return got
 }

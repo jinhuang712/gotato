@@ -22,6 +22,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -32,9 +33,6 @@ import (
 // or die, a tool call to start, or the second Daemon to settle a crashed
 // Session after the 10-second heartbeat TTL lapses under parallel test load.
 const crashWait = 30 * time.Second
-
-// crashPoll is how often the crash test looks again.
-const crashPoll = 20 * time.Millisecond
 
 // crashCall is the ID of the bash call the scripted model makes.
 const crashCall = "toolu_crash"
@@ -136,18 +134,6 @@ func crashHome(t *testing.T, provider string) (home, workspace string) {
 	return home, workspace
 }
 
-// waitFor polls ok until it holds, or fails the test after crashWait.
-func waitFor(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(crashWait)
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("waited too long for %s", what)
-		}
-		time.Sleep(crashPoll)
-	}
-}
-
 // watchUntil follows the Session from its start until stop holds for an
 // Event, and returns the Events it saw.
 func watchUntil(t *testing.T, daemon *client.Client, session string, stop func(core.Event) bool) []core.Event {
@@ -189,7 +175,7 @@ func killDaemon(t *testing.T, daemon *client.Client) {
 	if err := syscall.Kill(status.PID, syscall.SIGKILL); err != nil {
 		t.Fatalf("kill the Daemon: %v", err)
 	}
-	waitFor(t, "the killed Daemon to stop answering", func() bool { return !daemon.Healthy(context.Background()) })
+	testkit.Eventually(t, "the killed Daemon to stop answering", func() bool { return !daemon.Healthy(context.Background()) })
 }
 
 // shellOf reads the process ID the blocking command wrote, and makes sure
@@ -197,7 +183,7 @@ func killDaemon(t *testing.T, daemon *client.Client) {
 func shellOf(t *testing.T, pidFile string) {
 	t.Helper()
 	pid := 0
-	waitFor(t, "the command to write its process ID", func() bool {
+	testkit.Eventually(t, "the command to write its process ID", func() bool {
 		data, err := os.ReadFile(pidFile)
 		if err != nil {
 			return false

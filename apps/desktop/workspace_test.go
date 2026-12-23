@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -14,31 +13,21 @@ import (
 // ruled waits until the one Workspace of the Daemon has the rules want.
 func (d *day) ruled(want string) {
 	d.t.Helper()
-	for deadline := time.Now().Add(e2eWait); time.Now().Before(deadline); time.Sleep(e2eIdle) {
+	testkit.Eventually(d.t, "the Workspace to have the rules "+want, func() bool {
 		list, err := d.client.Workspaces(d.t.Context())
 		if err != nil {
 			d.t.Fatal(err)
 		}
-		if len(list.Workspaces) == 1 && list.Workspaces[0].Rules == want {
-			return
-		}
-	}
-	d.t.Fatalf("the Workspace never had the rules %q", want)
+		return len(list.Workspaces) == 1 && list.Workspaces[0].Rules == want
+	})
 }
 
 // showsRules waits until the field of the rules holds want.
 func (d *day) showsRules(want string) {
 	d.t.Helper()
-	timeout := time.After(e2eWait)
-	for !slices.ContainsFunc(d.tt.AccessAll(), func(i ui.AccessInfo) bool { return i.Name == "Rules" && i.Value == want }) {
-		select {
-		case fn := <-d.posts:
-			fn()
-			d.tt.Frame()
-		case <-timeout:
-			d.t.Fatalf("the field of the rules never held %q", want)
-		}
-	}
+	d.pump("the field of the rules to hold "+want, func() bool {
+		return slices.ContainsFunc(d.tt.AccessAll(), func(i ui.AccessInfo) bool { return i.Name == "Rules" && i.Value == want })
+	})
 }
 
 // A person makes a Workspace under the composer, writes a rule in its view and

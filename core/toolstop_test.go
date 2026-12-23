@@ -140,13 +140,7 @@ func TestToolStartedBeforeAbortIsRecordedExecuted(t *testing.T) {
 		_, promptErr := agent.Prompt(context.Background(), models.UserMessage("go"))
 		done <- promptErr
 	}()
-	deadline := time.Now().Add(10 * time.Second)
-	for countCall(log.events(), EventKindToolStarted, "c1") == 0 {
-		if time.Now().After(deadline) {
-			t.Fatal("the Tool did not start")
-		}
-		time.Sleep(time.Millisecond)
-	}
+	eventually(t, "the Tool to start", func() bool { return countCall(log.events(), EventKindToolStarted, "c1") > 0 })
 	agent.Abort()
 	if err := <-done; !models.IsCode(err, models.CodeCanceled) {
 		t.Fatalf("aborted Run error = %v", err)

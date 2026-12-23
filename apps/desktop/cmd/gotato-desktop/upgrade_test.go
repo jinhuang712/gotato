@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/cli"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // beside is a window next to an older Daemon that still works on a Run.
@@ -84,7 +85,7 @@ func TestAnUpgradeLeavesTheRunToTheOldDaemon(t *testing.T) {
 	if v.shows("interrupted") || v.shows("Reconnecting") {
 		t.Errorf("the window shows a broken Run: %q", v.tt.Texts())
 	}
-	waitFor(t, "nothing to hold the old Daemon", func() bool {
+	testkit.Eventually(t, "nothing to hold the old Daemon", func() bool {
 		status, err := b.older.Status(ctx)
 		return err == nil && status.Leases == contract.Leases{}
 	})
