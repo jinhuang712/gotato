@@ -68,7 +68,7 @@ func (p *changePlan) readBaseline() error {
 	}
 	models := kept.models()
 	if len(models) != 1 {
-		return fmt.Errorf("changed: the baseline %s names no single model: %q", kept.path, models)
+		return fmt.Errorf("the baseline %s names no single model: %q", kept.path, models)
 	}
 	p.model, p.costs = models[0], costsOf(kept)
 	return nil

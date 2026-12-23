@@ -59,7 +59,7 @@ func TestReportReadsMedians(t *testing.T) {
 		trialOf(trialSpec{task: "b", trial: 1, pass: true, requests: 7, cost: 1, edits: 1}),
 	)
 	var out strings.Builder
-	if err := reportCommand([]string{dir}, &out); err != nil {
+	if err := dispatch(t.Context(), []string{"report", dir}, &out); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -84,7 +84,7 @@ func TestReportReadsMedians(t *testing.T) {
 func TestReportAsJSON(t *testing.T) {
 	dir := writeRun(t, trialOf(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 2}), trialOf(trialSpec{task: "a", trial: 2, pass: true, requests: 8, cost: 1.5, edits: 2}))
 	var out strings.Builder
-	if err := reportCommand([]string{"--json", dir}, &out); err != nil {
+	if err := dispatch(t.Context(), []string{"report", "--json", dir}, &out); err != nil {
 		t.Fatal(err)
 	}
 	var rep runReport
@@ -110,7 +110,7 @@ func TestReportShowsCompactionSecondsColumn(t *testing.T) {
 	l.Metrics.CompactionSeconds = &secs
 	dir := writeRun(t, l)
 	var out strings.Builder
-	if err := reportCommand([]string{dir}, &out); err != nil {
+	if err := dispatch(t.Context(), []string{"report", dir}, &out); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()
@@ -153,7 +153,7 @@ func TestReportShowsSubagentAndPeakContextColumns(t *testing.T) {
 	l.Metrics.SpawnLatencyMS = &spawnMS
 	dir := writeRun(t, l)
 	var out strings.Builder
-	if err := reportCommand([]string{dir}, &out); err != nil {
+	if err := dispatch(t.Context(), []string{"report", dir}, &out); err != nil {
 		t.Fatal(err)
 	}
 	text := out.String()

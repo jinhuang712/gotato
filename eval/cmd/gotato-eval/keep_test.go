@@ -14,7 +14,7 @@ func TestKeepWritesABaseline(t *testing.T) {
 	dir := t.TempDir()
 	var out strings.Builder
 	for range 2 {
-		if err := keepCommand([]string{"--dir", dir, run, "v0.2"}, &out); err != nil {
+		if err := dispatch(t.Context(), []string{"keep", "--dir", dir, run, "v0.2"}, &out); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -31,10 +31,10 @@ func TestKeepWritesABaseline(t *testing.T) {
 		t.Errorf("a kept line holds %+v", l)
 	}
 	var fromRun, fromKept strings.Builder
-	if err := reportCommand([]string{run}, &fromRun); err != nil {
+	if err := dispatch(t.Context(), []string{"report", run}, &fromRun); err != nil {
 		t.Fatal(err)
 	}
-	if err := reportCommand([]string{path}, &fromKept); err != nil {
+	if err := dispatch(t.Context(), []string{"report", path}, &fromKept); err != nil {
 		t.Fatal(err)
 	}
 	if fromRun.String() != fromKept.String() {
@@ -47,7 +47,7 @@ func TestKeepWritesABaseline(t *testing.T) {
 func TestKeepRefusesABadName(t *testing.T) {
 	run := writeRun(t, trialOf(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2}))
 	for _, name := range []string{"Base", "../x", ".hidden", "a b", ""} {
-		if err := keepCommand([]string{"--dir", t.TempDir(), run, name}, &strings.Builder{}); err == nil {
+		if err := dispatch(t.Context(), []string{"keep", "--dir", t.TempDir(), run, name}, &strings.Builder{}); err == nil {
 			t.Errorf("the name %q was kept", name)
 		}
 	}

@@ -90,7 +90,7 @@ func TestChangedPlaysTheForkAndTheTree(t *testing.T) {
 			root := changedRepo(t, c.base, c.head)
 			t.Chdir(string(root))
 			var out bytes.Buffer
-			err := changedCommand(t.Context(), []string{"--base", "main", "--task", "answer", "--max-cost", "1"}, &out)
+			err := dispatch(t.Context(), []string{"changed", "--base", "main", "--task", "answer", "--max-cost", "1"}, &out)
 			if (err == nil) != (c.fails == "") || err != nil && !strings.Contains(err.Error(), c.fails) {
 				t.Errorf("changed gave %v, want %q", err, c.fails)
 			}

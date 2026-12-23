@@ -1,6 +1,8 @@
 package main
 
 import (
+	"errors"
+	"flag"
 	"io"
 	"io/fs"
 	"os"
@@ -129,20 +131,29 @@ func TestPickTakesSuitesAndTasks(t *testing.T) {
 	}
 }
 
+// readChanged reads args as the flags of changed.
+func readChanged(args ...string) (changedFlags, error) {
+	f := newChangedFlags()
+	flags := flag.NewFlagSet("changed", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	f.bind(flags)
+	return f, errors.Join(flags.Parse(args), f.check())
+}
+
 // Playing costs money, so a cap is required unless nothing is played; a
 // side needs enough trials for a change to be marked, and --task repeats.
 func TestChangedNeedsACapToPlay(t *testing.T) {
-	f, err := parseChangedFlags([]string{"-n", "--task", "a", "--task", "b"}, io.Discard)
+	f, err := readChanged("-n", "--task", "a", "--task", "b")
 	if err != nil || f.trials != changeTrials || !slices.Equal(f.tasks, []string{"a", "b"}) {
 		t.Errorf("-n with two tasks: %+v, %v", f, err)
 	}
-	if _, err := parseChangedFlags([]string{"-n", "--trials", "1"}, io.Discard); err == nil {
+	if _, err := readChanged("-n", "--trials", "1"); err == nil {
 		t.Error("1 trial a side was accepted")
 	}
-	if _, err := parseChangedFlags(nil, io.Discard); err == nil {
+	if _, err := readChanged(); err == nil {
 		t.Error("no cap was accepted")
 	}
-	if _, err := parseChangedFlags([]string{"--max-cost", "0.5", "extra"}, io.Discard); err == nil {
+	if _, err := callEval(t, "changed", "--max-cost", "0.5", "extra"); err == nil {
 		t.Error("an extra argument was accepted")
 	}
 }

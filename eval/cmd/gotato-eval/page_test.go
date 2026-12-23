@@ -133,7 +133,7 @@ func TestReportWritesThePage(t *testing.T) {
 	}
 	page := filepath.Join(dir, "curves.html")
 	var out strings.Builder
-	if err := reportCommand([]string{dir, "--html", page}, &out); err != nil {
+	if err := dispatch(t.Context(), []string{"report", dir, "--html", page}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(page); err != nil {

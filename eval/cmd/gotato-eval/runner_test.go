@@ -330,14 +330,14 @@ func TestReportReadsARun(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := reportCommand([]string{r.run.path}, &out); err != nil {
+	if err := dispatch(t.Context(), []string{"report", r.run.path}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "total") || !strings.Contains(out.String(), "$2.0000") {
 		t.Errorf("report:\n%s", out.String())
 	}
 	out.Reset()
-	if err := reportCommand([]string{r.run.path, "--json"}, &out); err != nil {
+	if err := dispatch(t.Context(), []string{"report", r.run.path, "--json"}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), `"passes": 2`) {

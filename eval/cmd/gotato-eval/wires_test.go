@@ -1,7 +1,6 @@
 package main
 
 import (
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -122,14 +121,14 @@ func TestParseOn(t *testing.T) {
 
 // --on repeats, once for each wire, and the flag refuses what parseOn does.
 func TestChangedTakesOnPerWire(t *testing.T) {
-	f, err := parseChangedFlags([]string{"-n", "--on", "openai-responses=chatgpt/a"}, io.Discard)
+	f, err := readChanged("-n", "--on", "openai-responses=chatgpt/a")
 	if err != nil || f.on[responsesWire] != "chatgpt/a" {
 		t.Errorf("on = %v, %v", f.on, err)
 	}
-	if _, err := parseChangedFlags([]string{"-n", "--on", "openai-responses=chatgpt/a", "--on", "openai-responses=chatgpt/b"}, io.Discard); err == nil {
+	if _, err := readChanged("-n", "--on", "openai-responses=chatgpt/a", "--on", "openai-responses=chatgpt/b"); err == nil {
 		t.Error("two models of one wire were accepted")
 	}
-	if _, err := parseChangedFlags([]string{"-n", "--on", "anthropic-messages=chatgpt/a"}, io.Discard); err == nil {
+	if _, err := readChanged("-n", "--on", "anthropic-messages=chatgpt/a"); err == nil {
 		t.Error("a model of another wire was accepted")
 	}
 }

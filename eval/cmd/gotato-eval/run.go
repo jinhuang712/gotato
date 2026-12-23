@@ -15,80 +15,89 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
+// errNoCap is a call that may spend money and states no cap.
+var errNoCap = errors.New("--max-cost is required, in US dollars")
+
 // runFlags are the flags of run.
 type runFlags struct {
+	taskFolders
+
 	suite, task, model, effort string
 	variant                    string
 	trials                     int
 	maxCost                    float64
-	tasks, extraTasks, out     string
-	gotato                     string
+	out, gotato                string
 	noSubagents                bool
 	dryRun                     bool
 }
 
-// parseRunFlags reads the flags of run and checks the ones it needs.
-func parseRunFlags(args []string, out io.Writer) (runFlags, error) {
+// bindRun is run: it checks the model's rates, picks the tasks, and plays their
+// trials, or prints them under --dry-run. It fails when a trial gets no answer
+// from the model.
+func bindRun(fs *flag.FlagSet) action {
 	var f runFlags
-	fs := flag.NewFlagSet("run", flag.ContinueOnError)
-	fs.SetOutput(out)
-	fs.StringVar(&f.suite, "suite", "", "run the tasks of this suite")
-	fs.StringVar(&f.task, "task", "", "run this task")
-	fs.StringVar(&f.model, "model", "", "the model, as <provider>/<model>")
-	fs.StringVar(&f.effort, "effort", "", "the model's effort; empty is the agent's default")
-	fs.StringVar(&f.variant, "variant", "", "a name for what this run tries, kept in each trial")
-	fs.IntVar(&f.trials, "trials", 1, "trials of each task")
-	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once the trials cost this many US dollars (required)")
-	fs.StringVar(&f.tasks, "tasks", "", "the folder of tasks (default eval/tasks of the repository)")
-	fs.StringVar(&f.extraTasks, "extra-tasks", "", "a folder of more tasks, in the same form")
-	fs.StringVar(&f.out, "out", "", "the run's folder (default eval/results/<time> of the repository)")
-	fs.StringVar(&f.gotato, "gotato", "", "path to a built gotato executable")
-	fs.BoolVar(&f.noSubagents, "no-subagents", false, "pass --no-subagents to gotato for ablation runs")
-	fs.BoolVar(&f.dryRun, "dry-run", false, "print the trials and run none")
-	if err := fs.Parse(args); err != nil {
-		return f, err
+	f.bind(fs)
+	return func(ctx context.Context, _ []string, out io.Writer) error {
+		if err := f.check(); err != nil {
+			return err
+		}
+		rates, err := ratesOf(catalog.Embedded(), f.model)
+		if err != nil {
+			return err
+		}
+		root := currentRepo()
+		tasks, err := f.chooseTasks(root)
+		if err != nil {
+			return err
+		}
+		if f.dryRun {
+			f.printTrials(out, tasks)
+			return nil
+		}
+		r, err := f.newRunner(ctx, root, tasks, rates)
+		if err != nil {
+			return err
+		}
+		return f.play(ctx, r, tasks, out)
 	}
-	switch {
-	case f.maxCost <= 0:
-		return f, errors.New("--max-cost is required, in US dollars")
-	case f.model == "":
-		return f, errors.New("--model is required")
-	case (f.suite == "") == (f.task == ""):
-		return f, errors.New("name either --suite or --task")
-	case f.trials < 1:
-		return f, errors.New("--trials must be at least 1")
-	}
-	return f, nil
 }
 
-// runCommand is run: it checks the model's rates, picks the tasks, and plays
-// their trials, or prints them under --dry-run. It fails when a trial gets no
-// answer from the model.
-func runCommand(ctx context.Context, args []string, out io.Writer) error {
-	f, err := parseRunFlags(args, out)
-	if err != nil {
-		return err
+// bind declares the flags of run.
+func (f *runFlags) bind(fs *flag.FlagSet) {
+	f.taskFolders.bind(fs)
+	fs.StringVar(&f.suite, "suite", "", "run the tasks of this suite")
+	fs.StringVar(&f.task, "task", "", "run the task of this `ID`")
+	fs.StringVar(&f.model, "model", "", "the model, as `provider/model`")
+	fs.StringVar(&f.effort, "effort", "", "the model's effort; empty is the agent's default")
+	fs.StringVar(&f.variant, "variant", "", "a `name` for what this run tries, kept in each trial")
+	fs.IntVar(&f.trials, "trials", 1, "trials of each task")
+	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once the trials cost this many US dollars (required)")
+	fs.StringVar(&f.out, "out", "", "the run's `folder` (default eval/results/<time> of the repository)")
+	fs.StringVar(&f.gotato, "gotato", "", "`path` to a built gotato executable")
+	fs.BoolVar(&f.noSubagents, "no-subagents", false, "pass --no-subagents to gotato for ablation runs")
+	fs.BoolVar(&f.dryRun, "dry-run", false, "print the trials and run none")
+}
+
+// check reports flags that run cannot play with.
+func (f *runFlags) check() error {
+	switch {
+	case f.maxCost <= 0:
+		return errNoCap
+	case f.model == "":
+		return errors.New("--model is required")
+	case (f.suite == "") == (f.task == ""):
+		return errors.New("name either --suite or --task")
+	case f.trials < 1:
+		return errors.New("--trials must be at least 1")
 	}
-	rates, err := ratesOf(catalog.Embedded(), f.model)
-	if err != nil {
-		return err
-	}
-	root := currentRepo()
-	tasks, err := chooseTasks(f, root)
-	if err != nil {
-		return err
-	}
-	if f.dryRun {
-		printTrials(out, tasks, f)
-		return nil
-	}
-	r, err := f.newRunner(ctx, root, tasks, rates)
-	if err != nil {
-		return err
-	}
+	return nil
+}
+
+// play plays every trial of tasks with r and says what the run cost and where
+// it is.
+func (f *runFlags) play(ctx context.Context, r *runner, tasks []task.Task, out io.Writer) error {
 	fmt.Fprintf(out, "run %s, recorded in %s\n", r.run.path, cmp.Or(r.run.record, "nothing"))
-	all := slotsOf(tasks, f.trials, r)
-	if err := newPool(f.maxCost, out, &costs{}).play(ctx, all); err != nil {
+	if err := newPool(f.maxCost, out, &costs{}).play(ctx, slotsOf(tasks, f.trials, r)); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "%d trials, %s, in %s\n", len(r.run.trials), cost(r.run.spent()), filepath.Join(r.run.path, trialsFile))
@@ -97,8 +106,8 @@ func runCommand(ctx context.Context, args []string, out io.Writer) error {
 
 // chooseTasks loads the tasks of the flags' folders and keeps the ones the
 // flags name.
-func chooseTasks(f runFlags, root repo) ([]task.Task, error) {
-	all, err := loadTasks(root, f.tasks, f.extraTasks)
+func (f *runFlags) chooseTasks(root repo) ([]task.Task, error) {
+	all, err := f.load(root)
 	if err != nil {
 		return nil, err
 	}
@@ -110,7 +119,7 @@ func chooseTasks(f runFlags, root repo) ([]task.Task, error) {
 }
 
 // printTrials prints the trials a run would play.
-func printTrials(out io.Writer, tasks []task.Task, f runFlags) {
+func (f *runFlags) printTrials(out io.Writer, tasks []task.Task) {
 	n := 0
 	for _, t := range tasks {
 		for i := 1; i <= f.trials; i++ {
@@ -124,7 +133,7 @@ func printTrials(out io.Writer, tasks []task.Task, f runFlags) {
 
 // newRunner is the runner of the flags' run, in the folder they name or in one
 // named by the time. It builds gotato into the folder unless they name one.
-func (f runFlags) newRunner(ctx context.Context, root repo, tasks []task.Task, rates catalog.Rates) (*runner, error) {
+func (f *runFlags) newRunner(ctx context.Context, root repo, tasks []task.Task, rates catalog.Rates) (*runner, error) {
 	dir := f.out
 	if dir == "" {
 		results, err := root.folder("", resultsDir)

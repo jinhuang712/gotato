@@ -174,7 +174,7 @@ func pick(all []task.Task, suites, ids []string) []task.Task {
 func named(all []task.Task, ids []string) ([]task.Task, error) {
 	for _, id := range ids {
 		if !slices.ContainsFunc(all, func(t task.Task) bool { return t.ID == id }) {
-			return nil, fmt.Errorf("changed: no task is named %q", id)
+			return nil, fmt.Errorf("no task is named %q", id)
 		}
 	}
 	return pick(all, nil, ids), nil

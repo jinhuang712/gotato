@@ -20,7 +20,7 @@ func changedFiles(ctx context.Context, root repo, base string) ([]string, string
 		}
 		// Git exits 1 for a key that is not set, so its error says no more than the empty value.
 		if base, _ = git(ctx, root, "config", "branch."+branch+".wtBase"); base == "" {
-			return nil, "", errors.New("changed: no base is recorded for this branch; name one with --base")
+			return nil, "", errors.New("no base is recorded for this branch; name one with --base")
 		}
 	}
 	var files []string

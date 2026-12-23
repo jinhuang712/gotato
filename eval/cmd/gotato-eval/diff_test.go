@@ -10,9 +10,7 @@ import (
 // diffOf runs diff on args and returns what it printed and its error.
 func diffOf(t *testing.T, args ...string) (string, error) {
 	t.Helper()
-	var out strings.Builder
-	err := diffCommand(args, &out)
-	return out.String(), err
+	return callEval(t, append([]string{"diff"}, args...)...)
 }
 
 // The head names each side's setting and what differs; a reading whose
@@ -109,16 +107,16 @@ func TestDiffWritesOnePageOfBoth(t *testing.T) {
 func TestSideLabels(t *testing.T) {
 	cases := []struct {
 		a, b string
-		want [comparedRuns]string
+		want [2]string
 	}{
-		{"", "", [comparedRuns]string{"A", "B"}},
-		{"x", "", [comparedRuns]string{"x", "B"}},
-		{"x", "x", [comparedRuns]string{"A", "B"}},
-		{"x", "y", [comparedRuns]string{"x", "y"}},
+		{"", "", [2]string{"A", "B"}},
+		{"x", "", [2]string{"x", "B"}},
+		{"x", "x", [2]string{"A", "B"}},
+		{"x", "y", [2]string{"x", "y"}},
 	}
 	for _, c := range cases {
-		if got := sideLabels(c.a, c.b); got != c.want {
-			t.Errorf("sideLabels(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
+		if a, b := sideLabels(c.a, c.b); a != c.want[0] || b != c.want[1] {
+			t.Errorf("sideLabels(%q, %q) = %q, %q, want %q", c.a, c.b, a, b, c.want)
 		}
 	}
 }

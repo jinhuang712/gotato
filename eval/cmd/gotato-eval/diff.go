@@ -2,7 +2,7 @@ package main
 
 import (
 	"cmp"
-	"errors"
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -12,9 +12,6 @@ import (
 	"github.com/jinhuang712/gotato/eval/metrics"
 )
 
-// comparedRuns is how many runs diff compares.
-const comparedRuns = 2
-
 // minMarked is the fewest trials each side must report a reading in for a
 // change of it to be marked.
 const minMarked = 2
@@ -22,38 +19,31 @@ const minMarked = 2
 // changedMark ends a row whose spreads on the two sides share no value.
 const changedMark = "*"
 
-// diffCommand is diff: it prints two runs, each a run's folder or a kept
-// file, task by task, marks each reading whose spreads do not overlap, and
-// under --html writes both runs' curves on the same axes. It fails when a
-// task that passed a trial in A passes none in B, after printing.
-func diffCommand(args []string, out io.Writer) error {
-	fs := flag.NewFlagSet("diff", flag.ContinueOnError)
-	fs.SetOutput(out)
-	page := fs.String("html", "", "also write the curves of both runs to this HTML file")
-	operands, err := parseArgs(fs, args)
-	if err != nil {
-		return err
-	}
-	if len(operands) != comparedRuns {
-		return errors.New("diff: name two runs, A and B, each a run's folder or a kept file")
-	}
-	a, err := readRun(operands[0])
-	if err != nil {
-		return err
-	}
-	b, err := readRun(operands[1])
-	if err != nil {
-		return err
-	}
-	if *page != "" {
-		if err := writeDiffPage(*page, a, b); err != nil {
+// bindDiff is diff: it prints two runs, each a run's folder or a kept file,
+// task by task, marks each reading whose spreads do not overlap, and under
+// --html writes both runs' curves on the same axes. It fails when a task that
+// passed a trial in A passes none in B, after printing.
+func bindDiff(fs *flag.FlagSet) action {
+	page := fs.String("html", "", "also write the curves of both runs to this HTML `file`")
+	return func(_ context.Context, operands []string, out io.Writer) error {
+		a, err := readRun(operands[0])
+		if err != nil {
 			return err
 		}
+		b, err := readRun(operands[1])
+		if err != nil {
+			return err
+		}
+		if *page != "" {
+			if err := writeDiffPage(*page, a, b); err != nil {
+				return err
+			}
+		}
+		if err := printDiff(out, a, b); err != nil {
+			return err
+		}
+		return lostPasses(a, b)
 	}
-	if err := printDiff(out, a, b); err != nil {
-		return err
-	}
-	return lostPasses(a, b)
 }
 
 // printDiff prints the head, then a block per task on both sides, then the
@@ -191,23 +181,27 @@ func lostPasses(a, b *run) error {
 // axes: A's trials in the first series color, B's in the second, each side
 // named by its variant.
 func writeDiffPage(path string, a, b *run) error {
-	labels := sideLabels(variantOf(a), variantOf(b))
-	var trials []drawnTrial
-	for i, r := range []*run{a, b} {
-		for _, t := range r.trials {
-			trials = append(trials, drawnTrial{trial: t, side: labels[i], color: colorOf(i)})
-		}
-	}
+	labelA, labelB := sideLabels(variantOf(a), variantOf(b))
+	trials := append(drawnAs(a, labelA, 0), drawnAs(b, labelB, 1)...)
 	head := pageHead{heading: "Curves of two runs", title: a.path + " vs " + b.path}
 	return writePage(path, head, trials)
 }
 
+// drawnAs is the trials of r, all named side and drawn in the i-th color.
+func drawnAs(r *run, side string, i int) []drawnTrial {
+	out := make([]drawnTrial, len(r.trials))
+	for j, t := range r.trials {
+		out[j] = drawnTrial{trial: t, side: side, color: colorOf(i)}
+	}
+	return out
+}
+
 // sideLabels names two sides by their variants, or by "A" or "B" one that has
 // none; two sides named alike are "A" and "B".
-func sideLabels(a, b string) [comparedRuns]string {
-	labels := [comparedRuns]string{cmp.Or(a, sideName(0)), cmp.Or(b, sideName(1))}
-	if labels[0] == labels[1] {
-		return [comparedRuns]string{sideName(0), sideName(1)}
+func sideLabels(variantA, variantB string) (a, b string) {
+	a, b = cmp.Or(variantA, sideName(0)), cmp.Or(variantB, sideName(1))
+	if a == b {
+		return sideName(0), sideName(1)
 	}
-	return labels
+	return a, b
 }
