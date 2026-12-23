@@ -69,7 +69,7 @@ func TestATaskWithNoOutputSaysSo(t *testing.T) {
 	r := newRig(t)
 	v := newTasksView(r.app.kit, r.app.daemon, &r.app.taskCard, r.running())
 	for running, want := range map[bool]string{true: "No output yet", false: "No output"} {
-		r.app.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: r.app.convs.selected.Peek(), Command: "true", Running: running}})
+		r.app.tasks.hear([]contract.TaskInfo{{ID: "t1", Session: r.app.convs.selected.Peek(), Command: "true", Running: running}})
 		if got := v.noneYet("t1"); got != want {
 			t.Errorf("running %v: %q, want %q", running, got, want)
 		}

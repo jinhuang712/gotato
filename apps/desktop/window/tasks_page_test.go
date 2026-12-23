@@ -79,7 +79,7 @@ func (p *pageView) lists() {
 	p.daemon.mu.Lock()
 	p.daemon.tasks = p.tasks
 	p.daemon.mu.Unlock()
-	p.app.tasks.Set(append([]contract.TaskInfo(nil), p.tasks...))
+	p.app.tasks.hear(append([]contract.TaskInfo(nil), p.tasks...))
 	settle(p.tt)
 }
 
@@ -365,7 +365,7 @@ func TestALateAnswerIsDropped(t *testing.T) {
 	r.daemon.logs.set("tests", testRun, false)
 	r.app.convs.byID["s1"] = newConversation("s1", func() {})
 	r.app.convs.selected.Set("s1")
-	r.app.tasks.Set(pageTasks[:1])
+	r.app.tasks.hear(pageTasks[:1])
 	settle(r.tt)
 	open := ui.NewSignal(true)
 	var v *tasksView

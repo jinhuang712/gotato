@@ -10,16 +10,17 @@ import (
 
 // taskList is the Daemon's background tasks, newest first.
 type taskList struct {
-	*ui.Signal[[]contract.TaskInfo]
+	*mirror[[]contract.TaskInfo]
 
-	daemon *daemon
-	convs  *conversations
+	convs *conversations
 	// problem says what the last stop could not do.
 	problem *ui.Signal[string]
 }
 
 func newTaskList(d *daemon, convs *conversations, problem *ui.Signal[string]) *taskList {
-	return &taskList{Signal: ui.NewSignalFunc([]contract.TaskInfo(nil), nil), daemon: d, convs: convs, problem: problem}
+	// [LIMITATION] a list that could not be read stays as it was, and is asked for again with the next notice.
+	tasks := newMirror(d, always(Backend.Tasks), func(error) {})
+	return &taskList{mirror: tasks, convs: convs, problem: problem}
 }
 
 // running is how many tasks of a conversation run. A binding that calls it
@@ -38,23 +39,13 @@ func (l *taskList) running(session string) int {
 // A binding that calls it follows both.
 func (l *taskList) here() []contract.TaskInfo { return tasksOf(l.Get(), l.convs.currentID()) }
 
-// reload asks the Daemon for its tasks.
-func (l *taskList) reload() {
-	fetch(l.daemon, Backend.Tasks, func(tasks []contract.TaskInfo, err error) {
-		if err == nil {
-			l.Set(tasks)
-		}
-	})
-}
-
-// stop stops a task and reads them all again.
+// stop stops a task.
 func (l *taskList) stop(id string) {
-	tell(l.daemon, func(daemon Backend, ctx context.Context) error {
+	l.change(change[[]contract.TaskInfo]{key: id, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.StopTask(ctx, id)
-	}, func(err error) {
+	}}, func(err error) {
 		if err != nil {
 			l.problem.Set(problemOf("The background task could not be stopped", err))
 		}
-		l.reload()
 	})
 }

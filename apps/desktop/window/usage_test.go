@@ -38,7 +38,7 @@ func quietOf(t *testing.T, a *App, after time.Duration) *quietRig {
 	a.cfg.Now = func() time.Time { return last.Add(c.clock) }
 	a.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", UpdatedAt: last.Add(-48 * time.Hour)}})
 	// A task that runs counts its seconds, which is a timer of its own.
-	a.tasks.Set(nil)
+	a.tasks.hear(nil)
 	c.tt.ClickAt(ui.Point{X: 100, Y: 600})
 	c.moved()
 	// The click moved the pointer over the sidebar's list, which holds its

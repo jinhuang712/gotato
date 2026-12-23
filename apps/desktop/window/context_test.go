@@ -197,7 +197,7 @@ func pricedApp(t *testing.T) (*App, *conversation) {
 	cv.live.Notify()
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
-	a.tasks.Set([]contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
+	a.tasks.hear([]contract.TaskInfo{{ID: "t1", Session: "s1", Command: "npm run dev", Log: "/tmp/t1.log", Running: true, StartedAt: fixedNow.Add(-125 * time.Second)}})
 	return a, cv
 }
 

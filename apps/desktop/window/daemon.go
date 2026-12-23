@@ -114,3 +114,6 @@ func (l *asking) drop() {
 		l.stop = nil
 	}
 }
+
+// waits reports whether a question is under way.
+func (l *asking) waits() bool { return l.stop != nil }

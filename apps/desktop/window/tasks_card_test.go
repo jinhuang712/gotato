@@ -56,7 +56,7 @@ func tasksRig(t *testing.T, tasks ...contract.TaskInfo) *tasksCardView {
 	for _, name := range []string{cardContext, cardProgress, cardFiles} {
 		r.app.cards.setCard(CardPref{Name: name, Place: placeComposer, Size: cardSmall})
 	}
-	r.app.tasks.Set(tasks)
+	r.app.tasks.hear(tasks)
 	settle(r.tt)
 	return r
 }
@@ -80,7 +80,7 @@ func TestTasksCardComesWithATask(t *testing.T) {
 	if _, ok := r.tt.Find("Background card"); ok {
 		t.Error("the card shows with a task of another conversation")
 	}
-	r.app.tasks.Set(workTasks)
+	r.app.tasks.hear(workTasks)
 	settle(r.tt)
 	if box, ok := r.tt.Find("Background card"); !ok || r.shows("make other") {
 		t.Errorf("the card shows %v: %v, and another conversation's task: %v", box, ok, r.shows("make other"))
@@ -207,9 +207,9 @@ func TestAClickOnATask(t *testing.T) {
 func TestATaskWithNoWayToOpenItsLog(t *testing.T) {
 	r := tasksRig(t, workTasks...)
 	r.app.opener.open = nil
-	r.app.tasks.Set(nil)
+	r.app.tasks.hear(nil)
 	settle(r.tt)
-	r.app.tasks.Set(workTasks)
+	r.app.tasks.hear(workTasks)
 	settle(r.tt)
 	if err := r.tt.Click("npm run dev, running"); err != nil {
 		t.Fatal(err)
@@ -258,7 +258,7 @@ func TestAnEndedTaskHasNoStop(t *testing.T) {
 	if r.shows("Stop") {
 		t.Error("a task that ended has Stop")
 	}
-	r.app.tasks.Set(workTasks[:1])
+	r.app.tasks.hear(workTasks[:1])
 	settle(r.tt)
 	if !r.shows("Stop") {
 		t.Error("a task that runs has no Stop")
