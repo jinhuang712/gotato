@@ -96,6 +96,10 @@ type TurnUsage struct {
 // or the name it answered under where the Session does not say.
 func (t TurnUsage) ModelID() string { return cmp.Or(t.Asked, t.Model) }
 
+// IsCompaction reports whether the request wrote the Recap of a compaction, and
+// was not a Turn.
+func (t TurnUsage) IsCompaction() bool { return t.Number == 0 }
+
 // LiveSpeed captures streaming timing for the reply currently in flight.
 type LiveSpeed struct {
 	// Active reports whether a reply is in flight.

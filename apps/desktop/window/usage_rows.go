@@ -50,7 +50,7 @@ func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
 func (a *App) requestRow(i int, t timeline.TurnUsage, cost []string) usageRow {
 	name := strconv.Itoa(t.Number)
 	key, ink := "turn-"+name, a.look.text
-	if t.Number == 0 {
+	if t.IsCompaction() {
 		key, name = "recap-"+strconv.Itoa(i), compactionRow
 		if t.Failed {
 			name, ink = failedCompactionName(t.Cause), a.look.warn
@@ -61,7 +61,7 @@ func (a *App) requestRow(i int, t timeline.TurnUsage, cost []string) usageRow {
 	row := usageRow{key: key, cells: cells, color: ink, weight: weightRegular}
 	row.title, row.tip = usageIdentity(t, name)
 	row.mark = usageGlyph(t)
-	if t.Number > 0 {
+	if !t.IsCompaction() {
 		row.ref = "#" + name
 	}
 	if !t.StartedAt.IsZero() {
@@ -114,15 +114,15 @@ func firstToken(d time.Duration) string {
 // fresh, so the three input columns add up to the prompt: the model counts
 // the cached tokens inside InputTokens.
 func usageNumbers(u models.Usage) []string {
-	fresh := u.InputTokens - min(u.InputTokens, u.CacheReadTokens+u.CacheWriteTokens)
-	return []string{thousands(int(fresh)), thousands(int(u.CacheReadTokens)), thousands(int(u.CacheWriteTokens)), thousands(int(u.OutputTokens))}
+	input := timeline.SplitInput(u)
+	return []string{thousands(int(input.Fresh)), thousands(int(input.Read)), thousands(int(input.Written)), thousands(int(u.OutputTokens))}
 }
 
 // usageIdentity names the new input to the request. Older records may
 // have no input event, in which case only the model and timing are known.
 func usageIdentity(t timeline.TurnUsage, name string) (title, tip string) {
 	origin := t.Origin
-	if t.Number == 0 {
+	if t.IsCompaction() {
 		if origin.Segment > 0 {
 			name += fmt.Sprintf(" · Segment #%d", origin.Segment)
 		}
@@ -148,7 +148,7 @@ func usageIdentity(t timeline.TurnUsage, name string) (title, tip string) {
 
 func usageGlyph(t timeline.TurnUsage) *ui.SVG {
 	switch {
-	case t.Number == 0:
+	case t.IsCompaction():
 		return iconCompaction
 	case t.Origin.Prompt != "":
 		return iconChat

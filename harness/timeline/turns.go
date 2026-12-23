@@ -31,7 +31,7 @@ func (s *State) LiveSpeed() LiveSpeed { return s.turns.clock.live }
 
 // Turns returns one row per Turn, oldest first.
 func (s *State) Turns() []TurnUsage {
-	return slices.DeleteFunc(s.Requests(), func(t TurnUsage) bool { return t.Number == 0 })
+	return slices.DeleteFunc(s.Requests(), TurnUsage.IsCompaction)
 }
 
 // Requests returns one row per Turn and per request of a compaction, in the

@@ -28,10 +28,10 @@ func costNameOf(items []*timeline.Item, r costRequest) requestName {
 	t := r.turn
 	name := requestName{mark: usageGlyph(t)}
 	switch origin := t.Origin; {
-	case t.Number == 0 && t.Failed:
+	case t.IsCompaction() && t.Failed:
 		name.mark = iconAlert
 		name.title, name.full = usageIdentity(t, failedCompactionName(t.Cause))
-	case t.Number == 0:
+	case t.IsCompaction():
 		name.title, name.full = usageIdentity(t, compactionRow)
 	case messagePreview(origin.Prompt) != "" || origin.Recap != "":
 		name.title, name.full = usageIdentity(t, "")

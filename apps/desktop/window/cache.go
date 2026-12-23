@@ -123,7 +123,7 @@ func (u *usage) cacheOf(f cacheFacts) (cacheSummary, bool) {
 func usedTurns(requests []timeline.TurnUsage) []int {
 	var used []int
 	for i, t := range requests {
-		if t.Number != 0 && t.Usage.InputTokens > 0 {
+		if !t.IsCompaction() && t.Usage.InputTokens > 0 {
 			used = append(used, i)
 		}
 	}
@@ -133,11 +133,8 @@ func usedTurns(requests []timeline.TurnUsage) []int {
 // cacheKinds splits the input into what was read from the cache, written to it
 // and sent fresh.
 func cacheKinds(u models.Usage) [3]cacheKind {
-	fresh := uint64(0)
-	if cached := u.CacheReadTokens + u.CacheWriteTokens; u.InputTokens > cached {
-		fresh = u.InputTokens - cached
-	}
-	kinds := [3]cacheKind{{Name: kindNames[kindRead], Tokens: u.CacheReadTokens}, {Name: kindNames[kindWrite], Tokens: u.CacheWriteTokens}, {Name: kindNames[kindFresh], Tokens: fresh}}
+	input := timeline.SplitInput(u)
+	kinds := [3]cacheKind{{Name: kindNames[kindRead], Tokens: input.Read}, {Name: kindNames[kindWrite], Tokens: input.Written}, {Name: kindNames[kindFresh], Tokens: input.Fresh}}
 	for i := range kinds {
 		kinds[i].Share = shareOf(kinds[i].Tokens, u.InputTokens)
 	}
@@ -212,7 +209,7 @@ func differ(x, y string) bool { return x != "" && y != "" && x != y }
 func turnBefore(requests []timeline.TurnUsage, i int) (before timeline.TurnUsage, compacted, ok bool) {
 	compacted = requests[i].Compacted
 	for _, r := range slices.Backward(requests[:i]) {
-		if r.Number != 0 {
+		if !r.IsCompaction() {
 			return r, compacted, true
 		}
 		compacted = compacted || compacts(r)
@@ -233,7 +230,7 @@ func (u *usage) letGo(before, turn timeline.TurnUsage) bool {
 // compacts reports whether a row of the ledger says that a compaction ended: as
 // a mark on the Turn after it, or as the compaction's own request. One that
 // failed left the conversation, and with it the cache, as they were.
-func compacts(t timeline.TurnUsage) bool { return t.Compacted || (t.Number == 0 && !t.Failed) }
+func compacts(t timeline.TurnUsage) bool { return t.Compacted || (t.IsCompaction() && !t.Failed) }
 
 // cacheMinutes is how long the provider of the model that a request was sent to
 // keeps the prompt cache. Zero is not known.
@@ -276,7 +273,7 @@ func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
 		return cacheEnd{}
 	}
 	last := requests[at]
-	if f.Compacted || last.Number == 0 || slices.ContainsFunc(requests[at+1:], func(t timeline.TurnUsage) bool { return t.Compacted }) {
+	if f.Compacted || last.IsCompaction() || slices.ContainsFunc(requests[at+1:], func(t timeline.TurnUsage) bool { return t.Compacted }) {
 		return cacheEnd{Known: true, Text: endsCompacted}
 	}
 	minutes := u.cacheMinutes(last)
@@ -297,7 +294,7 @@ func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
 // those of compactions that failed, or -1.
 func lastSent(requests []timeline.TurnUsage) int {
 	for i, t := range slices.Backward(requests) {
-		if !t.Failed && (t.Usage != (models.Usage{}) || (t.Number != 0 && t.Model != "")) {
+		if !t.Failed && (t.Usage != (models.Usage{}) || (!t.IsCompaction() && t.Model != "")) {
 			return i
 		}
 	}

@@ -53,7 +53,7 @@ type costSplit struct {
 // zero there, which cannot be told from none, so all of them count as history;
 // and so does all the input of a request with no recorded sizes.
 func (c *costSplit) add(r costRequest) {
-	if r.turn.Number == 0 {
+	if r.turn.IsCompaction() {
 		c.contents[contentCompaction] += r.amount
 		return
 	}

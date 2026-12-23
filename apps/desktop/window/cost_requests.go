@@ -244,7 +244,7 @@ func (v *costView) detail(r costRequest, l trendLayout) {
 // identity says which request a row is, and the model it was sent to.
 func (v *costView) identity(r costRequest) string {
 	text := compactionRow
-	if r.turn.Number > 0 {
+	if !r.turn.IsCompaction() {
 		text = fmt.Sprintf("Reply #%d", r.turn.Number)
 	}
 	text += " · " + v.clock(r)

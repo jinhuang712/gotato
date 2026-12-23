@@ -54,7 +54,7 @@ func speedSeriesOf(requests []timeline.TurnUsage) *speedSeries {
 	compacted := false
 	for _, t := range requests {
 		compacted = compacted || compacts(t)
-		if t.Number == 0 || !replied(t) {
+		if t.IsCompaction() || !replied(t) {
 			continue
 		}
 		t.Compacted = compacted

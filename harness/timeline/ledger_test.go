@@ -417,17 +417,19 @@ func TestCostBySplitsTheCost(t *testing.T) {
 		split timeline.CostSplit
 		saved float64
 	}{
-		{"base rates", firstUsage, timeline.CostSplit{Output: 50 * 15e-6, Input: (200*3 + 800*3.75) * 1e-6}, 1000*3e-6 - (200*3+800*3.75)*1e-6},
+		{"base rates", firstUsage, timeline.CostSplit{Output: 50 * 15e-6, Fresh: 200 * 3e-6, Written: 800 * 3.75e-6}, 1000*3e-6 - (200*3+800*3.75)*1e-6},
 		{"above a tier", models.Usage{InputTokens: 10000, CacheReadTokens: 8000, OutputTokens: 100},
-			timeline.CostSplit{Output: 100 * 30e-6, Input: 2000 * 6e-6, Cached: 8000 * 0.6e-6}, 10000*6e-6 - 2000*6e-6 - 8000*0.6e-6},
+			timeline.CostSplit{Output: 100 * 30e-6, Fresh: 2000 * 6e-6, Read: 8000 * 0.6e-6}, 10000*6e-6 - 2000*6e-6 - 8000*0.6e-6},
 		{"nothing", models.Usage{}, timeline.CostSplit{}, 0},
 	} {
 		got := timeline.CostBy(c.usage, rates)
-		if math.Abs(got.Output-c.split.Output) > 1e-12 || math.Abs(got.Input-c.split.Input) > 1e-12 || math.Abs(got.Cached-c.split.Cached) > 1e-12 {
-			t.Errorf("%s: split = %+v, want %+v", c.name, got, c.split)
+		for _, part := range [][2]float64{{got.Read, c.split.Read}, {got.Written, c.split.Written}, {got.Fresh, c.split.Fresh}, {got.Output, c.split.Output}} {
+			if math.Abs(part[0]-part[1]) > 1e-12 {
+				t.Errorf("%s: split = %+v, want %+v", c.name, got, c.split)
+			}
 		}
-		if math.Abs(timeline.Cost(c.usage, rates)-got.Total()) > 1e-15 {
-			t.Errorf("%s: cost = %v, want the split's total %v", c.name, timeline.Cost(c.usage, rates), got.Total())
+		if total := got.Read + got.Written + got.Fresh + got.Output; math.Abs(timeline.Cost(c.usage, rates)-total) > 1e-15 {
+			t.Errorf("%s: cost = %v, want the split's total %v", c.name, timeline.Cost(c.usage, rates), total)
 		}
 		if saved := timeline.Saved(c.usage, rates); math.Abs(saved-c.saved) > 1e-12 {
 			t.Errorf("%s: saved = %v, want %v", c.name, saved, c.saved)

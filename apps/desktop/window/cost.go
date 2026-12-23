@@ -79,8 +79,8 @@ func (u *usage) costOf(requests []timeline.TurnUsage) (costSummary, bool) {
 			continue
 		}
 		kinds[costOutput] += split.Output
-		kinds[costInput] += split.Input
-		kinds[costCached] += split.Cached
+		kinds[costInput] += split.Fresh + split.Written
+		kinds[costCached] += split.Read
 		spread(&sources, t, split)
 	}
 	out := costSummary{Total: total}
@@ -100,11 +100,11 @@ func (u *usage) costOf(requests []timeline.TurnUsage) (costSummary, bool) {
 // estimated tokens of its parts, and the rest of it, with the output, is the
 // conversation's.
 func spread(sources *[costSources]float64, t timeline.TurnUsage, split timeline.CostSplit) {
-	if t.Number == 0 {
-		sources[costFromCompaction] += split.Total()
+	if t.IsCompaction() {
+		sources[costFromCompaction] += split.Read + split.Written + split.Fresh + split.Output
 		return
 	}
-	input := split.Input + split.Cached
+	input := split.Read + split.Written + split.Fresh
 	rest := input
 	if r := t.Request; r != nil && r.Total > 0 {
 		for _, result := range r.Results {

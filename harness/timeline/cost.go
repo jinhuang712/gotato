@@ -60,18 +60,24 @@ func CacheRate(u models.Usage) float64 {
 	return float64(u.CacheReadTokens) / float64(u.InputTokens)
 }
 
-// CostSplit is what a usage costs by kind of token, in US dollars.
-type CostSplit struct {
-	// Output is the output tokens.
-	Output float64
-	// Input is the input sent fresh and the input written to the cache.
-	Input float64
-	// Cached is the input read from the cache.
-	Cached float64
+// InputSplit is the input tokens of a usage by what the prompt cache did with
+// them. The provider counts the first two inside its input tokens.
+type InputSplit struct {
+	// Read is the tokens read from the cache, Written those written to it, and
+	// Fresh all the others.
+	Read, Written, Fresh uint64
 }
 
-// Total is the whole cost.
-func (c CostSplit) Total() float64 { return c.Output + c.Input + c.Cached }
+// SplitInput splits the input of u.
+func SplitInput(u models.Usage) InputSplit {
+	split := InputSplit{Read: u.CacheReadTokens, Written: u.CacheWriteTokens}
+	split.Fresh = u.InputTokens - min(u.InputTokens, split.Read+split.Written)
+	return split
+}
+
+// CostSplit is what a usage costs by kind of token, in US dollars: its input, as
+// InputSplit has it, and its output.
+type CostSplit struct{ Read, Written, Fresh, Output float64 }
 
 // CatalogRates is r as the type of the catalog, which knows how a request is
 // priced. The contract carries its own type, since it imports nothing of this
@@ -90,11 +96,12 @@ func Cost(u models.Usage, rates contract.Rates) float64 { return CatalogRates(ra
 // CostBy splits what u costs at rates (Cost) by kind of token.
 func CostBy(u models.Usage, rates contract.Rates) CostSplit {
 	atSize := catalog.Rates{Prices: CatalogRates(rates).At(u.InputTokens)}
-	read, written := u.CacheReadTokens, u.CacheWriteTokens
+	input := SplitInput(u)
 	return CostSplit{
-		Output: atSize.Cost(models.Usage{OutputTokens: u.OutputTokens}),
-		Input:  atSize.Cost(models.Usage{InputTokens: max(u.InputTokens, read+written) - read, CacheWriteTokens: written}),
-		Cached: atSize.Cost(models.Usage{InputTokens: read, CacheReadTokens: read}),
+		Read:    atSize.Cost(models.Usage{CacheReadTokens: input.Read}),
+		Written: atSize.Cost(models.Usage{CacheWriteTokens: input.Written}),
+		Fresh:   atSize.Cost(models.Usage{InputTokens: input.Fresh}),
+		Output:  atSize.Cost(models.Usage{OutputTokens: u.OutputTokens}),
 	}
 }
 

@@ -64,7 +64,7 @@ func measuredSpeed(requests []timeline.TurnUsage) (speedSummary, []timeline.Turn
 	var first time.Duration
 	var heard int
 	for _, t := range requests {
-		if t.Number <= 0 {
+		if t.IsCompaction() {
 			continue
 		}
 		sum.TotalOutput += t.Usage.OutputTokens
@@ -111,7 +111,7 @@ func withReplyOutput(requests []timeline.TurnUsage, reply replyOutput) []timelin
 	}
 	i := len(requests) - 1
 	last := requests[i]
-	if last.Number <= 0 || last.Run != reply.run || last.Turn != reply.turn || last.Usage.OutputTokens != 0 {
+	if last.IsCompaction() || last.Run != reply.run || last.Turn != reply.turn || last.Usage.OutputTokens != 0 {
 		return requests
 	}
 	last.Usage.OutputTokens = reply.tokens

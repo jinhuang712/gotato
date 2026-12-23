@@ -22,9 +22,6 @@ const (
 // tokenNames name the kinds of token as the person reads them.
 var tokenNames = [tokenKinds]string{"Cache hit", "Not cached", "Cache write", "Output"}
 
-// perMillion is the count of tokens that rates are priced per.
-const perMillion = 1e6
-
 // costRequest is one request that used tokens: a reply's or a compaction's.
 type costRequest struct {
 	turn timeline.TurnUsage
@@ -74,7 +71,7 @@ func (u *usage) costSeriesOf(ledger []timeline.TurnUsage) *costSeries {
 		if t.Usage != (models.Usage{}) {
 			series.requests = append(series.requests, costRequest{turn: t, after: after, tokens: tokensOf(t.Usage)})
 		}
-		if t.Number != 0 {
+		if !t.IsCompaction() {
 			after = t.StartedAt
 		}
 	}
@@ -85,8 +82,8 @@ func (u *usage) costSeriesOf(ledger []timeline.TurnUsage) *costSeries {
 
 // tokensOf splits what a request used by kind of token.
 func tokensOf(u models.Usage) [tokenKinds]uint64 {
-	input := cacheKinds(u)
-	return [tokenKinds]uint64{input[kindRead].Tokens, input[kindFresh].Tokens, input[kindWrite].Tokens, u.OutputTokens}
+	input := timeline.SplitInput(u)
+	return [tokenKinds]uint64{tokenHit: input.Read, tokenFresh: input.Fresh, tokenWrite: input.Written, tokenOutput: u.OutputTokens}
 }
 
 // priceRequests prices the requests whose model has rates, and names the models
@@ -103,10 +100,8 @@ func (u *usage) priceRequests(series *costSeries) {
 			continue
 		}
 		r.cost, r.priced = timeline.Cost(r.turn.Usage, rates), true
-		prices := timeline.CatalogRates(rates).At(r.turn.Usage.InputTokens)
-		for kind, rate := range [tokenKinds]float64{prices.CacheRead, prices.Input, prices.CacheWrite, prices.Output} {
-			r.costs[kind] = float64(r.tokens[kind]) * rate / perMillion
-		}
+		split := timeline.CostBy(r.turn.Usage, rates)
+		r.costs = [tokenKinds]float64{tokenHit: split.Read, tokenFresh: split.Fresh, tokenWrite: split.Written, tokenOutput: split.Output}
 	}
 }
 
