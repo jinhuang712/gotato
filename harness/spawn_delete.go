@@ -84,17 +84,16 @@ func (h *Harness) deleteHelpers(ctx context.Context, helpers []string) {
 // abortAgain is how long endWork waits before it aborts once more.
 const abortAgain = 50 * time.Millisecond
 
-// endWork aborts the Run of the Session in flight here, and returns once that
-// ended or ctx did.
+// endWork aborts what is in flight of the Session here, and returns once it let
+// go or ctx ended. A Run that follows the one it aborted is aborted too.
 func (h *Harness) endWork(ctx context.Context, id string) {
 	for {
-		err := h.runner.AbortSession(ctx, id)
-		changed := h.ledger.goesUntil(id)
+		changed := h.ledger.untilChange(id)
 		if changed == nil {
 			return
 		}
 		var again <-chan time.Time
-		if err != nil {
+		if err := h.runner.AbortSession(ctx, id); err != nil {
 			// [LIVENESS] the Runner does not know a Run that is only reserved here, so the abort misses one that is starting, which would do all of its work.
 			again = time.After(abortAgain)
 		}

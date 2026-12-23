@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // A helper that is only starting as its parent is deleted is stopped once it
@@ -55,5 +57,41 @@ func TestADeleteStopsAHelperThatIsStarting(t *testing.T) {
 	}
 	if d.h.isAdmitted(helper) {
 		t.Error("the helper still runs")
+	}
+}
+
+// A helper between two Runs is still at work: the delete of its parent waits
+// until the Run that follows was ended and the helper let go.
+func TestADeleteWaitsForAHelperBetweenTwoRuns(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(), nil)
+	parent := r.create(t.TempDir()).ID
+	helper, err := r.h.runner.CreateSession(t.Context(), host.CreateSessionRequest{Metadata: map[string]string{
+		contract.SessionParent: parent, contract.SessionSpawnMode: contract.SpawnModeNotify,
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.h.reserve(helper.ID); err != nil {
+		t.Fatal(err)
+	}
+	letGo := sync.OnceFunc(func() { r.h.unreserve(helper.ID) })
+	defer letGo()
+	r.h.runStarted(helper.ID, "r1")
+	r.h.runEnded(helper.ID, "r1")
+
+	deleted := r.serveDelete(t.Context(), parent)
+	select {
+	case status := <-deleted:
+		t.Fatalf("the delete answered %d while the helper was between two Runs", status)
+	case <-time.After(2 * abortAgain):
+	}
+	r.h.runStarted(helper.ID, "r2")
+	letGo()
+	if status := <-deleted; status != http.StatusOK {
+		t.Fatalf("delete = %d", status)
+	}
+	if _, err := r.h.runner.Record(t.Context(), helper.ID); !isNotFound(err) {
+		t.Errorf("the helper is still stored: %v", err)
 	}
 }

@@ -130,15 +130,11 @@ func (l *runLedger) lastEndedOf(id string) models.RunID {
 	return l.lastEnded[id]
 }
 
-// goesUntil returns a channel closed when the Run of the Session that goes ends
-// or changes state, and nil when none goes.
-func (l *runLedger) goesUntil(id string) <-chan struct{} {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if entry := l.inFlight[id]; entry != nil && entry.goes {
-		return entry.changed
-	}
-	return nil
+// untilChange returns a channel closed when what is in flight of the Session
+// changes state or goes, and nil when that is nothing.
+func (l *runLedger) untilChange(id string) (changed <-chan struct{}) {
+	l.withRun(id, func(run *inFlight) { changed = run.changed })
+	return changed
 }
 
 // admittedIDs lists the Sessions with a Run in flight, in no order.

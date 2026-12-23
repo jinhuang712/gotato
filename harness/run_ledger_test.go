@@ -65,7 +65,7 @@ func TestRunLedgerWakesWhoWaitsForARun(t *testing.T) {
 			t.Fatalf("after %s: woken = %t, busy = %t, want woken and %t", step.what, isDone(wait), busy, step.busy)
 		}
 	}
-	if l.endAdmission("s") || l.count() != 0 || l.goesUntil("s") != nil {
+	if l.endAdmission("s") || l.count() != 0 || l.untilChange("s") != nil {
 		t.Error("the ended admission left something behind")
 	}
 }
