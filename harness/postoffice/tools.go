@@ -23,6 +23,7 @@ const (
 	externalToolsText = "These tools come from MCP servers. Run one with call, by its name and with the arguments its definition asks for."
 	changedToolsText  = "The tools you run with call changed during this conversation. These are new or have a new definition:"
 	goneToolsText     = "Tools you can run with call no longer: "
+	nameSeparator     = ", "
 )
 
 // Offer is one thing a model reaches with call, as a notice tells of it: a tool
@@ -81,7 +82,7 @@ func ToolsOffered(sessionID string, scope OfferScope, told map[string]string, no
 		lines = append(lines, fresh...)
 	}
 	if len(gone) > 0 {
-		lines = append(lines, goneToolsText+strings.Join(slices.Sorted(maps.Keys(gone)), ", "))
+		lines = append(lines, goneToolsText+strings.Join(slices.Sorted(maps.Keys(gone)), nameSeparator))
 	}
 	return Letter{SessionID: sessionID, Kind: NoticeToolsOffered, Text: strings.Join(lines, "\n")}, true
 }
@@ -147,9 +148,10 @@ func readOffers(told map[string]string, text string) {
 // readOffer applies one line of a notice to told.
 func readOffer(told map[string]string, line string) {
 	if names, gone := strings.CutPrefix(line, goneToolsText); gone {
-		for name := range strings.SplitSeq(names, ", ") {
-			delete(told, name)
-		}
+		// A name may hold the comma that stands between two, so the line is searched for names, not cut.
+		maps.DeleteFunc(told, func(name, _ string) bool {
+			return strings.Contains(nameSeparator+names+nameSeparator, nameSeparator+name+nameSeparator)
+		})
 		return
 	}
 	if name := offerOf(line); name != "" {

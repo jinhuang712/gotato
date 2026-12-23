@@ -63,6 +63,26 @@ func TestToolsOfferedAppendsOnlyWhatDiffers(t *testing.T) {
 	}
 }
 
+// A server may put a comma in a name. The conversation then tells of the tool
+// that went once, not at every Turn.
+func TestAToolWhoseNameHoldsACommaGoesOnce(t *testing.T) {
+	t.Parallel()
+	odd := Offer{Name: "crm.find, all", Line: `{"name":"crm.find, all"}`}
+	find := Offer{Name: "crm.find", Line: `{"name":"crm.find"}`}
+	last := Offer{Name: "crm.last", Line: `{"name":"crm.last"}`}
+	var history []models.Message
+	for _, now := range [][]Offer{{odd, find, last}, {last}} {
+		letter, sent := ToolsOffered("s", ExternalOffers, ToldOffers(history), now)
+		if !sent {
+			t.Fatalf("no letter tells of %v", now)
+		}
+		history = append(history, noticeOf(letter))
+	}
+	if letter, sent := ToolsOffered("s", ExternalOffers, ToldOffers(history), []Offer{last}); sent {
+		t.Errorf("the model is told again: %s", letter.Text)
+	}
+}
+
 // The size of an offer counts every line that told of it, those of one that
 // went too, and the notices that wait.
 func TestOfferSizes(t *testing.T) {
