@@ -101,7 +101,7 @@ func (h *handing) tile(f handed, several func() bool) {
 			}
 		}).Children(func() {
 		h.opens(f).Style(s.Width(tileSize), s.Height(tileSize), s.Radius(radiusControl)).Children(func() {
-			picture := h.a.thumb(f)
+			picture := h.a.thumbs.of(f)
 			ui.Show(func() bool { return picture.Get() != nil }, func() {
 				h.picture(picture, radiusControl)
 				ui.Show(several, func() { h.badge(f) })
@@ -121,7 +121,7 @@ func (h *handing) tile(f handed, several func() bool) {
 // pictures are there before a name could be read.
 func (h *handing) namedTile(f handed, several func() bool) {
 	named := ui.NewAnimated(1, ui.Animation{Duration: fadeTime, Delay: nameWait, NonMotion: true})
-	if h.a.pictured(f) {
+	if h.a.thumbs.pictured(f) {
 		named.Jump(0)
 		named.Set(1)
 	}
@@ -173,7 +173,7 @@ func (h *handing) opens(f handed) ui.Element {
 func (h *handing) openFile(f handed) {
 	open := h.a.cfg.Reveal
 	// [SECURITY] opening a script or an app would run it, so only what the system shows is opened.
-	if h.a.pictured(f) {
+	if h.a.thumbs.pictured(f) {
 		open = h.a.cfg.OpenPath
 	}
 	if open != nil && f.Path != "" {

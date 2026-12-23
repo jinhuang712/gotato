@@ -38,7 +38,7 @@ func (a *App) toolFileItem(m *letterMenu, cv *conversation, t *timeline.ToolCall
 		return
 	}
 	open := func() { a.openToolFile(cv, t) }
-	pictured := a.pictured(handed{Path: path})
+	pictured := a.thumbs.pictured(handed{Path: path})
 	switch {
 	case pictured && a.cfg.OpenPath != nil:
 		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(open)

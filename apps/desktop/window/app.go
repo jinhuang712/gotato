@@ -247,7 +247,7 @@ func (a *App) initViews() {
 	a.handing = newHanding(a)
 	a.picker = newModelPicker(a)
 	a.compose = newComposerView(a)
-	a.thumbs = newThumbs()
+	a.thumbs = newThumbs(a)
 	a.lift = newLifting(a)
 	a.usage = newUsage(a)
 	a.cards = newCardsView(a)

@@ -43,41 +43,45 @@ var errNoPicture = errors.New("window: no picture of this file")
 // thumbs are the pictures of files, made off the UI thread and kept for as
 // long as there is room.
 type thumbs struct {
+	// a is the App whose settings and context the pictures are made with.
+	a *App
+
 	made  map[string]*ui.Signal[ui.ImageSource]
 	order []string
 	slots chan struct{}
 }
 
-func newThumbs() thumbs {
-	return thumbs{made: map[string]*ui.Signal[ui.ImageSource]{}, slots: make(chan struct{}, thumbsAtOnce)}
+func newThumbs(a *App) thumbs {
+	return thumbs{a: a, made: map[string]*ui.Signal[ui.ImageSource]{}, slots: make(chan struct{}, thumbsAtOnce)}
 }
 
 // pictured reports whether a picture can be made of a file.
-func (a *App) pictured(f handed) bool {
+func (t *thumbs) pictured(f handed) bool {
 	ending := strings.ToLower(filepath.Ext(f.Path))
-	return f.Path == "" || slices.Contains(imageEndings, ending) || (a.cfg.Preview != nil && slices.Contains(previewEndings, ending))
+	return f.Path == "" || slices.Contains(imageEndings, ending) || (t.a.cfg.Preview != nil && slices.Contains(previewEndings, ending))
 }
 
-// thumb returns the picture of a file, which is nil until it is made, and
+// of returns the picture of a file, which is nil until it is made, and
 // stays nil when it cannot be.
-func (a *App) thumb(f handed) *ui.Signal[ui.ImageSource] {
-	if held, ok := a.thumbs.made[f.key]; ok {
+func (t *thumbs) of(f handed) *ui.Signal[ui.ImageSource] {
+	a := t.a
+	if held, ok := t.made[f.key]; ok {
 		return held
 	}
 	picture := ui.NewSignalFunc(ui.ImageSource(nil), nil)
-	if !a.pictured(f) {
+	if !t.pictured(f) {
 		return picture
 	}
-	if len(a.thumbs.order) >= thumbsKept {
+	if len(t.order) >= thumbsKept {
 		// [LIVENESS] a window open for weeks holds a bounded number of pictures.
-		delete(a.thumbs.made, a.thumbs.order[0])
-		a.thumbs.order = a.thumbs.order[1:]
+		delete(t.made, t.order[0])
+		t.order = t.order[1:]
 	}
-	a.thumbs.made[f.key], a.thumbs.order = picture, append(a.thumbs.order, f.key)
+	t.made[f.key], t.order = picture, append(t.order, f.key)
 	go func() {
-		a.thumbs.slots <- struct{}{}
+		t.slots <- struct{}{}
 		img, err := makeThumb(a.ctx, f, a.cfg.Preview)
-		<-a.thumbs.slots
+		<-t.slots
 		if err != nil {
 			return
 		}

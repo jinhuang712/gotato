@@ -41,7 +41,7 @@ func (h *handing) sentFile(f handed) {
 		height = shotAlone
 	}
 	switch {
-	case !h.a.pictured(f):
+	case !h.a.thumbs.pictured(f):
 		h.fileLine(f)
 	case strings.HasPrefix(f.Label, contract.AttachedImage):
 		h.shot(f, height*shapeOf(f.Note), height, h.badge)
@@ -53,7 +53,7 @@ func (h *handing) sentFile(f handed) {
 // shot builds the picture of a sent file, with what over lays on it. Its size
 // is known from the message, so nothing moves as the picture arrives.
 func (h *handing) shot(f handed, width, height float32, over func(handed)) {
-	picture := h.a.thumb(f)
+	picture := h.a.thumbs.of(f)
 	h.opens(f).Key("shot-"+f.Label).Style(s.Width(min(width, bubbleWidth)), s.Height(height), s.Radius(radiusShot), s.Background(h.a.look.fill)).Children(func() {
 		ui.Show(func() bool { return picture.Get() != nil }, func() { h.picture(picture, radiusShot) })
 		over(f)
