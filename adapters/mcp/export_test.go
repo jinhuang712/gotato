@@ -9,5 +9,5 @@ var (
 	FirstText     = firstText
 )
 
-// ListGen is the count of changes that make a kept tool list stale.
-func (s *ToolSet) ListGen() uint64 { return s.cache.gen.Load() }
+// ListGen is the count of changes that the server told the last connection of.
+func (s *ToolSet) ListGen() uint64 { return s.conn.last().changed.Load() }

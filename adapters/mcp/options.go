@@ -13,10 +13,8 @@ type ToolSetOption func(*config)
 type config struct {
 	description string
 	effects     map[string]models.ToolEffect
-	// defaultEffect is the Effect of a tool with no annotations, when
-	// hasDefaultEffect.
+	// defaultEffect is the Effect of a tool with no annotations.
 	defaultEffect    models.ToolEffect
-	hasDefaultEffect bool
 	filter           func(*sdk.Tool) bool
 	rename           func(string) string
 	sequentialWrites bool
@@ -57,7 +55,7 @@ func WithToolEffect(tool string, effect models.ToolEffect) ToolSetOption {
 // no annotations hides every tool under WithMaxEffect unless this sets one;
 // set it only for a server whose tools you know.
 func WithDefaultEffect(effect models.ToolEffect) ToolSetOption {
-	return func(c *config) { c.defaultEffect, c.hasDefaultEffect = effect, true }
+	return func(c *config) { c.defaultEffect = effect }
 }
 
 // WithToolFilter keeps out the tools for which keep returns false; Skipped
@@ -88,9 +86,9 @@ func WithSequentialWrites() ToolSetOption {
 
 // WithListCache keeps a tool list for ttl, so a Run that resolves the ToolSet
 // does not ask the server for it again unless the server sent list_changed or
-// the ToolSet connected again since the list was read.
-// The default 0 asks the server at every resolution (one request per Run),
-// which sees a change even when the server cannot notify.
+// the ToolSet connected again since the list was read. The default 0 asks the
+// server at every resolution (one request per Run), which sees a change even
+// when the server cannot notify.
 func WithListCache(ttl time.Duration) ToolSetOption {
 	return func(c *config) { c.cacheTTL = ttl }
 }

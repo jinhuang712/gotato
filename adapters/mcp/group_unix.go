@@ -30,12 +30,20 @@ func ownGroup(cmd *exec.Cmd) bool {
 // SIGKILL after groupGrace. The number of a group is not given again while a
 // process is in it.
 func endGroup(pid int) {
-	err := syscall.Kill(-pid, syscall.SIGTERM)
-	for end := time.Now().Add(groupGrace); time.Now().Before(end); err = syscall.Kill(-pid, 0) {
-		if errors.Is(err, syscall.ESRCH) {
+	if !signalGroup(pid, syscall.SIGTERM) {
+		return
+	}
+	for deadline := time.Now().Add(groupGrace); time.Now().Before(deadline); {
+		time.Sleep(groupPoll)
+		if !signalGroup(pid, 0) {
 			return
 		}
-		time.Sleep(groupPoll)
 	}
-	_ = syscall.Kill(-pid, syscall.SIGKILL)
+	signalGroup(pid, syscall.SIGKILL)
+}
+
+// signalGroup sends signal to the process group that pid led, and reports
+// whether a process is left in it. The signal 0 only asks.
+func signalGroup(pid int, signal syscall.Signal) bool {
+	return !errors.Is(syscall.Kill(-pid, signal), syscall.ESRCH)
 }

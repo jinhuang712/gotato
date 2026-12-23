@@ -49,7 +49,7 @@ func TestEffectComesFromAnnotations(t *testing.T) {
 			}
 		})
 	}
-	if gmcp.EffectOf(nil) != models.ToolEffectDestructive {
+	if specs(t, newSet(t, inMemory(t, newServer())))["bare"].Effect != models.ToolEffectDestructive {
 		t.Error("a tool with no annotations must be destructive")
 	}
 	if gmcp.EffectOf(&sdk.ToolAnnotations{}) != models.ToolEffectDestructive {
