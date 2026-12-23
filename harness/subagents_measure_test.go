@@ -151,7 +151,8 @@ func measureSpawnLatency(t *testing.T, ctxMode string, sampleCount int) (p50, p9
 
 func measureParallelSpeedup(t *testing.T, count int, delay time.Duration) (speedup, wallMS float64) {
 	t.Helper()
-	var inFlight, peak atomic.Int32
+	var inFlight atomic.Int32
+	together := make(chan struct{})
 	r, _ := newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
 		user := lastUserText(req)
 		atResult := lastIsToolResult(req)
@@ -169,14 +170,15 @@ func measureParallelSpeedup(t *testing.T, count int, delay time.Duration) (speed
 		case strings.Contains(user, "fanout-8"):
 			return testkit.Text("fanout-done"), nil
 		default:
-			cur := inFlight.Add(1)
-			defer inFlight.Add(-1)
-			recordPeak(&peak, cur)
+			if int(inFlight.Add(1)) == count {
+				close(together)
+			}
 			select {
-			case <-time.After(delay):
+			case <-together:
 			case <-ctx.Done():
 				return nil, ctx.Err()
 			}
+			time.Sleep(delay)
 			return testkit.Text("ok"), nil
 		}
 	}, nil)
@@ -186,11 +188,8 @@ func measureParallelSpeedup(t *testing.T, count int, delay time.Duration) (speed
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "fanout-8"}); status != http.StatusAccepted {
 		t.Fatalf("fanout prompt = %d %s", status, code)
 	}
-	eventually(t, "fanout completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	eventually(t, "a Run whose helpers all go at once", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	wallMS = float64(time.Since(start)) / float64(time.Millisecond)
-	if int(peak.Load()) < count {
-		t.Fatalf("parallel concurrency peak = %d, want %d", peak.Load(), count)
-	}
 	seqMS := float64(count) * float64(delay.Milliseconds())
 	return seqMS / wallMS, wallMS
 }
@@ -503,15 +502,6 @@ func snapshotRuntime() (heapAlloc uint64, goroutines int) {
 	var m runtime.MemStats
 	runtime.ReadMemStats(&m)
 	return m.HeapAlloc, runtime.NumGoroutine()
-}
-
-func recordPeak(peak *atomic.Int32, cur int32) {
-	for {
-		p := peak.Load()
-		if cur <= p || peak.CompareAndSwap(p, cur) {
-			return
-		}
-	}
 }
 
 func percentile(samples []float64, p int) float64 {

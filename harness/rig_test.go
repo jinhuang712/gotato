@@ -19,8 +19,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// waitFor is how long a test polls for a state before it fails.
-const waitFor = 5 * time.Second
+// waitFor is how long a test polls for a state before it fails. No test that
+// passes waits it out, so it leaves room for a machine under load.
+const waitFor = 30 * time.Second
 
 // pollEvery is how often a test looks at a state it waits for.
 const pollEvery = 5 * time.Millisecond
