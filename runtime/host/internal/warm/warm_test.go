@@ -73,6 +73,16 @@ func TestPutReplacesAndStopsTheOlderCopy(t *testing.T) {
 	}
 }
 
+// An idle timer that fired as its copy was replaced begins no compaction on it.
+func TestAReplacedCopyBeginsNoIdleCompaction(t *testing.T) {
+	cache := New[any](clock.System())
+	old := cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour})
+	cache.Put("a", "agent", nil, Plan[any]{TTL: time.Hour})
+	if _, _, ok := old.BeginIdle(); ok {
+		t.Fatal("an idle compaction began on a copy that was replaced")
+	}
+}
+
 func TestIdleTimerIsArmedBeforeTheTTLOnly(t *testing.T) {
 	c := clocktest.New(time.Unix(0, 0))
 	cache := New[any](c)
