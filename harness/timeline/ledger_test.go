@@ -242,18 +242,14 @@ func TestRequestsHoldFailedCompactions(t *testing.T) {
 	if got := s.Requests()[3].ModelID(); got != "q/model-b" {
 		t.Errorf("model before the Run answers = %q, want q/model-b", got)
 	}
-	if !s.Apply(core.CompactionFailed{Header: q.stored(), Cause: models.CodeCanceled}) {
-		t.Error("a failure with no usage should still report a state change")
-	}
+	unpaid := core.CompactionFailed{Header: q.stored(), Cause: models.CodeCanceled}
 	ended := core.CompactionEnded{Header: q.stored(), Running: q.run, Compaction: &core.Compaction{RecapUsage: &recapUsage}}
 	applyAll(s, []core.Event{
-		ended,
+		unpaid, ended,
 		core.ReplyEnded{Header: q.stored(), Model: "model-b", Message: replyMsg("b1", "Done", "")},
 		core.TurnEnded{Header: q.stored(), Usage: firstUsage},
+		failed, // A replay adds no usage again.
 	})
-	if s.Apply(failed) {
-		t.Error("replaying a stored failure should not add its usage again")
-	}
 	requests, turns := s.Requests(), s.Turns()
 	want := []timeline.TurnUsage{
 		{Asked: "p/model-a", Usage: recapUsage, StartedAt: idle.Time, Failed: true, Cause: models.CodeCanceled},

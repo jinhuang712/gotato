@@ -8,35 +8,35 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-func (s *State) reasoningDelta(e core.ReasoningDelta) bool {
+func (s *State) reasoningDelta(e core.ReasoningDelta) {
 	r := s.replies.of(e.MessageID)
 	if r.done {
-		return false
+		return
 	}
 	if e.Phase == models.TextPhaseCommentary {
-		return s.say(r, e.Text, e.Phase, e.Time)
+		s.say(r, e.Text, e.Phase, e.Time)
+		return
 	}
 	item := s.thinkingItem(r, e.Time)
 	item.Text += e.Text
 	item.Streaming = true
 	s.replies.stream(r)
-	return true
 }
 
-func (s *State) textDelta(e core.TextDelta) bool {
+func (s *State) textDelta(e core.TextDelta) {
 	r := s.replies.of(e.MessageID)
-	if r.done {
-		return false
+	switch {
+	case r.done:
+	case e.Text == "":
+		r.labelLast(e.Phase)
+	default:
+		s.say(r, e.Text, e.Phase, e.Time)
 	}
-	if e.Text == "" {
-		return r.labelLast(e.Phase)
-	}
-	return s.say(r, e.Text, e.Phase, e.Time)
 }
 
 // say adds a delta of what the reply says to the person: to its last piece,
 // or to a new one when the provider gives it another phase.
-func (s *State) say(r *reply, text string, given models.TextPhase, at time.Time) bool {
+func (s *State) say(r *reply, text string, given models.TextPhase, at time.Time) {
 	r.endThinking(at)
 	if n := len(r.pieces); n == 0 || r.pieces[n-1].given != given {
 		s.addPiece(r, given, at)
@@ -45,22 +45,20 @@ func (s *State) say(r *reply, text string, given models.TextPhase, at time.Time)
 	item.Text += text
 	item.Streaming = true
 	s.replies.stream(r)
-	return true
 }
 
 // replyPartKept takes the text the kept parts add up to when it is longer than
 // what the Items hold, which restores a reply after a reattach.
-func (s *State) replyPartKept(e core.ReplyPartKept) bool {
+func (s *State) replyPartKept(e core.ReplyPartKept) {
 	r := s.replies.of(e.MessageID)
 	if r.done {
-		return false
+		return
 	}
 	r.keep(e)
 	s.replies.stream(r)
-	changed := false
 	if r.keptReasoning != "" && (r.thinking == nil || len(r.keptReasoning) > len(r.thinking.Text)) {
 		item := s.thinkingItem(r, e.Time)
-		item.Text, item.Streaming, changed = r.keptReasoning, true, true
+		item.Text, item.Streaming = r.keptReasoning, true
 	}
 	for i, k := range r.kept {
 		if i == len(r.pieces) {
@@ -69,10 +67,9 @@ func (s *State) replyPartKept(e core.ReplyPartKept) bool {
 		p := r.pieces[i]
 		if p.given == k.given && len(k.text) > len(p.item.Text) {
 			r.endThinking(e.Time)
-			p.item.Text, p.item.Streaming, changed = k.text, i == len(r.kept)-1, true
+			p.item.Text, p.item.Streaming = k.text, i == len(r.kept)-1
 		}
 	}
-	return changed
 }
 
 // finishReply sets a reply's final text and reasoning from its Message, and

@@ -62,13 +62,12 @@ func (m *mailbox) texts() map[models.MessageID]string {
 	return texts
 }
 
-func (m *mailbox) queued(e core.MessageQueued) bool {
+func (m *mailbox) queued(e core.MessageQueued) {
 	if indexOf(m.queue, e.MessageID) >= 0 {
-		return false
+		return
 	}
 	text, files := contract.SplitAttachments(m.takeNote(e.MessageID))
 	m.queue = append(m.queue, Queued{ID: e.MessageID, Source: e.Source, Text: text, Files: files, At: e.Time})
-	return true
 }
 
 // committed takes out a message that is part of the conversation now.
@@ -82,7 +81,7 @@ func (m *mailbox) committed(id models.MessageID) {
 // drop moves a waiting message to the dropped ones. A dropped notice is not
 // the Client's message, so it is not listed, and neither is a message the
 // person took back.
-func (m *mailbox) drop(id models.MessageID, source core.MessageSource, why string, at time.Time) bool {
+func (m *mailbox) drop(id models.MessageID, source core.MessageSource, why string, at time.Time) {
 	q := Queued{ID: id, Source: source, At: at}
 	if i := indexOf(m.queue, id); i >= 0 {
 		q = m.queue[i]
@@ -90,14 +89,13 @@ func (m *mailbox) drop(id models.MessageID, source core.MessageSource, why strin
 	} else {
 		q.Text, q.Files = contract.SplitAttachments(m.takeNote(id))
 		if source == core.MessageSourceNotice {
-			return false
+			return
 		}
 	}
 	if why != string(core.DropWhyWithdrawn) {
 		q.Why = why
 		m.dropped = append(m.dropped, q)
 	}
-	return true
 }
 
 func (m *mailbox) takeNote(id models.MessageID) string {

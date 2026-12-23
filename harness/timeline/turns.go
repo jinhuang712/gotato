@@ -45,12 +45,11 @@ func (s *State) Compacted() bool { return s.turns.compacted }
 
 // apply folds the Events that make the usage ledger, where run is the Run as
 // it stood before e.
-func (l *turnLog) apply(e core.Event, run Run) bool {
+func (l *turnLog) apply(e core.Event, run Run) {
 	l.asked.follow(e)
 	switch e := e.(type) {
 	case core.RunStarted, core.SessionRewound:
 		l.nextOrigin = RequestOrigin{}
-		return false
 	case core.TurnStarted:
 		l.start(e, run.ID)
 	case core.ReplyStarted:
@@ -80,10 +79,7 @@ func (l *turnLog) apply(e core.Event, run Run) bool {
 	case core.RunEnded:
 		l.clock = turnClock{open: -1}
 		l.nextOrigin = RequestOrigin{}
-	default:
-		return false
 	}
-	return true
 }
 
 // start opens the row of a Turn. The inputs collected are its origin only when

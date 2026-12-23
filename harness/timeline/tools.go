@@ -54,7 +54,7 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 	s.tools.unended[c.ID] = true
 }
 
-func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
+func (s *State) toolResultCommitted(e core.ToolResultCommitted) {
 	s.turns.noteResult(e, s.run.ID, s.tools.items[e.CallID])
 	s.tools.settle(e.CallID)
 	if args, ok := s.tools.reports[e.CallID]; ok {
@@ -62,19 +62,17 @@ func (s *State) toolResultCommitted(e core.ToolResultCommitted) bool {
 		// [CONTRACT] a report shows only once update_session accepted it.
 		if e.Status == models.ToolResultStatusOK {
 			s.reported(updateOf(args), e.Time)
-			return true
 		}
-		return false
+		return
 	}
 	item := s.tools.items[e.CallID]
 	if item == nil {
-		return false
+		return
 	}
 	item.takeResult(e)
 	if e.Status == models.ToolResultStatusOK {
 		s.files.note(item.Tool)
 	}
-	return true
 }
 
 // takeResult puts the result of its call on a tool Item.
@@ -112,35 +110,24 @@ func (b *toolBook) runEnded(status core.RunStatus, cause models.ErrorCode) {
 	clear(b.unended)
 }
 
-func (b *toolBook) started(e core.ToolStarted) bool {
+func (b *toolBook) started(e core.ToolStarted) {
 	b.running[e.CallID] = true
-	item := b.items[e.CallID]
-	if item == nil {
-		return false
+	if item := b.items[e.CallID]; item != nil {
+		item.Tool.State, item.Tool.Started = ToolRunning, e.Time
 	}
-	item.Tool.State = ToolRunning
-	item.Tool.Started = e.Time
-	return true
 }
 
-func (b *toolBook) progress(e core.ToolProgress) bool {
-	item := b.items[e.CallID]
-	if item == nil {
-		return false
+func (b *toolBook) progress(e core.ToolProgress) {
+	if item := b.items[e.CallID]; item != nil {
+		item.Tool.Output = tail(item.Tool.Output+e.Text, MaxOutputBytes)
 	}
-	item.Tool.Output = tail(item.Tool.Output+e.Text, MaxOutputBytes)
-	return true
 }
 
-func (b *toolBook) ended(e core.ToolEnded) bool {
+func (b *toolBook) ended(e core.ToolEnded) {
 	b.settle(e.CallID)
-	item := b.items[e.CallID]
-	if item == nil {
-		return false
+	if item := b.items[e.CallID]; item != nil {
+		item.Tool.State, item.Tool.Elapsed = stateOf(e.Status), elapsedMS(e.ElapsedMS)
 	}
-	item.Tool.State = stateOf(e.Status)
-	item.Tool.Elapsed = elapsedMS(e.ElapsedMS)
-	return true
 }
 
 // settle notes that a call has ended or got its result.
@@ -149,13 +136,10 @@ func (b *toolBook) settle(id models.ToolCallID) {
 	delete(b.unended, id)
 }
 
-func (b *toolBook) spilled(e core.ToolResultSpilled) bool {
-	item := b.items[e.CallID]
-	if item == nil {
-		return false
+func (b *toolBook) spilled(e core.ToolResultSpilled) {
+	if item := b.items[e.CallID]; item != nil {
+		item.Tool.Spilled = true
 	}
-	item.Tool.Spilled = true
-	return true
 }
 
 func (b *toolBook) waitingSubagents() bool {

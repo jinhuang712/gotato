@@ -52,62 +52,57 @@ func New() *State {
 }
 
 // Apply folds one Event in. A stored Event whose Number is not above Head is
-// ignored, so a replay is harmless. It reports whether anything a view shows
-// changed.
-func (s *State) Apply(e core.Event) bool {
+// ignored, so a replay is harmless.
+func (s *State) Apply(e core.Event) {
 	h := e.Head()
 	if e.Class() == core.EventClassStored && h.Number != 0 {
 		// [CONTRACT] a stored Event replayed on reattach is folded in once.
 		if h.Number <= s.head {
-			return false
+			return
 		}
 		s.head = h.Number
 	}
-	before := s.run.Activity
-	turned := s.turns.apply(e, s.run)
-	changed := s.applyConversation(e) || s.applyRun(e) || s.applySession(e)
+	// Each kind of Event is of one of the three below; the ledger reads the Run as it stood before.
+	s.turns.apply(e, s.run)
+	s.applyConversation(e)
+	s.applyRun(e)
+	s.applySession(e)
 	s.run.Activity = s.activity()
-	return turned || changed || s.run.Activity != before
 }
 
 // applyConversation folds the Events of replies and tool calls.
-func (s *State) applyConversation(e core.Event) bool {
+func (s *State) applyConversation(e core.Event) {
 	switch e := e.(type) {
 	case core.ReplyStarted:
 		s.replies.start(e)
-		return false
 	case core.ReasoningDelta:
-		return s.reasoningDelta(e)
+		s.reasoningDelta(e)
 	case core.TextDelta:
-		return s.textDelta(e)
+		s.textDelta(e)
 	case core.ToolCallOpened:
-		return s.replies.callOpened(e)
+		s.replies.callOpened(e)
 	case core.ReplyPartKept:
-		return s.replyPartKept(e)
+		s.replyPartKept(e)
 	case core.ReplyEnded:
 		s.finishReply(e.Message, e.Model, false, e.Time)
-		return true
 	case core.ReplyCutOff:
 		s.finishReply(e.Message, "", true, e.Time)
-		return true
 	case core.ToolStarted:
 		s.run.ToolCalls++
-		return s.tools.started(e)
+		s.tools.started(e)
 	case core.ToolProgress:
-		return s.tools.progress(e)
+		s.tools.progress(e)
 	case core.ToolEnded:
-		return s.tools.ended(e)
+		s.tools.ended(e)
 	case core.ToolResultCommitted:
-		return s.toolResultCommitted(e)
+		s.toolResultCommitted(e)
 	case core.ToolResultSpilled:
-		return s.tools.spilled(e)
+		s.tools.spilled(e)
 	}
-	return false
 }
 
-// applyRun folds the Events of a Run and its Turns, each of which changes the
-// view.
-func (s *State) applyRun(e core.Event) bool {
+// applyRun folds the Events of a Run and its Turns.
+func (s *State) applyRun(e core.Event) {
 	switch e := e.(type) {
 	case core.RunStarted:
 		s.runStarted(e)
@@ -122,55 +117,40 @@ func (s *State) applyRun(e core.Event) bool {
 		s.turns.requestBuilt(e.Parts)
 		s.context.recordRequest(e)
 		s.contents.requestBuilt(e.Parts)
-	default:
-		return false
 	}
-	return true
 }
 
 // applySession folds the Events of messages, notices, compactions and rewinds.
-func (s *State) applySession(e core.Event) bool {
+func (s *State) applySession(e core.Event) {
 	switch e := e.(type) {
 	case core.MessageQueued:
-		return s.mail.queued(e)
+		s.mail.queued(e)
 	case core.MessageCommitted:
 		s.messageCommitted(e)
-		return true
 	case core.MessageDropped:
-		return s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
+		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.MessageRejected:
-		return s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
+		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.NoticeCommitted:
 		s.noticeCommitted(e)
-		return true
 	case core.SessionCreated:
 		s.context.Compactions += len(e.Compactions)
 		s.contents.startFrom(e.Segments, len(e.Messages))
-		return len(e.Compactions) > 0
 	case core.CompactionStarted:
 		s.replies.closeOpen(e.Time)
 		s.compaction.start(e.Time)
-		return true
-	case core.CompactionFailed:
+	case core.CompactionFailed, core.SessionClaimed:
+		// One who claims the Session finds the writer before gone, and with it a compaction it had not ended.
 		s.compaction.stop()
-		return true
-	case core.SessionClaimed:
-		// The writer before is gone, and with it a compaction it had not ended.
-		cutOff := s.compaction.running
-		s.compaction.stop()
-		return cutOff
 	case core.SegmentClosed:
 		s.compaction.closed = e.Segment
 		s.segmentClosed(e.Segment)
-		return s.contents.segmentClosed(e.Segment)
+		s.contents.segmentClosed(e.Segment)
 	case core.CompactionEnded:
 		s.compactionEnded(e)
-		return true
 	case core.SessionRewound:
 		s.sessionRewound(e)
-		return true
 	}
-	return false
 }
 
 // Head returns the Number of the last stored Event applied.

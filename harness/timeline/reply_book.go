@@ -43,10 +43,10 @@ func (b *replyBook) streaming() bool { return b.open != nil && b.open.streaming 
 
 // callOpened ends the thinking and the text before the call the model
 // begins to write, and says what that text was.
-func (b *replyBook) callOpened(e core.ToolCallOpened) bool {
+func (b *replyBook) callOpened(e core.ToolCallOpened) {
 	r := b.of(e.MessageID)
 	if r.done {
-		return false
+		return
 	}
 	r.called = true
 	b.stream(r)
@@ -55,7 +55,6 @@ func (b *replyBook) callOpened(e core.ToolCallOpened) bool {
 		p.item.Streaming = false
 		p.item.Phase = r.phaseOf(p.given)
 	}
-	return true
 }
 
 // closeOpen ends the reply in flight, if any: a reply ends at the next
@@ -109,14 +108,13 @@ type said struct {
 }
 
 // labelLast gives the last piece the phase its provider named only after its text.
-func (r *reply) labelLast(phase models.TextPhase) bool {
+func (r *reply) labelLast(phase models.TextPhase) {
 	n := len(r.pieces)
 	if phase == "" || n == 0 || r.pieces[n-1].given != "" {
-		return false
+		return
 	}
 	last := &r.pieces[n-1]
 	last.given, last.item.Phase, last.item.Labeled = phase, phase, true
-	return true
 }
 
 // endThinking ends the reply's thinking as something follows it, and fixes how

@@ -83,9 +83,9 @@ func (b *contentsBook) startFrom(segments []int, messages int) {
 	b.now = &Contents{Parts: b.now.Parts, Segments: b.segments(), Checkpoint: true, Retained: messages}
 }
 
-// segmentClosed keeps a Segment, and reports whether it is one in force: those
-// that a fork inherits come after the Event that puts them in force.
-func (b *contentsBook) segmentClosed(closed core.Segment) bool {
+// segmentClosed keeps a Segment, which may be in force already: those that a fork
+// inherits come after the Event that puts them in force.
+func (b *contentsBook) segmentClosed(closed core.Segment) {
 	bytes := 0
 	for _, message := range closed.Messages {
 		for _, part := range message.Parts {
@@ -97,13 +97,11 @@ func (b *contentsBook) segmentClosed(closed core.Segment) bool {
 		segment.Merged = append(segment.Merged, MergedSegment{MergedSegment: merged})
 	}
 	b.closed[closed.Number] = segment
-	if !slices.Contains(b.active, closed.Number) {
-		return false
+	if slices.Contains(b.active, closed.Number) {
+		now := *b.now
+		now.Segments = b.segments()
+		b.now = &now
 	}
-	now := *b.now
-	now.Segments = b.segments()
-	b.now = &now
-	return true
 }
 
 // segments are the Segments in force, each with the Recaps of those it merged.
