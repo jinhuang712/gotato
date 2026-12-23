@@ -32,10 +32,10 @@ const (
 	leadMargin = 2
 )
 
-// WarmPolicy says how long a Session stays in memory after its
-// Run, and whether it is compacted while it idles. The zero value is the
-// default: as long as the provider keeps its prompt cache, 60 minutes when that
-// is not known or too short to wait for, and an idle compaction shortly before.
+// WarmPolicy says how long a Session stays in memory after its Run, and whether
+// it is compacted while it idles. The zero value is the default: as long as the
+// provider keeps its prompt cache, 60 minutes when that is not known or too short
+// to wait for, and an idle compaction shortly before.
 //
 // A warm Session is a cache, never a lock: it holds no Claim while it idles,
 // so another Instance can take the Session over, and the copy is dropped. It
@@ -73,10 +73,10 @@ func (p WarmPolicy) ttl(retention time.Duration) time.Duration {
 }
 
 // waitsFor says whether the idle compaction can wait for the end of a prompt
-// cache kept for retention: one at least twice the lead. With a retention of 5
-// minutes less the lead is 0, and the Session would be compacted the moment its
-// Run ends, so a user who answers a minute later would pay to write a new
-// prefix instead of reading a warm one.
+// cache kept for retention: one at least twice the lead. A cache kept for no
+// longer than the lead would have the Session compacted the moment its Run ends,
+// so a user who answers a minute later would pay to write a new prefix instead of
+// reading a warm one.
 func (p WarmPolicy) waitsFor(retention time.Duration) bool {
 	return retention >= leadMargin*p.lead()
 }
@@ -193,10 +193,8 @@ func (r *Runner) dropCopy(entry *warm.Entry[*warmCopy], why core.UnloadWhy) {
 // expire is the TTL timer: the idle Session leaves memory.
 func (r *Runner) expire(entry *warm.Entry[*warmCopy]) { r.dropEntry(entry, core.UnloadWhyTTL) }
 
-// holdWarm is called before a caller takes the Session lock. It cancels an
-// idle compaction of the Session, waits for it to finish, and keeps a new one
-// from starting until the returned function is called, so a message that
-// arrives while the Session compacts is served first and never finds it busy.
+// holdWarm keeps the warm copy of the Session free for a caller that is about to
+// take the Session's lock (warm.Entry.Hold), until the returned func is called.
 func (r *Runner) holdWarm(ctx context.Context, id string) (func(), error) {
 	entry := r.warm.Get(id)
 	if entry == nil {

@@ -35,8 +35,6 @@ func (f *followOn) dropped(sessionID string, why core.DropWhy) []core.Event {
 // holds, and they count as the admitted Run until the last one ends, so a
 // drain waits for them.
 func (r *Runner) followOn(ctx context.Context, handle *runHandle, next []core.Queued, release func()) {
-	// The caller's context ends with its request; the following Runs outlive
-	// it, and stop through the handle as any Run does.
 	// [LIVENESS] the following Runs outlive the request that started the first, and stop through the handle.
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	handle.follow(cancel)

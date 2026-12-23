@@ -194,13 +194,13 @@ func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 			for _, step := range steps[:last+1] {
 				step.do(h)
 			}
-			if _, err := h.resumeUnder("run-2", "user", func() error { return nil }, func() {}); !gone(err) {
+			if _, err := h.resume("run-2", "user", changeNow); !gone(err) {
 				t.Fatalf("resume by another Run = %v, want refused", err)
 			}
-			if state, err := h.resumeUnder("run-1", "user", func() error { return nil }, func() {}); err != nil || state.RunID != "" {
+			if state, err := h.resume("run-1", "user", changeNow); err != nil || state.RunID != "" {
 				t.Fatalf("resume = %+v, %v; want released and the empty state", state, err)
 			}
-			if _, err := h.resumeUnder("run-1", "user", func() error { return nil }, func() {}); !gone(err) {
+			if _, err := h.resume("run-1", "user", changeNow); !gone(err) {
 				t.Fatalf("a second resume = %v, want refused", err)
 			}
 			if last < len(steps)-1 && last > 0 {
@@ -208,7 +208,7 @@ func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 					t.Fatal("the handle does not say that the next Run is paused")
 				}
 				h.finish()
-				if _, err := h.resumeUnder("run-1", "parent", func() error { return nil }, func() {}); !gone(err) || h.paused() {
+				if _, err := h.resume("run-1", "parent", changeNow); !gone(err) || h.paused() {
 					t.Fatalf("resume on a handle that is over = %v, want its keys gone", err)
 				}
 			}
@@ -266,7 +266,7 @@ func TestAnAbortByIDNeverStopsTheRunThatFollows(t *testing.T) {
 		var ofSecond atomic.Bool
 		h.begin("run-1")
 		var both sync.WaitGroup
-		both.Go(func() { r.abortSession("s", "run-1") })
+		both.Go(func() { r.stopHere("s", "run-1") })
 		both.Go(func() {
 			h.markSettled()
 			h.follow(func() { ofSecond.Store(true) })
@@ -277,3 +277,6 @@ func TestAnAbortByIDNeverStopsTheRunThatFollows(t *testing.T) {
 		}
 	}
 }
+
+// changeNow makes a change of a pause as a Runner that is open does.
+func changeNow(change pauseChange) (core.PauseState, error) { return change() }

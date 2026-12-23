@@ -182,7 +182,7 @@ func (r *Runner) run(ctx context.Context, request RunRequest, stream *runStream,
 }
 
 func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *runStream, queue QueuePolicy) (RunResponse, error) {
-	if err := validateRunRequest(request); err != nil {
+	if err := request.validate(); err != nil {
 		return RunResponse{}, err
 	}
 	task, err := r.resolveTask(ctx, request.Task, request.TaskSpec, request.Agent)
@@ -219,9 +219,9 @@ func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *
 	return r.reconnectAfterDrain(ctx, handle, out, release), err
 }
 
-// validateRunRequest refuses a request whose fields contradict each other or
+// validate refuses a request whose fields contradict each other or
 // break a contract, before the Run is admitted.
-func validateRunRequest(request RunRequest) error {
+func (request RunRequest) validate() error {
 	if !request.Continue && strings.TrimSpace(request.Prompt) == "" {
 		return models.ErrorOf(models.CodeInvalidArgument, "host: prompt is required")
 	}

@@ -187,26 +187,23 @@ func (h *runHandle) paused() bool {
 	return len(h.nextPause) > 0 || (h.run.live != nil && len(h.run.live.PauseState().Keys) > 0)
 }
 
-// resumeUnder releases key for a caller that names the Run runID, wherever the
-// key is now: in the live Session, or here while the Run it is to hold has none
-// yet. It fails as core.Session.Resume does, or with ErrNoRun, when that Run had
-// no say. admit and done run under mu around the release, so the Runner can
-// serialize it against Close without taking liveMu.
-func (h *runHandle) resumeUnder(runID models.RunID, key string, admit func() error, done func()) (core.PauseState, error) {
+// resume releases key for a caller that names the Run runID, wherever the key is
+// now: in the live Session, or here while the Run it is to hold has none yet. It
+// fails as core.Session.Resume does, or with ErrNoRun, when that Run had no say.
+// change makes the release (Runner.changePause), under mu.
+func (h *runHandle) resume(runID models.RunID, key string, change func(pauseChange) (core.PauseState, error)) (core.PauseState, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if err := admit(); err != nil {
-		return core.PauseState{}, err
-	}
-	defer done()
-	if h.run.live != nil {
-		return h.run.live.Resume(runID, key)
-	}
-	if _, held := h.nextPause[key][runID]; !held {
-		return core.PauseState{}, ErrNoRun
-	}
-	delete(h.nextPause, key)
-	return core.PauseState{}, nil
+	return change(func() (core.PauseState, error) {
+		if h.run.live != nil {
+			return h.run.live.Resume(runID, key)
+		}
+		if _, held := h.nextPause[key][runID]; !held {
+			return core.PauseState{}, ErrNoRun
+		}
+		delete(h.nextPause, key)
+		return core.PauseState{}, nil
+	})
 }
 
 // finish says the handle is over, so whoever waits for a live Session stops
@@ -305,8 +302,9 @@ func (h *runHandle) send(ctx context.Context, kind MessageKind, message models.M
 	}
 }
 
-// withdraw takes a waiting message back from the live Session, or fails with
-// invalid_state when it does not wait there.
+// withdraw takes a waiting message back from the live Session. It fails with
+// invalid_state when it does not wait there, as ErrNoRun does when there is no
+// live Session.
 func (h *runHandle) withdraw(id models.MessageID) (models.Message, error) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
@@ -325,7 +323,8 @@ func (r *Runner) retargetHandle(handle *runHandle, sessionID string) {
 	r.runs.Move(handle, admitted, sessionID)
 }
 
-// unregisterHandle drops an admitted Run that is over.
+// unregisterHandle ends an admitted Run: it leaves the table, and whoever waits on
+// its handle stops waiting.
 // [LIVENESS] it leaves the table first, so a call that the end wakes does not find it again and wait for good.
 func (r *Runner) unregisterHandle(handle *runHandle) {
 	r.runs.Remove(handle, handle.sessionID)

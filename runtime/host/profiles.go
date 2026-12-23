@@ -55,22 +55,22 @@ func checkTaskRequest(name string, value *profile.TaskSpec, agent string) error 
 }
 
 // taskSpecOf is the TaskSpec a request carries, or else the one registered under
-// name. A name nothing is registered under is ErrUnknownTask.
+// name. A name nothing is registered under is ErrUnknownTask, with the name.
 func (r *Runner) taskSpecOf(ctx context.Context, name string, value *profile.TaskSpec) (profile.TaskSpec, error) {
 	if value != nil {
 		return *value, nil
 	}
 	spec, err := r.profiles.TaskSpec(ctx, name)
 	if errors.Is(err, profile.ErrNotRegistered) {
-		return profile.TaskSpec{}, ErrUnknownTask
+		return profile.TaskSpec{}, fmt.Errorf("%w: %q", ErrUnknownTask, name)
 	}
 	return spec, profileError(err)
 }
 
-// resolveNarrowed is the AgentProfile of a TaskSpec as it runs it, checked.
-func (r *Runner) resolveNarrowed(ctx context.Context, task *taskRun) (profile.AgentProfile, error) {
-	p, err := r.profiles.Narrowed(ctx, task.spec)
-	return p, profileError(err)
+// narrowed is the AgentProfile of a TaskSpec as it runs it, checked.
+func (r *Runner) narrowed(ctx context.Context, task profile.TaskSpec) (profile.AgentProfile, error) {
+	p, err := r.profiles.Narrowed(ctx, task)
+	return p, agentError(task.Profile, err)
 }
 
 // agentNamed resolves the AgentProfile a request names, the default for an
@@ -81,7 +81,16 @@ func (r *Runner) agentNamed(ctx context.Context, name string) (profile.AgentProf
 		name = r.defaultAgent
 	}
 	p, err := r.profiles.AgentProfile(ctx, name)
-	return p, profileError(err)
+	return p, agentError(name, err)
+}
+
+// agentError is profileError for the lookup of the AgentProfile name: one that
+// is not registered is ErrUnknownAgent, with the name.
+func agentError(name string, err error) error {
+	if errors.Is(err, profile.ErrNotRegistered) {
+		return fmt.Errorf("%w: %q", ErrUnknownAgent, name)
+	}
+	return profileError(err)
 }
 
 // getter reads one metadata value, as a Record does.
@@ -96,27 +105,23 @@ type getter interface {
 // keeps the value it was built from.
 func (r *Runner) agentOf(ctx context.Context, s getter) (profile.AgentProfile, error) {
 	if doc, ok := s.Get(metaTask); ok {
-		spec, err := decodeTaskSpec("", []byte(doc))
+		task, err := decodeTaskSpec("", []byte(doc))
 		if err != nil {
 			return profile.AgentProfile{}, profileError(err)
 		}
-		p, err := r.profiles.Narrowed(ctx, spec)
-		return p, profileError(err)
+		return r.narrowed(ctx, task)
 	}
 	name, _ := s.Get(metaAgent)
 	return r.agentNamed(ctx, name)
 }
 
 // profileError makes the error of a lookup the error of a Run that is refused
-// before it starts: a name nothing is registered under is ErrUnknownAgent, an
-// invalid definition is its own invalid_argument error, and a store that failed
-// is a store failure. The cause stays in the chain, for errors.Is.
+// before it starts: an invalid definition is its own invalid_argument error, and
+// a store that failed is a store failure. The cause stays in the chain, for
+// errors.Is.
 func profileError(err error) error {
 	if err == nil {
 		return nil
-	}
-	if errors.Is(err, profile.ErrNotRegistered) {
-		return ErrUnknownAgent
 	}
 	if _, ok := errors.AsType[*models.RuntimeError](err); ok {
 		return asNotRun(err)

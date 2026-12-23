@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
@@ -43,16 +44,21 @@ type ForkRequest struct {
 	Metadata map[string]string
 }
 
+// validate refuses a request that breaks a contract, before anything is read.
+func (request ForkRequest) validate() error {
+	if request.Before != "" && request.At != 0 {
+		// [CONTRACT] a fork names at most one cut point: Before or At.
+		return models.ErrorOf(models.CodeInvalidArgument, "host: fork takes Before or At, not both")
+	}
+	return refuseReserved(request.Metadata)
+}
+
 // Fork creates a new Session from another one, and returns its listing
 // columns. It writes the store and activates nothing, so a draining Runner
 // forks too. From then on they are two Sessions; Rewind takes one back instead.
 func (r *Runner) Fork(ctx context.Context, request ForkRequest) (record.Info, error) {
-	if err := refuseReserved(request.Metadata); err != nil {
+	if err := request.validate(); err != nil {
 		return record.Info{}, err
-	}
-	if request.Before != "" && request.At != 0 {
-		// [CONTRACT] a fork names at most one cut point: Before or At.
-		return record.Info{}, models.ErrorOf(models.CodeInvalidArgument, "host: fork takes Before or At, not both")
 	}
 	entries, err := r.store.Records.Log(ctx, request.SessionID, 0, 0)
 	if err != nil {
@@ -90,7 +96,7 @@ func forkOf(parent *record.Record, entries []record.Entry, request ForkRequest) 
 	}
 	id := request.NewID
 	if id == "" {
-		id = record.New().ID()
+		id = text.NewID()
 	}
 	if request.At != 0 {
 		return cloneRecordAt(entries, id, request.DropNotices)
@@ -98,6 +104,8 @@ func forkOf(parent *record.Record, entries []record.Entry, request ForkRequest) 
 	return cloneRecord(entries, id, request.DropNotices)
 }
 
+// forkSlice returns the parent as it stood where request cuts it, with the
+// Entries up to there.
 func forkSlice(parent *record.Record, entries []record.Entry, request ForkRequest) (*record.Record, []record.Entry, error) {
 	var err error
 	switch {

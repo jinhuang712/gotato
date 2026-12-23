@@ -43,15 +43,9 @@ func (r *Runner) PauseSession(ctx context.Context, sessionID string, runID model
 		return core.PauseState{}, err
 	}
 	var state core.PauseState
-	err = handle.onRun(ctx, func(live *core.Session) error {
+	err = handle.onRun(ctx, func(live *core.Session) (err error) {
 		call(r.hooks.beforePause)
-		r.pauseMu.RLock()
-		defer r.pauseMu.RUnlock()
-		if err := r.pauseRefused(ctx); err != nil {
-			return err
-		}
-		var err error
-		state, err = live.Pause(runID, key)
+		state, err = r.changePause(ctx, func() (core.PauseState, error) { return live.Pause(runID, key) })
 		return err
 	})
 	return state, noRunIfGone(err)
@@ -180,25 +174,29 @@ func (r *Runner) checkResumeInput(ctx context.Context, sessionID string, runID m
 // resumeHandles tries each local handle for sessionID, returning handled=true
 // once one matches runID or rejects the call with a non-gone error.
 func (r *Runner) resumeHandles(ctx context.Context, handles []*runHandle, runID models.RunID, key string) (core.PauseState, bool, error) {
-	admit := func() error {
-		r.pauseMu.RLock()
-		if err := r.pauseRefused(ctx); err != nil {
-			r.pauseMu.RUnlock()
-			return err
-		}
-		return nil
-	}
+	open := func(change pauseChange) (core.PauseState, error) { return r.changePause(ctx, change) }
 	for _, handle := range handles {
-		if err := r.pauseRefused(ctx); err != nil {
-			return core.PauseState{}, true, err
-		}
 		call(r.hooks.beforePause)
-		state, err := handle.resumeUnder(runID, key, admit, r.pauseMu.RUnlock)
+		state, err := handle.resume(runID, key, open)
 		if !gone(err) {
 			return state, true, err
 		}
 	}
 	return core.PauseState{}, false, nil
+}
+
+// pauseChange is one change of the pause of a Run.
+type pauseChange func() (core.PauseState, error)
+
+// changePause makes change, unless it is refused (pauseRefused), in one step with
+// that check.
+func (r *Runner) changePause(ctx context.Context, change pauseChange) (core.PauseState, error) {
+	r.pauseMu.RLock()
+	defer r.pauseMu.RUnlock()
+	if err := r.pauseRefused(ctx); err != nil {
+		return core.PauseState{}, err
+	}
+	return change()
 }
 
 // PauseState reports how the pause of the Run going on a Session stands now.

@@ -124,7 +124,7 @@ func (st *runState) findAgent(ctx context.Context) (profile.AgentProfile, error)
 	r, request := st.r, st.request
 	switch {
 	case st.task != nil:
-		return r.resolveNarrowed(ctx, st.task)
+		return r.narrowed(ctx, st.task.spec)
 	case request.Agent != "":
 		if _, task := st.s.Get(metaTask); task {
 			// [CONTRACT] a Session opened for a TaskSpec keeps its AgentProfile: the snapshot narrows that one alone.

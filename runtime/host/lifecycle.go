@@ -12,8 +12,8 @@ import (
 
 // CreateSessionRequest is the one way to make a Session. The Session starts
 // with the history in Messages and the Agent it names (or the TaskSpec it is
-// opened for), and nothing else of it is set by the caller: its instruction, its
-// ceiling and its Tools are its Agent's, as a TaskSpec narrows them.
+// opened for). Its instruction, its ceiling and its Tools are never the caller's
+// to set: they are its Agent's, as a TaskSpec narrows them.
 type CreateSessionRequest struct {
 	// Agent names the AgentProfile the Session runs. Empty means the default
 	// (Config.DefaultAgent). It excludes Task and TaskSpec.
@@ -44,11 +44,22 @@ type CreateSessionRequest struct {
 	Messages []models.Message
 }
 
+// validate refuses a request that breaks a contract, before anything is read.
+func (request CreateSessionRequest) validate() error {
+	switch {
+	case request.ID != "" && strings.TrimSpace(request.ID) == "":
+		return models.ErrorOf(models.CodeInvalidArgument, "host: session ID is blank")
+	case request.CacheKey != "" && strings.TrimSpace(request.CacheKey) == "":
+		return models.ErrorOf(models.CodeInvalidArgument, "host: cache key is blank")
+	}
+	return refuseReserved(request.Metadata)
+}
+
 // CreateSession creates and saves a Session bound to an Agent, and returns its
 // listing columns: a value, so what a caller holds is never mistaken for the
 // stored Record, which only the Runner writes. Read the Record with Record.
 func (r *Runner) CreateSession(ctx context.Context, request CreateSessionRequest) (record.Info, error) {
-	if err := refuseReserved(request.Metadata); err != nil {
+	if err := request.validate(); err != nil {
 		return record.Info{}, err
 	}
 	task, err := r.resolveTask(ctx, request.Task, request.TaskSpec, request.Agent)
@@ -57,16 +68,10 @@ func (r *Runner) CreateSession(ctx context.Context, request CreateSessionRequest
 	}
 	var options []record.Option
 	if request.ID != "" {
-		if strings.TrimSpace(request.ID) == "" {
-			return record.Info{}, models.ErrorOf(models.CodeInvalidArgument, "host: session ID is blank")
-		}
 		options = append(options, record.WithID(request.ID))
 	}
 	if len(request.Messages) > 0 {
 		options = append(options, record.WithMessages(request.Messages...))
-	}
-	if request.CacheKey != "" && strings.TrimSpace(request.CacheKey) == "" {
-		return record.Info{}, models.ErrorOf(models.CodeInvalidArgument, "host: cache key is blank")
 	}
 	s, _, err := r.newSession(ctx, request.Agent, task, request.Metadata, options...)
 	if err != nil {
@@ -90,7 +95,7 @@ func (r *Runner) newSession(ctx context.Context, agent string, task *taskRun, me
 	var spec profile.AgentProfile
 	var err error
 	if task != nil {
-		spec, err = r.resolveNarrowed(ctx, task)
+		spec, err = r.narrowed(ctx, task.spec)
 	} else {
 		spec, err = r.agentNamed(ctx, agent)
 	}
@@ -179,26 +184,26 @@ func (r *Runner) AbortSession(ctx context.Context, sessionID string, opts ...Abo
 			return err
 		}
 	}
-	if r.abortSession(sessionID, config.runID) {
+	if r.stopHere(sessionID, config.runID) {
 		return nil
 	}
 	return r.noRunHere(ctx, sessionID)
 }
 
-// abortSession cancels the started Run for a Session, or the oldest Run still
+// stopHere cancels the started Run of the Session on this Instance, or the oldest Run still
 // waiting for its lock when none has started. With runID it cancels that Run
 // only, and nothing when it is not going here.
-func (r *Runner) abortSession(sessionID string, runID models.RunID) bool {
-	waiting := r.runs.Of(sessionID)
+func (r *Runner) stopHere(sessionID string, runID models.RunID) bool {
+	handles := r.runs.Of(sessionID)
 	if runID != "" {
-		return slices.ContainsFunc(waiting, func(handle *runHandle) bool { return handle.stopRun(runID) })
+		return slices.ContainsFunc(handles, func(handle *runHandle) bool { return handle.stopRun(runID) })
 	}
-	if len(waiting) == 0 {
+	if len(handles) == 0 {
 		return false
 	}
-	chosen := waiting[0]
-	if i := slices.IndexFunc(waiting, (*runHandle).going); i >= 0 {
-		chosen = waiting[i]
+	chosen := handles[0]
+	if i := slices.IndexFunc(handles, (*runHandle).going); i >= 0 {
+		chosen = handles[i]
 	}
 	chosen.stop()
 	return true
