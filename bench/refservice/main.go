@@ -1,7 +1,7 @@
-// Command refservice is the reference service that GOALS.md B10 (startup
-// time) and C1 (footprint) measure: the smallest program a team would write
-// to embed Gotato in a Go service. It imports the core, the Runner, a file
-// store, the HTTP handler and a model from package wire, and nothing else.
+// Command refservice is the reference service whose startup time and footprint
+// are measured: the smallest program a team would write to embed Gotato in a Go
+// service. It serves one Agent over HTTP, with a model of package wire and a
+// file store.
 package main
 
 import (
@@ -26,9 +26,10 @@ import (
 )
 
 const (
-	// readHeaderTimeout caps how long the server waits for a request's headers.
+	// readHeaderTimeout caps the wait for a request's headers.
 	readHeaderTimeout = 10 * time.Second
-	// shutdownTimeout caps how long the server sends its last answers once the Runner has drained.
+	// shutdownTimeout caps each step after the drain: the sending of the last
+	// answers, and the removal of the Instance's Liveness row.
 	shutdownTimeout = 5 * time.Second
 )
 
@@ -73,7 +74,12 @@ func run(addr, storeDir, endpoint, modelName string) error {
 	if err != nil {
 		return err
 	}
+	return errors.Join(serve(addr, runner), within(shutdownTimeout, runner.Close))
+}
 
+// serve answers requests on addr until a signal asks the process to stop, and
+// then lets the Runs in flight finish and their answers go out.
+func serve(addr string, runner *host.Runner) error {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -90,10 +96,15 @@ func run(addr, storeDir, endpoint, modelName string) error {
 		return err
 	case <-ctx.Done():
 	}
-	// The order host.Config gives: the Runs in flight finish, their answers are
-	// sent, and then the Instance's Liveness row goes.
-	drainErr := runner.Drain(context.Background())
-	shutdown, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+	// From here a second signal ends the process at once, so a person can stop
+	// a drain that takes too long.
+	stop()
+	return errors.Join(runner.Drain(context.Background()), within(shutdownTimeout, srv.Shutdown))
+}
+
+// within runs a step of the shutdown for at most limit.
+func within(limit time.Duration, step func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	return errors.Join(drainErr, srv.Shutdown(shutdown), runner.Close(shutdown))
+	return step(ctx)
 }
