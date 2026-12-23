@@ -25,8 +25,8 @@ func taskReport(t *testing.T, report workload.Report, name string) workload.Task
 }
 
 // TestReferenceWorkload is the reference workload as CI runs it: every task
-// with its fake model. It checks the Runtime's goal O9 (each Turn's Context
-// matches its inspection) and O8 (no failure caused by Gotato or the store).
+// with its fake model. It checks that each Turn's Context matches its
+// inspection and that Gotato and the store cause no failure.
 func TestReferenceWorkload(t *testing.T) {
 	t.Parallel()
 	report, err := workload.Run(context.Background(), workload.Config{}, reftasks.ReferenceTasks())
@@ -34,7 +34,7 @@ func TestReferenceWorkload(t *testing.T) {
 		t.Fatal(err)
 	}
 	if report.GotatoFailures != 0 || report.ContextMismatches != 0 {
-		t.Fatalf("O8 failures %d, O9 mismatches %d: %+v", report.GotatoFailures, report.ContextMismatches, report)
+		t.Fatalf("%d failures of Gotato, %d Contexts that differ from their inspection: %+v", report.GotatoFailures, report.ContextMismatches, report)
 	}
 	want := map[string]struct{ runs, turns, toolCalls int }{
 		"lookup":       {1, 2, 1},
@@ -58,7 +58,8 @@ func TestReferenceWorkload(t *testing.T) {
 		if task.ContextTurns != task.Turns {
 			t.Errorf("%s: %d Turns compared with an inspection, want %d", task.Task, task.ContextTurns, task.Turns)
 		}
-		// Every task's last reply streams text, so B6 has both halves.
+		// Every task's last reply streams text, so the time before the first
+		// token has both halves.
 		if task.Time.BeforeRequestPerRunMS <= 0 || task.Time.ModelFirstTokenMS < 0 || task.Time.ModelFirstTokenMS > task.Time.ModelMS {
 			t.Errorf("%s: before request %v ms per Run, first token %v ms", task.Task, task.Time.BeforeRequestPerRunMS, task.Time.ModelFirstTokenMS)
 		}
@@ -195,8 +196,8 @@ func TestFailedRunsAreAttributed(t *testing.T) {
 }
 
 // BenchmarkReferenceTasks plays each task with its fake model and reports
-// Gotato's time per Turn (B5, B9) and the load time per Run (B7).
-// Run it with -benchmem for allocations.
+// Gotato's time per Turn and the load time per Run. Run it with -benchmem for
+// allocations.
 func BenchmarkReferenceTasks(b *testing.B) {
 	for _, task := range reftasks.ReferenceTasks() {
 		b.Run(task.Name, func(b *testing.B) {

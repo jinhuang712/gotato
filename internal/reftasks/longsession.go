@@ -14,9 +14,8 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The long_session task (the Runtime's goals O4 and M1): one Session played for
-// 2,000 Turns, each with a 20 KB Tool Result, against a fake Model with a
-// 128K-token window.
+// The long_session task: one Session played for 2,000 Turns, each with a 20 KB
+// Tool Result, against a fake Model with a 128K-token window.
 const (
 	// longSessionName is the task's name in reports.
 	longSessionName = "long_session"
@@ -45,8 +44,8 @@ func LongSessionTask() Task {
 	})
 }
 
-// LongSessionRecapTask is LongSessionTask with the model's Recap turned on
-// (M3): the task long_session_recap.
+// LongSessionRecapTask is LongSessionTask with the model's Recap turned on: the
+// task long_session_recap.
 func LongSessionRecapTask() Task {
 	return LongSession(LongSessionConfig{
 		Turns:       LongSessionTurns,
@@ -67,7 +66,7 @@ type LongSessionConfig struct {
 	ResultBytes int
 	// Window is the fake Model's window, in tokens.
 	Window int
-	// Recap turns the model's Recap on (M3), and the fake Model writes one when
+	// Recap turns the model's Recap on, and the fake Model writes one when
 	// asked.
 	Recap bool
 }
@@ -75,8 +74,7 @@ type LongSessionConfig struct {
 // LongSession is the long_session task at the size given: cfg.Turns Turns in
 // Runs of cfg.PerRun Turns each, every Tool Result cfg.ResultBytes long,
 // against a fake Model whose window is cfg.Window tokens. With cfg.Recap, the
-// Agent turns the model's Recap on (M3), and the fake Model writes one when
-// asked.
+// Agent turns the model's Recap on, and the fake Model writes one when asked.
 //
 // The Model plays from the request alone: it calls logs.read at every Turn of
 // a Run but the last, which answers, and it reads where it is in the Run from

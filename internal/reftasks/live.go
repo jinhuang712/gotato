@@ -20,11 +20,11 @@ const idleReads = 4
 const liveInstruction = "You read logs. " + logsReadID + " returns one part of a log, and the part's first line gives the cursor of the next part. " +
 	"Call the tool with each cursor in turn, one call at a time and with no other text, until a part gives a closing word. Then answer with that closing word alone."
 
-// LiveLongSession is the long_session task for a real Model (M1, M3): one
-// Session of Runs of LongSessionTurnsPerRun Turns, with the Tool Results, the
-// window and the model's Recap of LongSessionRecapTask. turns is how many Turns
-// it plays, rounded down to whole Runs; fewer than one Run's are one shorter
-// Run, of 2 Turns or more.
+// LiveLongSession is the long_session task for a real Model: one Session of
+// Runs of LongSessionTurnsPerRun Turns, with the Tool Results, the window and
+// the model's Recap of LongSessionRecapTask. turns is how many Turns it plays,
+// rounded down to whole Runs; fewer than one Run's are one shorter Run, of 2
+// Turns or more.
 //
 // Each part of a log gives the cursor of the next, which a Model cannot guess,
 // so it makes one Tool call a Turn. The last part gives the word that the
@@ -47,7 +47,7 @@ func LiveLongSession(turns int) Task {
 	}
 }
 
-// IdleReturn is a Session whose user comes back after a pause (M2), for a real
+// IdleReturn is a Session whose user comes back after a pause, for a real
 // Model: the first prompt puts a history of 80 KB in the provider's cache, and
 // the second follows after pause, which must be longer than the provider keeps
 // its cache.

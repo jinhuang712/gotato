@@ -3,7 +3,7 @@
 // every failed Run, tool call and check with its cause, token usage and cost,
 // the time Gotato adds per Turn next to the model's own time, the time to load
 // a Session, and whether each Turn's Context matches an inspection of the
-// Transcript it was built from (O9).
+// Transcript it was built from.
 //
 // In CI the tasks from reftasks.ReferenceTasks run with their fake Models. The
 // live run passes a real Model and its price:

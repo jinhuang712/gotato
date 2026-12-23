@@ -103,8 +103,9 @@ func TestAnUnattributedFailureCountsAsGotatos(t *testing.T) {
 	}
 }
 
-// TestContextCheckReportsAMismatch makes sure O9 can fail: a Turn whose
-// prefix hash differs from its inspection is counted and described.
+// TestContextCheckReportsAMismatch makes sure the check of a Context can fail:
+// a Turn whose prefix hash differs from its inspection is counted and
+// described.
 func TestContextCheckReportsAMismatch(t *testing.T) {
 	task := reftasks.LookupTask()
 	store := memoryStore()

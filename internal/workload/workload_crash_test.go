@@ -94,9 +94,9 @@ func (s *faultStore) Append(ctx context.Context, id string, after uint64, entrie
 	return s.write(ctx, id, func() error { return s.Records.Append(ctx, id, after, entries, h) })
 }
 
-// TestCrashAtEveryWriteRebuildsTheLastStep checks the Runtime's goal O1 on the
-// reference workload: the instance dies after each write a task makes, in
-// turn, and another instance must rebuild exactly what that write left, with a
+// TestCrashAtEveryWriteRebuildsTheLastStep checks that a Session is rebuilt
+// from its Record: the instance dies after each write a task makes, in turn,
+// and another instance must rebuild exactly what that write left, with a
 // Context whose prefix hash matches it, and go on.
 func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 	t.Parallel()

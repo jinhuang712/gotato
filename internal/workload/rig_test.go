@@ -273,9 +273,9 @@ func wantSettled(t *testing.T, res host.RunResponse, want core.RunStatus) {
 	}
 }
 
-// wantUsable checks the other promises of O5 after a fault: the Record
-// holds the steps committed before it, and the next Run on a healthy
-// Session succeeds with a first request that holds what the store holds.
+// wantUsable checks that a Session stays usable after a fault: the Record holds
+// the steps committed before it, and the next Run on a healthy Session succeeds
+// with a first request that holds what the store holds.
 func (r *rig) wantUsable(id string, before []models.Message) {
 	r.t.Helper()
 	r.heal()

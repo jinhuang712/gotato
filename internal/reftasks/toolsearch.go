@@ -12,9 +12,10 @@ import (
 )
 
 // ToolSearchName is the name of the tool_search task in reports. The task is
-// for the Runtime's goals O3 and O2 on a Session with Tools its requests do not
-// declare: the Agent offers one base Tool and three ToolSets, a dozen catalog
-// Tools in all. The Model finds them with pick and runs them with call.
+// for a stable prefix and a repeatable request on a Session with Tools its
+// requests do not declare: the Agent offers one base Tool and three ToolSets, a
+// dozen catalog Tools in all. The Model finds them with pick and runs them with
+// call.
 const ToolSearchName = "tool_search"
 
 // toolSearchInstruction is the instruction of the tool_search task.

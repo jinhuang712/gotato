@@ -43,15 +43,15 @@ const (
 	// CauseCanceled means the caller canceled.
 	CauseCanceled Cause = "canceled"
 	// CauseGotato means Gotato broke its own rules, or refused a call of the
-	// driver that a Runner should take. The Runtime's goal O8 wants none.
+	// driver that a Runner should take. The goal is none.
 	CauseGotato Cause = "gotato"
 	// CauseUnattributed means a failure with no code, or with one that causeOf
-	// does not list. O8 wants none, since it may be Gotato's.
+	// does not list. The goal is none, since it may be Gotato's.
 	CauseUnattributed Cause = "unattributed"
 )
 
-// ours reports whether a failure of this cause fails the Runtime's goal O8:
-// Gotato or the store caused it, or nobody can say who did.
+// ours reports whether a failure of this cause counts against Gotato: Gotato or
+// the store caused it, or nobody can say who did.
 func (c Cause) ours() bool {
 	return c == CauseGotato || c == CauseStore || c == CauseUnattributed
 }

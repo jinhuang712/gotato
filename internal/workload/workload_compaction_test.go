@@ -138,15 +138,15 @@ func startsWith(list, prefix []string) bool {
 	return true
 }
 
-// TestRequestOnlyGrowsAtItsEndAcrossCompactions checks the Runtime's goal O3
+// TestRequestOnlyGrowsAtItsEndAcrossCompactions checks that the prefix holds
 // where the Session compacts. The long_session task is played as several Runs
-// that move between instances and reloads, with compactions mid-Run and
-// merges. Every request keeps the instruction, the options and the cache key
-// of the one before it, and starts with its Messages, byte for byte, except
-// where a compaction or a merge came between them. At such a pair, the
-// Segments the request opened with keep their bytes: the new request opens
-// with all of them and one more, or, after a merge, with the merged Segment
-// and then the Segments that were left, as they were.
+// that move between instances and reloads, with compactions mid-Run and merges.
+// Every request keeps the instruction, the options and the cache key of the one
+// before it, and starts with its Messages, byte for byte, except where a
+// compaction or a merge came between them. At such a pair, the Segments the
+// request opened with keep their bytes: the new request opens with all of them
+// and one more, or, after a merge, with the merged Segment and then the
+// Segments that were left, as they were.
 func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 	t.Parallel()
 	for _, recap := range []bool{false, true} {
@@ -233,12 +233,12 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 	}
 }
 
-// TestSameRecordSameRequestAcrossCompactions checks the Runtime's goal O2
-// where the Session compacts. At the end of every Run of the long_session
-// task, the Session is inspected by the instance that ran it, by the other
-// instance, and by a new Runner after a reload; the three requests are the
-// same bytes, whether the Record's last Checkpoint is a compaction, a merge,
-// or neither.
+// TestSameRecordSameRequestAcrossCompactions checks that the same Record gives
+// the same request where the Session compacts. At the end of every Run of the
+// long_session task, the Session is inspected by the instance that ran it, by
+// the other instance, and by a new Runner after a reload; the three requests
+// are the same bytes, whether the Record's last Checkpoint is a compaction, a
+// merge, or neither.
 func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
 	t.Parallel()
 	for _, recap := range []bool{false, true} {
@@ -287,10 +287,10 @@ func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
 	}
 }
 
-// TestToolListHoldsAcrossACompaction checks O3 on the tool_search task with an
-// explicit compaction after Run 5: the compaction is the one pair where the
-// earlier Messages do not come first, and the tool list keeps its bytes there
-// as in every other pair.
+// TestToolListHoldsAcrossACompaction checks the prefix on the tool_search task
+// with an explicit compaction after Run 5: the compaction is the one pair where
+// the earlier Messages do not come first, and the tool list keeps its bytes
+// there as in every other pair.
 func TestToolListHoldsAcrossACompaction(t *testing.T) {
 	ctx := context.Background()
 	st := testkit.MemStore()

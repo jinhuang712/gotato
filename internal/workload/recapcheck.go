@@ -18,7 +18,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// RecapCheckConfig says how to run the Recap check (the Runtime's goal B12).
+// RecapCheckConfig says how to run the check that the Recap keeps the facts.
 type RecapCheckConfig struct {
 	// Model replaces the check's fake Model: the check on your own gateway.
 	Model models.Model

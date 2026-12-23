@@ -13,15 +13,14 @@ import (
 
 // WindowReport is what a task with a window (reftasks.Task.Window) measured:
 // the size of every request against the window of its fake Model, and what the
-// compactions did (the Runtime's goals O4, M1 and M3). Sizes are tokens by the
-// estimate the fake Model reports as its input (reftasks.RequestTokens), not a
-// provider's count.
+// compactions did. Sizes are tokens by the estimate the fake Model reports as
+// its input (reftasks.RequestTokens), not a provider's count.
 type WindowReport struct {
 	// Window is the Model's window, in tokens.
 	Window int `json:"window"`
 	// Requests counts the Turns' requests the Model accepted, and
-	// OverWindow those it refused for being longer than the window (O4
-	// wants 0). A request that asks for a Recap is counted apart.
+	// OverWindow those it refused for being longer than the window. The goal is
+	// 0. A request that asks for a Recap is counted apart.
 	Requests    int `json:"requests"`
 	OverWindow  int `json:"over_window"`
 	RecapAsks   int `json:"recap_asks"`
@@ -29,11 +28,10 @@ type WindowReport struct {
 	MaxRequest  int `json:"max_request_tokens"`
 	Compactions int `json:"compactions"`
 	Merges      int `json:"merges"`
-	// TokensAtTurn is the size of the request at the Turns M1 names, in
-	// the first play: it should level off, not grow with the Session's age.
+	// TokensAtTurn is the size of the request at turnsReported, in the first
+	// play: it should level off, not grow with the Session's age.
 	TokensAtTurn []TurnTokens `json:"tokens_at_turn,omitempty"`
-	// Recap is what the model's Recap cost, when the task turned it on
-	// (M3).
+	// Recap is what the model's Recap cost, when the task turned it on.
 	Recap *RecapCost `json:"recap,omitempty"`
 }
 
@@ -57,7 +55,8 @@ type RecapCost struct {
 	TakenOutTokens int `json:"taken_out_tokens"`
 }
 
-// turnsReported are the Turns whose request size M1 names.
+// turnsReported are the Turns whose request size a report names, to show
+// whether it grows with the Session's age.
 var turnsReported = []int{1, 10, 100, 1000, 2000}
 
 // windowModel gives a fake Model a window, counts every request against it,
@@ -155,7 +154,7 @@ func (r *WindowReport) add(s windowSeries, rec *record.Record) {
 }
 
 // addFirst is add for the first play of a task, which also records the size of
-// the request at the Turns M1 names.
+// the request at turnsReported.
 func (r *WindowReport) addFirst(s windowSeries, rec *record.Record) {
 	for _, turn := range turnsReported {
 		if turn <= len(s.tokens) {

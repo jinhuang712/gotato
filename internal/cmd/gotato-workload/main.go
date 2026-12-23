@@ -9,8 +9,8 @@
 //	gotato-workload -tasks lookup,history_100 -plays 20 -concurrency 4
 //	gotato-workload -live -gateway-config gateway.yaml -price 3,15,0.3,3.75
 //
-// -recap-check runs the payments check of B12 instead of the tasks: it plays
-// a conversation whose facts only Tool Results held, compacts the Session with
+// -recap-check runs the payments check instead of the tasks: it plays a
+// conversation whose facts only Tool Results held, compacts the Session with
 // the Recap the model writes, and prints the share of questions answered before
 // and after. A team runs it on its own gateway before it turns the model's
 // Recap on:
@@ -19,8 +19,8 @@
 //
 // -tasks long_session (or long_session_recap, with the model's Recap on) plays
 // 2,000 Turns of 20 KB Tool Results on one Session against a fake model with a
-// 128K-token window, and reports the size of its requests against the window
-// (O4, M1, M3). It plays only when named.
+// 128K-token window, and reports the size of its requests against the window.
+// It plays only when named.
 //
 // Three tasks play only when named and only with -live and -price, since a
 // real model plays them at length. Their report has a "live" part with the
@@ -28,9 +28,9 @@
 //
 //   - live_long_session plays -turns Turns of the long session with the model's
 //     Recap on, and reports the call at Turn 1, 10, 100, 1,000 and 2,000, as far
-//     as it got (M1), and every compaction with its Recap call (M3).
+//     as it got, and every compaction with its Recap call.
 //   - idle_return caches a history, waits -pause and sends one prompt, and
-//     reports that first request (M2). idle_return_compacted compacts the
+//     reports that first request. idle_return_compacted compacts the
 //     Session halfway through the pause.
 //
 // For example:
@@ -46,11 +46,10 @@
 // one release to the next, so the numbers compare.
 //
 // Exit codes: 0 when the report shows no failure caused by Gotato or the store
-// (O8) and no Turn whose Context differed from its inspection (O9); 1 on an
-// error, and when -max-cost stopped the run; 2 on a usage error; 3 when one of
-// those goals failed. With -recap-check, 0 means the model wrote a Recap and
-// the share answered after the compaction reached -min-share, and 3 means it
-// did not.
+// and no Turn whose Context differed from its inspection; 1 on an error, and
+// when -max-cost stopped the run; 2 on a usage error; 3 when one of those goals
+// failed. With -recap-check, 0 means the model wrote a Recap and the share
+// answered after the compaction reached -min-share, and 3 means it did not.
 package main
 
 import (
@@ -147,7 +146,7 @@ type config struct {
 
 // The sizes the live tasks play at by default.
 const (
-	// defaultTurns reaches the third Turn M1 names and several compactions.
+	// defaultTurns reaches the third Turn the report names and several compactions.
 	defaultTurns = 100
 	// minTurns is one Run that calls the Tool and answers.
 	minTurns = 2
@@ -168,7 +167,7 @@ func parseFlags(args []string, stderr io.Writer) (c config, code int, ok bool) {
 	flags.IntVar(&c.plays, "plays", 1, "how many times each task is played")
 	flags.IntVar(&c.concurrency, "concurrency", 1, "how many plays of a task run at once")
 	flags.StringVar(&c.storeDir, "store", "", "keep Sessions in a file store in this directory (default in memory)")
-	flags.BoolVar(&c.recapCheck, "recap-check", false, "run the payments check of B12 instead of the tasks: compact with the model's Recap and ask what only Tool Results held")
+	flags.BoolVar(&c.recapCheck, "recap-check", false, "run the payments check instead of the tasks: compact with the model's Recap and ask what only Tool Results held")
 	flags.Float64Var(&c.minShare, "min-share", 0, "with -recap-check: exit 3 when the share answered after the compaction is below this (0 to 1)")
 	flags.UintVar(&c.recapTokens, "recap-max-tokens", 0, "with -recap-check: the Recap's output limit (default 8192)")
 	flags.BoolVar(&c.skipContext, "skip-context-check", false, "do not compare each Turn's Context with an inspection")
@@ -312,9 +311,9 @@ func printReport[T any](stdout, stderr io.Writer, report T) bool {
 	return true
 }
 
-// runRecapCheck plays the payments check of B12 and prints its report. It
-// exits 3 when the model wrote no Recap that passed the rules, or when the
-// share answered after the compaction is below minShare.
+// runRecapCheck plays the payments check and prints its report. It exits 3 when
+// the model wrote no Recap that passed the rules, or when the share answered
+// after the compaction is below minShare.
 func runRecapCheck(ctx context.Context, cfg workload.RecapCheckConfig, minShare float64, stdout, stderr io.Writer) int {
 	report, err := workload.RunRecapCheck(ctx, cfg, reftasks.PaymentsRecapCheck())
 	if report.StoppedAtMaxCost {

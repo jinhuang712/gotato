@@ -35,7 +35,8 @@ const (
 	// measureSettle is how long after its first answer the idle Daemon's
 	// memory is read, and after a batch of Sessions the Daemon's.
 	measureSettle = 2 * time.Second
-	// measureSessionsBase and measureSessionsMore are the n and k of M4.
+	// measureSessionsBase and measureSessionsMore are how many Sessions the
+	// Daemon has before and how many are added, to find what one more costs.
 	measureSessionsBase = 10
 	measureSessionsMore = 100
 	// measurePoll is how often a starting Daemon is asked whether it
@@ -226,7 +227,7 @@ func TestMeasureDaemonStartAndIdleMemory(t *testing.T) {
 	})
 }
 
-// M4: the memory one more Session costs the real program's Daemon.
+// The memory one more Session costs the real program's Daemon.
 func TestMeasureMemoryPerSession(t *testing.T) {
 	skipUnlessMeasuring(t)
 	d, _ := startDaemonProcess(t, measuredBinary(t))
@@ -254,7 +255,7 @@ func TestMeasureMemoryPerSession(t *testing.T) {
 		t.Fatalf("the Daemon lists %d Sessions (%v)", len(listed), err)
 	}
 	writeMeasures(t, "sessions", []measure{
-		{ID: "m4_rss_per_session", Name: "Memory for one more Session (M4)", Value: (more - base) / measureSessionsMore, Unit: "MB/Session",
+		{ID: "rss_per_session", Name: "Memory for one more Session", Value: (more - base) / measureSessionsMore, Unit: "MB/Session",
 			How: fmt.Sprintf("the real program as a Daemon, one Client watching its notices; "+
 				"%d Sessions created through POST %s (not run, no key), RSS %.1f MB; %d more, RSS %.1f MB; "+
 				"(RSS(n+k) - RSS(n)) / k, each RSS read with ps 2 s after its batch",

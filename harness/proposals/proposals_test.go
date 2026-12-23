@@ -168,7 +168,7 @@ func TestProposalOverridesAndRevisionProtection(t *testing.T) {
 	dataDir, globalDir, wsDir := t.TempDir(), t.TempDir(), t.TempDir()
 	s := New(dataDir, globalDir)
 
-	// M3: Global create proposal from a bound Session preserves Workspace so
+	// A global create proposal from a bound Session preserves Workspace, so
 	// approving with --scope workspace writes to the originating workspace.
 	pGlobal, _, err := s.Enqueue(EnqueueRequest{
 		SessionID: "s1", Workspace: wsDir,
@@ -185,7 +185,7 @@ func TestProposalOverridesAndRevisionProtection(t *testing.T) {
 		t.Fatalf("retarget create to workspace = %+v, err=%v", retargeted, err)
 	}
 
-	// M4: Updating a disabled rule preserves Enabled=false.
+	// Updating a disabled rule preserves Enabled=false.
 	if _, err := dirOf(t, rules.LayerWorkspace, wsDir).SetEnabled("local-pref", rules.AnyRevision, false); err != nil {
 		t.Fatalf("disable rule: %v", err)
 	}
@@ -199,7 +199,8 @@ func TestProposalOverridesAndRevisionProtection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Enqueue update disabled: %v", err)
 	}
-	// H5: Retargeting an update proposal must fail with ErrInvalid, never clobbering another slug/scope.
+	// Retargeting an update proposal must fail with ErrInvalid, never
+	// clobbering another slug/scope.
 	if _, err := s.Approve(updDisabled.ID, contract.ApproveProposal{Slug: "other-slug"}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("retarget update slug err = %v, want ErrInvalid", err)
 	}
@@ -218,7 +219,8 @@ func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 	s := New(dataDir, globalDir)
 
 	save(t, "seed rule", dirOf(t, rules.LayerWorkspace, wsDir), "local-pref", rules.Rule{Required: true, Priority: rules.PriorityNormal, Enabled: true, Body: "Initial."})
-	// M2: Deduplication must include expected revision, and deleting before disable returns ErrConflict.
+	// Deduplication must include the expected revision, and deleting before
+	// disable returns ErrConflict.
 	u1, _, err := s.Enqueue(EnqueueRequest{
 		SessionID: "s1", Workspace: wsDir,
 		Args: contract.RememberArgs{
@@ -257,7 +259,8 @@ func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 		t.Fatalf("Approve disable on deleted rule err = %v, want ErrConflict", err)
 	}
 
-	// M1: Interrupted approval with overridden slug reconciles on retry and blocks Dismiss.
+	// An interrupted approval with overridden slug reconciles on retry and
+	// blocks Dismiss.
 	pCrash, _, err := s.Enqueue(EnqueueRequest{
 		SessionID: "s1", Workspace: wsDir,
 		Args: contract.RememberArgs{

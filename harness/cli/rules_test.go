@@ -82,8 +82,9 @@ func TestRulesCommandsRouteToDaemon(t *testing.T) {
 		t.Fatalf("delete hit %s %s?%s", gotMethod, gotPath, gotQuery)
 	}
 
-	// M13: Explicitly passed empty --revision or --dir must fail with ErrUsage (exit 2),
-	// never silently dropping safeguards or falling back to global scope.
+	// An explicitly passed empty --revision or --dir must fail with ErrUsage
+	// (exit 2), never silently dropping safeguards or falling back to global
+	// scope.
 	for _, bad := range [][]string{
 		{"delete", "no-emoji", "--revision", ""},
 		{"set", "no-emoji", "--revision", "", "--body", "text"},

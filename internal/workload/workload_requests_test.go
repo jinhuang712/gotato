@@ -24,8 +24,8 @@ import (
 // This file checks two of the Runtime's goals on the reference workload, from
 // the requests a model receives:
 //
-//   - O2, the same Record gives the same request: TestSameRecordSameRequest.
-//   - O3, no unplanned change to the prefix: TestRequestOnlyGrowsAtItsEnd.
+//   - The same Record gives the same request: TestSameRecordSameRequest.
+//   - No unplanned change to the prefix: TestRequestOnlyGrowsAtItsEnd.
 //
 // A "request" is the JSON of the models.ModelRequest the model got, the
 // value every provider encoder starts from. It holds the system instruction,
@@ -142,13 +142,14 @@ func playAcross(t *testing.T, st store.Store, task reftasks.Task, options playOp
 	return s.ID, log.all()
 }
 
-// TestSameRecordSameRequest checks the Runtime's goal O2. Each reference task
-// is played as several Runs on one Session, moving between instances and
-// reloads. Then, for every request the model got in the play, the Record as it
-// stood at that Turn (the stored Messages before the reply the request asked
-// for) is written to a new Session, and three views build the request from it:
-// instance a, instance b, and a new Runner of instance a (a reload). All three
-// must give the bytes the model got in the play.
+// TestSameRecordSameRequest checks that a Record read again gives the request
+// it gave. Each reference task is played as several Runs on one Session, moving
+// between instances and reloads. Then, for every request the model got in the
+// play, the Record as it stood at that Turn (the stored Messages before the
+// reply the request asked for) is written to a new Session, and three views
+// build the request from it: instance a, instance b, and a new Runner of
+// instance a (a reload). All three must give the bytes the model got in the
+// play.
 func TestSameRecordSameRequest(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -211,16 +212,16 @@ func TestSameRecordSameRequest(t *testing.T) {
 	}
 }
 
-// TestRequestOnlyGrowsAtItsEnd checks the part of the Runtime's goal O3 that
-// spans Runs, reloads and instances. Each reference task is played as several
-// Runs on one Session (see playAcross). Every request must start with the
-// bytes of the request before it: the same system instruction, the same Tools,
-// the same options and cache key, the first two cache breakpoints (system,
-// tools) the same, and the Messages of the earlier request first, byte for
-// byte. The pairs cross Run boundaries, reloads and the change of instance.
+// TestRequestOnlyGrowsAtItsEnd checks the prefix as far as it spans Runs,
+// reloads and instances. Each reference task is played as several Runs on one
+// Session (see playAcross). Every request must start with the bytes of the
+// request before it: the same system instruction, the same Tools, the same
+// options and cache key, the first two cache breakpoints (system, tools) the
+// same, and the Messages of the earlier request first, byte for byte. The pairs
+// cross Run boundaries, reloads and the change of instance.
 //
-// The exceptions guideline 2 in DESIGNS.md names do not occur in this play, and the test says
-// why for each:
+// The exceptions the guideline "A request only grows at its end" names do not
+// occur in this play, and the test says why for each:
 //   - A new Round leaving out the last Round's reasoning happens in the
 //     model bridge's encoder (the RoundReasoning fact), after the
 //     request is built. The ModelRequest carries every reasoning artifact, so
@@ -358,10 +359,10 @@ func elementsOf(t *testing.T, raw json.RawMessage) []string {
 	return out
 }
 
-// TestWireRequestOnlyGrowsAtItsEnd checks O3 on the bytes the model bridge
-// encodes, for every reference task, on each wire API. Each task is played as
-// in TestRequestOnlyGrowsAtItsEnd, and the model bridge encodes its requests.
-// Between two consecutive requests of a pair:
+// TestWireRequestOnlyGrowsAtItsEnd checks the prefix in the bytes the model
+// bridge encodes, for every reference task, on each wire API. Each task is
+// played as in TestRequestOnlyGrowsAtItsEnd, and the model bridge encodes its
+// requests. Between two consecutive requests of a pair:
 //
 //   - the instruction and the tool list keep their bytes;
 //   - the Messages of the earlier request come first in the later one, byte for
@@ -415,7 +416,7 @@ func checkBodiesGrow(t *testing.T, fields wireFields, bodies []map[string]json.R
 	}
 }
 
-// TestSameRecordSameRequestAcrossACompaction checks O2 on the tool_search
+// TestSameRecordSameRequestAcrossACompaction does the same on the tool_search
 // task, with a compaction after Run 5. At the end of every Run, the Session is
 // inspected by the instance that ran it, by the other instance, and by a new
 // Runner after a reload; the three build the same request. The Runs find Tools

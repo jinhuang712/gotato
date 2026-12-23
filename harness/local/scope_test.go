@@ -195,9 +195,9 @@ func hasToolResultText(req models.ModelRequest, sub string) bool {
 	return false
 }
 
-// TestEmptyDataDirUnboundWorkspaceSurvivesScratchpadSweep verifies H7: when
-// DataDir is empty, the temporary unbound workspace is a sibling of scratch/
-// rather than nested inside it, so deleting another Session never sweeps it.
+// TestEmptyDataDirUnboundWorkspaceSurvivesScratchpadSweep: when DataDir is
+// empty, the temporary unbound workspace is a sibling of scratch/ rather than
+// nested inside it, so deleting another Session never sweeps it.
 func TestEmptyDataDirUnboundWorkspaceSurvivesScratchpadSweep(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(
@@ -233,9 +233,9 @@ func TestEmptyDataDirUnboundWorkspaceSurvivesScratchpadSweep(t *testing.T) {
 	}
 }
 
-// TestManualCompactionAfterScopeSwitchRestoresRequiredGlobalRule verifies H2:
-// compacting away Run 1's full baseline while retaining Run 2's workspace delta
-// forces Run 3 to re-emit the complete baseline including unchanged global rules.
+// TestManualCompactionAfterScopeSwitchRestoresRequiredGlobalRule: compacting
+// away Run 1's full baseline while retaining Run 2's workspace delta forces Run
+// 3 to re-emit the complete baseline including unchanged global rules.
 func TestManualCompactionAfterScopeSwitchRestoresRequiredGlobalRule(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(
@@ -278,9 +278,9 @@ func TestManualCompactionAfterScopeSwitchRestoresRequiredGlobalRule(t *testing.T
 	}
 }
 
-// TestRunAdmissionRefreshesStaleVersionsAndForkAcrossTwoDaemons verifies H4 & M5:
-// a peer Daemon's workspace switches and runs invalidate stale cached versions
-// and parent workspace facts on another local Daemon sharing DataDir.
+// TestRunAdmissionRefreshesStaleVersionsAndForkAcrossTwoDaemons: a peer
+// Daemon's workspace switches and runs invalidate stale cached versions and
+// parent workspace facts on another local Daemon sharing DataDir.
 func TestRunAdmissionRefreshesStaleVersionsAndForkAcrossTwoDaemons(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(
@@ -327,7 +327,8 @@ func TestRunAdmissionRefreshesStaleVersionsAndForkAcrossTwoDaemons(t *testing.T)
 		t.Fatalf("d1 suppressed Y->X correction using stale cached versions:\n%+v", req3.Messages)
 	}
 
-	// M5: d2 detaches the Session; d1 (which cached wsX) forks historically -> must stay detached, not resurrect wsX!
+	// d2 detaches the Session. d1, which cached wsX, forks its history: the
+	// fork stays detached and does not bring wsX back.
 	if _, err := d2.client.SetSessionWorkspace(ctx, session.ID, contract.SetSessionWorkspace{Detach: true}); err != nil {
 		t.Fatalf("d2 detach: %v", err)
 	}
@@ -359,9 +360,9 @@ func userMessageIDs(msgs []models.Message) []models.MessageID {
 	return ids
 }
 
-// TestTwoDaemonFollowOnHoldsScopeLock verifies H3: cross-Daemon scope ownership
-// stays held through queued follow-on Runs so a peer Daemon receives 409 busy
-// instead of mutating workspace mid-follow-on.
+// TestTwoDaemonFollowOnHoldsScopeLock: cross-Daemon scope ownership stays held
+// through queued follow-on Runs so a peer Daemon receives 409 busy instead of
+// mutating workspace mid-follow-on.
 func TestTwoDaemonFollowOnHoldsScopeLock(t *testing.T) {
 	t.Parallel()
 	run1Started := make(chan struct{})

@@ -59,9 +59,9 @@ func TestScreenSeedsAHome(t *testing.T) {
 	}
 }
 
-// M5 and M6: the time between two frames of the real window on a lit
-// screen, while a reply streams into a conversation of 1,000 Messages and
-// while that conversation scrolls from its end to its start.
+// The time between two frames of the real window on a lit screen, while a reply
+// streams into a conversation of 1,000 Messages and while that conversation
+// scrolls from its end to its start.
 func TestScreenFrameIntervals(t *testing.T) {
 	if os.Getenv(screenEnv) == "" {
 		t.Skip("set " + screenEnv + "=1 to open the real window on the screen")
@@ -89,10 +89,10 @@ func TestScreenFrameIntervals(t *testing.T) {
 
 	messages := 2 * (screenPrompts + 1)
 	writeMeasures(t, "screen", slices.Concat(
-		streamed.measures("m5_stream", "Frames while a reply streams (M5)", fmt.Sprintf(
+		streamed.measures("stream_frames", "Frames while a reply streams", fmt.Sprintf(
 			"a reply of %d bytes streams into a conversation of %d Messages from the fake provider, with %s after each event",
 			len(screenReply()), 2*screenPrompts, screenPace)),
-		scrolled.measures("m6_scroll", "Frames while a long conversation scrolls (M6)", fmt.Sprintf(
+		scrolled.measures("scroll_frames", "Frames while a long conversation scrolls", fmt.Sprintf(
 			"a conversation of %d Messages scrolls from its end to its start, a wheel event of %d DIPs every %s",
 			messages, screenWheelStep, screenWheelEvery)),
 	))

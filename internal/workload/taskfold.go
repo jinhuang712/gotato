@@ -98,7 +98,7 @@ type contextInspector struct {
 
 // check inspects, for every Turn, the Transcript that Turn was built
 // from (the Session's first Messages, since a reference task never compacts)
-// and compares its prefix hash with the Turn's context_built Event (O9).
+// and compares its prefix hash with the Turn's context_built Event.
 func (c contextInspector) check(ctx context.Context, final *record.Record, builds []build, report *TaskReport) {
 	messages := final.Messages()
 	mismatch := func(detail string) {

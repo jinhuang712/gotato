@@ -14,11 +14,11 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The tests here check O3 on the bytes the model bridge sends where the
-// Session compacts and merges (the Runtime's goal O3). It plays the
+// The tests here check that nothing unplanned changes the prefix in the bytes
+// the model bridge sends, where the Session compacts and merges. They play the
 // long_session task as TestRequestOnlyGrowsAtItsEndAcrossCompactions does, and
-// encodes every request with the model bridge for each wire API, with the
-// facts of a Claude model, an OpenAI model and a DeepSeek model.
+// encodes every request with the model bridge for each wire API, with the facts
+// of a Claude model, an OpenAI model and a DeepSeek model.
 
 // pairKind says how request next follows request prev at the level of the
 // ModelRequest: it extends it, or a compaction closed a Segment between them
@@ -56,12 +56,12 @@ func classifyPair(t *testing.T, prev, next models.ModelRequest, segments map[str
 	return pairKind{kind: "merge", before: len(before), after: len(after), kept: kept}
 }
 
-// TestWireRequestOnlyGrowsAtItsEndAcrossCompactions checks the Runtime's goal
-// O3 on the model bridge's bytes where the Session compacts and merges. The
-// long_session task is played as in
-// TestRequestOnlyGrowsAtItsEndAcrossCompactions, with and without the model's
-// Recap, and the model bridge encodes every request for each wire API (Claude,
-// OpenAI and DeepSeek rules). In each pair of consecutive requests:
+// TestWireRequestOnlyGrowsAtItsEndAcrossCompactions checks the prefix in the
+// model bridge's bytes where the Session compacts and merges. The long_session
+// task is played as in TestRequestOnlyGrowsAtItsEndAcrossCompactions, with and
+// without the model's Recap, and the model bridge encodes every request for
+// each wire API (Claude, OpenAI and DeepSeek rules). In each pair of
+// consecutive requests:
 //
 //   - the cache key and every option keep their bytes, and the instruction
 //     keeps its own, apart from the closing sentence about the tags;

@@ -22,7 +22,7 @@ import (
 // lets an idle Session go.
 const stayEnv = "GOTATO_MEASURE_STAY"
 
-// The course of the long stay (M3).
+// The course of the long stay.
 const (
 	// stayStretches is how many times the person works and goes away.
 	stayStretches = 4
@@ -125,9 +125,9 @@ func (s *stay) work(name string) {
 	s.fake.Reset()
 }
 
-// M3: the memory of the window and the Daemon after a long stay: stretches of
-// work in new conversations, each followed by an absence in which the Daemon
-// lets its Sessions go. Once the window closes, the Daemon ends by itself.
+// The memory of the window and the Daemon after a long stay: stretches of work
+// in new conversations, each followed by an absence in which the Daemon lets
+// its Sessions go. Once the window closes, the Daemon ends by itself.
 func TestMeasureLongStay(t *testing.T) {
 	away, err := time.ParseDuration(os.Getenv(stayEnv))
 	if err != nil {
@@ -165,7 +165,7 @@ func TestMeasureLongStay(t *testing.T) {
 	case <-time.After(stayExit):
 		t.Errorf("the Daemon still runs %s after the window closed", stayExit)
 	}
-	writeMeasures(t, "stay", []measure{{ID: "m3_stay", Name: "Memory after a long stay (M3)", Value: last / first, Unit: "of the first conversation's",
+	writeMeasures(t, "stay", []measure{{ID: "stay", Name: "Memory after a long stay", Value: last / first, Unit: "of the first conversation's",
 		How: fmt.Sprintf("%d stretches of %d conversations of %d prompts on the real Daemon and a fake provider, each followed by %s away; the window drawn offscreen in the test's process; %s",
 			stayStretches, stayConversations, stayPrompts, away, strings.Join(s.log, "; "))}})
 }

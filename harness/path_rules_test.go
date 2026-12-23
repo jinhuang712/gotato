@@ -58,7 +58,7 @@ func TestRecentAccessedPathsFromEventsSurvivesQueuedSteer(t *testing.T) {
 		core.ToolResultCommitted{Message: resOld},
 		core.ReplyEnded{Message: tail[3]},
 		core.ToolResultCommitted{Message: resA},
-		// M8: queued steer committed after tool result before next PrepareTurn.
+		// The queued steer is committed after tool result before next PrepareTurn.
 		core.MessageCommitted{Message: tail[5]},
 	}
 	got := recentAccessedPathsFromEvents(events, tail)

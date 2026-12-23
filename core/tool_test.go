@@ -105,10 +105,11 @@ func toolResultsByCall(request models.ModelRequest) map[models.ToolCallID]models
 	return out
 }
 
-// TestEffectCapHidesToolsAboveIt is O10: Agents with every cap get a tool
-// at every Effect level, and the model calls all of them by name. A tool above
-// the cap is in no request and no listing, its code never runs, and its call
-// fails as a call to a tool this Session does not allow, which does not name it as available.
+// TestEffectCapHidesToolsAboveIt holds the Effect cap: Agents with every cap
+// get a tool at every Effect level, and the model calls all of them by name. A
+// tool above the cap is in no request and no listing, its code never runs, and
+// its call fails as a call to a tool this Session does not allow, which does
+// not name it as available.
 func TestEffectCapHidesToolsAboveIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

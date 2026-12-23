@@ -185,12 +185,13 @@ func checkCommittedOnceInOrder(t *testing.T, st store.Store, id string, accepted
 	}
 }
 
-// TestManyInstancesOneWriterWithMessages is O6 with prompts and messages
-// together: several instances take, concurrently and at random, prompts and
-// Steers, FollowUps and Interrupts for the same Sessions, and one instance is
-// killed partway. A message lands at most once; one a live instance accepted
-// is committed or dropped, never lost without a word; one that was refused
-// lands nowhere; and no instance calls the model for a Session it does not hold.
+// TestManyInstancesOneWriterWithMessages holds one owner across instances with
+// prompts and messages together: several instances take, concurrently and at
+// random, prompts and Steers, FollowUps and Interrupts for the same Sessions,
+// and one instance is killed partway. A message lands at most once; one a live
+// instance accepted is committed or dropped, never lost without a word; one
+// that was refused lands nowhere; and no instance calls the model for a Session
+// it does not hold.
 func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 	t.Parallel()
 	for _, kind := range []string{"memory", "file"} {

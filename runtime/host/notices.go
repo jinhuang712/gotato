@@ -16,7 +16,7 @@ import (
 )
 
 // defaultTimeAway is how long a Session must have been idle before a message
-// that starts a Run is followed by a time_away notice (F4.4).
+// that starts a Run is followed by a time_away notice.
 const defaultTimeAway = 30 * time.Minute
 
 // NoticeRequest is one notice from your service for a Session.
@@ -40,9 +40,9 @@ type NoticeResult struct {
 	MessageID string `json:"message_id"`
 }
 
-// Notice tells the model something that is not the user's words (F4.4). It
-// queues the notice and returns at once with the number of its notice_queued
-// Event; it never waits for the model, starts no Run and keeps none going.
+// Notice tells the model something that is not the user's words. It queues the
+// notice and returns at once with the number of its notice_queued Event; it
+// never waits for the model, starts no Run and keeps none going.
 //
 //   - When a Run is going on this Instance, the notice goes to its live
 //     Session and is committed right before the Run's next model call, after
@@ -178,10 +178,10 @@ func writeNoticeQueued(ctx context.Context, writer *store.Writer, request Notice
 }
 
 // queueTimeAway queues the time_away notice of a message that starts a Run
-// after the Session was idle longer than the Agent's threshold (F4.4). The
-// idle time is read from the Record: from the end of its last Run to now, so a
-// Session that was evicted, or loaded by another Instance, gets the notice the
-// same. A Session that has never finished a Run has none.
+// after the Session was idle longer than the Agent's threshold. The idle time
+// is read from the Record: from the end of its last Run to now, so a Session
+// that was evicted, or loaded by another Instance, gets the notice the same. A
+// Session that has never finished a Run has none.
 func (r *Runner) queueTimeAway(ctx context.Context, agent profile.AgentProfile, rec *record.Record, live *core.Session) {
 	last := rec.LastRunEnd()
 	now := r.clock.Now()

@@ -93,7 +93,8 @@ func TestContinueForkUnboundSelectsDirParentAndWorkspaceHelpIsRequired(t *testin
 	}))
 	defer srv.Close()
 
-	// M12: --continue --fork --unbound must pick the directory's latest session, not an unrelated unbound one.
+	// --continue --fork --unbound must pick the directory's latest session, not
+	// an unrelated unbound one.
 	c := client.New(client.Config{BaseURL: srv.URL})
 	o := options{dir: dir, workspace: "", cont: true, fork: true, unbound: true}
 	id, _, err := sessionFor(context.Background(), c, &o)
@@ -104,7 +105,7 @@ func TestContinueForkUnboundSelectsDirParentAndWorkspaceHelpIsRequired(t *testin
 		t.Fatalf("forked id=%q from=%q req=%+v, want child-unbound from dir-session with DetachWorkspace=true", id, forkedFrom, gotFork)
 	}
 
-	// L4: session workspace help advertises required_one and (--cd DIR | --detach).
+	// The help of session workspace advertises required_one and (--cd DIR | --detach).
 	var out, errs bytes.Buffer
 	if code := (Command{}).Execute([]string{"session", "workspace", "--help", "--json"}, failingReader{}, &out, &errs); code != 0 {
 		t.Fatalf("help exit = %d, stderr=%s", code, errs.String())

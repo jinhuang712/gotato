@@ -160,8 +160,8 @@ func (s conversationShape) checkTheRestStays(t *testing.T, before, after map[str
 	}
 }
 
-// TestARequestOnlyGrowsAtItsEndWithReasoning checks the Runtime's goal O3
-// on the bytes the Client sends when the replies carry reasoning, with the
+// TestARequestOnlyGrowsAtItsEndWithReasoning checks that the prefix holds in
+// the bytes the Client sends when the replies carry reasoning, with the
 // reasoning as each wire API's fake signs it. One Session plays four Runs,
 // three of them with a tool loop, and every pair of consecutive requests is
 // compared:

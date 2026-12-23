@@ -47,7 +47,7 @@ type Task struct {
 	Pause time.Duration
 	// CompactInPause compacts the Session halfway through the Pause.
 	CompactInPause bool
-	// Recap turns the Agent's model Recap on for the task (M3).
+	// Recap turns the Agent's model Recap on for the task.
 	Recap bool
 	// Check reports whether a play reached the task's goal, from the final
 	// text of each Run in order. It holds for any Model that does the task,

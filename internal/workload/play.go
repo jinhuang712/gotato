@@ -244,7 +244,7 @@ func (o *playObserver) toolEnded(e core.ToolEnded) {
 }
 
 // turnEnded adds a Turn's input and cached tokens, from the second Turn on: a
-// play's first has nothing cached yet (B1).
+// play's first has nothing cached yet.
 func (o *playObserver) turnEnded(e core.TurnEnded) {
 	if o.ended > 0 {
 		o.play.laterInput += e.Usage.InputTokens

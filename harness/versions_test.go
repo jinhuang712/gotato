@@ -33,7 +33,8 @@ func TestAWorkspaceDeltaIsNoBaseline(t *testing.T) {
 	if len(plan.required) != 1 || plan.required[0].Kind != postoffice.LetterWorkspaceContext {
 		t.Fatalf("required letters = %+v, want [workspace_context]", plan.required)
 	}
-	// H2: delta notice is explicitly tagged so compaction never mistakes it for a full baseline.
+	// The delta notice is explicitly tagged so compaction never mistakes it for
+	// a full baseline.
 	if !contract.IsWorkspaceDelta(plan.required[0].Text) {
 		t.Fatalf("delta notice is not marked as one:\n%s", plan.required[0].Text)
 	}

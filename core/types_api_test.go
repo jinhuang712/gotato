@@ -235,10 +235,10 @@ func TestTheContinueNoticeSaysWhereTheReplyStopped(t *testing.T) {
 	}
 }
 
-// Observed in Mow (I29): a DeepSeek Worker reasoned through all of its work
-// in one Turn, hit the output limit, and returned no Tool Call; the Loop took
-// the cut-off Message as the final answer and the Run completed with nothing
-// done. With MaxTruncatedContinuations set, such a Turn is continued instead.
+// Seen in use: a DeepSeek Worker reasoned through all of its work in one Turn,
+// hit the output limit, and returned no Tool Call; the Loop took the cut-off
+// Message as the final answer and the Run completed with nothing done. With
+// MaxTruncatedContinuations set, such a Turn is continued instead.
 func TestTruncatedTurnContinuesWithinTheBound(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -276,7 +276,7 @@ func TestTruncatedTurnContinuesWithinTheBound(t *testing.T) {
 			}
 			// The continuation is a notice the Model sees after the cut-off
 			// Turn, so the next request never ends on an assistant, and it is
-			// not the user's words (F4.4).
+			// not the user's words.
 			request, _ := model.LastRequest()
 			last := request.Messages[len(request.Messages)-1]
 			want := `<system:continue>` + core.TruncatedContinuationText + `</system:continue>`

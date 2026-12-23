@@ -14,18 +14,18 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// LiveReport is what a task that only a real Model plays measured, call by call
-// (the Runtime's goals M1, M2 and M3). Its tokens are the provider's count.
+// LiveReport is what a task that only a real Model plays measured, call by
+// call. Its tokens are the provider's count.
 type LiveReport struct {
 	// CostUSD is the cost of every call below and between: the Turns, which
 	// TaskReport.CostUSD counts alone, and the Recaps.
 	CostUSD float64 `json:"cost_usd,omitempty"`
-	// AtTurn is the request at the Turns M1 names, in the first play.
+	// AtTurn is the request at the Turns of turnsReported, in the first play.
 	AtTurn []TurnCall `json:"at_turn,omitempty"`
-	// AfterPause is the first request after the task's pause, one for each play
-	// (M2).
+	// AfterPause is the first request after the task's pause, one for each
+	// play.
 	AfterPause []ModelCall `json:"after_pause,omitempty"`
-	// Compactions are the compactions of every play, in order (M3).
+	// Compactions are the compactions of every play, in order.
 	Compactions []CompactionCall `json:"compactions,omitempty"`
 }
 

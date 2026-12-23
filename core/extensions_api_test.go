@@ -110,8 +110,8 @@ func TestARunEndsByItsCtx(t *testing.T) {
 
 // The core does not cap a Tool Result: an 8 MiB result, over the 4 MiB the old
 // cap allowed, reaches the next request whole and the Run completes, when the
-// Message limit leaves room for it. Until large results are spilled (F6.7),
-// it goes into the Context as it is.
+// Message limit leaves room for it. An Agent that spills no large result puts
+// it into the Context as it is.
 func TestALargeToolResultNoLongerFailsTheRun(t *testing.T) {
 	t.Parallel()
 	big := strings.Repeat("x", 8<<20)

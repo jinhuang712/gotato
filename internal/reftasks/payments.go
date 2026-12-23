@@ -9,10 +9,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// RecapCheck is the payments example of the Runtime's goal B12: an operations
-// assistant that reads payments, orders and logs works through a conversation,
-// and is then asked questions whose answers appeared only in Tool Results.
-// A team runs it on demand against its own gateway (internal/workload
+// RecapCheck is the payments example the Recap must keep the facts of: an
+// operations assistant that reads payments, orders and logs works through a
+// conversation, and is then asked questions whose answers appeared only in Tool
+// Results. A team runs it on demand against its own gateway (internal/workload
 // RunRecapCheck, or gotato-workload -recap-check -live); with Model set it
 // plays on a fake model, which is how its scoring is tested.
 type RecapCheck struct {

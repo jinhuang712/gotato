@@ -41,7 +41,8 @@ func TestRulesHTTPRoutesCRUDAndConflict(t *testing.T) {
 		t.Fatalf("Rule = %+v, err=%v", got, err)
 	}
 
-	// M14: Missing or null enabled field must return 400 rather than silently disabling the rule.
+	// A missing or null enabled field must return 400 rather than silently
+	// disabling the rule.
 	for _, body := range []string{`{"scope":"workspace","workspace":` + asJSON(t, ws) + `}`, `{"scope":"workspace","workspace":` + asJSON(t, ws) + `,"enabled":null}`} {
 		resp, err := http.Post(s.server.URL+"/daemon/v1/rules/use-deepseek", "application/json", strings.NewReader(body))
 		if err != nil {
