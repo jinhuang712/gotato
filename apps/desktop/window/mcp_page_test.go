@@ -39,7 +39,7 @@ func TestTheMCPCardOpensTheServersOfTheConversation(t *testing.T) {
 	if r.app.panes.settingsShown.Peek() || !r.app.panes.showsContext() {
 		t.Fatal("the card opened Settings")
 	}
-	for _, want := range []string{"17.6k", "Connected · 7 of 8 tools", "84 MB", "2% CPU", "Remote", "Connection failed", "Off · 3 tools", "Manage in Settings"} {
+	for _, want := range []string{"17.6k", "Share\nCalls\nProcess", "Connected · 7 of 8 tools", "84 MB", "2% CPU", "Remote", "Connection failed", "Off · 3 tools", "Manage in Settings"} {
 		if !r.shows(want) {
 			t.Errorf("missing %q in %q", want, r.tt.Texts())
 		}

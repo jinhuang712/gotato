@@ -138,7 +138,9 @@ func (v *mcpSession) showsProcess() bool { return v.width() >= mcpWithProcess }
 
 // tabs switch the list, and name its columns.
 func (v *mcpSession) tabs() {
-	name := func(text string) { v.cell(text, mcpUseColumn, v.look.muted).Style(s.FontSize(sizeCaption)) }
+	name := func(text string) ui.Element {
+		return v.cell(text, mcpUseColumn, v.look.muted).Style(s.FontSize(sizeCaption))
+	}
 	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, 2*gapLoose, 0), s.NoShrink(true)).Children(func() {
 		seg := v.segmentFrame(v.tab)
 		seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Show").Children(func() {
@@ -147,7 +149,7 @@ func (v *mcpSession) tabs() {
 			}
 		})
 		ui.Spacer()
-		name("Context")
+		name("Share").Tooltip("Of the context that all MCP servers take")
 		ui.Show(v.showsCalls, func() { name("Calls") })
 		ui.Show(func() bool { return v.tab.Get() == mcpTabServers }, func() {
 			ui.Show(v.showsProcess, func() { name("Process") })
