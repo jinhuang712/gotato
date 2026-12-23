@@ -2,18 +2,25 @@ package core
 
 import (
 	"testing"
+
+	"github.com/jinhuang712/gotato/models"
 )
+
+// checkArguments checks arguments against a Schema as a call of its Tool does.
+func checkArguments(declared, arguments []byte) error {
+	return schemaCache{}.check(models.ToolSpec{ID: "t", InputSchema: declared}, arguments)
+}
 
 func TestSchemaIntegerTypeRejectsFraction(t *testing.T) {
 	t.Parallel()
 	schema := []byte(`{"type":"object","properties":{"count":{"type":"integer"}},"additionalProperties":false}`)
-	if err := validateToolSchema(schema, []byte(`{"count":3}`)); err != nil {
+	if err := checkArguments(schema, []byte(`{"count":3}`)); err != nil {
 		t.Fatalf("whole number rejected for an integer schema: %v", err)
 	}
-	if err := validateToolSchema(schema, []byte(`{"count":1.5}`)); err == nil {
+	if err := checkArguments(schema, []byte(`{"count":1.5}`)); err == nil {
 		t.Fatal("fractional value accepted for an integer schema")
 	}
-	if err := validateToolSchema([]byte(`{"type":"number"}`), []byte(`1.5`)); err != nil {
+	if err := checkArguments([]byte(`{"type":"number"}`), []byte(`1.5`)); err != nil {
 		t.Fatalf("fractional value rejected for a number schema: %v", err)
 	}
 }
@@ -36,12 +43,69 @@ func TestSchemaAdditionalPropertiesReportsSortedKeys(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			for range 32 {
-				err := validateToolSchema([]byte(tc.schema), []byte(`{"extra_z":1,"extra_a":2}`))
+				err := checkArguments([]byte(tc.schema), []byte(`{"extra_z":1,"extra_a":2}`))
 				if err == nil || err.Error() != tc.want {
 					t.Fatalf("validation error = %v, want %q", err, tc.want)
 				}
 			}
 		})
+	}
+}
+
+// Two wrong arguments give the same message on every call, that of the member
+// whose name sorts first.
+func TestSchemaReportsWrongMembersInOrder(t *testing.T) {
+	t.Parallel()
+	schema := []byte(`{"properties":{"b":{"type":"string"},"a":{"type":"string"},"c":{"type":"string"}}}`)
+	for range 32 {
+		err := checkArguments(schema, []byte(`{"c":1,"b":2,"a":3}`))
+		if want := "arguments.a must be string"; err == nil || err.Error() != want {
+			t.Fatalf("validation error = %v, want %q", err, want)
+		}
+	}
+}
+
+func TestSchemaEnumOfAnyValue(t *testing.T) {
+	t.Parallel()
+	schema := []byte(`{"enum":["x",1.5,true,null,[1,"<a>"],{"a":[1]}]}`)
+	for _, allowed := range []string{`"x"`, `1.5`, `true`, `null`, `[1,"<a>"]`, `{"a":[1.0]}`} {
+		if err := checkArguments(schema, []byte(allowed)); err != nil {
+			t.Errorf("%s was refused: %v", allowed, err)
+		}
+	}
+	for _, refused := range []string{`"y"`, `1`, `false`, `[1]`, `{"a":1}`} {
+		err := checkArguments(schema, []byte(refused))
+		if want := `arguments must be one of: x, 1.5, true, null, [1,"<a>"], {"a":[1]}`; err == nil || err.Error() != want {
+			t.Errorf("%s: error = %v, want %q", refused, err, want)
+		}
+	}
+}
+
+// A keyword in a form Core does not know is left to the provider.
+func TestSchemaIgnoresAFormItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	schema := []byte(`{"type":["string","null"],"enum":"a","required":[1],"properties":{"p":true},"items":[{"type":"string"}],"additionalProperties":{}}`)
+	if err := checkArguments(schema, []byte(`{"p":1,"q":2}`)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A Schema is decoded once while its bytes stay, and again when they change.
+func TestSchemaIsKeptWhileItsBytesStay(t *testing.T) {
+	t.Parallel()
+	cache := schemaCache{}
+	spec := models.ToolSpec{ID: "t", InputSchema: []byte(`{"type":"object"}`)}
+	first, err := cache.of(spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec.InputSchema = []byte(`{"type":"object"}`)
+	if again, _ := cache.of(spec); again != first {
+		t.Fatal("the same Schema was decoded twice")
+	}
+	spec.InputSchema = []byte(`{"type":"array"}`)
+	if changed, _ := cache.of(spec); changed.Type != "array" {
+		t.Fatalf("a changed Schema kept its old type %q", changed.Type)
 	}
 }
 
@@ -65,7 +129,7 @@ func TestSchemaArrayItemsValidation(t *testing.T) {
 		},
 		"additionalProperties":false
 	}`)
-	if err := validateToolSchema(schema, []byte(`{"steps":[{"title":"build","state":"done"}]}`)); err != nil {
+	if err := checkArguments(schema, []byte(`{"steps":[{"title":"build","state":"done"}]}`)); err != nil {
 		t.Fatalf("valid array items rejected: %v", err)
 	}
 	for _, tc := range []struct {
@@ -93,7 +157,7 @@ func TestSchemaArrayItemsValidation(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := validateToolSchema(schema, []byte(tc.args))
+			err := checkArguments(schema, []byte(tc.args))
 			if err == nil || err.Error() != tc.want {
 				t.Fatalf("validation error = %v, want %q", err, tc.want)
 			}

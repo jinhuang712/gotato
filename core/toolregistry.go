@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,8 @@ type toolRegistry struct {
 	// fresh is true until the first Run: NewSession just resolved every
 	// ToolSet, so that Run does not resolve them again.
 	fresh bool
+	// schemas are what the arguments of the calls are checked against.
+	schemas schemaCache
 	// view is what every reader takes, from any goroutine.
 	view atomic.Pointer[toolView]
 }
@@ -47,6 +50,7 @@ func newToolRegistry(ctx context.Context, cfg *sessionConfig) (*toolRegistry, er
 	r := &toolRegistry{
 		sources: cfg.toolSources, pickSources: cfg.pickSources,
 		filter: cfg.toolFilter, maxEffect: cfg.maxEffect, searcher: cfg.toolSearcher,
+		schemas: schemaCache{},
 	}
 	if r.searcher == nil {
 		r.searcher = bm25Searcher{}
@@ -86,7 +90,10 @@ func (r *toolRegistry) show(got hostTools) *models.RuntimeError {
 	}
 	got.kept = kept
 	r.got = got
-	r.view.Store(r.buildView(got))
+	view := r.buildView(got)
+	// [LIVENESS] a ToolSource that keeps renaming its Tools does not grow the cache.
+	maps.DeleteFunc(r.schemas, func(id string, _ decodedSchema) bool { _, held := view.names[id]; return !held })
+	r.view.Store(view)
 	return nil
 }
 

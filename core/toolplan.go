@@ -58,7 +58,7 @@ func (t *turn) planCall(index int, call models.ToolCall) toolPlan {
 		return rejectedPlan(call, models.CodeToolArgumentFailure, fmt.Sprintf("arguments for %s are not valid JSON", call.ToolID))
 	}
 	arguments := toolArguments(call.Arguments)
-	if err := validateToolSchema(entry.spec.InputSchema, arguments); err != nil {
+	if err := r.s.tools.schemas.check(entry.spec, arguments); err != nil {
 		return rejectedPlan(call, models.CodeToolArgumentFailure, fmt.Sprintf("%s: %v", call.ToolID, err))
 	}
 	return toolPlan{

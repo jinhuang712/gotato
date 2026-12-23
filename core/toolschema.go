@@ -1,10 +1,12 @@
 package core
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -43,207 +45,229 @@ func toolArguments(arguments []byte) []byte {
 	return slices.Clone(arguments)
 }
 
-// validateToolSchema checks Tool arguments against the supported JSON Schema
-// subset. Core validates a JSON value rather than a Go struct, so `omitempty`
-// on a Go field never changes what `required` means here.
+// schema is a Tool's InputSchema as Core checks arguments against it. Core
+// checks a JSON value rather than a Go struct, so `omitempty` on a Go field
+// never changes what `required` means here.
 //
-// Enforced:
-//
-//	type                  object, array, string, boolean, number, integer, null
-//	enum                  value must match one of the declared entries
-//	properties            recursive validation of declared members
-//	required              declared member must be present
-//	additionalProperties  false rejects undeclared members
-//	items                 recursive validation of each array element
-//
-// Carried to the Model but not enforced by Core: description, format, and
-// every other keyword. An unknown keyword is ignored rather than rejected, so
-// a richer provider Schema still passes through unchanged.
-func validateToolSchema(schema, arguments []byte) error {
-	if len(schema) == 0 {
-		return nil
-	}
-	var root map[string]any
-	if err := json.Unmarshal(schema, &root); err != nil {
-		return fmt.Errorf("invalid InputSchema: %w", err)
-	}
-	var value any
-	if err := json.Unmarshal(arguments, &value); err != nil {
-		return fmt.Errorf("invalid arguments: %w", err)
-	}
-	return validateSchemaValue(root, value, "arguments")
+// Every other keyword is carried to the Model and not enforced: description,
+// format and the rest. One that is unknown, or that stands in a form Core does
+// not read, is ignored rather than rejected, so a richer provider Schema still
+// passes through unchanged.
+type schema struct {
+	Type string // object, array, string, boolean, number, integer or null
+	Enum []any  // the value is one of these
+	// Properties are the declared members, by name.
+	Properties []property
+	// Required are the members that must be present. Not nil, even when empty,
+	// it says that the value is an object.
+	Required []string
+	Closed   bool    // additionalProperties is false: no undeclared member
+	Items    *schema // of each array element
 }
 
-func validateSchemaValue(schema map[string]any, value any, path string) error {
-	if typ, ok := schema["type"].(string); ok && !schemaTypeMatches(typ, value) {
-		return fmt.Errorf("%s must be %s", path, typ)
-	}
-	if err := checkSchemaEnum(schema, value, path); err != nil {
-		return err
-	}
-	if err := checkSchemaRequired(schema, value, path); err != nil {
-		return err
-	}
-	if err := checkSchemaItems(schema, value, path); err != nil {
-		return err
-	}
-	properties, _ := schema["properties"].(map[string]any)
-	object, ok := value.(map[string]any)
-	if !ok {
-		return nil
-	}
-	if err := checkSchemaProperties(properties, object, path); err != nil {
-		return err
-	}
-	return checkSchemaAdditional(schema, properties, object, path)
+// property is a declared member of an object.
+type property struct {
+	name  string
+	value *schema
 }
 
-// checkSchemaEnum fails when the Schema declares an enum the value is not in.
-func checkSchemaEnum(schema map[string]any, value any, path string) error {
-	if allowed, ok := schema["enum"].([]any); ok && len(allowed) > 0 {
-		if !enumAllows(allowed, value) {
-			// The allowed values come from the declared Schema, so naming
-			// them is safe. The received value is provider payload and stays
-			// out of the message.
-			return fmt.Errorf("%s must be one of: %s", path, describeEnum(allowed))
-		}
+// readSchema takes the keywords Core enforces from a decoded Schema.
+func readSchema(declared map[string]any) *schema {
+	s := &schema{}
+	s.Type, _ = declared["type"].(string)
+	s.Enum, _ = declared["enum"].([]any)
+	if additional, ok := declared["additionalProperties"].(bool); ok {
+		s.Closed = !additional
 	}
-	return nil
-}
-
-// checkSchemaRequired fails when a required member is missing, or the value is no object.
-func checkSchemaRequired(schema map[string]any, value any, path string) error {
-	required, ok := schema["required"].([]any)
-	if !ok {
-		return nil
+	if items, ok := declared["items"].(map[string]any); ok {
+		s.Items = readSchema(items)
 	}
-	object, isObject := value.(map[string]any)
-	if !isObject {
-		return fmt.Errorf("%s must be object", path)
-	}
-	for _, raw := range required {
-		name, isString := raw.(string)
-		if isString {
-			if _, exists := object[name]; !exists {
-				return fmt.Errorf("%s.%s is required", path, name)
+	if required, ok := declared["required"].([]any); ok {
+		s.Required = make([]string, 0, len(required))
+		for _, entry := range required {
+			if name, ok := entry.(string); ok {
+				s.Required = append(s.Required, name)
 			}
 		}
 	}
+	properties, _ := declared["properties"].(map[string]any)
+	for _, name := range slices.Sorted(maps.Keys(properties)) {
+		member, _ := properties[name].(map[string]any)
+		s.Properties = append(s.Properties, property{name: name, value: readSchema(member)})
+	}
+	return s
+}
+
+// check says what is wrong with a decoded JSON value, whose place in the
+// arguments path names, or returns nil. The text goes to the Model: it names
+// what the Schema declares and never the value the provider sent.
+func (s *schema) check(value any, path string) error {
+	if !typeMatches(s.Type, value) {
+		return fmt.Errorf("%s must be %s", path, s.Type)
+	}
+	if len(s.Enum) > 0 && !s.allows(value) {
+		return fmt.Errorf("%s must be one of: %s", path, enumText(s.Enum))
+	}
+	switch value := value.(type) {
+	case map[string]any:
+		return s.checkMembers(value, path)
+	case []any:
+		if s.Required == nil && s.Items != nil {
+			return s.Items.checkEach(value, path)
+		}
+	}
+	if s.Required != nil {
+		return fmt.Errorf("%s must be object", path)
+	}
 	return nil
 }
 
-// checkSchemaItems validates each array element against the declared items Schema.
-func checkSchemaItems(schema map[string]any, value any, path string) error {
-	itemSchema, ok := schema["items"].(map[string]any)
-	if !ok {
-		return nil
-	}
-	items, ok := value.([]any)
-	if !ok {
-		return nil
-	}
+// allows reports whether the enum holds value.
+func (s *schema) allows(value any) bool {
+	return slices.ContainsFunc(s.Enum, func(allowed any) bool { return reflect.DeepEqual(allowed, value) })
+}
+
+// checkEach checks every element of an array against s, the Schema of one.
+func (s *schema) checkEach(items []any, path string) error {
 	for i, item := range items {
-		if err := validateSchemaValue(itemSchema, item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
+		if err := s.check(item, fmt.Sprintf("%s[%d]", path, i)); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// checkSchemaProperties validates each present member against its declared Schema.
-func checkSchemaProperties(properties, object map[string]any, path string) error {
-	for name, rawSchema := range properties {
-		if raw, exists := object[name]; exists {
-			if child, ok := rawSchema.(map[string]any); ok {
-				if err := validateSchemaValue(child, raw, path+"."+name); err != nil {
-					return err
-				}
+// checkMembers checks the members of an object: the required ones, then those
+// that are declared, then those that are not.
+func (s *schema) checkMembers(object map[string]any, path string) error {
+	for _, name := range s.Required {
+		if _, exists := object[name]; !exists {
+			return fmt.Errorf("%s.%s is required", path, name)
+		}
+	}
+	for _, member := range s.Properties {
+		if value, exists := object[member.name]; exists {
+			if err := member.value.check(value, path+"."+member.name); err != nil {
+				return err
 			}
 		}
+	}
+	if s.Closed {
+		return s.checkUndeclared(object, path)
 	}
 	return nil
 }
 
-// checkSchemaAdditional fails on an undeclared member when additionalProperties is false.
-func checkSchemaAdditional(schema, properties, object map[string]any, path string) error {
-	if additional, ok := schema["additionalProperties"].(bool); ok && !additional {
-		for _, name := range slices.Sorted(maps.Keys(object)) {
-			if _, declared := properties[name]; !declared {
-				if len(properties) > 0 {
-					allowed := slices.Sorted(maps.Keys(properties))
-					return fmt.Errorf("%s.%s is not allowed; allowed: %s", path, name, strings.Join(allowed, ", "))
-				}
-				return fmt.Errorf("%s.%s is not allowed", path, name)
-			}
+// checkUndeclared fails on a member of object that a closed Schema does not
+// declare.
+func (s *schema) checkUndeclared(object map[string]any, path string) error {
+	declared := make([]string, 0, len(s.Properties))
+	for _, member := range s.Properties {
+		declared = append(declared, member.name)
+	}
+	for _, name := range slices.Sorted(maps.Keys(object)) {
+		if slices.Contains(declared, name) {
+			continue
 		}
+		if len(declared) == 0 {
+			return fmt.Errorf("%s.%s is not allowed", path, name)
+		}
+		return fmt.Errorf("%s.%s is not allowed; allowed: %s", path, name, strings.Join(declared, ", "))
 	}
 	return nil
 }
 
-// enumAllows compares a decoded JSON value against the declared enum. Both
-// sides come from encoding/json, so the dynamic types are limited to string,
-// float64, bool, and nil.
-func enumAllows(allowed []any, value any) bool {
-	for _, candidate := range allowed {
-		if enumMatches(candidate, value) {
-			return true
-		}
-	}
-	return false
-}
-
-// enumMatches reports whether value equals candidate, one value of an enum.
-func enumMatches(candidate, value any) bool {
-	switch expected := candidate.(type) {
-	case string:
-		return equalAs(expected, value)
-	case float64:
-		return equalAs(expected, value)
-	case bool:
-		return equalAs(expected, value)
-	case nil:
-		return value == nil
-	}
-	return false
-}
-
-// equalAs reports whether value is a T equal to expected.
-func equalAs[T comparable](expected T, value any) bool {
-	actual, ok := value.(T)
-	return ok && actual == expected
-}
-
-func describeEnum(allowed []any) string {
+// enumText lists the values of an enum: a string without quotes, a number as Go
+// prints it, and everything else as JSON.
+func enumText(allowed []any) string {
 	names := make([]string, 0, len(allowed))
-	for _, candidate := range allowed {
-		names = append(names, fmt.Sprintf("%v", candidate))
+	for _, value := range allowed {
+		switch value.(type) {
+		case string, float64:
+			names = append(names, fmt.Sprint(value))
+		default:
+			names = append(names, jsonText(value))
+		}
 	}
 	return strings.Join(names, ", ")
 }
 
-func schemaTypeMatches(typ string, value any) bool {
+// jsonText is a decoded JSON value as JSON again, with < and > as they are.
+func jsonText(value any) string {
+	var out strings.Builder
+	encoder := json.NewEncoder(&out)
+	encoder.SetEscapeHTML(false)
+	// A value that came from JSON always encodes.
+	_ = encoder.Encode(value)
+	return strings.TrimSuffix(out.String(), "\n")
+}
+
+// typeMatches reports whether value is of the JSON type typ. A type Core does
+// not know, or none, matches every value.
+func typeMatches(typ string, value any) bool {
 	switch typ {
 	case "object":
-		_, ok := value.(map[string]any)
-		return ok
+		return isA[map[string]any](value)
 	case "array":
-		_, ok := value.([]any)
-		return ok
+		return isA[[]any](value)
 	case "string":
-		_, ok := value.(string)
-		return ok
+		return isA[string](value)
 	case "boolean":
-		_, ok := value.(bool)
-		return ok
+		return isA[bool](value)
 	case "number":
-		_, ok := value.(float64)
-		return ok
+		return isA[float64](value)
 	case "integer":
 		number, ok := value.(float64)
 		return ok && number == math.Trunc(number)
 	case "null":
 		return value == nil
-	default:
-		return true
 	}
+	return true
+}
+
+func isA[T any](value any) bool {
+	_, ok := value.(T)
+	return ok
+}
+
+// schemaCache keeps the decoded Schemas of the Tools that were called, by the
+// ID of each, while their bytes stay. A ToolSource supplies its Tools anew on
+// every Turn, mostly with the Schemas it gave before, and most Tools are never
+// called. Only the Run in flight uses it, so it has no lock.
+type schemaCache map[string]decodedSchema
+
+type decodedSchema struct {
+	source []byte
+	schema *schema
+}
+
+// check says what is wrong with the arguments of a call to the Tool of spec, or
+// returns nil. A Tool without a Schema takes everything.
+func (c schemaCache) check(spec models.ToolSpec, arguments []byte) error {
+	if len(spec.InputSchema) == 0 {
+		return nil
+	}
+	declared, err := c.of(spec)
+	if err != nil {
+		return err
+	}
+	var value any
+	if err := json.Unmarshal(arguments, &value); err != nil {
+		return fmt.Errorf("invalid arguments: %w", err)
+	}
+	return declared.check(value, "arguments")
+}
+
+// of is the decoded Schema of spec.
+func (c schemaCache) of(spec models.ToolSpec) (*schema, error) {
+	if kept, found := c[spec.ID]; found && bytes.Equal(kept.source, spec.InputSchema) {
+		return kept.schema, nil
+	}
+	var declared map[string]any
+	if err := json.Unmarshal(spec.InputSchema, &declared); err != nil {
+		return nil, fmt.Errorf("invalid InputSchema: %w", err)
+	}
+	decoded := decodedSchema{source: spec.InputSchema, schema: readSchema(declared)}
+	c[spec.ID] = decoded
+	return decoded.schema, nil
 }
