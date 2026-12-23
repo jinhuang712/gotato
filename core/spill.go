@@ -93,18 +93,16 @@ func spillPreview(body string, pages, preview int, firstPage string) string {
 
 // resultPages is how many pages read_result makes of body under the ref name.
 // The read_result of compaction.ReadBack says it, since what it writes around a
-// page takes room in it. For any other they are the pages of the ReadBack's
-// page size.
-func (a *Session) resultPages(name, body string) int {
+// page takes room in it. For any other they are pages of page bytes.
+func resultPages(tools *toolView, name, body string, page int) int {
 	pages := 0
-	if entry, ok := a.tools.registry.lookup(ref.ReadResult); ok {
+	if entry, ok := tools.names[ref.ReadResult]; ok {
 		if pager, ok := entry.tool.(interface{ ResultPages(name, body string) int }); ok {
 			// [LIVENESS] a Tool of the host that panics here costs the count, not the result.
 			_ = callHost("ResultPages", func() error { pages = pager.ResultPages(name, body); return nil })
 		}
 	}
 	if pages < 1 {
-		page := a.def.spillPage
 		pages = len(text.Paginate(text.SplitLines(body, page), page))
 	}
 	return pages
@@ -112,8 +110,8 @@ func (a *Session) resultPages(name, body string) int {
 
 // firstPageCall writes the call that reads page 1 of name, as the Model makes it
 // in this Session.
-func (a *Session) firstPageCall(name string) string {
-	if a.tools.registry.throughCall(ref.ReadResult) {
+func firstPageCall(tools *toolView, name string) string {
+	if tools.names[ref.ReadResult].behindCall {
 		return firstPageThroughCall(name)
 	}
 	return fmt.Sprintf("%s(ref=%q, page=1)", ref.ReadResult, name)
@@ -156,8 +154,8 @@ func (a *Session) keepsSpilled() (keeps bool, failure *models.RuntimeError) {
 // Message can record its position. It returns the result as the Transcript holds
 // it: a preview in place of the text, the Parts that are not text kept as they
 // were, and Spilled set.
-func (r *run) spill(toolID string, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
-	a := r.s
+func (t *turn) spill(toolID string, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
+	r, a := t.run, t.run.s
 	// With no ReadBack nothing would read the body back.
 	if a.def.spillPage < 1 || textBytes(result.Content) <= a.def.spillPage {
 		return result, nil
@@ -181,7 +179,8 @@ func (r *run) spill(toolID string, result models.ToolResult) (models.ToolResult,
 		return result, runtimeError(models.CodeStoreFailure, "spill", "the Journal did not return the spilled result it wrote", nil)
 	}
 	name := ref.Result(string(result.CallID)).String()
-	preview := spillPreview(body, a.resultPages(name, body), min(int(a.def.limits.SpillPreviewBytes), a.def.spillPage), a.firstPageCall(name))
+	tools := t.request.tools
+	preview := spillPreview(body, resultPages(tools, name, body, a.def.spillPage), min(int(a.def.limits.SpillPreviewBytes), a.def.spillPage), firstPageCall(tools, name))
 	result.Content = spilledContent(result.Content, preview)
 	result.Spilled = &models.SpilledResult{Seq: seq, Bytes: len(body)}
 	return result, nil
@@ -201,7 +200,7 @@ func textBytes(parts []models.ContentPart) int {
 // spilledContent is the content of a spilled result: the preview in place of
 // the text, then the Parts of parts that are not text, as they were.
 func spilledContent(parts []models.ContentPart, preview string) []models.ContentPart {
-	content := []models.ContentPart{{Kind: models.ContentKindText, Text: preview}}
+	content := textContent(preview)
 	for _, part := range parts {
 		if part.Kind != models.ContentKindText {
 			content = append(content, part)

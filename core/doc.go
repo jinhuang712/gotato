@@ -71,8 +71,9 @@
 //     request), estimate.go (its size by part), reply.go (reading the Model's
 //     reply), history.go and eventwrite.go (what a Turn writes), inspect.go
 //     (InspectContext) and spill.go (a long result kept out of the Context).
-//     For Tools toolregistry.go and toolcatalog.go (the Session's catalog),
-//     toolsource.go and toolrefresh.go (Tools that change between Turns),
+//     For Tools toolview.go (the Tools at one moment), toolcatalog.go (how a
+//     view is made), toolregistry.go, toolsource.go and toolrefresh.go (asking
+//     the host for them),
 //     pick.go and callthrough.go (finding and running the Tools a request does
 //     not declare), toolplan.go, toolbatch.go, toolgroup.go and toolworker.go
 //     (the calls of a reply, from their check to their results). hostlink.go
@@ -87,9 +88,8 @@
 // A Session is built from parts that each do one job (decision 048), declared
 // in the file of their job: def and host (session.go), life
 // (sessionlifecycle.go), run (run.go), events (eventwrite.go), history
-// (history.go), tools (toolregistry.go) and queue (controlqueue.go). Four have
-// a lock, taken in this order: events, run, queue; the tools lock is taken with
-// none of them held.
+// (history.go), tools (toolregistry.go) and queue (controlqueue.go). Three have a
+// lock, taken in this order: events, run, queue.
 //
 // The names, in the order a reader needs them:
 //

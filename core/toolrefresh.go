@@ -1,85 +1,54 @@
 package core
 
 import (
-	"context"
-
 	"github.com/jinhuang712/gotato/models"
 )
 
-// prepareToolSets flushes RunStarted before resolving deferred ToolSets and
-// refreshes the Session's ToolSets for this Run.
-// [LIVENESS] a slow ToolSet cannot delay delivery of RunStarted.
-func (r *run) prepareToolSets() *models.RuntimeError {
-	if registry := r.s.tools.registry; len(registry.sets) > 0 && !registry.fresh {
-		if err := r.flush(); err != nil {
-			return err
-		}
-	}
-	return r.refreshToolSets()
-}
-
-// refreshToolSets resolves the ToolSets at the start of a Run. The first Run
-// reuses NewSession's resolution when available. A ToolSet that fails is
+// prepareToolSets resolves the ToolSets at the start of the Run. The first Run
+// uses NewSession's resolution when there is one. A ToolSet that fails is
 // skipped with an ExtensionFailed Event.
-func (r *run) refreshToolSets() *models.RuntimeError {
-	a := r.s
-	if len(a.tools.registry.sets) == 0 {
+func (r *run) prepareToolSets() *models.RuntimeError {
+	tools := r.s.tools
+	if len(tools.sets) == 0 {
 		return nil
 	}
-	results, err := a.tools.registry.resolveAll(r.ctx)
-	if err != nil {
-		return asRuntimeError(err)
+	got := tools.got
+	if !tools.fresh {
+		// [LIVENESS] a slow ToolSet cannot delay the delivery of RunStarted, so it is written first.
+		if failure := r.flush(); failure != nil {
+			return failure
+		}
+		var failure *models.RuntimeError
+		if got, failure = tools.askSets(r.ctx, got); failure != nil {
+			return failure
+		}
 	}
-	kept, err := a.tools.registry.screen(a.tools.registry.catalogIDs(results))
-	if err != nil {
-		return asRuntimeError(err)
+	tools.fresh = false
+	if failure := tools.show(got); failure != nil {
+		return failure
 	}
-	a.tools.mu.Lock()
-	unavailable := a.tools.registry.apply(results, kept)
-	a.tools.mu.Unlock()
-	for _, name := range unavailable {
-		a.stage(ExtensionFailed{Header: r.header(), Stage: "toolset:" + name, Code: models.CodeToolResolutionFailure})
+	for _, name := range tools.view.Load().unavailable() {
+		r.s.stage(ExtensionFailed{Header: r.header(), Stage: "toolset:" + name, Code: models.CodeToolResolutionFailure})
 	}
 	return nil
 }
 
-// refreshTools re-reads every ToolSource and asks the filter again, with no
-// lock held, then swaps both in. Static Tools and ToolSets are untouched; only
-// the dynamic part of the registry is rebuilt. sourceErr is a failure of the
-// ToolSources, which leaves the last set in place; filterErr is a failure of
-// the filter.
-func (a *Session) refreshTools(ctx context.Context) (sourceErr, filterErr error) {
-	if !a.tools.registry.hasSources() {
-		return nil, nil
-	}
-	supplied, err := a.tools.registry.collectSources(ctx)
-	if err != nil {
-		return err, nil
-	}
-	kept, err := a.tools.registry.screen(a.tools.registry.catalogIDs(nil))
-	if err != nil {
-		return nil, err
-	}
-	a.tools.mu.Lock()
-	defer a.tools.mu.Unlock()
-	a.tools.registry.refreshSources(supplied, kept)
-	return nil, nil
-}
-
-// refreshTools is Session.refreshTools for a Run: a ToolSource that fails leaves
-// the last set in place and stores an ExtensionFailed Event, as a failing
-// ToolSet does. Only a ctx that ended, or a filter that failed, fails the Run.
+// refreshTools reads every ToolSource again before a model call, and asks the
+// filter. A ToolSource that fails leaves the last view in place and stores an
+// ExtensionFailed Event, as a failing ToolSet does. Only a ctx that ended, or a
+// filter that failed, fails the Run.
 func (r *run) refreshTools() *models.RuntimeError {
-	sourceErr, filterErr := r.s.refreshTools(r.ctx)
-	if filterErr != nil {
-		return asRuntimeError(filterErr)
-	}
-	if sourceErr == nil {
+	tools := r.s.tools
+	if !tools.hasSources() {
 		return nil
 	}
-	if failure := contextFailure(r.ctx, "ToolSource"); failure != nil {
-		return failure
+	got, failure := tools.askSources(r.ctx)
+	if failure == nil {
+		return tools.show(got)
 	}
-	r.s.stage(ExtensionFailed{Header: r.header(), Stage: "toolsource", Code: asRuntimeError(sourceErr).Code})
+	if ended := contextFailure(r.ctx, "ToolSource"); ended != nil {
+		return ended
+	}
+	r.s.stage(ExtensionFailed{Header: r.header(), Stage: "toolsource", Code: failure.Code})
 	return nil
 }

@@ -86,7 +86,7 @@ func newSession(cfg *sessionConfig, caps Capabilities, spillPage int, registry *
 			id: id, model: cfg.model, instruction: cfg.instruction, extensions: cfg.extensions, limits: cfg.limits,
 			spillPage: spillPage, sampling: cfg.sampling, cacheKey: cfg.cacheKey, contextBuilder: cfg.contextBuilder,
 		},
-		tools:   sessionTools{registry: registry},
+		tools:   registry,
 		history: sessionHistory{transcript: cfg.transcript},
 		queue:   newControlQueue(controlCapacity(cfg.limits.MaxSteerMessages), controlCapacity(cfg.limits.MaxFollowUpMessages), controlCapacity(cfg.limits.MaxNotices)),
 		host:    sessionHost{onRunStart: cfg.onRunStart, handoff: cfg.handoff, requestID: cfg.requestID},
@@ -198,8 +198,8 @@ type Session struct {
 	events sessionEvents
 	// history is the committed history, such as a record.Record, and its size.
 	history sessionHistory
-	// tools is the Tool registry, with its own lock.
-	tools sessionTools
+	// tools is the Tool registry, whose view any goroutine may read.
+	tools *toolRegistry
 	// queue holds the messages that wait for a Run (Steer, FollowUp,
 	// Interrupt, notice); see controlQueue.
 	queue *controlQueue
@@ -208,9 +208,8 @@ type Session struct {
 }
 
 // A Session is built from parts that each do one job (decision 048): def, life,
-// run, events, history, tools, queue and host. Four of them have a lock:
-// events.mu, run.mu, the queue's own and tools.mu. The order is events, then
-// run, then queue; tools.mu is taken with none of them held and no host call
+// run, events, history, tools, queue and host. Three of them have a lock:
+// events.mu, run.mu and the queue's own, taken in that order, and no host call
 // is made under any. A part is read and tested alone, and the Session calls
 // them in order.
 

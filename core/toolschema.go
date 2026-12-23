@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-func validateToolSpec(spec models.ToolSpec) error {
+func validateToolSpec(spec models.ToolSpec) *models.RuntimeError {
 	if strings.TrimSpace(spec.ID) == "" {
 		return runtimeError(models.CodeInvalidArgument, "ToolSpec", "Tool ID is empty", nil)
 	}

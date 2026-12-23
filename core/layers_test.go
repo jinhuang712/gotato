@@ -80,6 +80,7 @@ var fileLayer = map[string]int{
 	"toolrefresh.go":      layerSession,
 	"toolregistry.go":     layerSession,
 	"toolsource.go":       layerSession,
+	"toolview.go":         layerSession,
 	"toolworker.go":       layerSession,
 	"turn.go":             layerSession,
 }

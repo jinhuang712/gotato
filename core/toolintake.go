@@ -1,6 +1,10 @@
 package core
 
-import "github.com/jinhuang712/gotato/models"
+import (
+	"errors"
+
+	"github.com/jinhuang712/gotato/models"
+)
 
 // toolEntry is a Tool as the registry holds it: with the Spec it read once,
 // when the Tool entered (see intake).
@@ -16,7 +20,7 @@ type toolEntry struct {
 // not repeat, and check, when it is not nil, refuses the names a source may not
 // take. A Tool that is nil, whose Spec panics or is invalid, or whose ID is
 // taken fails the whole source: the caller never keeps part of it.
-func intake(what string, tools []models.Tool, held []toolEntry, check func(models.ToolSpec) error) ([]toolEntry, error) {
+func intake(what string, tools []models.Tool, held []toolEntry, check func(models.ToolSpec) *models.RuntimeError) ([]toolEntry, *models.RuntimeError) {
 	taken := make(map[string]bool, len(held)+len(tools))
 	for _, entry := range held {
 		taken[entry.spec.ID] = true
@@ -25,8 +29,8 @@ func intake(what string, tools []models.Tool, held []toolEntry, check func(model
 	err := callHost("Tool.Spec", func() error {
 		for _, tool := range tools {
 			spec := cloneToolSpec(tool.Spec())
-			if err := admitSpec(what, spec, taken, check); err != nil {
-				return err
+			if failure := admitSpec(what, spec, taken, check); failure != nil {
+				return failure
 			}
 			taken[spec.ID] = true
 			entries = append(entries, toolEntry{tool: tool, spec: spec})
@@ -34,18 +38,18 @@ func intake(what string, tools []models.Tool, held []toolEntry, check func(model
 		return nil
 	})
 	// [LIVENESS] a nil Tool, or a Spec that panics, fails its source instead of the process.
-	if panicked, ok := err.(*panicError); ok {
+	if panicked, ok := errors.AsType[*panicError](err); ok {
 		return nil, runtimeError(models.CodeInvalidArgument, what, panicked.Public(), err)
 	}
 	if err != nil {
-		return nil, err
+		return nil, asRuntimeError(err)
 	}
 	return entries, nil
 }
 
 // admitSpec checks the Spec of a Tool that enters from what: it is valid,
 // check allows it, and its ID is not taken.
-func admitSpec(what string, spec models.ToolSpec, taken map[string]bool, check func(models.ToolSpec) error) error {
+func admitSpec(what string, spec models.ToolSpec, taken map[string]bool, check func(models.ToolSpec) *models.RuntimeError) *models.RuntimeError {
 	if err := validateToolSpec(spec); err != nil {
 		return err
 	}

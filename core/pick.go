@@ -51,9 +51,11 @@ func WithToolSearcher(searcher ToolSearcher) SessionOption {
 	}
 }
 
-// pickTool is the Tool the Model finds other Tools with.
+// pickTool is the Tool the Model finds other Tools with. It answers from the view
+// that declared it.
 type pickTool struct {
-	registry    *toolRegistry
+	view        *toolView
+	searcher    ToolSearcher
 	description string
 }
 
@@ -77,9 +79,9 @@ func (t *pickTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if query == "" {
 		return models.ToolResult{}, runtimeError(models.CodeToolArgumentFailure, models.PickToolName, "query is empty", nil)
 	}
-	found, named := t.registry.named(query)
+	found, named := t.view.named(query)
 	if !named {
-		ranked, err := t.registry.rank(ctx, query)
+		ranked, err := t.rank(ctx, query)
 		if err != nil {
 			return models.ToolResult{}, err
 		}
@@ -87,7 +89,7 @@ func (t *pickTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	}
 	return models.ToolResult{
 		Status:  models.ToolResultStatusOK,
-		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: found}},
+		Content: textContent(found),
 	}, nil
 }
 
@@ -95,36 +97,36 @@ func (t *pickTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 // call, the Tools the request declares, a ToolSet that is unavailable now, or a
 // group, which is what comes before the first dot of an ID. ok is false for a
 // query of words.
-func (r *toolRegistry) named(query string) (found string, ok bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if found, ok := r.toolsNamed(query); ok {
+func (v *toolView) named(query string) (found string, ok bool) {
+	if found, ok := v.toolsNamed(query); ok {
 		return found, true
 	}
-	if set := r.unavailableSetLocked(query + "."); set == query {
-		return set + " is unavailable now; try again in a later Run.", true
+	if slices.Contains(v.unavailable(), query) {
+		return query + " is unavailable now; try again in a later Run.", true
 	}
-	if set := r.unavailableSetLocked(query); set != "" {
+	if set := v.unavailableSet(query); set != "" {
 		return query + " is in " + set + ", which is unavailable now; try again in a later Run.", true
 	}
-	return r.groupText(query)
+	return v.groupText(query)
 }
 
 // toolsNamed answers a query in which every word names a Tool: the definitions
-// of those behind call, then which the request declares already. The caller
-// holds mu.
-func (r *toolRegistry) toolsNamed(query string) (found string, ok bool) {
+// of those behind call, then which the request declares already.
+func (v *toolView) toolsNamed(query string) (found string, ok bool) {
 	names := strings.FieldsFunc(query, func(c rune) bool { return c == ',' || unicode.IsSpace(c) })
 	specs := make([]models.ToolSpec, 0, len(names))
 	var declared []string
 	for _, name := range names {
-		if entry, reached := r.reached[name]; reached {
+		switch entry, known := v.names[name]; {
+		case !known:
+			return "", false
+		case entry.behindCall:
 			specs = append(specs, entry.spec)
-		} else if entry, listed := r.byQualified[name]; listed {
+		default:
 			declared = append(declared, entry.spec.ID)
 		}
 	}
-	if len(names) == 0 || len(specs)+len(declared) != len(names) {
+	if len(names) == 0 {
 		return "", false
 	}
 	var lines []string
@@ -142,9 +144,9 @@ func (r *toolRegistry) toolsNamed(query string) (found string, ok bool) {
 }
 
 // groupText lists the Tools of the group name; ok is false when there is none.
-func (r *toolRegistry) groupText(name string) (text string, ok bool) {
+func (v *toolView) groupText(name string) (text string, ok bool) {
 	var lines []string
-	for _, spec := range r.reachedSpecs() {
+	for _, spec := range specsOf(v.reached) {
 		if strings.HasPrefix(spec.ID, name+".") {
 			lines = append(lines, nameLine(spec))
 		}
@@ -215,16 +217,14 @@ func firstLine(text string) string {
 
 // rank asks the searcher about one query. A panic or an error is a failure of
 // the call, which the Model reads as a failed Tool Result.
-func (r *toolRegistry) rank(ctx context.Context, query string) ([]models.ToolSpec, error) {
-	r.mu.Lock()
-	candidates := cloneToolSpecs(r.reachedSpecs())
-	r.mu.Unlock()
+func (t *pickTool) rank(ctx context.Context, query string) ([]models.ToolSpec, error) {
+	candidates := cloneToolSpecs(specsOf(t.view.reached))
 	if len(candidates) == 0 {
 		return nil, nil
 	}
 	var ranked []string
 	err := callHost("ToolSearcher", func() (failure error) {
-		ranked, failure = r.searcher.Search(ctx, query, candidates)
+		ranked, failure = t.searcher.Search(ctx, query, candidates)
 		return failure
 	})
 	if err != nil {
@@ -241,8 +241,10 @@ func knownRanked(ranked []string, candidates []models.ToolSpec) []models.ToolSpe
 	}
 	out := make([]models.ToolSpec, 0, len(ranked))
 	for _, id := range ranked {
-		if spec, ok := known[id]; ok && !slices.ContainsFunc(out, func(s models.ToolSpec) bool { return s.ID == id }) {
+		if spec, ok := known[id]; ok {
 			out = append(out, spec)
+			// Named once, it is not to be found again.
+			delete(known, id)
 		}
 	}
 	return out

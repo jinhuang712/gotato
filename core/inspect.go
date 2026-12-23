@@ -49,12 +49,14 @@ func (a *Session) InspectContext(ctx context.Context) (ContextInspection, error)
 		return ContextInspection{}, runtimeError(models.CodeBusy, "InspectContext", "Session is processing a Run", nil)
 	}
 	defer func() { <-a.life.admission }()
-	sourceErr, filterErr := a.refreshTools(ctx)
-	if filterErr != nil {
-		return ContextInspection{}, asRuntimeError(filterErr)
-	}
-	if sourceErr != nil {
-		return ContextInspection{}, asRuntimeError(sourceErr)
+	if a.tools.hasSources() {
+		got, failure := a.tools.askSources(ctx)
+		if failure == nil {
+			failure = a.tools.show(got)
+		}
+		if failure != nil {
+			return ContextInspection{}, failure
+		}
 	}
 	next, failure := a.assembleTurn(ctx, "", 1)
 	if failure != nil {

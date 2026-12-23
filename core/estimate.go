@@ -6,7 +6,6 @@ import (
 	_ "image/gif"  // an image Part is measured by its header
 	_ "image/jpeg" // an image Part is measured by its header
 	_ "image/png"  // an image Part is measured by its header
-	"strings"
 
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
@@ -34,7 +33,7 @@ func contextParts(built ModelContext, request models.ModelRequest) []ContextPart
 	var parts partSizes
 	parts.addInstruction(built.System, len(request.SystemInstructions))
 	for _, spec := range request.Tools {
-		parts.add(ContextPartKindTools, toolSource(spec.ID), toolBytes(spec))
+		parts.add(ContextPartKindTools, toolPartName(spec.ID), toolBytes(spec))
 	}
 	toolOf := map[models.ToolCallID]string{}
 	for i := range built.Messages {
@@ -67,10 +66,10 @@ func toolBytes(spec models.ToolSpec) int {
 	return len(spec.ID) + len(spec.Description) + len(spec.InputSchema)
 }
 
-// toolSource is the Name of the tools part a Tool's definition counts in: the
+// toolPartName is the Name of the tools part a Tool's definition counts in: the
 // ToolSet's name for a Tool qualified under one, the ID itself for any other.
-func toolSource(id string) string {
-	if set, _, qualified := strings.Cut(id, "."); qualified {
+func toolPartName(id string) string {
+	if set, _, qualified := splitQualified(id); qualified {
 		return set
 	}
 	return id

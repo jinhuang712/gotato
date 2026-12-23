@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
-	"sort"
 
 	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
@@ -30,7 +29,7 @@ import (
 //     prefix to the provider.
 func assembleRequest(built ModelContext, tools []models.ToolSpec) (models.ModelRequest, string) {
 	sorted := cloneToolSpecs(tools)
-	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
+	slices.SortFunc(sorted, compareSpecs)
 	return assembleRequestOrdered(built, sorted)
 }
 
@@ -185,6 +184,9 @@ type turnBuild struct {
 	built    ModelContext
 	request  models.ModelRequest
 	prefix   string
+	// tools is the view the request shows, in which the calls of its reply
+	// resolve.
+	tools *toolView
 }
 
 // assembleTurn builds the request that Turn turn of the Run runID sends for the
@@ -216,10 +218,11 @@ func (a *Session) assembleTurn(ctx context.Context, runID models.RunID, turn mod
 	if built.Messages, failure = a.def.extensions.transformContext(ctx, view); failure != nil {
 		return turnBuild{}, failure
 	}
-	request, prefix := assembleRequestOrdered(built, a.tools.registry.visibleSpecs())
+	tools := a.tools.view.Load()
+	request, prefix := assembleRequestOrdered(built, tools.specs())
 	request.Sampling = a.def.sampling
 	request.CacheKey = a.def.cacheKey
-	return turnBuild{snapshot: snapshot, built: built, request: request, prefix: prefix}, nil
+	return turnBuild{snapshot: snapshot, built: built, request: request, prefix: prefix, tools: tools}, nil
 }
 
 // contextBuilt is the ContextBuilt Event of the request, with header.

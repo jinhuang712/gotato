@@ -3,241 +3,199 @@ package core
 import (
 	"context"
 	"slices"
-	"sort"
+	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
-// catalogTool is one Tool of an installed ToolSet under its qualified ID.
-type catalogTool struct {
-	id   string
-	tool models.Tool
-	// spec is the visible spec: the qualified ID, and a Name that is never empty.
-	spec models.ToolSpec
-	set  *toolSetState
-}
-
-// sessionTools is the Session's Tools: the registry of what is installed, and
-// the lock the visibility of a Tool changes under. mu is the lock
-// ToolInspector.Tools reads under, around the registry's own: the holder of the
-// Session's admission token takes it only to swap in what it learned from the
-// host, which cannot fail. It is held with no other lock of the Session, and no
-// host call is made under it.
-type sessionTools struct {
-	mu       sync.Mutex
-	registry *toolRegistry
-}
-
-// toolRegistry owns Tool identity and visibility for one Session: which Tools a
-// request declares, and which the Model reaches with pick and call.
+// toolRegistry asks the host for the Tools of a Session and keeps the view of
+// them the Session shows. What was installed never changes; the rest of its work
+// belongs to one updater at a time, the holder of the Session's admission token,
+// which asks the host with nothing locked and then shows a new view.
 type toolRegistry struct {
-	toolCatalog
-
-	rootTools   []toolEntry
-	sources     []ToolSource
-	sourceTools []toolEntry
-	// pickSources supply Tools behind call, and pickTools are what they
-	// supplied last.
+	root    []toolEntry // WithTools
+	sources []ToolSource
+	// pickSources supply Tools behind call.
 	pickSources []ToolSource
-	pickTools   []toolEntry
-	// byQualified are the declared Tools by every name they answer to, and
-	// reached the Tools behind call by their qualified IDs.
-	byQualified map[string]toolEntry
-	reached     map[string]toolEntry
-	specs       []models.ToolSpec
+	sets        []*installedSet
+	filter      func(string) bool
+	// maxEffect hides every Tool above it; ToolEffectUnspecified means no cap.
+	maxEffect models.ToolEffect
+	searcher  ToolSearcher
+
+	// got is what the host supplied last. Only the updater reads or writes it.
+	got hostTools
 	// fresh is true until the first Run: NewSession just resolved every
 	// ToolSet, so that Run does not resolve them again.
-	fresh    bool
-	pick     *pickTool
-	searcher ToolSearcher
-	// mu guards specs, byQualified and reached, and the sets and kept of the
-	// embedded toolCatalog. The only updater
-	// is the holder of the Session's admission token: it asks the host
-	// (ToolSources, ToolSets, the filter) with no lock held, takes in what it
-	// learned through intake, where every check lives, and takes the locks
-	// only to swap it in, which cannot fail. It holds the Session's
-	// tools lock (sessionTools.mu), the lock ToolInspector.Tools reads under,
-	// around mu, the inner lock. Every reader on another goroutine, such as pick,
-	// takes mu.
-	mu sync.Mutex
+	fresh bool
+	// view is what every reader takes, from any goroutine.
+	view atomic.Pointer[toolView]
+}
+
+// hostTools is what the host supplied for a view: the Tools of the ToolSources,
+// declared or behind call, the answer of each ToolSet in install order, and
+// what the filter said of each Tool of a ToolSet, by ID.
+type hostTools struct {
+	declared, reached []toolEntry
+	sets              []setAnswer
+	kept              map[string]bool
 }
 
 func newToolRegistry(ctx context.Context, cfg *sessionConfig) (*toolRegistry, error) {
-	registry := &toolRegistry{
-		maxEffect:   cfg.maxEffect,
-		filter:      cfg.toolFilter,
-		byCatalog:   map[string]*catalogTool{},
-		sources:     cfg.toolSources,
-		pickSources: cfg.pickSources,
-		searcher:    cfg.toolSearcher,
+	r := &toolRegistry{
+		sources: cfg.toolSources, pickSources: cfg.pickSources,
+		filter: cfg.toolFilter, maxEffect: cfg.maxEffect, searcher: cfg.toolSearcher,
 	}
-	if registry.searcher == nil {
-		registry.searcher = bm25Searcher{}
+	if r.searcher == nil {
+		r.searcher = bm25Searcher{}
 	}
-	registry.pick = &pickTool{registry: registry}
-	var err error
-	if registry.sets, err = installedToolSets(cfg.toolSets); err != nil {
+	if err := r.installSets(cfg.toolSets); err != nil {
 		return nil, err
 	}
 	// The root surface is taken in once the ToolSets are named, so it cannot
 	// take one of their names.
-	if registry.rootTools, err = intake("WithTools", cfg.tools, nil, registry.rootName); err != nil {
-		return nil, err
-	}
-	supplied, err := registry.collectSources(ctx)
+	root, err := intake("WithTools", cfg.tools, nil, r.rootName)
 	if err != nil {
 		return nil, err
 	}
-	registry.sourceTools, registry.pickTools = supplied.declared, supplied.reached
-	if err = initToolSets(ctx, registry, cfg); err != nil {
-		return nil, err
+	r.root = root
+	got, failure := r.askSources(ctx)
+	if failure != nil {
+		return nil, failure
 	}
-	registry.rebuild()
-	return registry, nil
+	if !cfg.deferToolSets {
+		if got, failure = r.askSets(ctx, got); failure != nil {
+			return nil, failure
+		}
+		r.fresh = true
+	}
+	if failure := r.show(got); failure != nil {
+		return nil, failure
+	}
+	return r, nil
 }
 
-// initToolSets resolves installed ToolSets immediately or defers resolution
-// to the first Run while still screening static catalog names.
-func initToolSets(ctx context.Context, r *toolRegistry, cfg *sessionConfig) error {
-	var err error
-	if cfg.deferToolSets {
-		r.kept, err = r.screen(r.catalogIDs(nil))
-		return err
+// show asks the filter about got and shows the view that comes of it. When the
+// filter fails, the last view stays.
+func (r *toolRegistry) show(got hostTools) *models.RuntimeError {
+	kept, failure := r.screen(got.sets)
+	if failure != nil {
+		return failure
 	}
-	results, err := r.resolveAll(ctx)
-	if err != nil {
-		return err
-	}
-	if r.kept, err = r.screen(r.catalogIDs(results)); err != nil {
-		return err
-	}
-	r.install(results)
-	r.fresh = true
+	got.kept = kept
+	r.got = got
+	r.view.Store(r.buildView(got))
 	return nil
 }
 
-// resolveAll asks every installed ToolSet for its Tools. A ToolSet that fails
-// is reported in its result, never as an error; only a context that ended
-// fails the call, so a canceled caller gets no half-resolved Session. After
-// NewSession's own resolution it returns nil for the first Run, which uses
-// that answer. It resolves the ToolSets concurrently without holding mu
-// during calls into a ToolSet, which may be slow.
-func (r *toolRegistry) resolveAll(ctx context.Context) ([]setResult, error) {
-	if r.fresh {
-		r.fresh = false
+// screen asks the WithToolFilter keep about the Tools of every ToolSet. A
+// Session without a filter keeps every Tool, and screen returns nil.
+func (r *toolRegistry) screen(answers []setAnswer) (map[string]bool, *models.RuntimeError) {
+	if r.filter == nil {
 		return nil, nil
 	}
-	pending := make([]setResolution, len(r.sets))
-	// [CONCURRENCY] snapshot the descriptions under the same lock as ToolSets and install.
-	r.mu.Lock()
-	for i, state := range r.sets {
-		pending[i] = setResolution{state: state, needDescription: state.spec.Description == ""}
+	kept := map[string]bool{}
+	err := callHost("WithToolFilter", func() error {
+		for i, set := range r.sets {
+			for _, entry := range answers[i].tools {
+				id := qualify(set.name, entry.spec.ID)
+				kept[id] = r.filter(id)
+			}
+		}
+		return nil
+	})
+	// [FAILURE-CLASS] a filter that panics fails the Run, loudly, rather than change the Tool surface unseen.
+	if err != nil {
+		return nil, runtimeError(models.CodeExtensionFailure, "WithToolFilter", PublicText(err, "WithToolFilter failed"), err)
 	}
-	r.mu.Unlock()
+	return kept, nil
+}
 
+// askSets asks every installed ToolSet for its Tools and returns got with their
+// answers. A ToolSet that fails says so in its answer, never as an error; only a
+// ctx that ended fails the call, so a canceled caller gets no half-resolved
+// Session.
+func (r *toolRegistry) askSets(ctx context.Context, got hostTools) (hostTools, *models.RuntimeError) {
 	// Every ToolSet resolves at once, so a Run waits for the slowest ToolSet,
 	// not the sum. Each answer lands in its own slot, in install order, so the
 	// catalog bytes never depend on which ToolSet answered first.
-	results := make([]setResult, len(pending))
+	answers := make([]setAnswer, len(r.sets))
 	var wg sync.WaitGroup
-	for i, request := range pending {
+	for i, set := range r.sets {
+		wg.Go(func() { answers[i] = set.resolve(ctx, got.sets[i].description) })
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return got, runtimeError(codeForContext(err), "ToolSet", "context ended while resolving ToolSets", err)
+	}
+	got.sets = answers
+	return got, nil
+}
+
+// hasSources reports whether anything may supply other Tools between Turns.
+func (r *toolRegistry) hasSources() bool { return len(r.sources)+len(r.pickSources) > 0 }
+
+// askSources asks every ToolSource for its Tools, takes them in, and returns
+// what the host supplied with them. A failure, a panic or a bad Tool of any
+// ToolSource fails them all together, as one source. It asks them concurrently:
+// a ToolSource may be slow. The Tools keep the order of the ToolSources.
+func (r *toolRegistry) askSources(ctx context.Context) (hostTools, *models.RuntimeError) {
+	got := r.got
+	sources := slices.Concat(r.sources, r.pickSources)
+	supplied := make([][]models.Tool, len(sources))
+	failures := make([]error, len(sources))
+	var wg sync.WaitGroup
+	for i, source := range sources {
 		wg.Go(func() {
-			results[i] = resolveToolSet(ctx, request)
+			failures[i] = callHost("ToolSource", func() (failure error) {
+				supplied[i], failure = source.Tools(ctx)
+				return failure
+			})
 		})
 	}
 	wg.Wait()
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return nil, runtimeError(codeForContext(ctxErr), "ToolSet", "context ended while resolving ToolSets", ctxErr)
+	for _, err := range failures {
+		if err == nil {
+			continue
+		}
+		if failure := contextFailure(ctx, "ToolSource"); failure != nil {
+			return got, failure
+		}
+		return got, runtimeError(models.CodeToolResolutionFailure, "ToolSource", PublicText(err, "ToolSource failed"), err)
 	}
-	return results, nil
+	declared, failure := intake("ToolSource", slices.Concat(supplied[:len(r.sources)]...), r.root, r.rootName)
+	if failure != nil {
+		return got, failure
+	}
+	reached, failure := intake("WithPickSource", slices.Concat(supplied[len(r.sources):]...), slices.Concat(r.root, declared), r.rootName)
+	if failure != nil {
+		return got, failure
+	}
+	got.declared, got.reached = declared, reached
+	return got, nil
 }
 
-// apply installs a resolution (nil results keep the catalog as it is) and the
-// filter's answer kept for it, and returns the names of the ToolSets that are
-// unavailable now.
-func (r *toolRegistry) apply(results []setResult, kept map[string]bool) (unavailable []string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.kept = kept
-	if results != nil {
-		r.install(results)
-	}
-	r.rebuild()
-	return r.unavailableNames()
-}
-
-// cappedEffect reports whether a Tool carries the qualified ID id and the
-// Effect cap hides it, and the Effect it declares. A Tool the filter refuses is
-// not reported: the filter is how a Session keeps a Tool's existence quiet.
-func (r *toolRegistry) cappedEffect(id string) (models.ToolEffect, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	for _, entry := range slices.Concat(r.staticTools(), r.pickTools) {
-		if entry.spec.ID == id && r.hidden(entry.spec) {
-			return entry.spec.Effect, true
+// rootName refuses a name a Tool of the root surface (WithTools, a ToolSource)
+// cannot take, by its ID or its Name: pick or call, or a name under the
+// namespace of an installed ToolSet. A dotted name of your own, outside every
+// namespace, is allowed.
+// [CONTRACT] a name the Model calls resolves to one Tool: a root Tool can neither collide with a ToolSet's Tool nor capture a call meant for it.
+func (r *toolRegistry) rootName(spec models.ToolSpec) *models.RuntimeError {
+	for _, name := range []string{spec.ID, spec.Name} {
+		if name == models.PickToolName || name == models.CallToolName {
+			return runtimeError(models.CodeInvalidArgument, "Tool", "Tool name "+name+" is reserved", nil)
+		}
+		if set, _, qualified := splitQualified(name); qualified && r.setNamed(set) {
+			return runtimeError(models.CodeInvalidArgument, "Tool", "Tool name "+name+" is in the namespace of ToolSet "+set, nil)
 		}
 	}
-	if entry, ok := r.byCatalog[id]; ok && r.hidden(entry.spec) {
-		return entry.spec.Effect, true
-	}
-	return models.ToolEffectUnspecified, false
+	return nil
 }
 
-// visibleTools is the visible Tool set as rebuild gathers it.
-type visibleTools struct {
-	byQualified map[string]toolEntry
-	specs       []models.ToolSpec
-}
-
-// add makes a Tool visible under its qualified ID, with a Name that is never empty.
-func (v *visibleTools) add(qualified string, tool models.Tool, spec models.ToolSpec) {
-	visible := cloneToolSpec(spec)
-	visible.ID = qualified
-	if visible.Name == "" {
-		visible.Name = spec.ID
-	}
-	v.byQualified[qualified] = toolEntry{tool: tool, spec: visible}
-	v.specs = append(v.specs, visible)
-}
-
-func (v *visibleTools) addEntries(entries []toolEntry, hidden func(models.ToolSpec) bool) {
-	for _, entry := range entries {
-		if !hidden(entry.spec) {
-			v.add(entry.spec.ID, entry.tool, entry.spec)
-		}
-	}
-}
-
-func (v *visibleTools) addActive(catalog []catalogTool, visible func(*catalogTool) bool) {
-	for i := range catalog {
-		if entry := &catalog[i]; entry.set.mode == modeActive && visible(entry) {
-			v.add(entry.id, entry.tool, entry.spec)
-		}
-	}
-}
-
-// rebuild recomputes the Tools a request declares and those behind call. The
-// fixed base Tools (WithTools, active ToolSets, and pick and call) sort by
-// qualified ID at the front, and the Tools of the ToolSources follow in source
-// order. A Tool above the Effect cap is left out entirely, so it is neither
-// offered nor resolvable by any name. It cannot fail: intake checked every Tool,
-// and no two of them share an ID (rootName, install).
-func (r *toolRegistry) rebuild() {
-	visible := visibleTools{byQualified: map[string]toolEntry{}, specs: make([]models.ToolSpec, 0, len(r.rootTools))}
-	visible.addEntries(r.rootTools, r.hidden)
-	visible.addActive(r.catalog, r.catalogVisible)
-	if r.reaches() {
-		r.pick.description = r.catalogText()
-		visible.add(models.PickToolName, r.pick, r.pick.Spec())
-		visible.add(models.CallToolName, throughTool{}, throughTool{}.Spec())
-	}
-	sort.Slice(visible.specs, func(i, j int) bool { return visible.specs[i].ID < visible.specs[j].ID })
-	visible.addEntries(r.sourceTools, r.hidden)
-	r.byQualified = visible.byQualified
-	r.specs = visible.specs
-	r.reached = r.behindCall()
-	r.aliasStatic()
+func (r *toolRegistry) setNamed(name string) bool {
+	return slices.ContainsFunc(r.sets, func(set *installedSet) bool { return set.name == name })
 }
 
 // reaches reports whether the Session has anything behind call: a ToolSet that
@@ -245,110 +203,31 @@ func (r *toolRegistry) rebuild() {
 // does, even when none of it is available or allowed now, so the Tool list
 // stays the same.
 func (r *toolRegistry) reaches() bool {
-	return len(r.pickSources) > 0 || slices.ContainsFunc(r.sets, func(state *toolSetState) bool { return state.mode != modeActive })
+	return len(r.pickSources) > 0 || slices.ContainsFunc(r.sets, func(set *installedSet) bool { return set.mode != modeActive })
 }
 
-// behindCall gathers the Tools the Model reaches with pick and call: those the
-// Effect cap and the filter let through.
-func (r *toolRegistry) behindCall() map[string]toolEntry {
-	reached := map[string]toolEntry{}
-	for i := range r.catalog {
-		if entry := &r.catalog[i]; entry.set.mode != modeActive && r.indexable(entry) {
-			reached[entry.id] = toolEntry{tool: entry.tool, spec: entry.spec}
+// installSets takes in the ToolSets of configs, in install order. A ToolSet
+// whose Spec fails, or whose name is empty, holds a dot or repeats another's,
+// fails them all.
+func (r *toolRegistry) installSets(configs []toolSetConfig) error {
+	for _, config := range configs {
+		spec, failure := toolSetSpec(config.set)
+		if failure != nil {
+			return failure
 		}
-	}
-	for _, entry := range r.pickTools {
-		if !r.hidden(entry.spec) {
-			reached[entry.spec.ID] = entry
+		// Normalize before the uniqueness check so "files" and " files " are
+		// the same ToolSet and qualified Tool IDs never contain stray spaces.
+		name := strings.TrimSpace(spec.Name)
+		switch {
+		case name == "":
+			return runtimeError(models.CodeInvalidArgument, "ToolSet", "ToolSet name is empty", nil)
+		case strings.Contains(name, "."):
+			return runtimeError(models.CodeInvalidArgument, "ToolSet", "ToolSet name cannot contain a dot: "+name, nil)
+		case r.setNamed(name):
+			return runtimeError(models.CodeInvalidArgument, "ToolSet", "duplicate ToolSet name: "+name, nil)
 		}
+		r.sets = append(r.sets, &installedSet{set: config.set, name: name, mode: config.mode})
+		r.got.sets = append(r.got.sets, setAnswer{description: spec.Description})
 	}
-	return reached
-}
-
-// reachedSpecs lists the specs of the Tools behind call in ID order. The caller
-// holds mu.
-func (r *toolRegistry) reachedSpecs() []models.ToolSpec {
-	specs := make([]models.ToolSpec, 0, len(r.reached))
-	for _, entry := range r.reached {
-		specs = append(specs, entry.spec)
-	}
-	sort.Slice(specs, func(i, j int) bool { return specs[i].ID < specs[j].ID })
-	return specs
-}
-
-// aliasStatic lets the ID and the Name of every visible static Tool resolve
-// too, where no Tool the Model can call has them as its ID.
-func (r *toolRegistry) aliasStatic() {
-	// A local Tool name stays reachable when it is unambiguous, so a Model
-	// that answers with the bare name still resolves.
-	for _, entry := range r.staticTools() {
-		if r.hidden(entry.spec) {
-			continue
-		}
-		for _, alias := range []string{entry.spec.ID, entry.spec.Name} {
-			r.alias(alias, entry)
-		}
-	}
-}
-
-// alias lets name resolve to entry, unless name is empty or taken.
-func (r *toolRegistry) alias(name string, entry toolEntry) {
-	_, declared := r.byQualified[name]
-	// [CONTRACT] the ID of a Tool behind call names that Tool: a declared one with the same Name does not take its calls.
-	_, reached := r.reached[name]
-	if name != "" && !declared && !reached {
-		r.byQualified[name] = entry
-	}
-}
-
-// staticTools is the root surface: Tools installed with WithTools(s) followed
-// by the current Tools of every ToolSource.
-func (r *toolRegistry) staticTools() []toolEntry {
-	if len(r.sourceTools) == 0 {
-		return r.rootTools
-	}
-	return slices.Concat(r.rootTools, r.sourceTools)
-}
-
-// lookup returns the Tool the Model calls by id, with its Spec: one the request
-// declares, or one behind call. A model that calls the second by its own name,
-// and not through call, is understood too.
-func (r *toolRegistry) lookup(id string) (entry toolEntry, ok bool) {
-	if entry, ok = r.byQualified[id]; !ok {
-		entry, ok = r.reached[id]
-	}
-	return entry, ok
-}
-
-// throughCall reports whether the Model runs the Tool id through call: it is
-// behind call, and the request does not declare it.
-func (r *toolRegistry) throughCall(id string) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	_, declared := r.byQualified[id]
-	_, reached := r.reached[id]
-	return reached && !declared
-}
-
-func (r *toolRegistry) visibleSpecs() []models.ToolSpec { return cloneToolSpecs(r.specs) }
-
-// unavailableSet names the installed ToolSet that is unavailable now and whose
-// namespace holds id, or returns "". A ToolSet's name holds no dot, and no
-// root Tool takes a name in its namespace (rootName), so the prefix names one
-// ToolSet.
-func (r *toolRegistry) unavailableSet(id string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.unavailableSetLocked(id)
-}
-
-// toolSetStatus reports every installed ToolSet and its Tools for ToolSets.
-func (r *toolRegistry) toolSetStatus() []ToolSetStatus {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	out := make([]ToolSetStatus, 0, len(r.sets))
-	for _, state := range r.sets {
-		out = append(out, r.setStatus(state))
-	}
-	return out
+	return nil
 }

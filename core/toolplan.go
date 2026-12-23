@@ -3,8 +3,6 @@ package core
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -26,11 +24,12 @@ type toolPlan struct {
 
 // preflight resolves, validates, and runs the Pre chain over every Tool Call in
 // source order.
-func (r *run) preflight(calls []models.ToolCall) ([]toolPlan, *models.RuntimeError) {
+func (t *turn) preflight(calls []models.ToolCall) ([]toolPlan, *models.RuntimeError) {
+	r := t.run
 	plans := make([]toolPlan, 0, len(calls))
 	for i, call := range calls {
 		r.toolCalls++
-		plan := r.planCall(i, call)
+		plan := t.planCall(i, call)
 		if !plan.settled {
 			decision, failure := r.s.def.extensions.beforeTool(r.ctx, plan.use)
 			if failure != nil {
@@ -49,10 +48,11 @@ func (r *run) preflight(calls []models.ToolCall) ([]toolPlan, *models.RuntimeErr
 // validates its arguments. A call the Model got wrong (an unknown Tool,
 // malformed or schema-invalid arguments) settles as a failed Tool Result the
 // Model can read and correct; it never ends the Run.
-func (r *run) planCall(index int, call models.ToolCall) toolPlan {
-	entry, found := r.s.tools.registry.lookup(call.ToolID)
+func (t *turn) planCall(index int, call models.ToolCall) toolPlan {
+	r, tools := t.run, t.request.tools
+	entry, found := tools.names[call.ToolID]
 	if !found {
-		return rejectedPlan(call, models.CodeToolResolutionFailure, r.s.unresolvedToolText(call.ToolID))
+		return rejectedPlan(call, models.CodeToolResolutionFailure, tools.unresolvedText(call.ToolID, r.s.tools.maxEffect))
 	}
 	if !json.Valid(call.Arguments) {
 		return rejectedPlan(call, models.CodeToolArgumentFailure, fmt.Sprintf("arguments for %s are not valid JSON", call.ToolID))
@@ -86,42 +86,26 @@ func rejectedPlan(call models.ToolCall, code models.ErrorCode, why string) toolP
 	return toolPlan{call: call, settled: true, result: result}
 }
 
-// unresolvedToolText is why a call names no Tool the Model can call. A Tool
+// unresolvedText is why a call names no Tool the Model can call. A Tool
 // that exists but the Effect cap hides is said to be not allowed in this
 // Session, and a Tool of a ToolSet that is unavailable now is said to be so;
 // any other name is an unknown tool.
-func (a *Session) unresolvedToolText(id string) string {
-	registry := a.tools.registry
-	if set := registry.unavailableSet(id); set != "" {
+func (v *toolView) unresolvedText(id string, maxEffect models.ToolEffect) string {
+	if set := v.unavailableSet(id); set != "" {
 		return fmt.Sprintf("tool %q is in ToolSet %q, which is unavailable now; try again in a later Run", id, set)
 	}
-	if effect, capped := registry.cappedEffect(id); capped {
+	if effect, capped := v.capped[id]; capped {
 		if effect == models.ToolEffectUnspecified {
 			effect = "unspecified, which counts as destructive"
 		}
 		return fmt.Sprintf("tool %q is not allowed in this Session (its effect is %s; the Session's maximum is %s); available tools: %s",
-			id, effect, registry.maxEffect, a.visibleToolIDs())
+			id, effect, maxEffect, v.visibleIDs())
 	}
-	unknown := fmt.Sprintf("unknown tool %q; available tools: %s", id, a.visibleToolIDs())
-	if registry.reaches() {
+	unknown := fmt.Sprintf("unknown tool %q; available tools: %s", id, v.visibleIDs())
+	if v.reaches {
 		unknown += "; find others with pick"
 	}
 	return unknown
-}
-
-// visibleToolIDs lists the Tools the Model was shown this Turn, for the
-// message of a call that did not resolve.
-func (a *Session) visibleToolIDs() string {
-	specs := a.tools.registry.visibleSpecs()
-	if len(specs) == 0 {
-		return "(none)"
-	}
-	ids := make([]string, 0, len(specs))
-	for _, spec := range specs {
-		ids = append(ids, spec.ID)
-	}
-	slices.Sort(ids)
-	return strings.Join(ids, ", ")
 }
 
 // groupPlans splits a batch into execution groups. A Tool declared Sequential

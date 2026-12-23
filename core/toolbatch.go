@@ -33,7 +33,7 @@ func (t *turn) runToolBatch() (settled settledBatch, failure *models.RuntimeErro
 	}
 	// Preflight is source ordered: resolve, validate, and run the Pre
 	// chain before any executor starts.
-	plans, failure := r.preflight(r.batch.calls)
+	plans, failure := t.preflight(r.batch.calls)
 	if failure != nil {
 		return settledBatch{}, failure
 	}
@@ -48,11 +48,11 @@ func (t *turn) runToolBatch() (settled settledBatch, failure *models.RuntimeErro
 		if failure := t.runGroup(plans, group); failure != nil {
 			return settledBatch{}, failure
 		}
-		if failure := r.commitResults(&settled, group[len(group)-1]+1); failure != nil {
+		if failure := t.commitResults(&settled, group[len(group)-1]+1); failure != nil {
 			return settledBatch{}, failure
 		}
 	}
-	if failure := r.commitResults(&settled, len(plans)); failure != nil {
+	if failure := t.commitResults(&settled, len(plans)); failure != nil {
 		return settledBatch{}, failure
 	}
 	r.batch = openBatch{}
@@ -99,10 +99,11 @@ func (t *turn) runGroup(plans []toolPlan, group []int) *models.RuntimeError {
 
 // commitResults commits the results of the calls of the batch before end that
 // are not committed yet, and adds what each came to to settled.
-func (r *run) commitResults(settled *settledBatch, end int) *models.RuntimeError {
+func (t *turn) commitResults(settled *settledBatch, end int) *models.RuntimeError {
+	r := t.run
 	for r.batch.next < end {
 		call := r.batch.calls[r.batch.next]
-		result, failure := r.commitResult(call, r.batch.outcomes[r.batch.next])
+		result, failure := t.commitResult(call, r.batch.outcomes[r.batch.next])
 		if failure != nil {
 			return failure
 		}
@@ -116,12 +117,13 @@ func (r *run) commitResults(settled *settledBatch, end int) *models.RuntimeError
 // PostToolUse extensions make of its outcome, which see executed, blocked,
 // failed and canceled ones alike, spilled when it is too large for the Model's
 // context (spill). It returns the result as it was committed.
-func (r *run) commitResult(call models.ToolCall, outcome models.ToolResult) (models.ToolResult, *models.RuntimeError) {
+func (t *turn) commitResult(call models.ToolCall, outcome models.ToolResult) (models.ToolResult, *models.RuntimeError) {
+	r := t.run
 	result, failure := r.s.def.extensions.afterTool(r.ctx, outcome)
 	if failure != nil {
 		return models.ToolResult{}, failure
 	}
-	if result, failure = r.spill(call.ToolID, result); failure != nil {
+	if result, failure = t.spill(call.ToolID, result); failure != nil {
 		return models.ToolResult{}, failure
 	}
 	if result, failure = r.commitToolResult(result); failure != nil {
