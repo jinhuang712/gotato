@@ -283,7 +283,7 @@ func TestProposalDedupRevisionDeleteConflictAndCrashRecovery(t *testing.T) {
 // wrote the rule, with what change makes of it.
 func cutOffApproval(t *testing.T, s *Store, id string, change func(p *contract.RuleProposal)) {
 	t.Helper()
-	if err := s.open(func(q *queue) error {
+	err := s.open(func(q *queue) error {
 		entry, err := q.find(id)
 		if err != nil {
 			return err
@@ -292,7 +292,8 @@ func cutOffApproval(t *testing.T, s *Store, id string, change func(p *contract.R
 		change(&target)
 		entry.Commit = &approvalCommit{Target: target}
 		return q.write()
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("write the intent of an approval: %v", err)
 	}
 }

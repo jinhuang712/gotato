@@ -23,12 +23,12 @@ func linkTo(t *testing.T, dir string) string {
 // compares folders, or walks one, sees one folder.
 func TestALinkedFolderIsTheFolderItself(t *testing.T) {
 	t.Parallel()
-	real, err := filepath.EvalSymlinks(t.TempDir())
+	dir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := localWorkspace(linkTo(t, real)); err != nil || got != real {
-		t.Errorf("localWorkspace of a link = %q, %v, want %q", got, err, real)
+	if got, err := localWorkspace(linkTo(t, dir)); err != nil || got != dir {
+		t.Errorf("localWorkspace of a link = %q, %v, want %q", got, err, dir)
 	}
 }
 

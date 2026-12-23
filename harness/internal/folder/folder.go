@@ -37,10 +37,10 @@ func Real(path string) string {
 		return path
 	}
 	path = filepath.Clean(path)
-	real, err := filepath.EvalSymlinks(path)
+	resolved, err := filepath.EvalSymlinks(path)
 	switch parent := filepath.Dir(path); {
 	case err == nil:
-		return real
+		return resolved
 	case errors.Is(err, fs.ErrNotExist) && parent != path:
 		return filepath.Join(Real(parent), filepath.Base(path))
 	}

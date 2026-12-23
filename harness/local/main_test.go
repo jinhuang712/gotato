@@ -11,5 +11,5 @@ import (
 // a Session works in. On macOS they are under a link.
 func TestMain(m *testing.M) {
 	_ = os.Setenv("TMPDIR", folder.Real(os.TempDir()))
-	os.Exit(m.Run())
+	m.Run()
 }

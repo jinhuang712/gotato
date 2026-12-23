@@ -27,7 +27,9 @@ func dirOf(t *testing.T, layer Layer, root string) Dir {
 func TestDirCRUDRevisionAndSymlinkProtection(t *testing.T) {
 	root := t.TempDir()
 
-	saved, err := dirOf(t, LayerGlobal, root).Save("ask-before-push", NoRevision, Rule{Description: "Ask before push", Required: true, Priority: PriorityHigh, Enabled: true, Body: "Always ask first."})
+	saved, err := dirOf(t, LayerGlobal, root).Save("ask-before-push", NoRevision, Rule{
+		Description: "Ask before push", Required: true, Priority: PriorityHigh, Enabled: true, Body: "Always ask first.",
+	})
 	if err != nil {
 		t.Fatalf("Save create: %v", err)
 	}

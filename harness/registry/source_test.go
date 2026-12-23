@@ -2,6 +2,7 @@ package registry
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -132,7 +133,11 @@ func TestSourceEnforcesSkillAndRuleLayerPrecedence(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Current: %v", err)
 	}
-	if len(snap.InstructionFiles) != 3 || snap.InstructionFiles[0].Layer != rules.LayerGlobal || snap.InstructionFiles[1].Layer != rules.LayerWorkspace || snap.InstructionFiles[2].Layer != rules.LayerFolder {
+	var layers []rules.Layer
+	for _, file := range snap.InstructionFiles {
+		layers = append(layers, file.Layer)
+	}
+	if !slices.Equal(layers, []rules.Layer{rules.LayerGlobal, rules.LayerWorkspace, rules.LayerFolder}) {
 		t.Fatalf("rule layer order = %+v, want global, workspace, folder", snap.InstructionFiles)
 	}
 	if body, err := bodyOf(snap, "deploy"); err != nil || body != "ws-body" {

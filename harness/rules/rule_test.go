@@ -47,8 +47,8 @@ func TestRuleIdentitySummaryAndClone(t *testing.T) {
 }
 
 func TestAPriorityIsReadInLettersOfAnyCase(t *testing.T) {
-	for text, want := range map[string]Priority{"": PriorityNormal, " High ": PriorityHigh, "LOW": PriorityLow, "normal": PriorityNormal} {
-		if got, err := ParsePriority(text); err != nil || got != want {
+	for text, want := range map[string]Priority{"": PriorityNormal, "High": PriorityHigh, "LOW": PriorityLow, "normal": PriorityNormal} {
+		if got, err := ParsePriority(" " + text + " "); err != nil || got != want {
 			t.Errorf("ParsePriority(%q) = %q, %v, want %q", text, got, err, want)
 		}
 	}
