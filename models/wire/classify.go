@@ -43,17 +43,19 @@ func (f Failure) Error() string { return f.Message }
 // Unwrap returns Err.
 func (f Failure) Unwrap() error { return f.Err }
 
-// Verdict says what a failure means. Retryable: sending the same request
-// again may succeed (a rate limit, an overload, a broken stream); the retry
-// loop acts on it within Retry.Max, and a Run's model_failure carries it when
-// the retries run out. Overflow: the request was longer than the model's
-// context window, or held more images than one request takes, so sending it
-// again cannot help and compaction should run.
-// Limit is the limit in tokens the failure names, or 0 (see Error.ContextLimit).
-// An Overflow is never Retryable.
+// Verdict says what a failure means.
 type Verdict struct {
-	Retryable, Overflow bool
-	Limit               int
+	// Retryable is set when the same request, sent again, may succeed (a rate
+	// limit, an overload, a broken stream). The Client acts on it within
+	// Retry.Max, and a Run's model_failure carries it when the retries run out.
+	Retryable bool
+	// Overflow is set when the request was longer than the model's context
+	// window, or held more images than one request takes, so sending it again
+	// cannot help and compaction should run. It is never Retryable.
+	Overflow bool
+	// Limit is the limit in tokens the failure names, or 0 (see
+	// Error.ContextLimit).
+	Limit int
 }
 
 // DefaultClassifier is the Classifier a Client uses unless WithClassifier says
@@ -108,8 +110,9 @@ const planLimitText = "the ChatGPT plan's usage limit was reached; see https://c
 
 // planRefusals are the codes by which ChatGPT plan usage (Sign in with
 // ChatGPT) refuses a request that sending again cannot help, with the text
-// that says why. Its codes of a passing failure, subscription_sharing_usage_unavailable
-// and subscription_sharing_user_unavailable, are 503s and stay retryable.
+// that says why. Its codes of a failure that passes,
+// subscription_sharing_usage_unavailable and
+// subscription_sharing_user_unavailable, are 503s and stay retryable.
 var planRefusals = map[string]string{
 	"subscription_sharing_usage_limit_exceeded":                      planLimitText,
 	"subscription_sharing_workplace_individual_usage_limit_exceeded": planLimitText,

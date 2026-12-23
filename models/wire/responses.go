@@ -56,8 +56,8 @@ func (w Responses) cacheKeyField() string {
 // Encode implements API. The model's facts steer two things: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history,
 // and with a CacheRetention of 30 minutes the request asks for it with
-// prompt_cache_options. A retention of anything else sends no such field. It sends Sampling's Temperature,
-// MaxTokens, ReasoningEffort and ReasoningSummary.
+// prompt_cache_options. A retention of anything else sends no such field. It
+// sends Sampling's Temperature, MaxTokens, ReasoningEffort and ReasoningSummary.
 func (w Responses) Encode(call Call) (*Request, error) {
 	payload, names, err := responsesPayload(call.Model, call.Request)
 	if err != nil {

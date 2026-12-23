@@ -47,8 +47,8 @@ func TestToolNamesResolveCollisions(t *testing.T) {
 
 // A Tool ID that providers accept goes out unchanged even when another ID
 // rewrites to the same name: the rewritten ID takes the hash. Tools are sorted
-// by ID and '.' sorts before '_', so a.b used to claim a_b first, and the
-// chat and Responses adapters named the history's calls before the Tools.
+// by ID and '.' sorts before '_', so names given in that order would
+// let a.b claim a_b first.
 func TestAcceptedToolIDsKeepTheirNamesInACollision(t *testing.T) {
 	call := models.AssistantMessage("")
 	call.ToolCalls = []models.ToolCall{{ID: "call_1", ToolID: "a.b", Arguments: []byte(`{}`)}}

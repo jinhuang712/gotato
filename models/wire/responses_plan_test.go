@@ -12,8 +12,8 @@ import (
 )
 
 // planRequest is a request that would carry every field a ChatGPT plan
-// refuses: tools, an output cap, a temperature and a cache
-// retention, with instructions and a notice.
+// refuses: tools, an output cap, a temperature and a cache retention,
+// with instructions and a notice.
 func planRequest() models.ModelRequest {
 	temperature := 0.5
 	return models.ModelRequest{
