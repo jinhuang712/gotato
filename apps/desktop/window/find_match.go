@@ -11,13 +11,13 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// findHit is one match of the find field: the row of the stream that holds
-// it, the fold that row opens to show it ("" for none), and the item.
+// findHit is one match of the find field: the key of the row of the stream that
+// holds it, whether that row is a fold to open, and the item.
 type findHit struct {
-	row        int
-	fold, item string
-	whole      bool // mark the row when there is no visible word
-	markdown   bool // the renderer reveals the word within the row
+	row, item string
+	folded    bool
+	whole     bool // mark the row when there is no visible word
+	markdown  bool // the renderer reveals the word within the row
 }
 
 // findSpot is what the texts of a conversation mark: the text the find
@@ -68,16 +68,14 @@ func (replies replyIndex) hits(rows []streamRow, spot findSpot) []findHit {
 	}
 	needles := spot.needles()
 	var hits []findHit
-	for i, r := range rows {
-		items, fold := r.work, ""
-		if r.item != nil {
+	for _, r := range rows {
+		items := r.work
+		if r.kind == rowItem {
 			items = []*timeline.Item{r.item}
-		} else if r.folds() {
-			fold = r.key()
 		}
 		for _, it := range items {
 			n, hit := spot.matches(it, replies.text(it), needles)
-			hit.row, hit.fold = i, fold
+			hit.row, hit.folded = r.key(), r.folds()
 			for range n {
 				hits = append(hits, hit)
 			}
@@ -162,12 +160,12 @@ func currentHit(hits []findHit, at int) (findHit, bool) {
 
 // markedRow is the key of the row of the current match, or "" for none
 // or for a match its item marks in its text.
-func markedRow(ix streamIndex, hits []findHit, at int) string {
+func markedRow(hits []findHit, at int) string {
 	hit, ok := currentHit(hits, at)
 	if !ok || !hit.whole {
 		return ""
 	}
-	return ix.rows[hit.row].key()
+	return hit.row
 }
 
 // move moves the current match by step, and brings it into view.
@@ -190,7 +188,7 @@ func (f *finder) look(v *streamView) *ui.Memo[[]findHit] {
 		}
 		return replies.hits(v.index.Get().rows, findSpot{query: f.query.Get(), words: f.words.Get()})
 	}, nil)
-	v.mark = ui.NewMemo(func() string { return markedRow(v.index.Get(), hits.Get(), f.at.Get()) })
+	v.mark = ui.NewMemo(func() string { return markedRow(hits.Get(), f.at.Get()) })
 	v.spot = ui.NewMemo(func() findSpot {
 		return findSpotOf(hits.Get(), f.at.Get(), findSpot{query: f.query.Get(), words: f.words.Get()})
 	})
@@ -226,13 +224,13 @@ func (f *finder) follow(v *streamView, hits *ui.Memo[[]findHit]) {
 // revealHit brings a match into view: it opens the fold that holds it and
 // scrolls to its row.
 func (v *streamView) revealHit(hit findHit, moves int) {
-	ix := v.index.Peek()
-	if hit.fold != "" {
-		v.cv.open.Add(hit.fold)
+	if hit.folded {
+		v.cv.open.Add(hit.row)
 	}
 	// Mount the exchange first. Markdown reveals the word itself,
 	// so centering its entire row would scroll straight past it.
-	at := ix.in[hit.row]
+	ix := v.index.Peek()
+	at, _ := ix.of(hit.row)
 	if hit.markdown {
 		if _, made := v.made[ix.messages[at]]; !made {
 			v.list.ScrollTo(at, 0)
@@ -240,15 +238,14 @@ func (v *streamView) revealHit(hit findHit, moves int) {
 		// [WORKAROUND] MyGo reveals a changed ordinal only. Release it
 		// between moves, and let folded work open before revealing it.
 		var wait time.Duration
-		if hit.fold != "" {
+		if hit.folded {
 			wait = foldTime
 		}
 		ui.OnCleanup(ui.Current().After(wait, func() { v.found.Set(foundRow{move: moves}) }))
 		return
 	}
-	key := ix.rows[hit.row].key()
 	v.list.ScrollTo(at, 0)
-	v.found.Set(foundRow{key: key, move: moves})
+	v.found.Set(foundRow{key: hit.row, move: moves})
 }
 
 // foundRow records the find move. A reply reveals its own match and

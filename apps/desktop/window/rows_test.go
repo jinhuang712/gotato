@@ -47,7 +47,7 @@ func itemsOf(words string) []*timeline.Item {
 func rowsAs(rows []streamRow) string {
 	var out []string
 	for _, r := range rows {
-		if r.item != nil {
+		if r.kind == rowItem {
 			out = append(out, r.item.ID)
 			continue
 		}

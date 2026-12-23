@@ -31,7 +31,7 @@ var barLook = s.Of(s.Height(barHeight), s.Margin(barGap, 0, 0, 0), s.Gap(barGap)
 
 // hasBar says a bar stands under the row, whose room parts it from the next.
 func (r streamRow) hasBar() bool {
-	return r.item != nil && (r.item.Kind == timeline.ItemUser || r.item.Kind == timeline.ItemReply)
+	return r.asks() || r.answers()
 }
 
 // userMessage builds the person's message, under where the conversation works

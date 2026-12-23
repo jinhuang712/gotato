@@ -67,7 +67,7 @@ func (a *App) streamRow(v *streamView, key string) {
 			s.When(func() bool { return kept.at() >= v.left.Get() }, s.Opacity(alphaLeft)))
 		v.bringFound(col, key)
 		col.Children(func() {
-			if first.item != nil {
+			if first.kind == rowItem {
 				a.item(v, first.item)
 				return
 			}

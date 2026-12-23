@@ -34,7 +34,7 @@ func TestTheRulesOfAnAnswerStandOnOneRow(t *testing.T) {
 	} {
 		items := itemsOf(c.items)
 		for _, it := range items {
-			if isWork(it) {
+			if ofModel(it) {
 				it.Rules = c.rules
 			}
 		}
@@ -64,7 +64,7 @@ func TestEachAnswerHasItsOwnRules(t *testing.T) {
 	items := slices.Concat(itemsOf("user tool answer"), itemsOf("user tool answer"))
 	for i, it := range items {
 		it.ID += string(rune('0' + i))
-		if isWork(it) {
+		if ofModel(it) {
 			it.Rules = []timeline.Rule{ruleOf([]string{"first", "second"}[i/3], "")}
 		}
 	}

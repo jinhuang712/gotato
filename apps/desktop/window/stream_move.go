@@ -142,15 +142,11 @@ func (v *streamView) follows() bool {
 	return ui.Untrack(v.list.AtEnd) || v.atTop()
 }
 
-// goTo glides to the message of an exchange, as the person asked. The newest
-// message gets the room, so that it can stand at the top as any other.
-func (v *streamView) goTo(in int) {
-	ix := v.index.Peek()
-	if in >= len(ix.messages) {
-		return
-	}
-	v.cv.place.top.Set(ix.newest())
-	v.glideTo(ix.messages[in])
+// goTo glides to a message, as the person asked. The newest message gets the
+// room, so that it can stand at the top as any other.
+func (v *streamView) goTo(message string) {
+	v.cv.place.top.Set(v.index.Peek().newest())
+	v.glideTo(message)
 }
 
 // headedFor is the exchange the stream is on its way to, or -1.
@@ -250,10 +246,10 @@ func (v *streamView) followEnd() {
 // model works on under it. What a Run does after its answer is no work.
 func lastText(rows []streamRow) string {
 	n := len(rows)
-	if n > 1 && rows[n-1].live && len(rows[n-1].work) == 0 && rows[n-2].item != nil && stands(rows[n-2].item) {
+	if n > 1 && rows[n-1].live && len(rows[n-1].work) == 0 && rows[n-2].kind == rowItem && stands(rows[n-2].item) {
 		n--
 	}
-	if n > 0 && rows[n-1].item != nil && isText(rows[n-1].item) {
+	if n > 0 && rows[n-1].answers() {
 		return rows[n-1].key()
 	}
 	return ""

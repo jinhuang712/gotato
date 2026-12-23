@@ -125,14 +125,14 @@ func (o *outline) width(tick int) float32 {
 // opens with the one whose line is under the pointer in the middle, which is
 // filled, or else the one in view, and fades toward an end with more.
 func (a *App) outlineList(o *outline) {
-	list := ui.List(o.asked.Get, func(in int) int { return in }, func(in int, row ui.ListRow) {
+	list := ui.List(o.asked.Get, func(message string) string { return message }, func(message string, row ui.ListRow) {
 		here := func() bool { return o.here.Get() == row.Index() }
-		ui.ButtonBase().Key("outline-"+o.view.index.Peek().messages[in]).
+		ui.ButtonBase().Key("outline-"+message).
 			Style(s.Width(s.Fill), s.Height(menuRow), s.Padding(0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(a.look.text2), rowGround,
 				s.When(here, s.TextColor(a.look.text), s.FontWeight(weightMedium)), s.When(func() bool { return o.lit.Get() == row.Index() }, s.Background(a.look.fill2))).
-			FocusRing(false).OnClick(func() { o.goTo(row.Index()) }).
+			FocusRing(false).OnClick(func() { o.goTo(message) }).
 			Children(func() {
-				ui.Text(func() string { return o.view.index.Get().title(in) }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextAlign(s.Start))
+				ui.Text(func() string { return o.view.index.Get().title(message) }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextAlign(s.Start))
 			})
 	}).RowHeight(menuRow)
 	list.Style(s.Height(func() float32 { return float32(min(len(o.asked.Get()), outlineRows)) * menuRow }))
@@ -164,7 +164,7 @@ func (a *App) outlineStep(o *outline, by int, svg *ui.SVG, label string) {
 	a.iconButtonOf(label, svg, label, stepHeight, stepIcon).Disabled(none).Style(s.TextColor(a.look.muted), s.Hover(s.TextColor(a.look.text2)), s.Disabled(s.Opacity(alphaMuted))).
 		OnClick(func() {
 			if to, ok := o.step(by); ok {
-				o.goTo(to)
+				o.goTo(o.asked.Peek()[to])
 			}
 		})
 }

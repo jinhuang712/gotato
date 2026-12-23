@@ -153,10 +153,11 @@ func TestALongConversationGlidesAtOnce(t *testing.T) {
 	}
 	k.rest()
 	k.wantTop("one up", "Question 89")
-	k.app.convs.byID["s1"].view.goTo(0)
+	view := k.app.convs.byID["s1"].view
+	view.goTo(view.index.Peek().messages[0])
 	k.rest()
 	k.wantTop("the first", "Question 1")
-	k.app.convs.byID["s1"].view.goTo(60)
+	view.goTo(view.index.Peek().messages[60])
 	k.rest()
 	k.wantTop("one far below", "Question 61")
 	// The list opens around the line under the pointer.

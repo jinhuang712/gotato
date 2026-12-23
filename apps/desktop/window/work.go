@@ -30,7 +30,7 @@ func (a *App) work(v *streamView, key string, row func() streamRow) {
 	ui.Show(func() bool { return row().folds() }, func() {
 		a.workFold(v, key, row)
 	}, func() {
-		if ui.Untrack(row).over != "" {
+		if ui.Untrack(row).kind == rowRules {
 			a.besideRules(row, func() {})
 		} else if lines := ui.Untrack(row).work; len(lines) > 0 {
 			a.thought(v.cv, lines[0], row)

@@ -30,7 +30,7 @@ func answerRules(rows []streamRow) []streamRow {
 		return rows
 	}
 	for i, r := range slices.Backward(rows) {
-		if r.item == nil && !r.live {
+		if r.kind == rowWork && !r.live {
 			rows[i].rules = rules
 			return rows
 		}
@@ -39,8 +39,8 @@ func answerRules(rows []streamRow) []streamRow {
 		return rows
 	}
 	for i, r := range slices.Backward(rows) {
-		if r.item != nil && isText(r.item) {
-			return slices.Insert(slices.Clone(rows), i, streamRow{rules: rules, over: r.item.ID, parted: true})
+		if r.answers() {
+			return slices.Insert(slices.Clone(rows), i, streamRow{kind: rowRules, rules: rules, over: r.item.ID, parted: true})
 		}
 	}
 	return rows
@@ -50,10 +50,10 @@ func answerRules(rows []streamRow) []streamRow {
 // rows.
 func rulesOf(rows []streamRow) []timeline.Rule {
 	for _, r := range slices.Backward(rows) {
-		if r.item != nil && isWork(r.item) {
+		if r.kind == rowItem && ofModel(r.item) {
 			return r.item.Rules
 		}
-		if i := lastFunc(r.work, isWork); i >= 0 {
+		if i := lastFunc(r.work, ofModel); i >= 0 {
 			return r.work[i].Rules
 		}
 	}

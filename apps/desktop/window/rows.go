@@ -8,10 +8,22 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// streamRow is one row of the stream: something the person or the model
-// said, a run of work, or rules alone.
+// rowKind is what a row of the stream is.
+type rowKind int
+
+const (
+	// rowItem is an item that stands alone, as something the person or the
+	// model said, rowWork a run of work, and rowRules the rules of an answer
+	// that took no work.
+	rowItem rowKind = iota
+	rowWork
+	rowRules
+)
+
+// streamRow is one row of the stream.
 type streamRow struct {
-	// item is what was said. Nil for a run of work.
+	kind rowKind
+	// item is the item of a rowItem.
 	item *timeline.Item
 	// work is the lines of a run of work, in order: tool calls, reasoning,
 	// and what the model said on the way. It is empty while a Run has
@@ -24,8 +36,7 @@ type streamRow struct {
 	// parted says a line parts the row from the reply under it.
 	parted bool
 	// rules are what the model was given to keep to for the answer the work
-	// led to. A row of rules alone, over an answer that took no work, names
-	// that answer in over.
+	// led to, or, in a rowRules, for the answer over names.
 	rules []timeline.Rule
 	over  string
 }
@@ -36,24 +47,26 @@ const workingKey = "working"
 // key names a row for the list.
 func (r streamRow) key() string {
 	switch {
-	case r.item != nil:
+	case r.kind == rowItem:
 		return r.item.ID
+	case r.kind == rowRules:
+		return "rules-" + r.over
 	case len(r.work) > 0:
 		return "work-" + r.work[0].ID
-	case r.over != "":
-		return "rules-" + r.over
-	default:
-		return workingKey
 	}
+	return workingKey
 }
 
 // asks reports whether a row is a message of the person.
-func (r streamRow) asks() bool { return r.item != nil && r.item.Kind == timeline.ItemUser }
+func (r streamRow) asks() bool { return r.kind == rowItem && r.item.Kind == timeline.ItemUser }
+
+// answers reports whether a row is something the model said.
+func (r streamRow) answers() bool { return r.kind == rowItem && isText(r.item) }
 
 // folds reports whether a run of work folds to the line that says how long
 // it took. A thought alone is such a line already, and so are rules alone.
 func (r streamRow) folds() bool {
-	return r.item == nil && r.over == "" && (r.live || len(r.work) != 1 || r.work[0].Kind != timeline.ItemThinking)
+	return r.kind == rowWork && (r.live || len(r.work) != 1 || r.work[0].Kind != timeline.ItemThinking)
 }
 
 // streamRows groups a conversation's items into rows, so that what a Run
@@ -73,11 +86,10 @@ func streamRows(items []*timeline.Item, run timeline.Run) []streamRow {
 		items = items[n+1:]
 	}
 	for i := range rows[:max(0, len(rows)-1)] {
-		next := rows[i+1].item
-		rows[i].parted = rows[i].item == nil && next != nil && isText(next)
+		rows[i].parted = rows[i].kind == rowWork && rows[i+1].answers()
 	}
 	if run.Running && waits(rows) {
-		rows = append(rows, streamRow{live: true})
+		rows = append(rows, streamRow{kind: rowWork, live: true})
 	}
 	return withRules(rows)
 }
@@ -103,7 +115,7 @@ func lastRows(items []*timeline.Item, run timeline.Run) []streamRow {
 		rows = append(settled(items[:said], items[said].At), streamRow{item: items[said]})
 	}
 	if rest := items[said+1:]; len(rest) > 0 {
-		rows = append(rows, streamRow{work: rest, live: true})
+		rows = append(rows, streamRow{kind: rowWork, work: rest, live: true})
 	}
 	return rows
 }
@@ -142,16 +154,16 @@ func endedRows(items []*timeline.Item, until time.Time) []streamRow {
 // settled is work that is over, as one row. Notices and compactions with no
 // work among them are rows of their own.
 func settled(items []*timeline.Item, until time.Time) []streamRow {
-	if !slices.ContainsFunc(items, isWork) {
+	if !slices.ContainsFunc(items, ofModel) {
 		return each(items)
 	}
-	return []streamRow{{work: items, until: until}}
+	return []streamRow{{kind: rowWork, work: items, until: until}}
 }
 
 // trailing parts the notices and the compactions at the end of items, which
 // tell of what came before them, from the rest.
 func trailing(items []*timeline.Item) (work, after []*timeline.Item) {
-	n := lastFunc(items, isWork) + 1
+	n := lastFunc(items, ofModel) + 1
 	return items[:n], items[n:]
 }
 
@@ -167,8 +179,8 @@ func each(items []*timeline.Item) []streamRow {
 // isText reports whether an item is something the model said.
 func isText(it *timeline.Item) bool { return it.Kind == timeline.ItemReply }
 
-// isWork reports whether an item is something the model did or said.
-func isWork(it *timeline.Item) bool {
+// ofModel reports whether an item is something the model did or said.
+func ofModel(it *timeline.Item) bool {
 	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking || it.Kind == timeline.ItemReply
 }
 
@@ -197,5 +209,5 @@ func waits(rows []streamRow) bool {
 		return true
 	}
 	last := rows[len(rows)-1]
-	return !last.live && (last.item == nil || !last.item.Streaming)
+	return !last.live && (last.kind != rowItem || !last.item.Streaming)
 }

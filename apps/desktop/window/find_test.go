@@ -171,9 +171,8 @@ func TestFindMarksTheWords(t *testing.T) {
 	for _, it := range cv.live.Peek().Items() {
 		texts[it.ID] = replies.text(it)
 	}
-	ix := indexRows(rows)
 	for at, h := range hits {
-		if row := markedRow(ix, hits, at); row != "" {
+		if row := markedRow(hits, at); row != "" {
 			t.Errorf("match %d marks its whole row %q", at, row)
 		}
 		now := 0
@@ -218,7 +217,7 @@ func TestFindHits(t *testing.T) {
 	if len(hits) != 4 {
 		t.Fatalf("found %d matches", len(hits))
 	}
-	if hits[1].fold == "" || hits[0].fold != "" {
+	if !hits[1].folded || hits[0].folded {
 		t.Errorf("the folds are %+v", hits)
 	}
 	if findHits(rows, "") != nil || findCount(0, 0) != "No matches" {

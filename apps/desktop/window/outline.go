@@ -54,9 +54,8 @@ type outline struct {
 	view *streamView
 	// window is the size of the window.
 	window ui.Reader[ui.Size]
-	// asked is the exchanges the messages start, and here the message in
-	// view.
-	asked *ui.Memo[[]int]
+	// asked is the keys of the messages, and here which of them is in view.
+	asked *ui.Memo[[]string]
 	here  *ui.Memo[int]
 	// open says the list shows, and lit is the message whose line the pointer
 	// is on, or -1.
@@ -67,7 +66,7 @@ type outline struct {
 // outlineOf returns the outline of a stream, with its list closed.
 func outlineOf(v *streamView) *outline {
 	o := &outline{view: v, window: ui.Current().Size(), open: ui.NewSignal(false), lit: ui.NewSignal(-1)}
-	o.asked = ui.NewMemoFunc(func() []int { return v.index.Get().asked() }, slices.Equal)
+	o.asked = ui.NewMemoFunc(func() []string { return v.index.Get().asked() }, slices.Equal)
 	o.here = ui.NewMemo(func() int {
 		v.cv.place.scroll.Y()
 		v.cv.place.scroll.MaxY()
@@ -110,8 +109,7 @@ func (o *outline) at() (message int, stands bool) {
 	if in < 0 {
 		in, stands = o.view.inView()
 	}
-	message, _ = slices.BinarySearch(o.asked.Get(), in+1)
-	return max(message-1, 0), stands
+	return max(0, min(in-o.view.index.Peek().unasked(), len(o.asked.Get())-1)), stands
 }
 
 // step is the message one press goes to, up (-1) or down (1), and whether
@@ -125,11 +123,9 @@ func (o *outline) step(by int) (message int, ok bool) {
 }
 
 // goTo glides to a message and closes the list.
-func (o *outline) goTo(message int) {
+func (o *outline) goTo(message string) {
 	o.open.Set(false)
-	if asked := o.asked.Peek(); message >= 0 && message < len(asked) {
-		o.view.goTo(asked[message])
-	}
+	o.view.goTo(message)
 }
 
 // messageAt is the message of the line at y, in points from the first.
@@ -140,8 +136,8 @@ func (o *outline) messageAt(y float32) int {
 // click goes to the message of the line under the pointer, or opens the list
 // when the keyboard pressed the lines.
 func (o *outline) click() {
-	if lit := o.lit.Peek(); lit >= 0 {
-		o.goTo(lit)
+	if lit, asked := o.lit.Peek(), o.asked.Peek(); lit >= 0 && lit < len(asked) {
+		o.goTo(asked[lit])
 		return
 	}
 	o.open.Set(true)
@@ -163,25 +159,26 @@ func (o *outline) hover() func(in bool) {
 	}
 }
 
-// asked is the exchanges a message of the person starts, which is all but
-// what stands before the first.
-func (ix streamIndex) asked() []int {
-	var out []int
-	for i, e := range ix.exchanges {
-		if ix.rows[e.from].asks() {
-			out = append(out, i)
-		}
+// unasked is how many exchanges no message of the person starts: one where
+// something stands before the first message, and none otherwise.
+func (ix streamIndex) unasked() int {
+	if len(ix.rows) > 0 && !ix.rows[0].asks() {
+		return 1
 	}
-	return out
+	return 0
 }
 
-// title is the first line of the message of an exchange, as a person reads
-// it.
-func (ix streamIndex) title(in int) string {
-	if in >= len(ix.exchanges) {
+// asked is the keys of the messages of the person.
+func (ix streamIndex) asked() []string { return ix.messages[ix.unasked():] }
+
+// title is the first line of a message of the person, as a person reads it,
+// and "" for one that is not among the rows.
+func (ix streamIndex) title(message string) string {
+	at, ok := ix.at[message]
+	if !ok {
 		return ""
 	}
-	it := ix.rows[ix.exchanges[in].from].item
+	it := ix.rows[at].item
 	line, _, _ := strings.Cut(strings.TrimSpace(contract.PlainMarks(it.Text, it.Files)), "\n")
 	return line
 }
