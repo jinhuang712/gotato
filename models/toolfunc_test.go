@@ -143,3 +143,84 @@ func TestFuncToolMapsStringLikeTypes(t *testing.T) {
 		t.Fatalf("decoded time = %+v", result.Content)
 	}
 }
+
+// ownDecoder is a number in Go that its own UnmarshalJSON reads from a string.
+type ownDecoder int
+
+func (d *ownDecoder) UnmarshalJSON(data []byte) error {
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		return err
+	}
+	*d = ownDecoder(len(text))
+	return nil
+}
+
+// ownDecoded is an input type that decodes itself, so its fields say nothing
+// of what it takes.
+type ownDecoded struct {
+	Level int `json:"level"`
+}
+
+func (d *ownDecoded) UnmarshalJSON([]byte) error { return nil }
+
+// writesText encodes itself as a text, and is decoded as the number it is.
+type writesText int
+
+func (writesText) MarshalText() ([]byte, error) { return []byte("text"), nil }
+
+// A type whose Schema would describe what its decoder refuses builds no Tool.
+func TestFuncToolRefusesWhatNoSchemaDescribes(t *testing.T) {
+	type field struct {
+		Level ownDecoder `json:"level"`
+	}
+	type listed struct {
+		Levels []ownDecoder `json:"levels"`
+	}
+	type numbers struct {
+		Count int `json:"count" enum:"1,2"`
+	}
+	type tags struct {
+		Tags []string `json:"tags" enum:"a,b"`
+	}
+	for name, build := range map[string]func() error{
+		"a field that decodes itself":  buildsFrom[field],
+		"a list of such":               buildsFrom[listed],
+		"an input that decodes itself": buildsFrom[ownDecoded],
+		"an enum on a number":          buildsFrom[numbers],
+		"an enum on a list":            buildsFrom[tags],
+	} {
+		if err := build(); !IsCode(err, CodeInvalidArgument) {
+			t.Errorf("%s: err = %v, want invalid_argument", name, err)
+		}
+	}
+}
+
+// buildsFrom makes a Tool whose input is In, and returns why it could not.
+func buildsFrom[In any]() error {
+	_, err := NewFuncTool("t", "", func(context.Context, In) (string, error) { return "", nil })
+	return err
+}
+
+// Arguments are decoded and never encoded, so a type is described by how it is
+// read.
+func TestFuncToolDescribesATypeByHowItIsRead(t *testing.T) {
+	type input struct {
+		Count writesText `json:"count"`
+	}
+	tool, err := NewFuncTool("t", "", func(_ context.Context, in input) (int, error) { return int(in.Count), nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema struct {
+		Properties map[string]struct {
+			Type string `json:"type"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(tool.Spec().InputSchema, &schema); err != nil {
+		t.Fatal(err)
+	}
+	if got := schema.Properties["count"].Type; got != "integer" {
+		t.Errorf("type = %q, want integer", got)
+	}
+}

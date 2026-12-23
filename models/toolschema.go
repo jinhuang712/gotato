@@ -1,17 +1,21 @@
 package models
 
 import (
+	"cmp"
 	"encoding"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"strings"
 	"time"
 )
 
-// inputSchemaFor derives the object Schema Core validates arguments against.
-// The supported subset matches validateSchemaValue: type, properties,
-// required, items, additionalProperties, enum, and description.
+// inputSchemaFor derives the object Schema that Core validates arguments
+// against. It uses the subset Core checks: type, properties, required, items,
+// additionalProperties, enum and description. A type that the Schema could not
+// describe as encoding/json reads it is refused, here at the construction of
+// the Tool and not at a call.
 func inputSchemaFor(typ reflect.Type) (map[string]any, error) {
 	for typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
@@ -19,39 +23,150 @@ func inputSchemaFor(typ reflect.Type) (map[string]any, error) {
 	if typ.Kind() != reflect.Struct {
 		return nil, fmt.Errorf("input type must be a struct, found %s", typ.Kind())
 	}
-	return structSchema(typ, map[reflect.Type]bool{})
+	schema, err := schemaBuilder{open: map[reflect.Type]bool{}}.value(typ)
+	if err == nil && schema["type"] != "object" {
+		return nil, fmt.Errorf("input type %s is not read as an object", typ)
+	}
+	return schema, err
 }
 
-func structSchema(typ reflect.Type, visiting map[reflect.Type]bool) (map[string]any, error) {
-	if visiting[typ] {
-		return nil, fmt.Errorf("recursive struct type %s", typ.String())
-	}
-	visiting[typ] = true
-	defer delete(visiting, typ)
+// schemaBuilder derives the Schema of a type and of the types in it. open holds
+// the types it is in the middle of, so a recursive one, a struct or a list such
+// as `type List []List`, is refused before the stack overflows.
+type schemaBuilder struct{ open map[reflect.Type]bool }
 
-	properties := map[string]any{}
-	required := []any{}
-	if err := collectFields(typ, visiting, properties, &required); err != nil {
+// enter opens typ until leave is called, or refuses it when it is open already.
+func (b schemaBuilder) enter(typ reflect.Type) (leave func(), err error) {
+	if b.open[typ] {
+		return nil, fmt.Errorf("recursive type %s", typ)
+	}
+	b.open[typ] = true
+	return func() { delete(b.open, typ) }, nil
+}
+
+// value is the Schema of a type: that of its own form when it has one, and else
+// of its kind.
+func (b schemaBuilder) value(typ reflect.Type) (map[string]any, error) {
+	for typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	pointer := reflect.PointerTo(typ)
+	switch {
+	case typ == reflect.TypeFor[json.RawMessage]():
+		return map[string]any{}, nil
+	case typ == reflect.TypeFor[time.Time]():
+		return map[string]any{"type": "string", "format": "date-time"}, nil
+	case pointer.Implements(reflect.TypeFor[json.Unmarshaler]()):
+		return nil, fmt.Errorf("type %s decodes itself with UnmarshalJSON, and nothing says what it takes", typ)
+	case pointer.Implements(reflect.TypeFor[encoding.TextUnmarshaler]()):
+		return map[string]any{"type": "string"}, nil
+	}
+	return b.kind(typ)
+}
+
+// kind is the Schema of a type by its kind.
+func (b schemaBuilder) kind(typ reflect.Type) (map[string]any, error) {
+	if name, ok := scalarKinds[typ.Kind()]; ok {
+		return map[string]any{"type": name}, nil
+	}
+	switch typ.Kind() {
+	case reflect.Interface:
+		if typ.NumMethod() == 0 {
+			return map[string]any{}, nil
+		}
+		return nil, fmt.Errorf("unsupported interface type %s", typ)
+	case reflect.Slice, reflect.Array:
+		return b.list(typ)
+	case reflect.Map:
+		return b.dictionary(typ)
+	case reflect.Struct:
+		return b.object(typ)
+	default:
+		return nil, fmt.Errorf("unsupported type %s", typ)
+	}
+}
+
+// scalarKinds are the kinds of a single value, with their type in a Schema.
+var scalarKinds = map[reflect.Kind]string{
+	reflect.String: "string",
+	reflect.Bool:   "boolean",
+	reflect.Int:    "integer", reflect.Int8: "integer", reflect.Int16: "integer", reflect.Int32: "integer", reflect.Int64: "integer",
+	reflect.Uint: "integer", reflect.Uint8: "integer", reflect.Uint16: "integer", reflect.Uint32: "integer", reflect.Uint64: "integer",
+	reflect.Float32: "number", reflect.Float64: "number",
+}
+
+// list is the Schema of a slice or an array. encoding/json writes a []byte as a
+// base64 string, but a [N]byte as an array of numbers.
+func (b schemaBuilder) list(typ reflect.Type) (map[string]any, error) {
+	if typ.Kind() == reflect.Slice && typ.Elem().Kind() == reflect.Uint8 {
+		return map[string]any{"type": "string"}, nil
+	}
+	leave, err := b.enter(typ)
+	if err != nil {
 		return nil, err
 	}
-	schema := map[string]any{"type": "object", "properties": properties, "additionalProperties": false}
-	if len(required) > 0 {
-		schema["required"] = required
+	defer leave()
+	items, err := b.value(typ.Elem())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"type": "array", "items": items}, nil
+}
+
+// dictionary is the Schema of a map, whose key must be a string.
+func (b schemaBuilder) dictionary(typ reflect.Type) (map[string]any, error) {
+	if typ.Key().Kind() != reflect.String {
+		return nil, fmt.Errorf("map key must be a string, found %s", typ.Key().Kind())
+	}
+	leave, err := b.enter(typ)
+	if err != nil {
+		return nil, err
+	}
+	defer leave()
+	values, err := b.value(typ.Elem())
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"type": "object", "additionalProperties": values}, nil
+}
+
+// object is the Schema of a struct.
+func (b schemaBuilder) object(typ reflect.Type) (map[string]any, error) {
+	fields := objectFields{properties: map[string]any{}}
+	if err := b.addFields(typ, &fields); err != nil {
+		return nil, err
+	}
+	schema := map[string]any{"type": "object", "properties": fields.properties, "additionalProperties": false}
+	if len(fields.required) > 0 {
+		schema["required"] = fields.required
 	}
 	return schema, nil
 }
 
-func collectFields(typ reflect.Type, visiting map[reflect.Type]bool, properties map[string]any, required *[]any) error {
+// objectFields are the properties of an object, and the names of those that
+// must be given.
+type objectFields struct {
+	properties map[string]any
+	required   []any
+}
+
+// addFields adds the fields of a struct to fields, following encoding/json.
+func (b schemaBuilder) addFields(typ reflect.Type, fields *objectFields) error {
+	leave, err := b.enter(typ)
+	if err != nil {
+		return err
+	}
+	defer leave()
 	for field := range typ.Fields() {
-		if err := collectField(field, visiting, properties, required); err != nil {
+		if err := b.addField(field, fields); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// collectField adds one struct field to properties and required, following encoding/json.
-func collectField(field reflect.StructField, visiting map[reflect.Type]bool, properties map[string]any, required *[]any) error {
+// addField adds one struct field to fields.
+func (b schemaBuilder) addField(field reflect.StructField, fields *objectFields) error {
 	tag := field.Tag.Get("json")
 	if tag == "-" {
 		return nil
@@ -61,48 +176,62 @@ func collectField(field reflect.StructField, visiting map[reflect.Type]bool, pro
 		return err
 	}
 	if embedded, ok := embeddedStruct(field, name); ok {
-		// encoding/json promotes the exported fields of an embedded
-		// struct even when the embedded type itself is unexported, so
-		// traverse it before the exported-field check.
-		return collectEmbedded(embedded, visiting, properties, required)
+		// encoding/json promotes the exported fields of an embedded struct even
+		// when its type is unexported, so it comes before the check below.
+		return b.addFields(embedded, fields)
 	}
 	if !field.IsExported() {
 		return nil
 	}
-	if name == "" {
-		name = field.Name
-	}
-	if _, duplicate := properties[name]; duplicate {
+	name = cmp.Or(name, field.Name)
+	if _, duplicate := fields.properties[name]; duplicate {
 		return fmt.Errorf("duplicate property name %q", name)
 	}
-	child, err := fieldSchema(field, visiting)
+	property, err := b.property(field)
 	if err != nil {
-		return err
+		return fmt.Errorf("field %s: %w", field.Name, err)
 	}
-	properties[name] = child
+	fields.properties[name] = property
 	if !fieldOptional(field, options) {
-		*required = append(*required, name)
+		fields.required = append(fields.required, name)
 	}
 	return nil
 }
 
-// checkJSONOptions rejects a json tag option the generated Schema cannot represent.
+// property is the Schema of a field, with what its description and enum tags
+// say.
+func (b schemaBuilder) property(field reflect.StructField) (map[string]any, error) {
+	property, err := b.value(field.Type)
+	if err != nil {
+		return nil, err
+	}
+	if description := field.Tag.Get("description"); description != "" {
+		property["description"] = description
+	}
+	if values := enumValues(field.Tag.Get("enum")); len(values) > 0 {
+		if property["type"] != "string" {
+			return nil, errors.New("an enum tag lists strings, and the field is not one")
+		}
+		property["enum"] = values
+	}
+	return property, nil
+}
+
+// checkJSONOptions refuses an option of a json tag that the Schema cannot
+// represent. Every option but omitempty and omitzero, such as ",string",
+// changes how a field is written, so the Schema would describe what the decoder
+// refuses.
 func checkJSONOptions(options, fieldName string) error {
 	for option := range strings.SplitSeq(options, ",") {
-		switch option {
-		case "", "omitempty", "omitzero":
-		default:
-			// encoding/json options other than omitempty and omitzero (notably
-			// ",string") change how a field is encoded but have no
-			// representation in the generated Schema. Reject them at
-			// construction rather than emit a Schema the decoder rejects.
+		if option != "" && option != "omitempty" && option != "omitzero" {
 			return fmt.Errorf("unsupported json option %q on field %s", option, fieldName)
 		}
 	}
 	return nil
 }
 
-// embeddedStruct returns the struct type of an untagged embedded field, if it is one.
+// embeddedStruct returns the struct type of an untagged embedded field, if it
+// is one.
 func embeddedStruct(field reflect.StructField, name string) (reflect.Type, bool) {
 	if !field.Anonymous || name != "" {
 		return nil, false
@@ -114,41 +243,11 @@ func embeddedStruct(field reflect.StructField, name string) (reflect.Type, bool)
 	return embedded, embedded.Kind() == reflect.Struct
 }
 
-// collectEmbedded collects the promoted fields of an embedded struct, failing on recursion.
-func collectEmbedded(embedded reflect.Type, visiting map[reflect.Type]bool, properties map[string]any, required *[]any) error {
-	if visiting[embedded] {
-		return fmt.Errorf("recursive struct type %s", embedded.String())
-	}
-	visiting[embedded] = true
-	err := collectFields(embedded, visiting, properties, required)
-	delete(visiting, embedded)
-	return err
-}
-
-// fieldSchema derives a field's Schema with its description and enum tags.
-func fieldSchema(field reflect.StructField, visiting map[reflect.Type]bool) (map[string]any, error) {
-	child, err := valueSchema(field.Type, visiting)
-	if err != nil {
-		return nil, fmt.Errorf("field %s: %w", field.Name, err)
-	}
-	if description := field.Tag.Get("description"); description != "" {
-		child["description"] = description
-	}
-	if values := enumValues(field.Tag.Get("enum")); len(values) > 0 {
-		child["enum"] = values
-	}
-	return child, nil
-}
-
 // enumValues splits an enum tag into its non-empty, trimmed values.
 func enumValues(enum string) []any {
-	if enum == "" {
-		return nil
-	}
-	values := make([]any, 0)
+	var values []any
 	for value := range strings.SplitSeq(enum, ",") {
-		value = strings.TrimSpace(value)
-		if value != "" {
+		if value = strings.TrimSpace(value); value != "" {
 			values = append(values, value)
 		}
 	}
@@ -158,100 +257,4 @@ func enumValues(enum string) []any {
 // fieldOptional reports whether a field may be left out of the arguments.
 func fieldOptional(field reflect.StructField, options string) bool {
 	return field.Type.Kind() == reflect.Pointer || strings.Contains(options, "omitempty") || strings.Contains(options, "omitzero")
-}
-
-func valueSchema(typ reflect.Type, visiting map[reflect.Type]bool) (map[string]any, error) {
-	for typ.Kind() == reflect.Pointer {
-		typ = typ.Elem()
-	}
-	// A named slice or map can be recursive (`type List []List`). Track it
-	// for the duration of the element walk so re-entry fails instead of
-	// recursing until the stack overflows. structSchema tracks structs the
-	// same way.
-	switch typ.Kind() {
-	case reflect.Slice, reflect.Array, reflect.Map:
-		if visiting[typ] {
-			return nil, fmt.Errorf("recursive type %s", typ.String())
-		}
-		visiting[typ] = true
-		defer delete(visiting, typ)
-	}
-	if schema, ok := encodedSchema(typ); ok {
-		return schema, nil
-	}
-	return kindSchema(typ, visiting)
-}
-
-// encodedSchema is the Schema of a type that encoding/json encodes in a form
-// of its own rather than by its kind.
-func encodedSchema(typ reflect.Type) (map[string]any, bool) {
-	if typ == reflect.TypeFor[json.RawMessage]() {
-		return map[string]any{}, true
-	}
-	// A type that encodes itself as a JSON string has no useful field
-	// structure. Describing it as an object would reject every valid value.
-	if typ == reflect.TypeFor[time.Time]() {
-		return map[string]any{"type": "string", "format": "date-time"}, true
-	}
-	if typ.Kind() != reflect.String && reflect.PointerTo(typ).Implements(reflect.TypeFor[encoding.TextMarshaler]()) {
-		return map[string]any{"type": "string"}, true
-	}
-	return nil, false
-}
-
-// kindSchema is the Schema of a type by its kind.
-func kindSchema(typ reflect.Type, visiting map[reflect.Type]bool) (map[string]any, error) {
-	switch typ.Kind() {
-	case reflect.String:
-		return map[string]any{"type": "string"}, nil
-	case reflect.Bool:
-		return map[string]any{"type": "boolean"}, nil
-	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
-		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		return map[string]any{"type": "integer"}, nil
-	case reflect.Float32, reflect.Float64:
-		return map[string]any{"type": "number"}, nil
-	case reflect.Interface:
-		if typ.NumMethod() == 0 {
-			return map[string]any{}, nil
-		}
-		return nil, fmt.Errorf("unsupported interface type %s", typ.String())
-	case reflect.Slice, reflect.Array:
-		return listSchema(typ, visiting)
-	case reflect.Map:
-		return mapSchema(typ, visiting)
-	case reflect.Struct:
-		return structSchema(typ, visiting)
-	default:
-		return nil, fmt.Errorf("unsupported type %s", typ.String())
-	}
-}
-
-// listSchema is the Schema of a slice or an array.
-func listSchema(typ reflect.Type, visiting map[reflect.Type]bool) (map[string]any, error) {
-	if typ.Elem().Kind() == reflect.Uint8 {
-		// encoding/json encodes []byte as a base64 string but [N]byte as
-		// an array of numbers, so a fixed-size byte array is not a string.
-		if typ.Kind() == reflect.Array {
-			return map[string]any{"type": "array", "items": map[string]any{"type": "integer"}}, nil
-		}
-		return map[string]any{"type": "string"}, nil
-	}
-	items, err := valueSchema(typ.Elem(), visiting)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"type": "array", "items": items}, nil
-}
-
-// mapSchema is the Schema of a map, whose key must be a string.
-func mapSchema(typ reflect.Type, visiting map[reflect.Type]bool) (map[string]any, error) {
-	if typ.Key().Kind() != reflect.String {
-		return nil, fmt.Errorf("map key must be a string, found %s", typ.Key().Kind())
-	}
-	values, err := valueSchema(typ.Elem(), visiting)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"type": "object", "additionalProperties": values}, nil
 }
