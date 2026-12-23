@@ -24,8 +24,8 @@ const (
 
 // queued is the messages that wait for the Run of the open conversation. A
 // binding that calls it follows the conversation's Events.
-func (a *App) queued() []timeline.Queued {
-	if cv := a.convs.current(); cv != nil {
+func (c *conversations) queued() []timeline.Queued {
+	if cv := c.current(); cv != nil {
 		return cv.state().Queue()
 	}
 	return nil
@@ -34,13 +34,13 @@ func (a *App) queued() []timeline.Queued {
 // queueBlock builds the messages that wait for the Run: one line each, cut to
 // one line of text, in a block of their own on the composer.
 func (a *App) queueBlock() {
-	ui.Show(func() bool { return len(a.queued()) > 0 }, func() {
+	ui.Show(func() bool { return len(a.convs.queued()) > 0 }, func() {
 		a.block().Style(s.Padding(0, blockPad, blockFoot-queueTrim, blockPad)).Children(func() {
 			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight)).Children(func() {
 				a.mark(iconQueue, a.look.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
 			})
-			ui.For(a.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
+			ui.For(a.convs.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
 		})
 	})
 }

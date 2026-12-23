@@ -92,11 +92,11 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 	return bannerLine{}
 }
 
-// droppedHere is the queued messages of the open conversation that were dropped, in
-// the order they were sent. A binding that calls it follows the conversation's
-// Events.
-func (a *App) droppedHere() []timeline.Queued {
-	if cv := a.convs.current(); cv != nil {
+// dropped is the queued messages of the open conversation that were dropped,
+// in the order they were sent. A binding that calls it follows the
+// conversation's Events.
+func (c *conversations) dropped() []timeline.Queued {
+	if cv := c.current(); cv != nil {
 		return cv.dropped()
 	}
 	return nil
@@ -157,9 +157,9 @@ func droppedText(lost []timeline.Queued) string {
 // dropped builds a line for the queued messages that were dropped, with why,
 // and puts their text back into the composer on demand.
 func (a *App) dropped() {
-	ui.Show(func() bool { return len(a.droppedHere()) > 0 }, func() {
-		a.lostLine("dropped", func() string { return droppedText(a.droppedHere()) }, func() bool {
-			return slices.ContainsFunc(a.droppedHere(), func(q timeline.Queued) bool { return q.Text != "" })
+	ui.Show(func() bool { return len(a.convs.dropped()) > 0 }, func() {
+		a.lostLine("dropped", func() string { return droppedText(a.convs.dropped()) }, func() bool {
+			return slices.ContainsFunc(a.convs.dropped(), func(q timeline.Queued) bool { return q.Text != "" })
 		}, a.restoreLost, a.clearDropped)
 	})
 }
@@ -181,7 +181,7 @@ func (a *App) lostLine(key string, text func() string, restorable func() bool, r
 // restoreLost puts every message that was dropped back into the composer, in
 // the order they were sent, over what the person is typing.
 func (a *App) restoreLost() {
-	for _, message := range slices.Backward(a.droppedHere()) {
+	for _, message := range slices.Backward(a.convs.dropped()) {
 		if message.Text != "" {
 			a.takeUp(message.Text, message.Files)
 		}
