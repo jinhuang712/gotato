@@ -140,6 +140,10 @@ func TestLargeResultsSpill(t *testing.T) {
 	if !slices.ContainsFunc(events, func(e core.Event) bool { _, ok := e.(core.ToolResultSpilled); return ok }) {
 		t.Error("no tool_result_spilled in the Record")
 	}
+	// The harness and the window cut the line for the model off by its mark.
+	if last := model.Requests()[1].Messages; !strings.Contains(models.TextOf(last[len(last)-1]), "\n"+contract.SpillMark) {
+		t.Errorf("the kept part ends with no line that starts with %q", contract.SpillMark)
+	}
 }
 
 // The Daemon serves the runtime's routes that a Client calls, and answers
@@ -211,7 +215,7 @@ func (r *rig) noSuchSession(method, route string) bool {
 }
 
 // decodeUpTo returns 413 on oversized bodies and 400 on trailing JSON tokens,
-// writeError emits Retry-After when retry_after_ms is present, Handler() is
+// WriteError emits Retry-After when retry_after_ms is present, Handler() is
 // cached, and hub coalesces distinct notice kinds without dropping any.
 func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 	t.Parallel()
@@ -240,7 +244,7 @@ func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 
 	// Retry-After header emitted from retry_after_ms detail.
 	rec = httptest.NewRecorder()
-	writeError(rec, &models.RuntimeError{
+	WriteError(rec, &models.RuntimeError{
 		Code:      models.CodeLimitExceeded,
 		Message:   "slow down",
 		Retryable: true,

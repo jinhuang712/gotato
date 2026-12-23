@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -48,15 +49,11 @@ func toolOutput(it *timeline.Item) string {
 	return strings.TrimRight(text, "\n")
 }
 
-// spillMark starts the line the runtime ends the kept part of a cut result
-// with, for the model: it names the whole size, and how to read the rest.
-const spillMark = "[Result cut: "
-
 // spillCut splits a cut result into the part kept and the size of the whole,
 // as the runtime writes it ("48 KiB"). A result with no such line is kept
 // whole, with no size.
 func spillCut(text string) (kept, size string) {
-	kept, after, found := strings.CutLast(text, spillMark)
+	kept, after, found := strings.CutLast(text, contract.SpillMark)
 	if !found {
 		return text, ""
 	}

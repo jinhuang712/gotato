@@ -198,7 +198,7 @@ func peekResult(e core.ToolResultCommitted, call peekCall) peekEntry {
 	text := cmp.Or(resultPartsText(parts), result.SafeError)
 	if result.Spilled != nil {
 		// The last line names a reference that only the peer can read.
-		if start := strings.LastIndex(text, "\n[Result cut: "); start >= 0 {
+		if start := strings.LastIndex(text, "\n"+contract.SpillMark); start >= 0 {
 			text = text[:start]
 		}
 		entry.bytes = result.Spilled.Bytes
@@ -237,13 +237,11 @@ func withImages(text string, parts []models.ContentPart) string {
 			images++
 		}
 	}
-	note := ""
-	switch images {
-	case 0:
+	if images == 0 {
 		return text
-	case 1:
-		note = "[1 image not shown]"
-	default:
+	}
+	note := "[1 image not shown]"
+	if images > 1 {
 		note = fmt.Sprintf("[%d images not shown]", images)
 	}
 	if text == "" {

@@ -59,6 +59,10 @@ func SkillOf(toolID string) (name string, ok bool) {
 // calling Session's Scratchpad in every command the shell tool runs.
 const ScratchpadEnv = "GOTATO_SCRATCHPAD"
 
+// SpillMark starts the line the runtime ends the kept part of a cut result with,
+// for the model: it names the whole size, and how to read the rest.
+const SpillMark = "[Result cut: "
+
 // The keys of the facts a tool result carries in its Metadata. Code writes
 // them and a Client reads them, so no model token is spent on them.
 const (

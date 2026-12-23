@@ -105,29 +105,42 @@ func (b *Book) Read() (Items, error) {
 
 // load is Read for a caller that holds mu, or that needs none.
 func (b *Book) load() (Items, error) {
-	raw, err := b.kept, error(nil)
-	if b.Path != "" {
-		raw, err = os.ReadFile(b.Path)
-	}
-	items := Items{}
-	if errors.Is(err, fs.ErrNotExist) || err == nil && len(raw) == 0 {
-		return items, nil
+	raw, err := b.bytes()
+	if err != nil {
+		return nil, unreadable(err)
 	}
 	var saved []*Entry
-	if err == nil {
-		err = json.Unmarshal(raw, &saved)
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &saved); err != nil {
+			return nil, unreadable(err)
+		}
 	}
-	if err != nil {
-		failure := models.ErrorOf(models.CodeStoreFailure, "harness: "+File+" cannot be read, so the schedules in it neither run nor change")
-		failure.Cause, failure.NotRun = err, true
-		return nil, failure
-	}
+	items := Items{}
 	for _, item := range saved {
 		if item != nil && item.ID != "" {
 			items[item.ID] = item
 		}
 	}
 	return items, nil
+}
+
+// bytes are what the file holds, or the memory of a Book without one, and none
+// while no schedule was ever saved.
+func (b *Book) bytes() ([]byte, error) {
+	if b.Path == "" {
+		return b.kept, nil
+	}
+	raw, err := os.ReadFile(b.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return raw, err
+}
+
+func unreadable(cause error) error {
+	failure := models.ErrorOf(models.CodeStoreFailure, "harness: "+File+" cannot be read, so the schedules in it neither run nor change")
+	failure.Cause, failure.NotRun = cause, true
+	return failure
 }
 
 // Change lets edit change the schedules, and saves them when it says that it
@@ -139,7 +152,7 @@ func (b *Book) Change(edit func(items Items) (changed bool)) error {
 	if b.Path != "" {
 		dir := filepath.Dir(b.Path)
 		if err := os.MkdirAll(dir, dirPerm); err != nil {
-			return err
+			return fmt.Errorf("harness: change the schedules: %w", err)
 		}
 		release, err := filelock.Acquire(filepath.Join(dir, lockFile), filePerm)
 		if err != nil {
