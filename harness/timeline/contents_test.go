@@ -127,13 +127,14 @@ func TestContentsAreThoseOfTheLastRequest(t *testing.T) {
 	}
 }
 
-// A compaction is in flight until it ends, or until the Run ends that was cut
-// off in the middle of it.
+// A compaction is in flight until it ends, or until what was doing it is gone:
+// the Run, or the writer that a crash took.
 func TestACompactionIsInFlightUntilItEnds(t *testing.T) {
 	q := newSeq()
 	for _, end := range []core.Event{
 		core.CompactionEnded{Header: q.stored()}, core.CompactionFailed{Header: q.stored()},
 		core.RunEnded{Header: q.stored(), Status: core.RunStatusFailed},
+		core.SessionClaimed{Header: q.stored(), Why: core.ClaimWhyWriterGone},
 	} {
 		s := timeline.New()
 		s.Apply(core.CompactionStarted{})

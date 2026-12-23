@@ -154,6 +154,11 @@ func (s *State) applySession(e core.Event) bool {
 	case core.CompactionFailed:
 		s.compaction.stop()
 		return true
+	case core.SessionClaimed:
+		// The writer before is gone, and with it a compaction it had not ended.
+		cutOff := s.compaction.running
+		s.compaction.stop()
+		return cutOff
 	case core.SegmentClosed:
 		s.compaction.closed = e.Segment
 		s.segmentClosed(e.Segment)
