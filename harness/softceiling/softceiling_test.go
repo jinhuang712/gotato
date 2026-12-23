@@ -180,7 +180,7 @@ func TestAForkCountsItsOwnRequestsAlone(t *testing.T) {
 	s.at = forked
 	s.request(1000, "f3.go", 100)
 	h := readAll(s.events)[0]
-	if len(h.requests) != 1 || !h.requests[0].apart || h.requests[0].again != 100 {
+	if len(h.requests) != 1 || !h.requests[0].startsAnew || h.requests[0].again != 100 {
 		t.Errorf("requests of the fork = %+v", h.requests)
 	}
 }

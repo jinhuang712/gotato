@@ -1,9 +1,9 @@
 // Package softceiling works out the soft ceiling that best balances what a
 // person's own work would have cost and how often it would have been compacted.
-// It reads the Events of their Sessions, measures what
-// the model reads again after a compaction, and plays the requests again at
-// each size with the model's prices. It asks nobody for a number, and keeps
-// counts alone, none of the text.
+// It reads the Events of their Sessions, measures what the model reads again
+// after a compaction, and plays the requests again at each size with the
+// model's prices. It asks nobody for a number, and keeps counts alone, none of
+// the text.
 package softceiling
 
 import (
@@ -22,9 +22,9 @@ import (
 const (
 	// stretch is how many requests after a compaction count as catching up.
 	stretch = 20
-	// apart is how many requests after a compaction a usual stretch starts at
-	// the earliest.
-	apart = 50
+	// usualFrom is how many requests after a compaction a usual stretch starts
+	// at the earliest.
+	usualFrom = 50
 	// bytesPerToken sizes the text of a Tool Result. Tool output is code and
 	// paths, which hold fewer bytes a token than prose.
 	bytesPerToken = 3
@@ -48,16 +48,16 @@ type request struct {
 	// Tool Results that the model had read before.
 	prompt, out, again float64
 	// startsRun marks the first request of a Run, afterCompaction one that
-	// follows a compaction, and apart one that does not go on from the request
-	// before it: the first, and one sent after the Session went back.
-	startsRun, afterCompaction, apart bool
+	// follows a compaction, and startsAnew one that does not go on from the
+	// request before it: the first, and one sent after the Session went back.
+	startsRun, afterCompaction, startsAnew bool
 }
 
 // Read reads a Session's stored Events, in order. agentKey is the metadata key
 // that names the Session's Agent, and modelOf the model of an Agent's name.
 func Read(events []core.Event, agentKey string, modelOf func(agent string) string) History {
 	r := reader{agentKey: agentKey, modelOf: modelOf, calls: map[models.ToolCallID]float64{}, known: map[string]bool{}}
-	r.next.apart = true
+	r.next.startsAnew = true
 	for _, event := range events {
 		r.see(event)
 	}
@@ -94,7 +94,7 @@ func (r *reader) see(event core.Event) {
 	case core.RunStarted:
 		r.next.startsRun = true
 	case core.SessionRewound:
-		r.next.apart = true
+		r.next.startsAnew = true
 	case core.CompactionEnded:
 		// A merge alone closes nothing the model was working with.
 		if e.Compaction != nil && len(e.Compaction.Merged) == 0 {
@@ -141,7 +141,7 @@ func (r *reader) turn(e core.TurnEnded) {
 		return
 	}
 	copied := e.Time.Before(r.created)
-	r.next = request{apart: copied}
+	r.next = request{startsAnew: copied}
 	if copied {
 		return
 	}
@@ -176,6 +176,7 @@ func (r *reader) called(calls []models.ToolCall) {
 // namesOf are the files and the pages a call names. A file goes by its last
 // name, since a command and a tool may write its path in two ways.
 func namesOf(call models.ToolCall) []string {
+	// The keys of contract.ReadArgs and its kin, contract.BashArgs and contract.WebFetchArgs.
 	var args struct {
 		Path    string `json:"path"`
 		Command string `json:"command"`

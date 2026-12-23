@@ -57,8 +57,8 @@ func (h History) stretches() (out sample) {
 		}
 	}
 	for i := 0; i < len(h.requests); i += stretch {
-		// The first request of a Session is apart from none, so it starts a usual stretch.
-		if h.unbroken(max(i-apart, 1), i+stretch+1) {
+		// The first request of a Session starts anew, and still starts a usual stretch: nothing was compacted before it.
+		if h.unbroken(max(i-usualFrom, 1), i+stretch+1) {
 			out.usual = append(out.usual, h.readAgain(i))
 		}
 	}
@@ -68,7 +68,7 @@ func (h History) stretches() (out sample) {
 // unbroken says the Session has every request of [from, to), and that no
 // compaction and no step back falls on one.
 func (h History) unbroken(from, to int) bool {
-	return to <= len(h.requests) && !slices.ContainsFunc(h.requests[from:to], func(r request) bool { return r.afterCompaction || r.apart })
+	return to <= len(h.requests) && !slices.ContainsFunc(h.requests[from:to], func(r request) bool { return r.afterCompaction || r.startsAnew })
 }
 
 // readAgain is what the stretch that starts at a request read again.
