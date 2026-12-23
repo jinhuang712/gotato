@@ -32,17 +32,17 @@ const (
 
 // planPage builds the present plan: how it stands, the step under way, the steps
 // to come and those done. Each step stands once, with its whole text.
-func (a *App) planPage(report *ui.Memo[plan]) ui.Element {
+func (v *progressView) planPage(report *ui.Memo[plan]) ui.Element {
 	unfolded := ui.NewSignal(true)
 	return ui.Column().Style(s.NoShrink(true)).Children(func() {
 		ui.Show(func() bool { return len(report.Get().steps) > 0 }, func() {
-			a.planHead(report)
-			a.planBar(report)
-			a.planNow(report)
-			a.planBlockedSteps(report)
-			a.planNext(report)
-			a.planCompleted(report, unfolded)
-		}, func() { a.label("No active plan") })
+			v.planHead(report)
+			v.planBar(report)
+			v.planNow(report)
+			v.planBlockedSteps(report)
+			v.planNext(report)
+			v.planCompleted(report, unfolded)
+		}, func() { v.a.label("No active plan") })
 	})
 }
 
@@ -64,7 +64,8 @@ func (k *kit) planLook(state planState) (*ui.SVG, s.Color, string) {
 
 // planHead builds the first line: how the plan stands, and how many of its
 // steps are done.
-func (a *App) planHead(report *ui.Memo[plan]) {
+func (v *progressView) planHead(report *ui.Memo[plan]) {
+	a := v.a
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		ui.DynamicOn(func() planState { return report.Get().state }, func(state planState) {
 			mark, ink, word := a.planLook(state)
@@ -111,7 +112,8 @@ func segmentsOf(steps []timeline.Step, ink s.Color, width float32) planSegments 
 
 // planBar builds the bar of the steps done: a segment a step, or one plain bar
 // when the steps are too many for that.
-func (a *App) planBar(report *ui.Memo[plan]) {
+func (v *progressView) planBar(report *ui.Memo[plan]) {
+	a := v.a
 	bar := ui.Row().Label("Steps completed").Style(s.Height(progressBar), s.NoShrink(true), s.Margin(progressBarOver, 0, 0, 0))
 	size := bar.Size()
 	bar.Children(func() {
@@ -124,11 +126,11 @@ func (a *App) planBar(report *ui.Memo[plan]) {
 				ink = a.look.muted
 			}
 			return segmentsOf(a.semantic().Steps, ink, size.Get().Width)
-		}, a.segments)
+		}, v.segments)
 	})
 }
 
-func (a *App) segments(bar planSegments) {
+func (v *progressView) segments(bar planSegments) {
 	piece := func(share int, ink s.Color) ui.Element {
 		return ui.Box().Style(s.Height(s.Fill), s.Basis(0), s.Grow(float32(share)), s.Background(ink))
 	}
@@ -136,13 +138,13 @@ func (a *App) segments(bar planSegments) {
 		done := strings.Count(bar.steps, "1")
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(partsRound), s.Overflow(s.Clip)).Children(func() {
 			piece(done, bar.ink)
-			piece(len(bar.steps)-done, a.look.fill2)
+			piece(len(bar.steps)-done, v.a.look.fill2)
 		})
 		return
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(progressBarGap)).Children(func() {
 		for _, step := range bar.steps {
-			ink := a.look.fill2
+			ink := v.a.look.fill2
 			if step == '1' {
 				ink = bar.ink
 			}
@@ -153,7 +155,7 @@ func (a *App) segments(bar planSegments) {
 
 // planNow builds the step under way, large, and under it what the Agent says
 // it is doing. Neither keeps room when there is nothing to say.
-func (a *App) planNow(report *ui.Memo[plan]) {
+func (v *progressView) planNow(report *ui.Memo[plan]) {
 	heading := func() string { return report.Get().heading() }
 	status := func() string { return report.Get().status }
 	ui.Show(func() bool { return heading() != "" || status() != "" }, func() {
@@ -162,14 +164,14 @@ func (a *App) planNow(report *ui.Memo[plan]) {
 				ui.Text(heading).Style(s.FontSize(progressHeading), s.FontWeight(weightBold), s.LineHeight(stepLine))
 			})
 			ui.Show(func() bool { return status() != "" }, func() {
-				ui.Text(status).Style(s.FontSize(contextHeadingSize), s.LineHeight(stepLine), s.TextColor(a.look.text2))
+				ui.Text(status).Style(s.FontSize(contextHeadingSize), s.LineHeight(stepLine), s.TextColor(v.a.look.text2))
 			})
 		})
 	})
 }
 
 // planRows builds steps one under the other, each with a mark.
-func (a *App) planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s.Color) {
+func (v *progressView) planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s.Color) {
 	ui.For(steps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
 		ui.Row().Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(progressStepPad, 0)).Children(func() {
 			ui.Icon(mark).Style(s.Width(contextMarkSize), s.Height(sizeBody*stepLine), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))
@@ -179,48 +181,50 @@ func (a *App) planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s
 }
 
 // planBlockedSteps builds the blocked steps the heading does not show.
-func (a *App) planBlockedSteps(report *ui.Memo[plan]) {
+func (v *progressView) planBlockedSteps(report *ui.Memo[plan]) {
 	steps := func() []numberedStep { return report.Get().blocked() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			ui.Show(func() bool { return report.Get().state != planBlocked }, func() { contextHead("Blocked", nil) })
-			a.planRows(steps, iconAlert, a.look.warn, a.look.text)
+			v.planRows(steps, iconAlert, v.a.look.warn, v.a.look.text)
 		})
 	})
 }
 
 // planNext builds the steps still to come.
-func (a *App) planNext(report *ui.Memo[plan]) {
+func (v *progressView) planNext(report *ui.Memo[plan]) {
 	steps := func() []numberedStep { return report.Get().next() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			contextHead("Up next", nil)
-			a.planRows(steps, iconTodo, a.look.muted, a.look.text)
+			v.planRows(steps, iconTodo, v.a.look.muted, v.a.look.text)
 		})
 	})
 }
 
 // planCompleted builds the steps that are done under a heading that folds
 // them. Once the plan is finished they are what there is to see, and stay.
-func (a *App) planCompleted(report *ui.Memo[plan], unfolded *ui.Signal[bool]) {
+func (v *progressView) planCompleted(report *ui.Memo[plan], unfolded *ui.Signal[bool]) {
+	a := v.a
 	steps := func() []numberedStep { return report.Get().completed() }
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			ui.DynamicOn(func() bool { return report.Get().state == planDone }, func(finished bool) {
 				if finished {
 					contextHead("Completed", nil)
-					a.planRows(steps, iconDone, a.look.ok, a.look.text2)
+					v.planRows(steps, iconDone, a.look.ok, a.look.text2)
 					return
 				}
-				a.completedToggle(func() int { return len(steps()) }, unfolded)
-				ui.Show(unfolded.Get, func() { a.planRows(steps, iconDone, a.look.muted, a.look.text2) })
+				v.completedToggle(func() int { return len(steps()) }, unfolded)
+				ui.Show(unfolded.Get, func() { v.planRows(steps, iconDone, a.look.muted, a.look.text2) })
 			})
 		})
 	})
 }
 
 // completedToggle builds the heading that folds the done steps.
-func (a *App) completedToggle(count func() int, unfolded *ui.Signal[bool]) {
+func (v *progressView) completedToggle(count func() int, unfolded *ui.Signal[bool]) {
+	a := v.a
 	row := a.messageToggle("progress-completed", "Completed steps", unfolded)
 	row.Style(s.Height(controlHeight), s.AlignSelf(s.Start), s.Padding(0, contextInset), s.Margin(0, -contextInset)).Children(func() {
 		ui.Text("Completed").Style(s.FontSize(contextHeadingSize), s.TextColor(a.look.text2), s.SingleLine(true))
