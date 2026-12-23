@@ -6,85 +6,128 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"sync"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
+	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
-// account is the provider p of the facts in JSON, with a key.
-func account(t *testing.T, key, facts string) Account {
-	t.Helper()
-	var p catalog.Provider
-	if err := json.Unmarshal([]byte(facts), &p); err != nil {
-		t.Fatal(err)
+// The catalog and the fake server name the four wire APIs alike. Neither
+// imports the other, since the server keeps what the client says out of its
+// own.
+func TestTheWiresHaveOneNameEach(t *testing.T) {
+	for named, played := range map[catalog.Wire]string{
+		catalog.WireAnthropicMessages: wiretest.APIAnthropic,
+		catalog.WireResponses:         wiretest.APIResponses,
+		catalog.WireChatCompletions:   wiretest.APIChat,
+		catalog.WireGemini:            wiretest.APIGemini,
+	} {
+		if string(named) != played {
+			t.Errorf("the catalog says %q and the fake server %q", named, played)
+		}
 	}
-	return NewAccount("p", p, key)
 }
 
-// seen is the one request a fake provider got.
-type seen struct {
-	mu     sync.Mutex
+// sent is the one request a provider got.
+type sent struct {
 	path   string
 	header http.Header
 	body   map[string]any
 }
 
-// serve records the request and refuses it, which ends the call at once.
-func (s *seen) serve(w http.ResponseWriter, r *http.Request) {
-	raw, _ := io.ReadAll(r.Body)
-	s.mu.Lock()
-	s.path, s.header = r.URL.Path, r.Header.Clone()
-	_ = json.Unmarshal(raw, &s.body)
-	s.mu.Unlock()
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusBadRequest)
-	_, _ = io.WriteString(w, `{"error":{"type":"invalid_request_error","message":"test"}}`)
+// field is the value of the body at a path of names joined by dots, or nil.
+func (s sent) field(path string) any {
+	var value any = s.body
+	for name := range strings.SplitSeq(path, ".") {
+		object, _ := value.(map[string]any)
+		value = object[name]
+	}
+	return value
+}
+
+// ask calls the model m-1 of the provider id with one prompt and the model's
+// own Sampling, as a Session does, and returns the model and the request the
+// provider got. The provider serves p at the path of p.Endpoint, and refuses
+// the request, which ends the call at once.
+func ask(t *testing.T, id string, p catalog.Provider, key, effort string) (models.Model, sent) {
+	t.Helper()
+	got := make(chan sent, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		request := sent{path: r.URL.Path, header: r.Header.Clone()}
+		raw, _ := io.ReadAll(r.Body)
+		_ = json.Unmarshal(raw, &request.body)
+		got <- request
+		http.Error(w, `{"error":{"type":"invalid_request_error","message":"test"}}`, http.StatusBadRequest)
+	}))
+	defer server.Close()
+	p.Endpoint = server.URL + p.Endpoint
+	model, err := New([]Account{NewAccount(id, p, key)}, id+"/m-1", effort)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	request := models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}, Sampling: model.Config().Sampling}
+	if stream, err := model.Stream(context.Background(), request); err == nil {
+		_ = stream.Close()
+		t.Fatal("the refused request is no error")
+	}
+	return model, <-got
 }
 
 // Each of the four wires sends its request to the provider's endpoint, with
 // the key in the wire's header, the model's name at its provider and the
 // effort where the wire takes it.
 func TestEachWireTalksToItsEndpoint(t *testing.T) {
-	cases := []struct {
-		wire, endpoint, wantPath, header, value, effortAt string
-		modelInPath                                       bool
+	for _, c := range []struct {
+		wire             catalog.Wire
+		endpoint, path   string
+		header, value    string
+		effortAt         string
+		modelIsInThePath bool
 	}{
-		{"anthropic-messages", "/v1/messages", "/v1/messages", "x-api-key", "k-anthropic-messages", "output_config", false},
-		{"openai-responses", "/v1/responses", "/v1/responses", "Authorization", "Bearer k-openai-responses", "reasoning", false},
-		{"openai-chat-completions", "/v1/chat/completions", "/v1/chat/completions", "Authorization", "Bearer k-openai-chat-completions", "reasoning_effort", false},
-		{"google-gemini", "/v1beta/models", "/v1beta/models/m-1:streamGenerateContent", "x-goog-api-key", "k-google-gemini", "generationConfig", true},
-	}
-	for _, c := range cases {
-		t.Run(c.wire, func(t *testing.T) {
-			s := &seen{}
-			server := httptest.NewServer(http.HandlerFunc(s.serve))
-			defer server.Close()
-			p := account(t, "k-"+c.wire, `{"wire": "`+c.wire+`", "endpoint": "`+server.URL+c.endpoint+
-				`", "models": {"m-1": {"window": 1000, "efforts": ["low", "high"]}}}`)
-			m, err := New([]Account{p}, "p/m-1", "high")
-			if err != nil {
-				t.Fatalf("New: %v", err)
-			}
-			if got := m.Config(); got.Name != "m-1" || got.Facts.Window != models.WindowTokens(1000) {
+		{catalog.WireAnthropicMessages, "/v1/messages", "/v1/messages", "x-api-key", "k-1", "output_config", false},
+		{catalog.WireResponses, "/v1/responses", "/v1/responses", "Authorization", "Bearer k-1", "reasoning", false},
+		{catalog.WireChatCompletions, "/v1/chat/completions", "/v1/chat/completions", "Authorization", "Bearer k-1", "reasoning_effort", false},
+		{catalog.WireGemini, "/v1beta/models", "/v1beta/models/m-1:streamGenerateContent", "x-goog-api-key", "k-1", "generationConfig", true},
+	} {
+		t.Run(string(c.wire), func(t *testing.T) {
+			model, request := ask(t, "p", catalog.Provider{Wire: c.wire, Endpoint: c.endpoint,
+				Models: map[string]catalog.Model{"m-1": {Window: 1000, Efforts: []string{"low", "high"}}}}, "k-1", "high")
+			if got := model.Config(); got.Name != "m-1" || got.Facts.Window != models.WindowTokens(1000) {
 				t.Errorf("config = %+v", got)
 			}
-			stream, err := m.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}, Sampling: m.Config().Sampling})
-			if err == nil {
-				_, err = stream.Recv(context.Background())
-				_ = stream.Close()
+			if request.path != c.path || request.header.Get(c.header) != c.value || (!c.modelIsInThePath && request.body["model"] != "m-1") {
+				t.Errorf("request = %s %s=%q model %v", request.path, c.header, request.header.Get(c.header), request.body["model"])
 			}
-			if err == nil {
-				t.Fatal("the refused request is no error")
+			if request.field(c.effortAt) == nil {
+				t.Errorf("the body has no %s: %v", c.effortAt, request.body)
 			}
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			if s.path != c.wantPath || s.header.Get(c.header) != c.value || (!c.modelInPath && s.body["model"] != "m-1") {
-				t.Errorf("request = %s %s=%q model %v", s.path, c.header, s.header.Get(c.header), s.body["model"])
-			}
-			if _, ok := s.body[c.effortAt]; !ok {
-				t.Errorf("the body has no %s: %v", c.effortAt, s.body)
+		})
+	}
+}
+
+// A reply may be as long as the catalog says the model's replies go, on
+// each wire; a model with no stated length keeps each wire's own default.
+func TestTheReplyLengthFollowsTheModel(t *testing.T) {
+	const output = 64000
+	for _, c := range []struct {
+		wire            catalog.Wire
+		endpoint, field string
+		unstated        any
+	}{
+		{catalog.WireAnthropicMessages, "/v1/messages", "max_tokens", float64(8192)},
+		{catalog.WireResponses, "/v1/responses", "max_output_tokens", nil},
+		{catalog.WireChatCompletions, "/v1/chat/completions", "max_tokens", nil},
+		{catalog.WireGemini, "/v1beta/models", "generationConfig.maxOutputTokens", nil},
+	} {
+		t.Run(string(c.wire), func(t *testing.T) {
+			for stated, want := range map[int]any{output: float64(output), 0: c.unstated} {
+				_, request := ask(t, "p", catalog.Provider{Wire: c.wire, Endpoint: c.endpoint,
+					Models: map[string]catalog.Model{"m-1": {Window: 100_000, Output: stated}}}, "k", "")
+				if got := request.field(c.field); got != want {
+					t.Errorf("an output of %d: %s = %v, want %v", stated, c.field, got, want)
+				}
 			}
 		})
 	}
@@ -104,25 +147,11 @@ func TestAModelWithNoKeyIsNotBuilt(t *testing.T) {
 // output, while a model of another Responses provider keeps it.
 func TestTheChatGPTProviderSendsThePlansShape(t *testing.T) {
 	for _, id := range []string{ChatGPT, "openai"} {
-		s := &seen{}
-		server := httptest.NewServer(http.HandlerFunc(s.serve))
-		p := NewAccount(id, catalog.Provider{Wire: catalog.WireResponses, Endpoint: server.URL + "/v1/responses",
-			Models: map[string]catalog.Model{"gpt": {Window: 1000, Output: 500}}}, "access-1")
-		m, err := New([]Account{p}, id+"/gpt", "")
-		if err != nil {
-			t.Fatal(err)
+		_, request := ask(t, id, catalog.Provider{Wire: catalog.WireResponses, Endpoint: "/v1/responses",
+			Models: map[string]catalog.Model{"m-1": {Window: 1000, Output: 500}}}, "access-1", "")
+		capped := request.field("max_output_tokens") != nil
+		if request.header.Get("Authorization") != "Bearer access-1" || capped != (id != ChatGPT) {
+			t.Errorf("%s: Authorization %q, max_output_tokens sent %v", id, request.header.Get("Authorization"), capped)
 		}
-		stream, err := m.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}, Sampling: m.Config().Sampling})
-		if err == nil {
-			_, _ = stream.Recv(context.Background())
-			_ = stream.Close()
-		}
-		server.Close()
-		s.mu.Lock()
-		_, capped := s.body["max_output_tokens"]
-		if s.header.Get("Authorization") != "Bearer access-1" || capped != (id != ChatGPT) {
-			t.Errorf("%s: Authorization %q, max_output_tokens sent %v", id, s.header.Get("Authorization"), capped)
-		}
-		s.mu.Unlock()
 	}
 }

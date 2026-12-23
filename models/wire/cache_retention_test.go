@@ -2,6 +2,7 @@ package wire
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,6 +38,39 @@ func sentCacheTTL(t *testing.T, api apiKind, body string) string {
 			t.Fatal(err)
 		}
 		return options.TTL
+	}
+}
+
+// The retention is a fact of the model, stated by the team; nothing is guessed
+// from a provider, a host or a name. The Anthropic wire asks for the one-hour
+// ttl on every cache_control marker when the model keeps the cache an hour or
+// more, and sends the provider's default (no ttl) otherwise. The Responses wire
+// sends prompt_cache_options only for the one retention it takes, 30 minutes.
+// The Chat wire has no field for it.
+func TestCacheRetentionFactSteersTheTTL(t *testing.T) {
+	for _, tc := range []struct {
+		api       apiKind
+		retention time.Duration
+		ttl       string
+	}{
+		{APIAnthropicMessages, 0, ""},
+		{APIAnthropicMessages, 5 * time.Minute, ""},
+		{APIAnthropicMessages, 30 * time.Minute, ""},
+		{APIAnthropicMessages, time.Hour, "1h"},
+		{APIAnthropicMessages, 2 * time.Hour, "1h"},
+		{APIResponses, 0, ""},
+		{APIResponses, 10 * time.Minute, ""},
+		{APIResponses, 30 * time.Minute, "30m"},
+		{APIResponses, time.Hour, ""},
+		{APIResponses, 24 * time.Hour, ""},
+		{APIChatCompletions, 0, ""},
+		{APIChatCompletions, 30 * time.Minute, ""},
+		{APIChatCompletions, time.Hour, ""},
+	} {
+		body := sentTurn(t, tc.api, models.ModelFacts{CacheRetention: tc.retention}, twoRounds(tc.api))
+		if got := sentCacheTTL(t, tc.api, body); got != tc.ttl || strings.Contains(body, `"ttl"`) != (tc.ttl != "") {
+			t.Errorf("%s retention %v: ttl = %q, want %q\n%s", tc.api, tc.retention, got, tc.ttl, body)
+		}
 	}
 }
 

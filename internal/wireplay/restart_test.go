@@ -1,19 +1,15 @@
 package wireplay
 
 import (
+	"bytes"
 	"context"
-	"io"
 	"net/http"
-	"net/http/httptest"
+	"slices"
 	"strings"
-	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 )
 
@@ -22,285 +18,134 @@ import (
 // new reply is the whole reply. What was received before the cut stays in the
 // Record as a log, and no model is sent it.
 
-// testClient is a Client for a wire over an endpoint that sends again up to
-// retries times with a 1ms backoff; 0 is no retry.
-func testClient(wireAPI wire.API, endpoint string, retries int) (*wire.Client, error) {
-	retry := wire.Retry{}
-	if retries > 0 {
-		retry = wire.Retry{Max: retries, Backoff: time.Millisecond, MaxWait: time.Second}
-	}
-	return wire.New(wireAPI, wire.Connection{Endpoint: endpoint, APIKey: "k"}, modelOf(models.ModelFacts{}), wire.WithRetry(retry))
-}
-
-func chatText(text string) string {
-	return `data: {"choices":[{"delta":{"content":"` + text + `"}}]}` + "\n\n"
-}
-
-const chatStop = "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
-
-// cutServer answers each call with the next script. A script ending in a cut
-// drops the connection after its chunks; any other is a whole reply. The
-// last script repeats. It records the body of every request.
-type cutServer struct {
-	*httptest.Server
-
-	mu      sync.Mutex
-	bodies  []string
-	scripts []cutScript
-}
-
-type cutScript struct {
-	chunks string
-	cut    bool
-}
-
-func newCutServer(t *testing.T, scripts ...cutScript) *cutServer {
-	t.Helper()
-	s := &cutServer{scripts: scripts}
-	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		s.mu.Lock()
-		s.bodies = append(s.bodies, string(body))
-		script := s.scripts[min(len(s.bodies)-1, len(s.scripts)-1)]
-		s.mu.Unlock()
-		if script.cut {
-			dropConnection(t, w, script.chunks)
-			return
-		}
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte(script.chunks))
-	}))
-	t.Cleanup(s.Close)
-	return s
-}
-
-func (s *cutServer) requests() []string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]string(nil), s.bodies...)
-}
-
-// cutSession is a Session whose Client sends a cut call again up to twice.
-func cutSession(t *testing.T, s *cutServer, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
-	t.Helper()
-	client, err := testClient(wire.ChatCompletions{}, s.URL, 2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := core.NewSession(context.Background(), append([]core.SessionOption{core.WithModel(client)}, opts...)...)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = session.Close(context.Background()) })
-	return session, testkit.RecordEvents(session)
-}
-
-func TestCutAfterTextIsRetriedAndTheRunCompletes(t *testing.T) {
-	server := newCutServer(t,
-		cutScript{chunks: chatText("half an answ"), cut: true},
-		cutScript{chunks: chatText("the whole answer") + chatStop},
-	)
-	session, recorder := cutSession(t, server)
-	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "the whole answer" {
-		t.Fatalf("result = %+v, err = %v", result, err)
-	}
-	if len(recorder.OfKind(core.EventKindModelRetried)) != 1 {
-		t.Fatalf("model_retried Events: %v", recorder.Kinds())
-	}
-	cut := recorder.OfKind(core.EventKindReplyCutOff)
-	if len(cut) != 1 || models.TextOf(cut[0].(core.ReplyCutOff).Message) != "half an answ" {
-		t.Fatalf("the cut-off reply is not kept as a log: %v", recorder.Kinds())
-	}
-	// The order a reader sees: the retry first, so it drops what it had.
-	order := []core.EventKind{}
-	for _, kind := range recorder.Kinds() {
-		switch kind {
-		case core.EventKindModelRetried, core.EventKindReplyCutOff, core.EventKindReplyStarted, core.EventKindReplyEnded:
-			order = append(order, kind)
+func TestACutReplyIsSentForAgainAndTheRunCompletes(t *testing.T) {
+	for _, w := range fakeWires {
+		for _, tc := range []struct {
+			name, prompt, want string
+			toolRuns           int
+		}{
+			{"after text", "a question [quirk:cut-after-text]", "fake: a question", 0},
+			{"in tool arguments", "use-tool [quirk:cut-in-args]", "tool said: from-tool", 1},
+		} {
+			t.Run(w.name+"/"+tc.name, func(t *testing.T) {
+				fake, client := newFake(t, w)
+				session, recorder := newSession(t, client)
+				result, err := session.Prompt(context.Background(), models.UserMessage(tc.prompt))
+				if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != tc.want {
+					t.Fatalf("result = %+v, err = %v", result, err)
+				}
+				if got := len(recorder.OfKind(core.EventKindModelRetried)); got != 1 {
+					t.Fatalf("model_retried Events = %d: %v", got, recorder.Kinds())
+				}
+				if got := len(recorder.OfKind(core.EventKindToolStarted)); got != tc.toolRuns {
+					t.Fatalf("the tool ran %d times, want %d: %v", got, tc.toolRuns, recorder.Kinds())
+				}
+				requests := fake.Requests()
+				if len(requests) != 2+tc.toolRuns || requests[0].Outcome != "cut" || !bytes.Equal(requests[0].Body, requests[1].Body) {
+					t.Fatalf("the cut request was not sent again unchanged: %+v", requests)
+				}
+				// The fake refuses a call that no result answers, so the request
+				// after the tool holds the whole call and not the cut one.
+				if last := requests[len(requests)-1]; last.Outcome != "ok" {
+					t.Fatalf("the last request: %+v", last)
+				}
+			})
 		}
 	}
-	want := []core.EventKind{core.EventKindReplyStarted, core.EventKindModelRetried, core.EventKindReplyCutOff, core.EventKindReplyStarted, core.EventKindReplyEnded}
-	if strings.Join(kindStrings(order), ",") != strings.Join(kindStrings(want), ",") {
-		t.Fatalf("events = %v, want %v", order, want)
-	}
-	requests := server.requests()
-	if len(requests) != 2 || requests[0] != requests[1] {
-		t.Fatalf("the request was not sent again unchanged: %q", requests)
-	}
-	// The cut-off stays in the Transcript as a log only; the next request
-	// does not carry it.
-	if _, err := session.Prompt(context.Background(), models.UserMessage("more")); err != nil {
-		t.Fatal(err)
-	}
-	next := server.requests()[2]
-	if strings.Contains(next, "half an answ") || !strings.Contains(next, "the whole answer") {
-		t.Fatalf("the next request = %s", next)
-	}
-	cutOffs := 0
-	for _, message := range session.Transcript().Messages() {
-		if message.StopReason == models.StopReasonCutOff {
-			cutOffs++
-		}
-	}
-	if cutOffs != 1 {
-		t.Fatalf("cut-off replies in the Transcript = %d, want 1", cutOffs)
-	}
 }
 
-func kindStrings(kinds []core.EventKind) []string {
-	out := make([]string, len(kinds))
-	for i, kind := range kinds {
-		out[i] = string(kind)
-	}
-	return out
-}
-
-func TestCutInsideAToolCallsArgumentsIsRetried(t *testing.T) {
-	call := func(arguments string) string {
-		return `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","function":{"name":"echo","arguments":` + arguments + `}}]}}]}` + "\n\n"
-	}
-	server := newCutServer(t,
-		cutScript{chunks: chatText("checking") + call(`"{\"va"`), cut: true},
-		cutScript{chunks: chatText("checking") + call(`"{}"`) + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n"},
-		cutScript{chunks: chatText("done") + chatStop},
-	)
-	tool := testkit.NewFakeTool("echo", "echoed")
-	session, recorder := cutSession(t, server, core.WithTools(tool))
-	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "done" {
-		t.Fatalf("result = %+v, err = %v", result, err)
-	}
-	if len(recorder.OfKind(core.EventKindModelRetried)) != 1 {
-		t.Fatalf("model_retried Events: %v", recorder.Kinds())
-	}
-	if uses := tool.Uses(); len(uses) != 1 {
-		t.Fatalf("the tool ran %d times, want once: %v", len(uses), uses)
-	}
-	requests := server.requests()
-	if len(requests) != 3 || requests[0] != requests[1] {
-		t.Fatalf("requests = %d, the second must equal the first", len(requests))
-	}
-	if third := requests[2]; strings.Count(third, "call-1") != 2 || strings.Contains(third, `{\"va`) {
-		t.Fatalf("the request after the tool carries the cut call: %s", third)
+func TestTheTextBeforeACutIsALogThatNoModelIsSent(t *testing.T) {
+	for _, w := range fakeWires {
+		t.Run(w.name, func(t *testing.T) {
+			fake, client := newFake(t, w)
+			session, recorder := newSession(t, client)
+			ctx := context.Background()
+			if _, err := session.Prompt(ctx, models.UserMessage("a question [quirk:cut-after-text]")); err != nil {
+				t.Fatal(err)
+			}
+			cut := recorder.OfKind(core.EventKindReplyCutOff)
+			if len(cut) != 1 || models.TextOf(cut[0].(core.ReplyCutOff).Message) != "fake:" {
+				t.Fatalf("the cut-off reply is not kept as a log: %v", recorder.Kinds())
+			}
+			// The order a reader sees: the retry first, so it drops what it had.
+			want := []core.EventKind{core.EventKindReplyStarted, core.EventKindModelRetried, core.EventKindReplyCutOff, core.EventKindReplyStarted, core.EventKindReplyEnded}
+			order := slices.DeleteFunc(recorder.Kinds(), func(kind core.EventKind) bool { return !slices.Contains(want, kind) })
+			if !slices.Equal(order, want) {
+				t.Fatalf("events = %v, want %v", order, want)
+			}
+			if _, err := session.Prompt(ctx, models.UserMessage("more")); err != nil {
+				t.Fatal(err)
+			}
+			next := string(fake.Requests()[2].Body)
+			if strings.Count(next, "fake:") != 1 || !strings.Contains(next, "fake: a question") {
+				t.Fatalf("the next request holds the cut reply, or lost the whole one: %s", next)
+			}
+			cutOffs := 0
+			for _, message := range session.Transcript().Messages() {
+				if message.StopReason == models.StopReasonCutOff {
+					cutOffs++
+				}
+			}
+			if cutOffs != 1 {
+				t.Fatalf("cut-off replies in the Transcript = %d, want 1", cutOffs)
+			}
+		})
 	}
 }
 
 func TestCutsBeyondTheLimitFailTheRunWithModelFailure(t *testing.T) {
-	server := newCutServer(t, cutScript{chunks: chatText("partial"), cut: true})
-	session, recorder := cutSession(t, server)
+	session, recorder, calls := answeredBy(t, cutAfter(`{"content":"partial"}`))
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
 	if err == nil || result.Status != core.RunStatusFailed || result.Error == nil || result.Error.Code != models.CodeModelFailure {
 		t.Fatalf("result = %+v, err = %v", result, err)
 	}
-	if got := len(server.requests()); got != 3 {
-		t.Fatalf("requests = %d, want 1 + MaxRetries", got)
+	if got := len(recorder.OfKind(core.EventKindModelRetried)); got != retries || calls.Load() != 1+retries {
+		t.Fatalf("model_retried Events = %d after %d requests, want %d retries", got, calls.Load(), retries)
 	}
-	if got := len(recorder.OfKind(core.EventKindModelRetried)); got != 2 {
-		t.Fatalf("model_retried Events = %d, want 2", got)
-	}
-	// Two cut-off replies were retried; the last one fails the Run.
-	if got := len(recorder.OfKind(core.EventKindReplyCutOff)); got != 3 {
-		t.Fatalf("reply_cut_off Events = %d, want 3: %v", got, recorder.Kinds())
+	// The cut-off replies before the last were retried; the last fails the Run.
+	if got := len(recorder.OfKind(core.EventKindReplyCutOff)); got != 1+retries {
+		t.Fatalf("reply_cut_off Events = %d, want %d: %v", got, 1+retries, recorder.Kinds())
 	}
 }
 
-func TestCutAfterOutputIsNotRetriedWhenTheRunIsCanceled(t *testing.T) {
-	sent := make(chan struct{})
-	var once sync.Once
-	var mu sync.Mutex
-	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		calls++
-		mu.Unlock()
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte(chatText("partial")))
-		w.(http.Flusher).Flush()
-		once.Do(func() { close(sent) })
-		<-r.Context().Done()
-	}))
-	defer server.Close()
-	client, err := testClient(wire.ChatCompletions{}, server.URL, 5)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := core.NewSession(context.Background(), core.WithModel(client))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = session.Close(context.Background()) }()
-	recorder := testkit.RecordEvents(session)
-	go func() {
-		<-sent
-		session.Abort()
-	}()
-	result, _ := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if result.Status != core.RunStatusCanceled {
-		t.Fatalf("status = %q, want canceled", result.Status)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if calls != 1 || len(recorder.OfKind(core.EventKindModelRetried)) != 0 {
-		t.Fatalf("a canceled Run was retried: %d calls, %v", calls, recorder.Kinds())
-	}
-}
-
-func TestInterruptDuringStreamingIsNotRetriedAsACut(t *testing.T) {
-	sent := make(chan struct{})
-	var once sync.Once
-	var mu sync.Mutex
-	calls := 0
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		mu.Lock()
-		calls++
-		n := calls
-		mu.Unlock()
-		w.Header().Set("Content-Type", "text/event-stream")
-		if n > 1 {
-			_, _ = w.Write([]byte(chatText("after the interrupt") + chatStop))
-			return
-		}
-		_, _ = w.Write([]byte(chatText("partial")))
-		w.(http.Flusher).Flush()
-		once.Do(func() { close(sent) })
-		<-r.Context().Done()
-	}))
-	defer server.Close()
-	client, err := testClient(wire.ChatCompletions{}, server.URL, 5)
-	if err != nil {
-		t.Fatal(err)
-	}
-	session, err := core.NewSession(context.Background(), core.WithModel(client))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = session.Close(context.Background()) }()
-	recorder := testkit.RecordEvents(session)
-	go func() {
-		<-sent
-		_ = session.Interrupt(context.Background(), models.UserMessage("stop that"))
-	}()
-	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if err != nil || result.Status != core.RunStatusCompleted {
-		t.Fatalf("result = %+v, err = %v", result, err)
-	}
-	mu.Lock()
-	defer mu.Unlock()
-	if calls != 2 || len(recorder.OfKind(core.EventKindModelRetried)) != 0 {
-		t.Fatalf("an Interrupt was retried as a cut: %d calls, %v", calls, recorder.Kinds())
+// A stream that ends because the person stopped it is no cut: an Abort sends
+// nothing more, and an Interrupt only the request of its own Message.
+func TestAStreamStoppedOnPurposeIsNotRetriedAsACut(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		stop   func(*core.Session)
+		status core.RunStatus
+		calls  int32
+	}{
+		{"Abort", func(s *core.Session) { s.Abort() }, core.RunStatusCanceled, 1},
+		{"Interrupt", func(s *core.Session) { _ = s.Interrupt(context.Background(), models.UserMessage("stop that")) }, core.RunStatusCompleted, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			begun := make(chan struct{})
+			session, recorder, calls := answeredBy(t, func(w http.ResponseWriter, r *http.Request) {
+				begin(w, `{"content":"partial"}`)
+				close(begun)
+				<-r.Context().Done()
+			}, saying("after the interrupt"))
+			go func() {
+				<-begun
+				tc.stop(session)
+			}()
+			result, _ := session.Prompt(context.Background(), models.UserMessage("hi"))
+			if result.Status != tc.status || (result.Error == nil) != (tc.status == core.RunStatusCompleted) {
+				t.Fatalf("result = %+v, want %s", result, tc.status)
+			}
+			if calls.Load() != tc.calls || len(recorder.OfKind(core.EventKindModelRetried)) != 0 {
+				t.Fatalf("a stopped stream was retried: %d requests, %v", calls.Load(), recorder.Kinds())
+			}
+		})
 	}
 }
 
 // A reasoning block that was cut is void too: the reply that follows is the
 // whole reply.
 func TestCutAfterReasoningIsRetried(t *testing.T) {
-	reasoning := `data: {"choices":[{"delta":{"reasoning_content":"thinking"}}]}` + "\n\n"
-	server := newCutServer(t,
-		cutScript{chunks: reasoning, cut: true},
-		cutScript{chunks: chatText("answer") + chatStop},
-	)
-	session, recorder := cutSession(t, server)
+	session, recorder, _ := answeredBy(t, cutAfter(`{"reasoning_content":"thinking"}`), saying("answer"))
 	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
 	if err != nil || result.Status != core.RunStatusCompleted || models.TextOf(*result.FinalMessage) != "answer" {
 		t.Fatalf("result = %+v, err = %v", result, err)
@@ -314,9 +159,9 @@ func TestCutAfterReasoningIsRetried(t *testing.T) {
 // already delivered: the Client does not send the request again, and the
 // Recap fails rather than join the cut text with a second reply.
 func TestARecapOverACutStreamFailsWithoutARestart(t *testing.T) {
-	for _, wireAPI := range fakeWires {
-		t.Run(wireAPI.name, func(t *testing.T) {
-			fake, client := newFake(t, wireAPI)
+	for _, w := range fakeWires {
+		t.Run(w.name, func(t *testing.T) {
+			fake, client := newFake(t, w)
 			segment := core.Segment{Number: 1, Messages: []models.Message{models.UserMessage("a question [quirk:cut-after-text]")}}
 			message, err := compaction.ModelRecap{Model: client}.WriteMergeRecap(context.Background(), compaction.MergeRequest{Segments: []core.Segment{segment, segment}})
 			if err == nil || models.TextOf(message) != "" || len(fake.Requests()) != 1 {

@@ -13,48 +13,43 @@ import (
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
-// wireElements returns the elements of a request's conversation as JSON, one
-// per message (Chat Completions), per item (Responses) or per content block
-// with its role (Anthropic), without the cache_control marks, which move to the
+// conversationShape is how a wire API writes a conversation in a request.
+type conversationShape struct {
+	// field holds the messages or items, and blocks the pieces of one, or is
+	// empty when a message is one piece.
+	field, blocks string
+	// reasoning marks a piece that carries the model's reasoning, in the wire
+	// API's own form: a thinking block, a reasoning item, a reasoning_content
+	// field.
+	reasoning []string
+	// roundOnly is set when the provider takes back the reasoning of the
+	// current Round alone.
+	roundOnly bool
+}
+
+var conversationShapes = map[string]conversationShape{
+	wiretest.APIAnthropic: {"messages", "content", []string{thinks, `"type":"redacted_thinking"`}, true},
+	wiretest.APIResponses: {"input", "", []string{`"type":"reasoning"`}, true},
+	wiretest.APIChat:      {"messages", "", []string{`"reasoning_content":"`}, false},
+	wiretest.APIGemini:    {"contents", "parts", []string{`"thought":true`}, false},
+}
+
+// elements returns the pieces of a request's conversation as JSON, each with
+// the role of its message, without the cache_control marks, which move to the
 // end by design.
-func wireElements(t *testing.T, api string, body map[string]any) []string {
+func (s conversationShape) elements(t *testing.T, body map[string]any) []string {
 	t.Helper()
 	var out []string
-	add := func(v any) {
-		b, err := json.Marshal(dropKey(v, "cache_control"))
-		if err != nil {
-			t.Fatal(err)
+	messages, _ := body[s.field].([]any)
+	for _, message := range messages {
+		if s.blocks == "" {
+			out = append(out, mustJSON(t, dropKey(message, "cache_control")))
+			continue
 		}
-		out = append(out, string(b))
-	}
-	switch api {
-	case wiretest.APIResponses:
-		items, _ := body["input"].([]any)
-		for _, item := range items {
-			add(item)
-		}
-	case wiretest.APIChat:
-		messages, _ := body["messages"].([]any)
-		for _, m := range messages {
-			add(m)
-		}
-	case wiretest.APIGemini:
-		contents, _ := body["contents"].([]any)
-		for _, c := range contents {
-			content, _ := c.(map[string]any)
-			parts, _ := content["parts"].([]any)
-			for _, part := range parts {
-				add(map[string]any{"role": content["role"], "part": part})
-			}
-		}
-	default:
-		messages, _ := body["messages"].([]any)
-		for _, m := range messages {
-			message, _ := m.(map[string]any)
-			blocks, _ := message["content"].([]any)
-			for _, block := range blocks {
-				add(map[string]any{"role": message["role"], "block": block})
-			}
+		fields, _ := message.(map[string]any)
+		blocks, _ := fields[s.blocks].([]any)
+		for _, block := range blocks {
+			out = append(out, mustJSON(t, map[string]any{"role": fields["role"], "block": dropKey(block, "cache_control")}))
 		}
 	}
 	return out
@@ -80,75 +75,92 @@ func dropKey(v any, key string) any {
 	return v
 }
 
-// reasoningElements counts the elements that carry the model's reasoning, in
-// the wire API's own form: a thinking block, a reasoning item, a
-// reasoning_content field.
-func reasoningElements(api string, elements []string) int {
+func (s conversationShape) reasons(element string) bool {
+	return slices.ContainsFunc(s.reasoning, func(mark string) bool { return strings.Contains(element, mark) })
+}
+
+// thoughts counts the elements that carry reasoning.
+func (s conversationShape) thoughts(elements []string) int {
 	n := 0
-	for _, e := range elements {
-		switch api {
-		case wiretest.APIAnthropic:
-			if strings.Contains(e, `"type":"thinking"`) || strings.Contains(e, `"type":"redacted_thinking"`) {
-				n++
-			}
-		case wiretest.APIResponses:
-			if strings.Contains(e, `"type":"reasoning"`) {
-				n++
-			}
-		case wiretest.APIGemini:
-			if strings.Contains(e, `"thought":true`) {
-				n++
-			}
-		default:
-			if strings.Contains(e, `"reasoning_content":"`) {
-				n++
-			}
+	for _, element := range elements {
+		if s.reasons(element) {
+			n++
 		}
 	}
 	return n
 }
 
-// withoutReasoning is what the Client leaves of an earlier Round's elements
-// when a new Round begins on a provider that takes the current Round's reasoning
-// only: the thinking blocks and reasoning items are gone, and so is the ID of a
+// afterItsRound is what the Client leaves of a Round's elements once a new
+// Round begins, on a provider that takes the current Round's reasoning only:
+// the thinking blocks and reasoning items are gone, and so is the ID of a
 // Responses function call, which names the output its reasoning came with.
-func withoutReasoning(t *testing.T, api string, elements []string) []string {
+func (s conversationShape) afterItsRound(t *testing.T, elements []string) []string {
 	t.Helper()
+	if !s.roundOnly {
+		return elements
+	}
 	var out []string
-	for _, e := range elements {
-		var v map[string]any
-		if err := json.Unmarshal([]byte(e), &v); err != nil {
+	for _, element := range elements {
+		if s.reasons(element) {
+			continue
+		}
+		var fields map[string]any
+		if err := json.Unmarshal([]byte(element), &fields); err != nil {
 			t.Fatal(err)
 		}
-		switch api {
-		case wiretest.APIAnthropic:
-			if block, _ := v["block"].(map[string]any); block["type"] == "thinking" || block["type"] == "redacted_thinking" {
-				continue
-			}
-		case wiretest.APIResponses:
-			if v["type"] == "reasoning" {
-				continue
-			}
-			if v["type"] == "function_call" {
-				delete(v, "id")
-			}
+		if fields["type"] == "function_call" {
+			delete(fields, "id")
 		}
-		b, _ := json.Marshal(v)
-		out = append(out, string(b))
+		out = append(out, mustJSON(t, fields))
 	}
 	return out
 }
 
-func mustJSON(t *testing.T, v any) string {
-	t.Helper()
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
+func startsWith(elements, head []string) bool {
+	return len(elements) > len(head) && slices.Equal(elements[:len(head)], head)
 }
 
-// TestFakeRequestOnlyGrowsAtItsEndWithReasoning checks the Runtime's goal O3
+// checkInRound: inside a Round the earlier request's elements come first in the
+// later one, byte for byte, reasoning included, and the reasoning is there.
+func (s conversationShape) checkInRound(t *testing.T, before, after []string) {
+	t.Helper()
+	if !startsWith(after, before) {
+		t.Fatal("inside a Round the earlier elements do not come first, byte for byte")
+	}
+	if s.thoughts(after) == 0 || s.thoughts(after[:len(before)]) != s.thoughts(before) {
+		t.Error("the Round's reasoning is not replayed as it was")
+	}
+}
+
+// checkNewRound: at a new Round the one change is that the earlier reasoning is
+// gone, on a provider that takes the current Round's alone.
+func (s conversationShape) checkNewRound(t *testing.T, before, after []string) {
+	t.Helper()
+	if want := s.afterItsRound(t, before); !startsWith(after, want) {
+		t.Errorf("at a new Round the earlier elements, less their reasoning, do not come first\nwant: %v\n got: %v", want, after)
+	}
+	if s.roundOnly && s.thoughts(after) != 0 {
+		t.Error("a new Round still sends reasoning of an earlier Round")
+	}
+	if !s.roundOnly && s.thoughts(after) < s.thoughts(before) {
+		t.Error("reasoning left the request")
+	}
+}
+
+// checkTheRestStays: everything but the conversation is the same bytes in both.
+func (s conversationShape) checkTheRestStays(t *testing.T, before, after map[string]any) {
+	t.Helper()
+	for key, value := range before {
+		if key == s.field {
+			continue
+		}
+		if a, b := mustJSON(t, value), mustJSON(t, after[key]); a != b {
+			t.Errorf("%q changed\nbefore: %.200s\n after: %.200s", key, a, b)
+		}
+	}
+}
+
+// TestARequestOnlyGrowsAtItsEndWithReasoning checks the Runtime's goal O3
 // on the bytes the Client sends when the replies carry reasoning, with the
 // reasoning as each wire API's fake signs it. One Session plays four Runs,
 // three of them with a tool loop, and every pair of consecutive requests is
@@ -164,70 +176,37 @@ func mustJSON(t *testing.T, v any) string {
 //     pairs never change;
 //   - everything else in the body (the instruction, the tool list, the options,
 //     the cache_control marks on both) is the same bytes in every pair.
-func TestFakeRequestOnlyGrowsAtItsEndWithReasoning(t *testing.T) {
-	roundOnly := map[string]bool{wiretest.APIAnthropic: true, wiretest.APIResponses: true}
-	for _, wireAPI := range fakeWires {
-		t.Run(wireAPI.name, func(t *testing.T) {
-			fake, client := newFake(t, wireAPI)
-			session, _ := newFakeSession(t, client)
-			prompts := []string{"use-tool [quirk:reasoning]", "hello [quirk:reasoning]", "use-tool [quirk:reasoning]", "use-tool [quirk:reasoning]"}
-			newRound := map[int]bool{}
-			for i, prompt := range prompts {
-				if i > 0 {
-					newRound[len(fake.Requests())] = true
-				}
-				result, err := session.Prompt(context.Background(), models.UserMessage(prompt))
+func TestARequestOnlyGrowsAtItsEndWithReasoning(t *testing.T) {
+	for _, w := range fakeWires {
+		t.Run(w.name, func(t *testing.T) {
+			fake, client := newFake(t, w)
+			session, _ := newSession(t, client)
+			startsRound := map[int]bool{}
+			for _, prompt := range []string{"use-tool", "hello", "use-tool", "use-tool"} {
+				startsRound[len(fake.Requests())] = true
+				result, err := session.Prompt(context.Background(), models.UserMessage(prompt+" [quirk:reasoning]"))
 				if err != nil || result.Status != core.RunStatusCompleted {
 					t.Fatalf("%q: %+v, %v", prompt, result, err)
 				}
 			}
 			requests := fake.Requests()
-			if len(requests) != 7 {
-				t.Fatalf("%d requests, want 7", len(requests))
+			if len(requests) != 7 || len(startsRound) != 4 {
+				t.Fatalf("%d requests in %d Rounds, want 7 in 4", len(requests), len(startsRound))
 			}
-			inLoop, atRound := 0, 0
+			shape := conversationShapes[w.name]
 			for n := 1; n < len(requests); n++ {
-				prev, next := requests[n-1], requests[n]
-				pair := fmt.Sprintf("requests %d and %d", n, n+1)
-				if prev.Outcome != "ok" || next.Outcome != "ok" {
-					t.Fatalf("%s: outcomes %s, %s", pair, prev.Outcome, next.Outcome)
-				}
-				for key, value := range prev.JSON {
-					if key == "messages" && wireAPI.name != wiretest.APIResponses || key == "input" || key == "contents" && wireAPI.name == wiretest.APIGemini {
-						continue
+				t.Run(fmt.Sprintf("requests %d and %d", n, n+1), func(t *testing.T) {
+					before, after := requests[n-1], requests[n]
+					if before.Outcome != "ok" || after.Outcome != "ok" {
+						t.Fatalf("outcomes %s, %s", before.Outcome, after.Outcome)
 					}
-					if a, b := mustJSON(t, value), mustJSON(t, next.JSON[key]); a != b {
-						t.Errorf("%s: %q changed\nbefore: %.200s\n after: %.200s", pair, key, a, b)
+					shape.checkTheRestStays(t, before.JSON, after.JSON)
+					check := shape.checkInRound
+					if startsRound[n] {
+						check = shape.checkNewRound
 					}
-				}
-				before, after := wireElements(t, wireAPI.name, prev.JSON), wireElements(t, wireAPI.name, next.JSON)
-				if !newRound[n] {
-					inLoop++
-					if len(after) <= len(before) || !slices.Equal(before, after[:len(before)]) {
-						t.Errorf("%s: inside a Round the earlier elements do not come first, byte for byte", pair)
-					}
-					if reasoningElements(wireAPI.name, after) == 0 || reasoningElements(wireAPI.name, after[:len(before)]) != reasoningElements(wireAPI.name, before) {
-						t.Errorf("%s: the Round's reasoning is not replayed as it was", pair)
-					}
-					continue
-				}
-				atRound++
-				want := before
-				if roundOnly[wireAPI.name] {
-					want = withoutReasoning(t, wireAPI.name, before)
-				}
-				if len(after) <= len(want) || !slices.Equal(want, after[:len(want)]) {
-					t.Errorf("%s: at a new Round the earlier elements, less their reasoning, do not come first\nwant: %v\n got: %v", pair, want, after)
-				}
-				if roundOnly[wireAPI.name] && reasoningElements(wireAPI.name, after) != 0 {
-					t.Errorf("%s: a new Round still sends reasoning of an earlier Round", pair)
-				}
-				if !roundOnly[wireAPI.name] && reasoningElements(wireAPI.name, after) < reasoningElements(wireAPI.name, before) {
-					t.Errorf("%s: reasoning left the request", pair)
-				}
-			}
-			if inLoop != 3 || atRound != 3 {
-				t.Fatalf("%d pairs inside a Round and %d at a new Round, want 3 and 3", inLoop, atRound)
+					check(t, shape.elements(t, before.JSON), shape.elements(t, after.JSON))
+				})
 			}
 		})
 	}

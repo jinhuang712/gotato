@@ -3,149 +3,70 @@ package wireplay
 import (
 	"context"
 	"encoding/json"
-	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/hostlink"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
-// The calls of the core that a Session makes and the tests here make as it
-// does: the layout of a request, and a notice Message.
-var (
-	assembleRequest = hostlink.AssembleRequest.(func(core.ModelContext, []models.ToolSpec) (models.ModelRequest, string))
-	newNotice       = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)
-)
-
-// API names a wire in the tests, so a table can be keyed by it.
-type API string
-
-const (
-	APIChatCompletions   API = "chat"
-	APIResponses         API = "responses"
-	APIAnthropicMessages API = "anthropic"
-	APIGemini            API = "gemini"
-)
-
-var wireAPIs = []API{APIChatCompletions, APIResponses, APIAnthropicMessages, APIGemini}
-
-// wireOf is the shipped wire value for an API name, with its default settings.
-func wireOf(api API) wire.API {
-	switch api {
-	case APIResponses:
-		return wire.Responses{}
-	case APIAnthropicMessages:
-		return wire.AnthropicMessages{}
-	case APIGemini:
-		return wire.Gemini{}
-	}
-	return wire.ChatCompletions{}
+// fakeWire is one of the four wires, as the fake server of models/wiretest
+// serves it, with a model of its provider and that model's facts.
+type fakeWire struct {
+	name  string
+	wire  wire.API
+	path  string
+	model string
+	facts models.ModelFacts
 }
 
-// modelOf is a model named "m" with a stated window and the given facts.
-func modelOf(facts models.ModelFacts) models.ModelConfig {
-	if !facts.Window.Stated() {
-		facts.Window = models.WindowTokens(200_000)
-	}
-	return models.ModelConfig{Name: "m", Facts: facts}
+var anthropicWire = fakeWire{wiretest.APIAnthropic, wire.AnthropicMessages{}, "/v1/messages", "claude-sonnet-5-5", models.ModelFacts{RoundReasoning: true}}
+
+var chatWire = fakeWire{wiretest.APIChat, wire.ChatCompletions{}, "/v1/chat/completions", "deepseek-reasoner", models.ModelFacts{}}
+
+// fakeWires are the four wires. The Anthropic and Responses models take back
+// only the current Round's reasoning; the chat and Gemini models take all of
+// it.
+var fakeWires = []fakeWire{
+	anthropicWire,
+	{wiretest.APIResponses, wire.Responses{}, "/v1/responses", "gpt-6.1-sol", models.ModelFacts{RoundReasoning: true}},
+	chatWire,
+	{wiretest.APIGemini, wire.Gemini{}, "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", "gemini-2.5-flash", models.ModelFacts{}},
 }
 
-// endpointPaths are the paths the fake model endpoint serves each wire on.
-var endpointPaths = map[API]string{
-	APIChatCompletions:   "/v1/chat/completions",
-	APIResponses:         "/v1/responses",
-	APIAnthropicMessages: "/v1/messages",
-	APIGemini:            "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse",
-}
+// retries is how often the clients of these tests send a request again.
+const retries = 2
 
-// newClientFor builds a Client for a wire over a test endpoint, with a key and
-// a short retry backoff unless opts say otherwise.
-func newClientFor(t *testing.T, wireAPI wire.API, endpoint string, model models.ModelConfig, opts ...wire.Option) *wire.Client {
+// clientAt is a Client at an endpoint that waits a moment before it sends a
+// request again.
+func clientAt(t *testing.T, w fakeWire, endpoint string) *wire.Client {
 	t.Helper()
-	retry := wire.WithRetry(wire.Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})
-	client, err := wire.New(wireAPI, wire.Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]wire.Option{retry}, opts...)...)
+	w.facts.Window = models.WindowTokens(200_000)
+	client, err := wire.New(w.wire, wire.Connection{Endpoint: endpoint, APIKey: "k"}, models.ModelConfig{Name: w.model, Facts: w.facts},
+		wire.WithRetry(wire.Retry{Max: retries, Backoff: time.Millisecond, MaxWait: time.Second}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return client
 }
 
-// textReply scripts, per wire API, a reply that answers "ok" and stops.
-var textReply = map[API][]string{
-	APIChatCompletions: {
-		`{"choices":[{"delta":{"content":"ok"}}]}`,
-		`{"choices":[{"delta":{},"finish_reason":"stop"}]}`,
-		`[DONE]`,
-	},
-	APIResponses: {
-		`{"type":"response.output_text.delta","output_index":0,"delta":"ok"}`,
-		`{"type":"response.output_item.done","output_index":0,"item":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}}`,
-		`{"type":"response.completed","response":{"status":"completed"}}`,
-	},
-	APIAnthropicMessages: {
-		`{"type":"message_start","message":{"usage":{"input_tokens":5,"output_tokens":1}}}`,
-		`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
-		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}`,
-		`{"type":"content_block_stop","index":0}`,
-		`{"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":7}}`,
-		`{"type":"message_stop"}`,
-	},
-	APIGemini: {
-		`{"candidates":[{"content":{"role":"model","parts":[{"text":"ok"}]}}]}`,
-		`{"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":1,"totalTokenCount":6}}`,
-	},
-}
-
-func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
-	t.Helper()
-	w.Header().Set("Content-Type", "text/event-stream")
-	for _, line := range lines {
-		writeSSE(t, w, line)
-	}
-}
-
-// fakeWires are the four wires as the fake model endpoint serves them. The Anthropic
-// and Responses models take back only the current Round's reasoning; the chat
-// and Gemini models take all of it by default.
-var fakeWires = []fakeWire{
-	{
-		wiretest.APIAnthropic, wire.AnthropicMessages{},
-		models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}},
-		endpointPaths[APIAnthropicMessages],
-	},
-	{
-		wiretest.APIResponses, wire.Responses{},
-		models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}},
-		endpointPaths[APIResponses],
-	},
-	{
-		wiretest.APIChat, wire.ChatCompletions{},
-		models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}},
-		endpointPaths[APIChatCompletions],
-	},
-	{
-		wiretest.APIGemini, wire.Gemini{},
-		models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}},
-		endpointPaths[APIGemini],
-	},
-}
-
-func newFake(t *testing.T, wireAPI fakeWire) (*wiretest.Server, *wire.Client) {
+// newFake is the fake server and a Client that speaks w to it.
+func newFake(t *testing.T, w fakeWire) (*wiretest.Server, *wire.Client) {
 	t.Helper()
 	fake := wiretest.New()
 	server := httptest.NewServer(fake)
 	t.Cleanup(server.Close)
-	return fake, newClientFor(t, wireAPI.wire, server.URL+wireAPI.path, wireAPI.model)
+	return fake, clientAt(t, w, server.URL+w.path)
 }
 
-func newFakeSession(t *testing.T, client *wire.Client, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
+func newSession(t *testing.T, client *wire.Client, opts ...core.SessionOption) (*core.Session, *testkit.EventRecorder) {
 	t.Helper()
 	options := []core.SessionOption{core.WithModel(client), core.WithTools(testkit.DemoEchoTool())}
 	session, err := core.NewSession(context.Background(), append(options, opts...)...)
@@ -156,152 +77,53 @@ func newFakeSession(t *testing.T, client *wire.Client, opts ...core.SessionOptio
 	return session, testkit.RecordEvents(session)
 }
 
-type fakeWire struct {
-	name  string
-	wire  wire.API
-	model models.ModelConfig
-	path  string
+// answeredBy is a Session whose chat model answers with answers in turn, the
+// last one again and again, and the count of its requests. It plays what the
+// fake server has no quirk for.
+func answeredBy(t *testing.T, answers ...http.HandlerFunc) (*core.Session, *testkit.EventRecorder, *atomic.Int32) {
+	t.Helper()
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		answers[min(int(calls.Add(1)), len(answers))-1](w, r)
+	}))
+	t.Cleanup(server.Close)
+	session, recorder := newSession(t, clientAt(t, chatWire, server.URL))
+	return session, recorder, &calls
 }
 
-// dropConnection writes a chunked SSE response head and the given raw bytes,
-// then closes the TCP connection without the terminating chunk, so the client
-// reads io.ErrUnexpectedEOF: what a provider or proxy resetting mid-stream
-// looks like.
-func dropConnection(t *testing.T, w http.ResponseWriter, raw string) {
-	t.Helper()
-	hijacker, ok := w.(http.Hijacker)
-	if !ok {
-		t.Fatal("response writer cannot hijack")
+// refusing answers with a status and the provider's words.
+func refusing(status int, words string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) { http.Error(w, words, status) }
+}
+
+// saying answers with a whole reply of text.
+func saying(text string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		begin(w, `{"content":"`+text+`"}`)
+		_, _ = io.WriteString(w, `data: {"choices":[{"delta":{},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
 	}
-	conn, buf, err := hijacker.Hijack()
+}
+
+// cutAfter begins a reply with delta and closes the connection.
+func cutAfter(delta string) http.HandlerFunc {
+	return func(w http.ResponseWriter, _ *http.Request) {
+		begin(w, delta)
+		panic(http.ErrAbortHandler)
+	}
+}
+
+// begin sends the first chunk of a chat reply.
+func begin(w http.ResponseWriter, delta string) {
+	w.Header().Set("Content-Type", "text/event-stream")
+	_, _ = io.WriteString(w, `data: {"choices":[{"delta":`+delta+`}]}`+"\n\n")
+	_ = http.NewResponseController(w).Flush()
+}
+
+func mustJSON(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close() }()
-	fmt.Fprint(buf, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n")
-	if raw != "" {
-		fmt.Fprintf(buf, "%x\r\n%s\r\n", len(raw), raw)
-	}
-	_ = buf.Flush()
-}
-
-func writeSSE(t *testing.T, w http.ResponseWriter, data string) {
-	t.Helper()
-	// This runs on the httptest handler goroutine, where t.Fatal is invalid.
-	if _, err := w.Write([]byte("data: " + data + "\n\n")); err != nil {
-		t.Errorf("write SSE: %v", err)
-		return
-	}
-	if flusher, ok := w.(http.Flusher); ok {
-		flusher.Flush()
-	}
-}
-
-// sentReasoning is how a reasoning Part shows in an encoded request.
-func sentReasoning(api API, label string) string {
-	switch api {
-	case APIAnthropicMessages, APIGemini:
-		return "sig-" + label
-	case APIResponses:
-		return "enc-" + label
-	default:
-		return "think-" + label
-	}
-}
-
-func reply(api API, label, text string, calls ...models.ToolCall) models.Message {
-	message := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{reasoningPart(api, label)}, ToolCalls: calls}
-	if text != "" {
-		message.Parts = append(message.Parts, models.ContentPart{Kind: models.ContentKindText, Text: text})
-	}
-	return message
-}
-
-func echoResult(id string) models.Message {
-	return models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: models.ToolCallID(id), Status: models.ToolResultStatusOK},
-		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "echoed"}}}
-}
-
-// twoRounds is a history in its second Round's tool loop. The first Round, a
-// tool call and its answer, came before the last user Message; the second
-// Round's tool call after it.
-func twoRounds(api API) []models.Message {
-	return []models.Message{
-		models.UserMessage("q1"),
-		reply(api, "r1", "", echoCall("c1")),
-		echoResult("c1"),
-		reply(api, "r2", "first answer"),
-		models.UserMessage("q2"),
-		reply(api, "r3", "", echoCall("c3")),
-		echoResult("c3"),
-	}
-}
-
-// encodeWith encodes messages as a Turn lays them out, with the cache
-// markers and the tool a Session would send.
-func encodeWith(t *testing.T, api API, facts models.ModelFacts, messages []models.Message) string {
-	t.Helper()
-	request, _ := assembleRequest(core.ModelContext{SystemInstructions: "sys", Messages: messages},
-		[]models.ToolSpec{{ID: "echo", Name: "echo", InputSchema: []byte(`{"type":"object"}`)}})
-	encoded, err := wireOf(api).Encode(wire.Call{Model: modelOf(facts), Request: request})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(encoded.Body)
-}
-
-func topLevel(t *testing.T, body string) map[string]json.RawMessage {
-	t.Helper()
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(body), &fields); err != nil {
-		t.Fatal(err)
-	}
-	return fields
-}
-
-// cacheControls returns every cache_control marker in an encoded request.
-func cacheControls(t *testing.T, body string) []map[string]any {
-	t.Helper()
-	var document any
-	if err := json.Unmarshal([]byte(body), &document); err != nil {
-		t.Fatal(err)
-	}
-	var found []map[string]any
-	var walk func(any)
-	walk = func(node any) {
-		switch value := node.(type) {
-		case map[string]any:
-			for key, child := range value {
-				if marker, ok := child.(map[string]any); ok && key == "cache_control" {
-					found = append(found, marker)
-				}
-				walk(child)
-			}
-		case []any:
-			for _, child := range value {
-				walk(child)
-			}
-		}
-	}
-	walk(document)
-	return found
-}
-
-// reasoningPart is a reasoning Part as each wire API keeps it: its text, and
-// the provider's own artifact where the wire API has one.
-func reasoningPart(api API, label string) models.ContentPart {
-	part := models.ContentPart{Kind: models.ContentKindReasoning, Text: "think-" + label}
-	switch api {
-	case APIAnthropicMessages:
-		part.Signature = []byte(`{"type":"thinking","thinking":"think-` + label + `","signature":"sig-` + label + `"}`)
-	case APIResponses:
-		part.Signature = []byte(`{"type":"reasoning","id":"rs_` + label + `","encrypted_content":"enc-` + label + `","summary":[]}`)
-	case APIGemini:
-		part.Signature = []byte(`{"gemini_thought":true,"thought":true,"text":"think-` + label + `","thoughtSignature":"sig-` + label + `"}`)
-	}
-	return part
-}
-
-func echoCall(id string) models.ToolCall {
-	return models.ToolCall{ID: models.ToolCallID(id), ToolID: "echo", Arguments: []byte(`{}`)}
+	return string(b)
 }

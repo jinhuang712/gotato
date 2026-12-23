@@ -135,22 +135,72 @@ func TestTheContextOfARecvEndsIt(t *testing.T) {
 	}
 }
 
+// listening is a context whose caller hears of every request sent again, and
+// what it has heard.
+func listening() (context.Context, *[]models.ModelRetry) {
+	var heard []models.ModelRetry
+	return models.WithModelRetryReporter(context.Background(), func(retry models.ModelRetry) { heard = append(heard, retry) }), &heard
+}
+
 // Whoever gave Stream a reporter hears of every request sent again, by one
 // count, wherever the fault was seen.
 func TestTheReporterOfStreamHearsRefusalsAndCuts(t *testing.T) {
 	url, _ := playing(t, refusing(http.StatusServiceUnavailable), cutting(t), answering)
-	var heard []models.ModelRetry
-	ctx := models.WithModelRetryReporter(context.Background(), func(retry models.ModelRetry) {
-		retry.Wait = 0
-		heard = append(heard, retry)
-	})
+	ctx, heard := listening()
 	stream := openStream(t, ctx, chatClientAt(t, url, WithRetry(quickRetry(2))))
 	if events, err := collectEvents(t, stream); err != nil || textOf(events) != "ok" {
 		t.Fatalf("text = %q, err = %v", textOf(events), err)
 	}
+	for i := range *heard {
+		(*heard)[i].Wait = 0
+	}
 	want := []models.ModelRetry{{Attempt: 1, Error: "the provider answered 503"}, {Attempt: 2, Error: "the stream was cut off"}}
-	if !slices.Equal(heard, want) {
-		t.Fatalf("heard %+v, want %+v", heard, want)
+	if !slices.Equal(*heard, want) {
+		t.Fatalf("heard %+v, want %+v", *heard, want)
+	}
+}
+
+// hangingUp closes the connection before it answers.
+func hangingUp(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+
+// Every wire reports a request sent again the same way: once, with the attempt,
+// the wait and why, and not in the provider's own words. The four share one
+// table so they cannot drift apart.
+func TestEveryWireReportsARequestSentAgain(t *testing.T) {
+	for _, api := range wireAPIs {
+		for _, failure := range []struct {
+			name  string
+			fail  http.HandlerFunc
+			error string
+		}{
+			{"status", refusing(http.StatusServiceUnavailable), "the provider answered 503"},
+			{"transport", hangingUp, "the request could not be sent"},
+		} {
+			t.Run(string(api)+"/"+failure.name, func(t *testing.T) {
+				url, _ := playing(t, failure.fail, func(w http.ResponseWriter, _ *http.Request) { writeReply(t, w, textReply[api]) })
+				ctx, heard := listening()
+				events, err := collectEvents(t, openStream(t, ctx, newClientFor(t, wireOf(api), url, modelOf(models.ModelFacts{}))))
+				if err != nil || textOf(events) != "ok" {
+					t.Fatalf("text = %q, err = %v", textOf(events), err)
+				}
+				if len(*heard) != 1 || (*heard)[0].Attempt != 1 || (*heard)[0].Wait <= 0 || (*heard)[0].Error != failure.error {
+					t.Fatalf("heard %+v, want one retry with a wait and %q", *heard, failure.error)
+				}
+			})
+		}
+	}
+}
+
+// A request that could not be sent waits no longer than Retry.MaxWait before
+// it goes out again.
+func TestTheWaitAfterATransportErrorIsCappedByMaxWait(t *testing.T) {
+	const most = 20 * time.Millisecond
+	url, _ := playing(t, hangingUp, answering)
+	ctx, heard := listening()
+	start := time.Now()
+	openStream(t, ctx, chatClientAt(t, url, WithRetry(Retry{Max: 1, Backoff: 2 * time.Second, MaxWait: most})))
+	if len(*heard) != 1 || (*heard)[0].Wait > most || time.Since(start) > time.Second {
+		t.Fatalf("heard %+v after %v, want one wait of at most %v", *heard, time.Since(start), most)
 	}
 }
 
