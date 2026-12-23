@@ -290,6 +290,21 @@ func (p *pageView) backToList(by string) {
 	}
 }
 
+// A full log that is opened again shows what it held at once: the reader sends
+// only what changed, and may not have noticed that it was closed.
+func TestAFullLogOpenedAgainKeepsItsLines(t *testing.T) {
+	r := newRig(t)
+	v := newTasksView(r.app.kit, r.app.daemon, &r.app.taskCard, r.running())
+	key := logKey{"t", true}
+	v.openFull("t")
+	v.log(key).Set(logShown{read: true, latest: "ready"})
+	v.dismiss()
+	v.openFull("t")
+	if got := v.log(key).Peek().latest; got != "ready" {
+		t.Errorf("the log opens on %q", got)
+	}
+}
+
 // The full log of a task that wrote nothing says that more may come only while
 // the task runs.
 func TestTheFullLogOfASilentTask(t *testing.T) {

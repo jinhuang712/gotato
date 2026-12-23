@@ -166,7 +166,11 @@ func (p *plainOutput) take(r rune) {
 	case r == '\b':
 		p.line = p.line[:max(0, len(p.line)-1)]
 	case r == '\t':
-		for range outputTab - len(p.line)%outputTab {
+		at := columnsOf(p.line)
+		if p.anew {
+			at = 0
+		}
+		for range outputTab - at%outputTab {
 			p.put(' ')
 		}
 	case !unicode.IsControl(r):
@@ -196,13 +200,18 @@ func (p *plainOutput) endLine() {
 
 // underWay is the line under way as a row.
 func (p *plainOutput) underWay() outputRow {
-	columns := len(p.line)
-	for _, r := range p.line {
+	return outputRow{no: p.next, text: string(p.line), columns: columnsOf(p.line)}
+}
+
+// columnsOf is about how many columns a line takes.
+func columnsOf(line []rune) int {
+	columns := len(line)
+	for _, r := range line {
 		if r >= wideRune {
 			columns++
 		}
 	}
-	return outputRow{no: p.next, text: string(p.line), columns: columns}
+	return columns
 }
 
 // shown is the lines as they stand, the one under way too once it has text. A

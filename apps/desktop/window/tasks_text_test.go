@@ -40,6 +40,8 @@ func TestPlainOutput(t *testing.T) {
 		{"an erased rest", "kept\x1b[K\n", []string{"kept"}},
 		{"a backspace", "ab\bc\n", []string{"ac"}},
 		{"tabs", "a\tb\n", []string{"a       b"}},
+		{"a tab after wide characters", "名字\tb\n", []string{"名字    b"}},
+		{"a tab in a line drawn again", "50%\r\tb\n", []string{"        b"}},
 		{"other controls", "a\x00\x07b\n", []string{"ab"}},
 	} {
 		if got := plainRows(1<<10, c.in); !slices.Equal(got, c.want) {

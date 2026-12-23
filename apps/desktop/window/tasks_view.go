@@ -96,7 +96,6 @@ func (v *tasksView) task(id string) (contract.TaskInfo, bool) {
 // openFull shows the full log of a task, from its end.
 func (v *tasksView) openFull(id string) {
 	v.fullPlace = outputPlace{atEnd: true}
-	delete(v.logs, logKey{id, true})
 	v.full.Set(id)
 }
 
