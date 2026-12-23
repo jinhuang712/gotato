@@ -117,7 +117,7 @@ func TestStdinPrompt(t *testing.T) {
 	t.Parallel()
 	var stdout, stderr bytes.Buffer
 	home := t.TempDir()
-	code := Main([]string{"run", "--json", "-"}, strings.NewReader("from stdin"), &stdout, &stderr, func(key string) string {
+	code := runCLI([]string{"run", "--json", "-"}, strings.NewReader("from stdin"), &stdout, &stderr, func(key string) string {
 		if key == "GOTATO_HOME" {
 			return home
 		}

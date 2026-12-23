@@ -44,8 +44,10 @@ func bindServe(fs *flag.FlagSet, f *serveFlags) {
 	fs.DurationVar(&f.warmTTL, "warm-ttl", 0, "how long an idle session stays in memory after its run; 0 is 60m, a negative value keeps none")
 	fs.BoolVar(&f.noIdleCompaction, "no-idle-compaction", false, "do not compact an idle session shortly before its prompt cache expires or it leaves memory")
 	fs.DurationVar(&f.drain, "drain-timeout", 0, "time to wait for active runs on shutdown before canceling them; 0 is the service's default (10s), a negative value waits for ever")
-	fs.StringVar(&f.advertise, "advertise", "", "URL other callers reach this instance at, such as http://10.0.0.7:8787; a message for a run this instance writes, sent to another instance, is answered not_writer with it")
-	fs.BoolVar(&f.forward, "forward", false, "tests only: send a message or cancel for a run another instance writes to that instance's advertised address, instead of answering not_writer; it forwards to any address in the store, so do not use it in production")
+	fs.StringVar(&f.advertise, "advertise", "", "URL other callers reach this instance at, such as http://10.0.0.7:8787; "+
+		"a message for a run this instance writes, sent to another instance, is answered not_writer with it")
+	fs.BoolVar(&f.forward, "forward", false, "tests only: send a message or cancel for a run another instance writes to that instance's advertised address, "+
+		"instead of answering not_writer; it forwards to any address in the store, so do not use it in production")
 }
 
 // problem says what is wrong with the flags, or is empty when they are valid.
@@ -146,7 +148,7 @@ func (c *cli) serveContext() (context.Context, context.CancelFunc) {
 // announceServing tells that the server listens, on stderr and, in machine
 // mode, as a JSON Line on stdout.
 func (c *cli) announceServing(addr, storeDir string, runner *host.Runner) {
-	c.info("gotato serving on http://%s (store=%s agents=%s contract=%s)", addr, storeDir, strings.Join(runner.AgentProfiles(), ","), httpapi.ContractVersion)
+	c.infof("gotato serving on http://%s (store=%s agents=%s contract=%s)", addr, storeDir, strings.Join(runner.AgentProfiles(), ","), httpapi.ContractVersion)
 	if c.machine() {
 		_ = c.writeJSONL(map[string]any{"kind": "serving", "addr": addr, "store": storeDir, "agents": runner.AgentProfiles(), "contract": httpapi.ContractVersion})
 	}
@@ -157,9 +159,9 @@ func (c *cli) shutDown(server *http.Server, runner *host.Runner) {
 	// Drain in order: the Liveness row says draining, /readyz answers 503, no
 	// new Run starts, and every Run finishes, saves and releases its Session.
 	// Then the streams close, and Close removes the row.
-	c.info("draining")
+	c.infof("draining")
 	if err := runner.Drain(context.Background()); err != nil {
-		c.info("drain: %v", err)
+		c.infof("drain: %v", err)
 	}
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancelShutdown()
@@ -167,7 +169,7 @@ func (c *cli) shutDown(server *http.Server, runner *host.Runner) {
 	closeCtx, cancelClose := context.WithTimeout(context.Background(), closeTimeout)
 	defer cancelClose()
 	if err := runner.Close(closeCtx); err != nil {
-		c.info("close: %v", err)
+		c.infof("close: %v", err)
 	}
-	c.info("stopped")
+	c.infof("stopped")
 }

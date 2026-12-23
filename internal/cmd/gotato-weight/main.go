@@ -1,7 +1,7 @@
 // Command gotato-weight counts what a user of Gotato learns and depends on,
 // the weight of decision 053: the terms of docs/runtime/GLOSSARY.md, and the exported names
 // and the settings of the shipped packages. It prints one line per package and
-// the totals. B13 in docs/runtime/plan/GOALS.md tracks the totals.
+// the totals, which the goal "What a user learns" tracks.
 //
 //	go run ./internal/cmd/gotato-weight [repository root]
 //
@@ -31,9 +31,10 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -243,11 +244,7 @@ func parseSource(root, path string) (src source, ok bool, err error) {
 
 // printReport prints one line per package, the totals and the number of terms.
 func printReport(pkgs map[string]*weight, terms int) {
-	names := make([]string, 0, len(pkgs))
-	for p := range pkgs {
-		names = append(names, p)
-	}
-	sort.Strings(names)
+	names := slices.Sorted(maps.Keys(pkgs))
 	fmt.Printf("%-16s %6s", "package", "names")
 	for _, name := range kindNames {
 		fmt.Printf(" %10s", name)

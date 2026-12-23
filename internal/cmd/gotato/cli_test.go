@@ -74,10 +74,13 @@ func TestSessionDelete(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	id := h.newSession()
-	var result map[string]any
+	var result struct {
+		ID      string `json:"id"`
+		Deleted bool   `json:"deleted"`
+	}
 	h.mustJSON(h.ok("session", "delete", id, "--json"), &result)
-	if result["id"] != id || result["deleted"] != true {
-		t.Fatalf("delete = %v", result)
+	if result.ID != id || !result.Deleted {
+		t.Fatalf("delete = %+v", result)
 	}
 	if code, _, _ := h.run("session", "show", id, "--json"); code != ExitNotFound {
 		t.Fatalf("show after delete exit = %d", code)

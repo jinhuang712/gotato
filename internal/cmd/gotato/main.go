@@ -39,7 +39,7 @@ const closeTimeout = 5 * time.Second
 const Version = "1"
 
 func main() {
-	os.Exit(Main(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, os.Getenv))
+	os.Exit(runCLI(os.Args[1:], os.Stdin, os.Stdout, os.Stderr, os.Getenv))
 }
 
 // cli holds the per-invocation environment so the command can be tested
@@ -76,8 +76,8 @@ func (c *cli) closeRunners() {
 	}
 }
 
-// Main runs the CLI and returns its exit code.
-func Main(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
+// runCLI runs the CLI and returns its exit code.
+func runCLI(args []string, stdin io.Reader, stdout, stderr io.Writer, getenv func(string) string) int {
 	c := &cli{stdin: stdin, stdout: stdout, stderr: stderr, getenv: getenv}
 	return c.execute(args)
 }
@@ -105,7 +105,7 @@ func (c *cli) execute(args []string) int {
 	}
 	rest := global.Args()
 	if len(rest) == 0 {
-		c.usageTo(c.stderr)
+		_, _ = io.WriteString(c.stderr, usageText)
 		return c.usageError("a command is required")
 	}
 	return c.dispatch(rest[0], rest[1:])

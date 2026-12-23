@@ -131,7 +131,7 @@ func (c *cli) reportRun(ra runArgs, outcome runOutcome) error {
 		if outcome.FinalText != "" {
 			fmt.Fprintln(c.stdout, outcome.FinalText)
 		}
-		c.info("session %s · run %s · %s", outcome.SessionID, outcome.RunID, outcome.Status)
+		c.infof("session %s · run %s · %s", outcome.SessionID, outcome.RunID, outcome.Status)
 		if outcome.Error != nil {
 			fmt.Fprintln(c.stderr, "gotato: "+outcome.Error.Error())
 		}

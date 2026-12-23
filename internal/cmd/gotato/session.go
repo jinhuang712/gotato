@@ -116,39 +116,41 @@ func (c *cli) sessionList(args []string) int {
 	return ExitOK
 }
 
-func (c *cli) loadSession(args []string, name string) (*record.Record, context.Context, context.CancelFunc, int) {
-	fs := c.newFlagSet(name)
-	positionals, err := parseInterspersed(fs, args)
+// withSession runs do on the Session that the arguments of the command name, and
+// returns its exit code, or that of what went wrong before.
+func (c *cli) withSession(args []string, name string, do func(ctx context.Context, s *record.Record) int) int {
+	positionals, err := parseInterspersed(c.newFlagSet(name), args)
 	if err != nil {
-		return nil, nil, nil, c.parseError(err)
+		return c.parseError(err)
 	}
 	if len(positionals) != 1 {
-		return nil, nil, nil, c.usageError(name + " needs exactly one session id")
+		return c.usageError(name + " needs exactly one session id")
 	}
 	ctx, cancel := c.ctx()
+	defer cancel()
 	st, _, err := c.store()
 	if err != nil {
-		cancel()
-		return nil, nil, nil, c.failErr(err)
+		return c.failErr(err)
 	}
 	s, err := store.View(ctx, st.Records, positionals[0])
 	if err != nil {
-		cancel()
-		return nil, nil, nil, c.failErr(err)
+		return c.failErr(err)
 	}
-	return s, ctx, cancel, -1
+	return do(ctx, s)
 }
 
 func (c *cli) sessionShow(args []string) int {
-	s, _, cancel, code := c.loadSession(args, "session show")
-	if code >= 0 {
-		return code
-	}
-	defer cancel()
-	doc := s.Snapshot()
-	if c.machine() {
-		return c.writeJSON(doc)
-	}
+	return c.withSession(args, "session show", func(_ context.Context, s *record.Record) int {
+		doc := s.Snapshot()
+		if c.machine() {
+			return c.writeJSON(doc)
+		}
+		c.printSession(doc)
+		return ExitOK
+	})
+}
+
+func (c *cli) printSession(doc record.Document) {
 	fmt.Fprintf(c.stdout, "session %s (%d messages, %d runs, %d events)\n", doc.ID, len(doc.Messages), len(doc.Runs), len(doc.Events))
 	if doc.ParentID != "" {
 		fmt.Fprintf(c.stdout, "forked from %s\n", doc.ParentID)
@@ -160,7 +162,6 @@ func (c *cli) sessionShow(args []string) int {
 		}
 		fmt.Fprintf(c.stdout, "  %-11s %s\n", message.Role, text)
 	}
-	return ExitOK
 }
 
 func (c *cli) sessionFork(args []string) int {
@@ -187,19 +188,16 @@ func (c *cli) sessionFork(args []string) int {
 }
 
 func (c *cli) sessionDelete(args []string) int {
-	s, ctx, cancel, code := c.loadSession(args, "session delete")
-	if code >= 0 {
-		return code
-	}
-	defer cancel()
-	rt, err := c.newRuntime(modelFlags{})
-	if err != nil {
-		return c.failErr(err)
-	}
-	if err := rt.runner.DeleteSession(ctx, s.ID()); err != nil {
-		return c.failErr(err)
-	}
-	return c.emit(map[string]any{"id": s.ID(), "deleted": true}, "deleted "+s.ID())
+	return c.withSession(args, "session delete", func(ctx context.Context, s *record.Record) int {
+		rt, err := c.newRuntime(modelFlags{})
+		if err != nil {
+			return c.failErr(err)
+		}
+		if err := rt.runner.DeleteSession(ctx, s.ID()); err != nil {
+			return c.failErr(err)
+		}
+		return c.emit(map[string]any{"id": s.ID(), "deleted": true}, "deleted "+s.ID())
+	})
 }
 
 func parseMeta(spec string) (map[string]string, error) {

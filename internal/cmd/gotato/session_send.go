@@ -67,7 +67,7 @@ func (c *cli) reportMessageRun(run host.RunResponse, err error) int {
 		if outcome.FinalText != "" {
 			fmt.Fprintln(c.stdout, outcome.FinalText)
 		}
-		c.info("session %s · run %s · %s", outcome.SessionID, outcome.RunID, outcome.Status)
+		c.infof("session %s · run %s · %s", outcome.SessionID, outcome.RunID, outcome.Status)
 	}
 	return code
 }

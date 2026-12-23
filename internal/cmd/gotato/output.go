@@ -73,7 +73,7 @@ type errorObject struct {
 	Writer string `json:"writer,omitempty"`
 }
 
-func (c *cli) info(format string, args ...any) {
+func (c *cli) infof(format string, args ...any) {
 	if !c.quiet {
 		fmt.Fprintf(c.stderr, format+"\n", args...)
 	}
