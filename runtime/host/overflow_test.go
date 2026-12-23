@@ -179,8 +179,7 @@ func TestPastTheCeilingCompactsBeforeAnyRequestOnEachWireAPI(t *testing.T) {
 // stops with model_context_window_exceeded, OpenAI sends an error event) ends
 // the Run with context_overflow today: the loop compacts and sends again only
 // for a request refused before any output, because a reply that has begun
-// cannot be taken back (TODO.md, "Does every refusal as too long reach the
-// Loop before any output?"). The text received stays as a Cut-off reply.
+// cannot be taken back. The text received stays as a Cut-off reply.
 func TestAnOverflowInTheMiddleOfAReplyEndsTheRunAndKeepsTheCutOffTextOnEachWireAPI(t *testing.T) {
 	t.Parallel()
 	for _, wireAPI := range fakeModelWires {

@@ -107,6 +107,26 @@ func consecutive(from uint64, count int) []uint64 {
 	return out
 }
 
+// streamOf opens the stream of a Session from its first Event, and closes it
+// with the test.
+func streamOf(t *testing.T, runner *host.Runner, id string) *host.SessionStream {
+	t.Helper()
+	stream, err := runner.StreamSession(context.Background(), id, host.StreamFrom{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = stream.Close() })
+	return stream
+}
+
+// caughtUp is a streamOf that has delivered what the Record held as it opened.
+func caughtUp(t *testing.T, runner *host.Runner, id string) *host.SessionStream {
+	t.Helper()
+	stream := streamOf(t, runner, id)
+	readNumbers(t, stream, int(stream.Head))
+	return stream
+}
+
 // endsWithoutNewEvents reads sub until it fails, and fails the test if a
 // stored Event comes first or the error is not cannot_resume or not found.
 func endsWithoutNewEvents(t *testing.T, sub core.Subscription) {

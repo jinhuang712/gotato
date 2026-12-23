@@ -57,14 +57,10 @@ func slowRecapRunner(t *testing.T) recapUnderWay {
 	t.Helper()
 	st := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	model := &slowRecap{window: 200_000, tier: 6000, started: make(chan struct{}), gate: make(chan struct{}), reply: recapModel()}
-	runner, err := host.New(host.Config{
+	runner := runnerOf(t, host.Config{
 		Store: testkit.AsStore(st), Instance: "a", DefaultAgent: "echo",
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Compact: compaction.Compactor{Recap: compaction.ModelRecap{}}}),
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	first := runOn(t, runner, "", strings.Repeat("one ", 2000))
 	runOn(t, runner, first.SessionID, strings.Repeat("two ", 2000))
 	waitChan(t, "the Recap", model.started)

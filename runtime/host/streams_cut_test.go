@@ -19,24 +19,16 @@ import (
 func TestACutStreamEndsAtOnce(t *testing.T) {
 	t.Parallel()
 	store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
-	a := recreatedRunner(t, "a", testkit.AsStore(store), -1)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := streamingRunner(t, "a", testkit.AsStore(store), -1)
+	id := runOn(t, a, "", "one").SessionID
 	batchesBefore := store.batches.Load()
-	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
+	stream := streamOf(t, a, id)
 	// Let the catch-up read the Record, so its Events wait for the client.
 	store.waitBatchRead(t, batchesBefore)
-	if err := a.DeleteSession(ctx, first.SessionID); err != nil {
+	if err := a.DeleteSession(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
-	read, cancel := context.WithTimeout(ctx, 5*time.Second)
+	read, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	event, err := stream.Next(read)
 	if !errors.Is(err, record.ErrNotFound) {
@@ -94,13 +86,9 @@ type cutRace struct {
 func cutRaceRunners(t *testing.T) cutRace {
 	t.Helper()
 	held := newHoldStore(testkit.MemStore())
-	a := recreatedRunner(t, "a", testkit.AsStore(held), 10*time.Millisecond)
-	b := recreatedRunner(t, "b", testkit.AsStore(held), 10*time.Millisecond)
-	first, err := a.Run(context.Background(), host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return cutRace{a: a, b: b, held: held, id: first.SessionID}
+	a := streamingRunner(t, "a", testkit.AsStore(held), 10*time.Millisecond)
+	b := streamingRunner(t, "b", testkit.AsStore(held), 10*time.Millisecond)
+	return cutRace{a: a, b: b, held: held, id: runOn(t, a, "", "one").SessionID}
 }
 
 // notCut fails the test when the stream was cut. Next returns the cut error

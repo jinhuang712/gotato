@@ -54,12 +54,8 @@ func TestRepairKeepsTheMarkOfASessionWhoseRunStillHoldsTheLock(t *testing.T) {
 func TestRepairDoesNotEraseAMarkSetDuringTheAttempt(t *testing.T) {
 	t.Parallel()
 	store := &loadCountStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
-	runner, err := host.New(host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
+	runner := runnerOf(t, host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 		Heartbeat: host.Heartbeat{TTL: time.Minute}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	rec, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)

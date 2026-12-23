@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -162,6 +163,16 @@ func (w *watchedStore) Log(ctx context.Context, id string, after uint64, limit i
 func (w *watchedStore) waitLive(t *testing.T, base int64) {
 	t.Helper()
 	testkit.Eventually(t, "the stream's catch-up to read its last, empty page", func() bool { return w.emptyReads.Load() > base })
+}
+
+// liveStream is a stream that caughtUp, and whose catch-up has read its last,
+// empty page, so it follows the Record live.
+func (w *watchedStore) liveStream(t *testing.T, runner *host.Runner, id string) *host.SessionStream {
+	t.Helper()
+	emptyBefore := w.emptyReads.Load()
+	stream := caughtUp(t, runner, id)
+	w.waitLive(t, emptyBefore)
+	return stream
 }
 
 // waitBatchRead waits until a catch-up that began after batches was read as
@@ -344,6 +355,27 @@ func (s *killableStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 		return errKilled
 	}
 	return s.StoreParts.Beat(ctx, row, ttl)
+}
+
+// listAll returns every Record of a Store's listing, paging through it.
+func listAll(ctx context.Context, st store.Store) ([]record.Info, error) {
+	lister, ok := st.Records.(store.Lister)
+	if !ok {
+		return nil, errors.New("the Records do not list")
+	}
+	var all []record.Info
+	var q store.ListQuery
+	for {
+		page, err := lister.List(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, page.Infos...)
+		if page.Next == "" {
+			return all, nil
+		}
+		q.Cursor = page.Next
+	}
 }
 
 // errDiskFull is what a testkit.FailingStore of these tests fails with.

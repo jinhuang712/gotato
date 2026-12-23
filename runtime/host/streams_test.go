@@ -114,18 +114,7 @@ func TestStreamSessionRefusesAPositionItCannotResume(t *testing.T) {
 func TestStreamSessionFollowsAnotherInstancesWrites(t *testing.T) {
 	t.Parallel()
 	store := testkit.MemStore()
-	build := func(name string) *host.Runner {
-		runner, err := host.New(host.Config{
-			Store: store, Instance: name, StreamPoll: 10 * time.Millisecond,
-			Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { _ = runner.Close(context.Background()) })
-		return runner
-	}
-	writer, reader := build("writer"), build("reader")
+	writer, reader := streamingRunner(t, "writer", store, 10*time.Millisecond), streamingRunner(t, "reader", store, 10*time.Millisecond)
 	ctx := context.Background()
 	created, err := writer.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
@@ -247,14 +236,10 @@ func replyOf(ctx context.Context, sub core.Subscription) (string, error) {
 func TestSessionStreamSnippetReadsTheFinalReply(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	runner, err := host.New(host.Config{
+	runner := runnerOf(t, host.Config{
 		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.NewFakeModel(testkit.Text("hello there"))}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(ctx) })
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -298,18 +283,8 @@ func (c *loadCounter) Load(ctx context.Context, id string) (record.Loaded, error
 func TestIdleStreamDoesNotLoadTheSessionOnEveryLook(t *testing.T) {
 	t.Parallel()
 	store := &loadCounter{StoreParts: testkit.PartsOf(testkit.MemStore())}
-	a := recreatedRunner(t, "a", testkit.AsStore(store), 10*time.Millisecond)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	readNumbers(t, stream, int(stream.Head))
+	a := streamingRunner(t, "a", testkit.AsStore(store), 10*time.Millisecond)
+	caughtUp(t, a, runOn(t, a, "", "one").SessionID)
 	before := store.loads.Load()
 	time.Sleep(300 * time.Millisecond) // about thirty looks
 	if got := store.loads.Load() - before; got != 0 {
@@ -322,24 +297,14 @@ func TestIdleStreamDoesNotLoadTheSessionOnEveryLook(t *testing.T) {
 func TestACatchUpOfManyPagesLoadsTheRecordOnce(t *testing.T) {
 	t.Parallel()
 	store := &loadCounter{StoreParts: testkit.PartsOf(testkit.MemStore())}
-	a := recreatedRunner(t, "a", testkit.AsStore(store), -1)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a := streamingRunner(t, "a", testkit.AsStore(store), -1)
+	id := runOn(t, a, "", "one").SessionID
 	// A page is 128 Events, and a Run of the echo model writes at least 5.
 	for range 60 {
-		if _, err := a.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "more"}); err != nil {
-			t.Fatal(err)
-		}
+		runOn(t, a, id, "more")
 	}
 	before := store.loads.Load()
-	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
+	stream := streamOf(t, a, id)
 	if stream.Head < 300 {
 		t.Fatalf("the Record holds %d Events, too few for three pages", stream.Head)
 	}

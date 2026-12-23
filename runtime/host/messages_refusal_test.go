@@ -120,14 +120,10 @@ func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
 // is draining) carries no Run in its result.
 func TestSendRefusedBeforeItRanHasNoRun(t *testing.T) {
 	t.Parallel()
-	runner, err := host.New(host.Config{
+	runner := runnerOf(t, host.Config{
 		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	s, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)

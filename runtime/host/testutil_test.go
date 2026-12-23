@@ -36,6 +36,17 @@ func registry(tb testing.TB, agents ...profile.AgentProfile) *profile.Registry {
 	return reg
 }
 
+// runnerOf builds a Runner and closes it with the test.
+func runnerOf(t *testing.T, cfg host.Config) *host.Runner {
+	t.Helper()
+	runner, err := host.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = runner.Close(context.Background()) })
+	return runner
+}
+
 func newRunner(t *testing.T, specs ...profile.AgentProfile) (*host.Runner, store.Store) {
 	t.Helper()
 	return newRunnerWith(t, nil, specs...)
@@ -70,12 +81,7 @@ func newRunnerOn(t *testing.T, st store.Store, agent profile.AgentProfile, mutat
 	for _, m := range mutate {
 		m(&cfg)
 	}
-	r, err := host.New(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = r.Close(context.Background()) })
-	return r
+	return runnerOf(t, cfg)
 }
 
 func waitChan(t *testing.T, what string, ch <-chan struct{}) {
@@ -117,16 +123,11 @@ func isInstance(got, label string) bool {
 
 func instanceRunner(t *testing.T, st store.Store, instance string, model models.Model, liveness host.Heartbeat) *host.Runner {
 	t.Helper()
-	runner, err := host.New(host.Config{
+	return runnerOf(t, host.Config{
 		Store: st, Instance: instance, Heartbeat: liveness,
 		Bounds:   host.Bounds{Queue: host.QueuePolicyWait},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
 }
 
 // holdAtTheEnd holds a Run after it has settled and before its live Session
@@ -160,14 +161,10 @@ type settledRun struct {
 // holdBeforeReleaseOn is holdBeforeRelease over the given Store.
 func holdBeforeReleaseOn(t *testing.T, st store.Store) settledRun {
 	t.Helper()
-	runner, err := host.New(host.Config{
+	runner := runnerOf(t, host.Config{
 		Store:    st,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	hold := newHold()
 	runner.SetBeforeRelease(hold.hook)
 	s, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
@@ -233,6 +230,35 @@ func settled(t *testing.T, done chan host.RunResponse) host.RunResponse {
 	}
 }
 
+// runBehindAHeldOne is a Session with a Run held in its model call for the
+// whole test, and the response of a second Run, which waits for the Session.
+func runBehindAHeldOne(t *testing.T) (runner *host.Runner, id string, queued chan host.RunResponse) {
+	t.Helper()
+	model := testkit.NewFakeModel(testkit.Text("slow"))
+	block := make(chan struct{})
+	model.Block = block
+	runner = runnerOf(t, host.Config{
+		Store:    testkit.MemStore(),
+		Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow",
+		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Admitter: host.Limits{MaxActiveRuns: 4},
+	})
+	t.Cleanup(func() { close(block) })
+	ctx := context.Background()
+	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "slow"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { _, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}) }()
+	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
+	queued = make(chan host.RunResponse, 1)
+	go func() {
+		response, _ := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
+		queued <- response
+	}()
+	testkit.Eventually(t, "two active Runs", func() bool { return runner.ActiveRuns() == 2 })
+	return runner, s.ID, queued
+}
+
 func transcriptOf(t *testing.T, runner *host.Runner, id string) []string {
 	t.Helper()
 	rcd, err := runner.Record(context.Background(), id)
@@ -244,26 +270,18 @@ func transcriptOf(t *testing.T, runner *host.Runner, id string) []string {
 
 func messageRunner(t *testing.T, st store.Store, instance, address string, model models.Model) *host.Runner {
 	t.Helper()
-	runner, err := host.New(host.Config{
+	return runnerOf(t, host.Config{
 		Store: st, Instance: instance, Address: address, Heartbeat: steadyLiveness, Bounds: host.Bounds{Queue: host.QueuePolicyWait},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
 }
 
-func recreatedRunner(t *testing.T, name string, st store.Store, poll time.Duration) *host.Runner {
+// streamingRunner is the instance name over st, whose streams look in the store
+// every poll, or never when poll is negative.
+func streamingRunner(t *testing.T, name string, st store.Store, poll time.Duration) *host.Runner {
 	t.Helper()
-	runner, err := host.New(host.Config{
+	return runnerOf(t, host.Config{
 		Store: st, Instance: name, StreamPoll: poll,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, ToolSources: []core.ToolSource{toolList{testkit.NewFakeTool("probe", "ok")}}}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
 }

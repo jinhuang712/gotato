@@ -215,14 +215,10 @@ func TestANoticeBetweenRunsOutlivesItsInstance(t *testing.T) {
 			}
 
 			model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"))
-			second, err := host.New(host.Config{
+			second := runnerOf(t, host.Config{
 				Store: st, Instance: "second", Heartbeat: steadyLiveness,
 				Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
 			})
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = second.Close(ctx) })
 			runOn(t, second, s.ID, "hello")
 			request, _ := model.LastRequest()
 			if got := texts(request.Messages); !equal(got, []string{"user:hello", noticeText("order_update", "Order 42 was delivered.")}) {
@@ -355,16 +351,8 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 			faulty := &failOnceStore{StoreParts: testkit.PartsOf(base), failKind: tc.kind, ticks: make(chan struct{})}
 			profiles := registry(t, profile.AgentProfile{Name: "echo", Model: testkit.DemoModel{}, Tools: []models.Tool{testkit.DemoEchoTool()}})
 			liveness := host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}
-			a, err := host.New(host.Config{Store: testkit.AsStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = a.Close(context.Background()) })
-			b, err := host.New(host.Config{Store: base, Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = b.Close(context.Background()) })
+			a := runnerOf(t, host.Config{Store: testkit.AsStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
+			b := runnerOf(t, host.Config{Store: base, Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
 
 			rec, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 			if err != nil {

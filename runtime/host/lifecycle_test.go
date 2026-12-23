@@ -256,14 +256,10 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "call-1", ToolID: "slow", Arguments: []byte(`{}`)}), testkit.Text("ok"))
-	a, err := host.New(host.Config{
+	a := runnerOf(t, host.Config{
 		Store: store, Instance: "instance-a", Heartbeat: steadyLiveness,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []models.Tool{tool}}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = a.Close(ctx) })
 	b := instanceRunner(t, store, "instance-b", testkit.EchoModel{}, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {

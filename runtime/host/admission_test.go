@@ -85,29 +85,10 @@ func TestWaitPolicyQueuesAndAbortSessionAborts(t *testing.T) {
 
 func TestQueuedRunIsCancelable(t *testing.T) {
 	t.Parallel()
-	block := make(chan struct{})
-	model := testkit.NewFakeModel(testkit.Text("slow"))
-	model.Block = block
-	runner, _ := host.New(host.Config{
-		Store:    testkit.MemStore(),
-		Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow",
-		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Admitter: host.Limits{MaxActiveRuns: 4},
-	})
+	runner, id, queued := runBehindAHeldOne(t)
 	ctx := context.Background()
-	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "slow"})
-
-	go func() { _, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}) }()
-	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
-
-	queued := make(chan host.RunResponse, 1)
-	go func() {
-		result, _ := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
-		queued <- result
-	}()
-	testkit.Eventually(t, "two active Runs", func() bool { return runner.ActiveRuns() == 2 })
-
 	// The started Run is the one AbortSession prefers.
-	if err := runner.AbortSession(ctx, s.ID); err != nil {
+	if err := runner.AbortSession(ctx, id); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -120,7 +101,7 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 	// AbortSession can only match the queued Run (its handle is the only one
 	// registered), settling it as canceled instead of leaving it invisible.
 	testkit.Eventually(t, "one active Run", func() bool { return runner.ActiveRuns() == 1 })
-	testkit.Eventually(t, "a Run to abort", func() bool { return runner.AbortSession(ctx, s.ID) == nil })
+	testkit.Eventually(t, "a Run to abort", func() bool { return runner.AbortSession(ctx, id) == nil })
 	select {
 	case result := <-queued:
 		if result.Result.Status != core.RunStatusCanceled {
@@ -129,7 +110,6 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("queued run was not canceled")
 	}
-	close(block)
 }
 
 func TestSessionMutationsRespectTheLock(t *testing.T) {
@@ -222,7 +202,10 @@ func TestAbortSessionReachesRunLoadingSession(t *testing.T) {
 // A negative limit is a mistake in the Config, for runs as it is for Sessions.
 func TestNewRefusesANegativeMaxActiveRuns(t *testing.T) {
 	t.Parallel()
-	_, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}), DefaultAgent: "a", Admitter: host.Limits{MaxActiveRuns: -1}})
+	_, err := host.New(host.Config{
+		Store:    testkit.MemStore(),
+		Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}), DefaultAgent: "a", Admitter: host.Limits{MaxActiveRuns: -1},
+	})
 	if err == nil {
 		t.Fatal("New accepted MaxActiveRuns -1")
 	}

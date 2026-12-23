@@ -77,8 +77,7 @@ func TestServiceCodesKeepTheirStrings(t *testing.T) {
 	}
 }
 
-// What the host's codes say about the request they refuse: the codes the
-// core used to default.
+// What the host's codes say about the request they refuse.
 func TestServiceCodesSayWhetherTheyRan(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

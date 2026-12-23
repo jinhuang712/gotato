@@ -65,10 +65,10 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 	}
 	for _, c := range changes {
 		t.Run(c.name, func(t *testing.T) {
-			// Each try leaked the claim about half the time before the fix.
+			// The claim races the end of the stream, so one try proves little.
 			for try := range 20 {
 				store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
-				a, b := recreatedRunner(t, "a", testkit.AsStore(store), -1), recreatedRunner(t, "b", testkit.AsStore(store), -1)
+				a, b := streamingRunner(t, "a", testkit.AsStore(store), -1), streamingRunner(t, "b", testkit.AsStore(store), -1)
 				id := fmt.Sprintf("session-%d", try)
 				shape := func(runner *host.Runner) {
 					if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: id}); err != nil {
@@ -79,14 +79,7 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 					}
 				}
 				shape(a)
-				emptyBefore := store.emptyReads.Load()
-				stream, err := a.StreamSession(ctx, id, host.StreamFrom{})
-				if err != nil {
-					t.Fatal(err)
-				}
-				readNumbers(t, stream, int(stream.Head))
-				// The catch-up's last, empty read, before the delete.
-				store.waitLive(t, emptyBefore)
+				stream := store.liveStream(t, a, id)
 				ended := readUntilEnd(stream)
 				if err := b.DeleteSession(ctx, id); err != nil {
 					t.Fatal(err)
@@ -107,7 +100,6 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 				case <-time.After(5 * time.Second):
 					t.Fatalf("try %d: the old stream never ended", try)
 				}
-				_ = stream.Close()
 			}
 		})
 	}
@@ -141,41 +133,23 @@ func TestNewStreamIsNotHeldBackByAStreamOfTheOldRecord(t *testing.T) {
 	store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	// No looks: one that fell between the delete and the create would end the
 	// old stream with not found, by chance.
-	a, b := recreatedRunner(t, "a", testkit.AsStore(store), -1), recreatedRunner(t, "b", testkit.AsStore(store), -1)
+	a, b := streamingRunner(t, "a", testkit.AsStore(store), -1), streamingRunner(t, "b", testkit.AsStore(store), -1)
 	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := first.SessionID
-	emptyBefore := store.emptyReads.Load()
-	old, err := a.StreamSession(ctx, id, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = old.Close() }()
+	id := runOn(t, a, "", "one").SessionID
+	old := store.liveStream(t, a, id)
 	// The old stream follows a Run live, so this instance's Feed has seen the
 	// old Record's last number.
-	if _, err := a.Run(ctx, host.RunRequest{SessionID: id, Prompt: "two"}); err != nil {
-		t.Fatal(err)
-	}
+	runOn(t, a, id, "two")
 	loaded, err := store.Load(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	oldHead := loaded.Seq
-	readNumbers(t, old, int(oldHead))
-	// Wait for the old stream's catch-up to read its last, empty page, so it is live
-	// before the delete: a read during the delete would end it with not found.
-	store.waitLive(t, emptyBefore)
+	readNumbers(t, old, int(oldHead-old.Head))
 	oldEnded := readUntilEnd(old)
 
 	createAgain(t, b, id)
-	fresh, err := a.StreamSession(ctx, id, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = fresh.Close() }()
+	fresh := streamOf(t, a, id)
 	if fresh.Head >= oldHead {
 		t.Fatalf("the new Record ends at %d, want before the old one's %d", fresh.Head, oldHead)
 	}
@@ -285,15 +259,11 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 	store := testkit.MemStore()
 	gate := &loadGate{StoreParts: testkit.PartsOf(store), loaded: make(chan struct{}, 1), release: make(chan struct{})}
 	model := &holdOnce{inner: testkit.DemoModel{}, started: make(chan struct{}), gate: make(chan struct{})}
-	a, err := host.New(host.Config{
+	a := runnerOf(t, host.Config{
 		Store: testkit.AsStore(gate), Instance: "a", StreamPoll: -1,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []models.Tool{testkit.DemoEchoTool()}}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = a.Close(context.Background()) })
-	b := recreatedRunner(t, "b", store, -1)
+	b := streamingRunner(t, "b", store, -1)
 	ctx := context.Background()
 	first, err := b.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
@@ -362,31 +332,12 @@ func TestOpeningAStreamOfARecordCreatedAgainEndsTheOldStreams(t *testing.T) {
 	store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	// No looks: one that fell between the delete and the create would end the
 	// old stream with not found, by chance.
-	a, b := recreatedRunner(t, "a", testkit.AsStore(store), -1), recreatedRunner(t, "b", testkit.AsStore(store), -1)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := first.SessionID
-	emptyBefore := store.emptyReads.Load()
-	old, err := a.StreamSession(ctx, id, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = old.Close() }()
-	readNumbers(t, old, int(old.Head))
-	// Wait for the old stream's catch-up to read its last, empty page, so it is live
-	// before the delete.
-	store.waitLive(t, emptyBefore)
-	oldEnded := readUntilEnd(old)
+	a, b := streamingRunner(t, "a", testkit.AsStore(store), -1), streamingRunner(t, "b", testkit.AsStore(store), -1)
+	id := runOn(t, a, "", "one").SessionID
+	oldEnded := readUntilEnd(store.liveStream(t, a, id))
 
 	createAgain(t, b, id)
-	fresh, err := a.StreamSession(ctx, id, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = fresh.Close() }()
+	streamOf(t, a, id)
 	select {
 	case end := <-oldEnded:
 		if len(end.numbers) > 0 || !errors.Is(end.err, host.ErrCannotResume) {

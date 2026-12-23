@@ -32,17 +32,12 @@ func warmInstance(t *testing.T, st store.Store, name string, clock host.Clock, a
 	if warm.IdleMinTokens == 0 {
 		warm.IdleMinTokens = -1
 	}
-	runner, err := host.New(host.WithClock(host.Config{
+	return runnerOf(t, host.WithClock(host.Config{
 		Store: st, Instance: name,
 		Heartbeat: host.Heartbeat{TTL: 24 * time.Hour},
 		Bounds:    host.Bounds{Queue: host.QueuePolicyWait},
 		Profiles:  registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo", Warm: warm,
 	}, clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
 }
 
 var storeKinds = []string{"memory", "file"}

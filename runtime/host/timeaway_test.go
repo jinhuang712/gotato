@@ -24,15 +24,11 @@ func timeAwayRunner(t *testing.T, clock *fakeClock, agent profile.AgentProfile, 
 	}
 	model := testkit.NewFakeModel(scripts...)
 	agent.Name, agent.Model = "echo", model
-	runner, err := host.New(host.WithClock(host.Config{
+	runner := runnerOf(t, host.WithClock(host.Config{
 		Store: testkit.MemStore(), Instance: "a", Heartbeat: host.Heartbeat{TTL: 4000 * time.Hour},
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Profiles: registry(t, agent), DefaultAgent: agent.Name,
 		TimeAwayAfter: awayAfter, Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	return runner, model
 }
 
@@ -193,14 +189,9 @@ func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
 func timeAwayInstance(t *testing.T, st store.Store, name string, clock *fakeClock) *host.Runner {
 	t.Helper()
 	model := testkit.NewFakeModel(testkit.Text("ok"), testkit.Text("ok"), testkit.Text("ok"))
-	runner, err := host.New(host.WithClock(host.Config{
+	return runnerOf(t, host.WithClock(host.Config{
 		Store: st, Instance: name, Heartbeat: host.Heartbeat{TTL: 4000 * time.Hour},
 		Bounds:   host.Bounds{Queue: host.QueuePolicyWait},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo", Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
 }

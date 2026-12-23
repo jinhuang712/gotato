@@ -2,17 +2,14 @@ package host_test
 
 import (
 	"context"
-	"errors"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/runtime/record"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -24,55 +21,15 @@ func TestOpenStreamEndsWhenItsSessionIsCreatedAgain(t *testing.T) {
 	for _, where := range []string{"on the same instance", "on another instance"} {
 		t.Run(where, func(t *testing.T) {
 			store := testkit.MemStore()
-			build := func(name string) *host.Runner {
-				runner, err := host.New(host.Config{
-					Store: store, Instance: name, StreamPoll: 10 * time.Millisecond,
-					Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
-				})
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Cleanup(func() { _ = runner.Close(context.Background()) })
-				return runner
-			}
-			a, b := build("a"), build("b")
+			a, b := streamingRunner(t, "a", store, 10*time.Millisecond), streamingRunner(t, "b", store, 10*time.Millisecond)
 			other := a
 			if where == "on another instance" {
 				other = b
 			}
-			ctx := context.Background()
-			first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			id := first.SessionID
-			stream, err := a.StreamSession(ctx, id, host.StreamFrom{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = stream.Close() }()
-			readNumbers(t, stream, int(stream.Head))
-
-			createAgain(t, other, id)
-			for range 3 {
-				if _, err := other.Run(ctx, host.RunRequest{SessionID: id, Prompt: "new"}); err != nil {
-					t.Fatal(err)
-				}
-			}
-			read, cancel := context.WithTimeout(ctx, 5*time.Second)
-			defer cancel()
-			for {
-				event, err := stream.Next(read)
-				if err != nil {
-					if !errors.Is(err, host.ErrCannotResume) && !errors.Is(err, record.ErrNotFound) {
-						t.Fatalf("the stream ended with %v, want cannot_resume or not found", err)
-					}
-					return
-				}
-				if event.Class() == core.EventClassStored {
-					t.Fatalf("the stream delivered Event %d (%s) of the Record created again", event.Head().Number, event.Kind())
-				}
-			}
+			id := runOn(t, a, "", "one").SessionID
+			stream := caughtUp(t, a, id)
+			recreate(t, other, id)
+			endsWithoutNewEvents(t, stream)
 		})
 	}
 }
@@ -119,12 +76,9 @@ func createAgain(t *testing.T, runner *host.Runner, id string) {
 // three times, on runner.
 func recreate(t *testing.T, runner *host.Runner, id string) {
 	t.Helper()
-	ctx := context.Background()
 	createAgain(t, runner, id)
 	for range 3 {
-		if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "new"}); err != nil {
-			t.Fatal(err)
-		}
+		runOn(t, runner, id, "new")
 	}
 }
 
@@ -134,28 +88,12 @@ func recreate(t *testing.T, runner *host.Runner, id string) {
 func TestStreamEndsWhenThisInstanceOpensARecordCreatedAgainElsewhere(t *testing.T) {
 	t.Parallel()
 	store := testkit.MemStore()
-	a, b := recreatedRunner(t, "a", store, -1), recreatedRunner(t, "b", store, -1)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	readNumbers(t, stream, int(stream.Head))
-	if err := b.DeleteSession(ctx, first.SessionID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: first.SessionID}); err != nil {
-		t.Fatal(err)
-	}
+	a, b := streamingRunner(t, "a", store, -1), streamingRunner(t, "b", store, -1)
+	id := runOn(t, a, "", "one").SessionID
+	stream := caughtUp(t, a, id)
+	createAgain(t, b, id)
 	for range 3 {
-		if _, err := a.Run(ctx, host.RunRequest{SessionID: first.SessionID, Prompt: "new"}); err != nil {
-			t.Fatal(err)
-		}
+		runOn(t, a, id, "new")
 	}
 	endsWithoutNewEvents(t, stream)
 }
@@ -166,25 +104,16 @@ func TestStreamChecksTheEpochAfterTheReadNotBefore(t *testing.T) {
 	t.Parallel()
 	store := testkit.MemStore()
 	gate := newGatedLog(store)
-	a, b := recreatedRunner(t, "a", testkit.AsStore(gate), 10*time.Millisecond), recreatedRunner(t, "b", store, -1)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	readNumbers(t, stream, int(stream.Head))
+	a, b := streamingRunner(t, "a", testkit.AsStore(gate), 10*time.Millisecond), streamingRunner(t, "b", store, -1)
+	id := runOn(t, a, "", "one").SessionID
+	stream := caughtUp(t, a, id)
 	gate.armed.Store(true)
 	select {
 	case <-gate.entered:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the stream never looked in the store")
 	}
-	recreate(t, b, first.SessionID)
+	recreate(t, b, id)
 	close(gate.release)
 	endsWithoutNewEvents(t, stream)
 }
@@ -197,29 +126,16 @@ func TestFirstCatchUpChecksTheEpochAfterItsRead(t *testing.T) {
 	t.Parallel()
 	store := testkit.MemStore()
 	gate := newGatedLog(store)
-	a, b := recreatedRunner(t, "a", testkit.AsStore(gate), -1), recreatedRunner(t, "b", store, -1)
-	ctx := context.Background()
-	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
-	if err != nil {
-		t.Fatal(err)
-	}
+	a, b := streamingRunner(t, "a", testkit.AsStore(gate), -1), streamingRunner(t, "b", store, -1)
+	id := runOn(t, a, "", "one").SessionID
 	gate.armed.Store(true)
-	stream, err := a.StreamSession(ctx, first.SessionID, host.StreamFrom{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
+	stream := streamOf(t, a, id)
 	select {
 	case <-gate.entered:
 	case <-time.After(5 * time.Second):
 		t.Fatal("the catch-up never read the store")
 	}
-	if err := b.DeleteSession(ctx, first.SessionID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := b.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: first.SessionID}); err != nil {
-		t.Fatal(err)
-	}
+	createAgain(t, b, id)
 	close(gate.release)
 	endsWithoutNewEvents(t, stream)
 }
@@ -228,7 +144,7 @@ func TestFirstCatchUpChecksTheEpochAfterItsRead(t *testing.T) {
 func TestStreamSessionEndsWhenTheSessionIsCreatedAgain(t *testing.T) {
 	t.Parallel()
 	store := testkit.MemStore()
-	a := recreatedRunner(t, "a", store, -1)
+	a := streamingRunner(t, "a", store, -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {

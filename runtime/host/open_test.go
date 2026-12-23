@@ -326,14 +326,10 @@ func TestRunnerSessionsPagesAndNeedsALister(t *testing.T) {
 	}
 
 	m := store.NewMemoryStore()
-	hidden, err := host.New(host.Config{
+	hidden := runnerOf(t, host.Config{
 		Store:    store.Store{Records: struct{ store.Records }{m}, Liveness: m},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = hidden.Close(ctx) })
 	if _, err := hidden.Sessions(ctx, store.ListQuery{}); !models.IsCode(err, models.CodeNotSupported) {
 		t.Fatalf("Sessions over Records that do not list = %v, want not_supported", err)
 	}

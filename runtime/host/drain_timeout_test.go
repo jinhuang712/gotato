@@ -61,14 +61,10 @@ func TestDrainHasATimeoutOfItsOwn(t *testing.T) {
 	block := make(chan struct{})
 	model.Block = block
 	t.Cleanup(func() { close(block) })
-	a, err := host.New(host.Config{
+	a := runnerOf(t, host.Config{
 		Store: testkit.MemStore(), Heartbeat: steadyLiveness, DrainTimeout: 200 * time.Millisecond,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = a.Close(ctx) })
 	result := make(chan host.RunResponse, 1)
 	go func() {
 		response, _ := a.Run(ctx, host.RunRequest{Prompt: "go"})
@@ -76,8 +72,7 @@ func TestDrainHasATimeoutOfItsOwn(t *testing.T) {
 	}()
 	testkit.Eventually(t, "a model call", func() bool { return model.Calls() > 0 })
 	began := time.Now()
-	err = a.Drain(ctx)
-	if !errors.Is(err, context.DeadlineExceeded) {
+	if err := a.Drain(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("Drain = %v, want the timeout", err)
 	}
 	if took := time.Since(began); took < 150*time.Millisecond || took > 5*time.Second {

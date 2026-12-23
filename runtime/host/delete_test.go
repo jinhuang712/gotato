@@ -57,12 +57,8 @@ func TestDeleteSessionDoesNotRemoveARunClaimedAfterTheLook(t *testing.T) {
 	base := testkit.MemStore()
 	gate := &pausingStore{StoreParts: testkit.PartsOf(base), entered: make(chan struct{}), proceed: make(chan struct{})}
 	liveness := host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}
-	a, err := host.New(host.Config{Store: testkit.AsStore(gate), Heartbeat: liveness,
+	a := runnerOf(t, host.Config{Store: testkit.AsStore(gate), Heartbeat: liveness,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = a.Close(context.Background()) })
 
 	called, finish := make(chan struct{}), make(chan struct{})
 	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
@@ -74,12 +70,8 @@ func TestDeleteSessionDoesNotRemoveARunClaimedAfterTheLook(t *testing.T) {
 			return nil, ctx.Err()
 		}
 	})
-	b, err := host.New(host.Config{Store: base, Heartbeat: liveness,
+	b := runnerOf(t, host.Config{Store: base, Heartbeat: liveness,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = b.Close(context.Background()) })
 
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {

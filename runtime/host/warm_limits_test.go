@@ -66,7 +66,7 @@ func warmedRunner(b *testing.B, sessions, messages int, ttl time.Duration) *host
 // each Session kept warm, and once with none kept. What the Runner and the
 // store hold is the same in both, so the difference is the warm copies.
 //
-//	go test -run '^$' -bench WarmSessionFootprint -benchtime 1x ./service
+//	go test -run '^$' -bench WarmSessionFootprint -benchtime 1x ./runtime/host
 func BenchmarkWarmSessionFootprint(b *testing.B) {
 	const sessions = 100
 	for _, messages := range []int{10, 100, 1000} {
@@ -98,15 +98,11 @@ func BenchmarkWarmSessionFootprint(b *testing.B) {
 func TestMaxWarmSessionsEvictsTheOldestIdle(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
-	runner, err := host.New(host.WithClock(host.Config{
+	runner := runnerOf(t, host.WithClock(host.Config{
 		Store: testkit.MemStore(), Instance: "a",
 		Bounds:   host.Bounds{MaxWarmSessions: 2},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo", Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	instance := instanceRecorder(t, runner)
 
 	first := runOn(t, runner, "", "one")
@@ -210,16 +206,11 @@ func TestRefusedCallerDoesNotEvictTheWarmSession(t *testing.T) {
 // warm ones included, and queues a Run on a busy Session.
 func limitedInstance(t *testing.T, st store.Store, clock host.Clock, model models.Model, limit int) *host.Runner {
 	t.Helper()
-	runner, err := host.New(host.WithClock(host.Config{
+	return runnerOf(t, host.WithClock(host.Config{
 		Store: st, Instance: "a",
 		Bounds:   host.Bounds{MaxActiveSessions: limit, Queue: host.QueuePolicyWait},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo", Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
 }
 
 // drain empties a channel of the model's started prompts.
@@ -416,58 +407,22 @@ func TestEvictedSessionReloadsFromTheStore(t *testing.T) {
 // on once it has unwound.
 func TestEvictionCancelsAnIdleCompactionInProgress(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	clock := newFakeClock()
-	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
-	model := &askModel{started: make(chan struct{}), reply: recapModel()}
-	runner, err := host.New(host.WithClock(host.Config{
-		Store: testkit.AsStore(store), Instance: "a",
-		Bounds: host.Bounds{MaxActiveSessions: 1},
-		Profiles: registry(t, profile.AgentProfile{
-			Name: "echo", Model: model,
-			Compact: compaction.Compactor{Recap: compaction.ModelRecap{}},
-		}), DefaultAgent: "echo", Warm: host.WarmPolicy{IdleMinTokens: -1},
-	}, clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(ctx) })
+	compacting := startIdleCompaction(t, host.Bounds{MaxActiveSessions: 1})
+	runner, clock := compacting.runner, compacting.clock
 	instance := instanceRecorder(t, runner)
-	first := runOn(t, runner, "", "one")
-	runOn(t, runner, first.SessionID, "two")
-	runOn(t, runner, first.SessionID, "three")
-
-	compacting := make(chan struct{})
-	go func() {
-		clock.Advance(55 * time.Minute)
-		close(compacting)
-	}()
-	select {
-	case <-model.started:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the idle compaction never asked for a Recap")
-	}
 	// A new Session needs the room the compacting one holds.
 	runOn(t, runner, "", "other")
-	select {
-	case <-compacting:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the idle compaction did not end")
-	}
+	compacting.isCanceled(t)
 	// The Instance stream is delivered after the Run returns.
 	testkit.Eventually(t, "an eviction", func() bool { return len(evictedIDs(t, instance)) >= 1 })
-	if got := evictedIDs(t, instance); !slices.Equal(got, []string{first.SessionID}) {
-		t.Fatalf("evicted %v, want [%s]", got, first.SessionID)
-	}
-	kinds := storedKinds(t, testkit.AsStore(store), first.SessionID)
-	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
-		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)
+	if got := evictedIDs(t, instance); !slices.Equal(got, []string{compacting.id}) {
+		t.Fatalf("evicted %v, want [%s]", got, compacting.id)
 	}
 	if runner.WarmSessions() != 1 || clock.Pending() != 2 {
 		t.Fatalf("warm %d, timers %d, want only the new Session's", runner.WarmSessions(), clock.Pending())
 	}
 	// The evicted Session is intact in the store.
-	if got := runOn(t, runner, first.SessionID, "four"); got.Messages != 8 {
+	if got := runOn(t, runner, compacting.id, "four"); got.Messages != 8 {
 		t.Fatalf("the evicted Session has %d messages, want 8", got.Messages)
 	}
 }

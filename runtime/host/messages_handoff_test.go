@@ -43,11 +43,7 @@ func startHeldAgent(t *testing.T, agent profile.AgentProfile, mutate ...func(*ho
 	for _, m := range mutate {
 		m(&cfg)
 	}
-	runner, err := host.New(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
+	runner := runnerOf(t, cfg)
 	rig := &handoffRig{runner: runner, hold: newHold(), done: make(chan host.RunResponse, 1)}
 	runner.SetBeforeDetach(rig.hold.hook)
 	s, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
@@ -302,14 +298,10 @@ func (s *loadFails) Load(ctx context.Context, id string) (record.Loaded, error) 
 func TestAFollowingRunThatFailsDropsItsMessages(t *testing.T) {
 	t.Parallel()
 	store := &loadFails{StoreParts: testkit.PartsOf(testkit.MemStore())}
-	runner, err := host.New(host.Config{
+	runner := runnerOf(t, host.Config{
 		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1},
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	hold := newHold()
 	runner.SetBeforeDetach(hold.hook)
 	s, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})

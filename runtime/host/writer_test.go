@@ -157,6 +157,43 @@ func TestLapsedHeartbeatFencesLateWrites(t *testing.T) {
 
 var errKilled = errors.New("the instance was killed")
 
+// killableCluster is the instances of clusterSize over one store, of which a
+// test kills the last. Their models count the calls that came from an instance
+// that did not hold the Session.
+type killableCluster struct {
+	open              func() store.Store
+	runners           []*host.Runner
+	stores            []*killableStore
+	violations, calls atomic.Int64
+}
+
+const clusterSize = 3
+
+// newKillableCluster opens the store of kind, and has start build instance i.
+func newKillableCluster(t *testing.T, kind string, start func(i int, st store.Store, model ownerModel) *host.Runner) *killableCluster {
+	t.Helper()
+	c := &killableCluster{open: sharedStores(t, kind)}
+	for i := range clusterSize {
+		st := &killableStore{StoreParts: testkit.PartsOf(c.open())}
+		model := ownerModel{instance: fmt.Sprintf("instance-%d", i), store: c.open(), dead: &st.dead, violations: &c.violations, calls: &c.calls}
+		c.stores = append(c.stores, st)
+		c.runners = append(c.runners, start(i, testkit.AsStore(st), model))
+	}
+	return c
+}
+
+// kill has every write and model call of the last instance fail from now on.
+func (c *killableCluster) kill() { c.stores[clusterSize-1].dead.Store(true) }
+
+// hadOneWriter checks that no instance called the model for a Session it did
+// not hold.
+func (c *killableCluster) hadOneWriter(t *testing.T) {
+	t.Helper()
+	if n := c.violations.Load(); n != 0 {
+		t.Fatalf("%d of %d model calls came from an instance that did not hold the Session", n, c.calls.Load())
+	}
+}
+
 // TestManyInstancesOneWriter checks the goal "One owner across instances":
 // several instances over one store take concurrent prompts for the same
 // Sessions, sent to random instances, and one instance is killed partway. Every
@@ -168,23 +205,16 @@ func TestManyInstancesOneWriter(t *testing.T) {
 	for _, kind := range []string{"memory", "file"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
-			open := sharedStores(t, kind)
-			var violations, calls atomic.Int64
-			const instances = 3
-			runners := make([]*host.Runner, instances)
-			stores := make([]*killableStore, instances)
-			for i := range instances {
-				stores[i] = &killableStore{StoreParts: testkit.PartsOf(open())}
-				model := ownerModel{instance: fmt.Sprintf("instance-%d", i), store: open(), dead: &stores[i].dead, violations: &violations, calls: &calls}
+			cluster := newKillableCluster(t, kind, func(i int, st store.Store, model ownerModel) *host.Runner {
 				// Only the instance that is killed has a row that must expire;
 				// the others must not lapse on a late renewal.
 				liveness := steadyLiveness
-				if i == instances-1 {
+				if i == clusterSize-1 {
 					liveness = fastLiveness
 				}
-				runners[i] = instanceRunner(t, testkit.AsStore(stores[i]), model.instance, model, liveness)
-			}
-			ids := createSessions(t, ctx, runners[0], 2)
+				return instanceRunner(t, st, model.instance, model, liveness)
+			})
+			ids := createSessions(t, ctx, cluster.runners[0], 2)
 
 			type outcome struct {
 				prompt, session string
@@ -198,14 +228,14 @@ func TestManyInstancesOneWriter(t *testing.T) {
 					for k := range 5 {
 						id := ids[random.IntN(len(ids))]
 						prompt := fmt.Sprintf("%s/p-%d-%d", id, worker, k)
-						runner := runners[random.IntN(instances)]
+						runner := cluster.runners[random.IntN(clusterSize)]
 						_, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: prompt})
 						outcomes <- outcome{prompt: prompt, session: id, err: err}
 					}
 				})
 			}
 			time.Sleep(20 * time.Millisecond)
-			stores[instances-1].dead.Store(true)
+			cluster.kill()
 			wg.Wait()
 			close(outcomes)
 
@@ -228,10 +258,8 @@ func TestManyInstancesOneWriter(t *testing.T) {
 			if len(completed) == 0 {
 				t.Fatal("no Run completed")
 			}
-			if n := violations.Load(); n != 0 {
-				t.Fatalf("%d of %d model calls came from an instance that did not hold the Session", n, calls.Load())
-			}
-			seen := landedPrompts(t, ctx, open, ids, completed)
+			cluster.hadOneWriter(t)
+			seen := landedPrompts(t, ctx, cluster.open, ids, completed)
 			for prompt, n := range seen {
 				if n > 1 {
 					t.Fatalf("prompt %q landed %d times", prompt, n)
@@ -242,7 +270,7 @@ func TestManyInstancesOneWriter(t *testing.T) {
 					t.Fatalf("completed prompt %q landed %d times", prompt, seen[prompt])
 				}
 			}
-			t.Logf("%d of 30 Runs completed, %d model calls, one instance killed", len(completed), calls.Load())
+			t.Logf("%d of 30 Runs completed, %d model calls, one instance killed", len(completed), cluster.calls.Load())
 		})
 	}
 }

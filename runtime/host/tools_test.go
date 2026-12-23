@@ -268,7 +268,7 @@ func TestSetToolActiveOnAnUnknownToolWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := testkit.MemStore()
-	runner := recreatedRunner(t, "a", store, -1)
+	runner := streamingRunner(t, "a", store, -1)
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)

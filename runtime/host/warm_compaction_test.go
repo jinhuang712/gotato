@@ -159,56 +159,62 @@ func TestIdleCompactionCanBeTurnedOff(t *testing.T) {
 	}
 }
 
+// idleCompaction is a warm Session of three Runs whose idle compaction is under
+// way: it has asked for a Recap, which comes only once it is canceled.
+type idleCompaction struct {
+	runner *host.Runner
+	clock  *fakeClock
+	store  *tallyStore
+	id     string
+	ended  chan struct{}
+}
+
+func startIdleCompaction(t *testing.T, bounds host.Bounds) idleCompaction {
+	t.Helper()
+	c := idleCompaction{clock: newFakeClock(), store: &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}, ended: make(chan struct{})}
+	model := &askModel{started: make(chan struct{}), reply: recapModel()}
+	c.runner = runnerOf(t, host.WithClock(host.Config{
+		Store: testkit.AsStore(c.store), Instance: "a", Bounds: bounds,
+		Profiles: registry(t, profile.AgentProfile{
+			Name: "echo", Model: model,
+			Compact: compaction.Compactor{Recap: compaction.ModelRecap{}},
+		}), DefaultAgent: "echo", Warm: host.WarmPolicy{IdleMinTokens: -1},
+	}, c.clock))
+	for _, prompt := range []string{"one", "two", "three"} {
+		c.id = runOn(t, c.runner, c.id, prompt).SessionID
+	}
+	go func() {
+		c.clock.Advance(55 * time.Minute)
+		close(c.ended)
+	}()
+	waitChan(t, "the idle compaction to ask for a Recap", model.started)
+	return c
+}
+
+// isCanceled waits for the compaction to end, and checks that it left one
+// canceled compaction in the Record and no Segment.
+func (c idleCompaction) isCanceled(t *testing.T) {
+	t.Helper()
+	waitChan(t, "the idle compaction to end", c.ended)
+	kinds := storedKinds(t, testkit.AsStore(c.store), c.id)
+	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
+		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)
+	}
+}
+
 // A message that arrives while the idle Session compacts cancels the
 // compaction and is served first, though the policy rejects a Run on a busy
 // Session. The compaction leaves nothing half-written.
 func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	clock := newFakeClock()
-	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
-	model := &askModel{started: make(chan struct{}), reply: recapModel()}
-	runner, err := host.New(host.WithClock(host.Config{
-		Store: testkit.AsStore(store), Instance: "a",
-		Profiles: registry(t, profile.AgentProfile{
-			Name: "echo", Model: model,
-			Compact: compaction.Compactor{Recap: compaction.ModelRecap{}},
-		}), DefaultAgent: "echo", Warm: host.WarmPolicy{IdleMinTokens: -1},
-	}, clock))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(ctx) })
-	first := runOn(t, runner, "", "one")
-	runOn(t, runner, first.SessionID, "two")
-	runOn(t, runner, first.SessionID, "three")
-
-	compacting := make(chan struct{})
-	go func() {
-		clock.Advance(55 * time.Minute)
-		close(compacting)
-	}()
-	select {
-	case <-model.started:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the idle compaction never asked for a Recap")
-	}
+	compacting := startIdleCompaction(t, host.Bounds{})
 	// The queue policy is to reject a Run on a busy Session; this one is served.
-	result := runOn(t, runner, first.SessionID, "four")
-	select {
-	case <-compacting:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the idle compaction did not end")
-	}
-	if result.Messages != 8 {
+	if result := runOn(t, compacting.runner, compacting.id, "four"); result.Messages != 8 {
 		t.Fatalf("the Run ended with %d messages, want 8", result.Messages)
 	}
-	kinds := storedKinds(t, testkit.AsStore(store), first.SessionID)
-	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
-		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)
-	}
+	compacting.isCanceled(t)
 	// The Run started the TTL again, and the compaction does not run twice.
-	if runner.WarmSessions() != 1 {
+	if compacting.runner.WarmSessions() != 1 {
 		t.Fatal("the Run did not leave a warm copy")
 	}
 }

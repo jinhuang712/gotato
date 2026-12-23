@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
@@ -187,6 +188,42 @@ func TestAPauseOfARunThatIsEndingHoldsTheNext(t *testing.T) {
 	}
 }
 
+// queueing lets a Run wait for its Session.
+func queueing(cfg *host.Config) { cfg.Bounds.Queue = host.QueuePolicyWait }
+
+// runBetween is a failing Session with a Run that was steered, so another
+// follows it, and a Run of another request that goes between the two: it waits
+// for the Session, and then stays in its model call until other lets it go.
+type runBetween struct {
+	steered, waiting chan host.RunResponse
+	// paused is the steered Run, when it was paused.
+	paused models.RunID
+	other  *holdAtTheEnd
+}
+
+// withAnotherWaiting starts both Runs, the first paused under keys.
+func (f *failing) withAnotherWaiting(t *testing.T, keys ...string) runBetween {
+	t.Helper()
+	between := runBetween{other: newHold()}
+	f.onCall = func(call int) error {
+		if call == 2 {
+			between.other.hook()
+		}
+		return nil
+	}
+	sub, err := f.SubscribeInstance(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	events := testkit.RecordSubscription(sub)
+	between.steered, between.paused = f.pauseAndSteer(t, keys...)
+	between.waiting = f.start("other")
+	if !events.Wait(testkit.HangLimit, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
+		t.Fatal("the other Run does not wait for the Session")
+	}
+	return between
+}
+
 // Another Run that waits for the Session goes before the Run that follows a
 // paused one. The keys of that following Run are released all the while it
 // waits: a resume is not lost to the Run going in between, and nothing is left
@@ -197,33 +234,18 @@ func TestAResumeReachesARunThatWaitsBehindAnother(t *testing.T) {
 	for _, when := range []string{"before the other Run", "during the other Run"} {
 		t.Run(when, func(t *testing.T) {
 			t.Parallel()
-			f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) { cfg.Bounds.Queue = host.QueuePolicyWait })
-			hold, other := newHold(), newHold()
+			f := newFailing(t, errProviderDown, 0, queueing)
+			hold := newHold()
 			f.SetBeforeRelease(hold.hook)
-			f.onCall = func(call int) error {
-				if call == 2 {
-					other.hook()
-				}
-				return nil
-			}
-			sub, err := f.SubscribeInstance(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			events := testkit.RecordSubscription(sub)
-			done, first := f.pauseAndSteer(t, "user")
-			waiting := f.start("other")
-			if !events.Wait(testkit.HangLimit, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
-				t.Fatal("the other Run does not wait for the Session")
-			}
+			between := f.withAnotherWaiting(t, "user")
 			resume := func() {
 				t.Helper()
 				ctx, cancel := context.WithTimeout(ctx, time.Second)
 				defer cancel()
-				if state, err := f.ResumeSession(ctx, f.id, first, "user"); err != nil || state.RunID != "" {
+				if state, err := f.ResumeSession(ctx, f.id, between.paused, "user"); err != nil || state.RunID != "" {
 					t.Errorf("ResumeSession of the Run that is over = %+v, %v; want its key released and no Run", state, err)
 				}
-				if _, err := f.ResumeSession(ctx, f.id, first, "user"); !errors.Is(err, host.ErrNoRun) {
+				if _, err := f.ResumeSession(ctx, f.id, between.paused, "user"); !errors.Is(err, host.ErrNoRun) {
 					t.Errorf("a second ResumeSession = %v, want ErrNoRun", err)
 				}
 			}
@@ -233,13 +255,13 @@ func TestAResumeReachesARunThatWaitsBehindAnother(t *testing.T) {
 				resume()
 			}
 			close(hold.proceed)
-			waitChan(t, "the other Run to call the model", other.reached)
+			waitChan(t, "the other Run to call the model", between.other.reached)
 			if when == "during the other Run" {
 				resume()
 			}
-			close(other.proceed)
-			settled(t, done)
-			if response := settled(t, waiting); response.Result.Status != core.RunStatusCompleted {
+			close(between.other.proceed)
+			settled(t, between.steered)
+			if response := settled(t, between.waiting); response.Result.Status != core.RunStatusCompleted {
 				t.Fatalf("the other Run = %+v, want completed", response.Result)
 			}
 			testkit.Eventually(t, "every Run to end", func() bool { return f.ActiveRuns() == 0 })
@@ -257,7 +279,7 @@ func TestAResumeIsNeverLost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	for i := range 40 {
-		f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) { cfg.Bounds.Queue = host.QueuePolicyWait })
+		f := newFailing(t, errProviderDown, 0, queueing)
 		done, first := f.pauseAndSteer(t, "user")
 		waiting := f.start("other")
 		f.release()
@@ -315,25 +337,10 @@ func TestAPauseBetweenTwoRunsHoldsTheOneThatGoesNext(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) { cfg.Bounds.Queue = host.QueuePolicyWait })
-			hold, other := newHold(), newHold()
-			f.onCall = func(call int) error {
-				if call == 2 {
-					other.hook()
-				}
-				return nil
-			}
+			f := newFailing(t, errProviderDown, 0, queueing)
+			hold := newHold()
 			set(f.Runner, hold.hook)
-			sub, err := f.SubscribeInstance(ctx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			events := testkit.RecordSubscription(sub)
-			done, _ := f.pauseAndSteer(t)
-			waiting := f.start("other")
-			if !events.Wait(testkit.HangLimit, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
-				t.Fatal("the other Run does not wait for the Session")
-			}
+			between := f.withAnotherWaiting(t)
 			f.release()
 			waitChan(t, "the Run to settle", hold.reached)
 			short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
@@ -353,12 +360,12 @@ func TestAPauseBetweenTwoRunsHoldsTheOneThatGoesNext(t *testing.T) {
 			time.Sleep(20 * time.Millisecond)
 			close(hold.proceed)
 			state := <-paused
-			close(other.proceed)
+			close(between.other.proceed)
 			if _, err := f.ResumeSession(ctx, f.id, state.RunID, "user"); err != nil {
 				t.Fatal(err)
 			}
-			settled(t, done)
-			if response := settled(t, waiting); response.Result.RunID != state.RunID || response.Result.Status != core.RunStatusCompleted {
+			settled(t, between.steered)
+			if response := settled(t, between.waiting); response.Result.RunID != state.RunID || response.Result.Status != core.RunStatusCompleted {
 				t.Errorf("the pause held %q, want the Run that went next, %+v", state.RunID, response.Result)
 			}
 			testkit.Eventually(t, "every Run to end", func() bool { return f.ActiveRuns() == 0 })
@@ -375,23 +382,8 @@ func TestAPauseCallAnswersForTheRunGoingAfterItsRead(t *testing.T) {
 	f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) {
 		cfg.Bounds.Queue, cfg.Store = host.QueuePolicyWait, testkit.AsStore(onRead{testkit.PartsOf(cfg.Store)})
 	})
-	read, other := newHold(), newHold()
-	f.onCall = func(call int) error {
-		if call == 2 {
-			other.hook()
-		}
-		return nil
-	}
-	sub, err := f.SubscribeInstance(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	events := testkit.RecordSubscription(sub)
-	done, first := f.pauseAndSteer(t, "user")
-	waiting := f.start("other")
-	if !events.Wait(testkit.HangLimit, func(event core.Event) bool { _, ok := event.(host.RunWaiting); return ok }) {
-		t.Fatal("the other Run does not wait for the Session")
-	}
+	read := newHold()
+	between := f.withAnotherWaiting(t, "user")
 	answered := make(chan core.PauseState, 1)
 	go func() {
 		state, err := f.PauseState(context.WithValue(ctx, onReadKey{}, read.hook), f.id)
@@ -402,8 +394,8 @@ func TestAPauseCallAnswersForTheRunGoingAfterItsRead(t *testing.T) {
 	}()
 	waitChan(t, "the call to read the store", read.reached)
 	f.release()
-	settled(t, done)
-	waitChan(t, "the other Run to call the model", other.reached)
+	settled(t, between.steered)
+	waitChan(t, "the other Run to call the model", between.other.reached)
 	close(read.proceed)
 	var state core.PauseState
 	select {
@@ -411,11 +403,11 @@ func TestAPauseCallAnswersForTheRunGoingAfterItsRead(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Error("PauseState waits for a Run that waits itself")
 	}
-	if _, err := f.ResumeSession(ctx, f.id, first, "user"); err != nil {
+	if _, err := f.ResumeSession(ctx, f.id, between.paused, "user"); err != nil {
 		t.Error(err)
 	}
-	close(other.proceed)
-	if response := settled(t, waiting); response.Result.RunID != state.RunID || len(state.Keys) != 0 {
+	close(between.other.proceed)
+	if response := settled(t, between.waiting); response.Result.RunID != state.RunID || len(state.Keys) != 0 {
 		t.Errorf("PauseState = %+v, want the Run going, %q, not paused", state, response.Result.RunID)
 	}
 	testkit.Eventually(t, "every Run to end", func() bool { return f.ActiveRuns() == 0 })

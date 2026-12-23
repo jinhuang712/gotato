@@ -268,27 +268,8 @@ func TestCapacityAndDrain(t *testing.T) {
 
 func TestDrainCancelsQueuedRun(t *testing.T) {
 	t.Parallel()
-	block := make(chan struct{})
-	model := testkit.NewFakeModel(testkit.Text("slow"))
-	model.Block = block
-	runner, _ := host.New(host.Config{
-		Store:    testkit.MemStore(),
-		Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow",
-		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Admitter: host.Limits{MaxActiveRuns: 4},
-	})
+	runner, _, queued := runBehindAHeldOne(t)
 	ctx := context.Background()
-	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "slow"})
-
-	go func() { _, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "first"}) }()
-	testkit.Eventually(t, "a model call", func() bool { return model.Calls() == 1 })
-
-	queued := make(chan host.RunResponse, 1)
-	go func() {
-		result, _ := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "second"})
-		queued <- result
-	}()
-	testkit.Eventually(t, "two active Runs", func() bool { return runner.ActiveRuns() == 2 })
-
 	drainCtx, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
 	defer cancel()
 	start := time.Now()
@@ -306,7 +287,6 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("drain left the queued run running")
 	}
-	close(block)
 }
 
 // Drain "finishes every Run in flight, saved and released", but

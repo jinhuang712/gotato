@@ -13,7 +13,6 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -43,16 +42,7 @@ func (m *holdingOwner) Config() models.ModelConfig { return models.ModelConfig{}
 
 func addressedRunner(t *testing.T, st store.Store, instance string, model models.Model) *host.Runner {
 	t.Helper()
-	runner, err := host.New(host.Config{
-		Store: st, Instance: instance, Address: "http://" + instance + ".example:8080", Heartbeat: steadyLiveness,
-		Bounds:   host.Bounds{Queue: host.QueuePolicyWait},
-		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
+	return messageRunner(t, st, instance, "http://"+instance+".example:8080", model)
 }
 
 // messageEvents returns, per source, the message IDs in the order they were
@@ -206,17 +196,10 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 	for _, kind := range []string{"memory", "file"} {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
-			open := sharedStores(t, kind)
-			var violations, calls atomic.Int64
-			const instances = 3
-			runners := make([]*host.Runner, instances)
-			stores := make([]*killableStore, instances)
-			for i := range instances {
-				stores[i] = &killableStore{StoreParts: testkit.PartsOf(open())}
-				model := ownerModel{instance: fmt.Sprintf("instance-%d", i), store: open(), dead: &stores[i].dead, violations: &violations, calls: &calls}
-				runners[i] = addressedRunner(t, testkit.AsStore(stores[i]), model.instance, model)
-			}
-			ids := createSessions(t, ctx, runners[0], 2)
+			cluster := newKillableCluster(t, kind, func(_ int, st store.Store, model ownerModel) *host.Runner {
+				return addressedRunner(t, st, model.instance, model)
+			})
+			ids := createSessions(t, ctx, cluster.runners[0], 2)
 
 			type outcome struct {
 				text, session string
@@ -234,12 +217,12 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 					for k := range 8 {
 						id := ids[random.IntN(len(ids))]
 						text := fmt.Sprintf("%s/p-%d-%d", id, worker, k)
-						index := random.IntN(instances)
-						result, err := runners[index].Send(ctx, host.MessageRequest{SessionID: id, Kind: kinds[random.IntN(len(kinds))], Text: text})
+						index := random.IntN(clusterSize)
+						result, err := cluster.runners[index].Send(ctx, host.MessageRequest{SessionID: id, Kind: kinds[random.IntN(len(kinds))], Text: text})
 						outcomes <- outcome{text: text, session: id, runner: index, result: result, err: err}
 						// One instance is killed once a fifth of the work is done.
 						if done.Add(1) == 10 {
-							stores[instances-1].dead.Store(true)
+							cluster.kill()
 						}
 					}
 				})
@@ -251,7 +234,7 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 			// returned does not mean the work is done. The killed instance
 			// stopped writing, and its Runs end by being cut off.
 			testkit.Eventually(t, "every follow-on Run to end", func() bool {
-				for _, runner := range runners[:instances-1] {
+				for _, runner := range cluster.runners[:clusterSize-1] {
 					if runner.ActiveRuns() != 0 {
 						return false
 					}
@@ -263,13 +246,11 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 			for o := range outcomes {
 				all = append(all, o)
 			}
-			if n := violations.Load(); n != 0 {
-				t.Fatalf("%d of %d model calls came from an instance that did not hold the Session", n, calls.Load())
-			}
-			seen, ended, replies := messageLedger(t, ctx, open, ids)
+			cluster.hadOneWriter(t)
+			seen, ended, replies := messageLedger(t, ctx, cluster.open, ids)
 			var queuedCount, ranCount, refusedCount int
 			for _, o := range all {
-				killed := o.runner == instances-1
+				killed := o.runner == clusterSize-1
 				switch {
 				case o.err != nil:
 					refusedCount++
@@ -293,7 +274,7 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 					t.Fatalf("message %q landed %d times", text, n)
 				}
 			}
-			t.Logf("%d queued, %d started a Run, %d refused or failed; %d model calls", queuedCount, ranCount, refusedCount, calls.Load())
+			t.Logf("%d queued, %d started a Run, %d refused or failed; %d model calls", queuedCount, ranCount, refusedCount, cluster.calls.Load())
 		})
 	}
 }

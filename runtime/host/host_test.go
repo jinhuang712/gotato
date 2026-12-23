@@ -62,11 +62,7 @@ func TestAbortSessionAuthorizesWhileTheRunIsLoading(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store := &refusingStore{StoreParts: testkit.PartsOf(testkit.MemStore()), entered: make(chan struct{}), proceed: make(chan struct{})}
-	r, err := host.New(host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = r.Close(ctx) })
+	r := runnerOf(t, host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
 	rec, err := r.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -123,11 +119,7 @@ func startResolving(t *testing.T) resolvingRun {
 	t.Helper()
 	set := resolvingSet{entered: make(chan context.Context, 1), release: make(chan struct{})}
 	agent := profile.AgentProfile{Name: "slow", Model: testkit.EchoModel{}, ToolSets: []profile.ToolSet{{Set: set}}}
-	r, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = r.Close(context.Background()) })
+	r := runnerOf(t, host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
 	rec, err := r.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "slow"})
 	if err != nil {
 		t.Fatal(err)
@@ -146,11 +138,7 @@ func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
 	defer cancel()
 	set := resolvingSet{entered: make(chan context.Context, 1), release: make(chan struct{})}
 	agent := profile.AgentProfile{Name: "slow", Model: testkit.EchoModel{}, ToolSets: []profile.ToolSet{{Set: set}}}
-	r, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = r.Close(context.Background()) })
+	r := runnerOf(t, host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
 	rec, err := r.CreateSession(ctx, host.CreateSessionRequest{Agent: agent.Name})
 	if err != nil {
 		t.Fatal(err)

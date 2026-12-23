@@ -38,12 +38,7 @@ func taskRunner(t *testing.T, st store.Store, instance string, profiles *profile
 	for _, m := range mutate {
 		m(&cfg)
 	}
-	runner, err := host.New(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = runner.Close(context.Background()) })
-	return runner
+	return runnerOf(t, cfg)
 }
 
 func taskRegistry(t *testing.T, model models.Model, tools ...models.Tool) *profile.Registry {
