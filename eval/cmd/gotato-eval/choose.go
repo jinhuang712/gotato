@@ -63,22 +63,25 @@ var triggers = []trigger{
 		suites: []string{"delegation"},
 	},
 	// How the rules and skills of a folder are found and loaded, how a rule
-	// for some paths reaches the model and what the letter of it says, and the
+	// for some paths reaches the model and what the letters say of both, and the
 	// tool that suggests a rule.
 	{
 		paths: []string{
 			"harness/registry/", "harness/rules/", "harness/internal/frontmatter/", "harness/path_rules.go",
-			"harness/postoffice/rules.go", "harness/remember.go", "harness/contract/rule", "harness/contract/letter.go",
+			"harness/postoffice/rules.go", "harness/postoffice/notices.go", "harness/remember.go",
+			"harness/contract/rule", "harness/contract/letter.go",
 		},
 		suites: []string{"configuration"},
 	},
-	// The Context, compaction and caching, and the results that settle the
-	// calls of a Run that stopped.
+	// The Context, compaction and caching, with what the harness adds to a
+	// Segment and tells the model after it, and the results that settle the calls
+	// of a Run that stopped.
 	{
 		paths: []string{
 			"core/context", "core/segment", "core/spill",
 			"runtime/compaction/", "runtime/record/segment", "runtime/record/settle",
 			"runtime/host/compact", "models/wire/cachekey",
+			"harness/compacted.go", "harness/postoffice/notices.go",
 		},
 		suites: []string{"context"},
 	},

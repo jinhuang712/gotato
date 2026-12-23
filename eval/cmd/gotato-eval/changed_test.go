@@ -46,7 +46,8 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "a protocol tool", files: []string{"harness/protocol/updatesession.go"}, suites: []string{"smoke"}},
 		{name: "the rule files", files: []string{"harness/rules/order.go"}, suites: []string{"configuration"}},
 		{name: "a rule for some paths", files: []string{"harness/path_rules.go", "harness/postoffice/rules.go"}, suites: []string{"configuration"}},
-		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/words.go", "runtime/record/settle.go"}, suites: []string{"context"}},
+		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/words.go", "runtime/record/settle.go", "harness/compacted.go"}, suites: []string{"context"}},
+		{name: "the letters of the harness", files: []string{"harness/postoffice/notices.go"}, suites: []string{"configuration", "context"}},
 		{name: "a task", files: []string{"eval/tasks/sort-downloads/check.py", "eval/tasks/sort-downloads/files/a.txt"}, tasks: []string{"sort-downloads"}},
 	}
 	for _, c := range cases {
