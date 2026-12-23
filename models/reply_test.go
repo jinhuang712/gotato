@@ -44,6 +44,79 @@ func TestReplyBuilderRefusesABadToolCall(t *testing.T) {
 	}
 }
 
+// A refused event leaves the reply as it was: it takes no room under the bound
+// and names no model.
+func TestARefusedEventLeavesTheReplyAsItWas(t *testing.T) {
+	reply := models.NewReplyBuilder(models.Message{Model: "asked"}, 10)
+	call := models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "1", ToolID: "t", Arguments: []byte("{}")}}
+	if err := reply.Add(call); err != nil {
+		t.Fatal(err)
+	}
+	again := call
+	again.Model = "other"
+	if err := reply.Add(again); err == nil {
+		t.Fatal("the same call was taken twice")
+	}
+	if err := reply.Add(models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "123456"}); err != nil {
+		t.Fatalf("10 bytes of 10: %v", err)
+	}
+	if got := reply.Message().Model; got != "asked" {
+		t.Fatalf("Model = %q, want the one before the refused event", got)
+	}
+}
+
+// A Message taken while the reply goes on stays as it was taken.
+func TestAMessageTakenEarlyDoesNotChange(t *testing.T) {
+	reply := models.NewReplyBuilder(models.Message{}, 0)
+	add := func(event models.ModelEvent) {
+		t.Helper()
+		if err := reply.Add(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add(models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "one"})
+	early := reply.Message()
+	add(models.ModelEvent{Kind: models.ModelEventKindTextDelta, Phase: models.TextPhaseAnswer})
+	add(models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: " two", Phase: models.TextPhaseAnswer})
+	if len(early.Parts) != 1 || early.Parts[0].Text != "one" || early.Parts[0].Phase != "" {
+		t.Fatalf("the early Message became %+v", early.Parts)
+	}
+	if late := reply.Message().Parts; len(late) != 1 || late[0].Text != "one two" || late[0].Phase != models.TextPhaseAnswer {
+		t.Fatalf("Parts = %+v, want one of the whole text", late)
+	}
+}
+
+// A block is one Part however it streamed: a signature that comes after the
+// text began goes to the reasoning before it, and does not split the text.
+func TestABlockIsOnePart(t *testing.T) {
+	reply := models.NewReplyBuilder(models.Message{}, 0)
+	delta := func(kind models.ModelEventKind, text string) models.ModelEvent {
+		return models.ModelEvent{Kind: kind, Text: text}
+	}
+	signed := func(artifact string) models.ModelEvent {
+		return models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: []byte(artifact)}
+	}
+	for _, event := range []models.ModelEvent{
+		delta(models.ModelEventKindReasoningDelta, "th"), delta(models.ModelEventKindReasoningDelta, "ink"),
+		delta(models.ModelEventKindTextDelta, "an"), signed("s1"), delta(models.ModelEventKindTextDelta, "swer"),
+		signed("s2"), delta(models.ModelEventKindReasoningDelta, "more"),
+	} {
+		if err := reply.Add(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got []string
+	for _, part := range reply.Message().Parts {
+		got = append(got, string(part.Kind)+":"+part.Text+":"+string(part.Signature))
+	}
+	if want := []string{"reasoning:think:s1", "text:answer:", "reasoning::s2", "reasoning:more:"}; !slices.Equal(got, want) {
+		t.Fatalf("Parts = %q, want %q", got, want)
+	}
+	if cut := reply.CutOff().Parts; len(cut) != 1 || cut[0].Text != "answer" {
+		t.Fatalf("CutOff = %+v, want the text alone", cut)
+	}
+}
+
 // A reply that called Tools stopped for them, whatever word its provider ended
 // it with, unless the output limit cut it off.
 func TestAReplyWithCallsStoppedForThem(t *testing.T) {

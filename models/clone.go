@@ -15,15 +15,16 @@ func cloneParts(content []ContentPart) []ContentPart {
 	return out
 }
 
+func cloneToolCall(call ToolCall) ToolCall {
+	call.Arguments = slices.Clone(call.Arguments)
+	call.Signature = slices.Clone(call.Signature)
+	return call
+}
+
 func cloneToolCalls(calls []ToolCall) []ToolCall {
-	if calls == nil {
-		return nil
-	}
-	out := make([]ToolCall, len(calls))
-	for i, call := range calls {
-		out[i] = call
-		out[i].Arguments = append([]byte(nil), call.Arguments...)
-		out[i].Signature = slices.Clone(call.Signature)
+	out := slices.Clone(calls)
+	for i, call := range out {
+		out[i] = cloneToolCall(call)
 	}
 	return out
 }
