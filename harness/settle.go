@@ -20,7 +20,7 @@ const recoverRetry = time.Second
 
 // settler lets one caller settle a Session at a time, and runs the background
 // work that Close waits for.
-// [CONCURRENCY] Harness.settle holds the lock of one Session across the store I/O, and takes Harness.storing and then sessionBook.mu under it. So the order is sessionLife, sessions, storing, sessionBook.mu, and nobody takes one with a later one held.
+// [CONCURRENCY] Harness.settle holds sessions of one Session across the store I/O. The order is sessionLife, sessions, Harness.storing, sessionBook.mu, and nobody takes one with a later one held.
 type settler struct {
 	sessions keyedLocker
 	// background counts the settle retries, the look at the other Daemons and
@@ -41,9 +41,10 @@ func (h *Harness) recovering(next http.Handler) http.Handler {
 
 // settle settles the Session once in the life of this Harness, and again after
 // another Daemon ran it: a Run that a stopped Daemon left running is ended as
-// interrupted. A tool call it left without a result gets none: the runtime
-// answers it at each load, and the model decides what to do. A Session whose
-// last holder still counts as alive is settled once that holder lapses.
+// interrupted. The runtime answers a tool call that Run left without a result:
+// the next writer of the Session stores the answer, and the model decides what to
+// do. A Session whose last holder still counts as alive is settled once that
+// holder lapses.
 func (h *Harness) settle(ctx context.Context, id string) {
 	if h.isSettled(id) || h.isAdmitted(id) {
 		return
@@ -142,9 +143,8 @@ func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 		reported = title
 		return nil
 	}
-	if err := h.takeOver(context.WithoutCancel(ctx), id, check, func(rec *record.Record) {
-		rec.Set(contract.SessionTitle, reported)
-	}); err != nil {
+	report := func(rec *record.Record) { rec.Set(contract.SessionTitle, reported) }
+	if err := h.takeOver(context.WithoutCancel(ctx), id, check, report); err != nil {
 		return
 	}
 	h.sessions.store(id, map[string]string{contract.SessionTitle: reported})

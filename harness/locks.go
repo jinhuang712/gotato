@@ -33,7 +33,7 @@ func (l *keyedLocker) lock(key string) func() {
 		entry.mu.Unlock()
 		l.mu.Lock()
 		entry.refs--
-		if entry.refs == 0 && l.locks[key] == entry {
+		if entry.refs == 0 {
 			delete(l.locks, key)
 		}
 		l.mu.Unlock()

@@ -27,11 +27,11 @@ func Resolve(asked string) (string, error) {
 	if !info.IsDir() {
 		return "", fmt.Errorf("%s is not a directory", path)
 	}
-	real, err := filepath.EvalSymlinks(path)
+	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", err
 	}
-	return asMade(real), nil
+	return asMade(resolved), nil
 }
 
 // Real is the real path of the absolute path, as far as it is there: what is
@@ -59,10 +59,10 @@ func Real(path string) string {
 // asMade is a real path in the letters its folders were made with, since some
 // file systems, such as those of macOS, take letters of another case for the
 // same. A folder whose parent cannot be read keeps the letters it is given in.
-func asMade(real string) string {
-	parent, name := filepath.Dir(real), filepath.Base(real)
-	if parent == real {
-		return real
+func asMade(path string) string {
+	parent, name := filepath.Dir(path), filepath.Base(path)
+	if parent == path {
+		return path
 	}
 	return filepath.Join(asMade(parent), nameIn(parent, name))
 }

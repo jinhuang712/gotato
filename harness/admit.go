@@ -26,7 +26,7 @@ func newAdmitGate(inner host.Admitter) *admitGate {
 }
 
 func (g *admitGate) validate() error {
-	if g == nil || g.inner == nil {
+	if g.inner == nil {
 		return nil
 	}
 	if v, ok := g.inner.(interface{ Validate() error }); ok {
@@ -36,7 +36,7 @@ func (g *admitGate) validate() error {
 }
 
 func (g *admitGate) admit(ctx context.Context, runner *host.Runner, sessionID, agent string) (func(), error) {
-	if g == nil || g.inner == nil {
+	if g.inner == nil {
 		return func() {}, nil
 	}
 	g.mu.Lock()
@@ -71,6 +71,7 @@ func (g *admitGate) admit(ctx context.Context, runner *host.Runner, sessionID, a
 
 func callAdmitter(ctx context.Context, admitter host.Admitter, admission host.Admission, load host.Load) (release func(), err error) {
 	defer func() {
+		// [LIVENESS] the caller holds the lock of the gate, which a panic would leave locked.
 		if p := recover(); p != nil {
 			release, err = nil, fmt.Errorf("harness: the admitter panicked: %v", p)
 		}
@@ -78,6 +79,8 @@ func callAdmitter(ctx context.Context, admitter host.Admitter, admission host.Ad
 	return admitter.Admit(ctx, admission, load)
 }
 
+// wrapAdmitRefusal is the refusal err of an Admitter as a Client sees it.
+// [FAILURE-CLASS] an Admitter is asked before anything is written, so its refusal says NotRun.
 func wrapAdmitRefusal(err error) error {
 	if rt, ok := errors.AsType[*models.RuntimeError](err); ok {
 		if rt.NotRun {

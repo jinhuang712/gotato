@@ -73,7 +73,9 @@ func (h *Harness) checkDetach(ctx context.Context, parentID, childID string) err
 	}
 	if readsParent(events) {
 		// [DATA-LOSS] with the parent deleted, read_segment and read_result would answer that this history was removed.
-		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("harness: session %s was forked with compacted history or large results that only session %s holds, so it cannot be detached; keep it as a helper, or spawn a new session with context fork and mode detach, which copies them", childID, parentID))
+		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("harness: session %s was forked with compacted history "+
+			"or large results that only session %s holds, so it cannot be detached; keep it as a helper, or spawn a new session "+
+			"with context fork and mode detach, which copies them", childID, parentID))
 	}
 	return nil
 }

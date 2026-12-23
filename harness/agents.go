@@ -158,9 +158,8 @@ func (h *Harness) ensureProfile(model, effort string) (string, error) {
 	}
 	// [CONCURRENCY] Config.ModelTools is the caller's code and may call the Harness, so no lock is held here. Two callers may both ask it; register keeps one.
 	tools := h.toolsFor(facts)
-	if err := h.registered.register(name, next, func(reg registeredProfile) error {
-		return h.registerProfile(name, model, reg, tools)
-	}); err != nil {
+	install := func(reg registeredProfile) error { return h.registerProfile(name, model, reg, tools) }
+	if err := h.registered.register(name, next, install); err != nil {
 		return "", err
 	}
 	return name, nil

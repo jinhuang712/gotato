@@ -59,8 +59,11 @@ func TestLocalDeletesCanceledDeleteWaitsForNoEvent(t *testing.T) {
 	if !deletes.takeEvent("s") {
 		t.Error("the refused DELETE took the event of the other")
 	}
-	// Ending one more than began counts nothing below zero.
-	deletes.finish("s")
+	// A deletion past the route may bring its event while a DELETE is refused.
+	deletes.begin("s")
+	if !deletes.takeEvent("s") {
+		t.Error("did not take the event that came during the DELETE")
+	}
 	deletes.cancel("s")
 	wantLocalDelete(t, &deletes, "s", localDelete{})
 }

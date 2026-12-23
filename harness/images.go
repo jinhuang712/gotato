@@ -19,7 +19,6 @@ type imagesAsLines struct{}
 // imageNotShown ends the line of an image.
 const imageNotShown = ", not shown: this model takes no images]"
 
-// imagesAsLines is a MessageConverter, which the compiler checks here.
 var _ core.MessageConverter = imagesAsLines{}
 
 // extensionsFor returns the Extensions of an Agent on a model of facts:
@@ -36,8 +35,8 @@ func extensionsFor(facts models.ModelFacts) []any {
 func (imagesAsLines) Convert(_ context.Context, messages []models.Message) ([]models.Message, error) {
 	out, copied := messages, false
 	for i, m := range messages {
-		legacyImage := m.ToolResult != nil && hasImage(m.ToolResult.Content)
-		if !hasImage(m.Parts) && !legacyImage {
+		inResult := m.ToolResult != nil && hasImage(m.ToolResult.Content)
+		if !hasImage(m.Parts) && !inResult {
 			continue
 		}
 		if !copied {
@@ -48,7 +47,7 @@ func (imagesAsLines) Convert(_ context.Context, messages []models.Message) ([]mo
 			path = m.ToolResult.Metadata[contract.MetaPath]
 		}
 		m.Parts = imageLines(m.Parts, path)
-		if legacyImage {
+		if inResult {
 			result := *m.ToolResult
 			result.Content = imageLines(result.Content, path)
 			m.ToolResult = &result
@@ -58,7 +57,6 @@ func (imagesAsLines) Convert(_ context.Context, messages []models.Message) ([]mo
 	return out, nil
 }
 
-// hasImage reports whether parts hold an image.
 func hasImage(parts []models.ContentPart) bool {
 	return slices.ContainsFunc(parts, func(p models.ContentPart) bool { return p.Kind == models.ContentKindImage })
 }

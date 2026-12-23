@@ -16,7 +16,7 @@ import (
 // holdPreparer pauses a Run that starts under a pause in force, before its
 // first model call: that of a helper spawned or woken meanwhile, and one that
 // follows a held Run with the messages it left.
-// [CONTRACT] it is no core.AdvisoryExtension: a Run that cannot be held fails its Turn before the Turn's request is sent. A compaction can call the model first, since the runtime puts its AutoCompactor ahead of the Extensions of a profile.
+// [CONTRACT] it is no core.AdvisoryExtension: a Run that cannot be held fails its Turn before the request is sent. A compaction can call the model first, as AutoCompactor goes first.
 type holdPreparer struct{ h *Harness }
 
 var _ core.TurnPreparer = holdPreparer{}

@@ -10,7 +10,7 @@ import (
 // sessionBook is what this Instance keeps of each Session in memory, an entry for
 // each, under one lock: its facts (session_facts.go), the Run in flight
 // (session_runs.go), and what goes with neither (session_marks.go).
-// [CONCURRENCY] mu is a leaf: no other lock is taken, no store is read or written, and no release of a pin, a scope or an admission is called, while it is held. It comes after sessionLife, the lock of one Session in settler, Harness.storing and pauses.mu (Harness.endAdmission, addHeld), in that order: nobody takes one of these with mu held.
+// [CONCURRENCY] mu is a leaf: no other lock is taken, no store read or written and no release called under it. The sessionLife, settler.sessions, Harness.storing and pauses.mu come before it.
 type sessionBook struct {
 	mu      sync.Mutex
 	entries map[string]*sessionEntry

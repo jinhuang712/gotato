@@ -53,13 +53,13 @@ func (h *Harness) listScenarios(w http.ResponseWriter, _ *http.Request) {
 		_, builtIn := builtInScenarios[name]
 		answer.Scenarios = append(answer.Scenarios, contract.NamedScenario{Name: name, BuiltIn: builtIn, Scenario: all[name]})
 	}
-	writeJSON(w, http.StatusOK, answer)
+	WriteJSON(w, http.StatusOK, answer)
 }
 
 // setScenario answers POST RouteScenarios.
 func (h *Harness) setScenario(w http.ResponseWriter, r *http.Request) {
 	var body contract.NamedScenario
-	if !decode(w, r, &body) {
+	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	// A Client sends back the description it listed, which is not the person's own.

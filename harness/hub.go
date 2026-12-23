@@ -25,7 +25,8 @@ func newNoticeClient() *noticeClient {
 	return &noticeClient{pending: map[string]struct{}{}, wake: make(chan struct{}, 1)}
 }
 
-func (c *noticeClient) send(kind string) {
+// note has the Client told that kind changed.
+func (c *noticeClient) note(kind string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.closed {
@@ -38,6 +39,8 @@ func (c *noticeClient) send(kind string) {
 	}
 }
 
+// drain takes what the Client was not told of yet, and reports false once it is
+// closed and nothing is left.
 func (c *noticeClient) drain() ([]string, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -129,7 +132,7 @@ func (b *hub) send(kind string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for client := range b.clients {
-		client.send(kind)
+		client.note(kind)
 	}
 }
 

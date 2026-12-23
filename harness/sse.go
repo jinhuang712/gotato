@@ -67,6 +67,8 @@ func passFrames(w http.ResponseWriter, stream io.Reader) {
 	}
 }
 
+// readBoundedLine reads one line of at most limit bytes.
+// [LIVENESS] a peer that sends a line without an end ends its stream, and does not fill the memory.
 func readBoundedLine(r *bufio.Reader, limit int) ([]byte, error) {
 	var line []byte
 	for {

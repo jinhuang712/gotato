@@ -15,17 +15,17 @@ import (
 func (h *Harness) providerModels(w http.ResponseWriter, r *http.Request) {
 	answer, ok := h.models.Provider(r.PathValue("id"))
 	if !ok {
-		writeError(w, errNoProvider)
+		WriteError(w, errNoProvider)
 		return
 	}
-	writeJSON(w, http.StatusOK, answer)
+	WriteJSON(w, http.StatusOK, answer)
 }
 
 // setKey answers POST RouteProviderKey. The key is written to the key file
 // and nowhere else: not to an answer, not to the log.
 func (h *Harness) setKey(w http.ResponseWriter, r *http.Request) {
 	var body contract.SetKey
-	if !decode(w, r, &body) {
+	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	h.changeKey(w, r, func(variable string) error { return h.models.SetKey(variable, body.Value) })
@@ -41,11 +41,11 @@ func (h *Harness) removeKey(w http.ResponseWriter, r *http.Request) {
 func (h *Harness) changeKey(w http.ResponseWriter, r *http.Request, change func(variable string) error) {
 	p, ok := h.models.Provider(r.PathValue("id"))
 	if !ok {
-		writeError(w, errNoProvider)
+		WriteError(w, errNoProvider)
 		return
 	}
 	if p.Provider.KeyVariable == "" {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the provider names no variable for its key"))
+		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the provider names no variable for its key"))
 		return
 	}
 	h.changed(w, change(p.Provider.KeyVariable))
@@ -54,7 +54,7 @@ func (h *Harness) changeKey(w http.ResponseWriter, r *http.Request, change func(
 // showModel answers POST RouteShowModel.
 func (h *Harness) showModel(w http.ResponseWriter, r *http.Request) {
 	var body contract.ShowModel
-	if !decode(w, r, &body) {
+	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	h.changed(w, h.models.ShowModel(body))
@@ -63,7 +63,7 @@ func (h *Harness) showModel(w http.ResponseWriter, r *http.Request) {
 // setDefault answers POST RouteDefaultModel.
 func (h *Harness) setDefault(w http.ResponseWriter, r *http.Request) {
 	var body contract.SetDefault
-	if !decode(w, r, &body) {
+	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	h.changed(w, h.models.SetDefault(body.Model))
@@ -72,23 +72,23 @@ func (h *Harness) setDefault(w http.ResponseWriter, r *http.Request) {
 // addProvider answers POST RouteProviders.
 func (h *Harness) addProvider(w http.ResponseWriter, r *http.Request) {
 	var body contract.NewProvider
-	if !decode(w, r, &body) {
+	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	info, err := h.models.AddProvider(body)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeCatalog)
-	writeJSON(w, http.StatusCreated, info)
+	WriteJSON(w, http.StatusCreated, info)
 }
 
 // changed answers a change of the provider configuration, and tells the
 // Clients the configuration changed when it did.
 func (h *Harness) changed(w http.ResponseWriter, err error) {
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeCatalog)

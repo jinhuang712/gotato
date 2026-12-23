@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -74,16 +73,6 @@ func (h *Harness) prepareAttachments(ctx context.Context, folder string, files [
 func sanitizeAttachmentNote(note string) string {
 	note = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "(", "[", ")", "]").Replace(note)
 	return strings.TrimSpace(note)
-}
-
-// sweepFiles asks the AttachmentStore to remove folders no Session uses.
-func (h *Harness) sweepFiles(ctx context.Context) {
-	err := h.attachments.Sweep(ctx, func() (map[string]bool, error) {
-		return h.filesInUse(ctx)
-	})
-	if err != nil {
-		log.Printf("harness: sweep attachments: %v", err)
-	}
 }
 
 // localAttachmentStore is the default AttachmentStore: a folder of this machine
@@ -156,18 +145,4 @@ func (s *localAttachmentStore) Sweep(_ context.Context, active func() (map[strin
 		names := sessiondir.Names(used)
 		return func(dir string) bool { return names[filepath.Base(dir)] }, nil
 	})
-}
-
-// sweepScratch removes orphan Scratchpads of deleted Sessions and stale
-// Scratchpads untouched for longer than scratchMaxAge.
-func (h *Harness) sweepScratch(ctx context.Context) {
-	if h.cfg.SweepScratch == nil {
-		return
-	}
-	err := h.cfg.SweepScratch(func() (map[string]bool, map[string]bool, error) {
-		return h.scratchSessions(ctx)
-	}, scratchMaxAge)
-	if err != nil {
-		log.Printf("harness: sweep scratchpads: %v", err)
-	}
 }

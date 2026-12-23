@@ -35,7 +35,7 @@ func (h *Harness) softCeilings(w http.ResponseWriter, r *http.Request) {
 	if suggest {
 		var err error
 		if histories, err = h.histories(r.Context()); err != nil {
-			writeError(w, err)
+			WriteError(w, err)
 			return
 		}
 		again = softceiling.Measure(histories)
@@ -53,7 +53,7 @@ func (h *Harness) softCeilings(w http.ResponseWriter, r *http.Request) {
 		}
 		answer.Models = append(answer.Models, size)
 	}
-	writeJSON(w, http.StatusOK, answer)
+	WriteJSON(w, http.StatusOK, answer)
 }
 
 // softCeilingOf is the soft ceiling in force for a model, and the model as a
@@ -122,7 +122,7 @@ func (h *Harness) workOf(ctx context.Context, info record.Info) (sessionWork, er
 // setSoftCeiling answers POST RouteSoftCeilings.
 func (h *Harness) setSoftCeiling(w http.ResponseWriter, r *http.Request) {
 	var body contract.SetSoftCeiling
-	if !decode(w, r, &body) {
+	if !DecodeJSON(w, r, &body) {
 		return
 	}
 	h.changed(w, h.models.SetSoftCeiling(body))

@@ -14,10 +14,10 @@ func (h *Harness) signIn(w http.ResponseWriter, r *http.Request) {
 	authorize, err := h.models.SignIn(h.ctx, id, func(err error) { h.signedIn(id, seq, err) })
 	if err != nil {
 		h.signIns.notOpened(id)
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, h.signIns.opened(id, seq, authorize))
+	WriteJSON(w, http.StatusOK, h.signIns.opened(id, seq, authorize))
 }
 
 // signedIn keeps the outcome of the sign-in seq of a provider, and tells
@@ -32,8 +32,8 @@ func (h *Harness) signedIn(id string, seq int, err error) {
 func (h *Harness) signInState(w http.ResponseWriter, r *http.Request) {
 	s, ok := h.signIns.state(r.PathValue("id"))
 	if !ok {
-		writeError(w, errNoSignInYet)
+		WriteError(w, errNoSignInYet)
 		return
 	}
-	writeJSON(w, http.StatusOK, s)
+	WriteJSON(w, http.StatusOK, s)
 }

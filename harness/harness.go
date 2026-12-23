@@ -164,10 +164,6 @@ type Config struct {
 // defaultInstance is the label of the Runner's Instance when Config gives none.
 const defaultInstance = "harness"
 
-// scratchMaxAge is how long an untouched Scratchpad stays on disk before
-// sweeping removes it.
-const scratchMaxAge = 30 * 24 * time.Hour
-
 // Harness is the service of a Daemon.
 type Harness struct {
 	cfg         Config

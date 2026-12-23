@@ -25,13 +25,13 @@ func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
 		return
 	case err != nil:
 		// [DATA-LOSS] who writes id is unknown, and what goes with it cannot be brought back.
-		writeError(w, unknown(r.Context(), "who writes the session", err))
+		WriteError(w, unknown(r.Context(), "who writes the session", err))
 		return
 	}
 	helpers, err := h.helpersOf(r.Context(), id)
 	if err != nil {
 		// [DATA-LOSS] a helper that is not listed would stay behind, with references to what is deleted with id.
-		writeError(w, unknown(r.Context(), "which helpers the session has", err))
+		WriteError(w, unknown(r.Context(), "which helpers the session has", err))
 		return
 	}
 	h.sched.cancelForParent(id)

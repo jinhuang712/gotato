@@ -59,16 +59,3 @@ func (h *Harness) extensions() []string {
 	}
 	return []string{h.cfg.ToolProvider.Name()}
 }
-
-// DecodeJSON reads the body of a request to a route of the MCP servers into into,
-// as strictly as the Daemon's own routes do: at most 1 MiB, with no unknown
-// field and nothing after the value. An empty body leaves into zero. It answers
-// the request itself and reports false when the body is wrong.
-func DecodeJSON(w http.ResponseWriter, r *http.Request, into any) bool { return decode(w, r, into) }
-
-// WriteJSON answers a request to a route of the MCP servers with value as JSON.
-func WriteJSON(w http.ResponseWriter, status int, value any) { writeJSON(w, status, value) }
-
-// WriteError answers a request to a route of the MCP servers with err, as the
-// Daemon's own routes do: the status its code has, and no detail of a 5xx.
-func WriteError(w http.ResponseWriter, err error) { writeError(w, err) }

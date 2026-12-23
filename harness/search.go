@@ -51,11 +51,11 @@ type itemText struct {
 func (h *Harness) search(w http.ResponseWriter, r *http.Request) {
 	q := contract.SearchQuery{Text: strings.TrimSpace(r.URL.Query().Get("q")), By: r.URL.Query().Get("by")}
 	if q.By != "" && q.By != contract.SaidByPerson && q.By != contract.SaidByAgent {
-		writeError(w, errSaidBy)
+		WriteError(w, errSaidBy)
 		return
 	}
 	if q.Text == "" {
-		writeJSON(w, http.StatusOK, contract.SearchResult{Sessions: []contract.SessionFound{}})
+		WriteJSON(w, http.StatusOK, contract.SearchResult{Sessions: []contract.SessionFound{}})
 		return
 	}
 	result, err := h.runSearch(r.Context(), q)
@@ -63,13 +63,13 @@ func (h *Harness) search(w http.ResponseWriter, r *http.Request) {
 		if r.Context().Err() != nil {
 			return
 		}
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	if result.Sessions == nil {
 		result.Sessions = []contract.SessionFound{}
 	}
-	writeJSON(w, http.StatusOK, result)
+	WriteJSON(w, http.StatusOK, result)
 }
 
 func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contract.SearchResult, error) {
@@ -203,7 +203,7 @@ func countWords(held map[string]bool, lower string, words []string) int {
 
 // bestSentence is the sentence of text that holds the most distinct words of
 // words, the first of those that hold as many, cut around its earliest match.
-// Runs in linear time in len(text) without quadratic rune/boundary rescans.
+// Its time is linear in the length of text.
 func bestSentence(text string, words []string) string {
 	var bestSent, bestLower string
 	bestWords, bestIdx := 0, 0

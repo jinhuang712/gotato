@@ -15,8 +15,8 @@ const (
 )
 
 // remoteWatchers shares one ownership-polling goroutine per Session across
-// any number of concurrent SSE stream viewers. Transient store/liveness errors
-// trigger backoff instead of disconnecting viewers with spurious moved events.
+// any number of concurrent SSE stream viewers. An owner that cannot be read is no
+// other owner: the poll backs off and asks again, and the streams go on.
 type remoteWatchers struct {
 	parent   context.Context
 	interval time.Duration

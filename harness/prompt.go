@@ -20,10 +20,10 @@ func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	h.personWrote(r.Context(), id)
 	if _, err := h.startRun(r.Context(), id, request, nil); err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusAccepted, struct{}{})
+	WriteJSON(w, http.StatusAccepted, struct{}{})
 }
 
 // startRun starts a Run of the Session in a goroutine of the Harness, and

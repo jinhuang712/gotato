@@ -46,7 +46,7 @@ func (l *localDeletes) finish(id string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	d := l.byID[id]
-	d.active = max(d.active-1, 0)
+	d.active--
 	l.putLocked(id, d)
 }
 
@@ -55,7 +55,9 @@ func (l *localDeletes) cancel(id string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	d := l.byID[id]
-	d.active, d.pending = max(d.active-1, 0), max(d.pending-1, 0)
+	d.active--
+	// [CONCURRENCY] the event of a deletion past the route may have come meanwhile and been taken for this one's.
+	d.pending = max(d.pending-1, 0)
 	l.putLocked(id, d)
 }
 
@@ -98,17 +100,17 @@ func (h *Harness) deleting(next http.HandlerFunc) http.HandlerFunc {
 		id := r.PathValue("id")
 		// [CONCURRENCY] a Client sees run_ended before the Run's admission is released, so a delete sent then waits and is not refused.
 		if err := h.waitForEnding(r.Context(), id); err != nil {
-			writeError(w, err)
+			WriteError(w, err)
 			return
 		}
 		defer h.sessionLife.lock(id)()
 		// [CONCURRENCY] a request canceled while it waited for the last Run or for this lock changes no schedule and deletes nothing.
 		if err := r.Context().Err(); err != nil {
-			writeError(w, err)
+			WriteError(w, err)
 			return
 		}
 		if h.isAdmitted(id) {
-			writeError(w, host.ErrBusy)
+			WriteError(w, host.ErrBusy)
 			return
 		}
 		h.localDeletes.begin(id)
@@ -156,11 +158,4 @@ func (h *Harness) cleanUpDeleted(id string) {
 func (h *Harness) isMadeAnew(id string, deletedAt time.Time) bool {
 	f, ok := h.sessions.factsOf(id)
 	return ok && !f.createdAt.IsZero() && !deletedAt.IsZero() && !f.createdAt.Before(deletedAt)
-}
-
-func (h *Harness) scheduleSweeps() {
-	h.fileSweeper.trigger(&h.letters, func() { h.sweepFiles(h.ctx) })
-	if h.cfg.SweepScratch != nil {
-		h.scratchSweeper.trigger(&h.letters, func() { h.sweepScratch(h.ctx) })
-	}
 }

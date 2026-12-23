@@ -22,7 +22,7 @@ func splitServers(kept string) []string {
 }
 
 // mcpOff are the servers that are off for a Session, as cached: the facts of a
-// Session stay for as long as its Run goes. No caller holds mu.
+// Session stay for as long as its Run goes. No caller holds sessionBook.mu.
 func (h *Harness) mcpOff(id string) []string {
 	f, _ := h.sessions.factsOf(id)
 	return f.mcpOff
@@ -33,27 +33,27 @@ func (h *Harness) sessionMCPServers(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	f, err := h.facts(r.Context(), id)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, h.mcpServersFor(r.Context(), id, f.mcpOff))
+	WriteJSON(w, http.StatusOK, h.mcpServersFor(r.Context(), id, f.mcpOff))
 }
 
 // setSessionMCPServer answers POST RouteSessionMCPServers.
 func (h *Harness) setSessionMCPServer(w http.ResponseWriter, r *http.Request) {
 	var request contract.SetSessionMCPServer
-	if !decode(w, r, &request) {
+	if !DecodeJSON(w, r, &request) {
 		return
 	}
 	id := r.PathValue("id")
 	off, err := h.switchMCPServer(r.Context(), id, request)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeSessions)
 	h.tellMCP()
-	writeJSON(w, http.StatusOK, h.mcpServersFor(r.Context(), id, off))
+	WriteJSON(w, http.StatusOK, h.mcpServersFor(r.Context(), id, off))
 }
 
 // switchMCPServer turns a server off or on for one Session, and answers with

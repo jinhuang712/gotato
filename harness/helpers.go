@@ -38,13 +38,13 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	h.look(r.Context())
 	if _, err := h.openRecord(r.Context(), id); err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	look := h.newSessionLook()
 	infos, err := h.helpersUnder(r.Context(), id)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	list := contract.HelperList{Helpers: make([]contract.Helper, 0, len(infos))}
@@ -55,7 +55,7 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if err != nil {
-			writeError(w, err)
+			WriteError(w, err)
 			return
 		}
 		list.Helpers = append(list.Helpers, contract.Helper{
@@ -63,7 +63,7 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 			Usage:       usageByModel(requests, rates),
 		})
 	}
-	writeJSON(w, http.StatusOK, list)
+	WriteJSON(w, http.StatusOK, list)
 }
 
 // helpersUnder lists the helpers a Session spawned and those they spawned, the

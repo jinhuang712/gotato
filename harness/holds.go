@@ -44,12 +44,9 @@ type hold struct {
 // byPerson reports whether a person asked for the pause.
 func (h *hold) byPerson() bool { return h.owner == "" }
 
-// pauses are the pauses in force here, and which Runs they hold.
-// [CONCURRENCY] mu comes before sessionBook.mu, and no other lock is taken while it is held: what a method asks of the Harness meanwhile, such as atWork, reads the sessionBook alone. An end of work comes after the look then, and takes the Session out of the pause again.
-//
-//	They are kept in memory alone, as the
-//
-// Runs they hold are.
+// pauses are the pauses in force here, and which Runs they hold. They are kept
+// in memory alone, as the Runs they hold are.
+// [CONCURRENCY] mu comes before sessionBook.mu, the one lock taken while it is held: what a method asks meanwhile, such as atWork, reads the sessionBook alone.
 type pauses struct {
 	mu    sync.Mutex
 	holds map[string]*hold
@@ -193,7 +190,8 @@ func (p *pauses) holdPending(name string) func() {
 	return func() {
 		once.Do(func() {
 			p.mu.Lock()
-			if p.pending[name]--; p.pending[name] <= 0 {
+			p.pending[name]--
+			if p.pending[name] == 0 {
 				delete(p.pending, name)
 			}
 			p.mu.Unlock()
@@ -316,7 +314,7 @@ func (p *pauses) noteStarted(id string, before, run models.RunID, atWork func(id
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	last, known := p.begun[id]
-	// [CONCURRENCY] Events are read late: that of an older Run does not take the place of the one that came to a model call since, and none is noted once leave forgot the Session, which would keep it.
+	// [CONCURRENCY] Events are read late: that of an older Run does not take the place of a later one, and none is noted once leave forgot the Session, which would keep it.
 	if atWork(id) && (!known || last == before) {
 		p.begun[id] = run
 	}

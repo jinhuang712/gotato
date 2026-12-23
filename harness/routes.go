@@ -18,7 +18,7 @@ func (h *Harness) Handler() http.Handler {
 
 func (h *Harness) buildHandler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { writeError(w, errNoRoute) })
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) { WriteError(w, errNoRoute) })
 	h.mountRuntimeRoutes(mux)
 	h.mountConfigRoutes(mux)
 	h.mountSessionRoutes(mux)
@@ -113,7 +113,7 @@ func (h *Harness) withSessionProfile(next http.Handler) http.Handler {
 
 // status answers GET RouteStatus.
 func (h *Harness) status(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, contract.Status{
+	WriteJSON(w, http.StatusOK, contract.Status{
 		PID:        os.Getpid(),
 		Version:    h.cfg.Version,
 		StartedAt:  h.started,
@@ -139,7 +139,7 @@ func (h *Harness) tasks(w http.ResponseWriter, r *http.Request) {
 		list.Tasks = append(list.Tasks, h.tasksElsewhere(r.Context())...)
 		slices.SortStableFunc(list.Tasks, func(a, b contract.TaskInfo) int { return b.StartedAt.Compare(a.StartedAt) })
 	}
-	writeJSON(w, http.StatusOK, list)
+	WriteJSON(w, http.StatusOK, list)
 }
 
 // stopTask answers POST RouteStopTask, for a task of this Daemon or of
@@ -148,14 +148,14 @@ func (h *Harness) stopTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	stopped := h.cfg.Tasks != nil && h.cfg.Tasks.StopTask(id) == nil
 	if !stopped && (isForwarded(r) || !h.stopTaskElsewhere(r.Context(), id)) {
-		writeError(w, errNoTask)
+		WriteError(w, errNoTask)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct{}{})
+	WriteJSON(w, http.StatusOK, struct{}{})
 }
 
 // shutdownRequested answers POST RouteShutdown and closes Shutdown.
 func (h *Harness) shutdownRequested(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusAccepted, struct{}{})
+	WriteJSON(w, http.StatusAccepted, struct{}{})
 	h.shutdownOnce.Do(func() { close(h.shutdown) })
 }

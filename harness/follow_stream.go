@@ -80,6 +80,7 @@ func (h *Harness) passStream(w http.ResponseWriter, r *http.Request, from place,
 	if answer == nil {
 		return handled
 	}
+	defer func() { _ = answer.Body.Close() }()
 	defer h.keepInPlace(r.PathValue("id"), from, move)()
 	passOn(w, answer)
 	return true

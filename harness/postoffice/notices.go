@@ -162,15 +162,15 @@ func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks 
 	if len(said) == 0 {
 		return Letter{}, false
 	}
-	return Letter{SessionID: sessionID, Kind: LetterSegmentClosed, Text: segmentClosed(segment) + strings.Join(said, " ")}, true
+	return Letter{SessionID: sessionID, Kind: LetterSegmentClosed, Text: closingOf(segment) + strings.Join(said, " ")}, true
 }
 
-// segmentClosed begins the letter of the Segment.
-func segmentClosed(number int) string { return fmt.Sprintf("Segment %d closed. ", number) }
+// closingOf begins the letter of the Segment.
+func closingOf(number int) string { return fmt.Sprintf("Segment %d closed. ", number) }
 
 // TellsOfSegment reports whether a notice is the letter of the Segment.
 func TellsOfSegment(kind, text string, number int) bool {
-	return kind == LetterSegmentClosed && strings.HasPrefix(text, segmentClosed(number))
+	return kind == LetterSegmentClosed && strings.HasPrefix(text, closingOf(number))
 }
 
 // Table returns every kind of notice, in the order the table lists them.

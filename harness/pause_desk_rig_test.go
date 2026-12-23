@@ -48,7 +48,7 @@ func (d *deskPeer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if runs != "" {
 			running = []contract.RunningSession{{ID: runs}}
 		}
-		writeJSON(w, http.StatusOK, contract.Status{DataDir: d.dataDir, Running: running, Paused: paused})
+		WriteJSON(w, http.StatusOK, contract.Status{DataDir: d.dataDir, Running: running, Paused: paused})
 		return
 	}
 	action := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
@@ -99,13 +99,13 @@ func pausesAnew(w http.ResponseWriter, action string) {
 }
 func pausedAlready(w http.ResponseWriter, _ string) { w.WriteHeader(http.StatusNoContent) }
 func runsNothing(w http.ResponseWriter, _ string) {
-	writeError(w, models.ErrorOf(models.CodeInvalidState, "no run"))
+	WriteError(w, models.ErrorOf(models.CodeInvalidState, "no run"))
 }
-func hasNoRoute(w http.ResponseWriter, _ string) { writeError(w, errNoRoute) }
+func hasNoRoute(w http.ResponseWriter, _ string) { WriteError(w, errNoRoute) }
 func isBroken(w http.ResponseWriter, _ string) {
 	failure := models.ErrorOf(models.CodeStoreFailure, "the store is down")
 	failure.NotRun = true
-	writeError(w, failure)
+	WriteError(w, failure)
 }
 
 // isStuck pauses its part and cannot resume it.

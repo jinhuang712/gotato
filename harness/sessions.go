@@ -57,10 +57,10 @@ func (h *Harness) getSession(w http.ResponseWriter, r *http.Request) {
 	h.look(r.Context())
 	info, err := h.readSessionInfo(r.Context(), id)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, info)
+	WriteJSON(w, http.StatusOK, info)
 }
 
 // infoOf is the list entry of a Session.
@@ -108,17 +108,17 @@ func (h *Harness) newest(ctx context.Context) ([]record.Info, error) {
 func (h *Harness) listSessions(w http.ResponseWriter, r *http.Request) {
 	query, err := parseListQuery(r)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	filter := sessionPageFilter{query: query, includeHelpers: queryFlag(r, "include_helpers")}
 	h.look(r.Context())
 	list, err := h.collectSessionPage(r.Context(), filter)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, list)
+	WriteJSON(w, http.StatusOK, list)
 }
 
 type sessionPageFilter struct {
@@ -198,37 +198,6 @@ func (h *Harness) allSessionsForSweep(ctx context.Context) ([]record.Info, error
 		return nil, errIncompleteSweep
 	}
 	return page.Infos, nil
-}
-
-// filesInUse returns the folders of kept files that the stored Sessions use.
-func (h *Harness) filesInUse(ctx context.Context) (map[string]bool, error) {
-	infos, err := h.allSessionsForSweep(ctx)
-	if err != nil {
-		return nil, err
-	}
-	used := make(map[string]bool, len(infos))
-	for _, info := range infos {
-		used[h.factsOfInfo(info).filesOf(info.ID)] = true
-	}
-	return used, nil
-}
-
-// scratchSessions returns all existing Session IDs and those with a Run in
-// flight, so Scratchpad sweeping removes only orphans or idle stale folders.
-func (h *Harness) scratchSessions(ctx context.Context) (keep, active map[string]bool, err error) {
-	infos, err := h.allSessionsForSweep(ctx)
-	if err != nil {
-		return nil, nil, err
-	}
-	keep = make(map[string]bool, len(infos))
-	for _, info := range infos {
-		keep[info.ID] = true
-	}
-	active = map[string]bool{}
-	for _, id := range h.sessions.admittedIDs() {
-		active[id] = true
-	}
-	return keep, active, nil
 }
 
 // isNotFound reports whether err says a Session does not exist.

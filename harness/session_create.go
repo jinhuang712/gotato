@@ -11,22 +11,22 @@ import (
 // createSession answers POST RouteSessions.
 func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 	var request contract.NewSession
-	if !decode(w, r, &request) {
+	if !DecodeJSON(w, r, &request) {
 		return
 	}
 	workspace, err := h.resolveWorkspace(request.Workspace)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	metadata, err := createMetadata(request, workspace)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	agent, err := h.initialAgent(request.Model, request.Effort)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	if request.ID != "" {
@@ -38,10 +38,10 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		Metadata: metadata,
 	})
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, h.infoOf(info, h.sessionMade(info)))
+	WriteJSON(w, http.StatusCreated, h.infoOf(info, h.sessionMade(info)))
 }
 
 // initialAgent is the Agent of a new Session: that of the model and the effort

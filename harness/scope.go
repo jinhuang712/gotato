@@ -18,20 +18,20 @@ const scopeLeaseKey = "scope_lease"
 // or detaching a Session's bound folder or named Workspace between Runs.
 func (h *Harness) setSessionWorkspace(w http.ResponseWriter, r *http.Request) {
 	var request contract.SetSessionWorkspace
-	if !decode(w, r, &request) {
+	if !DecodeJSON(w, r, &request) {
 		return
 	}
 	target, err := h.validateScopeChange(request)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	info, err := h.applySessionWorkspace(r.Context(), r.PathValue("id"), target)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, info)
+	WriteJSON(w, http.StatusOK, info)
 }
 
 func (h *Harness) validateScopeChange(req contract.SetSessionWorkspace) (string, error) {

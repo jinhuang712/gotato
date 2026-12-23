@@ -141,7 +141,7 @@ type Workspaces interface {
 	// List is every Workspace by name, with what could not be read of it.
 	List() contract.WorkspaceList
 	// Create makes a Workspace.
-	Create(contract.NewWorkspace) (contract.WorkspaceInfo, error)
+	Create(n contract.NewWorkspace) (contract.WorkspaceInfo, error)
 	// Change changes the parts of the Workspace of an ID that c gives.
 	Change(id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error)
 	// Remove ends the Workspace of an ID, and leaves its directory as a plain

@@ -10,8 +10,8 @@ import (
 // of a provider, so that an older one that ends later changes nothing.
 // [CONCURRENCY] mu is a leaf: no other lock is taken and nothing is called while it is held.
 type signInBook struct {
-	mu sync.Mutex
-	of map[string]providerSignIns
+	mu         sync.Mutex
+	byProvider map[string]providerSignIns
 }
 
 // providerSignIns are the sign-ins of one provider.
@@ -25,15 +25,15 @@ type providerSignIns struct {
 	shown  contract.SignIn
 }
 
-func newSignInBook() signInBook { return signInBook{of: map[string]providerSignIns{}} }
+func newSignInBook() signInBook { return signInBook{byProvider: map[string]providerSignIns{}} }
 
-// change lets change change the sign-ins of the provider id.
-func (b *signInBook) change(id string, change func(p *providerSignIns)) {
+// change has edit change the sign-ins of the provider id.
+func (b *signInBook) change(id string, edit func(p *providerSignIns)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	p := b.of[id]
-	change(&p)
-	b.of[id] = p
+	p := b.byProvider[id]
+	edit(&p)
+	b.byProvider[id] = p
 }
 
 // start numbers a new sign-in of the provider id, which opened or notOpened
@@ -96,6 +96,6 @@ func (b *signInBook) end(id string, seq int, err error) (counts bool) {
 func (b *signInBook) state(id string) (contract.SignIn, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	p := b.of[id]
+	p := b.byProvider[id]
 	return p.shown, p.newest > 0
 }

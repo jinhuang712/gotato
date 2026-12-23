@@ -18,15 +18,15 @@ import (
 // fork answers POST RouteFork.
 func (h *Harness) fork(w http.ResponseWriter, r *http.Request) {
 	var request contract.Fork
-	if !decode(w, r, &request) {
+	if !DecodeJSON(w, r, &request) {
 		return
 	}
 	info, err := h.forkSession(r.Context(), r.PathValue("id"), request)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, h.infoOf(info, h.sessionMade(info)))
+	WriteJSON(w, http.StatusCreated, h.infoOf(info, h.sessionMade(info)))
 }
 
 // forkSession makes a Session of its own from a copy of the history of id, as

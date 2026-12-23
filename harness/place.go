@@ -116,7 +116,7 @@ func sendOn(w http.ResponseWriter, r *http.Request, to place, limit int64) (answ
 	}
 	request, err := http.NewRequestWithContext(r.Context(), r.Method, to.base()+r.URL.RequestURI(), bytes.NewReader(body))
 	if err != nil {
-		writeError(w, fmt.Errorf("harness: forward the request: %w", err))
+		WriteError(w, fmt.Errorf("harness: forward the request: %w", err))
 		return nil, true
 	}
 	copyEndToEnd(request.Header, r.Header)
@@ -167,13 +167,12 @@ func readForwardBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byt
 
 func writeForwardFailed(w http.ResponseWriter, err error) {
 	log.Printf("harness: 502 forward_failed: %v", err)
-	writeJSON(w, http.StatusBadGateway, errorBody{Code: codeForwardFailed, Message: peerSilent})
+	WriteJSON(w, http.StatusBadGateway, errorBody{Code: codeForwardFailed, Message: peerSilent})
 }
 
 // passOn answers with what another place answered: its end-to-end headers, its
-// status and its body, a stream frame by frame.
+// status and its body, a stream frame by frame. The caller closes the body.
 func passOn(w http.ResponseWriter, answer *http.Response) {
-	defer func() { _ = answer.Body.Close() }()
 	copyEndToEnd(w.Header(), answer.Header)
 	w.WriteHeader(answer.StatusCode)
 	if isStream(answer.Header) {

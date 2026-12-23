@@ -29,7 +29,8 @@ func (h *Harness) admitSpawn(callerID, mode string) (refusal string) {
 	// [LIVENESS] a Session that each report wakes to start the next helper would never rest.
 	if mode == contract.SpawnModeNotify && !h.sessions.mayExpectReport(callerID) {
 		h.releaseSlot()
-		return fmt.Sprintf("Nothing was started: this session reached the autonomous activity limit (%d) without human input. Do the work in this run, or end it and wait for the user.", maxAutoActivity)
+		return fmt.Sprintf("Nothing was started: this session reached the autonomous activity limit (%d) without human input. "+
+			"Do the work in this run, or end it and wait for the user.", maxAutoActivity)
 	}
 	return ""
 }

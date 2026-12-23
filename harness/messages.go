@@ -20,17 +20,17 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := validateMessage(request); err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	id := r.PathValue("id")
 	h.personWrote(r.Context(), id)
 	sent, err := h.sayFromPerson(r.Context(), id, request)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusAccepted, sent)
+	WriteJSON(w, http.StatusAccepted, sent)
 }
 
 func validateMessage(m contract.Message) error {
@@ -82,8 +82,8 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 // queuedBody is the text of a message as a Run in flight takes it: a /remember
 // is carried out by that Run, which was not started with it.
 func (h *Harness) queuedBody(ctx context.Context, id, text string) (string, error) {
-	note, isRem := parseRememberSlash(text)
-	if !isRem {
+	note, isRemember := parseRememberSlash(text)
+	if !isRemember {
 		return text, nil
 	}
 	if err := h.queuedRemember(ctx, id); err != nil {
@@ -100,8 +100,8 @@ func (h *Harness) queuedBody(ctx context.Context, id, text string) (string, erro
 func (h *Harness) withdraw(w http.ResponseWriter, r *http.Request) {
 	message, err := h.runner.Withdraw(r.Context(), r.PathValue("id"), r.PathValue("message"))
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, contract.Withdrawn{Text: models.TextOf(message)})
+	WriteJSON(w, http.StatusOK, contract.Withdrawn{Text: models.TextOf(message)})
 }

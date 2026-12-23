@@ -53,9 +53,9 @@ func (h *Harness) reserve(id string) error {
 	return h.sessions.reserve(id)
 }
 
-// reserveOrWait reserves a Run of the Session. When the active Run has already
-// stored its run_ended, it waits for the admission to release or advance to a
-// follow-on Run instead of spuriously returning busy.
+// reserveOrWait reserves a Run of the Session. A Run that has stored its
+// run_ended and still holds the admission is over for a Client, so it is waited
+// for, and only one that goes on is busy.
 func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 	for {
 		if err := h.reserve(id); !errors.Is(err, host.ErrBusy) {

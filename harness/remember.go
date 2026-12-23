@@ -57,7 +57,7 @@ func rememberInstructions(note, workspace string) string {
 }
 
 // rememberEnabled reports whether the feature is on now. It reads a file, so no
-// caller holds mu.
+// caller holds sessionBook.mu.
 func (h *Harness) rememberEnabled() bool {
 	return h.cfg.Proposals != nil && h.cfg.Experimental != nil && h.cfg.Experimental.RememberEnabled()
 }
@@ -136,13 +136,13 @@ func (h *Harness) proposeRemember(_ context.Context, session models.SessionID, a
 	if !h.rememberOffered(string(session)) {
 		return "", errors.New("the experimental remember tool is currently disabled; no proposal was queued")
 	}
-	ws, err := h.Workspace(session)
+	workspace, err := h.Workspace(session)
 	if err != nil {
 		return "", err
 	}
-	prop, dedup, err := h.cfg.Proposals.Enqueue(proposals.EnqueueRequest{
+	proposal, isKnown, err := h.cfg.Proposals.Enqueue(proposals.EnqueueRequest{
 		SessionID: string(session),
-		Workspace: ws,
+		Workspace: workspace,
 		Args:      args,
 	})
 	if err != nil {
@@ -150,8 +150,9 @@ func (h *Harness) proposeRemember(_ context.Context, session models.SessionID, a
 		return "", errors.New(refusal.Text(err))
 	}
 	h.hub.send(contract.NoticeRuleProposals)
-	if dedup {
-		return fmt.Sprintf("An equivalent pending rule proposal already exists (%s) for %s rule %q (%s). It awaits user approval without blocking this session.", prop.ID, prop.Scope, prop.Slug, prop.Action), nil
+	if isKnown {
+		return fmt.Sprintf("An equivalent pending rule proposal already exists (%s) for %s rule %q (%s). "+
+			"It awaits user approval without blocking this session.", proposal.ID, proposal.Scope, proposal.Slug, proposal.Action), nil
 	}
-	return fmt.Sprintf("Queued rule proposal %s (%s %s rule %q) for user approval without blocking this session.", prop.ID, prop.Action, prop.Scope, prop.Slug), nil
+	return fmt.Sprintf("Queued rule proposal %s (%s %s rule %q) for user approval without blocking this session.", proposal.ID, proposal.Action, proposal.Scope, proposal.Slug), nil
 }

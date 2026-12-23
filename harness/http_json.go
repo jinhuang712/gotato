@@ -48,8 +48,9 @@ var daemonStatus = map[string]int{
 	contract.CodeOutputUnavailable: http.StatusNotImplemented,
 }
 
-// writeError answers with err, with the status the runtime gives its code.
-func writeError(w http.ResponseWriter, err error) {
+// WriteError answers with err: the status the runtime gives its code, and no
+// detail of a 5xx. The routes of the MCP servers answer with it too.
+func WriteError(w http.ResponseWriter, err error) {
 	body := errorBody{Message: err.Error(), NotRun: models.NotRun(err), Retryable: models.Retryable(err)}
 	status := httpapi.StatusFor(err)
 	if runtimeErr, ok := errors.AsType[*models.RuntimeError](err); ok {
@@ -67,7 +68,7 @@ func writeError(w http.ResponseWriter, err error) {
 		log.Printf("harness: %d: %v", status, err)
 		body.Message = http.StatusText(status)
 	}
-	writeJSON(w, status, body)
+	WriteJSON(w, status, body)
 }
 
 func writeErrorHeaders(w http.ResponseWriter, err error, body *errorBody) {
@@ -88,8 +89,9 @@ func writeErrorHeaders(w http.ResponseWriter, err error, body *errorBody) {
 	}
 }
 
-// writeJSON answers with value as JSON.
-func writeJSON(w http.ResponseWriter, status int, value any) {
+// WriteJSON answers with value as JSON. The routes of the MCP servers answer with
+// it too.
+func WriteJSON(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(value)
@@ -99,9 +101,11 @@ func writeJSON(w http.ResponseWriter, status int, value any) {
 // does.
 func queryFlag(r *http.Request, name string) bool { return r.URL.Query().Get(name) == "true" }
 
-// decode reads a request body into into; an empty body leaves it zero. It
-// answers the request itself and reports false when the body is wrong.
-func decode(w http.ResponseWriter, r *http.Request, into any) bool {
+// DecodeJSON reads the body of a request into into, at most 1 MiB of it, with no
+// unknown field and nothing after the value. An empty body leaves into zero. It
+// answers the request itself and reports false when the body is wrong. The routes
+// of the MCP servers read their bodies with it too.
+func DecodeJSON(w http.ResponseWriter, r *http.Request, into any) bool {
 	return decodeUpTo(w, r, maxBody, into)
 }
 
@@ -123,6 +127,7 @@ func decodeUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) b
 		writeBodyError(w, err)
 		return false
 	}
+	// [CONTRACT] a second value in the body would be dropped in silence.
 	var trailing struct{}
 	err = decoder.Decode(&trailing)
 	if errors.Is(err, io.EOF) {
@@ -138,7 +143,7 @@ func decodeUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) b
 // writeBodyError answers a request whose body could not be read, for err.
 func writeBodyError(w http.ResponseWriter, err error) {
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-		writeJSON(w, http.StatusRequestEntityTooLarge, errorBody{
+		WriteJSON(w, http.StatusRequestEntityTooLarge, errorBody{
 			Code:    codeBodyTooLarge,
 			Message: "harness: request body too large",
 		})
@@ -147,5 +152,5 @@ func writeBodyError(w http.ResponseWriter, err error) {
 	if !errors.Is(err, errTrailingData) {
 		err = models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error())
 	}
-	writeError(w, err)
+	WriteError(w, err)
 }

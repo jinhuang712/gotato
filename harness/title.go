@@ -25,21 +25,21 @@ const (
 // including during a Run.
 func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 	var request contract.Rename
-	if !decode(w, r, &request) {
+	if !DecodeJSON(w, r, &request) {
 		return
 	}
 	id, title := r.PathValue("id"), strings.TrimSpace(request.Title)
 	if title == "" {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the title is blank"))
+		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the title is blank"))
 		return
 	}
 	h.settle(r.Context(), id)
 	if _, err := h.factsNow(r.Context(), id); err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	if err := h.applyPersonTitle(id, title); err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeSessions)

@@ -13,7 +13,7 @@ import (
 func (h *Harness) taskOutput(w http.ResponseWriter, r *http.Request) {
 	from, limit, err := outputRange(r)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	id := r.PathValue("id")
@@ -26,10 +26,10 @@ func (h *Harness) taskOutput(w http.ResponseWriter, r *http.Request) {
 		out, err = h.taskOutputElsewhere(r.Context(), routeOf(contract.RouteTaskOutput, id)+"?"+r.URL.RawQuery)
 	}
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, out)
+	WriteJSON(w, http.StatusOK, out)
 }
 
 // outputRange reads the range that a request asks of a task's output.

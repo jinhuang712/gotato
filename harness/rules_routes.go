@@ -13,24 +13,24 @@ import (
 // listRules answers GET RouteRules.
 func (h *Harness) listRules(w http.ResponseWriter, r *http.Request) {
 	if h.cfg.Rules == nil {
-		writeJSON(w, http.StatusOK, contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}})
+		WriteJSON(w, http.StatusOK, contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}})
 		return
 	}
 	if queryFlag(r, "everywhere") {
 		folders, err := h.sessionFolders(r.Context())
 		if err != nil {
-			writeError(w, err)
+			WriteError(w, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, h.cfg.Rules.Everywhere(folders))
+		WriteJSON(w, http.StatusOK, h.cfg.Rules.Everywhere(folders))
 		return
 	}
 	workspace, err := h.optionalWorkspace(r.URL.Query().Get("workspace"))
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, h.cfg.Rules.List(workspace))
+	WriteJSON(w, http.StatusOK, h.cfg.Rules.List(workspace))
 }
 
 // sessionFolders are the folders the newest Sessions work in, each once, that
@@ -58,10 +58,10 @@ func (h *Harness) getRule(w http.ResponseWriter, r *http.Request) {
 	}
 	info, err := h.cfg.Rules.Get(at.scope, at.workspace, at.slug)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, info)
+	WriteJSON(w, http.StatusOK, info)
 }
 
 // saveRule answers POST RouteRules.
@@ -72,7 +72,7 @@ func (h *Harness) saveRule(w http.ResponseWriter, r *http.Request) {
 	}
 	workspace, err := h.optionalWorkspace(request.Workspace)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	request.Workspace = workspace
@@ -88,12 +88,12 @@ func (h *Harness) setRuleEnabled(w http.ResponseWriter, r *http.Request) {
 	}
 	workspace, err := h.optionalWorkspace(request.Workspace)
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	request.Workspace = workspace
 	if request.Enabled == nil {
-		writeError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: enabled is required"))
+		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: enabled is required"))
 		return
 	}
 	info, err := h.cfg.Rules.SetEnabled(r.PathValue("slug"), request)
@@ -108,10 +108,11 @@ func (h *Harness) deleteRule(w http.ResponseWriter, r *http.Request) {
 	}
 	var expected *string
 	if query := r.URL.Query(); query.Has("revision") {
-		expected = new(query.Get("revision"))
+		revision := query.Get("revision")
+		expected = &revision
 	}
 	if err := h.cfg.Rules.Delete(at.scope, at.workspace, at.slug, expected); err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeRules)
@@ -125,13 +126,13 @@ type rulePlace struct{ scope, workspace, slug string }
 // reports false.
 func (h *Harness) ruleOf(w http.ResponseWriter, r *http.Request) (at rulePlace, ok bool) {
 	if h.cfg.Rules == nil {
-		writeError(w, errNoRules)
+		WriteError(w, errNoRules)
 		return rulePlace{}, false
 	}
 	query := r.URL.Query()
 	workspace, err := h.optionalWorkspace(query.Get("workspace"))
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return rulePlace{}, false
 	}
 	return rulePlace{scope: strings.TrimSpace(query.Get("scope")), workspace: workspace, slug: r.PathValue("slug")}, true
@@ -141,21 +142,21 @@ func (h *Harness) ruleOf(w http.ResponseWriter, r *http.Request) (at rulePlace, 
 // reports false.
 func (h *Harness) decodeRule(w http.ResponseWriter, r *http.Request, into any) bool {
 	if h.cfg.Rules == nil {
-		writeError(w, errNoRules)
+		WriteError(w, errNoRules)
 		return false
 	}
-	return decode(w, r, into)
+	return DecodeJSON(w, r, into)
 }
 
 // answerRule answers a change of a rule with the rule as it is now, and tells the
 // Clients.
 func (h *Harness) answerRule(w http.ResponseWriter, info contract.AtomicRuleInfo, err error) {
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	h.hub.send(contract.NoticeRules)
-	writeJSON(w, http.StatusOK, info)
+	WriteJSON(w, http.StatusOK, info)
 }
 
 // optionalWorkspace is the workspace a request names, resolved, or "" when it

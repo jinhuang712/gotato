@@ -39,7 +39,7 @@ func (h *Harness) pauseRun(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -55,7 +55,7 @@ func (h *Harness) resumeRun(w http.ResponseWriter, r *http.Request) {
 		resume = h.resumeDesk
 	}
 	if err := resume(r.Context(), r.PathValue("id")); err != nil {
-		writeError(w, err)
+		WriteError(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

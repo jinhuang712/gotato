@@ -64,13 +64,14 @@ func (h *Harness) whereItRuns(kind routeKind, next http.HandlerFunc) http.Handle
 	}
 }
 
-// servedAt sends the request to to and passes the answer on. It reports false
+// servedAt sends the request on and passes the answer on. It reports false
 // when nobody listens there.
 func (h *Harness) servedAt(w http.ResponseWriter, r *http.Request, to place, kind routeKind) bool {
 	answer, handled := sendOn(w, r, to, kind.bodyLimit())
 	if answer == nil {
 		return handled
 	}
+	defer func() { _ = answer.Body.Close() }()
 	passOn(w, answer)
 	if kind == routeDeletes && answer.StatusCode/100 == 2 {
 		h.sessions.forget(r.PathValue("id"))
@@ -93,7 +94,7 @@ func (h *Harness) servedByWriter(w http.ResponseWriter, r *http.Request, kind ro
 	switch {
 	case err != nil && kind != routeReads:
 		// [OWNERSHIP] another Instance may write the Session, and this one is not to change it beside that.
-		writeError(w, unknown(r.Context(), "who writes the session", err))
+		WriteError(w, unknown(r.Context(), "who writes the session", err))
 		return true
 	case !held:
 		// A request that only reads is answered from the store, also while the writer is unknown.
@@ -155,7 +156,7 @@ func writeNotWriter(w http.ResponseWriter, address string) {
 	if address != "" {
 		w.Header().Set(httpapi.WriterHeader, address)
 	}
-	writeJSON(w, http.StatusConflict, errorBody{
+	WriteJSON(w, http.StatusConflict, errorBody{
 		Code:      string(host.CodeNotWriter),
 		Message:   "harness: another instance is writing this session",
 		NotRun:    true,

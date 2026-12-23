@@ -166,7 +166,8 @@ func (h *Harness) sendAndWait(ctx context.Context, callerID string, req validate
 	// [CONCURRENCY] The wait is open before the message leaves, so a target that answers at once finds it.
 	wait, ok := h.waits.begin(callerID, req.to)
 	if !ok {
-		return failedToolResult(fmt.Sprintf("Target session %s is itself waiting for you, directly or through another session, so it cannot reply. Answer the message you have, put what you need in your final reply, or send without mode wait.", req.to))
+		return failedToolResult(fmt.Sprintf("Target session %s is itself waiting for you, directly or through another session, so it cannot reply. "+
+			"Answer the message you have, put what you need in your final reply, or send without mode wait.", req.to))
 	}
 	// [LIVENESS] Every way out closes the wait, so a late reply is refused and not taken for delivered.
 	defer h.waits.end(wait)
@@ -241,7 +242,8 @@ func (h *Harness) brokenRun(target string, outcome runOutcome) string {
 func (h *Harness) replyToSend(callerID string, req validatedSend) models.ToolResult {
 	// [CONTRACT] A reply that matches no wait is refused and never sent as an ordinary message: the sender must know nobody read it.
 	if !h.waits.reply(req.token, callerID, req.to, req.message) {
-		return failedToolResult(fmt.Sprintf("Nothing was sent: reply_to %q matches no send waiting for you from session %s. It timed out, was answered already, or was copied wrong. To send this as an ordinary message, omit reply_to.", req.token, req.to))
+		return failedToolResult(fmt.Sprintf("Nothing was sent: reply_to %q matches no send waiting for you from session %s. "+
+			"It timed out, was answered already, or was copied wrong. To send this as an ordinary message, omit reply_to.", req.token, req.to))
 	}
 	text := fmt.Sprintf("Reply returned to %s, which was waiting for it.", req.to)
 	return textToolResult(text, map[string]string{contract.MetaTarget: req.to, contract.MetaReplyTo: req.token})

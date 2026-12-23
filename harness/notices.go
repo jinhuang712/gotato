@@ -15,12 +15,12 @@ const keepAliveEvery = 15 * time.Second
 // events answers GET RouteEvents with a stream of notices.
 func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 	if _, ok := w.(http.Flusher); !ok {
-		writeError(w, models.ErrorOf(models.CodeNotSupported, "harness: the connection cannot stream"))
+		WriteError(w, models.ErrorOf(models.CodeNotSupported, "harness: the connection cannot stream"))
 		return
 	}
 	client, ok := h.hub.join()
 	if !ok {
-		writeError(w, host.ErrDraining)
+		WriteError(w, host.ErrDraining)
 		return
 	}
 	defer h.hub.leave(client)
@@ -31,10 +31,10 @@ func (h *Harness) events(w http.ResponseWriter, r *http.Request) {
 	if !flushSSE(rc) {
 		return
 	}
-	h.streamNotices(w, rc, r, client)
+	streamNotices(w, rc, r, client)
 }
 
-func (h *Harness) streamNotices(w http.ResponseWriter, rc *http.ResponseController, r *http.Request, client *noticeClient) {
+func streamNotices(w http.ResponseWriter, rc *http.ResponseController, r *http.Request, client *noticeClient) {
 	keepAlive := time.NewTicker(keepAliveEvery)
 	defer keepAlive.Stop()
 	for {
