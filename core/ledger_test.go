@@ -66,11 +66,7 @@ func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
 		t.Fatal(err)
 	}
 	seen := recordAll(t, session)
-	done := make(chan error, 1)
-	go func() {
-		_, runErr := session.Prompt(context.Background(), models.UserMessage("go"))
-		done <- runErr
-	}()
+	done := goPrompt(context.Background(), session, "go")
 	waitForCall(t, model.started, 0)
 	var wg sync.WaitGroup
 	for range 32 {
@@ -81,7 +77,7 @@ func TestConcurrentSteersAtTheLimitNeverQueueThenReject(t *testing.T) {
 	wg.Wait()
 	model.gate <- struct{}{}
 	model.gate <- struct{}{}
-	if err := <-done; err != nil {
+	if err := (<-done).err; err != nil {
 		t.Fatal(err)
 	}
 	if err := session.Close(context.Background()); err != nil {
@@ -142,11 +138,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 					t.Fatal(err)
 				}
 				seen := recordAll(t, session)
-				done := make(chan error, 1)
-				go func() {
-					_, runErr := session.Prompt(context.Background(), models.UserMessage("go"))
-					done <- runErr
-				}()
+				done := goPrompt(context.Background(), session, "go")
 				waitForCall(t, model.started, 0)
 				texts := map[models.MessageID]string{}
 				var ids []models.MessageID
@@ -160,7 +152,7 @@ func TestAFailedCommitSettlesEveryTakenMessage(t *testing.T) {
 					}
 				}
 				model.gate <- struct{}{}
-				if runErr := <-done; !models.IsCode(runErr, models.CodeLimitExceeded) {
+				if runErr := (<-done).err; !models.IsCode(runErr, models.CodeLimitExceeded) {
 					t.Fatalf("Run error = %v, want limit_exceeded", runErr)
 				}
 				failed, rest := ids[fits], ids[fits+1:]
@@ -258,11 +250,7 @@ func TestACommittedMessageIsNeverPutBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	done := make(chan error, 1)
-	go func() {
-		_, runErr := session.Prompt(context.Background(), models.UserMessage("go"))
-		done <- runErr
-	}()
+	done := goPrompt(context.Background(), session, "go")
 	waitForCall(t, model.started, 0)
 	for _, text := range []string{"s0", "s1"} {
 		if err := session.Steer(context.Background(), models.UserMessage(text)); err != nil {
@@ -270,7 +258,7 @@ func TestACommittedMessageIsNeverPutBack(t *testing.T) {
 		}
 	}
 	model.gate <- struct{}{}
-	if runErr := <-done; runErr == nil {
+	if runErr := (<-done).err; runErr == nil {
 		t.Fatal("the Run did not fail")
 	}
 	left := waits.Empty()

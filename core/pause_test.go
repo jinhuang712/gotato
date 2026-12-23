@@ -45,16 +45,6 @@ func hookModelOf(scripts ...[]models.ModelEvent) *hookModel {
 	return &hookModel{scripts: scripts}
 }
 
-// goPrompt runs a Prompt on a goroutine of its own.
-func goPrompt(ctx context.Context, s *Session, text string) <-chan promptResponse {
-	done := make(chan promptResponse, 1)
-	go func() {
-		result, err := s.Prompt(ctx, models.UserMessage(text))
-		done <- promptResponse{result: result, err: err}
-	}()
-	return done
-}
-
 func awaitRun(t *testing.T, done <-chan promptResponse) promptResponse {
 	t.Helper()
 	select {

@@ -294,3 +294,13 @@ type hookPreparer struct{ onPrepare func(PendingTurn) bool }
 func (p *hookPreparer) PrepareTurn(_ context.Context, pending PendingTurn) (TurnPrepared, error) {
 	return TurnPrepared{Changed: p.onPrepare(pending)}, nil
 }
+
+// goPrompt runs a Prompt on a goroutine of its own.
+func goPrompt(ctx context.Context, s *Session, text string) <-chan promptResponse {
+	done := make(chan promptResponse, 1)
+	go func() {
+		result, err := s.Prompt(ctx, models.UserMessage(text))
+		done <- promptResponse{result: result, err: err}
+	}()
+	return done
+}

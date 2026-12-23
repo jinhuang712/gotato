@@ -190,8 +190,8 @@ func (failingPost) After(context.Context, models.ToolResult) (models.ToolResult,
 
 // A Run that fails after its assistant Message committed Tool calls must still
 // commit a result for every call. Every provider refuses a request in which a
-// Tool call has no result, so before the fix every later Run of the Session
-// failed.
+// Tool call has no result, so without them every later Run of the Session would
+// fail.
 func TestFailedBatchClosesOpenToolCalls(t *testing.T) {
 	t.Parallel()
 	t.Run("extension in preflight", func(t *testing.T) {

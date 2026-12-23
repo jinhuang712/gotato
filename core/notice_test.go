@@ -48,11 +48,7 @@ func TestNoticeDuringARunLandsAfterTheToolResults(t *testing.T) {
 	agent := newNoticeSession(t, model)
 	seen := recordAll(t, agent)
 
-	done := make(chan error, 1)
-	go func() {
-		_, err := agent.Prompt(context.Background(), models.UserMessage("use tool"))
-		done <- err
-	}()
+	done := goPrompt(context.Background(), agent, "use tool")
 	waitForCall(t, model.started, 0)
 	if _, err := agent.Notice(context.Background(), "order_update", "Order 42 was delivered."); err != nil {
 		t.Fatal(err)
@@ -66,7 +62,7 @@ func TestNoticeDuringARunLandsAfterTheToolResults(t *testing.T) {
 	model.gate <- struct{}{}
 	waitForCall(t, model.started, 1)
 	model.gate <- struct{}{}
-	if err := <-done; err != nil {
+	if err := (<-done).err; err != nil {
 		t.Fatal(err)
 	}
 
@@ -123,17 +119,13 @@ func TestNoticeNeverKeepsARunGoing(t *testing.T) {
 	t.Parallel()
 	model := heldModel(finalScript("one"), finalScript("two"))
 	agent := newNoticeSession(t, model)
-	done := make(chan error, 1)
-	go func() {
-		_, err := agent.Prompt(context.Background(), models.UserMessage("first"))
-		done <- err
-	}()
+	done := goPrompt(context.Background(), agent, "first")
 	waitForCall(t, model.started, 0)
 	if _, err := agent.Notice(context.Background(), "late", "Nothing asks for work."); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
-	if err := <-done; err != nil {
+	if err := (<-done).err; err != nil {
 		t.Fatal(err)
 	}
 	if model.calls() != 1 {

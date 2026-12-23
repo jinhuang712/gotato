@@ -53,11 +53,7 @@ func cancelOnceStarted(t *testing.T, agent *Session, started <-chan struct{}, ca
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		_, err := agent.Prompt(ctx, models.UserMessage("go"))
-		done <- err
-	}()
+	done := goPrompt(ctx, agent, "go")
 	timeout := time.After(10 * time.Second)
 	for range calls {
 		select {
@@ -69,8 +65,8 @@ func cancelOnceStarted(t *testing.T, agent *Session, started <-chan struct{}, ca
 	canceled := time.Now()
 	cancel()
 	select {
-	case err := <-done:
-		if !models.IsCode(err, models.CodeCanceled) {
+	case ran := <-done:
+		if err := ran.err; !models.IsCode(err, models.CodeCanceled) {
 			t.Fatalf("the canceled Run's error = %v", err)
 		}
 	case <-timeout:

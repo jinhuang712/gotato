@@ -245,11 +245,7 @@ func TestACanceledRunStopsAParallelResolution(t *testing.T) {
 	armed.Store(true)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	done := make(chan error, 1)
-	go func() {
-		_, err := agent.Prompt(ctx, models.UserMessage("two"))
-		done <- err
-	}()
+	done := goPrompt(ctx, agent, "two")
 	for range n {
 		select {
 		case <-entered:
@@ -259,8 +255,8 @@ func TestACanceledRunStopsAParallelResolution(t *testing.T) {
 	}
 	cancel()
 	select {
-	case err := <-done:
-		if err == nil {
+	case ran := <-done:
+		if err := ran.err; err == nil {
 			t.Fatal("a canceled resolution did not fail the Run")
 		}
 	case <-time.After(10 * time.Second):

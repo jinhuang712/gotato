@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A canceled Run still drops what is queued, as before.
+// A canceled Run drops what is queued: it leaves nothing to the host.
 func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 	t.Parallel()
 	model := heldModel([]models.ModelEvent{{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}})
@@ -19,18 +19,14 @@ func TestACanceledRunStillDropsItsQueue(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = session.Close(context.Background()) }()
-	done := make(chan error, 1)
-	go func() {
-		_, runErr := session.Prompt(context.Background(), models.UserMessage("cancel me"))
-		done <- runErr
-	}()
+	done := goPrompt(context.Background(), session, "cancel me")
 	waitForCall(t, model.started, 0)
 	if err := session.FollowUp(context.Background(), models.UserMessage("leftover")); err != nil {
 		t.Fatal(err)
 	}
 	session.Abort()
 	model.gate <- struct{}{}
-	if err := <-done; !models.IsCode(err, models.CodeCanceled) {
+	if err := (<-done).err; !models.IsCode(err, models.CodeCanceled) {
 		t.Fatalf("the aborted Run ended with %v, want canceled", err)
 	}
 	if left := waits.Empty(); len(left) != 0 {
@@ -50,18 +46,14 @@ func TestAFailedRunKeepsItsQueueForTheHost(t *testing.T) {
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	seen := recordAll(t, session)
-	done := make(chan error, 1)
-	go func() {
-		_, runErr := session.Prompt(context.Background(), models.UserMessage("fail"))
-		done <- runErr
-	}()
+	done := goPrompt(context.Background(), session, "fail")
 	// The model sends an event the Loop cannot read, so the Run fails.
 	waitForCall(t, model.started, 0)
 	if err := session.FollowUp(context.Background(), models.UserMessage("kept")); err != nil {
 		t.Fatal(err)
 	}
 	model.gate <- struct{}{}
-	if err := <-done; err == nil {
+	if err := (<-done).err; err == nil {
 		t.Fatal("the Run did not fail")
 	}
 	left := waits.Empty()
@@ -86,21 +78,19 @@ func TestControlBuffersAreBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	controllable := agent
-
-	if err := controllable.FollowUp(context.Background(), models.UserMessage("one")); err != nil {
+	if err := agent.FollowUp(context.Background(), models.UserMessage("one")); err != nil {
 		t.Fatal(err)
 	}
-	if err := controllable.FollowUp(context.Background(), models.UserMessage("two")); !models.IsCode(err, models.CodeLimitExceeded) {
+	if err := agent.FollowUp(context.Background(), models.UserMessage("two")); !models.IsCode(err, models.CodeLimitExceeded) {
 		t.Fatalf("full follow-up buffer = %v", err)
 	}
-	if err := controllable.Steer(context.Background(), models.UserMessage("one")); err != nil {
+	if err := agent.Steer(context.Background(), models.UserMessage("one")); err != nil {
 		t.Fatal(err)
 	}
-	if err := controllable.Steer(context.Background(), models.UserMessage("nope")); !models.IsCode(err, models.CodeLimitExceeded) {
+	if err := agent.Steer(context.Background(), models.UserMessage("nope")); !models.IsCode(err, models.CodeLimitExceeded) {
 		t.Fatalf("full Steer buffer = %v", err)
 	}
-	if err := controllable.Steer(context.Background(), models.Message{Role: models.RoleAssistant}); !models.IsCode(err, models.CodeInvalidArgument) {
+	if err := agent.Steer(context.Background(), models.Message{Role: models.RoleAssistant}); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("non-user control message = %v", err)
 	}
 }
@@ -112,17 +102,16 @@ func TestControlCommandsRejectedAfterClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	controllable := agent
 	if err := agent.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if err := controllable.Steer(context.Background(), models.UserMessage("late")); !models.IsCode(err, models.CodeSessionClosed) {
+	if err := agent.Steer(context.Background(), models.UserMessage("late")); !models.IsCode(err, models.CodeSessionClosed) {
 		t.Fatalf("Steer after Close = %v", err)
 	}
-	if err := controllable.FollowUp(context.Background(), models.UserMessage("late")); !models.IsCode(err, models.CodeSessionClosed) {
+	if err := agent.FollowUp(context.Background(), models.UserMessage("late")); !models.IsCode(err, models.CodeSessionClosed) {
 		t.Fatalf("FollowUp after Close = %v", err)
 	}
-	if _, err := controllable.Continue(context.Background()); !models.IsCode(err, models.CodeSessionClosed) {
+	if _, err := agent.Continue(context.Background()); !models.IsCode(err, models.CodeSessionClosed) {
 		t.Fatalf("Continue after Close = %v", err)
 	}
 }
@@ -135,22 +124,17 @@ func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = agent.Close(context.Background()) }()
-	controllable := agent
 
-	done := make(chan error, 1)
-	go func() {
-		_, runErr := agent.Prompt(context.Background(), models.UserMessage("cancel me"))
-		done <- runErr
-	}()
+	done := goPrompt(context.Background(), agent, "cancel me")
 	waitForCall(t, model.started, 0)
-	if err := controllable.FollowUp(context.Background(), models.UserMessage("leftover")); err != nil {
+	if err := agent.FollowUp(context.Background(), models.UserMessage("leftover")); err != nil {
 		t.Fatal(err)
 	}
-	controllable.Abort()
+	agent.Abort()
 	model.gate <- struct{}{}
 	select {
-	case err := <-done:
-		if !models.IsCode(err, models.CodeCanceled) {
+	case ran := <-done:
+		if err := ran.err; !models.IsCode(err, models.CodeCanceled) {
 			t.Fatalf("aborted Run error = %v", err)
 		}
 	case <-time.After(2 * time.Second):
@@ -180,18 +164,14 @@ func TestLeftoverControlMessageIsDropped(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	seen := recordAll(t, agent)
 
-	done := make(chan error, 1)
-	go func() {
-		_, runErr := agent.Prompt(context.Background(), models.UserMessage("cancel me"))
-		done <- runErr
-	}()
+	done := goPrompt(context.Background(), agent, "cancel me")
 	waitForCall(t, model.started, 0)
 	if err := agent.FollowUp(context.Background(), models.UserMessage("leftover")); err != nil {
 		t.Fatal(err)
 	}
 	agent.Abort()
 	model.gate <- struct{}{}
-	if err := <-done; !models.IsCode(err, models.CodeCanceled) {
+	if err := (<-done).err; !models.IsCode(err, models.CodeCanceled) {
 		t.Fatalf("aborted Run error = %v", err)
 	}
 
