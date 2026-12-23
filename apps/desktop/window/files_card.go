@@ -119,10 +119,10 @@ func (v *filesView) kindsTable(now changeSum, tallies []tally) {
 	ui.Row().Style(s.Align(s.Start), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
 		column(0, func() { a.counted(filesTitle, all.files) }, func(at int) { a.tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
 		if all.added > 0 {
-			column(totalApart, func() { a.figures(all.up(), a.look.ok).Style(stressed) }, func(at int) { a.figures(now.kinds[held[at]].up(), a.look.muted) })
+			column(totalApart, func() { v.addedTotal(all) }, func(at int) { a.figures(now.kinds[held[at]].up(), a.look.muted) })
 		}
 		if all.removed > 0 {
-			column(linesApart, func() { a.figures(all.down(), a.look.bad).Style(stressed) }, func(at int) { a.figures(now.kinds[held[at]].down(), a.look.muted) })
+			column(linesApart, func() { v.removedTotal(all) }, func(at int) { a.figures(now.kinds[held[at]].down(), a.look.muted) })
 		}
 	})
 }
@@ -138,17 +138,27 @@ func (v *filesView) filesWhole() {
 	v.a.cards.rowsBox(cardFiles, v.filesList)
 }
 
+// changeTotals builds, at the end of its row, the lines added and removed.
 func (v *filesView) changeTotals(all changeCount) {
-	a := v.a
 	ui.Spacer()
 	ui.Row().Style(s.Gap(linesApart)).Children(func() {
-		if all.added > 0 {
-			a.figures(all.up(), a.look.ok).Style(stressed)
-		}
-		if all.removed > 0 {
-			a.figures(all.down(), a.look.bad).Style(stressed)
-		}
+		v.addedTotal(all)
+		v.removedTotal(all)
 	})
+}
+
+// addedTotal builds the lines added to every file, and nothing when there are none.
+func (v *filesView) addedTotal(all changeCount) {
+	if all.added > 0 {
+		v.a.figures(all.up(), v.a.look.ok).Style(stressed)
+	}
+}
+
+// removedTotal builds the lines removed from every file, and nothing when there are none.
+func (v *filesView) removedTotal(all changeCount) {
+	if all.removed > 0 {
+		v.a.figures(all.down(), v.a.look.bad).Style(stressed)
+	}
 }
 
 // filesDetails builds what a click on the card opens: the counts, and under them
