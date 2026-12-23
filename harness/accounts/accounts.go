@@ -132,11 +132,10 @@ func (a *Accounts) Key(variable string) string {
 	return keys{getenv: a.files.getenv, file: file}.of(variable)
 }
 
-// SignIn starts the sign-in of the provider of an ID, which only the
-// ChatGPT provider has, and returns the URL the person opens. The sign-in
-// goes on in the background, bounded by ctx and by the Timeout of its ChatGPTConfig, and
-// finished is called once with its outcome: nil when the provider is
-// connected.
+// SignIn starts the sign-in of the provider of an ID, which only the ChatGPT
+// provider has, and returns the URL the person opens. The sign-in goes on in
+// the background, bounded by ctx and by the Timeout of its ChatGPTConfig, and
+// finished is called once with its outcome: nil when the provider is connected.
 func (a *Accounts) SignIn(ctx context.Context, id string, finished func(error)) (string, error) {
 	if id != provider.ChatGPT {
 		return "", errNoSignIn

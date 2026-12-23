@@ -29,8 +29,8 @@ func In(dir, name string) File {
 // Path is where the file is, or "" for the zero File.
 func (f File) Path() string { return f.path }
 
-// Read is what a file of JSON holds, nothing when it is not there. An error is worded
-// for the person: it names the file, and has no code.
+// Read is what a file of JSON holds, nothing when it is not there. An error is
+// worded for the person: it names the file, and has no code.
 func (f File) Read() (*Document, error) {
 	text, err := f.Text()
 	if err != nil {
@@ -60,11 +60,12 @@ func (f File) parse(text []byte) (*Document, error) {
 	return doc, nil
 }
 
-// Change lets edit change what a file of JSON holds, one change at a time among the
-// processes that share the directory, and leaves the rest as the person wrote
-// it. The file stays as it was when edit returns an error, which is returned:
-// as ErrInvalid when it says that a value of the file has not the form it
-// should have, and else as it is. edit must change no other settings file.
+// Change lets edit change what a file of JSON holds, one change at a time among
+// the processes that share the directory, and leaves the rest as the person
+// wrote it. The file stays as it was when edit returns an error, which is
+// returned: as ErrInvalid when it says that a value of the file has not the
+// form it should have, and else as it is. edit must change no other settings
+// file.
 func (f File) Change(edit func(*Document) error) error {
 	return f.Edit(func(text []byte) ([]byte, error) {
 		// [DATA-LOSS] a file that does not parse is never written over, so the person's text is kept.

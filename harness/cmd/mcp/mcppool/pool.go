@@ -12,9 +12,10 @@
 // it again. A server that fails to start or to answer fails no Run: the Run
 // goes on without its tools, and the Pool keeps the error for the list.
 //
-// Of files only the person's global one is read, never one in a folder a Session works
-// in, so a cloned repository cannot make the Daemon start a command. The
-// values of env and headers never appear in an answer or an error text.
+// Of files only the person's global one is read, never one in a folder a
+// Session works in, so a cloned repository cannot make the Daemon start a
+// command. The values of env and headers never appear in an answer or an error
+// text.
 package mcppool
 
 import (
@@ -150,10 +151,10 @@ func (p *Pool) load() definitions {
 	return out
 }
 
-// Pin compares the definitions and returns the ToolSets of a Run being admitted, sorted
-// by name. A server whose definition changed or left is retired. It holds the
-// others, so none stops or closes under the Run until release, which may be
-// called more than once. Release it once the Run settles.
+// Pin compares the definitions and returns the ToolSets of a Run being
+// admitted, sorted by name. A server whose definition changed or left is
+// retired. It holds the others, so none stops or closes under the Run until
+// release, which may be called more than once. Release it once the Run settles.
 func (p *Pool) Pin() (sets []models.ToolSet, release func()) {
 	_ = p.sync(nil, func(error) {
 		live := p.sorted()
