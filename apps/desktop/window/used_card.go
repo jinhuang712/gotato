@@ -15,7 +15,7 @@ import (
 const smallRoom = cardHalf - 2 - 2*cardPadX
 
 // ledgerView is what the open conversation used, extensions and sources, and the
-// cards and rows that show it.
+// cards that show it.
 type ledgerView struct {
 	// a is the App whose open conversation is read.
 	a *App
@@ -160,7 +160,7 @@ func (v *ledgerView) listedList(card string, columns func() int) {
 			return u.Items
 		}
 		return nil
-	}, columns, filesShown, func(it usedItem) { v.usedCell(card, it) })
+	}, columns, filesShown, func(it usedItem) { v.a.cards.usedCell(card, it) })
 }
 
 // listedDetails builds what a click on the card opens: every item, a line each,
@@ -168,7 +168,7 @@ func (v *ledgerView) listedList(card string, columns func() int) {
 func (v *ledgerView) listedDetails(l usedList) {
 	used := v.listed(l.card)
 	ui.Show(func() bool { return used.Get() != nil }, func() {
-		groupList(v.a, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { v.usedLine(l.card, it, pageHost(it)) })
+		groupList(v.a, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { v.a.cards.usedLine(l.card, it, pageHost(it)) })
 	}, func() { v.a.label("Nothing yet") })
 }
 
