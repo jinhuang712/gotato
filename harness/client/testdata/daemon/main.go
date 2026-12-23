@@ -10,9 +10,9 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"strconv"
 	"syscall"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // version is the version the stand-in reports.
@@ -23,7 +23,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "usage: daemon daemon")
 		os.Exit(2)
 	}
-	socket := filepath.Join(os.Getenv("GOTATO_RUN_DIR"), "daemon-"+strconv.Itoa(os.Getpid())+".sock")
+	socket := contract.SocketPath(os.Getenv(contract.EnvRunDir), os.Getpid())
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)

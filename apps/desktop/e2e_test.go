@@ -136,7 +136,7 @@ func serveDaemon(t *testing.T, d desk, cfg local.Config) (*client.Client, func()
 			t.Errorf("closing the harness: %v", err)
 		}
 	}
-	c := client.New(client.Config{Socket: daemon.SocketPath(d.run, os.Getpid())})
+	c := client.New(client.Config{Socket: contract.SocketPath(d.run, os.Getpid())})
 	deadline := time.Now().Add(e2eWait)
 	for !c.Healthy(context.Background()) {
 		if time.Now().After(deadline) {

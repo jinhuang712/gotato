@@ -57,7 +57,7 @@ func age(t *testing.T, path string, d time.Duration) {
 
 func TestFindSkipsDeadSocketsAndOtherVersions(t *testing.T) {
 	dir := shortDir(t)
-	dead, older, newer := SocketPath(dir, 1), SocketPath(dir, 2), SocketPath(dir, 3)
+	dead, older, newer := contract.SocketPath(dir, 1), contract.SocketPath(dir, 2), contract.SocketPath(dir, 3)
 	staleSocket(t, dead)
 	daemonAt(t, older, "v1")
 	daemonAt(t, newer, "v2")
@@ -191,7 +191,7 @@ func TestConnectFindsOrStarts(t *testing.T) {
 // never attach new clients to a leaving Daemon.
 func TestProbeSkipsDrainingDaemon(t *testing.T) {
 	dir := shortDir(t)
-	socket := SocketPath(dir, 9999)
+	socket := contract.SocketPath(dir, 9999)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"ok":true,"contract":"2"}`))

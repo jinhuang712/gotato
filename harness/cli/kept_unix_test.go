@@ -15,7 +15,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/daemon"
 	"github.com/jinhuang712/gotato/harness/local"
 )
 
@@ -41,7 +40,7 @@ func stopDaemons(t *testing.T, home string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
 	defer cancel()
-	for _, socket := range daemon.Sockets(local.DirsOf(home).Run) {
+	for _, socket := range contract.Sockets(local.DirsOf(home).Run) {
 		if err := client.New(client.Config{Socket: socket}).Shutdown(ctx); err != nil {
 			t.Errorf("shut down the Daemon on %s: %v", socket, err)
 		}

@@ -7,14 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
-	"strconv"
 	"time"
-)
 
-// EnvRunDir is the environment variable through which Start tells the Daemon
-// the directory to put its socket in.
-const EnvRunDir = "GOTATO_RUN_DIR"
+	"github.com/jinhuang712/gotato/harness/contract"
+)
 
 // The waits of Find and Start.
 const (
@@ -26,50 +22,19 @@ const (
 	startPoll = 50 * time.Millisecond
 )
 
-// The modes of what Start creates: the person's own.
-const (
-	logFileMode = 0o600
-	runDirMode  = 0o700
-)
-
-// SocketPath returns the path of the socket of the Daemon with pid in runDir.
-func SocketPath(runDir string, pid int) string {
-	return filepath.Join(runDir, "daemon-"+strconv.Itoa(pid)+".sock")
-}
+// logFileMode keeps the Daemon's log to its user.
+const logFileMode = 0o600
 
 // Find returns the socket of a Daemon in runDir that answers Healthy and
 // reports the wanted version (any version when version is empty). It tries
-// daemon-*.sock files, newest first.
+// the newest first.
 func Find(ctx context.Context, runDir, version string) (socket string, ok bool) {
-	for _, path := range socketsNewestFirst(runDir) {
+	for _, path := range contract.Sockets(runDir) {
 		if probe(ctx, path, version) {
 			return path, true
 		}
 	}
 	return "", false
-}
-
-// socketsNewestFirst lists the daemon-*.sock files of runDir, newest first.
-func socketsNewestFirst(runDir string) []string {
-	paths, _ := filepath.Glob(filepath.Join(runDir, "daemon-*.sock"))
-	type found struct {
-		path string
-		mod  time.Time
-	}
-	var all []found
-	for _, path := range paths {
-		info, err := os.Stat(path)
-		if err != nil {
-			continue
-		}
-		all = append(all, found{path: path, mod: info.ModTime()})
-	}
-	slices.SortStableFunc(all, func(a, b found) int { return b.mod.Compare(a.mod) })
-	out := make([]string, len(all))
-	for i, f := range all {
-		out[i] = f.path
-	}
-	return out
 }
 
 // probe reports whether the socket answers Healthy, is not draining, and has
@@ -96,10 +61,10 @@ func probe(ctx context.Context, socket, version string) bool {
 // from this process's terminal and lifetime, with its output appended to
 // logFile, and waits up to 10 s for its socket to answer Healthy.
 func Start(ctx context.Context, executable, runDir, logFile string) (socket string, err error) {
-	if err := os.MkdirAll(runDir, runDirMode); err != nil {
+	if err := os.MkdirAll(runDir, contract.RunDirMode); err != nil {
 		return "", fmt.Errorf("client: create the run directory %s: %w", runDir, err)
 	}
-	if err := os.MkdirAll(filepath.Dir(logFile), runDirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(logFile), contract.RunDirMode); err != nil {
 		return "", fmt.Errorf("client: create the directory of the Daemon's log %s: %w", logFile, err)
 	}
 	log, err := os.OpenFile(logFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
@@ -109,7 +74,7 @@ func Start(ctx context.Context, executable, runDir, logFile string) (socket stri
 	defer func() { _ = log.Close() }()
 	cmd := exec.Command(executable, "daemon")
 	cmd.Stdout, cmd.Stderr = log, log
-	cmd.Env = append(os.Environ(), EnvRunDir+"="+runDir)
+	cmd.Env = append(os.Environ(), contract.EnvRunDir+"="+runDir)
 	cmd.SysProcAttr = detached()
 	if err := cmd.Start(); err != nil {
 		return "", fmt.Errorf("client: start the Daemon %s: %w", executable, err)
@@ -117,7 +82,7 @@ func Start(ctx context.Context, executable, runDir, logFile string) (socket stri
 	exited := make(chan error, 1)
 	// [LIVENESS] the Daemon is reaped when it ends, so it leaves no zombie.
 	go func() { exited <- cmd.Wait() }()
-	socket = SocketPath(runDir, cmd.Process.Pid)
+	socket = contract.SocketPath(runDir, cmd.Process.Pid)
 	if err := awaitHealthy(ctx, socket, exited); err != nil {
 		return "", fmt.Errorf("client: the Daemon %s (pid %d): %w", executable, cmd.Process.Pid, err)
 	}

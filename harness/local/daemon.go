@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/jinhuang712/gotato/harness"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/daemon"
 )
 
@@ -25,7 +26,7 @@ func ServeDaemon(dirs Dirs, tools harness.ToolProvider, log io.Writer) error {
 	// for each Prompt.
 	l, err := New(Config{
 		DataDir: dirs.Data, GlobalDir: dirs.Global, Version: daemon.ExecutableVersion(),
-		Socket:       daemon.SocketPath(dirs.Run, os.Getpid()),
+		Socket:       contract.SocketPath(dirs.Run, os.Getpid()),
 		Instance:     daemonInstance(),
 		Peers:        func() []string { return daemon.Others(dirs.Run) },
 		ToolProvider: tools,

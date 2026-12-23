@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/daemon"
 	"github.com/jinhuang712/gotato/harness/local"
 )
@@ -32,7 +33,7 @@ func (cmd Command) runDaemon() error {
 		return err
 	}
 	dirs := local.DirsOf(home)
-	if dir := os.Getenv(client.EnvRunDir); dir != "" {
+	if dir := os.Getenv(contract.EnvRunDir); dir != "" {
 		dirs.Run = dir
 	}
 	return local.ServeDaemon(dirs, cmd.toolProvider(dirs.Global), os.Stderr)

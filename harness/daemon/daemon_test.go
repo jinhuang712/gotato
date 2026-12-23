@@ -61,7 +61,7 @@ func start(ctx context.Context, t *testing.T) started {
 // startIn serves a Daemon of h in dir and waits for its socket.
 func startIn(ctx context.Context, t *testing.T, h *harness.Harness, dir string) started {
 	t.Helper()
-	s := started{socket: SocketPath(dir, os.Getpid()), done: make(chan error, 1)}
+	s := started{socket: contract.SocketPath(dir, os.Getpid()), done: make(chan error, 1)}
 	s.client = &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", s.socket)
 	}}}
@@ -174,8 +174,8 @@ func TestShutdownAndContextEndTheDaemon(t *testing.T) {
 	s.ended(t)
 }
 
-// Sockets keeps a live Daemon's socket and removes the stale ones.
-func TestSocketsRemovesStaleFiles(t *testing.T) {
+// The sweep keeps a live Daemon's socket and removes the stale ones.
+func TestSweepRemovesStaleFiles(t *testing.T) {
 	s := start(t.Context(), t)
 	hold, err := s.client.Get("http://daemon" + contract.RouteEvents)
 	if err != nil {
@@ -183,14 +183,15 @@ func TestSocketsRemovesStaleFiles(t *testing.T) {
 	}
 	defer func() { _ = hold.Body.Close() }()
 	dir := filepath.Dir(s.socket)
-	gone := SocketPath(dir, 1<<22+7)
-	silent := SocketPath(dir, os.Getppid())
+	gone := contract.SocketPath(dir, 1<<22+7)
+	silent := contract.SocketPath(dir, os.Getppid())
 	for _, file := range []string{gone, silent} {
 		if err := os.WriteFile(file, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	got := Sockets(dir)
+	sweep(dir)
+	got := contract.Sockets(dir)
 	if !slices.Equal(got, []string{s.socket}) {
 		t.Errorf("Sockets = %q, want only %q", got, s.socket)
 	}
@@ -214,7 +215,7 @@ func TestAStartingDaemonRemovesTheSocketOfADeadOne(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	left := SocketPath(dir, 1<<22+7)
+	left := contract.SocketPath(dir, 1<<22+7)
 	if err := os.WriteFile(left, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestATooLongSocketPathSaysSo(t *testing.T) {
 		_ = listener.Close()
 		t.Fatal("a socket path too long was listened on")
 	}
-	socket := SocketPath(dir, os.Getpid())
+	socket := contract.SocketPath(dir, os.Getpid())
 	if !strings.Contains(err.Error(), "too long") || !strings.Contains(err.Error(), strconv.Itoa(len(socket))) {
 		t.Errorf("the error is %q, want it to name the length %d", err, len(socket))
 	}

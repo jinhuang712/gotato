@@ -144,7 +144,7 @@ func startDaemonProcess(t *testing.T, bin string) (*measuredDaemon, time.Duratio
 // once it answers on its socket, with how long that took.
 func startDaemonIn(t *testing.T, bin, home, run string) (*measuredDaemon, time.Duration) {
 	t.Helper()
-	env := []string{"HOME=" + home, client.EnvRunDir + "=" + run, "PATH=" + os.Getenv("PATH"), "SHELL=", "TMPDIR=" + os.TempDir()}
+	env := []string{"HOME=" + home, contract.EnvRunDir + "=" + run, "PATH=" + os.Getenv("PATH"), "SHELL=", "TMPDIR=" + os.TempDir()}
 	for _, p := range catalog.Embedded().Providers {
 		for _, name := range p.Env {
 			env = append(env, name+"=")
@@ -159,7 +159,7 @@ func startDaemonIn(t *testing.T, bin, home, run string) (*measuredDaemon, time.D
 	// [LIVENESS] the Daemon is reaped when it ends, and killed if the test ends first.
 	go func() { d.ended = d.cmd.Wait(); close(d.exited) }()
 	t.Cleanup(d.stop)
-	d.client = client.New(client.Config{Socket: client.SocketPath(run, d.cmd.Process.Pid)})
+	d.client = client.New(client.Config{Socket: contract.SocketPath(run, d.cmd.Process.Pid)})
 	deadline := time.Now().Add(measureWait)
 	for !d.client.Healthy(context.Background()) {
 		if time.Now().After(deadline) {

@@ -13,7 +13,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -33,14 +32,14 @@ const (
 	stopTimeout = 30 * time.Second
 	// readHeaderTimeout bounds how long a Client takes to send its headers.
 	readHeaderTimeout = 10 * time.Second
-	// dialTimeout bounds how long Sockets waits for a Daemon to answer.
+	// dialTimeout bounds how long sweep waits for a Daemon to answer.
 	dialTimeout = time.Second
-	// runDirMode and socketMode keep the sockets to their user.
-	runDirMode = 0o700
+	// socketMode keeps the socket to its user.
 	socketMode = 0o600
-	// socketPrefix and socketSuffix frame a socket's file name.
-	socketPrefix = "daemon-"
-	socketSuffix = ".sock"
+	// bindingSuffix ends the name a socket is bound under before it is private.
+	// It is no longer than the ending it stands for, so the name fits where the
+	// socket's does.
+	bindingSuffix = ".new"
 )
 
 // Config is what Serve runs.
@@ -55,11 +54,6 @@ type Config struct {
 	Log io.Writer
 }
 
-// SocketPath is <runDir>/daemon-<pid>.sock.
-func SocketPath(runDir string, pid int) string {
-	return filepath.Join(runDir, socketPrefix+strconv.Itoa(pid)+socketSuffix)
-}
-
 // Serve listens on the Daemon's socket (mode 0600) and serves until ctx ends,
 // RouteShutdown is called, or every lease stayed 0 for Grace. It then drains
 // the harness, shuts the server down, closes the harness and removes the
@@ -71,10 +65,9 @@ func Serve(ctx context.Context, cfg Config) error {
 	if cfg.Log == nil {
 		cfg.Log = io.Discard
 	}
-	// A Daemon that was killed leaves its socket behind, and nothing else
-	// removes it: Clients would ask it again at each start. It goes before this
-	// Daemon's own socket appears, so who sees that one finds no dead one.
-	Sockets(cfg.RunDir)
+	// It goes before this Daemon's own socket appears, so who sees that one
+	// finds no dead one.
+	sweep(cfg.RunDir)
 	listener, socket, err := listen(cfg.RunDir)
 	if err != nil {
 		return err
@@ -91,22 +84,19 @@ func Serve(ctx context.Context, cfg Config) error {
 
 // listen opens the Daemon's socket in runDir.
 func listen(runDir string) (net.Listener, string, error) {
-	if err := os.MkdirAll(runDir, runDirMode); err != nil {
+	if err := os.MkdirAll(runDir, contract.RunDirMode); err != nil {
 		return nil, "", fmt.Errorf("daemon: create %s: %w", runDir, err)
 	}
-	socket := SocketPath(runDir, os.Getpid())
+	socket := contract.SocketPath(runDir, os.Getpid())
 	// [FAILURE-CLASS] the system refuses a long path with a bare "invalid argument"; the error names the cause.
 	if len(socket) > maxSocketPath {
 		return nil, "", fmt.Errorf("daemon: the socket path %s is too long: %d bytes, and the system allows %d", socket, len(socket), maxSocketPath)
 	}
-	// [LIVENESS] a socket left by an earlier process of this pid would block Listen.
-	if err := os.Remove(socket); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, "", fmt.Errorf("daemon: remove the old socket: %w", err)
-	}
 	// [SECURITY] only the user who runs the Daemon can talk to it. The socket
 	// is bound under a name no Client looks for, restricted, and only then
 	// given its name, so it is never there with a wider mode.
-	hidden := strings.TrimSuffix(socket, socketSuffix) + bindingSuffix
+	hidden := strings.TrimSuffix(socket, filepath.Ext(socket)) + bindingSuffix
+	// [LIVENESS] a socket that an earlier process of this pid left under the name would block Listen.
 	_ = os.Remove(hidden)
 	listener, err := net.Listen("unix", hidden)
 	if err != nil {
@@ -122,10 +112,6 @@ func listen(runDir string) (net.Listener, string, error) {
 
 // maxSocketPath is the longest path of a Unix socket the system allows.
 const maxSocketPath = len(syscall.RawSockaddrUnix{}.Path)
-
-// bindingSuffix ends the name a socket is bound under before it is private.
-// It is no longer than socketSuffix, so the name fits where the socket's does.
-const bindingSuffix = ".new"
 
 // waitForEnd waits for a reason to end and names it; failed is the server's
 // error when it stopped by itself.
@@ -181,69 +167,32 @@ func stop(ctx context.Context, h *harness.Harness, server *http.Server) error {
 	return errors.Join(drained, shut, h.Close(stopCtx))
 }
 
-// Sockets lists the sockets in runDir, and removes one whose process is gone
-// or whose socket is definitely defunct. Ambiguous dial errors (such as a
-// timeout or transient FD exhaustion) preserve the socket file.
-func Sockets(runDir string) []string {
-	matches, err := filepath.Glob(filepath.Join(runDir, socketPrefix+"*"+socketSuffix))
-	if err != nil {
-		return nil
-	}
-	var live []string
-	for _, socket := range matches {
-		if !alive(pidOf(socket)) {
-			_ = os.Remove(socket)
-			continue
-		}
-		switch probeSocket(socket) {
-		case socketLive:
-			live = append(live, socket)
-		case socketDefunct:
+// sweep removes the sockets in runDir whose process is gone, or that nothing
+// listens on. A Daemon that was killed leaves its socket, and nothing else
+// removes it: each Client would ask it again as it starts.
+func sweep(runDir string) {
+	for _, socket := range contract.Sockets(runDir) {
+		if !alive(contract.SocketPID(socket)) || defunct(socket) {
 			_ = os.Remove(socket)
 		}
 	}
-	return live
 }
 
-type socketProbe uint8
-
-const (
-	socketLive socketProbe = iota
-	socketDefunct
-	socketIndeterminate
-)
-
-// probeSocket checks whether something listens on socket, distinguishing
-// definitely defunct sockets from transient/ambiguous dial errors.
-func probeSocket(socket string) socketProbe {
+// defunct reports whether it is certain that nothing listens on socket. An
+// error that can pass, such as a timeout or too many open files, is no such
+// certainty.
+func defunct(socket string) bool {
 	conn, err := net.DialTimeout("unix", socket, dialTimeout)
 	if err == nil {
 		_ = conn.Close()
-		return socketLive
+		return false
 	}
-	if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ENOTSOCK) {
-		return socketDefunct
-	}
-	return socketIndeterminate
+	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT) || errors.Is(err, syscall.ENOTSOCK)
 }
 
 // Others lists the sockets in runDir but this process's own. One of them may
 // be dead.
 func Others(runDir string) []string {
-	matches, err := filepath.Glob(filepath.Join(runDir, socketPrefix+"*"+socketSuffix))
-	if err != nil {
-		return nil
-	}
-	own := SocketPath(runDir, os.Getpid())
-	return slices.DeleteFunc(matches, func(socket string) bool { return socket == own })
-}
-
-// pidOf reads the process ID from a socket's name, or 0.
-func pidOf(socket string) int {
-	name := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(socket), socketPrefix), socketSuffix)
-	pid, err := strconv.Atoi(name)
-	if err != nil {
-		return 0
-	}
-	return pid
+	own := contract.SocketPath(runDir, os.Getpid())
+	return slices.DeleteFunc(contract.Sockets(runDir), func(socket string) bool { return socket == own })
 }
