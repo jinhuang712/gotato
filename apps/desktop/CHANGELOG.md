@@ -159,6 +159,15 @@ Each card shows the whole of what its view shows a part of:
 
 Context can be previewed and compacted again once a Run was cut off in the middle of a compaction, where it stayed busy for good, also after a crash once the next message is sent. When the report cannot be written, Copy report as JSON says so and leaves the clipboard alone.
 
+The window writes a number, an amount and a time in one way each, on every card and page:
+
+- a value is rounded before its unit is chosen, so it reads `10k`, `1M`, `$1.00` or `1m 00s` where it read `10.0k`, `1000k`, `$1.000` or `60.0s`;
+- a share that is not nothing never reads as `0%`, and a count from 1,000 on that is written in full has its commas;
+- the average time of the calls to an MCP server reads `1.2s avg` or `40 ms avg`;
+- the times of a Segment and of a compaction are in the time zone of the window, like every other.
+
+The last label of a chart's axis stays inside the chart, where one with seconds or a day ran past the edge.
+
 <a id="desktop-changelog-model"></a>
 ### Model
 
