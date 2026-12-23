@@ -42,10 +42,10 @@ type mcpSession struct {
 // follow reads the servers now, at every notice of a change, and every
 // mcpEvery while the page is open.
 func (v *mcpSession) follow() {
-	if v.a.cfg.Backend == nil {
+	if v.a.daemon.Backend == nil {
 		return
 	}
-	ctx, stop := context.WithCancel(v.a.ctx)
+	ctx, stop := context.WithCancel(v.a.daemon.ctx)
 	ui.OnCleanup(stop)
 	ui.Watch(func() uint64 { return v.a.mcp.changed.Get() }, func(uint64, uint64) { v.read(ctx) })
 	go func() {
@@ -56,7 +56,7 @@ func (v *mcpSession) follow() {
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				v.a.cfg.Post(func() {
+				v.a.daemon.post(func() {
 					if ctx.Err() == nil {
 						v.read(ctx)
 					}
@@ -71,7 +71,7 @@ func (v *mcpSession) read(ctx context.Context) {
 		return
 	}
 	v.ask(ctx, "Could not load the MCP servers", func() ([]contract.SessionMCPServer, error) {
-		return v.a.cfg.Backend.SessionMCPServers(ctx, v.cv.id)
+		return v.a.daemon.SessionMCPServers(ctx, v.cv.id)
 	})
 }
 
@@ -86,11 +86,11 @@ func (v *mcpSession) turn(name string, on bool) {
 	}
 	before := v.list.Peek()
 	v.list.Set(servers)
-	ctx := v.a.ctx
+	ctx := v.a.daemon.ctx
 	v.changing++
 	v.ask(ctx, "The server could not be changed", func() ([]contract.SessionMCPServer, error) {
-		defer v.a.cfg.Post(func() { v.changing-- })
-		answer, err := v.a.cfg.Backend.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
+		defer v.a.daemon.post(func() { v.changing-- })
+		answer, err := v.a.daemon.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
 		if err != nil {
 			return before, err
 		}
@@ -104,7 +104,7 @@ func (v *mcpSession) ask(ctx context.Context, failed string, call func() ([]cont
 	reading := v.reading
 	go func() {
 		list, err := call()
-		v.a.cfg.Post(func() {
+		v.a.daemon.post(func() {
 			// [CONCURRENCY] a read begun before a change can answer after it.
 			if ctx.Err() != nil || reading != v.reading {
 				return

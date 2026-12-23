@@ -60,12 +60,12 @@ func (c *compactSizes) follow() {
 // the person turned that off.
 func (c *compactSizes) load() {
 	a := c.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
-	read := a.cfg.Backend.SoftCeilings
+	read := a.daemon.SoftCeilings
 	if a.prefs.Peek().SuggestSize {
-		read = a.cfg.Backend.SuggestSoftCeilings
+		read = a.daemon.SuggestSoftCeilings
 		c.asked = a.cfg.Now()
 	}
 	c.read(read)
@@ -75,8 +75,8 @@ func (c *compactSizes) read(read func(context.Context) (contract.SoftCeilings, e
 	c.asks++
 	ask := c.asks
 	go func() {
-		sizes, err := read(c.a.ctx)
-		c.a.cfg.Post(func() {
+		sizes, err := read(c.a.daemon.ctx)
+		c.a.daemon.post(func() {
 			// [LIMITATION] sizes that could not be read stay as they were, and are asked for again later: nobody waits for them.
 			if err == nil && ask == c.asks {
 				c.now.Set(sizes)
@@ -89,13 +89,13 @@ func (c *compactSizes) read(read func(context.Context) (contract.SoftCeilings, e
 // asks for the sizes again.
 func (c *compactSizes) set(model string, tokens int) {
 	a := c.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	c.problem.Set("")
 	go func() {
-		err := a.cfg.Backend.SetSoftCeiling(a.ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
-		a.cfg.Post(func() {
+		err := a.daemon.SetSoftCeiling(a.daemon.ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
+		a.daemon.post(func() {
 			if err != nil {
 				c.problem.Set(problemOf("The size could not be changed", err))
 				return

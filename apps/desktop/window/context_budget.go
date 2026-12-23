@@ -53,11 +53,11 @@ func (p *contextPage) followBudget() ui.Reader[int] {
 		return at
 	}
 	ui.Watch(now, func(at, _ budgetMoment) {
-		if len(cv.history.active) == 0 || cv.budget.at.covers(at) || a.cfg.Backend == nil {
+		if len(cv.history.active) == 0 || cv.budget.at.covers(at) || a.daemon.Backend == nil {
 			return
 		}
 		cancel()
-		ctx, stop := context.WithCancel(a.ctx)
+		ctx, stop := context.WithCancel(a.daemon.ctx)
 		cancel = stop
 		go p.readBudget(ctx, at, shown)
 	})
@@ -66,11 +66,11 @@ func (p *contextPage) followBudget() ui.Reader[int] {
 
 func (p *contextPage) readBudget(ctx context.Context, at budgetMoment, shown *ui.Signal[int]) {
 	a, cv := p.a, p.cv
-	report, err := a.cfg.Backend.Context(ctx, cv.id)
+	report, err := a.daemon.Context(ctx, cv.id)
 	if err != nil {
 		return
 	}
-	a.cfg.Post(func() {
+	a.daemon.post(func() {
 		// [DATA-LOSS] a superseded reading cannot replace a newer one.
 		if ctx.Err() != nil || cv.live.Peek() != at.state {
 			return

@@ -53,7 +53,7 @@ func (p *contextPage) followMessages() {
 			return
 		}
 		result.Set(nil)
-		ctx, stop := context.WithCancel(p.a.ctx)
+		ctx, stop := context.WithCancel(p.a.daemon.ctx)
 		cancel = stop
 		go p.loadMessages(ctx, at, result)
 	}
@@ -66,17 +66,17 @@ func (p *contextPage) followMessages() {
 func (p *contextPage) loadMessages(ctx context.Context, at messagesHead, shown *ui.Signal[*requestMessages]) {
 	a, cv := p.a, p.cv
 	result := &requestMessages{at: at}
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		result.err = errors.New("the Daemon is unavailable")
 	} else {
-		report, err := a.cfg.Backend.Context(ctx, cv.id)
+		report, err := a.daemon.Context(ctx, cv.id)
 		result.err = err
 		if err == nil {
 			result.rows = contextMessageRows(report)
 			result.beforeCompaction = report.CompactionPending
 		}
 	}
-	a.cfg.Post(func() {
+	a.daemon.post(func() {
 		// [DATA-LOSS] a superseded request cannot replace a newer preview.
 		if ctx.Err() != nil || messagesAt(cv.live.Peek()) != at {
 			return

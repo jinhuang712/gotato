@@ -89,13 +89,13 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 func (v *filesView) workingDiff(root, path string) {
 	a := v.a
 	a.label("Working tree vs HEAD").Tooltip("Includes changes outside this session")
-	ctx, cancel := context.WithTimeout(a.ctx, reviewTimeout)
+	ctx, cancel := context.WithTimeout(a.daemon.ctx, reviewTimeout)
 	ui.OnCleanup(cancel)
 	result := ui.NewSignalFunc[[]diffRow](nil, nil)
 	go func() {
 		before, after, err := gitVersions(ctx, root, path)
 		rows := reviewDiff(before, after, err)
-		a.cfg.Post(func() {
+		a.daemon.post(func() {
 			if ctx.Err() != context.Canceled {
 				result.Set(rows)
 			}

@@ -184,6 +184,6 @@ func (h *handing) pickFiles() {
 	}
 	go func() {
 		paths := h.a.cfg.PickFiles(h.a.cfg.Home)
-		h.a.cfg.Post(func() { h.handPaths(paths) })
+		h.a.daemon.post(func() { h.handPaths(paths) })
 	}()
 }

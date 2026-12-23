@@ -67,9 +67,9 @@ type App struct {
 	// kit builds the parts of the views, in the look every view draws with.
 	kit
 	cfg Config
-	// ctx ends when the window closes, and with it every call to the Daemon.
-	ctx  context.Context
-	stop context.CancelFunc
+	// daemon is how the window asks the Daemon, and stop ends every call.
+	daemon daemon
+	stop   context.CancelFunc
 
 	// convs holds the conversations opened or followed so far, by Session ID,
 	// most of them let go. followed changes each time one is added, so a view
@@ -203,7 +203,7 @@ func New(cfg Config) *App {
 	a := &App{
 		cfg:         cfg,
 		look:        colors,
-		ctx:         ctx,
+		daemon:      daemon{Backend: cfg.Backend, ctx: ctx, post: cfg.Post},
 		stop:        stop,
 		convs:       map[string]*conversation{},
 		followed:    ui.NewSignal(0),
@@ -245,7 +245,7 @@ func (a *App) initViews() {
 	a.handing = newHanding(a)
 	a.picker = newModelPicker(a)
 	a.compose = newComposerView(a)
-	a.thumbs = newThumbs(a.ctx, a.cfg.Preview, a.cfg.Post)
+	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)
 	a.lift = newLifting(a)
 	a.usage = newUsage(func() time.Time { return a.cfg.Now() }, a.conv, a.catalog)
 	a.used = newLedgerView(a)

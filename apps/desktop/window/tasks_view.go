@@ -106,12 +106,12 @@ func (v *tasksView) dismiss() bool {
 
 // read follows the outputs that show, until the page closes.
 func (v *tasksView) read() {
-	if v.a.cfg.Backend == nil {
+	if v.a.daemon.Backend == nil {
 		return
 	}
-	ctx, stop := context.WithCancel(v.a.ctx)
-	v.reader = newTaskReader(v.a.cfg.Backend.TaskOutput, func(key logKey, now logShown) {
-		v.a.cfg.Post(func() {
+	ctx, stop := context.WithCancel(v.a.daemon.ctx)
+	v.reader = newTaskReader(v.a.daemon.TaskOutput, func(key logKey, now logShown) {
+		v.a.daemon.post(func() {
 			// A read that ends after the page closed says nothing any more.
 			if ctx.Err() == nil {
 				v.log(key).Set(now)

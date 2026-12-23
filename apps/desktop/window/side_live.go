@@ -165,7 +165,7 @@ func (a *App) followRunning() {
 		ui.Watch(a.anyRunning, func(running, _ bool) { show(running) })
 	}
 	ui.WatchFunc(a.sessions.Get, func(list, _ []contract.SessionInfo) {
-		if a.cfg.Backend == nil {
+		if a.daemon.Backend == nil {
 			return
 		}
 		for _, s := range list {

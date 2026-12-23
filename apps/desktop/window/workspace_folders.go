@@ -145,7 +145,7 @@ func (s *spaceState) addFolder(src folderSource) {
 		if !ok {
 			return
 		}
-		s.a.cfg.Post(func() {
+		s.a.daemon.post(func() {
 			now := paths(src.list())
 			if !slices.Contains(now, dir) {
 				src.set(append(now, dir))

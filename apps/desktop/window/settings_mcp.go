@@ -48,14 +48,14 @@ func (v *mcpView) mcpVisible() bool {
 // reloadMCP reads the shared pool without starting any servers.
 func (v *mcpView) reloadMCP() {
 	a := v.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	v.reading++
 	read := v.reading
 	go func() {
-		list, err := a.cfg.Backend.MCPServers(a.ctx)
-		a.cfg.Post(func() {
+		list, err := a.daemon.MCPServers(a.daemon.ctx)
+		a.daemon.post(func() {
 			// [CONCURRENCY] a read begun before a change can finish after its refresh.
 			if read != v.reading {
 				return

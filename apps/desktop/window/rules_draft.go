@@ -88,14 +88,14 @@ func (d *rulesDraft) cancelPause() {
 func (s *spaceState) saveRules(d *rulesDraft) {
 	d.cancelPause()
 	text := d.text.Peek()
-	if d.saving || d.conflict.Peek() || text == d.saved || s.a.cfg.Backend == nil {
+	if d.saving || d.conflict.Peek() || text == d.saved || s.a.daemon.Backend == nil {
 		return
 	}
 	d.saving, d.sent = true, text
 	change := contract.ChangeWorkspace{Rules: &contract.ChangeRules{From: d.saved, Text: text}}
 	go func() {
-		w, err := s.a.cfg.Backend.ChangeWorkspace(s.a.ctx, d.id, change)
-		s.a.cfg.Post(func() { s.rulesSaved(d, text, w, err) })
+		w, err := s.a.daemon.ChangeWorkspace(s.a.daemon.ctx, d.id, change)
+		s.a.daemon.post(func() { s.rulesSaved(d, text, w, err) })
 	}()
 }
 
@@ -106,11 +106,11 @@ const closeWait = 2 * time.Second
 // keepRules saves the rules of every Workspace that the pause or a save under
 // way has not saved yet, and waits for it, as the window closes.
 func (s *spaceState) keepRules() {
-	if s.a.cfg.Backend == nil {
+	if s.a.daemon.Backend == nil {
 		return
 	}
 	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
-	ctx, cancel := context.WithTimeout(s.a.ctx, closeWait)
+	ctx, cancel := context.WithTimeout(s.a.daemon.ctx, closeWait)
 	defer cancel()
 	for _, d := range s.rules {
 		d.cancelPause()
@@ -118,11 +118,11 @@ func (s *spaceState) keepRules() {
 			continue
 		}
 		change := &contract.ChangeRules{From: d.saved, Text: d.text.Peek()}
-		_, err := s.a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+		_, err := s.a.daemon.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
 		if d.saving && client.IsCode(err, codeConflict) {
 			// The save under way reached the file first.
 			change.From = d.sent
-			_, err = s.a.cfg.Backend.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
+			_, err = s.a.daemon.ChangeWorkspace(ctx, d.id, contract.ChangeWorkspace{Rules: change})
 		}
 		if err == nil {
 			d.saved = change.Text
@@ -162,12 +162,12 @@ const (
 // answerConflict ends a conflict of the rules. The file's text is read again
 // first, since the Agent may have changed it once more.
 func (s *spaceState) answerConflict(d *rulesDraft, answer rulesAnswer) {
-	if s.a.cfg.Backend == nil {
+	if s.a.daemon.Backend == nil {
 		return
 	}
 	go func() {
-		list, err := s.a.cfg.Backend.Workspaces(s.a.ctx)
-		s.a.cfg.Post(func() {
+		list, err := s.a.daemon.Workspaces(s.a.daemon.ctx)
+		s.a.daemon.post(func() {
 			if err != nil {
 				d.failed.Set(sentence("The rules could not be read: " + reasonOf(err)))
 				return

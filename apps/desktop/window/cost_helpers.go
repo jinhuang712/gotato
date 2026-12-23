@@ -39,7 +39,7 @@ func helperCostOf(helpers []contract.Helper) helperCost {
 // stands until the next arrives, and when that fails.
 func (v *costView) followHelpers() {
 	a, cv := v.a, v.cv
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	cancel := func() {}
@@ -51,14 +51,14 @@ func (v *costView) followHelpers() {
 	now := func() moment { return moment{len(v.series.Get().requests), cv.state().Run().Running} }
 	ui.Watch(now, func(moment, moment) {
 		cancel()
-		ctx, stop := context.WithCancel(a.ctx)
+		ctx, stop := context.WithCancel(a.daemon.ctx)
 		cancel = stop
 		go func() {
-			helpers, err := a.cfg.Backend.Helpers(ctx, cv.id)
+			helpers, err := a.daemon.Helpers(ctx, cv.id)
 			if err != nil {
 				return
 			}
-			a.cfg.Post(func() {
+			a.daemon.post(func() {
 				// [DATA-LOSS] a superseded reading cannot replace a newer one.
 				if ctx.Err() == nil {
 					cv.helpers.Set(helperCostOf(helpers))

@@ -78,8 +78,8 @@ func (a *App) goesBack() bool { return a.back.Get().key != "" }
 // runs off the UI thread.
 func (a *App) promptBack(cv *conversation, p contract.Prompt, back goingBack) {
 	p.Before = string(back.before)
-	err := a.cfg.Backend.Prompt(a.ctx, cv.id, p)
-	a.cfg.Post(func() {
+	err := a.daemon.Prompt(a.daemon.ctx, cv.id, p)
+	a.daemon.post(func() {
 		if err != nil && a.selected.Peek() == cv.id && !ui.Untrack(a.goesBack) && a.draft.Peek() == back.kept {
 			cv.problem.Set(a.refused(cv, p.Text, err))
 			a.write(a.handing.adopt(p.Text, p.Attachments))

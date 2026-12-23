@@ -100,7 +100,7 @@ func (r *renaming) keep(text string) {
 	id, title := r.target.Peek().id, strings.TrimSpace(text)
 	r.target.Set(renameTarget{})
 	s, ok := r.a.session(id)
-	if !ok || title == "" || title == s.Title || r.a.cfg.Backend == nil {
+	if !ok || title == "" || title == s.Title || r.a.daemon.Backend == nil {
 		return
 	}
 	sessions := slices.Clone(r.a.sessions.Peek())
@@ -111,8 +111,8 @@ func (r *renaming) keep(text string) {
 	}
 	r.a.sessions.Set(sessions)
 	go func() {
-		if err := r.a.cfg.Backend.Rename(r.a.ctx, id, title); err != nil {
-			r.a.cfg.Post(func() {
+		if err := r.a.daemon.Rename(r.a.daemon.ctx, id, title); err != nil {
+			r.a.daemon.post(func() {
 				r.a.problem.Set(problemOf("The conversation could not be renamed", err))
 				r.a.reloadSessions()
 			})

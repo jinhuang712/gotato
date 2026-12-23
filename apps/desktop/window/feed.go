@@ -25,13 +25,13 @@ type feed struct {
 // They reach the UI thread in batches, so that a burst of deltas redraws
 // once, and the history in one batch, so that a long conversation opens whole.
 func (a *App) follow(cv *conversation) {
-	ctx, stop := context.WithCancel(a.ctx)
+	ctx, stop := context.WithCancel(a.daemon.ctx)
 	f := &feed{reading: true, anew: true}
 	cv.stop, cv.feed = stop, f
 	cv.read.Set(false)
 	// post runs fn on the UI thread unless the conversation was let go since.
 	post := func(fn func()) {
-		a.cfg.Post(func() {
+		a.daemon.post(func() {
 			if cv.feed == f {
 				fn()
 			}
@@ -46,7 +46,7 @@ func (a *App) follow(cv *conversation) {
 		}
 	}
 	go func() {
-		err := a.cfg.Backend.Watch(ctx, cv.id, Watcher{
+		err := a.daemon.Watch(ctx, cv.id, Watcher{
 			Apply:    func(e core.Event) { deliver(func() { f.inbox = append(f.inbox, e) }) },
 			CaughtUp: func() { deliver(func() { f.reading = false }) },
 			Reset:    func() { deliver(func() { f.inbox, f.reading, f.anew = nil, true, true }) },

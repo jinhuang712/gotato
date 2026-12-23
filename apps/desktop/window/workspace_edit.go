@@ -94,13 +94,13 @@ func (s *spaceState) deleteSection(id string) {
 // delete ends the Workspace and closes its view. Its folders and its
 // conversations stay.
 func (s *spaceState) delete(id string) {
-	if s.a.cfg.Backend == nil {
+	if s.a.daemon.Backend == nil {
 		return
 	}
 	s.edit.failed.Set(spaceFail{})
 	go func() {
-		err := s.a.cfg.Backend.RemoveWorkspace(s.a.ctx, id)
-		s.a.cfg.Post(func() {
+		err := s.a.daemon.RemoveWorkspace(s.a.daemon.ctx, id)
+		s.a.daemon.post(func() {
 			if err != nil {
 				s.edit.failed.Set(spaceFail{partDelete, reasonOf(err)})
 				return
@@ -140,15 +140,15 @@ func (s *spaceState) newBody() {
 func (s *spaceState) create() {
 	e := &s.edit
 	name := strings.TrimSpace(e.name.Peek())
-	if name == "" || s.making || s.a.cfg.Backend == nil {
+	if name == "" || s.making || s.a.daemon.Backend == nil {
 		return
 	}
 	s.making = true
 	e.failed.Set(spaceFail{})
 	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, s.a.conv()
 	go func() {
-		w, err := s.a.cfg.Backend.NewWorkspace(s.a.ctx, body)
-		s.a.cfg.Post(func() {
+		w, err := s.a.daemon.NewWorkspace(s.a.daemon.ctx, body)
+		s.a.daemon.post(func() {
 			s.making = false
 			if err != nil {
 				e.failed.Set(spaceFail{partCreate, reasonOf(err)})

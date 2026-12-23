@@ -83,18 +83,18 @@ func (k *keptRules) refreshRules() {
 // suggest more.
 func (k *keptRules) reloadRules() {
 	a := k.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	k.reading++
 	read := k.reading
 	go func() {
-		list, err := a.cfg.Backend.RulesEverywhere(a.ctx)
+		list, err := a.daemon.RulesEverywhere(a.daemon.ctx)
 		var features contract.ExperimentalState
 		if err == nil {
-			features, err = a.cfg.Backend.Experimental(a.ctx)
+			features, err = a.daemon.Experimental(a.daemon.ctx)
 		}
-		a.cfg.Post(func() {
+		a.daemon.post(func() {
 			// [CONCURRENCY] a read begun before a change can miss it, and the answer to the change reads again.
 			if read != k.reading || len(k.busy.Peek()) > 0 {
 				return
@@ -119,7 +119,7 @@ func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
 	}
 	k.mark(r.Path, on)
 	k.turn(r.Path, func(ctx context.Context) error {
-		_, err := k.a.cfg.Backend.SetRuleEnabled(ctx, r.Slug, change)
+		_, err := k.a.daemon.SetRuleEnabled(ctx, r.Slug, change)
 		return err
 	}, func() { k.mark(r.Path, !on) }, func(cv *conversation) bool {
 		return change.Workspace == "" || k.a.givenRulesOf(cv, change.Workspace)
@@ -130,7 +130,7 @@ func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
 func (k *keptRules) turnSuggest(on bool) {
 	k.suggest.Set(on)
 	k.turn(suggestSwitch, func(ctx context.Context) error {
-		_, err := k.a.cfg.Backend.SetExperimental(ctx, contract.SetExperimental{Remember: &on})
+		_, err := k.a.daemon.SetExperimental(ctx, contract.SetExperimental{Remember: &on})
 		return err
 	}, func() { k.suggest.Set(!on) }, everyConversation)
 }
@@ -144,8 +144,8 @@ func (k *keptRules) turn(key string, do func(context.Context) error, undo func()
 	k.busy.Peek()[key] = true
 	k.busy.Notify()
 	go func() {
-		err := do(a.ctx)
-		a.cfg.Post(func() {
+		err := do(a.daemon.ctx)
+		a.daemon.post(func() {
 			delete(k.busy.Peek(), key)
 			k.busy.Notify()
 			if err != nil {

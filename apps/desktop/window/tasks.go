@@ -167,27 +167,27 @@ func (v *taskCard) taskTime(t contract.TaskInfo) func() string {
 
 // reloadTasks asks the Daemon for its background tasks.
 func (a *App) reloadTasks() {
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	go func() {
-		tasks, err := a.cfg.Backend.Tasks(a.ctx)
+		tasks, err := a.daemon.Tasks(a.daemon.ctx)
 		if err != nil {
 			return
 		}
-		a.cfg.Post(func() { a.tasks.Set(tasks) })
+		a.daemon.post(func() { a.tasks.Set(tasks) })
 	}()
 }
 
 // stopTask stops a background task and reads the tasks again.
 func (v *taskCard) stopTask(id string) {
 	a := v.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	go func() {
-		err := a.cfg.Backend.StopTask(a.ctx, id)
-		a.cfg.Post(func() {
+		err := a.daemon.StopTask(a.daemon.ctx, id)
+		a.daemon.post(func() {
 			if err != nil {
 				a.problem.Set(problemOf("The background task could not be stopped", err))
 			}

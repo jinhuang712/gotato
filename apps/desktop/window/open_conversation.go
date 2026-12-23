@@ -26,7 +26,7 @@ func (a *App) choose(id string) {
 	a.problem.Set("")
 	a.picker.pickedModel.Set("")
 	a.picker.pickedEffort.Set("")
-	if a.cfg.Backend != nil {
+	if a.daemon.Backend != nil {
 		a.followNow(id)
 	}
 	a.selected.Set(id)

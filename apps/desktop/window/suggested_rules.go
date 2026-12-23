@@ -55,7 +55,7 @@ func (r *suggestedRules) reloadSuggested() {
 	ask := r.asks
 	go func() {
 		list, err := r.waitingRules()
-		r.a.cfg.Post(func() {
+		r.a.daemon.post(func() {
 			// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
 			if err == nil && ask == r.asks {
 				r.setSuggested(list)
@@ -68,11 +68,11 @@ func (r *suggestedRules) reloadSuggested() {
 // the person has the feature turned off.
 func (r *suggestedRules) waitingRules() ([]contract.RuleProposal, error) {
 	a := r.a
-	features, err := a.cfg.Backend.Experimental(a.ctx)
+	features, err := a.daemon.Experimental(a.daemon.ctx)
 	if err != nil || !features.Flags.Remember {
 		return nil, err
 	}
-	waiting, err := a.cfg.Backend.RuleProposals(a.ctx, contract.ProposalStatusPending)
+	waiting, err := a.daemon.RuleProposals(a.daemon.ctx, contract.ProposalStatusPending)
 	slices.SortStableFunc(waiting.Proposals, func(x, y contract.RuleProposal) int { return x.CreatedAt.Compare(y.CreatedAt) })
 	return waiting.Proposals, err
 }
@@ -146,7 +146,7 @@ func (r *suggestedRules) followSuggestion() {
 func (r *suggestedRules) approveSuggestion() {
 	a := r.a
 	r.answerSuggestion("The rule could not be saved", func(ctx context.Context, id string) error {
-		_, err := a.cfg.Backend.ApproveRuleProposal(ctx, id, contract.ApproveProposal{})
+		_, err := a.daemon.ApproveRuleProposal(ctx, id, contract.ApproveProposal{})
 		return err
 	}, func(p suggestion) {
 		a.settingsChanged(func(cv *conversation) bool {
@@ -158,7 +158,7 @@ func (r *suggestedRules) approveSuggestion() {
 // dismissSuggestion puts the suggestion shown away.
 func (r *suggestedRules) dismissSuggestion() {
 	r.answerSuggestion("The suggestion could not be dismissed", func(ctx context.Context, id string) error {
-		_, err := r.a.cfg.Backend.DismissRuleProposal(ctx, id)
+		_, err := r.a.daemon.DismissRuleProposal(ctx, id)
 		return err
 	}, func(suggestion) {})
 }
@@ -177,8 +177,8 @@ func (r *suggestedRules) answerSuggestion(failed string, answer func(ctx context
 	r.problem.Set("")
 	a.focusComposer()
 	go func() {
-		err := answer(a.ctx, now.ID)
-		a.cfg.Post(func() {
+		err := answer(a.daemon.ctx, now.ID)
+		a.daemon.post(func() {
 			r.answering = false
 			if err != nil {
 				r.problem.Set(problemOf(failed, err))

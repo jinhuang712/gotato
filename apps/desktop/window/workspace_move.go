@@ -16,7 +16,7 @@ func (s *spaceState) workIn(cv *conversation, dir string) {
 		s.move(cv, dir)
 	case dir != s.a.workspace.Peek():
 		s.a.workspace.Set(dir)
-		if s.a.cfg.Backend != nil {
+		if s.a.daemon.Backend != nil {
 			s.a.reload()
 		}
 	}
@@ -25,18 +25,18 @@ func (s *spaceState) workIn(cv *conversation, dir string) {
 // move makes a conversation work in dir from its next message on. The window
 // shows the place at once, and says so when the Daemon refuses it.
 func (s *spaceState) move(cv *conversation, dir string) {
-	if s.a.cfg.Backend == nil || dir == s.a.workspaceOf(cv) {
+	if s.a.daemon.Backend == nil || dir == s.a.workspaceOf(cv) {
 		return
 	}
 	cv.problem.Set("")
 	s.placeSession(cv.id, dir)
 	// [CONCURRENCY] a message sent right after a pick waits for the Daemon's answer, so its Run goes in the folder picked.
 	cv.inOrder(func() {
-		_, err := s.a.cfg.Backend.SetSessionWorkspace(s.a.ctx, cv.id, contract.SetSessionWorkspace{Workspace: dir, Detach: dir == ""})
+		_, err := s.a.daemon.SetSessionWorkspace(s.a.daemon.ctx, cv.id, contract.SetSessionWorkspace{Workspace: dir, Detach: dir == ""})
 		if err == nil {
 			return
 		}
-		s.a.cfg.Post(func() {
+		s.a.daemon.post(func() {
 			cv.problem.Set(notMoved(err))
 			s.a.reloadSessions()
 		})
@@ -70,7 +70,7 @@ func (s *spaceState) pickFolder() {
 	from := s.a.workspaceOf(cv)
 	go func() {
 		if dir, ok := s.a.cfg.PickFolder(from); ok {
-			s.a.cfg.Post(func() { s.workIn(cv, dir) })
+			s.a.daemon.post(func() { s.workIn(cv, dir) })
 		}
 	}()
 }

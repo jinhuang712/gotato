@@ -21,8 +21,8 @@ func (v *mcpView) mcpAction(server contract.MCPServerInfo, target contract.MCPSt
 	v.busy.Peek()[server.Name] = target
 	v.busy.Notify()
 	go func() {
-		info, problem := v.changeConnection(a.ctx, server, target)
-		a.cfg.Post(func() {
+		info, problem := v.changeConnection(a.daemon.ctx, server, target)
+		a.daemon.post(func() {
 			delete(v.busy.Peek(), server.Name)
 			v.busy.Notify()
 			if problem != "" {
@@ -51,7 +51,7 @@ func (v *mcpView) changeConnection(ctx context.Context, server contract.MCPServe
 	var saved contract.MCPServerInfo
 	off := target == contract.MCPStateOff
 	if off || server.Disabled {
-		info, err := v.a.cfg.Backend.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
+		info, err := v.a.daemon.ChangeMCPServer(ctx, server.Name, contract.ChangeMCPServer{Disabled: &off})
 		if err != nil {
 			return saved, problemOf("The server could not be changed", err)
 		}
@@ -60,7 +60,7 @@ func (v *mcpView) changeConnection(ctx context.Context, server contract.MCPServe
 		}
 		saved = info
 	}
-	info, err := v.a.cfg.Backend.CheckMCPServer(ctx, server.Name)
+	info, err := v.a.daemon.CheckMCPServer(ctx, server.Name)
 	// [FAILURE-CLASS] enabling the server may already have succeeded.
 	if err != nil {
 		return saved, problemOf("Could not connect to "+server.Name, err)

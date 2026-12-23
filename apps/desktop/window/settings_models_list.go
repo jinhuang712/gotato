@@ -269,7 +269,7 @@ func (m *modelsView) makeDefault(id string) {
 		c.DefaultModel = id
 		return c
 	})
-	m.change("The default could not be changed", "", func(ctx context.Context) error { return m.a.cfg.Backend.SetDefault(ctx, id) })
+	m.change("The default could not be changed", "", func(ctx context.Context) error { return m.a.daemon.SetDefault(ctx, id) })
 }
 
 // showSwitch builds the switch that offers a model in the composer. A turn
@@ -292,7 +292,7 @@ func (m *modelsView) showSwitch(x contract.ShownModel, name string) {
 		}
 		m.hold(provider, held)
 		m.change("The model could not be changed", "", func(ctx context.Context) error {
-			return a.cfg.Backend.ShowModel(ctx, contract.ShowModel{Model: x.ID, Shown: v})
+			return a.daemon.ShowModel(ctx, contract.ShowModel{Model: x.ID, Shown: v})
 		}, a.sizes.load)
 	})
 	a.onOff("show-"+x.ID, on, "Offer "+name)

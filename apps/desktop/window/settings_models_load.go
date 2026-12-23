@@ -86,13 +86,13 @@ func (m *modelsView) missingModels() missing {
 // loadProvider asks the Daemon for a provider's models.
 func (m *modelsView) loadProvider(id string) {
 	a := m.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	m.loading[id] = true
 	go func() {
-		models, err := a.cfg.Backend.Provider(a.ctx, id)
-		a.cfg.Post(func() {
+		models, err := a.daemon.Provider(a.daemon.ctx, id)
+		a.daemon.post(func() {
 			again := m.again[id]
 			delete(m.loading, id)
 			delete(m.again, id)
@@ -119,13 +119,13 @@ func (m *modelsView) loadProvider(id string) {
 // done, beside about.
 func (m *modelsView) change(failed, about string, do func(ctx context.Context) error, after ...func()) {
 	a := m.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	m.fail("", "")
 	go func() {
-		err := do(a.ctx)
-		a.cfg.Post(func() {
+		err := do(a.daemon.ctx)
+		a.daemon.post(func() {
 			if err != nil {
 				m.fail(about, problemOf(failed, err))
 				return
@@ -145,7 +145,7 @@ func (m *modelsView) change(failed, about string, do func(ctx context.Context) e
 func (m *modelsView) refreshCatalog() {
 	workspace := m.a.workspace.Peek()
 	m.change("The catalog could not be refreshed", "", func(ctx context.Context) error {
-		_, err := m.a.cfg.Backend.RefreshCatalog(ctx, workspace)
+		_, err := m.a.daemon.RefreshCatalog(ctx, workspace)
 		return err
 	})
 }

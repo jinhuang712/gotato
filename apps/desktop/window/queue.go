@@ -114,12 +114,12 @@ func (a *App) removeQueued(id models.MessageID) {
 // its text to then.
 func (a *App) withdraw(id models.MessageID, then func(text string)) {
 	cv := a.conv()
-	if cv == nil || a.cfg.Backend == nil {
+	if cv == nil || a.daemon.Backend == nil {
 		return
 	}
 	go func() {
-		back, err := a.cfg.Backend.Withdraw(a.ctx, cv.id, string(id))
-		a.cfg.Post(func() {
+		back, err := a.daemon.Withdraw(a.daemon.ctx, cv.id, string(id))
+		a.daemon.post(func() {
 			switch {
 			case err == nil:
 				then(back.Text)

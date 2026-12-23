@@ -116,7 +116,7 @@ func (m *modelsView) planLabel() {
 // startSignIn starts a sign-in with ChatGPT.
 func (m *modelsView) startSignIn() {
 	a := m.a
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	v := &m.signIn
@@ -125,8 +125,8 @@ func (m *modelsView) startSignIn() {
 	v.state.Set(signInStarting)
 	window := ui.Current()
 	go func() {
-		started, err := a.cfg.Backend.SignIn(a.ctx, contract.ProviderChatGPT)
-		a.cfg.Post(func() {
+		started, err := a.daemon.SignIn(a.daemon.ctx, contract.ProviderChatGPT)
+		a.daemon.post(func() {
 			switch {
 			case attempt != v.attempt:
 			case err != nil:
@@ -184,13 +184,13 @@ func (m *modelsView) followSignIn() {
 func (m *modelsView) askSignIn() {
 	a := m.a
 	// [LIVENESS] a window that closed does not go on asking a Daemon its calls no longer reach.
-	if a.ctx.Err() != nil {
+	if a.daemon.ctx.Err() != nil {
 		return
 	}
 	attempt := m.signIn.attempt
 	go func() {
-		now, err := a.cfg.Backend.SignInState(a.ctx, contract.ProviderChatGPT)
-		a.cfg.Post(func() {
+		now, err := a.daemon.SignInState(a.daemon.ctx, contract.ProviderChatGPT)
+		a.daemon.post(func() {
 			if attempt == m.signIn.attempt {
 				m.signInAnswered(now, err)
 			}

@@ -16,7 +16,7 @@ const retryPause = time.Second
 // Start loads what the Daemon lists and follows its notices until the App
 // closes. Call it once, before the window draws.
 func (a *App) Start() {
-	if a.cfg.Backend == nil {
+	if a.daemon.Backend == nil {
 		return
 	}
 	a.trackSeen()
@@ -29,13 +29,13 @@ func (a *App) Start() {
 func (a *App) reload() {
 	workspace := a.workspace.Peek()
 	go func() {
-		status, err := a.cfg.Backend.Status(a.ctx)
+		status, err := a.daemon.Status(a.daemon.ctx)
 		if err != nil {
-			a.cfg.Post(func() { a.lost(err) })
+			a.daemon.post(func() { a.lost(err) })
 			return
 		}
-		catalog, err := a.cfg.Backend.Catalog(a.ctx, workspace)
-		a.cfg.Post(func() {
+		catalog, err := a.daemon.Catalog(a.daemon.ctx, workspace)
+		a.daemon.post(func() {
 			a.status.Set(status)
 			a.link.Set(linkUp)
 			a.startFailed.Set(false)
@@ -62,8 +62,8 @@ func (a *App) reloadSessions() {
 	a.sessionRequest++
 	request := a.sessionRequest
 	go func() {
-		list, err := a.cfg.Backend.Sessions(a.ctx)
-		a.cfg.Post(func() {
+		list, err := a.daemon.Sessions(a.daemon.ctx)
+		a.daemon.post(func() {
 			// [CONCURRENCY] A late list must not restart the marks of a finished Run.
 			if request != a.sessionRequest {
 				return
@@ -82,14 +82,14 @@ func (a *App) reloadSessions() {
 // listen follows the Daemon's notices. When the connection drops it says
 // so, waits, and loads everything again once the Daemon answers.
 func (a *App) listen() {
-	for a.ctx.Err() == nil {
-		err := a.cfg.Backend.Notices(a.ctx, func(n contract.Notice) {
-			a.cfg.Post(func() { a.noticed(n) })
+	for a.daemon.ctx.Err() == nil {
+		err := a.daemon.Notices(a.daemon.ctx, func(n contract.Notice) {
+			a.daemon.post(func() { a.noticed(n) })
 		})
-		if a.ctx.Err() != nil {
+		if a.daemon.ctx.Err() != nil {
 			return
 		}
-		a.cfg.Post(func() {
+		a.daemon.post(func() {
 			a.lost(err)
 			if err != nil {
 				gone := a.status.Peek()
@@ -98,11 +98,11 @@ func (a *App) listen() {
 			}
 		})
 		select {
-		case <-a.ctx.Done():
+		case <-a.daemon.ctx.Done():
 			return
 		case <-time.After(retryPause):
 		}
-		a.cfg.Post(a.reload)
+		a.daemon.post(a.reload)
 	}
 }
 

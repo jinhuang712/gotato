@@ -58,8 +58,8 @@ func newSpaceState(a *App) spaceState {
 func (s *spaceState) reload() {
 	gen := s.gen
 	go func() {
-		list, err := s.a.cfg.Backend.Workspaces(s.a.ctx)
-		s.a.cfg.Post(func() {
+		list, err := s.a.daemon.Workspaces(s.a.daemon.ctx)
+		s.a.daemon.post(func() {
 			if err == nil && gen == s.gen {
 				s.set(list)
 				s.loadSkills()
@@ -152,12 +152,12 @@ func (s *spaceState) show(target wsTarget, folders []string) {
 func (s *spaceState) loadSkills() {
 	t := s.target.Peek()
 	w, ok := s.byID(t.id)
-	if !ok || s.a.cfg.Backend == nil {
+	if !ok || s.a.daemon.Backend == nil {
 		return
 	}
 	go func() {
-		catalog, err := s.a.cfg.Backend.Catalog(s.a.ctx, w.Dir)
-		s.a.cfg.Post(func() {
+		catalog, err := s.a.daemon.Catalog(s.a.daemon.ctx, w.Dir)
+		s.a.daemon.post(func() {
 			if err == nil && s.target.Peek() == t {
 				s.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))
 			}

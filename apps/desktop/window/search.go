@@ -119,16 +119,16 @@ func (s *searching) drop() {
 func (s *searching) run() {
 	s.wait()
 	text, by := strings.TrimSpace(s.text.Peek()), s.by.Peek()
-	if text == "" || s.a.cfg.Backend == nil {
+	if text == "" || s.a.daemon.Backend == nil {
 		return
 	}
 	s.drop()
 	asked := s.asked
-	ctx, cancel := context.WithCancel(s.a.ctx)
+	ctx, cancel := context.WithCancel(s.a.daemon.ctx)
 	s.cancel = cancel
 	go func() {
-		result, err := s.a.cfg.Backend.Search(ctx, contract.SearchQuery{Text: text, By: by})
-		s.a.cfg.Post(func() {
+		result, err := s.a.daemon.Search(ctx, contract.SearchQuery{Text: text, By: by})
+		s.a.daemon.post(func() {
 			if asked != s.asked {
 				return
 			}

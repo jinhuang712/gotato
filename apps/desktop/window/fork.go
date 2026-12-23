@@ -34,14 +34,14 @@ func (a *App) forkWhole(id string) {
 // before a message, or all of it with none, and then runs then. Why it could
 // not goes to problem.
 func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
-	if a.cfg.Backend == nil || a.forking {
+	if a.daemon.Backend == nil || a.forking {
 		// [CONCURRENCY] a double click asks for one conversation, and its second click may come before the Daemon answers the first.
 		return
 	}
 	a.forking = true
 	go func() {
-		info, err := a.cfg.Backend.Fork(a.ctx, id, contract.Fork{Before: before})
-		a.cfg.Post(func() {
+		info, err := a.daemon.Fork(a.daemon.ctx, id, contract.Fork{Before: before})
+		a.daemon.post(func() {
 			a.forking = false
 			if err != nil {
 				problem.Set(problemOf("The conversation could not be forked", err))
