@@ -20,9 +20,9 @@ func (f *fakeSpaces) held() (let func()) {
 // "taxes", and the pane each leaves them on.
 var goesElsewhere = map[string]struct {
 	leave func(a *App)
-	stand pane
+	stand paneKind
 }{
-	"to the conversation":  {func(a *App) { a.spaces.close() }, paneBody},
+	"to the conversation":  {func(a *App) { a.panes.close() }, paneBody},
 	"to another Workspace": {func(a *App) { a.spaces.open("boat") }, paneWorkspace},
 	"to Settings":          {func(a *App) { a.ToggleSettings() }, paneSettings},
 }
@@ -94,7 +94,7 @@ func TestALateRefusalIsSaidOverTheComposer(t *testing.T) {
 			if r.shows("The Workspace is in use.") {
 				t.Error("a view that asked for nothing shows the refusal")
 			}
-			r.app.spaces.close()
+			r.app.panes.close()
 			settle(r.tt)
 			if !r.shows(c.want) {
 				t.Errorf("the conversation shows %q, want %q", r.tt.Texts(), c.want)
@@ -118,7 +118,7 @@ func TestALateRefusalOfARuleIsSaidOverTheComposer(t *testing.T) {
 	if r.shows(said) {
 		t.Error("the view of the Workspace shows the refusal")
 	}
-	r.app.spaces.close()
+	r.app.panes.close()
 	settle(r.tt)
 	if !r.shows(said) {
 		t.Errorf("the conversation shows %q", r.tt.Texts())

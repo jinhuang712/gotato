@@ -271,8 +271,7 @@ func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
 	// Either answer says the Daemon is up: one that came later would say so
 	// in the middle of a test.
 	r.until("the catalog and the list load", func() bool { return r.app.catalog.heard() && r.app.convs.sessions.Peek() != nil })
-	r.app.panes.settingsShown.Set(true)
-	r.app.panes.settingsPage.Set(pageModels)
+	r.app.panes.showPage(pageModels)
 	r.tt.Frame()
 	r.until("the models load", func() bool { return r.app.models.read() == 2 })
 	r.tt.Frame()

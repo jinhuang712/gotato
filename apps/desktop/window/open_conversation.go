@@ -24,7 +24,7 @@ func (a *App) OpenSession(id string) {
 
 // open shows the conversation of a Session and follows it.
 func (a *App) open(id string) {
-	a.panes.showOnly(paneBody)
+	a.panes.close()
 	a.draft.focus()
 	a.choose(id)
 }
@@ -42,7 +42,7 @@ func (a *App) choose(id string) {
 // standpoint is where the person stands in the window: what shows under the
 // header, and the conversation, or which of the new ones.
 type standpoint struct {
-	pane         pane
+	pane         paneKind
 	conversation string
 	started      int
 }
@@ -61,7 +61,7 @@ func (a *App) startNew() {
 	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
 	// to show for a moment, followSeen would keep a result nobody saw as looked at.
 	a.convs.selected.Set("")
-	a.panes.showOnly(paneBody)
+	a.panes.close()
 	a.picker.pickedModel.Set("")
 	a.picker.pickedEffort.Set("")
 	a.draft.focus()

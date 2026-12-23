@@ -43,8 +43,7 @@ var (
 	iconQueue     = icon(`<path d="M2.6 4.8 4.9 7.1 2.6 9.4M7.4 4.6h6M7.4 8h6M3.2 11.4h10.2"/>`)
 )
 
-// The icons of Settings: of the sections of its pages, and of its pages, in
-// the order of settingsPages.
+// The icons of Settings: of its pages, and of the sections of a page.
 var (
 	iconModels     = icon(`<path d="M8 2.3 13.2 5.1v5.8L8 13.7 2.8 10.9V5.1z"/><path d="M2.8 5.1 8 7.9l5.2-2.8M8 7.9v5.8"/>`)
 	iconCompaction = icon(`<path d="m5 2.8 3 3 3-3M5 13.2l3-3 3 3M3 8h10"/>`)
@@ -53,5 +52,4 @@ var (
 	iconTheme      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4a5.6 5.6 0 0 1 0 11.2z" fill="currentColor" stroke="none"/>`)
 	iconKeys       = icon(`<rect x="1.9" y="4" width="12.2" height="8.6" rx="2"/><path d="M4.9 7h.01M8 7h.01M11.1 7h.01M5.6 9.9h4.8"/>`)
 	iconAbout      = icon(`<circle cx="8" cy="8" r="5.6"/><path d="M8 7.3v3.5M8 5.2h.01"/>`)
-	pageIcons      = [...]*ui.SVG{iconModels, iconToolOther, iconRule, iconTheme, iconKeys, iconAbout}
 )

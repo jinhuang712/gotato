@@ -56,7 +56,7 @@ func TestSnapshotCost(t *testing.T) {
 			noRates(a)
 		}
 		view := func() {
-			a.panes.openInspection(inspectionTarget{card: cardCost})
+			a.panes.showInspection(inspectionTarget{card: cardCost})
 			a.View()
 		}
 		snapEach(t, "cost-"+c.name, image.Pt(c.width, c.height), view, func(tt *ui.Tester) {

@@ -166,7 +166,7 @@ func TestEnterOpensOnlyWhatTheTextFound(t *testing.T) {
 	r.tt.Type("xyz")
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Frame()
-	if got := r.app.convs.selected.Peek(); got != "" || !r.app.search.shows() {
+	if got := r.app.convs.selected.Peek(); got != "" || r.app.panes.shown() != paneSearch {
 		t.Errorf("Enter opened %q, which an earlier text found", got)
 	}
 	r.until("the search looks at once", func() bool { return r.shows("No conversation holds “taskxyz”.") })

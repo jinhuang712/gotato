@@ -200,8 +200,7 @@ func greetingScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 func segmentThumbScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	t.Helper()
 	r := newRig(t)
-	r.app.panes.settingsShown.Set(true)
-	r.app.panes.settingsPage.Set(pageAppearance)
+	r.app.panes.showPage(pageAppearance)
 	settle(r.tt)
 	first, ok := r.tt.Find("Brief")
 	last, found := r.tt.Find("Verbose")

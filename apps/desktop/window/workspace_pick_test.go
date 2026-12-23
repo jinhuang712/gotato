@@ -164,7 +164,7 @@ func TestMakingAWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if got := r.app.spaces.page.Peek(); got == nil || got.id != "" {
+	if got := r.app.panes.now.Peek().space; got == nil || got.id != "" {
 		t.Fatalf("the view shows %+v", got)
 	}
 	if !r.tt.Focused("Name") {
@@ -226,8 +226,8 @@ func TestTheDraftOfAWorkspace(t *testing.T) {
 	r.tt.Type("Dropped")
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
-	if r.app.spaces.shows() || len(r.daemon.spaces.madeList()) != 0 {
-		t.Fatalf("Escape left the view or wrote: %v %+v", r.app.spaces.shows(), r.daemon.spaces.madeList())
+	if r.app.panes.shown() == paneWorkspace || len(r.daemon.spaces.madeList()) != 0 {
+		t.Fatalf("Escape left the view or wrote: %v %+v", r.app.panes.shown() == paneWorkspace, r.daemon.spaces.madeList())
 	}
 	r.app.workspace.Set(taxesDir)
 	r.app.spaces.openNew()
@@ -251,7 +251,7 @@ func TestARefusedCreateIsSaid(t *testing.T) {
 	r.tt.Type("Boat")
 	r.tt.Key(0, ui.KeyEnter)
 	r.until("the reason shows", func() bool { return r.shows("A Workspace of that name exists") })
-	if got := r.app.spaces.page.Peek(); got == nil || got.id != "" {
+	if got := r.app.panes.now.Peek().space; got == nil || got.id != "" {
 		t.Errorf("the view shows %+v", got)
 	}
 }
@@ -274,7 +274,7 @@ func TestTheHeaderLineOfAWorkspace(t *testing.T) {
 	r.press("Taxes")
 	r.press("Open Workspace")
 	if !r.showsSpace("taxes") {
-		t.Errorf("a click opened %+v", r.app.spaces.page.Peek())
+		t.Errorf("a click opened %+v", r.app.panes.now.Peek().space)
 	}
 }
 

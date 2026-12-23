@@ -218,7 +218,7 @@ func (a *App) initViews() {
 	a.moreOpen = ui.NewSignal(false)
 	a.spaces = newSpaceState(a)
 	a.search = newSearching(a)
-	a.panes = newPanes(a.convs, a.spaces, &a.search)
+	a.panes = newPanes(a.convs)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
 	a.sizes = newCompactSizes(a.daemon, a.now, a.prefs, a.convs, &a.picker)

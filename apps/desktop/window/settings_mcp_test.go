@@ -126,8 +126,7 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 	r.daemon.mcp.list = list
 	r.daemon.mcp.mu.Unlock()
 	r.app.opener.open = func(string) {}
-	r.app.panes.settingsShown.Set(true)
-	r.app.panes.settingsPage.Set(pageMCP)
+	r.app.panes.showPage(pageMCP)
 	want := mcpAsk
 	if len(list.Servers) > 0 {
 		want = list.Servers[len(list.Servers)-1].Name
@@ -233,8 +232,8 @@ func TestTheMCPPageAsksTheAgentForAnyOtherChange(t *testing.T) {
 		}
 		settle(r.tt)
 		draft := r.app.draft.Peek()
-		if r.app.panes.settingsShown.Peek() || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "/.config/gotato/mcp.json") {
-			t.Errorf("asking the Agent left Settings shown %v with the draft %q", r.app.panes.settingsShown.Peek(), draft)
+		if r.app.panes.shown() == paneSettings || !strings.Contains(draft, "MCP server") || !strings.Contains(draft, "/.config/gotato/mcp.json") {
+			t.Errorf("asking the Agent left Settings shown %v with the draft %q", r.app.panes.shown() == paneSettings, draft)
 		}
 	}
 }
@@ -268,11 +267,11 @@ func TestSnapshotMCPServers(t *testing.T) {
 	list.Servers[0].Name = "design-system-production-reader"
 	small.mcp.list.hear(list)
 	snap(t, "settings-mcp-narrow", 640, 480, small.View)
-	small.mcp.usage.Set(true)
+	small.panes.showPage(pageMCPUse)
 	snap(t, "settings-mcp-narrow-usage", 640, 480, small.View)
 	for i, name := range []string{"by-server", "by-tool"} {
 		a := page()
-		a.mcp.usage.Set(true)
+		a.panes.showPage(pageMCPUse)
 		a.mcp.by.Set(i)
 		snap(t, "settings-mcp-"+name, snapWidth, snapHeight, a.View)
 	}

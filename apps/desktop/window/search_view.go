@@ -40,7 +40,7 @@ func (s *searching) view() {
 		ui.Column().Style(column, style.Padding(gapLoose, inspectionPad, inspectionPad, inspectionPad), style.Gap(searchGap)).Children(func() {
 			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
 				s.textField()
-				s.a.iconButton("close-search", iconClose, "Close").OnClick(s.close)
+				s.a.iconButton("close-search", iconClose, "Close").OnClick(s.a.panes.close)
 			})
 			s.pills()
 			s.summary()

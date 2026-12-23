@@ -70,8 +70,9 @@ func TestPanesOpenWithNoDaemon(t *testing.T) {
 		r := &cardRig{t, a, ui.NewTester(a.View, snapWidth, snapHeight)}
 		r.saysAll("The Daemon did not start.")
 		a.ToggleSettings()
-		for page := range settingsPages {
-			a.panes.settingsPage.Set(page)
+		for i := range settingsPages {
+			page := settingsPage(i)
+			a.panes.showPage(page)
 			settle(r.tt)
 			if page == pageRules {
 				r.click("Suggest rules")

@@ -11,13 +11,11 @@ import (
 )
 
 // spaceState is what the window knows of the named Workspaces: the list the
-// Daemon gave, the view that shows one, and what the person typed into it.
+// Daemon gave, and the rules the person typed into the view of one.
 type spaceState struct {
 	a *App
 	// list is the Daemon's list, by name.
 	list *mirror[contract.WorkspaceList]
-	// page is the open Workspace view, and nil while it is closed.
-	page *ui.Signal[*spacePage]
 	// rules holds the text of the rules the person typed, by Workspace ID,
 	// for as long as the window lives, so that no text is lost with a view.
 	rules map[string]*rulesDraft
@@ -28,8 +26,7 @@ type spaceState struct {
 // newSpaceState returns the state of a window that knows no Workspace.
 func newSpaceState(a *App) *spaceState {
 	s := &spaceState{
-		a: a, page: ui.NewSignal[*spacePage](nil),
-		rules: map[string]*rulesDraft{}, pickOpen: ui.NewSignal(false),
+		a: a, rules: map[string]*rulesDraft{}, pickOpen: ui.NewSignal(false),
 	}
 	s.list = newMirror(a.daemon, always(Backend.Workspaces), s.answered)
 	return s
@@ -42,7 +39,7 @@ func (s *spaceState) answered(err error) {
 		return
 	}
 	s.followList()
-	if p := s.page.Peek(); p != nil {
+	if p := s.a.panes.now.Peek().space; p != nil {
 		s.loadSkills(p)
 	}
 	s.a.rules.refreshRules()
@@ -57,9 +54,9 @@ func (s *spaceState) followList() {
 			d.read(w.Rules)
 		}
 	}
-	if p := s.page.Peek(); p != nil && p.id != "" {
+	if p := s.a.panes.now.Peek().space; p != nil && p.id != "" {
 		if _, ok := s.byID(p.id); !ok {
-			s.close()
+			s.a.panes.close()
 		}
 	}
 }

@@ -81,10 +81,10 @@ func TestProgressLineOpensAnywhere(t *testing.T) {
 	} {
 		r.tt.ClickAt(at)
 		settle(r.tt)
-		if got := r.app.panes.inspection.Peek().card; got != cardProgress {
+		if got := r.app.panes.now.Peek().target.card; got != cardProgress {
 			t.Errorf("a click at %v of %v opened %q", at, box, got)
 		}
-		r.app.panes.collapseInspection()
+		r.app.panes.close()
 		settle(r.tt)
 	}
 }

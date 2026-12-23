@@ -136,7 +136,7 @@ func (d *deck) draw() string {
 func (a *App) typed(line string) {
 	letters := []rune(line)
 	count := ui.NewAnimated(0, ui.Animation{Duration: time.Duration(len(letters)) * letterTime, Ease: ui.Linear, Delay: foldTime})
-	ui.Watch(func() bool { return a.panes.shown() == paneBody }, func(shows, _ bool) {
+	ui.Watch(a.panes.on(paneBody), func(shows, _ bool) {
 		if shows {
 			count.Set(float32(len(letters)))
 		}

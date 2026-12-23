@@ -33,7 +33,7 @@ func (b *sidebar) spaceHead(it sideItem, top float32) {
 
 // spaceShows reports whether the view of a Workspace shows.
 func (b *sidebar) spaceShows(id string) func() bool {
-	return func() bool { p := b.a.spaces.page.Get(); return p != nil && p.id == id }
+	return func() bool { p := b.a.panes.now.Get().space; return p != nil && p.id == id }
 }
 
 // spaceLink builds the button over a Workspace's header, which opens its

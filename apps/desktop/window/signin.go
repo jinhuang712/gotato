@@ -95,7 +95,7 @@ func (m *modelsView) unconnected() bool { return m.a.catalog.heard() && !m.a.cat
 func (m *modelsView) connectLine() {
 	a := m.a
 	ui.Show(func() bool { return m.unconnected() && a.link.Get() == linkUp }, func() {
-		ui.ButtonBase().Key("connect").OnClick(a.panes.openModels).
+		ui.ButtonBase().Key("connect").OnClick(func() { a.openSettings(pageModels) }).
 			Style(s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(a.look.text2), s.Background(a.look.fill), s.Hover(s.Background(a.look.fill2))).
 			Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Start)).Children(func() {

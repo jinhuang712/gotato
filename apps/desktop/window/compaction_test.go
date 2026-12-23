@@ -207,7 +207,7 @@ func TestACompactionUnfoldsWhatItKept(t *testing.T) {
 
 func TestSnapshotCompactionUsage(t *testing.T) {
 	a, _ := compactedApp(t)
-	a.panes.openInspection(inspectionTarget{card: usageTarget})
+	a.panes.showInspection(inspectionTarget{card: usageTarget})
 	snap(t, "compaction-usage", snapWidth, snapHeight, a.View)
 }
 

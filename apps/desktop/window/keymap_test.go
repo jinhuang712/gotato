@@ -38,23 +38,23 @@ func TestKeymapFromPrefs(t *testing.T) {
 		}
 	}
 	tt.Key(ui.Cmd|ui.Shift, ui.KeyI)
-	if a.panes.showsInspection() {
+	if a.panes.shown() == paneInspection {
 		t.Fatal("old shortcut opened context")
 	}
 	tt.Key(ui.Cmd, ui.KeyJ)
 	settle(tt)
-	if !a.panes.showsInspection() {
+	if a.panes.shown() != paneInspection {
 		t.Fatal("remapped shortcut did not open context")
 	}
-	a.panes.settingsShown.Set(true)
-	a.showShortcuts()
+	a.panes.showPage(a.panes.page)
+	a.openSettings(pageKeymap)
 	settle(tt)
 	if !slices.Contains(tt.Texts(), "K") || slices.Contains(tt.Texts(), "N") {
 		t.Fatalf("wrong keycaps: %v", tt.Texts())
 	}
 	tt.Key(ui.Cmd, ui.KeyG)
 	settle(tt)
-	if a.panes.settingsShown.Peek() {
+	if a.panes.shown() == paneSettings {
 		t.Fatal("remapped escape did not leave settings")
 	}
 }

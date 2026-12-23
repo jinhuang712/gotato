@@ -39,7 +39,7 @@ func (a *App) headerMenu(cv *conversation) {
 		m.Separator()
 		a.shareItems(m, cv)
 		m.Separator()
-		m.Item("Open Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.panes.openContextAt("") })
+		m.Item("Open Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.panes.showContext("") })
 		m.Item("Compact now", ui.KeyC).DisabledWhen(running).OnClick(func() { a.compact(cv) })
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })

@@ -14,14 +14,12 @@ import (
 // the Daemon, so that a word typed fast is asked for once.
 const searchPause = 200 * time.Millisecond
 
-// searching is the search of every conversation: whether its view shows in
-// the conversation's place, the text it looks for, who said it, what the
-// Daemon found, and how the view sorts and filters that. All of it stays
-// while a conversation found is open, so that the view shows it again on the
-// way back.
+// searching is the search of every conversation: the text it looks for, who
+// said it, what the Daemon found, and how the view sorts and filters that. All
+// of it stays while a conversation found is open, so that the view shows it
+// again on the way back.
 type searching struct {
 	a      *App
-	shown  *ui.Signal[bool]
 	text   *ui.Signal[string]
 	by     *ui.Signal[string]
 	found  *ui.Signal[searchFound]
@@ -43,42 +41,25 @@ type searchFound struct {
 	failed   string
 }
 
-// newSearching returns a search of nothing, with its view closed.
+// newSearching returns a search of nothing.
 func newSearching(a *App) searching {
-	return searching{a: a, shown: ui.NewSignal(false), text: ui.NewSignal(""), by: ui.NewSignal(""),
+	return searching{a: a, text: ui.NewSignal(""), by: ui.NewSignal(""),
 		found: ui.NewSignalFunc(searchFound{}, nil), filter: ui.NewSignal(newSearchFilter())}
 }
-
-// shows says the search view shows. A binding that calls it follows
-// the choice.
-func (s *searching) shows() bool { return s.shown.Get() }
 
 // OpenSearch shows the search view in the conversation's place, with the
 // text it held, which it looks for again since conversations change. It is
 // what the menu's Search does.
 func (a *App) OpenSearch() { a.search.open() }
 
-// open shows the search view alone, gives its field the focus, and looks for
+// open shows the search view, gives its field the focus, and looks for
 // the text it held again.
 func (s *searching) open() {
-	s.a.panes.showOnly(paneSearch)
-	s.shown.Set(true)
+	s.a.panes.showSearch()
 	if s.field.Valid() {
 		s.field.Focus()
 	}
 	s.run()
-}
-
-// close closes the search view, and keeps its text.
-func (s *searching) close() { s.shown.Set(false) }
-
-// keys takes the keys of the search: Shift+Command+F opens it, and
-// Escape closes it while it shows.
-func (s *searching) keys() {
-	s.a.prefs.keys["search"].bind(s.open)
-	ui.Show(s.shows, func() {
-		s.a.prefs.keys["escape"].bind(s.close)
-	})
 }
 
 // typed asks for the text once the person stops typing, and forgets

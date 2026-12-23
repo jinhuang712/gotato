@@ -196,10 +196,12 @@ func (r *roomView) openOverview() {
 	r.overviewShown.Set(true)
 }
 
-// Keep the source card in view on return from inspection, including MCP Settings.
+// overviewMounted reports whether the Overview is made. It stays so, unseen,
+// under an expanded card and the MCP servers, which its card leads to, so that
+// the card is where it was on the way back.
 func (r *roomView) overviewMounted() bool {
-	pane := r.a.panes.shown()
-	return r.overviewShown.Get() && (pane == paneBody || pane == paneInspection || pane == paneSettings && r.a.panes.settingsPage.Get() == pageMCP)
+	shown := r.a.panes.shown()
+	return r.overviewShown.Get() && (shown == paneBody || shown == paneInspection || r.a.panes.onPage(pageMCP))
 }
 
 // folded reports whether a card stands at its small size, whatever size the

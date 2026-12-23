@@ -20,7 +20,7 @@ func TestAChangeWithNoDaemonSaysWhy(t *testing.T) {
 				p.name.Set("Site")
 				a.spaces.create(p)
 			},
-			func(a *App) string { return a.spaces.page.Peek().creating.problem.Peek() }, "The Daemon did not start.",
+			func(a *App) string { return a.panes.now.Peek().space.creating.problem.Peek() }, "The Daemon did not start.",
 		},
 		"stop a task": {
 			func(a *App) { a.tasks.stop("t1") },

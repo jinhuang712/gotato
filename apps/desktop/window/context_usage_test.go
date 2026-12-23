@@ -16,7 +16,7 @@ func TestCostOnlyWithRates(t *testing.T) {
 	r := newRig(t)
 	cv := r.openPriced()
 	r.app.room.overviewShown.Set(true)
-	r.app.panes.openInspection(inspectionTarget{card: usageTarget})
+	r.app.panes.showInspection(inspectionTarget{card: usageTarget})
 	r.tt.Frame()
 	if r.shows("$") || r.shows("Cost") {
 		t.Fatalf("a cost shows with no rates: %q", r.tt.Texts())
@@ -42,7 +42,7 @@ func TestCostOnlyWithRates(t *testing.T) {
 func TestFirstTokenShowsUnderASecond(t *testing.T) {
 	r := newRig(t)
 	cv := r.openPriced()
-	r.app.panes.openInspection(inspectionTarget{card: usageTarget})
+	r.app.panes.showInspection(inspectionTarget{card: usageTarget})
 	r.tt.Frame()
 	for _, turn := range cv.live.Peek().Turns() {
 		if turn.FirstToken <= 0 || !r.shows(latency(turn.FirstToken)) {
@@ -81,7 +81,7 @@ func TestUsageOrderAndIdentity(t *testing.T) {
 			t.Fatalf("turn %d with cost %v rendered as %v", req.Number, cost, cells)
 		}
 	}
-	r.app.panes.openInspection(inspectionTarget{card: usageTarget})
+	r.app.panes.showInspection(inspectionTarget{card: usageTarget})
 	settle(r.tt)
 	for _, width := range []float32{1180, 480} {
 		r.tt.Resize(width, snapHeight)

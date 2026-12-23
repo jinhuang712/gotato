@@ -36,7 +36,7 @@ func mcpSessionRig(t *testing.T) *rig {
 // there counts for this conversation alone.
 func TestTheMCPCardOpensTheServersOfTheConversation(t *testing.T) {
 	r := mcpSessionRig(t)
-	if r.app.panes.settingsShown.Peek() || !r.app.panes.showsInspection() {
+	if r.app.panes.shown() == paneSettings || r.app.panes.shown() != paneInspection {
 		t.Fatal("the card opened Settings")
 	}
 	for _, want := range []string{"17.6k", "Share\nCalls\nProcess", "Connected · 7 of 8 tools", "84 MB", "2% CPU", "Remote", "Connection failed", "Off · 3 tools", "Manage in Settings"} {
@@ -72,7 +72,7 @@ func TestTheMCPCardOpensTheServersOfTheConversation(t *testing.T) {
 	settle(r.tt)
 	r.clickNamed("Manage in Settings")
 	settle(r.tt)
-	if !r.app.panes.settingsShown.Peek() || r.app.panes.settingsPage.Peek() != pageMCP {
+	if r.app.panes.shown() != paneSettings || r.app.panes.now.Peek().page != pageMCP {
 		t.Error("Manage in Settings did not open the page of the connections")
 	}
 }
@@ -143,7 +143,7 @@ func TestTheMCPPageReadsWhileItIsOpen(t *testing.T) {
 	r.until("a read after the notice", func() bool { return r.mcpReads() > before })
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
-	if r.app.panes.showsInspection() {
+	if r.app.panes.shown() == paneInspection {
 		t.Fatal("Escape left the page open")
 	}
 	before = r.mcpReads()
@@ -165,7 +165,7 @@ func mcpSessionApp(t *testing.T) *App {
 		}
 		return ms
 	})
-	a.panes.openInspection(inspectionTarget{card: cardMCP})
+	a.panes.showInspection(inspectionTarget{card: cardMCP})
 	return a
 }
 

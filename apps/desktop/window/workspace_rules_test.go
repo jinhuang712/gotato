@@ -84,7 +84,7 @@ func TestRulesAreSavedAsTheFieldIsLeftAndTheViewCloses(t *testing.T) {
 	if c := got[1].change.Rules; c == nil || c.From != "Be brief." || c.Text != "Be brief and kind." {
 		t.Fatalf("closing the view sent %+v", got[1].change)
 	}
-	if r.app.spaces.shows() {
+	if r.app.panes.shown() == paneWorkspace {
 		t.Error("the view stayed open")
 	}
 }
@@ -233,7 +233,7 @@ func TestAConflictOutlivesTheWindow(t *testing.T) {
 	r.app.Close()
 
 	r = spaceView(t, "taxes")
-	r.app.spaces.close()
+	r.app.panes.close()
 	settle(r.tt)
 	delete(r.app.spaces.rules, "taxes")
 	r.app.prefs.path = path
@@ -368,7 +368,7 @@ func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
 	}
 	r.clickBeside("~/Receipts", "Remove")
 	r.until("the rules of the folder go", func() bool { return !r.shows(theirs) && r.shows(own) })
-	r.app.spaces.close()
+	r.app.panes.close()
 	r.app.spaces.open("taxes")
 	r.until("the view is there again", func() bool { return r.shows(own) })
 	if r.shows("The change could not be saved: the disk is full") {

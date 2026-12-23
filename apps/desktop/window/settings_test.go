@@ -12,12 +12,11 @@ import (
 // settingsApp is the sample App with Settings open on a page, its folders
 // and catalog filled in, and the paths it was asked to open or reveal
 // written to opened and revealed.
-func settingsApp(page int, opened, revealed *[]string) *App {
+func settingsApp(page settingsPage, opened, revealed *[]string) *App {
 	a := sampleApp()
 	a.opener.open = func(p string) { *opened = append(*opened, p) }
 	a.opener.reveal = func(p string) { *revealed = append(*revealed, p) }
-	a.panes.settingsShown.Set(true)
-	a.panes.settingsPage.Set(page)
+	a.panes.showPage(page)
 	c := a.catalog.Peek()
 	c.Workspace = "/Users/sam/dev/gotato"
 	a.catalog.hear(c)
@@ -28,9 +27,9 @@ func settingsApp(page int, opened, revealed *[]string) *App {
 
 func TestSnapshotSettingsPages(t *testing.T) {
 	var none []string
-	for page, name := range settingsPages {
-		a := settingsApp(page, &none, &none)
-		snap(t, "settings-"+strings.ReplaceAll(strings.ToLower(name), " ", "-"), snapWidth, snapHeight, a.View)
+	for page, row := range settingsPages {
+		a := settingsApp(settingsPage(page), &none, &none)
+		snap(t, "settings-"+strings.ReplaceAll(strings.ToLower(row.name), " ", "-"), snapWidth, snapHeight, a.View)
 	}
 }
 
@@ -44,7 +43,7 @@ func TestEscapeLeavesSettings(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
-	if r.app.panes.settingsShown.Peek() || r.shows("Keymap") {
+	if r.app.panes.shown() == paneSettings || r.shows("Keymap") {
 		t.Error("Escape left Settings open")
 	}
 }

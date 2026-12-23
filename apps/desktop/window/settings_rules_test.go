@@ -91,8 +91,7 @@ func rulesRig(t *testing.T, kept []contract.AtomicRuleInfo) *rig {
 	t.Helper()
 	r := newRigSpaces(t, nil, []contract.WorkspaceInfo{taxesSpace()})
 	r.daemon.rules.kept = kept
-	r.app.panes.settingsPage.Set(pageRules)
-	r.app.panes.settingsShown.Set(true)
+	r.app.panes.showPage(pageRules)
 	r.tt.Frame()
 	r.until("the rules are listed", func() bool { return r.app.rules.heard() })
 	return r
@@ -210,12 +209,11 @@ func TestARuleOpensItsFileAndTheAgentChangesIt(t *testing.T) {
 	var opened []string
 	r.app.opener.open = func(path string) { opened = append(opened, path) }
 	r.daemon.rules.kept = kept
-	r.app.panes.settingsPage.Set(pageRules)
-	r.app.panes.settingsShown.Set(true)
+	r.app.panes.showPage(pageRules)
 	r.until("the rule shows", func() bool { return r.shows("Ask before every git push.") })
 	r.click("Ask before every git push.", func() bool { return slices.Equal(opened, []string{kept[0].Path}) })
 	r.click(rulesAsk, func() bool {
-		return !r.app.panes.settingsShown.Peek() && strings.Contains(r.app.draft.Peek(), "gotato rules")
+		return r.app.panes.shown() != paneSettings && strings.Contains(r.app.draft.Peek(), "gotato rules")
 	})
 }
 

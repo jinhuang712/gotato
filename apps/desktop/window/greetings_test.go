@@ -55,9 +55,9 @@ func TestANewConversationOpensWithAnotherGreeting(t *testing.T) {
 	k.app.startNew()
 	first := greeting()
 	k.tt.Type("a task")
-	k.app.panes.settingsShown.Set(true)
+	k.app.panes.showPage(k.app.panes.page)
 	k.rest()
-	k.app.panes.settingsShown.Set(false)
+	k.app.panes.close()
 	if got := greeting(); got != first {
 		t.Errorf("the greeting went from %q to %q", first, got)
 	}

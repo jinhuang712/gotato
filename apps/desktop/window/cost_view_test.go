@@ -302,7 +302,7 @@ func TestCostEscapeOrder(t *testing.T) {
 		r.saysAll(step.gone)
 		r.key(0, ui.KeyEscape)
 		r.saysNone(step.gone)
-		if r.app.panes.showsInspection() != step.open {
+		if (r.app.panes.shown() == paneInspection) != step.open {
 			t.Fatalf("without %q the view is open: %v", step.gone, !step.open)
 		}
 	}
@@ -343,7 +343,7 @@ func TestCostEmpty(t *testing.T) {
 	r.key(0, ui.KeyLeft)
 	r.key(0, ui.KeyEnter)
 	r.key(0, ui.KeyEscape)
-	if r.app.panes.showsInspection() {
+	if r.app.panes.shown() == paneInspection {
 		t.Error("Escape did not collapse the empty view")
 	}
 }

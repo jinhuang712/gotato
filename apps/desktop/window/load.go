@@ -47,7 +47,7 @@ func (a *App) catalogAnswered(err error) {
 	first := a.catalog.words.Peek() == 1
 	// [CONTRACT] first-start setup must not cover a requested Session.
 	if first && !a.catalog.Peek().KeySet && a.convs.selected.Peek() == "" {
-		a.panes.openModels()
+		a.panes.showPage(pageModels)
 	}
 }
 

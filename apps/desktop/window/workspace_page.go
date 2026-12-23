@@ -42,7 +42,7 @@ func (s *spaceState) newPage(id string) *spacePage {
 		folders: ui.NewSignalFunc([]string(nil), slices.Equal[[]string]),
 	}
 	for _, part := range []**form{&p.renaming, &p.binding, &p.deleting, &p.creating} {
-		*part = s.a.formWhile(func() bool { return s.page.Peek() == p })
+		*part = s.a.formWhile(func() bool { return s.a.panes.now.Peek().space == p })
 		(*part).says = reasonAlone
 	}
 	return p
@@ -51,21 +51,11 @@ func (s *spaceState) newPage(id string) *spacePage {
 // reasonAlone is why something failed, for a line beside what was asked for.
 func reasonAlone(_ string, err error) string { return sentence(reasonOf(err)) }
 
-// shows says the Workspace view shows. A binding that calls it
-// follows the choice.
-func (s *spaceState) shows() bool { return s.page.Get() != nil }
-
-// show opens p with nothing else showing in the conversation's place.
-func (s *spaceState) show(p *spacePage) {
-	s.a.panes.showOnly(paneWorkspace)
-	s.page.Set(p)
-}
-
 // open shows the view of the named Workspace id in the place of the
 // conversation.
 func (s *spaceState) open(id string) *spacePage {
 	p := s.newPage(id)
-	s.show(p)
+	s.a.panes.showSpace(p)
 	s.loadSkills(p)
 	s.a.rules.refreshRules()
 	return p
@@ -80,12 +70,9 @@ func (s *spaceState) openNew() *spacePage {
 	if _, named := s.byDir(dir); dir != "" && dir != s.a.cfg.Home && !named {
 		p.folders.Set([]string{dir})
 	}
-	s.show(p)
+	s.a.panes.showSpace(p)
 	return p
 }
-
-// close closes the Workspace view.
-func (s *spaceState) close() { s.page.Set(nil) }
 
 // loadSkills asks for the skills of the Workspace of p and of its folders,
 // without the global ones.

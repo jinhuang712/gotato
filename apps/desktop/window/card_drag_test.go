@@ -71,7 +71,7 @@ func TestDragACard(t *testing.T) {
 	r.drop("Progress card", r.at("Context card", 0))
 	r.rests(CardPref{cardProgress, placeSidebar, cardMedium}, CardPref{cardContext, placeSidebar, cardMedium})
 	r.drop("Context card", overTalk)
-	if r.app.panes.showsInspection() {
+	if r.app.panes.shown() == paneInspection {
 		t.Fatal("dragging opened the Context view")
 	}
 	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeSidebar, cardMedium}}
@@ -245,7 +245,7 @@ func TestResizeACard(t *testing.T) {
 			if got := r.app.prefs.Peek().card(cardContext); got != cards[0] {
 				t.Errorf("the card is %v, want %v", got, cards[0])
 			}
-			if r.app.panes.showsInspection() {
+			if r.app.panes.shown() == paneInspection {
 				t.Error("resizing opened the Context view")
 			}
 		}

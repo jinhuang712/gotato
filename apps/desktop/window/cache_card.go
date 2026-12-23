@@ -51,7 +51,7 @@ func cacheCard() cardKind {
 		name: cardCache, title: cacheTitle, icon: cacheIcon, place: placeSidebar, size: cardSmall,
 		speaks: func(a *App) bool { return a.usage.cache.Get().used },
 		body: func(a *App, _ *conversation, card CardPref) {
-			ui.Show(func() bool { return a.panes.shown() == paneBody }, a.usage.followCountdown)
+			ui.Show(a.panes.on(paneBody), a.usage.followCountdown)
 			a.cards.cacheFace(card)
 		},
 		tall: func(a *App, card CardPref, wide float32) float32 { return a.cards.cacheBody(card, wide) },

@@ -71,12 +71,12 @@ func TestAResultThatComesWhileItShows(t *testing.T) {
 	if r.state("s1") != cardIdle {
 		t.Error("a result that came while its conversation showed is new")
 	}
-	r.app.panes.settingsShown.Set(true)
+	r.app.panes.showPage(r.app.panes.page)
 	set(10 * time.Minute)
 	if r.state("s1") != cardDone {
 		t.Error("a result that came behind Settings counts as looked at")
 	}
-	r.app.panes.settingsShown.Set(false)
+	r.app.panes.close()
 	settle(r.tt)
 	if r.state("s1") != cardIdle {
 		t.Error("the result is new after its conversation showed again")

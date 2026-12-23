@@ -203,7 +203,7 @@ func TestANewRequestSetsTheTimerAgain(t *testing.T) {
 
 func TestOneTimerWhileCacheIsExpanded(t *testing.T) {
 	c := newQuiet(t)
-	c.app.panes.openInspection(inspectionTarget{card: cardCache})
+	c.app.panes.showInspection(inspectionTarget{card: cardCache})
 	settle(c.tt)
 	running := c.tt.Timers()
 	c.clock = 2 * time.Hour

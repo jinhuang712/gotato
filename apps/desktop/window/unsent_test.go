@@ -63,7 +63,7 @@ func TestASlowFirstMessage(t *testing.T) {
 		r.say("first", 0)
 		r.app.ToggleSettings()
 		r.made()
-		if !r.app.panes.settingsShown.Peek() {
+		if r.app.panes.shown() != paneSettings {
 			t.Error("Settings closed")
 		}
 		r.app.ToggleSettings()

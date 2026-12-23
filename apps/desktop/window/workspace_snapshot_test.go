@@ -100,7 +100,7 @@ func TestSnapshotSidebarWithWorkspaces(t *testing.T) {
 		}
 	})
 	a := spaceSnapApp(folded)
-	a.spaces.page.Set(a.spaces.newPage("taxes"))
+	a.panes.showSpace(a.spaces.newPage("taxes"))
 	snapSide(t, "ws-side-open", a, nothing)
 	snapSide(t, "ws-side-date", spaceSnapApp(Prefs{SideGroup: groupDate}), nothing)
 	snapSide(t, "ws-side-menu", spaceSnapApp(folded), func(tt *ui.Tester) {
@@ -118,7 +118,7 @@ func openedSpace() *App {
 	a.spaces.draftOf(w)
 	p := a.spaces.newPage("taxes")
 	p.skills.Set(snapSkills())
-	a.spaces.page.Set(p)
+	a.panes.showSpace(p)
 	return a
 }
 
@@ -129,20 +129,20 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 	size := image.Pt(spaceSnapWidth, spaceSnapHeight)
 	snapSpaceView(t, "ws-view", size, openedSpace(), nothing)
 	a := openedSpace()
-	a.spaces.page.Set(a.spaces.newPage("garden"))
+	a.panes.showSpace(a.spaces.newPage("garden"))
 	snapSpaceView(t, "ws-view-empty", size, a, nothing)
 	a = openedSpace()
 	a.spaces.rules["taxes"].text.Set("Answer in plain words, and keep the answers short.\nAlways write the date first.")
 	a.spaces.rules["taxes"].conflict.Set(true)
 	snapSpaceView(t, "ws-view-conflict", size, a, nothing)
 	a = openedSpace()
-	a.spaces.page.Peek().confirm.Set(true)
+	a.panes.now.Peek().space.confirm.Set(true)
 	snapSpaceView(t, "ws-view-delete", size, a, nothing)
 	a = openedSpace()
 	w, _ := a.spaces.byID("taxes")
 	w.Problems = []string{"The folder list could not be read: invalid character"}
 	a.spaces.replace(w)
-	a.spaces.page.Peek().renaming.problem.Set("A Workspace of that name exists.")
+	a.panes.now.Peek().space.renaming.problem.Set("A Workspace of that name exists.")
 	snapSpaceView(t, "ws-view-problems", size, a, nothing)
 	a = openedSpace()
 	snapSpaceView(t, "ws-view-hover", size, a, func(tt *ui.Tester) {

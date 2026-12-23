@@ -134,7 +134,7 @@ func TestTheChevronFoldsAndTheNameOpens(t *testing.T) {
 	if !slices.Contains(r.app.prefs.Peek().Folded, taxesDir) {
 		t.Errorf("the folded groups are %q", r.app.prefs.Peek().Folded)
 	}
-	if r.app.spaces.shows() {
+	if r.app.panes.shown() == paneWorkspace {
 		t.Error("the chevron opened the view")
 	}
 	if err := r.tt.Click("Unfold"); err != nil {
@@ -147,7 +147,7 @@ func TestTheChevronFoldsAndTheNameOpens(t *testing.T) {
 	}
 	settle(r.tt)
 	if !r.showsSpace("taxes") {
-		t.Errorf("a click on the name opened %+v", r.app.spaces.page.Peek())
+		t.Errorf("a click on the name opened %+v", r.app.panes.now.Peek().space)
 	}
 	r.wantSide("with the view open", "Taxes", "Sort the receipts", "Find the forms", "Boat", "Garden", "beta", "Zebra", "Old news", "alpha", "Fix login")
 }

@@ -35,7 +35,7 @@ func spaceView(t *testing.T, id string) *rig {
 
 // showsSpace reports whether the view of the named Workspace id is open.
 func (r *rig) showsSpace(id string) bool {
-	p := r.app.spaces.page.Peek()
+	p := r.app.panes.now.Peek().space
 	return p != nil && p.id == id
 }
 
@@ -109,7 +109,7 @@ func TestEveryWayOutClosesTheWorkspaceView(t *testing.T) {
 		r := spaceView(t, "taxes")
 		way(r)
 		settle(r.tt)
-		if r.app.spaces.shows() {
+		if r.app.panes.shown() == paneWorkspace {
 			t.Errorf("%s left the view open", name)
 		}
 	}
@@ -120,7 +120,7 @@ func TestAWorkspaceThatIsGoneClosesItsView(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.daemon.spaces.set(func(f *fakeSpaces) { f.list = f.list[:2] })
 	r.app.spaces.list.reload()
-	r.until("the view closes", func() bool { return !r.app.spaces.shows() })
+	r.until("the view closes", func() bool { return r.app.panes.shown() != paneWorkspace })
 }
 
 // The New conversation button starts a conversation that works in the
@@ -131,8 +131,8 @@ func TestNewConversationInTheWorkspace(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if r.app.spaces.shows() || r.app.workspace.Peek() != taxesDir {
-		t.Errorf("the view shows %v and the new conversation works in %q", r.app.spaces.shows(), r.app.workspace.Peek())
+	if r.app.panes.shown() == paneWorkspace || r.app.workspace.Peek() != taxesDir {
+		t.Errorf("the view shows %v and the new conversation works in %q", r.app.panes.shown() == paneWorkspace, r.app.workspace.Peek())
 	}
 }
 
@@ -152,7 +152,7 @@ func TestRenamingAWorkspace(t *testing.T) {
 		settle(r.tt)
 	}
 	edit("Taxes", "Income tax", func() { r.tt.Key(0, ui.KeyEscape) })
-	if got := r.daemon.spaces.sent(); len(got) != 0 || !r.app.spaces.shows() || !r.shows("Taxes") {
+	if got := r.daemon.spaces.sent(); len(got) != 0 || r.app.panes.shown() != paneWorkspace || !r.shows("Taxes") {
 		t.Fatalf("Escape sent %v and left %q", got, r.tt.Texts())
 	}
 	edit("Taxes", "   ", func() { r.tt.Key(0, ui.KeyEnter) })
@@ -290,7 +290,7 @@ func TestDeletingAWorkspaceTakesTwoSteps(t *testing.T) {
 	if err := r.tt.Click("Delete"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("the view closes", func() bool { return !r.app.spaces.shows() })
+	r.until("the view closes", func() bool { return r.app.panes.shown() != paneWorkspace })
 	if got := r.daemon.spaces.removedList(); !slices.Equal(got, []string{"taxes"}) {
 		t.Errorf("removed %q", got)
 	}
@@ -313,7 +313,7 @@ func TestARefusedDeleteIsSaid(t *testing.T) {
 	settle(r.tt)
 	_ = r.tt.Click("Delete")
 	r.until("the reason shows", func() bool { return r.shows("The Workspace is in use") })
-	if !r.app.spaces.shows() {
+	if r.app.panes.shown() != paneWorkspace {
 		t.Error("the view closed")
 	}
 }

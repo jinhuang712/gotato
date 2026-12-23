@@ -2,7 +2,6 @@ package window
 
 import (
 	"path/filepath"
-	"slices"
 	"testing"
 	"time"
 
@@ -12,99 +11,86 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// openPanes are the panes that are open in the conversation's place, also one
-// that another covers.
-func openPanes(a *App) []pane {
-	var open []pane
-	if a.panes.settingsShown.Peek() {
-		open = append(open, paneSettings)
-	}
-	if a.panes.inspection.Peek() != (inspectionTarget{}) {
-		open = append(open, paneInspection)
-	}
-	if a.spaces.page.Peek() != nil {
-		open = append(open, paneWorkspace)
-	}
-	if a.search.shown.Peek() {
-		open = append(open, paneSearch)
-	}
-	return open
-}
-
-// showOnly leaves the pane it keeps as it was, closes each other, and changes
+// A pane takes the place of the one before it, whatever that was, and changes
 // nothing else of the window.
-func TestShowOnlyClosesEveryOtherPane(t *testing.T) {
+func TestAPaneTakesThePlaceAndNothingElse(t *testing.T) {
+	a := New(Config{})
+	t.Cleanup(a.Close)
+	a.convs.selected.Set("s1")
+	a.convs.byID["s1"] = &conversation{id: "s1"}
+	space := a.spaces.newPage("taxes")
+	space.name.Set("Taxes 2026")
 	context := inspectionTarget{card: cardContext, item: "m1"}
-	for keep, want := range map[pane][]pane{
-		paneBody:       nil,
-		paneSettings:   {paneSettings},
-		paneInspection: {paneInspection},
-		paneWorkspace:  {paneWorkspace},
-		paneSearch:     {paneSearch},
-	} {
-		a := New(Config{})
-		t.Cleanup(a.Close)
-		a.panes.settingsShown.Set(true)
-		a.panes.settingsPage.Set(pageKeymap)
-		a.panes.inspection.Set(context)
-		space := a.spaces.newPage("taxes")
-		space.name.Set("Taxes 2026")
-		a.spaces.page.Set(space)
-		a.search.shown.Set(true)
-		a.search.text.Set("chat.go")
-		a.room.overviewShown.Set(true)
-		a.find.open.Set(true)
-		a.picker.modelOpen.Set(true)
-		a.convs.selected.Set("s1")
-		a.draft.Set("a draft")
-
-		a.panes.showOnly(keep)
-		if got := openPanes(a); !slices.Equal(got, want) {
-			t.Errorf("keeping %v left %v open, want %v", keep, got, want)
-		}
-		if keep == paneInspection && a.panes.inspection.Peek() != context {
-			t.Errorf("the inspection kept is of %+v", a.panes.inspection.Peek())
-		}
-		if keep == paneWorkspace && a.spaces.page.Peek() != space {
-			t.Errorf("the Workspace kept is %+v", a.spaces.page.Peek())
-		}
-		if a.panes.settingsPage.Peek() != pageKeymap || space.name.Peek() != "Taxes 2026" || a.search.text.Peek() != "chat.go" {
-			t.Errorf("keeping %v changed what a pane holds", keep)
-		}
-		if !a.room.overviewShown.Peek() || !a.find.open.Peek() || !a.picker.modelOpen.Peek() || a.convs.selected.Peek() != "s1" || a.draft.Peek() != "a draft" {
-			t.Errorf("keeping %v changed what is no pane", keep)
+	ways := map[pane]func(){
+		{}:                                      a.panes.close,
+		{kind: paneSettings, page: pageKeymap}:  func() { a.panes.showPage(pageKeymap) },
+		{kind: paneInspection, target: context}: func() { a.panes.showInspection(context) },
+		{kind: paneWorkspace, space: space}:     func() { a.panes.showSpace(space) },
+		{kind: paneSearch}:                      a.panes.showSearch,
+	}
+	a.search.text.Set("chat.go")
+	a.room.overviewShown.Set(true)
+	a.find.open.Set(true)
+	a.picker.modelOpen.Set(true)
+	a.draft.Set("a draft")
+	for from, open := range ways {
+		for to, show := range ways {
+			open()
+			show()
+			if got := a.panes.now.Peek(); got != to {
+				t.Errorf("after %+v the window shows %+v, want %+v", from, got, to)
+			}
+			if a.search.text.Peek() != "chat.go" || space.name.Peek() != "Taxes 2026" {
+				t.Errorf("%+v after %+v changed what a pane holds", to, from)
+			}
+			if !a.room.overviewShown.Peek() || !a.find.open.Peek() || !a.picker.modelOpen.Peek() || a.convs.selected.Peek() != "s1" || a.draft.Peek() != "a draft" {
+				t.Errorf("%+v after %+v changed what is no pane", to, from)
+			}
 		}
 	}
 }
 
-// Closing panes that are closed wakes nothing that follows them.
-func TestShowOnlyOfClosedPanesWakesNothing(t *testing.T) {
+// Showing the pane that shows wakes nothing that follows it.
+func TestTheSamePaneWakesNothing(t *testing.T) {
 	a := New(Config{})
 	t.Cleanup(a.Close)
 	woken := 0
 	ui.NewTester(func() {
-		ui.WatchFunc(func() []any {
-			return []any{a.panes.settingsShown.Get(), a.panes.inspection.Get(), a.spaces.page.Get(), a.search.shown.Get()}
-		}, func(_, _ []any) { woken++ }, nil)
+		ui.Watch(a.panes.now.Get, func(_, _ pane) { woken++ })
 	}, rigWidth, rigHeight).Frame()
 	woken = 0
-	for _, keep := range []pane{paneBody, paneSettings, paneInspection, paneWorkspace, paneSearch} {
-		a.panes.showOnly(keep)
-	}
+	a.panes.close()
 	if woken != 0 {
-		t.Errorf("closing closed panes woke their reader %d times", woken)
+		t.Errorf("closing no pane woke its reader %d times", woken)
 	}
-	a.search.shown.Set(true)
-	a.panes.showOnly(paneBody)
+	a.panes.showSearch()
+	a.panes.showSearch()
+	a.panes.close()
 	if woken != 2 {
 		t.Errorf("opening and closing the search woke its reader %d times, want 2", woken)
+	}
+}
+
+// Settings open on the page they were left on, and on the page of the MCP
+// servers when it was one that it leads to.
+func TestSettingsOpenOnTheLastPage(t *testing.T) {
+	a := New(Config{})
+	t.Cleanup(a.Close)
+	for left, want := range map[settingsPage]settingsPage{pageKeymap: pageKeymap, pageMCPUse: pageMCP} {
+		a.openSettings(left)
+		a.ToggleSettings()
+		a.ToggleSettings()
+		if got := a.panes.now.Peek(); got.kind != paneSettings || got.page != want {
+			t.Errorf("left on page %d, Settings open on %+v, want page %d", left, got, want)
+		}
+		a.ToggleSettings()
 	}
 }
 
 // paneWay is a way the person opens a pane.
 type paneWay struct {
 	name string
-	to   pane
+	to   paneKind
 	open func(a *App)
 }
 
@@ -114,23 +100,19 @@ var paneWays = []paneWay{
 	{"a conversation", paneBody, func(a *App) { a.open("s2") }},
 	{"New conversation", paneBody, (*App).startNew},
 	{"Settings", paneSettings, (*App).ToggleSettings},
-	{"Context", paneInspection, func(a *App) { a.panes.openContextAt("") }},
+	{"Context", paneInspection, func(a *App) { a.panes.showContext("") }},
 	{"a Workspace", paneWorkspace, func(a *App) { a.spaces.open("taxes") }},
 	{"a new Workspace", paneWorkspace, func(a *App) { a.spaces.openNew() }},
 	{"Search", paneSearch, (*App).OpenSearch},
 }
 
-// wantPane fails the test unless the window shows the pane, with no other one
-// open under it and the focus where the pane takes it.
-func (r *rig) wantPane(what string, want pane) {
+// wantPane fails the test unless the window shows a pane of the kind, with the
+// focus where that pane takes it.
+func (r *rig) wantPane(what string, want paneKind) {
 	r.t.Helper()
 	settle(r.tt)
-	var open []pane
-	if want != paneBody {
-		open = []pane{want}
-	}
-	if got := openPanes(r.app); r.app.panes.shown() != want || !slices.Equal(got, open) {
-		r.t.Errorf("%s: the window shows %v with %v open, want %v alone", what, r.app.panes.shown(), got, want)
+	if got := r.app.panes.shown(); got != want {
+		r.t.Errorf("%s: the window shows %v, want %v", what, got, want)
 	}
 	if want == paneBody && !r.typing() {
 		r.t.Errorf("%s: the composer has no focus", what)
@@ -165,37 +147,17 @@ func TestEveryPaneGivesItsPlaceToEveryOther(t *testing.T) {
 	r.wantPane("Settings to Settings", paneBody)
 }
 
-// The Models page opened from a start with no provider leaves the pane under it
-// open, and leaving Settings goes back to it. The next way to a pane closes
-// both.
-func TestModelsPageOverAPaneGoesBackToIt(t *testing.T) {
+// The page that a start with no provider opens takes the place of what showed,
+// and leaving it goes to the conversation, as leaving any page does.
+func TestLeavingTheModelsPageGoesToTheConversation(t *testing.T) {
 	r := spaceSide(t)
 	for _, under := range paneWays {
-		if under.to == paneBody || under.to == paneSettings {
-			continue // Neither is a pane that Settings can cover.
-		}
 		r.app.open("s1")
 		under.open(r.app)
-		r.app.panes.openModels()
-		settle(r.tt)
-		if got := openPanes(r.app); r.app.panes.shown() != paneSettings || len(got) != 2 {
-			t.Errorf("the Models page over %s shows %v with %v open", under.name, r.app.panes.shown(), got)
-		}
-		r.app.panes.settingsShown.Set(false)
-		settle(r.tt)
-		if got := openPanes(r.app); r.app.panes.shown() != under.to || !slices.Equal(got, []pane{under.to}) {
-			t.Errorf("leaving the Models page over %s shows %v with %v open", under.name, r.app.panes.shown(), got)
-		}
-		for _, to := range paneWays {
-			if to.to == paneSettings {
-				continue
-			}
-			r.app.open("s1")
-			under.open(r.app)
-			r.app.panes.openModels()
-			to.open(r.app)
-			r.wantPane("the Models page over "+under.name+" to "+to.name, to.to)
-		}
+		r.app.panes.showPage(pageModels)
+		r.wantPane("the Models page over "+under.name, paneSettings)
+		r.tt.Key(0, ui.KeyEscape)
+		r.wantPane("Escape on the Models page over "+under.name, paneBody)
 	}
 }
 
@@ -226,11 +188,11 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 	// place, and offer one of their own.
 	for _, cover := range []struct {
 		name, button string
-		to           pane
+		to           paneKind
 		open         func(a *App)
 	}{
-		{"Settings", rulesAsk, paneSettings, func(a *App) { a.panes.settingsPage.Set(pageRules); a.ToggleSettings() }},
-		{"Context", "New conversation", paneInspection, func(a *App) { a.panes.openContextAt("") }},
+		{"Settings", rulesAsk, paneSettings, func(a *App) { a.openSettings(pageRules) }},
+		{"Context", "New conversation", paneInspection, func(a *App) { a.panes.showContext("") }},
 		{"a Workspace", "New conversation", paneWorkspace, func(a *App) { a.spaces.openNew() }},
 		{"Search", "New conversation", paneSearch, (*App).OpenSearch},
 	} {
@@ -280,7 +242,7 @@ func TestAWorkspaceViewOpensAfresh(t *testing.T) {
 		before.confirm.Set(true)
 		again()
 		r.wantPane(name, paneWorkspace)
-		if e := r.app.spaces.page.Peek(); e.naming.Peek() || e.confirm.Peek() {
+		if e := r.app.panes.now.Peek().space; e.naming.Peek() || e.confirm.Peek() {
 			t.Errorf("%s: the view opens on an edit of the one before", name)
 		}
 	}

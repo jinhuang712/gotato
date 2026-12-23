@@ -23,7 +23,7 @@ const (
 
 func (a *App) mcpSessionPage(cv *conversation) {
 	v := &mcpSession{
-		kit: a.kit, daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: a.openMCPSettings,
+		kit: a.kit, daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: func() { a.openSettings(pageMCP) },
 		cv: cv, list: ownServersOf(a.daemon, cv), tab: ui.NewSignal(mcpTabServers),
 	}
 	v.uses = ui.NewMemoFunc(func() mcpUses {
@@ -120,11 +120,4 @@ func (v *mcpSession) serverInk(place int) s.Color {
 		return v.look.muted
 	}
 	return v.look.parts[order[place]]
-}
-
-// openMCPSettings goes to what holds for every conversation: the servers that
-// are bound and how each is connected.
-func (a *App) openMCPSettings() {
-	a.panes.settingsPage.Set(pageMCP)
-	a.ToggleSettings()
 }

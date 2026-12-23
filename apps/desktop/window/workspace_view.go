@@ -10,26 +10,16 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// keys takes the key of the Workspace view: Escape closes it.
-func (s *spaceState) keys() {
-	ui.Show(s.shows, func() {
-		s.a.prefs.keys["escape"].bind(s.close)
-	})
-}
-
-// view builds the Workspace view in the conversation's place, made
-// anew as it shows another Workspace.
-func (s *spaceState) view() {
-	ui.DynamicOn(s.page.Get, func(p *spacePage) {
-		pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-			ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin),
-				style.Padding(gapLoose, inspectionPad, inspectionPad, inspectionPad), style.Gap(inspectionGap)).Children(func() {
-				if p.id == "" {
-					s.newBody(p)
-					return
-				}
-				s.body(p)
-			})
+// view builds the view of a Workspace in the conversation's place.
+func (s *spaceState) view(p *spacePage) {
+	pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
+		ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin),
+			style.Padding(gapLoose, inspectionPad, inspectionPad, inspectionPad), style.Gap(inspectionGap)).Children(func() {
+			if p.id == "" {
+				s.newBody(p)
+				return
+			}
+			s.body(p)
 		})
 	})
 }
@@ -57,7 +47,7 @@ func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 				ui.Show(p.naming, func() { s.renameField(p) }, func() { p.nameButton(info) })
 				s.failLine(p.renaming)
 			})
-			s.closeButton().OnClick(s.close)
+			s.closeButton()
 		})
 		ui.Dynamic(func() {
 			for _, p := range info.Get().Problems {
@@ -74,8 +64,8 @@ func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 
 // closeButton builds the button that closes the view, centered on the
 // name.
-func (s *spaceState) closeButton() ui.Element {
-	return s.a.iconButton("close-workspace", iconClose, "Close").Style(style.Margin((spaceNameHeight-controlHeight)/2, 0, 0, 0))
+func (s *spaceState) closeButton() {
+	s.a.iconButton("close-workspace", iconClose, "Close").Style(style.Margin((spaceNameHeight-controlHeight)/2, 0, 0, 0)).OnClick(s.a.panes.close)
 }
 
 // skillsSection builds the skills of the Workspace and of its folders, as

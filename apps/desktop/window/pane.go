@@ -2,15 +2,15 @@ package window
 
 import "github.com/egoist/mygo/ui"
 
-// pane is what shows under the header.
-type pane int
+// paneKind is what kind of view shows under the header.
+type paneKind int
 
 const (
 	// paneBody is the conversation with the dock under it.
-	paneBody pane = iota
+	paneBody paneKind = iota
 	// paneSettings is the Settings view.
 	paneSettings
-	// paneInspection is the expanded view of a card.
+	// paneInspection is the view of an expanded card.
 	paneInspection
 	// paneWorkspace is the view of a named Workspace.
 	paneWorkspace
@@ -18,74 +18,76 @@ const (
 	paneSearch
 )
 
-// panes is what shows under the header: the conversation, or one of the panes
-// in its place. A named Workspace and the search each keep themselves whether
-// their pane is open.
+// pane is what stands under the header: a kind of view, with which page, card
+// or Workspace it shows. The zero pane is the conversation.
+type pane struct {
+	kind   paneKind
+	page   settingsPage
+	target inspectionTarget
+	space  *spacePage
+}
+
+// panes keeps the one pane that stands under the header. To show a pane is to
+// let go of the one before it, and nothing else: the text of the search, the
+// rules typed into a Workspace, the Overview beside the conversation and the
+// find field over it stay with their owners.
 type panes struct {
-	// settingsShown says the Settings view is open, and settingsPage which of
-	// its pages.
-	settingsShown *ui.Signal[bool]
-	settingsPage  *ui.Signal[int]
-	// inspection holds the expanded card and any selected timeline entry.
-	inspection *ui.Signal[inspectionTarget]
-	convs      *conversations
-	spaces     *spaceState
-	search     *searching
+	// now is written by stand alone.
+	now   *ui.Signal[pane]
+	convs *conversations
+	// page is the page Settings open on: the last one that showed.
+	page settingsPage
 }
 
-// newPanes returns the panes with every one in the conversation's place
-// closed.
-func newPanes(convs *conversations, spaces *spaceState, search *searching) *panes {
-	return &panes{
-		settingsShown: ui.NewSignal(false),
-		settingsPage:  ui.NewSignal(0),
-		inspection:    ui.NewSignal(inspectionTarget{}),
-		convs:         convs,
-		spaces:        spaces,
-		search:        search,
-	}
+// newPanes returns the panes with the conversation in its place.
+func newPanes(convs *conversations) *panes {
+	return &panes{now: ui.NewSignal(pane{}), convs: convs}
 }
 
-// shown says what shows under the header. A binding that calls it follows
-// the choice.
-func (p *panes) shown() pane {
-	switch {
-	case p.settingsShown.Get():
-		return paneSettings
-	case p.spaces.shows():
-		return paneWorkspace
-	case p.search.shows():
-		return paneSearch
-	case p.showsInspection():
-		return paneInspection
-	}
-	return paneBody
+// shown says what kind of view shows. A binding that calls it follows the
+// choice.
+func (p *panes) shown() paneKind { return p.now.Get().kind }
+
+// on is a binding that says whether a view of a kind shows.
+func (p *panes) on(kind paneKind) func() bool {
+	return func() bool { return p.shown() == kind }
 }
 
-// showOnly closes every pane in the conversation's place but keep, and with
-// paneBody all of them. It does not open keep, since only the caller knows
-// what that shows, and leaves it as it is when it is open already.
-//
-// It closes panes and nothing else: the text and the results of the search
-// stay, and so do the page of Settings, the rules typed into a Workspace, the
-// Overview beside the conversation and the find field over it.
-func (p *panes) showOnly(keep pane) {
-	if keep != paneInspection {
-		p.collapseInspection()
-	}
-	if keep != paneSettings {
-		p.settingsShown.Set(false)
-	}
-	if keep != paneWorkspace {
-		p.spaces.close()
-	}
-	if keep != paneSearch {
-		p.search.close()
-	}
+// onPage reports whether the view shows a page of Settings, or one that the
+// page leads to. A binding that calls it follows the choice.
+func (p *panes) onPage(page settingsPage) bool {
+	now := p.now.Get()
+	return now.kind == paneSettings && now.page.listed() == page
 }
 
-// openModels shows the Models page of Settings.
-func (p *panes) openModels() {
-	p.settingsPage.Set(pageModels)
-	p.settingsShown.Set(true)
+func (p *panes) stand(next pane) { p.now.Set(next) }
+
+// close goes back to the conversation.
+func (p *panes) close() { p.stand(pane{}) }
+
+// showPage shows a page of Settings.
+func (p *panes) showPage(page settingsPage) {
+	p.page = page.listed()
+	p.stand(pane{kind: paneSettings, page: page})
+}
+
+// showSpace shows the view of a Workspace.
+func (p *panes) showSpace(page *spacePage) { p.stand(pane{kind: paneWorkspace, space: page}) }
+
+// showSearch shows the search of every conversation.
+func (p *panes) showSearch() { p.stand(pane{kind: paneSearch}) }
+
+// showInspection expands a card of the open conversation.
+func (p *panes) showInspection(target inspectionTarget) {
+	// [CONTRACT] an expanded view is one of an open conversation, and a menu can ask for one as none is.
+	if p.convs.byID[p.convs.selected.Peek()] == nil {
+		return
+	}
+	p.stand(pane{kind: paneInspection, target: target})
+}
+
+// showContext expands the Context at an item of the conversation, or at its
+// head for "".
+func (p *panes) showContext(item string) {
+	p.showInspection(inspectionTarget{card: cardContext, item: item})
 }

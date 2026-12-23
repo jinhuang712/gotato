@@ -226,7 +226,7 @@ func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
 func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 	a, cv := compactionUsageApp()
 	r := rigOf(t, a)
-	a.panes.openInspection(inspectionTarget{card: usageTarget})
+	a.panes.showInspection(inspectionTarget{card: usageTarget})
 	settle(r.tt)
 	requests := cv.live.Peek().Requests()
 	want := totalWithCompactions()

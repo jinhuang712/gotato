@@ -12,7 +12,7 @@ import (
 func TestSettingsActionsOpenTheirPaths(t *testing.T) {
 	// nth is which of the buttons of the label, from the top.
 	cases := []struct {
-		page                 int
+		page                 settingsPage
 		label                string
 		nth                  int
 		wantOpen, wantReveal string
@@ -27,14 +27,14 @@ func TestSettingsActionsOpenTheirPaths(t *testing.T) {
 		tt := ui.NewTester(a.View, snapWidth, snapHeight)
 		tt.Frame()
 		if !clickNth(tt, tc.label, tc.nth) {
-			t.Fatalf("%s on %s: no button %d of the label in %q", tc.label, settingsPages[tc.page], tc.nth, tt.Texts())
+			t.Fatalf("%s on %s: no button %d of the label in %q", tc.label, settingsPages[tc.page].name, tc.nth, tt.Texts())
 		}
 		tt.Frame()
 		if got := strings.Join(opened, ","); got != tc.wantOpen {
-			t.Errorf("%s on %s opened %q, want %q", tc.label, settingsPages[tc.page], got, tc.wantOpen)
+			t.Errorf("%s on %s opened %q, want %q", tc.label, settingsPages[tc.page].name, got, tc.wantOpen)
 		}
 		if got := strings.Join(revealed, ","); got != tc.wantReveal {
-			t.Errorf("%s on %s revealed %q, want %q", tc.label, settingsPages[tc.page], got, tc.wantReveal)
+			t.Errorf("%s on %s revealed %q, want %q", tc.label, settingsPages[tc.page].name, got, tc.wantReveal)
 		}
 	}
 }

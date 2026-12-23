@@ -15,10 +15,8 @@ type mcpView struct {
 	// a is the App the view belongs to.
 	a    *App
 	list *mirror[contract.MCPServerList]
-	// usage says that the context the servers take shows, and by how it is
-	// grouped.
-	usage *ui.Signal[bool]
-	by    *ui.Signal[int]
+	// by is how the context that the servers take is grouped.
+	by *ui.Signal[int]
 	// loadError is why the servers could not be read.
 	loadError *ui.Signal[string]
 	// changed counts the notices of a change of the servers.
@@ -30,7 +28,6 @@ func newMCPView(a *App) mcpView {
 	return mcpView{
 		a:         a,
 		list:      newMirror(a.daemon, always(Backend.MCPServers), saidIn(loadError, "Could not load MCP servers")),
-		usage:     ui.NewSignal(false),
 		by:        ui.NewSignal(0),
 		loadError: loadError,
 		changed:   ui.NewSignal(uint64(0)),
@@ -39,8 +36,8 @@ func newMCPView(a *App) mcpView {
 
 func (v *mcpView) mcpVisible() bool {
 	a := v.a
-	if a.panes.settingsShown.Peek() {
-		return a.panes.settingsPage.Peek() == pageMCP
+	if a.panes.now.Peek().kind == paneSettings {
+		return ui.Untrack(func() bool { return a.panes.onPage(pageMCP) })
 	}
 	return a.room.overviewShown.Peek() || a.prefs.Peek().card(cardMCP).Place == placeComposer
 }
@@ -51,10 +48,11 @@ const mcpAsk = "Set up with the agent"
 var iconMCPUsage = icon(`<path d="M2.5 2.5v11h11M5.5 7.5v3M9 3.5v7M12.5 6v4.5"/>`)
 
 // mcpPage groups the connections separately from the actions for the list.
-func (v *mcpView) mcpPage(f *form) {
+func (v *mcpView) mcpPage() {
 	a := v.a
-	a.pageTitle(pageMCP)
-	v.mcpProblems(f)
+	v.list.reload()
+	f := a.newForm()
+	a.pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, v.mcpProblems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		ui.Dynamic(func() {
 			list := v.list.Get()
@@ -80,7 +78,7 @@ func (v *mcpView) mcpPage(f *form) {
 func (v *mcpView) mcpActions(list contract.MCPServerList) {
 	a := v.a
 	a.plainBlock("mcp-actions", func() {
-		a.settingsAction("mcp-usage", iconMCPUsage, "Context usage", func() { v.usage.Set(true) }, func() {
+		a.settingsAction("mcp-usage", iconMCPUsage, "Context usage", func() { a.panes.showPage(pageMCPUse) }, func() {
 			a.figures(mcpTokenLabel(estimateMCP(list).total), a.look.text2)
 			a.mark(iconRight, a.look.muted, noteIcon)
 		})
@@ -105,6 +103,5 @@ func mcpDraft(file string) string {
 	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first."
 }
 
-func (v *mcpView) mcpProblems(f *form) {
-	v.a.pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, func() []string { return v.list.Get().Problems })
-}
+// mcpProblems are what is wrong in the files the servers are listed in.
+func (v *mcpView) mcpProblems() []string { return v.list.Get().Problems }

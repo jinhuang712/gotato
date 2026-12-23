@@ -28,31 +28,65 @@ const (
 	pageTitleSize = 20
 )
 
-// The pages of the Settings view, in order: the models and when their
-// conversations compact, the MCP servers whose tools the Agent has, the rules
-// it follows, how the window looks, what its keys do, and the version with the
-// folders the app keeps.
+// settingsPage is a page of the Settings view, by its place in settingsPages.
+type settingsPage int
+
 const (
-	pageModels = iota
+	// pageModels is the models, and when their conversations compact.
+	pageModels settingsPage = iota
+	// pageMCP is the MCP servers whose tools the Agent has.
 	pageMCP
+	// pageRules is the rules the Agent follows.
 	pageRules
+	// pageAppearance is how the window looks.
 	pageAppearance
+	// pageKeymap is what the keys of the window do.
 	pageKeymap
+	// pageAbout is the version, with the folders the app keeps.
 	pageAbout
+	// pageMCPUse is the context that the MCP servers take. The page of the
+	// servers leads to it, and the sidebar does not list it.
+	pageMCPUse
 )
 
-// settingsPages are the names of the pages of the Settings view, in order.
-var settingsPages = []string{"Models", "MCP servers", "Rules", "Appearance", "Keymap", "About"}
+// settingsPages is each page of the Settings view: its name, its icon in the
+// sidebar, and what builds it under its title. lead and end build what stands
+// before and after the title.
+var settingsPages = [...]struct {
+	name      string
+	icon      *ui.SVG
+	build     func(a *App)
+	lead, end func(a *App)
+}{
+	pageModels: {name: "Models", icon: iconModels, build: func(a *App) { a.models.modelsPage() }, end: func(a *App) {
+		ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.models.modelsMenu)
+	}},
+	pageMCP:        {name: "MCP servers", icon: iconToolOther, build: func(a *App) { a.mcp.mcpPage() }},
+	pageRules:      {name: "Rules", icon: iconRule, build: func(a *App) { a.rules.rulesPage() }},
+	pageAppearance: {name: "Appearance", icon: iconTheme, build: func(a *App) { blockPage(settingsRowInset, a.appearancePage) }},
+	pageKeymap:     {name: "Keymap", icon: iconKeys, build: func(a *App) { blockPage(0, a.shortcutsPage) }},
+	pageAbout:      {name: "About", icon: iconAbout, build: func(a *App) { blockPage(settingsRowInset, a.aboutPage) }},
+	pageMCPUse: {name: "MCP context", build: func(a *App) { a.mcp.mcpContext() }, lead: func(a *App) {
+		a.iconButton("mcp-back", iconLeft, "Back to MCP servers").OnClick(func() { a.panes.showPage(pageMCP) })
+	}, end: func(a *App) { a.mcp.groupChoice() }},
+}
 
-// settings builds the Settings view: the page that is open, in a column
-// over the whole width beside the sidebar, which lists the pages. Escape
-// goes back to the conversation.
-func (a *App) settings() {
-	a.prefs.keys["escape"].bind(func() {
-		a.panes.settingsShown.Set(false)
-	})
+// listed is the page that the sidebar lists p as.
+func (p settingsPage) listed() settingsPage {
+	if p == pageMCPUse {
+		return pageMCP
+	}
+	return p
+}
+
+// settings builds the Settings view: a page under its title, in a column over
+// the whole width beside the sidebar, which lists the pages.
+func (a *App) settings(page settingsPage) {
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-		ui.DynamicOn(a.panes.settingsPage.Get, a.settingsPageView)
+		a.settingsScroll(func() {
+			a.pageTitle(page)
+			settingsPages[page].build(a)
+		})
 	})
 }
 
@@ -61,69 +95,41 @@ func (a *App) settings() {
 func (a *App) settingsSide() {
 	ui.Column().Style(s.Padding(0, sidePad, sidePad, sidePad), s.Gap(1)).Children(func() {
 		a.sideAction("back", iconLeft, "Settings").
-			Style(s.TextColor(a.look.text), s.FontWeight(s.Weight(weightMedium)), s.Margin(0, 0, settingsBackGap, 0)).
-			OnClick(func() { a.panes.settingsShown.Set(false) })
-		for i, name := range settingsPages {
-			a.sideAction("page-"+name, pageIcons[i], name).
-				Style(s.When(func() bool { return a.panes.settingsPage.Get() == i }, sideOn)).
-				OnClick(func() { a.panes.settingsPage.Set(i) })
-		}
-	})
-}
-
-// settingsPageView builds page, an index of settingsPages, under its title.
-func (a *App) settingsPageView(page int) {
-	if page == pageMCP {
-		ui.OnCleanup(func() { a.mcp.usage.Set(false) })
-		f := a.newForm()
-		ui.DynamicOn(a.mcp.usage.Get, func(usage bool) {
-			a.mcp.list.reload()
-			if usage {
-				a.settingsScroll(func() { a.mcp.mcpContext(f) })
-			} else {
-				a.settingsScroll(func() { a.mcp.mcpPage(f) })
+			Style(s.TextColor(a.look.text), s.FontWeight(weightMedium), s.Margin(0, 0, settingsBackGap, 0)).
+			OnClick(a.panes.close)
+		for i, row := range settingsPages {
+			page := settingsPage(i)
+			if page.listed() != page {
+				continue
 			}
-		})
-		return
-	}
-	if page == pageRules {
-		a.rules.reload()
-		a.settingsScroll(a.rules.rulesPage)
-		return
-	}
-	a.settingsScroll(func() {
-		a.pageTitle(page)
-		if page == pageModels {
-			a.models.modelsPage()
-			return
+			a.sideAction("page-"+row.name, row.icon, row.name).
+				Style(s.When(func() bool { return a.panes.onPage(page) }, sideOn)).
+				OnClick(func() { a.panes.showPage(page) })
 		}
-		a.plainPage(page)
 	})
 }
 
-// plainPage builds a page that is one list of blocks. One that opens on a
-// block, whose edge and not its first row's text keeps settingsTitleGap under
-// the title, stands settingsRowInset lower than one that opens on a heading.
-func (a *App) plainPage(page int) ui.Element {
-	body, over := a.aboutPage, float32(settingsRowInset)
-	switch page {
-	case pageAppearance:
-		body = a.appearancePage
-	case pageKeymap:
-		body, over = a.shortcutsPage, 0
-	}
-	return ui.Column().Key(settingsPages[page]).Style(s.Gap(settingsGroupGap), s.Margin(over, 0, 0, 0)).Children(body)
+// blockPage builds a page that is one list of blocks, over points under its
+// title: settingsRowInset for one that opens on a block, whose edge and not its
+// first row's text keeps settingsTitleGap under the title, and none for one that
+// opens on a heading.
+func blockPage(over float32, body func()) {
+	ui.Column().Style(s.Gap(settingsGroupGap), s.Margin(over, 0, 0, 0)).Children(body)
 }
 
-// pageTitle builds the title of page, an index of settingsPages, with the
-// Models menu at its end. The row is as tall as a control on every
-// page, so the title stands at one height whether the page has an action at
-// its end or not, and the menu's icon stands over the icons that end the rows.
-func (a *App) pageTitle(page int) {
-	ui.Row().Style(s.Align(s.Center), s.Height(controlHeight), s.Margin(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
-		ui.Text(settingsPages[page]).Style(s.FontSize(pageTitleSize), s.FontWeight(s.Weight(weightMedium)), s.Grow(1))
-		if page == pageModels {
-			ui.Row().Style(s.Margin(0, rowEnd, 0, 0)).Children(a.models.modelsMenu)
+// pageTitle builds the title of a page, between what leads it and what ends it.
+// The row is as tall as a control on every page, so the title stands at one
+// height whether the page has an action there or not. An icon that ends it stands
+// over the icons that end the rows.
+func (a *App) pageTitle(page settingsPage) {
+	row := settingsPages[page]
+	ui.Row().Style(s.Align(s.Center), s.Gap(gapLoose), s.Height(controlHeight), s.Margin(0, 0, settingsTitleGap-settingsRowInset, 0)).Children(func() {
+		if row.lead != nil {
+			row.lead(a)
+		}
+		ui.Text(row.name).Style(s.FontSize(pageTitleSize), s.FontWeight(weightMedium), s.Grow(1))
+		if row.end != nil {
+			row.end(a)
 		}
 	})
 }

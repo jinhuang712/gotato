@@ -91,14 +91,16 @@ func listPage(build func(), look ...s.Attr) plainPage {
 	}
 }
 
-// inspectionView occupies the conversation and Overview. The conversation stays
-// mounted underneath, retaining its draft, selection and scroll position.
-func (a *App) inspectionView(cv *conversation, target inspectionTarget) {
+// inspectionView builds an expanded card over the conversation and the
+// Overview. The conversation stays mounted underneath, retaining its draft,
+// selection and scroll position.
+func (a *App) inspectionView(target inspectionTarget) {
+	cv := a.convs.current()
 	page := pageOf(target.card)
 	view := page.view(a, cv, target.item)
 	a.prefs.keys["escape"].bind(func() {
 		if !view.dismiss() {
-			a.panes.collapseInspection()
+			a.panes.close()
 		}
 	})
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(inspectionInset), s.Background(a.look.fill)).Children(func() {
@@ -136,7 +138,7 @@ func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) 
 		if page.reports {
 			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { a.copyReport(c, cv) })
 		}
-		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.collapseInspection)
+		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.close)
 	})
 }
 

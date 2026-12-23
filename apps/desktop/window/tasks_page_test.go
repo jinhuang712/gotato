@@ -69,7 +69,7 @@ func newPageView(t *testing.T, tasks ...contract.TaskInfo) *pageView {
 		p.daemon.logs.set(task.ID, pageOutputs[task.ID], !task.Running)
 	}
 	p.lists()
-	p.app.panes.openInspection(inspectionTarget{card: cardTasks})
+	p.app.panes.showInspection(inspectionTarget{card: cardTasks})
 	settle(p.tt)
 	return p
 }
@@ -277,7 +277,7 @@ func TestTheFullLog(t *testing.T) {
 	p.backToList("Escape")
 	p.tt.Key(0, ui.KeyEscape)
 	settle(p.tt)
-	if p.app.panes.showsInspection() {
+	if p.app.panes.shown() == paneInspection {
 		t.Error("Escape leaves the list open")
 	}
 }

@@ -104,7 +104,7 @@ func TestAWorkspaceStaysOverTheFolders(t *testing.T) {
 	r.tt.Release(end)
 	settle(r.tt)
 	r.wantSide("Taxes to the end", "Boat", "Garden", "Taxes", "Sort the receipts", "Find the forms", "beta", "Zebra", "Old news", "alpha", "Fix login")
-	if r.app.spaces.shows() {
+	if r.app.panes.shown() == paneWorkspace {
 		t.Error("the drag opened the Workspace")
 	}
 	from = r.hold("alpha")

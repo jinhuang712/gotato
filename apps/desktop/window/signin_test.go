@@ -164,10 +164,10 @@ func TestAFirstStartLeadsToTheModelsPageOnce(t *testing.T) {
 	r.app.catalog.hear(contract.Catalog{})
 	r.app.reload()
 	r.until("the catalog loads again", func() bool { return len(r.app.catalog.Peek().Providers) == before })
-	if r.app.panes.settingsShown.Peek() || !r.shows(lineNoModel) {
+	if r.app.panes.shown() == paneSettings || !r.shows(lineNoModel) {
 		t.Fatalf("after leaving the page the window shows %q", r.tt.Texts())
 	}
-	r.click(lineNoModel, func() bool { return r.app.panes.settingsShown.Peek() })
+	r.click(lineNoModel, func() bool { return r.app.panes.shown() == paneSettings })
 	if !r.shows("No API key needed") {
 		t.Errorf("the line over the composer leads to %q", r.tt.Texts())
 	}
@@ -179,10 +179,10 @@ func TestAStartWithAKeyStaysOnTheConversation(t *testing.T) {
 	d := unconnectedDaemon()
 	d.connect("anthropic", "model-k")
 	r := newSignInRig(t, d)
-	if r.app.panes.settingsShown.Peek() || r.shows(lineNoModel) || r.shows(lineOnPlan) {
+	if r.app.panes.shown() == paneSettings || r.shows(lineNoModel) || r.shows(lineOnPlan) {
 		t.Fatalf("a start with a key shows %q", r.tt.Texts())
 	}
-	r.app.panes.openModels()
+	r.app.panes.showPage(pageModels)
 	r.until("the models load", func() bool { return len(r.app.models.held.Peek()) > 0 })
 	if r.shows("You are signed in") || r.shows("Start a conversation") {
 		t.Errorf("the Models page says more than its rows: %q", r.tt.Texts())
@@ -227,7 +227,7 @@ func TestASignInFromTheClickToTheConversation(t *testing.T) {
 	if r.shows("You are signed in") || r.shows("Start a conversation") {
 		t.Errorf("a sign-in that connected says more than the plan's row: %q", r.tt.Texts())
 	}
-	r.click("Settings", func() bool { return !r.app.panes.settingsShown.Peek() })
+	r.click("Settings", func() bool { return r.app.panes.shown() != paneSettings })
 	if !r.shows(lineOnPlan) {
 		t.Errorf("the way back shows %q", r.tt.Texts())
 	}
@@ -286,13 +286,13 @@ func TestTheSignInIsAskedAboutWhileThePageWaits(t *testing.T) {
 	}
 	more()
 	r.until("the last answer", func() bool { _, timed := r.tt.NextTimer(); return timed })
-	r.app.panes.settingsPage.Set(pageAppearance)
+	r.app.panes.showPage(pageAppearance)
 	r.tt.Frame()
 	if _, timed := r.tt.NextTimer(); timed {
 		t.Error("on another page a question is still due")
 	}
 	still("on another page")
-	r.app.panes.settingsPage.Set(pageModels)
+	r.app.panes.showPage(pageModels)
 	r.tt.Frame()
 	more()
 	d.end(contract.SignInConnected, "")
@@ -316,7 +316,7 @@ func TestAKeySavedAtAFirstStartLeadsOn(t *testing.T) {
 	if r.shows("A model is connected") || r.shows("Start a conversation") {
 		t.Errorf("with the key saved the page shows %q", r.tt.Texts())
 	}
-	r.click("Settings", func() bool { return !r.app.panes.settingsShown.Peek() })
+	r.click("Settings", func() bool { return r.app.panes.shown() != paneSettings })
 	if r.shows(lineNoModel) {
 		t.Errorf("the way back shows %q", r.tt.Texts())
 	}
@@ -335,7 +335,7 @@ func TestSnapshotFirstStart(t *testing.T) {
 		a := sampleApp()
 		a.convs.sessions.hear(nil)
 		a.catalog.hear(d.catalog)
-		a.panes.openModels()
+		a.panes.showPage(pageModels)
 		if connected {
 			a.models.give(contract.ProviderModels{Provider: a.catalog.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
 		}
@@ -344,11 +344,11 @@ func TestSnapshotFirstStart(t *testing.T) {
 	}
 	v := func(a *App) *signInView { return &a.models.signIn }
 	shot("start", false, func(*App) {})
-	shot("composer", false, func(a *App) { a.panes.settingsShown.Set(false) })
+	shot("composer", false, func(a *App) { a.panes.close() })
 	shot("waiting", false, func(a *App) { v(a).state.Set(contract.SignInPending) })
 	shot("failed", false, func(a *App) { a.models.signInFailed(signInFailure{reason: declined}) })
 	shot("signed-in", true, func(a *App) { v(a).state.Set(contract.SignInConnected) })
-	shot("plan", true, func(a *App) { a.panes.settingsShown.Set(false) })
+	shot("plan", true, func(a *App) { a.panes.close() })
 }
 
 // A failed sign-in says "sign-in" once: a reason that names it stands alone,

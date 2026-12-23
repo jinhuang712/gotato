@@ -55,7 +55,7 @@ func TestSnapshotSpeed(t *testing.T) {
 	} {
 		a, _ := usageAppWith(t, speedEvents(speedRecord))
 		view := func() {
-			a.panes.openInspection(inspectionTarget{card: cardSpeed})
+			a.panes.showInspection(inspectionTarget{card: cardSpeed})
 			a.View()
 		}
 		snapEach(t, "speed-"+c.name, image.Pt(c.width, speedSnapHeight), view, func(tt *ui.Tester) {

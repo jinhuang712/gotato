@@ -228,7 +228,7 @@ func TestAMessageTakenBackElsewhere(t *testing.T) {
 // they were typing.
 func TestAskingTheAgentKeepsTheDraft(t *testing.T) {
 	for _, c := range []struct {
-		page        int
+		page        settingsPage
 		label, text string
 	}{
 		{pageRules, rulesAsk, rulesDraftText},
@@ -243,8 +243,7 @@ func TestAskingTheAgentKeepsTheDraft(t *testing.T) {
 				r.tt.Type("a draft")
 			}
 			ask := func() {
-				r.app.ToggleSettings()
-				r.app.panes.settingsPage.Set(c.page)
+				r.app.openSettings(c.page)
 				settle(r.tt)
 				if c.label == "" {
 					r.app.models.askTheAgent()

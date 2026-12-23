@@ -41,7 +41,7 @@ func searchSnapApp(text string, found func(*App) []contract.SessionFound) *App {
 	a.convs.sessions.learn(func(list []contract.SessionInfo) []contract.SessionInfo {
 		return append(slices.Clone(list), contract.SessionInfo{ID: "a9", Title: "Refund for the concert", UpdatedAt: fixedNow.Add(-9 * day)})
 	})
-	a.search.shown.Set(true)
+	a.panes.showSearch()
 	a.search.text.Set(text)
 	if found != nil {
 		a.search.found.Set(searchFound{text: text, sessions: found(a)})

@@ -2,11 +2,6 @@ package window
 
 import "github.com/egoist/mygo/ui"
 
-// showsInspection reports whether an inspection is open over the conversation.
-func (p *panes) showsInspection() bool {
-	return p.inspection.Get().card != "" && !p.settingsShown.Get() && p.convs.current() != nil
-}
-
 const usageTarget = "usage"
 
 type inspectionTarget struct {
@@ -14,35 +9,14 @@ type inspectionTarget struct {
 	item string
 }
 
-func (p *panes) openContextAt(item string) {
-	p.openInspection(inspectionTarget{card: cardContext, item: item})
-}
-
-func (p *panes) openInspection(target inspectionTarget) {
-	// [CONTRACT] an expanded view is one of an open conversation, and a menu can ask for one as none is.
-	if p.convs.byID[p.convs.selected.Peek()] == nil {
-		return
-	}
-	p.inspection.Set(target)
-	p.showOnly(paneInspection)
-}
-
-func (p *panes) collapseInspection() {
-	p.inspection.Set(inspectionTarget{})
-}
-
 // ToggleContext opens Context from the conversation or another card.
 // Invoking it again returns to the conversation.
 func (a *App) ToggleContext() {
-	if a.panes.inspection.Peek().card == cardContext {
-		a.panes.collapseInspection()
+	if a.panes.now.Peek().target.card == cardContext {
+		a.panes.close()
 		return
 	}
-	a.panes.openContextAt("")
-}
-
-func (a *App) contextKeys() {
-	a.prefs.keys["context"].bind(a.ToggleContext)
+	a.panes.showContext("")
 }
 
 // inspectionRows keeps disclosures while the two columns reflow or a

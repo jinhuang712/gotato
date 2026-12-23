@@ -86,7 +86,7 @@ func TestCacheCursorPins(t *testing.T) {
 	r.saysAll("Hit rate 92.9%")
 	r.key(0, ui.KeyEscape)
 	r.saysAll("Hit rate 81.2%")
-	if !r.app.panes.showsInspection() {
+	if r.app.panes.shown() != paneInspection {
 		t.Error("Escape with a pinned cursor collapsed the view")
 	}
 }
@@ -187,7 +187,7 @@ func TestCacheEscapeOrder(t *testing.T) {
 		r.saysAll(step.gone)
 		r.key(0, ui.KeyEscape)
 		r.saysNone(step.gone)
-		if r.app.panes.showsInspection() != step.open {
+		if (r.app.panes.shown() == paneInspection) != step.open {
 			t.Fatalf("without %q the view is open: %v", step.gone, !step.open)
 		}
 	}
@@ -262,7 +262,7 @@ func TestCacheEmpty(t *testing.T) {
 	r.saysNone("Hit rate chart", "Cache misses", "Cache expires in")
 	r.key(0, ui.KeyLeft)
 	r.key(0, ui.KeyEscape)
-	if r.app.panes.showsInspection() {
+	if r.app.panes.shown() == paneInspection {
 		t.Error("Escape did not collapse the empty view")
 	}
 }
@@ -276,7 +276,7 @@ func TestCacheOfACompactionAlone(t *testing.T) {
 			RecapUsage: &models.Usage{InputTokens: 90_000, CacheReadTokens: 80_000, OutputTokens: 900}},
 	}})
 	r := &cardRig{t, a, ui.NewTester(a.View, speedTestWidth, speedTestHeight)}
-	a.panes.openInspection(inspectionTarget{card: cardCache})
+	a.panes.showInspection(inspectionTarget{card: cardCache})
 	r.saysAll("Total input", "90,000", "Cache hit", "80,000", "Not cached", "10,000")
 	r.saysNone("Hit rate chart", "Input tokens chart", "No cache use yet")
 	r.key(0, ui.KeyLeft)

@@ -33,7 +33,7 @@ const (
 // the rules of each place that has some.
 func (k *keptRules) rulesPage() {
 	a := k.a
-	a.pageTitle(pageRules)
+	k.reload()
 	f := a.newForm()
 	a.pageProblems([]*ui.Signal[string]{k.loadError, f.problem}, k.rulesProblems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {

@@ -30,18 +30,10 @@ func (a *App) View() {
 		a.side.sidePane(bar)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {
 			a.header(bar)
-			a.contextKeys()
-			a.spaces.keys()
-			a.search.keys()
+			a.prefs.keys["context"].bind(a.ToggleContext)
+			a.prefs.keys["search"].bind(a.search.open)
 			a.body()
-			ui.Show(a.panes.settingsShown, a.settings)
-			ui.DynamicOn(a.panes.inspection.Get, func(target inspectionTarget) {
-				if target.card != "" {
-					a.inspectionView(a.convs.current(), target)
-				}
-			})
-			ui.Show(a.spaces.shows, a.spaces.view)
-			ui.Show(a.search.shows, a.search.view)
+			ui.DynamicOn(a.panes.now.Get, a.paneView)
 		})
 		ui.Show(a.room.overviewMounted, func() {
 			ui.DynamicOn(a.convs.currentID, func(id string) { a.overview(a.convs.byID[id]) })
@@ -51,12 +43,33 @@ func (a *App) View() {
 		a.draft.stayHere()
 		a.convs.letGo(before)
 	})
-	ui.Watch(a.panes.shown, func(now, was pane) {
+	ui.Watch(a.panes.shown, func(now, was paneKind) {
 		if now == paneBody && was != paneBody {
 			// The composer takes the focus only once it shows again.
 			a.draft.focus()
 		}
 	})
+}
+
+// paneView builds the view that stands in the conversation's place, which Escape
+// leaves for the conversation.
+func (a *App) paneView(now pane) {
+	if now.kind == paneBody {
+		return
+	}
+	if now.kind == paneInspection {
+		a.inspectionView(now.target)
+		return
+	}
+	a.prefs.keys["escape"].bind(a.panes.close)
+	switch now.kind {
+	case paneSettings:
+		a.settings(now.page)
+	case paneWorkspace:
+		a.spaces.view(now.space)
+	default:
+		a.search.view()
+	}
 }
 
 // windowWidth is how wide the window is.
@@ -140,9 +153,16 @@ func (a *App) ToggleOverview() {
 
 // ToggleSettings shows the Settings view, or goes back to the conversation.
 func (a *App) ToggleSettings() {
-	a.panes.settingsShown.Set(!a.panes.settingsShown.Peek())
-	if a.panes.settingsShown.Peek() {
-		a.panes.showOnly(paneSettings)
-		a.reload()
+	if a.panes.now.Peek().kind == paneSettings {
+		a.panes.close()
+		return
 	}
+	a.openSettings(a.panes.page)
+}
+
+// openSettings shows a page of Settings, and asks the Daemon anew for what they
+// show.
+func (a *App) openSettings(page settingsPage) {
+	a.panes.showPage(page)
+	a.reload()
 }

@@ -14,7 +14,7 @@ import (
 // The menu stays installed as the active pane, conversation and Run change.
 func (a *App) MenuBar() []*mygo.MenuItem {
 	help := &mygo.MenuItem{Label: "Help", Submenu: []*mygo.MenuItem{
-		a.barItem("Keyboard Shortcuts", "shortcuts", nil, a.showShortcuts),
+		a.barItem("Keyboard Shortcuts", "shortcuts", nil, func() { a.openSettings(pageKeymap) }),
 		a.barItem("Open Daemon Logs", "", func() bool {
 			return a.status.Get().DataDir != "" && a.opener.open != nil
 		}, func() { a.opener.open(dataPath(a.status.Peek().DataDir, logsDir)) }),
@@ -127,13 +127,6 @@ func (a *App) viewMenu() *mygo.MenuItem {
 		a.barItem("Zoom In", "zoom_in", nil, a.ZoomIn),
 		a.barItem("Zoom Out", "zoom_out", nil, a.ZoomOut),
 	}}
-}
-
-func (a *App) showShortcuts() {
-	a.panes.settingsPage.Set(pageKeymap)
-	if !a.panes.settingsShown.Peek() {
-		a.ToggleSettings()
-	}
 }
 
 // pasteQuote inserts a Markdown block at the caret as one undoable edit.

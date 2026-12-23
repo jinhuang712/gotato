@@ -110,7 +110,7 @@ func TestTheHeaderMenu(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
 	open("Open Context")
-	if !r.app.panes.showsInspection() {
+	if r.app.panes.shown() != paneInspection {
 		t.Error("the Context view does not show")
 	}
 }

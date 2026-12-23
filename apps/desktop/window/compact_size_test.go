@@ -101,8 +101,7 @@ func TestASuggestedSizeIsPutAway(t *testing.T) {
 func TestSuggestionsAreTurnedOff(t *testing.T) {
 	r := newRig(t)
 	r.daemon.sizes = suggestedFor("model-a")
-	r.app.panes.settingsPage.Set(pageModels)
-	r.app.panes.settingsShown.Set(true)
+	r.app.panes.showPage(pageModels)
 	r.tt.Frame()
 	r.until("the sizes are asked for", func() bool { return len(r.asks()) == 1 })
 	r.click("More", func() bool { return true })
@@ -112,7 +111,7 @@ func TestSuggestionsAreTurnedOff(t *testing.T) {
 	if got := r.asks(); !slices.Equal(got, []bool{true, false}) || r.app.prefs.Peek().SuggestSize {
 		t.Fatalf("asked %v, want a suggestion and then none", got)
 	}
-	r.app.panes.settingsShown.Set(false)
+	r.app.panes.close()
 	r.tt.Frame()
 	r.endRun(r.running())
 	if len(r.asks()) != 2 || r.shows(askedSize) {

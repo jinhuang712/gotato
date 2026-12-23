@@ -25,7 +25,7 @@ type cardRig struct {
 func viewRig(t *testing.T, a *App, card string, width, height float32) *cardRig {
 	t.Helper()
 	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
-	a.panes.openInspection(inspectionTarget{card: card})
+	a.panes.showInspection(inspectionTarget{card: card})
 	settle(r.tt)
 	return r
 }
@@ -162,7 +162,7 @@ func TestContextCardOpensContext(t *testing.T) {
 				t.Fatal(err)
 			}
 			settle(r.tt)
-			if !r.app.panes.showsInspection() {
+			if r.app.panes.shown() != paneInspection {
 				t.Errorf("%s, %s: the Context view did not open", place, size)
 			}
 		}
@@ -179,7 +179,7 @@ func TestContextCardArrowOverComposer(t *testing.T) {
 	settle(r.tt)
 	r.tt.ClickAt(arrow)
 	settle(r.tt)
-	if !r.app.panes.showsInspection() {
+	if r.app.panes.shown() != paneInspection {
 		t.Error("the arrow did not open the Context view")
 	}
 }
@@ -191,7 +191,7 @@ func TestContextCardKeyboard(t *testing.T) {
 	}
 	r.tt.Key(0, ui.KeyEnter)
 	settle(r.tt)
-	if !r.app.panes.showsInspection() {
+	if r.app.panes.shown() != paneInspection {
 		t.Error("Enter did not open the Context view")
 	}
 }

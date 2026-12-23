@@ -61,26 +61,29 @@ const (
 )
 
 // mcpContext replaces the list so even long tool names have their own space.
-func (v *mcpView) mcpContext(f *form) {
+func (v *mcpView) mcpContext() {
 	a := v.a
-	ui.Row().Style(s.Height(controlHeight), s.Align(s.Center), s.Gap(gapLoose), s.Margin(0, 0, settingsTitleGap, 0)).Children(func() {
-		a.iconButton("mcp-back", iconLeft, "Back to MCP servers").OnClick(func() { v.usage.Set(false) })
-		ui.Text("MCP context").Style(s.FontSize(pageTitleSize), stressed, s.Grow(1))
-		seg := a.segmentFrame(v.by)
-		seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Group by").Children(func() {
-			for i, name := range []string{"By server", "By tool"} {
-				a.segment(seg.Segment(), "mcp-by", name, func() bool { return v.by.Get() == i })
+	v.list.reload()
+	a.pageProblems([]*ui.Signal[string]{v.loadError}, v.mcpProblems)
+	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0)).Children(func() {
+		ui.Dynamic(func() {
+			usage := estimateMCP(v.list.Get())
+			v.mcpTotal(usage, a.picker.windowTokens())
+			if v.by.Get() == mcpByTool {
+				v.mcpBreakdown("Tool", usage.tools)
+			} else {
+				v.mcpBreakdown("Server", usage.servers)
 			}
 		})
 	})
-	v.mcpProblems(f)
-	ui.Dynamic(func() {
-		usage := estimateMCP(v.list.Get())
-		v.mcpTotal(usage, a.picker.windowTokens())
-		if v.by.Get() == mcpByTool {
-			v.mcpBreakdown("Tool", usage.tools)
-		} else {
-			v.mcpBreakdown("Server", usage.servers)
+}
+
+// groupChoice builds the choice of how the context is grouped.
+func (v *mcpView) groupChoice() {
+	seg := v.a.segmentFrame(v.by)
+	seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Group by").Children(func() {
+		for i, name := range []string{"By server", "By tool"} {
+			v.a.segment(seg.Segment(), "mcp-by", name, func() bool { return v.by.Get() == i })
 		}
 	})
 }

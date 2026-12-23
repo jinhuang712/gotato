@@ -82,7 +82,7 @@ func (c *composerView) folderPicker() {
 func (c *composerView) focusAfterPanels() {
 	ui.Watch(c.a.composerPanelOpen, func(open, was bool) {
 		// A pick that opens the Workspace view leaves the focus to its field.
-		if was && !open && !c.a.spaces.shows() {
+		if was && !open && c.a.panes.shown() != paneWorkspace {
 			c.a.draft.focus()
 		}
 	})
