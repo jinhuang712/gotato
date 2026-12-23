@@ -86,7 +86,10 @@ type Result struct {
 	Subagents       int      `json:"subagents,omitempty"`
 	SubagentTurns   int      `json:"subagent_turns,omitempty"`
 	SubagentCostUSD *float64 `json:"subagent_cost_usd,omitempty"`
-	SpawnLatencyMS  *float64 `json:"spawn_latency_ms,omitempty"`
+	// UnpricedSubagents counts the sub-agents whose cost no reading holds, so
+	// CostUSD is less than what the trial spent; see UnpricedSubagents.
+	UnpricedSubagents int      `json:"unpriced_subagents,omitempty"`
+	SpawnLatencyMS    *float64 `json:"spawn_latency_ms,omitempty"`
 	// BytesAfterSpawn is what the main session still read once a sub-agent had
 	// answered; see BytesAfterSpawn.
 	BytesAfterSpawn *int `json:"bytes_after_spawn,omitempty"`
@@ -124,6 +127,7 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		Subagents:          subagents,
 		SubagentTurns:      subTurns,
 		SubagentCostUSD:    SubagentCost(tr),
+		UnpricedSubagents:  UnpricedSubagents(tr),
 		SpawnLatencyMS:     SpawnLatencyMS(tr.Calls),
 		BytesAfterSpawn:    BytesAfterSpawn(tr.Calls),
 		Counts:             Counts(tr.Calls, counts),

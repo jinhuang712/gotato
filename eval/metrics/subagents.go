@@ -7,7 +7,13 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-const spawnToolID = "spawn"
+const (
+	spawnToolID = "spawn"
+	// modeWait is the mode of a spawn whose result is the sub-agent's answer.
+	// In any other mode the call returns while the sub-agent works. A record
+	// made before the modes names none, and waited.
+	modeWait = "wait"
+)
 
 // PeakContextTokens is the largest single-request prompt size in requests,
 // absent when no request reports input tokens.
@@ -62,6 +68,8 @@ func BytesAfterSpawn(calls []trace.Call) *int {
 	return &total
 }
 
+func waited(u *trace.SubagentUsage) bool { return u.Mode == "" || u.Mode == modeWait }
+
 // SpawnLatencyMS is the median D2.L4 spawn latency in milliseconds across
 // spawn calls that reported one, absent when none did.
 func SpawnLatencyMS(calls []trace.Call) *float64 {
@@ -80,8 +88,9 @@ func SpawnLatencyMS(calls []trace.Call) *float64 {
 }
 
 // SubagentCost is the cost in US dollars of the synchronous spawned sessions
-// recorded on tr.Calls, each at its own rates or else at tr.Env.Rates. It is absent when the trace has no
-// rates or no spawn call reports child token usage.
+// recorded on tr.Calls, each at the rates of its model. It is absent when the
+// trace has no rates or no spawn call reports child token usage at a known
+// rate; UnpricedSubagents counts those it leaves out.
 func SubagentCost(tr trace.Trace) *float64 {
 	if tr.Env.Rates == nil {
 		return nil
@@ -91,17 +100,46 @@ func SubagentCost(tr trace.Trace) *float64 {
 		if !hasSubagentUsage(c.Subagent) {
 			continue
 		}
-		rates := *tr.Env.Rates
-		if c.Subagent.Rates != nil {
-			rates = *c.Subagent.Rates
+		rates := subagentRates(c.Subagent, tr.Env)
+		if rates == nil {
+			continue
 		}
-		total += subagentCallCost(c.Subagent, rates)
+		total += subagentCallCost(c.Subagent, *rates)
 		seen = true
 	}
 	if !seen {
 		return nil
 	}
 	return &total
+}
+
+// UnpricedSubagents counts the sub-agents that SubagentCost leaves out: those
+// whose spawn returned while they worked, which report no usage, and those on
+// a model of no known rates.
+func UnpricedSubagents(tr trace.Trace) int {
+	n := 0
+	for _, c := range tr.Calls {
+		u := c.Subagent
+		switch {
+		case u == nil:
+		case hasSubagentUsage(u):
+			if subagentRates(u, tr.Env) == nil {
+				n++
+			}
+		case c.Status == trace.StatusOK && !waited(u):
+			n++
+		}
+	}
+	return n
+}
+
+// subagentRates are the prices of the model u ran on: its own, or the trial's
+// when it ran on the trial's model, or nil when they are not known.
+func subagentRates(u *trace.SubagentUsage, env trace.Env) *catalog.Rates {
+	if u.Rates == nil && (u.Model == "" || u.Model == env.Model) {
+		return env.Rates
+	}
+	return u.Rates
 }
 
 func hasSubagentUsage(u *trace.SubagentUsage) bool {

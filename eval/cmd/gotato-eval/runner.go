@@ -110,6 +110,12 @@ func (r *runner) note(l line) {
 		r.spent += *l.Metrics.CostUSD
 		cost = fmt.Sprintf("$%.4f", *l.Metrics.CostUSD)
 	}
+	switch n := l.Metrics.UnpricedSubagents; {
+	case n == 1:
+		cost += " and 1 sub-agent of unknown cost"
+	case n > 1:
+		cost += fmt.Sprintf(" and %d sub-agents of unknown cost", n)
+	}
 	if r.env.Variant != "" {
 		fmt.Fprintf(r.log, "%s ", r.env.Variant)
 	}

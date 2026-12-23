@@ -92,3 +92,38 @@ func TestBytesAfterSpawn(t *testing.T) {
 		}
 	}
 }
+
+// What a sub-agent cost is known from its use and its own prices alone. One
+// that reports no use, or ran on another model with no prices, is counted
+// apart and priced at no other's rates.
+func TestASubagentOfUnknownCostIsCountedApart(t *testing.T) {
+	spawn := func(u trace.SubagentUsage) trace.Call {
+		return trace.Call{Tool: "spawn", Status: trace.StatusOK, Executed: new(true), Subagent: &u}
+	}
+	own := &catalog.Rates{Input: 2}
+	for _, tc := range []struct {
+		name     string
+		child    trace.SubagentUsage
+		cost     *float64
+		unpriced int
+	}{
+		{"on the trial's model", trace.SubagentUsage{Mode: "wait", Model: "p/m", Turns: 1, InputTokens: 1e6}, new(1.0), 0},
+		{"of an older record that names no model", trace.SubagentUsage{Turns: 1, InputTokens: 1e6}, new(1.0), 0},
+		{"on another model with prices", trace.SubagentUsage{Mode: "wait", Model: "p/big", Rates: own, Turns: 1, InputTokens: 1e6}, new(2.0), 0},
+		{"on another model with none", trace.SubagentUsage{Mode: "wait", Model: "own/big", Turns: 1, InputTokens: 1e6}, nil, 1},
+		{"in the background", trace.SubagentUsage{Mode: "notify", SessionID: "c1"}, nil, 1},
+		{"detached", trace.SubagentUsage{Mode: "detach", SessionID: "c1"}, nil, 1},
+		{"that never started a request", trace.SubagentUsage{Mode: "wait", SessionID: "c1"}, nil, 0},
+	} {
+		got := Of(trace.Trace{
+			Calls: []trace.Call{spawn(tc.child)},
+			Env:   trace.Env{Model: "p/m", Rates: &catalog.Rates{Input: 1}},
+		}, true, nil)
+		if (got.SubagentCostUSD == nil) != (tc.cost == nil) || tc.cost != nil && *got.SubagentCostUSD != *tc.cost {
+			t.Errorf("a sub-agent %s cost %v, want %v", tc.name, got.SubagentCostUSD, tc.cost)
+		}
+		if got.UnpricedSubagents != tc.unpriced {
+			t.Errorf("a sub-agent %s: %d of unknown cost, want %d", tc.name, got.UnpricedSubagents, tc.unpriced)
+		}
+	}
+}

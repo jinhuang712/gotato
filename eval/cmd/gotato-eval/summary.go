@@ -76,6 +76,7 @@ var columns = []column{
 	{"subagents", "SUBAGENTS", plain, func(m metrics.Result) *float64 { return number(m.Subagents) }},
 	{"subagent_turns", "SUB TURNS", plain, func(m metrics.Result) *float64 { return number(m.SubagentTurns) }},
 	{"subagent_cost_usd", "SUB COST", cost, func(m metrics.Result) *float64 { return m.SubagentCostUSD }},
+	{"unpriced_subagents", "SUB UNPRICED", plain, func(m metrics.Result) *float64 { return number(m.UnpricedSubagents) }},
 	{"spawn_latency_ms", "SPAWN MS", oneDecimal, func(m metrics.Result) *float64 { return m.SpawnLatencyMS }},
 	{"bytes_after_spawn", "BYTES AFTER SPAWN", rounded, func(m metrics.Result) *float64 { return optionalNumber(m.BytesAfterSpawn) }},
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
+	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
 	"github.com/jinhuang712/gotato/models/catalog"
@@ -193,6 +194,19 @@ func TestTheRunStopsAtItsMaxCost(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), "1 of 3 trials not started") {
 		t.Errorf("the log does not say what was not started:\n%s", log)
+	}
+}
+
+// The line of a trial says how many of its sub-agents its cost leaves out.
+func TestTheLineOfATrialNamesWhatItsCostLeavesOut(t *testing.T) {
+	for unpriced, want := range map[int]string{
+		0: "$0.0100  0 calls", 1: "$0.0100 and 1 sub-agent of unknown cost  0 calls", 2: "$0.0100 and 2 sub-agents of unknown cost  0 calls",
+	} {
+		r, log := testRunner(t, &stubAdapter{}, 1)
+		r.note(line{Task: "a", Trial: 1, Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedSubagents: unpriced}})
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("with %d of unknown cost the line is %q, want it to hold %q", unpriced, log, want)
+		}
 	}
 }
 
