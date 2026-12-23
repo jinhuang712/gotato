@@ -34,7 +34,6 @@ type Responses struct {
 	ChatGPTPlan bool
 }
 
-// Responses implements this Extension.
 var _ API = Responses{}
 
 // Validate refuses a CacheKeyField that names a field the request already

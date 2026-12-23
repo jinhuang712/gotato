@@ -1,18 +1,11 @@
 package wire
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"net/http"
 
 	"github.com/jinhuang712/gotato/models"
 )
-
-// imageDataURL is an image Part as a base64 data URL.
-func imageDataURL(part models.ContentPart) string {
-	return "data:" + part.MIMEType + ";base64," + base64.StdEncoding.EncodeToString(part.Data)
-}
 
 // prepared is request as sendable makes it, with the names its Tools are sent
 // by.
@@ -47,18 +40,4 @@ func refuseReasoningSummary(wire string, sampling models.Sampling) error {
 		return nil
 	}
 	return models.ErrorOf(models.CodeNotSupported, fmt.Sprintf("model: Sampling.ReasoningSummary is not sent by %s; use the Responses wire or leave it empty", wire))
-}
-
-// bearerRequest finishes an encoded body as a Request of the OpenAI wire APIs:
-// the call's cache key in the body field, and its API key as a bearer token.
-func bearerRequest(call Call, body []byte, cacheKeyField string, newDecoder func() Decoder) (*Request, error) {
-	body, err := withCacheKeyField(body, cacheKeyField, call.CacheKey)
-	if err != nil {
-		return nil, err
-	}
-	header := http.Header{}
-	if call.APIKey != "" {
-		header.Set("Authorization", "Bearer "+call.APIKey)
-	}
-	return &Request{Body: body, Header: header, NewDecoder: newDecoder}, nil
 }

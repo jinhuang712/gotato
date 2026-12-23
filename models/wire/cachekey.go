@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -15,27 +16,25 @@ const cacheKeyFieldNone = "none"
 // emptyJSONObject is the shortest body withCacheKeyField can extend.
 const emptyJSONObject = "{}"
 
-// checkCacheKeyField refuses a cache key field that equals a field the
-// request already sends: it would silently replace it. The fields of the
-// encoder's own struct are read from its json tags, so a field added to the
-// encoder is reserved with no second list; reserved names the fields the API
-// takes besides. [CONTRACT] a settings mistake is reported by New, before the
-// first Stream.
+// checkCacheKeyField refuses a cache key field that equals a field the request
+// already sends, which it would silently replace. The fields of the encoder's
+// own struct are read from its json tags, so a field added to the encoder is
+// reserved with no second list; reserved names the fields the API takes
+// besides.
+//
+// [CONTRACT] a settings mistake is reported by New, before the first Stream.
 func checkCacheKeyField(field string, request reflect.Type, reserved []string) error {
 	field = strings.TrimSpace(field)
 	if field == "" || field == cacheKeyFieldNone {
 		return nil
 	}
-	for field0 := range request.Fields() {
-		tag, _, _ := strings.Cut(field0.Tag.Get("json"), ",")
-		if strings.EqualFold(tag, field) {
-			return fmt.Errorf("model: CacheKeyField %q is a field the request already sends", field)
-		}
+	taken := slices.Clone(reserved)
+	for sent := range request.Fields() {
+		name, _, _ := strings.Cut(sent.Tag.Get("json"), ",")
+		taken = append(taken, name)
 	}
-	for _, name := range reserved {
-		if strings.EqualFold(name, field) {
-			return fmt.Errorf("model: CacheKeyField %q is a field the request already sends", field)
-		}
+	if slices.ContainsFunc(taken, func(name string) bool { return strings.EqualFold(name, field) }) {
+		return fmt.Errorf("model: CacheKeyField %q is a field the request already sends", field)
 	}
 	return nil
 }

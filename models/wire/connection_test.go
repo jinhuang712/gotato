@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -155,7 +154,7 @@ func TestHeaderPrecedenceIsConnectionThenContextThenWire(t *testing.T) {
 	}
 	// The default User-Agent when none is configured.
 	header = server.send(t, clientSetup{wire: ChatCompletions{}, conn: Connection{}, model: modelOf(models.ModelFacts{})}, context.Background(), hello())
-	if got := header.Get("User-Agent"); got != defaultUserAgent || !strings.HasPrefix(got, "gotato/") {
+	if got := header.Get("User-Agent"); got != "gotato" {
 		t.Errorf("User-Agent = %q", got)
 	}
 }

@@ -1,33 +1,3 @@
-// Package wire is the bridge to a model over HTTP: it provides the Model Gotato calls a provider through, a Client
-// built from four layers a team can replace, over one description of the
-// model.
-//
-//   - the wire API, an API, writes a request and reads its reply:
-//     ChatCompletions, Responses and AnthropicMessages are shipped, and a new
-//     protocol is one type outside Gotato;
-//   - the Connection says where to send it and as whom, with the timeouts
-//     NewHTTPClient puts on the HTTP client and any other authentication in its
-//     RoundTripper;
-//   - Retry, set with WithRetry, says how often to send again;
-//   - a Classifier, set with WithClassifier, says what a failure means:
-//     DefaultClassifier holds this package's own tables.
-//
-// The model is a models.ModelConfig: its name, its facts (the window, the cache
-// retention, how it takes reasoning) and its default sampling. Gotato keeps no
-// table of providers or models and guesses nothing from a name or an address:
-// what the model is, the team states.
-//
-//	client, err := wire.New(wire.AnthropicMessages{}, wire.Connection{
-//		Endpoint: "https://llm.example.com/v1/messages",
-//		APIKey:   key,
-//	}, models.ModelConfig{
-//		Name:  "a-model",
-//		Facts: models.ModelFacts{Window: models.WindowTokens(200_000)},
-//	})
-//
-// The package builds on the provider-neutral Model contract of models and
-// net/http only. Request encoding, retries, SSE reading and the reading of
-// provider errors live here, outside Core.
 package wire
 
 import (
@@ -55,6 +25,9 @@ type options struct {
 // WithClassifier sets the Classifier, which says what every Failure means.
 // Wrap DefaultClassifier to add to it. A nil Classifier is DefaultClassifier.
 func WithClassifier(classifier Classifier) Option {
+	if classifier == nil {
+		classifier = DefaultClassifier
+	}
 	return func(o *options) { o.classify = classifier }
 }
 
@@ -68,6 +41,8 @@ type Client struct {
 	retry      Retry
 	classify   Classifier
 }
+
+var _ models.Model = (*Client)(nil)
 
 // New checks its arguments and returns a Client. It makes no request: a
 // refusal here is a mistake in the settings, and every one is reported before
@@ -88,7 +63,7 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 	if err := checkModel(model); err != nil {
 		return nil, err
 	}
-	set, retry, err := applyOptions(opts)
+	set, err := applyOptions(opts)
 	if err != nil {
 		return nil, err
 	}
@@ -97,17 +72,21 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 		client = NewHTTPClient(defaultConnectTimeout, defaultResponseHeaderTimeout)
 	}
 	conn.Headers = maps.Clone(conn.Headers)
-	if model.Sampling.Temperature != nil {
-		temperature := *model.Sampling.Temperature
-		model.Sampling.Temperature = &temperature
+	return &Client{wire: wire, conn: conn, httpClient: client, model: ownConfig(model), retry: set.retry, classify: set.classify}, nil
+}
+
+// ownConfig is a copy of model that shares no memory with it.
+func ownConfig(model models.ModelConfig) models.ModelConfig {
+	if t := model.Sampling.Temperature; t != nil {
+		model.Sampling.Temperature = new(*t)
 	}
-	return &Client{wire: wire, conn: conn, httpClient: client, model: model, retry: retry, classify: set.classify}, nil
+	return model
 }
 
 // checkWire refuses a missing API, and one whose Validate refuses it.
 func checkWire(wire API) error {
 	if wire == nil {
-		return errors.New("model: a WireAPI is required (use wire.ChatCompletions{}, wire.Responses{}, wire.AnthropicMessages{} or wire.Gemini{})")
+		return errors.New("model: an API is required (use wire.ChatCompletions{}, wire.Responses{}, wire.AnthropicMessages{} or wire.Gemini{})")
 	}
 	if validator, ok := wire.(interface{ Validate() error }); ok {
 		if err := validator.Validate(); err != nil {
@@ -132,11 +111,10 @@ func checkConnection(conn Connection) error {
 	return nil
 }
 
-// applyOptions applies the Options over the defaults, and returns them with
-// their Retry checked.
-func applyOptions(opts []Option) (options, Retry, error) {
-	var set options
-	set.retry = DefaultRetry
+// applyOptions applies opts over the defaults, with the Retry checked and its
+// zero fields filled.
+func applyOptions(opts []Option) (options, error) {
+	set := options{retry: DefaultRetry, classify: DefaultClassifier}
 	for _, opt := range opts {
 		if opt != nil {
 			opt(&set)
@@ -144,12 +122,10 @@ func applyOptions(opts []Option) (options, Retry, error) {
 	}
 	retry, err := set.retry.checked()
 	if err != nil {
-		return options{}, Retry{}, err
+		return options{}, err
 	}
-	if set.classify == nil {
-		set.classify = DefaultClassifier
-	}
-	return set, retry, nil
+	set.retry = retry
+	return set, nil
 }
 
 // checkModel refuses a model this package cannot call: no name, a window not
@@ -159,7 +135,7 @@ func checkModel(model models.ModelConfig) error {
 		return errors.New("model: ModelConfig.Name is required")
 	}
 	if !model.Facts.Window.Stated() {
-		return errors.New("model: ModelConfig.Facts.Window is not stated: use core.WindowTokens(n) with n > 0, or core.WindowUnknown()")
+		return errors.New("model: ModelConfig.Facts.Window is not stated: use models.WindowTokens(n) with n > 0, or models.WindowUnknown()")
 	}
 	if err := model.Facts.Window.Valid(); err != nil {
 		return fmt.Errorf("model: ModelConfig.Facts.Window: %w", err)
@@ -176,12 +152,7 @@ func checkModel(model models.ModelConfig) error {
 // Config implements models.Model: the ModelConfig the Client was built with,
 // which the runtime reads for the model's facts and default sampling.
 func (c *Client) Config() models.ModelConfig {
-	config := c.model
-	if config.Sampling.Temperature != nil {
-		temperature := *config.Sampling.Temperature
-		config.Sampling.Temperature = &temperature
-	}
-	return config
+	return ownConfig(c.model)
 }
 
 // fail is the Error a Failure becomes under the Client's Classifier.
@@ -258,6 +229,3 @@ func singleValues(header http.Header) map[string]string {
 	}
 	return out
 }
-
-// Client implements this Extension, which the compiler checks here.
-var _ models.Model = (*Client)(nil)

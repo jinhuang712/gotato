@@ -13,7 +13,7 @@ import (
 // request context names a client. Providers that require callers to identify
 // themselves (for example with their own product name) are satisfied by a
 // User-Agent entry in Connection.Headers or WithRequestHeaders.
-const defaultUserAgent = "gotato/0.1"
+const defaultUserAgent = "gotato"
 
 type requestHeadersKey struct{}
 
@@ -34,9 +34,6 @@ func WithRequestHeaders(ctx context.Context, headers map[string]string) context.
 	if len(headers) == 0 {
 		return ctx
 	}
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	merged := maps.Clone(requestHeaders(ctx))
 	if merged == nil {
 		merged = make(map[string]string, len(headers))
@@ -48,9 +45,6 @@ func WithRequestHeaders(ctx context.Context, headers map[string]string) context.
 // requestHeaders returns a copy of the per-request headers attached to ctx, or
 // nil. Writing to it changes nothing in ctx.
 func requestHeaders(ctx context.Context) map[string]string {
-	if ctx == nil {
-		return nil
-	}
 	headers, _ := ctx.Value(requestHeadersKey{}).(map[string]string)
 	return maps.Clone(headers)
 }
@@ -83,9 +77,10 @@ func validHeaderValue(value string) bool {
 	return true
 }
 
-// [CONTRACT] net/http refuses a bad header only at the first request; the package promises a settings mistake is reported before it.
 // checkHeaders returns an error naming the first header that net/http would
 // refuse to send. The value is never part of the error.
+//
+// [CONTRACT] net/http refuses a bad header only at the first request; the package promises a settings mistake is reported before it.
 func checkHeaders(headers map[string]string) error {
 	for name, value := range headers {
 		if !validHeaderName(name) {
@@ -98,8 +93,10 @@ func checkHeaders(headers map[string]string) error {
 	return nil
 }
 
+// checkEndpoint refuses an endpoint that is not an http or https URL with a
+// host.
+//
 // [CONTRACT] a settings mistake is reported by New, before the first Stream.
-// checkEndpoint refuses an endpoint that is not an http or https URL with a host.
 func checkEndpoint(endpoint string) error {
 	u, err := url.Parse(endpoint)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {

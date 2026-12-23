@@ -23,11 +23,11 @@ type Connection struct {
 	CacheKeyHeader string
 	// Headers are sent with every request. They are applied under the wire's
 	// own headers, so they cannot replace the credential, the content type or
-	// the stream negotiation. User-Agent defaults to gotato/0.1.
+	// the stream negotiation. User-Agent defaults to gotato.
 	Headers map[string]string
-	// HTTPClient sends the requests. Nil is NewHTTPClient(10s, 60s). A client
-	// you pass is used as it is and keeps its own timeouts, proxy and
-	// transport.
+	// HTTPClient sends the requests. Nil is one made by NewHTTPClient, with
+	// 10 seconds to connect and 60 seconds until the response headers. A client
+	// you pass is used as it is and keeps its own timeouts, proxy and transport.
 	HTTPClient *http.Client
 }
 
@@ -48,8 +48,9 @@ const (
 // wait for the response headers after the request is sent. A model behind a
 // proxy that sends headers only with its first token may need more. A zero
 // duration sets no bound. The stream that follows the headers is bounded by
-// the caller's context. The client is what a Connection with no HTTPClient
-// uses, with 10 seconds and 60 seconds.
+// the caller's context.
+//
+// [LIMITATION] the client speaks HTTP/1.1, because a Transport with a dialer of its own does not try HTTP/2 unless told to.
 func NewHTTPClient(connect, header time.Duration) *http.Client {
 	return &http.Client{
 		Transport: &http.Transport{

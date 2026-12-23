@@ -32,7 +32,6 @@ type AnthropicMessages struct {
 	Version string
 }
 
-// AnthropicMessages implements this Extension.
 var _ API = AnthropicMessages{}
 
 // Encode implements API. The model's facts steer four things: with

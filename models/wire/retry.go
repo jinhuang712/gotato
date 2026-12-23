@@ -28,24 +28,17 @@ type Retry struct {
 }
 
 // DefaultRetry is the Retry a Client uses unless WithRetry says otherwise:
-// 2 retries, from 200 milliseconds, never waiting more than 60 seconds. Treat
+// 2 retries, from 200 milliseconds, never waiting more than a minute. Treat
 // it as a constant.
-var DefaultRetry = Retry{Max: defaultRetryMax, Backoff: defaultRetryBackoff, MaxWait: defaultRetryMaxWait}
-
-// The settings of DefaultRetry.
-const (
-	defaultRetryMax     = 2
-	defaultRetryBackoff = 200 * time.Millisecond
-	defaultRetryMaxWait = 60 * time.Second
-)
+var DefaultRetry = Retry{Max: 2, Backoff: 200 * time.Millisecond, MaxWait: time.Minute}
 
 // WithRetry sets the Client's Retry. WithRetry(Retry{}) turns retries off.
 func WithRetry(retry Retry) Option {
 	return func(o *options) { o.retry = retry }
 }
 
-// checked refuses a Retry that cannot work and fills the zero fields of one that
-// retries.
+// checked returns r with its zero fields filled, when it retries at all, and
+// refuses one that cannot work.
 func (r Retry) checked() (Retry, error) {
 	if r.Max < 0 || r.Backoff < 0 || r.MaxWait < 0 {
 		return Retry{}, errors.New("model: Retry.Max, Backoff and MaxWait cannot be negative")

@@ -26,7 +26,6 @@ const (
 // streamGenerateContent). The zero value is the default.
 type Gemini struct{}
 
-// Gemini implements this Extension.
 var _ API = Gemini{}
 
 // Encode implements API. It writes a GenerateContentRequest body and puts the

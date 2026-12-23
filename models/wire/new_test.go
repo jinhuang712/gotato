@@ -34,7 +34,7 @@ func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 		opts  []Option
 		want  string
 	}{
-		{"no wire", nil, Connection{Endpoint: newTestEndpoint}, statedModel(), nil, "WireAPI is required"},
+		{"no wire", nil, Connection{Endpoint: newTestEndpoint}, statedModel(), nil, "API is required"},
 		{"no endpoint", ChatCompletions{}, Connection{}, statedModel(), nil, "endpoint"},
 		{"endpoint is not a URL", ChatCompletions{}, Connection{Endpoint: "://nope"}, statedModel(), nil, "endpoint"},
 		{"endpoint without a host", ChatCompletions{}, Connection{Endpoint: "https:///v1/chat"}, statedModel(), nil, "endpoint"},

@@ -12,8 +12,9 @@ import (
 )
 
 // Error is a provider's refusal or a failed request. StatusCode is the HTTP
-// status, or 0 when the failure was not one (a transport error, an error body sent with a 2xx status, a stream cut
-// off). Message is the provider's own text where it sent one.
+// status, or 0 when the failure was not one (a transport error, an error body
+// sent with a 2xx status, a stream cut off). Message is the provider's own text
+// where it sent one.
 type Error struct {
 	StatusCode int
 	retryable  bool
@@ -64,8 +65,8 @@ func (e *Error) Unwrap() error {
 }
 
 // Public returns the error's text for the Model, Events and clients. A Message
-// is the provider's own reply (cut on a rune boundary) or a fixed text of the
-// this package; the transport error that may name a host stays on Unwrap. So a
+// is the provider's own reply (cut on a rune boundary) or a fixed text of this
+// package; the transport error that may name a host stays on Unwrap. So a
 // caller sees why a provider refused ("model not found"), never where the
 // request went.
 //
@@ -84,9 +85,10 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("model: HTTP %d: %s", e.StatusCode, e.Message)
 }
 
+// The limits of an error body: the bytes read at most, and the bytes of its
+// text kept as the Message.
+//
 // [LIVENESS] a refusal's body is read and kept in part only, however much of it a provider sends.
-// The limits of an error body read: the bytes read at most, and the bytes of
-// its text kept as the Message.
 const (
 	maxErrorBodyBytes    = 64 << 10
 	maxErrorMessageBytes = 512
@@ -160,12 +162,14 @@ func errorCode(raw json.RawMessage) string {
 	return string(raw)
 }
 
-// [SECURITY] a fixed text, so the transport error that names a host never reaches the Model or a client.
 // transportMessage is the public Message of a request that could not be sent.
+//
+// [SECURITY] a fixed text, so the transport error that names a host never reaches the Model or a client.
 const transportMessage = "the request could not be sent"
 
-// [SECURITY] a fixed text, so the read error that may name a host never reaches the Model or a client.
 // streamInterruptedMessage is the public Message of a stream cut off.
+//
+// [SECURITY] a fixed text, so the read error that may name a host never reaches the Model or a client.
 const streamInterruptedMessage = "stream interrupted"
 
 // protocolFailure is the error of a reply that breaks the wire API's rules:

@@ -24,14 +24,13 @@ type ChatCompletions struct {
 	SendEffort bool
 }
 
+var _ API = ChatCompletions{}
+
 // Validate refuses a CacheKeyField that names a field the request already
 // sends, which the cache key would silently replace. New calls it.
 func (w ChatCompletions) Validate() error {
 	return checkCacheKeyField(w.CacheKeyField, reflect.TypeFor[chatRequest](), chatReservedFields)
 }
-
-// ChatCompletions implements this Extension.
-var _ API = ChatCompletions{}
 
 // chatReservedFields are the top-level fields the request carries besides the
 // ones its encoder struct declares: fields the API takes that a cache key must
