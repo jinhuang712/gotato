@@ -34,6 +34,13 @@ func newMCPView(a *App) mcpView {
 	}
 }
 
+// noticed reads the servers again as the Daemon says that they changed.
+func (v *mcpView) noticed() {
+	v.changed.Set(v.changed.Peek() + 1)
+	v.list.reload()
+}
+
+// visible reports whether the servers show, in Settings or on a card.
 func (v *mcpView) visible() bool {
 	a := v.a
 	if a.panes.now.Peek().kind == paneSettings {

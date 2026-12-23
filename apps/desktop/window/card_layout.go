@@ -57,7 +57,7 @@ func spotsOf(cards []CardPref, sizes []ui.Size, room float32) []cardSpot {
 func (v *cardsView) spots(place string, cards []CardPref, room float32) []cardSpot {
 	held := slices.DeleteFunc(slices.Clone(cards), func(c CardPref) bool { return c.Place != place || !v.speaks(c.Name) })
 	for i, c := range held {
-		if v.a.room.folded(c) {
+		if v.folded(c) {
 			held[i].Size = cardSmall
 		}
 	}

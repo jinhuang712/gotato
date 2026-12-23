@@ -274,7 +274,7 @@ func (m *modelsView) findRow() {
 		})
 		ui.For(m.foundProviders, providerID, m.providerRow)
 	}, func() {
-		a.askButton("find-open", iconSearch, "Find another provider", func() { m.providerSearch.open.Set(true) })
+		a.askButton("find-open", iconSearch, "Find another provider", m.providerSearch.show)
 	})
 }
 

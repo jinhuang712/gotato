@@ -11,7 +11,6 @@ import (
 // modelPicker is the choice of the model and the effort of the next Run, and
 // the menus of the composer that change it.
 type modelPicker struct {
-	// a is the App the choice is made in.
 	kit
 
 	convs   *conversations
@@ -35,6 +34,12 @@ func newModelPicker(k kit, convs *conversations, catalog modelCatalog, over *pop
 		modelOpen:    ui.NewSignal(false),
 		effortOpen:   ui.NewSignal(false),
 	}
+}
+
+// forget lets go of what the person chose, as another conversation opens.
+func (p *modelPicker) forget() {
+	p.pickedModel.Set("")
+	p.pickedEffort.Set("")
 }
 
 // model is the model the next Run uses: the one picked here, else the one

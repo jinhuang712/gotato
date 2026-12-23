@@ -234,7 +234,7 @@ func (a *App) initViews() {
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)
 	a.taskCard = newTaskCard(a.kit, a.tasks, a.now, &a.cards, a.opener)
-	a.room = newRoomView(a)
+	a.room = newRoomView(a.prefs, a.panes, a.cfg.SetMinSize)
 	a.rename = newRenaming(a.kit, a.prefs, a.convs, a.problem)
 	a.side = newSidebar(a)
 	a.find = newFinder(a.kit, a.prefs, a.draft.focus)

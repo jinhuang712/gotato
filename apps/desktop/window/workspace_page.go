@@ -74,6 +74,9 @@ func (s *spaceState) openNew() *spacePage {
 	return p
 }
 
+// askDelete has Delete wait for its second step.
+func (p *spacePage) askDelete() { p.confirm.Set(true) }
+
 // loadSkills asks for the skills of the Workspace of p and of its folders,
 // without the global ones.
 func (s *spaceState) loadSkills(p *spacePage) {

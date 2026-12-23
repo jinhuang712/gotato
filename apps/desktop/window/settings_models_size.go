@@ -50,13 +50,9 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 		if text == sent {
 			return
 		}
-		tokens, ok := parseSize(text)
-		if !ok {
-			a.sizes.problem.Set("Type a size such as 250k or 1M")
-			return
+		if a.sizes.take(id, text) {
+			sent = text
 		}
-		sent = text
-		a.sizes.set(id, tokens)
 	}
 	in := ui.TextInputBase(draft).Placeholder(func() string { return defaultWords(size()) })
 	in.OnSubmit(commit)

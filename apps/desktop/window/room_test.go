@@ -139,14 +139,14 @@ func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
 	for _, height := range []float32{roomLow, 700, 780, 900} {
 		r.tt.Resize(snapWidth, height)
 		inView("in a window that is this high", height)
-		if gone := r.app.room.squeezed.Peek(); len(gone) == 0 || slices.Contains(gone, cards[0].Name) && height > 700 {
+		if gone := r.app.cards.squeezed.Peek(); len(gone) == 0 || slices.Contains(gone, cards[0].Name) && height > 700 {
 			t.Errorf("at %v the cards that give way are %q", height, gone)
 		}
 	}
 	last := cards[slices.IndexFunc(cards, named(cardCost))]
 	r.tt.Resize(snapWidth, 780)
 	settle(r.tt)
-	if !r.app.room.isSqueezed(last.Name) {
+	if !r.app.cards.isSqueezed(last.Name) {
 		t.Fatal("the card is open already")
 	}
 	if err := r.tt.RightClick("Cost card"); err != nil {
@@ -154,12 +154,12 @@ func TestLargeCardsLeaveRoomForTheComposer(t *testing.T) {
 	}
 	r.tt.Key(0, sizeKeys[cardLarge])
 	inView("with a card made large", 780)
-	if r.app.room.isSqueezed(last.Name) {
+	if r.app.cards.isSqueezed(last.Name) {
 		t.Error("the card that was made large does not open")
 	}
 	r.tt.Resize(snapWidth, 2400)
 	settle(r.tt)
-	if gone := r.app.room.squeezed.Peek(); len(gone) != 0 {
+	if gone := r.app.cards.squeezed.Peek(); len(gone) != 0 {
 		t.Errorf("in a high window %q still give way", gone)
 	}
 }
@@ -212,7 +212,7 @@ func TestStopIsInReachAtEveryZoom(t *testing.T) {
 		return ok && string(s.CallID) == "c2"
 	})
 	var width, height int
-	a.cfg.SetMinSize = func(w, h int) { width, height = w, h }
+	a.room.setMinSize = func(w, h int) { width, height = w, h }
 	tt := ui.NewTester(a.View, minWidth, minHeight)
 	a.ToggleOverview()
 	for _, zoom := range []float32{0.8, 1.25, 1.5, 1.75, 2, 1} {

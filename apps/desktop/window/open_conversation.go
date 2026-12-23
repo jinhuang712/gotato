@@ -33,8 +33,7 @@ func (a *App) open(id string) {
 // whatever else is in its place, and follows it.
 func (a *App) choose(id string) {
 	a.problem.Set("")
-	a.picker.pickedModel.Set("")
-	a.picker.pickedEffort.Set("")
+	a.picker.forget()
 	a.convs.followNow(id)
 	a.convs.selected.Set(id)
 }
@@ -62,8 +61,7 @@ func (a *App) startNew() {
 	// to show for a moment, followSeen would keep a result nobody saw as looked at.
 	a.convs.selected.Set("")
 	a.panes.close()
-	a.picker.pickedModel.Set("")
-	a.picker.pickedEffort.Set("")
+	a.picker.forget()
 	a.draft.focus()
 }
 

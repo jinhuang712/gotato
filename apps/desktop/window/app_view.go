@@ -12,7 +12,8 @@ import (
 // the App's signals.
 func (a *App) View() {
 	a.followTheme()
-	a.room.followRoom()
+	a.room.follow()
+	a.cards.followRoom()
 	a.sizes.follow()
 	a.followRunning()
 	a.followSeen()
@@ -134,18 +135,12 @@ func (a *App) composerPanelOpen() bool {
 
 // ToggleSidebar shows or hides the sidebar. While the window is too
 // narrow for it, the choice lasts until the window has room again.
-func (a *App) ToggleSidebar() {
-	if ui.Untrack(a.room.narrow) {
-		a.room.sideNarrow.Set(!a.room.sideNarrow.Peek())
-		return
-	}
-	a.room.sidebarHidden.Set(!a.room.sidebarHidden.Peek())
-}
+func (a *App) ToggleSidebar() { a.room.toggleSidebar() }
 
 // ToggleOverview shows or hides the Overview pane.
 func (a *App) ToggleOverview() {
 	if ui.Untrack(a.room.overviewSeen) {
-		a.room.overviewShown.Set(false)
+		a.room.closeOverview()
 		return
 	}
 	a.room.openOverview()

@@ -64,13 +64,11 @@ type lifting struct {
 	fields map[string]ui.Element
 	// opened says the drag opened the sidebar.
 	opened bool
-	// kept is the card that the person sized or put over the composer last.
-	kept *ui.Signal[string]
 }
 
 func newLifting(k kit, prefs *preferences, room *roomView, view *cardsView, windowWidth func() float32) lifting {
 	return lifting{kit: k, prefs: prefs, room: room, view: view, windowWidth: windowWidth,
-		name: ui.NewSignal(""), kept: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
+		name: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
 		cells: map[string]ui.Element{}, fields: map[string]ui.Element{}}
 }
 
@@ -111,7 +109,7 @@ func (l *lifting) cardSheet() {
 				l.letCardGo()
 			}
 		}).
-		OnDrop(func(v heldCard, _ ui.Point) { l.keepCards(string(v)) })
+		OnDrop(func(v heldCard, _ ui.Point) { l.view.keepCards(l.tried, string(v)) })
 }
 
 // pickUp lifts a card from where it stands.
@@ -189,21 +187,11 @@ func (l *lifting) endDrag(name string) {
 	}
 }
 
-// keepCards keeps the arrangement a card was dropped in. The sidebar stays
-// open for a card dropped there, which with less motion is down by now.
-func (l *lifting) keepCards(name string) {
-	l.kept.Set(name)
-	l.prefs.change(func(p *Prefs) { p.Cards = slices.Clone(l.tried) })
-	if l.prefs.Peek().card(name).Place == placeSidebar {
-		l.room.openOverview()
-	}
-}
-
 // cardDown ends the drag as the card reached its spot. A sidebar that opened
 // for the card closes if the card did not stay there.
 func (l *lifting) cardDown() {
 	if l.opened && l.prefs.Peek().card(l.name.Peek()).Place != placeSidebar {
-		l.room.overviewShown.Set(false)
+		l.room.closeOverview()
 	}
 	l.landing.Set(false)
 	l.name.Set("")

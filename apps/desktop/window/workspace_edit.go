@@ -24,7 +24,7 @@ func (s *spaceState) deleteSection(p *spacePage) {
 			})
 		}, func() {
 			ui.Row().Style(style.Margin(0, 0, 0, -padControl)).Children(func() {
-				s.a.textButton("delete", "Delete Workspace", nil, nil).Style(style.TextColor(s.a.look.muted)).OnClick(func() { p.confirm.Set(true) })
+				s.a.textButton("delete", "Delete Workspace", nil, nil).Style(style.TextColor(s.a.look.muted)).OnClick(p.askDelete)
 			})
 		})
 		s.failLine(p.deleting)

@@ -41,8 +41,14 @@ type ordering struct {
 	way *ui.Animated
 	// heads are the lines of the list that hold a header, by their folder.
 	heads map[string]ui.Element
-	// shown are the lines of the list, tall how tall one is with the room after
-	// it, and tick what their ages follow.
+	// list is the list the groups stand in, once it is built.
+	list orderedList
+}
+
+// orderedList is what a drag needs of the list whose groups it orders.
+type orderedList struct {
+	// shown are the lines, tall how tall one is with the room after it, and tick
+	// what their ages follow.
 	shown func() []sideItem
 	tall  func(it sideItem) float32
 	tick  *ui.Signal[int]
@@ -53,7 +59,7 @@ type ordering struct {
 // newOrdering returns a drag of no group.
 func newOrdering(k kit, prefs *preferences, side *sidebar) ordering {
 	return ordering{kit: k, prefs: prefs, side: side, up: ui.NewSignalFunc[*heldGroup](nil, nil), landing: ui.NewSignal(false), tried: ui.NewSignalFunc[[]string](nil, nil),
-		at: ui.NewSignal(float32(0)), heads: map[string]ui.Element{}, shown: func() []sideItem { return nil }}
+		at: ui.NewSignal(float32(0)), heads: map[string]ui.Element{}, list: orderedList{shown: func() []sideItem { return nil }}}
 }
 
 // dirs is the order the person gave the folders, or the one a drag shows. A
@@ -136,7 +142,7 @@ func (o *ordering) takeBeside(window ui.Element) {
 func (o *ordering) liftGroup(dir string, box ui.Rect) {
 	up := heldGroup(dir)
 	o.box, o.gripped, o.last = box, false, nil
-	o.glide(foldMotion)
+	o.list.glide(foldMotion)
 	o.at.Set(box.Y)
 	o.landing.Set(false)
 	o.tried.Set(nil)
@@ -185,7 +191,7 @@ func (o *ordering) aloft() {
 			o.up.Set(nil)
 			// A glide builds more of a long list as its view changes, so it
 			// lasts no longer than the drag.
-			o.glide(atOnce)
+			o.list.glide(atOnce)
 		}
 	})
 	ui.Show(func() bool { return o.up.Get() != nil }, func() {
@@ -203,16 +209,16 @@ func (o *ordering) aloft() {
 // aloftLines builds the lines of the group on the pointer, as many as show.
 func (o *ordering) aloftLines() {
 	tall := float32(0)
-	for _, it := range o.shown() {
+	for _, it := range o.list.shown() {
 		if tall > liftedMost {
 			return
 		}
 		if !ui.Untrack(func() bool { return o.lifted(it) }) {
 			continue
 		}
-		tall += o.tall(it)
+		tall += o.list.tall(it)
 		it.aloft, it.first = true, it.kind != itemRow
-		o.side.sideRow(it, o.tick)
+		o.side.sideRow(it, o.list.tick)
 	}
 }
 
@@ -228,14 +234,14 @@ type groupSpan struct {
 // list the line key starts, or below them all for none of that key.
 func (o *ordering) spans(key string) (groups []groupSpan, line float32) {
 	at, line := float32(0), float32(-1)
-	for _, it := range o.shown() {
+	for _, it := range o.list.shown() {
 		if it.key == key {
 			line = at
 		}
 		if it.headsFolder() {
 			groups = append(groups, groupSpan{kind: it.kind, dir: it.path, from: at})
 		}
-		at += o.tall(it)
+		at += o.list.tall(it)
 		if it.dragged() {
 			groups[len(groups)-1].to = at
 		}

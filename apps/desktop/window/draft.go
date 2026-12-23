@@ -65,6 +65,25 @@ func (d *draft) rewindTo(it *timeline.Item) {
 	d.back.Set(goingBack{key: it.ID, before: it.Message})
 }
 
+// edit picks an earlier message as the point to go back to, with what text gives
+// in the composer to be changed. The text is asked for once the composer holds
+// again what it held before an earlier pick.
+func (d *draft) edit(it *timeline.Item, text func() string) {
+	d.focus()
+	if back := d.back.Peek(); back.key == it.ID && back.edits {
+		return
+	}
+	d.stayHere()
+	d.back.Set(goingBack{key: it.ID, before: it.Message, edits: true, kept: d.Peek()})
+	d.write(text())
+}
+
+// pickAgain puts back a pick and its text that were on their way and were refused.
+func (d *draft) pickAgain(back goingBack, text string) {
+	d.write(text)
+	d.back.Set(back)
+}
+
 // stayHere takes the pick back, and gives the composer what it held.
 func (d *draft) stayHere() {
 	back := d.back.Peek()

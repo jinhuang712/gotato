@@ -82,6 +82,18 @@ func (c *compactSizes) look() {
 	}
 }
 
+// take states the size of a model as a person types it, and is false for a text
+// that is no size.
+func (c *compactSizes) take(model, text string) bool {
+	tokens, ok := parseSize(text)
+	if !ok {
+		c.problem.Set("Type a size such as 250k or 1M")
+		return false
+	}
+	c.set(model, tokens)
+	return true
+}
+
 // set states the size of a model, or gives it its default back with 0.
 func (c *compactSizes) set(model string, tokens int) {
 	c.problem.Set("")

@@ -28,13 +28,7 @@ const alphaLeft = 0.32
 // editMessage puts an earlier message in the composer, to be changed and
 // sent in its own place.
 func (a *App) editMessage(it *timeline.Item) {
-	a.draft.focus()
-	if back := a.draft.back.Peek(); back.key == it.ID && back.edits {
-		return
-	}
-	a.draft.stayHere()
-	a.draft.back.Set(goingBack{key: it.ID, before: it.Message, edits: true, kept: a.draft.Peek()})
-	a.draft.write(a.handing.adopt(it.Text, it.Files))
+	a.draft.edit(it, func() string { return a.handing.adopt(it.Text, it.Files) })
 }
 
 // promptBack sends p in place of the earlier message picked. A refused one
@@ -46,8 +40,7 @@ func (a *App) promptBack(backend Backend, cv *conversation, p contract.Prompt, b
 	a.daemon.post(func() {
 		if err != nil && a.convs.selected.Peek() == cv.id && !ui.Untrack(a.draft.goesBack) && a.draft.Peek() == back.kept && !a.draft.composing() {
 			cv.problem.Set(a.refused(cv, p.Text, err))
-			a.draft.write(a.handing.adopt(p.Text, p.Attachments))
-			a.draft.back.Set(back)
+			a.draft.pickAgain(back, a.handing.adopt(p.Text, p.Attachments))
 			return
 		}
 		a.sent(cv.id, p.Text, p.Attachments, err)

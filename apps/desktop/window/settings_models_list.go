@@ -99,7 +99,7 @@ func (m *modelsView) modelColumns() {
 				m.modelSearch.close()
 				return
 			}
-			m.modelSearch.open.Set(true)
+			m.modelSearch.show()
 		})
 	})
 }

@@ -15,15 +15,22 @@ type cardsView struct {
 	// onRow is the key of the row of a card under the pointer, whose card is not
 	// filled around it, and "" when the pointer is on none.
 	onRow *ui.Signal[string]
+	// sized is the card that the person sized or put over the composer last.
+	sized *ui.Signal[string]
+	// squeezed are the cards over the composer that stand as one line for want
+	// of room, and none until followRoom reads the room.
+	squeezed ui.Reader[[]string]
 }
 
-func newCardsView(a *App) cardsView { return cardsView{a: a, onRow: ui.NewSignal("")} }
+func newCardsView(a *App) cardsView {
+	return cardsView{a: a, onRow: ui.NewSignal(""), sized: ui.NewSignal(""), squeezed: ui.NewSignalFunc[[]string](nil, nil)}
+}
 
 // setCard keeps where the person put a card and the size they gave it. A
 // card that goes to the sidebar opens it, so that the card stays in view.
 func (v *cardsView) setCard(card CardPref) {
 	before := v.a.prefs.Peek().card(card.Name)
-	v.a.lift.kept.Set(card.Name)
+	v.sized.Set(card.Name)
 	v.a.prefs.change(func(p *Prefs) { p.putCard(card) })
 	if card.Place == placeSidebar && before.Place != placeSidebar {
 		v.a.room.openOverview()
@@ -138,7 +145,7 @@ func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 		inside.DragFrom(func() any { return v.a.lift.pickUp(name) }).Children(func() {
 			card := ui.NewMemo(func() CardPref { return spot.Get().card })
 			v.cardButton(card)
-			ui.Show(func() bool { return !v.a.room.smallOnly(card.Get()) }, func() { v.a.lift.cardCorner(card) })
+			ui.Show(func() bool { return !v.smallOnly(card.Get()) }, func() { v.a.lift.cardCorner(card) })
 		})
 	})
 }
@@ -200,7 +207,7 @@ func (v *cardsView) cardMenu(m *letterMenu, card CardPref) {
 		m.Separator()
 	}
 	for _, size := range cardSizes[card.Place] {
-		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(v.a.room.smallOnly(card)).OnClick(func() {
+		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(v.smallOnly(card)).OnClick(func() {
 			v.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}

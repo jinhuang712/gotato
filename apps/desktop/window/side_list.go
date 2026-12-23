@@ -24,12 +24,9 @@ func (b *sidebar) conversations() {
 		b.order.takeGroups(r.Element(), it)
 		b.sideRow(it, tick)
 	})
-	b.order.shown = items.Peek
-	b.order.tall = func(it sideItem) float32 {
+	b.order.list = orderedList{shown: items.Peek, tick: tick, tall: func(it sideItem) float32 {
 		return ui.Untrack(func() float32 { return b.fit.rowTall(c, it, b.fit.folds().others, tick) + sideRowGap })
-	}
-	b.order.tick = tick
-	b.order.glide = func(m ui.Animation) { list.MoveAnimation(m) }
+	}, glide: func(m ui.Animation) { list.MoveAnimation(m) }}
 	b.order.takeUnder(list.Element)
 	place := ui.NewScrollState()
 	list.TrackScroll(place)

@@ -71,7 +71,7 @@ func (l *lifting) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) fu
 		if clickedLine(ev, press, now) {
 			l.view.openCard(now.Name)
 		}
-		if ev.Kind != ui.PointerMove || l.room.smallOnly(now) {
+		if ev.Kind != ui.PointerMove || l.view.smallOnly(now) {
 			return
 		}
 		if now.Place == placeComposer {

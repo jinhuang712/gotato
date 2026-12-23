@@ -92,7 +92,7 @@ func (b *sidebar) spaceMenu(head ui.Element, it sideItem) {
 		b.order.resetItem(m)
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(menuTrash).OnClick(func() {
-			a.spaces.open(it.space).confirm.Set(true)
+			a.spaces.open(it.space).askDelete()
 		})
 	})
 }

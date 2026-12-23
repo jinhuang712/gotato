@@ -76,6 +76,9 @@ func newListSearch() listSearch {
 	return listSearch{open: ui.NewSignal(false), text: ui.NewSignal("")}
 }
 
+// show shows the field.
+func (l listSearch) show() { l.open.Set(true) }
+
 // close hides the field and forgets what it looked for.
 func (l listSearch) close() {
 	l.open.Set(false)
