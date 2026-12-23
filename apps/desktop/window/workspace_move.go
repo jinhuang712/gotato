@@ -49,7 +49,7 @@ func notMoved(err error) string {
 	if client.IsCode(err, string(models.CodeBusy)) {
 		return "The folder did not change, since a task runs. Pick it again once the task ends."
 	}
-	return "The folder did not change. " + sentence(reasonOf(err))
+	return problemOf("The folder did not change", err)
 }
 
 // pickFolder lets the person choose the folder the conversation works in

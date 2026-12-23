@@ -286,7 +286,7 @@ func TestARefusedSaveKeepsTheText(t *testing.T) {
 	r.daemon.spaces.set(func(f *fakeSpaces) { f.refuse = "the file cannot be written" })
 	r.typeRules("Mine.")
 	r.tt.Advance(rulesPause)
-	r.until("the reason shows", func() bool { return r.shows("The rules were not saved: The file cannot be written") })
+	r.until("the reason shows", func() bool { return r.shows("The rules were not saved: the file cannot be written") })
 	r.wantRules("after the refusal", "Mine.")
 	if r.shows("The rules were changed meanwhile.") {
 		t.Error("a refusal shows as a conflict")

@@ -183,7 +183,7 @@ func (d *rulesDraft) answered(text string, w contract.WorkspaceInfo, err error) 
 		// The save started from a text the file no longer holds.
 		d.conflict.Set(true)
 	default:
-		d.failed.Set(sentence("The rules were not saved: " + reasonOf(err)))
+		d.failed.Set(problemOf("The rules were not saved", err))
 	}
 }
 
@@ -202,7 +202,7 @@ const (
 func (d *rulesDraft) resolve(answer rulesAnswer) {
 	ask(d.daemon, Backend.Workspaces, func(list contract.WorkspaceList, err error) {
 		if err != nil {
-			d.failed.Set(sentence("The rules could not be read: " + reasonOf(err)))
+			d.failed.Set(problemOf("The rules could not be read", err))
 			return
 		}
 		d.settle(list, answer)

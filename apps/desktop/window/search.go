@@ -87,7 +87,7 @@ func (s *searching) run() {
 	}, func(result contract.SearchResult, err error) {
 		found := searchFound{text: text, by: by, sessions: result.Sessions}
 		if err != nil {
-			found = searchFound{text: text, by: by, failed: reasonOf(err)}
+			found = searchFound{text: text, by: by, failed: problemOf("The conversations could not be searched", err)}
 		}
 		s.found.Set(found)
 	})

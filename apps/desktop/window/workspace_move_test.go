@@ -118,7 +118,7 @@ func TestAMoveTheDaemonRefuses(t *testing.T) {
 		says string
 	}{
 		{&client.Error{Code: "busy", Message: "host: session has a run in flight"}, "The folder did not change, since a task runs. Pick it again once the task ends."},
-		{&client.Error{Code: "invalid_argument", Message: "the folder is gone"}, "The folder did not change. The folder is gone"},
+		{&client.Error{Code: "invalid_argument", Message: "the folder is gone"}, "The folder did not change: the folder is gone"},
 	} {
 		r := moveRig(t)
 		r.daemon.moves.refuse = c.err
