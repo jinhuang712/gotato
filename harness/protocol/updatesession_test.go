@@ -121,3 +121,13 @@ func TestUpdateSessionSaysATitleThePersonGaveIsNotShown(t *testing.T) {
 		t.Errorf("a refused report in a named Session = %s, want failed", result.Status)
 	}
 }
+
+// A title of blanks is no title, so its report is not told that a title is not
+// shown.
+func TestATitleOfBlanksIsNone(t *testing.T) {
+	everybody := func(models.SessionID) bool { return true }
+	result := call(t, UpdateSession(everybody), "s", contract.SessionUpdate{Title: "  ", Status: "Reading"})
+	if got := models.TextOf(models.Message{Parts: result.Content}); result.Status != models.ToolResultStatusOK || got != "Noted." {
+		t.Errorf("answer = %s %q, want %q", result.Status, got, "Noted.")
+	}
+}

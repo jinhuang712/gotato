@@ -1,12 +1,7 @@
-// Package protocol holds the harness's protocol tools: update_session, through
-// which an Agent reports its semantic state, remember, which proposes a rule,
-// and one for each skill, which gives the skill's text. None touches
-// the workspace.
 package protocol
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -28,54 +23,33 @@ const updateSessionDescription = "Report the task's title, what you are doing no
 	"A field you leave out keeps what you reported before. " +
 	"The person sees the steps until you clear them with an empty list, which you do once they no longer say what you are working on."
 
+// titleNotShown is added to the answer of an accepted report whose title is
+// not shown.
+const titleNotShown = " The person named this conversation, so your title is not shown."
+
 // UpdateSession is the tool an Agent reports its semantic state through. It
 // stores nothing: the call's arguments are the report, and Clients read them
 // from the Session's stream. titleByPerson says whether the person gave the
 // calling Session's title, so that the answer tells the Agent its title is
 // not shown.
 func UpdateSession(titleByPerson func(models.SessionID) bool) models.Tool {
-	report, err := models.NewFuncTool(contract.ToolUpdateSession, updateSessionDescription,
-		func(_ context.Context, update contract.SessionUpdate) (models.ToolResult, error) {
+	return newSessionTool(contract.ToolUpdateSession, updateSessionDescription, models.ToolEffectRead,
+		func(_ context.Context, session models.SessionID, update contract.SessionUpdate) models.ToolResult {
+			update.Title = strings.TrimSpace(update.Title)
 			if reason := checkUpdate(update); reason != "" {
-				return failed(reason), nil
+				return failed(reason)
 			}
-			return tool.OK(noted(update.Steps), nil), nil
+			answer := noted(update.Steps)
+			if update.Title != "" && titleByPerson(session) {
+				answer += titleNotShown
+			}
+			return tool.OK(answer, nil)
 		})
-	// [IMPORTANT] the argument struct is fixed in code, so a schema error is a programming error.
-	if err != nil {
-		panic(fmt.Sprintf("protocol: build %s: %v", contract.ToolUpdateSession, err))
-	}
-	return models.ToolWithEffect(updateSession{Tool: report, titleByPerson: titleByPerson}, models.ToolEffectRead)
-}
-
-// updateSession answers a report, and says so when the title it names is
-// not shown because the person gave one.
-type updateSession struct {
-	models.Tool
-
-	titleByPerson func(models.SessionID) bool
-}
-
-// titleNotShown is added to the answer of an accepted report whose title is
-// not shown.
-const titleNotShown = " The person named this conversation, so your title is not shown."
-
-// Execute implements models.Tool.
-func (t updateSession) Execute(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {
-	result, err := t.Tool.Execute(ctx, use, progress)
-	if err != nil || result.Status != models.ToolResultStatusOK {
-		return result, err
-	}
-	var update contract.SessionUpdate
-	if json.Unmarshal(use.Arguments, &update) == nil && update.Title != "" && t.titleByPerson(use.SessionID) {
-		return tool.OK(noted(update.Steps)+titleNotShown, nil), nil
-	}
-	return result, nil
 }
 
 // checkUpdate is why a report is refused, or empty when it is accepted.
 func checkUpdate(update contract.SessionUpdate) string {
-	if strings.TrimSpace(update.Title) == "" && strings.TrimSpace(update.Status) == "" && update.Steps == nil {
+	if update.Title == "" && strings.TrimSpace(update.Status) == "" && update.Steps == nil {
 		return "Give at least one of title, status or steps."
 	}
 	if n := utf8.RuneCountInString(update.Title); n > maxTitleChars {
@@ -120,9 +94,4 @@ func noted(steps []contract.Step) string {
 		}
 	}
 	return fmt.Sprintf("Noted: %d of %d steps done.", done, len(steps))
-}
-
-// failed is a result the model reads as a refusal.
-func failed(reason string) models.ToolResult {
-	return models.ToolResult{Status: models.ToolResultStatusFailed, SafeError: reason}
 }
