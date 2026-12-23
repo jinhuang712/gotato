@@ -188,8 +188,8 @@ var (
 	// reads of the Messages, over 4. Package compaction sizes its budgets with
 	// it too.
 	EstimateTokens any
-	// Rewind is func(*record.Record, []record.Entry, models.MessageID,
-	// models.MessageID, []string) (core.SessionRewound, error): it takes the
+	// Rewind is func(r *record.Record, log []record.Entry, before, after
+	// models.MessageID, drop []string) (core.SessionRewound, error): it takes the
 	// Record back to where it stood before the Run that the first user Message
 	// started, or after the one that the second started, read from the
 	// Record's whole log, without the waiting notices of the kinds given.
