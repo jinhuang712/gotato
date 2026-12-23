@@ -7,8 +7,8 @@ import (
 )
 
 // startedCall scopes a ToolStarted Event to the place of the assistant Message
-// that made the call, among those read since the Checkpoint, so synthetic CallIDs reused across
-// turns cannot alter an earlier Message's repair status.
+// that made the call, among those read since the Checkpoint, so synthetic
+// CallIDs reused across turns cannot alter an earlier Message's repair status.
 type startedCall struct {
 	reply int
 	call  models.ToolCallID

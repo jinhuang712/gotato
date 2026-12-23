@@ -8,13 +8,13 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// closeRefused goes on with a, the attempt that began, and closes the first target Messages of r's tail after the provider
-// refused the request as too long. It cuts the kept tail off that request, so
-// that a Recap is asked for on the cached prefix, and when the provider still
-// refuses, moves the cut back along Turn boundaries. What such a cut leaves of
-// the target is closed next, in chunks of the size that passed, so the tail
-// after the target stays whole. Only when no earlier Turn is left does the
-// Segment go without a Recap.
+// closeRefused goes on with a, the attempt that began, and closes the first
+// target Messages of r's tail after the provider refused the request as too
+// long. It cuts the kept tail off that request, so that a Recap is asked for on
+// the cached prefix, and when the provider still refuses, moves the cut back
+// along Turn boundaries. What such a cut leaves of the target is closed next,
+// in chunks of the size that passed, so the tail after the target stays whole.
+// Only when no earlier Turn is left does the Segment go without a Recap.
 func (c compacting) closeRefused(ctx context.Context, a attempt, r reading, target int) (Result, error) {
 	all := r.messages()
 	safe := 0

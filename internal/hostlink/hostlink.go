@@ -47,7 +47,8 @@ var (
 	// WithRequestID is func(string) core.SessionOption: the caller's
 	// identifier of the request that makes the Session run.
 	WithRequestID any
-	// WithDeferToolSets is func() core.SessionOption: NewSession skips resolving ToolSets so the first Run resolves them inside executeRun.
+	// WithDeferToolSets is func() core.SessionOption: NewSession skips resolving
+	// ToolSets so the first Run resolves them inside executeRun.
 	WithDeferToolSets any
 
 	// TakeQueued is func(*core.Session) []core.Queued: it removes and
@@ -76,7 +77,9 @@ var (
 	// (core.RunResult, error): Prompt with a message a settled Run left
 	// queued, committed with the source it was queued under.
 	PromptQueued any
-	// WriteEvents is func(context.Context, *core.Session, []core.Event) ([]core.Event, error): writes stored Events through the Session's Journal, stamped with the open Run and Turn, under events.mu.
+	// WriteEvents is func(context.Context, *core.Session, []core.Event)
+	// ([]core.Event, error): writes stored Events through the Session's Journal,
+	// stamped with the open Run and Turn, under events.mu.
 	WriteEvents any
 	// StatusOf is func(models.ErrorCode) core.RunStatus: the status of a Run
 	// that a failure with the code ended.

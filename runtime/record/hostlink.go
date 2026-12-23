@@ -7,10 +7,11 @@ import (
 )
 
 // The calls the core keeps for the layers that number and store its Events, and
-// that lay out and size a request to inspect it.
-// The core hands them over through internal/hostlink as untyped values; their types are asserted here, once, when the package is loaded, so a
-// drift between the core and the Record fails the first program that imports
-// both and not a write in the middle of a Run.
+// that lay out and size a request to inspect it. The core hands them over
+// through internal/hostlink as untyped values; their types are asserted here,
+// once, when the package is loaded, so a drift between the core and the Record
+// fails the first program that imports both and not a write in the middle of a
+// Run.
 var (
 	withNumber  = hostlink.WithNumber.(func(core.Event, uint64) core.Event)
 	withSession = hostlink.WithSession.(func(core.Event, models.SessionID) core.Event)

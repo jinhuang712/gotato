@@ -167,9 +167,9 @@ type SegmentInfo struct {
 func (i SegmentInfo) words() words { return wordsIn(i.Location, i.throughCall) }
 
 // Builder renders the closed Messages as a Segment: the Messages the Context
-// holds in their place and the line of each tool call. The frame stamps
-// Number, From, To, Source and Merged and the Message IDs,
-// appends the Recap, and refuses a tagged Part whose text holds a tag, a ref (the form of package ref)
+// holds in their place and the line of each tool call. The frame stamps Number,
+// From, To, Source and Merged and the Message IDs, appends the Recap, and
+// refuses a tagged Part whose text holds a tag, a ref (the form of package ref)
 // that names nothing the Segment closes, or a Message that is not a plain user
 // or assistant Message. CodeSegments is the default.
 //

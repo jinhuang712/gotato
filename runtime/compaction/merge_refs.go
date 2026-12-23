@@ -22,7 +22,8 @@ const (
 )
 
 var (
-	// resultRefsInLine matches the refs that end a tool call line, `[result:c1 result:c2]`.
+	// resultRefsInLine matches the refs that end a tool call line, such as
+	// `[result:c1 result:c2]`.
 	resultRefsInLine = regexp.MustCompile(`\[((?:result:[^\s\[\]]+ ?)+)\]$`)
 	// msgRefLine matches the line a Segment writes after a kept Message.
 	msgRefLine = regexp.MustCompile(`^ref (msg:\S+)$`)

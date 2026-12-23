@@ -125,8 +125,8 @@ type closing struct {
 	cacheKey string
 }
 
-// closeSegment builds and writes the Segment of the first cut Messages of r's tail,
-// with recap.
+// closeSegment builds and writes the Segment of the first cut Messages of r's
+// tail, with recap.
 func (a attempt) closeSegment(r reading, cut int, recap recapOutcome) (closing, error) {
 	closed, tail := r.tail[:cut], a.keptTail(r.tail[cut:])
 	budget := r.rate.estimated(cmp.Or(recap.suggestedBudgetTokens, a.limits.budget))

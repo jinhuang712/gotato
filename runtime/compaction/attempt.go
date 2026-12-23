@@ -117,8 +117,8 @@ func (a attempt) ask(ctx context.Context, writer RecapWriter, write func(context
 	return out, nil
 }
 
-// writeRecap asks the Compactor's writer for the Recap of the closed Messages. next
-// builds the request a model writes it after; nil means there is none.
+// writeRecap asks the Compactor's writer for the Recap of the closed Messages.
+// next builds the request a model writes it after; nil means there is none.
 func (a attempt) writeRecap(ctx context.Context, closed []models.Message, next func(context.Context) (models.ModelRequest, error)) (recapOutcome, error) {
 	if a.Recap == nil {
 		return recapOutcome{name: recapNone}, nil

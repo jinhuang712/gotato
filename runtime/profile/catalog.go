@@ -58,7 +58,8 @@ func (c *Catalog) addTools(tools []models.Tool) error {
 	return nil
 }
 
-// addToolSets adds the ToolSets by name, and refuses a nil ToolSet and a name that is empty or taken.
+// addToolSets adds the ToolSets by name, and refuses a nil ToolSet and a name
+// that is empty or taken.
 func (c *Catalog) addToolSets(toolSets []models.ToolSet) error {
 	for _, set := range toolSets {
 		if set == nil {
