@@ -16,15 +16,15 @@ const (
 )
 
 // paintCursorLine draws the cursor over the height of a chart.
-func (a *App) paintCursorLine(p *ui.Painter, r ui.Rect, x float32) {
+func (k *kit) paintCursorLine(p *ui.Painter, r ui.Rect, x float32) {
 	path := (&ui.Path{}).MoveTo(x, r.Y).LineTo(x, r.Y+r.H).Dash(0, cursorOn, cursorOff)
-	p.StrokePath(path, cursorLine, a.look.muted)
+	p.StrokePath(path, cursorLine, k.look.muted)
 }
 
 // paintCursorDot marks the point of a curve the cursor is on, ringed in the
 // ground so that it stands off the line.
-func (a *App) paintCursorDot(p *ui.Painter, x, y float32, ink s.Color) {
-	paintDot(p, x, y, cursorDot+cursorRing/2, a.look.canvas)
+func (k *kit) paintCursorDot(p *ui.Painter, x, y float32, ink s.Color) {
+	paintDot(p, x, y, cursorDot+cursorRing/2, k.look.canvas)
 	paintDot(p, x, y, cursorDot-cursorRing/2, ink)
 }
 

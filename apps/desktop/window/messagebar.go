@@ -99,9 +99,9 @@ func messageTime(at, now time.Time) string {
 }
 
 // barCopy builds the button that copies a message's text.
-func (a *App) barCopy(id string, text func() string) {
+func (k *kit) barCopy(id string, text func() string) {
 	c := ui.Current()
-	a.barButton("copy-"+id, iconCopy, "Copy").OnClick(func() { c.WriteClipboard(text()) })
+	k.barButton("copy-"+id, iconCopy, "Copy").OnClick(func() { c.WriteClipboard(text()) })
 }
 
 // barAction builds a button that changes where the conversation stands,

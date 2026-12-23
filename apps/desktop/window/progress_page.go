@@ -47,18 +47,18 @@ func (a *App) planPage(report *ui.Memo[plan]) ui.Element {
 }
 
 // planLook is the mark, the color and the word of a state of the plan.
-func (a *App) planLook(state planState) (*ui.SVG, s.Color, string) {
+func (k *kit) planLook(state planState) (*ui.SVG, s.Color, string) {
 	switch state {
 	case planRunning:
-		return iconNow, a.look.running, "In progress"
+		return iconNow, k.look.running, "In progress"
 	case planBlocked:
-		return iconAlert, a.look.warn, "Blocked"
+		return iconAlert, k.look.warn, "Blocked"
 	case planStopped:
-		return iconHalted, a.look.text2, "Stopped"
+		return iconHalted, k.look.text2, "Stopped"
 	case planDone:
-		return iconDone, a.look.ok, "Completed"
+		return iconDone, k.look.ok, "Completed"
 	default:
-		return iconTodo, a.look.text2, "Pending"
+		return iconTodo, k.look.text2, "Pending"
 	}
 }
 
