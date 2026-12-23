@@ -164,6 +164,38 @@ func TestAPersonKeepsTheQueueInOrder(t *testing.T) {
 	}
 }
 
+// What a stop dropped comes back also once the person looked at another
+// conversation, and stays out of a message that they edit meanwhile.
+func TestADroppedMessageWaitsForThePerson(t *testing.T) {
+	d, _ := newDay(t)
+	d.say("Run the checks", 0, ui.KeyEnter)
+	d.asked().runs(t, "c1", "touch started; sleep 60")
+	d.file("started")
+	d.say("then the changelog", ui.Cmd, ui.KeyEnter)
+	d.until("Queued")
+	d.tt.Key(0, ui.KeyEscape)
+	d.until("Stopped", "Restore draft")
+	d.over()
+	// The window lets a conversation go once the list too says that it rests.
+	d.settle()
+
+	d.app.NewConversation()
+	d.untilGone("Restore draft")
+	d.click("Run the checks")
+	d.until("Stopped", "Restore draft")
+	d.press("Edit")
+	d.until("Editing an earlier message")
+	d.press("Restore draft")
+	if got := d.composer(); got != "Run the checks" {
+		t.Errorf("Restore draft makes %q of the edit", got)
+	}
+	d.press("Cancel")
+	d.press("Restore draft")
+	if got := d.composer(); got != "then the changelog" {
+		t.Errorf("the composer holds %q", got)
+	}
+}
+
 // checkQueueEvents compares what became of the messages with the Events.
 func (d *day) checkQueueEvents() {
 	d.t.Helper()
