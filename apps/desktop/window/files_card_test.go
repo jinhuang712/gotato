@@ -211,7 +211,7 @@ func TestThePointerOnAChangedFile(t *testing.T) {
 		{func() { over("match.py, new"); r.putFiles(placeSidebar, cardSmall) }, ""},
 	} {
 		c.act()
-		if got := r.app.onRow.Peek(); got != c.want {
+		if got := r.app.cards.onRow.Peek(); got != c.want {
 			t.Errorf("the pointer is on %q, want %q", got, c.want)
 		}
 	}
@@ -280,7 +280,7 @@ func TestFolderOf(t *testing.T) {
 		"/tmp/a.md":                      "/tmp",
 		"/Users/sam/Library/Caches/a.md": "~/Library/Caches",
 	} {
-		if got := r.app.folderOf(path); got != want {
+		if got := r.app.files.folderOf(path); got != want {
 			t.Errorf("the folder of %s reads %q, want %q", path, got, want)
 		}
 	}

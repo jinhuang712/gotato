@@ -12,9 +12,12 @@ import (
 type cardsView struct {
 	// a is the App the cards belong to.
 	a *App
+	// onRow is the key of the row of a card under the pointer, whose card is not
+	// filled around it, and "" when the pointer is on none.
+	onRow *ui.Signal[string]
 }
 
-func newCardsView(a *App) cardsView { return cardsView{a: a} }
+func newCardsView(a *App) cardsView { return cardsView{a: a, onRow: ui.NewSignal("")} }
 
 // setCard keeps where the person put a card and the size they gave it. A
 // card that goes to the sidebar opens it, so that the card stays in view.
@@ -181,7 +184,7 @@ func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
 	now := card.Peek()
 	face := v.face(v.a.conv(), now)
 	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
-		s.When(func() bool { return v.a.onRow.Get() == "" }, ground))
+		s.When(func() bool { return v.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, v.cardInside) })
 	v.a.contextMenu(b, func(m *letterMenu) { v.cardMenu(m, card.Peek()) })
 	b.OnClick(func() { v.openCard(now.Name) })

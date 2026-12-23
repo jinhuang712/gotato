@@ -132,13 +132,13 @@ func (v *cardsView) cardRowMenu(cell ui.Element, card string, items func(m *lett
 // it leaves or the cell does.
 func (v *cardsView) followRow(cell ui.Element, key string) {
 	left := func() {
-		if v.a.onRow.Peek() == key {
-			v.a.onRow.Set("")
+		if v.onRow.Peek() == key {
+			v.onRow.Set("")
 		}
 	}
 	cell.OnHover(func(in bool) {
 		if in {
-			v.a.onRow.Set(key)
+			v.onRow.Set(key)
 			return
 		}
 		left()

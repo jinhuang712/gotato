@@ -289,12 +289,12 @@ func TestAFilesFolderInAWorkspace(t *testing.T) {
 		"/Users/sam/Documents/e.pdf":     "~/Documents",
 		"/tmp/f.pdf":                     "/tmp",
 	} {
-		if got := r.app.folderOf(path); got != want {
+		if got := r.app.files.folderOf(path); got != want {
 			t.Errorf("the folder of %s is %q, want %q", path, got, want)
 		}
 	}
 	r.app.open("s1")
-	if got := r.app.folderOf("/Users/sam/alpha/src/a.go"); got != "alpha/src" {
+	if got := r.app.files.folderOf("/Users/sam/alpha/src/a.go"); got != "alpha/src" {
 		t.Errorf("the folder of a file in a plain folder is %q", got)
 	}
 }

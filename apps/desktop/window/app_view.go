@@ -19,7 +19,7 @@ func (a *App) View() {
 	bar := ui.Current().TitleBar()
 	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).OnKey(a.heldKey)
 	a.root = window
-	a.followChanges()
+	a.files.followChanges()
 	a.followTasks()
 	a.followUsage()
 	a.lift.lifts()

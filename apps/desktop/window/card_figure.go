@@ -55,7 +55,7 @@ func (v *cardsView) face(cv *conversation, card CardPref) cardFace {
 	case cardProgress:
 		return v.a.progressCard(card)
 	case cardFiles:
-		return v.a.filesCard(card)
+		return v.a.files.filesCard(card)
 	case cardTasks:
 		return v.a.tasksCard(card)
 	case cardMCP:

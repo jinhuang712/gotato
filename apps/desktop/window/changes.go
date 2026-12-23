@@ -129,12 +129,22 @@ func changesOf(l timeline.Ledger) changes {
 	return out
 }
 
+// filesView is what the open conversation changed and read: the card of the
+// files, their page and the diff of one.
+type filesView struct {
+	// a is the App the files belong to.
+	a *App
+	// changes is what the open conversation changed.
+	changes *ui.Memo[changes]
+}
+
+func newFilesView(a *App) filesView { return filesView{a: a} }
+
 // followChanges keeps what the open conversation changed and read, so that the cards
 // read it again as a file changes and not on every Event.
-func (a *App) followChanges() {
-	a.onRow = ui.NewSignal("")
-	a.changes = ui.NewMemoFunc(func() changes {
-		cv := a.conv()
+func (v *filesView) followChanges() {
+	v.changes = ui.NewMemoFunc(func() changes {
+		cv := v.a.conv()
 		if cv == nil {
 			return changes{}
 		}

@@ -40,8 +40,8 @@ func reviewStart(state *timeline.State, files []timeline.FileChange) string {
 // fileReview builds the files beside the diff of the selected one, which is
 // target, or without it the first with a recorded edit. In a narrow window the
 // files stand above the diff.
-func (a *App) fileReview(cv *conversation, target string) {
-	selected := ui.NewSignal(cmp.Or(target, reviewStart(cv.live.Peek(), a.changes.Peek().files)))
+func (v *filesView) fileReview(cv *conversation, target string) {
+	selected := ui.NewSignal(cmp.Or(target, reviewStart(cv.live.Peek(), v.changes.Peek().files)))
 	box := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Gap(gapLoose))
 	size := box.Size()
 	wide := func() bool { return size.Get().Width >= contextColumns }
@@ -50,17 +50,18 @@ func (a *App) fileReview(cv *conversation, target string) {
 		picker := ui.Column().Style(s.NoShrink(true), s.MinHeight(0), s.Padding(0, filePad), s.When(wide, s.Width(reviewPickerWidth)))
 		picker.Style(s.When(func() bool { return !wide() }, s.MaxHeight(reviewPickerRows*reviewRow+controlHeight+gapTight)))
 		picker.Children(func() {
-			a.filesPage(func(f timeline.FileChange) {
-				ui.Row().Style(s.Height(reviewRow), s.Grow(1)).Children(func() { a.fileCell(f, selected) })
-			}, func(it usedItem) { a.usedLine(cardFiles, it, nil) })
+			v.filesPage(func(f timeline.FileChange) {
+				ui.Row().Style(s.Height(reviewRow), s.Grow(1)).Children(func() { v.fileCell(f, selected) })
+			}, func(it usedItem) { v.a.usedLine(cardFiles, it, nil) })
 		})
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Gap(gapTight)).Children(func() {
-			ui.DynamicOn(selected.Get, func(path string) { a.reviewFile(cv, path) })
+			ui.DynamicOn(selected.Get, func(path string) { v.reviewFile(cv, path) })
 		})
 	})
 }
 
-func (a *App) reviewFile(cv *conversation, path string) {
+func (v *filesView) reviewFile(cv *conversation, path string) {
+	a := v.a
 	root := a.workspaceOf(cv)
 	if w, ok := a.spaces.byDir(root); ok {
 		root, _ = a.spaces.folderIn(w, filepath.Dir(path))
@@ -77,15 +78,16 @@ func (a *App) reviewFile(cv *conversation, path string) {
 			})
 		}
 	})
-	ui.Show(local.Get, func() { a.workingDiff(root, path) }, func() {
+	ui.Show(local.Get, func() { v.workingDiff(root, path) }, func() {
 		at := ui.NewMemo(func() messagesHead { return messagesAt(cv.state()) })
 		edits := ui.NewMemoFunc(func() []timeline.FileEdit { return at.Get().state.FileEdits(path) }, slices.Equal[[]timeline.FileEdit])
-		ui.Dynamic(func() { a.reviewLines(sessionDiff(edits.Get())) })
+		ui.Dynamic(func() { v.reviewLines(sessionDiff(edits.Get())) })
 	})
 }
 
 // Only an explicit comparison reads from disk. Leaving this view retires its result.
-func (a *App) workingDiff(root, path string) {
+func (v *filesView) workingDiff(root, path string) {
+	a := v.a
 	a.label("Working tree vs HEAD").Tooltip("Includes changes outside this session")
 	ctx, cancel := context.WithTimeout(a.ctx, reviewTimeout)
 	ui.OnCleanup(cancel)
@@ -105,6 +107,6 @@ func (a *App) workingDiff(root, path string) {
 			a.label("Comparing…")
 			return
 		}
-		a.reviewLines(rows)
+		v.reviewLines(rows)
 	})
 }

@@ -131,7 +131,7 @@ func (a *App) expandedCard(cv *conversation, card string) {
 	case cardMCP:
 		details()
 	case cardFiles:
-		ui.Column().Style(inspectionColumn, s.When(a.hasDiffs, s.MaxWidth(contextMaxWidth)), s.Grow(1), s.MinHeight(0)).Children(details)
+		ui.Column().Style(inspectionColumn, s.When(a.files.hasDiffs, s.MaxWidth(contextMaxWidth)), s.Grow(1), s.MinHeight(0)).Children(details)
 	default:
 		// The lists own their scroll position and fill the available height.
 		ui.Column().Style(inspectionColumn, s.Grow(1), s.MinHeight(0)).Children(details)

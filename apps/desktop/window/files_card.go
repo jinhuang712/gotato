@@ -36,54 +36,55 @@ var kindIcons = [kindCount]*ui.SVG{
 }
 
 // kindInks are the colors of the kinds.
-func (a *App) kindInks() [kindCount]s.Color {
+func (v *filesView) kindInks() [kindCount]s.Color {
+	a := v.a
 	return [kindCount]s.Color{a.look.ok, a.look.text2, a.look.bad, a.look.text2}
 }
 
 // kindMark builds the icon of a kind of change.
-func (a *App) kindMark(kind int, size float32) {
-	a.mark(kindIcons[kind], a.kindInks()[kind], size)
+func (v *filesView) kindMark(kind int, size float32) {
+	v.a.mark(kindIcons[kind], v.kindInks()[kind], size)
 }
 
 // kindTallies are the kinds that hold a file, as the card counts them.
-func (a *App) kindTallies(now changeSum) []tally { return now.tallies(a.kindInks()) }
+func (v *filesView) kindTallies(now changeSum) []tally { return now.tallies(v.kindInks()) }
 
 // filesCard is the card of the files the conversation changed or read: how many
 // of each kind, from the medium size on with the lines added and removed, and
 // in the large one every file. A click opens the files.
-func (a *App) filesCard(card CardPref) cardFace {
+func (v *filesView) filesCard(card CardPref) cardFace {
 	return cardFace{
 		title: filesTitle,
 		body: func() {
 			if card.Size == cardLarge {
-				a.filesWhole()
+				v.filesWhole()
 				return
 			}
-			ui.DynamicOn(func() changeSum { return a.changes.Get().sum }, func(now changeSum) { a.filesFace(card, now) })
+			ui.DynamicOn(func() changeSum { return v.changes.Get().sum }, func(now changeSum) { v.filesFace(card, now) })
 		},
-		details: a.filesDetails,
+		details: v.filesDetails,
 	}
 }
 
 // filesFace builds what the small and the medium card of the files show.
-func (a *App) filesFace(card CardPref, now changeSum) {
-	tallies := a.kindTallies(now)
+func (v *filesView) filesFace(card CardPref, now changeSum) {
+	tallies := v.kindTallies(now)
 	switch {
 	case card.Size == cardMedium:
-		a.kindsTable(now, tallies)
+		v.kindsTable(now, tallies)
 	case card.Place == placeComposer:
-		a.lineFace(filesTitle, tallies)
+		v.a.lineFace(filesTitle, tallies)
 	default:
 		total := now.total().files
 		fit, gap, apart := smallFits(tallies, total)
-		a.smallFaceWith(filesTitle, total, fit, gap, apart)
+		v.a.smallFaceWith(filesTitle, total, fit, gap, apart)
 	}
 }
 
 // filesBody is the height of what a medium or large card of the files of the
 // given width shows under its title.
-func (a *App) filesBody(c CardPref, wide float32) float32 {
-	now := a.changes.Get()
+func (v *filesView) filesBody(c CardPref, wide float32) float32 {
+	now := v.changes.Get()
 	rows := float32(len(now.sum.held())) * kindRow
 	if c.Size == cardLarge {
 		rows = filesHeight(len(now.rows()), fileColumns(wide-2-2*cardPadX), filesShown)
@@ -92,13 +93,14 @@ func (a *App) filesBody(c CardPref, wide float32) float32 {
 }
 
 // filesLine is the width of what the small card over the composer says.
-func (a *App) filesLine() float32 {
-	return tallyWidth(filesTitle, a.kindTallies(a.changes.Get().sum), func(text string) float32 { return textWidth(text, sizeCaption) })
+func (v *filesView) filesLine() float32 {
+	return tallyWidth(filesTitle, v.kindTallies(v.changes.Get().sum), func(text string) float32 { return textWidth(text, sizeCaption) })
 }
 
 // kindsTable builds the medium card: the total, and under it a line for each
 // kind. A column of numbers is as wide as its widest one.
-func (a *App) kindsTable(now changeSum, tallies []tally) {
+func (v *filesView) kindsTable(now changeSum, tallies []tally) {
+	a := v.a
 	held := now.held()
 	column := func(apart float32, first func(), each func(at int)) ui.Element {
 		return ui.Column().Style(s.Margin(0, 0, 0, apart), s.Align(s.End), s.NoShrink(true)).Children(func() {
@@ -121,17 +123,18 @@ func (a *App) kindsTable(now changeSum, tallies []tally) {
 }
 
 // filesWhole builds the large card: the total, and under it every file.
-func (a *App) filesWhole() {
-	ui.DynamicOn(func() changeCount { return a.changes.Get().sum.total() }, func(all changeCount) {
+func (v *filesView) filesWhole() {
+	ui.DynamicOn(func() changeCount { return v.changes.Get().sum.total() }, func(all changeCount) {
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
-			a.counted(filesTitle, all.files)
-			a.changeTotals(all)
+			v.a.counted(filesTitle, all.files)
+			v.changeTotals(all)
 		})
 	})
-	a.cards.rowsBox(cardFiles, a.filesList)
+	v.a.cards.rowsBox(cardFiles, v.filesList)
 }
 
-func (a *App) changeTotals(all changeCount) {
+func (v *filesView) changeTotals(all changeCount) {
+	a := v.a
 	ui.Spacer()
 	ui.Row().Style(s.Gap(linesApart)).Children(func() {
 		if all.added > 0 {
@@ -146,18 +149,19 @@ func (a *App) changeTotals(all changeCount) {
 // filesDetails builds what a click on the card opens: the counts, and under them
 // the files beside the diff of the selected one, or the files alone while none
 // changed.
-func (a *App) filesDetails() {
-	ui.DynamicOn(func() changeSum { return a.changes.Get().sum }, func(sum changeSum) {
+func (v *filesView) filesDetails() {
+	a := v.a
+	ui.DynamicOn(func() changeSum { return v.changes.Get().sum }, func(sum changeSum) {
 		total := sum.total()
-		a.inspectionCounts(plural(total.files, "file"), sum.words(), a.kindTallies(sum), func() { a.changeTotals(total) })
+		a.inspectionCounts(plural(total.files, "file"), sum.words(), v.kindTallies(sum), func() { v.changeTotals(total) })
 	})
 	cv, target := a.conv(), a.inspection.Peek().item
-	ui.Show(a.hasDiffs, func() { a.fileReview(cv, target) }, func() {
-		a.filesPage(func(f timeline.FileChange) { a.fileCell(f, nil) }, func(it usedItem) {
-			a.usedLine(cardFiles, it, func() string { return a.folderOf(it.Detail) })
+	ui.Show(v.hasDiffs, func() { v.fileReview(cv, target) }, func() {
+		v.filesPage(func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) {
+			a.usedLine(cardFiles, it, func() string { return v.folderOf(it.Detail) })
 		})
 	})
 }
 
 // hasDiffs reports whether the page of the files has a change to show.
-func (a *App) hasDiffs() bool { return len(a.changes.Get().files) > 0 }
+func (v *filesView) hasDiffs() bool { return len(v.changes.Get().files) > 0 }

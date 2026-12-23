@@ -60,24 +60,24 @@ func (c changes) groups() []rowGroup[fileItem] {
 }
 
 // filesList builds the files of the large card, a few of them in view.
-func (a *App) filesList(columns func() int) {
-	rows := func() []fileItem { return a.changes.Get().rows() }
+func (v *filesView) filesList(columns func() int) {
+	rows := func() []fileItem { return v.changes.Get().rows() }
 	rowList(rows, fitted(columns, func() int { return len(rows()) }), filesShown, func(it fileItem) {
-		a.fileRowCell(it, func(f timeline.FileChange) { a.fileCell(f, nil) }, func(it usedItem) { a.usedCell(cardFiles, it) })
+		v.fileRowCell(it, func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) { v.a.usedCell(cardFiles, it) })
 	})
 }
 
 // filesPage builds the files of the page in groups, with change and read the
 // cells of a file that changed and of one that was only read.
-func (a *App) filesPage(change func(timeline.FileChange), read func(usedItem)) {
-	groupList(a, func() []rowGroup[fileItem] { return a.changes.Get().groups() }, fileItem.key, func(it fileItem) { a.fileRowCell(it, change, read) })
+func (v *filesView) filesPage(change func(timeline.FileChange), read func(usedItem)) {
+	groupList(v.a, func() []rowGroup[fileItem] { return v.changes.Get().groups() }, fileItem.key, func(it fileItem) { v.fileRowCell(it, change, read) })
 }
 
 // fileRowCell builds one row of the files with the cell of its kind.
-func (a *App) fileRowCell(it fileItem, change func(timeline.FileChange), read func(usedItem)) {
+func (v *filesView) fileRowCell(it fileItem, change func(timeline.FileChange), read func(usedItem)) {
 	switch {
 	case it.more > 0:
-		a.label(fmt.Sprintf("%d more", it.more)).Style(s.Padding(0, filePad), s.Grow(1), s.Basis(0))
+		v.a.label(fmt.Sprintf("%d more", it.more)).Style(s.Padding(0, filePad), s.Grow(1), s.Basis(0))
 	case it.change.Path != "":
 		change(it.change)
 	default:
@@ -94,7 +94,8 @@ func fitted(columns, rows func() int) func() int {
 }
 
 // Compact rows open a file. In review every row, including a deletion, selects a diff.
-func (a *App) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
+func (v *filesView) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
+	a := v.a
 	ink, hover := a.look.text, ground
 	if f.Deleted {
 		ink = a.look.muted
@@ -110,20 +111,20 @@ func (a *App) fileCell(f timeline.FileChange, selected *ui.Signal[string]) {
 		cell.OnClick(func() { a.handing.openFile(handed{Path: f.Path}) })
 	}
 	cell.Children(func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.kindMark(changeKind(f), iconSize) })
-		a.rowText(filepath.Base(f.Path), ink, func() string { return a.folderOf(f.Path) }, s.Of())
-		a.fileLines(linesOf(f))
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { v.kindMark(changeKind(f), iconSize) })
+		a.rowText(filepath.Base(f.Path), ink, func() string { return v.folderOf(f.Path) }, s.Of())
+		v.fileLines(linesOf(f))
 	})
-	a.fileMenu(cell, f)
+	v.fileMenu(cell, f)
 	a.cards.followRow(cell, f.Path)
 }
 
 // fileLines builds the lines added to a file and those removed from it.
-func (a *App) fileLines(c changeCount) {
+func (v *filesView) fileLines(c changeCount) {
 	ui.Row().Style(s.Padding(factTop, 0, 0, 0), s.Gap(cardMark), s.NoShrink(true)).Children(func() {
 		for _, lines := range []string{c.up(), c.down()} {
 			if lines != "" {
-				a.figures(lines, a.look.muted)
+				v.a.figures(lines, v.a.look.muted)
 			}
 		}
 	})
@@ -132,7 +133,8 @@ func (a *App) fileLines(c changeCount) {
 // folderOf writes the folder of a file of the open conversation: from the
 // name of the conversation's own folder on, or, in a Workspace, from the name
 // of the bound folder that holds it, or whole outside them.
-func (a *App) folderOf(path string) string {
+func (v *filesView) folderOf(path string) string {
+	a := v.a
 	root, dir := a.workspaceOf(a.conv()), filepath.Dir(path)
 	if w, ok := a.spaces.byDir(root); ok {
 		// A Workspace's own directory is no folder the person knows, so a file
@@ -150,7 +152,8 @@ func (a *App) folderOf(path string) string {
 
 // fileMenu gives a changed file its menu: its path, Finder while the file is
 // there, and then what the card's menu offers.
-func (a *App) fileMenu(cell ui.Element, f timeline.FileChange) {
+func (v *filesView) fileMenu(cell ui.Element, f timeline.FileChange) {
+	a := v.a
 	c := ui.Current()
 	a.cards.cardRowMenu(cell, cardFiles, func(m *letterMenu) {
 		if !a.showsContext() {

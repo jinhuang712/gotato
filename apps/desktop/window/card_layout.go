@@ -123,7 +123,7 @@ func (v *cardsView) speaks(name string) bool {
 	case name == cardProgress:
 		return len(v.a.semantic().Steps) > 0 || v.a.planCleared()
 	case name == cardFiles:
-		return v.a.changes.Get().sum.total().files > 0
+		return v.a.files.changes.Get().sum.total().files > 0
 	case name == cardMCP:
 		return len(v.a.mcp.list.Get().Servers) > 0
 	case name == cardTasks:
@@ -154,7 +154,7 @@ func (v *cardsView) cardBody(c CardPref, wide float32) float32 {
 	case cardProgress:
 		return v.a.progressBody(c)
 	case cardFiles:
-		return v.a.filesBody(c, wide)
+		return v.a.files.filesBody(c, wide)
 	case cardMCP:
 		return v.a.mcpCardHeight(c)
 	case cardTasks:
@@ -178,7 +178,7 @@ func (v *cardsView) lineWidth(name string) float32 {
 	case cardProgress:
 		return v.a.progressLine()
 	case cardFiles:
-		return v.a.filesLine()
+		return v.a.files.filesLine()
 	case cardMCP:
 		return v.a.mcpLineWidth()
 	case cardTasks:

@@ -341,12 +341,12 @@ func TestThePointerOnATask(t *testing.T) {
 	row, _ := r.tt.Find("npm test, failed")
 	r.tt.MoveTo(row.Center())
 	r.tt.Frame()
-	if got := r.app.onRow.Peek(); got != "task-t3" {
+	if got := r.app.cards.onRow.Peek(); got != "task-t3" {
 		t.Errorf("the pointer is on %q, want task-t3", got)
 	}
 	r.tt.MoveTo(overTalk)
 	r.tt.Frame()
-	if got := r.app.onRow.Peek(); got != "" {
+	if got := r.app.cards.onRow.Peek(); got != "" {
 		t.Errorf("the pointer is on %q, want none", got)
 	}
 }

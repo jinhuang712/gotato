@@ -88,7 +88,7 @@ func reviewDiff(before, after string, err error) []diffRow {
 }
 
 // Keep the gutters aligned for full files. A wide line scrolls the entire list sideways.
-func (a *App) reviewLines(rows []diffRow) {
+func (v *filesView) reviewLines(rows []diffRow) {
 	at := make([]int, len(rows))
 	var numbers diffGutters
 	widest := 0
@@ -106,7 +106,7 @@ func (a *App) reviewLines(rows []diffRow) {
 	code := s.Of(s.Font("monospace"), s.FontSize(sizeCode), s.SingleLine(true))
 	width := ui.ShapeText("0", code, 0).Width*float32(widest) + numbers.old + numbers.new + diffSignWidth + 2*filePad
 	list := ui.List(at, func(i int) int { return i }, func(i int, _ ui.ListRow) {
-		a.reviewLine(rows[i], numbers, code)
+		v.reviewLine(rows[i], numbers, code)
 	})
 	list.RowHeight(diffPitch).RowWidth(width).RowStyle(s.Width(s.Fill))
 	list.Style(s.Grow(1), s.MinHeight(0), s.Radius(radiusControl))
@@ -114,7 +114,7 @@ func (a *App) reviewLines(rows []diffRow) {
 
 type diffGutters struct{ old, new float32 }
 
-func (a *App) lineNumber(n int, width float32) {
+func (v *filesView) lineNumber(n int, width float32) {
 	if width == 0 {
 		return
 	}
@@ -122,10 +122,11 @@ func (a *App) lineNumber(n int, width float32) {
 	if n != 0 {
 		text = strconv.Itoa(n)
 	}
-	a.cell(text, width, a.look.muted).Style(s.FontSize(sizeCaption))
+	v.a.cell(text, width, v.a.look.muted).Style(s.FontSize(sizeCaption))
 }
 
-func (a *App) reviewLine(r diffRow, numbers diffGutters, code s.Attr) {
+func (v *filesView) reviewLine(r diffRow, numbers diffGutters, code s.Attr) {
+	a := v.a
 	sign, ink, bg := "", a.look.muted, s.Of()
 	switch r.kind {
 	case diffGap:
@@ -141,8 +142,8 @@ func (a *App) reviewLine(r diffRow, numbers diffGutters, code s.Attr) {
 		sign, ink, bg = "−", a.look.bad, s.Background(a.look.badSoft)
 	}
 	ui.Row().Style(s.Height(diffPitch), s.Padding(0, filePad), bg).Children(func() {
-		a.lineNumber(r.old, numbers.old)
-		a.lineNumber(r.new, numbers.new)
+		v.lineNumber(r.old, numbers.old)
+		v.lineNumber(r.new, numbers.new)
 		ui.Text(sign).Style(code, s.Width(diffSignWidth), s.TextAlign(s.Center), s.NoShrink(true), s.TextColor(ink))
 		ui.Text(r.text).Selectable().Style(code, s.NoShrink(true), s.TextColor(a.look.text))
 	})

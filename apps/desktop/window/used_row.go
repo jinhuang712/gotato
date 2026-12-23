@@ -72,7 +72,7 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 func (a *App) usedUnder(card string, it usedItem) func() string {
 	switch card {
 	case cardFiles:
-		return func() string { return a.folderOf(it.Detail) }
+		return func() string { return a.files.folderOf(it.Detail) }
 	case cardExtensions:
 		return func() string { return "Skill" }
 	}
