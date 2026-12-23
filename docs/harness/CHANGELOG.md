@@ -74,6 +74,16 @@ Toggling `/remember` now stays pinned for the duration of an active Run (refresh
 
 A Workspace folder that cannot be used is refused with the reason, such as a missing folder or one the person may not open; each was called `not a directory`. A sweep of the Scratchpads or of the files messages carried that cannot read its folder says so in the log, where it passed for one that found nothing. A message's files are written whole or not at all.
 
+What the Daemon cannot find out is an error, and no longer passes for a no:
+
+- a delete is refused as `store_failure`, with nothing deleted, while the helpers of the Session cannot be listed or its writer cannot be read, and a store that cannot list its Sessions takes no delete;
+- a change of the Workspace is refused while it is not known whether the Instance that had the Session still lives;
+- a Session whose facts cannot be read is not woken by a report and gets none of the tools that act on other Sessions.
+
+A person's message that meets a Run just begun joins that Run, where it was answered busy. What you write to a conversation you stopped takes the stop back, so the reports of its helpers reach it again. A stop that the store refused holds, and is stored later, also as the Daemon closes.
+
+Deleting a conversation waits for a helper that is between two Runs, which stayed behind with references to a conversation that was gone. A Session that another Daemon deleted is forgotten here at once. A Session between two Runs counts as at work everywhere, so its Scratchpad is not swept.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 
@@ -150,6 +160,10 @@ Breaking Go API change. An `Executor` says with `SharesFiles` whether its comman
 
 A pool of MCP servers over a `Store` of the application no longer names `mcp.json` in its problems and refusals, and a closed one says that the servers are closed. `harness.MCPServers` names what a `ToolProvider` of MCP servers implements, so the compiler finds a method that is missing.
 
+A daily schedule whose hour the clocks skip, as they go forward, comes due the next day. The search for its next time never ended, with the schedules locked for every Daemon. A schedule names the Session of its last run only while that is there, and a write of the schedules that fails is logged.
+
+A long report of a helper to its parent is cut between two characters, where one of Chinese ended in a broken one. A tool says that a helper was detached or paused only once it was.
+
 <a id="harness-changelog-configuration"></a>
 ### Configuration
 
@@ -202,6 +216,8 @@ What cannot be read or changed is told once and in one form, the path first:
 
 Breaking Go API change. `rules.Dir`, from `DirOf` or `DirFor`, with a `Revision` replaces `rules.Store`, `SaveRequest` and `ScanDir`. In `registry` a file of instructions is an `InstructionsDoc` and a rule is a `rules.File`; a `Snapshot` has `InstructionFiles` and `Rules`. `postoffice.RulesChanged` and `SkillsChanged` build the one letter of a change. `harness.Config.NameWorkspace` names the workspace of a stored Session, and nil keeps what is stored.
 - The soft ceilings of the models come with the hard one: the size past which a conversation is compacted before the next model call. A Client no longer works it out by a rule of its own.
+
+The approval of a suggested rule whose body is over 1 MiB answers 413 `body_too_large`, as every other route does, and no longer 400.
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
