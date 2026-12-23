@@ -71,6 +71,10 @@ func (m *mirror[T]) reload() {
 	})
 }
 
+// leave drops the question under way, for a view that closes. A change on its way
+// still reaches the Daemon.
+func (m *mirror[T]) leave() { m.reading.drop() }
+
 // hear takes the Daemon's word.
 func (m *mirror[T]) hear(said T) { m.learn(func(T) T { return said }) }
 

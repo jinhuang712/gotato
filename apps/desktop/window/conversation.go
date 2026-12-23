@@ -7,7 +7,6 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 	"github.com/jinhuang712/gotato/models"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -33,9 +32,9 @@ type conversation struct {
 	budget segmentBudget
 	// helpers is what its sub-agents used, as the Cost view last read it.
 	helpers *ui.Signal[helperCost]
-	// servers is the MCP servers as the conversation had them when their page
-	// was last open.
-	servers []contract.SessionMCPServer
+	// servers is the MCP servers as the conversation has them, nil until their
+	// page first opened.
+	servers *ownServers
 	// read says the history was read, and the conversation can show.
 	read *ui.Signal[bool]
 

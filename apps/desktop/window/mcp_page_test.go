@@ -158,7 +158,8 @@ func TestTheMCPPageReadsWhileItIsOpen(t *testing.T) {
 func mcpSessionApp(t *testing.T) *App {
 	t.Helper()
 	a, cv := usageAppWith(t, serverEvents(serverCalls(), serverParts()))
-	cv.servers, cv.history.parts = sessionServers(), serverParts()
+	cv.history.parts = serverParts()
+	ownServersOf(a.daemon, cv).hear(sessionServers())
 	setCatalogModels(a, func(ms []contract.ModelInfo) []contract.ModelInfo {
 		for i := range ms {
 			ms[i].WindowTokens = 128_000

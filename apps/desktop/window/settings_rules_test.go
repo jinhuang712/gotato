@@ -91,7 +91,7 @@ func rulesRig(t *testing.T, kept []contract.AtomicRuleInfo) *rig {
 	r.app.panes.settingsPage.Set(pageRules)
 	r.app.panes.settingsShown.Set(true)
 	r.tt.Frame()
-	r.until("the rules are listed", func() bool { return r.app.rules.list.Peek().Rules != nil })
+	r.until("the rules are listed", func() bool { return r.app.rules.heard() })
 	return r
 }
 
@@ -153,10 +153,10 @@ func TestARuleIsTurnedOffAndOn(t *testing.T) {
 	} {
 		r.turn(c.name)
 		r.until("the change is sent", func() bool {
-			return slices.Contains(r.daemon.rules.switched(), c.sent) && len(r.app.rules.busy.Peek()) == 0
+			return slices.Contains(r.daemon.rules.switched(), c.sent) && len(r.app.rules.waiting) == 0
 		})
 	}
-	for _, rule := range r.app.rules.list.Peek().Rules {
+	for _, rule := range r.app.rules.Peek().Rules {
 		if want := !slices.Contains([]string{"push", "euros"}, rule.Slug); rule.Enabled != want {
 			t.Errorf("%s is on: %v", rule.Slug, rule.Enabled)
 		}
@@ -186,13 +186,13 @@ func TestARefusedSwitchTurnsBack(t *testing.T) {
 
 func TestSuggestedRulesAreTurnedOff(t *testing.T) {
 	r := rulesRig(t, nil)
-	r.until("the switch follows the Daemon", func() bool { return r.app.rules.suggest.Peek() })
+	r.until("the switch follows the Daemon", func() bool { return r.app.rules.suggests() })
 	if !r.shows("No rules yet") {
 		t.Errorf("a page with no rule shows %q", r.tt.Texts())
 	}
 	r.turn("Suggest rules")
 	r.until("the change is sent", func() bool { return slices.Equal(r.daemon.rules.switched(), []string{"remember false"}) })
-	r.until("the switch stays off", func() bool { return len(r.app.rules.busy.Peek()) == 0 && !r.app.rules.suggest.Peek() })
+	r.until("the switch stays off", func() bool { return len(r.app.rules.waiting) == 0 && !r.app.rules.suggests() })
 }
 
 // A click on a rule opens its file, and the last row of the settings a
@@ -256,7 +256,7 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 	r.daemon.rules.mu.Lock()
 	r.daemon.rules.flawed = []string{flawedFeature}
 	r.daemon.rules.mu.Unlock()
-	r.app.rules.reloadRules()
+	r.app.rules.reload()
 	r.until("the broken feature shows", func() bool { return r.shows("~/.config/gotato/experimental.json: invalid JSON object.") })
 	if !r.shows("No rules yet") {
 		t.Errorf("a page with no rule shows %q", r.tt.Texts())
@@ -264,7 +264,7 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 	r.daemon.rules.mu.Lock()
 	r.daemon.rules.broken = append(brokenSample(), flawedFeature)
 	r.daemon.rules.mu.Unlock()
-	r.app.rules.reloadRules()
+	r.app.rules.reload()
 	r.until("the broken rules show", func() bool { return r.shows("~/.config/gotato/rules/tone.md: unclosed frontmatter.") })
 	for _, want := range []string{"~/work/alpha/.gotato/rules/deploy.md exceeds 65536 bytes.", "~/old/.gotato must not be a symlink."} {
 		if !slices.Contains(r.tt.Texts(), want) {
@@ -295,8 +295,9 @@ func TestSnapshotRules(t *testing.T) {
 	page := func(kept []contract.AtomicRuleInfo, broken ...string) *App {
 		a := settingsApp(pageRules, new([]string), new([]string))
 		a.spaces.list.Set(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{taxesSpace()}})
-		a.rules.suggest.Set(true)
-		a.rules.list.Set(contract.AtomicRuleList{Rules: append([]contract.AtomicRuleInfo{}, kept...), Problems: broken})
+		suggesting := contract.ExperimentalState{}
+		suggesting.Flags.Remember = true
+		a.rules.hear(rulesSaid{Rules: append([]contract.AtomicRuleInfo{}, kept...), Problems: broken, features: suggesting})
 		return a
 	}
 	snap(t, "settings-rules-listed", snapWidth, 860, page(keptSample()).View)
@@ -305,6 +306,9 @@ func TestSnapshotRules(t *testing.T) {
 	snap(t, "settings-rules-broken", snapWidth, 860, page(keptSample(), brokenSample()...).View)
 	snap(t, "settings-rules-broken-narrow", 640, 480, page(keptSample(), brokenSample()...).View)
 	flawed := page(nil, brokenSample()...)
-	flawed.rules.flawed.Set([]string{flawedFeature})
+	flawed.rules.learn(func(said rulesSaid) rulesSaid {
+		said.features.Problems = []string{flawedFeature}
+		return said
+	})
 	snap(t, "settings-rules-broken-only", snapWidth, snapHeight, flawed.View)
 }

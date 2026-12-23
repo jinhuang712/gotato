@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/client"
 )
 
@@ -49,4 +51,16 @@ func reasonOf(err error) string {
 		text = e.Message
 	}
 	return capitalized(strings.TrimPrefix(text, "workspaces: "))
+}
+
+// saidIn returns what says in line why something failed, and empties the line
+// when it did not.
+func saidIn(line *ui.Signal[string], failed string) func(err error) {
+	return func(err error) {
+		if err == nil {
+			line.Set("")
+			return
+		}
+		line.Set(problemOf(failed, err))
+	}
 }

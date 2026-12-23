@@ -95,7 +95,7 @@ func (m *modelsView) fail(about, problem string) {
 // they are asked for again as it opens.
 func (m *modelsView) leave() {
 	for _, models := range m.held.Peek() {
-		models.reading.drop()
+		models.leave()
 	}
 	m.held.Set(map[string]*mirror[contract.ProviderModels]{})
 	m.keyOpen.Set("")

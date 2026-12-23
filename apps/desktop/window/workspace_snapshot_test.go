@@ -156,7 +156,7 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 		Slug: "months", Layer: contract.RuleScopeWorkspace, Body: "Put each receipt in the folder of its month.",
 		Source: "/Users/sam/Receipts", Path: "/Users/sam/Receipts/.gotato/rules/months.md", Paths: []string{"**/*.pdf"}, Enabled: true,
 	}
-	a.rules.list.Set(contract.AtomicRuleList{Rules: append(keptSample(), months)})
+	a.rules.hear(rulesSaid{Rules: append(keptSample(), months)})
 	snapSpaceView(t, "ws-view-rules", size, a, nothing)
 	broken := []string{
 		taxesDir + "/.gotato/rules/letters.md: rules: invalid: unclosed frontmatter",
@@ -166,10 +166,10 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 		"/Volumes/Backup/Scans: open /Volumes/Backup/Scans: permission denied",
 	}
 	a = openedSpace()
-	a.rules.list.Set(contract.AtomicRuleList{Rules: append(keptSample(), months), Problems: broken})
+	a.rules.hear(rulesSaid{Rules: append(keptSample(), months), Problems: broken})
 	snapSpaceView(t, "ws-view-rules-broken", size, a, nothing)
 	a = openedSpace()
-	a.rules.list.Set(contract.AtomicRuleList{Rules: []contract.AtomicRuleInfo{}, Problems: broken})
+	a.rules.hear(rulesSaid{Rules: []contract.AtomicRuleInfo{}, Problems: broken})
 	snapSpaceView(t, "ws-view-rules-broken-only", size, a, nothing)
 }
 

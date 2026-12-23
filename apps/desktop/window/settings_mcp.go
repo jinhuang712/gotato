@@ -14,25 +14,23 @@ import (
 type mcpView struct {
 	// a is the App the view belongs to.
 	a                  *App
-	list               *ui.Signal[contract.MCPServerList]
+	list               *mirror[contract.MCPServerList]
 	usage              *ui.Signal[bool]
 	by                 *ui.Signal[int]
-	busy               *ui.Signal[map[string]contract.MCPState]
 	problem, loadError *ui.Signal[string]
-	reading            uint64
 	// changed counts the notices of a change of the servers.
 	changed *ui.Signal[uint64]
 }
 
 func newMCPView(a *App) mcpView {
+	loadError := ui.NewSignal("")
 	return mcpView{
 		a:         a,
-		list:      ui.NewSignalFunc(contract.MCPServerList{}, nil),
+		list:      newMirror(a.daemon, always(Backend.MCPServers), saidIn(loadError, "Could not load MCP servers")),
 		usage:     ui.NewSignal(false),
 		by:        ui.NewSignal(0),
-		busy:      ui.NewSignalFunc(map[string]contract.MCPState{}, nil),
 		problem:   ui.NewSignal(""),
-		loadError: ui.NewSignal(""),
+		loadError: loadError,
 		changed:   ui.NewSignal(uint64(0)),
 	}
 }
@@ -43,25 +41,6 @@ func (v *mcpView) mcpVisible() bool {
 		return a.panes.settingsPage.Peek() == pageMCP
 	}
 	return a.room.overviewShown.Peek() || a.prefs.Peek().card(cardMCP).Place == placeComposer
-}
-
-// reloadMCP reads the shared pool without starting any servers.
-func (v *mcpView) reloadMCP() {
-	a := v.a
-	v.reading++
-	read := v.reading
-	fetch(a.daemon, Backend.MCPServers, func(list contract.MCPServerList, err error) {
-		// [CONCURRENCY] a read begun before a change can finish after its refresh.
-		if read != v.reading {
-			return
-		}
-		if err != nil {
-			v.loadError.Set(problemOf("Could not load MCP servers", err))
-			return
-		}
-		v.loadError.Set("")
-		v.list.Set(list)
-	})
 }
 
 const (

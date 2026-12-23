@@ -76,7 +76,7 @@ func (a *App) settingsPageView(page int) {
 	if page == pageMCP {
 		ui.OnCleanup(func() { a.mcp.usage.Set(false) })
 		ui.DynamicOn(a.mcp.usage.Get, func(usage bool) {
-			a.mcp.reloadMCP()
+			a.mcp.list.reload()
 			if usage {
 				a.settingsScroll(a.mcp.mcpContext)
 			} else {
@@ -86,7 +86,7 @@ func (a *App) settingsPageView(page int) {
 		return
 	}
 	if page == pageRules {
-		a.rules.reloadRules()
+		a.rules.reload()
 		a.settingsScroll(a.rules.rulesPage)
 		return
 	}

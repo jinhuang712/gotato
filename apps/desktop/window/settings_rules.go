@@ -47,14 +47,14 @@ func (k *keptRules) rulesPage() {
 				})
 			})
 		})
-		ui.For(func() []string { return rulePlaces(k.list.Get().Rules) }, func(dir string) string { return dir }, k.placeRules)
+		ui.For(func() []string { return rulePlaces(k.Get().Rules) }, func(dir string) string { return dir }, k.placeRules)
 	})
 }
 
 // rulesProblems are what is wrong in the files the page shows, each once.
 func (k *keptRules) rulesProblems() []string {
 	var lines []string
-	for _, problem := range slices.Concat(k.flawed.Get(), k.list.Get().Problems) {
+	for _, problem := range slices.Concat(k.Get().features.Problems, k.Get().Problems) {
 		if line := k.shortIn(fileProblem(problem)); !slices.Contains(lines, line) {
 			lines = append(lines, line)
 		}
@@ -94,7 +94,7 @@ func (k *keptRules) suggestRow() {
 			})
 			ui.Text("/remember turns what you said into rules, and each waits for your approval").Style(s.FontSize(sizeCaption))
 		})
-		k.turnSwitch(suggestSwitch, "Suggest rules", k.suggest.Get, k.turnSuggest)
+		k.turnSwitch(suggestSwitch, "Suggest rules", k.suggests, k.turnSuggest)
 	})
 }
 
@@ -108,7 +108,7 @@ func (k *keptRules) turnSwitch(key, label string, is func() bool, turn func(on b
 			turn(v)
 		}
 	})
-	k.a.onOff("turn-"+key, on, label).Disabled(func() bool { return k.busy.Get()[key] })
+	k.a.onOff("turn-"+key, on, label).Disabled(func() bool { return k.waits(key) })
 }
 
 // rulePlaces are the places of rules, each once and in the order of its first
@@ -162,7 +162,7 @@ func (k *keptRules) placeRules(dir string) {
 
 // ruleRows builds the rules of the place dir, a row each.
 func (k *keptRules) ruleRows(dir string) {
-	ui.For(func() []string { return ruleFiles(k.list.Get().Rules, dir) }, func(path string) string { return path }, k.keptRule)
+	ui.For(func() []string { return ruleFiles(k.Get().Rules, dir) }, func(path string) string { return path }, k.keptRule)
 }
 
 // nearOf is the name of the folder that holds the place dir, when another
@@ -173,7 +173,7 @@ func (k *keptRules) nearOf(dir string) string {
 		return ""
 	}
 	var groups []*folderGroup
-	for _, place := range rulePlaces(k.list.Get().Rules) {
+	for _, place := range rulePlaces(k.Get().Rules) {
 		if _, named := a.spaces.byDir(place); !named {
 			groups = append(groups, &folderGroup{dir: place})
 		}

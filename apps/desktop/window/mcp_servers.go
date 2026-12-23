@@ -17,36 +17,50 @@ import (
 // mcpAction is the only write from Settings. Retry and starting an idle
 // server just check the connection, leaving the file untouched.
 func (v *mcpView) mcpAction(server contract.MCPServerInfo, target contract.MCPState) {
-	a := v.a
 	v.problem.Set("")
-	v.busy.Peek()[server.Name] = target
-	v.busy.Notify()
 	var info contract.MCPServerInfo
-	tell(a.daemon, func(daemon Backend, ctx context.Context) (err error) {
+	v.list.change(change[contract.MCPServerList]{key: mcpKey(server, target), send: func(daemon Backend, ctx context.Context) (err error) {
 		info, err = changeConnection(ctx, daemon, server, target)
 		return err
-	}, func(err error) {
-		delete(v.busy.Peek(), server.Name)
-		v.busy.Notify()
+	}}, func(err error) {
 		if err != nil {
 			v.problem.Set(connectionProblem(err))
 		}
-		if info.Name != "" && info.Disabled != server.Disabled {
-			a.convs.settingsChanged(everyConversation)
+		if info.Name == "" {
+			return
 		}
-		v.keep(info)
-		v.reloadMCP()
+		if info.Disabled != server.Disabled {
+			v.a.convs.settingsChanged(everyConversation)
+		}
+		// The reply can be the last good word when the next read fails.
+		v.list.learn(func(list contract.MCPServerList) contract.MCPServerList { return withServer(list, info) })
 	})
 }
 
-// keep puts info in the place of the server of its name in the list. The
-// reply of a change can be the last good listing when the next read fails.
-func (v *mcpView) keep(info contract.MCPServerInfo) {
-	servers := v.list.Peek().Servers
-	if i := slices.IndexFunc(servers, func(s contract.MCPServerInfo) bool { return s.Name == info.Name }); i >= 0 {
-		servers[i] = info
-		v.list.Notify()
+// mcpKey names a change of a server among those on their way: the server, and
+// how it is to stand.
+func mcpKey(server contract.MCPServerInfo, target contract.MCPState) string {
+	return server.Name + " " + string(target)
+}
+
+// pending is how a server is to stand once the Daemon answered, and "" when
+// nothing is on its way. A binding that calls it follows the list.
+func (v *mcpView) pending(server contract.MCPServerInfo) contract.MCPState {
+	for _, target := range []contract.MCPState{contract.MCPStateOff, contract.MCPStateConnected} {
+		if v.list.waits(mcpKey(server, target)) {
+			return target
+		}
 	}
+	return ""
+}
+
+// withServer is list with info in the place of the server of its name.
+func withServer(list contract.MCPServerList, info contract.MCPServerInfo) contract.MCPServerList {
+	list.Servers = slices.Clone(list.Servers)
+	if i := slices.IndexFunc(list.Servers, func(s contract.MCPServerInfo) bool { return s.Name == info.Name }); i >= 0 {
+		list.Servers[i] = info
+	}
+	return list
 }
 
 // unconnectedError is why a server could not be connected, which leaves the
@@ -137,8 +151,7 @@ func mcpSubtitle(server contract.MCPServerInfo) string {
 // is just a status. Starting or retrying an enabled server leaves the file alone.
 func (v *mcpView) mcpConnection(server contract.MCPServerInfo) {
 	a := v.a
-	pending := func() contract.MCPState { return v.busy.Get()[server.Name] }
-	busy := func() bool { return pending() != "" }
+	busy := func() bool { return v.pending(server) != "" }
 	switch server.State {
 	case contract.MCPStateConnected:
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapTight), s.Align(s.Center), s.Margin(0, gapTight, 0, 0)).Children(func() {
@@ -154,7 +167,7 @@ func (v *mcpView) mcpConnection(server contract.MCPServerInfo) {
 		action, target = "Turn on", contract.MCPStateConnected
 	}
 	a.connectButton("power-"+server.Name, func() string {
-		if pending() == contract.MCPStateOff {
+		if v.pending(server) == contract.MCPStateOff {
 			return "Turning off…"
 		}
 		if server.Disabled && busy() {
@@ -172,7 +185,7 @@ func (v *mcpView) mcpCheckButton(server contract.MCPServerInfo, busy func() bool
 		action, hint = "Retry", mcpFailure(server)
 	}
 	v.a.textButtonOf("check-"+server.Name, func() string {
-		if v.busy.Get()[server.Name] == contract.MCPStateConnected {
+		if v.pending(server) == contract.MCPStateConnected {
 			return "Connecting…"
 		}
 		return action

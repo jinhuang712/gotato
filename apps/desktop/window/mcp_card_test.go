@@ -49,7 +49,7 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 	r := newCardRig(t)
 	list := mcpSample()
 	list.Servers = list.Servers[:2]
-	r.app.mcp.list.Set(list)
+	r.app.mcp.list.hear(list)
 	settle(r.tt)
 	if !r.shows("2 tools enabled") || !r.shows("1/2 connected") {
 		t.Fatalf("wrong totals: %q", r.tt.Texts())
@@ -69,7 +69,7 @@ func TestMCPCardTracksEnabledToolsAndResizes(t *testing.T) {
 // other conversation's.
 func TestMCPCardFollowsTheSwitchOfItsConversation(t *testing.T) {
 	r := newCardRig(t)
-	r.app.mcp.list.Set(mcpSample())
+	r.app.mcp.list.hear(mcpSample())
 	r.app.cards.setCard(CardPref{cardMCP, placeSidebar, cardLarge})
 	settle(r.tt)
 	if !r.shows("1/3") || !r.shows("Connected") {
@@ -112,7 +112,7 @@ func TestMCPCardColumnAlignment(t *testing.T) {
 			list.Servers = append(list.Servers,
 				contract.MCPServerInfo{Name: "vault", State: contract.MCPStateConnected, Tools: make([]contract.MCPTool, 12)},
 				contract.MCPServerInfo{Name: "calendar", State: contract.MCPStateIdle})
-			r.app.mcp.list.Set(list)
+			r.app.mcp.list.hear(list)
 			r.app.cards.setCard(CardPref{cardMCP, place, cardLarge})
 			settle(r.tt)
 			title, state, tools := r.mustFind("MCP servers"), r.mustFind("3/6"), r.mustFind("Tools")
@@ -139,7 +139,7 @@ func TestMCPCompactCardsCountFailures(t *testing.T) {
 	r := newCardRig(t)
 	list := mcpSample()
 	list.Servers = append(list.Servers, contract.MCPServerInfo{Name: "vault", State: contract.MCPStateFailed})
-	r.app.mcp.list.Set(list)
+	r.app.mcp.list.hear(list)
 	settle(r.tt)
 	if !r.shows("2 servers failed") {
 		t.Fatalf("medium card hides the second failure: %q", r.tt.Texts())
@@ -153,7 +153,7 @@ func TestMCPCompactCardsCountFailures(t *testing.T) {
 
 func TestSnapshotMCPOverview(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.mcp.list.Set(mcpPictured())
+	a.mcp.list.hear(mcpPictured())
 	a.room.overviewShown.Set(true)
 	snap(t, "settings-mcp-overview", snapWidth+overviewWidth, snapHeight, a.View)
 }

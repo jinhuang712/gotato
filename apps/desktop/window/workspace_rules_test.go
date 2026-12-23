@@ -356,7 +356,7 @@ func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
 
 	r.turn(theirs)
 	r.until("the change is sent", func() bool {
-		return slices.Equal(r.daemon.rules.switched(), []string{"months workspace " + receipts + " false"}) && len(r.app.rules.busy.Peek()) == 0
+		return slices.Equal(r.daemon.rules.switched(), []string{"months workspace " + receipts + " false"}) && len(r.app.rules.waiting) == 0
 	})
 	r.daemon.rules.mu.Lock()
 	r.daemon.rules.refuse = "the disk is full"

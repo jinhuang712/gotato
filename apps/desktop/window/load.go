@@ -33,7 +33,7 @@ func (a *App) reload() {
 	a.convs.sessions.reload()
 	a.spaces.reload()
 	a.tasks.reload()
-	a.mcp.reloadMCP()
+	a.mcp.list.reload()
 	a.suggested.reloadSuggested()
 }
 
@@ -105,7 +105,7 @@ func (a *App) noticed(n contract.Notice) {
 	case contract.NoticeSessions:
 		// Admitting a Run can start an idle server or discover a file edit.
 		if a.mcp.mcpVisible() {
-			a.mcp.reloadMCP()
+			a.mcp.list.reload()
 		}
 		a.convs.sessions.reload()
 		a.spaces.reload()
@@ -117,7 +117,7 @@ func (a *App) noticed(n contract.Notice) {
 		a.tasks.reload()
 	case contract.NoticeMCPServers:
 		a.mcp.changed.Set(a.mcp.changed.Peek() + 1)
-		a.mcp.reloadMCP()
+		a.mcp.list.reload()
 	case contract.NoticeRules, contract.NoticeRuleProposals, contract.NoticeExperimental:
 		a.rules.refreshRules()
 		a.suggested.reloadSuggested()

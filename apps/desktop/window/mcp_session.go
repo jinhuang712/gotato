@@ -33,23 +33,30 @@ type mcpSession struct {
 	manage func()
 	cv     *conversation
 
-	// list is the servers as the Daemon last gave them for the conversation,
-	// nil before it did.
-	list *ui.Signal[[]contract.SessionMCPServer]
-	uses *ui.Memo[mcpUses]
-	tab  *ui.Signal[int]
-	// problem is why the last read failed, and refusal why a change did. The
-	// refusal stays until the person makes the next change.
-	problem *ui.Signal[string]
-	refusal *ui.Signal[string]
-	// reading numbers the reads and the changes, so that the answer of an
-	// older one does not replace a newer. changing counts the changes that have
-	// no answer yet: no read starts meanwhile, since each answers with the list.
-	// waiting counts the reads that have no answer yet.
-	reading  uint64
-	changing int
-	waiting  int
-	width    func() float32
+	list  *ownServers
+	uses  *ui.Memo[mcpUses]
+	tab   *ui.Signal[int]
+	width func() float32
+}
+
+// ownServers is the MCP servers as one conversation has them, which it keeps
+// while its page is closed. problem is why the last read failed, and refusal why
+// a change did, which stays until the person makes the next.
+type ownServers struct {
+	*mirror[[]contract.SessionMCPServer]
+
+	problem, refusal *ui.Signal[string]
+}
+
+// ownServersOf returns those of cv, made the first time its page opens.
+func ownServersOf(d *daemon, cv *conversation) *ownServers {
+	if cv.servers == nil {
+		problem := ui.NewSignal("")
+		cv.servers = &ownServers{newMirror(d, always(func(daemon Backend, ctx context.Context) ([]contract.SessionMCPServer, error) {
+			return daemon.SessionMCPServers(ctx, cv.id)
+		}), saidIn(problem, "Could not load the MCP servers")), problem, ui.NewSignal("")}
+	}
+	return cv.servers
 }
 
 // follow reads the servers now, at every notice of a change, and every
@@ -57,72 +64,31 @@ type mcpSession struct {
 func (v *mcpSession) follow() {
 	ctx, stop := context.WithCancel(v.daemon.ctx)
 	ui.OnCleanup(stop)
-	ui.Watch(v.changed.Get, func(uint64, uint64) { v.read(ctx) })
+	ui.OnCleanup(v.list.leave)
+	ui.Watch(v.changed.Get, func(uint64, uint64) { v.list.reload() })
 	v.daemon.within(ctx).every(mcpEvery, func() {
 		// [LIVENESS] a read makes the one before stale, so with a Daemon slower than mcpEvery no answer would ever count.
-		if v.waiting == 0 {
-			v.read(ctx)
+		if !v.list.reading.waits() {
+			v.list.reload()
 		}
 	})
 }
 
-func (v *mcpSession) read(ctx context.Context) {
-	if _, ok := v.daemon.reach(); !ok || v.changing > 0 {
-		return
-	}
-	v.waiting++
-	v.ask(ctx, func(daemon Backend, ctx context.Context) ([]contract.SessionMCPServer, error) {
-		return daemon.SessionMCPServers(ctx, v.cv.id)
-	}, func(err error) {
-		v.waiting--
-		v.problem.Set("")
-		if err != nil {
-			v.problem.Set(problemOf("Could not load the MCP servers", err))
-		}
-	})
-}
-
-// turn turns a server on or off for this conversation. The switch moves at
-// once and goes back when the Daemon refuses.
+// turn turns a server on or off for this conversation.
 func (v *mcpSession) turn(name string, on bool) {
-	servers := slices.Clone(v.list.Peek())
-	for i := range servers {
-		if servers[i].Name == name {
-			servers[i].Off = !on
+	v.list.refusal.Set("")
+	v.list.change(change[[]contract.SessionMCPServer]{key: name, show: func(servers []contract.SessionMCPServer) []contract.SessionMCPServer {
+		servers = slices.Clone(servers)
+		for i := range servers {
+			if servers[i].Name == name {
+				servers[i].Off = !on
+			}
 		}
-	}
-	before := v.list.Peek()
-	v.list.Set(servers)
-	v.refusal.Set("")
-	ctx := v.daemon.ctx
-	v.changing++
-	v.ask(ctx, func(daemon Backend, ctx context.Context) ([]contract.SessionMCPServer, error) {
-		answer, err := daemon.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
-		if err != nil {
-			return before, err
-		}
-		return answer, nil
-	}, func(err error) {
-		v.changing--
-		if err != nil {
-			v.refusal.Set(problemOf("The server could not be changed", err))
-		}
-	})
-}
-
-// ask runs one call off the UI thread, shows its list and has done tell how it
-// went.
-func (v *mcpSession) ask(ctx context.Context, call daemonCall[[]contract.SessionMCPServer], done func(error)) {
-	v.reading++
-	reading := v.reading
-	ask(v.daemon.within(ctx), call, func(list []contract.SessionMCPServer, err error) {
-		// [CONCURRENCY] a read begun before a change can answer after it.
-		if list != nil && reading == v.reading {
-			v.cv.servers = list
-			v.list.Set(list)
-		}
-		done(err)
-	})
+		return servers
+	}, send: func(daemon Backend, ctx context.Context) error {
+		_, err := daemon.SetSessionMCPServer(ctx, v.cv.id, contract.SetSessionMCPServer{Name: name, Off: !on})
+		return err
+	}}, saidIn(v.list.refusal, "The server could not be changed"))
 }
 
 func (v *mcpSession) showsCalls() bool   { return v.width() >= mcpWithCalls }

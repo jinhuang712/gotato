@@ -191,14 +191,14 @@ func TestTheMCPButtonTurnsAServerOffAndOn(t *testing.T) {
 	}
 	r.until("github is off", func() bool {
 		changes, _ := r.daemon.mcp.sent()
-		return len(changes) == 1 && r.tt.HasExactText("Turn on github") && r.tt.HasExactText("≈ 0 tokens") && len(r.app.mcp.busy.Peek()) == 0
+		return len(changes) == 1 && r.tt.HasExactText("Turn on github") && r.tt.HasExactText("≈ 0 tokens") && len(r.app.mcp.list.waiting) == 0
 	})
 	back, ok := r.tt.Find("Turn on")
 	if !ok || back.Center() != action.Center() {
 		t.Fatalf("Turn on did not replace Turn off in place: %v vs %v", back, action)
 	}
 	r.click("Turn on", func() bool {
-		return r.tt.HasExactText("1 tool enabled") && r.tt.HasExactText("Turn off github") && len(r.app.mcp.busy.Peek()) == 0
+		return r.tt.HasExactText("1 tool enabled") && r.tt.HasExactText("Turn off github") && len(r.app.mcp.list.waiting) == 0
 	})
 	if changes, checked := r.daemon.mcp.sent(); !slices.Equal(changes, []string{"github off", "github on"}) || !slices.Equal(checked, []string{"github"}) {
 		t.Fatalf("the Daemon was sent the changes %q and the checks %q", changes, checked)
@@ -259,14 +259,14 @@ func TestSnapshotMCPServers(t *testing.T) {
 			catalog.Models[i].WindowTokens = 200_000
 		}
 		a.catalog.hear(catalog)
-		a.mcp.list.Set(mcpPictured())
+		a.mcp.list.hear(mcpPictured())
 		return a
 	}
 	snap(t, "settings-mcp-listed", snapWidth, snapHeight, page().View)
 	small := page()
 	list := mcpPictured()
 	list.Servers[0].Name = "design-system-production-reader"
-	small.mcp.list.Set(list)
+	small.mcp.list.hear(list)
 	snap(t, "settings-mcp-narrow", 640, 480, small.View)
 	small.mcp.usage.Set(true)
 	snap(t, "settings-mcp-narrow-usage", 640, 480, small.View)
@@ -309,10 +309,10 @@ func TestMCPRefreshKeepsTheNewerListing(t *testing.T) {
 	posts := make(chan func(), 2)
 	a := New(Config{Backend: d, Post: func(f func()) { posts <- f }})
 	defer a.Close()
-	a.mcp.reloadMCP()
+	a.mcp.list.reload()
 	old := <-posts
 	d.mcp.list = mcpSample()
-	a.mcp.reloadMCP()
+	a.mcp.list.reload()
 	fresh := <-posts
 	fresh()
 	old()

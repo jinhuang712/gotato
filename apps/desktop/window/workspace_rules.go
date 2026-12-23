@@ -82,7 +82,7 @@ func (s *spaceState) ruledFolder(dir string) {
 // brokenRules builds what is wrong in the rule files of the place dir, in red,
 // and tells the folder of each to a pointer that rests on it.
 func (s *spaceState) brokenRules(dir string) {
-	broken := func() []string { return brokenIn(s.a.rules.list.Get().Problems, dir) }
+	broken := func() []string { return brokenIn(s.a.rules.Get().Problems, dir) }
 	ui.For(broken, func(problem string) string { return problem }, func(problem string) {
 		full := fileProblem(problem)
 		ui.Text(brokenLine(full, dir)).Tooltip(s.a.rules.shortIn(full)).
@@ -128,7 +128,7 @@ func (s *spaceState) ruledPlaces(w contract.WorkspaceInfo) []string {
 	for _, f := range w.Folders {
 		places = append(places, s.expand(f.Path))
 	}
-	list := s.a.rules.list.Get()
+	list := s.a.rules.Get()
 	ruled := rulePlaces(list.Rules)
 	return slices.DeleteFunc(places, func(dir string) bool { return !slices.Contains(ruled, dir) && len(brokenIn(list.Problems, dir)) == 0 })
 }

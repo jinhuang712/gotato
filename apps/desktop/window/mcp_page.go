@@ -24,8 +24,7 @@ const (
 func (a *App) mcpSessionPage(cv *conversation) {
 	v := &mcpSession{
 		kit: a.kit, daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: a.openMCPSettings,
-		cv: cv, list: ui.NewSignalFunc(cv.servers, nil),
-		tab: ui.NewSignal(mcpTabServers), problem: ui.NewSignal(""), refusal: ui.NewSignal(""),
+		cv: cv, list: ownServersOf(a.daemon, cv), tab: ui.NewSignal(mcpTabServers),
 	}
 	v.uses = ui.NewMemoFunc(func() mcpUses {
 		cv.historyRevision()
@@ -41,12 +40,12 @@ func (a *App) mcpSessionPage(cv *conversation) {
 }
 
 func (v *mcpSession) page() {
-	for _, wrong := range []*ui.Signal[string]{v.refusal, v.problem} {
+	for _, wrong := range []*ui.Signal[string]{v.list.refusal, v.list.problem} {
 		ui.Show(func() bool { return wrong.Get() != "" }, func() {
 			ui.Text(wrong.Get).Style(s.FontSize(sizeCaption), s.TextColor(v.look.bad), s.Margin(0, 0, gapLoose, 0))
 		})
 	}
-	ui.Show(func() bool { return v.list.Get() != nil }, func() {
+	ui.Show(v.list.heard, func() {
 		v.head()
 		v.tabs()
 		ui.DynamicOn(v.tab.Get, func(tab int) {
@@ -60,7 +59,7 @@ func (v *mcpSession) page() {
 			})
 		})
 	}, func() {
-		ui.Show(func() bool { return v.problem.Get() == "" }, func() { v.label("Loading") })
+		ui.Show(func() bool { return v.list.problem.Get() == "" }, func() { v.label("Loading") })
 	})
 }
 
