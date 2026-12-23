@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -67,21 +68,36 @@ func (h *Harness) deleteDependentHelpers(ctx context.Context, parentID string) {
 		if h.orch.sched != nil {
 			h.orch.sched.cancelForParent(child)
 		}
-		_ = h.runner.AbortSession(ctx, child)
-		h.waitEnded(ctx, child)
+		h.endWork(ctx, child)
 		// [DATA-LOSS] Remove by-reference helpers before parent deletion so no dangling spill/segment refs remain.
 		_ = h.runner.DeleteSession(ctx, child)
 	}
 }
 
-func (h *Harness) waitEnded(ctx context.Context, id string) {
-	ended := h.ledger.endOf(id)
-	if ended == nil {
-		return
-	}
-	select {
-	case <-ended:
-	case <-ctx.Done():
+// abortAgain is how long endWork waits before it aborts once more.
+const abortAgain = 50 * time.Millisecond
+
+// endWork aborts the Run of the Session in flight here, and returns once that
+// ended or ctx did.
+func (h *Harness) endWork(ctx context.Context, id string) {
+	for {
+		err := h.runner.AbortSession(ctx, id)
+		ended := h.ledger.endOf(id)
+		if ended == nil {
+			return
+		}
+		var again <-chan time.Time
+		if err != nil {
+			// [LIVENESS] the Runner does not know a Run that is only reserved here, so the abort misses one that is starting, which would do all of its work.
+			again = time.After(abortAgain)
+		}
+		select {
+		case <-ended:
+			return
+		case <-again:
+		case <-ctx.Done():
+			return
+		}
 	}
 }
 
