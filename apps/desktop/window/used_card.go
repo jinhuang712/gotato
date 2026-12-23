@@ -216,5 +216,5 @@ func (v *ledgerView) listedWidth(card string) float32 {
 	if u == nil {
 		return 0
 	}
-	return tallyWidth(usedListOf(card).title, v.usedTallies(u), func(text string) float32 { return textWidth(text, sizeCaption) })
+	return tallyWidth(usedListOf(card).title, v.usedTallies(u))
 }

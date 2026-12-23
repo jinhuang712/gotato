@@ -25,6 +25,7 @@ const (
 	failedEvery = 2 * time.Second
 
 	// logPasses is the most reads of one task in a row.
+	// [LIVENESS] a task that writes as fast as it is read keeps no other from its turn.
 	logPasses = 8
 )
 

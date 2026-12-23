@@ -87,14 +87,14 @@ func (v *filesView) filesBody(c CardPref, wide float32) float32 {
 	now := v.changes.Get()
 	rows := float32(len(now.sum.held())) * kindRow
 	if c.Size == cardLarge {
-		rows = filesHeight(len(now.rows()), fileColumns(wide-2-2*cardPadX), filesShown)
+		rows = filesHeight(len(now.rows()), fileColumns(inside(wide)), filesShown)
 	}
 	return filesOver + rows - filesTrim
 }
 
 // filesLine is the width of what the small card over the composer says.
 func (v *filesView) filesLine() float32 {
-	return tallyWidth(filesTitle, v.kindTallies(v.changes.Get().sum), func(text string) float32 { return textWidth(text, sizeCaption) })
+	return tallyWidth(filesTitle, v.kindTallies(v.changes.Get().sum))
 }
 
 // kindsTable builds the medium card: the total, and under it a line for each

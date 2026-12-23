@@ -53,12 +53,11 @@ func wordsOf(tallies []tally) string {
 	return strings.Join(out, ", ")
 }
 
-// tallyWidth is the width of the title of a card and its tallies in one line,
-// with wide the width of a text in it.
-func tallyWidth(title string, tallies []tally, wide func(string) float32) float32 {
-	all := wide(title)
+// tallyWidth is the width of the title of a card and its tallies in one line.
+func tallyWidth(title string, tallies []tally) float32 {
+	all := textWidth(title, sizeCaption)
 	for _, t := range tallies {
-		all += kindApart + iconSize + kindGap + wide(strconv.Itoa(t.n))
+		all += kindApart + iconSize + kindGap + textWidth(strconv.Itoa(t.n), sizeCaption)
 	}
 	return all
 }
@@ -73,8 +72,8 @@ func smallGaps(total, kinds int) (gap, apart float32) {
 	return smallGap, smallApart
 }
 
-// textWidth is the width of a text in the size of a card's text, up to the next
-// whole point.
+// textWidth is the width of a text in the given size, with figures of one width,
+// up to the next whole point.
 func textWidth(text string, size float32) float32 {
 	return float32(math.Ceil(float64(ui.ShapeText(text, s.Of(s.FontSize(size), s.FontFeatures("tnum")), 0).Width)))
 }

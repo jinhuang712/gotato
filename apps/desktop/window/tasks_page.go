@@ -43,7 +43,7 @@ var liveIcon = icon(`<path d="M2.5 6.5v3M5.3 4v8M8 6v4M10.7 3.2v9.6M13.5 6.5v3"/
 
 // page builds the list of the tasks, or the full log of one.
 func (v *tasksView) page() {
-	v.read()
+	v.followOutputs()
 	ui.DynamicOn(func() string {
 		id := v.full.Get()
 		if _, ok := v.task(id); !ok {
@@ -84,7 +84,7 @@ func (v *tasksView) group(title string, running bool) {
 	})
 }
 
-// block builds one task: its first line, and under it, while it is open, the
+// taskBlock builds one task: its first line, and under it, while it is open, the
 // end of its output.
 func (v *tasksView) taskBlock(t contract.TaskInfo) {
 	pane := v.pane(t.ID)
@@ -120,7 +120,7 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 				ui.Text(v.message(t.ID)).Style(s.FontSize(sizeUI), s.TextColor(v.look.text2), s.SingleLine(true), s.Padding(0, 0, 0, iconSize+gapTight))
 			})
 		})
-		v.standing(t)
+		v.stopOrState(t)
 	})
 	v.card.taskMenu(head, t)
 }
@@ -145,19 +145,21 @@ func (v *tasksView) noneYet(id string) string {
 	return "No output yet"
 }
 
-// standing builds Stop of a task that runs, and how any other ended.
-func (v *tasksView) standing(t contract.TaskInfo) {
+// stopOrState builds Stop of a task that runs, and how any other ended.
+func (v *tasksView) stopOrState(t contract.TaskInfo) {
 	if t.Running {
 		v.stop(t.ID)
 		return
 	}
-	state, ink := taskStateOf(t), v.look.text2
-	if state == taskFailed {
-		ink = v.look.bad
-	}
+	v.stateLine(t)
+}
+
+// stateLine builds the state of a task: its icon and its word.
+func (v *tasksView) stateLine(t contract.TaskInfo) {
+	state := taskStateOf(t)
 	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-		v.mark(taskIcons[state], ink, iconSize)
-		ui.Text(capitalized(taskWords[state])).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true))
+		v.card.stateIcon(t)
+		ui.Text(capitalized(taskWords[state])).Style(s.FontSize(sizeUI), s.TextColor(v.card.taskInks()[state]), s.SingleLine(true))
 	})
 }
 
@@ -175,19 +177,19 @@ func (v *tasksView) blockOutput(t contract.TaskInfo, place *outputPlace) {
 	ui.Column().Style(s.NoShrink(true), s.Background(v.look.canvas), s.Radius(radiusControl), s.Margin(0, outputInset), s.Padding(outputPad, 0)).Children(func() {
 		list = v.output(key, place)
 		list.Style(s.Height(outputShown*outputPitch), s.NoShrink(true))
-		v.noOutput(key)
+		v.noOutput(key, outputPad, outputInset)
 	})
 	ui.Row().Style(s.Height(taskFoot), s.NoShrink(true), s.Padding(0, taskPad-padControl, 0, taskPad), s.Gap(gapTight)).Children(func() {
-		v.ending(t, key)
+		v.outputNote(t, key)
 		ui.Spacer()
-		v.latest("latest-"+t.ID, list)
+		v.latestButton("latest-"+t.ID, list)
 		v.textButton("full-"+t.ID, "Full log", nil, menuLaunch).Style(s.FontSize(sizeCaption)).OnClick(func() { v.openFull(t.ID) })
 	})
 }
 
-// ending says that an output goes on, the exit code of a task that ended, or
+// outputNote says that an output goes on, the exit code of a task that ended, or
 // why the output could not be read.
-func (v *tasksView) ending(t contract.TaskInfo, key logKey) {
+func (v *tasksView) outputNote(t contract.TaskInfo, key logKey) {
 	log := v.log(key)
 	say := func(text string, ink s.Color) {
 		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true))

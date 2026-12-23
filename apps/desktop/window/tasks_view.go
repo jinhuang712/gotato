@@ -36,8 +36,7 @@ type tasksView struct {
 	place *ui.ScrollState
 	logs  map[logKey]*ui.Signal[logShown]
 	// names are the purposes the model stated for its tasks, by task.
-	names  *ui.Memo[map[string]string]
-	reader *taskReader
+	names *ui.Memo[map[string]string]
 }
 
 func newTasksView(k kit, d *daemon, card *taskCard, cv *conversation) *tasksView {
@@ -108,20 +107,20 @@ func (v *tasksView) dismiss() bool {
 	return true
 }
 
-// read follows the outputs that show, until the page closes.
-func (v *tasksView) read() {
+// followOutputs reads the outputs that show, until the page closes.
+func (v *tasksView) followOutputs() {
 	backend, ok := v.daemon.reach()
 	if !ok {
 		return
 	}
 	ctx, stop := context.WithCancel(v.daemon.ctx)
 	d := v.daemon.within(ctx)
-	v.reader = newTaskReader(backend.TaskOutput, func(key logKey, now logShown) {
+	reader := newTaskReader(backend.TaskOutput, func(key logKey, now logShown) {
 		d.answer(func() { v.log(key).Set(now) })
 	})
 	ui.OnCleanup(stop)
-	ui.Effect(func() { v.reader.follow(v.wants()) })
-	go v.reader.run(ctx)
+	ui.Effect(func() { reader.follow(v.wants()) })
+	go reader.run(ctx)
 }
 
 // wants are the outputs that show: that of the full log alone, or each task's.

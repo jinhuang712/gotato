@@ -2,7 +2,7 @@ package window
 
 import (
 	"slices"
-	"time"
+	"syscall"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -10,9 +10,11 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// The states of a background task, in the order a card lists them.
+// taskState is how a background task stands, in the order a card lists them.
+type taskState int
+
 const (
-	taskRuns = iota
+	taskRuns taskState = iota
 	taskDone
 	taskStopped
 	taskFailed
@@ -20,36 +22,32 @@ const (
 )
 
 // taskWords name the states of a task.
-var taskWords = [taskStates]string{"running", "done", "stopped", "failed"}
+var taskWords = [taskStates]string{taskRuns: "running", taskDone: "done", taskStopped: "stopped", taskFailed: "failed"}
 
-// taskRing is the ring that frames the icon of every state of a task.
-const taskRing = `<circle cx="8" cy="8" r="5.7"/>`
-
-// taskIcons are the icons of the states of a task.
+// taskIcons are the icons of the states of a task, each in the same ring.
 var taskIcons = [taskStates]*ui.SVG{
-	icon(taskRing + `<path d="M6.8 5.8v4.4L10.3 8z" fill="currentColor" stroke-width="0.8"/>`),
-	icon(taskRing + `<path d="m5.7 8.2 1.6 1.6 3-3.4"/>`),
-	iconHalted,
-	icon(taskRing + `<path d="M8 5.2v3.4M8 10.7v.1"/>`),
+	taskRuns:    icon(`<circle cx="8" cy="8" r="5.6"/><path d="M6.8 5.8v4.4L10.3 8z" fill="currentColor" stroke-width="0.8"/>`),
+	taskDone:    iconDone,
+	taskStopped: iconHalted,
+	taskFailed:  iconAlert,
 }
 
 // signalBase is the exit code of a process that a signal ended, with the
 // signal's number added.
 const signalBase = 128
 
-// stopSignals are the signals that someone sends to end a process: interrupt,
-// kill and terminate.
-var stopSignals = []int{2, 9, 15}
+// stopSignals are the signals that someone sends to end a process.
+var stopSignals = []syscall.Signal{syscall.SIGINT, syscall.SIGKILL, syscall.SIGTERM}
 
 // taskStateOf is the state of a task: running, done with code 0, stopped when a
 // signal that someone sends ended it, and failed with any other code.
-func taskStateOf(t contract.TaskInfo) int {
+func taskStateOf(t contract.TaskInfo) taskState {
 	switch {
 	case t.Running:
 		return taskRuns
 	case t.ExitCode == 0:
 		return taskDone
-	case slices.Contains(stopSignals, t.ExitCode-signalBase):
+	case slices.Contains(stopSignals, syscall.Signal(t.ExitCode-signalBase)):
 		return taskStopped
 	default:
 		return taskFailed
@@ -105,34 +103,4 @@ func (c taskSum) total() int {
 		n += each
 	}
 	return n
-}
-
-// words says every state a task is in, "2 running, 1 failed".
-func (c taskSum) words() string { return wordsOf(c.tallies([taskStates]s.Color{})) }
-
-// followTasks keeps the tasks of the open conversation, so that the cards read
-// them again as they change. A task that stays in view after the person went
-// back in the conversation is still one the Daemon lists.
-func (v *taskCard) followTasks() {
-	v.tasksHere = ui.NewMemoFunc(v.tasks.here, slices.Equal)
-}
-
-// took writes how long a task ran, and "0s" under a second, which seconds
-// writes as nothing.
-func took(d time.Duration) string {
-	if t := seconds(d); t != "" {
-		return t
-	}
-	return "0s"
-}
-
-// taskTime is the time of a task as text: how long it has run, which counts on
-// each second, or how long it took.
-func (v *taskCard) taskTime(t contract.TaskInfo) func() string {
-	if !t.Running {
-		text := took(t.EndedAt.Sub(t.StartedAt))
-		return func() string { return text }
-	}
-	now := v.now.everySecond()
-	return func() string { return took(now.Get().Sub(t.StartedAt)) }
 }
