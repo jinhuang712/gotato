@@ -36,10 +36,6 @@ const finalEnv = "EVAL_FINAL"
 // checkLimit is how long a task's check may run.
 const checkLimit = 2 * time.Minute
 
-// limitGrace is how long past its limit a trial may run before the runner
-// stops waiting on its adapter, which stops the agent at the limit itself.
-const limitGrace = 30 * time.Second
-
 // The modes of the folders and files a run writes.
 const (
 	dirMode  = 0o755
@@ -65,7 +61,6 @@ type runner struct {
 	env        trace.Env
 	log        io.Writer
 	checkLimit time.Duration
-	grace      time.Duration
 	// record is the file each trial's line is appended to, stripped, and
 	// shared the folder of the tasks it records: a private task's line is
 	// not recorded. An empty record records nothing.
@@ -123,7 +118,8 @@ func (r *runner) note(l line) {
 }
 
 // trial plays one trial: a fresh workspace, the agent, the check, and the
-// readings.
+// readings. A ctx that ends before the check does gives its error, since a
+// trial stopped half way says nothing about the agent.
 func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
 	name := fmt.Sprintf("%s-%d", t.ID, n)
 	outDir := filepath.Join(r.dir, name)
@@ -140,6 +136,9 @@ func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
 		return line{}, err
 	}
 	pass, said := r.check(ctx, t, workspace, outDir, tr.Final.Text)
+	if err := ctx.Err(); err != nil {
+		return line{}, err
+	}
 	l := line{Task: t.ID, Trial: n, Dir: name, Metrics: metrics.Of(tr, pass, t.Counts), Trace: tr}
 	l.Metrics.Score = metrics.Score(said)
 	return l, nil
@@ -161,12 +160,9 @@ func (r *runner) keep(t task.Task, l line) error {
 }
 
 // play runs the agent on the task's prompts and returns its trace, with the
-// run's setting. A trial the adapter returned from past its limit is marked
-// as stopped at it.
+// run's setting.
 func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string) (trace.Trace, error) {
 	date := time.Now().Format(time.RFC3339)
-	ctx, cancel := context.WithTimeout(ctx, t.Limit()+r.grace)
-	defer cancel()
 	job := adapter.Job{
 		Prompts: t.Prompts, Dir: workspace, OutDir: outDir,
 		Model: r.model, Effort: r.effort, Limit: t.Limit(),
@@ -177,9 +173,6 @@ func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string
 		return trace.Trace{}, fmt.Errorf("%s: %w", t.ID, err)
 	}
 	tr := res.Trace
-	if ctx.Err() != nil {
-		tr.Process.TimedOut = true
-	}
 	agent := orDefault(tr.Env.Agent, r.adapter.Name())
 	tr.Env = r.env
 	tr.Env.Date, tr.Env.Agent, tr.Env.Model, tr.Env.Effort = date, agent, r.model, r.effort

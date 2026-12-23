@@ -2,6 +2,7 @@ package adapter
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path"
@@ -132,6 +133,18 @@ func TestGotatoStopsTheCommandAtTheLimit(t *testing.T) {
 	}
 	if len(res.Trace.Requests) != 0 || res.Trace.Final.Status != "" {
 		t.Errorf("a command that printed nothing gave %+v", res.Trace)
+	}
+}
+
+// A caller that ends while the command runs gets its context's error and no
+// trace, since the agent was not stopped at its limit.
+func TestGotatoReturnsTheErrorOfACallerThatEnds(t *testing.T) {
+	bin := fakeBinary(t, `exec sleep 30`)
+	ctx, cancel := context.WithCancel(t.Context())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	job := Job{Prompts: []string{"wait"}, Dir: t.TempDir(), OutDir: t.TempDir(), Limit: time.Minute}
+	if res, err := (&Gotato{Binary: bin}).Run(ctx, job); !errors.Is(err, context.Canceled) {
+		t.Errorf("an interrupted run gave %+v, %v; want the context's error", res, err)
 	}
 }
 

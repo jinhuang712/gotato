@@ -20,7 +20,8 @@ type Adapter interface {
 	// it ends or job.Limit passes, when it stops the agent. It writes the
 	// agent's raw output under job.OutDir and returns it with its trace. An
 	// agent that ran and failed is a trace that says so, not an error; an
-	// error is an agent that could not be run or read.
+	// error is an agent that could not be run or read, or ctx's own when it
+	// ended before the agent did.
 	Run(ctx context.Context, job Job) (Result, error)
 }
 

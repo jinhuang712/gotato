@@ -83,7 +83,7 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	start := time.Now()
 	runErr := cmd.Run()
 	wall := time.Since(start).Seconds()
-	if err := errors.Join(closeFiles(), leave(), startFailure(cmd, runErr)); err != nil {
+	if err := errors.Join(closeFiles(), leave(), startFailure(cmd, runErr), ctx.Err()); err != nil {
 		return Result{}, err
 	}
 	tr, err := parseGotatoFile(files[0])
@@ -91,7 +91,7 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 		return Result{}, err
 	}
 	tr.Process = trace.Process{WallSeconds: &wall, PeakRSSBytes: peakRSS(cmd.ProcessState)}
-	tr.Process.TimedOut = errors.Is(limited.Err(), context.DeadlineExceeded) && ctx.Err() == nil
+	tr.Process.TimedOut = limited.Err() != nil
 	tr.Env.Agent, tr.Env.Model, tr.Env.Effort = gotatoName, job.Model, job.Effort
 	return Result{Trace: tr, Files: files}, nil
 }

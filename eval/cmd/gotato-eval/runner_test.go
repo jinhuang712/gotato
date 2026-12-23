@@ -20,7 +20,7 @@ import (
 
 // stubAdapter stands in for an agent: it writes solved into the workspace
 // when set, ends with the text final, reports one request of fixed tokens,
-// and waits for its context when block is set.
+// and when block is set works until its limit or its context ends.
 type stubAdapter struct {
 	solved string
 	final  string
@@ -32,8 +32,14 @@ func (s *stubAdapter) Name() string { return "stub" }
 
 func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result, error) {
 	s.runs.Add(1)
+	var process trace.Process
 	if s.block {
-		<-ctx.Done()
+		select {
+		case <-ctx.Done():
+			return adapter.Result{}, ctx.Err()
+		case <-time.After(job.Limit):
+			process.TimedOut = true
+		}
 	}
 	if s.solved != "" {
 		if err := os.WriteFile(filepath.Join(job.Dir, "answer.txt"), []byte(s.solved), 0o644); err != nil {
@@ -44,6 +50,7 @@ func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result,
 	tr := trace.Trace{
 		Requests: []trace.Request{{InputTokens: &in, OutputTokens: &out}},
 		Final:    trace.Final{Text: s.final, Status: trace.StatusCompleted},
+		Process:  process,
 	}
 	return adapter.Result{Trace: tr}, nil
 }
@@ -76,7 +83,7 @@ func testRunner(t *testing.T, a adapter.Adapter, maxCost float64) (*runner, *byt
 	rates := catalog.Rates{Input: 1}
 	return &runner{
 		adapter: a, dir: t.TempDir(), model: "p/m", trials: 1, maxCost: maxCost,
-		env: trace.Env{Rates: &rates}, log: &log, checkLimit: time.Minute, grace: 0,
+		env: trace.Env{Rates: &rates}, log: &log, checkLimit: time.Minute,
 	}, &log
 }
 
@@ -206,6 +213,29 @@ func TestTheLineOfATrialNamesWhatItsCostLeavesOut(t *testing.T) {
 		r.note(line{Task: "a", Trial: 1, Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedSubagents: unpriced}})
 		if !strings.Contains(log.String(), want) {
 			t.Errorf("with %d of unknown cost the line is %q, want it to hold %q", unpriced, log, want)
+		}
+	}
+}
+
+// A run that is interrupted while an agent works, or while a check runs,
+// says so, and leaves no trial of what it stopped.
+func TestAnInterruptedTrialIsNoTrial(t *testing.T) {
+	for name, slowCheck := range map[string]bool{"the agent works": false, "the check runs": true} {
+		tk := stubTask(t, t.TempDir(), "a")
+		stub := &stubAdapter{solved: "42", block: !slowCheck}
+		if slowCheck {
+			if err := os.WriteFile(tk.Check(), []byte("exec sleep 30\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		r, _ := testRunner(t, stub, 10)
+		ctx, cancel := context.WithCancel(t.Context())
+		time.AfterFunc(100*time.Millisecond, cancel)
+		if err := r.runAll(ctx, []task.Task{tk}); !errors.Is(err, context.Canceled) {
+			t.Errorf("interrupted while %s: %v, want the context's error", name, err)
+		}
+		if lines, err := readLines(filepath.Join(r.dir, trialsFile)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("interrupted while %s: %d trials are kept, %v; want none", name, len(lines), err)
 		}
 	}
 }

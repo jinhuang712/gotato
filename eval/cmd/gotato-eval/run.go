@@ -154,7 +154,7 @@ func (f runFlags) newRunner(ctx context.Context, root string, tasks []task.Task,
 	r := &runner{
 		adapter: &adapter.Gotato{Binary: bin, NoSubagents: f.noSubagents}, dir: dir, model: f.model, effort: f.effort,
 		trials: f.trials, maxCost: f.maxCost, env: baseEnv(bin, f.variant, rates), log: out,
-		checkLimit: checkLimit, grace: limitGrace,
+		checkLimit: checkLimit,
 	}
 	r.configureRecord(root, tasks)
 	return r, nil
