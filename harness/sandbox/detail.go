@@ -261,10 +261,7 @@ func regionFactor(area image.Rectangle, l imageLimits) int {
 func detailShots(img *image.RGBA, places []image.Rectangle, factor int, mime string, left int) []shot {
 	shots := make([]shot, 0, len(places))
 	for _, r := range places {
-		part, ok := img.SubImage(r).(*image.RGBA)
-		if !ok {
-			return nil
-		}
+		part := partOf(img, r)
 		if factor > 1 {
 			part = enlarge(part, r.Dx()*factor, r.Dy()*factor)
 		}
@@ -313,10 +310,7 @@ func withDetail(img *image.RGBA, first shot, l imageLimits) (shots []shot, unsen
 // withDetailOfFile is withDetail for an image sent as its file, which is
 // decoded only for this: a file it cannot decode is sent alone.
 func withDetailOfFile(p picture, first shot, l imageLimits) []shot {
-	if p.width*p.height > maxDecodePixels {
-		return []shot{first}
-	}
-	img, err := decodeRGBA(p.data)
+	img, err := p.decode()
 	if err != nil {
 		return []shot{first}
 	}

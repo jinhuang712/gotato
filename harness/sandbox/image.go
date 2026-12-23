@@ -3,16 +3,12 @@ package sandbox
 import (
 	"bytes"
 	"cmp"
-	"fmt"
 	"image"
-	"image/draw"
 	_ "image/gif" // view decodes a GIF to send its first frame
 	"image/jpeg"
 	"image/png"
 	"math"
 	"net/http"
-
-	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 const (
@@ -20,9 +16,6 @@ const (
 	// runtime keeps a result in one Message of at most 4 MiB, which holds
 	// each image once, in base64: 4 bytes of the Message for every 3.
 	maxResultImageBytes = 3_000_000
-	// maxDecodePixels is the most pixels of an image view decodes: 4 bytes
-	// each in memory, and a copy to turn it upright.
-	maxDecodePixels = 100_000_000
 	// imageJPEGQuality is the quality an image view encodes as a JPEG is
 	// encoded at, and imageJPEGLowQuality the one it falls back to for an
 	// image that takes too many bytes at the first.
@@ -135,35 +128,6 @@ func (l imageLimits) fit(width, height int) (int, int) {
 	return w, h
 }
 
-// describeInspected ends the answer of a call that inspects: that nothing was
-// sent, the tokens the images would cost, and call, the one call that sends
-// them all, so a model does not ask for each of them.
-func describeInspected(shots []shot, call string) string {
-	pixels := 0
-	for _, s := range shots {
-		pixels += s.width * s.height
-	}
-	return fmt.Sprintf("\nInspected: no image was sent. This one call sends all of the above, about %d tokens:\n%s",
-		pixels/pixelsPerToken, call)
-}
-
-// describeSent says the size a part areaWidth pixels wide was sent at, and
-// its scale: the pixels sent for each pixel of the image.
-func describeSent(areaWidth, width, height int) string {
-	return fmt.Sprintf("sent at %s (scale %.3g)", describeSize(width, height), float64(width)/float64(max(1, areaWidth)))
-}
-
-// decodeRGBA decodes data into an RGBA image whose bounds start at 0, 0.
-func decodeRGBA(data []byte) (*image.RGBA, error) {
-	src, _, err := image.Decode(bytes.NewReader(data))
-	if err != nil {
-		return nil, err
-	}
-	out := image.NewRGBA(image.Rect(0, 0, src.Bounds().Dx(), src.Bounds().Dy()))
-	draw.Draw(out, out.Bounds(), src, src.Bounds().Min, draw.Src)
-	return out, nil
-}
-
 // encodeImage encodes img as mime, a PNG, or a JPEG at quality.
 func encodeImage(img image.Image, mime string, quality int) ([]byte, error) {
 	var out bytes.Buffer
@@ -206,14 +170,3 @@ func encodeArea(part *image.RGBA, factor int, mime string, l imageLimits) (shot,
 	data, sent, err := encodeWithin(part, mime, l.bytes)
 	return shot{area: area, width: width, height: height, mime: sent, data: data}, err
 }
-
-// describeTooManyBytes says why sent, the image of a call on path, is not sent:
-// it takes more than the budget bytes a result holds.
-func (s *Sandbox) describeTooManyBytes(path string, sent shot, budget int) string {
-	return s.withShell(fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over the %d a result holds. View a smaller region of it",
-		path, len(sent.data), describeSize(sent.width, sent.height), budget),
-		", or shrink it with bash into $"+contract.ScratchpadEnv+" and view that") + "."
-}
-
-// describeSize is "W×H".
-func describeSize(width, height int) string { return fmt.Sprintf("%d×%d", width, height) }

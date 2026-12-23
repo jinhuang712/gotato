@@ -1,10 +1,8 @@
 package sandbox
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"image"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -44,23 +42,10 @@ func DescribeFile(path string) string {
 	if format.name == "" {
 		return kind + ", " + describeBytes(info.Size())
 	}
-	if width, height := uprightSize(head, format); width > 0 && height > 0 {
-		return fmt.Sprintf("%s image, %s pixels", format.name, describeSize(width, height))
+	if size, _, err := measure(head, format); err == nil {
+		return fmt.Sprintf("%s image, %s pixels", format.name, describeSize(size.X, size.Y))
 	}
 	return format.name + " image, " + describeBytes(info.Size())
-}
-
-// uprightSize is the size of an image as a person sees it, read from the head
-// of its file, or 0 when the head does not tell it.
-func uprightSize(head []byte, format imageFormat) (width, height int) {
-	if format.mime == mimeWebP {
-		return webpSize(head)
-	}
-	config, _, err := image.DecodeConfig(bytes.NewReader(head))
-	if err != nil {
-		return 0, 0
-	}
-	return orientationOf(head, format.mime).upright(config.Width, config.Height)
 }
 
 // describeBytes is a file's size in the unit a person reads it in.

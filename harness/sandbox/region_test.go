@@ -239,8 +239,4 @@ func TestDescribePointPlacesAPointInTheFile(t *testing.T) {
 			t.Errorf("%v sent at %d×%d:\n%s\nwant\n%s", c.s.area, c.s.width, c.s.height, got, want)
 		}
 	}
-	// [LIMITATION] a WebP whose size view cannot read has no percent to place a point in.
-	if got := describePoint(shot{area: image.Rect(0, 0, 10, 10), width: 10, height: 10}, 0, 0); got != "" {
-		t.Errorf("an image of no known size is placed: %s", got)
-	}
 }

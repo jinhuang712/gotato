@@ -1,13 +1,11 @@
 package sandbox
 
 import (
-	"encoding/json"
 	"fmt"
 	"image"
 	"math"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -144,25 +142,4 @@ func regionsOf(parts []image.Rectangle, width, height int) []tenthsRect {
 		out = append(out, tenthsOf(part, width, height))
 	}
 	return out
-}
-
-// describeLostMost is the text of a result whose image lost fine detail that
-// the call did not send: the calls that read it, one per line, or that
-// reading all of the image takes more than maxTiles regions.
-func describeLostMost(path string, regions []tenthsRect) string {
-	const head = "\nShrinking lost fine detail."
-	if len(regions) == 0 {
-		return fmt.Sprintf("%s It takes more than %d regions to read all of the image: view the region you need.", head, maxTiles)
-	}
-	var b strings.Builder
-	if len(regions) == 1 {
-		b.WriteString(head + " To read it, make this call:")
-	} else {
-		fmt.Fprintf(&b, "%s To read it, make these %d calls:", head, len(regions))
-	}
-	name, _ := json.Marshal(path)
-	for _, r := range regions {
-		fmt.Fprintf(&b, "\n{\"path\": %s, \"region\": %s}", name, r.json())
-	}
-	return b.String()
 }

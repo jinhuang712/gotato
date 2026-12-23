@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -31,7 +32,7 @@ const pixelsPerToken = 750
 // it converts them.
 func (s *Sandbox) viewFormats() string {
 	const shown = "PNG, JPEG, GIF or WebP"
-	if s.system != "darwin" || !s.hasShell() {
+	if !s.converts() {
 		return shown
 	}
 	return shown + ", and HEIC, TIFF or BMP, which it converts itself"
@@ -87,17 +88,17 @@ func (v *viewing) call() string {
 	return fmt.Sprintf(`{"path": %s, "region": %s}`, name, regionJSON(*v.args.Region))
 }
 
-// describe is the text of a result, a piece for each image of shots: the
-// picture, then each image sent with the size and scale it was sent at, and
-// the regions to view when the shrinking lost detail all over it and its
-// parts were not sent.
-func (v *viewing) describe(shots []shot) []string {
-	head := v.describePicture()
+// describe is the text of answer, a piece for each of its images: the picture,
+// then each image sent with the size and scale it was sent at, and the regions
+// to view when the shrinking lost detail that was not sent.
+func (v *viewing) describe(answer reply) []string {
+	pic, shots := answer.pic, answer.shots
+	head := pic.describe(v.args.Path)
 	what, part := "the whole image", "fine detail of image 1: "
 	if v.args.Region != nil {
 		what = "the region"
 	}
-	if v.inParts {
+	if answer.inParts {
 		part = "part "
 		head += fmt.Sprintf("\nShrinking loses fine detail all over %s, so it is sent in %d parts.", what, len(shots))
 	}
@@ -106,17 +107,17 @@ func (v *viewing) describe(shots []shot) []string {
 		label := what
 		// A model that views several regions at once tells them apart, and places what it sees, by where each lies.
 		if v.args.Region != nil {
-			label += " " + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
+			label += " " + tenthsOf(s.area, pic.width, pic.height).describe()
 		}
 		if s.detail {
-			label = part + tenthsOf(s.area, v.pic.width, v.pic.height).describe()
+			label = part + tenthsOf(s.area, pic.width, pic.height).describe()
 		}
 		lines[i] = fmt.Sprintf("Image %d, %s, %s.", i+1, label, describeSent(s.area.Dx(), s.width, s.height)) +
-			describePoint(s, v.pic.width, v.pic.height)
+			describePoint(s, pic.width, pic.height)
 	}
 	lines[0] = head + "\n" + lines[0]
-	if v.lostMost {
-		lines[len(lines)-1] += describeLostMost(v.args.Path, v.regions)
+	if answer.unread != nil {
+		lines[len(lines)-1] += describeUnread(v.args.Path, answer.unread.regions)
 	}
 	return lines
 }
@@ -126,9 +127,6 @@ func (v *viewing) describe(shots []shot) []string {
 // a point in the pixels of the image it sees, and works the percent of a
 // region out wrong from a part's edges.
 func describePoint(s shot, width, height int) string {
-	if width <= 0 || height <= 0 || s.area.Empty() {
-		return ""
-	}
 	axis := func(name, letter string, start, span, sent, whole int) string {
 		from := ""
 		if start > 0 {
@@ -140,19 +138,82 @@ func describePoint(s shot, width, height int) string {
 		axis("left", "x", s.area.Min.X, s.area.Dx(), s.width, width), axis("top", "y", s.area.Min.Y, s.area.Dy(), s.height, height))
 }
 
-// describePicture is the first line of a result: the path as given, the
-// format, and the upright size.
-func (v *viewing) describePicture() string {
-	p := v.pic
-	line := v.args.Path + ": " + p.format.name
+// describe is the first line of a result about p, the file at path: the format
+// and the upright size.
+func (p picture) describe(path string) string {
+	line := path + ": " + p.format.name
 	if p.from != "" {
 		line += " converted from " + p.from
 	}
-	if p.width > 0 {
-		line += ", " + describeSize(p.width, p.height) + " pixels"
-	}
-	if p.turn != orientationUpright {
-		line += fmt.Sprintf(", turned upright by its EXIF orientation %d", p.turn)
+	line += ", " + describeSize(p.width, p.height) + " pixels"
+	if p.orientation != orientationUpright {
+		line += fmt.Sprintf(", turned upright by its EXIF orientation %d", p.orientation)
 	}
 	return line + "."
+}
+
+// describeNoImage says that the file at path is none view shows.
+func (s *Sandbox) describeNoImage(path string) string {
+	text := path + " is not an image view shows: it shows PNG, JPEG, GIF and WebP"
+	if !s.hasShell() {
+		return text + "."
+	}
+	return text + ", and converts HEIC, TIFF and BMP. Inspect it with bash, for example: file " + path
+}
+
+// describeTooManyPixels says why p, the image of a call on path, is not
+// decoded.
+func (s *Sandbox) describeTooManyPixels(path string, p picture) string {
+	return s.withShell(fmt.Sprintf("%s is %s pixels, more than the %d view decodes.", path, describeSize(p.width, p.height), maxDecodePixels),
+		" Shrink it with bash into $"+contract.ScratchpadEnv+" and view that.")
+}
+
+// describeInspected ends the answer of a call that inspects: that nothing was
+// sent, the tokens the images would cost, and call, the one call that sends
+// them all, so a model does not ask for each of them.
+func describeInspected(shots []shot, call string) string {
+	pixels := 0
+	for _, s := range shots {
+		pixels += s.width * s.height
+	}
+	return fmt.Sprintf("\nInspected: no image was sent. This one call sends all of the above, about %d tokens:\n%s",
+		pixels/pixelsPerToken, call)
+}
+
+// describeSent says the size a part areaWidth pixels wide was sent at, and
+// its scale: the pixels sent for each pixel of the image.
+func describeSent(areaWidth, width, height int) string {
+	return fmt.Sprintf("sent at %s (scale %.3g)", describeSize(width, height), float64(width)/float64(max(1, areaWidth)))
+}
+
+// describeTooManyBytes says why sent, the image of a call on path, is not sent:
+// it takes more than the budget bytes a result holds.
+func (s *Sandbox) describeTooManyBytes(path string, sent shot, budget int) string {
+	return s.withShell(fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over the %d a result holds. View a smaller region of it",
+		path, len(sent.data), describeSize(sent.width, sent.height), budget),
+		", or shrink it with bash into $"+contract.ScratchpadEnv+" and view that") + "."
+}
+
+// describeSize is "W×H".
+func describeSize(width, height int) string { return fmt.Sprintf("%d×%d", width, height) }
+
+// describeUnread is the text of a result whose image lost fine detail that
+// the call did not send: the calls that read it, one per line, or that
+// reading all of the image takes more than maxTiles regions.
+func describeUnread(path string, regions []tenthsRect) string {
+	const head = "\nShrinking lost fine detail."
+	if len(regions) == 0 {
+		return fmt.Sprintf("%s It takes more than %d regions to read all of the image: view the region you need.", head, maxTiles)
+	}
+	var b strings.Builder
+	if len(regions) == 1 {
+		b.WriteString(head + " To read it, make this call:")
+	} else {
+		fmt.Fprintf(&b, "%s To read it, make these %d calls:", head, len(regions))
+	}
+	name, _ := json.Marshal(path)
+	for _, r := range regions {
+		fmt.Fprintf(&b, "\n{\"path\": %s, \"region\": %s}", name, r.json())
+	}
+	return b.String()
 }

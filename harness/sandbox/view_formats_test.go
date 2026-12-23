@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -71,4 +72,46 @@ func TestViewWebPWithoutExif(t *testing.T) {
 		t.Fatalf("sent %s % x, want the WebP without its Exif", r.Content[1].MIMEType, sent)
 	}
 	wantContains(t, r, "pic.webp: WebP, 320×200 pixels.")
+}
+
+// webpFile is a WebP file whose first chunk is fourCC with data.
+func webpFile(fourCC string, data []byte) []byte {
+	body := append([]byte("WEBP"), webpChunk(fourCC, data)...)
+	return append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(body))), body...)
+}
+
+// Where view converts nothing, a WebP it cannot send as it is is refused in
+// words that do not say it is a format view shows.
+func TestViewSaysWhyAWebPIsNotSent(t *testing.T) {
+	large := webpFile("VP8X", []byte{0, 0, 0, 0, 0x9f, 0x0f, 0, 0x9f, 0x0f, 0}) // 4000-1 each way
+	for name, c := range map[string]struct {
+		system string
+		change func(s *Sandbox)
+		wants  string
+	}{
+		"no shell":  {"darwin", func(s *Sandbox) { s.backend = backend{} }, "is a WebP image, which view sends here only as it is"},
+		"off macOS": {"linux", func(*Sandbox) {}, "Convert it to JPEG or PNG first, for example with ImageMagick"},
+	} {
+		s, ws := newTestSandbox(t)
+		s.system = c.system
+		c.change(s)
+		writeImage(t, ws, "big.webp", large)
+		r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "big.webp"})
+		wantStatus(t, r, models.ToolResultStatusFailed)
+		wantContains(t, r, "is a WebP image, which view sends here only as it is", c.wants)
+		if strings.Contains(textOf(r), "are supported") {
+			t.Errorf("%s: %s", name, textOf(r))
+		}
+	}
+}
+
+// A WebP whose header states no size is refused where it cannot be converted,
+// and not sent as an image of 0×0.
+func TestViewSendsNoWebPWithoutASize(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	s.system = "linux"
+	writeImage(t, ws, "broken.webp", webpFile("VP8 ", []byte{0, 0}))
+	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "broken.webp"})
+	wantStatus(t, r, models.ToolResultStatusFailed)
+	wantContains(t, r, "states no size")
 }
