@@ -5,94 +5,80 @@ import (
 	"strings"
 )
 
-// SSE framing limits. They bound what one upstream line or event can allocate,
-// so a misbehaving provider cannot grow the stream buffer without limit.
+// The most that one line and one event of a stream may hold.
+//
+// [LIVENESS] a line or an event that never ends would grow the buffer without bound.
 const (
 	maxSSELineBytes  = 1 << 20
 	maxSSEEventBytes = 4 << 20
 )
 
-// readBoundedLine reads one '\n'-terminated line without letting a line that
-// never terminates grow the buffer without bound.
-func readBoundedLine(reader *bufio.Reader) (string, error) {
-	var buf []byte
+// readSSEEvent reads one event: its "event:" name and its data: lines joined
+// by a newline. A line or an event over its size limit is a protocol failure;
+// any other error is the reader's, and says that the body ended or was cut off,
+// before the blank line that completes the event. Lines of any other field, and
+// comments, are dropped, and an event with no data line is not one.
+func readSSEEvent(reader *bufio.Reader) (SSEEvent, error) {
+	var event sseLines
+	for {
+		line, err := readSSELine(reader)
+		if err != nil {
+			return SSEEvent{}, err
+		}
+		if line != "" {
+			if err := event.take(line); err != nil {
+				return SSEEvent{}, err
+			}
+			continue
+		}
+		if len(event.data) > 0 {
+			return SSEEvent{Name: event.name, Data: strings.Join(event.data, "\n")}, nil
+		}
+		event = sseLines{}
+	}
+}
+
+// readSSELine reads one line, without the newline and the carriage return that
+// end it.
+func readSSELine(reader *bufio.Reader) (string, error) {
+	var line []byte
 	for {
 		b, err := reader.ReadByte()
 		if err != nil {
-			return string(buf), err
+			return "", err
 		}
 		if b == '\n' {
-			return string(buf), nil
+			return strings.TrimSuffix(string(line), "\r"), nil
 		}
-		buf = append(buf, b)
-		if len(buf) > maxSSELineBytes {
+		line = append(line, b)
+		if len(line) > maxSSELineBytes {
 			return "", protocolFailure("SSE line exceeds %d bytes", maxSSELineBytes)
 		}
 	}
 }
 
-// readSSEEvent reads one event: its "event:" name and its data: lines joined
-// by a newline. A line or an event over its size limit is a protocol failure;
-// any other error is the reader's, and says that the body ended or was cut off.
-// Lines of any other field, and comments, are dropped, and an event with no
-// data line is not one.
-func readSSEEvent(reader *bufio.Reader) (SSEEvent, error) {
-	var (
-		lines  []string
-		fields sseFields
-	)
-	for {
-		line, err := nextSSELine(reader)
-		if line == "" && err == nil && len(lines) > 0 {
-			return SSEEvent{Name: fields.name, Data: strings.Join(lines, "\n")}, nil
-		}
-		payload, data, ferr := fields.take(line)
-		if ferr != nil {
-			return SSEEvent{}, ferr
-		}
-		if data {
-			lines = append(lines, payload)
-		}
-		if err != nil {
-			// The stream ended before the blank line that completes the event:
-			// the event is discarded, and the end is the caller's to treat as
-			// a cut stream (or a finished one).
-			return SSEEvent{}, err
-		}
-	}
-}
-
-// nextSSELine reads one line without its carriage return.
-func nextSSELine(reader *bufio.Reader) (string, error) {
-	raw, err := readBoundedLine(reader)
-	return strings.TrimSuffix(raw, "\r"), err
-}
-
-// sseFields holds the name of the event being read and the size of its data
-// so far.
-type sseFields struct {
+// sseLines is the event being read: its name, its data lines, and how many
+// bytes those hold.
+type sseLines struct {
 	name  string
-	total int
+	data  []string
+	bytes int
 }
 
-// take reads one line of the event that is not its end. It returns the
-// payload of a data line, within the event size limit, and keeps the name of
-// an "event:" line; a blank line, which ended no event, clears the name. Lines
-// of any other field are dropped.
-func (f *sseFields) take(line string) (payload string, data bool, err error) {
-	if after, ok := strings.CutPrefix(line, "data:"); ok {
-		payload = strings.TrimSpace(after)
-		f.total += len(payload)
-		if f.total > maxSSEEventBytes {
-			return "", false, protocolFailure("SSE event exceeds %d bytes", maxSSEEventBytes)
-		}
-		return payload, true, nil
+// take adds one line of the event, dropping one of a field that is neither data
+// nor the name.
+func (e *sseLines) take(line string) error {
+	if name, ok := strings.CutPrefix(line, "event:"); ok {
+		e.name = strings.TrimSpace(name)
 	}
-	if after, ok := strings.CutPrefix(line, "event:"); ok {
-		f.name = strings.TrimSpace(after)
+	data, ok := strings.CutPrefix(line, "data:")
+	if !ok {
+		return nil
 	}
-	if line == "" {
-		f.name = ""
+	data = strings.TrimSpace(data)
+	if e.bytes += len(data); e.bytes > maxSSEEventBytes {
+		return protocolFailure("SSE event exceeds %d bytes", maxSSEEventBytes)
 	}
-	return "", false, nil
+	e.data = append(e.data, data)
+	return nil
 }
