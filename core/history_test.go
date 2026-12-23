@@ -90,7 +90,7 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 
 func TestRunPartCountsAbortWritesToTheirEnd(t *testing.T) {
 	t.Parallel()
-	var r sessionRun
+	var r run
 	r.aborts.Add(1)
 	waited := make(chan struct{})
 	go func() { r.aborts.Wait(); close(waited) }()

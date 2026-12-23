@@ -118,14 +118,14 @@ func TestTheEndOfAPausedRunWinsOverItsResume(t *testing.T) {
 			t.Parallel()
 			s := newSearchSession(t, hookModelOf())
 			if tc.close {
-				if err := s.awaitResume(tc.ctx); err != nil {
+				if err := (&run{s: s, ctx: tc.ctx}).awaitResume(); err != nil {
 					t.Fatalf("a resumed Run = %v, want it to go on", err)
 				}
 				if err := s.Close(context.Background()); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if err := s.awaitResume(tc.ctx); err == nil || err.Code != tc.want {
+			if err := (&run{s: s, ctx: tc.ctx}).awaitResume(); err == nil || err.Code != tc.want {
 				t.Fatalf("awaitResume = %v, want %s", err, tc.want)
 			}
 		})
@@ -169,12 +169,13 @@ func TestTheDeadlineOfAPausedRunWinsOverTheClose(t *testing.T) {
 	if err := s.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	s.run.pause.hold("user")
 	for ctx, want := range map[context.Context]models.ErrorCode{expired: models.CodeDeadlineExceeded, context.Background(): models.CodeCanceled} {
-		if err := s.awaitResume(ctx); err == nil || err.Code != want {
+		paused := &run{s: s, ctx: ctx}
+		paused.pause.hold("user")
+		if err := paused.awaitResume(); err == nil || err.Code != want {
 			t.Errorf("awaitResume = %v, want %s", err, want)
 		}
-		if s.run.pause.waiting {
+		if paused.pause.waiting {
 			t.Error("a Run that is to end still says it waits")
 		}
 	}

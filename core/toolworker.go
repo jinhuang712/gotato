@@ -10,16 +10,17 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// runTool is one worker: it executes one planned Tool call and reports its
+// runTool is one worker: it executes the planned Tool call at index and reports its
 // progress and then exactly one result on signals. Once the call's ctx ends,
 // by the Run's end or its ToolCallDeadline, it waits only the grace of
 // Limits.endedCallGrace for what the Tool returns.
-func (a *Session) runTool(ctx context.Context, plan toolPlan, signals chan<- toolSignal) {
-	toolCtx, toolCancel := boundedContext(ctx, a.def.limits.ToolCallDeadline)
+func (r *run) runTool(index int, plan toolPlan, signals chan<- toolSignal) {
+	limits := r.s.def.limits
+	toolCtx, toolCancel := boundedContext(r.ctx, limits.ToolCallDeadline)
 	defer toolCancel()
 	progress := newToolProgress(func(text string) {
 		select {
-		case signals <- toolSignal{index: plan.index, update: true, text: text}:
+		case signals <- toolSignal{index: index, update: true, text: text}:
 		case <-toolCtx.Done():
 		}
 	})
@@ -29,8 +30,8 @@ func (a *Session) runTool(ctx context.Context, plan toolPlan, signals chan<- too
 		result, err := executeToolSafely(toolCtx, plan.tool, plan.use, progress)
 		done <- toolExecution{result: result, err: err, late: toolCtx.Err() != nil}
 	}()
-	executed := awaitTool(toolCtx, done, a.def.limits.endedCallGrace())
-	signals <- toolSignal{index: plan.index, result: a.toolCallResult(ctx, plan, executed)}
+	executed := awaitTool(toolCtx, done, limits.endedCallGrace())
+	signals <- toolSignal{index: index, result: r.toolCallResult(plan, executed)}
 }
 
 // toolExecution is what a Tool's Execute returned. late is true when the
@@ -62,10 +63,10 @@ func awaitTool(toolCtx context.Context, done <-chan toolExecution, grace time.Du
 
 // toolCallResult is the result of the call of plan, which executed: a call
 // whose ctx ended first, a failed call, or the Tool's own result.
-func (a *Session) toolCallResult(ctx context.Context, plan toolPlan, executed toolExecution) models.ToolResult {
+func (r *run) toolCallResult(plan toolPlan, executed toolExecution) models.ToolResult {
 	switch {
 	case executed.late:
-		return a.lateResult(ctx, plan, executed.result)
+		return r.lateResult(plan, executed.result)
 	case executed.err != nil:
 		return models.ToolResult{CallID: plan.call.ID, Status: models.ToolResultStatusFailed, SafeError: toolErrorText(executed.err), Code: toolErrorCode(executed.err), Executed: true}
 	}
@@ -79,23 +80,22 @@ func (a *Session) toolCallResult(ctx context.Context, plan toolPlan, executed to
 // lateResult is the result of a call whose ctx ended before its Tool
 // returned: canceled with the Run, or past its ToolCallDeadline. Of what the
 // Tool returned it keeps the Content and the Metadata.
-func (a *Session) lateResult(ctx context.Context, plan toolPlan, returned models.ToolResult) models.ToolResult {
+func (r *run) lateResult(plan toolPlan, returned models.ToolResult) models.ToolResult {
 	result := models.ToolResult{CallID: plan.call.ID, Content: returned.Content, Metadata: returned.Metadata, Executed: true}
-	if ctx.Err() != nil {
-		return a.canceledOutcome(ctx, result)
+	if r.ctx.Err() != nil {
+		return r.canceledOutcome(result)
 	}
 	result.Status, result.Code = models.ToolResultStatusFailed, models.CodeDeadlineExceeded
-	return withNotice(result, fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", models.CodeDeadlineExceeded, a.def.limits.ToolCallDeadline))
+	return withSafeError(result, fmt.Sprintf("%s: the tool did not finish within ToolCallDeadline (%s); its outcome is unknown", models.CodeDeadlineExceeded, r.s.def.limits.ToolCallDeadline))
 }
 
-// withNotice sets the SafeError of result to notice, and puts notice on a
-// line before the Content when there is any: a provider is sent the SafeError
+// withSafeError sets the SafeError of result to why, and puts why on a line before the Content when there is any: a provider is sent the SafeError
 // only of a result with no text. It goes first because a spilled result keeps
 // its start.
-func withNotice(result models.ToolResult, notice string) models.ToolResult {
-	result.SafeError = notice
+func withSafeError(result models.ToolResult, why string) models.ToolResult {
+	result.SafeError = why
 	if len(result.Content) > 0 {
-		line := models.ContentPart{Kind: models.ContentKindText, Text: notice + "\n"}
+		line := models.ContentPart{Kind: models.ContentKindText, Text: why + "\n"}
 		result.Content = append([]models.ContentPart{line}, result.Content...)
 	}
 	return result

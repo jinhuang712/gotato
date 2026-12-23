@@ -9,23 +9,24 @@ import (
 // prepareToolSets flushes RunStarted before resolving deferred ToolSets and
 // refreshes the Session's ToolSets for this Run.
 // [LIVENESS] a slow ToolSet cannot delay delivery of RunStarted.
-func (a *Session) prepareToolSets(ctx context.Context, header Header) *models.RuntimeError {
-	if len(a.tools.registry.sets) > 0 && !a.tools.registry.fresh {
-		if err := a.flush(ctx); err != nil {
+func (r *run) prepareToolSets() *models.RuntimeError {
+	if registry := r.s.tools.registry; len(registry.sets) > 0 && !registry.fresh {
+		if err := r.flush(); err != nil {
 			return err
 		}
 	}
-	return a.refreshToolSets(ctx, header)
+	return r.refreshToolSets()
 }
 
 // refreshToolSets resolves the ToolSets at the start of a Run. The first Run
 // reuses NewSession's resolution when available. A ToolSet that fails is
 // skipped with an ExtensionFailed Event.
-func (a *Session) refreshToolSets(ctx context.Context, header Header) *models.RuntimeError {
+func (r *run) refreshToolSets() *models.RuntimeError {
+	a := r.s
 	if len(a.tools.registry.sets) == 0 {
 		return nil
 	}
-	results, err := a.tools.registry.resolveAll(ctx)
+	results, err := a.tools.registry.resolveAll(r.ctx)
 	if err != nil {
 		return asRuntimeError(err)
 	}
@@ -37,7 +38,7 @@ func (a *Session) refreshToolSets(ctx context.Context, header Header) *models.Ru
 	unavailable := a.tools.registry.apply(results, kept)
 	a.tools.mu.Unlock()
 	for _, name := range unavailable {
-		a.stage(ExtensionFailed{Header: header, Stage: "toolset:" + name, Code: models.CodeToolResolutionFailure})
+		a.stage(ExtensionFailed{Header: r.header(), Stage: "toolset:" + name, Code: models.CodeToolResolutionFailure})
 	}
 	return nil
 }
@@ -65,20 +66,20 @@ func (a *Session) refreshTools(ctx context.Context) (sourceErr, filterErr error)
 	return nil, nil
 }
 
-// refreshToolsInRun is refreshTools for a Run: a ToolSource that fails leaves
+// refreshTools is Session.refreshTools for a Run: a ToolSource that fails leaves
 // the last set in place and stores an ExtensionFailed Event, as a failing
 // ToolSet does. Only a ctx that ended, or a filter that failed, fails the Run.
-func (a *Session) refreshToolsInRun(ctx context.Context) *models.RuntimeError {
-	sourceErr, filterErr := a.refreshTools(ctx)
+func (r *run) refreshTools() *models.RuntimeError {
+	sourceErr, filterErr := r.s.refreshTools(r.ctx)
 	if filterErr != nil {
 		return asRuntimeError(filterErr)
 	}
 	if sourceErr == nil {
 		return nil
 	}
-	if failure := contextFailure(ctx, "ToolSource"); failure != nil {
+	if failure := contextFailure(r.ctx, "ToolSource"); failure != nil {
 		return failure
 	}
-	a.stage(ExtensionFailed{Header: a.runHeader(), Stage: "toolsource", Code: asRuntimeError(sourceErr).Code})
+	r.s.stage(ExtensionFailed{Header: r.header(), Stage: "toolsource", Code: asRuntimeError(sourceErr).Code})
 	return nil
 }

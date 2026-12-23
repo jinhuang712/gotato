@@ -8,59 +8,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// Abort cancels the current Run, and writes an AbortRequested Event before the
-// Run's RunEnded. It does not close the Session, and it is a no-op when no Run
-// is active.
-func (a *Session) Abort() { a.abort() }
-
-// abortAsked reports whether a stop of the current Run was asked for.
-func (a *Session) abortAsked() bool {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	return a.run.abortAsked
-}
-
-// abort cancels the Run in flight, if any, and reports whether there was one.
-func (a *Session) abort() bool {
-	a.run.mu.Lock()
-	stop := a.run.stop
-	if stop == nil || a.run.ending {
-		// No Run, or one that is writing its end: an abort_requested after
-		// run_ended would say the Abort came after the Run.
-		a.run.mu.Unlock()
-		return false
-	}
-	if a.run.abortAsked {
-		// [CONTRACT] one stop of a Run is one fact: the Run is stopping already, and a Record holds one abort_requested for it.
-		a.run.mu.Unlock()
-		return true
-	}
-	a.run.abortAsked = true
-	if !a.run.open {
-		// The Run's run_started is not written yet, and an abort_requested
-		// before it would name a Run that has not begun: the Run only stops,
-		// and the write of run_started adds the Event (see openSpan).
-		a.run.abortBeforeStart = true
-		a.run.mu.Unlock()
-		stop()
-		return true
-	}
-	// The Run stops at once; the Event is written beside it, and the Run's
-	// last write waits for it. It is counted while the Run cannot yet be
-	// ending.
-	a.run.aborts.Add(1)
-	a.run.mu.Unlock()
-	go func() {
-		defer a.run.aborts.Done()
-		ctx, cancel := finalContext(context.Background())
-		defer cancel()
-		// [LIMITATION] the abort_requested is best effort: the Run stops either way, and no caller waits for the write.
-		_ = a.writeNow(ctx, AbortRequested{Header: a.nowHeader()})
-	}()
-	stop()
-	return true
-}
-
 // admissionError is the error for an operation on a Session that is closing
 // or closed, and nil otherwise.
 func (a *Session) admissionError(operation string) error {
@@ -187,7 +134,7 @@ func (a *Session) finishClose() {
 func (a *Session) dropLeftoverControl() {
 	for _, queued := range a.queue.seal() {
 		// [LIMITATION] the message_dropped is best effort: the Session is closing, and one the Journal refuses leaves its message_queued open in the Record.
-		_ = a.writeNow(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: queued.message.ID, Source: queued.source, Why: "session_closed"})
+		_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: queued.message.ID, Source: queued.source, Why: "session_closed"})
 	}
 }
 

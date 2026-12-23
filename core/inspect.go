@@ -56,24 +56,14 @@ func (a *Session) InspectContext(ctx context.Context) (ContextInspection, error)
 	if sourceErr != nil {
 		return ContextInspection{}, asRuntimeError(sourceErr)
 	}
-	messages, failure := a.history.messages()
+	next, failure := a.assembleTurn(ctx, "", 1)
 	if failure != nil {
 		return ContextInspection{}, failure
 	}
-	snapshot := ContextSnapshot{
-		SessionID:          a.def.id,
-		Turn:               1,
-		SystemInstructions: a.def.instruction,
-		Messages:           cloneMessages(messages),
-	}
-	built, request, prefix, err := a.assembleTurn(ctx, snapshot)
-	if err != nil {
-		return ContextInspection{}, err
-	}
 	return ContextInspection{
-		SourceMessages: len(snapshot.Messages),
-		Context:        built,
-		Request:        request,
-		PrefixHash:     prefix,
+		SourceMessages: len(next.snapshot.Messages),
+		Context:        next.built,
+		Request:        next.request,
+		PrefixHash:     next.prefix,
 	}, nil
 }

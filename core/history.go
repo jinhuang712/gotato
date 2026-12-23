@@ -2,7 +2,6 @@ package core
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 
 	"github.com/jinhuang712/gotato/models"
@@ -14,9 +13,8 @@ const limitMessageBytes = "MaxMessageBytes"
 
 // isMessageTooLarge reports whether err is the refusal of a Message over
 // Limits.MaxMessageBytes.
-func isMessageTooLarge(err error) bool {
-	var re *models.RuntimeError
-	return errors.As(err, &re) && re != nil && re.Code == models.CodeLimitExceeded && re.Details["limit"] == limitMessageBytes
+func isMessageTooLarge(err *models.RuntimeError) bool {
+	return err != nil && err.Code == models.CodeLimitExceeded && err.Details["limit"] == limitMessageBytes
 }
 
 // oversizedResult is the failed Result that stands in for a Tool Result too
@@ -24,13 +22,9 @@ func isMessageTooLarge(err error) bool {
 // reads why its output is not there.
 func oversizedResult(result models.ToolResult, size int, limit uint64) models.ToolResult {
 	text := fmt.Sprintf("tool result too large: %d bytes, limit %d bytes; the Tool ran, its output was not kept", size, limit)
-	return models.ToolResult{
-		CallID:    result.CallID,
-		Status:    models.ToolResultStatusFailed,
-		Content:   []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-		SafeError: text,
-		Executed:  result.Executed,
-	}
+	replacement := textResult(result.CallID, models.ToolResultStatusFailed, text)
+	replacement.Executed = result.Executed
+	return replacement
 }
 
 // sessionHistory is the Session's committed history: its Transcript, such as a
@@ -45,7 +39,7 @@ type sessionHistory struct {
 }
 
 // commit commits one Message under the Message and transcript limits.
-func (h *sessionHistory) commit(limits Limits, message models.Message) error {
+func (h *sessionHistory) commit(limits Limits, message models.Message) *models.RuntimeError {
 	encoded, err := h.encode(message)
 	if err != nil {
 		return err
@@ -58,7 +52,7 @@ func (h *sessionHistory) commit(limits Limits, message models.Message) error {
 
 // commitUnbounded commits one Message past the Message and transcript limits:
 // only the closing results of a failed Run skip them (see closeOpenCalls).
-func (h *sessionHistory) commitUnbounded(message models.Message) error {
+func (h *sessionHistory) commitUnbounded(message models.Message) *models.RuntimeError {
 	encoded, err := h.encode(message)
 	if err != nil {
 		return err
@@ -79,7 +73,7 @@ type encodedMessage struct {
 }
 
 // encode gives message an ID if it has none, and encodes a copy of it.
-func (h *sessionHistory) encode(message models.Message) (encodedMessage, error) {
+func (h *sessionHistory) encode(message models.Message) (encodedMessage, *models.RuntimeError) {
 	if message.ID == "" {
 		message.ID = models.MessageID(nextID("message"))
 	}
@@ -103,7 +97,7 @@ func (h *sessionHistory) encode(message models.Message) (encodedMessage, error) 
 
 // withinLimits fails when the Message, or the transcript with it, would pass
 // limits.
-func (e encodedMessage) withinLimits(limits Limits) error {
+func (e encodedMessage) withinLimits(limits Limits) *models.RuntimeError {
 	if limitExceededUint32(limits.MaxMessages, uint32(e.length+1)) {
 		return runtimeError(models.CodeLimitExceeded, "commitMessage", "maximum Messages exceeded", nil)
 	}
@@ -119,7 +113,7 @@ func (e encodedMessage) withinLimits(limits Limits) error {
 }
 
 // appendEncoded appends the encoded Message to the transcript.
-func (h *sessionHistory) appendEncoded(encoded encodedMessage) error {
+func (h *sessionHistory) appendEncoded(encoded encodedMessage) *models.RuntimeError {
 	if err := h.appendGuarded(encoded.message); err != nil {
 		return runtimeError(models.CodeInternalInvariant, "commitMessage", PublicText(err, "cannot append to transcript"), err)
 	}
@@ -132,7 +126,7 @@ func (h *sessionHistory) appendEncoded(encoded encodedMessage) error {
 // replaced by a failed Result that tells the Model why its output is missing,
 // and that is committed in its place. It returns the Message and the Result as
 // committed.
-func (h *sessionHistory) commitToolResult(limits Limits, message models.Message, result models.ToolResult) (models.Message, models.ToolResult, error) {
+func (h *sessionHistory) commitToolResult(limits Limits, message models.Message, result models.ToolResult) (models.Message, models.ToolResult, *models.RuntimeError) {
 	err := h.commit(limits, message)
 	if isMessageTooLarge(err) {
 		size, _ := json.Marshal(message)
@@ -145,14 +139,14 @@ func (h *sessionHistory) commitToolResult(limits Limits, message models.Message,
 }
 
 // commitMessage commits one Message under the Message and transcript limits.
-func (a *Session) commitMessage(message models.Message) error {
+func (a *Session) commitMessage(message models.Message) *models.RuntimeError {
 	return a.history.commit(a.def.limits, message)
 }
 
 // measure recomputes the encoded transcript size once per Run so an externally
 // mutated Transcript (a compacted or reloaded Session) is bounded correctly
 // without re-encoding on every commit.
-func (h *sessionHistory) measure() error {
+func (h *sessionHistory) measure() *models.RuntimeError {
 	messages, failure := h.messages()
 	if failure != nil {
 		return failure

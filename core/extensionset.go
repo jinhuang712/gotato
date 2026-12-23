@@ -62,11 +62,6 @@ type extensionSet struct {
 	report func(stage string, err *models.RuntimeError)
 }
 
-func (s extensionSet) empty() bool {
-	return len(s.transformers) == 0 && len(s.converters) == 0 && len(s.pre) == 0 &&
-		len(s.post) == 0 && len(s.stoppers) == 0 && len(s.preparers) == 0
-}
-
 // prepareTurn runs every TurnPreparer in installation order before a model
 // call, and reports whether any of them rewrote the Transcript. A failure that
 // is already a RuntimeError keeps its code, so a preparer can end the Run with

@@ -60,36 +60,35 @@ func TestJournalStampsMetadataWithOpenTurn(t *testing.T) {
 	ctx := t.Context()
 	journal := &journalTranscript{}
 	session := &Session{events: sessionEvents{journal: journal}}
-	run := runState{a: session, runID: "run"}
-	session.run.id = run.runID
+	run := &run{s: session, id: "run"}
+	session.run.current = run
+	at := func(turn models.TurnNumber) Header { return NewHeader("", run.id, turn) }
 	metadata := func(key string) Event {
 		return MetadataChanged{Header: session.nowHeader(), Key: key}
 	}
 	write := func(events ...Event) {
 		t.Helper()
-		if err := session.write(ctx, events); err != nil {
+		if err := session.write(ctx, events...); err != nil {
 			t.Fatal(err)
 		}
 	}
 	writeAsync := func(key string) {
 		t.Helper()
 		done := make(chan *models.RuntimeError, 1)
-		go func() { done <- session.writeNow(ctx, metadata(key)) }()
+		go func() { done <- session.write(ctx, metadata(key)) }()
 		if err := <-done; err != nil {
 			t.Fatal(err)
 		}
 	}
 
-	run.setTurn(1)
-	write(RunStarted{Header: run.header(0)}, TurnStarted{Header: run.header(1)})
+	write(RunStarted{Header: at(0)}, TurnStarted{Header: at(1)})
 
-	run.setTurn(2)
 	session.stage(
 		metadata("before-end"),
-		TurnEnded{Header: run.header(1)},
+		TurnEnded{Header: at(1)},
 		metadata("after-end"),
 		metadata("before-start"),
-		TurnStarted{Header: run.header(2)},
+		TurnStarted{Header: at(2)},
 		metadata("after-start"),
 	)
 	writeAsync("while-staged")
@@ -127,9 +126,9 @@ func TestJournalStampsMetadataWithOpenTurn(t *testing.T) {
 	}
 	for i, expected := range want {
 		event := got[i]
-		if event.Key != expected.key || event.Number != expected.number || event.Turn != expected.turn || event.RunID != run.runID {
+		if event.Key != expected.key || event.Number != expected.number || event.Turn != expected.turn || event.RunID != run.id {
 			t.Errorf("metadata event %d = key %q, number %d, turn %d, run %q, want key %q, number %d, turn %d, run %q",
-				i, event.Key, event.Number, event.Turn, event.RunID, expected.key, expected.number, expected.turn, run.runID)
+				i, event.Key, event.Number, event.Turn, event.RunID, expected.key, expected.number, expected.turn, run.id)
 		}
 	}
 }
@@ -138,23 +137,22 @@ func TestJournalKeepsOpenTurnWhenWriteFails(t *testing.T) {
 	t.Parallel()
 	journal := &journalTranscript{failAt: EventKindTurnEnded, failErr: errors.New("disk full")}
 	session := &Session{events: sessionEvents{journal: journal}}
-	run := runState{a: session, runID: "run"}
-	session.run.id = run.runID
-	run.setTurn(1)
-	if err := session.write(t.Context(), []Event{RunStarted{Header: run.header(0)}, TurnStarted{Header: run.header(1)}}); err != nil {
+	run := &run{s: session, id: "run"}
+	session.run.current = run
+	at := func(turn models.TurnNumber) Header { return NewHeader("", run.id, turn) }
+	if err := session.write(t.Context(), RunStarted{Header: at(0)}, TurnStarted{Header: at(1)}); err != nil {
 		t.Fatal(err)
 	}
 
-	run.setTurn(2)
-	if err := session.write(t.Context(), []Event{TurnEnded{Header: run.header(1)}, TurnStarted{Header: run.header(2)}}); err == nil {
+	if err := session.write(t.Context(), TurnEnded{Header: at(1)}, TurnStarted{Header: at(2)}); err == nil {
 		t.Fatal("turn transition write succeeded")
 	}
 	written, err := session.writeEvents(t.Context(), []Event{MetadataChanged{Header: session.nowHeader(), Key: "title"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if head := written[0].Head(); head.Turn != 1 || head.Number != 3 || head.RunID != run.runID {
-		t.Fatalf("metadata header = %+v, want turn 1, number 3, run %q", head, run.runID)
+	if head := written[0].Head(); head.Turn != 1 || head.Number != 3 || head.RunID != run.id {
+		t.Fatalf("metadata header = %+v, want turn 1, number 3, run %q", head, run.id)
 	}
 }
 

@@ -39,21 +39,27 @@ func (a *Session) Steer(ctx context.Context, message models.Message) error {
 // flight, or when the Run ends before the Interrupt reaches its queue.
 // ctx and a nil result mean what they mean for Steer.
 func (a *Session) Interrupt(ctx context.Context, message models.Message) error {
-	if !a.run.inRun.Load() {
+	if !a.inRun() {
 		return runtimeError(models.CodeInvalidState, "Interrupt", "no Run is in flight", nil)
 	}
 	if err := a.enqueueControl(ctx, message, "Interrupt", MessageSourceInterrupt); err != nil {
 		return err
 	}
 	a.run.mu.Lock()
-	cancel := a.run.callCancel
-	a.run.mu.Unlock()
+	defer a.run.mu.Unlock()
 	// The Message may have been consumed already, at a boundary that fell
 	// between the queueing and this check.
-	if cancel != nil && a.queue.interrupting() {
-		cancel()
+	if r := a.run.current; r != nil && r.callCancel != nil && a.queue.interrupting() {
+		r.callCancel()
 	}
 	return nil
+}
+
+// inRun reports whether a Run is in flight.
+func (a *Session) inRun() bool {
+	a.run.mu.Lock()
+	defer a.run.mu.Unlock()
+	return a.run.current != nil
 }
 
 // FollowUp supplies the continuation to use where the Run would otherwise
@@ -97,7 +103,7 @@ func (a *Session) enqueueControl(ctx context.Context, message models.Message, op
 	}
 	reject := func(why string, err error) error {
 		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
-		_ = a.writeNow(ctx, MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: source, Why: why})
+		_ = a.write(ctx, MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: source, Why: why})
 		return err
 	}
 	if err := controlSizeError(a.def.limits, message, operation); err != nil {
@@ -110,7 +116,7 @@ func (a *Session) enqueueControl(ctx context.Context, message models.Message, op
 	}
 	// The message is written as queued before it can be committed, so the
 	// Record never shows a commit with no queueing.
-	if err := a.writeNow(ctx, MessageQueued{Header: a.nowHeader(), MessageID: message.ID, Source: source}); err != nil {
+	if err := a.write(ctx, MessageQueued{Header: a.nowHeader(), MessageID: message.ID, Source: source}); err != nil {
 		a.queue.release(kindOf(source))
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return runtimeError(codeForContext(ctxErr), operation, operation+" context ended while queueing", ctxErr)
@@ -146,7 +152,7 @@ const (
 // dropped by that pass. A Run that leaves its queue for the host
 // (withQueueHandoff) keeps what arrives as it ends. The caller holds run.mu.
 func (a *Session) controlGate() controlOutcome {
-	if a.run.inRun.Load() && a.run.ending && !a.run.keeps {
+	if r := a.run.current; r != nil && r.ending && !r.keeps {
 		return controlRunEnded
 	}
 	return sentControl
@@ -156,10 +162,10 @@ func (a *Session) controlGate() controlOutcome {
 // one that finds the Run over is refused, since it would otherwise cancel the
 // first model call of the next Run. The caller holds run.mu.
 func (a *Session) interruptGate() controlOutcome {
-	if !a.run.inRun.Load() || (a.run.ending && !a.run.keeps) {
+	if a.run.current == nil {
 		return controlRunEnded
 	}
-	return sentControl
+	return a.controlGate()
 }
 
 // gateFor is the gate of queued: interruptGate for an Interrupt, controlGate
@@ -191,7 +197,7 @@ func (a *Session) fillControl(queued control) controlOutcome {
 // no queue took: it writes the message_dropped, and returns err.
 func (a *Session) dropAfterQueued(id models.MessageID, source MessageSource, why string, err error) error {
 	// [LIMITATION] the message_dropped is best effort: the caller already gets err.
-	_ = a.writeNow(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: id, Source: source, Why: why})
+	_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: id, Source: source, Why: why})
 	return err
 }
 
@@ -282,6 +288,84 @@ func (a *Session) requeue(messages []Queued) (rest []Queued) {
 func (a *Session) dropQueued(messages []Queued, why string) {
 	for _, m := range messages {
 		// [LIMITATION] the message_dropped is best effort: nobody waits for it, and one the Journal refuses leaves its message_queued open in the Record.
-		_ = a.writeNow(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: m.Message.ID, Source: m.Source, Why: why})
+		_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: m.Message.ID, Source: m.Source, Why: why})
+	}
+}
+
+// consumeControl commits items, the control Messages that apply at this
+// boundary. It runs inside the Session execution unit, so committing them
+// keeps the Session goroutine as the only mutation authority for the
+// transcript.
+//
+// Notices wait in the same queue and go in with them, in the order they
+// arrived. A notice never keeps a Run going: at settlement they are committed
+// only when a Steer or FollowUp is, and otherwise wait for the next Run.
+func (r *run) consumeControl(items *lease) (bool, *models.RuntimeError) {
+	// [DATA-LOSS] a message taken and not committed goes back to the queue, whatever stops the commits.
+	defer items.putBack()
+	injected := false
+	for _, item := range items.items {
+		if item.source == MessageSourceNotice {
+			if err := r.commitNotice(item, items); err != nil {
+				return injected, err
+			}
+			continue
+		}
+		if err := r.commitContinuation(item, items); err != nil {
+			return injected, err
+		}
+		injected = true
+	}
+	return injected, nil
+}
+
+// commitContinuation commits the Message of item, a control Message the Loop
+// continues with, and stores its MessageCommitted with the source that
+// produced it. taken is the lease the Message was taken under.
+func (r *run) commitContinuation(item control, taken *lease) *models.RuntimeError {
+	message, err := r.commitTaken(item, taken)
+	if err != nil {
+		return err
+	}
+	r.s.stage(MessageCommitted{Header: r.header(), Message: message, Source: item.source})
+	return r.flush()
+}
+
+// commitTaken commits the Message of item to the Transcript, settles its lease
+// and returns the Message as it was committed. The caller stages the Event that
+// carries it.
+func (r *run) commitTaken(item control, taken *lease) (models.Message, *models.RuntimeError) {
+	message := item.message
+	if message.ID == "" {
+		message.ID = models.MessageID(nextID("message"))
+	}
+	message.RunID = r.id
+	if err := r.s.commitMessage(message); err != nil {
+		r.dropUncommitted(message.ID, item.source, taken)
+		return models.Message{}, err
+	}
+	taken.done()
+	return message.Clone(), nil
+}
+
+// dropUncommitted stores the MessageDropped of a taken message that cannot be
+// committed, and settles it: it would fail again in the next Run, so it does
+// not go back to the queue. taken is nil for a message that never waited.
+// [FAILURE-CLASS] a message whose commit failed is dropped, not put back, or every Run that takes it fails on it.
+func (r *run) dropUncommitted(id models.MessageID, source MessageSource, taken *lease) {
+	if taken == nil {
+		return
+	}
+	r.s.stage(MessageDropped{Header: r.header(), MessageID: id, Source: source, Why: "commit_failed"})
+	taken.done()
+}
+
+// discardControl drops control Messages left over when a Run reaches its
+// terminal Event, and stores a MessageDropped for each. Nothing may continue
+// after RunEnded, so a leftover control Message must not silently reappear
+// inside the next Run.
+func (r *run) discardControl() {
+	for _, queued := range r.s.queue.drain(false) {
+		r.s.stage(MessageDropped{Header: r.header(), MessageID: queued.message.ID, Source: queued.source, Why: "run_ended"})
 	}
 }

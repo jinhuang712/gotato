@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -151,31 +150,29 @@ func (a *Session) keepsSpilled() (keeps bool, failure *models.RuntimeError) {
 	return caps.Spill && failure == nil, failure
 }
 
-// spill spills a result whose text is longer than one page (the ReadBack's
-// PageBytes), before it is committed, so the Message it becomes is small. The full text is written as a
-// ToolResultSpilled Entry first, so the Message can record its position. It
-// returns the result as the Transcript holds it: a preview in place of the
-// text, the Parts that are not text kept as they were, and Spilled set.
-func (a *Session) spill(ctx context.Context, runID models.RunID, turn models.TurnNumber, toolID string, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
-	if a.def.spillPage < 1 {
-		// No ReadBack: nothing would read the body back.
+// spill moves a result whose text is longer than one page (the ReadBack's
+// PageBytes) out to the Record before it is committed, so the Message it becomes
+// is small. The full text is written as a ToolResultSpilled Entry first, so the
+// Message can record its position. It returns the result as the Transcript holds
+// it: a preview in place of the text, the Parts that are not text kept as they
+// were, and Spilled set.
+func (r *run) spill(toolID string, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
+	a := r.s
+	// With no ReadBack nothing would read the body back.
+	if a.def.spillPage < 1 || textBytes(result.Content) <= a.def.spillPage {
 		return result, nil
 	}
-	keeps, failure := a.keepsSpilled()
-	if failure != nil {
+	if keeps, failure := a.keepsSpilled(); failure != nil || !keeps {
 		return result, failure
 	}
-	if !keeps {
-		return result, nil
-	}
-	if textBytes(result.Content) <= a.def.spillPage {
-		return result, nil
-	}
+	// The Tool already ran: a canceled Run still stores its body.
+	ctx, cancel := finalContext(r.ctx)
+	defer cancel()
 	body := spillBody(result.Content)
 	if err := a.flush(ctx); err != nil {
 		return result, err
 	}
-	written, err := a.writeEvents(ctx, []Event{ToolResultSpilled{Header: NewHeader(a.def.id, runID, turn), CallID: result.CallID, ToolID: toolID, Bytes: len(body), Body: body}})
+	written, err := a.writeEvents(ctx, []Event{ToolResultSpilled{Header: r.header(), CallID: result.CallID, ToolID: toolID, Bytes: len(body), Body: body}})
 	if err != nil {
 		return result, err
 	}

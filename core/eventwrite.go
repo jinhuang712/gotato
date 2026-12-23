@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -46,14 +47,6 @@ func (a *Session) nowHeader() Header {
 	return NewHeader(a.def.id, "", 0)
 }
 
-// runHeader returns the Header of an Event that the Session goroutine stages
-// in the Run in flight.
-func (a *Session) runHeader() Header {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	return NewHeader(a.def.id, a.run.id, a.run.turn)
-}
-
 // stage queues stored Events of the step in progress. They ride the write of
 // the step, in flush, and reach subscribers only after it. Only the Session
 // goroutine stages.
@@ -70,7 +63,7 @@ func (a *Session) flush(ctx context.Context) *models.RuntimeError {
 	}
 	events := a.events.staged
 	a.events.staged = nil
-	return a.write(ctx, events)
+	return a.write(ctx, events...)
 }
 
 // flushNumbered is flush that also returns the number of the last staged Event
@@ -94,16 +87,12 @@ func (a *Session) flushNumbered(ctx context.Context, kind EventKind) (uint64, *m
 	return number, nil
 }
 
-// writeNow writes Events of their own, between steps: a queued message, an
-// Abort. Their Header names no Run (see nowHeader). It is safe to call from any goroutine.
-func (a *Session) writeNow(ctx context.Context, events ...Event) *models.RuntimeError {
-	return a.write(ctx, events)
-}
-
 // write keeps events in the Journal and sends every Event it wrote, under one
 // lock, so that Events are sent in the order of their numbers. When the host's
-// Journal sends them, it has done so by the time Write returns.
-func (a *Session) write(ctx context.Context, events []Event) *models.RuntimeError {
+// Journal sends them, it has done so by the time Write returns. It is safe to
+// call from any goroutine: an Event written between two steps of a Run, such as
+// a queued message or an Abort, has a Header that names no Run (nowHeader).
+func (a *Session) write(ctx context.Context, events ...Event) *models.RuntimeError {
 	_, err := a.writeEvents(ctx, events)
 	return err
 }
@@ -119,9 +108,9 @@ func (a *Session) write(ctx context.Context, events []Event) *models.RuntimeErro
 func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *models.RuntimeError) {
 	a.events.mu.Lock()
 	defer a.events.mu.Unlock()
-	events, previousTurn := a.openSpan(events)
+	events, span := a.openSpan(events)
 	written, err := a.writeJournal(ctx, events)
-	a.closeSpan(events, previousTurn, err)
+	a.closeSpan(events, span, err)
 	if stopped := stoppedBy(ctx, "Journal", err); stopped != nil {
 		return nil, stopped
 	}
@@ -139,58 +128,65 @@ func (a *Session) writeEvents(ctx context.Context, events []Event) ([]Event, *mo
 	return written, nil
 }
 
+// span is the Run whose Events a write numbers, nil with none in flight, and
+// the Turn that was open in it before the write.
+type span struct {
+	run  *run
+	turn models.TurnNumber
+}
+
 // openSpan stamps the Events that name no Run, opens the Run's span when
 // events hold its run_started, and tracks the open Turn in write order. It
-// returns the Events to write and the Turn open before the write. An Abort
-// that came before the span opened is written right after run_started.
+// returns the Events to write and the span they fall in. An Abort that came
+// before the span opened is written right after run_started.
 // [CONCURRENCY] caller holds events.mu; the span opens and abortBeforeStart is read in one run.mu step, so an Abort either sees the span open or is written here.
-func (a *Session) openSpan(events []Event) ([]Event, models.TurnNumber) {
+func (a *Session) openSpan(events []Event) ([]Event, span) {
 	a.run.mu.Lock()
 	defer a.run.mu.Unlock()
-	previousTurn := a.run.openTurn
+	r := a.run.current
+	if r == nil {
+		return events, span{}
+	}
+	before := span{run: r, turn: r.openTurn}
 	out := make([]Event, 0, len(events)+1)
 	for _, event := range events {
-		if event.Head().RunID == "" && a.run.open {
-			run, turn := a.run.id, a.run.openTurn
-			event = withHeader(event, func(h *Header) { h.RunID, h.Turn = run, turn })
+		if event.Head().RunID == "" && r.open {
+			event = withHeader(event, func(h *Header) { h.RunID, h.Turn = r.id, r.openTurn })
 		}
 		out = append(out, event)
 		switch event.Kind() {
 		case EventKindRunStarted:
-			a.run.open = true
-			a.run.openTurn = 0
-			if a.run.abortBeforeStart {
-				a.run.abortBeforeStart = false
-				out = append(out, AbortRequested{Header: NewHeader(a.def.id, a.run.id, 0)})
+			r.open, r.openTurn = true, 0
+			if r.abortBeforeStart {
+				r.abortBeforeStart = false
+				out = append(out, AbortRequested{Header: NewHeader(a.def.id, r.id, 0)})
 			}
 		case EventKindTurnStarted:
-			a.run.openTurn = event.Head().Turn
+			r.openTurn = event.Head().Turn
 		case EventKindTurnEnded:
-			a.run.openTurn = 0
+			r.openTurn = 0
 		}
 	}
-	return out, previousTurn
+	return out, before
 }
 
 // closeSpan closes the Run's span after a successful write of run_ended or
 // restores the open Turn after a failed write.
 // [CONCURRENCY] caller holds events.mu: nothing is numbered inside the Run after its run_ended.
-func (a *Session) closeSpan(events []Event, previousTurn models.TurnNumber, writeErr error) {
-	// [DATA-LOSS] a failed write leaves the previous Turn open in the journal.
-	if writeErr != nil {
-		a.run.mu.Lock()
-		a.run.openTurn = previousTurn
-		a.run.mu.Unlock()
+func (a *Session) closeSpan(events []Event, before span, writeErr error) {
+	r := before.run
+	if r == nil {
 		return
 	}
-	for _, event := range events {
-		if event.Kind() == EventKindRunEnded {
-			a.run.mu.Lock()
-			a.run.open = false
-			a.run.openTurn = 0
-			a.run.mu.Unlock()
-			return
-		}
+	a.run.mu.Lock()
+	defer a.run.mu.Unlock()
+	if writeErr != nil {
+		// [DATA-LOSS] a failed write leaves the previous Turn open in the journal.
+		r.openTurn = before.turn
+		return
+	}
+	if slices.ContainsFunc(events, func(e Event) bool { return e.Kind() == EventKindRunEnded }) {
+		r.open, r.openTurn = false, 0
 	}
 }
 
@@ -200,21 +196,16 @@ func (a *Session) send(event Event) {
 	a.events.feed.publish(event)
 }
 
-// deltaHeader is the Header of a delta: the Number is that of the last stored
-// Event, which the delta follows.
-func (a *Session) deltaHeader(runID models.RunID, turn models.TurnNumber) Header {
-	header := NewHeader(a.def.id, runID, turn)
-	header.Number = a.events.last.Load()
-	return header
-}
-
 // reportExtension stores an ExtensionFailed Event for an advisory extension
-// that failed during a Run, on the Session goroutine.
+// that failed during a Run, on the Session goroutine. An inspection of the
+// Context runs the same extensions with no Run in flight, and stores nothing.
 func (a *Session) reportExtension(stage string, failure *models.RuntimeError) {
-	if !a.run.inRun.Load() {
-		return
+	a.run.mu.Lock()
+	r := a.run.current
+	a.run.mu.Unlock()
+	if r != nil {
+		a.stage(ExtensionFailed{Header: r.header(), Stage: stage, Code: failure.Code})
 	}
-	a.stage(ExtensionFailed{Header: a.runHeader(), Stage: stage, Code: failure.Code})
 }
 
 // writeJournal writes events to the Journal; a panic in it is an error.

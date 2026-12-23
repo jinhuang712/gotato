@@ -23,39 +23,44 @@ func replyBytes(message models.Message) (text, reasoning uint64) {
 	return text, reasoning
 }
 
-// readAssistant streams one reply from the Model and returns it with its
-// Usage. After the stream has started, a failure returns what was received as
-// a cut-off reply together with the error.
-func (a *Session) readAssistant(ctx context.Context, runID models.RunID, turn models.TurnNumber, assistantID models.MessageID, request models.ModelRequest) (models.Message, models.Usage, *models.RuntimeError) {
-	modelCtx, cancel := boundedContext(ctx, a.def.limits.ModelCallDeadline)
+// readAssistant streams one reply from the Model, whose Message gets id, and
+// returns it with its Usage. After the stream has started, a failure returns
+// what was received as a cut-off reply together with the error.
+func (r *run) readAssistant(id models.MessageID, request models.ModelRequest) (models.Message, *models.RuntimeError) {
+	limits := r.s.def.limits
+	ctx, cancel := boundedContext(r.ctx, limits.ModelCallDeadline)
 	defer cancel()
-	// An Interrupt cancels this call; one that is waiting already does, now.
-	a.run.mu.Lock()
-	a.run.callCancel = cancel
-	if a.queue.interrupting() {
-		cancel()
-	}
-	a.run.mu.Unlock()
-	defer func() {
-		a.run.mu.Lock()
-		a.run.callCancel = nil
-		a.run.mu.Unlock()
-	}()
+	defer r.cutBy(cancel)()
 	reader := &assistantReader{
-		a: a, ctx: ctx, runID: runID, turn: turn, id: assistantID,
-		reply:       models.NewReplyBuilder(models.Message{ID: assistantID, RunID: runID}, a.def.limits.MaxMessageBytes),
-		partStarted: time.Now(),
+		run: r, id: id, partStarted: time.Now(),
+		reply: models.NewReplyBuilder(models.Message{ID: id, RunID: r.id}, limits.MaxMessageBytes),
 	}
-	modelCtx = models.WithModelRetryReporter(modelCtx, reader.retried)
-	stream, err := a.openStream(modelCtx, request)
+	ctx = models.WithModelRetryReporter(ctx, reader.retried)
+	stream, err := r.s.openStream(ctx, request)
 	if err != nil {
-		return models.Message{}, models.Usage{}, classifyModelError(err, ctx, modelCtx, a.def.limits.ModelCallDeadline)
+		return models.Message{}, classifyModelError(err, r.ctx, ctx, limits.ModelCallDeadline)
 	}
 	if stream == nil {
-		return models.Message{}, models.Usage{}, runtimeError(models.CodeModelFailure, "Model.Stream", "Model returned a nil stream", nil)
+		return models.Message{}, runtimeError(models.CodeModelFailure, "Model.Stream", "Model returned a nil stream", nil)
 	}
 	defer closeStream(stream)
-	return reader.read(modelCtx, stream)
+	return reader.read(ctx, stream)
+}
+
+// cutBy makes cancel what an Interrupt calls while a model call is in flight,
+// and calls it at once for an Interrupt that waits already. The function it
+// returns ends that.
+func (r *run) cutBy(cancel context.CancelFunc) (done func()) {
+	set := func(cut context.CancelFunc) {
+		r.s.run.mu.Lock()
+		defer r.s.run.mu.Unlock()
+		r.callCancel = cut
+	}
+	set(cancel)
+	if r.s.queue.interrupting() {
+		cancel()
+	}
+	return func() { set(nil) }
 }
 
 // openStream calls Model.Stream; a panic in it is an error.
@@ -79,10 +84,7 @@ func receive(ctx context.Context, stream models.ModelStream) (event models.Model
 // assistantReader is the state of one reply while its stream is read: the
 // Message built so far, with its Usage, and the text not yet stored as a part.
 type assistantReader struct {
-	a     *Session
-	ctx   context.Context // the Run's, for writes; the stream has its own
-	runID models.RunID
-	turn  models.TurnNumber
+	run *run
 	// id is the ID of the reply's Message.
 	id models.MessageID
 	// reply builds the Message from the stream's events and stops a reply that
@@ -102,7 +104,7 @@ type assistantReader struct {
 
 // read receives Model events until the stream completes, and returns the
 // reply.
-func (r *assistantReader) read(modelCtx context.Context, stream models.ModelStream) (models.Message, models.Usage, *models.RuntimeError) {
+func (r *assistantReader) read(modelCtx context.Context, stream models.ModelStream) (models.Message, *models.RuntimeError) {
 	for !r.reply.Done() {
 		modelEvent, recvErr := receive(modelCtx, stream)
 		// [DATA-LOSS] a retry whose Events the Journal refused fails the Run, or the Run completes over a Record that lacks them.
@@ -113,23 +115,21 @@ func (r *assistantReader) read(modelCtx context.Context, stream models.ModelStre
 			if errors.Is(recvErr, io.EOF) {
 				return r.broken(runtimeError(models.CodeModelProtocolFailure, "ModelStream", "stream ended without completion", recvErr))
 			}
-			return r.broken(classifyModelError(recvErr, r.ctx, modelCtx, r.a.def.limits.ModelCallDeadline))
+			return r.broken(classifyModelError(recvErr, r.run.ctx, modelCtx, r.run.s.def.limits.ModelCallDeadline))
 		}
 		if err := r.apply(modelEvent); err != nil {
 			return r.broken(err)
 		}
 	}
-	assistant := openCalls(r.reply.Message())
-	return assistant, assistant.Usage, nil
+	return openCalls(r.reply.Message()), nil
 }
 
 // broken ends a reply whose stream has started and failed: what was received
 // is kept as a cut-off reply, so what the Model said is not lost.
-func (r *assistantReader) broken(err *models.RuntimeError) (models.Message, models.Usage, *models.RuntimeError) {
-	usage := r.reply.Message().Usage
+func (r *assistantReader) broken(err *models.RuntimeError) (models.Message, *models.RuntimeError) {
 	partial := openCalls(r.reply.CutOff())
-	partial.Usage = usage
-	return partial, usage, err
+	partial.Usage = r.reply.Message().Usage
+	return partial, err
 }
 
 // apply adds one Model event to the reply, and sends and stores the text it
@@ -138,19 +138,19 @@ func (r *assistantReader) apply(modelEvent models.ModelEvent) *models.RuntimeErr
 	if err := r.reply.Add(modelEvent); err != nil {
 		return err
 	}
-	a, id, text, phase := r.a, r.id, modelEvent.Text, modelEvent.Phase
+	a, id, text, phase := r.run.s, r.id, modelEvent.Text, modelEvent.Phase
 	switch modelEvent.Kind {
 	case models.ModelEventKindTextDelta:
 		if text != "" || phase != "" {
-			a.send(TextDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, Text: text, Phase: phase})
+			a.send(TextDelta{Header: r.run.deltaHeader(), MessageID: id, Text: text, Phase: phase})
 		}
 	case models.ModelEventKindReasoningDelta:
 		if text != "" {
-			a.send(ReasoningDelta{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, Text: text, Phase: phase})
+			a.send(ReasoningDelta{Header: r.run.deltaHeader(), MessageID: id, Text: text, Phase: phase})
 		}
 	case models.ModelEventKindToolCallOpened:
 		if call := modelEvent.ToolCall; call != nil {
-			a.send(ToolCallOpened{Header: a.deltaHeader(r.runID, r.turn), MessageID: id, CallID: call.ID, ToolID: call.ToolID})
+			a.send(ToolCallOpened{Header: r.run.deltaHeader(), MessageID: id, CallID: call.ID, ToolID: call.ToolID})
 		}
 		return nil
 	default:
@@ -182,7 +182,7 @@ func (r *assistantReader) keepPart(delta models.ModelEvent) *models.RuntimeError
 // writePart stores the text received since the last part, once there are
 // enough bytes of it or it is old enough.
 func (r *assistantReader) writePart(enough int) *models.RuntimeError {
-	stored, failure := r.a.isDurable()
+	stored, failure := r.run.s.isDurable()
 	if failure != nil || !stored {
 		return failure
 	}
@@ -190,9 +190,9 @@ func (r *assistantReader) writePart(enough int) *models.RuntimeError {
 	if size == 0 || (size < enough && time.Since(r.partStarted) < replyPartEvery) {
 		return nil
 	}
-	r.a.stage(ReplyPartKept{Header: NewHeader(r.a.def.id, r.runID, r.turn), MessageID: r.id, Text: r.partText.String(), Reasoning: r.partReasoning.String(), Phase: r.partPhase})
+	r.run.s.stage(ReplyPartKept{Header: r.run.header(), MessageID: r.id, Text: r.partText.String(), Reasoning: r.partReasoning.String(), Phase: r.partPhase})
 	r.resetPart()
-	return r.a.flush(r.ctx)
+	return r.run.flush()
 }
 
 // resetPart empties the pending part and restarts its clock.
@@ -204,13 +204,13 @@ func (r *assistantReader) resetPart() {
 
 // retried handles the Model's report that it sends the request again.
 func (r *assistantReader) retried(retry models.ModelRetry) {
-	a := r.a
-	retried := ModelRetried{Header: NewHeader(a.def.id, r.runID, r.turn), Attempt: retry.Attempt, WaitMS: millis(retry.Wait), Error: retry.Error}
+	a := r.run.s
+	retried := ModelRetried{Header: r.run.header(), Attempt: retry.Attempt, WaitMS: millis(retry.Wait), Error: retry.Error}
 	received := r.reply.Message()
 	if len(received.Parts) == 0 && len(received.ToolCalls) == 0 {
 		// A retry before any output falls between steps: it gets a write of
 		// its own.
-		r.keepWriteErr(a.write(r.ctx, []Event{retried}))
+		r.keepWriteErr(a.write(r.run.ctx, retried))
 		return
 	}
 	// The stream was cut after some output and the same request is sent
@@ -220,13 +220,13 @@ func (r *assistantReader) retried(retry models.ModelRetry) {
 	// the old one.
 	a.stage(retried)
 	if partial := r.reply.CutOff(); partial.ID != "" && a.commitMessage(partial) == nil {
-		a.stage(ReplyCutOff{Header: NewHeader(a.def.id, r.runID, r.turn), Message: partial.Clone(), Cause: models.CodeModelFailure})
+		a.stage(ReplyCutOff{Header: r.run.header(), Message: partial.Clone(), Cause: models.CodeModelFailure})
 	}
 	r.id = models.MessageID(nextID("message"))
-	r.reply = models.NewReplyBuilder(models.Message{ID: r.id, RunID: r.runID, Model: received.Model}, a.def.limits.MaxMessageBytes)
+	r.reply = models.NewReplyBuilder(models.Message{ID: r.id, RunID: r.run.id, Model: received.Model}, a.def.limits.MaxMessageBytes)
 	r.resetPart()
-	a.stage(ReplyStarted{Header: NewHeader(a.def.id, r.runID, r.turn), MessageID: r.id})
-	r.keepWriteErr(a.flush(r.ctx))
+	a.stage(ReplyStarted{Header: r.run.header(), MessageID: r.id})
+	r.keepWriteErr(r.run.flush())
 }
 
 // keepWriteErr keeps the first failed write of a retry for read.

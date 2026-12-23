@@ -165,7 +165,7 @@ func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint
 	}
 	reject := func(why string, err error) (uint64, error) {
 		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
-		_ = a.writeNow(context.Background(), MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: MessageSourceNotice, Why: why})
+		_ = a.write(context.Background(), MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: MessageSourceNotice, Why: why})
 		return 0, err
 	}
 	// [CONTRACT] a Notice that is told "queued" must not be refused later at the boundary for its size.
@@ -209,24 +209,24 @@ func noticeQueuedNumber(events []Event, id models.MessageID) uint64 {
 // NoticeCommitted. The number of item is the notice_queued it came from, 0
 // when there is none. taken is the lease the notice was taken under, nil for
 // one that never waited.
-func (a *Session) commitNotice(ctx context.Context, runID models.RunID, turn models.TurnNumber, item control, taken *lease) *models.RuntimeError {
+func (r *run) commitNotice(item control, taken *lease) *models.RuntimeError {
 	item.source = MessageSourceNotice
-	message, err := a.commitTaken(runID, turn, item, taken)
+	message, err := r.commitTaken(item, taken)
 	if err != nil {
 		return err
 	}
-	a.stage(NoticeCommitted{Header: NewHeader(a.def.id, runID, turn), Message: message, Queued: item.number})
-	return a.flush(ctx)
+	r.s.stage(NoticeCommitted{Header: r.header(), Message: message, Queued: item.number})
+	return r.flush()
 }
 
 // commitQueuedNotices commits every notice that waits, in order: right before
 // a model call.
-func (a *Session) commitQueuedNotices(ctx context.Context, runID models.RunID, turn models.TurnNumber) *models.RuntimeError {
-	taken := a.queue.takeNotices()
+func (r *run) commitQueuedNotices() *models.RuntimeError {
+	taken := r.s.queue.takeNotices()
 	// [DATA-LOSS] a notice taken and not committed goes back to the queue, whatever stops the commits.
 	defer taken.putBack()
 	for _, queued := range taken.items {
-		if err := a.commitNotice(ctx, runID, turn, queued, taken); err != nil {
+		if err := r.commitNotice(queued, taken); err != nil {
 			return err
 		}
 	}

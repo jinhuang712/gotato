@@ -47,3 +47,14 @@ func ownResult(produced, owned models.ToolResult) models.ToolResult {
 	}
 	return produced
 }
+
+// textContent is the Content of a Message or a Tool Result that holds one text.
+func textContent(text string) []models.ContentPart {
+	return []models.ContentPart{{Kind: models.ContentKindText, Text: text}}
+}
+
+// textResult is the Result of a call that did not go well, whose text is all it
+// has to say: a provider is sent the Content, and a client reads the SafeError.
+func textResult(call models.ToolCallID, status models.ToolResultStatus, text string) models.ToolResult {
+	return models.ToolResult{CallID: call, Status: status, Content: textContent(text), SafeError: text}
+}

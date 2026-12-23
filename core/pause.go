@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"maps"
 	"slices"
 
@@ -59,13 +58,11 @@ func (a *Session) Pause(runID models.RunID, key string) (PauseState, error) {
 	}
 	a.run.mu.Lock()
 	defer a.run.mu.Unlock()
-	if runID == "" {
-		runID = a.run.id
-	}
-	if !a.run.inFlight(runID) {
+	r := a.run.current
+	if r == nil || r.ending || (runID != "" && runID != r.id) {
 		return PauseState{}, notInFlight("Pause")
 	}
-	a.run.pause.hold(key)
+	r.pause.hold(key)
 	return a.run.pauseState(), nil
 }
 
@@ -116,8 +113,7 @@ func heldOn(keys heldKeys, key string, runID models.RunID) bool {
 }
 
 // pauseGate stops a Run at its safe points while a key is held. It belongs to
-// one Run: the end of the Run empties it (see endPause). sessionRun.mu guards
-// it.
+// one Run, whose end empties it (beginEnd). sessionRun.mu guards it.
 type pauseGate struct {
 	keys heldKeys
 	// resumed is closed when the last key goes; it is nil while there is none.
@@ -165,29 +161,19 @@ func (g *pauseGate) handOver(runID models.RunID) heldKeys {
 	return left
 }
 
-// endPause ends the pause of the Run in flight. A Run that leaves its queues
-// for the host leaves the keys that still hold it too, for the Run that follows
-// with those messages. The caller holds mu.
-func (r *sessionRun) endPause() {
-	r.leftPause = nil
-	if r.keeps {
-		r.leftPause = r.pause.handOver(r.id)
-	}
-	r.pause = pauseGate{}
-}
-
 // releaseKey releases key for a caller that names the Run runID: the one in
 // flight, or an earlier one the key came from. The key holds the Run in flight,
-// or waits for the Run to come, or is what the last Run left. It reports whether
+// or waits for the next one, or is what the last Run left. It reports whether
 // the Run named had a say. The caller holds mu.
-func (r *sessionRun) releaseKey(runID models.RunID, key string) bool {
+func (s *sessionRun) releaseKey(runID models.RunID, key string) bool {
+	r := s.current
 	switch {
-	case r.inFlight(runID), heldOn(r.pause.keys, key, runID):
+	case r != nil && (runID == r.id && !r.ending || heldOn(r.pause.keys, key, runID)):
 		r.pause.release(key)
-	case heldOn(r.initialPause, key, runID):
-		delete(r.initialPause, key)
-	case heldOn(r.leftPause, key, runID):
-		delete(r.leftPause, key)
+	case heldOn(s.seeded, key, runID):
+		delete(s.seeded, key)
+	case heldOn(s.left, key, runID):
+		delete(s.left, key)
 	default:
 		return false
 	}
@@ -200,11 +186,11 @@ func (r *sessionRun) releaseKey(runID models.RunID, key string) bool {
 func (a *Session) takePause() heldKeys {
 	a.run.mu.Lock()
 	defer a.run.mu.Unlock()
-	left := a.run.leftPause
+	left := a.run.left
 	if left == nil {
-		left = a.run.initialPause
+		left = a.run.seeded
 	}
-	a.run.leftPause, a.run.initialPause = nil, nil
+	a.run.left, a.run.seeded = nil, nil
 	return left
 }
 
@@ -214,18 +200,13 @@ func (a *Session) takePause() heldKeys {
 func (a *Session) seedPause(keys heldKeys) {
 	a.run.mu.Lock()
 	defer a.run.mu.Unlock()
-	a.run.initialPause = keys
-}
-
-// inFlight reports whether the Run runID is in flight and not writing its end.
-// The caller holds mu.
-func (r *sessionRun) inFlight(runID models.RunID) bool {
-	return runID != "" && runID == r.id && !r.ending
+	a.run.seeded = keys
 }
 
 // pauseState is the PauseState now. The caller holds mu.
-func (r *sessionRun) pauseState() PauseState {
-	if !r.inFlight(r.id) {
+func (s *sessionRun) pauseState() PauseState {
+	r := s.current
+	if r == nil || r.ending {
 		return PauseState{}
 	}
 	return PauseState{RunID: r.id, Keys: slices.Sorted(maps.Keys(r.pause.keys)), Waiting: r.pause.waiting}
@@ -233,59 +214,56 @@ func (r *sessionRun) pauseState() PauseState {
 
 // await marks the Run as waiting when it is paused, and returns the channel
 // that closes as it is resumed. It returns nil when the Run is not paused.
-func (r *sessionRun) await() <-chan struct{} {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+func (r *run) await() <-chan struct{} {
+	r.s.run.mu.Lock()
+	defer r.s.run.mu.Unlock()
 	r.pause.waiting = r.pause.resumed != nil
 	return r.pause.resumed
 }
 
 // stopWaiting says the paused Run waits no more, since it is to end.
-func (r *sessionRun) stopWaiting() {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+func (r *run) stopWaiting() {
+	r.s.run.mu.Lock()
+	defer r.s.run.mu.Unlock()
 	r.pause.waiting = false
 }
 
-// paused reports whether a key holds the Run in flight.
-func (a *Session) paused() bool {
-	a.run.mu.Lock()
-	defer a.run.mu.Unlock()
-	return a.run.pause.resumed != nil
+// paused reports whether a key holds the Run.
+func (r *run) paused() bool {
+	r.s.run.mu.Lock()
+	defer r.s.run.mu.Unlock()
+	return r.pause.resumed != nil
 }
 
 // awaitResume waits until the Run is not paused. It fails when the Run is to
 // end instead.
-func (a *Session) awaitResume(ctx context.Context) *models.RuntimeError {
-	failure := a.pauseFailure(ctx)
-	for failure == nil {
-		resumed := a.run.await()
+func (r *run) awaitResume() *models.RuntimeError {
+	for {
+		resumed := r.await()
 		// [CONTRACT] the end of a paused Run wins over a resume that is there too, so a stopped Run makes no model call.
-		if failure = a.pauseFailure(ctx); failure != nil {
-			break
+		if failure := r.pauseFailure(); failure != nil {
+			r.stopWaiting()
+			return failure
 		}
 		if resumed == nil {
 			return nil
 		}
 		select {
 		case <-resumed:
-		case <-ctx.Done():
-		case <-a.life.closeSignal:
+		case <-r.ctx.Done():
+		case <-r.s.life.closeSignal:
 		}
-		failure = a.pauseFailure(ctx)
 	}
-	a.run.stopWaiting()
-	return failure
 }
 
 // pauseFailure is why a paused Run is to end instead of waiting, nil when it is
-// not. The end of ctx comes first: it says more than the close does.
-func (a *Session) pauseFailure(ctx context.Context) *models.RuntimeError {
-	if failure := contextFailure(ctx, "pause"); failure != nil {
+// not. The end of its ctx comes first: it says more than the close does.
+func (r *run) pauseFailure() *models.RuntimeError {
+	if failure := contextFailure(r.ctx, "pause"); failure != nil {
 		return failure
 	}
 	select {
-	case <-a.life.closeSignal:
+	case <-r.s.life.closeSignal:
 		// [LIVENESS] a Session that closes lets its Run finish, and one that nobody resumes would hold Close for good.
 		return runtimeError(models.CodeCanceled, "pause", "the Session closed while its Run was paused", nil)
 	default:
@@ -293,58 +271,24 @@ func (a *Session) pauseFailure(ctx context.Context) *models.RuntimeError {
 	}
 }
 
-// holdRun stops a paused Run at this safe point until it is resumed, and reports
+// hold stops a paused Run at this safe point until it is resumed, and reports
 // whether it stopped. It fails when the Run is to end instead.
-func holdRun(st *runState) (held bool, failure *models.RuntimeError) {
-	if !st.a.paused() {
+func (r *run) hold() (held bool, failure *models.RuntimeError) {
+	if !r.paused() {
 		return false, nil
 	}
 	// [DATA-LOSS] what the Run did is stored before it waits, or a crash during a long pause loses it.
-	if failure := st.flushDone(); failure != nil {
+	if failure := r.flushDone(); failure != nil {
 		return false, failure
 	}
-	return true, st.a.awaitResume(st.runCtx)
+	return true, r.awaitResume()
 }
 
-// holdBoundary is holdRun where the Run may also take messages, with no Tool call
+// holdBoundary is hold where the Run may also take messages, with no Tool call
 // open: a Steer that arrived while it waited is committed before it goes on.
-func holdBoundary(st *runState, turn models.TurnNumber) (held bool, failure *models.RuntimeError) {
-	if held, failure = holdRun(st); !held || failure != nil {
-		return held, failure
-	}
-	_, failure = st.boundary(turn)
-	return true, failure
-}
-
-// holdCall is holdBoundary once the request of a model call is built: the
-// request is built again with what the Run took.
-func holdCall(st *runState, turn models.TurnNumber, current *turnBuild) *models.RuntimeError {
-	for {
-		held, failure := holdRun(st)
-		if failure != nil || !held {
-			return failure
-		}
-		if _, failure = st.boundary(turn); failure != nil {
-			return failure
-		}
-		if *current, failure = st.buildTurn(turn); failure != nil {
-			return failure
-		}
-	}
-}
-
-// refreshHeldCall commits messages that arrived during an earlier hold,
-// rebuilds current, and waits again if a pause is still active.
-func refreshHeldCall(st *runState, turn models.TurnNumber, current *turnBuild) *models.RuntimeError {
-	if _, failure := holdRun(st); failure != nil {
+func (r *run) holdBoundary() *models.RuntimeError {
+	if held, failure := r.hold(); !held || failure != nil {
 		return failure
 	}
-	if _, failure := st.boundary(turn); failure != nil {
-		return failure
-	}
-	var failure *models.RuntimeError
-	if *current, failure = st.buildTurn(turn); failure != nil {
-		return failure
-	}
-	return holdCall(st, turn, current)
+	return r.boundary()
 }

@@ -37,7 +37,8 @@
 // (layers_test.go) holds every file to its layer.
 //
 //  1. Values: what a Session, its Events and its Tools are made of. types.go
-//     (RunResult, RunStatus, RunMetrics), model.go (the Sampling a Session
+//     (RunResult, RunStatus, RunMetrics), contextpart.go (the size of a request by
+//     part), model.go (the Sampling a Session
 //     sends), tool.go (PublicError), toolschema.go (a Tool's JSON schema),
 //     events.go and eventkinds.go (every Event type and its kind, held there
 //     by TestEventsAreDeclaredInOneFile), eventheader.go and eventcodec.go
@@ -47,30 +48,34 @@
 //  2. The Extensions: the interfaces a team implements to extend Gotato, and
 //     the values they are given. extensions.go holds them all. Most replace a
 //     default (ToolSource, ToolSearcher, ContextBuilder, Transcript, Journal,
-//     EventSource, ReadBack), and six
-//     wrap the Loop at a fixed stage (TurnPreparer, ContextTransformer,
-//     MessageConverter, PreToolUse, PostToolUse, TurnStopper).
+//     EventSource, ReadBack), and six wrap the Loop at a fixed stage
+//     (TurnPreparer, ContextTransformer, MessageConverter, PreToolUse,
+//     PostToolUse, TurnStopper).
 //     TestExtensionsAreDeclaredInOneFile (extensions_test.go) fails when an
 //     exported interface is declared elsewhere.
 //  3. Mechanism that needs no Session: parts a caller can read without it.
 //     transcript.go (the Transcript a Session keeps in memory), journal.go
 //     (storing Events before they are sent), feed.go, subscription.go and
 //     forwarder.go (Feed, Subscription), context.go (the default
-//     ContextBuilder), extensionset.go (running the Extensions that wrap the Loop),
-//     toolset.go (holding ToolSets), toolintake.go (taking Tools in),
-//     bm25.go (ranking for Tool search), coalesce.go and cutoff.go (shaping a reply).
+//     ContextBuilder), controlqueue.go (the messages that wait),
+//     extensionset.go (running the Extensions that wrap the Loop), toolset.go
+//     (holding ToolSets), toolintake.go (taking Tools in) and bm25.go (ranking
+//     for Tool search).
 //  4. The Session and its Loop, and everything that runs on them. session.go
 //     (Session, NewSession, Prompt), sessionoptions.go (every SessionOption,
-//     with sessionConfig), sessionlifecycle.go (Abort, Close, the command
-//     loop), loop.go and turn.go (the Turn loop), reply.go (reading the Model's reply),
-//     request.go (the Model's request), history.go and eventwrite.go (what a
-//     Turn writes), sessionrun.go (the Run in flight), pause.go (Pause, Resume), hostlink.go (the calls
-//     the core hands to its host, see internal/hostlink), queue.go (Steer, FollowUp), notice.go (Notice), inspect.go
-//     (InspectContext), spill.go (a long result kept out of the Context), and
-//     for Tools toolregistry.go and toolcatalog.go (the Session's catalog), toolsource.go and
-//     toolrefresh.go (Tools that change between Turns), pick.go and
-//     callthrough.go (finding and running the Tools a request does not declare)
-//     and toolbatch.go and toolworker.go (parallel calls).
+//     with sessionConfig) and sessionlifecycle.go (Close, the command loop).
+//     run.go (the Run in flight, Abort), loop.go, turn.go and modelcall.go
+//     (its Turns), runend.go (its one end), pause.go (Pause, Resume), queue.go
+//     (Steer, FollowUp) and notice.go (Notice). request.go (the Model's
+//     request), estimate.go (its size by part), reply.go (reading the Model's
+//     reply), history.go and eventwrite.go (what a Turn writes), inspect.go
+//     (InspectContext) and spill.go (a long result kept out of the Context).
+//     For Tools toolregistry.go and toolcatalog.go (the Session's catalog),
+//     toolsource.go and toolrefresh.go (Tools that change between Turns),
+//     pick.go and callthrough.go (finding and running the Tools a request does
+//     not declare), toolplan.go, toolbatch.go, toolgroup.go and toolworker.go
+//     (the calls of a reply, from their check to their results). hostlink.go
+//     has the calls the core hands to its host, see internal/hostlink.
 //
 // A SessionOption is declared in sessionoptions.go even when it configures a
 // part of layer 3, because it names sessionConfig, which belongs to layer 4.
@@ -80,7 +85,7 @@
 //
 // A Session is built from parts that each do one job (decision 048), declared
 // in the file of their job: def and host (session.go), life
-// (sessionlifecycle.go), run (sessionrun.go), events (eventwrite.go), history
+// (sessionlifecycle.go), run (run.go), events (eventwrite.go), history
 // (history.go), tools (toolregistry.go) and queue (controlqueue.go). Four have
 // a lock, taken in this order: events, run, queue; the tools lock is taken with
 // none of them held.
