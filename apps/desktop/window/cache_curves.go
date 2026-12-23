@@ -35,10 +35,11 @@ func (c cacheShares) of(kind int) float64 {
 // the last Turns: no fill and no axes. It draws again only as the shares
 // change. The smoothing makes a dip shallower than it was, so the pointer on a
 // Turn's part of the chart says its true shares.
-func (a *App) curveChart(tall float32) ui.Element {
+func (v *cardsView) curveChart(tall float32) ui.Element {
+	a := v.a
 	at := ui.NewSignal(-1)
 	box := ui.Box().Label("Cache curves").Style(s.Width(s.Fill), s.Height(tall), s.NoShrink(true))
-	box.Draw(a.paintCurves)
+	box.Draw(v.paintCurves)
 	ui.WatchFunc(a.usage.curve.Get, func(_, _ []cacheShares) { box.Repaint() }, slices.Equal)
 	box.OnPointerMove(func(x, _ float32) { at.Set(turnAt(x, box.LayoutBounds().W, len(a.usage.curve.Peek()))) })
 	box.OnHover(func(in bool) {
@@ -51,8 +52,8 @@ func (a *App) curveChart(tall float32) ui.Element {
 
 // paintCurves draws a line for each kind of input through its share in each
 // Turn, a Turn alone as a level line.
-func (a *App) paintCurves(p *ui.Painter, r ui.Rect) {
-	curve := a.usage.curve.Peek()
+func (v *cardsView) paintCurves(p *ui.Painter, r ui.Rect) {
+	curve := v.a.usage.curve.Peek()
 	if len(curve) == 0 {
 		return
 	}
@@ -61,7 +62,7 @@ func (a *App) paintCurves(p *ui.Painter, r ui.Rect) {
 		for i, shares := range curve {
 			ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(shares.of(kind)))
 		}
-		p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, a.look.parts[ink])
+		p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, v.a.look.parts[ink])
 	}
 }
 

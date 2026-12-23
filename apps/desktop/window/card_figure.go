@@ -53,7 +53,7 @@ type cardFace struct {
 func (v *cardsView) face(cv *conversation, card CardPref) cardFace {
 	switch card.Name {
 	case cardProgress:
-		return v.a.progressCard(card)
+		return v.progressCard(card)
 	case cardFiles:
 		return v.a.files.filesCard(card)
 	case cardTasks:

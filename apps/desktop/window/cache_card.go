@@ -154,13 +154,13 @@ func (v *cardsView) cacheFacts(g grid, over float32) {
 func (v *cardsView) cacheWhole(layout gridLayout) {
 	v.a.wideBox(layout, func(g grid) {
 		if g.columns == 1 {
-			v.a.curveChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
+			v.curveChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
 			v.cacheKinds(g, curveOver)
 			v.cacheFacts(g, factOver)
 			return
 		}
 		ui.Row().Style(s.Margin(curveSide, 0, 0, 0), s.Gap(fileApart), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-			v.a.curveChart(factRows*g.tall-curveSide).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
+			v.curveChart(factRows*g.tall-curveSide).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() { v.cacheKinds(g.column(), 0) })
 			// The facts start level with the kinds, and not in the middle, for
 			// they are fewer lines while a reason or a cost is left out.

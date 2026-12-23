@@ -129,7 +129,7 @@ func (v *cardsView) contextFace(card CardPref, now contextNow) {
 	if card.Size == cardSmall {
 		return
 	}
-	bar := v.a.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
+	bar := v.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
 	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
 		v.partsGrid(now.ctx)
 	} else {

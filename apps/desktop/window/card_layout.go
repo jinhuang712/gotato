@@ -154,7 +154,7 @@ func (v *cardsView) cardSize(c CardPref, room float32) ui.Size {
 func (v *cardsView) cardBody(c CardPref, wide float32) float32 {
 	switch c.Name {
 	case cardProgress:
-		return v.a.progressBody(c)
+		return v.progressBody(c)
 	case cardFiles:
 		return v.a.files.filesBody(c, wide)
 	case cardMCP:
@@ -178,7 +178,7 @@ func (v *cardsView) cardBody(c CardPref, wide float32) float32 {
 func (v *cardsView) lineWidth(name string) float32 {
 	switch name {
 	case cardProgress:
-		return v.a.progressLine()
+		return v.progressLine()
 	case cardFiles:
 		return v.a.files.filesLine()
 	case cardMCP:

@@ -88,16 +88,16 @@ func (n progressNow) count() string { return fmt.Sprintf("%d / %d", n.done, n.of
 // progressCard is the card of the Agent's progress: how many steps are
 // done, from the medium size on the step under way, and in the large one
 // every step. A click opens the steps with their whole text.
-func (a *App) progressCard(card CardPref) cardFace {
+func (v *cardsView) progressCard(card CardPref) cardFace {
 	return cardFace{
 		title: "Progress",
 		body: func() {
-			ui.DynamicOn(a.planCleared, func(cleared bool) {
+			ui.DynamicOn(v.a.planCleared, func(cleared bool) {
 				if cleared {
-					a.clearedFace(card)
+					v.clearedFace(card)
 					return
 				}
-				a.progressFace(card)
+				v.progressFace(card)
 			})
 		},
 	}
@@ -105,20 +105,20 @@ func (a *App) progressCard(card CardPref) cardFace {
 
 // progressBody is the height of what a medium or large card of the progress
 // shows under its title.
-func (a *App) progressBody(c CardPref) float32 {
+func (v *cardsView) progressBody(c CardPref) float32 {
 	steps := 1
 	if c.Size == cardLarge {
-		steps = min(len(a.semantic().Steps), stepsShown)
+		steps = min(len(v.a.semantic().Steps), stepsShown)
 	}
 	return stepsOver + float32(steps)*stepRow
 }
 
 // progressLine is the width of what the small card over the composer says.
-func (a *App) progressLine() float32 {
-	if a.planCleared() {
-		return textWidth(a.earlierCount(), sizeUI)
+func (v *cardsView) progressLine() float32 {
+	if v.a.planCleared() {
+		return textWidth(v.earlierCount(), sizeUI)
 	}
-	now := a.progressNow()
+	now := v.a.progressNow()
 	return textWidth(now.step.Label, sizeUI) + gapLoose + textWidth(now.count(), sizeCaption)
 }
 
@@ -142,13 +142,14 @@ func (a *App) earlierPlans() []timeline.Plan {
 }
 
 // earlierCount says how many earlier plans there are.
-func (a *App) earlierCount() string { return plural(len(a.earlierPlans()), "earlier plan") }
+func (v *cardsView) earlierCount() string { return plural(len(v.a.earlierPlans()), "earlier plan") }
 
 // clearedFace builds what the card shows while no plan stands, which is small.
-func (a *App) clearedFace(card CardPref) {
+func (v *cardsView) clearedFace(card CardPref) {
+	a := v.a
 	if card.Place == placeComposer {
 		ui.Row().Style(s.Height(s.Fill)).Children(func() {
-			ui.Text(a.earlierCount).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true))
+			ui.Text(v.earlierCount).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true))
 		})
 		return
 	}
@@ -157,18 +158,19 @@ func (a *App) clearedFace(card CardPref) {
 
 // progressFace builds what the card of the progress shows at its size. Over
 // the composer the small one says the step under way in place of its name.
-func (a *App) progressFace(card CardPref) {
+func (v *cardsView) progressFace(card CardPref) {
+	a := v.a
 	count := func() string { return a.progressNow().count() }
 	switch {
 	case card.Size == cardLarge:
 		a.cardTitle("Progress", count, a.look.muted)
-		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(a.steps)
+		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(v.steps)
 	case card.Size == cardMedium:
 		a.cardTitle("Progress", count, a.look.muted)
-		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { a.stepUnderWay(card) })
+		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card) })
 	case card.Place == placeComposer:
 		ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-			a.stepUnderWay(card)
+			v.stepUnderWay(card)
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
@@ -179,11 +181,11 @@ func (a *App) progressFace(card CardPref) {
 }
 
 // stepUnderWay shows the step with its status mark unless the card already has a mark on this line.
-func (a *App) stepUnderWay(card CardPref) {
-	ui.DynamicOn(func() timeline.Step { return a.progressNow().step }, func(st timeline.Step) {
-		look := a.stepLook(st)
+func (v *cardsView) stepUnderWay(card CardPref) {
+	ui.DynamicOn(func() timeline.Step { return v.a.progressNow().step }, func(st timeline.Step) {
+		look := v.stepLook(st)
 		if card.Size == cardMedium {
-			a.mark(look.mark, look.ink, iconSize)
+			v.a.mark(look.mark, look.ink, iconSize)
 		}
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(look.ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 	})
@@ -192,8 +194,9 @@ func (a *App) stepUnderWay(card CardPref) {
 // steps builds the steps of the progress, one to a line. More than
 // stepsShown scroll, and fade toward an end with more. The one under way
 // stands in the middle, and the steps glide on as the Agent does.
-func (a *App) steps() {
-	list := ui.List(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { a.step(n.step) }).RowHeight(stepRow)
+func (v *cardsView) steps() {
+	a := v.a
+	list := ui.List(a.numberedSteps, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { v.step(n.step) }).RowHeight(stepRow)
 	list.RowStyle(s.Width(s.Fill))
 	list.Style(s.Height(func() float32 { return float32(min(len(a.semantic().Steps), stepsShown)) * stepRow }))
 	place := ui.NewScrollState()
@@ -222,7 +225,8 @@ type stepLook struct {
 
 // stepLook is the look of a step. A done step is struck through, and the
 // step under way is set heavier.
-func (a *App) stepLook(st timeline.Step) stepLook {
+func (v *cardsView) stepLook(st timeline.Step) stepLook {
+	a := v.a
 	switch st.State {
 	case timeline.StepDone:
 		return stepLook{iconDone, a.look.muted, s.Strikethrough(true)}
@@ -236,8 +240,8 @@ func (a *App) stepLook(st timeline.Step) stepLook {
 }
 
 // step builds one step in one line: a mark of its state and its label.
-func (a *App) step(st timeline.Step) {
-	look := a.stepLook(st)
+func (v *cardsView) step(st timeline.Step) {
+	look := v.stepLook(st)
 	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(look.ink))
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(look.ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0), look.stress)
