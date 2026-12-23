@@ -63,7 +63,8 @@ func (d *fakeDaemon) SignInState(context.Context, string) (contract.SignIn, erro
 }
 
 // modelsDaemon is a fake Daemon with providers, which records what the
-// Models page asks of it.
+// Models page asks of it. What it accepts holds from then on, as in a Daemon, or
+// the next answer would take the change back.
 type modelsDaemon struct {
 	*fakeDaemon
 
@@ -138,7 +139,7 @@ func (d *modelsDaemon) Provider(_ context.Context, id string) (contract.Provider
 		}
 		return contract.ProviderModels{}, err
 	}
-	out := contract.ProviderModels{DefaultModel: d.catalog.DefaultModel, Models: d.models[id]}
+	out := contract.ProviderModels{DefaultModel: d.catalog.DefaultModel, Models: slices.Clone(d.models[id])}
 	for _, p := range d.catalog.Providers {
 		if p.ID == id {
 			out.Provider = p
@@ -184,14 +185,28 @@ func (d *modelsDaemon) ShowModel(_ context.Context, m contract.ShowModel) error 
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.shown = append(d.shown, m)
-	return d.refused
+	if d.refused != nil {
+		return d.refused
+	}
+	for _, models := range d.models {
+		for i := range models {
+			if models[i].ID == m.Model {
+				models[i].Shown = m.Shown
+			}
+		}
+	}
+	return nil
 }
 
 func (d *modelsDaemon) SetDefault(_ context.Context, model string) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.calls = append(d.calls, "default "+model)
-	return d.refused
+	if d.refused != nil {
+		return d.refused
+	}
+	d.catalog.DefaultModel = model
+	return nil
 }
 
 // locked runs fn under the fake's lock.
