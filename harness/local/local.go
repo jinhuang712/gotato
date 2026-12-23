@@ -185,7 +185,7 @@ func (l *Local) harnessConfig(cfg Config, d harnessDeps) harness.Config {
 func newRuleServices(cfg Config, d harnessDeps) (harness.RulesService, harness.ProposalService, harness.ExperimentalService) {
 	ruleStore := rules.NewStore()
 	expStore := experimental.New(cfg.GlobalDir)
-	propStore := proposals.New(cfg.DataDir, cfg.GlobalDir, ruleStore)
+	propStore := localProposals{Store: proposals.New(cfg.DataDir, cfg.GlobalDir, ruleStore), named: d.named}
 	return &localRules{globalDir: cfg.GlobalDir, store: ruleStore, reg: d.reg, named: d.named}, propStore, expStore
 }
 

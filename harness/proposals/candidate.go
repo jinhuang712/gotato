@@ -48,7 +48,39 @@ func buildProposalCandidate(ruleStore *rules.Store, globalDir string, req Enqueu
 	if err != nil {
 		return contract.RuleProposal{}, err
 	}
+	if layer == rules.LayerWorkspace {
+		if rootDir, err = holderOf(ruleStore, slug, rootDir, req.Folders); err != nil {
+			return contract.RuleProposal{}, err
+		}
+		req.Workspace = rootDir
+	}
 	return fillProposalFromDisk(ruleStore, req, layer, rootDir, slug)
+}
+
+// holderOf is the folder that holds the rule slug a Session in workspace is
+// given: workspace itself, also when no folder holds it, or the one of folders
+// that does.
+func holderOf(ruleStore *rules.Store, slug, workspace string, folders []string) (string, error) {
+	holds := func(dir string) bool {
+		_, _, err := ruleStore.Get(rules.LayerWorkspace, dir, slug)
+		return !errors.Is(err, rules.ErrNotFound)
+	}
+	if len(folders) == 0 || holds(workspace) {
+		return workspace, nil
+	}
+	var holders []string
+	for _, dir := range folders {
+		if holds(dir) {
+			holders = append(holders, dir)
+		}
+	}
+	switch len(holders) {
+	case 0:
+		return workspace, nil
+	case 1:
+		return holders[0], nil
+	}
+	return "", fmt.Errorf("%w: more than one folder of this workspace has a rule %q: %s; ask the user which file to change", ErrConflict, slug, strings.Join(holders, ", "))
 }
 
 func fillProposalFromDisk(ruleStore *rules.Store, req EnqueueRequest, layer rules.Layer, rootDir, slug string) (contract.RuleProposal, error) {

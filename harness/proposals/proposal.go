@@ -31,7 +31,10 @@ const proposalIDBytes = 8
 type EnqueueRequest struct {
 	SessionID string
 	Workspace string
-	Args      contract.RememberArgs
+	// Folders are the folders that Workspace binds when it is a named one: a
+	// Session in it is given their rules as well.
+	Folders []string
+	Args    contract.RememberArgs
 }
 
 func resolveTarget(scope, globalDir, workspace string) (rules.Layer, string, error) {

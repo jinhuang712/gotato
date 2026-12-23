@@ -419,3 +419,38 @@ func hasFailedToolResult(req models.ModelRequest, sub string) bool {
 	}
 	return false
 }
+
+// In a named Workspace the Agent can change a rule of a folder it binds, which
+// it is given like the Workspace's own.
+func TestRememberChangesARuleOfABoundFolder(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(
+		testkit.ToolCalls(through(t, "rem-1", contract.ToolRemember, contract.RememberArgs{
+			Action: contract.ProposalActionUpdate, ID: "style", Scope: contract.RuleScopeWorkspace, Body: "Write short sentences.",
+		})),
+		testkit.Text("Queued."),
+	)
+	cfg, folder := desk(t, model)
+	s := start(t, cfg)
+	defer s.close()
+	on := true
+	if _, err := s.client.SetExperimental(t.Context(), contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.client.SaveRule(t.Context(), contract.SaveRule{Scope: contract.RuleScopeWorkspace, Workspace: folder, Slug: "style", Body: "Write."}); err != nil {
+		t.Fatal(err)
+	}
+	space, err := s.client.NewWorkspace(t.Context(), contract.NewWorkspace{Name: "Letters", Folders: []string{folder}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := s.client.NewSession(t.Context(), contract.NewSession{Workspace: space.Dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.run(session.ID, "/remember short sentences", model, 2)
+	list, err := s.client.RuleProposals(t.Context(), contract.ProposalStatusPending)
+	if err != nil || len(list.Proposals) != 1 || list.Proposals[0].Workspace != folder {
+		t.Fatalf("pending proposals = %+v, %v; want one for %s", list, err, folder)
+	}
+}

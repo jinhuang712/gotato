@@ -12,6 +12,24 @@ import (
 	"github.com/jinhuang712/gotato/harness/workspaces"
 )
 
+// localProposals is the queue of rule proposals of a desk with named
+// Workspaces.
+type localProposals struct {
+	*proposals.Store
+	named *workspaces.Store
+}
+
+// Enqueue implements harness.ProposalService. It names the folders that the
+// Workspace binds, whose rules a proposal can change too.
+func (p localProposals) Enqueue(req proposals.EnqueueRequest) (contract.RuleProposal, bool, error) {
+	if w, ok := p.named.Find(req.Workspace); ok {
+		for _, f := range w.Folders {
+			req.Folders = append(req.Folders, f.Dir)
+		}
+	}
+	return p.Store.Enqueue(req)
+}
+
 // localRules adapts rules.Store and registry.Registry to harness.RulesService.
 type localRules struct {
 	globalDir string
@@ -49,7 +67,8 @@ func (r *localRules) Everywhere(folders []string) contract.AtomicRuleList {
 	}
 	read(rules.LayerGlobal, r.globalDir)
 	var places []string
-	spaces, _ := r.named.Scan()
+	spaces, problems := r.named.Scan()
+	list.Problems = append(list.Problems, problems...)
 	for _, w := range spaces {
 		places = append(places, w.Dir)
 	}

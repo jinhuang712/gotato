@@ -108,3 +108,20 @@ func TestRulesOfEverywhereSayWhichFileIsBroken(t *testing.T) {
 		}
 	}
 }
+
+// Workspaces that cannot be read are a problem of the list, since the rules of
+// every one of them are missing from it.
+func TestRulesOfEverywhereSayThatTheWorkspacesCannotBeRead(t *testing.T) {
+	t.Parallel()
+	cfg, _ := desk(t, testkit.NewFakeModel())
+	s := start(t, cfg)
+	defer s.close()
+	write(t, filepath.Join(cfg.GlobalDir, contract.WorkspacesDir), "a file where the directory should be")
+	list, err := s.client.RulesEverywhere(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Problems) != 1 || !strings.Contains(list.Problems[0], contract.WorkspacesDir) {
+		t.Errorf("the problems are %q, want one that names the Workspaces", list.Problems)
+	}
+}
