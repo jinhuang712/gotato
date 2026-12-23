@@ -22,7 +22,7 @@ func segmentRange(from, to time.Time) string {
 	if from.Year() == to.Year() && from.YearDay() == to.YearDay() {
 		return from.Format(minuteLayout) + "–" + to.Format(minuteLayout)
 	}
-	return from.Format("Jan 2, 15:04") + " – " + to.Format("Jan 2, 15:04")
+	return from.Format(dayMinuteLayout) + " – " + to.Format(dayMinuteLayout)
 }
 
 func segmentTitle(recap string) string {

@@ -75,7 +75,7 @@ func dayText(at, now time.Time) string {
 	return at.Format(dayLayout)
 }
 
-func hourText(at, now time.Time) string { return at.In(now.Location()).Format("15:04") }
+func hourText(at, now time.Time) string { return at.In(now.Location()).Format(minuteLayout) }
 
 // planList is how a part of the view shows plans: which is open, whether the
 // rows have room for the bar, and whether the part is the history.

@@ -123,7 +123,7 @@ func (a *App) inspectionTitle(card string, cv *conversation) {
 
 func (a *App) expandedCard(cv *conversation, card string) {
 	if card == usageTarget {
-		a.wideInspection(func() { a.usageSection() })
+		a.wideInspection(a.usageSection)
 		return
 	}
 	details := a.cards.face(cv, a.prefs.Peek().card(card)).details

@@ -92,11 +92,11 @@ func messageTime(at, now time.Time) string {
 	at = at.In(now.Location())
 	switch {
 	case at.Year() != now.Year():
-		return at.Format("Jan 2 2006, 15:04")
+		return at.Format(dayLayout + " 2006, " + minuteLayout)
 	case at.YearDay() != now.YearDay():
-		return at.Format("Jan 2, 15:04")
+		return at.Format(dayMinuteLayout)
 	}
-	return at.Format("15:04")
+	return at.Format(minuteLayout)
 }
 
 // barCopy builds the button that copies a message's text.
