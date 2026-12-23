@@ -155,7 +155,7 @@ func TestRetryMaxBoundsTheRestartsOfACutStream(t *testing.T) {
 		var calls atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			calls.Add(1)
-			dropConnection(t, w, "")
+			dropConnection(w)
 		}))
 		client := chatClientAt(t, server.URL, WithRetry(quickRetry(retries)))
 		stream, err := client.Stream(context.Background(), models.ModelRequest{})

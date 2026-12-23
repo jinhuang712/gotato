@@ -3,11 +3,8 @@ package wire
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
@@ -52,6 +49,46 @@ func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
 	}
 }
 
+// The pieces of a call's arguments come together to one call to the Tool the
+// request offered, whatever name the provider knows it by.
+func TestAWireReassemblesAToolCall(t *testing.T) {
+	name := providerFunctionName("demo.echo")
+	for _, tc := range []struct {
+		api   apiKind
+		lines []string
+		want  models.ToolCall
+		stop  models.StopReason
+	}{
+		{APIChatCompletions, []string{
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","function":{"name":"` + name + `","arguments":"{\"value\":"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"x\"}"}}]},"finish_reason":"tool_calls"}]}`,
+			`[DONE]`,
+		}, models.ToolCall{ID: "call_1"}, models.StopReasonToolCalls},
+		{APIResponses, []string{
+			`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"` + name + `"}}`,
+			`{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{\"value\":"}`,
+			`{"type":"response.function_call_arguments.delta","output_index":0,"delta":"\"x\"}"}`,
+			`{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"` + name + `","arguments":"{\"value\":\"x\"}"}}`,
+			`{"type":"response.completed","response":{"status":"completed"}}`,
+		}, models.ToolCall{ID: "call_1", Signature: []byte("fc_1")}, models.StopReasonEndTurn},
+	} {
+		t.Run(string(tc.api), func(t *testing.T) {
+			stream := streamOf(t, wireOf(tc.api), toolsOf("demo.echo"), tc.lines)
+			wantOpened(t, stream, "demo.echo")
+			events, err := collectEvents(t, stream)
+			if err != nil || len(events) != 2 || events[0].Kind != models.ModelEventKindToolCall || events[0].ToolCall == nil {
+				t.Fatalf("events = %+v, err = %v, want the call and the end", events, err)
+			}
+			if call := events[0].ToolCall; call.ID != tc.want.ID || string(call.Signature) != string(tc.want.Signature) || call.ToolID != "demo.echo" || string(call.Arguments) != `{"value":"x"}` {
+				t.Fatalf("tool call = %+v", call)
+			}
+			if done := events[1]; done.Kind != models.ModelEventKindDone || done.StopReason != tc.stop {
+				t.Fatalf("done event = %+v", done)
+			}
+		})
+	}
+}
+
 // A finish reason the decoder does not know, and a call it cannot name, fail
 // the stream with model_protocol_failure; neither is a clean end of turn.
 func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
@@ -77,6 +114,9 @@ func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
 			`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","name":"echo"}}`,
 			`{"type":"response.function_call_arguments.done","output_index":0,"arguments":"{}"}`,
 			`{"type":"response.completed","response":{"status":"completed"}}`}},
+		{"responses call without call_id, whole", APIResponses, []string{
+			`{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_1","name":"echo","arguments":"{}"}}`,
+			`{"type":"response.completed","response":{"status":"completed"}}`}},
 		{"responses call without name", APIResponses, []string{
 			`{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{}"}`,
 			`{"type":"response.completed","response":{"status":"completed"}}`}},
@@ -87,19 +127,7 @@ func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-				for _, frame := range tc.frames {
-					writeSSE(t, w, frame)
-				}
-			}))
-			defer server.Close()
-			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}))
-			stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer func() { _ = stream.Close() }()
-			events, err := collectEvents(t, stream)
+			events, err := collectEvents(t, streamOf(t, wireOf(tc.api), hello(), tc.frames, WithRetry(Retry{})))
 			if !models.IsCode(err, models.CodeModelProtocolFailure) {
 				t.Fatalf("err = %v, want model_protocol_failure; events = %v", err, events)
 			}
@@ -115,17 +143,8 @@ func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
 // A server that sends "finish_reason": "" on a chunk that is not the last has
 // not finished: a stream cut after such a chunk is cut, not a complete reply.
 func TestEmptyFinishReasonIsNotAFinish(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		fmt.Fprint(w, `data: {"choices":[{"delta":{"content":"The answer is fo"},"finish_reason":""}]}`+"\n\n")
-	}))
-	defer server.Close()
-	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}))
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	events, err := collectEvents(t, stream)
+	events, err := collectEvents(t, streamOf(t, ChatCompletions{}, hello(),
+		[]string{`{"choices":[{"delta":{"content":"The answer is fo"},"finish_reason":""}]}`}, WithRetry(Retry{})))
 	var coded *Error
 	if !errors.As(err, &coded) || !coded.Retryable() {
 		t.Fatalf("err = %v after %d events, want a retryable cut-stream Error", err, len(events))
@@ -252,18 +271,9 @@ func TestFakeResponsesFailedEventWithAnOverflowCodeIsAnOverflow(t *testing.T) {
 // An error the provider sends in place of a chunk is an error, not a stream
 // that was cut: it is not sent again, and one that names an overflow says so.
 func TestChatErrorInTheMiddleOfAStreamIsNotRetried(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls.Add(1)
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"half\"}}]}\n\n"))
-		_, _ = w.Write([]byte("data: {\"error\":{\"message\":\"The server had an error\",\"type\":\"server_error\",\"code\":null}}\n\n"))
-	}))
-	defer server.Close()
-	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(models.ModelFacts{}))
-	_, err := drainFake(t, client, models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-	var overflow interface{ ContextOverflow() bool }
-	if err == nil || !strings.Contains(err.Error(), "The server had an error") || errors.As(err, &overflow) && overflow.ContextOverflow() || calls.Load() != 1 {
+	url, calls := playing(t, replying(t, textReply[APIChatCompletions][0], `{"error":{"message":"The server had an error","type":"server_error","code":null}}`))
+	_, err := drainFake(t, chatClientAt(t, url), hello())
+	if failure := asModelError(t, err); !strings.Contains(failure.Error(), "The server had an error") || failure.ContextOverflow() || calls.Load() != 1 {
 		t.Fatalf("err = %v after %d requests", err, calls.Load())
 	}
 }

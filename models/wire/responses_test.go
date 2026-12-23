@@ -159,76 +159,6 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 	}
 }
 
-func TestResponsesStreamReassemblesToolCall(t *testing.T) {
-	token := testToken()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		name := providerFunctionName("demo.echo")
-		writeSSE(t, w, `{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`"}}`)
-		writeSSE(t, w, `{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{\"value\":"}`)
-		writeSSE(t, w, `{"type":"response.function_call_arguments.delta","output_index":0,"delta":"\"x\"}"}`)
-		writeSSE(t, w, `{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`","arguments":"{\"value\":\"x\"}"}}`)
-		writeSSE(t, w, `{"type":"response.completed","response":{"status":"completed"}}`)
-	}))
-	defer server.Close()
-
-	client, err := New(Responses{}, Connection{Endpoint: server.URL, APIKey: token}, gptTestModel)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Tools: []models.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-
-	wantOpened(t, stream, "demo.echo")
-	toolEvent, err := stream.Recv(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if toolEvent.Kind != models.ModelEventKindToolCall || toolEvent.ToolCall == nil {
-		t.Fatalf("tool event = %+v", toolEvent)
-	}
-	if toolEvent.ToolCall.ID != "call_1" || string(toolEvent.ToolCall.Signature) != "fc_1" || toolEvent.ToolCall.ToolID != "demo.echo" || string(toolEvent.ToolCall.Arguments) != `{"value":"x"}` {
-		t.Fatalf("tool call = %+v", toolEvent.ToolCall)
-	}
-	doneEvent, err := stream.Recv(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if doneEvent.Kind != models.ModelEventKindDone || doneEvent.StopReason != models.StopReasonEndTurn {
-		t.Fatalf("done event = %+v", doneEvent)
-	}
-}
-
-func TestResponsesCallWithoutCallIDFailsTheStream(t *testing.T) {
-	token := testToken()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		// A function_call item with a name but no call_id can never be
-		// delivered. The Turn must not end as a final answer: the model asked
-		// for a tool, so the stream fails.
-		writeSSE(t, w, `{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_1","name":"`+providerFunctionName("demo.echo")+`","arguments":"{}"}}`)
-		writeSSE(t, w, `{"type":"response.completed","response":{"status":"completed"}}`)
-	}))
-	defer server.Close()
-
-	client, err := New(Responses{}, Connection{Endpoint: server.URL, APIKey: token}, gptTestModel)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Tools: []models.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-
-	if event, err := stream.Recv(context.Background()); !models.IsCode(err, models.CodeModelProtocolFailure) {
-		t.Fatalf("event = %+v, err = %v, want model_protocol_failure", event, err)
-	}
-}
-
 // A response that the output limit cut off delivers the calls that finished
 // and drops the one cut short: its arguments are incomplete. The stop stays
 // StopReasonMaxTokens, so the agent learns that the reply was cut off.
@@ -265,22 +195,7 @@ func TestResponsesCutOffDeliversACallWhoseArgumentsFinished(t *testing.T) {
 // client and returns the Tool calls and the stop reason it reports.
 func responsesCallsAndStop(t *testing.T, events ...string) ([]models.ToolCall, models.StopReason) {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		for _, e := range events {
-			writeSSE(t, w, e)
-		}
-	}))
-	defer server.Close()
-	client, err := New(Responses{}, Connection{Endpoint: server.URL, APIKey: testToken()}, gptTestModel)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Tools: []models.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
+	stream := streamOf(t, Responses{}, toolsOf("demo.echo"), events)
 	var calls []models.ToolCall
 	for {
 		event, err := stream.Recv(context.Background())

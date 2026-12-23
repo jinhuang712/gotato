@@ -4,22 +4,11 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
 )
-
-// refusingServer answers every request with status and body, and counts them.
-func refusingServer(status int, body string, calls *atomic.Int32) *httptest.Server {
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls.Add(1)
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
-	}))
-}
 
 func TestRefusedRequestIsContextOverflowOnEveryWireAPI(t *testing.T) {
 	cases := []struct {
@@ -56,15 +45,9 @@ func TestRefusedRequestIsContextOverflowOnEveryWireAPI(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var calls atomic.Int32
-			server := refusingServer(tc.status, tc.body, &calls)
-			defer server.Close()
-			client := newClientFor(t, wireOf(tc.api), server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}))
-			_, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-			var modelErr *Error
-			if !errors.As(err, &modelErr) {
-				t.Fatalf("err = %v", err)
-			}
+			url, calls := playing(t, refusing(tc.status, tc.body))
+			_, err := newClientFor(t, wireOf(tc.api), url, modelOf(models.ModelFacts{}), WithRetry(Retry{})).Stream(context.Background(), hello())
+			modelErr := asModelError(t, err)
 			if modelErr.Overflow != tc.want || modelErr.ContextOverflow() != tc.want {
 				t.Fatalf("Overflow = %v, want %v (%+v)", modelErr.Overflow, tc.want, modelErr)
 			}
@@ -97,49 +80,42 @@ func phraseClassifier(phrases ...string) Classifier {
 }
 
 func TestAWrappedClassifierAddsTheTeamsOwnOverflowWording(t *testing.T) {
-	body := `{"error":{"message":"The request is bigger than we take","code":"Request_Too_Big","type":"invalid_request_error"}}`
-	for name, phrases := range map[string][]string{"none": nil, "message": {"bigger than we take"}, "code": {" REQUEST_too_big "}} {
-		var calls atomic.Int32
-		server := refusingServer(400, body, &calls)
-		client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier(phrases...)))
-		_, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-		server.Close()
-		var modelErr *Error
-		if !errors.As(err, &modelErr) {
-			t.Fatalf("%s: err = %v", name, err)
+	const tooBig = `{"error":{"message":"The request is bigger than we take","code":"Request_Too_Big","type":"invalid_request_error"}}`
+	for _, tc := range []struct {
+		name, body string
+		phrases    []string
+		want       bool
+	}{
+		{"none", tooBig, nil, false},
+		{"message", tooBig, []string{"bigger than we take"}, true},
+		{"code", tooBig, []string{" REQUEST_too_big "}, true},
+		{"the defaults still apply beside it", `{"error":{"message":"prompt is too long"}}`, []string{"x"}, true},
+	} {
+		url, _ := playing(t, refusing(http.StatusBadRequest, tc.body))
+		_, err := chatClientAt(t, url, WithClassifier(phraseClassifier(tc.phrases...))).Stream(context.Background(), hello())
+		if got := asModelError(t, err).Overflow; got != tc.want {
+			t.Errorf("%s: Overflow = %v, want %v", tc.name, got, tc.want)
 		}
-		if want := name != "none"; modelErr.Overflow != want {
-			t.Errorf("%s: Overflow = %v, want %v", name, modelErr.Overflow, want)
-		}
-	}
-	// The defaults still apply next to a team's own phrases.
-	var calls atomic.Int32
-	server := refusingServer(400, `{"error":{"message":"prompt is too long"}}`, &calls)
-	defer server.Close()
-	client := newClientFor(t, ChatCompletions{}, server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier("x")))
-	_, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-	var modelErr *Error
-	if !errors.As(err, &modelErr) || !modelErr.Overflow {
-		t.Fatalf("err = %v", err)
 	}
 }
 
-func TestAWrappedClassifierReachesStreamErrors(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte("data: {\"type\":\"error\",\"code\":\"too_much_context\",\"message\":\"nope\"}\n\n"))
-	}))
-	defer server.Close()
-	client := newClientFor(t, Responses{}, server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}), WithClassifier(phraseClassifier("too_much_context")))
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	_, err = collectEvents(t, stream)
-	var modelErr *Error
-	if !errors.As(err, &modelErr) || !modelErr.ContextOverflow() {
-		t.Fatalf("err = %v", err)
+// An error in the middle of a stream is judged as a refusal is: by the names a
+// provider gives an overflow, and by the names a team adds.
+func TestAStreamErrorNamesOverflow(t *testing.T) {
+	for _, tc := range []struct {
+		api   apiKind
+		event string
+		opts  []Option
+	}{
+		{APIResponses, `{"type":"error","code":"context_length_exceeded","message":"Input is too large"}`, nil},
+		{APIResponses, `{"type":"response.failed","response":{"status":"failed","error":{"code":"context_length_exceeded","message":"too much"}}}`, nil},
+		{APIAnthropicMessages, `{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long"}}`, nil},
+		{APIResponses, `{"type":"error","code":"too_much_context","message":"nope"}`, []Option{WithClassifier(phraseClassifier("too_much_context"))}},
+	} {
+		_, err := collectEvents(t, streamOf(t, wireOf(tc.api), hello(), []string{tc.event}, tc.opts...))
+		if !asModelError(t, err).ContextOverflow() {
+			t.Errorf("%s: err = %v, want an overflow", tc.event, err)
+		}
 	}
 }
 
@@ -152,49 +128,6 @@ func TestOverflowErrorFlowsThroughAWrappedError(t *testing.T) {
 	var nilErr *Error
 	if nilErr.ContextOverflow() {
 		t.Fatal("a nil Error is an overflow")
-	}
-}
-
-func TestResponsesStreamErrorNamesOverflow(t *testing.T) {
-	for _, event := range []string{
-		`{"type":"error","code":"context_length_exceeded","message":"Input is too large"}`,
-		`{"type":"response.failed","response":{"status":"failed","error":{"code":"context_length_exceeded","message":"too much"}}}`,
-	} {
-		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = w.Write([]byte("data: " + event + "\n\n"))
-		}))
-		client := newClientFor(t, wireOf(APIResponses), server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}))
-		stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, err = collectEvents(t, stream)
-		_ = stream.Close()
-		server.Close()
-		var modelErr *Error
-		if !errors.As(err, &modelErr) || !modelErr.ContextOverflow() {
-			t.Fatalf("%s: err = %v", event, err)
-		}
-	}
-}
-
-func TestAnthropicStreamErrorNamesOverflow(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		writeSSE(t, w, `{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long"}}`)
-	}))
-	defer server.Close()
-	client := newClientFor(t, wireOf(APIAnthropicMessages), server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{}))
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	_, err = collectEvents(t, stream)
-	var modelErr *Error
-	if !errors.As(err, &modelErr) || !modelErr.ContextOverflow() {
-		t.Fatalf("err = %v", err)
 	}
 }
 

@@ -17,22 +17,7 @@ import (
 // Client made of them.
 func streamedCalls(t *testing.T, chunks ...string) []models.ToolCall {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		for _, chunk := range chunks {
-			writeSSE(t, w, chunk)
-		}
-	}))
-	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(models.ModelFacts{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("q")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	events, err := collectEvents(t, stream)
+	events, err := collectEvents(t, streamOf(t, ChatCompletions{}, hello(), chunks))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,26 +85,6 @@ func TestChatSplitsParallelCallsThatShareOrLackAnIndex(t *testing.T) {
 	}
 }
 
-func chatStreamOf(t *testing.T, chunks ...string) models.ModelStream {
-	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		for _, chunk := range chunks {
-			writeSSE(t, w, chunk)
-		}
-	}))
-	t.Cleanup(server.Close)
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "k"}, modelOf(models.ModelFacts{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("q")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return stream
-}
-
 func TestChatStreamReasoningFields(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -130,7 +95,7 @@ func TestChatStreamReasoningFields(t *testing.T) {
 		{"both fields", `{"choices":[{"delta":{"reasoning_content":"preferred","reasoning":"fallback"}}]}`, "preferred"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			stream := chatStreamOf(t, tc.chunk, `{"choices":[{"delta":{},"finish_reason":"stop"}]}`, `[DONE]`)
+			stream := streamOf(t, ChatCompletions{}, hello(), []string{tc.chunk, `{"choices":[{"delta":{},"finish_reason":"stop"}]}`, `[DONE]`})
 			events, err := collectEvents(t, stream)
 			if err != nil {
 				t.Fatal(err)
@@ -152,11 +117,12 @@ func TestChatStreamReasoningFields(t *testing.T) {
 // per chunk, each replacing the one before; Done carries the last, so a
 // consumer that takes the latest (as the loop does) counts it once.
 func TestChatUsageInEveryChunkIsCumulativeAndDoneHoldsTheLast(t *testing.T) {
-	stream := chatStreamOf(t,
+	stream := streamOf(t, ChatCompletions{}, hello(), []string{
 		`{"choices":[{"delta":{"content":"a"}}],"usage":{"prompt_tokens":10,"completion_tokens":1,"total_tokens":11}}`,
 		`{"choices":[{"delta":{"content":"b"}}],"usage":{"prompt_tokens":10,"completion_tokens":2,"total_tokens":12}}`,
 		`{"choices":[{"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":10,"completion_tokens":3,"total_tokens":13}}`,
-		`[DONE]`)
+		`[DONE]`,
+	})
 	events, err := collectEvents(t, stream)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +145,7 @@ func TestChatUsageInEveryChunkIsCumulativeAndDoneHoldsTheLast(t *testing.T) {
 // After a stream error, Recv keeps returning it: a second call must not read
 // as a clean end of the stream.
 func TestChatStreamErrorIsSticky(t *testing.T) {
-	stream := chatStreamOf(t, `{"error":{"message":"boom","type":"server_error"}}`)
+	stream := streamOf(t, ChatCompletions{}, hello(), []string{`{"error":{"message":"boom","type":"server_error"}}`})
 	_, first := stream.Recv(context.Background())
 	if first == nil || errors.Is(first, io.EOF) {
 		t.Fatalf("first Recv err = %v", first)
@@ -243,70 +209,18 @@ func TestClientStreamNormalizesTextAndUsage(t *testing.T) {
 	}
 }
 
-func TestClientStreamReassemblesToolCall(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		name := providerFunctionName("demo.echo")
-		_, _ = w.Write([]byte(`data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","function":{"name":"` + name + `","arguments":"{\"value\":"}}]}}]}` + "\n\n"))
-		_, _ = w.Write([]byte(`data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"x\"}"}}]},"finish_reason":"tool_calls"}]}` + "\n\n"))
-		_, _ = w.Write([]byte("data: [DONE]\n\n"))
-	}))
-	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, models.ModelConfig{Name: "gateway-model", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Tools: []models.ToolSpec{{ID: "demo.echo", InputSchema: []byte(`{"type":"object"}`)}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	wantOpened(t, stream, "demo.echo")
-	toolEvent, err := stream.Recv(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if toolEvent.Kind != models.ModelEventKindToolCall || toolEvent.ToolCall == nil {
-		t.Fatalf("tool event = %+v", toolEvent)
-	}
-	if toolEvent.ToolCall.ToolID != "demo.echo" || string(toolEvent.ToolCall.Arguments) != `{"value":"x"}` {
-		t.Fatalf("tool call = %+v", toolEvent.ToolCall)
-	}
-	doneEvent, err := stream.Recv(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if doneEvent.Kind != models.ModelEventKindDone || doneEvent.StopReason != models.StopReasonToolCalls {
-		t.Fatalf("done event = %+v", doneEvent)
-	}
-}
-
 // A call to a Tool that takes no arguments may stream with empty arguments.
 // It must reach Core as {}, or Core fails it as invalid JSON and the Tool can
 // never run.
 func TestClientStreamDefaultsEmptyToolArguments(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte(`data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","function":{"name":"now","arguments":""}}]},"finish_reason":"tool_calls"}]}` + "\n\n"))
-		_, _ = w.Write([]byte("data: [DONE]\n\n"))
-	}))
-	defer server.Close()
-	client, err := New(ChatCompletions{}, Connection{Endpoint: server.URL, APIKey: "secret"}, models.ModelConfig{Name: "gateway-model", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{Tools: []models.ToolSpec{{ID: "now", InputSchema: []byte(`{"type":"object"}`)}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
+	stream := streamOf(t, ChatCompletions{}, toolsOf("now"), []string{
+		`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","function":{"name":"now","arguments":""}}]},"finish_reason":"tool_calls"}]}`,
+		`[DONE]`,
+	})
 	wantOpened(t, stream, "now")
-	toolEvent, err := stream.Recv(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if toolEvent.Kind != models.ModelEventKindToolCall || toolEvent.ToolCall == nil || string(toolEvent.ToolCall.Arguments) != `{}` {
-		t.Fatalf("tool event = %+v", toolEvent)
+	events, err := collectEvents(t, stream)
+	if err != nil || events[0].Kind != models.ModelEventKindToolCall || string(events[0].ToolCall.Arguments) != `{}` {
+		t.Fatalf("events = %+v, err = %v", events, err)
 	}
 }
 

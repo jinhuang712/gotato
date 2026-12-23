@@ -99,40 +99,43 @@ func TestAPIKeyIsPlacedByTheWire(t *testing.T) {
 	}
 }
 
-// A configured header cannot replace the credential or the stream negotiation
-// the wire sets; the wire's headers win.
-func TestConfiguredHeadersCannotReplaceTheWiresOwn(t *testing.T) {
-	configured := map[string]string{
+// credentialHeaders is the header each wire puts the key in, and the key as it
+// stands there.
+var credentialHeaders = map[apiKind][2]string{
+	APIChatCompletions:   {"Authorization", "Bearer real"},
+	APIResponses:         {"Authorization", "Bearer real"},
+	APIAnthropicMessages: {"X-Api-Key", "real"},
+	APIGemini:            {"X-Goog-Api-Key", "real"},
+}
+
+// Neither a configured header nor one of the request's context can replace the
+// credential or the stream negotiation the wire sets; any other goes out on
+// every wire. The credential of another protocol is a header like any other:
+// the wire does not remove it.
+func TestNoHeaderReplacesTheWiresOwn(t *testing.T) {
+	given := map[string]string{
 		"Authorization": "Bearer stolen", "x-api-key": "stolen", "x-goog-api-key": "stolen",
 		"Content-Type": "text/plain", "Accept": "*/*", "anthropic-version": "1999-01-01",
 		"X-Team": "a",
 	}
 	for _, api := range wireAPIs {
-		server := newHeaderServer(t, api)
-		header := server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "real", Headers: configured}, model: modelOf(models.ModelFacts{})}, context.Background(), hello())
-		if got := header.Get("Content-Type"); got != "application/json" {
-			t.Errorf("%s: Content-Type = %q", api, got)
-		}
-		if got := header.Get("Accept"); got != "text/event-stream" {
-			t.Errorf("%s: Accept = %q", api, got)
-		}
-		if got := header.Get("X-Team"); got != "a" {
-			t.Errorf("%s: X-Team = %q", api, got)
-		}
-		switch api {
-		case APIAnthropicMessages:
-			if got := header.Get("X-Api-Key"); got != "real" {
-				t.Errorf("%s: x-api-key = %q", api, got)
-			}
-			// The credential of the other protocol is a configured header like
-			// any other: the wire does not remove it.
-		case APIGemini:
-			if got := header.Get("X-Goog-Api-Key"); got != "real" {
-				t.Errorf("%s: x-goog-api-key = %q", api, got)
-			}
-		default:
-			if got := header.Get("Authorization"); got != "Bearer real" {
-				t.Errorf("%s: Authorization = %q", api, got)
+		configured := Connection{APIKey: "real", Headers: given}
+		for from, call := range map[string]struct {
+			ctx  context.Context
+			conn Connection
+		}{
+			"the Connection": {context.Background(), configured},
+			"the context":    {WithRequestHeaders(context.Background(), given), Connection{APIKey: "real"}},
+		} {
+			server := newHeaderServer(t, api)
+			header := server.send(t, clientSetup{wire: wireOf(api), conn: call.conn, model: modelOf(models.ModelFacts{})}, call.ctx, hello())
+			credential := credentialHeaders[api]
+			for name, want := range map[string]string{
+				"Content-Type": "application/json", "Accept": "text/event-stream", "X-Team": "a", credential[0]: credential[1],
+			} {
+				if got := header.Get(name); got != want {
+					t.Errorf("%s, from %s: %s = %q, want %q", api, from, name, got, want)
+				}
 			}
 		}
 	}

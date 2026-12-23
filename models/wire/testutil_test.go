@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -171,28 +170,6 @@ func drain(t *testing.T, stream models.ModelStream) []models.ModelEvent {
 	}
 }
 
-// dropConnection writes a chunked SSE response head and the given raw bytes,
-// then closes the TCP connection without the terminating chunk, so the client
-// reads io.ErrUnexpectedEOF: what a provider or proxy resetting mid-stream
-// looks like.
-func dropConnection(t *testing.T, w http.ResponseWriter, raw string) {
-	t.Helper()
-	hijacker, ok := w.(http.Hijacker)
-	if !ok {
-		t.Fatal("response writer cannot hijack")
-	}
-	conn, buf, err := hijacker.Hijack()
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close() }()
-	fmt.Fprint(buf, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n")
-	if raw != "" {
-		fmt.Fprintf(buf, "%x\r\n%s\r\n", len(raw), raw)
-	}
-	_ = buf.Flush()
-}
-
 func textOf(events []models.ModelEvent) string {
 	var b strings.Builder
 	for _, e := range events {
@@ -203,7 +180,7 @@ func textOf(events []models.ModelEvent) string {
 	return b.String()
 }
 
-const roleChunk = "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}\n\n"
+const roleChunk = `{"choices":[{"delta":{"role":"assistant"}}]}`
 
 func writeSSE(t *testing.T, w http.ResponseWriter, data string) {
 	t.Helper()

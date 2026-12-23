@@ -122,8 +122,7 @@ func TestCacheKeyHeaderSurvivesARestart(t *testing.T) {
 		keys = append(keys, r.Header.Get("session-id"))
 		mu.Unlock()
 		if calls.Add(1) == 1 {
-			dropConnection(t, w, roleChunk)
-			return
+			dropConnection(w, roleChunk)
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"))

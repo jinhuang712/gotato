@@ -14,52 +14,17 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// playing serves the answers in turn, the last one again and again, and counts
-// the requests.
-func playing(t *testing.T, answers ...http.HandlerFunc) (string, *atomic.Int32) {
-	t.Helper()
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		answers[min(int(calls.Add(1)), len(answers))-1](w, r)
-	}))
-	t.Cleanup(server.Close)
-	return server.URL, &calls
-}
-
-// refusing answers with status and a JSON error.
-func refusing(status int) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, `{"error":{"message":"no"}}`, status)
-	}
-}
-
-// cutting begins a reply that yields no event, and drops the connection.
-func cutting(t *testing.T) http.HandlerFunc {
-	t.Helper()
-	return func(w http.ResponseWriter, _ *http.Request) { dropConnection(t, w, roleChunk) }
-}
-
 // answering is a whole chat reply that says "ok".
 func answering(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	_, _ = io.WriteString(w, chatText("ok")+chatStop)
 }
 
-func openStream(t *testing.T, ctx context.Context, client *Client) models.ModelStream {
-	t.Helper()
-	stream, err := client.Stream(ctx, models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = stream.Close() })
-	return stream
-}
-
 // A call that failed for good stays failed: a later Recv neither sends the
 // request again nor returns text.
 func TestARefusalOfTheRequestSentAgainEndsTheCall(t *testing.T) {
-	url, calls := playing(t, cutting(t), refusing(http.StatusUnauthorized), answering)
-	stream := openStream(t, context.Background(), chatClientAt(t, url, WithRetry(quickRetry(2))))
+	url, calls := playing(t, cutting(roleChunk), refusing(http.StatusUnauthorized, `{"error":{"message":"no"}}`), answering)
+	stream := open(t, context.Background(), chatClientAt(t, url, WithRetry(quickRetry(2))), hello())
 	for range 2 {
 		_, err := stream.Recv(context.Background())
 		if failure, ok := errors.AsType[*Error](err); !ok || failure.StatusCode != http.StatusUnauthorized {
@@ -74,8 +39,8 @@ func TestARefusalOfTheRequestSentAgainEndsTheCall(t *testing.T) {
 // Refusals and cuts share one budget: Retry.Max is how often the request is
 // sent again, whatever went wrong.
 func TestRefusalsAndCutsCountAgainstOneMax(t *testing.T) {
-	url, calls := playing(t, refusing(http.StatusServiceUnavailable), cutting(t), refusing(http.StatusBadGateway), answering)
-	stream := openStream(t, context.Background(), chatClientAt(t, url, WithRetry(quickRetry(2))))
+	url, calls := playing(t, refusing(http.StatusServiceUnavailable, `{"error":{"message":"no"}}`), cutting(roleChunk), refusing(http.StatusBadGateway, `{"error":{"message":"no"}}`), answering)
+	stream := open(t, context.Background(), chatClientAt(t, url, WithRetry(quickRetry(2))), hello())
 	_, err := stream.Recv(context.Background())
 	if failure, ok := errors.AsType[*Error](err); !ok || failure.StatusCode != http.StatusBadGateway {
 		t.Fatalf("err = %v, want the 502", err)
@@ -93,7 +58,7 @@ func TestACutOverHTTP2IsSentAgain(t *testing.T) {
 			answering(w, r)
 			return
 		}
-		_, _ = io.WriteString(w, roleChunk)
+		_, _ = io.WriteString(w, "data: "+roleChunk+"\n\n")
 		_ = http.NewResponseController(w).Flush()
 		panic(http.ErrAbortHandler)
 	}))
@@ -104,7 +69,7 @@ func TestACutOverHTTP2IsSentAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, err := collectEvents(t, openStream(t, context.Background(), client))
+	events, err := collectEvents(t, open(t, context.Background(), client, hello()))
 	if err != nil || textOf(events) != "ok" || calls.Load() != 2 {
 		t.Fatalf("text = %q, err = %v after %d requests", textOf(events), err, calls.Load())
 	}
@@ -116,11 +81,11 @@ func TestTheContextOfARecvEndsIt(t *testing.T) {
 	defer close(over)
 	url, _ := playing(t, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, roleChunk)
+		_, _ = io.WriteString(w, "data: "+roleChunk+"\n\n")
 		_ = http.NewResponseController(w).Flush()
 		<-over
 	})
-	stream := openStream(t, context.Background(), chatClientAt(t, url))
+	stream := open(t, context.Background(), chatClientAt(t, url), hello())
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
 	ended := make(chan error, 1)
@@ -145,9 +110,9 @@ func listening() (context.Context, *[]models.ModelRetry) {
 // Whoever gave Stream a reporter hears of every request sent again, by one
 // count, wherever the fault was seen.
 func TestTheReporterOfStreamHearsRefusalsAndCuts(t *testing.T) {
-	url, _ := playing(t, refusing(http.StatusServiceUnavailable), cutting(t), answering)
+	url, _ := playing(t, refusing(http.StatusServiceUnavailable, `{"error":{"message":"no"}}`), cutting(roleChunk), answering)
 	ctx, heard := listening()
-	stream := openStream(t, ctx, chatClientAt(t, url, WithRetry(quickRetry(2))))
+	stream := open(t, ctx, chatClientAt(t, url, WithRetry(quickRetry(2))), hello())
 	if events, err := collectEvents(t, stream); err != nil || textOf(events) != "ok" {
 		t.Fatalf("text = %q, err = %v", textOf(events), err)
 	}
@@ -160,9 +125,6 @@ func TestTheReporterOfStreamHearsRefusalsAndCuts(t *testing.T) {
 	}
 }
 
-// hangingUp closes the connection before it answers.
-func hangingUp(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
-
 // Every wire reports a request sent again the same way: once, with the attempt,
 // the wait and why, and not in the provider's own words. The four share one
 // table so they cannot drift apart.
@@ -173,13 +135,13 @@ func TestEveryWireReportsARequestSentAgain(t *testing.T) {
 			fail  http.HandlerFunc
 			error string
 		}{
-			{"status", refusing(http.StatusServiceUnavailable), "the provider answered 503"},
+			{"status", refusing(http.StatusServiceUnavailable, `{"error":{"message":"no"}}`), "the provider answered 503"},
 			{"transport", hangingUp, "the request could not be sent"},
 		} {
 			t.Run(string(api)+"/"+failure.name, func(t *testing.T) {
-				url, _ := playing(t, failure.fail, func(w http.ResponseWriter, _ *http.Request) { writeReply(t, w, textReply[api]) })
+				url, _ := playing(t, failure.fail, replying(t, textReply[api]...))
 				ctx, heard := listening()
-				events, err := collectEvents(t, openStream(t, ctx, newClientFor(t, wireOf(api), url, modelOf(models.ModelFacts{}))))
+				events, err := collectEvents(t, open(t, ctx, newClientFor(t, wireOf(api), url, modelOf(models.ModelFacts{})), hello()))
 				if err != nil || textOf(events) != "ok" {
 					t.Fatalf("text = %q, err = %v", textOf(events), err)
 				}
@@ -198,7 +160,7 @@ func TestTheWaitAfterATransportErrorIsCappedByMaxWait(t *testing.T) {
 	url, _ := playing(t, hangingUp, answering)
 	ctx, heard := listening()
 	start := time.Now()
-	openStream(t, ctx, chatClientAt(t, url, WithRetry(Retry{Max: 1, Backoff: 2 * time.Second, MaxWait: most})))
+	open(t, ctx, chatClientAt(t, url, WithRetry(Retry{Max: 1, Backoff: 2 * time.Second, MaxWait: most})), hello())
 	if len(*heard) != 1 || (*heard)[0].Wait > most || time.Since(start) > time.Second {
 		t.Fatalf("heard %+v after %v, want one wait of at most %v", *heard, time.Since(start), most)
 	}
@@ -207,7 +169,7 @@ func TestTheWaitAfterATransportErrorIsCappedByMaxWait(t *testing.T) {
 // A closed stream is over: the closed connection is not read as a cut.
 func TestRecvAfterCloseSendsNothing(t *testing.T) {
 	url, calls := playing(t, answering)
-	stream := openStream(t, context.Background(), chatClientAt(t, url))
+	stream := open(t, context.Background(), chatClientAt(t, url), hello())
 	if err := stream.Close(); err != nil {
 		t.Fatal(err)
 	}

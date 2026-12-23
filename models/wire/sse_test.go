@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -14,19 +12,7 @@ import (
 )
 
 func TestStreamRejectsOversizedSSELine(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte("data: " + strings.Repeat("x", maxSSELineBytes+10)))
-	}))
-	defer server.Close()
-	client, err := testClient(ChatCompletions{}, server.URL, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
+	stream := streamOf(t, ChatCompletions{}, hello(), []string{strings.Repeat("x", maxSSELineBytes+10)}, WithRetry(Retry{}))
 	if _, err := stream.Recv(context.Background()); err == nil || !strings.Contains(err.Error(), "exceeds") {
 		t.Fatalf("oversized SSE line err = %v", err)
 	} else if failure, ok := errors.AsType[*models.RuntimeError](err); !ok || failure.Code != models.CodeModelProtocolFailure {

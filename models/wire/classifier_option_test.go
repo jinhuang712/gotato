@@ -125,7 +125,7 @@ func TestWithClassifierJudgesACutStream(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		calls.Add(1)
-		dropConnection(t, w, "")
+		dropConnection(w)
 	}))
 	defer server.Close()
 	var seen []Failure

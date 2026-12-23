@@ -2,11 +2,10 @@ package wire
 
 import (
 	"context"
-	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -14,32 +13,14 @@ import (
 )
 
 func TestClientHonorsRetryAfter(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if calls.Add(1) == 1 {
-			w.Header().Set("retry-after-ms", "50")
-			http.Error(w, "slow down", http.StatusTooManyRequests)
-			return
-		}
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n"))
-	}))
-	defer server.Close()
-	client, err := testClient(ChatCompletions{}, server.URL, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
+	url, calls := playing(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("retry-after-ms", "50")
+		http.Error(w, "slow down", http.StatusTooManyRequests)
+	}, answering)
 	start := time.Now()
-	stream, err := client.Stream(context.Background(), models.ModelRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	if _, err := stream.Recv(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if calls.Load() != 2 {
-		t.Fatalf("HTTP attempts = %d", calls.Load())
+	events, err := collectEvents(t, open(t, context.Background(), chatClientAt(t, url, WithRetry(quickRetry(1))), hello()))
+	if err != nil || textOf(events) != "ok" || calls.Load() != 2 {
+		t.Fatalf("text = %q, err = %v after %d requests", textOf(events), err, calls.Load())
 	}
 	if elapsed := time.Since(start); elapsed < 50*time.Millisecond {
 		t.Fatalf("retry did not honor retry-after-ms: %s", elapsed)
@@ -47,56 +28,10 @@ func TestClientHonorsRetryAfter(t *testing.T) {
 }
 
 func TestClientDoesNotRetryTerminalQuota(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		calls.Add(1)
-		w.WriteHeader(http.StatusTooManyRequests)
-		_, _ = w.Write([]byte(`{"error":{"message":"You exceeded your current quota: insufficient_quota"}}`))
-	}))
-	defer server.Close()
-	client, err := testClient(ChatCompletions{}, server.URL, 3)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = client.Stream(context.Background(), models.ModelRequest{})
-	var modelErr *Error
-	if !errors.As(err, &modelErr) {
-		t.Fatalf("err = %v", err)
-	}
-	if modelErr.Retryable() {
-		t.Fatalf("terminal quota 429 marked retryable: %+v", modelErr)
-	}
-	if calls.Load() != 1 {
-		t.Fatalf("HTTP attempts = %d, want 1", calls.Load())
-	}
-}
-
-func TestClientRetriesBeforeStreamStarts(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if calls.Add(1) == 1 {
-			http.Error(w, "temporary", http.StatusBadGateway)
-			return
-		}
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n"))
-		_, _ = w.Write([]byte("data: [DONE]\n\n"))
-	}))
-	defer server.Close()
-	client, err := testClient(ChatCompletions{}, server.URL, 1)
-	if err != nil {
-		t.Fatal(err)
-	}
-	stream, err := client.Stream(context.Background(), models.ModelRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = stream.Close() }()
-	if _, err := stream.Recv(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if calls.Load() != 2 {
-		t.Fatalf("HTTP attempts = %d", calls.Load())
+	url, calls := playing(t, refusing(http.StatusTooManyRequests, `{"error":{"message":"You exceeded your current quota: insufficient_quota"}}`))
+	_, err := chatClientAt(t, url, WithRetry(quickRetry(3))).Stream(context.Background(), hello())
+	if failure := asModelError(t, err); failure.Retryable() || calls.Load() != 1 {
+		t.Fatalf("err = %+v after %d requests, want a final refusal after 1", failure, calls.Load())
 	}
 }
 
@@ -110,15 +45,8 @@ func TestTransportErrorMessageDoesNotNameTheEndpoint(t *testing.T) {
 	closed.Close()
 	for name, endpoint := range map[string]string{"not retried (unknown authority)": tlsServer.URL, "retried and out of attempts": closedURL} {
 		t.Run(name, func(t *testing.T) {
-			client, err := testClient(ChatCompletions{}, endpoint, 2)
-			if err != nil {
-				t.Fatal(err)
-			}
-			_, err = client.Stream(context.Background(), models.ModelRequest{})
-			var gerr *Error
-			if !errors.As(err, &gerr) {
-				t.Fatalf("err = %v, want *Error", err)
-			}
+			_, err := chatClientAt(t, endpoint, WithRetry(quickRetry(2))).Stream(context.Background(), hello())
+			gerr := asModelError(t, err)
 			host := strings.TrimPrefix(strings.TrimPrefix(endpoint, "https://"), "http://")
 			if strings.Contains(gerr.Message, host) || strings.Contains(gerr.Message, "127.0.0.1") {
 				t.Errorf("Message %q names the endpoint", gerr.Message)
@@ -136,35 +64,24 @@ func TestTransportErrorMessageDoesNotNameTheEndpoint(t *testing.T) {
 func TestA200WithAJSONErrorBodySurfacesTheProvidersError(t *testing.T) {
 	for _, api := range []apiKind{APIChatCompletions, APIResponses, APIAnthropicMessages} {
 		for _, tc := range []struct {
-			name, body string
-			retryable  bool
-			hits       int32
+			name, body, message string
+			retryable           bool
+			requests            int32
 		}{
-			{"auth", `{"error":{"message":"invalid api key","type":"authentication_error"}}`, false, 1},
-			{"overloaded", `{"type":"error","error":{"message":"busy now","type":"overloaded_error"}}`, true, 3},
+			{"auth", `{"error":{"message":"invalid api key","type":"authentication_error"}}`, "invalid api key", false, 1},
+			{"overloaded", `{"type":"error","error":{"message":"busy now","type":"overloaded_error"}}`, "busy now", true, 3},
 		} {
 			t.Run(string(api)+"/"+tc.name, func(t *testing.T) {
-				var hits atomic.Int32
-				server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-					hits.Add(1)
+				url, calls := playing(t, func(w http.ResponseWriter, _ *http.Request) {
 					w.Header().Set("Content-Type", "application/json")
-					_, _ = w.Write([]byte("\n " + tc.body))
-				}))
-				defer server.Close()
-				client, err := testClient(wireOf(api), server.URL, 2)
-				if err != nil {
-					t.Fatal(err)
-				}
-				stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
+					_, _ = io.WriteString(w, "\n "+tc.body)
+				})
+				stream, err := newClientFor(t, wireOf(api), url, modelOf(models.ModelFacts{})).Stream(context.Background(), hello())
 				if err == nil {
 					_, err = collectEvents(t, stream)
 				}
-				var failure *Error
-				if !errors.As(err, &failure) || !strings.Contains(failure.Message, map[bool]string{false: "invalid api key", true: "busy now"}[tc.retryable]) {
-					t.Fatalf("err = %v, want the provider's message", err)
-				}
-				if failure.Retryable() != tc.retryable || hits.Load() != tc.hits {
-					t.Fatalf("retryable = %v after %d requests, want %v after %d", failure.Retryable(), hits.Load(), tc.retryable, tc.hits)
+				if failure := asModelError(t, err); !strings.Contains(failure.Message, tc.message) || failure.Retryable() != tc.retryable || calls.Load() != tc.requests {
+					t.Fatalf("err = %+v after %d requests, want %q, retryable %v, after %d", failure, calls.Load(), tc.message, tc.retryable, tc.requests)
 				}
 			})
 		}

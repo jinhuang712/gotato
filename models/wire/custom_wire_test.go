@@ -101,34 +101,6 @@ func (s *tinyServer) calls() int {
 	return len(s.bodies)
 }
 
-// tinyReply writes the pieces of a whole reply.
-func tinyReply(pieces ...string) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/event-stream")
-		for _, piece := range pieces {
-			_, _ = w.Write([]byte("data: " + piece + "\n\n"))
-		}
-	}
-}
-
-// tinyCut writes pieces and drops the connection.
-func tinyCut(t *testing.T, pieces ...string) http.HandlerFunc {
-	t.Helper()
-	return func(w http.ResponseWriter, _ *http.Request) {
-		var raw strings.Builder
-		for _, piece := range pieces {
-			raw.WriteString("data: " + piece + "\n\n")
-		}
-		dropConnection(t, w, raw.String())
-	}
-}
-
-func tinyStatus(status int, message string) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		http.Error(w, `{"error":{"message":"`+message+`"}}`, status)
-	}
-}
-
 func tinyClient(t *testing.T, server *tinyServer, conn Connection, opts ...Option) *Client {
 	t.Helper()
 	conn.Endpoint = server.URL + "/generate"
@@ -141,7 +113,7 @@ func tinyClient(t *testing.T, server *tinyServer, conn Connection, opts ...Optio
 }
 
 func TestACustomWireIsDrivenByNewAndReusesTheConnection(t *testing.T) {
-	server := newTinyServer(t, tinyReply("hel", "lo", "END"))
+	server := newTinyServer(t, replying(t, "hel", "lo", "END"))
 	client := tinyClient(t, server, Connection{APIKey: "secret", Headers: map[string]string{"X-Team": "a", "X-Tiny-Key": "replaced?"}, CacheKeyHeader: "session-id"})
 	request := hello()
 	request.CacheKey = "ck-1"
@@ -177,7 +149,7 @@ func TestACustomWireIsDrivenByNewAndReusesTheConnection(t *testing.T) {
 }
 
 func TestACustomWireReusesTheRetryOfARefusedRequest(t *testing.T) {
-	server := newTinyServer(t, tinyStatus(429, "slow down"), tinyStatus(503, "unavailable"), tinyReply("ok", "END"))
+	server := newTinyServer(t, refusing(429, `{"error":{"message":"slow down"}}`), refusing(503, `{"error":{"message":"unavailable"}}`), replying(t, "ok", "END"))
 	client := tinyClient(t, server, Connection{})
 	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
@@ -188,7 +160,7 @@ func TestACustomWireReusesTheRetryOfARefusedRequest(t *testing.T) {
 		t.Fatalf("text = %q, err = %v, calls = %d", textOf(events), err, server.calls())
 	}
 	// A refusal that is not retryable ends at once, with the default verdict.
-	server = newTinyServer(t, tinyStatus(400, "bad prompt"))
+	server = newTinyServer(t, refusing(400, `{"error":{"message":"bad prompt"}}`))
 	client = tinyClient(t, server, Connection{})
 	_, err = client.Stream(context.Background(), hello())
 	var gerr *Error
@@ -198,7 +170,7 @@ func TestACustomWireReusesTheRetryOfARefusedRequest(t *testing.T) {
 }
 
 func TestACustomWireIsRestartedAfterACutBeforeAnyOutput(t *testing.T) {
-	server := newTinyServer(t, tinyCut(t), tinyReply("whole", "END"))
+	server := newTinyServer(t, cutting(), replying(t, "whole", "END"))
 	client := tinyClient(t, server, Connection{})
 	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
@@ -214,7 +186,7 @@ func TestACustomWireIsRestartedAfterACutBeforeAnyOutput(t *testing.T) {
 // the stream fails with a retryable error instead. This guard lives in the
 // loop, so a new wire has it with no work.
 func TestACustomWireIsNotRestartedAfterOutputWithNobodyToDropIt(t *testing.T) {
-	server := newTinyServer(t, tinyCut(t, "half"), tinyReply("whole", "END"))
+	server := newTinyServer(t, cutting("half"), replying(t, "whole", "END"))
 	client := tinyClient(t, server, Connection{})
 	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
@@ -235,7 +207,7 @@ func TestACustomWireIsNotRestartedAfterOutputWithNobodyToDropIt(t *testing.T) {
 // nothing for End, and the loop treats the reply as cut off.
 func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testing.T) {
 	// Before any output, the request is sent again.
-	server := newTinyServer(t, tinyReply(), tinyReply("ok", "END"))
+	server := newTinyServer(t, replying(t), replying(t, "ok", "END"))
 	client := tinyClient(t, server, Connection{})
 	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
@@ -247,7 +219,7 @@ func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testi
 	}
 	// After output with nobody to drop it, it is the retryable interruption,
 	// and the read error stays out of the chain: it must not read as a clean end.
-	server = newTinyServer(t, tinyReply("half"))
+	server = newTinyServer(t, replying(t, "half"))
 	client = tinyClient(t, server, Connection{})
 	stream, err = client.Stream(context.Background(), hello())
 	if err != nil {
@@ -259,7 +231,7 @@ func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testi
 		t.Fatalf("err = %v", err)
 	}
 	// Out of restarts, the interruption is the Run's error.
-	server = newTinyServer(t, tinyReply())
+	server = newTinyServer(t, replying(t))
 	client = tinyClient(t, server, Connection{}, WithRetry(Retry{Max: 1, Backoff: time.Millisecond, MaxWait: time.Second}))
 	stream, err = client.Stream(context.Background(), hello())
 	if err != nil {
@@ -272,7 +244,7 @@ func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testi
 }
 
 func TestADecoderErrorThatIsNotAFailureEndsTheStreamAsItIs(t *testing.T) {
-	server := newTinyServer(t, tinyReply("a", "BAD", "b"))
+	server := newTinyServer(t, replying(t, "a", "BAD", "b"))
 	client := tinyClient(t, server, Connection{})
 	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
@@ -296,7 +268,7 @@ func TestADecoderErrorThatIsNotAFailureEndsTheStreamAsItIs(t *testing.T) {
 }
 
 func TestAWireThatReturnsAnInvalidHeaderOrNothingIsRefusedByStream(t *testing.T) {
-	server := newTinyServer(t, tinyReply("END"))
+	server := newTinyServer(t, replying(t, "END"))
 	client, err := New(tinyWire{badHeader: true}, Connection{Endpoint: server.URL}, modelOf(models.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
@@ -340,7 +312,7 @@ func TestTheCallHandsAWireTheModelTheKeyAndTheHeaders(t *testing.T) {
 		got = call
 		return tinyWire{}.Encode(call)
 	})
-	server := newTinyServer(t, tinyReply("END"))
+	server := newTinyServer(t, replying(t, "END"))
 	model := models.ModelConfig{Name: "tiny-1", Facts: models.ModelFacts{Window: models.WindowTokens(8000), RoundReasoning: true}}
 	client, err := New(capture, Connection{Endpoint: server.URL, APIKey: "secret", Headers: map[string]string{"X-Team": "a"}, CacheKeyHeader: "session-id"}, model)
 	if err != nil {
