@@ -31,17 +31,19 @@ const (
 // fakeDaemon is a Backend that records what the window asked for and sends
 // the Events a test feeds it.
 type fakeDaemon struct {
-	mu        sync.Mutex
-	created   []contract.NewSession
-	prompts   []contract.Prompt
-	messages  []contract.Message
-	withdrawn []string
-	back      string // the text a message taken back has, when set
-	aborts    int
-	deleted   int
-	renamed   []string
-	forks     []contract.Fork
-	listed    []contract.SessionInfo
+	// catalogGate, when a test sets it, holds back the catalog of a folder.
+	catalogGate func(dir string)
+	mu          sync.Mutex
+	created     []contract.NewSession
+	prompts     []contract.Prompt
+	messages    []contract.Message
+	withdrawn   []string
+	back        string // the text a message taken back has, when set
+	aborts      int
+	deleted     int
+	renamed     []string
+	forks       []contract.Fork
+	listed      []contract.SessionInfo
 	// found answers every search, and searched holds what each looked for.
 	found    []contract.SessionFound
 	searched []contract.SearchQuery
@@ -97,6 +99,9 @@ func (d *fakeDaemon) Status(context.Context) (contract.Status, error) {
 }
 
 func (d *fakeDaemon) Catalog(_ context.Context, dir string) (contract.Catalog, error) {
+	if d.catalogGate != nil {
+		d.catalogGate(dir)
+	}
 	d.spaces.mu.Lock()
 	skills := slices.Clone(d.spaces.skills[dir])
 	d.spaces.mu.Unlock()

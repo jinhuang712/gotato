@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -30,34 +31,63 @@ func (a *App) reload() {
 	if a.daemon.Backend == nil {
 		return
 	}
-	workspace := a.workspace.Peek()
-	go func() {
-		status, err := a.daemon.Status(a.daemon.ctx)
-		if err != nil {
-			a.daemon.post(func() { a.lost(err) })
-			return
-		}
-		catalog, err := a.daemon.Catalog(a.daemon.ctx, workspace)
-		a.daemon.post(func() {
-			a.status.Set(status)
-			a.link.Set(linkUp)
-			a.startFailed.Set(false)
-			if err == nil {
-				first := !a.loaded.Peek()
-				a.catalog.Set(catalog)
-				a.loaded.Set(true)
-				// [CONTRACT] first-start setup must not cover a requested Session.
-				if first && !catalog.KeySet && a.convs.selected.Peek() == "" {
-					a.panes.openModels()
-				}
-			}
-		})
-	}()
+	a.reloadState()
 	a.reloadSessions()
 	a.spaces.reload()
 	a.reloadTasks()
 	a.mcp.reloadMCP()
 	a.suggested.reloadSuggested()
+}
+
+// daemonState is what the Daemon said of itself and of the models it offers,
+// with why it said nothing of the models.
+type daemonState struct {
+	status    contract.Status
+	catalog   contract.Catalog
+	noCatalog error
+}
+
+// reloadState asks the Daemon for its state and for the catalog of the folder
+// that is picked.
+func (a *App) reloadState() {
+	a.daemon.reads++
+	read, workspace := a.daemon.reads, a.workspace.Peek()
+	ask(a.daemon, func(ctx context.Context) (daemonState, error) {
+		status, err := a.daemon.Status(ctx)
+		if err != nil {
+			return daemonState{}, err
+		}
+		catalog, noCatalog := a.daemon.Catalog(ctx, workspace)
+		return daemonState{status, catalog, noCatalog}, nil
+	}, func(state daemonState, err error) {
+		// [CONCURRENCY] an answer that comes after a later question would show the models of another folder.
+		if read != a.daemon.reads {
+			return
+		}
+		if err != nil {
+			a.lost(err)
+			return
+		}
+		a.answered(state)
+	})
+}
+
+// answered takes the state the Daemon gave. The first catalog with no key opens
+// the page to connect a model.
+func (a *App) answered(state daemonState) {
+	a.status.Set(state.status)
+	a.link.Set(linkUp)
+	a.startFailed.Set(false)
+	if state.noCatalog != nil {
+		return
+	}
+	first := !a.loaded.Peek()
+	a.catalog.Set(state.catalog)
+	a.loaded.Set(true)
+	// [CONTRACT] first-start setup must not cover a requested Session.
+	if first && !state.catalog.KeySet && a.convs.selected.Peek() == "" {
+		a.panes.openModels()
+	}
 }
 
 // reloadSessions asks the Daemon for its list of Sessions.

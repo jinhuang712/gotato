@@ -19,6 +19,9 @@ type daemon struct {
 	// post runs a function on the UI thread and redraws. It also takes back
 	// what else the window waited for off that thread, such as a file dialog.
 	post func(fn func())
+	// reads counts how often the window asked for the Daemon's state and
+	// catalog. It is touched on the UI thread alone.
+	reads int
 }
 
 // ask runs call off the UI thread, and then with its answer on it. With no
