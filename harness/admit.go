@@ -45,7 +45,7 @@ func (g *admitGate) admit(ctx context.Context, runner *host.Runner, sessionID, a
 		ActiveSessions: max(len(g.sessions), runner.ActiveSessions()),
 		WarmSessions:   runner.WarmSessions(),
 	}
-	rel, err := callAdmitter(ctx, g.inner, host.Admission{SessionID: sessionID, Agent: agent}, load)
+	release, err := callAdmitter(ctx, g.inner, host.Admission{SessionID: sessionID, Agent: agent}, load)
 	if err != nil {
 		g.mu.Unlock()
 		return nil, wrapAdmitRefusal(err)
@@ -55,8 +55,8 @@ func (g *admitGate) admit(ctx context.Context, runner *host.Runner, sessionID, a
 	g.mu.Unlock()
 
 	return sync.OnceFunc(func() {
-		if rel != nil {
-			rel()
+		if release != nil {
+			release()
 		}
 		g.mu.Lock()
 		g.runs--

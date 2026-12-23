@@ -331,7 +331,8 @@ func newHarness(cfg Config) (*Harness, error) {
 	return h, nil
 }
 
-// startBackground starts the Harness's background housekeeping tasks.
+// startBackground starts what goes on beside the requests: the look at the other
+// Daemons, the schedules, and the sweep and the reports a last Daemon left.
 func (h *Harness) startBackground() {
 	if h.cfg.Peers != nil {
 		h.settler.background.Go(h.lookAround)

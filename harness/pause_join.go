@@ -21,7 +21,8 @@ type holdPreparer struct{ h *Harness }
 
 var _ core.TurnPreparer = holdPreparer{}
 
-// PrepareTurn implements core.TurnPreparer.
+// PrepareTurn joins the Run to every pause over its Session, here and at the
+// other Daemons of the desk.
 func (p holdPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
 	id, run := string(pending.SessionID), pending.RunID
 	if here := p.h.pauses.begin(id, run); !here && !p.h.peers.anyPaused() {

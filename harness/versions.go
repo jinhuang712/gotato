@@ -133,8 +133,8 @@ func hasPendingLetter(pending []core.PendingNotice, letter postoffice.Letter) bo
 func planConfigLetters(id, given, encoded string, tail []models.Message, now Versions) configPlan {
 	var plan configPlan
 	baseline := lastFullWorkspaceContext(tail)
-	// A Session with Messages and no Versions, such as a fork, may hold the context of another Workspace.
-	inherited := given == "" && len(tail) > 0 && baseline != now.ContextText
+	// A Session with no Versions, such as a fork, may hold the context of another Workspace.
+	inherited := given == "" && baseline != now.ContextText
 	needsContext := now.ContextText != "" && (baseline == "" || inherited)
 	if needsContext {
 		plan.required = append(plan.required, postoffice.WorkspaceContext(id, now.ContextText))
