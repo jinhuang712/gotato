@@ -59,7 +59,7 @@ const (
 	// {id} wrote. The query "from" is a byte offset, which counts back from
 	// the end when it is negative, and "max" the most bytes to answer, at
 	// least 4. With neither, the answer starts at the start and holds
-	// MaxTaskOutput bytes, which a larger max does not raise. It answers 404
+	// MaxTaskOutputBytes bytes, which a larger max does not raise. It answers 404
 	// not_found for a task that does not exist, 410 CodeOutputGone and 501
 	// CodeOutputUnavailable.
 	RouteTaskOutput = "/daemon/v1/tasks/{id}/output"
@@ -104,4 +104,25 @@ const (
 	// the Workspace {id} once it is changed, and DELETE with 204 once it is
 	// removed: its directory is then a plain folder, and its Sessions go on.
 	RouteWorkspace = "/daemon/v1/workspaces/{id}"
+	// RouteSchedules answers GET with a ScheduleList.
+	RouteSchedules = "/daemon/v1/schedules"
+	// RouteSchedule answers DELETE by canceling and removing the schedule {id}.
+	RouteSchedule = "/daemon/v1/schedules/{id}"
+	// RouteRules answers GET with AtomicRuleList (global + optional ?workspace=...,
+	// or with ?everywhere=true those of every named Workspace, of the folders it
+	// binds, and of every folder a listed Session works in) and POST (SaveRule)
+	// with the saved AtomicRuleInfo.
+	RouteRules = "/daemon/v1/rules"
+	// RouteRule answers GET with AtomicRuleInfo, POST (SetRuleEnabled) with the
+	// updated AtomicRuleInfo, and DELETE with 204.
+	RouteRule = "/daemon/v1/rules/{slug}"
+	// RouteRuleProposals answers GET with RuleProposalList (optional ?status=pending).
+	RouteRuleProposals = "/daemon/v1/rule-proposals"
+	// RouteRuleProposalApprove answers POST (ApproveProposal) with ApprovedProposal.
+	RouteRuleProposalApprove = "/daemon/v1/rule-proposals/{id}/approve"
+	// RouteRuleProposalDismiss answers POST with the dismissed RuleProposal.
+	RouteRuleProposalDismiss = "/daemon/v1/rule-proposals/{id}/dismiss"
+	// RouteExperimental answers GET with ExperimentalState and POST
+	// (SetExperimental) with the updated ExperimentalState.
+	RouteExperimental = "/daemon/v1/experimental"
 )

@@ -21,7 +21,7 @@ const (
 
 // offered is what sent makes of the notice that tells of Gotato's own tools. A
 // conversation holds it once, after its first message.
-const offered = "notice " + contract.NoticeToolsOffered
+const offered = "notice " + contract.LetterToolsOffered
 
 // messageID is the ID of the last message the person sent with a text.
 func (r *rig) messageID(id, text string) string {

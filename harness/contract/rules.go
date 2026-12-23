@@ -2,37 +2,6 @@ package contract
 
 import "time"
 
-// Routes for atomic rules, rule proposals, and experimental feature toggles.
-const (
-	// RouteRules answers GET with AtomicRuleList (global + optional ?workspace=...,
-	// or with ?everywhere=true those of every named Workspace, of the folders it
-	// binds, and of every folder a listed Session works in) and POST (SaveRule)
-	// with the saved AtomicRuleInfo.
-	RouteRules = "/daemon/v1/rules"
-	// RouteRule answers GET with AtomicRuleInfo, POST (SetRuleEnabled) with the
-	// updated AtomicRuleInfo, and DELETE with 204.
-	RouteRule = "/daemon/v1/rules/{slug}"
-	// RouteRuleProposals answers GET with RuleProposalList (optional ?status=pending).
-	RouteRuleProposals = "/daemon/v1/rule-proposals"
-	// RouteRuleProposalApprove answers POST (ApproveProposal) with ApprovedProposal.
-	RouteRuleProposalApprove = "/daemon/v1/rule-proposals/{id}/approve"
-	// RouteRuleProposalDismiss answers POST with the dismissed RuleProposal.
-	RouteRuleProposalDismiss = "/daemon/v1/rule-proposals/{id}/dismiss"
-	// RouteExperimental answers GET with ExperimentalState and POST
-	// (SetExperimental) with the updated ExperimentalState.
-	RouteExperimental = "/daemon/v1/experimental"
-)
-
-// SSE notice kinds emitted on RouteEvents for rules, proposals, and experimental flags.
-const (
-	// NoticeRules says one or more atomic rules changed through the Daemon.
-	NoticeRules = "rules"
-	// NoticeRuleProposals says a rule proposal was queued, approved, or dismissed.
-	NoticeRuleProposals = "rule-proposals"
-	// NoticeExperimental says an experimental feature flag changed through the Daemon.
-	NoticeExperimental = "experimental"
-)
-
 // ExperimentalFile holds optional experimental feature flags under GlobalDir.
 const ExperimentalFile = "experimental.json"
 
@@ -70,7 +39,11 @@ type SetExperimental struct {
 	Remember *bool `json:"remember,omitempty"`
 }
 
-// AtomicRuleInfo is one Gotato-specific atomic behavioral rule file.
+// AtomicRuleInfo is one atomic rule, which is one file. Its Layer is the Scope a
+// SaveRule names it by, its Source the folder of that layer, and its Slug the
+// name of its file there, which RememberArgs calls the ID. Key names it among
+// the rules of every layer. Hash is of what the rule says, and Revision of the
+// whole file, which a change must still find.
 type AtomicRuleInfo struct {
 	Key   string `json:"key"`
 	Slug  string `json:"slug"`

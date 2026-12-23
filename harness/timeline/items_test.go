@@ -226,7 +226,7 @@ func TestNoticeCompactionAndRunEnd(t *testing.T) {
 
 func TestWorkspaceContextNoticeIsHiddenFromTimelineItems(t *testing.T) {
 	q := newSeq()
-	ws := models.Message{ID: "n-ws", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: contract.NoticeWorkspaceContext},
+	ws := models.Message{ID: "n-ws", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: contract.LetterWorkspaceContext},
 		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "<workspace>\n/repo\n</workspace>"}}}
 	s := fold([]core.Event{
 		core.RunStarted{Header: q.stored()},

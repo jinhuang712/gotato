@@ -14,7 +14,7 @@ import (
 // NoticeToolsOffered is the kind of the notice that tells a model which tools it
 // runs with call, by their definitions. It is appended to the conversation, so a
 // tool that comes, goes or changes leaves the request before it as it was.
-const NoticeToolsOffered = contract.NoticeToolsOffered
+const NoticeToolsOffered = contract.LetterToolsOffered
 
 // The words of a tools_offered notice.
 const (

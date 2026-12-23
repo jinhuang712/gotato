@@ -24,9 +24,9 @@ type SearchQuery struct {
 // SearchResult is the answer of GET RouteSearch: the Sessions of the list
 // whose title and conversation hold every word of the text between them,
 // each matched as plain text with no regard to case, most recently updated
-// first. The conversation is what the
-// person and the Agent said: the person's messages and the replies, as a
-// Client shows them, and no tool call, thinking or notice.
+// first. The conversation is what the person and the Agent said: the
+// person's messages and the replies, as a Client shows them, and no tool call,
+// thinking or notice.
 type SearchResult struct {
 	Sessions []SessionFound `json:"sessions"`
 }

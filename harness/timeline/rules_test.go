@@ -103,9 +103,9 @@ func wantGiven(t *testing.T, s *timeline.State, text string, want ...string) {
 }
 
 const (
-	inContext    = contract.NoticeWorkspaceContext
-	rulesChanged = contract.NoticeRulesChanged
-	activates    = contract.NoticeRulesActivated
+	inContext    = contract.LetterWorkspaceContext
+	rulesChanged = contract.LetterRulesChanged
+	activates    = contract.LetterRulesActivated
 	ownerKey     = "workspace:/w/alpha:owner"
 	shortKey     = "workspace:/w/alpha:short"
 )

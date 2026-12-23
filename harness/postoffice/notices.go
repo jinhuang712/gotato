@@ -36,9 +36,9 @@ const sessionRewoundText = "The conversation went back to this point, and what f
 // model its configuration changed between two Runs: workspace context, a rule
 // file, and a skill.
 const (
-	NoticeWorkspaceContext = contract.NoticeWorkspaceContext
-	NoticeRulesChanged     = contract.NoticeRulesChanged
-	NoticeRulesActivated   = contract.NoticeRulesActivated
+	NoticeWorkspaceContext = contract.LetterWorkspaceContext
+	NoticeRulesChanged     = contract.LetterRulesChanged
+	NoticeRulesActivated   = contract.LetterRulesActivated
 	NoticeSkillChanged     = "skill_changed"
 )
 

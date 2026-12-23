@@ -66,13 +66,13 @@ func TestAReplySaysWhatRulesItWasGiven(t *testing.T) {
 	short, _ := ruleIn(t, alpha, "short", "", "Keep every reply short.")
 
 	k.arrives("Start")
-	k.told(contract.NoticeWorkspaceContext, inFolder(alpha, owner))
+	k.told(contract.LetterWorkspaceContext, inFolder(alpha, owner))
 	k.works(1)
 	k.answers("Started.")
 	k.wants("after the first reply", []string{"1 rule"}, []string{"Now working in alpha", "Rules changed"})
 
 	k.arrives("Shorter")
-	k.told(contract.NoticeRulesChanged, "The rule short was added during this conversation.\n"+short)
+	k.told(contract.LetterRulesChanged, "The rule short was added during this conversation.\n"+short)
 	k.answers("Fine.")
 	k.wants("after a new rule", []string{"1 new rule", "1 rule"}, []string{"The rule short was added"})
 	k.click("1 new rule")
@@ -87,8 +87,8 @@ func TestAReplySaysWhatRulesItWasGiven(t *testing.T) {
 	}
 
 	k.arrives("Go on there")
-	k.told(contract.NoticeWorkspaceContext, "<workspace_delta>\n"+inFolder(beta)+"\n</workspace_delta>")
-	k.told(contract.NoticeRulesChanged, "Multiple rules were updated during this conversation.\n"+contract.RemovedRules([]string{"workspace:" + alpha + ":owner", "workspace:" + alpha + ":short"}))
+	k.told(contract.LetterWorkspaceContext, "<workspace_delta>\n"+inFolder(beta)+"\n</workspace_delta>")
+	k.told(contract.LetterRulesChanged, "Multiple rules were updated during this conversation.\n"+contract.RemovedRules([]string{"workspace:" + alpha + ":owner", "workspace:" + alpha + ":short"}))
 	k.answers("Moved.")
 	if !k.shows("Now working in beta\nGo on there") {
 		t.Errorf("the message says no new folder: %q", k.tt.Texts())
@@ -106,7 +106,7 @@ func TestARuleWithNoFileIsNoButton(t *testing.T) {
 	alpha := t.TempDir()
 	short, path := ruleIn(t, alpha, "short", "", "Keep every reply short.")
 	k.arrives("Start")
-	k.told(contract.NoticeWorkspaceContext, inFolder(alpha, short))
+	k.told(contract.LetterWorkspaceContext, inFolder(alpha, short))
 	k.works(1)
 	k.answers("Started.")
 	if err := os.Remove(path); err != nil {

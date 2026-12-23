@@ -167,7 +167,7 @@ func peekMessage(m models.Message) peekEntry {
 	if envelope, ok := contract.ParseAgentEnvelope(text); ok {
 		text = envelope.Body
 		if envelope.Kind != contract.AgentEnvelopeSchedule {
-			entry.From, entry.Status = envelope.From, envelope.Status
+			entry.From, entry.Status = envelope.From, string(envelope.Status)
 		}
 	}
 	if text == "" {

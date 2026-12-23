@@ -60,7 +60,7 @@ func TestSendWaitReturnsTheReplyAsItsToolResult(t *testing.T) {
 	if asked == nil || asked.Status != models.ToolResultStatusOK || text != "port 8080" {
 		t.Fatalf("ask = %+v %q, want the reply itself", asked, text)
 	}
-	if asked.Metadata[contract.MetaExpect] != contract.SendExpectMustRespond || asked.Metadata[contract.MetaReplyTo] == "" {
+	if asked.Metadata[contract.MetaExpect] != string(contract.SendExpectMustRespond) || asked.Metadata[contract.MetaReplyTo] == "" {
 		t.Errorf("ask metadata = %v, want must_respond and its reply_to", asked.Metadata)
 	}
 	peerID := asked.Metadata[contract.MetaTarget]

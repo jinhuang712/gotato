@@ -90,7 +90,7 @@ func (d *fakeDaemon) TaskOutput(ctx context.Context, id string, from int64, limi
 		return contract.TaskOutput{}, log.err
 	}
 	if limit == 0 {
-		limit = contract.MaxTaskOutput
+		limit = contract.MaxTaskOutputBytes
 	}
 	size := int64(len(log.text))
 	if from < 0 {

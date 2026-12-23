@@ -27,7 +27,7 @@ type handed struct {
 // name is the file's name, which a pasted one has none of.
 func (f handed) name() string {
 	name := filepath.Base(f.Path)
-	if f.Path == "" || strings.HasPrefix(name, contract.PastedName) {
+	if f.Path == "" || strings.HasPrefix(name, contract.PastedPrefix) {
 		return "pasted"
 	}
 	return name

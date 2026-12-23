@@ -136,7 +136,7 @@ func (s *localAttachmentStore) Put(_ context.Context, folder string, data []byte
 		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
 	}
 	sum := sha256.Sum256(data)
-	path := filepath.Join(dir, contract.PastedName+hex.EncodeToString(sum[:keptNameBytes])+keptEndings[http.DetectContentType(data)])
+	path := filepath.Join(dir, contract.PastedPrefix+hex.EncodeToString(sum[:keptNameBytes])+keptEndings[http.DetectContentType(data)])
 	if err := atomicfile.Write(path, data, keptFileMode); err != nil {
 		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
 	}

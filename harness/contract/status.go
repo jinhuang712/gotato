@@ -58,6 +58,16 @@ const (
 	// changed as a Run was admitted or a server was checked, or that a server
 	// connected, failed, listed other tools or stopped while idle.
 	NoticeMCPServers = "mcp-servers"
+	// NoticeSchedules says the list of active schedules changed.
+	NoticeSchedules = "schedules"
+	// NoticeRules says one or more atomic rules changed through the Daemon.
+	NoticeRules = "rules"
+	// NoticeRuleProposals says a rule proposal was queued, approved, or
+	// dismissed.
+	NoticeRuleProposals = "rule-proposals"
+	// NoticeExperimental says an experimental feature flag changed through the
+	// Daemon.
+	NoticeExperimental = "experimental"
 )
 
 // Notice is one event of RouteEvents: its Kind is the event's name.

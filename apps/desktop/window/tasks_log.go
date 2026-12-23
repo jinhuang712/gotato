@@ -15,7 +15,7 @@ const (
 	// latest message, logKeep how much an open one keeps, and logFull how much
 	// the full log shows, in bytes.
 	logPeek = 8 << 10
-	logKeep = contract.MaxTaskOutput
+	logKeep = contract.MaxTaskOutputBytes
 	logFull = 1 << 20
 
 	// openEvery and foldedEvery are the time between two reads of a task, and

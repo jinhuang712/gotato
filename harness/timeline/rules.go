@@ -99,14 +99,14 @@ func (s *State) ruleNotice(kind, text string) bool {
 func (w *ruleWatch) notice(kind, text string, number uint64) bool {
 	next := given{number: number, rules: slices.Clone(w.given.rules), out: slices.Clone(w.given.out), place: w.given.place}
 	switch kind {
-	case contract.NoticeWorkspaceContext:
+	case contract.LetterWorkspaceContext:
 		w.moveTo(&next, text)
 		if !strings.HasPrefix(text, "<workspace_delta>") {
 			w.giveAll(&next, rulesIn(text))
 		}
-	case contract.NoticeRulesActivated:
+	case contract.LetterRulesActivated:
 		w.give(&next, rulesIn(text))
-	case contract.NoticeRulesChanged:
+	case contract.LetterRulesChanged:
 		for _, key := range contract.RemovedRuleKeys(text) {
 			w.drop(&next, next.withKey(key))
 		}

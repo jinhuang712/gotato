@@ -76,7 +76,7 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 	if status == core.RunStatusCompleted && child.spawnOutput == contract.SpawnOutputNone {
 		body = "completed"
 	}
-	message, _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, contract.FormatSpawnCallback(childID, string(status), body))
+	message, _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, contract.FormatSpawnCallback(childID, contract.SpawnStatus(status), body))
 	h.reportSent(key, models.MessageID(message), err)
 }
 

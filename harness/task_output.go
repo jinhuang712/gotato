@@ -39,7 +39,7 @@ func (h *Harness) taskOutput(w http.ResponseWriter, r *http.Request) {
 // outputRange reads the range that a request asks of a task's output.
 func outputRange(r *http.Request) (from int64, limit int, err error) {
 	query := r.URL.Query()
-	limit = contract.MaxTaskOutput
+	limit = contract.MaxTaskOutputBytes
 	if text := query.Get("from"); text != "" {
 		if from, err = strconv.ParseInt(text, 10, 64); err != nil {
 			return 0, 0, errOutputRange
@@ -51,5 +51,5 @@ func outputRange(r *http.Request) (from int64, limit int, err error) {
 			return 0, 0, errOutputRange
 		}
 	}
-	return from, min(limit, contract.MaxTaskOutput), nil
+	return from, min(limit, contract.MaxTaskOutputBytes), nil
 }

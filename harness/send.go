@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -27,7 +28,7 @@ type validatedSend struct {
 	delivery string
 	kind     host.MessageKind
 	mode     string
-	expect   string
+	expect   contract.SendExpect
 	// token is the reply_to of a reply, or names the wait of a send that has one.
 	token string
 }
@@ -101,17 +102,17 @@ func (s validatedSend) byDefault() bool {
 }
 
 // validateSendMode fills in mode, and the expect that goes with it.
-func validateSendMode(args contract.SendArgs) (mode, expect, errMsg string) {
+func validateSendMode(args contract.SendArgs) (mode string, expect contract.SendExpect, errMsg string) {
 	mode = orDefault(strings.TrimSpace(args.Mode), contract.SendModeAsync)
-	expect = strings.TrimSpace(args.Expect)
+	expect = contract.SendExpect(strings.TrimSpace(string(args.Expect)))
 	switch mode {
 	case contract.SendModeAsync:
-		expect = orDefault(expect, contract.SendExpectNotifyOnly)
+		expect = cmp.Or(expect, contract.SendExpectNotifyOnly)
 	case contract.SendModeWait:
 		if expect == contract.SendExpectNotifyOnly {
 			return "", "", "mode wait needs a reply, which notify_only declines; omit expect, or use mode async."
 		}
-		expect = orDefault(expect, contract.SendExpectMustRespond)
+		expect = cmp.Or(expect, contract.SendExpectMustRespond)
 	default:
 		return "", "", fmt.Sprintf("invalid mode %q; use async or wait.", mode)
 	}
@@ -167,7 +168,7 @@ func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validat
 	meta := map[string]string{
 		contract.MetaTarget:   req.to,
 		contract.MetaDelivery: req.delivery,
-		contract.MetaExpect:   req.expect,
+		contract.MetaExpect:   string(req.expect),
 	}
 	if req.token != "" {
 		framed = contract.FormatAgentRequest(callerID, req.token, req.message)

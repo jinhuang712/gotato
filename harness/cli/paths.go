@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -45,7 +43,7 @@ func attachment(dir, name string, number int) (contract.Attachment, error) {
 		kind = contract.AttachedFolder
 	case !info.Mode().IsRegular():
 		return contract.Attachment{}, fmt.Errorf("expected file or folder: %s", name)
-	case slices.Contains(imageEndings, strings.ToLower(filepath.Ext(name))):
+	case contract.IsImage(name):
 		kind = contract.AttachedImage
 	}
 	a := contract.Attachment{Path: name, Label: fmt.Sprintf("%s #%d", kind, number)}
@@ -54,5 +52,3 @@ func attachment(dir, name string, number int) (contract.Attachment, error) {
 	}
 	return a, nil
 }
-
-var imageEndings = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".tiff", ".tif", ".bmp"}

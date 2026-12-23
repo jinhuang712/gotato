@@ -76,7 +76,7 @@ func TestAgentEnvelopeRoundTrip(t *testing.T) {
 			t.Fatalf("ParseAgentEnvelope failed for %q", raw)
 		}
 		if env.Kind != AgentEnvelopeSchedule || env.From != "sched-deadbeef" ||
-			env.Status != "0 9 * * 1-5" || env.Body != "check CI status" {
+			env.Status != "" || env.Body != "check CI status" {
 			t.Fatalf("env = %+v", env)
 		}
 	})

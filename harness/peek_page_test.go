@@ -285,7 +285,7 @@ func TestPeekCutsAnEntryThatIsLargerThanAPage(t *testing.T) {
 		"many calls":              replied("", calls...),
 		"text that JSON escapes":  replied(strings.Repeat("\x01", maxPeekBytes)),
 		"a tool of a long name":   replied("", models.ToolCall{ID: "1", ToolID: huge}),
-		"a sender of a long name": said("[agent_message from=" + huge + " expect=" + contract.SendExpectNotifyOnly + "]\nhello"),
+		"a sender of a long name": said("[agent_message from=" + huge + " expect=" + string(contract.SendExpectNotifyOnly) + "]\nhello"),
 	} {
 		t.Run(what, func(t *testing.T) {
 			t.Parallel()

@@ -103,7 +103,7 @@ func TestTimelineParsesAgentEnvelopes(t *testing.T) {
 		t.Errorf("spawn callback = %+v", items[2].Agent)
 	}
 	if items[3].Agent == nil || items[3].Agent.Kind != contract.AgentEnvelopeSchedule ||
-		items[3].Agent.From != "sched-1234" || items[3].Agent.Status != "0 9 * * *" || items[3].Agent.Body != "daily digest" {
+		items[3].Agent.From != "sched-1234" || items[3].Agent.Status != "" || items[3].Agent.Body != "daily digest" {
 		t.Errorf("scheduled run = %+v", items[3].Agent)
 	}
 }

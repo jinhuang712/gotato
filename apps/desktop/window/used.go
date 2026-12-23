@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -46,7 +47,7 @@ const (
 var fileKindNames = []string{fileDocuments, fileSheets, fileImages, fileCode, fileOther}
 
 // fileKindEndings are the endings of each kind of file but images, whose
-// endings are the ones a file is handed over as an image by (imageEndings).
+// endings are the ones a file is handed over as an image by (contract.IsImage).
 var fileKindEndings = map[string][]string{
 	fileDocuments: {".pdf", ".doc", ".docx", ".odt", ".rtf", ".pages", ".ppt", ".pptx", ".odp", ".key", ".txt", ".md", ".markdown"},
 	fileSheets:    {".xls", ".xlsx", ".ods", ".numbers", ".csv", ".tsv"},
@@ -69,7 +70,7 @@ var codeNames = []string{
 func fileKindOf(path string) string {
 	ending := strings.ToLower(filepath.Ext(path))
 	switch {
-	case slices.Contains(imageEndings, ending):
+	case contract.IsImage(path):
 		return fileImages
 	case slices.Contains(codeNames, strings.ToLower(filepath.Base(path))):
 		return fileCode

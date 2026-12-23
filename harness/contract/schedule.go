@@ -2,16 +2,6 @@ package contract
 
 import "time"
 
-// Daemon routes and notice kind for scheduled spawns.
-const (
-	// RouteSchedules answers GET with a ScheduleList.
-	RouteSchedules = "/daemon/v1/schedules"
-	// RouteSchedule answers DELETE by canceling and removing the schedule {id}.
-	RouteSchedule = "/daemon/v1/schedules/{id}"
-	// NoticeSchedules says the list of active schedules changed.
-	NoticeSchedules = "schedules"
-)
-
 // Schedule kinds.
 const (
 	ScheduleKindOnce     = "once"

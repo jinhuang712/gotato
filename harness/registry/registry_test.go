@@ -181,7 +181,7 @@ func TestContextBuilderLeadsWithTheSetting(t *testing.T) {
 		return models.Message{Role: role, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: says}}}
 	}
 	messages := map[string]models.Message{"reply": text(models.RoleAssistant, "reply"), "result": text(models.RoleToolResult, "result")}
-	for name, kind := range map[string]string{"workspace": contract.NoticeWorkspaceContext, "tools": contract.NoticeToolsOffered, "stopped": "run_stopped"} {
+	for name, kind := range map[string]string{"workspace": contract.LetterWorkspaceContext, "tools": contract.LetterToolsOffered, "stopped": "run_stopped"} {
 		notice := text(models.RoleNotice, name)
 		notice.Notice = &models.NoticeInfo{Kind: kind}
 		messages[name] = notice

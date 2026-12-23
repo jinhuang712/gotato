@@ -332,7 +332,7 @@ func leadWithSetting(msgs []models.Message) []models.Message {
 // isSetting reports whether m is a notice of the workspace or of the tools.
 func isSetting(m models.Message) bool {
 	return m.Role == models.RoleNotice && m.Notice != nil &&
-		(m.Notice.Kind == contract.NoticeWorkspaceContext || m.Notice.Kind == contract.NoticeToolsOffered)
+		(m.Notice.Kind == contract.LetterWorkspaceContext || m.Notice.Kind == contract.LetterToolsOffered)
 }
 
 // isPrompt reports whether m is a message of the person, and not text the

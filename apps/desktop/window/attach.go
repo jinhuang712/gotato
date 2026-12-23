@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,15 +15,12 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// imageEndings are the endings of the files that are handed over as images.
-var imageEndings = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".tiff", ".tif", ".bmp"}
-
 // kindOf is the kind of the file at path, as its label names it.
 func kindOf(path string) string {
 	if info, err := os.Stat(path); err == nil && info.IsDir() {
 		return contract.AttachedFolder
 	}
-	if slices.Contains(imageEndings, strings.ToLower(filepath.Ext(path))) {
+	if contract.IsImage(path) {
 		return contract.AttachedImage
 	}
 	return contract.AttachedFile

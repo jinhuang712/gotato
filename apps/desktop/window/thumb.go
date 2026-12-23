@@ -15,6 +15,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"golang.org/x/image/draw"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 const (
@@ -63,8 +65,7 @@ func newThumbs(ctx context.Context, preview previewer, post func(fn func())) thu
 
 // pictured reports whether a picture can be made of a file.
 func (t *thumbs) pictured(f handed) bool {
-	ending := strings.ToLower(filepath.Ext(f.Path))
-	return f.Path == "" || slices.Contains(imageEndings, ending) || (t.preview != nil && slices.Contains(previewEndings, ending))
+	return f.Path == "" || contract.IsImage(f.Path) || (t.preview != nil && slices.Contains(previewEndings, strings.ToLower(filepath.Ext(f.Path))))
 }
 
 // of returns the picture of a file, which is nil until it is made, and
@@ -129,7 +130,7 @@ func imageData(f handed) ([]byte, error) {
 	if f.Path == "" {
 		return f.Data, nil
 	}
-	if !slices.Contains(imageEndings, strings.ToLower(filepath.Ext(f.Path))) {
+	if !contract.IsImage(f.Path) {
 		return nil, errNoPicture
 	}
 	return os.ReadFile(f.Path)

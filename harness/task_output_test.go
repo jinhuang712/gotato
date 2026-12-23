@@ -38,15 +38,15 @@ func TestTaskOutputRoute(t *testing.T) {
 		code      string
 		want      asked
 	}{
-		{"t1", "", http.StatusOK, "", asked{"t1", 0, contract.MaxTaskOutput}},
+		{"t1", "", http.StatusOK, "", asked{"t1", 0, contract.MaxTaskOutputBytes}},
 		{"t1", "?from=-4096&max=10", http.StatusOK, "", asked{"t1", -4096, 10}},
-		{"t1", "?from=7&max=99999999", http.StatusOK, "", asked{"t1", 7, contract.MaxTaskOutput}},
-		{"../t1", "", http.StatusOK, "", asked{"../t1", 0, contract.MaxTaskOutput}},
+		{"t1", "?from=7&max=99999999", http.StatusOK, "", asked{"t1", 7, contract.MaxTaskOutputBytes}},
+		{"../t1", "", http.StatusOK, "", asked{"../t1", 0, contract.MaxTaskOutputBytes}},
 		{"t1", "?from=x", http.StatusBadRequest, "invalid_argument", asked{}},
 		{"t1", "?max=3", http.StatusBadRequest, "invalid_argument", asked{}},
-		{"none", "", http.StatusNotFound, "not_found", asked{"none", 0, contract.MaxTaskOutput}},
-		{"gone", "", http.StatusGone, contract.CodeOutputGone, asked{"gone", 0, contract.MaxTaskOutput}},
-		{"unavailable", "", http.StatusNotImplemented, contract.CodeOutputUnavailable, asked{"unavailable", 0, contract.MaxTaskOutput}},
+		{"none", "", http.StatusNotFound, "not_found", asked{"none", 0, contract.MaxTaskOutputBytes}},
+		{"gone", "", http.StatusGone, contract.CodeOutputGone, asked{"gone", 0, contract.MaxTaskOutputBytes}},
+		{"unavailable", "", http.StatusNotImplemented, contract.CodeOutputUnavailable, asked{"unavailable", 0, contract.MaxTaskOutputBytes}},
 	} {
 		got = asked{}
 		var body struct {

@@ -20,11 +20,11 @@ const EnvRunDir = "GOTATO_RUN_DIR"
 const RunDirMode = 0o700
 
 // SocketPath is the path of the socket of the Daemon with pid in runDir.
-func SocketPath(runDir string, pid int) string { return socketPath(runDir, strconv.Itoa(pid)) }
+func SocketPath(runDir string, pid int) string { return socketNamed(runDir, strconv.Itoa(pid)) }
 
-// socketPath is SocketPath for a pid, or for "*", which gives the pattern of
+// socketNamed is SocketPath for a pid, or for "*", which gives the pattern of
 // them all.
-func socketPath(runDir, pid string) string {
+func socketNamed(runDir, pid string) string {
 	return filepath.Join(runDir, socketPrefix+pid+socketSuffix)
 }
 
@@ -47,7 +47,7 @@ func SocketPID(socket string) int {
 // killed is among them, until another Daemon starts there.
 func Sockets(runDir string) []string {
 	// The pattern is well formed, so there is no error to report.
-	paths, _ := filepath.Glob(socketPath(runDir, "*"))
+	paths, _ := filepath.Glob(socketNamed(runDir, "*"))
 	made := make(map[string]time.Time, len(paths))
 	for _, path := range paths {
 		if info, err := os.Stat(path); err == nil {

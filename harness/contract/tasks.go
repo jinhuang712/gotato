@@ -11,8 +11,8 @@ const (
 	CodeOutputUnavailable = "output_unavailable"
 )
 
-// MaxTaskOutput is the most bytes of a task's output one TaskOutput covers.
-const MaxTaskOutput = 256 << 10
+// MaxTaskOutputBytes is the most bytes of a task's output one TaskOutput covers.
+const MaxTaskOutputBytes = 256 << 10
 
 // TaskInfo is one background task.
 type TaskInfo struct {

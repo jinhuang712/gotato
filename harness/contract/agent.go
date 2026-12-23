@@ -2,7 +2,6 @@ package contract
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 )
 
@@ -107,10 +106,14 @@ const (
 	SendDeliveryQueue     = "queue"
 )
 
-// Send response expectations.
+// SendExpect says whether a send asks for a reply.
+type SendExpect string
+
 const (
-	SendExpectNotifyOnly  = "notify_only"
-	SendExpectMustRespond = "must_respond"
+	// SendExpectNotifyOnly says no reply is needed.
+	SendExpectNotifyOnly SendExpect = "notify_only"
+	// SendExpectMustRespond asks for one.
+	SendExpectMustRespond SendExpect = "must_respond"
 )
 
 // SpawnArgs are the arguments of ToolSpawn.
@@ -165,12 +168,12 @@ type ScenarioList struct {
 type SendArgs struct {
 	ToolCallRecapArgs
 
-	To       string `json:"to" description:"Session ID of the recipient, in your collaboration group"`
-	Message  string `json:"message" description:"Message to deliver"`
-	Delivery string `json:"delivery,omitempty" enum:"steer,interrupt,queue" description:"How it enters a running Session. Default: steer. steer enters at the next Turn boundary; interrupt cuts the current model call; queue waits until the current Run settles"`
-	Mode     string `json:"mode,omitempty" enum:"async,wait" description:"Default: async. async returns once delivered; wait returns the reply as this call's result, waiting up to 60s, and implies must_respond"`
-	Expect   string `json:"expect,omitempty" enum:"notify_only,must_respond" description:"Default: notify_only, or must_respond with mode wait, which excludes notify_only. notify_only says no reply is needed; must_respond asks for one, which in mode async reaches you later through send"`
-	ReplyTo  string `json:"reply_to,omitempty" description:"Only to answer a message that names a reply_to: copy it exactly. Omit mode, delivery and expect"`
+	To       string     `json:"to" description:"Session ID of the recipient, in your collaboration group"`
+	Message  string     `json:"message" description:"Message to deliver"`
+	Delivery string     `json:"delivery,omitempty" enum:"steer,interrupt,queue" description:"How it enters a running Session. Default: steer. steer enters at the next Turn boundary; interrupt cuts the current model call; queue waits until the current Run settles"`
+	Mode     string     `json:"mode,omitempty" enum:"async,wait" description:"Default: async. async returns once delivered; wait returns the reply as this call's result, waiting up to 60s, and implies must_respond"`
+	Expect   SendExpect `json:"expect,omitempty" enum:"notify_only,must_respond" description:"Default: notify_only, or must_respond with mode wait, which excludes notify_only. notify_only says no reply is needed; must_respond asks for one, which in mode async reaches you later through send"`
+	ReplyTo  string     `json:"reply_to,omitempty" description:"Only to answer a message that names a reply_to: copy it exactly. Omit mode, delivery and expect"`
 }
 
 // The actions of ToolControl.
@@ -193,26 +196,38 @@ type ControlArgs struct {
 	Action    string `json:"action" enum:"pause,resume,terminate,detach" description:"pause lets work in flight finish and then holds the Session until you resume it or your own work ends; resume lets it go on; terminate ends its current work and keeps its history, so a later send can start it again; detach makes it independent, and it does not report back"`
 }
 
-// AgentEnvelopeKind identifies harness-framed inter-session messages.
+// AgentEnvelopeKind is what a message that the harness framed is.
+type AgentEnvelopeKind string
+
 const (
-	AgentEnvelopeMessage  = "agent_message"
-	AgentEnvelopeCallback = "spawn_callback"
-	AgentEnvelopeSchedule = "scheduled_run"
+	// AgentEnvelopeMessage is a send of another Session.
+	AgentEnvelopeMessage AgentEnvelopeKind = "agent_message"
+	// AgentEnvelopeCallback is the result of a background helper.
+	AgentEnvelopeCallback AgentEnvelopeKind = "spawn_callback"
+	// AgentEnvelopeSchedule is the prompt of a schedule.
+	AgentEnvelopeSchedule AgentEnvelopeKind = "scheduled_run"
 )
 
-// AgentEnvelope holds parsed metadata and body of a harness-framed inter-session message.
+// SpawnStatus is how the Run of a helper ended, in the runtime's words.
+type SpawnStatus string
+
+// AgentEnvelope is a message that the harness framed, read back.
 type AgentEnvelope struct {
-	Kind   string `json:"kind"`
-	From   string `json:"from,omitempty"`
-	Expect string `json:"expect,omitempty"`
+	Kind AgentEnvelopeKind
+	// From is the Session it comes from, or the schedule.
+	From string
+	// Expect is that of an AgentEnvelopeMessage.
+	Expect SendExpect
 	// ReplyTo is what a reply must name to reach the send call that waits for it.
-	ReplyTo string `json:"reply_to,omitempty"`
-	Status  string `json:"status,omitempty"`
-	Body    string `json:"body"`
+	ReplyTo string
+	// Status is that of an AgentEnvelopeCallback.
+	Status SpawnStatus
+	Body   string
 }
 
-// FormatAgentMessage formats a cross-session send payload without using system-role notices.
-func FormatAgentMessage(from, expect, body string) string {
+// FormatAgentMessage is the text a model reads of a send whose caller does not
+// wait. A line of it says whether a reply is expected.
+func FormatAgentMessage(from string, expect SendExpect, body string) string {
 	hint := "Notification only — no reply back is needed."
 	if expect == SendExpectMustRespond {
 		hint = fmt.Sprintf("Reply expected — respond to %s using send(to=%q, message=...) when ready.", from, from)
@@ -229,7 +244,7 @@ func FormatAgentRequest(from, replyTo, body string) string {
 }
 
 // FormatSpawnCallback formats a completed background notify Session result for its caller.
-func FormatSpawnCallback(childID, status, body string) string {
+func FormatSpawnCallback(childID string, status SpawnStatus, body string) string {
 	return fmt.Sprintf("[spawn_callback session=%s status=%s]\n%s", childID, status, body)
 }
 
@@ -244,12 +259,13 @@ func ParseAgentEnvelope(text string) (AgentEnvelope, bool) {
 	if !ok || !strings.HasPrefix(first, "[") || !strings.HasSuffix(first, "]") {
 		return AgentEnvelope{}, false
 	}
-	inner, exprVal := extractEnvelopeExpr(first[1 : len(first)-1])
-	fields := strings.Fields(inner)
-	if len(fields) == 0 || !isAgentEnvelopeKind(fields[0]) {
+	// The expression of a schedule may hold spaces and stands last; no reader needs it.
+	header, _, _ := strings.Cut(first[1:len(first)-1], " expr=")
+	fields := strings.Fields(header)
+	if len(fields) == 0 || !AgentEnvelopeKind(fields[0]).known() {
 		return AgentEnvelope{}, false
 	}
-	env := AgentEnvelope{Kind: fields[0], Status: exprVal, Body: strings.TrimSpace(rest)}
+	env := AgentEnvelope{Kind: AgentEnvelopeKind(fields[0]), Body: strings.TrimSpace(rest)}
 	parseEnvelopeFields(fields[1:], &env)
 	if env.Kind == AgentEnvelopeMessage {
 		env.Body = stripEnvelopeHint(env.Body)
@@ -257,21 +273,12 @@ func ParseAgentEnvelope(text string) (AgentEnvelope, bool) {
 	return env, true
 }
 
-func extractEnvelopeExpr(inner string) (rest, expr string) {
-	prefix, rawExpr, hasExpr := strings.Cut(inner, " expr=")
-	if !hasExpr {
-		return inner, ""
-	}
-	if unquoted, err := strconv.Unquote(rawExpr); err == nil {
-		return prefix, unquoted
-	}
-	return prefix, rawExpr
+// known reports whether the harness frames messages of the kind.
+func (k AgentEnvelopeKind) known() bool {
+	return k == AgentEnvelopeMessage || k == AgentEnvelopeCallback || k == AgentEnvelopeSchedule
 }
 
-func isAgentEnvelopeKind(kind string) bool {
-	return kind == AgentEnvelopeMessage || kind == AgentEnvelopeCallback || kind == AgentEnvelopeSchedule
-}
-
+// parseEnvelopeFields reads the "key=value" fields of a header into env.
 func parseEnvelopeFields(fields []string, env *AgentEnvelope) {
 	for _, kv := range fields {
 		k, v, has := strings.Cut(kv, "=")
@@ -282,15 +289,16 @@ func parseEnvelopeFields(fields []string, env *AgentEnvelope) {
 		case "from", "session", "schedule":
 			env.From = v
 		case "expect":
-			env.Expect = v
+			env.Expect = SendExpect(v)
 		case "reply_to":
 			env.ReplyTo = v
 		case "status":
-			env.Status = v
+			env.Status = SpawnStatus(v)
 		}
 	}
 }
 
+// stripEnvelopeHint is body without the line to the model that starts it.
 func stripEnvelopeHint(body string) string {
 	if _, afterHint, has := strings.Cut(body, "\n\n"); has && strings.HasPrefix(body, "(") {
 		return strings.TrimSpace(afterHint)

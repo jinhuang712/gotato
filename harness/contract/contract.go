@@ -55,19 +55,9 @@ func SkillOf(toolID string) (name string, ok bool) {
 	return strings.CutPrefix(toolID, SkillGroup+".")
 }
 
-// NoticeToolsOffered is the kind of the notice that gives a model the tools it
-// runs with call. It is about the model's tools and not the conversation, so a
-// Client shows no Item for it.
-const NoticeToolsOffered = "tools_offered"
-
 // ScratchpadEnv names the environment variable that holds the path of the
 // calling Session's Scratchpad in every command the shell tool runs.
 const ScratchpadEnv = "GOTATO_SCRATCHPAD"
-
-// NoticeWorkspaceContext is the kind of the append-only Session notice that
-// carries a Session's workspace binding, rules, folder instructions, and skill
-// catalog. A Client shows the rules and the place it gives, and not its text.
-const NoticeWorkspaceContext = "workspace_context"
 
 // The keys of the facts a tool result carries in its Metadata. Code writes
 // them and a Client reads them, so no model token is spent on them.
@@ -106,9 +96,9 @@ const (
 )
 
 // ChangedFile is one file a command changed in the workspace, or in a folder a
-// named Workspace binds: its absolute path, and whether the command created
-// or deleted it. A command's change
-// has no line counts, since the file's earlier content was not kept.
+// named Workspace binds: its absolute path, and whether the command created or
+// deleted it. A command's change has no line counts, since the file's earlier
+// content was not kept.
 type ChangedFile struct {
 	Path    string `json:"path"`
 	Created bool   `json:"created,omitempty"`
@@ -139,7 +129,8 @@ const (
 // ToolCallRecapArgs is the argument every built-in tool takes for a tool call
 // recap (core.ToolCallRecapArgument): a few words on what the call is for,
 // which the runtime takes out before the tool runs and a compaction keeps once
-// the call itself is compacted. Calls made together for one purpose share one, in the first.
+// the call itself is compacted. Calls made together for one purpose share one,
+// in the first.
 type ToolCallRecapArgs struct {
 	ToolCallRecap string `json:"tool_call_recap,omitempty" description:"Purpose kept after compaction. One phrase without punctuation, on the first call per shared purpose."`
 }

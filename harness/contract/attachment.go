@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -31,9 +32,18 @@ const (
 	AttachedFolder = "Folder"
 )
 
-// PastedName starts the name of a file that had no path, which the Daemon
+// imageEndings are the endings of the files that are handed over as images.
+var imageEndings = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".heic", ".heif", ".tiff", ".tif", ".bmp"}
+
+// IsImage reports whether the file at path is handed over as AttachedImage, by
+// its ending.
+func IsImage(path string) bool {
+	return slices.Contains(imageEndings, strings.ToLower(filepath.Ext(path)))
+}
+
+// PastedPrefix starts the name of a file that had no path, which the Daemon
 // keeps.
-const PastedName = "pasted-"
+const PastedPrefix = "pasted-"
 
 // attachedLabel is the form of a Label.
 const attachedLabel = `(?:` + AttachedImage + `|` + AttachedFile + `|` + AttachedFolder + `) #[1-9][0-9]{0,5}`

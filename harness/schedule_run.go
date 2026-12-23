@@ -62,7 +62,7 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 	h.orch.sched.recordOutcome(entry.ID, childID, string(core.RunStatusFailed))
 	// A schedule that comes again says so in the list alone; the parent of one that never comes back waits for its report.
 	if entry.Kind == contract.ScheduleKindOnce && entry.Mode == contract.SpawnModeNotify && entry.ParentSession != "" && !h.isHumanStopped(h.ctx, entry.ParentSession) {
-		text := contract.FormatSpawnCallback(entry.ID, string(core.RunStatusFailed), "The scheduled session could not start: "+err.Error())
+		text := contract.FormatSpawnCallback(entry.ID, contract.SpawnStatus(core.RunStatusFailed), "The scheduled session could not start: "+err.Error())
 		_, _, _ = h.deliverToSession(h.ctx, entry.ParentSession, host.MessageKindSteer, text)
 	}
 }

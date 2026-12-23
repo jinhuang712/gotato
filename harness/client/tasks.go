@@ -21,7 +21,7 @@ func (c *Client) StopTask(ctx context.Context, id string) error {
 
 // TaskOutput returns what the background task id wrote, from the byte from on,
 // or from as far back from the end as a negative from says. The answer covers
-// at most limit bytes, or contract.MaxTaskOutput with limit 0; the output goes
+// at most limit bytes, or contract.MaxTaskOutputBytes with limit 0; the output goes
 // on at its Next. It fails with contract.CodeOutputGone when the log was
 // removed.
 func (c *Client) TaskOutput(ctx context.Context, id string, from int64, limit int) (contract.TaskOutput, error) {
