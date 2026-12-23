@@ -139,37 +139,6 @@ func (it *letterItem) letter() string {
 	return string(rune('A' + it.key - ui.KeyA))
 }
 
-// contextMenu gives target a menu that a right click, the menu key or
-// Shift+F10 opens. fill makes its entries anew each time it opens; a menu with
-// no entry does not show.
-func (a *App) contextMenu(target ui.Element, fill func(m *letterMenu)) {
-	open := ui.NewSignal(false)
-	a.popupMenu(ui.ContextMenuBase(target, open), open, fill)
-}
-
-// buttonMenu returns the button that opens a menu placed by it as place says,
-// showing while open is true. fill makes the entries anew each time it opens.
-func (a *App) buttonMenu(open *ui.Signal[bool], place ui.Placement, fill func(m *letterMenu)) ui.Element {
-	parts := ui.MenuBase(open)
-	a.popupMenu(parts, open, fill, place)
-	return parts.Trigger
-}
-
-// popupMenu makes the menu of parts while open is true.
-func (a *App) popupMenu(parts *ui.MenuParts, open *ui.Signal[bool], fill func(m *letterMenu), place ...ui.Placement) {
-	m := &letterMenu{parts: parts, ran: &a.ranKey}
-	parts.Popup(func(panel ui.Element) {
-		m.items = nil
-		ui.Untrack(func() struct{} { fill(m); return struct{}{} })
-		if !slices.ContainsFunc(m.items, func(it *letterItem) bool { return !it.line }) {
-			open.Set(false)
-			return
-		}
-		a.panelEscape(panel, open)
-		m.draw(panel)
-	}, place...)
-}
-
 // draw makes the panel and the rows of the menu.
 func (m *letterMenu) draw(panel ui.Element) {
 	panel.Style(letterPanel).OnKey(m.key)
@@ -270,16 +239,4 @@ func (m *letterMenu) runOf(key ui.Key) func() {
 // a label by.
 func letterOrDigit(key ui.Key) bool {
 	return key >= ui.KeyA && key <= ui.KeyZ || key >= ui.Key0 && key <= ui.Key9
-}
-
-// heldKey takes the repeats of the key that ran an entry of a menu, until
-// another press. The window's root hears them after a text field, which leaves
-// the keys that type, and before they type.
-func (a *App) heldKey(k ui.KeyEvent) bool {
-	if !k.Repeat {
-		a.ranKey = ui.KeyUnknown
-		return false
-	}
-	// [DATA-LOSS] R held a little long on Rename would type over the title, which is selected in its field.
-	return k.Key != ui.KeyUnknown && k.Key == a.ranKey
 }

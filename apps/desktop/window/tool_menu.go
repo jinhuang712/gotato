@@ -10,7 +10,7 @@ import (
 // default. Copy input keeps the original arguments, not the line's summary.
 func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, open func() bool) {
 	c := ui.Current()
-	a.contextMenu(line, func(m *letterMenu) {
+	a.popups.contextMenu(line, func(m *letterMenu) {
 		action, glyph := "Expand", menuUnfold
 		if open() {
 			action, glyph = "Collapse", menuFold

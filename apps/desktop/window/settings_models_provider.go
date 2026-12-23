@@ -195,7 +195,7 @@ func (m *modelsView) signInLabel() string {
 func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 	a := m.a
 	open := ui.NewSignal(false)
-	more := a.buttonMenu(open, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
+	more := a.popups.buttonMenu(open, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
 		if p.ID == contract.ProviderChatGPT {
 			menu.Item("Sign in again", ui.KeyS).OnClick(m.startSignIn)
 			return

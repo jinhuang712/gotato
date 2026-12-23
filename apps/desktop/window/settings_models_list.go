@@ -256,7 +256,7 @@ func (m *modelsView) defaultCell(x contract.ShownModel, hovered *ui.Signal[bool]
 // defaultMenu gives a model's row the menu that makes it the default,
 // which holds its item while can says the model can be made the default.
 func (m *modelsView) defaultMenu(row ui.Element, id string, can func() bool) {
-	m.a.contextMenu(row, func(menu *letterMenu) {
+	m.a.popups.contextMenu(row, func(menu *letterMenu) {
 		if can() {
 			menu.Item("Make default", ui.KeyM).OnClick(func() { m.makeDefault(id) })
 		}

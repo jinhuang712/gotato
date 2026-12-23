@@ -32,7 +32,7 @@ const (
 // does to the open conversation as a whole. The menu lines up with the
 // button's end, under it.
 func (a *App) headerMenu(cv *conversation) {
-	more := a.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+	more := a.popups.buttonMenu(a.moreOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
 		running := a.convs.menuRunning(cv.id)
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.rename.start(renameTarget{id: cv.id, inHeader: true}) })
 		m.Item("Fork", ui.KeyF).Icon(iconFork).DisabledWhen(running).OnClick(func() { a.forkWhole(cv.id) })

@@ -81,7 +81,7 @@ func (b *sidebar) spaceChevron(it sideItem) {
 // second step of Delete.
 func (b *sidebar) spaceMenu(head ui.Element, it sideItem) {
 	a := b.a
-	a.contextMenu(head, func(m *letterMenu) {
+	a.popups.contextMenu(head, func(m *letterMenu) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(it.path) })
 		m.Item("Open", ui.KeyO).Icon(menuLaunch).OnClick(func() { a.spaces.open(it.space) })
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() {

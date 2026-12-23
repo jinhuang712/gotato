@@ -139,8 +139,10 @@ type App struct {
 	compose composerView
 	// panes is what shows under the header.
 	panes *panes
-	// prefs are how the person likes the window to look, and the shortcuts.
-	prefs preferences
+	// prefs are how the person likes the window to look, and the shortcuts,
+	// and popups opens the menus and the panels over it.
+	prefs  *preferences
+	popups *popups
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
 	spaces spaceState
@@ -163,9 +165,6 @@ type App struct {
 	rename   renaming
 	moreOpen *ui.Signal[bool]
 	find     finder
-	// ranKey is the key that last ran an entry of a menu, until another is
-	// pressed.
-	ranKey ui.Key
 }
 
 // linkState is how the connection to the Daemon stands.
@@ -211,6 +210,7 @@ func New(cfg Config) *App {
 		back:        ui.NewSignal(goingBack{}),
 		prefs:       newPreferences(cfg.PrefsPath),
 	}
+	a.popups = &popups{prefs: a.prefs}
 	a.now = func() time.Time { return a.cfg.Now() }
 	a.initViews()
 	return a

@@ -142,7 +142,7 @@ func (m *modelsView) pageProblem() {
 // is suggested, the files the page writes, and a refresh of the catalog.
 func (m *modelsView) modelsMenu() {
 	a := m.a
-	more := a.buttonMenu(m.menuOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
+	more := a.popups.buttonMenu(m.menuOpen, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(menu *letterMenu) {
 		menu.Item("Suggest sizes", ui.KeyS).Radio(a.prefs.Peek().SuggestSize).Note(a.sizes.suggestShort()).OnClick(func() {
 			p := a.prefs.Peek()
 			p.SuggestSize = !p.SuggestSize

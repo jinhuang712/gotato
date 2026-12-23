@@ -149,7 +149,7 @@ var pillSet = style.Of(style.Background(colors.fill2), style.TextColor(colors.te
 // chevron, named for a screen reader as what it sets.
 func (s *searching) pill(p searchPill) {
 	open := ui.NewSignal(false)
-	s.a.buttonMenu(open, ui.Placement{Align: style.Start, Offset: menuPlaceGap}, p.fill).Key("search-"+p.key).Label(p.name).
+	s.a.popups.buttonMenu(open, ui.Placement{Align: style.Start, Offset: menuPlaceGap}, p.fill).Key("search-"+p.key).Label(p.name).
 		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, pillLead), style.Gap(gapTight), style.Radius(radiusControl), style.FontSize(sizeUI),
 			style.TextColor(s.a.look.text2), style.BorderWidth(1), style.BorderColor(s.a.look.line2), ground, style.When(p.set, pillSet)).
 		Children(func() {

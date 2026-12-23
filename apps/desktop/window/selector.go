@@ -65,7 +65,7 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 	b.OnClick(func() {
 		p.modelOpen.Set(!p.modelOpen.Peek())
 	})
-	p.a.popover(b, p.modelOpen, func(panel ui.Element) {
+	p.a.popups.popover(b, p.modelOpen, func(panel ui.Element) {
 		p.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		p.modelRows()

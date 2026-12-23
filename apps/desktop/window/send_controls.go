@@ -62,7 +62,7 @@ func (c *composerView) sendMenu() {
 	b := c.a.iconButtonOf("send-mode", iconDown, "Ways to send", sendSize, iconSize-2).
 		Style(sendAction, s.When(c.sendOpen, s.Background(c.a.look.onSolid.Alpha(alphaLineStrong)))).
 		OnClick(func() { c.sendOpen.Set(!c.sendOpen.Peek()) })
-	c.a.popover(b, c.sendOpen, func(panel ui.Element) {
+	c.a.popups.popover(b, c.sendOpen, func(panel ui.Element) {
 		c.a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		for i, way := range sendWays {

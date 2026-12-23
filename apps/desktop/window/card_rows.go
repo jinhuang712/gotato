@@ -119,7 +119,7 @@ func (v *cardsView) rowsBox(card string, list func(columns func() int)) {
 // In the expanded view only the row is present. Card size and placement
 // belong to the card itself.
 func (v *cardsView) cardRowMenu(cell ui.Element, card string, items func(m *letterMenu)) {
-	v.a.contextMenu(cell, func(m *letterMenu) {
+	v.a.popups.contextMenu(cell, func(m *letterMenu) {
 		items(m)
 		if !v.a.panes.showsContext() {
 			m.Separator()

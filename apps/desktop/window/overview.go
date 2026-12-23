@@ -36,7 +36,7 @@ func (a *App) overview(cv *conversation) {
 func (h *handing) pathMenu(row ui.Element, path string) {
 	a := h.a
 	c := ui.Current()
-	a.contextMenu(row, func(m *letterMenu) {
+	a.popups.contextMenu(row, func(m *letterMenu) {
 		m.Item("Copy path", ui.KeyC).OnClick(func() { c.WriteClipboard(path) })
 		if a.cfg.Reveal != nil {
 			m.Reveal(func() { a.cfg.Reveal(path) })

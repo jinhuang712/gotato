@@ -96,9 +96,9 @@ type preferences struct {
 }
 
 // newPreferences reads the Prefs of the file at path.
-func newPreferences(path string) preferences {
+func newPreferences(path string) *preferences {
 	p := loadPrefs(path)
-	return preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys()}
+	return &preferences{Signal: ui.NewSignalFunc(p, nil), path: path, keys: p.activeKeys()}
 }
 
 // keep applies p at once and keeps it.

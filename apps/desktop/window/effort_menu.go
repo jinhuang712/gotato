@@ -28,7 +28,7 @@ func (p *modelPicker) effortMenuButton() {
 	b.OnClick(func() {
 		p.effortOpen.Set(!p.effortOpen.Peek())
 	})
-	p.a.popover(b, p.effortOpen, func(panel ui.Element) {
+	p.a.popups.popover(b, p.effortOpen, func(panel ui.Element) {
 		p.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		ui.For(p.modelEfforts, func(e string) string { return e }, p.effortRow)

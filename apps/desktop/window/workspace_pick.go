@@ -55,7 +55,7 @@ func (s *spaceState) placeButton() {
 func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 	closeWithButton(s.pickOpen)
 	b.OnClick(func() { s.pickOpen.Set(!s.pickOpen.Peek()) })
-	s.a.popover(b, s.pickOpen, func(panel ui.Element) {
+	s.a.popups.popover(b, s.pickOpen, func(panel ui.Element) {
 		s.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
 		ui.Dynamic(s.placeRows)
 	}, ui.Placement{Side: side, Align: style.Start, Offset: placeGap})

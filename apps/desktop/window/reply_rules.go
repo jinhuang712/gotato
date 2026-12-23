@@ -61,7 +61,7 @@ func (a *App) rulesButton(rules func() []timeline.Rule) {
 		ui.Text(label).Style(s.SingleLine(true))
 	})
 	b.OnClick(func() { open.Set(!open.Peek()) })
-	a.popover(b, open, func(panel ui.Element) {
+	a.popups.popover(b, open, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(s.Width(rulesWidth), panelMotion).FocusGroup(ui.Vertical)
 		panel.Children(func() {
 			scrolling(rulesTall, func() {

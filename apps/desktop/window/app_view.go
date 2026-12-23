@@ -17,7 +17,7 @@ func (a *App) View() {
 	a.followRunning()
 	a.followSeen()
 	bar := ui.Current().TitleBar()
-	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).OnKey(a.heldKey)
+	window := ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).OnKey(a.popups.heldKey)
 	a.root = window
 	a.files.followChanges()
 	a.taskCard.followTasks()

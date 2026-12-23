@@ -186,7 +186,7 @@ func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
 	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
 		s.When(func() bool { return v.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, v.cardInside) })
-	v.a.contextMenu(b, func(m *letterMenu) { v.cardMenu(m, card.Peek()) })
+	v.a.popups.contextMenu(b, func(m *letterMenu) { v.cardMenu(m, card.Peek()) })
 	b.OnClick(func() { v.openCard(now.Name) })
 }
 

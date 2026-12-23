@@ -137,15 +137,15 @@ func TestTheLetterHeldAfterRenameDoesNotType(t *testing.T) {
 	r.tt.Frame()
 	held := ui.KeyEvent{Key: ui.KeyR, Repeat: true}
 	for range 2 {
-		if !r.app.heldKey(held) {
+		if !r.app.popups.heldKey(held) {
 			t.Error("a repeat of the letter reaches the field")
 		}
 	}
-	if r.app.heldKey(ui.KeyEvent{Key: ui.KeyX, Repeat: true}) {
+	if r.app.popups.heldKey(ui.KeyEvent{Key: ui.KeyX, Repeat: true}) {
 		t.Error("a repeat of another key was taken")
 	}
 	r.tt.Key(0, ui.KeyR)
-	if r.app.ranKey != ui.KeyUnknown || r.app.heldKey(held) {
+	if r.app.popups.ranKey != ui.KeyUnknown || r.app.popups.heldKey(held) {
 		t.Error("the letter pressed anew is still kept from the field")
 	}
 }
@@ -189,10 +189,11 @@ func TestTheArrowsEnterEscapeAndAPressOutside(t *testing.T) {
 // right press, a move and a release on an entry choose it.
 func TestMenusOfABareWindow(t *testing.T) {
 	ran := ""
+	over := &popups{prefs: &preferences{}}
 	tt := ui.NewTester(func() {
 		ui.Column().Children(func() {
-			(&App{}).contextMenu(ui.ButtonBase().Children(func() { ui.Text("Empty") }), func(*letterMenu) {})
-			(&App{}).contextMenu(ui.ButtonBase().Children(func() { ui.Text("Full") }), func(m *letterMenu) {
+			over.contextMenu(ui.ButtonBase().Children(func() { ui.Text("Empty") }), func(*letterMenu) {})
+			over.contextMenu(ui.ButtonBase().Children(func() { ui.Text("Full") }), func(m *letterMenu) {
 				m.Item("First", ui.KeyF).OnClick(func() { ran = "first" })
 				m.Item("Second", ui.KeyS).OnClick(func() { ran = "second" })
 			})

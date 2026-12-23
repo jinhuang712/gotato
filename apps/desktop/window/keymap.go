@@ -181,18 +181,3 @@ func (b binding) caps() []string {
 	}
 	return append(caps, key)
 }
-
-// popover lets the configured close key dismiss a panel before the window
-// can use it to stop a Run.
-func (a *App) popover(anchor ui.Element, open *ui.Signal[bool], build func(ui.Element), place ...ui.Placement) {
-	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		a.panelEscape(panel, open)
-		build(panel)
-	}, place...)
-}
-
-func (a *App) panelEscape(panel ui.Element, open *ui.Signal[bool]) {
-	if b := a.prefs.keys["escape"]; !b.IsZero() && !b.matches(ui.KeyEscape, 0) {
-		panel.OverlayShortcut(b.Mods, b.Key, func() { open.Set(false) })
-	}
-}

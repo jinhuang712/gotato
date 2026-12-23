@@ -15,7 +15,7 @@ import (
 // Copy, and for a message that started a Run, Edit, Rewind and Fork.
 func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
-	a.contextMenu(message, func(m *letterMenu) {
+	a.popups.contextMenu(message, func(m *letterMenu) {
 		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(contract.PlainMarks(it.Text, it.Files)) })
 		if !it.StartsRun {
 			return
@@ -32,7 +32,7 @@ func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) 
 // conversation's usage table once it has a request.
 func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
-	a.contextMenu(md, func(m *letterMenu) {
+	a.popups.contextMenu(md, func(m *letterMenu) {
 		selected := selectedText(md.SelectedTexts())
 		m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(cmp.Or(selected, plainText(it.Text))) })
 		m.Item("Copy as Markdown", ui.KeyM).OnClick(func() { c.WriteClipboard(it.Text) })
@@ -46,7 +46,7 @@ func (a *App) replyMenu(md ui.Element, cv *conversation, it *timeline.Item) {
 
 func (a *App) compactionMenu(line ui.Element, cv *conversation, it *timeline.Item) {
 	c := ui.Current()
-	a.contextMenu(line, func(m *letterMenu) {
+	a.popups.contextMenu(line, func(m *letterMenu) {
 		// [CONTRACT] An earlier version can include a compaction absent from the current Context.
 		if it.Compaction != nil && slices.Contains(cv.live.Peek().Items(), it) {
 			m.Item("Open in Context", ui.KeyO).Icon(menuLayers).OnClick(func() { a.panes.openContextAt(it.ID) })

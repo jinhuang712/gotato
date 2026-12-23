@@ -108,7 +108,7 @@ const padPlus = 4
 func (b *sidebar) headMenu(head ui.Element, dir string) {
 	a := b.a
 	c := ui.Current()
-	a.contextMenu(head, func(m *letterMenu) {
+	a.popups.contextMenu(head, func(m *letterMenu) {
 		m.Item("New conversation here", ui.KeyN).Icon(iconCompose).OnClick(func() { a.startNewIn(dir) })
 		m.Item("Copy path", ui.KeyC).Disabled(dir == "").OnClick(func() { c.WriteClipboard(dir) })
 		if a.cfg.Reveal != nil {

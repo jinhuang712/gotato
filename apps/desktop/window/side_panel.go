@@ -79,7 +79,7 @@ func (b *sidebar) viewButton() {
 			style.TextColor(a.look.text2), style.When(lit, style.Background(a.look.fill)), ground).
 		Children(func() { ui.Icon(iconView).Style(style.Width(iconSize), style.Height(iconSize)) })
 	button.OnClick(func() { open.Set(!open.Peek()) })
-	a.popover(button, open, func(panel ui.Element) {
+	a.popups.popover(button, open, func(panel ui.Element) {
 		a.floating(panel, radiusPanel).Style(style.Padding(viewPad), style.Width(viewWidth), style.Gap(viewGap), panelMotion).Children(func() {
 			for _, v := range viewSettings {
 				b.viewField(v)

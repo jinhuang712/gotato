@@ -68,7 +68,7 @@ func (v *cacheView) controls(l trendLayout) {
 		ui.Spacer()
 	}
 	name := func() string { return rangeText(v.last.Get(), len(v.series.Get().replies)) }
-	button := v.a.buttonMenu(v.menu, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
+	button := v.a.popups.buttonMenu(v.menu, ui.Placement{Align: s.End, Offset: menuPlaceGap}, func(m *letterMenu) {
 		for _, r := range cacheRanges {
 			m.Item(rangeText(r.last, len(v.series.Peek().replies)), r.key).Radio(v.last.Peek() == r.last).OnClick(func() { v.last.Set(r.last) })
 		}
