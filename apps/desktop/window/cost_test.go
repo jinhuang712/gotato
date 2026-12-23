@@ -24,7 +24,7 @@ var (
 // costApp is an App whose catalog holds the three models of the tests.
 func costApp() *App {
 	a := sampleApp()
-	a.catalog.Set(contract.Catalog{Models: []contract.ModelInfo{
+	a.catalog.hear(contract.Catalog{Models: []contract.ModelInfo{
 		{ID: "p/alpha", Rates: &alphaRates, CacheMinutes: 60},
 		{ID: "p/beta", Rates: &betaRates},
 		{ID: "p/bare"},

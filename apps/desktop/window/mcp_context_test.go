@@ -41,7 +41,7 @@ func TestMCPContextShowsTheSelectedModelsWindowWhenKnown(t *testing.T) {
 	for i := range catalog.Models {
 		catalog.Models[i].WindowTokens = 200_000
 	}
-	r.app.catalog.Set(catalog)
+	r.app.catalog.hear(catalog)
 	if !r.tt.HasExactText("All 3 tools enabled") || !r.tt.HasExactText("≈ 5,036 tokens") {
 		t.Fatalf("missing summary on main list: %q", r.tt.Texts())
 	}
@@ -50,7 +50,7 @@ func TestMCPContextShowsTheSelectedModelsWindowWhenKnown(t *testing.T) {
 		t.Fatalf("the totals differ: %q", r.tt.Texts())
 	}
 	catalog.Models = nil
-	r.app.catalog.Set(catalog)
+	r.app.catalog.hear(catalog)
 	settle(r.tt)
 	if r.shows("% of") || !r.shows("≈ 5,036") {
 		t.Fatalf("estimate without model window: %q", r.tt.Texts())

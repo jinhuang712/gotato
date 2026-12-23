@@ -270,11 +270,32 @@ func newModelsRig(t *testing.T) (*rig, *modelsDaemon) {
 	r.app.Start()
 	// Either answer says the Daemon is up: one that came later would say so
 	// in the middle of a test.
-	r.until("the catalog and the list load", func() bool { return r.app.loaded.Peek() && r.app.convs.sessions.Peek() != nil })
+	r.until("the catalog and the list load", func() bool { return r.app.catalog.heard() && r.app.convs.sessions.Peek() != nil })
 	r.app.panes.settingsShown.Set(true)
 	r.app.panes.settingsPage.Set(pageModels)
 	r.tt.Frame()
-	r.until("the models load", func() bool { return len(r.app.models.held.Peek()) == 2 })
+	r.until("the models load", func() bool { return r.app.models.read() == 2 })
 	r.tt.Frame()
 	return r, d
+}
+
+// read counts the providers whose models the page has.
+func (m *modelsView) read() int {
+	n := 0
+	for _, models := range m.held.Peek() {
+		if models.heard() {
+			n++
+		}
+	}
+	return n
+}
+
+// give has the page hold the models of the providers given, and no others.
+func (m *modelsView) give(all ...contract.ProviderModels) {
+	held := map[string]*mirror[contract.ProviderModels]{}
+	for _, models := range all {
+		held[models.Provider.ID] = m.modelsOf(models.Provider.ID)
+		held[models.Provider.ID].hear(models)
+	}
+	m.held.Set(held)
 }

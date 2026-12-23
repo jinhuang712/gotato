@@ -177,7 +177,7 @@ func TestAProviderOfManyModelsFolds(t *testing.T) {
 		many = append(many, contract.ShownModel{ID: "deepseek/more-" + name, Name: "More " + name})
 	}
 	d.locked(func() { d.models["deepseek"] = many })
-	r.app.models.hold("deepseek", contract.ProviderModels{})
+	r.app.models.held.Peek()["deepseek"].reload()
 	r.until("the models load again", func() bool { return r.shows("Show all 12") })
 	if r.shows("More A") || !r.shows("DeepSeek Flash") {
 		t.Fatalf("the folded provider shows %q", r.tt.Texts())
@@ -281,12 +281,12 @@ func TestClosingSettingsLetsTheModelsGo(t *testing.T) {
 	r, _ := newModelsRig(t)
 	r.app.ToggleSettings()
 	r.tt.Frame()
-	if n := len(r.app.models.held.Peek()); n != 0 {
+	if n := r.app.models.read(); n != 0 {
 		t.Fatalf("with Settings closed the window keeps the models of %d providers", n)
 	}
 	r.app.ToggleSettings()
 	r.tt.Frame()
-	r.until("the models load again", func() bool { return len(r.app.models.held.Peek()) == 2 })
+	r.until("the models load again", func() bool { return r.app.models.read() == 2 })
 }
 
 // Models that could not be read while the Daemon was away are read again
@@ -302,9 +302,8 @@ func TestModelsAreReadAgainWhenTheDaemonAnswers(t *testing.T) {
 	r.tt.Frame()
 	r.until("the page says so", func() bool { return r.shows("The models could not be read") })
 	d.locked(func() { d.unread = nil })
-	r.app.link.Set(linkUp)
-	r.tt.Frame()
-	r.until("the models are read again", func() bool { return len(r.app.models.held.Peek()) == 2 })
+	r.app.reload()
+	r.until("the models are read again", func() bool { return r.app.models.read() == 2 })
 	r.tt.Frame()
 	if !r.shows("Haiku 5.5") || r.shows("The models could not be read") {
 		t.Errorf("the models do not show, or the page still says they could not be read: %q", r.tt.Texts())
@@ -312,7 +311,8 @@ func TestModelsAreReadAgainWhenTheDaemonAnswers(t *testing.T) {
 }
 
 // A request sent while the Daemon was away can fail after the Daemon answers
-// again. Its provider is asked for once more, like those that failed before.
+// again. Its provider was asked for anew by then, and the late failure says
+// nothing.
 func TestModelsThatFailLateAreReadAgain(t *testing.T) {
 	r, d := newModelsRig(t)
 	r.app.ToggleSettings()
@@ -325,12 +325,12 @@ func TestModelsThatFailLateAreReadAgain(t *testing.T) {
 	<-late
 	r.until("the page says so", func() bool { return r.shows("The models could not be read") })
 	d.locked(func() { d.unread = nil })
-	r.app.link.Set(linkUp)
-	r.tt.Frame()
-	r.until("the first provider is read again", func() bool { return len(r.app.models.held.Peek()) == 1 })
+	r.app.reload()
+	r.until("both providers are read again", func() bool { return r.app.models.read() == 2 })
 	close(late)
-	r.until("the late provider is read again", func() bool { return len(r.app.models.held.Peek()) == 2 })
-	if r.shows("The models could not be read") {
-		t.Errorf("the page still says the models could not be read: %q", r.tt.Texts())
+	(<-r.posts)()
+	r.tt.Frame()
+	if r.app.models.read() != 2 || r.shows("The models could not be read") {
+		t.Errorf("the page says the models could not be read: %q", r.tt.Texts())
 	}
 }

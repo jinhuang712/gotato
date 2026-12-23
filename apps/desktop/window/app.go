@@ -77,9 +77,8 @@ type App struct {
 	// convs is the conversations: the Daemon's list, the open one, and what
 	// the window follows of each.
 	convs *conversations
-	// loaded says the Daemon's catalog arrived, and problem what the last
-	// call that belongs to no conversation could not do.
-	loaded  *ui.Signal[bool]
+	// problem is what the last call that belongs to no conversation could not
+	// do.
 	problem *ui.Signal[string]
 	// unsent are the messages the Daemon refused while the person was
 	// elsewhere, in the order they were sent.
@@ -90,13 +89,8 @@ type App struct {
 	catalog modelCatalog
 	// status is what the Daemon last said about itself, and link how the
 	// connection to it stands.
-	status *ui.Signal[contract.Status]
-	// reading is the question for both.
-	reading asking
-	link    *ui.Signal[linkState]
-	// startFailed says the Daemon is gone and the last attempt to start
-	// another failed.
-	startFailed *ui.Signal[bool]
+	status *mirror[contract.Status]
+	link   *ui.Signal[linkState]
 
 	// room is the room the window's content has, and what shows in it.
 	room roomView
@@ -174,6 +168,9 @@ const (
 	linkUp linkState = iota
 	// linkRetrying is a connection that dropped and is being made again.
 	linkRetrying
+	// linkStartFailed is one that is being made again after no Daemon could be
+	// started.
+	linkStartFailed
 )
 
 // New returns an App with nothing loaded yet.
@@ -190,23 +187,21 @@ func New(cfg Config) *App {
 	ctx, stop := context.WithCancel(context.Background())
 	d := &daemon{backend: cfg.Backend, ctx: ctx, post: cfg.Post}
 	a := &App{
-		cfg:         cfg,
-		look:        colors,
-		daemon:      d,
-		stop:        stop,
-		convs:       newConversations(d),
-		loaded:      ui.NewSignal(false),
-		problem:     ui.NewSignal(cfg.Problem),
-		unsent:      ui.NewSignalFunc[[]unsent](nil, nil),
-		catalog:     newModelCatalog(),
-		status:      ui.NewSignalFunc(contract.Status{}, nil),
-		link:        ui.NewSignal(linkUp),
-		startFailed: ui.NewSignal(false),
-		started:     ui.NewSignal(0),
-		draft:       newDraft(),
-		workspace:   ui.NewSignal(cfg.Workspace),
-		prefs:       newPreferences(cfg.PrefsPath),
+		cfg:       cfg,
+		look:      colors,
+		daemon:    d,
+		stop:      stop,
+		convs:     newConversations(d),
+		problem:   ui.NewSignal(cfg.Problem),
+		unsent:    ui.NewSignalFunc[[]unsent](nil, nil),
+		link:      ui.NewSignal(linkUp),
+		started:   ui.NewSignal(0),
+		draft:     newDraft(),
+		workspace: ui.NewSignal(cfg.Workspace),
+		prefs:     newPreferences(cfg.PrefsPath),
 	}
+	a.status = newMirror(d, always(Backend.Status), a.linked)
+	a.catalog = newModelCatalog(d, a.workspace, a.catalogAnswered)
 	a.popups = &popups{prefs: a.prefs}
 	a.tasks = newTaskList(a.daemon, a.convs, a.problem)
 	a.opener = &opener{open: cfg.OpenPath, reveal: cfg.Reveal, thumbs: &a.thumbs, popups: a.popups}

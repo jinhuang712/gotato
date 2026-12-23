@@ -206,7 +206,7 @@ func TestMessagesBeforeARunShowsAreQueued(t *testing.T) {
 // With no API key the window says so, and still draws.
 func TestNoKeyShowsABanner(t *testing.T) {
 	r := newRig(t)
-	r.app.catalog.Update(func(c contract.Catalog) contract.Catalog {
+	r.app.catalog.learn(func(c contract.Catalog) contract.Catalog {
 		c.KeySet = false
 		return c
 	})
@@ -316,7 +316,7 @@ func TestStopStaysPutWhileTyping(t *testing.T) {
 	a.cfg.PickFiles = func(string) []string { return nil }
 	c := a.catalog.Peek()
 	c.Models = []contract.ModelInfo{{ID: c.DefaultModel, Provider: "OpenCode Go", Name: "DeepSeek V4.1 Flash", Efforts: sampleEfforts}}
-	a.catalog.Set(c)
+	a.catalog.hear(c)
 	tt := ui.NewTester(a.View, rigWidth, rigHeight)
 	for _, width := range []float32{rigWidth, 390, 320} {
 		tt.Resize(width, rigHeight)

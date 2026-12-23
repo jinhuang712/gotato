@@ -394,7 +394,7 @@ func TestTheEffortButtonKeepsToTheNameAndFades(t *testing.T) {
 	c := r.app.catalog.Peek()
 	long := "A model with a much longer name"
 	c.Models = append(c.Models, contract.ModelInfo{ID: "model-c", Name: long, Efforts: []string{"low", "high"}})
-	r.app.catalog.Set(c)
+	r.app.catalog.hear(c)
 	r.tt.Frame()
 	at, _ := r.tt.Find("High")
 	f := newFilm(t, r.tt, "effort-fades", ui.Rect{X: at.X - selectorWidth, Y: at.Y - controlHeight, W: selectorWidth * 2, H: controlHeight * 2})

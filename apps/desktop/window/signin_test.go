@@ -104,7 +104,7 @@ func newSignInRig(t *testing.T, d *signInDaemon) *rig {
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", func() bool { return r.app.loaded.Peek() })
+	r.until("the catalog loads", func() bool { return r.app.catalog.heard() })
 	r.tt.Frame()
 	return r
 }
@@ -161,7 +161,7 @@ func TestAFirstStartLeadsToTheModelsPageOnce(t *testing.T) {
 	r.tt.Key(0, ui.KeyEscape)
 	r.tt.Frame()
 	before := len(r.app.catalog.Peek().Providers)
-	r.app.catalog.Set(contract.Catalog{})
+	r.app.catalog.hear(contract.Catalog{})
 	r.app.reload()
 	r.until("the catalog loads again", func() bool { return len(r.app.catalog.Peek().Providers) == before })
 	if r.app.panes.settingsShown.Peek() || !r.shows(lineNoModel) {
@@ -334,11 +334,10 @@ func TestSnapshotFirstStart(t *testing.T) {
 		}
 		a := sampleApp()
 		a.convs.sessions.Set(nil)
-		a.catalog.Set(d.catalog)
-		a.loaded.Set(true)
+		a.catalog.hear(d.catalog)
 		a.panes.openModels()
 		if connected {
-			a.models.hold(contract.ProviderChatGPT, contract.ProviderModels{Provider: a.catalog.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
+			a.models.give(contract.ProviderModels{Provider: a.catalog.chatGPT(), Models: d.models[contract.ProviderChatGPT], DefaultModel: d.catalog.DefaultModel})
 		}
 		set(a)
 		snap(t, "first-"+name, snapWidth, snapHeight, a.View)

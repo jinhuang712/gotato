@@ -2,25 +2,12 @@ package window
 
 import (
 	"context"
-	"maps"
 	"path/filepath"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
-
-// hold keeps a provider's models, or lets them go with an empty provider.
-func (m *modelsView) hold(id string, models contract.ProviderModels) {
-	held := maps.Clone(m.held.Peek())
-	if models.Provider.ID == "" {
-		delete(held, id)
-	} else {
-		held[id] = models
-	}
-	m.held.Set(held)
-}
 
 // keyFile is the file the providers' keys are set in. A binding that calls
 // it follows the Daemon's status.
@@ -45,96 +32,65 @@ func (m *modelsView) listedProviders() []contract.ProviderInfo {
 	return append(connected, added...)
 }
 
-// missing is what followModels follows: whether the Daemon answers, and the
-// connected providers whose models the page does not hold, one ID a line.
-type missing struct {
-	up  bool
-	ids string
-}
-
-// followModels asks for the models of each connected provider the page does
-// not hold, as the page opens, as one connects, and once the Daemon answers
-// again after models could not be read.
+// followModels reads the models of each connected provider as the page opens, and
+// again at each word of the catalog: one connects, a refresh brings models, or a
+// switch was turned elsewhere.
 func (m *modelsView) followModels() {
-	ui.Watch(m.missingModels, func(v, before missing) {
-		for id := range strings.SplitSeq(v.ids, "\n") {
-			switch {
-			case id == "":
-			case !m.loading[id]:
-				m.loadProvider(id)
-			case v.up && !before.up:
-				// [LIVENESS] a request sent while the Daemon was away may still fail, and nothing else asks again.
-				m.again[id] = true
-			}
-		}
-	})
+	ui.Watch(m.a.catalog.words.Get, func(int, int) { m.readModels() })
 }
 
-// missingModels reads what followModels follows. A binding that calls it
-// follows the catalog, the models held and the link to the Daemon.
-func (m *modelsView) missingModels() missing {
-	held := m.held.Get()
-	var ids []string
-	for _, p := range m.listedProviders() {
-		if _, ok := held[p.ID]; p.Connected && !ok {
-			ids = append(ids, p.ID)
+func (m *modelsView) readModels() {
+	m.unread.Set("")
+	before, held := m.held.Peek(), map[string]*mirror[contract.ProviderModels]{}
+	for _, p := range ui.Untrack(m.listedProviders) {
+		if !p.Connected {
+			continue
 		}
+		models, ok := before[p.ID]
+		if !ok {
+			models = m.modelsOf(p.ID)
+		}
+		held[p.ID] = models
+		models.reload()
 	}
-	return missing{up: m.a.link.Get() == linkUp, ids: strings.Join(ids, "\n")}
+	m.held.Set(held)
 }
 
-// loadProvider asks the Daemon for a provider's models.
-func (m *modelsView) loadProvider(id string) {
-	a := m.a
-	m.loading[id] = true
-	fetch(a.daemon, func(daemon Backend, ctx context.Context) (contract.ProviderModels, error) {
-		return daemon.Provider(ctx, id)
-	}, func(models contract.ProviderModels, err error) {
-		again := m.again[id]
-		delete(m.loading, id)
-		delete(m.again, id)
-		switch {
-		case !m.open:
-		case err != nil && again:
-			m.loadProvider(id)
-		case err != nil:
-			m.fail("", problemOf("The models could not be read", err))
-		default:
-			m.hold(id, models)
-			if m.problem.Peek() != "" && m.problemAt.Peek() == "" {
-				m.fail("", "")
-			}
+// modelsOf returns the models of a provider, which the Daemon has not given yet.
+func (m *modelsView) modelsOf(provider string) *mirror[contract.ProviderModels] {
+	return newMirror(m.a.daemon, always(func(daemon Backend, ctx context.Context) (contract.ProviderModels, error) {
+		return daemon.Provider(ctx, provider)
+	}), func(err error) {
+		if err != nil {
+			m.unread.Set(problemOf("The models could not be read", err))
 		}
 	})
 }
 
-// change runs a change of the person's files on the Daemon, off the UI
-// thread. When it is done the catalog is read again, the models of the
-// provider about, when it is not "", let go so that they are read again,
-// and each of after runs; when it failed, the page says what could not be
-// done, beside about.
-func (m *modelsView) change(failed, about string, do func(daemon Backend, ctx context.Context) error, after ...func()) {
-	a := m.a
+// told is what follows a change of the person's files: the page says beside
+// about what could not be done, or then runs. What it said of the change before
+// goes at once.
+func (m *modelsView) told(failed, about string, then func()) func(err error) {
 	m.fail("", "")
-	tell(a.daemon, do, func(err error) {
+	return func(err error) {
 		if err != nil {
 			m.fail(about, problemOf(failed, err))
 			return
 		}
-		if about != "" && m.open {
-			m.hold(about, contract.ProviderModels{})
-		}
-		a.reload()
-		for _, fn := range after {
-			fn()
-		}
-	})
+		then()
+	}
+}
+
+// changeFiles changes the person's files on the Daemon in a way that the catalog
+// shows once it is read again.
+func (m *modelsView) changeFiles(failed, about string, send func(daemon Backend, ctx context.Context) error) {
+	m.a.catalog.change(change[contract.Catalog]{send: send}, m.told(failed, about, func() {}))
 }
 
 // refreshCatalog fetches the catalog again on the Daemon.
 func (m *modelsView) refreshCatalog() {
 	workspace := m.a.workspace.Peek()
-	m.change("The catalog could not be refreshed", "", func(daemon Backend, ctx context.Context) error {
+	m.changeFiles("The catalog could not be refreshed", "", func(daemon Backend, ctx context.Context) error {
 		_, err := daemon.RefreshCatalog(ctx, workspace)
 		return err
 	})

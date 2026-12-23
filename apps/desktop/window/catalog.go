@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -11,10 +12,15 @@ import (
 
 // modelCatalog is what a new Run would be built from, as the Daemon last said: the
 // providers with their models, and whether a key is set.
-type modelCatalog struct{ *ui.Signal[contract.Catalog] }
+type modelCatalog struct{ *mirror[contract.Catalog] }
 
-func newModelCatalog() modelCatalog {
-	return modelCatalog{ui.NewSignalFunc(contract.Catalog{}, nil)}
+// newModelCatalog returns the catalog of the folder that workspace names as it is
+// asked for. answered follows each answer.
+func newModelCatalog(d *daemon, workspace *ui.Signal[string], answered func(err error)) modelCatalog {
+	return modelCatalog{newMirror(d, func() daemonCall[contract.Catalog] {
+		dir := workspace.Peek()
+		return func(daemon Backend, ctx context.Context) (contract.Catalog, error) { return daemon.Catalog(ctx, dir) }
+	}, answered)}
 }
 
 // name is the name a model shows under: the catalog's, else its ID at

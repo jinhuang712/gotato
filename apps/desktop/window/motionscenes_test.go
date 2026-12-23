@@ -206,7 +206,7 @@ func effortFadesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	r := newRig(t)
 	c := r.app.catalog.Peek()
 	c.Models = append(c.Models, contract.ModelInfo{ID: "model-c", Name: "A model with a much longer name", Efforts: []string{"low", "high"}})
-	r.app.catalog.Set(c)
+	r.app.catalog.hear(c)
 	r.tt.Frame()
 	at, _ := r.tt.Find("High")
 	cut := ui.Rect{X: at.X - selectorWidth*2, Y: at.Y - controlHeight, W: selectorWidth * 3, H: controlHeight * 2}

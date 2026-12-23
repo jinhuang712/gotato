@@ -258,7 +258,7 @@ func TestSnapshotMCPServers(t *testing.T) {
 		for i := range catalog.Models {
 			catalog.Models[i].WindowTokens = 200_000
 		}
-		a.catalog.Set(catalog)
+		a.catalog.hear(catalog)
 		a.mcp.list.Set(mcpPictured())
 		return a
 	}

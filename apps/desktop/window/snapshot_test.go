@@ -110,8 +110,8 @@ func sampleApp() *App {
 	a := New(Config{Post: func(fn func()) { fn() }, Home: "/Users/sam", Now: func() time.Time { return fixedNow }})
 	dealInOrder(a)
 	a.workspace.Set("/Users/sam/dev/gotato")
-	a.status.Set(contract.Status{PID: 4127})
-	a.catalog.Set(contract.Catalog{
+	a.status.hear(contract.Status{PID: 4127})
+	a.catalog.hear(contract.Catalog{
 		KeySet: true, DefaultModel: "anthropic/claude-sonnet-5-5", DefaultEffort: "high",
 		Providers: []contract.ProviderInfo{
 			{ID: "anthropic", Name: "Anthropic", Connected: true, KeyVariable: "ANTHROPIC_API_KEY"},
@@ -187,7 +187,7 @@ func TestSnapshotOverview(t *testing.T) {
 func TestSnapshotSettings(t *testing.T) {
 	a := sampleApp()
 	a.panes.settingsShown.Set(true)
-	a.status.Set(contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
+	a.status.hear(contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
 		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1}})
 	snap(t, "settings", snapWidth, snapHeight, a.View)
 }

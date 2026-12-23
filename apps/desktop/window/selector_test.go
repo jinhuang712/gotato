@@ -101,7 +101,7 @@ func TestThePanelGroupsByProvider(t *testing.T) {
 		{ID: "a/one", Name: "One", Provider: "Alpha"}, {ID: "b/two", Name: "Two", Provider: "Beta"},
 	}
 	c.DefaultModel = "a/one"
-	r.app.catalog.Set(c)
+	r.app.catalog.hear(c)
 	r.tt.Frame()
 	r.openModels()
 	if !r.shows("Alpha") || !r.shows("Beta") {
@@ -126,7 +126,7 @@ func TestTheButtonNamesTheProvider(t *testing.T) {
 	c := r.app.catalog.Peek()
 	c.Models = []contract.ModelInfo{{ID: "a/one", Name: "One", Provider: "Alpha", Efforts: []string{"high"}}}
 	c.DefaultModel = "a/one"
-	r.app.catalog.Set(c)
+	r.app.catalog.hear(c)
 	r.tt.Frame()
 	if !r.shows("Alpha") || !r.shows("/") || !r.shows("One") {
 		t.Errorf("the footer shows %q, want Alpha / One", r.tt.Texts())
@@ -141,7 +141,7 @@ func TestOneEffortIsWordsWithNoMenu(t *testing.T) {
 	c := r.app.catalog.Peek()
 	c.Models = []contract.ModelInfo{{ID: "solo", Name: "Solo", Efforts: []string{"high"}}}
 	c.DefaultModel = "solo"
-	r.app.catalog.Set(c)
+	r.app.catalog.hear(c)
 	r.tt.Frame()
 	effort, ok := r.tt.Find("High")
 	if !ok {
@@ -169,7 +169,7 @@ func TestCutProviderNameKeepsGapBeforeSlash(t *testing.T) {
 		c := r.app.catalog.Peek()
 		c.Models = []contract.ModelInfo{{ID: "p/one", Name: "One", Provider: provider}}
 		c.DefaultModel = "p/one"
-		r.app.catalog.Set(c)
+		r.app.catalog.hear(c)
 		r.tt.Frame()
 		var ok bool
 		box, ok = r.tt.Find(provider)
@@ -207,7 +207,7 @@ func TestNextStepLeavesRoomForThePlanModel(t *testing.T) {
 	c.DefaultModel = contract.ProviderChatGPT + "/default"
 	c.Providers = []contract.ProviderInfo{{ID: contract.ProviderChatGPT, Connected: true}}
 	c.Models = []contract.ModelInfo{{ID: c.DefaultModel, Provider: "ChatGPT", Name: "GPT-6", Efforts: sampleEfforts}}
-	r.app.catalog.Set(c)
+	r.app.catalog.hear(c)
 	r.app.picker.pickedEffort.Set("xhigh")
 	r.tt.Resize(390, rigHeight)
 	r.tt.Type("one more thing")

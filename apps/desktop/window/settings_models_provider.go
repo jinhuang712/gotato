@@ -202,7 +202,7 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 		}
 		menu.Item("Change key", ui.KeyC).Icon(iconKey).OnClick(func() { m.openKey(p.ID) })
 		menu.Item("Remove key", ui.KeyR).Danger(menuTrash).OnClick(func() {
-			m.change("The key could not be removed", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.RemoveKey(ctx, p.ID) })
+			m.changeFiles("The key could not be removed", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.RemoveKey(ctx, p.ID) })
 		})
 	})
 	a.iconButtonIn(more.Key("menu-"+p.ID), iconMore, p.Name+" menu", controlHeight, iconSize).Style(s.NoShrink(true), s.Dynamic(func() s.Attr {
@@ -236,7 +236,7 @@ func (m *modelsView) keyField(p contract.ProviderInfo) {
 		if value == "" {
 			return
 		}
-		m.change("The key could not be saved", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, p.ID, value) })
+		m.changeFiles("The key could not be saved", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.SetKey(ctx, p.ID, value) })
 	}
 	verb := "Add"
 	if p.Connected {

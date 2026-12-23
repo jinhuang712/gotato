@@ -55,6 +55,10 @@ func (m *mirror[T]) Get() T { return m.shown.Get() }
 // Peek is Get for a handler, which follows nothing.
 func (m *mirror[T]) Peek() T { return m.shown.Peek() }
 
+// heard reports whether the Daemon gave its word yet. A binding that calls it
+// follows the mirror.
+func (m *mirror[T]) heard() bool { return m.words.Get() > 0 }
+
 // reload asks the Daemon again. The question before it, if one is under way,
 // is dropped: its answer may be older than a change.
 func (m *mirror[T]) reload() {
@@ -74,8 +78,9 @@ func (m *mirror[T]) hear(said T) { m.learn(func(T) T { return said }) }
 // Like show, edit leaves the value it is given as it was.
 func (m *mirror[T]) learn(edit func(T) T) {
 	m.said = edit(m.said)
-	m.words.Set(m.words.Peek() + 1)
 	m.lay()
+	// What follows the count reads what is shown.
+	m.words.Set(m.words.Peek() + 1)
 	// [DATA-LOSS] an answer under way may not know yet what was learned.
 	if m.reading.waits() {
 		m.reload()

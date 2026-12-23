@@ -206,7 +206,7 @@ func pricedApp(t *testing.T) (*App, *conversation) {
 func setCatalogModels(a *App, edit func(models []contract.ModelInfo) []contract.ModelInfo) {
 	c := a.catalog.Peek()
 	c.Models = edit(slices.Clone(c.Models))
-	a.catalog.Set(c)
+	a.catalog.hear(c)
 }
 
 func TestSnapshotContextView(t *testing.T) {

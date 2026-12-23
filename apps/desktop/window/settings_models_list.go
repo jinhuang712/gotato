@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"maps"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -134,7 +135,12 @@ func (m *modelsView) modelGroup(p contract.ProviderInfo) {
 
 // heldModels are the models of a provider the page holds. A binding that
 // calls it follows them.
-func (m *modelsView) heldModels(id string) []contract.ShownModel { return m.held.Get()[id].Models }
+func (m *modelsView) heldModels(id string) []contract.ShownModel {
+	if held, ok := m.held.Get()[id]; ok {
+		return held.Get().Models
+	}
+	return nil
+}
 
 // listedModels are the models of a provider the page lists: those whose name
 // or ID holds the search, else all of them, or only those turned on when
@@ -265,35 +271,44 @@ func (m *modelsView) defaultMenu(row ui.Element, id string, can func() bool) {
 
 // makeDefault makes a model the default of a new conversation.
 func (m *modelsView) makeDefault(id string) {
-	m.a.catalog.Update(func(c contract.Catalog) contract.Catalog {
+	m.a.catalog.change(change[contract.Catalog]{key: id, show: func(c contract.Catalog) contract.Catalog {
 		c.DefaultModel = id
 		return c
-	})
-	m.change("The default could not be changed", "", func(daemon Backend, ctx context.Context) error { return daemon.SetDefault(ctx, id) })
+	}, send: func(daemon Backend, ctx context.Context) error {
+		return daemon.SetDefault(ctx, id)
+	}}, m.told("The default could not be changed", "", func() {}))
 }
 
-// showSwitch builds the switch that offers a model in the composer. A turn
-// of it marks the model in the page's models at once, sends the change to
-// the Daemon, and asks for the sizes again, which cover the models offered.
+// showSwitch builds the switch that offers a model in the composer.
 func (m *modelsView) showSwitch(x contract.ShownModel, name string) {
-	a := m.a
 	on := ui.NewSignal(x.Shown)
 	ui.Watch(on.Get, func(v, _ bool) {
-		if v == x.Shown {
-			return
+		if v != x.Shown {
+			m.offer(x.ID, v)
 		}
-		provider := providerIn(x.ID)
-		held := m.held.Peek()[provider]
-		held.Models = append([]contract.ShownModel(nil), held.Models...)
-		for i := range held.Models {
-			if held.Models[i].ID == x.ID {
-				held.Models[i].Shown = v
+	})
+	m.a.onOff("show-"+x.ID, on, "Offer "+name)
+}
+
+// offer has the composer offer a model, or not, and asks for the sizes again,
+// which cover the models offered.
+func (m *modelsView) offer(id string, shown bool) {
+	models, ok := m.held.Peek()[providerIn(id)]
+	if !ok {
+		return
+	}
+	models.change(change[contract.ProviderModels]{key: id, show: func(p contract.ProviderModels) contract.ProviderModels {
+		p.Models = slices.Clone(p.Models)
+		for i := range p.Models {
+			if p.Models[i].ID == id {
+				p.Models[i].Shown = shown
 			}
 		}
-		m.hold(provider, held)
-		m.change("The model could not be changed", "", func(daemon Backend, ctx context.Context) error {
-			return daemon.ShowModel(ctx, contract.ShowModel{Model: x.ID, Shown: v})
-		}, a.sizes.load)
-	})
-	a.onOff("show-"+x.ID, on, "Offer "+name)
+		return p
+	}, send: func(daemon Backend, ctx context.Context) error {
+		return daemon.ShowModel(ctx, contract.ShowModel{Model: id, Shown: shown})
+	}}, m.told("The model could not be changed", "", func() {
+		m.a.catalog.reload()
+		m.a.sizes.load()
+	}))
 }

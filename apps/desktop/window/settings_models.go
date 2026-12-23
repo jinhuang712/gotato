@@ -1,6 +1,8 @@
 package window
 
 import (
+	"cmp"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -39,14 +41,10 @@ const (
 type modelsView struct {
 	// a is the App the page belongs to.
 	a *App
-	// held is the models of each connected provider, by its ID, loading the
-	// providers whose models are being asked for, and again those of them to
-	// ask for once more if that fails. open says the page shows, so that
-	// models that come after it closed are not kept.
-	held    *ui.Signal[map[string]contract.ProviderModels]
-	loading map[string]bool
-	again   map[string]bool
-	open    bool
+	// held is the models of each connected provider, by its ID, while the page
+	// shows, and unread why the last of them could not be read.
+	held   *ui.Signal[map[string]*mirror[contract.ProviderModels]]
+	unread *ui.Signal[string]
 	// keyOpen is the provider whose key field shows, and keyDraft what is
 	// typed in it.
 	keyOpen  *ui.Signal[string]
@@ -74,9 +72,8 @@ type modelsView struct {
 // newModelsView returns the state of a's Models page, which holds no models.
 func newModelsView(a *App) modelsView {
 	return modelsView{
-		a:       a,
-		held:    ui.NewSignalFunc(map[string]contract.ProviderModels{}, nil),
-		loading: map[string]bool{}, again: map[string]bool{},
+		a:    a,
+		held: ui.NewSignalFunc(map[string]*mirror[contract.ProviderModels]{}, nil), unread: ui.NewSignal(""),
 		keyOpen: ui.NewSignal(""), keyDraft: ui.NewSignal(""),
 		finding: ui.NewSignal(false), find: ui.NewSignal(""),
 		searching: ui.NewSignal(false), search: ui.NewSignal(""),
@@ -97,8 +94,10 @@ func (m *modelsView) fail(about, problem string) {
 // leave forgets, as the page closes, the models it read and what was typed:
 // they are asked for again as it opens.
 func (m *modelsView) leave() {
-	m.open = false
-	m.held.Set(map[string]contract.ProviderModels{})
+	for _, models := range m.held.Peek() {
+		models.reading.drop()
+	}
+	m.held.Set(map[string]*mirror[contract.ProviderModels]{})
 	m.keyOpen.Set("")
 	m.keyDraft.Set("")
 	m.finding.Set(false)
@@ -111,7 +110,6 @@ func (m *modelsView) leave() {
 // modelsPage builds the Models page: the providers, those connected and
 // those to connect, over the models of the connected ones.
 func (m *modelsView) modelsPage() {
-	m.open = true
 	ui.OnCleanup(m.leave)
 	m.followModels()
 	// The sizes are asked for as the page opens, and again as suggestions are turned on or off.
@@ -131,7 +129,7 @@ func (m *modelsView) pageProblem() {
 		if m.problemAt.Get() == "" && m.problem.Get() != "" {
 			return m.problem.Get()
 		}
-		return m.a.sizes.problem.Get()
+		return cmp.Or(m.unread.Get(), m.a.sizes.problem.Get())
 	}
 	ui.Show(func() bool { return problems() != "" }, func() {
 		ui.Text(problems).Style(s.FontSize(sizeCaption), s.TextColor(m.a.look.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))

@@ -14,8 +14,7 @@ const modelsSnapHeight = 1240
 // read, and set called on the page's state.
 func modelsApp(set func(v *modelsView)) *App {
 	a := settingsApp(pageModels, new([]string), new([]string))
-	a.loaded.Set(true)
-	a.catalog.Update(func(c contract.Catalog) contract.Catalog {
+	a.catalog.learn(func(c contract.Catalog) contract.Catalog {
 		c.Providers = sampleProviders()
 		c.DefaultModel = "anthropic/claude-sonnet-5-5"
 		return c
@@ -28,10 +27,8 @@ func modelsApp(set func(v *modelsView)) *App {
 // sampleHeld holds the models of the sample's connected providers.
 func sampleHeld(v *modelsView) {
 	providers := sampleProviders()
-	v.held.Set(map[string]contract.ProviderModels{
-		"anthropic": {Provider: providers[0], Models: sampleProviderModels()},
-		"deepseek":  {Provider: providers[1], Models: deepSeekModels()},
-	})
+	v.give(contract.ProviderModels{Provider: providers[0], Models: sampleProviderModels()},
+		contract.ProviderModels{Provider: providers[1], Models: deepSeekModels()})
 }
 
 // The page at rest, and with its parts at work: OpenAI's key being added,

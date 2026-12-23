@@ -20,8 +20,8 @@ func settingsApp(page int, opened, revealed *[]string) *App {
 	a.panes.settingsPage.Set(page)
 	c := a.catalog.Peek()
 	c.Workspace = "/Users/sam/dev/gotato"
-	a.catalog.Set(c)
-	a.status.Set(contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
+	a.catalog.hear(c)
+	a.status.hear(contract.Status{PID: 4127, Version: "0.1.0", Socket: "/Users/sam/.gotato/run/daemon-4127.sock",
 		DataDir: "/Users/sam/.gotato", GlobalDir: "/Users/sam/.config/gotato", Leases: contract.Leases{Clients: 1, Runs: 2}})
 	return a
 }

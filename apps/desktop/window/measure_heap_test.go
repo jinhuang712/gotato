@@ -125,11 +125,11 @@ func TestMeasureHeap(t *testing.T) {
 	t.Cleanup(r.app.Close)
 	r.tt = ui.NewTesterWith(r.app.View, snapWidth, snapHeight, ui.TesterOptions{Dark: true})
 	r.app.Start()
-	r.until("the catalog loads", r.app.loaded.Peek)
+	r.until("the catalog loads", r.app.catalog.heard)
 	r.app.panes.settingsShown.Set(true)
 	r.app.panes.settingsPage.Set(pageModels)
 	r.tt.Frame()
-	r.until("the provider loads", func() bool { return len(r.app.models.held.Peek()[biggest].Models) > 0 })
+	r.until("the provider loads", func() bool { return r.app.models.read() > 0 })
 	r.app.models.unfolded.Set(map[string]bool{biggest: true})
 	r.tt.Frame()
 	for range measureScrollMax {

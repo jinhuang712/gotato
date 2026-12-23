@@ -85,7 +85,7 @@ func (a *App) bannerText(cv *conversation) bannerLine {
 		return bannerLine{cv.problem.Get(), true}
 	case a.problem.Get() != "":
 		return bannerLine{a.problem.Get(), true}
-	case a.link.Get() != linkUp && a.startFailed.Get():
+	case a.link.Get() == linkStartFailed:
 		return bannerLine{text: lineStartFailed}
 	case a.link.Get() != linkUp || (cv != nil && cv.down.Get()):
 		return bannerLine{text: "Reconnecting. Your draft is kept."}

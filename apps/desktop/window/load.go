@@ -1,7 +1,6 @@
 package window
 
 import (
-	"context"
 	"errors"
 	"time"
 
@@ -29,7 +28,8 @@ func (a *App) Start() {
 // reload asks the Daemon for its state, its catalog and its Sessions. The
 // calls run off the UI thread and their answers are set on it.
 func (a *App) reload() {
-	a.reloadState()
+	a.status.reload()
+	a.catalog.reload()
 	a.reloadSessions()
 	a.spaces.reload()
 	a.tasks.reload()
@@ -37,48 +37,16 @@ func (a *App) reload() {
 	a.suggested.reloadSuggested()
 }
 
-// daemonState is what the Daemon said of itself and of the models it offers,
-// with why it said nothing of the models.
-type daemonState struct {
-	status    contract.Status
-	catalog   contract.Catalog
-	noCatalog error
-}
-
-// reloadState asks the Daemon for its state and for the catalog of the folder
-// that is picked.
-func (a *App) reloadState() {
-	workspace := a.workspace.Peek()
-	fetch(a.reading.next(a.daemon), func(daemon Backend, ctx context.Context) (daemonState, error) {
-		status, err := daemon.Status(ctx)
-		if err != nil {
-			return daemonState{}, err
-		}
-		catalog, noCatalog := daemon.Catalog(ctx, workspace)
-		return daemonState{status, catalog, noCatalog}, nil
-	}, func(state daemonState, err error) {
-		if err != nil {
-			a.lost(err)
-			return
-		}
-		a.answered(state)
-	})
-}
-
-// answered takes the state the Daemon gave. The first catalog with no key opens
-// the page to connect a model.
-func (a *App) answered(state daemonState) {
-	a.status.Set(state.status)
-	a.link.Set(linkUp)
-	a.startFailed.Set(false)
-	if state.noCatalog != nil {
+// catalogAnswered follows an answer about the catalog. The first one with no key
+// opens the page to connect a model.
+func (a *App) catalogAnswered(err error) {
+	// [LIMITATION] a catalog that could not be read stays as it was: a Daemon that is gone says so where its state is read.
+	if err != nil {
 		return
 	}
-	first := !a.loaded.Peek()
-	a.catalog.Set(state.catalog)
-	a.loaded.Set(true)
+	first := a.catalog.words.Peek() == 1
 	// [CONTRACT] first-start setup must not cover a requested Session.
-	if first && !state.catalog.KeySet && a.convs.selected.Peek() == "" {
+	if first && !a.catalog.Peek().KeySet && a.convs.selected.Peek() == "" {
 		a.panes.openModels()
 	}
 }
@@ -92,13 +60,10 @@ func (a *App) reloadSessions() {
 		if request != a.convs.request {
 			return
 		}
-		if err != nil {
-			a.lost(err)
-			return
+		if err == nil {
+			a.convs.sessions.Set(list)
 		}
-		a.convs.sessions.Set(list)
-		a.link.Set(linkUp)
-		a.startFailed.Set(false)
+		a.linked(err)
 	})
 }
 
@@ -115,9 +80,10 @@ func (a *App) listen(backend Backend) {
 		a.daemon.post(func() {
 			a.lost(err)
 			if err != nil {
-				gone := a.status.Peek()
-				gone.PID = 0
-				a.status.Set(gone)
+				a.status.learn(func(status contract.Status) contract.Status {
+					status.PID = 0
+					return status
+				})
 			}
 		})
 		select {
@@ -129,12 +95,23 @@ func (a *App) listen(backend Backend) {
 	}
 }
 
-// lost notes a call to the Daemon that failed with err: the connection is
-// made again, and when no Daemon answers and none started, the window says
-// so.
+// linked notes how the Daemon answered. With err the connection is made again,
+// and when no Daemon answers and none started, the window says so.
+func (a *App) linked(err error) {
+	if err == nil {
+		a.link.Set(linkUp)
+		return
+	}
+	a.lost(err)
+}
+
+// lost notes that the connection dropped, with why when that is known.
 func (a *App) lost(err error) {
+	if errors.Is(err, client.ErrStart) {
+		a.link.Set(linkStartFailed)
+		return
+	}
 	a.link.Set(linkRetrying)
-	a.startFailed.Set(errors.Is(err, client.ErrStart))
 }
 
 // noticed takes one notice of the Daemon: it loads again what the notice

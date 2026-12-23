@@ -67,7 +67,7 @@ func (v *signInView) leave() {
 
 // unconnected reports whether the catalog arrived and no provider is
 // connected. A binding that calls it follows the catalog.
-func (m *modelsView) unconnected() bool { return m.a.loaded.Get() && !m.a.catalog.Get().KeySet }
+func (m *modelsView) unconnected() bool { return m.a.catalog.heard() && !m.a.catalog.Get().KeySet }
 
 // connectLine builds the line over the composer that leads to the Models
 // page while the Daemon answers and no provider is connected.
@@ -182,10 +182,9 @@ func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
 func (m *modelsView) planConnected() {
 	plan := ui.Untrack(m.a.catalog.chatGPT)
 	plan.Connected = true
-	m.a.catalog.Update(func(c contract.Catalog) contract.Catalog {
+	m.a.catalog.learn(func(c contract.Catalog) contract.Catalog {
 		c.Providers = withProvider(c.Providers, plan)
 		return c
 	})
-	m.hold(contract.ProviderChatGPT, contract.ProviderModels{})
-	m.a.reload()
+	m.a.catalog.reload()
 }
