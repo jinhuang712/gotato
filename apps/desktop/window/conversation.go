@@ -114,10 +114,3 @@ func (cv *conversation) holdPlace() {
 func (cv *conversation) scrollToEnd() {
 	cv.stands.followEnd()
 }
-
-// focusComposer puts the keyboard in the composer.
-func (a *App) focusComposer() {
-	if a.composer != nil {
-		a.composer.Focus()
-	}
-}

@@ -15,7 +15,7 @@ func (h *handing) cutChip(c chipAt) int {
 	if end < len(text) && text[end] == ' ' && (c.start == 0 || isSpace(text[c.start-1])) {
 		end++
 	}
-	h.a.composer.ReplaceText(c.start, end, "")
+	h.a.draft.field.ReplaceText(c.start, end, "")
 	return end - c.start
 }
 
@@ -27,7 +27,7 @@ func (h *handing) chipKey(k ui.TextKey) bool {
 	default:
 		return false
 	}
-	start, end := h.a.composer.TextSelection()
+	start, end := h.a.draft.field.TextSelection()
 	if start != end || (k.Mods != 0 && k.Mods != ui.Alt) {
 		return false
 	}
@@ -42,9 +42,9 @@ func (h *handing) keyAtChip(key ui.Key, caret int, c chipAt) bool {
 	case before && key == ui.KeyBackspace, after && key == ui.KeyDelete:
 		h.cutChip(c)
 	case before && key == ui.KeyLeft:
-		h.a.composer.SetTextSelection(c.start, c.start)
+		h.a.draft.field.SetTextSelection(c.start, c.start)
 	case after && key == ui.KeyRight:
-		h.a.composer.SetTextSelection(c.end, c.end)
+		h.a.draft.field.SetTextSelection(c.end, c.end)
 	default:
 		return false
 	}

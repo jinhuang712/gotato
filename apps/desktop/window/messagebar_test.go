@@ -123,7 +123,7 @@ func TestEditSendsAMessageInItsOwnPlace(t *testing.T) {
 	if got := r.app.draft.Peek(); got != "first question" || !r.typing() {
 		t.Fatalf("the composer holds %q, typing %v", got, r.typing())
 	}
-	if start, end := r.app.composer.TextSelection(); start != len("first question") || end != start {
+	if start, end := r.app.draft.field.TextSelection(); start != len("first question") || end != start {
 		t.Errorf("the caret is at %d to %d, want the end of the text", start, end)
 	}
 	if !r.shows("Editing an earlier message") {
@@ -177,8 +177,8 @@ func TestAPickIsTakenBack(t *testing.T) {
 			r.act("first question", "Edit")
 			leave(r)
 			r.tt.Frame()
-			if got := r.app.draft.Peek(); got != "half a thought" || r.app.back.Peek() != (goingBack{}) {
-				t.Errorf("the composer holds %q, with the pick %+v", got, r.app.back.Peek())
+			if got := r.app.draft.Peek(); got != "half a thought" || r.app.draft.back.Peek() != (goingBack{}) {
+				t.Errorf("the composer holds %q, with the pick %+v", got, r.app.draft.back.Peek())
 			}
 		})
 	}
@@ -194,8 +194,8 @@ func TestARefusedEditKeepsItsPlace(t *testing.T) {
 	r.act("first question", "Edit")
 	r.tt.Key(0, ui.KeyEnter)
 	r.until("the refusal shows", func() bool { return r.shows(errRefused.Message) })
-	if got := r.app.draft.Peek(); got != "first question" || r.app.back.Peek().before != "u-first question" {
-		t.Errorf("the composer holds %q, with the pick %+v", got, r.app.back.Peek())
+	if got := r.app.draft.Peek(); got != "first question" || r.app.draft.back.Peek().before != "u-first question" {
+		t.Errorf("the composer holds %q, with the pick %+v", got, r.app.draft.back.Peek())
 	}
 }
 
@@ -236,17 +236,17 @@ func TestTheMenuOfAMessage(t *testing.T) {
 	rightClicked(t, r.tt, "first question")
 	r.tt.Key(0, ui.KeyE)
 	r.tt.Frame()
-	if got := r.app.draft.Peek(); got != "first question" || r.app.back.Peek().before != "u-first question" {
-		t.Errorf("after Edit the composer holds %q, with the pick %+v", got, r.app.back.Peek())
+	if got := r.app.draft.Peek(); got != "first question" || r.app.draft.back.Peek().before != "u-first question" {
+		t.Errorf("after Edit the composer holds %q, with the pick %+v", got, r.app.draft.back.Peek())
 	}
-	r.app.stayHere()
+	r.app.draft.stayHere()
 	run := c.ask("second question")
 	r.tt.Advance(ended)
 	rightClicked(t, r.tt, "second question")
 	r.tt.Key(0, ui.KeyE)
 	r.tt.Key(0, ui.KeyR)
-	if !menuOpen(r.tt) || r.app.back.Peek().before != "" {
-		t.Errorf("while a Run goes the pick is %+v", r.app.back.Peek())
+	if !menuOpen(r.tt) || r.app.draft.back.Peek().before != "" {
+		t.Errorf("while a Run goes the pick is %+v", r.app.draft.back.Peek())
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	c.add(run, "one more thing", core.MessageSourceSteer)

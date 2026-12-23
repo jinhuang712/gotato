@@ -83,7 +83,7 @@ func (c *composerView) focusAfterPanels() {
 	ui.Watch(c.a.composerPanelOpen, func(open, was bool) {
 		// A pick that opens the Workspace view leaves the focus to its field.
 		if was && !open && !c.a.spaces.shows() {
-			c.a.focusComposer()
+			c.a.draft.focus()
 		}
 	})
 }
@@ -139,7 +139,7 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 	c.focusAfterPanels()
 	size := card.Size()
 	card.Children(func() {
-		ui.Show(c.a.goesBack, c.a.backLine)
+		ui.Show(c.a.draft.goesBack, c.backLine)
 		ui.Column().Key("draft").Children(func() {
 			c.a.handing.handedStrip()
 			ui.Row().Style(s.Align(s.Start)).Children(func() { c.draftField(dock, size) })
@@ -161,10 +161,27 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 
 // draftField keeps the same editor, selection and undo history at both sizes.
 func (c *composerView) draftField(dock, card ui.Reader[ui.Size]) {
-	c.a.composer = ui.TextAreaBase(c.a.draft).Lines(1, composerLines).Placeholder(c.composerHint).OnTextKey(c.a.handing.chipKey).
+	c.a.draft.field = ui.TextAreaBase(c.a.draft.Signal).Lines(1, composerLines).Placeholder(c.composerHint).OnTextKey(c.a.handing.chipKey).
 		OnPaste(c.a.handing.pasteInto(ui.Current().Clipboard())).TextRanges(c.a.handing.draftChips)
-	c.a.composer.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
-	c.a.composer.OnKey(c.composerKey)
-	expanded := c.a.draftToggle()
-	c.a.sizeDraft(dock, card, expanded)
+	c.a.draft.field.Key("composer").Style(chipFont, s.FontSize(sizeBody), s.LineHeight(composerLine), s.Padding(0, padControl), s.Grow(1), s.MinWidth(0)).AutoFocus()
+	c.a.draft.field.OnKey(c.composerKey)
+	expanded := c.draftToggle()
+	c.sizeDraft(dock, card, expanded)
+}
+
+// backLine builds the line at the top of the composer that says the next
+// message takes the place of an earlier one, with the way out of it.
+func (c *composerView) backLine() {
+	ui.Row().Key("going-back").Style(s.Padding(0, 0, 0, padControl), s.Gap(gapLoose)).Children(func() {
+		ui.Text(func() string {
+			if c.a.draft.back.Get().edits {
+				return "Editing an earlier message"
+			}
+			return "Rewinding to an earlier message"
+		}).Style(s.FontSize(sizeCaption), s.TextColor(c.a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		c.a.textButton("stay-here", "Cancel", nil, nil).Style(s.FontSize(sizeCaption)).OnClick(func() {
+			c.a.draft.stayHere()
+			c.a.draft.focus()
+		})
+	})
 }

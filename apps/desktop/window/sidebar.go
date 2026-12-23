@@ -144,13 +144,13 @@ func (a *App) startNew() {
 	a.panes.showOnly(paneBody)
 	a.picker.pickedModel.Set("")
 	a.picker.pickedEffort.Set("")
-	a.focusComposer()
+	a.draft.focus()
 }
 
 // askAgent opens a new conversation whose composer asks the Agent for what
 // text says, over what the person is typing.
 func (a *App) askAgent(text string) {
-	a.stayHere()
+	a.draft.stayHere()
 	typed := a.draft.Peek()
 	a.startNew()
 	// A second press finds the text of the first.

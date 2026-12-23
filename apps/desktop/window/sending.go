@@ -24,7 +24,7 @@ func (a *App) send(kind string) {
 		return
 	}
 	a.draft.Set("")
-	a.focusComposer()
+	a.draft.focus()
 	a.submit(kind, text)
 }
 
@@ -46,8 +46,8 @@ func (a *App) submit(kind, text string) {
 		a.handing.sent[strings.TrimSpace(text)] = shown
 	}
 	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
-	if back := a.back.Peek(); cv != nil && back.key != "" {
-		a.stayHere()
+	if back := a.draft.back.Peek(); cv != nil && back.key != "" {
+		a.draft.stayHere()
 		cv.stands.sending = true
 		cv.inOrder(func() { a.promptBack(cv, prompt, back) })
 		return

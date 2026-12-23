@@ -36,19 +36,14 @@ func (a *App) giveBack(m unsent) {
 // another conversation, edit an earlier message or compose a word with an input
 // method it waits in a line of its own.
 func (a *App) takeUp(m unsent) bool {
-	if a.convs.selected.Peek() != m.session || a.back.Peek().edits || a.composing() {
+	if a.convs.selected.Peek() != m.session || a.draft.back.Peek().edits || a.draft.composing() {
 		// [DATA-LOSS] the composer holds what the person types for another message, or a word that a change of the text would drop.
 		a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 		return false
 	}
-	a.write(a.handing.regain(m, a.draft.Peek()))
-	a.focusComposer()
+	a.draft.write(a.handing.regain(m, a.draft.Peek()))
+	a.draft.focus()
 	return true
-}
-
-// composing reports whether the person composes a word with an input method.
-func (a *App) composing() bool {
-	return a.composer != nil && ui.Untrack(a.composer.Composing)
 }
 
 // textsApart is what stands between two texts of one draft.

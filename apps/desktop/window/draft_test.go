@@ -57,7 +57,7 @@ func TestDraftSizeIsChosenForOneMessage(t *testing.T) {
 	findIn(t, r.tt, "Collapse composer")
 	r.tt.Type("abc")
 	settle(r.tt)
-	r.app.composer.SetTextSelection(1, 2)
+	r.app.draft.field.SetTextSelection(1, 2)
 	toggle("Collapse composer")
 	r.tt.Type("x")
 	r.wantDraft("axc")
@@ -68,7 +68,7 @@ func TestDraftSizeIsChosenForOneMessage(t *testing.T) {
 	r.tt.Key(ui.Cmd, ui.KeyV)
 	settle(r.tt)
 	findIn(t, r.tt, "Expand composer")
-	compact := r.app.composer.Bounds().H
+	compact := r.app.draft.field.Bounds().H
 	r.tt.Key(ui.Cmd, ui.KeyA)
 	r.tt.Key(0, ui.KeyBackspace)
 	settle(r.tt)
@@ -76,7 +76,7 @@ func TestDraftSizeIsChosenForOneMessage(t *testing.T) {
 	settle(r.tt)
 	r.wantDraft(long)
 	findIn(t, r.tt, "Collapse composer")
-	if r.app.composer.Bounds().H <= compact {
+	if r.app.draft.field.Bounds().H <= compact {
 		t.Fatal("a new long draft kept the manual size")
 	}
 }
@@ -103,7 +103,7 @@ func TestLongDraftKeepsTheCaretInViewWhenCollapsed(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	box := r.app.composer.Bounds()
+	box := r.app.draft.field.Bounds()
 	if caret, active := r.tt.TextCaret(); !active || !box.Contains(caret.Center()) {
 		t.Fatalf("caret %v outside collapsed field %v", caret, box)
 	}
@@ -166,7 +166,7 @@ func TestDraftResizeLeavesTheCaretVisible(t *testing.T) {
 	settle(r.tt)
 	r.tt.Resize(rigWidth, rigHeight-80)
 	r.tt.Advance(time.Second)
-	box := r.app.composer.Bounds()
+	box := r.app.draft.field.Bounds()
 	if caret, active := r.tt.TextCaret(); !active || !box.Contains(caret.Center()) {
 		t.Fatalf("caret %v outside resized field %v", caret, box)
 	}

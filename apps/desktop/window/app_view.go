@@ -48,13 +48,13 @@ func (a *App) View() {
 		})
 	})
 	ui.Watch(a.convs.selected.Get, func(_, before string) {
-		a.stayHere()
+		a.draft.stayHere()
 		a.convs.letGo(before)
 	})
 	ui.Watch(a.panes.shown, func(now, was pane) {
 		if now == paneBody && was != paneBody {
 			// The composer takes the focus only once it shows again.
-			a.focusComposer()
+			a.draft.focus()
 		}
 	})
 }
@@ -94,7 +94,7 @@ func (a *App) shortcuts() {
 		a.prefs.keys["jump_to_end"].bind(func() { a.convs.current().scrollToEnd() })
 		a.prefs.keys["find"].bind(a.find.show)
 	})
-	ui.Show(func() bool { return a.goesBack() && a.unpaneled() }, func() { a.prefs.keys["escape"].bind(a.stayHere) })
+	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() }, func() { a.prefs.keys["escape"].bind(a.draft.stayHere) })
 	ui.Show(a.stoppable, func() {
 		a.prefs.keys["escape"].bind(a.abort)
 		a.prefs.keys["interrupt"].bind(func() { a.send(contract.MessageInterrupt) })
@@ -104,7 +104,7 @@ func (a *App) shortcuts() {
 // stoppable says Escape would stop a Run: one is in flight in the open
 // conversation, and there is nothing that Escape closes first.
 func (a *App) stoppable() bool {
-	return a.convs.running() && a.unpaneled() && !a.goesBack()
+	return a.convs.running() && a.unpaneled() && !a.draft.goesBack()
 }
 
 // unpaneled says the conversation shows with no panel open that Escape

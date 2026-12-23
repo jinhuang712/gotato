@@ -172,7 +172,7 @@ func (a *App) lostLine(key string, text func() string, restorable func() bool, r
 		a.mark(iconDropped, a.look.text2, toolIconSize)
 		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Show(restorable, func() {
-			editing := func() bool { return a.back.Get().edits }
+			editing := func() bool { return a.draft.back.Get().edits }
 			// [DATA-LOSS] a restored text would go into the message that the person edits, and with it when they cancel.
 			a.textButton("restore-"+key, "Restore draft", nil, nil).Disabled(editing).Style(s.Disabled(s.Opacity(alphaMuted))).Tooltip(func() string {
 				if editing() {

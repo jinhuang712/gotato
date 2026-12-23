@@ -50,7 +50,7 @@ func (a *App) userMessage(cv *conversation, it *timeline.Item) {
 					a.barCopy(it.ID, func() string { return contract.PlainMarks(it.Text, it.Files) })
 					if it.StartsRun {
 						a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
-						a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.rewindTo(it) })
+						a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.draft.rewindTo(it) })
 						a.barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
 					}
 				})

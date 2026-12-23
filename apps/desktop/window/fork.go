@@ -20,7 +20,7 @@ var iconFork = icon(`<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.
 func (a *App) forkFrom(cv *conversation, it *timeline.Item) {
 	a.fork(cv.id, string(it.Message), cv.problem, func() {
 		if strings.TrimSpace(a.draft.Peek()) == "" {
-			a.write(a.handing.adopt(it.Text, it.Files))
+			a.draft.write(a.handing.adopt(it.Text, it.Files))
 		}
 	})
 }
@@ -52,7 +52,7 @@ func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 		if !slices.ContainsFunc(list, func(s contract.SessionInfo) bool { return s.ID == info.ID }) {
 			a.convs.sessions.Set(append([]contract.SessionInfo{info}, list...))
 		}
-		a.stayHere()
+		a.draft.stayHere()
 		a.open(info.ID)
 		then()
 	})

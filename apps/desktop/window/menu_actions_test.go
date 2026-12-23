@@ -47,10 +47,10 @@ func TestTheMenuOfAMessageGoesBack(t *testing.T) {
 	r := c.r
 	r.tt.Advance(ended)
 	byLetter(t, r.tt, "second question", ui.KeyR)
-	if got := r.app.back.Peek(); got.before != "u-second question" || got.edits {
+	if got := r.app.draft.back.Peek(); got.before != "u-second question" || got.edits {
 		t.Errorf("Rewind picked %+v", got)
 	}
-	r.app.stayHere()
+	r.app.draft.stayHere()
 	settle(r.tt)
 	byLetter(t, r.tt, "second question", ui.KeyF)
 	r.until("the fork opens", func() bool { return r.app.convs.selected.Peek() == "s1-fork" })

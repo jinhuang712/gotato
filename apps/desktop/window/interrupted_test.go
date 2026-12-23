@@ -60,7 +60,7 @@ func TestAnInterruptedCallShowsAsInterrupted(t *testing.T) {
 			t.Errorf("the window does not show %q: %q", want, r.tt.Texts())
 		}
 	}
-	r.app.focusComposer()
+	r.app.draft.focus()
 	r.say("what happened?", 0)
 	r.until("the message starts a Run", func() bool {
 		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1

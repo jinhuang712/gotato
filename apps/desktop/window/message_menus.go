@@ -23,7 +23,7 @@ func (a *App) userMenu(message ui.Element, cv *conversation, it *timeline.Item) 
 		m.Separator()
 		running := a.convs.menuRunning(cv.id)
 		m.Item("Edit", ui.KeyE).Icon(iconEdit).DisabledWhen(running).OnClick(func() { a.editMessage(it) })
-		m.Item("Rewind to here", ui.KeyR).DisabledWhen(running).OnClick(func() { a.rewindTo(it) })
+		m.Item("Rewind to here", ui.KeyR).DisabledWhen(running).OnClick(func() { a.draft.rewindTo(it) })
 		m.Item("Fork from here", ui.KeyF).Icon(iconFork).OnClick(func() { a.forkFrom(cv, it) })
 	})
 }
@@ -65,7 +65,7 @@ func (a *App) quote(text string) {
 		return
 	}
 	a.draft.Set(quoted + "\n\n" + a.draft.Peek())
-	a.focusComposer()
+	a.draft.focus()
 }
 
 // selectedText joins the parts of a selection, one paragraph to a line.

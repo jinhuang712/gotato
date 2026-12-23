@@ -123,7 +123,7 @@ func TestAChipTakesTheSpaceItNeeds(t *testing.T) {
 		before, after, _ := strings.Cut(typed, "|")
 		r.tt.Type(before + after)
 		caret := len([]rune(before))
-		r.app.composer.SetTextSelection(caret, caret)
+		r.app.draft.field.SetTextSelection(caret, caret)
 		r.pasteImage(pngOf(t, 4, 4, teal))
 		r.wantDraft(want)
 	}
@@ -148,7 +148,7 @@ func TestAChipIsOneCharacter(t *testing.T) {
 	r.wantDraft(whole)
 	caretAt := func(want int) {
 		t.Helper()
-		if start, end := r.app.composer.TextSelection(); start != want || end != want {
+		if start, end := r.app.draft.field.TextSelection(); start != want || end != want {
 			t.Fatalf("the caret is at %d to %d, want %d", start, end, want)
 		}
 	}
@@ -171,7 +171,7 @@ func TestAChipIsOneCharacter(t *testing.T) {
 	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
 		t.Errorf("after undo the composer shows %q", got)
 	}
-	r.app.composer.SetTextSelection(0, 0)
+	r.app.draft.field.SetTextSelection(0, 0)
 	r.tt.Key(0, ui.KeyDelete)
 	r.wantDraft(whole[1:])
 }
@@ -255,7 +255,7 @@ func TestOnlyAMovedPointerLightsAChip(t *testing.T) {
 func TestPickedFilesReplaceTheSelection(t *testing.T) {
 	r := newRig(t)
 	r.tt.Type("核对这两份账单。")
-	r.app.composer.SetTextSelection(2, 7)
+	r.app.draft.field.SetTextSelection(2, 7)
 	dir := t.TempDir()
 	bill, rent := filepath.Join(dir, "bill.png"), filepath.Join(dir, "rent.txt")
 	writePNG(t, bill, image.NewRGBA(image.Rect(0, 0, 4, 4)))
@@ -412,7 +412,7 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 	if files := r.app.handing.carried(r.app.draft.Peek()); len(files) != 2 || files[0].Path != shot || files[1].Path != script {
 		t.Errorf("the edited message carries %+v", files)
 	}
-	r.app.stayHere()
+	r.app.draft.stayHere()
 	if files := r.app.handing.carried(r.app.draft.Peek()); len(files) != 1 || files[0].Path != "" {
 		t.Errorf("the draft that was put aside carries %+v", files)
 	}

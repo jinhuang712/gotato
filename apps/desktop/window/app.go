@@ -119,14 +119,10 @@ type App struct {
 	// counts the times the person asked for one.
 	greetings deck
 	started   *ui.Signal[int]
-	// draft is the text in the composer, and workspace the directory a new
-	// conversation works in.
-	draft     *ui.Signal[string]
+	// draft is the message the person writes, and workspace the directory a
+	// new conversation works in.
+	draft     *draft
 	workspace *ui.Signal[string]
-	// back is the earlier message the next one takes the place of.
-	back *ui.Signal[goingBack]
-	// composer is the composer's text area, once the view made it.
-	composer *ui.TextAreaElement
 	// handing is the files of the draft, and thumbs the pictures of files.
 	handing handing
 	thumbs  thumbs
@@ -203,9 +199,8 @@ func New(cfg Config) *App {
 		startFailed: ui.NewSignal(false),
 		tasks:       ui.NewSignalFunc([]contract.TaskInfo(nil), nil),
 		started:     ui.NewSignal(0),
-		draft:       ui.NewSignal(""),
+		draft:       newDraft(),
 		workspace:   ui.NewSignal(cfg.Workspace),
-		back:        ui.NewSignal(goingBack{}),
 		prefs:       newPreferences(cfg.PrefsPath),
 	}
 	a.popups = &popups{prefs: a.prefs}
@@ -239,7 +234,7 @@ func (a *App) initViews() {
 	a.room = newRoomView(a)
 	a.rename = newRenaming(a.kit, a.prefs, a.convs, a.problem, a.reloadSessions)
 	a.side = newSidebar(a)
-	a.find = newFinder(a.kit, a.prefs, a.focusComposer)
+	a.find = newFinder(a.kit, a.prefs, a.draft.focus)
 }
 
 // Close saves the rules the person typed last and ends every call to the

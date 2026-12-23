@@ -286,7 +286,7 @@ type rig struct {
 
 // typing reports whether the composer has the focus.
 func (r *rig) typing() bool {
-	return r.app.composer != nil && r.app.composer.Focused()
+	return r.app.draft.field != nil && r.app.draft.field.Focused()
 }
 
 // newRig starts an App on a fake Daemon that has a key set.

@@ -172,7 +172,7 @@ func (r *suggestedRules) answerSuggestion(failed string, answer func(ctx context
 	}
 	r.answering = true
 	r.problem.Set("")
-	a.focusComposer()
+	a.draft.focus()
 	tell(a.daemon, func(ctx context.Context) error {
 		return answer(ctx, now.ID)
 	}, func(err error) {

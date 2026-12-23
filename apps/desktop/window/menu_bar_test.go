@@ -136,13 +136,13 @@ func TestMenuBarQuoteWhileComposing(t *testing.T) {
 	r, bar := barRig(t)
 	r.tt.SetClipboard("new")
 	r.tt.Type("前后")
-	r.app.composer.SetTextSelection(1, 2)
+	r.app.draft.field.SetTextSelection(1, 2)
 	quote := bar["Paste as Quoted Context"]
 	quote.Click(quote, nil)
 	r.tt.Compose("zhong", 5)
 	settle(r.tt)
-	if quote.IsEnabled() || !r.app.composer.Composing() || r.app.draft.Peek() != "前" {
-		t.Fatalf("quote enabled=%v composing=%v draft=%q", quote.IsEnabled(), r.app.composer.Composing(), r.app.draft.Peek())
+	if quote.IsEnabled() || !r.app.draft.field.Composing() || r.app.draft.Peek() != "前" {
+		t.Fatalf("quote enabled=%v composing=%v draft=%q", quote.IsEnabled(), r.app.draft.field.Composing(), r.app.draft.Peek())
 	}
 	r.tt.Type("中")
 	settle(r.tt)
@@ -154,7 +154,7 @@ func TestMenuBarQuoteWhileComposing(t *testing.T) {
 func TestMenuBarQuoteReplacesSelection(t *testing.T) {
 	r, bar := barRig(t)
 	r.tt.Type("保留\n选中后文")
-	r.app.composer.SetTextSelection(3, 5)
+	r.app.draft.field.SetTextSelection(3, 5)
 	r.tt.SetClipboard("原文")
 	r.pickBar(bar["Paste as Quoted Context"])
 	if got := r.app.draft.Peek(); got != "保留\n> 原文\n\n后文" {

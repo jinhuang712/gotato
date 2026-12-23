@@ -123,7 +123,7 @@ func (h *handing) arrival(text string, files []handed) s.Attr {
 func (h *handing) dropSent() {
 	known := h.files.Peek()
 	kept := map[string]handed{}
-	for _, f := range namedIn(h.a.draft.Peek()+"\n"+h.a.back.Peek().kept, known) {
+	for _, f := range namedIn(h.a.draft.Peek()+"\n"+h.a.draft.back.Peek().kept, known) {
 		kept[f.Label] = f
 	}
 	if len(kept) != len(known) {

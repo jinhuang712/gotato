@@ -42,7 +42,7 @@ func (h *handing) handPaths(paths []string) {
 // hand puts the chips of files where the caret is. The Label of each file is
 // its kind, and gets the next number of the conversation.
 func (h *handing) hand(files []contract.Attachment) {
-	if len(files) == 0 || h.a.composer == nil {
+	if len(files) == 0 || h.a.draft.field == nil {
 		return
 	}
 	known, next := maps.Clone(h.files.Peek()), h.lastNumber()
@@ -54,11 +54,8 @@ func (h *handing) hand(files []contract.Attachment) {
 		known[f.Label], chips[i] = file, file.chip()
 	}
 	h.files.Set(known)
-	text := []rune(h.a.draft.Peek())
-	start, end := h.a.composer.TextSelection()
-	start, end = min(start, len(text)), min(end, len(text))
-	h.a.composer.ReplaceText(start, end, spaced(strings.Join(chips, " "), text[:start], text[end:]))
-	h.a.focusComposer()
+	h.a.draft.insert(func(before, after []rune) string { return spaced(strings.Join(chips, " "), before, after) })
+	h.a.draft.focus()
 }
 
 // spaced is chips with the spaces that part them from the text before and
@@ -142,7 +139,7 @@ func (h *handing) adopt(text string, files []contract.Attachment) string {
 // unhand takes a file out of the draft: each of its chips, with the space
 // that would be left over. The caret stays beside the words it was at.
 func (h *handing) unhand(label string) {
-	_, caret := h.a.composer.TextSelection()
+	_, caret := h.a.draft.field.TextSelection()
 	for _, c := range slices.Backward(chipsIn(h.a.draft.Peek(), h.files.Peek())) {
 		if c.file.Label != label {
 			continue
@@ -151,8 +148,8 @@ func (h *handing) unhand(label string) {
 			caret = max(c.start, caret-cut)
 		}
 	}
-	h.a.composer.SetTextSelection(caret, caret)
-	h.a.focusComposer()
+	h.a.draft.field.SetTextSelection(caret, caret)
+	h.a.draft.focus()
 }
 
 // pasteInto returns what a paste into the composer does: it hands over the

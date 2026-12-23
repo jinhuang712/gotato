@@ -82,14 +82,14 @@ func (a *App) versionArrow(cv *conversation, it *timeline.Item, by int, label st
 // showVersion shows the conversation as it last stood with the message to in
 // place of from, which stays where from is in the view.
 func (a *App) showVersion(cv *conversation, from, to *timeline.Item) {
-	a.stayHere()
+	a.draft.stayHere()
 	if !ui.Untrack(cv.elsewhere) {
 		cv.stands.leaves()
 	}
 	cv.stands.keeps(from.ID, to.ID)
 	cv.version.Set(to.Message)
 	// The button that was pressed went with its message.
-	a.focusComposer()
+	a.draft.focus()
 }
 
 // toCurrent shows the open conversation as it stands, where the person left
@@ -99,8 +99,8 @@ func (a *App) toCurrent() {
 	if cv == nil {
 		return
 	}
-	a.stayHere()
+	a.draft.stayHere()
 	cv.stands.returns()
 	cv.version.Set("")
-	a.focusComposer()
+	a.draft.focus()
 }

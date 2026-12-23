@@ -48,7 +48,7 @@ func (a *App) stream(cv *conversation) {
 		return spot
 	})
 	left := ui.NewMemo(func() int {
-		if at, ok := index.Get().at[a.back.Get().key]; ok {
+		if at, ok := index.Get().at[a.draft.back.Get().key]; ok {
 			return at
 		}
 		return math.MaxInt

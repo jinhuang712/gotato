@@ -102,7 +102,7 @@ func TestTheComposerGrowsToEightLines(t *testing.T) {
 		t.Helper()
 		r.app.draft.Set(strings.Repeat("line\n", lines-1) + "line")
 		settle(r.tt)
-		return r.app.composer.Bounds().H
+		return r.app.draft.field.Bounds().H
 	}
 	one, two, eight := height(1), height(2), height(8)
 	nine, twenty := height(9), height(20)

@@ -189,8 +189,8 @@ func TestARefusalLeavesAWordUnderCompositionAlone(t *testing.T) {
 	r.tt.Compose("ni", 2)
 	r.daemon.slow <- errRefused
 	r.until("the refusal shows", func() bool { return r.shows("not sent") || r.shows(errRefused.Message) })
-	if !r.app.composer.Composing() || r.app.draft.Peek() != "typed " {
-		t.Errorf("composing %v, with %q in the composer", r.app.composer.Composing(), r.app.draft.Peek())
+	if !r.app.draft.field.Composing() || r.app.draft.Peek() != "typed " {
+		t.Errorf("composing %v, with %q in the composer", r.app.draft.field.Composing(), r.app.draft.Peek())
 	}
 	r.tt.Type("你")
 	r.clickNamed("Restore draft")

@@ -95,7 +95,7 @@ func (a *App) editMenu() *mygo.MenuItem {
 			ui.Current().WriteClipboard(conversationMarkdown(a.convs.current().shown().Items))
 		}),
 		a.barItem("Paste as Quoted Context", "", func() bool {
-			return a.inBody() && a.composer != nil && !a.composer.Composing()
+			return a.inBody() && a.draft.field != nil && !a.draft.field.Composing()
 		}, a.pasteQuote),
 		a.barItem("Find in Conversation", "find", a.inConversation, a.find.show),
 	}}
@@ -142,12 +142,13 @@ func (a *App) pasteQuote() {
 	if quote == "" {
 		return
 	}
-	start, end := a.composer.TextSelection()
-	if start > 0 && []rune(a.draft.Peek())[start-1] != '\n' {
-		quote = "\n" + quote
-	}
-	a.composer.ReplaceText(start, end, quote+"\n\n")
-	a.focusComposer()
+	a.draft.insert(func(before, _ []rune) string {
+		if len(before) > 0 && before[len(before)-1] != '\n' {
+			quote = "\n" + quote
+		}
+		return quote + "\n\n"
+	})
+	a.draft.focus()
 }
 
 // expandToolCalls opens the work containing each call as well as its

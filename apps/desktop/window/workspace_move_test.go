@@ -154,7 +154,7 @@ func TestAMessageSentAnewWaitsForTheMove(t *testing.T) {
 	r.press("~/alpha")
 	r.press("beta")
 	r.pump("the Daemon is asked", func() bool { return len(r.daemon.moves.list()) == 1 })
-	r.app.back.Set(goingBack{key: "m1", before: "m1"})
+	r.app.draft.back.Set(goingBack{key: "m1", before: "m1"})
 	r.say("Take this instead", 0)
 	r.say("And then this", 0)
 	settle(r.tt)
