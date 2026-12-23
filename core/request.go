@@ -84,7 +84,7 @@ func ForModel(messages []models.Message) []models.Message {
 		}
 		if message.Role == models.RoleNotice {
 			// A notice reaches the model as tagged text the system wrote.
-			out = append(out, models.Message{Role: models.RoleNotice, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: renderNotice(message)}}})
+			out = append(out, models.Message{Role: models.RoleNotice, Parts: textContent(renderNotice(message))})
 			continue
 		}
 		out = append(out, messageForModel(message))

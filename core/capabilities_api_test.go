@@ -177,8 +177,8 @@ func TestNewSessionRefusesAnOptionGivenNil(t *testing.T) {
 // The options that add, rather than set, may be given again.
 func TestNewSessionTakesTheOptionsThatAddMoreThanOnce(t *testing.T) {
 	t.Parallel()
-	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}),
-		core.WithTools(), core.WithTools(), core.WithExtension(sampleStopper{}), core.WithExtension(sampleStopper{}))
+	tools, stopper := core.WithTools(), core.WithExtension(sampleStopper{})
+	s, err := core.NewSession(context.Background(), core.WithModel(testkit.EchoModel{}), tools, tools, stopper, stopper)
 	if err != nil {
 		t.Fatal(err)
 	}

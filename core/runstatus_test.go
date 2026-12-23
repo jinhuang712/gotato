@@ -32,6 +32,7 @@ func TestAModelsOwnContextErrorFailsTheRun(t *testing.T) {
 // hold an Event of the kind at.
 type stoppingJournal struct {
 	ctxJournal
+
 	at   EventKind
 	stop context.CancelFunc
 }

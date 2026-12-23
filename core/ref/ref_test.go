@@ -31,13 +31,17 @@ func TestRefForm(t *testing.T) {
 }
 
 func TestParse(t *testing.T) {
-	for in, want := range map[string]ref.Ref{
-		"result:c1":    ref.Result("c1"),
-		"  result:c2 ": ref.Result("c2"),
-		"msg:m1":       ref.Message("m1"),
-		"\tmsg:m-2\n":  ref.Message("m-2"),
-		"calls:3.2":    ref.Calls(3, 2),
+	for _, c := range []struct {
+		in   string
+		want ref.Ref
+	}{
+		{"result:c1", ref.Result("c1")},
+		{"  result:c2 ", ref.Result("c2")},
+		{"msg:m1", ref.Message("m1")},
+		{"\tmsg:m-2\n", ref.Message("m-2")},
+		{"calls:3.2", ref.Calls(3, 2)},
 	} {
+		in, want := c.in, c.want
 		got, ok := ref.Parse(in)
 		if !ok || got != want {
 			t.Errorf("Parse(%q) = %v, %v; want %v", in, got, ok, want)
