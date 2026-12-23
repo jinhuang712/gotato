@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func rulesCommand(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
@@ -70,7 +71,11 @@ func (f *ruleFlags) addSetFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&f.enabled, "enabled", true, "whether the rule is active")
 	fs.StringVar(&f.body, "body", "", "rule Markdown body (or - / omit to read stdin)")
 	fs.StringVar(&f.revision, "revision", "", "optional expected file revision")
-	fs.Func("path", "path glob triggering this rule (repeatable)", func(v string) error {
+	fs.Func("path", "path glob triggering this rule (repeatable), or \"\" for none", func(v string) error {
+		if v == "" {
+			f.paths = nil
+			return nil
+		}
 		f.paths = append(f.paths, v)
 		return nil
 	})
@@ -99,6 +104,26 @@ type ruleTarget struct {
 	slug, scope, ws string
 	rev             *string
 	flags           ruleFlags
+	// given reports whether the person gave a flag.
+	given func(name string) bool
+}
+
+// keep fills the flags that were not given from the rule as it stands, and
+// expects that nobody changes it meanwhile.
+func (t *ruleTarget) keep(cur contract.AtomicRuleInfo) {
+	f := &t.flags
+	for name, take := range map[string]func(){
+		"description": func() { f.desc = cur.Description },
+		"required":    func() { f.required = cur.Required },
+		"priority":    func() { f.priority = cur.Priority },
+		"enabled":     func() { f.enabled = cur.Enabled },
+		"path":        func() { f.paths = cur.Paths },
+		"revision":    func() { t.rev = &cur.Revision },
+	} {
+		if !t.given(name) {
+			take()
+		}
+	}
 }
 
 func parseRuleTarget(action string, args []string) (ruleTarget, error) {
@@ -119,7 +144,8 @@ func parseRuleTarget(action string, args []string) (ruleTarget, error) {
 	if err != nil {
 		return ruleTarget{}, err
 	}
-	return ruleTarget{slug: slug, scope: scope, ws: ws, rev: rev, flags: f}, nil
+	given := func(name string) bool { return flagVisited(fs, name) }
+	return ruleTarget{slug: slug, scope: scope, ws: ws, rev: rev, flags: f, given: given}, nil
 }
 
 func rulesShow(ctx context.Context, c *client.Client, args []string) (any, error) {
@@ -130,6 +156,7 @@ func rulesShow(ctx context.Context, c *client.Client, args []string) (any, error
 	return c.Rule(ctx, t.scope, t.ws, t.slug)
 }
 
+// rulesSet makes a rule, or changes what the flags give of one that is there.
 func rulesSet(ctx context.Context, c *client.Client, args []string, in io.Reader) (any, error) {
 	t, err := parseRuleTarget("set", args)
 	if err != nil {
@@ -137,6 +164,13 @@ func rulesSet(ctx context.Context, c *client.Client, args []string, in io.Reader
 	}
 	body, err := resolveRuleBody(t.flags.body, in)
 	if err != nil {
+		return nil, err
+	}
+	cur, err := c.Rule(ctx, t.scope, t.ws, t.slug)
+	switch {
+	case err == nil:
+		t.keep(cur)
+	case !client.IsCode(err, string(models.CodeNotFound)):
 		return nil, err
 	}
 	req := contract.SaveRule{

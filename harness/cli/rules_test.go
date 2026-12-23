@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -102,5 +103,48 @@ func TestRulesCommandsRouteToDaemon(t *testing.T) {
 	}
 	if !strings.Contains(gotQuery, "revision=") {
 		t.Fatalf("client dropped explicit empty revision parameter: query=%q", gotQuery)
+	}
+}
+
+// Setting a rule that is there changes what the flags give, and keeps the rest:
+// a rule turned off stays off, and one for some files stays so.
+func TestRulesSetKeepsWhatIsLeftOut(t *testing.T) {
+	t.Parallel()
+	cur := contract.AtomicRuleInfo{Slug: "style", Description: "Go style", Priority: "low", Paths: []string{"*.go"}, Body: "Old.", Revision: "rev1"}
+	var missing bool
+	var saved contract.SaveRule
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet && missing {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"code":"not_found","message":"rules: not found"}`))
+			return
+		}
+		saved = contract.SaveRule{}
+		_ = json.NewDecoder(r.Body).Decode(&saved)
+		_ = json.NewEncoder(w).Encode(cur)
+	}))
+	defer srv.Close()
+	c := client.New(client.Config{BaseURL: srv.URL})
+	yes, no, rev := true, false, "rev1"
+	for name, tc := range map[string]struct {
+		missing bool
+		args    []string
+		want    contract.SaveRule
+	}{
+		"the body alone": {args: []string{"--body", "New."},
+			want: contract.SaveRule{Description: "Go style", Required: &no, Priority: "low", Enabled: &no, Paths: []string{"*.go"}, Body: "New.", ExpectedRevision: &rev}},
+		"every part": {args: []string{"--body", "New.", "--enabled", "--required", "--priority", "high", "--path", "", "--description", ""},
+			want: contract.SaveRule{Required: &yes, Priority: "high", Enabled: &yes, Body: "New.", ExpectedRevision: &rev}},
+		"a new rule": {missing: true, args: []string{"--body", "New."},
+			want: contract.SaveRule{Required: &yes, Priority: "normal", Enabled: &yes, Body: "New."}},
+	} {
+		missing = tc.missing
+		tc.want.Scope, tc.want.Slug = contract.RuleScopeGlobal, "style"
+		if _, err := rulesCommand(t.Context(), c, append([]string{"set", "style"}, tc.args...), nil); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if !reflect.DeepEqual(saved, tc.want) {
+			t.Errorf("%s: saved %+v, want %+v", name, saved, tc.want)
+		}
 	}
 }
