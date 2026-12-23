@@ -2,6 +2,7 @@ package window
 
 import (
 	"context"
+	"maps"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -40,8 +41,8 @@ type rulesDraft struct {
 	failed   *ui.Signal[string]
 }
 
-// draftOf returns the draft of a Workspace's rules, made from the file's
-// text the first time.
+// draftOf returns the draft of a Workspace's rules, made the first time from
+// what the window left unsaved as it closed, or else from the file's text.
 func (s *spaceState) draftOf(w contract.WorkspaceInfo) *rulesDraft {
 	d := s.rules[w.ID]
 	if d == nil {
@@ -52,6 +53,10 @@ func (s *spaceState) draftOf(w contract.WorkspaceInfo) *rulesDraft {
 				s.set(list)
 			},
 			id: w.ID, text: ui.NewSignal(w.Rules), saved: w.Rules, conflict: ui.NewSignal(false), failed: ui.NewSignal(""),
+		}
+		if left, ok := s.a.prefs.Peek().RulesLeft[w.ID]; ok {
+			d.text, d.saved = ui.NewSignal(left.Text), left.From
+			d.read(w.Rules)
 		}
 		s.rules[w.ID] = d
 	}
@@ -116,7 +121,8 @@ func (d *rulesDraft) save() {
 const closeWait = 2 * time.Second
 
 // keepRules saves the rules of every Workspace that the pause or a save under
-// way has not saved yet, and waits for it, as the window closes.
+// way has not saved yet, and waits for it, as the window closes. What the Daemon
+// does not take, as in a conflict, is kept for the next time the window opens.
 func (s *spaceState) keepRules() {
 	if s.a.daemon.Backend == nil {
 		return
@@ -124,8 +130,24 @@ func (s *spaceState) keepRules() {
 	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
 	ctx, cancel := context.WithTimeout(s.a.daemon.ctx, closeWait)
 	defer cancel()
-	for _, d := range s.rules {
+	p := s.a.prefs.Peek()
+	left := map[string]contract.ChangeRules{}
+	for id, change := range p.RulesLeft {
+		if _, ok := s.byID(id); ok || !s.heard {
+			left[id] = change
+		}
+	}
+	for id, d := range s.rules {
 		d.keep(ctx)
+		delete(left, id)
+		if d.dirty() {
+			// [DATA-LOSS] nobody asks the person which text wins once the window is gone.
+			left[id] = contract.ChangeRules{From: d.saved, Text: d.text.Peek()}
+		}
+	}
+	if !maps.Equal(left, p.RulesLeft) {
+		p.RulesLeft = left
+		s.a.prefs.keep(p)
 	}
 }
 

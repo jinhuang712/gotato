@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Prefs are how the person likes the window to look and what it suggests. They
@@ -64,6 +66,9 @@ type Prefs struct {
 	// replaced and never changed.
 	SeenSince time.Time            `json:"seen_since,omitzero"`
 	Seen      map[string]time.Time `json:"seen,omitempty"`
+	// RulesLeft are the changes of the rules that the Daemon had not taken as
+	// the window closed, by Workspace. The map is replaced and never changed.
+	RulesLeft map[string]contract.ChangeRules `json:"rules_left,omitempty"`
 }
 
 // The values of Prefs.Theme, Prefs.TextSize and Prefs.Detail, in the order

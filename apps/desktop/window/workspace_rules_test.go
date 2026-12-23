@@ -1,6 +1,7 @@
 package window
 
 import (
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -218,6 +219,44 @@ func TestClosingTheWindowKeepsTheRules(t *testing.T) {
 	r.app.Close()
 	if got := r.daemon.spaces.rulesOf("taxes"); got != "The Agent wrote this." {
 		t.Errorf("closing wrote %q over the Agent's text", got)
+	}
+}
+
+// The rules that a conflict kept out of the file as the window closed are in
+// the field again when it opens, with the choice between the two texts.
+func TestAConflictOutlivesTheWindow(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "window.json")
+	r := spaceView(t, "taxes")
+	r.app.prefs.path = path
+	r.typeRules("Mine.")
+	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.app.Close()
+
+	r = spaceView(t, "taxes")
+	r.app.spaces.close()
+	settle(r.tt)
+	delete(r.app.spaces.rules, "taxes")
+	r.app.prefs.path = path
+	r.app.prefs.Set(loadPrefs(path))
+	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.app.spaces.reload()
+	r.pump("the list is read", func() bool {
+		w, _ := r.app.spaces.byID("taxes")
+		return w.Rules == "The Agent wrote this."
+	})
+	r.app.spaces.open("taxes")
+	settle(r.tt)
+	r.wantRules("reopened", "Mine.")
+	r.tt.Advance(rulesPause)
+	r.until("the conflict shows", func() bool { return r.shows("The rules were changed meanwhile.") })
+	if err := r.tt.Click("Keep mine"); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the text is saved", func() bool { return r.daemon.spaces.rulesOf("taxes") == "Mine." })
+	r.pump("the window knows", func() bool { return !r.app.spaces.rules["taxes"].dirty() })
+	r.app.Close()
+	if left := loadPrefs(path).RulesLeft; len(left) != 0 {
+		t.Errorf("the window still keeps %+v", left)
 	}
 }
 

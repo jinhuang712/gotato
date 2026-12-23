@@ -33,6 +33,9 @@ func (s *spaceState) rulesSection(id string, info *ui.Memo[contract.WorkspaceInf
 	d := s.draftOf(w)
 	d.clock = ui.Current()
 	ui.OnCleanup(d.save)
+	if d.dirty() {
+		d.typed()
+	}
 	s.a.section("Rules", func() {
 		ui.Column().Style(style.Gap(gapTight)).Children(func() {
 			ui.TextAreaBase(d.text).Lines(rulesLines, rulesMaxLines).Placeholder("What should every conversation here know or do?").

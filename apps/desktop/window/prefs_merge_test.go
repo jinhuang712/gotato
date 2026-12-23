@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Two windows on one file, as those of two builds are, each keep what the
@@ -23,6 +25,7 @@ func TestTwoWindowsKeepWhatWasDoneInTheOther(t *testing.T) {
 	p.Folded = []string{"/both", "/new"}
 	p.Pinned = map[string]time.Time{"s1": at, "s2": at}
 	p.PinnedFolded, p.SideOrder, p.SeenSince = true, []string{"/b", "/a"}, at
+	p.RulesLeft = map[string]contract.ChangeRules{"taxes": {Text: "Mine."}}
 	first.keep(p)
 	q := second.Peek()
 	q.Folded = append(slices.Clone(q.Folded), "/other")
@@ -36,7 +39,7 @@ func TestTwoWindowsKeepWhatWasDoneInTheOther(t *testing.T) {
 	if want := []string{"/both", "/new", "/other"}; !slices.Equal(got.Folded, want) {
 		t.Errorf("folded %q, want %q", got.Folded, want)
 	}
-	if !got.PinnedFolded || !slices.Equal(got.SideOrder, []string{"/b", "/a"}) || !got.SeenSince.Equal(at) {
+	if !got.PinnedFolded || !slices.Equal(got.SideOrder, []string{"/b", "/a"}) || !got.SeenSince.Equal(at) || got.RulesLeft["taxes"].Text != "Mine." {
 		t.Errorf("the second window took back what the first did: %+v", got)
 	}
 	if _, kept := got.Pinned["s1"]; kept || len(got.Pinned) != 1 {

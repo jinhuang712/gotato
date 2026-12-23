@@ -73,6 +73,7 @@ func merged(before, after, disk Prefs) Prefs {
 	p.PinnedFolded = edited(before.PinnedFolded, after.PinnedFolded, disk.PinnedFolded)
 	p.SeenSince = edited(before.SeenSince, after.SeenSince, disk.SeenSince)
 	p.Seen = mergedMap(before.Seen, after.Seen, disk.Seen)
+	p.RulesLeft = mergedMap(before.RulesLeft, after.RulesLeft, disk.RulesLeft)
 	p.Cards = mergedCards(before, after, disk)
 	return p
 }
