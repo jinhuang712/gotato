@@ -158,7 +158,7 @@ func (v *filesView) filesDetails() {
 	cv, target := a.conv(), a.inspection.Peek().item
 	ui.Show(v.hasDiffs, func() { v.fileReview(cv, target) }, func() {
 		v.filesPage(func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) {
-			a.usedLine(cardFiles, it, func() string { return v.folderOf(it.Detail) })
+			a.used.usedLine(cardFiles, it, func() string { return v.folderOf(it.Detail) })
 		})
 	})
 }

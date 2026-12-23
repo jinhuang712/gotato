@@ -24,7 +24,7 @@ func webAddress(address string) bool {
 
 // openPage opens a page's address in the browser, as a link in a reply is
 // opened.
-func (a *App) openPage(address string) {
+func (v *ledgerView) openPage(address string) {
 	// [SECURITY] the address comes from the model, and any scheme but http and https would open an app or a file.
 	if webAddress(address) {
 		ui.Current().OpenURL(address)
@@ -32,7 +32,8 @@ func (a *App) openPage(address string) {
 }
 
 // usedActOf is what an item of the card of the given name does.
-func (a *App) usedActOf(card string, it usedItem) usedAct {
+func (v *ledgerView) usedActOf(card string, it usedItem) usedAct {
+	a := v.a
 	c := ui.Current()
 	switch card {
 	case cardFiles:
@@ -57,22 +58,22 @@ func (a *App) usedActOf(card string, it usedItem) usedAct {
 	}
 	act := usedAct{menu: func(m *letterMenu) {
 		if webAddress(it.Address) {
-			m.Item("Open in browser", ui.KeyO).Icon(iconToolPage).OnClick(func() { a.openPage(it.Address) })
+			m.Item("Open in browser", ui.KeyO).Icon(iconToolPage).OnClick(func() { v.openPage(it.Address) })
 		}
 		m.Item("Copy address", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.Address) })
 	}}
 	if webAddress(it.Address) {
-		act.click = func() { a.openPage(it.Address) }
+		act.click = func() { v.openPage(it.Address) }
 	}
 	return act
 }
 
 // usedUnder is the line under the name of an item: the folder of a file, "Skill",
 // the host of a page, or "Search".
-func (a *App) usedUnder(card string, it usedItem) func() string {
+func (v *ledgerView) usedUnder(card string, it usedItem) func() string {
 	switch card {
 	case cardFiles:
-		return func() string { return a.files.folderOf(it.Detail) }
+		return func() string { return v.a.files.folderOf(it.Detail) }
 	case cardExtensions:
 		return func() string { return "Skill" }
 	}
@@ -86,10 +87,11 @@ func (it usedItem) key() string {
 
 // usedCell builds one item of what the conversation used in its card: the icon
 // of its kind, and its name over a second line.
-func (a *App) usedCell(card string, it usedItem) {
-	a.usedButton(card, it, func() {
+func (v *ledgerView) usedCell(card string, it usedItem) {
+	a := v.a
+	v.usedButton(card, it, func() {
 		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(usedMarks[it.Kind], a.look.text2, iconSize) })
-		a.rowText(it.Title, a.look.text, a.usedUnder(card, it), s.Of())
+		a.rowText(it.Title, a.look.text, v.usedUnder(card, it), s.Of())
 	})
 }
 
@@ -97,8 +99,9 @@ func (a *App) usedCell(card string, it usedItem) {
 // line: the icon of its kind, its name, and at the end what side reads, or
 // nothing without it. The name gives way first, and the end takes at most half
 // of the line.
-func (a *App) usedLine(card string, it usedItem, side func() string) {
-	a.usedButton(card, it, func() {
+func (v *ledgerView) usedLine(card string, it usedItem, side func() string) {
+	a := v.a
+	v.usedButton(card, it, func() {
 		a.mark(usedMarks[it.Kind], a.look.text2, iconSize)
 		ui.Text(it.Title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		if side != nil {
@@ -111,8 +114,9 @@ func (a *App) usedLine(card string, it usedItem, side func() string) {
 // click that opens it where it can be opened. An item that opens nothing has no
 // ground under the pointer. A right click offers what the item has and what the
 // card's own menu does.
-func (a *App) usedButton(card string, it usedItem, inside func()) ui.Element {
-	act := a.usedActOf(card, it)
+func (v *ledgerView) usedButton(card string, it usedItem, inside func()) ui.Element {
+	a := v.a
+	act := v.usedActOf(card, it)
 	hover := s.Of()
 	if act.click != nil {
 		hover = ground

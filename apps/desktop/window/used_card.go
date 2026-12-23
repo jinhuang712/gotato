@@ -6,11 +6,62 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // smallRoom is the width inside a small card of the sidebar, which its icons
 // with their counts stand in.
 const smallRoom = cardHalf - 2 - 2*cardPadX
+
+// ledgerView is what the open conversation used, extensions and sources, and the
+// cards and rows that show it.
+type ledgerView struct {
+	// a is the App whose open conversation is read.
+	a *App
+	// extensions and sources are what the conversation used, nil while it used
+	// none.
+	extensions, sources *ui.Memo[*usedCard]
+}
+
+func newLedgerView(a *App) ledgerView { return ledgerView{a: a} }
+
+// follow keeps what the open conversation used, so that the cards read it again
+// as it changes and not on every Event.
+func (v *ledgerView) follow() {
+	ledger := ui.NewMemoFunc(func() timeline.Ledger {
+		if cv := v.a.conv(); cv != nil {
+			return cv.state().Ledger()
+		}
+		return timeline.Ledger{}
+	}, sameLedger)
+	v.extensions = usedMemo(ledger, usedExtensions)
+	v.sources = usedMemo(ledger, usedSources)
+}
+
+// sameLedger reports whether two ledgers hold the same skills and sources, which the cards of what the conversation used show.
+func sameLedger(x, y timeline.Ledger) bool {
+	return slices.Equal(x.Skills, y.Skills) && slices.Equal(x.Sources, y.Sources)
+}
+
+// usedMemo follows one of the cards of what the conversation used: nil while it
+// holds nothing.
+func usedMemo(ledger *ui.Memo[timeline.Ledger], of func(timeline.Ledger) usedCard) *ui.Memo[*usedCard] {
+	return ui.NewMemoFunc(func() *usedCard {
+		if card := of(ledger.Get()); card.Total > 0 {
+			return &card
+		}
+		return nil
+	}, samePtr[usedCard])
+}
+
+// listed is what the conversation used, of the card of the given name.
+func (v *ledgerView) listed(name string) *ui.Memo[*usedCard] {
+	if name == cardExtensions {
+		return v.extensions
+	}
+	return v.sources
+}
 
 // usedList names a card of what the conversation used.
 type usedList struct {
@@ -28,24 +79,25 @@ func usedListOf(card string) usedList {
 // listedCard is a card of what the conversation used, extensions or sources: how
 // many, and the kinds with icons small, a line to a kind from the medium size
 // on, and in the large one every item. A click opens the items in groups.
-func (a *App) listedCard(card CardPref) cardFace {
+func (v *ledgerView) listedCard(card CardPref) cardFace {
 	l := usedListOf(card.Name)
 	return cardFace{
 		title: l.title,
 		body: func() {
-			ui.DynamicOn(a.usage.listed(card.Name).Get, func(u *usedCard) { a.listedFace(card, l, u) })
+			ui.DynamicOn(v.listed(card.Name).Get, func(u *usedCard) { v.listedFace(card, l, u) })
 		},
-		details: func() { a.listedDetails(l) },
+		details: func() { v.listedDetails(l) },
 	}
 }
 
 // listedFace builds what a card of what the conversation used shows at its
 // size.
-func (a *App) listedFace(card CardPref, l usedList, u *usedCard) {
+func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
+	a := v.a
 	if u == nil {
 		return
 	}
-	tallies := a.usedTallies(u)
+	tallies := v.usedTallies(u)
 	switch {
 	case card.Size == cardMedium:
 		a.headLine(l.title, a.totalFigure(fmt.Sprint(u.Total)))
@@ -56,7 +108,7 @@ func (a *App) listedFace(card CardPref, l usedList, u *usedCard) {
 		a.table(mediumGrid.look(rows), filesOver, rows)
 	case card.Size == cardLarge:
 		a.headLine(l.title, a.totalFigure(fmt.Sprint(u.Total)))
-		a.cards.rowsBox(l.card, func(columns func() int) { a.listedList(l.card, columns) })
+		a.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l.card, columns) })
 	case card.Place == placeComposer:
 		a.lineFace(l.title, tallies)
 	default:
@@ -67,10 +119,10 @@ func (a *App) listedFace(card CardPref, l usedList, u *usedCard) {
 
 // usedTallies are the kinds of what the conversation used, each as its icon
 // and its count.
-func (a *App) usedTallies(u *usedCard) []tally {
+func (v *ledgerView) usedTallies(u *usedCard) []tally {
 	out := make([]tally, len(u.Kinds))
 	for i, k := range u.Kinds {
-		out[i] = tally{usedMarks[k.Name], a.look.text2, k.Count, strings.ToLower(k.Name)}
+		out[i] = tally{usedMarks[k.Name], v.a.look.text2, k.Count, strings.ToLower(k.Name)}
 	}
 	return out
 }
@@ -102,22 +154,22 @@ func tallyRun(tallies []tally, gap, apart float32) float32 {
 }
 
 // listedList builds the items of a large card, a few of them in view.
-func (a *App) listedList(card string, columns func() int) {
+func (v *ledgerView) listedList(card string, columns func() int) {
 	rowList(func() []usedItem {
-		if u := a.usage.listed(card).Get(); u != nil {
+		if u := v.listed(card).Get(); u != nil {
 			return u.Items
 		}
 		return nil
-	}, columns, filesShown, func(it usedItem) { a.usedCell(card, it) })
+	}, columns, filesShown, func(it usedItem) { v.usedCell(card, it) })
 }
 
 // listedDetails builds what a click on the card opens: every item, a line each,
 // under the heading of its kind.
-func (a *App) listedDetails(l usedList) {
-	used := a.usage.listed(l.card)
+func (v *ledgerView) listedDetails(l usedList) {
+	used := v.listed(l.card)
 	ui.Show(func() bool { return used.Get() != nil }, func() {
-		groupList(a, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { a.usedLine(l.card, it, pageHost(it)) })
-	}, func() { a.label("Nothing yet") })
+		groupList(v.a, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { v.usedLine(l.card, it, pageHost(it)) })
+	}, func() { v.a.label("Nothing yet") })
 }
 
 // usedGroups are the items the conversation used under their kinds, each kind
@@ -143,8 +195,8 @@ func pageHost(it usedItem) func() string {
 
 // listedBody is the height of what a medium or large card of what the
 // conversation used, of the given width, shows under its title.
-func (a *App) listedBody(c CardPref, wide float32) float32 {
-	u := a.usage.listed(c.Name).Get()
+func (v *ledgerView) listedBody(c CardPref, wide float32) float32 {
+	u := v.listed(c.Name).Get()
 	if u == nil {
 		return 0
 	}
@@ -155,10 +207,10 @@ func (a *App) listedBody(c CardPref, wide float32) float32 {
 }
 
 // listedWidth is the width of what the small card over the composer says.
-func (a *App) listedWidth(card string) float32 {
-	u := a.usage.listed(card).Get()
+func (v *ledgerView) listedWidth(card string) float32 {
+	u := v.listed(card).Get()
 	if u == nil {
 		return 0
 	}
-	return tallyWidth(usedListOf(card).title, a.usedTallies(u), func(text string) float32 { return textWidth(text, sizeCaption) })
+	return tallyWidth(usedListOf(card).title, v.usedTallies(u), func(text string) float32 { return textWidth(text, sizeCaption) })
 }

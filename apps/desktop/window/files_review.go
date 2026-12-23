@@ -52,7 +52,7 @@ func (v *filesView) fileReview(cv *conversation, target string) {
 		picker.Children(func() {
 			v.filesPage(func(f timeline.FileChange) {
 				ui.Row().Style(s.Height(reviewRow), s.Grow(1)).Children(func() { v.fileCell(f, selected) })
-			}, func(it usedItem) { v.a.usedLine(cardFiles, it, nil) })
+			}, func(it usedItem) { v.a.used.usedLine(cardFiles, it, nil) })
 		})
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.MinHeight(0), s.Gap(gapTight)).Children(func() {
 			ui.DynamicOn(selected.Get, func(path string) { v.reviewFile(cv, path) })

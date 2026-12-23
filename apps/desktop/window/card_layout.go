@@ -128,6 +128,8 @@ func (v *cardsView) speaks(name string) bool {
 		return len(v.a.mcp.list.Get().Servers) > 0
 	case name == cardTasks:
 		return len(v.a.taskCard.tasksHere.Get()) > 0
+	case name == cardExtensions || name == cardSources:
+		return v.a.used.listed(name).Get() != nil
 	case slices.Contains(usageCards, name):
 		return v.a.usage.holds(name)
 	default:
@@ -166,7 +168,7 @@ func (v *cardsView) cardBody(c CardPref, wide float32) float32 {
 	case cardSpeed:
 		return speedBody(c, wide)
 	case cardExtensions, cardSources:
-		return v.a.listedBody(c, wide)
+		return v.a.used.listedBody(c, wide)
 	default:
 		return v.contextBody(c)
 	}
@@ -190,7 +192,7 @@ func (v *cardsView) lineWidth(name string) float32 {
 	case cardSpeed:
 		return v.speedWidth()
 	case cardExtensions, cardSources:
-		return v.a.listedWidth(name)
+		return v.a.used.listedWidth(name)
 	default:
 		return v.contextWidth()
 	}

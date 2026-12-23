@@ -63,7 +63,7 @@ func (c changes) groups() []rowGroup[fileItem] {
 func (v *filesView) filesList(columns func() int) {
 	rows := func() []fileItem { return v.changes.Get().rows() }
 	rowList(rows, fitted(columns, func() int { return len(rows()) }), filesShown, func(it fileItem) {
-		v.fileRowCell(it, func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) { v.a.usedCell(cardFiles, it) })
+		v.fileRowCell(it, func(f timeline.FileChange) { v.fileCell(f, nil) }, func(it usedItem) { v.a.used.usedCell(cardFiles, it) })
 	})
 }
 

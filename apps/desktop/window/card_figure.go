@@ -67,7 +67,7 @@ func (v *cardsView) face(cv *conversation, card CardPref) cardFace {
 	case cardSpeed:
 		return v.speedCard(card)
 	case cardExtensions, cardSources:
-		return v.a.listedCard(card)
+		return v.a.used.listedCard(card)
 	default:
 		return v.contextCard(cv, card)
 	}

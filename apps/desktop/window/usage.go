@@ -34,8 +34,6 @@ type usage struct {
 	rate  *ui.Memo[float64]
 	// speedCurve follows completed replies independently of the live estimate.
 	speedCurve *ui.Memo[[]speedPoint]
-	// extensions and sources are what the conversation used.
-	extensions, sources *ui.Memo[*usedCard]
 	// tick moves on as the countdown of the cache changes its text.
 	tick *ui.Signal[int]
 }
@@ -53,11 +51,6 @@ type cacheFact struct {
 // they hold.
 func samePtr[T any](x, y *T) bool {
 	return x == y || (x != nil && y != nil && reflect.DeepEqual(*x, *y))
-}
-
-// sameLedger reports whether two ledgers hold the same skills and sources, which the cards of what the conversation used show.
-func sameLedger(x, y timeline.Ledger) bool {
-	return slices.Equal(x.Skills, y.Skills) && slices.Equal(x.Sources, y.Sources)
 }
 
 // follow keeps what the open conversation cost and used, so that the cards
@@ -79,14 +72,6 @@ func (u *usage) follow() {
 	u.cache = ui.NewMemoFunc(u.cacheNow, samePtr[cacheSummary])
 	u.followCache()
 	u.followSpeed()
-	ledger := ui.NewMemoFunc(func() timeline.Ledger {
-		if cv := u.a.conv(); cv != nil {
-			return cv.state().Ledger()
-		}
-		return timeline.Ledger{}
-	}, sameLedger)
-	u.extensions = usedMemo(ledger, usedExtensions)
-	u.sources = usedMemo(ledger, usedSources)
 }
 
 // cacheNow is what the card of the cache shows at this time: nothing while no
@@ -129,38 +114,18 @@ func (u *usage) followCache() {
 	}, slices.Equal[[]cacheShares])
 }
 
-// usedMemo follows one of the cards of what the conversation used: nil while it
-// holds nothing.
-func usedMemo(ledger *ui.Memo[timeline.Ledger], of func(timeline.Ledger) usedCard) *ui.Memo[*usedCard] {
-	return ui.NewMemoFunc(func() *usedCard {
-		if card := of(ledger.Get()); card.Total > 0 {
-			return &card
-		}
-		return nil
-	}, samePtr[usedCard])
-}
-
-// holds reports whether the card of the given name has something to show. A
-// binding that calls it follows what the card reads.
+// holds reports whether the card of the given name, the cost, the cache or the
+// speed, has something to show. A binding that calls it follows what the card
+// reads.
 func (u *usage) holds(name string) bool {
 	switch name {
 	case cardCost:
 		return u.cost.Get() != nil
 	case cardCache:
 		return u.cache.Get() != nil
-	case cardSpeed:
-		return u.speed.Get() != nil
 	default:
-		return u.listed(name).Get() != nil
+		return u.speed.Get() != nil
 	}
-}
-
-// listed is what the conversation used, of the card of the given name.
-func (u *usage) listed(name string) *ui.Memo[*usedCard] {
-	if name == cardExtensions {
-		return u.extensions
-	}
-	return u.sources
 }
 
 // followCountdown sets one timer for the next change of the cache's countdown,

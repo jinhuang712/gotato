@@ -115,6 +115,8 @@ type App struct {
 	taskCard taskCard
 	// usage is what the open conversation cost and used.
 	usage usage
+	// used is the extensions and the sources it used.
+	used ledgerView
 	// forking says the Daemon was asked for a fork and has not answered.
 	forking bool
 	// greetings gives the line each new conversation opens with, and started
@@ -250,6 +252,7 @@ func (a *App) initViews() {
 	a.thumbs = newThumbs(a)
 	a.lift = newLifting(a)
 	a.usage = newUsage(a)
+	a.used = newLedgerView(a)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)
 	a.taskCard = newTaskCard(a)
