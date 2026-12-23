@@ -8,11 +8,11 @@ import "context"
 // Append has checked its writer.
 func SetBeforeWrite(f *FileStore, fn func()) { f.beforeWrite = fn }
 
-// CachedHeads is the number of Records whose head f keeps.
+// CachedHeads is the number of Records whose last write f remembers.
 func CachedHeads(f *FileStore) int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return len(f.heads)
+	f.ends.mu.Lock()
+	defer f.ends.mu.Unlock()
+	return len(f.ends.byID)
 }
 
 // SetDuringBeat makes f call fn in every Beat, where its file work starts.

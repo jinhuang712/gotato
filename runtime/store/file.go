@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -24,10 +23,11 @@ import (
 //
 // <id> is the file name of the ID (nameOf): an ID of lowercase ASCII is its own
 // name, and any other character is spelled out, so two IDs never share a
-// directory on a file system that ignores case. <epoch> is a hash of the Record's epoch. A write goes to a temporary file
-// first, is synced, and is then linked to its name. Linking fails when the
-// name exists, so two writers can never both write a position, also from two
-// processes on one directory, and a crash never leaves a torn write behind.
+// directory on a file system that ignores case. <epoch> is a hash of the
+// Record's epoch. A write goes to a temporary file first, is synced, and is
+// then linked to its name. Linking fails when the name exists, so two writers
+// can never both write a position, also from two processes on one directory,
+// and a crash never leaves a torn write behind.
 // The epoch is in the path, so a writer of a Record that was deleted and
 // created again under the same ID finds no directory to write into, however
 // late it checks. Create builds the Record's directory under a temporary name
@@ -38,34 +38,24 @@ type FileStore struct {
 	dir string
 	now func() time.Time
 
-	mu    sync.Mutex
-	heads map[string]fileHead
+	ends lastWrites
 
-	beatMu sync.Mutex // orders the heartbeats of this handle; never held with mu
+	// beatMu orders the heartbeats of this handle.
+	//
+	// [LIVENESS] it is a lock of its own, so that a heartbeat on a slow disk holds no Append.
+	beatMu sync.Mutex
 
-	// beforeWrite, when set, runs at the start of writeBatch, after Append has
-	// checked the writer: a test hook that holds a write in that window.
+	// beforeWrite, when set, runs before every write, after Append has checked
+	// the writer: a test hook that holds a write in that window.
 	beforeWrite func()
 	// duringBeat, when set, runs in Beat where it starts its file work: a test
 	// hook that holds a heartbeat there, as a slow disk would.
 	duringBeat func()
 }
 
-// fileHead is what this process last saw of a Record's last write: its last
-// position, the file of that write and the epoch directory it is in. The cache
-// is trusted only while that file is still in the directory. A Record deleted
-// and created again has another epoch, so another directory, and never shares
-// a cache entry with the old one.
-type fileHead struct {
-	head  uint64
-	first uint64
-	dir   string
-}
-
-// NewFileStore returns a store that keeps its Records under dir. It creates
-// dir, with any missing parents (mode 0755), when it does not exist, so a
-// service needs no setup step; an empty dir, or one that cannot be created, is
-// an error.
+// NewFileStore returns a store that keeps its Records under dir. It creates dir,
+// with any missing parents, when it does not exist, so a service needs no setup
+// step; an empty dir, or one that cannot be created, is an error.
 func NewFileStore(dir string, options ...Option) (*FileStore, error) {
 	if strings.TrimSpace(dir) == "" {
 		return nil, errors.New("store: store directory is empty")
@@ -73,9 +63,68 @@ func NewFileStore(dir string, options ...Option) (*FileStore, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, err
 	}
-	sweepDir(dir, leftoverAge, ".creating-", ".deleted-")
-	sweepDir(filepath.Join(dir, ".instances"), leftoverAge, ".tmp-")
-	return &FileStore{dir: dir, now: newStoreConfig(options).now, heads: map[string]fileHead{}}, nil
+	sweepDir(dir, creatingPrefix, deletedPrefix)
+	sweepDir(filepath.Join(dir, instancesDir), tmpPrefix)
+	return &FileStore{dir: dir, now: newStoreConfig(options).now}, nil
+}
+
+func (f *FileStore) recordDir(id string) string { return filepath.Join(f.dir, nameOf(id)) }
+
+// logOf is the log of the Record created under id with this epoch, whether or
+// not it is there.
+func (f *FileStore) logOf(id, epoch string) recordLog {
+	return recordLog{filepath.Join(f.recordDir(id), epochName(epoch))}
+}
+
+// currentLog finds the log of the Record under id: ErrNotFound when there is
+// none.
+func (f *FileStore) currentLog(id string) (recordLog, error) {
+	dir := f.recordDir(id)
+	names, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return recordLog{}, record.ErrNotFound
+	}
+	if err != nil {
+		return recordLog{}, err
+	}
+	var current recordLog
+	for _, name := range names {
+		switch path := filepath.Join(dir, name.Name()); {
+		case strings.HasPrefix(name.Name(), "."):
+		case !name.IsDir():
+			return recordLog{}, fmt.Errorf("store: unexpected file %s in the file store", path)
+		case current.dir != "":
+			return recordLog{}, fmt.Errorf("store: %s holds more than one Record", dir)
+		default:
+			current.dir = path
+		}
+	}
+	if current.dir == "" {
+		return recordLog{}, record.ErrNotFound
+	}
+	return current, nil
+}
+
+// open finds the log of the Record under id and the first positions of its
+// writes, in order.
+func (f *FileStore) open(id string) (recordLog, []uint64, error) {
+	if err := checkFileID(id); err != nil {
+		return recordLog{}, nil, err
+	}
+	log, err := f.currentLog(id)
+	if err != nil {
+		return recordLog{}, nil, err
+	}
+	firsts, err := log.writes()
+	return log, firsts, err
+}
+
+// write writes batch into log.
+func (f *FileStore) write(log recordLog, batch fileBatch) error {
+	if f.beforeWrite != nil {
+		f.beforeWrite()
+	}
+	return log.write(batch)
 }
 
 // Create implements Records.
@@ -89,49 +138,45 @@ func (f *FileStore) Create(ctx context.Context, id string, entries []record.Entr
 	if err := CheckBatch(0, entries, h); err != nil {
 		return err
 	}
-	if _, err := f.currentDir(id); !errors.Is(err, record.ErrNotFound) {
+	if _, err := f.currentLog(id); !errors.Is(err, record.ErrNotFound) {
 		if err == nil {
 			return ErrExists
 		}
 		return err
 	}
-	if err := f.publishRecord(id, entries, h); err != nil {
+	batch := fileBatch{Entries: entries, Header: h}
+	if err := f.build(id, batch); err != nil {
 		return err
 	}
-	dir := f.epochDir(id, h.Epoch)
-	f.setHead(id, fileHead{head: entries[len(entries)-1].Seq, first: entries[0].Seq, dir: dir})
+	f.ends.keep(id, lastOf(f.logOf(id, h.Epoch), batch))
 	return nil
 }
 
-// publishRecord writes a new Record's first batch and makes the Record appear
-// under its ID.
-//
-// The Record is built under a temporary name and renamed to its ID in one
-// step. A rename onto a directory that holds a Record fails, so of two
-// creators of one ID only one wins, and the other's epoch never gets a
-// directory beside the winner's.
-func (f *FileStore) publishRecord(id string, entries []record.Entry, h record.Header) error {
-	building, err := os.MkdirTemp(f.dir, ".creating-")
+// build makes a new Record of its first write: under a temporary name, which it
+// then renames to the Record's in one step.
+func (f *FileStore) build(id string, batch fileBatch) error {
+	building, err := os.MkdirTemp(f.dir, creatingPrefix)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(building) }()
-	epochDir := filepath.Join(building, filepath.Base(f.epochDir(id, h.Epoch)))
-	if err := os.Mkdir(epochDir, dirMode); err != nil {
+	log := recordLog{filepath.Join(building, epochName(batch.Header.Epoch))}
+	if err := os.Mkdir(log.dir, dirMode); err != nil {
 		return err
 	}
-	if err := f.writeBatch(epochDir, fileBatch{Entries: entries, Header: h}); err != nil {
+	if err := f.write(log, batch); err != nil {
 		return err
 	}
-	// writeBatch synced the epoch directory; building holds that directory's
-	// entry, and it must be durable before the rename publishes the Record.
+	// [DATA-LOSS] the epoch's directory is durable before the rename shows the Record, or a power cut leaves an ID with nothing under it.
 	if err := syncDir(building); err != nil {
 		return err
 	}
-	if err := os.Rename(building, f.recordDir(id)); err != nil {
-		if errors.Is(err, os.ErrExist) {
-			return ErrExists
-		}
+	// [OWNERSHIP] a rename onto a directory that holds a Record fails, so of two creators of one ID one wins, and the other's epoch never gets a directory beside the winner's.
+	err = os.Rename(building, f.recordDir(id))
+	if errors.Is(err, os.ErrExist) {
+		return ErrExists
+	}
+	if err != nil {
 		return err
 	}
 	return syncDir(f.dir)
@@ -148,103 +193,52 @@ func (f *FileStore) Append(ctx context.Context, id string, after uint64, entries
 	if err := CheckBatch(after, entries, h); err != nil {
 		return err
 	}
-	// The batch goes into the directory of the writer's own epoch. A Record
-	// deleted, or deleted and created again under this ID, has no such
-	// directory, and the write fails with ErrNotFound, however late: the
-	// directory is the check, and nothing is left between it and the write.
-	dir := f.epochDir(id, h.Epoch)
-	last, err := f.head(id, dir, after)
+	// [OWNERSHIP] the write goes into the directory of the writer's own epoch, which a Record deleted, or created again, does not have: so the directory is the check, however late the write comes.
+	log := f.logOf(id, h.Epoch)
+	end, err := f.endOf(id, log, after)
 	if err != nil {
 		return err
 	}
-	if last.head != after {
+	if end != after {
 		return ErrConflict
 	}
-	if err := f.writeBatch(dir, fileBatch{Entries: entries, Header: h}); err != nil {
+	batch := fileBatch{Entries: entries, Header: h}
+	if err := f.write(log, batch); err != nil {
 		return err
 	}
-	f.setHead(id, fileHead{head: entries[len(entries)-1].Seq, first: entries[0].Seq, dir: dir})
+	f.ends.keep(id, lastOf(log, batch))
 	return nil
 }
 
-// head returns what the last write in dir says: its last position. It comes
-// from this process's cache when the cache agrees with want and its file is
-// still the one in the directory, and from the directory otherwise. A
-// directory that is gone is ErrNotFound.
-func (f *FileStore) head(id, dir string, want uint64) (fileHead, error) {
-	f.mu.Lock()
-	cached, ok := f.heads[id]
-	f.mu.Unlock()
-	if ok && cached.dir == dir && cached.head == want {
-		if _, err := os.Stat(filepath.Join(dir, batchName(cached.first))); err == nil {
-			return cached, nil
-		}
+// endOf returns the last position in log. It takes the one this process
+// remembers when that is want, which the caller hopes for, and its write is
+// still there, and reads the log otherwise.
+func (f *FileStore) endOf(id string, log recordLog, want uint64) (uint64, error) {
+	if seen := f.ends.of(id); seen.log == log && seen.last == want && seen.stands() {
+		return want, nil
 	}
-	firsts, err := batchFirsts(dir)
+	firsts, err := log.writes()
 	if err != nil {
-		return fileHead{}, err
+		return 0, err
 	}
-	if len(firsts) == 0 {
-		return fileHead{}, record.ErrNotFound
+	var last fileBatch
+	if err := log.read(firsts[len(firsts)-1], &last); err != nil {
+		return 0, err
 	}
-	path := filepath.Join(dir, batchName(firsts[len(firsts)-1]))
-	last, err := readBatch(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return fileHead{}, record.ErrNotFound
-	}
-	if err != nil {
-		return fileHead{}, err
-	}
-	head := fileHead{head: lastSeq([]fileBatch{last}), first: firsts[len(firsts)-1], dir: dir}
-	f.setHead(id, head)
-	return head, nil
+	f.ends.keep(id, lastOf(log, last))
+	return last.last(), nil
 }
 
-func (f *FileStore) setHead(id string, head fileHead) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.heads[id] = head
-}
-
-// Load implements Records. It reads the writes back from the last one to the
-// write that holds the last Checkpoint, and from the writes before that only
-// their segment_closed Entries.
-// [LIMITATION] a cold Load reads the segment_closed Entries of every batch before the last Checkpoint's, because no index file of Segments exists yet.
+// Load implements Records.
 func (f *FileStore) Load(ctx context.Context, id string) (record.Loaded, error) {
 	if err := ctx.Err(); err != nil {
 		return record.Loaded{}, err
 	}
-	dir, firsts, err := f.batchList(id)
+	log, firsts, err := f.open(id)
 	if err != nil {
 		return record.Loaded{}, err
 	}
-	var tail []fileBatch
-	start := 0
-	for i, first := range slices.Backward(firsts) {
-		batch, err := readBatch(filepath.Join(dir, batchName(first)))
-		if errors.Is(err, os.ErrNotExist) {
-			return record.Loaded{}, record.ErrNotFound
-		}
-		if err != nil {
-			return record.Loaded{}, err
-		}
-		tail = append(tail, batch)
-		if slices.ContainsFunc(batch.Entries, record.Entry.IsCheckpoint) {
-			start = i
-			break
-		}
-	}
-	slices.Reverse(tail)
-	entries, err := readSegments(dir, firsts[:start])
-	if err != nil {
-		return record.Loaded{}, err
-	}
-	for _, batch := range tail {
-		entries = append(entries, batch.Entries...)
-	}
-	last := tail[len(tail)-1].Header
-	entries, segments := loadedFrom(entries)
-	return record.Loaded{Entries: entries, Segments: segments, Seq: lastSeq(tail), Header: last}, nil
+	return log.load(firsts)
 }
 
 // Log implements Records. A look past the last write this process saw costs
@@ -254,42 +248,25 @@ func (f *FileStore) Log(ctx context.Context, id string, after uint64, limit int)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if f.nothingAfter(id, after) {
+	if f.ends.of(id).endsAt(after) {
 		return nil, nil
 	}
-	dir, firsts, err := f.batchList(id)
+	log, firsts, err := f.open(id)
 	if err != nil {
 		return nil, err
 	}
-	entries, end, err := readLog(dir, firsts, after, limit)
+	entries, end, err := log.after(firsts, after, limit)
 	if err == nil && end > 0 {
-		f.setHead(id, fileHead{head: end, first: firsts[len(firsts)-1], dir: dir})
+		f.ends.keep(id, lastWrite{log: log, first: firsts[len(firsts)-1], last: end})
 	}
 	return entries, err
 }
 
-// nothingAfter reports whether position after is the end of the Record, with
-// no list of its directory: after is the end of the last write this process
-// saw, and the write that would follow, which begins right after it, is not
-// there. It is false when that is not known.
-func (f *FileStore) nothingAfter(id string, after uint64) bool {
-	f.mu.Lock()
-	cached, ok := f.heads[id]
-	f.mu.Unlock()
-	if !ok || cached.head != after {
-		return false
-	}
-	if _, err := os.Stat(filepath.Join(cached.dir, batchName(after+1))); !errors.Is(err, os.ErrNotExist) {
-		return false
-	}
-	// [DATA-LOSS] the last write must still be there after the look, or the Record was deleted, and an empty answer would hide it.
-	_, err := os.Stat(filepath.Join(cached.dir, batchName(cached.first)))
-	return err == nil
-}
-
 // List implements Lister: a page of the Records, the most recently updated
-// first, 100 when the query names no Limit. It reads the last write of every
-// Record, as it has no index to page by.
+// first, of defaultListLimit when the query names no Limit. It reads the last
+// write of every Record, as it has no index to page by. A Record that is gone
+// when its turn comes is left out; the ones that cannot be read fail the
+// listing together.
 func (f *FileStore) List(ctx context.Context, q ListQuery) (ListPage, error) {
 	if err := ctx.Err(); err != nil {
 		return ListPage{}, err
@@ -298,54 +275,39 @@ func (f *FileStore) List(ctx context.Context, q ListQuery) (ListPage, error) {
 	if err != nil {
 		return ListPage{}, err
 	}
-	out, err := collectInfos(names, f.info)
-	if err != nil {
-		return ListPage{}, err
-	}
-	return pageOf(out, q)
-}
-
-// collectInfos returns the Info of every Record directory in names, read by
-// info. A Record that vanished is skipped, and any other failure is reported
-// together, one error for all the unreadable Records.
-func collectInfos(names []os.DirEntry, info func(id string) (record.Info, error)) ([]record.Info, error) {
-	out := make([]record.Info, 0, len(names))
-	var unreadable []string
+	infos := make([]record.Info, 0, len(names))
+	var unreadable []error
 	for _, name := range names {
-		if strings.HasPrefix(name.Name(), ".") || !name.IsDir() {
-			continue
-		}
 		id, ok := idOf(name.Name())
-		if !ok {
+		if !ok || !name.IsDir() || strings.HasPrefix(name.Name(), ".") {
 			continue
 		}
-		summary, err := info(id)
-		if errors.Is(err, record.ErrNotFound) {
-			continue
+		info, err := f.info(id)
+		switch {
+		case errors.Is(err, record.ErrNotFound):
+		case err != nil:
+			unreadable = append(unreadable, fmt.Errorf("%s: %w", id, err))
+		default:
+			infos = append(infos, info)
 		}
-		if err != nil {
-			unreadable = append(unreadable, id+": "+err.Error())
-			continue
-		}
-		out = append(out, summary)
 	}
 	if len(unreadable) > 0 {
-		return nil, fmt.Errorf("store: %d unreadable session(s): %s", len(unreadable), strings.Join(unreadable, "; "))
+		return ListPage{}, fmt.Errorf("store: %d unreadable session(s): %w", len(unreadable), errors.Join(unreadable...))
 	}
-	return out, nil
+	return pageOf(infos, q)
 }
 
 // info reads a Record's Info from the Header of its last write alone.
 func (f *FileStore) info(id string) (record.Info, error) {
-	dir, firsts, err := f.batchList(id)
+	log, firsts, err := f.open(id)
 	if err != nil {
 		return record.Info{}, err
 	}
-	info, err := readBatchInfo(filepath.Join(dir, batchName(firsts[len(firsts)-1])))
-	if errors.Is(err, os.ErrNotExist) {
-		return record.Info{}, record.ErrNotFound
+	var last infoBatch
+	if err := log.read(firsts[len(firsts)-1], &last); err != nil {
+		return record.Info{}, err
 	}
-	return info, err
+	return last.Header.Info, nil
 }
 
 // Delete implements Records. The Record's directory is renamed away first, so
@@ -358,39 +320,32 @@ func (f *FileStore) Delete(ctx context.Context, id string) error {
 	if err := checkFileID(id); err != nil {
 		return err
 	}
-	found := false
-	var removeErr, syncErr error
-	dir := f.recordDir(id)
-	tomb := filepath.Join(f.dir, ".deleted-"+nameOf(id)+"-"+text.NewID()[:8])
-	if err := os.Rename(dir, tomb); err == nil {
-		found = true
-		// The rename keeps the Record's old modification time; a sweep by
-		// another process must not take the tomb for a leftover.
-		now := time.Now()
-		_ = os.Chtimes(tomb, now, now)
-		// The rename is durable before any file goes: after a power cut the
-		// Record is whole or gone, never whole but for some batches. When
-		// the sync fails the tomb stays, and the sweep takes it.
-		if syncErr = syncDir(f.dir); syncErr == nil {
-			removeErr = os.RemoveAll(tomb)
-		}
-	} else if !errors.Is(err, os.ErrNotExist) {
+	tomb := filepath.Join(f.dir, deletedPrefix+nameOf(id)+"-"+text.NewID()[:8])
+	err := os.Rename(f.recordDir(id), tomb)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	// The Record is gone once the rename is done, whether or not its files
-	// could be removed: forget it either way, so a retry says not found
-	// instead of leaving a stale head behind.
-	f.mu.Lock()
-	delete(f.heads, id)
-	f.mu.Unlock()
-	if !found {
+	// The Record is gone now, whether or not its files can be removed, so a
+	// retry says not found.
+	f.ends.drop(id)
+	if err != nil {
 		return record.ErrNotFound
 	}
-	if syncErr != nil {
-		return syncErr
+	return f.removeTomb(id, tomb)
+}
+
+// removeTomb removes the files of a deleted Record. What it leaves behind on a
+// failure, a later sweep takes.
+func (f *FileStore) removeTomb(id, tomb string) error {
+	// [OWNERSHIP] the rename keeps the old modification time, by which a sweep of another process would take the tomb for a leftover.
+	now := time.Now()
+	_ = os.Chtimes(tomb, now, now)
+	// [DATA-LOSS] the rename is durable before any file goes, so after a power cut the Record is whole or gone and never whole but for some writes.
+	if err := syncDir(f.dir); err != nil {
+		return err
 	}
-	if removeErr != nil {
-		return fmt.Errorf("store: %s is deleted, but its files were not all removed: %w", id, removeErr)
+	if err := os.RemoveAll(tomb); err != nil {
+		return fmt.Errorf("store: %s is deleted, but its files were not all removed: %w", id, err)
 	}
 	return nil
 }

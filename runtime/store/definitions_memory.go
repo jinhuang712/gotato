@@ -32,7 +32,7 @@ func (m *MemoryDefinitions) SaveDefinition(_ context.Context, kind, name string,
 }
 
 // LoadDefinition returns a copy of the document under (kind, name), or
-// ErrNotFound.
+// record.ErrNotFound.
 func (m *MemoryDefinitions) LoadDefinition(_ context.Context, kind, name string) ([]byte, error) {
 	if err := CheckDefinitionKey(kind, name); err != nil {
 		return nil, err

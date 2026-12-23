@@ -4,19 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 )
 
-type fileInstance struct {
-	Row     InstanceRow `json:"row"`
-	Expires time.Time   `json:"expires"`
-}
-
 func (f *FileStore) instancePath(id string) string {
-	return filepath.Join(f.dir, ".instances", nameOf(id)+".json")
+	return filepath.Join(f.dir, instancesDir, nameOf(id)+jsonSuffix)
 }
 
 // Beat implements Liveness.
@@ -27,8 +21,6 @@ func (f *FileStore) Beat(ctx context.Context, row InstanceRow, ttl time.Duration
 	if err := checkFileID(row.ID); err != nil {
 		return err
 	}
-	// Beat has a lock of its own: f.mu guards the head cache that every
-	// Append reads, and a heartbeat on a slow disk must not hold it.
 	f.beatMu.Lock()
 	defer f.beatMu.Unlock()
 	if f.duringBeat != nil {
@@ -42,38 +34,22 @@ func (f *FileStore) Beat(ctx context.Context, row InstanceRow, ttl time.Duration
 		}
 		return nil
 	}
-	now := f.now()
-	if current, err := readInstance(path); err == nil && !now.Before(current.Expires) {
-		return ErrExpired
-	}
-	return writeInstance(path, fileInstance{Row: row, Expires: now.Add(ttl)})
-}
-
-// writeInstance replaces the file at path with row, in one rename, so a reader
-// sees the old row or the new one and never half of it.
-func writeInstance(path string, row fileInstance) error {
-	data, err := json.Marshal(row)
+	current, known, err := readRow(path)
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(path, data)
-}
-
-func readInstance(path string) (fileInstance, error) {
-	data, err := os.ReadFile(path)
+	now := f.now()
+	if known && current.expired(now) {
+		return ErrExpired
+	}
+	data, err := json.Marshal(timedRow{Row: row, Expires: now.Add(ttl)})
 	if err != nil {
-		return fileInstance{}, err
+		return err
 	}
-	var row fileInstance
-	if err := json.Unmarshal(data, &row); err != nil {
-		return fileInstance{}, fmt.Errorf("%w: %w", errTornRow, err)
-	}
-	return row, nil
+	// A row is not synced: it is written every few seconds, and the Instance of
+	// one that a power cut tore died with the machine.
+	return replaceFile(path, data, unsynced)
 }
-
-// errTornRow marks a liveness row that does not parse: after a power cut a
-// renamed file can be empty or cut short.
-var errTornRow = errors.New("store: unreadable liveness row")
 
 // Instance implements Liveness.
 func (f *FileStore) Instance(ctx context.Context, id string) (InstanceState, error) {
@@ -83,14 +59,27 @@ func (f *FileStore) Instance(ctx context.Context, id string) (InstanceState, err
 	if checkFileID(id) != nil {
 		return InstanceState{ID: id}, nil
 	}
-	current, err := readInstance(f.instancePath(id))
-	// A torn row is the row of an Instance that died with the machine, so it
-	// is not alive, as a missing one is.
-	if errors.Is(err, os.ErrNotExist) || errors.Is(err, errTornRow) {
-		return InstanceState{ID: id}, nil
-	}
+	current, _, err := readRow(f.instancePath(id))
 	if err != nil {
 		return InstanceState{}, err
 	}
-	return InstanceState{ID: id, Alive: f.now().Before(current.Expires), Draining: current.Row.Draining, Address: current.Row.Address}, nil
+	return current.state(id, f.now()), nil
+}
+
+// readRow reads the row at path. known is false when there is none, or when
+// what is there is torn: the row is the zero one then. An error means that it
+// cannot be told.
+func readRow(path string) (row timedRow, known bool, err error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return timedRow{}, false, nil
+	}
+	if err != nil {
+		return timedRow{}, false, err
+	}
+	// [FAILURE-CLASS] a torn row is of an Instance that died with the machine, so it is as good as none, and not an error.
+	if json.Unmarshal(data, &row) != nil {
+		return timedRow{}, false, nil
+	}
+	return row, true, nil
 }

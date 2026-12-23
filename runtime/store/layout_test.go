@@ -15,7 +15,7 @@ func TestNameOfRoundTrips(t *testing.T) {
 	if got := nameOf("abc_1-2.3"); got != "abc_1-2.3" {
 		t.Errorf("nameOf of a lowercase ID = %q, want the ID", got)
 	}
-	for _, name := range []string{"A", "!", "!A", "%", "%4", "%zz", "%2f", "a b"} {
+	for _, name := range []string{"A", "!", "!A", "%", "%4", "%zz", "%2f", "a b", "%61bc"} {
 		if id, ok := idOf(name); ok {
 			t.Errorf("idOf(%q) = %q, want it refused", name, id)
 		}

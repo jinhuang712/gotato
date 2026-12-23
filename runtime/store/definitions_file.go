@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -27,6 +26,13 @@ func NewFileDefinitions(dir string) (*FileDefinitions, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, err
 	}
+	kinds, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	for _, kind := range kinds {
+		sweepDir(filepath.Join(dir, kind.Name()), tmpPrefix)
+	}
 	return &FileDefinitions{dir: dir}, nil
 }
 
@@ -36,23 +42,27 @@ func (f *FileDefinitions) pathOf(kind, name string) (string, error) {
 	if err := CheckDefinitionKey(kind, name); err != nil {
 		return "", err
 	}
-	k, n := nameOf(kind), nameOf(name)
-	if len(k) > maxNameBytes || len(n) > maxNameBytes {
-		return "", fmt.Errorf("%w: definition (%q, %q): its file name would be longer than %d bytes", ErrInvalidID, kind, name, maxNameBytes)
+	if err := errors.Join(checkNameOf(kind), checkNameOf(name)); err != nil {
+		return "", err
 	}
-	return filepath.Join(f.dir, k, n+".json"), nil
+	return filepath.Join(f.dir, nameOf(kind), nameOf(name)+jsonSuffix), nil
 }
 
-// SaveDefinition writes doc to the file of (kind, name), atomically.
+// SaveDefinition writes doc to the file of (kind, name), in one step.
 func (f *FileDefinitions) SaveDefinition(_ context.Context, kind, name string, doc []byte) error {
 	path, err := f.pathOf(kind, name)
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(path, doc)
+	// [DATA-LOSS] a definition is written once and read for good, so it is on disk before the save returns.
+	if err := replaceFile(path, doc, (*os.File).Sync); err != nil {
+		return err
+	}
+	return errors.Join(syncDir(filepath.Dir(path)), syncDir(f.dir))
 }
 
-// LoadDefinition reads the file of (kind, name), or returns ErrNotFound.
+// LoadDefinition reads the file of (kind, name), or returns
+// record.ErrNotFound.
 func (f *FileDefinitions) LoadDefinition(_ context.Context, kind, name string) ([]byte, error) {
 	path, err := f.pathOf(kind, name)
 	if err != nil {

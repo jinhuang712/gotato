@@ -1,32 +1,63 @@
 package store
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 )
 
-// dirMode is the mode of every directory the file stores create.
-const dirMode = 0o755
+// writeTemp writes data to a new temporary file in dir and returns its path, for
+// the caller to give it its name in one step. settle is what is done with the
+// written file before it is closed: (*os.File).Sync, or unsynced.
+func writeTemp(dir string, data []byte, settle func(*os.File) error) (path string, err error) {
+	tmp, err := os.CreateTemp(dir, tmpPrefix+"*")
+	if err != nil {
+		return "", err
+	}
+	_, err = tmp.Write(data)
+	if err == nil {
+		err = settle(tmp)
+	}
+	if err = errors.Join(err, tmp.Close()); err != nil {
+		_ = os.Remove(tmp.Name())
+		return "", err
+	}
+	return tmp.Name(), nil
+}
 
-// writeFileAtomic replaces the file at path with data, in one rename, so a
-// reader sees the old file or the new one and never half of it. It creates the
-// directory of path when it is missing.
-func writeFileAtomic(path string, data []byte) error {
-	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+// unsynced leaves a file to the operating system to write out. After a power cut
+// it can be empty or cut short under its new name.
+func unsynced(*os.File) error { return nil }
+
+// replaceFile replaces the file at path with data, in one rename, so a reader
+// sees the old file or the new one and never half of it. It makes the directory
+// of path when it is missing.
+func replaceFile(path string, data []byte, settle func(*os.File) error) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
+	tmp, err := writeTemp(dir, data, settle)
 	if err != nil {
 		return err
 	}
-	tmpName := tmp.Name()
-	defer func() { _ = os.Remove(tmpName) }()
-	if _, err := tmp.Write(data); err != nil {
-		_ = tmp.Close()
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
-	if err := tmp.Close(); err != nil {
+	return nil
+}
+
+// syncDir fsyncs a directory, so that a completed link or rename is durable.
+func syncDir(path string) error {
+	dir, err := os.Open(path)
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmpName, path)
+	defer func() { _ = dir.Close() }()
+	// [LIMITATION] some file systems refuse to sync a directory; there the link is still ordered, and nothing more can be had.
+	if err := dir.Sync(); err != nil && !errors.Is(err, os.ErrInvalid) {
+		return err
+	}
+	return nil
 }
