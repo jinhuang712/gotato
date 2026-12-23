@@ -126,7 +126,8 @@ func (l *turnLog) noteResult(e core.ToolResultCommitted, run models.RunID, item 
 	if origin.ToolID == contract.ToolUpdateSession {
 		return
 	}
-	origin.Recap = item.Tool.Recap()
+	// The Item names a skill's own tool as the loading of a skill.
+	origin.ToolID, origin.Recap = item.Tool.ToolID, item.Tool.Recap()
 	switch origin.ToolID {
 	case contract.ToolRead, contract.ToolView, contract.ToolWrite, contract.ToolEdit, contract.ToolLoadSkill:
 		origin.Subject = item.Tool.Summary

@@ -40,3 +40,12 @@ func TestOnlyACallOfTheReplyNamesTheOrigin(t *testing.T) {
 		t.Errorf("after a stray result and the call's: %+v, want %+v", got, want)
 	}
 }
+
+// A Turn that a loaded skill feeds names the skill, as the call's line does.
+func TestALoadedSkillNamesTheOrigin(t *testing.T) {
+	calls := []models.ToolCall{{ID: "c1", ToolID: contract.SkillTool("go"), Arguments: json.RawMessage(`{}`)}}
+	want := timeline.RequestOrigin{ToolID: contract.ToolLoadSkill, Subject: "go", ToolResults: 1}
+	if got := originAfter(calls, "c1"); got != want {
+		t.Errorf("after a skill was loaded: %+v, want %+v", got, want)
+	}
+}
