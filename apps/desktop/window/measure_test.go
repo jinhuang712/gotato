@@ -40,7 +40,9 @@ const (
 	// measureRunStart is how long a started Run is left to animate before
 	// its frames are counted.
 	measureRunStart = 2 * time.Second
-	// p95 is the percentile reported beside the median.
+	// p50 and p95 are the percentiles a measure reports: the median, and what
+	// all but one in twenty stay under.
+	p50 = 0.5
 	p95 = 0.95
 )
 
@@ -190,23 +192,21 @@ func (w *longWindow) timed(s *samples, fn func()) {
 	s.work.Bindings += after.Bindings - before.Bindings
 }
 
-// report gives the median and the 95th percentile of the calls, as the
-// frame and as the whole call, under the ID and the name given.
+// report gives the median and the 95th percentile of the calls, under the ID
+// and the name given.
 func (s *samples) report(id, name, call, how string) []measure {
 	n := float64(len(s.calls))
-	how = fmt.Sprintf("%s; each %s runs one frame of the tester, so the frame is the whole call; "+
+	how = fmt.Sprintf("%s; each %s runs one frame of the tester; "+
 		"per %s on average, %.1f frames did work, %.1f elements were made and %.1f bindings ran (ui.Tester.Stats); %s",
 		how, call, call, float64(s.work.Frames)/n, float64(s.work.Made)/n, float64(s.work.Bindings)/n, frameNote)
 	return []measure{
-		{ID: id + "_frame_p50", Name: name + ", frame, median", Value: quantile(s.calls, 0.5), Unit: "ms", How: how},
-		{ID: id + "_frame_p95", Name: name + ", frame, p95", Value: quantile(s.calls, p95), Unit: "ms", How: how},
-		{ID: id + "_call_p50", Name: name + ", whole " + call + ", median", Value: quantile(s.calls, 0.5), Unit: "ms", How: how},
-		{ID: id + "_call_p95", Name: name + ", whole " + call + ", p95", Value: quantile(s.calls, p95), Unit: "ms", How: how},
+		{ID: id + "_p50", Name: name + ", median", Value: quantile(s.calls, p50), Unit: "ms", How: how},
+		{ID: id + "_p95", Name: name + ", p95", Value: quantile(s.calls, p95), Unit: "ms", How: how},
 	}
 }
 
-// M5: the time of each frame while a reply streams into a conversation of
-// a thousand messages.
+// The time of each frame while a reply streams into a conversation of a
+// thousand messages.
 func TestMeasureFramesWhileAReplyStreams(t *testing.T) {
 	skipUnlessMeasuring(t)
 	history, last := longEvents(t)
@@ -224,11 +224,11 @@ func TestMeasureFramesWhileAReplyStreams(t *testing.T) {
 	}
 	how := fmt.Sprintf("%d messages (%d Runs of a real Session with a fake model); %d text deltas applied, each followed by one timed tt.Frame()",
 		2*measureRuns, measureRuns, measureDeltas)
-	writeMeasures(t, "stream", s.report("m5_stream", "Frame while a reply streams (M5)", "tt.Frame()", how))
+	writeMeasures(t, "stream", s.report("stream_frame", "Frame while a reply streams", "tt.Frame()", how))
 }
 
-// M6: the time of each frame while the long conversation scrolls from its
-// end to its start.
+// The time of each frame while the long conversation scrolls from its end to
+// its start.
 func TestMeasureFramesWhileAConversationScrolls(t *testing.T) {
 	skipUnlessMeasuring(t)
 	history, _ := longEvents(t)
@@ -249,7 +249,7 @@ func TestMeasureFramesWhileAConversationScrolls(t *testing.T) {
 	}
 	how := fmt.Sprintf("%d messages; tt.Scroll by %d DIPs (a touchpad scroll, at once) from the end to the start, %d steps",
 		2*measureRuns, measureScrollStep, len(s.calls))
-	writeMeasures(t, "scroll", s.report("m6_scroll", "Frame while a conversation scrolls (M6)", "scroll step", how))
+	writeMeasures(t, "scroll", s.report("scroll_frame", "Frame while a conversation scrolls", "scroll step", how))
 }
 
 // idleFrames advances the window's clock by measureIdle, running the
