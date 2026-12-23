@@ -128,6 +128,8 @@ func TestAPauseOfARunThatIsEndingHoldsTheNext(t *testing.T) {
 			f := newFailing(t, errProviderDown, 0)
 			hold := newHold()
 			f.SetBeforeDetach(hold.hook)
+			asked := make(chan struct{}, 8)
+			f.SetBeforePause(func() { asked <- struct{}{} })
 			var done chan host.RunResponse
 			if followed {
 				done, _ = f.pauseAndSteer(t)
@@ -150,6 +152,9 @@ func TestAPauseOfARunThatIsEndingHoldsTheNext(t *testing.T) {
 			if _, err := f.PauseSession(short, f.id, "", "user"); !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("PauseSession past its ctx = %v, want its deadline", err)
 			}
+			for len(asked) > 0 {
+				<-asked
+			}
 			type answer struct {
 				state core.PauseState
 				err   error
@@ -159,6 +164,8 @@ func TestAPauseOfARunThatIsEndingHoldsTheNext(t *testing.T) {
 				state, err := f.PauseSession(ctx, f.id, "", "user")
 				paused <- answer{state, err}
 			}()
+			// The Run that follows may end before a pause that comes late.
+			waitChan(t, "the pause to find the ending Run", asked)
 			close(hold.proceed)
 			got := <-paused
 			settled(t, done)
