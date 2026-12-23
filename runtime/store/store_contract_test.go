@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -117,7 +118,7 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 			t.Fatalf("the load holds %s at %d, want it to start at the Checkpoint after it", entry.Kind, entry.Seq)
 		}
 	}
-	if !heldOf(t, loaded) {
+	if !testkit.Held(loaded) {
 		t.Fatal("a load from the Checkpoint does not see the Run in flight")
 	}
 	other, err := store.OpenWriter(ctx, st, "cp", "b")

@@ -84,7 +84,7 @@ func TestCreateSessionWithExplicitCacheKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"), testkit.Text("three"))
-	runner := instanceRunner(t, memStore(), "instance-a", model, steadyLiveness)
+	runner := instanceRunner(t, testkit.MemStore(), "instance-a", model, steadyLiveness)
 
 	if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", CacheKey: "   "}); !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("blank CacheKey err = %v, want invalid_argument", err)

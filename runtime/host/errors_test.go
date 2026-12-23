@@ -73,9 +73,9 @@ func TestCodeStringsMatchTheirNames(t *testing.T) {
 
 func TestUnpersistedRunIsReported(t *testing.T) {
 	t.Parallel()
-	store := &failingSaveStore{parts: partsOf(memStore()), failFinal: true}
+	store := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}
 	runner, err := host.New(host.Config{
-		Store:    asStore(store),
+		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -92,9 +92,9 @@ func TestUnpersistedRunIsReported(t *testing.T) {
 
 func TestLostReleaseKeepsTheRunCompletedAndWarns(t *testing.T) {
 	t.Parallel()
-	store := &failingSaveStore{parts: partsOf(memStore()), failRelease: true}
+	store := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failRelease: true}
 	runner, err := host.New(host.Config{
-		Store:    asStore(store),
+		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -134,7 +134,7 @@ func TestFailedOneShotLeavesNoSession(t *testing.T) {
 // failingDeleteStore fails every Delete, standing in for a Store whose cleanup
 // cannot remove the one-shot Session.
 type failingDeleteStore struct {
-	parts
+	testkit.StoreParts
 
 	err error
 }
@@ -145,7 +145,7 @@ func TestFailedOneShotCleanupIsReported(t *testing.T) {
 	t.Parallel()
 	delErr := errors.New("store: delete denied")
 	runner, err := host.New(host.Config{
-		Store:    asStore(&failingDeleteStore{parts: partsOf(memStore()), err: delErr}),
+		Store:    testkit.AsStore(&failingDeleteStore{StoreParts: testkit.PartsOf(testkit.MemStore()), err: delErr}),
 		Profiles: registry(t, unbuildableSpec()), DefaultAgent: unbuildableSpec().Name,
 	})
 	if err != nil {
@@ -162,12 +162,12 @@ func TestFailedOneShotCleanupIsReported(t *testing.T) {
 
 func TestUnpersistedFailedRunStillReportsSaveFailure(t *testing.T) {
 	t.Parallel()
-	store := &failingSaveStore{parts: partsOf(memStore()), failFinal: true}
+	store := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}
 	model := testkit.NewFakeModel(testkit.Text("x"))
 	modelErr := errors.New("model exploded")
 	model.Err = modelErr
 	runner, err := host.New(host.Config{
-		Store:    asStore(store),
+		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "boom", Model: model}), DefaultAgent: "boom",
 	})
 	if err != nil {

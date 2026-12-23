@@ -20,7 +20,7 @@ import (
 // Delete, whichever comes first. The caller then holds a Record that another
 // Instance can still change.
 type pausingStore struct {
-	parts
+	testkit.StoreParts
 
 	loads            atomic.Int32
 	once             sync.Once
@@ -35,7 +35,7 @@ func (s *pausingStore) pause() {
 }
 
 func (s *pausingStore) Load(ctx context.Context, id string) (record.Loaded, error) {
-	loaded, err := s.parts.Load(ctx, id)
+	loaded, err := s.StoreParts.Load(ctx, id)
 	if s.loads.Add(1) == 2 {
 		s.pause()
 	}
@@ -44,7 +44,7 @@ func (s *pausingStore) Load(ctx context.Context, id string) (record.Loaded, erro
 
 func (s *pausingStore) Delete(ctx context.Context, id string) error {
 	s.pause()
-	return s.parts.Delete(ctx, id)
+	return s.StoreParts.Delete(ctx, id)
 }
 
 // A delete is made by the Instance that holds the Claim. Another Instance that
@@ -54,10 +54,10 @@ func TestDeleteSessionDoesNotRemoveARunClaimedAfterTheLook(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	base := memStore()
-	gate := &pausingStore{parts: partsOf(base), entered: make(chan struct{}), proceed: make(chan struct{})}
+	base := testkit.MemStore()
+	gate := &pausingStore{StoreParts: testkit.PartsOf(base), entered: make(chan struct{}), proceed: make(chan struct{})}
 	liveness := host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}
-	a, err := host.New(host.Config{Store: asStore(gate), Heartbeat: liveness,
+	a, err := host.New(host.Config{Store: testkit.AsStore(gate), Heartbeat: liveness,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}})
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +133,7 @@ func heldRun(t *testing.T, a *host.Runner, model *testkit.FakeModel, sessionID s
 func TestDeleteSessionRefusesARunOnAnotherInstance(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	a := instanceRunner(t, store, "instance-a", model, steadyLiveness)
 	b := instanceRunner(t, store, "instance-b", testkit.EchoModel{}, steadyLiveness)
@@ -167,7 +167,7 @@ func TestDeleteSessionRefusesARunOnAnotherInstance(t *testing.T) {
 func TestRunOfASessionDeletedUnderItIsNotAStoreFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	a := instanceRunner(t, store, "instance-a", model, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})

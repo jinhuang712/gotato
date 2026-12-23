@@ -20,7 +20,7 @@ import (
 // createErrorStore fails to create one ID, standing in for a Store that is
 // broken rather than holding the Session already.
 type createErrorStore struct {
-	parts
+	testkit.StoreParts
 
 	failID string
 	err    error
@@ -30,15 +30,15 @@ func (s *createErrorStore) Create(ctx context.Context, id string, entries []reco
 	if id == s.failID {
 		return s.err
 	}
-	return s.parts.Create(ctx, id, entries, summary)
+	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 func TestForkTreatsStoreErrorAsFailure(t *testing.T) {
 	t.Parallel()
-	backing := memStore()
+	backing := testkit.MemStore()
 	getErr := errors.New("store: unavailable")
 	runner, err := host.New(host.Config{
-		Store:    asStore(&createErrorStore{parts: partsOf(backing), failID: "child", err: getErr}),
+		Store:    testkit.AsStore(&createErrorStore{StoreParts: testkit.PartsOf(backing), failID: "child", err: getErr}),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -137,8 +137,8 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 	ctx := context.Background()
 	newRunner := func(t *testing.T) (*host.Runner, *faultStore, string) {
 		t.Helper()
-		store := &faultStore{parts: partsOf(memStore())}
-		runner := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
+		store := &faultStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+		runner := instanceRunner(t, testkit.AsStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
 		s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 		if err != nil {
 			t.Fatal(err)
@@ -169,8 +169,8 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 		wantNotRunStoreFailure(t, "CreateSession with Create failing", err)
 	})
 	t.Run("Beat", func(t *testing.T) {
-		store := &faultStore{parts: partsOf(memStore())}
-		runner := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
+		store := &faultStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+		runner := instanceRunner(t, testkit.AsStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
 		store.fail("Beat", true)
 		_, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 		wantNotRunStoreFailure(t, "CreateSession with the first Beat failing", err)
@@ -202,8 +202,8 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 func TestStoreAnswersKeepTheirCode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &faultStore{parts: partsOf(memStore())}
-	runner := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
+	store := &faultStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := instanceRunner(t, testkit.AsStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: "missing", Prompt: "hi"}); !models.IsCode(err, models.CodeNotFound) {
 		t.Fatalf("Run on a missing Session = %v, want not_found", err)
 	}
@@ -218,7 +218,7 @@ func TestStoreAnswersKeepTheirCode(t *testing.T) {
 func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	a := instanceRunner(t, store, "instance-a", model, steadyLiveness)
 	b := instanceRunner(t, store, "instance-b", testkit.EchoModel{}, host.Heartbeat{TTL: 5 * time.Second, Wait: 200 * time.Millisecond})
@@ -244,7 +244,7 @@ func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	started := make(chan struct{})
 	finish := make(chan struct{})
 	tool, err := models.NewFuncTool("slow", "slow tool", func(context.Context, struct{}) (string, error) {

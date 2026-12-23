@@ -52,20 +52,20 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 			t.Run(kind+"/"+c.name, func(t *testing.T) {
 				t.Parallel()
 				clock := newFakeClock()
-				store := &tallyStore{parts: partsOf(sharedStores(t, kind)())}
-				runner := warmInstance(t, asStore(store), "a", clock, warmAgent{c.model, c.warm})
+				store := &tallyStore{StoreParts: testkit.PartsOf(sharedStores(t, kind)())}
+				runner := warmInstance(t, testkit.AsStore(store), "a", clock, warmAgent{c.model, c.warm})
 				instance := instanceRecorder(t, runner)
 				first := runOn(t, runner, "", "one")
 				runOn(t, runner, first.SessionID, "two")
 				runOn(t, runner, first.SessionID, "three")
-				before := storedKinds(t, asStore(store), first.SessionID)
+				before := storedKinds(t, testkit.AsStore(store), first.SessionID)
 
 				clock.Advance(c.compactAt - time.Second)
-				if got := storedKinds(t, asStore(store), first.SessionID); len(got) != len(before) {
+				if got := storedKinds(t, testkit.AsStore(store), first.SessionID); len(got) != len(before) {
 					t.Fatalf("the Session was written before its idle lead: %v", got[len(before):])
 				}
 				clock.Advance(time.Second)
-				kinds := storedKinds(t, asStore(store), first.SessionID)[len(before):]
+				kinds := storedKinds(t, testkit.AsStore(store), first.SessionID)[len(before):]
 				if count(kinds, core.EventKindCompactionEnded) != 1 || count(kinds, core.EventKindSegmentClosed) != 1 {
 					t.Fatalf("after its idle lead the Session wrote %v, want one compaction with a Segment", kinds)
 				}
@@ -83,7 +83,7 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 					t.Fatalf("compaction reasons = %v, want [%s]", whys, c.why)
 				}
 				// The compaction released the Session: it is idle again.
-				checkReleased(t, asStore(store), first.SessionID, "a")
+				checkReleased(t, testkit.AsStore(store), first.SessionID, "a")
 				if runner.WarmSessions() != 1 {
 					t.Fatal("the compaction dropped the copy")
 				}
@@ -118,8 +118,8 @@ func TestIdleWarmSessionIsCompactedBeforeItLeaves(t *testing.T) {
 func TestIdleCompactionSkipsAShortStretch(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
-	store := &tallyStore{parts: partsOf(memStore())}
-	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{IdleMinTokens: 20000}})
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{IdleMinTokens: 20000}})
 	first := runOn(t, runner, "", "one")
 	runOn(t, runner, first.SessionID, "two")
 	runOn(t, runner, first.SessionID, "three")
@@ -141,8 +141,8 @@ func TestIdleCompactionSkipsAShortStretch(t *testing.T) {
 func TestIdleCompactionCanBeTurnedOff(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
-	store := &tallyStore{parts: partsOf(memStore())}
-	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
 	first := runOn(t, runner, "", "one")
 	runOn(t, runner, first.SessionID, "two")
 	runOn(t, runner, first.SessionID, "three")
@@ -151,7 +151,7 @@ func TestIdleCompactionCanBeTurnedOff(t *testing.T) {
 	if store.Appends() != writes {
 		t.Fatal("an idle Session was written with idle compaction off")
 	}
-	if kinds := storedKinds(t, asStore(store), first.SessionID); count(kinds, core.EventKindCompactionStarted) != 0 {
+	if kinds := storedKinds(t, testkit.AsStore(store), first.SessionID); count(kinds, core.EventKindCompactionStarted) != 0 {
 		t.Fatalf("an idle compaction ran with the setting off: %v", kinds)
 	}
 	if runner.WarmSessions() != 0 {
@@ -166,10 +166,10 @@ func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	clock := newFakeClock()
-	store := &tallyStore{parts: partsOf(memStore())}
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	model := &askModel{started: make(chan struct{}), reply: recapModel()}
 	runner, err := host.New(host.WithClock(host.Config{
-		Store: asStore(store), Instance: "a",
+		Store: testkit.AsStore(store), Instance: "a",
 		Profiles: registry(t, profile.AgentProfile{
 			Name: "echo", Model: model,
 			Compact: compaction.Compactor{Recap: compaction.ModelRecap{}},
@@ -203,7 +203,7 @@ func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
 	if result.Messages != 8 {
 		t.Fatalf("the Run ended with %d messages, want 8", result.Messages)
 	}
-	kinds := storedKinds(t, asStore(store), first.SessionID)
+	kinds := storedKinds(t, testkit.AsStore(store), first.SessionID)
 	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
 		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)
 	}
@@ -218,8 +218,8 @@ func TestRunDuringAnIdleCompactionCancelsIt(t *testing.T) {
 func TestFailedIdleCompactionIsDroppedAndTheSessionStaysUsable(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
-	store := &tallyStore{parts: partsOf(memStore())}
-	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	instance := instanceRecorder(t, runner)
 	first := runOn(t, runner, "", "one")
 	runOn(t, runner, first.SessionID, "two")
@@ -236,7 +236,7 @@ func TestFailedIdleCompactionIsDroppedAndTheSessionStaysUsable(t *testing.T) {
 	if runner.WarmSessions() != 0 {
 		t.Fatal("a copy that is ahead of the store stayed warm")
 	}
-	if kinds := storedKinds(t, asStore(store), first.SessionID); count(kinds, core.EventKindCompactionEnded) != 0 {
+	if kinds := storedKinds(t, testkit.AsStore(store), first.SessionID); count(kinds, core.EventKindCompactionEnded) != 0 {
 		t.Fatalf("a failed compaction reached the store: %v", kinds)
 	}
 	result := runOn(t, runner, first.SessionID, "four")
@@ -250,7 +250,7 @@ func TestFailedIdleCompactionIsDroppedAndTheSessionStaysUsable(t *testing.T) {
 func TestIdleCompactionDropsACopyAnotherInstanceReplaced(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
-	store := memStore()
+	store := testkit.MemStore()
 	a := warmInstance(t, store, "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	b := warmInstance(t, store, "b", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	instance := instanceRecorder(t, a)

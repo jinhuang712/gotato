@@ -12,7 +12,6 @@ import (
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // failAfterOneTurn is a TurnPreparer that fails every Turn but the first, so a
@@ -81,10 +80,10 @@ func TestTheRequestIsTheSameAfterAReload(t *testing.T) {
 	if err := agents.RegisterAgentProfileInline(profile.AgentProfile{Name: "a", Model: client, Instruction: "sys", Tools: []models.Tool{testkit.DemoEchoTool()}}); err != nil {
 		t.Fatal(err)
 	}
-	mem := store.NewMemoryStore()
+	shared := testkit.MemStore()
 	runners := map[string]*host.Runner{"the writing instance": nil, "another instance": nil}
 	for name := range runners {
-		runner, err := host.New(host.Config{Store: store.Store{Records: mem, Liveness: mem}, Profiles: agents, DefaultAgent: "a"})
+		runner, err := host.New(host.Config{Store: shared, Profiles: agents, DefaultAgent: "a"})
 		if err != nil {
 			t.Fatal(err)
 		}

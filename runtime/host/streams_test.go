@@ -113,7 +113,7 @@ func TestStreamSessionRefusesAPositionItCannotResume(t *testing.T) {
 // Record: the Events another Instance writes reach it.
 func TestStreamSessionFollowsAnotherInstancesWrites(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	build := func(name string) *host.Runner {
 		runner, err := host.New(host.Config{
 			Store: store, Instance: name, StreamPoll: 10 * time.Millisecond,
@@ -248,7 +248,7 @@ func TestSessionStreamSnippetReadsTheFinalReply(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	runner, err := host.New(host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.NewFakeModel(testkit.Text("hello there"))}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -283,22 +283,22 @@ func TestSessionStreamSnippetReadsTheFinalReply(t *testing.T) {
 
 // loadCounter counts Load calls.
 type loadCounter struct {
-	parts
+	testkit.StoreParts
 
 	loads atomic.Int64
 }
 
 func (c *loadCounter) Load(ctx context.Context, id string) (record.Loaded, error) {
 	c.loads.Add(1)
-	return c.parts.Load(ctx, id)
+	return c.StoreParts.Load(ctx, id)
 }
 
 // An idle stream costs one Log read per look, and no Load: the epoch is checked
 // only after a read that returned Events.
 func TestIdleStreamDoesNotLoadTheSessionOnEveryLook(t *testing.T) {
 	t.Parallel()
-	store := &loadCounter{parts: partsOf(memStore())}
-	a := recreatedRunner(t, "a", asStore(store), 10*time.Millisecond)
+	store := &loadCounter{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	a := recreatedRunner(t, "a", testkit.AsStore(store), 10*time.Millisecond)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
@@ -321,8 +321,8 @@ func TestIdleStreamDoesNotLoadTheSessionOnEveryLook(t *testing.T) {
 // many pages it reads: the check of the epoch after each page reads one Entry.
 func TestACatchUpOfManyPagesLoadsTheRecordOnce(t *testing.T) {
 	t.Parallel()
-	store := &loadCounter{parts: partsOf(memStore())}
-	a := recreatedRunner(t, "a", asStore(store), -1)
+	store := &loadCounter{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	a := recreatedRunner(t, "a", testkit.AsStore(store), -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
@@ -355,10 +355,10 @@ func TestACatchUpOfManyPagesLoadsTheRecordOnce(t *testing.T) {
 func TestSessionStreamHasNoGapAfterAnotherInstanceWrote(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &watchedStore{parts: partsOf(memStore())}
+	store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	liveness := steadyLiveness
-	a := instanceRunner(t, asStore(store), "a", testkit.EchoModel{}, liveness)
-	b := instanceRunner(t, asStore(store), "b", testkit.EchoModel{}, liveness)
+	a := instanceRunner(t, testkit.AsStore(store), "a", testkit.EchoModel{}, liveness)
+	b := instanceRunner(t, testkit.AsStore(store), "b", testkit.EchoModel{}, liveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)

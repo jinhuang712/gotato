@@ -48,10 +48,10 @@ func leaving(events []core.Event) []string {
 func TestAFencedRunIsReportedOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	backing := memStore()
+	backing := testkit.MemStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
 	a := instanceRunner(t, backing, "instance-a", held, steadyLiveness)
-	b := instanceRunner(t, asStore(deadHolders{parts: partsOf(backing), self: "instance-b"}), "instance-b", testkit.EchoModel{}, steadyLiveness)
+	b := instanceRunner(t, testkit.AsStore(deadHolders{StoreParts: testkit.PartsOf(backing), self: "instance-b"}), "instance-b", testkit.EchoModel{}, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -125,10 +125,10 @@ func TestAWarmCopyLeavesMemoryWithOneReason(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			st := &faultStore{parts: partsOf(memStore())}
+			st := &faultStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 			w := world{store: st}
-			w.a = warmInstance(t, asStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
-			w.b = warmInstance(t, asStore(st), "b", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+			w.a = warmInstance(t, testkit.AsStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+			w.b = warmInstance(t, testkit.AsStore(st), "b", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
 			w.id = runOn(t, w.a, "", "one").SessionID
 			instance := instanceRecorder(t, w.a)
 			tc.use(t, w)
@@ -144,8 +144,8 @@ func TestAWarmCopyLeavesMemoryWithOneReason(t *testing.T) {
 // and that the copy left memory: neither is told twice, or not at all.
 func TestAFailedRunOnAWarmCopyIsToldOnce(t *testing.T) {
 	t.Parallel()
-	st := &failingSaveStore{parts: partsOf(memStore())}
-	runner := warmInstance(t, asStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+	st := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
 	id := runOn(t, runner, "", "one").SessionID
 	instance := instanceRecorder(t, runner)
 	st.mu.Lock()
@@ -163,8 +163,8 @@ func TestAFailedRunOnAWarmCopyIsToldOnce(t *testing.T) {
 func TestAFailedDeleteKeepsTheWarmCopy(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := &faultStore{parts: partsOf(memStore())}
-	runner := warmInstance(t, asStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+	st := &faultStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
 	id := runOn(t, runner, "", "one").SessionID
 	st.fail("Delete", true)
 	if err := runner.DeleteSession(ctx, id); !models.IsCode(err, models.CodeStoreFailure) {
@@ -181,7 +181,7 @@ func TestAWarmCopyInUseLeavesMemoryWithTheDrain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := &holdOnce{inner: testkit.EchoModel{}, started: make(chan struct{}), gate: make(chan struct{})}
-	runner := warmInstance(t, memStore(), "a", newFakeClock(), warmAgent{model, host.WarmPolicy{NoIdleCompaction: true}})
+	runner := warmInstance(t, testkit.MemStore(), "a", newFakeClock(), warmAgent{model, host.WarmPolicy{NoIdleCompaction: true}})
 	id := runOn(t, runner, "", "one").SessionID
 	instance := instanceRecorder(t, runner)
 	model.armed.Store(true)

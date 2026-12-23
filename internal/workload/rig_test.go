@@ -13,6 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -279,8 +280,8 @@ func (r *rig) wantUsable(id string, before []models.Message) {
 	r.t.Helper()
 	r.heal()
 	after := r.load(id)
-	if len(after) < len(before) || shape(after[:len(before)]) != shape(before) {
-		r.t.Fatalf("the Record lost or changed a committed step:\n%s\nwas\n%s", shape(after), shape(before))
+	if len(after) < len(before) || reftasks.Shape(after[:len(before)]) != reftasks.Shape(before) {
+		r.t.Fatalf("the Record lost or changed a committed step:\n%s\nwas\n%s", reftasks.Shape(after), reftasks.Shape(before))
 	}
 	res, err := r.settled(host.RunRequest{SessionID: id, Prompt: "use-tool next"})
 	if err != nil || res.Result.Status != core.RunStatusCompleted {
@@ -299,12 +300,12 @@ func (r *rig) wantUsable(id string, before []models.Message) {
 	// The model sees the stored history as ForModel reduces it, then the
 	// new prompt.
 	seen := core.ForModel(after)
-	if len(first.Messages) != len(seen)+1 || shape(first.Messages[:len(seen)]) != shape(seen) {
-		r.t.Fatalf("the next Run's first request does not hold the stored history:\n%s\nstored\n%s", shape(first.Messages), shape(seen))
+	if len(first.Messages) != len(seen)+1 || reftasks.Shape(first.Messages[:len(seen)]) != reftasks.Shape(seen) {
+		r.t.Fatalf("the next Run's first request does not hold the stored history:\n%s\nstored\n%s", reftasks.Shape(first.Messages), reftasks.Shape(seen))
 	}
 	final := r.load(id)
-	if len(final) <= len(after) || shape(final[:len(after)]) != shape(after) {
-		r.t.Fatalf("the next Run did not extend the Record:\n%s\nafter the fault\n%s", shape(final), shape(after))
+	if len(final) <= len(after) || reftasks.Shape(final[:len(after)]) != reftasks.Shape(after) {
+		r.t.Fatalf("the next Run did not extend the Record:\n%s\nafter the fault\n%s", reftasks.Shape(final), reftasks.Shape(after))
 	}
 }
 

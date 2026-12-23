@@ -346,7 +346,7 @@ func TestRewindKeepsTheNoticesOfThatTime(t *testing.T) {
 // nothing.
 func TestRewindRefusesAMessageThatStartedNoRun(t *testing.T) {
 	t.Parallel()
-	st := memStore()
+	st := testkit.MemStore()
 	model := newStagedModel(false, "first reply", "second reply")
 	runner := messageRunner(t, st, "a", "", model)
 	created, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{})

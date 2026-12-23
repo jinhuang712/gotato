@@ -36,7 +36,7 @@ func TestSetMetadataIsStoredAndReleased(t *testing.T) {
 			if claim := claimOf(t, st, created.ID); claim.Instance != a.Instance() {
 				t.Fatalf("Claim = %+v, want one by %s", claim, a.Instance())
 			}
-			if loaded, err := st.Records.Load(ctx, created.ID); err != nil || heldOf(loaded) {
+			if loaded, err := st.Records.Load(ctx, created.ID); err != nil || testkit.Held(loaded) {
 				t.Fatalf("Session after SetMetadata = %+v, %v; want released", loaded.Header.Info, err)
 			}
 			before := len(storedKinds(t, st, created.ID))
@@ -180,7 +180,7 @@ func checkMetadataStream(t *testing.T, label string, events []core.Event, runID 
 
 func TestSetMetadataOnAnotherInstanceReturnsNotWriter(t *testing.T) {
 	t.Parallel()
-	st := memStore()
+	st := testkit.MemStore()
 	model := newStagedModel(false, "done")
 	const address = "http://instance-a.example:8080"
 	a := messageRunner(t, st, "instance-a", address, model)
@@ -328,8 +328,8 @@ func TestRunAfterSetMetadataSeesTheNewValue(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			ctx := context.Background()
 			open := sharedStores(t, kind)
-			aStore := &tallyStore{parts: partsOf(open())}
-			a := warmInstance(t, asStore(aStore), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
+			aStore := &tallyStore{StoreParts: testkit.PartsOf(open())}
+			a := warmInstance(t, testkit.AsStore(aStore), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 			b := warmInstance(t, open(), "b", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 
 			first := runOn(t, a, "", "one")
@@ -343,7 +343,7 @@ func TestRunAfterSetMetadataSeesTheNewValue(t *testing.T) {
 			if aStore.Loads() != 0 {
 				t.Fatalf("A loaded the Session %d times: SetMetadata did not write through the warm copy", aStore.Loads())
 			}
-			if got := storedMetadata(t, asStore(aStore), first.SessionID)["title"]; got != "From A" {
+			if got := storedMetadata(t, testkit.AsStore(aStore), first.SessionID)["title"]; got != "From A" {
 				t.Fatalf("title after the Run = %q, want From A", got)
 			}
 
@@ -356,7 +356,7 @@ func TestRunAfterSetMetadataSeesTheNewValue(t *testing.T) {
 			if aStore.Loads() != 1 || aStore.Conflicts() != 0 {
 				t.Fatalf("A loaded %d times with %d conflicts, want 1 and 0: the stale copy was not dropped", aStore.Loads(), aStore.Conflicts())
 			}
-			stored := storedMetadata(t, asStore(aStore), first.SessionID)
+			stored := storedMetadata(t, testkit.AsStore(aStore), first.SessionID)
 			if stored["title"] != "From B" || stored["note"] != "a" {
 				t.Fatalf("metadata after A's Run = %v, want B's title and A's note", stored)
 			}

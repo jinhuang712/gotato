@@ -25,7 +25,7 @@ func timeAwayRunner(t *testing.T, clock *fakeClock, agent profile.AgentProfile, 
 	model := testkit.NewFakeModel(scripts...)
 	agent.Name, agent.Model = "echo", model
 	runner, err := host.New(host.WithClock(host.Config{
-		Store: memStore(), Instance: "a", Heartbeat: host.Heartbeat{TTL: 4000 * time.Hour},
+		Store: testkit.MemStore(), Instance: "a", Heartbeat: host.Heartbeat{TTL: 4000 * time.Hour},
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Profiles: registry(t, agent), DefaultAgent: agent.Name,
 		TimeAwayAfter: awayAfter, Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))
@@ -148,7 +148,7 @@ func TestTimeAwayShowsTheTimeInTheAgentsZone(t *testing.T) {
 func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	clock := &fakeClock{now: time.Now().UTC().Truncate(time.Second)}
 	first := timeAwayInstance(t, st, "first", clock)
 	s, _ := first.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})

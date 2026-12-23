@@ -37,7 +37,7 @@ func startHeld(t *testing.T) *handoffRig {
 func startHeldAgent(t *testing.T, agent profile.AgentProfile, mutate ...func(*host.Config)) *handoffRig {
 	t.Helper()
 	cfg := host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, agent), DefaultAgent: agent.Name,
 	}
 	for _, m := range mutate {
@@ -284,7 +284,7 @@ func TestSendDoesNotSpinOnALiveSessionThatRefuses(t *testing.T) {
 
 // loadFails is a Store whose Load fails once armed.
 type loadFails struct {
-	parts
+	testkit.StoreParts
 
 	armed atomic.Bool
 }
@@ -293,7 +293,7 @@ func (s *loadFails) Load(ctx context.Context, id string) (record.Loaded, error) 
 	if s.armed.Load() {
 		return record.Loaded{}, errors.New("store down")
 	}
-	return s.parts.Load(ctx, id)
+	return s.StoreParts.Load(ctx, id)
 }
 
 // A following Run that cannot open the Session drops each message it was to
@@ -301,9 +301,9 @@ func (s *loadFails) Load(ctx context.Context, id string) (record.Loaded, error) 
 // Record. A Run that follows without failing drops nothing (the tests above).
 func TestAFollowingRunThatFailsDropsItsMessages(t *testing.T) {
 	t.Parallel()
-	store := &loadFails{parts: partsOf(memStore())}
+	store := &loadFails{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	runner, err := host.New(host.Config{
-		Store:    asStore(store),
+		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1},
 	})
 	if err != nil {

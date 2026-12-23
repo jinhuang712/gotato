@@ -122,7 +122,7 @@ func (m countedEcho) Stream(ctx context.Context, request models.ModelRequest) (m
 func TestInspectGivesTheSegmentBudgetInForce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	counted := func(window int) *host.Runner {
 		return newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: countedEcho{windowedEcho{window: window}}}, noWarm)
 	}

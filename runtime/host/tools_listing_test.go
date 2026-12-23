@@ -114,7 +114,7 @@ func requireUnlistedToolsRefused(t *testing.T, runner *host.Runner, id string) {
 func TestAToolOfAToolSetIsListedAndSwitchedByID(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	model := testkit.NewFakeModel(pickOf("files.write"), testkit.Text("picked"))
 	agent := profile.AgentProfile{Name: "a", Model: model, ToolSets: []profile.ToolSet{{Set: twoToolSet{}}, {Set: downToolSet{}}}}
 	runner, err := host.New(host.Config{Store: st, Profiles: registry(t, agent), DefaultAgent: agent.Name})

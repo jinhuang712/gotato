@@ -25,7 +25,7 @@ func TestReadyzReportsDraining(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 	}, []profile.AgentProfile{{Name: "slow", Model: model}}...))
 	if err != nil {
 		t.Fatal(err)
@@ -105,7 +105,7 @@ func TestDrainEndsStreamsInOrder(t *testing.T) {
 	openGate := sync.OnceFunc(func() { close(gated.gate) })
 	t.Cleanup(openGate)
 	hanging := startedModel{started: make(chan struct{}, 4)}
-	store := memStore()
+	store := testkit.MemStore()
 	runner, err := host.New(workload.WithAgents(host.Config{
 		Store: store,
 	}, []profile.AgentProfile{{Name: "gated", Model: gated}, {Name: "hanging", Model: hanging}}...))
@@ -149,7 +149,7 @@ func TestDrainEndsStreamsInOrder(t *testing.T) {
 	assertEndsCanceledThenReconnect(t, <-cut)
 	// By then its Session is released.
 	loaded, err := store.Records.Load(ctx, stopped.ID)
-	if err != nil || heldOf(loaded) {
+	if err != nil || testkit.Held(loaded) {
 		t.Fatalf("the stopped Run's Session = %+v, %v; want released", loaded.Header, err)
 	}
 }

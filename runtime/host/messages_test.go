@@ -54,7 +54,7 @@ func TestSteerReachesTheRunAtItsNextTurn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 
 	done := startRun(t, runner, s.ID, "hello")
@@ -85,7 +85,7 @@ func TestAQueuedMessageIsWithdrawn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first")
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if _, err := runner.Withdraw(ctx, s.ID, "none"); !errors.Is(err, host.ErrNoRun) {
 		t.Errorf("Withdraw with no Run = %v, want ErrNoRun", err)
@@ -116,7 +116,7 @@ func TestFollowUpKeepsTheRunGoingWhereItWouldSettle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 
 	done := startRun(t, runner, s.ID, "hello")
@@ -143,7 +143,7 @@ func TestInterruptCutsTheModelCallAndStartsTheNextTurn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(true, "", "B done")
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 
 	done := startRun(t, runner, s.ID, "do A")
@@ -175,7 +175,7 @@ func TestStopCancelsTheRunAndKeepsWhatItCommitted(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(true)
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 
 	done := make(chan host.RunResponse, 1)
@@ -209,7 +209,7 @@ func TestAMessageAfterTheRunStartsANewRun(t *testing.T) {
 	model := newStagedModel(false, "first", "second")
 	close(model.release[0])
 	close(model.release[1])
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if _, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "hello"}); err != nil {
 		t.Fatal(err)
@@ -251,7 +251,7 @@ func runIDOf(t *testing.T, runner *host.Runner, sessionID string) models.RunID {
 func TestAbortSessionNamesARun(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := testkit.NewFakeModel(testkit.Text("first"), testkit.Text("second"))
 	a := instanceRunner(t, store, "instance-a", model, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -306,7 +306,7 @@ func TestAbortSessionNamesARun(t *testing.T) {
 func TestRequestIDIsRecordedAndEchoed(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	a := instanceRunner(t, memStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
+	a := instanceRunner(t, testkit.MemStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	response, err := a.Run(ctx, host.RunRequest{Prompt: "hi", RequestID: "req-1"})
 	if err != nil {
 		t.Fatal(err)

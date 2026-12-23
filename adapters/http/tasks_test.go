@@ -20,7 +20,7 @@ import (
 func taskServer(t *testing.T) (*httptest.Server, *testkit.FakeModel) {
 	t.Helper()
 	model := testkit.NewFakeModel(testkit.Text("done"))
-	cfg := workload.WithAgents(host.Config{Store: memStore()},
+	cfg := workload.WithAgents(host.Config{Store: testkit.MemStore()},
 		profile.AgentProfile{Name: "writer", Model: model, ModelName: "m", Instruction: "You write."},
 		profile.AgentProfile{Name: "reader", Model: testkit.EchoModel{}, ModelName: "echo"},
 	)

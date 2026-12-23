@@ -39,7 +39,7 @@ func (m gatedModel) Config() models.ModelConfig { return models.ModelConfig{} }
 // A Run on a Session that runs on another instance waits, then answers 409
 // with Retry-After.
 func TestBusyOnAnotherInstanceAnswers409WithRetryAfter(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	held := gatedModel{gate: make(chan struct{}), started: make(chan struct{})}
 	holder, err := host.New(workload.WithAgents(host.Config{Store: store, Instance: "instance-a"}, []profile.AgentProfile{{Name: "slow", Model: held}}...))
 	if err != nil {
@@ -90,7 +90,7 @@ func TestStreamingRoutesAnswerCapacityBeforeTheStream(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	model.Block = gate
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 
 		Admitter: host.Limits{MaxActiveRuns: 1},
 	}, []profile.AgentProfile{{Name: "gated", Model: model}}...))
@@ -129,7 +129,7 @@ func fullServer(t *testing.T) (*httptest.Server, *host.Runner) {
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	model.Block = gate
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 
 		Bounds: host.Bounds{MaxActiveSessions: 1},
 	}, []profile.AgentProfile{{Name: "gated", Model: model}}...))

@@ -155,7 +155,7 @@ func TestSameRecordSameRequest(t *testing.T) {
 	for _, task := range reftasks.ReferenceTasks() {
 		t.Run(task.Name, func(t *testing.T) {
 			t.Parallel()
-			st := memStore()
+			st := testkit.MemStore()
 			id, sent := playAcross(t, st, task, playOptions{})
 			final, err := store.Open(ctx, st.Records, id)
 			if err != nil {
@@ -240,7 +240,7 @@ func TestRequestOnlyGrowsAtItsEnd(t *testing.T) {
 		for _, task := range reftasks.ReferenceTasks() {
 			t.Run(name+"/"+task.Name, func(t *testing.T) {
 				t.Parallel()
-				st := memStore()
+				st := testkit.MemStore()
 				id, sent := playAcross(t, st, task, playOptions{reasoning: withReasoning})
 				final, err := store.Open(ctx, st.Records, id)
 				if err != nil {
@@ -377,7 +377,7 @@ func TestWireRequestOnlyGrowsAtItsEnd(t *testing.T) {
 	for _, task := range reftasks.ReferenceTasks() {
 		t.Run(task.Name, func(t *testing.T) {
 			t.Parallel()
-			_, sent := playAcross(t, memStore(), task, playOptions{})
+			_, sent := playAcross(t, testkit.MemStore(), task, playOptions{})
 			requests := decodeRequests(t, sent)
 			for _, fields := range wires {
 				t.Run(string(fields.api), func(t *testing.T) {
@@ -424,7 +424,7 @@ func checkBodiesGrow(t *testing.T, fields wireFields, bodies []map[string]json.R
 func TestSameRecordSameRequestAcrossACompaction(t *testing.T) {
 	ctx := context.Background()
 	task := reftasks.ToolSearchTask()
-	st := memStore()
+	st := testkit.MemStore()
 	compared := 0
 	stages := []string{"a", "a", "b", "a"}
 	runner := taskRunner(t, st, task, "a")

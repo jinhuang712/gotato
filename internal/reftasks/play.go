@@ -3,8 +3,10 @@ package reftasks
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -65,4 +67,21 @@ func decoded[T any](text string) T {
 
 func containsWord(text, word string) bool {
 	return regexp.MustCompile(`\b` + regexp.QuoteMeta(word) + `\b`).MatchString(text)
+}
+
+// Shape is Messages without what differs between two plays of one task: their
+// IDs, their usage and their model.
+func Shape(messages []models.Message) string {
+	var b strings.Builder
+	for _, m := range messages {
+		fmt.Fprintf(&b, "%s|%s|%s|%s", m.Role, m.StopReason, models.TextOf(m), models.ReasoningOf(m))
+		for _, call := range m.ToolCalls {
+			fmt.Fprintf(&b, "|call %s %s %s", call.ID, call.ToolID, call.Arguments)
+		}
+		if r := m.ToolResult; r != nil {
+			fmt.Fprintf(&b, "|result %s %s %t %s", r.CallID, r.Status, r.Executed, r.SafeError)
+		}
+		b.WriteString("\n")
+	}
+	return b.String()
 }

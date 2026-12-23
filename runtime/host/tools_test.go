@@ -34,7 +34,7 @@ func slowRunner(t *testing.T) (*host.Runner, string) {
 		Tools:    []models.Tool{testkit.NewFakeTool("own", "x")},
 		ToolSets: []profile.ToolSet{{Set: hangingToolSet{}}},
 	}
-	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name, ToolSetTimeout: 100 * time.Millisecond})
+	runner, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name, ToolSetTimeout: 100 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestAToolSwitchedOffForASessionIsNeitherPickedNorCalled(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := testkit.NewFakeModel(pickOf("files.read"), callOf("files.read"), testkit.Text("done"))
-	runner := toolSetRunner(t, memStore(), model)
+	runner := toolSetRunner(t, testkit.MemStore(), model)
 	created, err := runner.CreateSession(ctx, host.CreateSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -267,7 +267,7 @@ func TestATwiceNamedToolFailsTheAgentsTools(t *testing.T) {
 func TestSetToolActiveOnAnUnknownToolWritesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	runner := recreatedRunner(t, "a", store, -1)
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {

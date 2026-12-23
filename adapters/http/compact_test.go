@@ -18,7 +18,7 @@ import (
 // "keep_messages" the latest Run's Turns stay.
 func TestCompactTakesMinTokensAndKeepsTheLatestRun(t *testing.T) {
 	ctx := context.Background()
-	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestCompactTakesMinTokensAndKeepsTheLatestRun(t *testing.T) {
 // The compact route says when it merged the oldest Segments.
 func TestCompactAnswersWithTheMergeOfTheOldestSegments(t *testing.T) {
 	ctx := context.Background()
-	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{
+	runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{
 		Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo", Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{SegmentBudgetTokens: 1}},
 	}}...))
 	if err != nil {

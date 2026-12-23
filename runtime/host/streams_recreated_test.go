@@ -23,7 +23,7 @@ func TestOpenStreamEndsWhenItsSessionIsCreatedAgain(t *testing.T) {
 	t.Parallel()
 	for _, where := range []string{"on the same instance", "on another instance"} {
 		t.Run(where, func(t *testing.T) {
-			store := memStore()
+			store := testkit.MemStore()
 			build := func(name string) *host.Runner {
 				runner, err := host.New(host.Config{
 					Store: store, Instance: name, StreamPoll: 10 * time.Millisecond,
@@ -80,7 +80,7 @@ func TestOpenStreamEndsWhenItsSessionIsCreatedAgain(t *testing.T) {
 // gatedLog holds the next Log call, once armed, until it is released, and says
 // when the call has started.
 type gatedLog struct {
-	parts
+	testkit.StoreParts
 
 	armed   atomic.Bool
 	entered chan struct{}
@@ -88,7 +88,7 @@ type gatedLog struct {
 }
 
 func newGatedLog(st store.Store) *gatedLog {
-	return &gatedLog{parts: partsOf(st), entered: make(chan struct{}, 4), release: make(chan struct{})}
+	return &gatedLog{StoreParts: testkit.PartsOf(st), entered: make(chan struct{}, 4), release: make(chan struct{})}
 }
 
 func (g *gatedLog) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
@@ -100,7 +100,7 @@ func (g *gatedLog) Log(ctx context.Context, id string, after uint64, limit int) 
 			return nil, ctx.Err()
 		}
 	}
-	return g.parts.Log(ctx, id, after, limit)
+	return g.StoreParts.Log(ctx, id, after, limit)
 }
 
 // createAgain deletes a Session on runner and creates one under its ID.
@@ -133,7 +133,7 @@ func recreate(t *testing.T, runner *host.Runner, id string) {
 // store: opening the new Record ends the stream.
 func TestStreamEndsWhenThisInstanceOpensARecordCreatedAgainElsewhere(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	a, b := recreatedRunner(t, "a", store, -1), recreatedRunner(t, "b", store, -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
@@ -164,9 +164,9 @@ func TestStreamEndsWhenThisInstanceOpensARecordCreatedAgainElsewhere(t *testing.
 // the look read is checked after the read, so none of it is delivered.
 func TestStreamChecksTheEpochAfterTheReadNotBefore(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	gate := newGatedLog(store)
-	a, b := recreatedRunner(t, "a", asStore(gate), 10*time.Millisecond), recreatedRunner(t, "b", store, -1)
+	a, b := recreatedRunner(t, "a", testkit.AsStore(gate), 10*time.Millisecond), recreatedRunner(t, "b", store, -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
@@ -195,9 +195,9 @@ func TestStreamChecksTheEpochAfterTheReadNotBefore(t *testing.T) {
 // instance is TestACutStreamEndsAtOnce.)
 func TestFirstCatchUpChecksTheEpochAfterItsRead(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	gate := newGatedLog(store)
-	a, b := recreatedRunner(t, "a", asStore(gate), -1), recreatedRunner(t, "b", store, -1)
+	a, b := recreatedRunner(t, "a", testkit.AsStore(gate), -1), recreatedRunner(t, "b", store, -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
@@ -227,7 +227,7 @@ func TestFirstCatchUpChecksTheEpochAfterItsRead(t *testing.T) {
 // (d) The Go API's StreamSession ends the same way.
 func TestStreamSessionEndsWhenTheSessionIsCreatedAgain(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	a := recreatedRunner(t, "a", store, -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})

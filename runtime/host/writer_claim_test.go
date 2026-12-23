@@ -21,7 +21,7 @@ import (
 func TestRunOfADeletedSessionNeverWritesToTheSessionCreatedAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
 	a := instanceRunner(t, st, "instance-a", held, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -95,7 +95,7 @@ func commit(t *testing.T, w *store.Writer, message models.Message) {
 // and the end of that Run writes session_released.
 func TestRunWritesClaimAndRelease(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "hi"})
@@ -161,7 +161,7 @@ func TestRunWritesClaimAndRelease(t *testing.T) {
 // the next Epoch and names the Instance it took the Session from.
 func TestTakeoverWritesClaimWithNextEpochAndFrom(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
 	b := instanceRunner(t, store, "instance-b", testkit.EchoModel{}, steadyLiveness)
 	ctx := context.Background()
@@ -187,7 +187,7 @@ func TestTakeoverWritesClaimWithNextEpochAndFrom(t *testing.T) {
 // deadHolders makes an Instance see every other Instance as not alive, as if
 // their Liveness rows had expired, so it takes over a Session that is busy.
 type deadHolders struct {
-	parts
+	testkit.StoreParts
 
 	self string
 }
@@ -196,7 +196,7 @@ func (s deadHolders) Instance(ctx context.Context, id string) (store.InstanceSta
 	if !isInstance(id, s.self) {
 		return store.InstanceState{ID: id}, nil
 	}
-	return s.parts.Instance(ctx, id)
+	return s.StoreParts.Instance(ctx, id)
 }
 
 // A write the store refuses because another Instance took the Claim is
@@ -205,10 +205,10 @@ func (s deadHolders) Instance(ctx context.Context, id string) (store.InstanceSta
 func TestFencedWritePublishesSessionFenced(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	backing := memStore()
+	backing := testkit.MemStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
 	a := instanceRunner(t, backing, "instance-a", held, steadyLiveness)
-	b := instanceRunner(t, asStore(deadHolders{parts: partsOf(backing), self: "instance-b"}), "instance-b", testkit.EchoModel{}, steadyLiveness)
+	b := instanceRunner(t, testkit.AsStore(deadHolders{StoreParts: testkit.PartsOf(backing), self: "instance-b"}), "instance-b", testkit.EchoModel{}, steadyLiveness)
 	fenced := instanceRecorder(t, a, core.SubscribeFilter(func(event core.Event) bool {
 		return event.Kind() == host.EventKindSessionFenced
 	}))
@@ -254,9 +254,9 @@ func TestFencedWritePublishesSessionFenced(t *testing.T) {
 func TestLapsedLivenessPublishesOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	backing := memStore()
-	paused := &pausableStore{parts: partsOf(backing)}
-	a := instanceRunner(t, asStore(paused), "instance-a", testkit.EchoModel{}, fastLiveness)
+	backing := testkit.MemStore()
+	paused := &pausableStore{StoreParts: testkit.PartsOf(backing)}
+	a := instanceRunner(t, testkit.AsStore(paused), "instance-a", testkit.EchoModel{}, fastLiveness)
 	lapsed := instanceRecorder(t, a, core.SubscribeFilter(func(event core.Event) bool {
 		return event.Kind() == host.EventKindLivenessLapsed
 	}))

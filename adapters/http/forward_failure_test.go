@@ -18,7 +18,7 @@ func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
 
 // a forward that fails answers 502 with the message "Bad Gateway".
 func TestForwardFailureSays502BadGateway(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	b := newAdvertisedInstance(t, store, "instance-b", testkit.EchoModel{}, httpapi.WithForwarding(&http.Client{Transport: failingTransport{}}, anyAddress))

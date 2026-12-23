@@ -112,7 +112,7 @@ func blockedRunner(t *testing.T, admitter host.Admitter, bounds host.Bounds) (*h
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
-	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow", Admitter: admitter, Bounds: bounds})
+	runner, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow", Admitter: admitter, Bounds: bounds})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -47,7 +47,7 @@ func noWarm(cfg *host.Config) { cfg.Warm = host.WarmPolicy{TTL: -1} }
 // newRunnerWith is newRunner with a hook that sets the Config.
 func newRunnerWith(t *testing.T, mutate func(*host.Config), specs ...profile.AgentProfile) (*host.Runner, store.Store) {
 	t.Helper()
-	st := memStore()
+	st := testkit.MemStore()
 	if len(specs) == 0 {
 		specs = []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}}
 	}

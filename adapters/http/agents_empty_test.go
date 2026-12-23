@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 )
 
 // with no AgentProfiles, GET /v1/agents answers [] as GET /v1/sessions does.
 func TestEmptyAgentsIsAnEmptyList(t *testing.T) {
-	runner, err := host.New(host.Config{Store: memStore(), Profiles: profile.NewRegistry(nil)})
+	runner, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: profile.NewRegistry(nil)})
 	if err != nil {
 		t.Fatal(err)
 	}

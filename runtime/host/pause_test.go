@@ -96,7 +96,7 @@ func (p *pausable) pauseBeforeTool(t *testing.T) (chan host.RunResponse, core.Pa
 func TestAPausedRunKeepsItsSession(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	p := newPausable(t, st)
 	done, state := p.pauseBeforeTool(t)
 
@@ -140,7 +140,7 @@ func TestAPausedRunKeepsItsSession(t *testing.T) {
 func TestAPauseIsForTheRunGoing(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	p := newPausable(t, memStore())
+	p := newPausable(t, testkit.MemStore())
 	noRun := func(when string, runID models.RunID) {
 		t.Helper()
 		_, pauseErr := p.PauseSession(ctx, p.id, runID, "user")
@@ -179,7 +179,7 @@ func TestAPauseIsForTheRunGoing(t *testing.T) {
 // how it stands.
 func TestARefusedCallerCannotPause(t *testing.T) {
 	t.Parallel()
-	p := newPausable(t, asStore(guarded{partsOf(memStore())}))
+	p := newPausable(t, testkit.AsStore(guarded{testkit.PartsOf(testkit.MemStore())}))
 	done, state := p.pauseBeforeTool(t)
 	stranger := context.WithValue(context.Background(), stranger{}, true)
 	_, pauseErr := p.PauseSession(stranger, p.id, "", "stranger")
@@ -202,9 +202,9 @@ func TestARefusedCallerCannotPause(t *testing.T) {
 func TestPauseCallsDoNotWaitBehindAStalledMessage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := newKindGate(memStore(), core.EventKindMessageQueued)
+	st := newKindGate(testkit.MemStore(), core.EventKindMessageQueued)
 	queued := st.holds[core.EventKindMessageQueued]
-	p := newPausable(t, asStore(st))
+	p := newPausable(t, testkit.AsStore(st))
 	done, state := p.pauseBeforeTool(t)
 	sent := make(chan struct{})
 	go func() {
@@ -240,12 +240,12 @@ func TestPauseCallsDoNotWaitBehindAStalledMessage(t *testing.T) {
 }
 
 // onRead calls what a caller put in its ctx as the store answers its read.
-type onRead struct{ parts }
+type onRead struct{ testkit.StoreParts }
 
 type onReadKey struct{}
 
 func (s onRead) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
-	entries, err := s.parts.Log(ctx, id, after, limit)
+	entries, err := s.StoreParts.Log(ctx, id, after, limit)
 	if call, ok := ctx.Value(onReadKey{}).(func()); ok {
 		call()
 	}
@@ -256,7 +256,7 @@ func (s onRead) Log(ctx context.Context, id string, after uint64, limit int) ([]
 func TestACallThatEndedChangesNoPause(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	p := newPausable(t, asStore(onRead{partsOf(memStore())}))
+	p := newPausable(t, testkit.AsStore(onRead{testkit.PartsOf(testkit.MemStore())}))
 	done, state := p.pauseBeforeTool(t)
 	ending := func() context.Context {
 		ended, cancel := context.WithCancel(ctx)

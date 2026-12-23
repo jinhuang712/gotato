@@ -42,7 +42,7 @@ func TestAPausedRunIsStopped(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			p := newPausable(t, memStore(), func(cfg *host.Config) { cfg.DrainTimeout = 30 * time.Millisecond })
+			p := newPausable(t, testkit.MemStore(), func(cfg *host.Config) { cfg.DrainTimeout = 30 * time.Millisecond })
 			done, _ := p.pauseBeforeTool(t)
 			tc.stop(t, p)
 			response := settled(t, done)
@@ -67,7 +67,7 @@ func TestNoPauseOutlivesTheRunner(t *testing.T) {
 	ctx := context.Background()
 	t.Run("after", func(t *testing.T) {
 		t.Parallel()
-		p := newPausable(t, memStore())
+		p := newPausable(t, testkit.MemStore())
 		done := p.runUnsaved(t)
 		if err := p.Close(ctx); err != nil {
 			t.Fatal(err)
@@ -83,7 +83,7 @@ func TestNoPauseOutlivesTheRunner(t *testing.T) {
 	t.Run("during", func(t *testing.T) {
 		t.Parallel()
 		for range 50 {
-			p := newPausable(t, memStore())
+			p := newPausable(t, testkit.MemStore())
 			done := p.runUnsaved(t)
 			var both sync.WaitGroup
 			both.Go(func() { _, _ = p.PauseSession(ctx, p.id, "", "user") })
@@ -99,9 +99,9 @@ func TestNoPauseOutlivesTheRunner(t *testing.T) {
 func TestCloseDoesNotWaitBehindAStalledMessage(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := newKindGate(memStore(), core.EventKindMessageQueued)
+	st := newKindGate(testkit.MemStore(), core.EventKindMessageQueued)
 	queued := st.holds[core.EventKindMessageQueued]
-	p := newPausable(t, asStore(st))
+	p := newPausable(t, testkit.AsStore(st))
 	done, _ := p.pauseBeforeTool(t)
 	sent := make(chan struct{})
 	go func() {
@@ -142,7 +142,7 @@ func TestNoCallChangesAPauseOnceTheRunnerCloses(t *testing.T) {
 		for _, seenOpen := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, seen open=%t", name, seenOpen), func(t *testing.T) {
 				t.Parallel()
-				p := newPausable(t, memStore())
+				p := newPausable(t, testkit.MemStore())
 				// A Tool that is let go by mistake ends only with its Run.
 				p.tool.Handler = func(ctx context.Context, _ models.ToolUse) (models.ToolResult, error) {
 					<-ctx.Done()
@@ -199,7 +199,7 @@ func TestNoCallChangesAPauseOnceTheRunnerCloses(t *testing.T) {
 	}
 	t.Run("duplicate resume on unpaused run", func(t *testing.T) {
 		t.Parallel()
-		p := newPausable(t, memStore())
+		p := newPausable(t, testkit.MemStore())
 		done := p.runUnsaved(t)
 		state, err := p.PauseState(ctx, p.id)
 		if err != nil {

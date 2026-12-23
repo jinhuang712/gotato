@@ -44,7 +44,7 @@ func (hangingStream) Close() error { return nil }
 
 // A client that disconnects mid-stream still gets its Run settled and saved.
 func TestStreamDisconnectSettlesAndSavesTheRun(t *testing.T) {
-	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "slow", Model: hangingModel{}}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{Name: "slow", Model: hangingModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func bulkRunSession(t *testing.T, calls int) (*host.Runner, record.Info) {
 		uses[i] = models.ToolCall{ID: models.ToolCallID(fmt.Sprintf("call-%d", i)), ToolID: "lookup", Arguments: []byte(`{}`)}
 	}
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 	}, []profile.AgentProfile{{
 		Name:  "bulk",
 		Model: testkit.NewFakeModel(testkit.ToolCalls(uses...), testkit.Text("done")),

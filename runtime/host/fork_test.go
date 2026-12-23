@@ -206,7 +206,7 @@ func TestACloneTakesTheMetadataAndTheNoticesGiven(t *testing.T) {
 // stands. A Message that started no Run is refused.
 func TestACloneWhileARunGoes(t *testing.T) {
 	t.Parallel()
-	st := memStore()
+	st := testkit.MemStore()
 	model := newStagedModel(false, "first reply", "second reply")
 	runner := messageRunner(t, st, "a", "", model)
 	ctx := context.Background()
@@ -260,10 +260,10 @@ func TestACloneWhileARunGoes(t *testing.T) {
 }
 
 // prunedStore is a Store whose team removed the log entries of its Records.
-type prunedStore struct{ parts }
+type prunedStore struct{ testkit.StoreParts }
 
 func (s prunedStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
-	entries, err := s.parts.Log(ctx, id, after, limit)
+	entries, err := s.StoreParts.Log(ctx, id, after, limit)
 	return slices.DeleteFunc(entries, func(e record.Entry) bool { return e.Layer == record.LayerLog }), err
 }
 
@@ -271,7 +271,7 @@ func (s prunedStore) Log(ctx context.Context, id string, after uint64, limit int
 // the copy would pass for the whole history.
 func TestASessionWithAPrunedLogIsNotCloned(t *testing.T) {
 	t.Parallel()
-	rig := newRewindRig(t, func(cfg *host.Config) { cfg.Store = asStore(prunedStore{partsOf(cfg.Store)}) })
+	rig := newRewindRig(t, func(cfg *host.Config) { cfg.Store = testkit.AsStore(prunedStore{testkit.PartsOf(cfg.Store)}) })
 	rig.say("one", "two")
 	if _, err := rig.runner.Fork(context.Background(), host.ForkRequest{SessionID: rig.id}); err != nil {
 		t.Errorf("a fork of a pruned Session = %v", err)

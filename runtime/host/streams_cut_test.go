@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -17,8 +18,8 @@ import (
 // client has not read, are not delivered after the cut.
 func TestACutStreamEndsAtOnce(t *testing.T) {
 	t.Parallel()
-	store := &watchedStore{parts: partsOf(memStore())}
-	a := recreatedRunner(t, "a", asStore(store), -1)
+	store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	a := recreatedRunner(t, "a", testkit.AsStore(store), -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
@@ -49,7 +50,7 @@ func TestACutStreamEndsAtOnce(t *testing.T) {
 // that a call is let go by the test that means it, whichever of the two reaches
 // its wait first: a goroutine that has said it is held may be slow to wait.
 type holdStore struct {
-	parts
+	testkit.StoreParts
 
 	armAppend, armLoad         atomic.Bool
 	held                       chan struct{}
@@ -57,7 +58,7 @@ type holdStore struct {
 }
 
 func newHoldStore(st store.Store) *holdStore {
-	return &holdStore{parts: partsOf(st), held: make(chan struct{}, 4), releaseAppend: make(chan struct{}), releaseLoad: make(chan struct{})}
+	return &holdStore{StoreParts: testkit.PartsOf(st), held: make(chan struct{}, 4), releaseAppend: make(chan struct{}), releaseLoad: make(chan struct{})}
 }
 
 func (h *holdStore) hold(release <-chan struct{}) {
@@ -66,7 +67,7 @@ func (h *holdStore) hold(release <-chan struct{}) {
 }
 
 func (h *holdStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
-	err := h.parts.Append(ctx, id, after, entries, summary)
+	err := h.StoreParts.Append(ctx, id, after, entries, summary)
 	if err == nil && h.armAppend.CompareAndSwap(true, false) {
 		h.hold(h.releaseAppend)
 	}
@@ -74,7 +75,7 @@ func (h *holdStore) Append(ctx context.Context, id string, after uint64, entries
 }
 
 func (h *holdStore) Load(ctx context.Context, id string) (record.Loaded, error) {
-	loaded, err := h.parts.Load(ctx, id)
+	loaded, err := h.StoreParts.Load(ctx, id)
 	if err == nil && h.armLoad.CompareAndSwap(true, false) {
 		h.hold(h.releaseLoad)
 	}
@@ -92,9 +93,9 @@ type cutRace struct {
 // and the instance "b" on the same store, and runs a Session once on a.
 func cutRaceRunners(t *testing.T) cutRace {
 	t.Helper()
-	held := newHoldStore(memStore())
-	a := recreatedRunner(t, "a", asStore(held), 10*time.Millisecond)
-	b := recreatedRunner(t, "b", asStore(held), 10*time.Millisecond)
+	held := newHoldStore(testkit.MemStore())
+	a := recreatedRunner(t, "a", testkit.AsStore(held), 10*time.Millisecond)
+	b := recreatedRunner(t, "b", testkit.AsStore(held), 10*time.Millisecond)
 	first, err := a.Run(context.Background(), host.RunRequest{Prompt: "one"})
 	if err != nil {
 		t.Fatal(err)

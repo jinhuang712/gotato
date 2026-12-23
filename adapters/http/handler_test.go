@@ -220,7 +220,7 @@ func TestHealthAndAgents(t *testing.T) {
 
 func TestAgentsReportMaxEffect(t *testing.T) {
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 	}, []profile.AgentProfile{
 		{Name: "open", Model: testkit.EchoModel{}},
 		{Name: "reader", Model: testkit.EchoModel{}, MaxEffect: models.ToolEffectRead},
@@ -257,7 +257,7 @@ func TestRunTimeoutOutOfRangeIsRejected(t *testing.T) {
 // A JSON body is one value: data after it is refused, and the request does not
 // run. A chunked body, which has no length to check first, is bound the same.
 func TestABodyWithTrailingDataIsRefused(t *testing.T) {
-	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}

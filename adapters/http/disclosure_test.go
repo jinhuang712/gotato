@@ -23,7 +23,7 @@ import (
 // failingSaveStore fails the write that ends a Run, with a store-internal
 // message.
 type failingSaveStore struct {
-	parts
+	testkit.StoreParts
 
 	mu    sync.Mutex
 	saves int
@@ -47,19 +47,19 @@ func (s *failingSaveStore) Create(ctx context.Context, id string, entries []reco
 	if s.fail(entries) {
 		return errors.New("store: disk full at /var/secret/path")
 	}
-	return s.parts.Create(ctx, id, entries, summary)
+	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 func (s *failingSaveStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
 	if s.fail(entries) {
 		return errors.New("store: disk full at /var/secret/path")
 	}
-	return s.parts.Append(ctx, id, after, entries, summary)
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 func TestInternalErrorsDoNotLeakStoreDetails(t *testing.T) {
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: asStore(&failingSaveStore{parts: partsOf(memStore()), failFinal: true}),
+		Store: testkit.AsStore(&failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}),
 	}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func (overflowError) ContextOverflow() bool { return true }
 
 func TestContextOverflowRunReportsItsCodeAndMapsTo422(t *testing.T) {
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 	}, []profile.AgentProfile{{Name: "big", Model: overflowingModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
@@ -141,7 +141,7 @@ func (panickingStopper) Stop(context.Context, core.TurnSnapshot) (core.StopDecis
 
 // What an Extension panicked with does not reach the client of a Run.
 func TestExtensionPanicTextDoesNotReachTheClient(t *testing.T) {
-	r, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, Extensions: []any{panickingStopper{}}}}...))
+	r, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, Extensions: []any{panickingStopper{}}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}

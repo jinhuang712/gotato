@@ -24,6 +24,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -128,7 +129,7 @@ func lastIsVictim(n int) func(i int, cfg *host.Config) {
 // an Agent, and the hashing proxy in front of them.
 func newCluster(t *testing.T, n int, tasks []reftasks.Task, seed uint64, adjust ...func(i int, cfg *host.Config)) *cluster {
 	t.Helper()
-	c := &cluster{t: t, backing: memStore(), random: rand.New(rand.NewPCG(seed, 99))}
+	c := &cluster{t: t, backing: testkit.MemStore(), random: rand.New(rand.NewPCG(seed, 99))}
 	var agents []profile.AgentProfile
 	for _, task := range tasks {
 		agents = append(agents, profile.AgentProfile{Name: task.Name, Model: task.Model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits})

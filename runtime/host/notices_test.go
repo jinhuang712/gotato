@@ -46,7 +46,7 @@ func TestANoticeReachesARunAtItsNextModelCall(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 
 	done := startRun(t, runner, s.ID, "hello")
@@ -85,7 +85,7 @@ func TestANoticeBetweenRunsWaitsForTheNextRun(t *testing.T) {
 	model := newStagedModel(false, "first", "second", "third")
 	close(model.release[1])
 	close(model.release[2])
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 
 	// No Run going: the notice is stored and starts nothing.
@@ -133,7 +133,7 @@ func TestANoticeBetweenRunsWaitsForTheNextRun(t *testing.T) {
 func TestNoticeRefusals(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	runner := messageRunner(t, memStore(), "instance-a", "", testkit.EchoModel{})
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", testkit.EchoModel{})
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	for name, request := range map[string]host.NoticeRequest{
 		"no session": {Kind: "k", Text: "t"},
@@ -156,7 +156,7 @@ func TestNoticeRefusals(t *testing.T) {
 func TestANoticeForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := newStagedModel(false, "first")
 	a := messageRunner(t, store, "instance-a", "http://instance-a.example:8080", model)
 	b := messageRunner(t, store, "instance-b", "http://instance-b.example:8080", testkit.EchoModel{})
@@ -185,14 +185,14 @@ func TestANoticeBetweenRunsOutlivesItsInstance(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	stores := map[string]func(t *testing.T) store.Store{
-		"memory": func(*testing.T) store.Store { return memStore() },
+		"memory": func(*testing.T) store.Store { return testkit.MemStore() },
 		"file": func(t *testing.T) store.Store {
 			t.Helper()
 			st, err := store.NewFileStore(t.TempDir())
 			if err != nil {
 				t.Fatal(err)
 			}
-			return asStore(st)
+			return testkit.AsStore(st)
 		},
 	}
 	for name, newStore := range stores {
@@ -245,7 +245,7 @@ func TestANoticeLeftByAStoppedRunWaitsForTheNextRun(t *testing.T) {
 	ctx := context.Background()
 	model := newStagedModel(true, "", "after the stop")
 	close(model.release[1])
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 
 	done := make(chan host.RunResponse, 1)
@@ -274,7 +274,7 @@ func TestANoticeLeftByAStoppedRunWaitsForTheNextRun(t *testing.T) {
 // of Liveness rows after arming, so that a test can wait for repair passes
 // without sleeping.
 type failOnceStore struct {
-	parts
+	testkit.StoreParts
 
 	failKind core.EventKind
 	armed    atomic.Bool
@@ -284,7 +284,7 @@ type failOnceStore struct {
 }
 
 func (s *failOnceStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
-	err := s.parts.Beat(ctx, row, ttl)
+	err := s.StoreParts.Beat(ctx, row, ttl)
 	if err == nil && ttl > 0 && s.armed.Load() && s.beats.Add(1) == 3 {
 		close(s.ticks)
 	}
@@ -299,7 +299,7 @@ func (s *failOnceStore) Append(ctx context.Context, id string, after uint64, ent
 			}
 		}
 	}
-	return s.parts.Append(ctx, id, after, entries, info)
+	return s.StoreParts.Append(ctx, id, after, entries, info)
 }
 
 // Every exit that holds a Claim must have the heartbeat give it back when a
@@ -351,11 +351,11 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 			t.Parallel()
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
-			base := memStore()
-			faulty := &failOnceStore{parts: partsOf(base), failKind: tc.kind, ticks: make(chan struct{})}
+			base := testkit.MemStore()
+			faulty := &failOnceStore{StoreParts: testkit.PartsOf(base), failKind: tc.kind, ticks: make(chan struct{})}
 			profiles := registry(t, profile.AgentProfile{Name: "echo", Model: testkit.DemoModel{}, Tools: []models.Tool{testkit.DemoEchoTool()}})
 			liveness := host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}
-			a, err := host.New(host.Config{Store: asStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
+			a, err := host.New(host.Config{Store: testkit.AsStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -392,7 +392,7 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if heldOf(loaded) {
+			if testkit.Held(loaded) {
 				t.Fatal("the Session is still held after the store recovered")
 			}
 			if _, err := b.Run(ctx, host.RunRequest{SessionID: rec.ID, Prompt: "on the other instance"}); err != nil {

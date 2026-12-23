@@ -55,10 +55,10 @@ type recapUnderWay struct {
 // way. That compaction brings it under the ceiling.
 func slowRecapRunner(t *testing.T) recapUnderWay {
 	t.Helper()
-	st := &tallyStore{parts: partsOf(memStore())}
+	st := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	model := &slowRecap{window: 200_000, tier: 6000, started: make(chan struct{}), gate: make(chan struct{}), reply: recapModel()}
 	runner, err := host.New(host.Config{
-		Store: asStore(st), Instance: "a", DefaultAgent: "echo",
+		Store: testkit.AsStore(st), Instance: "a", DefaultAgent: "echo",
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Compact: compaction.Compactor{Recap: compaction.ModelRecap{}}}),
 	})
 	if err != nil {
@@ -83,17 +83,17 @@ func TestARunGoesOnWithTheRecapItsMessageCut(t *testing.T) {
 	}
 	done := startRun(t, runner, id, "three")
 	// The third Run has started while the Recap is still being written.
-	testkit.Eventually(t, "the third Run to start", func() bool { return count(storedKinds(t, asStore(st), id), core.EventKindRunStarted) == 3 })
+	testkit.Eventually(t, "the third Run to start", func() bool { return count(storedKinds(t, testkit.AsStore(st), id), core.EventKindRunStarted) == 3 })
 	close(model.gate)
 	settled(t, done)
 	if n := model.asks.Load(); n != 1 {
 		t.Errorf("the model was asked for %d Recaps, want 1", n)
 	}
-	rec := viewOf(t, asStore(st), id)
+	rec := viewOf(t, testkit.AsStore(st), id)
 	if segments := rec.Segments(); len(segments) != 1 || segments[0].Recap == "" {
 		t.Fatalf("Segments = %+v, want one with its Recap", segments)
 	}
-	if got := whysOf(t, asStore(st), id); !slices.Equal(got, []core.CompactionWhy{core.CompactionWhyPastSoftCeiling}) {
+	if got := whysOf(t, testkit.AsStore(st), id); !slices.Equal(got, []core.CompactionWhy{core.CompactionWhyPastSoftCeiling}) {
 		t.Errorf("compactions = %v", got)
 	}
 }
@@ -110,7 +110,7 @@ func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
 		result, _ := runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: "three"})
 		done <- result
 	}()
-	testkit.Eventually(t, "the third Run to start", func() bool { return count(storedKinds(t, asStore(st), id), core.EventKindRunStarted) == 3 })
+	testkit.Eventually(t, "the third Run to start", func() bool { return count(storedKinds(t, testkit.AsStore(st), id), core.EventKindRunStarted) == 3 })
 	if err := runner.AbortSession(context.Background(), id); err != nil {
 		t.Fatal(err)
 	}
@@ -118,7 +118,7 @@ func TestAStopDuringTheRecapLeavesItToTheNextCompaction(t *testing.T) {
 		t.Fatalf("the Run = %+v, want canceled", result.Result)
 	}
 	close(model.gate)
-	testkit.Eventually(t, "a compaction", func() bool { return len(whysOf(t, asStore(st), id)) == 1 })
+	testkit.Eventually(t, "a compaction", func() bool { return len(whysOf(t, testkit.AsStore(st), id)) == 1 })
 	if n := model.asks.Load(); n != 1 {
 		t.Errorf("the model was asked for %d Recaps, want 1", n)
 	}
@@ -131,7 +131,7 @@ func TestARecapUnderWayEndsWithItsSession(t *testing.T) {
 	under := slowRecapRunner(t)
 	runner, model, st, id := under.runner, under.model, under.st, under.id
 	var second models.MessageID
-	for _, message := range viewOf(t, asStore(st), id).Messages() {
+	for _, message := range viewOf(t, testkit.AsStore(st), id).Messages() {
 		if message.Role == models.RoleUser {
 			second = message.ID
 		}
@@ -141,7 +141,7 @@ func TestARecapUnderWayEndsWithItsSession(t *testing.T) {
 	}
 	close(model.gate)
 	runOn(t, runner, id, strings.Repeat("other ", 2000))
-	testkit.Eventually(t, "a compaction", func() bool { return len(whysOf(t, asStore(st), id)) == 1 })
+	testkit.Eventually(t, "a compaction", func() bool { return len(whysOf(t, testkit.AsStore(st), id)) == 1 })
 	if n := model.asks.Load(); n != 2 {
 		t.Errorf("the model was asked for %d Recaps, want a second one after the Session went back", n)
 	}

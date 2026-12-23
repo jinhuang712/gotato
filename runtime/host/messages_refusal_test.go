@@ -15,7 +15,7 @@ import (
 func TestSendRefusesWhatItCannotUse(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	runner := messageRunner(t, memStore(), "instance-a", "", testkit.EchoModel{})
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", testkit.EchoModel{})
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	for name, request := range map[string]host.MessageRequest{
 		"no session": {Text: "hi"},
@@ -35,7 +35,7 @@ func TestSendRefusesWhatItCannotUse(t *testing.T) {
 func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := newStagedModel(false, "first", "taken over")
 	a := messageRunner(t, store, "instance-a", "http://instance-a.example:8080", model)
 	b := messageRunner(t, store, "instance-b", "http://instance-b.example:8080", testkit.EchoModel{})
@@ -87,7 +87,7 @@ func TestAMessageForARunOnAnotherInstanceIsNotWriter(t *testing.T) {
 func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := newStagedModel(false, "first")
 	a := messageRunner(t, store, "instance-a", "", model)
 	b := messageRunner(t, store, "instance-b", "", testkit.EchoModel{})
@@ -121,7 +121,7 @@ func TestNotWriterWithoutAnAdvertisedAddress(t *testing.T) {
 func TestSendRefusedBeforeItRanHasNoRun(t *testing.T) {
 	t.Parallel()
 	runner, err := host.New(host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -148,7 +148,7 @@ func TestSendRefusedBeforeItRanHasNoRun(t *testing.T) {
 func TestSessionExistsHasItsOwnCode(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	a := instanceRunner(t, memStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
+	a := instanceRunner(t, testkit.MemStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	if _, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: "taken"}); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestSendQueueOnlyRefusesIdleWithoutStartingARun(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)

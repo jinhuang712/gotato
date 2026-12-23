@@ -15,8 +15,7 @@ import (
 )
 
 // This file holds the Stores that fail, block, count or report for a test, and
-// the reads of what one stored. The plain Stores they wrap, and parts, which
-// they embed, are in store_helpers_test.go.
+// the reads of what one stored. They embed testkit.StoreParts.
 
 // claimOf is the Claim that the facts of a stored Session last name. It reads
 // the Record through the store: the Runner's Record answers a Document, which
@@ -58,7 +57,7 @@ var errConnReset = errors.New("connection reset")
 // faultStore fails the store calls a test names with a raw error, and passes
 // the others through. A test turns a call on and off while Runs go on.
 type faultStore struct {
-	parts
+	testkit.StoreParts
 
 	mu   sync.Mutex
 	down map[string]bool
@@ -85,49 +84,49 @@ func (s *faultStore) Load(ctx context.Context, id string) (record.Loaded, error)
 	if s.failing("Load") {
 		return record.Loaded{}, errConnReset
 	}
-	return s.parts.Load(ctx, id)
+	return s.StoreParts.Load(ctx, id)
 }
 
 func (s *faultStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
 	if s.failing("Create") {
 		return errConnReset
 	}
-	return s.parts.Create(ctx, id, entries, summary)
+	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 func (s *faultStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
 	if s.failing("Append") {
 		return errConnReset
 	}
-	return s.parts.Append(ctx, id, after, entries, summary)
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 func (s *faultStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
 	if s.failing("Beat") {
 		return errConnReset
 	}
-	return s.parts.Beat(ctx, row, ttl)
+	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 func (s *faultStore) Delete(ctx context.Context, id string) error {
 	if s.failing("Delete") {
 		return errConnReset
 	}
-	return s.parts.Delete(ctx, id)
+	return s.StoreParts.Delete(ctx, id)
 }
 
 func (s *faultStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
 	if s.failing("Log") {
 		return nil, errConnReset
 	}
-	return s.parts.Log(ctx, id, after, limit)
+	return s.StoreParts.Log(ctx, id, after, limit)
 }
 
 func (s *faultStore) Instance(ctx context.Context, id string) (store.InstanceState, error) {
 	if s.failing("Instance") {
 		return store.InstanceState{}, errConnReset
 	}
-	return s.parts.Instance(ctx, id)
+	return s.StoreParts.Instance(ctx, id)
 }
 
 // watchedStore tells a test what a stream's catch-up has read, so the test
@@ -136,7 +135,7 @@ func (s *faultStore) Instance(ctx context.Context, id string) (store.InstanceSta
 // read of the first Entry alone that checks the Record's epoch, then a Log
 // read that returns nothing, after which the stream is live.
 type watchedStore struct {
-	parts
+	testkit.StoreParts
 
 	batches    atomic.Int64 // Log reads that returned Entries
 	emptyReads atomic.Int64 // Log reads that returned none
@@ -144,7 +143,7 @@ type watchedStore struct {
 }
 
 func (w *watchedStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
-	entries, err := w.parts.Log(ctx, id, after, limit)
+	entries, err := w.StoreParts.Log(ctx, id, after, limit)
 	switch {
 	case after == 0 && limit == 1:
 		w.verifies.Add(1)
@@ -178,7 +177,7 @@ func (w *watchedStore) waitBatchRead(t *testing.T, base int64) {
 // kindGate blocks, once per kind, the first Append that carries an Entry of
 // that kind, until the test lets it go.
 type kindGate struct {
-	parts
+	testkit.StoreParts
 
 	mu    sync.Mutex
 	holds map[core.EventKind]*hold
@@ -187,7 +186,7 @@ type kindGate struct {
 type hold struct{ entered, proceed chan struct{} }
 
 func newKindGate(st store.Store, kinds ...core.EventKind) *kindGate {
-	g := &kindGate{parts: partsOf(st), holds: map[core.EventKind]*hold{}}
+	g := &kindGate{StoreParts: testkit.PartsOf(st), holds: map[core.EventKind]*hold{}}
 	for _, k := range kinds {
 		g.holds[k] = &hold{entered: make(chan struct{}), proceed: make(chan struct{})}
 	}
@@ -209,12 +208,12 @@ func (s *kindGate) Append(ctx context.Context, id string, after uint64, entries 
 		close(hit.entered)
 		<-hit.proceed
 	}
-	return s.parts.Append(ctx, id, after, entries, info)
+	return s.StoreParts.Append(ctx, id, after, entries, info)
 }
 
 // tallyStore counts the reads and writes of a Store.
 type tallyStore struct {
-	parts
+	testkit.StoreParts
 
 	mu      sync.Mutex
 	loads   int
@@ -229,7 +228,7 @@ func (s *tallyStore) Load(ctx context.Context, id string) (record.Loaded, error)
 	s.mu.Lock()
 	s.loads++
 	s.mu.Unlock()
-	return s.parts.Load(ctx, id)
+	return s.StoreParts.Load(ctx, id)
 }
 
 func (s *tallyStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
@@ -248,7 +247,7 @@ func (s *tallyStore) Append(ctx context.Context, id string, after uint64, entrie
 	if fail {
 		return errors.New("the store could not write the checkpoint")
 	}
-	err := s.parts.Append(ctx, id, after, entries, summary)
+	err := s.StoreParts.Append(ctx, id, after, entries, summary)
 	if errors.Is(err, store.ErrConflict) {
 		s.mu.Lock()
 		s.conflicts++
@@ -280,7 +279,7 @@ func (s *tallyStore) Appends() int {
 func sharedStores(t *testing.T, kind string) func() store.Store {
 	t.Helper()
 	if kind == "memory" {
-		backing := memStore()
+		backing := testkit.MemStore()
 		return func() store.Store { return backing }
 	}
 	dir := t.TempDir()
@@ -289,7 +288,7 @@ func sharedStores(t *testing.T, kind string) func() store.Store {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return asStore(st)
+		return testkit.AsStore(st)
 	}
 }
 
@@ -314,14 +313,14 @@ func checkReleased(t *testing.T, st store.Store, id, instance string) {
 	if runEnd.Seq == 0 || release.Seq < runEnd.Seq || !isInstance(release.Instance, instance) {
 		t.Fatalf("Session %s: run_ended at %d, release at %d by %q; want a release by %s after the Run", id, runEnd.Seq, release.Seq, release.Instance, instance)
 	}
-	if loaded, err := st.Records.Load(ctx, id); err != nil || heldOf(loaded) {
+	if loaded, err := st.Records.Load(ctx, id); err != nil || testkit.Held(loaded) {
 		t.Fatalf("Session %s summary = %+v, %v; want idle", id, loaded.Header.Info, err)
 	}
 }
 
 // killableStore stops every write and renewal once its instance is killed.
 type killableStore struct {
-	parts
+	testkit.StoreParts
 
 	dead atomic.Bool
 }
@@ -330,26 +329,26 @@ func (s *killableStore) Create(ctx context.Context, id string, entries []record.
 	if s.dead.Load() {
 		return errKilled
 	}
-	return s.parts.Create(ctx, id, entries, summary)
+	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 func (s *killableStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
 	if s.dead.Load() {
 		return errKilled
 	}
-	return s.parts.Append(ctx, id, after, entries, summary)
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 func (s *killableStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
 	if s.dead.Load() {
 		return errKilled
 	}
-	return s.parts.Beat(ctx, row, ttl)
+	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 // failingSaveStore wraps a Store and fails the write that ends a Run.
 type failingSaveStore struct {
-	parts
+	testkit.StoreParts
 
 	mu    sync.Mutex
 	saves int
@@ -378,12 +377,12 @@ func (s *failingSaveStore) Create(ctx context.Context, id string, entries []reco
 	if s.fail(entries) {
 		return errors.New("store: disk full")
 	}
-	return s.parts.Create(ctx, id, entries, summary)
+	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 func (s *failingSaveStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
 	if s.fail(entries) {
 		return errors.New("store: disk full")
 	}
-	return s.parts.Append(ctx, id, after, entries, summary)
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }

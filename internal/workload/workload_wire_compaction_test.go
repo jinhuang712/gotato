@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -82,7 +83,7 @@ func TestWireRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
 			t.Parallel()
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
-			store := memStore()
+			store := testkit.MemStore()
 			id, sent := playLongAcross(t, store, task, nil)
 			segments := segmentTexts(t, store, id)
 			var requests []models.ModelRequest

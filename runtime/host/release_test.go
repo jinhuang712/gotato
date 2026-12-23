@@ -15,7 +15,7 @@ import (
 // loadCountStore counts the Loads that reach the Store. A repair pass opens
 // each marked Session from the store, so the count says whether a mark stood.
 type loadCountStore struct {
-	parts
+	testkit.StoreParts
 
 	loads atomic.Int32
 	hook  func()
@@ -26,7 +26,7 @@ func (s *loadCountStore) Load(ctx context.Context, id string) (record.Loaded, er
 	if s.hook != nil {
 		s.hook()
 	}
-	return s.parts.Load(ctx, id)
+	return s.StoreParts.Load(ctx, id)
 }
 
 // A Run that holds the Session lock may be the one that marked the Session
@@ -34,8 +34,8 @@ func (s *loadCountStore) Load(ctx context.Context, id string) (record.Loaded, er
 // keep the mark, not forget the Session: the next pass looks at it again.
 func TestRepairKeepsTheMarkOfASessionWhoseRunStillHoldsTheLock(t *testing.T) {
 	t.Parallel()
-	store := &loadCountStore{parts: partsOf(memStore())}
-	held := holdBeforeReleaseOn(t, asStore(store))
+	store := &loadCountStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	held := holdBeforeReleaseOn(t, testkit.AsStore(store))
 	held.runner.MarkUnreleased(held.id)
 	held.runner.RepairReleases()
 	close(held.hold.proceed)
@@ -53,8 +53,8 @@ func TestRepairKeepsTheMarkOfASessionWhoseRunStillHoldsTheLock(t *testing.T) {
 // attempt's success must not erase it.
 func TestRepairDoesNotEraseAMarkSetDuringTheAttempt(t *testing.T) {
 	t.Parallel()
-	store := &loadCountStore{parts: partsOf(memStore())}
-	runner, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
+	store := &loadCountStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner, err := host.New(host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 		Heartbeat: host.Heartbeat{TTL: time.Minute}})
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +85,8 @@ func TestRepairDoesNotEraseAMarkSetDuringTheAttempt(t *testing.T) {
 // marked, so the next repair pass opens nothing from the store.
 func TestAReleaseThatLostTheRecordIsNotMarkedForRepair(t *testing.T) {
 	t.Parallel()
-	store := &loadCountStore{parts: partsOf(memStore())}
-	held := holdBeforeReleaseOn(t, asStore(store))
+	store := &loadCountStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	held := holdBeforeReleaseOn(t, testkit.AsStore(store))
 	if err := store.Delete(context.Background(), held.id); err != nil {
 		t.Fatal(err)
 	}
@@ -102,13 +102,13 @@ func TestAReleaseThatLostTheRecordIsNotMarkedForRepair(t *testing.T) {
 // lostAckStore applies an Append and then reports it failed, as a store does
 // when the write lands and its answer is lost.
 type lostAckStore struct {
-	parts
+	testkit.StoreParts
 
 	armed atomic.Bool
 }
 
 func (s *lostAckStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
-	err := s.parts.Append(ctx, id, after, entries, summary)
+	err := s.StoreParts.Append(ctx, id, after, entries, summary)
 	if err == nil && s.armed.Load() {
 		return errConnReset
 	}
@@ -120,8 +120,8 @@ func (s *lostAckStore) Append(ctx context.Context, id string, after uint64, entr
 func TestAClaimThatLandedWithNoWriterIsGivenBackByTheRepair(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &lostAckStore{parts: partsOf(memStore())}
-	a := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
+	store := &lostAckStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	a := instanceRunner(t, testkit.AsStore(store), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +136,7 @@ func TestAClaimThatLandedWithNoWriterIsGivenBackByTheRepair(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if heldOf(loaded) {
+	if testkit.Held(loaded) {
 		t.Fatalf("the Session is still held after the repair: %+v", loaded.Header.Info)
 	}
 }

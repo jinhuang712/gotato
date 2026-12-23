@@ -92,7 +92,7 @@ func TestABodyIsOneValueOnEveryRoute(t *testing.T) {
 
 // overtakenStore answers the write that ends a Run as if another writer had
 // written first.
-type overtakenStore struct{ parts }
+type overtakenStore struct{ testkit.StoreParts }
 
 func (s overtakenStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, h record.Header) error {
 	for _, entry := range entries {
@@ -100,7 +100,7 @@ func (s overtakenStore) Append(ctx context.Context, id string, after uint64, ent
 			return store.ErrConflict
 		}
 	}
-	return s.parts.Append(ctx, id, after, entries, h)
+	return s.StoreParts.Append(ctx, id, after, entries, h)
 }
 
 // A Run whose result was not kept says so in one voice: the status, the code
@@ -113,8 +113,8 @@ func TestARunThatWasNotKeptAnswersInOneVoice(t *testing.T) {
 		code    string
 		message string
 	}{
-		{"another writer took the Session", asStore(overtakenStore{partsOf(memStore())}), http.StatusConflict, "conflict", "another writer"},
-		{"the store failed", asStore(&failingSaveStore{parts: partsOf(memStore()), failFinal: true}), http.StatusInternalServerError, "store_failure", "Internal Server Error"},
+		{"another writer took the Session", testkit.AsStore(overtakenStore{testkit.PartsOf(testkit.MemStore())}), http.StatusConflict, "conflict", "another writer"},
+		{"the store failed", testkit.AsStore(&failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}), http.StatusInternalServerError, "store_failure", "Internal Server Error"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			runner, err := host.New(workload.WithAgents(host.Config{Store: tc.store}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
@@ -151,7 +151,7 @@ func (h *headerRecorder) RoundTrip(r *http.Request) (*http.Response, error) {
 
 // A header that belongs to the caller's own connection ends at this Instance.
 func TestAForwardedRequestLeavesTheCallersConnectionHeadersBehind(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	sent := &headerRecorder{}

@@ -23,7 +23,7 @@ var fastLiveness = host.Heartbeat{TTL: 150 * time.Millisecond, Wait: 3 * time.Se
 func TestIdleSessionMovesToAnyInstance(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
 	b := instanceRunner(t, store, "instance-b", testkit.EchoModel{}, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -55,7 +55,7 @@ func TestIdleSessionMovesToAnyInstance(t *testing.T) {
 func TestBusyElsewhereWaitsThenRefuses(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
 	a := instanceRunner(t, store, "instance-a", held, steadyLiveness)
 	b := instanceRunner(t, store, "instance-b", testkit.EchoModel{}, host.Heartbeat{TTL: steadyLiveness.TTL, Wait: 200 * time.Millisecond})
@@ -114,7 +114,7 @@ func TestBusyElsewhereWaitsThenRefuses(t *testing.T) {
 // pausableStore stops renewing Liveness rows while paused, as a frozen or
 // cut-off instance would.
 type pausableStore struct {
-	parts
+	testkit.StoreParts
 
 	paused atomic.Bool
 }
@@ -123,16 +123,16 @@ func (s *pausableStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 	if s.paused.Load() {
 		return errors.New("store unreachable")
 	}
-	return s.parts.Beat(ctx, row, ttl)
+	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 func TestLapsedHeartbeatFencesLateWrites(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	backing := memStore()
-	paused := &pausableStore{parts: partsOf(backing)}
+	backing := testkit.MemStore()
+	paused := &pausableStore{StoreParts: testkit.PartsOf(backing)}
 	model := testkit.NewFakeModel(testkit.Text("hi"))
-	a := instanceRunner(t, asStore(paused), "instance-a", model, fastLiveness)
+	a := instanceRunner(t, testkit.AsStore(paused), "instance-a", model, fastLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestManyInstancesOneWriter(t *testing.T) {
 			runners := make([]*host.Runner, instances)
 			stores := make([]*killableStore, instances)
 			for i := range instances {
-				stores[i] = &killableStore{parts: partsOf(open())}
+				stores[i] = &killableStore{StoreParts: testkit.PartsOf(open())}
 				model := ownerModel{instance: fmt.Sprintf("instance-%d", i), store: open(), dead: &stores[i].dead, violations: &violations, calls: &calls}
 				// Only the instance that is killed has a row that must expire;
 				// the others must not lapse on a late renewal.
@@ -182,7 +182,7 @@ func TestManyInstancesOneWriter(t *testing.T) {
 				if i == instances-1 {
 					liveness = fastLiveness
 				}
-				runners[i] = instanceRunner(t, asStore(stores[i]), model.instance, model, liveness)
+				runners[i] = instanceRunner(t, testkit.AsStore(stores[i]), model.instance, model, liveness)
 			}
 			ids := createSessions(t, ctx, runners[0], 2)
 
@@ -295,7 +295,7 @@ func landedPrompts(t *testing.T, ctx context.Context, open func() store.Store, i
 func TestClosedRunnerNeverBeatsAgain(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	a := instanceRunner(t, store, "instance-a", testkit.EchoModel{}, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {

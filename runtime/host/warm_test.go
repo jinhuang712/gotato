@@ -54,8 +54,8 @@ func TestWarmSessionIsReusedWhenTheHeadIsUnchanged(t *testing.T) {
 	t.Parallel()
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
-			st := &tallyStore{parts: partsOf(sharedStores(t, kind)())}
-			runner := warmInstance(t, asStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
+			st := &tallyStore{StoreParts: testkit.PartsOf(sharedStores(t, kind)())}
+			runner := warmInstance(t, testkit.AsStore(st), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 			instance := instanceRecorder(t, runner)
 
 			first := runOn(t, runner, "", "one")
@@ -97,7 +97,7 @@ func TestWarmSessionIsReusedWhenTheHeadIsUnchanged(t *testing.T) {
 // Runs, and each Run's save is not the sum of the ones before.
 func TestWarmRunsReportOnlyTheirOwnWrites(t *testing.T) {
 	t.Parallel()
-	runner := warmInstance(t, memStore(), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
+	runner := warmInstance(t, testkit.MemStore(), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	instance := instanceRecorder(t, runner)
 	first := runOn(t, runner, "", "one")
 	for _, prompt := range []string{"two", "three", "four"} {
@@ -128,7 +128,7 @@ func TestWarmRunsReportOnlyTheirOwnWrites(t *testing.T) {
 func TestWarmCopyHoldsWhatALoadWouldBuild(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	model := testkit.NewFuncModel(func(_ context.Context, request models.ModelRequest) (testkit.Script, error) {
 		return testkit.Text(fmt.Sprintf("seen %d", len(request.Messages))), nil
 	})
@@ -161,11 +161,11 @@ func TestStaleWarmCopyIsReloaded(t *testing.T) {
 	for _, kind := range storeKinds {
 		t.Run(kind, func(t *testing.T) {
 			open := sharedStores(t, kind)
-			aStore := &tallyStore{parts: partsOf(open())}
+			aStore := &tallyStore{StoreParts: testkit.PartsOf(open())}
 			model := testkit.NewFuncModel(func(_ context.Context, _ models.ModelRequest) (testkit.Script, error) {
 				return testkit.Text("ok"), nil
 			})
-			a := warmInstance(t, asStore(aStore), "a", newFakeClock(), warmAgent{model, host.WarmPolicy{}})
+			a := warmInstance(t, testkit.AsStore(aStore), "a", newFakeClock(), warmAgent{model, host.WarmPolicy{}})
 			b := warmInstance(t, open(), "b", newFakeClock(), warmAgent{model, host.WarmPolicy{}})
 			instance := instanceRecorder(t, a)
 
@@ -222,7 +222,7 @@ func TestStaleWarmCopyIsReloaded(t *testing.T) {
 func TestWarmCopyOfARecreatedSessionIsDropped(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	a := warmInstance(t, st, "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	b := warmInstance(t, st, "b", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	first := runOn(t, a, "", "old")
@@ -253,8 +253,8 @@ func TestWarmSessionLeavesMemoryAtItsTTL(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			clock := newFakeClock()
-			store := &tallyStore{parts: partsOf(sharedStores(t, kind)())}
-			runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+			store := &tallyStore{StoreParts: testkit.PartsOf(sharedStores(t, kind)())}
+			runner := warmInstance(t, testkit.AsStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
 			instance := instanceRecorder(t, runner)
 
 			first := runOn(t, runner, "", "one")
@@ -290,8 +290,8 @@ func TestWarmSessionLeavesMemoryAtItsTTL(t *testing.T) {
 func TestCompactUsesTheWarmCopy(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &tallyStore{parts: partsOf(memStore())}
-	runner := warmInstance(t, asStore(store), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(store), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	first := runOn(t, runner, "", "one")
 	runOn(t, runner, first.SessionID, "two")
 	result, err := runner.Compact(ctx, first.SessionID, compaction.CompactConfig{})
@@ -312,9 +312,9 @@ func TestCompactUsesTheWarmCopy(t *testing.T) {
 func TestWarmCopiesAreDroppedOnDeleteDrainAndClose(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &tallyStore{parts: partsOf(memStore())}
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	clock := newFakeClock()
-	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
+	runner := warmInstance(t, testkit.AsStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{NoIdleCompaction: true}})
 	instance := instanceRecorder(t, runner)
 	a := runOn(t, runner, "", "a")
 	b := runOn(t, runner, "", "b")
@@ -351,8 +351,8 @@ func TestIdleScheduleOfAWarmPolicy(t *testing.T) {
 	// The schedule is observable through the compaction time: a TTL at or
 	// below the lead does not compact right after a Run.
 	clock := newFakeClock()
-	store := &tallyStore{parts: partsOf(memStore())}
-	runner := warmInstance(t, asStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{TTL: 4 * time.Minute}})
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(store), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{TTL: 4 * time.Minute}})
 	first := runOn(t, runner, "", "one")
 	runOn(t, runner, first.SessionID, "two")
 	runOn(t, runner, first.SessionID, "three")
@@ -373,7 +373,7 @@ func TestIdleScheduleOfAWarmPolicy(t *testing.T) {
 
 // cancelOnLog cancels a context when the store is asked for the log tail once armed.
 type cancelOnLog struct {
-	parts
+	testkit.StoreParts
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
@@ -393,13 +393,13 @@ func (s *cancelOnLog) Log(ctx context.Context, id string, after uint64, limit in
 	if cancel != nil {
 		cancel()
 	}
-	return s.parts.Log(ctx, id, after, limit)
+	return s.StoreParts.Log(ctx, id, after, limit)
 }
 
 func TestCanceledRunKeepsTheWarmCopy(t *testing.T) {
 	t.Parallel()
-	store := &cancelOnLog{parts: partsOf(sharedStores(t, "memory")())}
-	runner := warmInstance(t, asStore(store), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
+	store := &cancelOnLog{StoreParts: testkit.PartsOf(sharedStores(t, "memory")())}
+	runner := warmInstance(t, testkit.AsStore(store), "a", newFakeClock(), warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
 	first := runOn(t, runner, "", "one")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

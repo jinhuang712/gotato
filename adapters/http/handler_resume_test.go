@@ -239,7 +239,7 @@ func TestDrainEndsASessionStreamWithAReconnectFrame(t *testing.T) {
 
 // An idle stream sends a comment now and then, so a proxy keeps it open.
 func TestSessionStreamSendsKeepaliveComments(t *testing.T) {
-	runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+	runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,7 +257,7 @@ func TestSessionStreamSendsKeepaliveComments(t *testing.T) {
 
 // timeoutLogStore fails the log read with an error that wraps DeadlineExceeded once armed.
 type timeoutLogStore struct {
-	parts
+	testkit.StoreParts
 
 	armed atomic.Bool
 }
@@ -266,13 +266,13 @@ func (s *timeoutLogStore) Log(ctx context.Context, id string, after uint64, limi
 	if s.armed.Load() {
 		return nil, fmt.Errorf("store: log: %w", context.DeadlineExceeded)
 	}
-	return s.parts.Log(ctx, id, after, limit)
+	return s.StoreParts.Log(ctx, id, after, limit)
 }
 
 // A Store error that wraps DeadlineExceeded is a failure, not the keep-alive timer.
 func TestSessionStreamReportsAStoreTimeoutAsAnError(t *testing.T) {
-	store := &timeoutLogStore{parts: partsOf(memStore())}
-	runner, err := host.New(workload.WithAgents(host.Config{Store: asStore(store), StreamPoll: 5 * time.Millisecond}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+	store := &timeoutLogStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.AsStore(store), StreamPoll: 5 * time.Millisecond}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
 		t.Fatal(err)
 	}

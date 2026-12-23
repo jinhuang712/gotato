@@ -133,8 +133,8 @@ func requireInFlightLoadHoldsParts(t *testing.T, st store.Records, id string) {
 	for _, entry := range inFlight.Entries {
 		kinds = append(kinds, entry.Kind)
 	}
-	if !slices.Contains(kinds, core.EventKindRunStarted) || !slices.Contains(kinds, core.EventKindReplyPartKept) || !heldOf(t, inFlight) {
-		t.Fatalf("a load of a Record with a Run in flight holds %v (held %v), want run_started and reply_part_kept, and the Record held", kinds, heldOf(t, inFlight))
+	if !slices.Contains(kinds, core.EventKindRunStarted) || !slices.Contains(kinds, core.EventKindReplyPartKept) || !testkit.Held(inFlight) {
+		t.Fatalf("a load of a Record with a Run in flight holds %v (held %v), want run_started and reply_part_kept, and the Record held", kinds, testkit.Held(inFlight))
 	}
 }
 

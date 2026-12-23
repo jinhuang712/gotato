@@ -26,7 +26,7 @@ import (
 // does not touch it.
 func TestActivationLimitRefusesANewSessionBeforeItRuns(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
 	runner, err := host.New(host.Config{
 		Store:    store,
@@ -205,7 +205,7 @@ func busySessionOf(t *testing.T, ctx context.Context, st store.Store, sessions [
 		if err != nil {
 			t.Fatal(err)
 		}
-		if heldOf(loaded) {
+		if testkit.Held(loaded) {
 			active = summary.ID
 			break
 		}
@@ -232,7 +232,7 @@ func TestActivationLimitIsOffByDefault(t *testing.T) {
 func TestActivationLimitMustNotBeNegative(t *testing.T) {
 	t.Parallel()
 	_, err := host.New(host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 		Bounds: host.Bounds{MaxActiveSessions: -1},
 	})
@@ -243,7 +243,7 @@ func TestActivationLimitMustNotBeNegative(t *testing.T) {
 
 // gatedCreate holds every Create until its gate opens.
 type gatedCreate struct {
-	parts
+	testkit.StoreParts
 
 	gate chan struct{}
 }
@@ -254,7 +254,7 @@ func (s *gatedCreate) Create(ctx context.Context, id string, entries []record.En
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	return s.parts.Create(ctx, id, entries, summary)
+	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 // A burst of Runs that each create a Session cannot go past the limit while
@@ -262,9 +262,9 @@ func (s *gatedCreate) Create(ctx context.Context, id string, entries []record.En
 // each is a Session of its own.
 func TestActivationLimitHoldsForABurstOfCreatingRuns(t *testing.T) {
 	t.Parallel()
-	store := &gatedCreate{parts: partsOf(memStore()), gate: make(chan struct{})}
+	store := &gatedCreate{StoreParts: testkit.PartsOf(testkit.MemStore()), gate: make(chan struct{})}
 	runner, err := host.New(host.Config{
-		Store:    asStore(store),
+		Store:    testkit.AsStore(store),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 		Bounds: host.Bounds{MaxActiveSessions: 1},
 	})

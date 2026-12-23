@@ -3,11 +3,9 @@ package store_test
 import (
 	"context"
 	"sync"
-	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/internal/recordlink"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -30,21 +28,6 @@ func (c *fakeClock) advance(d time.Duration) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.at += d
-}
-
-// fromLoaded rebuilds a Record from one load of it, as a store's Writer does.
-var fromLoaded = recordlink.FromLoaded.(func(record.Loaded) (*record.Record, error))
-
-// heldOf rebuilds a Loaded Record from its facts and reports whether its
-// writer holds it: busy, or with a Run in flight.
-func heldOf(t *testing.T, loaded record.Loaded) bool {
-	t.Helper()
-	rec, err := fromLoaded(loaded)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, held := rec.Holder()
-	return held
 }
 
 func fileEntry(seq uint64, kind core.EventKind) record.Entry {

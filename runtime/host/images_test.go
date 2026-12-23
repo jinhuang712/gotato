@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
@@ -88,7 +89,7 @@ func TestARequestOfTooManyImagesIsCompactedAndSentAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent := profile.AgentProfile{Name: "fake", Model: client, Tools: []models.Tool{pictureTool{}}, Compact: compaction.Compactor{CeilingTokens: -1}}
-	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, agent), DefaultAgent: "fake"})
+	runner, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: "fake"})
 	if err != nil {
 		t.Fatal(err)
 	}

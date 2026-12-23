@@ -18,7 +18,7 @@ import (
 // message any more and still holds the Session.
 func holdBeforeRelease(t *testing.T) settledRun {
 	t.Helper()
-	return holdBeforeReleaseOn(t, memStore())
+	return holdBeforeReleaseOn(t, testkit.MemStore())
 }
 
 // A message that arrives after run_ended and before the Run releases the
@@ -96,7 +96,7 @@ func TestAStopAndANoticeWhileARunIsEnding(t *testing.T) {
 // it took would cancel the Run that follows with the messages the first one left.
 func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 	t.Parallel()
-	store := newKindGate(memStore(), core.EventKindSessionReleased)
+	store := newKindGate(testkit.MemStore(), core.EventKindSessionReleased)
 	releaseHold := store.holds[core.EventKindSessionReleased]
 	inFirst, failFirst := make(chan struct{}), make(chan struct{})
 	inSecond, leaveSecond := make(chan struct{}), make(chan struct{})
@@ -115,7 +115,7 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 			return nil, ctx.Err()
 		}
 	})
-	runner := newRunnerOn(t, asStore(store), profile.AgentProfile{Name: "a", Model: model}, noWarm)
+	runner := newRunnerOn(t, testkit.AsStore(store), profile.AgentProfile{Name: "a", Model: model}, noWarm)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "a"})

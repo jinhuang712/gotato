@@ -182,8 +182,8 @@ func TestStoreEventsAreInstanceEvents(t *testing.T) {
 
 func TestStoreEventsFlagFailuresWithoutTheirText(t *testing.T) {
 	t.Parallel()
-	store := &failingSaveStore{parts: partsOf(memStore()), failFinal: true}
-	runner, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
+	store := &failingSaveStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failFinal: true}
+	runner, err := host.New(host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
 	if err != nil {
 		t.Fatal(err)
 	}

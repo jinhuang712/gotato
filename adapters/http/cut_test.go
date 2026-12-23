@@ -138,7 +138,7 @@ func playTask(t *testing.T, server *httptest.Server, runner *host.Runner, task r
 func taskRunner(t *testing.T, task reftasks.Task) (*httptest.Server, *host.Runner) {
 	t.Helper()
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 	}, []profile.AgentProfile{{
 		Name: task.Name, Model: task.Model, Instruction: task.Instruction, Tools: task.Tools, ToolSets: task.ToolSets, Limits: task.Limits,
 	}}...))

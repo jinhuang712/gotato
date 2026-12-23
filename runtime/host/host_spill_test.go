@@ -21,7 +21,7 @@ import (
 func TestForkKeepsSpilledResultsReadable(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	tool, err := models.NewFuncTool("large", "large result", func(context.Context, struct{}) (string, error) {
 		return strings.Repeat("payload\n", 10000), nil
 	})
@@ -88,7 +88,7 @@ func TestForkReadsASpilledResultInAnInheritedSegment(t *testing.T) {
 		testkit.Text("second"), // parent Run 2
 		testkit.ToolCalls(models.ToolCall{ID: "read-1", ToolID: "read_result", Arguments: []byte(`{"ref":"result:big-1"}`)}), testkit.Text("read"), // fork Run
 	)
-	store := memStore()
+	store := testkit.MemStore()
 	runner, err := host.New(host.Config{
 		Store:    store,
 		Profiles: registry(t, profile.AgentProfile{Name: "a", Model: model, Tools: []models.Tool{testkit.NewFakeTool("orders.export", body)}}), DefaultAgent: "a",
@@ -132,7 +132,7 @@ func TestForkReadsASpilledResultInAnInheritedSegment(t *testing.T) {
 func TestARunnerSpillsALargeResultAndReadsItBack(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	body := strings.Repeat("order-88501,paid,41.20,some more text on the line\n", 21000)
 	model := testkit.NewFakeModel(
 		testkit.ToolCalls(models.ToolCall{ID: "big-1", ToolID: "orders.export", Arguments: []byte(`{}`)}), testkit.Text("exported"), // Run 1
@@ -188,7 +188,7 @@ func TestARunnerSpillsALargeResultAndReadsItBack(t *testing.T) {
 // An Agent with no tool is offered no read_result: there is nothing to spill.
 func TestAnAgentWithNoToolIsOfferedNoReadResult(t *testing.T) {
 	t.Parallel()
-	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.NewFakeModel(testkit.Text("hi"))}), DefaultAgent: "a"})
+	runner, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.NewFakeModel(testkit.Text("hi"))}), DefaultAgent: "a"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestAToolSetOnlyAgentIsOfferedReadResult(t *testing.T) {
 		testkit.ToolCalls(models.ToolCall{ID: "big-1", ToolID: "orders.export", Arguments: []byte(`{}`)}), testkit.Text("exported"),
 	)
 	runner, err := host.New(host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "a", Model: model, ToolSets: []profile.ToolSet{{Set: bigToolSet{body}, Mode: profile.ToolSetActive}}}), DefaultAgent: "a",
 	})
 	if err != nil {
@@ -284,7 +284,7 @@ func inspectJSON(t *testing.T, runner *host.Runner, id string) (string, []string
 func TestReadSegmentIsOfferedAndEveryInstanceOffersTheSameTools(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	readCall := testkit.ToolCalls(models.ToolCall{ID: "read-1", ToolID: "read_segment", Arguments: []byte(`{"segment":1}`)})
 	model := testkit.NewFakeModel(
 		pickOf("files.read"), callOf("files.read"), testkit.Text("opened"), // Run 1

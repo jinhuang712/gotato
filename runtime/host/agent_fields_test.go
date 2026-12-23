@@ -171,7 +171,7 @@ func TestAnAgentsSamplingExtensionsAndSearcherReachItsSession(t *testing.T) {
 // registration (see profile's tests).
 func TestNewRefusesNilProfiles(t *testing.T) {
 	t.Parallel()
-	if _, err := host.New(host.Config{Store: memStore()}); err == nil {
+	if _, err := host.New(host.Config{Store: testkit.MemStore()}); err == nil {
 		t.Error("New accepted a nil Profiles")
 	}
 }

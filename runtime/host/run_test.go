@@ -220,7 +220,7 @@ func TestCallerCancelReportsCanceled(t *testing.T) {
 
 // countingStore wraps a Store and counts its loads.
 type countingStore struct {
-	parts
+	testkit.StoreParts
 
 	mu   sync.Mutex
 	gets int
@@ -230,13 +230,13 @@ func (s *countingStore) Load(ctx context.Context, id string) (record.Loaded, err
 	s.mu.Lock()
 	s.gets++
 	s.mu.Unlock()
-	return s.parts.Load(ctx, id)
+	return s.StoreParts.Load(ctx, id)
 }
 
 func TestRunLoadsTheSessionOnce(t *testing.T) {
 	t.Parallel()
-	store := &countingStore{parts: partsOf(memStore())}
-	runner, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
+	store := &countingStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner, err := host.New(host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -383,7 +383,7 @@ func ExampleRunner_Run() {
 		panic(err)
 	}
 	runner, err := host.New(host.Config{
-		Store:        memStore(), // store.NewFileStore(dir), or your own store.Store
+		Store:        testkit.MemStore(), // store.NewFileStore(dir), or your own store.Store
 		Profiles:     profiles,
 		DefaultAgent: "default",
 	})

@@ -43,7 +43,7 @@ func TestWaitPolicyQueuesAndAbortSessionAborts(t *testing.T) {
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
-	store := memStore()
+	store := testkit.MemStore()
 	runner, err := host.New(host.Config{
 		Store:    store,
 		Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow",
@@ -89,7 +89,7 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
 	runner, _ := host.New(host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow",
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Admitter: host.Limits{MaxActiveRuns: 4},
 	})
@@ -169,7 +169,7 @@ func TestSessionMutationsRespectTheLock(t *testing.T) {
 // blockingGetStore stalls Get until its context ends, standing in for a slow
 // or hung Store during the pre-lock load.
 type blockingGetStore struct {
-	parts
+	testkit.StoreParts
 
 	once    sync.Once
 	started chan struct{}
@@ -185,9 +185,9 @@ func (s *blockingGetStore) Load(ctx context.Context, _ string) (record.Loaded, e
 // AbortSession; before the handle was registered up front it was invisible.
 func TestAbortSessionReachesRunLoadingSession(t *testing.T) {
 	t.Parallel()
-	blocking := &blockingGetStore{parts: partsOf(memStore()), started: make(chan struct{})}
+	blocking := &blockingGetStore{StoreParts: testkit.PartsOf(testkit.MemStore()), started: make(chan struct{})}
 	runner, err := host.New(host.Config{
-		Store:    asStore(blocking),
+		Store:    testkit.AsStore(blocking),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -222,7 +222,7 @@ func TestAbortSessionReachesRunLoadingSession(t *testing.T) {
 // A negative limit is a mistake in the Config, for runs as it is for Sessions.
 func TestNewRefusesANegativeMaxActiveRuns(t *testing.T) {
 	t.Parallel()
-	_, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}), DefaultAgent: "a", Admitter: host.Limits{MaxActiveRuns: -1}})
+	_, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}), DefaultAgent: "a", Admitter: host.Limits{MaxActiveRuns: -1}})
 	if err == nil {
 		t.Fatal("New accepted MaxActiveRuns -1")
 	}

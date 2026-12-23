@@ -38,7 +38,7 @@ func TestAReplacedProfileReachesTheNextRunAndNotOneInFlight(t *testing.T) {
 	if err := reg.RegisterAgentProfileInline(profileWith("one", probe)); err != nil {
 		t.Fatal(err)
 	}
-	runner := taskRunner(t, memStore(), "a", reg, func(c *host.Config) { c.Warm = host.WarmPolicy{TTL: -1} })
+	runner := taskRunner(t, testkit.MemStore(), "a", reg, func(c *host.Config) { c.Warm = host.WarmPolicy{TTL: -1} })
 
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "go"})
 	if err != nil {
@@ -77,7 +77,7 @@ func TestAStoredProfileIsReadWhenASessionIsBuilt(t *testing.T) {
 	if err := reg.RegisterAgentProfileWithStore("writer", defs); err != nil {
 		t.Fatal(err)
 	}
-	runner := taskRunner(t, memStore(), "a", reg)
+	runner := taskRunner(t, testkit.MemStore(), "a", reg)
 	first, err := runner.Run(ctx, host.RunRequest{Prompt: "go"})
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestAnAgentProfileReplacesTheReadBack(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	runner := taskRunner(t, memStore(), "a", reg)
+	runner := taskRunner(t, testkit.MemStore(), "a", reg)
 	if _, err := runner.Run(ctx, host.RunRequest{Agent: "custom", Prompt: "go"}); err != nil {
 		t.Fatal(err)
 	}

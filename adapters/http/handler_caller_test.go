@@ -31,7 +31,7 @@ type callerKey struct{}
 // wrapper: it answers not_found for a Record whose "owner" metadata is not
 // the caller. It also notes which calls saw a caller in their ctx.
 type ownerStore struct {
-	parts
+	testkit.StoreParts
 
 	mu    sync.Mutex
 	calls map[string][]bool
@@ -50,12 +50,12 @@ func (s *ownerStore) note(ctx context.Context, op string) string {
 
 func (s *ownerStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
 	s.note(ctx, "create")
-	return s.parts.Create(ctx, id, entries, summary)
+	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 func (s *ownerStore) Load(ctx context.Context, id string) (record.Loaded, error) {
 	caller := s.note(ctx, "load")
-	loaded, err := s.parts.Load(ctx, id)
+	loaded, err := s.StoreParts.Load(ctx, id)
 	if err == nil && loaded.Header.Info.Metadata["owner"] != caller {
 		return record.Loaded{}, record.ErrNotFound // does not reveal that the Session exists
 	}
@@ -68,12 +68,12 @@ func (s *ownerStore) Log(ctx context.Context, id string, after uint64, limit int
 	if _, err := s.Load(ctx, id); err != nil {
 		return nil, err
 	}
-	return s.parts.Log(ctx, id, after, limit)
+	return s.StoreParts.Log(ctx, id, after, limit)
 }
 
 func (s *ownerStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
 	s.note(ctx, "append")
-	return s.parts.Append(ctx, id, after, entries, summary)
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 func (s *ownerStore) seen(op string) []bool {
@@ -114,10 +114,10 @@ func (c callerClient) do(t *testing.T, method, path string, body any) (int, []by
 // call the request makes, and a store that answers not_found for another
 // caller's Session makes HTTP answer 404.
 func TestRequestContextReachesTheStoreAndARefusalAnswers404(t *testing.T) {
-	store := &ownerStore{parts: partsOf(memStore())}
+	store := &ownerStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	newServer := func() (*httptest.Server, *host.Runner) {
 		runner, err := host.New(workload.WithAgents(host.Config{
-			Store: asStore(store),
+			Store: testkit.AsStore(store),
 		}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"}}...))
 		if err != nil {
 			t.Fatal(err)
@@ -193,12 +193,12 @@ func TestRequestContextReachesTheStoreAndARefusalAnswers404(t *testing.T) {
 // cannot cancel it, steer it or send it a notice: each call reads through the
 // store first, so the wrapper's not_found answers 404. The owner still can.
 func TestARefusalAlsoGuardsALiveRun(t *testing.T) {
-	store := &ownerStore{parts: partsOf(memStore())}
+	store := &ownerStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: asStore(store),
+		Store: testkit.AsStore(store),
 	}, []profile.AgentProfile{{Name: "slow", Model: model}}...))
 	if err != nil {
 		t.Fatal(err)
@@ -253,7 +253,7 @@ func TestARefusalAlsoGuardsALiveRun(t *testing.T) {
 
 // beatOutage fails the Liveness renewals while down is set.
 type beatOutage struct {
-	parts
+	testkit.StoreParts
 
 	down atomic.Bool
 }
@@ -262,15 +262,15 @@ func (s *beatOutage) Beat(ctx context.Context, row store.InstanceRow, ttl time.D
 	if s.down.Load() {
 		return errors.New("store unreachable")
 	}
-	return s.parts.Beat(ctx, row, ttl)
+	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 // A Runner that cannot show its Liveness row is alive refuses writes, so
 // /readyz answers 503 until it can.
 func TestReadyzReportsALapsedRow(t *testing.T) {
-	store := &beatOutage{parts: partsOf(memStore())}
+	store := &beatOutage{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store:     asStore(store),
+		Store:     testkit.AsStore(store),
 		Heartbeat: host.Heartbeat{TTL: 300 * time.Millisecond},
 	}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 	if err != nil {
@@ -302,7 +302,7 @@ func TestReadyzReportsALapsedRow(t *testing.T) {
 // same request again may succeed. A 404 is the first and not the second.
 func TestRetryableHeaderFollowsTheRuntimesAnswer(t *testing.T) {
 	g := newGate()
-	in := newInstance(t, memStore(), "a", g)
+	in := newInstance(t, testkit.MemStore(), "a", g)
 	id, wait := running(t, in, g)
 	resp, data := in.post(t, "/v1/sessions/"+id+"/runs", map[string]any{"prompt": "again"})
 	if resp.StatusCode != http.StatusConflict || resp.Header.Get(httpapi.NotRunHeader) != "true" || resp.Header.Get(httpapi.RetryableHeader) != "true" {
@@ -359,7 +359,7 @@ func TestWithMaxBodyRaisesAndLowersTheCap(t *testing.T) {
 		{"raised", httpapi.WithMaxBody(4 << 20), big, http.StatusCreated},
 		{"lowered", httpapi.WithMaxBody(10), small, http.StatusRequestEntityTooLarge},
 	} {
-		runner, err := host.New(workload.WithAgents(host.Config{Store: memStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
+		runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{Name: "echo", Model: testkit.EchoModel{}}}...))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -380,7 +380,7 @@ func TestWithMaxBodyRaisesAndLowersTheCap(t *testing.T) {
 // A Session whose Agent was dropped answers 400 unknown agent; the run body's
 // agent rebinds it, which is the way to repair it over HTTP.
 func TestRunBodyAgentRepairsASessionWhoseAgentIsGone(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	a := newInstance(t, store, "a", testkit.EchoModel{})
 	s, err := a.runner.CreateSession(t.Context(), host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
@@ -411,7 +411,7 @@ func TestRunBodyAgentRepairsASessionWhoseAgentIsGone(t *testing.T) {
 // from the store, and the forward carries the caller's credentials.
 func TestForwardingOnlyToAnAllowedAddress(t *testing.T) {
 	for _, allowed := range []bool{false, true} {
-		store := memStore()
+		store := testkit.MemStore()
 		g := newGate()
 		a := newAdvertisedInstance(t, store, "instance-a", g)
 		var asked string

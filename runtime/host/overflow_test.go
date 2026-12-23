@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
@@ -53,7 +54,7 @@ func modelRunner(t *testing.T, setup wireSetup, fake *wiretest.Server, policy co
 	if err != nil {
 		t.Fatal(err)
 	}
-	runner, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, profile.AgentProfile{Name: "fake", Model: client, Compact: policy}), DefaultAgent: "fake"})
+	runner, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, profile.AgentProfile{Name: "fake", Model: client, Compact: policy}), DefaultAgent: "fake"})
 	if err != nil {
 		t.Fatal(err)
 	}

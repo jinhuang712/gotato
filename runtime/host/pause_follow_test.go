@@ -52,7 +52,7 @@ func newFailing(t *testing.T, err error, runTimeout time.Duration, mutate ...fun
 	})
 	steady := func(cfg *host.Config) { cfg.Heartbeat = steadyLiveness }
 	agent := profile.AgentProfile{Name: "a", Model: f.model, RunTimeout: runTimeout}
-	f.Runner = newRunnerOn(t, memStore(), agent, append([]func(*host.Config){steady}, mutate...)...)
+	f.Runner = newRunnerOn(t, testkit.MemStore(), agent, append([]func(*host.Config){steady}, mutate...)...)
 	t.Cleanup(f.release)
 	s, createErr := f.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "a"})
 	if createErr != nil {

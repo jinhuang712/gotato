@@ -86,7 +86,7 @@ func messageEvents(t *testing.T, st store.Store, id string) (queued, committed m
 func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	var violations, calls atomic.Int64
 	var dead atomic.Bool
 	hold := &holdingOwner{
@@ -212,9 +212,9 @@ func TestManyInstancesOneWriterWithMessages(t *testing.T) {
 			runners := make([]*host.Runner, instances)
 			stores := make([]*killableStore, instances)
 			for i := range instances {
-				stores[i] = &killableStore{parts: partsOf(open())}
+				stores[i] = &killableStore{StoreParts: testkit.PartsOf(open())}
 				model := ownerModel{instance: fmt.Sprintf("instance-%d", i), store: open(), dead: &stores[i].dead, violations: &violations, calls: &calls}
-				runners[i] = addressedRunner(t, asStore(stores[i]), model.instance, model)
+				runners[i] = addressedRunner(t, testkit.AsStore(stores[i]), model.instance, model)
 			}
 			ids := createSessions(t, ctx, runners[0], 2)
 

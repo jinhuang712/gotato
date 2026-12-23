@@ -33,7 +33,7 @@ func transcript(t *testing.T, in *instance, id string) string {
 }
 
 func TestMessageIsQueuedForTheRunInFlight(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	id, wait := running(t, a, g)
@@ -68,7 +68,7 @@ func TestMessageIsQueuedForTheRunInFlight(t *testing.T) {
 }
 
 func TestMessageValidation(t *testing.T) {
-	a := newInstance(t, memStore(), "instance-a", testkit.EchoModel{})
+	a := newInstance(t, testkit.MemStore(), "instance-a", testkit.EchoModel{})
 	s, _ := a.runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
 	for name, body := range map[string]map[string]string{
 		"bad kind": {"kind": "shout", "text": "hi"},
@@ -85,7 +85,7 @@ func TestMessageValidation(t *testing.T) {
 }
 
 func TestMessageForARunElsewhereAnswersNotWriter(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	b := newAdvertisedInstance(t, store, "instance-b", testkit.EchoModel{})
@@ -129,7 +129,7 @@ func TestMessageForARunElsewhereAnswersNotWriter(t *testing.T) {
 }
 
 func TestNotWriterNamesNoAddressWhenNoneIsAdvertised(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newInstance(t, store, "instance-a", g)
 	b := newInstance(t, store, "instance-b", testkit.EchoModel{}, httpapi.WithForwarding(nil, anyAddress))
@@ -145,7 +145,7 @@ func TestNotWriterNamesNoAddressWhenNoneIsAdvertised(t *testing.T) {
 }
 
 func TestForwardingSendsTheMessageToTheWriter(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	b := newAdvertisedInstance(t, store, "instance-b", testkit.EchoModel{}, httpapi.WithForwarding(nil, anyAddress))
@@ -167,7 +167,7 @@ func TestForwardingSendsTheMessageToTheWriter(t *testing.T) {
 }
 
 func TestForwardingStopsTheRunOnTheWriter(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	b := newAdvertisedInstance(t, store, "instance-b", testkit.EchoModel{}, httpapi.WithForwarding(nil, anyAddress))
@@ -183,7 +183,7 @@ func TestForwardingStopsTheRunOnTheWriter(t *testing.T) {
 }
 
 func TestAForwardedRequestIsNeverForwardedAgain(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	b := newAdvertisedInstance(t, store, "instance-b", testkit.EchoModel{}, httpapi.WithForwarding(nil, anyAddress))
@@ -206,7 +206,7 @@ type cannedTransport func(*http.Request) *http.Response
 func (f cannedTransport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
 
 func TestForwardingDoesNotRelayHopByHopHeaders(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	canned := &http.Client{Transport: cannedTransport(func(r *http.Request) *http.Response {
@@ -236,7 +236,7 @@ func TestForwardingDoesNotRelayHopByHopHeaders(t *testing.T) {
 // releaseGate holds the write that releases the Session, once, so a Run is held
 // after run_ended, when it takes no message and still owns the Session.
 type releaseGate struct {
-	parts
+	testkit.StoreParts
 
 	reached chan struct{}
 	proceed chan struct{}
@@ -252,14 +252,14 @@ func (g *releaseGate) Append(ctx context.Context, id string, after uint64, entri
 			})
 		}
 	}
-	return g.parts.Append(ctx, id, after, entries, summary)
+	return g.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 // A message posted after run_ended and before the Run releases the Session
 // waits for the release and runs in a following Run, instead of answering busy.
 func TestMessageWhileARunIsEndingRunsInTheNextRun(t *testing.T) {
-	gate := &releaseGate{parts: partsOf(memStore()), reached: make(chan struct{}), proceed: make(chan struct{})}
-	a := newInstance(t, asStore(gate), "instance-a", testkit.EchoModel{})
+	gate := &releaseGate{StoreParts: testkit.PartsOf(testkit.MemStore()), reached: make(chan struct{}), proceed: make(chan struct{})}
+	a := newInstance(t, testkit.AsStore(gate), "instance-a", testkit.EchoModel{})
 	s, err := a.runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -314,7 +314,7 @@ type noticeAnswer struct {
 // Session's next Run, after its prompt.
 func TestNoticeIsQueuedForTheNextModelCall(t *testing.T) {
 	g := newGate()
-	a := newAdvertisedInstance(t, memStore(), "instance-a", g)
+	a := newAdvertisedInstance(t, testkit.MemStore(), "instance-a", g)
 	id, wait := running(t, a, g)
 
 	resp, body := a.post(t, "/v1/sessions/"+id+"/notices", map[string]string{"kind": "order_update", "text": "Order 42 was delivered."})
@@ -338,7 +338,7 @@ func TestNoticeIsQueuedForTheNextModelCall(t *testing.T) {
 }
 
 func TestNoticeValidation(t *testing.T) {
-	a := newInstance(t, memStore(), "instance-a", testkit.EchoModel{})
+	a := newInstance(t, testkit.MemStore(), "instance-a", testkit.EchoModel{})
 	s, _ := a.runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
 	for name, body := range map[string]map[string]string{
 		"no kind":       {"text": "hi"},
@@ -357,7 +357,7 @@ func TestNoticeValidation(t *testing.T) {
 }
 
 func TestNoticeForARunElsewhereAnswersNotWriterOrIsForwarded(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	plain := newAdvertisedInstance(t, store, "instance-b", testkit.EchoModel{})

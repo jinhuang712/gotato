@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -125,7 +126,7 @@ func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 				t.Fatalf("the play wrote %d Messages after the history", final-first)
 			}
 			for n := 1; n < clean.writes; n++ {
-				backing := memStore()
+				backing := testkit.MemStore()
 				dying := &faultStore{Records: backing.Records, Liveness: backing.Liveness, crashAfter: n}
 				dyingRunner := taskRunner(t, dying.store(), task, "dying")
 				id, err := play(ctx, dyingRunner, task)
@@ -143,7 +144,7 @@ func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 				if err != nil {
 					t.Fatalf("crash after write %d: %v", n, err)
 				}
-				if got, want := shape(rebuilt.Messages()), shape(clean.states[n-1]); got != want {
+				if got, want := reftasks.Shape(rebuilt.Messages()), reftasks.Shape(clean.states[n-1]); got != want {
 					t.Fatalf("crash after write %d rebuilt\n%s\nwant\n%s", n, got, want)
 				}
 				next := taskRunner(t, backing, task, "next")
@@ -151,7 +152,7 @@ func TestCrashAtEveryWriteRebuildsTheLastStep(t *testing.T) {
 				if err != nil {
 					t.Fatalf("crash after write %d: inspect: %v", n, err)
 				}
-				referenceStore := memStore()
+				referenceStore := testkit.MemStore()
 				reference := taskRunner(t, referenceStore, task, "reference")
 				beforeID := plantRecord(t, referenceStore, task.Name, "", clean.states[n-1])
 				expected, err := reference.Inspect(ctx, beforeID, host.InspectConfig{})

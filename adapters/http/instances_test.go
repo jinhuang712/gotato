@@ -40,7 +40,7 @@ func viewOf(t *testing.T, st store.Store, id string) view {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := view{transcript: shape(rec.Messages()), runs: len(rec.Snapshot().Runs)}
+	out := view{transcript: reftasks.Shape(rec.Messages()), runs: len(rec.Snapshot().Runs)}
 	for _, event := range events {
 		line := fmt.Sprintf("%d %s", event.Head().Number, event.Kind())
 		switch e := event.(type) {
@@ -61,7 +61,7 @@ func viewOf(t *testing.T, st store.Store, id string) view {
 // reference plays a task on one member, directly, and returns its view.
 func reference(t *testing.T, task reftasks.Task) view {
 	t.Helper()
-	store := memStore()
+	store := testkit.MemStore()
 	runner := memberRunner(t, store, task, "single")
 	ctx := context.Background()
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: task.Name, Messages: task.History})

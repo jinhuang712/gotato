@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
@@ -152,7 +153,7 @@ func TestRequestOnlyGrowsAtItsEndAcrossCompactions(t *testing.T) {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
 			t.Parallel()
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
-			st := memStore()
+			st := testkit.MemStore()
 			id, sent := playLongAcross(t, st, task, nil)
 			final, err := store.Open(context.Background(), st.Records, id)
 			if err != nil {
@@ -244,7 +245,7 @@ func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
 		t.Run(fmt.Sprintf("recap=%t", recap), func(t *testing.T) {
 			t.Parallel()
 			task := reftasks.LongSession(reftasks.LongSessionConfig{Turns: compactingTurns, PerRun: 10, ResultBytes: 4096, Window: 32_000, Recap: recap})
-			st := memStore()
+			st := testkit.MemStore()
 			model := windowedLogging{inner: task.Model, window: task.Window, log: &requestLog{}}
 			compared := 0
 			check := func(runner *host.Runner, id string) {
@@ -292,7 +293,7 @@ func TestSameRecordSameRequestAcrossCompactions(t *testing.T) {
 // as in every other pair.
 func TestToolListHoldsAcrossACompaction(t *testing.T) {
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	id, sent := playAcross(t, st, reftasks.ToolSearchTask(), playOptions{compactAfter: 5})
 	final, err := store.Open(ctx, st.Records, id)
 	if err != nil {

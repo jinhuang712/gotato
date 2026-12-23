@@ -35,7 +35,7 @@ func TestForwardDoesNotFollowARedirectOutOfTheAllowList(t *testing.T) {
 	}))
 	defer writerAddr.Close()
 
-	store := memStore()
+	store := testkit.MemStore()
 	entered, release := make(chan struct{}), make(chan struct{})
 	slow := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		close(entered)
@@ -110,7 +110,7 @@ func (e embedderForward) message(ctx context.Context, req host.MessageRequest) (
 }
 
 func TestEmbedderForwardsANotWriterMessageWithItsOwnClient(t *testing.T) {
-	store := memStore()
+	store := testkit.MemStore()
 	g := newGate()
 	a := newAdvertisedInstance(t, store, "instance-a", g)
 	b := newAdvertisedInstance(t, store, "instance-b", testkit.EchoModel{})

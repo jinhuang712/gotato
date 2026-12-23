@@ -25,7 +25,7 @@ type callerKey struct{}
 // that authorizes by the request's context does, and pauses the first Load of
 // anyone else.
 type refusingStore struct {
-	parts
+	testkit.StoreParts
 
 	entered, proceed chan struct{}
 	block            atomic.Bool
@@ -45,14 +45,14 @@ func (s *refusingStore) Load(ctx context.Context, id string) (record.Loaded, err
 			return record.Loaded{}, ctx.Err()
 		}
 	}
-	return s.parts.Load(ctx, id)
+	return s.StoreParts.Load(ctx, id)
 }
 
 func (s *refusingStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
 	if s.refused(ctx) {
 		return nil, record.ErrNotFound
 	}
-	return s.parts.Log(ctx, id, after, limit)
+	return s.StoreParts.Log(ctx, id, after, limit)
 }
 
 // AbortSession asks the store whatever stage the Run is in: a caller the store
@@ -61,8 +61,8 @@ func (s *refusingStore) Log(ctx context.Context, id string, after uint64, limit 
 func TestAbortSessionAuthorizesWhileTheRunIsLoading(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &refusingStore{parts: partsOf(memStore()), entered: make(chan struct{}), proceed: make(chan struct{})}
-	r, err := host.New(host.Config{Store: asStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
+	store := &refusingStore{StoreParts: testkit.PartsOf(testkit.MemStore()), entered: make(chan struct{}), proceed: make(chan struct{})}
+	r, err := host.New(host.Config{Store: testkit.AsStore(store), Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func startResolving(t *testing.T) resolvingRun {
 	t.Helper()
 	set := resolvingSet{entered: make(chan context.Context, 1), release: make(chan struct{})}
 	agent := profile.AgentProfile{Name: "slow", Model: testkit.EchoModel{}, ToolSets: []profile.ToolSet{{Set: set}}}
-	r, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
+	r, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,7 +146,7 @@ func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
 	defer cancel()
 	set := resolvingSet{entered: make(chan context.Context, 1), release: make(chan struct{})}
 	agent := profile.AgentProfile{Name: "slow", Model: testkit.EchoModel{}, ToolSets: []profile.ToolSet{{Set: set}}}
-	r, err := host.New(host.Config{Store: memStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
+	r, err := host.New(host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,7 +264,7 @@ func (m *peekingModel) Config() models.ModelConfig { return models.ModelConfig{}
 
 func TestEveryStepIsStoredBeforeTheNext(t *testing.T) {
 	t.Parallel()
-	store := memStore()
+	store := testkit.MemStore()
 	model := &peekingModel{store: store}
 	runner, err := host.New(host.Config{Store: store, Profiles: registry(t, profile.AgentProfile{
 		Name: "lookup", Model: model, Tools: []models.Tool{testkit.NewFakeTool("lookup", "found")},
@@ -292,7 +292,7 @@ func TestEveryStepIsStoredBeforeTheNext(t *testing.T) {
 // Liveness row, once a write has held a tool_started Entry, as the
 // instance's death right after a tool starts would.
 type crashingStore struct {
-	parts
+	testkit.StoreParts
 
 	mu      sync.Mutex
 	crashed bool
@@ -305,7 +305,7 @@ func (s *crashingStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 	if crashed {
 		return context.Canceled
 	}
-	return s.parts.Beat(ctx, row, ttl)
+	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 func (s *crashingStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
@@ -320,12 +320,12 @@ func (s *crashingStore) Append(ctx context.Context, id string, after uint64, ent
 	if crashed {
 		return context.Canceled
 	}
-	return s.parts.Append(ctx, id, after, entries, summary)
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
 	t.Parallel()
-	backing := memStore()
+	backing := testkit.MemStore()
 	agent := func(model models.Model) profile.AgentProfile {
 		return profile.AgentProfile{Name: "lookup", Model: model, Tools: []models.Tool{testkit.NewFakeTool("lookup", "found")}}
 	}
@@ -334,7 +334,7 @@ func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
 	crashLiveness := host.Heartbeat{TTL: 100 * time.Millisecond, Wait: 2 * time.Second}
 	crashAgent := agent(testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "call-1", ToolID: "lookup", Arguments: []byte(`{}`)})))
 	crashing, err := host.New(host.Config{
-		Store: asStore(&crashingStore{parts: partsOf(backing)}), Heartbeat: crashLiveness,
+		Store: testkit.AsStore(&crashingStore{StoreParts: testkit.PartsOf(backing)}), Heartbeat: crashLiveness,
 		Profiles: registry(t, crashAgent), DefaultAgent: crashAgent.Name,
 	})
 	if err != nil {
@@ -383,7 +383,7 @@ func TestACrashDuringAToolIsAnsweredOnTheNextRun(t *testing.T) {
 func TestCompactAppendReloadKeepsTheContext(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	first, err := host.New(host.Config{Store: store, Instance: "instance-a", Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo"})
 	if err != nil {
 		t.Fatal(err)

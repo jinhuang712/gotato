@@ -13,7 +13,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host/internal/runs"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // A live Session is attached a moment before its Run starts. startedSession
@@ -119,8 +118,7 @@ func TestAPausedRunThatFollowsEndsWithTheRunner(t *testing.T) {
 			if err := profiles.RegisterAgentProfileInline(profile.AgentProfile{Name: "a", Model: model}); err != nil {
 				t.Fatal(err)
 			}
-			memory := store.NewMemoryStore()
-			r, err := New(Config{Store: store.Store{Records: memory, Liveness: memory}, Profiles: profiles, DefaultAgent: "a"})
+			r, err := New(Config{Store: testkit.MemStore(), Profiles: profiles, DefaultAgent: "a"})
 			if err != nil {
 				t.Fatal(err)
 			}

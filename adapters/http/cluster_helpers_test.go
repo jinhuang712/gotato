@@ -3,14 +3,11 @@ package http_test
 import (
 	"context"
 	"errors"
-	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
-	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -34,23 +31,6 @@ func memberRunner(t *testing.T, st store.Store, task reftasks.Task, instance str
 	}
 	t.Cleanup(func() { _ = runner.Close(context.Background()) })
 	return runner
-}
-
-// shape is a Message without what differs between two plays of one task:
-// its ID, its usage and its model.
-func shape(messages []models.Message) string {
-	var b strings.Builder
-	for _, m := range messages {
-		fmt.Fprintf(&b, "%s|%s|%s|%s", m.Role, m.StopReason, models.TextOf(m), models.ReasoningOf(m))
-		for _, call := range m.ToolCalls {
-			fmt.Fprintf(&b, "|call %s %s %s", call.ID, call.ToolID, call.Arguments)
-		}
-		if r := m.ToolResult; r != nil {
-			fmt.Fprintf(&b, "|result %s %s %t %s", r.CallID, r.Status, r.Executed, r.SafeError)
-		}
-		b.WriteString("\n")
-	}
-	return b.String()
 }
 
 var errCrashed = errors.New("the instance died")

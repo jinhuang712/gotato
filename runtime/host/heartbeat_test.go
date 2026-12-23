@@ -20,7 +20,7 @@ import (
 // deadStore is a Store whose process died without Close: after die, its
 // heartbeats reach nothing, and the Liveness row it left is removed.
 type deadStore struct {
-	parts
+	testkit.StoreParts
 
 	dead atomic.Bool
 }
@@ -29,13 +29,13 @@ func (d *deadStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Du
 	if d.dead.Load() {
 		return nil
 	}
-	return d.parts.Beat(ctx, row, ttl)
+	return d.StoreParts.Beat(ctx, row, ttl)
 }
 
 // die ends the Liveness row of instance, as its expiry would.
 func (d *deadStore) die(ctx context.Context, instance string) error {
 	d.dead.Store(true)
-	return d.parts.Beat(ctx, store.InstanceRow{ID: instance}, 0)
+	return d.StoreParts.Beat(ctx, store.InstanceRow{ID: instance}, 0)
 }
 
 // A process that died without Close leaves its Liveness row to expire. The
@@ -44,9 +44,9 @@ func (d *deadStore) die(ctx context.Context, instance string) error {
 func TestReusedInstanceLabelAfterExpiredRowWritesFine(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	shared := memStore()
-	store := &deadStore{parts: partsOf(shared)}
-	old := instanceRunner(t, asStore(store), "pod-0", testkit.EchoModel{}, steadyLiveness)
+	shared := testkit.MemStore()
+	store := &deadStore{StoreParts: testkit.PartsOf(shared)}
+	old := instanceRunner(t, testkit.AsStore(store), "pod-0", testkit.EchoModel{}, steadyLiveness)
 	s, err := old.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -77,7 +77,7 @@ func TestReusedInstanceLabelAfterExpiredRowWritesFine(t *testing.T) {
 func TestReusedInstanceLabelWhileOldRunIsGoingIsBusy(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	held := &gateModel{gate: make(chan struct{}), started: make(chan struct{})}
 	old := instanceRunner(t, store, "pod-0", held, steadyLiveness)
 	s, err := old.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -114,7 +114,7 @@ func TestReusedInstanceLabelWhileOldRunIsGoingIsBusy(t *testing.T) {
 func TestLateCloseOfReusedInstanceLabelKeepsTheNewRow(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	old := instanceRunner(t, store, "pod-0", testkit.EchoModel{}, steadyLiveness)
 	if _, err := old.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"}); err != nil {
 		t.Fatal(err)
@@ -140,9 +140,9 @@ func TestLateCloseOfReusedInstanceLabelKeepsTheNewRow(t *testing.T) {
 func TestInstanceRecoversWhenTheStoreReturnsAfterTheTTL(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &faultStore{parts: partsOf(memStore())}
+	store := &faultStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	liveness := host.Heartbeat{TTL: 300 * time.Millisecond, Wait: time.Second}
-	a := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, liveness)
+	a := instanceRunner(t, testkit.AsStore(store), "instance-a", testkit.EchoModel{}, liveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestInstanceRecoversWhenTheStoreReturnsAfterTheTTL(t *testing.T) {
 		t.Fatalf("the new name's row = %+v, %v; want alive", state, err)
 	}
 	// Its Claim is the new name's.
-	if claim := claimOf(t, asStore(store), s.ID); claim.Instance != a.Instance() {
+	if claim := claimOf(t, testkit.AsStore(store), s.ID); claim.Instance != a.Instance() {
 		t.Fatalf("Claim = %+v, want the new name %q", claim, a.Instance())
 	}
 }

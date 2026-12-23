@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -19,12 +18,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
-
-// memStore is a Store of one MemoryStore.
-func memStore() store.Store {
-	m := store.NewMemoryStore()
-	return store.Store{Records: m, Liveness: m}
-}
 
 // taskRunner runs a task with a Liveness TTL that a loaded machine does not
 // outrun: a Runner refuses a write once its last renewal is older than 4/5 of
@@ -67,23 +60,6 @@ func stored(messages []models.Message) int {
 		}
 	}
 	return n
-}
-
-// shape is a Message without what differs between two plays of one task:
-// its ID, its usage and its model.
-func shape(messages []models.Message) string {
-	var b strings.Builder
-	for _, m := range messages {
-		fmt.Fprintf(&b, "%s|%s|%s|%s", m.Role, m.StopReason, models.TextOf(m), models.ReasoningOf(m))
-		for _, call := range m.ToolCalls {
-			fmt.Fprintf(&b, "|call %s %s %s", call.ID, call.ToolID, call.Arguments)
-		}
-		if r := m.ToolResult; r != nil {
-			fmt.Fprintf(&b, "|result %s %s %t %s", r.CallID, r.Status, r.Executed, r.SafeError)
-		}
-		b.WriteString("\n")
-	}
-	return b.String()
 }
 
 var errCrashed = errors.New("the instance died")

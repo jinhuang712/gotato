@@ -17,7 +17,7 @@ import (
 
 // slowLoad holds the first Load after hold is set until proceed closes.
 type slowLoad struct {
-	parts
+	testkit.StoreParts
 
 	mu      sync.Mutex
 	entered chan struct{}
@@ -33,7 +33,7 @@ func (s *slowLoad) Load(ctx context.Context, id string) (record.Loaded, error) {
 		close(entered)
 		<-s.proceed
 	}
-	return s.parts.Load(ctx, id)
+	return s.StoreParts.Load(ctx, id)
 }
 
 // A pause of a Run that is admitted and still loads its Session holds that Run
@@ -41,8 +41,8 @@ func (s *slowLoad) Load(ctx context.Context, id string) (record.Loaded, error) {
 func TestAPauseReachesARunThatIsStarting(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	slow := &slowLoad{parts: partsOf(memStore()), proceed: make(chan struct{})}
-	p := newPausable(t, asStore(slow))
+	slow := &slowLoad{StoreParts: testkit.PartsOf(testkit.MemStore()), proceed: make(chan struct{})}
+	p := newPausable(t, testkit.AsStore(slow))
 	entered := make(chan struct{})
 	slow.mu.Lock()
 	slow.entered = entered
@@ -373,7 +373,7 @@ func TestAPauseCallAnswersForTheRunGoingAfterItsRead(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) {
-		cfg.Bounds.Queue, cfg.Store = host.QueuePolicyWait, asStore(onRead{partsOf(cfg.Store)})
+		cfg.Bounds.Queue, cfg.Store = host.QueuePolicyWait, testkit.AsStore(onRead{testkit.PartsOf(cfg.Store)})
 	})
 	read, other := newHold(), newHold()
 	f.onCall = func(call int) error {

@@ -71,7 +71,7 @@ func TestATaskRunOpensANewSessionWithTheBackgroundOnce(t *testing.T) {
 	if err := reg.RegisterTaskSpecInline(profile.TaskSpec{Name: "morning", Profile: "writer", Background: "Report on yesterday."}); err != nil {
 		t.Fatal(err)
 	}
-	runner := taskRunner(t, memStore(), "a", reg)
+	runner := taskRunner(t, testkit.MemStore(), "a", reg)
 
 	first, err := runner.Run(ctx, host.RunRequest{Task: "morning", Prompt: "go"})
 	if err != nil || first.SessionID == "" || first.Agent != "writer" {
@@ -99,7 +99,7 @@ func TestATaskRunOpensANewSessionWithTheBackgroundOnce(t *testing.T) {
 func TestTheTaskSnapshotSurvivesASpecChangeAndARebuildOnAnotherInstance(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	modelA, modelB := testkit.NewFakeModel(testkit.Text("a")), testkit.NewFakeModel(testkit.Text("b"))
 	regA, regB := taskRegistry(t, modelA), taskRegistry(t, modelB)
 	task := func(background string) profile.TaskSpec {
@@ -157,7 +157,7 @@ func TestATaskSpecNarrowsTheSession(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	tools := []models.Tool{taskTool{"read_a", models.ToolEffectRead}, taskTool{"read_b", models.ToolEffectRead}, taskTool{"change", models.ToolEffectWriteLocal}}
 	reg := taskRegistry(t, model, tools...)
-	runner := taskRunner(t, memStore(), "a", reg)
+	runner := taskRunner(t, testkit.MemStore(), "a", reg)
 
 	for name, c := range map[string]struct {
 		spec profile.TaskSpec
@@ -197,7 +197,7 @@ func TestARunRefusesAWideningTaskSpecAndWritesNothing(t *testing.T) {
 	if err := reg.RegisterTaskSpecInline(profile.TaskSpec{Name: "wide", Profile: "writer", MaxEffect: models.ToolEffectDestructive}); err != nil {
 		t.Fatal(err)
 	}
-	st := memStore()
+	st := testkit.MemStore()
 	runner := taskRunner(t, st, "a", reg)
 	for name, request := range map[string]host.RunRequest{
 		"tools":       {TaskSpec: &profile.TaskSpec{Name: "w", Profile: "writer", Tools: []string{"other"}}},
@@ -235,7 +235,7 @@ func TestATaskRunRefusesWhatDoesNotFit(t *testing.T) {
 	if err := reg.RegisterTaskSpecInline(profile.TaskSpec{Name: "job", Profile: "writer"}); err != nil {
 		t.Fatal(err)
 	}
-	runner := taskRunner(t, memStore(), "a", reg)
+	runner := taskRunner(t, testkit.MemStore(), "a", reg)
 	existing, err := runner.CreateSession(ctx, host.CreateSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +295,7 @@ func TestAdmissionCarriesTheProfileAndTheTaskName(t *testing.T) {
 		t.Fatal(err)
 	}
 	admitter := &recordingAdmitter{}
-	runner := taskRunner(t, memStore(), "a", reg, func(c *host.Config) { c.Admitter = admitter })
+	runner := taskRunner(t, testkit.MemStore(), "a", reg, func(c *host.Config) { c.Admitter = admitter })
 	if _, err := runner.Run(ctx, host.RunRequest{Agent: "writer", Prompt: "go"}); err != nil {
 		t.Fatal(err)
 	}
@@ -318,11 +318,11 @@ func TestAdmissionCarriesTheProfileAndTheTaskName(t *testing.T) {
 
 func TestRunnerRequiresProfilesAndAnUnknownDefaultIsRefused(t *testing.T) {
 	t.Parallel()
-	if _, err := host.New(host.Config{Store: memStore()}); err == nil {
+	if _, err := host.New(host.Config{Store: testkit.MemStore()}); err == nil {
 		t.Fatal("a Runner without Profiles was built")
 	}
 	reg := taskRegistry(t, testkit.NewFakeModel(testkit.Text("done")))
-	runner := taskRunner(t, memStore(), "a", reg, func(c *host.Config) { c.DefaultAgent = "" })
+	runner := taskRunner(t, testkit.MemStore(), "a", reg, func(c *host.Config) { c.DefaultAgent = "" })
 	if _, err := runner.Run(context.Background(), host.RunRequest{Prompt: "go"}); !errors.Is(err, host.ErrUnknownAgent) {
 		t.Fatalf("no Agent and no default: %v", err)
 	}

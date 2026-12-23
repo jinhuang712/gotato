@@ -167,7 +167,7 @@ func checkCommittedAndReleased(t *testing.T, ctx context.Context, open func() st
 func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
 	defer close(model.gate)
 	a := instanceRunner(t, st, "instance-a", model, steadyLiveness)
@@ -194,7 +194,7 @@ func TestDrainDeadlineStopsRunsAndSaysReconnect(t *testing.T) {
 			// released.
 			var busy []string
 			for _, id := range ids {
-				if loaded, err := st.Records.Load(ctx, id); err != nil || heldOf(loaded) {
+				if loaded, err := st.Records.Load(ctx, id); err != nil || testkit.Held(loaded) {
 					busy = append(busy, id)
 				}
 			}
@@ -239,7 +239,7 @@ func TestCapacityAndDrain(t *testing.T) {
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
-	store := memStore()
+	store := testkit.MemStore()
 	runner, _ := host.New(host.Config{
 		Store:    store,
 		Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow",
@@ -272,7 +272,7 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block
 	runner, _ := host.New(host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "slow", Model: model}), DefaultAgent: "slow",
 		Bounds: host.Bounds{Queue: host.QueuePolicyWait}, Admitter: host.Limits{MaxActiveRuns: 4},
 	})
@@ -317,9 +317,9 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 // asked to wait for.
 func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
 	t.Parallel()
-	store := newKindGate(memStore(), core.EventKindCompactionEnded)
+	store := newKindGate(testkit.MemStore(), core.EventKindCompactionEnded)
 	hold := store.holds[core.EventKindCompactionEnded]
-	runner := newRunnerOn(t, asStore(store), profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}, noWarm)
+	runner := newRunnerOn(t, testkit.AsStore(store), profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}}, noWarm)
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "a"})
@@ -342,7 +342,7 @@ func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
 	select {
 	case err := <-drained:
 		loaded, loadErr := store.Load(ctx, s.ID)
-		t.Errorf("Drain returned (%v) while a compaction still holds the Claim (busy=%v, load error %v)", err, heldOf(loaded), loadErr)
+		t.Errorf("Drain returned (%v) while a compaction still holds the Claim (busy=%v, load error %v)", err, testkit.Held(loaded), loadErr)
 	case <-time.After(300 * time.Millisecond):
 	}
 	close(hold.proceed)
@@ -354,7 +354,7 @@ func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
 // slowBeatStore holds every Liveness write while hold is set, until the
 // write's context ends, as a slow store would.
 type slowBeatStore struct {
-	parts
+	testkit.StoreParts
 
 	hold atomic.Bool
 }
@@ -364,7 +364,7 @@ func (s *slowBeatStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	return s.parts.Beat(ctx, row, ttl)
+	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 // Drain says it drains before it writes the row, so a slow store does not
@@ -373,8 +373,8 @@ func (s *slowBeatStore) Beat(ctx context.Context, row store.InstanceRow, ttl tim
 func TestDrainMarksDrainingBeforeTheRowIsWritten(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := &slowBeatStore{parts: partsOf(memStore())}
-	a := instanceRunner(t, asStore(store), "instance-a", testkit.EchoModel{}, host.Heartbeat{TTL: 3 * time.Second, Wait: time.Second})
+	store := &slowBeatStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	a := instanceRunner(t, testkit.AsStore(store), "instance-a", testkit.EchoModel{}, host.Heartbeat{TTL: 3 * time.Second, Wait: time.Second})
 	t.Cleanup(func() { store.hold.Store(false) })
 	if _, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"}); err != nil {
 		t.Fatal(err)
@@ -400,7 +400,7 @@ func TestDrainMarksDrainingBeforeTheRowIsWritten(t *testing.T) {
 func TestCompactRefusesWhileDraining(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	a := instanceRunner(t, memStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
+	a := instanceRunner(t, testkit.MemStore(), "instance-a", testkit.EchoModel{}, steadyLiveness)
 	s, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
 		t.Fatal(err)

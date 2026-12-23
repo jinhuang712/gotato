@@ -17,7 +17,7 @@ import (
 func TestASlowPauseBetweenTwoRunsIsNotLost(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) { cfg.Store = asStore(onRead{partsOf(cfg.Store)}) })
+	f := newFailing(t, errProviderDown, 0, func(cfg *host.Config) { cfg.Store = testkit.AsStore(onRead{testkit.PartsOf(cfg.Store)}) })
 	hold := newHold()
 	f.SetBeforeDetach(hold.hook)
 	done, first := f.pauseAndSteer(t, "other")

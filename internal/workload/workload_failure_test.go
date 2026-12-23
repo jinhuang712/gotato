@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 
@@ -190,11 +191,11 @@ func (r *rig) wantRecordAfterFailedWrite(id string, n int, before []models.Messa
 	// Opening a Session answers a tool call left open with a repair
 	// Message that is not stored; it is not a step of the Run.
 	got, held, final := unrepaired(r.load(id)), unrepaired(held), unrepaired(states[len(states)-1])
-	if len(got) < len(held) || shape(got[:len(held)]) != shape(held) {
-		t.Fatalf("write %d failed: the Record holds\n%s\nwant it to start with\n%s", n, shape(got), shape(held))
+	if len(got) < len(held) || reftasks.Shape(got[:len(held)]) != reftasks.Shape(held) {
+		t.Fatalf("write %d failed: the Record holds\n%s\nwant it to start with\n%s", n, reftasks.Shape(got), reftasks.Shape(held))
 	}
-	if len(got) > len(final) || shape(got) != shape(final[:len(got)]) {
-		t.Fatalf("write %d failed: the Record holds\n%s\nwhich the clean Run never wrote", n, shape(got))
+	if len(got) > len(final) || reftasks.Shape(got) != reftasks.Shape(final[:len(got)]) {
+		t.Fatalf("write %d failed: the Record holds\n%s\nwhich the clean Run never wrote", n, reftasks.Shape(got))
 	}
 }
 
@@ -218,7 +219,7 @@ func testSubscriberStops(t *testing.T) {
 		t.Fatalf("a Run with a stalled subscriber = %+v, %v", res.Result, err)
 	}
 	if got := r.load(id); len(got) != len(before)+4 {
-		t.Fatalf("the Run left %d new Messages, want 4:\n%s", len(got)-len(before), shape(got))
+		t.Fatalf("the Run left %d new Messages, want 4:\n%s", len(got)-len(before), reftasks.Shape(got))
 	}
 	r.wantUsable(id, before)
 }

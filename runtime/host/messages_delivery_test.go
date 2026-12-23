@@ -15,7 +15,7 @@ func TestMessageEventsReachTheInstanceStream(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	model := newStagedModel(false, "first", "second")
-	runner := messageRunner(t, memStore(), "instance-a", "", model)
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
 	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	sub, err := runner.SubscribeInstance(ctx)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestMessageEventsReachTheInstanceStream(t *testing.T) {
 func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	runner := messageRunner(t, memStore(), "instance-a", "", testkit.EchoModel{})
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", testkit.EchoModel{})
 	for i := range 30 {
 		s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 		done := startRun(t, runner, s.ID, "hello")
@@ -96,7 +96,7 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	store := memStore()
+	store := testkit.MemStore()
 	block := make(chan struct{})
 	model := testkit.NewFakeModel(testkit.Text("slow"))
 	model.Block = block

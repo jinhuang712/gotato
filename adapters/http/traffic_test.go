@@ -360,7 +360,7 @@ func assertNoRefusedSessionActivated(t *testing.T, c *cluster, ids []string) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return heldOf(loaded)
+		return testkit.Held(loaded)
 	}
 	ran := map[string]bool{}
 	for _, id := range ids {

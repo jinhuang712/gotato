@@ -33,7 +33,7 @@ func TestCreateSessionForATaskOpensTheSessionARunOfTheTaskOpens(t *testing.T) {
 		if err := reg.RegisterTaskSpecInline(spec); err != nil {
 			t.Fatal(err)
 		}
-		runner := taskRunner(t, memStore(), "a", reg)
+		runner := taskRunner(t, testkit.MemStore(), "a", reg)
 		request, err := start(runner)
 		if err != nil {
 			t.Fatal(err)
@@ -103,7 +103,7 @@ func TestCreateSessionForATaskRefusesWhatDoesNotFitAndItsIDIsTheRetryPoint(t *te
 			t.Fatal(err)
 		}
 	}
-	runner := taskRunner(t, memStore(), "a", reg)
+	runner := taskRunner(t, testkit.MemStore(), "a", reg)
 	for name, request := range map[string]host.CreateSessionRequest{
 		"both":    {Task: "job", TaskSpec: &profile.TaskSpec{Name: "job", Profile: "writer"}},
 		"agent":   {Task: "job", Agent: "writer"},
@@ -154,7 +154,7 @@ func TestTasksListsTheRegisteredTaskSpecsWithTheirAgents(t *testing.T) {
 			t.Fatal(register)
 		}
 	}
-	runner := taskRunner(t, memStore(), "a", reg)
+	runner := taskRunner(t, testkit.MemStore(), "a", reg)
 	want := []host.TaskInfo{{Name: "missing"}, {Name: "morning", Agent: "writer"}, {Name: "stored", Agent: "writer"}}
 	if got := runner.Tasks(ctx); !slices.Equal(got, want) {
 		t.Fatalf("Tasks = %+v, want %+v", got, want)

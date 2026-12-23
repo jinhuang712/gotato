@@ -29,7 +29,7 @@ func TestDrainReturnsAfterItsContextEvenForAToolThatIgnoresIt(t *testing.T) {
 	}
 	model := testkit.NewFakeModel(testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: "stuck", Arguments: []byte(`{}`)}), testkit.Text("ok"))
 	a, err := host.New(host.Config{
-		Store: memStore(), Heartbeat: steadyLiveness,
+		Store: testkit.MemStore(), Heartbeat: steadyLiveness,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []models.Tool{tool}}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -62,7 +62,7 @@ func TestDrainHasATimeoutOfItsOwn(t *testing.T) {
 	model.Block = block
 	t.Cleanup(func() { close(block) })
 	a, err := host.New(host.Config{
-		Store: memStore(), Heartbeat: steadyLiveness, DrainTimeout: 200 * time.Millisecond,
+		Store: testkit.MemStore(), Heartbeat: steadyLiveness, DrainTimeout: 200 * time.Millisecond,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -117,7 +117,7 @@ func TestDrainReturnsAfterTheStopWaitForAModelThatIgnoresItsContext(t *testing.T
 	ctx := context.Background()
 	model := &stubbornModel{started: make(chan struct{}), release: make(chan struct{})}
 	a, err := host.New(host.Config{
-		Store: memStore(), Heartbeat: steadyLiveness,
+		Store: testkit.MemStore(), Heartbeat: steadyLiveness,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model}), DefaultAgent: "echo",
 	})
 	if err != nil {

@@ -55,7 +55,7 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 	t.Run("busy here", func(t *testing.T) {
 		t.Parallel()
 		g := newGate()
-		in := newInstance(t, memStore(), "a", g)
+		in := newInstance(t, testkit.MemStore(), "a", g)
 		id, wait := running(t, in, g)
 		same(t, in, id, http.StatusConflict)
 		close(g.release)
@@ -64,7 +64,7 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 	t.Run("held on another instance", func(t *testing.T) {
 		t.Parallel()
 		g := newGate()
-		store := memStore()
+		store := testkit.MemStore()
 		a := newInstance(t, store, "a", g)
 		b := newInstance(t, store, "b", testkit.NewFakeModel(testkit.Text("x")))
 		id, wait := running(t, a, g)
@@ -73,11 +73,11 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 		wait()
 	})
 	t.Run("missing session", func(t *testing.T) {
-		in := newInstance(t, memStore(), "a", testkit.NewFakeModel(testkit.Text("x")))
+		in := newInstance(t, testkit.MemStore(), "a", testkit.NewFakeModel(testkit.Text("x")))
 		same(t, in, "nope", http.StatusNotFound)
 	})
 	t.Run("unknown agent", func(t *testing.T) {
-		store := memStore()
+		store := testkit.MemStore()
 		a := newInstance(t, store, "a", testkit.NewFakeModel(testkit.Text("x")))
 		s, err := a.runner.CreateSession(t.Context(), host.CreateSessionRequest{Agent: "echo"})
 		if err != nil {

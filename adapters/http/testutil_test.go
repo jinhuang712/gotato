@@ -27,7 +27,7 @@ func anyAddress(string) bool { return true }
 func newServer(t *testing.T) (*httptest.Server, *host.Runner) {
 	t.Helper()
 	runner, err := host.New(workload.WithAgents(host.Config{
-		Store: memStore(),
+		Store: testkit.MemStore(),
 	}, []profile.AgentProfile{
 		{Name: "echo", Model: testkit.EchoModel{}, ModelName: "echo"},
 		{Name: "demo", Model: testkit.DemoModel{}, ModelName: "demo", Tools: []models.Tool{testkit.DemoEchoTool()}},

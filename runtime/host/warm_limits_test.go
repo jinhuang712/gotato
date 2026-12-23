@@ -33,7 +33,7 @@ func warmedRunner(b *testing.B, sessions, messages int, ttl time.Duration) *host
 	b.Helper()
 	ctx := context.Background()
 	runner, err := host.New(host.Config{
-		Store: memStore(), Profiles: registry(b, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
+		Store: testkit.MemStore(), Profiles: registry(b, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 		Warm: host.WarmPolicy{TTL: ttl, NoIdleCompaction: true},
 	})
 	if err != nil {
@@ -99,7 +99,7 @@ func TestMaxWarmSessionsEvictsTheOldestIdle(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
 	runner, err := host.New(host.WithClock(host.Config{
-		Store: memStore(), Instance: "a",
+		Store: testkit.MemStore(), Instance: "a",
 		Bounds:   host.Bounds{MaxWarmSessions: 2},
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo", Warm: host.WarmPolicy{NoIdleCompaction: true},
 	}, clock))
@@ -131,7 +131,7 @@ func TestMaxWarmSessionsEvictsTheOldestIdle(t *testing.T) {
 func TestWarmSessionsHaveADefaultBound(t *testing.T) {
 	t.Parallel()
 	runner, err := host.New(host.Config{
-		Store:    memStore(),
+		Store:    testkit.MemStore(),
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -144,20 +144,20 @@ func TestWarmSessionsHaveADefaultBound(t *testing.T) {
 
 // guarded refuses the callers whose ctx carries stranger{}, the way a store
 // wrapper of an embedding application answers a caller it does not authorize.
-type guarded struct{ parts }
+type guarded struct{ testkit.StoreParts }
 
 func (g guarded) Load(ctx context.Context, id string) (record.Loaded, error) {
 	if refused(ctx) {
 		return record.Loaded{}, record.ErrNotFound
 	}
-	return g.parts.Load(ctx, id)
+	return g.StoreParts.Load(ctx, id)
 }
 
 func (g guarded) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
 	if refused(ctx) {
 		return nil, record.ErrNotFound
 	}
-	return g.parts.Log(ctx, id, after, limit)
+	return g.StoreParts.Log(ctx, id, after, limit)
 }
 
 // a caller the Store refuses must change nothing. Compact, Notice
@@ -182,7 +182,7 @@ func TestRefusedCallerDoesNotEvictTheWarmSession(t *testing.T) {
 	}
 	for name, call := range calls {
 		t.Run(name, func(t *testing.T) {
-			runner := newRunnerOn(t, asStore(guarded{partsOf(memStore())}), profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}})
+			runner := newRunnerOn(t, testkit.AsStore(guarded{testkit.PartsOf(testkit.MemStore())}), profile.AgentProfile{Name: "a", Model: testkit.EchoModel{}})
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "a"})
@@ -255,7 +255,7 @@ func TestMemoryLimitEvictsTheLongestIdleWarmSessionAndRefusesOnlyWhenAllRun(t *t
 	ctx := context.Background()
 	clock := newFakeClock()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
-	runner := limitedInstance(t, memStore(), clock, model, 2)
+	runner := limitedInstance(t, testkit.MemStore(), clock, model, 2)
 	instance := instanceRecorder(t, runner)
 
 	// Two Sessions run and idle, one after the other: the first idles longest.
@@ -320,7 +320,7 @@ func TestMemoryLimitNeverEvictsARunningSession(t *testing.T) {
 	ctx := context.Background()
 	clock := newFakeClock()
 	model := &gatedEcho{gate: make(chan struct{}), started: make(chan string, 8)}
-	runner := limitedInstance(t, memStore(), clock, model, 2)
+	runner := limitedInstance(t, testkit.MemStore(), clock, model, 2)
 	instance := instanceRecorder(t, runner)
 	close(model.gate)
 	idle := runOn(t, runner, "", "idle")
@@ -357,7 +357,7 @@ func TestMemoryLimitNeverEvictsARunningSession(t *testing.T) {
 func TestMemoryLimitEvictsInOrderOfIdleTime(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
-	runner := limitedInstance(t, memStore(), clock, testkit.EchoModel{}, 3)
+	runner := limitedInstance(t, testkit.MemStore(), clock, testkit.EchoModel{}, 3)
 	instance := instanceRecorder(t, runner)
 
 	var ids []string
@@ -386,8 +386,8 @@ func TestMemoryLimitEvictsInOrderOfIdleTime(t *testing.T) {
 func TestEvictedSessionReloadsFromTheStore(t *testing.T) {
 	t.Parallel()
 	clock := newFakeClock()
-	store := &tallyStore{parts: partsOf(memStore())}
-	runner := limitedInstance(t, asStore(store), clock, testkit.EchoModel{}, 1)
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := limitedInstance(t, testkit.AsStore(store), clock, testkit.EchoModel{}, 1)
 
 	first := runOn(t, runner, "", "one")
 	second := runOn(t, runner, "", "two")
@@ -418,10 +418,10 @@ func TestEvictionCancelsAnIdleCompactionInProgress(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	clock := newFakeClock()
-	store := &tallyStore{parts: partsOf(memStore())}
+	store := &tallyStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	model := &askModel{started: make(chan struct{}), reply: recapModel()}
 	runner, err := host.New(host.WithClock(host.Config{
-		Store: asStore(store), Instance: "a",
+		Store: testkit.AsStore(store), Instance: "a",
 		Bounds: host.Bounds{MaxActiveSessions: 1},
 		Profiles: registry(t, profile.AgentProfile{
 			Name: "echo", Model: model,
@@ -459,7 +459,7 @@ func TestEvictionCancelsAnIdleCompactionInProgress(t *testing.T) {
 	if got := evictedIDs(t, instance); !slices.Equal(got, []string{first.SessionID}) {
 		t.Fatalf("evicted %v, want [%s]", got, first.SessionID)
 	}
-	kinds := storedKinds(t, asStore(store), first.SessionID)
+	kinds := storedKinds(t, testkit.AsStore(store), first.SessionID)
 	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
 		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)
 	}

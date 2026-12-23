@@ -67,8 +67,8 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			// Each try leaked the claim about half the time before the fix.
 			for try := range 20 {
-				store := &watchedStore{parts: partsOf(memStore())}
-				a, b := recreatedRunner(t, "a", asStore(store), -1), recreatedRunner(t, "b", asStore(store), -1)
+				store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+				a, b := recreatedRunner(t, "a", testkit.AsStore(store), -1), recreatedRunner(t, "b", testkit.AsStore(store), -1)
 				id := fmt.Sprintf("session-%d", try)
 				shape := func(runner *host.Runner) {
 					if _, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo", ID: id}); err != nil {
@@ -138,10 +138,10 @@ func waitEnd(t *testing.T, ended <-chan streamEnd) {
 // instance now knows to be of a Record that was created again.
 func TestNewStreamIsNotHeldBackByAStreamOfTheOldRecord(t *testing.T) {
 	t.Parallel()
-	store := &watchedStore{parts: partsOf(memStore())}
+	store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	// No looks: one that fell between the delete and the create would end the
 	// old stream with not found, by chance.
-	a, b := recreatedRunner(t, "a", asStore(store), -1), recreatedRunner(t, "b", asStore(store), -1)
+	a, b := recreatedRunner(t, "a", testkit.AsStore(store), -1), recreatedRunner(t, "b", testkit.AsStore(store), -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {
@@ -205,7 +205,7 @@ func TestNewStreamIsNotHeldBackByAStreamOfTheOldRecord(t *testing.T) {
 // loadGate holds the next Load, once armed, after the store has answered it,
 // so a caller works with what it read while the store changes.
 type loadGate struct {
-	parts
+	testkit.StoreParts
 
 	armed   atomic.Bool
 	loaded  chan struct{}
@@ -213,7 +213,7 @@ type loadGate struct {
 }
 
 func (g *loadGate) Load(ctx context.Context, id string) (record.Loaded, error) {
-	loaded, err := g.parts.Load(ctx, id)
+	loaded, err := g.StoreParts.Load(ctx, id)
 	if g.armed.CompareAndSwap(true, false) {
 		g.loaded <- struct{}{}
 		select {
@@ -282,11 +282,11 @@ func runAside(runner *host.Runner, request host.RunRequest) <-chan error {
 // none of the Run's Events as if they continued the old Record.
 func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 	t.Parallel()
-	store := memStore()
-	gate := &loadGate{parts: partsOf(store), loaded: make(chan struct{}, 1), release: make(chan struct{})}
+	store := testkit.MemStore()
+	gate := &loadGate{StoreParts: testkit.PartsOf(store), loaded: make(chan struct{}, 1), release: make(chan struct{})}
 	model := &holdOnce{inner: testkit.DemoModel{}, started: make(chan struct{}), gate: make(chan struct{})}
 	a, err := host.New(host.Config{
-		Store: asStore(gate), Instance: "a", StreamPoll: -1,
+		Store: testkit.AsStore(gate), Instance: "a", StreamPoll: -1,
 		Profiles: registry(t, profile.AgentProfile{Name: "echo", Model: model, Tools: []models.Tool{testkit.DemoEchoTool()}}), DefaultAgent: "echo",
 	})
 	if err != nil {
@@ -359,10 +359,10 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 // write of this instance does.
 func TestOpeningAStreamOfARecordCreatedAgainEndsTheOldStreams(t *testing.T) {
 	t.Parallel()
-	store := &watchedStore{parts: partsOf(memStore())}
+	store := &watchedStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
 	// No looks: one that fell between the delete and the create would end the
 	// old stream with not found, by chance.
-	a, b := recreatedRunner(t, "a", asStore(store), -1), recreatedRunner(t, "b", asStore(store), -1)
+	a, b := recreatedRunner(t, "a", testkit.AsStore(store), -1), recreatedRunner(t, "b", testkit.AsStore(store), -1)
 	ctx := context.Background()
 	first, err := a.Run(ctx, host.RunRequest{Prompt: "one"})
 	if err != nil {

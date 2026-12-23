@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -95,13 +96,13 @@ func TestReopeningByTheHolderWritesTheClaimAgain(t *testing.T) {
 		t.Fatalf("event = %+v, want session_claimed, epoch 1, idle", events[0])
 	}
 	after, err := st.Load(ctx, id)
-	if err != nil || !heldOf(t, after) {
+	if err != nil || !testkit.Held(after) {
 		t.Fatalf("summary = %+v, %v; want busy", after.Header.Info, err)
 	}
 	if err := reopened.Release(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if released, err := st.Load(ctx, id); err != nil || heldOf(t, released) {
+	if released, err := st.Load(ctx, id); err != nil || testkit.Held(released) {
 		t.Fatalf("summary after Release = %+v, %v; want idle", released.Header.Info, err)
 	}
 	if _, err := store.View(ctx, st, id); err != nil {

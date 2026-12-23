@@ -18,7 +18,7 @@ import (
 
 // settleTallyStore wraps a Store and counts Append and Beat writes.
 type settleTallyStore struct {
-	parts
+	testkit.StoreParts
 
 	mu      sync.Mutex
 	appends int
@@ -29,14 +29,14 @@ func (s *settleTallyStore) Append(ctx context.Context, id string, after uint64, 
 	s.mu.Lock()
 	s.appends++
 	s.mu.Unlock()
-	return s.parts.Append(ctx, id, after, entries, summary)
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 func (s *settleTallyStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
 	s.mu.Lock()
 	s.beats++
 	s.mu.Unlock()
-	return s.parts.Beat(ctx, row, ttl)
+	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 func (s *settleTallyStore) counts() (appends, beats int) {
@@ -95,8 +95,8 @@ func TestSettleIdleSessionMakesNoWrites(t *testing.T) {
 				},
 			})
 
-			counted := &settleTallyStore{parts: partsOf(backing)}
-			runner := newRunnerOn(t, asStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
+			counted := &settleTallyStore{StoreParts: testkit.PartsOf(backing)}
+			runner := newRunnerOn(t, testkit.AsStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 
 			for _, id := range []string{idleID, "clean-unreleased"} {
 				settled, err := runner.Settle(ctx, id)
@@ -137,8 +137,8 @@ func TestSettleCrashedRunInterruptsAndReleasesOnce(t *testing.T) {
 				},
 			})
 
-			counted := &settleTallyStore{parts: partsOf(backing)}
-			runner := newRunnerOn(t, asStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
+			counted := &settleTallyStore{StoreParts: testkit.PartsOf(backing)}
+			runner := newRunnerOn(t, testkit.AsStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 			instance := instanceRecorder(t, runner)
 
 			settled, err := runner.Settle(ctx, "crashed")
@@ -152,8 +152,8 @@ func TestSettleCrashedRunInterruptsAndReleasesOnce(t *testing.T) {
 			if runner.WarmSessions() != 0 {
 				t.Fatalf("WarmSessions = %d, want 0", runner.WarmSessions())
 			}
-			if loaded, err := backing.Records.Load(ctx, "crashed"); err != nil || heldOf(loaded) {
-				t.Fatalf("Record after Settle = held(%v), err=%v; want released", heldOf(loaded), err)
+			if loaded, err := backing.Records.Load(ctx, "crashed"); err != nil || testkit.Held(loaded) {
+				t.Fatalf("Record after Settle = held(%v), err=%v; want released", testkit.Held(loaded), err)
 			}
 
 			doc, err := runner.Record(ctx, "crashed")
@@ -189,7 +189,7 @@ func TestSettleCrashedRunInterruptsAndReleasesOnce(t *testing.T) {
 func TestSettleMidRunCompactionCrash(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 
 	head := core.NewHeader("mid-compact", "run-mid", 2)
 	seedCrashed(t, st, crashedSeed{
@@ -208,15 +208,15 @@ func TestSettleMidRunCompactionCrash(t *testing.T) {
 		},
 	})
 
-	counted := &settleTallyStore{parts: partsOf(st)}
-	runner := newRunnerOn(t, asStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
+	counted := &settleTallyStore{StoreParts: testkit.PartsOf(st)}
+	runner := newRunnerOn(t, testkit.AsStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 
 	settled, err := runner.Settle(ctx, "mid-compact")
 	if err != nil || !settled {
 		t.Fatalf("Settle after mid-Run compaction = (%v, %v), want (true, nil)", settled, err)
 	}
-	if loaded, err := st.Records.Load(ctx, "mid-compact"); err != nil || heldOf(loaded) {
-		t.Fatalf("Session after settle = held(%v), err=%v; want released", heldOf(loaded), err)
+	if loaded, err := st.Records.Load(ctx, "mid-compact"); err != nil || testkit.Held(loaded) {
+		t.Fatalf("Session after settle = held(%v), err=%v; want released", testkit.Held(loaded), err)
 	}
 	kinds := storedKinds(t, st, "mid-compact")
 	if count(kinds, core.EventKindRunEnded) != 1 || count(kinds, core.EventKindSessionReleased) != 1 {
@@ -240,13 +240,13 @@ func TestSettleMidRunCompactionCrash(t *testing.T) {
 func TestSettleRespectsLiveLocalAndRemoteWriters(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	model := newStagedModel(false, "done")
 	const address = "http://writer-a.example:8080"
 
 	a := messageRunner(t, st, "writer-a", address, model)
-	countedB := &settleTallyStore{parts: partsOf(st)}
-	b := messageRunner(t, asStore(countedB), "reader-b", "", testkit.EchoModel{})
+	countedB := &settleTallyStore{StoreParts: testkit.PartsOf(st)}
+	b := messageRunner(t, testkit.AsStore(countedB), "reader-b", "", testkit.EchoModel{})
 
 	created, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
 	if err != nil {
@@ -287,7 +287,7 @@ func TestSettleRespectsLiveLocalAndRemoteWriters(t *testing.T) {
 func TestSettleConcurrentInstancesSettleExactlyOnce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	a := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 	b := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 
@@ -334,7 +334,7 @@ func TestSettleConcurrentInstancesSettleExactlyOnce(t *testing.T) {
 		if n := count(storedKinds(t, st, id), core.EventKindRunEnded); n != 1 {
 			t.Fatalf("round %d: %d run_ended Events stored, want 1", i, n)
 		}
-		if loaded, err := st.Records.Load(ctx, id); err != nil || heldOf(loaded) {
+		if loaded, err := st.Records.Load(ctx, id); err != nil || testkit.Held(loaded) {
 			t.Fatalf("round %d: Session still held after race settle (err=%v)", i, err)
 		}
 	}
@@ -345,7 +345,7 @@ func TestSettleConcurrentInstancesSettleExactlyOnce(t *testing.T) {
 func TestSettleRefusals(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	head := core.NewHeader("crashed", "run-1", 1)
 	seedCrashed(t, st, crashedSeed{
 		id:       "crashed",
@@ -353,8 +353,8 @@ func TestSettleRefusals(t *testing.T) {
 		agent:    "echo",
 		events:   []core.Event{core.RunStarted{Header: head}},
 	})
-	counted := &settleTallyStore{parts: partsOf(st)}
-	runner := newRunnerOn(t, asStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
+	counted := &settleTallyStore{StoreParts: testkit.PartsOf(st)}
+	runner := newRunnerOn(t, testkit.AsStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 
 	if settled, err := runner.Settle(ctx, "missing"); settled || !errors.Is(err, record.ErrNotFound) {
 		t.Fatalf("Settle(missing) = (%v, %v), want (false, ErrNotFound)", settled, err)
@@ -372,7 +372,7 @@ func TestSettleRefusals(t *testing.T) {
 	}
 
 	// Closed (non-draining) Runner refuses settling a crashed Session.
-	closedRunner := newRunnerOn(t, asStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
+	closedRunner := newRunnerOn(t, testkit.AsStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 	if err := closedRunner.Close(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -390,7 +390,7 @@ func TestSettleRefusals(t *testing.T) {
 func TestSettleDetectsCrashedReplacementSessionDespiteWarmCopy(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := memStore()
+	st := testkit.MemStore()
 	runner := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 
 	const id = "reused"
