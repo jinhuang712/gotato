@@ -247,19 +247,6 @@ func (s *Sandbox) scratchpad(session models.SessionID) (string, error) {
 	return filepath.Join(s.cfg.ScratchDir, fsname.Encode(name)), nil
 }
 
-// scratchPath returns the Scratchpad and relative path when path lies inside it.
-func (s *Sandbox) scratchPath(session models.SessionID, path string) (dir, rel string) {
-	scratch, err := s.scratchpad(session)
-	// [SECURITY] an invalid Session ID cannot name a Scratchpad.
-	if err != nil {
-		return "", ""
-	}
-	if rel, ok := inside(scratch, path); ok {
-		return scratch, rel
-	}
-	return "", ""
-}
-
 // MakeScratchpad returns the Scratchpad of session, and creates the folder
 // when it is missing.
 func (s *Sandbox) MakeScratchpad(session models.SessionID) (string, error) {

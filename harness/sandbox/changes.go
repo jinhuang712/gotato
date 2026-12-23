@@ -229,19 +229,19 @@ func (s *Sandbox) trackRoots(ws string) []string {
 func dedupNestedRoots(all []string) []string {
 	var roots []string
 	for i, dir := range all {
-		inside := slices.ContainsFunc(all[:i], func(other string) bool { return within(other, dir) }) ||
-			slices.ContainsFunc(all[i+1:], func(other string) bool { return other != dir && within(other, dir) })
-		if !inside {
+		walked := slices.ContainsFunc(all[:i], func(other string) bool { return holds(other, dir) }) ||
+			slices.ContainsFunc(all[i+1:], func(other string) bool { return other != dir && holds(other, dir) })
+		if !walked {
 			roots = append(roots, dir)
 		}
 	}
 	return roots
 }
 
-// within reports whether path is dir, or lies below it.
-func within(dir, path string) bool {
-	rel, err := filepath.Rel(dir, path)
-	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+// holds reports whether path is dir, or lies below it.
+func holds(dir, path string) bool {
+	_, ok := below(dir, path)
+	return ok || dir == path
 }
 
 // addChanged puts files into meta: the first changedListMax of them, and the

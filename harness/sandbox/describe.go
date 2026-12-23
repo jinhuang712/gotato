@@ -2,9 +2,9 @@ package sandbox
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
-	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -23,20 +23,20 @@ var fileEnding = regexp.MustCompile(`^\.[A-Za-z0-9]{1,8}$`)
 // the type and size of any other file.
 func DescribeFile(path string) string {
 	info, err := os.Stat(path)
-	switch {
-	case err != nil:
+	if err != nil {
 		return "not found"
-	case info.IsDir():
+	}
+	head, err := readHead(path, describeHeadBytes)
+	switch {
+	case errors.Is(err, errFolder):
 		return "folder"
-	case !info.Mode().IsRegular():
-		// [LIVENESS] opening a pipe waits for someone to write to it.
+	case errors.Is(err, errSpecial):
 		return "special file"
 	}
 	kind := "file"
 	if ending := filepath.Ext(path); fileEnding.MatchString(ending) {
 		kind = strings.ToUpper(ending[1:]) + " file"
 	}
-	head, err := readUpTo(path, describeHeadBytes)
 	if err != nil {
 		return kind + ", " + describeBytes(info.Size())
 	}
@@ -48,16 +48,6 @@ func DescribeFile(path string) string {
 		return fmt.Sprintf("%s image, %s pixels", format.name, describeSize(width, height))
 	}
 	return format.name + " image, " + describeBytes(info.Size())
-}
-
-// readUpTo reads the first bytes of the file at path, n at most.
-func readUpTo(path string, n int64) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-	return io.ReadAll(io.LimitReader(f, n))
 }
 
 // uprightSize is the size of an image as a person sees it, read from the head

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -28,34 +27,31 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
-	target, failure := t.s.locate(use.SessionID, ws, args.Path)
-	if failure != "" {
-		return failedResult(failure, nil), nil
-	}
-	raw, err := os.ReadFile(target.real)
+	f := t.s.file(use.SessionID, ws, args.Path)
+	raw, err := f.read()
 	if errors.Is(err, fs.ErrNotExist) {
-		return failedResult(fmt.Sprintf("File not found: %s. Create a file with write.", target.rel), target.meta()), nil
+		return failedResult(fmt.Sprintf("File not found: %s. Create a file with write.", f.shown), f.meta()), nil
 	}
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot read %s: %v.", target.rel, err), target.meta()), nil
+		return failedResult(fmt.Sprintf("Cannot read %s: %v.", f.shown, err), f.meta()), nil
 	}
 	old := string(raw)
-	updated, places, failure := replace(old, target.rel, args)
+	updated, places, failure := replace(old, f.shown, args)
 	if failure != "" {
-		return failedResult(failure, target.meta()), nil
+		return failedResult(failure, f.meta()), nil
 	}
-	if _, err := writeAtomic(target.real, []byte(updated)); err != nil {
-		return failedResult(fmt.Sprintf("Cannot write %s: %v.", target.rel, err), target.meta()), nil
+	if _, err := f.replace([]byte(updated)); err != nil {
+		return failedResult(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
 	}
 	added, removed := lineCounts(old, updated)
-	text := fmt.Sprintf("Edited %s (+%d -%d)", target.rel, added, removed)
+	text := fmt.Sprintf("Edited %s (+%d -%d)", f.shown, added, removed)
 	if places > 1 {
-		text = fmt.Sprintf("Edited %s at %d places (+%d -%d)", target.rel, places, added, removed)
+		text = fmt.Sprintf("Edited %s at %d places (+%d -%d)", f.shown, places, added, removed)
 	}
 	if lines := len(splitLines(old)); 2*removed > lines {
-		text += fmt.Sprintf("\nThis edit replaced %d of the %d lines of %s. When most of a file changes, write sends the new file once, where edit sends the old lines and the new.", removed, lines, target.rel)
+		text += fmt.Sprintf("\nThis edit replaced %d of the %d lines of %s. When most of a file changes, write sends the new file once, where edit sends the old lines and the new.", removed, lines, f.shown)
 	}
-	return okResult(text, target.changed(added, removed)), nil
+	return okResult(text, changedMeta(f, added, removed)), nil
 }
 
 // replace returns content with old_text replaced, once or at every place,

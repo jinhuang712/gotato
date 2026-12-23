@@ -3,17 +3,14 @@ package sandbox
 import (
 	"bytes"
 	"cmp"
-	"errors"
 	"fmt"
 	"image"
 	"image/draw"
 	_ "image/gif" // view decodes a GIF to send its first frame
 	"image/jpeg"
 	"image/png"
-	"io"
 	"math"
 	"net/http"
-	"os"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -220,22 +217,6 @@ func describeTooManyBytes(path string, s shot, budget int, mode shellMode) strin
 	return fmt.Sprintf("%s is %d bytes as sent at %s, even as a JPEG, over the %d a result holds. "+
 		"View a smaller region of it, or shrink it with bash into $%s and view that.",
 		path, len(s.data), describeSize(s.width, s.height), budget, contract.ScratchpadEnv)
-}
-
-// readHead returns the first headBytes of the file at path, or all of a
-// shorter one.
-func readHead(path string) ([]byte, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-	head := make([]byte, headBytes)
-	n, err := io.ReadFull(f, head)
-	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
-		return nil, err
-	}
-	return head[:n], nil
 }
 
 // describeSize is "W×H".

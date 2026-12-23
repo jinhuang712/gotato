@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"image"
-	"os"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -95,9 +94,9 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
-	path := t.s.resolvePath(use.SessionID, ws, v.args.Path)
-	meta := t.s.pathMeta(use.SessionID, path)
-	shots, failure := v.run(path)
+	f := t.s.file(use.SessionID, ws, v.args.Path)
+	meta := f.meta()
+	shots, failure := v.run(f)
 	if err := ctx.Err(); err != nil {
 		return models.ToolResult{}, err
 	}
@@ -107,10 +106,10 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	return v.result(shots, meta), nil
 }
 
-// run reads the image at path and returns the images to send, or why it
+// run reads the image of f and returns the images to send, or why it
 // cannot.
-func (v *viewing) run(path string) ([]shot, string) {
-	if failure := v.load(path); failure != "" {
+func (v *viewing) run(f file) ([]shot, string) {
+	if failure := v.load(f); failure != "" {
 		return nil, failure
 	}
 	if v.t.blind {
@@ -124,24 +123,21 @@ func (v *viewing) run(path string) ([]shot, string) {
 		return withDetailOfFile(v.pic, s, v.t.limits), ""
 	}
 	if v.pic.format.mime == mimeWebP {
-		if failure := v.convert(path, "WebP"); failure != "" {
+		if failure := v.convert(f.path, "WebP"); failure != "" {
 			return nil, failure
 		}
 	}
 	return v.render(area)
 }
 
-// load reads and measures the image at path, converting a format a model
+// load reads and measures the image of f, converting a format a model
 // does not take.
-func (v *viewing) load(path string) string {
-	mode := v.t.s.shellMode()
-	if failure := checkFile(path, mode); failure != "" {
-		return failure
-	}
+func (v *viewing) load(f file) string {
+	path, mode := f.path, v.t.s.shellMode()
 	// The head tells what the file is, so a file that is no image, of any size, is not read whole.
-	head, err := readHead(path)
+	head, err := readHead(path, headBytes)
 	if err != nil {
-		return fmt.Sprintf("Cannot read %s: %v.", path, err)
+		return describeUnreadable(path, err, mode)
 	}
 	format := sniffImage(head)
 	switch {
@@ -154,9 +150,9 @@ func (v *viewing) load(path string) string {
 		return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP, and converts HEIC, TIFF and BMP. "+
 			"Inspect it with bash, for example: file %s", path, path)
 	}
-	data, err := os.ReadFile(path)
+	data, err := f.read()
 	if err != nil {
-		return fmt.Sprintf("Cannot read %s: %v.", path, err)
+		return describeUnreadable(path, err, mode)
 	}
 	v.pic = picture{data: data, format: format}
 	return v.measure()

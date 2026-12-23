@@ -7,9 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -23,9 +20,6 @@ const (
 	// readBufferBytes is the size of the buffer a file is read through.
 	readBufferBytes = 64 * 1024
 )
-
-// imageExtensions are the file extensions read refuses as images.
-var imageExtensions = []string{".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".ico", ".tif", ".tiff", ".heic"}
 
 // readTool is the read tool.
 type readTool struct{ s *Sandbox }
@@ -43,61 +37,14 @@ func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if failure != "" {
 		return failedResult(failure, nil), nil
 	}
-	path := t.s.resolvePath(use.SessionID, ws, args.Path)
-	meta := t.s.pathMeta(use.SessionID, path)
-	mode := t.s.shellMode()
-	if failure := checkReadable(path, mode); failure != "" {
-		return failedResult(failure, meta), nil
-	}
-	text, lines, failure := readWindow(path, args.Offset, args.Limit, mode)
+	f := t.s.file(use.SessionID, ws, args.Path)
+	meta := f.meta()
+	text, lines, failure := readWindow(f.path, args.Offset, args.Limit, t.s.shellMode())
 	if failure != "" {
 		return failedResult(failure, meta), nil
 	}
 	meta[contract.MetaLines] = lines
 	return okResult(text, meta), nil
-}
-
-// pathMeta builds standard file-tool result metadata, marking Scratchpad paths
-// consistently across read and view so downstream hooks ignore Scratchpad files.
-func (s *Sandbox) pathMeta(session models.SessionID, path string) map[string]string {
-	meta := map[string]string{contract.MetaPath: path}
-	if scratch, _ := s.scratchPath(session, path); scratch != "" {
-		meta[contract.MetaScratchpad] = "true"
-	}
-	return meta
-}
-
-// checkReadable returns why path cannot be read as text, or "".
-func checkReadable(path string, mode shellMode) string {
-	if failure := checkFile(path, mode); failure != "" {
-		return failure
-	}
-	// [LIMITATION] read returns text alone; an image is view's.
-	if slices.Contains(imageExtensions, strings.ToLower(filepath.Ext(path))) {
-		return fmt.Sprintf("%s is an image, and read returns text only. Look at it with the view tool.", path)
-	}
-	return ""
-}
-
-// checkFile returns why path names no file a tool can read, or "".
-func checkFile(path string, mode shellMode) string {
-	info, err := os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		if mode == shellDisabled {
-			return fmt.Sprintf("File not found: %s. Check the path.", path)
-		}
-		return fmt.Sprintf("File not found: %s. Check the path, or look for the file with bash (ls, fd, find).", path)
-	}
-	if err != nil {
-		return fmt.Sprintf("Cannot read %s: %v.", path, err)
-	}
-	if info.IsDir() {
-		if mode == shellDisabled {
-			return fmt.Sprintf("%s is a directory, and read returns text files only.", path)
-		}
-		return fmt.Sprintf("%s is a directory. List it with bash, for example: ls -la %s", path, path)
-	}
-	return ""
 }
 
 // window is the part of a file a read returns.
@@ -106,7 +53,6 @@ type window struct {
 	mode         shellMode
 	text         strings.Builder
 	last         int // the last line returned
-	full         bool
 }
 
 // fileLine is one line of a file as nextLine read it.
@@ -120,24 +66,21 @@ type fileLine struct {
 // add adds line number n to the window and reports whether the window takes
 // more lines.
 func (w *window) add(n int, l fileLine) bool {
-	line := l.text
-	if n < w.first || w.full {
+	if n < w.first {
 		return true
 	}
 	if n-w.first >= w.limit {
-		w.full = true
 		return false
 	}
 	// Count the last line's content before its newline. A full line at
 	// the cap needs no instruction to retrieve a nonexistent remainder.
 	if l.whole && w.text.Len()+l.size <= maxReadBytes {
-		w.text.Write(line)
+		w.text.Write(l.text)
 		w.last = n
 		return true
 	}
-	w.full = true
 	if w.last == 0 {
-		cut := line[:runeEnd(line[:maxReadBytes])]
+		cut := l.text[:runeEnd(l.text[:maxReadBytes])]
 		w.text.Write(cut)
 		if w.mode == shellEnabled {
 			fmt.Fprintf(&w.text, "\n[Line %d was cut at %d of %d bytes. Read the rest with bash, for example: cut -b %d- on that line.]\n",
@@ -150,39 +93,49 @@ func (w *window) add(n int, l fileLine) bool {
 	return false
 }
 
-// readWindow returns the text of lines offset to offset+limit-1 of path, the
-// range as "first-last", or why it cannot.
+// readWindow returns the text of lines offset to offset+limit-1 of the file at
+// path, the range as "first-last", or why it cannot.
 func readWindow(path string, offset, limit int, mode shellMode) (text, lines, failure string) {
-	offset = max(1, offset)
+	f, _, err := open(path)
+	if err != nil {
+		return "", "", describeUnreadable(path, err, mode)
+	}
+	defer func() { _ = f.Close() }()
+	r := bufio.NewReaderSize(f, readBufferBytes)
+	if failure := describeNoText(path, r, mode); failure != "" {
+		return "", "", failure
+	}
 	page := maxResultLines
 	if limit > 0 {
 		page = min(page, limit)
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return "", "", fmt.Sprintf("Cannot read %s: %v.", path, err)
-	}
-	defer func() { _ = f.Close() }()
-	r := bufio.NewReaderSize(f, readBufferBytes)
-	head, _ := r.Peek(binarySniffBytes)
-	if bytes.IndexByte(head, 0) >= 0 {
-		if mode == shellDisabled {
-			return "", "", fmt.Sprintf("%s is a binary file, and read returns text only.", path)
-		}
-		return "", "", fmt.Sprintf("%s is a binary file, and read returns text only. Inspect it with bash, for example: file %s", path, path)
-	}
-	w := &window{first: offset, limit: page, mode: mode}
+	w := &window{first: max(1, offset), limit: page, mode: mode}
 	count, err := eachLine(r, w.add)
-	if err != nil {
-		return "", "", fmt.Sprintf("Cannot read %s: %v.", path, err)
-	}
-	if count == 0 {
+	switch {
+	case err != nil:
+		return "", "", describeUnreadable(path, err, mode)
+	case count == 0:
 		return "[The file is empty.]", "0-0", ""
+	case w.last == 0:
+		return "", "", fmt.Sprintf("Offset %d is past the end: %s has %d lines.", w.first, path, count)
 	}
-	if w.last == 0 {
-		return "", "", fmt.Sprintf("Offset %d is past the end: %s has %d lines.", offset, path, count)
+	return w.result(count, limit), fmt.Sprintf("%d-%d", w.first, w.last), ""
+}
+
+// describeNoText says why the file at path, whose bytes r has, is not read as
+// text, or "" when it is. Its first bytes tell what it is, whatever its name.
+func describeNoText(path string, r *bufio.Reader, mode shellMode) string {
+	head, _ := r.Peek(binarySniffBytes)
+	switch {
+	case sniffImage(head[:min(len(head), headBytes)]).name != "":
+		// [LIMITATION] read returns text alone; an image is view's.
+		return fmt.Sprintf("%s is an image, and read returns text only. Look at it with the view tool.", path)
+	case bytes.IndexByte(head, 0) < 0:
+		return ""
+	case mode == shellDisabled:
+		return fmt.Sprintf("%s is a binary file, and read returns text only.", path)
 	}
-	return w.result(count, limit), fmt.Sprintf("%d-%d", offset, w.last), ""
+	return fmt.Sprintf("%s is a binary file, and read returns text only. Inspect it with bash, for example: file %s", path, path)
 }
 
 // result keeps the next page within the range requested by the caller.

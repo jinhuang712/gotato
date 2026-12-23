@@ -96,7 +96,7 @@ func TestReadResultStaysWithinOnePage(t *testing.T) {
 func TestReadRefusals(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "bin.dat"), "abc\x00def")
-	writeFile(t, filepath.Join(ws, "pic.png"), "not really")
+	writeImage(t, ws, "pic.png", encodePNG(t, gradient(2, 2)))
 	if err := os.Mkdir(filepath.Join(ws, "dir"), 0o755); err != nil {
 		t.Fatal(err)
 	}
