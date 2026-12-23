@@ -88,7 +88,7 @@ func TestCLIResumesADesktopSession(t *testing.T) {
 	}
 	id := found.Sessions[0].ID
 
-	before := d.history(id)
+	before := d.settled(id)
 	if runs := before.runs(); len(runs) != 1 {
 		t.Fatalf("Desktop started %d Runs, want one", len(runs))
 	}
@@ -111,7 +111,7 @@ func TestCLIResumesADesktopSession(t *testing.T) {
 		t.Fatalf("resume returned %+v and opened %v, want %s once", receipt, d.desktopOpens, id)
 	}
 	d.until("The desktop reply.")
-	afterResume := d.history(id)
+	afterResume := d.settled(id)
 	if want := append(before.runs(), receipt.Runs[0].ID); !slices.Equal(afterResume.runs(), want) {
 		t.Fatalf("Runs after resume %v, want %v", afterResume.runs(), want)
 	}
@@ -244,6 +244,21 @@ func (d *cliDay) history(id string) cliHistory {
 	var page cliHistory
 	d.startCLI("session", "events", id)(&page)
 	return page
+}
+
+// settled is the history once the Session is released, which is written a
+// moment after its Run ended.
+func (d *cliDay) settled(id string) cliHistory {
+	d.t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		page := d.history(id)
+		if n := len(page.Events); n > 0 && page.Events[n-1].Kind == "session_released" {
+			return page
+		}
+		if time.Now().After(deadline) {
+			d.t.Fatalf("Session %s was not released: %+v", id, page.Events)
+		}
+	}
 }
 
 func (h cliHistory) runs() []string {
