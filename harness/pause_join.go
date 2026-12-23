@@ -3,7 +3,6 @@ package harness
 import (
 	"context"
 	"errors"
-	"maps"
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
@@ -25,7 +24,7 @@ var _ core.TurnPreparer = holdPreparer{}
 // PrepareTurn implements core.TurnPreparer.
 func (p holdPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
 	id, run := string(pending.SessionID), pending.RunID
-	if here := p.h.pauses.begin(id, run); !here && !p.h.anyPausedElsewhere() {
+	if here := p.h.pauses.begin(id, run); !here && !p.h.peers.anyPaused() {
 		return core.TurnPrepared{}, nil
 	}
 	line, err := p.h.lineage(ctx, id)
@@ -38,7 +37,7 @@ func (p holdPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn)
 		}
 	}
 	// [LIMITATION] by the last look, so a helper that starts within lookEvery of the pause can have one Turn before it waits.
-	for _, root := range p.h.pausedElsewhere(line[1:]) {
+	for _, root := range p.h.peers.pausedOf(line[1:]) {
 		if err := p.h.joinDesk(ctx, root, id, run); err != nil {
 			return core.TurnPrepared{}, err
 		}
@@ -95,20 +94,8 @@ func (h *Harness) confirmPeerPaused(ctx context.Context, root string) (bool, err
 	if status.DataDir == h.cfg.DataDir && slices.Contains(status.Paused, root) {
 		return true, nil
 	}
-	h.clearPeerPaused(root, peer.socket)
+	h.peers.clearPaused(root, peer.socket)
 	return false, nil
-}
-
-func (h *Harness) clearPeerPaused(root, socket string) {
-	h.peers.mu.Lock()
-	defer h.peers.mu.Unlock()
-	if run, ok := h.peers.at[root]; ok && run.socket == socket && run.byPerson {
-		// [CONCURRENCY] peers.at is read outside mu by look, so replace it copy-on-write.
-		next := maps.Clone(h.peers.at)
-		run.byPerson = false
-		next[root] = run
-		h.peers.at = next
-	}
 }
 
 // holdRun holds run, of the Session id, under the pause name, which is in force,
@@ -128,30 +115,4 @@ func (h *Harness) holdRun(ctx context.Context, name, id string, run models.RunID
 		return host.ErrDraining
 	}
 	return nil
-}
-
-// pausedElsewhere lists those of ids that a person paused with their helpers in
-// another Daemon, by the last look.
-func (h *Harness) pausedElsewhere(ids []string) []string {
-	h.peers.mu.Lock()
-	defer h.peers.mu.Unlock()
-	var paused []string
-	for _, id := range ids {
-		if h.peers.at[id].byPerson {
-			paused = append(paused, id)
-		}
-	}
-	return paused
-}
-
-// anyPausedElsewhere reports whether pausedElsewhere lists any Session at all.
-func (h *Harness) anyPausedElsewhere() bool {
-	h.peers.mu.Lock()
-	defer h.peers.mu.Unlock()
-	for _, run := range h.peers.at {
-		if run.byPerson {
-			return true
-		}
-	}
-	return false
 }

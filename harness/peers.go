@@ -44,6 +44,45 @@ type peerRun struct {
 	byPerson bool
 }
 
+// clearPaused forgets that the Daemon at socket shows root as paused by a person.
+func (p *peers) clearPaused(root, socket string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if run, ok := p.at[root]; ok && run.socket == socket && run.byPerson {
+		// [CONCURRENCY] at is read outside mu by look, so replace it copy-on-write.
+		next := maps.Clone(p.at)
+		run.byPerson = false
+		next[root] = run
+		p.at = next
+	}
+}
+
+// pausedOf lists those of ids that a person paused with their helpers in
+// another Daemon, by the last look.
+func (p *peers) pausedOf(ids []string) []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var paused []string
+	for _, id := range ids {
+		if p.at[id].byPerson {
+			paused = append(paused, id)
+		}
+	}
+	return paused
+}
+
+// anyPaused reports whether pausedOf lists any Session at all.
+func (p *peers) anyPaused() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, run := range p.at {
+		if run.byPerson {
+			return true
+		}
+	}
+	return false
+}
+
 // lookAround looks at the other Daemons until the Harness closes.
 func (h *Harness) lookAround() {
 	tick := time.NewTicker(lookEvery)

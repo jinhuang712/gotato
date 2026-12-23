@@ -155,7 +155,7 @@ func TestJoiningAPauseOfAnotherDaemonAsksAgain(t *testing.T) {
 	peers[0].at(main)
 	peers[0].pauses(main)
 	p.h.look(t.Context())
-	if got := p.h.pausedElsewhere([]string{main, near}); !slices.Equal(got, []string{main}) {
+	if got := p.h.peers.pausedOf([]string{main, near}); !slices.Equal(got, []string{main}) {
 		t.Fatalf("paused in another Daemon by the last look: %q", got)
 	}
 
@@ -237,7 +237,7 @@ func TestJoiningAPauseOfAnotherDaemonFailsOnUncertainStatus(t *testing.T) {
 		t.Fatalf("joinDesk after recovery: %v", err)
 	}
 	<-doneLook
-	if keys := p.heldBy(near); len(keys) != 0 || len(p.h.pausedElsewhere([]string{remote})) != 0 {
-		t.Errorf("stale peer pause remained after recovery: keys=%q elsewhere=%q", keys, p.h.pausedElsewhere([]string{remote}))
+	if keys := p.heldBy(near); len(keys) != 0 || len(p.h.peers.pausedOf([]string{remote})) != 0 {
+		t.Errorf("stale peer pause remained after recovery: keys=%q elsewhere=%q", keys, p.h.peers.pausedOf([]string{remote}))
 	}
 }
