@@ -183,7 +183,7 @@ func (v *costView) toolLine(series *costSeries, tool costContent) {
 
 // contentTrack draws an amount beside the highest of the contents, in the color
 // that its kind has in the chart.
-func (v *costView) contentTrack(series *costSeries, content costContent, tall float32) {
+func (*costView) contentTrack(series *costSeries, content costContent, tall float32) {
 	share, amount := float32(0), content.amount
 	if most := series.contents[0].amount; most > 0 {
 		share = float32(amount / most)

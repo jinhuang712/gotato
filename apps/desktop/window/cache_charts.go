@@ -32,7 +32,7 @@ const (
 )
 
 // missInk is the color of the rings on the misses.
-func (v *cacheView) missInk() s.Color { return tokenSigns[tokenFresh].ink }
+func (*cacheView) missInk() s.Color { return tokenSigns[tokenFresh].ink }
 
 // charts builds the two charts, which share the cursor.
 func (v *cacheView) charts(layout ui.Reader[trendLayout]) {

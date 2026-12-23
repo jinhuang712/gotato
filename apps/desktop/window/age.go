@@ -10,7 +10,7 @@ import (
 // one past an hour, which no timer follows.
 func nextMinute(at, now time.Time) (time.Duration, bool) {
 	d := now.Sub(at)
-	return (d/time.Minute+1)*time.Minute - d, d < time.Hour
+	return d.Truncate(time.Minute) + time.Minute - d, d < time.Hour
 }
 
 // nextAge is how long until the next age of a row under an hour changes,

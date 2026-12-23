@@ -103,7 +103,7 @@ func foundRuns(spot findSpot, id, before, text string) []textRun {
 // foundSpans is text of the item id with each match of the find field
 // marked, the current one more strongly, as foundRuns cuts it. With
 // nothing to find, it is text alone.
-func (k kit) foundSpans(spot findSpot, id, before, text string) []ui.Span {
+func (k *kit) foundSpans(spot findSpot, id, before, text string) []ui.Span {
 	runs := foundRuns(spot, id, before, text)
 	spans := make([]ui.Span, len(runs))
 	for i, r := range runs {

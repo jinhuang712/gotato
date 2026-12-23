@@ -186,7 +186,7 @@ func stepLookOf(st contract.Step) stepLook {
 }
 
 // step builds one step in one line: a mark of its state and its label.
-func (v *cardsView) step(st contract.Step) {
+func (*cardsView) step(st contract.Step) {
 	look := stepLookOf(st)
 	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(look.ink))

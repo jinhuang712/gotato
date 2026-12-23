@@ -2,6 +2,7 @@ package window
 
 import (
 	"cmp"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -221,7 +222,7 @@ func (k *kit) providerMark(id, name string, size float32) {
 			ui.Icon(svg).Style(s.Width(size*markLogo), s.Height(size*markLogo), s.TextColor(k.look.text2), s.NoShrink(true))
 			return
 		}
-		letter := []rune(cmp.Or(name, "?"))[0]
+		letter, _ := utf8.DecodeRuneInString(cmp.Or(name, "?"))
 		ui.Text(capitalized(string(letter))).Style(s.FontSize(size*markLetter), s.FontWeight(weightMedium), s.TextColor(k.look.text2), s.SingleLine(true))
 	})
 }

@@ -139,7 +139,9 @@ func (*kit) solid(b ui.Element) ui.Element {
 
 // pill builds one of the pills.
 func (k *kit) pill(key, label string, svg *ui.SVG) ui.Element {
-	pill := ui.ButtonBase().Key(key).Label(label).Style(s.Height(controlHeight), s.Padding(0, pillPad, 0, pillPad), s.Radius(controlHeight/2), s.Margin(-(controlHeight+gapLoose), 0, 0, 0), s.FontSize(sizeCaption), s.TextColor(k.look.text2), s.Gap(gapTight), pillMotion)
+	pill := ui.ButtonBase().Key(key).Label(label).
+		Style(s.Height(controlHeight), s.Padding(0, pillPad, 0, pillPad), s.Margin(-(controlHeight+gapLoose), 0, 0, 0),
+			s.FontSize(sizeCaption), s.TextColor(k.look.text2), s.Gap(gapTight), pillMotion)
 	k.floating(pill, controlHeight/2)
 	return pill.Children(func() {
 		ui.Icon(svg).Style(s.Width(iconSmall), s.Height(iconSmall))

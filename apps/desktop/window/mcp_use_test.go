@@ -144,10 +144,12 @@ func TestAServersRowSaysHowItStands(t *testing.T) {
 			counted: true, context: [2]string{"73%", "12.8k tokens"}, calls: [2]string{"14 calls", "1.2s avg"}, process: [2]string{"84 MB", "2% CPU"}}},
 		{servers[1], mcpLine{key: "figma", name: "figma", state: contract.MCPStateConnected, under: "Connected · 3 of 3 tools", color: uses.servers["figma"].color, on: true,
 			counted: true, context: [2]string{"27%", "4.8k tokens"}, calls: [2]string{"3 calls", "3.8s avg"}, process: [2]string{"Remote"}}},
-		{servers[2], mcpLine{key: "tracker", name: "tracker", under: "Connection failed", tip: "The server answered 401", state: contract.MCPStateFailed, color: uses.servers["tracker"].color, on: true}},
+		{servers[2], mcpLine{key: "tracker", name: "tracker", under: "Connection failed", tip: "The server answered 401", state: contract.MCPStateFailed,
+			color: uses.servers["tracker"].color, on: true}},
 		{servers[3], mcpLine{key: "browser", name: "browser", under: "Off · 3 tools", state: contract.MCPStateOff}},
 		{disabled, mcpLine{key: "old", name: "old", under: "Off in Settings · 1 tool", state: contract.MCPStateOff, fixed: true}},
-		{idle, mcpLine{key: "new", name: "new", state: contract.MCPStateIdle, under: "Idle", on: true, counted: true, context: [2]string{"0%", "0 tokens"}, calls: [2]string{"Not called"}, process: [2]string{"Not running"}}},
+		{idle, mcpLine{key: "new", name: "new", state: contract.MCPStateIdle, under: "Idle", on: true, counted: true,
+			context: [2]string{"0%", "0 tokens"}, calls: [2]string{"Not called"}, process: [2]string{"Not running"}}},
 	} {
 		if got := serverLine(c.server, uses); got != c.want {
 			t.Errorf("%s:\n got %+v\nwant %+v", c.server.Name, got, c.want)
