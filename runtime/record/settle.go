@@ -121,17 +121,26 @@ func (s *Record) headerOf(runID models.RunID) core.Header {
 	return header
 }
 
-// tellCutOff writes cut, a Cut-off reply the last writer left, and after it the
-// notice that tells the model the reply stops there: the model is sent a
-// Cut-off reply only with that notice (core.ForModel).
+// tellCutOff writes cut, a Cut-off reply the last writer left, and the notice
+// that tells the model the reply stops there.
 func (s *Record) tellCutOff(cut models.Message) {
 	written := s.commit(core.ReplyCutOff{Header: s.header(), Message: cut.Clone(), Cause: codeInterrupted})
-	notice, told := cutOffNotice(cut, codeInterrupted, false)
+	if notice, told := s.noteCutOff(cut, written.Head().Number); told {
+		s.commit(core.NoticeCommitted{Header: s.header(), Message: notice.Clone()})
+	}
+}
+
+// noteCutOff puts after cut, a Cut-off reply of the Context, the notice that
+// tells the model the reply stops there: the model is sent a Cut-off reply only
+// with that notice (core.ForModel). causedBy is the number of the Entry that
+// holds the reply. A reply of white space alone gets none, and told is false.
+func (s *state) noteCutOff(cut models.Message, causedBy uint64) (notice models.Message, told bool) {
+	notice, told = cutOffNotice(cut, codeInterrupted, false)
 	if !told {
-		return
+		return notice, false
 	}
 	notice.ID = cut.ID + "-cut-off"
-	notice.Notice.CausedBy = written.Head().Number
+	notice.Notice.CausedBy = causedBy
 	s.messages = slices.Insert(s.messages, indexOf(s.messages, cut.ID)+1, notice)
-	s.commit(core.NoticeCommitted{Header: s.header(), Message: notice.Clone()})
+	return notice, true
 }

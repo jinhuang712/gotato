@@ -212,6 +212,12 @@ func TestCutOffReplyRebuiltFromPartsKeepsItsRun(t *testing.T) {
 	if len(messages) != 1 || messages[0].StopReason != models.StopReasonCutOff || messages[0].RunID != "run-x" {
 		t.Fatalf("rebuilt Messages = %+v, want one cut-off reply of run-x", messages)
 	}
+	// A fork of a Session that is streaming holds the reply as far as it got,
+	// and the model is sent it: a Cut-off reply is sent with its notice alone.
+	forked := record.Fork(view).Messages()
+	if sent := core.ForModel(forked); len(forked) != 2 || len(sent) != 2 || models.TextOf(sent[0]) != "half a reply" {
+		t.Fatalf("the fork holds %+v, of which the model is sent %+v; want the cut-off reply and its notice", forked, sent)
+	}
 }
 
 // A Record made from a Document goes on where the Document's Events stop, and

@@ -44,7 +44,8 @@ func forkedSpills(messages []models.Message, parentID, parentEpoch string) []mod
 //
 // A parent with a Run in flight is copied as its log shows it. The Tool calls of
 // that Run that have no result yet are answered in the fork as not finished at
-// the time of the fork.
+// the time of the fork, and a reply that was streaming is kept as a Cut-off
+// reply with the notice that tells the model of it.
 func Fork(parent *Record, options ...Option) *Record {
 	child := New(options...)
 	parent.mu.RLock()
@@ -52,6 +53,10 @@ func Fork(parent *Record, options ...Option) *Record {
 	child.parentID, child.parentSeq = parent.id, parent.log.head
 	child.messages = forkedSpills(cloneMessages(parent.messages), parent.id, parent.epoch)
 	forked().reword(child.messages, parent.left.answers)
+	for _, cut := range parent.left.cutOff {
+		// No Entry of the fork holds the reply: its first one holds the Context whole.
+		child.noteCutOff(cut, 0)
+	}
 	child.totals.usage = parent.totals.usage
 	child.compactions = slices.Clone(parent.compactions)
 	child.segments = parent.segments.inherited(parent.id, parent.epoch)
