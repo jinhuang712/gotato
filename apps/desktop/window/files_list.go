@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"path/filepath"
 
 	s "github.com/egoist/mygo/style"
@@ -77,7 +76,7 @@ func (v *filesView) filesPage(change func(timeline.FileChange), read func(usedIt
 func (v *filesView) fileRowCell(it fileItem, change func(timeline.FileChange), read func(usedItem)) {
 	switch {
 	case it.more > 0:
-		v.a.label(fmt.Sprintf("%d more", it.more)).Style(s.Padding(0, listPad), s.Grow(1), s.Basis(0))
+		v.a.label(grouped(it.more)+" more").Style(s.Padding(0, listPad), s.Grow(1), s.Basis(0))
 	case it.change.Path != "":
 		change(it.change)
 	default:

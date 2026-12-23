@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -59,7 +57,7 @@ func (b *sidebar) moreRow(it sideItem) {
 		Style(style.Height(rowHeight), style.Margin(noteMargin, 0, 0, 0), style.Padding(0, rowPad, 0, rowPad), style.Radius(radiusControl),
 			style.FontSize(sizeUI), style.TextColor(b.a.look.muted), ground).
 		Children(func() {
-			ui.Row().Style(style.Width(style.Fill)).Children(func() { ui.Text(fmt.Sprintf("%d not shown", it.count)).Style(style.SingleLine(true)) })
+			ui.Row().Style(style.Width(style.Fill)).Children(func() { ui.Text(grouped(it.count) + " not shown").Style(style.SingleLine(true)) })
 		}).
 		OnClick(func() { b.a.prefs.choose(viewShow, showAll) })
 }

@@ -106,7 +106,7 @@ func summaryOf(found searchFound, shown []contract.SessionFound, listed int) str
 	}
 	line := plural(len(shown), "conversation") + ", " + plural(matches, "match")
 	if hidden := listed - len(shown); hidden > 0 {
-		line += fmt.Sprintf("; the filters hide %d more", hidden)
+		line += "; the filters hide " + grouped(hidden) + " more"
 	}
 	return line
 }
@@ -151,7 +151,7 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 		if more := f.Count - len(f.Matches); more > 0 && len(f.Matches) > 0 {
 			ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.Padding(0, padControl, 0, padControl+iconSize+gapLoose), style.TextColor(s.a.look.muted)).Children(func() {
 				ui.Icon(iconPlus).Style(style.Width(placeIconSize-1), style.Height(placeIconSize-1), style.NoShrink(true))
-				ui.Text(fmt.Sprintf("%d more", more)).Style(style.FontSize(sizeCaption))
+				ui.Text(grouped(more) + " more").Style(style.FontSize(sizeCaption))
 			})
 		}
 	})

@@ -3,7 +3,6 @@ package window
 import (
 	"cmp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -235,6 +234,6 @@ func (s *searching) placeItems(m *letterMenu) {
 	for _, p := range f.offered(placesOf(listed)) {
 		name := s.a.spaces.places().name(p.dir)
 		key, _ := freeLetter(name, used)
-		m.Item(name, key).Radio(f.placed && f.place == p.dir).Note(strconv.Itoa(p.count)).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = true, p.dir }) })
+		m.Item(name, key).Radio(f.placed && f.place == p.dir).Note(grouped(p.count)).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = true, p.dir }) })
 	}
 }

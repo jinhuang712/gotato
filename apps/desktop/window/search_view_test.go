@@ -21,6 +21,7 @@ func TestTheSummaryOfASearch(t *testing.T) {
 		{searchFound{text: "refund"}, two, 2, "2 conversations, 3 matches"},
 		{searchFound{text: "refund"}, []contract.SessionFound{{Count: 1}}, 1, "1 conversation, 1 match"},
 		{searchFound{text: "refund"}, two, 5, "2 conversations, 3 matches; the filters hide 3 more"},
+		{searchFound{text: "refund"}, two, 1202, "2 conversations, 3 matches; the filters hide 1,200 more"},
 		{searchFound{text: "refund"}, nil, 4, "The filters hide the 4 conversations found."},
 		{searchFound{text: "refund"}, nil, 0, "No conversation holds “refund”."},
 		{searchFound{text: "refund", by: contract.SaidByPerson}, nil, 0, "You said “refund” in no conversation."},
