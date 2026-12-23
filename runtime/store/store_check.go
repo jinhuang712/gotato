@@ -7,10 +7,7 @@ import (
 	"maps"
 	"slices"
 	"sort"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -29,27 +26,10 @@ const MaxIDBytes = 100
 // FileStore refuses one whose file name would be too long, and a SQL store
 // keeps every other ID Gotato makes.
 func CheckID(id string) error {
-	reason := ""
-	switch {
-	case id == "":
-		reason = "it is empty"
-	case len(id) > MaxIDBytes:
-		reason = fmt.Sprintf("it is longer than %d bytes", MaxIDBytes)
-	case !utf8.ValidString(id):
-		reason = "it is not valid UTF-8"
-	case strings.IndexFunc(id, unicode.IsControl) >= 0:
-		reason = "it has a control character"
-	case strings.ContainsAny(id, `/\`):
-		reason = "it has a path separator"
-	case strings.Contains(id, ".."):
-		reason = `it has ".."`
-	case strings.HasPrefix(id, "."):
-		reason = `it starts with "."`
+	if reason := keyProblem(id, MaxIDBytes); reason != "" {
+		return fmt.Errorf("%w %q: %s", ErrInvalidID, id, reason)
 	}
-	if reason == "" {
-		return nil
-	}
-	return fmt.Errorf("%w %q: %s", ErrInvalidID, id, reason)
+	return nil
 }
 
 // CheckBatch checks that entries continue position after without a gap, that a

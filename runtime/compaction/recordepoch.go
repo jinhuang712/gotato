@@ -31,16 +31,21 @@ func sameRecord(ctx context.Context, log EntryLog, id, epoch string) (bool, erro
 		return err == nil && loaded.Header.Epoch == epoch, err
 	}
 	// [CONTRACT] an EntryLog that is not Records has no Load; the exported Extension is asked for the first Entry.
-	entries, err := log.Log(ctx, id, 0, 1)
+	created, err := firstEpoch(ctx, log, id)
 	if errors.Is(err, record.ErrNotFound) {
 		return false, nil
 	}
+	return created == epoch, err
+}
+
+// firstEpoch is the epoch that the first Entry of the Record under id holds,
+// or "" when that Entry is not there.
+func firstEpoch(ctx context.Context, log EntryLog, id string) (string, error) {
+	entries, err := log.Log(ctx, id, 0, 1)
 	if err != nil || len(entries) == 0 || entries[0].Seq != 1 || entries[0].Kind != core.EventKindSessionCreated {
-		return false, err
+		return "", err
 	}
 	event, err := entries[0].Event(models.SessionID(id))
-	if created, isCreated := event.(core.SessionCreated); isCreated {
-		return created.RecordEpoch == epoch, err
-	}
-	return false, err
+	created, _ := event.(core.SessionCreated)
+	return created.RecordEpoch, err
 }

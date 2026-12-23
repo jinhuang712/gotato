@@ -18,26 +18,31 @@ const MaxDefinitionKeyBytes = 128
 // A store calls it first, so all of them refuse the same keys the same way.
 func CheckDefinitionKey(kind, name string) error {
 	for _, part := range []struct{ what, s string }{{"kind", kind}, {"name", name}} {
-		reason := ""
-		switch s := part.s; {
-		case s == "":
-			reason = "it is empty"
-		case len(s) > MaxDefinitionKeyBytes:
-			reason = fmt.Sprintf("it is longer than %d bytes", MaxDefinitionKeyBytes)
-		case !utf8.ValidString(s):
-			reason = "it is not valid UTF-8"
-		case strings.IndexFunc(s, unicode.IsControl) >= 0:
-			reason = "it has a control character"
-		case strings.ContainsAny(s, `/\`):
-			reason = "it has a path separator"
-		case strings.Contains(s, ".."):
-			reason = `it has ".."`
-		case strings.HasPrefix(s, "."):
-			reason = `it starts with "."`
-		}
-		if reason != "" {
+		if reason := keyProblem(part.s, MaxDefinitionKeyBytes); reason != "" {
 			return fmt.Errorf("%w: definition %s %q: %s", ErrInvalidID, part.what, part.s, reason)
 		}
 	}
 	return nil
+}
+
+// keyProblem is why no store should keep something under key, or "": every
+// store must be able to name it, a file store by a file of its own.
+func keyProblem(key string, maxBytes int) string {
+	switch {
+	case key == "":
+		return "it is empty"
+	case len(key) > maxBytes:
+		return fmt.Sprintf("it is longer than %d bytes", maxBytes)
+	case !utf8.ValidString(key):
+		return "it is not valid UTF-8"
+	case strings.IndexFunc(key, unicode.IsControl) >= 0:
+		return "it has a control character"
+	case strings.ContainsAny(key, `/\`):
+		return "it has a path separator"
+	case strings.Contains(key, ".."):
+		return `it has ".."`
+	case strings.HasPrefix(key, "."):
+		return `it starts with "."`
+	}
+	return ""
 }

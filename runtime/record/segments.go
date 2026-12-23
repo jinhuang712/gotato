@@ -318,11 +318,8 @@ func checkAscending(number, previous int) error {
 func (s *Record) MergeSegments(why core.CompactionWhy, merged core.Segment, replaces []int, tail []models.Message, compaction *core.Compaction) (core.Segment, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if len(merged.Merged) == 0 || len(replaces) == 0 {
-		return core.Segment{}, models.ErrorOf(models.CodeInvalidArgument, "record: a merge names the Segments it stands for and the ones it replaces")
-	}
-	if len(replaces) > len(s.segments.used) || !slices.Equal(replaces, s.segments.used[:len(replaces)]) {
-		return core.Segment{}, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: a merge replaces the first Segments of the Context %v, not %v", s.segments.used, replaces))
+	if err := s.checkReplacedLocked(merged.Merged, replaces); err != nil {
+		return core.Segment{}, err
 	}
 	if merged.Number == 0 {
 		merged.Number = s.segments.max + 1
@@ -343,6 +340,18 @@ func (s *Record) MergeSegments(why core.CompactionWhy, merged core.Segment, repl
 		return core.Segment{}, err
 	}
 	return closed, nil
+}
+
+// checkReplacedLocked refuses a merge that does not say which Segments it
+// stands for, or whose replaces are not the Context's first ones.
+func (s *Record) checkReplacedLocked(standsFor []core.MergedSegment, replaces []int) error {
+	if len(standsFor) == 0 || len(replaces) == 0 {
+		return models.ErrorOf(models.CodeInvalidArgument, "record: a merge names the Segments it stands for and the ones it replaces")
+	}
+	if len(replaces) > len(s.segments.used) || !slices.Equal(replaces, s.segments.used[:len(replaces)]) {
+		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("record: a merge replaces the first Segments of the Context %v, not %v", s.segments.used, replaces))
+	}
+	return nil
 }
 
 func (s *Record) checkpointSegmentsLocked(why core.CompactionWhy, numbers []int, tail []models.Message, compaction *core.Compaction) error {

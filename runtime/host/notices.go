@@ -61,46 +61,54 @@ func (r *Runner) Notice(ctx context.Context, request NoticeRequest) (NoticeResul
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	switch {
-	case strings.TrimSpace(request.SessionID) == "":
-		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: session ID is required"))
-	case strings.TrimSpace(request.Kind) == "":
-		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind is required"))
-	case !noticeKind(request.Kind):
-		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind holds a character other than a letter, a digit, _ or -"))
-	case core.ReservedNoticeKind(request.Kind):
-		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice kind "+request.Kind+" is reserved"))
-	case strings.TrimSpace(request.Text) == "":
-		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: notice text is required"))
+	if problem := request.problem(); problem != "" {
+		return NoticeResult{}, notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: "+problem))
 	}
 	if r.Draining() {
 		return NoticeResult{}, ErrDraining
 	}
-	result := NoticeResult{SessionID: request.SessionID}
-	handle, err := r.liveRun(ctx, request.SessionID)
+	number, id, err := r.writeNotice(ctx, request)
 	if err != nil {
 		return NoticeResult{}, err
 	}
+	return NoticeResult{SessionID: request.SessionID, Number: number, MessageID: string(id)}, nil
+}
+
+// problem is why no notice can be made of the request, or "".
+func (request NoticeRequest) problem() string {
+	switch {
+	case strings.TrimSpace(request.SessionID) == "":
+		return "session ID is required"
+	case strings.TrimSpace(request.Kind) == "":
+		return "notice kind is required"
+	case !noticeKind(request.Kind):
+		return "notice kind holds a character other than a letter, a digit, _ or -"
+	case core.ReservedNoticeKind(request.Kind):
+		return "notice kind " + request.Kind + " is reserved"
+	case strings.TrimSpace(request.Text) == "":
+		return "notice text is required"
+	}
+	return ""
+}
+
+// writeNotice queues the notice with the Run that is going on this Instance,
+// or else in the Record.
+func (r *Runner) writeNotice(ctx context.Context, request NoticeRequest) (uint64, models.MessageID, error) {
+	handle, err := r.liveRun(ctx, request.SessionID)
+	if err != nil {
+		return 0, "", err
+	}
 	if handle != nil {
 		number, id, err := handle.notice(ctx, request.Kind, request.Text)
-		switch {
-		case err == nil:
-			result.Number, result.MessageID = number, string(id)
-			return result, nil
-		case !gone(err):
-			return NoticeResult{}, err
+		if err == nil || !gone(err) {
+			return number, id, err
 		}
 		// The Run ended as the notice arrived: no Run is going.
 	}
 	if err := r.checkWriter(ctx, request.SessionID); err != nil {
-		return NoticeResult{}, err
+		return 0, "", err
 	}
-	number, id, err := r.noticeBetweenRuns(ctx, request)
-	if err != nil {
-		return NoticeResult{}, err
-	}
-	result.Number, result.MessageID = number, string(id)
-	return result, nil
+	return r.noticeBetweenRuns(ctx, request)
 }
 
 // notice puts a notice in the live Session's queue, or fails with

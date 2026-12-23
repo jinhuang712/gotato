@@ -246,23 +246,31 @@ func (c *cli) prescanMachineFlags(args []string) {
 
 // store opens the configured Session store.
 func (c *cli) store() (store.Store, string, error) {
-	dir := c.storeDir
-	if dir == "" {
-		if home := c.getenv("GOTATO_HOME"); home != "" {
-			dir = filepath.Join(home, "sessions")
-		} else {
-			userHome, err := os.UserHomeDir()
-			if err != nil {
-				return store.Store{}, "", err
-			}
-			dir = filepath.Join(userHome, ".gotato", "sessions")
-		}
+	dir, err := c.sessionsDir()
+	if err != nil {
+		return store.Store{}, "", err
 	}
 	st, err := store.NewFileStore(dir)
 	if err != nil {
 		return store.Store{}, dir, err
 	}
 	return store.Store{Records: st, Liveness: st}, dir, nil
+}
+
+// sessionsDir is the folder of the store: the one a flag names, or else the one
+// of GOTATO_HOME, or else of the person's home.
+func (c *cli) sessionsDir() (string, error) {
+	if c.storeDir != "" {
+		return c.storeDir, nil
+	}
+	if home := c.getenv("GOTATO_HOME"); home != "" {
+		return filepath.Join(home, "sessions"), nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".gotato", "sessions"), nil
 }
 
 // listAll reads every page of the store's listing.

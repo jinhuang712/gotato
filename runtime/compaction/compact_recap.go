@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -79,22 +80,28 @@ func writeRecap(ctx context.Context, store SegmentStore, call compactCall, close
 		return recapOutcome{}, failCompaction(store, why, ctxErr, out.usage, call.started)
 	}
 	text := strings.TrimSpace(models.TextOf(message))
+	if out.failed(cmp.Or(contextErr, writeErr), text, why) {
+		return out, nil
+	}
+	out.name, out.text = call.Recap.Name(), text
+	out.suggestedBudgetTokens = historyBudget(message, request.SegmentBudgetTokens)
+	return out, nil
+}
+
+// failed notes why there is no Recap, and reports whether there is none: err
+// ended it, or the model wrote no text.
+func (out *recapOutcome) failed(err error, text string, why core.CompactionWhy) bool {
 	switch {
-	case contextErr != nil:
-		out.failure = recapCause(contextErr)
-		out.failureText = errorText(contextErr)
-	case errors.Is(writeErr, ErrNoRecapContext) && why == core.CompactionWhyOverflow:
+	case errors.Is(err, ErrNoRecapContext) && why == core.CompactionWhyOverflow:
 		out.failure = recapSkippedOverflow
-	case writeErr != nil:
-		out.failure = recapCause(writeErr)
-		out.failureText = errorText(writeErr)
+	case err != nil:
+		out.failure, out.failureText = recapCause(err), errorText(err)
 	case text == "":
 		out.failure = recapEmpty
 	default:
-		out.name, out.text = call.Recap.Name(), text
-		out.suggestedBudgetTokens = historyBudget(message, request.SegmentBudgetTokens)
+		return false
 	}
-	return out, nil
+	return true
 }
 
 func recapContext(ctx context.Context, build func(context.Context) (models.ModelRequest, error)) (*models.ModelRequest, error) {

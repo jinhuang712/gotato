@@ -100,14 +100,7 @@ func (h *Handler) notice(w http.ResponseWriter, r *http.Request) {
 // the caller, which answers not_writer.
 func (h *Handler) forwarded(w http.ResponseWriter, r *http.Request, err error, body []byte) bool {
 	address, ok := host.WriterOf(err)
-	if !ok || h.forward == nil || address == "" || r.Header.Get(ForwardedHeader) != "" {
-		return false
-	}
-	if h.forwardAllow == nil || !h.forwardAllow(address) {
-		return false
-	}
-	base, parseErr := url.Parse(address)
-	if parseErr != nil || (base.Scheme != "http" && base.Scheme != "https") || base.Host == "" {
+	if !ok || r.Header.Get(ForwardedHeader) != "" || !h.forwardsTo(address) {
 		return false
 	}
 	target := strings.TrimRight(address, "/") + r.URL.RequestURI()
@@ -129,6 +122,17 @@ func (h *Handler) forwarded(w http.ResponseWriter, r *http.Request, err error, b
 	w.WriteHeader(response.StatusCode)
 	_, _ = io.Copy(w, response.Body)
 	return true
+}
+
+// forwardsTo reports whether a request may be sent on to the Instance at
+// address: forwarding is on, and the address is one the service allows and an
+// http(s) URL.
+func (h *Handler) forwardsTo(address string) bool {
+	if h.forward == nil || address == "" || h.forwardAllow == nil || !h.forwardAllow(address) {
+		return false
+	}
+	base, err := url.Parse(address)
+	return err == nil && (base.Scheme == "http" || base.Scheme == "https") && base.Host != ""
 }
 
 // hopByHop are the headers that belong to one connection and are not relayed

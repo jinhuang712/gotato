@@ -1,6 +1,7 @@
 package profile
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -175,17 +176,15 @@ func (t TaskSpec) apply(p AgentProfile) AgentProfile {
 	if t.RunTimeout != 0 {
 		p.RunTimeout = t.RunTimeout
 	}
-	if t.Sampling.Temperature != nil {
-		p.Sampling.Temperature = t.Sampling.Temperature
-	}
-	if t.Sampling.MaxTokens != 0 {
-		p.Sampling.MaxTokens = t.Sampling.MaxTokens
-	}
-	if t.Sampling.ReasoningEffort != "" {
-		p.Sampling.ReasoningEffort = t.Sampling.ReasoningEffort
-	}
-	if t.Sampling.ReasoningSummary != "" {
-		p.Sampling.ReasoningSummary = t.Sampling.ReasoningSummary
-	}
+	p.Sampling = samplingOver(p.Sampling, t.Sampling)
 	return p
+}
+
+// samplingOver is base with what own sets put over it.
+func samplingOver(base, own models.Sampling) models.Sampling {
+	base.Temperature = cmp.Or(own.Temperature, base.Temperature)
+	base.MaxTokens = cmp.Or(own.MaxTokens, base.MaxTokens)
+	base.ReasoningEffort = cmp.Or(own.ReasoningEffort, base.ReasoningEffort)
+	base.ReasoningSummary = cmp.Or(own.ReasoningSummary, base.ReasoningSummary)
+	return base
 }

@@ -475,18 +475,29 @@ func (a *Session) consumeControl(ctx context.Context, runID models.RunID, turn m
 // continues with, and stores its MessageCommitted with the source that
 // produced it. taken is the lease the Message was taken under.
 func (a *Session) commitContinuation(ctx context.Context, runID models.RunID, turn models.TurnNumber, item control, taken *lease) *models.RuntimeError {
-	message, source := item.message, item.source
+	message, err := a.commitTaken(runID, turn, item, taken)
+	if err != nil {
+		return err
+	}
+	a.stage(MessageCommitted{Header: NewHeader(a.def.id, runID, turn), Message: message, Source: item.source})
+	return a.flush(ctx)
+}
+
+// commitTaken commits the Message of item to the Transcript, settles its lease
+// and returns the Message as it was committed. The caller stages the Event that
+// carries it.
+func (a *Session) commitTaken(runID models.RunID, turn models.TurnNumber, item control, taken *lease) (models.Message, *models.RuntimeError) {
+	message := item.message
 	if message.ID == "" {
 		message.ID = models.MessageID(nextID("message"))
 	}
 	message.RunID = runID
 	if err := a.commitMessage(message); err != nil {
-		a.dropUncommitted(runID, turn, message.ID, source, taken)
-		return asRuntimeError(err)
+		a.dropUncommitted(runID, turn, message.ID, item.source, taken)
+		return models.Message{}, asRuntimeError(err)
 	}
 	taken.done()
-	a.stage(MessageCommitted{Header: NewHeader(a.def.id, runID, turn), Message: message.Clone(), Source: source})
-	return a.flush(ctx)
+	return message.Clone(), nil
 }
 
 // dropUncommitted stores the MessageDropped of a taken message that cannot be

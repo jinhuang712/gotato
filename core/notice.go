@@ -210,17 +210,12 @@ func noticeQueuedNumber(events []Event, id models.MessageID) uint64 {
 // when there is none. taken is the lease the notice was taken under, nil for
 // one that never waited.
 func (a *Session) commitNotice(ctx context.Context, runID models.RunID, turn models.TurnNumber, item control, taken *lease) *models.RuntimeError {
-	message, number := item.message, item.number
-	if message.ID == "" {
-		message.ID = models.MessageID(nextID("message"))
+	item.source = MessageSourceNotice
+	message, err := a.commitTaken(runID, turn, item, taken)
+	if err != nil {
+		return err
 	}
-	message.RunID = runID
-	if err := a.commitMessage(message); err != nil {
-		a.dropUncommitted(runID, turn, message.ID, MessageSourceNotice, taken)
-		return asRuntimeError(err)
-	}
-	taken.done()
-	a.stage(NoticeCommitted{Header: NewHeader(a.def.id, runID, turn), Message: message.Clone(), Queued: number})
+	a.stage(NoticeCommitted{Header: NewHeader(a.def.id, runID, turn), Message: message, Queued: item.number})
 	return a.flush(ctx)
 }
 

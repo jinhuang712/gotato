@@ -256,24 +256,26 @@ func runCompact(ctx context.Context, store SegmentStore, call compactCall) (Resu
 	if call.minTokens > 0 && estimateTokens(stretch) < call.minTokens {
 		return skippedResult(store, all, CompactReasonBelowMinTokens), nil
 	}
-	if call.why == "" {
-		call.why = core.CompactionWhyOnDemand
-	}
+	call.why = cmp.Or(call.why, core.CompactionWhyOnDemand)
 	cut, err := call.cutOf(store, stretch)
-	if err != nil {
-		call.started = time.Now()
-		store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
-		return Result{}, failCompaction(store, call.why, err, nil, call.started)
-	}
-	if cut <= 0 {
+	if err == nil && cut <= 0 {
 		return skippedResult(store, all, CompactReasonNothingToClose), nil
 	}
 	call.started = time.Now()
 	store.Emit(core.CompactionStarted{Header: sessionHeader(store), Why: call.why})
-	if call.why == core.CompactionWhyOverflow && call.overflowRequest != nil && call.Recap != nil {
+	if err != nil {
+		return Result{}, failCompaction(store, call.why, err, nil, call.started)
+	}
+	if call.asksOverflowed() {
 		return call.closeOverflow(ctx, store, all, stretch, cut)
 	}
 	return call.closeStretch(ctx, store, all, stretch, cut)
+}
+
+// asksOverflowed reports whether the Recap is asked for with the request that
+// was too long, cut to fit.
+func (call compactCall) asksOverflowed() bool {
+	return call.why == core.CompactionWhyOverflow && call.overflowRequest != nil && call.Recap != nil
 }
 
 // closeStretch closes the first cut Messages of stretch, the tail that ends

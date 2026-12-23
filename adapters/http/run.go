@@ -95,13 +95,14 @@ func (h *Handler) runStream(w http.ResponseWriter, r *http.Request) {
 	// gets there: it answers the status and headers a run answers, before the
 	// stream starts.
 	result, runErr := h.runner.StreamRunAdmitted(r.Context(), request, start, sink)
-	if !started && runErr != nil && result.SessionID == "" {
+	refused := runErr != nil && result.SessionID == ""
+	if refused && !started {
 		writeFailure(w, runErr)
 		return
 	}
 	start()
 	switch {
-	case runErr != nil && result.SessionID == "":
+	case refused:
 		data, _ := json.Marshal(failureOf(runErr))
 		fmt.Fprintf(w, "event: error\ndata: %s\n\n", data)
 	case errors.Is(runErr, host.ErrNotPersisted):

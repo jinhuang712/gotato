@@ -347,37 +347,45 @@ func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if err := a.admissionError(operation); err != nil {
+	cmd := sessionCommand{kind: kind, ctx: ctx, message: message, source: source, result: make(chan promptResponse, 1)}
+	if err := a.admit(cmd, operation); err != nil {
 		return RunResult{}, err
+	}
+	return settled(cmd, operation)
+}
+
+// admit takes the admission token and hands cmd to the Session goroutine,
+// which gives the token back once the Run ends. When it returns an error,
+// nothing was handed over.
+func (a *Session) admit(cmd sessionCommand, operation string) error {
+	if err := a.admissionError(operation); err != nil {
+		return err
 	}
 	// A context that has ended admits nothing: without the check the select
 	// below picks at random between sending the command and giving up.
-	if err := ctx.Err(); err != nil {
-		return RunResult{}, notRunBeforeAdmission(err, operation)
+	if err := cmd.ctx.Err(); err != nil {
+		return notRunBeforeAdmission(err, operation)
 	}
-
 	select {
 	case a.life.admission <- struct{}{}:
 	default:
-		return RunResult{}, runtimeError(models.CodeBusy, operation, "Session is already processing a Run", nil)
+		return runtimeError(models.CodeBusy, operation, "Session is already processing a Run", nil)
 	}
-	releaseAdmission := true
-	defer func() {
-		if releaseAdmission {
-			<-a.life.admission
-		}
-	}()
-
-	cmd := sessionCommand{kind: kind, ctx: ctx, message: message, source: source, result: make(chan promptResponse, 1)}
 	select {
 	case a.life.commands <- cmd:
-		releaseAdmission = false
-	case <-ctx.Done():
-		return RunResult{}, notRunBeforeAdmission(ctx.Err(), operation)
+		return nil
+	case <-cmd.ctx.Done():
+		<-a.life.admission
+		return notRunBeforeAdmission(cmd.ctx.Err(), operation)
 	case <-a.life.closeSignal:
-		return RunResult{}, a.admissionError(operation)
+		<-a.life.admission
+		return a.admissionError(operation)
 	}
+}
 
+// settled waits for the RunResult of cmd, which was admitted.
+func settled(cmd sessionCommand, operation string) (RunResult, error) {
+	ctx := cmd.ctx
 	select {
 	case response := <-cmd.result:
 		return response.result, response.err

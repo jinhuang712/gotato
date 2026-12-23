@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
@@ -139,12 +140,13 @@ func decodeCompact(p *AgentProfile, c *CompactDoc) error {
 // from the model. decodeAgentProfile reads it back through a Catalog that holds
 // the same names.
 func EncodeAgentProfile(p AgentProfile) ([]byte, error) {
-	c := p.Compact
-	parts := c.Trigger != nil || c.Cut != nil || c.Builder != nil || c.Recap != nil || c.Merge != nil || c.WindowTokens != 0
-	if len(p.ToolSources) > 0 || len(p.PickSources) > 0 || len(p.Extensions) > 0 || p.ToolSearcher != nil || p.ContextBuilder != nil || p.ReadBack != nil || parts {
+	if holdsGoValues(p) || p.Compact.WindowTokens != 0 {
 		return nil, fmt.Errorf("%w: AgentProfile %q", ErrNotData, p.Name)
 	}
-	d := AgentProfileDoc{Name: p.Name, Instruction: p.Instruction, Model: p.ModelName, MaxEffect: string(p.MaxEffect), Sampling: p.Sampling, Limits: p.Limits}
+	d := AgentProfileDoc{
+		Name: p.Name, Instruction: p.Instruction, Model: p.ModelName, MaxEffect: string(p.MaxEffect),
+		Sampling: p.Sampling, Limits: p.Limits, Compact: encodeCompact(p.Compact),
+	}
 	for _, tool := range p.Tools {
 		d.Tools = append(d.Tools, tool.Spec().ID)
 	}
@@ -154,14 +156,28 @@ func EncodeAgentProfile(p AgentProfile) ([]byte, error) {
 	if p.RunTimeout != 0 {
 		d.RunTimeout = p.RunTimeout.String()
 	}
-	if c.CeilingTokens != 0 || c.SoftCeilingTokens != 0 || c.SegmentBudgetTokens != 0 || c.DropReasoning || c.Location != nil {
-		d.Compact = &CompactDoc{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
-			SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
-		if c.Location != nil {
-			d.Compact.Location = c.Location.String()
-		}
-	}
 	return json.Marshal(d)
+}
+
+// holdsGoValues reports whether p is made of more than data: a part of it is
+// code that no document can name.
+func holdsGoValues(p AgentProfile) bool {
+	c := p.Compact
+	return len(p.ToolSources)+len(p.PickSources)+len(p.Extensions) > 0 ||
+		slices.ContainsFunc([]any{p.ToolSearcher, p.ContextBuilder, p.ReadBack, c.Trigger, c.Cut, c.Builder, c.Recap, c.Merge}, func(part any) bool { return part != nil })
+}
+
+// encodeCompact is the document of c, or nil when c sets nothing.
+func encodeCompact(c compaction.Compactor) *CompactDoc {
+	d := CompactDoc{CeilingTokens: c.CeilingTokens, SoftCeilingTokens: c.SoftCeilingTokens,
+		SegmentBudgetTokens: c.SegmentBudgetTokens, DropReasoning: c.DropReasoning}
+	if c.Location != nil {
+		d.Location = c.Location.String()
+	}
+	if d == (CompactDoc{}) {
+		return nil
+	}
+	return &d
 }
 
 // decodeStrict reads one JSON value into v and refuses a field v does not have
