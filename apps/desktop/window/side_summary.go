@@ -2,7 +2,6 @@ package window
 
 import (
 	"slices"
-	"strconv"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -94,7 +93,7 @@ func (b *sidebar) foldedEnd(it sideItem) {
 					ui.Box().Key(i).Children(func() { b.a.stateMark(run.state) })
 				}
 				if run.state == cardIdle || run.counted() {
-					ui.Text(strconv.Itoa(run.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.FontFeatures("tnum"),
+					ui.Text(grouped(run.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.FontFeatures("tnum"),
 						style.TextColor(cardSigns[run.state].ink))
 				}
 			})

@@ -2,7 +2,6 @@ package window
 
 import (
 	"encoding/json"
-	"fmt"
 	"strconv"
 
 	"github.com/egoist/mygo/ui"
@@ -75,7 +74,7 @@ func toolMeta(t *timeline.ToolCall) string {
 		return "exit " + code
 	}
 	if n := changedCount(t.Metadata); n > 0 {
-		return fmt.Sprintf("%d changed", n)
+		return grouped(n) + " changed"
 	}
 	return seconds(t.Elapsed)
 }

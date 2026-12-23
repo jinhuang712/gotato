@@ -2,7 +2,6 @@ package window
 
 import (
 	"slices"
-	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -60,7 +59,7 @@ func (v *progressView) historyBar() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
 					ui.Icon(iconHistory).Style(s.Width(iconSize-2), s.Height(iconSize-2))
 					ui.Text("History").Style(s.SingleLine(true))
-					v.figuresOf(func() string { return strconv.Itoa(len(v.plans.Get())) }, v.look.muted)
+					v.figuresOf(func() string { return grouped(len(v.plans.Get())) }, v.look.muted)
 				})
 			})
 		})

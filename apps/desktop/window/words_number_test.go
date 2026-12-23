@@ -67,3 +67,15 @@ func TestPluralGroupsAndEnds(t *testing.T) {
 		}
 	}
 }
+
+// A count of others is written in the same digits wherever it stands, and so is
+// the count of a tally.
+func TestACountOfOthersIsGrouped(t *testing.T) {
+	c := outOf{1234, 5678}
+	if c.words() != "1,234 of 5,678" || c.tight() != "1,234/5,678" || c.spaced() != "1,234 / 5,678" {
+		t.Errorf("%+v reads %q, %q and %q", c, c.words(), c.tight(), c.spaced())
+	}
+	if got := (tally{n: 1234, word: "files"}).says(); got != "1,234 files" {
+		t.Errorf("a tally reads %q", got)
+	}
+}

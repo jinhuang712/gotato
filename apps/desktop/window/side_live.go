@@ -18,7 +18,7 @@ type liveFacts struct {
 	doing string
 	// steps is how far the Agent's plan is, and step the name of the one a card
 	// names. text is the last text of the Run that is written to its end.
-	steps stepCount
+	steps outOf
 	step  string
 	text  string
 }

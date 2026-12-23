@@ -1,8 +1,6 @@
 package window
 
 import (
-	"strconv"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -143,7 +141,7 @@ func (v *cardsView) cacheKinds(g grid, over float32) {
 func (v *cardsView) cacheFacts(g grid, over float32) {
 	ui.DynamicOn(v.a.usage.facts.Get, func(f cacheFacts) {
 		rows := []tableRow{
-			{mark: v.a.glyph(iconMisses), name: "Misses", value: strconv.Itoa(f.misses)},
+			{mark: v.a.glyph(iconMisses), name: "Misses", value: grouped(f.misses)},
 		}
 		if f.why != whyUnknown {
 			rows = append(rows, tableRow{mark: v.a.glyph(iconLastMiss), name: "Last miss", value: missSigns[f.why].name})

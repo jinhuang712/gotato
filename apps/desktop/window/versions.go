@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
@@ -54,7 +53,7 @@ func (a *App) versions(v *streamView, it *timeline.Item) {
 			a.versionArrow(v, it, -1, "Previous version", iconChevronLeft)
 			ui.Text(func() string {
 				all := cv.state().Versions(it)
-				return fmt.Sprintf("%d / %d", slices.Index(all, it)+1, len(all))
+				return outOf{slices.Index(all, it) + 1, len(all)}.spaced()
 			}).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 			a.versionArrow(v, it, 1, "Next version", iconChevronRight)
 		})

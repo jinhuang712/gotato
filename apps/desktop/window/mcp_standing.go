@@ -92,17 +92,19 @@ func withOff(list contract.MCPServerList, off []string) contract.MCPServerList {
 
 // mcpSummary counts the servers and the tools a conversation has.
 type mcpSummary struct {
-	connected, total, tools, failed int
+	// connected is how many of the servers are.
+	connected     outOf
+	tools, failed int
 	// failure is the first server that failed.
 	failure string
 }
 
 func mcpSummaryOf(list contract.MCPServerList) mcpSummary {
-	result := mcpSummary{total: len(list.Servers)}
+	result := mcpSummary{connected: outOf{all: len(list.Servers)}}
 	for _, server := range list.Servers {
 		switch st := standingOf(server); st.state {
 		case contract.MCPStateConnected:
-			result.connected++
+			result.connected.n++
 			result.tools += st.enabled
 		case contract.MCPStateFailed:
 			result.failed++
@@ -111,5 +113,3 @@ func mcpSummaryOf(list contract.MCPServerList) mcpSummary {
 	}
 	return result
 }
-
-func (m mcpSummary) ratio() string { return fmt.Sprintf("%d/%d", m.connected, m.total) }

@@ -42,6 +42,17 @@ func grouped(n int) string {
 	return text
 }
 
+// outOf is how many of all there are, such as the steps done of a plan.
+type outOf struct{ n, all int }
+
+// The forms an outOf is written in: beside a title, at the end of a line of a
+// small card, in a sentence, and what follows the first number when that is a
+// figure of its own.
+func (c outOf) spaced() string { return grouped(c.n) + " " + c.after() }
+func (c outOf) tight() string  { return grouped(c.n) + "/" + grouped(c.all) }
+func (c outOf) words() string  { return grouped(c.n) + " of " + grouped(c.all) }
+func (c outOf) after() string  { return "/ " + grouped(c.all) }
+
 // The counts a number is written in past them. From wholeThousands on a card
 // writes the thousands with no decimal.
 const (

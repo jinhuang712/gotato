@@ -2,7 +2,6 @@ package window
 
 import (
 	"cmp"
-	"fmt"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -171,7 +170,7 @@ func (r *suggestedRules) suggestionPager(now *ui.Memo[suggestion]) {
 		return r.a.iconButton(key, svg, label).Disabled(off).Style(s.Disabled(s.Opacity(alphaMuted))).OnClick(func() { r.turnSuggestion(by) })
 	}
 	arrow("previous-rule", iconArrowLeft, "Previous", -1, func() bool { return now.Get().at == 0 }).Style(s.Margin(0, 0, 0, -gapTight))
-	ui.Text(func() string { return fmt.Sprintf("%d of %d", now.Get().at+1, now.Get().of) }).
+	ui.Text(func() string { return outOf{now.Get().at + 1, now.Get().of}.words() }).
 		Style(s.FontSize(sizeUI), s.TextColor(r.a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, 2))
 	arrow("next-rule", iconArrowRight, "Next", 1, func() bool { return now.Get().at+1 >= now.Get().of })
 }

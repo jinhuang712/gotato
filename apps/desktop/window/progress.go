@@ -1,9 +1,6 @@
 package window
 
 import (
-	"fmt"
-	"strconv"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -98,7 +95,7 @@ func (v *cardsView) clearedFace(card CardPref) {
 		})
 		return
 	}
-	ui.DynamicOn(func() int { return len(a.convs.earlierPlans()) }, func(n int) { a.cardFigure(progressTitle, strconv.Itoa(n), "earlier", a.look.text) })
+	ui.DynamicOn(func() int { return len(a.convs.earlierPlans()) }, func(n int) { a.cardFigure(progressTitle, grouped(n), "earlier", a.look.text) })
 }
 
 // progressFace builds what the card of the progress shows at its size. Over
@@ -119,8 +116,8 @@ func (v *cardsView) progressFace(card CardPref) {
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
-		ui.DynamicOn(func() stepCount { return a.convs.plan().count() }, func(now stepCount) {
-			a.cardFigure(progressTitle, strconv.Itoa(now.done), fmt.Sprint("/ ", now.of), a.look.text)
+		ui.DynamicOn(func() outOf { return a.convs.plan().count() }, func(now outOf) {
+			a.cardFigure(progressTitle, grouped(now.n), now.after(), a.look.text)
 		})
 	}
 }

@@ -57,7 +57,7 @@ func cardSays(f cardFacts) string {
 // Each size says what it is made to say in each state, and a line with
 // nothing to say is left out.
 func TestCardLines(t *testing.T) {
-	live := liveFacts{doing: "Reading a.go", text: "On it.", steps: stepCount{done: 3, of: 5}, step: "Check"}
+	live := liveFacts{doing: "Reading a.go", text: "On it.", steps: outOf{3, 5}, step: "Check"}
 	done := contract.SessionInfo{Last: lastRun("completed", 0)}
 	failed := contract.SessionInfo{Last: &contract.LastRun{Status: "failed", Error: contract.CauseInterrupted, Reply: "half"}}
 	for _, c := range []struct {

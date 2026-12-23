@@ -3,7 +3,6 @@ package window
 import (
 	"reflect"
 	"slices"
-	"strconv"
 
 	"github.com/egoist/mygo/ui"
 
@@ -112,14 +111,14 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 	tallies := u.tallies()
 	switch {
 	case card.Size == cardMedium:
-		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.total)))
+		v.headLine(l.title, v.totalFigure(grouped(u.total)))
 		rows := make([]tableRow, len(u.kinds))
 		for i, k := range u.kinds {
-			rows[i] = tableRow{mark: v.glyph(k.kind.mark), name: k.kind.name, value: strconv.Itoa(k.count)}
+			rows[i] = tableRow{mark: v.glyph(k.kind.mark), name: k.kind.name, value: grouped(k.count)}
 		}
 		v.table(mediumGrid.look(rows), listOver, rows)
 	case card.Size == cardLarge:
-		v.headLine(l.title, v.totalFigure(strconv.Itoa(u.total)))
+		v.headLine(l.title, v.totalFigure(grouped(u.total)))
 		v.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l, columns) })
 	case card.Place == placeComposer:
 		v.lineFace(l.title, tallies)
@@ -160,7 +159,7 @@ func smallFits(tallies []tally, total int) (fit []tally, gap, apart float32) {
 func tallyRun(tallies []tally, gap, apart float32) float32 {
 	wide := apart * float32(len(tallies)-1)
 	for _, t := range tallies {
-		wide += kindSmall + gap + textWidth(strconv.Itoa(t.n), sizeCaption)
+		wide += kindSmall + gap + textWidth(t.count(), sizeCaption)
 	}
 	return wide
 }

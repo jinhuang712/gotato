@@ -2,7 +2,6 @@ package window
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"time"
 
@@ -161,5 +160,5 @@ func (c *compactSizes) suggestShort() string {
 	if sizes.Compactions >= sizes.NeedsCompactions {
 		return ""
 	}
-	return fmt.Sprintf("%d of %d compactions", sizes.Compactions, sizes.NeedsCompactions)
+	return outOf{sizes.Compactions, sizes.NeedsCompactions}.words() + " compactions"
 }

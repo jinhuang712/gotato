@@ -1,8 +1,6 @@
 package window
 
 import (
-	"strconv"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -54,7 +52,7 @@ func (v *mcpView) tally(m mcpSummary) tally {
 func (v *mcpView) lineWidth() float32 {
 	m := mcpSummaryOf(v.here())
 	t := v.tally(m)
-	return iconSize + kindGap + 2*gapLoose + textWidth("MCP", sizeCaption) + textWidth(m.ratio(), sizeCaption) + textWidth(strconv.Itoa(t.n), sizeCaption)
+	return iconSize + kindGap + 2*gapLoose + textWidth("MCP", sizeCaption) + textWidth(m.connected.tight(), sizeCaption) + textWidth(t.count(), sizeCaption)
 }
 
 // The sizes of the medium and the large card, in points, and the shares of the
@@ -97,12 +95,12 @@ func (v *mcpView) smallCard(card CardPref, m mcpSummary) {
 	t := v.tally(m)
 	if card.Place == placeComposer {
 		a.oneLine("MCP", func() {
-			a.figures(m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
+			a.figures(m.connected.tight(), a.look.text2).Tooltip(m.connected.tight() + " connected")
 			a.tallyCell(t, iconSize, kindGap)
 		})
 		return
 	}
-	a.cardFigure(mcpTitle, strconv.Itoa(m.connected), "/ "+strconv.Itoa(m.total), a.look.text)
+	a.cardFigure(mcpTitle, grouped(m.connected.n), m.connected.after(), a.look.text)
 	ui.Row().Style(s.Height(cardHead), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		a.mark(t.mark, t.ink, iconSize)
 		a.figures(t.says(), t.ink)
@@ -111,7 +109,7 @@ func (v *mcpView) smallCard(card CardPref, m mcpSummary) {
 
 func (v *mcpView) mediumCard(m mcpSummary) {
 	a := v.a
-	a.headLine(mcpTitle, func() { a.figures(m.ratio()+" connected", a.look.text2) })
+	a.headLine(mcpTitle, func() { a.figures(m.connected.tight()+" connected", a.look.text2) })
 	t := v.tally(m)
 	note := t.says() + " enabled"
 	switch {
@@ -156,7 +154,7 @@ func (v *mcpView) largeCard(list contract.MCPServerList, m mcpSummary) {
 			ui.Box().Style(s.Width(cardIconSlot), s.NoShrink(true))
 			a.figures(mcpTitle, a.look.text2)
 		})
-		v.statusCell(nil, a.look.text2, m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
+		v.statusCell(nil, a.look.text2, m.connected.tight(), a.look.text2).Tooltip(m.connected.tight() + " connected")
 		a.figures("Tools", a.look.text2).Style(mcpToolsCell, cardActive(s.X(-cardIconSlot))).Tooltip("Enabled tools")
 	})
 	for _, server := range list.Servers {
@@ -187,7 +185,7 @@ func (v *mcpView) cardServer(server contract.MCPServerInfo) {
 	name, count, countInk := a.look.text, notKnown, a.look.muted
 	switch st.state {
 	case contract.MCPStateConnected:
-		count, countInk = strconv.Itoa(st.enabled), a.look.text
+		count, countInk = grouped(st.enabled), a.look.text
 	case contract.MCPStateOff:
 		name = a.look.text2
 	}

@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
@@ -71,7 +70,7 @@ func stepAt(steps []contract.Step, state contract.StepState) int {
 func (p plan) stateIn(run timeline.Run) planState {
 	count := p.count()
 	switch {
-	case count.of > 0 && count.done == count.of:
+	case count.all > 0 && count.n == count.all:
 		return planDone
 	case run.Status == core.RunStatusCanceled:
 		return planStopped
@@ -123,20 +122,12 @@ func (p plan) inCard() contract.Step {
 	return p.steps[p.cardStep()]
 }
 
-func (p plan) count() stepCount { return countOf(p.steps) }
+func (p plan) count() outOf { return countOf(p.steps) }
 
-// stepCount is how many steps of a plan are done, of all of them.
-type stepCount struct{ done, of int }
-
-func countOf(steps []contract.Step) stepCount {
-	return stepCount{timeline.Semantic{Steps: steps}.Done(), len(steps)}
+// countOf is how many of steps are done.
+func countOf(steps []contract.Step) outOf {
+	return outOf{timeline.Semantic{Steps: steps}.Done(), len(steps)}
 }
-
-// The forms a stepCount is written in: beside a title, at the end of a line of
-// a small card, and in a sentence.
-func (n stepCount) spaced() string { return fmt.Sprintf("%d / %d", n.done, n.of) }
-func (n stepCount) tight() string  { return fmt.Sprintf("%d/%d", n.done, n.of) }
-func (n stepCount) words() string  { return fmt.Sprintf("%d of %d", n.done, n.of) }
 
 // numberedStep is a step of a plan with its place among the steps, which keys
 // its row.

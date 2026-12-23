@@ -263,7 +263,7 @@ func isWide(r rune) bool {
 
 // count is how far the plan is in a few characters, and "" without steps.
 func (l liveFacts) count() string {
-	if l.steps.of == 0 {
+	if l.steps.all == 0 {
 		return ""
 	}
 	return l.steps.tight()
@@ -272,7 +272,7 @@ func (l liveFacts) count() string {
 // progress is how far the plan is and the step a card names, and "" without
 // steps.
 func (l liveFacts) progress() string {
-	if l.steps.of == 0 {
+	if l.steps.all == 0 {
 		return ""
 	}
 	return l.steps.words() + " · " + l.step

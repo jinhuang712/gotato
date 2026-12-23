@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -45,7 +43,7 @@ func findCount(at, count int) string {
 	if count == 0 {
 		return "No matches"
 	}
-	return fmt.Sprintf("%d of %d", wrapAt(at, count)+1, count)
+	return outOf{wrapAt(at, count) + 1, count}.words()
 }
 
 // key takes the keys of the find field: Enter and Shift+Enter move

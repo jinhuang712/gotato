@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -191,7 +190,7 @@ func (v *costView) spoken() string {
 		return "Total " + v.sum() + unit
 	}
 	place, _ := v.cursor.at()
-	parts := []string{fmt.Sprintf("Request %d of %d: %s", place, len(series.requests), v.name(r).title), v.one() + unit}
+	parts := []string{"Request " + outOf{place, len(series.requests)}.words() + ": " + v.name(r).title, v.one() + unit}
 	for _, kind := range series.kinds() {
 		parts = append(parts, tokenSigns[kind].word()+" "+series.text(r.amounts[kind]))
 	}

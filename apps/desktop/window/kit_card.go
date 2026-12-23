@@ -1,8 +1,6 @@
 package window
 
 import (
-	"fmt"
-	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -84,7 +82,10 @@ type tally struct {
 }
 
 // says writes a tally in words, "2 running".
-func (t tally) says() string { return fmt.Sprint(t.n, " ", t.word) }
+func (t tally) says() string { return t.count() + " " + t.word }
+
+// count writes how many there are.
+func (t tally) count() string { return grouped(t.n) }
 
 // wordsOf writes the tallies in words, "2 running, 1 done".
 func wordsOf(tallies []tally) string {
@@ -99,7 +100,7 @@ func wordsOf(tallies []tally) string {
 func tallyWidth(title string, tallies []tally) float32 {
 	all := textWidth(title, sizeCaption)
 	for _, t := range tallies {
-		all += kindApart + iconSize + kindGap + textWidth(strconv.Itoa(t.n), sizeCaption)
+		all += kindApart + iconSize + kindGap + textWidth(t.count(), sizeCaption)
 	}
 	return all
 }
@@ -142,7 +143,7 @@ func (k *kit) totalFigure(total string) func() {
 func (k *kit) counted(title string, n int) {
 	ui.Row().Style(s.Padding(0, 0, 0, cardIconSlot), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
 		k.figures(title, k.look.text2)
-		k.figures(strconv.Itoa(n), k.look.text).Style(stressed)
+		k.figures(grouped(n), k.look.text).Style(stressed)
 	})
 }
 
@@ -189,7 +190,7 @@ func figureFits(figure, of string, style s.Attr) bool {
 func (k *kit) tallyCell(t tally, size, gap float32) {
 	ui.Row().Tooltip(t.says()).Style(s.Gap(gap), s.NoShrink(true)).Children(func() {
 		k.mark(t.mark, t.ink, size)
-		k.figures(strconv.Itoa(t.n), k.look.text)
+		k.figures(t.count(), k.look.text)
 	})
 }
 
@@ -232,7 +233,7 @@ func (k *kit) smallFace(title string, total int, tallies []tally) {
 // smallFaceWith builds a small card of the sidebar as smallFace does, with the
 // room between its icons and counts that the caller chose.
 func (k *kit) smallFaceWith(title string, total int, tallies []tally, gap, apart float32) {
-	k.cardFigure(title, strconv.Itoa(total), "", k.look.text)
+	k.cardFigure(title, grouped(total), "", k.look.text)
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(apart)).Children(func() { k.tallyLine(tallies, kindSmall, gap) })
 }
 
@@ -248,7 +249,7 @@ func (k *kit) inspectionCounts(total, label string, kinds []tally, extra func())
 					ui.Row().Style(s.Gap(kindGap), s.NoShrink(true)).Children(func() {
 						k.mark(t.mark, t.ink, iconSize)
 						k.figures(capitalized(t.word), k.look.text2)
-						k.figures(strconv.Itoa(t.n), k.look.text).Style(stressed)
+						k.figures(t.count(), k.look.text).Style(stressed)
 					})
 				}
 			})
@@ -270,7 +271,7 @@ func measurementHeading(value func() string, extra func()) {
 // and its count at the end.
 func (k *kit) rowsHead(name string, count int, over float32) {
 	ui.Column().Style(s.Padding(over, listPad, 0, listPad)).Children(func() {
-		headingRow(name, func() { k.figures(strconv.Itoa(count), k.look.muted) })
+		headingRow(name, func() { k.figures(grouped(count), k.look.muted) })
 	})
 }
 
