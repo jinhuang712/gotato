@@ -15,8 +15,8 @@ type InspectConfig struct {
 }
 
 // Inspect reports the Context a Run against the Session would send now. It
-// builds the live Session a Run would build and asks it, so the report includes the
-// Agent's Extensions, Tools and model options, and says whether the next Run
+// builds the live Session a Run would build and asks it, so the report includes
+// the Agent's Extensions, Tools and model options, and says whether the next Run
 // compacts the Session first. config overrides the Agent's instruction for this
 // inspection alone. The Session is not changed.
 func (r *Runner) Inspect(ctx context.Context, sessionID string, config InspectConfig) (record.Report, error) {
@@ -28,20 +28,13 @@ func (r *Runner) Inspect(ctx context.Context, sessionID string, config InspectCo
 	if err != nil {
 		return record.Report{}, err
 	}
-	live, auto, err := r.buildSession(ctx, spec, s, buildConfig{override: config})
-	if err != nil {
-		return record.Report{}, err
-	}
-	defer func() { _ = live.Close(context.Background()) }()
-	inspection, err := live.InspectContext(ctx)
+	inspection, auto, err := r.inspectNext(ctx, spec, s, config)
 	if err != nil {
 		return record.Report{}, err
 	}
 	report := reportOf(inspection)
 	report.SessionID = s.ID()
 	report.Compactions = s.Compactions()
-	if auto != nil {
-		describeCompaction(auto, &report, inspection.Request)
-	}
+	describeCompaction(auto, &report, inspection.Request)
 	return report, nil
 }

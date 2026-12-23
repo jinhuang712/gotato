@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -11,8 +12,8 @@ import (
 )
 
 // Compact compacts a Session explicitly, under the Session lock, and closes a
-// Segment (compaction.Compact), and merges the oldest Segments when they then pass
-// their budget. It runs the Session's Agent's Compactor: its parts, its
+// Segment (compaction.Compact), and merges the oldest Segments when they then
+// pass their budget. It runs the Session's Agent's Compactor: its parts, its
 // Recap writer, its time zone, the Model's window, the ceiling in force, the
 // Segments' budget and the size of the kept tail. opts changes this call only:
 // KeepMessages, MinTokens and a Recap writer, which like the Agent's gets the
@@ -72,20 +73,25 @@ func withAgentModel(writer compaction.RecapWriter, model models.Model) (out comp
 
 // recapContext returns what a Recap written by a model sends as its prefix:
 // the request the Agent's next model call would send for the Session now,
-// built by a live Session that is inspected and not run.
+// as inspectNext reports it.
 func (r *Runner) recapContext(spec profile.AgentProfile, rec *record.Record) func(context.Context) (models.ModelRequest, error) {
 	return func(ctx context.Context) (models.ModelRequest, error) {
-		live, _, err := r.buildSession(ctx, spec, rec, buildConfig{})
-		if err != nil {
-			return models.ModelRequest{}, err
-		}
-		defer func() { _ = live.Close(context.Background()) }()
-		inspection, err := live.InspectContext(ctx)
-		if err != nil {
-			return models.ModelRequest{}, err
-		}
-		return inspection.Request, nil
+		inspection, _, err := r.inspectNext(ctx, spec, rec, InspectConfig{})
+		return inspection.Request, err
 	}
+}
+
+// inspectNext reports what the next Run of the Session rec holds would send, by
+// a live Session that is inspected and not run, with the AutoCompactor of that
+// Run.
+func (r *Runner) inspectNext(ctx context.Context, spec profile.AgentProfile, rec *record.Record, override InspectConfig) (core.ContextInspection, *compaction.AutoCompactor, error) {
+	live, auto, err := r.buildSession(ctx, spec, rec, buildConfig{override: override})
+	if err != nil {
+		return core.ContextInspection{}, nil, err
+	}
+	defer func() { _ = live.Close(context.Background()) }()
+	inspection, err := live.InspectContext(ctx)
+	return inspection, auto, err
 }
 
 // defaultSoftCeilingTokens is the soft ceiling of a model priced alike at every

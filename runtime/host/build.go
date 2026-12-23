@@ -23,13 +23,12 @@ type buildConfig struct {
 
 // buildSession builds the live Session for one Run from its AgentProfile: every
 // SessionOption is the Runner's, built from the profile's typed fields and the
-// Record's tool switches. override replaces the instruction for an inspection
+// Record's tool switches. config.override replaces the instruction for an inspection
 // only; a Run passes none. With a writer, the writer is its Transcript, so every
 // step of a Run is written as it happens; without one the Record is, and keeps
 // the Session's Events in memory. extra options come after the Agent's own, and
 // NewSession refuses one that repeats a single-valued option.
 func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s *record.Record, config buildConfig, extra ...core.SessionOption) (*core.Session, *compaction.AutoCompactor, error) {
-	transcript := sessionTranscript(s, config.writer)
 	instruction := spec.Instruction
 	if config.override.Instruction != "" {
 		instruction = config.override.Instruction
@@ -40,12 +39,12 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 	options := []core.SessionOption{
 		core.WithModel(spec.Model),
 		core.WithInstruction(instruction),
-		core.WithTranscript(transcript),
+		core.WithTranscript(sessionTranscript(s, config.writer)),
 		core.WithContextBuilder(contextBuilderOf(spec)),
 		core.WithCacheKey(sessionCacheKey(s)),
 		core.WithSampling(spec.Sampling),
+		core.WithExtension(auto),
 	}
-	options = append(options, core.WithExtension(auto))
 	for _, extension := range spec.Extensions {
 		options = append(options, core.WithExtension(extension))
 	}
@@ -70,11 +69,11 @@ func (r *Runner) buildSession(ctx context.Context, spec profile.AgentProfile, s 
 		options = append(options, core.WithLimits(*spec.Limits))
 	}
 	options = append(options, extra...)
-	agent, err := core.NewSession(ctx, options...)
+	live, err := core.NewSession(ctx, options...)
 	if err != nil {
 		return nil, nil, err
 	}
-	return agent, auto, nil
+	return live, auto, nil
 }
 
 // toolSetOption installs set on a live Session the way its mode says.
@@ -92,24 +91,22 @@ func toolSetOption(set profile.ToolSet) core.SessionOption {
 // sessionTranscript is the Transcript of a live Session over s: the writer
 // when there is one, or else s, unjournaled.
 func sessionTranscript(s *record.Record, writer *store.Writer) core.Transcript {
+	if writer != nil {
+		return writer
+	}
 	// Without a writer nothing is stored: the live Session numbers its Events
 	// on its own stream, and does not use the Record's numbers, which are
 	// positions in the log that this Run does not write.
-	var transcript core.Transcript = unjournaled{s}
-	if writer != nil {
-		transcript = writer
-	}
-	return transcript
+	return unjournaled{s}
 }
 
 // contextBuilderOf is the profile's ContextBuilder, or the full history when
 // it sets none.
 func contextBuilderOf(spec profile.AgentProfile) core.ContextBuilder {
-	builder := spec.ContextBuilder
-	if builder == nil {
-		builder = core.FullHistoryContext()
+	if spec.ContextBuilder != nil {
+		return spec.ContextBuilder
 	}
-	return builder
+	return core.FullHistoryContext()
 }
 
 // unjournaled is a Record as a Transcript that is not a Journal, so a Session

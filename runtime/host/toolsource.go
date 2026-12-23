@@ -1,9 +1,9 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"slices"
-	"sort"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -100,23 +100,43 @@ func SessionIDFromContext(ctx context.Context) models.SessionID {
 // profile's PickSources, under the same cap and switches.
 type pickedTools struct{ *sessionTools }
 
+// Tools implements core.ToolSource.
 func (t pickedTools) Tools(ctx context.Context) ([]models.Tool, error) {
-	return t.supply(ctx, nil, t.spec.PickSources)
+	return toolsOf(t.offered(ctx, nil, t.spec.PickSources))
 }
 
+// Tools implements core.ToolSource.
 func (t *sessionTools) Tools(ctx context.Context) ([]models.Tool, error) {
-	return t.supply(ctx, t.spec.Tools, t.spec.ToolSources)
+	return toolsOf(t.offered(ctx, t.spec.Tools, t.spec.ToolSources))
 }
 
 // all is every Tool of the Agent that is not of a ToolSet: its own, and those
 // of its ToolSources and PickSources.
-func (t *sessionTools) all(ctx context.Context) ([]models.Tool, error) {
-	return t.supply(ctx, t.spec.Tools, slices.Concat(t.spec.ToolSources, t.spec.PickSources))
+func (t *sessionTools) all(ctx context.Context) ([]offeredTool, error) {
+	return t.offered(ctx, t.spec.Tools, slices.Concat(t.spec.ToolSources, t.spec.PickSources))
 }
 
-// supply is static and the Tools of sources that the Session is offered, in ID
+// offeredTool is a Tool the Session is offered, with its Spec.
+type offeredTool struct {
+	tool models.Tool
+	spec models.ToolSpec
+}
+
+// toolsOf are the Tools of offered, or err.
+func toolsOf(offered []offeredTool, err error) ([]models.Tool, error) {
+	if err != nil {
+		return nil, err
+	}
+	tools := make([]models.Tool, len(offered))
+	for i, o := range offered {
+		tools[i] = o.tool
+	}
+	return tools, nil
+}
+
+// offered is static and the Tools of sources that the Session is offered, in ID
 // order.
-func (t *sessionTools) supply(ctx context.Context, static []models.Tool, sources []core.ToolSource) ([]models.Tool, error) {
+func (t *sessionTools) offered(ctx context.Context, static []models.Tool, sources []core.ToolSource) ([]offeredTool, error) {
 	if t.session != nil {
 		ctx = context.WithValue(ctx, sessionIDKey{}, models.SessionID(t.session.ID()))
 	}
@@ -134,30 +154,20 @@ func (t *sessionTools) supply(ctx context.Context, static []models.Tool, sources
 			return nil, err
 		}
 	}
-	sort.Slice(tools, func(i, j int) bool { return tools[i].id < tools[j].id })
-	out := make([]models.Tool, len(tools))
-	for i, o := range tools {
-		out[i] = o.tool
-	}
-	return out, nil
-}
-
-// offeredTool is a Tool the Session is offered, with its ID.
-type offeredTool struct {
-	tool models.Tool
-	id   string
+	slices.SortFunc(tools, func(a, b offeredTool) int { return cmp.Compare(a.spec.ID, b.spec.ID) })
+	return tools, nil
 }
 
 // offer appends to tools the Tools of list that are within the Agent's
 // MaxEffect and active for the Session.
 func (t *sessionTools) offer(tools []offeredTool, list []models.Tool) ([]offeredTool, error) {
 	for _, tool := range list {
-		spec, err := specOf(tool)
+		toolSpec, err := specOf(tool)
 		if err != nil {
 			return nil, err
 		}
-		if t.allowed(spec) && t.active(spec.ID) {
-			tools = append(tools, offeredTool{tool, spec.ID})
+		if t.allowed(toolSpec) && t.active(toolSpec.ID) {
+			tools = append(tools, offeredTool{tool, toolSpec})
 		}
 	}
 	return tools, nil
@@ -175,10 +185,11 @@ func specOf(tool models.Tool) (spec models.ToolSpec, err error) {
 }
 
 // allowed reports whether a Tool is within the Agent's MaxEffect.
-func (t *sessionTools) allowed(spec models.ToolSpec) bool {
-	return t.spec.MaxEffect == models.ToolEffectUnspecified || spec.Effect.Within(t.spec.MaxEffect)
+func (t *sessionTools) allowed(tool models.ToolSpec) bool {
+	return t.spec.MaxEffect == models.ToolEffectUnspecified || tool.Effect.Within(t.spec.MaxEffect)
 }
 
+// active reports whether the Session has not switched the Tool id off.
 func (t *sessionTools) active(id string) bool {
 	if t.session == nil {
 		return true

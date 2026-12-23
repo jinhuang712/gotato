@@ -1,10 +1,10 @@
 package host
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
@@ -28,7 +28,8 @@ type ToolEntry struct {
 
 // Tools describes the Tool surface of an Agent as a Session sees it.
 // sessionID may be empty for the Agent's default surface. A Tool above the
-// Agent's MaxEffect is not listed.
+// Agent's MaxEffect is not listed. When the ToolSets do not answer in time, it
+// returns the Agent's own Tools with a deadline_exceeded error.
 func (r *Runner) Tools(ctx context.Context, agent, sessionID string) ([]ToolEntry, error) {
 	s, spec, err := r.openForTools(ctx, agent, sessionID)
 	if err != nil {
@@ -42,7 +43,7 @@ func (r *Runner) Tools(ctx context.Context, agent, sessionID string) ([]ToolEntr
 	if s == nil {
 		return entries, nil
 	}
-	return r.addLiveToolEntries(ctx, spec, s, filter, entries)
+	return r.addLiveToolEntries(ctx, s, filter, entries)
 }
 
 // openForTools opens the Record of sessionID, unless it is empty, and finds the
@@ -75,34 +76,33 @@ func agentToolEntries(ctx context.Context, spec profile.AgentProfile, filter *se
 		return nil, err
 	}
 	for _, tool := range offered {
-		toolSpec, err := specOf(tool)
-		if err != nil {
-			return nil, err
-		}
 		// [CONTRACT] the listing refuses the surface a Session refuses: a Tool ID two parts of the Agent supply.
-		if slices.ContainsFunc(entries, func(e ToolEntry) bool { return e.Spec.ID == toolSpec.ID }) {
-			return nil, models.ErrorOf(models.CodeInvalidArgument, "host: Agent "+spec.Name+" has two Tools with ID "+toolSpec.ID)
+		if listed(entries, tool.spec.ID) {
+			return nil, models.ErrorOf(models.CodeInvalidArgument, "host: Agent "+spec.Name+" has two Tools with ID "+tool.spec.ID)
 		}
-		entries = append(entries, ToolEntry{Spec: toolSpec, Active: filter.active(toolSpec.ID)})
+		entries = append(entries, ToolEntry{Spec: tool.spec, Active: filter.active(tool.spec.ID)})
 	}
 	return entries, nil
 }
 
-// addLiveToolEntries adds what the live Session of a Record holds to entries.
-func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfile, s *record.Record, filter *sessionTools, entries []ToolEntry) ([]ToolEntry, error) {
-	// The live Session says what the Agent's ToolSets hold: every tool of every ToolSet, switched off
-	// or not, and pick and call, the description of pick being the catalog.
-	toolCtx, cancel := r.toolSetContext(ctx)
-	defer cancel()
-	live, _, err := r.buildSession(toolCtx, spec, s, buildConfig{})
+// listed reports whether entries has the Tool toolID.
+func listed(entries []ToolEntry, toolID string) bool {
+	return slices.ContainsFunc(entries, func(e ToolEntry) bool { return e.Spec.ID == toolID })
+}
+
+// addLiveToolEntries adds what the live Session of a Record holds to entries:
+// every Tool of every ToolSet, switched off or not, and pick and call, the
+// description of pick being the catalog.
+func (r *Runner) addLiveToolEntries(ctx context.Context, s *record.Record, filter *sessionTools, entries []ToolEntry) ([]ToolEntry, error) {
+	spec := filter.spec
+	live, done, err := r.toolSession(ctx, spec, s)
+	if models.IsCode(err, models.CodeDeadlineExceeded) {
+		return entries, err
+	}
 	if err != nil {
-		if r.toolSetsTimedOut(ctx, err) {
-			// The Agent's own tools are listed; the error says the ToolSets did not answer.
-			return entries, toolSetsTimeout(err)
-		}
 		return nil, err
 	}
-	defer func() { _ = live.Close(context.Background()) }()
+	defer done()
 	entries = append(entries, toolSetEntries(live, filter)...)
 	// The live Session declares no Tool of a source behind call, so those it is offered are asked for here.
 	behindCall := []core.ToolSource{pickedTools{filter}}
@@ -114,12 +114,31 @@ func (r *Runner) addLiveToolEntries(ctx context.Context, spec profile.AgentProfi
 		return nil, err
 	}
 	for _, offered := range append(live.Tools(), picked...) {
-		if !slices.ContainsFunc(entries, func(e ToolEntry) bool { return e.Spec.ID == offered.ID }) {
+		if !listed(entries, offered.ID) {
 			entries = append(entries, ToolEntry{Spec: offered, Active: true})
 		}
 	}
-	sort.Slice(entries, func(i, j int) bool { return entries[i].Spec.ID < entries[j].Spec.ID })
+	slices.SortFunc(entries, func(a, b ToolEntry) int { return cmp.Compare(a.Spec.ID, b.Spec.ID) })
 	return entries, nil
+}
+
+// toolSession builds the live Session of s to ask it for its Tools, not to run
+// it, within the time the ToolSets have to answer (Config.ToolSetTimeout). done
+// ends it.
+func (r *Runner) toolSession(ctx context.Context, spec profile.AgentProfile, s *record.Record) (live *core.Session, done func(), err error) {
+	toolCtx, cancel := r.toolSetContext(ctx)
+	live, _, err = r.buildSession(toolCtx, spec, s, buildConfig{})
+	if err != nil {
+		cancel()
+		if toolSetsTimedOut(ctx, err) {
+			err = toolSetsTimeout(err)
+		}
+		return nil, nil, err
+	}
+	return live, func() {
+		_ = live.Close(context.Background())
+		cancel()
+	}, nil
 }
 
 // toolSpecsOf are the specs of the Tools that sources supply now.
@@ -175,7 +194,7 @@ func (r *Runner) SetToolActive(ctx context.Context, sessionID, toolID string, ac
 	if err != nil {
 		return ToolEntry{}, err
 	}
-	found, result, err := r.lookupTool(ctx, spec, read, toolID)
+	entry, err := r.lookupTool(ctx, spec, read, toolID)
 	if err != nil {
 		return ToolEntry{}, err
 	}
@@ -190,49 +209,38 @@ func (r *Runner) SetToolActive(ctx context.Context, sessionID, toolID string, ac
 	if err != nil {
 		return ToolEntry{}, err
 	}
-	result.Spec, result.Active = *found, active
-	return result, nil
+	entry.Active = active
+	return entry, nil
 }
 
 // lookupTool finds toolID among the Agent's own Tools, then among its
-// ToolSets' tools. It returns the tool's spec, and an entry with its ToolSet;
-// an unknown tool is an error.
-func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read *record.Record, toolID string) (*models.ToolSpec, ToolEntry, error) {
-	var result ToolEntry
-	found, err := findAgentTool(ctx, spec, toolID)
+// ToolSets' tools. An unknown tool is an error.
+func (r *Runner) lookupTool(ctx context.Context, spec profile.AgentProfile, read *record.Record, toolID string) (ToolEntry, error) {
+	entry, found, err := findAgentTool(ctx, spec, toolID)
+	if err == nil && !found {
+		entry, found, err = r.findSetTool(ctx, spec, read, toolID)
+	}
 	if err != nil {
-		return nil, ToolEntry{}, err
+		return ToolEntry{}, err
 	}
-	if found == nil {
-		found, result.ToolSet, err = r.findSetTool(ctx, spec, read, toolID)
-		if err != nil {
-			return nil, ToolEntry{}, err
-		}
-	}
-	if found == nil {
+	if !found {
 		// Refused before the Session is claimed, so an unknown tool writes nothing.
-		return nil, ToolEntry{}, models.ErrorOf(models.CodeInvalidArgument, "host: unknown tool "+toolID)
+		return ToolEntry{}, models.ErrorOf(models.CodeInvalidArgument, "host: unknown tool "+toolID)
 	}
-	return found, result, nil
+	return entry, nil
 }
 
-// findAgentTool looks for toolID among the Tools the Agent offers, nil when
-// none has it.
-func findAgentTool(ctx context.Context, spec profile.AgentProfile, toolID string) (*models.ToolSpec, error) {
+// findAgentTool looks for toolID among the Tools the Agent offers.
+func findAgentTool(ctx context.Context, spec profile.AgentProfile, toolID string) (entry ToolEntry, found bool, err error) {
 	offered, err := (&sessionTools{spec: spec}).all(ctx)
 	if err != nil {
-		return nil, err
+		return ToolEntry{}, false, err
 	}
-	for _, tool := range offered {
-		ts, err := specOf(tool)
-		if err != nil {
-			return nil, err
-		}
-		if ts.ID == toolID {
-			return &ts, nil
-		}
+	i := slices.IndexFunc(offered, func(tool offeredTool) bool { return tool.spec.ID == toolID })
+	if i < 0 {
+		return ToolEntry{}, false, nil
 	}
-	return nil, nil
+	return ToolEntry{Spec: offered[i].spec}, true, nil
 }
 
 // toolSetContext bounds the ToolSet resolution of one call by the Runner's
@@ -246,7 +254,7 @@ func (r *Runner) toolSetContext(ctx context.Context) (context.Context, context.C
 
 // toolSetsTimedOut reports whether err is the ToolSet bound running out while
 // the caller's own ctx is still live.
-func (r *Runner) toolSetsTimedOut(ctx context.Context, err error) bool {
+func toolSetsTimedOut(ctx context.Context, err error) bool {
 	return ctx.Err() == nil && (errors.Is(err, context.DeadlineExceeded) || models.IsCode(err, models.CodeDeadlineExceeded))
 }
 
@@ -256,35 +264,28 @@ func toolSetsTimeout(cause error) error {
 }
 
 // findSetTool looks for toolID among the tools of the Agent's ToolSets, which
-// a live Session resolves. It reports the tool's spec (nil when no ToolSet
-// holds it) and its ToolSet. A name inside an unavailable ToolSet is an error
-// that says so.
-func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *record.Record, toolID string) (*models.ToolSpec, string, error) {
-	toolCtx, cancel := r.toolSetContext(ctx)
-	defer cancel()
-	live, _, err := r.buildSession(toolCtx, spec, s, buildConfig{})
+// a live Session resolves.
+func (r *Runner) findSetTool(ctx context.Context, spec profile.AgentProfile, s *record.Record, toolID string) (entry ToolEntry, found bool, err error) {
+	live, done, err := r.toolSession(ctx, spec, s)
 	if err != nil {
-		if r.toolSetsTimedOut(ctx, err) {
-			return nil, "", toolSetsTimeout(err)
-		}
-		return nil, "", err
+		return ToolEntry{}, false, err
 	}
-	defer func() { _ = live.Close(context.Background()) }()
+	defer done()
 	return setToolOf(live.ToolSets(), toolID)
 }
 
-// setToolOf looks for toolID among the tools of sets, as findSetTool reports
-// it.
-func setToolOf(sets []core.ToolSetStatus, toolID string) (*models.ToolSpec, string, error) {
+// setToolOf looks for toolID among the tools of sets. A name inside an
+// unavailable ToolSet is an error that says so.
+func setToolOf(sets []core.ToolSetStatus, toolID string) (entry ToolEntry, found bool, err error) {
 	for _, set := range sets {
 		if set.Unavailable && strings.HasPrefix(toolID, set.Name+".") {
-			return nil, "", models.ErrorOf(models.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
+			return ToolEntry{}, false, models.ErrorOf(models.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
 		}
-		for _, found := range set.Tools {
-			if found.ID == toolID {
-				return &found, set.Name, nil
+		for _, tool := range set.Tools {
+			if tool.ID == toolID {
+				return ToolEntry{Spec: tool, ToolSet: set.Name}, true, nil
 			}
 		}
 	}
-	return nil, "", nil
+	return ToolEntry{}, false, nil
 }
