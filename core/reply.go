@@ -143,6 +143,7 @@ func (r *assistantReader) broken(err *models.RuntimeError) (models.Message, *mod
 // apply adds one Model event to the reply, and sends and stores the text it
 // adds.
 func (r *assistantReader) apply(modelEvent models.ModelEvent) *models.RuntimeError {
+	modelEvent = r.run.s.history.calls.own(modelEvent)
 	if err := r.reply.Add(modelEvent); err != nil {
 		return err
 	}

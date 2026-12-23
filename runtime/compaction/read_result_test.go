@@ -421,31 +421,31 @@ func TestFollowingThePreviewReadsEveryByte(t *testing.T) {
 }
 
 // A model may use the same call ID in two Turns (the demo model does). The
-// ref names the call ID alone, so it means the latest result of that ID: the
-// log search finds the newest Entry, and the refs listed hold each ID once.
-func TestARepeatedCallIDMeansTheLatestSpilledResult(t *testing.T) {
+// Session tells the two calls apart, so the ref of each leads to its own body.
+func TestARepeatedCallIDKeepsBothSpilledResults(t *testing.T) {
 	t.Parallel()
 	f := newSpillFixture(t, "repeat")
-	first := strings.Repeat("first body\n", compaction.DefaultPageBytes/8)
-	second := strings.Repeat("second body\n", compaction.DefaultPageBytes/8)
-	f.call("c1", first)
-	f.call("c1", second)
+	bodies := []string{
+		strings.Repeat("first body\n", compaction.DefaultPageBytes/8),
+		strings.Repeat("second body\n", compaction.DefaultPageBytes/8),
+	}
+	for _, body := range bodies {
+		f.call("c1", body)
+	}
 	rec := f.writer.Record()
 
 	calls, byCall := rec.SpilledResults()
-	if len(calls) != 1 || len(byCall) != 1 {
-		t.Fatalf("SpilledResults lists %v, want c1 once", calls)
+	if len(calls) != len(bodies) {
+		t.Fatalf("SpilledResults lists %v, want a result of each call", calls)
 	}
-
-	spilled, found, err := compaction.FindSpilledIn(context.Background(), f.store, "repeat", "c1")
-	if err != nil || !found {
-		t.Fatalf("FindSpilled = %+v, %v, %v", spilled, found, err)
-	}
-	if spilled != byCall["c1"] {
-		t.Fatalf("FindSpilled = %+v, SpilledResults has %+v for the same call", spilled, byCall["c1"])
-	}
-	body, pruned, err := compaction.SpilledBody(context.Background(), rec, f.store, spilled)
-	if err != nil || pruned || body != second {
-		t.Fatalf("body = %.20q, pruned %v, err %v; want the second body", body, pruned, err)
+	for i, call := range calls {
+		spilled, found, err := compaction.FindSpilledIn(t.Context(), f.store, "repeat", call)
+		if err != nil || !found || spilled != byCall[call] {
+			t.Fatalf("FindSpilled of %s = %+v, %v, %v, want %+v", call, spilled, found, err, byCall[call])
+		}
+		body, pruned, err := compaction.SpilledBody(t.Context(), rec, f.store, spilled)
+		if err != nil || pruned || body != bodies[i] {
+			t.Fatalf("body of %s = %.20q, pruned %v, err %v; want %.20q", call, body, pruned, err, bodies[i])
+		}
 	}
 }

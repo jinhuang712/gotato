@@ -44,6 +44,13 @@ type sessionHistory struct {
 	// size is the encoded size of the Messages in the JSON array a Transcript
 	// is bounded by, without its brackets.
 	size uint64
+	// calls are the Tool calls of the Transcript, with those that a compaction
+	// took out of it since the Session was opened.
+	calls callIDs
+}
+
+func newSessionHistory(transcript Transcript) sessionHistory {
+	return sessionHistory{transcript: transcript, calls: callIDs{}}
 }
 
 // commit appends message to the Transcript, unless the Message, or the
@@ -75,6 +82,7 @@ func (h *sessionHistory) commit(limits Limits, message models.Message) *models.R
 		return runtimeError(models.CodeInternalInvariant, "commitMessage", PublicText(err, "cannot append to transcript"), err)
 	}
 	h.size = size
+	h.calls.add(message)
 	return nil
 }
 
@@ -90,7 +98,8 @@ func messageSize(message models.Message) int {
 
 // measure recomputes the encoded transcript size once per Run so an externally
 // mutated Transcript (a compacted or reloaded Session) is bounded correctly
-// without re-encoding on every commit.
+// without re-encoding on every commit. It notes the Tool calls that such a
+// Transcript brings.
 func (h *sessionHistory) measure() *models.RuntimeError {
 	messages, failure := h.messages()
 	if failure != nil {
@@ -99,6 +108,9 @@ func (h *sessionHistory) measure() *models.RuntimeError {
 	if len(messages) == 0 {
 		h.size = 0
 		return nil
+	}
+	for _, message := range messages {
+		h.calls.add(message)
 	}
 	encoded, err := json.Marshal(messages)
 	if err != nil {

@@ -144,7 +144,7 @@ func assemble(cfg *sessionConfig, caps Capabilities, spillPage int, registry *to
 		},
 		life:    newSessionLife(),
 		tools:   registry,
-		history: sessionHistory{transcript: cfg.transcript},
+		history: newSessionHistory(cfg.transcript),
 		inbox:   cfg.inbox,
 		host:    sessionHost{onRunStart: cfg.onRunStart, ownsInbox: cfg.inbox != nil, requestID: cfg.requestID},
 	}

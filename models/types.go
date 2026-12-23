@@ -17,7 +17,9 @@ type TurnNumber uint32
 // MessageID names a Message in the Transcript.
 type MessageID string
 
-// ToolCallID names one Tool call, and the ToolResult that answers it.
+// ToolCallID names one Tool call, and the ToolResult that answers it. A Model
+// gives each call of a reply another. A Session keeps them apart over all its
+// replies: a call whose ID it holds already gets a new one.
 type ToolCallID string
 
 // Role says who a Message is from.
