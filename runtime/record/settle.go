@@ -61,9 +61,8 @@ func (how settlement) text(result models.ToolResult) string {
 // answer returns the failed result that stands in for the one call, a Tool call
 // of reply, never got. Its Code is the cause its Run ends with, so a program
 // tells it from the result of a Tool that failed without reading its text. Its
-// ID comes from the reply and the call, so every load
-// works out the same Message, and a CallID that a model uses again gives
-// another one.
+// ID comes from the reply and the call, so every load works out the same
+// Message, and a CallID that a model uses again gives another one.
 func (how settlement) answer(reply models.Message, call models.ToolCallID, started bool) models.Message {
 	result := models.ToolResult{CallID: call, Status: models.ToolResultStatusFailed, Code: codeInterrupted, Executed: started}
 	result.SafeError = how.text(result)
