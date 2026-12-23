@@ -1,9 +1,6 @@
 package window
 
 import (
-	"slices"
-
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -20,18 +17,6 @@ func (c *conversations) settingsChanged(holds func(cv *conversation) bool) {
 			cv.oldSettings.Set(run.ID)
 		}
 	}
-}
-
-// givenRulesOf reports whether a conversation is given the rules of folder: it
-// works in that very folder, or in a named Workspace that binds it. A folder
-// under another is not given the rules of the one over it.
-func (a *App) givenRulesOf(cv *conversation, folder string) bool {
-	info, _ := a.convs.session(cv.id)
-	if info.Workspace == "" || folder == "" {
-		return false
-	}
-	space, _ := a.spaces.byDir(info.Workspace)
-	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return a.spaces.expand(f.Path) == folder })
 }
 
 // everyConversation is the reach of a change that concerns all of them.

@@ -52,7 +52,7 @@ func (r *suggestedRules) ruleCard() {
 				ui.Text(func() string { return suggestedKinds[now.Get().Action] }).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
 				ui.Text(func() string {
 					p := now.Get()
-					return "For " + a.reach(p.Scope, p.Paths, p.Workspace)
+					return "For " + a.spaces.reach(p.Scope, p.Paths, p.Workspace)
 				}).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.MinWidth(0))
 			})
 			ui.DynamicOn(func() string { return now.Get().ID }, func(string) { r.suggestedWords(now.Peek()) })
@@ -152,7 +152,7 @@ func (r *suggestedRules) aroundText(p suggestion) string {
 		kind = "a must"
 	}
 	says := "The text stays the same. The rule will be " + kind + " with " + cmp.Or(rulePriorities[p.Priority], "normal priority") +
-		", for " + r.a.reach(p.Scope, p.Paths, p.Workspace) + "."
+		", for " + r.a.spaces.reach(p.Scope, p.Paths, p.Workspace) + "."
 	if p.Enabled != nil && !*p.Enabled {
 		says += " It stays off."
 	}

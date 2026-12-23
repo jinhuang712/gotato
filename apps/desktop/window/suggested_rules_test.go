@@ -360,7 +360,7 @@ func TestAnApprovedRuleIsNotedWhereItCounts(t *testing.T) {
 	r.press("Approve")
 	r.until("the card leaves", func() bool { return !r.shows("Approve") })
 	wantNoted("a rule of every project", "beta", "inner", "space", "none")
-	if r.app.givenRulesOf(at["space"], "/Users/sam/alpha") == false || r.app.givenRulesOf(at["none"], "") {
+	if r.app.spaces.givenRulesOf(at["space"], "/Users/sam/alpha") == false || r.app.spaces.givenRulesOf(at["none"], "") {
 		t.Error("a folder under the home folder is not found in its Workspace, or no folder has rules")
 	}
 }

@@ -122,7 +122,7 @@ func (k *keptRules) turnRule(r contract.AtomicRuleInfo, on bool) {
 		_, err := k.a.daemon.SetRuleEnabled(ctx, r.Slug, change)
 		return err
 	}, func() { k.mark(r.Path, !on) }, func(cv *conversation) bool {
-		return change.Workspace == "" || k.a.givenRulesOf(cv, change.Workspace)
+		return change.Workspace == "" || k.a.spaces.givenRulesOf(cv, change.Workspace)
 	})
 }
 

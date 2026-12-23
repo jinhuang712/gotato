@@ -147,7 +147,7 @@ func (r *suggestedRules) approveSuggestion() {
 		return err
 	}, func(p suggestion) {
 		a.convs.settingsChanged(func(cv *conversation) bool {
-			return p.Scope == contract.RuleScopeGlobal || a.givenRulesOf(cv, p.Workspace)
+			return p.Scope == contract.RuleScopeGlobal || a.spaces.givenRulesOf(cv, p.Workspace)
 		})
 	})
 }

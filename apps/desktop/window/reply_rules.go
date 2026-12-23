@@ -1,7 +1,6 @@
 package window
 
 import (
-	"cmp"
 	"os"
 	"path/filepath"
 	"slices"
@@ -142,7 +141,7 @@ func (a *App) ruleHolds(r timeline.Rule) string {
 	case r.State == timeline.RuleDropped:
 		return "No longer holds"
 	case r.Slug != "":
-		return capitalized(a.reach(r.Layer, r.Paths, ruleFolder(r)))
+		return capitalized(a.spaces.reach(r.Layer, r.Paths, ruleFolder(r)))
 	case r.Layer == contract.RuleScopeGlobal:
 		return "From " + filepath.Base(r.Path) + ", for every project"
 	}
@@ -157,19 +156,6 @@ func ruleFolder(r timeline.Rule) string {
 		return dir
 	}
 	return filepath.Dir(filepath.Dir(dir))
-}
-
-// reach is what a rule holds for: the files of its globs, or everything, in
-// every project or in the folder it belongs to.
-func (a *App) reach(layer string, paths []string, folder string) string {
-	files := filesOf(paths)
-	switch {
-	case layer != contract.RuleScopeGlobal:
-		return cmp.Or(files, "everything") + " in " + a.spaces.placeNameOf(folder)
-	case files == "":
-		return "every project"
-	}
-	return files + " in every project"
 }
 
 // filesOf names the files that globs match: by their kind when each glob

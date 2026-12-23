@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -168,3 +169,28 @@ const (
 	layerGlobal    = "global"
 	layerWorkspace = "workspace"
 )
+
+// givenRulesOf reports whether a conversation is given the rules of folder: it
+// works in that very folder, or in a named Workspace that binds it. A folder
+// under another is not given the rules of the one over it.
+func (s *spaceState) givenRulesOf(cv *conversation, folder string) bool {
+	info, _ := s.a.convs.session(cv.id)
+	if info.Workspace == "" || folder == "" {
+		return false
+	}
+	space, _ := s.byDir(info.Workspace)
+	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return s.expand(f.Path) == folder })
+}
+
+// reach is what a rule holds for: the files of its globs, or everything, in
+// every project or in the folder it belongs to.
+func (s *spaceState) reach(layer string, paths []string, folder string) string {
+	files := filesOf(paths)
+	switch {
+	case layer != contract.RuleScopeGlobal:
+		return cmp.Or(files, "everything") + " in " + s.placeNameOf(folder)
+	case files == "":
+		return "every project"
+	}
+	return files + " in every project"
+}

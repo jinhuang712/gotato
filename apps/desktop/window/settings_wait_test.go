@@ -42,17 +42,17 @@ func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 		"folder": {"/work/shop", true}, "inner": {"/work/shop/api", false}, "space": {"/spaces/w", true},
 		"beside": {"/work/shopping", false}, "over": {"/work", false}, "none": {"", false},
 	} {
-		if got := a.givenRulesOf(runningIn(a, name, c.dir, "m"), "/work/shop"); got != c.holds {
+		if got := a.spaces.givenRulesOf(runningIn(a, name, c.dir, "m"), "/work/shop"); got != c.holds {
 			t.Errorf("a conversation in %q works in the folder: %v", c.dir, got)
 		}
 	}
 	for folder, holds := range map[string]bool{"/home/sam/shop": true, "/spaces/w": true, "/home/sam": false, "/home/sam/shop/api": false, "/work": false, "/spaces": false} {
-		if got := a.givenRulesOf(a.convs.byID["space"], folder); got != holds {
+		if got := a.spaces.givenRulesOf(a.convs.byID["space"], folder); got != holds {
 			t.Errorf("a conversation in the Workspace works in %q: %v", folder, got)
 		}
 	}
 
-	shop := func(cv *conversation) bool { return a.givenRulesOf(cv, "/work/shop") }
+	shop := func(cv *conversation) bool { return a.spaces.givenRulesOf(cv, "/work/shop") }
 	atRest := newConversation("rest", func() {})
 	a.convs.byID["rest"] = atRest
 	a.convs.settingsChanged(shop)
