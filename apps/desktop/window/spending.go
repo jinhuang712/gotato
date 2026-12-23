@@ -3,43 +3,54 @@ package window
 import (
 	"fmt"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// turnCost is what one request cost, when its model has rates.
-func (u *usage) turnCost(t timeline.TurnUsage) (float64, bool) {
-	rates, ok := u.catalog.ratesOf(t)
-	if !ok {
-		return 0, false
-	}
-	return timeline.Cost(t.Usage, rates), true
-}
+// spent is what the requests cost.
+func (u *usage) spent(turns []timeline.TurnUsage) (float64, bool) { return u.add(turns, timeline.Cost) }
 
-// splitOf is what one request cost by kind of token, when its model has rates.
-func (u *usage) splitOf(t timeline.TurnUsage) (timeline.CostSplit, bool) {
-	rates, ok := u.catalog.ratesOf(t)
-	if !ok {
-		return timeline.CostSplit{}, false
-	}
-	return timeline.CostBy(t.Usage, rates), true
-}
-
-// spent is what the conversation cost so far. It is known only when every
-// request that used tokens has rates.
-func (u *usage) spent(turns []timeline.TurnUsage) (float64, bool) {
-	total, known := 0.0, false
+// add adds up an amount of each request that used tokens, worked out from its
+// usage and its rates. The sum is known only when some used tokens and the model
+// of each has rates.
+func (u *usage) add(turns []timeline.TurnUsage, amount func(models.Usage, contract.Rates) float64) (float64, bool) {
+	total, known, ratesOf := 0.0, false, u.catalog.ratesOf()
 	for _, t := range turns {
 		if t.Usage == (models.Usage{}) {
 			continue
 		}
-		cost, ok := u.turnCost(t)
-		if !ok {
+		rates := ratesOf(t)
+		if rates == nil {
 			return 0, false
 		}
-		total, known = total+cost, true
+		total, known = total+amount(t.Usage, *rates), true
 	}
 	return total, known
+}
+
+// saving is what the prompt cache saved on some requests, which is known when
+// their cost is. It is not above 0 until what was written to the cache was read,
+// since writing costs more than plain input.
+type saving struct {
+	amount float64
+	known  bool
+}
+
+func (u *usage) saved(turns []timeline.TurnUsage) saving {
+	amount, known := u.add(turns, timeline.Saved)
+	return saving{amount, known}
+}
+
+// words say the saving on the card, and nothing while it is not known.
+func (s saving) words() string {
+	switch {
+	case !s.known:
+		return ""
+	case s.amount <= 0:
+		return "Nothing yet"
+	}
+	return money(s.amount)
 }
 
 // The amounts below which a cost is written with more digits, or as less
@@ -66,9 +77,10 @@ func money(v float64) string {
 // rates. A total shows only when every request that used tokens has rates.
 func (u *usage) costCells(turns []timeline.TurnUsage) (rows [][]string, total []string, priced bool) {
 	rows = make([][]string, len(turns))
+	ratesOf := u.catalog.ratesOf()
 	for i, t := range turns {
-		if v, ok := u.turnCost(t); ok {
-			rows[i], priced = []string{money(v)}, true
+		if rates := ratesOf(t); rates != nil {
+			rows[i], priced = []string{money(timeline.Cost(t.Usage, *rates))}, true
 		}
 	}
 	if !priced {

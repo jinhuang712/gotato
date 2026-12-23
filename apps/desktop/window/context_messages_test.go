@@ -243,7 +243,7 @@ func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 		t.Errorf("total usage = %+v, want %v", rows[5].cells, total)
 	}
 	var report contextReport
-	if err := json.Unmarshal([]byte(a.contextJSON(cv)), &report); err != nil {
+	if err := json.Unmarshal(copied(t, a, cv), &report); err != nil {
 		t.Fatal(err)
 	}
 	if report.AverageSpeedTPS == nil || *report.AverageSpeedTPS != 1456.0/22 || report.Totals != want {

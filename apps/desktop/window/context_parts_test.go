@@ -32,7 +32,7 @@ func TestRatesOf(t *testing.T) {
 		return models
 	})
 	for model, want := range map[string]bool{"anthropic/" + pricedModel: true, pricedModel: true, pricedModel + "-20261101": false, "claude-opus-5-5": false, "": false} {
-		if _, ok := a.catalog.ratesOf(timeline.TurnUsage{Asked: model}); ok != want {
+		if ok := a.catalog.ratesOf()(timeline.TurnUsage{Asked: model}) != nil; ok != want {
 			t.Errorf("ratesOf(%q) found %v, want %v", model, ok, want)
 		}
 	}
@@ -57,29 +57,32 @@ func TestContextLines(t *testing.T) {
 	}
 }
 
-// The line under the Context view's title speaks only when the last request
-// read less from the cache than the request before it had cached, so the
-// provider wrote the prompt again; a conversation that grows and reads its
-// cache as expected says nothing.
+// The line over the ledger says that the last request missed the cache when the
+// Cache view says so, and nothing while a conversation reads its cache as
+// expected.
 func TestReuseLine(t *testing.T) {
-	used := func(input, read, write uint64) timeline.TurnUsage {
-		return timeline.TurnUsage{Usage: models.Usage{InputTokens: input, CacheReadTokens: read, CacheWriteTokens: write}}
+	turn := func(number int, input, read, write uint64) timeline.TurnUsage {
+		return cachedTurn(turnSpec{number: number, model: "p/alpha", input: input, read: read, write: write})
 	}
-	first, grown := used(1000, 0, 1000), used(1200, 1000, 200)
+	a := costApp()
+	first, grown := turn(1, 1000, 0, 1000), turn(2, 1200, 1000, 200)
+	compaction := turn(0, 1300, 0, 0)
 	for _, c := range []struct {
-		name  string
-		turns []timeline.TurnUsage
-		want  string
+		name     string
+		requests []timeline.TurnUsage
+		want     string
 	}{
 		{"one request", []timeline.TurnUsage{first}, ""},
-		{"read as expected", []timeline.TurnUsage{first, grown, used(1400, 1200, 200)}, ""},
-		{"no cache reported", []timeline.TurnUsage{used(1000, 0, 0), used(1200, 0, 0)}, ""},
-		{"a request in flight", []timeline.TurnUsage{first, grown, {}}, ""},
-		{"read nothing", []timeline.TurnUsage{first, grown, used(1400, 0, 1400)}, "The last request could not reuse the cache"},
-		{"read a part", []timeline.TurnUsage{first, grown, used(1400, 300, 1100)}, "The last request reused only part of the cache"},
+		{"read as expected", []timeline.TurnUsage{first, grown, turn(3, 1400, 1200, 200)}, ""},
+		{"no cache reported", []timeline.TurnUsage{turn(1, 1000, 0, 0), turn(2, 1200, 0, 0)}, ""},
+		{"a request in flight", []timeline.TurnUsage{first, grown, {Number: 3}}, ""},
+		{"a compaction's request is not the last", []timeline.TurnUsage{first, grown, compaction}, ""},
+		{"read nothing", []timeline.TurnUsage{first, grown, turn(3, 1400, 0, 1400)}, "The last request could not reuse the cache"},
+		{"read a part", []timeline.TurnUsage{first, grown, turn(3, 1400, 300, 1100)}, "The last request reused only part of the cache"},
+		{"went back, and read most of a shorter request", []timeline.TurnUsage{turn(1, 10_000, 0, 10_000), turn(2, 6_000, 5_900, 100)}, ""},
 	} {
-		if got := reuseLine(c.turns); got != c.want {
-			t.Errorf("%s: reuseLine = %q, want %q", c.name, got, c.want)
+		if got := reuseLine(a.usage.cacheSeriesOf(c.requests)); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
 }

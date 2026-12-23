@@ -18,7 +18,7 @@ const (
 )
 
 // cacheFills are how strong the bands of the stack are filled, by kind.
-var cacheFills = [3]trendFill{{0.30, 0.13}, {0.42, 0.20}, {0.46, 0.18}}
+var cacheFills = [inputKinds]trendFill{{0.30, 0.13}, {0.42, 0.20}, {0.46, 0.18}}
 
 // cachePlot is what a range of the series draws on the shared axis.
 type cachePlot struct {
@@ -29,7 +29,7 @@ type cachePlot struct {
 	scale chart.Linear
 	rates *trendCurve
 	// bands are the curves of the stack by kind, nil for one not shown.
-	bands [3]*trendCurve
+	bands [inputKinds]*trendCurve
 }
 
 func newCachePlot(shown *cacheShown) *cachePlot {
@@ -38,7 +38,7 @@ func newCachePlot(shown *cacheShown) *cachePlot {
 	highest := uint64(1)
 	p.rates = &trendCurve{xs: p.xs, ys: make([]float32, n), fill: softFill}
 	for i, r := range shown.replies {
-		highest = max(highest, r.level(kindRead))
+		highest = max(highest, r.level(tokenHit))
 		p.rates.ys[i] = float32(r.rate())
 	}
 	p.scale = chart.NewLinear(0, float64(highest)*(1+cacheOver))
@@ -51,7 +51,7 @@ func newCachePlot(shown *cacheShown) *cachePlot {
 	return p
 }
 
-func (p *cachePlot) levels(kind int) []float32 {
+func (p *cachePlot) levels(kind tokenKind) []float32 {
 	ys := make([]float32, len(p.replies))
 	for i, r := range p.replies {
 		ys[i] = p.scale.At(float64(r.level(kind)))

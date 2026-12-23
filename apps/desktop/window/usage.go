@@ -1,19 +1,18 @@
 package window
 
 import (
-	"reflect"
 	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
 )
 
-// usage is what the cards of the cost, the cache and the speed read of the open
-// conversation. Each is a memo, so that a card reads its
-// numbers again only as they change, and a nil one says the card has nothing to
-// show.
+// usage is what the open conversation cost, cached and took, each worked out from
+// the ledger once: a card shows the whole of what its view shows a part of. All
+// of it is memos, so that a card reads its numbers again only as they change.
 type usage struct {
 	// now is the clock the cache's end is counted from, conv the open
 	// conversation, and catalog the models with their rates. A memo that reads
@@ -22,104 +21,76 @@ type usage struct {
 	conv    func() *conversation
 	catalog modelCatalog
 
-	requests *ui.Memo[[]timeline.TurnUsage]
-	cost     *ui.Memo[*costSummary]
-	cache    *ui.Memo[*cacheSummary]
-	// ends, kinds, facts and curve are the parts of the cache that the card
-	// shows apart, so that the countdown, which changes each minute, remakes
-	// only itself.
-	ends  *ui.Memo[cacheEnd]
-	kinds *ui.Memo[[3]cacheKind]
-	facts *ui.Memo[cacheFact]
-	curve *ui.Memo[[]cacheShares]
-	rate  *ui.Memo[float64]
-	// speed is every reply of the conversation, which the Speed view shows a
-	// window of, and speedWhole all of it, which its card shows. speedCurve is
-	// the last points of it, and speedNow the latest one or the live estimate.
+	// requests is the ledger, and answered the part of it that a reply ended,
+	// which a request on its way does not change.
+	requests, answered *ui.Memo[[]timeline.TurnUsage]
+	// cost is every request with its price, and costFigures what its card shows.
+	cost        *ui.Memo[*costSeries]
+	costFigures *ui.Memo[costFigures]
+	// cache is every reply with how much of its input it read from the cache.
+	// tokens, facts and curve are what its card shows of all of it.
+	cache  *ui.Memo[*cacheSeries]
+	tokens *ui.Memo[tokenCounts]
+	facts  *ui.Memo[cacheFacts]
+	curve  *ui.Memo[[]tokenCounts]
+	// ends stands apart, so that the countdown, which changes each minute,
+	// remakes only itself. tick moves on as it is due to change.
+	ends *ui.Memo[cacheEnd]
+	tick *ui.Signal[int]
+	// speed is every reply with its speed, and speedWhole all of it with its
+	// figures. speedCurve is the last points of it, and speedNow the latest one or
+	// the live estimate.
 	speed      *ui.Memo[*speedSeries]
 	speedWhole *ui.Memo[*speedShown]
 	speedCurve *ui.Memo[[]speedPoint]
 	speedNow   *ui.Memo[speedReading]
-	// tick moves on as the countdown of the cache changes its text.
-	tick *ui.Signal[int]
 }
 
 func newUsage(now clock, conv func() *conversation, catalog modelCatalog) usage {
 	return usage{now: now, conv: conv, catalog: catalog}
 }
 
-// cacheFact is what the large card of the cache says besides the kinds of
-// input: how many Turns missed, why the last one did, and what the cache saved.
-type cacheFact struct {
-	Misses     int
-	Why, Saved string
-}
-
-// samePtr reports whether two values that are made anew are the same by what
-// they hold.
-func samePtr[T any](x, y *T) bool {
-	return x == y || (x != nil && y != nil && reflect.DeepEqual(*x, *y))
-}
-
-// follow keeps what the open conversation cost, so that the cards
-// read it again as it changes and not on every Event.
+// follow keeps what the open conversation used, so that the cards read it again
+// as it changes and not on every Event.
 func (u *usage) follow() {
-	u.tick = ui.NewSignal(0)
 	u.requests = ui.NewMemoFunc(func() []timeline.TurnUsage {
 		if cv := u.conv(); cv != nil {
 			return cv.state().Requests()
 		}
 		return nil
 	}, slices.Equal[[]timeline.TurnUsage])
-	u.cost = ui.NewMemoFunc(func() *costSummary {
-		if sum, ok := u.costOf(u.requests.Get()); ok {
-			return &sum
-		}
-		return nil
-	}, samePtr[costSummary])
-	u.cache = ui.NewMemoFunc(u.cacheNow, samePtr[cacheSummary])
+	u.answered = ui.NewMemoFunc(func() []timeline.TurnUsage { return answeredOf(u.requests.Get()) }, slices.Equal[[]timeline.TurnUsage])
+	u.cost = ui.NewMemo(func() *costSeries { return u.costSeriesOf(u.answered.Get()) })
+	u.costFigures = ui.NewMemo(func() costFigures { return u.cost.Get().figures() })
 	u.followCache()
 	u.followSpeed()
 }
 
-// cacheNow is what the card of the cache shows at this time: nothing while no
-// request used the cache.
-func (u *usage) cacheNow() *cacheSummary {
-	u.tick.Get()
-	cv := u.conv()
-	if cv == nil {
-		return nil
+// answeredOf is the requests without those at the end that no reply ended for:
+// they used nothing yet.
+func answeredOf(requests []timeline.TurnUsage) []timeline.TurnUsage {
+	n := len(requests)
+	for n > 0 && !replied(requests[n-1]) && requests[n-1].Usage == (models.Usage{}) {
+		n--
 	}
-	facts := cacheFacts{Requests: u.requests.Get(), Compacted: cv.state().Compacted(), Now: u.now()}
-	if sum, ok := u.cacheOf(facts); ok {
-		return &sum
-	}
-	return nil
+	return requests[:n]
 }
 
-// cachePart follows a part of the cache, the zero value while there is none.
-func cachePart[T comparable](cache *ui.Memo[*cacheSummary], part func(*cacheSummary) T) *ui.Memo[T] {
-	return ui.NewMemo(func() T {
-		var zero T
-		if sum := cache.Get(); sum != nil {
-			return part(sum)
-		}
-		return zero
-	})
-}
-
-// followCache follows the parts of the cache that the card shows apart.
 func (u *usage) followCache() {
-	u.ends = cachePart(u.cache, func(c *cacheSummary) cacheEnd { return c.Ends })
-	u.kinds = cachePart(u.cache, func(c *cacheSummary) [3]cacheKind { return c.Kinds })
-	u.facts = cachePart(u.cache, func(c *cacheSummary) cacheFact { return cacheFact{c.Misses, c.Why, c.Saved} })
-	u.rate = cachePart(u.cache, func(c *cacheSummary) float64 { return c.Rate })
-	u.curve = ui.NewMemoFunc(func() []cacheShares {
-		if sum := u.cache.Get(); sum != nil {
-			return sum.Curve
+	u.tick = ui.NewSignal(0)
+	u.cache = ui.NewMemo(func() *cacheSeries { return u.cacheSeriesOf(u.answered.Get()) })
+	whole := ui.NewMemo(func() *cacheShown { return u.cache.Get().within(0) })
+	u.tokens = ui.NewMemo(func() tokenCounts { return whole.Get().tokens })
+	u.facts = ui.NewMemo(func() cacheFacts { return whole.Get().facts(u.cost.Get().saved) })
+	u.curve = ui.NewMemoFunc(func() []tokenCounts { return u.cache.Get().curve() }, slices.Equal[[]tokenCounts])
+	u.ends = ui.NewMemo(func() cacheEnd {
+		u.tick.Get()
+		cv := u.conv()
+		if cv == nil || !u.cache.Get().used {
+			return cacheEnd{}
 		}
-		return nil
-	}, slices.Equal[[]cacheShares])
+		return u.cacheEnds(cacheMoment{u.requests.Get(), cv.state().Compacted(), u.now()})
+	})
 }
 
 // holds reports whether the card of the given name, the cost, the cache or the
@@ -128,9 +99,9 @@ func (u *usage) followCache() {
 func (u *usage) holds(name string) bool {
 	switch name {
 	case cardCost:
-		return u.cost.Get() != nil
+		return u.costFigures.Get().known
 	case cardCache:
-		return u.cache.Get() != nil
+		return u.cache.Get().used
 	default:
 		return u.speedNow.Get().Latest > 0
 	}
@@ -150,13 +121,7 @@ func (u *usage) followCountdown() {
 		// sets the next.
 		tick int
 	}
-	ui.Watch(func() due {
-		d := due{tick: u.tick.Get()}
-		if sum := u.cache.Get(); sum != nil {
-			d.at = sum.Ends.Until
-		}
-		return d
-	}, func(d, _ due) {
+	ui.Watch(func() due { return due{u.ends.Get().until, u.tick.Get()} }, func(d, _ due) {
 		cancel()
 		cancel = func() {}
 		if d.at.IsZero() {

@@ -53,13 +53,20 @@ func (c modelCatalog) info(id string) (contract.ModelInfo, bool) {
 	return contract.ModelInfo{}, false
 }
 
-// ratesOf finds the prices of the model a request was sent to.
-func (c modelCatalog) ratesOf(t timeline.TurnUsage) (contract.Rates, bool) {
-	m, ok := c.info(t.ModelID())
-	if !ok || m.Rates == nil {
-		return contract.Rates{}, false
+// ratesOf returns what finds the prices of the model a request was sent to, nil
+// while they are not known. It looks each model up once, for a ledger of many
+// requests to few models.
+func (c modelCatalog) ratesOf() func(timeline.TurnUsage) *contract.Rates {
+	found := map[string]*contract.Rates{}
+	return func(t timeline.TurnUsage) *contract.Rates {
+		rates, ok := found[t.ModelID()]
+		if !ok {
+			info, _ := c.info(t.ModelID())
+			rates = info.Rates
+			found[t.ModelID()] = rates
+		}
+		return rates
 	}
-	return *m.Rates, true
 }
 
 // chatGPT is the catalog's entry of the ChatGPT plan. A binding that calls

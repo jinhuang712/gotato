@@ -19,9 +19,10 @@ import (
 const compactionRow = "Compaction"
 
 // usageRow is one row of the usage table: its key, its cells, and the color
-// and weight of its text.
+// and weight of its text. head says that it names the columns.
 type usageRow struct {
 	key                    string
+	head                   bool
 	cells                  []string
 	color                  s.Color
 	weight                 int
@@ -37,7 +38,7 @@ func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
 	if priced {
 		heads = usageHeads
 	}
-	rows := []usageRow{{key: "usage-head", cells: heads, color: a.look.muted, weight: weightRegular}}
+	rows := []usageRow{{key: "usage-head", head: true, cells: heads, color: a.look.muted, weight: weightRegular}}
 	// Reverse the display only. Costs and compaction keys retain their original index.
 	for i, t := range slices.Backward(requests) {
 		rows = append(rows, a.requestRow(i, t, costs[i]))
@@ -210,7 +211,7 @@ func (a *App) usageCells(r usageRow, l usageLayout, first func()) {
 	ui.Row().Key(r.key).Style(s.Height(height), s.NoShrink(true), s.Gap(l.gap), s.FontWeight(s.Weight(r.weight))).Children(func() {
 		ui.Column().Style(s.Grow(usageRequestGrow), s.Basis(l.request), s.MinWidth(0)).Children(first)
 		for i, text := range r.cells[1:] {
-			if r.key == "usage-head" {
+			if r.head {
 				text = l.heads[i+1]
 			}
 			cell := a.cell(text, l.widths[i], r.color).Style(s.Grow(1), s.FontSize(l.size))

@@ -13,8 +13,8 @@ import (
 // were not reported.
 func TestCacheSeriesOfTheRecord(t *testing.T) {
 	shown := recordCache(t, recordInputs()).within(0)
-	if shown.input != 874_054 || shown.split[kindRead].Tokens != 710_144 || shown.split[kindFresh].Tokens != 163_910 || rateText(shown.rate()) != "81.2%" {
-		t.Errorf("the record splits as %+v of %d", shown.split, shown.input)
+	if shown.tokens.input() != 874_054 || shown.tokens[tokenHit] != 710_144 || shown.tokens[tokenFresh] != 163_910 || rateText(shown.rate()) != "81.2%" {
+		t.Errorf("the record splits as %+v of %d", shown.tokens, shown.tokens.input())
 	}
 	if got, want := numbers(shown.missed), []int{7, 28, 33, 41, 50, 55, 60}; !slices.Equal(got, want) {
 		t.Errorf("misses %v, want %v", got, want)
@@ -22,7 +22,7 @@ func TestCacheSeriesOfTheRecord(t *testing.T) {
 	if first := shown.missed[0]; first.why != whyCompact || rateText(first.before) != "88.9%" || rateText(first.rate()) != "26.3%" {
 		t.Errorf("the first miss is %+v", first)
 	}
-	if got := shown.kinds(); !slices.Equal(got, []int{kindRead, kindFresh}) {
+	if got := shown.kinds(); !slices.Equal(got, []tokenKind{tokenHit, tokenFresh}) {
 		t.Errorf("the view shows the kinds %v", got)
 	}
 }
@@ -31,23 +31,23 @@ func TestCacheSeriesOfTheRecord(t *testing.T) {
 func TestCacheStack(t *testing.T) {
 	inputs := []models.Usage{{InputTokens: 1000, CacheWriteTokens: 700}, {InputTokens: 2000, CacheReadTokens: 600}, {InputTokens: 4000, CacheReadTokens: 1900, CacheWriteTokens: 1500}}
 	plot := newCachePlot(recordCache(t, inputs).within(0))
-	if !slices.Equal(plot.kinds(), []int{kindRead, kindWrite, kindFresh}) {
+	if !slices.Equal(plot.kinds(), []tokenKind{tokenHit, tokenWrite, tokenFresh}) {
 		t.Fatalf("the view shows the kinds %v", plot.kinds())
 	}
-	for i, want := range [][3]uint64{{1000, 1000, 300}, {2000, 1400, 1400}, {4000, 2100, 600}} {
+	for i, want := range [][inputKinds]uint64{{1000, 1000, 300}, {2000, 1400, 1400}, {4000, 2100, 600}} {
 		for kind, level := range want {
-			if got := plot.replies[i].level(kind); got != level {
-				t.Errorf("reply %d, %s: the edge is at %d, want %d", i+1, kindNames[kind], got, level)
+			if got := plot.replies[i].level(tokenKind(kind)); got != level {
+				t.Errorf("reply %d, %s: the edge is at %d, want %d", i+1, tokenNames[kind], got, level)
 			}
 			if y := plot.bands[kind].ys[i]; math.Abs(float64(y-plot.scale.At(float64(level)))) > 1e-6 {
-				t.Errorf("reply %d, %s: the band is drawn at %v", i+1, kindNames[kind], y)
+				t.Errorf("reply %d, %s: the band is drawn at %v", i+1, tokenNames[kind], y)
 			}
 		}
 	}
-	if plot.bands[kindFresh].floor != nil || &plot.bands[kindRead].floor[0] != &plot.bands[kindWrite].ys[0] {
+	if plot.bands[tokenFresh].floor != nil || &plot.bands[tokenHit].floor[0] != &plot.bands[tokenWrite].ys[0] {
 		t.Error("the bands do not stand on each other")
 	}
-	if none := newCachePlot(recordCache(t, recordInputs()).within(0)); none.bands[kindWrite] != nil || &none.bands[kindRead].floor[0] != &none.bands[kindFresh].ys[0] {
+	if none := newCachePlot(recordCache(t, recordInputs()).within(0)); none.bands[tokenWrite] != nil || &none.bands[tokenHit].floor[0] != &none.bands[tokenFresh].ys[0] {
 		t.Error("a band stands for writes that no reply reported")
 	}
 }
@@ -62,8 +62,8 @@ func TestCacheWithin(t *testing.T) {
 	}
 	last := series.within(5)
 	read, input := uint64(20992+22400+24448+25856+27776), uint64(22483+24452+25928+27836+30565)
-	if last.input != input || last.rate() != float64(read)/float64(input) || len(last.missed) != 0 {
-		t.Errorf("the last 5 replies hold %d at %v, with %d misses", last.input, last.rate(), len(last.missed))
+	if last.tokens.input() != input || last.rate() != float64(read)/float64(input) || len(last.missed) != 0 {
+		t.Errorf("the last 5 replies hold %d at %v, with %d misses", last.tokens.input(), last.rate(), len(last.missed))
 	}
 	if all := series.within(200); len(all.replies) != 67 {
 		t.Errorf("a range longer than the conversation holds %d replies", len(all.replies))
@@ -80,7 +80,7 @@ func TestCacheSeriesLeavesOut(t *testing.T) {
 	}
 	series := a.usage.cacheSeriesOf(requests)
 	if got := numbers(series.replies); !slices.Equal(got, []int{1, 2}) || series.replies[1].why != whyCompact {
-		t.Errorf("the replies are %v, and the last missed because %q", got, series.replies[1].why)
+		t.Errorf("the replies are %v, and the last missed because %q", got, missWords[series.replies[1].why])
 	}
 	if none := a.usage.cacheSeriesOf([]timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000})}); none.used || !series.used {
 		t.Error("the series does not say whether the cache was used")
@@ -129,16 +129,15 @@ func TestCacheFiguresCountCompactions(t *testing.T) {
 		turn(0, models.Usage{InputTokens: 900, CacheReadTokens: 700}),
 		turn(3, models.Usage{InputTokens: 500, CacheReadTokens: 100}),
 	}
-	card, ok := a.usage.cacheOf(cacheFacts{Requests: requests})
 	series := a.usage.cacheSeriesOf(requests)
 	all := series.within(0)
-	if !ok || all.input != 4400 || all.split != card.Kinds || all.rate() != card.Rate {
-		t.Errorf("the view splits %d as %+v, the card says %+v", all.input, all.split, card.Kinds)
+	if total := timeline.Sum(requests); !series.used || all.tokens.input() != 4400 || all.tokens != tokensOf(total) || all.rate() != timeline.CacheRate(total) {
+		t.Errorf("the view splits %d as %+v, the ledger says %+v", all.tokens.input(), all.tokens, total)
 	}
 	if !series.writes || len(all.replies) != 3 {
 		t.Errorf("%d replies, writes shown: %v", len(all.replies), series.writes)
 	}
-	if last := series.within(2); last.input != 2200 || last.split[kindRead].Tokens != 1000 {
-		t.Errorf("the last 2 replies add up to %d, %+v", last.input, last.split)
+	if last := series.within(2); last.tokens.input() != 2200 || last.tokens[tokenHit] != 1000 {
+		t.Errorf("the last 2 replies add up to %d, %+v", last.tokens.input(), last.tokens)
 	}
 }

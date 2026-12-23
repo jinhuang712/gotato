@@ -322,3 +322,13 @@ func (k *kit) inspectionCounts(total, label string, kinds []tally, extra func())
 		}
 	})
 }
+
+// measurementHeading leads an expanded card with its value and related figures.
+func measurementHeading(value func() string, extra func()) {
+	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
+		ui.Text(value).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
+		if extra != nil {
+			extra()
+		}
+	})
+}

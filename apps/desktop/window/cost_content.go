@@ -52,7 +52,7 @@ type costSplit struct {
 // the notices. A request recorded without the size of the person's messages has
 // zero there, which cannot be told from none, so all of them count as history;
 // and so does all the input of a request with no recorded sizes.
-func (c *costSplit) add(r costRequest) {
+func (c *costSplit) add(r *costRequest) {
 	if r.turn.IsCompaction() {
 		c.contents[contentCompaction] += r.amount
 		return
@@ -96,7 +96,7 @@ func (c *costSplit) rows() []costContent {
 		}
 		rows = append(rows, row)
 	}
-	highestFirst(rows)
+	sortByAmount(rows)
 	return rows
 }
 
@@ -109,15 +109,15 @@ func (c *costSplit) toolRows() []costContent {
 		}
 		rows = append(rows, costContent{kind: contentResults, name: toolName(id), mark: mark, amount: amount})
 	}
-	highestFirst(rows)
+	sortByAmount(rows)
 	if past := len(rows) - toolsShown; past > 1 {
 		rows = append(rows[:toolsShown:toolsShown], costContent{kind: contentResults, name: plural(past, "other tool"), mark: iconToolOther, amount: contentSum(rows[toolsShown:])})
 	}
 	return rows
 }
 
-// highestFirst sorts contents by amount, and by name where that is the same.
-func highestFirst(rows []costContent) {
+// sortByAmount sorts contents by amount, and by name where that is the same.
+func sortByAmount(rows []costContent) {
 	slices.SortFunc(rows, func(x, y costContent) int {
 		return cmp.Or(cmp.Compare(y.amount, x.amount), cmp.Compare(x.name, y.name))
 	})

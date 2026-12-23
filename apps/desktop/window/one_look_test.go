@@ -11,24 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
-	"github.com/jinhuang712/gotato/models"
 )
-
-// A kind of input has one name and one color wherever the window shows it: on
-// the Cache card and page and on the Cost page.
-func TestAKindOfInputLooksTheSameEverywhere(t *testing.T) {
-	a := costApp()
-	cachePage, costPage := &cacheView{kit: a.kit}, &costView{kit: a.kit}
-	card := cacheKinds(models.Usage{InputTokens: 3, CacheReadTokens: 1, CacheWriteTokens: 1})
-	for cache, cost := range map[int]int{kindRead: tokenHit, kindWrite: tokenWrite, kindFresh: tokenFresh} {
-		if card[cache].Name != kindNames[cache] || kindNames[cache] != tokenNames[cost] {
-			t.Errorf("one kind is %q on the card, %q on the Cache page and %q on the Cost page", card[cache].Name, kindNames[cache], tokenNames[cost])
-		}
-		if cachePage.kindInk(cache) != costPage.tokenInk(cost) || cachePage.kindInk(cache) != a.look.parts[cacheInks[cache]] {
-			t.Errorf("%q has more than one color", kindNames[cache])
-		}
-	}
-}
 
 // Every line over the composer is as high as the others, with a button or
 // with none.

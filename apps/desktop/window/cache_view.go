@@ -1,19 +1,12 @@
 package window
 
 import (
-	"cmp"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 )
-
-// whyUnknown is what the view says of a miss whose reason is not known.
-const whyUnknown = "Cause unknown"
-
-// kindNames name the kinds of input.
-var kindNames = [3]string{"Cache hit", "Cache write", "Not cached"}
 
 // cacheView is the state of the expanded Cache view, which starts anew each time
 // the view opens.
@@ -39,10 +32,9 @@ type cacheView struct {
 
 func newCacheView(k kit, now clock, over *popups, u *usage) *cacheView {
 	v := &cacheView{
-		kit: k, now: now, popups: over, usage: u, last: ui.NewSignal(0), rings: ui.NewSignal(true),
+		kit: k, now: now, popups: over, usage: u, series: u.cache, last: ui.NewSignal(0), rings: ui.NewSignal(true),
 		menu: ui.NewSignal(false), list: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
-	v.series = ui.NewMemo(func() *cacheSeries { return u.cacheSeriesOf(u.requests.Get()) })
 	v.shown = ui.NewMemo(func() *cacheShown { return v.series.Get().within(v.last.Get()) })
 	v.plot = ui.NewMemo(func() *cachePlot { return newCachePlot(v.shown.Get()) })
 	v.cursor = newTrendPointer(func(number int) bool { return v.shown.Get().find(number) >= 0 })
@@ -105,13 +97,10 @@ func (v *cacheView) moment() string {
 	}
 	clock := v.shown.Get().clock(r, v.now.zone())
 	if r.missed {
-		return clock + " · " + missText(r)
+		return clock + " · " + missWords[r.why]
 	}
 	return clock
 }
-
-// missText is the reason of a miss, or that it is not known.
-func missText(r cacheReply) string { return cmp.Or(r.why, whyUnknown) }
 
 // clock writes when a reply started, with the day when the replies of the range
 // started on more than one.
@@ -127,10 +116,10 @@ func (v *cacheView) spoken() string {
 	}
 	parts := []string{fmt.Sprintf("Reply %d: hit rate %s", r.turn.Number, v.rate()), "total input " + v.input()}
 	for _, kind := range v.series.Get().kinds() {
-		parts = append(parts, strings.ToLower(kindNames[kind])+" "+grouped(int(r.kinds[kind].Tokens)))
+		parts = append(parts, strings.ToLower(tokenNames[kind])+" "+grouped(int(r.tokens[kind])))
 	}
 	if r.missed {
-		parts = append(parts, "missed: "+missText(r))
+		parts = append(parts, "missed: "+missWords[r.why])
 	}
 	return strings.Join(parts, ", ")
 }

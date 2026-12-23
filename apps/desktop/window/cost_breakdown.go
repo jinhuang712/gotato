@@ -37,7 +37,7 @@ const estimatedWhy = "What a kind of content comes to is the share of the input 
 
 // breakdown builds the total by kind of token and by content, side by side where
 // there is room.
-func (v *costView) breakdown(l trendLayout) {
+func (v *costView) breakdown(series *costSeries, l trendLayout) {
 	row := ui.Row().Key("breakdown").Style(s.NoShrink(true), s.Align(s.Start), s.Gap(contextColumnGap), s.Margin(0, 0, contextGap-gapTight, 0))
 	each := s.Of(s.NoShrink(true), s.MinWidth(0), s.Gap(0))
 	if l.stacked {
@@ -46,21 +46,20 @@ func (v *costView) breakdown(l trendLayout) {
 		each = s.Of(each, s.Grow(1), s.Basis(0), s.NoShrink(false))
 	}
 	row.Children(func() {
-		ui.Column().Style(each).Children(v.byKind)
-		ui.Column().Style(each).Children(v.byContent)
+		ui.Column().Style(each).Children(func() { v.byKind(series) })
+		ui.Column().Style(each).Children(func() { v.byContent(series) })
 	})
 }
 
-func (v *costView) byKind() {
-	series := v.series.Get()
+func (v *costView) byKind(series *costSeries) {
 	contextHead("By pricing", func() {
 		switch {
 		case !series.priced:
 			v.figures("Price not known", v.look.text2)
-		case series.saved == savedNothing:
+		case series.saved.amount <= 0:
 			v.figures("Nothing saved yet", v.look.text2)
 		default:
-			v.figures(series.saved+" saved", v.look.text2).Tooltip("Against sending all input at the uncached rate")
+			v.figures(money(series.saved.amount)+" saved", v.look.text2).Tooltip("Against sending all input at the uncached rate")
 		}
 	})
 	ui.Row().Style(s.Gap(ringApart), s.MinHeight(ringSize+2*gapLoose)).Children(func() {
@@ -75,10 +74,10 @@ func (v *costView) byKind() {
 
 // ring draws the kinds of token as the parts of a ring around the total.
 func (v *costView) ring(series *costSeries) {
-	var kinds []int
+	var kinds []tokenKind
 	var amounts []float64
-	for kind, amount := range series.amounts {
-		if amount > 0 {
+	for _, kind := range costStack {
+		if amount := series.amounts[kind]; amount > 0 {
 			kinds, amounts = append(kinds, kind), append(amounts, amount)
 		}
 	}
@@ -109,7 +108,7 @@ func (v *costView) ring(series *costSeries) {
 
 // kindRow builds one kind of token: its name over its count, its share and its
 // amount.
-func (v *costView) kindRow(series *costSeries, kind int) {
+func (v *costView) kindRow(series *costSeries, kind tokenKind) {
 	ui.Row().Key(kind).Style(s.Height(partTall), s.Gap(gapLoose)).Children(func() {
 		trendDot(v.tokenInk(kind))
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
@@ -128,8 +127,7 @@ func (v *costView) shareAndAmount(series *costSeries, amount float64, ink s.Colo
 	v.cell(series.text(amount), contentAmount, ink).Style(s.FontWeight(weightMedium))
 }
 
-func (v *costView) byContent() {
-	series := v.series.Get()
+func (v *costView) byContent(series *costSeries) {
 	contextHead("By content", func() {
 		ui.Row().Style(s.Gap(gapTight)).Tooltip(estimatedWhy).Children(func() {
 			v.figures("Estimated", v.look.text2)

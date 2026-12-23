@@ -44,6 +44,11 @@ func withSetup(t timeline.TurnUsage, setup int) timeline.TurnUsage {
 // answered it, which left the conversation as it was.
 var failedCompaction = timeline.TurnUsage{Model: "p/alpha", StartedAt: start.Add(11 * time.Minute), Failed: true, Usage: models.Usage{InputTokens: 9000, CacheReadTokens: 9000}}
 
+// cacheFactsOf is what the card says of the misses and the saving of requests.
+func cacheFactsOf(a *App, requests []timeline.TurnUsage) cacheFacts {
+	return a.usage.cacheSeriesOf(requests).within(0).facts(a.usage.saved(requests))
+}
+
 // A provider that reports no cache has no card.
 func TestCacheIsNothingWhileNoRequestUsedTheCache(t *testing.T) {
 	a := costApp()
@@ -52,8 +57,8 @@ func TestCacheIsNothingWhileNoRequestUsedTheCache(t *testing.T) {
 		"no cache":  {cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000}), cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1200})},
 		"in flight": {{Number: 1}},
 	} {
-		if got, ok := a.usage.cacheOf(cacheFacts{Requests: requests, Now: start}); ok {
-			t.Errorf("%s: %+v", name, got)
+		if series := a.usage.cacheSeriesOf(requests); series.used {
+			t.Errorf("%s: %+v", name, series)
 		}
 	}
 }
@@ -68,27 +73,25 @@ func TestCacheKindsAndCurve(t *testing.T) {
 		requests = append(requests, cachedTurn(turnSpec{number: n, model: "p/alpha", minutes: float64(n), input: 1000, read: uint64(n * 10), write: 100}))
 	}
 	requests = slices.Insert(requests, 20, timeline.TurnUsage{Model: "p/alpha", Usage: models.Usage{InputTokens: 5000, CacheReadTokens: 4000}})
-	got, ok := a.usage.cacheOf(cacheFacts{Requests: requests, Now: start})
-	if !ok {
-		t.Fatal("no cache")
-	}
+	series := a.usage.cacheSeriesOf(requests)
+	tokens, curve := series.within(0).tokens, series.curve()
 	total := timeline.Sum(requests)
-	if want := timeline.CacheRate(total); got.Rate != want {
-		t.Errorf("rate = %v, want %v", got.Rate, want)
+	if want := timeline.CacheRate(total); tokens.share(tokenHit) != want {
+		t.Errorf("rate = %v, want %v", tokens.share(tokenHit), want)
 	}
 	read, write, fresh := total.CacheReadTokens, total.CacheWriteTokens, total.InputTokens-total.CacheReadTokens-total.CacheWriteTokens
-	for i, want := range []uint64{read, write, fresh} {
-		if got.Kinds[i].Tokens != want || math.Abs(got.Kinds[i].Share-float64(want)/float64(total.InputTokens)) > 1e-12 {
-			t.Errorf("kind %d = %+v, want %d tokens", i, got.Kinds[i], want)
+	for kind, want := range [inputKinds]uint64{read, write, fresh} {
+		if share := tokens.share(tokenKind(kind)); tokens[kind] != want || math.Abs(share-float64(want)/float64(total.InputTokens)) > 1e-12 {
+			t.Errorf("kind %d = %d at %v, want %d tokens", kind, tokens[kind], share, want)
 		}
 	}
-	if got.Kinds[0].Name != "Cache hit" || got.Kinds[1].Name != "Cache write" || got.Kinds[2].Name != "Not cached" {
-		t.Errorf("kinds = %+v", got.Kinds)
+	if tokenNames[tokenHit] != "Cache hit" || tokenNames[tokenWrite] != "Cache write" || tokenNames[tokenFresh] != "Not cached" {
+		t.Errorf("kinds = %+v", tokenNames)
 	}
-	if len(got.Curve) != 24 {
-		t.Fatalf("curve holds %d Turns, want 24", len(got.Curve))
+	if len(curve) != 24 {
+		t.Fatalf("curve holds %d Turns, want 24", len(curve))
 	}
-	if first, last := got.Curve[0], got.Curve[23]; first.Read != 0.07 || last.Read != 0.3 || last.Write != 0.1 || math.Abs(last.Fresh-0.6) > 1e-12 {
+	if first, last := curve[0], curve[23]; first.share(tokenHit) != 0.07 || last.share(tokenHit) != 0.3 || last.share(tokenWrite) != 0.1 || math.Abs(last.share(tokenFresh)-0.6) > 1e-12 {
 		t.Errorf("curve runs from %+v to %+v, want Turn 7 to Turn 30", first, last)
 	}
 }
@@ -119,13 +122,8 @@ func TestCacheMisses(t *testing.T) {
 			cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 10000, write: 10000}),
 		}, 2},
 	} {
-		got, ok := a.usage.cacheOf(cacheFacts{Requests: c.turns, Now: start})
-		if !ok {
-			t.Errorf("%s: no cache", c.name)
-			continue
-		}
-		if got.Misses != c.want || got.Why != "" {
-			t.Errorf("%s: %d misses because %q, want %d and no reason", c.name, got.Misses, got.Why, c.want)
+		if got := cacheFactsOf(a, c.turns); got.misses != c.want || got.why != whyUnknown {
+			t.Errorf("%s: %d misses because %q, want %d and no reason", c.name, got.misses, missWords[got.why], c.want)
 		}
 	}
 }
@@ -144,29 +142,28 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 	for _, c := range []struct {
 		name     string
 		requests []timeline.TurnUsage
-		want     string
+		want     missWhy
 	}{
-		{"the model changed", []timeline.TurnUsage{before, missed("p/beta", 1, 100)}, "Model changed"},
-		{"the model changed and a compaction came", []timeline.TurnUsage{before, compacted}, "Compacted"},
-		{"a compaction with a model between", []timeline.TurnUsage{before, {Model: "p/alpha", Usage: models.Usage{InputTokens: 9000}}, missed("p/alpha", 1, 100)}, "Compacted"},
-		{"a compaction that failed between", []timeline.TurnUsage{before, failedCompaction, missed("p/alpha", 1, 100)}, ""},
-		{"idle too long", []timeline.TurnUsage{before, missed("p/alpha", 61, 100)}, "Idle too long"},
-		{"idle just in time", []timeline.TurnUsage{before, missed("p/alpha", 60, 200)}, "Setup changed"},
-		{"the provider's time not known", []timeline.TurnUsage{beforeBeta, missed("p/beta", 600, 100)}, ""},
-		{"setup changed", []timeline.TurnUsage{before, missed("p/alpha", 1, 120)}, "Setup changed"},
-		{"setup not known", []timeline.TurnUsage{before, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000})}, ""},
-		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, ""},
+		{"the model changed", []timeline.TurnUsage{before, missed("p/beta", 1, 100)}, whyModel},
+		{"the model changed and a compaction came", []timeline.TurnUsage{before, compacted}, whyCompact},
+		{"a compaction with a model between", []timeline.TurnUsage{before, {Model: "p/alpha", Usage: models.Usage{InputTokens: 9000}}, missed("p/alpha", 1, 100)}, whyCompact},
+		{"a compaction that failed between", []timeline.TurnUsage{before, failedCompaction, missed("p/alpha", 1, 100)}, whyUnknown},
+		{"idle too long", []timeline.TurnUsage{before, missed("p/alpha", 61, 100)}, whyIdle},
+		{"idle just in time", []timeline.TurnUsage{before, missed("p/alpha", 60, 200)}, whySetup},
+		{"the provider's time not known", []timeline.TurnUsage{beforeBeta, missed("p/beta", 600, 100)}, whyUnknown},
+		{"setup changed", []timeline.TurnUsage{before, missed("p/alpha", 1, 120)}, whySetup},
+		{"setup not known", []timeline.TurnUsage{before, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000})}, whyUnknown},
+		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, whyUnknown},
 	} {
-		got, ok := a.usage.cacheOf(cacheFacts{Requests: c.requests, Now: start})
-		if !ok || got.Misses != 1 || got.Why != c.want {
-			t.Errorf("%s: %d misses because %q (cache %v), want one because %q", c.name, got.Misses, got.Why, ok, c.want)
+		if got := cacheFactsOf(a, c.requests); got.misses != 1 || got.why != c.want {
+			t.Errorf("%s: %d misses because %q, want one because %q", c.name, got.misses, missWords[got.why], missWords[c.want])
 		}
 	}
 	// The reason of the last miss is told, not that of an earlier one.
 	healthy := cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 12000, read: 10000, write: 2000})
 	again := cachedTurn(turnSpec{number: 4, model: "p/alpha", minutes: 3, input: 12000, write: 12000})
-	if got, _ := a.usage.cacheOf(cacheFacts{Requests: []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}, Now: start}); got.Misses != 2 || got.Why != "" {
-		t.Errorf("two misses: %d because %q, want 2 and no reason", got.Misses, got.Why)
+	if got := cacheFactsOf(a, []timeline.TurnUsage{before, missed("p/beta", 1, 100), healthy, again}); got.misses != 2 || got.why != whyUnknown {
+		t.Errorf("two misses: %d because %q, want 2 and no reason", got.misses, missWords[got.why])
 	}
 }
 
@@ -189,9 +186,8 @@ func TestCacheSaved(t *testing.T) {
 		// alpha saves 10000 tokens read at 3 less 0.3 per million, $0.027, and
 		// loses 10000 written at 3.75 less 3, $0.0075; read 11000, it saves $0.0297. beta, at the tier above
 		// 5000 tokens, saves 6000 read at 2 less 0.2, $0.0108.
-		got, ok := a.usage.cacheOf(cacheFacts{Requests: c.requests, Now: start})
-		if !ok || got.Saved != c.want {
-			t.Errorf("%s: saved %q (cache %v), want %q", name, got.Saved, ok, c.want)
+		if got := cacheFactsOf(a, c.requests).saved.words(); got != c.want {
+			t.Errorf("%s: saved %q, want %q", name, got, c.want)
 		}
 	}
 }
@@ -209,28 +205,28 @@ func TestCacheEnds(t *testing.T) {
 		now       time.Time
 		want      cacheEnd
 	}{
-		{"an hour from the start", []timeline.TurnUsage{turn}, false, at(10), cacheEnd{true, "1h", false, at(11)}},
-		{"42 minutes left", []timeline.TurnUsage{turn}, false, at(28), cacheEnd{true, "42m", false, at(29)}},
-		{"seconds into a minute", []timeline.TurnUsage{turn}, false, at(28.5), cacheEnd{true, "42m", false, at(29)}},
-		{"near", []timeline.TurnUsage{turn}, false, at(60), cacheEnd{true, "10m", true, at(61)}},
-		{"near, in the last 5 minutes", []timeline.TurnUsage{turn}, false, at(65), cacheEnd{true, "5m", true, at(66)}},
-		{"just above near", []timeline.TurnUsage{turn}, false, at(59.5), cacheEnd{true, "11m", false, at(60)}},
-		{"the last minute", []timeline.TurnUsage{turn}, false, at(69.5), cacheEnd{true, "<1m", true, at(70)}},
-		{"over", []timeline.TurnUsage{turn}, false, at(70), cacheEnd{true, "Expired", false, time.Time{}}},
-		{"long over", []timeline.TurnUsage{turn}, false, at(500), cacheEnd{true, "Expired", false, time.Time{}}},
-		{"after a compaction", []timeline.TurnUsage{turn}, true, at(11), cacheEnd{true, "Compacted", false, time.Time{}}},
-		{"after a compaction's request", []timeline.TurnUsage{turn, {Model: "p/alpha", Usage: models.Usage{InputTokens: 9}}}, false, at(11), cacheEnd{true, "Compacted", false, time.Time{}}},
-		{"after a compaction that failed", []timeline.TurnUsage{turn, failedCompaction}, false, at(28), cacheEnd{true, "42m", false, at(29)}},
-		{"a request not answered yet is passed over", []timeline.TurnUsage{turn, {Number: 2, StartedAt: at(20)}}, false, at(28), cacheEnd{true, "42m", false, at(29)}},
-		{"a Turn counts once its reply ended, as its tools run", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20)}}, false, at(28), cacheEnd{true, "52m", false, at(29)}},
+		{"an hour from the start", []timeline.TurnUsage{turn}, false, at(10), cacheEnd{cacheLasts, 60, at(11)}},
+		{"42 minutes left", []timeline.TurnUsage{turn}, false, at(28), cacheEnd{cacheLasts, 42, at(29)}},
+		{"seconds into a minute", []timeline.TurnUsage{turn}, false, at(28.5), cacheEnd{cacheLasts, 42, at(29)}},
+		{"near", []timeline.TurnUsage{turn}, false, at(60), cacheEnd{cacheLasts, 10, at(61)}},
+		{"near, in the last 5 minutes", []timeline.TurnUsage{turn}, false, at(65), cacheEnd{cacheLasts, 5, at(66)}},
+		{"just above near", []timeline.TurnUsage{turn}, false, at(59.5), cacheEnd{cacheLasts, 11, at(60)}},
+		{"the last minute", []timeline.TurnUsage{turn}, false, at(69.5), cacheEnd{cacheLasts, 1, at(70)}},
+		{"over", []timeline.TurnUsage{turn}, false, at(70), cacheEnd{state: cacheExpired}},
+		{"long over", []timeline.TurnUsage{turn}, false, at(500), cacheEnd{state: cacheExpired}},
+		{"after a compaction", []timeline.TurnUsage{turn}, true, at(11), cacheEnd{state: cacheCompacted}},
+		{"after a compaction's request", []timeline.TurnUsage{turn, {Model: "p/alpha", Usage: models.Usage{InputTokens: 9}}}, false, at(11), cacheEnd{state: cacheCompacted}},
+		{"after a compaction that failed", []timeline.TurnUsage{turn, failedCompaction}, false, at(28), cacheEnd{cacheLasts, 42, at(29)}},
+		{"a request not answered yet is passed over", []timeline.TurnUsage{turn, {Number: 2, StartedAt: at(20)}}, false, at(28), cacheEnd{cacheLasts, 42, at(29)}},
+		{"a Turn counts once its reply ended, as its tools run", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20)}}, false, at(28), cacheEnd{cacheLasts, 52, at(29)}},
 		{"a Turn that compacted counts once its reply ended",
-			[]timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20), Compacted: true}}, false, at(28), cacheEnd{true, "52m", false, at(29)}},
-		{"a Turn that compacted and is not answered yet", []timeline.TurnUsage{turn, {Number: 2, Compacted: true}}, false, at(28), cacheEnd{true, "Compacted", false, time.Time{}}},
+			[]timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20), Compacted: true}}, false, at(28), cacheEnd{cacheLasts, 52, at(29)}},
+		{"a Turn that compacted and is not answered yet", []timeline.TurnUsage{turn, {Number: 2, Compacted: true}}, false, at(28), cacheEnd{state: cacheCompacted}},
 		{"no minutes known", []timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/beta", minutes: 10, input: 1000, write: 1000})}, false, at(11), cacheEnd{}},
 		{"no start known", []timeline.TurnUsage{{Number: 1, Model: "p/alpha", Usage: models.Usage{InputTokens: 9}}}, false, at(11), cacheEnd{}},
 		{"nothing used", []timeline.TurnUsage{{Number: 1, Model: "p/alpha"}}, false, at(11), cacheEnd{}},
 	} {
-		if got := a.usage.cacheEnds(cacheFacts{Requests: c.requests, Compacted: c.compacted, Now: c.now}); got != c.want {
+		if got := a.usage.cacheEnds(cacheMoment{c.requests, c.compacted, c.now}); got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, got, c.want)
 		}
 	}
@@ -244,8 +240,6 @@ func TestCountdown(t *testing.T) {
 		text string
 		next time.Duration
 	}{
-		{-time.Second, "Expired", 0},
-		{0, "Expired", 0},
 		{time.Second, "<1m", time.Second},
 		{time.Minute, "<1m", time.Minute},
 		{time.Minute + 1, "2m", 1},
@@ -259,18 +253,39 @@ func TestCountdown(t *testing.T) {
 		{120 * time.Minute, "2h", time.Minute},
 		{125*time.Minute + time.Second, "2h 06m", time.Second},
 	} {
-		text, next := countdown(c.left)
+		minutes, next := countdown(c.left)
+		text := cacheEnd{state: cacheLasts, minutes: minutes}.words()
 		if text != c.text || next != c.next {
 			t.Errorf("countdown(%v) = %q, %v; want %q, %v", c.left, text, next, c.text, c.next)
 		}
 		// The text holds until next has passed, and reads otherwise once it has.
 		if c.next > 0 {
-			if again, _ := countdown(c.left - c.next + 1); again != c.text {
-				t.Errorf("countdown(%v) changed to %q before %v", c.left, again, c.next)
+			if again, _ := countdown(c.left - c.next + 1); again != minutes {
+				t.Errorf("countdown(%v) changed to %d before %v", c.left, again, c.next)
 			}
-			if again, _ := countdown(c.left - c.next); again == c.text {
-				t.Errorf("countdown(%v) is still %q after %v", c.left, again, c.next)
+			if again, _ := countdown(c.left - c.next); again == minutes {
+				t.Errorf("countdown(%v) is still %d after %v", c.left, again, c.next)
 			}
+		}
+	}
+}
+
+// The end is near from ten minutes before it, and no more once it came.
+func TestTheEndOfTheCacheIsNear(t *testing.T) {
+	for _, c := range []struct {
+		end   cacheEnd
+		words string
+		near  bool
+	}{
+		{cacheEnd{}, "", false},
+		{cacheEnd{state: cacheLasts, minutes: 11}, "11m", false},
+		{cacheEnd{state: cacheLasts, minutes: 10}, "10m", true},
+		{cacheEnd{state: cacheLasts, minutes: 1}, "<1m", true},
+		{cacheEnd{state: cacheExpired}, "Expired", false},
+		{cacheEnd{state: cacheCompacted}, "Compacted", false},
+	} {
+		if c.end.near() != c.near || c.end.words() != c.words {
+			t.Errorf("%+v reads %q, near %v, want %q, %v", c.end, c.end.words(), c.end.near(), c.words, c.near)
 		}
 	}
 }
@@ -282,12 +297,12 @@ func TestEndsMarkSaysWhatEndedTheCache(t *testing.T) {
 		end  cacheEnd
 		want *ui.SVG
 	}{
-		{cacheEnd{Known: true, Text: "52m"}, clockIcon},
-		{cacheEnd{Known: true, Text: "Expired"}, clockIcon},
-		{cacheEnd{Known: true, Text: endsCompacted}, iconCompaction},
+		{cacheEnd{state: cacheLasts, minutes: 52}, clockIcon},
+		{cacheEnd{state: cacheExpired}, clockIcon},
+		{cacheEnd{state: cacheCompacted}, iconCompaction},
 	} {
 		if got := endsMark(c.end); got != c.want {
-			t.Errorf("the end %q stands after the wrong mark", c.end.Text)
+			t.Errorf("the end %q stands after the wrong mark", c.end.words())
 		}
 	}
 }

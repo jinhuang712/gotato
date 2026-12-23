@@ -21,7 +21,7 @@ var (
 )
 
 // missMarks are the icons of the reasons of a miss.
-var missMarks = map[string]*ui.SVG{whyModel: iconModels, whyCompact: iconCompaction, whyIdle: clockIcon, whySetup: iconSettings, "": iconUnknown}
+var missMarks = [missWhys]*ui.SVG{iconUnknown, iconModels, iconCompaction, clockIcon, iconSettings}
 
 // missList builds the list of the misses in the range, newest first.
 func (v *cacheView) missList(charts ui.Element) {
@@ -49,7 +49,7 @@ func (v *cacheView) missRow(r cacheReply, clock string) ui.Element {
 		v.figures(clock, v.look.text2)
 		ui.Row().Style(s.Gap(gapTight), s.Grow(1), s.MinWidth(0)).Children(func() {
 			v.mark(missMarks[r.why], v.look.text2, trendFigureIcon)
-			v.figures(missText(r), v.look.text)
+			v.figures(missWords[r.why], v.look.text)
 		})
 		ui.Row().Style(s.Gap(missRates), s.NoShrink(true)).Children(func() {
 			v.figures(rateText(r.before), v.look.text2)

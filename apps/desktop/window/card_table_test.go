@@ -10,10 +10,10 @@ import (
 // What the large card says of the last miss is never cut, in the sidebar and in
 // the columns over the composer, whatever the reason is.
 func TestTheLastMissIsNeverCut(t *testing.T) {
-	for _, why := range []string{whyModel, whyCompact, whyIdle, whySetup} {
+	for _, why := range missWords[whyModel:] {
 		for _, g := range []grid{gridOf(0), gridOf(tableThree)} {
 			a := sampleApp()
-			rows := []tableRow{{mark: a.glyph(cacheFactMarks[1]), name: "Last miss", value: why}}
+			rows := []tableRow{{mark: a.glyph(iconLastMiss), name: "Last miss", value: why}}
 			// The column is all the room the card has in the sidebar, and a
 			// third of it over the composer.
 			wide := float32(overviewWidth - 2*overviewPad - 2 - 2*cardPadX)

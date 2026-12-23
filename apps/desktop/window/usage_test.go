@@ -66,7 +66,7 @@ func (c *quietRig) says(text string) bool { return slices.Contains(c.cardTexts("
 
 // changesIn is how long until the card says another time.
 func (c *quietRig) changesIn() time.Duration {
-	return c.app.usage.ends.Peek().Until.Sub(c.app.now())
+	return c.app.usage.ends.Peek().until.Sub(c.app.now())
 }
 
 // The card says how long the cache lasts after its last request, and sets one
@@ -116,7 +116,7 @@ func TestAnIdleWindowDrawsNothing(t *testing.T) {
 	c.clock = 61 * time.Minute
 	c.moved()
 	none := c.tt.Timers()
-	if !c.says("Expired") || !c.app.usage.ends.Peek().Until.IsZero() {
+	if !c.says("Expired") || !c.app.usage.ends.Peek().until.IsZero() {
 		t.Fatalf("the card says %q", c.cardTexts("Cache card"))
 	}
 	if n := c.frames(3 * time.Hour); n != 0 || c.tt.Timers() != none {

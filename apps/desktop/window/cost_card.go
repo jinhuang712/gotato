@@ -1,27 +1,12 @@
 package window
 
 import (
-	"slices"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
 // costTitle names the card of the cost.
 const costTitle = "Cost"
-
-// costInks are the colors of the kinds of token, as the index of look.parts.
-var costInks = [costKinds]int{3, 1, 2}
-
-// costSourceMarks are the icons of the sources of a cost.
-var costSourceMarks = [costSources]*ui.SVG{
-	icon(`<path d="M3 4.8A1.8 1.8 0 0 1 4.8 3h6.4A1.8 1.8 0 0 1 13 4.8v4.4a1.8 1.8 0 0 1-1.8 1.8H7l-2.8 2.3V11A1.6 1.6 0 0 1 3 9.4z"/>`),
-	icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><circle cx="6" cy="6.4" r="1.1"/><path d="m3 11.6 3.2-3 2.2 2 2-1.8 2.8 2.6"/>`),
-	icon(`<path d="M9 2.5H5A1.5 1.5 0 0 0 3.5 4v8A1.5 1.5 0 0 0 5 13.5h6a1.5 1.5 0 0 0 1.5-1.5V6z"/><path d="M9 2.5V6h3.5"/>`),
-	icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="m5.2 6.2 1.9 1.8-1.9 1.8M8.6 10h2.3"/>`),
-	icon(`<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c3.2 3.4 3.2 7.8 0 11.2M8 2.4c-3.2 3.4-3.2 7.8 0 11.2"/>`),
-	icon(`<path d="M8 2v4M5.8 4.2 8 6.2l2.2-2M8 14v-4M5.8 11.8 8 9.8l2.2 2M3 8h10"/>`),
-}
 
 // mediumGrid is how the medium card sets its table: a line to a kind.
 var mediumGrid = grid{1, sizeCaption, kindRow, filesOver}
@@ -32,16 +17,16 @@ var mediumGrid = grid{1, sizeCaption, kindRow, filesOver}
 func (v *cardsView) costCard(card CardPref) cardFace {
 	return cardFace{
 		title: costTitle,
-		body:  func() { ui.DynamicOn(v.a.usage.cost.Get, func(c *costSummary) { v.costFace(card, c) }) },
+		body:  func() { ui.DynamicOn(v.a.usage.costFigures.Get, func(c costFigures) { v.costFace(card, c) }) },
 	}
 }
 
 // costFace builds what the card of the cost shows at its size.
-func (v *cardsView) costFace(card CardPref, c *costSummary) {
-	if c == nil {
+func (v *cardsView) costFace(card CardPref, c costFigures) {
+	if !c.known {
 		return
 	}
-	total := money(c.Total)
+	total := money(c.total)
 	switch {
 	case card.Size == cardMedium:
 		kinds, _ := v.costRows(c)
@@ -60,11 +45,11 @@ func (v *cardsView) costFace(card CardPref, c *costSummary) {
 // costWhole builds the bar of the three kinds of token and,
 // under it, the kinds and the sources, each with its share and its cost. Where
 // the room is wide, the rows stand in three columns.
-func (v *cardsView) costWhole(c *costSummary, layout gridLayout) {
+func (v *cardsView) costWhole(c costFigures, layout gridLayout) {
 	ui.Row().Style(s.Height(cardBar), s.Gap(partsGap), s.Margin(cardBarOver, 0, 0, 0), s.NoShrink(true)).Children(func() {
-		for i, kind := range c.Kinds {
-			if kind.Cost > 0 {
-				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(kind.Cost)), s.Basis(0), s.Radius(partsRound), s.Background(v.a.look.parts[costInks[i]]))
+		for i, cost := range c.groups {
+			if cost > 0 {
+				ui.Box().Style(s.Height(s.Fill), s.Grow(float32(cost)), s.Basis(0), s.Radius(partsRound), s.Background(v.a.tokenInk(costGroups[i].kinds[0])))
 			}
 		}
 	})
@@ -76,20 +61,23 @@ func (v *cardsView) costWhole(c *costSummary, layout gridLayout) {
 	})
 }
 
-// costRows are the lines of the kinds of token of a cost, and of its sources.
-func (v *cardsView) costRows(c *costSummary) (kinds, sources []tableRow) {
-	row := func(mark func(), part costShare) tableRow {
+// costRows are the lines of the kinds of token of a cost, and of the sources that
+// cost something.
+func (v *cardsView) costRows(c costFigures) (kinds, sources []tableRow) {
+	row := func(mark func(), name string, cost float64) tableRow {
 		share := 0.0
-		if c.Total > 0 {
-			share = part.Cost / c.Total
+		if c.total > 0 {
+			share = cost / c.total
 		}
-		return tableRow{mark: mark, name: part.Name, share: shareText(share), value: money(part.Cost)}
+		return tableRow{mark: mark, name: name, share: shareText(share), value: money(cost)}
 	}
-	for i, part := range c.Kinds {
-		kinds = append(kinds, row(v.a.swatch(costInks[i]), part))
+	for i, group := range costGroups {
+		kinds = append(kinds, row(v.a.swatch(tokenInks[group.kinds[0]]), group.name, c.groups[i]))
 	}
-	for _, part := range c.Sources {
-		sources = append(sources, row(v.a.glyph(costSourceMarks[slices.Index(costSourceNames[:], part.Name)]), part))
+	for i, source := range costSources {
+		if c.sources[i] > 0 {
+			sources = append(sources, row(v.a.glyph(source.mark), source.name, c.sources[i]))
+		}
 	}
 	return kinds, sources
 }
@@ -97,22 +85,15 @@ func (v *cardsView) costRows(c *costSummary) (kinds, sources []tableRow) {
 // costBody is the height of what a medium or large card of the cost of the given
 // width shows under its title.
 func (v *cardsView) costBody(c CardPref, wide float32) float32 {
-	sum := v.a.usage.cost.Get()
-	if sum == nil {
-		return 0
-	}
 	if c.Size == cardMedium {
-		return filesOver + costKinds*kindRow
+		return filesOver + costGroupCount*kindRow
 	}
 	g := gridOf(inside(wide))
-	return cardBarOver + cardBar + g.height(costKinds, g.firstOver) + g.height(len(sum.Sources), tableOver)
+	kinds, sources := v.costRows(v.a.usage.costFigures.Get())
+	return cardBarOver + cardBar + g.height(len(kinds), g.firstOver) + g.height(len(sources), tableOver)
 }
 
 // costWidth is the width of what the small card over the composer says.
 func (v *cardsView) costWidth() float32 {
-	sum := v.a.usage.cost.Get()
-	if sum == nil {
-		return 0
-	}
-	return textWidth(costTitle, sizeCaption) + gapLoose + textWidth(money(sum.Total), sizeCaption)
+	return textWidth(costTitle, sizeCaption) + gapLoose + textWidth(money(v.a.usage.costFigures.Get().total), sizeCaption)
 }

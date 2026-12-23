@@ -163,8 +163,8 @@ type says struct{ always, fromMedium, medium, large []string }
 // size on, and the rest in the large one, in both places.
 func TestUsageCardsSizes(t *testing.T) {
 	r := usageRig(t)
-	total := money(r.app.usage.cost.Peek().Total)
-	rate := shareText(r.app.usage.rate.Peek())
+	total := money(r.app.usage.costFigures.Peek().total)
+	rate := r.app.cards.hitRate()
 	cases := map[string]says{
 		cardCost:       {[]string{"Cost", total}, []string{"Output", "Input", "Cached"}, nil, []string{"Conversation", "Images", "Files", "Web"}},
 		cardCache:      {[]string{"Cache", rate, "42m"}, []string{"Cache hit", "Cache write", "Not cached"}, nil, []string{"Misses", "Last miss", "Saved"}},
@@ -281,8 +281,8 @@ const lineSlack = 6
 func TestUsageCardsLine(t *testing.T) {
 	r := usageRig(t)
 	for name, last := range map[string]func() string{
-		cardCost:  func() string { return money(r.app.usage.cost.Peek().Total) },
-		cardCache: func() string { return r.app.usage.ends.Peek().Text },
+		cardCost:  func() string { return money(r.app.usage.costFigures.Peek().total) },
+		cardCache: func() string { return r.app.usage.ends.Peek().words() },
 		cardSpeed: func() string { return firstToken(r.app.usage.speedNow.Peek().FirstToken) },
 		// The last kinds of what the conversation used have counts of their own.
 		cardFiles:      func() string { return "14" },
@@ -362,7 +362,7 @@ func TestSnapshotUsageCards(t *testing.T) {
 func TestSmallCardFiguresStandUnderTheirTitles(t *testing.T) {
 	r := usageRig(t)
 	r.putCard(cardFiles, placeSidebar, cardSmall)
-	figures := map[string]string{"Cost": money(r.app.usage.cost.Peek().Total), "Cache": shareText(r.app.usage.rate.Peek()), "Files": "15", "Sources": "8"}
+	figures := map[string]string{"Cost": money(r.app.usage.costFigures.Peek().total), "Cache": r.app.cards.hitRate(), "Files": "15", "Sources": "8"}
 	var under float32 = -1
 	for title, figure := range figures {
 		head, ok := r.tt.Find(title)

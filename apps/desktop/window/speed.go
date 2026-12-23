@@ -57,7 +57,7 @@ func speedNow(live timeline.LiveSpeed, curve []speedPoint) speedReading {
 // followSpeed follows the replies apart from the live estimate, so that a delta
 // does not read them again.
 func (u *usage) followSpeed() {
-	u.speed = ui.NewMemo(func() *speedSeries { return speedSeriesOf(u.requests.Get()) })
+	u.speed = ui.NewMemo(func() *speedSeries { return speedSeriesOf(u.answered.Get()) })
 	u.speedWhole = ui.NewMemo(func() *speedShown { return u.speed.Get().within(speedWindow{}) })
 	u.speedCurve = ui.NewMemoFunc(func() []speedPoint { return u.speed.Get().curve() }, slices.Equal[[]speedPoint])
 	live := ui.NewMemo(func() timeline.LiveSpeed {

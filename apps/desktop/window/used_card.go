@@ -1,6 +1,7 @@
 package window
 
 import (
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -58,6 +59,12 @@ func usedMemo(ledger *ui.Memo[timeline.Ledger], of func(timeline.Ledger) usedCar
 		}
 		return nil
 	}, samePtr[usedCard])
+}
+
+// samePtr reports whether two values that are made anew are the same by what
+// they hold.
+func samePtr[T any](x, y *T) bool {
+	return x == y || (x != nil && y != nil && reflect.DeepEqual(*x, *y))
 }
 
 // listed is what the conversation used, of the card of the given name.

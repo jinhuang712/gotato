@@ -1,22 +1,29 @@
 package window
 
 import (
-	"github.com/jinhuang712/gotato/models"
+	"maps"
+	"slices"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// The kinds of token a cost is split into, in the order the card lists them.
-const (
-	costOutput = iota
-	costInput
-	costCached
-	costKinds
-)
+// costGroup is a line of the Cost card for some kinds of token together, in the
+// color of the first.
+type costGroup struct {
+	name  string
+	kinds []tokenKind
+}
 
-// costKindNames name the kinds of token as the person reads them.
-var costKindNames = [costKinds]string{"Output", "Input", "Cached"}
+const costGroupCount = 3
+
+// costGroups split a cost by kind of token, in the order the card lists them.
+var costGroups = [costGroupCount]costGroup{
+	{"Output", []tokenKind{tokenOutput}},
+	{"Input", []tokenKind{tokenFresh, tokenWrite}},
+	{"Cached", []tokenKind{tokenHit}},
+}
 
 // The sources a cost comes from, in the order the card lists them.
 const (
@@ -26,26 +33,20 @@ const (
 	costFromCommands
 	costFromWeb
 	costFromCompaction
-	costSources
+	costSourceCount
 )
 
-// costSourceNames name the sources as the person reads them.
-var costSourceNames = [costSources]string{"Conversation", "Images", "Files", "Commands", "Web", "Compaction"}
-
-// costShare is one part of a cost.
-type costShare struct {
-	Name string
-	Cost float64
-}
-
-// costSummary is what the Cost card shows: the total, and the same total split
-// by kind of token and by source.
-type costSummary struct {
-	Total float64
-	// Kinds always holds the three kinds, in order.
-	Kinds []costShare
-	// Sources holds the sources that cost something, in order.
-	Sources []costShare
+// costSources are the names and the icons of the sources.
+var costSources = [costSourceCount]struct {
+	name string
+	mark *ui.SVG
+}{
+	{"Conversation", icon(`<path d="M3 4.8A1.8 1.8 0 0 1 4.8 3h6.4A1.8 1.8 0 0 1 13 4.8v4.4a1.8 1.8 0 0 1-1.8 1.8H7l-2.8 2.3V11A1.6 1.6 0 0 1 3 9.4z"/>`)},
+	{"Images", icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><circle cx="6" cy="6.4" r="1.1"/><path d="m3 11.6 3.2-3 2.2 2 2-1.8 2.8 2.6"/>`)},
+	{"Files", icon(`<path d="M9 2.5H5A1.5 1.5 0 0 0 3.5 4v8A1.5 1.5 0 0 0 5 13.5h6a1.5 1.5 0 0 0 1.5-1.5V6z"/><path d="M9 2.5V6h3.5"/>`)},
+	{"Commands", icon(`<rect x="2.5" y="3" width="11" height="10" rx="2"/><path d="m5.2 6.2 1.9 1.8-1.9 1.8M8.6 10h2.3"/>`)},
+	{"Web", icon(`<circle cx="8" cy="8" r="5.6"/><path d="M2.4 8h11.2M8 2.4c3.2 3.4 3.2 7.8 0 11.2M8 2.4c-3.2 3.4-3.2 7.8 0 11.2"/>`)},
+	{"Compaction", icon(`<path d="M8 2v4M5.8 4.2 8 6.2l2.2-2M8 14v-4M5.8 11.8 8 9.8l2.2 2M3 8h10"/>`)},
 }
 
 // costSourceOf is the source the results of a Tool belong to. A Tool with no
@@ -64,59 +65,41 @@ func costSourceOf(tool string) int {
 	return costFromConversation
 }
 
-// costOf splits what the requests of a conversation cost. It is not known
-// when some request that used tokens has no rates, as spent is not.
-func (u *usage) costOf(requests []timeline.TurnUsage) (costSummary, bool) {
-	total, known := u.spent(requests)
-	if !known {
-		return costSummary{}, false
-	}
-	var kinds [costKinds]float64
-	var sources [costSources]float64
-	for _, t := range requests {
-		split, ok := u.splitOf(t)
-		if !ok || t.Usage == (models.Usage{}) {
-			continue
-		}
-		kinds[costOutput] += split.Output
-		kinds[costInput] += split.Fresh + split.Written
-		kinds[costCached] += split.Read
-		spread(&sources, t, split)
-	}
-	out := costSummary{Total: total}
-	for i, cost := range kinds {
-		out.Kinds = append(out.Kinds, costShare{costKindNames[i], cost})
-	}
-	for i, cost := range sources {
-		if cost > 0 {
-			out.Sources = append(out.Sources, costShare{costSourceNames[i], cost})
-		}
-	}
-	return out, true
+// costFigures is what the Cost card shows: the total, and the same total split
+// by kind of token and by source. They are known when requests used tokens and
+// the model of each has rates.
+type costFigures struct {
+	known   bool
+	total   float64
+	groups  [costGroupCount]float64
+	sources [costSourceCount]float64
 }
 
-// spread adds what one request cost to the sources. A compaction's request is
-// the compaction's whole. The input of any other is shared out by the
-// estimated tokens of its parts, and the rest of it, with the output, is the
-// conversation's.
-func spread(sources *[costSources]float64, t timeline.TurnUsage, split timeline.CostSplit) {
-	if t.IsCompaction() {
-		sources[costFromCompaction] += split.Read + split.Written + split.Fresh + split.Output
-		return
+// figures sums up the series for its card. The sources group what the Cost view
+// splits by content: a compaction and the results of some Tools have their own,
+// and the rest is the conversation's.
+func (s *costSeries) figures() costFigures {
+	if !s.priced || len(s.requests) == 0 {
+		return costFigures{}
 	}
-	input := split.Read + split.Written + split.Fresh
-	rest := input
-	if r := t.Request; r != nil && r.Total > 0 {
-		for _, result := range r.Results {
-			source := costSourceOf(result.Tool)
-			if source == costFromConversation {
-				continue
-			}
-			// [CONTRACT] the sources add up to the cost, so no source takes more than is left.
-			part := min(input*float64(result.Tokens)/float64(r.Total), rest)
-			sources[source] += part
-			rest -= part
+	out := costFigures{known: true, total: s.total}
+	for i, group := range costGroups {
+		for _, kind := range group.kinds {
+			out.groups[i] += s.amounts[kind]
 		}
 	}
-	sources[costFromConversation] += split.Output + rest
+	for kind, amount := range s.split.contents {
+		switch kind {
+		case contentCompaction:
+			out.sources[costFromCompaction] += amount
+		case contentResults:
+		default:
+			out.sources[costFromConversation] += amount
+		}
+	}
+	// In one order, so that the same requests give the same sums to the last bit.
+	for _, tool := range slices.Sorted(maps.Keys(s.split.tools)) {
+		out.sources[costSourceOf(tool)] += s.split.tools[tool]
+	}
+	return out
 }

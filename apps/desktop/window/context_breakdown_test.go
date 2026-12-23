@@ -52,7 +52,7 @@ func TestNoticesStandAlone(t *testing.T) {
 		t.Fatal("current tail must still include notices")
 	}
 	var report contextReport
-	if err := json.Unmarshal([]byte(a.contextJSON(a.convs.current())), &report); err != nil {
+	if err := json.Unmarshal(copied(t, a, a.convs.current()), &report); err != nil {
 		t.Fatal(err)
 	}
 	if c := report.Context; c.NoticeTokens != 2700 || c.HistoryTokens != 40400 || c.TotalTokens != 76800 {

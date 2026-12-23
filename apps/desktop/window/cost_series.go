@@ -10,24 +10,15 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The kinds of token of the Cost view, in the order it lists and stacks them.
-const (
-	tokenHit = iota
-	tokenFresh
-	tokenWrite
-	tokenOutput
-	tokenKinds
-)
-
-// tokenNames name the kinds of token as the person reads them.
-var tokenNames = [tokenKinds]string{"Cache hit", "Not cached", "Cache write", "Output"}
+// costStack is the order the Cost view lists and stacks the kinds of token in.
+var costStack = []tokenKind{tokenHit, tokenFresh, tokenWrite, tokenOutput}
 
 // costRequest is one request that used tokens: a reply's or a compaction's.
 type costRequest struct {
 	turn timeline.TurnUsage
 	// after is when the reply before it started, zero when that is not known.
 	after  time.Time
-	tokens [tokenKinds]uint64
+	tokens tokenCounts
 	// amounts are what each kind of token comes to, amount is their sum, and
 	// sum that of all requests up to this one, in the unit of the series.
 	amounts     [tokenKinds]float64
@@ -42,11 +33,6 @@ type costRequest struct {
 	priced bool
 }
 
-// input is all the tokens the request sent.
-func (r costRequest) input() uint64 {
-	return r.tokens[tokenHit] + r.tokens[tokenFresh] + r.tokens[tokenWrite]
-}
-
 // costSeries is every request of a conversation that used tokens, oldest first,
 // and how they split. Its amounts are US dollars, or tokens while the price of a
 // request is not known.
@@ -56,16 +42,17 @@ type costSeries struct {
 	// unpriced are the models with no rates.
 	unpriced []string
 	total    float64
-	tokens   [tokenKinds]uint64
+	tokens   tokenCounts
 	amounts  [tokenKinds]float64
+	split    costSplit
 	contents []costContent
-	saved    string
+	saved    saving
 	// peak is the place of the request with the highest amount, from 1.
 	peak int
 }
 
 func (u *usage) costSeriesOf(ledger []timeline.TurnUsage) *costSeries {
-	series := &costSeries{priced: true, saved: u.savedText(ledger)}
+	series := &costSeries{priced: true, saved: u.saved(ledger)}
 	var after time.Time
 	for _, t := range ledger {
 		if t.Usage != (models.Usage{}) {
@@ -80,40 +67,34 @@ func (u *usage) costSeriesOf(ledger []timeline.TurnUsage) *costSeries {
 	return series
 }
 
-// tokensOf splits what a request used by kind of token.
-func tokensOf(u models.Usage) [tokenKinds]uint64 {
-	input := timeline.SplitInput(u)
-	return [tokenKinds]uint64{tokenHit: input.Read, tokenFresh: input.Fresh, tokenWrite: input.Written, tokenOutput: u.OutputTokens}
-}
-
 // priceRequests prices the requests whose model has rates, and names the models
 // that have none.
 func (u *usage) priceRequests(series *costSeries) {
+	ratesOf := u.catalog.ratesOf()
 	for i := range series.requests {
 		r := &series.requests[i]
-		rates, known := u.catalog.ratesOf(r.turn)
-		if !known {
+		rates := ratesOf(r.turn)
+		if rates == nil {
 			series.priced = false
 			if !slices.Contains(series.unpriced, r.turn.ModelID()) {
 				series.unpriced = append(series.unpriced, r.turn.ModelID())
 			}
 			continue
 		}
-		r.cost, r.priced = timeline.Cost(r.turn.Usage, rates), true
-		split := timeline.CostBy(r.turn.Usage, rates)
-		r.costs = [tokenKinds]float64{tokenHit: split.Read, tokenFresh: split.Fresh, tokenWrite: split.Written, tokenOutput: split.Output}
+		r.cost, r.priced = timeline.Cost(r.turn.Usage, *rates), true
+		split := timeline.CostBy(r.turn.Usage, *rates)
+		r.costs = [tokenKinds]float64{tokenHit: split.Read, tokenWrite: split.Written, tokenFresh: split.Fresh, tokenOutput: split.Output}
 	}
 }
 
 // addUp gives every request its amount and its running sum, and the series its
 // totals.
 func (s *costSeries) addUp() {
-	var split costSplit
 	for i := range s.requests {
 		r := &s.requests[i]
 		r.amount, r.amounts = r.cost, r.costs
 		if !s.priced {
-			r.amount = float64(r.input() + r.tokens[tokenOutput])
+			r.amount = float64(r.tokens.input() + r.tokens[tokenOutput])
 			for kind, n := range r.tokens {
 				r.amounts[kind] = float64(n)
 			}
@@ -127,10 +108,10 @@ func (s *costSeries) addUp() {
 		if s.peak == 0 || r.amount > s.requests[s.peak-1].amount {
 			s.peak = i + 1
 		}
-		split.add(*r)
-		r.contents = split.contents
+		s.split.add(r)
+		r.contents = s.split.contents
 	}
-	s.contents = split.rows()
+	s.contents = s.split.rows()
 }
 
 // contentOrder is the kinds of content a series has, from 1, the highest first,
@@ -158,11 +139,11 @@ func (o contentOrder) kinds() []int {
 
 // kinds are the kinds the view shows: the writes only when a request reported
 // some.
-func (s *costSeries) kinds() []int {
+func (s *costSeries) kinds() []tokenKind {
 	if s.tokens[tokenWrite] > 0 {
-		return []int{tokenHit, tokenFresh, tokenWrite, tokenOutput}
+		return costStack
 	}
-	return []int{tokenHit, tokenFresh, tokenOutput}
+	return []tokenKind{tokenHit, tokenFresh, tokenOutput}
 }
 
 // holds reports whether the series has a request at a place, from 1.

@@ -18,104 +18,83 @@ const curveTurns = 24
 // minutes before its cache ends, and a warning at 5 minutes would never show.
 const nearEnd = 10 * time.Minute
 
-// The reasons a Turn read less from the cache than it could. A reason that is
-// not known is "", and the card does not say it.
+// missWhy is why a Turn read less from the cache than it could.
+type missWhy int
+
+// The reasons of a miss.
 const (
-	whyModel   = "Model changed"
-	whyCompact = "Compacted"
-	whyIdle    = "Idle too long"
-	whySetup   = "Setup changed"
+	whyUnknown missWhy = iota
+	whyModel
+	whyCompact
+	whyIdle
+	whySetup
+	missWhys
 )
 
-// cacheKind is one kind of input token over the conversation.
-type cacheKind struct {
-	Name   string
-	Tokens uint64
-	// Share is the part of the input, between 0 and 1.
-	Share float64
-}
+// missWords say the reasons of a miss.
+var missWords = [missWhys]string{"Cause unknown", "Model changed", "Compacted", "Idle too long", "Setup changed"}
 
-// cacheShares is how one Turn's input split, each part between 0 and 1.
-type cacheShares struct {
-	Read, Write, Fresh float64
-}
+// cacheState is where the cache that the last request left stands.
+type cacheState int
 
-// The kinds of input, by their index in what cacheKinds gives.
+// The states of the cache. It is not known when no request used tokens, or while
+// the provider's time to keep it is not.
 const (
-	kindRead = iota
-	kindWrite
-	kindFresh
+	cacheNotKnown cacheState = iota
+	cacheLasts
+	cacheExpired
+	cacheCompacted
 )
-
-// savedNothing is what the cache saved while what was written has not been read.
-const savedNothing = "Nothing yet"
-
-// endsCompacted is what the Cache card says of a cache a compaction ended.
-const endsCompacted = "Compacted"
 
 // cacheEnd says when the cache the last request left ends.
 type cacheEnd struct {
-	// Known is false when no request used tokens, or the provider's time to
-	// keep the cache is not known.
-	Known bool
-	// Text is the countdown at the time asked for, "Expired" once the time ran
-	// out, and "Compacted" when a compaction ended the cache.
-	Text string
-	// Near says the cache ends in 10 minutes or less and has not ended.
-	Near bool
-	// Until is when Text changes; zero when it does not change again.
-	Until time.Time
+	state cacheState
+	// minutes are those left, rounded up, while the cache lasts.
+	minutes int
+	// until is when the minutes change; zero when they do not change again.
+	until time.Time
 }
 
-// cacheSummary is what the Cache card shows.
-type cacheSummary struct {
-	// Rate is the share of all input read from the cache, between 0 and 1.
-	Rate float64
-	// Kinds are cache read, cache write and not cached, in this order.
-	Kinds [3]cacheKind
-	// Curve is the split of the input of the last Turns, oldest first.
-	Curve []cacheShares
-	// Misses counts the Turns that read less from the cache than they could,
-	// and Why says why the last one did, or "" when there was none or the reason
-	// is not known.
-	Misses int
-	Why    string
-	// Saved is what the cache saved, or "" while the cost is not known.
-	Saved string
-	Ends  cacheEnd
+// near reports whether the cache lasts and ends in nearEnd or less.
+func (e cacheEnd) near() bool {
+	return e.state == cacheLasts && time.Duration(e.minutes)*time.Minute <= nearEnd
 }
 
-// cacheFacts are what the Cache card is made from.
+// words say the end on a card: 42m, 1h, 1h 05m and <1m in the last minute, or
+// what ended the cache.
+func (e cacheEnd) words() string {
+	switch {
+	case e.state == cacheNotKnown:
+		return ""
+	case e.state == cacheExpired:
+		return "Expired"
+	case e.state == cacheCompacted:
+		return "Compacted"
+	case e.minutes == 1:
+		return "<1m"
+	case e.minutes < timeBase:
+		return fmt.Sprintf("%dm", e.minutes)
+	case e.minutes%timeBase == 0:
+		return fmt.Sprintf("%dh", e.minutes/timeBase)
+	}
+	return fmt.Sprintf("%dh %02dm", e.minutes/timeBase, e.minutes%timeBase)
+}
+
+// cacheFacts are what the large card of the cache says besides the kinds of
+// input: how many Turns missed, why the last one did, and what the cache saved.
 type cacheFacts struct {
-	Requests []timeline.TurnUsage
-	// Compacted says a compaction ended since the last Turn started.
-	Compacted bool
-	Now       time.Time
+	misses int
+	why    missWhy
+	saved  saving
 }
 
-// cacheOf turns the requests of a conversation into what the Cache card shows
-// at a time. It reports false while no request read from or wrote to the
-// cache, as a provider that reports no cache has nothing to show.
-func (u *usage) cacheOf(f cacheFacts) (cacheSummary, bool) {
-	requests := f.Requests
-	total := timeline.Sum(requests)
-	if total.CacheReadTokens+total.CacheWriteTokens == 0 {
-		return cacheSummary{}, false
+// facts are those of the range, whose requests saved so much.
+func (s *cacheShown) facts(saved saving) cacheFacts {
+	facts := cacheFacts{misses: len(s.missed), saved: saved}
+	if facts.misses > 0 {
+		facts.why = s.missed[facts.misses-1].why
 	}
-	turns := usedTurns(requests)
-	out := cacheSummary{
-		Rate:  timeline.CacheRate(total),
-		Kinds: cacheKinds(total),
-		Curve: cacheCurve(requests, turns),
-		Saved: u.savedText(requests),
-		Ends:  u.cacheEnds(f),
-	}
-	missed := misses(requests, turns)
-	out.Misses = len(missed)
-	if len(missed) > 0 {
-		out.Why = u.whyMissed(requests, missed[len(missed)-1])
-	}
-	return out, true
+	return facts
 }
 
 // usedTurns are the indexes of the Turns that used input, in order. The request
@@ -128,36 +107,6 @@ func usedTurns(requests []timeline.TurnUsage) []int {
 		}
 	}
 	return used
-}
-
-// cacheKinds splits the input into what was read from the cache, written to it
-// and sent fresh.
-func cacheKinds(u models.Usage) [3]cacheKind {
-	input := timeline.SplitInput(u)
-	kinds := [3]cacheKind{{Name: kindNames[kindRead], Tokens: input.Read}, {Name: kindNames[kindWrite], Tokens: input.Written}, {Name: kindNames[kindFresh], Tokens: input.Fresh}}
-	for i := range kinds {
-		kinds[i].Share = shareOf(kinds[i].Tokens, u.InputTokens)
-	}
-	return kinds
-}
-
-// shareOf is part over whole, or 0 when there is no whole.
-func shareOf(part, whole uint64) float64 {
-	if whole == 0 {
-		return 0
-	}
-	return float64(part) / float64(whole)
-}
-
-// cacheCurve is the split of the input of the last Turns of turns, oldest
-// first.
-func cacheCurve(requests []timeline.TurnUsage, turns []int) []cacheShares {
-	var curve []cacheShares
-	for _, i := range turns[max(len(turns)-curveTurns, 0):] {
-		kinds := cacheKinds(requests[i].Usage)
-		curve = append(curve, cacheShares{kinds[0].Share, kinds[1].Share, kinds[2].Share})
-	}
-	return curve
 }
 
 // misses are the indexes of the Turns that read less from the cache than they
@@ -181,13 +130,13 @@ func misses(requests []timeline.TurnUsage, turns []int) []int {
 // whyMissed says why the Turn at index i read less from the cache than it
 // could, from the first of these that holds: the model changed, a compaction
 // came between, the Turn came after the provider let the cache go, or the
-// instruction and the definitions of the Tools differ; "" when none holds.
-func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
+// instruction and the definitions of the Tools differ.
+func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) missWhy {
 	turn := requests[i]
 	before, compacted, ok := turnBefore(requests, i)
 	switch {
 	case !ok:
-		return ""
+		return whyUnknown
 	case differ(before.Asked, turn.Asked), differ(before.Model, turn.Model):
 		return whyModel
 	case compacted:
@@ -197,7 +146,7 @@ func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
 	case before.Request != nil && turn.Request != nil && before.Request.Setup != turn.Request.Setup:
 		return whySetup
 	}
-	return ""
+	return whyUnknown
 }
 
 // differ reports whether two models are known and are not one.
@@ -239,54 +188,40 @@ func (u *usage) cacheMinutes(t timeline.TurnUsage) int {
 	return m.CacheMinutes
 }
 
-// savedText says what the cache saved on the conversation, or nothing while
-// its cost is not known. Until what was written is read, the cache costs more
-// than it saves.
-func (u *usage) savedText(requests []timeline.TurnUsage) string {
-	if _, known := u.spent(requests); !known {
-		return ""
-	}
-	saved := 0.0
-	for _, t := range requests {
-		if rates, ok := u.catalog.ratesOf(t); ok {
-			saved += timeline.Saved(t.Usage, rates)
-		}
-	}
-	if saved <= 0 {
-		return savedNothing
-	}
-	return money(saved)
+// cacheMoment is what the end of the cache depends on: the requests so far,
+// whether a compaction ended since the last Turn started, and the time.
+type cacheMoment struct {
+	requests  []timeline.TurnUsage
+	compacted bool
+	now       time.Time
 }
 
 // cacheEnds says when the cache ends: the provider's time to keep it after the
 // last request that reached the provider started. A request counts by its
 // usage, and that of a Turn by the model its reply named too, since a provider
 // may report no usage. A compaction since that request ended the cache, as the next
-// request sends another prompt, and the card says "Compacted" and not
-// "Expired", which is for the time that ran out. A compaction that failed counts
-// for neither, since the next request sends the prompt of the last Turn.
-func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
-	requests := f.Requests
-	at := lastSent(requests)
+// request sends another prompt. A compaction that failed counts for neither,
+// since the next request sends the prompt of the last Turn.
+func (u *usage) cacheEnds(m cacheMoment) cacheEnd {
+	at := lastSent(m.requests)
 	if at < 0 {
 		return cacheEnd{}
 	}
-	last := requests[at]
-	if f.Compacted || last.IsCompaction() || slices.ContainsFunc(requests[at+1:], func(t timeline.TurnUsage) bool { return t.Compacted }) {
-		return cacheEnd{Known: true, Text: endsCompacted}
+	last := m.requests[at]
+	if m.compacted || last.IsCompaction() || slices.ContainsFunc(m.requests[at+1:], func(t timeline.TurnUsage) bool { return t.Compacted }) {
+		return cacheEnd{state: cacheCompacted}
 	}
 	minutes := u.cacheMinutes(last)
 	if minutes <= 0 || last.StartedAt.IsZero() {
 		return cacheEnd{}
 	}
 	over := last.StartedAt.Add(time.Duration(minutes) * time.Minute)
-	left := over.Sub(f.Now)
-	text, next := countdown(left)
-	end := cacheEnd{Known: true, Text: text, Near: left > 0 && left <= nearEnd}
-	if next > 0 {
-		end.Until = over.Add(next - left)
+	left := over.Sub(m.now)
+	if left <= 0 {
+		return cacheEnd{state: cacheExpired}
 	}
-	return end
+	kept, next := countdown(left)
+	return cacheEnd{state: cacheLasts, minutes: kept, until: over.Add(next - left)}
 }
 
 // lastSent is the index of the last request that reached the provider, without
@@ -300,27 +235,9 @@ func lastSent(requests []timeline.TurnUsage) int {
 	return -1
 }
 
-// countdown writes the time left, in minutes rounded up: 42m, 1h, 1h 05m;
-// <1m in the last minute, and Expired once it is over. It also says how long
-// until the text changes, which is 0 once it is Expired.
-func countdown(left time.Duration) (text string, next time.Duration) {
-	switch {
-	case left <= 0:
-		return "Expired", 0
-	case left <= time.Minute:
-		return "<1m", left
-	}
-	minutes := int((left + time.Minute - 1) / time.Minute)
-	return minutesText(minutes), left - time.Duration(minutes-1)*time.Minute
-}
-
-// minutesText writes minutes as 42m, 1h or 1h 05m.
-func minutesText(minutes int) string {
-	switch {
-	case minutes < timeBase:
-		return fmt.Sprintf("%dm", minutes)
-	case minutes%timeBase == 0:
-		return fmt.Sprintf("%dh", minutes/timeBase)
-	}
-	return fmt.Sprintf("%dh %02dm", minutes/timeBase, minutes%timeBase)
+// countdown is the time left in minutes, rounded up, and how long until there is
+// one less.
+func countdown(left time.Duration) (minutes int, next time.Duration) {
+	minutes = int((left + time.Minute - 1) / time.Minute)
+	return minutes, left - time.Duration(minutes-1)*time.Minute
 }

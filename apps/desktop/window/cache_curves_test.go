@@ -42,16 +42,16 @@ func TestTheCurvesFollowTheSharesAlone(t *testing.T) {
 	changes := 0
 	c.tt = ui.NewTester(func() {
 		a.View()
-		ui.WatchFunc(a.usage.curve.Get, func(_, _ []cacheShares) { changes++ }, slices.Equal)
+		ui.WatchFunc(a.usage.curve.Get, func(_, _ []tokenCounts) { changes++ }, slices.Equal)
 	}, snapWidth+overviewWidth, snapHeight)
 	settle(c.tt)
-	before, ends := changes, c.app.usage.ends.Peek().Text
+	before, ends := changes, c.app.usage.ends.Peek().words()
 	for range 2 {
 		c.clock += time.Minute
 		c.moved()
 	}
-	if changes != before || c.app.usage.ends.Peek().Text == ends {
-		t.Errorf("the curves changed %d times over two minutes, and the card says %q after %q", changes-before, c.app.usage.ends.Peek().Text, ends)
+	if changes != before || c.app.usage.ends.Peek().words() == ends {
+		t.Errorf("the curves changed %d times over two minutes, and the card says %q after %q", changes-before, c.app.usage.ends.Peek().words(), ends)
 	}
 	state := cv.live.Peek()
 	for _, e := range tail {

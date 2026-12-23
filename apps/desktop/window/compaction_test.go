@@ -145,7 +145,7 @@ func TestUsageCountsTheRequestOfACompaction(t *testing.T) {
 		t.Errorf("the last Turn used %+v of %d Turns", state.Context().Usage, len(state.Turns()))
 	}
 	var report contextReport
-	if err := json.Unmarshal([]byte(a.contextJSON(cv)), &report); err != nil {
+	if err := json.Unmarshal(copied(t, a, cv), &report); err != nil {
 		t.Fatal(err)
 	}
 	if len(report.Turns) != int(turns) || report.Totals != timeline.Sum(state.Requests()) || report.CostUSD == nil || money(*report.CostUSD) != money(want) {

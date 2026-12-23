@@ -43,11 +43,10 @@ type costForm struct{ priced, writes bool }
 
 func newCostView(k kit, d *daemon, now clock, u *usage, cv *conversation) *costView {
 	v := &costView{
-		kit: k, now: now, usage: u, cv: cv,
+		kit: k, now: now, usage: u, cv: cv, series: u.cost,
 		open: ui.NewSignal(0), shown: ui.NewSignal(costReveal{}),
 		highest: ui.NewSignal(false), tools: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
-	v.series = ui.NewMemo(func() *costSeries { return u.costSeriesOf(u.requests.Get()) })
 	v.plot = ui.NewMemo(func() *costPlot { return newCostPlot(v.series.Get()) })
 	v.order = ui.NewMemoFunc(func() []int {
 		if v.highest.Get() {

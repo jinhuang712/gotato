@@ -102,7 +102,7 @@ func TestCacheRange(t *testing.T) {
 	r.click("Last 12 replies")
 	shown := recordCache(t, recordInputs()).within(12)
 	r.saysAll("Range: Last 12 replies", "Hit rate "+rateText(shown.rate()), "1 miss",
-		grouped(int(shown.input)), grouped(int(shown.split[kindRead].Tokens)), grouped(int(shown.split[kindFresh].Tokens)))
+		grouped(int(shown.tokens.input())), grouped(int(shown.tokens[tokenHit])), grouped(int(shown.tokens[tokenFresh])))
 	r.saysNone("Last 24 replies", "874,054")
 	r.tt.MoveTo(r.cachePoint("Hit rate chart", 1, 12))
 	r.saysAll("Hit rate 85.9%")
@@ -212,7 +212,7 @@ func TestCacheFollowsReplies(t *testing.T) {
 		cv.state().Apply(e)
 	}
 	cv.live.Notify()
-	r.saysAll("Hit rate 35.7%", "Range: Last 12 replies", grouped(int(recordCache(t, recordInputs()).within(12).input)))
+	r.saysAll("Hit rate 35.7%", "Range: Last 12 replies", grouped(int(recordCache(t, recordInputs()).within(12).tokens.input())))
 	r.key(0, ui.KeyEscape)
 	r.saysAll("Hit rate " + rateText(recordCache(t, recordInputs()).within(12).rate()))
 }

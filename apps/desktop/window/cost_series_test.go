@@ -36,13 +36,13 @@ func (s *costSeries) content(kind int) float64 {
 // The record adds up as the prototype has it.
 func TestCostSeriesOfTheRecord(t *testing.T) {
 	series, _ := recordCosts(t, costRecord)
-	if !series.priced || len(series.requests) != 24 || series.peak != 10 || series.saved != "$2.05" {
-		t.Errorf("%d requests, priced %v, the peak at %d, saved %s", len(series.requests), series.priced, series.peak, series.saved)
+	if !series.priced || len(series.requests) != 24 || series.peak != 10 || money(series.saved.amount) != "$2.05" {
+		t.Errorf("%d requests, priced %v, the peak at %d, saved %s", len(series.requests), series.priced, series.peak, series.saved.words())
 	}
-	if want := [tokenKinds]uint64{773_300, 84_170, 50_230, 22_119}; series.tokens != want {
+	if want := (tokenCounts{tokenHit: 773_300, tokenFresh: 84_170, tokenWrite: 50_230, tokenOutput: 22_119}); series.tokens != want {
 		t.Errorf("the tokens are %v, want %v", series.tokens, want)
 	}
-	for kind, want := range []string{"$0.232", "$0.253", "$0.188", "$0.332"} {
+	for kind, want := range [tokenKinds]string{tokenHit: "$0.232", tokenFresh: "$0.253", tokenWrite: "$0.188", tokenOutput: "$0.332"} {
 		if got := series.text(series.amounts[kind]); got != want {
 			t.Errorf("%s comes to %s, want %s", tokenNames[kind], got, want)
 		}
@@ -58,11 +58,11 @@ func TestCostSeriesOfTheRecord(t *testing.T) {
 func TestCostTotalIsTheCards(t *testing.T) {
 	a, cv := costViewApp(t, compactedRecord())
 	ledger := cv.state().Requests()
-	card, known := a.usage.costOf(ledger)
+	card := figuresFor(a, ledger)
 	spent, _ := a.usage.spent(ledger)
 	series := a.usage.costSeriesOf(ledger)
-	if !known || series.total != card.Total || series.total != spent {
-		t.Fatalf("the view says %v, the card %v, the ledger %v", series.total, card.Total, spent)
+	if !card.known || series.total != card.total || series.total != spent {
+		t.Fatalf("the view says %v, the card %v, the ledger %v", series.total, card.total, spent)
 	}
 	contents, kinds := 0.0, 0.0
 	for _, c := range series.contents {
@@ -74,14 +74,14 @@ func TestCostTotalIsTheCards(t *testing.T) {
 	if last := series.at(len(series.requests)); len(series.requests) != 26 || last.sum != series.total || !sameCost(contents, series.total) || !sameCost(kinds, series.total) {
 		t.Errorf("%d requests, the last sum %v, contents %v, kinds %v, total %v", len(series.requests), last.sum, contents, kinds, series.total)
 	}
-	if got, want := series.content(contentCompaction), card.Sources[len(card.Sources)-1].Cost; got == 0 || !sameCost(got, want) {
+	if got, want := series.content(contentCompaction), card.sources[costFromCompaction]; got == 0 || !sameCost(got, want) {
 		t.Errorf("the compactions cost %v, the card says %v", got, want)
 	}
 	// The card has the writes in its input.
-	if !sameCost(series.amounts[tokenFresh]+series.amounts[tokenWrite], card.Kinds[costInput].Cost) ||
-		!sameCost(series.amounts[tokenHit], card.Kinds[costCached].Cost) ||
-		!sameCost(series.amounts[tokenOutput], card.Kinds[costOutput].Cost) {
-		t.Errorf("the kinds %v are not those of the card %+v", series.amounts, card.Kinds)
+	if !sameCost(series.amounts[tokenFresh]+series.amounts[tokenWrite], card.groups[1]) ||
+		!sameCost(series.amounts[tokenHit], card.groups[2]) ||
+		!sameCost(series.amounts[tokenOutput], card.groups[0]) {
+		t.Errorf("the kinds %v are not those of the card %+v", series.amounts, card.groups)
 	}
 }
 
@@ -199,7 +199,7 @@ func TestCostWithoutRates(t *testing.T) {
 	a := costApp()
 	used := models.Usage{InputTokens: 1000, CacheReadTokens: 600, OutputTokens: 50}
 	series := a.usage.costSeriesOf([]timeline.TurnUsage{turnOf(1, "p/alpha", used, nil), turnOf(2, "p/bare", used, nil), {Number: 3}})
-	if series.priced || series.total != 2100 || series.text(series.total) != "2,100" || series.saved != "" || len(series.requests) != 2 {
+	if series.priced || series.total != 2100 || series.text(series.total) != "2,100" || series.saved.known || len(series.requests) != 2 {
 		t.Errorf("the series is %+v", series)
 	}
 	if first, second := priceText(series.at(1)), priceText(series.at(2)); first != "$0.002" || second != notKnown {

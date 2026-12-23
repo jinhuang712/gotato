@@ -92,7 +92,7 @@ func TestUsageOrderAndIdentity(t *testing.T) {
 	}
 	for i, req := range original {
 		cells := rows[len(requests)-i].cells
-		cost, ok := r.app.usage.turnCost(req)
+		cost, ok := r.app.usage.spent([]timeline.TurnUsage{req})
 		if !ok || cells[0] != strconv.Itoa(req.Number) || cells[len(cells)-1] != money(cost) {
 			t.Fatalf("turn %d with cost %v rendered as %v", req.Number, cost, cells)
 		}
@@ -107,7 +107,7 @@ func TestUsageOrderAndIdentity(t *testing.T) {
 			t.Errorf("missing message or tool identity at %v: %s", width, text)
 		}
 	}
-	if strings.Contains(r.app.contextJSON(r.app.convs.current()), "Go on.") {
+	if strings.Contains(string(copied(t, r.app, r.app.convs.current())), "Go on.") {
 		t.Fatal("report exposed user text")
 	}
 }

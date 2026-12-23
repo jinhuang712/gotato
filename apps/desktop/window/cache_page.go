@@ -113,14 +113,14 @@ func (v *cacheView) totals(f cacheFigures) {
 		return func() string { return grouped(of(v.shown.Get())) }
 	}
 	trendFigures(f.trendLayout, func(each s.Attr) {
-		v.trendFigure(func() { v.trendFigureName(menuLayers, "Total input") }, count(func(c *cacheShown) int { return int(c.input) }), unit).Style(each)
+		v.trendFigure(func() { v.trendFigureName(menuLayers, "Total input") }, count(func(c *cacheShown) int { return int(c.tokens.input()) }), unit).Style(each)
 		for _, kind := range v.series.Peek().kinds() {
 			v.trendFigure(func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
-					trendDot(v.kindInk(kind))
-					v.figures(kindNames[kind], v.look.text2)
+					trendDot(v.tokenInk(kind))
+					v.figures(tokenNames[kind], v.look.text2)
 				})
-			}, count(func(c *cacheShown) int { return int(c.split[kind].Tokens) }), unit).Style(each)
+			}, count(func(c *cacheShown) int { return int(c.tokens[kind]) }), unit).Style(each)
 		}
 		v.trendFigure(func() { v.trendFigureButton(iconMiss, "Cache misses", v.list) }, count(func(c *cacheShown) int { return len(c.missed) }), unit).Style(each)
 	})
@@ -129,8 +129,8 @@ func (v *cacheView) totals(f cacheFigures) {
 // ending builds the first line, which says when the cache ends and what it saved
 // on the requests of the range, each while it is known.
 func (v *cacheView) ending() {
-	saved := ui.NewMemo(func() string { return v.usage.savedText(v.shown.Get().requests) })
-	ui.Show(func() bool { return v.usage.ends.Get().Known || saved.Get() != "" }, func() {
+	saved := ui.NewMemo(func() saving { return v.usage.saved(v.shown.Get().requests) })
+	ui.Show(func() bool { return v.usage.ends.Get().state != cacheNotKnown || saved.Get().known }, func() {
 		ui.Row().Key("ending").Style(s.Wrap(true), s.Gap(cacheEndApart), s.GapY(gapTight), s.NoShrink(true), s.Margin(0, 0, cacheEndUnder, 0)).Children(func() {
 			ui.DynamicOn(v.usage.ends.Get, v.endsLine)
 			ui.DynamicOn(saved.Get, v.savedLine)
@@ -141,29 +141,27 @@ func (v *cacheView) ending() {
 // endsLine says in words when the cache ends, in the warning color while the end
 // is near.
 func (v *cacheView) endsLine(e cacheEnd) {
-	if !e.Known {
-		return
-	}
 	ink, strong := v.look.text2, v.look.text
-	if e.Near {
+	if e.near() {
 		ink, strong = v.look.warn, v.look.warn
 	}
-	switch {
-	case e.Text == endsCompacted:
+	switch e.state {
+	case cacheCompacted:
 		v.factWords(endsMark(e), "Cache ended by a compaction", "", ink, strong)
-	case e.Until.IsZero():
+	case cacheExpired:
 		v.factWords(endsMark(e), "Cache expired", "", ink, strong)
-	default:
-		v.factWords(endsMark(e), "Cache expires in", e.Text, ink, strong)
+	case cacheLasts:
+		v.factWords(endsMark(e), "Cache expires in", e.words(), ink, strong)
+	case cacheNotKnown:
 	}
 }
 
-func (v *cacheView) savedLine(saved string) {
-	switch saved {
-	case "":
-	case savedNothing:
+func (v *cacheView) savedLine(saved saving) {
+	switch {
+	case !saved.known:
+	case saved.amount <= 0:
 		v.factWords(cardIcon(cardCost), "Nothing saved yet", "", v.look.text2, v.look.text)
 	default:
-		v.factWords(cardIcon(cardCost), "Saved", saved, v.look.text2, v.look.text)
+		v.factWords(cardIcon(cardCost), "Saved", money(saved.amount), v.look.text2, v.look.text)
 	}
 }

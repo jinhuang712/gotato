@@ -48,7 +48,7 @@ func (r *cardRig) inPane(name string, height float32) bool {
 // The view opens on the whole conversation, the total the same as the card's.
 func TestCostViewOpens(t *testing.T) {
 	r := recordCostRig(t)
-	r.saysAll("By pricing", "By content", money(r.app.usage.cost.Peek().Total), "Total cost", "$2.05 saved", "Cache hit", "773,300 tokens", "Not cached", "Cache write", "Output",
+	r.saysAll("By pricing", "By content", money(r.app.usage.costFigures.Peek().total), "Total cost", "$2.05 saved", "Cache hit", "773,300 tokens", "Not cached", "Cache write", "Output",
 		"Tool results", "User input", "History", "Instructions", "Estimated", "Cost over time $1.00", "Cumulative", "Peak · "+raceCommand,
 		"Newest first", "24", "Check that Escape keeps my draft", "60,030", "$0.033")
 	r.saysNone("Compaction", "Price not known", "Cache miss", "Messages")
@@ -264,7 +264,7 @@ func TestCostToolResults(t *testing.T) {
 // A compaction has a content, a bar and a row, and one that failed says so.
 func TestCostCompactions(t *testing.T) {
 	r := costRig(t, compactedRecord(), 1600)
-	r.saysAll(money(r.app.usage.cost.Peek().Total), "Compaction", "Compaction · Segment #1", "Compaction (failed)", "26")
+	r.saysAll(money(r.app.usage.costFigures.Peek().total), "Compaction", "Compaction · Segment #1", "Compaction (failed)", "26")
 	r.tt.MoveTo(r.costPoint("Per request chart", 19, 26))
 	r.saysAll("Per request $0.042")
 	r.click("Request 19: Compaction (failed)")
@@ -373,7 +373,7 @@ func TestCostFollowsReplies(t *testing.T) {
 		cv.live.Notify()
 		settle(r.tt)
 	}
-	r.saysAll("24", "Per request $0.139", "Reply #10 · 09:21:00 · "+pricedName, money(a.usage.cost.Peek().Total))
+	r.saysAll("24", "Per request $0.139", "Reply #10 · 09:21:00 · "+pricedName, money(a.usage.costFigures.Peek().total))
 	if _, on := r.tt.Find("Request 24: Check that Escape keeps my draft"); !on {
 		t.Error("the new reply has no row")
 	}

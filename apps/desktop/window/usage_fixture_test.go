@@ -295,3 +295,13 @@ func priceSonnet(a *App) {
 		return list
 	})
 }
+
+// copied is the report that Copy report as JSON writes.
+func copied(t *testing.T, a *App, cv *conversation) []byte {
+	t.Helper()
+	report, err := a.contextJSON(cv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return []byte(report)
+}

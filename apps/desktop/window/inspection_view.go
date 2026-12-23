@@ -103,7 +103,7 @@ func (a *App) inspectionHeader(card string, cv *conversation, view chartView) {
 		}
 		switch card {
 		case cardContext, usageTarget, cardCost, cardCache, cardSpeed:
-			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { c.WriteClipboard(a.contextJSON(cv)) })
+			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { a.copyReport(c, cv) })
 		}
 		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.collapseInspection)
 	})
@@ -123,7 +123,7 @@ func (a *App) inspectionTitle(card string, cv *conversation) {
 
 func (a *App) expandedCard(cv *conversation, card string) {
 	if card == usageTarget {
-		a.wideInspection(func() { a.usageSection(cv) })
+		a.wideInspection(func() { a.usageSection() })
 		return
 	}
 	details := a.cards.face(cv, a.prefs.Peek().card(card)).details

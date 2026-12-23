@@ -184,7 +184,7 @@ func (v *costView) request(place int, l trendLayout) {
 			v.mark(name.mark, v.look.text2, iconSize)
 			ui.Text(name.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.MinWidth(0)).Tooltip(name.full)
 		},
-		input:  count(costRequest.input),
+		input:  count(func(r costRequest) uint64 { return r.tokens.input() }),
 		output: count(func(r costRequest) uint64 { return r.tokens[tokenOutput] }),
 		amount: func() {
 			v.figuresOf(func() string { return priceText(read()) }, v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
@@ -257,7 +257,7 @@ func (v *costView) identity(r costRequest) string {
 	return text
 }
 
-func (v *costView) detailKind(r costRequest, kind int) {
+func (v *costView) detailKind(r costRequest, kind tokenKind) {
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
 		trendDot(v.tokenInk(kind))
 		v.figures(tokenNames[kind], v.look.text2)

@@ -22,15 +22,6 @@ const (
 	curveSoft = 7
 )
 
-// cacheInks are the colors of the three kinds of input, as the index of
-// look.parts: read from the cache, written to it, and not cached.
-var cacheInks = [3]int{2, 5, 1}
-
-// of is the share of the input a Turn sent that is of the given kind.
-func (c cacheShares) of(kind int) float64 {
-	return [3]float64{c.Read, c.Write, c.Fresh}[kind]
-}
-
 // curveChart builds the three curves of the cache, drawn through the shares of
 // the last Turns: no fill and no axes. It draws again only as the shares
 // change. The smoothing makes a dip shallower than it was, so the pointer on a
@@ -40,7 +31,7 @@ func (v *cardsView) curveChart(tall float32) ui.Element {
 	at := ui.NewSignal(-1)
 	box := ui.Box().Label("Cache curves").Style(s.Width(s.Fill), s.Height(tall), s.NoShrink(true))
 	box.Draw(v.paintCurves)
-	ui.WatchFunc(a.usage.curve.Get, func(_, _ []cacheShares) { box.Repaint() }, slices.Equal)
+	ui.WatchFunc(a.usage.curve.Get, func(_, _ []tokenCounts) { box.Repaint() }, slices.Equal)
 	box.OnPointerMove(func(x, _ float32) { at.Set(turnAt(x, box.LayoutBounds().W, len(a.usage.curve.Peek()))) })
 	box.OnHover(func(in bool) {
 		if !in {
@@ -57,12 +48,12 @@ func (v *cardsView) paintCurves(p *ui.Painter, r ui.Rect) {
 	if len(curve) == 0 {
 		return
 	}
-	for kind, ink := range cacheInks {
+	for kind := range inputKinds {
 		ys := make([]float32, len(curve))
-		for i, shares := range curve {
-			ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(shares.of(kind)))
+		for i, tokens := range curve {
+			ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(tokens.share(kind)))
 		}
-		p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, v.a.look.parts[ink])
+		p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, v.a.tokenInk(kind))
 	}
 }
 
@@ -96,7 +87,7 @@ func turnAt(x, wide float32, n int) int {
 
 // curveTip says the true shares of Turn at of the curve, and of the last one
 // where the pointer is on none.
-func curveTip(curve []cacheShares, at int) string {
+func curveTip(curve []tokenCounts, at int) string {
 	if len(curve) == 0 {
 		return ""
 	}
@@ -104,7 +95,7 @@ func curveTip(curve []cacheShares, at int) string {
 		at = len(curve) - 1
 	}
 	c := curve[min(at, len(curve)-1)]
-	return fmt.Sprintf("%s read, %s written, %s not cached", shareText(c.Read), shareText(c.Write), shareText(c.Fresh))
+	return fmt.Sprintf("%s read, %s written, %s not cached", shareText(c.share(tokenHit)), shareText(c.share(tokenWrite)), shareText(c.share(tokenFresh)))
 }
 
 // tangents are the slopes of a smooth line through points a step apart that

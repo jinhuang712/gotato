@@ -46,12 +46,17 @@ func results(total int, pairs ...any) *timeline.RequestTokens {
 	return r
 }
 
-func costSum(shares []costShare) float64 {
+func costSum(shares []float64) float64 {
 	total := 0.0
 	for _, s := range shares {
-		total += s.Cost
+		total += s
 	}
 	return total
+}
+
+// figuresFor is what the card shows of requests.
+func figuresFor(a *App, requests []timeline.TurnUsage) costFigures {
+	return a.usage.costSeriesOf(requests).figures()
 }
 
 // The cost of a request is shared out by the estimated tokens of its parts,
@@ -63,24 +68,22 @@ func TestCostSplitsBySourceAndKind(t *testing.T) {
 		turnOf(1, "p/alpha", all, results(1000, "view", 100, "read", 200, "bash", 50, "web_fetch", 50, "web_search", 50, "grep", 100)),
 		{Model: "p/alpha", Usage: models.Usage{InputTokens: 2000, OutputTokens: 300}},
 	}
-	got, ok := a.usage.costOf(requests)
-	if !ok {
+	got := figuresFor(a, requests)
+	if !got.known {
 		t.Fatal("cost not known")
 	}
 	input := (200*3 + 200*3.75 + 600*0.3) / 1e6
 	output := 100 * 15.0 / 1e6
 	compaction := (2000*3 + 300*15.0) / 1e6
-	wantKinds := []costShare{{"Output", output + 300*15.0/1e6}, {"Input", (200*3+200*3.75)/1e6 + 2000*3.0/1e6}, {"Cached", 600 * 0.3 / 1e6}}
-	wantSources := []costShare{
-		{"Conversation", output + input*0.55}, {"Images", input * 0.1}, {"Files", input * 0.2}, {"Commands", input * 0.05},
-		{"Web", input * 0.1}, {"Compaction", compaction},
-	}
-	for name, c := range map[string]struct{ got, want []costShare }{"kinds": {got.Kinds, wantKinds}, "sources": {got.Sources, wantSources}} {
+	// The output, the input and the cached input, and the sources in the order of the card.
+	wantKinds := []float64{output + 300*15.0/1e6, (200*3+200*3.75)/1e6 + 2000*3.0/1e6, 600 * 0.3 / 1e6}
+	wantSources := []float64{output + input*0.55, input * 0.1, input * 0.2, input * 0.05, input * 0.1, compaction}
+	for name, c := range map[string]struct{ got, want []float64 }{"kinds": {got.groups[:], wantKinds}, "sources": {got.sources[:], wantSources}} {
 		if len(c.got) != len(c.want) {
 			t.Fatalf("%s = %+v, want %+v", name, c.got, c.want)
 		}
 		for i := range c.want {
-			if c.got[i].Name != c.want[i].Name || math.Abs(c.got[i].Cost-c.want[i].Cost) > 1e-12 {
+			if math.Abs(c.got[i]-c.want[i]) > 1e-12 {
 				t.Errorf("%s[%d] = %+v, want %+v", name, i, c.got[i], c.want[i])
 			}
 		}
@@ -108,44 +111,49 @@ func TestCostKindsAndSourcesAddUpToTheTotal(t *testing.T) {
 		},
 		"nothing used yet": {turnOf(1, "p/bare", models.Usage{}, nil), turnOf(2, "p/alpha", small, nil)},
 	} {
-		got, ok := a.usage.costOf(requests)
+		got := figuresFor(a, requests)
 		want, known := a.usage.spent(requests)
-		if !ok || !known {
-			t.Errorf("%s: cost known %v, spent known %v", name, ok, known)
+		if !got.known || !known {
+			t.Errorf("%s: cost known %v, spent known %v", name, got.known, known)
 			continue
 		}
-		if got.Total != want {
-			t.Errorf("%s: total %v, spent %v", name, got.Total, want)
+		if got.total != want {
+			t.Errorf("%s: total %v, spent %v", name, got.total, want)
 		}
-		if k := costSum(got.Kinds); math.Abs(k-want) > 1e-12 {
+		if k := costSum(got.groups[:]); math.Abs(k-want) > 1e-12 {
 			t.Errorf("%s: kinds add up to %v, want %v", name, k, want)
 		}
-		if s := costSum(got.Sources); math.Abs(s-want) > 1e-12 {
+		if s := costSum(got.sources[:]); math.Abs(s-want) > 1e-12 {
 			t.Errorf("%s: sources add up to %v, want %v", name, s, want)
 		}
-		if got.Sources[0].Name != "Conversation" && name != "compaction" {
-			t.Errorf("%s: sources = %+v", name, got.Sources)
+		if got.sources[costFromConversation] == 0 && name != "compaction" {
+			t.Errorf("%s: sources = %+v", name, got.sources)
 		}
 	}
+}
+
+// rowNames are the names of the rows of a card.
+func rowNames(rows []tableRow) []string {
+	var names []string
+	for _, row := range rows {
+		names = append(names, row.name)
+	}
+	return names
 }
 
 // A source that cost nothing is left out, and the order is the card's.
 func TestCostSourcesKeepTheirOrder(t *testing.T) {
 	a := costApp()
 	u := models.Usage{InputTokens: 1000, OutputTokens: 10}
-	got, _ := a.usage.costOf([]timeline.TurnUsage{
+	kinds, sources := a.cards.costRows(figuresFor(a, []timeline.TurnUsage{
 		{Model: "p/alpha", Usage: u},
 		turnOf(1, "p/alpha", u, results(1000, "web_fetch", 500, "view", 250)),
-	})
-	var names []string
-	for _, s := range got.Sources {
-		names = append(names, s.Name)
+	}))
+	if got, want := rowNames(sources), []string{"Conversation", "Images", "Web", "Compaction"}; !slices.Equal(got, want) {
+		t.Errorf("sources = %v, want %v", got, want)
 	}
-	if want := []string{"Conversation", "Images", "Web", "Compaction"}; !slices.Equal(names, want) {
-		t.Errorf("sources = %v, want %v", names, want)
-	}
-	if kinds := []string{got.Kinds[0].Name, got.Kinds[1].Name, got.Kinds[2].Name}; !slices.Equal(kinds, []string{"Output", "Input", "Cached"}) {
-		t.Errorf("kinds = %v", kinds)
+	if got := rowNames(kinds); !slices.Equal(got, []string{"Output", "Input", "Cached"}) {
+		t.Errorf("kinds = %v", got)
 	}
 }
 
@@ -160,7 +168,7 @@ func TestCostIsNotKnownWithoutRates(t *testing.T) {
 		"no rates":      {turnOf(1, "p/alpha", used, nil), turnOf(2, "p/bare", used, nil)},
 		"unknown model": {turnOf(1, "elsewhere", used, nil)},
 	} {
-		if _, ok := a.usage.costOf(requests); ok {
+		if figuresFor(a, requests).known {
 			t.Errorf("%s: the cost is known", name)
 		}
 	}

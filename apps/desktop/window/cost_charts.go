@@ -38,11 +38,6 @@ const (
 
 var iconRising = icon(`<path d="M2.5 12.5 6.4 8.4l2.4 2.2 4.7-5.8"/><path d="M10.4 4.5h3.3v3.3"/>`)
 
-// tokenInk is the color of a kind of token, as the card has it.
-func (v *costView) tokenInk(kind int) s.Color {
-	return v.look.parts[[tokenKinds]int{costInks[costCached], costInks[costInput], partNotices, costInks[costOutput]}[kind]]
-}
-
 // costPane is how the charts are arranged: by the room and by what the amounts
 // are.
 type costPane struct {
@@ -224,8 +219,8 @@ func (v *costView) paintBar(p *ui.Painter, r ui.Rect, place int) {
 	plot := v.plot.Peek()
 	request, column := plot.at(place), plot.column(r, place)
 	level, y := 0.0, chart.Y(r, 0)
-	for kind, amount := range request.amounts {
-		level += amount
+	for _, kind := range costStack {
+		level += request.amounts[kind]
 		top := chart.Y(r, plot.bars.At(level))
 		if tall := y - top; tall > 0 {
 			p.Fill(ui.Rect{X: column.X, Y: top, W: column.W, H: max(tall-costBarGap, tall*half)}, v.tokenInk(kind), min(barRound, column.W*barRoundShare))

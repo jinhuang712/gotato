@@ -1,11 +1,12 @@
 package window
 
 import (
-	"slices"
+	"fmt"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // The sizes of the usage table, in points.
@@ -37,32 +38,40 @@ var (
 // weightRegular is the weight of a row that does not stand out.
 const weightRegular = 400
 
-// requestsOf is what each request of the conversation used. What reads it
-// runs again only when a request's usage changes, not on every Event.
-func requestsOf(cv *conversation) *ui.Memo[[]timeline.TurnUsage] {
-	return ui.NewMemoFunc(func() []timeline.TurnUsage { return cv.state().Requests() }, slices.Equal[[]timeline.TurnUsage])
-}
-
-// measurementHeading leads an expanded card with its value and related figures.
-func measurementHeading(value func() string, extra func()) {
-	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-		ui.Text(value).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
-		if extra != nil {
-			extra()
-		}
-	})
-}
-
 var usageMark = icon(`<path d="M3 13V8.5M8 13V2.5M13 13V6" stroke-width="1.9"/>`)
 
-// Only the reply menu opens the conversation's request ledger.
-func (a *App) usageSection(cv *conversation) {
-	requests := requestsOf(cv)
-	a.factLine(func() string { return reuseLine(cv.state().Turns()) })
+// usageSection builds every request of the open conversation, which the menu of a
+// reply opens.
+func (a *App) usageSection() {
+	requests := a.usage.requests
+	a.factLine(func() string { return reuseLine(a.usage.cache.Get()) })
 	ui.Show(func() bool { return len(requests.Get()) > 0 }, func() {
 		a.usageTable(requests)
 		a.factLine(func() string { return cacheLine(timeline.Sum(requests.Get())) })
 	}, func() { a.label("No requests yet") })
+}
+
+// cacheLine says how much of the input was read from the prompt cache, or
+// nothing when no input was sent yet.
+func cacheLine(u models.Usage) string {
+	if u.InputTokens == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%.0f%% of the input read from the cache", timeline.CacheRate(u)*percent)
+}
+
+// reuseLine says that the last reply missed the cache, so that the provider wrote
+// the prompt, or most of it, again. It says nothing while the cache is read as
+// expected.
+func reuseLine(series *cacheSeries) string {
+	n := len(series.replies)
+	switch {
+	case n == 0 || !series.replies[n-1].missed:
+		return ""
+	case series.replies[n-1].tokens[tokenHit] == 0:
+		return "The last request could not reuse the cache"
+	}
+	return "The last request reused only part of the cache"
 }
 
 // usageTable scrolls sideways if the pane is narrower than its columns.

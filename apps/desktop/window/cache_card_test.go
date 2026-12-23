@@ -14,8 +14,8 @@ func TestTheCountdownWarnsAndIsLeftOutWhenNotKnown(t *testing.T) {
 	c := newQuiet(t)
 	c.clock = 55 * time.Minute
 	c.moved()
-	if !c.app.usage.ends.Peek().Near || !c.says("5m") {
-		t.Errorf("the card says %q, near: %v", c.cardTexts("Cache card"), c.app.usage.ends.Peek().Near)
+	if !c.app.usage.ends.Peek().near() || !c.says("5m") {
+		t.Errorf("the card says %q, near: %v", c.cardTexts("Cache card"), c.app.usage.ends.Peek().near())
 	}
 	setCatalogModels(c.app, func(models []contract.ModelInfo) []contract.ModelInfo {
 		for i := range models {
@@ -24,7 +24,7 @@ func TestTheCountdownWarnsAndIsLeftOutWhenNotKnown(t *testing.T) {
 		return models
 	})
 	settle(c.tt)
-	if ends := c.app.usage.ends.Peek(); ends.Known || c.says("5m") {
+	if ends := c.app.usage.ends.Peek(); ends.state != cacheNotKnown || c.says("5m") {
 		t.Errorf("the card says %q while its time is not known: %+v", c.cardTexts("Cache card"), ends)
 	}
 	c.putCard(cardCache, placeComposer, cardSmall)
