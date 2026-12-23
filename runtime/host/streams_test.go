@@ -223,9 +223,9 @@ func TestReconnectWaitsAreJittered(t *testing.T) {
 	}
 }
 
-// replyOf is the loop a chat bot runs (FEATURES.md → F10.2): it returns the
-// text of the reply that ended the next Run to settle on a Session's stream,
-// that is, the last reply that asked for no tool.
+// replyOf is the loop a chat bot runs: it returns the text of the reply that
+// ended the next Run to settle on a Session's stream, that is, the last reply
+// that asked for no tool.
 func replyOf(ctx context.Context, sub core.Subscription) (string, error) {
 	var reply string
 	for {

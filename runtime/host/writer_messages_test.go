@@ -81,7 +81,7 @@ func messageEvents(t *testing.T, st store.Store, id string) (queued, committed m
 // A Run in flight on one instance takes the messages sent to it from three
 // instances at once: those sent to the writer land once each in order, those
 // sent to the others are refused with the writer's address and land nowhere,
-// and no instance but the writer calls the model (GOALS.md O6).
+// and no instance but the writer calls the model (the goal "One owner across instances").
 func TestMessagesMidRunLandOnceOnTheWriter(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

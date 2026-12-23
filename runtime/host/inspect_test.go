@@ -24,9 +24,9 @@ func (briefNote) Transform(_ context.Context, snapshot core.ContextSnapshot) ([]
 	return append([]models.Message{models.UserMessage("note: answer briefly")}, snapshot.Messages...), nil
 }
 
-// TestInspectMatchesTheNextRun checks GOALS.md O9 at the Runner: what
-// Inspect reports is what the next Run's first Turn sends, Extensions and
-// model options included.
+// TestInspectMatchesTheNextRun checks the goal "Context fidelity" at the
+// Runner: what Inspect reports is what the next Run's first Turn sends,
+// Extensions and model options included.
 func TestInspectMatchesTheNextRun(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(testkit.Text("on its way"))
