@@ -140,7 +140,6 @@ func (a *App) startNew() {
 	a.problem.Set("")
 	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
 	// to show for a moment, followSeen would keep a result nobody saw as looked at.
-	a.panes.collapseInspection()
 	a.convs.selected.Set("")
 	a.panes.showOnly(paneBody)
 	a.picker.pickedModel.Set("")

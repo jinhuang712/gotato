@@ -229,6 +229,7 @@ func TestNewConversationLeavesACoveredResultNew(t *testing.T) {
 		open         func(a *App)
 	}{
 		{"Settings", rulesAsk, paneSettings, func(a *App) { a.panes.settingsPage.Set(pageRules); a.ToggleSettings() }},
+		{"Context", "New conversation", paneContext, func(a *App) { a.panes.openContextAt("") }},
 		{"a Workspace", "New conversation", paneWorkspace, func(a *App) { a.spaces.openNew() }},
 		{"Search", "New conversation", paneSearch, (*App).OpenSearch},
 	} {
