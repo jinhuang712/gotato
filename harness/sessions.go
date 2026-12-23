@@ -71,7 +71,7 @@ func (h *Harness) infoOf(info record.Info, f facts) contract.SessionInfo {
 		CreatedAt:   info.CreatedAt,
 		UpdatedAt:   info.UpdatedAt,
 		Messages:    info.Messages,
-		Running:     h.isRunning(info.ID) || h.isAdmitted(info.ID) || elsewhere.socket != "",
+		Running:     h.isAdmitted(info.ID) || elsewhere.socket != "",
 		Helpers:     h.orch.pendingReports(info.ID),
 		Last:        lastOf(info),
 		Metadata:    maps.Clone(f.meta),
@@ -216,7 +216,8 @@ func (h *Harness) scratchSessions(ctx context.Context) (keep, active map[string]
 	for _, info := range infos {
 		keep[info.ID] = true
 	}
-	return keep, h.ledger.runningIDs(), nil
+	active, _ = h.ledger.inFlightIDs()
+	return keep, active, nil
 }
 
 // isNotFound reports whether err says a Session does not exist.

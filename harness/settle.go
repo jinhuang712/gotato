@@ -117,11 +117,11 @@ func (h *Harness) recovering(next http.Handler) http.Handler {
 // answers it at each load, and the model decides what to do. A Session whose
 // last holder still counts as alive is settled once that holder lapses.
 func (h *Harness) settle(ctx context.Context, id string) {
-	if h.isSettled(id) || h.isRunning(id) {
+	if h.isSettled(id) || h.isAdmitted(id) {
 		return
 	}
 	defer h.settler.lock(id)()
-	if h.isSettled(id) || h.isRunning(id) {
+	if h.isSettled(id) || h.isAdmitted(id) {
 		return
 	}
 	done, err := h.settleNow(ctx, id)

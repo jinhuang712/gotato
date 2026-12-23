@@ -25,7 +25,7 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	h.clearHumanTurnState(r.Context(), id)
-	if h.isRunning(id) || h.isAdmitted(id) {
+	if h.isAdmitted(id) {
 		sent, err := h.queueOrStart(r.Context(), id, request)
 		if err != nil {
 			writeError(w, err)

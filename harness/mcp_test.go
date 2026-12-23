@@ -219,7 +219,13 @@ func TestAProviderOfOtherToolsShowsNothingOfMCP(t *testing.T) {
 func (r *rig) pinnedSessions() int {
 	r.h.ledger.mu.Lock()
 	defer r.h.ledger.mu.Unlock()
-	return len(r.h.ledger.mcpPins)
+	pinned := 0
+	for _, run := range r.h.ledger.inFlight {
+		if run.mcp != nil {
+			pinned++
+		}
+	}
+	return pinned
 }
 
 // A mounted provider with no server on is read once at an admission, and the Run

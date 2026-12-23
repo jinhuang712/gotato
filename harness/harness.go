@@ -446,7 +446,7 @@ func (h *Harness) TitleByPerson(session models.SessionID) bool {
 // is active, it returns the scope locked at admission so tools and registry
 // snapshots always see the same workspace.
 func (h *Harness) Workspace(session models.SessionID) (string, error) {
-	if pinned, ok := h.pinnedRunWorkspace(string(session)); ok {
+	if pinned := h.pinnedRunWorkspace(string(session)); pinned != "" {
 		return pinned, nil
 	}
 	f, err := h.facts(context.Background(), string(session))

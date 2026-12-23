@@ -137,7 +137,7 @@ func (h *Harness) look(ctx context.Context) {
 // runElsewhere is the Session as another Daemon runs it, by the last look, or
 // none when no other does or this one does.
 func (h *Harness) runElsewhere(id string) peerRun {
-	if h.isRunning(id) {
+	if h.isAdmitted(id) {
 		return peerRun{}
 	}
 	h.peers.mu.Lock()
@@ -150,7 +150,7 @@ func (h *Harness) runElsewhere(id string) peerRun {
 func (h *Harness) elsewhere(r *http.Request) string {
 	id := r.PathValue("id")
 	// [LIVENESS] a forwarded request is served where it arrives, so two Daemons never send one back and forth.
-	if isForwarded(r) || h.isRunning(id) {
+	if isForwarded(r) || h.isAdmitted(id) {
 		return ""
 	}
 	h.look(r.Context())

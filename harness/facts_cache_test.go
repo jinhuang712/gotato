@@ -188,39 +188,27 @@ func TestFactsCachePruneKeepsWhatIsNewerThanItsSnapshot(t *testing.T) {
 }
 
 // A Run marked after the snapshot of a prune, even while that waits for the
-// cache, has it drop nothing, whether the Run was reserved here or the Runner
-// started it by itself. The next prune drops what is idle.
+// cache, has it drop nothing. The next prune drops what is idle.
 func TestFactsCachePruneIsCalledOffByANewRun(t *testing.T) {
 	t.Parallel()
-	for what, mark := range map[string]func(t *testing.T, h *Harness){
-		"a Run is reserved": func(t *testing.T, h *Harness) {
-			t.Helper()
-			if err := h.reserve("s"); err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(h.ledger.wg.Done)
-		},
-		"the watch sees a Run that nobody reserved": func(_ *testing.T, h *Harness) { h.runStarted("s", "r1") },
-	} {
-		t.Run(what, func(t *testing.T) {
-			t.Parallel()
-			h := newRig(t, testkit.NewFakeModel(), nil).h
-			ids := []string{"idle", "s"}
-			for _, id := range ids {
-				h.sessions.reset(id, facts{title: "stored"})
-			}
-			fillFacts(&h.sessions, maxCachedSessions)
-			seen := h.pruneSnapshot()
-			h.sessions.mu.Lock()
-			over := untilItWaits(t, func() { h.sessions.prune("", seen) })
-			mark(t, h)
-			h.sessions.mu.Unlock()
-			<-over
-			holdsFacts(t, &h.sessions, ids, ids...)
-			h.pruneSessions("")
-			holdsFacts(t, &h.sessions, ids, "s")
-		})
+	h := newRig(t, testkit.NewFakeModel(), nil).h
+	ids := []string{"idle", "s"}
+	for _, id := range ids {
+		h.sessions.reset(id, facts{title: "stored"})
 	}
+	fillFacts(&h.sessions, maxCachedSessions)
+	seen := h.pruneSnapshot()
+	h.sessions.mu.Lock()
+	over := untilItWaits(t, func() { h.sessions.prune("", seen) })
+	if err := h.reserve("s"); err != nil {
+		t.Error(err)
+	}
+	t.Cleanup(h.ledger.wg.Done)
+	h.sessions.mu.Unlock()
+	<-over
+	holdsFacts(t, &h.sessions, ids, ids...)
+	h.pruneSessions("")
+	holdsFacts(t, &h.sessions, ids, "s")
 }
 
 // A prune that looked at the Runs before a Run of the Session was reserved does
@@ -303,15 +291,20 @@ func TestFactsCachePruneNotesTheFactsBeforeTheRuns(t *testing.T) {
 func TestFactsCacheKeepsTheRunsInFlight(t *testing.T) {
 	t.Parallel()
 	h := &Harness{sessions: newFactsCache(), ledger: newRunLedger()}
-	h.ledger.running["running"] = "r1"
-	h.ledger.admissions["admitted"] = &runAdmission{}
-	ids := []string{"idle", "running", "admitted", "new"}
+	for _, id := range []string{"running", "between two"} {
+		if err := h.ledger.reserve(id); err != nil {
+			t.Fatal(err)
+		}
+		h.ledger.runStarted(id, "r1")
+	}
+	h.ledger.runEnded("between two", "r1")
+	ids := []string{"idle", "running", "between two", "new"}
 	for _, id := range ids[:3] {
 		h.remember(id, facts{title: "stored"})
 	}
 	fillFacts(&h.sessions, maxCachedSessions-3)
 	h.remember("new", facts{title: "stored"})
-	holdsFacts(t, &h.sessions, ids, "running", "admitted", "new")
+	holdsFacts(t, &h.sessions, ids, "running", "between two", "new")
 }
 
 // reset takes nothing over from the facts it replaces, and delete leaves none,
@@ -378,10 +371,9 @@ func TestFactsCacheAndRunStateAreLockedApart(t *testing.T) {
 			t.Run(what+"/"+c.name, func(t *testing.T) {
 				t.Parallel()
 				h := &Harness{sessions: newFactsCache(), ledger: newRunLedger()}
-				h.ledger.running["s"] = "r1"
-				h.ledger.admissions["s"] = &runAdmission{}
+				mustReserve(t, &h.ledger)
+				h.ledger.withRun("s", func(run *inFlight) { run.mcp = &mcpRunPin{held: onePin{}, servers: map[string]ToolServer{}} })
 				h.sessions.reset("s", facts{})
-				h.ledger.setMCPPin("s", onePin{})
 				busy, free := c.locks(h)
 				waitsWithout(t, busy, free, func() { step(h) })
 			})

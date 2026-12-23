@@ -184,13 +184,10 @@ func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
 	t.Parallel()
 	h := newRig(t, testkit.NewFakeModel(), nil).h
 	running := func() models.RunID {
-		h.ledger.mu.Lock()
-		defer h.ledger.mu.Unlock()
-		run, ok := h.ledger.running["s"]
-		if !ok {
+		if !h.isRunning("s") {
 			return "-"
 		}
-		return run
+		return h.ledger.runOf("s")
 	}
 	steps := []struct {
 		what string
@@ -311,9 +308,9 @@ func TestDirectCloseStopsFollowOnRun(t *testing.T) {
 	}
 }
 
-// Watcher filters out high-volume deltas and reconciles orphaned running state
-// if EventsSkipped ever occurs.
-func TestEventsSkippedReconcilesStuckRunning(t *testing.T) {
+// Watcher filters out high-volume deltas, and no Event of a Run it reads after
+// the admission ended has the Session count as running.
+func TestALateWatchLeavesNoSessionRunning(t *testing.T) {
 	t.Parallel()
 	if watchEvent(core.TextDelta{}) {
 		t.Fatal("watchEvent accepted TextDelta")
@@ -323,14 +320,9 @@ func TestEventsSkippedReconcilesStuckRunning(t *testing.T) {
 	}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	s := r.create("ws")
-	r.h.ledger.mu.Lock()
-	r.h.ledger.running[s.ID] = "dropped-run"
-	r.h.ledger.ended[s.ID] = make(chan struct{})
-	r.h.ledger.mu.Unlock()
-
-	r.h.observe(core.EventsSkipped{Skipped: 42})
-	if r.h.isRunning(s.ID) {
-		t.Fatal("session stayed running after EventsSkipped reconciliation")
+	r.h.observe(core.RunStarted{SessionID: models.SessionID(s.ID), RunID: "late"})
+	if r.h.isRunning(s.ID) || r.h.Leases().Runs != 0 {
+		t.Fatal("a Run whose admission ended counts as running")
 	}
 
 	// EventsSkipped clears finished local-delete tokens while preserving active

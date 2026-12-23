@@ -9,45 +9,28 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// This file is what a runLedger keeps beside the marks of the Runs: what an
-// admission pins, the servers a Run holds, who owns the scope of a Session, and
-// the letters left for its next Run.
+// This file is what a runLedger keeps beside the state of the Runs: what an
+// admitted Run was started with, who owns the scope of a Session, and the
+// letters left for its next Run.
 
-// withAdmission has visit read or change the Run admission of the Session, and
-// reports false when there is none.
+// withRun has visit read or change what is in flight of the Session, and reports
+// false when that is nothing.
 // [CONCURRENCY] visit runs under mu: it takes no lock and reads no file or store.
-func (l *runLedger) withAdmission(id string, visit func(*runAdmission)) (admitted bool) {
+func (l *runLedger) withRun(id string, visit func(*inFlight)) (admitted bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	admit := l.admissions[id]
-	if admit == nil {
+	entry := l.inFlight[id]
+	if entry == nil {
 		return false
 	}
-	visit(admit)
+	visit(entry)
 	return true
 }
 
-// setMCPPin gives the Run about to start the servers of held, and returns what
-// takes them from the Session again.
-func (l *runLedger) setMCPPin(id string, held ToolPin) func() {
-	pin := &mcpRunPin{held: held, servers: map[string]ToolServer{}}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.mcpPins[id] = pin
-	return func() {
-		l.mu.Lock()
-		defer l.mu.Unlock()
-		if l.mcpPins[id] == pin {
-			delete(l.mcpPins, id)
-		}
-	}
-}
-
 // mcpPin is what the Run of the Session holds of the servers, or nil.
-func (l *runLedger) mcpPin(id string) *mcpRunPin {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.mcpPins[id]
+func (l *runLedger) mcpPin(id string) (pin *mcpRunPin) {
+	l.withRun(id, func(entry *inFlight) { pin = entry.mcp })
+	return pin
 }
 
 // noteListed keeps in pin what each server of names listed, in their order, and
@@ -63,13 +46,13 @@ func (l *runLedger) noteListed(pin *mcpRunPin, names []string, found []ToolServe
 
 // mcpServers are the servers the Run of the Session has listed, without those of
 // off, and none when no Run goes.
-func (l *runLedger) mcpServers(id string, off []string) []ToolServer {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if pin := l.mcpPins[id]; pin != nil {
-		return pin.listed(off)
-	}
-	return nil
+func (l *runLedger) mcpServers(id string, off []string) (servers []ToolServer) {
+	l.withRun(id, func(entry *inFlight) {
+		if entry.mcp != nil {
+			servers = entry.mcp.listed(off)
+		}
+	})
+	return servers
 }
 
 // tryClaimScope claims the scope of a Session for a change of its workspace, and
@@ -78,13 +61,7 @@ func (l *runLedger) mcpServers(id string, off []string) []ToolServer {
 func (l *runLedger) tryClaimScope(id string) (func(), bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if _, running := l.running[id]; running {
-		return nil, false
-	}
-	if _, admitted := l.admissions[id]; admitted {
-		return nil, false
-	}
-	if _, busy := l.scopeBusy[id]; busy {
+	if _, busy := l.scopeBusy[id]; busy || l.inFlight[id] != nil {
 		return nil, false
 	}
 	return l.claimScopeLocked(id), true
@@ -149,7 +126,7 @@ func (l *runLedger) claimStop(id string, run models.RunID) (done chan struct{}, 
 func (l *runLedger) keepClosed(id string, segment core.Segment) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.running[id] == "" {
+	if l.runOfLocked(id) == "" {
 		l.closed[id] = append(l.closed[id], segment)
 	}
 }

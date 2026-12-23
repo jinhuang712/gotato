@@ -241,11 +241,11 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 	})
 	s := r.create("ws")
 
-	// Simulate the race where ledger.running still marks a Run that already exited Runner.
-	r.h.ledger.mu.Lock()
-	r.h.ledger.running[s.ID] = "ended-run"
-	r.h.ledger.ended[s.ID] = make(chan struct{})
-	r.h.ledger.mu.Unlock()
+	// The race where a Run that left the Runner is still marked here.
+	if err := r.h.reserve(s.ID); err != nil {
+		t.Fatal(err)
+	}
+	r.h.runStarted(s.ID, "ended-run")
 
 	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: "bogus", Text: "hi"}, nil); status != http.StatusBadRequest {
 		t.Fatalf("unknown kind while running = %d, want 400", status)
@@ -259,7 +259,7 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 		t.Fatalf("interrupt started %d model calls, want 0", got)
 	}
 
-	r.h.runEnded(s.ID, "ended-run")
+	r.h.unreserve(s.ID)
 	sent, err := r.h.queueOrStart(t.Context(), s.ID, contract.Message{
 		Kind:        contract.MessageSteer,
 		Text:        "please read",

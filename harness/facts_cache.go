@@ -187,7 +187,7 @@ func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 // not hold an active Run on id and another Daemon may share the store or
 // DataDir, preventing stale cache entries from overwriting peer mutations.
 func (h *Harness) factsForMutation(ctx context.Context, id string) (facts, error) {
-	if (h.multiInstance() || h.cfg.DataDir != "") && !h.isRunning(id) {
+	if (h.multiInstance() || h.cfg.DataDir != "") && !h.isAdmitted(id) {
 		return h.refreshFacts(ctx, id)
 	}
 	return h.facts(ctx, id)

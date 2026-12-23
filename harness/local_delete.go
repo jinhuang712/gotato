@@ -119,7 +119,7 @@ func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id st
 		writeError(w, err)
 		return false
 	}
-	if h.isAdmitted(id) || h.isRunning(id) {
+	if h.isAdmitted(id) {
 		writeError(w, host.ErrBusy)
 		return false
 	}

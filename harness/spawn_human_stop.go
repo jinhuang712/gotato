@@ -41,7 +41,7 @@ func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 // abortSession wraps RuntimeRouteAbort to record explicit human Stop authority.
 func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	if id != "" && (h.isRunning(id) || h.isAdmitted(id)) {
+	if h.isAdmitted(id) {
 		// [CONTRACT] Record human stop before aborting so RunEnded reconciliation cannot auto-wake the Session.
 		h.orch.markHumanStopped(id)
 		// [LIVENESS] The Run that would reply ends here, so its askers do not sit out the timeout.

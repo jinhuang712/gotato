@@ -105,7 +105,7 @@ func (r *rollbackRig) ownsScope(session string) bool {
 	l := &r.h.ledger
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.admissions[session] != nil && l.scopeBusy[session] != nil
+	return l.inFlight[session] != nil && l.scopeBusy[session] != nil
 }
 
 func (r *rollbackRig) logged() []string {
@@ -166,7 +166,7 @@ func (r *rollbackRig) holdsNothing() {
 	testkit.Eventually(r.t, "every Run to let go", func() bool {
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		return len(l.running)+len(l.admissions)+len(l.ended)+len(l.scopeBusy)+len(l.mcpPins) == 0
+		return len(l.inFlight)+len(l.scopeBusy) == 0
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()

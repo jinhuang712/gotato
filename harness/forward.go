@@ -37,7 +37,7 @@ func (h *Harness) canForward(address string) bool {
 // remoteWriter is writerElsewhere for a Session of a request. It asks nothing
 // when this Instance runs the Session or shares its store with no other.
 func (h *Harness) remoteWriter(ctx context.Context, id string) (writer writerInfo, held bool, err error) {
-	if id == "" || h.isRunning(id) || !h.multiInstance() {
+	if id == "" || h.isAdmitted(id) || !h.multiInstance() {
 		return writerInfo{}, false, nil
 	}
 	return h.writerElsewhere(ctx, id, nil)

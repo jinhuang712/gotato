@@ -95,11 +95,8 @@ func (h *Harness) pinMCP(id string) (release func()) {
 	if held == nil {
 		return func() {}
 	}
-	drop := h.ledger.setMCPPin(id, held)
-	return func() {
-		drop()
-		held.Release()
-	}
+	h.ledger.withRun(id, func(run *inFlight) { run.mcp = &mcpRunPin{held: held, servers: map[string]ToolServer{}} })
+	return held.Release
 }
 
 // extensions are the names of the extensions that are mounted, never nil.

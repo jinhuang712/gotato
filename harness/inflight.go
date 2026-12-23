@@ -14,11 +14,13 @@ import (
 // This file takes a Run of a Session from its reservation to its end: it marks
 // each step in the runLedger, and tells the pauses and the Clients.
 
-// isRunning reports whether a Run of the Session is in flight here.
+// isRunning reports whether a Run of the Session goes here at this moment, or is
+// about to start. Between a Run and the one that follows it none does, though
+// the Session is admitted all along.
 func (h *Harness) isRunning(id string) bool { return h.ledger.isRunning(id) }
 
-// isAdmitted reports whether this Instance holds an active Run admission
-// (including any follow-on Runs) for the Session.
+// isAdmitted reports whether the Session is at work here: from the reservation
+// of a Run until the last that follows on from it let go.
 func (h *Harness) isAdmitted(id string) bool { return h.ledger.isAdmitted(id) }
 
 // runningHere lists the Sessions with a Run in flight here, sorted. A Run that
@@ -70,7 +72,7 @@ func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 // with host.ErrBusy.
 func (h *Harness) waitForEnding(ctx context.Context, id string) error {
 	for {
-		wait, busy := h.ledger.inFlight(id)
+		wait, busy := h.ledger.busy(id)
 		if !busy {
 			return nil
 		}
@@ -102,11 +104,11 @@ func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
 
 // markLaunched marks the Session's reserved admission as handed to the Runner.
 func (h *Harness) markLaunched(id string) {
-	h.ledger.withAdmission(id, func(admit *runAdmission) { admit.launched = true })
+	h.ledger.withRun(id, func(run *inFlight) { run.launched = true })
 }
 
-// clearAdmission releases the Session's admission reservation and clears any
-// orphaned running state whose run_ended event was skipped, then notifies waiters.
+// clearAdmission ends what is in flight of the Session, once its admission is
+// released, and tells the pauses and the Clients.
 func (h *Harness) clearAdmission(id string) {
 	over, inFlight := h.endAdmission(id)
 	h.leavePauses(id, over)
@@ -115,8 +117,8 @@ func (h *Harness) clearAdmission(id string) {
 	}
 }
 
-// endAdmission takes back the reservation of the Session and any mark of its
-// Run, and reports whether there was one. It names the pauses that are over with
+// endAdmission ends what is in flight of the Session, and reports whether that
+// was anything. It names the pauses that are over with
 // it, for leavePauses.
 // [CONCURRENCY] all in one step, or the pause of a Run admitted in between would end with the Run before it. pauses.mu comes before mu, as in addHeld.
 func (h *Harness) endAdmission(id string) (over []string, inFlight bool) {
@@ -137,8 +139,8 @@ func (h *Harness) unreserve(id string) {
 
 // runStarted marks the Run as the one in flight of the Session: the Run a
 // launch reserved for, or one the runtime started by itself with the messages
-// a Run left queued. A run_started the watch reads after its Run ended marks
-// nothing.
+// a Run left queued. A run_started the watch reads after its Run ended, or
+// after the admission did, marks nothing.
 // [CONCURRENCY] the launch and the watch read the same Run in two streams, in either order.
 func (h *Harness) runStarted(id string, run models.RunID) {
 	before, marked := h.ledger.runStarted(id, run)

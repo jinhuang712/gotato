@@ -39,10 +39,10 @@ func TestRunLedgerWakesWhoWaitsForARun(t *testing.T) {
 	if err := l.reserve("s"); !errors.Is(err, host.ErrBusy) {
 		t.Fatalf("a second reservation = %v, want %v", err, host.ErrBusy)
 	}
-	if wait, busy := l.inFlight("s"); !busy || wait != nil {
+	if wait, busy := l.busy("s"); !busy || wait != nil {
 		t.Fatalf("before the launch: wait = %v, busy = %t, want no channel and busy", wait, busy)
 	}
-	l.withAdmission("s", func(admit *runAdmission) { admit.launched = true })
+	l.withRun("s", func(run *inFlight) { run.launched = true })
 	for _, step := range []struct {
 		what string
 		do   func()
@@ -56,16 +56,16 @@ func TestRunLedgerWakesWhoWaitsForARun(t *testing.T) {
 			}
 		}, false},
 	} {
-		wait, _ := l.inFlight("s")
+		wait, _ := l.busy("s")
 		if wait == nil || isDone(wait) {
 			t.Fatalf("before %s there is nothing to wait for", step.what)
 		}
 		step.do()
-		if _, busy := l.inFlight("s"); !isDone(wait) || busy != step.busy {
+		if _, busy := l.busy("s"); !isDone(wait) || busy != step.busy {
 			t.Fatalf("after %s: woken = %t, busy = %t, want woken and %t", step.what, isDone(wait), busy, step.busy)
 		}
 	}
-	if l.endAdmission("s") || l.count() != 0 || l.endOf("s") != nil {
+	if l.endAdmission("s") || l.count() != 0 || l.goesUntil("s") != nil {
 		t.Error("the ended admission left something behind")
 	}
 }
@@ -120,8 +120,8 @@ func TestRunLedgerWakesPromptsAsTheLastRunLetsGo(t *testing.T) {
 	h.unreserve(id)
 }
 
-// runGen grows with each entry added to the Runs, be it reserved or seen by the
-// watch, and with nothing else.
+// runGen grows with each reservation and with nothing else, and a Run nobody
+// reserved is none of the ledger's.
 func TestRunLedgerNumbersTheRunsItAdds(t *testing.T) {
 	t.Parallel()
 	l := newRunLedger()
@@ -135,11 +135,10 @@ func TestRunLedgerNumbersTheRunsItAdds(t *testing.T) {
 		{"the start of the reserved Run", func() { l.runStarted("s", "r1") }, 0},
 		{"the start read again", func() { l.runStarted("s", "r1") }, 0},
 		{"the end of that Run", func() { l.runEnded("s", "r1") }, 0},
-		{"the start of the Run that follows", func() { l.runStarted("s", "r2") }, 1},
+		{"the start of the Run that follows", func() { l.runStarted("s", "r2") }, 0},
 		{"the end of the admission", func() { l.endAdmission("s"); l.done() }, 0},
-		{"a Run nobody reserved", func() { l.runStarted("other", "r3") }, 1},
-		{"the late start of an ended Run", func() { l.runStarted("s", "r1x"); l.runEnded("s", "r1x"); l.runStarted("s", "r1x") }, 1},
-		{"what no admission is held for goes", l.clearUnadmitted, 0},
+		{"a Run nobody reserved", func() { l.runStarted("other", "r3") }, 0},
+		{"the late start of an ended Run", func() { l.runStarted("s", "r1x"); l.runEnded("s", "r1x"); l.runStarted("s", "r1x") }, 0},
 	} {
 		_, before := l.inFlightIDs()
 		step.do()

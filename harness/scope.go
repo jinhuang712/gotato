@@ -64,7 +64,7 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 	defer unlockScope()
 	defer h.sessionLife.lock(id)()
 
-	if h.isRunning(id) || h.isAdmitted(id) {
+	if h.isAdmitted(id) {
 		return contract.SessionInfo{}, host.ErrBusy
 	}
 	if err := h.checkRemoteScopeBusy(ctx, id); err != nil {
@@ -154,13 +154,14 @@ func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.Sess
 // setRunWorkspace pins workspace onto the active Run admission for id so
 // sandbox tools and registry snapshots always resolve the exact same scope.
 func (h *Harness) setRunWorkspace(id, workspace string) {
-	h.ledger.withAdmission(id, func(admit *runAdmission) { admit.workspace, admit.hasWorkspace = workspace, true })
+	h.ledger.withRun(id, func(run *inFlight) { run.workspace = workspace })
 	// [CONCURRENCY] apart from the pin, which its Run reads first; no switch of the workspace comes in between, since the Run holds the Session's scope lock.
 	h.setCachedWorkspace(id, workspace)
 }
 
-// pinnedRunWorkspace returns the workspace locked by id's active Run admission.
-func (h *Harness) pinnedRunWorkspace(id string) (workspace string, pinned bool) {
-	h.ledger.withAdmission(id, func(admit *runAdmission) { workspace, pinned = admit.workspace, admit.hasWorkspace })
-	return workspace, pinned
+// pinnedRunWorkspace is where the Run in flight of the Session works, or empty
+// when none has its workspace yet.
+func (h *Harness) pinnedRunWorkspace(id string) (workspace string) {
+	h.ledger.withRun(id, func(run *inFlight) { workspace = run.workspace })
+	return workspace
 }

@@ -64,6 +64,8 @@ func TestRunLedgerKeepsWhatAPastRunLeft(t *testing.T) {
 	t.Parallel()
 	l := newRunLedger()
 	l.keepClosed("s", core.Segment{Number: 1})
+	mustReserve(t, &l)
+	defer l.done()
 	l.runStarted("s", "r1")
 	l.keepClosed("s", core.Segment{Number: 2})
 	if kept := l.takeClosed("s"); len(kept) != 1 || kept[0].Number != 1 || len(l.takeClosed("s")) != 0 {
@@ -76,6 +78,7 @@ func TestRunLedgerKeepsWhatAPastRunLeft(t *testing.T) {
 		t.Errorf("in flight %q after %q ended, want r2 after r1", got, l.lastEndedOf("s"))
 	}
 	l.runEnded("s", "r2")
+	l.endAdmission("s")
 
 	done, claimed := l.claimStop("s", "r2")
 	if again, twice := l.claimStop("s", "r2"); !claimed || twice || again != done {
@@ -100,29 +103,27 @@ func TestRunLedgerKeepsWhatAPastRunLeft(t *testing.T) {
 	}
 }
 
-// An admission carries its pins from the reservation to its end, and the pin of
-// the servers is taken back only by who set it.
+// A Run carries what it was started with from the reservation to its end.
 func TestRunLedgerPinsGoWithTheirRun(t *testing.T) {
 	t.Parallel()
 	l := newRunLedger()
-	if l.withAdmission("s", func(*runAdmission) { t.Error("visited no admission") }) {
-		t.Error("an admission of an idle Session")
+	if l.withRun("s", func(*inFlight) { t.Error("visited no Run") }) {
+		t.Error("an idle Session has a Run in flight")
 	}
-	dropFirst := l.setMCPPin("s", onePin{})
-	dropNext := l.setMCPPin("s", onePin{})
-	pin := l.mcpPin("s")
-	dropFirst()
-	if l.mcpPin("s") != pin || pin == nil {
-		t.Fatal("the release of an older pin took the servers of the Run")
+	mustReserve(t, &l)
+	defer l.done()
+	if l.mcpPin("s") != nil || l.mcpServers("s", nil) != nil {
+		t.Error("a Run holds servers before it pinned any")
 	}
+	l.withRun("s", func(run *inFlight) { run.mcp = &mcpRunPin{held: onePin{}, servers: map[string]ToolServer{}} })
 	server := ToolServer{Name: "fix", Tools: []models.Tool{echoTool{}}}
-	if got := l.noteListed(pin, []string{"fix"}, []ToolServer{server}, nil); len(got) != 1 {
+	if got := l.noteListed(l.mcpPin("s"), []string{"fix"}, []ToolServer{server}, nil); len(got) != 1 {
 		t.Errorf("listed %+v, want the server", got)
 	}
 	if on, off := l.mcpServers("s", nil), l.mcpServers("s", []string{"fix"}); len(on) != 1 || len(off) != 0 {
 		t.Errorf("%d servers on and %d with it off, want 1 and none", len(on), len(off))
 	}
-	dropNext()
+	l.endAdmission("s")
 	if l.mcpPin("s") != nil || l.mcpServers("s", nil) != nil {
 		t.Error("the servers outlive the Run")
 	}

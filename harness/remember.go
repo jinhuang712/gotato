@@ -73,7 +73,7 @@ func (h *Harness) rememberEnabled() bool {
 // and returns it. Turning it on or off counts at the next Run.
 func (h *Harness) pinRemember(id string) bool {
 	on := h.rememberEnabled()
-	h.ledger.withAdmission(id, func(admit *runAdmission) { admit.remember, admit.hasRemember = on, true })
+	h.ledger.withRun(id, func(run *inFlight) { run.remember = &rememberPin{on: on} })
 	return on
 }
 
@@ -86,26 +86,26 @@ func (h *Harness) repinRemember(id string, run models.RunID) (changed bool) {
 		return false
 	}
 	on := h.rememberEnabled()
-	h.ledger.withAdmission(id, func(admit *runAdmission) {
-		// The feature was read with no lock held, so this may be the admission of a later Run.
-		if admit == followed {
-			changed = admit.remember != on
-			admit.remember, admit.rememberRun = on, run
+	h.ledger.withRun(id, func(entry *inFlight) {
+		// The feature was read with no lock held, so this may be the pin of a later admission.
+		if entry.remember == followed {
+			changed = followed.on != on
+			entry.remember = &rememberPin{on: on, run: run}
 		}
 	})
 	return changed
 }
 
-// followsRemember returns the admission of the Session when its pin belongs to
-// a Run before run. A pin that no Run has yet becomes that of run.
-func (h *Harness) followsRemember(id string, run models.RunID) (followed *runAdmission) {
-	h.ledger.withAdmission(id, func(admit *runAdmission) {
-		switch {
-		case !admit.hasRemember, run == "", admit.rememberRun == run:
-		case admit.rememberRun == "":
-			admit.rememberRun = run
+// followsRemember returns the pin of the Session when it belongs to a Run before
+// run. A pin that no Run has yet becomes that of run.
+func (h *Harness) followsRemember(id string, run models.RunID) (followed *rememberPin) {
+	h.ledger.withRun(id, func(entry *inFlight) {
+		switch pin := entry.remember; {
+		case pin == nil, run == "", pin.run == run:
+		case pin.run == "":
+			pin.run = run
 		default:
-			followed = admit
+			followed = pin
 		}
 	})
 	return followed
@@ -114,15 +114,12 @@ func (h *Harness) followsRemember(id string, run models.RunID) (followed *runAdm
 // rememberOffered reports whether the Session has the remember tool: as its Run
 // pinned it, or as the feature is now when no Run did.
 func (h *Harness) rememberOffered(id string) bool {
-	if on, pinned := h.pinnedRemember(id); pinned {
-		return on
+	var pin *rememberPin
+	h.ledger.withRun(id, func(run *inFlight) { pin = run.remember })
+	if pin != nil {
+		return pin.on
 	}
 	return h.rememberEnabled()
-}
-
-func (h *Harness) pinnedRemember(id string) (on, pinned bool) {
-	h.ledger.withAdmission(id, func(admit *runAdmission) { on, pinned = admit.remember, admit.hasRemember })
-	return on, pinned
 }
 
 // queuedRemember reports whether the Run in flight of the Session can carry out

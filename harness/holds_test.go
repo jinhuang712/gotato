@@ -195,9 +195,7 @@ func TestARunThatFollowsIsHeldByASecondPause(t *testing.T) {
 	p.open("near")
 	testkit.Eventually(t, "the next Run", func() bool {
 		runs := p.runsOf(near)
-		p.h.ledger.mu.Lock()
-		defer p.h.ledger.mu.Unlock()
-		return len(runs) == 2 && p.h.ledger.running[near] == runs[1]
+		return len(runs) == 2 && p.h.ledger.runOf(near) == runs[1]
 	})
 	p.parks(near)
 	p.open("next")

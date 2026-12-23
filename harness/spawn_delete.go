@@ -89,8 +89,8 @@ const abortAgain = 50 * time.Millisecond
 func (h *Harness) endWork(ctx context.Context, id string) {
 	for {
 		err := h.runner.AbortSession(ctx, id)
-		ended := h.ledger.endOf(id)
-		if ended == nil {
+		changed := h.ledger.goesUntil(id)
+		if changed == nil {
 			return
 		}
 		var again <-chan time.Time
@@ -99,8 +99,7 @@ func (h *Harness) endWork(ctx context.Context, id string) {
 			again = time.After(abortAgain)
 		}
 		select {
-		case <-ended:
-			return
+		case <-changed:
 		case <-again:
 		case <-ctx.Done():
 			return

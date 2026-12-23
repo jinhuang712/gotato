@@ -92,13 +92,11 @@ func (h *Harness) observe(event core.Event) {
 	}
 }
 
-// reconcileSkipped drops ephemeral watcher state and clears any running marker
-// whose Run admission already finished, so a skipped run_ended can never leave
-// a Session permanently wedged as running.
+// reconcileSkipped drops what the watch remembers of Events it may have missed.
+// The Runs need nothing: their admissions end without the watch.
 func (h *Harness) reconcileSkipped() {
 	clear(h.titles)
 	h.localDeletes.dropFinished()
-	h.ledger.clearUnadmitted()
 	// [LIVENESS] a report whose Message left the queue unseen would count as waiting for good; one of a Session that runs is sent again at its Run's end.
 	for _, parent := range h.orch.doubtReports() {
 		if !h.isRunning(parent) && !h.isDraining() {
