@@ -1,11 +1,16 @@
 // Package trace holds the one form every agent's output is turned into, so
 // that each metric is written once for every agent. A trace has the model
-// requests of a trial, its tool calls, the marks between requests, how it ended, what the process used,
-// and the setting it ran in. A value an agent does not report is absent (a
-// nil pointer, omitted from JSON), never 0.
+// requests of a trial, its tool calls, the marks between requests, how it
+// ended, what the process used, and the setting it ran in. A value an agent
+// does not report is absent (a nil pointer, omitted from JSON), never 0.
 package trace
 
-import "github.com/jinhuang712/gotato/models/catalog"
+import (
+	"slices"
+
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
 
 // Trace is what one trial did.
 type Trace struct {
@@ -18,24 +23,26 @@ type Trace struct {
 	Env     Env     `json:"env"`
 }
 
+// MarkKind is what a Mark marks.
+type MarkKind string
+
 // The kinds of a Mark.
 const (
 	// MarkCompaction is a compaction of the Context: one that closed a
 	// Segment, or one that merged the oldest.
-	MarkCompaction = "compaction"
+	MarkCompaction MarkKind = "compaction"
 	// MarkLargeResult is a Tool Result over one page, kept whole apart
 	// from the Context, which holds its preview.
-	MarkLargeResult = "large_result"
+	MarkLargeResult MarkKind = "large_result"
 	// MarkCompactionFailed is a compaction that failed, which left the
 	// Context as it was.
-	MarkCompactionFailed = "compaction_failed"
+	MarkCompactionFailed MarkKind = "compaction_failed"
 )
 
 // Mark is something that happened between two requests and bears on the
 // next one's prompt.
 type Mark struct {
-	// Kind is one of the Mark constants.
-	Kind string `json:"kind"`
+	Kind MarkKind `json:"kind"`
 	// Before is the index in Requests of the request it came before; it is
 	// len(Requests) when no request came after it.
 	Before int `json:"before"`
@@ -70,11 +77,19 @@ type Mark struct {
 	Error string `json:"error,omitempty"`
 }
 
+// FailedCompaction reports whether the mark is a compaction that failed, but
+// for one that was canceled, which a new message does by design.
+func (m Mark) FailedCompaction() bool {
+	return m.Kind == MarkCompactionFailed && m.Cause != string(models.CodeCanceled)
+}
+
 // Request is one model request: its tokens, and its timing where the agent
-// reports them. InputTokens counts every prompt token, cached or not, and
-// CacheReadTokens and CacheWriteTokens are the parts of it read from and
-// written to the provider's prompt cache.
+// reports them.
 type Request struct {
+	// Usage is the request's tokens, nil when the agent does not report them.
+	// One of no tokens at all is left out of the JSON and reads back as nil.
+	*models.Usage
+
 	// Turn is the agent's number of the Turn the request belongs to, when it
 	// numbers them.
 	Turn int `json:"turn,omitempty"`
@@ -83,13 +98,9 @@ type Request struct {
 	Prompt int `json:"prompt,omitempty"`
 	// ToolResultBytes is the size of the Tool Results that entered the
 	// conversation since the request before, as the model reads them.
-	ToolResultBytes  *int    `json:"tool_result_bytes,omitempty"`
-	InputTokens      *uint64 `json:"input_tokens,omitempty"`
-	OutputTokens     *uint64 `json:"output_tokens,omitempty"`
-	CacheReadTokens  *uint64 `json:"cache_read_tokens,omitempty"`
-	CacheWriteTokens *uint64 `json:"cache_write_tokens,omitempty"`
-	// FirstTokenMS is the time from the request to its first streamed text or
-	// reasoning.
+	ToolResultBytes *int `json:"tool_result_bytes,omitempty"`
+	// FirstTokenMS is the time from the request to its first streamed text,
+	// reasoning or tool call.
 	FirstTokenMS *float64 `json:"first_token_ms,omitempty"`
 	// DurationMS is the time from the request to the end of its reply.
 	DurationMS *float64 `json:"duration_ms,omitempty"`
@@ -98,30 +109,44 @@ type Request struct {
 	Parts []Part `json:"parts,omitempty"`
 }
 
-// The groups of a Part: what a compaction can do to it.
+// Group is what a compaction can do to a Part.
+type Group string
+
+// The groups of a Part.
 const (
-	GroupFixed     = "fixed"
-	GroupMergeable = "mergeable"
-	GroupClosable  = "closable"
+	GroupFixed     Group = "fixed"
+	GroupMergeable Group = "mergeable"
+	GroupClosable  Group = "closable"
 )
 
 // Part is one part of a request: its group, what it holds, the name that
 // tells it apart, and its estimate in tokens, which is the agent's own and
 // not the provider's count.
 type Part struct {
-	Group  string `json:"group"`
+	Group  Group  `json:"group"`
 	Kind   string `json:"kind"`
 	Name   string `json:"name,omitempty"`
 	Tokens int    `json:"tokens"`
 }
 
-// The statuses of a Call, as the runtime names a Tool Result's status.
+// CallStatus is how a Call ended.
+type CallStatus string
+
+// The statuses of a Call, as the runtime names a Tool Result's status, and
+// StatusRefused, which no Call states: a task's count asks by it for the calls
+// turned away before their tool ran.
 const (
-	StatusOK       = "ok"
-	StatusFailed   = "failed"
-	StatusBlocked  = "blocked"
-	StatusCanceled = "canceled"
+	StatusOK       CallStatus = "ok"
+	StatusFailed   CallStatus = "failed"
+	StatusBlocked  CallStatus = "blocked"
+	StatusCanceled CallStatus = "canceled"
+	StatusRefused  CallStatus = "refused"
 )
+
+// Known reports whether s is one of the statuses.
+func (s CallStatus) Known() bool {
+	return slices.Contains([]CallStatus{StatusOK, StatusFailed, StatusBlocked, StatusCanceled, StatusRefused}, s)
+}
 
 // Call is one tool call the model made.
 type Call struct {
@@ -137,8 +162,8 @@ type Call struct {
 	// Status is the committed outcome, or the execution status when no
 	// result was committed. ExecutionStatus records a different outcome
 	// at tool end, for example when the result could not be kept.
-	ExecutionStatus string `json:"execution_status,omitempty"`
-	Status          string `json:"status,omitempty"`
+	ExecutionStatus CallStatus `json:"execution_status,omitempty"`
+	Status          CallStatus `json:"status,omitempty"`
 	// Code says why a call failed, such as tool_argument_failure.
 	Code string `json:"code,omitempty"`
 	// Executed is whether the tool ran; false is a call refused before it
@@ -152,31 +177,54 @@ type Call struct {
 	Subagent *SubagentUsage `json:"subagent,omitempty"`
 }
 
+// ToolSpawn is the tool that starts a sub-agent.
+const ToolSpawn = "spawn"
+
+// ModeWait is the Mode of a spawn whose result is the sub-agent's answer. In
+// any other the call returns while the sub-agent works.
+const ModeWait = "wait"
+
 // SubagentUsage records the telemetry a spawn call reports in its ToolResult
 // metadata, so D2.L4 (spawn latency) and D3.C1 (total cost including
 // sub-agents) are computed from the trace without extra model tokens.
 type SubagentUsage struct {
+	// Usage is the tokens of all its requests together, and PeakInputTokens the
+	// largest prompt of one.
+	models.Usage
+
+	PeakInputTokens uint64 `json:"peak_input_tokens,omitempty"`
+
 	SessionID string `json:"session_id,omitempty"`
 	Mode      string `json:"mode,omitempty"`
 	// Model is the model the spawned Session ran on, and Rates its prices when
 	// it is not the trial's.
-	Model            string         `json:"model,omitempty"`
-	Rates            *catalog.Rates `json:"rates,omitempty"`
-	Status           string         `json:"status,omitempty"`
-	SpawnLatencyMS   *float64       `json:"spawn_latency_ms,omitempty"`
-	Turns            int            `json:"turns,omitempty"`
-	ToolCalls        int            `json:"tool_calls,omitempty"`
-	InputTokens      uint64         `json:"input_tokens,omitempty"`
-	OutputTokens     uint64         `json:"output_tokens,omitempty"`
-	CacheReadTokens  uint64         `json:"cache_read_tokens,omitempty"`
-	CacheWriteTokens uint64         `json:"cache_write_tokens,omitempty"`
-	PeakInputTokens  uint64         `json:"peak_input_tokens,omitempty"`
+	Model          string         `json:"model,omitempty"`
+	Rates          *catalog.Rates `json:"rates,omitempty"`
+	Status         string         `json:"status,omitempty"`
+	SpawnLatencyMS *float64       `json:"spawn_latency_ms,omitempty"`
+	Turns          int            `json:"turns,omitempty"`
+	ToolCalls      int            `json:"tool_calls,omitempty"`
 }
+
+// Waited reports whether the spawn returned with the sub-agent's answer. A
+// record made before the modes names none, and waited.
+func (u SubagentUsage) Waited() bool { return u.Mode == "" || u.Mode == ModeWait }
+
+// Reported reports whether the spawn told of the sub-agent's requests.
+func (u SubagentUsage) Reported() bool { return u.Turns > 0 || u.Usage != models.Usage{} }
 
 // Refused reports whether the call is known to have been turned away before
 // its tool ran.
 func (c Call) Refused() bool {
 	return c.Executed != nil && !*c.Executed && c.Status != StatusOK
+}
+
+// Ended reports whether the call ended as status says.
+func (c Call) Ended(status CallStatus) bool {
+	if status == StatusRefused {
+		return c.Refused()
+	}
+	return c.Status == status
 }
 
 // Final is how the trial ended.

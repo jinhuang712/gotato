@@ -163,3 +163,20 @@ func TestReportShowsSubagentAndPeakContextColumns(t *testing.T) {
 		}
 	}
 }
+
+// The cost per success is the cost of every trial over the ones that passed. It
+// is absent when none passed, and with the cost when a trial's is not known.
+func TestTheCostPerSuccess(t *testing.T) {
+	passed := trial{Metrics: metrics.Result{Pass: true, CostUSD: new(1.0)}}
+	failed := trial{Metrics: metrics.Result{CostUSD: new(3.0)}}
+	unpriced := trial{Metrics: metrics.Result{Pass: true}}
+	if got := totalOf([]trial{passed, failed}); got.CostPerSuccess == nil || *got.CostPerSuccess != 4 {
+		t.Errorf("a pass and a failure total %+v, want 4 per success", got)
+	}
+	if got := totalOf([]trial{failed}); got.CostPerSuccess != nil || *got.CostUSD != 3 {
+		t.Errorf("a failure alone totals %+v", got)
+	}
+	if got := totalOf([]trial{passed, unpriced, failed}); got.CostUSD != nil || got.CostPerSuccess != nil {
+		t.Errorf("trials of unknown cost total %+v", got)
+	}
+}

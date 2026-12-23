@@ -34,8 +34,8 @@ func TestARealTrialBecomesATrace(t *testing.T) {
 		t.Fatalf("requests = %d, want 4", len(tr.Requests))
 	}
 	first := tr.Requests[0]
-	if *first.InputTokens != 2692 || *first.OutputTokens != 119 || *first.CacheReadTokens != 1959 || *first.CacheWriteTokens != 729 {
-		t.Errorf("the first request's tokens = %d/%d/%d/%d", *first.InputTokens, *first.OutputTokens, *first.CacheReadTokens, *first.CacheWriteTokens)
+	if first.InputTokens != 2692 || first.OutputTokens != 119 || first.CacheReadTokens != 1959 || first.CacheWriteTokens != 729 {
+		t.Errorf("the first request's tokens = %d/%d/%d/%d", first.InputTokens, first.OutputTokens, first.CacheReadTokens, first.CacheWriteTokens)
 	}
 	for i, r := range tr.Requests {
 		if r.DurationMS == nil || *r.DurationMS <= 0 {

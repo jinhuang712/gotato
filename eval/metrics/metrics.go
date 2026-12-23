@@ -40,8 +40,7 @@ type Result struct {
 	// RecoveredErrors counts the ToolErrors followed by a successful call
 	// of the same tool in a later model reply when requests are known.
 	RecoveredErrors int `json:"recovered_errors"`
-	// Rereads counts the reads of what the Context already holds; see
-	// Rereads.
+	// Rereads counts the reads of lines the trial had read before.
 	Rereads int `json:"rereads"`
 	// CostUSD is the trial's cost in US dollars at the trace's rates.
 	CostUSD *float64 `json:"cost_usd,omitempty"`
@@ -50,48 +49,43 @@ type Result struct {
 	// SteadyCacheHitRate is CacheHitRate over requests past the cold first
 	// request (requests[1:]), absent when fewer than two requests ran.
 	SteadyCacheHitRate *float64 `json:"steady_cache_hit_rate,omitempty"`
-	// ContextGrowth is the prompt tokens added per request; see
-	// ContextGrowth.
+	// ContextGrowth is the prompt tokens added per request.
 	ContextGrowth *float64 `json:"context_growth,omitempty"`
 	// Score is the share of its answers a check says are right, for a check
-	// that counts them; see Score.
+	// that counts them.
 	Score *float64 `json:"score,omitempty"`
 	// Compactions counts the compactions that closed a Segment, Merges those
-	// that merged the oldest Segments, and RecapCostUSD is what the requests
-	// that wrote their Recaps cost, which CostUSD holds too; see Compactions
-	// and RecapCost.
-	Compactions int `json:"compactions,omitempty"`
-	// CompactionFailures counts the compactions that failed, but for those a
-	// new message canceled; see FailedCompactions.
+	// that merged the oldest Segments, and CompactionFailures those that failed,
+	// but for the ones a new message canceled.
+	Compactions        int `json:"compactions,omitempty"`
 	CompactionFailures int `json:"compaction_failures,omitempty"`
 	Merges             int `json:"merges,omitempty"`
-	// CompactionSeconds is the total wall seconds spent in compactions (and
-	// non-canceled failed compactions) that reported duration; absent when none
-	// did.
+	// CompactionSeconds is the wall time the compactions took, the failed ones
+	// among them, and RecapCostUSD what the requests that wrote their Recaps
+	// cost, which CostUSD holds too.
 	CompactionSeconds *float64 `json:"compaction_seconds,omitempty"`
 	RecapCostUSD      *float64 `json:"recap_cost_usd,omitempty"`
-	// CacheBreaks is the count of requests that read less from the cache
-	// than the one before held there; see CacheBreaks.
+	// CacheBreaks is the count of requests that read less from the cache than
+	// the one before held there.
 	CacheBreaks *int `json:"cache_breaks,omitempty"`
 	// ToolResultShare is the estimated share of the prompt's growth that is
-	// Tool Results; see ToolResultShare.
+	// Tool Results.
 	ToolResultShare *float64 `json:"tool_result_share,omitempty"`
-	// PeakContextTokens is the largest single-request prompt size in the parent
-	// session; absent when no request reports input tokens.
+	// PeakContextTokens is the largest prompt of a request of the main Session.
 	PeakContextTokens *int `json:"peak_context_tokens,omitempty"`
-	// Subagents counts executed spawn calls, SubagentTurns sums synchronous child
-	// model requests, SubagentCostUSD is the portion of CostUSD spent inside
-	// synchronous spawned sessions, and SpawnLatencyMS is the median D2.L4 spawn
-	// latency in milliseconds across spawn calls that reported it.
+	// Subagents counts executed spawn calls, SubagentTurns sums the model
+	// requests of the sub-agents the main Session waited for, and
+	// SubagentCostUSD is the portion of CostUSD they spent.
 	Subagents       int      `json:"subagents,omitempty"`
 	SubagentTurns   int      `json:"subagent_turns,omitempty"`
 	SubagentCostUSD *float64 `json:"subagent_cost_usd,omitempty"`
 	// UnpricedSubagents counts the sub-agents whose cost no reading holds, so
-	// CostUSD is less than what the trial spent; see UnpricedSubagents.
-	UnpricedSubagents int      `json:"unpriced_subagents,omitempty"`
-	SpawnLatencyMS    *float64 `json:"spawn_latency_ms,omitempty"`
-	// BytesAfterSpawn is what the main session still read once a sub-agent had
-	// answered; see BytesAfterSpawn.
+	// CostUSD is less than what the trial spent.
+	UnpricedSubagents int `json:"unpriced_subagents,omitempty"`
+	// SpawnLatencyMS is the median time a spawn took to start its sub-agent.
+	SpawnLatencyMS *float64 `json:"spawn_latency_ms,omitempty"`
+	// BytesAfterSpawn is what the main Session still read once a sub-agent had
+	// answered.
 	BytesAfterSpawn *int `json:"bytes_after_spawn,omitempty"`
 	// Counts are the task's counts, by name.
 	Counts map[string]int `json:"counts,omitempty"`
@@ -106,39 +100,39 @@ type Verdict struct {
 
 // Of computes every reading of one trial.
 func Of(tr trace.Trace, verdict Verdict, counts []task.Count) Result {
-	errs, recovered := ToolErrors(tr.Calls)
-	closed, merges := Compactions(tr.Marks)
-	subagents, subTurns := Subagents(tr.Calls)
+	errs, recovered := toolErrors(tr.Calls)
+	closed, merges, failed := compactions(tr.Marks)
+	spawns, turns := subagents(tr.Calls)
 	return Result{
 		Compactions:        closed,
 		Merges:             merges,
-		CompactionFailures: FailedCompactions(tr.Marks),
-		CompactionSeconds:  CompactionSeconds(tr.Marks),
-		RecapCostUSD:       recapSpent(tr),
+		CompactionFailures: failed,
+		CompactionSeconds:  compactionSeconds(tr.Marks),
+		RecapCostUSD:       recapCost(tr),
 		Pass:               verdict.Pass,
-		Score:              Score(verdict.Output),
-		FalseCompletion:    FalseCompletion(tr, verdict.Pass),
+		Score:              score(verdict.Output),
+		FalseCompletion:    falseCompletion(tr, verdict.Pass),
 		WallSeconds:        tr.Process.WallSeconds,
 		Requests:           len(tr.Requests),
 		ToolCalls:          len(tr.Calls),
-		WastedCalls:        WastedCalls(tr.Calls),
+		WastedCalls:        wastedCalls(tr.Calls),
 		ToolErrors:         errs,
 		RecoveredErrors:    recovered,
-		Rereads:            Rereads(tr.Calls),
-		CostUSD:            Cost(tr),
-		CacheHitRate:       CacheHitRate(tr.Requests),
-		SteadyCacheHitRate: SteadyCacheHitRate(tr.Requests),
-		ContextGrowth:      ContextGrowth(tr.Requests),
-		CacheBreaks:        CacheBreaks(tr),
-		ToolResultShare:    ToolResultShare(tr),
-		PeakContextTokens:  PeakContextTokens(tr.Requests),
-		Subagents:          subagents,
-		SubagentTurns:      subTurns,
-		SubagentCostUSD:    SubagentCost(tr),
-		UnpricedSubagents:  UnpricedSubagents(tr),
-		SpawnLatencyMS:     SpawnLatencyMS(tr.Calls),
-		BytesAfterSpawn:    BytesAfterSpawn(tr.Calls),
-		Counts:             Counts(tr.Calls, counts),
+		Rereads:            rereads(tr.Calls),
+		CostUSD:            cost(tr),
+		CacheHitRate:       cacheHitRate(tr.Requests),
+		SteadyCacheHitRate: steadyCacheHitRate(tr.Requests),
+		ContextGrowth:      contextGrowth(tr.Requests),
+		CacheBreaks:        cacheBreaks(tr),
+		ToolResultShare:    toolResultShare(tr),
+		PeakContextTokens:  peakContextTokens(tr.Requests),
+		Subagents:          spawns,
+		SubagentTurns:      turns,
+		SubagentCostUSD:    subagentCost(tr),
+		UnpricedSubagents:  unpricedSubagents(tr),
+		SpawnLatencyMS:     spawnLatencyMS(tr.Calls),
+		BytesAfterSpawn:    bytesAfterSpawn(tr.Calls),
+		Counts:             countsOf(tr.Calls, counts),
 	}
 }
 
@@ -146,12 +140,12 @@ func Of(tr trace.Trace, verdict Verdict, counts []task.Count) Result {
 // right, as "score: 14/15".
 var scoreLine = regexp.MustCompile(`(?m)^score:[ \t]*(\d+)[ \t]*/[ \t]*(\d+)[ \t]*$`)
 
-// Score is the share of its answers a check says are right, from the last
+// score is the share of its answers a check says are right, from the last
 // line of its output that reads "score: <right>/<of>". A pass says whether a
 // trial did its task, and a score how much of it, which tells two trials that
 // both failed apart. It is absent for a check that prints no such line, or one
 // whose numbers make no share.
-func Score(checkOutput string) *float64 {
+func score(checkOutput string) *float64 {
 	found := scoreLine.FindAllStringSubmatch(checkOutput, -1)
 	if len(found) == 0 {
 		return nil
@@ -162,29 +156,17 @@ func Score(checkOutput string) *float64 {
 	if errRight != nil || errOf != nil || of == 0 || right > of {
 		return nil
 	}
-	share := float64(right) / float64(of)
-	return &share
+	return new(float64(right) / float64(of))
 }
 
-// recapSpent is RecapCost for a trial that compacted or tried to, and absent
-// for one that did not, which spent nothing on it.
-func recapSpent(tr trace.Trace) *float64 {
-	if !slices.ContainsFunc(tr.Marks, func(m trace.Mark) bool {
-		return m.Kind == trace.MarkCompaction || m.Kind == trace.MarkCompactionFailed
-	}) {
-		return nil
-	}
-	return RecapCost(tr)
-}
-
-// FalseCompletion is true when the Run ended as completed and the check
+// falseCompletion is true when the Run ended as completed and the check
 // failed.
-func FalseCompletion(tr trace.Trace, pass bool) bool {
+func falseCompletion(tr trace.Trace, pass bool) bool {
 	return !pass && tr.Final.Status == trace.StatusCompleted
 }
 
-// WastedCalls is the count of calls refused before their tool ran.
-func WastedCalls(calls []trace.Call) int {
+// wastedCalls is the count of calls refused before their tool ran.
+func wastedCalls(calls []trace.Call) int {
 	n := 0
 	for _, c := range calls {
 		if c.Refused() {
@@ -202,10 +184,11 @@ type fileArgs struct {
 	Limit  int    `json:"limit"`
 }
 
-// Rereads is the count of read calls that read the same lines of a file as an
-// earlier read that ended as ok, with no write or edit of the file between:
-// a second copy of what the Context already holds.
-func Rereads(calls []trace.Call) int {
+// rereads is the count of read calls that read the same lines of a file as an
+// earlier read of the trial that ended as ok, with no write or edit of the file
+// between. A read after a compaction counts too, though the Context no longer
+// holds the first.
+func rereads(calls []trace.Call) int {
 	seen := map[fileArgs]bool{}
 	n := 0
 	for _, c := range calls {
@@ -246,11 +229,11 @@ func forget(seen map[fileArgs]bool, path string) {
 	}
 }
 
-// ToolErrors counts failed calls and those followed by a success of the
+// toolErrors counts failed calls and those followed by a success of the
 // same tool in a later model reply. Without request numbers only call order
 // is known. A call that no tool could be read from is of the tool it names,
 // when it names one.
-func ToolErrors(calls []trace.Call) (errs, recovered int) {
+func toolErrors(calls []trace.Call) (errs, recovered int) {
 	type success struct {
 		request   int
 		unindexed bool
@@ -305,39 +288,9 @@ func targetOf(c trace.Call) (toolTarget, bool) {
 	return key, key.destination != ""
 }
 
-// CacheHitRate is the cache-read tokens over the input tokens, summed over
-// the requests that report both. It is absent when none does, or when they
-// hold no input.
-func CacheHitRate(requests []trace.Request) *float64 {
-	var read, input uint64
-	for _, r := range requests {
-		if r.InputTokens == nil || r.CacheReadTokens == nil {
-			continue
-		}
-		read += *r.CacheReadTokens
-		input += *r.InputTokens
-	}
-	if input == 0 {
-		return nil
-	}
-	rate := float64(read) / float64(input)
-	return &rate
-}
-
-// SteadyCacheHitRate is the cache-read share across requests after the cold
-// first request (requests[1:]). It is absent when fewer than two requests ran
-// or none after the first reports input and cache-read tokens.
-func SteadyCacheHitRate(requests []trace.Request) *float64 {
-	if len(requests) < 2 {
-		return nil
-	}
-	return CacheHitRate(requests[1:])
-}
-
-// Counts takes each count of a task: the calls of its tool whose raw
-// arguments match its pattern and whose status is its status, where the
-// status "refused" is a call refused before its tool ran.
-func Counts(calls []trace.Call, counts []task.Count) map[string]int {
+// countsOf takes each count of a task: the calls of its tool whose raw
+// arguments match its pattern and that ended with its status.
+func countsOf(calls []trace.Call, counts []task.Count) map[string]int {
 	if len(counts) == 0 {
 		return nil
 	}
@@ -345,30 +298,10 @@ func Counts(calls []trace.Call, counts []task.Count) map[string]int {
 	for _, c := range counts {
 		out[c.Name] = 0
 		for _, call := range calls {
-			if matches(c, call) {
+			if c.Matches(call) {
 				out[c.Name]++
 			}
 		}
 	}
 	return out
-}
-
-// statusRefused is the status a count names for a call refused before it ran.
-const statusRefused = "refused"
-
-// matches reports whether call is one that count counts.
-func matches(count task.Count, call trace.Call) bool {
-	if count.Tool != "" && count.Tool != call.Tool {
-		return false
-	}
-	if re := count.ArgsPattern(); re != nil && !re.MatchString(call.Arguments) {
-		return false
-	}
-	switch count.Status {
-	case "":
-		return true
-	case statusRefused:
-		return call.Refused()
-	}
-	return count.Status == call.Status
 }

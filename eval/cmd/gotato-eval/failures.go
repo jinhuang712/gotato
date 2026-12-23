@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/trace"
 )
 
@@ -22,7 +21,7 @@ const (
 // text, but for those canceled.
 func addFailures(errs map[string]int, marks []trace.Mark) map[string]int {
 	for _, m := range marks {
-		if metrics.FailedCompactions([]trace.Mark{m}) == 0 {
+		if !m.FailedCompaction() {
 			continue
 		}
 		if errs == nil {

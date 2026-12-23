@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -15,8 +16,8 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 	}
 	tr := trace.Trace{
 		Requests: []trace.Request{
-			{InputTokens: new(uint64(4000)), OutputTokens: new(uint64(100))},
-			{InputTokens: new(uint64(6500)), OutputTokens: new(uint64(200)), CacheReadTokens: new(uint64(4000))},
+			{Usage: &models.Usage{InputTokens: 4000, OutputTokens: 100}},
+			{Usage: &models.Usage{InputTokens: 6500, OutputTokens: 200, CacheReadTokens: 4000}},
 		},
 		Calls: []trace.Call{
 			{
@@ -24,15 +25,16 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 				// Total input across 3 turns is 12,000 (> 10,000 tier), but peak per-request is 5,000, so base tier applies.
 				Subagent: &trace.SubagentUsage{
 					SessionID: "c1", Mode: "wait", SpawnLatencyMS: new(30.0),
-					Turns: 3, InputTokens: 12000, OutputTokens: 300,
-					CacheReadTokens: 8000, CacheWriteTokens: 1000, PeakInputTokens: 5000,
+					Turns: 3, PeakInputTokens: 5000,
+					InputTokens: 12000, OutputTokens: 300, CacheReadTokens: 8000, CacheWriteTokens: 1000,
 				},
 			},
 			{
 				Tool: "spawn", Status: trace.StatusOK, Executed: new(true),
 				Subagent: &trace.SubagentUsage{
 					SessionID: "c2", Mode: "wait", SpawnLatencyMS: new(50.0),
-					Turns: 1, InputTokens: 2000, OutputTokens: 100, PeakInputTokens: 2000,
+					Turns: 1, PeakInputTokens: 2000,
+					InputTokens: 2000, OutputTokens: 100,
 				},
 			},
 			// Refused spawn does not count toward executed subagents.
@@ -63,7 +65,7 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 	}
 	// A sub-agent on another model costs what that model does: 2000*2 + 100*10 = 5000 / 1e6.
 	tr.Calls[1].Subagent.Rates = &catalog.Rates{Input: 2, Output: 10}
-	if own := SubagentCost(tr); own == nil || math.Abs(*own-(6550.0+5000.0)/1e6) > 1e-12 {
+	if own := subagentCost(tr); own == nil || math.Abs(*own-(6550.0+5000.0)/1e6) > 1e-12 {
 		t.Fatalf("SubagentCost with a model of its own = %v, want %v", own, (6550.0+5000.0)/1e6)
 	}
 	if empty := Of(trace.Trace{Env: trace.Env{Rates: rates}}, Verdict{Pass: true}, nil); empty.PeakContextTokens != nil || empty.SubagentCostUSD != nil || empty.SpawnLatencyMS != nil {
@@ -91,7 +93,7 @@ func TestBytesAfterSpawn(t *testing.T) {
 		{"read while one works in the background", []trace.Call{background, read(20)}, nil},
 		{"read beside the spawn, in one reply", []trace.Call{in(1, answered), in(1, read(20)), in(2, read(30))}, new(30)},
 	} {
-		got := BytesAfterSpawn(tc.calls)
+		got := bytesAfterSpawn(tc.calls)
 		if (got == nil) != (tc.want == nil) || got != nil && *got != *tc.want {
 			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
 		}
@@ -105,17 +107,17 @@ func TestASubagentOfUnknownCostIsCountedApart(t *testing.T) {
 	spawn := func(u trace.SubagentUsage) trace.Call {
 		return trace.Call{Tool: "spawn", Status: trace.StatusOK, Executed: new(true), Subagent: &u}
 	}
-	own := &catalog.Rates{Input: 2}
+	own, million := &catalog.Rates{Input: 2}, models.Usage{InputTokens: 1e6}
 	for _, tc := range []struct {
 		name     string
 		child    trace.SubagentUsage
 		cost     *float64
 		unpriced int
 	}{
-		{"on the trial's model", trace.SubagentUsage{Mode: "wait", Model: "p/m", Turns: 1, InputTokens: 1e6}, new(1.0), 0},
-		{"of an older record that names no model", trace.SubagentUsage{Turns: 1, InputTokens: 1e6}, new(1.0), 0},
-		{"on another model with prices", trace.SubagentUsage{Mode: "wait", Model: "p/big", Rates: own, Turns: 1, InputTokens: 1e6}, new(2.0), 0},
-		{"on another model with none", trace.SubagentUsage{Mode: "wait", Model: "own/big", Turns: 1, InputTokens: 1e6}, nil, 1},
+		{"on the trial's model", trace.SubagentUsage{Mode: "wait", Model: "p/m", Turns: 1, Usage: million}, new(1.0), 0},
+		{"of an older record that names no model", trace.SubagentUsage{Turns: 1, Usage: million}, new(1.0), 0},
+		{"on another model with prices", trace.SubagentUsage{Mode: "wait", Model: "p/big", Rates: own, Turns: 1, Usage: million}, new(2.0), 0},
+		{"on another model with none", trace.SubagentUsage{Mode: "wait", Model: "own/big", Turns: 1, Usage: million}, nil, 1},
 		{"in the background", trace.SubagentUsage{Mode: "notify", SessionID: "c1"}, nil, 1},
 		{"detached", trace.SubagentUsage{Mode: "detach", SessionID: "c1"}, nil, 1},
 		{"that never started a request", trace.SubagentUsage{Mode: "wait", SessionID: "c1"}, nil, 0},

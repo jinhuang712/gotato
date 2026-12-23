@@ -1,13 +1,49 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"html"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/jinhuang712/gotato/eval/trace"
 )
+
+// The geometry of a chart, in the units of its viewBox.
+const (
+	chartWidth   = 680.0
+	chartHeight  = 190.0
+	marginLeft   = 60.0
+	marginRight  = 12.0
+	marginTop    = 10.0
+	marginBottom = 26.0
+	gridLines    = 4
+	// maxDots is the most requests a series shows a dot per request for.
+	maxDots = 80
+)
+
+// trialView is what a chart shows of one trial besides its values: who it
+// is, its color, its marks and where its prompts start.
+type trialView struct {
+	trial int
+	// side is the run the trial belongs to on a page of two, else empty.
+	side    string
+	color   string
+	marks   []trace.Mark
+	prompts []promptStart
+}
+
+// name is how a mark or a dot names the trial: "trial 2", or "A trial 2"
+// on a page of two runs.
+func (v trialView) name() string {
+	return strings.TrimSpace(v.side + " trial " + strconv.Itoa(v.trial))
+}
+
+// legendLabel is the trial's entry in the legend: its side on a page of two
+// runs, else its name.
+func (v trialView) legendLabel() string { return cmp.Or(v.side, v.name()) }
 
 // scale maps a request's position, from 1, and a value to the chart.
 type scale struct {
@@ -34,14 +70,14 @@ func (s scale) y(v float64) float64 {
 }
 
 // bottom is the y of the x axis.
-func (s scale) bottom() float64 { return chartHeight - marginBottom }
+func (scale) bottom() float64 { return chartHeight - marginBottom }
 
-// scaleOf fits a scale to a curve's values.
-func scaleOf(c curve) scale {
-	s, high := scale{top: c.fixedMax}, 0.0
-	for _, values := range c.series {
-		s.requests = max(s.requests, len(values))
-		for _, v := range values {
+// scaleOf fits a scale to the trials' values of c.
+func scaleOf(c curve, values [][]*float64) scale {
+	s, high := scale{top: c.top}, 0.0
+	for _, trial := range values {
+		s.requests = max(s.requests, len(trial))
+		for _, v := range trial {
 			if v != nil {
 				high = max(high, *v)
 			}
@@ -89,19 +125,19 @@ func niceCeil(v float64) float64 {
 	return decade * power
 }
 
-// writeChart writes one curve as an SVG chart: its axes, the marks and
+// writeChart writes the trials' values of a curve as an SVG chart: its axes, the marks and
 // prompt ticks of each trial, and a line per trial with a dot per request,
 // each dot naming its value on hover.
-func writeChart(b *strings.Builder, c curve, views []trialView) {
-	s := scaleOf(c)
+func writeChart(b *strings.Builder, c curve, values [][]*float64, views []trialView) {
+	s := scaleOf(c, values)
 	fmt.Fprintf(b, `<svg class="chart" viewBox="0 0 %.0f %.0f" role="img" aria-label="%s over the request number">`,
 		chartWidth, chartHeight, html.EscapeString(c.title))
 	writeAxes(b, s, c.format)
 	for _, v := range views {
 		writeMarks(b, s, v)
 	}
-	for i, values := range c.series {
-		writeSeries(b, s, series{values: values, color: views[i].color, name: views[i].name(), format: c.format})
+	for i, trial := range values {
+		writeSeries(b, s, series{values: trial, color: views[i].color, name: views[i].name(), format: c.format})
 	}
 	b.WriteString(`</svg>`)
 }
@@ -128,24 +164,73 @@ func writeAxes(b *strings.Builder, s scale, format func(float64) string) {
 	}
 }
 
+// markLook is how a kind of mark is drawn: its name in the legend, and its
+// dash.
+type markLook struct {
+	kind       trace.MarkKind
+	name, dash string
+}
+
+// markLooks are the kinds of marks, in the order of the legend.
+var markLooks = []markLook{
+	{trace.MarkCompaction, "compaction", "6 3"},
+	{trace.MarkCompactionFailed, "compaction that failed", "1 4"},
+	{trace.MarkLargeResult, "Tool Result over one page", "2 3"},
+}
+
+// markStyle is the style that tells the kinds of marks apart.
+func markStyle() string {
+	var b strings.Builder
+	for _, look := range markLooks {
+		fmt.Fprintf(&b, ".mark.%s{stroke-dasharray:%s}", look.kind, look.dash)
+	}
+	return b.String()
+}
+
+// markText is what a mark says on hover.
+func markText(m trace.Mark) string {
+	switch m.Kind {
+	case trace.MarkCompaction:
+		return "compaction"
+	case trace.MarkCompactionFailed:
+		return "compaction that failed, " + cmp.Or(m.Cause, "with no cause")
+	case trace.MarkLargeResult:
+		return fmt.Sprintf("Tool Result of %s bytes from %s", thousands(float64(m.Bytes)), m.Tool)
+	}
+	return "a mark of the unknown kind " + string(m.Kind)
+}
+
 // writeMarks writes a trial's marks as vertical lines between the requests
 // they came between, and its prompts' starts as ticks under the axis in its
 // color.
 func writeMarks(b *strings.Builder, s scale, v trialView) {
 	for _, m := range v.marks {
 		x := s.x(float64(m.Before) + between)
-		what := "compaction"
-		if m.Kind == trace.MarkLargeResult {
-			what = fmt.Sprintf("Tool Result of %s bytes from %s", thousands(float64(m.Bytes)), m.Tool)
-		}
 		fmt.Fprintf(b, `<line class="mark %s" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>%s, before request %d: %s</title></line>`,
-			html.EscapeString(m.Kind), x, marginTop, x, s.bottom(), html.EscapeString(v.name()), m.Before+1, html.EscapeString(what))
+			html.EscapeString(string(m.Kind)), x, marginTop, x, s.bottom(), html.EscapeString(v.name()), m.Before+1, html.EscapeString(markText(m)))
 	}
 	for _, p := range v.prompts {
 		x := s.x(float64(p.request) + between)
 		fmt.Fprintf(b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" style="stroke:%s;stroke-width:2"><title>%s: prompt %d starts at request %d</title></line>`,
 			x, s.bottom(), x, s.bottom()+promptTick, v.color, html.EscapeString(v.name()), p.prompt, p.request+1)
 	}
+}
+
+// promptStart is the first request of a prompt.
+type promptStart struct {
+	// request is the request's index, and prompt the prompt's number.
+	request, prompt int
+}
+
+// promptStarts is the first request of each prompt past the first.
+func promptStarts(requests []trace.Request) []promptStart {
+	var starts []promptStart
+	for i := 1; i < len(requests); i++ {
+		if requests[i].Prompt != requests[i-1].Prompt {
+			starts = append(starts, promptStart{request: i, prompt: requests[i].Prompt})
+		}
+	}
+	return starts
 }
 
 // series is one trial's line on a chart, with the color and the name the

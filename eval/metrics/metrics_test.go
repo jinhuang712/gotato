@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // call is a call of tool that ended with status, executed or not.
-func call(tool, status string, executed bool, args string) trace.Call {
+func call(tool string, status trace.CallStatus, executed bool, args string) trace.Call {
 	return trace.Call{Tool: tool, Status: status, Executed: &executed, Arguments: args}
 }
 
@@ -28,7 +29,7 @@ func TestRereads(t *testing.T) {
 		call("read", ok, true, `{"path":"a.py"}`),
 		call("read", ok, true, `{"path":"a.py","offset":10,"limit":5}`),
 	}
-	if n := Rereads(calls); n != 1 {
+	if n := rereads(calls); n != 1 {
 		t.Errorf("rereads = %d, want 1: the second read of a.py whole", n)
 	}
 }
@@ -43,10 +44,10 @@ func TestWastedCallsErrorsAndRecovery(t *testing.T) {
 		call("edit", trace.StatusOK, true, `{"old_text":"a"}`),
 		{Tool: "read"},
 	}
-	if n := WastedCalls(calls); n != 1 {
+	if n := wastedCalls(calls); n != 1 {
 		t.Errorf("wasted = %d, want 1", n)
 	}
-	errs, recovered := ToolErrors(calls)
+	errs, recovered := toolErrors(calls)
 	if errs != 2 || recovered != 1 {
 		t.Errorf("errors = %d, recovered = %d, want 2 and 1", errs, recovered)
 	}
@@ -61,7 +62,7 @@ func TestToolErrorsRequiresLaterRequest(t *testing.T) {
 		{Tool: "edit", Request: 2, Status: trace.StatusOK},
 		{Tool: "read", Request: 3},
 	}
-	if errs, recovered := ToolErrors(calls); errs != 2 || recovered != 1 {
+	if errs, recovered := toolErrors(calls); errs != 2 || recovered != 1 {
 		t.Errorf("errors = %d, recovered = %d, want 2 errors and 1 recovery", errs, recovered)
 	}
 }
@@ -74,7 +75,7 @@ func TestToolErrorsFollowsACallThatWasNotRead(t *testing.T) {
 		{Tool: "call", Request: 1, Status: trace.StatusFailed},
 		{Tool: "files.read", Request: 2, Status: trace.StatusOK, Arguments: `{"path":"a"}`},
 	}
-	if errs, recovered := ToolErrors(calls); errs != 3 || recovered != 1 {
+	if errs, recovered := toolErrors(calls); errs != 3 || recovered != 1 {
 		t.Errorf("errors = %d, recovered = %d, want 3 errors and 1 recovery", errs, recovered)
 	}
 }
@@ -87,7 +88,7 @@ func TestToolErrorsMatchesCallToolDestination(t *testing.T) {
 		{Tool: "call_tool", Request: 2, Status: trace.StatusOK, Arguments: `{"tool":" files.read ","arguments":{"path":"b"}}`},
 		{Tool: "call_tool", Request: 2, Status: trace.StatusOK},
 	}
-	if errs, recovered := ToolErrors(calls); errs != 3 || recovered != 1 {
+	if errs, recovered := toolErrors(calls); errs != 3 || recovered != 1 {
 		t.Errorf("errors = %d, recovered = %d, want 3 errors and 1 recovery", errs, recovered)
 	}
 }
@@ -97,7 +98,7 @@ func TestToolErrorsMatchesCallToolDestination(t *testing.T) {
 func TestFalseCompletion(t *testing.T) {
 	done := trace.Trace{Final: trace.Final{Status: trace.StatusCompleted}}
 	failed := trace.Trace{Final: trace.Final{Status: "failed"}}
-	if !FalseCompletion(done, false) || FalseCompletion(done, true) || FalseCompletion(failed, false) {
+	if !falseCompletion(done, false) || falseCompletion(done, true) || falseCompletion(failed, false) {
 		t.Error("false completion is not a completed Run with a failing check")
 	}
 }
@@ -107,35 +108,22 @@ func TestFalseCompletion(t *testing.T) {
 // absent rather than 0.
 func TestCostTakesTiersAndIsAbsentWithoutData(t *testing.T) {
 	rates := &catalog.Rates{Input: 1, Output: 2, Tiers: []catalog.RateTier{{AboveTokens: 1000, Input: 10, Output: 20}}}
-	small := trace.Request{InputTokens: new(uint64(1000)), OutputTokens: new(uint64(10))}
-	large := trace.Request{InputTokens: new(uint64(1001)), OutputTokens: new(uint64(10))}
+	small := trace.Request{Usage: &models.Usage{InputTokens: 1000, OutputTokens: 10}}
+	large := trace.Request{Usage: &models.Usage{InputTokens: 1001, OutputTokens: 10}}
 	tr := trace.Trace{Requests: []trace.Request{small, large}, Env: trace.Env{Rates: rates}}
 	want := (1000*1 + 10*2 + 1001*10 + 10*20) / 1e6
-	if got := Cost(tr); got == nil || math.Abs(*got-want) > 1e-12 {
+	if got := cost(tr); got == nil || math.Abs(*got-want) > 1e-12 {
 		t.Errorf("cost = %v, want %v", got, want)
 	}
-	if Cost(trace.Trace{Requests: tr.Requests}) != nil {
+	if cost(trace.Trace{Requests: tr.Requests}) != nil {
 		t.Error("a cost with no rates")
 	}
 	tr.Requests = append(tr.Requests, trace.Request{})
-	if Cost(tr) != nil {
+	if cost(tr) != nil {
 		t.Error("a cost with a request that reports no tokens")
 	}
-	if CacheHitRate([]trace.Request{{}}) != nil {
+	if cacheHitRate([]trace.Request{{}}) != nil {
 		t.Error("a cache hit rate with no tokens reported")
-	}
-}
-
-// The cost per success is the cost of every trial over the ones that
-// passed, and absent when none did.
-func TestCostPerSuccess(t *testing.T) {
-	one, three := 1.0, 3.0
-	results := []Result{{Pass: true, CostUSD: &one}, {Pass: false, CostUSD: &three}}
-	if got := CostPerSuccess(results); got == nil || *got != 4 {
-		t.Errorf("cost per success = %v, want 4", got)
-	}
-	if CostPerSuccess(results[1:]) != nil {
-		t.Error("a cost per success with no pass")
 	}
 }
 
@@ -148,19 +136,19 @@ func TestScoreIsTheShareACheckPrints(t *testing.T) {
 		"score: 1/4\nlater\nscore:\t3/4":     0.75,
 		"score: 0/5\ncase_1: said 'unknown'": 0,
 	} {
-		if got := Score(output); got == nil || math.Abs(*got-want) > 1e-12 {
+		if got := score(output); got == nil || math.Abs(*got-want) > 1e-12 {
 			t.Errorf("Score(%q) = %v, want %v", output, got, want)
 		}
 	}
 	for _, output := range []string{"", "12 of 15 right", "the score: 3/4", "score: 4/3", "score: 0/0", "score: a/b"} {
-		if got := Score(output); got != nil {
+		if got := score(output); got != nil {
 			t.Errorf("Score(%q) = %v, want none", output, *got)
 		}
 	}
 }
 
 func TestCompactionSecondsSumsNonCanceledCompactions(t *testing.T) {
-	if got := CompactionSeconds(nil); got != nil {
+	if got := compactionSeconds(nil); got != nil {
 		t.Fatalf("CompactionSeconds(nil) = %v, want nil", *got)
 	}
 	marks := []trace.Mark{
@@ -168,20 +156,20 @@ func TestCompactionSecondsSumsNonCanceledCompactions(t *testing.T) {
 		{Kind: trace.MarkCompactionFailed, Cause: "canceled", DurationMS: new(500.0)},
 		{Kind: trace.MarkCompactionFailed, Cause: "model_failure", DurationMS: new(1500.0)},
 	}
-	got := CompactionSeconds(marks)
+	got := compactionSeconds(marks)
 	if got == nil || math.Abs(*got-14.0) > 1e-9 {
 		t.Fatalf("CompactionSeconds = %v, want 14.0", got)
 	}
 }
 
 func TestSteadyCacheHitRateExcludesColdFirstRequest(t *testing.T) {
-	r1 := trace.Request{InputTokens: new(uint64(5000)), CacheReadTokens: new(uint64(0))}
-	r2 := trace.Request{InputTokens: new(uint64(5200)), CacheReadTokens: new(uint64(5000))}
-	r3 := trace.Request{InputTokens: new(uint64(5400)), CacheReadTokens: new(uint64(5200))}
-	if SteadyCacheHitRate(nil) != nil || SteadyCacheHitRate([]trace.Request{r1}) != nil {
+	r1 := trace.Request{Usage: &models.Usage{InputTokens: 5000, CacheReadTokens: 0}}
+	r2 := trace.Request{Usage: &models.Usage{InputTokens: 5200, CacheReadTokens: 5000}}
+	r3 := trace.Request{Usage: &models.Usage{InputTokens: 5400, CacheReadTokens: 5200}}
+	if steadyCacheHitRate(nil) != nil || steadyCacheHitRate([]trace.Request{r1}) != nil {
 		t.Fatal("SteadyCacheHitRate must be nil for fewer than 2 requests")
 	}
-	got := SteadyCacheHitRate([]trace.Request{r1, r2, r3})
+	got := steadyCacheHitRate([]trace.Request{r1, r2, r3})
 	want := float64(10200) / float64(10600)
 	if got == nil || math.Abs(*got-want) > 1e-12 {
 		t.Fatalf("SteadyCacheHitRate = %v, want %v", got, want)
@@ -194,11 +182,11 @@ func TestToolErrorsRequiresTheSameDestinationWithLegacyCalls(t *testing.T) {
 			{Tool: "call_tool", Request: indices[0], Status: trace.StatusFailed, Arguments: `{"tool":"files.read"}`},
 			{Tool: "call_tool", Request: indices[1], Status: trace.StatusOK, Arguments: `{"tool":"files.write"}`},
 		}
-		if _, n := ToolErrors(calls); n != 0 {
+		if _, n := toolErrors(calls); n != 0 {
 			t.Errorf("different targets at %v: got %d recoveries", indices, n)
 		}
 		calls[1].Arguments = calls[0].Arguments
-		if _, n := ToolErrors(calls); n != 1 {
+		if _, n := toolErrors(calls); n != 1 {
 			t.Errorf("matching targets at %v: got %d recoveries", indices, n)
 		}
 	}

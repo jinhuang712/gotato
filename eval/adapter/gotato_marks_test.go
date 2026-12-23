@@ -29,10 +29,10 @@ func TestACompactionGivesAMarkWithItsMergeAndItsRecap(t *testing.T) {
 	}
 	closed, merged := marks[0], marks[1]
 	if closed.Kind != trace.MarkCompaction || closed.Before != 1 || closed.Merged != 0 || closed.Recap == nil ||
-		*closed.Recap.InputTokens != 900 || *closed.Recap.OutputTokens != 40 || *closed.Recap.CacheReadTokens != 800 {
+		closed.Recap.InputTokens != 900 || closed.Recap.OutputTokens != 40 || closed.Recap.CacheReadTokens != 800 {
 		t.Errorf("the compaction's mark = %+v with the Recap %+v", closed, closed.Recap)
 	}
-	if merged.Before != 1 || merged.Merged != 3 || merged.Recap == nil || *merged.Recap.InputTokens != 300 {
+	if merged.Before != 1 || merged.Merged != 3 || merged.Recap == nil || merged.Recap.InputTokens != 300 {
 		t.Errorf("the merge's mark = %+v with the Recap %+v", merged, merged.Recap)
 	}
 	if marks[2].Before != 2 || marks[2].Recap != nil || marks[3].Recap != nil || marks[3].Merged != 0 {
@@ -57,7 +57,7 @@ func TestAFailedCompactionGivesAMarkWithWhy(t *testing.T) {
 		t.Fatalf("marks = %+v", marks)
 	}
 	if m := marks[0]; m.Kind != trace.MarkCompactionFailed || m.Why != string(core.CompactionWhyPastBudget) ||
-		m.Cause != "model_failure" || m.Error != refused || m.Recap == nil || *m.Recap.InputTokens != 10 {
+		m.Cause != "model_failure" || m.Error != refused || m.Recap == nil || m.Recap.InputTokens != 10 {
 		t.Errorf("the failed compaction's mark = %+v", m)
 	}
 	if m := marks[1]; m.Kind != trace.MarkCompactionFailed || m.Cause != "canceled" || m.Error != "" || m.Recap != nil {

@@ -11,13 +11,16 @@ import (
 
 	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // request is a request of prompt with its input and cache tokens.
 func request(prompt int, input, read, write uint64) trace.Request {
-	output := uint64(50)
-	return trace.Request{Prompt: prompt, InputTokens: &input, OutputTokens: &output, CacheReadTokens: &read, CacheWriteTokens: &write}
+	return trace.Request{
+		Prompt: prompt,
+		Usage:  &models.Usage{InputTokens: input, OutputTokens: 50, CacheReadTokens: read, CacheWriteTokens: write},
+	}
 }
 
 // smallRun is the trials of a run of two tasks: one of two trials of two
@@ -103,6 +106,36 @@ func TestThePageDrawsEachTasksCurves(t *testing.T) {
 	for _, banned := range []string{"<script", "http://", "https://", "<link"} {
 		if strings.Contains(page, banned) {
 			t.Errorf("the page holds %q", banned)
+		}
+	}
+}
+
+// Each kind of mark has a name and a dash of its own, so a compaction that
+// failed is not read as one that shortened the Context.
+func TestEachKindOfMarkIsDrawnAsWhatItIs(t *testing.T) {
+	trials := smallRun()[:1]
+	trials[0].Trace.Marks = []trace.Mark{
+		{Kind: trace.MarkCompaction, Before: 1},
+		{Kind: trace.MarkCompactionFailed, Before: 2, Cause: "model_failure"},
+		{Kind: "later_kind", Before: 3},
+	}
+	path := filepath.Join(t.TempDir(), "curves.html")
+	if err := writePage(path, pageHead{heading: "h", title: "t"}, runTrials(trials)); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := string(raw)
+	checkWellFormed(t, page)
+	for _, want := range []string{
+		"before request 2: compaction<", "before request 3: compaction that failed, model_failure<",
+		"before request 4: a mark of the unknown kind later_kind<",
+		".mark.compaction_failed{stroke-dasharray:", "</svg>compaction that failed</span>",
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page does not hold %q", want)
 		}
 	}
 }

@@ -1,43 +1,45 @@
 package metrics
 
-import "github.com/jinhuang712/gotato/eval/trace"
+import (
+	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
+)
 
 // The readings taken from the curves of a trial: one value per request, and
 // a number taken from it. A step is a pair of requests in a row, i-1 and i,
 // and the step is i.
 
-// ContextGrowth is the prompt tokens added per request: the last request's
+// contextGrowth is the prompt tokens added per request: the last request's
 // input tokens less the first's, over the steps between them. A compaction
 // between them lowers it. It is absent with fewer than two requests, or when
 // the first or the last does not report its input.
-func ContextGrowth(requests []trace.Request) *float64 {
+func contextGrowth(requests []trace.Request) *float64 {
 	if len(requests) < 2 {
 		return nil
 	}
-	first, last := requests[0].InputTokens, requests[len(requests)-1].InputTokens
+	first, last := requests[0].Usage, requests[len(requests)-1].Usage
 	if first == nil || last == nil {
 		return nil
 	}
-	growth := (float64(*last) - float64(*first)) / float64(len(requests)-1)
-	return &growth
+	return new((float64(last.InputTokens) - float64(first.InputTokens)) / float64(len(requests)-1))
 }
 
-// CacheBreaks (D3.C4) is the count of steps whose request read less from
+// cacheBreaks (D3.C4) is the count of steps whose request read less from
 // the cache than the request before it held there, its cache-read plus its
 // cache-write tokens, with no compaction mark between the two: the prompt's
 // prefix was sent again at full price. It is absent when no step can be
-// read: fewer than two requests, or none in a row that report their cache
-// tokens with no compaction between.
-func CacheBreaks(tr trace.Trace) *int {
+// read: fewer than two requests, or none in a row that report their tokens
+// with no compaction between.
+func cacheBreaks(tr trace.Trace) *int {
 	compacted := compactedSteps(tr.Marks)
 	breaks, read := 0, false
 	for i := 1; i < len(tr.Requests); i++ {
 		prev, cur := tr.Requests[i-1], tr.Requests[i]
-		if compacted[i] || prev.CacheReadTokens == nil || prev.CacheWriteTokens == nil || cur.CacheReadTokens == nil {
+		if compacted[i] || prev.Usage == nil || cur.Usage == nil {
 			continue
 		}
 		read = true
-		if *cur.CacheReadTokens < *prev.CacheReadTokens+*prev.CacheWriteTokens {
+		if cur.CacheReadTokens < prev.CacheReadTokens+prev.CacheWriteTokens {
 			breaks++
 		}
 	}
@@ -47,7 +49,7 @@ func CacheBreaks(tr trace.Trace) *int {
 	return &breaks
 }
 
-// ToolResultShare (D3.C6) estimates the share of the prompt's growth that
+// toolResultShare (D3.C6) estimates the share of the prompt's growth that
 // is Tool Results. Over the steps without a compaction between, the growth
 // of a step is its request's input tokens less the request before's, where
 // it grew. At a step that Tool Results entered, the part that is theirs is
@@ -55,75 +57,80 @@ func CacheBreaks(tr trace.Trace) *int {
 // conversation took in too, where that is positive. The share is the sum of
 // those parts over the sum of the growths. It is absent when the trace does
 // not say which steps Tool Results entered, a request does not report its
-// input or output, or the prompt never grew.
-func ToolResultShare(tr trace.Trace) *float64 {
+// tokens, or the prompt never grew.
+func toolResultShare(tr trace.Trace) *float64 {
 	compacted := compactedSteps(tr.Marks)
 	var results, total float64
 	for i := 1; i < len(tr.Requests); i++ {
 		prev, cur := tr.Requests[i-1], tr.Requests[i]
-		if cur.ToolResultBytes == nil || prev.InputTokens == nil || cur.InputTokens == nil || prev.OutputTokens == nil {
+		if cur.ToolResultBytes == nil || prev.Usage == nil || cur.Usage == nil {
 			return nil
 		}
-		growth := float64(*cur.InputTokens) - float64(*prev.InputTokens)
+		growth := float64(cur.InputTokens) - float64(prev.InputTokens)
 		if compacted[i] || growth <= 0 {
 			continue
 		}
 		total += growth
 		if *cur.ToolResultBytes > 0 {
-			results += max(growth-float64(*prev.OutputTokens), 0)
+			results += max(growth-float64(prev.OutputTokens), 0)
 		}
 	}
 	if total == 0 {
 		return nil
 	}
-	share := results / total
-	return &share
+	return new(results / total)
 }
 
-// compactedSteps is the steps with a compaction mark between their two
-// requests.
-func compactedSteps(marks []trace.Mark) map[int]bool {
-	steps := map[int]bool{}
-	for _, m := range marks {
-		if m.Kind == trace.MarkCompaction {
-			steps[m.Before] = true
+// peakContextTokens is the largest prompt of a request, absent when no request
+// reports its tokens.
+func peakContextTokens(requests []trace.Request) *int {
+	peak, seen := uint64(0), false
+	for _, r := range requests {
+		if r.Usage != nil {
+			peak, seen = max(peak, r.InputTokens), true
 		}
 	}
-	return steps
-}
-
-// Spend is the dollars spent up to and with each request, at the trace's
-// rates: the curve whose last value is Cost. A Recap is spent with the
-// request its compaction came before, or with the last when none came after.
-// It is absent when Cost is.
-func Spend(tr trace.Trace) []float64 {
-	if Cost(tr) == nil || len(tr.Requests) == 0 {
+	if !seen {
 		return nil
 	}
-	recaps := make([]float64, len(tr.Requests))
-	for _, m := range tr.Marks {
-		recaps[min(max(m.Before, 0), len(recaps)-1)] += recapCost(m, *tr.Env.Rates)
+	return new(int(peak))
+}
+
+// cacheHitRate is the cache-read tokens over the input tokens, summed over
+// the requests that report their tokens. It is absent when none does, or when
+// they hold no input.
+func cacheHitRate(requests []trace.Request) *float64 {
+	var sum models.Usage
+	for _, r := range requests {
+		if r.Usage != nil {
+			sum = sum.Add(*r.Usage)
+		}
 	}
-	out := make([]float64, len(tr.Requests))
-	total := 0.0
-	for i, r := range tr.Requests {
-		total += requestCost(r, *tr.Env.Rates) + recaps[i]
-		out[i] = total
+	if sum.InputTokens == 0 {
+		return nil
 	}
-	return out
+	return new(float64(sum.CacheReadTokens) / float64(sum.InputTokens))
+}
+
+// steadyCacheHitRate is the cache-read share across requests after the cold
+// first request (requests[1:]). It is absent when fewer than two requests ran
+// or none after the first reports its tokens.
+func steadyCacheHitRate(requests []trace.Request) *float64 {
+	if len(requests) < 2 {
+		return nil
+	}
+	return cacheHitRate(requests[1:])
 }
 
 // CacheShare is the share of each request's prompt read from the cache: its
-// cache-read tokens over its input tokens. A request that does not report
-// both, or holds no input, has no share, and its value is absent (nil).
+// cache-read tokens over its input tokens. A request that does not report its
+// tokens, or holds no input, has no share, and its value is absent (nil).
 func CacheShare(requests []trace.Request) []*float64 {
 	out := make([]*float64, len(requests))
 	for i, r := range requests {
-		if r.InputTokens == nil || r.CacheReadTokens == nil || *r.InputTokens == 0 {
-			continue
+		if r.Usage != nil && r.InputTokens > 0 {
+			out[i] = new(float64(r.CacheReadTokens) / float64(r.InputTokens))
 		}
-		share := float64(*r.CacheReadTokens) / float64(*r.InputTokens)
-		out[i] = &share
 	}
 	return out
 }
@@ -140,26 +147,6 @@ func ToolResultBytes(requests []trace.Request) *int {
 			return nil
 		}
 		total += *r.ToolResultBytes
-	}
-	return &total
-}
-
-// CompactionTokensRemoved sums the signed changes in estimated message
-// tokens at closes and merges. An older trace without sizes has no reading.
-func CompactionTokensRemoved(marks []trace.Mark) *int {
-	total, measured := 0, false
-	for _, m := range marks {
-		if m.Kind != trace.MarkCompaction {
-			continue
-		}
-		if m.TokensBefore == 0 {
-			return nil
-		}
-		total += m.TokensBefore - m.TokensAfter
-		measured = true
-	}
-	if !measured {
-		return nil
 	}
 	return &total
 }

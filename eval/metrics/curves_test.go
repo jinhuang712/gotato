@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -12,8 +13,8 @@ import (
 // tokens, and the bytes of Tool Results that entered before it.
 func step(input, output, read, write uint64, results int) trace.Request {
 	return trace.Request{
-		InputTokens: new(input), OutputTokens: new(output),
-		CacheReadTokens: new(read), CacheWriteTokens: new(write), ToolResultBytes: &results,
+		Usage:           &models.Usage{InputTokens: input, OutputTokens: output, CacheReadTokens: read, CacheWriteTokens: write},
+		ToolResultBytes: &results,
 	}
 }
 
@@ -26,14 +27,14 @@ func near(got *float64, want float64) bool {
 // between; one request, or a first or last with no input, gives none.
 func TestContextGrowth(t *testing.T) {
 	three := []trace.Request{step(1000, 50, 0, 1000, 0), step(1500, 50, 1000, 500, 300), step(2200, 50, 1500, 700, 0)}
-	if g := ContextGrowth(three); !near(g, 600) {
+	if g := contextGrowth(three); !near(g, 600) {
 		t.Errorf("growth = %v, want 600", g)
 	}
-	if g := ContextGrowth(three[:1]); g != nil {
+	if g := contextGrowth(three[:1]); g != nil {
 		t.Errorf("growth of one request = %v, want none", *g)
 	}
-	blind := []trace.Request{three[0], {OutputTokens: new(uint64(1))}}
-	if g := ContextGrowth(blind); g != nil {
+	blind := []trace.Request{three[0], {}}
+	if g := contextGrowth(blind); g != nil {
 		t.Errorf("growth with no last input = %v, want none", *g)
 	}
 }
@@ -49,18 +50,17 @@ func TestCacheBreaks(t *testing.T) {
 		step(600, 10, 0, 600, 0),     // after a compaction: not a break
 	}
 	marks := []trace.Mark{{Kind: trace.MarkLargeResult, Before: 2}, {Kind: trace.MarkCompaction, Before: 3}}
-	if n := CacheBreaks(trace.Trace{Requests: requests, Marks: marks}); n == nil || *n != 1 {
+	if n := cacheBreaks(trace.Trace{Requests: requests, Marks: marks}); n == nil || *n != 1 {
 		t.Errorf("breaks = %v, want 1", n)
 	}
-	if n := CacheBreaks(trace.Trace{Requests: requests, Marks: marks[:1]}); n == nil || *n != 2 {
+	if n := cacheBreaks(trace.Trace{Requests: requests, Marks: marks[:1]}); n == nil || *n != 2 {
 		t.Errorf("breaks with no compaction = %v, want 2", n)
 	}
-	if n := CacheBreaks(trace.Trace{Requests: requests[:1]}); n != nil {
+	if n := cacheBreaks(trace.Trace{Requests: requests[:1]}); n != nil {
 		t.Errorf("breaks of one request = %d, want none", *n)
 	}
-	blind := []trace.Request{{InputTokens: new(uint64(5))}, {InputTokens: new(uint64(9))}}
-	if n := CacheBreaks(trace.Trace{Requests: blind}); n != nil {
-		t.Errorf("breaks with no cache tokens = %d, want none", *n)
+	if n := cacheBreaks(trace.Trace{Requests: make([]trace.Request, 2)}); n != nil {
+		t.Errorf("breaks with no tokens = %d, want none", *n)
 	}
 }
 
@@ -76,14 +76,14 @@ func TestToolResultShare(t *testing.T) {
 		step(1100, 50, 0, 0, 100),  // grew 300, of which 250 Tool Results
 	}
 	tr := trace.Trace{Requests: requests, Marks: []trace.Mark{{Kind: trace.MarkCompaction, Before: 3}}}
-	if s := ToolResultShare(tr); !near(s, 1050.0/1300) {
+	if s := toolResultShare(tr); !near(s, 1050.0/1300) {
 		t.Errorf("share = %v, want 1050/1300", s)
 	}
-	if s := ToolResultShare(trace.Trace{Requests: requests[:1]}); s != nil {
+	if s := toolResultShare(trace.Trace{Requests: requests[:1]}); s != nil {
 		t.Errorf("share of one request = %v, want none", *s)
 	}
-	blind := []trace.Request{requests[0], {InputTokens: new(uint64(1500)), OutputTokens: new(uint64(1))}}
-	if s := ToolResultShare(trace.Trace{Requests: blind}); s != nil {
+	blind := []trace.Request{requests[0], {Usage: &models.Usage{InputTokens: 1500, OutputTokens: 1}}}
+	if s := toolResultShare(trace.Trace{Requests: blind}); s != nil {
 		t.Errorf("share with no Tool Result sizes = %v, want none", *s)
 	}
 }
@@ -103,7 +103,7 @@ func TestSpendAndCacheShare(t *testing.T) {
 	s := Spend(tr)
 	first := (1000*1.25 + 100*5) / 1e6
 	second := first + (1000*0.1+1000*1.25+100*5)/1e6
-	if len(s) != 2 || !near(&s[0], first) || !near(&s[1], second) || !near(Cost(tr), second) {
+	if len(s) != 2 || !near(&s[0], first) || !near(&s[1], second) || !near(cost(tr), second) {
 		t.Errorf("spend = %v, want %v then %v", s, first, second)
 	}
 	shares := CacheShare(append(tr.Requests, trace.Request{}))
@@ -130,14 +130,14 @@ func TestTheRecapsAreSpentAndTheCompactionsCounted(t *testing.T) {
 	one := (1000*0.1 + 100*5) / 1e6
 	first := (1000*1.25 + 100*5) / 1e6
 	second := first + (1000*0.1+1000*1.25+100*5)/1e6 + 2*one
-	if got := RecapCost(tr); !near(got, 2*one) {
+	if got := recapCost(tr); !near(got, 2*one) {
 		t.Errorf("the Recaps cost %v, want %v", got, 2*one)
 	}
-	if s := Spend(tr); len(s) != 2 || !near(&s[0], first) || !near(&s[1], second) || !near(Cost(tr), second) {
-		t.Errorf("spend = %v and cost = %v, want %v then %v", s, Cost(tr), first, second)
+	if s := Spend(tr); len(s) != 2 || !near(&s[0], first) || !near(&s[1], second) || !near(cost(tr), second) {
+		t.Errorf("spend = %v and cost = %v, want %v then %v", s, cost(tr), first, second)
 	}
-	if closed, merges := Compactions(tr.Marks); closed != 2 || merges != 1 {
-		t.Errorf("%d compactions and %d merges, want 2 and 1", closed, merges)
+	if closed, merges, failed := compactions(tr.Marks); closed != 2 || merges != 1 || failed != 0 {
+		t.Errorf("%d compactions, %d merges and %d failed, want 2, 1 and 0", closed, merges, failed)
 	}
 	res := Of(tr, Verdict{Pass: true}, nil)
 	if res.Compactions != 2 || res.Merges != 1 || !near(res.RecapCostUSD, 2*one) {
@@ -147,7 +147,7 @@ func TestTheRecapsAreSpentAndTheCompactionsCounted(t *testing.T) {
 	if res := Of(tr, Verdict{Pass: true}, nil); res.RecapCostUSD != nil || res.Compactions != 0 {
 		t.Errorf("a trial that did not compact reads %+v", res)
 	}
-	if RecapCost(trace.Trace{Marks: tr.Marks}) != nil {
+	if recapCost(trace.Trace{Marks: tr.Marks}) != nil {
 		t.Error("a Recap cost with no rates")
 	}
 }

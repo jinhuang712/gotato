@@ -49,5 +49,25 @@ func (f *taskFolders) load(r repo) ([]task.Task, error) {
 	if f.extra != "" {
 		dirs = append(dirs, f.extra)
 	}
-	return task.LoadAll(dirs...)
+	tasks, err := task.LoadAll(dirs...)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range tasks {
+		if err := countsAreNamed(t); err != nil {
+			return nil, err
+		}
+	}
+	return tasks, nil
+}
+
+// countsAreNamed refuses a count with the name of a fixed reading, whose values
+// the report would take for that reading's.
+func countsAreNamed(t task.Task) error {
+	for _, c := range t.Counts {
+		if isColumn(c.Name) {
+			return fmt.Errorf("the task %s names a count %s, which is a reading of every trial", t.ID, c.Name)
+		}
+	}
+	return nil
 }

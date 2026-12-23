@@ -1,142 +1,137 @@
 package metrics
 
 import (
+	"cmp"
+	"slices"
+
 	"github.com/jinhuang712/gotato/eval/trace"
-	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// msPerSecond converts milliseconds to seconds.
-const msPerSecond = 1000
-
-// Cost is what the trial's requests cost in US dollars at the rates its
-// trace records (catalog.Rates.Cost), with the requests that wrote the Recaps
-// of its compactions (RecapCost) and any synchronous spawned sessions
-// (SubagentCost). It is absent when the trace has no rates or a request does
-// not report its input and output tokens.
-func Cost(tr trace.Trace) *float64 {
-	total := RecapCost(tr)
-	if total == nil {
-		return nil
-	}
-	for _, r := range tr.Requests {
-		if r.InputTokens == nil || r.OutputTokens == nil {
-			return nil
-		}
-		*total += requestCost(r, *tr.Env.Rates)
-	}
-	if sub := SubagentCost(tr); sub != nil {
-		*total += *sub
-	}
-	return total
-}
-
-// RecapCost is what the requests that wrote the Recaps of the trial's
-// compactions cost, the price of compacting beside what it saves. It is
-// absent when the trace has no rates.
-func RecapCost(tr trace.Trace) *float64 {
+// cost is what the trial's requests cost in US dollars at the rates its trace
+// records, with the requests that wrote the Recaps of its compactions
+// (recapCost) and those of its sub-agents (subagentCost). It is absent when the
+// trace has no rates or a request does not report its tokens.
+func cost(tr trace.Trace) *float64 {
 	if tr.Env.Rates == nil {
 		return nil
 	}
 	total := 0.0
-	for _, m := range tr.Marks {
-		total += recapCost(m, *tr.Env.Rates)
+	for _, r := range tr.Requests {
+		if r.Usage == nil {
+			return nil
+		}
+		total += tr.Env.Rates.Cost(*r.Usage)
+	}
+	for _, part := range []*float64{recapCost(tr), subagentCost(tr)} {
+		if part != nil {
+			total += *part
+		}
 	}
 	return &total
 }
 
-// recapCost is the cost of the request that wrote the Recap of m, or 0 for a
+// Spend is the dollars spent up to and with each request, at the trace's
+// rates. A Recap is spent with the request its compaction came before, or with
+// the last when none came after, and a sub-agent's requests are left out. It is
+// absent when the trial's cost is.
+func Spend(tr trace.Trace) []float64 {
+	if cost(tr) == nil || len(tr.Requests) == 0 {
+		return nil
+	}
+	recaps := make([]float64, len(tr.Requests))
+	for _, m := range tr.Marks {
+		recaps[min(max(m.Before, 0), len(recaps)-1)] += costOfRecap(m, *tr.Env.Rates)
+	}
+	out := make([]float64, len(tr.Requests))
+	total := 0.0
+	for i, r := range tr.Requests {
+		total += tr.Env.Rates.Cost(*r.Usage) + recaps[i]
+		out[i] = total
+	}
+	return out
+}
+
+// recapCost is what the requests that wrote the Recaps of the trial's
+// compactions cost, the price of compacting beside what it saves. It is absent
+// when the trace has no rates, and for a trial that neither compacted nor tried
+// to.
+func recapCost(tr trace.Trace) *float64 {
+	compacts := func(m trace.Mark) bool {
+		return m.Kind == trace.MarkCompaction || m.Kind == trace.MarkCompactionFailed
+	}
+	if tr.Env.Rates == nil || !slices.ContainsFunc(tr.Marks, compacts) {
+		return nil
+	}
+	total := 0.0
+	for _, m := range tr.Marks {
+		total += costOfRecap(m, *tr.Env.Rates)
+	}
+	return &total
+}
+
+// costOfRecap is the cost of the request that wrote the Recap of m, or 0 for a
 // mark with none.
-func recapCost(m trace.Mark, rates catalog.Rates) float64 {
-	if m.Recap == nil || m.Recap.InputTokens == nil || m.Recap.OutputTokens == nil {
+func costOfRecap(m trace.Mark, rates catalog.Rates) float64 {
+	if m.Recap == nil || m.Recap.Usage == nil {
 		return 0
 	}
-	return requestCost(*m.Recap, rates)
+	return rates.Cost(*m.Recap.Usage)
 }
 
-// Compactions counts the trial's compactions that closed a Segment, and
-// merges those that merged the oldest Segments into one.
-func Compactions(marks []trace.Mark) (closed, merges int) {
-	for _, m := range marks {
-		switch {
-		case m.Kind != trace.MarkCompaction:
-		case m.Merged > 0:
-			merges++
-		default:
-			closed++
-		}
+// subagentCost is the cost in US dollars of the spawned Sessions that told of
+// their requests, each at the rates of its model. It is absent when the trace
+// has no rates or no sub-agent told of its requests at a known rate;
+// unpricedSubagents counts those it leaves out.
+func subagentCost(tr trace.Trace) *float64 {
+	if tr.Env.Rates == nil {
+		return nil
 	}
-	return closed, merges
-}
-
-// FailedCompactions counts the trial's compactions that failed, but for
-// those canceled, which a new message cancels by design.
-func FailedCompactions(marks []trace.Mark) int {
-	failed := 0
-	for _, m := range marks {
-		if m.Kind == trace.MarkCompactionFailed && m.Cause != canceledCause {
-			failed++
-		}
-	}
-	return failed
-}
-
-// CompactionSeconds is the total wall seconds spent in compactions (and
-// non-canceled failed compactions) that reported duration. It is absent when
-// no compaction mark reports a duration.
-func CompactionSeconds(marks []trace.Mark) *float64 {
-	totalMS, seen := 0.0, false
-	for _, m := range marks {
-		if m.DurationMS == nil {
+	total, seen := 0.0, false
+	for _, c := range tr.Calls {
+		if c.Subagent == nil || !c.Subagent.Reported() {
 			continue
 		}
-		if m.Kind == trace.MarkCompaction || (m.Kind == trace.MarkCompactionFailed && m.Cause != canceledCause) {
-			totalMS += *m.DurationMS
-			seen = true
+		rates := subagentRates(*c.Subagent, tr.Env)
+		if rates == nil {
+			continue
 		}
+		// The usage adds up every request, while a tier goes by the size of one.
+		tier := rates.At(cmp.Or(c.Subagent.PeakInputTokens, c.Subagent.InputTokens))
+		total += catalog.Rates{Prices: tier}.Cost(c.Subagent.Usage)
+		seen = true
 	}
 	if !seen {
 		return nil
 	}
-	secs := totalMS / msPerSecond
-	return &secs
+	return &total
 }
 
-// canceledCause is the error code of a compaction that was canceled.
-const canceledCause = "canceled"
-
-// requestCost is the cost of one request at rates.
-func requestCost(r trace.Request, rates catalog.Rates) float64 {
-	return rates.Cost(models.Usage{
-		InputTokens: *r.InputTokens, OutputTokens: *r.OutputTokens,
-		CacheReadTokens: valueOf(r.CacheReadTokens), CacheWriteTokens: valueOf(r.CacheWriteTokens),
-	})
-}
-
-// CostPerSuccess is the cost of a set of trials over the count that passed.
-// It is absent when none passed or a trial's cost is absent.
-func CostPerSuccess(results []Result) *float64 {
-	total, passed := 0.0, 0
-	for _, r := range results {
-		if r.CostUSD == nil {
-			return nil
+// unpricedSubagents counts the sub-agents that subagentCost leaves out: those
+// whose spawn returned while they worked, which report no usage, and those on
+// a model of no known rates.
+func unpricedSubagents(tr trace.Trace) int {
+	n := 0
+	for _, c := range tr.Calls {
+		if c.Subagent == nil {
+			continue
 		}
-		total += *r.CostUSD
-		if r.Pass {
-			passed++
+		unknown := c.Status == trace.StatusOK && !c.Subagent.Waited()
+		if c.Subagent.Reported() {
+			unknown = subagentRates(*c.Subagent, tr.Env) == nil
+		}
+		if unknown {
+			n++
 		}
 	}
-	if passed == 0 {
-		return nil
-	}
-	per := total / float64(passed)
-	return &per
+	return n
 }
 
-// valueOf is *p, or 0 when p is nil.
-func valueOf(p *uint64) uint64 {
-	if p == nil {
-		return 0
+// subagentRates are the prices of the model u ran on: its own, or the trial's
+// when it ran on the trial's model, or nil when they are not known.
+func subagentRates(u trace.SubagentUsage, env trace.Env) *catalog.Rates {
+	if u.Rates == nil && (u.Model == "" || u.Model == env.Model) {
+		return env.Rates
 	}
-	return *p
+	return u.Rates
 }

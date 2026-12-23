@@ -86,6 +86,8 @@ func TestLoadRefusesABadTask(t *testing.T) {
 		"another id":             `{"id":"u","limit_seconds":1,"prompts":["a"]}`,
 		"bad pattern":            `{"id":"t","limit_seconds":1,"prompts":["a"],"counts":[{"name":"c","args":"("}]}`,
 		"repeated name":          `{"id":"t","limit_seconds":1,"prompts":["a"],"counts":[{"name":"c"},{"name":"c"}]}`,
+		"unknown status":         `{"id":"t","limit_seconds":1,"prompts":["a"],"counts":[{"name":"c","status":"fail"}]}`,
+		"unknown field":          `{"id":"t","limit_seconds":1,"prompts":["a"],"limit":5}`,
 		"a soft ceiling below 0": `{"id":"t","limit_seconds":1,"prompts":["a"],"soft_ceiling_tokens":-1}`,
 	}
 	for name, spec := range cases {

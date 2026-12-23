@@ -12,8 +12,8 @@ import (
 // the request's input tokens, which the provider counted. Each tokenizer packs
 // bytes at its own rate, so the parts tell how a request divides and the
 // provider's count tells its size. A request that tells no parts, or reports
-// no input, has none.
-func GroupTokens(requests []trace.Request, group string) []*float64 {
+// no tokens, has none.
+func GroupTokens(requests []trace.Request, group trace.Group) []*float64 {
 	out := make([]*float64, len(requests))
 	for i, r := range requests {
 		total, in := 0, 0
@@ -23,11 +23,9 @@ func GroupTokens(requests []trace.Request, group string) []*float64 {
 				in += part.Tokens
 			}
 		}
-		if total == 0 || r.InputTokens == nil {
-			continue
+		if total > 0 && r.Usage != nil {
+			out[i] = new(float64(in) * float64(r.InputTokens) / float64(total))
 		}
-		v := float64(in) * float64(*r.InputTokens) / float64(total)
-		out[i] = &v
 	}
 	return out
 }
@@ -57,6 +55,6 @@ func largestClosable(parts []trace.Part) (string, *float64) {
 	if largest < 0 || total == 0 {
 		return "", nil
 	}
-	share := float64(parts[largest].Tokens) / float64(total)
-	return strings.TrimSpace(parts[largest].Kind + " " + parts[largest].Name), &share
+	name := strings.TrimSpace(parts[largest].Kind + " " + parts[largest].Name)
+	return name, new(float64(parts[largest].Tokens) / float64(total))
 }

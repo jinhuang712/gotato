@@ -1,11 +1,10 @@
-package metrics_test
+package metrics
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
 )
@@ -47,7 +46,7 @@ func TestCountsMatchToolArgumentsAndStatus(t *testing.T) {
 		{Tool: "edit", Status: trace.StatusOK, Executed: &yes, Arguments: `{}`},
 		{Tool: "bash", Status: trace.StatusFailed, Executed: &yes, Arguments: `{"command":"ls $GOTATO_SCRATCHPAD"}`},
 	}
-	got := metrics.Counts(calls, tk.Counts)
+	got := countsOf(calls, tk.Counts)
 	want := map[string]int{"edits": 2, "refused": 1, "scratch": 1, "failed_bash": 1}
 	for name, n := range want {
 		if got[name] != n {

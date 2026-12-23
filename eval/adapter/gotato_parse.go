@@ -21,10 +21,9 @@ const maxLine = 64 << 20
 // read into, which grows up to maxLine for a longer line.
 const firstLineBuffer = 1 << 20
 
-// Local copies of harness/contract spawn ToolResult metadata keys so eval
-// stays decoupled from the harness module.
+// The keys of what a spawn reports in its Tool Result, copied from
+// harness/contract so that eval does not depend on the harness.
 const (
-	toolSpawn            = "spawn"
 	metaSessionID        = "session_id"
 	metaSpawnMode        = "spawn_mode"
 	metaChildModel       = "child_model"
@@ -81,11 +80,13 @@ func readEvents(path string) ([]core.Event, error) {
 // end gives the final status; and the first streamed output gives each reply's
 // time to its first token.
 func parseGotato(events []core.Event) trace.Trace {
-	p := &parser{starts: map[models.MessageID]time.Time{}, calls: map[models.ToolCallID]int{}, runs: map[models.RunID]int{}}
+	p := &parser{
+		starts: map[models.MessageID]time.Time{}, streamed: map[models.MessageID]time.Time{},
+		calls: map[models.ToolCallID]int{}, runs: map[models.RunID]int{},
+	}
 	for _, e := range events {
 		p.event(e)
 	}
-	p.firstTokens(events)
 	if p.tr.Calls == nil {
 		p.tr.Calls = []trace.Call{}
 	}
@@ -100,8 +101,8 @@ type parser struct {
 	tr trace.Trace
 	// starts is when each reply was requested, by its Message.
 	starts map[models.MessageID]time.Time
-	// replies is the Message of each request of tr, in order.
-	replies []models.MessageID
+	// streamed is when each reply sent its first text, reasoning or tool call.
+	streamed map[models.MessageID]time.Time
 	// calls is the index in tr.Calls of each call.
 	calls map[models.ToolCallID]int
 	// runs is the number, from 1, of each Run, in the order they started.
@@ -133,6 +134,12 @@ func (p *parser) event(event core.Event) {
 		p.parts = partsOf(e.Parts)
 	case core.ReplyStarted:
 		p.starts[e.MessageID] = e.Time
+	case core.TextDelta:
+		p.stream(e.MessageID, e.Time)
+	case core.ReasoningDelta:
+		p.stream(e.MessageID, e.Time)
+	case core.ToolCallOpened:
+		p.stream(e.MessageID, e.Time)
 	case core.ReplyEnded:
 		p.reply(e.Header, e.Message)
 	case core.ReplyCutOff:
@@ -146,43 +153,45 @@ func (p *parser) event(event core.Event) {
 	}
 }
 
-// compactionMark is the mark of a compaction: the Segments it merged, its
-// durations, and the request that wrote its Recap.
+// compactionMark is the mark of a compaction that ended: the Segments it
+// merged, its durations, and the request that wrote its Recap.
 func (p *parser) compactionMark(e core.CompactionEnded) trace.Mark {
-	started := p.compactionStart
-	p.compactionStart = core.CompactionStarted{}
-	m := trace.Mark{Kind: trace.MarkCompaction, Why: string(cmp.Or(e.Why, started.Why))}
 	c := e.Compaction
-	if c != nil {
-		m.TokensBefore, m.TokensAfter = c.TokensBefore, c.TokensAfter
-		m.SuggestedBudgetTokens = c.SuggestedBudgetTokens
-		m.RecapError = c.RecapError
-		m.Merged = len(c.Merged)
-		m.Recap = recapRequest(c.RecapUsage)
-		if c.ElapsedMS > 0 {
-			ms := c.ElapsedMS
-			m.DurationMS = &ms
-		}
-		if c.RecapElapsedMS > 0 {
-			ms := c.RecapElapsedMS
-			m.RecapDurationMS = &ms
-		}
+	if c == nil {
+		return p.endCompaction(e.Why, e.Time, 0)
 	}
-	if m.DurationMS == nil && !started.Time.IsZero() && !e.Time.Before(started.Time) {
-		m.DurationMS = millisBetween(started.Time, e.Time)
+	m := p.endCompaction(e.Why, e.Time, c.ElapsedMS)
+	m.TokensBefore, m.TokensAfter = c.TokensBefore, c.TokensAfter
+	m.SuggestedBudgetTokens = c.SuggestedBudgetTokens
+	m.RecapError = c.RecapError
+	m.Merged = len(c.Merged)
+	m.Recap = recapRequest(c.RecapUsage)
+	if c.RecapElapsedMS > 0 {
+		m.RecapDurationMS = new(c.RecapElapsedMS)
 	}
 	return m
 }
 
+// compactionFailedMark is the mark of a compaction that failed: why, and the
+// request that wrote the Recap it could not use.
 func (p *parser) compactionFailedMark(e core.CompactionFailed) trace.Mark {
+	m := p.endCompaction(e.Why, e.Time, e.ElapsedMS)
+	m.Kind, m.Cause, m.Error = trace.MarkCompactionFailed, string(e.Cause), e.Error
+	m.Recap = recapRequest(e.RecapUsage)
+	return m
+}
+
+// endCompaction is the mark of the compaction that ended at, with its trigger
+// and its duration, taken from its start where its end does not state them.
+func (p *parser) endCompaction(why core.CompactionWhy, at time.Time, elapsedMS float64) trace.Mark {
 	started := p.compactionStart
 	p.compactionStart = core.CompactionStarted{}
-	m := trace.Mark{Kind: trace.MarkCompactionFailed, Why: string(cmp.Or(e.Why, started.Why)), Cause: string(e.Cause), Error: e.Error, Recap: recapRequest(e.RecapUsage)}
-	if e.ElapsedMS > 0 {
-		ms := e.ElapsedMS
-		m.DurationMS = &ms
-	} else if !started.Time.IsZero() && !e.Time.Before(started.Time) {
-		m.DurationMS = millisBetween(started.Time, e.Time)
+	m := trace.Mark{Kind: trace.MarkCompaction, Why: string(cmp.Or(why, started.Why))}
+	switch {
+	case elapsedMS > 0:
+		m.DurationMS = &elapsedMS
+	case !started.Time.IsZero() && !at.Before(started.Time):
+		m.DurationMS = millisBetween(started.Time, at)
 	}
 	return m
 }
@@ -193,9 +202,20 @@ func recapRequest(u *models.Usage) *trace.Request {
 	if u == nil {
 		return nil
 	}
-	return &trace.Request{
-		InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
-		CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
+	return &trace.Request{Usage: usageOf(*u)}
+}
+
+// usageOf is u in the trace's form, without the total, which is a sum of the
+// others.
+func usageOf(u models.Usage) *models.Usage {
+	u.TotalTokens = 0
+	return &u
+}
+
+// stream takes a piece of the reply id, sent at a time.
+func (p *parser) stream(id models.MessageID, at time.Time) {
+	if _, seen := p.streamed[id]; !seen {
+		p.streamed[id] = at
 	}
 }
 
@@ -217,21 +237,20 @@ func (p *parser) mark(m trace.Mark) {
 
 // reply takes a reply that ended: one request, and the calls it made.
 func (p *parser) reply(h core.Header, m models.Message) {
-	u := m.Usage
 	results := p.resultBytes
 	p.resultBytes = 0
 	r := trace.Request{
 		Turn: int(h.Turn), Prompt: p.run(h.RunID), ToolResultBytes: &results,
-		InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,
-		CacheReadTokens: &u.CacheReadTokens, CacheWriteTokens: &u.CacheWriteTokens,
-		Parts: p.parts,
+		Usage: usageOf(m.Usage), Parts: p.parts,
 	}
 	p.parts = nil
 	if start, ok := p.starts[m.ID]; ok {
 		r.DurationMS = millisBetween(start, h.Time)
+		if first, ok := p.streamed[m.ID]; ok {
+			r.FirstTokenMS = millisBetween(start, first)
+		}
 	}
 	p.tr.Requests = append(p.tr.Requests, r)
-	p.replies = append(p.replies, m.ID)
 	for _, c := range m.ToolCalls {
 		p.calls[c.ID] = len(p.tr.Calls)
 		p.tr.Calls = append(p.tr.Calls, trace.Call{
@@ -252,7 +271,7 @@ func partsOf(parts []core.ContextPart) []trace.Part {
 	}
 	out := make([]trace.Part, len(parts))
 	for i, part := range parts {
-		out[i] = trace.Part{Group: string(part.Kind.Group()), Kind: string(part.Kind), Name: part.Name, Tokens: part.Tokens}
+		out[i] = trace.Part{Group: trace.Group(part.Kind.Group()), Kind: string(part.Kind), Name: part.Name, Tokens: part.Tokens}
 	}
 	return out
 }
@@ -271,9 +290,8 @@ func (p *parser) call(id models.ToolCallID, tool string, turn models.TurnNumber)
 // toolEnded takes how a call ended.
 func (p *parser) toolEnded(e core.ToolEnded) {
 	c := p.call(e.CallID, e.ToolID, e.Turn)
-	executed, elapsed := e.Executed, e.ElapsedMS
-	c.Status, c.Code = string(e.Status), string(e.Code)
-	c.Executed, c.ElapsedMS = &executed, &elapsed
+	c.Status, c.Code = trace.CallStatus(e.Status), string(e.Code)
+	c.Executed, c.ElapsedMS = new(e.Executed), new(e.ElapsedMS)
 }
 
 // toolResult takes the result a call committed: the size of what the model
@@ -281,7 +299,7 @@ func (p *parser) toolEnded(e core.ToolEnded) {
 func (p *parser) toolResult(e core.ToolResultCommitted) {
 	c := p.call(e.CallID, "", e.Turn)
 	// [CONTRACT] a tool can run successfully but commit a failed result when its output is too large.
-	if status := string(e.Status); status != "" && status != c.Status {
+	if status := trace.CallStatus(e.Status); status != "" && status != c.Status {
 		c.ExecutionStatus, c.Status = c.Status, status
 		if r := e.Message.ToolResult; r != nil {
 			c.Code = string(r.Code)
@@ -290,7 +308,7 @@ func (p *parser) toolResult(e core.ToolResultCommitted) {
 	n := resultBytes(e.Message)
 	c.ResultBytes = &n
 	p.resultBytes += n
-	if c.Tool == toolSpawn && e.Message.ToolResult != nil {
+	if c.Tool == trace.ToolSpawn && e.Message.ToolResult != nil {
 		c.Subagent = parseSubagentUsage(e.Message.ToolResult.Metadata)
 	}
 }
@@ -315,7 +333,7 @@ func parseSubagentUsage(meta map[string]string) *trace.SubagentUsage {
 		PeakInputTokens:  parseMetaUint(meta[metaChildPeakTokens]),
 		SpawnLatencyMS:   parseMetaMS(meta[metaSpawnLatencyMS]),
 	}
-	if u.SessionID == "" && u.Mode == "" && u.Status == "" && u.SpawnLatencyMS == nil && u.Turns == 0 && u.InputTokens == 0 && u.OutputTokens == 0 {
+	if u.SessionID == "" && u.Mode == "" && u.Status == "" && u.SpawnLatencyMS == nil && !u.Reported() {
 		return nil
 	}
 	return &u
@@ -368,37 +386,7 @@ func resultBytes(m models.Message) int {
 	return n
 }
 
-// firstTokens sets each request's time to its first streamed text, reasoning,
-// or tool call opening.
-func (p *parser) firstTokens(events []core.Event) {
-	first := map[models.MessageID]time.Time{}
-	for _, event := range events {
-		var id models.MessageID
-		switch e := event.(type) {
-		case core.TextDelta:
-			id = e.MessageID
-		case core.ReasoningDelta:
-			id = e.MessageID
-		case core.ToolCallOpened:
-			id = e.MessageID
-		default:
-			continue
-		}
-		if _, seen := first[id]; !seen {
-			first[id] = event.Head().Time
-		}
-	}
-	for i, id := range p.replies {
-		start, started := p.starts[id]
-		at, streamed := first[id]
-		if started && streamed {
-			p.tr.Requests[i].FirstTokenMS = millisBetween(start, at)
-		}
-	}
-}
-
 // millisBetween is the time from a to b in milliseconds.
 func millisBetween(a, b time.Time) *float64 {
-	ms := float64(b.Sub(a)) / float64(time.Millisecond)
-	return &ms
+	return new(float64(b.Sub(a)) / float64(time.Millisecond))
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -52,9 +53,8 @@ func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result,
 			return adapter.Result{}, err
 		}
 	}
-	in, out := uint64(1_000_000), uint64(0)
 	tr := trace.Trace{
-		Requests: []trace.Request{{InputTokens: &in, OutputTokens: &out}},
+		Requests: []trace.Request{{Usage: &models.Usage{InputTokens: 1_000_000}}},
 		Final:    trace.Final{Text: s.final, Status: trace.StatusCompleted},
 		Process:  process,
 	}

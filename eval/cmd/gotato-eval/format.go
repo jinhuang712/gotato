@@ -95,38 +95,25 @@ func countsText(readings map[string]metrics.Spread) string {
 // dollars per pass.
 func totalText(t total) string {
 	return fmt.Sprintf("total: %d trials, %d passes, %s spent, %s per pass",
-		t.Trials, t.Passes, decimal(t.CostUSD, "$%.4f"), decimal(t.CostPerSuccess, "$%.4f"))
+		t.Trials, t.Passes, optional(t.CostUSD, cost), optional(t.CostPerSuccess, cost))
 }
 
-// count formats *n, or notReported when it is absent.
-func count(n *int) string {
-	if n == nil {
-		return notReported
-	}
-	return strconv.Itoa(*n)
-}
-
-// notReported is how the table shows a reading that is absent.
+// notReported is how a reading that is absent is written.
 const notReported = "-"
 
-// decimal formats *v, or notReported when it is absent.
-func decimal(v *float64, format string) string {
+// optional writes *v, or notReported when it is absent.
+func optional(v *float64, format func(float64) string) string {
 	if v == nil {
 		return notReported
 	}
-	return fmt.Sprintf(format, *v)
+	return format(*v)
 }
 
 // wholePercent is a share of 1, all of a thing, as a percentage.
 const wholePercent = 100
 
-// percent formats a share as a percentage, or notReported.
-func percent(v *float64) string {
-	if v == nil {
-		return notReported
-	}
-	return fmt.Sprintf("%.0f%%", *v*wholePercent)
-}
+// percent writes a share as a percentage.
+func percent(v float64) string { return fmt.Sprintf("%.0f%%", v*wholePercent) }
 
 // plain writes a value with as many decimals as it needs, as a count or a
 // median of counts.
@@ -140,3 +127,18 @@ func rounded(v float64) string { return fmt.Sprintf("%.0f", v) }
 
 // cost writes an amount of US dollars to the hundredth of a cent.
 func cost(v float64) string { return fmt.Sprintf("$%.4f", v) }
+
+// digitGroup is how many digits a thousands separator parts.
+const digitGroup = 3
+
+// thousands writes v, rounded, with a thousands separator.
+func thousands(v float64) string {
+	s := fmt.Sprintf("%.0f", v)
+	for i := len(s) - digitGroup; i > 0 && s[i-1] != '-'; i -= digitGroup {
+		s = s[:i] + "," + s[i:]
+	}
+	return s
+}
+
+// dollars writes an amount of US dollars to a tenth of a cent, for an axis.
+func dollars(v float64) string { return fmt.Sprintf("$%.3f", v) }

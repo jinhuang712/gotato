@@ -36,7 +36,9 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 			"harness/scenarios.go", "harness/send.go", "harness/send_wait.go",
 			"harness/control.go", "harness/peek.go", "harness/contract/peek.go",
 		}, suites: []string{"delegation"}},
-		{name: "the tools behind call", files: []string{"core/pick.go", "core/callthrough.go", "internal/text/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go"}, suites: []string{"mcp"}},
+		{name: "the tools behind call", files: []string{
+			"core/pick.go", "core/callthrough.go", "internal/text/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go",
+		}, suites: []string{"mcp"}},
 		{name: "the tool that suggests a rule", files: []string{"harness/remember.go", "harness/contract/rules.go", "harness/contract/letter.go"}, suites: []string{"configuration"}},
 		{name: "the arguments of the machine's tools", files: []string{"harness/contract/contract.go"}, suites: []string{"smoke", "edit"}},
 		{name: "the instruction", files: []string{"harness/registry/instruction.go"}, suites: []string{"smoke", "configuration"}},
@@ -72,7 +74,7 @@ func TestEveryPathOfTheTablesIsInTheTree(t *testing.T) {
 		paths = append(paths, tr.prefixes...)
 	}
 	for _, path := range append(paths, wireDirs...) {
-		found, err := filepath.Glob(filepath.Join("../../..", path+"*"))
+		found, err := filepath.Glob(filepath.Join("..", "..", "..", path+"*"))
 		if err != nil {
 			t.Fatal(err)
 		}

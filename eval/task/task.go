@@ -18,6 +18,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jinhuang712/gotato/eval/trace"
 )
 
 // The parts of a task folder.
@@ -58,79 +60,89 @@ type Count struct {
 	// Args is a regular expression the call's raw JSON arguments must
 	// match. Empty matches every call.
 	Args string `json:"args,omitempty"`
-	// Status is the status a call must have: ok, failed, blocked or
-	// canceled, or refused for a call that never ran. Empty matches every
-	// status.
-	Status string `json:"status,omitempty"`
+	// Status is how a call must have ended, trace.StatusRefused for one that
+	// never ran among them. Empty matches every status.
+	Status trace.CallStatus `json:"status,omitempty"`
 
-	args *regexp.Regexp
+	pattern *regexp.Regexp
 }
 
-// ArgsPattern returns the compiled Args, or nil when the count names none.
-func (c Count) ArgsPattern() *regexp.Regexp { return c.args }
+// Matches reports whether call is one that c counts.
+func (c Count) Matches(call trace.Call) bool {
+	return (c.Tool == "" || c.Tool == call.Tool) &&
+		(c.pattern == nil || c.pattern.MatchString(call.Arguments)) &&
+		(c.Status == "" || call.Ended(c.Status))
+}
 
-// Load reads the task in dir and checks it: its ID is the folder's name, it
-// holds a prompt, a positive limit, files/ and check.sh. It also checks the
-// soft ceiling, counts and optional MCP configuration.
+// Load reads the task in dir and checks it: task.json holds only fields of a
+// Task, its ID is the folder's name, it holds a prompt, a positive limit,
+// files/ and check.sh, and its soft ceiling, counts and optional MCP
+// configuration are ones a trial can use.
 func Load(dir string) (Task, error) {
 	dir, err := filepath.Abs(dir)
 	if err != nil {
 		return Task{}, fmt.Errorf("task: %w", err)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, specFile))
+	t, err := read(dir)
 	if err != nil {
-		return Task{}, fmt.Errorf("task: %w", err)
-	}
-	var t Task
-	if err := json.Unmarshal(raw, &t); err != nil {
-		return Task{}, fmt.Errorf("task: %s: %w", filepath.Join(dir, specFile), err)
-	}
-	t.dir = dir
-	if err := t.validate(); err != nil {
 		return Task{}, fmt.Errorf("task %s: %w", dir, err)
 	}
 	return t, nil
 }
 
-// validate checks what Load promises.
-func (t *Task) validate() error {
-	if t.ID == "" || t.ID != filepath.Base(t.dir) {
-		return fmt.Errorf("the id %q is not the folder's name", t.ID)
+// read reads the task in dir, an absolute path.
+func read(dir string) (Task, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, specFile))
+	if err != nil {
+		return Task{}, err
 	}
-	if len(t.Prompts) == 0 {
+	t := Task{dir: dir}
+	fields := json.NewDecoder(bytes.NewReader(raw))
+	// A field misspelled is a reading or a limit the task does not have.
+	fields.DisallowUnknownFields()
+	if err := fields.Decode(&t); err != nil {
+		return Task{}, fmt.Errorf("%s: %w", specFile, err)
+	}
+	if err := t.validate(); err != nil {
+		return Task{}, err
+	}
+	if err := compileCounts(t.Counts); err != nil {
+		return Task{}, err
+	}
+	t.mcpConfig, err = loadMCPConfig(dir)
+	return t, err
+}
+
+// validate checks what task.json states and the parts of the folder.
+func (t Task) validate() error {
+	switch {
+	case t.ID == "" || t.ID != filepath.Base(t.dir):
+		return fmt.Errorf("the id %q is not the folder's name", t.ID)
+	case len(t.Prompts) == 0:
 		return errors.New("no prompt")
+	case t.LimitSeconds <= 0:
+		return errors.New("limit_seconds must be positive")
+	case t.SoftCeilingTokens < 0:
+		return errors.New("soft_ceiling_tokens must not be negative")
 	}
 	for i, p := range t.Prompts {
 		if strings.TrimSpace(p) == "" {
 			return fmt.Errorf("prompt %d is empty", i+1)
 		}
 	}
-	if t.LimitSeconds <= 0 {
-		return errors.New("limit_seconds must be positive")
-	}
-	if t.SoftCeilingTokens < 0 {
-		return errors.New("soft_ceiling_tokens must not be negative")
-	}
-	if err := t.compileCounts(); err != nil {
+	if _, err := os.ReadDir(t.Files()); err != nil {
 		return err
 	}
-	return t.validateFiles()
-}
-
-// validateFiles checks the workspace, check script and optional MCP configuration.
-func (t *Task) validateFiles() error {
-	if info, err := os.Stat(t.Files()); err != nil || !info.IsDir() {
-		return fmt.Errorf("no %s folder", filesDir)
-	}
-	if _, err := os.Stat(t.Check()); err != nil {
-		return fmt.Errorf("no %s", checkFile)
-	}
-	config, err := loadMCPConfig(t.dir)
-	t.mcpConfig = config
+	_, err := os.Stat(t.Check())
 	return err
 }
 
-// loadMCPConfig reads and expands a task's optional MCP configuration.
+// taskDirMark is what mcp.json writes where its server needs the path of the
+// task's folder.
+const taskDirMark = "{{TASK_DIR}}"
+
+// loadMCPConfig reads the optional mcp.json of the task in dir, an absolute
+// path, which takes the place of taskDirMark.
 func loadMCPConfig(dir string) ([]byte, error) {
 	raw, err := os.ReadFile(filepath.Join(dir, mcpFile))
 	// [CONTRACT] tasks may omit their MCP configuration.
@@ -140,12 +152,8 @@ func loadMCPConfig(dir string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	absDir, err := filepath.Abs(dir)
-	if err != nil {
-		return nil, err
-	}
-	quoted, _ := json.Marshal(absDir)
-	raw = bytes.ReplaceAll(raw, []byte("{{TASK_DIR}}"), quoted[1:len(quoted)-1])
+	quoted, _ := json.Marshal(dir)
+	raw = bytes.ReplaceAll(raw, []byte(taskDirMark), quoted[1:len(quoted)-1])
 	var config map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &config); err != nil {
 		return nil, fmt.Errorf("%s: %w", mcpFile, err)
@@ -158,14 +166,18 @@ func loadMCPConfig(dir string) ([]byte, error) {
 	return raw, nil
 }
 
-// compileCounts compiles each count's pattern and refuses a repeated name.
-func (t *Task) compileCounts() error {
+// compileCounts compiles each count's pattern, and refuses a repeated name and
+// a status no call ends with, which would count nothing for ever.
+func compileCounts(counts []Count) error {
 	seen := map[string]bool{}
-	for i, c := range t.Counts {
+	for i, c := range counts {
 		if c.Name == "" || seen[c.Name] {
 			return fmt.Errorf("count %d: a count needs a name of its own", i+1)
 		}
 		seen[c.Name] = true
+		if c.Status != "" && !c.Status.Known() {
+			return fmt.Errorf("count %s: no call has the status %q", c.Name, c.Status)
+		}
 		if c.Args == "" {
 			continue
 		}
@@ -173,7 +185,7 @@ func (t *Task) compileCounts() error {
 		if err != nil {
 			return fmt.Errorf("count %s: %w", c.Name, err)
 		}
-		t.Counts[i].args = re
+		counts[i].pattern = re
 	}
 	return nil
 }

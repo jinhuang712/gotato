@@ -7,33 +7,32 @@ import (
 	"github.com/jinhuang712/gotato/eval/metrics"
 )
 
-// summary is the readings of one task's trials.
-type summary struct {
-	Task             string `json:"task"`
-	Trials           int    `json:"trials"`
-	Passes           int    `json:"passes"`
-	FalseCompletions int    `json:"false_completions"`
-	TimedOut         int    `json:"timed_out"`
+// total is what a set of trials spent over what passed. It holds no median, as
+// a median across different tasks means nothing.
+type total struct {
+	Trials int `json:"trials"`
+	Passes int `json:"passes"`
 	// CostUSD is the sum of the trials' costs, what was spent; it is absent
-	// when a trial's is.
+	// when a trial's is. CostPerSuccess is that over the trials that passed,
+	// absent when none did.
 	CostUSD        *float64 `json:"cost_usd,omitempty"`
 	CostPerSuccess *float64 `json:"cost_per_success,omitempty"`
+}
+
+// summary is the readings of one task's trials.
+type summary struct {
+	total
+
+	Task             string `json:"task"`
+	FalseCompletions int    `json:"false_completions"`
+	TimedOut         int    `json:"timed_out"`
 	// Readings are each reading's spread over the trials that report it, by
 	// name; a reading no trial reports is absent.
 	Readings map[string]metrics.Spread `json:"readings,omitempty"`
 	// CompactionErrors are what the failed compactions of the trials said,
 	// their cause and text, each with how many failed so; a canceled one is
-	// left out, as metrics.FailedCompactions leaves it.
+	// left out.
 	CompactionErrors map[string]int `json:"compaction_errors,omitempty"`
-}
-
-// total is what a whole run spent over what passed. It holds no median, as
-// a median across different tasks means nothing.
-type total struct {
-	Trials         int      `json:"trials"`
-	Passes         int      `json:"passes"`
-	CostUSD        *float64 `json:"cost_usd,omitempty"`
-	CostPerSuccess *float64 `json:"cost_per_success,omitempty"`
 }
 
 // runReport is a run's report: a summary per task and the run's total.
@@ -47,38 +46,42 @@ type runReport struct {
 type column struct {
 	key, title string
 	format     func(float64) string
-	of         func(metrics.Result) *float64
+	of         func(trial) *float64
 }
 
 // columns are the fixed readings, in the order the table and the JSON
 // list them.
 var columns = []column{
-	{"wall_seconds", "WALL S", oneDecimal, func(m metrics.Result) *float64 { return m.WallSeconds }},
-	{"requests", "REQUESTS", plain, func(m metrics.Result) *float64 { return number(m.Requests) }},
-	{"tool_calls", "CALLS", plain, func(m metrics.Result) *float64 { return number(m.ToolCalls) }},
-	{"wasted_calls", "WASTED", plain, func(m metrics.Result) *float64 { return number(m.WastedCalls) }},
-	{"rereads", "REREADS", plain, func(m metrics.Result) *float64 { return number(m.Rereads) }},
-	{"tool_errors", "ERRORS", plain, func(m metrics.Result) *float64 { return number(m.ToolErrors) }},
-	{"recovered_errors", "RECOVERED", plain, func(m metrics.Result) *float64 { return number(m.RecoveredErrors) }},
-	{"cost_usd", "COST", cost, func(m metrics.Result) *float64 { return m.CostUSD }},
-	{"score", "SCORE", percentOf, func(m metrics.Result) *float64 { return m.Score }},
-	{"compactions", "COMPACTIONS", plain, func(m metrics.Result) *float64 { return number(m.Compactions) }},
-	{"merges", "MERGES", plain, func(m metrics.Result) *float64 { return number(m.Merges) }},
-	{"compaction_failures", "FAILED COMPACTIONS", plain, func(m metrics.Result) *float64 { return number(m.CompactionFailures) }},
-	{"compaction_seconds", "COMPACTION S", oneDecimal, func(m metrics.Result) *float64 { return m.CompactionSeconds }},
-	{"recap_cost_usd", "RECAP COST", cost, func(m metrics.Result) *float64 { return m.RecapCostUSD }},
-	{"cache_hit_rate", "CACHE HIT", percentOf, func(m metrics.Result) *float64 { return m.CacheHitRate }},
-	{"steady_cache_hit_rate", "STEADY HIT", percentOf, func(m metrics.Result) *float64 { return m.SteadyCacheHitRate }},
-	{"context_growth", "GROWTH/REQ", rounded, func(m metrics.Result) *float64 { return m.ContextGrowth }},
-	{"cache_breaks", "CACHE BREAKS", plain, func(m metrics.Result) *float64 { return optionalNumber(m.CacheBreaks) }},
-	{"tool_result_share", "TOOL SHARE", percentOf, func(m metrics.Result) *float64 { return m.ToolResultShare }},
-	{"peak_context_tokens", "PEAK CTX", rounded, func(m metrics.Result) *float64 { return optionalNumber(m.PeakContextTokens) }},
-	{"subagents", "SUBAGENTS", plain, func(m metrics.Result) *float64 { return number(m.Subagents) }},
-	{"subagent_turns", "SUB TURNS", plain, func(m metrics.Result) *float64 { return number(m.SubagentTurns) }},
-	{"subagent_cost_usd", "SUB COST", cost, func(m metrics.Result) *float64 { return m.SubagentCostUSD }},
-	{"unpriced_subagents", "SUB UNPRICED", plain, func(m metrics.Result) *float64 { return number(m.UnpricedSubagents) }},
-	{"spawn_latency_ms", "SPAWN MS", oneDecimal, func(m metrics.Result) *float64 { return m.SpawnLatencyMS }},
-	{"bytes_after_spawn", "BYTES AFTER SPAWN", rounded, func(m metrics.Result) *float64 { return optionalNumber(m.BytesAfterSpawn) }},
+	{"wall_seconds", "WALL S", oneDecimal, func(t trial) *float64 { return t.Metrics.WallSeconds }},
+	{"requests", "REQUESTS", plain, func(t trial) *float64 { return number(t.Metrics.Requests) }},
+	{"tool_calls", "CALLS", plain, func(t trial) *float64 { return number(t.Metrics.ToolCalls) }},
+	{"wasted_calls", "WASTED", plain, func(t trial) *float64 { return number(t.Metrics.WastedCalls) }},
+	{"rereads", "REREADS", plain, func(t trial) *float64 { return number(t.Metrics.Rereads) }},
+	{"tool_errors", "ERRORS", plain, func(t trial) *float64 { return number(t.Metrics.ToolErrors) }},
+	{"recovered_errors", "RECOVERED", plain, func(t trial) *float64 { return number(t.Metrics.RecoveredErrors) }},
+	{"cost_usd", "COST", cost, func(t trial) *float64 { return t.Metrics.CostUSD }},
+	{"score", "SCORE", percent, func(t trial) *float64 { return t.Metrics.Score }},
+	{"compactions", "COMPACTIONS", plain, func(t trial) *float64 { return number(t.Metrics.Compactions) }},
+	{"merges", "MERGES", plain, func(t trial) *float64 { return number(t.Metrics.Merges) }},
+	{"compaction_failures", "FAILED COMPACTIONS", plain, func(t trial) *float64 { return number(t.Metrics.CompactionFailures) }},
+	{"compaction_seconds", "COMPACTION S", oneDecimal, func(t trial) *float64 { return t.Metrics.CompactionSeconds }},
+	{"recap_cost_usd", "RECAP COST", cost, func(t trial) *float64 { return t.Metrics.RecapCostUSD }},
+	{"cache_hit_rate", "CACHE HIT", percent, func(t trial) *float64 { return t.Metrics.CacheHitRate }},
+	{"steady_cache_hit_rate", "STEADY HIT", percent, func(t trial) *float64 { return t.Metrics.SteadyCacheHitRate }},
+	{"context_growth", "GROWTH/REQ", rounded, func(t trial) *float64 { return t.Metrics.ContextGrowth }},
+	{"cache_breaks", "CACHE BREAKS", plain, func(t trial) *float64 { return optionalNumber(t.Metrics.CacheBreaks) }},
+	{"tool_result_share", "TOOL SHARE", percent, func(t trial) *float64 { return t.Metrics.ToolResultShare }},
+	{"peak_context_tokens", "PEAK CTX", rounded, func(t trial) *float64 { return optionalNumber(t.Metrics.PeakContextTokens) }},
+	{"subagents", "SUBAGENTS", plain, func(t trial) *float64 { return number(t.Metrics.Subagents) }},
+	{"subagent_turns", "SUB TURNS", plain, func(t trial) *float64 { return number(t.Metrics.SubagentTurns) }},
+	{"subagent_cost_usd", "SUB COST", cost, func(t trial) *float64 { return t.Metrics.SubagentCostUSD }},
+	{"unpriced_subagents", "SUB UNPRICED", plain, func(t trial) *float64 { return number(t.Metrics.UnpricedSubagents) }},
+	{"spawn_latency_ms", "SPAWN MS", oneDecimal, func(t trial) *float64 { return t.Metrics.SpawnLatencyMS }},
+	{"bytes_after_spawn", "BYTES AFTER SPAWN", rounded, func(t trial) *float64 { return optionalNumber(t.Metrics.BytesAfterSpawn) }},
+	// These two are read from the trace, so that a run from before they were
+	// readings has them too.
+	{"tool_result_bytes", "RESULT BYTES", plain, func(t trial) *float64 { return optionalNumber(metrics.ToolResultBytes(t.Trace.Requests)) }},
+	{"compaction_tokens_removed", "TOKENS REMOVED", plain, func(t trial) *float64 { return optionalNumber(metrics.CompactionTokensRemoved(t.Trace.Marks)) }},
 }
 
 // reading is one named value of a trial.
@@ -89,23 +92,22 @@ type reading struct {
 
 // readingsOf is a trial's readings: the fixed ones it reports, in the
 // order of columns, then its counts by name.
-func readingsOf(m metrics.Result) []reading {
+func readingsOf(t trial) []reading {
 	var out []reading
 	for _, c := range columns {
-		if v := c.of(m); v != nil {
+		if v := c.of(t); v != nil {
 			out = append(out, reading{c.key, *v})
 		}
 	}
-	for _, name := range slices.Sorted(maps.Keys(m.Counts)) {
-		out = append(out, reading{name, float64(m.Counts[name])})
+	for _, name := range slices.Sorted(maps.Keys(t.Metrics.Counts)) {
+		out = append(out, reading{name, float64(t.Metrics.Counts[name])})
 	}
 	return out
 }
 
 // number is n as a reading.
 func number(n int) *float64 {
-	v := float64(n)
-	return &v
+	return new(float64(n))
 }
 
 // optionalNumber is *n as a reading, absent when n is.
@@ -144,13 +146,8 @@ func groupBy[T any](items []T, key func(T) string) ([]string, map[string][]T) {
 
 // summaryOf reads one task's trials.
 func summaryOf(id string, trials []trial) summary {
-	s := summary{Task: id, Trials: len(trials)}
-	results := make([]metrics.Result, len(trials))
-	for i, t := range trials {
-		results[i] = t.Metrics
-		if t.Metrics.Pass {
-			s.Passes++
-		}
+	s := summary{Task: id, total: totalOf(trials), Readings: spreadsOf(trials)}
+	for _, t := range trials {
 		if t.Metrics.FalseCompletion {
 			s.FalseCompletions++
 		}
@@ -159,24 +156,26 @@ func summaryOf(id string, trials []trial) summary {
 		}
 		s.CompactionErrors = addFailures(s.CompactionErrors, t.Trace.Marks)
 	}
-	s.CostUSD = totalCost(results)
-	s.CostPerSuccess = metrics.CostPerSuccess(results)
-	s.Readings = spreadsOf(trials)
 	return s
 }
 
-// totalOf is the total of a run's trials.
+// totalOf is the total of trials.
 func totalOf(trials []trial) total {
-	sum := total{Trials: len(trials)}
-	results := make([]metrics.Result, len(trials))
-	for i, t := range trials {
-		results[i] = t.Metrics
+	sum := total{Trials: len(trials), CostUSD: new(0.0)}
+	for _, t := range trials {
 		if t.Metrics.Pass {
 			sum.Passes++
 		}
+		switch {
+		case t.Metrics.CostUSD == nil:
+			sum.CostUSD = nil
+		case sum.CostUSD != nil:
+			*sum.CostUSD += *t.Metrics.CostUSD
+		}
 	}
-	sum.CostUSD = totalCost(results)
-	sum.CostPerSuccess = metrics.CostPerSuccess(results)
+	if sum.CostUSD != nil && sum.Passes > 0 {
+		sum.CostPerSuccess = new(*sum.CostUSD / float64(sum.Passes))
+	}
 	return sum
 }
 
@@ -184,15 +183,8 @@ func totalOf(trials []trial) total {
 func spreadsOf(trials []trial) map[string]metrics.Spread {
 	values := map[string][]float64{}
 	for _, t := range trials {
-		for _, r := range readingsOf(t.Metrics) {
+		for _, r := range readingsOf(t) {
 			values[r.name] = append(values[r.name], r.value)
-		}
-		// Derive these counts from the trace so saved runs stay comparable.
-		if n := metrics.ToolResultBytes(t.Trace.Requests); n != nil {
-			values["tool_result_bytes"] = append(values["tool_result_bytes"], float64(*n))
-		}
-		if n := metrics.CompactionTokensRemoved(t.Trace.Marks); n != nil {
-			values["compaction_tokens_removed"] = append(values["compaction_tokens_removed"], float64(*n))
 		}
 	}
 	if len(values) == 0 {
@@ -203,18 +195,6 @@ func spreadsOf(trials []trial) map[string]metrics.Spread {
 		out[name] = *metrics.SpreadOf(vs)
 	}
 	return out
-}
-
-// totalCost is the sum of the trials' costs, absent when one is.
-func totalCost(results []metrics.Result) *float64 {
-	total := 0.0
-	for _, r := range results {
-		if r.CostUSD == nil {
-			return nil
-		}
-		total += *r.CostUSD
-	}
-	return &total
 }
 
 // readingOrder is the names of the readings of any of sets: the fixed ones
