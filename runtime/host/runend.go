@@ -4,12 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
-
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/runtime/record"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // detach ends a settled Run's live Session: the messages it left in its
@@ -135,32 +132,6 @@ func (st *runState) respond(auto *compaction.AutoCompactor, result core.RunResul
 		}
 	}
 	st.out = out
-}
-
-// noteFailure publishes the Instance Event for a write of rec that failed: a
-// session_fenced when another Instance holds the Claim, and a
-// store_write_failed for any other store failure. A write refused because this
-// Instance's Liveness row lapsed is reported by liveness_lapsed instead.
-func (r *Runner) noteFailure(err error, rec *record.Record) {
-	header := core.NewHeader(models.SessionID(rec.ID()), "", 0)
-	switch {
-	case lapsed(err):
-	case errors.Is(err, store.ErrConflict):
-		r.notice(SessionFenced{Header: header, Instance: r.id(), Position: rec.Head() + 1}, agentName(rec))
-	case models.IsCode(err, models.CodeStoreFailure):
-		r.notice(StoreWriteFailed{Header: header, Code: models.CodeStoreFailure}, agentName(rec))
-	}
-}
-
-// foreignError builds the RuntimeError of a failure whose text the host did
-// not write (a Store's error, say). Message reaches HTTP clients, so it is the
-// text of a core.PublicError that err is or wraps, else the fixed fallback;
-// err itself stays on the Cause for logs.
-// [SECURITY] a Store's or Model's error can carry a DSN, a path or a secret, and Message reaches HTTP clients.
-func foreignError(code models.ErrorCode, fallback string, err error) *models.RuntimeError {
-	e := models.ErrorOf(code, core.PublicText(err, fallback))
-	e.Cause = err
-	return e
 }
 
 // canceledResponse reports a Run canceled before its live Session was built as a

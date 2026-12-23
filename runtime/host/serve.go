@@ -278,7 +278,7 @@ func (st *runState) dropFollow(runCtx context.Context) {
 	if st.follow == nil {
 		return
 	}
-	events := st.follow.dropped(models.SessionID(st.sessionID), core.DropWhyRunFailed)
+	events := st.follow.dropped(st.sessionID, core.DropWhyRunFailed)
 	st.follow = nil
 	if st.held != nil {
 		if _, err := st.held.writer.Write(runCtx, events); err == nil {

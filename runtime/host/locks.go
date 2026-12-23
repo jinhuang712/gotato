@@ -4,9 +4,6 @@ import (
 	"context"
 	"errors"
 	"sync"
-
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // sessionLocks serializes Runs per Session inside one process. Continuity
@@ -133,7 +130,7 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	}
 	defer unhold()
 	onWait := func() {
-		r.notice(RunWaiting{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy"}, "")
+		r.notice(RunWaiting{Header: sessionHeader(sessionID), Why: RunWaitingWhyBusy}, "")
 	}
 	if queue == QueuePolicyWait {
 		err = r.locks.acquire(ctx, sessionID, onWait)
@@ -142,7 +139,7 @@ func (r *Runner) sessionLock(ctx context.Context, sessionID string, queue QueueP
 	}
 	if err != nil {
 		if errors.Is(err, ErrBusy) {
-			r.notice(RunRejected{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy"}, "")
+			r.notice(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyBusy}, "")
 		}
 		return err
 	}

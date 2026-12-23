@@ -5,11 +5,9 @@ import (
 	"errors"
 	"io"
 	"sync"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // runStream is the stream of a StreamRun, and nil for a Run that nobody
@@ -116,26 +114,4 @@ func (t *tracker) get() models.RunID {
 func (t *tracker) ends(event core.Event) bool {
 	ended, ok := event.(core.RunEnded)
 	return ok && ended.RunID == t.get() && ended.RunID != ""
-}
-
-// loadedEvent and savedEvent build the Instance Event for a load or a save,
-// with the time the store took. A failure is only flagged: the store's error
-// text can name paths and hosts, and Events reach clients.
-func loadedEvent(sessionID string, messages int, elapsed time.Duration, err error) SessionLoaded {
-	return SessionLoaded{
-		Header:    core.NewHeader(models.SessionID(sessionID), "", 0),
-		Messages:  messages,
-		ElapsedMS: float64(elapsed) / float64(time.Millisecond),
-		Failed:    err != nil,
-	}
-}
-
-func savedEvent(sessionID string, runID models.RunID, messages int, stats store.WriteStats, err error) SessionSaved {
-	return SessionSaved{
-		Header:    core.NewHeader(models.SessionID(sessionID), runID, 0),
-		Messages:  messages,
-		ElapsedMS: float64(stats.Elapsed) / float64(time.Millisecond),
-		Writes:    stats.Writes,
-		Failed:    err != nil,
-	}
 }

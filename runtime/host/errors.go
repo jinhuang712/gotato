@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -35,11 +36,11 @@ var (
 	ErrUnknownTask = notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: unknown task"))
 
 	// ErrReservedKey is returned when a caller sets a Session metadata key under
-	// ReservedPrefix ("gotato."): CreateSession, RunRequest.Metadata and
-	// RunRequest.Update refuse it before anything is written, as invalid_argument
-	// (HTTP 400), and the error names the key. Those keys are the Runner's: the
-	// Agent changes only by RunRequest.Agent, a Tool is switched only by
-	// SetToolActive, and the cache key only by Fork. Match it with errors.Is.
+	// ReservedPrefix ("gotato."): every call that takes metadata refuses it
+	// before anything is written, as invalid_argument (HTTP 400), and the error
+	// names the key. Those keys are the Runner's: the Agent changes only by
+	// RunRequest.Agent, a Tool is switched only by SetToolActive, and the cache
+	// key is set only by CreateSession and Fork. Match it with errors.Is.
 	ErrReservedKey = notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a metadata key under \"gotato.\" belongs to the Runner"))
 
 	// ErrSessionExists is returned when an explicit Session ID is already taken.
@@ -72,6 +73,10 @@ var (
 	// Run gets it too when another Run is going and not that one, and so does a
 	// PauseSession of a closed Runner, which pauses nothing more.
 	ErrNoRun = models.ErrorOf(models.CodeInvalidState, "host: session has no active run")
+
+	// errRunOver tells a call that had found a Run that the Run takes nothing
+	// more: the caller looks again (gone).
+	errRunOver = models.ErrorOf(models.CodeInvalidState, "host: the run is over")
 )
 
 // refusedAtAdmission marks a refusal made before a Run started: nothing ran,
@@ -88,7 +93,7 @@ func notRunError(e *models.RuntimeError) *models.RuntimeError {
 }
 
 // notPersistedSentinel builds ErrNotPersisted. It carries store_failure, and is
-// not retryable by itself, as it was before it carried a code.
+// not retryable by itself: the Run may have run.
 func notPersistedSentinel() *models.RuntimeError {
 	e := models.ErrorOf(models.CodeStoreFailure, "host: session was not persisted")
 	e.Retryable = false
@@ -162,9 +167,8 @@ func refuseReserved(metadata map[string]string) error {
 }
 
 // The error codes only a Runner makes (decision 048). They are models.ErrorCode
-// values with the strings they always had, so a client reads the same JSON and
-// the same HTTP status; they are the host's because the core never returns
-// one.
+// values, which a client reads in JSON as it reads the core's; they are the
+// host's because the core never returns one.
 const (
 	// CodeNotWriter means a message for a Run reached an Instance that is not
 	// the Run's writer. The message did not run, and sent again to the
@@ -214,5 +218,16 @@ func errorOf(code models.ErrorCode, message string) *models.RuntimeError {
 	case CodeDraining, CodeOverloaded, CodeNotWriter:
 		e.NotRun, e.Retryable = true, true
 	}
+	return e
+}
+
+// foreignError builds the RuntimeError of a failure whose text the host did
+// not write (a Store's error, say). Message reaches HTTP clients, so it is the
+// text of a core.PublicError that err is or wraps, else the fixed fallback;
+// err itself stays on the Cause for logs.
+// [SECURITY] a Store's or Model's error can carry a DSN, a path or a secret, and Message reaches HTTP clients.
+func foreignError(code models.ErrorCode, fallback string, err error) *models.RuntimeError {
+	e := models.ErrorOf(code, core.PublicText(err, fallback))
+	e.Cause = err
 	return e
 }

@@ -272,14 +272,14 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 	// [OWNERSHIP] a detached or unsaved Run leaves the write to the persistent path.
 	switch {
 	case h.run.live == nil:
-		return models.ErrorOf(models.CodeInvalidState, "host: the run is over")
+		return errRunOver
 	case !h.run.live.Transcript().Capabilities().Durable:
 		return models.ErrorOf(models.CodeInvalidState, "host: the run is not saved")
 	}
 	events := make([]core.Event, 0, len(metadata))
 	for _, key := range slices.Sorted(maps.Keys(metadata)) {
 		events = append(events, core.MetadataChanged{
-			Header: core.NewHeader(models.SessionID(h.sessionID), "", 0), Key: key, Value: metadata[key],
+			Header: sessionHeader(h.sessionID), Key: key, Value: metadata[key],
 		})
 	}
 	_, err := writeEvents(ctx, h.run.live, events)
@@ -293,7 +293,7 @@ func (h *runHandle) send(ctx context.Context, kind MessageKind, message models.M
 	defer h.liveMu.Unlock()
 	live := h.run.live
 	if live == nil {
-		return models.ErrorOf(models.CodeInvalidState, "host: the run is over")
+		return errRunOver
 	}
 	switch kind {
 	case MessageKindFollowUp:

@@ -248,15 +248,15 @@ func validateRunRequest(request RunRequest) error {
 // admitRun admits the Run and reports it: run_rejected with why when it is
 // refused, run_requested when it is admitted.
 func (r *Runner) admitRun(ctx context.Context, handle *runHandle, admission Admission) (func(), error) {
-	header := core.NewHeader(models.SessionID(admission.SessionID), "", 0)
+	header := sessionHeader(admission.SessionID)
 	release, err := r.admit(ctx, handle, admission)
 	if err != nil {
-		why := "at_capacity"
+		why := RunRejectedWhyAtCapacity
 		switch {
 		case errors.Is(err, ErrDraining):
-			why = "draining"
+			why = RunRejectedWhyDraining
 		case errors.Is(err, ErrOverloaded):
-			why = "activation_limit"
+			why = RunRejectedWhyActivationLimit
 		}
 		r.notice(RunRejected{Header: header, Why: why}, admission.Agent)
 		return nil, err

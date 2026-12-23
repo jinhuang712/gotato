@@ -32,8 +32,7 @@ import "context"
 // Load and the Run it admits are one step and a limit never lets two Runs
 // through for one place. It must return quickly, and it must not call the
 // Runner. A Run that follows another with the messages the first left
-// (FEATURES: leftovers) is part of the Run already admitted and is not asked
-// again.
+// is part of the Run already admitted and is not asked again.
 type Admitter interface {
 	Admit(ctx context.Context, admission Admission, load Load) (release func(), err error)
 }

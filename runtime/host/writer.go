@@ -7,15 +7,15 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // The keys of what a refusal tells its caller in Details.
 const (
-	detailWriter       = "writer"
-	detailRetryAfterMS = "retry_after_ms"
+	detailWriter         = "writer"
+	detailWriterInstance = "writer_instance"
+	detailRetryAfterMS   = "retry_after_ms"
 )
 
 // notWriter answers a message for a Run that another Instance writes. It was
@@ -23,7 +23,7 @@ const (
 // advertised one, absent when it advertises none.
 func notWriter(writer store.InstanceState) *models.RuntimeError {
 	e := errorOf(CodeNotWriter, "host: the session's run is going on another instance")
-	e.Details = map[string]string{"writer_instance": writer.ID}
+	e.Details = map[string]string{detailWriterInstance: writer.ID}
 	if writer.Address != "" {
 		e.Details[detailWriter] = writer.Address
 		e.Message += " (" + writer.Address + ")"
@@ -85,6 +85,6 @@ func (r *Runner) checkWriter(ctx context.Context, sessionID string) error {
 	if err != nil || writer == nil {
 		return storeFailureOf(ctx, err)
 	}
-	r.notice(RunRejected{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "not_writer"}, "")
+	r.notice(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyNotWriter}, "")
 	return notWriter(*writer)
 }

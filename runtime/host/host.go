@@ -41,15 +41,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock"
 	"github.com/jinhuang712/gotato/runtime/host/internal/heartbeat"
 	"github.com/jinhuang712/gotato/runtime/host/internal/runs"
 	"github.com/jinhuang712/gotato/runtime/host/internal/warm"
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 

@@ -187,7 +187,7 @@ func checkActivationRejections(t *testing.T, instance *testkit.EventRecorder, id
 	}) {
 		t.Fatalf("want two run_rejected Events, one for the idle Session; got %v", instance.Kinds())
 	}
-	var reasons []string
+	var reasons []host.RunRejectedWhy
 	for _, event := range instance.OfKind(host.EventKindRunRejected) {
 		reasons = append(reasons, event.(host.RunRejected).Why)
 	}

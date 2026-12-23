@@ -6,12 +6,11 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock"
 	"github.com/jinhuang712/gotato/runtime/host/internal/warm"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -182,11 +181,11 @@ type openWait struct {
 func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWait) error {
 	remaining := wait.deadline.Sub(r.clock.Now())
 	if remaining <= 0 {
-		r.notice(RunRejected{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
+		r.notice(RunRejected{Header: sessionHeader(sessionID), Why: RunRejectedWhyBusyElsewhere}, "")
 		return busyElsewhere(r.heartbeat.Wait)
 	}
 	if !wait.waited {
-		r.notice(RunWaiting{Header: core.NewHeader(models.SessionID(sessionID), "", 0), Why: "busy_elsewhere"}, "")
+		r.notice(RunWaiting{Header: sessionHeader(sessionID), Why: RunWaitingWhyBusyElsewhere}, "")
 	}
 	wait.waited = true
 	if err := clock.Sleep(ctx, r.clock, min(wait.pause, remaining)); err != nil {

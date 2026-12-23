@@ -18,10 +18,10 @@ type followOn struct {
 
 // dropped is the message_dropped Event of each message the Run was to take,
 // with why.
-func (f *followOn) dropped(session models.SessionID, why core.DropWhy) []core.Event {
+func (f *followOn) dropped(sessionID string, why core.DropWhy) []core.Event {
 	events := make([]core.Event, 0, 1+len(f.rest))
 	for _, m := range append([]core.Queued{f.first}, f.rest...) {
-		events = append(events, core.MessageDropped{Header: core.NewHeader(session, "", 0), MessageID: m.Message.ID, Source: m.Source, Why: why})
+		events = append(events, core.MessageDropped{Header: sessionHeader(sessionID), MessageID: m.Message.ID, Source: m.Source, Why: why})
 	}
 	return events
 }

@@ -115,7 +115,7 @@ func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, mode
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	if h.run.live == nil {
-		return 0, "", models.ErrorOf(models.CodeInvalidState, "host: the run is over")
+		return 0, "", errRunOver
 	}
 	message := newNotice(models.NoticeSourceService, kind, text)
 	message.ID = newMessageID()
@@ -167,7 +167,7 @@ func writeNoticeQueued(ctx context.Context, writer *store.Writer, request Notice
 		err = notRunError(models.ErrorOf(models.CodeLimitExceeded, "host: the notice queue is full"))
 	default:
 		written, err = writer.Write(ctx, []core.Event{core.NoticeQueued{
-			Header:    core.NewHeader(models.SessionID(request.SessionID), "", 0),
+			Header:    sessionHeader(request.SessionID),
 			MessageID: id, NoticeKind: request.Kind, Source: models.NoticeSourceService, Text: request.Text,
 		}})
 	}

@@ -6,9 +6,8 @@ import (
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
-	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // Compact compacts a Session explicitly, under the Session lock, and closes a

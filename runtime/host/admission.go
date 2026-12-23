@@ -79,12 +79,12 @@ func (r refusal) Unwrap() error { return r.err }
 func (r *Runner) admit(ctx context.Context, handle *runHandle, admission Admission) (func(), error) {
 	decide := func(counts runs.Counts) (release func(), err error) {
 		defer func() {
-			// [CONTRACT] a panic in the Admitter refuses the Run; it does not take the Runner down with the table's lock held.
+			// [LIVENESS] a panic in the Admitter refuses the Run; it does not take the Runner down with the table's lock held.
 			if p := recover(); p != nil {
 				release, err = nil, refusal{fmt.Errorf("host: the admitter panicked: %v", p)}
 			}
 		}()
-		release, err = r.admitter.Admit(ctx, admission, Load{ActiveRuns: counts.ActiveRuns, ActiveSessions: counts.ActiveSessions, WarmSessions: counts.WarmSessions})
+		release, err = r.admitter.Admit(ctx, admission, Load(counts))
 		if err != nil {
 			return nil, refusal{err}
 		}
@@ -119,16 +119,16 @@ func admissionOf(request RunRequest, task *taskRun) Admission {
 // admitError is the Run's error for the table's refusal err, or nil when the
 // table admitted the Run.
 func admitError(err error) error {
-	var refused refusal
 	switch {
 	case errors.Is(err, runs.ErrDraining):
 		return ErrDraining
 	case errors.Is(err, runs.ErrOverloaded):
 		return ErrOverloaded
-	case errors.As(err, &refused):
+	}
+	if refused, ok := errors.AsType[refusal](err); ok {
 		return refusedByAdmitter(refused.err)
 	}
-	return nil
+	return err
 }
 
 // endAdmission is the func that ends an admission, once: the Admitter's

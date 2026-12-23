@@ -165,7 +165,7 @@ func TestLimitsIsTheDefaultAdmitter(t *testing.T) {
 				if !errors.Is(err, host.ErrCapacity) || !models.NotRun(err) || !models.Retryable(err) || !models.IsCode(err, models.CodeLimitExceeded) {
 					t.Fatalf("Run past MaxActiveRuns = %v, want ErrCapacity, limit_exceeded, not run and retryable", err)
 				}
-				rejections := func() (whys []string) {
+				rejections := func() (whys []host.RunRejectedWhy) {
 					for _, event := range rec.Events() {
 						if r, ok := event.(host.RunRejected); ok {
 							whys = append(whys, r.Why)

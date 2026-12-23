@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/jinhuang712/gotato/runtime/record"
-
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 

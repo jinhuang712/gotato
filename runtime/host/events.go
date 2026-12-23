@@ -1,8 +1,11 @@
 package host
 
 import (
+	"time"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // The Runner's Instance Events (decision 048): the Events that happen where no
@@ -13,7 +16,7 @@ import (
 //
 // Each type embeds core.Header and states its Kind and Class, as an Event
 // type of any package does, so core.MarshalEvent writes it as one flat object
-// whose "kind" names it, with the same kinds and fields as before.
+// whose "kind" names it.
 // core.UnmarshalEvent reads it back as a core.UnknownEvent: Gotato ships no
 // Go client that needs more. Encode one with core.MarshalEvent, not with
 // encoding/json alone, which would leave the kind out.
@@ -44,17 +47,50 @@ type RunRequested struct {
 type RunWaiting struct {
 	core.Header
 
-	Why string `json:"why,omitempty"`
+	Why RunWaitingWhy `json:"why,omitempty"`
 }
 
-// RunRejected is published when a request is refused, with why: "busy",
-// "at_capacity", "draining", or "activation_limit" when the Instance is past
-// its hard limit of active Sessions. An Instance Event.
+// RunWaitingWhy says why a request waits.
+type RunWaitingWhy string
+
+const (
+	// RunWaitingWhyBusy means that a Run or a change of the Session goes on this
+	// Instance.
+	RunWaitingWhyBusy RunWaitingWhy = "busy"
+	// RunWaitingWhyBusyElsewhere means that another live Instance uses the
+	// Session.
+	RunWaitingWhyBusyElsewhere RunWaitingWhy = "busy_elsewhere"
+)
+
+// RunRejected is published when a request is refused, with why. An Instance
+// Event.
 type RunRejected struct {
 	core.Header
 
-	Why string `json:"why"`
+	Why RunRejectedWhy `json:"why"`
 }
+
+// RunRejectedWhy says why a request was refused.
+type RunRejectedWhy string
+
+const (
+	// RunRejectedWhyBusy means that the Session was busy on this Instance, and
+	// the queue policy is to refuse.
+	RunRejectedWhyBusy RunRejectedWhy = "busy"
+	// RunRejectedWhyBusyElsewhere means that another live Instance used the
+	// Session for as long as the request could wait.
+	RunRejectedWhyBusyElsewhere RunRejectedWhy = "busy_elsewhere"
+	// RunRejectedWhyAtCapacity means that the Admitter refused the Run.
+	RunRejectedWhyAtCapacity RunRejectedWhy = "at_capacity"
+	// RunRejectedWhyDraining means that the Instance drains.
+	RunRejectedWhyDraining RunRejectedWhy = "draining"
+	// RunRejectedWhyActivationLimit means that the Instance is at its hard limit
+	// of active Sessions.
+	RunRejectedWhyActivationLimit RunRejectedWhy = "activation_limit"
+	// RunRejectedWhyNotWriter means that the Session's Run goes on another live
+	// Instance, which the refusal names.
+	RunRejectedWhyNotWriter RunRejectedWhy = "not_writer"
+)
 
 // SessionFenced is published when a write is refused because another Instance
 // holds the Claim. An Instance Event.
@@ -161,3 +197,30 @@ func (StoreWriteFailed) Kind() core.EventKind { return EventKindStoreWriteFailed
 
 // Class implements core.Event.
 func (StoreWriteFailed) Class() core.EventClass { return core.EventClassInstance }
+
+// sessionHeader is the Header of an Event of a Session that belongs to no Run.
+func sessionHeader(sessionID string) core.Header {
+	return core.NewHeader(models.SessionID(sessionID), "", 0)
+}
+
+// loadedEvent and savedEvent build the Instance Event for a load or a save,
+// with the time the store took. A failure is only flagged: the store's error
+// text can name paths and hosts, and Events reach clients.
+func loadedEvent(sessionID string, messages int, elapsed time.Duration, err error) SessionLoaded {
+	return SessionLoaded{
+		Header:    sessionHeader(sessionID),
+		Messages:  messages,
+		ElapsedMS: float64(elapsed) / float64(time.Millisecond),
+		Failed:    err != nil,
+	}
+}
+
+func savedEvent(sessionID string, runID models.RunID, messages int, stats store.WriteStats, err error) SessionSaved {
+	return SessionSaved{
+		Header:    core.NewHeader(models.SessionID(sessionID), runID, 0),
+		Messages:  messages,
+		ElapsedMS: float64(stats.Elapsed) / float64(time.Millisecond),
+		Writes:    stats.Writes,
+		Failed:    err != nil,
+	}
+}

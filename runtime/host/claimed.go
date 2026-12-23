@@ -177,6 +177,21 @@ func (c *claimed) leave(why core.UnloadWhy) {
 	}
 }
 
+// noteFailure publishes the Instance Event for a write of rec that failed: a
+// session_fenced when another Instance holds the Claim, and a
+// store_write_failed for any other store failure. A write refused because this
+// Instance's Liveness row lapsed is reported by liveness_lapsed instead.
+func (r *Runner) noteFailure(err error, rec *record.Record) {
+	header := sessionHeader(rec.ID())
+	switch {
+	case lapsed(err):
+	case errors.Is(err, store.ErrConflict):
+		r.notice(SessionFenced{Header: header, Instance: r.id(), Position: rec.Head() + 1}, agentName(rec))
+	case models.IsCode(err, models.CodeStoreFailure):
+		r.notice(StoreWriteFailed{Header: header, Code: models.CodeStoreFailure}, agentName(rec))
+	}
+}
+
 // agentName is the name of the Agent of the Session rec holds.
 func agentName(rec *record.Record) string {
 	name, _ := rec.Get(metaAgent)

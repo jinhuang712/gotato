@@ -4,13 +4,12 @@ import (
 	"context"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
-	"github.com/jinhuang712/gotato/runtime/record"
-
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/runtime/host/internal/warm"
 	"github.com/jinhuang712/gotato/runtime/profile"
+	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -164,7 +163,7 @@ func (r *Runner) trimWarm() {
 
 // unloaded tells the Instance's subscribers that a Session left memory.
 func (r *Runner) unloaded(id, agent string, why core.UnloadWhy) {
-	r.notice(core.SessionUnloaded{Header: core.NewHeader(models.SessionID(id), "", 0), Why: why}, agent)
+	r.notice(core.SessionUnloaded{Header: sessionHeader(id), Why: why}, agent)
 }
 
 // dropAllWarm lets go of every warm copy, with why, canceling any idle
