@@ -149,6 +149,16 @@ Cost, Cache and Speed now show only their own summaries. Choose Open usage on a 
 
 ---
 
+A request costs what the model costs that it was sent to. Before, the price was found by the name the provider answered under, so a name with a date, or one that two providers sell, could take the price of another model.
+
+Each card shows the whole of what its view shows a part of:
+
+- the average time to the first token leaves out a reply that was stopped, as the Speed view does;
+- the line over the request ledger speaks of the cache when the Cache view counts a miss, and no longer of a cache that was reused nearly whole;
+- the cost and the cache count a request as its reply ends, where they waited for the tools it called.
+
+Context can be previewed and compacted again once a Run was cut off in the middle of a compaction, where it stayed busy for good, also after a crash once the next message is sent. When the report cannot be written, Copy report as JSON says so and leaves the clipboard alone.
+
 <a id="desktop-changelog-model"></a>
 ### Model
 

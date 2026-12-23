@@ -55,7 +55,7 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 <a id="harness-spec-configuration-soft"></a>
 ## Soft compaction ceiling suggestions
 
-For each model, the Daemon computes a suggested `soft_ceiling_tokens` value from the newest 500 stored conversations (replaying token counts at candidate ceilings against model rates, prompt caching, and historical post-compaction rereads). A suggestion is surfaced only when supported by at least 20 compactions across multiple conversations, stable within 25%, and saving at least 5% at both bounds. `GET /daemon/v1/models/soft-ceilings` returns active ceilings (and with `?suggest=true`, suggestions and estimated cost/time/compaction deltas); `POST` sets or clears a model's ceiling in `models.json`.
+For each model, the Daemon computes a suggested `soft_ceiling_tokens` value from the newest 500 stored conversations (replaying token counts at candidate ceilings against model rates, prompt caching, and historical post-compaction rereads). A suggestion is surfaced only when supported by at least 20 compactions across multiple conversations, stable within 25%, and saving at least 5% at both bounds. `GET /daemon/v1/models/soft-ceilings` returns the active ceilings, each beside the hard one past which a conversation is compacted before the next model call (and with `?suggest=true`, suggestions and estimated cost/time/compaction deltas); `POST` sets or clears a model's ceiling in `models.json`.
 
 <a id="harness-spec-configuration-mcp-servers"></a>
 ## MCP servers file (`mcp.json`)

@@ -201,6 +201,7 @@ What cannot be read or changed is told once and in one form, the path first:
 `workspace.json` is a settings file like the others: only its person can read it, and a change that changes nothing writes nothing.
 
 Breaking Go API change. `rules.Dir`, from `DirOf` or `DirFor`, with a `Revision` replaces `rules.Store`, `SaveRequest` and `ScanDir`. In `registry` a file of instructions is an `InstructionsDoc` and a rule is a `rules.File`; a `Snapshot` has `InstructionFiles` and `Rules`. `postoffice.RulesChanged` and `SkillsChanged` build the one letter of a change. `harness.Config.NameWorkspace` names the workspace of a stored Session, and nil keeps what is stored.
+- The soft ceilings of the models come with the hard one: the size past which a conversation is compacted before the next model call. A Client no longer works it out by a rule of its own.
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
