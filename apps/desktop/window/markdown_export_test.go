@@ -17,12 +17,14 @@ func TestConversationMarkdown(t *testing.T) {
 		{Kind: timeline.ItemThinking, Text: "hidden thoughts"},
 		{Kind: timeline.ItemTool, Tool: &timeline.ToolCall{ToolID: contract.ToolRead, Summary: "a.go", State: timeline.ToolOK}},
 		{Kind: timeline.ItemTool, Tool: &timeline.ToolCall{ToolID: contract.ToolBash, Summary: "echo `x`", State: timeline.ToolFailed}},
+		{Kind: timeline.ItemTool, Tool: &timeline.ToolCall{ToolID: contract.ToolBash, Summary: "sleep 9", State: timeline.ToolFailed, Interrupted: true}},
 		{Kind: timeline.ItemNotice, Text: "Back after a while"},
 		{Kind: timeline.ItemReply, Text: "Done: **all green**.\n"},
 	}
 	want := "> Fix the tests.\n>\n> Then tell me.\n\n" +
 		"Read `a.go`\n\n" +
 		"Ran `` echo `x` ``, failed\n\n" +
+		"Ran `sleep 9`, interrupted\n\n" +
 		"Done: **all green**.\n"
 	if got := conversationMarkdown(items); got != want {
 		t.Errorf("got\n%q\nwant\n%q", got, want)

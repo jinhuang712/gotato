@@ -42,18 +42,11 @@ func toolVerb(t *timeline.ToolCall) string {
 // nothing, and so does one still to end, whose line counts its seconds
 // itself.
 func toolMeta(t *timeline.ToolCall) string {
-	switch t.State {
-	case timeline.ToolPending, timeline.ToolRunning:
+	if t.State == timeline.ToolPending || t.State == timeline.ToolRunning {
 		return ""
-	case timeline.ToolCanceled:
-		return "stopped"
-	case timeline.ToolFailed:
-		if t.Interrupted {
-			return "interrupted"
-		}
-		return "failed"
-	case timeline.ToolBlocked:
-		return "blocked"
+	}
+	if word := endWord(t); word != "" {
+		return word
 	}
 	if added, ok := t.Metadata[contract.MetaAdded]; ok {
 		return "+" + added + " −" + t.Metadata[contract.MetaRemoved]

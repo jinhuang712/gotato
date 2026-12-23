@@ -77,16 +77,19 @@ func toolMarkdown(t *timeline.ToolCall) string {
 	if t.Summary != "" {
 		line += " " + codeSpan(t.Summary)
 	}
-	if word := endWord(t.State); word != "" {
+	if word := endWord(t); word != "" {
 		line += ", " + word
 	}
 	return line
 }
 
 // endWord says how a tool call that did not go well ended.
-func endWord(state timeline.ToolState) string {
-	switch state {
+func endWord(t *timeline.ToolCall) string {
+	switch t.State {
 	case timeline.ToolFailed:
+		if t.Interrupted {
+			return "interrupted"
+		}
 		return "failed"
 	case timeline.ToolBlocked:
 		return "blocked"
