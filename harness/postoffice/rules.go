@@ -97,7 +97,7 @@ func RulesChanged(sessionID string, files []InstructionsChange, changed []RuleCh
 			parts = append(parts, s.listed())
 		}
 	}
-	return Letter{SessionID: sessionID, Kind: NoticeRulesChanged, Text: strings.Join(parts, "\n")}, true
+	return Letter{SessionID: sessionID, Kind: LetterRulesChanged, Text: strings.Join(parts, "\n")}, true
 }
 
 func instructionsSentence(f InstructionsChange) ruleSentence {
@@ -184,5 +184,5 @@ func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Lett
 		}
 		lines = append(lines, rules.RenderOne(r))
 	}
-	return Letter{SessionID: sessionID, Kind: NoticeRulesActivated, Text: contract.ActivatedRules(keys, strings.Join(lines, "\n"))}
+	return Letter{SessionID: sessionID, Kind: LetterRulesActivated, Text: contract.ActivatedRules(keys, strings.Join(lines, "\n"))}
 }

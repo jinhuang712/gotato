@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// pathRulePreparer runs after segmentNoticePreparer in PrepareTurn so file
+// pathRulePreparer runs after segmentLetterPreparer in PrepareTurn so file
 // accesses made during the latest tool batch automatically append matching
 // path-scoped rules at the Context tail without mutating earlier messages.
 type pathRulePreparer struct{ h *Harness }
@@ -180,21 +180,21 @@ func uniqueChronological(rev []string) []string {
 func activePathRuleKeys(tail []models.Message) map[string]bool {
 	active := map[string]bool{}
 	for _, m := range tail {
-		applyPathRuleNotice(active, m)
+		applyPathRuleLetter(active, m)
 	}
 	return active
 }
 
-func applyPathRuleNotice(active map[string]bool, m models.Message) {
+func applyPathRuleLetter(active map[string]bool, m models.Message) {
 	if m.Role != models.RoleNotice || m.Notice == nil {
 		return
 	}
 	switch m.Notice.Kind {
-	case postoffice.NoticeRulesActivated:
+	case postoffice.LetterRulesActivated:
 		for _, k := range contract.ActivatedRuleKeys(models.TextOf(m)) {
 			active[k] = true
 		}
-	case postoffice.NoticeRulesChanged:
+	case postoffice.LetterRulesChanged:
 		for _, k := range contract.RemovedRuleKeys(models.TextOf(m)) {
 			delete(active, k)
 		}

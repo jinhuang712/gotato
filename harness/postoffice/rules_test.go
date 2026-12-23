@@ -34,8 +34,8 @@ func TestSeventeenChangedRulesAreOneNotice(t *testing.T) {
 	if !ok {
 		t.Fatal("17 changes built no letter")
 	}
-	if letter.Kind != postoffice.NoticeRulesChanged {
-		t.Fatalf("kind = %q, want %q", letter.Kind, postoffice.NoticeRulesChanged)
+	if letter.Kind != postoffice.LetterRulesChanged {
+		t.Fatalf("kind = %q, want %q", letter.Kind, postoffice.LetterRulesChanged)
 	}
 	for i := 1; i <= 17; i++ {
 		want := fmt.Sprintf("Body rule-%02d", i)
@@ -53,7 +53,7 @@ func TestOneChangedFileIsToldAlone(t *testing.T) {
 	letter, ok := postoffice.RulesChanged("s1", []postoffice.InstructionsChange{
 		{Path: "/ws/AGENTS.md", Kind: postoffice.ChangeEdited, Content: "Updated."},
 	}, nil)
-	want := postoffice.Letter{SessionID: "s1", Kind: postoffice.NoticeRulesChanged,
+	want := postoffice.Letter{SessionID: "s1", Kind: postoffice.LetterRulesChanged,
 		Text: "The rules in /ws/AGENTS.md were changed during this conversation. The replies above were given the earlier rules, which said something else.\n" +
 			"<instructions path=\"/ws/AGENTS.md\">\nUpdated.\n</instructions>"}
 	if !ok || letter != want {
@@ -129,8 +129,8 @@ func TestRulesActivatedAndRemovedHeaderKeyRoundTripAndSpoofResistance(t *testing
 			Body:     "Use gofmt.",
 		},
 	})
-	if activated.Kind != postoffice.NoticeRulesActivated {
-		t.Fatalf("kind = %q, want %q", activated.Kind, postoffice.NoticeRulesActivated)
+	if activated.Kind != postoffice.LetterRulesActivated {
+		t.Fatalf("kind = %q, want %q", activated.Kind, postoffice.LetterRulesActivated)
 	}
 	gotKeys := contract.ActivatedRuleKeys(activated.Text)
 	if len(gotKeys) != 2 || gotKeys[0] != key2 || gotKeys[1] != key1 {

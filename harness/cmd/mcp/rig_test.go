@@ -277,11 +277,11 @@ func resultOf(request models.ModelRequest, id models.ToolCallID) string {
 }
 
 // offersOpen begins a notice, as a request holds it, that tells of tools.
-const offersOpen = "<system:" + postoffice.NoticeToolsOffered + ">"
+const offersOpen = "<system:" + postoffice.LetterToolsOffered + ">"
 
 // serverTools names the tools of MCP servers a request tells its model of.
 func serverTools(request models.ModelRequest) []string {
-	const kind = postoffice.NoticeToolsOffered
+	const kind = postoffice.LetterToolsOffered
 	messages := slices.Clone(request.Messages)
 	for i, m := range messages {
 		text, ok := strings.CutPrefix(models.TextOf(m), offersOpen)

@@ -11,31 +11,32 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The kinds of the notices the harness writes, in the order of the table.
+// The kinds of the letters: the notices the harness writes, in the order of the
+// table.
 const (
-	// NoticeModelChanged tells a model it took a conversation over from another.
-	NoticeModelChanged = "model_changed"
-	// NoticeWorkspaceContext carries the rules, the folders and the skills of a
+	// LetterModelChanged tells a model it took a conversation over from another.
+	LetterModelChanged = "model_changed"
+	// LetterWorkspaceContext carries the rules, the folders and the skills of a
 	// Session's workspace.
-	NoticeWorkspaceContext = contract.LetterWorkspaceContext
-	// NoticeRulesChanged tells a model that a rule file changed between two Runs.
-	NoticeRulesChanged = contract.LetterRulesChanged
-	// NoticeRulesActivated carries the rules of the files a tool touched.
-	NoticeRulesActivated = contract.LetterRulesActivated
-	// NoticeSkillChanged tells a model that a skill changed between two Runs.
-	NoticeSkillChanged = "skill_changed"
-	// NoticeToolsOffered tells a model which tools it runs with call, by their
+	LetterWorkspaceContext = contract.LetterWorkspaceContext
+	// LetterRulesChanged tells a model that a rule file changed between two Runs.
+	LetterRulesChanged = contract.LetterRulesChanged
+	// LetterRulesActivated carries the rules of the files a tool touched.
+	LetterRulesActivated = contract.LetterRulesActivated
+	// LetterSkillChanged tells a model that a skill changed between two Runs.
+	LetterSkillChanged = "skill_changed"
+	// LetterToolsOffered tells a model which tools it runs with call, by their
 	// definitions. It is appended to the conversation, so a tool that comes, goes
 	// or changes leaves the request before it as it was.
-	NoticeToolsOffered = contract.LetterToolsOffered
-	// NoticeRunStopped tells a model the Run before its own was stopped.
-	NoticeRunStopped = "run_stopped"
-	// NoticeSessionRewound tells a model the conversation went back, and that
+	LetterToolsOffered = contract.LetterToolsOffered
+	// LetterRunStopped tells a model the Run before its own was stopped.
+	LetterRunStopped = "run_stopped"
+	// LetterSessionRewound tells a model the conversation went back, and that
 	// what the tools changed did not.
-	NoticeSessionRewound = "session_rewound"
-	// NoticeSegmentClosed marks a change of files or reports the skills and
+	LetterSessionRewound = "session_rewound"
+	// LetterSegmentClosed marks a change of files or reports the skills and
 	// background tasks a compaction took out of sight.
-	NoticeSegmentClosed = "segment_closed"
+	LetterSegmentClosed = "segment_closed"
 )
 
 // ChangeKind is what happened to a rule or a skill between two Runs, as a notice
@@ -90,39 +91,39 @@ var table = []Row{
 		When: "a message starts a Run after 30 minutes idle",
 	},
 	{
-		Kind: NoticeModelChanged, Writer: WriterHarness,
+		Kind: LetterModelChanged, Writer: WriterHarness,
 		When: "the model of the Run about to start is not the one that wrote the replies above",
 	},
 	{
-		Kind: NoticeWorkspaceContext, Writer: WriterHarness,
+		Kind: LetterWorkspaceContext, Writer: WriterHarness,
 		When: "a Session starts its first Run, its workspace or folder instructions change, or a compaction closes its earlier workspace context",
 	},
 	{
-		Kind: NoticeRulesChanged, Writer: WriterHarness,
+		Kind: LetterRulesChanged, Writer: WriterHarness,
 		When: "a rule file of the Run about to start was added, changed or removed since the Session's last Run",
 	},
 	{
-		Kind: NoticeRulesActivated, Writer: WriterHarness,
+		Kind: LetterRulesActivated, Writer: WriterHarness,
 		When: "a file tool reads, writes, edits, or views, or a command changes, a path matching one or more path-scoped rules not yet active in the Context",
 	},
 	{
-		Kind: NoticeSkillChanged, Writer: WriterHarness,
+		Kind: LetterSkillChanged, Writer: WriterHarness,
 		When: "a new skill was added, or a skill whose text the Context holds was changed or removed since the Session's last Run",
 	},
 	{
-		Kind: NoticeToolsOffered, Writer: WriterHarness,
+		Kind: LetterToolsOffered, Writer: WriterHarness,
 		When: "the tools the model runs with call are not the ones the Context tells it of: at the first Turn, after a compaction, and when a tool came, went or changed",
 	},
 	{
-		Kind: NoticeRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
+		Kind: LetterRunStopped, Writer: WriterHarness, Event: core.EventKindRunEnded,
 		When: "a Run ended as canceled",
 	},
 	{
-		Kind: NoticeSessionRewound, Writer: WriterHarness, Event: core.EventKindSessionRewound,
+		Kind: LetterSessionRewound, Writer: WriterHarness, Event: core.EventKindSessionRewound,
 		When: "the Session went back past a tool call, or was forked from before one",
 	},
 	{
-		Kind: NoticeSegmentClosed, Writer: WriterHarness, Event: core.EventKindSegmentClosed,
+		Kind: LetterSegmentClosed, Writer: WriterHarness, Event: core.EventKindSegmentClosed,
 		When: "a Segment closed over a changed file or a loaded skill, or while a background task ran",
 	},
 }
@@ -147,7 +148,7 @@ func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks 
 	if len(said) == 0 {
 		return Letter{}, false
 	}
-	return Letter{SessionID: sessionID, Kind: NoticeSegmentClosed, Text: fmt.Sprintf("Segment %d closed. %s", segment, strings.Join(said, " "))}, true
+	return Letter{SessionID: sessionID, Kind: LetterSegmentClosed, Text: fmt.Sprintf("Segment %d closed. %s", segment, strings.Join(said, " "))}, true
 }
 
 // Table returns every kind of notice, in the order the table lists them.
@@ -169,13 +170,13 @@ func ModelChanged(sessionID, wrote, now string) (Letter, bool) {
 	text := "The model answering this conversation changed from " + wrote + " to " + now +
 		". The replies above were written by " + wrote + ", which was shown the results of its tool calls in full; " +
 		"a result may be shown differently now."
-	return Letter{SessionID: sessionID, Kind: NoticeModelChanged, Text: text}, true
+	return Letter{SessionID: sessionID, Kind: LetterModelChanged, Text: text}, true
 }
 
 // WorkspaceContext builds the append-only Session context notice carrying the
 // workspace binding, rules, folder instructions, and skill catalog.
 func WorkspaceContext(sessionID, content string) Letter {
-	return Letter{SessionID: sessionID, Kind: NoticeWorkspaceContext, Text: content}
+	return Letter{SessionID: sessionID, Kind: LetterWorkspaceContext, Text: content}
 }
 
 // SkillChange is one change of the skills a model knows of: a skill that became
@@ -201,7 +202,7 @@ func SkillsChanged(sessionID string, changes []SkillChange) (Letter, bool) {
 			text += "\n- " + skillSentence(change)
 		}
 	}
-	return Letter{SessionID: sessionID, Kind: NoticeSkillChanged, Text: text}, true
+	return Letter{SessionID: sessionID, Kind: LetterSkillChanged, Text: text}, true
 }
 
 func skillSentence(c SkillChange) string {
@@ -236,7 +237,7 @@ func RunStopped(ended core.RunEnded) (Letter, bool) {
 	if ended.Status != core.RunStatusCanceled {
 		return Letter{}, false
 	}
-	return Letter{SessionID: string(ended.SessionID), Kind: NoticeRunStopped, Text: runStoppedText}, true
+	return Letter{SessionID: string(ended.SessionID), Kind: LetterRunStopped, Text: runStoppedText}, true
 }
 
 // sessionRewoundText is what a model reads after the conversation went back:
@@ -253,11 +254,11 @@ const sessionRewoundText = "The conversation went back to this point, and what f
 // or straddled kept, since nothing was left changed, and when the same letter
 // already waits from an earlier time.
 func SessionRewound(sessionID string, kept uint64, waiting []core.PendingNotice, events []core.Event) (Letter, bool) {
-	waits := slices.ContainsFunc(waiting, func(n core.PendingNotice) bool { return n.Kind == NoticeSessionRewound })
+	waits := slices.ContainsFunc(waiting, func(n core.PendingNotice) bool { return n.Kind == LetterSessionRewound })
 	if waits || !toolRanAfter(events, kept) {
 		return Letter{}, false
 	}
-	return Letter{SessionID: sessionID, Kind: NoticeSessionRewound, Text: sessionRewoundText}, true
+	return Letter{SessionID: sessionID, Kind: LetterSessionRewound, Text: sessionRewoundText}, true
 }
 
 // toolRanAfter reports whether a tool ran after the Event kept: a call that

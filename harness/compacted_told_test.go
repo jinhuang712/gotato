@@ -38,7 +38,7 @@ func (r *rig) lettersOf(id, kind string, after uint64) []string {
 func (r *rig) toldOf(id string, after uint64) []string {
 	r.t.Helper()
 	var out []string
-	for _, text := range r.lettersOf(id, postoffice.NoticeSegmentClosed, after) {
+	for _, text := range r.lettersOf(id, postoffice.LetterSegmentClosed, after) {
 		number, _, _ := strings.Cut(strings.TrimPrefix(text, "Segment "), " ")
 		out = append(out, number)
 	}
@@ -189,7 +189,7 @@ func TestNothingWrittenMeanwhileHidesACompaction(t *testing.T) {
 					t.Fatal(err)
 				}
 				prepare := func() core.TurnPrepared {
-					prepared, err := segmentNoticePreparer{h: r.h}.PrepareTurn(ctx, core.PendingTurn{SessionID: models.SessionID(id), Transcript: writer})
+					prepared, err := segmentLetterPreparer{h: r.h}.PrepareTurn(ctx, core.PendingTurn{SessionID: models.SessionID(id), Transcript: writer})
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -201,7 +201,7 @@ func TestNothingWrittenMeanwhileHidesACompaction(t *testing.T) {
 				if got := r.toldOf(id, before); !slices.Equal(got, compaction.told) {
 					t.Errorf("told of Segments %q, want %q", got, compaction.told)
 				}
-				if got := r.lettersOf(id, postoffice.NoticeWorkspaceContext, before); len(got) != 1 || !strings.Contains(got[0], "rule alpha") {
+				if got := r.lettersOf(id, postoffice.LetterWorkspaceContext, before); len(got) != 1 || !strings.Contains(got[0], "rule alpha") {
 					t.Errorf("workspace contexts sent = %q, want the one", got)
 				}
 				disk.write("rule beta")

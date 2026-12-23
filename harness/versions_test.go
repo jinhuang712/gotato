@@ -26,11 +26,11 @@ func TestAWorkspaceDeltaIsNoBaseline(t *testing.T) {
 	encoded, _ := json.Marshal(now)
 	tail := []models.Message{{
 		Role:   models.RoleNotice,
-		Notice: &models.NoticeInfo{Kind: postoffice.NoticeWorkspaceContext},
+		Notice: &models.NoticeInfo{Kind: postoffice.LetterWorkspaceContext},
 		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: "<workspace>\n/wsA\n</workspace>"}},
 	}}
 	plan := planConfigLetters("s1", string(given), string(encoded), tail, now)
-	if len(plan.required) != 1 || plan.required[0].Kind != postoffice.NoticeWorkspaceContext {
+	if len(plan.required) != 1 || plan.required[0].Kind != postoffice.LetterWorkspaceContext {
 		t.Fatalf("required letters = %+v, want [workspace_context]", plan.required)
 	}
 	// H2: delta notice is explicitly tagged so compaction never mistakes it for a full baseline.
@@ -39,7 +39,7 @@ func TestAWorkspaceDeltaIsNoBaseline(t *testing.T) {
 	}
 	deltaMsg := models.Message{
 		Role:   models.RoleNotice,
-		Notice: &models.NoticeInfo{Kind: postoffice.NoticeWorkspaceContext},
+		Notice: &models.NoticeInfo{Kind: postoffice.LetterWorkspaceContext},
 		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: plan.required[0].Text}},
 	}
 	if hasFullWorkspaceBaseline([]models.Message{deltaMsg}) {
@@ -72,7 +72,7 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 
 	var sent []string
 	r.h.office = postoffice.New(func(_ context.Context, req host.NoticeRequest) (host.NoticeResult, error) {
-		if req.Kind == postoffice.NoticeSkillChanged {
+		if req.Kind == postoffice.LetterSkillChanged {
 			return host.NoticeResult{}, errors.New("queue full")
 		}
 		sent = append(sent, req.Kind)
@@ -80,7 +80,7 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 	})
 	// Pre-populate a pending identical delta to verify deduplication on retry.
 	deltaText := workspaceDelta(before, now)
-	pending := []core.PendingNotice{{Kind: postoffice.NoticeWorkspaceContext, Text: deltaText}}
+	pending := []core.PendingNotice{{Kind: postoffice.LetterWorkspaceContext, Text: deltaText}}
 	if !hasPendingLetter(pending, postoffice.WorkspaceContext("s1", deltaText)) {
 		t.Fatal("hasPendingLetter failed to recognize identical pending notice")
 	}
@@ -102,7 +102,7 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 	if committed.Skills["sk"] != "v1" {
 		t.Fatalf("a skill whose notice failed should stay at v1 for a retry, got %v", committed.Skills)
 	}
-	if len(sent) == 0 || sent[0] != postoffice.NoticeWorkspaceContext {
+	if len(sent) == 0 || sent[0] != postoffice.LetterWorkspaceContext {
 		t.Fatalf("required notice not sent first: %v", sent)
 	}
 }

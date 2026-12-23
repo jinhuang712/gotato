@@ -340,7 +340,7 @@ func hasFullWorkspaceBaseline(messages []models.Message) bool {
 
 func lastFullWorkspaceContext(messages []models.Message) string {
 	for _, m := range slices.Backward(messages) {
-		if m.Role == models.RoleNotice && m.Notice != nil && m.Notice.Kind == postoffice.NoticeWorkspaceContext {
+		if m.Role == models.RoleNotice && m.Notice != nil && m.Notice.Kind == postoffice.LetterWorkspaceContext {
 			if text := models.TextOf(m); contract.IsFullWorkspaceContext(text) {
 				return text
 			}

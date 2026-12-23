@@ -78,7 +78,7 @@ type runAdmission struct {
 	hasRemember bool
 	rememberRun models.RunID
 	// toldSegment is the number of the last Segment the model was told of, or
-	// that the Record held when the Run was admitted (segmentNoticePreparer).
+	// that the Record held when the Run was admitted (segmentLetterPreparer).
 	toldSegment int
 	changed     chan struct{}
 }

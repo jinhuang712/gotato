@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-func noticeOf(letter Letter) models.Message {
+func letterMessage(letter Letter) models.Message {
 	return models.Message{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: letter.Kind}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: letter.Text}}}
 }
 
@@ -55,7 +55,7 @@ func TestToolsOfferedAppendsOnlyWhatDiffers(t *testing.T) {
 			}
 		}
 		if sent {
-			history = append(history, noticeOf(letter))
+			history = append(history, letterMessage(letter))
 		}
 	}
 	if told := ToldOffers(history); !maps.Equal(told, map[string]string{"web_search": search.Line}) {
@@ -76,7 +76,7 @@ func TestAToolWhoseNameHoldsACommaGoesOnce(t *testing.T) {
 		if !sent {
 			t.Fatalf("no letter tells of %v", now)
 		}
-		history = append(history, noticeOf(letter))
+		history = append(history, letterMessage(letter))
 	}
 	if letter, sent := ToolsOffered("s", ExternalOffers, ToldOffers(history), []Offer{last}); sent {
 		t.Errorf("the model is told again: %s", letter.Text)
@@ -88,13 +88,13 @@ func TestAToolWhoseNameHoldsACommaGoesOnce(t *testing.T) {
 func TestOfferSizes(t *testing.T) {
 	t.Parallel()
 	const one, two = `{"name":"fix.echo"}`, `{"name":"fix.echo","description":"new"}`
-	notice := func(kind, text string) models.Message { return noticeOf(Letter{Kind: kind, Text: text}) }
+	notice := func(kind, text string) models.Message { return letterMessage(Letter{Kind: kind, Text: text}) }
 	messages := []models.Message{
-		notice(NoticeToolsOffered, externalToolsText+"\n"+one+"\n- big has 90 tools"),
+		notice(LetterToolsOffered, externalToolsText+"\n"+one+"\n- big has 90 tools"),
 		notice("other", `{"name":"no.tool"}`),
-		notice(NoticeToolsOffered, changedToolsText+"\n"+two+"\n"+goneToolsText+"big.*"),
+		notice(LetterToolsOffered, changedToolsText+"\n"+two+"\n"+goneToolsText+"big.*"),
 	}
-	pending := []core.PendingNotice{{Kind: NoticeToolsOffered, Text: `{"name":"late.echo"}`}, {Kind: "other", Text: `{"name":"no.tool"}`}}
+	pending := []core.PendingNotice{{Kind: LetterToolsOffered, Text: `{"name":"late.echo"}`}, {Kind: "other", Text: `{"name":"no.tool"}`}}
 	want := map[string]int{"fix.echo": len(one+"\n") + len(two+"\n"), "big.*": len("- big has 90 tools"), "late.echo": len(`{"name":"late.echo"}`)}
 	if got := OfferSizes(messages, pending); !maps.Equal(got, want) {
 		t.Errorf("the sizes are %v, want %v", got, want)

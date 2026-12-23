@@ -82,7 +82,7 @@ func ToolsOffered(sessionID string, scope OfferScope, told map[string]string, no
 	if len(gone) > 0 {
 		lines = append(lines, goneToolsText+strings.Join(slices.Sorted(maps.Keys(gone)), nameSeparator))
 	}
-	return Letter{SessionID: sessionID, Kind: NoticeToolsOffered, Text: strings.Join(lines, "\n")}, true
+	return Letter{SessionID: sessionID, Kind: LetterToolsOffered, Text: strings.Join(lines, "\n")}, true
 }
 
 func openingOf(scope OfferScope, known bool) string {
@@ -126,7 +126,7 @@ func OfferSizes(messages []models.Message, pending []core.PendingNotice) map[str
 		}
 	}
 	for _, notice := range pending {
-		if notice.Kind == NoticeToolsOffered {
+		if notice.Kind == LetterToolsOffered {
 			add(notice.Text)
 		}
 	}
@@ -134,7 +134,7 @@ func OfferSizes(messages []models.Message, pending []core.PendingNotice) map[str
 }
 
 func tellsOfTools(message models.Message) bool {
-	return message.Role == models.RoleNotice && message.Notice != nil && message.Notice.Kind == NoticeToolsOffered
+	return message.Role == models.RoleNotice && message.Notice != nil && message.Notice.Kind == LetterToolsOffered
 }
 
 func readOffers(told map[string]string, text string) {

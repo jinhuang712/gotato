@@ -24,7 +24,7 @@ func TestTheLetterOfAClosedSegmentNamesWhatWentOutOfSight(t *testing.T) {
 	}
 	ledger := timeline.Ledger{Changed: []timeline.FileChange{{Path: "a.go"}}, Skills: []string{"deploy"}}
 	letter, ok := postoffice.SegmentClosed("s1", 3, ledger, []contract.TaskInfo{{ID: "t1", Command: "npm run dev", Log: "/tmp/t1.log"}})
-	if !ok || letter.Kind != postoffice.NoticeSegmentClosed {
+	if !ok || letter.Kind != postoffice.LetterSegmentClosed {
 		t.Fatalf("letter = %+v, %v", letter, ok)
 	}
 	for _, want := range []string{"Segment 3 closed.", "Files changed in it.", "not shown any more: deploy.", "t1 (npm run dev), output in /tmp/t1.log."} {
@@ -131,11 +131,11 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 	for _, ev := range r.storedOf(info.ID) {
 		switch e := ev.(type) {
 		case core.NoticeQueued:
-			if e.NoticeKind == postoffice.NoticeSegmentClosed {
+			if e.NoticeKind == postoffice.LetterSegmentClosed {
 				queuedNum = e.Number
 			}
 		case core.NoticeCommitted:
-			if e.Message.Notice != nil && e.Message.Notice.Kind == postoffice.NoticeSegmentClosed {
+			if e.Message.Notice != nil && e.Message.Notice.Kind == postoffice.LetterSegmentClosed {
 				committed = append(committed, e)
 			}
 		}

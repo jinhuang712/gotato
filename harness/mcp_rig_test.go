@@ -73,7 +73,7 @@ func through(t *testing.T, id models.ToolCallID, tool string, arguments any) mod
 // told are the offers a request tells its model of, by name: the lines of the
 // tools_offered notices in it, the later over the earlier.
 func told(request models.ModelRequest) map[string]string {
-	const kind = postoffice.NoticeToolsOffered
+	const kind = postoffice.LetterToolsOffered
 	messages := slices.Clone(request.Messages)
 	for i, m := range messages {
 		text, ok := strings.CutPrefix(models.TextOf(m), "<system:"+kind+">")
@@ -101,7 +101,7 @@ func serverTools(request models.ModelRequest) []string {
 func offerNotices(request models.ModelRequest, part string) int {
 	count := 0
 	for _, m := range request.Messages {
-		if text := models.TextOf(m); m.Role == models.RoleNotice && strings.HasPrefix(text, "<system:"+postoffice.NoticeToolsOffered+">") && strings.Contains(text, part) {
+		if text := models.TextOf(m); m.Role == models.RoleNotice && strings.HasPrefix(text, "<system:"+postoffice.LetterToolsOffered+">") && strings.Contains(text, part) {
 			count++
 		}
 	}

@@ -23,7 +23,7 @@ func TestRecentAccessedPathsOnlyReadsLatestToolBatch(t *testing.T) {
 		failedPathResult("/ws/failed.go"),
 		okPathResult("/ws/a.go"),
 		okPathResult("/ws/b.go"),
-		{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: postoffice.NoticeSegmentClosed}},
+		{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: postoffice.LetterSegmentClosed}},
 	}
 	got := recentAccessedPaths(tail)
 	if len(got) != 2 || got[0] != "/ws/a.go" || got[1] != "/ws/b.go" {

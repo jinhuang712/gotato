@@ -23,11 +23,11 @@ const forkTitle = " (fork)"
 // true once the Session goes on from before it: each is written anew for the
 // Run that comes instead.
 var staleNotices = []string{
-	postoffice.NoticeModelChanged,
-	postoffice.NoticeWorkspaceContext,
-	postoffice.NoticeRulesChanged,
-	postoffice.NoticeRulesActivated,
-	postoffice.NoticeSkillChanged,
+	postoffice.LetterModelChanged,
+	postoffice.LetterWorkspaceContext,
+	postoffice.LetterRulesChanged,
+	postoffice.LetterRulesActivated,
+	postoffice.LetterSkillChanged,
 }
 
 // fork answers POST RouteFork.

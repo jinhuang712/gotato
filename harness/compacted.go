@@ -40,7 +40,7 @@ var _ compaction.Builder = harnessSegments{}
 func (b harnessSegments) Build(closed []models.Message, info compaction.SegmentInfo) (core.Segment, error) {
 	filtered := make([]models.Message, len(closed))
 	for i, m := range closed {
-		if m.Role == models.RoleNotice && m.Notice != nil && isRebasedNotice(m.Notice.Kind) {
+		if m.Role == models.RoleNotice && m.Notice != nil && isRebasedLetter(m.Notice.Kind) {
 			m.Parts = nil
 		}
 		filtered[i] = m
@@ -85,30 +85,30 @@ func changedFiles(number int, workspace string, changed []timeline.FileChange, m
 
 func nonPrinting(r rune) bool { return !strconv.IsPrint(r) }
 
-func isRebasedNotice(kind string) bool {
+func isRebasedLetter(kind string) bool {
 	switch kind {
-	case postoffice.NoticeWorkspaceContext, postoffice.NoticeRulesChanged, postoffice.NoticeRulesActivated,
-		postoffice.NoticeSkillChanged, postoffice.NoticeToolsOffered:
+	case postoffice.LetterWorkspaceContext, postoffice.LetterRulesChanged, postoffice.LetterRulesActivated,
+		postoffice.LetterSkillChanged, postoffice.LetterToolsOffered:
 		return true
 	}
 	return false
 }
 
-// segmentNoticePreparer runs immediately after AutoCompactor in PrepareTurn so
+// segmentLetterPreparer runs immediately after AutoCompactor in PrepareTurn so
 // any Segment closed since the Run's admission last told of one gets its
 // segment_closed notice and a mechanically rebased workspace_context notice
 // queued and committed before the next model request is built. It compares
 // Segment numbers, which only grow, so no Event written meanwhile hides one.
-type segmentNoticePreparer struct{ h *Harness }
+type segmentLetterPreparer struct{ h *Harness }
 
 var (
-	_ core.TurnPreparer      = segmentNoticePreparer{}
-	_ core.AdvisoryExtension = segmentNoticePreparer{}
+	_ core.TurnPreparer      = segmentLetterPreparer{}
+	_ core.AdvisoryExtension = segmentLetterPreparer{}
 )
 
-func (segmentNoticePreparer) Advisory() bool { return true }
+func (segmentLetterPreparer) Advisory() bool { return true }
 
-func (p segmentNoticePreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
+func (p segmentLetterPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
 	holder, ok := pending.Transcript.(recordHolder)
 	if !ok || holder == nil {
 		return core.TurnPrepared{}, nil
@@ -193,7 +193,7 @@ func (h *Harness) tellSegment(id string, number int) {
 
 // noteClosed keeps a Segment that closed between two Runs for the next Run's
 // noteBefore pass. Segments closed inside a Run are delivered synchronously by
-// segmentNoticePreparer right before the next model call, so noteClosed does
+// segmentLetterPreparer right before the next model call, so noteClosed does
 // not spawn a racy goroutine for them. A merged Segment has no letter.
 func (h *Harness) noteClosed(id string, segment core.Segment) {
 	if len(segment.Merged) > 0 || segment.Source.FromNumber == 0 {
