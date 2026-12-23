@@ -125,8 +125,8 @@ func (c taskSum) words() string { return wordsOf(c.tallies([taskStates]s.Color{}
 // followTasks keeps the tasks of the open conversation, so that the cards read
 // them again as they change. A task that stays in view after the person went
 // back in the conversation is still one the Daemon lists.
-func (a *App) followTasks() {
-	a.tasksHere = ui.NewMemoFunc(func() []contract.TaskInfo { return tasksOf(a.tasks.Get(), a.convID()) }, slices.Equal)
+func (v *taskCard) followTasks() {
+	v.tasksHere = ui.NewMemoFunc(func() []contract.TaskInfo { return tasksOf(v.a.tasks.Get(), v.a.convID()) }, slices.Equal)
 }
 
 // everySecond is the window's clock, set once a second for as long as the
@@ -156,12 +156,12 @@ func took(d time.Duration) string {
 
 // taskTime is the time of a task as text: how long it has run, which counts on
 // each second, or how long it took.
-func (a *App) taskTime(t contract.TaskInfo) func() string {
+func (v *taskCard) taskTime(t contract.TaskInfo) func() string {
 	if !t.Running {
 		text := took(t.EndedAt.Sub(t.StartedAt))
 		return func() string { return text }
 	}
-	now := a.everySecond()
+	now := v.a.everySecond()
 	return func() string { return took(now.Get().Sub(t.StartedAt)) }
 }
 
@@ -180,7 +180,8 @@ func (a *App) reloadTasks() {
 }
 
 // stopTask stops a background task and reads the tasks again.
-func (a *App) stopTask(id string) {
+func (v *taskCard) stopTask(id string) {
+	a := v.a
 	if a.cfg.Backend == nil {
 		return
 	}

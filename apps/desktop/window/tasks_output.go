@@ -130,7 +130,7 @@ func (v *tasksView) fullLog(id string) {
 // its command.
 func (v *tasksView) facts(t contract.TaskInfo) {
 	a, state := v.a, taskStateOf(t)
-	ink := a.taskInks()[state]
+	ink := a.taskCard.taskInks()[state]
 	fact := func(text func() string) ui.Element {
 		return ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 	}
@@ -139,7 +139,7 @@ func (v *tasksView) facts(t contract.TaskInfo) {
 			a.mark(taskIcons[state], ink, iconSize)
 			fact(func() string { return capitalized(taskWords[state]) }).Style(s.TextColor(ink))
 		})
-		fact(a.taskTime(t))
+		fact(a.taskCard.taskTime(t))
 		fact(func() string { return t.Command }).Tooltip(t.Command).Style(s.Font("monospace"), s.FontSize(sizeCode), s.MinWidth(0), s.Shrink(1), s.NoShrink(false))
 	})
 }

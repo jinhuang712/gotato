@@ -87,7 +87,7 @@ func TestTasksCardComesWithATask(t *testing.T) {
 	if got, want := r.app.prefs.Peek().card(cardTasks), (CardPref{cardTasks, placeSidebar, cardLarge}); got != want {
 		t.Errorf("the card is %+v until the person moves it, want %+v", got, want)
 	}
-	if got := r.app.tasksHere.Peek(); len(got) != 4 {
+	if got := r.app.taskCard.tasksHere.Peek(); len(got) != 4 {
 		t.Errorf("the conversation has %d tasks, want 4", len(got))
 	}
 }

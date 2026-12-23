@@ -109,11 +109,10 @@ type App struct {
 	root  ui.Element
 	lift  lifting
 	cards cardsView
-	// files is what the open conversation changed and read.
-	files filesView
-	// tasksHere are the background tasks of the open conversation, in the order
-	// a card lists them.
-	tasksHere *ui.Memo[[]contract.TaskInfo]
+	// files is what the open conversation changed and read, and taskCard its
+	// background tasks.
+	files    filesView
+	taskCard taskCard
 	// usage is what the open conversation cost and used.
 	usage usage
 	// forking says the Daemon was asked for a fork and has not answered.
@@ -252,6 +251,7 @@ func (a *App) initViews() {
 	a.lift = newLifting(a)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)
+	a.taskCard = newTaskCard(a)
 	a.room = newRoomView(a)
 	a.rename = newRenaming(a)
 	a.hold = newOrderHold()

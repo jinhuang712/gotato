@@ -57,7 +57,7 @@ func (v *cardsView) face(cv *conversation, card CardPref) cardFace {
 	case cardFiles:
 		return v.a.files.filesCard(card)
 	case cardTasks:
-		return v.a.tasksCard(card)
+		return v.a.taskCard.tasksCard(card)
 	case cardMCP:
 		return cardFace{title: "MCP servers", body: func() { v.a.mcpCard(card) }, details: func() { v.a.mcpSessionPage(cv) }}
 	case cardCost:

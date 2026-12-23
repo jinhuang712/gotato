@@ -80,7 +80,7 @@ func (v *tasksView) log(key logKey) *ui.Signal[logShown] {
 
 // task finds a task of the conversation.
 func (v *tasksView) task(id string) (contract.TaskInfo, bool) {
-	tasks := v.a.tasksHere.Get()
+	tasks := v.a.taskCard.tasksHere.Get()
 	at := slices.IndexFunc(tasks, func(t contract.TaskInfo) bool { return t.ID == id })
 	if at < 0 {
 		return contract.TaskInfo{}, false
@@ -129,7 +129,7 @@ func (v *tasksView) wants() []logWant {
 		return []logWant{{logKey{id, true}, logFull, openEvery}}
 	}
 	var out []logWant
-	for _, t := range v.a.tasksHere.Get() {
+	for _, t := range v.a.taskCard.tasksHere.Get() {
 		w := logWant{logKey{id: t.ID}, logPeek, foldedEvery}
 		if v.pane(t.ID).open.Get() {
 			w.keep, w.every = logKeep, openEvery

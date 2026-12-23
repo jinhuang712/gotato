@@ -65,7 +65,7 @@ func (v *tasksView) list() {
 		ui.Column().Style(inspectionColumn, s.MaxWidth(tasksWidth), s.Gap(contextGap)).Children(func() {
 			v.group("Running", true)
 			v.group("Finished", false)
-			ui.Show(func() bool { return len(v.a.tasksHere.Get()) == 0 }, func() { v.a.label("No background tasks") })
+			ui.Show(func() bool { return len(v.a.taskCard.tasksHere.Get()) == 0 }, func() { v.a.label("No background tasks") })
 		})
 	})
 }
@@ -74,7 +74,7 @@ func (v *tasksView) list() {
 // left out with none.
 func (v *tasksView) group(title string, running bool) {
 	tasks := func() []contract.TaskInfo {
-		return slices.DeleteFunc(slices.Clone(v.a.tasksHere.Get()), func(t contract.TaskInfo) bool { return t.Running != running })
+		return slices.DeleteFunc(slices.Clone(v.a.taskCard.tasksHere.Get()), func(t contract.TaskInfo) bool { return t.Running != running })
 	}
 	ui.Show(func() bool { return len(tasks()) > 0 }, func() {
 		ui.Column().Style(s.NoShrink(true), s.Gap(taskGap)).Children(func() {
@@ -115,7 +115,7 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 					a.messageChevron(open)
 					ui.Text(func() string { return v.nameOf(t) }).Style(s.FontSize(sizeTask), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
 				})
-				ui.Text(a.taskTime(t)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
+				ui.Text(a.taskCard.taskTime(t)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 			})
 			ui.Show(func() bool { return !open.Get() }, func() {
 				ui.Text(v.message(t.ID)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true), s.Padding(0, 0, 0, iconSize+gapTight))
@@ -123,7 +123,7 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 		})
 		v.standing(t)
 	})
-	a.taskMenu(head, t, a.logOf(t))
+	a.taskCard.taskMenu(head, t, a.taskCard.logOf(t))
 }
 
 // message is the latest line of a task of the list, or why there is none.
@@ -166,7 +166,7 @@ func (v *tasksView) standing(t contract.TaskInfo) {
 // stop builds Stop, whose text ends where that of the other states does.
 func (v *tasksView) stop(id string) {
 	v.a.textButton("stop-"+id, "Stop", taskStopIcon, nil).Label("Stop").
-		Style(s.TextColor(v.a.look.bad), s.Margin(0, -padControl, 0, 0), s.NoShrink(true)).OnClick(func() { v.a.stopTask(id) })
+		Style(s.TextColor(v.a.look.bad), s.Margin(0, -padControl, 0, 0), s.NoShrink(true)).OnClick(func() { v.a.taskCard.stopTask(id) })
 }
 
 // blockOutput builds the end of a task's output, and under it how the task
