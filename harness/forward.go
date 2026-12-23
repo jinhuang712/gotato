@@ -73,7 +73,7 @@ func (h *Harness) servedAt(w http.ResponseWriter, r *http.Request, to place, kin
 	}
 	passOn(w, answer)
 	if kind == routeDeletes && answer.StatusCode/100 == 2 {
-		h.forget(r.PathValue("id"))
+		h.sessions.forget(r.PathValue("id"))
 	}
 	if r.Method != http.MethodGet {
 		// Who changed the Session told its own Clients.

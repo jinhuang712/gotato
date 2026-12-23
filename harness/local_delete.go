@@ -91,8 +91,8 @@ func (l *localDeletes) putLocked(id string, d localDelete) {
 	l.byID[id] = d
 }
 
-// deleting serializes local HTTP session deletion cleanup with explicit ID
-// recreation so delayed watcher events never destroy a replacement Session.
+// deleting serves a DELETE of a Session with next, and cleans up after it. It
+// keeps a Session from being made under the ID until both are over.
 func (h *Harness) deleting(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
@@ -101,36 +101,29 @@ func (h *Harness) deleting(next http.HandlerFunc) http.HandlerFunc {
 			writeError(w, err)
 			return
 		}
-		if h.serveLocalDelete(w, r, id, next) {
-			h.scheduleSweeps()
-			h.hub.send(contract.NoticeSessions)
+		defer h.sessionLife.lock(id)()
+		// [CONCURRENCY] a request canceled while it waited for the last Run or for this lock changes no schedule and deletes nothing.
+		if err := r.Context().Err(); err != nil {
+			writeError(w, err)
+			return
 		}
-	}
-}
-
-func (h *Harness) serveLocalDelete(w http.ResponseWriter, r *http.Request, id string, next http.HandlerFunc) bool {
-	defer h.sessionLife.lock(id)()
-	// [CONCURRENCY] a request canceled while it waited for the last Run or for this lock changes no schedule and deletes nothing.
-	if err := r.Context().Err(); err != nil {
-		writeError(w, err)
-		return false
-	}
-	if h.isAdmitted(id) {
-		writeError(w, host.ErrBusy)
-		return false
-	}
-	h.localDeletes.begin(id)
-	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
-	next(rec, r)
-	if rec.status >= http.StatusOK && rec.status < http.StatusMultipleChoices {
-		h.cleanupDeletedLocal(id)
+		if h.isAdmitted(id) {
+			writeError(w, host.ErrBusy)
+			return
+		}
+		h.localDeletes.begin(id)
+		answer := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next(answer, r)
+		if answer.status/100 != 2 {
+			h.localDeletes.cancel(id)
+			return
+		}
+		h.cleanUpDeleted(id)
 		h.localDeletes.finish(id)
-		return true
 	}
-	h.localDeletes.cancel(id)
-	return false
 }
 
+// statusRecorder keeps the status of the answer that goes through it.
 type statusRecorder struct {
 	http.ResponseWriter
 
@@ -144,21 +137,24 @@ func (r *statusRecorder) WriteHeader(code int) {
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-func (h *Harness) cleanupDeletedLocal(id string) {
-	h.forget(id)
-	h.orch.forget(id)
+// cleanUpDeleted drops what is left here of a Session that was deleted, and tells
+// the Clients. It waits for Config.Forget. The caller holds sessionLife.
+func (h *Harness) cleanUpDeleted(id string) {
+	h.sessions.forget(id)
 	h.reports.forget(id)
+	h.orch.waits.abandon(id, "that session was deleted")
 	if h.cfg.Forget != nil {
 		h.cfg.Forget(models.SessionID(id))
 	}
 	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
+	h.scheduleSweeps()
+	h.hub.send(contract.NoticeSessions)
 }
 
-func (h *Harness) deletionAlreadyHandledOrSuperseded(id string, deletedAt time.Time) bool {
-	if h.localDeletes.takeEvent(id) {
-		return true
-	}
-	f, ok := h.sessions.get(id)
+// isMadeAnew reports whether a Session was made here under the ID since the one
+// deleted at deletedAt.
+func (h *Harness) isMadeAnew(id string, deletedAt time.Time) bool {
+	f, ok := h.sessions.factsOf(id)
 	return ok && !f.createdAt.IsZero() && !deletedAt.IsZero() && !f.createdAt.Before(deletedAt)
 }
 

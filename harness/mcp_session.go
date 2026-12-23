@@ -46,7 +46,7 @@ func (p *mcpRunPin) unlisted(off []string) []string {
 // lists those it has not yet, all of them at the first call in a Run, and
 // reports whether there were any.
 func (h *Harness) listPinnedMCP(ctx context.Context, id string) (servers []ToolServer, asked bool, err error) {
-	pin := h.ledger.mcpPin(id)
+	pin := h.sessions.mcpPin(id)
 	if pin == nil {
 		return nil, false, nil
 	}
@@ -58,14 +58,14 @@ func (h *Harness) listPinnedMCP(ctx context.Context, id string) (servers []ToolS
 	}
 	// [CONCURRENCY] read again, since a server may be switched off while they are asked, and before mu, which is not held with the cache's.
 	off := h.mcpOff(id)
-	return h.ledger.noteListed(pin, names, found, off), len(names) > 0, nil
+	return h.sessions.noteListed(pin, names, found, off), len(names) > 0, nil
 }
 
 // mcpServersOf are the servers of the Session's Run that are on for it, and none when no Run goes,
 // so looking at a Session starts no server. A Run that has not listed its servers
 // has none yet: its first Turn does, so no admission waits for one to answer.
 func (h *Harness) mcpServersOf(id string) []ToolServer {
-	return h.ledger.mcpServers(id, h.mcpOff(id))
+	return h.sessions.mcpServers(id, h.mcpOff(id))
 }
 
 // listMCP asks every server of names for its tools at once, and answers in

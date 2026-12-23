@@ -168,16 +168,16 @@ func TestAStaleCacheDoesNotWakeTheParentOfADetachedSession(t *testing.T) {
 	d := newDetachRig(t, nil)
 	parent := d.create(t.TempDir()).ID
 	child := d.spawn(parent, contract.SpawnArgs{Prompt: "hold", Mode: contract.SpawnModeNotify})
-	asOf := d.h.sessions.lastPut()
+	asOf := d.h.sessions.changesSoFar()
 	stale, err := d.h.facts(t.Context(), child)
 	if err != nil {
 		t.Fatal(err)
 	}
 	d.detach(parent, child)
-	if got := d.h.remember(child, stale, asOf); got.spawnMode != contract.SpawnModeDetach {
+	if got := d.h.sessions.remember(child, stale, asOf); got.spawnMode != contract.SpawnModeDetach {
 		t.Errorf("a read from before the detach is cached as %q", got.spawnMode)
 	}
-	d.h.resetFacts(child, stale)
+	d.h.sessions.reset(child, stale)
 	d.release()
 	d.ended(child)
 	d.h.deliverFound(child, parent, core.RunStatusCompleted, "late")
@@ -363,9 +363,9 @@ func TestAGivenReportIsCachedAsGiven(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.h.forget(child.ID)
+	d.h.sessions.forget(child.ID)
 	d.h.deliverFound(child.ID, parent, core.RunStatusCompleted, "done")
-	if f, _ := d.h.sessions.get(child.ID); !f.notified {
+	if f, _ := d.h.sessions.factsOf(child.ID); !f.notified {
 		t.Error("the report is not cached as given")
 	}
 	if got := d.callbacks(parent); !slices.Equal(got, []string{child.ID}) {

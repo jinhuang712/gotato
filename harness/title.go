@@ -34,7 +34,7 @@ func (h *Harness) change(id string, update map[string]string) error {
 func (h *Harness) keep(id string, update map[string]string) {
 	h.sessions.note(id, update)
 	defer h.storing.lock(id)()
-	if f, held := h.sessions.get(id); held {
+	if f, held := h.sessions.factsOf(id); held {
 		update = f.unstored
 	}
 	if len(update) > 0 {
@@ -180,7 +180,7 @@ func titleBehind(doc record.Document) (string, bool) {
 // titleReported shows and schedules a write of the Agent's title, unless the person
 // gave the title.
 func (h *Harness) titleReported(id, title string) {
-	f, held := h.sessions.get(id)
+	f, held := h.sessions.factsOf(id)
 	if !held || f.byPerson {
 		return
 	}

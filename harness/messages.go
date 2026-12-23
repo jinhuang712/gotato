@@ -73,7 +73,7 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 	if err != nil || started != nil {
 		return contract.Sent{}, err
 	}
-	if f, _ := h.sessions.get(id); f.humanStopped {
+	if f, _ := h.sessions.factsOf(id); f.humanStopped {
 		h.keep(id, map[string]string{contract.SessionHumanStopped: ""})
 	}
 	return contract.Sent{MessageID: queuedID, Queued: true, Text: message.text}, nil

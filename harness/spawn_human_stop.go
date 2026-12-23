@@ -31,12 +31,18 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 // person's, and may spawn as such. A stop is taken back later: by the Run that
 // the message starts (runUpdate), or once the message is in the queue.
 func (h *Harness) personWrote(ctx context.Context, id string) {
+	h.sessions.wroteTo(id)
 	f, err := h.facts(ctx, id)
-	h.orch.resetAutoActivity(id, func(other string) bool {
-		peer, peerErr := h.facts(ctx, other)
-		return err == nil && peerErr == nil && sameCollabGroup(f.collabGroup, peer.collabGroup)
-	})
-	if err == nil && f.spawnMode == contract.SpawnModeDetach && f.spawnDepth > 0 {
+	if err != nil {
+		// The Run that the message starts, or its queue, says why.
+		return
+	}
+	for _, other := range h.sessions.activeAlone() {
+		if peer, err := h.facts(ctx, other); err == nil && sameCollabGroup(f.collabGroup, peer.collabGroup) {
+			h.sessions.forgiveActs(other)
+		}
+	}
+	if f.spawnMode == contract.SpawnModeDetach && f.spawnDepth > 0 {
 		h.keep(id, map[string]string{contract.SessionSpawnDepth: ""})
 	}
 }

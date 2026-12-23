@@ -49,7 +49,7 @@ func TestARunThatMayBeUnderAPauseCallsNoModel(t *testing.T) {
 	testkit.Eventually(t, "the report", func() bool { return p.session(main).Helpers == 0 })
 	p.pause(main)
 	records.read(downFor(main))
-	p.h.sessions.delete(main)
+	dropFacts(p.h, main)
 	if _, err := p.client.Send(t.Context(), idle, contract.Message{Text: "work woken"}); err != nil {
 		t.Fatal(err)
 	}

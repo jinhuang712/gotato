@@ -34,7 +34,7 @@ type sessionLook struct {
 
 // newSessionLook begins a look; the Sessions are read after it.
 func (h *Harness) newSessionLook() sessionLook {
-	return sessionLook{asOf: h.sessions.lastPut(), instances: h.newInstanceLook()}
+	return sessionLook{asOf: h.sessions.changesSoFar(), instances: h.newInstanceLook()}
 }
 
 // sessionInfo builds SessionInfo including remote-writer Running status, and
@@ -225,7 +225,10 @@ func (h *Harness) scratchSessions(ctx context.Context) (keep, active map[string]
 	for _, info := range infos {
 		keep[info.ID] = true
 	}
-	active, _ = h.ledger.inFlightIDs()
+	active = map[string]bool{}
+	for _, id := range h.sessions.admittedIDs() {
+		active[id] = true
+	}
 	return keep, active, nil
 }
 

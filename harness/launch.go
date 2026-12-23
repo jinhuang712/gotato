@@ -88,7 +88,7 @@ func (h *Harness) launch(request host.RunRequest, release func(), onEvent func(c
 			release()
 		}
 		h.clearAdmission(request.SessionID)
-		h.ledger.done()
+		h.sessions.done()
 	})
 	task := &launchTask{
 		h:        h,
@@ -99,7 +99,7 @@ func (h *Harness) launch(request host.RunRequest, release func(), onEvent func(c
 		refused:  make(chan error, 1),
 		done:     make(chan runOutcome, 1),
 	}
-	h.ledger.goRun(task.run)
+	h.sessions.goRun(task.run)
 	select {
 	case <-task.admitted:
 		return &launchHandle{done: task.done, runID: task.runID}, nil
@@ -193,6 +193,6 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 // admitted remembers what an admitted Run changed, and tells the Clients.
 func (h *Harness) admitted(id, agent string, update map[string]string) {
 	h.sessions.store(id, joined(update, map[string]string{contract.SessionAgent: agent}))
-	h.sessions.update(id, func(f *facts) { f.ran = true })
+	h.sessions.changeFacts(id, func(f *facts) { f.ran = true })
 	h.hub.send(contract.NoticeSessions)
 }

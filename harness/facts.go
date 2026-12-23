@@ -229,6 +229,12 @@ func callerMetadata(metadata map[string]string) map[string]string {
 	return out
 }
 
+// isOlderRecord reports whether read is of a Record that was made before that of
+// held.
+func isOlderRecord(read, held facts) bool {
+	return !read.createdAt.IsZero() && read.createdAt.Before(held.createdAt)
+}
+
 // sameRecord reports whether two facts of one Session ID are of one Record. Of
 // one that does not say when it was made, a later read has as many Runs or more.
 func sameRecord(old, next facts) bool {

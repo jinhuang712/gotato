@@ -149,12 +149,12 @@ func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.Sess
 // setRunWorkspace pins workspace onto the active Run admission for id so
 // sandbox tools and registry snapshots always resolve the exact same scope.
 func (h *Harness) setRunWorkspace(id, workspace string) {
-	h.ledger.withRun(id, func(run *inFlight) { run.workspace = workspace })
+	h.sessions.withRun(id, func(run *inFlight) { run.workspace = workspace })
 }
 
 // pinnedRunWorkspace is where the Run in flight of the Session works, or empty
 // when none has its workspace yet.
 func (h *Harness) pinnedRunWorkspace(id string) (workspace string) {
-	h.ledger.withRun(id, func(run *inFlight) { workspace = run.workspace })
+	h.sessions.withRun(id, func(run *inFlight) { workspace = run.workspace })
 	return workspace
 }

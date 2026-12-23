@@ -38,14 +38,14 @@ func TestTheLetterOfAClosedSegmentNamesWhatWentOutOfSight(t *testing.T) {
 // merged one has no letter.
 func TestASegmentClosedBetweenRunsWaitsForTheNext(t *testing.T) {
 	t.Parallel()
-	h := &Harness{ledger: newRunLedger()}
+	h := &Harness{sessions: newSessionBook()}
 	source := core.SegmentSource{FromNumber: 1, ToNumber: 9}
 	h.noteClosed("s1", core.Segment{Number: 1, Source: source})
 	h.noteClosed("s1", core.Segment{Number: 2, Source: source, Merged: []core.MergedSegment{{Number: 1}}})
-	if kept := h.ledger.takeClosed("s1"); len(kept) != 1 || kept[0].Number != 1 {
+	if kept := h.sessions.takeClosed("s1"); len(kept) != 1 || kept[0].Number != 1 {
 		t.Fatalf("kept = %+v, want Segment 1", kept)
 	}
-	if again := h.ledger.takeClosed("s1"); len(again) != 0 {
+	if again := h.sessions.takeClosed("s1"); len(again) != 0 {
 		t.Fatalf("kept %+v after they were taken", again)
 	}
 }

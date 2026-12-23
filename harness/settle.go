@@ -18,81 +18,15 @@ import (
 // last holder still counts as alive.
 const recoverRetry = time.Second
 
-// settler remembers which Sessions were settled and which wait for their last
-// holder to lapse, and runs the background work that Close waits for.
-// [CONCURRENCY] mu is a leaf: no other lock is taken while it is held. The lock of one Session (lock) is not: Harness.settle holds it across the store I/O, and takes Harness.storing and then runLedger.mu under it. So the order is sessionLife, lock, storing, runLedger.mu, and nobody takes one with a later one held.
+// settler lets one caller settle a Session at a time, and runs the background
+// work that Close waits for.
+// [CONCURRENCY] Harness.settle holds the lock of one Session across the store I/O, and takes Harness.storing and then sessionBook.mu under it. So the order is sessionLife, sessions, storing, sessionBook.mu, and nobody takes one with a later one held.
 type settler struct {
-	// sessions serializes the settling of each Session.
 	sessions keyedLocker
-
-	// mu guards the two sets.
-	mu      sync.Mutex
-	settled map[string]bool
-	waiting map[string]bool
-
 	// background counts the settle retries, the look at the other Daemons and
 	// the first sweep of the Scratchpads.
 	background sync.WaitGroup
 }
-
-func newSettler() settler {
-	return settler{settled: map[string]bool{}, waiting: map[string]bool{}}
-}
-
-// lock lets one caller settle the Session at a time, and returns its unlock.
-func (s *settler) lock(id string) func() { return s.sessions.lock(id) }
-
-func (s *settler) isSettled(id string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.settled[id]
-}
-
-func (s *settler) markSettled(id string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.settled[id] = true
-}
-
-// unsettle has the Session settled again: another Daemon ran it since, and may
-// have left a Run running.
-func (s *settler) unsettle(id string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.settled, id)
-}
-
-// startWait runs retry in the background for a Session that waits for its last
-// holder, unless one runs already. retry calls endWait when it is over.
-func (s *settler) startWait(id string, retry func()) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.waiting[id] {
-		s.waiting[id] = true
-		s.background.Go(retry)
-	}
-}
-
-// finishWait marks the Session settled and ends its wait in the same step.
-func (s *settler) finishWait(id string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.settled[id] = true
-	delete(s.waiting, id)
-}
-
-// stopWait ends the wait of the Session without marking it settled.
-func (s *settler) stopWait(id string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.waiting, id)
-}
-
-// runBackground runs work that waitBackground waits for.
-func (s *settler) runBackground(work func()) { s.background.Go(work) }
-
-// waitBackground returns once all background work is over.
-func (s *settler) waitBackground() { s.background.Wait() }
 
 // recovering serves next after settling the Session the path names, so a
 // Client that reads or runs it sees it settled.
@@ -114,7 +48,7 @@ func (h *Harness) settle(ctx context.Context, id string) {
 	if h.isSettled(id) || h.isAdmitted(id) {
 		return
 	}
-	defer h.settler.lock(id)()
+	defer h.settler.sessions.lock(id)()
 	if h.isSettled(id) || h.isAdmitted(id) {
 		return
 	}
@@ -125,17 +59,19 @@ func (h *Harness) settle(ctx context.Context, id string) {
 		return
 	case done:
 		if !h.multiInstance() {
-			h.settler.markSettled(id)
+			h.sessions.noteSettled(id)
 		}
 	default:
-		h.settler.startWait(id, func() { h.settleLater(id) })
+		if h.sessions.beginWait(id) {
+			h.settler.background.Go(func() { h.settleLater(id) })
+		}
 	}
 }
 
 // isSettled reports whether the Session needs no settling. With other Instances
 // on the Store none is ever remembered as settled: any may have run it since.
 func (h *Harness) isSettled(id string) bool {
-	return !h.multiInstance() && h.settler.isSettled(id)
+	return !h.multiInstance() && h.sessions.isSettled(id)
 }
 
 // settleLater settles the Session once its last holder lapses, or stops
@@ -147,7 +83,7 @@ func (h *Harness) settleLater(id string) {
 	for {
 		select {
 		case <-h.ctx.Done():
-			h.settler.stopWait(id)
+			h.sessions.endWait(id)
 			return
 		case <-ticker.C:
 			if h.settleStep(id) {
@@ -160,16 +96,15 @@ func (h *Harness) settleLater(id string) {
 // settleStep tries once more to settle a waiting Session, and reports whether
 // the wait is over.
 func (h *Harness) settleStep(id string) bool {
-	defer h.settler.lock(id)()
+	defer h.settler.sessions.lock(id)()
 	done, err := h.settleNow(h.ctx, id)
 	if !done && !errors.Is(err, record.ErrNotFound) {
 		return false
 	}
 	if done && !h.multiInstance() {
-		h.settler.finishWait(id)
-	} else {
-		h.settler.stopWait(id)
+		h.sessions.noteSettled(id)
 	}
+	h.sessions.endWait(id)
 	return true
 }
 
@@ -195,7 +130,7 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
 	defer h.storing.lock(id)()
-	if f, ok := h.sessions.get(id); ok && f.byPerson {
+	if f, ok := h.sessions.factsOf(id); ok && f.byPerson {
 		return
 	}
 	var reported string

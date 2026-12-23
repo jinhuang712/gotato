@@ -47,7 +47,7 @@ func (h *Harness) queue(ctx context.Context, id string, m saying) (messageID str
 func (h *Harness) sayFromAgent(ctx context.Context, id string, kind host.MessageKind, text string) (queuedID string, started *launchHandle, err error) {
 	queuedID, started, err = h.say(ctx, id, saying{kind: kind, text: text, prompt: text})
 	if started != nil {
-		h.orch.wake(id)
+		h.sessions.noteWoken(id)
 	}
 	return queuedID, started, err
 }

@@ -15,7 +15,7 @@ func (h *Harness) Shutdown() <-chan struct{} { return h.shutdown }
 func (h *Harness) Leases() contract.Leases {
 	leases := contract.Leases{
 		Clients:   h.hub.count(),
-		Runs:      max(h.ledger.count(), h.runner.ActiveRuns()),
+		Runs:      max(len(h.sessions.admittedIDs()), h.runner.ActiveRuns()),
 		Schedules: h.orch.sched.activeCount(),
 	}
 	if h.cfg.Tasks != nil {
@@ -28,11 +28,11 @@ func (h *Harness) Leases() contract.Leases {
 // flight, which the Runner stops once its drain timeout passes.
 func (h *Harness) Drain(ctx context.Context) error {
 	h.beginDrain()
-	return errors.Join(h.runner.Drain(ctx), h.ledger.wait(ctx))
+	return errors.Join(h.runner.Drain(ctx), h.sessions.wait(ctx))
 }
 
 func (h *Harness) beginDrain() {
-	h.ledger.beginDrain()
+	h.sessions.beginDrain()
 	if h.orch.sched != nil {
 		h.orch.sched.poke()
 	}
@@ -49,8 +49,8 @@ func (h *Harness) Close(ctx context.Context) error {
 		drainDone := h.stopRunnerRuns()
 		<-h.watched
 		h.letters.Wait()
-		h.settler.waitBackground()
-		waitErr := h.ledger.wait(ctx)
+		h.settler.background.Wait()
+		waitErr := h.sessions.wait(ctx)
 		h.orch.wg.Wait()
 		if waitErr == nil {
 			select {
@@ -81,4 +81,4 @@ func (h *Harness) stopRunnerRuns() <-chan struct{} {
 }
 
 // isDraining reports whether Drain was called.
-func (h *Harness) isDraining() bool { return h.ledger.isDraining() || h.runner.Draining() }
+func (h *Harness) isDraining() bool { return h.sessions.isDraining() || h.runner.Draining() }

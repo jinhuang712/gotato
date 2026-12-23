@@ -24,7 +24,7 @@ const (
 // queued follow-on) or concurrent scope mutation is active in this Daemon or a
 // peer Daemon sharing DataDir.
 func (h *Harness) tryLockSessionScope(id string) (func(), error) {
-	unlockMem, ok := h.ledger.tryClaimScope(id)
+	unlockMem, ok := h.sessions.tryClaimScope(id)
 	if !ok {
 		return nil, host.ErrBusy
 	}
@@ -68,7 +68,7 @@ func (h *Harness) lockSessionScopeForRun(ctx context.Context, id string) (func()
 }
 
 func (h *Harness) tryAcquireRunScope(ctx context.Context, id string) (func(), bool, error) {
-	unlockMem, err := h.ledger.waitClaimScope(ctx, id)
+	unlockMem, err := h.sessions.waitClaimScope(ctx, id)
 	if err != nil {
 		return nil, false, err
 	}

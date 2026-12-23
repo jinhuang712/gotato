@@ -73,7 +73,7 @@ func newSendGroup(t *testing.T, size int) *sendGroup {
 		if err := g.h.runner.SetMetadata(t.Context(), id, map[string]string{contract.SessionCollabGroup: "group"}); err != nil {
 			t.Fatalf("join the group: %v", err)
 		}
-		g.h.forget(id)
+		g.h.sessions.forget(id)
 		g.ids = append(g.ids, id)
 	}
 	return g

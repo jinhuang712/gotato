@@ -28,7 +28,7 @@ func splitServers(kept string) []string {
 // mcpOff are the servers that are off for a Session, as cached: the facts of a
 // Session stay for as long as its Run goes. No caller holds mu.
 func (h *Harness) mcpOff(id string) []string {
-	f, _ := h.sessions.get(id)
+	f, _ := h.sessions.factsOf(id)
 	return f.mcpOff
 }
 

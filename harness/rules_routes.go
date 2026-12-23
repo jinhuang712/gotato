@@ -50,7 +50,7 @@ func (h *Harness) listRules(w http.ResponseWriter, r *http.Request) {
 // sessionFolders are the folders the newest Sessions work in, each once, that
 // of the Session updated last first.
 func (h *Harness) sessionFolders(ctx context.Context) ([]string, error) {
-	asOf := h.sessions.lastPut()
+	asOf := h.sessions.changesSoFar()
 	infos, err := h.newest(ctx)
 	if err != nil {
 		return nil, err

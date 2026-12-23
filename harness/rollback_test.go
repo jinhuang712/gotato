@@ -102,10 +102,10 @@ func (r *rollbackRig) takes(what, session string) func() {
 
 // ownsScope reports whether a Run of the Session is admitted and has its scope.
 func (r *rollbackRig) ownsScope(session string) bool {
-	l := &r.h.ledger
+	l := &r.h.sessions
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.inFlight[session] != nil && l.scopeBusy[session] != nil
+	return l.entries[session] != nil && l.entries[session].inFlight != nil && l.entries[session].scope != nil
 }
 
 func (r *rollbackRig) logged() []string {
@@ -163,11 +163,16 @@ func (r *rollbackRig) starts(p contract.Prompt) (err error) {
 // each once: a second end of a reservation panics.
 func (r *rollbackRig) holdsNothing() {
 	r.t.Helper()
-	l := &r.h.ledger
+	l := &r.h.sessions
 	testkit.Eventually(r.t, "every Run to let go", func() bool {
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		return len(l.inFlight)+len(l.scopeBusy) == 0
+		for _, entry := range l.entries {
+			if entry.inFlight != nil || entry.scope != nil {
+				return false
+			}
+		}
+		return true
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()

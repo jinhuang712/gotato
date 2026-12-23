@@ -7,7 +7,6 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
-	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
@@ -106,22 +105,22 @@ func (h *Harness) reconcileSkipped() {
 	h.hub.send(contract.NoticeSessions)
 }
 
+// onSessionDeleted cleans up after a Session that was deleted past the route, such
+// as a helper of a deleted one.
 func (h *Harness) onSessionDeleted(id string, deletedAt time.Time) {
 	delete(h.titles, id)
-	if h.deletionAlreadyHandledOrSuperseded(id, deletedAt) {
-		h.hub.send(contract.NoticeSessions)
+	if h.localDeletes.takeEvent(id) {
 		return
 	}
-	h.forget(id)
-	h.orch.forget(id)
-	h.reports.forget(id)
-	// [LIVENESS] run cleanup off the watch goroutine so slow subprocesses or stores never stall event delivery.
-	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
-	if h.cfg.Forget != nil {
-		h.letters.Go(func() { h.cfg.Forget(models.SessionID(id)) })
-	}
-	h.scheduleSweeps()
-	h.hub.send(contract.NoticeSessions)
+	// [LIVENESS] beside the watch, which reads every Session: Config.Forget may be slow, and so may who makes a Session under the ID.
+	h.letters.Go(func() {
+		defer h.sessionLife.lock(id)()
+		if h.isMadeAnew(id, deletedAt) {
+			h.hub.send(contract.NoticeSessions)
+			return
+		}
+		h.cleanUpDeleted(id)
+	})
 }
 
 // noteStop hands the post office the letter of a Run that was stopped, for
@@ -132,7 +131,7 @@ func (h *Harness) noteStop(ended core.RunEnded) {
 	if !stopped {
 		return
 	}
-	done, claimed := h.ledger.claimStop(string(ended.SessionID), ended.RunID)
+	done, claimed := h.sessions.claimStop(string(ended.SessionID), ended.RunID)
 	if !claimed {
 		return
 	}

@@ -73,7 +73,7 @@ func (h *Harness) mayReport(parentID string, helper facts) bool {
 		return false
 	}
 	scheduled := helper.spawnMode == contract.SpawnModeNotify && helper.spawnCall == ""
-	return !scheduled || h.orch.takeAutoActivity(parentID)
+	return !scheduled || h.sessions.takeActivity(parentID)
 }
 
 // reportSent settles a report whose delivery answered with the message that
@@ -104,7 +104,7 @@ func (h *Harness) reportSent(one *report, message models.MessageID, err error) {
 func (h *Harness) reporterFacts(childID string) facts {
 	f, err := h.readFacts(h.ctx, childID)
 	if err != nil {
-		f, _ = h.sessions.get(childID)
+		f, _ = h.sessions.factsOf(childID)
 	}
 	return f
 }

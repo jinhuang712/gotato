@@ -29,7 +29,7 @@ func (l *keyedLocker) users(key string) int {
 func TestReAdmittedSessionKeepsItsOwnPause(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]func(*Harness){
-		"the Run settled":     func(h *Harness) { h.clearAdmission("s"); h.ledger.wg.Done() },
+		"the Run settled":     func(h *Harness) { h.clearAdmission("s"); h.sessions.wg.Done() },
 		"no Run was launched": func(h *Harness) { h.unreserve("s") },
 	} {
 		t.Run(name, func(t *testing.T) {

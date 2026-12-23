@@ -300,7 +300,7 @@ func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
 
 	// Autonomous activity cap blocks further sends until human input resets it.
 	for range maxAutoActivity {
-		if !r.h.orch.takeAutoActivity(peerID) {
+		if !r.h.sessions.takeActivity(peerID) {
 			t.Fatal("expected takeAutoActivity to succeed before cap")
 		}
 	}

@@ -12,9 +12,9 @@ import (
 
 // One owner has the scope of a Session. A change of the workspace is refused
 // while there is one, and a Run waits its turn.
-func TestRunLedgerGivesTheScopeToOneOwner(t *testing.T) {
+func TestSessionBookGivesTheScopeToOneOwner(t *testing.T) {
 	t.Parallel()
-	l := newRunLedger()
+	l := newSessionBook()
 	mustReserve(t, &l)
 	defer l.done()
 	refused := func(when string) {
@@ -53,16 +53,16 @@ func TestRunLedgerGivesTheScopeToOneOwner(t *testing.T) {
 		t.Fatal("the scope is not free after its last owner")
 	}
 	third()
-	if len(l.scopeBusy) != 0 {
-		t.Errorf("scopes still owned: %v", l.scopeBusy)
+	if len(l.entries) != 0 {
+		t.Errorf("of a Session with nothing left the book keeps %v", l.entries)
 	}
 }
 
 // What a Run leaves for the next stays until that takes it, or until the Session
 // is forgotten. A Run that ends late takes nothing from the one in flight.
-func TestRunLedgerKeepsWhatAPastRunLeft(t *testing.T) {
+func TestSessionBookKeepsWhatAPastRunLeft(t *testing.T) {
 	t.Parallel()
-	l := newRunLedger()
+	l := newSessionBook()
 	l.keepClosed("s", core.Segment{Number: 1})
 	mustReserve(t, &l)
 	defer l.done()
@@ -84,11 +84,11 @@ func TestRunLedgerKeepsWhatAPastRunLeft(t *testing.T) {
 	if again, twice := l.claimStop("s", "r2"); !claimed || twice || again != done {
 		t.Errorf("the letter of one stop was claimed %t, then %t", claimed, twice)
 	}
-	if ids := l.unsettledIDs(); !slices.Equal(ids, []string{"s"}) {
+	if ids := l.unfinishedIDs(); !slices.Equal(ids, []string{"s"}) {
 		t.Errorf("while the letter is written the Sessions at work are %q", ids)
 	}
 	close(done)
-	if ids := l.unsettledIDs(); len(ids) != 0 {
+	if ids := l.unfinishedIDs(); len(ids) != 0 {
 		t.Errorf("once it is written the Sessions at work are %q", ids)
 	}
 
@@ -104,9 +104,9 @@ func TestRunLedgerKeepsWhatAPastRunLeft(t *testing.T) {
 }
 
 // A Run carries what it was started with from the reservation to its end.
-func TestRunLedgerPinsGoWithTheirRun(t *testing.T) {
+func TestSessionBookPinsGoWithTheirRun(t *testing.T) {
 	t.Parallel()
-	l := newRunLedger()
+	l := newSessionBook()
 	if l.withRun("s", func(*inFlight) { t.Error("visited no Run") }) {
 		t.Error("an idle Session has a Run in flight")
 	}

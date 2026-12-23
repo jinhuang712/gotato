@@ -182,7 +182,7 @@ func fillDeltaPlan(plan *configPlan, in deltaInput) {
 
 // lastVersions are the encoded Versions of the Session's last Run, or none.
 func (h *Harness) lastVersions(id string) string {
-	f, _ := h.sessions.get(id)
+	f, _ := h.sessions.factsOf(id)
 	return f.versions
 }
 

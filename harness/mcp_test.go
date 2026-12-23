@@ -217,11 +217,11 @@ func TestAProviderOfOtherToolsShowsNothingOfMCP(t *testing.T) {
 
 // pinnedSessions counts the Sessions whose Run holds servers.
 func (r *rig) pinnedSessions() int {
-	r.h.ledger.mu.Lock()
-	defer r.h.ledger.mu.Unlock()
+	r.h.sessions.mu.Lock()
+	defer r.h.sessions.mu.Unlock()
 	pinned := 0
-	for _, run := range r.h.ledger.inFlight {
-		if run.mcp != nil {
+	for _, entry := range r.h.sessions.entries {
+		if entry.inFlight != nil && entry.inFlight.mcp != nil {
 			pinned++
 		}
 	}

@@ -158,7 +158,7 @@ func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validat
 	if stopped {
 		return failedToolResult(fmt.Sprintf("Target session %s was stopped by the user; wait for the user to resume it.", req.to)), nil
 	}
-	if !h.orch.takeAutoActivity(req.to) {
+	if !h.sessions.takeActivity(req.to) {
 		return failedToolResult(fmt.Sprintf("Target session %s reached the autonomous activity limit (%d) without human input.", req.to, maxAutoActivity)), nil
 	}
 	framed := contract.FormatAgentMessage(callerID, req.expect, req.message)

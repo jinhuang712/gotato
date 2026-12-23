@@ -205,16 +205,14 @@ type Harness struct {
 	streamCtx    context.Context
 	streamCancel context.CancelFunc
 
-	// ledger marks the Runs in flight here, and keeps what goes with them.
-	ledger  runLedger
 	watched chan struct{}
 
-	// sessions, signIns, registered, keySeen, localDeletes and settler are apart
-	// from ledger: each guards itself.
-	// [CONCURRENCY] the mu of each is a leaf that never takes ledger.mu, and none of them is called with ledger.mu held. Only the lock of one Session in settler is held while ledger.mu is taken, never the other way round.
+	// sessions, signIns, registered, keySeen, localDeletes and settler are apart:
+	// each guards itself.
+	// [CONCURRENCY] the mu of each is a leaf that takes no other. Only the lock of one Session in settler is held while sessionBook.mu is taken, never the other way round.
 
-	// sessions caches the facts of the Sessions.
-	sessions factsCache
+	// sessions is what is kept here of each Session: its facts and its Runs.
+	sessions sessionBook
 	// signIns are the sign-ins of the providers.
 	signIns signInBook
 	// registered are the profiles as they were last registered in profiles.
@@ -312,12 +310,10 @@ func newHarness(cfg Config) (*Harness, error) {
 		admit:        newAdmitGate(cfg.Admitter),
 		started:      time.Now(),
 		profiles:     profile.NewRegistry(nil),
-		sessions:     newFactsCache(),
-		ledger:       newRunLedger(),
+		sessions:     newSessionBook(),
 		registered:   newProfileBook(),
 		signIns:      newSignInBook(),
 		localDeletes: newLocalDeletes(),
-		settler:      newSettler(),
 		watched:      make(chan struct{}),
 		shutdown:     make(chan struct{}),
 		peers:        peers{streams: map[*openStream]struct{}{}},
@@ -347,10 +343,10 @@ func newHarness(cfg Config) (*Harness, error) {
 // startBackground starts the Harness's background housekeeping tasks.
 func (h *Harness) startBackground() {
 	if h.cfg.Peers != nil {
-		h.settler.runBackground(h.lookAround)
+		h.settler.background.Go(h.lookAround)
 	}
 	if h.cfg.SweepScratch != nil {
-		h.settler.runBackground(func() { h.sweepScratch(h.ctx) })
+		h.settler.background.Go(func() { h.sweepScratch(h.ctx) })
 	}
 	// [DATA-LOSS] while another Daemon runs, a schedule that is overdue waits for a slot there and was not missed.
 	if h.cfg.Peers == nil || !h.askPeers(h.ctx, nil).any {

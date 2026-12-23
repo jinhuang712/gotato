@@ -293,7 +293,7 @@ func TestSendWaitRefusesWhatCannotBeAnswered(t *testing.T) {
 	if err := g.h.runner.SetMetadata(t.Context(), disabled, map[string]string{contract.SessionNoSubagents: "true"}); err != nil {
 		t.Fatal(err)
 	}
-	g.h.forget(disabled)
+	g.h.sessions.forget(disabled)
 	const wait, token = contract.SendModeWait, "TOKEN"
 	for _, tc := range []struct {
 		name string
@@ -316,7 +316,7 @@ func TestSendWaitRefusesWhatCannotBeAnswered(t *testing.T) {
 		g.refused(tc.name, caller, tc.args, tc.want)
 	}
 	for range maxAutoActivity {
-		g.h.orch.takeAutoActivity(peer)
+		g.h.sessions.takeActivity(peer)
 	}
 	g.refused("wait past the activity limit", caller, contract.SendArgs{To: peer, Message: "hello", Mode: wait}, "autonomous activity limit")
 	if open := g.openWaits(); open != 0 {

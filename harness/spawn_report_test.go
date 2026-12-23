@@ -266,7 +266,7 @@ func TestAWokenSessionStartsOnlySoManyHelpers(t *testing.T) {
 	parent := r.create(t.TempDir()).ID
 	r.completes(parent, contract.Prompt{Text: "start"}, 1)
 	for range maxAutoActivity - left {
-		r.h.orch.takeAutoActivity(parent)
+		r.h.sessions.takeActivity(parent)
 	}
 	close(first)
 	r.reaches("report", 1+left, func() int { return len(r.reported(parent)) })
@@ -290,7 +290,7 @@ func TestAPersonsPromptLetsTheAgentWriteToItsHelpers(t *testing.T) {
 	}
 	child := result.Metadata[contract.MetaSessionID]
 	for range maxAutoActivity {
-		r.h.orch.takeAutoActivity(child)
+		r.h.sessions.takeActivity(child)
 	}
 	send := func() models.ToolResult {
 		req, _ := validateSend(parent, contract.SendArgs{To: child, Message: "more"})

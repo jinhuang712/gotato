@@ -183,13 +183,13 @@ func closedAfter(segments []core.Segment, told int) []core.Segment {
 // Session has told the model of, or found in the Record when it began. It
 // reports false when no Run is admitted.
 func (h *Harness) toldSegment(id string) (number int, admitted bool) {
-	admitted = h.ledger.withRun(id, func(run *inFlight) { number = run.toldSegment })
+	admitted = h.sessions.withRun(id, func(run *inFlight) { number = run.toldSegment })
 	return number, admitted
 }
 
 // tellSegment sets what toldSegment returns. It goes with the admission.
 func (h *Harness) tellSegment(id string, number int) {
-	h.ledger.withRun(id, func(run *inFlight) { run.toldSegment = number })
+	h.sessions.withRun(id, func(run *inFlight) { run.toldSegment = number })
 }
 
 // noteClosed keeps a Segment that closed between two Runs for the next Run's
@@ -200,7 +200,7 @@ func (h *Harness) noteClosed(id string, segment core.Segment) {
 	if len(segment.Merged) > 0 || segment.Source.FromNumber == 0 {
 		return
 	}
-	h.ledger.keepClosed(id, segment)
+	h.sessions.keepClosed(id, segment)
 }
 
 // sendClosed signals a change without repeating the file list kept in

@@ -187,14 +187,14 @@ func TestALateRunEventKeepsTheRunInFlight(t *testing.T) {
 		if !h.isRunning("s") {
 			return "-"
 		}
-		return h.ledger.runOf("s")
+		return h.sessions.runOf("s")
 	}
 	steps := []struct {
 		what string
 		do   func()
 		want models.RunID
 	}{
-		{"a launch reserves", func() { _ = h.reserve("s"); t.Cleanup(h.ledger.wg.Done) }, ""},
+		{"a launch reserves", func() { _ = h.reserve("s"); t.Cleanup(h.sessions.wg.Done) }, ""},
 		{"the watch reads run_ended of an older Run", func() { h.runEnded("s", "r0") }, ""},
 		{"the watch reads run_started", func() { h.runStarted("s", "r1") }, "r1"},
 		{"the launch reads run_started", func() { h.runStarted("s", "r1") }, "r1"},
@@ -331,11 +331,11 @@ func TestALateWatchLeavesNoSessionRunning(t *testing.T) {
 	r.h.localDeletes.begin("s-done")
 	r.h.localDeletes.finish("s-done")
 	r.h.observe(core.EventsSkipped{Skipped: 1})
-	if !r.h.deletionAlreadyHandledOrSuperseded("s-active", time.Now()) {
+	if !r.h.localDeletes.takeEvent("s-active") {
 		t.Fatal("EventsSkipped dropped active in-flight local delete suppression")
 	}
 	r.h.localDeletes.finish("s-active")
-	if r.h.deletionAlreadyHandledOrSuperseded("s-done", time.Now()) {
+	if r.h.localDeletes.takeEvent("s-done") {
 		t.Fatal("EventsSkipped retained completed local delete token")
 	}
 }

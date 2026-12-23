@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -29,11 +30,9 @@ func TestSendWaitRefusesACycle(t *testing.T) {
 	g.refused("the Session a waits for", b, waitForA, "waiting for you")
 	g.refused("the Session behind it", c, waitForA, "waiting for you")
 	g.ranNothing(a)
-	g.h.orch.mu.Lock()
-	if spent := g.h.orch.autoActivity[a]; spent != 0 {
-		t.Errorf("the refused sends cost their target %d activity, want none", spent)
+	if active := g.h.sessions.activeAlone(); slices.Contains(active, a) {
+		t.Errorf("the refused sends cost their target activity: %v did something without a person", active)
 	}
-	g.h.orch.mu.Unlock()
 
 	g.send(t.Context(), c, contract.SendArgs{To: b, ReplyTo: fromB.ReplyTo, Message: "c answers"})
 	g.send(t.Context(), b, contract.SendArgs{To: a, ReplyTo: fromA.ReplyTo, Message: "b answers"})

@@ -214,7 +214,7 @@ func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
 	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("launch without a prompt = %v, want invalid_argument", err)
 	}
-	r.h.ledger.wg.Wait()
+	r.h.sessions.wg.Wait()
 	if count := releases.Load(); count != 1 {
 		t.Fatalf("released %d times, want once", count)
 	}

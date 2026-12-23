@@ -164,16 +164,16 @@ func TestGetSessionAndReadOnlyViewFacts(t *testing.T) {
 
 	// A stale read with an older createdAt must never overwrite the newer workspace.
 	older := facts{workspace: "ws-old", createdAt: created.CreatedAt.Add(-time.Minute)}
-	_ = r.h.remember(created.ID, older, r.h.sessions.lastPut())
+	_ = r.h.sessions.remember(created.ID, older, r.h.sessions.changesSoFar())
 	ws, err := r.h.Workspace(models.SessionID(created.ID))
 	if err != nil || ws != "ws-new" {
 		t.Fatalf("Workspace after stale remember = %q (%v), want ws-new", ws, err)
 	}
 
 	// Listing an uncached Session does not retain it in h.sessions.
-	r.h.forget(created.ID)
+	r.h.sessions.forget(created.ID)
 	_ = r.list()
-	if _, ok := r.h.sessions.get(created.ID); ok {
+	if _, ok := r.h.sessions.factsOf(created.ID); ok {
 		t.Fatal("listSessions populated execution cache h.sessions")
 	}
 

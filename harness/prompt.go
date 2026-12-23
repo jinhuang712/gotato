@@ -238,7 +238,7 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 // none. It is empty, and never nil, when there is none to write.
 func (h *Harness) titleUpdate(id, text string) map[string]string {
 	out := map[string]string{}
-	f, ok := h.sessions.get(id)
+	f, ok := h.sessions.factsOf(id)
 	if !ok {
 		return out
 	}

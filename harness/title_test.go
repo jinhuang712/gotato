@@ -130,18 +130,18 @@ func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
 // an older title of the Agent leaves a newer one to store.
 func TestWhichTitleWaitsToBeStored(t *testing.T) {
 	t.Parallel()
-	h := &Harness{sessions: newFactsCache()}
+	h := &Harness{sessions: newSessionBook()}
 	h.sessions.reset("s", titled("First"))
 	for _, title := range []string{"Second", "Third"} {
 		h.sessions.note("s", map[string]string{contract.SessionTitle: title})
 	}
 	h.sessions.store("s", map[string]string{contract.SessionTitle: "Second"})
-	if f, _ := h.sessions.get("s"); f.title != "Third" || f.unstored[contract.SessionTitle] != "Third" {
+	if f, _ := h.sessions.factsOf("s"); f.title != "Third" || f.unstored[contract.SessionTitle] != "Third" {
 		t.Errorf("after the write of the second title the facts are %+v, want the third to wait", f)
 	}
 	h.sessions.store("s", map[string]string{contract.SessionTitle: "Third", contract.SessionTitleBy: contract.TitleByPerson})
 	h.sessions.note("s", map[string]string{contract.SessionTitle: "Fourth"})
-	if f, _ := h.sessions.get("s"); f.title != "Third" || !f.byPerson || len(f.unstored) != 0 {
+	if f, _ := h.sessions.factsOf("s"); f.title != "Third" || !f.byPerson || len(f.unstored) != 0 {
 		t.Errorf("after the person's title the facts are %+v, want it alone", f)
 	}
 }
@@ -315,10 +315,10 @@ func TestStoreAllLeftSkipsSupersededAndRecreatedRecords(t *testing.T) {
 	if status := r.rename(s.ID, "Person kept"); status != http.StatusNoContent {
 		t.Fatalf("rename = %d", status)
 	}
-	if _, ok := r.h.sessions.get(s.ID); !ok {
+	if _, ok := r.h.sessions.factsOf(s.ID); !ok {
 		t.Fatal("the renamed Session has no cached facts to change")
 	}
-	r.h.sessions.update(s.ID, func(f *facts) {
+	r.h.sessions.changeFacts(s.ID, func(f *facts) {
 		*f = f.with(map[string]string{contract.SessionTitle: "Person kept"}, map[string]string{contract.SessionTitle: "Stale agent title"})
 	})
 	if err := r.h.storeAllLeft(t.Context()); err != nil {

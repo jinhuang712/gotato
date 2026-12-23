@@ -1,53 +1,40 @@
 package harness
 
-import (
-	"sync/atomic"
-	"testing"
-)
+import "testing"
 
-// A Session that waits for its last holder has one retry, which Close waits
-// for; the wait ends with the Session settled or not, and may start again.
-func TestSettlerRunsOneRetryForEachWaitingSession(t *testing.T) {
+// A Session that waits for its last holder has one retry, whether it is settled
+// meanwhile or not, and may wait again once that is over.
+func TestSessionBookHasOneRetryForEachWaitingSession(t *testing.T) {
 	t.Parallel()
-	s := newSettler()
-	var runs atomic.Int32
-	release := make(chan struct{})
-	retry := func(id string, finish func(string)) func() {
-		return func() {
-			runs.Add(1)
-			<-release
-			finish(id)
-		}
+	b := newSessionBook()
+	if !b.beginWait("a") || b.beginWait("a") || !b.beginWait("b") {
+		t.Fatal("want one retry for each of the 2 Sessions")
 	}
-	s.startWait("a", retry("a", s.finishWait))
-	s.startWait("a", retry("a", s.finishWait))
-	s.startWait("b", retry("b", s.stopWait))
-	if s.isSettled("a") {
+	if b.isSettled("a") {
 		t.Error("a Session that waits counts as settled")
 	}
-	close(release)
-	s.waitBackground()
-	if got := runs.Load(); got != 2 {
-		t.Errorf("%d retries ran, want one for each of the 2 Sessions", got)
+	b.noteSettled("a")
+	b.forget("a")
+	if b.beginWait("a") {
+		t.Error("a second retry began beside the one that still waits")
 	}
-	if !s.isSettled("a") || s.isSettled("b") {
-		t.Errorf("settled: a %v, b %v, want a alone", s.isSettled("a"), s.isSettled("b"))
-	}
-	s.startWait("b", retry("b", s.finishWait))
-	s.waitBackground()
-	if got := runs.Load(); got != 3 || !s.isSettled("b") {
-		t.Errorf("after another wait: %d retries, b settled %v, want 3 and true", got, s.isSettled("b"))
+	b.endWait("a")
+	if !b.beginWait("a") {
+		t.Error("a Session whose wait is over cannot wait again")
 	}
 }
 
-// unsettle has only the Session it names settled again.
-func TestSettlerForgetsASettledSession(t *testing.T) {
+// unsettle has only the Session it names settled again, and a Session made anew
+// is not settled.
+func TestSessionBookForgetsASettledSession(t *testing.T) {
 	t.Parallel()
-	s := newSettler()
-	s.markSettled("a")
-	s.markSettled("b")
-	s.unsettle("a")
-	if s.isSettled("a") || !s.isSettled("b") {
-		t.Errorf("settled: a %v, b %v, want b alone", s.isSettled("a"), s.isSettled("b"))
+	b := newSessionBook()
+	for _, id := range []string{"a", "b", "c"} {
+		b.noteSettled(id)
+	}
+	b.unsettle("a")
+	b.reset("c", facts{})
+	if b.isSettled("a") || !b.isSettled("b") || b.isSettled("c") {
+		t.Errorf("settled: a %v, b %v, c %v, want b alone", b.isSettled("a"), b.isSettled("b"), b.isSettled("c"))
 	}
 }

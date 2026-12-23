@@ -120,7 +120,7 @@ type spawnLaunch struct {
 
 func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	startedAt := time.Now()
-	if refusal := h.orch.admitSpawn(req.callerID, req.plan.mode); refusal != "" {
+	if refusal := h.admitSpawn(req.callerID, req.plan.mode); refusal != "" {
 		return failedToolResult(refusal), nil
 	}
 	child, err := h.createSpawnedSession(ctx, req)

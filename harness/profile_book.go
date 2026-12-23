@@ -25,7 +25,7 @@ func (p registeredProfile) upToDate(next registeredProfile) bool {
 }
 
 // profileBook holds each profile as it was last registered, by name.
-// [CONCURRENCY] mu is held while a profile is installed, so the book and the Runner's registry never disagree. Only the registry's own lock is taken under it: never runLedger.mu, and never a callback of Config.
+// [CONCURRENCY] mu is held while a profile is installed, so the book and the Runner's registry never disagree. Only the registry's own lock is taken under it: never sessionBook.mu, and never a callback of Config.
 type profileBook struct {
 	mu     sync.Mutex
 	byName map[string]registeredProfile

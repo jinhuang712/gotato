@@ -95,7 +95,7 @@ func (h *Harness) pinMCP(id string) (release func()) {
 	if held == nil {
 		return func() {}
 	}
-	h.ledger.withRun(id, func(run *inFlight) { run.mcp = &mcpRunPin{held: held, servers: map[string]ToolServer{}} })
+	h.sessions.withRun(id, func(run *inFlight) { run.mcp = &mcpRunPin{held: held, servers: map[string]ToolServer{}} })
 	return held.Release
 }
 

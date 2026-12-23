@@ -204,7 +204,7 @@ func TestARunThatFollowsIsHeldByASecondPause(t *testing.T) {
 	p.open("near")
 	testkit.Eventually(t, "the next Run", func() bool {
 		runs := p.runsOf(near)
-		return len(runs) == 2 && p.h.ledger.runOf(near) == runs[1]
+		return len(runs) == 2 && p.h.sessions.runOf(near) == runs[1]
 	})
 	p.parks(near)
 	p.open("next")
@@ -235,7 +235,7 @@ func TestALateRunEventKeepsTheRunToPause(t *testing.T) {
 	if err := h.reserve("s"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(h.ledger.wg.Done)
+	t.Cleanup(h.sessions.wg.Done)
 	for _, step := range []struct {
 		what string
 		do   func()

@@ -270,7 +270,7 @@ func TestPeekLeavesThePeerAsItWas(t *testing.T) {
 	p := newPeekRig(t)
 	head := p.write(peekPeer, peekGroup).commit(said("hello"))
 	p.h.stopByPerson(t, peekPeer)
-	for p.h.orch.takeAutoActivity(peekPeer) {
+	for p.h.sessions.takeActivity(peekPeer) {
 	}
 
 	wantTexts(t, "a stopped peer at its activity limit", p.page(contract.PeekArgs{}), "hello")

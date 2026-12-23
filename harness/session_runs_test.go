@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -22,7 +23,7 @@ func isDone(c <-chan struct{}) bool {
 }
 
 // mustReserve reserves a Run of the Session "s" in l, which is free.
-func mustReserve(t *testing.T, l *runLedger) {
+func mustReserve(t *testing.T, l *sessionBook) {
 	t.Helper()
 	if err := l.reserve("s"); err != nil {
 		t.Fatalf("reserve s: %v", err)
@@ -31,9 +32,9 @@ func mustReserve(t *testing.T, l *runLedger) {
 
 // A Session has one reservation at a time. Who waits is woken as its Run starts,
 // as a Run follows, and as the admission ends.
-func TestRunLedgerWakesWhoWaitsForARun(t *testing.T) {
+func TestSessionBookWakesWhoWaitsForARun(t *testing.T) {
 	t.Parallel()
-	l := newRunLedger()
+	l := newSessionBook()
 	mustReserve(t, &l)
 	defer l.done()
 	if err := l.reserve("s"); !errors.Is(err, host.ErrBusy) {
@@ -65,7 +66,7 @@ func TestRunLedgerWakesWhoWaitsForARun(t *testing.T) {
 			t.Fatalf("after %s: woken = %t, busy = %t, want woken and %t", step.what, isDone(wait), busy, step.busy)
 		}
 	}
-	if l.endAdmission("s") || l.count() != 0 || l.untilChange("s") != nil {
+	if l.endAdmission("s") || len(l.admittedIDs()) != 0 || l.untilChange("s") != nil {
 		t.Error("the ended admission left something behind")
 	}
 }
@@ -73,7 +74,7 @@ func TestRunLedgerWakesWhoWaitsForARun(t *testing.T) {
 // Prompts that come while the last Run lets go of its Session wait for that.
 // One of them gets the reservation, the others are told busy, and one that is
 // canceled says so.
-func TestRunLedgerWakesPromptsAsTheLastRunLetsGo(t *testing.T) {
+func TestSessionBookWakesPromptsAsTheLastRunLetsGo(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	h, id := r.h, r.create(t.TempDir()).ID
@@ -120,42 +121,29 @@ func TestRunLedgerWakesPromptsAsTheLastRunLetsGo(t *testing.T) {
 	h.unreserve(id)
 }
 
-// runGen grows with each reservation and with nothing else, and a Run nobody
-// reserved is none of the ledger's.
-func TestRunLedgerNumbersTheRunsItAdds(t *testing.T) {
+// A Run that nobody reserved is none of the book's, nor is one whose start is
+// read once it has ended.
+func TestSessionBookTakesNoRunNobodyReserved(t *testing.T) {
 	t.Parallel()
-	l := newRunLedger()
-	for _, step := range []struct {
-		what  string
-		do    func()
-		grows uint64
-	}{
-		{"a reservation", func() { mustReserve(t, &l) }, 1},
-		{"a refused reservation", func() { _ = l.reserve("s") }, 0},
-		{"the start of the reserved Run", func() { l.runStarted("s", "r1") }, 0},
-		{"the start read again", func() { l.runStarted("s", "r1") }, 0},
-		{"the end of that Run", func() { l.runEnded("s", "r1") }, 0},
-		{"the start of the Run that follows", func() { l.runStarted("s", "r2") }, 0},
-		{"the end of the admission", func() { l.endAdmission("s"); l.done() }, 0},
-		{"a Run nobody reserved", func() { l.runStarted("other", "r3") }, 0},
-		{"the late start of an ended Run", func() { l.runStarted("s", "r1x"); l.runEnded("s", "r1x"); l.runStarted("s", "r1x") }, 0},
-	} {
-		_, before := l.inFlightIDs()
-		step.do()
-		if _, after := l.inFlightIDs(); after-before != step.grows {
-			t.Errorf("%s: runGen grew by %d, want %d", step.what, after-before, step.grows)
-		}
+	b := newSessionBook()
+	b.runStarted("other", "r3")
+	mustReserve(t, &b)
+	defer b.done()
+	b.runStarted("s", "r1")
+	b.runEnded("s", "r1")
+	if _, marked := b.runStarted("s", "r1"); marked || b.runOf("s") != "" {
+		t.Error("a Run whose start was read late goes again")
 	}
-	if active, _ := l.inFlightIDs(); len(active) != 0 {
-		t.Errorf("in flight at the end: %v", active)
+	if ids := b.admittedIDs(); !slices.Equal(ids, []string{"s"}) {
+		t.Errorf("in flight: %v, want s alone", ids)
 	}
 }
 
 // A drain refuses new reservations and waits for those there are and for the
 // goroutines of the launches, or for its context.
-func TestRunLedgerDrainWaitsForTheReservations(t *testing.T) {
+func TestSessionBookDrainWaitsForTheReservations(t *testing.T) {
 	t.Parallel()
-	l := newRunLedger()
+	l := newSessionBook()
 	mustReserve(t, &l)
 	hold := make(chan struct{})
 	l.goRun(func() { <-hold })

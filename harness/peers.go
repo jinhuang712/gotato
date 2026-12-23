@@ -120,7 +120,7 @@ func (h *Harness) look(ctx context.Context) {
 	}
 	for id, run := range before {
 		if at[id].socket != run.socket {
-			h.settler.unsettle(id)
+			h.sessions.unsettle(id)
 		}
 	}
 	// Every look moves them, also one that changed nothing: a stream may have opened by the look before.

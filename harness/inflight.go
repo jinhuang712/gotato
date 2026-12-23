@@ -17,11 +17,11 @@ import (
 // isRunning reports whether a Run of the Session goes here at this moment, or is
 // about to start. Between a Run and the one that follows it none does, though
 // the Session is admitted all along.
-func (h *Harness) isRunning(id string) bool { return h.ledger.isRunning(id) }
+func (h *Harness) isRunning(id string) bool { return h.sessions.isRunning(id) }
 
 // isAdmitted reports whether the Session is at work here: from the reservation
 // of a Run until the last that follows on from it let go.
-func (h *Harness) isAdmitted(id string) bool { return h.ledger.isAdmitted(id) }
+func (h *Harness) isAdmitted(id string) bool { return h.sessions.isAdmitted(id) }
 
 // runningHere lists the Sessions with a Run in flight here, sorted. A Run that
 // was stopped counts until its letter is written.
@@ -38,8 +38,8 @@ func (h *Harness) runningHere() []contract.RunningSession {
 // [CONCURRENCY] a stopped Run counts, since another Daemon that starts the Session's next Run before the letter is written would write it too.
 func (h *Harness) titlesInFlight() []contract.RunningSession {
 	var running []contract.RunningSession
-	for _, id := range h.ledger.unsettledIDs() {
-		f, _ := h.sessions.get(id)
+	for _, id := range h.sessions.unfinishedIDs() {
+		f, _ := h.sessions.factsOf(id)
 		running = append(running, contract.RunningSession{ID: id, Title: f.title})
 	}
 	return running
@@ -50,7 +50,7 @@ func (h *Harness) reserve(id string) error {
 	if h.runner.Draining() {
 		return host.ErrDraining
 	}
-	return h.ledger.reserve(id)
+	return h.sessions.reserve(id)
 }
 
 // reserveOrWait reserves a Run of the Session. When the active Run has already
@@ -72,7 +72,7 @@ func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 // with host.ErrBusy.
 func (h *Harness) waitForEnding(ctx context.Context, id string) error {
 	for {
-		wait, busy := h.ledger.busy(id)
+		wait, busy := h.sessions.busy(id)
 		if !busy {
 			return nil
 		}
@@ -104,7 +104,7 @@ func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
 
 // markLaunched marks the Session's reserved admission as handed to the Runner.
 func (h *Harness) markLaunched(id string) {
-	h.ledger.withRun(id, func(run *inFlight) { run.launched = true })
+	h.sessions.withRun(id, func(run *inFlight) { run.launched = true })
 }
 
 // clearAdmission ends what is in flight of the Session, once its admission is
@@ -126,7 +126,7 @@ func (h *Harness) endAdmission(id string) (over []string, inFlight bool) {
 	defer h.pauses.mu.Unlock()
 	// The pauses go first, so the Session is not seen free before they are over.
 	over = h.pauses.leaveLocked(id)
-	return over, h.ledger.endAdmission(id)
+	return over, h.sessions.endAdmission(id)
 }
 
 // unreserve gives back a reservation that no launch took over.
@@ -134,7 +134,7 @@ func (h *Harness) unreserve(id string) {
 	over, _ := h.endAdmission(id)
 	h.leavePauses(id, over)
 	// [LIVENESS] the reservation counted an admission that will not run, and Close would wait for it.
-	h.ledger.done()
+	h.sessions.done()
 }
 
 // runStarted marks the Run as the one in flight of the Session: the Run a
@@ -143,7 +143,7 @@ func (h *Harness) unreserve(id string) {
 // after the admission did, marks nothing.
 // [CONCURRENCY] the launch and the watch read the same Run in two streams, in either order.
 func (h *Harness) runStarted(id string, run models.RunID) {
-	before, marked := h.ledger.runStarted(id, run)
+	before, marked := h.sessions.runStarted(id, run)
 	if !marked {
 		return
 	}
@@ -157,7 +157,7 @@ func (h *Harness) runStarted(id string, run models.RunID) {
 // it, nor of a launch that waits for its Run to start. An empty run is a
 // launched Run that never started.
 func (h *Harness) runEnded(id string, run models.RunID) {
-	h.ledger.runEnded(id, run)
+	h.sessions.runEnded(id, run)
 	h.hub.send(contract.NoticeSessions)
 }
 

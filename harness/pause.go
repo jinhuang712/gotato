@@ -221,15 +221,15 @@ func (h *Harness) addHeld(name string, ids ...string) {
 }
 
 // isDetached reports whether the Session is known here as one that was detached.
-// [CONCURRENCY] addHeld asks with pauses.mu held, so that no detach ends between its two looks. The mu of the cache is a leaf and may be taken then, and runLedger.mu is not held.
+// [CONCURRENCY] addHeld asks with pauses.mu held, so that no detach ends between its two looks. The mu of the cache is a leaf and may be taken then, and sessionBook.mu is not held.
 func (h *Harness) isDetached(id string) bool {
-	f, ok := h.sessions.get(id)
+	f, ok := h.sessions.factsOf(id)
 	return ok && f.spawnMode == contract.SpawnModeDetach
 }
 
 // workingUnder lists the Sessions at work here that are root or a helper under it.
 func (h *Harness) workingUnder(ctx context.Context, root string) []string {
-	return slices.DeleteFunc(h.ledger.admittedIDs(), func(id string) bool {
+	return slices.DeleteFunc(h.sessions.admittedIDs(), func(id string) bool {
 		// [LIMITATION] a helper whose line cannot be read now joins the pause at its next Turn (holdPreparer).
 		line, _ := h.lineage(ctx, id)
 		return !slices.Contains(line, root)

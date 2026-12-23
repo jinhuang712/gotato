@@ -320,11 +320,11 @@ func TestARelayedDeleteForgetsTheSessionHere(t *testing.T) {
 		}
 	}
 	remove(contract.RouteMessage)
-	if _, known := pod.h.sessions.get(s.ID); !known {
+	if _, known := pod.h.sessions.factsOf(s.ID); !known {
 		t.Error("a message taken back elsewhere made the Session forgotten here")
 	}
 	remove(contract.RuntimeRouteSession)
-	if _, known := pod.h.sessions.get(s.ID); known {
+	if _, known := pod.h.sessions.factsOf(s.ID); known {
 		t.Error("a Session deleted elsewhere is still known here")
 	}
 }

@@ -87,7 +87,7 @@ const abortAgain = 50 * time.Millisecond
 // go or ctx ended. A Run that follows the one it aborted is aborted too.
 func (h *Harness) endWork(ctx context.Context, id string) {
 	for {
-		changed := h.ledger.untilChange(id)
+		changed := h.sessions.untilChange(id)
 		if changed == nil {
 			return
 		}

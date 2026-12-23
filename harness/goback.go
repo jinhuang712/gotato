@@ -54,7 +54,7 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 // of. A title the person gave or the Agent reported stays.
 func (h *Harness) retitle(id, before, now string) {
 	was, title := firstLine(before), firstLine(now)
-	if f, _ := h.sessions.get(id); !f.byPerson && len(f.unstored) == 0 && f.title == was {
+	if f, _ := h.sessions.factsOf(id); !f.byPerson && len(f.unstored) == 0 && f.title == was {
 		h.sessions.note(id, map[string]string{contract.SessionTitle: title})
 	}
 }
@@ -222,22 +222,15 @@ func (w *writingState) rewind(e core.SessionRewound, with map[models.MessageID]w
 	}
 }
 
-// stopLetter is the letter of one Run's stop. done is closed once the letter
-// is in the Record, or once it will not be written.
-type stopLetter struct {
-	run  models.RunID
-	done chan struct{}
-}
-
 // closeStop makes sure that no letter about the Session's last Run comes
 // later: it waits for one on its way, and claims one the watch has not found.
 // [CONCURRENCY] the watch may read a Run's end after the Session went back past that Run, and the letter would tell of a Run the model cannot see.
 func (h *Harness) closeStop(ctx context.Context, id string) error {
-	last := h.ledger.lastEndedOf(id)
+	last := h.sessions.lastEndedOf(id)
 	if last == "" {
 		return nil
 	}
-	done, claimed := h.ledger.claimStop(id, last)
+	done, claimed := h.sessions.claimStop(id, last)
 	if claimed {
 		close(done)
 		return nil
