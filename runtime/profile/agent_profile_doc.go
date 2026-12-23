@@ -75,7 +75,7 @@ func decodeAgentProfile(name string, doc []byte, catalog *Catalog) (AgentProfile
 	if err != nil {
 		return AgentProfile{}, err
 	}
-	model, err := catalog.model(d.Model)
+	model, err := catalog.modelNamed(d.Model)
 	if err != nil {
 		return AgentProfile{}, err
 	}
@@ -116,14 +116,14 @@ func parseAgentProfileDoc(name string, doc []byte) (AgentProfileDoc, error) {
 // decodeToolRefs resolves the Tools and ToolSets d names through the Catalog into p.
 func decodeToolRefs(p *AgentProfile, d AgentProfileDoc, catalog *Catalog) error {
 	for _, id := range d.Tools {
-		tool, err := catalog.tool(id)
+		tool, err := catalog.toolNamed(id)
 		if err != nil {
 			return err
 		}
 		p.Tools = append(p.Tools, tool)
 	}
 	for _, ref := range d.ToolSets {
-		set, err := catalog.toolSet(ref.Name)
+		set, err := catalog.toolSetNamed(ref.Name)
 		if err != nil {
 			return err
 		}

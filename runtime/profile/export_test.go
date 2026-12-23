@@ -9,8 +9,8 @@ import (
 // DecodeAgentProfile is decodeAgentProfile, for the tests of the package.
 var DecodeAgentProfile = decodeAgentProfile
 
-// Model is model, for the tests of the package.
-func (c *Catalog) Model(name string) (models.Model, error) { return c.model(name) }
+// Model is modelNamed, for the tests of the package.
+func (c *Catalog) Model(name string) (models.Model, error) { return c.modelNamed(name) }
 
 // UnknownKind is the kind of the unknown name err reports: "model", "tool" or
 // "toolset", and "" when err is no such error.

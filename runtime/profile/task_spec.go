@@ -101,7 +101,7 @@ func (t TaskSpec) narrowTools(p AgentProfile, catalog *Catalog) error {
 	if !beyond {
 		return nil
 	}
-	if _, err := catalog.tool(id); err != nil {
+	if _, err := catalog.toolNamed(id); err != nil {
 		return err
 	}
 	return t.widens(p, boundTools, fmt.Sprintf("Tool %q is not the AgentProfile's", id))
@@ -117,7 +117,7 @@ func (t TaskSpec) narrowToolSets(p AgentProfile, catalog *Catalog) error {
 	if !beyond {
 		return nil
 	}
-	if _, err := catalog.toolSet(name); err != nil {
+	if _, err := catalog.toolSetNamed(name); err != nil {
 		return err
 	}
 	return t.widens(p, boundToolSets, fmt.Sprintf("ToolSet %q is not the AgentProfile's", name))

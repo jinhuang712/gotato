@@ -81,16 +81,18 @@ func (c *Catalog) orEmpty() *Catalog {
 	return c
 }
 
-// model returns the model of that name, or an *unknownNameError.
-func (c *Catalog) model(name string) (models.Model, error) {
+// modelNamed returns the model of that name, or an *unknownNameError.
+func (c *Catalog) modelNamed(name string) (models.Model, error) {
 	return named(c.orEmpty().models, kindModel, name)
 }
 
-// tool returns the Tool with that ID, or an *unknownNameError.
-func (c *Catalog) tool(id string) (models.Tool, error) { return named(c.orEmpty().tools, kindTool, id) }
+// toolNamed returns the Tool with that ID, or an *unknownNameError.
+func (c *Catalog) toolNamed(id string) (models.Tool, error) {
+	return named(c.orEmpty().tools, kindTool, id)
+}
 
-// toolSet returns the ToolSet with that name, or an *unknownNameError.
-func (c *Catalog) toolSet(name string) (models.ToolSet, error) {
+// toolSetNamed returns the ToolSet with that name, or an *unknownNameError.
+func (c *Catalog) toolSetNamed(name string) (models.ToolSet, error) {
 	return named(c.orEmpty().toolSets, kindToolSet, name)
 }
 
