@@ -22,7 +22,8 @@ func (s *spaceState) keys() {
 func (s *spaceState) view() {
 	ui.DynamicOn(s.page.Get, func(p *spacePage) {
 		pagePane(ui.ScrollView(), ui.NewScrollState()).Children(func() {
-			ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin), style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(contextGap)).Children(func() {
+			ui.Column().Style(style.Width(style.Fill), style.MaxWidth(columnWidth), style.Margin(0, style.AutoMargin),
+				style.Padding(gapLoose, contextPad, contextPad, contextPad), style.Gap(contextGap)).Children(func() {
 				if p.id == "" {
 					s.newBody(p)
 					return
@@ -53,7 +54,7 @@ func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 	ui.Column().Style(style.Gap(gapTight)).Children(func() {
 		ui.Row().Style(style.Gap(gapLoose), style.Align(style.Start)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(gapTight)).Children(func() {
-				ui.Show(p.naming, func() { s.renameField(p) }, func() { s.name(p, info) })
+				ui.Show(p.naming, func() { s.renameField(p) }, func() { p.nameButton(info) })
 				s.failLine(p.renaming)
 			})
 			s.closeButton().OnClick(s.close)

@@ -192,8 +192,8 @@ func TestACardSaysTheTasksTheDaemonRuns(t *testing.T) {
 // lists keeps its pin, since the Daemon lists the newest conversations alone.
 func TestADeletedConversationLosesItsPin(t *testing.T) {
 	r, path := sideRig(t)
-	r.app.setPin("s3", true)
-	r.app.setPin("s1", true)
+	r.app.pin("s3")
+	r.app.pin("s1")
 	settle(r.tt)
 	list := sideList()
 	r.app.convs.sessions.hear(slices.DeleteFunc(list, func(s contract.SessionInfo) bool { return s.ID == "s1" }))

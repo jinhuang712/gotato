@@ -28,6 +28,8 @@ const (
 // it, and goes with it. What the window remembers of the conversation until the
 // next showing is the conversation's place.
 type streamView struct {
+	glide
+
 	cv *conversation
 	// index is where each row is, and list the exchanges, which are drawn only
 	// where they are in view.
@@ -46,7 +48,6 @@ type streamView struct {
 
 	// made is each exchange that is drawn, by its key.
 	made map[string]madeExchange
-	glide
 	// text is the text the model writes or wrote last, when it does not work on
 	// under it.
 	text string
@@ -187,7 +188,8 @@ func (a *App) userBubble(v *streamView, it *timeline.Item) {
 			a.userMenu(message, v.cv, it)
 			return
 		}
-		bubble := a.handing.bubbleText(v, it, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight), s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+		bubble := a.handing.bubbleText(v, it, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight),
+			s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
 		a.userMenu(bubble, v.cv, it)
 	})
 }

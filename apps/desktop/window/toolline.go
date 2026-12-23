@@ -61,7 +61,7 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 		glyph = iconToolOther
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-		a.toolMark(glyph, verb, strong)
+		toolMark(glyph, verb, strong)
 		if !known {
 			ui.Spans(func() []ui.Span { return a.foundSpans(v.spot.Get(), id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
 		}
@@ -95,7 +95,7 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 
 // toolMark builds the icon a tool's line starts with, in the verb's color. The
 // verb is its tip under the pointer and its label for assistive technology.
-func (a *App) toolMark(glyph *ui.SVG, verb func() string, strong s.Attr) {
+func toolMark(glyph *ui.SVG, verb func() string, strong s.Attr) {
 	size := s.Of(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Center))
 	ui.Icon(glyph).Label(verb).Tooltip(verb).Style(size, strong)
 }

@@ -14,9 +14,9 @@ import (
 // button or the field it turns into.
 const spaceNameHeight = 34
 
-// name builds the Workspace's name in the size of a page's title. A
+// nameButton builds the Workspace's name in the size of a page's title. A
 // click turns it into a field.
-func (s *spaceState) name(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
+func (p *spacePage) nameButton(info *ui.Memo[contract.WorkspaceInfo]) {
 	ui.ButtonBase().Key("name").Tooltip("Rename").
 		Style(style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl),
 			style.Radius(radiusControl), style.Align(style.Center), style.AlignSelf(style.Start), style.MaxWidth(style.Fill), ground).

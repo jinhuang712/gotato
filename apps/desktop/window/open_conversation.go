@@ -93,7 +93,7 @@ func (a *App) remove(id string) {
 			cv.stop()
 			delete(a.convs.byID, id)
 		}
-		a.setPin(id, false)
+		a.unpin(id)
 		if a.convs.selected.Peek() == id {
 			a.startNew()
 		}

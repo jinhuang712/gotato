@@ -132,7 +132,7 @@ type streamIndex struct {
 }
 
 // exchange is a message of the person and the rows that answer it, or the
-// rows before the first message: those from from up to to.
+// rows before the first message: those at from and after it, up to to.
 type exchange struct{ from, to int }
 
 // indexRows indexes rows.

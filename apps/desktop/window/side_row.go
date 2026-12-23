@@ -41,9 +41,9 @@ func (b *sidebar) rowMenu(row ui.Element, id string) {
 		running := a.convs.menuRunning(id)
 		m.Item("Rename", ui.KeyR).Icon(iconEdit).OnClick(func() { a.rename.start(renameTarget{id: id}) })
 		if a.isPinned(id) {
-			m.Item("Unpin", ui.KeyU).Icon(iconPin).OnClick(func() { a.setPin(id, false) })
+			m.Item("Unpin", ui.KeyU).Icon(iconPin).OnClick(func() { a.unpin(id) })
 		} else {
-			m.Item("Pin", ui.KeyP).Icon(iconPin).OnClick(func() { a.setPin(id, true) })
+			m.Item("Pin", ui.KeyP).Icon(iconPin).OnClick(func() { a.pin(id) })
 		}
 		m.Item("Fork", ui.KeyF).Icon(iconFork).DisabledWhen(running).OnClick(func() { a.forkWhole(id) })
 		m.Item("Copy Session ID", ui.KeyI).OnClick(func() { c.WriteClipboard(id) })

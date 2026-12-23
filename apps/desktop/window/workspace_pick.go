@@ -158,7 +158,8 @@ func (s *spaceState) placeVisit(dir string) {
 // muted color when the place has one, and a check mark at the end while it
 // is the place in use.
 func (s *spaceState) placeRow(key string, p pickRow) ui.Element {
-	return ui.ButtonBase().Key(key).Style(style.Height(menuRow), style.Padding(0, menuPad, 0, menuPad), style.Radius(radiusPick), style.FontSize(sizeUI), style.TextColor(s.a.look.text), style.Disabled(style.Opacity(alphaMuted)), rowGround).FocusRing(false).
+	return ui.ButtonBase().Key(key).Style(style.Height(menuRow), style.Padding(0, menuPad, 0, menuPad), style.Radius(radiusPick), rowGround,
+		style.FontSize(sizeUI), style.TextColor(s.a.look.text), style.Disabled(style.Opacity(alphaMuted))).FocusRing(false).
 		Children(func() {
 			ui.Row().Style(style.Width(style.Fill), style.Gap(gapLoose), style.Align(style.Center)).Children(func() {
 				ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(s.a.look.text2))

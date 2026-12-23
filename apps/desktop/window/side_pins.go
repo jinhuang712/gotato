@@ -96,25 +96,32 @@ func (a *App) isPinned(id string) bool {
 	return ok
 }
 
-// setPin pins a conversation to the group at the top, or sends it back to
-// its place. Nothing else about the conversation changes. The open
-// conversation is never out of sight, so the group it lands in unfolds.
-// Deleting a conversation ends its pin; a pin whose conversation the Daemon
-// does not list is kept, since the Daemon lists the newest ones alone.
-func (a *App) setPin(id string, on bool) {
-	p := a.prefs.Peek()
-	if _, was := p.Pinned[id]; was == on {
-		return
+// pin pins a conversation to the group at the top.
+func (a *App) pin(id string) {
+	if !a.isPinned(id) {
+		a.pinnedWith(id, func(pinned map[string]time.Time) { pinned[id] = a.now() })
 	}
+}
+
+// unpin sends a conversation back to its place. Deleting one ends its pin; a pin
+// whose conversation the Daemon does not list is kept, since the Daemon lists
+// the newest ones alone.
+func (a *App) unpin(id string) {
+	if a.isPinned(id) {
+		a.pinnedWith(id, func(pinned map[string]time.Time) { delete(pinned, id) })
+	}
+}
+
+// pinnedWith changes the pins by edit, which moves the conversation id and
+// nothing else about it. The open conversation is never out of sight, so the
+// group it lands in unfolds.
+func (a *App) pinnedWith(id string, edit func(pinned map[string]time.Time)) {
+	p := a.prefs.Peek()
 	pinned := maps.Clone(p.Pinned)
 	if pinned == nil {
 		pinned = map[string]time.Time{}
 	}
-	if on {
-		pinned[id] = a.now()
-	} else {
-		delete(pinned, id)
-	}
+	edit(pinned)
 	p.Pinned = pinned
 	a.prefs.keep(p)
 	if a.convs.selected.Peek() == id {

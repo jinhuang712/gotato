@@ -11,14 +11,14 @@ import (
 // title, and the Overview's toggle. The window is dragged by it. It keeps
 // clear of the window's controls while the sidebar is hidden.
 func (a *App) header(bar ui.Reader[ui.TitleBar]) {
-	clear := ui.AnimateTo(func() float32 {
+	controls := ui.AnimateTo(func() float32 {
 		if !a.room.sideShown() {
 			return bar.Get().Left
 		}
 		return 0
 	}, foldMotion)
 	ui.Row().Key("header").Hidden(a.panes.showsContext).DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
-		return s.Padding(0, headerPad, 0, headerPad+clear.Get())
+		return s.Padding(0, headerPad, 0, headerPad+controls.Get())
 	})).Children(func() {
 		a.iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
 		a.headerTitle()

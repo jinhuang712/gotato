@@ -81,7 +81,8 @@ func (s *spaceState) foldersSection(p *spacePage, src folderSource) {
 // names. Its ground reaches padControl left of the column, as a text button's.
 func (s *spaceState) addFolderButton(src folderSource) {
 	ui.ButtonBase().Key("add-folder").Label("Add folder").
-		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), style.TextColor(s.a.look.text2), style.FontSize(sizeUI), style.Align(style.Center), style.Justify(style.Start), style.AlignSelf(style.Start), style.Gap(gapLoose), ground).
+		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), ground,
+			style.TextColor(s.a.look.text2), style.FontSize(sizeUI), style.Align(style.Center), style.Justify(style.Start), style.AlignSelf(style.Start), style.Gap(gapLoose)).
 		OnClick(func() { s.addFolder(src) }).
 		Children(func() {
 			ui.Icon(iconPlus).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
@@ -104,7 +105,8 @@ func (s *spaceState) folderRow(f contract.WorkspaceFolder, src folderSource) {
 		ui.Text(s.a.short(full)).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
 		s.folderActions(f, full, src)
 		if f.Missing {
-			ui.Row().Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Align(style.Center), style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
+			ui.Row().Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Align(style.Center),
+				style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
 				ui.Text("Not available").Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true))
 			})
 		}
