@@ -10,7 +10,7 @@ import (
 // what the window follows of each. Like all of the window's state, it is read
 // and written on the UI thread only.
 type conversations struct {
-	daemon daemon
+	daemon *daemon
 	// sessions is the Daemon's list, most recently updated first, and
 	// selected the ID of the open one ("" before the first message of a new
 	// conversation).
@@ -24,7 +24,7 @@ type conversations struct {
 }
 
 // newConversations returns the conversations before the Daemon listed any.
-func newConversations(d daemon) *conversations {
+func newConversations(d *daemon) *conversations {
 	return &conversations{
 		daemon:   d,
 		sessions: ui.NewSignalFunc([]contract.SessionInfo(nil), nil),

@@ -70,7 +70,7 @@ type App struct {
 	// now is the clock the window tells the time by.
 	now clock
 	// daemon is how the window asks the Daemon, and stop ends every call.
-	daemon daemon
+	daemon *daemon
 	stop   context.CancelFunc
 
 	// convs is the conversations: the Daemon's list, the open one, and what
@@ -189,7 +189,7 @@ func New(cfg Config) *App {
 		cfg.Problem = cmp.Or(cfg.Problem, err.Error())
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	d := daemon{Backend: cfg.Backend, ctx: ctx, post: cfg.Post}
+	d := &daemon{Backend: cfg.Backend, ctx: ctx, post: cfg.Post}
 	a := &App{
 		cfg:         cfg,
 		look:        colors,

@@ -22,7 +22,7 @@ type daemon struct {
 
 // ask runs call off the UI thread, and then with its answer on it. With no
 // Daemon the answer is errNoDaemon.
-func ask[T any](d daemon, call func(ctx context.Context) (T, error), then func(answer T, err error)) {
+func ask[T any](d *daemon, call func(ctx context.Context) (T, error), then func(answer T, err error)) {
 	go func() {
 		var answer T
 		err := errNoDaemon
@@ -35,7 +35,7 @@ func ask[T any](d daemon, call func(ctx context.Context) (T, error), then func(a
 }
 
 // tell is ask for a call that answers only whether it was done.
-func tell(d daemon, call func(ctx context.Context) error, then func(err error)) {
+func tell(d *daemon, call func(ctx context.Context) error, then func(err error)) {
 	go func() {
 		err := errNoDaemon
 		if d.Backend != nil {

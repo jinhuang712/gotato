@@ -16,7 +16,7 @@ func TestAnswersComeThroughPost(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
 	posts := make(chan func(), 1)
-	d := daemon{Backend: &fakeDaemon{}, ctx: ctx, post: func(fn func()) { posts <- fn }}
+	d := &daemon{Backend: &fakeDaemon{}, ctx: ctx, post: func(fn func()) { posts <- fn }}
 
 	var answer string
 	var problem error
