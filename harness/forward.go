@@ -135,7 +135,7 @@ func (h *Harness) remoteWriter(ctx context.Context, id string) (writer writerInf
 	if h.isAdmitted(id) || !h.multiInstance() {
 		return writerInfo{}, false, nil
 	}
-	return h.writerElsewhere(ctx, id, nil)
+	return h.writerElsewhere(ctx, id)
 }
 
 // remoteWriterAddress is the address of the Instance that holds the Session id

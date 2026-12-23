@@ -62,7 +62,7 @@ func (h *Harness) storeLeft(ctx context.Context, id string, f facts) error {
 		}
 		return nil
 	}
-	err := h.takeOverBounded(ctx, id, check, func(rec *record.Record) {
+	err := h.takeOver(ctx, id, check, func(rec *record.Record) {
 		for _, key := range slices.Sorted(maps.Keys(left)) {
 			rec.Set(key, left[key])
 		}
@@ -80,7 +80,7 @@ func (h *Harness) storeLeft(ctx context.Context, id string, f facts) error {
 // writeMetadata writes metadata through the Runner, even if the watch was
 // canceled, while bounding the store write by persistTimeout.
 func (h *Harness) writeMetadata(id string, update map[string]string) error {
-	ctx, cancel := detachedPersistContext(h.ctx)
+	ctx, cancel := detached(h.ctx)
 	defer cancel()
 	if err := h.runner.SetMetadata(ctx, id, update); err != nil {
 		return fmt.Errorf("harness: write the metadata of session %s: %w", id, err)

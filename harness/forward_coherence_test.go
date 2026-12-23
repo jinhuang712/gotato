@@ -111,7 +111,7 @@ func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
 		t.Fatalf("podA startRun: %v", err)
 	}
 	testkit.Eventually(t, "podA holds live claim", func() bool {
-		_, ok, _ := podB.h.writerElsewhere(ctx, s.ID, nil)
+		_, ok, _ := podB.h.writerElsewhere(ctx, s.ID)
 		return ok
 	})
 
@@ -122,9 +122,9 @@ func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
 		t.Fatalf("Rename on refused dial = %v, want 409 not_writer writer=%s", err, unreachable)
 	}
 
-	// Direct takeOverBounded on podB must refuse to claim podA's live Record.
-	if err := podB.h.takeOverBounded(ctx, s.ID, nil, func(rec *record.Record) { rec.Set("bad", "1") }); !errors.Is(err, errHolderAlive) {
-		t.Fatalf("takeOverBounded on live remote run = %v, want errHolderAlive", err)
+	// Direct takeOver on podB must refuse to claim podA's live Record.
+	if err := podB.h.takeOver(ctx, s.ID, func(*record.Record) error { return nil }, func(rec *record.Record) { rec.Set("bad", "1") }); !errors.Is(err, errHolderAlive) {
+		t.Fatalf("takeOver on live remote run = %v, want errHolderAlive", err)
 	}
 
 	// PodA's Run must still be alive and finish cleanly when released.

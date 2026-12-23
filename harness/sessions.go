@@ -25,13 +25,25 @@ const (
 
 var errIncompleteSweep = errors.New("harness: too many sessions for a consistent single-page sweep")
 
+// sessionLook is what one reading of the stored Sessions goes by: asOf is how far
+// the facts kept here had got when it began, so what was noted since is newer.
+type sessionLook struct {
+	asOf      uint64
+	instances *instanceLook
+}
+
+// newSessionLook begins a look; the Sessions are read after it.
+func (h *Harness) newSessionLook() sessionLook {
+	return sessionLook{asOf: h.sessions.lastPut(), instances: h.newInstanceLook()}
+}
+
 // sessionInfo builds SessionInfo including remote-writer Running status, and
 // the pause of a Run that goes here or in another Daemon.
-func (h *Harness) sessionInfo(ctx context.Context, info record.Info, asOf uint64, liveCache map[string]store.InstanceState) contract.SessionInfo {
-	item := h.infoOf(info, h.sessions.view(info.ID, h.factsOfInfo(info), asOf))
+func (h *Harness) sessionInfo(ctx context.Context, info record.Info, look sessionLook) contract.SessionInfo {
+	item := h.infoOf(info, h.sessions.view(info.ID, h.factsOfInfo(info), look.asOf))
 	if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
 		// [LIMITATION] while the store does not tell who writes it, a Session is shown at rest: the list only shows, and the next look asks again.
-		_, item.Running, _ = h.writerElsewhere(ctx, info.ID, liveCache)
+		_, item.Running, _ = h.writerIn(ctx, info.ID, look.instances)
 	}
 	if item.Running {
 		item.Pause = orDefault(h.pauseOf(ctx, info.ID), h.runElsewhere(info.ID).pause)
@@ -118,16 +130,15 @@ type sessionPageFilter struct {
 func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilter) (contract.SessionList, error) {
 	query := filter.query
 	list := contract.SessionList{Sessions: make([]contract.SessionInfo, 0, min(query.Limit, listLimit))}
-	liveCache := map[string]store.InstanceState{}
 	for len(list.Sessions) < query.Limit {
 		need := query.Limit - len(list.Sessions)
-		asOf := h.sessions.lastPut()
+		look := h.newSessionLook()
 		page, err := h.runner.Sessions(ctx, store.ListQuery{Limit: need, Cursor: query.Cursor})
 		if err != nil {
 			return contract.SessionList{}, err
 		}
 		for _, info := range page.Infos {
-			item := h.sessionInfo(ctx, info, asOf, liveCache)
+			item := h.sessionInfo(ctx, info, look)
 			if !filter.includeHelpers && item.IsHelper() {
 				continue
 			}

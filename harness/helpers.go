@@ -41,7 +41,7 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 		writeError(w, err)
 		return
 	}
-	asOf := h.sessions.lastPut()
+	look := h.newSessionLook()
 	infos, err := h.helpersUnder(r.Context(), id)
 	if err != nil {
 		writeError(w, err)
@@ -59,7 +59,7 @@ func (h *Harness) helpers(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		list.Helpers = append(list.Helpers, contract.Helper{
-			SessionInfo: h.sessionInfo(r.Context(), info, asOf, nil),
+			SessionInfo: h.sessionInfo(r.Context(), info, look),
 			Usage:       usageByModel(requests, rates),
 		})
 	}

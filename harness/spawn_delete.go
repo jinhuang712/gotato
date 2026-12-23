@@ -18,7 +18,7 @@ import (
 func (h *Harness) deleteSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	// [OWNERSHIP] asked again here, since a forwarded request skips the look of whereItRuns and another Instance may have claimed id while this one waited for its turn.
-	writer, held, err := h.writerElsewhere(r.Context(), id, nil)
+	writer, held, err := h.writerElsewhere(r.Context(), id)
 	switch {
 	case held:
 		writeNotWriter(w, writer.address)

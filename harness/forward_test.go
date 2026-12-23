@@ -134,7 +134,7 @@ func TestHTTPClusterDisallowedForwardReturnsNotWriter(t *testing.T) {
 		t.Fatal(err)
 	}
 	testkit.Eventually(t, "podA holds claim", func() bool {
-		_, ok, _ := podB.h.writerElsewhere(ctx, s.ID, nil)
+		_, ok, _ := podB.h.writerElsewhere(ctx, s.ID)
 		return ok
 	})
 
@@ -262,7 +262,7 @@ func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
 		t.Fatal(err)
 	}
 	testkit.Eventually(t, "podA holds claim", func() bool {
-		_, ok, _ := podB.writerElsewhere(ctx, s.ID, nil)
+		_, ok, _ := podB.writerElsewhere(ctx, s.ID)
 		return ok
 	})
 

@@ -194,10 +194,7 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 // local or remote human rename can never be overwritten.
 func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
-	persistCtx, cancel := detachedPersistContext(ctx)
-	defer cancel()
-	unlock := h.storing.lock(id)
-	defer unlock()
+	defer h.storing.lock(id)()
 	if f, ok := h.sessions.get(id); ok && f.byPerson {
 		return
 	}
@@ -210,7 +207,7 @@ func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 		reported = title
 		return nil
 	}
-	if err := h.takeOverDirect(persistCtx, id, check, func(rec *record.Record) {
+	if err := h.takeOver(context.WithoutCancel(ctx), id, check, func(rec *record.Record) {
 		rec.Set(contract.SessionTitle, reported)
 	}); err != nil {
 		return

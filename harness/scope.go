@@ -94,7 +94,7 @@ func (h *Harness) checkRemoteScopeBusy(ctx context.Context, id string) error {
 	if !h.multiInstance() {
 		return nil
 	}
-	_, held, err := h.writerElsewhere(ctx, id, nil)
+	_, held, err := h.writerElsewhere(ctx, id)
 	if err != nil {
 		return unknown(ctx, "who writes the session", err)
 	}
@@ -112,7 +112,7 @@ func (h *Harness) checkRemoteScopeBusy(ctx context.Context, id string) error {
 	if owner == "" || owner == h.runner.Instance() {
 		return nil
 	}
-	state, err := h.lookupInstanceState(ctx, owner, nil)
+	state, err := h.newInstanceLook().state(ctx, owner)
 	if err != nil {
 		// [CONCURRENCY] the Workspace would change under a Run that goes on there.
 		return unknown(ctx, "whether the instance that ran the session is alive", err)
@@ -127,7 +127,7 @@ func (h *Harness) clearStoreScopeLease(id string) {
 	if !h.usesStoreScopeLease() {
 		return
 	}
-	ctx, cancel := detachedPersistContext(h.ctx)
+	ctx, cancel := detached(h.ctx)
 	defer cancel()
 	rec, err := h.openRecord(ctx, id)
 	if err != nil || rec.Info().Metadata[scopeLeaseKey] != h.runner.Instance() {
@@ -138,12 +138,12 @@ func (h *Harness) clearStoreScopeLease(id string) {
 
 // readSessionInfo is the Session as the store has it now.
 func (h *Harness) readSessionInfo(ctx context.Context, id string) (contract.SessionInfo, error) {
-	asOf := h.sessions.lastPut()
+	look := h.newSessionLook()
 	rec, err := h.openRecord(ctx, id)
 	if err != nil {
 		return contract.SessionInfo{}, err
 	}
-	return h.sessionInfo(ctx, rec.Info(), asOf, nil), nil
+	return h.sessionInfo(ctx, rec.Info(), look), nil
 }
 
 // setRunWorkspace pins workspace onto the active Run admission for id so

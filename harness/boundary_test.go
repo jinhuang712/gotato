@@ -41,13 +41,13 @@ var optionalModules = []string{commandModule, mcpAdapterModule, mcpSDKModule}
 // storeImporters are the files of the harness that may import the runtime's
 // store package, apart from test files. The harness reaches the runtime through
 // host.Runner: harness.go builds the stores the Runner is given, sessions.go
-// names a type the Runner's own API takes, and recover.go reads authoritative
+// names a type the Runner's own API takes, and writer.go reads authoritative
 // stored Records/holders and performs CAS-guarded settled/post-close title
 // writes (crash settlement goes through host.Runner.Settle). The list is meant
 // to shrink, never to grow.
 var storeImporters = []string{
 	"harness.go",  // builds the stores the runtime and the harness share
-	"recover.go",  // reads stored Records/holders and writes CAS-guarded settled/post-close titles
+	"writer.go",   // reads stored Records/holders and writes CAS-guarded settled/post-close titles
 	"sessions.go", // names store.ListQuery, which Runner.Sessions takes
 }
 
@@ -206,11 +206,11 @@ func TestBoundaryProblemsChecksForbiddenEdges(t *testing.T) {
 		{"client/client.go", []string{harnessModule}, 1},
 		{"client/client.go", []string{harnessModule + "/local"}, 1},
 		{"client/client.go", []string{"github.com/egoist/mygo"}, 1},
-		{"recover.go", []string{storeModule}, 0},
+		{"writer.go", []string{storeModule}, 0},
 		{"prompt.go", []string{storeModule}, 1},
 		{"accounts/setup.go", []string{storeModule}, 1},
 		{"newfile.go", []string{storeModule}, 1},
-		{"recover_test.go", []string{storeModule}, 0},
+		{"writer_test.go", []string{storeModule}, 0},
 	}
 	for _, tc := range cases {
 		got := boundaryProblems(tc.rel, tc.imports)
