@@ -37,8 +37,10 @@ func Find(ctx context.Context, runDir, version string) (socket string, ok bool) 
 	return "", false
 }
 
-// probe reports whether the socket answers Healthy, is not draining, and has
-// the requested version.
+// probe reports whether the Daemon of the socket answers Healthy, is not
+// draining, and has the requested version. One whose status cannot be read
+// counts only when any version will do: a Daemon that has just started answers
+// Healthy first, and one that drains refuses the next Run itself.
 func probe(ctx context.Context, socket, version string) bool {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()

@@ -118,7 +118,7 @@ func (h *Harness) writeStreamEndAdvice(w http.ResponseWriter, r *http.Request, c
 		return
 	}
 	if ctx.Err() != nil && r.Context().Err() == nil {
-		_, _ = fmt.Fprintf(w, "event: reconnect\ndata: {\"why\":%q}\n\n", contract.WhyMoved)
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: {\"why\":%q}\n\n", contract.RuntimeFrameReconnect, contract.WhyMoved)
 		_ = rc.Flush()
 	}
 }

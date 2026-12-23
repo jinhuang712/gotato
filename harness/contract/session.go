@@ -2,12 +2,6 @@ package contract
 
 import "time"
 
-// WhyMoved is the why of the reconnect frame that ends a Session's stream
-// because the Session started or ended a Run in another Daemon. The Daemon
-// that ended the stream knows where it goes on, so a Client opens it there
-// again at once, after the last Event it has.
-const WhyMoved = "moved"
-
 // CodeNoKey is the code of the error a Prompt gets when no provider has a
 // key.
 const CodeNoKey = "no_api_key"

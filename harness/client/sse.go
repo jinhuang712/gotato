@@ -8,9 +8,10 @@ import (
 	"io"
 	"mime"
 	"net/http"
-	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 const (
@@ -20,9 +21,6 @@ const (
 	// eventStreamType is the MIME type required on SSE stream responses.
 	eventStreamType = "text/event-stream"
 )
-
-// errFrameTooLarge is returned when an SSE frame exceeds maxSSEFrameBytes.
-var errFrameTooLarge = errors.New("client: sse frame exceeds maximum size")
 
 // frame is one server-sent event.
 type frame struct {
@@ -37,31 +35,29 @@ type frameReader struct {
 	maxBytes int
 }
 
-func (f *frameReader) limit() int {
-	if f.maxBytes > 0 {
-		return f.maxBytes
-	}
-	return maxSSEFrameBytes
+// newFrameReader reads the frames of body, each of at most maxBytes.
+func newFrameReader(body io.Reader, maxBytes int) *frameReader {
+	return &frameReader{r: bufio.NewReader(body), maxBytes: maxBytes}
 }
 
 // next returns the next frame with an event or data, skipping comments and
 // empty frames. It returns io.EOF when the body ends.
 func (f *frameReader) next() (frame, error) {
 	var b frameBuilder
-	capBytes := f.limit()
-	remaining := capBytes
+	remaining := f.maxBytes
 	for {
 		line, n, err := f.line(remaining)
 		if err != nil {
 			return frame{}, err
 		}
 		remaining -= n
-		if line != "" {
+		switch {
+		case line != "":
 			b.add(line)
-		} else if b.started() {
+		case b.started():
 			return b.frame(), nil
-		} else {
-			remaining = capBytes
+		default:
+			remaining = f.maxBytes
 		}
 	}
 }
@@ -134,6 +130,8 @@ type read struct {
 // frames reads the frames of a body in a goroutine of its own, so a reader
 // can stop waiting when its ctx ends.
 type frames struct {
+	// epoch is the epoch of the Record the answer's header names, if any.
+	epoch     string
 	body      io.ReadCloser
 	cancel    context.CancelFunc
 	ch        chan read
@@ -143,16 +141,16 @@ type frames struct {
 	endErr    error
 }
 
-// newFrames starts reading body; cancel ends the request it belongs to.
-func newFrames(body io.ReadCloser, cancel context.CancelFunc) *frames {
-	f := &frames{body: body, cancel: cancel, ch: make(chan read), done: make(chan struct{})}
+// newFrames starts reading the body of resp; cancel ends the request it answers.
+func newFrames(resp *http.Response, cancel context.CancelFunc) *frames {
+	f := &frames{epoch: resp.Header.Get(contract.RuntimeHeaderEpoch), body: resp.Body, cancel: cancel, ch: make(chan read), done: make(chan struct{})}
 	go f.run()
 	return f
 }
 
 func (f *frames) run() {
 	defer close(f.ch)
-	reader := &frameReader{r: bufio.NewReader(f.body)}
+	reader := newFrameReader(f.body, maxSSEFrameBytes)
 	for {
 		fr, err := reader.next()
 		select {
@@ -202,27 +200,18 @@ func (f *frames) close() error {
 
 // openStream sends a GET for a server-sent-event stream that lives until the
 // returned frames are closed.
-func (c *Client) openStream(ctx context.Context, path string) (*http.Response, *frames, error) {
+func (c *Client) openStream(ctx context.Context, path string) (*frames, error) {
 	streamCtx, cancel := context.WithCancel(ctx)
-	hc := c.streamHTTP
-	if hc == nil {
-		hc = c.http
-	}
-	resp, err := c.sendWith(streamCtx, hc, http.MethodGet, path, nil)
+	resp, err := c.do(streamCtx, c.streamHTTP, http.MethodGet, path, nil)
 	if err != nil {
 		cancel()
-		return nil, nil, err
+		return nil, err
 	}
 	mediaType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	if mediaType != eventStreamType {
 		_ = resp.Body.Close()
 		cancel()
-		return nil, nil, fmt.Errorf("client: stream %s returned content-type %q, want %s", path, resp.Header.Get("Content-Type"), eventStreamType)
+		return nil, fmt.Errorf("client: stream %s returned content-type %q, want %s", path, resp.Header.Get("Content-Type"), eventStreamType)
 	}
-	return resp, newFrames(resp.Body, cancel), nil
-}
-
-// formatUint writes n in decimal.
-func formatUint(n uint64) string {
-	return strconv.FormatUint(n, 10)
+	return newFrames(resp, cancel), nil
 }

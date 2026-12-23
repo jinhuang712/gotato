@@ -16,7 +16,7 @@ type Notices struct {
 
 // Notices opens the stream of the Daemon's Notices.
 func (c *Client) Notices(ctx context.Context) (*Notices, error) {
-	_, frames, err := c.openStream(ctx, contract.RouteEvents)
+	frames, err := c.openStream(ctx, contract.RouteEvents)
 	if err != nil {
 		return nil, err
 	}

@@ -9,11 +9,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,13 +23,6 @@ import (
 // socketBaseURL is the base URL of requests sent over a Unix socket; its host
 // is never resolved.
 const socketBaseURL = "http://daemon"
-
-// errorBodyBytes caps how much of an error answer is read.
-const errorBodyBytes = 1 << 20
-
-// writerHeader is the HTTP header carrying the live writer's advertised
-// address on a 409 not_writer response.
-const writerHeader = "Gotato-Writer"
 
 // Config says where the Daemon listens. Socket wins when both are set.
 type Config struct {
@@ -64,37 +57,42 @@ const (
 	socketIdleTimeout = 90 * time.Second
 )
 
+// sharedStreamTransport keeps the connections of every stream from a BaseURL.
 var sharedStreamTransport = defaultStreamTransport()
 
-// New returns a Client of the Daemon cfg names.
+// New returns a Client of the Daemon cfg names. A BaseURL that does not parse
+// fails the first request.
 func New(cfg Config) *Client {
-	if cfg.Socket == "" {
-		base := strings.TrimRight(cfg.BaseURL, "/")
-		hc := &http.Client{}
-		if cfg.HTTPClient != nil {
-			copied := *cfg.HTTPClient
-			hc = &copied
-		}
-		if hc.CheckRedirect == nil {
-			hc.CheckRedirect = sameorigin.Redirects(base, func(*url.URL) error { return http.ErrUseLastResponse })
-		}
-		stream := *hc
-		stream.Timeout = 0
-		if cfg.HTTPClient == nil {
-			stream.Transport = sharedStreamTransport
-		}
-		return &Client{
-			base:       base,
-			http:       hc,
-			streamHTTP: &stream,
-			headers:    canonicalHeaders(cfg.Headers),
-		}
+	var c *Client
+	if cfg.Socket != "" {
+		c = newSocketClient(newSocketDialer(cfg.Socket, nil))
+	} else {
+		c = newRemoteClient(cfg)
 	}
-	c := newSocketClient(newSocketDialer(cfg.Socket, nil))
 	c.headers = canonicalHeaders(cfg.Headers)
 	return c
 }
 
+// newRemoteClient returns a Client whose requests go to cfg.BaseURL.
+func newRemoteClient(cfg Config) *Client {
+	base := strings.TrimRight(cfg.BaseURL, "/")
+	hc := http.Client{}
+	if cfg.HTTPClient != nil {
+		hc = *cfg.HTTPClient
+	}
+	if hc.CheckRedirect == nil {
+		hc.CheckRedirect = sameorigin.Redirects(base, func(*url.URL) error { return http.ErrUseLastResponse })
+	}
+	stream := hc
+	stream.Timeout = 0
+	if cfg.HTTPClient == nil {
+		stream.Transport = sharedStreamTransport
+	}
+	return &Client{base: base, http: &hc, streamHTTP: &stream}
+}
+
+// defaultStreamTransport is the transport of streams from a BaseURL: the
+// default one, with a bound on the wait for the headers.
 func defaultStreamTransport() *http.Transport {
 	if base, ok := http.DefaultTransport.(*http.Transport); ok {
 		tr := base.Clone()
@@ -104,6 +102,7 @@ func defaultStreamTransport() *http.Transport {
 	return &http.Transport{ResponseHeaderTimeout: streamHeaderTimeout}
 }
 
+// canonicalHeaders is a copy of src under canonical names, nil for none.
 func canonicalHeaders(src http.Header) http.Header {
 	if len(src) == 0 {
 		return nil
@@ -126,18 +125,38 @@ func newSocketClient(d *socketDialer) *Client {
 	return &Client{base: socketBaseURL, http: hc, streamHTTP: hc}
 }
 
-// pathOf fills the {id} of a route pattern with an escaped id.
-func pathOf(pattern, id string) string {
-	return strings.Replace(pattern, "{id}", url.PathEscape(id), 1)
+// pathOf fills the {…} of a route pattern with the escaped ids, in order.
+func pathOf(pattern string, ids ...string) string {
+	for _, id := range ids {
+		before, rest, _ := strings.Cut(pattern, "{")
+		_, after, _ := strings.Cut(rest, "}")
+		pattern = before + url.PathEscape(id) + after
+	}
+	return pattern
 }
 
-// send sends one request with an optional JSON body and returns the answer
-// when its status is 2xx; any other answer becomes an *Error.
-func (c *Client) send(ctx context.Context, method, path string, body any) (*http.Response, error) {
-	return c.sendWith(ctx, c.http, method, path, body)
+// given is a query of the pairs of name and value whose value is not empty.
+func given(pairs ...string) url.Values {
+	query := url.Values{}
+	for pair := range slices.Chunk(pairs, 2) {
+		if name, value := pair[0], pair[1]; value != "" {
+			query.Set(name, value)
+		}
+	}
+	return query
 }
 
-func (c *Client) sendWith(ctx context.Context, hc *http.Client, method, path string, body any) (*http.Response, error) {
+// withQuery is path with a query, when there is one.
+func withQuery(path string, query url.Values) string {
+	if len(query) == 0 {
+		return path
+	}
+	return path + "?" + query.Encode()
+}
+
+// do sends one request with an optional JSON body through hc and returns the
+// answer when its status is 2xx; any other answer becomes an *Error.
+func (c *Client) do(ctx context.Context, hc *http.Client, method, path string, body any) (*http.Response, error) {
 	var reader io.Reader
 	if body != nil {
 		data, err := json.Marshal(body)
@@ -151,7 +170,7 @@ func (c *Client) sendWith(ctx context.Context, hc *http.Client, method, path str
 		return nil, fmt.Errorf("client: build %s %s: %w", method, path, err)
 	}
 	for k, vals := range c.headers {
-		req.Header[k] = append([]string(nil), vals...)
+		req.Header[k] = slices.Clone(vals)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -167,61 +186,27 @@ func (c *Client) sendWith(ctx context.Context, hc *http.Client, method, path str
 	return resp, nil
 }
 
-// call sends one request and decodes a 2xx answer into out, when out is not
-// nil.
-func (c *Client) call(ctx context.Context, method, path string, body, out any) error {
-	resp, err := c.send(ctx, method, path, body)
+// call sends one request whose answer holds nothing to read.
+func (c *Client) call(ctx context.Context, method, path string, body any) error {
+	resp, err := c.do(ctx, c.http, method, path, body)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = resp.Body.Close() }()
-	if out == nil {
-		_, _ = io.Copy(io.Discard, resp.Body)
-		return nil
-	}
-	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
-		return fmt.Errorf("client: decode the answer of %s %s: %w", method, path, err)
-	}
+	_, _ = io.Copy(io.Discard, resp.Body)
+	_ = resp.Body.Close()
 	return nil
 }
 
-// Error is an answer of the Daemon that is not 2xx, or an error frame of a
-// stream (Status 0), read from the runtime's error JSON.
-type Error struct {
-	Status    int    `json:"-"`
-	Code      string `json:"code"`
-	Message   string `json:"message"`
-	NotRun    bool   `json:"not_run"`
-	Retryable bool   `json:"retryable"`
-	Epoch     string `json:"record_epoch"`
-	Writer    string `json:"writer"`
-}
-
-// Error reports the code and the message.
-func (e *Error) Error() string {
-	if e.Code == "" {
-		return fmt.Sprintf("client: %d %s", e.Status, e.Message)
+// ask sends one request and returns its answer.
+func (c *Client) ask[T any](ctx context.Context, method, path string, body any) (T, error) {
+	var out T
+	resp, err := c.do(ctx, c.http, method, path, body)
+	if err != nil {
+		return out, err
 	}
-	return fmt.Sprintf("client: %s: %s", e.Code, e.Message)
-}
-
-// IsCode reports whether err is, or wraps, an *Error with the code.
-func IsCode(err error, code string) bool {
-	var e *Error
-	return errors.As(err, &e) && e.Code == code
-}
-
-// errorOf reads the *Error of an answer that is not 2xx.
-func errorOf(resp *http.Response) *Error {
-	e := &Error{Status: resp.StatusCode}
-	data, _ := io.ReadAll(io.LimitReader(resp.Body, errorBodyBytes))
-	// [CONTRACT] an answer whose body is not the error JSON still names its status.
-	if json.Unmarshal(data, e) != nil || e.Message == "" {
-		e.Message = http.StatusText(resp.StatusCode)
+	defer func() { _ = resp.Body.Close() }()
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return out, fmt.Errorf("client: decode the answer of %s %s: %w", method, path, err)
 	}
-	e.Status = resp.StatusCode
-	if e.Writer == "" {
-		e.Writer = resp.Header.Get(writerHeader)
-	}
-	return e
+	return out, nil
 }

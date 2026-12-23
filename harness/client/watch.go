@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -15,10 +16,6 @@ const (
 	watchBackoffFirst = 200 * time.Millisecond
 	watchBackoffMax   = 5 * time.Second
 )
-
-// codeCannotResume is the code of a stream that cannot go on from a Position,
-// because the Record was replaced.
-const codeCannotResume = "cannot_resume"
 
 // ConnState is the state of a Watch's connection.
 type ConnState string
@@ -56,8 +53,9 @@ type watch struct {
 	w         Watcher
 	pos       Position
 	connected bool
-	resets    int
-	backoff   time.Duration
+	// resets counts the times the Watch started over since it last connected.
+	resets  int
+	backoff time.Duration
 	// moved is when the stream last moved to another Daemon.
 	moved time.Time
 	// behind says CaughtUp is due once the position reaches head.
@@ -91,18 +89,14 @@ func (c *Client) Watch(ctx context.Context, session string, w Watcher) error {
 // attempt is due, and the error the Watch ends with when there is none.
 func (wt *watch) after(ctx context.Context, err error) error {
 	switch {
-	case IsCode(err, codeCannotResume), IsCode(err, string(models.CodeNotFound)) && wt.connected:
-		wt.reset()
-		wt.resets++
+	case IsCode(err, contract.RuntimeCodeCannotResume), IsCode(err, string(models.CodeNotFound)) && wt.connected:
+		wt.startOver()
 		if wt.resets == 1 {
 			return nil
 		}
 		wt.state(ConnStateReconnecting, err)
 		return wt.wait(ctx)
-	case IsCode(err, string(models.CodeNotFound)):
-		wt.state(ConnStateLost, err)
-		return err
-	case errors.Is(err, errFrameTooLarge):
+	case IsCode(err, string(models.CodeNotFound)), errors.Is(err, errFrameTooLarge):
 		wt.state(ConnStateLost, err)
 		return err
 	case errors.Is(err, errMoved):
@@ -174,8 +168,9 @@ func (wt *watch) apply(event core.Event) {
 	}
 }
 
-// reset starts the Watch again from the start of the Record.
-func (wt *watch) reset() {
+// startOver makes the next attempt begin at the start of the Record.
+func (wt *watch) startOver() {
+	wt.resets++
 	wt.pos = Position{}
 	if wt.w.Reset != nil {
 		wt.w.Reset()

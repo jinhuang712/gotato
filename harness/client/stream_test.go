@@ -1,7 +1,6 @@
 package client
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // bigFrameBytes is the size of a frame larger than any small line buffer.
@@ -95,7 +95,7 @@ func streamOK(epoch, body string) func(w http.ResponseWriter, r *http.Request) {
 func streamHeld(epoch string, held int, body string) func(w http.ResponseWriter, r *http.Request) {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
-		w.Header().Set("Record-Epoch", "header-"+epoch)
+		w.Header().Set(contract.RuntimeHeaderEpoch, "header-"+epoch)
 		_, _ = io.WriteString(w, head(epoch, held)+body)
 	}
 }
@@ -383,7 +383,7 @@ func TestFramesCloseConcurrentAndSizeCapAndContentType(t *testing.T) {
 	// Concurrent close is race-free.
 	ctx, cancel := context.WithCancel(context.Background())
 	pr, pw := io.Pipe()
-	f := newFrames(pr, cancel)
+	f := newFrames(&http.Response{Body: pr}, cancel)
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Go(func() { _ = f.close() })
@@ -396,10 +396,7 @@ func TestFramesCloseConcurrentAndSizeCapAndContentType(t *testing.T) {
 
 	// Oversized line fails with errFrameTooLarge.
 	const testFrameLimit = 128
-	huge := &frameReader{
-		r:        bufio.NewReader(strings.NewReader("data: " + strings.Repeat("a", testFrameLimit+10) + "\n\n")),
-		maxBytes: testFrameLimit,
-	}
+	huge := newFrameReader(strings.NewReader("data: "+strings.Repeat("a", testFrameLimit+10)+"\n\n"), testFrameLimit)
 	if _, err := huge.next(); !errors.Is(err, errFrameTooLarge) {
 		t.Fatalf("oversized frame err = %v, want errFrameTooLarge", err)
 	}

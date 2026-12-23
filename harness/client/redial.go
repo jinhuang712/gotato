@@ -11,10 +11,6 @@ import (
 	"time"
 )
 
-// ErrStart is the error of a request whose Daemon was gone, when no other
-// Daemon could be found or started in its place.
-var ErrStart = errors.New("client: the Daemon is gone and no other could be started")
-
 // The pauses after a failed redial, before the next one: the first, doubled
 // after each failure up to the last.
 const (

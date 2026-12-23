@@ -5,23 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
-
-// The frames of a Session's stream that carry no Event.
-const (
-	frameStream    = "stream"
-	frameError     = "error"
-	frameReconnect = "reconnect"
-)
-
-// errMoved ends a stream whose Session started or ended a Run in another
-// Daemon of the desk. It is a clean end (io.EOF), and the stream goes on where
-// it is opened again.
-var errMoved = fmt.Errorf("client: the stream moved to another Daemon: %w", io.EOF)
 
 // reconnect is the advice that ends a stream.
 type reconnect struct {
@@ -59,11 +48,11 @@ const streamHandshakeTimeout = 30 * time.Second
 // cannot_resume (with the current Epoch) when the Position does not fit the
 // Record. It reads the first frame, so Epoch is known when it returns.
 func (c *Client) Stream(ctx context.Context, session string, from Position) (*Stream, error) {
-	resp, frames, err := c.openStream(ctx, streamPath(session, from))
+	frames, err := c.openStream(ctx, streamPath(session, from))
 	if err != nil {
 		return nil, err
 	}
-	s := &Stream{frames: frames, epoch: resp.Header.Get("Record-Epoch")}
+	s := &Stream{frames: frames, epoch: frames.epoch}
 	firstCtx, cancelFirst := context.WithTimeout(ctx, streamHandshakeTimeout)
 	first, err := frames.next(firstCtx)
 	cancelFirst()
@@ -71,9 +60,9 @@ func (c *Client) Stream(ctx context.Context, session string, from Position) (*St
 		_ = s.Close()
 		return nil, fmt.Errorf("client: read the first frame of the stream of %s: %w", session, err)
 	}
-	if first.event != frameStream {
+	if first.event != contract.RuntimeFrameStream {
 		_ = s.Close()
-		return nil, fmt.Errorf("client: the stream of %s opened with %q, not %q", session, first.event, frameStream)
+		return nil, fmt.Errorf("client: the stream of %s opened with %q, not %q", session, first.event, contract.RuntimeFrameStream)
 	}
 	var start streamStart
 	if err := json.Unmarshal([]byte(first.data), &start); err != nil {
@@ -109,7 +98,7 @@ func (s *Stream) Next(ctx context.Context) (core.Event, error) {
 		if err != nil {
 			return nil, err
 		}
-		if fr.event == frameStream {
+		if fr.event == contract.RuntimeFrameStream {
 			continue
 		}
 		if end := endOf(fr); end != nil {
@@ -128,13 +117,13 @@ func (s *Stream) Next(ctx context.Context) (core.Event, error) {
 // ends none.
 func endOf(fr frame) error {
 	switch fr.event {
-	case frameReconnect:
+	case contract.RuntimeFrameReconnect:
 		var advice reconnect
 		if json.Unmarshal([]byte(fr.data), &advice) == nil && advice.Why == contract.WhyMoved {
 			return errMoved
 		}
 		return io.EOF
-	case frameError:
+	case contract.RuntimeFrameError:
 		e := &Error{}
 		if err := json.Unmarshal([]byte(fr.data), e); err != nil {
 			return fmt.Errorf("client: decode an error frame: %w", err)
@@ -147,4 +136,13 @@ func endOf(fr frame) error {
 // Close ends the stream.
 func (s *Stream) Close() error {
 	return s.frames.close()
+}
+
+// streamPath is the path of a Session's stream from a Position.
+func streamPath(session string, from Position) string {
+	after := ""
+	if from.After > 0 {
+		after = strconv.FormatUint(from.After, 10)
+	}
+	return withQuery(pathOf(contract.RuntimeRouteStream, session), given("after", after, "record_epoch", from.Epoch))
 }
