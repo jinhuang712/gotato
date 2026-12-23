@@ -222,7 +222,7 @@ func (p *Pool) reconcile(file parsed) {
 	}
 	p.read, p.problems = true, file.problems
 	if file.err != nil {
-		// [FAILURE-CLASS] a failed Store read keeps the last known live pool intact.
+		// [FAILURE-CLASS] a read that failed, or a file in the middle of an edit, says nothing of the servers, so they stay.
 		return
 	}
 	p.defs = file.servers

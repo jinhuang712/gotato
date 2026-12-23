@@ -1,6 +1,7 @@
 package mcppool
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -51,17 +52,42 @@ func TestProblemsOfTheFile(t *testing.T) {
 		t.Errorf("%d ToolSets, want 3", len(sets))
 	}
 
-	if err := os.WriteFile(filepath.Join(dir, contract.MCPFile), []byte("{"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if list := p.List(); len(list.Servers) != 0 || len(list.Problems) != 1 {
-		t.Errorf("a file that does not parse = %+v, want no server and one problem", list)
-	}
 	if err := os.Remove(filepath.Join(dir, contract.MCPFile)); err != nil {
 		t.Fatal(err)
 	}
 	if list := p.List(); len(list.Servers) != 0 || len(list.Problems) != 0 {
 		t.Errorf("no file = %+v, want nothing", list)
+	}
+}
+
+// A file that cannot be told apart, as in the middle of an edit, leaves the
+// servers as they are, with their processes, and the list says why.
+func TestABrokenFileKeepsTheServers(t *testing.T) {
+	for name, text := range map[string]string{
+		"does not parse":     `{"mcpServers": {`,
+		"servers are a list": `{"mcpServers": []}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+			writeServers(t, dir, map[string]any{"fix": stdio("a", log)})
+			p := newPool(t, dir)
+			sets, release := admit(p)
+			mustEcho(t, named(t, sets, "fix"), "1")
+			release()
+			writeText(t, dir, text)
+			sets, release = admit(p)
+			defer release()
+			mustEcho(t, named(t, sets, "fix"), "2")
+			if got := lines(t, log, "start"); got != 1 {
+				t.Errorf("the server started %d times, want 1", got)
+			}
+			if list := p.List(); len(list.Servers) != 1 || len(list.Problems) != 1 {
+				t.Errorf("list = %+v, want the server and one problem", list)
+			}
+			if _, err := p.Check(t.Context(), "fix"); !errors.Is(err, ErrInvalid) {
+				t.Errorf("Check = %v, want the file refused", err)
+			}
+		})
 	}
 }
 

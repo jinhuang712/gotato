@@ -52,8 +52,9 @@ var typeKinds = map[string]contract.MCPKind{
 	"streamableHttp":              contract.MCPKindHTTP,
 }
 
-// parsed is the file as it stands: its servers by name, its problems, and any
-// fatal store read error that should keep the last known live configuration.
+// parsed is what is configured as it stands: its servers by name and its
+// problems. err is why nothing can be said of the servers, which then stay as
+// they were; it is one of the problems too.
 type parsed struct {
 	servers  map[string]contract.MCPServer
 	problems []string
@@ -70,8 +71,7 @@ func cloneServer(s contract.MCPServer) contract.MCPServer {
 	return s
 }
 
-// readFile reads the file at path. A missing file names no server; what is
-// wrong is a problem, and the entries that are right still count.
+// readFile reads the file at path. A missing file names no server.
 func readFile(path string) parsed {
 	out := parsed{servers: map[string]contract.MCPServer{}}
 	if path == "" {
@@ -82,11 +82,31 @@ func readFile(path string) parsed {
 	case errors.Is(err, fs.ErrNotExist):
 		return out
 	case err != nil:
-		out.problems = append(out.problems, fmt.Sprintf("%s cannot be read: %v", contract.MCPFile, err))
+		return unread("%s cannot be read: %v", contract.MCPFile, err)
+	}
+	return readText(raw)
+}
+
+// readText reads the servers of the file's text. An entry that is wrong is a
+// problem, and those that are right still count.
+func readText(raw []byte) parsed {
+	out := parsed{servers: map[string]contract.MCPServer{}}
+	if len(bytes.TrimSpace(raw)) == 0 {
 		return out
 	}
-	entries, problems := readEntries(raw)
-	out.problems = problems
+	var doc map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return unread("%s does not parse: %v", contract.MCPFile, err)
+	}
+	var entries map[string]json.RawMessage
+	if servers, ok := doc[keyServers]; ok && json.Unmarshal(servers, &entries) != nil {
+		return unread("%s: %s is not an object of servers", contract.MCPFile, keyServers)
+	}
+	for _, key := range slices.Sorted(maps.Keys(doc)) {
+		if key != keyServers {
+			out.problems = append(out.problems, fmt.Sprintf("%s: the key %q is not read", contract.MCPFile, key))
+		}
+	}
 	for _, name := range slices.Sorted(maps.Keys(entries)) {
 		server, problems := readEntry(name, entries[name])
 		out.problems = append(out.problems, problems...)
@@ -97,29 +117,10 @@ func readFile(path string) parsed {
 	return out
 }
 
-// readEntries reads the servers' entries of the file's text, by name, and the
-// problems of the file around them.
-func readEntries(raw []byte) (map[string]json.RawMessage, []string) {
-	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil, nil
-	}
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &doc); err != nil {
-		return nil, []string{fmt.Sprintf("%s does not parse: %v", contract.MCPFile, err)}
-	}
-	var problems []string
-	for _, key := range slices.Sorted(maps.Keys(doc)) {
-		if key != keyServers {
-			problems = append(problems, fmt.Sprintf("%s: the key %q is not read", contract.MCPFile, key))
-		}
-	}
-	var entries map[string]json.RawMessage
-	if servers, ok := doc[keyServers]; ok {
-		if err := json.Unmarshal(servers, &entries); err != nil {
-			problems = append(problems, fmt.Sprintf("%s: %s is not an object of servers", contract.MCPFile, keyServers))
-		}
-	}
-	return entries, problems
+// unread is a file whose servers cannot be told, and why.
+func unread(format string, args ...any) parsed {
+	why := fmt.Sprintf(format, args...)
+	return parsed{problems: []string{why}, err: fail(ErrInvalid, "%s", why)}
 }
 
 // fileServer is one entry as the file holds it.
