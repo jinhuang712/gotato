@@ -191,7 +191,7 @@ func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
 	// The requests of compactions between the two Turns come before the Turn.
 	at, compacted := i-1, turn.Compacted
 	for ; at >= 0 && requests[at].Number == 0; at-- {
-		compacted = true
+		compacted = compacted || compacts(requests[at])
 	}
 	if at < 0 {
 		return ""
@@ -211,6 +211,11 @@ func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) string {
 	}
 	return ""
 }
+
+// compacts reports whether a row of the ledger says that a compaction ended: as
+// a mark on the Turn after it, or as the compaction's own request. One that
+// failed left the conversation, and with it the cache, as they were.
+func compacts(t timeline.TurnUsage) bool { return t.Compacted || (t.Number == 0 && !t.Failed) }
 
 // anyModel takes the first model that names a reply's.
 func anyModel(contract.ModelInfo) bool { return true }
@@ -247,7 +252,8 @@ func (u *usage) savedText(requests []timeline.TurnUsage) string {
 // the end of the Turn, tools included; the request of a compaction counts by
 // its usage. A compaction since that request ended the cache, as the next
 // request sends another prompt, and the card says "Compacted" and not
-// "Expired", which is for the time that ran out.
+// "Expired", which is for the time that ran out. A compaction that failed counts
+// for neither, since the next request sends the prompt of the last Turn.
 func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
 	requests := f.Requests
 	at := lastSent(requests)
@@ -267,10 +273,11 @@ func (u *usage) cacheEnds(f cacheFacts) cacheEnd {
 	return cacheEnd{Known: true, Text: text, Near: left > 0 && left <= nearEnd, Next: next}
 }
 
-// lastSent is the index of the last request that reached the provider, or -1.
+// lastSent is the index of the last request that reached the provider, without
+// those of compactions that failed, or -1.
 func lastSent(requests []timeline.TurnUsage) int {
 	for i, t := range slices.Backward(requests) {
-		if t.Usage != (models.Usage{}) || (t.Number != 0 && t.Model != "") {
+		if !t.Failed && (t.Usage != (models.Usage{}) || (t.Number != 0 && t.Model != "")) {
 			return i
 		}
 	}

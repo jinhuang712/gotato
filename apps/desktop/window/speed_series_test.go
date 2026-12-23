@@ -95,6 +95,14 @@ func TestSpeedGaps(t *testing.T) {
 	}
 }
 
+// A compaction that failed is no gap, since the conversation went on as it was.
+func TestAFailedCompactionIsNoGap(t *testing.T) {
+	series := speedSeriesOf([]timeline.TurnUsage{speedTurn(1, 0, 5, 1, 50), failedCompaction, speedTurn(2, 12, 5, 1, 50)})
+	if len(series.gaps) != 0 || len(series.samples) != 2 {
+		t.Errorf("%d gaps between %d samples, want 2 samples with none", len(series.gaps), len(series.samples))
+	}
+}
+
 // A reply in flight is no point of the curves until it ends.
 func TestSpeedSeriesLeavesOutAReplyInFlight(t *testing.T) {
 	open := timeline.TurnUsage{Number: 2, StartedAt: speedStart.Add(time.Minute), FirstToken: time.Second}

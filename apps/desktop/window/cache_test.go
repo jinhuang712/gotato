@@ -40,6 +40,10 @@ func withSetup(t timeline.TurnUsage, setup int) timeline.TurnUsage {
 	return t
 }
 
+// failedCompaction is the request of a compaction that failed after the model
+// answered it, which left the conversation as it was.
+var failedCompaction = timeline.TurnUsage{Model: "p/alpha", StartedAt: start.Add(11 * time.Minute), Failed: true, Usage: models.Usage{InputTokens: 9000, CacheReadTokens: 9000}}
+
 // A provider that reports no cache has no card.
 func TestCacheIsNothingWhileNoRequestUsedTheCache(t *testing.T) {
 	a := costApp()
@@ -141,6 +145,7 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 		{"the model changed", []timeline.TurnUsage{before, missed("p/beta", 1, 100)}, "Model changed"},
 		{"the model changed and a compaction came", []timeline.TurnUsage{before, compacted}, "Compacted"},
 		{"a compaction with a model between", []timeline.TurnUsage{before, {Model: "p/alpha", Usage: models.Usage{InputTokens: 9000}}, missed("p/alpha", 1, 100)}, "Compacted"},
+		{"a compaction that failed between", []timeline.TurnUsage{before, failedCompaction, missed("p/alpha", 1, 100)}, ""},
 		{"idle too long", []timeline.TurnUsage{before, missed("p/alpha", 61, 100)}, "Idle too long"},
 		{"idle just in time", []timeline.TurnUsage{before, missed("p/alpha", 60, 200)}, "Setup changed"},
 		{"the provider's time not known", []timeline.TurnUsage{beforeBeta, missed("p/beta", 600, 100)}, ""},
@@ -211,6 +216,7 @@ func TestCacheEnds(t *testing.T) {
 		{"long over", []timeline.TurnUsage{turn}, false, at(500), cacheEnd{true, "Expired", false, 0}},
 		{"after a compaction", []timeline.TurnUsage{turn}, true, at(11), cacheEnd{true, "Compacted", false, 0}},
 		{"after a compaction's request", []timeline.TurnUsage{turn, {Model: "p/alpha", Usage: models.Usage{InputTokens: 9}}}, false, at(11), cacheEnd{true, "Compacted", false, 0}},
+		{"after a compaction that failed", []timeline.TurnUsage{turn, failedCompaction}, false, at(28), cacheEnd{true, "42m", false, time.Minute}},
 		{"a request not answered yet is passed over", []timeline.TurnUsage{turn, {Number: 2, StartedAt: at(20)}}, false, at(28), cacheEnd{true, "42m", false, time.Minute}},
 		{"a Turn counts once its reply ended, as its tools run", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20)}}, false, at(28), cacheEnd{true, "52m", false, time.Minute}},
 		{"a Turn that compacted counts once its reply ended", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20), Compacted: true}}, false, at(28), cacheEnd{true, "52m", false, time.Minute}},
