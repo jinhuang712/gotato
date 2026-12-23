@@ -10,8 +10,7 @@ import (
 const (
 	frontMatterFence = "---"
 	// utf8BOM is the byte order mark that some editors write first in a file.
-	utf8BOM    = "\uFEFF"
-	enabledKey = "enabled"
+	utf8BOM = "\uFEFF"
 )
 
 // Parse parses a Gotato atomic rule Markdown document with optional strict
@@ -115,15 +114,15 @@ func splitFrontMatterLine(trimmed string, lineNo int) (key, val string, err erro
 
 func applyFrontMatterField(key, val string, lines []string, idx int, r *Rule) (int, error) {
 	switch key {
-	case "description":
+	case descriptionKey:
 		return idx, setDescription(val, r)
-	case "required":
-		return idx, setBoolField("required", val, &r.Required)
+	case requiredKey:
+		return idx, setBoolField(requiredKey, val, &r.Required)
 	case enabledKey:
 		return idx, setBoolField(enabledKey, val, &r.Enabled)
-	case "priority":
+	case priorityKey:
 		return idx, setPriority(val, r)
-	case "paths":
+	case pathsKey:
 		paths, next, err := parsePathsField(val, lines, idx)
 		if err != nil {
 			return idx, err

@@ -65,7 +65,8 @@ func (s *Store) Get(layer Layer, rootDir, slug string) (Rule, string, error) {
 	return out, out.Revision, nil
 }
 
-// Save writes an atomic rule file under a cross-process directory lock.
+// Save writes an atomic rule file under a cross-process directory lock. What the
+// rule does not change of a file that is there stays as the person wrote it.
 func (s *Store) Save(req SaveRequest) (Rule, error) {
 	absRoot, formatted, err := prepareSave(req)
 	if err != nil {
@@ -85,14 +86,21 @@ func (s *Store) Save(req SaveRequest) (Rule, error) {
 
 	fileName := req.Slug + ".md"
 	path := filepath.Join(dir, fileName)
-	mode, err := checkTargetRevisionRoot(root, fileName, path, req.ExpectedRevision)
+	old, mode, err := readTargetRoot(root, fileName, path, req.ExpectedRevision)
 	if err != nil {
 		return Rule{}, err
 	}
-	if err := writeAtomicRoot(root, fileName, path, []byte(formatted), mode); err != nil {
+	content := formatted
+	if old != nil {
+		content = keepWritten(string(old), formatted)
+	}
+	if len(content) > maxRuleFileBytes {
+		return Rule{}, fmt.Errorf("%w: rule exceeds %d bytes", ErrInvalid, maxRuleFileBytes)
+	}
+	if err := writeAtomicRoot(root, fileName, path, []byte(content), mode); err != nil {
 		return Rule{}, err
 	}
-	return parseSaved(formatted, req.Layer, absRoot, path, req.Slug)
+	return parseSaved(content, req.Layer, absRoot, path, req.Slug)
 }
 
 // Delete removes an atomic rule file under a cross-process lock.
@@ -191,10 +199,29 @@ func prepareSave(req SaveRequest) (absRoot, formatted string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	if len(formatted) > maxRuleFileBytes {
-		return "", "", fmt.Errorf("%w: rule exceeds %d bytes", ErrInvalid, maxRuleFileBytes)
-	}
 	return absRoot, formatted, nil
+}
+
+// keepWritten is the file old changed to hold the rule of formatted, or
+// formatted itself when that cannot be done.
+func keepWritten(old, formatted string) string {
+	was, err := Parse(old)
+	if err != nil {
+		return formatted
+	}
+	now, err := Parse(formatted)
+	if err != nil {
+		return formatted
+	}
+	content, err := rewrite(old, was, now)
+	if err != nil {
+		return formatted
+	}
+	// [DATA-LOSS] an edit that does not read back as asked, such as a body that begins with a fence, is written whole.
+	if got, err := Parse(content); err != nil || got.Hash != now.Hash {
+		return formatted
+	}
+	return content
 }
 
 func parseSaved(formatted string, layer Layer, absRoot, path, slug string) (Rule, error) {
@@ -268,7 +295,13 @@ func setEnabledLocked(t enabledTarget) (Rule, error) {
 // patch returns the file of t with the state it asks for, and the rule that
 // file reads as.
 func (t enabledTarget) patch(data string) (string, Rule, error) {
-	content, err := withEnabled(data, t.enabled)
+	was, err := Parse(data)
+	if err != nil {
+		return "", Rule{}, err
+	}
+	now := was
+	now.Enabled = t.enabled
+	content, err := rewrite(data, was, now)
 	if err != nil {
 		return "", Rule{}, err
 	}

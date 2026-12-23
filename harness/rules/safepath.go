@@ -247,21 +247,27 @@ func readRuleFileAndMode(root *os.Root, name, displayPath string) ([]byte, fs.Fi
 	return data, fi.Mode().Perm(), nil
 }
 
-// checkTargetRevisionRoot checks the file a Save replaces against expected, and
-// returns the permissions to write it with: its own, or fileMode for a new one.
-func checkTargetRevisionRoot(root *os.Root, name, displayPath string, expected *string) (fs.FileMode, error) {
-	f, fi, err := openRegularRuleFile(root, name, displayPath)
+// readTargetRoot reads the file a Save replaces, checks it against expected, and
+// returns the permissions to write it with: its own, or fileMode for a new one,
+// whose data is nil.
+func readTargetRoot(root *os.Root, name, displayPath string, expected *string) ([]byte, fs.FileMode, error) {
+	data, mode, err := readRuleFileAndMode(root, name, displayPath)
 	if errors.Is(err, ErrNotFound) {
 		if expected != nil && *expected != "" {
-			return 0, fmt.Errorf("%w: rule no longer exists", ErrConflict)
+			return nil, 0, fmt.Errorf("%w: rule no longer exists", ErrConflict)
 		}
-		return fileMode, nil
+		return nil, fileMode, nil
 	}
 	if err != nil {
-		return 0, err
+		return nil, 0, err
 	}
-	defer func() { _ = f.Close() }()
-	return fi.Mode().Perm(), compareExpectedRevisionFile(f, displayPath, expected)
+	switch {
+	case expected == nil || *expected == RawRevision(data):
+		return data, mode, nil
+	case *expected == "":
+		return nil, 0, fmt.Errorf("%w: rule already exists", ErrConflict)
+	}
+	return nil, 0, fmt.Errorf("%w: rule changed concurrently", ErrConflict)
 }
 
 func compareExpectedRevisionFile(f *os.File, displayPath string, expected *string) error {
