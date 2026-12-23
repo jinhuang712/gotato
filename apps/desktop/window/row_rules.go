@@ -50,10 +50,10 @@ func answerRules(rows []streamRow) []streamRow {
 // rows.
 func rulesOf(rows []streamRow) []timeline.Rule {
 	for _, r := range slices.Backward(rows) {
-		if r.kind == rowItem && ofModel(r.item) {
+		if r.kind == rowItem && r.item.OfModel() {
 			return r.item.Rules
 		}
-		if i := lastFunc(r.work, ofModel); i >= 0 {
+		if i := lastFunc(r.work, (*timeline.Item).OfModel); i >= 0 {
 			return r.work[i].Rules
 		}
 	}

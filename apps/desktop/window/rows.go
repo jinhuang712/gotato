@@ -154,7 +154,7 @@ func endedRows(items []*timeline.Item, until time.Time) []streamRow {
 // settled is work that is over, as one row. Notices and compactions with no
 // work among them are rows of their own.
 func settled(items []*timeline.Item, until time.Time) []streamRow {
-	if !slices.ContainsFunc(items, ofModel) {
+	if !slices.ContainsFunc(items, (*timeline.Item).OfModel) {
 		return each(items)
 	}
 	return []streamRow{{kind: rowWork, work: items, until: until}}
@@ -163,7 +163,7 @@ func settled(items []*timeline.Item, until time.Time) []streamRow {
 // trailing parts the notices and the compactions at the end of items, which
 // tell of what came before them, from the rest.
 func trailing(items []*timeline.Item) (work, after []*timeline.Item) {
-	n := lastFunc(items, ofModel) + 1
+	n := lastFunc(items, (*timeline.Item).OfModel) + 1
 	return items[:n], items[n:]
 }
 
@@ -178,11 +178,6 @@ func each(items []*timeline.Item) []streamRow {
 
 // isText reports whether an item is something the model said.
 func isText(it *timeline.Item) bool { return it.Kind == timeline.ItemReply }
-
-// ofModel reports whether an item is something the model did or said.
-func ofModel(it *timeline.Item) bool {
-	return it.Kind == timeline.ItemTool || it.Kind == timeline.ItemThinking || it.Kind == timeline.ItemReply
-}
 
 // lastFunc is the index of the last item that is, or -1.
 func lastFunc(items []*timeline.Item, is func(*timeline.Item) bool) int {

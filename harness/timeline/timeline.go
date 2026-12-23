@@ -97,6 +97,12 @@ type Item struct {
 	Error  string
 }
 
+// OfModel reports whether the Item is something the model did or said: a tool
+// call, its reasoning or a reply.
+func (item *Item) OfModel() bool {
+	return item.Kind == ItemTool || item.Kind == ItemThinking || item.Kind == ItemReply
+}
+
 // ToolState is where one tool call stands.
 type ToolState string
 

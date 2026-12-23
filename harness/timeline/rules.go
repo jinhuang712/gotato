@@ -262,9 +262,7 @@ func (w *ruleWatch) wentBack(past *branches, items []*Item) {
 	}
 	w.asked = nil
 	w.repliedBefore = false
-	w.shown = slices.ContainsFunc(items, func(it *Item) bool {
-		return it.Kind == ItemReply || it.Kind == ItemThinking || it.Kind == ItemTool
-	})
+	w.shown = slices.ContainsFunc(items, (*Item).OfModel)
 }
 
 // same reports whether two rules are one: a rule is its file, and one with no
