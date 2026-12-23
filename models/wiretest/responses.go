@@ -1,20 +1,27 @@
 package wiretest
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 )
 
 // OpenAI Responses, from https://developers.openai.com/api/reference/resources/responses
 // and the streaming guide. The documentation names the events and the usage
 // fields; the error bodies and the item-pairing errors are as the API returns
-// them (see the report of the change that added this package).
+// them.
 
-type responsesWire struct{ openAIWire }
+// responsesWire is one request of the Responses API.
+type responsesWire struct {
+	openAIWire
+	responsesRequest
+
+	// items are the input items, when the input is a list.
+	items []map[string]any
+}
 
 type responsesRequest struct {
 	Model           string          `json:"model"`
@@ -28,52 +35,45 @@ type responsesRequest struct {
 		Name       string         `json:"name"`
 		Parameters map[string]any `json:"parameters"`
 	} `json:"tools"`
-
-	items []map[string]any
 }
 
-func (responsesWire) api() string { return APIResponses }
+func (*responsesWire) api() string { return APIResponses }
 
-func (responsesWire) authorize(h http.Header) *apiError { return openAIAuthorize(h) }
-
-func (responsesWire) tooManyOutputTokens(p *parsed, limit int) *apiError {
+func (*responsesWire) tooManyOutputTokens(asked, limit int) *apiError {
 	return openAIErr(http.StatusBadRequest,
-		fmt.Sprintf("Invalid 'max_output_tokens': integer above maximum value. Expected a value <= %d, but got %d instead.", limit, p.maxOutput),
+		fmt.Sprintf("Invalid 'max_output_tokens': integer above maximum value. Expected a value <= %d, but got %d instead.", limit, asked),
 		"max_output_tokens", "integer_above_max_value")
 }
 
-func (responsesWire) tooLong(_, _ int) *apiError {
+func (*responsesWire) tooLong(_, _ int) *apiError {
 	return openAIErr(http.StatusBadRequest, "Your input exceeds the context window of this model. Please adjust your input and try again.", "input", "context_length_exceeded")
 }
 
-func (r responsesWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *apiError) {
-	var req responsesRequest
-	if err := json.Unmarshal(body, &req); err != nil {
+func (r *responsesWire) parse(request *Request) (*parsed, *apiError) {
+	if err := json.Unmarshal(request.Body, &r.responsesRequest); err != nil {
 		return nil, r.invalid("We could not parse the JSON body of your request.")
 	}
-	var raw map[string]any
-	_ = json.Unmarshal(body, &raw)
-	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: req.MaxOutputTokens, store: req.Store, include: req.Include, header: h, raw: raw, responses: &req, body: body}
-	for _, t := range req.Tools {
+	p := &parsed{model: r.Model, stream: r.Stream, maxOutput: r.MaxOutputTokens}
+	for _, t := range r.Tools {
 		if t.Type == "function" && t.Name != "" {
 			p.tools = append(p.tools, toolDef{name: t.Name, schema: t.Parameters})
 		}
 	}
 	var text string
-	if json.Unmarshal(req.Input, &text) == nil {
+	if json.Unmarshal(r.Input, &text) == nil {
 		p.events = append(p.events, event{text: text})
 		return p, nil
 	}
-	if err := json.Unmarshal(req.Input, &req.items); err != nil {
+	if err := json.Unmarshal(r.Input, &r.items); err != nil {
 		return nil, openAIErr(http.StatusBadRequest, "Invalid type for 'input': expected one of a string or array of input items.", "input", "invalid_type")
 	}
-	rd := &responsesItems{p: p, calls: map[string]bool{}, outputs: map[string]bool{}}
-	for i, it := range req.items {
-		if e := rd.item(i, it); e != nil {
+	items := &responsesItems{p: p, calls: map[string]bool{}, outputs: map[string]bool{}}
+	for i, it := range r.items {
+		if e := items.item(i, it); e != nil {
 			return nil, e
 		}
 	}
-	if e := rd.unanswered(); e != nil {
+	if e := items.unanswered(); e != nil {
 		return nil, e
 	}
 	return p, nil
@@ -138,7 +138,7 @@ func (r *responsesItems) callOutput(it map[string]any) *apiError {
 
 // unanswered refuses a function call with no output.
 func (r *responsesItems) unanswered() *apiError {
-	for id := range r.calls {
+	for _, id := range slices.Sorted(maps.Keys(r.calls)) {
 		if !r.outputs[id] {
 			return openAIErr(http.StatusBadRequest, "No tool output found for function call "+id+".", "input", "")
 		}
@@ -167,24 +167,22 @@ func responsesText(content any) string {
 // encrypted is the encrypted_content of a reasoning item: opaque to the
 // client, and valid only for the item it came with.
 func encrypted(id string) string {
-	sum := sha256.Sum256([]byte("fake-enc/" + id))
-	return "fake-enc:" + hex.EncodeToString(sum[:12])
+	return "fake-enc:" + digest("fake-enc/"+id, signatureBytes)
 }
 
 // validateReasoning applies the pairing the API requires of reasoning items:
 // a function call that came with a reasoning item is sent with it, a
 // reasoning item is followed by the output it came with, and its encrypted
 // content is as it was received.
-func (r responsesWire) validateReasoning(p *parsed) *apiError {
-	items := p.responses.items
+func (r *responsesWire) validateReasoning() *apiError {
 	seen := map[string]bool{}
-	for i, it := range items {
+	for i, it := range r.items {
 		kind, _ := it["type"].(string)
 		id, _ := it["id"].(string)
 		var e *apiError
 		switch kind {
 		case "reasoning":
-			e = checkReasoningItem(items, i, id)
+			e = checkReasoningItem(r.items, i, id)
 			seen[id] = true
 		case "function_call":
 			e = checkCallReasoning(id, seen)
@@ -200,7 +198,8 @@ func (r responsesWire) validateReasoning(p *parsed) *apiError {
 // is not as it was received, or no output item follows it.
 func checkReasoningItem(items []map[string]any, i int, id string) *apiError {
 	if enc, ok := items[i]["encrypted_content"].(string); ok && enc != encrypted(id) {
-		return openAIErr(http.StatusBadRequest, fmt.Sprintf("The encrypted content for item %s could not be verified. Reason: Encrypted content could not be decrypted or parsed.", id), "", "invalid_encrypted_content")
+		return openAIErr(http.StatusBadRequest, fmt.Sprintf("The encrypted content for item %s could not be verified. "+
+			"Reason: Encrypted content could not be decrypted or parsed.", id), "", "invalid_encrypted_content")
 	}
 	next := ""
 	if i+1 < len(items) {

@@ -1,13 +1,14 @@
 // Package wiretest is a test-only server that speaks the four wire APIs a
-// Gotato model bridge (package wire) adapts to, and plays each provider's quirks on demand.
+// Gotato model bridge (package wire) adapts to, and plays each provider's
+// quirks on demand.
 //
 //	POST /v1/messages                                   Anthropic Messages, streamed as SSE
 //	POST /v1/responses                                  OpenAI Responses, streamed as SSE
 //	POST /v1/chat/completions                           OpenAI Chat Completions, streamed as SSE
 //	POST /v1beta/models/{model}:streamGenerateContent   Google Gemini REST API, streamed as SSE with ?alt=sse
 //
-// It imports only Gotato's tag names (models/internal/text) and is built from the
-// providers' public wire formats, so a test that points a Gotato model client at it checks the client
+// It imports nothing of Gotato and is built from the providers' public wire
+// formats, so a test that points a Gotato model client at it checks the client
 // against the format and not against its own decoder. Use it from a test with
 // httptest.NewServer(wiretest.New()), or serve it on a port with
 // models/wiretest/cmd/fakemodel.
@@ -64,7 +65,6 @@ import (
 	"net/http"
 	"strings"
 	"sync"
-	"time"
 )
 
 // The four wire APIs, named as Gotato's model bridge names them.
@@ -122,12 +122,13 @@ type Server struct {
 
 	mu       sync.Mutex
 	requests []*Request
-	counts   map[string]int
+	// met holds the quirks that play once and have, by conversation.
+	met map[string]bool
 }
 
 // New returns a Server.
 func New(opts ...Option) *Server {
-	g := &Server{window: defaultWindow, maxOutput: defaultMaxOutput, counts: map[string]int{}}
+	g := &Server{window: defaultWindow, maxOutput: defaultMaxOutput, met: map[string]bool{}}
 	for _, opt := range opts {
 		opt(g)
 	}
@@ -145,75 +146,55 @@ func (g *Server) Requests() []Request {
 	return out
 }
 
-// Reset forgets the recorded requests and the quirks' counts.
+// Reset forgets the recorded requests and which quirks have played.
 func (g *Server) Reset() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.requests = nil
-	g.counts = map[string]int{}
+	g.met = map[string]bool{}
 }
 
 // ServeHTTP implements http.Handler.
 func (g *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var wire wire
-	switch r.URL.Path {
-	case "/v1/messages":
-		wire = anthropicWire{}
-	case "/v1/responses":
-		wire = responsesWire{}
-	case "/v1/chat/completions":
-		wire = chatWire{}
-	default:
-		model, ok := geminiRouteModel(r.URL.Path)
-		if !ok {
-			writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": "fakemodel: no such endpoint " + r.URL.Path, "type": "invalid_request_error"}})
-			return
-		}
-		wire = geminiWire{model: model, sse: r.URL.Query().Get("alt") == "sse"}
+	wire := wireAt(r)
+	if wire == nil {
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"message": "fakemodel: no such endpoint " + r.URL.Path, "type": "invalid_request_error"}})
+		return
 	}
-	g.handle(wire, w, r)
-}
-
-func geminiRouteModel(path string) (string, bool) {
-	const prefix = "/v1beta/models/"
-	const suffix = ":streamGenerateContent"
-	if !strings.HasPrefix(path, prefix) || !strings.HasSuffix(path, suffix) {
-		return "", false
-	}
-	model := strings.TrimSuffix(strings.TrimPrefix(path, prefix), suffix)
-	if model == "" || strings.Contains(model, "/") {
-		return "", false
-	}
-	return model, true
-}
-
-func (g *Server) handle(wr wire, w http.ResponseWriter, r *http.Request) {
+	// A body that cannot be read to its end is refused as the JSON it is not.
 	body, _ := io.ReadAll(r.Body)
-	x := g.begin(wr, w, r, body)
+	x := g.begin(wire, w, r, body)
 	defer x.settle()
-	if e := x.accept(body); e != nil {
+	if e := x.accept(); e != nil {
 		x.refuse(e)
 		return
 	}
-	tokens := x.tokens(body)
-	if tokens > g.window {
+	if tokens := x.tokens(); tokens > g.window {
 		x.refuseTooLong(tokens)
-		return
+	} else {
+		x.reply(tokens)
 	}
-	x.reply(tokens)
 }
 
-// sleep waits d, and reports false when the client went away first.
-func sleep(r *http.Request, d time.Duration) bool {
-	if d <= 0 {
-		return true
+// wireAt is the wire API served at a request's path, or nil.
+func wireAt(r *http.Request) wire {
+	switch r.URL.Path {
+	case "/v1/messages":
+		return &anthropicWire{}
+	case "/v1/responses":
+		return &responsesWire{}
+	case "/v1/chat/completions":
+		return &chatWire{}
 	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-t.C:
-		return true
-	case <-r.Context().Done():
-		return false
+	if model, ok := geminiRouteModel(r.URL.Path); ok {
+		return &geminiWire{model: model, sse: r.URL.Query().Get("alt") == "sse"}
 	}
+	return nil
+}
+
+// geminiRouteModel is the model a Gemini path names, and whether it is one.
+func geminiRouteModel(path string) (string, bool) {
+	rest, ok := strings.CutPrefix(path, "/v1beta/models/")
+	model, streams := strings.CutSuffix(rest, ":streamGenerateContent")
+	return model, ok && streams && model != "" && !strings.Contains(model, "/")
 }

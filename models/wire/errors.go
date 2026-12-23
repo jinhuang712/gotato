@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"fmt"
@@ -8,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/models/internal/text"
 )
 
 // Error is a provider's refusal or a failed request. StatusCode is the HTTP
@@ -143,8 +143,9 @@ func readErrorBody(body io.Reader) Failure {
 	}
 	refusal := refusalOf(data)
 	if refusal.Message == "" {
-		refusal.Message = strings.TrimSpace(string(data))
-		refusal.Message = refusal.Message[:text.Cut(refusal.Message, maxErrorMessageBytes)]
+		said := bytes.TrimSpace(data)
+		// The cut may fall inside a character, whose bytes are then dropped.
+		refusal.Message = strings.ToValidUTF8(string(said[:min(len(said), maxErrorMessageBytes)]), "")
 	}
 	return refusal
 }

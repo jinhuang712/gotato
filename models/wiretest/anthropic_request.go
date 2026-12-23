@@ -13,7 +13,15 @@ import (
 // betaBinding is the beta header block_binding needs.
 const betaBinding = "thinking-binding-controls-2026-08-01"
 
-type anthropicWire struct{}
+// anthropicWire is one request of Anthropic Messages.
+type anthropicWire struct {
+	anthropicRequest
+
+	// blocks are the content blocks of each message, and raw the whole
+	// request as it came.
+	blocks [][]map[string]any
+	raw    map[string]any
+}
 
 type anthropicRequest struct {
 	Model     string          `json:"model"`
@@ -23,8 +31,6 @@ type anthropicRequest struct {
 	Tools     []anthropicTool `json:"tools"`
 	Stream    bool            `json:"stream"`
 	Thinking  *anthropicThink `json:"thinking"`
-
-	blocks [][]map[string]any
 }
 
 type anthropicThink struct {
@@ -44,7 +50,7 @@ type anthropicTool struct {
 	InputSchema map[string]any `json:"input_schema"`
 }
 
-func (anthropicWire) api() string { return APIAnthropic }
+func (*anthropicWire) api() string { return APIAnthropic }
 
 func anthropicErr(status int, kind, message string) *apiError {
 	return &apiError{status: status, body: map[string]any{
@@ -54,11 +60,11 @@ func anthropicErr(status int, kind, message string) *apiError {
 	}}
 }
 
-func (anthropicWire) invalid(message string) *apiError {
+func (*anthropicWire) invalid(message string) *apiError {
 	return anthropicErr(http.StatusBadRequest, "invalid_request_error", message)
 }
 
-func (anthropicWire) authorize(h http.Header) *apiError {
+func (*anthropicWire) authorize(h http.Header) *apiError {
 	if h.Get("x-api-key") == "" {
 		return anthropicErr(http.StatusUnauthorized, "authentication_error", "x-api-key header is required")
 	}
@@ -68,12 +74,12 @@ func (anthropicWire) authorize(h http.Header) *apiError {
 	return nil
 }
 
-func (anthropicWire) tooManyOutputTokens(p *parsed, limit int) *apiError {
+func (a *anthropicWire) tooManyOutputTokens(asked, limit int) *apiError {
 	return anthropicErr(http.StatusBadRequest, "invalid_request_error",
-		fmt.Sprintf("max_tokens: %d > %d, which is the maximum allowed number of output tokens for %s", p.maxOutput, limit, p.model))
+		fmt.Sprintf("max_tokens: %d > %d, which is the maximum allowed number of output tokens for %s", asked, limit, a.Model))
 }
 
-func (anthropicWire) tooLong(tokens, window int) *apiError {
+func (*anthropicWire) tooLong(tokens, window int) *apiError {
 	return anthropicErr(http.StatusBadRequest, "invalid_request_error",
 		fmt.Sprintf("prompt is too long: %d tokens > %d maximum", tokens, window))
 }

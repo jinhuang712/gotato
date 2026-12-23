@@ -1,140 +1,143 @@
 package wiretest
 
-import (
-	"slices"
-)
+import "slices"
 
-func (responsesWire) stream(s *sseWriter, p *parsed, pl *plan, _ *quirks) {
-	r := &responsesStream{s: s, p: p, pl: pl}
-	r.ev("response.created", map[string]any{"response": r.response("in_progress", []any{})})
-	r.ev("response.in_progress", map[string]any{"response": r.response("in_progress", []any{})})
-	tag := pl.id
-	if pl.reasoning != "" && pl.call != nil {
-		tag += "r"
+func (r *responsesWire) stream(x *exchange, reply plan) {
+	s := &responsesStream{exchange: x, plan: reply, wire: r}
+	s.ev("response.created", map[string]any{"response": s.response("in_progress", []any{})})
+	s.ev("response.in_progress", map[string]any{"response": s.response("in_progress", []any{})})
+	if reply.reasoning != "" {
+		s.think()
 	}
-	if pl.reasoning != "" {
-		r.reasoning()
-	}
-	var whole bool
-	if pl.call == nil {
-		whole = r.message()
-	} else {
-		whole = r.functionCall(tag)
-	}
-	if !whole {
+	if !s.answer() {
 		return
 	}
-	completed := r.response("completed", r.output)
-	completed["usage"] = r.usage()
-	r.ev("response.completed", map[string]any{"response": completed})
+	completed := s.response("completed", s.items)
+	completed["usage"] = s.usage()
+	s.ev("response.completed", map[string]any{"response": completed})
 }
 
 // responsesStream writes one reply as the Responses API's stream events.
 type responsesStream struct {
-	s  *sseWriter
-	p  *parsed
-	pl *plan
+	*exchange
+	plan
+
+	wire *responsesWire
 	// seq numbers the events, index the output items.
 	seq, index int
-	output     []any
+	items      []any
+}
+
+// answer writes the item of the text or of the call, and reports false when a
+// mid-stream overflow ended the stream.
+func (s *responsesStream) answer() bool {
+	if s.call == nil {
+		return s.message()
+	}
+	return s.functionCall()
 }
 
 // ev writes one event of the kind, with its sequence number.
-func (r *responsesStream) ev(kind string, fields map[string]any) {
+func (s *responsesStream) ev(kind string, fields map[string]any) {
 	fields["type"] = kind
-	fields["sequence_number"] = r.seq
-	r.seq++
-	r.s.event(kind, fields)
+	fields["sequence_number"] = s.seq
+	s.seq++
+	s.out.event(kind, fields)
 }
 
 // response is the response object in the status, with no usage.
-func (r *responsesStream) response(status string, output []any) map[string]any {
-	return map[string]any{"id": "resp_" + r.pl.id, "object": "response", "created_at": 1, "status": status, "model": r.p.model, "output": output, "usage": nil, "error": nil, "incomplete_details": nil}
+func (s *responsesStream) response(status string, output []any) map[string]any {
+	return map[string]any{"id": "resp_" + s.id, "object": "response", "created_at": 1, "status": status, "model": s.wire.Model, "output": output, "usage": nil, "error": nil, "incomplete_details": nil}
 }
 
 // usage is the usage of the reply.
-func (r *responsesStream) usage() map[string]any {
-	pl := r.pl
+func (s *responsesStream) usage() map[string]any {
 	return map[string]any{
-		"input_tokens":          pl.input,
-		"input_tokens_details":  map[string]any{"cached_tokens": pl.cached},
-		"output_tokens":         pl.output,
-		"output_tokens_details": map[string]any{"reasoning_tokens": len(pl.reasoning) / bytesPerToken},
-		"total_tokens":          pl.input + pl.output,
+		"input_tokens":          s.input,
+		"input_tokens_details":  map[string]any{"cached_tokens": s.cached},
+		"output_tokens":         s.output,
+		"output_tokens_details": map[string]any{"reasoning_tokens": len(s.reasoning) / bytesPerToken},
+		"total_tokens":          s.input + s.output,
 	}
 }
 
-// reasoning writes the reasoning item, with its encrypted content when the
+// think writes the reasoning item, with its encrypted content when the
 // request stores it or asks for it.
-func (r *responsesStream) reasoning() {
-	pl, p, index := r.pl, r.p, r.index
-	id := "rs_" + pl.id
+func (s *responsesStream) think() {
+	index := s.index
+	id := "rs_" + s.id
 	item := map[string]any{"id": id, "type": "reasoning", "summary": []any{}}
-	r.ev("response.output_item.added", map[string]any{"output_index": index, "item": item})
-	r.ev("response.reasoning_summary_part.added", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "part": map[string]any{"type": "summary_text", "text": ""}})
-	for _, c := range chunks(pl.reasoning, reasoningChunkBytes) {
-		r.ev("response.reasoning_summary_text.delta", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "delta": c})
+	s.ev("response.output_item.added", map[string]any{"output_index": index, "item": item})
+	s.ev("response.reasoning_summary_part.added", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "part": map[string]any{"type": "summary_text", "text": ""}})
+	for _, c := range chunks(s.reasoning, reasoningChunkBytes) {
+		s.ev("response.reasoning_summary_text.delta", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "delta": c})
 	}
-	r.ev("response.reasoning_summary_text.done", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "text": pl.reasoning})
-	r.ev("response.reasoning_summary_part.done", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "part": map[string]any{"type": "summary_text", "text": pl.reasoning}})
-	done := map[string]any{"id": id, "type": "reasoning", "summary": []any{map[string]any{"type": "summary_text", "text": pl.reasoning}}}
-	if p.store == nil || *p.store || slices.Contains(p.include, "reasoning.encrypted_content") {
+	s.ev("response.reasoning_summary_text.done", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "text": s.reasoning})
+	s.ev("response.reasoning_summary_part.done", map[string]any{"item_id": id, "output_index": index, "summary_index": 0, "part": map[string]any{"type": "summary_text", "text": s.reasoning}})
+	done := map[string]any{"id": id, "type": "reasoning", "summary": []any{map[string]any{"type": "summary_text", "text": s.reasoning}}}
+	if store := s.wire.Store; store == nil || *store || slices.Contains(s.wire.Include, "reasoning.encrypted_content") {
 		done["encrypted_content"] = encrypted(id)
 	}
-	r.ev("response.output_item.done", map[string]any{"output_index": index, "item": done})
-	r.output = append(r.output, done)
-	r.index++
+	s.ev("response.output_item.done", map[string]any{"output_index": index, "item": done})
+	s.items = append(s.items, done)
+	s.index++
 }
 
 // overflow ends the stream as the Responses API does when the context window
 // runs out: an error event, or response.failed with the flag "failed".
-func (r *responsesStream) overflow(flags string) {
+func (s *responsesStream) overflow() {
 	msg := "Your input exceeds the context window of this model. Please adjust your input and try again."
-	if hasFlag(flags, "failed") {
-		failed := r.response("failed", r.output)
+	if s.quirks.flag(quirkOverflowMidstream, flagFailed) {
+		failed := s.response("failed", s.items)
 		failed["error"] = map[string]any{"code": "context_length_exceeded", "message": msg}
-		r.ev("response.failed", map[string]any{"response": failed})
+		s.ev("response.failed", map[string]any{"response": failed})
 		return
 	}
-	r.ev("error", map[string]any{"code": "context_length_exceeded", "message": msg, "param": "input"})
+	s.ev("error", map[string]any{"code": "context_length_exceeded", "message": msg, "param": "input"})
 }
 
 // message writes the message item of the text, and reports false when a
 // mid-stream overflow ended the stream.
-func (r *responsesStream) message() bool {
-	pl, index := r.pl, r.index
-	id := "msg_" + pl.id
-	r.ev("response.output_item.added", map[string]any{"output_index": index, "item": map[string]any{"id": id, "type": "message", "status": "in_progress", "role": "assistant", "content": []any{}}})
-	r.ev("response.content_part.added", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "part": map[string]any{"type": "output_text", "text": "", "annotations": []any{}}})
-	if !pl.play(r.s, textChunks, pl.text, func(c string) {
-		r.ev("response.output_text.delta", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "delta": c, "logprobs": []any{}})
-	}, r.overflow) {
+func (s *responsesStream) message() bool {
+	index := s.index
+	id := "msg_" + s.id
+	s.ev("response.output_item.added", map[string]any{"output_index": index, "item": map[string]any{"id": id, "type": "message", "status": "in_progress", "role": "assistant", "content": []any{}}})
+	s.ev("response.content_part.added", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "part": map[string]any{"type": "output_text", "text": "", "annotations": []any{}}})
+	if !s.play(textChunks, s.text, func(c string) {
+		s.ev("response.output_text.delta", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "delta": c, "logprobs": []any{}})
+	}, s.overflow) {
 		return false
 	}
-	r.ev("response.output_text.done", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "text": pl.text, "logprobs": []any{}})
-	part := map[string]any{"type": "output_text", "text": pl.text, "annotations": []any{}}
-	r.ev("response.content_part.done", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "part": part})
+	s.ev("response.output_text.done", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "text": s.text, "logprobs": []any{}})
+	part := map[string]any{"type": "output_text", "text": s.text, "annotations": []any{}}
+	s.ev("response.content_part.done", map[string]any{"item_id": id, "output_index": index, "content_index": 0, "part": part})
 	item := map[string]any{"id": id, "type": "message", "status": "completed", "role": "assistant", "content": []any{part}}
-	r.ev("response.output_item.done", map[string]any{"output_index": index, "item": item})
-	r.output = append(r.output, item)
+	s.ev("response.output_item.done", map[string]any{"output_index": index, "item": item})
+	s.items = append(s.items, item)
 	return true
 }
 
 // functionCall writes the function_call item, and reports false when a
 // mid-stream overflow ended the stream.
-func (r *responsesStream) functionCall(tag string) bool {
-	pl, index := r.pl, r.index
-	id := "fc_" + tag
-	callID := "call_" + pl.id
-	r.ev("response.output_item.added", map[string]any{"output_index": index, "item": map[string]any{"id": id, "type": "function_call", "status": "in_progress", "call_id": callID, "name": pl.call.name, "arguments": ""}})
-	if !pl.play(r.s, argsChunks, pl.call.args, func(c string) {
-		r.ev("response.function_call_arguments.delta", map[string]any{"item_id": id, "output_index": index, "delta": c})
-	}, r.overflow) {
+func (s *responsesStream) functionCall() bool {
+	index := s.index
+	id := "fc_" + s.id
+	if s.reasoning != "" {
+		// The "r" says that the call came with a reasoning item, for
+		// checkCallReasoning to read.
+		id += "r"
+	}
+	callID := "call_" + s.id
+	begun := map[string]any{"id": id, "type": "function_call", "status": "in_progress", "call_id": callID, "name": s.call.name, "arguments": ""}
+	s.ev("response.output_item.added", map[string]any{"output_index": index, "item": begun})
+	if !s.play(argsChunks, s.call.args, func(c string) {
+		s.ev("response.function_call_arguments.delta", map[string]any{"item_id": id, "output_index": index, "delta": c})
+	}, s.overflow) {
 		return false
 	}
-	r.ev("response.function_call_arguments.done", map[string]any{"item_id": id, "output_index": index, "name": pl.call.name, "arguments": pl.call.args})
-	item := map[string]any{"id": id, "type": "function_call", "status": "completed", "call_id": callID, "name": pl.call.name, "arguments": pl.call.args}
-	r.ev("response.output_item.done", map[string]any{"output_index": index, "item": item})
-	r.output = append(r.output, item)
+	s.ev("response.function_call_arguments.done", map[string]any{"item_id": id, "output_index": index, "name": s.call.name, "arguments": s.call.args})
+	item := map[string]any{"id": id, "type": "function_call", "status": "completed", "call_id": callID, "name": s.call.name, "arguments": s.call.args}
+	s.ev("response.output_item.done", map[string]any{"output_index": index, "item": item})
+	s.items = append(s.items, item)
 	return true
 }

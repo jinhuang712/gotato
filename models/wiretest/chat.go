@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 )
 
@@ -15,7 +16,11 @@ import (
 // to other providers: a thinking-mode reply's reasoning_content is passed
 // back in the tool loop.
 
-type chatWire struct{ openAIWire }
+// chatWire is one request of Chat Completions.
+type chatWire struct {
+	openAIWire
+	chatRequest
+}
 
 type chatRequest struct {
 	Model               string `json:"model"`
@@ -45,17 +50,15 @@ type chatMessage struct {
 	} `json:"tool_calls"`
 }
 
-func (chatWire) api() string { return APIChat }
+func (*chatWire) api() string { return APIChat }
 
-func (chatWire) authorize(h http.Header) *apiError { return openAIAuthorize(h) }
-
-func (chatWire) tooManyOutputTokens(p *parsed, limit int) *apiError {
+func (*chatWire) tooManyOutputTokens(asked, limit int) *apiError {
 	return openAIErr(http.StatusBadRequest,
-		fmt.Sprintf("max_tokens is too large: %d. This model supports at most %d completion tokens, whereas you provided %d.", p.maxOutput, limit, p.maxOutput),
+		fmt.Sprintf("max_tokens is too large: %d. This model supports at most %d completion tokens, whereas you provided %d.", asked, limit, asked),
 		"max_tokens", "invalid_value")
 }
 
-func (chatWire) tooLong(tokens, window int) *apiError {
+func (*chatWire) tooLong(tokens, window int) *apiError {
 	return openAIErr(http.StatusBadRequest,
 		fmt.Sprintf("This model's maximum context length is %d tokens. However, your messages resulted in %d tokens. Please reduce the length of the messages.", window, tokens),
 		"messages", "context_length_exceeded")
@@ -67,30 +70,28 @@ func chatContentText(raw json.RawMessage) string {
 	return s
 }
 
-func (c chatWire) parse(_ *Server, body []byte, h http.Header) (*parsed, *apiError) {
-	var req chatRequest
-	if err := json.Unmarshal(body, &req); err != nil {
+func (c *chatWire) parse(request *Request) (*parsed, *apiError) {
+	if err := json.Unmarshal(request.Body, &c.chatRequest); err != nil {
 		return nil, c.invalid("We could not parse the JSON body of your request.")
 	}
-	var raw map[string]any
-	_ = json.Unmarshal(body, &raw)
-	if len(req.Messages) == 0 {
-		return nil, openAIErr(http.StatusBadRequest, "Invalid 'messages': empty array. Expected an array with minimum length 1, but got an empty array instead.", "messages", "empty_array")
+	if len(c.Messages) == 0 {
+		return nil, openAIErr(http.StatusBadRequest, "Invalid 'messages': empty array. "+
+			"Expected an array with minimum length 1, but got an empty array instead.", "messages", "empty_array")
 	}
-	p := &parsed{model: req.Model, stream: req.Stream, maxOutput: max(req.MaxTokens, req.MaxCompletionTokens), header: h, raw: raw, chat: &req, body: body}
-	for _, t := range req.Tools {
+	p := &parsed{model: c.Model, stream: c.Stream, maxOutput: max(c.MaxTokens, c.MaxCompletionTokens)}
+	for _, t := range c.Tools {
 		if t.Type == "function" {
 			p.tools = append(p.tools, toolDef{name: t.Function.Name, schema: t.Function.Parameters})
 		}
 	}
-	rd := &chatMessages{p: p, pending: map[string]bool{}}
-	for i, m := range req.Messages {
-		if e := rd.message(i, m); e != nil {
+	messages := &chatMessages{p: p, pending: map[string]bool{}}
+	for i, m := range c.Messages {
+		if e := messages.message(i, m); e != nil {
 			return nil, e
 		}
 	}
-	if len(rd.pending) > 0 {
-		return nil, rd.unanswered("messages")
+	if len(messages.pending) > 0 {
+		return nil, messages.unanswered("messages")
 	}
 	return p, nil
 }
@@ -106,7 +107,9 @@ type chatMessages struct {
 
 // unanswered refuses the tool calls still pending, naming param.
 func (r *chatMessages) unanswered(param string) *apiError {
-	return openAIErr(http.StatusBadRequest, fmt.Sprintf("An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. The following tool_call_ids did not have response messages: %s", firstKey(r.pending)), param, "")
+	first := slices.Min(slices.Collect(maps.Keys(r.pending)))
+	return openAIErr(http.StatusBadRequest, "An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. "+
+		"The following tool_call_ids did not have response messages: "+first, param, "")
 }
 
 // message reads message i.
@@ -128,7 +131,8 @@ func (r *chatMessages) message(i int, m chatMessage) *apiError {
 		}
 	case "tool":
 		if !r.pending[m.ToolCallID] {
-			return openAIErr(http.StatusBadRequest, "Invalid parameter: messages with role 'tool' must be a response to a preceding message with 'tool_calls'.", "messages.["+strconv.Itoa(i)+"].role", "") //nolint:misspell // the provider spells it so
+			return openAIErr(http.StatusBadRequest, "Invalid parameter: messages with role 'tool' must be a response to a preceding message with 'tool_calls'.",
+				"messages.["+strconv.Itoa(i)+"].role", "")
 		}
 		delete(r.pending, m.ToolCallID)
 		r.p.events = append(r.p.events, event{toolResult: true, text: chatContentText(m.Content)})
@@ -137,28 +141,13 @@ func (r *chatMessages) message(i int, m chatMessage) *apiError {
 	return nil
 }
 
-func firstKey(m map[string]bool) string {
-	best := ""
-	for k := range m {
-		if best == "" || k < best {
-			best = k
-		}
-	}
-	return best
-}
-
 // validateReasoning refuses a tool loop whose assistant message calls a tool
 // and leaves out the reasoning_content it came with.
-func (c chatWire) validateReasoning(p *parsed) *apiError {
-	req := p.chat
-	lastUser := -1
-	for i, m := range req.Messages {
+func (c *chatWire) validateReasoning() *apiError {
+	for _, m := range slices.Backward(c.Messages) {
 		if m.Role == "user" && !isRuntimeText(chatContentText(m.Content)) {
-			lastUser = i
+			return nil
 		}
-	}
-	for i := lastUser + 1; i < len(req.Messages); i++ {
-		m := req.Messages[i]
 		if m.Role == "assistant" && len(m.ToolCalls) > 0 && m.ReasoningContent == "" {
 			return openAIErr(http.StatusBadRequest, "The `reasoning_content` in the thinking mode must be passed back to the API.", "", "invalid_request_error")
 		}
@@ -166,76 +155,74 @@ func (c chatWire) validateReasoning(p *parsed) *apiError {
 	return nil
 }
 
-func (chatWire) stream(s *sseWriter, p *parsed, pl *plan, _ *quirks) {
-	req := p.chat
-	c := &chatStream{s: s, p: p, pl: pl}
-	c.chunk(map[string]any{"role": "assistant", "content": ""}, nil)
-	for _, r := range chunks(pl.reasoning, reasoningChunkBytes) {
-		c.chunk(map[string]any{"reasoning_content": r}, nil)
+func (c *chatWire) stream(x *exchange, reply plan) {
+	s := &chatStream{exchange: x, plan: reply, model: c.Model}
+	s.chunk(map[string]any{"role": "assistant", "content": ""}, nil)
+	for _, r := range chunks(reply.reasoning, reasoningChunkBytes) {
+		s.chunk(map[string]any{"reasoning_content": r}, nil)
 	}
 	finish := "stop"
-	if pl.call != nil {
+	if reply.call != nil {
 		finish = "tool_calls"
 	}
-	if !c.content() {
+	if !s.content() {
 		return
 	}
-	c.chunk(map[string]any{}, finish)
-	if req.StreamOptions != nil && req.StreamOptions.IncludeUsage {
-		c.usage()
+	s.chunk(map[string]any{}, finish)
+	if c.StreamOptions != nil && c.StreamOptions.IncludeUsage {
+		s.usage()
 	}
-	s.event("", "[DONE]")
+	s.out.event("", "[DONE]")
 }
 
 // chatStream writes one reply as Chat Completions chunks.
 type chatStream struct {
-	s  *sseWriter
-	p  *parsed
-	pl *plan
+	*exchange
+	plan
+
+	model string
 }
 
 // chunk writes one chunk with the delta and the finish reason.
-func (c *chatStream) chunk(delta map[string]any, finish any) {
-	c.s.event("", map[string]any{"id": "chatcmpl-" + c.pl.id, "object": "chat.completion.chunk", "created": 1, "model": c.p.model,
+func (s *chatStream) chunk(delta map[string]any, finish any) {
+	s.out.event("", map[string]any{"id": "chatcmpl-" + s.id, "object": "chat.completion.chunk", "created": 1, "model": s.model,
 		"choices": []any{map[string]any{"index": 0, "delta": delta, "finish_reason": finish}}})
 }
 
 // content writes the text or the tool call, and reports false when a
 // mid-stream overflow ended the stream.
-func (c *chatStream) content() bool {
-	pl := c.pl
-	if pl.call == nil {
-		return pl.play(c.s, textChunks, pl.text, func(t string) {
-			c.chunk(map[string]any{"content": t}, nil)
-		}, c.overflow)
+func (s *chatStream) content() bool {
+	if s.call == nil {
+		return s.play(textChunks, s.text, func(t string) {
+			s.chunk(map[string]any{"content": t}, nil)
+		}, s.overflow)
 	}
 	call := func(fn map[string]any, extra map[string]any) {
 		tc := map[string]any{"index": 0, "function": fn}
 		maps.Copy(tc, extra)
-		c.chunk(map[string]any{"tool_calls": []any{tc}}, nil)
+		s.chunk(map[string]any{"tool_calls": []any{tc}}, nil)
 	}
-	call(map[string]any{"name": pl.call.name, "arguments": ""}, map[string]any{"id": "call_" + pl.id, "type": "function"})
-	return pl.play(c.s, argsChunks, pl.call.args, func(a string) {
+	call(map[string]any{"name": s.call.name, "arguments": ""}, map[string]any{"id": "call_" + s.id, "type": "function"})
+	return s.play(argsChunks, s.call.args, func(a string) {
 		call(map[string]any{"arguments": a}, nil)
-	}, c.overflow)
+	}, s.overflow)
 }
 
 // overflow ends the stream with the error chunk Chat Completions sends when
 // the context window runs out.
-func (c *chatStream) overflow(string) {
-	c.s.event("", map[string]any{"error": map[string]any{
+func (s *chatStream) overflow() {
+	s.out.event("", map[string]any{"error": map[string]any{
 		"message": "This model's maximum context length is exceeded. Please reduce the length of the messages.",
 		"type":    "invalid_request_error", "param": "messages", "code": "context_length_exceeded"}})
 }
 
 // usage writes the usage chunk.
-func (c *chatStream) usage() {
-	pl := c.pl
-	c.s.event("", map[string]any{"id": "chatcmpl-" + pl.id, "object": "chat.completion.chunk", "created": 1, "model": c.p.model,
+func (s *chatStream) usage() {
+	s.out.event("", map[string]any{"id": "chatcmpl-" + s.id, "object": "chat.completion.chunk", "created": 1, "model": s.model,
 		"choices": []any{},
 		"usage": map[string]any{
-			"prompt_tokens": pl.input, "completion_tokens": pl.output, "total_tokens": pl.input + pl.output,
-			"prompt_tokens_details":     map[string]any{"cached_tokens": pl.cached, "audio_tokens": 0},
-			"completion_tokens_details": map[string]any{"reasoning_tokens": len(pl.reasoning) / bytesPerToken},
+			"prompt_tokens": s.input, "completion_tokens": s.output, "total_tokens": s.input + s.output,
+			"prompt_tokens_details":     map[string]any{"cached_tokens": s.cached, "audio_tokens": 0},
+			"completion_tokens_details": map[string]any{"reasoning_tokens": len(s.reasoning) / bytesPerToken},
 		}})
 }

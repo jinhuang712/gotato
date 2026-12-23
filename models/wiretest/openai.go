@@ -27,10 +27,11 @@ func (openAIWire) invalid(message string) *apiError {
 	return openAIErr(http.StatusBadRequest, message, "", "")
 }
 
-func openAIAuthorize(h http.Header) *apiError {
-	if !strings.HasPrefix(h.Get("Authorization"), "Bearer ") || strings.TrimSpace(strings.TrimPrefix(h.Get("Authorization"), "Bearer ")) == "" {
-		e := openAIErr(http.StatusUnauthorized, "You didn't provide an API key. You need to provide your API key in an Authorization header using Bearer auth (i.e. Authorization: Bearer YOUR_KEY).", "", "")
-		return e
+func (openAIWire) authorize(h http.Header) *apiError {
+	key, ok := strings.CutPrefix(h.Get("Authorization"), "Bearer ")
+	if ok && strings.TrimSpace(key) != "" {
+		return nil
 	}
-	return nil
+	return openAIErr(http.StatusUnauthorized, "You didn't provide an API key. "+
+		"You need to provide your API key in an Authorization header using Bearer auth (i.e. Authorization: Bearer YOUR_KEY).", "", "")
 }

@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"slices"
-	"strconv"
 )
 
 // bytesPerToken is the fake's estimate of the size of a token.
@@ -20,9 +19,6 @@ type plan struct {
 	cached    int
 	output    int
 	id        string
-	outcome   func(string)
-	g         *Server
-	q         *quirks
 }
 
 type toolCall struct {
@@ -30,35 +26,37 @@ type toolCall struct {
 	args string
 }
 
-func (g *Server) answer(p *parsed, text string, q *quirks, tokens int) *plan {
-	pl := &plan{input: tokens, id: shortHash(p.body)}
-	if v, ok := q.byName["cached"]; ok {
-		pl.cached, _ = strconv.Atoi(v)
-		pl.cached = min(pl.cached, tokens)
+// answer is the model's reply to a request of so many tokens.
+func (x *exchange) answer(tokens int) plan {
+	reply := plan{input: tokens, cached: min(x.quirks.cached, tokens), id: digest(string(x.record.Body), idBytes)}
+	result, answered := x.parsed.lastResult()
+	switch {
+	case answered:
+		reply.text = "tool said: " + result
+	case x.prompt == "use-tool" && len(x.parsed.tools) > 0:
+		tool := x.parsed.tools[0]
+		reply.call = &toolCall{name: tool.name, args: argsFor(tool)}
+	default:
+		reply.text = "fake: " + x.prompt
 	}
-	last := p.lastUser()
-	result, hasResult := "", false
-	for i := last + 1; i < len(p.events); i++ {
-		if p.events[i].toolResult {
-			result, hasResult = p.events[i].text, true
+	if x.quirks.has(quirkReasoning) {
+		reply.reasoning = "thinking about: " + x.prompt
+	}
+	reply.output = len(reply.text)/bytesPerToken + len(reply.reasoning)/bytesPerToken + 1
+	if reply.call != nil {
+		reply.output += len(reply.call.args)/bytesPerToken + 1
+	}
+	return reply
+}
+
+// lastResult is the last Tool Result after what the user last wrote.
+func (p *parsed) lastResult() (text string, ok bool) {
+	for _, step := range p.events[p.lastUser()+1:] {
+		if step.toolResult {
+			text, ok = step.text, true
 		}
 	}
-	switch {
-	case hasResult:
-		pl.text = "tool said: " + result
-	case text == "use-tool" && len(p.tools) > 0:
-		pl.call = &toolCall{name: p.tools[0].name, args: argsFor(p.tools[0])}
-	default:
-		pl.text = "fake: " + text
-	}
-	if q.has("reasoning") {
-		pl.reasoning = "thinking about: " + text
-	}
-	pl.output = len(pl.text)/bytesPerToken + len(pl.reasoning)/bytesPerToken + 1
-	if pl.call != nil {
-		pl.output += len(pl.call.args)/bytesPerToken + 1
-	}
-	return pl
+	return text, ok
 }
 
 // argsFor returns arguments for a call of t: its first string property, by
@@ -104,7 +102,14 @@ func chunks(s string, size int) []string {
 	return append(out, s)
 }
 
-func shortHash(b []byte) string {
-	sum := sha256.Sum256(b)
-	return hex.EncodeToString(sum[:])[:16]
+// The bytes of a hash that name a reply, and those that sign an artifact.
+const (
+	idBytes        = 8
+	signatureBytes = 12
+)
+
+// digest is the first n bytes of the hash of s, in hex.
+func digest(s string, n int) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:n])
 }

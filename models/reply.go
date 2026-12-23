@@ -50,14 +50,14 @@ func NewReplyBuilder(start Message, maxMessageBytes uint64) *ReplyBuilder {
 // an event that would make the reply larger than its bound; a refused event
 // is not applied, so what CutOff keeps stays within the bound.
 func (b *ReplyBuilder) Add(event ModelEvent) *RuntimeError {
-	if err := b.add(event); err != nil {
+	if err := b.apply(event); err != nil {
 		return err
 	}
 	b.message.Model = cmp.Or(event.Model, b.message.Model)
 	return nil
 }
 
-func (b *ReplyBuilder) add(event ModelEvent) *RuntimeError {
+func (b *ReplyBuilder) apply(event ModelEvent) *RuntimeError {
 	switch event.Kind {
 	case ModelEventKindTextDelta:
 		if event.Text == "" {

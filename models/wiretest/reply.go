@@ -65,10 +65,3 @@ func (s *sseWriter) event(name string, data any) {
 	_, _ = s.w.Write(buf.Bytes())
 	s.flush()
 }
-
-// cut closes the connection without ending the stream.
-func (s *sseWriter) cut(pl *plan) {
-	pl.outcome("cut")
-	s.flush()
-	panic(http.ErrAbortHandler)
-}
