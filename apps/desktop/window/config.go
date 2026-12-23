@@ -137,7 +137,7 @@ func (p *Prefs) setCardSetting(name, value string) bool {
 		return p.orderCards(strings.Split(value, ","))
 	}
 	place, size, _ := strings.Cut(value, ".")
-	if !slices.Contains(cardNames, name) || !slices.Contains(cardSizes[place], size) {
+	if !knownCard(name) || !slices.Contains(cardSizes[place], size) {
 		return false
 	}
 	p.Cards = p.layout()
@@ -146,12 +146,12 @@ func (p *Prefs) setCardSetting(name, value string) bool {
 }
 
 func (p *Prefs) orderCards(order []string) bool {
-	if len(order) != len(cardNames) {
+	if len(order) != len(cardDeck()) {
 		return false
 	}
 	cards := make([]CardPref, 0, len(order))
 	for _, name := range order {
-		if !slices.Contains(cardNames, name) || slices.ContainsFunc(cards, named(name)) {
+		if !knownCard(name) || slices.ContainsFunc(cards, named(name)) {
 			return false
 		}
 		cards = append(cards, p.card(name))

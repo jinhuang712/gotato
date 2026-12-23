@@ -45,6 +45,9 @@ func (r *cardRig) putCard(name, place, size string) {
 	settle(r.tt)
 }
 
+// usageCards are the cards of what the conversation cost and used.
+var usageCards = []string{cardCost, cardCache, cardSpeed, cardExtensions, cardSources}
+
 // The cards start small, in the sidebar, two to a row, and are made for the
 // conversation only once it has something to say of them.
 func TestUsageCardsStartSmall(t *testing.T) {
@@ -336,8 +339,8 @@ func TestDefaultOverviewCardRows(t *testing.T) {
 	if boxes[3].Y <= boxes[2].Y+boxes[2].H {
 		t.Errorf("the small cards stand at %v over the tasks at %v", boxes[3], boxes[2])
 	}
-	if got := len(r.app.prefs.Peek().layout()); got != len(cardNames) {
-		t.Errorf("the layout holds %d cards, want %d", got, len(cardNames))
+	if got := len(r.app.prefs.Peek().layout()); got != len(cardNames()) {
+		t.Errorf("the layout holds %d cards, want %d", got, len(cardNames()))
 	}
 }
 

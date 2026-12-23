@@ -8,8 +8,8 @@ import (
 
 func TestOverviewCardIcons(t *testing.T) {
 	seen := make(map[*ui.SVG]string)
-	for _, name := range cardNames {
-		mark := cardIcon(name)
+	for _, name := range cardNames() {
+		mark := cardOf(name).icon
 		if mark == nil {
 			t.Fatalf("%s has no card icon", name)
 		}

@@ -8,12 +8,12 @@ import (
 )
 
 // layout is every card in the order they stand in: as the person left them,
-// and a card they never touched at its place among cardNames.
+// and a card they never touched at its place in the deck.
 func (p Prefs) layout() []CardPref {
 	out := slices.Clone(p.Cards)
-	for i, name := range cardNames {
-		if !slices.ContainsFunc(out, named(name)) {
-			out = slices.Insert(out, min(i, len(out)), p.card(name))
+	for i, kind := range cardDeck() {
+		if !slices.ContainsFunc(out, named(kind.name)) {
+			out = slices.Insert(out, min(i, len(out)), p.card(kind.name))
 		}
 	}
 	return out
@@ -111,90 +111,20 @@ func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 // stepLeast is the least width of the progress in the line of small cards.
 const stepLeast = 120
 
-// speaks reports whether a card has something to say of the open
-// conversation: the progress once the Agent reported a plan, the files once it
-// changed or read one, the tasks once the Daemon lists one, the cost once it is
-// known, the cache once a request used it, the speed once a reply is timed,
-// and the extensions and sources once the conversation used one.
+// speaks reports whether a card has something to say of the open conversation.
 func (v *cardsView) speaks(name string) bool {
-	switch {
-	case v.a.convs.current() == nil:
-		return false
-	case name == cardProgress:
-		return len(v.a.convs.plan().steps) > 0 || v.a.convs.planCleared()
-	case name == cardFiles:
-		return v.a.files.changes.Get().sum.total().files > 0
-	case name == cardMCP:
-		return len(v.a.mcp.list.Get().Servers) > 0
-	case name == cardTasks:
-		return len(v.a.taskCard.tasksHere.Get()) > 0
-	case name == cardExtensions || name == cardSources:
-		return v.a.used.listed(name).Get() != nil
-	case slices.Contains(usageCards, name):
-		return v.a.usage.holds(name)
-	default:
-		return true
-	}
+	return v.a.convs.current() != nil && cardOf(name).speaks(v.a)
 }
 
 // cardSize is how large a card is in a place of the given width.
 func (v *cardsView) cardSize(c CardPref, room float32) ui.Size {
 	switch {
 	case c.Size != cardSmall:
-		return ui.Size{Width: room, Height: 2 + 2*cardPadY + cardHead + v.cardBody(c, room)}
+		return ui.Size{Width: room, Height: 2*cardBorder + 2*cardPadY + cardHead + cardOf(c.Name).tall(v.a, c, room)}
 	case c.Place == placeComposer:
-		return ui.Size{Width: 2 + 2*smallPad + cardLineExtra + v.lineWidth(c.Name), Height: controlHeight}
+		return ui.Size{Width: 2*cardBorder + 2*smallPad + cardLineExtra + cardOf(c.Name).line(v.a), Height: controlHeight}
 	default:
 		return ui.Size{Width: cardHalf, Height: cardLow}
-	}
-}
-
-// cardBody is the height of what a medium or large card of the given width
-// shows under its title.
-func (v *cardsView) cardBody(c CardPref, wide float32) float32 {
-	switch c.Name {
-	case cardProgress:
-		return v.progressBody(c)
-	case cardFiles:
-		return v.a.files.filesBody(c, wide)
-	case cardMCP:
-		return v.a.mcp.mcpCardHeight(c)
-	case cardTasks:
-		return v.a.taskCard.tasksBody(c, wide)
-	case cardCost:
-		return v.costBody(c, wide)
-	case cardCache:
-		return v.cacheBody(c, wide)
-	case cardSpeed:
-		return speedBody(c, wide)
-	case cardExtensions, cardSources:
-		return v.a.used.listedBody(c, wide)
-	default:
-		return v.contextBody(c)
-	}
-}
-
-// lineWidth is the width of what a small card over the composer says.
-func (v *cardsView) lineWidth(name string) float32 {
-	switch name {
-	case cardProgress:
-		return v.progressLine()
-	case cardFiles:
-		return v.a.files.filesLine()
-	case cardMCP:
-		return v.a.mcp.mcpLineWidth()
-	case cardTasks:
-		return v.a.taskCard.tasksLine()
-	case cardCost:
-		return v.costWidth()
-	case cardCache:
-		return v.cacheWidth()
-	case cardSpeed:
-		return v.speedWidth()
-	case cardExtensions, cardSources:
-		return v.a.used.listedWidth(name)
-	default:
-		return v.contextWidth()
 	}
 }
 

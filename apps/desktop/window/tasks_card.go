@@ -72,20 +72,28 @@ func (v *taskCard) taskTallies(now taskSum) []tally { return now.tallies(v.taskI
 // tasksCard is the card of the background tasks of the conversation: how many
 // there are and in which state, from the medium size on the tasks that run, and
 // in the large one every task. A click opens the tasks in a column.
-func (v *taskCard) tasksCard(card CardPref) cardFace {
-	return cardFace{
-		title:     tasksTitle,
-		pageTitle: tasksPageTitle,
-		body: func() {
-			switch card.Size {
-			case cardLarge:
-				v.tasksWhole()
-			case cardMedium:
-				ui.DynamicOn(func() mediumKey { return mediumOf(v.tasksHere.Get()) }, v.tasksMedium)
-			default:
-				ui.DynamicOn(func() taskSum { return sumOf(v.tasksHere.Get()) }, func(now taskSum) { v.tasksSmall(card, now) })
-			}
-		},
+func tasksCard() cardKind {
+	return cardKind{
+		name: cardTasks, title: tasksTitle, icon: iconToolBash, place: placeSidebar, size: cardLarge,
+		speaks: func(a *App) bool { return len(a.taskCard.tasksHere.Get()) > 0 },
+		body:   func(a *App, _ *conversation, card CardPref) { a.taskCard.tasksFace(card) },
+		tall:   func(a *App, card CardPref, wide float32) float32 { return a.taskCard.tasksBody(card, wide) },
+		line:   func(a *App) float32 { return a.taskCard.tasksLine() },
+		page: cardPage{title: tasksPageTitle, view: func(a *App, cv *conversation, _ string) chartView {
+			return newTasksView(a.kit, a.daemon, &a.taskCard, cv)
+		}},
+	}
+}
+
+// tasksFace builds what the card shows at its size.
+func (v *taskCard) tasksFace(card CardPref) {
+	switch card.Size {
+	case cardLarge:
+		v.tasksWhole()
+	case cardMedium:
+		ui.DynamicOn(func() mediumKey { return mediumOf(v.tasksHere.Get()) }, v.tasksMedium)
+	default:
+		ui.DynamicOn(func() taskSum { return sumOf(v.tasksHere.Get()) }, func(now taskSum) { v.tasksSmall(card, now) })
 	}
 }
 

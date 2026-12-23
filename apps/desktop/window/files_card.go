@@ -52,17 +52,22 @@ func (v *filesView) kindTallies(now changeSum) []tally { return now.tallies(v.ki
 // filesCard is the card of the files the conversation changed or read: how many
 // of each kind, from the medium size on with the lines added and removed, and
 // in the large one every file. A click opens the files.
-func (v *filesView) filesCard(card CardPref) cardFace {
-	return cardFace{
-		title: filesTitle,
-		body: func() {
+func filesCard() cardKind {
+	return cardKind{
+		name: cardFiles, title: filesTitle, icon: iconFolder, place: placeSidebar, size: cardLarge,
+		speaks: func(a *App) bool { return a.files.changes.Get().sum.total().files > 0 },
+		body: func(a *App, _ *conversation, card CardPref) {
 			if card.Size == cardLarge {
-				v.filesWhole()
+				a.files.filesWhole()
 				return
 			}
-			ui.DynamicOn(func() changeSum { return v.changes.Get().sum }, func(now changeSum) { v.filesFace(card, now) })
+			ui.DynamicOn(func() changeSum { return a.files.changes.Get().sum }, func(now changeSum) { a.files.filesFace(card, now) })
 		},
-		details: v.filesDetails,
+		tall: func(a *App, card CardPref, wide float32) float32 { return a.files.filesBody(card, wide) },
+		line: func(a *App) float32 { return a.files.filesLine() },
+		page: cardPage{view: func(a *App, _ *conversation, _ string) chartView {
+			return listPage(a.files.filesDetails, s.When(a.files.hasDiffs, s.MaxWidth(contextMaxWidth)))
+		}},
 	}
 }
 

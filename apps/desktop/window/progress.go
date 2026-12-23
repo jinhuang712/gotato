@@ -21,21 +21,28 @@ const (
 	stepsShown = 6
 )
 
+// progressTitle names the card of the Agent's progress.
+const progressTitle = "Progress"
+
 // progressCard is the card of the Agent's progress: how many steps are
 // done, from the medium size on the step under way, and in the large one
 // every step. A click opens the steps with their whole text.
-func (v *cardsView) progressCard(card CardPref) cardFace {
-	return cardFace{
-		title: "Progress",
-		body: func() {
-			ui.DynamicOn(v.a.convs.planCleared, func(cleared bool) {
+func progressCard() cardKind {
+	return cardKind{
+		name: cardProgress, title: progressTitle, icon: menuChecklist, place: placeComposer, size: cardLarge,
+		speaks: func(a *App) bool { return len(a.convs.plan().steps) > 0 || a.convs.planCleared() },
+		body: func(a *App, _ *conversation, card CardPref) {
+			ui.DynamicOn(a.convs.planCleared, func(cleared bool) {
 				if cleared {
-					v.clearedFace(card)
+					a.cards.clearedFace(card)
 					return
 				}
-				v.progressFace(card)
+				a.cards.progressFace(card)
 			})
 		},
+		tall: func(a *App, card CardPref, _ float32) float32 { return a.cards.progressBody(card) },
+		line: func(a *App) float32 { return a.cards.progressLine() },
+		page: cardPage{view: func(a *App, _ *conversation, _ string) chartView { return newProgressView(a.kit, a.convs, a.now) }},
 	}
 }
 
@@ -91,7 +98,7 @@ func (v *cardsView) clearedFace(card CardPref) {
 		})
 		return
 	}
-	ui.DynamicOn(func() int { return len(a.convs.earlierPlans()) }, func(n int) { a.cardFigure("Progress", strconv.Itoa(n), "earlier", a.look.text) })
+	ui.DynamicOn(func() int { return len(a.convs.earlierPlans()) }, func(n int) { a.cardFigure(progressTitle, strconv.Itoa(n), "earlier", a.look.text) })
 }
 
 // progressFace builds what the card of the progress shows at its size. Over
@@ -101,10 +108,10 @@ func (v *cardsView) progressFace(card CardPref) {
 	count := func() string { return a.convs.plan().count().spaced() }
 	switch {
 	case card.Size == cardLarge:
-		a.cardTitle("Progress", count, a.look.muted)
+		a.cardTitle(progressTitle, count, a.look.muted)
 		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(v.steps)
 	case card.Size == cardMedium:
-		a.cardTitle("Progress", count, a.look.muted)
+		a.cardTitle(progressTitle, count, a.look.muted)
 		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card) })
 	case card.Place == placeComposer:
 		ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
@@ -113,7 +120,7 @@ func (v *cardsView) progressFace(card CardPref) {
 		})
 	default:
 		ui.DynamicOn(func() stepCount { return a.convs.plan().count() }, func(now stepCount) {
-			a.cardFigure("Progress", strconv.Itoa(now.done), fmt.Sprint("/ ", now.of), a.look.text)
+			a.cardFigure(progressTitle, strconv.Itoa(now.done), fmt.Sprint("/ ", now.of), a.look.text)
 		})
 	}
 }

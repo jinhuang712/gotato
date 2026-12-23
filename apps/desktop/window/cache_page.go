@@ -47,7 +47,7 @@ func (v *cacheView) empty() bool { return !v.series.Get().used }
 func (v *cacheView) main(layout ui.Reader[trendLayout]) {
 	ui.Show(v.notes.Get, func() { v.trendNotes(cacheNotes) })
 	ui.Show(v.empty, func() {
-		v.trendNothing(cardIcon(cardCache), "No cache use yet", func() string {
+		v.trendNothing(cacheIcon, "No cache use yet", func() string {
 			return "No reply in this conversation reported reading from the cache or writing to it."
 		}, nil)
 	}, func() {
@@ -160,8 +160,8 @@ func (v *cacheView) savedLine(saved saving) {
 	switch {
 	case !saved.known:
 	case saved.amount <= 0:
-		v.factWords(cardIcon(cardCost), "Nothing saved yet", "", v.look.text2, v.look.text)
+		v.factWords(costIcon, "Nothing saved yet", "", v.look.text2, v.look.text)
 	default:
-		v.factWords(cardIcon(cardCost), "Saved", money(saved.amount), v.look.text2, v.look.text)
+		v.factWords(costIcon, "Saved", money(saved.amount), v.look.text2, v.look.text)
 	}
 }

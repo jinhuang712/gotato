@@ -16,6 +16,25 @@ var (
 	mcpOffIcon   = icon(`<path d="M8 2.1v5.4M4.6 4.1a5.3 5.3 0 1 0 6.8 0"/>`)
 )
 
+// mcpTitle names the card of the MCP servers.
+const mcpTitle = "MCP servers"
+
+// mcpCard is the card of the shared MCP servers: how many are connected and how
+// many tools they have, and in the large one each server. A click opens what
+// they take of the Context.
+func mcpCard() cardKind {
+	return cardKind{
+		name: cardMCP, title: mcpTitle, icon: iconToolOther, place: placeSidebar, size: cardMedium,
+		speaks: func(a *App) bool { return len(a.mcp.list.Get().Servers) > 0 },
+		body:   func(a *App, _ *conversation, card CardPref) { a.mcp.mcpFace(card) },
+		tall:   func(a *App, card CardPref, _ float32) float32 { return a.mcp.mcpCardHeight(card) },
+		line:   func(a *App) float32 { return a.mcp.mcpLineWidth() },
+		page: cardPage{view: func(a *App, cv *conversation, _ string) chartView {
+			return plainPage(func() { a.mcpSessionPage(cv) })
+		}},
+	}
+}
+
 // mcpHere is the MCP servers as the open conversation has them: one that is off
 // for it alone is off here too.
 func (v *mcpView) mcpHere() contract.MCPServerList {
@@ -98,7 +117,7 @@ func (v *mcpView) mcpCardHeight(card CardPref) float32 {
 	return mcpCardRow
 }
 
-func (v *mcpView) mcpCard(card CardPref) {
+func (v *mcpView) mcpFace(card CardPref) {
 	ui.Dynamic(func() {
 		list := v.mcpHere()
 		summary := mcpSummaryOf(list)
@@ -124,7 +143,7 @@ func (v *mcpView) mcpSmallCard(card CardPref, m mcpSummary) {
 		})
 		return
 	}
-	a.cardFigure("MCP servers", strconv.Itoa(m.connected), "/ "+strconv.Itoa(m.total), a.look.text)
+	a.cardFigure(mcpTitle, strconv.Itoa(m.connected), "/ "+strconv.Itoa(m.total), a.look.text)
 	ui.Row().Style(s.Height(cardHead), s.Gap(kindGap), s.Align(s.Center)).Children(func() {
 		a.mark(t.mark, t.ink, iconSize)
 		a.figures(t.says(), t.ink)
@@ -133,7 +152,7 @@ func (v *mcpView) mcpSmallCard(card CardPref, m mcpSummary) {
 
 func (v *mcpView) mcpMediumCard(m mcpSummary) {
 	a := v.a
-	a.headLine("MCP servers", func() { a.figures(m.ratio()+" connected", a.look.text2) })
+	a.headLine(mcpTitle, func() { a.figures(m.ratio()+" connected", a.look.text2) })
 	t := v.mcpTally(m)
 	note := t.says() + " enabled"
 	switch {
@@ -173,7 +192,7 @@ func (v *mcpView) mcpLargeCard(list contract.MCPServerList, m mcpSummary) {
 	ui.Row().Style(mcpColumns, s.Height(cardHead), s.Margin(0, 0, mcpHeadGap, 0)).Children(func() {
 		ui.Row().Style(mcpNameCell).Children(func() {
 			ui.Box().Style(s.Width(cardIconSlot), s.NoShrink(true))
-			a.figures("MCP servers", a.look.text2)
+			a.figures(mcpTitle, a.look.text2)
 		})
 		v.mcpStatusCell(nil, a.look.text2, m.ratio(), a.look.text2).Tooltip(m.ratio() + " connected")
 		a.figures("Tools", a.look.text2).Style(mcpToolsCell, cardActive(s.X(-cardIconSlot))).Tooltip("Enabled tools")

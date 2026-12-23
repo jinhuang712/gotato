@@ -27,7 +27,7 @@ const (
 	// partsWidth is the most width the parts take: what a card in the sidebar
 	// has inside it, so that over the composer a part's name and its tokens
 	// stay beside each other and do not stand across the card.
-	partsWidth = overviewWidth - 2*overviewPad - 2 - 2*cardPadX
+	partsWidth = overviewWidth - 2*overviewPad - 2*cardBorder - 2*cardPadX
 	// sizeCardPart is the text of a part.
 	sizeCardPart = 11.5
 )
@@ -88,41 +88,50 @@ func (v *cardsView) contextBody(c CardPref) float32 {
 // contextWidth is the width of what the small card over the composer says.
 func (v *cardsView) contextWidth() float32 {
 	figure, of := contextNow{v.a.convs.current().state().Context(), v.a.picker.windowTokens()}.figure()
-	return textWidth("Context", sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
+	return textWidth(contextTitle, sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
 }
+
+// contextTitle names the card of the model's Context.
+const contextTitle = "Context"
 
 // contextCard is the card of the model's Context: how full it is, from
 // the medium size on a bar of what the last request held, and in the large
 // one each part with its tokens.
-func (v *cardsView) contextCard(cv *conversation, card CardPref) cardFace {
-	return cardFace{
-		title: "Context",
-		body: func() {
+func contextCard() cardKind {
+	return cardKind{
+		name: cardContext, title: contextTitle, icon: menuLayers, place: placeSidebar, size: cardLarge,
+		speaks: func(*App) bool { return true },
+		body: func(a *App, cv *conversation, card CardPref) {
 			ctx := contextOf(cv)
-			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), v.a.picker.windowTokens()} }, func(now contextNow) {
-				v.contextFace(card, now)
+			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.picker.windowTokens()} }, func(now contextNow) {
+				a.cards.contextFace(card, now)
 			})
 		},
+		tall: func(a *App, card CardPref, _ float32) float32 { return a.cards.contextBody(card) },
+		line: func(a *App) float32 { return a.cards.contextWidth() },
+		page: cardPage{reports: true, view: func(a *App, cv *conversation, item string) chartView {
+			a.sizes.look()
+			return a.newContextPage(cv, item)
+		}},
 	}
 }
 
-// contextFace builds the card at each size. The dots and arrows mark the
-// card's existing drag and click actions.
+// contextFace builds the card at each size.
 func (v *cardsView) contextFace(card CardPref, now contextNow) {
 	figure, of := now.figure()
 	ink := v.fullInk(now.share(), v.a.look.text)
 	if card.Size == cardSmall && card.Place == placeSidebar {
-		v.a.cardFigure("Context", figure, of, ink)
+		v.a.cardFigure(contextTitle, figure, of, ink)
 		return
 	}
 	head := ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(gapTight), s.TextColor(v.a.look.text2))
 	if card.Size == cardSmall {
-		head.Style(s.Margin((controlHeight-2-cardHead)/2, 0, 0, 0))
+		head.Style(s.Margin((controlHeight-2*cardBorder-cardHead)/2, 0, 0, 0))
 	} else {
 		head.Style(cardHeading)
 	}
 	head.Children(func() {
-		ui.Text("Context").Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Text(contextTitle).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(v.a.look.muted)}}).
 			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"))
 	})

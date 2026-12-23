@@ -13,7 +13,7 @@ var contextMotion = s.Of(
 	ui.Animate(&ui.Transition{Animation: foldMotion, ExitDuration: panelExitTime, Opacity: true, Pose: true}),
 )
 
-// chartView is an expanded card with its own state, as those made of charts.
+// chartView is an expanded card.
 type chartView interface {
 	// page builds the view under the header.
 	page()
@@ -34,53 +34,65 @@ type withPreview interface {
 	previewButton()
 }
 
-// chartView is the view of a card that has its own state, nil for another card.
-func (a *App) chartView(cv *conversation, target inspectionTarget) chartView {
-	switch target.card {
-	case cardContext:
-		return a.newContextPage(cv, target.item)
-	case cardCost:
-		return newCostView(a.kit, a.daemon, a.now, &a.usage, cv)
-	case cardCache:
-		return newCacheView(a.kit, a.now, a.popups, &a.usage)
-	case cardSpeed:
-		return newSpeedView(a.kit, a.now, &a.usage)
-	case cardProgress:
-		return newProgressView(a.kit, a.convs, a.now)
-	case cardTasks:
-		return newTasksView(a.kit, a.daemon, &a.taskCard, cv)
+// cardPage is what a click on a card opens: its title when that is another one
+// than the card's, whether the header offers the report of the Context, and the
+// view.
+type cardPage struct {
+	title   string
+	icon    *ui.SVG
+	reports bool
+	view    func(a *App, cv *conversation, item string) chartView
+}
+
+// pageOf is the page of a card, or that of all the requests, which has no card.
+func pageOf(card string) cardPage {
+	if card == usageTarget {
+		return cardPage{title: "Usage", icon: usageMark, reports: true, view: func(a *App, _ *conversation, _ string) chartView {
+			return plainPage(func() { a.wideInspection(a.usageSection) })
+		}}
 	}
-	return nil
+	kind := cardOf(card)
+	page := kind.page
+	page.title, page.icon = cmp.Or(page.title, kind.title), kind.icon
+	return page
+}
+
+// plainPage is a page with nothing in it that Escape closes first.
+type plainPage func()
+
+func (p plainPage) page()       { p() }
+func (plainPage) dismiss() bool { return false }
+
+// listPage is a plainPage of a list, which owns its scroll position and fills the
+// height there is.
+func listPage(build func(), look ...s.Attr) plainPage {
+	return func() {
+		ui.Column().Style(inspectionColumn, s.Of(look...), s.Grow(1), s.MinHeight(0)).Children(build)
+	}
 }
 
 // contextView occupies the conversation and Overview. The conversation stays
 // mounted underneath, retaining its draft, selection and scroll position.
 func (a *App) contextView(cv *conversation, target inspectionTarget) {
-	view := a.chartView(cv, target)
+	page := pageOf(target.card)
+	view := page.view(a, cv, target.item)
 	a.prefs.keys["escape"].bind(func() {
-		if view == nil || !view.dismiss() {
+		if !view.dismiss() {
 			a.panes.collapseInspection()
 		}
 	})
-	if target.card == cardContext {
-		a.sizes.look()
-	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(contextInset), s.Background(a.look.fill)).Children(func() {
 		ui.Column().Key("context-window").Style(contextMotion, s.Grow(1), s.MinHeight(0), s.Background(a.look.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
-			a.inspectionHeader(target.card, cv, view)
-			if view != nil {
-				view.page()
-			} else {
-				a.expandedCard(cv, target.card)
-			}
+			a.inspectionHeader(page, cv, view)
+			view.page()
 		})
 	})
 }
 
-func (a *App) inspectionHeader(card string, cv *conversation, view chartView) {
+func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) {
 	c := ui.Current()
 	bar := c.TitleBar()
-	title := func() { a.inspectionTitle(card, cv) }
+	title := func() { a.inspectionTitle(page) }
 	ui.Row().DragWindow().Style(s.Height(contextHeaderHeight), s.NoShrink(true), s.Gap(gapLoose), s.Dynamic(func() s.Attr {
 		left := float32(contextPad - gapTight)
 		if !a.room.sideShown() {
@@ -101,39 +113,16 @@ func (a *App) inspectionHeader(card string, cv *conversation, view chartView) {
 		if noted, ok := view.(withNotes); ok {
 			noted.notesButton()
 		}
-		switch card {
-		case cardContext, usageTarget, cardCost, cardCache, cardSpeed:
+		if page.reports {
 			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { a.copyReport(c, cv) })
 		}
 		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.collapseInspection)
 	})
 }
 
-// inspectionTitle names the card, and the conversation beside it.
-func (a *App) inspectionTitle(card string, cv *conversation) {
-	title, mark := "Usage", usageMark
-	if card != usageTarget {
-		face := a.cards.face(cv, a.prefs.Peek().card(card))
-		title, mark = cmp.Or(face.pageTitle, face.title), cardIcon(card)
-	}
-	a.mark(mark, a.look.text, contextMarkSize+1)
-	contextHeading(title)
+// inspectionTitle names the page, and the conversation beside it.
+func (a *App) inspectionTitle(page cardPage) {
+	a.mark(page.icon, a.look.text, contextMarkSize+1)
+	contextHeading(page.title)
 	a.labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
-}
-
-func (a *App) expandedCard(cv *conversation, card string) {
-	if card == usageTarget {
-		a.wideInspection(a.usageSection)
-		return
-	}
-	details := a.cards.face(cv, a.prefs.Peek().card(card)).details
-	switch card {
-	case cardMCP:
-		details()
-	case cardFiles:
-		ui.Column().Style(inspectionColumn, s.When(a.files.hasDiffs, s.MaxWidth(contextMaxWidth)), s.Grow(1), s.MinHeight(0)).Children(details)
-	default:
-		// The lists own their scroll position and fill the available height.
-		ui.Column().Style(inspectionColumn, s.Grow(1), s.MinHeight(0)).Children(details)
-	}
 }

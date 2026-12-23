@@ -43,10 +43,22 @@ func delayText(seconds float64) string {
 	return latency(time.Duration(math.Round(seconds * float64(time.Second))))
 }
 
-func (v *cardsView) speedCard(card CardPref) cardFace {
-	return cardFace{
-		title: speedTitle,
-		body:  func() { v.speedFace(card) },
+// speedIcon is the icon of the speed.
+var speedIcon = icon(`<path d="M3 12a6 6 0 1 1 10 0M8 10l3-4"/><circle cx="8" cy="10" r=".8"/>`)
+
+// speedCard is the card of how fast the model replies: the latest speed and time
+// to first token, from the medium size on the averages, and in the large one the
+// curve of the last replies. A click opens the Speed view.
+func speedCard() cardKind {
+	return cardKind{
+		name: cardSpeed, title: speedTitle, icon: speedIcon, place: placeSidebar, size: cardSmall,
+		speaks: func(a *App) bool { return a.usage.speedNow.Get().Latest > 0 },
+		body:   func(a *App, _ *conversation, card CardPref) { a.cards.speedFace(card) },
+		tall:   func(_ *App, card CardPref, wide float32) float32 { return speedBody(card, wide) },
+		line:   func(a *App) float32 { return a.cards.speedWidth() },
+		page: cardPage{reports: true, view: func(a *App, _ *conversation, _ string) chartView {
+			return newSpeedView(a.kit, a.now, &a.usage)
+		}},
 	}
 }
 

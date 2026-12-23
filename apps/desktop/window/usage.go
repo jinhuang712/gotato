@@ -93,21 +93,6 @@ func (u *usage) followCache() {
 	})
 }
 
-// holds reports whether the card of the given name, the cost, the cache or the
-// speed, has something to show. A binding that calls it follows what the card
-// reads.
-func (u *usage) holds(name string) bool {
-	switch name {
-	case cardCost:
-		return u.costFigures.Get().known
-	case cardCache:
-		return u.cache.Get().used
-	case cardSpeed:
-		return u.speedNow.Get().Latest > 0
-	}
-	return false
-}
-
 // followCountdown sets one timer for the next change of the cache's countdown,
 // and none while the countdown stands still: a request that comes sets it
 // again at once, and the timer goes with the card that follows it. A card that

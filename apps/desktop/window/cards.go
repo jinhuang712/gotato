@@ -52,14 +52,13 @@ func (v *cardsView) cardsIn(place string) {
 	}
 	v.growsTo(field, func() float32 { return heightOf(spots.Get()) }, moved)
 	field.Children(func() {
-		type standing struct{ conv, name string }
-		ui.For(func() []standing {
-			var out []standing
+		ui.For(func() []cardMatch {
+			var out []cardMatch
 			for _, spot := range spots.Get() {
-				out = append(out, standing{v.a.convs.currentID(), spot.card.Name})
+				out = append(out, cardMatch{v.a.convs.currentID(), spot.card.Name})
 			}
 			return out
-		}, func(c standing) standing { return c }, func(c standing) { v.cardCell(c.name, spots) })
+		}, func(c cardMatch) cardMatch { return c }, func(c cardMatch) { v.cardCell(c.name, spots) })
 	})
 }
 
@@ -110,8 +109,8 @@ func (v *cardsView) growsTo(field ui.Element, tall func() float32, moved func())
 	}
 }
 
-// cardMatch tells a card from the others as it goes from one place to
-// another.
+// cardMatch is a card of a conversation, which tells it from the others as it
+// stands and as it goes from one place to another.
 type cardMatch struct{ conv, name string }
 
 // cardCell builds a card where it stands: a click opens its details, a right
@@ -182,8 +181,7 @@ func (v *cardsView) cardMoves(name string) func() s.Attr {
 // cardButton builds what a card shows and what opens from it.
 func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
 	now := card.Peek()
-	face := v.face(v.a.convs.current(), now)
-	b := ui.ButtonBase().Key("card-"+now.Name).Label(face.title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
+	b := ui.ButtonBase().Key("card-"+now.Name).Label(cardOf(now.Name).title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
 		s.When(func() bool { return v.onRow.Get() == "" }, ground))
 	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, v.cardInside) })
 	v.a.popups.contextMenu(b, func(m *letterMenu) { v.cardMenu(m, card.Peek()) })

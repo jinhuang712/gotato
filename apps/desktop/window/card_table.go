@@ -53,7 +53,7 @@ func (g grid) column() grid {
 }
 
 // inside is the width inside a card that stands as wide as room.
-func inside(room float32) float32 { return room - 2 - 2*cardPadX }
+func inside(room float32) float32 { return room - 2*cardBorder - 2*cardPadX }
 
 // height is the height of a table of so many rows, with over above it.
 func (g grid) height(rows int, over float32) float32 {

@@ -2,6 +2,7 @@ package window
 
 import (
 	"slices"
+	"sync"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -54,12 +55,61 @@ const (
 	cardMCP        = "mcp"
 )
 
-// cardNames are the cards, in the order they stand in.
-var cardNames = []string{cardContext, cardProgress, cardFiles, cardTasks, cardCost, cardCache, cardSpeed, cardExtensions, cardSources, cardMCP}
+// cardKind is all the window knows of a card by its name: a row of the deck. A
+// new card is one row, and every part of it is asked for there.
+type cardKind struct {
+	// name is what the preferences keep the card by, title and icon what the
+	// person knows it by.
+	name, title string
+	icon        *ui.SVG
+	// place and size are where it stands and how large it is until the person
+	// says otherwise.
+	place, size string
+	// speaks reports whether it has something to say of the open conversation. A
+	// binding that calls it follows what the card reads.
+	speaks func(a *App) bool
+	// body builds what it shows at its size.
+	body func(a *App, cv *conversation, card CardPref)
+	// tall is the height of what it shows under its title when it is medium or
+	// large and as wide as wide, and line the width of what it says over the
+	// composer when it is small.
+	tall func(a *App, card CardPref, wide float32) float32
+	line func(a *App) float32
+	// page is what a click on it opens.
+	page cardPage
+}
 
-// usageCards are the cards of what the conversation cost and used. They start
-// small, so that they stand two to a row.
-var usageCards = []string{cardCost, cardCache, cardSpeed, cardExtensions, cardSources}
+// keptDeck is what cardDeck made at its first call.
+var keptDeck struct {
+	once  sync.Once
+	cards []cardKind
+}
+
+// cardDeck is every card, in the order they stand in. It is made at the first
+// call and not as the program starts, since what a card shows leads back to it.
+func cardDeck() []cardKind {
+	keptDeck.once.Do(func() {
+		keptDeck.cards = []cardKind{
+			contextCard(), progressCard(), filesCard(), tasksCard(), costCard(), cacheCard(), speedCard(),
+			usedList{cardExtensions, "Extensions", iconModels, (*ledgerView).usedExtensions}.kind(),
+			usedList{cardSources, "Sources", iconSources, (*ledgerView).usedSources}.kind(),
+			mcpCard(),
+		}
+	})
+	return keptDeck.cards
+}
+
+// cardOf is the card of a name, and one with no name for a name that is none.
+func cardOf(name string) cardKind {
+	for _, kind := range cardDeck() {
+		if kind.name == name {
+			return kind
+		}
+	}
+	return cardKind{}
+}
+
+func knownCard(name string) bool { return cardOf(name).name != "" }
 
 // CardPref is where the person put a card, and the size they gave it.
 type CardPref struct {
@@ -84,7 +134,7 @@ func (c CardPref) in(place string) CardPref {
 // knownCards are the cards with a name, a place and a size the window knows.
 func knownCards(cards []CardPref) []CardPref {
 	known := slices.DeleteFunc(cards, func(c CardPref) bool {
-		return !slices.Contains(cardNames, c.Name) || !slices.Contains(cardPlaces, c.Place) || sizeNames[c.Size] == ""
+		return !knownCard(c.Name) || !slices.Contains(cardPlaces, c.Place) || sizeNames[c.Size] == ""
 	})
 	for i, c := range known {
 		known[i] = c.in(c.Place)
@@ -92,24 +142,12 @@ func knownCards(cards []CardPref) []CardPref {
 	return known
 }
 
-// card is where a card stands and its size. Until the person says otherwise
-// it is large, or small for the usageCards, and the progress stands
-// over the composer and any other card in the sidebar.
+// card is where a card stands and its size: as the person left it, or as it
+// starts.
 func (p Prefs) card(name string) CardPref {
-	for _, c := range p.Cards {
-		if c.Name == name {
-			return c
-		}
+	if i := slices.IndexFunc(p.Cards, named(name)); i >= 0 {
+		return p.Cards[i]
 	}
-	place := placeSidebar
-	if name == cardProgress {
-		place = placeComposer
-	}
-	size := cardLarge
-	if name == cardMCP {
-		size = cardMedium
-	} else if slices.Contains(usageCards, name) {
-		size = cardSmall
-	}
-	return CardPref{Name: name, Place: place, Size: size}
+	kind := cardOf(name)
+	return CardPref{Name: name, Place: kind.place, Size: kind.size}
 }
