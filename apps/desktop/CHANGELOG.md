@@ -58,6 +58,10 @@ Leaving a conversation as its answer begins no longer ends the app. A conversati
 
 A column of a table is as wide as its bold words, which wrapped, and a short path with Chinese names is shown whole. In the output of a task a tab stops where a terminal's does, also after wide characters, and a full log that is closed and opened again at once keeps its lines.
 
+A quote you put in the composer can be undone, as a pasted one can. What you had typed before it was no longer in reach of Undo.
+
+What fails says in one sentence what did not happen and why, as in `The folder did not change: the folder is gone`. A search that fails says so with its reason in the same form.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
@@ -175,6 +179,8 @@ The window writes a number, an amount and a time in one way each, on every card 
 The last label of a chart's axis stays inside the chart, where one with seconds or a day ran past the edge.
 
 The changes of a file scroll sideways as far as their widest line. With accents or Chinese in them they scrolled far past it.
+
+The Context card and the Context page name a part the same way: Segments and Tools, where one of them said Summaries and the other Tool definitions. The card shows every name whole, where Conversation was cut to `Conversat…` beside real sizes, and it rounds a size as the other cards do. The page groups the thousands of an exact size, as in `40,400 tokens`, and so do the counts of the cards, the plans and the find field.
 
 <a id="desktop-changelog-model"></a>
 ### Model
