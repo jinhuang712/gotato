@@ -147,7 +147,7 @@ func workOn(histories []History, m Model) work {
 		w.front = max(w.front, float64(h.frontTokens))
 	}
 	for _, h := range histories {
-		w.add(h)
+		w.rows = append(w.rows, w.rowsOf(h)...)
 	}
 	step, out := 0.0, 0.0
 	for _, row := range w.rows {
@@ -161,8 +161,9 @@ func workOn(histories []History, m Model) work {
 	return w
 }
 
-// add adds the requests of one Session that ran on the model.
-func (w *work) add(h History) {
+// rowsOf are the rows of one Session's requests that ran on the model.
+func (w work) rowsOf(h History) [][]played {
+	var rows [][]played
 	var before request
 	since := stretch + 1
 	for _, r := range h.requests {
@@ -172,13 +173,14 @@ func (w *work) add(h History) {
 		}
 		if r.model == w.model.ID {
 			if !r.goesOnFrom(before) {
-				w.rows = append(w.rows, nil)
+				rows = append(rows, nil)
 			}
-			row := &w.rows[len(w.rows)-1]
+			row := &rows[len(rows)-1]
 			*row = append(*row, played{gap: r.gap, step: w.stepOf(r, before, since), out: r.out, startsRun: r.startsRun})
 		}
 		before = r
 	}
+	return rows
 }
 
 // goesOnFrom says the request goes on from the one before it, on one model.
@@ -186,7 +188,7 @@ func (r request) goesOnFrom(before request) bool { return !r.startsAnew && r.mod
 
 // stepOf is what a request added to the Context, since requests after a
 // compaction.
-func (w *work) stepOf(r, before request, since int) float64 {
+func (w work) stepOf(r, before request, since int) float64 {
 	switch {
 	case !r.goesOnFrom(before):
 		// A row starts with all its request holds, written anew.
