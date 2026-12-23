@@ -13,7 +13,7 @@ import (
 func (c *composerView) composerKey(k ui.KeyEvent) bool {
 	// [CONTRACT] Leave candidate selection to the IME and block the window's interrupt shortcut.
 	if c.a.draft.field.Composing() {
-		return c.a.prefs.keys["interrupt"].matches(k.Key, k.Mods)
+		return c.a.prefs.keys[shortcutInterrupt].matches(k.Key, k.Mods)
 	}
 	enter := k.Key == ui.KeyEnter && k.Mods&^ui.Shift == 0
 	kind := c.sendsAs(k)
@@ -23,12 +23,12 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 			c.a.send(kind)
 		}
 		return true
-	case c.a.prefs.keys["newline"].matches(k.Key, k.Mods):
+	case c.a.prefs.keys[shortcutNewline].matches(k.Key, k.Mods):
 		if !enter {
 			c.a.draft.insert(func(_, _ []rune) string { return "\n" })
 		}
 		return !enter // On Enter the text area inserts a line break itself.
-	case c.a.prefs.keys["jump_to_end"].matches(k.Key, k.Mods):
+	case c.a.prefs.keys[shortcutJumpToEnd].matches(k.Key, k.Mods):
 		c.jumpToEnd()
 		return false
 	}
@@ -40,11 +40,11 @@ func (c *composerView) composerKey(k ui.KeyEvent) bool {
 func (c *composerView) sendsAs(k ui.KeyEvent) string {
 	keys := c.a.prefs.keys
 	switch {
-	case keys["send"].matches(k.Key, k.Mods):
+	case keys[shortcutSend].matches(k.Key, k.Mods):
 		return contract.MessageSteer
-	case keys["follow_up"].matches(k.Key, k.Mods):
+	case keys[shortcutFollowUp].matches(k.Key, k.Mods):
 		return contract.MessageFollowUp
-	case keys["interrupt"].matches(k.Key, k.Mods) && c.a.stoppable():
+	case keys[shortcutInterrupt].matches(k.Key, k.Mods) && c.a.stoppable():
 		return contract.MessageInterrupt
 	}
 	return ""

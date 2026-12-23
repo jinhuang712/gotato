@@ -56,7 +56,7 @@ func (f *finder) key(k ui.TextKey) bool {
 		f.move(1)
 	case k.Key == ui.KeyEnter && k.Mods == ui.Shift:
 		f.move(-1)
-	case f.prefs.keys["escape"].matches(k.Key, k.Mods):
+	case f.prefs.keys[shortcutEscape].matches(k.Key, k.Mods):
 		f.close()
 	default:
 		return false

@@ -11,10 +11,13 @@ import (
 
 // sendWays are the ways to send a message while a Run goes, with the keys
 // of each.
-var sendWays = []struct{ kind, label, action string }{
-	{contract.MessageSteer, "Send at the next step", "send"},
-	{contract.MessageFollowUp, "Send when the task ends", "follow_up"},
-	{contract.MessageInterrupt, "Interrupt and send", "interrupt"},
+var sendWays = []struct {
+	kind, label string
+	action      shortcutID
+}{
+	{contract.MessageSteer, "Send at the next step", shortcutSend},
+	{contract.MessageFollowUp, "Send when the task ends", shortcutFollowUp},
+	{contract.MessageInterrupt, "Interrupt and send", shortcutInterrupt},
 }
 
 // runControls keeps Stop at the right edge throughout a Run. A draft

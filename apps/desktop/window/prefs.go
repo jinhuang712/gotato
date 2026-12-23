@@ -133,7 +133,7 @@ type preferences struct {
 	// path is the file. Empty keeps the Prefs in memory only.
 	path string
 	// keys are the shortcuts, by their action, as the window opened with them.
-	keys map[string]binding
+	keys map[shortcutID]binding
 }
 
 // newPreferences reads the Prefs of the file at path.

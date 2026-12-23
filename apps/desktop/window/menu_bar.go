@@ -14,8 +14,8 @@ import (
 // The menu stays installed as the active pane, conversation and Run change.
 func (a *App) MenuBar() []*mygo.MenuItem {
 	help := &mygo.MenuItem{Label: "Help", Submenu: []*mygo.MenuItem{
-		a.barItem("Keyboard Shortcuts", "shortcuts", nil, func() { a.openSettings(pageKeymap) }),
-		a.barItem("Open Daemon Logs", "", func() bool {
+		a.barItem("Keyboard Shortcuts", shortcutShortcuts, nil, func() { a.openSettings(pageKeymap) }),
+		a.barItem("Open Daemon Logs", noShortcut, func() bool {
 			return a.status.Get().DataDir != "" && a.opener.open != nil
 		}, func() { a.opener.open(dataPath(a.status.Peek().DataDir, logsDir)) }),
 	}}
@@ -25,13 +25,13 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 	return []*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Label: "File", Submenu: []*mygo.MenuItem{
-			a.barItem("New Conversation", "new_conversation", nil, a.NewConversation),
-			a.barItem("Attach Files…", "attach_files", a.inBody, a.AttachFiles),
-			a.barItem("Export Conversation as Markdown…", "", func() bool {
+			a.barItem("New Conversation", shortcutNewConversation, nil, a.NewConversation),
+			a.barItem("Attach Files…", shortcutAttachFiles, a.inBody, a.AttachFiles),
+			a.barItem("Export Conversation as Markdown…", noShortcut, func() bool {
 				return a.inConversation() && a.cfg.SaveFile != nil
 			}, func() { a.export(a.convs.current()) }),
 			mygo.Separator(),
-			a.barItem("Settings…", "settings", nil, a.ToggleSettings),
+			a.barItem("Settings…", shortcutSettings, nil, a.ToggleSettings),
 		}},
 		a.editMenu(),
 		a.viewMenu(),
@@ -42,11 +42,11 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 }
 
 // barItem keeps native enablement and dispatch on the same predicate.
-func (a *App) barItem(label, action string, enabled func() bool, run func()) *mygo.MenuItem {
+func (a *App) barItem(label string, action shortcutID, enabled func() bool, run func()) *mygo.MenuItem {
 	c := ui.Current()
 	key := a.prefs.keys[action].name
 	// The default Zoom In also accepts + in the native menu.
-	if action == "zoom_in" && key == "CmdOrCtrl+=" {
+	if action == shortcutZoomIn && key == "CmdOrCtrl+=" {
 		key = "CmdOrCtrl+Plus"
 	}
 	item := &mygo.MenuItem{Label: label, Accelerator: key}
@@ -75,11 +75,11 @@ func (a *App) inConversation() bool {
 func (a *App) sessionMenu() *mygo.MenuItem {
 	idle := ui.NewMemo(func() bool { return a.inConversation() && !a.convs.runs(a.convs.currentID()) })
 	return &mygo.MenuItem{Label: "Session", Submenu: []*mygo.MenuItem{
-		a.barItem("Rename Title", "", a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.currentID(), inHeader: true}) }),
-		a.barItem("Fork Session", "", idle.Get, func() { a.forkWhole(a.convs.currentID()) }),
+		a.barItem("Rename Title", noShortcut, a.inConversation, func() { a.rename.start(renameTarget{id: a.convs.currentID(), inHeader: true}) }),
+		a.barItem("Fork Session", noShortcut, idle.Get, func() { a.forkWhole(a.convs.currentID()) }),
 		mygo.Separator(),
-		a.barItem("Stop Run", "stop", func() bool { return a.inBody() && a.convs.running() }, a.abort),
-		a.barItem("Compact Context Now", "", idle.Get, func() { a.compact(a.convs.current()) }),
+		a.barItem("Stop Run", shortcutStop, func() bool { return a.inBody() && a.convs.running() }, a.abort),
+		a.barItem("Compact Context Now", noShortcut, idle.Get, func() { a.compact(a.convs.current()) }),
 	}}
 }
 
@@ -91,13 +91,13 @@ func (a *App) editMenu() *mygo.MenuItem {
 		{Role: mygo.RoleCut}, {Role: mygo.RoleCopy}, {Role: mygo.RolePaste},
 		{Role: mygo.RolePasteAndMatchStyle}, {Role: mygo.RoleDelete}, {Role: mygo.RoleSelectAll},
 		mygo.Separator(),
-		a.barItem("Copy Conversation as Markdown", "", a.inConversation, func() {
+		a.barItem("Copy Conversation as Markdown", noShortcut, a.inConversation, func() {
 			ui.Current().WriteClipboard(conversationMarkdown(a.convs.current().shown().Items))
 		}),
-		a.barItem("Paste as Quoted Context", "", func() bool {
+		a.barItem("Paste as Quoted Context", noShortcut, func() bool {
 			return a.inBody() && a.draft.field != nil && !a.draft.field.Composing()
 		}, a.pasteQuote),
-		a.barItem("Find in Conversation", "find", a.inConversation, a.find.show),
+		a.barItem("Find in Conversation", shortcutFind, a.inConversation, a.find.show),
 	}}
 	if runtime.GOOS == "darwin" {
 		edit.Submenu = append(edit.Submenu, mygo.Separator(), &mygo.MenuItem{
@@ -114,18 +114,18 @@ func (a *App) viewMenu() *mygo.MenuItem {
 		})
 	})
 	return &mygo.MenuItem{Label: "View", Submenu: []*mygo.MenuItem{
-		a.barItem("Toggle Sidebar", "sidebar", nil, a.ToggleSidebar),
-		a.barItem("Toggle Overview", "overview", nil, a.ToggleOverview),
-		a.barItem("Context", "context", nil, a.ToggleContext),
-		a.barItem("Search", "search", nil, a.OpenSearch),
+		a.barItem("Toggle Sidebar", shortcutSidebar, nil, a.ToggleSidebar),
+		a.barItem("Toggle Overview", shortcutOverview, nil, a.ToggleOverview),
+		a.barItem("Context", shortcutContext, nil, a.ToggleContext),
+		a.barItem("Search", shortcutSearch, nil, a.OpenSearch),
 		mygo.Separator(),
-		a.barItem("Jump to Bottom", "jump_to_end", a.inConversation, func() { a.convs.current().scrollToEnd() }),
-		a.barItem("Expand All Tool Calls", "", tools.Get, a.expandToolCalls),
-		a.barItem("Collapse All Tool Calls", "", tools.Get, a.collapseToolCalls),
+		a.barItem("Jump to Bottom", shortcutJumpToEnd, a.inConversation, func() { a.convs.current().scrollToEnd() }),
+		a.barItem("Expand All Tool Calls", noShortcut, tools.Get, a.expandToolCalls),
+		a.barItem("Collapse All Tool Calls", noShortcut, tools.Get, a.collapseToolCalls),
 		mygo.Separator(),
-		a.barItem("Actual Size", "actual_size", nil, a.ActualSize),
-		a.barItem("Zoom In", "zoom_in", nil, a.ZoomIn),
-		a.barItem("Zoom Out", "zoom_out", nil, a.ZoomOut),
+		a.barItem("Actual Size", shortcutActualSize, nil, a.ActualSize),
+		a.barItem("Zoom In", shortcutZoomIn, nil, a.ZoomIn),
+		a.barItem("Zoom Out", shortcutZoomOut, nil, a.ZoomOut),
 	}}
 }
 

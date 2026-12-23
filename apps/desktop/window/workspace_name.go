@@ -43,7 +43,7 @@ func (s *spaceState) nameField(p *spacePage, enter func(text string), escape fun
 		switch {
 		case k.Key == ui.KeyEnter && k.Mods == 0:
 			enter(k.Text())
-		case s.a.prefs.keys["escape"].matches(k.Key, k.Mods):
+		case s.a.prefs.keys[shortcutEscape].matches(k.Key, k.Mods):
 			escape()
 		default:
 			return false

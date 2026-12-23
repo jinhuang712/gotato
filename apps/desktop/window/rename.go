@@ -67,7 +67,7 @@ func (r *renaming) field() ui.Element {
 			switch {
 			case k.Key == ui.KeyEnter && k.Mods == 0:
 				r.keep(k.Text())
-			case r.prefs.keys["escape"].matches(k.Key, k.Mods):
+			case r.prefs.keys[shortcutEscape].matches(k.Key, k.Mods):
 				r.target.Set(renameTarget{})
 			default:
 				return false

@@ -30,8 +30,8 @@ func (a *App) View() {
 		a.side.sidePane(bar)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {
 			a.header(bar)
-			a.prefs.keys["context"].bind(a.ToggleContext)
-			a.prefs.keys["search"].bind(a.search.open)
+			a.prefs.keys[shortcutContext].bind(a.ToggleContext)
+			a.prefs.keys[shortcutSearch].bind(a.search.open)
 			a.body()
 			ui.DynamicOn(a.panes.now.Get, a.paneView)
 		})
@@ -61,7 +61,7 @@ func (a *App) paneView(now pane) {
 		a.inspectionView(now.target)
 		return
 	}
-	a.prefs.keys["escape"].bind(a.panes.close)
+	a.prefs.keys[shortcutEscape].bind(a.panes.close)
 	switch now.kind {
 	case paneSettings:
 		a.settings(now.page)
@@ -104,13 +104,13 @@ func (a *App) body() {
 // so that it reaches what else would take it.
 func (a *App) shortcuts() {
 	ui.Show(func() bool { return a.panes.shown() == paneBody && a.convs.current() != nil }, func() {
-		a.prefs.keys["jump_to_end"].bind(func() { a.convs.current().scrollToEnd() })
-		a.prefs.keys["find"].bind(a.find.show)
+		a.prefs.keys[shortcutJumpToEnd].bind(func() { a.convs.current().scrollToEnd() })
+		a.prefs.keys[shortcutFind].bind(a.find.show)
 	})
-	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() }, func() { a.prefs.keys["escape"].bind(a.draft.stayHere) })
+	ui.Show(func() bool { return a.draft.goesBack() && a.unpaneled() }, func() { a.prefs.keys[shortcutEscape].bind(a.draft.stayHere) })
 	ui.Show(a.stoppable, func() {
-		a.prefs.keys["escape"].bind(a.abort)
-		a.prefs.keys["interrupt"].bind(func() { a.send(contract.MessageInterrupt) })
+		a.prefs.keys[shortcutEscape].bind(a.abort)
+		a.prefs.keys[shortcutInterrupt].bind(func() { a.send(contract.MessageInterrupt) })
 	})
 }
 

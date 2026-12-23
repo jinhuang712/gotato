@@ -98,7 +98,7 @@ func (a *App) inspectionView(target inspectionTarget) {
 	cv := a.convs.current()
 	page := pageOf(target.card)
 	view := page.view(a, cv, target.item)
-	a.prefs.keys["escape"].bind(func() {
+	a.prefs.keys[shortcutEscape].bind(func() {
 		if !view.dismiss() {
 			a.panes.close()
 		}

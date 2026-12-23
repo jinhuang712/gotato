@@ -85,7 +85,7 @@ func (p Prefs) settings() map[string]any {
 		}
 	}
 	for id, b := range p.activeKeys() {
-		values[keymapSetting+"."+id] = b.name
+		values[keymapSetting+"."+string(id)] = b.name
 	}
 	var order []string
 	for _, c := range p.layout() {

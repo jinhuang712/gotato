@@ -97,9 +97,9 @@ func (r *roomView) followRoom() {
 			r.a.cfg.SetMinSize(r.minSize())
 		}
 	})
-	r.a.prefs.keys["zoom_in"].bind(r.a.ZoomIn)
-	r.a.prefs.keys["zoom_out"].bind(r.a.ZoomOut)
-	r.a.prefs.keys["actual_size"].bind(r.a.ActualSize)
+	r.a.prefs.keys[shortcutZoomIn].bind(r.a.ZoomIn)
+	r.a.prefs.keys[shortcutZoomOut].bind(r.a.ZoomOut)
+	r.a.prefs.keys[shortcutActualSize].bind(r.a.ActualSize)
 	r.size = c.Size()
 	r.squeezed = ui.NewMemoFunc(r.squeezedCards, slices.Equal[[]string])
 	ui.Watch(r.narrow, func(narrow, _ bool) {

@@ -3,6 +3,7 @@ package window
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -61,7 +62,7 @@ func TestKeymapFromPrefs(t *testing.T) {
 
 func TestKeymap(t *testing.T) {
 	keys, err := bindings(map[string]string{"send": "cmdorctrl+enter", "follow_up": "", "newline": "Enter"})
-	if err != nil || len(keys) != 19 || keys["send"].name != "CmdOrCtrl+Enter" || keys["follow_up"].name != "" || keys["newline"].name != "Enter" {
+	if err != nil || len(keys) != 19 || keys[shortcutSend].name != "CmdOrCtrl+Enter" || keys[shortcutFollowUp].name != "" || keys[shortcutNewline].name != "Enter" {
 		t.Fatalf("effective bindings: %v, %v", keys, err)
 	}
 	for _, overrides := range []map[string]string{
@@ -72,6 +73,14 @@ func TestKeymap(t *testing.T) {
 		if _, err := bindings(overrides); err == nil {
 			t.Errorf("accepted %v", overrides)
 		}
+	}
+}
+
+// A chord that is refused is named as the person wrote it.
+func TestARefusedChordIsNamedAsWritten(t *testing.T) {
+	_, err := bindings(map[string]string{"sidebar": "\\"})
+	if err == nil || !strings.Contains(err.Error(), `"\\"`) {
+		t.Errorf("refused with %v", err)
 	}
 }
 
@@ -121,7 +130,7 @@ func TestBrokenKeymapKeepsDefaults(t *testing.T) {
 	}
 	a := New(Config{PrefsPath: path})
 	t.Cleanup(a.Close)
-	if got := a.prefs.keys["send"].name; got != "Enter" {
+	if got := a.prefs.keys[shortcutSend].name; got != "Enter" {
 		t.Errorf("fallback send key = %q", got)
 	}
 }
