@@ -8,7 +8,6 @@ import (
 // The leading mark and the action each take one slot. On a single line
 // the action also clears the resize grip.
 const (
-	cardIconSlot    = iconSize + gapTight
 	cardActionInset = cornerSize - smallPad
 	cardLineExtra   = 2*cardIconSlot + cardActionInset
 )

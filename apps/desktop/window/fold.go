@@ -48,3 +48,18 @@ func (cv *conversation) fold(key string, open func() bool, head func(shown *ui.A
 		}
 	})
 }
+
+// foldChevronSize is the size of a fold chevron icon, in points, and quarterTurn
+// how far it turns as what it folds opens, in degrees.
+const (
+	foldChevronSize = iconSize - 4
+	quarterTurn     = 90
+)
+
+// foldChevron builds the chevron of a line that work folds to, which turns
+// as far as shown says the lines are open.
+func foldChevron(shown *ui.Animated) {
+	ui.Icon(iconChevronRight).Style(s.Width(foldChevronSize), s.Height(foldChevronSize), ui.LivePose(func() s.Transform {
+		return s.Transform{Rotate: quarterTurn * shown.Get()}
+	}))
+}

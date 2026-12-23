@@ -15,9 +15,7 @@ const (
 	listTrim = 2
 	// kindRow is the height of the line of one kind.
 	kindRow = 20
-	// totalApart is the room between a count of files and one of lines, and
-	// linesApart between the lines added and those removed.
-	totalApart = 16
+	// linesApart is the room between the lines added and those removed.
 	linesApart = 8
 )
 

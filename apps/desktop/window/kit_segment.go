@@ -5,13 +5,18 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// segmentInset is the room between the edge of a segmented control and its
-// thumb, in points.
-const segmentInset = 2
-
-// segmentHeight is the height of one choice of a segmented control, in
-// points: a row of a panel less the control's padding.
-const segmentHeight = menuRow - 2*segmentInset
+// The sizes of a segmented control, in points.
+const (
+	// segmentInset is the room between its edge and its thumb, and segmentHeight
+	// the height of one choice: a row of a panel less the control's padding.
+	segmentInset  = 2
+	segmentHeight = menuRow - 2*segmentInset
+	// markSegmentHeight is the height of a way of a control of marks, and
+	// markControlWidth the width of the whole control, which is the same on every
+	// row so that their edges line up.
+	markSegmentHeight = 28
+	markControlWidth  = 288
+)
 
 // segmentFrame makes a segmented control, whose choice is the one at the index
 // that chosen holds: the ground its thumb slides on, whose corners follow the
@@ -39,6 +44,18 @@ func (k *kit) segmentOf(seg ui.Element, control string, chosen func() bool, buil
 		})
 }
 
+// markSegment builds one way of a segmented control of marks: its mark
+// and its name, over the thumb while on says so.
+func (k *kit) markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
+	k.segmentOf(way, control, on, func() {
+		ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
+			mark()
+			ui.Text(label).Style(s.SingleLine(true))
+		})
+	})
+	way.Label(label).Style(s.Height(markSegmentHeight), s.FontSize(sizeUI))
+}
+
 // segmentThumb returns the builder of the thumb of a segmented control,
 // under the choice that holds it.
 func (k *kit) segmentThumb(control string) func() {
@@ -61,23 +78,3 @@ func thumbMotion(control string) s.Attr {
 // segmentThumb is the identity a thumb keeps as it slides: one of its own
 // for each control, as the toolkit keeps where one identity showed last.
 type segmentThumb struct{ control string }
-
-// The sizes of a segmented control of marks, in points: the height of a
-// way, and the width of the whole control, which is the same on every row so
-// that their edges line up.
-const (
-	markSegmentHeight = 28
-	markControlWidth  = 288
-)
-
-// markSegment builds one way of a segmented control of marks: its mark
-// and its name, over the thumb while on says so.
-func (k *kit) markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
-	k.segmentOf(way, control, on, func() {
-		ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
-			mark()
-			ui.Text(label).Style(s.SingleLine(true))
-		})
-	})
-	way.Label(label).Style(s.Height(markSegmentHeight), s.FontSize(sizeUI))
-}

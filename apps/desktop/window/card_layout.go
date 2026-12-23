@@ -157,3 +157,14 @@ func (v *cardsView) arrange(cards []CardPref, card CardPref, room float32, cente
 
 // squareApart is how far two points are from each other, squared.
 func squareApart(p, q ui.Point) float32 { return (p.X-q.X)*(p.X-q.X) + (p.Y-q.Y)*(p.Y-q.Y) }
+
+// placeGrid is the layout of the table of a card, which takes three columns over
+// the composer until its width is known.
+func (v *cardsView) placeGrid(card string) gridLayout {
+	return func(width float32) grid {
+		if width == 0 && v.a.prefs.Peek().card(card).Place == placeComposer {
+			return gridOf(tableThree)
+		}
+		return gridOf(width)
+	}
+}

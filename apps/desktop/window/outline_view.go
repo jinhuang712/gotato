@@ -16,8 +16,6 @@ const (
 	tickHere  = 16
 	tickInset = 9
 	tickThick = 1.5
-	// stepIcon is the size of the icon of a button under the lines.
-	stepIcon = 14
 	// outlineWidth is the width of the list of the messages, and outlineRows
 	// the most rows it shows at once.
 	outlineWidth = 280

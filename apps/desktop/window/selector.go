@@ -9,21 +9,12 @@ import (
 
 // The sizes of the model selector, in points.
 const (
-	// selectorWidth is the width of the selector's panel, and panelPad the
-	// room inside a floating panel.
+	// selectorWidth is the width of the selector's panel, and providerWidth the
+	// most room the provider's name takes in the model's button: a longer name is
+	// cut.
 	selectorWidth = 340
-	panelPad      = 6
-	// panelGap keeps a panel apart from the control it opens from.
-	panelGap = 8
-	// menuRow is the height of one row of a panel.
-	menuRow = 30
-	// menuPad is the room left and right of it.
-	menuPad = 10
+	providerWidth = 120
 )
-
-// providerWidth is the most room the provider's name takes in the model's
-// button, in points; a longer name is cut.
-const providerWidth = 120
 
 // providerCutSlack adds a fraction of a point to ShapeText's truncated width
 // so floating-point rounding never drops one more glyph when laying out again.

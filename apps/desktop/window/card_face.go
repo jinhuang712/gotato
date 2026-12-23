@@ -7,11 +7,9 @@ import (
 
 // The measures of a card, in points.
 const (
-	// cardPadX and cardPadY are the room inside a card, and cardHead is the
-	// height of its first line.
+	// cardPadX and cardPadY are the room inside a card.
 	cardPadX = 12
 	cardPadY = 10
-	cardHead = 16
 	// cardBorder is the width of the line around a card.
 	cardBorder = 1
 	// cardLow is the height of a small card, and cardHalf its width: two of
@@ -25,10 +23,6 @@ const (
 	// figure stands at the foot of the band, so that it is at one height in
 	// every card whether a line follows it or not.
 	cardBand = cardLow - 2*cardPadY - 2*cardHead
-	// sizeCardFigure is the figure of a small card.
-	sizeCardFigure = 26
-	// trackFigure sets the figure of a small card tight.
-	trackFigure = -0.4
 )
 
 // cardEdge is the look of every card: a line around it, cardBorder wide, and no

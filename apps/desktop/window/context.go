@@ -12,8 +12,6 @@ import (
 const (
 	contextBar         = 10
 	contextColumns     = 710
-	contextRowHeight   = 35
-	contextRowGap      = 9
 	contextMarkSize    = 16
 	contextNumberWidth = 56
 	contextColumnGap   = 46

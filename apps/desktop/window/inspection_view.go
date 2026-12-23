@@ -9,17 +9,8 @@ import (
 
 // The sizes of an expanded view, in points.
 const (
-	// inspectionPad is the room beside a page, inspectionGap the room over it and
-	// between two parts, and inspectionMost the width a wide one takes at most.
-	inspectionPad  = 28
-	inspectionGap  = 34
-	inspectionMost = 950
-	// inspectionInset is the room around the view, and in a row that reaches past
-	// its column.
-	inspectionInset    = 7
+	// inspectionHeadTall is the height of its header.
 	inspectionHeadTall = 51
-	// headingSize is the text of the heading of a page and of a part of it.
-	headingSize = 14
 	// inspectionSlide is how far a view comes in from, and inspectionFaint how
 	// much of it shows as it begins to.
 	inspectionSlide = 20

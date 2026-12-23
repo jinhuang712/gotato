@@ -13,18 +13,14 @@ import (
 
 // The sizes of the providers' rows, in points.
 const (
-	// providerRowHeight is the least height of a provider's row, providerPad
-	// the room over and under what it holds, and providerMarkSize the size of
-	// its mark.
+	// providerRowHeight is the least height of a provider's row, and providerPad
+	// the room over and under what it holds.
 	providerRowHeight = 48
 	providerPad       = 6
-	providerMarkSize  = 28
 	// noteIcon is the size of the icon before a note that says what went
 	// wrong, and noteGap the room after it.
 	noteIcon = 12
 	noteGap  = 4
-	// askRowHeight is the height of the rows that end the providers.
-	askRowHeight = 40
 	// foundMost is how many of the catalog's providers a search shows at most.
 	foundMost = 8
 )

@@ -11,14 +11,10 @@ import (
 
 // The sizes of a tool call's line, in points.
 const (
-	// toolRow is the height of the line, and toolPad the room inside the
-	// block that unfolds under it.
+	// toolRow is the height of the line.
 	toolRow = 22
-	toolPad = 12
 	// toolIconSize is the size of the icon a tool's line starts with.
 	toolIconSize = 14
-	// toolBodyMax is the tallest the unfolded block gets before it scrolls.
-	toolBodyMax = 280
 )
 
 // toolLine builds one tool call where it happened, as one line of text:

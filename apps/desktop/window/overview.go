@@ -11,8 +11,6 @@ const (
 	// room between two of them.
 	overviewPad = 14
 	overviewGap = 8
-	// cardRow is the height of one line of a card.
-	cardRow = 22
 )
 
 // overview builds the right pane: what code knows about the open

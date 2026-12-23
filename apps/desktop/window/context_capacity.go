@@ -5,6 +5,7 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -19,7 +20,6 @@ type contextLimits struct {
 
 // The sizes of the part that says how full the window is, in points.
 const (
-	contextFigure     = 22
 	contextShare      = 17
 	contextTickOver   = 3
 	contextTickWidth  = 1.5

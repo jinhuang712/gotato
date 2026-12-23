@@ -10,27 +10,17 @@ import (
 // The measures of a list of rows in a card, as of changed files or tasks, in
 // points.
 const (
-	// listRow is the height of one row, listColumn the least width of a column
-	// of rows, listApart the room between two columns, and listColumnsMost the most
-	// there are.
-	listRow         = 38
+	// listColumn is the least width of a column of rows, listApart the room between
+	// two columns, and listColumnsMost the most there are.
 	listColumn      = 220
 	listApart       = 28
 	listColumnsMost = 2
 	// listShown limits a card. The expanded list fills its window.
 	listShown = 6
 	listWhole = 0
-	// listPad is how far the ground of a row reaches past its text, nameTop the
-	// room over its name, and factTop over its icon and over its figures, which
-	// stand level with the name.
-	listPad = 6
-	nameTop = 3
+	// factTop is the room over the icon of a row and over its figures, which stand
+	// level with the name.
 	factTop = 5
-	// sizeUnder is the text under a row's name, and nameLine and underLine
-	// the heights of a line as a multiple of its text.
-	sizeUnder = 11
-	nameLine  = 1.35
-	underLine = 1.3
 )
 
 // listColumns is how many columns of rows a width holds.

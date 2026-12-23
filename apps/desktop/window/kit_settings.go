@@ -1,13 +1,66 @@
 package window
 
 import (
-	"strconv"
 	"unicode"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
+
+// The sizes of a page of Settings, in points.
+const (
+	// settingsPad is the room around a page.
+	settingsPad = 28
+	// settingRowName is the width of a row's name, settingRowHeight the
+	// least height of a row, and settingRowPad the room over and under its
+	// content.
+	settingRowName   = 168
+	settingRowHeight = 44
+	settingRowPad    = 8
+	// settingRowNameLeast is the narrowest a row's name gets, over two
+	// lines, before the control beside it would be cut.
+	settingRowNameLeast = settingRowName / 2
+	// rowStart and rowEnd are the room before and after what a row of a block
+	// holds, and rowGap the room between its parts.
+	rowStart = 14
+	rowEnd   = 10
+	rowGap   = gapLoose + 2
+	// blockInset is the room over and under the rows of a block.
+	blockInset = 6
+	// partHead is the height of the head of a part of the page, labelRow that of
+	// the row that names a list in it, and labelPad the room under that name.
+	partHead = 32
+	labelRow = 30
+	labelPad = 6
+	// fieldHeight is the height of a text field, and askRowHeight that of a row
+	// that is one action.
+	fieldHeight  = 32
+	askRowHeight = 40
+	// providerMarkSize is the size of a provider's mark in a row.
+	providerMarkSize = 28
+)
+
+// The shape of a provider's mark, as shares of its size: how round its
+// corners are, how tall its letter, and how wide its logo.
+const (
+	markRound  = 0.28
+	markLetter = 0.46
+	markLogo   = 0.58
+)
+
+// settingsScroll builds a page of Settings, which scrolls in its column.
+func (k *kit) settingsScroll(body func()) {
+	pagePane(ui.ScrollView(), ui.NewScrollState()).Style(s.MinWidth(0)).Children(func() {
+		k.settingsColumn(ui.Column()).Children(body)
+	})
+}
+
+// settingsColumn shapes the column a page is drawn in, centered as the
+// conversation's.
+func (*kit) settingsColumn(col ui.Element) ui.Element {
+	return col.Style(s.Width(s.Fill), s.MaxWidth(columnWidth+2*settingsPad), s.Margin(0, s.AutoMargin), s.Padding(sidePad, settingsPad, settingsPad, settingsPad))
+}
 
 // settingsBlock builds rows of a page of Settings that belong together in a
 // filled block, as Models holds its own: no line parts two rows, and room
@@ -138,12 +191,6 @@ func (*kit) askIcon(svg *ui.SVG) {
 	})
 }
 
-// connectButton builds the button that connects a provider, on a ground of
-// its own.
-func (k *kit) connectButton(key string, label func() string) ui.Element {
-	return k.textButtonOf(key, label, nil, nil).Style(s.NoShrink(true), s.Background(k.look.fill2))
-}
-
 // field builds a text field of the page: filled, with no border.
 func (k *kit) field(key string, value *ui.Signal[string], placeholder string) *ui.TextInputElement {
 	in := ui.TextInputBase(value).Placeholder(placeholder)
@@ -185,155 +232,5 @@ func (k *kit) providerMark(id, name string, size float32) {
 			letter = firstLetter(name)
 		}
 		ui.Text(letter).Style(s.FontSize(size*markLetter), s.FontWeight(weightMedium), s.TextColor(k.look.text2), s.SingleLine(true))
-	})
-}
-
-// The shape of a provider's mark, as shares of its size: how round its
-// corners are, how tall its letter, and how wide its logo.
-const (
-	markRound  = 0.28
-	markLetter = 0.46
-	markLogo   = 0.58
-)
-
-// providerLabel names a provider over its models, with over points of room
-// over the name: a group after the models of another provider stands apart
-// from them.
-func (k *kit) providerLabel(name string, over float32) {
-	k.label(name).Key("provider-" + name).Style(s.Padding(over, menuPad, panelPad/2, menuPad))
-}
-
-// menuRow builds one row of a panel: a label, with a check mark at its end
-// while marked, when marked is given.
-func (k *kit) menuRow(key, label string, marked func() bool) ui.Element {
-	return ui.ButtonBase().Key(key).Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(k.look.text), rowGround).FocusRing(false).
-		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-				ui.Text(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				if marked != nil {
-					ui.Show(marked, func() {
-						ui.Icon(iconCheck).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(k.look.text2))
-					})
-				}
-			})
-		})
-}
-
-// menuLine builds one row of a menu: a label, and a muted note at its end.
-func (k *kit) menuLine(key, label, note string) ui.Element {
-	return ui.ButtonBase().Key(key).FocusRing(false).
-		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(k.look.text), rowGround).
-		Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-				ui.Text(label).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-				ui.Text(note).Style(s.SingleLine(true), s.TextColor(k.look.muted), s.FontSize(sizeCaption))
-			})
-		})
-}
-
-// rowCell builds the button of one row of a card, with the ground the pointer
-// fills it with: hover, or none for a row that does nothing. key names it
-// among its siblings and label to a screen reader.
-func (*kit) rowCell(key, label string, hover s.Attr) ui.Element {
-	cell := ui.ButtonBase().Key(key).Label(label)
-	return cell.Style(s.Height(listRow), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(gapLoose), s.Padding(0, listPad), s.Radius(radiusControl-cardPadX/2), s.Align(s.Start), s.Justify(s.Start), hover)
-}
-
-// rowText builds the name of a row in the color ink, and under it the text sub
-// reads, with more as its look.
-func (k *kit) rowText(name string, ink s.Color, sub func() string, more s.Attr) {
-	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Padding(nameTop, 0, 0, 0)).Children(func() {
-		ui.Text(name).Style(s.FontSize(sizeUI), s.LineHeight(nameLine), s.TextColor(ink), s.SingleLine(true)).TruncateMiddle()
-		ui.Text(sub).Style(s.FontSize(sizeUnder), s.LineHeight(underLine), s.TextColor(k.look.muted), s.SingleLine(true), more).TruncateMiddle()
-	})
-}
-
-// tallyCell builds one tally as its icon and its count. The pointer on it says
-// it in words.
-func (k *kit) tallyCell(t tally, size, gap float32) {
-	ui.Row().Tooltip(t.says()).Style(s.Gap(gap), s.NoShrink(true)).Children(func() {
-		k.mark(t.mark, t.ink, size)
-		k.figures(strconv.Itoa(t.n), k.look.text)
-	})
-}
-
-// tallyLine builds the tallies side by side, each as an icon of the given size
-// and its count.
-func (k *kit) tallyLine(tallies []tally, size, gap float32) {
-	for _, t := range tallies {
-		k.tallyCell(t, size, gap)
-	}
-}
-
-// tallyTitle builds the first line of a medium card: its title, and at its end
-// the tallies as small icons.
-func (k *kit) tallyTitle(title string, tallies []tally) {
-	total := 0
-	for _, t := range tallies {
-		total += t.n
-	}
-	gap, apart := smallGaps(total, len(tallies))
-	k.headLine(title, func() {
-		ui.Row().Style(s.Gap(apart), s.NoShrink(true)).Children(func() { k.tallyLine(tallies, kindSmall, gap) })
-	})
-}
-
-// counted builds the name of a card and how many it counts.
-func (k *kit) counted(title string, n int) {
-	ui.Row().Style(s.Padding(0, 0, 0, cardIconSlot), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-		k.figures(title, k.look.text2)
-		k.figures(strconv.Itoa(n), k.look.text).Style(stressed)
-	})
-}
-
-// lineFace builds what a small card over the composer shows: its title and its
-// tallies, in one line.
-func (k *kit) lineFace(title string, tallies []tally) {
-	k.oneLine(title, func() {
-		ui.Row().Style(s.Gap(kindApart), s.NoShrink(true)).Children(func() { k.tallyLine(tallies, iconSize, kindGap) })
-	})
-}
-
-// smallFace builds what a small card of the sidebar shows: its title, the total
-// as one figure, and under it the tallies.
-func (k *kit) smallFace(title string, total int, tallies []tally) {
-	gap, apart := smallGaps(total, len(tallies))
-	k.smallFaceWith(title, total, tallies, gap, apart)
-}
-
-// smallFaceWith builds a small card of the sidebar as smallFace does, with the
-// room between its icons and counts that the caller chose.
-func (k *kit) smallFaceWith(title string, total int, tallies []tally, gap, apart float32) {
-	k.cardFigure(title, strconv.Itoa(total), "", k.look.text)
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(apart)).Children(func() { k.tallyLine(tallies, kindSmall, gap) })
-}
-
-// inspectionCounts gives the full list the same numeric lead as Context.
-// The named counts can wrap without shortening a file type or task state.
-func (k *kit) inspectionCounts(total, label string, kinds []tally, extra func()) {
-	ui.Column().Label(label).Style(s.NoShrink(true), s.Gap(cardBarUnder), s.Margin(0, 0, cardBarUnder, 0)).Children(func() {
-		measurementHeading(func() string { return total }, extra)
-		// With files of one kind, the total and the heading of the list say it.
-		if len(kinds) > 1 {
-			ui.Row().Style(s.Wrap(true), s.Gap(totalApart)).Children(func() {
-				for _, t := range kinds {
-					ui.Row().Style(s.Gap(kindGap), s.NoShrink(true)).Children(func() {
-						k.mark(t.mark, t.ink, iconSize)
-						k.figures(capitalized(t.word), k.look.text2)
-						k.figures(strconv.Itoa(t.n), k.look.text).Style(stressed)
-					})
-				}
-			})
-		}
-	})
-}
-
-// measurementHeading leads an expanded card with its value and related figures.
-func measurementHeading(value func() string, extra func()) {
-	ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-		ui.Text(value).Style(s.FontSize(contextFigure), s.FontWeight(weightMedium), s.FontFeatures("tnum"))
-		if extra != nil {
-			extra()
-		}
 	})
 }

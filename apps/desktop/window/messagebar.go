@@ -15,10 +15,9 @@ var (
 	iconBack = icon(`<path d="M3 6.5h6.5a3.5 3.5 0 0 1 0 7h-3"/><path d="m5.8 3.5-3 3 3 3"/>`)
 )
 
-// The sizes of the bar under a message, in points: its height, the room
-// between it and the message, and the room beside its time.
+// The room between the bar under a message and the message, and beside its time,
+// in points. The bar is as high as its buttons.
 const (
-	barHeight  = 24
 	barGap     = 2
 	barTimePad = 6
 )

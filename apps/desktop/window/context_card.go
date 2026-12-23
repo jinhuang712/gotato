@@ -12,11 +12,10 @@ import (
 
 // The measures of the card of the Context and of its details, in points.
 const (
-	// cardBar is the height of the bar of the parts, cardBarOver the room
-	// over it and cardBarUnder the room between it and the parts' names.
-	cardBar      = 8
-	cardBarOver  = 14
-	cardBarUnder = 12
+	// cardBar is the height of the bar of the parts, and cardBarOver the room over
+	// it.
+	cardBar     = 8
+	cardBarOver = 14
 	// partColumns is how many columns the parts stand in, cardPart the height of
 	// a part, cardPartGap the least room between two of them, and cardMark the
 	// room between a mark and its name.

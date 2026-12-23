@@ -12,28 +12,10 @@ import (
 
 // The sizes of the Models page, in points.
 const (
-	// rowStart and rowEnd are the room before and after what a row of the
-	// page's blocks holds, and rowGap the room between its parts.
-	rowStart = 14
-	rowEnd   = 10
-	rowGap   = gapLoose + 2
-	// blockInset is the room over and under the rows of a block.
-	blockInset = 6
-	// partGap is the room between the providers and the models, partHead the
-	// height of the head of each, and partHeadGap the room under it.
+	// partGap is the room between the providers and the models, and partHeadGap
+	// that under the head of each.
 	partGap     = 36
-	partHead    = 32
 	partHeadGap = 6
-	// labelRow is the height of the row that names a list, as Popular, and
-	// labelPad the room under its name.
-	labelRow = 30
-	labelPad = 6
-	// fieldHeight is the height of a text field of the page.
-	fieldHeight = 32
-	// tagHeight is the height of a tag, as Default, and tagPad the room
-	// left and right of its word.
-	tagHeight = 18
-	tagPad    = 6
 )
 
 // modelsView is the state of the Models page: the models of each connected

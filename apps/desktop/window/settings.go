@@ -7,21 +7,10 @@ import (
 
 // The sizes of the Settings view, in points.
 const (
-	// settingsPad is the room around a page.
-	settingsPad = 28
 	// settingsGroupGap is the room between two groups of rows, and
 	// settingsTitleGap that under a page's title.
 	settingsGroupGap = 20
 	settingsTitleGap = 18
-	// settingRowName is the width of a row's name, settingRowHeight the
-	// least height of a row, and settingRowPad the room over and under its
-	// content.
-	settingRowName   = 168
-	settingRowHeight = 44
-	settingRowPad    = 8
-	// settingRowNameLeast is the narrowest a row's name gets, over two
-	// lines, before the control beside it would be cut.
-	settingRowNameLeast = settingRowName / 2
 	// settingsBackGap is the room under the way back to the conversations.
 	settingsBackGap = 10
 	// pageTitleSize is the size of a page's title.

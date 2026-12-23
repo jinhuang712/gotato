@@ -2,10 +2,24 @@ package window
 
 import (
 	"math"
-	"strconv"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+)
+
+// The sizes of the small texts on a ground of their own, in points.
+const (
+	// tagHeight is the height of a tag, as Default, and tagPad the room
+	// left and right of its word.
+	tagHeight = 18
+	tagPad    = 6
+	// capHeight is the height of a keycap and its least width, capPad the
+	// room beside a longer label, and capGap the room between two caps.
+	capHeight = 22
+	capPad    = 6
+	capGap    = 4
+	// capRadius rounds a keycap.
+	capRadius = 5
 )
 
 // label builds one line of secondary text in the size of a caption.
@@ -26,11 +40,6 @@ func (k *kit) figures(text string, ink s.Color) ui.Element {
 // figuresOf builds a word or number of the card that follows what text reads.
 func (*kit) figuresOf(text func() string, ink s.Color) ui.Element {
 	return ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
-}
-
-// cell builds one right-aligned number of a fixed width.
-func (*kit) cell(text string, width float32, ink s.Color) ui.Element {
-	return ui.Text(text).Style(s.Width(width), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(ink), s.SingleLine(true))
 }
 
 // factLine builds one line of the facts of the Context, which shows while
@@ -54,6 +63,12 @@ func (k *kit) factWords(mark *ui.SVG, words, value string, ink, strong s.Color) 
 	})
 }
 
+// headName builds the name of a group in its header.
+func (k *kit) headName(name string) ui.Element {
+	return ui.Text(name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(k.look.muted),
+		s.SingleLine(true), s.MinWidth(0))
+}
+
 // rule builds a line across the column with a caption in its middle.
 func (k *kit) rule(text string) { k.ruleWith(nil, text) }
 
@@ -75,92 +90,6 @@ func (k *kit) ruleWith(glyph *ui.SVG, text string) (caption ui.Element) {
 	return caption
 }
 
-// headName builds the name of a group in its header.
-func (k *kit) headName(name string) ui.Element {
-	return ui.Text(name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(k.look.muted),
-		s.SingleLine(true), s.MinWidth(0))
-}
-
-// rowsHead builds the heading of a group, with so much room over it: its name,
-// and its count at the end.
-func (k *kit) rowsHead(name string, count int, over float32) {
-	ui.Column().Style(s.Padding(over, listPad, 0, listPad)).Children(func() {
-		headingRow(name, func() { k.figures(strconv.Itoa(count), k.look.muted) })
-	})
-}
-
-// headLine builds the first line of a card: its title, and at its end what tail
-// builds.
-func (k *kit) headLine(title string, tail func()) {
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(kindApart), cardHeading).Children(func() {
-		k.figures(title, k.look.text2)
-		ui.Spacer()
-		tail()
-	})
-}
-
-// oneLine builds what a small card over the composer shows: its title, and what
-// tail builds after it, in one line.
-func (k *kit) oneLine(title string, tail func()) {
-	ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-		k.figures(title, k.look.text2).Style(s.Grow(1))
-		tail()
-	})
-}
-
-// totalFigure builds the total of a card at the end of its title.
-func (k *kit) totalFigure(total string) func() {
-	return func() { k.figures(total, k.look.text).Style(stressed) }
-}
-
-// cardFigure builds what a small card of the sidebar shows: its name, and
-// under it one figure in the color ink, and what it is of, at the foot of a
-// band of cardBand. The caller builds any line under the band. The figure is
-// never cut: where the room is short, the unit is left out. The caller gives
-// the figure in few characters, as thousands writes it.
-func (k *kit) cardFigure(title, figure, of string, ink s.Color) {
-	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Padding(0, 0, 0, cardIconSlot)).Children(func() {
-		ui.Text(title).Style(s.FontSize(sizeCaption), s.TextColor(k.look.text2), s.SingleLine(true), s.LetterSpacing(-0.2))
-	})
-	k.cardNumber(figure, of, ink)
-}
-
-// cardNumber draws the figure band beneath a small card heading.
-func (k *kit) cardNumber(figure, of string, ink s.Color) {
-	figureStyle := s.Of(s.FontSize(sizeCardFigure), s.FontWeight(weightMedium), s.LetterSpacing(trackFigure), s.FontFeatures("tnum"))
-	if !figureFits(figure, of, figureStyle) {
-		of = ""
-	}
-	ui.Column().Style(s.Height(cardBand), s.NoShrink(true), s.Justify(s.End)).Children(func() {
-		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true), s.Align(s.Baseline)).Children(func() {
-			ui.Text(figure).Style(figureStyle, s.TextColor(ink), s.SingleLine(true), s.NoShrink(true))
-			if of != "" {
-				ui.Text(of).Style(s.FontSize(sizeUI), s.TextColor(k.look.muted), s.SingleLine(true), s.NoShrink(true))
-			}
-		})
-	})
-}
-
-// figureFits tells whether a figure in a style and the unit after it stand in
-// the width of a small card.
-func figureFits(figure, of string, style s.Attr) bool {
-	wide := ui.ShapeText(figure, style, 0).Width
-	if of != "" {
-		wide += gapTight + textWidth(of, sizeUI)
-	}
-	return wide <= cardHalf-2*cardPadX
-}
-
-// launchSize is the size of the icon of launchMark, in points.
-const launchSize = iconSize - 2
-
-// launchMark builds the icon at the end of a row that opens a file, which shows
-// while the row is under the pointer or has the focus.
-func (k *kit) launchMark() {
-	ui.Icon(iconLaunch).Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.TextColor(k.look.text2),
-		s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin(s.Opacity(1)))
-}
-
 // tag builds a short word on a ground of its own, as Default.
 func (*kit) tag(text string, ground, ink s.Color) ui.Element {
 	look := s.Of(s.Height(tagHeight), s.Padding(0, tagPad, 0, tagPad), s.Radius(radiusControl-2), s.Background(ground), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
@@ -168,17 +97,6 @@ func (*kit) tag(text string, ground, ink s.Color) ui.Element {
 		ui.Text(text).Style(s.FontSize(sizeCaption), s.TextColor(ink), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }
-
-// The sizes of a keycap, in points.
-const (
-	// capHeight is the height of a keycap and its least width, capPad the
-	// room beside a longer label, and capGap the room between two caps.
-	capHeight = 22
-	capPad    = 6
-	capGap    = 4
-	// capRadius rounds a keycap.
-	capRadius = 5
-)
 
 // keycaps builds the keys of a shortcut as small filled caps.
 func (k *kit) keycaps(keys []string) {
