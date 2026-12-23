@@ -152,31 +152,27 @@ func parseCronNum(raw string, minVal, maxVal int) (int, error) {
 	return v, nil
 }
 
-// nextAfter returns the earliest minute strictly after t matching c.
-func (c cronSchedule) nextAfter(t time.Time) (time.Time, bool) {
-	// [CONTRACT] Advance via Add+Truncate so DST fall-back hours never step backward.
-	cur := t.Add(time.Minute).Truncate(time.Minute)
-	limit := cur.AddDate(cronLookaheadYears, 0, 0)
-	for cur.Before(limit) {
-		if c.month&(1<<uint(cur.Month())) == 0 {
-			cur = time.Date(cur.Year(), cur.Month()+1, 1, 0, 0, 0, 0, cur.Location())
-			continue
+// nextAfter returns the earliest minute strictly after t that c names, or false
+// when none comes within cronLookaheadYears.
+func (c cronSchedule) nextAfter(t time.Time) (next time.Time, ok bool) {
+	// [LIVENESS] time only ever passes here: a date built for an hour that the clocks skip can lie before the one it was built from, and the search would never end.
+	at := t.Add(time.Minute).Truncate(time.Minute)
+	for limit := at.AddDate(cronLookaheadYears, 0, 0); at.Before(limit); {
+		switch {
+		case !c.matchHour(at):
+			at = at.Add(time.Hour - time.Duration(at.Minute())*time.Minute)
+		case c.minute&(1<<uint(at.Minute())) == 0:
+			at = at.Add(time.Minute)
+		default:
+			return at, true
 		}
-		if !c.matchDay(cur) {
-			cur = time.Date(cur.Year(), cur.Month(), cur.Day()+1, 0, 0, 0, 0, cur.Location())
-			continue
-		}
-		if c.hour&(1<<uint(cur.Hour())) == 0 {
-			cur = time.Date(cur.Year(), cur.Month(), cur.Day(), cur.Hour()+1, 0, 0, 0, cur.Location())
-			continue
-		}
-		if c.minute&(1<<uint(cur.Minute())) == 0 {
-			cur = cur.Add(time.Minute)
-			continue
-		}
-		return cur, true
 	}
 	return time.Time{}, false
+}
+
+// matchHour reports whether c names a minute of the hour that t is in.
+func (c cronSchedule) matchHour(t time.Time) bool {
+	return c.month&(1<<uint(t.Month())) != 0 && c.matchDay(t) && c.hour&(1<<uint(t.Hour())) != 0
 }
 
 func (c cronSchedule) matchDay(t time.Time) bool {

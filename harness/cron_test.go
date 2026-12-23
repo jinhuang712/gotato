@@ -3,6 +3,8 @@ package harness
 import (
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 func TestParseCronAndNextAfter(t *testing.T) {
@@ -83,5 +85,76 @@ func TestCronNextAfterDSTFallBack(t *testing.T) {
 	next, ok := sched.nextAfter(secondHalf)
 	if !ok || !next.After(secondHalf) {
 		t.Fatalf("nextAfter(%v) = %v (%v), want strictly after input", secondHalf, next, ok)
+	}
+}
+
+// The clocks that go forward skip an hour, in some zones the first of a day. The
+// search passes it, and what falls in it comes the next day.
+func TestCronNextAfterTheClocksGoForward(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		zone, expr string
+		from, want string
+	}{
+		{"America/New_York", "0 12 * * *", "2026-03-08 00:30", "2026-03-08 12:00"},
+		{"America/New_York", "30 2 * * *", "2026-03-08 00:30", "2026-03-09 02:30"},
+		{"America/Sao_Paulo", "0 12 5 11 *", "2018-11-02 00:00", "2018-11-05 12:00"},
+		{"Australia/Lord_Howe", "45 2 * * *", "2026-10-04 01:00", "2026-10-04 02:45"},
+	} {
+		t.Run(tc.zone+" "+tc.expr, func(t *testing.T) {
+			t.Parallel()
+			loc, err := time.LoadLocation(tc.zone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			from, want := localTime(t, tc.from, loc), localTime(t, tc.want, loc)
+			sched, err := parseCron(tc.expr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			answer := make(chan time.Time, 1)
+			go func() {
+				next, _ := sched.nextAfter(from)
+				answer <- next
+			}()
+			select {
+			case got := <-answer:
+				if !got.Equal(want) {
+					t.Errorf("next = %v, want %v", got, want)
+				}
+			case <-time.After(testkit.HangLimit):
+				t.Fatal("the search does not end")
+			}
+		})
+	}
+}
+
+// localTime reads a date and time as the clocks of loc show it.
+func localTime(t *testing.T, value string, loc *time.Location) time.Time {
+	t.Helper()
+	at, err := time.ParseInLocation("2006-01-02 15:04", value, loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
+// The hour that the clocks repeat in autumn comes twice, and so does a schedule
+// of a time in it.
+func TestCronFiresTwiceInTheHourThatComesTwice(t *testing.T) {
+	t.Parallel()
+	loc, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sched, err := parseCron("30 1 * * *")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _ := sched.nextAfter(localTime(t, "2026-11-01 00:00", loc))
+	second, _ := sched.nextAfter(first)
+	third, _ := sched.nextAfter(second)
+	if second.Sub(first) != time.Hour || third.Sub(second) != 24*time.Hour {
+		t.Errorf("the schedule fires at %v, %v and %v", first, second, third)
 	}
 }
