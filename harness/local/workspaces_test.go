@@ -31,11 +31,12 @@ func folders(t *testing.T, rules ...string) []string {
 	return out
 }
 
-// workspaceOf makes a named Workspace of the folders, with rules of its own.
-func workspaceOf(t *testing.T, s *served, name, rules string, dirs ...string) contract.WorkspaceInfo {
+// workspaceOf makes the named Workspace Taxes of the folders, with rules of its
+// own.
+func workspaceOf(t *testing.T, s *served, rules string, dirs ...string) contract.WorkspaceInfo {
 	t.Helper()
 	ctx := context.Background()
-	info, err := s.client.NewWorkspace(ctx, contract.NewWorkspace{Name: name, Folders: dirs})
+	info, err := s.client.NewWorkspace(ctx, contract.NewWorkspace{Name: "Taxes", Folders: dirs})
 	if err != nil {
 		t.Fatalf("NewWorkspace: %v", err)
 	}
@@ -78,7 +79,7 @@ func TestAConversationInAWorkspaceOfTwoFolders(t *testing.T) {
 	cfg, _ := desk(t, model)
 	s := start(t, cfg)
 	defer s.close()
-	info := workspaceOf(t, s, "Taxes", "Workspace rule: be brief.", receipts, downloads)
+	info := workspaceOf(t, s, "Workspace rule: be brief.", receipts, downloads)
 	id := sessionIn(t, s, info.Dir)
 	s.run(id, "tidy up", model, 3)
 	s.run(id, "what now", model, 4)
@@ -169,7 +170,7 @@ func TestARemovedWorkspaceKeepsItsConversation(t *testing.T) {
 	cfg, _ := desk(t, model)
 	s := start(t, cfg)
 	defer s.close()
-	info := workspaceOf(t, s, "Taxes", "Workspace rule: be brief.", dirs[0])
+	info := workspaceOf(t, s, "Workspace rule: be brief.", dirs[0])
 	id := sessionIn(t, s, info.Dir)
 	s.run(id, "first", model, 1)
 	if err := s.client.RemoveWorkspace(context.Background(), info.ID); err != nil {
@@ -214,7 +215,7 @@ func TestAPlainFolderBesideWorkspacesCarriesNoWorkspace(t *testing.T) {
 	cfg, plain := desk(t, model)
 	s := start(t, cfg)
 	defer s.close()
-	workspaceOf(t, s, "Taxes", "Workspace rule: be brief.", folders(t, "AGENTS.md=Receipts rule")[0])
+	workspaceOf(t, s, "Workspace rule: be brief.", folders(t, "AGENTS.md=Receipts rule")[0])
 	s.run(sessionIn(t, s, plain), "first", model, 1)
 	got := allMessageText(model.Requests()[0])
 	if want := "<workspace>\n" + plain + "\n</workspace>"; !strings.Contains(got, want) || strings.Contains(got, "Workspace:") || strings.Contains(got, "Be brief") {

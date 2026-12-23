@@ -12,9 +12,10 @@ import (
 
 func TestKeymapFromPrefs(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "window.json")
-	if err := Configure(path, map[string]string{
+	err := Configure(path, map[string]string{
 		"keymap.new_conversation": "CmdOrCtrl+K", "keymap.context": "CmdOrCtrl+J", "keymap.escape": "CmdOrCtrl+G", "keymap.search": "",
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	a := New(Config{PrefsPath: path})

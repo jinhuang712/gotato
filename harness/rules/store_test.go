@@ -30,10 +30,11 @@ func TestStoreCRUDRevisionAndSymlinkProtection(t *testing.T) {
 		t.Fatalf("key = %q", saved.Key)
 	}
 	// Non-clobbering create rejects duplicate.
-	if _, err := store.Save(SaveRequest{
+	_, err = store.Save(SaveRequest{
 		Layer: LayerGlobal, RootDir: root, Slug: "ask-before-push",
 		Rule: Rule{Required: true, Priority: PriorityHigh, Enabled: true, Body: "Dup"}, ExpectedRevision: &missing,
-	}); !errors.Is(err, ErrConflict) {
+	})
+	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate create err = %v, want ErrConflict", err)
 	}
 
@@ -83,10 +84,11 @@ func TestScanDirAndStoreRejectSymlinkEscapes(t *testing.T) {
 		t.Fatalf("expected symlink problem, got %v", problems)
 	}
 	store := NewStore()
-	if _, err := store.Save(SaveRequest{
+	_, err := store.Save(SaveRequest{
 		Layer: LayerWorkspace, RootDir: ws, Slug: "escape",
 		Rule: Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "overwrite"},
-	}); !errors.Is(err, ErrInvalid) {
+	})
+	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("Save over symlink err = %v, want ErrInvalid", err)
 	}
 
@@ -98,10 +100,11 @@ func TestScanDirAndStoreRejectSymlinkEscapes(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(ws2, ".gotato", "rules")); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	if _, err := store.Save(SaveRequest{
+	_, err = store.Save(SaveRequest{
 		Layer: LayerWorkspace, RootDir: ws2, Slug: "ok",
 		Rule: Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "x"},
-	}); !errors.Is(err, ErrInvalid) {
+	})
+	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("Save into symlinked dir err = %v, want ErrInvalid", err)
 	}
 
@@ -115,10 +118,11 @@ func TestScanDirAndStoreRejectSymlinkEscapes(t *testing.T) {
 	if err := os.Symlink(outsideLock, filepath.Join(ws3Rules, lockFileName)); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	if _, err := store.Save(SaveRequest{
+	_, err = store.Save(SaveRequest{
 		Layer: LayerWorkspace, RootDir: ws3, Slug: "ok",
 		Rule: Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "x"},
-	}); !errors.Is(err, ErrInvalid) {
+	})
+	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("Save with symlinked lock err = %v, want ErrInvalid", err)
 	}
 	if _, err := os.Stat(outsideLock); !errors.Is(err, os.ErrNotExist) {

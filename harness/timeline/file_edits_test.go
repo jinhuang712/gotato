@@ -39,7 +39,7 @@ func TestFileEditsFollowLedgerAcrossRewind(t *testing.T) {
 		case "bash":
 			meta[contract.MetaChanged] = `[{"path":"/w/d/f","deleted":true}]`
 		}
-		events := toolRun(q, c.ID, c.ToolID, status, "", meta)
+		events := q.toolRun(c.ID, c.ToolID, status, "", meta)
 		applyAll(s, events[:2])
 		if c.ID == "edit" && len(s.FileEdits(path)) != 1 {
 			t.Fatal("uncommitted edit in history")
@@ -71,7 +71,7 @@ func TestFileEditsRequireBothSidesOfRewrite(t *testing.T) {
 	check := func(c models.ToolCall, meta map[string]string, edits ...timeline.FileEdit) {
 		t.Helper()
 		s.Apply(core.ReplyEnded{Header: q.stored(), Message: replyMsg(models.MessageID(c.ID), "", "", c)})
-		applyAll(s, toolRun(q, c.ID, c.ToolID, models.ToolResultStatusOK, "", meta))
+		applyAll(s, q.toolRun(c.ID, c.ToolID, models.ToolResultStatusOK, "", meta))
 		want = append(want, edits...)
 		if got := s.FileEdits(path); !slices.Equal(got, want) {
 			t.Fatalf("after %s edits = %+v, want %+v", c.ID, got, want)
@@ -97,6 +97,6 @@ func TestFileEditsRequireBothSidesOfRewrite(t *testing.T) {
 	check(write("after-truncated", "seven"), file, unknown)
 	timedOut := call(t, "timeout", contract.ToolBash, contract.BashArgs{Command: "make"})
 	s.Apply(core.ReplyEnded{Header: q.stored(), Message: replyMsg("timeout-reply", "", "", timedOut)})
-	applyAll(s, toolRun(q, timedOut.ID, contract.ToolBash, models.ToolResultStatusFailed, "Timed out", map[string]string{contract.MetaChanged: `[{"path":"/w/f"}]`}))
+	applyAll(s, q.toolRun(timedOut.ID, contract.ToolBash, models.ToolResultStatusFailed, "Timed out", map[string]string{contract.MetaChanged: `[{"path":"/w/f"}]`}))
 	check(write("after-timeout", "eight"), file, unknown)
 }

@@ -52,7 +52,8 @@ func TestTheFitStepsDownAtOnceAndUpWithAMargin(t *testing.T) {
 	steps := foldSteps(sizeFull)
 	now := time.Date(2026, 12, 10, 9, 0, 0, 0, time.UTC)
 	var f foldFit
-	if f.settle(steps, heightsOf(300, 280, 260, 240, 220), 400, now); f.fold != steps[0] {
+	f.settle(steps, heightsOf(300, 280, 260, 240, 220), 400, now)
+	if f.fold != steps[0] {
 		t.Fatalf("a list that fits is drawn at %+v", f.fold)
 	}
 	if moved := f.settle(steps, heightsOf(700, 600, 390, 380, 300), 400, now); !moved || f.fold != steps[2] {
@@ -61,17 +62,21 @@ func TestTheFitStepsDownAtOnceAndUpWithAMargin(t *testing.T) {
 	if at, waits := f.growsAgain(now); !waits || !at.Equal(now.Add(fitSettle)) {
 		t.Errorf("after a step down the cards may grow at %v, %v", at, waits)
 	}
-	if f.settle(steps, heightsOf(300, 280, 260, 240, 220), 400, now.Add(fitSettle-time.Second)); f.fold != steps[2] {
+	f.settle(steps, heightsOf(300, 280, 260, 240, 220), 400, now.Add(fitSettle-time.Second))
+	if f.fold != steps[2] {
 		t.Errorf("the cards grew back %v after a step down: %+v", fitSettle-time.Second, f.fold)
 	}
 	later := now.Add(fitSettle)
-	if f.settle(steps, heightsOf(700, 390, 380, 370, 300), 400, later); f.fold != steps[2] {
+	f.settle(steps, heightsOf(700, 390, 380, 370, 300), 400, later)
+	if f.fold != steps[2] {
 		t.Errorf("a step that leaves %d points spare was taken: %+v", 10, f.fold)
 	}
-	if f.settle(steps, heightsOf(700, 384, 380, 370, 300), 400, later); f.fold != steps[1] {
+	f.settle(steps, heightsOf(700, 384, 380, 370, 300), 400, later)
+	if f.fold != steps[1] {
 		t.Errorf("a step that leaves %d points spare was not taken: %+v", fitMargin, f.fold)
 	}
-	if f.settle(steps, heightsOf(300, 280, 260, 240, 220), 400, later); f.fold != steps[0] {
+	f.settle(steps, heightsOf(300, 280, 260, 240, 220), 400, later)
+	if f.fold != steps[0] {
 		t.Errorf("the cards did not grow to the largest step that fits: %+v", f.fold)
 	}
 }
@@ -87,7 +92,8 @@ func TestALargerRoomGrowsTheCardsAtOnce(t *testing.T) {
 	if f.fold != steps[3] {
 		t.Fatalf("in a room of 700 the cards are drawn at %+v", f.fold)
 	}
-	if f.settle(steps, tall, 1001, now.Add(time.Second)); f.fold != steps[0] {
+	f.settle(steps, tall, 1001, now.Add(time.Second))
+	if f.fold != steps[0] {
 		t.Errorf("in a room of 1001 a list of 998 is drawn at %+v", f.fold)
 	}
 }
@@ -102,7 +108,8 @@ func TestTheFitEndsAtTheSmallestStep(t *testing.T) {
 		t.Errorf("a list too tall at every step is drawn at %+v", f.fold)
 	}
 	f = foldFit{fold: foldOf(sizeFull)}
-	if f.settle(foldSteps(sizeCompact), heightsOf(300, 200, 100), 400, now); f.fold != foldOf(sizeCompact) {
+	f.settle(foldSteps(sizeCompact), heightsOf(300, 200, 100), 400, now)
+	if f.fold != foldOf(sizeCompact) {
 		t.Errorf("after Compact was chosen the cards are drawn at %+v", f.fold)
 	}
 }

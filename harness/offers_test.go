@@ -218,7 +218,7 @@ func TestACompactionTellsOfTheToolsAgain(t *testing.T) {
 		read := func(id models.ToolCallID) testkit.Script {
 			return testkit.ToolCalls(models.ToolCall{ID: id, ToolID: contract.ToolRead, Arguments: json.RawMessage(`{"path":"a.txt"}`)})
 		}
-		model := &scriptedModel{steps: []any{read("r1"), read("r2"), overflowRefusal{}, testkit.Text("## What happened\n- read files"),
+		model := &scriptedModel{steps: []any{read("r1"), read("r2"), overflowError{}, testkit.Text("## What happened\n- read files"),
 			testkit.ToolCalls(through(t, "after", "fix.echo", map[string]any{"text": "still here"})), testkit.Text("done")}}
 		r, _ := mcpRig(t, servers, func(cfg *testConfig) {
 			cfg.NewModel = func(string, string) (models.Model, error) { return model, nil }

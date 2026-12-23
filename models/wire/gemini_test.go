@@ -71,7 +71,7 @@ func TestGeminiMergesParallelToolResultsAndHandlesSyntheticIDs(t *testing.T) {
 					{ID: "real_2", ToolID: "echo", Arguments: []byte(`{"q":"2"}`)},
 				},
 			},
-			{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "gemini_call_1", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok1"}}},
+			textResult("gemini_call_1", "ok1"),
 			{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "real_2", Status: models.ToolResultStatusFailed, SafeError: "boom"}, Parts: []models.ContentPart{}},
 		},
 	}
@@ -91,7 +91,9 @@ func TestGeminiMergesParallelToolResultsAndHandlesSyntheticIDs(t *testing.T) {
 		t.Fatalf("modelParts = %+v", modelParts)
 	}
 	userParts := parsed.Contents[2].Parts
-	if len(userParts) != 2 || userParts[0].FunctionResponse.ID != "" || userParts[0].FunctionResponse.Name != "echo" || userParts[1].FunctionResponse.ID != "real_2" || userParts[1].FunctionResponse.Response["error"] != "boom" {
+	if len(userParts) != 2 ||
+		userParts[0].FunctionResponse.ID != "" || userParts[0].FunctionResponse.Name != "echo" ||
+		userParts[1].FunctionResponse.ID != "real_2" || userParts[1].FunctionResponse.Response["error"] != "boom" {
 		t.Fatalf("userParts = %+v", userParts)
 	}
 }
@@ -100,7 +102,9 @@ func TestGeminiDecodesThoughtsSignaturesCallsAndUsage(t *testing.T) {
 	frames := []string{
 		`{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"plan "} ]}}],"modelVersion":"gemini-3.5-flash"}`,
 		`{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"more","thoughtSignature":"tsig-1"}]}}]}`,
-		`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"demo_echo","args":{"q":"hi"}},"thoughtSignature":"csig-1"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":100,"cachedContentTokenCount":40,"candidatesTokenCount":10,"thoughtsTokenCount":20,"totalTokenCount":130}}`,
+		`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"demo_echo","args":{"q":"hi"}},"thoughtSignature":"csig-1"}]},` +
+			`"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":100,"cachedContentTokenCount":40,` +
+			`"candidatesTokenCount":10,"thoughtsTokenCount":20,"totalTokenCount":130}}`,
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		writeReply(t, w, frames)
@@ -142,7 +146,7 @@ func TestGeminiDecodesThoughtsSignaturesCallsAndUsage(t *testing.T) {
 		Messages: []models.Message{
 			models.UserMessage("hi"),
 			msg,
-			{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: msg.ToolCalls[0].ID, Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}},
+			textResult(msg.ToolCalls[0].ID, "done"),
 			models.UserMessage("next"),
 		},
 	}
@@ -198,8 +202,8 @@ func TestGeminiUnsignedParallelCallsAndNullArgs(t *testing.T) {
 					{ID: "c2", ToolID: "echo", Arguments: []byte(`{"q":"2"}`)},
 				},
 			},
-			{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "a"}}},
-			{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c2", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "b"}}},
+			textResult("c1", "a"),
+			textResult("c2", "b"),
 		},
 	})
 	if err != nil {

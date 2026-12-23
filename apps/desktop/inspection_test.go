@@ -162,24 +162,31 @@ func TestInspectionShowsWhatTheModelGot(t *testing.T) {
 	v.openContext()
 	contextView.check("after the cache was lost")
 	v.closeContext()
+	usageViews.checkEach(requests[len(requests)-1], used)
+	filesView.check()
+}
+
+// checkEach opens the views that count usage, each from its card, and checks
+// what they say of the requests made so far, the last of which is last.
+func (v usageChecks) checkEach(last models.ModelRequest, used []models.Usage) {
+	v.t.Helper()
 	// The sidebar shows the last reply too, and its row has a menu of its own.
 	v.click("Toggle sidebar")
 	v.untilGone("New conversation")
-	usageViews.checkLedger(answerTo(requests[len(requests)-1]))
+	v.checkLedger(answerTo(last))
 	v.tt.Key(0, ui.KeyEscape)
 	v.untilGone("Compaction · Segment #1")
-	usageViews.checkSpeed(used)
+	v.checkSpeed(used)
 	v.app.ToggleOverview()
 	v.tt.Key(0, ui.KeyEscape)
 	v.untilGone("Output speed")
-	usageViews.checkCache()
+	v.checkCache()
 	v.app.ToggleOverview()
 	v.tt.Key(0, ui.KeyEscape)
 	v.tt.Key(0, ui.KeyEscape)
 	v.untilGone("Hit rate")
-	usageViews.checkCost()
+	v.checkCost()
 	v.app.ToggleOverview()
 	v.tt.Key(0, ui.KeyEscape)
 	v.untilGone("By pricing")
-	filesView.check()
 }

@@ -185,7 +185,7 @@ func TestAnHTTPServerThatRestartsIsReachedAgain(t *testing.T) {
 	first := httptest.NewServer(handler)
 	address := first.Listener.Addr().String()
 	set := newSet(t, gmcp.StreamableHTTP(first.URL))
-	if !slices.Contains(toolIDs(set, t), "echo") {
+	if !slices.Contains(toolIDs(t, set), "echo") {
 		t.Fatal("the first resolution did not see the tools")
 	}
 	first.CloseClientConnections()
@@ -263,18 +263,12 @@ func TestTheFirstResolutionAfterAServerRestartSucceeds(t *testing.T) {
 // tool that writes.
 func TestTheFirstCallAfterAServerRestartSucceeds(t *testing.T) {
 	_, tools := restartedHTTPServer(t, newServer(), newServer())
-	for _, tool := range tools {
-		if tool.Spec().ID != "echo" {
-			continue
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if _, err := tool.Execute(ctx, models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil); err != nil {
-			t.Fatalf("the first call after the restart failed: %v", err)
-		}
-		return
+	echo := toolNamed(t, tools, "echo")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := echo.Execute(ctx, models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil); err != nil {
+		t.Fatalf("the first call after the restart failed: %v", err)
 	}
-	t.Fatal("no echo tool")
 }
 
 // headerTransport adds a header to every request, as a team's gateway or auth would.

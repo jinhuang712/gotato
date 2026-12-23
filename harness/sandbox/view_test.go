@@ -13,9 +13,9 @@ import (
 	"image/png"
 	"math/rand/v2"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -185,8 +185,8 @@ func wantUprightHalves(t *testing.T, r models.ToolResult) {
 	if b := img.Bounds(); b.Dx() != 20 || b.Dy() != 40 {
 		t.Fatalf("sent %v, want 20×40", b)
 	}
-	top, _, _, _ := img.At(10, 5).RGBA()
-	bottom, _, _, _ := img.At(10, 35).RGBA()
+	red := func(y int) uint16 { return color.RGBA64Model.Convert(img.At(10, y)).(color.RGBA64).R }
+	top, bottom := red(5), red(35)
 	if top < 0xc000 || bottom > 0x4000 {
 		t.Fatalf("red on top = %#x, at the bottom = %#x; want the stored left half on top", top, bottom)
 	}
@@ -199,7 +199,7 @@ func TestViewTurnsJPEGUpright(t *testing.T) {
 	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "turned.jpg"})
 	wantUprightHalves(t, r)
 	wantContains(t, r, "turned.jpg: JPEG, 20×40 pixels, turned upright by its EXIF orientation 6.")
-	if _, ok := sendsSegment(t, r.Content[1].Data, jpegAPP1); ok {
+	if sendsSegment(t, r.Content[1].Data, jpegAPP1) {
 		t.Fatal("the sent JPEG still has an APP1 segment")
 	}
 }
@@ -216,18 +216,13 @@ func TestViewTurnsPNGUpright(t *testing.T) {
 }
 
 // sendsSegment reports whether a JPEG has a segment of marker.
-func sendsSegment(t *testing.T, data []byte, marker byte) (jpegSegment, bool) {
+func sendsSegment(t *testing.T, data []byte, marker byte) bool {
 	t.Helper()
 	segments, _, ok := jpegSegments(data)
 	if !ok {
 		t.Fatal("the sent JPEG cannot be walked")
 	}
-	for _, seg := range segments {
-		if seg.marker == marker {
-			return seg, true
-		}
-	}
-	return jpegSegment{}, false
+	return slices.ContainsFunc(segments, func(seg jpegSegment) bool { return seg.marker == marker })
 }
 
 // A JPEG whose Exif holds GPS goes as it is stored, without its Exif and
@@ -241,10 +236,10 @@ func TestViewDropsJPEGExif(t *testing.T) {
 	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "gps.jpg"})
 	images(t, r)
 	sent := r.Content[1].Data
-	if _, ok := sendsSegment(t, sent, jpegAPP1); ok || bytes.Contains(sent, []byte("Exif")) || bytes.Contains(sent, []byte("shot at home")) {
+	if sendsSegment(t, sent, jpegAPP1) || bytes.Contains(sent, []byte("Exif")) || bytes.Contains(sent, []byte("shot at home")) {
 		t.Fatal("the sent JPEG still has its Exif or its comment")
 	}
-	if _, ok := sendsSegment(t, sent, jpegAPP2); !ok {
+	if !sendsSegment(t, sent, jpegAPP2) {
 		t.Fatal("the sent JPEG lost its ICC profile")
 	}
 	if len(sent) != len(data)-len(exifOf(map[uint16]uint16{gpsIFD: 26}))-len("shot at home")-jpegHeaderLen {
@@ -422,44 +417,6 @@ func TestViewRefusesText(t *testing.T) {
 	wantContains(t, r, "is not an image view shows")
 }
 
-// heicHead is the head of a HEIC file.
-const heicHead = "\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"
-
-// Off macOS a HEIC file is refused, with how to convert it.
-func TestViewRefusesHEICOffMacOS(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	s.system = "linux"
-	writeFile(t, filepath.Join(ws, "photo.heic"), heicHead)
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "photo.heic"})
-	wantStatus(t, r, models.ToolResultStatusFailed)
-	wantContains(t, r, "is a HEIC image, and view converts one only on macOS", `"$GOTATO_SCRATCHPAD/photo.jpg"`)
-}
-
-// On macOS a HEIC file is converted with sips and sent as a JPEG.
-func TestViewConvertsHEIC(t *testing.T) {
-	if runtime.GOOS != "darwin" {
-		t.Skip("sips is macOS's")
-	}
-	if _, err := exec.LookPath("sips"); err != nil {
-		t.Skip("no sips")
-	}
-	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.png", encodePNG(t, gradient(64, 48)))
-	heic := filepath.Join(ws, "photo.heic")
-	if out, err := exec.Command("sips", "-s", "format", "heic", filepath.Join(ws, "photo.png"), "--out", heic).CombinedOutput(); err != nil {
-		t.Skipf("sips cannot write HEIC here: %v: %s", err, out)
-	}
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "photo.heic"})
-	img := images(t, r)[0]
-	if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 48 || r.Content[1].MIMEType != mimeJPEG {
-		t.Fatalf("sent %s %v, want a 64×48 JPEG", r.Content[1].MIMEType, img.Bounds())
-	}
-	wantContains(t, r, "photo.heic: JPEG converted from HEIC, 64×48 pixels.")
-	if entries, _ := os.ReadDir(filepath.Join(s.cfg.ScratchDir, string(testSession))); len(entries) != 0 {
-		t.Fatalf("the Scratchpad keeps %d files, want the converted copy removed", len(entries))
-	}
-}
-
 // read refuses an image and points to view.
 func TestReadPointsToView(t *testing.T) {
 	s, ws := newTestSandbox(t)
@@ -467,28 +424,6 @@ func TestReadPointsToView(t *testing.T) {
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "pic.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "with the view tool")
-}
-
-// webpChunk is a WebP chunk of fourCC with data.
-func webpChunk(fourCC string, data []byte) []byte {
-	return append(binary.LittleEndian.AppendUint32([]byte(fourCC), uint32(len(data))), data...)
-}
-
-// A WebP goes as it is, without its Exif chunk, its flags and size to match.
-func TestViewWebPWithoutExif(t *testing.T) {
-	s, ws := newTestSandbox(t)
-	vp8x := []byte{0x08, 0, 0, 0, 63, 1, 0, 199, 0, 0} // the Exif flag, then 320-1 and 200-1
-	body := append(append([]byte("WEBP"), webpChunk("VP8X", vp8x)...), webpChunk("EXIF", []byte("GPS!"))...)
-	file := append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(body))), body...)
-	writeImage(t, ws, "pic.webp", file)
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "pic.webp"})
-	wantStatus(t, r, models.ToolResultStatusOK)
-	sent := r.Content[1].Data
-	if r.Content[1].MIMEType != mimeWebP || bytes.Contains(sent, []byte("GPS!")) || sent[20]&webpMetadataFlags != 0 ||
-		int(binary.LittleEndian.Uint32(sent[4:])) != len(sent)-webpChunkHead {
-		t.Fatalf("sent %s % x, want the WebP without its Exif", r.Content[1].MIMEType, sent)
-	}
-	wantContains(t, r, "pic.webp: WebP, 320×200 pixels.")
 }
 
 func TestViewScratchpadSetsScratchpadMetadata(t *testing.T) {

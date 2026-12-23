@@ -32,16 +32,51 @@ func testGit(t *testing.T, root string) func(...string) {
 	}
 }
 
-func TestGitVersions(t *testing.T) {
-	root := t.TempDir()
-	git := testGit(t, root)
-	check := func(dir, path, before, after string, want error) {
+// versionCheck returns a check of the two versions of a file, or of why there
+// are none, that the window reads from Git for a folder.
+func versionCheck(t *testing.T) func(dir, path, before, after string, want error) {
+	t.Helper()
+	return func(dir, path, before, after string, want error) {
 		t.Helper()
 		gotBefore, gotAfter, err := gitVersions(t.Context(), dir, path)
 		if !errors.Is(err, want) || gotBefore != before || gotAfter != after {
 			t.Errorf("%s: got (%.40q, %.40q, %v), want (%.40q, %.40q, %v)", path, gotBefore, gotAfter, err, before, after, want)
 		}
 	}
+}
+
+// checkFilesWithoutHead checks files the last commit does not hold, up to the
+// size and of the text that can be compared.
+func checkFilesWithoutHead(t *testing.T, root, sub string) {
+	t.Helper()
+	check := versionCheck(t)
+	check(sub, writeVersion(t, sub, "-file 1 with spaces", "new"), "", "new", nil)
+	check(root, writeVersion(t, root, ":(glob)*", "literal"), "", "literal", nil)
+	check(root, writeVersion(t, root, "invalid", "\xff"), "", "", errDiffBinary)
+	check(root, writeVersion(t, root, "over", strings.Repeat("x", diffMaxBytes+1)), "", "", errDiffLarge)
+	atLimit := strings.Repeat("x", diffMaxBytes)
+	check(root, writeVersion(t, root, "limit", atLimit), "", atLimit, nil)
+}
+
+// checkLinkOutside checks that a link out of the repository gives no version,
+// neither of itself nor of a file behind it.
+func checkLinkOutside(t *testing.T, sub string) {
+	t.Helper()
+	check := versionCheck(t)
+	outside := t.TempDir()
+	writeVersion(t, outside, "secret", "private")
+	link := filepath.Join(sub, "link")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	check(sub, link, "", "", errNoRevision)
+	check(sub, filepath.Join(link, "secret"), "", "", errNoRevision)
+}
+
+func TestGitVersions(t *testing.T) {
+	root := t.TempDir()
+	git := testGit(t, root)
+	check := versionCheck(t)
 
 	sub := filepath.Join(root, "workspace")
 	if err := os.Mkdir(sub, 0o700); err != nil {
@@ -78,27 +113,14 @@ func TestGitVersions(t *testing.T) {
 	git("init", "-q", "nested")
 	check(root, writeVersion(t, nested, "file", "from another repository"), "", "", errNoRevision)
 	check(root, filepath.Join(root, "missing"), "", "", errNoRevision)
-	check(sub, writeVersion(t, sub, "-file 1 with spaces", "new"), "", "new", nil)
-	check(root, writeVersion(t, root, ":(glob)*", "literal"), "", "literal", nil)
+	checkFilesWithoutHead(t, root, sub)
 	check(root, binary, "", "", errDiffBinary)
 	check(root, large, "", "", errDiffLarge)
-	check(root, writeVersion(t, root, "invalid", "\xff"), "", "", errDiffBinary)
-	check(root, writeVersion(t, root, "over", strings.Repeat("x", diffMaxBytes+1)), "", "", errDiffLarge)
-	atLimit := strings.Repeat("x", diffMaxBytes)
-	check(root, writeVersion(t, root, "limit", atLimit), "", atLimit, nil)
 
 	check(root, sub, "", "", errNoRevision)
 	check(root, name, "", "", errNoRevision)
 	check(sub, deleted, "", "", errNoRevision)
-	outside := t.TempDir()
-	writeVersion(t, outside, "secret", "private")
-	link := filepath.Join(sub, "link")
-	if err := os.Symlink(outside, link); err != nil {
-		t.Fatal(err)
-	}
-	check(sub, link, "", "", errNoRevision)
-	check(sub, filepath.Join(link, "secret"), "", "", errNoRevision)
-
+	checkLinkOutside(t, sub)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if _, _, err := gitVersions(ctx, root, path); !errors.Is(err, context.Canceled) {

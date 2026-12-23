@@ -64,7 +64,8 @@ func TestChatSplitsParallelCallsThatShareOrLackAnIndex(t *testing.T) {
 			done, `[DONE]`,
 		}},
 		{"null index, one chunk", []string{
-			`{"choices":[{"delta":{"tool_calls":[{"index":null,"id":"call_a","type":"function","function":{"name":"echo","arguments":"{\"q\":\"a\"}"},` + signed + `},{"index":null,"id":"call_b","type":"function","function":{"name":"lookup","arguments":"{\"q\":\"b\"}"}}]}}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":null,"id":"call_a","type":"function","function":{"name":"echo","arguments":"{\"q\":\"a\"}"},` +
+				signed + `},{"index":null,"id":"call_b","type":"function","function":{"name":"lookup","arguments":"{\"q\":\"b\"}"}}]}}]}`,
 			done, `[DONE]`,
 		}},
 		{"every call at index 0", []string{

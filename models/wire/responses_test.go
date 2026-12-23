@@ -14,7 +14,7 @@ import (
 var gptTestModel = models.ModelConfig{Name: "gpt-test", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}
 
 func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
-	token := testToken("account-test")
+	token := testToken()
 	var request struct {
 		Model        string            `json:"model"`
 		Store        bool              `json:"store"`
@@ -38,11 +38,13 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		writeSSE(t, w, `{"type":"response.output_item.added","output_index":0,"item":{"type":"reasoning","id":"rs_1"}}`)
 		writeSSE(t, w, `{"type":"response.reasoning_summary_text.delta","output_index":0,"delta":"thinking"}`)
-		writeSSE(t, w, `{"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1","summary":[{"type":"summary_text","text":"thinking"}],"encrypted_content":"opaque"}}`)
+		writeSSE(t, w, `{"type":"response.output_item.done","output_index":0,"item":{"type":"reasoning","id":"rs_1",`+
+			`"summary":[{"type":"summary_text","text":"thinking"}],"encrypted_content":"opaque"}}`)
 		writeSSE(t, w, `{"type":"response.output_item.added","output_index":1,"item":{"type":"message","role":"assistant"}}`)
 		writeSSE(t, w, `{"type":"response.output_text.delta","output_index":1,"delta":"hello"}`)
 		writeSSE(t, w, `{"type":"response.output_item.done","output_index":1,"item":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"}]}}`)
-		writeSSE(t, w, `{"type":"response.completed","response":{"id":"resp_1","status":"completed","usage":{"input_tokens":2,"output_tokens":3,"total_tokens":5,"input_tokens_details":{"cached_tokens":1}}}}`)
+		writeSSE(t, w, `{"type":"response.completed","response":{"id":"resp_1","status":"completed",`+
+			`"usage":{"input_tokens":2,"output_tokens":3,"total_tokens":5,"input_tokens_details":{"cached_tokens":1}}}}`)
 	}))
 	defer server.Close()
 
@@ -73,7 +75,7 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 	if events[0].Kind != models.ModelEventKindReasoningDelta || events[0].Text != "thinking" {
 		t.Fatalf("reasoning event = %+v", events[0])
 	}
-	if events[1].Kind != models.ModelEventKindReasoningDone || string(events[1].ReasoningArtifact) == "" {
+	if events[1].Kind != models.ModelEventKindReasoningDone || len(events[1].ReasoningArtifact) == 0 {
 		t.Fatalf("reasoning done event = %+v", events[1])
 	}
 	if events[2].Kind != models.ModelEventKindTextDelta || events[2].Text != "hello" {
@@ -98,7 +100,8 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 
 func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 	artifact := []byte(`{"type":"reasoning","id":"rs_1","encrypted_content":"opaque"}`)
-	body, _, err := encodeResponsesRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: artifact}}}, models.UserMessage("next")}})
+	reasoned := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: artifact}}}
+	body, _, err := encodeResponsesRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{reasoned, models.UserMessage("next")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +160,7 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 }
 
 func TestResponsesStreamReassemblesToolCall(t *testing.T) {
-	token := testToken("account-test")
+	token := testToken()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		name := providerFunctionName("demo.echo")
@@ -200,7 +203,7 @@ func TestResponsesStreamReassemblesToolCall(t *testing.T) {
 }
 
 func TestResponsesCallWithoutCallIDFailsTheStream(t *testing.T) {
-	token := testToken("account-test")
+	token := testToken()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		// A function_call item with a name but no call_id can never be
@@ -269,7 +272,7 @@ func responsesCallsAndStop(t *testing.T, events ...string) ([]models.ToolCall, m
 		}
 	}))
 	defer server.Close()
-	client, err := New(Responses{}, Connection{Endpoint: server.URL, APIKey: testToken("account-test")}, gptTestModel)
+	client, err := New(Responses{}, Connection{Endpoint: server.URL, APIKey: testToken()}, gptTestModel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,12 +296,14 @@ func responsesCallsAndStop(t *testing.T, events ...string) ([]models.ToolCall, m
 	}
 }
 
-func testToken(accountID string) string {
+// testToken is an unsigned token shaped like a ChatGPT sign-in's, with an
+// account ID in its claims.
+func testToken() string {
 	encode := func(value string) string {
 		return base64.RawURLEncoding.EncodeToString([]byte(value))
 	}
 	payload, _ := json.Marshal(map[string]any{
-		"https://api.openai.com/auth": map[string]string{"chatgpt_account_id": accountID},
+		"https://api.openai.com/auth": map[string]string{"chatgpt_account_id": "account-test"},
 	})
 	return encode(`{"alg":"none"}`) + "." + encode(string(payload)) + ".signature"
 }

@@ -272,7 +272,8 @@ func TestGoogleGeminiProviderConnectsAndCustomGeminiWireLoadsCleanly(t *testing.
 	}
 	dir := t.TempDir()
 	write(t, dir, contract.KeyFile, "GEMINI_API_KEY=gem-key\n")
-	write(t, dir, contract.ModelsFile, `{"providers": {"custom-gemini": {"name": "Custom Gemini", "wire": "google-gemini", "key": "GEMINI_API_KEY", "endpoint": "https://example.invalid/v1beta/models", "models": {"g1": {"window": 100000}}}}}`)
+	write(t, dir, contract.ModelsFile, `{"providers": {"custom-gemini": {"name": "Custom Gemini", "wire": "google-gemini", `+
+		`"key": "GEMINI_API_KEY", "endpoint": "https://example.invalid/v1beta/models", "models": {"g1": {"window": 100000}}}}}`)
 	s := Read(cat, dir, env{}.get)
 	if len(s.Problems()) != 0 {
 		t.Fatalf("problems = %v, want none", s.Problems())

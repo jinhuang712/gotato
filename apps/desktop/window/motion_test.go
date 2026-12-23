@@ -68,8 +68,8 @@ func same(a, b *image.RGBA) bool {
 	if a.Bounds().Size() != b.Bounds().Size() {
 		return false
 	}
-	for y := 0; y < a.Bounds().Dy(); y++ {
-		for x := 0; x < a.Bounds().Dx(); x++ {
+	for y := range a.Bounds().Dy() {
+		for x := range a.Bounds().Dx() {
 			if a.RGBAAt(a.Bounds().Min.X+x, a.Bounds().Min.Y+y) != b.RGBAAt(b.Bounds().Min.X+x, b.Bounds().Min.Y+y) {
 				return false
 			}

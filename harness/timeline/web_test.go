@@ -38,7 +38,7 @@ func TestLedgerHoldsTheWeb(t *testing.T) {
 		if title := titles[c.ID]; title != "" {
 			meta[contract.MetaTitle] = title
 		}
-		events = append(events, toolRun(q, c.ID, c.ToolID, status, "", meta)...)
+		events = append(events, q.toolRun(c.ID, c.ToolID, status, "", meta)...)
 	}
 	events = append(events, core.SessionRewound{Header: q.stored(), Kept: 0})
 	l := fold(events).Ledger()

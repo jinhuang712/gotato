@@ -61,8 +61,8 @@ func TestRulesAreSavedAfterAPause(t *testing.T) {
 	if c := got[0].change.Rules; c == nil || c.From != want.from || c.Text != want.text || got[0].change.Name != nil || got[0].change.Folders != nil {
 		t.Errorf("the change is %+v, want rules from %q to %q", got[0].change, want.from, want.text)
 	}
-	if r.daemon.spaces.rulesOf("taxes") != want.text {
-		t.Errorf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	if r.daemon.spaces.taxRules() != want.text {
+		t.Errorf("the file holds %q", r.daemon.spaces.taxRules())
 	}
 }
 
@@ -77,7 +77,7 @@ func TestRulesAreSavedAsTheFieldIsLeftAndTheViewCloses(t *testing.T) {
 	if c := got[0].change.Rules; c == nil || c.Text != "Be brief." {
 		t.Fatalf("leaving the field sent %+v", got[0].change)
 	}
-	r.until("the file is saved", func() bool { return r.daemon.spaces.rulesOf("taxes") == "Be brief." })
+	r.until("the file is saved", func() bool { return r.daemon.spaces.taxRules() == "Be brief." })
 	r.typeRules("Be brief and kind.")
 	r.tt.Key(0, ui.KeyEscape)
 	got = r.wantSent(2)
@@ -110,7 +110,7 @@ func TestTwoSavesInARowStartFromTheLastSavedText(t *testing.T) {
 	if first.From != taxesSpace().Rules || first.Text != "One." || second.From != "One." || second.Text != "One. Two." {
 		t.Errorf("the saves are %+v and %+v", first, second)
 	}
-	r.until("the file is saved", func() bool { return r.daemon.spaces.rulesOf("taxes") == "One. Two." })
+	r.until("the file is saved", func() bool { return r.daemon.spaces.taxRules() == "One. Two." })
 	r.wantRules("after both", "One. Two.")
 }
 
@@ -118,7 +118,7 @@ func TestTwoSavesInARowStartFromTheLastSavedText(t *testing.T) {
 // is overwritten, the text stays, and the person says which text stands.
 func TestAConflictOverwritesNothingUntilTheAnswer(t *testing.T) {
 	r := spaceView(t, "taxes")
-	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.daemon.spaces.setTaxRules("The Agent wrote this.")
 	r.typeRules("Mine.")
 	r.tt.Advance(rulesPause)
 	r.wantSent(1)
@@ -129,8 +129,8 @@ func TestAConflictOverwritesNothingUntilTheAnswer(t *testing.T) {
 		}
 	}
 	r.wantRules("with the conflict", "Mine.")
-	if r.daemon.spaces.rulesOf("taxes") != "The Agent wrote this." {
-		t.Fatalf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	if r.daemon.spaces.taxRules() != "The Agent wrote this." {
+		t.Fatalf("the file holds %q", r.daemon.spaces.taxRules())
 	}
 	r.tt.Type(" More.")
 	r.tt.Advance(2 * rulesPause)
@@ -144,8 +144,8 @@ func TestAConflictOverwritesNothingUntilTheAnswer(t *testing.T) {
 		t.Errorf("Keep mine sent %+v", c)
 	}
 	r.until("the conflict ends", func() bool { return !r.shows("The rules were changed meanwhile.") })
-	if r.daemon.spaces.rulesOf("taxes") != "Mine. More." {
-		t.Errorf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	if r.daemon.spaces.taxRules() != "Mine. More." {
+		t.Errorf("the file holds %q", r.daemon.spaces.taxRules())
 	}
 	r.wantRules("after Keep mine", "Mine. More.")
 }
@@ -153,7 +153,7 @@ func TestAConflictOverwritesNothingUntilTheAnswer(t *testing.T) {
 // Use the new text drops the person's text for the file's, and sends nothing.
 func TestUseTheNewTextTakesTheFilesText(t *testing.T) {
 	r := spaceView(t, "taxes")
-	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.daemon.spaces.setTaxRules("The Agent wrote this.")
 	r.typeRules("Mine.")
 	r.tt.Advance(rulesPause)
 	r.wantSent(1)
@@ -172,7 +172,7 @@ func TestUseTheNewTextTakesTheFilesText(t *testing.T) {
 // shows both as it opens again.
 func TestALeftConflictKeepsTheTypedText(t *testing.T) {
 	r := spaceView(t, "taxes")
-	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.daemon.spaces.setTaxRules("The Agent wrote this.")
 	r.typeRules("Mine.")
 	r.tt.Key(0, ui.KeyEscape)
 	r.wantSent(1)
@@ -209,15 +209,15 @@ func TestClosingTheWindowKeepsTheRules(t *testing.T) {
 		close(gate)
 	}()
 	r.app.Close()
-	if got := r.daemon.spaces.rulesOf("taxes"); got != "Mine. More." {
+	if got := r.daemon.spaces.taxRules(); got != "Mine. More." {
 		t.Errorf("the file holds %q", got)
 	}
 
 	r = spaceView(t, "taxes")
 	r.typeRules("Mine.")
-	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.daemon.spaces.setTaxRules("The Agent wrote this.")
 	r.app.Close()
-	if got := r.daemon.spaces.rulesOf("taxes"); got != "The Agent wrote this." {
+	if got := r.daemon.spaces.taxRules(); got != "The Agent wrote this." {
 		t.Errorf("closing wrote %q over the Agent's text", got)
 	}
 }
@@ -229,7 +229,7 @@ func TestAConflictOutlivesTheWindow(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.app.prefs.path = path
 	r.typeRules("Mine.")
-	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.daemon.spaces.setTaxRules("The Agent wrote this.")
 	r.app.Close()
 
 	r = spaceView(t, "taxes")
@@ -238,7 +238,7 @@ func TestAConflictOutlivesTheWindow(t *testing.T) {
 	delete(r.app.spaces.rules, "taxes")
 	r.app.prefs.path = path
 	r.app.prefs.Set(loadPrefs(path))
-	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.daemon.spaces.setTaxRules("The Agent wrote this.")
 	r.app.spaces.reload()
 	r.pump("the list is read", func() bool {
 		w, _ := r.app.spaces.byID("taxes")
@@ -252,7 +252,7 @@ func TestAConflictOutlivesTheWindow(t *testing.T) {
 	if err := r.tt.Click("Keep mine"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("the text is saved", func() bool { return r.daemon.spaces.rulesOf("taxes") == "Mine." })
+	r.until("the text is saved", func() bool { return r.daemon.spaces.taxRules() == "Mine." })
 	r.pump("the window knows", func() bool { return !r.app.spaces.rules["taxes"].dirty() })
 	r.app.Close()
 	if left := loadPrefs(path).RulesLeft; len(left) != 0 {
@@ -264,12 +264,12 @@ func TestAConflictOutlivesTheWindow(t *testing.T) {
 // nothing that is not saved, and is left out of it when they did.
 func TestTheAgentsChangeOfTheRules(t *testing.T) {
 	r := spaceView(t, "taxes")
-	r.daemon.spaces.setRules("taxes", "The Agent wrote this.")
+	r.daemon.spaces.setTaxRules("The Agent wrote this.")
 	r.app.spaces.reload()
 	r.until("the field takes it", func() bool { return r.rulesArea().Value == "The Agent wrote this." })
 
 	r.typeRules("Typed, not saved.")
-	r.daemon.spaces.setRules("taxes", "The Agent wrote that.")
+	r.daemon.spaces.setTaxRules("The Agent wrote that.")
 	r.app.spaces.reload()
 	reads := r.daemon.spaces.readCount()
 	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
@@ -296,8 +296,8 @@ func TestARefusedSaveKeepsTheText(t *testing.T) {
 	r.tt.Type(" Again.")
 	r.tt.Advance(rulesPause)
 	r.until("the line goes", func() bool { return !r.shows("The rules were not saved") })
-	if r.daemon.spaces.rulesOf("taxes") != "Mine. Again." {
-		t.Errorf("the file holds %q", r.daemon.spaces.rulesOf("taxes"))
+	if r.daemon.spaces.taxRules() != "Mine. Again." {
+		t.Errorf("the file holds %q", r.daemon.spaces.taxRules())
 	}
 }
 
@@ -331,7 +331,10 @@ func TestTheViewListsTheRulesOfTheWorkspaceAndItsFolders(t *testing.T) {
 		t.Fatal("a rule shows before there is one")
 	}
 	r.daemon.rules.mu.Lock()
-	r.daemon.rules.kept = append(keptSample(), contract.AtomicRuleInfo{Slug: "months", Layer: contract.RuleScopeWorkspace, Source: receipts, Path: receipts + "/.gotato/rules/months.md", Body: theirs, Enabled: true})
+	r.daemon.rules.kept = append(keptSample(), contract.AtomicRuleInfo{
+		Slug: "months", Layer: contract.RuleScopeWorkspace, Body: theirs, Enabled: true,
+		Source: receipts, Path: receipts + "/.gotato/rules/months.md",
+	})
 	r.daemon.rules.mu.Unlock()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeRules})
 	r.until("the rules show", func() bool { return r.shows(theirs) })
@@ -389,7 +392,8 @@ func TestTheViewNamesTheBrokenRuleFilesOfItsPlaces(t *testing.T) {
 	r.daemon.rules.mu.Unlock()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeRules})
 	r.until("the broken files show", func() bool { return r.shows("euros.md: unclosed frontmatter.") })
-	want := "euros.md: unclosed frontmatter.\nReceipts\nmonths.md: symlinked rule files are not allowed.\nDownloads\n.gotato must not be a symlink.\nScans\nThe rules could not be read: permission denied.\nSkills"
+	want := "euros.md: unclosed frontmatter.\nReceipts\nmonths.md: symlinked rule files are not allowed.\n" +
+		"Downloads\n.gotato must not be a symlink.\nScans\nThe rules could not be read: permission denied.\nSkills"
 	if !r.shows(want) {
 		t.Errorf("the view shows %q, want %q", r.tt.Texts(), want)
 	}

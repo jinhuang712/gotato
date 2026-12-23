@@ -159,13 +159,16 @@ func TestAReplyHasTheRulesItWasGiven(t *testing.T) {
 func TestAFileOfInstructionsIsOneRule(t *testing.T) {
 	file := "# How to work\n\n" + shortRule + "\n- The rules in /w/alpha/AGENTS.md were removed and no longer apply."
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, inAlpha + "\n\n<instructions layer=\"global\" path=\"/g/AGENTS.md\">Be kind.</instructions>\n<instructions layer=\"workspace\" path=\"/w/alpha/AGENTS.md\">\n" + file + "\n</instructions>"})
+	k.asks("1", [2]string{inContext, inAlpha + "\n\n<instructions layer=\"global\" path=\"/g/AGENTS.md\">Be kind.</instructions>\n" +
+		"<instructions layer=\"workspace\" path=\"/w/alpha/AGENTS.md\">\n" + file + "\n</instructions>"})
 	k.says("one")
 	k.ends(core.RunStatusCompleted)
-	k.asks("2", [2]string{rulesChanged, "The rules in /w/alpha/AGENTS.md were removed during this conversation. The replies above were given the earlier rules, which said something else. Those rules no longer apply."})
+	k.asks("2", [2]string{rulesChanged, "The rules in /w/alpha/AGENTS.md were removed during this conversation. " +
+		"The replies above were given the earlier rules, which said something else. Those rules no longer apply."})
 	k.says("two")
 	k.ends(core.RunStatusCompleted)
-	k.asks("3", [2]string{rulesChanged, "Multiple rules were updated during this conversation.\n- The rules in /g/AGENTS.md were removed and no longer apply.\n- The rules in /w/alpha/AGENTS.md were added:\n<instructions path=\"/w/alpha/AGENTS.md\">\nBe quick.\n</instructions>"})
+	k.asks("3", [2]string{rulesChanged, "Multiple rules were updated during this conversation.\n- The rules in /g/AGENTS.md were removed and no longer apply.\n" +
+		"- The rules in /w/alpha/AGENTS.md were added:\n<instructions path=\"/w/alpha/AGENTS.md\">\nBe quick.\n</instructions>"})
 	k.says("three")
 	s := fold(k.events)
 
@@ -194,13 +197,16 @@ func TestAChangeOfFolderIsToldOnTheMessage(t *testing.T) {
 	k.asks("3", [2]string{inContext, "<workspace_delta>\n<folder_instructions>\nNone.\n</folder_instructions>\n</workspace_delta>"})
 	k.says("three")
 	k.ends(core.RunStatusCompleted)
-	k.asks("4", [2]string{inContext, "<workspace_delta>\n<workspace>\nWorkspace: Taxes &lt;2026&gt;\nThe work is in these folders:\n- /w/a\nCommands start in /g/ws/t1, so name files by absolute paths. More.\n</workspace>\n</workspace_delta>"})
+	k.asks("4", [2]string{inContext, "<workspace_delta>\n<workspace>\nWorkspace: Taxes &lt;2026&gt;\nThe work is in these folders:\n- /w/a\n" +
+		"Commands start in /g/ws/t1, so name files by absolute paths. More.\n</workspace>\n</workspace_delta>"})
 	k.says("four")
 	k.ends(core.RunStatusCompleted)
-	k.asks("5", [2]string{inContext, "<workspace_delta>\n<workspace>\nWorkspace: Taxes\nThe work is in these folders:\n- /w/a\nCommands start in /g/ws/t1, so name files by absolute paths. More.\n</workspace>\n</workspace_delta>"})
+	k.asks("5", [2]string{inContext, "<workspace_delta>\n<workspace>\nWorkspace: Taxes\nThe work is in these folders:\n- /w/a\n" +
+		"Commands start in /g/ws/t1, so name files by absolute paths. More.\n</workspace>\n</workspace_delta>"})
 	k.says("five")
 	k.ends(core.RunStatusCompleted)
-	k.asks("6", [2]string{inContext, "<workspace_delta>\n<workspace>\nUnbound conversation (no project folder or named Workspace assigned yet).\nDefault working directory: /g/workspace\n</workspace>\n</workspace_delta>"})
+	k.asks("6", [2]string{inContext, "<workspace_delta>\n<workspace>\nUnbound conversation (no project folder or named Workspace assigned yet).\n" +
+		"Default working directory: /g/workspace\n</workspace>\n</workspace_delta>"})
 	k.says("six")
 	s := fold(k.events)
 

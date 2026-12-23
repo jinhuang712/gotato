@@ -226,7 +226,10 @@ func usageEvents(t *testing.T, reads []string, turns []usageTurn) []core.Event {
 // usageApp is the sample App with the usage conversation open: its model has
 // rates and keeps its cache an hour. The clock stands at fixedNow, usageAge
 // after the last request, which leaves 42 minutes.
-func usageApp(t *testing.T) (*App, *conversation) { return usageAppOf(t, usageReads, usageTurns) }
+func usageApp(t *testing.T) (*App, *conversation) {
+	t.Helper()
+	return usageAppOf(t, usageReads, usageTurns)
+}
 
 // usageAppOf is usageApp where the conversation reads the given files and makes
 // the given requests.

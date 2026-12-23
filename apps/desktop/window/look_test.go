@@ -18,8 +18,7 @@ func TestAPanelHasALightUpperEdgeInTheDark(t *testing.T) {
 	tt.Frame()
 	img := tt.Image()
 	middle := img.Bounds().Dx() / 2
-	edge, _, _, _ := img.At(middle, 0).RGBA()
-	inside, _, _, _ := img.At(middle, img.Bounds().Dy()/2).RGBA()
+	edge, inside := img.RGBAAt(middle, 0).R, img.RGBAAt(middle, img.Bounds().Dy()/2).R
 	if edge <= inside {
 		t.Errorf("the edge is %#x and the inside %#x", edge, inside)
 	}

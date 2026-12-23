@@ -139,7 +139,7 @@ type cliRunWant struct {
 	status, answer string
 }
 
-func (got cliRunCapture) requireReceipt(t *testing.T, status, answer, message string, runs ...cliRunWant) {
+func (c cliRunCapture) requireReceipt(t *testing.T, status, answer, message string, runs ...cliRunWant) {
 	t.Helper()
 	var receipt struct {
 		SessionID string `json:"session_id"`
@@ -154,12 +154,12 @@ func (got cliRunCapture) requireReceipt(t *testing.T, status, answer, message st
 			Usage  models.Usage `json:"usage"`
 		} `json:"runs"`
 	}
-	if err := json.Unmarshal([]byte(got.stdout), &receipt); err != nil || !utf8.ValidString(got.stdout) {
-		t.Fatalf("receipt = %q: %v", got.stdout, err)
+	if err := json.Unmarshal([]byte(c.stdout), &receipt); err != nil || !utf8.ValidString(c.stdout) {
+		t.Fatalf("receipt = %q: %v", c.stdout, err)
 	}
 	if receipt.SessionID == "" || !receipt.Temporary || receipt.Status != status ||
 		receipt.Answer != answer || receipt.Error != message || len(receipt.Runs) != len(runs) {
-		t.Fatalf("unexpected receipt: %s", got.stdout)
+		t.Fatalf("unexpected receipt: %s", c.stdout)
 	}
 	ids := make(map[string]bool)
 	for i, run := range receipt.Runs {

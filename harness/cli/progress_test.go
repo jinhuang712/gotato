@@ -20,7 +20,7 @@ var ansiCodes = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
 
 func inkOf(g [5][5]cell) []string {
 	rows := make([]string, len(g))
-	for y, row := range g {
+	for y, row := range &g {
 		for _, c := range row {
 			if c.rgb != "" {
 				rows[y] += "#"

@@ -255,7 +255,9 @@ func TestMeasureMemoryPerSession(t *testing.T) {
 	}
 	writeMeasures(t, "sessions", []measure{
 		{ID: "m4_rss_per_session", Name: "Memory for one more Session (M4)", Value: (more - base) / measureSessionsMore, Unit: "MB/Session",
-			How: fmt.Sprintf("the real program as a Daemon, one Client watching its notices; %d Sessions created through POST %s (not run, no key), RSS %.1f MB; %d more, RSS %.1f MB; (RSS(n+k) - RSS(n)) / k, each RSS read with ps 2 s after its batch",
+			How: fmt.Sprintf("the real program as a Daemon, one Client watching its notices; "+
+				"%d Sessions created through POST %s (not run, no key), RSS %.1f MB; %d more, RSS %.1f MB; "+
+				"(RSS(n+k) - RSS(n)) / k, each RSS read with ps 2 s after its batch",
 				measureSessionsBase, contract.RouteSessions, base, measureSessionsMore, more)},
 	})
 }

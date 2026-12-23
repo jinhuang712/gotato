@@ -32,19 +32,7 @@ func TestSettingsChangeWhileATaskRuns(t *testing.T) {
 	d.file("started")
 
 	prefs := filepath.Join(d.data, "window.json")
-	d.app.ToggleSettings()
-	d.press("Appearance")
-	d.press("Dark")
-	d.press("MCP servers")
-	d.press("Turn off vault")
-	d.until("Turn on vault")
-	d.press("Models")
-	d.until("Claude Haiku 5.5")
-	d.makeDefault("Claude Sonnet 5.5")
-	if err := window.Configure(prefs, map[string]string{"keymap.search": "CmdOrCtrl+Shift+Y"}); err != nil {
-		t.Fatal(err)
-	}
-	d.tt.Key(0, ui.KeyEscape)
+	d.changesSettings(prefs)
 	d.until("Run the checks", "Stop", "Settings changed. They take effect after this task.")
 
 	d.write("go", "")
@@ -91,6 +79,26 @@ func TestSettingsChangeWhileATaskRuns(t *testing.T) {
 	}
 	other.reply <- testkit.Text("On the new one.")
 	d.until("On the new one.")
+}
+
+// changesSettings opens Settings, picks the dark theme, turns the MCP server
+// off and makes another model the default, sets a shortcut as the gotato command
+// does, and closes Settings.
+func (d *day) changesSettings(prefs string) {
+	d.t.Helper()
+	d.app.ToggleSettings()
+	d.press("Appearance")
+	d.press("Dark")
+	d.press("MCP servers")
+	d.press("Turn off vault")
+	d.until("Turn on vault")
+	d.press("Models")
+	d.until("Claude Haiku 5.5")
+	d.makeDefault("Claude Sonnet 5.5")
+	if err := window.Configure(prefs, map[string]string{"keymap.search": "CmdOrCtrl+Shift+Y"}); err != nil {
+		d.t.Fatal(err)
+	}
+	d.tt.Key(0, ui.KeyEscape)
 }
 
 // makeDefault makes a model of the open Models page the default, by its menu.

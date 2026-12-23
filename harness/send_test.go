@@ -134,20 +134,20 @@ func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
 	<-st.peerInterrupted
 	eventually(t, "peer settled after interrupt", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) >= 1 })
 
-	if res, err := r.h.runSend(t.Context(), models.ToolUse{
-		SessionID: models.SessionID(parent.ID),
-		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "steer-note", Delivery: contract.SendDeliverySteer}),
-	}, nil); err != nil || res.Status != models.ToolResultStatusOK {
-		t.Fatalf("steer send = %+v err=%v", res, err)
+	sends := func(what, message, delivery string) {
+		t.Helper()
+		res, err := r.h.runSend(t.Context(), models.ToolUse{
+			SessionID: models.SessionID(parent.ID),
+			Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: message, Delivery: delivery}),
+		}, nil)
+		if err != nil || res.Status != models.ToolResultStatusOK {
+			t.Fatalf("%s send = %+v err=%v", what, res, err)
+		}
 	}
+	sends("steer", "steer-note", contract.SendDeliverySteer)
 	<-st.peerSawSteer
 
-	if res, err := r.h.runSend(t.Context(), models.ToolUse{
-		SessionID: models.SessionID(parent.ID),
-		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "queue-note", Delivery: contract.SendDeliveryQueue}),
-	}, nil); err != nil || res.Status != models.ToolResultStatusOK {
-		t.Fatalf("queue send = %+v err=%v", res, err)
-	}
+	sends("queue", "queue-note", contract.SendDeliveryQueue)
 	<-st.peerSawQueue
 	eventually(t, "peer idle before must_respond", func() bool { return !r.h.isRunning(peerID) })
 

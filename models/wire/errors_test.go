@@ -76,7 +76,8 @@ var streamErrorCases = []struct {
 	{"responses failed server_error", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"server_error","message":"boom"}}}`}, true},
 	{"responses error rate limit", APIResponses, []string{`{"type":"error","code":"rate_limit_exceeded","message":"slow down"}`}, true},
 	{"responses failed invalid prompt", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"invalid_prompt","message":"bad"}}}`}, false},
-	{"responses failed plan limit", APIResponses, []string{`{"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"rate limit reached"}}}`}, false},
+	{"responses failed plan limit", APIResponses, []string{`{"type":"response.failed",` +
+		`"response":{"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"rate limit reached"}}}`}, false},
 	{"gemini unavailable", APIGemini, []string{`{"error":{"code":503,"status":"UNAVAILABLE","message":"Service unavailable"}}`}, true},
 	{"gemini invalid argument", APIGemini, []string{`{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"bad argument"}}`}, false},
 }

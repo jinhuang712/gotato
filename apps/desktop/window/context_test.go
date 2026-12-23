@@ -34,9 +34,10 @@ func pricedEvents(t *testing.T) []core.Event {
 		usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Model: pricedModel, Usage: models.Usage{
 			InputTokens: 10000 + 6000*n, CacheReadTokens: 6000 * (n - 1), CacheWriteTokens: 2400, OutputTokens: 180 * n}}
 		last := len(s) - 1
-		scripts = append(scripts, append(append(append(testkit.Script{}, s[:last]...), usage), s[last]))
+		scripts = append(scripts, slices.Insert(slices.Clone(s), last, usage))
 	}
-	tools := append(sampleTools()[:3], fact(contract.ToolBash, "Started in the background.", map[string]string{
+	tools := sampleTools()[:3]
+	tools = append(tools, fact(contract.ToolBash, "Started in the background.", map[string]string{
 		contract.MetaTaskID: "t1", contract.MetaPID: "4242", contract.MetaLog: "/tmp/t1.log"}))
 	ctx := context.Background()
 	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(scripts...)), core.WithTools(tools...))

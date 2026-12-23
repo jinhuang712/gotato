@@ -171,7 +171,11 @@ func TestTheModelIsToldOfTheScenarios(t *testing.T) {
 	}
 	writeFile(t, dir, contract.ModelsFile, `{"scenarios": {"code-review": {"context": "fork", "model": "`+sonnet+`", "effort": "high"}}}`)
 	changed := told(s.ID)
-	if !strings.HasPrefix(changed, first[:strings.Index(first, "hi")]) || !strings.Contains(changed, "- code-review (fork, "+sonnet+", effort high): review a change") {
+	opening, _, found := strings.Cut(first, "hi")
+	if !found {
+		t.Fatalf("the first Run is not told the prompt:\n%s", first)
+	}
+	if !strings.HasPrefix(changed, opening) || !strings.Contains(changed, "- code-review (fork, "+sonnet+", effort high): review a change") {
 		t.Errorf("after an edit the Run is told:\n%s", changed)
 	}
 

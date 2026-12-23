@@ -75,12 +75,11 @@ func startedCall(id string) func(e core.Event) bool {
 	}
 }
 
-// committedCall says whether an Event commits the result of the call id.
-func committedCall(id string) func(e core.Event) bool {
-	return func(e core.Event) bool {
-		c, ok := e.(core.ToolResultCommitted)
-		return ok && string(c.CallID) == id
-	}
+// c2Done says whether an Event commits the result of the call c2, where the
+// tests of a brief Run take it up.
+func c2Done(e core.Event) bool {
+	c, ok := e.(core.ToolResultCommitted)
+	return ok && string(c.CallID) == "c2"
 }
 
 // firstThought says whether an Event carries a piece of the model's
@@ -94,7 +93,7 @@ func firstThought(e core.Event) bool {
 // the next call rolls up over it, and once it has rolled the one before is
 // gone.
 func TestBriefLiveWorkRollsToTheNewestCall(t *testing.T) {
-	r := newBriefRun(t, committedCall("c2"), ui.TesterOptions{})
+	r := newBriefRun(t, c2Done, ui.TesterOptions{})
 	if !r.shows("c2") {
 		t.Fatalf("the live line does not show the first call: %q", r.tt.Texts())
 	}
@@ -111,7 +110,7 @@ func TestBriefLiveWorkRollsToTheNewestCall(t *testing.T) {
 
 // With the system's Reduce Motion on, the next call takes the line at once.
 func TestBriefLiveWorkSwapsAtOnceWithReduceMotion(t *testing.T) {
-	r := newBriefRun(t, committedCall("c2"), ui.TesterOptions{ReduceMotion: true})
+	r := newBriefRun(t, c2Done, ui.TesterOptions{ReduceMotion: true})
 	r.playUntil(startedCall("c4"))
 	if r.shows("c2") || !r.shows("c4") {
 		t.Errorf("with Reduce Motion the line did not swap at once: %q", r.tt.Texts())
@@ -171,7 +170,7 @@ func TestSnapshotBriefLiveWork(t *testing.T) {
 	shot := func(r *briefRun, name string) { ringShot(t, r.tt, filepath.Join(dir, name), workRing(t, r.tt)) }
 	shot(newBriefRun(t, firstThought, ui.TesterOptions{}), "roll-1-thinking")
 	shot(newBriefRun(t, startedCall("c2"), ui.TesterOptions{}), "roll-2-first-call")
-	r := newBriefRun(t, committedCall("c2"), ui.TesterOptions{})
+	r := newBriefRun(t, c2Done, ui.TesterOptions{})
 	r.playUntil(startedCall("c4"))
 	r.tt.Advance(foldTime / 8)
 	shot(r, "roll-3-rolling")
@@ -213,7 +212,7 @@ func TestSnapshotBriefLiveMotion(t *testing.T) {
 	never := func(core.Event) bool { return false }
 	r := newBriefRun(t, firstThought, ui.TesterOptions{})
 	motionFrames(t, r, filepath.Join(dir, "1-first-call"), func() { r.playUntil(startedCall("c2")) })
-	r = newBriefRun(t, committedCall("c2"), ui.TesterOptions{})
+	r = newBriefRun(t, c2Done, ui.TesterOptions{})
 	motionFrames(t, r, filepath.Join(dir, "2-roll"), func() { r.playUntil(startedCall("c4")) })
 	r = newBriefRun(t, startedCall("c4"), ui.TesterOptions{})
 	motionFrames(t, r, filepath.Join(dir, "3-unfold"), func() {

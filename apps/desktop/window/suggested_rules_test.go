@@ -94,11 +94,13 @@ func suggestions() []contract.RuleProposal {
 	return []contract.RuleProposal{
 		{ID: "off", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionDisable, Scope: contract.RuleScopeWorkspace, Workspace: "/work/alpha",
 			Required: true, Priority: "normal", Body: "Keep every reply under 40 words.", Reason: "You asked for longer explanations twice.", CreatedAt: at(3)},
-		{ID: "change", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate, Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta", Paths: []string{"**/*.py"},
+		{ID: "change", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate,
+			Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta", Paths: []string{"**/*.py"},
 			Required: true, Priority: "normal", Was: "The owner is team-b.", Body: "The owner is platform-team.", Reason: "You said the owner is platform-team from now on.", CreatedAt: at(2)},
 		{ID: "new", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionCreate, Scope: contract.RuleScopeGlobal,
 			Required: true, Priority: "normal", Body: "Never use emoji in replies.", Reason: "You said: no emoji in your replies, whatever the project.", CreatedAt: at(1)},
-		{ID: "elsewhere", SessionID: "s2", Status: contract.ProposalStatusPending, Action: contract.ProposalActionCreate, Scope: contract.RuleScopeGlobal, Body: "Of another conversation.", CreatedAt: at(0)},
+		{ID: "elsewhere", SessionID: "s2", Status: contract.ProposalStatusPending, Action: contract.ProposalActionCreate, Scope: contract.RuleScopeGlobal,
+			Body: "Of another conversation.", CreatedAt: at(0)},
 	}
 }
 
@@ -228,9 +230,12 @@ func TestNoSuggestionShowsWithTheFeatureOff(t *testing.T) {
 
 // aroundOnly is a change of a rule that leaves its text as it is.
 func aroundOnly() contract.RuleProposal {
-	return contract.RuleProposal{ID: "around", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate, Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta",
+	return contract.RuleProposal{
+		ID: "around", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate,
+		Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta",
 		Paths: []string{"**/*.py"}, Priority: "high", Was: "The owner is team-b.\n", Body: "The owner is team-b.", Description: "Who owns a file.",
-		Reason: "You said the owner matters most in Python files.", CreatedAt: fixedNow}
+		Reason: "You said the owner matters most in Python files.", CreatedAt: fixedNow,
+	}
 }
 
 // longAround is such a change with more globs, description and text than the card
@@ -268,7 +273,9 @@ func TestWhatASuggestionSetsBesideTheText(t *testing.T) {
 		}
 	}
 	around := suggestion{RuleProposal: aroundOnly()}
-	if want := "The text stays the same. The rule will be a preference with high priority, for Python files in beta. Its description will be “Who owns a file”."; !around.sameText() || a.suggested.aroundText(around) != want {
+	want := "The text stays the same. The rule will be a preference with high priority, for Python files in beta. " +
+		"Its description will be “Who owns a file”."
+	if !around.sameText() || a.suggested.aroundText(around) != want {
 		t.Errorf("a change around the text says %q, want %q", a.suggested.aroundText(around), want)
 	}
 	around.Required, around.Priority, around.Description, around.Paths = true, "normal", "", nil
@@ -281,7 +288,9 @@ func TestWhatASuggestionSetsBesideTheText(t *testing.T) {
 		t.Errorf("a change of a rule that is on says %q", got)
 	}
 	around.Enabled = &off
-	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta. It stays off. Its description will be “Who owns a file”."; a.suggested.aroundText(around) != want {
+	want = "The text stays the same. The rule will be a must with normal priority, for everything in beta. It stays off. " +
+		"Its description will be “Who owns a file”."
+	if a.suggested.aroundText(around) != want {
 		t.Errorf("a change of a rule that is off says %q, want %q", a.suggested.aroundText(around), want)
 	}
 }
@@ -360,7 +369,7 @@ func TestAnApprovedRuleIsNotedWhereItCounts(t *testing.T) {
 	r.press("Approve")
 	r.until("the card leaves", func() bool { return !r.shows("Approve") })
 	wantNoted("a rule of every project", "beta", "inner", "space", "none")
-	if r.app.spaces.givenRulesOf(at["space"], "/Users/sam/alpha") == false || r.app.spaces.givenRulesOf(at["none"], "") {
+	if !r.app.spaces.givenRulesOf(at["space"], "/Users/sam/alpha") || r.app.spaces.givenRulesOf(at["none"], "") {
 		t.Error("a folder under the home folder is not found in its Workspace, or no folder has rules")
 	}
 }

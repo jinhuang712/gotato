@@ -151,7 +151,10 @@ func TestADraggedFolderScrollsTheList(t *testing.T) {
 	var list []contract.SessionInfo
 	const folders = 30
 	for i := range folders {
-		list = append(list, contract.SessionInfo{ID: fmt.Sprintf("s%d", i), Title: fmt.Sprintf("Task %d", i), Workspace: fmt.Sprintf("/work/f%02d", i), UpdatedAt: fixedNow.Add(-time.Duration(i) * time.Minute)})
+		list = append(list, contract.SessionInfo{
+			ID: fmt.Sprintf("s%d", i), Title: fmt.Sprintf("Task %d", i), Workspace: fmt.Sprintf("/work/f%02d", i),
+			UpdatedAt: fixedNow.Add(-time.Duration(i) * time.Minute),
+		})
 	}
 	r.app.convs.sessions.Set(list)
 	settle(r.tt)

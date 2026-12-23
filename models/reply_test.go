@@ -50,14 +50,16 @@ func TestPhaseOfTellsCommentaryFromAnAnswer(t *testing.T) {
 	call := models.ToolCall{ID: "c1", ToolID: "echo"}
 	text := models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "said"}
 	answer := models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "named", Phase: models.TextPhaseAnswer}
+	opened := models.ModelEvent{Kind: models.ModelEventKindToolCallOpened, ToolCall: &call}
+	called := models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &call}
 	done := models.ModelEvent{Kind: models.ModelEventKindDone}
 	for name, tc := range map[string]struct {
 		events []models.ModelEvent
 		want   []models.TextPhase
 	}{
-		"a reply that calls a Tool": {[]models.ModelEvent{text, {Kind: models.ModelEventKindToolCallOpened, ToolCall: &call}, {Kind: models.ModelEventKindToolCall, ToolCall: &call}, done}, []models.TextPhase{models.TextPhaseCommentary}},
+		"a reply that calls a Tool": {[]models.ModelEvent{text, opened, called, done}, []models.TextPhase{models.TextPhaseCommentary}},
 		"a reply that calls none":   {[]models.ModelEvent{text, text, done}, []models.TextPhase{models.TextPhaseAnswer}},
-		"a phase of the provider's": {[]models.ModelEvent{text, answer, {Kind: models.ModelEventKindToolCall, ToolCall: &call}, done}, []models.TextPhase{models.TextPhaseCommentary, models.TextPhaseAnswer}},
+		"a phase of the provider's": {[]models.ModelEvent{text, answer, called, done}, []models.TextPhase{models.TextPhaseCommentary, models.TextPhaseAnswer}},
 		"reasoning":                 {[]models.ModelEvent{{Kind: models.ModelEventKindReasoningDelta, Text: "hm"}, done}, []models.TextPhase{""}},
 	} {
 		reply := models.NewReplyBuilder(models.Message{}, 0)

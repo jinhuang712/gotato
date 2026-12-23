@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -15,7 +16,6 @@ import (
 	"net/http/httputil"
 	"net/url"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -249,7 +249,7 @@ func newHashProxy(backends []*backend, seed uint64) *hashProxy {
 			p.ring = append(p.ring, ringPoint{hash: hashOf(fmt.Sprintf("%s#%d", b.name, v)), backend: b})
 		}
 	}
-	sort.Slice(p.ring, func(i, j int) bool { return p.ring[i].hash < p.ring[j].hash })
+	slices.SortFunc(p.ring, func(a, b ringPoint) int { return cmp.Compare(a.hash, b.hash) })
 	return p
 }
 
@@ -267,7 +267,7 @@ func (p *hashProxy) candidates(key string) []*backend {
 		}
 		return out
 	}
-	start := sort.Search(len(p.ring), func(i int) bool { return p.ring[i].hash >= hashOf(key) })
+	start, _ := slices.BinarySearchFunc(p.ring, hashOf(key), func(point ringPoint, hash uint64) int { return cmp.Compare(point.hash, hash) })
 	for i := range p.ring {
 		b := p.ring[(start+i)%len(p.ring)].backend
 		if !b.down.Load() && !slices.Contains(out, b) {

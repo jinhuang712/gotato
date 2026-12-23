@@ -66,9 +66,9 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 			return testkit.Text("parent-got-scheduled-callback"), nil
 		case strings.Contains(user, "setup-schedules") && len(results) == 0:
 			return testkit.ToolCalls(
-				models.ToolCall{ID: "sc-once", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "ping-once", After: "10m"})},
-				models.ToolCall{ID: "sc-every", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "ping-every", Every: "5m", Mode: contract.SpawnModeDetach})},
-				models.ToolCall{ID: "sc-cron", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "ping-cron", Cron: "0 9 * * *", Mode: contract.SpawnModeDetach})},
+				spawnOf(t, "sc-once", contract.SpawnArgs{Prompt: "ping-once", After: "10m"}),
+				spawnOf(t, "sc-every", contract.SpawnArgs{Prompt: "ping-every", Every: "5m", Mode: contract.SpawnModeDetach}),
+				spawnOf(t, "sc-cron", contract.SpawnArgs{Prompt: "ping-cron", Cron: "0 9 * * *", Mode: contract.SpawnModeDetach}),
 			), nil
 		case strings.Contains(user, "setup-schedules"):
 			return testkit.Text("all-scheduled"), nil

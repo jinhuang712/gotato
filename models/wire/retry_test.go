@@ -14,7 +14,7 @@ import (
 
 // countingServer answers 429 with "Retry-After: 0" (so a retry waits for
 // nothing) for the first fail calls, then a whole chat reply. It counts calls.
-func countingServer(t *testing.T, fail int, status int) (*httptest.Server, *atomic.Int32) {
+func countingServer(t *testing.T, fail, status int) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -70,12 +70,12 @@ func TestTheDefaultRetryIsTwoRetries(t *testing.T) {
 }
 
 func TestRetryMaxIsHonoured(t *testing.T) {
-	for _, max := range []int{1, 3, 5} {
+	for _, retries := range []int{1, 3, 5} {
 		server, calls := countingServer(t, 100, http.StatusServiceUnavailable)
-		client := chatClientAt(t, server.URL, WithRetry(Retry{Max: max, Backoff: time.Millisecond, MaxWait: time.Second}))
+		client := chatClientAt(t, server.URL, WithRetry(quickRetry(retries)))
 		_, err := client.Stream(context.Background(), models.ModelRequest{})
-		if err == nil || int(calls.Load()) != max+1 {
-			t.Errorf("Max %d: err = %v, calls = %d, want %d", max, err, calls.Load(), max+1)
+		if err == nil || int(calls.Load()) != retries+1 {
+			t.Errorf("Max %d: err = %v, calls = %d, want %d", retries, err, calls.Load(), retries+1)
 		}
 	}
 }
@@ -151,25 +151,21 @@ func TestRetryWaitGrowsFromTheBackoffAndIsCapped(t *testing.T) {
 // The restarts of a cut stream count against the same Max, and Retry{} turns
 // them off.
 func TestRetryMaxBoundsTheRestartsOfACutStream(t *testing.T) {
-	for _, max := range []int{0, 1, 2} {
+	for _, retries := range []int{0, 1, 2} {
 		var calls atomic.Int32
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			calls.Add(1)
 			dropConnection(t, w, "")
 		}))
-		retry := Retry{}
-		if max > 0 {
-			retry = Retry{Max: max, Backoff: time.Millisecond, MaxWait: time.Second}
-		}
-		client := chatClientAt(t, server.URL, WithRetry(retry))
+		client := chatClientAt(t, server.URL, WithRetry(quickRetry(retries)))
 		stream, err := client.Stream(context.Background(), models.ModelRequest{})
 		if err == nil {
 			_, err = collectEvents(t, stream)
 			_ = stream.Close()
 		}
 		var gerr *Error
-		if !errors.As(err, &gerr) || !gerr.Retryable() || gerr.Message != streamInterruptedMessage || int(calls.Load()) != max+1 {
-			t.Errorf("Max %d: err = %v, calls = %d, want %d", max, err, calls.Load(), max+1)
+		if !errors.As(err, &gerr) || !gerr.Retryable() || gerr.Message != streamInterruptedMessage || int(calls.Load()) != retries+1 {
+			t.Errorf("Max %d: err = %v, calls = %d, want %d", retries, err, calls.Load(), retries+1)
 		}
 		server.Close()
 	}

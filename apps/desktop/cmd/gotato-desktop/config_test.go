@@ -33,8 +33,11 @@ func TestDesktopConfig(t *testing.T) {
 		t.Fatal(got)
 	}
 	var saved map[string]any
-	if err := json.Unmarshal([]byte(run("list")), &saved); err != nil || saved["theme"] != "dark" || saved["wrap_code"] != false || saved["zoom"] != 1.25 {
-		t.Fatalf("settings: %v (%v)", saved, err)
+	err := json.Unmarshal([]byte(run("list")), &saved)
+	for key, want := range map[string]any{"theme": "dark", "wrap_code": false, "zoom": 1.25} {
+		if err != nil || saved[key] != want {
+			t.Fatalf("settings: %v (%v)", saved, err)
+		}
 	}
 	run("reset", "theme", "keymap.new_conversation")
 	if run("get", "theme") != `"system"` || run("get", "keymap.new_conversation") != `"CmdOrCtrl+N"` || run("get", "wrap_code") != "false" {

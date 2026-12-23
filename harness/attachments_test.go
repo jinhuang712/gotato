@@ -219,10 +219,11 @@ func TestCustomAttachmentStore(t *testing.T) {
 	if text != "check [Image #1]" || len(files) != 1 || !strings.HasPrefix(files[0].Path, "s3://attachments/"+s.ID+"/") || files[0].Note != "blob 13 bytes" {
 		t.Fatalf("sent = %q %+v", text, files)
 	}
-	if status, _ := r.prompt(s.ID, contract.Prompt{
+	missing := contract.Prompt{
 		Text:        "bad [File #1]",
 		Attachments: []contract.Attachment{{Label: "File #1", Path: "s3://attachments/missing"}},
-	}); status != http.StatusBadRequest {
+	}
+	if status, _ := r.prompt(s.ID, missing); status != http.StatusBadRequest {
 		t.Fatalf("missing remote attachment = %d, want 400", status)
 	}
 	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, nil); status != http.StatusOK {

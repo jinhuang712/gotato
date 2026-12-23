@@ -31,14 +31,15 @@ func TestWritersAtOnceLoseNoChange(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range writers {
 		wg.Go(func() {
-			if err := Edit(path, func(text []byte) ([]byte, error) {
+			err := Edit(path, func(text []byte) ([]byte, error) {
 				d, err := Parse(text)
 				if err != nil {
 					return nil, err
 				}
 				err = d.Set(i, strconv.Itoa(i))
 				return d.Text(), err
-			}); err != nil {
+			})
+			if err != nil {
 				t.Error(err)
 			}
 		})

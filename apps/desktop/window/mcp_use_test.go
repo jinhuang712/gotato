@@ -65,25 +65,27 @@ func serverCalls() []serverCall {
 // parts of the request after them.
 func serverEvents(calls []serverCall, parts []core.ContextPart) []core.Event {
 	var out []core.Event
+	// Each header is numbered as it is made, in the order of the Events.
+	var number uint64
 	head := func() core.Header {
-		return core.Header{SessionID: "s1", RunID: "run-1", Turn: 1, Number: uint64(len(out) + 1), Time: fixedNow}
+		number++
+		return core.Header{SessionID: "s1", RunID: "run-1", Turn: 1, Number: number, Time: fixedNow}
 	}
 	reply := models.AssistantMessage("")
 	reply.ID = "reply-1"
 	for i, call := range calls {
 		reply.ToolCalls = append(reply.ToolCalls, models.ToolCall{ID: models.ToolCallID(fmt.Sprint("c", i)), ToolID: call.tool, Arguments: []byte(`{}`)})
 	}
-	out = append(out, core.RunStarted{Header: head()})
-	out = append(out, core.TurnStarted{Header: head()})
-	out = append(out, core.ReplyEnded{Header: head(), Message: reply, Model: pricedModel})
+	out = append(out, core.RunStarted{Header: head()}, core.TurnStarted{Header: head()},
+		core.ReplyEnded{Header: head(), Message: reply, Model: pricedModel})
 	for i, call := range calls {
 		id := models.ToolCallID(fmt.Sprint("c", i))
-		out = append(out, core.ToolEnded{Header: head(), CallID: id, ToolID: call.tool, Status: models.ToolResultStatusOK, ElapsedMS: float64(call.took.Milliseconds())})
-		out = append(out, core.ToolResultCommitted{Header: head(), CallID: id, Status: models.ToolResultStatusOK})
+		out = append(out,
+			core.ToolEnded{Header: head(), CallID: id, ToolID: call.tool, Status: models.ToolResultStatusOK, ElapsedMS: float64(call.took.Milliseconds())},
+			core.ToolResultCommitted{Header: head(), CallID: id, Status: models.ToolResultStatusOK})
 	}
-	out = append(out, core.TurnEnded{Header: head()})
-	out = append(out, core.ContextBuilt{Header: head(), Parts: parts})
-	return append(out, core.RunEnded{Header: head(), Status: core.RunStatusCompleted})
+	return append(out, core.TurnEnded{Header: head()}, core.ContextBuilt{Header: head(), Parts: parts},
+		core.RunEnded{Header: head(), Status: core.RunStatusCompleted})
 }
 
 func serverParts() []core.ContextPart {

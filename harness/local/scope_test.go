@@ -30,24 +30,7 @@ func TestUnboundSessionDurableDefaultWorkspaceAndScopeTransitions(t *testing.T) 
 	cfg, wsA := desk(t, model)
 	wsB := t.TempDir()
 
-	for _, dir := range []string{
-		filepath.Join(cfg.GlobalDir, "rules"),
-		filepath.Join(wsA, ".gotato", "rules"),
-		filepath.Join(wsA, ".gotato", "skills", "alpha"),
-		filepath.Join(wsB, ".gotato", "rules"),
-	} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write(t, filepath.Join(cfg.GlobalDir, "rules", "no-emoji.md"), "No emoji.\n")
-	write(t, filepath.Join(wsA, "data.txt"), "from-A\n")
-	write(t, filepath.Join(wsA, ".gotato", "rules", "rule-a.md"), "Rule A body.\n")
-	write(t, filepath.Join(wsA, ".gotato", "skills", "alpha", "SKILL.md"), skillText("alpha", "alpha body"))
-
-	write(t, filepath.Join(wsB, "data.txt"), "from-B\n")
-	write(t, filepath.Join(wsB, "AGENTS.md"), "Agents B.\n")
-	write(t, filepath.Join(wsB, ".gotato", "rules", "rule-b.md"), "Rule B body.\n")
+	writeScopes(t, cfg.GlobalDir, wsA, wsB)
 
 	s := start(t, cfg)
 	session, err := s.client.NewSession(context.Background(), contract.NewSession{})
@@ -107,6 +90,30 @@ func TestUnboundSessionDurableDefaultWorkspaceAndScopeTransitions(t *testing.T) 
 	if !hasNoticeText(req4, "Unbound conversation") {
 		t.Fatalf("detach notice missing unbound marker: %+v", req4.Messages)
 	}
+}
+
+// writeScopes writes a global rule, the rules, skill and data of the Workspace
+// wsA, and the instructions, rule and data of wsB.
+func writeScopes(t *testing.T, global, wsA, wsB string) {
+	t.Helper()
+	for _, dir := range []string{
+		filepath.Join(global, "rules"),
+		filepath.Join(wsA, ".gotato", "rules"),
+		filepath.Join(wsA, ".gotato", "skills", "alpha"),
+		filepath.Join(wsB, ".gotato", "rules"),
+	} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(t, filepath.Join(global, "rules", "no-emoji.md"), "No emoji.\n")
+	write(t, filepath.Join(wsA, "data.txt"), "from-A\n")
+	write(t, filepath.Join(wsA, ".gotato", "rules", "rule-a.md"), "Rule A body.\n")
+	write(t, filepath.Join(wsA, ".gotato", "skills", "alpha", "SKILL.md"), skillText("alpha", "alpha body"))
+
+	write(t, filepath.Join(wsB, "data.txt"), "from-B\n")
+	write(t, filepath.Join(wsB, "AGENTS.md"), "Agents B.\n")
+	write(t, filepath.Join(wsB, ".gotato", "rules", "rule-b.md"), "Rule B body.\n")
 }
 
 func assertStablePrefixAndResult(t *testing.T, label, wantSys string, req models.ModelRequest, wantToolText string) {

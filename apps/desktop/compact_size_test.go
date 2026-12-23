@@ -101,12 +101,9 @@ func atRest(t *testing.T, c *client.Client) {
 	}
 }
 
-// Once a person's conversations have been compacted often enough, the window
-// suggests the size that would have served them better, worked out from the Events
-// of real Runs. Taking it writes it to the models file, and Settings gives the
-// default back.
-func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
-	d := newDesk(t)
+// writeParts writes the files the conversations read, sizeReads for each task.
+func writeParts(t *testing.T, d desk) {
+	t.Helper()
 	for i := range sizeTasks {
 		for n := range sizeReads {
 			text := strings.Repeat(strings.Repeat("word ", 16)+"\n", 100)
@@ -115,6 +112,31 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 			}
 		}
 	}
+}
+
+// statedSizes are the sizes the models file of the configuration states.
+func statedSizes(t *testing.T, global string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(global, contract.ModelsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Sizes map[string]int `json:"soft_ceiling_tokens"`
+	}
+	if err := json.Unmarshal(raw, &file); err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprint(file.Sizes)
+}
+
+// Once a person's conversations have been compacted often enough, the window
+// suggests the size that would have served them better, worked out from the Events
+// of real Runs. Taking it writes it to the models file, and Settings gives the
+// default back.
+func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
+	d := newDesk(t)
+	writeParts(t, d)
 	model, global := newReaderModel(t), configure(t, d, "ANTHROPIC_API_KEY=test-key\n")
 	// The Sessions stay in memory, where this many requests take a second.
 	c, stop := serveDaemon(t, d, local.Config{GlobalDir: global, Version: "test", NewModel: func(string, string) (models.Model, error) { return model, nil }})
@@ -139,20 +161,6 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	v.tt.Key(0, ui.KeyEnter)
 	v.until("Done.", "Compact Claude Opus 5.5 at 200k instead of 400k?")
 
-	stated := func() string {
-		t.Helper()
-		raw, err := os.ReadFile(filepath.Join(global, contract.ModelsFile))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var file struct {
-			Sizes map[string]int `json:"soft_ceiling_tokens"`
-		}
-		if err := json.Unmarshal(raw, &file); err != nil {
-			t.Fatal(err)
-		}
-		return fmt.Sprint(file.Sizes)
-	}
 	if err := v.tt.Click("Use 200k"); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +169,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	// Once taken, the size is stated in Opus's row and no longer suggested.
 	v.until("Claude Opus 5.5", "200k")
 	v.untilGone("Use 200k: cost")
-	if got := stated(); got != "map["+sizeModel+":200000]" {
+	if got := statedSizes(t, global); got != "map["+sizeModel+":200000]" {
 		t.Errorf("the models file states %s", got)
 	}
 	// An empty box gives the model its default back.
@@ -175,7 +183,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	v.tt.Key(0, ui.KeyEnter)
 	v.tt.Frame()
 	v.until("Use 200k: cost")
-	if got := stated(); got != "map[]" {
+	if got := statedSizes(t, global); got != "map[]" {
 		t.Errorf("the models file still states %s", got)
 	}
 }

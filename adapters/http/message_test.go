@@ -366,7 +366,8 @@ func TestNoticeForARunElsewhereAnswersNotWriterOrIsForwarded(t *testing.T) {
 	id, wait := running(t, a, g)
 
 	resp, body := plain.post(t, "/v1/sessions/"+id+"/notices", map[string]string{"kind": "k", "text": "from b"})
-	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), `"code":"not_writer"`) || resp.Header.Get(httpapi.WriterHeader) != a.server.URL || resp.Header.Get(httpapi.NotRunHeader) != "true" {
+	if resp.StatusCode != http.StatusConflict || !strings.Contains(string(body), `"code":"not_writer"`) ||
+		resp.Header.Get(httpapi.WriterHeader) != a.server.URL || resp.Header.Get(httpapi.NotRunHeader) != "true" {
 		t.Fatalf("%d %v %s, want 409 not_writer naming the writer", resp.StatusCode, resp.Header, body)
 	}
 	before := a.requests.Load()

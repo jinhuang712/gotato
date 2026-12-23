@@ -378,7 +378,7 @@ func checkNextRequest(t *testing.T, bodies [][]byte) {
 	if !ok {
 		t.Fatalf("the request after the crash holds no result of the call: %s", bodies[1])
 	}
-	if block["is_error"] != true || !strings.Contains(string(mustJSON(block["content"])), record.StoppedToolResult) {
+	if isError, _ := block["is_error"].(bool); !isError || !strings.Contains(string(mustJSON(block["content"])), record.StoppedToolResult) {
 		t.Fatalf("the result the model reads is %v", block)
 	}
 }

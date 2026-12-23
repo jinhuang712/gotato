@@ -129,7 +129,7 @@ func TestADroppedMessageOutlivesALookElsewhere(t *testing.T) {
 }
 
 // earlier opens s1 and edits an earlier message of it, over a draft.
-func (r *rig) earlier(t *testing.T) *conversation {
+func (r *rig) earlier(t *testing.T) {
 	t.Helper()
 	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})
 	r.app.open("s1")
@@ -137,7 +137,6 @@ func (r *rig) earlier(t *testing.T) *conversation {
 	r.until("s1 is read", func() bool { return cv.read.Peek() })
 	r.tt.Type("a draft")
 	r.edits()
-	return cv
 }
 
 func (r *rig) edits() {

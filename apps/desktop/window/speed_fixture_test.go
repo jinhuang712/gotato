@@ -21,7 +21,7 @@ type speedReply struct {
 }
 
 // speedStart is when the first request of the record started.
-var speedStart = time.Date(2026, 12, 14, 7, 6, 16, 150_495_000, time.UTC)
+var speedStart = time.Date(2026, 12, 14, 7, 6, 16, 150495000, time.UTC)
 
 // speedRecord is the conversation the prototype of the view was approved with:
 // 67 replies and 12 compactions.
@@ -64,8 +64,11 @@ func manyReplies(n int) []speedReply {
 // speedEvents are the Events of a conversation of the given replies in one Run.
 func speedEvents(replies []speedReply) []core.Event {
 	var events []core.Event
+	// Each header is numbered as it is made, in the order of the Events.
+	var number uint64
 	head := func(turn int, at time.Time) core.Header {
-		return core.Header{SessionID: "s1", RunID: "run-1", Turn: models.TurnNumber(turn), Number: uint64(len(events) + 1), Time: at}
+		number++
+		return core.Header{SessionID: "s1", RunID: "run-1", Turn: models.TurnNumber(turn), Number: number, Time: at}
 	}
 	events = append(events, core.RunStarted{Header: head(0, speedStart)})
 	for i, r := range replies {
@@ -77,13 +80,12 @@ func speedEvents(replies []speedReply) []core.Event {
 		id := models.MessageID(fmt.Sprint("reply-", i))
 		message := models.AssistantMessage("Done.")
 		message.ID, message.Usage.OutputTokens = id, r.output
-		events = append(events, core.TurnStarted{Header: head(i+1, at)})
-		events = append(events, core.ReplyStarted{Header: head(i+1, at), MessageID: id})
+		events = append(events, core.TurnStarted{Header: head(i+1, at)}, core.ReplyStarted{Header: head(i+1, at), MessageID: id})
 		if r.first > 0 {
 			events = append(events, core.TextDelta{Header: head(i+1, after(r.first)), MessageID: id, Text: "Done."})
 		}
-		events = append(events, core.ReplyEnded{Header: head(i+1, after(r.elapsed)), Message: message})
-		events = append(events, core.TurnEnded{Header: head(i+1, after(r.elapsed)), Usage: message.Usage})
+		events = append(events, core.ReplyEnded{Header: head(i+1, after(r.elapsed)), Message: message},
+			core.TurnEnded{Header: head(i+1, after(r.elapsed)), Usage: message.Usage})
 	}
 	return append(events, core.RunEnded{Header: head(len(replies), speedStart)})
 }
@@ -92,10 +94,7 @@ func speedEvents(replies []speedReply) []core.Event {
 func speedRig(t *testing.T, replies []speedReply, width, height float32) *cardRig {
 	t.Helper()
 	a, _ := usageAppWith(t, speedEvents(replies))
-	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
-	a.panes.openInspection(inspectionTarget{card: cardSpeed})
-	settle(r.tt)
-	return r
+	return viewRig(t, a, cardSpeed, width, height)
 }
 
 // click clicks what is labeled or shows name.
@@ -114,10 +113,10 @@ func (r *cardRig) chartArea(m speedMetric) ui.Rect {
 	return c.room.area(r.mustFind(c.title + " chart"))
 }
 
-// plotted is a window of the record as the view draws it on an axis.
-func plotted(t *testing.T, w speedWindow, axis int) *speedPlot {
+// plotted is the whole record as the view draws it on an axis.
+func plotted(t *testing.T, axis int) *speedPlot {
 	t.Helper()
-	return newSpeedPlot(recordSeries(t).within(w), axis)
+	return newSpeedPlot(recordSeries(t).within(speedWindow{}), axis)
 }
 
 // sample is the point of the reply of the given number, spaced evenly.
@@ -128,10 +127,13 @@ func (r *cardRig) sample(m speedMetric, number int) ui.Point {
 	return ui.Point{X: area.X + area.W*float32(number-1)/float32(n-1), Y: area.Y + area.H/2}
 }
 
-// gapPoint is the middle of a gap of the record on the time axis.
-func (r *cardRig) gapPoint(gap int) ui.Point {
+// shownGap is the gap of the record the tests point at, a compaction of 2m 03s.
+const shownGap = 11
+
+// gapPoint is the middle of that gap on the time axis.
+func (r *cardRig) gapPoint() ui.Point {
 	r.t.Helper()
-	from, to := plotted(r.t, speedWindow{}, axisTime).span(gap)
+	from, to := plotted(r.t, axisTime).span(shownGap)
 	area := r.chartArea(speedRate)
 	return ui.Point{X: area.X + area.W*(from+to)/2, Y: area.Y + area.H/2}
 }

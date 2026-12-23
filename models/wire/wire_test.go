@@ -133,21 +133,17 @@ func tinyClient(t *testing.T, server *tinyServer, conn Connection, opts ...Optio
 	t.Helper()
 	conn.Endpoint = server.URL + "/generate"
 	client, err := New(tinyWire{}, conn, models.ModelConfig{Name: "tiny-1", Facts: models.ModelFacts{Window: models.WindowTokens(8000)}},
-		append([]Option{WithRetry(Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)
+		append([]Option{WithRetry(quickRetry(2))}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return client
 }
 
-func tinyPrompt(text string) models.ModelRequest {
-	return models.ModelRequest{Messages: []models.Message{models.UserMessage(text)}}
-}
-
 func TestACustomWireIsDrivenByNewAndReusesTheConnection(t *testing.T) {
 	server := newTinyServer(t, tinyReply("hel", "lo", "END"))
 	client := tinyClient(t, server, Connection{APIKey: "secret", Headers: map[string]string{"X-Team": "a", "X-Tiny-Key": "replaced?"}, CacheKeyHeader: "session-id"})
-	request := tinyPrompt("hi")
+	request := hello()
 	request.CacheKey = "ck-1"
 	stream, err := client.Stream(context.Background(), request)
 	if err != nil {
@@ -183,7 +179,7 @@ func TestACustomWireIsDrivenByNewAndReusesTheConnection(t *testing.T) {
 func TestACustomWireReusesTheRetryOfARefusedRequest(t *testing.T) {
 	server := newTinyServer(t, tinyStatus(429, "slow down"), tinyStatus(503, "unavailable"), tinyReply("ok", "END"))
 	client := tinyClient(t, server, Connection{})
-	stream, err := client.Stream(context.Background(), tinyPrompt("hi"))
+	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +190,7 @@ func TestACustomWireReusesTheRetryOfARefusedRequest(t *testing.T) {
 	// A refusal that is not retryable ends at once, with the default verdict.
 	server = newTinyServer(t, tinyStatus(400, "bad prompt"))
 	client = tinyClient(t, server, Connection{})
-	_, err = client.Stream(context.Background(), tinyPrompt("hi"))
+	_, err = client.Stream(context.Background(), hello())
 	var gerr *Error
 	if !errors.As(err, &gerr) || gerr.StatusCode != http.StatusBadRequest || gerr.Retryable() || server.calls() != 1 {
 		t.Fatalf("err = %v, calls = %d", err, server.calls())
@@ -204,7 +200,7 @@ func TestACustomWireReusesTheRetryOfARefusedRequest(t *testing.T) {
 func TestACustomWireIsRestartedAfterACutBeforeAnyOutput(t *testing.T) {
 	server := newTinyServer(t, tinyCut(t), tinyReply("whole", "END"))
 	client := tinyClient(t, server, Connection{})
-	stream, err := client.Stream(context.Background(), tinyPrompt("hi"))
+	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +216,7 @@ func TestACustomWireIsRestartedAfterACutBeforeAnyOutput(t *testing.T) {
 func TestACustomWireIsNotRestartedAfterOutputWithNobodyToDropIt(t *testing.T) {
 	server := newTinyServer(t, tinyCut(t, "half"), tinyReply("whole", "END"))
 	client := tinyClient(t, server, Connection{})
-	stream, err := client.Stream(context.Background(), tinyPrompt("hi"))
+	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +237,7 @@ func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testi
 	// Before any output, the request is sent again.
 	server := newTinyServer(t, tinyReply(), tinyReply("ok", "END"))
 	client := tinyClient(t, server, Connection{})
-	stream, err := client.Stream(context.Background(), tinyPrompt("hi"))
+	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +249,7 @@ func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testi
 	// and the read error stays out of the chain: it must not read as a clean end.
 	server = newTinyServer(t, tinyReply("half"))
 	client = tinyClient(t, server, Connection{})
-	stream, err = client.Stream(context.Background(), tinyPrompt("hi"))
+	stream, err = client.Stream(context.Background(), hello())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +261,7 @@ func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testi
 	// Out of restarts, the interruption is the Run's error.
 	server = newTinyServer(t, tinyReply())
 	client = tinyClient(t, server, Connection{}, WithRetry(Retry{Max: 1, Backoff: time.Millisecond, MaxWait: time.Second}))
-	stream, err = client.Stream(context.Background(), tinyPrompt("hi"))
+	stream, err = client.Stream(context.Background(), hello())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +274,7 @@ func TestEndWithoutATerminalEventIsACutForAWireThatCannotTellItComplete(t *testi
 func TestADecoderErrorThatIsNotAFailureEndsTheStreamAsItIs(t *testing.T) {
 	server := newTinyServer(t, tinyReply("a", "BAD", "b"))
 	client := tinyClient(t, server, Connection{})
-	stream, err := client.Stream(context.Background(), tinyPrompt("hi"))
+	stream, err := client.Stream(context.Background(), hello())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +301,7 @@ func TestAWireThatReturnsAnInvalidHeaderOrNothingIsRefusedByStream(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Stream(context.Background(), tinyPrompt("hi")); err == nil || server.calls() != 0 {
+	if _, err := client.Stream(context.Background(), hello()); err == nil || server.calls() != 0 {
 		t.Fatalf("a wire header with a newline was sent: err = %v", err)
 	}
 	var calls atomic.Int32
@@ -314,7 +310,7 @@ func TestAWireThatReturnsAnInvalidHeaderOrNothingIsRefusedByStream(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Stream(context.Background(), tinyPrompt("hi")); err == nil || calls.Load() != 1 || server.calls() != 0 {
+	if _, err := client.Stream(context.Background(), hello()); err == nil || calls.Load() != 1 || server.calls() != 0 {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -351,7 +347,7 @@ func TestTheCallHandsAWireTheModelTheKeyAndTheHeaders(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := WithRequestHeaders(context.Background(), map[string]string{"X-Run": "r1"})
-	request := tinyPrompt("hi")
+	request := hello()
 	request.CacheKey = "ck"
 	stream, err := client.Stream(ctx, request)
 	if err != nil {

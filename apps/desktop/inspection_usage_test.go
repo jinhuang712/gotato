@@ -116,14 +116,20 @@ func (v usageChecks) checkCost() {
 		name   string
 		tokens uint64
 		rate   float64
-	}{{"Cache hit", total.CacheReadTokens, rates.CacheRead}, {"Not cached", fresh, rates.Input}, {"Cache write", total.CacheWriteTokens, rates.CacheWrite}, {"Output", total.OutputTokens, rates.Output}} {
+	}{
+		{"Cache hit", total.CacheReadTokens, rates.CacheRead}, {"Not cached", fresh, rates.Input},
+		{"Cache write", total.CacheWriteTokens, rates.CacheWrite}, {"Output", total.OutputTokens, rates.Output},
+	} {
 		cost := float64(kind.tokens) * kind.rate / perMillion
 		whole += cost
 		if want := kind.name + "\n" + withCommas(kind.tokens) + " tokens\n"; !strings.Contains(texts, want) {
 			v.t.Errorf("the Cost view does not say %q: %q", want, v.tt.Texts())
 		}
 	}
-	for _, want := range []string{fmt.Sprintf("$%.3f\nTotal cost\n", whole), fmt.Sprintf("Requests\n%d\n", v.model.Calls()), "And now?", "Read · ", "Compaction · Segment #1", "User input", "History"} {
+	for _, want := range []string{
+		fmt.Sprintf("$%.3f\nTotal cost\n", whole), fmt.Sprintf("Requests\n%d\n", v.model.Calls()),
+		"And now?", "Read · ", "Compaction · Segment #1", "User input", "History",
+	} {
 		if !strings.Contains(texts, want) {
 			v.t.Errorf("the Cost view does not say %q: %q", want, v.tt.Texts())
 		}

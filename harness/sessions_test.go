@@ -30,7 +30,8 @@ func TestNewSessionWorkspace(t *testing.T) {
 		t.Errorf("logical workspace = %q, want lark:oc_chat_1", logical.Workspace)
 	}
 	var forked contract.SessionInfo
-	if status := r.do(http.MethodPost, path(contract.RouteFork, logical.ID), contract.Fork{Workspace: "lark:oc_chat_2"}, &forked); status != http.StatusCreated || forked.Workspace != "lark:oc_chat_2" {
+	elsewhere := contract.Fork{Workspace: "lark:oc_chat_2"}
+	if status := r.do(http.MethodPost, path(contract.RouteFork, logical.ID), elsewhere, &forked); status != http.StatusCreated || forked.Workspace != "lark:oc_chat_2" {
 		t.Fatalf("fork logical workspace = %d %+v, want 201 lark:oc_chat_2", status, forked)
 	}
 	var parent contract.SessionInfo

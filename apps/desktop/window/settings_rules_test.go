@@ -60,7 +60,10 @@ const workAlpha = "/Users/sam/work/alpha"
 // of a folder, one of which is off.
 func keptSample() []contract.AtomicRuleInfo {
 	rule := func(source, slug, body string, paths ...string) contract.AtomicRuleInfo {
-		r := contract.AtomicRuleInfo{Slug: slug, Layer: contract.RuleScopeWorkspace, Source: source, Path: filepath.Join(source, ".gotato", "rules", slug+".md"), Body: body, Paths: paths, Enabled: true}
+		r := contract.AtomicRuleInfo{
+			Slug: slug, Layer: contract.RuleScopeWorkspace, Source: source, Body: body, Paths: paths, Enabled: true,
+			Path: filepath.Join(source, ".gotato", "rules", slug+".md"),
+		}
 		if source == "/Users/sam/.config/gotato" {
 			r.Layer, r.Path = contract.RuleScopeGlobal, filepath.Join(source, "rules", slug+".md")
 		}
@@ -72,7 +75,8 @@ func keptSample() []contract.AtomicRuleInfo {
 		rule("/Users/sam/.config/gotato", "push", "Ask before every `git push`."),
 		rule("/Users/sam/.config/gotato", "language", "Reply in the language of my message, in short sentences."),
 		rule(taxesDir, "euros", "Give every amount in euros, with two decimals."),
-		rule(taxesDir, "receipts", "Keep the first name of each receipt when you move it, and write the new one beside it in the list of the month.\n\nThe list is a table with the date, both names and the amount.", "**/*.pdf"),
+		rule(taxesDir, "receipts", "Keep the first name of each receipt when you move it, and write the new one beside it in the list of the month.\n\n"+
+			"The list is a table with the date, both names and the amount.", "**/*.pdf"),
 		rule(workAlpha, "owner", "Start every file with the line `# owner: data-team`.", "**/*.py"),
 		rule(workAlpha, "tests", "Run the tests of a package before you say it is done."),
 		lower,
@@ -129,7 +133,10 @@ func TestAPlaceFollowsTheNameOfItsWorkspace(t *testing.T) {
 // Two folders of one name say which folder holds each.
 func TestTwoPlacesOfOneNameAreToldApart(t *testing.T) {
 	kept := keptSample()
-	kept = append(kept, contract.AtomicRuleInfo{Slug: "x", Layer: contract.RuleScopeWorkspace, Source: "/Users/sam/old/alpha", Path: "/Users/sam/old/alpha/.gotato/rules/x.md", Body: "Change nothing.", Enabled: true})
+	kept = append(kept, contract.AtomicRuleInfo{
+		Slug: "x", Layer: contract.RuleScopeWorkspace, Body: "Change nothing.", Enabled: true,
+		Source: "/Users/sam/old/alpha", Path: "/Users/sam/old/alpha/.gotato/rules/x.md",
+	})
 	if r := rulesRig(t, kept); !r.shows("in work") || !r.shows("in old") {
 		t.Errorf("the page shows %q", r.tt.Texts())
 	}

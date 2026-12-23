@@ -207,7 +207,7 @@ func TestSideDaysAroundMidnightAndSummerTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	local := func(m time.Month, d, h, min int) time.Time { return time.Date(2026, m, d, h, min, 0, 0, ny) }
+	local := func(m time.Month, d, h, minute int) time.Time { return time.Date(2026, m, d, h, minute, 0, 0, ny) }
 	for _, c := range []struct {
 		name      string
 		t, now    time.Time

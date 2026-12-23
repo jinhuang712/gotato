@@ -118,7 +118,7 @@ func cardArrivesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // briefRollScene rolls the one line of brief work to the next call.
 func briefRollScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	t.Helper()
-	r := newBriefRun(t, committedCall("c2"), ui.TesterOptions{})
+	r := newBriefRun(t, c2Done, ui.TesterOptions{})
 	ring := workRing(t, r.tt)
 	cut := ui.Rect{X: float32(ring.Min.X / snapScale), Y: float32(ring.Min.Y / snapScale), W: float32(ring.Dx() / snapScale), H: float32(ring.Dy() / snapScale)}
 	return r.tt, cut, func(func(int)) { r.playUntil(startedCall("c4")) }
@@ -126,6 +126,7 @@ func briefRollScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // livePulseScene is the live line of a Run that just started.
 func livePulseScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	r.alone()
 	r.app.convs.sessions.Set([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
@@ -136,6 +137,7 @@ func livePulseScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // sidebarScene hides the sidebar and brings it back.
 func sidebarScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	return r.tt, ui.Rect{}, func(roll func(int)) {
 		if err := r.tt.Click("Toggle sidebar"); err != nil {
@@ -161,6 +163,7 @@ func composerMovesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 
 // buttonScene hovers the model's button, presses it and lets it go.
 func buttonScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	at, ok := r.tt.Find("model-a")
 	if !ok {

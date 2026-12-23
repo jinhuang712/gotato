@@ -14,7 +14,7 @@ import (
 
 func recordCacheRig(t *testing.T) *cardRig {
 	t.Helper()
-	return cacheRig(t, recordInputs(), speedTestWidth, speedTestHeight)
+	return cacheRig(t, recordInputs(), speedTestHeight)
 }
 
 // saysAll checks that the window shows all the texts.
@@ -48,7 +48,7 @@ func TestCacheViewOpens(t *testing.T) {
 		t.Errorf("the line of the cache stands at %v, under the hit rate at %v", line, rate)
 	}
 	r.saysNone("Cache write", "Nothing saved yet")
-	written := cacheRig(t, writtenInputs(), speedTestWidth, speedTestHeight)
+	written := cacheRig(t, writtenInputs(), speedTestHeight)
 	written.saysAll("Hit rate 81.2%", "Cache write", "710,144")
 }
 
@@ -101,7 +101,8 @@ func TestCacheRange(t *testing.T) {
 	}
 	r.click("Last 12 replies")
 	shown := recordCache(t, recordInputs()).within(12)
-	r.saysAll("Range: Last 12 replies", "Hit rate "+rateText(shown.rate()), "1 miss", grouped(int(shown.input)), grouped(int(shown.split[kindRead].Tokens)), grouped(int(shown.split[kindFresh].Tokens)))
+	r.saysAll("Range: Last 12 replies", "Hit rate "+rateText(shown.rate()), "1 miss",
+		grouped(int(shown.input)), grouped(int(shown.split[kindRead].Tokens)), grouped(int(shown.split[kindFresh].Tokens)))
 	r.saysNone("Last 24 replies", "874,054")
 	r.tt.MoveTo(r.cachePoint("Hit rate chart", 1, 12))
 	r.saysAll("Hit rate 85.9%")
@@ -141,7 +142,7 @@ func TestCacheRings(t *testing.T) {
 // The list has the misses newest first. Choosing one pins it on both charts and
 // brings them into view.
 func TestCacheMissList(t *testing.T) {
-	r := cacheRig(t, recordInputs(), speedTestWidth, 560)
+	r := cacheRig(t, recordInputs(), 560)
 	r.tt.Scroll(ui.Point{X: 800, Y: 300}, 0, 2000)
 	settle(r.tt)
 	r.click("Cache misses")
@@ -164,7 +165,7 @@ func TestCacheMissListWords(t *testing.T) {
 	r.click("Last 5 replies")
 	r.click("Cache misses")
 	r.saysAll("No misses in this range", "0 misses")
-	unknown := cacheRig(t, []models.Usage{{InputTokens: 1000, CacheReadTokens: 900}, {InputTokens: 1000}}, speedTestWidth, speedTestHeight)
+	unknown := cacheRig(t, []models.Usage{{InputTokens: 1000, CacheReadTokens: 900}, {InputTokens: 1000}}, speedTestHeight)
 	unknown.click("Cache misses")
 	unknown.saysAll("Cause unknown", "1 miss", "All 2 replies")
 }
@@ -201,7 +202,7 @@ func TestCacheFollowsReplies(t *testing.T) {
 		return ok && started.Turn == 67
 	})
 	a, cv := usageAppWith(t, events[:split])
-	r := cacheRigOf(t, a, speedTestWidth, speedTestHeight)
+	r := viewRig(t, a, cardCache, speedTestWidth, speedTestHeight)
 	r.saysAll("All 66 replies")
 	r.click("Range: All 66 replies")
 	r.click("Last 12 replies")
@@ -221,7 +222,7 @@ func TestCacheCountdownRebuildsNoPage(t *testing.T) {
 	a, _ := cacheApp(t, recordInputs())
 	now := a.cfg.Now()
 	a.cfg.Now = func() time.Time { return now }
-	r := cacheRigOf(t, a, speedTestWidth, speedTestHeight)
+	r := viewRig(t, a, cardCache, speedTestWidth, speedTestHeight)
 	r.saysAll("42m")
 	chart, before := r.mustFind("Hit rate chart"), r.tt.Stats().Made
 	now = now.Add(time.Minute)
@@ -256,7 +257,7 @@ func TestCacheEndingIsLeftOut(t *testing.T) {
 
 // A conversation that used no cache says so in place of the charts.
 func TestCacheEmpty(t *testing.T) {
-	r := cacheRig(t, []models.Usage{{InputTokens: 1000}, {InputTokens: 2000}}, speedTestWidth, speedTestHeight)
+	r := cacheRig(t, []models.Usage{{InputTokens: 1000}, {InputTokens: 2000}}, speedTestHeight)
 	r.saysAll("No cache use yet")
 	r.saysNone("Hit rate chart", "Cache misses", "Cache expires in")
 	r.key(0, ui.KeyLeft)
@@ -285,7 +286,7 @@ func TestCacheOfACompactionAlone(t *testing.T) {
 
 // One reply alone stands on both charts.
 func TestCacheOfOneReply(t *testing.T) {
-	r := cacheRig(t, []models.Usage{{InputTokens: 1000, CacheReadTokens: 300, CacheWriteTokens: 600}}, speedTestWidth, speedTestHeight)
+	r := cacheRig(t, []models.Usage{{InputTokens: 1000, CacheReadTokens: 300, CacheWriteTokens: 600}}, speedTestHeight)
 	r.saysAll("Hit rate 30.0%", "1 reply", "0 misses")
 	r.key(0, ui.KeyLeft)
 	r.saysAll("Input tokens 1,000")
@@ -293,7 +294,7 @@ func TestCacheOfOneReply(t *testing.T) {
 
 // A legend of counts in the hundreds of thousands fits every width.
 func TestCacheLegendOfLargeInputs(t *testing.T) {
-	r := cacheRig(t, []models.Usage{{InputTokens: 300_000, CacheWriteTokens: 150_000}, {InputTokens: 420_000, CacheReadTokens: 310_000, CacheWriteTokens: 108_000}}, speedTestWidth, speedTestHeight)
+	r := cacheRig(t, []models.Usage{{InputTokens: 300_000, CacheWriteTokens: 150_000}, {InputTokens: 420_000, CacheReadTokens: 310_000, CacheWriteTokens: 108_000}}, speedTestHeight)
 	r.key(0, ui.KeyRight)
 	for _, width := range []float32{480, 760, 800, 1300} {
 		r.tt.Resize(width, speedTestHeight)
@@ -308,9 +309,10 @@ func TestCacheLegendOfLargeInputs(t *testing.T) {
 // Nothing is cut and nothing overlaps at any width, with and without the cursor,
 // and the page scrolls when the window is low.
 func TestCacheFitsTheWindow(t *testing.T) {
-	r := cacheRig(t, writtenInputs(), speedTestWidth, speedTestHeight)
+	r := cacheRig(t, writtenInputs(), speedTestHeight)
 	r.key(0, ui.KeyLeft)
-	parts := []string{"Hit rate 92.9%", "07:22:01", "Mark misses", "Range: All 67 replies", "Hit rate chart", "Input tokens 27,836", "Input tokens chart", "Total input", "Cache misses", "Cache expires in"}
+	parts := []string{"Hit rate 92.9%", "07:22:01", "Mark misses", "Range: All 67 replies", "Hit rate chart",
+		"Input tokens 27,836", "Input tokens chart", "Total input", "Cache misses", "Cache expires in"}
 	for _, width := range []float32{480, 560, 660, 700, 860, 1000, 1480} {
 		for _, height := range []float32{420, 900} {
 			r.tt.Resize(width, height)

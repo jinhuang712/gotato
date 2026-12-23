@@ -210,7 +210,7 @@ func TestAPausedRunGoesOnWhereItWaited(t *testing.T) {
 	if runs := p.runsOf(id); len(runs) != 1 || p.act.Calls() != 1 {
 		t.Errorf("%d Runs and %d tool calls, want one of each", len(runs), p.act.Calls())
 	}
-	if got, want := p.told(id), append(before, "and this"); !slices.Equal(got, want) {
+	if got, want := p.told(id), slices.Concat(before, []string{"and this"}); !slices.Equal(got, want) {
 		t.Errorf("the Session was told %q, want %q", got, want)
 	}
 	if got := p.session(id).Pause; got != "" {

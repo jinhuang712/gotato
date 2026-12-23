@@ -74,7 +74,10 @@ func TestQueriesRejectRedundantOutputSelectorsOffline(t *testing.T) {
 				Suggest []string `json:"suggest_argv"`
 			}
 			wantHelp := "gotato " + tc.topic + " --help"
-			if err := json.Unmarshal(notes.Bytes(), &got); code != exitUsage || out.Len() != 0 || err != nil || got.Kind != "usage" || !strings.Contains(got.Error, "already returns JSON") || got.Help != wantHelp || !slices.Equal(got.Suggest, strings.Fields(tc.suggest)) || strings.Contains(notes.String(), "secret") {
+			err := json.Unmarshal(notes.Bytes(), &got)
+			notUsage := code != exitUsage || out.Len() != 0 || err != nil || got.Kind != "usage"
+			noAdvice := !strings.Contains(got.Error, "already returns JSON") || got.Help != wantHelp || !slices.Equal(got.Suggest, strings.Fields(tc.suggest))
+			if notUsage || noAdvice || strings.Contains(notes.String(), "secret") {
 				t.Fatalf("exit %d, stdout %q, stderr %q, want help %q and suggested argv %q", code, &out, &notes, wantHelp, tc.suggest)
 			}
 		})

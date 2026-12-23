@@ -33,7 +33,7 @@ func TestAStreamingReplyIsNotSizedByItsText(t *testing.T) {
 			before = r.tt.Stats()
 			continue
 		}
-		for len(d.Text) > 0 {
+		for d.Text != "" {
 			n := min(len(d.Text), streamPiece)
 			piece := d
 			piece.Text, d.Text = d.Text[:n], d.Text[n:]

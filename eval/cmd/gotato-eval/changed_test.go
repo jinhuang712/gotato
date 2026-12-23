@@ -37,7 +37,10 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "a test of the commands", files: []string{"harness/cmd/mcp/pool_test.go"}},
 		{name: "the MCP routes", files: []string{"harness/mcp.go"}, suites: []string{"mcp"}},
 		{name: "the spawn tool", files: []string{"harness/spawn.go"}, suites: []string{"delegation"}},
-		{name: "what spawn names and the tools beside it", files: []string{"harness/scenarios.go", "harness/send.go", "harness/send_wait.go", "harness/control.go", "harness/peek.go", "harness/contract/peek.go"}, suites: []string{"delegation"}},
+		{name: "what spawn names and the tools beside it", files: []string{
+			"harness/scenarios.go", "harness/send.go", "harness/send_wait.go",
+			"harness/control.go", "harness/peek.go", "harness/contract/peek.go",
+		}, suites: []string{"delegation"}},
 		{name: "the tools behind call", files: []string{"core/pick.go", "core/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go"}, suites: []string{"mcp"}},
 		{name: "the tool that suggests a rule", files: []string{"harness/remember.go", "harness/contract/rules.go", "harness/contract/rulenotice.go"}, suites: []string{"configuration"}},
 		{name: "the arguments of the machine's tools", files: []string{"harness/contract/contract.go"}, suites: []string{"smoke", "edit"}},

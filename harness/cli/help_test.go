@@ -59,7 +59,10 @@ func TestCommandDiscovery(t *testing.T) {
 				}
 				Examples []string
 			}
-			if err := json.Unmarshal([]byte(text), &doc); err != nil || op.Path == "run" || doc.Topic != op.Path || doc.IO.Effect == nil || doc.IO.Stdout.Selectors == nil || doc.IO.Stdout.Default == "" || len(doc.Examples) == 0 || !strings.HasPrefix(doc.Examples[0], "gotato "+op.Path) {
+			err := json.Unmarshal([]byte(text), &doc)
+			unsaid := doc.IO.Effect == nil || doc.IO.Stdout.Selectors == nil || doc.IO.Stdout.Default == ""
+			unshown := len(doc.Examples) == 0 || !strings.HasPrefix(doc.Examples[0], "gotato "+op.Path)
+			if err != nil || op.Path == "run" || doc.Topic != op.Path || unsaid || unshown {
 				t.Fatalf("%s: %v %s", op.Path, err, text)
 			}
 		}

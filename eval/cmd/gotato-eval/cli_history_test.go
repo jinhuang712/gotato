@@ -60,7 +60,8 @@ func TestCLIHistoryWaitReportsWhyItStopped(t *testing.T) {
 				defer cancel()
 				n := 0
 				_, err := releasedHistory(ctx, func(context.Context) cliResult {
-					if n++; n == tc.cancelAt {
+					n++
+					if n == tc.cancelAt {
 						cancel()
 						return cliResult{Exit: 1, Stderr: "killed"}
 					}

@@ -15,7 +15,7 @@ import (
 func TestRunLedgerGivesTheScopeToOneOwner(t *testing.T) {
 	t.Parallel()
 	l := newRunLedger()
-	mustReserve(t, &l, "s")
+	mustReserve(t, &l)
 	defer l.done()
 	refused := func(when string) {
 		t.Helper()

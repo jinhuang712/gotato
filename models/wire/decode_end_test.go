@@ -142,17 +142,11 @@ func TestOtherWiresRestartAReplyThatEndsBeforeItsTerminalEvent(t *testing.T) {
 // retryable interruption on every wire, worded the same.
 func TestEveryWireCutAfterOutputIsTheSameInterruption(t *testing.T) {
 	for _, api := range wireAPIs {
-		lines := textReply[api]
-		var cut []string
-		switch api {
-		case APIChatCompletions:
-			cut = lines[:1]
-		case APIResponses:
-			cut = lines[:1]
-		case APIAnthropicMessages:
-			cut = lines[:3]
-		case APIGemini:
-			cut = lines[:1]
+		// The cut comes after the first text, which Anthropic sends in its
+		// third event.
+		cut := textReply[api][:1]
+		if api == APIAnthropicMessages {
+			cut = textReply[api][:3]
 		}
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { writeReply(t, w, cut) }))
 		client := newClientFor(t, wireOf(api), server.URL, modelOf(models.ModelFacts{}), WithRetry(Retry{Max: 1, Backoff: time.Millisecond, MaxWait: time.Second}))

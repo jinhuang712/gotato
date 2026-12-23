@@ -66,12 +66,13 @@ func TestHeldRunWaitsForItsRelease(t *testing.T) {
 func TestHeldRunStopsWithoutARelease(t *testing.T) {
 	h := startedHeldRun(t, "steer")
 	ended := make(chan struct{})
-	if err := h.start(t.Context(), func(ctx context.Context) cliResult {
+	err := h.start(t.Context(), func(ctx context.Context) cliResult {
 		defer close(ended)
 		res := askModel(ctx, h.server.URL, cliHoldPrompt)
 		<-ctx.Done()
 		return res
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	h.stop()

@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -73,8 +74,8 @@ func TestSpawnedSessionsShareTheCallersStaticPrefix(t *testing.T) {
 		seen["caller"] = req
 		mu.Unlock()
 		return testkit.ToolCalls(
-			models.ToolCall{ID: "fresh", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "child-fresh"})},
-			models.ToolCall{ID: "fork", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "child-fork", Context: contract.SpawnContextFork})},
+			spawnOf(t, "fresh", contract.SpawnArgs{Prompt: "child-fresh"}),
+			spawnOf(t, "fork", contract.SpawnArgs{Prompt: "child-fork", Context: contract.SpawnContextFork}),
 		), nil
 	}, func(c *testConfig) { c.ContextBuilder = reg.ContextBuilder() })
 	r.completes(r.create(t.TempDir()).ID, contract.Prompt{Text: "start"}, 1)
@@ -87,7 +88,7 @@ func TestSpawnedSessionsShareTheCallersStaticPrefix(t *testing.T) {
 	}
 	for _, child := range []string{contract.SpawnContextFresh, contract.SpawnContextFork} {
 		req := seen[child]
-		if req.SystemInstructions != caller.SystemInstructions || string(marshalTools(t, req.Tools)) != string(marshalTools(t, caller.Tools)) {
+		if req.SystemInstructions != caller.SystemInstructions || !bytes.Equal(marshalTools(t, req.Tools), marshalTools(t, caller.Tools)) {
 			t.Errorf("the %s child's instruction or tools differ from its caller's", child)
 		}
 		if prompt := lastUserText(req); !strings.Contains(prompt, "cannot spawn") {

@@ -3,11 +3,7 @@ package harness
 import (
 	"context"
 	"errors"
-	"net"
 	"net/http"
-	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -15,157 +11,10 @@ import (
 	"testing"
 	"time"
 
-	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
-
-// deskPeer is another Daemon on the Sessions of a rig, which a test speaks for.
-// It runs one Session, answers a pause and a resume as answer does, and notes
-// which of them it was asked for. It says it paused what paused lists, until it is
-// asked for a resume, and calls onLook when it is asked what it runs.
-type deskPeer struct {
-	socket, dataDir string
-	answer          func(w http.ResponseWriter, action string)
-
-	mu       sync.Mutex
-	runs     string
-	asked    []string
-	paused   []string
-	onLook   func()
-	failLook bool
-}
-
-func (d *deskPeer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == contract.RouteStatus {
-		d.mu.Lock()
-		onLook, failLook, runs, paused := d.onLook, d.failLook, d.runs, slices.Clone(d.paused)
-		d.mu.Unlock()
-		if onLook != nil {
-			onLook()
-		}
-		if failLook {
-			w.WriteHeader(http.StatusInternalServerError)
-			return
-		}
-		var running []contract.RunningSession
-		if runs != "" {
-			running = []contract.RunningSession{{ID: runs}}
-		}
-		writeJSON(w, http.StatusOK, contract.Status{DataDir: d.dataDir, Running: running, Paused: paused})
-		return
-	}
-	action := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
-	if r.Header.Get(httpapi.ForwardedHeader) == "" {
-		action = "unforwarded " + action
-	}
-	d.mu.Lock()
-	d.asked = append(d.asked, action)
-	d.mu.Unlock()
-	d.answer(w, action)
-	if action == "resume" {
-		d.mu.Lock()
-		d.paused = nil
-		d.mu.Unlock()
-	}
-}
-
-func (d *deskPeer) at(session string) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.runs = session
-}
-
-func (d *deskPeer) pauses(sessions ...string) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.paused = sessions
-}
-
-func (d *deskPeer) looked(do func()) {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	d.onLook = do
-}
-
-func (d *deskPeer) wasAsked() []string {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	return slices.Clone(d.asked)
-}
-
-// The answers a deskPeer gives.
-func pausesAnew(w http.ResponseWriter, action string) {
-	if action == "pause" {
-		w.Header().Set(pauseNewHeader, "true")
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-func pausedAlready(w http.ResponseWriter, _ string) { w.WriteHeader(http.StatusNoContent) }
-func runsNothing(w http.ResponseWriter, _ string) {
-	writeError(w, models.ErrorOf(models.CodeInvalidState, "no run"))
-}
-func hasNoRoute(w http.ResponseWriter, _ string) { writeError(w, errNoRoute) }
-func isBroken(w http.ResponseWriter, _ string) {
-	failure := models.ErrorOf(models.CodeStoreFailure, "the store is down")
-	failure.NotRun = true
-	writeError(w, failure)
-}
-
-// isStuck pauses its part and cannot resume it.
-func isStuck(w http.ResponseWriter, action string) {
-	if action == "pause" {
-		pausesAnew(w, action)
-		return
-	}
-	isBroken(w, action)
-}
-
-// isSilent gives no answer at all.
-func isSilent(http.ResponseWriter, string) { panic(http.ErrAbortHandler) }
-
-// newDeskRig is a pauseRig with a peer for each of answers, asked in that order.
-// Each runs the Session "other", which is none of the rig's.
-func newDeskRig(t *testing.T, answers ...func(http.ResponseWriter, string)) (*pauseRig, []*deskPeer) {
-	t.Helper()
-	// A socket's path has a limit that t.TempDir passes.
-	dir, err := os.MkdirTemp("/tmp", "gd")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(dir) })
-	peers, sockets := make([]*deskPeer, len(answers)), make([]string, len(answers))
-	for i, answer := range answers {
-		sockets[i] = filepath.Join(dir, string(rune('a'+i))+".sock")
-		peers[i] = &deskPeer{socket: sockets[i], answer: answer, runs: "other-" + string(rune('a'+i))}
-	}
-	p := newPauseRig(t, func(c *testConfig) {
-		c.Peers = func() []string { return sockets }
-		for _, peer := range peers {
-			peer.dataDir = c.DataDir
-		}
-	})
-	for _, peer := range peers {
-		listener, err := net.Listen("unix", peer.socket)
-		if err != nil {
-			t.Fatal(err)
-		}
-		server := httptest.NewUnstartedServer(peer)
-		_ = server.Listener.Close()
-		server.Listener = listener
-		server.Start()
-		t.Cleanup(server.Close)
-	}
-	return p, peers
-}
-
-// helpedBy has peer run a helper of the Session, one that is idle here and has
-// nothing to report.
-func (p *pauseRig) helpedBy(peer *deskPeer, session string) {
-	p.t.Helper()
-	peer.at(p.helper(session, contract.SpawnModeWait, "hello"))
-}
 
 // A pause that one Daemon of the desk cannot make is taken back where it is new,
 // here and in the others, and nowhere else.
@@ -471,93 +320,105 @@ func TestResumeReachesAPeerThatWokeBeforeRootLifted(t *testing.T) {
 // paused last so it never advertises before other peers accept.
 func TestPauseDeskDoesNotAdvertiseBeforeCommitAndPreservesLaterHolds(t *testing.T) {
 	t.Parallel()
-	var advertisedDuringFanOut atomic.Bool
-	var rigRef *pauseRig
-	p, peers := newDeskRig(t,
-		func(w http.ResponseWriter, action string) {
-			if action == "pause" && len(rigRef.h.pauses.personPaused()) > 0 {
-				advertisedDuringFanOut.Store(true)
-			}
-			isBroken(w, action)
-		},
-		pausedAlready,
-	)
-	rigRef = p
-	main := p.start("work main")
-	p.helpedBy(peers[0], main)
-	p.helpedBy(peers[1], main) // preexisting hold ordered after the failing peer
+	t.Run("a root that runs here", func(t *testing.T) {
+		t.Parallel()
+		var advertisedDuringFanOut atomic.Bool
+		var rigRef *pauseRig
+		p, peers := newDeskRig(t,
+			func(w http.ResponseWriter, action string) {
+				if action == "pause" && len(rigRef.h.pauses.personPaused()) > 0 {
+					advertisedDuringFanOut.Store(true)
+				}
+				isBroken(w, action)
+			},
+			pausedAlready,
+		)
+		rigRef = p
+		main := p.start("work main")
+		p.helpedBy(peers[0], main)
+		p.helpedBy(peers[1], main) // preexisting hold ordered after the failing peer
 
-	if err := p.client.Pause(t.Context(), main); !client.IsCode(err, string(models.CodeStoreFailure)) {
-		t.Fatalf("pause = %v, want store failure", err)
-	}
-	if advertisedDuringFanOut.Load() {
-		t.Error("Status.Paused advertised root before all peers accepted")
-	}
-	if got := peers[1].wasAsked(); len(got) != 0 {
-		t.Errorf("uncontacted peer with preexisting hold was asked to %q, want nil", got)
-	}
-	if keys := p.heldBy(main); len(keys) != 0 {
-		t.Errorf("root is still held locally by %q", keys)
-	}
+		if err := p.client.Pause(t.Context(), main); !client.IsCode(err, string(models.CodeStoreFailure)) {
+			t.Fatalf("pause = %v, want store failure", err)
+		}
+		if advertisedDuringFanOut.Load() {
+			t.Error("Status.Paused advertised root before all peers accepted")
+		}
+		if got := peers[1].wasAsked(); len(got) != 0 {
+			t.Errorf("uncontacted peer with preexisting hold was asked to %q, want nil", got)
+		}
+		if keys := p.heldBy(main); len(keys) != 0 {
+			t.Errorf("root is still held locally by %q", keys)
+		}
+	})
 
 	// When root runs on peer 0 and peer 1 refuses, peer 0 is ordered last and never paused.
-	p2, peers2 := newDeskRig(t, pausesAnew, isBroken)
-	remote := p2.create(t.TempDir()).ID
-	peers2[0].at(remote)
-	p2.helpedBy(peers2[1], remote)
-	if err := p2.client.Pause(t.Context(), remote); !client.IsCode(err, string(models.CodeStoreFailure)) {
-		t.Fatalf("remote pause = %v, want store failure", err)
-	}
-	if got := peers2[0].wasAsked(); len(got) != 0 {
-		t.Errorf("remote root peer was asked to %q before failing peer, want nil", got)
-	}
+	t.Run("a remote root is paused last", func(t *testing.T) {
+		t.Parallel()
+		p, peers := newDeskRig(t, pausesAnew, isBroken)
+		remote := p.create(t.TempDir()).ID
+		peers[0].at(remote)
+		p.helpedBy(peers[1], remote)
+		if err := p.client.Pause(t.Context(), remote); !client.IsCode(err, string(models.CodeStoreFailure)) {
+			t.Fatalf("remote pause = %v, want store failure", err)
+		}
+		if got := peers[0].wasAsked(); len(got) != 0 {
+			t.Errorf("remote root peer was asked to %q before failing peer, want nil", got)
+		}
+	})
 
 	// A forwarded/local pause that fails during pauseRuns never advertises Status.Paused.
-	p3, records := newProbedRig(t)
-	localRoot := p3.start("work local")
-	var advertisedOnLocalFail atomic.Bool
-	records.probe(func(session string) error {
-		if session == localRoot {
-			if len(p3.h.pauses.personPaused()) > 0 {
-				advertisedOnLocalFail.Store(true)
+	t.Run("a local failure", func(t *testing.T) {
+		t.Parallel()
+		p, records := newProbedRig(t)
+		localRoot := p.start("work local")
+		var advertisedOnLocalFail atomic.Bool
+		records.probe(func(session string) error {
+			if session == localRoot {
+				if len(p.h.pauses.personPaused()) > 0 {
+					advertisedOnLocalFail.Store(true)
+				}
+				return errors.New("store down")
 			}
-			return errors.New("store down")
+			return nil
+		})
+		if _, err := p.h.pause(t.Context(), personHold(localRoot), localRoot, ""); err == nil {
+			t.Fatal("local pause succeeded despite store failure")
 		}
-		return nil
+		if advertisedOnLocalFail.Load() {
+			t.Error("Status.Paused advertised local root while pauseRuns was failing")
+		}
 	})
-	if _, err := p3.h.pause(t.Context(), personHold(localRoot), localRoot, ""); err == nil {
-		t.Fatal("local pause succeeded despite store failure")
-	}
-	if advertisedOnLocalFail.Load() {
-		t.Error("Status.Paused advertised local root while pauseRuns was failing")
-	}
 
 	// When a local helper of a remote root exits and marks the local hold closing,
 	// renewing and failing a repeat pause does not lift the remote root's pause.
-	p4, peers4 := newDeskRig(t, pausedAlready, isBroken)
-	rem := p4.create(t.TempDir()).ID
-	p4.helpedBy(peers4[1], rem)
-	near := p4.helper(rem, contract.SpawnModeNotify, "work near")
-	p4.calling("near")
-	eventually(t, "near alone to be at work", func() bool { return slices.Equal(p4.h.workingUnder(t.Context(), rem), []string{near}) })
-	// [CONCURRENCY] the remote pause is told of only now: a helper that starts once a background look has seen it joins it, and never comes to its model call.
-	peers4[0].at(rem)
-	peers4[0].pauses(rem)
-	p4.h.look(t.Context())
-	name := personHold(rem)
-	if _, err := p4.h.pause(t.Context(), name, rem, ""); err != nil {
-		t.Fatal(err)
-	}
-	p4.h.pauses.mu.Lock()
-	p4.h.pauses.leaveLocked(near)
-	p4.h.pauses.mu.Unlock()
-	if !p4.h.pauses.isClosing(name) {
-		t.Fatal("the local hold is not closing once its last helper left")
-	}
-	if err := p4.client.Pause(t.Context(), rem); !client.IsCode(err, string(models.CodeStoreFailure)) {
-		t.Fatalf("repeat pause = %v, want store failure", err)
-	}
-	if got := peers4[0].wasAsked(); len(got) != 0 {
-		t.Errorf("remote root peer was asked to %q after helper-only closure renewal, want nil", got)
-	}
+	t.Run("a closing hold renewed", func(t *testing.T) {
+		t.Parallel()
+		p, peers := newDeskRig(t, pausedAlready, isBroken)
+		rem := p.create(t.TempDir()).ID
+		p.helpedBy(peers[1], rem)
+		near := p.helper(rem, contract.SpawnModeNotify, "work near")
+		p.calling("near")
+		eventually(t, "near alone to be at work", func() bool { return slices.Equal(p.h.workingUnder(t.Context(), rem), []string{near}) })
+		// [CONCURRENCY] the remote pause is told of only now: a helper that starts once a background look has seen it joins it, and never comes to its model call.
+		peers[0].at(rem)
+		peers[0].pauses(rem)
+		p.h.look(t.Context())
+		name := personHold(rem)
+		if _, err := p.h.pause(t.Context(), name, rem, ""); err != nil {
+			t.Fatal(err)
+		}
+		p.h.pauses.mu.Lock()
+		p.h.pauses.leaveLocked(near)
+		p.h.pauses.mu.Unlock()
+		if !p.h.pauses.isClosing(name) {
+			t.Fatal("the local hold is not closing once its last helper left")
+		}
+		if err := p.client.Pause(t.Context(), rem); !client.IsCode(err, string(models.CodeStoreFailure)) {
+			t.Fatalf("repeat pause = %v, want store failure", err)
+		}
+		if got := peers[0].wasAsked(); len(got) != 0 {
+			t.Errorf("remote root peer was asked to %q after helper-only closure renewal, want nil", got)
+		}
+	})
 }

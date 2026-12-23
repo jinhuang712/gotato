@@ -398,7 +398,7 @@ func TestSideListIsVirtual(t *testing.T) {
 // The list moves on as the day ends, through one timer, and an idle window
 // draws nothing between two changes.
 func TestSideListMovesOnAtMidnight(t *testing.T) {
-	midnight := time.Date(2026, 11, 30, 24, 0, 0, 0, time.UTC)
+	midnight := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	start := midnight.Add(-20 * time.Minute)
 	a := sampleApp()
 	a.prefs.Set(Prefs{SideGroup: groupDate})
@@ -413,7 +413,7 @@ func TestSideListMovesOnAtMidnight(t *testing.T) {
 		_, today = tt.Find("Today")
 		_, yesterday = tt.Find("Yesterday")
 		_, week = tt.Find("Last 7 days")
-		return
+		return today, yesterday, week
 	}
 	if today, yesterday, week := heads(); !today || yesterday || !week {
 		t.Fatalf("before midnight the sidebar shows %q", tt.Texts())

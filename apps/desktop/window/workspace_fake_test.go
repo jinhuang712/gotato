@@ -36,24 +36,24 @@ type fakeSpaces struct {
 	gate   chan struct{}
 }
 
-// setRules sets the text of a Workspace's rules, as the Agent does in its
-// file.
-func (f *fakeSpaces) setRules(id, text string) {
+// setTaxRules sets the text of the rules of the Workspace "taxes", as the Agent
+// does in its file.
+func (f *fakeSpaces) setTaxRules(text string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i := range f.list {
-		if f.list[i].ID == id {
+		if f.list[i].ID == "taxes" {
 			f.list[i].Rules = text
 		}
 	}
 }
 
-// rulesOf is the text of a Workspace's rules.
-func (f *fakeSpaces) rulesOf(id string) string {
+// taxRules is the text of the rules of the Workspace "taxes".
+func (f *fakeSpaces) taxRules() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, w := range f.list {
-		if w.ID == id {
+		if w.ID == "taxes" {
 			return w.Rules
 		}
 	}

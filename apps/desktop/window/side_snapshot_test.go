@@ -90,8 +90,16 @@ func TestSnapshotSidebar(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	same := append(sideSample()[:3:3], contract.SessionInfo{ID: "b1", Title: "Make the site faster", Workspace: "/Users/sam/dev/my-site", UpdatedAt: fixedNow.Add(-time.Hour)},
-		contract.SessionInfo{ID: "b2", Title: "A conversation in a folder with a very long name", Workspace: "/Users/sam/a-folder-with-a-name-too-long-for-the-sidebar", UpdatedAt: fixedNow.Add(-90 * time.Minute)},
-		contract.SessionInfo{ID: "b3", Title: "In the folder of the same long name", Workspace: "/Users/sam/dev/a-folder-with-a-name-too-long-for-the-sidebar", UpdatedAt: fixedNow.Add(-100 * time.Minute)})
+	same := sideSample()[:3:3]
+	same = append(same,
+		contract.SessionInfo{ID: "b1", Title: "Make the site faster", Workspace: "/Users/sam/dev/my-site", UpdatedAt: fixedNow.Add(-time.Hour)},
+		contract.SessionInfo{
+			ID: "b2", Title: "A conversation in a folder with a very long name", UpdatedAt: fixedNow.Add(-90 * time.Minute),
+			Workspace: "/Users/sam/a-folder-with-a-name-too-long-for-the-sidebar",
+		},
+		contract.SessionInfo{
+			ID: "b3", Title: "In the folder of the same long name", UpdatedAt: fixedNow.Add(-100 * time.Minute),
+			Workspace: "/Users/sam/dev/a-folder-with-a-name-too-long-for-the-sidebar",
+		})
 	snapSide(t, "side-same-names", sideApp(same, Prefs{Folded: []string{"/Users/sam/dev/my-site"}}), nothing)
 }

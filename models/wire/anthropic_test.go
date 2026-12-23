@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -83,14 +84,12 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	for i, event := range events {
 		kinds[i] = event.Kind
 	}
-	want := []models.ModelEventKind{models.ModelEventKindReasoningDelta, models.ModelEventKindReasoningDone, models.ModelEventKindTextDelta, models.ModelEventKindToolCallOpened, models.ModelEventKindToolCall, models.ModelEventKindUsage, models.ModelEventKindDone}
-	if len(kinds) != len(want) {
-		t.Fatalf("event kinds = %v, want %v", kinds, want)
+	want := []models.ModelEventKind{
+		models.ModelEventKindReasoningDelta, models.ModelEventKindReasoningDone, models.ModelEventKindTextDelta,
+		models.ModelEventKindToolCallOpened, models.ModelEventKindToolCall, models.ModelEventKindUsage, models.ModelEventKindDone,
 	}
-	for i := range want {
-		if kinds[i] != want[i] {
-			t.Fatalf("event kinds = %v, want %v", kinds, want)
-		}
+	if !slices.Equal(kinds, want) {
+		t.Fatalf("event kinds = %v, want %v", kinds, want)
 	}
 	var artifact map[string]string
 	if err := json.Unmarshal(events[1].ReasoningArtifact, &artifact); err != nil || artifact["type"] != "thinking" || artifact["thinking"] != "plan" || artifact["signature"] != "sig-1" {

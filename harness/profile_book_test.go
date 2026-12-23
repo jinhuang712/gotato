@@ -106,13 +106,13 @@ func TestProfileBookInstallsWhatChanged(t *testing.T) {
 	t.Parallel()
 	book := newProfileBook()
 	var installed []registeredProfile
-	install := func(reg registeredProfile) error {
-		installed = append(installed, reg)
-		return nil
-	}
 	register := func(next registeredProfile, installs int) registeredProfile {
 		t.Helper()
-		if err := book.register("m@high", next, install); err != nil {
+		err := book.register("m@high", next, func(reg registeredProfile) error {
+			installed = append(installed, reg)
+			return nil
+		})
+		if err != nil {
 			t.Fatal(err)
 		}
 		if len(installed) != installs {

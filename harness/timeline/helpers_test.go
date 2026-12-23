@@ -83,7 +83,7 @@ func resultMsg(id models.MessageID, callID models.ToolCallID, status models.Tool
 }
 
 // toolRun returns the stored Events of one finished tool call.
-func toolRun(q *seq, callID models.ToolCallID, tool string, status models.ToolResultStatus, text string, meta map[string]string) []core.Event {
+func (q *seq) toolRun(callID models.ToolCallID, tool string, status models.ToolResultStatus, text string, meta map[string]string) []core.Event {
 	return []core.Event{
 		core.ToolStarted{Header: q.stored(), CallID: callID, ToolID: tool},
 		core.ToolEnded{Header: q.stored(), CallID: callID, ToolID: tool, Status: status, Executed: true, ElapsedMS: 250},

@@ -192,7 +192,11 @@ func replyRulesSample(t *testing.T) []timeline.Rule {
 	list := []timeline.Rule{
 		rule(beta, "push", timeline.RuleHeld, "Ask before every `git push`."),
 		{Layer: contract.RuleScopeWorkspace, Path: file, Text: instructions},
-		rule(beta, "receipts", timeline.RuleNew, "Keep the first name of each receipt when you move it, and write the new one beside it in the list of the month.\n\n- The list is a table with the date, both names and the amount.\n- Sort it by date, with the newest on top, and add the sum of the month under it.", "docs/**", "receipts/2026/**/*.pdf", "receipts/archive/**/*.pdf"),
+		rule(beta, "receipts", timeline.RuleNew,
+			"Keep the first name of each receipt when you move it, and write the new one beside it in the list of the month.\n\n"+
+				"- The list is a table with the date, both names and the amount.\n"+
+				"- Sort it by date, with the newest on top, and add the sum of the month under it.",
+			"docs/**", "receipts/2026/**/*.pdf", "receipts/archive/**/*.pdf"),
 		rule(beta, "owner", timeline.RuleChanged, "Every `*.py` file names its **owner**.", "**/*.py"),
 		rule(alpha, "short", timeline.RuleLeft, "Keep every reply short."),
 		rule(beta, "emoji", timeline.RuleDropped, "Never use emoji in replies."),

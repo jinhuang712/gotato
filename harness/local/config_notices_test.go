@@ -79,7 +79,9 @@ func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
 	s = start(t, cfg)
 	defer func() { s.close() }()
 	next("a rule and a loaded skill changed, and the Daemon", 4,
-		"<system:rules_changed>The rules in "+rules+" were changed during this conversation. The replies above were given the earlier rules, which said something else.\n<instructions path=\""+rules+"\">\nWrite every note in French.\n</instructions></system:rules_changed>",
+		"<system:rules_changed>The rules in "+rules+" were changed during this conversation. "+
+			"The replies above were given the earlier rules, which said something else.\n"+
+			"<instructions path=\""+rules+"\">\nWrite every note in French.\n</instructions></system:rules_changed>",
 		"<system:skill_changed>The skill note was changed after you loaded it, so its text above is out of date.</system:skill_changed>")
 	next("nothing changed", 5)
 	if err := os.Remove(rules); err != nil {
@@ -89,7 +91,8 @@ func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	next("the rule and the skill were removed", 6,
-		"<system:rules_changed>The rules in "+rules+" were removed during this conversation. The replies above were given the earlier rules, which said something else. Those rules no longer apply.</system:rules_changed>",
+		"<system:rules_changed>The rules in "+rules+" were removed during this conversation. "+
+			"The replies above were given the earlier rules, which said something else. Those rules no longer apply.</system:rules_changed>",
 		"<system:skill_changed>The skill note was removed after you loaded it, so its text above is out of date.</system:skill_changed>")
 }
 

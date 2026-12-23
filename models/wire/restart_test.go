@@ -16,14 +16,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// testClient is a Client for a wire over an endpoint that sends again up to max
-// times with a 1ms backoff; 0 is no retry.
-func testClient(wire API, endpoint string, max int) (*Client, error) {
-	retry := Retry{}
-	if max > 0 {
-		retry = Retry{Max: max, Backoff: time.Millisecond, MaxWait: time.Second}
-	}
-	return New(wire, Connection{Endpoint: endpoint, APIKey: "k"}, modelOf(models.ModelFacts{}), WithRetry(retry))
+// testClient is a Client for a wire over an endpoint that retries as quickRetry
+// says.
+func testClient(wire API, endpoint string, retries int) (*Client, error) {
+	return New(wire, Connection{Endpoint: endpoint, APIKey: "k"}, modelOf(models.ModelFacts{}), WithRetry(quickRetry(retries)))
 }
 
 func chatText(text string) string {
@@ -61,28 +57,16 @@ func TestACutStreamsMessageDoesNotNameTheConnection(t *testing.T) {
 	}
 }
 
-func recvAll(t *testing.T, stream models.ModelStream) ([]models.ModelEvent, error) {
-	t.Helper()
-	var events []models.ModelEvent
-	for {
-		event, err := stream.Recv(context.Background())
-		if err != nil {
-			if err.Error() == "EOF" {
-				return events, nil
-			}
-			return events, err
-		}
-		events = append(events, event)
-	}
-}
-
 func TestStreamRestartsWhenInterruptedBeforeOutput(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		drop func(t *testing.T, w http.ResponseWriter)
 	}{
-		{"connection reset", func(t *testing.T, w http.ResponseWriter) { dropConnection(t, w, roleChunk) }},
-		{"clean close without [DONE]", func(_ *testing.T, w http.ResponseWriter) {
+		{"connection reset", func(t *testing.T, w http.ResponseWriter) {
+			t.Helper()
+			dropConnection(t, w, roleChunk)
+		}},
+		{"clean close without [DONE]", func(t *testing.T, w http.ResponseWriter) {
 			t.Helper()
 			w.Header().Set("Content-Type", "text/event-stream")
 			_, _ = w.Write([]byte(roleChunk))
@@ -108,7 +92,7 @@ func TestStreamRestartsWhenInterruptedBeforeOutput(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = stream.Close() }()
-			events, err := recvAll(t, stream)
+			events, err := collectEvents(t, stream)
 			if err != nil {
 				t.Fatalf("stream failed instead of restarting: %v", err)
 			}
@@ -138,7 +122,7 @@ func TestStreamIsNotReplayedAfterOutputBegan(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	events, err := recvAll(t, stream)
+	events, err := collectEvents(t, stream)
 	if textOf(events) != "partial" {
 		t.Fatalf("delivered text = %q; output must not be duplicated or dropped", textOf(events))
 	}
@@ -167,7 +151,7 @@ func TestStreamRestartsAreBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	_, err = recvAll(t, stream)
+	_, err = collectEvents(t, stream)
 	var gerr *Error
 	if !errors.As(err, &gerr) || !gerr.Retryable() {
 		t.Fatalf("error = %v, want a retryable interruption", err)
@@ -228,7 +212,7 @@ func TestStreamToleratesMissingDoneAfterFinishReason(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	events, err := recvAll(t, stream)
+	events, err := collectEvents(t, stream)
 	if err != nil || textOf(events) != "done" || events[len(events)-1].Kind != models.ModelEventKindDone {
 		t.Fatalf("events = %+v, err = %v", events, err)
 	}
@@ -265,7 +249,7 @@ func TestResponsesStreamRestartsWhenInterruptedBeforeOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	events, err := recvAll(t, stream)
+	events, err := collectEvents(t, stream)
 	if err != nil || textOf(events) != "ok" {
 		t.Fatalf("events = %+v, err = %v", events, err)
 	}
@@ -290,7 +274,7 @@ func TestResponsesStreamIsNotReplayedAfterOutputBegan(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	events, err := recvAll(t, stream)
+	events, err := collectEvents(t, stream)
 	var gerr *Error
 	if textOf(events) != "partial" || !errors.As(err, &gerr) || !gerr.Retryable() {
 		t.Fatalf("events = %+v, err = %v", events, err)
@@ -333,7 +317,7 @@ func TestAnthropicStreamRestartsWhenInterruptedBeforeOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	events, err := recvAll(t, stream)
+	events, err := collectEvents(t, stream)
 	if err != nil || textOf(events) != "ok" || events[len(events)-1].Kind != models.ModelEventKindDone {
 		t.Fatalf("events = %+v, err = %v", events, err)
 	}
@@ -360,7 +344,7 @@ func TestAnthropicStreamIsNotReplayedAfterOutputBegan(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = stream.Close() }()
-	events, err := recvAll(t, stream)
+	events, err := collectEvents(t, stream)
 	var gerr *Error
 	if textOf(events) != "partial" || !errors.As(err, &gerr) || !gerr.Retryable() {
 		t.Fatalf("events = %+v, err = %v", events, err)

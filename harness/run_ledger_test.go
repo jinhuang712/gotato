@@ -21,11 +21,11 @@ func isDone(c <-chan struct{}) bool {
 	}
 }
 
-// mustReserve reserves a Run of the Session in l, which is free.
-func mustReserve(t *testing.T, l *runLedger, id string) {
+// mustReserve reserves a Run of the Session "s" in l, which is free.
+func mustReserve(t *testing.T, l *runLedger) {
 	t.Helper()
-	if err := l.reserve(id); err != nil {
-		t.Fatalf("reserve %s: %v", id, err)
+	if err := l.reserve("s"); err != nil {
+		t.Fatalf("reserve s: %v", err)
 	}
 }
 
@@ -34,7 +34,7 @@ func mustReserve(t *testing.T, l *runLedger, id string) {
 func TestRunLedgerWakesWhoWaitsForARun(t *testing.T) {
 	t.Parallel()
 	l := newRunLedger()
-	mustReserve(t, &l, "s")
+	mustReserve(t, &l)
 	defer l.done()
 	if err := l.reserve("s"); !errors.Is(err, host.ErrBusy) {
 		t.Fatalf("a second reservation = %v, want %v", err, host.ErrBusy)
@@ -130,7 +130,7 @@ func TestRunLedgerNumbersTheRunsItAdds(t *testing.T) {
 		do    func()
 		grows uint64
 	}{
-		{"a reservation", func() { mustReserve(t, &l, "s") }, 1},
+		{"a reservation", func() { mustReserve(t, &l) }, 1},
 		{"a refused reservation", func() { _ = l.reserve("s") }, 0},
 		{"the start of the reserved Run", func() { l.runStarted("s", "r1") }, 0},
 		{"the start read again", func() { l.runStarted("s", "r1") }, 0},
@@ -157,7 +157,7 @@ func TestRunLedgerNumbersTheRunsItAdds(t *testing.T) {
 func TestRunLedgerDrainWaitsForTheReservations(t *testing.T) {
 	t.Parallel()
 	l := newRunLedger()
-	mustReserve(t, &l, "s")
+	mustReserve(t, &l)
 	hold := make(chan struct{})
 	l.goRun(func() { <-hold })
 	l.beginDrain()

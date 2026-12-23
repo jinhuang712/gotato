@@ -14,7 +14,8 @@ func TestFileReview(t *testing.T) {
 	const second = workFolder + "/doc.go"
 	r, k := filesRig(t, timeline.FileChange{Path: workFolder + "/old.go", Deleted: true})
 	edit := func(before, after string) {
-		k.changeCall(contract.ToolEdit, contract.EditArgs{Path: first, OldText: before, NewText: after}, map[string]string{contract.MetaPath: first, contract.MetaAdded: "1", contract.MetaRemoved: "1"})
+		k.changeCall(contract.ToolEdit, contract.EditArgs{Path: first, OldText: before, NewText: after},
+			map[string]string{contract.MetaPath: first, contract.MetaAdded: "1", contract.MetaRemoved: "1"})
 	}
 	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: workFolder + "/config", Content: "whole file"}, map[string]string{contract.MetaPath: workFolder + "/config", contract.MetaAdded: "1"})
 	edit("old text", "new text")
@@ -108,7 +109,9 @@ func reviewed(t *testing.T) (*cardRig, *talk) {
 	t.Helper()
 	r, k := filesRig(t)
 	k.reads("notes/ideas.md", "layout.go", "main.go")
-	k.changeCall(contract.ToolEdit, contract.EditArgs{Path: workFolder + "/main.go", OldText: "old text", NewText: "new text"}, map[string]string{contract.MetaPath: workFolder + "/main.go", contract.MetaAdded: "1", contract.MetaRemoved: "1"})
+	const main = workFolder + "/main.go"
+	k.changeCall(contract.ToolEdit, contract.EditArgs{Path: main, OldText: "old text", NewText: "new text"},
+		map[string]string{contract.MetaPath: main, contract.MetaAdded: "1", contract.MetaRemoved: "1"})
 	k.rest()
 	r.app.panes.openInspection(inspectionTarget{card: cardFiles})
 	settle(r.tt)
@@ -161,7 +164,8 @@ func TestTheFilesPageOfReadsAlone(t *testing.T) {
 	if row.W != columnWidth-2*contextPad+2*filePad || folder.X+folder.W != row.X+row.W-filePad {
 		t.Errorf("the row %v does not fill the page or end with its folder %v", row, folder)
 	}
-	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: workFolder + "/hello.txt", Content: "hello"}, map[string]string{contract.MetaPath: workFolder + "/hello.txt", contract.MetaAdded: "1", contract.MetaCreated: "true"})
+	k.changeCall(contract.ToolWrite, contract.WriteArgs{Path: workFolder + "/hello.txt", Content: "hello"},
+		map[string]string{contract.MetaPath: workFolder + "/hello.txt", contract.MetaAdded: "1", contract.MetaCreated: "true"})
 	k.rest()
 	r.saysAll("3 files", "Changed", "hello.txt, new", "hello", "Compare with HEAD", "ideas.md, documents")
 	r.saysNone("work/notes")

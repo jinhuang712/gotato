@@ -251,7 +251,7 @@ func (m *memoryModels) Provider(id string) (contract.ProviderModels, bool) {
 	}, true
 }
 
-func (m *memoryModels) Choose(id, effort string) (string, string, bool, bool) {
+func (m *memoryModels) Choose(id, effort string) (model, chosen string, takes, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.key == "" || id != "db/model-1" {

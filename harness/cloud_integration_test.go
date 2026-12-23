@@ -156,10 +156,11 @@ func TestCloudZeroShellPodIntegration(t *testing.T) {
 	if err != nil || created.Workspace != "tenant://acct/ws-1" || created.Metadata["tenant"] != "acct" {
 		t.Fatalf("NewSession = %+v, %v", created, err)
 	}
-	if err := cli.Prompt(ctx, created.ID, contract.Prompt{
+	err = cli.Prompt(ctx, created.ID, contract.Prompt{
 		Text:        "read [File #1]",
 		Attachments: []contract.Attachment{{Label: "File #1", Data: pasted("cloud-bytes")}},
-	}); err != nil {
+	})
+	if err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
 	waitSessionCompleted(t, cli, created.ID, 1)
@@ -174,8 +175,7 @@ func TestCloudZeroShellPodIntegration(t *testing.T) {
 
 func newZeroShellCloudPod(t *testing.T, lookup models.Tool, transport http.RoundTripper, model models.Model) (*Harness, *client.Client) {
 	t.Helper()
-	mem := store.NewMemoryStore()
-	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
+	shared := newSplitStore()
 	reg := registry.New(registry.Config{
 		Source:          cloudRegistrySource{ruleText: "Always answer briefly."},
 		BaseInstruction: "Cloud assistant base.",
@@ -272,8 +272,7 @@ func waitSessionCompleted(t *testing.T, cli *client.Client, id string, minMessag
 func TestCloudRemoteExecutorSettleAndToolChangeIntegration(t *testing.T) {
 	t.Parallel()
 	lookup := lookupTool()
-	mem := store.NewMemoryStore()
-	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
+	shared := newSplitStore()
 
 	modelA := testkit.NewFakeModel(
 		testkit.ToolCalls(
@@ -284,7 +283,7 @@ func TestCloudRemoteExecutorSettleAndToolChangeIntegration(t *testing.T) {
 		),
 		testkit.Text("pod-a done"),
 	)
-	_, cliA := newRemoteCloudPod(t, shared, lookup, &cloudRemoteExec{}, modelA)
+	cliA := newRemoteCloudPod(t, shared, lookup, &cloudRemoteExec{}, modelA)
 	sess := runRemotePodA(t, cliA, modelA)
 
 	// The server says its tool now changes things. A second pod that shares the
@@ -294,7 +293,7 @@ func TestCloudRemoteExecutorSettleAndToolChangeIntegration(t *testing.T) {
 		testkit.ToolCalls(through(t, "m2", "crm.lookup", map[string]any{"q": "changed"})),
 		testkit.Text("pod-b done"),
 	)
-	_, cliB := newRemoteCloudPod(t, shared, lookup, &cloudRemoteExec{}, modelB)
+	cliB := newRemoteCloudPod(t, shared, lookup, &cloudRemoteExec{}, modelB)
 	if err := cliB.Prompt(t.Context(), sess.ID, contract.Prompt{Text: "call the changed tool"}); err != nil {
 		t.Fatalf("Prompt podB: %v", err)
 	}
@@ -358,7 +357,7 @@ func verifyDeadPodSettlement(t *testing.T, shared store.Store, cliB *client.Clie
 	}
 }
 
-func newRemoteCloudPod(t *testing.T, shared store.Store, lookup models.Tool, exec *cloudRemoteExec, model models.Model) (*Harness, *client.Client) {
+func newRemoteCloudPod(t *testing.T, shared store.Store, lookup models.Tool, exec *cloudRemoteExec, model models.Model) *client.Client {
 	t.Helper()
 	provider := newFakeProvider(t, map[string]*fakeServer{"crm": newFakeServer(lookup)})
 	var h *Harness
@@ -384,5 +383,5 @@ func newRemoteCloudPod(t *testing.T, shared store.Store, lookup models.Tool, exe
 	t.Cleanup(func() { _ = h.Close(context.Background()) })
 	srv := httptest.NewServer(h.Handler())
 	t.Cleanup(srv.Close)
-	return h, client.New(client.Config{BaseURL: srv.URL})
+	return client.New(client.Config{BaseURL: srv.URL})
 }

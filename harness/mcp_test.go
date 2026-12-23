@@ -232,7 +232,8 @@ func TestAProviderWithNothingOnHoldsNothing(t *testing.T) {
 	off.off = true
 	r, provider := mcpRig(t, map[string]*fakeServer{"off": off}, withModel(model))
 	var status contract.Status
-	if r.do(http.MethodGet, contract.RouteStatus, nil, &status); !slices.Equal(status.Extensions, []string{contract.ExtensionMCP}) {
+	r.do(http.MethodGet, contract.RouteStatus, nil, &status)
+	if !slices.Equal(status.Extensions, []string{contract.ExtensionMCP}) {
 		t.Errorf("the extensions are %q, want the provider's", status.Extensions)
 	}
 	s := r.create(t.TempDir())

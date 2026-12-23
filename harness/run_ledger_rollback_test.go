@@ -211,6 +211,7 @@ var rollbackStages = []rollbackStage{
 		return func() { _ = os.Remove(locks) }
 	}, "create scope lock dir", nil},
 	{"the Session is deleted meanwhile", contract.Prompt{Text: "hi"}, func(t *testing.T, r *rollbackRig) func() {
+		t.Helper()
 		r.during = func() {
 			if err := r.h.runner.DeleteSession(t.Context(), r.id); err != nil {
 				t.Error(err)
@@ -219,6 +220,7 @@ var rollbackStages = []rollbackStage{
 		return nil
 	}, "not found", nil},
 	{"its model is offered no more", contract.Prompt{Text: "hi"}, func(t *testing.T, r *rollbackRig) func() {
+		t.Helper()
 		r.unblock()
 		r.during = func() {
 			if err := r.h.startRun(t.Context(), r.id, contract.Prompt{Text: "another prompt", Effort: "low"}); err != nil {
@@ -302,7 +304,8 @@ func TestPromptResourcesHandedOverAreNotRolledBack(t *testing.T) {
 	if held.rollback() || len(got) != 0 {
 		t.Fatalf("the rollback after the handover released %v", got)
 	}
-	if release(); !slices.Equal(got, []int{2, 1, 0}) {
+	release()
+	if !slices.Equal(got, []int{2, 1, 0}) {
 		t.Errorf("released in the order %v, want the last first", got)
 	}
 	got = nil

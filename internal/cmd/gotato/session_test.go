@@ -45,7 +45,8 @@ func outsideRun(t *testing.T, h *harness, id, address string) func() {
 		t.Fatal(err)
 	}
 	model := &holdModel{started: make(chan struct{}, 1), release: make(chan struct{})}
-	runner, err := host.New(workload.WithAgents(host.Config{Store: store.Store{Records: st, Liveness: st}, Instance: "outside", Address: address}, []profile.AgentProfile{{Name: "echo", Model: model}}...))
+	cfg := host.Config{Store: store.Store{Records: st, Liveness: st}, Instance: "outside", Address: address}
+	runner, err := host.New(workload.WithAgents(cfg, []profile.AgentProfile{{Name: "echo", Model: model}}...))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,27 +67,28 @@ func outsideRun(t *testing.T, h *harness, id, address string) func() {
 	}
 }
 
+// notWriterFailure is the error object of a command that another process's Run
+// refuses.
+type notWriterFailure struct {
+	ExitCode  int    `json:"exit_code"`
+	Code      string `json:"code"`
+	NotRun    bool   `json:"not_run"`
+	Retryable bool   `json:"retryable"`
+	Writer    string `json:"writer"`
+}
+
 func TestMessageForARunInAnotherProcessIsNotWriter(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	var created struct {
-		ID string `json:"id"`
-	}
-	h.mustJSON(h.ok("session", "create", "--json"), &created)
-	end := outsideRun(t, h, created.ID, "http://outside.example:8787")
+	id := h.newSession()
+	end := outsideRun(t, h, id, "http://outside.example:8787")
 
 	for _, args := range [][]string{
-		{"session", "message", created.ID, "--kind", "interrupt", "--json", "change of plans"},
-		{"session", "abort", created.ID, "--json"},
+		{"session", "message", id, "--kind", "interrupt", "--json", "change of plans"},
+		{"session", "abort", id, "--json"},
 	} {
 		code, out, _ := h.run(args...)
-		var failure struct {
-			ExitCode  int    `json:"exit_code"`
-			Code      string `json:"code"`
-			NotRun    bool   `json:"not_run"`
-			Retryable bool   `json:"retryable"`
-			Writer    string `json:"writer"`
-		}
+		var failure notWriterFailure
 		h.mustJSON(out, &failure)
 		if code != ExitError || failure.ExitCode != ExitError || failure.Code != "not_writer" || !failure.NotRun || !failure.Retryable || failure.Writer != "http://outside.example:8787" {
 			t.Fatalf("%v: exit %d, json %s; want exit 1, not_writer, not run, retryable, with the writer", args, code, out)
@@ -96,7 +98,7 @@ func TestMessageForARunInAnotherProcessIsNotWriter(t *testing.T) {
 
 	// With no Run going, the message starts a new Run on the CLI's own instance.
 	var outcome runOutcome
-	h.mustJSON(h.ok("session", "message", created.ID, "--json", "next"), &outcome)
+	h.mustJSON(h.ok("session", "message", id, "--json", "next"), &outcome)
 	if outcome.Status != core.RunStatusCompleted || outcome.FinalText != "echo: next" || outcome.Messages != 4 {
 		t.Fatalf("outcome = %+v", outcome)
 	}
@@ -105,33 +107,21 @@ func TestMessageForARunInAnotherProcessIsNotWriter(t *testing.T) {
 func TestMessageUsageAndErrors(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	var created struct {
-		ID string `json:"id"`
-	}
-	h.mustJSON(h.ok("session", "create", "--json"), &created)
+	id := h.newSession()
 	for name, tc := range map[string]struct {
 		args []string
 		exit int
 	}{
 		"no session":  {[]string{"session", "message", "--json"}, ExitUsage},
-		"no text":     {[]string{"session", "message", created.ID, "--json"}, ExitUsage},
-		"bad kind":    {[]string{"session", "message", created.ID, "--kind", "shout", "--json", "hi"}, ExitUsage},
+		"no text":     {[]string{"session", "message", id, "--json"}, ExitUsage},
+		"bad kind":    {[]string{"session", "message", id, "--kind", "shout", "--json", "hi"}, ExitUsage},
 		"missing":     {[]string{"session", "message", "missing", "--json", "hi"}, ExitNotFound},
-		"abort none":  {[]string{"session", "abort", created.ID, "--json"}, ExitError},
+		"abort none":  {[]string{"session", "abort", id, "--json"}, ExitError},
 		"abort usage": {[]string{"session", "abort", "--json"}, ExitUsage},
 	} {
 		if code, out, _ := h.run(tc.args...); code != tc.exit || !strings.Contains(out, `"exit_code"`) {
 			t.Errorf("%s: exit %d, stdout %s; want exit %d with the error object", name, code, out, tc.exit)
 		}
-	}
-}
-
-func TestServeTakesTheAdvertiseAndForwardFlags(t *testing.T) {
-	t.Parallel()
-	h := newHarness(t)
-	code, _, errOut := h.run("serve", "--addr", "127.0.0.1:0", "--timeout", "30ms", "--drain-timeout", "1ms", "--advertise", "http://127.0.0.1:0", "--forward", "--jsonl")
-	if code != ExitOK {
-		t.Fatalf("serve exit = %d: %s", code, errOut)
 	}
 }
 
@@ -141,39 +131,37 @@ func TestServeTakesTheAdvertiseAndForwardFlags(t *testing.T) {
 func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	var created struct {
-		ID string `json:"id"`
-	}
-	h.mustJSON(h.ok("session", "create", "--json"), &created)
+	id := h.newSession()
 
 	var queued struct {
 		SessionID string `json:"session_id"`
 		Number    uint64 `json:"number"`
 		MessageID string `json:"message_id"`
 	}
-	h.mustJSON(h.ok("session", "notice", created.ID, "--kind", "order_update", "--json", "Order 42 was delivered."), &queued)
-	if queued.SessionID != created.ID || queued.Number == 0 || queued.MessageID == "" {
+	h.mustJSON(h.ok("session", "notice", id, "--kind", "order_update", "--json", "Order 42 was delivered."), &queued)
+	if queued.SessionID != id || queued.Number == 0 || queued.MessageID == "" {
 		t.Fatalf("notice = %+v", queued)
 	}
 	var shown struct {
 		Messages []models.Message `json:"messages"`
 	}
-	h.mustJSON(h.ok("session", "show", created.ID, "--json"), &shown)
+	h.mustJSON(h.ok("session", "show", id, "--json"), &shown)
 	if len(shown.Messages) != 0 {
 		t.Fatalf("a notice entered the Transcript before a Run: %+v", shown.Messages)
 	}
 
 	var outcome runOutcome
-	h.mustJSON(h.ok("run", "--session", created.ID, "--json", "hello"), &outcome)
+	h.mustJSON(h.ok("run", "--session", id, "--json", "hello"), &outcome)
 	if outcome.Status != core.RunStatusCompleted || outcome.Messages != 3 {
 		t.Fatalf("outcome = %+v, want user, notice and reply", outcome)
 	}
-	h.mustJSON(h.ok("session", "show", created.ID, "--json"), &shown)
+	h.mustJSON(h.ok("session", "show", id, "--json"), &shown)
 	notice := shown.Messages[1]
-	if notice.Role != models.RoleNotice || notice.Notice == nil || notice.Notice.Kind != "order_update" || notice.Notice.Source != models.NoticeSourceService || models.TextOf(notice) != "Order 42 was delivered." {
+	if notice.Role != models.RoleNotice || notice.Notice == nil || notice.Notice.Kind != "order_update" ||
+		notice.Notice.Source != models.NoticeSourceService || models.TextOf(notice) != "Order 42 was delivered." {
 		t.Fatalf("the Record keeps %+v after the prompt", notice)
 	}
-	events := h.ok("events", "--session", created.ID)
+	events := h.ok("events", "--session", id)
 	for _, kind := range []string{`"kind":"notice_queued"`, `"kind":"notice_committed"`} {
 		if !strings.Contains(events, kind) {
 			t.Errorf("events lack %s:\n%s", kind, events)
@@ -184,18 +172,15 @@ func TestNoticeWaitsForTheNextRunAndStartsNone(t *testing.T) {
 func TestNoticeUsageAndErrors(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	var created struct {
-		ID string `json:"id"`
-	}
-	h.mustJSON(h.ok("session", "create", "--json"), &created)
+	id := h.newSession()
 	for name, tc := range map[string]struct {
 		args []string
 		exit int
 	}{
 		"no session": {[]string{"session", "notice", "--json"}, ExitUsage},
-		"no kind":    {[]string{"session", "notice", created.ID, "--json", "hi"}, ExitUsage},
-		"reserved":   {[]string{"session", "notice", created.ID, "--kind", "time_away", "--json", "hi"}, ExitUsage},
-		"no text":    {[]string{"session", "notice", created.ID, "--kind", "k", "--json"}, ExitUsage},
+		"no kind":    {[]string{"session", "notice", id, "--json", "hi"}, ExitUsage},
+		"reserved":   {[]string{"session", "notice", id, "--kind", "time_away", "--json", "hi"}, ExitUsage},
+		"no text":    {[]string{"session", "notice", id, "--kind", "k", "--json"}, ExitUsage},
 		"missing":    {[]string{"session", "notice", "missing", "--kind", "k", "--json", "hi"}, ExitNotFound},
 		"bad window": {[]string{"run", "--time-away", "banana", "--json", "hi"}, ExitUsage},
 	} {
@@ -210,21 +195,12 @@ func TestNoticeUsageAndErrors(t *testing.T) {
 func TestNoticeForARunInAnotherProcessIsNotWriter(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	var created struct {
-		ID string `json:"id"`
-	}
-	h.mustJSON(h.ok("session", "create", "--json"), &created)
-	end := outsideRun(t, h, created.ID, "http://outside.example:8787")
+	id := h.newSession()
+	end := outsideRun(t, h, id, "http://outside.example:8787")
 	defer end()
 
-	code, out, _ := h.run("session", "notice", created.ID, "--kind", "k", "--json", "from the CLI")
-	var failure struct {
-		ExitCode  int    `json:"exit_code"`
-		Code      string `json:"code"`
-		NotRun    bool   `json:"not_run"`
-		Retryable bool   `json:"retryable"`
-		Writer    string `json:"writer"`
-	}
+	code, out, _ := h.run("session", "notice", id, "--kind", "k", "--json", "from the CLI")
+	var failure notWriterFailure
 	h.mustJSON(out, &failure)
 	if code != ExitError || failure.Code != "not_writer" || !failure.NotRun || !failure.Retryable || failure.Writer != "http://outside.example:8787" {
 		t.Fatalf("exit %d, json %s; want exit 1, not_writer, not run, retryable, with the writer", code, out)

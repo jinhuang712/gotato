@@ -33,7 +33,7 @@ func TestSnapshotSpeed(t *testing.T) {
 		{"cursor", speedSnapWidth, func(r *cardRig) { r.tt.MoveTo(r.sample(speedRate, 22)) }},
 		{"time-gap", speedSnapWidth, func(r *cardRig) {
 			r.click("By time")
-			r.tt.MoveTo(r.gapPoint(11))
+			r.tt.MoveTo(r.gapPoint())
 		}},
 		{"window", speedSnapWidth, click("Time window: All replies")},
 		{"range", speedSnapWidth, func(r *cardRig) {
@@ -49,7 +49,7 @@ func TestSnapshotSpeed(t *testing.T) {
 		{"narrow", speedSnapNarrow, func(*cardRig) {}},
 		{"narrow-gap", speedSnapNarrow, func(r *cardRig) {
 			r.click("By time")
-			r.tt.MoveTo(r.gapPoint(11))
+			r.tt.MoveTo(r.gapPoint())
 		}},
 		{"narrow-window", speedSnapNarrow, click("Time window: All replies")},
 	} {

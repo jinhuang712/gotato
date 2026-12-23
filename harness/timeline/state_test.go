@@ -5,7 +5,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -21,7 +20,7 @@ func updateRun(t *testing.T, q *seq, update contract.SessionUpdate, status core.
 		core.ReplyStarted{Header: q.stored(), MessageID: models.MessageID("a-" + string(q.run))},
 		core.ReplyEnded{Header: q.stored(), Message: replyMsg(models.MessageID("a-"+string(q.run)), "", "", c)},
 	}
-	events = append(events, toolRun(q, c.ID, contract.ToolUpdateSession, models.ToolResultStatusOK, "ok", nil)...)
+	events = append(events, q.toolRun(c.ID, contract.ToolUpdateSession, models.ToolResultStatusOK, "ok", nil)...)
 	return append(events, core.RunEnded{Header: q.stored(), Status: status})
 }
 
@@ -105,7 +104,7 @@ func TestARefusedReportChangesNothing(t *testing.T) {
 		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
 		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", refused, lost)},
 	}
-	events = append(events, toolRun(q, refused.ID, contract.ToolUpdateSession, models.ToolResultStatusFailed, "", nil)...)
+	events = append(events, q.toolRun(refused.ID, contract.ToolUpdateSession, models.ToolResultStatusFailed, "", nil)...)
 	events = append(events, core.RunEnded{Header: q.stored(), Status: core.RunStatusCanceled})
 	applyAll(s, events)
 	m := s.Semantic()
@@ -118,9 +117,9 @@ func TestUpdateSessionBadArgs(t *testing.T) {
 	q := newSeq()
 	bad := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":`)}
 	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a0", "", "", call(t, "c0", contract.ToolUpdateSession, contract.SessionUpdate{Title: "T"}))}}
-	events = append(events, toolRun(q, "c0", contract.ToolUpdateSession, models.ToolResultStatusOK, "Noted.", nil)...)
+	events = append(events, q.toolRun("c0", contract.ToolUpdateSession, models.ToolResultStatusOK, "Noted.", nil)...)
 	events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", bad)})
-	events = append(events, toolRun(q, "c1", contract.ToolUpdateSession, models.ToolResultStatusOK, "Noted.", nil)...)
+	events = append(events, q.toolRun("c1", contract.ToolUpdateSession, models.ToolResultStatusOK, "Noted.", nil)...)
 	s := fold(events)
 	if s.Semantic().Title != "T" || len(s.Items()) != 0 {
 		t.Fatalf("semantic = %+v items %v", s.Semantic(), kinds(s.Items()))
@@ -226,18 +225,18 @@ func TestLedger(t *testing.T) {
 		return m
 	}
 	ok := models.ToolResultStatusOK
-	events = append(events, toolRun(q, "c1", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
-	events = append(events, toolRun(q, "c2", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "3", contract.MetaRemoved, "1"))...)
-	events = append(events, toolRun(q, "c3", contract.ToolWrite, ok, "", meta(contract.MetaPath, "/w/b.go", contract.MetaAdded, "10", contract.MetaCreated, "true"))...)
-	events = append(events, toolRun(q, "c4", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "2", contract.MetaRemoved, "2"))...)
-	events = append(events, toolRun(q, "c5", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
-	events = append(events, toolRun(q, "c6", contract.ToolBash, ok, "", meta(contract.MetaTaskID, "t1", contract.MetaPID, "42", contract.MetaLog, "/tmp/t1.log"))...)
-	events = append(events, toolRun(q, "c7", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
-	events = append(events, toolRun(q, "c8", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
-	events = append(events, toolRun(q, "c9", contract.ToolEdit, models.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
+	events = append(events, q.toolRun("c1", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
+	events = append(events, q.toolRun("c2", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "3", contract.MetaRemoved, "1"))...)
+	events = append(events, q.toolRun("c3", contract.ToolWrite, ok, "", meta(contract.MetaPath, "/w/b.go", contract.MetaAdded, "10", contract.MetaCreated, "true"))...)
+	events = append(events, q.toolRun("c4", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "2", contract.MetaRemoved, "2"))...)
+	events = append(events, q.toolRun("c5", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
+	events = append(events, q.toolRun("c6", contract.ToolBash, ok, "", meta(contract.MetaTaskID, "t1", contract.MetaPID, "42", contract.MetaLog, "/tmp/t1.log"))...)
+	events = append(events, q.toolRun("c7", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
+	events = append(events, q.toolRun("c8", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
+	events = append(events, q.toolRun("c9", contract.ToolEdit, models.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
 	changed := `[{"path":"/w/a.go"},{"path":"/w/b.go","deleted":true},{"path":"/w/d.go","created":true}]`
-	events = append(events, toolRun(q, "c10", contract.ToolBash, ok, "", meta(contract.MetaExitCode, "0", contract.MetaChanged, changed))...)
-	events = append(events, toolRun(q, "c11", contract.ToolView, ok, "", meta(contract.MetaPath, "/w/e.png"))...)
+	events = append(events, q.toolRun("c10", contract.ToolBash, ok, "", meta(contract.MetaExitCode, "0", contract.MetaChanged, changed))...)
+	events = append(events, q.toolRun("c11", contract.ToolView, ok, "", meta(contract.MetaPath, "/w/e.png"))...)
 	l := fold(events).Ledger()
 
 	want := []timeline.FileChange{
@@ -269,7 +268,7 @@ func TestScratchpadFilesAreExcludedFromLedger(t *testing.T) {
 				meta[contract.MetaScratchpad] = "true"
 			}
 			events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg(models.MessageID(path), "", "", c)})
-			events = append(events, toolRun(q, c.ID, tool, models.ToolResultStatusOK, "", meta)...)
+			events = append(events, q.toolRun(c.ID, tool, models.ToolResultStatusOK, "", meta)...)
 		}
 	}
 	ledger := fold(events).Ledger()
@@ -301,9 +300,9 @@ func TestLedgerNamesTheMCPServersUsed(t *testing.T) {
 		if id == "git.log" {
 			status = models.ToolResultStatusFailed
 		}
-		events = append(events, toolRun(q, models.ToolCallID(fmt.Sprintf("c%d", i)), id, status, "", nil)...)
+		events = append(events, q.toolRun(models.ToolCallID(fmt.Sprintf("c%d", i)), id, status, "", nil)...)
 	}
-	events = append(events, toolRun(q, "c-proxy", contract.ToolCallTool, models.ToolResultStatusOK, "ok", nil)...)
+	events = append(events, q.toolRun("c-proxy", contract.ToolCallTool, models.ToolResultStatusOK, "ok", nil)...)
 	if got := fold(events).Ledger().MCPServers; !slices.Equal(got, []string{"docs", "web", "ops"}) {
 		t.Errorf("MCP servers = %v, want [docs web ops]", got)
 	}
@@ -360,95 +359,9 @@ func TestLedgerCountsTheChangedFilesNotNamed(t *testing.T) {
 	for _, id := range []models.ToolCallID{"c1", "c2"} {
 		meta := map[string]string{contract.MetaChanged: `[{"path":"/w/a.go"}]`, contract.MetaChangedMore: "37"}
 		events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg("m-"+models.MessageID(id), "", "", call(t, id, contract.ToolBash, contract.BashArgs{}))})
-		events = append(events, toolRun(q, id, contract.ToolBash, models.ToolResultStatusOK, "", meta)...)
+		events = append(events, q.toolRun(id, contract.ToolBash, models.ToolResultStatusOK, "", meta)...)
 	}
 	if l := fold(events).Ledger(); len(l.Changed) != 1 || l.ChangedMore != 37 {
 		t.Errorf("the ledger names %d files and counts %d more, want 1 and 37", len(l.Changed), l.ChangedMore)
-	}
-}
-
-// A compaction's item says the Recap the model wrote of what it closed, and
-// not the lines that tell the model how to read the Segment back; with no
-// Recap it says nothing.
-func TestACompactionItemSaysItsRecap(t *testing.T) {
-	for _, recap := range []string{"## What happened\nThe window was split.", ""} {
-		q := newSeq()
-		segment := core.Segment{Number: 1, Recap: "\n" + recap + "\n", Messages: []models.Message{
-			models.UserMessage("<segment n=\"1\">\nread_segment(1) returns the segment in full.\n</segment>"),
-			models.UserMessage("<recap n=\"1\">\n" + recap + "\n</recap>"),
-		}}
-		s := fold([]core.Event{
-			core.SessionCreated{Header: q.stored()},
-			core.SegmentClosed{Header: q.stored(), Segment: segment},
-			core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 1}},
-		})
-		var got []string
-		for _, it := range s.Items() {
-			if it.Kind == timeline.ItemCompaction {
-				got = append(got, it.Text)
-			}
-		}
-		if !slices.Equal(got, []string{recap}) {
-			t.Errorf("the compaction's items say %q, want %q", got, recap)
-		}
-	}
-}
-
-// CompactionStarted closes an open streaming reply (such as a refused reply
-// before overflow compaction) and stops live speed tracking.
-func TestCompactionStartedClosesOpenReply(t *testing.T) {
-	q := newSeq()
-	s := timeline.New()
-	applyAll(s, []core.Event{
-		core.RunStarted{Header: q.stored()},
-		core.TurnStarted{Header: q.stored()},
-		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
-		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "partial"},
-		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyOverflow},
-	})
-	if got := s.Run().Activity; got != timeline.ActivityCompacting {
-		t.Errorf("activity = %v, want compacting", got)
-	}
-	if s.LiveSpeed().Active {
-		t.Errorf("live speed still active during compaction: %+v", s.LiveSpeed())
-	}
-	for _, it := range s.Items() {
-		if it.Streaming {
-			t.Errorf("item %+v still streaming after compaction_started", it)
-		}
-	}
-}
-
-// CompactionEnded records Elapsed on the compaction Item (preferring
-// Compaction.ElapsedMS and falling back to timestamps for older Records) and
-// on its recap row in the usage ledger.
-func TestCompactionItemRecordsElapsed(t *testing.T) {
-	q := newSeq()
-	usage := models.Usage{InputTokens: 1000, OutputTokens: 50}
-	s := fold([]core.Event{
-		core.SessionCreated{Header: q.stored()},
-		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyPastSoftCeiling},
-		core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 1, ElapsedMS: 12500, RecapElapsedMS: 12100, RecapUsage: &usage}},
-		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyOnDemand},
-		core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 2}},
-	})
-	var items []*timeline.Item
-	for _, it := range s.Items() {
-		if it.Kind == timeline.ItemCompaction {
-			items = append(items, it)
-		}
-	}
-	if len(items) != 2 {
-		t.Fatalf("compaction items = %d, want 2", len(items))
-	}
-	if items[0].Elapsed != 12500*time.Millisecond {
-		t.Errorf("item 0 elapsed = %v, want 12.5s", items[0].Elapsed)
-	}
-	if items[1].Elapsed != tick {
-		t.Errorf("item 1 fallback elapsed = %v, want %v", items[1].Elapsed, tick)
-	}
-	reqs := s.Requests()
-	if len(reqs) != 1 || reqs[0].Elapsed != 12500*time.Millisecond || reqs[0].ReplyElapsed != 12100*time.Millisecond {
-		t.Errorf("recap ledger row = %+v", reqs)
 	}
 }

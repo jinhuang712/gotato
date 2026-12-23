@@ -36,7 +36,7 @@ func TestLiveWorkspace(t *testing.T) {
 	write(t, filepath.Join(archive, "2025.txt"), "The box is in the walnut cupboard.\n")
 	s := start(t, local.Config{DataDir: t.TempDir(), GlobalDir: global, Version: "live"})
 	defer s.close()
-	info := workspaceOf(t, s, "Taxes", "End every reply with the word ledger.\n", receipts, downloads)
+	info := workspaceOf(t, s, "End every reply with the word ledger.\n", receipts, downloads)
 	session := sessionIn(t, s, info.Dir)
 	for i, step := range []struct{ text, want string }{
 		{"Move the November invoice from my downloads to my receipts.", "ledger"},

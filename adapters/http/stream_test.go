@@ -2,10 +2,14 @@ package http_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jinhuang712/gotato/core"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -89,4 +93,46 @@ func TestRunStreamAnswersRefusalsAsRunDoes(t *testing.T) {
 		t.Cleanup(func() { server.Close(); _ = other.Close(t.Context()) })
 		same(t, &instance{server: server, runner: other}, s.ID, http.StatusBadRequest)
 	})
+}
+
+func TestStreamRunSSE(t *testing.T) {
+	server, _ := newServer(t)
+	id := newSession(t, server, "demo")
+	data, _ := json.Marshal(map[string]any{"prompt": "use-tool"})
+	resp, err := http.Post(server.URL+"/v1/sessions/"+id+"/runs/stream", "application/json", bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if ct := resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("content-type = %s", ct)
+	}
+	var events []string
+	var resultData string
+	for _, next := range readAll(resp.Body) {
+		if next.event == "" {
+			continue
+		}
+		events = append(events, next.event)
+		if next.event == "result" {
+			resultData = next.data
+		}
+	}
+	// A Run streams the Session's stored Events, from the claim that starts it
+	// to run_ended, and then its result. The store's timings
+	// are Instance Events: they are not in it.
+	if len(events) < 5 || events[0] != "session_claimed" || !slices.Contains(events, "run_started") ||
+		events[len(events)-2] != "run_ended" || events[len(events)-1] != "result" {
+		t.Fatalf("events = %v", events)
+	}
+	if slices.Contains(events, "session_saved") || slices.Contains(events, "session_loaded") {
+		t.Fatalf("a Run's stream carries Instance Events: %v", events)
+	}
+	var result host.RunResponse
+	if err := json.Unmarshal([]byte(resultData), &result); err != nil || result.Result.Status != core.RunStatusCompleted {
+		t.Fatalf("result = %s err=%v", resultData, err)
+	}
+	if !slices.Contains(events, "context_built") {
+		t.Fatalf("context_built not streamed: %v", events)
+	}
 }

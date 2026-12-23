@@ -22,11 +22,11 @@ func signInRig(t *testing.T) (*rig, *chatgpttest.Server) {
 	return r, fake
 }
 
-// state reads the last sign-in of a provider.
-func (r *rig) signInState(id string) (int, contract.SignIn) {
+// signInState reads the last sign-in with ChatGPT.
+func (r *rig) signInState() (int, contract.SignIn) {
 	r.t.Helper()
 	var s contract.SignIn
-	status := r.do(http.MethodGet, path(contract.RouteProviderSignIn, id), nil, &s)
+	status := r.do(http.MethodGet, path(contract.RouteProviderSignIn, contract.ProviderChatGPT), nil, &s)
 	return status, s
 }
 
@@ -37,7 +37,7 @@ func TestASignInThroughTheDaemon(t *testing.T) {
 	t.Parallel()
 	r, fake := signInRig(t)
 	notices := r.notices()
-	if status, _ := r.signInState(contract.ProviderChatGPT); status != http.StatusNotFound {
+	if status, _ := r.signInState(); status != http.StatusNotFound {
 		t.Errorf("the state before any sign-in = %d, want 404", status)
 	}
 	var started contract.SignIn
@@ -45,7 +45,7 @@ func TestASignInThroughTheDaemon(t *testing.T) {
 		started.State != contract.SignInPending || started.URL == "" {
 		t.Fatalf("sign-in = %d %+v", status, started)
 	}
-	if _, s := r.signInState(contract.ProviderChatGPT); s.State != contract.SignInPending || s.URL != started.URL {
+	if _, s := r.signInState(); s.State != contract.SignInPending || s.URL != started.URL {
 		t.Errorf("state while pending = %+v", s)
 	}
 	if r.providerOf(contract.ProviderChatGPT).Provider.Connected {
@@ -55,7 +55,7 @@ func TestASignInThroughTheDaemon(t *testing.T) {
 		t.Fatalf("callback = %d", status)
 	}
 	eventually(t, "the sign-in to connect", func() bool {
-		_, s := r.signInState(contract.ProviderChatGPT)
+		_, s := r.signInState()
 		return s.State == contract.SignInConnected
 	})
 	eventually(t, "the catalog notice", func() bool {
@@ -85,7 +85,7 @@ func TestASignInThatFailsSaysWhy(t *testing.T) {
 	r.do(http.MethodPost, path(contract.RouteProviderSignIn, contract.ProviderChatGPT), nil, &started)
 	fake.Approve(started.URL, nil)
 	eventually(t, "the sign-in to fail", func() bool {
-		_, s := r.signInState(contract.ProviderChatGPT)
+		_, s := r.signInState()
 		return s.State == contract.SignInFailed && s.Message != ""
 	})
 	if r.providerOf(contract.ProviderChatGPT).Provider.Connected {

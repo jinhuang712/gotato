@@ -126,7 +126,8 @@ func TestAnItemSaysWhetherItsProviderGaveThePhase(t *testing.T) {
 		q := newSeq()
 		live, replayed := timeline.New(), timeline.New()
 		live.Apply(core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "Done.", Phase: phase})
-		ended := core.ReplyEnded{Header: q.stored(), Message: models.Message{ID: "a1", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "Done.", Phase: phase}}}}
+		done := models.ContentPart{Kind: models.ContentKindText, Text: "Done.", Phase: phase}
+		ended := core.ReplyEnded{Header: q.stored(), Message: models.Message{ID: "a1", Role: models.RoleAssistant, Parts: []models.ContentPart{done}}}
 		want := phase != ""
 		if got := live.Items()[0].Labeled; got != want {
 			t.Errorf("phase %q: labeled %t as it streams, want %t", phase, got, want)

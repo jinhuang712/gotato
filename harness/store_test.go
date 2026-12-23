@@ -49,6 +49,13 @@ func (s splitRecords) List(ctx context.Context, q store.ListQuery) (store.ListPa
 	return s.lister.List(ctx, q)
 }
 
+// newSplitStore is a Store in memory whose Records and Liveness are apart, as
+// those of a shared store are.
+func newSplitStore() store.Store {
+	mem := store.NewMemoryStore()
+	return store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
+}
+
 // splitLiveness exposes only store.Liveness, never store.Records.
 type splitLiveness struct {
 	liveness store.Liveness
@@ -67,11 +74,7 @@ func (s splitLiveness) Instance(ctx context.Context, id string) (store.InstanceS
 // its Address in Liveness.
 func TestInjectedSplitStoreAndHostOptions(t *testing.T) {
 	t.Parallel()
-	mem := store.NewMemoryStore()
-	shared := store.Store{
-		Records:  splitRecords{records: mem, lister: mem},
-		Liveness: splitLiveness{liveness: mem},
-	}
+	shared := newSplitStore()
 
 	// Seed an interrupted Run from a stopped instance directly in the shared store.
 	rec := record.New(record.WithID("crashed"), record.WithMetadata(map[string]string{contract.SessionWorkspace: t.TempDir()}))
@@ -234,10 +237,11 @@ func TestFactoryOnlyNewModelWithoutModels(t *testing.T) {
 // Config.Admitter validates at New and gates concurrent Run admissions.
 func TestCustomAdmitterRejectsRuns(t *testing.T) {
 	t.Parallel()
-	if _, err := New(Config{
+	_, err := New(Config{
 		NewModel: func(string, string) (models.Model, error) { return testkit.NewFakeModel(), nil },
 		Admitter: host.Limits{MaxActiveRuns: -1},
-	}); err == nil {
+	})
+	if err == nil {
 		t.Fatal("New accepted invalid Admitter Limits")
 	}
 
@@ -290,8 +294,7 @@ func TestParseProfileWithAtInModelID(t *testing.T) {
 // executing Run 2+ of a Session that already has a completed Run 1.
 func TestGetSessionReportsRunningOnSecondRemoteRun(t *testing.T) {
 	t.Parallel()
-	mem := store.NewMemoryStore()
-	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
+	shared := newSplitStore()
 	modelA, release2 := blocked(testkit.Text("run-2"))
 	defer release2()
 	podA := newRig(t, testkit.NewFakeModel(testkit.Text("run-1")), func(cfg *testConfig) {
@@ -319,9 +322,8 @@ func TestGetSessionReportsRunningOnSecondRemoteRun(t *testing.T) {
 // model, non-empty effort) before serving /context or /compact.
 func TestEffortOnlyFactoryProfileRestoredOnFreshInstance(t *testing.T) {
 	t.Parallel()
-	mem := store.NewMemoryStore()
-	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
-	newPod := func() (*Harness, *httptest.Server) {
+	shared := newSplitStore()
+	newPod := func() *httptest.Server {
 		h, err := New(Config{
 			Store:    shared,
 			NewModel: func(string, string) (models.Model, error) { return testkit.NewFakeModel(testkit.Text("ok")), nil },
@@ -332,9 +334,9 @@ func TestEffortOnlyFactoryProfileRestoredOnFreshInstance(t *testing.T) {
 		t.Cleanup(func() { _ = h.Close(context.Background()) })
 		srv := httptest.NewServer(h.Handler())
 		t.Cleanup(srv.Close)
-		return h, srv
+		return srv
 	}
-	_, srv1 := newPod()
+	srv1 := newPod()
 	resp, err := srv1.Client().Post(srv1.URL+contract.RouteSessions, "application/json", strings.NewReader(`{"workspace":"ws","effort":"high"}`))
 	if err != nil {
 		t.Fatal(err)
@@ -346,7 +348,7 @@ func TestEffortOnlyFactoryProfileRestoredOnFreshInstance(t *testing.T) {
 		t.Fatalf("create = %d %+v", resp.StatusCode, created)
 	}
 
-	_, srv2 := newPod()
+	srv2 := newPod()
 	ctxResp, err := srv2.Client().Get(srv2.URL + path(contract.RuntimeRouteContext, created.ID))
 	if err != nil {
 		t.Fatal(err)

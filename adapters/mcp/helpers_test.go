@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,7 +32,7 @@ func TestMain(m *testing.M) {
 		}
 		return
 	}
-	os.Exit(m.Run())
+	m.Run()
 }
 
 func textResult(text string) *sdk.CallToolResult {
@@ -68,7 +69,8 @@ func newServer() *sdk.Server {
 	server.AddTool(&sdk.Tool{Name: "bare", InputSchema: object(nil)}, handler(textResult("bare")))
 	server.AddTool(&sdk.Tool{Name: "fail", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}, InputSchema: object(nil)},
 		handler(&sdk.CallToolResult{IsError: true, Content: []sdk.Content{&sdk.TextContent{Text: "no such order"}}}))
-	server.AddTool(&sdk.Tool{Name: "echo", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}, InputSchema: object(map[string]any{"properties": map[string]any{"text": map[string]any{"type": "string"}}})},
+	takesText := object(map[string]any{"properties": map[string]any{"text": map[string]any{"type": "string"}}})
+	server.AddTool(&sdk.Tool{Name: "echo", Annotations: &sdk.ToolAnnotations{ReadOnlyHint: true}, InputSchema: takesText},
 		func(_ context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 			var args struct {
 				Text string `json:"text"`
@@ -122,9 +124,12 @@ func overStdio(*testing.T, *sdk.Server) gmcp.Transport {
 }
 
 // serverCommand runs the test binary as the server.
-func serverCommand() *exec.Cmd {
+func serverCommand() *exec.Cmd { return serverProcess("1") }
+
+// serverProcess runs the test binary as the server that mode names to TestMain.
+func serverProcess(mode string) *exec.Cmd {
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(os.Environ(), serverEnv+"=1")
+	cmd.Env = append(os.Environ(), serverEnv+"="+mode)
 	return cmd
 }
 
@@ -163,15 +168,19 @@ func execute(t *testing.T, set *gmcp.ToolSet, name, arguments string) models.Too
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, tool := range tools {
-		if tool.Spec().ID == name {
-			result, err := tool.Execute(ctx, models.ToolUse{Arguments: []byte(arguments)}, nil)
-			if err != nil {
-				t.Fatal(err)
-			}
-			return result
-		}
+	result, err := toolNamed(t, tools, name).Execute(ctx, models.ToolUse{Arguments: []byte(arguments)}, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-	t.Fatalf("no tool %q", name)
-	return models.ToolResult{}
+	return result
+}
+
+// toolNamed is the Tool of tools with the ID name.
+func toolNamed(t *testing.T, tools []models.Tool, name string) models.Tool {
+	t.Helper()
+	i := slices.IndexFunc(tools, func(tool models.Tool) bool { return tool.Spec().ID == name })
+	if i < 0 {
+		t.Fatalf("no tool %q", name)
+	}
+	return tools[i]
 }

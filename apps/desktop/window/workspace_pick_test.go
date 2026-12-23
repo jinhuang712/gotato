@@ -131,7 +131,10 @@ func TestChooseFolderOpensTheDialog(t *testing.T) {
 func TestThePickerListsThe5LastFolders(t *testing.T) {
 	var many []contract.SessionInfo
 	for i := range 8 {
-		many = append(many, contract.SessionInfo{ID: fmt.Sprint("m", i), Title: fmt.Sprint("Talk ", i), Workspace: fmt.Sprint("/Users/sam/dir", i), UpdatedAt: fixedNow.Add(-time.Duration(i) * time.Hour)})
+		many = append(many, contract.SessionInfo{
+			ID: fmt.Sprint("m", i), Title: fmt.Sprint("Talk ", i), Workspace: fmt.Sprint("/Users/sam/dir", i),
+			UpdatedAt: fixedNow.Add(-time.Duration(i) * time.Hour),
+		})
 	}
 	r := newRigSpaces(t, many, spaceSpaces())
 	r.app.ToggleSidebar()
@@ -217,7 +220,7 @@ func TestTheDraftOfAWorkspace(t *testing.T) {
 	r := pickRig(t)
 	r.app.spaces.openNew()
 	settle(r.tt)
-	if r.shows("No folders yet") == false {
+	if !r.shows("No folders yet") {
 		t.Errorf("the draft with the home folder picked shows %q", r.tt.Texts())
 	}
 	r.tt.Type("Dropped")

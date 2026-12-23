@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -281,39 +280,33 @@ func TestProgressNotificationsAreForwarded(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, tool := range tools {
-				if tool.Spec().ID != "slow" {
-					continue
-				}
-				var mu sync.Mutex
-				var got []string
-				result, err := tool.Execute(ctx, models.ToolUse{}, func(text string) {
-					mu.Lock()
-					got = append(got, text)
-					mu.Unlock()
-				})
-				if err != nil || result.Status != models.ToolResultStatusOK {
-					t.Fatalf("%v %+v", err, result)
-				}
-				// A notification may arrive just after the result: wait for both.
-				deadline := time.Now().Add(5 * time.Second)
-				for {
-					mu.Lock()
-					n := len(got)
-					mu.Unlock()
-					if n >= 2 || time.Now().After(deadline) {
-						break
-					}
-					time.Sleep(5 * time.Millisecond)
-				}
+			slow := toolNamed(t, tools, "slow")
+			var mu sync.Mutex
+			var got []string
+			result, err := slow.Execute(ctx, models.ToolUse{}, func(text string) {
 				mu.Lock()
-				defer mu.Unlock()
-				if !slices.Equal(got, []string{"reading", "2/3"}) {
-					t.Fatalf("progress = %q", got)
-				}
-				return
+				got = append(got, text)
+				mu.Unlock()
+			})
+			if err != nil || result.Status != models.ToolResultStatusOK {
+				t.Fatalf("%v %+v", err, result)
 			}
-			t.Fatal("tool not found")
+			// A notification may arrive just after the result: wait for both.
+			deadline := time.Now().Add(5 * time.Second)
+			for {
+				mu.Lock()
+				n := len(got)
+				mu.Unlock()
+				if n >= 2 || time.Now().After(deadline) {
+					break
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if !slices.Equal(got, []string{"reading", "2/3"}) {
+				t.Fatalf("progress = %q", got)
+			}
 		})
 	}
 }
@@ -354,11 +347,7 @@ func askingTransport(t *testing.T, tc transportCase) gmcp.Transport {
 	if tc.name != "stdio" {
 		return tc.make(t, askingServer())
 	}
-	return gmcp.StdioCommand(func() *exec.Cmd {
-		cmd := exec.Command(os.Args[0])
-		cmd.Env = append(os.Environ(), serverEnv+"=asking")
-		return cmd
-	})
+	return gmcp.StdioCommand(func() *exec.Cmd { return serverProcess("asking") })
 }
 
 // The model reads a failed call's public text. It says the server did not take
@@ -375,27 +364,21 @@ func TestAFailedCallHasFixedPublicText(t *testing.T) {
 	}
 	httpServer.CloseClientConnections()
 	httpServer.Close()
-	for _, tool := range tools {
-		if tool.Spec().ID != "echo" {
-			continue
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_, err := tool.Execute(ctx, models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil)
-		var public core.PublicError
-		if !errors.As(err, &public) {
-			t.Fatalf("err = %v, want a PublicError", err)
-		}
-		host := strings.TrimPrefix(httpServer.URL, "http://")
-		if text := public.Public(); strings.Contains(text, host) || strings.Contains(text, "127.0.0.1") {
-			t.Fatalf("public text %q carries the transport error", text)
-		}
-		if !strings.Contains(err.Error(), "127.0.0.1") {
-			t.Fatalf("the cause %q lost the transport error", err)
-		}
-		return
+	echo := toolNamed(t, tools, "echo")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, err = echo.Execute(ctx, models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil)
+	var public core.PublicError
+	if !errors.As(err, &public) {
+		t.Fatalf("err = %v, want a PublicError", err)
 	}
-	t.Fatal("no echo tool")
+	host := strings.TrimPrefix(httpServer.URL, "http://")
+	if text := public.Public(); strings.Contains(text, host) || strings.Contains(text, "127.0.0.1") {
+		t.Fatalf("public text %q carries the transport error", text)
+	}
+	if !strings.Contains(err.Error(), "127.0.0.1") {
+		t.Fatalf("the cause %q lost the transport error", err)
+	}
 }
 
 // field returns m[key] as a T, and fails the test, naming what it got, when it

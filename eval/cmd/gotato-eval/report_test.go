@@ -69,8 +69,12 @@ func TestReportReadsMedians(t *testing.T) {
 			t.Errorf("the report does not hold %q:\n%s", want, text)
 		}
 	}
-	rowB := text[strings.Index(text, "\nb ")+1:]
-	if strings.Contains(rowB[:strings.Index(rowB, "\n")], "[") {
+	_, fromB, found := strings.Cut(text, "\nb ")
+	rowB, _, ended := strings.Cut(fromB, "\n")
+	if !found || !ended {
+		t.Fatalf("the report has no row for task b:\n%s", text)
+	}
+	if strings.Contains(rowB, "[") {
 		t.Errorf("a task of one trial shows a spread:\n%s", text)
 	}
 }

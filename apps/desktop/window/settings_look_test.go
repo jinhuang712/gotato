@@ -159,7 +159,8 @@ func ink(img *image.RGBA, at ui.Rect) int {
 		for x := cut.Min.X; x < cut.Max.X; x++ {
 			c := img.RGBAAt(x, y)
 			k := [3]uint8{c.R, c.G, c.B}
-			if seen[k]++; seen[k] > seen[ground] {
+			seen[k]++
+			if seen[k] > seen[ground] {
 				ground = k
 			}
 		}

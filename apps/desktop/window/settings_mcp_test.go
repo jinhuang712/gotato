@@ -139,7 +139,10 @@ func mcpRig(t *testing.T, list contract.MCPServerList) *rig {
 // The list never unfolds, and only Settings can change a connection.
 func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 	r := mcpRig(t, mcpSample())
-	for _, want := range []string{"github", "2 of 3 tools enabled", "Connected", "Turn off", "notes", "Off", "Turn on", "tracker", "Connection failed", "Retry", "Context usage", "≈ 680 tokens", mcpAsk} {
+	for _, want := range []string{
+		"github", "2 of 3 tools enabled", "Connected", "Turn off", "notes", "Off", "Turn on",
+		"tracker", "Connection failed", "Retry", "Context usage", "≈ 680 tokens", mcpAsk,
+	} {
 		if !r.tt.HasExactText(want) {
 			t.Errorf("missing %q in %q", want, r.tt.Texts())
 		}

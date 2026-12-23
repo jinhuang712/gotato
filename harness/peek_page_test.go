@@ -97,7 +97,11 @@ func peekConversation(t *testing.T) []core.Event {
 	return numbered(t,
 		core.RunStarted{Header: core.NewHeader("", "raw-run", 0)},
 		said(contract.FormatAgentMessage("origin-1", contract.SendExpectNotifyOnly, "look at a.go")),
-		core.NoticeCommitted{Header: core.NewHeader("", "", 0), Message: models.Message{Role: models.RoleNotice, Parts: []models.ContentPart{textPart("notice-secret")}, Notice: &models.NoticeInfo{Kind: "workspace_context"}}},
+		core.NoticeCommitted{Header: core.NewHeader("", "", 0), Message: models.Message{
+			Role:   models.RoleNotice,
+			Parts:  []models.ContentPart{textPart("notice-secret")},
+			Notice: &models.NoticeInfo{Kind: "workspace_context"},
+		}},
 		reply,
 		answered(models.ToolResult{CallID: "raw-call-1", Status: models.ToolResultStatusOK, Metadata: map[string]string{"path": "metadata-secret"}},
 			textPart("package a"), models.ContentPart{Kind: models.ContentKindImage, Data: []byte("binary-secret"), MIMEType: "image/png"}),

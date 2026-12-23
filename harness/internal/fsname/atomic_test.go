@@ -29,15 +29,22 @@ func textOf(t *testing.T, path string) string {
 // the link stays: relative, through another link, or to a file not there yet.
 func TestWriteFileAtomicWritesWhereALinkLeads(t *testing.T) {
 	t.Parallel()
-	for name, make := range map[string]func(t *testing.T, path, kept string){
-		"absolute": func(t *testing.T, path, kept string) { link(t, kept, path) },
-		"relative": func(t *testing.T, path, _ string) { link(t, filepath.Join("..", "kept", "file"), path) },
+	for name, lay := range map[string]func(t *testing.T, path, kept string){
+		"absolute": func(t *testing.T, path, kept string) {
+			t.Helper()
+			link(t, kept, path)
+		},
+		"relative": func(t *testing.T, path, _ string) {
+			t.Helper()
+			link(t, filepath.Join("..", "kept", "file"), path)
+		},
 		"through another": func(t *testing.T, path, kept string) {
 			t.Helper()
 			link(t, kept, path+".between")
 			link(t, path+".between", path)
 		},
 		"to no file yet": func(t *testing.T, path, kept string) {
+			t.Helper()
 			link(t, filepath.Join("..", "kept", "file"), path)
 			if err := os.Remove(kept); err != nil {
 				t.Fatal(err)
@@ -56,7 +63,7 @@ func TestWriteFileAtomicWritesWhereALinkLeads(t *testing.T) {
 			if err := os.WriteFile(kept, []byte("old"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			make(t, path, kept)
+			lay(t, path, kept)
 			if err := WriteFileAtomic(path, []byte("new"), 0o600); err != nil {
 				t.Fatal(err)
 			}

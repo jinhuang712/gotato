@@ -270,12 +270,14 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 			}
 		},
 		"the delete was forwarded to it": func(t *testing.T, c *deleteCluster) {
+			t.Helper()
 			c.writer.runs(t, c.parent)
 			request := c.deletion(t)
 			request.Header.Set(httpapi.ForwardedHeader, "true")
 			c.notWriter(t, <-c.asks(request))
 		},
 		"it is refused before it waits its turn": func(t *testing.T, c *deleteCluster) {
+			t.Helper()
 			c.claims(t)
 			unlock := sync.OnceFunc(c.other.h.sessionLife.lock(c.parent))
 			defer unlock()

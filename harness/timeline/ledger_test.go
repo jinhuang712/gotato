@@ -195,7 +195,10 @@ func TestRequestsHoldTheCompactions(t *testing.T) {
 		core.RunEnded{Header: q.stored(), Status: core.RunStatusCompleted, Turns: 1},
 	)
 	s := fold(events)
-	third := timeline.TurnUsage{Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage, FirstToken: tick, ReplyElapsed: 2 * tick, Elapsed: 4 * time.Second, StartedAt: at(22), Compacted: true}
+	third := timeline.TurnUsage{
+		Number: 3, Run: "run-2", Turn: 1, Model: "model-b", Usage: firstUsage,
+		FirstToken: tick, ReplyElapsed: 2 * tick, Elapsed: 4 * time.Second, StartedAt: at(22), Compacted: true,
+	}
 	want := []timeline.TurnUsage{
 		{Model: "model-a", Usage: recapUsage, StartedAt: at(17)},
 		{Run: "run-2", Model: "model-b", Usage: recapUsage, StartedAt: at(20)},

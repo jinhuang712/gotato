@@ -183,18 +183,10 @@ func costViewApp(t *testing.T, steps []costStep) (*App, *conversation) {
 }
 
 // costRig is a conversation of the given steps with the Cost view open.
-func costRig(t *testing.T, steps []costStep, width, height float32) *cardRig {
+func costRig(t *testing.T, steps []costStep, height float32) *cardRig {
 	t.Helper()
 	a, _ := costViewApp(t, steps)
-	return costRigOf(t, a, width, height)
-}
-
-func costRigOf(t *testing.T, a *App, width, height float32) *cardRig {
-	t.Helper()
-	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
-	a.panes.openInspection(inspectionTarget{card: cardCost})
-	settle(r.tt)
-	return r
+	return viewRig(t, a, cardCost, costTestWidth, height)
 }
 
 // costPoint is the middle of request i of n on a chart of the Cost view, from 1.

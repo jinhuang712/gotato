@@ -36,7 +36,10 @@ func (k *talk) changes(files ...timeline.FileChange) {
 	k.t.Helper()
 	for _, f := range files {
 		tool := contract.ToolEdit
-		meta := map[string]string{contract.MetaPath: f.Path, contract.MetaAdded: strconv.Itoa(f.Added), contract.MetaRemoved: strconv.Itoa(f.Removed), contract.MetaCreated: strconv.FormatBool(f.Created)}
+		meta := map[string]string{
+			contract.MetaPath: f.Path, contract.MetaCreated: strconv.FormatBool(f.Created),
+			contract.MetaAdded: strconv.Itoa(f.Added), contract.MetaRemoved: strconv.Itoa(f.Removed),
+		}
 		if f.Added+f.Removed == 0 {
 			named, err := json.Marshal([]contract.ChangedFile{{Path: f.Path, Created: f.Created, Deleted: f.Deleted}})
 			if err != nil {

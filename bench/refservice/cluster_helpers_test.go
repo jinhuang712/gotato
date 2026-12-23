@@ -246,8 +246,7 @@ func (b *balancer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // the client.
 func (b *balancer) try(w http.ResponseWriter, r *http.Request, body []byte) bool {
 	target := b.take()
-	answered := false
-	defer func() { b.done(target, answered) }()
+	defer b.done(target)
 	if target.readiness() != http.StatusOK {
 		return false
 	}
@@ -270,7 +269,7 @@ func (b *balancer) try(w http.ResponseWriter, r *http.Request, body []byte) bool
 		b.refuse(resp.Body)
 		return false
 	}
-	answered = true
+	defer b.countServed(target)
 	w.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(w, resp.Body)
 	return true
@@ -285,13 +284,17 @@ func (b *balancer) take() *backend {
 	return target
 }
 
-func (b *balancer) done(target *backend, answered bool) {
+func (b *balancer) done(target *backend) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	target.inFlight--
-	if answered {
-		target.served++
-	}
+}
+
+// countServed counts a request that target answered.
+func (b *balancer) countServed(target *backend) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	target.served++
 }
 
 // refuse keeps the code of an answer that is not passed on.

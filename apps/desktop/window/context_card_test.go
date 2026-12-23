@@ -21,6 +21,15 @@ type cardRig struct {
 	tt  *ui.Tester
 }
 
+// viewRig is the App in a window of the size with the view of the card open.
+func viewRig(t *testing.T, a *App, card string, width, height float32) *cardRig {
+	t.Helper()
+	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
+	a.panes.openInspection(inspectionTarget{card: card})
+	settle(r.tt)
+	return r
+}
+
 func newCardRig(t *testing.T) *cardRig {
 	t.Helper()
 	a, cv := pricedApp(t)
@@ -117,8 +126,12 @@ func TestContextCardMenu(t *testing.T) {
 	r := newCardRig(t)
 	r.pick("Medium")
 	r.pick("Move over the composer")
-	want := []CardPref{{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge}, {cardFiles, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
-		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardSpeed, placeSidebar, cardSmall}, {cardExtensions, placeSidebar, cardSmall}, {cardSources, placeSidebar, cardSmall}, {cardMCP, placeSidebar, cardMedium}}
+	want := []CardPref{
+		{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge},
+		{cardFiles, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
+		{cardCost, placeSidebar, cardSmall}, {cardCache, placeSidebar, cardSmall}, {cardSpeed, placeSidebar, cardSmall},
+		{cardExtensions, placeSidebar, cardSmall}, {cardSources, placeSidebar, cardSmall}, {cardMCP, placeSidebar, cardMedium},
+	}
 	if got := loadPrefs(r.app.prefs.path).Cards; !reflect.DeepEqual(got, want) {
 		t.Fatalf("kept %+v, want %+v", got, want)
 	}

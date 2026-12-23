@@ -20,6 +20,12 @@ func statedModel() models.ModelConfig {
 // no request.
 func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 	negative, nan := -1.0, math.NaN()
+	// Each of these states no window size and is wrong in one setting.
+	unsized := models.ModelConfig{Name: "m", Facts: models.ModelFacts{Window: models.WindowUnknown()}}
+	forgetful, cold, unnumbered := unsized, unsized, unsized
+	forgetful.Facts.CacheRetention = -time.Second
+	cold.Sampling.Temperature = &negative
+	unnumbered.Sampling.Temperature = &nan
 	for _, tc := range []struct {
 		name  string
 		wire  API
@@ -38,9 +44,9 @@ func TestNewRefusesSettingsThatCannotWork(t *testing.T) {
 		{"blank model name", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, models.ModelConfig{Name: "  ", Facts: models.ModelFacts{Window: models.WindowUnknown()}}, nil, "Name"},
 		{"window not stated", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, models.ModelConfig{Name: "m"}, nil, "not stated"},
 		{"window of zero tokens", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, models.ModelConfig{Name: "m", Facts: models.ModelFacts{Window: models.WindowTokens(0)}}, nil, "Window"},
-		{"negative retention", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, models.ModelConfig{Name: "m", Facts: models.ModelFacts{Window: models.WindowUnknown(), CacheRetention: -time.Second}}, nil, "CacheRetention"},
-		{"negative temperature", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, models.ModelConfig{Name: "m", Facts: models.ModelFacts{Window: models.WindowUnknown()}, Sampling: models.Sampling{Temperature: &negative}}, nil, "Temperature"},
-		{"temperature that is not a number", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, models.ModelConfig{Name: "m", Facts: models.ModelFacts{Window: models.WindowUnknown()}, Sampling: models.Sampling{Temperature: &nan}}, nil, "Temperature"},
+		{"negative retention", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, forgetful, nil, "CacheRetention"},
+		{"negative temperature", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, cold, nil, "Temperature"},
+		{"temperature that is not a number", ChatCompletions{}, Connection{Endpoint: newTestEndpoint}, unnumbered, nil, "Temperature"},
 		{"header name with a space", ChatCompletions{}, Connection{Endpoint: newTestEndpoint, Headers: map[string]string{"x team": "a"}}, statedModel(), nil, "Headers"},
 		{"header value with a newline", ChatCompletions{}, Connection{Endpoint: newTestEndpoint, Headers: map[string]string{"X-Team": "a\nb"}}, statedModel(), nil, "Headers"},
 		{"cache key header with a space", ChatCompletions{}, Connection{Endpoint: newTestEndpoint, CacheKeyHeader: "session id"}, statedModel(), nil, "CacheKeyHeader"},

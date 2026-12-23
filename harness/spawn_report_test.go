@@ -39,7 +39,7 @@ func newHelpers(t *testing.T, n int, change func(*testConfig)) *helpers {
 		case strings.Contains(user, "start-bg") && len(testkit.ToolResults(req)) == 0:
 			calls := make([]models.ToolCall, n)
 			for i := range calls {
-				calls[i] = models.ToolCall{ID: models.ToolCallID(fmt.Sprint("c", i)), ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "bg-worker", Mode: contract.SpawnModeNotify})}
+				calls[i] = spawnOf(t, fmt.Sprint("c", i), contract.SpawnArgs{Prompt: "bg-worker", Mode: contract.SpawnModeNotify})
 			}
 			return testkit.ToolCalls(calls...), nil
 		case strings.Contains(user, "start-bg"):
@@ -246,7 +246,8 @@ func TestAWokenSessionStartsOnlySoManyHelpers(t *testing.T) {
 		}
 		last := req.Messages[len(req.Messages)-1]
 		if last.ToolResult == nil {
-			return testkit.ToolCalls(models.ToolCall{ID: models.ToolCallID(fmt.Sprint("c", len(req.Messages))), ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "bg-worker", Mode: contract.SpawnModeNotify})}), nil
+			next := spawnOf(t, fmt.Sprint("c", len(req.Messages)), contract.SpawnArgs{Prompt: "bg-worker", Mode: contract.SpawnModeNotify})
+			return testkit.ToolCalls(next), nil
 		}
 		if strings.Contains(models.TextOf(last)+last.ToolResult.SafeError, "autonomous activity limit") {
 			refused.Add(1)

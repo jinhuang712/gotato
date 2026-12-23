@@ -11,17 +11,22 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
-	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// newRemoteRun is two Instances on one Store that share no socket. The first runs
-// the Session returned, whose model call ends once reply is closed. The second
-// forwards to it when allowed.
-func newRemoteRun(t *testing.T, allowed bool) (first, second *clusterNode, session string, reply chan struct{}) {
+// remoteRun is two Instances on one Store that share no socket. The first runs
+// session, whose model call ends once reply is closed.
+type remoteRun struct {
+	first, second *clusterNode
+	session       string
+	reply         chan struct{}
+}
+
+// newRemoteRun is a remoteRun whose second Instance forwards to the first when
+// allowed.
+func newRemoteRun(t *testing.T, allowed bool) remoteRun {
 	t.Helper()
-	mem := store.NewMemoryStore()
-	shared := store.Store{Records: splitRecords{records: mem, lister: mem}, Liveness: splitLiveness{liveness: mem}}
-	reply = make(chan struct{})
+	shared := newSplitStore()
+	reply := make(chan struct{})
 	model := testkit.NewFuncModel(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
 		select {
 		case <-reply:
@@ -31,8 +36,8 @@ func newRemoteRun(t *testing.T, allowed bool) (first, second *clusterNode, sessi
 		}
 	})
 	allow := func(address string) bool { return allowed && strings.HasPrefix(address, "http://127.0.0.1:") }
-	first = newClusterNode(t, shared, model, allow)
-	second = newClusterNode(t, shared, testkit.NewFakeModel(testkit.Text("unused")), allow)
+	first := newClusterNode(t, shared, model, allow)
+	second := newClusterNode(t, shared, testkit.NewFakeModel(testkit.Text("unused")), allow)
 	info, err := first.client.NewSession(t.Context(), contract.NewSession{Workspace: "cloud-ws"})
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +46,7 @@ func newRemoteRun(t *testing.T, allowed bool) (first, second *clusterNode, sessi
 		t.Fatal(err)
 	}
 	eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
-	return first, second, info.ID, reply
+	return remoteRun{first: first, second: second, session: info.ID, reply: reply}
 }
 
 // pauseShown is the pause that the Instance shows of a Session at work in it.
@@ -58,7 +63,8 @@ func (n *clusterNode) pauseShown(t *testing.T, session string) string {
 // to it, and goes on as the same Run.
 func TestRemoteInstancePausesItsRun(t *testing.T) {
 	t.Parallel()
-	first, second, session, reply := newRemoteRun(t, true)
+	run := newRemoteRun(t, true)
+	first, second, session := run.first, run.second, run.session
 	if err := second.client.Pause(t.Context(), session); err != nil {
 		t.Fatalf("Pause: %v", err)
 	}
@@ -71,7 +77,7 @@ func TestRemoteInstancePausesItsRun(t *testing.T) {
 	if got := first.pauseShown(t, session); got != "" {
 		t.Errorf("after the resume the Instance that runs it shows %q", got)
 	}
-	close(reply)
+	close(run.reply)
 	eventually(t, "the Run to complete", func() bool {
 		info, err := first.client.Session(t.Context(), session)
 		return err == nil && !info.Running && info.Last != nil && info.Last.Status == string(core.RunStatusCompleted)
@@ -81,7 +87,8 @@ func TestRemoteInstancePausesItsRun(t *testing.T) {
 // One that may not forward says who can pause the Run, and changes nothing.
 func TestRemoteInstanceThatIsOutOfReachPausesNothing(t *testing.T) {
 	t.Parallel()
-	first, second, session, _ := newRemoteRun(t, false)
+	run := newRemoteRun(t, false)
+	first, second, session := run.first, run.second, run.session
 	for name, call := range map[string]func(context.Context, string) error{"pause": second.client.Pause, "resume": second.client.Resume} {
 		if err := call(t.Context(), session); !client.IsCode(err, string(host.CodeNotWriter)) {
 			t.Errorf("%s = %v, want not_writer", name, err)

@@ -20,7 +20,7 @@ const (
 
 func recordCostRig(t *testing.T) *cardRig {
 	t.Helper()
-	return costRig(t, costRecord, costTestWidth, costTestHeight)
+	return costRig(t, costRecord, costTestHeight)
 }
 
 // lit reports whether a row of the list has the ground of the cursor.
@@ -49,7 +49,8 @@ func (r *cardRig) inPane(name string, height float32) bool {
 func TestCostViewOpens(t *testing.T) {
 	r := recordCostRig(t)
 	r.saysAll("By pricing", "By content", money(r.app.usage.cost.Peek().Total), "Total cost", "$2.05 saved", "Cache hit", "773,300 tokens", "Not cached", "Cache write", "Output",
-		"Tool results", "User input", "History", "Instructions", "Estimated", "Cost over time $1.00", "Cumulative", "Peak · "+raceCommand, "Newest first", "24", "Check that Escape keeps my draft", "60,030", "$0.033")
+		"Tool results", "User input", "History", "Instructions", "Estimated", "Cost over time $1.00", "Cumulative", "Peak · "+raceCommand,
+		"Newest first", "24", "Check that Escape keeps my draft", "60,030", "$0.033")
 	r.saysNone("Compaction", "Price not known", "Cache miss", "Messages")
 }
 
@@ -59,7 +60,7 @@ func TestCostWithoutWrites(t *testing.T) {
 	for i := range steps {
 		steps[i].fresh, steps[i].write = steps[i].fresh+steps[i].write, 0
 	}
-	r := costRig(t, steps, costTestWidth, costTestHeight)
+	r := costRig(t, steps, costTestHeight)
 	r.saysAll("Not cached")
 	r.saysNone("Cache write")
 }
@@ -94,7 +95,7 @@ func TestCostCursor(t *testing.T) {
 // The legend of all contents stays in the column at every width, with the amounts
 // that the cursor adds to it.
 func TestCostLegendFits(t *testing.T) {
-	r := costRig(t, compactedRecord(), costTestWidth, costTestHeight)
+	r := costRig(t, compactedRecord(), costTestHeight)
 	for width := float32(rigWidth); width <= costTestWidth; width += 20 {
 		r.tt.Resize(width, costTestHeight)
 		settle(r.tt)
@@ -136,7 +137,7 @@ func (r *cardRig) inked(name string, i, n int, height float32, want [3]int) bool
 func TestCostContentLines(t *testing.T) {
 	inks := [contentKinds][3]int{{0x9f, 0x65, 0x7b}, {0x89, 0xb0, 0xdf}, {0xcf, 0x7f, 0x56}, {0x4f, 0x5a, 0x2a}, {0xa8, 0xa8, 0xa8}, {0x54, 0x48, 0xa8}}
 	for name, steps := range map[string][]costStep{"record": costRecord, "compacted": compactedRecord()} {
-		r := costRig(t, steps, costTestWidth, costTestHeight)
+		r := costRig(t, steps, costTestHeight)
 		r.tt.SetScale(1)
 		settle(r.tt)
 		series, _ := recordCosts(t, steps)
@@ -182,7 +183,7 @@ func TestCostRowMovesTheCursor(t *testing.T) {
 // keeps the cursor there, until a second click lets both go.
 func TestCostClickReveals(t *testing.T) {
 	const height = 760
-	r := costRig(t, costRecord, costTestWidth, height)
+	r := costRig(t, costRecord, height)
 	r.tt.ClickAt(r.costPoint("Per request chart", 3, 24))
 	r.saysAll("Reply #3 · 09:14:00 · "+pricedName, "Read · /dev/gotato/window/conversation.go", "Per request $0.030")
 	const row = "Request 3: Read · window/conversation.go"
@@ -221,7 +222,7 @@ func TestCostPeak(t *testing.T) {
 		r.tt.Scroll(ui.Point{X: 800, Y: 400}, 0, -4000)
 		settle(r.tt)
 	}
-	many := costRig(t, manyCosts(2000), costTestWidth, costTestHeight)
+	many := costRig(t, manyCosts(2000), costTestHeight)
 	made := many.tt.Stats().Made
 	many.click("Peak request")
 	row := "Request 670: go test ./window -run TestAttachments"
@@ -262,7 +263,7 @@ func TestCostToolResults(t *testing.T) {
 
 // A compaction has a content, a bar and a row, and one that failed says so.
 func TestCostCompactions(t *testing.T) {
-	r := costRig(t, compactedRecord(), costTestWidth, 1600)
+	r := costRig(t, compactedRecord(), 1600)
 	r.saysAll(money(r.app.usage.cost.Peek().Total), "Compaction", "Compaction · Segment #1", "Compaction (failed)", "26")
 	r.tt.MoveTo(r.costPoint("Per request chart", 19, 26))
 	r.saysAll("Per request $0.042")
@@ -311,7 +312,7 @@ func TestCostEscapeOrder(t *testing.T) {
 func TestCostViewWithoutRates(t *testing.T) {
 	a, _ := costViewApp(t, costRecord)
 	noRates(a)
-	r := costRigOf(t, a, costTestWidth, costTestHeight)
+	r := viewRig(t, a, cardCost, costTestWidth, costTestHeight)
 	r.saysAll("Price not known", "Tokens over time 929,819", "Total tokens", "773,300", "Peak · Run all desktop checks", "70,100", notKnown)
 	r.click("Peak request")
 	r.saysAll("Reply #20 · 09:31:00 · " + pricedName + " · price not known")
@@ -336,7 +337,7 @@ func TestCostViewWithoutRates(t *testing.T) {
 
 // A conversation with no request says so in place of the charts.
 func TestCostEmpty(t *testing.T) {
-	r := costRig(t, nil, costTestWidth, costTestHeight)
+	r := costRig(t, nil, costTestHeight)
 	r.saysAll("No requests yet")
 	r.saysNone("Cost charts", "Requests", "Price not known")
 	r.key(0, ui.KeyLeft)
@@ -349,7 +350,7 @@ func TestCostEmpty(t *testing.T) {
 
 // One request alone stands on both charts.
 func TestCostOfOneRequest(t *testing.T) {
-	r := costRig(t, costRecord[:1], costTestWidth, costTestHeight)
+	r := costRig(t, costRecord[:1], costTestHeight)
 	r.saysAll("Cost over time $0.048", "Nothing saved yet", draftPrompt)
 	r.tt.ClickAt(r.costPoint("Per request chart", 1, 1))
 	r.saysAll("Reply #1 · 09:12:00 · "+pricedName, "Per request $0.048")
@@ -364,7 +365,7 @@ func TestCostFollowsReplies(t *testing.T) {
 		return ok && started.Turn == 24
 	})
 	a, cv := usageAppWith(t, events[:split])
-	r := costRigOf(t, a, costTestWidth, costTestHeight)
+	r := viewRig(t, a, cardCost, costTestWidth, costTestHeight)
 	r.saysAll("23", "Cost over time $0.972")
 	r.click("Peak request")
 	for _, e := range events[split:] {
@@ -385,7 +386,10 @@ func TestCostFollowsReplies(t *testing.T) {
 func TestCostFitsTheWindow(t *testing.T) {
 	r := recordCostRig(t)
 	r.key(0, ui.KeyLeft)
-	parts := []string{"By pricing", "$2.05 saved", "773,300 tokens", "By content", "Estimated", "Instructions", "Cost over time $0.972", "Cumulative · 09:34:00", "Peak request", "Cumulative chart", "Per request $0.028", "Per request chart", "Newest first"}
+	parts := []string{
+		"By pricing", "$2.05 saved", "773,300 tokens", "By content", "Estimated", "Instructions", "Cost over time $0.972",
+		"Cumulative · 09:34:00", "Peak request", "Cumulative chart", "Per request $0.028", "Per request chart", "Newest first",
+	}
 	for _, width := range []float32{480, 560, 660, 700, 860, 1000, 1080, 1480} {
 		for _, height := range []float32{420, 900} {
 			r.tt.Resize(width, height)

@@ -356,9 +356,10 @@ func TestSweepRemovesOrphanAndStaleScratchpads(t *testing.T) {
 	}
 
 	// A failed session listing removes nothing.
-	if err := s.Sweep(func() (map[string]bool, map[string]bool, error) {
+	err := s.Sweep(func() (map[string]bool, map[string]bool, error) {
 		return nil, nil, errors.New("store down")
-	}, 30*24*time.Hour); err == nil {
+	}, 30*24*time.Hour)
+	if err == nil {
 		t.Fatal("Sweep with failing listing returned nil error")
 	}
 	for _, dir := range []string{orphan, stale, recent, running, withTask} {
@@ -369,9 +370,10 @@ func TestSweepRemovesOrphanAndStaleScratchpads(t *testing.T) {
 
 	keep := map[string]bool{"stale": true, "recent": true, "running": true, "with-task": true}
 	active := map[string]bool{"running": true}
-	if err := s.Sweep(func() (map[string]bool, map[string]bool, error) {
+	err = s.Sweep(func() (map[string]bool, map[string]bool, error) {
 		return keep, active, nil
-	}, 30*24*time.Hour); err != nil {
+	}, 30*24*time.Hour)
+	if err != nil {
 		t.Fatalf("Sweep: %v", err)
 	}
 	for _, gone := range []string{orphan, stale} {
@@ -420,9 +422,10 @@ func TestMixedCaseSessionScratchpadsAreIsolated(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(upperAgain, "u.txt"), "upper2")
-	if err := s.Sweep(func() (map[string]bool, map[string]bool, error) {
+	err = s.Sweep(func() (map[string]bool, map[string]bool, error) {
 		return map[string]bool{"Project": true}, nil, nil
-	}, 0); err != nil {
+	}, 0)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(upperAgain); err != nil {

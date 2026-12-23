@@ -86,7 +86,8 @@ func TestAFirstRunStartsTheDaemon(t *testing.T) {
 
 // answer is a whole Anthropic Messages stream that says "pong".
 const answer = "event: message_start\n" +
-	`data: {"type":"message_start","message":{"id":"m","type":"message","role":"assistant","content":[],"model":"claude-haiku-5-5","stop_reason":null,"usage":{"input_tokens":3,"output_tokens":0}}}` + "\n\n" +
+	`data: {"type":"message_start","message":{"id":"m","type":"message","role":"assistant","content":[],` +
+	`"model":"claude-haiku-5-5","stop_reason":null,"usage":{"input_tokens":3,"output_tokens":0}}}` + "\n\n" +
 	"event: content_block_start\n" + `data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}` + "\n\n" +
 	"event: content_block_delta\n" + `data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"pong"}}` + "\n\n" +
 	"event: content_block_stop\n" + `data: {"type":"content_block_stop","index":0}` + "\n\n" +

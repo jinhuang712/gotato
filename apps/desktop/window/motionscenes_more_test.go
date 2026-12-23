@@ -50,6 +50,7 @@ func messageGlidesScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // jumpPillScene scrolls up from the end of a conversation, which shows the
 // pill that jumps to the end, and then jumps.
 func jumpPillScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	r.tt.Resize(rigWidth, shortHeight)
 	r.sampleUntil(lastToolResult)
@@ -96,8 +97,8 @@ func cardDragScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	t.Helper()
 	r := newCardRig(t)
 	r.putBoth(placeSidebar, cardMedium)
-	from := r.at("Context card", cardPadX, cardPadY)
-	to := r.at("Progress card", cardPadX, cardPadY+cardFar)
+	from := r.at("Context card", cardPadY)
+	to := r.at("Progress card", cardPadY+cardFar)
 	cut := ui.Rect{X: snapWidth, W: overviewWidth, H: 250}
 	return r.tt, cut, func(roll func(int)) {
 		r.tt.MoveTo(from)
@@ -197,6 +198,7 @@ func greetingScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 // segmentThumbScene picks Verbose in the segmented control of the tool calls
 // on the Appearance page, and then Brief: the thumb slides to each.
 func segmentThumbScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
+	t.Helper()
 	r := newRig(t)
 	r.app.panes.settingsShown.Set(true)
 	r.app.panes.settingsPage.Set(pageAppearance)

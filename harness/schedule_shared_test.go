@@ -364,11 +364,12 @@ func TestATickOfADaemonThatEndsIsGivenBack(t *testing.T) {
 	r := d.daemons[0]
 	once := d.add(r, "once", contract.ScheduleKindOnce, "10m", 10*time.Minute)
 	entry := scheduleEntry{ScheduleInfo: once}
-	if err := r.h.orch.sched.book.change(func(items schedules) bool {
+	claim := func(items schedules) bool {
 		advanceSchedule(items[once.ID], once.NextRunAt)
 		items[once.ID].RunCount++
 		return true
-	}); err != nil {
+	}
+	if err := r.h.orch.sched.book.change(claim); err != nil {
 		t.Fatal(err)
 	}
 	r.h.beginDrain()

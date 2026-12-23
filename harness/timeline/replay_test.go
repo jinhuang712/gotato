@@ -32,9 +32,11 @@ func snapshot(s *timeline.State) []timeline.Item {
 func TestReplayIsHarmless(t *testing.T) {
 	q := newSeq()
 	events := plainRun(q)
-	events = append(events, core.RunStarted{Header: q.stored()})
-	events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg("a2", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "x"}))})
-	events = append(events, toolRun(q, "c1", contract.ToolRead, models.ToolResultStatusOK, "x", nil)...)
+	read := call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "x"})
+	events = append(events,
+		core.RunStarted{Header: q.stored()},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a2", "", "", read)})
+	events = append(events, q.toolRun("c1", contract.ToolRead, models.ToolResultStatusOK, "x", nil)...)
 	live := fold(events)
 	before := snapshot(live)
 

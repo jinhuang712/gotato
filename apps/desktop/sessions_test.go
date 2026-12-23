@@ -263,17 +263,7 @@ func TestAPersonGoesThroughWhatASearchFound(t *testing.T) {
 	d.opens("Compare two cameras")
 	d.until("1 of 1")
 
-	sessions, err := d.client.Sessions(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := slices.IndexFunc(sessions, func(s contract.SessionInfo) bool { return s.Title == "Plan the trip" })
-	if at < 0 {
-		t.Fatalf("no trip in %+v", sessions)
-	}
-	if err := d.client.Rename(t.Context(), sessions[at].ID, "Holiday"); err != nil {
-		t.Fatal(err)
-	}
+	d.renames("Plan the trip", "Holiday")
 	d.until("Holiday")
 	d.click("Search")
 	d.tt.Key(ui.Cmd, ui.KeyA)
@@ -306,6 +296,36 @@ func (d *day) pressed(title string, key ui.Key) {
 	}
 	d.tt.Key(0, key)
 	d.tt.Frame()
+}
+
+// drags presses at from, moves over the points of the way one second apart,
+// and lets go at to.
+func (d *day) drags(from, to ui.Point, way ...ui.Point) {
+	d.t.Helper()
+	d.tt.MoveTo(from)
+	d.tt.Press(from, 0)
+	for _, at := range way {
+		d.tt.MoveTo(at)
+		d.tt.Advance(time.Second)
+	}
+	d.tt.Release(to)
+	d.tt.Advance(time.Second)
+}
+
+// renames renames the conversation of the title as another Client does.
+func (d *day) renames(title, to string) {
+	d.t.Helper()
+	sessions, err := d.client.Sessions(d.t.Context())
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	at := slices.IndexFunc(sessions, func(s contract.SessionInfo) bool { return s.Title == title })
+	if at < 0 {
+		d.t.Fatalf("no %q in %+v", title, sessions)
+	}
+	if err := d.client.Rename(d.t.Context(), sessions[at].ID, to); err != nil {
+		d.t.Fatal(err)
+	}
 }
 
 // titles are the titles the Daemon keeps, the newest first.
@@ -361,14 +381,7 @@ func TestAPersonArrangesTheWindow(t *testing.T) {
 	}
 	grip := ui.Point{X: from.X + 14, Y: from.Y + 14}
 	talk := ui.Point{X: 600, Y: 300}
-	d.tt.MoveTo(grip)
-	d.tt.Press(grip, 0)
-	for _, at := range []ui.Point{{X: grip.X, Y: grip.Y + 12}, talk, {X: talk.X, Y: talk.Y + 1}} {
-		d.tt.MoveTo(at)
-		d.tt.Advance(time.Second)
-	}
-	d.tt.Release(talk)
-	d.tt.Advance(time.Second)
+	d.drags(grip, talk, ui.Point{X: grip.X, Y: grip.Y + 12}, talk, ui.Point{X: talk.X, Y: talk.Y + 1})
 	if to := d.box("Context card"); to.X > e2eWidth/2 || to.Y < e2eHeight/2 {
 		t.Fatalf("the card was dropped at %+v", to)
 	}
@@ -407,14 +420,11 @@ func TestAPersonOrdersTheFolders(t *testing.T) {
 	head, _ := d.tt.Find("trip")
 	under, _ := d.tt.Find("Look around")
 	at := head.Center()
-	d.tt.MoveTo(at)
-	d.tt.Press(at, 0)
+	var way []ui.Point
 	for _, y := range []float32{at.Y + 12, (at.Y + under.Y) / 2, under.Y, under.Y + under.H} {
-		d.tt.MoveTo(ui.Point{X: at.X, Y: y})
-		d.tt.Advance(time.Second)
+		way = append(way, ui.Point{X: at.X, Y: y})
 	}
-	d.tt.Release(ui.Point{X: at.X, Y: under.Y + under.H})
-	d.tt.Advance(time.Second)
+	d.drags(at, ui.Point{X: at.X, Y: under.Y + under.H}, way...)
 	d.inOrder("dragged", home, "Look around", "trip", "Plan the trip")
 	d.click("Look around")
 	d.click("Plan the trip")

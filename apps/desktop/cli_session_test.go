@@ -68,40 +68,18 @@ func TestCLIResumesADesktopSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	d := newCLIDay(t, files)
-	ctx := t.Context()
 	const title = "Read the note"
 	d.say(title, 0, ui.KeyEnter)
 	d.asked().reply <- testkit.Text("The desktop reply.")
 	d.until("The desktop reply.")
 	session := listed(t, d.client, title, func(s contract.SessionInfo) bool { return !s.Running && s.Last != nil })
-	decoy, err := d.client.NewSession(ctx, contract.NewSession{Workspace: t.TempDir()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := d.client.Rename(ctx, decoy.ID, session.Title); err != nil {
-		t.Fatal(err)
-	}
-	var found contract.SessionList
-	d.startCLI("session", "list", "--dir", workspace, "--search", title, "--limit", "1")(&found)
-	if len(found.Sessions) != 1 || found.Sessions[0].ID != session.ID {
-		t.Fatalf("directory search returned %+v, want Desktop session %s", found.Sessions, session.ID)
-	}
-	id := found.Sessions[0].ID
+	id := d.findPastADecoy(session, workspace, title)
 
 	before := d.settled(id)
 	if runs := before.runs(); len(runs) != 1 {
 		t.Fatalf("Desktop started %d Runs, want one", len(runs))
 	}
-	var out, notes bytes.Buffer
-	cmd := d.command()
-	code := cmd.Execute([]string{"--json-errors", "session", "message", id, "--kind", "interrupt", "Read faster"}, strings.NewReader(""), &out, &notes)
-	var failure struct{ Code string }
-	if err := json.Unmarshal(notes.Bytes(), &failure); err != nil || code != 1 || failure.Code != string(models.CodeInvalidState) || out.Len() != 0 {
-		t.Fatalf("idle interrupt exited %d, stdout %q, stderr %q", code, out.String(), notes.String())
-	}
-	if after := d.history(id); after.Head != before.Head {
-		t.Fatalf("idle interrupt advanced the event head from %d to %d", before.Head, after.Head)
-	}
+	d.refuseIdleInterrupt(id, before)
 
 	d.app.NewConversation()
 	d.tt.Frame()
@@ -166,6 +144,42 @@ func (d *cliDay) command() cli.Command {
 		d.posts <- func() { d.app.OpenSession(id) }
 		return nil
 	}}
+}
+
+// findPastADecoy gives another Session the title of session, then searches the
+// directory by that title from the terminal and returns the ID it finds.
+func (d *cliDay) findPastADecoy(session contract.SessionInfo, dir, title string) string {
+	d.t.Helper()
+	ctx := d.t.Context()
+	decoy, err := d.client.NewSession(ctx, contract.NewSession{Workspace: d.t.TempDir()})
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	if err := d.client.Rename(ctx, decoy.ID, session.Title); err != nil {
+		d.t.Fatal(err)
+	}
+	var found contract.SessionList
+	d.startCLI("session", "list", "--dir", dir, "--search", title, "--limit", "1")(&found)
+	if len(found.Sessions) != 1 || found.Sessions[0].ID != session.ID {
+		d.t.Fatalf("directory search returned %+v, want Desktop session %s", found.Sessions, session.ID)
+	}
+	return found.Sessions[0].ID
+}
+
+// refuseIdleInterrupt interrupts a Session that runs nothing, which is refused
+// and leaves the history as it was before.
+func (d *cliDay) refuseIdleInterrupt(id string, before cliHistory) {
+	d.t.Helper()
+	var out, notes bytes.Buffer
+	cmd := d.command()
+	code := cmd.Execute([]string{"--json-errors", "session", "message", id, "--kind", "interrupt", "Read faster"}, strings.NewReader(""), &out, &notes)
+	var failure struct{ Code string }
+	if err := json.Unmarshal(notes.Bytes(), &failure); err != nil || code != 1 || failure.Code != string(models.CodeInvalidState) || out.Len() != 0 {
+		d.t.Fatalf("idle interrupt exited %d, stdout %q, stderr %q", code, out.String(), notes.String())
+	}
+	if after := d.history(id); after.Head != before.Head {
+		d.t.Fatalf("idle interrupt advanced the event head from %d to %d", before.Head, after.Head)
+	}
 }
 
 // startCLI leaves the window free to process Events while the terminal

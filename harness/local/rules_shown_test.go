@@ -85,12 +85,21 @@ func TestAClientReadsTheRulesOfEachReply(t *testing.T) {
 			t.Errorf("a notice stands in the conversation: %s: %q", it.NoticeKind, it.Text)
 		}
 	}
+	wantRuleTexts(t, state, owner)
+}
+
+// wantRuleTexts fails unless the last reply reads its global rules whole, and
+// the first reply the rule for some files, which is the file owner.
+func wantRuleTexts(t *testing.T, state *timeline.State, owner string) {
+	t.Helper()
 	first := state.Items()[len(state.Items())-1].Rules
 	if first[0].Layer != contract.RuleScopeGlobal || first[0].Text != "Be kind." || first[1].Text != "No emoji.\n\nNone at all." {
 		t.Errorf("the rules read as %+v", first)
 	}
 	i := slices.IndexFunc(state.Items(), func(it *timeline.Item) bool { return it.Text == "one" })
-	if got := state.Items()[i].Rules[3]; got.Path != owner || got.Text != "Start with \"an owner\" <line>." || !slices.Equal(got.Paths, []string{"**/*.py"}) || got.Layer != contract.RuleScopeWorkspace {
+	got := state.Items()[i].Rules[3]
+	scoped := slices.Equal(got.Paths, []string{"**/*.py"}) && got.Layer == contract.RuleScopeWorkspace
+	if got.Path != owner || got.Text != "Start with \"an owner\" <line>." || !scoped {
 		t.Errorf("the rule for some files reads as %+v", got)
 	}
 }

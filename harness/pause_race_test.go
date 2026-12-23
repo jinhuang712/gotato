@@ -172,7 +172,8 @@ func newDetachRace(t *testing.T, point detachPoint, fail error) *detachRace {
 			if id != r.near {
 				return nil
 			}
-			if asked++; asked != at {
+			asked++
+			if asked != at {
 				return nil
 			}
 			close(waits)

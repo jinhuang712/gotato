@@ -2,13 +2,10 @@ package local_test
 
 import (
 	"context"
-	"errors"
-	"net/http"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -112,14 +109,7 @@ func TestRememberProposesARuleAndGoesWhenTurnedOff(t *testing.T) {
 	s = start(t, cfg)
 	defer func() { s.close() }()
 
-	list, err := s.client.RuleProposals(context.Background(), contract.ProposalStatusPending)
-	if err != nil || len(list.Proposals) != 1 || list.Proposals[0].Slug != "no-emoji" {
-		t.Fatalf("pending proposals after restart = %+v, err=%v", list, err)
-	}
-	approved, err := s.client.ApproveRuleProposal(context.Background(), list.Proposals[0].ID, contract.ApproveProposal{})
-	if err != nil || approved.Rule.Slug != "no-emoji" {
-		t.Fatalf("ApproveRuleProposal = %+v, err=%v", approved, err)
-	}
+	s.approvesNoEmoji()
 
 	// Run 2: approved rule hot-reloads via rules_changed with identical system & tool prefix.
 	s.run(session.ID, "continue", model, 3)
@@ -162,74 +152,16 @@ func TestRememberProposesARuleAndGoesWhenTurnedOff(t *testing.T) {
 	}
 }
 
-func TestRulesHTTPRoutesCRUDAndConflict(t *testing.T) {
-	t.Parallel()
-	cfg, ws := desk(t, testkit.NewFakeModel(testkit.Text("ok")))
-	s := start(t, cfg)
-	defer s.close()
-
-	ctx := context.Background()
-	saved, err := s.client.SaveRule(ctx, contract.SaveRule{
-		Scope:       contract.RuleScopeWorkspace,
-		Workspace:   ws,
-		Slug:        "use-deepseek",
-		Description: "Prefer DeepSeek locally",
-		Priority:    "high",
-		Body:        "Use deepseek for local tests.",
-	})
-	if err != nil || saved.Slug != "use-deepseek" || !saved.Enabled || !saved.Required {
-		t.Fatalf("SaveRule = %+v, err=%v", saved, err)
+// approvesNoEmoji approves the one proposal that waits, the rule no-emoji.
+func (s *served) approvesNoEmoji() {
+	s.t.Helper()
+	list, err := s.client.RuleProposals(context.Background(), contract.ProposalStatusPending)
+	if err != nil || len(list.Proposals) != 1 || list.Proposals[0].Slug != "no-emoji" {
+		s.t.Fatalf("pending proposals after restart = %+v, err=%v", list, err)
 	}
-
-	listed, err := s.client.Rules(ctx, ws)
-	if err != nil || len(listed.Rules) != 1 || listed.Rules[0].Slug != "use-deepseek" {
-		t.Fatalf("Rules = %+v, err=%v", listed, err)
-	}
-
-	got, err := s.client.Rule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek")
-	if err != nil || got.Revision != saved.Revision {
-		t.Fatalf("Rule = %+v, err=%v", got, err)
-	}
-
-	// M14: Missing or null enabled field must return 400 rather than silently disabling the rule.
-	for _, body := range []string{`{"scope":"workspace","workspace":` + asJSON(t, ws) + `}`, `{"scope":"workspace","workspace":` + asJSON(t, ws) + `,"enabled":null}`} {
-		resp, err := http.Post(s.server.URL+"/daemon/v1/rules/use-deepseek", "application/json", strings.NewReader(body))
-		if err != nil {
-			t.Fatalf("POST invalid SetRuleEnabled: %v", err)
-		}
-		_ = resp.Body.Close()
-		if resp.StatusCode != http.StatusBadRequest {
-			t.Fatalf("POST %s status = %d, want 400", body, resp.StatusCode)
-		}
-	}
-	stillOn, err := s.client.Rule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek")
-	if err != nil || !stillOn.Enabled {
-		t.Fatalf("rule disabled by malformed request: %+v, err=%v", stillOn, err)
-	}
-
-	off := false
-	toggled, err := s.client.SetRuleEnabled(ctx, "use-deepseek", contract.SetRuleEnabled{
-		Scope:            contract.RuleScopeWorkspace,
-		Workspace:        ws,
-		Enabled:          &off,
-		ExpectedRevision: &saved.Revision,
-	})
-	if err != nil || toggled.Enabled {
-		t.Fatalf("SetRuleEnabled(false) = %+v, err=%v", toggled, err)
-	}
-
-	// Stale revision delete returns 409 conflict.
-	if err := s.client.DeleteRule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek", &saved.Revision); err == nil {
-		t.Fatal("expected stale DeleteRule to fail with 409")
-	} else {
-		var ce *client.Error
-		if !errors.As(err, &ce) || ce.Status != 409 {
-			t.Fatalf("stale DeleteRule err = %v, want 409", err)
-		}
-	}
-
-	if err := s.client.DeleteRule(ctx, contract.RuleScopeWorkspace, ws, "use-deepseek", &toggled.Revision); err != nil {
-		t.Fatalf("DeleteRule: %v", err)
+	approved, err := s.client.ApproveRuleProposal(context.Background(), list.Proposals[0].ID, contract.ApproveProposal{})
+	if err != nil || approved.Rule.Slug != "no-emoji" {
+		s.t.Fatalf("ApproveRuleProposal = %+v, err=%v", approved, err)
 	}
 }
 
@@ -280,107 +212,114 @@ func TestRememberRejectBeforeDoesNotRewind(t *testing.T) {
 // TestRememberAttachmentsReEnableAndQueuedMessages verifies M10 and M11.
 func TestRememberAttachmentsReEnableAndQueuedMessages(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	m2 := testkit.NewFakeModel(testkit.Text("ok1"), testkit.Text("ok2"), testkit.Text("ok3"))
-	cfg2, ws2 := desk(t, m2)
-	s2 := start(t, cfg2)
-	defer s2.close()
+	t.Run("attachments and re-enable", func(t *testing.T) {
+		t.Parallel()
+		ctx := context.Background()
+		m2 := testkit.NewFakeModel(testkit.Text("ok1"), testkit.Text("ok2"), testkit.Text("ok3"))
+		cfg2, ws2 := desk(t, m2)
+		s2 := start(t, cfg2)
+		defer s2.close()
 
-	on := true
-	if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
-		t.Fatalf("SetExperimental(true): %v", err)
-	}
-	sess2, err := s2.client.NewSession(ctx, contract.NewSession{Workspace: ws2})
-	if err != nil {
-		t.Fatalf("NewSession 2: %v", err)
-	}
-	notePath := ws2 + "/notes.txt"
-	write(t, notePath, "sample note\n")
-	s2.prompt(sess2.ID, contract.Prompt{
-		Text:        "/remember distill this",
-		Attachments: []contract.Attachment{{Label: "File #1", Path: notePath}},
-	}, m2, 1)
-	req1, _ := m2.LastRequest()
-	if !hasAnyText(req1, notePath) || !hasAnyText(req1, "distill durable Gotato behavioral rules") {
-		t.Fatalf("/remember lost attachment or expansion: %+v", req1.Messages)
-	}
-	if got := s2.said(sess2.ID); !slices.Equal(got, []string{"/remember distill this"}) {
-		t.Fatalf("the conversation shows %q, not what the person typed", got)
-	}
-	if got := s2.titleOf(sess2.ID); got != "/remember distill this" {
-		t.Fatalf("the title is %q", got)
-	}
-
-	off := false
-	if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &off}); err != nil {
-		t.Fatalf("SetExperimental(false): %v", err)
-	}
-	s2.run(sess2.ID, "while disabled", m2, 2)
-	if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
-		t.Fatalf("SetExperimental(true again): %v", err)
-	}
-	s2.run(sess2.ID, "after re-enable", m2, 3)
-	req3, _ := m2.LastRequest()
-	if n := countNoticesContaining(req3, "<system:tools_offered>", `"name":"remember"`); n != 2 {
-		t.Fatalf("the model was told of remember %d times, want at the first Run and once it is on again:\n%+v", n, req3.Messages)
-	}
-
-	// M10: Queued /remember via POST /messages while a Run is active respects enablement and expands.
-	started := make(chan struct{})
-	release := make(chan struct{})
-	var lastQueued models.ModelRequest
-	calls := 0
-	fnModel := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
-		calls++
-		if calls == 1 {
-			close(started)
-			<-release
-			return testkit.Text("first done"), nil
+		on := true
+		if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+			t.Fatalf("SetExperimental(true): %v", err)
 		}
-		lastQueued = req
-		return testkit.Text("second done"), nil
+		sess2, err := s2.client.NewSession(ctx, contract.NewSession{Workspace: ws2})
+		if err != nil {
+			t.Fatalf("NewSession 2: %v", err)
+		}
+		notePath := ws2 + "/notes.txt"
+		write(t, notePath, "sample note\n")
+		s2.prompt(sess2.ID, contract.Prompt{
+			Text:        "/remember distill this",
+			Attachments: []contract.Attachment{{Label: "File #1", Path: notePath}},
+		}, m2, 1)
+		req1, _ := m2.LastRequest()
+		if !hasAnyText(req1, notePath) || !hasAnyText(req1, "distill durable Gotato behavioral rules") {
+			t.Fatalf("/remember lost attachment or expansion: %+v", req1.Messages)
+		}
+		if got := s2.said(sess2.ID); !slices.Equal(got, []string{"/remember distill this"}) {
+			t.Fatalf("the conversation shows %q, not what the person typed", got)
+		}
+		if got := s2.titleOf(sess2.ID); got != "/remember distill this" {
+			t.Fatalf("the title is %q", got)
+		}
+
+		off := false
+		if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &off}); err != nil {
+			t.Fatalf("SetExperimental(false): %v", err)
+		}
+		s2.run(sess2.ID, "while disabled", m2, 2)
+		if _, err := s2.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+			t.Fatalf("SetExperimental(true again): %v", err)
+		}
+		s2.run(sess2.ID, "after re-enable", m2, 3)
+		req3, _ := m2.LastRequest()
+		if n := countNoticesContaining(req3, "<system:tools_offered>", `"name":"remember"`); n != 2 {
+			t.Fatalf("the model was told of remember %d times, want at the first Run and once it is on again:\n%+v", n, req3.Messages)
+		}
 	})
-	cfg3, ws3 := desk(t, testkit.NewFakeModel())
-	cfg3.NewModel = func(string, string) (models.Model, error) { return fnModel, nil }
-	s3 := start(t, cfg3)
-	defer s3.close()
-	if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
-		t.Fatalf("SetExperimental: %v", err)
-	}
-	sess3, err := s3.client.NewSession(ctx, contract.NewSession{Workspace: ws3})
-	if err != nil {
-		t.Fatalf("NewSession 3: %v", err)
-	}
-	if err := s3.client.Prompt(ctx, sess3.ID, contract.Prompt{Text: "hold"}); err != nil {
-		t.Fatalf("Prompt hold: %v", err)
-	}
-	<-started
-	// Disabled mid-run: queued /remember must be rejected immediately.
-	if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &off}); err != nil {
-		t.Fatalf("disable: %v", err)
-	}
-	if _, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember blocked"}); err == nil {
-		t.Fatal("expected queued /remember while disabled to fail")
-	}
-	// Re-enabled: queued /remember expands cleanly for follow-up.
-	if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
-		t.Fatalf("re-enable: %v", err)
-	}
-	sent, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember queued note"})
-	if err != nil {
-		t.Fatalf("Send /remember: %v", err)
-	}
-	if waits, _ := contract.SplitAttachments(sent.Text); waits != "/remember queued note" {
-		t.Fatalf("the queue shows %q, not what the person typed", waits)
-	}
-	close(release)
-	eventually(t, "queued /remember settled", func() bool { return s3.local.Leases().Runs == 0 })
-	if !hasAnyText(lastQueued, "distill durable Gotato behavioral rules") || !hasAnyText(lastQueued, "queued note") {
-		t.Fatalf("queued /remember was not expanded: %+v", lastQueued.Messages)
-	}
-	if got := s3.said(sess3.ID); !slices.Equal(got, []string{"hold", "/remember queued note"}) {
-		t.Fatalf("the conversation shows %q, not what the person typed", got)
-	}
+	t.Run("queued messages", func(t *testing.T) {
+		t.Parallel()
+		// M10: Queued /remember via POST /messages while a Run is active respects enablement and expands.
+		ctx := context.Background()
+		on, off := true, false
+		started := make(chan struct{})
+		release := make(chan struct{})
+		var lastQueued models.ModelRequest
+		calls := 0
+		fnModel := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
+			calls++
+			if calls == 1 {
+				close(started)
+				<-release
+				return testkit.Text("first done"), nil
+			}
+			lastQueued = req
+			return testkit.Text("second done"), nil
+		})
+		cfg3, ws3 := desk(t, testkit.NewFakeModel())
+		cfg3.NewModel = func(string, string) (models.Model, error) { return fnModel, nil }
+		s3 := start(t, cfg3)
+		defer s3.close()
+		if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+			t.Fatalf("SetExperimental: %v", err)
+		}
+		sess3, err := s3.client.NewSession(ctx, contract.NewSession{Workspace: ws3})
+		if err != nil {
+			t.Fatalf("NewSession 3: %v", err)
+		}
+		if err := s3.client.Prompt(ctx, sess3.ID, contract.Prompt{Text: "hold"}); err != nil {
+			t.Fatalf("Prompt hold: %v", err)
+		}
+		<-started
+		// Disabled mid-run: queued /remember must be rejected immediately.
+		if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &off}); err != nil {
+			t.Fatalf("disable: %v", err)
+		}
+		if _, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember blocked"}); err == nil {
+			t.Fatal("expected queued /remember while disabled to fail")
+		}
+		// Re-enabled: queued /remember expands cleanly for follow-up.
+		if _, err := s3.client.SetExperimental(ctx, contract.SetExperimental{Remember: &on}); err != nil {
+			t.Fatalf("re-enable: %v", err)
+		}
+		sent, err := s3.client.Send(ctx, sess3.ID, contract.Message{Kind: contract.MessageFollowUp, Text: "/remember queued note"})
+		if err != nil {
+			t.Fatalf("Send /remember: %v", err)
+		}
+		if waits, _ := contract.SplitAttachments(sent.Text); waits != "/remember queued note" {
+			t.Fatalf("the queue shows %q, not what the person typed", waits)
+		}
+		close(release)
+		eventually(t, "queued /remember settled", func() bool { return s3.local.Leases().Runs == 0 })
+		if !hasAnyText(lastQueued, "distill durable Gotato behavioral rules") || !hasAnyText(lastQueued, "queued note") {
+			t.Fatalf("queued /remember was not expanded: %+v", lastQueued.Messages)
+		}
+		if got := s3.said(sess3.ID); !slices.Equal(got, []string{"hold", "/remember queued note"}) {
+			t.Fatalf("the conversation shows %q, not what the person typed", got)
+		}
+	})
 }
 
 // said are the person's messages as a Client shows them.

@@ -70,8 +70,8 @@ func TestThinkingTextAndTwoTools(t *testing.T) {
 	)
 	firstText := q.at
 	events = append(events, core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "Reading.", "let me look", calls...), Model: "m1"})
-	events = append(events, toolRun(q, "c1", contract.ToolRead, models.ToolResultStatusOK, "package a", nil)...)
-	events = append(events, toolRun(q, "c2", contract.ToolBash, models.ToolResultStatusOK, "ok", nil)...)
+	events = append(events, q.toolRun("c1", contract.ToolRead, models.ToolResultStatusOK, "package a", nil)...)
+	events = append(events, q.toolRun("c2", contract.ToolBash, models.ToolResultStatusOK, "ok", nil)...)
 	s := fold(events)
 
 	wantKinds(t, s, timeline.ItemUser, timeline.ItemThinking, timeline.ItemReply, timeline.ItemTool, timeline.ItemTool)

@@ -8,7 +8,11 @@ import (
 )
 
 func TestHelpWidthsAndForms(t *testing.T) {
-	for _, cmd := range []Command{{}, {OpenDesktop: func(string) error { return nil }, Preferences: func(string, []string) (any, error) { return nil, nil }}} {
+	withDesktop := Command{
+		OpenDesktop: func(string) error { return nil },
+		Preferences: func(string, []string) (any, error) { return nil, nil },
+	}
+	for _, cmd := range []Command{{}, withDesktop} {
 		bundled := cmd.OpenDesktop != nil
 		exec := func(args ...string) string {
 			t.Helper()
@@ -18,13 +22,17 @@ func TestHelpWidthsAndForms(t *testing.T) {
 			}
 			return out.String()
 		}
+		groups := []operation{
+			{}, {Path: "session"}, {Path: "rules"}, {Path: "rules proposals"}, {Path: "config"}, {Path: "config models"},
+			{Path: "config providers"}, {Path: "config mcp"}, {Path: "task"}, {Path: "workspace"},
+		}
 		for _, limit := range []int{60, 80, 100} {
 			t.Setenv("COLUMNS", strconv.Itoa(limit))
 			root := exec("--help")
 			if strings.Contains(root, "gotato run ") || !strings.Contains(root, "--resume") || strings.Contains(root, "--desktop") != bundled || limit == 80 && strings.Count(root, "\n") > 23 {
 				t.Fatalf("root help:\n%s", root)
 			}
-			for _, topic := range append([]operation{{}, {Path: "session"}, {Path: "rules"}, {Path: "rules proposals"}, {Path: "config"}, {Path: "config models"}, {Path: "config providers"}, {Path: "config mcp"}, {Path: "task"}, {Path: "workspace"}}, cmd.operations()...) {
+			for _, topic := range append(groups, cmd.operations()...) {
 				args := strings.Fields(topic.Path)
 				text := exec(append(args, "--help")...)
 				if other := exec(append([]string{"help"}, args...)...); other != text {

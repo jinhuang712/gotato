@@ -74,18 +74,10 @@ func cacheApp(t *testing.T, inputs []models.Usage) (*App, *conversation) {
 }
 
 // cacheRig is a conversation of the given inputs with the Cache view open.
-func cacheRig(t *testing.T, inputs []models.Usage, width, height float32) *cardRig {
+func cacheRig(t *testing.T, inputs []models.Usage, height float32) *cardRig {
 	t.Helper()
 	a, _ := cacheApp(t, inputs)
-	return cacheRigOf(t, a, width, height)
-}
-
-func cacheRigOf(t *testing.T, a *App, width, height float32) *cardRig {
-	t.Helper()
-	r := &cardRig{t, a, ui.NewTester(a.View, width, height)}
-	a.panes.openInspection(inspectionTarget{card: cardCache})
-	settle(r.tt)
-	return r
+	return viewRig(t, a, cardCache, speedTestWidth, height)
 }
 
 // cachePoint is reply i of n on a chart of the Cache view, from 1.

@@ -64,6 +64,13 @@ func modelOf(facts models.ModelFacts) models.ModelConfig {
 	return models.ModelConfig{Name: "m", Facts: facts}
 }
 
+// named is modelOf under another name.
+func named(name string, facts models.ModelFacts) models.ModelConfig {
+	model := modelOf(facts)
+	model.Name = name
+	return model
+}
+
 // endpointPaths are the paths the fake model endpoint serves each wire on.
 var endpointPaths = map[apiKind]string{
 	APIChatCompletions:   "/v1/chat/completions",
@@ -72,11 +79,19 @@ var endpointPaths = map[apiKind]string{
 	APIGemini:            "/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse",
 }
 
+// quickRetry sends again up to retries times with a 1ms backoff; 0 is no retry.
+func quickRetry(retries int) Retry {
+	if retries == 0 {
+		return Retry{}
+	}
+	return Retry{Max: retries, Backoff: time.Millisecond, MaxWait: time.Second}
+}
+
 // newClientFor builds a Client for a wire over a test endpoint, with a key and
 // a short retry backoff unless opts say otherwise.
 func newClientFor(t *testing.T, wire API, endpoint string, model models.ModelConfig, opts ...Option) *Client {
 	t.Helper()
-	client, err := New(wire, Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]Option{WithRetry(Retry{Max: 2, Backoff: time.Millisecond, MaxWait: time.Second})}, opts...)...)
+	client, err := New(wire, Connection{Endpoint: endpoint, APIKey: "k"}, model, append([]Option{WithRetry(quickRetry(2))}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +107,8 @@ var textReply = map[apiKind][]string{
 	},
 	APIResponses: {
 		`{"type":"response.output_text.delta","output_index":0,"delta":"ok"}`,
-		`{"type":"response.output_item.done","output_index":0,"item":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}}`,
+		`{"type":"response.output_item.done","output_index":0,` +
+			`"item":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"ok"}]}}`,
 		`{"type":"response.completed","response":{"status":"completed"}}`,
 	},
 	APIAnthropicMessages: {
@@ -121,10 +137,10 @@ func writeReply(t *testing.T, w http.ResponseWriter, lines []string) {
 // and Responses models take back only the current Round's reasoning; the chat
 // and Gemini models take all of it by default.
 var fakeWires = []fakeWire{
-	{wiretest.APIAnthropic, AnthropicMessages{}, models.ModelConfig{Name: "claude-sonnet-5-5", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIAnthropicMessages]},
-	{wiretest.APIResponses, Responses{}, models.ModelConfig{Name: "gpt-6.1-sol", Facts: models.ModelFacts{Window: models.WindowTokens(200_000), RoundReasoning: true}}, endpointPaths[APIResponses]},
-	{wiretest.APIChat, ChatCompletions{}, models.ModelConfig{Name: "deepseek-reasoner", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIChatCompletions]},
-	{wiretest.APIGemini, Gemini{}, models.ModelConfig{Name: "gemini-2.5-flash", Facts: models.ModelFacts{Window: models.WindowTokens(200_000)}}, endpointPaths[APIGemini]},
+	{wiretest.APIAnthropic, AnthropicMessages{}, named("claude-sonnet-5-5", models.ModelFacts{RoundReasoning: true}), endpointPaths[APIAnthropicMessages]},
+	{wiretest.APIResponses, Responses{}, named("gpt-6.1-sol", models.ModelFacts{RoundReasoning: true}), endpointPaths[APIResponses]},
+	{wiretest.APIChat, ChatCompletions{}, named("deepseek-reasoner", models.ModelFacts{}), endpointPaths[APIChatCompletions]},
+	{wiretest.APIGemini, Gemini{}, named("gemini-2.5-flash", models.ModelFacts{}), endpointPaths[APIGemini]},
 }
 
 func newFake(t *testing.T, wire fakeWire, opts ...wiretest.Option) (*wiretest.Server, *Client) {
@@ -201,9 +217,14 @@ func writeSSE(t *testing.T, w http.ResponseWriter, data string) {
 	}
 }
 
+// textResult is the Message of a Tool call that succeeded with a text.
+func textResult(id models.ToolCallID, text string) models.Message {
+	return models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: id, Status: models.ToolResultStatusOK},
+		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}}}
+}
+
 func echoResult(id string) models.Message {
-	return models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: models.ToolCallID(id), Status: models.ToolResultStatusOK},
-		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "echoed"}}}
+	return textResult(models.ToolCallID(id), "echoed")
 }
 
 func topLevel(t *testing.T, body string) map[string]json.RawMessage {
@@ -245,12 +266,8 @@ func cacheControls(t *testing.T, body string) []map[string]any {
 
 // wireEncoders encode a request as each wire does by default.
 var wireEncoders = map[apiKind]func(models.ModelConfig, models.ModelRequest) ([]byte, map[string]string, error){
-	APIChatCompletions: encodeChatRequest,
-	APIResponses: func(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
-		return encodeResponsesRequest(model, request)
-	},
-	APIAnthropicMessages: func(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
-		return encodeAnthropicRequest(model, request)
-	},
-	APIGemini: encodeGeminiRequest,
+	APIChatCompletions:   encodeChatRequest,
+	APIResponses:         encodeResponsesRequest,
+	APIAnthropicMessages: encodeAnthropicRequest,
+	APIGemini:            encodeGeminiRequest,
 }

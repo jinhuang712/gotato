@@ -26,11 +26,19 @@ type leftPlan struct {
 
 // leftPlans are the earlier plans of the prototype, the oldest first.
 var leftPlans = []leftPlan{
-	{"Map the composer lifecycle", "The composer is mapped.", "ddddd", []string{"Read the composer", "Trace its focus", "Trace its text", "List what it keeps", "Write the map"}, 20*time.Hour + 37*time.Minute},
-	{"Check input method behavior", "The Mac is locked.", "ddbp", []string{"Open the window", "Type with an input method", "Switch in the middle", "Compare the text"}, 20*time.Hour + 9*time.Minute},
-	{"Reproduce the missing draft", "The draft is lost on a switch.", "ddd", []string{"Write a draft", "Switch away", "Switch back"}, 72 * time.Minute},
-	{"Persist the editor selection", "The run stopped while testing a multi-line selection.", "ddip", []string{"Capture the selection on blur", "Restore the selected range when the editor opens", "Verify a selection spanning multiple lines", "Check the fallback for text edited elsewhere"}, 48 * time.Minute},
-	{"Restore drafts after a restart", "Reopening the app restores both unsent drafts.", "dddd", []string{"Reproduce draft loss after a restart", "Save each draft before shutdown", "Restore saved drafts on launch", "Reopen two conversations and verify their text"}, 24 * time.Minute},
+	{"Map the composer lifecycle", "The composer is mapped.", "ddddd",
+		[]string{"Read the composer", "Trace its focus", "Trace its text", "List what it keeps", "Write the map"}, 20*time.Hour + 37*time.Minute},
+	{"Check input method behavior", "The Mac is locked.", "ddbp",
+		[]string{"Open the window", "Type with an input method", "Switch in the middle", "Compare the text"}, 20*time.Hour + 9*time.Minute},
+	{"Reproduce the missing draft", "The draft is lost on a switch.", "ddd",
+		[]string{"Write a draft", "Switch away", "Switch back"}, 72 * time.Minute},
+	{"Persist the editor selection", "The run stopped while testing a multi-line selection.", "ddip",
+		[]string{
+			"Capture the selection on blur", "Restore the selected range when the editor opens",
+			"Verify a selection spanning multiple lines", "Check the fallback for text edited elsewhere",
+		}, 48 * time.Minute},
+	{"Restore drafts after a restart", "Reopening the app restores both unsent drafts.", "dddd",
+		[]string{"Reproduce draft loss after a restart", "Save each draft before shutdown", "Restore saved drafts on launch", "Reopen two conversations and verify their text"}, 24 * time.Minute},
 }
 
 // leaves has the Agent report a plan at its time.
@@ -294,7 +302,9 @@ func TestTheHistoryOnlyReads(t *testing.T) {
 	k := earlierView(t, leftPlans, "dddippp")
 	before, prompts := k.app.convs.semantic(), len(k.daemon.prompts)
 	k.clicks("Show all", leftPlans[3].name, leftPlans[3].name, "Current", leftPlans[4].name)
-	if after := k.app.convs.semantic(); !slices.Equal(after.Steps, before.Steps) || after.Status != before.Status || len(k.daemon.prompts) != prompts || k.app.convs.byID["s1"].state().Head() != k.number {
+	after := k.app.convs.semantic()
+	if !slices.Equal(after.Steps, before.Steps) || after.Status != before.Status || len(k.daemon.prompts) != prompts ||
+		k.app.convs.byID["s1"].state().Head() != k.number {
 		t.Errorf("the plan is %+v after %+v, with %d prompts", after, before, len(k.daemon.prompts)-prompts)
 	}
 }

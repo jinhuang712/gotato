@@ -88,6 +88,26 @@ func embeddedDaemon() (*modelsDaemon, string, int) {
 	return d, biggest, total
 }
 
+// conversationHeap is the live heap while a window shows the conversation of the
+// Events, scrolled from its end to its start at the point. The window is let go
+// with the return, so that what is measured next does not count it.
+func conversationHeap(t *testing.T, history []core.Event, at ui.Point) float64 {
+	t.Helper()
+	w := newLongWindow(history)
+	if w.cv.list == nil {
+		t.Fatal("the conversation shows no stream")
+	}
+	for range measureScrollMax {
+		if first, _ := w.cv.list.Visible(); first == 0 {
+			break
+		}
+		w.tt.Scroll(at, 0, -measureScrollStep)
+	}
+	heap := heapNow(t, "heap-conversation")
+	runtime.KeepAlive(w)
+	return heap
+}
+
 // Where the window's memory goes: the live heap after the long conversation
 // opened and scrolled through once, after Settings > Models showed all the
 // models of the biggest provider of the shipped catalog and then a search of
@@ -96,20 +116,8 @@ func TestMeasureHeap(t *testing.T) {
 	skipUnlessMeasuring(t)
 	base := heapNow(t, "heap-start")
 	history, _ := longEvents(t)
-	w := newLongWindow(history)
-	if w.cv.list == nil {
-		t.Fatal("the conversation shows no stream")
-	}
 	at := ui.Point{X: float32(sidebarWidth + (snapWidth-sidebarWidth)/2), Y: float32(snapHeight / 2)}
-	for range measureScrollMax {
-		if first, _ := w.cv.list.Visible(); first == 0 {
-			break
-		}
-		w.tt.Scroll(at, 0, -measureScrollStep)
-	}
-	conversation := heapNow(t, "heap-conversation")
-	runtime.KeepAlive(w)
-	w = nil
+	conversation := conversationHeap(t, history, at)
 
 	d, biggest, total := embeddedDaemon()
 	r := &rig{t: t, daemon: d.fakeDaemon, posts: make(chan func(), 256)}

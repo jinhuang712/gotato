@@ -50,7 +50,10 @@ func TestServiceConfigUsesDaemonRoutes(t *testing.T) {
 		{command: "models soft-ceiling p/model -1", method: "POST", path: contract.RouteSoftCeilings, body: `{"model":"p/model","tokens":-1}`},
 		{command: "scenarios list", method: "GET", path: contract.RouteScenarios, response: scenariosJSON, output: scenariosJSON},
 		{command: "providers list", method: "GET", path: contract.RouteCatalog, response: catalogJSON, output: `{"providers":[{"id":"p","name":"P","connected":true}]}`},
-		{command: "providers add p", method: "POST", path: contract.RouteProviders, body: `{"id":"p"}`, response: `{"id":"p","name":"P","connected":true}`, output: `{"id":"p","name":"P","connected":true}`},
+		{
+			command: "providers add p", method: "POST", path: contract.RouteProviders, body: `{"id":"p"}`,
+			response: `{"id":"p","name":"P","connected":true}`, output: `{"id":"p","name":"P","connected":true}`,
+		},
 		{
 			command: "providers add", input: `{"name":"P","wire":"openai-responses","endpoint":"https://example.test/v1/responses","key_variable":"P_KEY","models":["model"]}`,
 			method: "POST", path: contract.RouteProviders,

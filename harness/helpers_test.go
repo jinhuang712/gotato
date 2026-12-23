@@ -30,11 +30,6 @@ func counted(script testkit.Script, input, output, read uint64) testkit.Script {
 	return script
 }
 
-func spawnOf(t *testing.T, id string, args contract.SpawnArgs) models.ToolCall {
-	t.Helper()
-	return models.ToolCall{ID: models.ToolCallID(id), ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, args)}
-}
-
 // A Session's helpers are listed with what each used, by the model it ran on
 // and at that model's prices, while they run too; a detached Session is not
 // one of them.

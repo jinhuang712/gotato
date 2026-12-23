@@ -4,7 +4,6 @@ import (
 	"image/color"
 	"io/fs"
 	"slices"
-	"sort"
 	"testing"
 
 	s "github.com/egoist/mygo/style"
@@ -52,7 +51,7 @@ func TestProviderLogosParse(t *testing.T) {
 	for id := range providerLogos {
 		ids = append(ids, id)
 	}
-	sort.Strings(ids)
+	slices.Sort(ids)
 	tt := ui.NewTester(func() {
 		ui.Row().Style(s.Wrap(true)).Children(func() {
 			for _, id := range ids {

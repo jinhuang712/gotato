@@ -167,15 +167,18 @@ func TestCacheKeyHeaderIsSentOnEveryWire(t *testing.T) {
 		server := newHeaderServer(t, api)
 		request := hello()
 		request.CacheKey = "session-42"
-		header := server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k", CacheKeyHeader: "x-session-affinity"}, model: modelOf(models.ModelFacts{})}, context.Background(), request)
+		model := modelOf(models.ModelFacts{})
+		named := clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k", CacheKeyHeader: "x-session-affinity"}, model: model}
+		unnamed := clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k"}, model: model}
+		header := server.send(t, named, context.Background(), request)
 		if got := header.Get("X-Session-Affinity"); got != "session-42" {
 			t.Errorf("%s: header = %q", api, got)
 		}
-		header = server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k", CacheKeyHeader: "x-session-affinity"}, model: modelOf(models.ModelFacts{})}, context.Background(), hello())
+		header = server.send(t, named, context.Background(), hello())
 		if got := header.Get("X-Session-Affinity"); got != "" {
 			t.Errorf("%s: no cache key but header = %q", api, got)
 		}
-		header = server.send(t, clientSetup{wire: wireOf(api), conn: Connection{APIKey: "k"}, model: modelOf(models.ModelFacts{})}, context.Background(), request)
+		header = server.send(t, unnamed, context.Background(), request)
 		if got := header.Get("X-Session-Affinity"); got != "" {
 			t.Errorf("%s: no header name but header = %q", api, got)
 		}

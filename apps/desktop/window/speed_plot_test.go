@@ -12,7 +12,7 @@ import (
 // Both axes break the curve at every gap of the record: with a slit by reply,
 // and over the real width of the gap by time.
 func TestSpeedPlotBreaksAtGaps(t *testing.T) {
-	even, timed := plotted(t, speedWindow{}, axisReply), plotted(t, speedWindow{}, axisTime)
+	even, timed := plotted(t, axisReply), plotted(t, axisTime)
 	if n := len(even.curve[speedRate].slits); n != 12 || len(even.curve[speedRate].ys) != 67 {
 		t.Errorf("by reply the curve has %d slits", n)
 	}
@@ -50,7 +50,7 @@ func TestSpeedPlotSpacesReplies(t *testing.T) {
 
 // The reply numbers of the axis are round, and keep off its ends.
 func TestSpeedReplyTicks(t *testing.T) {
-	plot := plotted(t, speedWindow{}, axisReply)
+	plot := plotted(t, axisReply)
 	var got []string
 	for _, tick := range plot.labels(850, time.UTC) {
 		got = append(got, tick.Label)

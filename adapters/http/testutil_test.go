@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -71,6 +72,27 @@ func newSession(t *testing.T, server *httptest.Server, agent string) string {
 		t.Fatalf("create session = %d %s (%v)", status, body, err)
 	}
 	return created.ID
+}
+
+// waitUntil polls until done, and fails the test with what did not happen if it
+// has not by the deadline.
+func waitUntil(t *testing.T, deadline time.Time, failure string, done func() bool) {
+	t.Helper()
+	for !done() {
+		if time.Now().After(deadline) {
+			t.Fatal(failure)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// openAtEnd returns the func that opens gate, once, and calls it when the test
+// ends, so that a failed test leaves no model call waiting.
+func openAtEnd(t *testing.T, gate chan struct{}) func() {
+	t.Helper()
+	open := sync.OnceFunc(func() { close(gate) })
+	t.Cleanup(open)
+	return open
 }
 
 // gate answers its first call once released, and tells when it starts.
@@ -187,3 +209,34 @@ func running(t *testing.T, in *instance, g *gate) (string, func() host.RunRespon
 }
 
 func newGate() *gate { return &gate{started: make(chan struct{}, 4), release: make(chan struct{})} }
+
+// serverClient is a client of one test server.
+type serverClient struct{ server *httptest.Server }
+
+// send makes a request with extra headers and returns the whole response.
+func (c serverClient) send(t *testing.T, method, path string, body any, headers map[string]string) (*http.Response, []byte) {
+	t.Helper()
+	var raw []byte
+	if body != nil {
+		raw, _ = json.Marshal(body)
+	}
+	req, err := http.NewRequest(method, c.server.URL+path, bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	for key, value := range headers {
+		req.Header.Set(key, value)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var out bytes.Buffer
+	_, _ = out.ReadFrom(resp.Body)
+	return resp, out.Bytes()
+}
+
+// via makes the client of server.
+func via(server *httptest.Server) serverClient { return serverClient{server} }

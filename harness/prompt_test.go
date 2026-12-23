@@ -144,7 +144,8 @@ func TestMessagesQueueOrStartARun(t *testing.T) {
 	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Text: "start"}, &sent); status != http.StatusAccepted || sent.Queued {
 		t.Fatalf("message with no run = %d %+v, want 202 not queued", status, sent)
 	}
-	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: contract.MessageSteer, Text: "more"}, &sent); status != http.StatusAccepted || !sent.Queued || sent.MessageID == "" {
+	more := contract.Message{Kind: contract.MessageSteer, Text: "more"}
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), more, &sent); status != http.StatusAccepted || !sent.Queued || sent.MessageID == "" {
 		t.Fatalf("message during a run = %d %+v, want 202 queued", status, sent)
 	}
 	release()
@@ -250,7 +251,8 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 		t.Fatalf("unknown kind while running = %d, want 400", status)
 	}
 	var errBody errorBody
-	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), contract.Message{Kind: contract.MessageInterrupt, Text: "stop"}, &errBody); status != http.StatusConflict || errBody.Code != string(models.CodeInvalidState) {
+	interrupt := contract.Message{Kind: contract.MessageInterrupt, Text: "stop"}
+	if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), interrupt, &errBody); status != http.StatusConflict || errBody.Code != string(models.CodeInvalidState) {
 		t.Fatalf("interrupt on missed run = %d %+v, want 409 invalid_state", status, errBody)
 	}
 	if got := len(model.Requests()); got != 0 {

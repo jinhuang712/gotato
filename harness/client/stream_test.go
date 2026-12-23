@@ -117,7 +117,7 @@ func newScript(t *testing.T, answers ...func(w http.ResponseWriter, r *http.Requ
 }
 
 // drain reads a Stream to its end.
-func drain(t *testing.T, s *Stream) ([]core.Event, error) {
+func drain(s *Stream) ([]core.Event, error) {
 	var events []core.Event
 	for {
 		event, err := s.Next(context.Background())
@@ -140,7 +140,7 @@ func TestStreamDecodesEventsAndDeltas(t *testing.T) {
 	if s.Epoch() != "e1" {
 		t.Fatalf("epoch %q, want the first frame's e1", s.Epoch())
 	}
-	events, err := drain(t, s)
+	events, err := drain(s)
 	if !errors.Is(err, io.EOF) {
 		t.Fatalf("end %v, want io.EOF", err)
 	}
@@ -182,7 +182,7 @@ func TestStreamEndsOnReconnectAndError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, err := drain(t, s)
+	events, err := drain(s)
 	if !errors.Is(err, io.EOF) || len(events) != 1 {
 		t.Fatalf("reconnect: %d events, end %v", len(events), err)
 	}
@@ -190,7 +190,7 @@ func TestStreamEndsOnReconnectAndError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	events, err = drain(t, s)
+	events, err = drain(s)
 	want := &Error{Code: "store_failure", Message: "disk", Retryable: true}
 	var got *Error
 	if !errors.As(err, &got) || *got != *want || len(events) != 1 {

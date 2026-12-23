@@ -78,7 +78,7 @@ func TestSpeedArrowsStepByReply(t *testing.T) {
 	r.key(0, ui.KeyRight)
 	r.key(0, ui.KeyRight)
 	r.reads("162.7", "1.92")
-	r.tt.ClickAt(r.gapPoint(11))
+	r.tt.ClickAt(r.gapPoint())
 	r.reads(notKnown, notKnown)
 	r.key(0, ui.KeyLeft)
 	r.reads("151.6", "1.19")
@@ -96,7 +96,7 @@ func TestSpeedGapShowsItsLength(t *testing.T) {
 		t.Errorf("by reply the gap says %q", r.tt.Texts())
 	}
 	r.click("By time")
-	r.tt.MoveTo(r.gapPoint(11))
+	r.tt.MoveTo(r.gapPoint())
 	r.reads(notKnown, notKnown)
 	if !r.shows("Compaction gap · 2m 03s") {
 		t.Errorf("by time the gap says %q", r.tt.Texts())
@@ -109,7 +109,10 @@ func TestSpeedPresetWindow(t *testing.T) {
 	r.click("Time window: All replies")
 	r.click("5m")
 	want := recordSeries(t).within(speedWindow{minutes: 5})
-	for _, text := range []string{"Last 5 min", grouped(len(want.replies())), grouped(int(want.output)), metricText(speedRate, want.average[speedRate]), metricText(speedDelay, want.median[speedDelay])} {
+	for _, text := range []string{
+		"Last 5 min", grouped(len(want.replies())), grouped(int(want.output)),
+		metricText(speedRate, want.average[speedRate]), metricText(speedDelay, want.median[speedDelay]),
+	} {
 		if !r.shows(text) {
 			t.Errorf("the last 5 minutes do not show %q: %q", text, r.tt.Texts())
 		}
@@ -160,7 +163,7 @@ func TestSpeedTrack(t *testing.T) {
 		t.Errorf("the left arrow made %v of %v", after, before)
 	}
 	r.key(ui.Shift, ui.KeyRight)
-	if after := shown(); after.from != before.from || after.to != before.to.Add(-trackStep) {
+	if after := shown(); !after.from.Equal(before.from) || !after.to.Equal(before.to.Add(-trackStep)) {
 		t.Errorf("Shift and the right arrow made %v of %v", after, before)
 	}
 	r.key(0, ui.KeyHome)
@@ -200,7 +203,7 @@ func TestSpeedReferenceToggles(t *testing.T) {
 	at := func() int {
 		n := 0
 		img := r.tt.Image()
-		y := int(area.Y + area.H*(1-plotted(t, speedWindow{}, axisReply).scale[speedRate].At(139.8)))
+		y := int(area.Y + area.H*(1-plotted(t, axisReply).scale[speedRate].At(139.8)))
 		ground := img.RGBAAt(int(area.X+area.W)+4, y)
 		for x := int(area.X); x < int(area.X+area.W); x++ {
 			if img.RGBAAt(x, y) != ground {

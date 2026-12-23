@@ -4,20 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // TestMain runs the Daemon when the test binary is started with the one
@@ -27,140 +23,7 @@ func TestMain(m *testing.M) {
 	if isDaemon(os.Args[1:]) {
 		os.Exit((Command{}).Execute(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
-	os.Exit(m.Run())
-}
-
-// model is the model the tests ask for.
-const model = "anthropic/claude-haiku-5-5"
-
-// waitLimit bounds how long a test waits for something to happen.
-const waitLimit = 30 * time.Second
-
-// reply is a whole Anthropic Messages stream that says "pong".
-const reply = `event: message_start
-data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-haiku-5-5","stop_reason":null,"usage":{"input_tokens":3,"output_tokens":0}}}
-
-event: content_block_start
-data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}
-
-event: content_block_delta
-data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"pong"}}
-
-event: content_block_stop
-data: {"type":"content_block_stop","index":0}
-
-event: message_delta
-data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":1}}
-
-event: message_stop
-data: {"type":"message_stop"}
-
-`
-
-// fakeProvider points the person's models file, under a temporary home, at
-// a fake Anthropic endpoint served by handler, with a test key.
-func fakeProvider(t *testing.T, handler http.HandlerFunc) {
-	t.Helper()
-	fakeProviderIn(t, handler, t.TempDir())
-}
-
-// fakeProviderIn is fakeProvider with the home directory given.
-func fakeProviderIn(t *testing.T, handler http.HandlerFunc, home string) {
-	t.Helper()
-	server := httptest.NewServer(handler)
-	t.Cleanup(server.Close)
-	t.Setenv("HOME", home)
-	for _, p := range catalog.Embedded().Providers {
-		for _, name := range p.Env {
-			t.Setenv(name, "")
-		}
-	}
-	t.Setenv("ANTHROPIC_API_KEY", "test-key")
-
-	dir := filepath.Join(home, ".config", "gotato")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	models := `{"providers": {"anthropic": {"endpoint": "` + server.URL + `/v1/messages"}}}`
-	if err := os.WriteFile(filepath.Join(dir, contract.ModelsFile), []byte(models), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// pong answers every request with the reply "pong".
-func pong(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/event-stream")
-	_, _ = io.WriteString(w, reply)
-}
-
-// requests is a fake provider's handler that keeps the body of every request
-// it gets and answers with "pong".
-type requests struct {
-	mu     sync.Mutex
-	bodies []string
-}
-
-// ServeHTTP records the request's body and answers "pong".
-func (r *requests) ServeHTTP(w http.ResponseWriter, req *http.Request) {
-	body, _ := io.ReadAll(req.Body)
-	r.mu.Lock()
-	r.bodies = append(r.bodies, string(body))
-	r.mu.Unlock()
-	pong(w, req)
-}
-
-// seen is the bodies of the requests so far.
-func (r *requests) seen() []string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return append([]string(nil), r.bodies...)
-}
-
-// invoke runs the command as run does, with stdin as its standard input, and
-// returns what it printed and said.
-func invoke(ctx context.Context, stdin string, args ...string) (out, notes string, err error) {
-	var o, n bytes.Buffer
-	err = (Command{}).run(ctx, args, strings.NewReader(stdin), &o, &n)
-	return o.String(), n.String(), err
-}
-
-// eventsOf parses the lines printed, failing on one that is not JSON.
-func eventsOf(t *testing.T, out string) []map[string]any {
-	t.Helper()
-	var events []map[string]any
-	for line := range strings.SplitSeq(strings.TrimSpace(out), "\n") {
-		var event map[string]any
-		if err := json.Unmarshal([]byte(line), &event); err != nil {
-			t.Fatalf("a line is not JSON: %v\n%s", err, line)
-		}
-		events = append(events, event)
-	}
-	return events
-}
-
-// ofKind is the events of one kind.
-func ofKind(events []map[string]any, kind string) []map[string]any {
-	var out []map[string]any
-	for _, e := range events {
-		if e["kind"] == kind {
-			out = append(out, e)
-		}
-	}
-	return out
-}
-
-// writePrompts writes prompts to a file as a JSON array and returns its path.
-func writePrompts(t *testing.T, prompts ...string) string {
-	t.Helper()
-	raw, err := json.Marshal(prompts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(t.TempDir(), "prompts.json")
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	return path
+	m.Run()
 }
 
 // By default one prompt prints the final answer of its Run as text and a
@@ -405,38 +268,6 @@ func TestAFailedRunPrintsNoAnswerAsText(t *testing.T) {
 	}
 }
 
-// A wrong use is refused with the usage error, which makes exit code 2, and
-// nothing is sent to the provider.
-func TestAWrongUseIsRefusedBeforeAnythingRuns(t *testing.T) {
-	cases := map[string]struct {
-		stdin string
-		args  []string
-	}{
-		"unknown flag":                   {"", []string{"--bogus", "ping"}},
-		"no prompt":                      {"  \n", []string{"--temporary"}},
-		"no prompt on the default mode":  {"", nil},
-		"prompts with words":             {"", []string{"--temporary", "--prompts", "p.json", "ping"}},
-		"temporary with continue":        {"", []string{"--temporary", "--continue", "ping"}},
-		"temporary with session":         {"", []string{"--temporary", "--resume", "x", "ping"}},
-		"continue with session":          {"", []string{"--continue", "--resume", "x", "ping"}},
-		"a flag that needs a value":      {"", []string{"--model"}},
-		"a bad value for a boolean flag": {"", []string{"--json=maybe", "ping"}},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			got := &requests{}
-			fakeProvider(t, got.ServeHTTP)
-			_, _, err := invoke(context.Background(), tc.stdin, tc.args...)
-			if !errors.Is(err, ErrUsage) || exitCode(err) != 2 {
-				t.Errorf("the error is %v with exit code %d, want the usage error and 2", err, exitCode(err))
-			}
-			if n := len(got.seen()); n != 0 {
-				t.Errorf("%d requests were sent, want none", n)
-			}
-		})
-	}
-}
-
 // With --prompts, standard input is not read.
 func TestPromptsFileLeavesStandardInputAlone(t *testing.T) {
 	fakeProvider(t, pong)
@@ -445,79 +276,6 @@ func TestPromptsFileLeavesStandardInputAlone(t *testing.T) {
 	err := (Command{}).run(context.Background(), []string{"--temporary", "--prompts", prompts}, failingReader{}, &out, io.Discard)
 	if err != nil || out.String() != "pong\n" {
 		t.Errorf("printed %q with error %v", out.String(), err)
-	}
-}
-
-// failingReader fails the test of anything that reads it.
-type failingReader struct{}
-
-// Read always fails.
-func (failingReader) Read([]byte) (int, error) { return 0, errors.New("standard input was read") }
-
-// A wrong use makes the command exit 2 and say how to use it on standard
-// error, with nothing on standard output.
-func TestAWrongUseSaysTheUsageAndExits2(t *testing.T) {
-	var out, notes bytes.Buffer
-	code := (Command{}).Execute([]string{"--bogus"}, strings.NewReader(""), &out, &notes)
-	if code != 2 || out.Len() != 0 || !strings.Contains(notes.String(), "gotato --help") {
-		t.Errorf("exit %d, printed %q, said %q; want 2, nothing, and the usage", code, out.String(), notes.String())
-	}
-}
-
-// A person who asks for help is told how to use the command on standard
-// output, and that is no failure.
-func TestHelpSaysTheUsageAndExits0(t *testing.T) {
-	for _, flag := range []string{"--help", "-h"} {
-		var out, notes bytes.Buffer
-		code := (Command{}).Execute([]string{flag}, strings.NewReader(""), &out, &notes)
-		if code != 0 || notes.Len() != 0 || !strings.Contains(out.String(), "usage: gotato ") {
-			t.Errorf("%s: exit %d, printed %q, said %q; want 0, the usage, and nothing", flag, code, out.String(), notes.String())
-		}
-	}
-}
-
-// The exit code is 0 for success, 1 for a failure, 2 for a wrong use and 130
-// after Control+C, whatever the error is wrapped in.
-func TestExitCodes(t *testing.T) {
-	cases := []struct {
-		err  error
-		want int
-	}{
-		{nil, 0},
-		{errors.New("a Run failed"), 1},
-		{errNoConversation, 1},
-		{ErrUsage, 2},
-		{errors.Join(errors.New("x"), ErrUsage), 2},
-		{errInterrupted, 130},
-		{errors.Join(errInterrupted, errors.New("abort failed")), 130},
-	}
-	for _, tc := range cases {
-		if got := exitCode(tc.err); got != tc.want {
-			t.Errorf("exitCode(%v) = %d, want %d", tc.err, got, tc.want)
-		}
-	}
-}
-
-// A prompts file that is not a list of prompts, or a missing one, is an
-// error, and the file is read as the prompts of a run.
-func TestPromptsThatCannotBeReadAreAnError(t *testing.T) {
-	dir := t.TempDir()
-	bad := map[string]string{"empty": `[]`, "blank": `["a", " "]`, "not a list": `"a"`}
-	for name, content := range bad {
-		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := promptsOf(options{promptsFile: path}, strings.NewReader("")); err == nil {
-			t.Errorf("%s: no error for %s", name, content)
-		}
-	}
-	if _, err := promptsOf(options{promptsFile: filepath.Join(dir, "missing")}, strings.NewReader("")); err == nil {
-		t.Error("no error for a missing prompts file")
-	}
-	got, err := promptsOf(options{promptsFile: writePrompts(t, "a", "b")}, strings.NewReader(""))
-	if err != nil || len(got) != 2 || got[0] != "a" || got[1] != "b" {
-		t.Errorf("prompts = %v, %v, want a and b", got, err)
 	}
 }
 
@@ -547,107 +305,6 @@ func TestTheTextPrintsTheLastReplyOfACompletedRun(t *testing.T) {
 		if out.String() != want {
 			t.Errorf("a Run that ended as %s printed %q, want %q", status, out.String(), want)
 		}
-	}
-}
-
-// holding is a fake provider's handler that tells when a request arrived and
-// then holds the reply open until its request ends or the test does.
-type holding struct {
-	arrived chan struct{}
-	release chan struct{}
-	once    sync.Once
-}
-
-// newHolding makes a holding handler.
-func newHolding() *holding {
-	return &holding{arrived: make(chan struct{}), release: make(chan struct{})}
-}
-
-// free lets every held reply go.
-func (h *holding) free() { close(h.release) }
-
-// ServeHTTP announces the request and waits.
-func (h *holding) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/event-stream")
-	w.WriteHeader(http.StatusOK)
-	if f, ok := w.(http.Flusher); ok {
-		f.Flush()
-	}
-	h.once.Do(func() { close(h.arrived) })
-	select {
-	case <-r.Context().Done():
-	case <-h.release:
-	}
-}
-
-// Control+C stops the Run in flight, as Stop does: the command waits for the
-// Run's end, which is printed, and returns the interrupt, exit code 130.
-func TestControlCStopsTheRun(t *testing.T) {
-	hold := newHolding()
-	fakeProvider(t, hold.ServeHTTP)
-	// [LIVENESS] the provider's server waits for its handlers, so a held reply is let go before it closes.
-	t.Cleanup(hold.free)
-	ctx, interrupt := context.WithCancel(context.Background())
-	defer interrupt()
-	type result struct {
-		out string
-		err error
-	}
-	done := make(chan result, 1)
-	go func() {
-		out, _, err := invoke(ctx, "", "--temporary", "--json", "wait for me")
-		done <- result{out, err}
-	}()
-	select {
-	case <-hold.arrived:
-	case <-time.After(waitLimit):
-		t.Fatal("the request never reached the provider")
-	}
-	interrupt()
-	var got result
-	select {
-	case got = <-done:
-	case <-time.After(waitLimit):
-		t.Fatal("the command did not return after the interrupt")
-	}
-	if !errors.Is(got.err, errInterrupted) || exitCode(got.err) != 130 {
-		t.Fatalf("the error is %v with exit code %d, want the interrupt and 130", got.err, exitCode(got.err))
-	}
-	events := eventsOf(t, got.out)
-	last := events[len(events)-1]
-	if last["kind"] != "run_ended" || last["status"] != "canceled" {
-		t.Errorf("the last Event = %v, want a canceled run_ended", last)
-	}
-}
-
-// Control+C in text mode prints no answer for the Run it stopped.
-func TestControlCInTextPrintsNoAnswer(t *testing.T) {
-	hold := newHolding()
-	fakeProvider(t, hold.ServeHTTP)
-	// [LIVENESS] the provider's server waits for its handlers, so a held reply is let go before it closes.
-	t.Cleanup(hold.free)
-	ctx, interrupt := context.WithCancel(context.Background())
-	defer interrupt()
-	done := make(chan error, 1)
-	var out string
-	go func() {
-		var err error
-		out, _, err = invoke(ctx, "", "--temporary", "wait for me")
-		done <- err
-	}()
-	select {
-	case <-hold.arrived:
-	case <-time.After(waitLimit):
-		t.Fatal("the request never reached the provider")
-	}
-	interrupt()
-	select {
-	case err := <-done:
-		if !errors.Is(err, errInterrupted) || out != "" {
-			t.Errorf("error %v, printed %q, want the interrupt and nothing", err, out)
-		}
-	case <-time.After(waitLimit):
-		t.Fatal("the command did not return after the interrupt")
 	}
 }
 

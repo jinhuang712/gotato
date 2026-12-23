@@ -42,7 +42,8 @@ func TestWhatTheWindowOpens(t *testing.T) {
 		}
 	}
 	opened, shown = "", ""
-	if o.openFile(""); opened != "" || shown != "" {
+	o.openFile("")
+	if opened != "" || shown != "" {
 		t.Errorf("no path: opened %q, shown %q", opened, shown)
 	}
 	none := &opener{thumbs: &thumbs{}}

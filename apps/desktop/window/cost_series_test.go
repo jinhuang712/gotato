@@ -78,7 +78,9 @@ func TestCostTotalIsTheCards(t *testing.T) {
 		t.Errorf("the compactions cost %v, the card says %v", got, want)
 	}
 	// The card has the writes in its input.
-	if !sameCost(series.amounts[tokenFresh]+series.amounts[tokenWrite], card.Kinds[costInput].Cost) || !sameCost(series.amounts[tokenHit], card.Kinds[costCached].Cost) || !sameCost(series.amounts[tokenOutput], card.Kinds[costOutput].Cost) {
+	if !sameCost(series.amounts[tokenFresh]+series.amounts[tokenWrite], card.Kinds[costInput].Cost) ||
+		!sameCost(series.amounts[tokenHit], card.Kinds[costCached].Cost) ||
+		!sameCost(series.amounts[tokenOutput], card.Kinds[costOutput].Cost) {
 		t.Errorf("the kinds %v are not those of the card %+v", series.amounts, card.Kinds)
 	}
 }

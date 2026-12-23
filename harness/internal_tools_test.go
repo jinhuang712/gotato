@@ -77,35 +77,8 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 		t.Fatalf("send through call = %+v, %q, want it delivered to %s", delivered, text, childID)
 	}
 	eventually(t, "the child to answer the message", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
-	r.completes(parent.ID, contract.Prompt{Text: "look at it"}, 3)
-	seen, text := r.findToolResult(parent.ID, "pk1")
-	if seen == nil || seen.Status != models.ToolResultStatusOK || !seen.Executed {
-		t.Fatalf("peek through call = %+v, %q, want a page", seen, text)
-	}
-	var page contract.PeekPage
-	if err := json.Unmarshal([]byte(text), &page); err != nil {
-		t.Fatalf("peek answered no JSON: %v\n%s", err, text)
-	}
-	var replies []string
-	for _, entry := range page.Entries {
-		if entry.Role == contract.PeekRoleAssistant {
-			replies = append(replies, entry.Text)
-		}
-	}
-	if page.SessionID != childID || !slices.Equal(replies, []string{"child done", "ok"}) {
-		t.Errorf("peek shows the replies %q of %s, want both of the child %s", replies, page.SessionID, childID)
-	}
-	if got := r.runsEnded(childID, core.RunStatusCompleted); got != 2 || r.h.isRunning(childID) {
-		t.Errorf("after the peek the child had %d Runs, want the 2 it had", got)
-	}
-	r.completes(parent.ID, contract.Prompt{Text: "let it go"}, 4)
-	freed, text := r.findToolResult(parent.ID, "ct1")
-	if freed == nil || freed.Status != models.ToolResultStatusOK || !freed.Executed || freed.Metadata[contract.MetaTarget] != childID {
-		t.Fatalf("control through call = %+v, %q, want it done to %s", freed, text, childID)
-	}
-	if mode := r.session(childID).SpawnMode; mode != contract.SpawnModeDetach {
-		t.Errorf("the child is in mode %q after control detached it", mode)
-	}
+	r.peeksAt(parent.ID, childID)
+	r.detaches(parent.ID, childID)
 
 	var started []string
 	for _, event := range r.storedOf(parent.ID) {
@@ -117,8 +90,61 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 		t.Errorf("the Record holds calls of %q, want %q under their own names", started, want)
 	}
 
-	requests := model.Requests()
-	var ofParent []models.ModelRequest
+	ofParent := r.opensAlike(parent.ID, model.Requests())
+	if len(ofParent) != 8 {
+		t.Fatalf("the parent sent %d requests, want 8", len(ofParent))
+	}
+	for i, next := range ofParent[1:] {
+		checkGrows(t, fmt.Sprintf("request %d of the parent", i+2), ofParent[i], next)
+	}
+}
+
+// peeksAt has the parent look at its child, which has answered twice, through
+// call, and starts nothing in the child.
+func (r *rig) peeksAt(parent, child string) {
+	r.t.Helper()
+	r.completes(parent, contract.Prompt{Text: "look at it"}, 3)
+	seen, text := r.findToolResult(parent, "pk1")
+	if seen == nil || seen.Status != models.ToolResultStatusOK || !seen.Executed {
+		r.t.Fatalf("peek through call = %+v, %q, want a page", seen, text)
+	}
+	var page contract.PeekPage
+	if err := json.Unmarshal([]byte(text), &page); err != nil {
+		r.t.Fatalf("peek answered no JSON: %v\n%s", err, text)
+	}
+	var replies []string
+	for _, entry := range page.Entries {
+		if entry.Role == contract.PeekRoleAssistant {
+			replies = append(replies, entry.Text)
+		}
+	}
+	if page.SessionID != child || !slices.Equal(replies, []string{"child done", "ok"}) {
+		r.t.Errorf("peek shows the replies %q of %s, want both of the child %s", replies, page.SessionID, child)
+	}
+	if got := r.runsEnded(child, core.RunStatusCompleted); got != 2 || r.h.isRunning(child) {
+		r.t.Errorf("after the peek the child had %d Runs, want the 2 it had", got)
+	}
+}
+
+// detaches has the parent let its child go with control, through call.
+func (r *rig) detaches(parent, child string) {
+	r.t.Helper()
+	r.completes(parent, contract.Prompt{Text: "let it go"}, 4)
+	freed, text := r.findToolResult(parent, "ct1")
+	if freed == nil || freed.Status != models.ToolResultStatusOK || !freed.Executed || freed.Metadata[contract.MetaTarget] != child {
+		r.t.Fatalf("control through call = %+v, %q, want it done to %s", freed, text, child)
+	}
+	if mode := r.session(child).SpawnMode; mode != contract.SpawnModeDetach {
+		r.t.Errorf("the child is in mode %q after control detached it", mode)
+	}
+}
+
+// opensAlike fails unless every request declares call and pick alone, opens as
+// the first does and defines the subagent tools once, and returns those of the
+// parent.
+func (r *rig) opensAlike(parent string, requests []models.ModelRequest) (ofParent []models.ModelRequest) {
+	t := r.t
+	t.Helper()
 	for i, request := range requests {
 		what := fmt.Sprintf("request %d", i+1)
 		declaresOnly(t, what, request, models.CallToolName, models.PickToolName)
@@ -128,7 +154,7 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 		if got := slices.Sorted(maps.Keys(told(request))); !slices.Equal(got, slices.Sorted(slices.Values(subagentTools))) {
 			t.Errorf("%s is told of the tools %q, want %q", what, got, subagentTools)
 		}
-		for _, tool := range r.h.subagentTools(models.SessionID(parent.ID)) {
+		for _, tool := range r.h.subagentTools(models.SessionID(parent)) {
 			spec := tool.Spec()
 			if told(request)[spec.ID] != core.ToolDefinition(spec) || definitionsOf(request, spec.ID) != 1 {
 				t.Errorf("%s defines %s %d times, as %q", what, spec.ID, definitionsOf(request, spec.ID), told(request)[spec.ID])
@@ -138,12 +164,7 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 			ofParent = append(ofParent, request)
 		}
 	}
-	if len(ofParent) != 8 {
-		t.Fatalf("the parent sent %d requests, want 8", len(ofParent))
-	}
-	for i, next := range ofParent[1:] {
-		checkGrows(t, fmt.Sprintf("request %d of the parent", i+2), ofParent[i], next)
-	}
+	return ofParent
 }
 
 // A send with mode wait that runs through call has the reply for its result, and
@@ -206,7 +227,8 @@ func TestPickFindsSpawnAndSend(t *testing.T) {
 			t.Fatalf("the notice does not define %s", tool)
 		}
 	}
-	if got, want := toolResultText(last, "named"), strings.Join([]string{offered[contract.ToolSpawn], offered[contract.ToolSend], offered[contract.ToolPeek], offered[contract.ToolControl]}, "\n"); got != want {
+	four := []string{offered[contract.ToolSpawn], offered[contract.ToolSend], offered[contract.ToolPeek], offered[contract.ToolControl]}
+	if got, want := toolResultText(last, "named"), strings.Join(four, "\n"); got != want {
 		t.Errorf("pick of the four names =\n%s\nwant\n%s", got, want)
 	}
 	if got := toolResultText(last, "peek"); got != offered[contract.ToolPeek] {
@@ -330,7 +352,7 @@ func TestACompactionDefinesSpawnAndSendOnce(t *testing.T) {
 		return testkit.ToolCalls(mcpCall(t, id, contract.ToolRead, map[string]string{"path": "a.txt"}))
 	}
 	model := &scriptedModel{steps: []any{
-		read("r1"), read("r2"), overflowRefusal{}, testkit.Text("## What happened\n- read files"),
+		read("r1"), read("r2"), overflowError{}, testkit.Text("## What happened\n- read files"),
 		testkit.ToolCalls(through(t, "after", contract.ToolSpawn, contract.SpawnArgs{Prompt: "go on from here", Output: "one line"})),
 		testkit.Text("child done"), testkit.Text("done"),
 	}}

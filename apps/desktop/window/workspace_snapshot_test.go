@@ -152,12 +152,16 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 		}
 	})
 	a = openedSpace()
-	months := contract.AtomicRuleInfo{Slug: "months", Layer: contract.RuleScopeWorkspace, Source: "/Users/sam/Receipts", Path: "/Users/sam/Receipts/.gotato/rules/months.md", Body: "Put each receipt in the folder of its month.", Paths: []string{"**/*.pdf"}, Enabled: true}
+	months := contract.AtomicRuleInfo{
+		Slug: "months", Layer: contract.RuleScopeWorkspace, Body: "Put each receipt in the folder of its month.",
+		Source: "/Users/sam/Receipts", Path: "/Users/sam/Receipts/.gotato/rules/months.md", Paths: []string{"**/*.pdf"}, Enabled: true,
+	}
 	a.rules.list.Set(contract.AtomicRuleList{Rules: append(keptSample(), months)})
 	snapSpaceView(t, "ws-view-rules", size, a, nothing)
 	broken := []string{
 		taxesDir + "/.gotato/rules/letters.md: rules: invalid: unclosed frontmatter",
-		"/Users/sam/Receipts/.gotato/rules/names-of-the-receipts.md: rules: invalid: unknown frontmatter key \"prioritty\" at frontmatter line 3, expected one of description, required, priority, enabled and paths",
+		"/Users/sam/Receipts/.gotato/rules/names-of-the-receipts.md: rules: invalid: unknown frontmatter key \"prioritty\" at frontmatter line 3, " +
+			"expected one of description, required, priority, enabled and paths",
 		"rules: invalid: /Users/sam/Downloads/.gotato must not be a symlink",
 		"/Volumes/Backup/Scans: open /Volumes/Backup/Scans: permission denied",
 	}

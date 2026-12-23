@@ -11,18 +11,18 @@ import (
 // cardFar is a step of the pointer that starts a drag.
 const cardFar = 12
 
-// at is a point inside a card, from its corner.
-func (r *cardRig) at(label string, dx, dy float32) ui.Point {
+// at is a point inside a card, past its left padding and dy under its top.
+func (r *cardRig) at(label string, dy float32) ui.Point {
 	r.t.Helper()
 	box := r.cardBox(label)
-	return ui.Point{X: box.X + dx, Y: box.Y + dy}
+	return ui.Point{X: box.X + cardPadX, Y: box.Y + dy}
 }
 
 // hold presses a card and takes it to a point, where the pointer still holds
 // it.
 func (r *cardRig) hold(label string, to ui.Point) {
 	r.t.Helper()
-	from := r.at(label, cardPadX, cardPadY)
+	from := r.at(label, cardPadY)
 	r.tt.MoveTo(from)
 	r.tt.Press(from, 0)
 	r.tt.MoveTo(ui.Point{X: from.X, Y: from.Y + cardFar})
@@ -68,7 +68,7 @@ var overTalk = ui.Point{X: 600, Y: 300}
 func TestDragACard(t *testing.T) {
 	r := newCardRig(t)
 	r.putBoth(placeSidebar, cardMedium)
-	r.drop("Progress card", r.at("Context card", cardPadX, 0))
+	r.drop("Progress card", r.at("Context card", 0))
 	r.rests(CardPref{cardProgress, placeSidebar, cardMedium}, CardPref{cardContext, placeSidebar, cardMedium})
 	r.drop("Context card", overTalk)
 	if r.app.panes.showsContext() {
@@ -90,7 +90,7 @@ func TestDragACardByItsList(t *testing.T) {
 	k.app.room.overviewShown.Set(true)
 	k.rest()
 	r := &cardRig{t, k.app, k.tt}
-	from := r.at("Progress card", cardPadX, cardHead+2*stepRow)
+	from := r.at("Progress card", cardHead+2*stepRow)
 	to := ui.Point{X: snapWidth + overviewWidth/2, Y: overTalk.Y}
 	k.tt.Press(from, 0)
 	for _, at := range []ui.Point{{X: from.X + cardFar, Y: from.Y}, to, {X: to.X, Y: to.Y + 1}} {
@@ -109,7 +109,7 @@ func TestDragACardByItsList(t *testing.T) {
 func TestADragOverTheConversationAndBack(t *testing.T) {
 	r := newCardRig(t)
 	r.putBoth(placeSidebar, cardMedium)
-	back := r.at("Context card", cardPadX, cardPadY)
+	back := r.at("Context card", cardPadY)
 	r.hold("Context card", overTalk)
 	r.tt.MoveTo(back)
 	settle(r.tt)
@@ -137,7 +137,7 @@ func TestADragThatEndsEarly(t *testing.T) {
 			r.tt.Release(overTalk)
 		},
 		"a flick": func(r *cardRig) {
-			from := r.at("Context card", cardPadX, cardPadY)
+			from := r.at("Context card", cardPadY)
 			r.tt.Drag(from, ui.Point{X: from.X, Y: from.Y + cardFar})
 		},
 		"out of the window": func(r *cardRig) {

@@ -109,11 +109,15 @@ func TestCacheMisses(t *testing.T) {
 		{"read nothing", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 13000, write: 13000})}, 1},
 		{"read a little", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 13000, read: 5000, write: 8000})}, 1},
 		{"read just half", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 13000, read: 6000, write: 7000})}, 0},
-		{"the Turn before cached nothing", []timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000}), cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1200, write: 1200})}, 0},
+		{"the Turn before cached nothing",
+			[]timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/alpha", input: 1000}), cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 1200, write: 1200})}, 0},
 		// The person went back to an earlier message: a shorter request, which reads most of itself.
 		{"went back and read most", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 6000, read: 5900, write: 100})}, 0},
 		{"went back and read little", []timeline.TurnUsage{first, grown, cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 6000, read: 2000, write: 4000})}, 1},
-		{"two misses", []timeline.TurnUsage{first, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000}), cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 10000, write: 10000})}, 2},
+		{"two misses", []timeline.TurnUsage{
+			first, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000}),
+			cachedTurn(turnSpec{number: 3, model: "p/alpha", minutes: 2, input: 10000, write: 10000}),
+		}, 2},
 	} {
 		got, ok := a.usage.cacheOf(cacheFacts{Requests: c.turns, Now: start})
 		if !ok {
@@ -219,7 +223,8 @@ func TestCacheEnds(t *testing.T) {
 		{"after a compaction that failed", []timeline.TurnUsage{turn, failedCompaction}, false, at(28), cacheEnd{true, "42m", false, at(29)}},
 		{"a request not answered yet is passed over", []timeline.TurnUsage{turn, {Number: 2, StartedAt: at(20)}}, false, at(28), cacheEnd{true, "42m", false, at(29)}},
 		{"a Turn counts once its reply ended, as its tools run", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20)}}, false, at(28), cacheEnd{true, "52m", false, at(29)}},
-		{"a Turn that compacted counts once its reply ended", []timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20), Compacted: true}}, false, at(28), cacheEnd{true, "52m", false, at(29)}},
+		{"a Turn that compacted counts once its reply ended",
+			[]timeline.TurnUsage{turn, {Number: 2, Model: "p/alpha", StartedAt: at(20), Compacted: true}}, false, at(28), cacheEnd{true, "52m", false, at(29)}},
 		{"a Turn that compacted and is not answered yet", []timeline.TurnUsage{turn, {Number: 2, Compacted: true}}, false, at(28), cacheEnd{true, "Compacted", false, time.Time{}}},
 		{"no minutes known", []timeline.TurnUsage{cachedTurn(turnSpec{number: 1, model: "p/beta", minutes: 10, input: 1000, write: 1000})}, false, at(11), cacheEnd{}},
 		{"no start known", []timeline.TurnUsage{{Number: 1, Model: "p/alpha", Usage: models.Usage{InputTokens: 9}}}, false, at(11), cacheEnd{}},

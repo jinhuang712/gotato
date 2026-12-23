@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -70,6 +71,29 @@ func runCLI(t *testing.T, args ...string) string {
 	return out.String()
 }
 
+// readResultSeq is the number at which the first of the Session's two Runs
+// stored the result of its read, as session history shows it.
+func readResultSeq(t *testing.T, sessionID string) uint64 {
+	t.Helper()
+	var hist sessionHistory
+	if err := json.Unmarshal([]byte(runCLI(t, "session", "history", sessionID)), &hist); err != nil {
+		t.Fatal(err)
+	}
+	if len(hist.Runs) != 2 {
+		t.Fatalf("history runs = %d, want 2: %+v", len(hist.Runs), hist.Runs)
+	}
+	var seq uint64
+	for _, step := range hist.Runs[0].Steps {
+		if step.Kind == "tool_result" && step.Tool == "read" {
+			seq = step.Seq
+		}
+	}
+	if seq == 0 {
+		t.Fatalf("no read tool_result in Run 1 steps: %+v", hist.Runs[0].Steps)
+	}
+	return seq
+}
+
 // End-to-end CLI workflow: inspect a multi-step session with session history,
 // fork mid-Run after a tool result into an isolated workspace via both
 // session fork and one-step --resume --fork, and verify each branch continues
@@ -99,22 +123,8 @@ func TestCLIMidRunForkWorkflowWithHistoryAndIsolatedWorkspace(t *testing.T) {
 	runCLI(t, "--resume", first.SessionID, "second question")
 
 	// Inspect history to locate the mid-Run tool_result seq in Run 1.
-	var hist sessionHistory
-	if err := json.Unmarshal([]byte(runCLI(t, "session", "history", first.SessionID)), &hist); err != nil {
-		t.Fatal(err)
-	}
-	if len(hist.Runs) != 2 {
-		t.Fatalf("history runs = %d, want 2: %+v", len(hist.Runs), hist.Runs)
-	}
-	var toolSeq uint64
-	for _, step := range hist.Runs[0].Steps {
-		if step.Kind == "tool_result" && step.Tool == "read" {
-			toolSeq = step.Seq
-		}
-	}
-	if toolSeq == 0 {
-		t.Fatalf("no read tool_result in Run 1 steps: %+v", hist.Runs[0].Steps)
-	}
+	toolSeq := readResultSeq(t, first.SessionID)
+	at := strconv.FormatUint(toolSeq, 10)
 
 	// Two-step fork: session fork --at --cd --title, then --resume.
 	var forkA struct {
@@ -122,7 +132,7 @@ func TestCLIMidRunForkWorkflowWithHistoryAndIsolatedWorkspace(t *testing.T) {
 		Workspace string `json:"workspace"`
 		Title     string `json:"title"`
 	}
-	forkOut := runCLI(t, "session", "fork", first.SessionID, "--at", jsonNumber(toolSeq), "--cd", workA, "--title", "Branch A")
+	forkOut := runCLI(t, "session", "fork", first.SessionID, "--at", at, "--cd", workA, "--title", "Branch A")
 	if err := json.Unmarshal([]byte(forkOut), &forkA); err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +144,7 @@ func TestCLIMidRunForkWorkflowWithHistoryAndIsolatedWorkspace(t *testing.T) {
 
 	// One-step fork: --resume --fork --at --cd --title.
 	var branchB receipt
-	bOut := runCLI(t, "--resume", first.SessionID, "--fork", "--at", jsonNumber(toolSeq), "-C", workB, "--title", "Branch B", "--format", "json", "branch B prompt")
+	bOut := runCLI(t, "--resume", first.SessionID, "--fork", "--at", at, "-C", workB, "--title", "Branch B", "--format", "json", "branch B prompt")
 	if err := json.Unmarshal([]byte(bOut), &branchB); err != nil {
 		t.Fatal(err)
 	}
@@ -164,9 +174,4 @@ func TestCLIMidRunForkWorkflowWithHistoryAndIsolatedWorkspace(t *testing.T) {
 			t.Errorf("request %d did not branch cleanly at tool_result: %s", i, body)
 		}
 	}
-}
-
-func jsonNumber(n uint64) string {
-	b, _ := json.Marshal(n)
-	return string(b)
 }

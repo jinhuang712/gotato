@@ -62,11 +62,19 @@ func (l *listener) expect(t *testing.T, what string, want ...contract.MCPState) 
 	}
 }
 
-// list lists the tools of set and fails the test unless it does so as ok says.
-func list(t *testing.T, set models.ToolSet, ok bool) {
+// lists lists the tools of set and fails the test when it has no answer.
+func lists(t *testing.T, set models.ToolSet) {
 	t.Helper()
-	if _, err := set.Tools(t.Context()); (err == nil) != ok {
-		t.Fatalf("Tools = %v, want an answer %v", err, ok)
+	if _, err := set.Tools(t.Context()); err != nil {
+		t.Fatalf("Tools = %v, want an answer", err)
+	}
+}
+
+// cannotList lists the tools of set and fails the test when it has an answer.
+func cannotList(t *testing.T, set models.ToolSet) {
+	t.Helper()
+	if _, err := set.Tools(t.Context()); err == nil {
+		t.Fatal("Tools answered, want an error")
 	}
 }
 
@@ -86,9 +94,9 @@ func TestTheClientsAreToldAsAServerConnectsAndStops(t *testing.T) {
 	l := listen(p, "fix")
 	sets, release := admit(p)
 	l.expect(t, "an admission")
-	list(t, named(t, sets, "fix"), true)
+	lists(t, named(t, sets, "fix"))
 	l.expect(t, "the first listing", connected)
-	list(t, named(t, sets, "fix"), true)
+	lists(t, named(t, sets, "fix"))
 	mustEcho(t, named(t, sets, "fix"), "x")
 	l.expect(t, "the same tools again", connected)
 	release()
@@ -97,7 +105,7 @@ func TestTheClientsAreToldAsAServerConnectsAndStops(t *testing.T) {
 	time.Sleep(4 * p.grace)
 	sets, release = admit(p)
 	defer release()
-	list(t, named(t, sets, "fix"), true)
+	lists(t, named(t, sets, "fix"))
 	l.expect(t, "the next Run", connected, idle, connected)
 }
 
@@ -113,10 +121,10 @@ func TestTheClientsAreToldOfOtherTools(t *testing.T) {
 	l := listen(p, "fix")
 	sets, release := admit(p)
 	defer release()
-	list(t, named(t, sets, "fix"), true)
+	lists(t, named(t, sets, "fix"))
 	addDriftEchoTool(upstream, true, "string", &calls) // the same name with another description
-	list(t, named(t, sets, "fix"), true)
-	list(t, named(t, sets, "fix"), true)
+	lists(t, named(t, sets, "fix"))
+	lists(t, named(t, sets, "fix"))
 	l.expect(t, "a tool with another description", connected, connected)
 }
 
@@ -141,15 +149,15 @@ func TestTheClientsAreToldAsAServerFails(t *testing.T) {
 	sets, release := admit(p)
 	defer release()
 	set := named(t, sets, "fix")
-	list(t, set, false)
+	cannotList(t, set)
 	l.expect(t, "an idle server that fails", failed)
-	list(t, set, false)
+	cannotList(t, set)
 	l.expect(t, "the same error again", failed)
 	down.Store(false)
-	list(t, set, true)
+	lists(t, set)
 	l.expect(t, "the server is back", failed, connected)
 	down.Store(true)
-	list(t, set, false)
+	cannotList(t, set)
 	l.expect(t, "a connected server that fails", failed, connected, failed)
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -189,7 +197,7 @@ func TestACallerThatGivesUpFailsNoServer(t *testing.T) {
 			defer release()
 			set := named(t, sets, "fix")
 			if before == connected {
-				list(t, set, true)
+				lists(t, set)
 			}
 			silent.Store(true)
 			l := listen(p, "fix")
@@ -216,7 +224,7 @@ func TestACallerThatGivesUpFailsNoServer(t *testing.T) {
 			givesUp("a caller out of time", late)
 
 			p.connect = 50 * time.Millisecond
-			list(t, set, false)
+			cannotList(t, set)
 			l.expect(t, "the connect timeout", failed)
 			if got := info(t, p, "fix"); got.Error == "" {
 				t.Error("the server that did not answer in time shows no error")
@@ -231,8 +239,8 @@ func TestTheClientsAreToldOfAServerThatCannotBeMade(t *testing.T) {
 	l := listen(p, "a.b")
 	// No definition that passes the checks of the file has such a name.
 	set := &toolSet{server: p.newServer(contract.MCPServer{Name: "a.b", Command: "x"})}
-	list(t, set, false)
-	list(t, set, false)
+	cannotList(t, set)
+	cannotList(t, set)
 	if got := len(l.states()); got != 1 || set.state != failed {
 		t.Errorf("told %d times of a server that is %s, want once and failed", got, set.state)
 	}
@@ -256,15 +264,16 @@ func TestNobodyIsToldOfAServerThatLeft(t *testing.T) {
 		name  string
 		leave string
 		entry map[string]any
-		// before says that the server connected before it left, and after that
-		// it answers afterwards.
-		before, after bool
+		// before says that the server connected before it left, and then is
+		// how it lists afterwards.
+		before bool
+		then   func(*testing.T, models.ToolSet)
 	}{
-		{"a retired server connects", "retired", map[string]any{"url": url}, false, true},
-		{"a retired server fails", "retired", map[string]any{"command": bad}, false, false},
-		{"a connected server is retired", "retired", map[string]any{"url": url}, true, true},
-		{"a server of a closed Pool is asked", "closed", map[string]any{"url": url}, false, false},
-		{"a Pool closes with a connected server", "closed", map[string]any{"url": url}, true, false},
+		{"a retired server connects", "retired", map[string]any{"url": url}, false, lists},
+		{"a retired server fails", "retired", map[string]any{"command": bad}, false, cannotList},
+		{"a connected server is retired", "retired", map[string]any{"url": url}, true, lists},
+		{"a server of a closed Pool is asked", "closed", map[string]any{"url": url}, false, cannotList},
+		{"a Pool closes with a connected server", "closed", map[string]any{"url": url}, true, cannotList},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -275,11 +284,11 @@ func TestNobodyIsToldOfAServerThatLeft(t *testing.T) {
 			defer release()
 			set := named(t, sets, "fix")
 			if tc.before {
-				list(t, set, true)
+				lists(t, set)
 			}
 			l := listen(p, "fix")
 			leave[tc.leave](t, p)
-			list(t, set, tc.after)
+			tc.then(t, set)
 			release()
 			time.Sleep(4 * p.grace)
 			l.expect(t, tc.name)

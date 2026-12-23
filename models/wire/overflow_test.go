@@ -29,23 +29,30 @@ func TestRefusedRequestIsContextOverflowOnEveryWireAPI(t *testing.T) {
 		body   string
 		want   bool
 	}{
-		{"chat 400", APIChatCompletions, 400, `{"error":{"message":"This model's maximum context length is 8192 tokens. However, your messages resulted in 9000 tokens.","code":"context_length_exceeded"}}`, true},
+		{"chat 400", APIChatCompletions, 400,
+			`{"error":{"message":"This model's maximum context length is 8192 tokens. However, your messages resulted in 9000 tokens.","code":"context_length_exceeded"}}`, true},
 		{"chat 413", APIChatCompletions, 413, `{"error":{"message":"Prompt is too long"}}`, true},
 		{"responses 400", APIResponses, 400, `{"error":{"message":"Your input exceeds the context window of this model."}}`, true},
 		{"anthropic 400", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"prompt is too long: 210000 tokens > 200000 maximum"}}`, true},
-		{"anthropic input plus max_tokens", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"input length and max_tokens exceed context limit: 190000 + 21333 > 200000"}}`, true},
+		{"anthropic input plus max_tokens", APIAnthropicMessages, 400,
+			`{"type":"error","error":{"type":"invalid_request_error","message":"input length and max_tokens exceed context limit: 190000 + 21333 > 200000"}}`, true},
 		{"anthropic too many images", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"too many images and documents: 601 + 0 > 600"}}`, true},
-		{"anthropic too much media", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"Too much media: 0 document pages + 603 images > 600"}}`, true},
+		{"anthropic too much media", APIAnthropicMessages, 400,
+			`{"type":"error","error":{"type":"invalid_request_error","message":"Too much media: 0 document pages + 603 images > 600"}}`, true},
 		{"chat code only", APIChatCompletions, 400, `{"error":{"message":"Bad request","code":"context_length_exceeded"}}`, true},
 		{"responses code only", APIResponses, 400, `{"error":{"message":"Invalid request","type":"invalid_request_error","code":"context_length_exceeded"}}`, true},
 		{"type only", APIChatCompletions, 400, `{"error":{"message":"Bad request","type":"context_length_exceeded"}}`, true},
 		{"numeric and null codes", APIChatCompletions, 400, `{"error":{"message":"Bad request","code":null,"type":"invalid_request_error"}}`, false},
-		{"max_tokens alone is too large", APIAnthropicMessages, 400, `{"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: 99999 > 8192, which is the maximum allowed number of output tokens for this model"}}`, false},
-		{"output cap, chat", APIChatCompletions, 400, `{"error":{"message":"max_tokens is too large: 99999. This model supports at most 8192 completion tokens.","code":"invalid_value","type":"invalid_request_error"}}`, false},
+		{"max_tokens alone is too large", APIAnthropicMessages, 400,
+			`{"type":"error","error":{"type":"invalid_request_error","message":"max_tokens: 99999 > 8192, which is the maximum allowed number of output tokens for this model"}}`, false},
+		{"output cap, chat", APIChatCompletions, 400,
+			`{"error":{"message":"max_tokens is too large: 99999. This model supports at most 8192 completion tokens.","code":"invalid_value","type":"invalid_request_error"}}`, false},
 		{"other 400", APIChatCompletions, 400, `{"error":{"message":"messages must not be empty"}}`, false},
 		{"phrase on another status", APIChatCompletions, 500, `{"error":{"message":"maximum context length"}}`, false},
-		{"gemini 400", APIGemini, 400, `{"error":{"code":400,"message":"The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}`, true},
-		{"gemini array 400", APIGemini, 400, `[{"error":{"code":400,"message":"The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}]`, true},
+		{"gemini 400", APIGemini, 400,
+			`{"error":{"code":400,"message":"The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}`, true},
+		{"gemini array 400", APIGemini, 400,
+			`[{"error":{"code":400,"message":"The input token count (1050000) exceeds the maximum number of tokens allowed (1048576).","status":"INVALID_ARGUMENT"}}]`, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -234,7 +241,8 @@ func TestARefusalNamesItsLimitWhenItsWordingDoes(t *testing.T) {
 			t.Errorf("%s: ContextLimit = %d, want %d", tc.name, got, tc.want)
 		}
 	}
-	if got := newError(Failure{Status: 500, Message: "maximum context length is 8192 tokens"}, DefaultClassifier(Failure{Status: 500, Message: "maximum context length is 8192 tokens"})).ContextLimit(); got != 0 {
+	refused := Failure{Status: 500, Message: "maximum context length is 8192 tokens"}
+	if got := newError(refused, DefaultClassifier(refused)).ContextLimit(); got != 0 {
 		t.Errorf("an error that is no overflow names the limit %d", got)
 	}
 	var none *Error

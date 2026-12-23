@@ -32,7 +32,10 @@ func newNamed(t *testing.T) *named {
 	return n
 }
 
-func (n *named) snapshot(t *testing.T) *Snapshot { return current(t, n.reg, n.workspace) }
+func (n *named) snapshot(t *testing.T) *Snapshot {
+	t.Helper()
+	return current(t, n.reg, n.workspace)
+}
 
 // The rules of a named Workspace are the Global rules, its own, and those of
 // each bound folder in the order they are bound, all of a folder under

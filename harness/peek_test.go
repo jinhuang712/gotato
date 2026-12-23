@@ -399,7 +399,8 @@ func TestPeekReadsOnFromTheRecordItCheckedAlone(t *testing.T) {
 	if err := p.records.Delete(t.Context(), peekPeer); err != nil {
 		t.Fatal(err)
 	}
-	p.write(peekPeer, "group-2", said("not for the caller")).commit(append(filler, said("nor this"))...)
+	longer := slices.Concat(filler, []core.Event{said("nor this")})
+	p.write(peekPeer, "group-2", said("not for the caller")).commit(longer...)
 
 	head := log.view.head()
 	if err := p.h.awaitPeer(t.Context(), log, head, waitFor); !errors.Is(err, host.ErrCannotResume) || log.view.head() != head {
@@ -419,7 +420,7 @@ func TestPeekReadsASpawnedPeerFromARun(t *testing.T) {
 		case strings.Contains(user, "peer-task"):
 			return testkit.Text("peer-answer"), nil
 		case len(results) == 0:
-			return testkit.ToolCalls(models.ToolCall{ID: "sp", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "peer-task"})}), nil
+			return testkit.ToolCalls(spawnOf(t, "sp", contract.SpawnArgs{Prompt: "peer-task"})), nil
 		case len(results) == 1:
 			id, _, _ := strings.Cut(strings.TrimPrefix(results[0], "[spawn session="), "]")
 			raw, err := json.Marshal(contract.PeekArgs{SessionID: id, Limit: 1})

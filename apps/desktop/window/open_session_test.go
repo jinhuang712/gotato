@@ -25,9 +25,8 @@ func TestOpenSessionFromAnotherView(t *testing.T) {
 	if cv.feed != feed {
 		t.Fatal("opening the same Session restarted its follow")
 	}
-	if calls := r.daemon.count(func() int {
-		return len(r.daemon.created) + len(r.daemon.prompts) + len(r.daemon.messages)
-	}); calls != 0 {
+	writes := func() int { return len(r.daemon.created) + len(r.daemon.prompts) + len(r.daemon.messages) }
+	if calls := r.daemon.count(writes); calls != 0 {
 		t.Fatalf("opening a Session made %d writes", calls)
 	}
 }

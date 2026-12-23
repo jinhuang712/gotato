@@ -10,12 +10,12 @@ import (
 // heldConversation opens the conversation "s1" and returns the Watcher the
 // window follows it with, for the test to play the Daemon's side, and the
 // Events of the sample conversation.
-func heldConversation(t *testing.T) (*rig, *conversation, Watcher, []core.Event) {
+func heldConversation(t *testing.T) (*rig, Watcher, []core.Event) {
 	t.Helper()
 	r := newRigListing(t, sampleList)
 	r.daemon.held = make(chan Watcher, 1)
 	r.app.open("s1")
-	return r, r.app.convs.byID["s1"], <-r.daemon.held, sampleEvents(t)
+	return r, <-r.daemon.held, sampleEvents(t)
 }
 
 // applied runs what the App posted and returns how many items the
@@ -35,7 +35,8 @@ func (r *rig) applied(cv *conversation) int {
 // A conversation's history shows once it was read to its end, and what comes
 // after it shows as it arrives.
 func TestAConversationsHistoryShowsWhole(t *testing.T) {
-	r, cv, w, events := heldConversation(t)
+	r, w, events := heldConversation(t)
+	cv := r.app.convs.byID["s1"]
 	last := slices.IndexFunc(events, isReply)
 	for _, e := range events[:last] {
 		w.Apply(e)
@@ -56,7 +57,8 @@ func TestAConversationsHistoryShowsWhole(t *testing.T) {
 
 // What came of a history shows when the connection drops before its end.
 func TestACutHistoryShowsWhatCame(t *testing.T) {
-	r, cv, w, events := heldConversation(t)
+	r, w, events := heldConversation(t)
+	cv := r.app.convs.byID["s1"]
 	for _, e := range events[:len(events)/2] {
 		w.Apply(e)
 	}
@@ -69,7 +71,8 @@ func TestACutHistoryShowsWhatCame(t *testing.T) {
 // A Record that was replaced starts the conversation anew, with none of the
 // Events of the old one, however the two arrive.
 func TestAReplacedRecordStartsAnew(t *testing.T) {
-	r, cv, w, events := heldConversation(t)
+	r, w, events := heldConversation(t)
+	cv := r.app.convs.byID["s1"]
 	for _, e := range events {
 		w.Apply(e)
 	}

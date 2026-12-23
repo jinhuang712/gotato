@@ -25,9 +25,9 @@ func TestSpawnWaitEmitsZeroTokenTelemetryMetadata(t *testing.T) {
 		switch {
 		case strings.Contains(user, "telemetry-parent") && len(results) == 0:
 			return testkit.ToolCalls(
-				models.ToolCall{ID: "sp-ok", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "worker-stats"})},
-				models.ToolCall{ID: "sp-bg", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "worker-bg", Mode: contract.SpawnModeNotify})},
-				models.ToolCall{ID: "sp-fail", ToolID: contract.ToolSpawn, Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "worker-fail"})},
+				spawnOf(t, "sp-ok", contract.SpawnArgs{Prompt: "worker-stats"}),
+				spawnOf(t, "sp-bg", contract.SpawnArgs{Prompt: "worker-bg", Mode: contract.SpawnModeNotify}),
+				spawnOf(t, "sp-fail", contract.SpawnArgs{Prompt: "worker-fail"}),
 			), nil
 		case strings.Contains(user, "telemetry-parent"):
 			return testkit.Text("parent-done"), nil
