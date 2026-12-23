@@ -1,15 +1,13 @@
 package http
 
 import (
-	"encoding/json"
 	"errors"
-	"fmt"
 	"math"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
@@ -17,27 +15,29 @@ import (
 // conversion cannot overflow.
 const maxTimeoutMS = int64(math.MaxInt64) / int64(time.Millisecond)
 
-type runRequest struct {
+// runBody is the body of both run routes.
+type runBody struct {
 	Prompt   string `json:"prompt,omitempty"`
 	Continue bool   `json:"continue,omitempty"`
-	// TimeoutMS bounds the run; it settles as deadline_exceeded.
+	// TimeoutMS bounds the Run; it settles as deadline_exceeded.
 	TimeoutMS int64 `json:"timeout_ms,omitempty"`
 	// Agent binds the Session to a registered Agent for this Run and after;
 	// it repairs a Session whose stored Agent is gone.
 	Agent string `json:"agent,omitempty"`
 }
 
-func (h *Handler) runRequest(w http.ResponseWriter, r *http.Request) (host.RunRequest, error) {
-	var in runRequest
-	if err := h.decode(w, r, &in); err != nil {
+// readRun reads what a run route asks of the Runner.
+func (h *Handler) readRun(w http.ResponseWriter, r *http.Request) (host.RunRequest, error) {
+	var in runBody
+	if err := h.read(w, r, &in); err != nil {
 		return host.RunRequest{}, err
 	}
 	if !in.Continue && strings.TrimSpace(in.Prompt) == "" {
-		return host.RunRequest{}, errors.New("prompt is required (or continue: true)")
+		return host.RunRequest{}, refusal(models.CodeInvalidArgument, "prompt is required (or continue: true)")
 	}
-	// [LIVENESS] a client cannot hold a Session for longer than the cap.
+	// [CONTRACT] a timeout_ms that would overflow a Duration is refused, not read as another one.
 	if in.TimeoutMS < 0 || in.TimeoutMS > maxTimeoutMS {
-		return host.RunRequest{}, fmt.Errorf("timeout_ms must be between 0 and %d", maxTimeoutMS)
+		return host.RunRequest{}, refusal(models.CodeInvalidArgument, "timeout_ms must be between 0 and %d", maxTimeoutMS)
 	}
 	return host.RunRequest{
 		SessionID: r.PathValue("id"),
@@ -48,74 +48,53 @@ func (h *Handler) runRequest(w http.ResponseWriter, r *http.Request) (host.RunRe
 	}, nil
 }
 
-func (h *Handler) run(w http.ResponseWriter, r *http.Request) {
-	request, err := h.runRequest(w, r)
-	if err != nil {
-		writeDecodeError(w, err)
-		return
-	}
-	result, err := h.runner.Run(r.Context(), request)
-	if err != nil && result.SessionID == "" {
-		writeFailure(w, err)
-		return
-	}
-	if errors.Is(err, host.ErrNotPersisted) {
-		// Another writer took the Session during the Run: its result was
-		// not kept, and the caller can tell that from a store failure.
-		writeJSON(w, notSavedStatus(err), notSaved(err))
-		return
-	}
-	writeJSON(w, http.StatusOK, result)
+// noResult reports whether err leaves a client no Run to read: the Run was
+// refused before it held its Session, which the Runner tells by an empty
+// response, or it ran and its result was not kept. Any other failure of a Run
+// is part of its result, which is answered whole.
+func noResult(result host.RunResponse, err error) bool {
+	return err != nil && (result.SessionID == "" || errors.Is(err, host.ErrNotPersisted))
 }
 
-// runStream streams Events as Server-Sent Events (event: <kind>, data: JSON)
-// and ends with a "result" event carrying the RunResult. When the drain
-// stopped the Run, a "reconnect" event follows, with the SSE retry field set
-// to the same delay.
-func (h *Handler) runStream(w http.ResponseWriter, r *http.Request) {
-	request, err := h.runRequest(w, r)
+// run runs the Session and answers when the Run settles.
+func (h *Handler) run(w http.ResponseWriter, r *http.Request) error {
+	request, err := h.readRun(w, r)
 	if err != nil {
-		writeDecodeError(w, err)
-		return
+		return err
 	}
-	flusher, _ := w.(http.Flusher)
-	started := false
-	start := func() {
-		if !started {
-			started = true
-			w.Header().Set("Content-Type", "text/event-stream")
-			w.Header().Set("Cache-Control", "no-cache")
-			w.WriteHeader(http.StatusOK)
-		}
+	result, err := h.runner.Run(r.Context(), request)
+	if noResult(result, err) {
+		return err
 	}
-	sink := func(event core.Event) error { return writeEvent(w, flusher, event) }
+	writeJSON(w, http.StatusOK, result)
+	return nil
+}
+
+// runStream streams a Run's Events and ends with a "result" event that carries
+// the RunResponse. When the drain stopped the Run, a "reconnect" event follows.
+func (h *Handler) runStream(w http.ResponseWriter, r *http.Request) error {
+	request, err := h.readRun(w, r)
+	if err != nil {
+		return err
+	}
+	out := newEventStream(w)
 	// The stream answers 200 once the Run is starting, holding its Session. A
-	// request refused before that (draining, at capacity, busy here or on
-	// another Instance, a Session that does not exist, an unknown Agent) never
-	// gets there: it answers the status and headers a run answers, before the
-	// stream starts.
-	result, runErr := h.runner.StreamRunAdmitted(r.Context(), request, start, sink)
-	refused := runErr != nil && result.SessionID == ""
-	if refused && !started {
-		writeFailure(w, runErr)
-		return
+	// request refused before that never gets there, and answers the status and
+	// headers a run answers.
+	result, err := h.runner.StreamRunAdmitted(r.Context(), request, out.start, out.event)
+	failed := noResult(result, err)
+	if failed && !out.started {
+		return err
 	}
-	start()
-	switch {
-	case refused:
-		data, _ := json.Marshal(failureOf(runErr))
-		fmt.Fprintf(w, "event: error\ndata: %s\n\n", data)
-	case errors.Is(runErr, host.ErrNotPersisted):
-		data, _ := json.Marshal(notSaved(runErr))
-		fmt.Fprintf(w, "event: error\ndata: %s\n\n", data)
-	default:
-		data, _ := json.Marshal(result)
-		fmt.Fprintf(w, "event: result\ndata: %s\n\n", data)
+	out.start()
+	// A frame that cannot be written has no reader, and the Run is over.
+	if failed {
+		_ = out.send("error", failureOf(err).body)
+	} else {
+		_ = out.send("result", result)
 	}
 	if result.Reconnect != nil {
-		writeReconnect(w, result.Reconnect)
+		_ = out.reconnect(result.Reconnect)
 	}
-	if flusher != nil {
-		flusher.Flush()
-	}
+	return nil
 }

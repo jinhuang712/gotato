@@ -34,10 +34,11 @@
 // table of every code with its status.
 //
 //	GET    /healthz                         liveness: 200 {ok, contract}
-//	GET    /readyz                          readiness: 200, or 503 while draining {ok, draining, active_runs, active_sessions}
+//	GET    /readyz                          readiness: 200, or 503 while draining or lapsed {ok, draining?, lapsed?, active_runs, active_sessions}
 //	GET    /v1/agents                       200 {agents: [name], max_effect: {name: effect}}
 //	GET    /v1/tasks                        200 {tasks: [{name, agent}]}: the registered TaskSpecs by name, each with the AgentProfile it runs
-//	POST   /v1/sessions                     {agent? | task?, id?, metadata?} → 201 session summary; 409 if id exists; 400 for a metadata key under "gotato.", for task with agent, or for a task that is not registered
+//	POST   /v1/sessions                     {agent? | task?, id?, metadata?} → 201 session summary; 409 if id exists;
+//	                                        400 for a metadata key under "gotato.", for task with agent, or for a task that is not registered
 //	GET    /v1/sessions?limit=N&cursor=C    → 200 {sessions: [listing columns], next?}; 400 not_supported when the store does not list
 //	GET    /v1/sessions/{id}                → 200 session document
 //	DELETE /v1/sessions/{id}                → 200 {id, deleted}
@@ -97,13 +98,21 @@
 package http
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
+)
+
+// The defaults that the Options change.
+const (
+	// defaultMaxBody is the largest JSON request body.
+	defaultMaxBody = 1 << 20
+	// defaultKeepAlive is how long a stream waits for an Event before it sends
+	// a keep-alive comment.
+	defaultKeepAlive = 15 * time.Second
 )
 
 // ContractVersion is the HTTP contract version. Field names and status codes
@@ -116,11 +125,9 @@ type Handler struct {
 	mux       *http.ServeMux
 	keepAlive time.Duration
 	maxBody   int64
-	// forwardAllow says which writer addresses a forward may use; nil allows none.
-	forwardAllow func(address string) bool
-	// forward sends a message that reached an Instance that is not the Run's
-	// writer to the writer's address. Nil leaves it at not_writer.
-	forward *http.Client
+	// forwarding sends a request for a Run that another Instance writes to that
+	// Instance. Nil answers it not_writer.
+	forwarding *forwarding
 }
 
 // Option configures New.
@@ -147,9 +154,9 @@ func WithKeepAlive(d time.Duration) Option {
 	}
 }
 
-// WithForwarding turns on forwarding. A message or a cancel that reaches this
-// Instance while another live Instance writes the Run is sent, as it came, to
-// the address that Instance advertises, with the header Gotato-Forwarded, and
+// WithForwarding turns on forwarding. A message, a notice or an abort that
+// reaches this Instance while another live Instance writes the Run is sent, as
+// it came, to the address that Instance advertises, with the header Gotato-Forwarded, and
 // that answer is returned. A request that carries the header is never forwarded
 // again: it is answered not_writer. A nil client uses one with a 30 second
 // timeout, which also bounds a forwarded message that finds no Run and starts
@@ -165,21 +172,9 @@ func WithKeepAlive(d time.Duration) Option {
 // that rule, and your client is not changed.
 func WithForwarding(client *http.Client, allow func(address string) bool) Option {
 	return func(h *Handler) {
-		if client == nil {
-			client = &http.Client{Timeout: defaultForwardTimeout}
-		}
-		own := *client
-		own.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-		h.forward = &own
-		h.forwardAllow = allow
+		h.forwarding = newForwarding(client, allow)
 	}
 }
-
-// defaultForwardTimeout is the timeout of the client WithForwarding makes for a nil client.
-const defaultForwardTimeout = 30 * time.Second
-
-// defaultKeepAlive is how long a stream waits for an Event before it sends a keep-alive comment.
-const defaultKeepAlive = 15 * time.Second
 
 // New creates a Handler over runner.
 func New(runner *host.Runner, options ...Option) *Handler {
@@ -189,73 +184,47 @@ func New(runner *host.Runner, options ...Option) *Handler {
 			option(h)
 		}
 	}
-	h.mux.HandleFunc("GET /healthz", h.healthy)
-	h.mux.HandleFunc("GET /readyz", h.ready)
-	h.mux.HandleFunc("GET /v1/agents", h.agents)
-	h.mux.HandleFunc("GET /v1/tasks", h.tasks)
-	h.mux.HandleFunc("POST /v1/sessions", h.createSession)
-	h.mux.HandleFunc("GET /v1/sessions", h.listSessions)
-	h.mux.HandleFunc("GET /v1/sessions/{id}", h.scoped(h.getSession))
-	h.mux.HandleFunc("DELETE /v1/sessions/{id}", h.scoped(h.deleteSession))
-	h.mux.HandleFunc("POST /v1/sessions/{id}/fork", h.scoped(h.fork))
-	h.mux.HandleFunc("GET /v1/sessions/{id}/events", h.scoped(h.events))
-	h.mux.HandleFunc("GET /v1/sessions/{id}/context", h.scoped(h.contextReport))
-	h.mux.HandleFunc("GET /v1/sessions/{id}/stream", h.scoped(h.sessionStream))
-	h.mux.HandleFunc("POST /v1/sessions/{id}/compact", h.scoped(h.compact))
-	h.mux.HandleFunc("POST /v1/sessions/{id}/runs", h.scoped(h.run))
-	h.mux.HandleFunc("POST /v1/sessions/{id}/runs/stream", h.scoped(h.runStream))
-	h.mux.HandleFunc("POST /v1/sessions/{id}/messages", h.scoped(h.message))
-	h.mux.HandleFunc("POST /v1/sessions/{id}/notices", h.scoped(h.notice))
-	h.mux.HandleFunc("POST /v1/sessions/{id}/abort", h.scoped(h.abortSession))
+	for pattern, serve := range map[string]route{
+		"GET /healthz":      healthy,
+		"GET /readyz":       h.ready,
+		"GET /v1/agents":    h.agents,
+		"GET /v1/tasks":     h.tasks,
+		"POST /v1/sessions": h.createSession,
+		"GET /v1/sessions":  h.listSessions,
+	} {
+		h.mux.Handle(pattern, serve)
+	}
+	const session = "/v1/sessions/{id}"
+	for pattern, serve := range map[string]route{
+		"GET " + session:                   h.getSession,
+		"DELETE " + session:                h.deleteSession,
+		"POST " + session + "/fork":        h.fork,
+		"GET " + session + "/events":       h.events,
+		"GET " + session + "/context":      h.contextReport,
+		"GET " + session + "/stream":       h.sessionStream,
+		"POST " + session + "/compact":     h.compact,
+		"POST " + session + "/runs":        h.run,
+		"POST " + session + "/runs/stream": h.runStream,
+		"POST " + session + "/messages":    h.onWriter(h.message),
+		"POST " + session + "/notices":     h.onWriter(h.notice),
+		"POST " + session + "/abort":       h.onWriter(h.abortSession),
+	} {
+		h.mux.Handle(pattern, scoped(serve))
+	}
 	return h
 }
 
-// SessionIDHeader is the request header that names the Session a request is
-// about. A load balancer hashes on it to send every request for a Session to
-// one Instance, its writer. The handler reads it as a check: it must agree
-// with the Session ID in the path or the body, or the request is refused with
-// 400, since the load balancer would have routed it for another Session. A
-// request that creates a Session answers with the new ID in a header of the
-// same name, for the client to send next time.
-const SessionIDHeader = "session-id"
+// ServeHTTP implements http.Handler.
+func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
 
-// NotRunHeader marks an answer whose request did not run (models.NotRun), on
-// any status: 503 for a draining or overloaded Instance, 409 for a busy
-// Session, 404 for a Session that does not exist, 400 for a request refused
-// before it ran. It says the request is safe to send again without running it
-// twice; it does not say sending it again helps. Read it with RetryableHeader.
-// The runtime decides it, never the status. Its value is "true", and the body
-// says the same in "not_run".
-const NotRunHeader = "Gotato-Not-Run"
-
-// RetryableHeader marks an answer to a request that may succeed when sent
-// again later (models.Retryable): a busy Session, a draining or overloaded
-// Instance, a store failure. It is absent for a 400 or a 404, which fail the
-// same everywhere. A request worth sending to another Instance is one marked
-// both not run and retryable, except not_writer, whose retry goes to the
-// WriterHeader address. Its value is "true", and the body says the same in
-// "retryable".
-const RetryableHeader = "Gotato-Retryable"
-
-// WriterHeader carries, on a not_writer answer, the address the writer of the
-// Run advertises. The body says the same in "writer". It is absent when the
-// writer advertises none.
-const WriterHeader = "Gotato-Writer"
-
-// ForwardedHeader marks a request that another Instance forwarded here (see
-// WithForwarding). Its value is "true". Such a request is never forwarded
-// again.
-const ForwardedHeader = "Gotato-Forwarded"
-
-// scoped wraps a handler of a route with a {id}: the session-id header, when
-// the request carries one, must name that Session.
-func (h *Handler) scoped(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+// scoped wraps a route with an {id}: the session-id header, when the request
+// carries one, must name that Session.
+func scoped(next route) route {
+	return func(w http.ResponseWriter, r *http.Request) error {
 		if err := checkSessionHeader(r, r.PathValue("id")); err != nil {
-			writeError(w, http.StatusBadRequest, err)
-			return
+			return err
 		}
-		next(w, r)
+		return next(w, r)
 	}
 }
 
@@ -266,53 +235,63 @@ func checkSessionHeader(r *http.Request, id string) error {
 	if header == "" || id == "" || header == id {
 		return nil
 	}
-	return fmt.Errorf("the %s header names session %q, the request is about session %q", SessionIDHeader, header, id)
+	return refusal(models.CodeInvalidArgument, "the %s header names session %q, the request is about session %q", SessionIDHeader, header, id)
 }
-
-// ServeHTTP implements http.Handler.
-func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) { h.mux.ServeHTTP(w, r) }
 
 // healthy answers the liveness probe: the process is up. It stays 200 while
 // the Runner drains, so an orchestrator does not restart an Instance that is
 // finishing its Runs.
-func (h *Handler) healthy(w http.ResponseWriter, _ *http.Request) {
+func healthy(w http.ResponseWriter, _ *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "contract": ContractVersion})
+	return nil
 }
 
-// ready answers the readiness probe. While the Runner drains it answers 503, so
-// the load balancer stops sending new work to this Instance.
-func (h *Handler) ready(w http.ResponseWriter, _ *http.Request) {
-	status := http.StatusOK
-	body := map[string]any{"ok": true, "active_runs": h.runner.ActiveRuns(), "active_sessions": h.runner.ActiveSessions()}
-	if h.runner.Draining() {
-		status = http.StatusServiceUnavailable
-		body["ok"] = false
-		body["draining"] = true
+// readiness is the body of the readiness probe.
+type readiness struct {
+	OK             bool `json:"ok"`
+	Draining       bool `json:"draining,omitempty"`
+	Lapsed         bool `json:"lapsed,omitempty"`
+	ActiveRuns     int  `json:"active_runs"`
+	ActiveSessions int  `json:"active_sessions"`
+}
+
+// ready answers the readiness probe. It answers 503, so that the load balancer
+// sends no new work to this Instance, while the Runner drains, and while its
+// Liveness row is lapsed: such a Runner refuses writes until the store answers
+// again and it registers a new one (Runner.Lapsed).
+func (h *Handler) ready(w http.ResponseWriter, _ *http.Request) error {
+	body := readiness{
+		Draining: h.runner.Draining(), Lapsed: h.runner.Lapsed(),
+		ActiveRuns: h.runner.ActiveRuns(), ActiveSessions: h.runner.ActiveSessions(),
 	}
-	// A Runner whose Liveness row lapsed refuses writes until the store answers
-	// again and it registers a new one (Runner.Lapsed).
-	if h.runner.Lapsed() {
+	body.OK = !body.Draining && !body.Lapsed
+	status := http.StatusOK
+	if !body.OK {
 		status = http.StatusServiceUnavailable
-		body["ok"] = false
-		body["lapsed"] = true
 	}
 	writeJSON(w, status, body)
+	return nil
 }
 
-func (h *Handler) agents(w http.ResponseWriter, r *http.Request) {
+// agents answers the names of the registered AgentProfiles and the MaxEffect of
+// each that sets one. A profile that cannot be read now is listed without it,
+// as tasks does.
+func (h *Handler) agents(w http.ResponseWriter, r *http.Request) error {
 	names := h.runner.AgentProfiles()
-	caps := map[string]models.ToolEffect{}
+	maxEffects := map[string]models.ToolEffect{}
 	for _, name := range names {
 		if spec, err := h.runner.AgentProfile(r.Context(), name); err == nil && spec.MaxEffect != models.ToolEffectUnspecified {
-			caps[name] = spec.MaxEffect
+			maxEffects[name] = spec.MaxEffect
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"agents": names, "max_effect": caps})
+	writeJSON(w, http.StatusOK, map[string]any{"agents": names, "max_effect": maxEffects})
+	return nil
 }
 
 // tasks answers the registered TaskSpecs, sorted by name, each with the
 // AgentProfile it runs. A TaskSpec that cannot be read now is listed without its
 // "agent" (host.Runner.Tasks).
-func (h *Handler) tasks(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) tasks(w http.ResponseWriter, r *http.Request) error {
 	writeJSON(w, http.StatusOK, map[string]any{"tasks": h.runner.Tasks(r.Context())})
+	return nil
 }
