@@ -17,6 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // lockedBuffer is a buffer one goroutine writes while another reads it.
@@ -58,11 +59,7 @@ func TestASignInPrintsItsOutcome(t *testing.T) {
 	in := &input{args: []string{contract.ProviderChatGPT}, out: &out, daemon: func(context.Context) (*client.Client, error) { return c, nil }}
 	go func() { done <- signIn(t.Context(), in) }()
 	var authorize string
-	deadline := time.Now().Add(10 * time.Second)
-	for authorize == "" {
-		if time.Now().After(deadline) {
-			t.Fatal("no URL was written")
-		}
+	testkit.Eventually(t, "the URL to be written", func() bool {
 		first, _, ok := strings.Cut(out.String(), "\n")
 		if ok {
 			var state contract.SignIn
@@ -71,8 +68,8 @@ func TestASignInPrintsItsOutcome(t *testing.T) {
 			}
 			authorize = state.URL
 		}
-		time.Sleep(10 * time.Millisecond)
-	}
+		return authorize != ""
+	})
 	if status := fake.Approve(authorize, nil); status != http.StatusOK {
 		t.Fatalf("callback = %d", status)
 	}

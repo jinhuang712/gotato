@@ -7,6 +7,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/accounts"
 	"github.com/jinhuang712/gotato/harness/accounts/chatgpttest"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // signInRig is a rig whose person signs in with ChatGPT against a fake of
@@ -17,7 +18,7 @@ func signInRig(t *testing.T) (*rig, *chatgpttest.Server) {
 	r := newRig(t, nil, func(c *testConfig) {
 		c.GlobalDir = t.TempDir()
 		c.Getenv = testEnv{}.get
-		c.ChatGPT = accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: waitFor}
+		c.ChatGPT = accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: testkit.HangLimit}
 	})
 	return r, fake
 }
@@ -54,11 +55,11 @@ func TestASignInThroughTheDaemon(t *testing.T) {
 	if status := fake.Approve(started.URL, nil); status != http.StatusOK {
 		t.Fatalf("callback = %d", status)
 	}
-	eventually(t, "the sign-in to connect", func() bool {
+	testkit.Eventually(t, "the sign-in to connect", func() bool {
 		_, s := r.signInState()
 		return s.State == contract.SignInConnected
 	})
-	eventually(t, "the catalog notice", func() bool {
+	testkit.Eventually(t, "the catalog notice", func() bool {
 		for {
 			select {
 			case kind := <-notices:
@@ -84,7 +85,7 @@ func TestASignInThatFailsSaysWhy(t *testing.T) {
 	var started contract.SignIn
 	r.do(http.MethodPost, path(contract.RouteProviderSignIn, contract.ProviderChatGPT), nil, &started)
 	fake.Approve(started.URL, nil)
-	eventually(t, "the sign-in to fail", func() bool {
+	testkit.Eventually(t, "the sign-in to fail", func() bool {
 		_, s := r.signInState()
 		return s.State == contract.SignInFailed && s.Message != ""
 	})

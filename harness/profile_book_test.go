@@ -35,7 +35,7 @@ func TestProfileModelToolsMayCallTheHarness(t *testing.T) {
 				if err != nil {
 					t.Errorf("ensureProfile inside ModelTools: %v", err)
 				}
-			case <-time.After(waitFor):
+			case <-time.After(testkit.HangLimit):
 				t.Error("ModelTools runs with a lock of the Harness held")
 			}
 			return nil

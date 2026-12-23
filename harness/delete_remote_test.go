@@ -16,6 +16,7 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -74,7 +75,7 @@ func (n *clusterNode) runs(t *testing.T, id string) {
 	if err := n.h.startRun(t.Context(), id, contract.Prompt{Text: "work"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the Run to go", func() bool { return n.h.isRunning(id) })
+	testkit.Eventually(t, "the Run to go", func() bool { return n.h.isRunning(id) })
 }
 
 // claims has writer hold the parent with no Run of it going there.
@@ -284,7 +285,7 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 			select {
 			case got := <-c.deletes(t):
 				c.notWriter(t, got)
-			case <-time.After(waitFor):
+			case <-time.After(testkit.HangLimit):
 				t.Error("the delete waits for the Session's lock, though another Instance writes it")
 			}
 		},
@@ -293,7 +294,7 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 			unlock := sync.OnceFunc(c.other.h.sessionLife.lock(c.parent))
 			defer unlock()
 			answers := c.deletes(t)
-			eventually(t, "the delete to wait its turn", func() bool { return c.other.h.sessionLife.users(c.parent) == 2 })
+			testkit.Eventually(t, "the delete to wait its turn", func() bool { return c.other.h.sessionLife.users(c.parent) == 2 })
 			c.claims(t)
 			unlock()
 			c.notWriter(t, <-answers)

@@ -70,7 +70,7 @@ func TestSendWaitFromAChildItsCallerWaitsFor(t *testing.T) {
 	if status, code := r.prompt(caller.ID, contract.Prompt{Text: "start-child"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the caller completes", func() bool { return r.runsEnded(caller.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the caller completes", func() bool { return r.runsEnded(caller.ID, core.RunStatusCompleted) == 1 })
 	r.wantSpawnReport(caller.ID, "sp", "done")
 	spawned, _ := r.findToolResult(caller.ID, "sp")
 	asked, text := r.findToolResult(spawned.Metadata[contract.MetaSessionID], "ask")
@@ -117,7 +117,7 @@ func TestSendWaitRefusesACycleThroughASpawn(t *testing.T) {
 				if res.Status != tc.want {
 					t.Errorf("spawn = %s %q, want %s", res.Status, res.SafeError, tc.want)
 				}
-			case <-time.After(waitFor):
+			case <-time.After(testkit.HangLimit):
 				t.Fatal("the spawn never returned")
 			}
 			// The caller is free again, so its child may ask it.

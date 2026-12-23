@@ -130,7 +130,7 @@ func TestLargeResultsSpill(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	events, err := r.h.Runner().Events(t.Context(), s.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +159,7 @@ func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
 			t.Errorf("%s %s answered 404 as an unserved route", tc.method, tc.route)
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, r.server.URL+path(contract.RuntimeRouteStream, id), http.NoBody)
 	if err != nil {

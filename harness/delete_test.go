@@ -70,7 +70,7 @@ func endingRig(t *testing.T, edit func(*testConfig)) (r *rig, id string, release
 	}
 	select {
 	case <-ending:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("timed out waiting for the Run to end")
 	}
 	return r, id, release
@@ -97,7 +97,7 @@ func answersCanceled(t *testing.T, status <-chan int) {
 		if code != http.StatusRequestTimeout {
 			t.Fatalf("canceled delete = %d, want 408", code)
 		}
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("timed out waiting for the canceled delete to return")
 	}
 }
@@ -150,13 +150,13 @@ func deleteDuringARun(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hold"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return g.count() == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return g.count() == 1 })
 	var body errorBody
 	if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, &body); code != http.StatusConflict || body.Code != string(models.CodeBusy) {
 		t.Fatalf("delete during active Run = %d %+v, want 409 busy", code, body)
 	}
 	g.open(0)
-	eventually(t, "run settled", func() bool { return !r.h.isRunning(s.ID) && !r.h.isAdmitted(s.ID) })
+	testkit.Eventually(t, "run settled", func() bool { return !r.h.isRunning(s.ID) && !r.h.isAdmitted(s.ID) })
 }
 
 func deleteDuringAFollowOnRun(t *testing.T) {
@@ -167,18 +167,18 @@ func deleteDuringAFollowOnRun(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "first call", func() bool { return g.count() == 1 })
+	testkit.Eventually(t, "first call", func() bool { return g.count() == 1 })
 	if status, sent := r.send(s.ID, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
 		t.Fatalf("follow-up = %d %+v", status, sent)
 	}
 	g.open(0)
-	eventually(t, "follow-on call", func() bool { return g.count() == 2 })
+	testkit.Eventually(t, "follow-on call", func() bool { return g.count() == 2 })
 	var body errorBody
 	if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, &body); code != http.StatusConflict || body.Code != string(models.CodeBusy) {
 		t.Fatalf("delete during follow-on Run = %d %+v, want 409 busy", code, body)
 	}
 	g.open(1)
-	eventually(t, "follow-on settled", func() bool { return !r.h.isRunning(s.ID) && !r.h.isAdmitted(s.ID) })
+	testkit.Eventually(t, "follow-on settled", func() bool { return !r.h.isRunning(s.ID) && !r.h.isAdmitted(s.ID) })
 }
 
 func deleteCanceledWhileWaiting(t *testing.T) {
@@ -193,7 +193,7 @@ func deleteCanceledWhileWaiting(t *testing.T) {
 	// One that comes canceled cannot read the Record to know that the Run ended.
 	answersCanceled(t, r.serveDelete(ctx, id))
 	release()
-	eventually(t, "admission released", func() bool { return !r.h.isRunning(id) && !r.h.isAdmitted(id) })
+	testkit.Eventually(t, "admission released", func() bool { return !r.h.isRunning(id) && !r.h.isAdmitted(id) })
 	if code := r.do(http.MethodGet, path(contract.RouteSession, id), nil, nil); code != http.StatusOK {
 		t.Fatalf("GET session after canceled delete = %d, want 200", code)
 	}
@@ -218,7 +218,7 @@ func deleteCanceledWhileLocked(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	status := r.serveDelete(ctx, id)
-	eventually(t, "the delete to wait for the lock", func() bool {
+	testkit.Eventually(t, "the delete to wait for the lock", func() bool {
 		r.h.sessionLife.mu.Lock()
 		defer r.h.sessionLife.mu.Unlock()
 		return r.h.sessionLife.locks[id].refs == 2

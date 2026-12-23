@@ -44,17 +44,17 @@ func TestAStoppedCommandKeepsWhatItPrinted(t *testing.T) {
 			if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 				t.Fatalf("prompt = %d %s", status, code)
 			}
-			eventually(t, "the command to print", func() bool {
+			testkit.Eventually(t, "the command to print", func() bool {
 				_, err := os.Stat(filepath.Join(ws, "ready"))
 				return err == nil
 			})
 			r.stop(s.ID)
-			eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
-			eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+			testkit.Eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+			testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 			if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
 				t.Fatalf("second prompt = %d %s", status, code)
 			}
-			eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+			testkit.Eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 			request, _ := model.LastRequest()
 			for _, message := range request.Messages {
 				if message.ToolResult == nil {

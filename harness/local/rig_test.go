@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -15,14 +14,6 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
-
-// waitFor is how long a test polls for a state before it fails. Only a hang
-// should reach it: a Run writes to the disk at each step, and a prompt with a
-// helper took 8 seconds beside other programs that kept the disk busy.
-const waitFor = 30 * time.Second
-
-// pollEvery is how often a test looks at a state it waits for.
-const pollEvery = 5 * time.Millisecond
 
 // workspaceRule is the rule a desk's Workspace starts with.
 const workspaceRule = "This folder holds notes."
@@ -85,24 +76,8 @@ func (s *served) prompt(session string, p contract.Prompt, model *testkit.FakeMo
 	if err := s.client.Prompt(context.Background(), session, p); err != nil {
 		s.t.Fatalf("Prompt %q: %v", p.Text, err)
 	}
-	deadline := time.Now().Add(waitFor)
-	for model.Calls() < calls || s.local.Leases().Runs > 0 {
-		if time.Now().After(deadline) {
-			s.t.Fatalf("after %q: %d model calls and %d Runs, want %d and 0", p.Text, model.Calls(), s.local.Leases().Runs, calls)
-		}
-		time.Sleep(pollEvery)
-	}
-}
-
-// eventually fails the test when ok does not hold within waitFor.
-func eventually(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(waitFor)
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(pollEvery)
+	if !testkit.Within(testkit.HangLimit, func() bool { return model.Calls() >= calls && s.local.Leases().Runs == 0 }) {
+		s.t.Fatalf("after %q: %d model calls and %d Runs, want %d and 0", p.Text, model.Calls(), s.local.Leases().Runs, calls)
 	}
 }
 
@@ -111,7 +86,7 @@ func (s *served) close() {
 	s.t.Helper()
 	s.server.CloseClientConnections()
 	s.server.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	if err := s.local.Close(ctx); err != nil {
 		s.t.Fatalf("Close: %v", err)

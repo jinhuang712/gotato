@@ -92,7 +92,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 	if status, code := r.prompt(info.ID, contract.Prompt{Text: "write and read the script"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d (%s)", status, code)
 	}
-	eventually(t, "run to end", func() bool {
+	testkit.Eventually(t, "run to end", func() bool {
 		for _, ev := range r.storedOf(info.ID) {
 			if _, ok := ev.(core.RunEnded); ok {
 				return true
@@ -125,7 +125,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 	if status, code := r.prompt(info.ID, contract.Prompt{Text: "follow-up"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d (%s)", status, code)
 	}
-	eventually(t, "second run to complete", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "second run to complete", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 2 })
 	var queuedNum uint64
 	var committed []core.NoticeCommitted
 	for _, ev := range r.storedOf(info.ID) {
@@ -176,7 +176,7 @@ func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
 	if status, code := r.prompt(info.ID, contract.Prompt{Text: "write and read app.py"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d (%s)", status, code)
 	}
-	eventually(t, "run to end", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "run to end", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 1 })
 
 	reqs := model.sent()
 	if len(reqs) != 5 {
@@ -205,7 +205,7 @@ func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
 	if status, code := r.prompt(info.ID, contract.Prompt{Text: "follow-up"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d (%s)", status, code)
 	}
-	eventually(t, "second run", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "second run", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 2 })
 	sent := model.sent()
 	last := sent[len(sent)-1]
 	wsNotices := 0

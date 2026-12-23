@@ -312,7 +312,7 @@ func TestRememberAttachmentsReEnableAndQueuedMessages(t *testing.T) {
 			t.Fatalf("the queue shows %q, not what the person typed", waits)
 		}
 		close(release)
-		eventually(t, "queued /remember settled", func() bool { return s3.local.Leases().Runs == 0 })
+		testkit.Eventually(t, "queued /remember settled", func() bool { return s3.local.Leases().Runs == 0 })
 		if !hasAnyText(lastQueued, "distill durable Gotato behavioral rules") || !hasAnyText(lastQueued, "queued note") {
 			t.Fatalf("queued /remember was not expanded: %+v", lastQueued.Messages)
 		}

@@ -168,7 +168,7 @@ func TestADeletedSessionTakesItsScratchpadWithIt(t *testing.T) {
 	if err := s.client.Delete(ctx, session.ID); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	eventually(t, "the Scratchpad to go and its task to stop", func() bool {
+	testkit.Eventually(t, "the Scratchpad to go and its task to stop", func() bool {
 		_, err := os.Stat(scratch)
 		return os.IsNotExist(err) && s.local.Leases().Tasks == 0
 	})
@@ -375,7 +375,7 @@ func TestStartupSweepsOrphanAndStaleScratchpads(t *testing.T) {
 
 	second := start(t, cfg)
 	defer second.close()
-	eventually(t, "orphan and stale Scratchpads to be swept", func() bool {
+	testkit.Eventually(t, "orphan and stale Scratchpads to be swept", func() bool {
 		_, err1 := os.Stat(orphanDir)
 		_, err2 := os.Stat(staleDir)
 		return os.IsNotExist(err1) && os.IsNotExist(err2)

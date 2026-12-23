@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -24,9 +24,6 @@ const (
 	logEnv    = "GOTATO_MCPPOOL_LOG"
 	tagEnv    = "GOTATO_MCPPOOL_TAG"
 )
-
-// waitFor is how long a test polls for a state before it fails.
-const waitFor = 5 * time.Second
 
 // TestMain lets the test binary be the stdio MCP server of the tests.
 func TestMain(m *testing.M) {
@@ -145,7 +142,7 @@ func named(t *testing.T, sets []models.ToolSet, name string) models.ToolSet {
 // echo calls the echo tool of set with text and returns its answer, or the
 // error.
 func echo(set models.ToolSet, text string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	tools, err := set.Tools(ctx)
 	if err != nil {
@@ -176,18 +173,6 @@ func mustEcho(t *testing.T, set models.ToolSet, text string) string {
 		t.Fatalf("echo %q: %v", text, err)
 	}
 	return got
-}
-
-// eventually fails the test when ok does not hold within waitFor.
-func eventually(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(waitFor)
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
 }
 
 // info finds one server in the list.

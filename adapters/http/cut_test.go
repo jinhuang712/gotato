@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ import (
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -53,29 +55,29 @@ type follower struct {
 // reached waits until the follower holds a stored Event numbered at least n.
 func (fl *follower) reached(t *testing.T, n uint64) []storedFrame {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		fl.mu.Lock()
-		if len(fl.stored) > 0 && fl.stored[len(fl.stored)-1].number >= n {
-			out := append([]storedFrame(nil), fl.stored...)
-			fl.mu.Unlock()
-			return out
-		}
-		fl.mu.Unlock()
+	var held []storedFrame
+	reached := testkit.Within(testkit.HangLimit, func() bool {
+		var ended bool
 		select {
 		case <-fl.done:
-			t.Fatalf("the stream ended before Event %d", n)
-		case <-time.After(2 * time.Millisecond):
+			ended = true
+		default:
 		}
+		fl.mu.Lock()
+		held = slices.Clone(fl.stored)
+		fl.mu.Unlock()
+		if len(held) > 0 && held[len(held)-1].number >= n {
+			return true
+		}
+		if ended {
+			t.Fatalf("the stream ended before Event %d", n)
+		}
+		return false
+	})
+	if !reached {
+		t.Fatalf("the stream never reached Event %d; it holds %v", n, held)
 	}
-	fl.mu.Lock()
-	var got []string
-	for _, e := range fl.stored {
-		got = append(got, fmt.Sprintf("%d:%s", e.number, e.kind))
-	}
-	fl.mu.Unlock()
-	t.Fatalf("the stream never reached Event %d; it holds %v", n, got)
-	return nil
+	return held
 }
 
 func follow(f *frames) *follower {

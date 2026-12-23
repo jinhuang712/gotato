@@ -67,7 +67,7 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "start"}); status != http.StatusAccepted {
 		t.Fatalf("first prompt = %d %s", status, code)
 	}
-	eventually(t, "the first model call", func() bool { return g.count() == 1 })
+	testkit.Eventually(t, "the first model call", func() bool { return g.count() == 1 })
 	snapshot := workspaces.Pinned(id)
 	if snapshot == nil {
 		t.Fatal("the first Run has no workspace pin")
@@ -78,7 +78,7 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 	}
 	provider.edit(nil)
 	g.open(0)
-	eventually(t, "the follow-on Run to read the tool result", func() bool { return g.count() == 3 })
+	testkit.Eventually(t, "the follow-on Run to read the tool result", func() bool { return g.count() == 3 })
 	if got := toolResultText(model.Requests()[2], call.ID); got != "echo: follow-on" {
 		t.Errorf("follow-on tool result = %q, want echo: follow-on", got)
 	}
@@ -90,10 +90,10 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 		t.Fatalf("the servers were held by %d admissions, or let go before the follow-on Run ended", len(pins))
 	}
 	g.open(2)
-	eventually(t, "the follow-on Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	eventually(t, "the release of the servers", func() bool { return pins[0].released.Load() == 1 })
-	eventually(t, "the follow-on Run to leave the Harness", func() bool { return !r.h.isRunning(s.ID) })
-	eventually(t, "the release of the workspace", func() bool { return workspaces.Pinned(id) == nil && snapshot.Readers() == 0 })
+	testkit.Eventually(t, "the follow-on Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the release of the servers", func() bool { return pins[0].released.Load() == 1 })
+	testkit.Eventually(t, "the follow-on Run to leave the Harness", func() bool { return !r.h.isRunning(s.ID) })
+	testkit.Eventually(t, "the release of the workspace", func() bool { return workspaces.Pinned(id) == nil && snapshot.Readers() == 0 })
 	if len(r.h.mcpServersOf(s.ID)) != 0 {
 		t.Error("the Harness keeps the servers of a Run that ended")
 	}
@@ -128,7 +128,7 @@ func TestASlowServerDoesNotDelayPromptAdmission(t *testing.T) {
 		t.Errorf("the model was called %d times before the first Turn knew its tools", got)
 	}
 	close(slow.release)
-	eventually(t, "the Run to complete after the server fails", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the Run to complete after the server fails", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if request, _ := model.LastRequest(); len(serverTools(request)) != 0 {
 		t.Errorf("the model was told of the tools %q of a server that failed", serverTools(request))
 	}
@@ -168,7 +168,7 @@ func TestWithNoProviderNothingIsMounted(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
 	if n := r.pinnedSessions(); n != 0 {
 		t.Errorf("%d Sessions hold servers, want none", n)
 	}
@@ -240,7 +240,7 @@ func TestAProviderWithNothingOnHoldsNothing(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
 	if n := r.pinnedSessions(); n != 0 || len(provider.held()) != 0 {
 		t.Errorf("%d Sessions and %d admissions hold servers, want none", n, len(provider.held()))
 	}

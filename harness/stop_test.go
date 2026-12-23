@@ -86,17 +86,17 @@ func TestAStoppedRunIsToldToTheNextRun(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
 	if status := r.stop(s.ID); status/100 != 2 {
 		t.Fatalf("stop = %d", status)
 	}
-	eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
-	eventually(t, "the notice in the Record", func() bool { return r.stopNotices(s.ID) == 1 })
+	testkit.Eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+	testkit.Eventually(t, "the notice in the Record", func() bool { return r.stopNotices(s.ID) == 1 })
 	release()
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d %s", status, code)
 	}
-	eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	toldOnce(t, model)
 }
 
@@ -120,18 +120,18 @@ func TestARunStoppedInAToolIsToldOnce(t *testing.T) {
 	}
 	select {
 	case <-running:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("the tool was not called")
 	}
 	for range 3 {
 		r.stop(s.ID)
 	}
-	eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
-	eventually(t, "the notice in the Record", func() bool { return r.stopNotices(s.ID) == 1 })
+	testkit.Eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+	testkit.Eventually(t, "the notice in the Record", func() bool { return r.stopNotices(s.ID) == 1 })
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d %s", status, code)
 	}
-	eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	toldOnce(t, model)
 	if n := r.stopNotices(s.ID); n != 1 {
 		t.Errorf("3 stops of one Run left %d notices, want 1", n)
@@ -148,15 +148,15 @@ func TestARunThatEndsByItselfLeavesNoStopNotice(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the failed run", func() bool { return r.runsEnded(s.ID, core.RunStatusFailed) == 1 })
-	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	testkit.Eventually(t, "the failed run", func() bool { return r.runsEnded(s.ID, core.RunStatusFailed) == 1 })
+	testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	model.Err = nil
 	for done, text := range []string{"second", "third"} {
 		if status, code := r.prompt(s.ID, contract.Prompt{Text: text}); status != http.StatusAccepted {
 			t.Fatalf("prompt %q = %d %s", text, status, code)
 		}
-		eventually(t, "a completed run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == done+1 })
-		eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+		testkit.Eventually(t, "a completed run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == done+1 })
+		testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	}
 	if n := r.stopNotices(s.ID); n != 0 {
 		t.Errorf("the Record holds %d notices of a stopped Run, and none was stopped", n)
@@ -178,18 +178,18 @@ func TestAPromptRightAfterAStopRunsAndTheNoticeIsKept(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
 	if status := r.stop(s.ID); status/100 != 2 {
 		t.Fatalf("stop = %d", status)
 	}
 	release()
-	eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+	testkit.Eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
 		t.Fatalf("a prompt right after the stop = %d %s, want 202", status, code)
 	}
-	eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	eventually(t, "the notice in the Record", func() bool { return r.stopNotices(s.ID) == 1 })
-	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	testkit.Eventually(t, "the next run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the notice in the Record", func() bool { return r.stopNotices(s.ID) == 1 })
+	testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	if n := r.stopNotices(s.ID); n != 1 {
 		t.Errorf("the Record holds %d notices of the stopped Run, want 1", n)
 	}

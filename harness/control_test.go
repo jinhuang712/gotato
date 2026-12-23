@@ -136,7 +136,7 @@ func agentControlsItsHelper(t *testing.T, route func(*testing.T, models.ToolCall
 		t.Errorf("the detached helper = %+v", info)
 	}
 	close(release)
-	eventually(t, "the helper", func() bool { return r.runsEnded(helper, core.RunStatusCompleted) == 1 && !r.h.isAdmitted(helper) })
+	testkit.Eventually(t, "the helper", func() bool { return r.runsEnded(helper, core.RunStatusCompleted) == 1 && !r.h.isAdmitted(helper) })
 	if got := r.runsEnded(lead, core.RunStatusCompleted); got != 1 {
 		t.Errorf("the lead took %d Runs, want it not woken", got)
 	}
@@ -245,7 +245,7 @@ func TestATerminatedHelperCanBeWokenAgain(t *testing.T) {
 	default:
 		t.Error("a send still waits for a terminated Session")
 	}
-	eventually(t, "the end of the Run", func() bool { return p.runsEnded(near, core.RunStatusCanceled) == 1 && !p.h.isAdmitted(near) })
+	testkit.Eventually(t, "the end of the Run", func() bool { return p.runsEnded(near, core.RunStatusCanceled) == 1 && !p.h.isAdmitted(near) })
 	if p.metadata(near)[contract.SessionHumanStopped] != "" || p.act.Calls() != 0 {
 		t.Errorf("metadata = %v after %d tool calls, want no person's stop and no call", p.metadata(near), p.act.Calls())
 	}
@@ -274,7 +274,7 @@ func TestAnAgentsPauseEndsWithItsWork(t *testing.T) {
 	p.parks(near)
 	p.open("main")
 	p.done(near, 1)
-	eventually(t, "the report", func() bool { return p.session(main).Helpers == 0 && !p.h.isAdmitted(main) })
+	testkit.Eventually(t, "the report", func() bool { return p.session(main).Helpers == 0 && !p.h.isAdmitted(main) })
 }
 
 // An Agent does not pause the helper that its own spawn call waits for, since

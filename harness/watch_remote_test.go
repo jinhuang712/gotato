@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // Multiple concurrent viewers on the same Session share a single ownership
@@ -34,7 +36,7 @@ func TestRemoteWatchersSharePollerAndSurviveTransientErrors(t *testing.T) {
 	defer unwatch1()
 	defer unwatch2()
 
-	eventually(t, "at least two error polls", func() bool { return polls.Load() >= 2 })
+	testkit.Eventually(t, "at least two error polls", func() bool { return polls.Load() >= 2 })
 	if ctx1.Err() != nil || ctx2.Err() != nil {
 		t.Fatal("transient poll error disconnected viewers")
 	}
@@ -49,12 +51,12 @@ func TestRemoteWatchersSharePollerAndSurviveTransientErrors(t *testing.T) {
 	state.Store(2)
 	select {
 	case <-ctx1.Done():
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("viewer 1 was not notified when writer moved")
 	}
 	select {
 	case <-ctx2.Done():
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("viewer 2 was not notified when writer moved")
 	}
 

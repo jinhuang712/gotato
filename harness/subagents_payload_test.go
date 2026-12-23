@@ -77,7 +77,7 @@ func measureSharedPrefix(t *testing.T) (sharedBytes int, pct float64) {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "prefix-parent"}); status != http.StatusAccepted {
 		t.Fatalf("prefix prompt = %d %s", status, code)
 	}
-	eventually(t, "prefix completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "prefix completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -148,7 +148,7 @@ func measureOutputNoneSuppression(t *testing.T) float64 {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "suppress-parent"}); status != http.StatusAccepted {
 		t.Fatalf("suppress prompt = %d %s", status, code)
 	}
-	eventually(t, "suppress completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "suppress completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	tr, returned := r.findToolResult(parent.ID, "sp-none")
 	if tr == nil || tr.Status != models.ToolResultStatusOK {
 		t.Fatalf("sp-none failed: %+v", tr)

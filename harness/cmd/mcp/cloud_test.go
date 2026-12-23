@@ -90,7 +90,7 @@ func newPod(t *testing.T, sessions *store.MemoryStore, servers mcppool.Store, mo
 		t.Fatalf("harness.New: %v", err)
 	}
 	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+		ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 		defer cancel()
 		if err := h.Close(ctx); err != nil {
 			t.Errorf("Close: %v", err)
@@ -128,7 +128,7 @@ func TestPodsShareTheMCPServersOfAStore(t *testing.T) {
 	if err := podA.Prompt(ctx, session.ID, contract.Prompt{Text: "look it up"}); err != nil {
 		t.Fatalf("Prompt on the first pod: %v", err)
 	}
-	completed(t, podA, session.ID, waitFor)
+	completed(t, podA, session.ID)
 	if got := resultOf(first.Requests()[1], "one"); got != "ran: acct-1" {
 		t.Errorf("on the first pod the tool answered %q", got)
 	}
@@ -142,7 +142,7 @@ func TestPodsShareTheMCPServersOfAStore(t *testing.T) {
 	if err := podB.Prompt(ctx, session.ID, contract.Prompt{Text: "and the other"}); err != nil {
 		t.Fatalf("Prompt on the second pod: %v", err)
 	}
-	completed(t, podB, session.ID, waitFor)
+	completed(t, podB, session.ID)
 	requests := second.Requests()
 	if got := serverTools(requests[0]); !slices.Equal(got, []string{"crm.lookup"}) {
 		t.Errorf("on the second pod the model is told of %q, want the store's server", got)

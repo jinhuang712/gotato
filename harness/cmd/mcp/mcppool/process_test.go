@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -74,11 +74,12 @@ func TestProcessRowsReadsRealProcesses(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = cmd.Process.Kill(); _ = cmd.Wait() })
-	alone, deadline := processOf(processRows(t.Context()), cmd.Process.Pid), time.Now().Add(5*time.Second)
-	for alone == nil && time.Now().Before(deadline) {
+	var alone *contract.MCPProcess
+	testkit.Eventually(t, "ps to list the process", func() bool {
 		alone = processOf(processRows(t.Context()), cmd.Process.Pid)
-	}
-	if alone == nil || alone.MemoryBytes <= 0 {
+		return alone != nil
+	})
+	if alone.MemoryBytes <= 0 {
 		t.Fatalf("the process = %+v, want its memory", alone)
 	}
 	if own := processOf(processRows(t.Context()), os.Getpid()); own == nil || own.MemoryBytes <= alone.MemoryBytes {

@@ -53,7 +53,7 @@ func TestSendWaitReturnsTheReplyAsItsToolResult(t *testing.T) {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "ask-peer"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "every Run ended", func() bool {
+	testkit.Eventually(t, "every Run ended", func() bool {
 		return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 && r.h.Runner().ActiveRuns() == 0
 	})
 	asked, text := r.findToolResult(parent.ID, "ask")
@@ -155,7 +155,7 @@ func TestSendWaitEndsWithoutAReply(t *testing.T) {
 		{
 			name: "target deleted", message: "hello", status: models.ToolResultStatusFailed, want: "deleted",
 			end: func(g *sendGroup, peer string, _ context.CancelFunc) {
-				eventually(g.t, "the target is idle", func() bool { return !g.h.isAdmitted(peer) })
+				testkit.Eventually(g.t, "the target is idle", func() bool { return !g.h.isAdmitted(peer) })
 				if code := g.do(http.MethodDelete, path(contract.RuntimeRouteSession, peer), nil, nil); code/100 != 2 {
 					g.t.Errorf("delete = %d", code)
 				}
@@ -195,7 +195,7 @@ func TestSendWaitEndsWithoutAReply(t *testing.T) {
 			if tc.runsOn {
 				// The wait ended, not the work it asked for.
 				g.release()
-				eventually(t, "the target completes its Run", func() bool { return g.runsEnded(peer, core.RunStatusCompleted) == 1 })
+				testkit.Eventually(t, "the target completes its Run", func() bool { return g.runsEnded(peer, core.RunStatusCompleted) == 1 })
 			}
 		})
 	}
@@ -213,13 +213,13 @@ func TestSendWaitStoppedWithItsRunStillSaysItWasDelivered(t *testing.T) {
 	}
 	select {
 	case <-g.asked:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("the target never read the message")
 	}
 	if status := g.stop(caller); status/100 != 2 {
 		t.Fatalf("stop = %d", status)
 	}
-	eventually(t, "the caller is stopped", func() bool { return g.runsEnded(caller, core.RunStatusCanceled) == 1 })
+	testkit.Eventually(t, "the caller is stopped", func() bool { return g.runsEnded(caller, core.RunStatusCanceled) == 1 })
 	stored, text := g.findToolResult(caller, "ask")
 	if stored == nil || stored.Status != models.ToolResultStatusCanceled ||
 		!strings.Contains(text, "delivered to "+peer) || !strings.Contains(text, "reply is missing: this call was canceled") {
@@ -229,7 +229,7 @@ func TestSendWaitStoppedWithItsRunStillSaysItWasDelivered(t *testing.T) {
 		t.Errorf("%d sends still wait, want none", open)
 	}
 	g.release()
-	eventually(t, "the target completes its Run", func() bool { return g.runsEnded(peer, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the target completes its Run", func() bool { return g.runsEnded(peer, core.RunStatusCompleted) == 1 })
 }
 
 // A Run that ends does not end the wait while a reply may still come: what a
@@ -244,7 +244,7 @@ func TestSendWaitOutlivesTheRunItStarted(t *testing.T) {
 		end func(g *sendGroup, caller, peer string)
 	}{
 		{"completed without a reply", "hello", func(g *sendGroup, _, peer string) {
-			eventually(g.t, "the target is idle", func() bool {
+			testkit.Eventually(g.t, "the target is idle", func() bool {
 				return g.runsEnded(peer, core.RunStatusCompleted) == 1 && !g.h.isAdmitted(peer)
 			})
 		}},
@@ -254,7 +254,7 @@ func TestSendWaitOutlivesTheRunItStarted(t *testing.T) {
 				g.t.Fatalf("queue = %s %q", res.Status, text)
 			}
 			g.fail()
-			eventually(g.t, "the next Run follows", func() bool {
+			testkit.Eventually(g.t, "the next Run follows", func() bool {
 				return g.runsEnded(peer, core.RunStatusFailed) == 1 && g.h.isRunning(peer)
 			})
 		}},

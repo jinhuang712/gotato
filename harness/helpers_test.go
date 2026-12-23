@@ -70,7 +70,7 @@ func TestTheHelpersOfASessionSayWhatTheyUsed(t *testing.T) {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "delegate"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the parent's Run", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) >= 1 })
+	testkit.Eventually(t, "the parent's Run", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) >= 1 })
 
 	usageOf := func(mode string) (contract.Helper, contract.ModelUsage) {
 		for _, helper := range r.helpersOf(parent.ID) {
@@ -83,7 +83,7 @@ func TestTheHelpersOfASessionSayWhatTheyUsed(t *testing.T) {
 		}
 		return contract.Helper{}, contract.ModelUsage{}
 	}
-	eventually(t, "the first request of the helper that runs", func() bool { _, u := usageOf(contract.SpawnModeNotify); return u.Requests == 1 })
+	testkit.Eventually(t, "the first request of the helper that runs", func() bool { _, u := usageOf(contract.SpawnModeNotify); return u.Requests == 1 })
 	slow, used := usageOf(contract.SpawnModeNotify)
 	if !slow.Running || used.Model != other || used.InputTokens != 2000 || !used.Priced {
 		t.Errorf("the helper that runs = running %v, %+v", slow.Running, used)
@@ -97,7 +97,7 @@ func TestTheHelpersOfASessionSayWhatTheyUsed(t *testing.T) {
 	}
 
 	close(release)
-	eventually(t, "the second request", func() bool { _, u := usageOf(contract.SpawnModeNotify); return u.Requests == 2 })
+	testkit.Eventually(t, "the second request", func() bool { _, u := usageOf(contract.SpawnModeNotify); return u.Requests == 2 })
 	_, used = usageOf(contract.SpawnModeNotify)
 	want := 0.0
 	for _, model := range r.catalogOf().Models {

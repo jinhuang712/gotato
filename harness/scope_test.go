@@ -54,14 +54,14 @@ func TestSetSessionWorkspaceValidationAndBusyGuard(t *testing.T) {
 	}
 	select {
 	case <-started:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("timed out waiting for Run to start")
 	}
 	if code := r.do(http.MethodPost, "/daemon/v1/sessions/"+created.ID+"/workspace", contract.SetSessionWorkspace{Workspace: wsB}, nil); code != http.StatusConflict {
 		t.Fatalf("busy scope change status = %d, want 409", code)
 	}
 	close(release)
-	eventually(t, "run settled", func() bool { return !r.h.isRunning(created.ID) && !r.h.isAdmitted(created.ID) })
+	testkit.Eventually(t, "run settled", func() bool { return !r.h.isRunning(created.ID) && !r.h.isAdmitted(created.ID) })
 
 	// Between Runs, switching and detaching both succeed.
 	var updated contract.SessionInfo
@@ -118,7 +118,7 @@ func TestSetSessionWorkspaceWaitsForARunThatEnded(t *testing.T) {
 	}
 	select {
 	case <-ending:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("timed out waiting for the Run to end")
 	}
 	time.AfterFunc(20*time.Millisecond, func() { close(letGo) })

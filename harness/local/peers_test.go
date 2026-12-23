@@ -177,7 +177,7 @@ func TestAClientFollowsARunOfAnotherDaemon(t *testing.T) {
 	}
 	// The stream is open before the Run starts, so it has to move.
 	watched := follow(t, second.client, session.ID)
-	eventually(t, "the stream to open", func() bool { watched.mu.Lock(); defer watched.mu.Unlock(); return len(watched.states) > 0 })
+	testkit.Eventually(t, "the stream to open", func() bool { watched.mu.Lock(); defer watched.mu.Unlock(); return len(watched.states) > 0 })
 
 	if err := first.client.Prompt(ctx, session.ID, contract.Prompt{Text: "hello"}); err != nil {
 		t.Fatalf("Prompt: %v", err)
@@ -185,11 +185,11 @@ func TestAClientFollowsARunOfAnotherDaemon(t *testing.T) {
 	if !running(t, second.client, session.ID) {
 		t.Error("the list of the other Daemon shows the conversation as idle")
 	}
-	eventually(t, "the stream to move", func() bool { watched.mu.Lock(); defer watched.mu.Unlock(); return len(watched.states) > 1 })
+	testkit.Eventually(t, "the stream to move", func() bool { watched.mu.Lock(); defer watched.mu.Unlock(); return len(watched.states) > 1 })
 	// A stream skips the pieces written while it still reads what is stored, so the reply goes on until one arrives.
-	eventually(t, "the reply as it is written", func() bool { older.say("more "); return watched.text() != "" })
+	testkit.Eventually(t, "the reply as it is written", func() bool { older.say("more "); return watched.text() != "" })
 	older.say("last")
-	eventually(t, "the next piece", func() bool { return strings.HasSuffix(watched.text(), "more last") })
+	testkit.Eventually(t, "the next piece", func() bool { return strings.HasSuffix(watched.text(), "more last") })
 	sent, err := second.client.Send(ctx, session.ID, contract.Message{Kind: contract.MessageSteer, Text: "also this"})
 	if err != nil || !sent.Queued {
 		t.Errorf("a message through the other Daemon: %+v, %v, want it queued in the Run", sent, err)
@@ -206,13 +206,13 @@ func TestAClientFollowsARunOfAnotherDaemon(t *testing.T) {
 	if err := second.client.Abort(ctx, session.ID); err != nil {
 		t.Fatalf("Abort: %v", err)
 	}
-	eventually(t, "the Run to end", func() bool { return len(watched.ends()) > 0 })
-	eventually(t, "both lists to show it idle", func() bool {
+	testkit.Eventually(t, "the Run to end", func() bool { return len(watched.ends()) > 0 })
+	testkit.Eventually(t, "both lists to show it idle", func() bool {
 		return !running(t, first.client, session.ID) && !running(t, second.client, session.ID)
 	})
 
 	second.run(session.ID, "go on", newer, 1)
-	eventually(t, "the reply of the second Daemon", func() bool { return len(watched.ends()) == 2 })
+	testkit.Eventually(t, "the reply of the second Daemon", func() bool { return len(watched.ends()) == 2 })
 	if got := watched.ends(); got[0] != core.RunStatusCanceled || got[1] != core.RunStatusCompleted {
 		t.Errorf("the Runs ended %v, want canceled and completed", got)
 	}
@@ -251,7 +251,7 @@ func TestATaskOfAnotherDaemonIsListedAndStopped(t *testing.T) {
 	if err != nil || len(tasks) != 2 || !tasks[0].Running || !tasks[1].Running {
 		t.Fatalf("the tasks through the other Daemon: %+v, %v, want two that run", tasks, err)
 	}
-	eventually(t, "the output through the other Daemon", func() bool {
+	testkit.Eventually(t, "the output through the other Daemon", func() bool {
 		out, err := second.client.TaskOutput(ctx, tasks[0].ID, -4, 0)
 		return err == nil && out == contract.TaskOutput{Text: "tput", From: 2, Next: 6, Size: 6, Running: true}
 	})
@@ -276,7 +276,7 @@ func TestATaskOfAnotherDaemonIsListedAndStopped(t *testing.T) {
 	if err := second.client.Delete(ctx, session.ID); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	eventually(t, "the deleted conversation's task to end", func() bool { return first.local.Leases().Tasks == 0 })
+	testkit.Eventually(t, "the deleted conversation's task to end", func() bool { return first.local.Leases().Tasks == 0 })
 }
 
 // A Run goes by what the other Daemon left in the Session: its model is told

@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/core"
@@ -245,22 +246,17 @@ func testSinkStops(t *testing.T) {
 		t.Fatal("the sink got no Event")
 	}
 	// The sink is stuck; the Run must still settle and be saved.
-	deadline := time.Now().Add(10 * time.Second)
-	for {
+	settled := testkit.Within(testkit.HangLimit, func() bool {
 		view, err := r.runner.Record(ctx, id)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if runs := view.Runs; len(runs) == 2 && runs[1].Status == core.RunStatusCompleted {
-			break
-		}
-		if time.Now().After(deadline) {
-			close(release)
-			t.Fatal("the Run waited for a sink that stopped reading")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+		return len(view.Runs) == 2 && view.Runs[1].Status == core.RunStatusCompleted
+	})
 	close(release)
+	if !settled {
+		t.Fatal("the Run waited for a sink that stopped reading")
+	}
 	if err := <-finished; err != nil {
 		t.Fatalf("StreamRun: %v", err)
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/sessiondir"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -134,7 +135,7 @@ func TestACommandSeesItsSessionsScratchpadInItsEnvironment(t *testing.T) {
 	wantStatus(t, r, models.ToolResultStatusOK)
 	log := r.Metadata[contract.MetaLog]
 	want := filepath.Join(s.cfg.ScratchDir, "c")
-	poll(t, "the background command's output", func() bool { return readFile(t, log) == want+" exists" })
+	testkit.Eventually(t, "the background command's output", func() bool { return readFile(t, log) == want+" exists" })
 }
 
 // TestWriteAndEditAcceptThePathOfTheCallersScratchpad checks that write creates

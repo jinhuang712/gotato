@@ -110,7 +110,7 @@ func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
 	if err := podA.startRun(ctx, s.ID, contract.Prompt{Text: "stay alive"}); err != nil {
 		t.Fatalf("podA startRun: %v", err)
 	}
-	eventually(t, "podA holds live claim", func() bool {
+	testkit.Eventually(t, "podA holds live claim", func() bool {
 		_, ok := podB.h.activeWriter(ctx, s.ID)
 		return ok
 	})
@@ -131,7 +131,7 @@ func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
 	mA.say("still running")
 	mA.says <- models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}
 	close(mA.says)
-	eventually(t, "podA finishes cleanly without interruption", func() bool {
+	testkit.Eventually(t, "podA finishes cleanly without interruption", func() bool {
 		rec, err := store.Open(ctx, shared.Records, s.ID)
 		if err != nil {
 			return false
@@ -207,7 +207,7 @@ func TestCrossInstanceNonDefaultProfileAndSearchRunning(t *testing.T) {
 	if err := cliA.Prompt(ctx, s.ID, contract.Prompt{Text: "pineapple express"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "podB search shows Running == true", func() bool {
+	testkit.Eventually(t, "podB search shows Running == true", func() bool {
 		res, err := cliB.Search(ctx, contract.SearchQuery{Text: "pineapple"})
 		return err == nil && len(res.Sessions) == 1 && res.Sessions[0].Session.Running
 	})
@@ -228,7 +228,7 @@ func TestRefusedSSEFallsBackAndSignalsMoved(t *testing.T) {
 	}
 	heldByPeer(t, shared, s.ID, "remote-refused", closedLoopbackURL(t))
 
-	reqCtx, cancel := context.WithTimeout(ctx, waitFor)
+	reqCtx, cancel := context.WithTimeout(ctx, testkit.HangLimit)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(reqCtx, http.MethodGet, podB.server.URL+path(contract.RuntimeRouteStream, s.ID), http.NoBody)
 	resp, err := podB.server.Client().Do(req)

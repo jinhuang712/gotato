@@ -105,7 +105,7 @@ func TestStreamingRoutesAnswerCapacityBeforeTheStream(t *testing.T) {
 		_, _ = runner.Run(context.Background(), host.RunRequest{Prompt: "hold"})
 	}()
 	t.Cleanup(func() { close(gate); <-held })
-	waitUntil(t, time.Now().Add(10*time.Second), "the held Run did not reach the model", func() bool { return model.Calls() > 0 })
+	testkit.Eventually(t, "the held Run to reach the model", func() bool { return model.Calls() > 0 })
 	fresh, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "gated"})
 	if err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func fullServer(t *testing.T) (*httptest.Server, *host.Runner) {
 		_, _ = runner.Run(context.Background(), host.RunRequest{Prompt: "hold"})
 	}()
 	t.Cleanup(func() { close(gate); <-held })
-	waitUntil(t, time.Now().Add(5*time.Second), "the held Run did not reach the model", func() bool { return model.Calls() > 0 })
+	testkit.Eventually(t, "the held Run to reach the model", func() bool { return model.Calls() > 0 })
 	return server, runner
 }
 

@@ -413,7 +413,7 @@ func untilItWaits(t *testing.T, step func()) (over <-chan struct{}) {
 		step()
 	})
 	label := strconv.Quote(t.Name())
-	eventually(t, "the step to wait for a lock", func() bool {
+	testkit.Eventually(t, "the step to wait for a lock", func() bool {
 		var stacks strings.Builder
 		if err := pprof.Lookup("goroutine").WriteTo(&stacks, 1); err != nil {
 			t.Fatal(err)

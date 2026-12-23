@@ -233,7 +233,7 @@ func assertZeroShellRequests(t *testing.T, reqs []models.ModelRequest, lookup *m
 
 func waitSessionCompleted(t *testing.T, cli *client.Client, id string, minMessages int) {
 	t.Helper()
-	eventually(t, "session completed", func() bool {
+	testkit.Eventually(t, "session completed", func() bool {
 		got, err := cli.Session(t.Context(), id)
 		return err == nil && !got.Running && got.Last != nil && got.Last.Status == string(core.RunStatusCompleted) && got.Messages >= minMessages
 	})

@@ -28,7 +28,7 @@ func TestAPromptRunsOnAfterItsRequestEnds(t *testing.T) {
 	}
 	r.server.CloseClientConnections()
 	release()
-	eventually(t, "a completed run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "a completed run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 }
 
 // A Prompt is refused before admission with the runtime's status and code.
@@ -89,18 +89,18 @@ func TestTheTitleComesFromThePromptThenFromTheAgent(t *testing.T) {
 		t.Fatalf("prompt = %d", status)
 	}
 	stored := func() string { return r.metadata(s.ID)[contract.SessionTitle] }
-	eventually(t, "the prompt's title stored", func() bool {
+	testkit.Eventually(t, "the prompt's title stored", func() bool {
 		return stored() == "The login page fails for every user who has a long password…"
 	})
 	release()
-	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	eventually(t, "the reported title", func() bool { return r.session(s.ID).Title == "Fix login" })
-	eventually(t, "the reported title stored", func() bool { return stored() == "Fix login" })
-	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	testkit.Eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the reported title", func() bool { return r.session(s.ID).Title == "Fix login" })
+	testkit.Eventually(t, "the reported title stored", func() bool { return stored() == "Fix login" })
+	testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "again"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d", status)
 	}
-	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
 	if got := r.metadata(s.ID)[contract.SessionTitle]; got != "Fix login" {
 		t.Errorf("stored title after the second run = %q, want Fix login", got)
 	}
@@ -124,7 +124,7 @@ func TestRunningAndLeases(t *testing.T) {
 		t.Errorf("running %v leases %+v, want running and 1 run", r.session(s.ID).Running, r.h.Leases())
 	}
 	release()
-	eventually(t, "the run to end", func() bool { return !r.session(s.ID).Running && r.h.Leases().Runs == 0 })
+	testkit.Eventually(t, "the run to end", func() bool { return !r.session(s.ID).Running && r.h.Leases().Runs == 0 })
 	tasks.set(2)
 	if got := r.h.Leases().Tasks; got != 2 {
 		t.Errorf("tasks lease = %d, want 2", got)
@@ -149,7 +149,7 @@ func TestMessagesQueueOrStartARun(t *testing.T) {
 		t.Fatalf("message during a run = %d %+v, want 202 queued", status, sent)
 	}
 	release()
-	eventually(t, "the run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) >= 1 })
+	testkit.Eventually(t, "the run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) >= 1 })
 	events, err := r.h.Runner().Events(t.Context(), s.ID)
 	if err != nil {
 		t.Fatal(err)
@@ -186,7 +186,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 		if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 			t.Fatalf("prompt %d = %d", i, status)
 		}
-		eventually(t, "the run and its admission to end", func() bool { return r.h.Leases().Runs == 0 })
+		testkit.Eventually(t, "the run and its admission to end", func() bool { return r.h.Leases().Runs == 0 })
 	}
 	mu.Lock()
 	defer mu.Unlock()
@@ -268,7 +268,7 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 	if err != nil || sent.Queued {
 		t.Fatalf("queueOrStart steer fallback = %+v, %v; want Queued=false, nil", sent, err)
 	}
-	eventually(t, "fallback run completed", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "fallback run completed", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if got := saves.Load(); got != 1 {
 		t.Fatalf("attachment saves on steer fallback = %d, want 1", got)
 	}

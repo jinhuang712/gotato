@@ -13,13 +13,14 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // waitGone waits until no process has pid.
 func waitGone(t *testing.T, pid int) {
 	t.Helper()
-	poll(t, "the child to end", func() bool {
+	testkit.Eventually(t, "the child to end", func() bool {
 		return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH)
 	})
 }
@@ -92,7 +93,7 @@ func TestBackgroundTaskStopHintKillsChildProcessGroup(t *testing.T) {
 	stop := call(t, s, contract.ToolBash, contract.BashArgs{Command: cmd})
 	wantStatus(t, stop, models.ToolResultStatusOK)
 	waitGone(t, child)
-	poll(t, "background task stops", func() bool { return s.Running() == 0 })
+	testkit.Eventually(t, "background task stops", func() bool { return s.Running() == 0 })
 }
 
 // A background task whose wrapper shell exits immediately stays running while

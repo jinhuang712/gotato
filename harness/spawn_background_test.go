@@ -52,13 +52,13 @@ func TestSpawnDetachForkSurvivesParentDeleteAndHumanResetsDepth(t *testing.T) {
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "launch-detach"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "parent done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "parent done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	tr, _ := r.findToolResult(parent.ID, "sd1")
 	if tr == nil {
 		t.Fatal("missing detach spawn tool result")
 	}
 	childID := tr.Metadata[contract.MetaSessionID]
-	eventually(t, "detach child done", func() bool {
+	testkit.Eventually(t, "detach child done", func() bool {
 		return r.runsEnded(childID, core.RunStatusCompleted) == 1 && r.h.Runner().ActiveRuns() == 0
 	})
 
@@ -67,7 +67,7 @@ func TestSpawnDetachForkSurvivesParentDeleteAndHumanResetsDepth(t *testing.T) {
 	if info.SpawnMode != contract.SpawnModeDetach || info.CollabGroup == "" {
 		t.Fatalf("detached session info = %+v", info)
 	}
-	eventually(t, "parent settled", func() bool { return !r.session(parent.ID).Running })
+	testkit.Eventually(t, "parent settled", func() bool { return !r.session(parent.ID).Running })
 	if code := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, parent.ID), nil, nil); code/100 != 2 {
 		t.Fatalf("delete parent = %d", code)
 	}
@@ -77,7 +77,7 @@ func TestSpawnDetachForkSurvivesParentDeleteAndHumanResetsDepth(t *testing.T) {
 	if status, code := r.prompt(childID, contract.Prompt{Text: "human-now-spawn"}); status != http.StatusAccepted {
 		t.Fatalf("human prompt on detached = %d %s", status, code)
 	}
-	eventually(t, "detached human turn done", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "detached human turn done", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
 	r.wantSpawnReport(childID, "sub-after-human", "grand-ok")
 }
 
@@ -114,13 +114,13 @@ func TestSpawnNotifyWakesIdleParentOnce(t *testing.T) {
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "start-bg"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "parent initial run done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "parent initial run done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	tr, _ := r.findToolResult(parent.ID, "sn1")
 	childID := tr.Metadata[contract.MetaSessionID]
 
 	close(releaseChild)
-	eventually(t, "parent woken by callback", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 2 })
-	eventually(t, "child marked notified", func() bool { return r.metadata(childID)[contract.SessionNotified] == "true" })
+	testkit.Eventually(t, "parent woken by callback", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "child marked notified", func() bool { return r.metadata(childID)[contract.SessionNotified] == "true" })
 
 	// Derived reconciliation must not double-deliver once notified is persisted.
 	r.h.reconcilePendingNotifies(parent.ID)
@@ -170,7 +170,7 @@ func TestSpawnNotifyRespectsHumanStoppedAndClearsOnPrompt(t *testing.T) {
 	if code := r.stop(parent.ID); code/100 != 2 {
 		t.Fatalf("stop = %d", code)
 	}
-	eventually(t, "parent canceled", func() bool { return r.runsEnded(parent.ID, core.RunStatusCanceled) == 1 })
+	testkit.Eventually(t, "parent canceled", func() bool { return r.runsEnded(parent.ID, core.RunStatusCanceled) == 1 })
 	if got := r.metadata(parent.ID)[contract.SessionHumanStopped]; got != "true" {
 		t.Fatalf("human_stopped metadata = %q, want true", got)
 	}
@@ -178,7 +178,7 @@ func TestSpawnNotifyRespectsHumanStoppedAndClearsOnPrompt(t *testing.T) {
 	close(releaseChild)
 	tr, _ := r.findToolResult(parent.ID, "sn-stop")
 	childID := tr.Metadata[contract.MetaSessionID]
-	eventually(t, "bg child done", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "bg child done", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 1 })
 	time.Sleep(80 * time.Millisecond)
 	if got := r.runsEnded(parent.ID, core.RunStatusCompleted); got != 0 {
 		t.Fatalf("human-stopped parent auto-woke %d times, want 0", got)
@@ -188,7 +188,7 @@ func TestSpawnNotifyRespectsHumanStoppedAndClearsOnPrompt(t *testing.T) {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "resume-by-human"}); status != http.StatusAccepted {
 		t.Fatalf("resume prompt = %d %s", status, code)
 	}
-	eventually(t, "parent resumed", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) >= 1 })
+	testkit.Eventually(t, "parent resumed", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) >= 1 })
 	if got := r.metadata(parent.ID)[contract.SessionHumanStopped]; got != "" {
 		t.Fatalf("human_stopped after human prompt = %q, want cleared", got)
 	}
@@ -222,13 +222,13 @@ func TestSpawnWaitCancelPreservesSessionIDAndAbortsChild(t *testing.T) {
 	if code := r.stop(parent.ID); code/100 != 2 {
 		t.Fatalf("stop = %d", code)
 	}
-	eventually(t, "parent canceled", func() bool { return r.runsEnded(parent.ID, core.RunStatusCanceled) == 1 })
+	testkit.Eventually(t, "parent canceled", func() bool { return r.runsEnded(parent.ID, core.RunStatusCanceled) == 1 })
 	tr, _ := r.findToolResult(parent.ID, "sw-cancel")
 	if tr == nil || tr.Status != models.ToolResultStatusCanceled || tr.Metadata[contract.MetaSessionID] == "" {
 		t.Fatalf("canceled spawn result = %+v", tr)
 	}
 	childID := tr.Metadata[contract.MetaSessionID]
-	eventually(t, "child aborted", func() bool { return r.runsEnded(childID, core.RunStatusCanceled) == 1 })
+	testkit.Eventually(t, "child aborted", func() bool { return r.runsEnded(childID, core.RunStatusCanceled) == 1 })
 }
 
 func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
@@ -266,7 +266,7 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "make-helpers"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "parent done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "parent done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	<-childRunning
 	trH1, _ := r.findToolResult(parent.ID, "h1")
 	helperID := trH1.Metadata[contract.MetaSessionID]
@@ -303,7 +303,7 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 
 	// Wait for the deleted helper's async watcher to release its spawn slot
 	// before asserting the full concurrent cap.
-	eventually(t, "deleted helper spawn slot released", func() bool {
+	testkit.Eventually(t, "deleted helper spawn slot released", func() bool {
 		return r.h.orch.activeSpawnSlots() == 0
 	})
 

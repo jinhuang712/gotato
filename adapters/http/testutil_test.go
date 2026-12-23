@@ -74,18 +74,6 @@ func newSession(t *testing.T, server *httptest.Server, agent string) string {
 	return created.ID
 }
 
-// waitUntil polls until done, and fails the test with what did not happen if it
-// has not by the deadline.
-func waitUntil(t *testing.T, deadline time.Time, failure string, done func() bool) {
-	t.Helper()
-	for !done() {
-		if time.Now().After(deadline) {
-			t.Fatal(failure)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-}
-
 // openAtEnd returns the func that opens gate, once, and calls it when the test
 // ends, so that a failed test leaves no model call waiting.
 func openAtEnd(t *testing.T, gate chan struct{}) func() {

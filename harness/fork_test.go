@@ -131,7 +131,7 @@ func TestAForkWhileARunGoes(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
 	if status := r.do(http.MethodPost, path(contract.RouteFork, s.ID), contract.Fork{}, nil); status != http.StatusConflict {
 		t.Errorf("a fork of the whole while a Run goes = %d, want 409", status)
 	}
@@ -140,7 +140,7 @@ func TestAForkWhileARunGoes(t *testing.T) {
 		t.Errorf("the fork is %+v", fork)
 	}
 	release()
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	// The message, the notice of the tools and the reply.
 	if whole := r.fork(s.ID, ""); whole.Messages != 3 {
 		t.Errorf("the fork of the whole holds %d messages, want 3", whole.Messages)

@@ -21,7 +21,7 @@ func TestARefusedPromptReadsNoServer(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
 	if got := provider.readCount(); got != 1 {
 		t.Errorf("the admission read the servers %d times, want once", got)
 	}
@@ -94,7 +94,7 @@ func TestARefusedPromptDuringAListingDropsNoTool(t *testing.T) {
 		t.Fatalf("concurrent prompt = %d %s, want 409 busy", status, code)
 	}
 	close(slow.release)
-	eventually(t, "run 1 done", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "run 1 done", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 
 	if sent, _ := model.LastRequest(); !slices.Equal(serverTools(sent), []string{"fix.lookup"}) {
 		t.Fatalf("the first Turn tells of the tools %q, want the listed one", serverTools(sent))
@@ -121,8 +121,8 @@ func TestAStopDuringTheFirstListingKeepsNothing(t *testing.T) {
 			if status := r.do(http.MethodPost, path(contract.RuntimeRouteAbort, s.ID), nil, nil); status != http.StatusAccepted {
 				t.Fatalf("abort = %d", status)
 			}
-			eventually(t, "the stopped Run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
-			eventually(t, "the Session to be idle", func() bool { return !r.session(s.ID).Running })
+			testkit.Eventually(t, "the stopped Run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+			testkit.Eventually(t, "the Session to be idle", func() bool { return !r.session(s.ID).Running })
 			close(slow.release)
 			if elsewhere == "another Daemon" {
 				if err := r.h.Close(t.Context()); err != nil {

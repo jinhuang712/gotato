@@ -103,7 +103,7 @@ func (d *detachRig) remove(id string) {
 // no Run of it is going: a report that woke it is in its Record by then.
 func (d *detachRig) callbacks(id string) []string {
 	d.t.Helper()
-	eventually(d.t, "the Session to be idle", func() bool { return !d.h.isAdmitted(id) })
+	testkit.Eventually(d.t, "the Session to be idle", func() bool { return !d.h.isAdmitted(id) })
 	var from []string
 	for _, event := range d.storedOf(id) {
 		if e, ok := event.(core.MessageCommitted); ok {
@@ -117,7 +117,7 @@ func (d *detachRig) callbacks(id string) []string {
 
 func (d *detachRig) ended(id string) {
 	d.t.Helper()
-	eventually(d.t, "the helper's Run", func() bool { return d.runsEnded(id, core.RunStatusCompleted) == 1 && !d.h.isAdmitted(id) })
+	testkit.Eventually(d.t, "the helper's Run", func() bool { return d.runsEnded(id, core.RunStatusCompleted) == 1 && !d.h.isAdmitted(id) })
 }
 
 // A background helper that is detached while it runs goes on as a Session of
@@ -148,8 +148,8 @@ func TestADetachedHelperRunsOnAndReportsToNobody(t *testing.T) {
 
 	d.release()
 	d.ended(child)
-	eventually(t, "the other's report", func() bool { return slices.Contains(d.callbacks(parent), other) })
-	eventually(t, "the slots", func() bool { return d.h.orch.activeSpawnSlots() == 0 })
+	testkit.Eventually(t, "the other's report", func() bool { return slices.Contains(d.callbacks(parent), other) })
+	testkit.Eventually(t, "the slots", func() bool { return d.h.orch.activeSpawnSlots() == 0 })
 	// Whatever finds the Run ended now has nothing to report.
 	d.h.deliverNotify(child, parent, core.RunStatusCompleted, "late")
 	d.h.reconcilePendingNotifies("")
@@ -219,7 +219,7 @@ func TestADetachWaitsForAReportOnItsWay(t *testing.T) {
 	if meta := d.metadata(child); meta[contract.SessionNotified] != "true" || meta[contract.SessionSpawnMode] != contract.SpawnModeDetach {
 		t.Errorf("metadata after = %v", meta)
 	}
-	eventually(t, "the report", func() bool { return slices.Equal(d.callbacks(id), []string{child}) })
+	testkit.Eventually(t, "the report", func() bool { return slices.Equal(d.callbacks(id), []string{child}) })
 }
 
 // A report that waits its turn while the helper is detached is not given, also
@@ -234,14 +234,14 @@ func TestADetachAlsoStopsTheReportOfADeletedHelper(t *testing.T) {
 	unlock := reporting.lock(child)
 	d.release()
 	d.ended(child)
-	eventually(t, "the report to wait its turn", func() bool { return reporting.users(child) == 2 })
+	testkit.Eventually(t, "the report to wait its turn", func() bool { return reporting.users(child) == 2 })
 	reconciled := make(chan struct{})
 	go func() { defer close(reconciled); d.h.deliverNotify(child, parent, core.RunStatusCompleted, "late") }()
-	eventually(t, "the second report to wait too", func() bool { return reporting.users(child) == 3 })
+	testkit.Eventually(t, "the second report to wait too", func() bool { return reporting.users(child) == 3 })
 	d.remove(child)
 	unlock()
 	<-reconciled
-	eventually(t, "the reports to be over", func() bool {
+	testkit.Eventually(t, "the reports to be over", func() bool {
 		d.h.orch.mu.Lock()
 		defer d.h.orch.mu.Unlock()
 		return len(d.h.orch.deliveries) == 0
@@ -316,7 +316,7 @@ func TestADetachedSessionOutlivesItsParent(t *testing.T) {
 		t.Error("the detached Session was stopped with its parent")
 	}
 	d.release()
-	eventually(t, "both Runs", func() bool { return d.runsEnded(child, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "both Runs", func() bool { return d.runsEnded(child, core.RunStatusCompleted) == 2 })
 	if got := d.runsEnded(child, core.RunStatusCanceled); got != 0 {
 		t.Errorf("%d Runs were canceled", got)
 	}
@@ -392,8 +392,8 @@ func TestAForkedHelperLeavesOnlyWithItsHistory(t *testing.T) {
 		t.Errorf("helpers after a refusal = %d, want 1", got)
 	}
 	d.release()
-	eventually(t, "the report", func() bool { return slices.Equal(d.callbacks(parent), []string{bound}) })
-	eventually(t, "the parent", func() bool { return !d.session(parent).Running })
+	testkit.Eventually(t, "the report", func() bool { return slices.Equal(d.callbacks(parent), []string{bound}) })
+	testkit.Eventually(t, "the parent", func() bool { return !d.session(parent).Running })
 
 	d.remove(parent)
 	d.completes(whole, contract.Prompt{Text: "still there?"}, 2)

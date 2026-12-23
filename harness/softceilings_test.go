@@ -78,7 +78,7 @@ func TestTheStoredSessionsSayWhatACompactionCosts(t *testing.T) {
 		if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 			t.Fatalf("prompt = %d %s", status, code)
 		}
-		eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+		testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	}
 	answer, _ := r.softCeilingsOf("?suggest=true")
 	if answer.Compactions != 0 || answer.NeedsCompactions != softceiling.NeedsCompactions {

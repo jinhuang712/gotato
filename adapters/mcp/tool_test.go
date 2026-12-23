@@ -16,6 +16,7 @@ import (
 
 	gmcp "github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -292,16 +293,11 @@ func TestProgressNotificationsAreForwarded(t *testing.T) {
 				t.Fatalf("%v %+v", err, result)
 			}
 			// A notification may arrive just after the result: wait for both.
-			deadline := time.Now().Add(5 * time.Second)
-			for {
+			testkit.Eventually(t, "both notifications", func() bool {
 				mu.Lock()
-				n := len(got)
-				mu.Unlock()
-				if n >= 2 || time.Now().After(deadline) {
-					break
-				}
-				time.Sleep(5 * time.Millisecond)
-			}
+				defer mu.Unlock()
+				return len(got) >= 2
+			})
 			mu.Lock()
 			defer mu.Unlock()
 			if !slices.Equal(got, []string{"reading", "2/3"}) {

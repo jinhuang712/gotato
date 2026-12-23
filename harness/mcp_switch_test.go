@@ -326,7 +326,7 @@ func (r *scheduleRig) firesWithout(when string, off ...string) {
 	last := r.schedule()
 	r.clk.set(r.clk.now().Add(6 * time.Minute))
 	r.h.orch.sched.poke()
-	eventually(r.t, "the schedule to fire "+when, func() bool {
+	testkit.Eventually(r.t, "the schedule to fire "+when, func() bool {
 		now := r.schedule()
 		return now.RunCount == last.RunCount+1 && now.LastSessionID != last.LastSessionID && intervalFiringEnded(r.h.orch.sched)
 	})
@@ -427,7 +427,7 @@ func TestADetachedScheduleOfALostSessionKeepsWhatWasOffAtFirst(t *testing.T) {
 	if err := r.h.Runner().DeleteSession(t.Context(), parent); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the Daemon to forget the Session", func() bool {
+	testkit.Eventually(t, "the Daemon to forget the Session", func() bool {
 		_, ok := r.h.sessions.get(parent)
 		return !ok
 	})

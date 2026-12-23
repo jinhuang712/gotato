@@ -115,9 +115,9 @@ func TestAMessageStoppedAndSentAgainLeavesNoTrace(t *testing.T) {
 			if status, code := r.prompt(s.ID, contract.Prompt{Text: "frist"}); status != http.StatusAccepted {
 				t.Fatalf("prompt = %d %s", status, code)
 			}
-			eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+			testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
 			r.stop(s.ID)
-			eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
+			testkit.Eventually(t, "the stopped run", func() bool { return r.runsEnded(s.ID, core.RunStatusCanceled) == 1 })
 			release()
 			r.completes(s.ID, contract.Prompt{Text: "first", Before: r.messageID(s.ID, "frist")}, 1)
 			holds(t, model, "first", offered)
@@ -156,12 +156,12 @@ func TestAPromptThatCannotGoBackIsRefused(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "again", Before: r.messageID(s.ID, "first")}); status != http.StatusConflict {
 		t.Errorf("going back while a Run goes = %d %s, want 409", status, code)
 	}
 	release()
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "again", Before: "no-such-message"}); status != http.StatusBadRequest {
 		t.Errorf("going back to no message = %d %s, want 400", status, code)
 	}

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/journaltest"
@@ -221,16 +220,8 @@ func countStored(t *testing.T, st store.Records, id string, kind core.EventKind)
 // holds waits for it instead of guessing a delay.
 func waitStored(t *testing.T, st store.Records, id string, kind core.EventKind, n int) {
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
-	for {
-		count := countStored(t, st, id, kind)
-		if count >= n {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the Record of %s never held %d %s Events (has %d)", id, n, kind, count)
-		}
-		time.Sleep(time.Millisecond)
+	if !testkit.Within(testkit.HangLimit, func() bool { return countStored(t, st, id, kind) >= n }) {
+		t.Fatalf("the Record of %s never held %d %s Events (has %d)", id, n, kind, countStored(t, st, id, kind))
 	}
 }
 

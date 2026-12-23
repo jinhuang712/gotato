@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -100,7 +101,7 @@ func TestTheClientsAreToldAsAServerConnectsAndStops(t *testing.T) {
 	mustEcho(t, named(t, sets, "fix"), "x")
 	l.expect(t, "the same tools again", connected)
 	release()
-	eventually(t, "the idle stop to be told", func() bool { return len(l.states()) > 1 })
+	testkit.Eventually(t, "the idle stop to be told", func() bool { return len(l.states()) > 1 })
 	l.expect(t, "the idle stop", connected, idle)
 	time.Sleep(4 * p.grace)
 	sets, release = admit(p)

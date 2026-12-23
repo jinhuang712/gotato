@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // pong is a whole Anthropic Messages stream that says "pong".
@@ -96,7 +97,7 @@ func TestAKeyWrittenLaterServesTheNextPrompt(t *testing.T) {
 		t.Fatalf("prompt once the key is written = %d %s, want 202", status, code)
 	}
 	expect(t, kinds, contract.NoticeCatalog, "once the key is seen")
-	eventually(t, "the Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if got := seen.all(); len(got) != 1 || got[0] != "late-key" {
 		t.Errorf("the provider saw the keys %q, want one request with late-key", got)
 	}
@@ -117,7 +118,7 @@ func TestAChangedKeyIsUsedByTheNextRun(t *testing.T) {
 		if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 			t.Fatalf("prompt with the key %s = %d %s, want 202", key, status, code)
 		}
-		eventually(t, "the Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == run+1 })
+		testkit.Eventually(t, "the Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == run+1 })
 	}
 	if got := seen.all(); len(got) != 2 || got[0] != "first" || got[1] != "second" {
 		t.Errorf("the provider saw the keys %q, want first then second", got)

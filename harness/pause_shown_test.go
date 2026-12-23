@@ -3,6 +3,8 @@ package harness
 import (
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // The Clients are told when one Session stops pausing as another starts to, though
@@ -39,7 +41,7 @@ func TestWatchPausingTellsWhichSessionsArePausing(t *testing.T) {
 		select {
 		case <-client.wake:
 			_, _ = client.drain()
-		case <-time.After(waitFor):
+		case <-time.After(testkit.HangLimit):
 			t.Fatalf("no notice of %s", what)
 		}
 	}

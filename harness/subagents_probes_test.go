@@ -49,12 +49,12 @@ func measureSpawnLatency(t *testing.T, ctxMode string, sampleCount int) (p50, p9
 		if status, code := r.prompt(parent.ID, contract.Prompt{Text: "seed-history"}); status != http.StatusAccepted {
 			t.Fatalf("seed prompt = %d %s", status, code)
 		}
-		eventually(t, "seed completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+		testkit.Eventually(t, "seed completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	}
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "bench-parent"}); status != http.StatusAccepted {
 		t.Fatalf("bench prompt = %d %s", status, code)
 	}
-	eventually(t, "bench completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == wantRuns })
+	testkit.Eventually(t, "bench completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == wantRuns })
 
 	samples := make([]float64, 0, sampleCount)
 	for i := range sampleCount {
@@ -111,7 +111,7 @@ func measureParallelSpeedup(t *testing.T, count int, delay time.Duration) (speed
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "fanout-8"}); status != http.StatusAccepted {
 		t.Fatalf("fanout prompt = %d %s", status, code)
 	}
-	eventually(t, "a Run whose helpers all go at once", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "a Run whose helpers all go at once", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	wallMS = float64(time.Since(start)) / float64(time.Millisecond)
 	seqMS := float64(count) * float64(delay.Milliseconds())
 	return seqMS / wallMS, wallMS
@@ -179,7 +179,7 @@ func runSingleInterruptProbe(t *testing.T) float64 {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "boot-target"}); status != http.StatusAccepted {
 		t.Fatalf("boot prompt = %d %s", status, code)
 	}
-	eventually(t, "boot completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "boot completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	tr, _ := r.findToolResult(parent.ID, "sp-target")
 	if tr == nil || tr.Metadata[contract.MetaSessionID] == "" {
 		t.Fatalf("missing sp-target session_id: %+v", tr)
@@ -202,7 +202,7 @@ func runSingleInterruptProbe(t *testing.T) float64 {
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for interrupted peer wakeup")
 	}
-	eventually(t, "interrupt settles", func() bool { return r.h.Runner().ActiveRuns() == 0 })
+	testkit.Eventually(t, "interrupt settles", func() bool { return r.h.Runner().ActiveRuns() == 0 })
 	return float64(arrived.Sub(time.Unix(0, sendStart.Load()))) / float64(time.Millisecond)
 }
 
@@ -253,7 +253,7 @@ func measureConcurrentFootprint(t *testing.T, sessions int) (heapKB, goroutines 
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "warmup"}); status != http.StatusAccepted {
 		t.Fatalf("warmup = %d %s", status, code)
 	}
-	eventually(t, "warmup idle", func() bool { return r.h.Runner().ActiveRuns() == 0 })
+	testkit.Eventually(t, "warmup idle", func() bool { return r.h.Runner().ActiveRuns() == 0 })
 
 	beforeHeap, beforeG := snapshotRuntime()
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "spawn-batch"}); status != http.StatusAccepted {
@@ -266,7 +266,7 @@ func measureConcurrentFootprint(t *testing.T, sessions int) (heapKB, goroutines 
 	}
 	afterHeap, afterG := snapshotRuntime()
 	close(release)
-	eventually(t, "batch drains", func() bool { return r.h.Runner().ActiveRuns() == 0 })
+	testkit.Eventually(t, "batch drains", func() bool { return r.h.Runner().ActiveRuns() == 0 })
 
 	if afterHeap > beforeHeap {
 		heapKB = float64(afterHeap-beforeHeap) / float64(sessions) / 1024.0

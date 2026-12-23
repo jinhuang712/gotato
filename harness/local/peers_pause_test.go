@@ -58,7 +58,7 @@ func TestAClientPausesARunOfAnotherDaemon(t *testing.T) {
 	if err := first.client.Prompt(ctx, session.ID, contract.Prompt{Text: "hello"}); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
-	eventually(t, "the model call", func() bool { return len(older.Requests()) == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return len(older.Requests()) == 1 })
 	if info := shown(t, second.client, session.ID); !info.Running || info.Pause != "" {
 		t.Errorf("before the pause the other Daemon shows running %v, pause %q", info.Running, info.Pause)
 	}
@@ -74,7 +74,7 @@ func TestAClientPausesARunOfAnotherDaemon(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = notices.Close() })
 	close(reply)
-	patience, cancel := context.WithTimeout(ctx, waitFor)
+	patience, cancel := context.WithTimeout(ctx, testkit.HangLimit)
 	defer cancel()
 	for shown(t, second.client, session.ID).Pause != contract.PausePaused {
 		if _, err := notices.Next(patience); err != nil {
@@ -88,12 +88,12 @@ func TestAClientPausesARunOfAnotherDaemon(t *testing.T) {
 	if err := second.client.Resume(ctx, session.ID); err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
-	eventually(t, "the Run to end", func() bool { return len(watched.ends()) == 1 })
+	testkit.Eventually(t, "the Run to end", func() bool { return len(watched.ends()) == 1 })
 	if ends, starts := watched.ends(), watched.starts(); ends[0] != core.RunStatusCompleted || starts != 1 {
 		t.Errorf("%d Runs started and ended %v, want the one completed", starts, ends)
 	}
 	for name, c := range map[string]*client.Client{"first": first.client, "second": second.client} {
-		eventually(t, "the "+name+" Daemon to show it idle", func() bool {
+		testkit.Eventually(t, "the "+name+" Daemon to show it idle", func() bool {
 			info := shown(t, c, session.ID)
 			return info.ID != "" && !info.Running && info.Pause == ""
 		})
@@ -158,7 +158,7 @@ func newSplitDesk(t *testing.T) *splitDesk {
 	if err := d.first.client.Prompt(t.Context(), d.root, contract.Prompt{Text: "hand it over"}); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
-	eventually(t, "the root to hand its work over and end", func() bool {
+	testkit.Eventually(t, "the root to hand its work over and end", func() bool {
 		return d.show(d.root).Last != nil && !d.show(d.root).Running
 	})
 	helpers, err := d.second.client.Helpers(t.Context(), d.root)
@@ -167,7 +167,7 @@ func newSplitDesk(t *testing.T) *splitDesk {
 	}
 	d.helper = helpers[0].ID
 	// The two requests of the root, and the one of the helper.
-	eventually(t, "the helper's model call", func() bool { return len(d.older.Requests()) == 3 })
+	testkit.Eventually(t, "the helper's model call", func() bool { return len(d.older.Requests()) == 3 })
 	return d
 }
 
@@ -185,14 +185,14 @@ func (d *splitDesk) show(session string) contract.SessionInfo {
 func (d *splitDesk) parks(sessions ...string) {
 	d.t.Helper()
 	for _, session := range sessions {
-		eventually(d.t, "the Run to wait", func() bool { return d.show(session).Pause == contract.PausePaused })
+		testkit.Eventually(d.t, "the Run to wait", func() bool { return d.show(session).Pause == contract.PausePaused })
 	}
 }
 
 // completes waits until the Run of the Session has completed.
 func (d *splitDesk) completes(session string) {
 	d.t.Helper()
-	eventually(d.t, "the Run to complete", func() bool {
+	testkit.Eventually(d.t, "the Run to complete", func() bool {
 		info := d.show(session)
 		return info.Pause == "" && info.Last != nil && info.Last.Status == string(core.RunStatusCompleted)
 	})
@@ -247,11 +247,11 @@ func TestAHelperWokenInAnotherDaemonWaitsForThePause(t *testing.T) {
 			close(d.helped)
 			d.completes(d.helper)
 			// The root answers the report of the helper in the first Daemon.
-			eventually(t, "the root to hear of it", func() bool { return len(d.older.Requests()) == 5 && !d.show(d.root).Running })
+			testkit.Eventually(t, "the root to hear of it", func() bool { return len(d.older.Requests()) == 5 && !d.show(d.root).Running })
 			if err := d.second.client.Prompt(t.Context(), d.root, contract.Prompt{Text: "go on"}); err != nil {
 				t.Fatalf("Prompt: %v", err)
 			}
-			eventually(t, "the root's model call", func() bool { return len(d.newer.Requests()) == 1 })
+			testkit.Eventually(t, "the root's model call", func() bool { return len(d.newer.Requests()) == 1 })
 			d.pause()
 			close(d.rooted)
 			d.parks(d.root)
@@ -268,7 +268,7 @@ func TestAHelperWokenInAnotherDaemonWaitsForThePause(t *testing.T) {
 			if err := end(d); err != nil {
 				t.Fatalf("end the pause: %v", err)
 			}
-			eventually(t, "the helper's model call", func() bool { return len(d.older.Requests()) == 6 })
+			testkit.Eventually(t, "the helper's model call", func() bool { return len(d.older.Requests()) == 6 })
 			d.completes(d.helper)
 		})
 	}
@@ -294,7 +294,7 @@ func TestAPauseHoldsASessionAndItsHelperInTwoDaemons(t *testing.T) {
 			if err := d.second.client.Prompt(t.Context(), d.root, contract.Prompt{Text: "go on"}); err != nil {
 				t.Fatalf("Prompt: %v", err)
 			}
-			eventually(t, "the root's model call", func() bool { return len(d.newer.Requests()) == 1 })
+			testkit.Eventually(t, "the root's model call", func() bool { return len(d.newer.Requests()) == 1 })
 			d.pause()
 			close(d.helped)
 			close(d.rooted)

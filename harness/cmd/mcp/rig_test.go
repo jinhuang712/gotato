@@ -23,17 +23,13 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const (
-	// waitFor is how long a test polls for a state before it fails.
-	waitFor   = 20 * time.Second
-	pollEvery = 5 * time.Millisecond
-	// deskModel is the model a desk runs on unless a test replaces it.
-	deskModel = "anthropic/claude-haiku-5-5"
-)
+// deskModel is the model a desk runs on unless a test replaces it.
+const deskModel = "anthropic/claude-haiku-5-5"
 
 // newServer is an MCP server with no tool yet.
 func newServer(name string) *sdk.Server {
@@ -181,7 +177,7 @@ func openDesk(t *testing.T, cfg local.Config) *desk {
 	d.close = sync.OnceFunc(func() {
 		server.CloseClientConnections()
 		server.Close()
-		ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+		ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 		defer cancel()
 		if err := l.Close(ctx); err != nil {
 			t.Errorf("Close: %v", err)
@@ -213,34 +209,27 @@ func (d *desk) prompt(session, text string) {
 func (d *desk) run(session, text string) {
 	d.t.Helper()
 	d.prompt(session, text)
-	completed(d.t, d.client, session, waitFor)
-	eventually(d.t, "the Run to let go", func() bool { return d.local.Leases().Runs == 0 })
+	completed(d.t, d.client, session)
+	testkit.Eventually(d.t, "the Run to let go", func() bool { return d.local.Leases().Runs == 0 })
 }
 
 // completed waits until no Run of a Session goes and the last one completed.
-func completed(t *testing.T, c *client.Client, session string, limit time.Duration) {
+func completed(t *testing.T, c *client.Client, session string) {
 	t.Helper()
-	within(t, limit, "the Run to complete", func() bool {
+	completedWithin(t, c, session, testkit.HangLimit)
+}
+
+// completedWithin is completed for a real model, which takes its time.
+func completedWithin(t *testing.T, c *client.Client, session string, limit time.Duration) {
+	t.Helper()
+	var last contract.SessionInfo
+	done := testkit.Within(limit, func() bool {
 		got, err := c.Session(t.Context(), session)
+		last = got
 		return err == nil && !got.Running && got.Last != nil && got.Last.Status == string(core.RunStatusCompleted)
 	})
-}
-
-// eventually fails the test when ok does not hold within waitFor.
-func eventually(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	within(t, waitFor, what, ok)
-}
-
-// within fails the test when ok does not hold within limit.
-func within(t *testing.T, limit time.Duration, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(limit)
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(pollEvery)
+	if !done {
+		t.Fatalf("the Run did not complete within %s: %+v", limit, last)
 	}
 }
 

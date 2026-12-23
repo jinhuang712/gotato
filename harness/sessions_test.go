@@ -317,11 +317,11 @@ func TestModelAndEffortAreRemembered(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "anthropic/claude-opus-5-5", Effort: "low"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the first run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "again"}); status != http.StatusAccepted {
 		t.Fatalf("second prompt = %d", status)
 	}
-	eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "the second run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
 	got := r.session(s.ID)
 	if got.Model != "anthropic/claude-opus-5-5" || got.Effort != "low" {
 		t.Errorf("session %s@%s, want anthropic/claude-opus-5-5@low", got.Model, got.Effort)
@@ -354,7 +354,7 @@ func TestSessionsAreKeptAcrossRestarts(t *testing.T) {
 	if status, _ := second.prompt(s.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt after restart = %d", status)
 	}
-	eventually(t, "the run", func() bool { return second.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the run", func() bool { return second.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 }
 
 // RouteEvents sends sessions on create, Run start and Run end, and counts
@@ -390,7 +390,7 @@ func TestEventsNoticeSessions(t *testing.T) {
 	release()
 	expect(t, kinds, contract.NoticeSessions, "on run end")
 	cancel()
-	eventually(t, "the client to leave", func() bool { return r.h.Leases().Clients == 0 })
+	testkit.Eventually(t, "the client to leave", func() bool { return r.h.Leases().Clients == 0 })
 }
 
 // readNotices sends the kind of every frame of an events stream.
@@ -407,7 +407,7 @@ func readNotices(response *http.Response, kinds chan<- string) {
 // expect waits for a notice of kind.
 func expect(t *testing.T, kinds <-chan string, kind, when string) {
 	t.Helper()
-	timeout := time.After(waitFor)
+	timeout := time.After(testkit.HangLimit)
 	for {
 		select {
 		case got, ok := <-kinds:

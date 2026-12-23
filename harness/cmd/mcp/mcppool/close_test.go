@@ -9,6 +9,8 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // slowServer is a server that takes its time to end: the end of a session does
@@ -72,7 +74,7 @@ func TestNobodyWaitsForAServerToEnd(t *testing.T) {
 	writeServers(t, dir, map[string]any{"slow": slow.entry("b")})
 	soon(t, "the list", func() { p.List() })
 	soon(t, "the end of a Run", release)
-	eventually(t, "the end of the old server", func() bool { return slow.ending.Load() == 1 })
+	testkit.Eventually(t, "the end of the old server", func() bool { return slow.ending.Load() == 1 })
 
 	sets, release = admit(p)
 	slow.let()
@@ -86,7 +88,7 @@ func TestNobodyWaitsForAServerToEnd(t *testing.T) {
 	release()
 	writeServers(t, dir, map[string]any{})
 	soon(t, "the admission of a Run", func() { admit(p) })
-	eventually(t, "the end of the removed server", func() bool { return held.ending.Load() == 1 })
+	testkit.Eventually(t, "the end of the removed server", func() bool { return held.ending.Load() == 1 })
 }
 
 // The server a changed definition names starts once the one it replaces is
@@ -102,7 +104,7 @@ func TestAServerStartsOnceTheOneItReplacesIsGone(t *testing.T) {
 	writeServers(t, dir, map[string]any{"slow": slow.entry("b")})
 	sets, release = admit(p)
 	defer release()
-	eventually(t, "the end of the old server", func() bool { return slow.ending.Load() == 1 })
+	testkit.Eventually(t, "the end of the old server", func() bool { return slow.ending.Load() == 1 })
 	asked := slow.asked.Load()
 	answered := make(chan error, 1)
 	go func() {
@@ -134,7 +136,7 @@ func TestCloseEndsTheServersTogether(t *testing.T) {
 	mustEcho(t, named(t, sets, "two"), "1")
 	closed := make(chan error, 1)
 	go func() { closed <- p.Close() }()
-	eventually(t, "both servers to end", func() bool { return one.ending.Load() == 1 && two.ending.Load() == 1 })
+	testkit.Eventually(t, "both servers to end", func() bool { return one.ending.Load() == 1 && two.ending.Load() == 1 })
 	one.let()
 	select {
 	case err := <-closed:

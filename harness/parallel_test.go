@@ -114,7 +114,7 @@ func TestHarnessRunsNonSequentialToolsInParallel(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "go"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "parallel run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "parallel run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if par.maxActive < 3 {
 		t.Fatalf("parallel maxActive = %d, want 3", par.maxActive)
 	}

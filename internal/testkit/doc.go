@@ -19,6 +19,7 @@
 //	a tool that returns a fixed result                NewFakeTool
 //	a tool that computes its result                   MustTool
 //	every Event of a Session, in order                RecordEvents
+//	to wait for something that must happen            Eventually
 //
 // A Script is the ModelEvents one model call streams. Text and ToolCalls
 // build the two common ones, and Call the one tool call of a numbered reply; a

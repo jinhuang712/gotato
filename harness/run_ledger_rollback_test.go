@@ -16,6 +16,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
 	"github.com/jinhuang712/gotato/harness/proposals"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -162,12 +163,12 @@ func (r *rollbackRig) starts(p contract.Prompt) (err error) {
 func (r *rollbackRig) holdsNothing() {
 	r.t.Helper()
 	l := &r.h.ledger
-	eventually(r.t, "every Run to let go", func() bool {
+	testkit.Eventually(r.t, "every Run to let go", func() bool {
 		l.mu.Lock()
 		defer l.mu.Unlock()
 		return len(l.running)+len(l.admissions)+len(l.ended)+len(l.scopeBusy)+len(l.mcpPins) == 0
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	if err := l.wait(ctx); err != nil {
 		r.t.Errorf("a reservation still counts: %v", err)
@@ -225,7 +226,7 @@ var rollbackStages = []rollbackStage{
 			if err := r.h.startRun(t.Context(), r.id, contract.Prompt{Text: "another prompt", Effort: "low"}); err != nil {
 				t.Error(err)
 			}
-			eventually(t, "the other Run to end", func() bool { return !r.h.isAdmitted(r.id) })
+			testkit.Eventually(t, "the other Run to end", func() bool { return !r.h.isAdmitted(r.id) })
 			r.modelsGone.Store(true)
 		}
 		return nil
@@ -279,7 +280,7 @@ func TestARefusedPromptRollsBackWhatItTook(t *testing.T) {
 				t.Fatalf("the prompt = %v, want a refusal with %q", err, stage.refusal)
 			}
 			// launchWith answers before it lets go.
-			eventually(t, "the releases", func() bool { return len(r.logged()) >= len(stage.log) })
+			testkit.Eventually(t, "the releases", func() bool { return len(r.logged()) >= len(stage.log) })
 			if got := r.logged(); !slices.Equal(got, stage.log) {
 				t.Errorf("took and let go of %q, want %q", got, stage.log)
 			}

@@ -12,9 +12,9 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapters/mcp"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // launched is a stdio server that started another process and leaves it behind,
@@ -59,11 +59,7 @@ func TestCloseEndsWhatTheServerStarted(t *testing.T) {
 	if err := set.Close(); err != nil {
 		t.Fatal(err)
 	}
-	for deadline := time.Now().Add(5 * time.Second); runs(pid); time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("what the server started runs after the close")
-		}
-	}
+	testkit.Eventually(t, "what the server started to end with it", func() bool { return !runs(pid) })
 }
 
 // A host that sets how the command starts keeps the say over its processes: a

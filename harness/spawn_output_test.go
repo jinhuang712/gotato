@@ -57,7 +57,7 @@ func TestSpawnOutputModesAndDiscipline(t *testing.T) {
 		t.Fatalf("prompt = %d", status)
 	}
 	var callbackText string
-	eventually(t, "notify callback delivered and runs settled", func() bool {
+	testkit.Eventually(t, "notify callback delivered and runs settled", func() bool {
 		if r.h.Runner().ActiveRuns() != 0 || r.runsEnded(parent.ID, core.RunStatusCompleted) < 1 {
 			return false
 		}
@@ -121,7 +121,7 @@ func TestSpawnOutputNoneStillSurfacesFailure(t *testing.T) {
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "run-fail-none"}); status != http.StatusAccepted {
 		t.Fatalf("fail-none prompt = %d", status)
 	}
-	eventually(t, "fail-none done", func() bool {
+	testkit.Eventually(t, "fail-none done", func() bool {
 		return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 && r.h.Runner().ActiveRuns() == 0
 	})
 	failTR, failText := r.findToolResult(parent.ID, "m-fail")

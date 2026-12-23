@@ -92,7 +92,7 @@ func (p *pauseRig) callsOf(name string) int {
 // calling waits until the model works on the task name.
 func (p *pauseRig) calling(name string) {
 	p.t.Helper()
-	eventually(p.t, "the model call of "+name, func() bool { return p.callsOf(name) == 1 })
+	testkit.Eventually(p.t, "the model call of "+name, func() bool { return p.callsOf(name) == 1 })
 }
 
 // start begins the task "VERB NAME" in a new Session, and waits for its model call.
@@ -148,7 +148,7 @@ func (p *pauseRig) shows(id, want string) {
 // parks waits until the Session is shown as paused.
 func (p *pauseRig) parks(id string) {
 	p.t.Helper()
-	eventually(p.t, "the Run to wait", func() bool {
+	testkit.Eventually(p.t, "the Run to wait", func() bool {
 		info, err := p.client.Session(p.t.Context(), id)
 		return err == nil && info.Running && info.Pause == contract.PausePaused
 	})
@@ -157,7 +157,7 @@ func (p *pauseRig) parks(id string) {
 // done waits until the Session has completed n Runs and is idle.
 func (p *pauseRig) done(id string, n int) {
 	p.t.Helper()
-	eventually(p.t, "the completed Run", func() bool { return p.runsEnded(id, core.RunStatusCompleted) == n && !p.h.isAdmitted(id) })
+	testkit.Eventually(p.t, "the completed Run", func() bool { return p.runsEnded(id, core.RunStatusCompleted) == n && !p.h.isAdmitted(id) })
 }
 
 // runsOf lists the Runs of a Session.
@@ -273,7 +273,7 @@ func TestAPauseHoldsTheHelpersAndNoOthers(t *testing.T) {
 	p.parks(apart)
 	p.resume(apart)
 	p.done(apart, 1)
-	eventually(t, "the reports", func() bool { return !p.h.isAdmitted(main) && p.session(main).Helpers == 0 })
+	testkit.Eventually(t, "the reports", func() bool { return !p.h.isAdmitted(main) && p.session(main).Helpers == 0 })
 	if got := p.runsEnded(main, core.RunStatusCanceled); got != 0 {
 		t.Errorf("%d Runs were canceled", got)
 	}
@@ -387,7 +387,7 @@ func TestTheRunThatFollowsStaysUnderThePause(t *testing.T) {
 	}
 	p.pause(id)
 	p.open("main")
-	eventually(t, "the next Run", func() bool { return len(p.runsOf(id)) == 2 })
+	testkit.Eventually(t, "the next Run", func() bool { return len(p.runsOf(id)) == 2 })
 	p.parks(id)
 	p.open("next")
 	if got := p.callsOf("next"); got != 0 {
@@ -431,7 +431,7 @@ func TestAClientIsToldOnceARunIsPaused(t *testing.T) {
 	t.Cleanup(func() { _ = notices.Close() })
 	p.pause(id)
 	p.open("main")
-	patience, cancel := context.WithTimeout(t.Context(), waitFor)
+	patience, cancel := context.WithTimeout(t.Context(), testkit.HangLimit)
 	defer cancel()
 	for {
 		notice, err := notices.Next(patience)

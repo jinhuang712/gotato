@@ -30,14 +30,9 @@ type EventRecorder struct {
 	ended bool
 }
 
-const (
-	// recorderBuffer is the buffer of RecordEvents' Subscription: large enough
-	// that a test never overflows it.
-	recorderBuffer = 1 << 16
-	// settleLimit is how long the recorder may take to catch up with the
-	// Session. Only a hang reaches it.
-	settleLimit = 30 * time.Second
-)
+// recorderBuffer is the buffer of RecordEvents' Subscription: large enough that
+// a test never overflows it.
+const recorderBuffer = 1 << 16
 
 // RecordEvents subscribes to a live Session and records every Event it
 // publishes from now on, the stored Events and the deltas. Call it right after
@@ -125,8 +120,8 @@ func (r *EventRecorder) settle() {
 		return
 	}
 	settled := func() bool { return r.ended || r.read >= r.published() }
-	if !r.await(settleLimit, settled) {
-		panic(fmt.Sprintf("testkit: the recorder read %d of %d Events in %s", r.read, r.published(), settleLimit))
+	if !r.await(HangLimit, settled) {
+		panic(fmt.Sprintf("testkit: the recorder read %d of %d Events in %s", r.read, r.published(), HangLimit))
 	}
 }
 

@@ -77,7 +77,7 @@ func newRememberRig(t *testing.T, state rememberState, replies ...func() (testki
 	}
 	select {
 	case <-called:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("timed out waiting for the first model call")
 	}
 	return r
@@ -97,7 +97,7 @@ func (r *rememberRig) turn(state rememberState) {
 // calls times, and returns the requests.
 func (r *rememberRig) settled(calls int) []models.ModelRequest {
 	r.t.Helper()
-	eventually(r.t, "the Runs to settle", func() bool { return !r.h.isAdmitted(r.id) && len(r.model.Requests()) >= calls })
+	testkit.Eventually(r.t, "the Runs to settle", func() bool { return !r.h.isAdmitted(r.id) && len(r.model.Requests()) >= calls })
 	requests := r.model.Requests()
 	if len(requests) != calls {
 		r.t.Fatalf("the model was called %d times, want %d", len(requests), calls)
@@ -268,7 +268,7 @@ func TestRememberSentAsARunEndsStartsTheNext(t *testing.T) {
 	if status, sent := r.send(id, contract.MessageFollowUp, "/remember this"); status != http.StatusAccepted || sent.Queued {
 		t.Fatalf("/remember as a Run ends = %d %+v, want 202 and a Run of its own", status, sent)
 	}
-	eventually(t, "the next Run", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "the next Run", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == 2 })
 	last, _ := r.model.LastRequest()
 	offersRemember(t, "the next Run", last, 1, 0)
 	if !strings.Contains(testkit.UserText(last), "The user invoked /remember") {
@@ -297,7 +297,7 @@ func TestRememberTurnedOffBeforeItsRunIsAdmittedTakesNothingBack(t *testing.T) {
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "first"}, 1)
 	r.completes(s.ID, contract.Prompt{Text: "second"}, 2)
-	eventually(t, "the Run to be released", func() bool { return !r.h.isAdmitted(s.ID) })
+	testkit.Eventually(t, "the Run to be released", func() bool { return !r.h.isAdmitted(s.ID) })
 	flags.reads.Store(1)
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "/remember this", Before: r.messageID(s.ID, "second")}); status != http.StatusBadRequest || code != string(models.CodeInvalidArgument) {
 		t.Fatalf("/remember = %d %s, want 400", status, code)

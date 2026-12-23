@@ -19,14 +19,8 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-const (
-	// waitFor is how long a test waits for the Daemon.
-	waitFor = 10 * time.Second
-	// grace is the Grace of a Daemon under test.
-	grace = 200 * time.Millisecond
-	// pollEvery is how often a test looks at a state it waits for.
-	pollEvery = 5 * time.Millisecond
-)
+// grace is the Grace of a Daemon under test.
+const grace = 200 * time.Millisecond
 
 // runDir is a directory short enough for a socket path, removed after t.
 func runDir(t *testing.T) string {
@@ -66,7 +60,7 @@ func startIn(ctx context.Context, t *testing.T, h *harness.Harness, dir string) 
 		return (&net.Dialer{}).DialContext(ctx, "unix", s.socket)
 	}}}
 	go func() { s.done <- Serve(ctx, Config{Harness: h, RunDir: dir, Grace: grace, Log: io.Discard}) }()
-	eventually(t, "the socket", func() bool { _, err := os.Stat(s.socket); return err == nil })
+	testkit.Eventually(t, "the socket", func() bool { _, err := os.Stat(s.socket); return err == nil })
 	return s
 }
 
@@ -78,25 +72,11 @@ func (s started) ended(t *testing.T) {
 		if err != nil {
 			t.Errorf("Serve: %v", err)
 		}
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("the Daemon did not end")
 	}
 	if _, err := os.Stat(s.socket); !os.IsNotExist(err) {
 		t.Errorf("the socket is still there: %v", err)
-	}
-}
-
-// eventually fails the test when ok does not hold within waitFor.
-func eventually(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(waitFor)
-	tick := time.NewTicker(pollEvery)
-	defer tick.Stop()
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		<-tick.C
 	}
 }
 

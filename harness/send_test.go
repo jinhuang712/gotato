@@ -119,7 +119,7 @@ func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "boot-peer"}); status != http.StatusAccepted {
 		t.Fatalf("boot prompt = %d", status)
 	}
-	eventually(t, "boot done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "boot done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	<-st.peerStarted
 
 	spPeer, _ := r.findToolResult(parent.ID, "sp-peer")
@@ -132,7 +132,7 @@ func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
 		t.Fatalf("interrupt prompt = %d", status)
 	}
 	<-st.peerInterrupted
-	eventually(t, "peer settled after interrupt", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) >= 1 })
+	testkit.Eventually(t, "peer settled after interrupt", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) >= 1 })
 
 	sends := func(what, message, delivery string) {
 		t.Helper()
@@ -149,13 +149,13 @@ func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
 
 	sends("queue", "queue-note", contract.SendDeliveryQueue)
 	<-st.peerSawQueue
-	eventually(t, "peer idle before must_respond", func() bool { return !r.h.isRunning(peerID) })
+	testkit.Eventually(t, "peer idle before must_respond", func() bool { return !r.h.isRunning(peerID) })
 
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "do-must-respond"}); status != http.StatusAccepted {
 		t.Fatalf("must_respond prompt = %d", status)
 	}
 	<-st.parentGotReply
-	eventually(t, "parent and peer idle after reply", func() bool {
+	testkit.Eventually(t, "parent and peer idle after reply", func() bool {
 		return !r.h.isRunning(parent.ID) && !r.h.isRunning(peerID) && r.h.Runner().ActiveRuns() == 0
 	})
 }
@@ -215,11 +215,11 @@ func TestSendFollowsUpOnAWaitSpawnByItsResultText(t *testing.T) {
 		if len(uses) != 1 || reply.From != string(uses[0].SessionID) || reply.Body != "probe said "+detail {
 			t.Errorf("reply = %+v, probe uses = %+v, want %q from the one Session that probed", reply, uses, detail)
 		}
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		_, sent := r.findToolResult(parent.ID, "ask")
 		t.Fatalf("no reply from the helper; the follow-up send answered %q", sent)
 	}
-	eventually(t, "runs settled", func() bool { return r.h.Runner().ActiveRuns() == 0 })
+	testkit.Eventually(t, "runs settled", func() bool { return r.h.Runner().ActiveRuns() == 0 })
 }
 
 func lastIsToolResult(req models.ModelRequest) bool {
@@ -264,10 +264,10 @@ func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "make-peer"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "parent done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "parent done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 	sp1, _ := r.findToolResult(parent.ID, "sp1")
 	peerID := sp1.Metadata[contract.MetaSessionID]
-	eventually(t, "peer done", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "peer done", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) == 1 })
 
 	// Cross-group send rejected.
 	res, err := r.h.runSend(t.Context(), models.ToolUse{
@@ -315,7 +315,7 @@ func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
 	if status, _ := r.prompt(peerID, contract.Prompt{Text: "human-reset"}); status != http.StatusAccepted {
 		t.Fatalf("human prompt = %d", status)
 	}
-	eventually(t, "peer human reset done", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) >= 2 })
+	testkit.Eventually(t, "peer human reset done", func() bool { return r.runsEnded(peerID, core.RunStatusCompleted) >= 2 })
 	res, _ = r.h.runSend(t.Context(), models.ToolUse{
 		SessionID: models.SessionID(parent.ID),
 		Arguments: sendCallJSON(t, contract.SendArgs{To: peerID, Message: "after-reset"}),
@@ -323,7 +323,7 @@ func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {
 	if res.Status != models.ToolResultStatusOK {
 		t.Fatalf("send after human reset = %+v", res)
 	}
-	eventually(t, "peer idle after send", func() bool {
+	testkit.Eventually(t, "peer idle after send", func() bool {
 		return !r.h.isRunning(peerID) && r.h.Runner().ActiveRuns() == 0
 	})
 }

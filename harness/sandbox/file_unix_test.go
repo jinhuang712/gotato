@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -33,7 +34,7 @@ func TestAPipeIsRefused(t *testing.T) {
 		case r := <-answered:
 			wantStatus(t, r, models.ToolResultStatusFailed)
 			wantContains(t, r, "it is a pipe or a device")
-		case <-time.After(waitFor):
+		case <-time.After(testkit.HangLimit):
 			t.Fatalf("%s waits on the pipe", id)
 		}
 	}

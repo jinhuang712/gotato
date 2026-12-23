@@ -89,7 +89,7 @@ func TestAQueuedMessageIsTakenBack(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the model call", func() bool { return g.count() == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return g.count() == 1 })
 	_, sent := r.send(s.ID, contract.MessageFollowUp, "and then")
 	back := strings.Replace(path(contract.RouteMessage, s.ID), "{message}", sent.MessageID, 1)
 	var got contract.Withdrawn
@@ -100,7 +100,7 @@ func TestAQueuedMessageIsTakenBack(t *testing.T) {
 		t.Errorf("take back twice = %d, want 409", status)
 	}
 	g.open(0)
-	eventually(t, "the run's end", func() bool { return !r.session(s.ID).Running })
+	testkit.Eventually(t, "the run's end", func() bool { return !r.session(s.ID).Running })
 	if g.count() != 1 {
 		t.Errorf("%d model calls, want the one", g.count())
 	}
@@ -120,13 +120,13 @@ func TestAMessageReachesARunTheRuntimeStarted(t *testing.T) {
 			if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
 				t.Fatalf("prompt = %d", status)
 			}
-			eventually(t, "the first model call", func() bool { return g.count() == 1 })
+			testkit.Eventually(t, "the first model call", func() bool { return g.count() == 1 })
 			if status, sent := r.send(s.ID, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
 				t.Fatalf("follow-up during the first run = %d %+v, want queued", status, sent)
 			}
 			g.open(0)
-			eventually(t, "the following run's model call", func() bool { return g.count() == 2 })
-			eventually(t, "the following run listed as running", func() bool { return r.session(s.ID).Running })
+			testkit.Eventually(t, "the following run's model call", func() bool { return g.count() == 2 })
+			testkit.Eventually(t, "the following run listed as running", func() bool { return r.session(s.ID).Running })
 
 			type reply struct {
 				status int
@@ -140,7 +140,7 @@ func TestAMessageReachesARunTheRuntimeStarted(t *testing.T) {
 			var got reply
 			select {
 			case got = <-done:
-			case <-time.After(waitFor):
+			case <-time.After(testkit.HangLimit):
 				t.Fatalf("the %s sent during the following run got no answer", kind)
 			}
 			if got.status != http.StatusAccepted || !got.sent.Queued || got.sent.MessageID == "" {
@@ -148,12 +148,12 @@ func TestAMessageReachesARunTheRuntimeStarted(t *testing.T) {
 			}
 			g.open(1)
 			g.open(2)
-			eventually(t, "the following run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+			testkit.Eventually(t, "the following run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 			if status, body := r.prompt(s.ID, contract.Prompt{Text: "next"}); status != http.StatusAccepted {
 				t.Fatalf("prompt at once after the last run = %d %s", status, body)
 			}
-			eventually(t, "the prompt's run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
-			eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+			testkit.Eventually(t, "the prompt's run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 2 })
+			testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 
 			var runs []models.RunID
 			var committed *core.MessageCommitted
@@ -261,12 +261,12 @@ func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "first call", func() bool { return g.count() == 1 })
+	testkit.Eventually(t, "first call", func() bool { return g.count() == 1 })
 	if status, sent := r.send(s.ID, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
 		t.Fatalf("follow-up = %d %+v", status, sent)
 	}
 	g.open(0)
-	eventually(t, "follow-on model call", func() bool { return g.count() == 2 })
+	testkit.Eventually(t, "follow-on model call", func() bool { return g.count() == 2 })
 
 	if !r.h.isAdmitted(s.ID) {
 		t.Fatal("admission released before follow-on Run ended")
@@ -275,7 +275,7 @@ func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
 		t.Fatalf("competing prompt during follow-on = %d %s, want 409 busy", status, code)
 	}
 	g.open(1)
-	eventually(t, "admission released", func() bool { return !r.h.isAdmitted(s.ID) && r.h.Leases().Runs == 0 })
+	testkit.Eventually(t, "admission released", func() bool { return !r.h.isAdmitted(s.ID) && r.h.Leases().Runs == 0 })
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -294,14 +294,14 @@ func TestDirectCloseStopsFollowOnRun(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "first call", func() bool { return g.count() == 1 })
+	testkit.Eventually(t, "first call", func() bool { return g.count() == 1 })
 	if status, sent := r.send(s.ID, contract.MessageFollowUp, "f1"); status != http.StatusAccepted || !sent.Queued {
 		t.Fatalf("follow-up = %d %+v", status, sent)
 	}
 	g.open(0)
-	eventually(t, "follow-on blocked in model", func() bool { return g.count() == 2 })
+	testkit.Eventually(t, "follow-on blocked in model", func() bool { return g.count() == 2 })
 
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	if err := r.h.Close(ctx); err != nil {
 		t.Fatalf("Close: %v", err)

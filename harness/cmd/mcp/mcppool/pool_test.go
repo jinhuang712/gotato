@@ -72,7 +72,7 @@ func TestChangedServerCountsAtTheNextRun(t *testing.T) {
 		t.Fatal("the old server exited while a Run held it")
 	}
 	release()
-	eventually(t, "the old server's exit", func() bool { return lines(t, oldLog, "exit") == 1 })
+	testkit.Eventually(t, "the old server's exit", func() bool { return lines(t, oldLog, "exit") == 1 })
 	if _, err := echo(named(t, before, "fix"), "late"); err == nil {
 		t.Error("a retired server still answered after its last Run settled")
 	}
@@ -96,7 +96,7 @@ func TestServerAddedDuringARunIsNotHeldByIt(t *testing.T) {
 	if sets := current(p); len(sets) != 0 {
 		t.Errorf("a removed server is still given: %d ToolSets", len(sets))
 	}
-	eventually(t, "the removed server's exit", func() bool { return lines(t, log, "exit") == 1 })
+	testkit.Eventually(t, "the removed server's exit", func() bool { return lines(t, log, "exit") == 1 })
 	if _, err := echo(late, "2"); err == nil {
 		t.Error("a removed server that no Run holds still answered")
 	}
@@ -134,7 +134,7 @@ func TestFailingServerFailsNoRun(t *testing.T) {
 	for _, set := range sets {
 		options = append(options, core.WithToolSet(set))
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	session, err := core.NewSession(ctx, options...)
 	if err != nil {
@@ -192,7 +192,7 @@ func TestIdleServerStopsAndStartsAgain(t *testing.T) {
 		t.Fatal("a server a Run holds stopped")
 	}
 	release()
-	eventually(t, "the idle stop", func() bool { return lines(t, log, "exit") == 1 })
+	testkit.Eventually(t, "the idle stop", func() bool { return lines(t, log, "exit") == 1 })
 	if got := info(t, p, "fix"); got.State != contract.MCPStateIdle || len(got.Tools) != 1 {
 		t.Errorf("after the idle stop = %+v, want idle with its tools known", got)
 	}
@@ -249,7 +249,7 @@ func TestDiscoveryKeepsServerDescription(t *testing.T) {
 			}
 
 			release()
-			eventually(t, "the idle stop", func() bool { return info(t, p, "fix").State == contract.MCPStateIdle })
+			testkit.Eventually(t, "the idle stop", func() bool { return info(t, p, "fix").State == contract.MCPStateIdle })
 			if got := set.Spec().Description; got != description {
 				t.Errorf("description after the idle stop = %q, want %q", got, description)
 			}

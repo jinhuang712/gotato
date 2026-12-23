@@ -82,7 +82,7 @@ func TestConcurrentSessionsShareOneMCPConnection(t *testing.T) {
 		d.prompt(session, "echo both")
 	}
 	for _, session := range sessions {
-		completed(t, d.client, session, waitFor)
+		completed(t, d.client, session)
 	}
 	if got := answered.Load(); got != 2 {
 		t.Errorf("%d of two Runs read the tool's result", got)
@@ -118,7 +118,7 @@ func TestAFollowOnRunHoldsItsMCPServers(t *testing.T) {
 	d := newDesk(t, model, map[string]any{"fix": at(echo.url)})
 	session := d.session()
 	d.prompt(session, "start")
-	eventually(t, "the first model call", func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "the first model call", func() bool { return model.Calls() == 1 })
 	if sent, err := d.client.Send(t.Context(), session, contract.Message{Kind: contract.MessageFollowUp, Text: followUp}); err != nil || !sent.Queued {
 		t.Fatalf("Send = %+v, %v; want the follow-up queued", sent, err)
 	}
@@ -128,7 +128,7 @@ func TestAFollowOnRunHoldsItsMCPServers(t *testing.T) {
 		t.Fatalf("the servers after the edit = %+v, %v; want none", list, err)
 	}
 	close(fail)
-	eventually(t, "the follow-on Run to read the tool's result", func() bool { return model.Calls() == 3 })
+	testkit.Eventually(t, "the follow-on Run to read the tool's result", func() bool { return model.Calls() == 3 })
 	if got := resultOf(model.Requests()[2], call.ID); got != "echo: follow-on" {
 		t.Errorf("the follow-on Run read %q of the server's tool", got)
 	}
@@ -136,8 +136,8 @@ func TestAFollowOnRunHoldsItsMCPServers(t *testing.T) {
 		t.Error("the server closed under the follow-on Run")
 	}
 	close(finish)
-	completed(t, d.client, session, waitFor)
-	eventually(t, "the server that left the file to close", func() bool { return isClosed(echo.closed) })
+	completed(t, d.client, session)
+	testkit.Eventually(t, "the server that left the file to close", func() bool { return isClosed(echo.closed) })
 }
 
 // No admission waits for a server to answer: the first Turn lists it, and goes
@@ -157,12 +157,12 @@ func TestAnUnreachableMCPServerDoesNotDelayPromptAdmission(t *testing.T) {
 	d := newDesk(t, model, map[string]any{"slow": at(served.URL)})
 	session := d.session()
 	d.prompt(session, "start")
-	eventually(t, "the server to be asked", func() bool { return isClosed(reached) })
+	testkit.Eventually(t, "the server to be asked", func() bool { return isClosed(reached) })
 	if got := model.Calls(); got != 0 {
 		t.Errorf("the model was called %d times before the first Turn knew its tools", got)
 	}
 	open()
-	completed(t, d.client, session, waitFor)
+	completed(t, d.client, session)
 	if request, _ := model.LastRequest(); len(serverTools(request)) != 0 {
 		t.Errorf("the model was told of the tools %q of a server that failed", serverTools(request))
 	}
@@ -264,7 +264,7 @@ func TestAnAdmissionReadsTheMCPServersOnce(t *testing.T) {
 	d := openDesk(t, cfg)
 	session := d.session()
 	d.prompt(session, "first")
-	eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
 	if request, _ := model.LastRequest(); !slices.Equal(serverTools(request), []string{"one.echo"}) || servers.count() != 1 {
 		t.Errorf("after %d reads the model was told of the tools %q, want those of one read", servers.count(), serverTools(request))
 	}
@@ -277,7 +277,7 @@ func TestAnAdmissionReadsTheMCPServersOnce(t *testing.T) {
 		t.Errorf("after refused prompts the definitions were read %d times, want once", got)
 	}
 	close(gate)
-	completed(t, d.client, session, waitFor)
+	completed(t, d.client, session)
 }
 
 // The extension with no server on costs a conversation nothing: a request is
@@ -333,7 +333,7 @@ func TestTheEvalMCPServerAnswers(t *testing.T) {
 		t.Fatal("the server is not given")
 	}
 	defer pin.Release()
-	ctx, cancel := context.WithTimeout(t.Context(), waitFor)
+	ctx, cancel := context.WithTimeout(t.Context(), testkit.HangLimit)
 	defer cancel()
 	got := map[string]string{}
 	for _, tool := range pin.List(ctx, "vault").Tools {

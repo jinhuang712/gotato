@@ -190,7 +190,7 @@ func TestSettleConcurrentDifferentSessionsDoNotBlockEachOther(t *testing.T) {
 	}()
 	select {
 	case <-blocked.entered:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("settle(slow-a) did not reach Load")
 	}
 
@@ -201,7 +201,7 @@ func TestSettleConcurrentDifferentSessionsDoNotBlockEachOther(t *testing.T) {
 	}()
 	select {
 	case <-doneB:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("settle(fast-b) blocked behind slow-a")
 	}
 	unlock()

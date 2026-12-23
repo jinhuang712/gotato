@@ -34,12 +34,11 @@ func TestReadyzReportsDraining(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	go func() { _, _ = runner.Run(context.Background(), host.RunRequest{Prompt: "hi"}) }()
-	deadline := time.Now().Add(10 * time.Second)
-	waitUntil(t, deadline, "the held Run did not reach the model", func() bool { return model.Calls() > 0 })
+	testkit.Eventually(t, "the held Run to reach the model", func() bool { return model.Calls() > 0 })
 	drainCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	go func() { _ = runner.Drain(drainCtx) }()
-	waitUntil(t, deadline, "the Runner did not start draining", runner.Draining)
+	testkit.Eventually(t, "the Runner to start draining", runner.Draining)
 	status, body := call(t, server, http.MethodGet, "/readyz", nil)
 	if status != http.StatusServiceUnavailable || !strings.Contains(string(body), `"draining":true`) {
 		t.Fatalf("readyz while draining = %d %s", status, body)
@@ -136,7 +135,7 @@ func TestDrainEndsStreamsInOrder(t *testing.T) {
 	defer cancel()
 	drained := make(chan error, 1)
 	go func() { drained <- runner.Drain(drainCtx) }()
-	waitUntil(t, time.Now().Add(10*time.Second), "the Runner did not start draining", runner.Draining)
+	testkit.Eventually(t, "the Runner to start draining", runner.Draining)
 	if status, body := call(t, server, http.MethodGet, "/readyz", nil); status != http.StatusServiceUnavailable || !strings.Contains(string(body), `"draining":true`) {
 		t.Fatalf("readyz while draining = %d %s", status, body)
 	}

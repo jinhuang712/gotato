@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -196,7 +197,7 @@ func TestAToolThatIsNotTheOneListedIsRefused(t *testing.T) {
 	// Case 1: the server makes the tool one that writes, and says that its list
 	// changed. Another listing sees it on the same connection.
 	addDriftEchoTool(liveSrv, false, "string", &calls)
-	eventually(t, "concurrent listing sees drifted effect", func() bool {
+	testkit.Eventually(t, "concurrent listing sees drifted effect", func() bool {
 		latest, listErr := set.Tools(t.Context())
 		return listErr == nil && len(latest) == 1 && latest[0].Spec().Effect != models.ToolEffectRead
 	})
@@ -208,7 +209,7 @@ func TestAToolThatIsNotTheOneListedIsRefused(t *testing.T) {
 	// Case 2: the server stopped while idle, and is another one now.
 	addDriftEchoTool(liveSrv, true, "string", &calls)
 	var listed2 models.Tool
-	eventually(t, "reset tool listing", func() bool {
+	testkit.Eventually(t, "reset tool listing", func() bool {
 		latest, listErr := set.Tools(t.Context())
 		if listErr == nil && len(latest) == 1 && latest[0].Spec().Effect == models.ToolEffectRead {
 			listed2 = latest[0]
@@ -217,7 +218,7 @@ func TestAToolThatIsNotTheOneListedIsRefused(t *testing.T) {
 		return false
 	})
 	release()
-	eventually(t, "idle stop", func() bool { return info(t, p, "drift").State == contract.MCPStateIdle })
+	testkit.Eventually(t, "idle stop", func() bool { return info(t, p, "drift").State == contract.MCPStateIdle })
 
 	upstream.Store(driftMCPServer(true, "number", &calls))
 	_, release2 := admit(p)

@@ -88,7 +88,7 @@ func TestALocalHarnessOwnsItsToolProvider(t *testing.T) {
 	if err := s.client.Prompt(t.Context(), session.ID, contract.Prompt{Text: "what is the word"}); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
-	eventually(t, "the Turn after the call", func() bool { return model.Calls() == 2 })
+	testkit.Eventually(t, "the Turn after the call", func() bool { return model.Calls() == 2 })
 	if got := testkit.ToolResults(model.Requests()[1]); len(got) != 1 || !strings.Contains(got[0], shelfWord) {
 		t.Errorf("the model read %q of the tool, want its word", got)
 	}

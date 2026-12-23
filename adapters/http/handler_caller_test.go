@@ -292,16 +292,10 @@ func TestReadyzReportsALapsedRow(t *testing.T) {
 		t.Fatalf("readyz with a lapsed row = %d %s, want 503 lapsed", status, body)
 	}
 	store.down.Store(false)
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		if status, _ := call(t, server, http.MethodGet, "/readyz", nil); status == http.StatusOK {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("readyz stayed 503 after the store returned")
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	testkit.Eventually(t, "readyz to answer 200 after the store returned", func() bool {
+		status, _ := call(t, server, http.MethodGet, "/readyz", nil)
+		return status == http.StatusOK
+	})
 }
 
 // Gotato-Not-Run says nothing happened; Gotato-Retryable says sending the

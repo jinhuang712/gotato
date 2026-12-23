@@ -45,7 +45,7 @@ func newRemoteRun(t *testing.T, allowed bool) remoteRun {
 	if err := first.client.Prompt(t.Context(), info.ID, contract.Prompt{Text: "go"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
+	testkit.Eventually(t, "the model call", func() bool { return len(model.Requests()) == 1 })
 	return remoteRun{first: first, second: second, session: info.ID, reply: reply}
 }
 
@@ -78,7 +78,7 @@ func TestRemoteInstancePausesItsRun(t *testing.T) {
 		t.Errorf("after the resume the Instance that runs it shows %q", got)
 	}
 	close(run.reply)
-	eventually(t, "the Run to complete", func() bool {
+	testkit.Eventually(t, "the Run to complete", func() bool {
 		info, err := first.client.Session(t.Context(), session)
 		return err == nil && !info.Running && info.Last != nil && info.Last.Status == string(core.RunStatusCompleted)
 	})

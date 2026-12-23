@@ -20,11 +20,8 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// waitFor is how long a test polls for a state before it fails. No test that
-// passes waits it out, so it leaves room for a machine under load.
-const waitFor = 30 * time.Second
-
-// pollEvery is how often a test looks at a state it waits for.
+// pollEvery is how often a rig reads a stream of the store, and the step of a
+// test that watches that something does not happen.
 const pollEvery = 5 * time.Millisecond
 
 // rig is one Harness served over HTTP for a test, with a fake model.
@@ -81,7 +78,7 @@ func newRig(t *testing.T, model *testkit.FakeModel, edit func(*testConfig)) *rig
 	t.Cleanup(func() {
 		r.server.CloseClientConnections()
 		r.server.Close()
-		ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+		ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 		defer cancel()
 		if err := h.Close(ctx); err != nil {
 			t.Errorf("Close: %v", err)
@@ -173,20 +170,6 @@ func (r *rig) session(id string) contract.SessionInfo {
 	}
 	r.t.Fatalf("session %s is not in the list", id)
 	return contract.SessionInfo{}
-}
-
-// eventually fails the test when ok does not hold within waitFor.
-func eventually(t *testing.T, what string, ok func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(waitFor)
-	tick := time.NewTicker(pollEvery)
-	defer tick.Stop()
-	for !ok() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		<-tick.C
-	}
 }
 
 // runsEnded counts the run_ended Events of a Session with status, read from

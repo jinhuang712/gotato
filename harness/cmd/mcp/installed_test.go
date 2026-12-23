@@ -99,7 +99,7 @@ func TestLiveModelRunsAnMCPTool(t *testing.T) {
 	d := openDesk(t, cfg)
 	session := d.session()
 	d.prompt(session, "What is today's word of the vault? Answer with the word alone.")
-	completed(t, d.client, session, liveWait)
+	completedWithin(t, d.client, session, liveWait)
 	report, err := d.client.Context(t.Context(), session)
 	if err != nil {
 		t.Fatalf("Context: %v", err)

@@ -159,7 +159,7 @@ func TestNothingWrittenMeanwhileHidesACompaction(t *testing.T) {
 				r := compactingRig(t, &scriptedModel{steps: []any{toolStep(contract.ToolWrite), testkit.Text("done")}}, disk)
 				id := r.create(t.TempDir()).ID
 				r.completes(id, contract.Prompt{Text: "write it"}, 1)
-				eventually(t, "the admission to go", func() bool { return !r.h.isAdmitted(id) })
+				testkit.Eventually(t, "the admission to go", func() bool { return !r.h.isAdmitted(id) })
 
 				writer, err := store.OpenWriter(ctx, r.h.store.Records, id, r.h.runner.Instance(), store.WithIdle())
 				if err != nil {

@@ -209,7 +209,7 @@ func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
 		if err := s.client.Prompt(context.Background(), session.ID, contract.Prompt{Text: text, Model: model}); err != nil {
 			t.Fatalf("Prompt %q: %v", text, err)
 		}
-		eventually(t, text, func() bool { return on.Calls() >= calls && s.local.Leases().Runs == 0 })
+		testkit.Eventually(t, text, func() bool { return on.Calls() >= calls && s.local.Leases().Runs == 0 })
 	}
 	prompt("look at wide.png", seeing, sees, 2)
 	prompt("what was it?", blind, reads, 1)
@@ -244,7 +244,7 @@ func TestAChangeOfModelTurnsImagesIntoLines(t *testing.T) {
 	if err := s.client.Prompt(context.Background(), other.ID, contract.Prompt{Text: "hello", Model: blind}); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
-	eventually(t, "the first prompt of a new Session", func() bool { return reads.Calls() >= 3 && s.local.Leases().Runs == 0 })
+	testkit.Eventually(t, "the first prompt of a new Session", func() bool { return reads.Calls() >= 3 && s.local.Leases().Runs == 0 })
 	if got := modelChanges(reads.Requests()[2]); got != 0 {
 		t.Errorf("a Session whose first prompt names a model holds %d notices of a change of model, want 0", got)
 	}

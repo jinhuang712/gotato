@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -117,7 +118,7 @@ func TestAPauseAndADetachTakeTurns(t *testing.T) {
 			go play(c.first)
 			<-reading
 			go play(c.second)
-			eventually(t, "the second to wait its turn", func() bool { return p.h.orch.reporting.users(near) == 2 })
+			testkit.Eventually(t, "the second to wait its turn", func() bool { return p.h.orch.reporting.users(near) == 2 })
 			close(goOn)
 			if err := <-answers[c.first]; err != nil {
 				t.Errorf("%s = %v", c.first, err)
@@ -242,7 +243,7 @@ func TestAPauseOfTheParentAndADetachTakeTurns(t *testing.T) {
 		}
 		// The failed write ends its Run. It is still a helper, whose next Run joins the pause.
 		r.open("near")
-		eventually(t, "the Run to end", func() bool { return !r.h.isAdmitted(r.near) })
+		testkit.Eventually(t, "the Run to end", func() bool { return !r.h.isAdmitted(r.near) })
 		r.open("again")
 		r.prompted(r.near, "work again")
 		r.parks(r.near)

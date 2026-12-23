@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -85,7 +86,7 @@ func newClusterNode(t *testing.T, shared store.Store, model models.Model, allow 
 	t.Cleanup(func() {
 		node.server.CloseClientConnections()
 		node.server.Close()
-		ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+		ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 		defer cancel()
 		if err := h.Close(ctx); err != nil {
 			t.Errorf("Close: %v", err)

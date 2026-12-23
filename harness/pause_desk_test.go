@@ -13,6 +13,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -148,9 +149,9 @@ func TestAPauseThatFailsStillEndsTheOneBefore(t *testing.T) {
 			ctx, leave := context.WithCancel(t.Context())
 			defer leave()
 			go func() { failed <- p.h.pauseDesk(ctx, main) }()
-			eventually(t, "the pause to wait its turn", func() bool { return changing.users(hold) == 2 })
+			testkit.Eventually(t, "the pause to wait its turn", func() bool { return changing.users(hold) == 2 })
 			p.open("main")
-			eventually(t, "the first pause to be over", func() bool { return p.h.pauses.isClosing(hold) })
+			testkit.Eventually(t, "the first pause to be over", func() bool { return p.h.pauses.isClosing(hold) })
 			want := []string{"pause", "pause", "resume"}
 			if here {
 				want = []string{"pause", "resume"}
@@ -162,7 +163,7 @@ func TestAPauseThatFailsStillEndsTheOneBefore(t *testing.T) {
 			if err := <-failed; err == nil {
 				t.Fatal("the pause did not fail")
 			}
-			eventually(t, "the other Daemon to be told", func() bool { return slices.Equal(peers[0].wasAsked(), want) })
+			testkit.Eventually(t, "the other Daemon to be told", func() bool { return slices.Equal(peers[0].wasAsked(), want) })
 			p.open("near")
 			p.done(near, 1)
 			if got := peers[0].wasAsked(); !slices.Equal(got, want) {
@@ -219,7 +220,7 @@ func TestLeavePausesTellsTheDeskOfTheEndOfTheSession(t *testing.T) {
 	p.pause(main)
 	p.open("main")
 	p.done(main, 1)
-	eventually(t, "the resume", func() bool { return slices.Equal(peers[0].wasAsked(), []string{"pause", "resume"}) })
+	testkit.Eventually(t, "the resume", func() bool { return slices.Equal(peers[0].wasAsked(), []string{"pause", "resume"}) })
 
 	idle := p.create(t.TempDir()).ID
 	near := p.helper(idle, contract.SpawnModeNotify, "work near")
@@ -230,7 +231,7 @@ func TestLeavePausesTellsTheDeskOfTheEndOfTheSession(t *testing.T) {
 	if status := p.stop(near); status >= http.StatusBadRequest {
 		t.Fatalf("stop = %d", status)
 	}
-	eventually(t, "the helper to end", func() bool { return !p.h.isAdmitted(near) })
+	testkit.Eventually(t, "the helper to end", func() bool { return !p.h.isAdmitted(near) })
 	time.Sleep(20 * pollEvery)
 	if got := peers[0].wasAsked(); !slices.Equal(got, []string{"pause", "resume", "pause"}) {
 		t.Errorf("the other Daemon was asked to %q, want no resume of the second pause", got)
@@ -301,7 +302,7 @@ func TestResumeReachesAPeerThatWokeBeforeRootLifted(t *testing.T) {
 	main := p.create(t.TempDir()).ID
 	helperID = p.helper(main, contract.SpawnModeNotify, "hello")
 	p.done(helperID, 1)
-	eventually(t, "the report", func() bool { return !p.h.isAdmitted(main) && p.session(main).Helpers == 0 })
+	testkit.Eventually(t, "the report", func() bool { return !p.h.isAdmitted(main) && p.session(main).Helpers == 0 })
 	peers[0].at(main)
 	peers[0].pauses(main)
 	p.h.look(t.Context())
@@ -399,7 +400,7 @@ func TestPauseDeskDoesNotAdvertiseBeforeCommitAndPreservesLaterHolds(t *testing.
 		p.helpedBy(peers[1], rem)
 		near := p.helper(rem, contract.SpawnModeNotify, "work near")
 		p.calling("near")
-		eventually(t, "near alone to be at work", func() bool { return slices.Equal(p.h.workingUnder(t.Context(), rem), []string{near}) })
+		testkit.Eventually(t, "near alone to be at work", func() bool { return slices.Equal(p.h.workingUnder(t.Context(), rem), []string{near}) })
 		// [CONCURRENCY] the remote pause is told of only now: a helper that starts once a background look has seen it joins it, and never comes to its model call.
 		peers[0].at(rem)
 		peers[0].pauses(rem)

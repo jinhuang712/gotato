@@ -78,7 +78,7 @@ func TestRunLedgerWakesPromptsAsTheLastRunLetsGo(t *testing.T) {
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
 	h, id := r.h, r.create(t.TempDir()).ID
 	r.completes(id, contract.Prompt{Text: "hi"}, 1)
-	eventually(t, "the admission to end", func() bool { return !h.isAdmitted(id) })
+	testkit.Eventually(t, "the admission to end", func() bool { return !h.isAdmitted(id) })
 	if err := h.reserve(id); err != nil {
 		t.Fatal(err)
 	}

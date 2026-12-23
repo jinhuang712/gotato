@@ -113,7 +113,7 @@ func (g *sendGroup) ask(ctx context.Context, from, to, message string) (contract
 	select {
 	case envelope := <-g.asked:
 		return envelope, done
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		g.t.Fatalf("the target never read the message; %d sends returned", len(done))
 		return contract.AgentEnvelope{}, nil
 	}
@@ -125,7 +125,7 @@ func (g *sendGroup) result(done <-chan sendResult) sendResult {
 	select {
 	case res := <-done:
 		return res
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		g.t.Fatal("the send never returned")
 		return sendResult{}
 	}
@@ -135,7 +135,7 @@ func (g *sendGroup) result(done <-chan sendResult) sendResult {
 // holds want.
 func (g *sendGroup) refused(what, from string, args contract.SendArgs, want string) {
 	g.t.Helper()
-	ctx, cancel := context.WithTimeout(g.t.Context(), waitFor)
+	ctx, cancel := context.WithTimeout(g.t.Context(), testkit.HangLimit)
 	defer cancel()
 	if res, text := g.send(ctx, from, args); res.Status != models.ToolResultStatusFailed || !strings.Contains(text, want) {
 		g.t.Errorf("%s = %s %q, want failed with %q", what, res.Status, text, want)
@@ -175,7 +175,7 @@ func (g *sendGroup) spawn(ctx context.Context, caller string) (string, <-chan mo
 		done <- res
 	}()
 	var child string
-	eventually(g.t, "the child runs", func() bool {
+	testkit.Eventually(g.t, "the child runs", func() bool {
 		for _, helper := range g.h.listHelpersOf(g.t.Context(), caller) {
 			child = helper
 		}

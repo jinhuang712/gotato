@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -27,7 +28,7 @@ func TestARunThatCannotBePausedCallsNoModel(t *testing.T) {
 		return nil
 	})
 	near := p.helper(main, contract.SpawnModeNotify, "work near")
-	eventually(t, "the Run to fail", func() bool { return p.runsEnded(near, core.RunStatusFailed) == 1 && !p.h.isAdmitted(near) })
+	testkit.Eventually(t, "the Run to fail", func() bool { return p.runsEnded(near, core.RunStatusFailed) == 1 && !p.h.isAdmitted(near) })
 	if got := p.callsOf("near"); got != 0 {
 		t.Errorf("%d model calls under a pause that could not be made", got)
 	}
@@ -45,14 +46,14 @@ func TestARunThatMayBeUnderAPauseCallsNoModel(t *testing.T) {
 	main := p.start("work main")
 	idle := p.helper(main, contract.SpawnModeNotify, "hello")
 	p.done(idle, 1)
-	eventually(t, "the report", func() bool { return p.session(main).Helpers == 0 })
+	testkit.Eventually(t, "the report", func() bool { return p.session(main).Helpers == 0 })
 	p.pause(main)
 	records.read(downFor(main))
 	p.h.sessions.delete(main)
 	if _, err := p.client.Send(t.Context(), idle, contract.Message{Text: "work woken"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "the Run to fail", func() bool { return p.runsEnded(idle, core.RunStatusFailed) == 1 && !p.h.isAdmitted(idle) })
+	testkit.Eventually(t, "the Run to fail", func() bool { return p.runsEnded(idle, core.RunStatusFailed) == 1 && !p.h.isAdmitted(idle) })
 	if got := p.callsOf("woken"); got != 0 {
 		t.Errorf("%d model calls of a Run that may be under a pause", got)
 	}
@@ -115,7 +116,7 @@ func TestAHelperJoinsAPauseOfAnotherDaemon(t *testing.T) {
 	free := p.helper(main, contract.SpawnModeDetach, "hello")
 	p.done(near, 1)
 	p.done(free, 1)
-	eventually(t, "the report", func() bool { return !p.h.isAdmitted(main) })
+	testkit.Eventually(t, "the report", func() bool { return !p.h.isAdmitted(main) })
 	peers[0].at(main)
 	peers[0].pauses(main)
 	p.h.look(t.Context())

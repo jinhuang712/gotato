@@ -295,7 +295,7 @@ func TestPeekFollowWaitsForSomethingNew(t *testing.T) {
 	log := p.write(peekPeer, peekGroup, said("old"))
 
 	// Entries nobody is shown do not end the wait: the page would be empty.
-	followed := p.follow(t.Context(), nil, waitFor)
+	followed := p.follow(t.Context(), nil, testkit.HangLimit)
 	log.commit(core.TurnStarted{Header: core.NewHeader("", "", 0)}, core.ReplyPartKept{Header: core.NewHeader("", "", 0), MessageID: "m", Text: "stream"})
 	log.commit(replied("new"))
 	page := pageIn(t, <-followed)
@@ -303,7 +303,7 @@ func TestPeekFollowWaitsForSomethingNew(t *testing.T) {
 
 	// A rewind shows nothing new; the message after it does.
 	page = p.page(contract.PeekArgs{})
-	followed = p.follow(t.Context(), new(page.After), waitFor)
+	followed = p.follow(t.Context(), new(page.After), testkit.HangLimit)
 	log.commit(rewound(page.Entries[0].Sequence))
 	log.commit(said("another way"))
 	wantTexts(t, "follow across a rewind", pageIn(t, <-followed), "another way")
@@ -316,7 +316,7 @@ func TestPeekFollowOpensNoStreamWhenThereIsSomethingNew(t *testing.T) {
 	log := p.write(peekPeer, peekGroup)
 	seen := log.commit(said("seen"))
 	log.commit(said("next 1"), said("next 2"))
-	page := pageIn(t, p.call(t.Context(), contract.PeekArgs{SessionID: peekPeer, After: new(seen), Follow: true, Limit: 1}, waitFor))
+	page := pageIn(t, p.call(t.Context(), contract.PeekArgs{SessionID: peekPeer, After: new(seen), Follow: true, Limit: 1}, testkit.HangLimit))
 	wantTexts(t, "follow after a cursor", page, "next 1")
 	if !page.HasNewer || len(p.records.opened) != 0 {
 		t.Errorf("page = %+v, streams opened = %d, want newer entries and no stream", page, len(p.records.opened))
@@ -372,7 +372,7 @@ func TestPeekFollowNeverReadsTheSessionThatReplacedThePeer(t *testing.T) {
 			t.Parallel()
 			p := newPeekRig(t)
 			p.write(peekPeer, peekGroup, said("hello"))
-			followed := p.follow(t.Context(), nil, waitFor)
+			followed := p.follow(t.Context(), nil, testkit.HangLimit)
 			if err := p.records.Delete(t.Context(), peekPeer); err != nil {
 				t.Fatal(err)
 			}
@@ -403,7 +403,7 @@ func TestPeekReadsOnFromTheRecordItCheckedAlone(t *testing.T) {
 	p.write(peekPeer, "group-2", said("not for the caller")).commit(longer...)
 
 	head := log.view.head()
-	if err := p.h.awaitPeer(t.Context(), log, head, waitFor); !errors.Is(err, host.ErrCannotResume) || log.view.head() != head {
+	if err := p.h.awaitPeer(t.Context(), log, head, testkit.HangLimit); !errors.Is(err, host.ErrCannotResume) || log.view.head() != head {
 		t.Errorf("follow = %v at %d, want ErrCannotResume at %d", err, log.view.head(), head)
 	}
 	if events, err := p.h.eventsBefore(t.Context(), peekPeer, log.epoch, head); !errors.Is(err, host.ErrCannotResume) {
@@ -432,7 +432,7 @@ func TestPeekReadsASpawnedPeerFromARun(t *testing.T) {
 	if status, code := r.prompt(caller.ID, contract.Prompt{Text: "start"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the run ended", func() bool { return r.runsEnded(caller.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the run ended", func() bool { return r.runsEnded(caller.ID, core.RunStatusCompleted) == 1 })
 	result, text := r.findToolResult(caller.ID, "pk")
 	if result == nil || result.Status != models.ToolResultStatusOK {
 		t.Fatalf("peek = %+v %q", result, text)

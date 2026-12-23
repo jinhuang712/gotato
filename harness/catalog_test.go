@@ -96,7 +96,7 @@ func TestAnOldModelIDResolves(t *testing.T) {
 	if status, code := r.prompt(info.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 1 })
 	if agent := r.metadata(info.ID)["gotato.agent"]; agent != "anthropic/claude-opus-5-5@low" {
 		t.Errorf("gotato.agent = %q, want the whole ID", agent)
 	}
@@ -122,7 +122,7 @@ func TestThePersonStatesAModelsSoftCeiling(t *testing.T) {
 		if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "anthropic/claude-haiku-5-5"}); status != http.StatusAccepted {
 			t.Fatalf("prompt = %d %s", status, code)
 		}
-		eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == i+1 })
+		testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == i+1 })
 		report, err := r.h.Runner().Inspect(t.Context(), s.ID, host.InspectConfig{})
 		if err != nil || report.CompactSoftCeilingTokens != c.want {
 			t.Errorf("%s: soft ceiling = %d, %v; want %d", c.stated, report.CompactSoftCeilingTokens, err, c.want)
@@ -150,7 +150,7 @@ func TestAnEffortIsTheModelsOwn(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "gw/plain"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if got := r.session(s.ID); got.Model != "gw/plain" || got.Effort != "" {
 		t.Errorf("session = %s@%s, want gw/plain with no effort", got.Model, got.Effort)
 	}

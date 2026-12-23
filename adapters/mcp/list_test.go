@@ -12,6 +12,7 @@ import (
 	"time"
 
 	gmcp "github.com/jinhuang712/gotato/adapters/mcp"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -25,28 +26,16 @@ func TestListChangedIsSeenWhenTheCacheIsKept(t *testing.T) {
 			set := newSet(t, tc.make(t, server), gmcp.WithListCache(time.Hour))
 			before := toolIDs(t, set)
 			addTool(server, "late")
-			deadline := time.Now().Add(10 * time.Second)
-			for {
-				after := toolIDs(t, set)
-				if slices.Contains(after, "late") {
-					if len(after) != len(before)+1 {
-						t.Fatalf("tools = %v, was %v", after, before)
-					}
-					break
-				}
-				if time.Now().After(deadline) {
-					t.Fatal("list_changed never reached the ToolSet")
-				}
-				time.Sleep(20 * time.Millisecond)
+			var after []string
+			testkit.Eventually(t, "the new Tool to reach the ToolSet", func() bool {
+				after = toolIDs(t, set)
+				return slices.Contains(after, "late")
+			})
+			if len(after) != len(before)+1 {
+				t.Fatalf("tools = %v, was %v", after, before)
 			}
 			server.RemoveTools("late")
-			deadline = time.Now().Add(10 * time.Second)
-			for slices.Contains(toolIDs(t, set), "late") {
-				if time.Now().After(deadline) {
-					t.Fatal("removal never reached the ToolSet")
-				}
-				time.Sleep(20 * time.Millisecond)
-			}
+			testkit.Eventually(t, "the removal to reach the ToolSet", func() bool { return !slices.Contains(toolIDs(t, set), "late") })
 		})
 	}
 }
@@ -65,13 +54,7 @@ func addNotified(t *testing.T, server *sdk.Server, set *gmcp.ToolSet, name strin
 	t.Helper()
 	before := set.ListGen()
 	addTool(server, name)
-	deadline := time.Now().Add(10 * time.Second)
-	for set.ListGen() == before {
-		if time.Now().After(deadline) {
-			t.Fatal("list_changed never reached the ToolSet")
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForChange(t, set, before)
 }
 
 func TestAFailedListingKeepsListChanged(t *testing.T) {
@@ -185,17 +168,10 @@ func TestANewConnectionRefreshesAKeptList(t *testing.T) {
 	echo := toolNamed(t, tools, "echo")
 	// A call fails until the ToolSet sees the connection closed and drops
 	// it; the next connects again.
-	deadline := time.Now().Add(10 * time.Second)
-	for {
+	testkit.Eventually(t, "a call over a new connection", func() bool {
 		_, err := echo.Execute(context.Background(), models.ToolUse{Arguments: []byte(`{}`)}, nil)
-		if err == nil {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal(err)
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+		return err == nil
+	})
 	if !slices.Contains(toolIDs(t, set), "late") {
 		t.Fatal("after a new connection the list kept from the old one was served")
 	}

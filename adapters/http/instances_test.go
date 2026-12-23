@@ -8,10 +8,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -237,15 +237,11 @@ func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 			// saw every stored Event once, in order.
 			for _, p := range plans {
 				want := kindsOnly(viewOf(t, c.backing, p.id).events)
-				deadline := time.Now().Add(10 * time.Second)
 				var got []string
-				for time.Now().Before(deadline) {
+				testkit.Within(testkit.HangLimit, func() bool {
 					got = watchers[p.id].read()
-					if len(got) >= len(want) {
-						break
-					}
-					time.Sleep(5 * time.Millisecond)
-				}
+					return len(got) >= len(want)
+				})
 				if !slices.Equal(got, want) {
 					t.Fatalf("%s %s: a stream on one instance read\n%s", p.task.Name, p.id, firstDifferenceOf(got, want))
 				}

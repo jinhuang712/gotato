@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -94,7 +95,7 @@ func TestTheLastServerLeavesNothingBehind(t *testing.T) {
 	}
 	mustEcho(t, named(t, held, "fix"), "2")
 	release()
-	eventually(t, "the removed server's exit", func() bool { return lines(t, log, "exit") == 1 })
+	testkit.Eventually(t, "the removed server's exit", func() bool { return lines(t, log, "exit") == 1 })
 	if len(p.live) != 0 || len(p.open) != 0 {
 		t.Errorf("the Pool keeps %d live and %d open servers, want none", len(p.live), len(p.open))
 	}

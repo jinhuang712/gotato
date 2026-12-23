@@ -52,7 +52,7 @@ func newHelpers(t *testing.T, n int, change func(*testConfig)) *helpers {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
 	s.reaches("helper", n, s.h.orch.activeSpawnSlots)
-	eventually(t, "the spawn calls are answered", func() bool { return len(s.children()) == n })
+	testkit.Eventually(t, "the spawn calls are answered", func() bool { return len(s.children()) == n })
 	return s
 }
 
@@ -70,7 +70,7 @@ func after(ctx context.Context, open chan struct{}, text string) (testkit.Script
 func (r *rig) reaches(what string, want int, count func() int) {
 	r.t.Helper()
 	for nth := range want {
-		eventually(r.t, fmt.Sprint(what, " ", nth+1), func() bool { return count() > nth })
+		testkit.Eventually(r.t, fmt.Sprint(what, " ", nth+1), func() bool { return count() > nth })
 	}
 }
 
@@ -105,12 +105,12 @@ func (s *helpers) heard(r *rig) {
 	s.t.Helper()
 	want := slices.Sorted(slices.Values(s.children()))
 	r.reaches("report", s.n, func() int { return len(r.reported(s.parent)) })
-	eventually(s.t, "the parent rests", func() bool { return r.h.orch.pendingReports(s.parent) == 0 && !r.h.isRunning(s.parent) })
+	testkit.Eventually(s.t, "the parent rests", func() bool { return r.h.orch.pendingReports(s.parent) == 0 && !r.h.isRunning(s.parent) })
 	if got := slices.Sorted(slices.Values(r.reported(s.parent))); !slices.Equal(got, want) {
 		s.t.Errorf("the parent read the reports of %q, want one of each of %q", got, want)
 	}
 	for _, id := range want {
-		eventually(s.t, "the helper is marked", func() bool { return r.metadata(id)[contract.SessionNotified] == "true" })
+		testkit.Eventually(s.t, "the helper is marked", func() bool { return r.metadata(id)[contract.SessionNotified] == "true" })
 	}
 }
 
@@ -119,7 +119,7 @@ func (s *helpers) heard(r *rig) {
 func (s *helpers) queued() {
 	s.t.Helper()
 	close(s.release)
-	eventually(s.t, "the reports wait", func() bool {
+	testkit.Eventually(s.t, "the reports wait", func() bool {
 		return !slices.ContainsFunc(s.children(), func(id string) bool { return !s.h.orch.reportWaits(report{s.parent, id}) })
 	})
 }
@@ -136,7 +136,7 @@ func TestAStopKeepsTheReportOfABackgroundHelper(t *testing.T) {
 	if code := s.stop(s.parent); code/100 != 2 {
 		t.Fatalf("stop = %d", code)
 	}
-	eventually(t, "the parent rests", func() bool {
+	testkit.Eventually(t, "the parent rests", func() bool {
 		return s.runsEnded(s.parent, core.RunStatusCanceled) == 1 && s.h.orch.pendingReports(s.parent) == 0
 	})
 	if got := s.reported(s.parent); len(got) != 0 {
@@ -160,7 +160,7 @@ func TestTheEndOfADaemonKeepsTheReportOfABackgroundHelper(t *testing.T) {
 	onDir := func(cfg *testConfig) { cfg.DataDir = dir }
 	s := newHelpers(t, 1, onDir)
 	s.queued()
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	if err := s.h.Close(ctx); err != nil {
 		t.Fatal(err)
@@ -188,7 +188,7 @@ func TestEveryReportOfABatchReachesItsParent(t *testing.T) {
 		t.Parallel()
 		s := newHelpers(t, maxConcurrentSpawns, nil)
 		close(s.answer)
-		eventually(t, "the parent rests", func() bool { return !s.h.isRunning(s.parent) })
+		testkit.Eventually(t, "the parent rests", func() bool { return !s.h.isRunning(s.parent) })
 		close(s.release)
 		s.heard(s.rig)
 	})
@@ -206,7 +206,7 @@ func TestAReportDroppedUnseenIsSentAgain(t *testing.T) {
 	if code := s.stop(s.parent); code/100 != 2 {
 		t.Fatalf("stop = %d", code)
 	}
-	eventually(t, "the parent rests", func() bool { return s.runsEnded(s.parent, core.RunStatusCanceled) == 1 && !s.session(s.parent).Running })
+	testkit.Eventually(t, "the parent rests", func() bool { return s.runsEnded(s.parent, core.RunStatusCanceled) == 1 && !s.session(s.parent).Running })
 	s.h.observe(core.EventsSkipped{Skipped: 1})
 	s.completesPrompt("go on")
 	s.heard(s.rig)
@@ -224,9 +224,9 @@ func TestAReportTakenOutOfTheQueueIsNotSentAgain(t *testing.T) {
 	if status := s.do(http.MethodDelete, strings.NewReplacer("{id}", s.parent, "{message}", string(message)).Replace(contract.RouteMessage), nil, nil); status/100 != 2 {
 		t.Fatalf("take the message back = %d", status)
 	}
-	eventually(t, "the helper is marked", func() bool { return s.metadata(child)[contract.SessionNotified] == "true" })
+	testkit.Eventually(t, "the helper is marked", func() bool { return s.metadata(child)[contract.SessionNotified] == "true" })
 	close(s.answer)
-	eventually(t, "the parent rests", func() bool { return !s.session(s.parent).Running })
+	testkit.Eventually(t, "the parent rests", func() bool { return !s.session(s.parent).Running })
 	s.h.reconcilePendingNotifies(s.parent)
 	if got := s.reported(s.parent); len(got) != 0 || s.h.orch.pendingReports(s.parent) != 0 {
 		t.Errorf("the parent read %q", got)
@@ -261,8 +261,8 @@ func TestAWokenSessionStartsOnlySoManyHelpers(t *testing.T) {
 	}
 	close(first)
 	r.reaches("report", 1+left, func() int { return len(r.reported(parent)) })
-	eventually(t, "a refusal", func() bool { return refused.Load() == 1 })
-	eventually(t, "rest", func() bool { return !r.h.isRunning(parent) && r.h.orch.pendingReports(parent) == 0 })
+	testkit.Eventually(t, "a refusal", func() bool { return refused.Load() == 1 })
+	testkit.Eventually(t, "rest", func() bool { return !r.h.isRunning(parent) && r.h.orch.pendingReports(parent) == 0 })
 	if got := len(r.reported(parent)); got != 1+left {
 		t.Errorf("the parent read %d reports, want %d", got, 1+left)
 	}

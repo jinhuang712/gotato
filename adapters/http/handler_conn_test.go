@@ -76,26 +76,24 @@ func TestStreamDisconnectSettlesAndSavesTheRun(t *testing.T) {
 	disconnect()
 	_ = response.Body.Close()
 
-	deadline := time.Now().Add(5 * time.Second)
-	for {
+	var runs []record.RunInfo
+	var messages []models.Message
+	settled := testkit.Within(testkit.HangLimit, func() bool {
 		view, err := runner.Record(ctx, s.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		runs := view.Runs
-		if len(runs) == 1 && runs[0].Status != core.RunStatusRunning && runner.ActiveRuns() == 0 {
-			if runs[0].Status != core.RunStatusCanceled {
-				t.Fatalf("run = %+v, want canceled", runs[0])
-			}
-			if messages := view.Messages; len(messages) != 1 || models.TextOf(messages[0]) != "hello?" {
-				t.Fatalf("messages = %+v, want the prompt kept", messages)
-			}
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the Run did not settle and save after the client left: runs %+v, active %d", runs, runner.ActiveRuns())
-		}
-		time.Sleep(20 * time.Millisecond)
+		runs, messages = view.Runs, view.Messages
+		return len(runs) == 1 && runs[0].Status != core.RunStatusRunning && runner.ActiveRuns() == 0
+	})
+	if !settled {
+		t.Fatalf("the Run did not settle and save after the client left: runs %+v, active %d", runs, runner.ActiveRuns())
+	}
+	if runs[0].Status != core.RunStatusCanceled {
+		t.Fatalf("run = %+v, want canceled", runs[0])
+	}
+	if len(messages) != 1 || models.TextOf(messages[0]) != "hello?" {
+		t.Fatalf("messages = %+v, want the prompt kept", messages)
 	}
 }
 
@@ -228,19 +226,14 @@ func bulkRunSession(t *testing.T, calls int) (*host.Runner, record.Info) {
 func settledEvents(t *testing.T, runner *host.Runner, id string, w *stalledWriter) []core.Event {
 	t.Helper()
 	var stored []core.Event
-	var err error
-	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) {
-		stored, err = runner.Events(context.Background(), id)
-		if err != nil {
+	settled := testkit.Within(testkit.HangLimit, func() bool {
+		var err error
+		if stored, err = runner.Events(context.Background(), id); err != nil {
 			t.Fatal(err)
 		}
-		if endedIn(stored) {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
-	if !endedIn(stored) {
+		return endedIn(stored)
+	})
+	if !settled {
 		t.Fatalf("the Run did not settle while the client was not reading: %d stored Events, body %.200q", len(stored), w.text())
 	}
 	return stored

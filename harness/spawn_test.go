@@ -56,7 +56,7 @@ func TestSpawnWaitParallelAndProgress(t *testing.T) {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "parent-go"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "parent completion", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "parent completion", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 
 	if peak.Load() < 2 {
 		t.Fatalf("spawn concurrency peak = %d, want >= 2", peak.Load())
@@ -180,12 +180,12 @@ func TestSpawnForkWaitInheritsHistoryToolsAndEnforcesDepth(t *testing.T) {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "seed-secret-42"}); status != http.StatusAccepted {
 		t.Fatalf("seed prompt = %d %s", status, code)
 	}
-	eventually(t, "seed complete", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "seed complete", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "fork-now"}); status != http.StatusAccepted {
 		t.Fatalf("fork prompt = %d %s", status, code)
 	}
-	eventually(t, "fork complete", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "fork complete", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 2 })
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -244,7 +244,7 @@ func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 	if status, _ := r.prompt(enabled.ID, contract.Prompt{Text: "with-sub"}); status != http.StatusAccepted {
 		t.Fatalf("prompt enabled = %d", status)
 	}
-	eventually(t, "both runs done", func() bool {
+	testkit.Eventually(t, "both runs done", func() bool {
 		return r.runsEnded(disabled.ID, core.RunStatusCompleted) == 1 && r.runsEnded(enabled.ID, core.RunStatusCompleted) == 1
 	})
 
@@ -258,7 +258,7 @@ func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 	if status, _ := r.prompt(forked.ID, contract.Prompt{Text: "fork-no-sub"}); status != http.StatusAccepted {
 		t.Fatalf("prompt forked = %d", status)
 	}
-	eventually(t, "fork run done", func() bool { return r.runsEnded(forked.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "fork run done", func() bool { return r.runsEnded(forked.ID, core.RunStatusCompleted) == 2 })
 
 	mu.Lock()
 	defer mu.Unlock()

@@ -202,19 +202,12 @@ func TestAnHTTPServerThatRestartsIsReachedAgain(t *testing.T) {
 	second.Start()
 	t.Cleanup(func() { second.CloseClientConnections(); second.Close() })
 
-	deadline := time.Now().Add(10 * time.Second)
-	for {
+	testkit.Eventually(t, "the ToolSet to reach the restarted server", func() bool {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
 		tools, err := set.Tools(ctx)
-		cancel()
-		if err == nil && len(tools) > 0 {
-			return
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("the ToolSet never reached the restarted server: %v", err)
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+		return err == nil && len(tools) > 0
+	})
 }
 
 // restartedHTTPServer returns a ToolSet that has resolved its tools against

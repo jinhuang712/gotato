@@ -91,7 +91,7 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 	if status, _ := r.prompt(parent.ID, contract.Prompt{Text: "setup-schedules"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "setup done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "setup done", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 1 })
 
 	cli := client.New(client.Config{BaseURL: r.server.URL})
 	schedules, err := cli.Schedules(t.Context())
@@ -108,7 +108,7 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 	// Advance +6m: only every(5m) fires. Wait for it to finish before advancing so overlap protection does not skip tick 2.
 	clk.set(clk.now().Add(6 * time.Minute))
 	r.h.orch.sched.poke()
-	eventually(t, "first every tick", func() bool {
+	testkit.Eventually(t, "first every tick", func() bool {
 		if everyRuns.Load() != 1 {
 			return false
 		}
@@ -121,10 +121,10 @@ func TestSchedulerAfterEveryCronAndRoutes(t *testing.T) {
 	// Advance to 09:01: once(10m -> 09:00), cron(09:00), and second every(09:00) all fire.
 	clk.set(time.Date(2026, 6, 15, 9, 1, 0, 0, time.UTC))
 	r.h.orch.sched.poke()
-	eventually(t, "all due schedules fire", func() bool {
+	testkit.Eventually(t, "all due schedules fire", func() bool {
 		return onceRuns.Load() == 1 && everyRuns.Load() == 2 && cronRuns.Load() == 1
 	})
-	eventually(t, "parent notified by once schedule", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "parent notified by once schedule", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) == 2 })
 
 	// Delete recurring schedules via HTTP client and verify leases drop to 0.
 	for _, sc := range schedules {

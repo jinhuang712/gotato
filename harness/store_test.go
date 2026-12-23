@@ -215,7 +215,7 @@ func TestFactoryOnlyNewModelWithoutModels(t *testing.T) {
 	if p1.StatusCode != http.StatusAccepted {
 		t.Fatalf("default prompt = %d, want 202", p1.StatusCode)
 	}
-	eventually(t, "default run done", func() bool { return !h.isAdmitted(created.ID) })
+	testkit.Eventually(t, "default run done", func() bool { return !h.isAdmitted(created.ID) })
 
 	p2, err := srv.Client().Post(promptURL, "application/json", strings.NewReader(`{"text":"again","model":"custom/m","effort":"high"}`))
 	if err != nil {
@@ -225,7 +225,7 @@ func TestFactoryOnlyNewModelWithoutModels(t *testing.T) {
 	if p2.StatusCode != http.StatusAccepted {
 		t.Fatalf("explicit model prompt = %d, want 202", p2.StatusCode)
 	}
-	eventually(t, "explicit run done", func() bool { return !h.isAdmitted(created.ID) })
+	testkit.Eventually(t, "explicit run done", func() bool { return !h.isAdmitted(created.ID) })
 
 	mu.Lock()
 	defer mu.Unlock()
@@ -267,7 +267,7 @@ func TestCustomAdmitterRejectsRuns(t *testing.T) {
 		t.Fatalf("s2 prompt over limit = %d %s, want 429 limit_exceeded", status, code)
 	}
 	release()
-	eventually(t, "s1 done", func() bool { return r.h.Leases().Runs == 0 })
+	testkit.Eventually(t, "s1 done", func() bool { return r.h.Leases().Runs == 0 })
 	if status, code := r.prompt(s2.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
 		t.Fatalf("s2 prompt after release = %d %s, want 202", status, code)
 	}
@@ -312,7 +312,7 @@ func TestGetSessionReportsRunningOnSecondRemoteRun(t *testing.T) {
 	if status, code := podC.prompt(s.ID, contract.Prompt{Text: "second"}); status != http.StatusAccepted {
 		t.Fatalf("run 2 prompt = %d %s", status, code)
 	}
-	eventually(t, "podB GET session reports Running=true", func() bool {
+	testkit.Eventually(t, "podB GET session reports Running=true", func() bool {
 		var got contract.SessionInfo
 		return podB.do(http.MethodGet, path(contract.RouteSession, s.ID), nil, &got) == http.StatusOK && got.Running
 	})
@@ -388,7 +388,7 @@ func TestAdmitterReceivesActiveAndWarmSessionLoad(t *testing.T) {
 
 	s1 := r.create("ws")
 	r.completes(s1.ID, contract.Prompt{Text: "warm up"}, 1)
-	eventually(t, "s1 idle and warm", func() bool { return !h.isAdmitted(s1.ID) && h.Runner().WarmSessions() >= 1 })
+	testkit.Eventually(t, "s1 idle and warm", func() bool { return !h.isAdmitted(s1.ID) && h.Runner().WarmSessions() >= 1 })
 
 	s2 := r.create("ws")
 	r.completes(s2.ID, contract.Prompt{Text: "check load"}, 1)

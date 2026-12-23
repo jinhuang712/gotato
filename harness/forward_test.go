@@ -63,11 +63,11 @@ func TestHTTPClusterForwarding(t *testing.T) {
 	if err := podA.client.Prompt(ctx, s.ID, contract.Prompt{Text: "hello"}); err != nil {
 		t.Fatalf("Prompt: %v", err)
 	}
-	eventually(t, "podB list shows session running", func() bool {
+	testkit.Eventually(t, "podB list shows session running", func() bool {
 		list, err := podB.client.Sessions(ctx)
 		return err == nil && len(list) == 1 && list[0].Running
 	})
-	eventually(t, "podB forwards live text deltas from podA", func() bool {
+	testkit.Eventually(t, "podB forwards live text deltas from podA", func() bool {
 		mA.say("live ")
 		mu.Lock()
 		defer mu.Unlock()
@@ -104,12 +104,12 @@ func TestHTTPClusterForwarding(t *testing.T) {
 	if err := podB.client.Abort(ctx, s.ID); err != nil {
 		t.Fatalf("Abort via B: %v", err)
 	}
-	eventually(t, "aborted run ends on watch", func() bool {
+	testkit.Eventually(t, "aborted run ends on watch", func() bool {
 		mu.Lock()
 		defer mu.Unlock()
 		return len(ended) > 0 && ended[0] == core.RunStatusCanceled
 	})
-	eventually(t, "podB list shows session idle with updated title", func() bool {
+	testkit.Eventually(t, "podB list shows session idle with updated title", func() bool {
 		list, err := podB.client.Sessions(ctx)
 		return err == nil && len(list) == 1 && !list[0].Running && list[0].Title == "Renamed via B"
 	})
@@ -133,7 +133,7 @@ func TestHTTPClusterDisallowedForwardReturnsNotWriter(t *testing.T) {
 	if err := podA.client.Prompt(ctx, s.ID, contract.Prompt{Text: "go"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "podA holds claim", func() bool {
+	testkit.Eventually(t, "podA holds claim", func() bool {
 		_, ok := podB.h.activeWriter(ctx, s.ID)
 		return ok
 	})
@@ -261,7 +261,7 @@ func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
 	if err := podA.client.Prompt(ctx, s.ID, contract.Prompt{Text: "stream"}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "podA holds claim", func() bool {
+	testkit.Eventually(t, "podA holds claim", func() bool {
 		_, ok := podB.activeWriter(ctx, s.ID)
 		return ok
 	})
@@ -278,14 +278,14 @@ func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
 		close(done)
 	}()
 
-	drainCtx, cancel := context.WithTimeout(ctx, waitFor)
+	drainCtx, cancel := context.WithTimeout(ctx, testkit.HangLimit)
 	defer cancel()
 	if err := podB.Drain(drainCtx); err != nil {
 		t.Fatalf("podB Drain: %v", err)
 	}
 	select {
 	case <-done:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("forwarded SSE stream stayed open after proxy Drain")
 	}
 	_ = podA.client.Abort(ctx, s.ID)

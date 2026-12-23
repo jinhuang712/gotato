@@ -18,24 +18,22 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
 const (
-	// patience bounds every wait of a scenario. It is past the Liveness TTL of
-	// 10 seconds, which a takeover waits for.
-	patience = 30 * time.Second
-	// pollEvery is the pause between two looks at a condition, and between two
-	// tries of the balancer.
+	// pollEvery is the pause between two tries of the balancer.
 	pollEvery = 10 * time.Millisecond
 	// holdWord in a prompt makes the model hold its reply until the test
 	// releases it.
 	holdWord = "hold"
 )
 
-// client is a service's client: every request it sends ends within patience.
-var client = &http.Client{Timeout: patience}
+// client is a service's client. A takeover waits for the Liveness TTL of 10
+// seconds, which the limit of a request is past.
+var client = &http.Client{Timeout: testkit.HangLimit}
 
 // cluster is what the Instances of one scenario share: the binary, the store
 // directory and the model.
@@ -172,7 +170,7 @@ func (c *cluster) startHeld(in *instance, session, prompt string) heldRun {
 		return heldRun{release: release, answer: answer}
 	case err := <-answer:
 		c.t.Fatalf("the held prompt was answered before its model call: %v", err)
-	case <-time.After(patience):
+	case <-time.After(testkit.HangLimit):
 		c.t.Fatal("the held prompt did not reach the model")
 	}
 	return heldRun{}
@@ -423,14 +421,4 @@ func answered(prompts ...string) []string {
 		out = append(out, "user: "+prompt, "assistant: "+replyTo(prompt))
 	}
 	return out
-}
-
-// waitFor waits until the condition holds.
-func (c *cluster) waitFor(what string, holds func() bool) {
-	c.t.Helper()
-	for deadline := time.Now().Add(patience); !holds(); time.Sleep(pollEvery) {
-		if time.Now().After(deadline) {
-			c.t.Fatalf("waited %s in vain until %s", patience, what)
-		}
-	}
 }

@@ -21,8 +21,8 @@ func (r *rig) completes(id string, p contract.Prompt, nth int) {
 	if status, code := r.prompt(id, p); status != http.StatusAccepted {
 		r.t.Fatalf("prompt %q = %d %s", p.Text, status, code)
 	}
-	eventually(r.t, "a completed run", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == nth })
-	eventually(r.t, "not running", func() bool { return !r.session(id).Running })
+	testkit.Eventually(r.t, "a completed run", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == nth })
+	testkit.Eventually(r.t, "not running", func() bool { return !r.session(id).Running })
 }
 
 // A stopped Run whose Daemon was killed before it wrote the notice is told
@@ -63,8 +63,8 @@ func TestARunTheDaemonsEndStoppedIsToldOnce(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "the model call", func() bool { return first.Calls() == 1 })
-	ctx, cancel := context.WithTimeout(context.Background(), waitFor)
+	testkit.Eventually(t, "the model call", func() bool { return first.Calls() == 1 })
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	if err := r.h.Close(ctx); err != nil {
 		t.Fatal(err)

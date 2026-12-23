@@ -395,7 +395,7 @@ func TestADaemonTellsOfAServerThatWasChecked(t *testing.T) {
 // its route answers, and a batch holds that one after those of the servers.
 func (d *desk) tells(do func() error) bool {
 	d.t.Helper()
-	ctx, cancel := context.WithTimeout(d.t.Context(), waitFor)
+	ctx, cancel := context.WithTimeout(d.t.Context(), testkit.HangLimit)
 	defer cancel()
 	notices, err := d.client.Notices(ctx)
 	if err != nil {

@@ -55,7 +55,7 @@ func TestSpawnWaitEmitsZeroTokenTelemetryMetadata(t *testing.T) {
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "telemetry-parent"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	eventually(t, "parent completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) >= 1 })
+	testkit.Eventually(t, "parent completes", func() bool { return r.runsEnded(parent.ID, core.RunStatusCompleted) >= 1 })
 
 	trOK, _ := r.findToolResult(parent.ID, "sp-ok")
 	if trOK == nil {

@@ -67,7 +67,7 @@ func (d *scheduleDesk) start(peers func(socket string) []string) *rig {
 	if err != nil {
 		d.t.Fatal(err)
 	}
-	server := &http.Server{Handler: r.h.Handler(), ReadHeaderTimeout: waitFor}
+	server := &http.Server{Handler: r.h.Handler(), ReadHeaderTimeout: testkit.HangLimit}
 	go func() { _ = server.Serve(listener) }()
 	d.t.Cleanup(func() { _ = server.Close() })
 	d.daemons = append(d.daemons, r)
@@ -144,7 +144,7 @@ func TestTwoDaemonsShareTheSchedules(t *testing.T) {
 	}
 	for tick := 1; tick <= 3; tick++ {
 		d.pass(10 * time.Minute)
-		eventually(t, "the tick ran", func() bool {
+		testkit.Eventually(t, "the tick ran", func() bool {
 			info, _ := younger.scheduled(every.ID)
 			return d.runs("every") >= tick && info.LastStatus == string(core.RunStatusCompleted) && younger.h.orch.activeSpawnSlots()+older.h.orch.activeSpawnSlots() == 0
 		})
@@ -180,9 +180,9 @@ func TestTwoDaemonsClaimATickOnce(t *testing.T) {
 	}
 	d.pass(10 * time.Minute)
 	for i := range ticks {
-		eventually(t, "the schedule ran", func() bool { return d.runs(fmt.Sprint("once-", i)) > 0 })
+		testkit.Eventually(t, "the schedule ran", func() bool { return d.runs(fmt.Sprint("once-", i)) > 0 })
 	}
-	eventually(t, "the Daemons rest", func() bool {
+	testkit.Eventually(t, "the Daemons rest", func() bool {
 		return d.daemons[0].h.orch.activeSpawnSlots()+d.daemons[1].h.orch.activeSpawnSlots() == 0
 	})
 	for i := range ticks {
@@ -201,7 +201,7 @@ func TestAWaitingScheduleOutlivesTheStartOfADaemon(t *testing.T) {
 	}
 	once := d.add(d.daemons[0], "once", contract.ScheduleKindOnce, "10m", -2*maxScheduleWait)
 	younger := d.start(d.others)
-	eventually(t, "the schedule is settled", func() bool {
+	testkit.Eventually(t, "the schedule is settled", func() bool {
 		info, _ := younger.scheduled(once.ID)
 		return info.LastStatus != ""
 	})
@@ -256,7 +256,7 @@ func TestTheYoungerDaemonHasTheSchedules(t *testing.T) {
 	if got := older.Leases().Schedules; got != 1 {
 		t.Errorf("with the younger Daemon ending, the older one counts %d schedules, want 1", got)
 	}
-	eventually(t, "the older Daemon runs it", func() bool { return d.runs("work") == 1 })
+	testkit.Eventually(t, "the older Daemon runs it", func() bool { return d.runs("work") == 1 })
 }
 
 // The clock decides when a schedule is due, and it is read again within a
@@ -305,7 +305,7 @@ func TestAScheduleWaitsForASlot(t *testing.T) {
 		t.Errorf("the schedule that waits is %+v", info)
 	}
 	r.h.orch.releaseSpawnSlot()
-	eventually(t, "the schedule ran", func() bool {
+	testkit.Eventually(t, "the schedule ran", func() bool {
 		info, _ := r.scheduled(once.ID)
 		return d.runs("once") == 1 && info.LastStatus == string(core.RunStatusCompleted)
 	})
@@ -348,7 +348,7 @@ func TestAScheduleThatCannotStartTellsItsParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.pass(10 * time.Minute)
-	eventually(t, "the parent hears of it", func() bool { return len(r.reported(parent)) == 1 })
+	testkit.Eventually(t, "the parent hears of it", func() bool { return len(r.reported(parent)) == 1 })
 	if got := r.reported(parent)[0]; got != info.ID {
 		t.Errorf("the report is from %s, want %s", got, info.ID)
 	}

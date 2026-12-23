@@ -9,6 +9,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // TestInstancesAsProcesses runs several Instances of the service as separate
@@ -104,7 +106,7 @@ func (c *cluster) roll(lb *balancer, i int, old *instance) {
 	if err := old.cmd.Process.Signal(syscall.SIGTERM); err != nil {
 		c.t.Fatal(err)
 	}
-	c.waitFor("the Instance stops being ready", func() bool { return old.readiness() != http.StatusOK })
+	testkit.Eventually(c.t, "the Instance stops being ready", func() bool { return old.readiness() != http.StatusOK })
 	if status := old.readiness(); status != http.StatusServiceUnavailable {
 		c.t.Fatalf("the readiness of an Instance that drains a Run is %d, want 503", status)
 	}
@@ -112,7 +114,7 @@ func (c *cluster) roll(lb *balancer, i int, old *instance) {
 	if err := ask(old.url, session, "too late"); err == nil || !strings.Contains(err.Error(), `"not_run":true,"retryable":true`) {
 		c.t.Errorf("a prompt to a draining Instance got %v, want a refusal marked not run and retryable", err)
 	}
-	c.waitFor("the balancer has left the Instance", func() bool {
+	testkit.Eventually(c.t, "the balancer has left the Instance", func() bool {
 		inFlight, _ := lb.counts(i)
 		return inFlight == 0
 	})
@@ -120,7 +122,7 @@ func (c *cluster) roll(lb *balancer, i int, old *instance) {
 	if err := <-run.answer; err != nil {
 		c.t.Fatalf("the Run in flight at SIGTERM: %v", err)
 	}
-	c.waitFor("the Instance exits", func() bool {
+	testkit.Eventually(c.t, "the Instance exits", func() bool {
 		select {
 		case <-old.gone:
 			return true
@@ -133,7 +135,7 @@ func (c *cluster) roll(lb *balancer, i int, old *instance) {
 	}
 	replacement := c.start()
 	lb.replace(i, replacement)
-	c.waitFor("the new Instance serves", func() bool {
+	testkit.Eventually(c.t, "the new Instance serves", func() bool {
 		_, served := lb.counts(i)
 		return served > 0
 	})

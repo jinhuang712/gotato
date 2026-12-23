@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -72,7 +73,7 @@ func TestLeavePausesKeepsAPauseThatCameSince(t *testing.T) {
 			name, changing := personHold(main), &p.h.pauses.changing
 			unlock := changing.lock(name)
 			p.open("main")
-			eventually(t, "the lift to wait its turn", func() bool { return changing.users(name) == 2 })
+			testkit.Eventually(t, "the lift to wait its turn", func() bool { return changing.users(name) == 2 })
 			ctx, leave := context.WithCancel(t.Context())
 			defer leave()
 			if fails {
@@ -83,7 +84,7 @@ func TestLeavePausesKeepsAPauseThatCameSince(t *testing.T) {
 			if fails != errors.Is(err, context.Canceled) || made.isNew == fails || !made.renewed {
 				t.Fatalf("the new pause = %+v, %v", made, err)
 			}
-			eventually(t, "the lift to be over", func() bool { return changing.users(name) == 0 })
+			testkit.Eventually(t, "the lift to be over", func() bool { return changing.users(name) == 0 })
 			if fails {
 				if keys := p.heldBy(near); len(keys) != 0 {
 					t.Errorf("the helper is held by %q", keys)
@@ -125,7 +126,7 @@ func TestLeavePausesTriesAgainWhenTheStoreFails(t *testing.T) {
 	p.open("main")
 	name := agentHold(near)
 	// The end of the Agent's work tries once, and the retry goes on trying.
-	eventually(t, "the lift to be tried again", func() bool { return failed.Load() >= 3 })
+	testkit.Eventually(t, "the lift to be tried again", func() bool { return failed.Load() >= 3 })
 	if !p.h.pauses.isClosing(name) || p.act.Calls() != 0 {
 		t.Error("the helper went on while the store was down")
 	}
@@ -134,7 +135,7 @@ func TestLeavePausesTriesAgainWhenTheStoreFails(t *testing.T) {
 	}
 	records.probe(downFor(""))
 	p.done(near, 1)
-	eventually(t, "the retry to end", func() bool {
+	testkit.Eventually(t, "the retry to end", func() bool {
 		p.h.pauses.mu.Lock()
 		defer p.h.pauses.mu.Unlock()
 		return len(p.h.pauses.retrying) == 0 && len(p.h.pauses.holds) == 0
@@ -163,7 +164,7 @@ func TestLeavePausesTriesAgainOnlyWhileThePauseIsOver(t *testing.T) {
 		defer p.h.pauses.mu.Unlock()
 		return p.h.pauses.retrying[name]
 	}
-	eventually(t, "the retry", retries)
+	testkit.Eventually(t, "the retry", retries)
 	unlock := p.h.pauses.changing.lock(name)
 	records.probe(downFor(""))
 	made, err := p.h.pauseLocked(t.Context(), name, main, "")
@@ -171,7 +172,7 @@ func TestLeavePausesTriesAgainOnlyWhileThePauseIsOver(t *testing.T) {
 	if err != nil || !made.isNew || !made.renewed {
 		t.Fatalf("the new pause = %+v, %v", made, err)
 	}
-	eventually(t, "the retry to end", func() bool { return !retries() })
+	testkit.Eventually(t, "the retry to end", func() bool { return !retries() })
 	if keys := p.heldBy(near); !slices.Equal(keys, []string{name}) {
 		t.Errorf("the helper is held by %q, want the new pause", keys)
 	}

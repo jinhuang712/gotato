@@ -51,8 +51,8 @@ func TestATitleThePersonGaveIsKept(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "fix it"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	if got := r.session(s.ID).Title; got != "Login bug" {
 		t.Errorf("listed title after the Agent reported one = %q", got)
 	}
@@ -71,7 +71,7 @@ func TestATitleGivenDuringARunIsStoredImmediately(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the blocked model call", func() bool { return model.Calls() == 1 })
+	testkit.Eventually(t, "the blocked model call", func() bool { return model.Calls() == 1 })
 	if status := r.rename(s.ID, "Named while running"); status != http.StatusNoContent {
 		t.Fatalf("rename = %d, want 204", status)
 	}
@@ -112,10 +112,10 @@ func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
 	}
 	select {
 	case <-waiting:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("the Run did not reach the second model call")
 	}
-	eventually(t, "the reported title in the stored Record", func() bool {
+	testkit.Eventually(t, "the reported title in the stored Record", func() bool {
 		return r.metadata(s.ID)[contract.SessionTitle] == "Fix login"
 	})
 	if status := r.rename(s.ID, "Fix login"); status != http.StatusNoContent {
@@ -176,12 +176,12 @@ func TestATitleReportedInARunTheStopEndsIsKept(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the reported title in the list", func() bool { return r.session(s.ID).Title == "Fix login" })
+	testkit.Eventually(t, "the reported title in the list", func() bool { return r.session(s.ID).Title == "Fix login" })
 	// The Daemon stops as daemon.stop does: it drains, and then it closes.
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 	_ = r.h.Drain(ctx)
-	closeCtx, cancelClose := context.WithTimeout(context.Background(), waitFor)
+	closeCtx, cancelClose := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancelClose()
 	_ = r.h.Close(closeCtx)
 
@@ -239,8 +239,8 @@ func TestARefusedTitleIsNotTaken(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	var refused bool
 	for _, event := range r.storedOf(s.ID) {
 		if e, ok := event.(core.ToolResultCommitted); ok && e.CallID == "c1" {
@@ -273,8 +273,8 @@ func TestTheAgentIsToldATitleThePersonGaveStays(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "fix it"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
+	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "not running", func() bool { return !r.session(s.ID).Running })
 	var answer string
 	for _, event := range r.storedOf(s.ID) {
 		if e, ok := event.(core.ToolResultCommitted); ok && e.CallID == "c1" {

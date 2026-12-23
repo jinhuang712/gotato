@@ -18,7 +18,7 @@ func (r *rig) listedEnd(id, text string) contract.LastRun {
 		r.t.Fatalf("prompt %q = %d %s", text, status, code)
 	}
 	var last *contract.LastRun
-	eventually(r.t, "the Run to end", func() bool {
+	testkit.Eventually(r.t, "the Run to end", func() bool {
 		s := r.session(id)
 		last = s.Last
 		return !s.Running

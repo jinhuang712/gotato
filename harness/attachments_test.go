@@ -85,7 +85,7 @@ func TestAQueuedMessageCarriesFiles(t *testing.T) {
 		t.Fatalf("message = %d, %+v", status, sent)
 	}
 	release()
-	eventually(t, "the Run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+	testkit.Eventually(t, "the Run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	text, files := lastSent(t, model)
 	if text != m.Text || len(files) != 1 || sent.Text != contract.JoinAttachments(text, files) {
 		t.Errorf("the model was sent %q with %+v, and the Client was told %q", text, files, sent.Text)
@@ -141,12 +141,12 @@ func TestKeptFilesGoWithTheLastConversationThatNamesThem(t *testing.T) {
 	remove(first.ID)
 	remove(fork.ID)
 	remove(alone.ID)
-	eventually(t, "the files of a deleted conversation to go", func() bool { return !there(gone) })
+	testkit.Eventually(t, "the files of a deleted conversation to go", func() bool { return !there(gone) })
 	if !there(shared) || !there(added) || !there(kept) {
 		t.Fatalf("a deletion took files still named: shared %t, added %t, another's %t", there(shared), there(added), there(kept))
 	}
 	remove(again.ID)
-	eventually(t, "the shared files to go with the last fork", func() bool { return !there(shared) && !there(added) })
+	testkit.Eventually(t, "the shared files to go with the last fork", func() bool { return !there(shared) && !there(added) })
 	if !there(kept) {
 		t.Error("another conversation's file went too")
 	}
@@ -229,7 +229,7 @@ func TestCustomAttachmentStore(t *testing.T) {
 	if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, s.ID), nil, nil); status != http.StatusOK {
 		t.Fatalf("delete = %d", status)
 	}
-	eventually(t, "sweep called on delete", func() bool {
+	testkit.Eventually(t, "sweep called on delete", func() bool {
 		blobs.mu.Lock()
 		defer blobs.mu.Unlock()
 		return blobs.sweeps >= 1

@@ -412,7 +412,7 @@ func TestTwoDaemonFollowOnHoldsScopeLock(t *testing.T) {
 	// Peer Daemon must still see 409 busy during follow-on Run 2.
 	assertBusyScopeChange(t, d2.client, session.ID, wsB)
 	close(releaseRun2)
-	eventually(t, "follow-on settled", func() bool { return d1.local.Leases().Runs == 0 })
+	testkit.Eventually(t, "follow-on settled", func() bool { return d1.local.Leases().Runs == 0 })
 
 	// Once the entire runLease ends, peer Daemon can switch workspace cleanly.
 	updated, err := d2.client.SetSessionWorkspace(ctx, session.ID, contract.SetSessionWorkspace{Workspace: wsB})

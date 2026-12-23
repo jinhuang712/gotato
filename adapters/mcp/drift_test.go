@@ -10,6 +10,7 @@ import (
 
 	gmcp "github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -53,11 +54,7 @@ func callPurge(t *testing.T, tool models.Tool) error {
 // waitForChange waits until the ToolSet has counted a list_changed since gen.
 func waitForChange(t *testing.T, set *gmcp.ToolSet, gen uint64) {
 	t.Helper()
-	for deadline := time.Now().Add(10 * time.Second); set.ListGen() == gen; time.Sleep(5 * time.Millisecond) {
-		if time.Now().After(deadline) {
-			t.Fatal("list_changed never reached the ToolSet")
-		}
-	}
+	testkit.Eventually(t, "list_changed to reach the ToolSet", func() bool { return set.ListGen() != gen })
 }
 
 // changes are what a server can make of a tool that was listed as one that

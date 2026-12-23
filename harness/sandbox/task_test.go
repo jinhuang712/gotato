@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -31,7 +32,7 @@ func TestBackgroundTaskStops(t *testing.T) {
 	if len(tasks) != 1 || tasks[0].ID != id || !tasks[0].Running || tasks[0].Session != string(testSession) || s.Running() != 1 {
 		t.Fatalf("tasks = %+v", tasks)
 	}
-	poll(t, "the log", func() bool {
+	testkit.Eventually(t, "the log", func() bool {
 		b, _ := os.ReadFile(tasks[0].Log)
 		return strings.Contains(string(b), "hello")
 	})
@@ -61,7 +62,7 @@ func TestBackgroundTasksClose(t *testing.T) {
 	if len(tasks) != 3 || tasks[0].ID != third || tasks[1].ID != second || tasks[2].ID != first {
 		t.Fatalf("order = %+v", tasks)
 	}
-	poll(t, "the first task to end", func() bool { return s.Running() == 2 })
+	testkit.Eventually(t, "the first task to end", func() bool { return s.Running() == 2 })
 	if code := s.Tasks()[2].ExitCode; code != 4 {
 		t.Fatalf("exit code = %d", code)
 	}

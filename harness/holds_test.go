@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -88,7 +89,7 @@ func (p *pauseRig) finishes(ids []string) {
 		p.open(name)
 	}
 	for _, id := range ids {
-		eventually(p.t, "the completed Run", func() bool { return p.runsEnded(id, core.RunStatusCompleted) > 0 && !p.h.isAdmitted(id) })
+		testkit.Eventually(p.t, "the completed Run", func() bool { return p.runsEnded(id, core.RunStatusCompleted) > 0 && !p.h.isAdmitted(id) })
 		if got := p.runsEnded(id, core.RunStatusCanceled) + p.runsEnded(id, core.RunStatusFailed); got != 0 {
 			p.t.Errorf("%d Runs of %s did not complete", got, id)
 		}
@@ -192,7 +193,7 @@ func TestARunThatFollowsIsHeldByASecondPause(t *testing.T) {
 	}
 	p.pause(near)
 	p.open("near")
-	eventually(t, "the next Run", func() bool {
+	testkit.Eventually(t, "the next Run", func() bool {
 		runs := p.runsOf(near)
 		p.h.ledger.mu.Lock()
 		defer p.h.ledger.mu.Unlock()

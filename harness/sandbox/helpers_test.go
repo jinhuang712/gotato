@@ -7,16 +7,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
 // testSession is the Session most tests run as.
 const testSession models.SessionID = "s1"
-
-// waitFor is how long a test polls for a condition before it fails.
-const waitFor = 10 * time.Second
 
 // newTestSandbox returns a Sandbox whose every Session works in one
 // temporary workspace, and that workspace.
@@ -162,16 +158,4 @@ func readFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(b)
-}
-
-// poll waits until cond holds, and fails the test past waitFor.
-func poll(t *testing.T, what string, cond func() bool) {
-	t.Helper()
-	deadline := time.Now().Add(waitFor)
-	for !cond() {
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for %s", what)
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
 }

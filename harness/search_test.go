@@ -42,8 +42,8 @@ func (r *rig) ask(id, text string, n int) {
 	if status, body := r.prompt(id, contract.Prompt{Text: text}); status != http.StatusAccepted {
 		r.t.Fatalf("prompt = %d %s", status, body)
 	}
-	eventually(r.t, "the run", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == n })
-	eventually(r.t, "not running", func() bool { return !r.session(id).Running })
+	testkit.Eventually(r.t, "the run", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == n })
+	testkit.Eventually(r.t, "not running", func() bool { return !r.session(id).Running })
 }
 
 // itemIDs are the IDs the timeline gives the items of a Session.

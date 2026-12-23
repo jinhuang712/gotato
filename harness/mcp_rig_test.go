@@ -15,6 +15,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -184,7 +185,7 @@ func (s *fakeServer) waitAsked(t *testing.T) {
 	t.Helper()
 	select {
 	case <-s.entered:
-	case <-time.After(waitFor):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("no Run asked the server for its tools")
 	}
 }

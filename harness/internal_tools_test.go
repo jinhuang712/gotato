@@ -76,7 +76,7 @@ func TestSpawnAndSendRunThroughCall(t *testing.T) {
 	if delivered == nil || delivered.Status != models.ToolResultStatusOK || delivered.Metadata[contract.MetaTarget] != childID {
 		t.Fatalf("send through call = %+v, %q, want it delivered to %s", delivered, text, childID)
 	}
-	eventually(t, "the child to answer the message", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "the child to answer the message", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
 	r.peeksAt(parent.ID, childID)
 	r.detaches(parent.ID, childID)
 
@@ -200,7 +200,7 @@ func TestAWaitingSendRunsThroughCall(t *testing.T) {
 	if asked, text := r.findToolResult(parent.ID, "ask"); asked == nil || asked.Status != models.ToolResultStatusOK || text != "port 8080" || asked.Metadata[contract.MetaTarget] != childID {
 		t.Errorf("the waiting send = %+v, %q, want the reply of %s itself", asked, text, childID)
 	}
-	eventually(t, "the child to end", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
+	testkit.Eventually(t, "the child to end", func() bool { return r.runsEnded(childID, core.RunStatusCompleted) == 2 })
 	if reply, text := r.findToolResult(childID, "reply"); reply == nil || reply.Status != models.ToolResultStatusOK || reply.Metadata[contract.MetaTarget] != parent.ID {
 		t.Errorf("the reply = %+v, %q, want it returned to %s", reply, text, parent.ID)
 	}

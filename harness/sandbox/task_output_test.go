@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -80,13 +81,13 @@ func closedChan() chan struct{} {
 func TestTaskOutputPagesWhileTheTaskWrites(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	id := startTask(t, s, `printf 'one \344\275'; until [ -e go ]; do sleep 0.02; done; printf '\240 two\n'; exit 3`)
-	poll(t, "the first half", func() bool { return readOutput(t, s, id, 0, 100).Size == 6 })
+	testkit.Eventually(t, "the first half", func() bool { return readOutput(t, s, id, 0, 100).Size == 6 })
 	first := readOutput(t, s, id, 0, 100)
 	if first.Text != "one " || first.Next != 4 || !first.Running {
 		t.Fatalf("the first read = %+v", first)
 	}
 	_ = call(t, s, contract.ToolBash, contract.BashArgs{Command: "touch go"})
-	poll(t, "the end", func() bool { return !readOutput(t, s, id, 0, 100).Running })
+	testkit.Eventually(t, "the end", func() bool { return !readOutput(t, s, id, 0, 100).Running })
 	rest := readOutput(t, s, id, first.Next, 100)
 	if rest.Text != "你 two\n" || rest.Next != rest.Size || rest.ExitCode != 3 {
 		t.Fatalf("the rest = %+v", rest)

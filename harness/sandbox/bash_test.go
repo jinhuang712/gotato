@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -93,7 +94,7 @@ func TestBashCutsWideOutput(t *testing.T) {
 func childPID(t *testing.T, path string) int {
 	t.Helper()
 	var pid int
-	poll(t, "the child PID", func() bool {
+	testkit.Eventually(t, "the child PID", func() bool {
 		b, err := os.ReadFile(path)
 		if err != nil || !strings.HasSuffix(string(b), "\n") {
 			return false

@@ -19,7 +19,7 @@ func waitFor(t *testing.T, ch <-chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-ch:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testkit.HangLimit):
 		t.Fatal("timeout: " + what)
 	}
 }
@@ -29,17 +29,15 @@ func waitFor(t *testing.T, ch <-chan struct{}, what string) {
 func blockedIn(t *testing.T, name string) {
 	t.Helper()
 	buf := make([]byte, 1<<20)
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
+	testkit.Eventually(t, "a goroutine blocked in "+name, func() bool {
 		n := runtime.Stack(buf, true)
 		for g := range strings.SplitSeq(string(buf[:n]), "\n\n") {
 			if strings.Contains(g, name) && strings.Contains(g, "sync.(*Mutex).Lock") {
-				return
+				return true
 			}
 		}
-		runtime.Gosched()
-	}
-	t.Fatal("no goroutine blocked in " + name)
+		return false
+	})
 }
 
 // A Steer whose message_queued write is in flight when the Session closes is
