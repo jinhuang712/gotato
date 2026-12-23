@@ -77,3 +77,17 @@ func TestPlainMarks(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// A label is taken apart into what it was made of, and one with no number, as
+// an older message may hold, has the number 0.
+func TestALabelIsAKindAndANumber(t *testing.T) {
+	for _, kind := range []string{AttachedImage, AttachedFile, AttachedFolder} {
+		a := Attachment{Label: LabelOf(kind, 12), Path: "/a"}
+		if a.Kind() != kind || a.Number() != 12 || !a.Valid() {
+			t.Errorf("the label %q is the %q with number %d", a.Label, a.Kind(), a.Number())
+		}
+	}
+	if a := (Attachment{Label: AttachedImage}); a.Kind() != AttachedImage || a.Number() != 0 {
+		t.Errorf("the label %q is the %q with number %d", a.Label, a.Kind(), a.Number())
+	}
+}

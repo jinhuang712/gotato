@@ -1,11 +1,9 @@
 package window
 
 import (
-	"fmt"
 	"maps"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode"
 
@@ -26,18 +24,25 @@ func kindOf(path string) string {
 	return contract.AttachedFile
 }
 
+// newFile is a file that is about to be handed over and has no number yet: its
+// kind, and its path or, for one with none, what it holds.
+type newFile struct {
+	kind, path string
+	data       []byte
+}
+
 // handPaths hands over the files at paths.
 func (h *handing) handPaths(paths []string) {
-	files := make([]contract.Attachment, len(paths))
+	files := make([]newFile, len(paths))
 	for i, path := range paths {
-		files[i] = contract.Attachment{Label: kindOf(path), Path: path}
+		files[i] = newFile{kind: kindOf(path), path: path}
 	}
 	h.hand(files)
 }
 
-// hand puts the chips of files where the caret is. The Label of each file is
-// its kind, and gets the next number of the conversation.
-func (h *handing) hand(files []contract.Attachment) {
+// hand puts the chips of files where the caret is, each with the next number of
+// the conversation.
+func (h *handing) hand(files []newFile) {
 	if len(files) == 0 || h.draft.field == nil {
 		return
 	}
@@ -45,9 +50,9 @@ func (h *handing) hand(files []contract.Attachment) {
 	chips := make([]string, len(files))
 	for i, f := range files {
 		next++
-		f.Label = fmt.Sprintf("%s #%d", f.Label, next)
-		file := handed{Attachment: f, key: keyOf(f)}
-		known[f.Label], chips[i] = file, file.chip()
+		told := contract.Attachment{Label: contract.LabelOf(f.kind, next), Path: f.path, Data: f.data}
+		file := handed{Attachment: told, key: keyOf(told)}
+		known[file.Label], chips[i] = file, file.chip()
 	}
 	h.files.Set(known)
 	h.draft.insert(func(before, after []rune) string { return spaced(strings.Join(chips, " "), before, after) })
@@ -81,21 +86,14 @@ func isSpace(r rune) bool { return unicode.IsSpace(r) && r != chipEdge }
 func (h *handing) lastNumber() int {
 	last := 0
 	for _, f := range h.files.Peek() {
-		last = max(last, numberIn(f.Label))
+		last = max(last, f.Number())
 	}
 	if cv := ui.Untrack(h.convs.current); cv != nil {
 		for _, f := range cv.files() {
-			last = max(last, numberIn(f.Label))
+			last = max(last, f.Number())
 		}
 	}
 	return last
-}
-
-// numberIn is the number of a file's label, or 0 for one with none.
-func numberIn(label string) int {
-	_, number, _ := strings.Cut(label, "#")
-	n, _ := strconv.Atoi(number)
-	return n
 }
 
 // files are the files of the messages the conversation shows, the queued ones
@@ -123,8 +121,7 @@ func (h *handing) adopt(text string, files []contract.Attachment) string {
 		if held, ok := known[f.Label]; ok && held.key != file.key {
 			// [DATA-LOSS] two files under one label would send the one the person did not mean.
 			next++
-			kind, _, _ := strings.Cut(f.Label, " ")
-			file.Label = fmt.Sprintf("%s #%d", kind, next)
+			file.Label = contract.LabelOf(f.Kind(), next)
 		}
 		known[file.Label], named[f.Label] = file, file
 	}
@@ -165,7 +162,7 @@ func (h *handing) pasteInto(clipboard ui.Clipboard) func(text string) bool {
 		if err != nil || len(data) == 0 {
 			return false
 		}
-		h.hand([]contract.Attachment{{Label: contract.AttachedImage, Data: data}})
+		h.hand([]newFile{{kind: contract.AttachedImage, data: data}})
 		return true
 	}
 }

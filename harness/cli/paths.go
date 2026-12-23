@@ -29,7 +29,7 @@ func attachment(dir, name string, number int) (contract.Attachment, error) {
 	case contract.IsImage(name):
 		kind = contract.AttachedImage
 	}
-	a := contract.Attachment{Path: name, Label: fmt.Sprintf("%s #%d", kind, number)}
+	a := contract.Attachment{Path: name, Label: contract.LabelOf(kind, number)}
 	if !a.Valid() {
 		return contract.Attachment{}, errors.New("invalid attachment path")
 	}

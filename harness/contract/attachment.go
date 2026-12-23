@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -57,6 +58,23 @@ var (
 	labelForm    = regexp.MustCompile(`^` + attachedLabel + `$`)
 	attachedLine = regexp.MustCompile(`^\[(` + attachedLabel + `)\]: (.+) \(([^()]*)\)$`)
 )
+
+// LabelOf is the Label of the file of a kind that is the nth of its
+// conversation.
+func LabelOf(kind string, n int) string { return kind + " #" + strconv.Itoa(n) }
+
+// Kind is the kind of file the Label names.
+func (a Attachment) Kind() string {
+	kind, _, _ := strings.Cut(a.Label, " ")
+	return kind
+}
+
+// Number is the number of the Label, and 0 for one with none.
+func (a Attachment) Number() int {
+	_, number, _ := strings.Cut(a.Label, "#")
+	n, _ := strconv.Atoi(number)
+	return n
+}
 
 // Mark is the Attachment as a text names it.
 func (a Attachment) Mark() string { return "[" + a.Label + "]" }

@@ -2,7 +2,11 @@ package window
 
 import (
 	_ "embed"
+	"fmt"
+	"maps"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode/utf8"
@@ -51,13 +55,12 @@ const (
 // chipForm finds the chips in a text. Its groups are what the box holds, the
 // kind and the number. A chip the person selected and pasted may have lost an
 // edge.
-var chipForm = regexp.MustCompile(string(chipEdge) + "?([\U0001F5BB\U0001F5CE\U0001F5C0]" + chipGlue +
-	"(" + contract.AttachedImage + "|" + contract.AttachedFile + "|" + contract.AttachedFolder + ")" + chipGlue + "([0-9]+)" + chipEnd + ")" + string(chipEdge) + "?")
+var chipForm = regexp.MustCompile(fmt.Sprintf("%[1]c?([%[2]s]%[3]s(%[4]s)%[3]s([0-9]+)%[5]s)%[1]c?", chipEdge,
+	strings.Join(slices.Sorted(maps.Values(chipIcons)), ""), chipGlue, strings.Join(slices.Sorted(maps.Keys(chipIcons)), "|"), chipEnd))
 
 // chip is the file as the composer's text names it.
 func (f handed) chip() string {
-	kind, _, _ := strings.Cut(f.Label, " ")
-	return string(chipEdge) + chipIcons[kind] + chipGlue + kind + chipGlue + f.number() + chipEnd + string(chipEdge)
+	return string(chipEdge) + chipIcons[f.Kind()] + chipGlue + f.Kind() + chipGlue + strconv.Itoa(f.Number()) + chipEnd + string(chipEdge)
 }
 
 // written returns a message's text with a chip for each mark that names one

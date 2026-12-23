@@ -43,7 +43,7 @@ func (h *handing) sentFile(f handed) {
 	switch {
 	case !h.thumbs.pictured(f):
 		h.fileLine(f)
-	case strings.HasPrefix(f.Label, contract.AttachedImage):
+	case f.Kind() == contract.AttachedImage:
 		h.shot(f, height*shapeOf(f.Note), height, h.badge)
 	default:
 		h.shot(f, shotHeight*pageShape, shotHeight, h.pageFoot)

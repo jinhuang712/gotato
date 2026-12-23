@@ -33,12 +33,6 @@ func (f handed) name() string {
 	return name
 }
 
-// number is the number of the file's label.
-func (f handed) number() string {
-	_, number, _ := strings.Cut(f.Label, "#")
-	return number
-}
-
 // handing is the files of the composer. The draft's text says which of them
 // the next message carries: those whose chip it holds. So deleting a chip
 // takes its file out, and undoing that puts it back.
@@ -65,7 +59,10 @@ type handing struct {
 }
 
 func newHanding(k kit, d *draft, convs *conversations, th *thumbs, o *opener) handing {
-	return handing{kit: k, draft: d, convs: convs, thumbs: th, opener: o, files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""), sent: map[string][]handed{}}
+	return handing{
+		kit: k, draft: d, convs: convs, thumbs: th, opener: o, sent: map[string][]handed{},
+		files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""),
+	}
 }
 
 // keyOf is the key of a file's picture: the hash of a file with no path, and

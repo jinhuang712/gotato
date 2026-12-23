@@ -1,7 +1,7 @@
 package window
 
 import (
-	"strings"
+	"strconv"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -142,7 +142,7 @@ const nameWait = 400 * time.Millisecond
 // fileIcon builds the icon of a file with no picture.
 func (*handing) fileIcon(f handed) {
 	mark := iconFile
-	if strings.HasPrefix(f.Label, contract.AttachedFolder) {
+	if f.Kind() == contract.AttachedFolder {
 		mark = iconFolder
 	}
 	ui.Icon(mark).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
@@ -154,7 +154,7 @@ func (*handing) numberOf(f handed) {
 	if f.alone {
 		return
 	}
-	ui.Text(f.number()).Style(s.FontSize(sizeBadge), s.FontWeight(weightMedium), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
+	ui.Text(strconv.Itoa(f.Number())).Style(s.FontSize(sizeBadge), s.FontWeight(weightMedium), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 }
 
 // opens builds the button that a file shows as. A press opens an image or a
