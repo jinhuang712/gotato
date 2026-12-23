@@ -6,24 +6,24 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// Each effect is within itself and every one above it, and in none below. One
+// that is not named counts as destructive.
 func TestToolEffectOrdering(t *testing.T) {
 	order := []models.ToolEffect{models.ToolEffectRead, models.ToolEffectWriteLocal, models.ToolEffectWriteExternal, models.ToolEffectDestructive}
 	for i, e := range order {
-		if e.Rank() != i+1 {
-			t.Errorf("%s.Rank() = %d, want %d", e, e.Rank(), i+1)
-		}
 		if !e.Valid() {
 			t.Errorf("%s is not Valid", e)
 		}
+		for j, ceiling := range order {
+			if got := e.Within(ceiling); got != (i <= j) {
+				t.Errorf("%s within %s = %v", e, ceiling, got)
+			}
+		}
 	}
-	if models.ToolEffectUnspecified.Rank() != models.ToolEffectDestructive.Rank() {
-		t.Error("an unspecified effect must rank as destructive")
-	}
-	if models.ToolEffectUnspecified.Within(models.ToolEffectWriteExternal) {
-		t.Error("an unspecified effect passed a write_external ceiling")
-	}
-	if !models.ToolEffectRead.Within(models.ToolEffectWriteLocal) || models.ToolEffectWriteExternal.Within(models.ToolEffectWriteLocal) {
-		t.Error("Within does not follow the ordering")
+	for _, e := range []models.ToolEffect{models.ToolEffectUnspecified, "mutate"} {
+		if e.Within(models.ToolEffectWriteExternal) || !e.Within(models.ToolEffectDestructive) || !models.ToolEffectDestructive.Within(e) {
+			t.Errorf("%q does not count as destructive", e)
+		}
 	}
 	if models.ToolEffect("mutate").Valid() {
 		t.Error("an unknown effect is Valid")
