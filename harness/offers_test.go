@@ -142,7 +142,7 @@ func TestAWaitingNoticeOfToolsIsNotRepeated(t *testing.T) {
 	t.Parallel()
 	dir, head := t.TempDir(), core.NewHeader("s1", "run-1", 1)
 	tool := stubTool{id: contract.ToolWebSearch}
-	letter, _ := postoffice.ToolsOffered("s1", postoffice.InternalOffers, nil, internalOffers([]models.Tool{tool}))
+	letter, _ := postoffice.ToolsOffered("s1", postoffice.InternalOffers, nil, offersOf([]models.Tool{tool}))
 	seed(t, dir, "s1", core.RunStarted{Header: head}, core.RunEnded{Header: head, Status: core.RunStatusFailed},
 		core.NoticeQueued{Header: core.NewHeader("s1", "", 0), MessageID: "n1", NoticeKind: letter.Kind, Source: models.NoticeSourceService, Text: letter.Text})
 	model := testkit.NewFakeModel(testkit.Text("done"))

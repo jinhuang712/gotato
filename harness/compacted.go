@@ -17,14 +17,19 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// recordHolder is the Transcript shape (such as *store.Writer) that exposes
-// its live Record to TurnPreparers without importing runtime/store.
-type recordHolder interface {
-	Record() *record.Record
+// recordOf is the live Record that the Transcript of pending writes, which a
+// *store.Writer shows, or nil when it shows none.
+func recordOf(pending core.PendingTurn) *record.Record {
+	if holder, ok := pending.Transcript.(interface{ Record() *record.Record }); ok {
+		return holder.Record()
+	}
+	return nil
 }
 
+// transcriptFlusher is a Transcript that writes to a store, and is asked to
+// store what it holds before a notice goes to the same Record.
 type transcriptFlusher interface {
-	Flush(context.Context) error
+	Flush(ctx context.Context) error
 }
 
 // harnessSegments builds Segments like compaction.CodeSegments while stripping
@@ -55,13 +60,16 @@ func (b harnessSegments) Build(closed []models.Message, info compaction.SegmentI
 	return compaction.CodeSegments{}.BuildWithFacts(filtered, info, facts)
 }
 
+// mostFiles is how many changed files a Segment names. Its facts stay in every
+// request that follows, so a long list is cut and the rest counted.
+const mostFiles = 40
+
 // changedFiles describes the effects of this stretch of history. It never
 // consults the current filesystem or a Session's live activity.
 func changedFiles(number int, workspace string, changed []timeline.FileChange, more int) string {
 	if len(changed) == 0 && more == 0 {
 		return ""
 	}
-	const mostFiles = 40
 	files := []string{fmt.Sprintf("Files changed in segment %d:", number)}
 	for _, f := range changed[:min(len(changed), mostFiles)] {
 		path := within(workspace, f.Path)
@@ -100,11 +108,10 @@ var (
 func (segmentLetterPreparer) Advisory() bool { return true }
 
 func (p segmentLetterPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
-	holder, ok := pending.Transcript.(recordHolder)
-	if !ok || holder == nil {
+	id, rec := string(pending.SessionID), recordOf(pending)
+	if rec == nil {
 		return core.TurnPrepared{}, nil
 	}
-	id, rec := string(pending.SessionID), holder.Record()
 	told, admitted := p.h.toldSegment(id)
 	last := rec.NextSegment() - 1
 	if !admitted || last <= told {
@@ -184,9 +191,8 @@ func (h *Harness) tellSegment(id string, number int) {
 }
 
 // noteClosed keeps a Segment that closed between two Runs for the next Run's
-// noteBefore pass. Segments closed inside a Run are delivered synchronously by
-// segmentLetterPreparer right before the next model call, so noteClosed does
-// not spawn a racy goroutine for them. A merged Segment has no letter.
+// noteBefore pass. Of one closed inside a Run, segmentLetterPreparer tells the
+// model right before its next request. A merged Segment has no letter.
 func (h *Harness) noteClosed(id string, segment core.Segment) {
 	if len(segment.Merged) > 0 || segment.Source.FromNumber == 0 {
 		return

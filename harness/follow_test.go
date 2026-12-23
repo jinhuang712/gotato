@@ -312,13 +312,13 @@ func TestDirectCloseStopsFollowOnRun(t *testing.T) {
 // the admission ended has the Session count as running.
 func TestALateWatchLeavesNoSessionRunning(t *testing.T) {
 	t.Parallel()
-	if watchEvent(core.TextDelta{}) {
-		t.Fatal("watchEvent accepted TextDelta")
-	}
-	if !watchEvent(core.RunEnded{}) {
-		t.Fatal("watchEvent rejected RunEnded")
-	}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	if r.h.watches(core.TextDelta{}) {
+		t.Fatal("the watch accepted TextDelta")
+	}
+	if !r.h.watches(core.RunEnded{}) {
+		t.Fatal("the watch rejected RunEnded")
+	}
 	s := r.create("ws")
 	r.h.observe(core.RunStarted{SessionID: models.SessionID(s.ID), RunID: "late"})
 	if r.h.isRunning(s.ID) || r.h.Leases().Runs != 0 {

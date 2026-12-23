@@ -110,7 +110,7 @@ func peekFailure(ctx context.Context, target string, err error) models.ToolResul
 
 // readPeer reads the page args ask for, and returns its JSON.
 func (h *Harness) readPeer(ctx context.Context, group string, args contract.PeekArgs, wait time.Duration) (string, error) {
-	log, err := h.peerLog(ctx, args.SessionID, group)
+	log, err := h.readPeerLog(ctx, args.SessionID, group)
 	if err != nil {
 		return "", err
 	}
@@ -138,9 +138,9 @@ type peerLog struct {
 	view  *peekView
 }
 
-// peerLog reads the whole log of a Session of group. It opens nothing and
+// readPeerLog reads the whole log of a Session of group. It opens nothing and
 // writes nothing, so the Session stays as idle as it was.
-func (h *Harness) peerLog(ctx context.Context, id, group string) (peerLog, error) {
+func (h *Harness) readPeerLog(ctx context.Context, id, group string) (peerLog, error) {
 	doc, err := h.runner.Record(ctx, id)
 	if err != nil {
 		return peerLog{}, err

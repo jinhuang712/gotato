@@ -13,24 +13,11 @@ import (
 // watchBuffer is how many Events the watch of the Sessions may fall behind by.
 const watchBuffer = 1024
 
-// watchEvent selects only the Instance events observe consumes so high-volume
-// streaming deltas never fill or overflow the watch buffer.
-func watchEvent(event core.Event) bool {
-	switch event.(type) {
-	case core.ReplyEnded, core.ToolResultCommitted, core.RunStarted, core.RunEnded,
-		core.SegmentClosed, core.SessionCreated, core.MetadataChanged, host.SessionDeleted,
-		core.MessageCommitted, core.MessageDropped:
-		return true
-	default:
-		return false
-	}
-}
-
 // watch follows every Session's Events: a Run started or ended, a title the
 // tool accepted, a Segment closed, a Session created or deleted, and a title
 // stored.
 func (h *Harness) watch() error {
-	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer), core.SubscribeFilter(watchEvent))
+	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer), core.SubscribeFilter(h.watches))
 	if err != nil {
 		close(h.watched)
 		return fmt.Errorf("harness: watch the sessions: %w", err)
@@ -49,46 +36,67 @@ func (h *Harness) watch() error {
 	return nil
 }
 
+// watches reports whether the watch acts on event, so that the deltas of a reply
+// do not fill its buffer.
+func (h *Harness) watches(event core.Event) bool { return h.reactionTo(event) != nil }
+
 // observe acts on one Event of the watch.
 func (h *Harness) observe(event core.Event) {
+	if react := h.reactionTo(event); react != nil {
+		react()
+	}
+}
+
+// reactionTo returns what the watch does on event, or nil when it does nothing.
+func (h *Harness) reactionTo(event core.Event) func() {
 	id := string(event.Head().SessionID)
 	switch e := event.(type) {
 	case core.ReplyEnded:
-		h.seeTitle(id, e.Message)
+		return func() { h.seeTitle(id, e.Message) }
 	case core.ToolResultCommitted:
-		h.seeTitle(id, e.Message)
+		return func() { h.seeTitle(id, e.Message) }
 	case core.RunStarted:
-		h.runStarted(id, e.RunID)
+		return func() { h.runStarted(id, e.RunID) }
 	case core.RunEnded:
-		// [LIVENESS] a call whose result never came holds no title past its Run.
-		delete(h.titles, id)
-		h.noteStop(e)
-		h.runEnded(id, e.RunID)
-		if !h.isDraining() {
-			h.work.Go(func() { h.reconcilePendingNotifies(id) })
-		}
+		return func() { h.seeRunEnd(id, e) }
 	case core.MessageCommitted:
-		h.messageLeft(id, e.Message.ID, messageRead)
+		return func() { h.messageLeft(id, e.Message.ID, messageRead) }
 	case core.MessageDropped:
-		fate := messageDropped
-		if e.Why == core.DropWhyWithdrawn {
-			// A person who takes a report out of the queue has settled it.
-			fate = messageRead
-		}
-		h.messageLeft(id, e.MessageID, fate)
+		return func() { h.messageLeft(id, e.MessageID, fateOf(e)) }
 	case core.SegmentClosed:
-		h.noteClosed(id, e.Segment)
+		return func() { h.noteClosed(id, e.Segment) }
 	case core.SessionCreated:
-		h.hub.send(contract.NoticeSessions)
+		return func() { h.hub.send(contract.NoticeSessions) }
 	case core.MetadataChanged:
 		if e.Key == contract.SessionTitle {
-			h.hub.send(contract.NoticeSessions)
+			return func() { h.hub.send(contract.NoticeSessions) }
 		}
 	case host.SessionDeleted:
-		h.onSessionDeleted(id, e.Time)
+		return func() { h.onSessionDeleted(id, e.Time) }
 	case core.EventsSkipped:
-		h.reconcileSkipped()
+		return h.reconcileSkipped
 	}
+	return nil
+}
+
+// seeRunEnd settles what waited for the end of the Run.
+func (h *Harness) seeRunEnd(id string, ended core.RunEnded) {
+	// [LIVENESS] a call whose result never came holds no title past its Run.
+	delete(h.titles, id)
+	h.noteStop(ended)
+	h.runEnded(id, ended.RunID)
+	if !h.isDraining() {
+		h.work.Go(func() { h.reconcilePendingNotifies(id) })
+	}
+}
+
+// fateOf is what became of a Message that left the queue uncommitted. A person
+// who takes a report out of the queue has settled it, as one who read it.
+func fateOf(dropped core.MessageDropped) messageFate {
+	if dropped.Why == core.DropWhyWithdrawn {
+		return messageRead
+	}
+	return messageDropped
 }
 
 // reconcileSkipped drops what the watch remembers of Events it may have missed.

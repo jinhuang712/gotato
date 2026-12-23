@@ -63,17 +63,16 @@ var (
 // is written at the next Turn, and pick finds every tool meanwhile.
 func (offerPreparer) Advisory() bool { return true }
 
-// PrepareTurn implements core.TurnPreparer.
+// PrepareTurn sends the letters of what came, went or changed.
 func (p offerPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
 	id := string(pending.SessionID)
 	// The Loop read the tools of this Turn before the Run pinned remember and
 	// listed its servers, and reads them again when a preparer reports a change.
 	prepared := core.TurnPrepared{Changed: p.h.repinRemember(id, pending.RunID)}
-	holder, ok := pending.Transcript.(recordHolder)
-	if !ok || holder == nil {
+	rec := recordOf(pending)
+	if rec == nil {
 		return prepared, nil
 	}
-	rec := holder.Record()
 	servers, asked, err := p.h.listPinnedMCP(ctx, id)
 	if err != nil {
 		return prepared, err
@@ -84,7 +83,7 @@ func (p offerPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn
 		return prepared, err
 	}
 	told := postoffice.ToldOffers(rec.Tail())
-	letters := offerLetters(id, told, internalOffers(internal), externalOffers(servers, told))
+	letters := offerLetters(id, told, offersOf(internal), externalOffers(servers, told))
 	if len(letters) == 0 {
 		return prepared, nil
 	}
@@ -111,7 +110,8 @@ func offerLetters(id string, told map[string]string, internal, external []postof
 	return letters
 }
 
-func internalOffers(tools []models.Tool) []postoffice.Offer {
+// offersOf offers each of tools by its definition.
+func offersOf(tools []models.Tool) []postoffice.Offer {
 	out := make([]postoffice.Offer, len(tools))
 	for i, tool := range tools {
 		spec := tool.Spec()
@@ -121,9 +121,9 @@ func internalOffers(tools []models.Tool) []postoffice.Offer {
 }
 
 // externalOfferBytes is about how much of a conversation the definitions of MCP
-// tools take, 8K tokens. A server whose definitions do not fit is told of by
+// tools take. A server whose definitions do not fit is told of by
 // its name and the count of its tools, and the model finds them with pick.
-const externalOfferBytes = 32 << 10
+const externalOfferBytes = 8192 * bytesPerToken
 
 // externalOffers are the offers of the tools of servers. A server keeps the form
 // it was told of in, so one that comes later rewrites none that is there, and
@@ -133,7 +133,7 @@ func externalOffers(servers []ToolServer, told map[string]string) []postoffice.O
 	defined := make([][]postoffice.Offer, len(servers))
 	room := externalOfferBytes
 	for i, server := range servers {
-		defined[i] = internalOffers(server.Tools)
+		defined[i] = offersOf(server.Tools)
 		if toldByDefinition(told, server.Name) {
 			room -= sizeOf(defined[i])
 		}

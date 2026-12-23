@@ -132,50 +132,61 @@ func hasPendingLetter(pending []core.PendingNotice, letter postoffice.Letter) bo
 
 func planConfigLetters(id, given, encoded string, tail []models.Message, now Versions) configPlan {
 	var plan configPlan
-	hasBaseline := hasFullWorkspaceBaseline(tail)
-	untrustedInherited := given == "" && len(tail) > 0 && lastFullWorkspaceContext(tail) != now.ContextText
-	needsContext := now.ContextText != "" && (!hasBaseline || untrustedInherited)
+	baseline := lastFullWorkspaceContext(tail)
+	// A Session with Messages and no Versions, such as a fork, may hold the context of another Workspace.
+	inherited := given == "" && len(tail) > 0 && baseline != now.ContextText
+	needsContext := now.ContextText != "" && (baseline == "" || inherited)
 	if needsContext {
 		plan.required = append(plan.required, postoffice.WorkspaceContext(id, now.ContextText))
 	}
-	var before Versions
-	if given == "" || given == encoded || json.Unmarshal([]byte(given), &before) != nil {
+	change := configChange{id: id, tail: tail, now: now}
+	if given == "" || given == encoded || json.Unmarshal([]byte(given), &change.before) != nil {
 		return plan
 	}
-	plan.hasPrior, plan.before = true, before
+	plan.hasPrior, plan.before = true, change.before
 	if needsContext {
-		if letter, ok := rebasedPathRuleLetter(id, tail, before, now); ok {
-			plan.required = append(plan.required, letter)
-		}
-		if letter, ok := loadedSkillLetter(id, tail, before, now); ok {
-			plan.skills = append(plan.skills, letter)
-		}
-		return plan
+		change.planRebased(&plan)
+	} else {
+		change.planDelta(&plan)
 	}
-	fillDeltaPlan(&plan, deltaInput{id: id, tail: tail, before: before, now: now})
 	return plan
 }
 
-type deltaInput struct {
+// configChange is what a Session's last Run was given and what its next one is,
+// with the Messages its model has in view.
+type configChange struct {
 	id     string
 	tail   []models.Message
 	before Versions
 	now    Versions
 }
 
-func fillDeltaPlan(plan *configPlan, in deltaInput) {
-	scopeChanged := in.before.Workspace != in.now.Workspace
-	if update := workspaceDelta(in.before, in.now); update != "" {
-		plan.required = append(plan.required, postoffice.WorkspaceContext(in.id, update))
-	}
-	if letter, ok := ruleChangeLetter(in.id, in.tail, in.before, in.now); ok {
+// planRebased adds what a whole workspace context, which goes out with it, does
+// not tell: the changes of the path rules and the skills whose text tail holds.
+func (c configChange) planRebased(plan *configPlan) {
+	if letter, ok := postoffice.RulesChanged(c.id, nil, c.pathRules()); ok {
 		plan.required = append(plan.required, letter)
 	}
-	skillLetter := incrementalSkillLetter
-	if scopeChanged {
-		skillLetter = loadedSkillLetter
+	if letter, ok := c.skillLetter(nil); ok {
+		plan.skills = append(plan.skills, letter)
 	}
-	if letter, ok := skillLetter(in.id, in.tail, in.before, in.now); ok {
+}
+
+// planDelta adds what changed since the last Run, for a model that holds a whole
+// workspace context.
+func (c configChange) planDelta(plan *configPlan) {
+	if update := workspaceDelta(c.before, c.now); update != "" {
+		plan.required = append(plan.required, postoffice.WorkspaceContext(c.id, update))
+	}
+	if letter, ok := c.ruleLetter(); ok {
+		plan.required = append(plan.required, letter)
+	}
+	added := c.now.SkillDescs
+	if c.before.Workspace != c.now.Workspace {
+		// The delta of another Workspace lists its skills.
+		added = nil
+	}
+	if letter, ok := c.skillLetter(added); ok {
 		plan.skills = append(plan.skills, letter)
 	}
 }
@@ -186,20 +197,20 @@ func (h *Harness) lastVersions(id string) string {
 	return f.versions
 }
 
-// incrementalSkillLetter tells of the skills that are new, and of those whose
-// text tail holds and that are not the same any more.
-func incrementalSkillLetter(id string, tail []models.Message, before, now Versions) (postoffice.Letter, bool) {
-	loaded, diff := loadedSkills(tail), changes(before.Skills, now.Skills)
+// skillLetter tells of the skills whose text tail holds and that are not the same
+// any more, and of the new ones that added describes.
+func (c configChange) skillLetter(added map[string]string) (postoffice.Letter, bool) {
+	loaded, diff := loadedSkills(c.tail), changes(c.before.Skills, c.now.Skills)
 	var told []postoffice.SkillChange
 	for _, name := range slices.Sorted(maps.Keys(diff)) {
-		switch desc := now.SkillDescs[name]; {
+		switch desc := added[name]; {
 		case loaded[name]:
 			told = append(told, postoffice.SkillChange{Name: name, Kind: heldChange(diff[name])})
 		case diff[name] == postoffice.ChangeAdded && desc != "":
 			told = append(told, postoffice.SkillChange{Name: name, Kind: postoffice.ChangeAdded, Description: desc})
 		}
 	}
-	return postoffice.SkillsChanged(id, told)
+	return postoffice.SkillsChanged(c.id, told)
 }
 
 // heldChange is a change of a skill whose text the model holds: one that came
@@ -211,81 +222,57 @@ func heldChange(kind postoffice.ChangeKind) postoffice.ChangeKind {
 	return kind
 }
 
-func ruleChangeLetter(id string, tail []models.Message, before, now Versions) (postoffice.Letter, bool) {
+// ruleLetter tells of the rule files and the always-on rules that changed, and of
+// the path rules that tail holds and that did.
+func (c configChange) ruleLetter() (postoffice.Letter, bool) {
 	var files []postoffice.InstructionsChange
-	for path, kind := range changes(before.Rules, now.Rules) {
-		files = append(files, postoffice.InstructionsChange{Path: path, Kind: kind, Content: now.RuleTexts[path]})
+	for path, kind := range changes(c.before.Rules, c.now.Rules) {
+		files = append(files, postoffice.InstructionsChange{Path: path, Kind: kind, Content: c.now.RuleTexts[path]})
 	}
-	return postoffice.RulesChanged(id, files, mergeAtomicRuleChanges(tail, before, now))
-}
-
-func mergeAtomicRuleChanges(tail []models.Message, before, now Versions) []postoffice.RuleChange {
 	byKey := map[string]postoffice.RuleChange{}
-	for key, ch := range changes(before.AtomicRules, now.AtomicRules) {
-		byKey[key] = postoffice.RuleChange{
-			Key:  key,
-			Kind: ch,
-			Rule: now.AtomicRuleItems[key],
+	for key, kind := range changes(c.before.AtomicRules, c.now.AtomicRules) {
+		byKey[key] = postoffice.RuleChange{Key: key, Kind: kind, Rule: c.now.AtomicRuleItems[key]}
+	}
+	for key := range activePathRuleKeys(c.tail) {
+		if _, promoted := c.now.AtomicRules[key]; promoted {
+			// The model holds a rule that is always on now: it changed, and is not new.
+			byKey[key] = postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: c.now.AtomicRuleItems[key]}
+		} else if change, changed := c.pathRule(key); changed {
+			byKey[key] = change
 		}
 	}
-	applyActivatedPathRuleChanges(byKey, activePathRuleKeys(tail), before, now)
-	out := make([]postoffice.RuleChange, 0, len(byKey))
+	var told []postoffice.RuleChange
 	for _, key := range slices.Sorted(maps.Keys(byKey)) {
-		out = append(out, byKey[key])
+		told = append(told, byKey[key])
 	}
-	return out
+	return postoffice.RulesChanged(c.id, files, told)
 }
 
-func rebasedPathRuleLetter(id string, tail []models.Message, before, now Versions) (postoffice.Letter, bool) {
-	activated := activePathRuleKeys(tail)
-	if len(activated) == 0 {
-		return postoffice.Letter{}, false
-	}
-	var atomicChanges []postoffice.RuleChange
-	for _, key := range slices.Sorted(maps.Keys(activated)) {
-		if _, promoted := now.AtomicRules[key]; promoted {
+// pathRules are the changes of the path rules that tail holds, but for those
+// that are always on now, which a whole workspace context tells.
+func (c configChange) pathRules() []postoffice.RuleChange {
+	var told []postoffice.RuleChange
+	for _, key := range slices.Sorted(maps.Keys(activePathRuleKeys(c.tail))) {
+		if _, promoted := c.now.AtomicRules[key]; promoted {
 			continue
 		}
-		nowVer, stillPath := now.PathRules[key]
-		switch {
-		case !stillPath:
-			atomicChanges = append(atomicChanges, postoffice.RuleChange{Key: key, Kind: postoffice.ChangeRemoved})
-		case before.PathRules[key] != nowVer:
-			atomicChanges = append(atomicChanges, postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: now.PathRuleItems[key]})
+		if change, changed := c.pathRule(key); changed {
+			told = append(told, change)
 		}
 	}
-	return postoffice.RulesChanged(id, nil, atomicChanges)
+	return told
 }
 
-func applyActivatedPathRuleChanges(byKey map[string]postoffice.RuleChange, activated map[string]bool, before, now Versions) {
-	for key := range activated {
-		if _, promoted := now.AtomicRules[key]; promoted {
-			// Activated path rule became always-on: report as updated rather than removed + added.
-			byKey[key] = postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: now.AtomicRuleItems[key]}
-			continue
-		}
-		nowVer, stillPath := now.PathRules[key]
-		if !stillPath {
-			byKey[key] = postoffice.RuleChange{Key: key, Kind: postoffice.ChangeRemoved}
-			continue
-		}
-		if before.PathRules[key] != nowVer {
-			byKey[key] = postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: now.PathRuleItems[key]}
-		}
+// pathRule is how the path rule key changed, or false when it is as it was.
+func (c configChange) pathRule(key string) (change postoffice.RuleChange, changed bool) {
+	version, stays := c.now.PathRules[key]
+	switch {
+	case !stays:
+		return postoffice.RuleChange{Key: key, Kind: postoffice.ChangeRemoved}, true
+	case c.before.PathRules[key] != version:
+		return postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: c.now.PathRuleItems[key]}, true
 	}
-}
-
-// loadedSkillLetter tells of the skills already loaded in tail that changed or
-// were removed when a full workspace_context rebase runs.
-func loadedSkillLetter(id string, tail []models.Message, before, now Versions) (postoffice.Letter, bool) {
-	loaded, diff := loadedSkills(tail), changes(before.Skills, now.Skills)
-	var told []postoffice.SkillChange
-	for _, name := range slices.Sorted(maps.Keys(diff)) {
-		if loaded[name] {
-			told = append(told, postoffice.SkillChange{Name: name, Kind: heldChange(diff[name])})
-		}
-	}
-	return postoffice.SkillsChanged(id, told)
+	return postoffice.RuleChange{}, false
 }
 
 func workspaceDelta(before, now Versions) string {
@@ -324,12 +311,8 @@ func skillsBlockOrNone(skillsText string) string {
 	return contract.LineBlock("skills", "None.")
 }
 
-// hasFullWorkspaceBaseline reports whether the active tail holds a complete
-// workspace_context baseline rather than only incremental deltas.
-func hasFullWorkspaceBaseline(messages []models.Message) bool {
-	return lastFullWorkspaceContext(messages) != ""
-}
-
+// lastFullWorkspaceContext is the text of the last whole workspace_context
+// notice of messages, or empty when they hold none or only deltas.
 func lastFullWorkspaceContext(messages []models.Message) string {
 	for _, m := range slices.Backward(messages) {
 		if m.Role == models.RoleNotice && m.Notice != nil && m.Notice.Kind == postoffice.LetterWorkspaceContext {

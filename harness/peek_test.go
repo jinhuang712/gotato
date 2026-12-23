@@ -392,7 +392,7 @@ func TestPeekReadsOnFromTheRecordItCheckedAlone(t *testing.T) {
 		filler[i] = core.TurnStarted{Header: core.NewHeader("", "", 0)}
 	}
 	p.write(peekPeer, peekGroup, said("hello")).commit(filler...)
-	log, err := p.h.peerLog(t.Context(), peekPeer, peekGroup)
+	log, err := p.h.readPeerLog(t.Context(), peekPeer, peekGroup)
 	if err != nil {
 		t.Fatal(err)
 	}

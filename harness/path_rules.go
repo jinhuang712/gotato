@@ -28,11 +28,10 @@ func (p pathRulePreparer) PrepareTurn(ctx context.Context, pending core.PendingT
 	if p.h.cfg.MatchPathRules == nil || pending.Overflow {
 		return core.TurnPrepared{}, nil
 	}
-	holder, ok := pending.Transcript.(recordHolder)
-	if !ok || holder == nil {
+	rec := recordOf(pending)
+	if rec == nil {
 		return core.TurnPrepared{}, nil
 	}
-	rec := holder.Record()
 	tail := rec.Tail()
 	paths := recentAccessedPathsFromEvents(rec.Events(), tail)
 	if len(paths) == 0 {

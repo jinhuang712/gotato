@@ -42,8 +42,8 @@ func TestAWorkspaceDeltaIsNoBaseline(t *testing.T) {
 		Notice: &models.NoticeInfo{Kind: postoffice.LetterWorkspaceContext},
 		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: plan.required[0].Text}},
 	}
-	if hasFullWorkspaceBaseline([]models.Message{deltaMsg}) {
-		t.Fatal("hasFullWorkspaceBaseline mistook a workspace delta for a complete baseline")
+	if lastFullWorkspaceContext([]models.Message{deltaMsg}) != "" {
+		t.Fatal("lastFullWorkspaceContext mistook a workspace delta for a complete baseline")
 	}
 }
 
