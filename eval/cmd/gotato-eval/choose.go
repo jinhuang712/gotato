@@ -67,8 +67,8 @@ var triggers = []trigger{
 	// tool that suggests a rule.
 	{
 		paths: []string{
-			"harness/registry/", "harness/rules/", "harness/path_rules.go", "harness/postoffice/rules.go",
-			"harness/remember.go", "harness/contract/rule", "harness/contract/letter.go",
+			"harness/registry/", "harness/rules/", "harness/internal/frontmatter/", "harness/path_rules.go",
+			"harness/postoffice/rules.go", "harness/remember.go", "harness/contract/rule", "harness/contract/letter.go",
 		},
 		suites: []string{"configuration"},
 	},
