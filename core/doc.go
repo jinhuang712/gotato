@@ -38,13 +38,12 @@
 //
 //  1. Values: what a Session, its Events and its Tools are made of. types.go
 //     (RunResult, RunStatus, RunMetrics), contextpart.go (the size of a request by
-//     part), model.go (the Sampling a Session
-//     sends), tool.go (PublicError), toolschema.go (a Tool's JSON schema),
-//     events.go and eventkinds.go (every Event type and its kind, held there
-//     by TestEventsAreDeclaredInOneFile), eventheader.go and eventcodec.go
-//     (the Header and the JSON form), errors.go (how a failure becomes a
-//     RuntimeError), limits.go, segment.go (Segment and compaction values),
-//     tags.go, clone.go and validate.go.
+//     part), model.go (the Sampling a Session sends), tool.go (PublicError),
+//     toolschema.go (a Tool's JSON schema), events.go and eventkinds.go (every
+//     Event type and its kind, held there by TestEventsAreDeclaredInOneFile),
+//     eventheader.go and eventcodec.go (the Header and the JSON form), errors.go
+//     (how a failure becomes a RuntimeError), limits.go, segment.go (Segment and
+//     compaction values), tags.go, clone.go and validate.go.
 //  2. The Extensions: the interfaces a team implements to extend Gotato, and
 //     the values they are given. extensions.go holds them all. Most replace a
 //     default (ToolSource, ToolSearcher, ContextBuilder, Transcript, Journal,
@@ -66,7 +65,9 @@
 //     with sessionConfig) and sessionlifecycle.go (Close, the command loop).
 //     run.go (the Run in flight, Abort), loop.go, turn.go and modelcall.go
 //     (its Turns), runend.go (its one end), pause.go (Pause, Resume), queue.go
-//     (Steer, FollowUp) and notice.go (Notice). request.go (the Model's
+//     (Steer, FollowUp, and how any message begins to wait), notice.go (Notice),
+//     commit.go (how a message gets into the Transcript) and handoff.go (what a
+//     Run leaves to its host). request.go (the Model's
 //     request), estimate.go (its size by part), reply.go (reading the Model's
 //     reply), history.go and eventwrite.go (what a Turn writes), inspect.go
 //     (InspectContext) and spill.go (a long result kept out of the Context).

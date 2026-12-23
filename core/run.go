@@ -55,7 +55,7 @@ type run struct {
 // an Event reach from other goroutines. sessionRun.mu guards all of it.
 type runShared struct {
 	// ending says the Run is writing its end: no Abort starts a write, and no
-	// Steer, FollowUp or Interrupt is taken into a queue (see fillControl).
+	// Steer, FollowUp or Interrupt is taken into a queue (see takes).
 	ending bool
 	// open says the Run's span is open: its run_started is being written or is
 	// written, and its run_ended is not. Only writeEvents changes it, under

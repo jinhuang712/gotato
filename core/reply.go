@@ -219,10 +219,11 @@ func (r *assistantReader) retried(retry models.ModelRetry) {
 	// reply is a reply of its own, so a reader that saw model_retried drops
 	// the old one.
 	a.stage(retried)
-	if partial := r.reply.CutOff(); partial.ID != "" && a.commitMessage(partial) == nil {
-		a.stage(ReplyCutOff{Header: r.run.header(), Message: partial.Clone(), Cause: models.CodeModelFailure})
+	// [LIMITATION] the void reply is kept as a log: one the Transcript refuses is lost, and the reply that replaces it goes on.
+	if partial := r.reply.CutOff(); partial.ID != "" {
+		_ = r.run.commit(partial, cutOffBy(models.CodeModelFailure))
 	}
-	r.id = models.MessageID(nextID("message"))
+	r.id = newMessageID()
 	r.reply = models.NewReplyBuilder(models.Message{ID: r.id, RunID: r.run.id, Model: received.Model}, a.def.limits.MaxMessageBytes)
 	r.resetPart()
 	a.stage(ReplyStarted{Header: r.run.header(), MessageID: r.id})

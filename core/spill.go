@@ -176,9 +176,7 @@ func (r *run) spill(toolID string, result models.ToolResult) (models.ToolResult,
 	if err != nil {
 		return result, err
 	}
-	// The Journal may return Events it had queued before this one, such as a
-	// metadata change: the Seq is the number of the spilled body's own Entry.
-	seq := spilledSeq(written, result.CallID)
+	seq := numberOf(written, EventKindToolResultSpilled)
 	if seq == 0 {
 		return result, runtimeError(models.CodeStoreFailure, "spill", "the Journal did not return the spilled result it wrote", nil)
 	}
@@ -198,18 +196,6 @@ func textBytes(parts []models.ContentPart) int {
 		}
 	}
 	return size
-}
-
-// spilledSeq is the number of the ToolResultSpilled Event of call among
-// written, or 0 when it is not there.
-func spilledSeq(written []Event, call models.ToolCallID) uint64 {
-	var seq uint64
-	for _, event := range written {
-		if spilled, ok := event.(ToolResultSpilled); ok && spilled.CallID == call {
-			seq = spilled.Head().Number
-		}
-	}
-	return seq
 }
 
 // spilledContent is the content of a spilled result: the preview in place of

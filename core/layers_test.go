@@ -52,8 +52,10 @@ var fileLayer = map[string]int{
 	"transcript.go":   layerMechanism,
 	// Session and Loop
 	"callthrough.go":      layerSession,
+	"commit.go":           layerSession,
 	"estimate.go":         layerSession,
 	"eventwrite.go":       layerSession,
+	"handoff.go":          layerSession,
 	"hostlink.go":         layerSession,
 	"history.go":          layerSession,
 	"inspect.go":          layerSession,

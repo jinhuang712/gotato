@@ -244,23 +244,14 @@ type sessionHost struct {
 	requestID string
 }
 
-// sessionCommandKind says which Run a sessionCommand starts.
-type sessionCommandKind uint8
-
-const (
-	commandPrompt sessionCommandKind = iota + 1
-	commandContinue
-)
-
 // sessionCommand is a Prompt or Continue handed to the Session goroutine; the
 // goroutine answers on result.
 type sessionCommand struct {
-	kind    sessionCommandKind
-	ctx     context.Context
-	message models.Message
-	// source is where a Prompt's message came from: prompt, or the queue it
-	// waited in when a host starts a Run with it (promptQueued).
-	source MessageSource
+	// operation names the call for its errors: "Prompt" or "Continue".
+	operation string
+	ctx       context.Context
+	// prompt is the message the Run starts with, nil for a Continue.
+	prompt *control
 	result chan promptResponse
 }
 
@@ -315,76 +306,68 @@ func (a *Session) SubscribeRun(ctx context.Context) (Subscription, error) {
 // then returns the Run's settled result, with status canceled or
 // deadline_exceeded, once the Run has ended under ctx.
 func (a *Session) Prompt(ctx context.Context, message models.Message) (RunResult, error) {
-	if err := validatePrompt(message); err != nil {
-		return RunResult{}, err
-	}
-	return a.submit(ctx, commandPrompt, "Prompt", message, MessageSourcePrompt)
+	return a.prompt(ctx, newControl(message, MessageSourcePrompt))
 }
 
-// promptQueued is Prompt for a message a settled Run left queued, with which
-// its host starts the next Run: the message is committed with the source it
-// was queued under, and an Interrupt as a Steer, as requeue makes it.
-func (a *Session) promptQueued(ctx context.Context, queued Queued) (RunResult, error) {
-	if err := validatePrompt(queued.Message); err != nil {
+// prompt starts a Run with c, a message that does not wait: with a Run in
+// flight it is refused at once.
+func (a *Session) prompt(ctx context.Context, c control) (RunResult, error) {
+	if err := validateUserMessage(c.message, "Prompt"); err != nil {
 		return RunResult{}, err
 	}
-	source := queued.Source
-	if source == MessageSourceInterrupt {
-		source = MessageSourceSteer
-	}
-	return a.submit(ctx, commandPrompt, "Prompt", queued.Message, source)
+	return a.submit(sessionCommand{operation: "Prompt", ctx: ctx, prompt: &c})
 }
 
 // Continue runs the Loop without appending a user Message. It is valid only
 // when the committed transcript already ends in a Model-continuable state.
 func (a *Session) Continue(ctx context.Context) (RunResult, error) {
-	return a.submit(ctx, commandContinue, "Continue", models.Message{}, "")
+	return a.submit(sessionCommand{operation: "Continue", ctx: ctx})
 }
 
 // submit takes the admission token, hands a command to the Session goroutine
 // and waits for its RunResult. Only one Run is admitted at a time (CodeBusy).
-func (a *Session) submit(ctx context.Context, kind sessionCommandKind, operation string, message models.Message, source MessageSource) (RunResult, error) {
-	if ctx == nil {
-		ctx = context.Background()
+func (a *Session) submit(cmd sessionCommand) (RunResult, error) {
+	if cmd.ctx == nil {
+		cmd.ctx = context.Background()
 	}
-	cmd := sessionCommand{kind: kind, ctx: ctx, message: message, source: source, result: make(chan promptResponse, 1)}
-	if err := a.admit(cmd, operation); err != nil {
+	cmd.result = make(chan promptResponse, 1)
+	if err := a.admit(cmd); err != nil {
 		return RunResult{}, err
 	}
-	return settled(cmd, operation)
+	return settled(cmd)
 }
 
 // admit takes the admission token and hands cmd to the Session goroutine,
 // which gives the token back once the Run ends. When it returns an error,
 // nothing was handed over.
-func (a *Session) admit(cmd sessionCommand, operation string) error {
-	if err := a.admissionError(operation); err != nil {
+func (a *Session) admit(cmd sessionCommand) error {
+	if err := a.admissionError(cmd.operation); err != nil {
 		return err
 	}
 	// A context that has ended admits nothing: without the check the select
 	// below picks at random between sending the command and giving up.
 	if err := cmd.ctx.Err(); err != nil {
-		return notRunBeforeAdmission(err, operation)
+		return notRunBeforeAdmission(err, cmd.operation)
 	}
 	select {
 	case a.life.admission <- struct{}{}:
 	default:
-		return runtimeError(models.CodeBusy, operation, "Session is already processing a Run", nil)
+		return runtimeError(models.CodeBusy, cmd.operation, "Session is already processing a Run", nil)
 	}
 	select {
 	case a.life.commands <- cmd:
 		return nil
 	case <-cmd.ctx.Done():
 		<-a.life.admission
-		return notRunBeforeAdmission(cmd.ctx.Err(), operation)
+		return notRunBeforeAdmission(cmd.ctx.Err(), cmd.operation)
 	case <-a.life.closeSignal:
 		<-a.life.admission
-		return a.admissionError(operation)
+		return a.admissionError(cmd.operation)
 	}
 }
 
 // settled waits for the RunResult of cmd, which was admitted.
-func settled(cmd sessionCommand, operation string) (RunResult, error) {
+func settled(cmd sessionCommand) (RunResult, error) {
 	ctx := cmd.ctx
 	select {
 	case response := <-cmd.result:
@@ -401,7 +384,7 @@ func settled(cmd sessionCommand, operation string) (RunResult, error) {
 	case response := <-cmd.result:
 		return response.result, response.err
 	case <-grace.C:
-		return RunResult{}, runtimeError(codeForContext(ctx.Err()), operation, operation+" context ended", ctx.Err())
+		return RunResult{}, runtimeError(codeForContext(ctx.Err()), cmd.operation, cmd.operation+" context ended", ctx.Err())
 	}
 }
 

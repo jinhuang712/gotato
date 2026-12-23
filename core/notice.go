@@ -94,7 +94,7 @@ func (p PendingNotice) Queued() Queued {
 func newNotice(source models.NoticeSource, kind, text string) models.Message {
 	return models.Message{
 		Role:   models.RoleNotice,
-		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
+		Parts:  textContent(text),
 		Notice: &models.NoticeInfo{Kind: kind, Source: source},
 	}
 }
@@ -130,7 +130,7 @@ func (a *Session) Notice(ctx context.Context, kind, text string) (uint64, error)
 // noticeError is why message cannot be queued as a notice, or nil: it needs
 // the role and the info of a notice, a kind that can name its tag, and text.
 func noticeError(message models.Message) error {
-	why := ""
+	var why string
 	switch {
 	case message.Role != models.RoleNotice || message.Notice == nil:
 		why = "a notice needs the role notice and its info"
@@ -150,85 +150,8 @@ func noticeError(message models.Message) error {
 // It is for the host that speaks for Gotato, such as the host layer's
 // time_away; a service's own notice goes through Notice.
 func (a *Session) queueNotice(ctx context.Context, message models.Message) (uint64, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
 	if err := noticeError(message); err != nil {
 		return 0, err
 	}
-	if err := a.admissionError("Notice"); err != nil {
-		return 0, err
-	}
-	message = message.Clone()
-	if message.ID == "" {
-		message.ID = models.MessageID(nextID("message"))
-	}
-	reject := func(why RejectWhy, err error) (uint64, error) {
-		// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
-		_ = a.write(context.Background(), MessageRejected{Header: a.nowHeader(), MessageID: message.ID, Source: MessageSourceNotice, Why: why})
-		return 0, err
-	}
-	// [CONTRACT] a Notice that is told "queued" must not be refused later at the boundary for its size.
-	if err := controlSizeError(a.def.limits, message, "Notice"); err != nil {
-		return reject(RejectWhyTooLarge, err)
-	}
-	// The place is reserved before the Event is written, and held meanwhile.
-	if !a.queue.reserve(kindNotice) {
-		return reject(RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, "Notice", "notice queue is full", nil))
-	}
-	written, werr := a.writeEvents(ctx, []Event{NoticeQueued{
-		Header: a.nowHeader(), MessageID: message.ID, NoticeKind: message.Notice.Kind,
-		Source: message.Notice.Source, Text: models.TextOf(message),
-	}})
-	if werr != nil {
-		a.queue.release(kindNotice)
-		return 0, werr
-	}
-	number := noticeQueuedNumber(written, message.ID)
-	// [LIVENESS] a Notice queued after the last drop pass would wait in the queue forever.
-	if !a.queue.fill(control{message: message, source: MessageSourceNotice, kind: kindNotice, number: number}) {
-		// The Session closed while the notice was being written: no pass
-		// is left to drop it.
-		return 0, a.dropAfterQueued(message.ID, MessageSourceNotice, DropWhySessionClosed, runtimeError(models.CodeSessionClosed, "Notice", "Session is closed", nil))
-	}
-	return number, nil
-}
-
-// noticeQueuedNumber returns the Event number of the NoticeQueued Event for id
-// inside a written batch (which may flush earlier buffered Record Events first).
-func noticeQueuedNumber(events []Event, id models.MessageID) uint64 {
-	for _, ev := range events {
-		if queued, ok := ev.(NoticeQueued); ok && queued.MessageID == id {
-			return queued.Number
-		}
-	}
-	return 0
-}
-
-// commitNotice commits the notice Message of item and stores its
-// NoticeCommitted. The number of item is the notice_queued it came from, 0
-// when there is none. taken is the lease the notice was taken under, nil for
-// one that never waited.
-func (r *run) commitNotice(item control, taken *lease) *models.RuntimeError {
-	item.source = MessageSourceNotice
-	message, err := r.commitTaken(item, taken)
-	if err != nil {
-		return err
-	}
-	r.s.stage(NoticeCommitted{Header: r.header(), Message: message, Queued: item.number})
-	return r.flush()
-}
-
-// commitQueuedNotices commits every notice that waits, in order: right before
-// a model call.
-func (r *run) commitQueuedNotices() *models.RuntimeError {
-	taken := r.s.queue.takeNotices()
-	// [DATA-LOSS] a notice taken and not committed goes back to the queue, whatever stops the commits.
-	defer taken.putBack()
-	for _, queued := range taken.items {
-		if err := r.commitNotice(queued, taken); err != nil {
-			return err
-		}
-	}
-	return nil
+	return a.accept(ctx, "Notice", newControl(message, MessageSourceNotice))
 }

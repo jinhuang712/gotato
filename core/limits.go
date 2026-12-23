@@ -179,13 +179,3 @@ func controlCapacity(limit uint32) int {
 // maxControlCapacity bounds the control queues, whatever the
 // configured limit.
 const maxControlCapacity = 1024
-
-// limitExceededUint32 reports whether value is over limit.
-func limitExceededUint32(limit, value uint32) bool {
-	return value > limit
-}
-
-// limitExceededUint64 reports whether value is over limit.
-func limitExceededUint64(limit, value uint64) bool {
-	return value > limit
-}

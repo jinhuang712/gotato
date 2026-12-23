@@ -39,8 +39,44 @@ type control struct {
 	// kind is the queue it waits in: a Requeued FollowUp may wait among the
 	// Steers.
 	kind controlKind
-	// number is the notice_queued of a notice.
+	// number is the number of the Event that said it waits, 0 with none.
 	number uint64
+}
+
+// newControl is the message of source, in the queue it is accepted into.
+func newControl(message models.Message, source MessageSource) control {
+	return control{message: message, source: source, kind: kindOf(source)}
+}
+
+// The Events of a message on its way through the queue. A notice has Events of
+// its own where a reader needs its kind or its text, and this is the one place
+// that tells them apart.
+
+// queued is the Event that says the message waits.
+func (c control) queued(header Header) Event {
+	if c.kind == kindNotice {
+		notice := c.message.Notice
+		return NoticeQueued{Header: header, MessageID: c.message.ID, NoticeKind: notice.Kind, Source: notice.Source, Text: models.TextOf(c.message)}
+	}
+	return MessageQueued{Header: header, MessageID: c.message.ID, Source: c.source}
+}
+
+// committed is the Event that says a Run committed the message, as message.
+func (c control) committed(header Header, message models.Message) Event {
+	if c.kind == kindNotice {
+		return NoticeCommitted{Header: header, Message: message, Queued: c.number}
+	}
+	return MessageCommitted{Header: header, Message: message, Source: c.source}
+}
+
+// dropped is the Event that says no Run will take the message.
+func (c control) dropped(header Header, why DropWhy) Event {
+	return MessageDropped{Header: header, MessageID: c.message.ID, Source: c.source, Why: why}
+}
+
+// rejected is the Event that says the message never waited.
+func (c control) rejected(header Header, why RejectWhy) Event {
+	return MessageRejected{Header: header, MessageID: c.message.ID, Source: c.source, Why: why}
 }
 
 // controlQueue holds every message that waits for a Run: Steers, Interrupts,
@@ -72,13 +108,25 @@ func (q *controlQueue) count(kind controlKind) int {
 	return n
 }
 
+// hasRoom reports whether the queue of kind takes one more. The caller holds mu.
+func (q *controlQueue) hasRoom(kind controlKind) bool {
+	return q.count(kind)+q.held[kind] < q.limit[kind]
+}
+
+// push adds c behind all that wait, stamping its order. The caller holds mu.
+func (q *controlQueue) push(c control) {
+	q.seq++
+	c.seq = q.seq
+	q.items = append(q.items, c)
+}
+
 // reserve claims a place in the queue of kind, and reports false when it is
 // full. A place is given back by fill or release.
 // [CONCURRENCY] the limit check and the claim of the place are one step, or two callers both pass a check that neither has filled.
 func (q *controlQueue) reserve(kind controlKind) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if q.count(kind)+q.held[kind] >= q.limit[kind] {
+	if !q.hasRoom(kind) {
 		return false
 	}
 	q.held[kind]++
@@ -102,25 +150,20 @@ func (q *controlQueue) fill(c control) bool {
 	if q.sealed {
 		return false
 	}
-	q.seq++
-	c.seq = q.seq
-	q.items = append(q.items, c)
+	q.push(c)
 	return true
 }
 
-// add puts a message in the queue of kind when it has room, and reports
+// add puts a message in the queue of its kind when that has room, and reports
 // whether it did: reserve and fill in one step, for a message that was
 // reported queued already.
 func (q *controlQueue) add(c control) bool {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	kind := c.kind
-	if q.sealed || q.count(kind)+q.held[kind] >= q.limit[kind] {
+	if q.sealed || !q.hasRoom(c.kind) {
 		return false
 	}
-	q.seq++
-	c.seq = q.seq
-	q.items = append(q.items, c)
+	q.push(c)
 	return true
 }
 
@@ -156,7 +199,8 @@ func (q *controlQueue) takeAtSettlement() *lease {
 	})
 }
 
-// takeNotices removes the notices that wait, in order, as take does.
+// takeNotices removes the notices that wait, in order, under a lease as
+// takeBetweenTurns does.
 func (q *controlQueue) takeNotices() *lease {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -179,13 +223,8 @@ func (q *controlQueue) lease(pick func(control) bool) *lease {
 	return &lease{q: q, items: q.split(pick)}
 }
 
-// done says the Run settled the message it is at. It is safe on a nil lease,
-// the case of a message that never waited in the queue.
-func (l *lease) done() {
-	if l != nil {
-		l.settled++
-	}
-}
+// done says the Run settled the message it is at.
+func (l *lease) done() { l.settled++ }
 
 // putBack returns the messages that are not settled to the queue, each in the
 // place its acceptance gave it: a take can leave older messages of another
@@ -218,13 +257,22 @@ func (q *controlQueue) withdraw(id models.MessageID) (control, bool) {
 	return taken[0], true
 }
 
-// drain removes and returns every message that waits, notices only when
-// withNotices.
-func (q *controlQueue) drain(withNotices bool) []control {
+// drain removes and returns every message that waits for the Run in flight:
+// all but the notices, which wait for whatever Run comes next.
+func (q *controlQueue) drain() []control {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	return q.split(func(c control) bool { return withNotices || c.kind != kindNotice })
+	return q.split(func(c control) bool { return c.kind != kindNotice })
 }
+
+// drainAll removes and returns every message that waits.
+func (q *controlQueue) drainAll() []control {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.split(everyControl)
+}
+
+func everyControl(control) bool { return true }
 
 // seal closes the queue for good: nothing is put in it after it. It removes
 // and returns what waits.
@@ -232,7 +280,7 @@ func (q *controlQueue) seal() []control {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	q.sealed = true
-	return q.split(func(control) bool { return true })
+	return q.split(everyControl)
 }
 
 // split removes the messages that pick selects and returns them in order. The

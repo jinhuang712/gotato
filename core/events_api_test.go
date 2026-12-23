@@ -115,7 +115,7 @@ func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
 	waitFor(t, j.entered, "run_ended write entered")
 	ierr := make(chan error, 1)
 	go func() { ierr <- s.Interrupt(context.Background(), models.UserMessage("stale")) }()
-	blockedIn(t, "(*Session).enqueueControl")
+	blockedIn(t, "(*Session).accept")
 	close(j.release)
 	if err := <-ierr; !models.IsCode(err, models.CodeInvalidState) {
 		t.Fatalf("Interrupt in the ending window = %v, want invalid_state", err)

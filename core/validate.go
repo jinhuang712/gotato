@@ -6,20 +6,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// validatePrompt checks that a Prompt message is a user message with content.
-func validatePrompt(message models.Message) error {
-	if message.Role != models.RoleUser {
-		return runtimeError(models.CodeInvalidArgument, "Prompt", "Prompt message must have role user", nil)
-	}
-	if !hasContent(message) {
-		return runtimeError(models.CodeInvalidArgument, "Prompt", "Prompt message is empty", nil)
-	}
-	return nil
-}
-
-// validateControlMessage checks that a Steer, Interrupt or FollowUp message is
-// a user message with content.
-func validateControlMessage(message models.Message, operation string) error {
+// validateUserMessage checks that the message of a Prompt, a Steer, an
+// Interrupt or a FollowUp is a user message with content.
+func validateUserMessage(message models.Message, operation string) error {
 	if message.Role != models.RoleUser {
 		return runtimeError(models.CodeInvalidArgument, operation, operation+" message must have role user", nil)
 	}

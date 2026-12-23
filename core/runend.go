@@ -59,7 +59,7 @@ func statusOf(code models.ErrorCode) RunStatus {
 // nothing is sent.
 func (r *run) writeEnd(ended RunEnded) *models.RuntimeError {
 	if keeps := r.beginEnd(ended.Status); !keeps {
-		r.discardControl()
+		r.dropWaiting()
 	}
 	// The Aborts that did start a write have finished: an abort_requested
 	// never follows run_ended.
@@ -81,7 +81,7 @@ func (r *run) writeEnd(ended RunEnded) *models.RuntimeError {
 // beginEnd marks the Run, which ends with status, as writing its end, and
 // reports whether it leaves its queues for the host. From then on no Abort can
 // start a write, and no Steer, FollowUp or Interrupt is taken into a queue (see
-// fillControl): what is queued by then is dropped once, and nothing slips in
+// sessionRun.takes): what is queued by then is dropped once, and nothing slips in
 // behind that.
 func (r *run) beginEnd(status RunStatus) (keeps bool) {
 	keeps = r.s.keepsQueued(status)
@@ -112,12 +112,10 @@ func (r *run) closeOpenCalls(cause *models.RuntimeError, status RunStatus) {
 		call := r.batch.calls[i]
 		result := textResult(call.ID, resultStatus, text)
 		result.Executed = r.batch.outcomes[i].Executed
-		message := toolResultMessage(r.id, result)
-		if err := r.s.history.commitUnbounded(message); err != nil {
+		if err := r.commitWithin(unbounded, toolResultMessage(result), resultCommitted(resultStatus)); err != nil {
 			// [LIMITATION] a Transcript that refuses a closing result leaves this call and those after it open: there is no other place to keep them.
 			break
 		}
-		r.s.stage(ToolResultCommitted{Header: r.header(), Message: message.Clone(), CallID: call.ID, Status: resultStatus})
 	}
 	r.batch = openBatch{}
 }

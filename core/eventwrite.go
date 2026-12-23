@@ -78,13 +78,19 @@ func (a *Session) flushNumbered(ctx context.Context, kind EventKind) (uint64, *m
 	if err != nil {
 		return 0, err
 	}
-	var number uint64
-	for _, event := range written {
+	return numberOf(written, kind), nil
+}
+
+// numberOf is the number of the last Event of kind among written, 0 with none.
+// A Journal may return Events it had queued before those it was given, such as a
+// metadata change, so the Event is looked for and not taken by its place.
+func numberOf(written []Event, kind EventKind) uint64 {
+	for _, event := range slices.Backward(written) {
 		if event.Kind() == kind {
-			number = event.Head().Number
+			return event.Head().Number
 		}
 	}
-	return number, nil
+	return 0
 }
 
 // write keeps events in the Journal and sends every Event it wrote, under one

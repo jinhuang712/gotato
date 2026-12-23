@@ -124,20 +124,37 @@ func (r *run) commitResult(call models.ToolCall, outcome models.ToolResult) (mod
 	if result, failure = r.spill(call.ToolID, result); failure != nil {
 		return models.ToolResult{}, failure
 	}
-	message, result, failure := r.s.history.commitToolResult(r.s.def.limits, toolResultMessage(r.id, result), result)
-	if failure != nil {
+	if result, failure = r.commitToolResult(result); failure != nil {
 		return models.ToolResult{}, failure
 	}
 	r.batch.next++
-	r.s.stage(ToolResultCommitted{Header: r.header(), Message: message.Clone(), CallID: call.ID, Status: result.Status})
 	return result, r.flushDone()
 }
 
+// commitToolResult commits the Message of a Tool Result, and returns the result
+// as it was committed. The Tool already ran, so a result too large for one
+// Message is not a failure of the Run: it is replaced by a failed result that
+// tells the Model why its output is missing.
+func (r *run) commitToolResult(result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
+	message := r.own(toolResultMessage(result))
+	failure := r.commit(message, resultCommitted(result.Status))
+	if isMessageTooLarge(failure) {
+		result = oversizedResult(result, messageSize(message), r.s.def.limits.MaxMessageBytes)
+		failure = r.commit(toolResultMessage(result), resultCommitted(result.Status))
+	}
+	return result, failure
+}
+
+// resultCommitted builds the ToolResultCommitted of a result with status.
+func resultCommitted(status models.ToolResultStatus) func(Header, models.Message) Event {
+	return func(header Header, message models.Message) Event {
+		return ToolResultCommitted{Header: header, Message: message, CallID: message.ToolResult.CallID, Status: status}
+	}
+}
+
 // toolResultMessage puts a Tool Result's output in the Parts of a new Message.
-func toolResultMessage(runID models.RunID, result models.ToolResult) models.Message {
+func toolResultMessage(result models.ToolResult) models.Message {
 	return models.Message{
-		ID:         models.MessageID(nextID("message")),
-		RunID:      runID,
 		Role:       models.RoleToolResult,
 		Parts:      cloneParts(result.Content),
 		ToolResult: cloneToolResultMetadata(result),

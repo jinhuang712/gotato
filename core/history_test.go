@@ -46,7 +46,7 @@ func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 		t.Fatal("a Message past MaxMessages was committed")
 	}
 	// The closing results of a failed Run are exempt.
-	if err := h.commitUnbounded(models.UserMessage("closing")); err != nil {
+	if err := h.commit(unbounded, models.UserMessage("closing")); err != nil {
 		t.Fatalf("a commit that does not enforce was refused: %v", err)
 	}
 	if n, _ := h.len(); n != 2 {
@@ -58,15 +58,15 @@ func TestHistoryRefusesWhatTheLimitsRefuse(t *testing.T) {
 // why, and that is what the history keeps: the Tool ran, and the Run goes on.
 func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	t.Parallel()
-	h := &sessionHistory{transcript: &memoryTranscript{}}
-	limits := Limits{MaxMessageBytes: 1500}.withDefaults()
+	session := &Session{def: sessionDef{limits: Limits{MaxMessageBytes: 1500}.withDefaults()}, history: sessionHistory{transcript: &memoryTranscript{}}}
+	r := &run{s: session, id: "run-1"}
 	big := models.ToolResult{CallID: "call-1", Status: models.ToolResultStatusOK, Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", 6000)}}}
-	message := toolResultMessage("run-1", big)
 
-	committed, result, err := h.commitToolResult(limits, message, big)
+	result, err := r.commitToolResult(big)
 	if err != nil {
 		t.Fatal(err)
 	}
+	committed := session.events.staged[0].(ToolResultCommitted).Message
 	if result.Status != models.ToolResultStatusFailed || !result.Executed || !strings.Contains(result.SafeError, "too large") {
 		t.Fatalf("result = %+v, want the failed stand-in that keeps Executed", result)
 	}
@@ -76,14 +76,14 @@ func TestHistoryReplacesAnOversizedToolResult(t *testing.T) {
 	if committed.ToolResult.Content != nil {
 		t.Fatalf("oversized replacement duplicated Parts in ToolResult.Content: %+v", committed.ToolResult.Content)
 	}
-	stored, _ := h.messages()
+	stored, _ := session.history.messages()
 	if len(stored) != 1 || models.TextOf(stored[0]) != committed.Parts[0].Text || stored[0].ToolResult.Content != nil {
 		t.Fatalf("history did not keep just the replacement in Parts: %+v", stored)
 	}
 
 	// A result that fits is committed as it is.
 	small := models.ToolResult{CallID: "call-2", Status: models.ToolResultStatusOK, Executed: true, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
-	if _, got, err := h.commitToolResult(limits, toolResultMessage("run-1", small), small); err != nil || got.Status != models.ToolResultStatusOK {
+	if got, err := r.commitToolResult(small); err != nil || got.Status != models.ToolResultStatusOK {
 		t.Fatalf("a result that fits = %+v, %v", got, err)
 	}
 }

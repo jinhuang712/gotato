@@ -21,7 +21,7 @@ func TestAMessagePutBackKeepsItsPlaceAmongTheOthers(t *testing.T) {
 	taken.putBack()
 
 	var got []models.MessageID
-	for _, c := range q.drain(true) {
+	for _, c := range q.drainAll() {
 		got = append(got, c.message.ID)
 	}
 	if len(got) != 2 || got[0] != "follow" || got[1] != "steer" {

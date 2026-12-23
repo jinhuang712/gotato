@@ -65,12 +65,8 @@ func (a *Session) loop() {
 // serve runs one Prompt or Continue command and delivers its result. It
 // reports whether the Session is closing, so its goroutine ends.
 func (a *Session) serve(cmd sessionCommand) (closing bool) {
-	operation := "Prompt"
-	if cmd.kind == commandContinue {
-		operation = "Continue"
-	}
-	err := a.admissionError(operation)
-	if err == nil && cmd.kind == commandContinue {
+	err := a.admissionError(cmd.operation)
+	if err == nil && cmd.prompt == nil {
 		if messages, failure := a.history.messages(); failure != nil {
 			err = failure
 		} else {
@@ -82,11 +78,7 @@ func (a *Session) serve(cmd sessionCommand) (closing bool) {
 		return false
 	}
 	a.life.setStatus(SessionStatusBusy)
-	var prompt *models.Message
-	if cmd.kind == commandPrompt {
-		prompt = &cmd.message
-	}
-	result, err := a.executeRun(cmd.ctx, prompt, cmd.source)
+	result, err := a.executeRun(cmd.ctx, cmd.prompt)
 	closing = a.life.closeRequested.Load()
 	resp := promptResponse{result: result, err: err}
 	if closing {
@@ -132,9 +124,8 @@ func (a *Session) finishClose() {
 // its last boundary. Each is a MessageDropped, so a caller that was told it
 // was queued also learns that it was not taken.
 func (a *Session) dropLeftoverControl() {
-	for _, queued := range a.queue.seal() {
-		// [LIMITATION] the message_dropped is best effort: the Session is closing, and one the Journal refuses leaves its message_queued open in the Record.
-		_ = a.write(context.Background(), MessageDropped{Header: a.nowHeader(), MessageID: queued.message.ID, Source: queued.source, Why: DropWhySessionClosed})
+	for _, c := range a.queue.seal() {
+		a.drop(c, DropWhySessionClosed)
 	}
 }
 

@@ -149,7 +149,7 @@ func (t *turn) callOnce(refused *models.RuntimeError) (modelErr, failure *models
 	// The model call is written before the Model is called, so a writer
 	// that can no longer write stops here, and the store's time stays out
 	// of the model's.
-	id := models.MessageID(nextID("message"))
+	id := newMessageID()
 	r.s.stage(t.request.contextBuilt(r.header()), ReplyStarted{Header: r.header(), MessageID: id})
 	if err := r.flush(); err != nil {
 		return nil, err

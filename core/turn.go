@@ -35,11 +35,12 @@ func (t *turn) commitReply() (uint64, *models.RuntimeError) {
 	if len(calls) > 0 && t.assistant.StopReason != models.StopReasonMaxTokens {
 		t.assistant.StopReason = models.StopReasonToolCalls
 	}
-	if err := r.s.commitMessage(t.assistant); err != nil {
+	if err := r.commit(t.assistant, func(header Header, reply models.Message) Event {
+		return ReplyEnded{Header: header, Message: reply, Model: reply.Model, StopReason: reply.StopReason, ToolCalls: len(calls)}
+	}); err != nil {
 		return 0, err
 	}
 	r.batch = openBatch{calls: calls}
-	r.s.stage(ReplyEnded{Header: r.header(), Message: t.assistant.Clone(), Model: t.assistant.Model, StopReason: t.assistant.StopReason, ToolCalls: len(calls)})
 	return r.s.flushNumbered(r.ctx, EventKindReplyEnded)
 }
 
@@ -55,7 +56,7 @@ func (t *turn) afterModelError(modelErr *models.RuntimeError) *models.RuntimeErr
 			return err
 		}
 		r.s.stage(t.ended(models.StopReasonCutOff))
-		_, failure := r.consumeControl(r.s.queue.takeBetweenTurns())
+		_, failure := r.commitTaken(r.s.queue.takeBetweenTurns())
 		return failure
 	}
 	// The text the Model sent before its stream broke is committed, so the
@@ -71,10 +72,12 @@ func (t *turn) afterModelError(modelErr *models.RuntimeError) *models.RuntimeErr
 // with that notice, so a failed write in between leaves the reply unsent.
 func (t *turn) keepCutOff(cause models.ErrorCode, asked bool) *models.RuntimeError {
 	r := t.run
-	if t.assistant.StopReason != models.StopReasonCutOff || r.s.commitMessage(t.assistant) != nil {
+	if t.assistant.StopReason != models.StopReasonCutOff {
 		return nil
 	}
-	r.s.stage(ReplyCutOff{Header: r.header(), Message: t.assistant.Clone(), Cause: cause})
+	if err := r.commit(t.assistant, cutOffBy(cause)); err != nil {
+		return err
+	}
 	number, err := r.s.flushNumbered(r.ctx, EventKindReplyCutOff)
 	if err != nil {
 		return err
@@ -84,6 +87,13 @@ func (t *turn) keepCutOff(cause models.ErrorCode, asked bool) *models.RuntimeErr
 		return nil
 	}
 	return r.say(notice, number)
+}
+
+// cutOffBy builds the ReplyCutOff of a reply whose model call ended as cause.
+func cutOffBy(cause models.ErrorCode) func(Header, models.Message) Event {
+	return func(header Header, reply models.Message) Event {
+		return ReplyCutOff{Header: header, Message: reply, Cause: cause}
+	}
 }
 
 // endAnswerTurn ends a Turn whose reply asked for no Tool: the Run settles on
@@ -102,7 +112,7 @@ func (t *turn) endAnswerTurn(replyNumber uint64) (*answer, *models.RuntimeError)
 		return &answer{message: t.assistant, stopped: decision}, nil
 	}
 	// Safe boundary at settlement: Steer and FollowUp both apply here.
-	injected, failure := r.take(r.s.queue.takeAtSettlement)
+	injected, failure := r.takeFrom(r.s.queue.takeAtSettlement)
 	if failure != nil || injected {
 		return nil, failure
 	}
@@ -161,28 +171,4 @@ func (t *turn) stop(results []models.ToolResult) (StopDecision, *models.RuntimeE
 	return r.s.def.extensions.stopTurn(r.ctx, TurnSnapshot{
 		SessionID: r.s.def.id, RunID: r.id, Turn: r.turn, Assistant: t.assistant.Clone(), ToolResults: results, StopReason: reason,
 	})
-}
-
-// boundary is the safe boundary between two Turns: Steer applies, and FollowUp
-// waits for the settlement.
-func (r *run) boundary() *models.RuntimeError {
-	_, failure := r.take(r.s.queue.takeBetweenTurns)
-	return failure
-}
-
-// take commits the messages that from leases at a safe boundary, and reports
-// whether one of them keeps the Run going.
-// [DATA-LOSS] cancellation is checked before the lease is taken, so a queued message is never committed to a Run that is already ending.
-func (r *run) take(from func() *lease) (injected bool, failure *models.RuntimeError) {
-	if failure := contextFailure(r.ctx, "continuation"); failure != nil {
-		return false, failure
-	}
-	return r.consumeControl(from())
-}
-
-// say commits a notice of Gotato's own, which never waited, and which the Event
-// numbered cause brought about.
-func (r *run) say(notice models.Message, cause uint64) *models.RuntimeError {
-	notice.Notice.CausedBy = cause
-	return r.commitNotice(control{message: notice, source: MessageSourceNotice, kind: kindNotice}, nil)
 }

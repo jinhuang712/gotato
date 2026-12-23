@@ -9,8 +9,7 @@ import (
 
 // executeRun runs the one canonical Loop. A nil prompt is a Continue: the Run
 // appends no user Message and picks up the committed transcript as it stands.
-// source is where the prompt came from.
-func (a *Session) executeRun(ctx context.Context, prompt *models.Message, source MessageSource) (RunResult, error) {
+func (a *Session) executeRun(ctx context.Context, prompt *control) (RunResult, error) {
 	r := a.begin(ctx)
 	defer r.leave()
 	failure := r.announce()
@@ -18,13 +17,13 @@ func (a *Session) executeRun(ctx context.Context, prompt *models.Message, source
 	if failure != nil {
 		return r.end(nil, failure)
 	}
-	return r.end(r.work(prompt, source))
+	return r.end(r.work(prompt))
 }
 
 // work is what the Run does between its RunStarted and its RunEnded: it commits
 // the prompt, if there is one, and runs the Turns. It returns the answer they
 // came to, or why there is none.
-func (r *run) work(prompt *models.Message, source MessageSource) (*answer, *models.RuntimeError) {
+func (r *run) work(prompt *control) (*answer, *models.RuntimeError) {
 	if err := r.prepareToolSets(); err != nil {
 		return nil, err
 	}
@@ -37,7 +36,7 @@ func (r *run) work(prompt *models.Message, source MessageSource) (*answer, *mode
 		return nil, err
 	}
 	if prompt != nil {
-		if err := r.commitPrompt(prompt, source); err != nil {
+		if err := r.commitNow(*prompt); err != nil {
 			return nil, err
 		}
 	}
@@ -96,18 +95,4 @@ func (r *run) runTurn() (*answer, *models.RuntimeError) {
 		return t.endAnswerTurn(replyNumber)
 	}
 	return t.endToolTurn()
-}
-
-// commitPrompt commits the Prompt's user Message as the Run's first, with the
-// source it came from.
-func (r *run) commitPrompt(prompt *models.Message, source MessageSource) *models.RuntimeError {
-	if prompt.ID == "" {
-		prompt.ID = models.MessageID(nextID("message"))
-	}
-	prompt.RunID = r.id
-	if err := r.s.commitMessage(*prompt); err != nil {
-		return err
-	}
-	r.s.stage(MessageCommitted{Header: r.header(), Message: prompt.Clone(), Source: source})
-	return r.flush()
 }
