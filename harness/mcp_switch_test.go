@@ -141,7 +141,7 @@ func TestTheSwitchOfAServerIsKept(t *testing.T) {
 	servers := map[string]*fakeServer{"fix": newFakeServer(echoTool{})}
 	model := testkit.NewFuncModel(func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		if strings.Contains(testkit.UserText(req), "delegate") && len(testkit.ToolResults(req)) == 0 {
-			return testkit.ToolCalls(spawnOf(t, "c1", contract.SpawnArgs{Prompt: "help", Mode: contract.SpawnModeNotify})), nil
+			return testkit.ToolCalls(spawnOf(t, "c1", contract.SpawnArgs{Prompt: "help", Mode: contract.SpawnModeWait})), nil
 		}
 		return testkit.Text("done"), nil
 	})

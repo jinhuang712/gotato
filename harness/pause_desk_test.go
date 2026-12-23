@@ -21,7 +21,8 @@ import (
 // here and in the others, and nowhere else.
 func TestAPauseThatOneDaemonRefusesIsTakenBack(t *testing.T) {
 	t.Parallel()
-	p, peers := newDeskRig(t, pausesAnew, pausedAlready, isBroken, pausesAnew)
+	answers := []func(http.ResponseWriter, string){pausesAnew, pausedAlready, isBroken, pausesAnew}
+	p, peers := newDeskRig(t, answers...)
 	main := p.start("work main")
 	p.helpedBy(peers[2], main)
 	err := p.client.Pause(t.Context(), main)
