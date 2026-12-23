@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -32,22 +33,15 @@ func (l listing) split(all []contract.SessionInfo) (pins, rest []contract.Sessio
 	return pins, rest
 }
 
-// pinRank is where its state puts a pinned card.
-func pinRank(state cardState) int {
-	return slices.Index(urgency[:], state)
-}
-
-// comparePins orders two pinned Sessions: by what their cards say, and the
-// one that changed last first among those that say the same. Pinned is the
+// comparePins orders two pinned Sessions: the one whose card asks more of the
+// person first, and the one that changed last first among those that say the same. Pinned is the
 // one group whose rows move as a state changes.
 func (l listing) comparePins(a, b contract.SessionInfo) int {
-	if c := pinRank(stateOf(a, l.prefs, l.now)) - pinRank(stateOf(b, l.prefs, l.now)); c != 0 {
-		return c
-	}
-	if c := l.pinnedSince(b).Compare(l.pinnedSince(a)); c != 0 {
-		return c
-	}
-	return strings.Compare(a.ID, b.ID)
+	return cmp.Or(
+		cmp.Compare(stateOf(b, l.prefs, l.now), stateOf(a, l.prefs, l.now)),
+		l.pinnedSince(b).Compare(l.pinnedSince(a)),
+		strings.Compare(a.ID, b.ID),
+	)
 }
 
 // pinnedSince is when a pinned Session's card last changed what it says,

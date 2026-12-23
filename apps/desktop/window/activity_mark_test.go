@@ -91,7 +91,7 @@ func TestActivityMarksPaintWithoutLayingOut(t *testing.T) {
 	tt := s.tt
 	stream := image.Rect(0, 0, 16*markScale, toolRow*markScale)
 	working := s.area(wordWorking)
-	twin := s.area(cardWords[cardRunning])
+	twin := s.area(cardSigns[cardRunning].name)
 	if working.Min.X < stream.Max.X || twin.Dx() != headIcon*markScale || twin.Dy() != headIcon*markScale {
 		t.Fatalf("expected a mark before Working and a full-size Running mark, got %v and %v", working, twin)
 	}
@@ -120,7 +120,7 @@ func TestActivityMarksPaintWithoutLayingOut(t *testing.T) {
 	}
 	s.active.Set(false)
 	tt.Advance(125 * time.Millisecond)
-	if !tt.HasExactText(cardWords[cardDone]) || tt.Timers() != 0 {
+	if !tt.HasExactText(cardSigns[cardDone].name) || tt.Timers() != 0 {
 		t.Error("the completion mark should replace active work and leave no repaint pending")
 	}
 }

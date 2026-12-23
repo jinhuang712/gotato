@@ -6,33 +6,38 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// The date groups, by their index in dayNames and dayIDs.
+// dayGroup is a date group of the list, from the newest day to the oldest.
+type dayGroup int
+
 const (
-	dayToday = iota
+	dayToday dayGroup = iota
 	dayYesterday
 	dayWeek
 	dayMonth
 	dayOlder
+	dayGroups
 )
 
-// dayNames are the headers of the date groups, from the newest day to the
-// oldest.
-var dayNames = [...]string{"Today", "Yesterday", "Last 7 days", "Last 30 days", "Older"}
-
-// dayIDs name the date groups in Prefs.Days, in the order of dayNames.
-var dayIDs = [...]string{"today", "yesterday", "week", "month", "older"}
+// dayRows are the header of each date group, and its name in Prefs.Days.
+var dayRows = [dayGroups]struct{ name, id string }{
+	dayToday:     {"Today", "today"},
+	dayYesterday: {"Yesterday", "yesterday"},
+	dayWeek:      {"Last 7 days", "week"},
+	dayMonth:     {"Last 30 days", "month"},
+	dayOlder:     {"Older", "older"},
+}
 
 // daysOpen is how many of the date groups are open until the person folds
 // one: today and yesterday. An older one is one line of what goes on in it.
 const daysOpen = 2
 
-// dayFolded reports whether the date group at a place among dayNames is
-// folded: as the person left it, else when it is older than yesterday.
-func dayFolded(days map[string]bool, at int) bool {
-	if folded, ok := days[dayIDs[at]]; ok {
+// folded reports whether the group is folded: as the person left it in days, else
+// when it is older than yesterday.
+func (d dayGroup) folded(days map[string]bool) bool {
+	if folded, ok := days[dayRows[d].id]; ok {
 		return folded
 	}
-	return at >= daysOpen
+	return d >= daysOpen
 }
 
 // The days that the two longer groups and the filters reach back.
@@ -41,9 +46,9 @@ const (
 	monthDays = 30
 )
 
-// dayBucket is the index in dayNames of the group of the day t falls on, as
-// seen from now: days are the calendar's, in the local time of now.
-func dayBucket(t, now time.Time) int {
+// dayGroupOf is the group of the day t falls on, as seen from now: days are the
+// calendar's, in the local time of now.
+func dayGroupOf(t, now time.Time) dayGroup {
 	switch d := daysAgo(t, now); {
 	case d <= 0:
 		return dayToday
@@ -72,18 +77,19 @@ func daysAgo(t, now time.Time) int {
 // newest day first. Within a group the Sessions keep the order of the sort,
 // and a folded group is its header alone.
 func (l listing) byDay(list []contract.SessionInfo) []sideItem {
-	var buckets [len(dayNames)][]contract.SessionInfo
+	var groups [dayGroups][]contract.SessionInfo
 	for _, s := range list {
-		b := dayBucket(l.prefs.listedAt(s, l.at(s)), l.now)
-		buckets[b] = append(buckets[b], s)
+		day := dayGroupOf(l.prefs.listedAt(s, l.at(s)), l.now)
+		groups[day] = append(groups[day], s)
 	}
 	var items []sideItem
-	for b, rows := range buckets {
+	for i, rows := range groups {
 		if len(rows) == 0 {
 			continue
 		}
-		head := sideItem{kind: itemDay, key: "day:" + dayNames[b], name: dayNames[b], day: dayIDs[b]}
-		if dayFolded(l.prefs.Days, b) {
+		day := dayGroup(i)
+		head := sideItem{kind: itemDay, key: "day:" + dayRows[day].id, name: dayRows[day].name, day: day}
+		if day.folded(l.prefs.Days) {
 			head.folded, head.tally = true, l.tallyOf(rows)
 			items = append(items, head)
 			continue

@@ -215,9 +215,10 @@ func TestSideDaysAroundMidnightAndSummerTime(t *testing.T) {
 	}
 	local := func(m time.Month, d, h, minute int) time.Time { return time.Date(2026, m, d, h, minute, 0, 0, ny) }
 	for _, c := range []struct {
-		name      string
-		t, now    time.Time
-		days, bin int
+		name   string
+		t, now time.Time
+		days   int
+		bin    dayGroup
 	}{
 		{"a minute before midnight", local(3, 4, 23, 59), local(3, 5, 0, 1), 1, 1},
 		{"the same day, from its first minute to its last", local(3, 5, 0, 0), local(3, 5, 23, 59), 0, 0},
@@ -232,11 +233,11 @@ func TestSideDaysAroundMidnightAndSummerTime(t *testing.T) {
 		{"a time of another zone is read in the local one", time.Date(2026, 3, 9, 3, 30, 0, 0, time.UTC), local(3, 9, 0, 10), 1, 1},
 		{"a time of a later day", local(3, 10, 6, 0), local(3, 9, 0, 10), -1, 0},
 	} {
-		if got, bin := daysAgo(c.t, c.now), dayBucket(c.t, c.now); got != c.days || bin != c.bin {
+		if got, bin := daysAgo(c.t, c.now), dayGroupOf(c.t, c.now); got != c.days || bin != c.bin {
 			t.Errorf("%s: %d days in bucket %d, want %d in %d", c.name, got, bin, c.days, c.bin)
 		}
 	}
-	if bin := dayBucket(time.Time{}, local(3, 9, 0, 10)); bin != len(dayNames)-1 {
+	if bin := dayGroupOf(time.Time{}, local(3, 9, 0, 10)); bin != dayOlder {
 		t.Errorf("a Session with no time is in bucket %d", bin)
 	}
 }

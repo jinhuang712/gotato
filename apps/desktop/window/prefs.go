@@ -51,7 +51,7 @@ type Prefs struct {
 	// Folded are the folders whose group the sidebar shows folded.
 	Folded []string `json:"folded,omitempty"`
 	// Days are the date groups the person folded or unfolded, by their ID
-	// (dayIDs): any other is open for today and yesterday and folded when
+	// (dayRows): any other is open for today and yesterday and folded when
 	// older.
 	Days map[string]bool `json:"days,omitempty"`
 	// Pinned is when the person pinned each conversation of the group at the

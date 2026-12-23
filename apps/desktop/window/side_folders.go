@@ -170,8 +170,8 @@ func (p Prefs) opens(s contract.SessionInfo, now time.Time) func(p *Prefs) {
 			return func(edited *Prefs) { edited.unfold(s.Workspace) }
 		}
 	case groupDate:
-		if at := dayBucket(p.listedAt(s, s.UpdatedAt), now); dayFolded(p.Days, at) {
-			return func(edited *Prefs) { put(&edited.Days, dayIDs[at], false) }
+		if day := dayGroupOf(p.listedAt(s, s.UpdatedAt), now); day.folded(p.Days) {
+			return func(edited *Prefs) { put(&edited.Days, dayRows[day].id, false) }
 		}
 	}
 	return nil
@@ -188,13 +188,9 @@ func (p Prefs) listedAt(s contract.SessionInfo, changed time.Time) time.Time {
 }
 
 // toggleDay folds a date group, or unfolds it.
-func (b *sidebar) toggleDay(id string) {
-	at := slices.Index(dayIDs[:], id)
-	if at < 0 {
-		return
-	}
-	folded := !dayFolded(b.a.prefs.Peek().Days, at)
-	b.a.prefs.change(func(p *Prefs) { put(&p.Days, id, folded) })
+func (b *sidebar) toggleDay(day dayGroup) {
+	folded := !day.folded(b.a.prefs.Peek().Days)
+	b.a.prefs.change(func(p *Prefs) { put(&p.Days, dayRows[day].id, folded) })
 }
 
 // foldHead builds the header of a group that is the window's own, Pinned or

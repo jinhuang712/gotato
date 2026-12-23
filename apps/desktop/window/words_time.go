@@ -129,9 +129,9 @@ func (now clock) calendar(at time.Time) string {
 func (now clock) day(at time.Time) string {
 	switch ago := daysAgo(at, now()); {
 	case ago <= 0:
-		return dayNames[dayToday]
+		return dayRows[dayToday].name
 	case ago == 1:
-		return dayNames[dayYesterday]
+		return dayRows[dayYesterday].name
 	}
 	return now.calendar(at)
 }

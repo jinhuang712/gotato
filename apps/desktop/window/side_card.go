@@ -7,6 +7,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/style"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 
@@ -40,10 +42,21 @@ const (
 	// not looked at.
 	cardDone
 	cardFailed
+	cardStates
 )
 
-// cardWords are the states in words, for a person who does not see the color.
-var cardWords = map[cardState]string{cardRunning: "Running", cardDone: "Done", cardFailed: "Failed"}
+// cardSigns are the signs of the states, whose marks are drawn and not icons
+// (see stateMark), and the ground of a card in each: an idle one has none.
+var cardSigns = [cardStates]struct {
+	sign
+
+	ground style.Color
+}{
+	cardIdle:    {name: "Idle", ink: colors.muted, ground: style.RGBA(0, 0, 0, 0)},
+	cardRunning: {name: "Running", ink: colors.running, ground: colors.runningSoft},
+	cardDone:    {name: "Done", ink: colors.ok, ground: colors.okSoft},
+	cardFailed:  {name: "Failed", ink: colors.bad, ground: colors.badSoft},
+}
 
 // stateOf is the state of a Session's card, given p, the Prefs that say which
 // results the person looked at. A Run the person stopped is nothing new.
@@ -156,7 +169,7 @@ func (c cardSource) lines(size string) []cardLine {
 	place, tasks := cardLine{kind: linePlace, text: c.place, pin: c.pinned}, c.tasksLine()
 	switch size {
 	case sideFull:
-		word := cardLine{kind: lineState, text: cardWords[c.state]}
+		word := cardLine{kind: lineState, text: cardSigns[c.state].name}
 		switch c.state {
 		case cardRunning:
 			word.text = c.live.doing

@@ -86,7 +86,7 @@ func (b *sidebar) isOpen(c sideCard) bool { return b.a.convs.selected.Get() == c
 // conversation.
 func (b *sidebar) sideGround(c sideCard, fill func()) {
 	ctx := ui.Current()
-	soft := func() style.Color { return b.stateGround(c.facts.Get().state) }
+	soft := func() style.Color { return cardSigns[c.facts.Get().state].ground }
 	faded := ui.NewAnimatedColor(ui.Untrack(soft), fadeMotion)
 	ui.Watch(soft, func(to, _ style.Color) {
 		if ctx.Preferences().ReduceMotion {
@@ -102,24 +102,6 @@ func (b *sidebar) sideGround(c sideCard, fill func()) {
 		return style.Background(faded.Get())
 	})).Children(fill)
 }
-
-// stateGround is the ground of a card in a state, and one that draws nothing
-// for an idle card.
-func (b *sidebar) stateGround(state cardState) style.Color {
-	a := b.a
-	switch state {
-	case cardRunning:
-		return a.look.runningSoft
-	case cardDone:
-		return a.look.okSoft
-	case cardFailed:
-		return a.look.badSoft
-	}
-	return noGround
-}
-
-// noGround is the ground of an idle card.
-var noGround = style.RGBA(0, 0, 0, 0)
 
 // sideButton builds a card as the person reads it: a button that opens the
 // conversation.
@@ -182,7 +164,7 @@ func (b *sidebar) sideAge(c sideCard) {
 	told := func() bool { return c.facts.Get().minimal && c.facts.Get().state != cardIdle }
 	ink := func() style.Color {
 		if told() {
-			return a.stateInk(c.facts.Get().state)
+			return cardSigns[c.facts.Get().state].ink
 		}
 		return a.look.muted
 	}
@@ -210,7 +192,7 @@ func (b *sidebar) sideUnder(c sideCard) {
 	}, func(now shown) {
 		for i, line := range now.lines {
 			if line.kind != lineNone {
-				b.sideLine(i, line, b.a.stateInk(now.state))
+				b.sideLine(i, line, cardSigns[now.state].ink)
 			}
 		}
 	})

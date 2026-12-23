@@ -115,7 +115,7 @@ func TestANewResultGrowsOldByTheClock(t *testing.T) {
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.SetFocused(false)
 	tt.Advance(snapSettle)
-	done := cardWords[cardDone]
+	done := cardSigns[cardDone].name
 	if !tt.HasExactText(done) {
 		t.Fatalf("the window shows %q", tt.Texts())
 	}
@@ -138,7 +138,7 @@ func TestAFoldedGroupShowsANewResult(t *testing.T) {
 	tt := ui.NewTesterWith(onTesterClock(a), sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: fixedNow})
 	tt.Advance(snapSettle)
 	marked := func() bool {
-		_, ok := tt.Find(cardWords[cardDone])
+		_, ok := tt.Find(cardSigns[cardDone].name)
 		return ok
 	}
 	if !marked() || tt.HasExactText("1") || tt.HasExactText("One") {

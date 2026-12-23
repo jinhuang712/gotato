@@ -43,10 +43,10 @@ type sideItem struct {
 	space string
 	// folded says the group of a header is folded, and tally counts the
 	// states of its conversations, which its one line then says. day is the
-	// ID of an itemDay's group.
+	// group of an itemDay.
 	folded bool
 	tally  stateTally
-	day    string
+	day    dayGroup
 	// count is the number of the hidden for an itemMore.
 	count int
 	// grouped says the conversation stands in the group of the folder path.

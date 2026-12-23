@@ -1,6 +1,7 @@
 package window
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/egoist/mygo/style"
@@ -12,7 +13,7 @@ import (
 // stateTally counts the conversations of a group by the state of their
 // cards. A folded group says it on its one line, so that folding hides
 // nothing that asks for the person.
-type stateTally [cardFailed + 1]int
+type stateTally [cardStates]int
 
 // tallyOf counts the states of the Sessions' cards.
 func (l listing) tallyOf(rows []contract.SessionInfo) stateTally {
@@ -22,10 +23,6 @@ func (l listing) tallyOf(rows []contract.SessionInfo) stateTally {
 	}
 	return t
 }
-
-// urgency is the states in the order they ask for the person: what went wrong,
-// then what is finished, what still goes, and what says nothing.
-var urgency = [...]cardState{cardFailed, cardDone, cardRunning, cardIdle}
 
 // markLimit is how many conversations in one state get a mark each on a
 // folded group's line. The eye takes in about four things without counting,
@@ -59,9 +56,9 @@ func (r summaryRun) marks() int {
 // else goes on, so a quiet group still says how many it holds.
 func (t stateTally) runs() []summaryRun {
 	var runs []summaryRun
-	for _, state := range urgency {
-		if t[state] > 0 && state != cardIdle {
-			runs = append(runs, summaryRun{state, t[state]})
+	for i, count := range slices.Backward(t[:]) {
+		if state := cardState(i); count > 0 && state != cardIdle {
+			runs = append(runs, summaryRun{state, count})
 		}
 	}
 	if len(runs) == 0 && t[cardIdle] > 0 {
@@ -70,17 +67,13 @@ func (t stateTally) runs() []summaryRun {
 	return runs
 }
 
-// tallyWords are the states of a tally in words, for the tooltip and for a
-// person who does not see the marks.
-var tallyWords = [...]string{cardFailed: "failed", cardDone: "done", cardRunning: "running", cardIdle: "idle"}
-
-// words says every state of the group, idle included: "1 failed, 2 running,
-// 5 idle".
+// words says every state of the group, idle included, for the tooltip and for a
+// person who does not see the marks: "1 failed, 2 running, 5 idle".
 func (t stateTally) words() string {
 	var states []tally
-	for _, state := range urgency {
-		if t[state] > 0 {
-			states = append(states, tally{n: t[state], word: tallyWords[state]})
+	for state, count := range slices.Backward(t[:]) {
+		if count > 0 {
+			states = append(states, cardSigns[state].tally(count))
 		}
 	}
 	return wordsOf(states)
@@ -101,7 +94,7 @@ func (b *sidebar) foldedEnd(it sideItem) {
 				}
 				if run.state == cardIdle || run.counted() {
 					ui.Text(strconv.Itoa(run.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.FontFeatures("tnum"),
-						style.TextColor(b.a.stateInk(run.state)))
+						style.TextColor(cardSigns[run.state].ink))
 				}
 			})
 		}

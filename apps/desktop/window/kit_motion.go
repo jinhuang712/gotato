@@ -138,7 +138,8 @@ var iconTick = icon(`<path d="m4.6 8.3 2.3 2.3 4.5-4.9"/>`)
 // each with the state's word, so that color alone never tells it. An idle card
 // has none.
 func (k *kit) stateMark(state cardState) {
-	ink, mark := k.stateInk(state), ui.Element{}
+	var mark ui.Element
+	ink := cardSigns[state].ink
 	switch state {
 	case cardRunning:
 		mark = twinMark.element(headIcon)
@@ -151,18 +152,5 @@ func (k *kit) stateMark(state cardState) {
 	default:
 		return
 	}
-	mark.Label(cardWords[state])
-}
-
-// stateInk is the color of a card's state, and of muted text for an idle card.
-func (k *kit) stateInk(state cardState) s.Color {
-	switch state {
-	case cardRunning:
-		return k.look.running
-	case cardDone:
-		return k.look.ok
-	case cardFailed:
-		return k.look.bad
-	}
-	return k.look.muted
+	mark.Label(cardSigns[state].name)
 }
