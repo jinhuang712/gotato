@@ -48,7 +48,7 @@ func (f searchFilter) apply(found []contract.SessionFound, now time.Time) []cont
 		case sortMatches:
 			return cmp.Or(cmp.Compare(y.Count, x.Count), y.Session.UpdatedAt.Compare(x.Session.UpdatedAt))
 		case sortCreated:
-			return y.Session.CreatedAt.Compare(x.Session.CreatedAt)
+			return createdOf(y.Session).Compare(createdOf(x.Session))
 		}
 		return y.Session.UpdatedAt.Compare(x.Session.UpdatedAt)
 	})
@@ -77,8 +77,29 @@ func placesOf(found []contract.SessionFound) []foundPlace {
 	return places
 }
 
-// freeLetter is the key of the first letter of name that no other entry of a
-// menu has, or of the first letter of the alphabet that none has, and false
+// placesOffered is how many places the menu of Where offers: one to a letter, less
+// the one of All places.
+const placesOffered = int('Z' - 'A')
+
+// offered are the places the menu of Where offers among those found: those with
+// the most conversations, and the one chosen in any case, so that the menu shows
+// what the filter is set to.
+func (f searchFilter) offered(places []foundPlace) []foundPlace {
+	// [LIMITATION] an entry of a menu has a letter of its own: the places with the fewest conversations found are left out.
+	shown := places[:min(len(places), placesOffered)]
+	chosen := func(p foundPlace) bool { return p.dir == f.place }
+	if !f.placed || slices.ContainsFunc(shown, chosen) {
+		return shown
+	}
+	last := foundPlace{dir: f.place}
+	if i := slices.IndexFunc(places, chosen); i >= 0 {
+		last = places[i]
+	}
+	return append(slices.Clone(shown[:min(len(shown), placesOffered-1)]), last)
+}
+
+// freeLetter takes for name the key of its first letter that no other entry of a
+// menu has, or of the first letter of the alphabet that none has, and is false
 // when all are taken.
 func freeLetter(name string, used map[ui.Key]bool) (ui.Key, bool) {
 	for _, r := range strings.ToUpper(name) + "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
@@ -211,17 +232,9 @@ func (s *searching) placeItems(m *letterMenu) {
 	used := map[ui.Key]bool{ui.KeyA: true}
 	m.Item("All places", ui.KeyA).Radio(!f.placed).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = false, "" }) })
 	listed := slices.DeleteFunc(s.foundListed(), func(x contract.SessionFound) bool { return !f.timely(x.Session, s.a.now()) })
-	places := placesOf(listed)
-	if f.placed && !slices.ContainsFunc(places, func(p foundPlace) bool { return p.dir == f.place }) {
-		places = append(places, foundPlace{dir: f.place})
-	}
-	for _, p := range places {
+	for _, p := range f.offered(placesOf(listed)) {
 		name := s.a.spaces.places().name(p.dir)
-		key, ok := freeLetter(name, used)
-		if !ok {
-			// [LIMITATION] a menu holds 26 entries, one to a letter: the places with the fewest conversations found are left out.
-			break
-		}
+		key, _ := freeLetter(name, used)
 		m.Item(name, key).Radio(f.placed && f.place == p.dir).Note(strconv.Itoa(p.count)).OnClick(func() { s.setFilter(func(f *searchFilter) { f.placed, f.place = true, p.dir }) })
 	}
 }

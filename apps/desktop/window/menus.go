@@ -69,7 +69,8 @@ func (a *App) shareItems(m *letterMenu, cv *conversation) {
 // export hands the conversation's Markdown to the save dialog, off the UI
 // thread, since the dialog waits for the person.
 func (a *App) export(cv *conversation) {
-	name := exportName(a.title())
+	info, _ := a.convs.session(cv.id)
+	name := exportName(info.Title)
 	data := []byte(conversationMarkdown(ui.Untrack(cv.shown).Items))
 	go a.cfg.SaveFile(name, data)
 }

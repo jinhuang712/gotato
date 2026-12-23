@@ -2,6 +2,7 @@ package window
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -84,5 +85,42 @@ func TestTheLettersOfThePlaces(t *testing.T) {
 	}
 	if _, ok := freeLetter("Home", used); ok {
 		t.Error("a 27th place found a letter")
+	}
+}
+
+// The menu of Where offers a place for each letter, and always the one chosen,
+// though none or few of the conversations found work in it.
+func TestThePlaceChosenIsAlwaysOffered(t *testing.T) {
+	var places []foundPlace
+	for i := range placesOffered + 5 {
+		places = append(places, foundPlace{dir: "/" + strconv.Itoa(i), count: 100 - i})
+	}
+	for name, c := range map[string]struct {
+		filter searchFilter
+		last   foundPlace
+	}{
+		"none":        {searchFilter{}, places[placesOffered-1]},
+		"one shown":   {searchFilter{placed: true, place: "/3"}, places[placesOffered-1]},
+		"one of few":  {searchFilter{placed: true, place: places[placesOffered+2].dir}, places[placesOffered+2]},
+		"one of none": {searchFilter{placed: true, place: "/gone"}, foundPlace{dir: "/gone"}},
+	} {
+		got := c.filter.offered(places)
+		if len(got) != placesOffered || got[len(got)-1] != c.last {
+			t.Errorf("with %s chosen %d places are offered and %+v is last, want %+v", name, len(got), got[len(got)-1], c.last)
+		}
+	}
+	if got := (searchFilter{placed: true, place: "/gone"}).offered(nil); !slices.Equal(got, []foundPlace{{dir: "/gone"}}) {
+		t.Errorf("with nothing found %+v is offered", got)
+	}
+}
+
+// A conversation whose creation the Daemon did not state counts by its last change,
+// as it does in the sidebar.
+func TestSortingByCreationWithoutOne(t *testing.T) {
+	old := foundAt("old", "", 1, 9, 9)
+	unstated := foundAt("unstated", "", 1, 2, 2)
+	unstated.Session.CreatedAt = time.Time{}
+	if got := idsOf(searchFilter{sort: sortCreated}.apply([]contract.SessionFound{old, unstated}, filterNow)); !slices.Equal(got, []string{"unstated", "old"}) {
+		t.Errorf("the order is %q", got)
 	}
 }

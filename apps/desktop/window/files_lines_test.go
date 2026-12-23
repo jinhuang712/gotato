@@ -2,6 +2,7 @@ package window
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/timeline"
@@ -30,5 +31,17 @@ func TestSessionDiffCoordinates(t *testing.T) {
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("session changes: %+v", got)
+	}
+}
+
+// The list of a diff scrolls as far as its widest line, which is not the one of the
+// most bytes: an accent takes two of them and no more room.
+func TestTheWidestLineOfADiff(t *testing.T) {
+	plain, accents, wide := strings.Repeat("a", 60), strings.Repeat("é", 40), strings.Repeat("字", 35)
+	if got := widestText([]diffRow{{text: accents}, {text: plain}}); got != plain {
+		t.Errorf("the widest of 60 letters and 40 accents is %q", got)
+	}
+	if got := widestText([]diffRow{{text: plain}, {text: wide}}); got != wide {
+		t.Errorf("the widest of 60 letters and 35 wide signs is %q", got)
 	}
 }

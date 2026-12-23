@@ -87,11 +87,11 @@ func reviewDiff(before, after string, err error) []diffRow {
 	return []diffRow{{kind: diffGap, text: msg}}
 }
 
-// Keep the gutters aligned for full files. A wide line scrolls the entire list sideways.
+// reviewLines builds the rows of a diff. The gutters are as wide as the whole file
+// needs, and the list scrolls sideways as far as its widest line.
 func (v *filesView) reviewLines(rows []diffRow) {
 	at := make([]int, len(rows))
 	var numbers diffGutters
-	widest := 0
 	for i, r := range rows {
 		at[i] = i
 		if r.old != 0 {
@@ -101,15 +101,25 @@ func (v *filesView) reviewLines(rows []diffRow) {
 			numbers.new = diffNumberWidth
 		}
 		rows[i].text = strings.ReplaceAll(r.text, "\t", "    ")
-		widest = max(widest, len(rows[i].text))
 	}
 	code := s.Of(s.Font("monospace"), s.FontSize(sizeCode), s.SingleLine(true))
-	width := ui.ShapeText("0", code, 0).Width*float32(widest) + numbers.old + numbers.new + diffSignWidth + 2*listPad
+	width := ui.ShapeText(widestText(rows), code, 0).Width + numbers.old + numbers.new + diffSignWidth + 2*listPad
 	list := ui.List(at, func(i int) int { return i }, func(i int, _ ui.ListRow) {
 		v.reviewLine(rows[i], numbers, code)
 	})
 	list.RowHeight(diffPitch).RowWidth(width).RowStyle(s.Width(s.Fill))
 	list.Style(s.Grow(1), s.MinHeight(0), s.Radius(radiusControl))
+}
+
+// widestText is the text of the rows that takes the most room.
+func widestText(rows []diffRow) string {
+	widest, most := "", 0
+	for _, r := range rows {
+		if columns := columnsOf([]rune(r.text)); columns > most {
+			widest, most = r.text, columns
+		}
+	}
+	return widest
 }
 
 type diffGutters struct{ old, new float32 }

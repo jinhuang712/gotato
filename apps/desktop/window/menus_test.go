@@ -77,6 +77,20 @@ func TestTheRowMenuRenamesAConversation(t *testing.T) {
 	}
 }
 
+// A conversation is exported under its own title, whatever stands in its place.
+func TestAnExportIsNamedForItsConversation(t *testing.T) {
+	r := newRigListing(t, sampleList)
+	names := make(chan string, 1)
+	r.app.cfg.SaveFile = func(name string, _ []byte) { names <- name }
+	cv := r.sampled()
+	r.app.OpenSearch()
+	settle(r.tt)
+	r.app.export(cv)
+	if got := <-names; got != "A task.md" {
+		t.Errorf("it is exported as %q", got)
+	}
+}
+
 // The header's menu copies the conversation as Markdown, exports it through
 // the save dialog, opens the Context, compacts and renames.
 func TestTheHeaderMenu(t *testing.T) {

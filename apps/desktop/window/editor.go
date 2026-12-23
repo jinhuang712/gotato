@@ -1,7 +1,6 @@
 package window
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 
@@ -97,7 +96,7 @@ func (a *App) editorFrame(view func() editorView, edge s.Attr) {
 			}).Selectable().Style(code, s.TextColor(a.look.text), s.Shrink(1), s.MinWidth(0))
 		})
 		ui.Show(func() bool { return view().more > 0 }, func() {
-			ui.Text(func() string { return fmt.Sprintf("%d more lines", view().more) }).
+			ui.Text(func() string { return plural(view().more, "more line") }).
 				Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.Padding(0, gapLoose, gapTight, gapLoose))
 		})
 	})
