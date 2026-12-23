@@ -184,3 +184,11 @@ func TestAStoppedSearch(t *testing.T) {
 		t.Errorf("a stopped search returned %v, want context.Canceled", err)
 	}
 }
+
+// An answer that is the message itself may be printed over several lines.
+func TestAnAnswerOverSeveralLinesIsRead(t *testing.T) {
+	text, err := toolText([]byte("{\n  \"jsonrpc\": \"2.0\",\n  \"result\": {\n    \"content\": [{\"type\": \"text\", \"text\": \"found\"}]\n  }\n}\n"))
+	if err != nil || text != "found" {
+		t.Errorf("toolText = %q, %v", text, err)
+	}
+}

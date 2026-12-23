@@ -59,6 +59,15 @@ func (s *Sandbox) Keep(ctx context.Context, session models.SessionID, kind, endi
 	return s.keeperOf(ctx, session, scratch).keep(name, content)
 }
 
+// ReadOn says how the model reads the file that Keep named ref on from a line,
+// 1 for the first: with read, or with bash where only commands reach it.
+func (s *Sandbox) ReadOn(line int, ref string) string {
+	if !s.sharesFiles() {
+		return fmt.Sprintf("Read on with bash, for example: tail -n +%d %s", line, ref)
+	}
+	return fmt.Sprintf("Read on with read, offset=%d, path %s", line, ref)
+}
+
 // keeperOf returns the keeper of session, whose Scratchpad is scratch or "".
 func (s *Sandbox) keeperOf(ctx context.Context, session models.SessionID, scratch string) keeper {
 	k := keeper{dir: scratch, budget: maxKeptBytes}

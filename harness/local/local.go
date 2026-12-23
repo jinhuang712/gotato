@@ -130,7 +130,7 @@ func (l *Local) assemble(cfg Config) error {
 		Subagents: func(session models.SessionID) bool { return !l.SubagentsDisabled(session) },
 	})
 	account := accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT})
-	outside := web.New(web.Config{Dir: cfg.GlobalDir, Key: account.Key, Keep: l.sandbox.Keep})
+	outside := web.New(web.Config{Dir: cfg.GlobalDir, Key: account.Key, Keep: l.sandbox.Keep, ReadOn: l.sandbox.ReadOn})
 	if _, err := harness.New(l.harnessConfig(cfg, services{named: named, account: account, outside: outside})); err != nil {
 		return fmt.Errorf("local: start the harness: %w", err)
 	}

@@ -57,57 +57,67 @@ func (t fetchTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if failure := tool.Decode(use, &args); failure != "" {
 		return tool.Failed(failure, nil), nil
 	}
-	text, title, err := t.w.read(ctx, use.SessionID, args.URL)
+	p, err := t.w.read(ctx, use.SessionID, args.URL)
 	if ctx.Err() != nil {
 		return models.ToolResult{}, ctx.Err()
 	}
 	if err != nil {
 		return tool.Failed("Cannot read "+args.URL+": "+err.Error()+".", nil), nil
 	}
-	res := tool.OK(text, nil)
-	if title != "" {
+	res := tool.OK(p.text, nil)
+	if p.title != "" {
 		// The title goes to the Client only: the text the model is sent is the same.
-		res.Metadata = map[string]string{contract.MetaTitle: cut(title, titleBytes)}
+		res.Metadata = map[string]string{contract.MetaTitle: cut(p.title, titleBytes)}
 	}
 	return res, nil
 }
 
-// read fetches an address and returns what the model is told of it, then the
-// title of the page when it states one.
-func (w *Web) read(ctx context.Context, session models.SessionID, address string) (string, string, error) {
+// read fetches an address and returns what the model is told of it as the text
+// of a document.
+func (w *Web) read(ctx context.Context, session models.SessionID, address string) (document, error) {
 	ctx, cancel := context.WithTimeout(ctx, fetchTimeout)
 	defer cancel()
 	target, err := addressOf(address)
 	if err != nil {
-		return "", "", err
+		return document{}, err
 	}
 	d, err := w.download(ctx, target)
 	if err != nil {
-		return "", "", err
+		return document{}, err
 	}
 	if !d.isText() {
-		if w.cfg.Keep == nil {
-			return fmt.Sprintf("%s\nIt is no text but a file of %s, %d bytes (not saved: no scratchpad configured).", d.url, d.kind, len(d.body)), "", nil
-		}
-		file, err := w.cfg.Keep(ctx, session, "file", d.extension(), d.body)
-		if err != nil {
-			return "", "", err
-		}
-		return fmt.Sprintf("%s\nIt is no text but a file of %s, %d bytes, saved as %s", d.url, d.kind, len(d.body), file), "", nil
+		text, err := w.save(ctx, session, d)
+		return document{text: d.url.String() + "\n" + text}, err
 	}
-	title, text, err := d.text()
+	p, err := d.text()
 	if err != nil {
-		return "", "", err
+		return document{}, err
 	}
-	text, err = w.fit(ctx, session, text)
+	if p.undrawn {
+		p.text = strings.TrimSpace(p.text + "\n\n" + needsBrowser)
+	}
+	if p.text, err = w.fit(ctx, session, p.text); err != nil {
+		return document{}, err
+	}
+	head := d.url.String() + "\n"
+	if p.title != "" {
+		head += p.title + "\n"
+	}
+	p.text = head + "\n" + p.text
+	return p, nil
+}
+
+// save keeps an answer that is no text, and says what it is and where.
+func (w *Web) save(ctx context.Context, session models.SessionID, d download) (string, error) {
+	what := fmt.Sprintf("It is no text but a file of %s, %d bytes", d.kind, len(d.body))
+	if w.cfg.Keep == nil {
+		return what + " (not saved: no scratchpad configured).", nil
+	}
+	file, err := w.cfg.Keep(ctx, session, "file", d.extension(), d.body)
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	line := title
-	if line != "" {
-		line += "\n"
-	}
-	return d.url.String() + "\n" + line + "\n" + text, title, nil
+	return what + ", saved as " + file, nil
 }
 
 // addressOf reads an address as a person writes it, with https when it names
@@ -131,8 +141,6 @@ type download struct {
 	// kind is the media type, and header the whole Content-Type.
 	kind, header string
 	body         []byte
-	// ok says the site gave what was asked for.
-	ok bool
 }
 
 // download fetches target, following its redirects.
@@ -159,12 +167,12 @@ func (w *Web) download(ctx context.Context, target *url.URL) (download, error) {
 		}
 		return download{}, fmt.Errorf("it is larger than %d MB; download it with a command", maxDownloadMB)
 	}
-	d := download{url: response.Request.URL, header: response.Header.Get("Content-Type"), body: body, ok: response.StatusCode/100 == 2}
+	d := download{url: response.Request.URL, header: response.Header.Get("Content-Type"), body: body}
 	if d.kind, _, _ = mime.ParseMediaType(d.header); d.kind == "" {
 		d.header = http.DetectContentType(body[:min(len(body), sniffBytes)])
 		d.kind, _, _ = mime.ParseMediaType(d.header)
 	}
-	if !d.ok {
+	if response.StatusCode/100 != 2 {
 		return download{}, fmt.Errorf("the site answered %s%s", response.Status, d.words())
 	}
 	return d, nil
@@ -175,8 +183,9 @@ func (d download) words() string {
 	if !d.isText() {
 		return ""
 	}
-	_, text, err := d.text()
-	if text = oneLine(text); err != nil || text == "" {
+	p, err := d.text()
+	text := oneLine(p.text)
+	if err != nil || text == "" {
 		return ""
 	}
 	return ": " + cut(text, reasonBytes)
@@ -197,17 +206,18 @@ func (d download) isText() bool {
 // isPage reports whether the answer is HTML.
 func (d download) isPage() bool { return d.kind == "text/html" || d.kind == "application/xhtml+xml" }
 
-// text is the title of a page and its text as Markdown, or any other text as
-// it is.
-func (d download) text() (title, text string, err error) {
+// text is a page as Markdown, or any other text as it is.
+func (d download) text() (document, error) {
 	if d.isPage() {
 		return markdown(d)
 	}
-	text, err = d.decoded()
-	return "", text, err
+	text, err := d.decoded()
+	return document{text: text}, err
 }
 
 // ownEnding is an ending of an address that says the type of its file.
+//
+// [SECURITY] an address names a file here, so its ending holds letters and digits alone.
 var ownEnding = regexp.MustCompile(`^\.[A-Za-z0-9]{1,8}$`)
 
 // usualEndings are the endings of the types whose usual one is not the first
@@ -255,6 +265,6 @@ func (w *Web) fit(ctx context.Context, session models.SessionID, text string) (s
 		// The cut fell inside the first line, which is read again.
 		next = 1
 	}
-	return start + fmt.Sprintf("[Cut here: %d of %d characters. Read on with read, offset=%d, path %s]",
-		utf8.RuneCountInString(start), utf8.RuneCountInString(text), next, file), nil
+	return start + fmt.Sprintf("[Cut here: %d of %d characters. %s]",
+		utf8.RuneCountInString(start), utf8.RuneCountInString(text), w.cfg.ReadOn(next, file)), nil
 }

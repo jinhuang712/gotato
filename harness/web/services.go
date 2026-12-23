@@ -30,25 +30,52 @@ const (
 	queryEnv = "QUERY"
 )
 
-// service is a search service: one that ships, reached by a call of a tool
-// of its MCP server, or a command of the person's own.
-type service struct {
-	name string
-	// command is the person's own, and the rest is of a service that ships.
-	command string
+// service is a search service. Its answer is the text a result holds, or an
+// error in the service's own words.
+type service interface {
+	called() string
+	ask(ctx context.Context, w *Web, query string) (string, error)
+}
 
-	url, tool string
-	arguments func(query string) any
-	pages     func(text string) []found
+// ownService is a command of the person's own.
+type ownService struct{ name, command string }
+
+func (s ownService) called() string { return s.name }
+
+func (s ownService) ask(ctx context.Context, _ *Web, query string) (string, error) {
+	return runCommand(ctx, s.command, query)
+}
+
+// shippedService is one reached by a call of a tool of its MCP server.
+type shippedService struct {
+	name, url, tool string
+	arguments       func(query string) any
+	pages           func(text string) []found
 	// variable holds the person's key, which is sent in header after prefix.
 	variable, header, prefix string
+}
+
+func (s shippedService) called() string { return s.name }
+
+func (s shippedService) ask(ctx context.Context, w *Web, query string) (string, error) {
+	key := w.cfg.Key(s.variable)
+	text, err := w.callMCP(ctx, s, key, query)
+	if err != nil {
+		return "", reason(err.Error(), key)
+	}
+	pages := s.pages(text)
+	if len(pages) == 0 {
+		// [FAILURE-CLASS] a service may say in a plain text that its free limit is reached, so a text that names no page is no answer.
+		return "", reason(text, key)
+	}
+	return render(pages), nil
 }
 
 // shipped are the services a search asks when the person names none, in this
 // order. Each answers with no key, up to a free limit it does not publish.
 // Exa comes second, since its policy lets it train on the queries.
 var shipped = []service{
-	{
+	shippedService{
 		name: "parallel", url: "https://mcp.parallel.ai/mcp", tool: "web_search",
 		arguments: func(query string) any {
 			return map[string]any{"objective": query, "search_queries": []string{query}}
@@ -56,7 +83,7 @@ var shipped = []service{
 		pages:    parallelPages,
 		variable: "PARALLEL_API_KEY", header: "Authorization", prefix: "Bearer ",
 	},
-	{
+	shippedService{
 		name: "exa", url: "https://mcp.exa.ai/mcp", tool: "web_search_exa",
 		arguments: func(query string) any { return map[string]any{"query": query, "numResults": maxPages} },
 		pages:     exaPages,
@@ -68,7 +95,7 @@ var shipped = []service{
 type settings struct {
 	// Search are the services to ask, in order. Left out, it is those that
 	// ship; empty, the search is off.
-	Search *[]entry `json:"search"`
+	Search []entry `json:"search"`
 }
 
 // entry names a service that ships, or with Command one of the person's own:
@@ -110,8 +137,8 @@ func (w *Web) services() ([]service, error) {
 	if s.Search == nil {
 		return shipped, nil
 	}
-	services := make([]service, 0, len(*s.Search))
-	for _, e := range *s.Search {
+	services := make([]service, 0, len(s.Search))
+	for _, e := range s.Search {
 		named, err := e.service()
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", w.file(), err)
@@ -124,17 +151,17 @@ func (w *Web) services() ([]service, error) {
 // service is the service the entry names.
 func (e entry) service() (service, error) {
 	if e.Name == "" {
-		return service{}, errors.New("a search service has no name")
+		return nil, errors.New("a search service has no name")
 	}
 	if e.Command != "" {
-		return service{name: e.Name, command: e.Command}, nil
+		return ownService{name: e.Name, command: e.Command}, nil
 	}
 	for _, s := range shipped {
-		if s.name == e.Name {
+		if s.called() == e.Name {
 			return s, nil
 		}
 	}
-	return service{}, fmt.Errorf("the search service %s has no command, and none of that name ships", e.Name)
+	return nil, fmt.Errorf("the search service %s has no command, and none of that name ships", e.Name)
 }
 
 // runCommand runs a service of the person's own and returns what it printed.
@@ -158,7 +185,7 @@ func runCommand(ctx context.Context, command, query string) (string, error) {
 
 // callMCP calls the search tool of a service that ships and returns the text
 // of its result. One request does it: these servers need no handshake.
-func (w *Web) callMCP(ctx context.Context, s service, key, query string) (string, error) {
+func (w *Web) callMCP(ctx context.Context, s shippedService, key, query string) (string, error) {
 	body, err := json.Marshal(map[string]any{
 		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
 		"params": map[string]any{"name": s.tool, "arguments": s.arguments(query)},
@@ -181,6 +208,7 @@ func (w *Web) callMCP(ctx context.Context, s service, key, query string) (string
 		return "", err
 	}
 	defer func() { _ = response.Body.Close() }()
+	// [LIVENESS] an endless answer would fill the memory every Session shares.
 	answer, err := io.ReadAll(io.LimitReader(response.Body, maxAnswerBytes))
 	if err != nil {
 		return "", err
@@ -221,18 +249,19 @@ func (r toolResult) text() (string, error) {
 }
 
 // toolText is the text of the tool result in an answer, which is the message
-// itself or a stream of events that holds it among others.
+// itself or a stream of events that holds it among others, one to a line.
 func toolText(answer []byte) (string, error) {
+	messages := [][]byte{answer}
 	for line := range bytes.Lines(answer) {
-		line = bytes.TrimSpace(bytes.TrimPrefix(line, []byte("data:")))
+		messages = append(messages, bytes.TrimPrefix(line, []byte("data:")))
+	}
+	for _, raw := range messages {
 		var m message
-		if !bytes.HasPrefix(line, []byte("{")) || json.Unmarshal(line, &m) != nil {
-			continue
-		}
-		if m.Error != nil {
+		switch {
+		case json.Unmarshal(raw, &m) != nil:
+		case m.Error != nil:
 			return "", errors.New(m.Error.Message)
-		}
-		if m.Result != nil {
+		case m.Result != nil:
 			return m.Result.text()
 		}
 	}

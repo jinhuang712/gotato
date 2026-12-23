@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -60,9 +61,9 @@ func (t searchTool) Execute(ctx context.Context, use models.ToolUse, _ models.To
 			return models.ToolResult{}, ctx.Err()
 		}
 		if err == nil {
-			return tool.OK(heading(s, refused)+text, nil), nil
+			return tool.OK(heading(s.called(), refused)+text, nil), nil
 		}
-		refused = append(refused, s.name+" did not answer: "+err.Error())
+		refused = append(refused, s.called()+" did not answer: "+err.Error())
 	}
 	return tool.Failed(t.w.noAnswer(services, refused), nil), nil
 }
@@ -71,20 +72,7 @@ func (t searchTool) Execute(ctx context.Context, use models.ToolUse, _ models.To
 func (w *Web) ask(ctx context.Context, s service, query string) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, searchTimeout)
 	defer cancel()
-	if s.command != "" {
-		return runCommand(ctx, s.command, query)
-	}
-	key := w.cfg.Key(s.variable)
-	text, err := w.callMCP(ctx, s, key, query)
-	if err != nil {
-		return "", reason(err.Error(), key)
-	}
-	pages := s.pages(text)
-	if len(pages) == 0 {
-		// [FAILURE-CLASS] a service may say in a plain text that its free limit is reached, so a text that names no page is no answer.
-		return "", reason(text, key)
-	}
-	return render(pages), nil
+	return s.ask(ctx, w, query)
 }
 
 // reason is an error of a service's own words, in short and on one line.
@@ -93,13 +81,13 @@ func reason(words, key string) error {
 		// [SECURITY] a service may repeat the key it refuses, and the result goes into the Record.
 		words = strings.ReplaceAll(words, key, "…")
 	}
-	return fmt.Errorf("%s", cut(strings.Join(strings.Fields(words), " "), reasonBytes))
+	return errors.New(cut(oneLine(words), reasonBytes))
 }
 
 // heading is the first lines of a result: the day, which a model cannot know
 // otherwise, the service that answered and those that did not.
-func heading(s service, refused []string) string {
-	lines := []string{fmt.Sprintf("Searched on %s with %s.", time.Now().Format(time.DateOnly), s.name)}
+func heading(name string, refused []string) string {
+	lines := []string{fmt.Sprintf("Searched on %s with %s.", time.Now().Format(time.DateOnly), name)}
 	return strings.Join(append(lines, refused...), "\n") + "\n\n"
 }
 
@@ -108,7 +96,7 @@ func (w *Web) noAnswer(services []service, refused []string) string {
 	lines := append([]string{"No search service answered."}, refused...)
 	var variables []string
 	for _, s := range services {
-		if s.variable != "" && w.cfg.Key(s.variable) == "" {
+		if s, ok := s.(shippedService); ok && w.cfg.Key(s.variable) == "" {
 			variables = append(variables, s.variable)
 		}
 	}

@@ -234,6 +234,7 @@ func TestWebFetchNamesAFileAsKeepSays(t *testing.T) {
 			spilled[name] = append([]byte(nil), content...)
 			return "$" + contract.ScratchpadEnv + "/" + name, nil
 		},
+		ReadOn: func(line int, ref string) string { return fmt.Sprintf("line %d, path %s", line, ref) },
 	})
 
 	var long strings.Builder
@@ -269,5 +270,21 @@ func TestAFileIsNamedForItsType(t *testing.T) {
 		if !strings.HasSuffix(text, "/"+c.want) {
 			t.Errorf("%s of %s is saved as %q, want %s", c.address, c.kind, text, c.want)
 		}
+	}
+}
+
+// A list with much text of its own beside its links stays where it is, however
+// many words its links have.
+func TestAListWithTextOfItsOwnStays(t *testing.T) {
+	r := newRig(t)
+	var list strings.Builder
+	for range 12 {
+		// 60 letters linked and 55 not; the spaces between the words of a link are no text.
+		list.WriteString(`<li><a href="/x">` + strings.TrimSpace(strings.Repeat("a ", 60)) + `</a> ` + strings.Repeat("b", 55) + "</li>")
+	}
+	r.serve("text/html", "<html><body><main><ul>"+list.String()+"</ul><p>"+strings.Repeat("After. ", 60)+"</p></main></body></html>")
+	text := r.call(contract.ToolWebFetch, page("https://example.org/list"), models.ToolResultStatusOK)
+	if strings.Index(text, "bbb") > strings.Index(text, "After.") {
+		t.Errorf("the list was moved behind the text after it:\n%.300s", text)
 	}
 }

@@ -41,54 +41,61 @@ func (d download) decoded() (string, error) {
 	return string(text), err
 }
 
-// markdown is the title of an HTML page and its main part as Markdown, with
-// whole links, an image as the text that describes it, and the long lists of
-// links at the end, so that a cut keeps the text.
-func markdown(d download) (title, text string, err error) {
+// document is an answer as text.
+type document struct {
+	// title is what an HTML page states, or "".
+	title, text string
+	// undrawn is set for a page that holds scripts and next to no text.
+	undrawn bool
+}
+
+// markdown is an HTML page with its main part as Markdown, with whole links, an
+// image as the text that describes it, and the long lists of links at the end,
+// so that a cut keeps the text.
+func markdown(d download) (document, error) {
 	source, err := d.decoded()
 	if err != nil {
-		return "", "", err
+		return document{}, err
 	}
-	page, err := html.Parse(strings.NewReader(source))
+	root, err := html.Parse(strings.NewReader(source))
 	if err != nil {
-		return "", "", err
+		return document{}, err
 	}
-	if t := find(page, func(n *html.Node) bool { return n.DataAtom == atom.Title }); t != nil {
-		title = oneLine(textOf(t))
+	var p document
+	if t := find(root, func(n *html.Node) bool { return n.DataAtom == atom.Title }); t != nil {
+		p.title = oneLine(textOf(t))
 	}
-	scripted := find(page, func(n *html.Node) bool { return n.DataAtom == atom.Script }) != nil
-	drop(page, atom.Script, atom.Style, atom.Noscript, atom.Template, atom.Iframe, atom.Svg, atom.Head)
-	describeImages(page)
-	cleanLinks(page)
-	part := mainPart(page)
+	scripted := find(root, func(n *html.Node) bool { return n.DataAtom == atom.Script }) != nil
+	drop(root, atom.Script, atom.Style, atom.Noscript, atom.Template, atom.Iframe, atom.Svg, atom.Head)
+	describeImages(root)
+	cleanLinks(root)
+	part := mainPart(root)
 	moveLinkLists(part)
 	convert := converter.NewConverter(converter.WithPlugins(base.NewBasePlugin(),
 		commonmark.NewCommonmarkPlugin(commonmark.WithLinkEmptyContentBehavior(commonmark.LinkBehaviorSkip), commonmark.WithListEndComment(false)),
 		table.NewTablePlugin(table.WithCellPaddingBehavior(table.CellPaddingBehaviorMinimal), table.WithSkipEmptyRows(true))))
 	out, err := convert.ConvertNode(part, converter.WithDomain(d.url.String()))
 	if err != nil {
-		return "", "", err
+		return document{}, err
 	}
-	text = strings.TrimSpace(string(out))
-	if d.ok && scripted && len(text) < minPageText {
-		text = strings.TrimSpace(text + "\n\n" + needsBrowser)
-	}
-	return title, text, nil
+	p.text = strings.TrimSpace(string(out))
+	p.undrawn = scripted && len(p.text) < minPageText
+	return p, nil
 }
 
 // mainPart is the part of a page that holds its text: its main element, else
 // its one article, else all of it. What leads to other pages is dropped.
-func mainPart(page *html.Node) *html.Node {
-	main := find(page, func(n *html.Node) bool { return n.DataAtom == atom.Main || attribute(n, "role") == "main" })
+func mainPart(root *html.Node) *html.Node {
+	main := find(root, func(n *html.Node) bool { return n.DataAtom == atom.Main || attribute(n, "role") == "main" })
 	if main == nil {
-		main = find(page, func(n *html.Node) bool { return n.DataAtom == atom.Article })
+		main = find(root, func(n *html.Node) bool { return n.DataAtom == atom.Article })
 	}
 	if main != nil && len(oneLine(textOf(main))) >= minPageText {
 		drop(main, atom.Nav, atom.Footer)
 		return main
 	}
-	drop(page, atom.Nav, atom.Footer)
-	return page
+	drop(root, atom.Nav, atom.Footer)
+	return root
 }
 
 // find returns the first element under n that is wanted, or nil.
@@ -128,9 +135,9 @@ func describeImages(n *html.Node) {
 // cleanLinks leaves of each link its text and its address, and makes a link
 // that leads to no other page plain text: one within the page, whose mark
 // beside a heading goes, and one that runs a script.
-func cleanLinks(page *html.Node) {
+func cleanLinks(root *html.Node) {
 	var links []*html.Node
-	for n := range page.Descendants() {
+	for n := range root.Descendants() {
 		if n.Type == html.ElementNode && n.DataAtom == atom.A {
 			links = append(links, n)
 		}
@@ -180,11 +187,14 @@ func leadsElsewhere(list *html.Node) bool {
 	for n := range list.Descendants() {
 		if n.Type == html.ElementNode && n.DataAtom == atom.A {
 			links++
-			linked += len(oneLine(textOf(n)))
+			linked += inkOf(n)
 		}
 	}
-	return links >= manyLinks && linked*100 >= len(strings.Join(strings.Fields(textOf(list)), ""))*linkShare
+	return links >= manyLinks && linked*100 >= inkOf(list)*linkShare
 }
+
+// inkOf is how much text is under n, white space left out.
+func inkOf(n *html.Node) int { return len(strings.Join(strings.Fields(textOf(n)), "")) }
 
 // attribute is the value of an attribute of n, or "".
 func attribute(n *html.Node, name string) string {
