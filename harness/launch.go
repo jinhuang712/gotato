@@ -75,20 +75,13 @@ func (r *runResources) rollback() bool {
 	return true
 }
 
-// launch runs request in a goroutine under the Harness's context and waits for
-// its admission.
-func (h *Harness) launch(request host.RunRequest, release func()) error {
-	_, err := h.launchWith(request, release, nil)
-	return err
-}
-
-// launchWith runs request in a goroutine under the Harness's context, which no
+// launch runs request in a goroutine under the Harness's context, which no
 // request cancels, and waits for its admission. The Run counts as ended at its
 // run_ended, while the admission (and its scope ownership) stays held until the
 // Runner releases it after any follow-on Runs settle.
 // It owns release and the reservation of the Session from the call on, and lets
 // go of both once: also when it fails, as the Runner refused the Run.
-func (h *Harness) launchWith(request host.RunRequest, release func(), onEvent func(core.Event)) (*launchHandle, error) {
+func (h *Harness) launch(request host.RunRequest, release func(), onEvent func(core.Event)) (*launchHandle, error) {
 	h.markLaunched(request.SessionID)
 	finish := sync.OnceFunc(func() {
 		if release != nil {

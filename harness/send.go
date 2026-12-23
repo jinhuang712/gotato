@@ -171,7 +171,7 @@ func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validat
 		framed = contract.FormatAgentRequest(callerID, req.token, req.message)
 		meta[contract.MetaReplyTo] = req.token
 	}
-	msgID, started, err := h.deliverToSession(ctx, req.to, req.kind, framed)
+	msgID, started, err := h.sayFromAgent(ctx, req.to, req.kind, framed)
 	if err != nil {
 		return failedToolResult(fmt.Sprintf("Failed to deliver to %s: %v", req.to, err)), nil
 	}

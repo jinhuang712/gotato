@@ -210,7 +210,7 @@ func TestLaunchReleasesPinsWhenRunnerRefusesBeforeAdmission(t *testing.T) {
 		t.Fatal(err)
 	}
 	var releases atomic.Int32
-	err := r.h.launch(host.RunRequest{SessionID: s.ID}, func() { releases.Add(1) })
+	_, err := r.h.launch(host.RunRequest{SessionID: s.ID}, func() { releases.Add(1) }, nil)
 	if !models.IsCode(err, models.CodeInvalidArgument) {
 		t.Fatalf("launch without a prompt = %v, want invalid_argument", err)
 	}
@@ -231,15 +231,19 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 	t.Parallel()
 	var saves atomic.Int32
 	model := testkit.NewFakeModel(testkit.Text("managed"))
-	r := newRig(t, model, func(cfg *testConfig) {
+	var r *rig
+	var s contract.SessionInfo
+	r = newRig(t, model, func(cfg *testConfig) {
 		cfg.Attachments = funcAttachmentStore{
 			put: func(_ context.Context, _ string, _ []byte) (string, error) {
 				saves.Add(1)
+				// The marked Run lets go only now, after the message was taken for it.
+				r.h.unreserve(s.ID)
 				return "blob-1", nil
 			},
 		}
 	})
-	s := r.create("ws")
+	s = r.create("ws")
 
 	// The race where a Run that left the Runner is still marked here.
 	if err := r.h.reserve(s.ID); err != nil {
@@ -259,14 +263,13 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 		t.Fatalf("interrupt started %d model calls, want 0", got)
 	}
 
-	r.h.unreserve(s.ID)
-	sent, err := r.h.queueOrStart(t.Context(), s.ID, contract.Message{
+	sent, err := r.h.sayFromPerson(t.Context(), s.ID, contract.Message{
 		Kind:        contract.MessageSteer,
 		Text:        "please read",
 		Attachments: []contract.Attachment{{Label: "File #1", Data: []byte("hi")}},
 	})
 	if err != nil || sent.Queued {
-		t.Fatalf("queueOrStart steer fallback = %+v, %v; want Queued=false, nil", sent, err)
+		t.Fatalf("sayFromPerson steer fallback = %+v, %v; want Queued=false, nil", sent, err)
 	}
 	testkit.Eventually(t, "fallback run completed", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	if got := saves.Load(); got != 1 {
@@ -275,7 +278,7 @@ func TestMessageQueueMissRaceGuards(t *testing.T) {
 }
 
 // If a Session is deleted and recreated with the same ID while a prompt is in
-// plan() (for example uploading attachments), startRunTracked refuses before
+// plan() (for example uploading attachments), startRun refuses before
 // pinning the old workspace or launching onto the replacement Session.
 func TestPromptAbortsWhenSessionReplacedDuringPlan(t *testing.T) {
 	t.Parallel()

@@ -155,7 +155,8 @@ func (r *rollbackRig) starts(p contract.Prompt) (err error) {
 		}
 	}()
 	p.Attachments = []contract.Attachment{{Label: "File #1", Data: []byte("x")}}
-	return r.h.startRun(r.t.Context(), r.id, p)
+	_, err = r.h.startRun(r.t.Context(), r.id, p, nil)
+	return err
 }
 
 // holdsNothing fails the test unless everything the prompts took is let go of,
@@ -223,7 +224,7 @@ var rollbackStages = []rollbackStage{
 		t.Helper()
 		r.unblock()
 		r.during = func() {
-			if err := r.h.startRun(t.Context(), r.id, contract.Prompt{Text: "another prompt", Effort: "low"}); err != nil {
+			if _, err := r.h.startRun(t.Context(), r.id, contract.Prompt{Text: "another prompt", Effort: "low"}, nil); err != nil {
 				t.Error(err)
 			}
 			testkit.Eventually(t, "the other Run to end", func() bool { return !r.h.isAdmitted(r.id) })
@@ -257,7 +258,7 @@ var rollbackStages = []rollbackStage{
 	{"the Runner refuses", contract.Prompt{Text: "hi"}, func(t *testing.T, r *rollbackRig) func() {
 		t.Helper()
 		other := r.create(t.TempDir()).ID
-		if err := r.h.startRun(t.Context(), other, contract.Prompt{Text: "work"}); err != nil {
+		if _, err := r.h.startRun(t.Context(), other, contract.Prompt{Text: "work"}, nil); err != nil {
 			t.Fatal(err)
 		}
 		r.mu.Lock()
@@ -279,7 +280,7 @@ func TestARefusedPromptRollsBackWhatItTook(t *testing.T) {
 			if err := r.starts(stage.prompt); err == nil || !strings.Contains(err.Error(), stage.refusal) {
 				t.Fatalf("the prompt = %v, want a refusal with %q", err, stage.refusal)
 			}
-			// launchWith answers before it lets go.
+			// launch answers before it lets go.
 			testkit.Eventually(t, "the releases", func() bool { return len(r.logged()) >= len(stage.log) })
 			if got := r.logged(); !slices.Equal(got, stage.log) {
 				t.Errorf("took and let go of %q, want %q", got, stage.log)

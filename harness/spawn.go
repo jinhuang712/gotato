@@ -141,7 +141,7 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 		h.orch.waits.beginSpawn(req.callerID, child.ID)
 		defer h.orch.waits.endSpawn(child.ID)
 	}
-	handle, err := h.startRunHandle(ctx, child.ID, contract.Prompt{
+	handle, err := h.startRun(ctx, child.ID, contract.Prompt{
 		Text:   childPrompt,
 		Model:  req.model,
 		Effort: req.effort,

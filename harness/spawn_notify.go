@@ -2,7 +2,6 @@ package harness
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -77,7 +76,7 @@ func (h *Harness) deliverNotify(childID, parentID string, status core.RunStatus,
 	if status == core.RunStatusCompleted && child.spawnOutput == contract.SpawnOutputNone {
 		body = "completed"
 	}
-	message, _, err := h.deliverToSession(h.ctx, parentID, host.MessageKindSteer, contract.FormatSpawnCallback(childID, contract.SpawnStatus(status), body))
+	message, _, err := h.sayFromAgent(h.ctx, parentID, host.MessageKindSteer, contract.FormatSpawnCallback(childID, contract.SpawnStatus(status), body))
 	h.reportSent(key, models.MessageID(message), err)
 }
 
@@ -134,42 +133,6 @@ func (h *Harness) reporterFacts(childID string) facts {
 func (h *Harness) markNotified(childID string) {
 	_ = h.runner.SetMetadata(context.WithoutCancel(h.ctx), childID, map[string]string{contract.SessionNotified: "true"})
 	h.sessions.update(childID, func(f *facts) { f.notified = true })
-}
-
-// deliverToSession enqueues text into a live Run via QueueOnly, or starts a
-// fresh Run via Harness.startRunHandle when the target is idle. It returns the
-// queued message ID when enqueued into an active Run, or the fresh Run it started.
-func (h *Harness) deliverToSession(ctx context.Context, targetID string, kind host.MessageKind, text string) (string, *launchHandle, error) {
-	res, err := h.runner.Send(ctx, host.MessageRequest{
-		SessionID: targetID,
-		Kind:      kind,
-		Text:      text,
-		QueueOnly: true,
-	})
-	if err == nil {
-		return res.MessageID, nil, nil
-	}
-	if !errors.Is(err, host.ErrNoRun) {
-		return "", nil, err
-	}
-	started, err := h.startRunHandle(ctx, targetID, contract.Prompt{Text: text}, nil)
-	if err == nil {
-		h.orch.wake(targetID)
-		return "", started, nil
-	}
-	// [CONCURRENCY] If a concurrent caller started a Run while waking an idle target, queue into that live Run.
-	if errors.Is(err, host.ErrBusy) {
-		res, retryErr := h.runner.Send(ctx, host.MessageRequest{
-			SessionID: targetID,
-			Kind:      kind,
-			Text:      text,
-			QueueOnly: true,
-		})
-		if retryErr == nil {
-			return res.MessageID, nil, nil
-		}
-	}
-	return "", nil, err
 }
 
 // reconcilePendingNotifies scans for completed notify children whose parent

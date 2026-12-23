@@ -18,13 +18,6 @@ const titleRunes = 60
 // errNotRun stands for a refusal the Runner gave without an error.
 var errNotRun = models.ErrorOf(models.CodeInternalInvariant, "harness: the run was not admitted")
 
-type attachMode uint8
-
-const (
-	attachFromPrompt attachMode = iota
-	attachAlreadyDone
-)
-
 // prompt answers POST RoutePrompt.
 func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	var request contract.Prompt
@@ -33,35 +26,21 @@ func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	h.clearHumanTurnState(r.Context(), id)
-	if err := h.startRun(r.Context(), id, request); err != nil {
+	if _, err := h.startRun(r.Context(), id, request, nil); err != nil {
 		writeError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, struct{}{})
 }
 
-// startRun starts a Run of the Session in a goroutine of the Harness and
-// returns once it is admitted, or with the refusal.
-func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt) error {
-	return h.startRunWith(ctx, id, p, attachFromPrompt)
-}
-
-func (h *Harness) startRunWith(ctx context.Context, id string, p contract.Prompt, mode attachMode) error {
-	_, err := h.startRunTracked(ctx, id, p, mode, nil)
-	return err
-}
-
-// startRunHandle starts a Run and returns a launchHandle carrying its final
-// outcome and RunID; onEvent receives live Events from StreamRunAdmitted.
-func (h *Harness) startRunHandle(ctx context.Context, id string, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
-	return h.startRunTracked(ctx, id, p, attachFromPrompt, onEvent)
-}
-
-func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Prompt, mode attachMode, onEvent func(core.Event)) (*launchHandle, error) {
+// startRun starts a Run of the Session in a goroutine of the Harness, and
+// returns once it is admitted, or with the refusal. onEvent is given each of its
+// Events, unless it is nil.
+func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
 	if h.isDraining() {
 		return nil, host.ErrDraining
 	}
-	run, err := h.plan(ctx, id, p, mode)
+	run, err := h.plan(ctx, id, p)
 	if err != nil {
 		return nil, err
 	}
@@ -70,7 +49,7 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 	}
 	var held runResources
 	defer func() {
-		// [LIVENESS] every way out before launchWith owns the Run gives the reservation back here, last, or the Session would stay busy for good.
+		// [LIVENESS] every way out before launch owns the Run gives the reservation back here, last, or the Session would stay busy for good.
 		if held.rollback() {
 			h.unreserve(id)
 		}
@@ -99,7 +78,7 @@ func (h *Harness) startRunTracked(ctx context.Context, id string, p contract.Pro
 	h.tellSegment(id, run.facts.segment)
 	update := h.runUpdate(id, run, versions)
 	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
-	handle, err := h.launchWith(request, held.handOver(), onEvent)
+	handle, err := h.launch(request, held.handOver(), onEvent)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +189,7 @@ type plannedRun struct {
 }
 
 // plan reads what a Run of p needs, or refuses it. It reserves nothing.
-func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode attachMode) (plannedRun, error) {
+func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plannedRun, error) {
 	if strings.TrimSpace(p.Text) == "" {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
 	}
@@ -236,10 +215,8 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt, mode a
 	if err != nil {
 		return plannedRun{}, err
 	}
-	if mode == attachFromPrompt {
-		if p.Text, err = h.attach(ctx, id, f, p.Text, p.Attachments); err != nil {
-			return plannedRun{}, err
-		}
+	if p.Text, err = h.attach(ctx, id, f, p.Text, p.Attachments); err != nil {
+		return plannedRun{}, err
 	}
 	return plannedRun{
 		facts:         f,

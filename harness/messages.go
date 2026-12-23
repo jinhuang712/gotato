@@ -25,24 +25,12 @@ func (h *Harness) message(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	h.clearHumanTurnState(r.Context(), id)
-	if h.isAdmitted(id) {
-		sent, err := h.queueOrStart(r.Context(), id, request)
-		if err != nil {
-			writeError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusAccepted, sent)
-		return
-	}
-	if request.Kind == contract.MessageInterrupt {
-		writeError(w, host.ErrNoRun)
-		return
-	}
-	if err := h.startRun(r.Context(), id, contract.Prompt{Text: request.Text, Attachments: request.Attachments}); err != nil {
+	sent, err := h.sayFromPerson(r.Context(), id, request)
+	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusAccepted, contract.Sent{Queued: false})
+	writeJSON(w, http.StatusAccepted, sent)
 }
 
 func validateMessage(m contract.Message) error {
@@ -54,12 +42,17 @@ func validateMessage(m contract.Message) error {
 	}
 }
 
-// queueOrStart queues m into the Run in flight without permitting Runner.Send
-// to start an unmanaged fallback Run. If the Run ends before Send queues m,
-// interrupts fail with host.ErrNoRun and steer/follow-up messages start a
-// managed Run reusing the already-attached text.
-func (h *Harness) queueOrStart(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
-	queuedBody, err := h.resolveQueuedMessageBody(ctx, id, m.Text)
+// sayFromPerson hands a message to the Session: to the Run in flight, or to one
+// of its own.
+func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
+	if m.Kind != contract.MessageInterrupt && !h.isAdmitted(id) {
+		// What a Run needs is checked before a file is kept.
+		_, err := h.startRun(ctx, id, contract.Prompt{Text: m.Text, Attachments: m.Attachments}, nil)
+		if !errors.Is(err, host.ErrBusy) {
+			return contract.Sent{}, err
+		}
+	}
+	body, err := h.queuedBody(ctx, id, m.Text)
 	if err != nil {
 		return contract.Sent{}, err
 	}
@@ -71,25 +64,21 @@ func (h *Harness) queueOrStart(ctx context.Context, id string, m contract.Messag
 	if err != nil {
 		return contract.Sent{}, err
 	}
-	text := contract.JoinAttachments(queuedBody, attached)
-	result, err := h.runner.Send(ctx, host.MessageRequest{SessionID: id, Kind: host.MessageKind(m.Kind), Text: text, QueueOnly: true})
-	if err == nil {
-		return contract.Sent{MessageID: result.MessageID, Queued: result.Queued, Text: text}, nil
+	message := saying{kind: host.MessageKind(m.Kind), text: contract.JoinAttachments(body, attached)}
+	// An interrupt of a person is for the Run they see, and starts none.
+	if m.Kind != contract.MessageInterrupt {
+		message.prompt = contract.JoinAttachments(m.Text, attached)
 	}
-	if !errors.Is(err, host.ErrNoRun) {
+	queuedID, started, err := h.say(ctx, id, message)
+	if err != nil || started != nil {
 		return contract.Sent{}, err
 	}
-	if m.Kind == contract.MessageInterrupt {
-		return contract.Sent{}, host.ErrNoRun
-	}
-	fallbackText := contract.JoinAttachments(m.Text, attached)
-	if err := h.startRunWith(ctx, id, contract.Prompt{Text: fallbackText}, attachAlreadyDone); err != nil {
-		return contract.Sent{}, err
-	}
-	return contract.Sent{Queued: false}, nil
+	return contract.Sent{MessageID: queuedID, Queued: true, Text: message.text}, nil
 }
 
-func (h *Harness) resolveQueuedMessageBody(ctx context.Context, id, text string) (string, error) {
+// queuedBody is the text of a message as a Run in flight takes it: a /remember
+// is carried out by that Run, which was not started with it.
+func (h *Harness) queuedBody(ctx context.Context, id, text string) (string, error) {
 	note, isRem := parseRememberSlash(text)
 	if !isRem {
 		return text, nil

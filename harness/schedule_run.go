@@ -67,7 +67,7 @@ func (h *Harness) runScheduled(entry scheduleEntry) {
 	// [CONTRACT] a parent that a person stopped is not woken, nor one that cannot be read to tell.
 	if stopped, stopErr := h.isHumanStopped(h.ctx, entry.ParentSession); !stopped && stopErr == nil {
 		text := contract.FormatSpawnCallback(entry.ID, contract.SpawnStatus(core.RunStatusFailed), "The scheduled session could not start: "+err.Error())
-		_, _, _ = h.deliverToSession(h.ctx, entry.ParentSession, host.MessageKindSteer, text)
+		_, _, _ = h.sayFromAgent(h.ctx, entry.ParentSession, host.MessageKindSteer, text)
 	}
 }
 
@@ -85,7 +85,7 @@ func (h *Harness) launchScheduled(entry scheduleEntry) (childID string, handle *
 		ctxMode: req.plan.ctxMode, mode: req.plan.mode, callerID: req.callerID,
 		output: req.plan.output, prompt: req.plan.prompt,
 	})
-	handle, err = h.startRunHandle(h.ctx, child.ID, contract.Prompt{Text: promptText, Model: req.model, Effort: req.effort}, nil)
+	handle, err = h.startRun(h.ctx, child.ID, contract.Prompt{Text: promptText, Model: req.model, Effort: req.effort}, nil)
 	if err != nil && isHelperMode(entry.Mode) {
 		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), child.ID)
 	}
