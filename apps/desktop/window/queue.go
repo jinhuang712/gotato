@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -117,19 +118,18 @@ func (a *App) withdraw(id models.MessageID, then func(text string)) {
 	if cv == nil || a.daemon.Backend == nil {
 		return
 	}
-	go func() {
-		back, err := a.daemon.Withdraw(a.daemon.ctx, cv.id, string(id))
-		a.daemon.post(func() {
-			switch {
-			case err == nil:
-				then(back.Text)
-			case client.IsCode(err, string(models.CodeInvalidState)):
-				// The Agent took the message first, and the conversation shows it.
-			default:
-				cv.problem.Set(problemOf("The message could not be taken back", err))
-			}
-		})
-	}()
+	ask(a.daemon, func(ctx context.Context) (contract.Withdrawn, error) {
+		return a.daemon.Withdraw(ctx, cv.id, string(id))
+	}, func(back contract.Withdrawn, err error) {
+		switch {
+		case err == nil:
+			then(back.Text)
+		case client.IsCode(err, string(models.CodeInvalidState)):
+			// The Agent took the message first, and the conversation shows it.
+		default:
+			cv.problem.Set(problemOf("The message could not be taken back", err))
+		}
+	})
 }
 
 // takeUp puts a message that was not sent in the composer, over what the

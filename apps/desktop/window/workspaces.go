@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -57,16 +58,13 @@ func newSpaceState(a *App) spaceState {
 // that cannot answer leaves the list as it is.
 func (s *spaceState) reload() {
 	gen := s.gen
-	go func() {
-		list, err := s.a.daemon.Workspaces(s.a.daemon.ctx)
-		s.a.daemon.post(func() {
-			if err == nil && gen == s.gen {
-				s.set(list)
-				s.loadSkills()
-				s.a.rules.refreshRules()
-			}
-		})
-	}()
+	ask(s.a.daemon, s.a.daemon.Workspaces, func(list contract.WorkspaceList, err error) {
+		if err == nil && gen == s.gen {
+			s.set(list)
+			s.loadSkills()
+			s.a.rules.refreshRules()
+		}
+	})
 }
 
 // set takes the list of Workspaces the Daemon gave. The rules of each
@@ -155,14 +153,13 @@ func (s *spaceState) loadSkills() {
 	if !ok || s.a.daemon.Backend == nil {
 		return
 	}
-	go func() {
-		catalog, err := s.a.daemon.Catalog(s.a.daemon.ctx, w.Dir)
-		s.a.daemon.post(func() {
-			if err == nil && s.target.Peek() == t {
-				s.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))
-			}
-		})
-	}()
+	ask(s.a.daemon, func(ctx context.Context) (contract.Catalog, error) {
+		return s.a.daemon.Catalog(ctx, w.Dir)
+	}, func(catalog contract.Catalog, err error) {
+		if err == nil && s.target.Peek() == t {
+			s.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))
+		}
+	})
 }
 
 // The layers of the rules and skills that every folder shares, and that a

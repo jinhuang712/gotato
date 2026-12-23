@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -39,21 +40,20 @@ func (a *App) fork(id, before string, problem *ui.Signal[string], then func()) {
 		return
 	}
 	a.forking = true
-	go func() {
-		info, err := a.daemon.Fork(a.daemon.ctx, id, contract.Fork{Before: before})
-		a.daemon.post(func() {
-			a.forking = false
-			if err != nil {
-				problem.Set(problemOf("The conversation could not be forked", err))
-				return
-			}
-			list := a.sessions.Peek()
-			if !slices.ContainsFunc(list, func(s contract.SessionInfo) bool { return s.ID == info.ID }) {
-				a.sessions.Set(append([]contract.SessionInfo{info}, list...))
-			}
-			a.stayHere()
-			a.open(info.ID)
-			then()
-		})
-	}()
+	ask(a.daemon, func(ctx context.Context) (contract.SessionInfo, error) {
+		return a.daemon.Fork(ctx, id, contract.Fork{Before: before})
+	}, func(info contract.SessionInfo, err error) {
+		a.forking = false
+		if err != nil {
+			problem.Set(problemOf("The conversation could not be forked", err))
+			return
+		}
+		list := a.sessions.Peek()
+		if !slices.ContainsFunc(list, func(s contract.SessionInfo) bool { return s.ID == info.ID }) {
+			a.sessions.Set(append([]contract.SessionInfo{info}, list...))
+		}
+		a.stayHere()
+		a.open(info.ID)
+		then()
+	})
 }

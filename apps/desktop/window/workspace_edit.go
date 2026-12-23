@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"slices"
 	"strings"
 
@@ -98,19 +99,18 @@ func (s *spaceState) delete(id string) {
 		return
 	}
 	s.edit.failed.Set(spaceFail{})
-	go func() {
-		err := s.a.daemon.RemoveWorkspace(s.a.daemon.ctx, id)
-		s.a.daemon.post(func() {
-			if err != nil {
-				s.edit.failed.Set(spaceFail{partDelete, reasonOf(err)})
-				return
-			}
-			s.close()
-			s.drop(id)
-			s.reload()
-			s.a.reloadSessions()
-		})
-	}()
+	tell(s.a.daemon, func(ctx context.Context) error {
+		return s.a.daemon.RemoveWorkspace(ctx, id)
+	}, func(err error) {
+		if err != nil {
+			s.edit.failed.Set(spaceFail{partDelete, reasonOf(err)})
+			return
+		}
+		s.close()
+		s.drop(id)
+		s.reload()
+		s.a.reloadSessions()
+	})
 }
 
 // newBody builds the view of a Workspace that is yet to be made: its
@@ -146,17 +146,16 @@ func (s *spaceState) create() {
 	s.making = true
 	e.failed.Set(spaceFail{})
 	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(e.folders.Peek())}, s.a.conv()
-	go func() {
-		w, err := s.a.daemon.NewWorkspace(s.a.daemon.ctx, body)
-		s.a.daemon.post(func() {
-			s.making = false
-			if err != nil {
-				e.failed.Set(spaceFail{partCreate, reasonOf(err)})
-				return
-			}
-			s.replace(w)
-			s.workIn(cv, w.Dir)
-			s.open(w.ID)
-		})
-	}()
+	ask(s.a.daemon, func(ctx context.Context) (contract.WorkspaceInfo, error) {
+		return s.a.daemon.NewWorkspace(ctx, body)
+	}, func(w contract.WorkspaceInfo, err error) {
+		s.making = false
+		if err != nil {
+			e.failed.Set(spaceFail{partCreate, reasonOf(err)})
+			return
+		}
+		s.replace(w)
+		s.workIn(cv, w.Dir)
+		s.open(w.ID)
+	})
 }

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"slices"
 	"time"
 
@@ -185,13 +186,12 @@ func (v *taskCard) stopTask(id string) {
 	if a.daemon.Backend == nil {
 		return
 	}
-	go func() {
-		err := a.daemon.StopTask(a.daemon.ctx, id)
-		a.daemon.post(func() {
-			if err != nil {
-				a.problem.Set(problemOf("The background task could not be stopped", err))
-			}
-			a.reloadTasks()
-		})
-	}()
+	tell(a.daemon, func(ctx context.Context) error {
+		return a.daemon.StopTask(ctx, id)
+	}, func(err error) {
+		if err != nil {
+			a.problem.Set(problemOf("The background task could not be stopped", err))
+		}
+		a.reloadTasks()
+	})
 }

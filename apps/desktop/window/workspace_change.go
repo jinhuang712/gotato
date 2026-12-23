@@ -1,6 +1,10 @@
 package window
 
-import "github.com/jinhuang712/gotato/harness/contract"
+import (
+	"context"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
 
 // shows says the Workspace view shows. A binding that calls it
 // follows the choice.
@@ -37,18 +41,17 @@ func (s *spaceState) change(id string, change contract.ChangeWorkspace, part str
 		return
 	}
 	s.edit.failed.Set(spaceFail{})
-	go func() {
-		w, err := s.a.daemon.ChangeWorkspace(s.a.daemon.ctx, id, change)
-		s.a.daemon.post(func() {
-			if err != nil {
-				s.edit.failed.Set(spaceFail{part, reasonOf(err)})
-				return
-			}
-			s.replace(w)
-			if change.Folders != nil {
-				s.loadSkills()
-				s.a.rules.refreshRules()
-			}
-		})
-	}()
+	ask(s.a.daemon, func(ctx context.Context) (contract.WorkspaceInfo, error) {
+		return s.a.daemon.ChangeWorkspace(ctx, id, change)
+	}, func(w contract.WorkspaceInfo, err error) {
+		if err != nil {
+			s.edit.failed.Set(spaceFail{part, reasonOf(err)})
+			return
+		}
+		s.replace(w)
+		if change.Folders != nil {
+			s.loadSkills()
+			s.a.rules.refreshRules()
+		}
+	})
 }

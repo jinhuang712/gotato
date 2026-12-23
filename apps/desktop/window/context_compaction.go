@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -154,18 +155,17 @@ func (a *App) compact(cv *conversation) {
 		return
 	}
 	cv.clearRefusedCompaction()
-	go func() {
-		err := a.daemon.Compact(a.daemon.ctx, cv.id)
-		a.daemon.post(func() {
-			if err != nil {
-				problem := problemOf("The conversation could not be compacted", err)
-				cv.problem.Set(problem)
-				cv.refusedCompaction.Set(problem)
-				return
-			}
-			cv.clearRefusedCompaction()
-		})
-	}()
+	tell(a.daemon, func(ctx context.Context) error {
+		return a.daemon.Compact(ctx, cv.id)
+	}, func(err error) {
+		if err != nil {
+			problem := problemOf("The conversation could not be compacted", err)
+			cv.problem.Set(problem)
+			cv.refusedCompaction.Set(problem)
+			return
+		}
+		cv.clearRefusedCompaction()
+	})
 }
 
 // clearRefusedCompaction takes the refusal of a compaction out of the Context

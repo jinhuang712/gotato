@@ -73,16 +73,13 @@ func (c *compactSizes) load() {
 
 func (c *compactSizes) read(read func(context.Context) (contract.SoftCeilings, error)) {
 	c.asks++
-	ask := c.asks
-	go func() {
-		sizes, err := read(c.a.daemon.ctx)
-		c.a.daemon.post(func() {
-			// [LIMITATION] sizes that could not be read stay as they were, and are asked for again later: nobody waits for them.
-			if err == nil && ask == c.asks {
-				c.now.Set(sizes)
-			}
-		})
-	}()
+	asked := c.asks
+	ask(c.a.daemon, read, func(sizes contract.SoftCeilings, err error) {
+		// [LIMITATION] sizes that could not be read stay as they were, and are asked for again later: nobody waits for them.
+		if err == nil && asked == c.asks {
+			c.now.Set(sizes)
+		}
+	})
 }
 
 // set states the size of a model, or gives it its default back with 0, and
@@ -93,20 +90,19 @@ func (c *compactSizes) set(model string, tokens int) {
 		return
 	}
 	c.problem.Set("")
-	go func() {
-		err := a.daemon.SetSoftCeiling(a.daemon.ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
-		a.daemon.post(func() {
-			if err != nil {
-				c.problem.Set(problemOf("The size could not be changed", err))
-				return
-			}
-			a.settingsChanged(func(cv *conversation) bool {
-				info, ok := a.session(cv.id)
-				return ok && info.Model == model
-			})
-			c.load()
+	tell(a.daemon, func(ctx context.Context) error {
+		return a.daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
+	}, func(err error) {
+		if err != nil {
+			c.problem.Set(problemOf("The size could not be changed", err))
+			return
+		}
+		a.settingsChanged(func(cv *conversation) bool {
+			info, ok := a.session(cv.id)
+			return ok && info.Model == model
 		})
-	}()
+		c.load()
+	})
 }
 
 // hinted is the size to suggest over the composer: the one suggested for

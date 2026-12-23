@@ -61,22 +61,19 @@ func (a *App) reload() {
 func (a *App) reloadSessions() {
 	a.sessionRequest++
 	request := a.sessionRequest
-	go func() {
-		list, err := a.daemon.Sessions(a.daemon.ctx)
-		a.daemon.post(func() {
-			// [CONCURRENCY] A late list must not restart the marks of a finished Run.
-			if request != a.sessionRequest {
-				return
-			}
-			if err != nil {
-				a.lost(err)
-				return
-			}
-			a.sessions.Set(list)
-			a.link.Set(linkUp)
-			a.startFailed.Set(false)
-		})
-	}()
+	ask(a.daemon, a.daemon.Sessions, func(list []contract.SessionInfo, err error) {
+		// [CONCURRENCY] A late list must not restart the marks of a finished Run.
+		if request != a.sessionRequest {
+			return
+		}
+		if err != nil {
+			a.lost(err)
+			return
+		}
+		a.sessions.Set(list)
+		a.link.Set(linkUp)
+		a.startFailed.Set(false)
+	})
 }
 
 // listen follows the Daemon's notices. When the connection drops it says

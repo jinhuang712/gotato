@@ -52,27 +52,24 @@ func newSuggestedRules(a *App) suggestedRules {
 // reloadSuggested asks the Daemon for the suggestions that wait.
 func (r *suggestedRules) reloadSuggested() {
 	r.asks++
-	ask := r.asks
-	go func() {
-		list, err := r.waitingRules()
-		r.a.daemon.post(func() {
-			// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
-			if err == nil && ask == r.asks {
-				r.setSuggested(list)
-			}
-		})
-	}()
+	asked := r.asks
+	ask(r.a.daemon, r.waitingRules, func(list []contract.RuleProposal, err error) {
+		// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
+		if err == nil && asked == r.asks {
+			r.setSuggested(list)
+		}
+	})
 }
 
 // waitingRules reads the suggestions that wait, oldest first, and none while
 // the person has the feature turned off.
-func (r *suggestedRules) waitingRules() ([]contract.RuleProposal, error) {
+func (r *suggestedRules) waitingRules(ctx context.Context) ([]contract.RuleProposal, error) {
 	a := r.a
-	features, err := a.daemon.Experimental(a.daemon.ctx)
+	features, err := a.daemon.Experimental(ctx)
 	if err != nil || !features.Flags.Remember {
 		return nil, err
 	}
-	waiting, err := a.daemon.RuleProposals(a.daemon.ctx, contract.ProposalStatusPending)
+	waiting, err := a.daemon.RuleProposals(ctx, contract.ProposalStatusPending)
 	slices.SortStableFunc(waiting.Proposals, func(x, y contract.RuleProposal) int { return x.CreatedAt.Compare(y.CreatedAt) })
 	return waiting.Proposals, err
 }
@@ -176,18 +173,17 @@ func (r *suggestedRules) answerSuggestion(failed string, answer func(ctx context
 	r.answering = true
 	r.problem.Set("")
 	a.focusComposer()
-	go func() {
-		err := answer(a.daemon.ctx, now.ID)
-		a.daemon.post(func() {
-			r.answering = false
-			if err != nil {
-				r.problem.Set(problemOf(failed, err))
-			} else {
-				r.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
-				r.list.Set(slices.DeleteFunc(slices.Clone(r.list.Peek()), func(p contract.RuleProposal) bool { return p.ID == now.ID }))
-				taken(now)
-			}
-			r.reloadSuggested()
-		})
-	}()
+	tell(a.daemon, func(ctx context.Context) error {
+		return answer(ctx, now.ID)
+	}, func(err error) {
+		r.answering = false
+		if err != nil {
+			r.problem.Set(problemOf(failed, err))
+		} else {
+			r.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
+			r.list.Set(slices.DeleteFunc(slices.Clone(r.list.Peek()), func(p contract.RuleProposal) bool { return p.ID == now.ID }))
+			taken(now)
+		}
+		r.reloadSuggested()
+	})
 }

@@ -143,18 +143,15 @@ func (k *keptRules) turn(key string, do func(context.Context) error, undo func()
 	k.problem.Set("")
 	k.busy.Peek()[key] = true
 	k.busy.Notify()
-	go func() {
-		err := do(a.daemon.ctx)
-		a.daemon.post(func() {
-			delete(k.busy.Peek(), key)
-			k.busy.Notify()
-			if err != nil {
-				undo()
-				k.problem.Set(problemOf("The change could not be saved", err))
-			} else {
-				a.settingsChanged(holds)
-			}
-			k.reloadRules()
-		})
-	}()
+	tell(a.daemon, do, func(err error) {
+		delete(k.busy.Peek(), key)
+		k.busy.Notify()
+		if err != nil {
+			undo()
+			k.problem.Set(problemOf("The change could not be saved", err))
+		} else {
+			a.settingsChanged(holds)
+		}
+		k.reloadRules()
+	})
 }

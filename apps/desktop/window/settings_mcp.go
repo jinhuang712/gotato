@@ -53,21 +53,18 @@ func (v *mcpView) reloadMCP() {
 	}
 	v.reading++
 	read := v.reading
-	go func() {
-		list, err := a.daemon.MCPServers(a.daemon.ctx)
-		a.daemon.post(func() {
-			// [CONCURRENCY] a read begun before a change can finish after its refresh.
-			if read != v.reading {
-				return
-			}
-			if err != nil {
-				v.loadError.Set(problemOf("Could not load MCP servers", err))
-				return
-			}
-			v.loadError.Set("")
-			v.list.Set(list)
-		})
-	}()
+	ask(a.daemon, a.daemon.MCPServers, func(list contract.MCPServerList, err error) {
+		// [CONCURRENCY] a read begun before a change can finish after its refresh.
+		if read != v.reading {
+			return
+		}
+		if err != nil {
+			v.loadError.Set(problemOf("Could not load MCP servers", err))
+			return
+		}
+		v.loadError.Set("")
+		v.list.Set(list)
+	})
 }
 
 const (

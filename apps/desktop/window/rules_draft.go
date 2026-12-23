@@ -93,10 +93,9 @@ func (s *spaceState) saveRules(d *rulesDraft) {
 	}
 	d.saving, d.sent = true, text
 	change := contract.ChangeWorkspace{Rules: &contract.ChangeRules{From: d.saved, Text: text}}
-	go func() {
-		w, err := s.a.daemon.ChangeWorkspace(s.a.daemon.ctx, d.id, change)
-		s.a.daemon.post(func() { s.rulesSaved(d, text, w, err) })
-	}()
+	ask(s.a.daemon, func(ctx context.Context) (contract.WorkspaceInfo, error) {
+		return s.a.daemon.ChangeWorkspace(ctx, d.id, change)
+	}, func(w contract.WorkspaceInfo, err error) { s.rulesSaved(d, text, w, err) })
 }
 
 // closeWait is the longest that closing the window waits for the Daemon to
@@ -165,16 +164,13 @@ func (s *spaceState) answerConflict(d *rulesDraft, answer rulesAnswer) {
 	if s.a.daemon.Backend == nil {
 		return
 	}
-	go func() {
-		list, err := s.a.daemon.Workspaces(s.a.daemon.ctx)
-		s.a.daemon.post(func() {
-			if err != nil {
-				d.failed.Set(sentence("The rules could not be read: " + reasonOf(err)))
-				return
-			}
-			s.settleConflict(d, list, answer)
-		})
-	}()
+	ask(s.a.daemon, s.a.daemon.Workspaces, func(list contract.WorkspaceList, err error) {
+		if err != nil {
+			d.failed.Set(sentence("The rules could not be read: " + reasonOf(err)))
+			return
+		}
+		s.settleConflict(d, list, answer)
+	})
 }
 
 // settleConflict applies the person's answer to a conflict, given the list

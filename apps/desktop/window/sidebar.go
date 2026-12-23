@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"strings"
 
 	"github.com/egoist/mygo/style"
@@ -88,24 +89,23 @@ func (a *App) remove(id string) {
 	if a.daemon.Backend == nil {
 		return
 	}
-	go func() {
-		err := a.daemon.Delete(a.daemon.ctx, id)
-		a.daemon.post(func() {
-			if err != nil {
-				a.problem.Set(problemOf("The conversation could not be deleted", err))
-				return
-			}
-			if cv := a.convs[id]; cv != nil {
-				cv.stop()
-				delete(a.convs, id)
-			}
-			a.setPin(id, false)
-			if a.selected.Peek() == id {
-				a.startNew()
-			}
-			a.reloadSessions()
-		})
-	}()
+	tell(a.daemon, func(ctx context.Context) error {
+		return a.daemon.Delete(ctx, id)
+	}, func(err error) {
+		if err != nil {
+			a.problem.Set(problemOf("The conversation could not be deleted", err))
+			return
+		}
+		if cv := a.convs[id]; cv != nil {
+			cv.stop()
+			delete(a.convs, id)
+		}
+		a.setPin(id, false)
+		if a.selected.Peek() == id {
+			a.startNew()
+		}
+		a.reloadSessions()
+	})
 }
 
 // sideFoot builds the foot of the sidebar: Settings, filled while the

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -124,19 +125,18 @@ func (m *modelsView) startSignIn() {
 	attempt := v.attempt
 	v.state.Set(signInStarting)
 	window := ui.Current()
-	go func() {
-		started, err := a.daemon.SignIn(a.daemon.ctx, contract.ProviderChatGPT)
-		a.daemon.post(func() {
-			switch {
-			case attempt != v.attempt:
-			case err != nil:
-				m.signInFailed(problemOf(signInFailed, err))
-			default:
-				v.state.Set(contract.SignInPending)
-				m.openSignIn(window, started.URL)
-			}
-		})
-	}()
+	ask(a.daemon, func(ctx context.Context) (contract.SignIn, error) {
+		return a.daemon.SignIn(ctx, contract.ProviderChatGPT)
+	}, func(started contract.SignIn, err error) {
+		switch {
+		case attempt != v.attempt:
+		case err != nil:
+			m.signInFailed(problemOf(signInFailed, err))
+		default:
+			v.state.Set(contract.SignInPending)
+			m.openSignIn(window, started.URL)
+		}
+	})
 }
 
 // openSignIn opens the address of the sign-in in the person's browser.
@@ -188,14 +188,13 @@ func (m *modelsView) askSignIn() {
 		return
 	}
 	attempt := m.signIn.attempt
-	go func() {
-		now, err := a.daemon.SignInState(a.daemon.ctx, contract.ProviderChatGPT)
-		a.daemon.post(func() {
-			if attempt == m.signIn.attempt {
-				m.signInAnswered(now, err)
-			}
-		})
-	}()
+	ask(a.daemon, func(ctx context.Context) (contract.SignIn, error) {
+		return a.daemon.SignInState(ctx, contract.ProviderChatGPT)
+	}, func(now contract.SignIn, err error) {
+		if attempt == m.signIn.attempt {
+			m.signInAnswered(now, err)
+		}
+	})
 }
 
 // signInAnswered takes the Daemon's answer about the sign-in.

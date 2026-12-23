@@ -90,26 +90,25 @@ func (m *modelsView) loadProvider(id string) {
 		return
 	}
 	m.loading[id] = true
-	go func() {
-		models, err := a.daemon.Provider(a.daemon.ctx, id)
-		a.daemon.post(func() {
-			again := m.again[id]
-			delete(m.loading, id)
-			delete(m.again, id)
-			switch {
-			case !m.open:
-			case err != nil && again:
-				m.loadProvider(id)
-			case err != nil:
-				m.fail("", problemOf("The models could not be read", err))
-			default:
-				m.hold(id, models)
-				if m.problem.Peek() != "" && m.problemAt.Peek() == "" {
-					m.fail("", "")
-				}
+	ask(a.daemon, func(ctx context.Context) (contract.ProviderModels, error) {
+		return a.daemon.Provider(ctx, id)
+	}, func(models contract.ProviderModels, err error) {
+		again := m.again[id]
+		delete(m.loading, id)
+		delete(m.again, id)
+		switch {
+		case !m.open:
+		case err != nil && again:
+			m.loadProvider(id)
+		case err != nil:
+			m.fail("", problemOf("The models could not be read", err))
+		default:
+			m.hold(id, models)
+			if m.problem.Peek() != "" && m.problemAt.Peek() == "" {
+				m.fail("", "")
 			}
-		})
-	}()
+		}
+	})
 }
 
 // change runs a change of the person's files on the Daemon, off the UI
@@ -123,22 +122,19 @@ func (m *modelsView) change(failed, about string, do func(ctx context.Context) e
 		return
 	}
 	m.fail("", "")
-	go func() {
-		err := do(a.daemon.ctx)
-		a.daemon.post(func() {
-			if err != nil {
-				m.fail(about, problemOf(failed, err))
-				return
-			}
-			if about != "" && m.open {
-				m.hold(about, contract.ProviderModels{})
-			}
-			a.reload()
-			for _, fn := range after {
-				fn()
-			}
-		})
-	}()
+	tell(a.daemon, do, func(err error) {
+		if err != nil {
+			m.fail(about, problemOf(failed, err))
+			return
+		}
+		if about != "" && m.open {
+			m.hold(about, contract.ProviderModels{})
+		}
+		a.reload()
+		for _, fn := range after {
+			fn()
+		}
+	})
 }
 
 // refreshCatalog fetches the catalog again on the Daemon.
