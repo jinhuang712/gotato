@@ -33,6 +33,8 @@ var fileLayer = map[string]int{
 	"recordlink.go": layerValues,
 	// the Extensions
 	"extensions.go": layerExtensions,
+	"unmerged.go":   layerExtensions,
+	"words.go":      layerExtensions,
 	// reading a Record's log back
 	"committed.go":   layerLog,
 	"recordepoch.go": layerLog,
@@ -44,7 +46,6 @@ var fileLayer = map[string]int{
 	"reading.go":         layerFoundation,
 	"tokens.go":          layerFoundation,
 	"tool_call_recap.go": layerFoundation,
-	"words.go":           layerExtensions,
 	// build and read-back
 	"find_text.go":       layerSegments,
 	"merge_digest.go":    layerSegments,
@@ -67,6 +68,8 @@ var fileLayer = map[string]int{
 	"compact_parts.go":  layerDecisions,
 	"compact_policy.go": layerDecisions,
 	"compactor.go":      layerDecisions,
+	"guard.go":          layerDecisions,
+	"segment_check.go":  layerDecisions,
 	// orchestration
 	"attempt.go":      layerCompact,
 	"compact.go":      layerCompact,

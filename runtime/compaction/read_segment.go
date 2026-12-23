@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"sort"
 	"strings"
 	"time"
 
@@ -18,10 +17,6 @@ import (
 // minLinesPerPage is how many of its longest lines a page of read_segment
 // holds: a longer line is cut at the page size over it.
 const minLinesPerPage = 2
-
-// wholeArgsChars is a limit no call's arguments reach, so cutArgs keeps them
-// whole.
-const wholeArgsChars = 1 << 30
 
 // segmentTool returns the read_segment tool. It reads a Segment's Messages
 // back from the Originals, tool calls and tool results included, so what a
@@ -37,46 +32,16 @@ const wholeArgsChars = 1 << 30
 // or the system in it. It is cut into pages of PageBytes. When the store no
 // longer holds the Messages (the team pruned it), the result says so.
 func (r ReadBack) segmentTool() models.Tool {
-	tool, err := models.NewFuncTool(ref.ReadSegment,
+	return mustTool(models.NewFuncTool(ref.ReadSegment,
 		"Read or search original messages, tool calls and results from a compacted segment, even after a merge.",
-		r.readSegment)
-	if err != nil {
-		panic(err)
-	}
-	return models.ToolWithEffect(tool, models.ToolEffectRead)
-}
-
-// segmentRef says where one Segment's originals are.
-type segmentRef struct {
-	number   int
-	from, to time.Time
-	source   core.SegmentSource
-}
-
-// refsOf lists, oldest first, every Segment the Context stands for, with
-// where its Messages are: the Segments it holds, and those a merged Segment
-// stands for.
-func refsOf(segments []core.Segment) (refs []segmentRef, merged map[int][]int) {
-	merged = map[int][]int{}
-	for _, segment := range segments {
-		if len(segment.Merged) == 0 {
-			refs = append(refs, segmentRef{segment.Number, segment.From, segment.To, segment.Source})
-			continue
-		}
-		merged[segment.Number] = segment.Numbers()
-		for _, part := range segment.Merged {
-			refs = append(refs, segmentRef{part.Number, part.From, part.To, part.Source})
-		}
-	}
-	sort.SliceStable(refs, func(i, j int) bool { return refs[i].number < refs[j].number })
-	return refs, merged
+		r.readSegment))
 }
 
 func (r ReadBack) readSegment(ctx context.Context, in readSegmentInput) (string, error) {
 	if strings.TrimSpace(in.Find) != "" {
 		return r.findText(ctx, in)
 	}
-	found, err := r.findRef(in.Segment)
+	found, err := r.placeOf(in.Segment)
 	if err != nil {
 		return "", err
 	}
@@ -91,7 +56,7 @@ func (r ReadBack) readSegment(ctx context.Context, in readSegmentInput) (string,
 
 	head := func(page, pages int) string {
 		var b strings.Builder
-		writeRefHeading(&b, in.Segment, found, r.words().zone)
+		b.WriteString(segmentHeading(in.Segment, found, r.words().zone))
 		fmt.Fprintf(&b, ". Its messages as they were, tool calls and tool results included; reasoning is left out. Page %d of %d.\n", page, pages)
 		if !complete {
 			b.WriteString("Some of this segment's messages were removed from the Record, so the first ones may be missing.\n")
@@ -103,38 +68,33 @@ func (r ReadBack) readSegment(ctx context.Context, in readSegmentInput) (string,
 		func(most int) []string { return renderOriginals(messages, most) })
 }
 
-// findRef is the Segment numbered segment among those the Context stands
-// for, or the error that tells the model which numbers it can read. It is nil,
-// with no error, when the Segments are not listed.
-func (r ReadBack) findRef(segment int) (*segmentRef, error) {
-	// With the Segments listed, a number no Segment has is answered with the
-	// numbers one can read, and a merged Segment's own number with the ones it
-	// stands for.
-	var found *segmentRef
+// placeOf is the Segment numbered number among those the Context stands for,
+// or the error that tells the model which numbers it can read; for a merged
+// Segment's own number, the ones it stands for. When the Originals list no
+// Segments, it is the number alone.
+func (r ReadBack) placeOf(number int) (core.MergedSegment, error) {
+	unknown := core.MergedSegment{Number: number}
 	segments, listed := r.segments()
-	refs, merged := refsOf(segments)
 	if !listed {
-		return nil, nil
+		return unknown, nil
 	}
-	for i := range refs {
-		if refs[i].number == segment {
-			found = &refs[i]
+	originals := closedOver(segments)
+	if len(originals) == 0 {
+		return unknown, readErrorf("there are no closed segments in this conversation yet")
+	}
+	numbers := make([]int, len(originals))
+	for i, at := range originals {
+		if at.Number == number {
+			return at, nil
+		}
+		numbers[i] = at.Number
+	}
+	for _, segment := range segments {
+		if segment.Number == number {
+			return unknown, readErrorf("segment %d is the merge of segments %s; read one of them by its own number", number, rangeLabel(segment.Numbers()))
 		}
 	}
-	if found != nil {
-		return found, nil
-	}
-	numbers := make([]int, len(refs))
-	for i, at := range refs {
-		numbers[i] = at.number
-	}
-	if len(numbers) == 0 {
-		return nil, readErrorf("there are no closed segments in this conversation yet")
-	}
-	if standsFor, ok := merged[segment]; ok {
-		return nil, readErrorf("segment %d is the merge of segments %s; read one of them by its own number", segment, rangeLabel(standsFor))
-	}
-	return nil, readErrorf("there is no segment %d in this conversation; the segments you can read are %s", segment, rangeLabel(numbers))
+	return unknown, readErrorf("there is no segment %d in this conversation; the segments you can read are %s", number, rangeLabel(numbers))
 }
 
 // readOriginals reads the Messages of the Segment numbered segment back from
@@ -150,16 +110,18 @@ func (r ReadBack) readOriginals(ctx context.Context, segment int) ([]models.Mess
 	return messages, complete, nil
 }
 
-// writeRefHeading writes the number of the Segment and, when found knows
-// them, the times it covers.
-func writeRefHeading(b *strings.Builder, segment int, found *segmentRef, loc *time.Location) {
-	fmt.Fprintf(b, "Segment %d", segment)
-	if found != nil && !found.from.IsZero() {
-		fmt.Fprintf(b, ", %s", found.from.In(loc).Format(time.RFC3339))
-		if !found.to.IsZero() {
-			fmt.Fprintf(b, " to %s", found.to.In(loc).Format(time.RFC3339))
-		}
+// segmentHeading names the Segment numbered number and, as far as at knows them,
+// the times it covers.
+func segmentHeading(number int, at core.MergedSegment, loc *time.Location) string {
+	heading := fmt.Sprintf("Segment %d", number)
+	if at.From.IsZero() {
+		return heading
 	}
+	heading += ", " + at.From.In(loc).Format(time.RFC3339)
+	if !at.To.IsZero() {
+		heading += " to " + at.To.In(loc).Format(time.RFC3339)
+	}
+	return heading
 }
 
 // rolePrefix matches the start of a line that looks like the prefix of a
@@ -257,7 +219,7 @@ func (o *originalLines) message(message models.Message) {
 		o.emit(messageLabel(message, part), body)
 	}
 	for _, call := range message.ToolCalls {
-		o.emit("[call "+toolLabel(call.ToolID, string(call.ID))+"]", cutArgsFull(call.Arguments))
+		o.emit("[call "+toolLabel(call.ToolID, string(call.ID))+"]", argsLine(call.Arguments))
 	}
 }
 
@@ -284,16 +246,11 @@ func toolResultText(message models.Message) string {
 	if len(parts) == 0 {
 		parts = result.Content
 	}
-	var text []string
-	for _, part := range parts {
-		if t := textOfPart(part); t != "" {
-			text = append(text, t)
-		}
+	body := textOfParts(parts)
+	if body == "" || result.SafeError == "" {
+		return body + result.SafeError
 	}
-	if result.SafeError != "" {
-		text = append(text, result.SafeError)
-	}
-	return strings.Join(text, "\n")
+	return body + "\n" + result.SafeError
 }
 
 // toolLabel is how a tool is named after a prefix: its ID with the text kept
@@ -302,7 +259,18 @@ func toolLabel(toolID, callID string) string {
 	if toolID == "" {
 		toolID = "call " + callID
 	}
-	return text.EscapeTags(strings.NewReplacer("]", ")", "\n", " ").Replace(oneLine(toolID)))
+	return text.EscapeTags(strings.ReplaceAll(oneLine(toolID), "]", ")"))
+}
+
+// textOfParts is the text of the Parts that have some, each on lines of its own.
+func textOfParts(parts []models.ContentPart) string {
+	var out []string
+	for _, part := range parts {
+		if body := textOfPart(part); body != "" {
+			out = append(out, body)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // textOfPart is the text of a Part, with a placeholder for an image or a file;
@@ -316,9 +284,4 @@ func textOfPart(part models.ContentPart) string {
 	default:
 		return placeholder(part).Text
 	}
-}
-
-// cutArgsFull is a call's arguments as compact JSON on one line, whole.
-func cutArgsFull(arguments []byte) string {
-	return cutArgs(arguments, wholeArgsChars)
 }

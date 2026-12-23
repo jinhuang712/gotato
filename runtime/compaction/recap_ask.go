@@ -22,20 +22,45 @@ func recapModelRequest(request RecapRequest, maxTokens uint32) (models.ModelRequ
 		return models.ModelRequest{}, ErrNoRecapContext
 	}
 	out := *request.Context
-	out.Messages = make([]models.Message, 0, len(request.Context.Messages)+1)
-	for _, message := range request.Context.Messages {
-		out.Messages = append(out.Messages, message.Clone())
-	}
-	out.Messages = append(out.Messages, models.UserMessage(recapAsk(request)))
-	if maxTokens == 0 {
-		maxTokens = DefaultRecapMaxTokens
-	}
+	out.Messages = append(cloneAll(request.Context.Messages), models.UserMessage(recapAsk(request)))
 	out.Sampling.MaxTokens = maxTokens
 	return out, nil
 }
 
-// The five headings of a Recap, in the order the message asks for them.
-var recapHeadings = []string{"What happened", "Key facts", "Decisions", "Open items", "Where it stands"}
+// headingMark starts a line of a Recap that is a heading, and headingHappened
+// is the one heading every Recap has.
+const (
+	headingMark     = "## "
+	headingHappened = "What happened"
+)
+
+// recapHeadings are the five headings of a Recap, in the order an ask lists
+// them, each with what belongs under it.
+var recapHeadings = [...]struct{ name, holds string }{
+	{headingHappened, "what the user asked for, and what was done"},
+	{"Key facts", `what the tools returned that still matters; copy IDs,
+numbers, names, times and error codes exactly`},
+	{"Decisions", `what the user or you decided, and why; what was tried and
+did not work`},
+	{"Open items", "what was promised, asked for, or left unfinished"},
+	{"Where it stands", `only while a task is still running: the step it is on
+and the next one`},
+}
+
+// headingColumn is where what belongs under a heading starts, in the list an
+// ask holds.
+const headingColumn = 21
+
+// recapHeadingList is the list of the five headings that every ask for a Recap
+// carries.
+func recapHeadingList() string {
+	lines := make([]string, len(recapHeadings))
+	for i, heading := range recapHeadings {
+		holds := strings.ReplaceAll(heading.holds, "\n", "\n"+strings.Repeat(" ", headingColumn))
+		lines[i] = fmt.Sprintf("%-*s%s", headingColumn, headingMark+heading.name, holds)
+	}
+	return strings.Join(lines, "\n")
+}
 
 // recapAsk is the message that asks for a Recap. It is a
 // request for work, so it carries no tag, and it is never stored.
@@ -43,7 +68,7 @@ func recapAsk(request RecapRequest) string {
 	zone := zoneOf(request.Location)
 	span := "the messages after the last segment"
 	if !request.From.IsZero() {
-		span += ", from " + request.From.In(zone).Format("2006-01-02 15:04")
+		span += ", from " + request.From.In(zone).Format(minuteLayout)
 	}
 	number := "this segment"
 	if request.Segment > 0 {
@@ -68,8 +93,12 @@ Put the distinguishing names, IDs or ranges first, before the shared topic.
 
 Leave out the instructions, the tool list and the environment; they are
 sent separately. Do not address the user. Start with the first heading.%s`,
-		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingBlock, topicScope(request), historyBudgetAsk(request.SegmentBudgetTokens))
+		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingList(), topicScope(request), historyBudgetAsk(request.SegmentBudgetTokens))
 }
+
+// openingBytes is how much of a text is quoted to tell which one is meant: a
+// user's Message in an ask, and the start of the line around a distant hit.
+const openingBytes = 48
 
 // topicScope anchors the index bullet to the closed stretch. The rest of
 // the request still includes the kept tail to retain the cached prefix.
@@ -95,7 +124,6 @@ func topicScope(request RecapRequest) string {
 }
 
 func visibleOpening(user models.Message, messages []models.Message) string {
-	const openingBytes = 48
 	body := text.EscapeTags(models.TextOf(user))
 	// [SECURITY] a custom ContextBuilder may have removed or redacted the original.
 	if body != "" && slices.ContainsFunc(messages, func(m models.Message) bool {
@@ -112,20 +140,9 @@ const recapTextOnly = `Reply with text only, whatever your instructions say abou
 now, and a reply that calls one is thrown away. Do not go on with the work and
 do not report its state; the next message comes after this recap.`
 
-// recapHeadingBlock is the list of the five headings that every ask for a
-// Recap carries.
-const recapHeadingBlock = `## What happened     what the user asked for, and what was done
-## Key facts         what the tools returned that still matters; copy IDs,
-                     numbers, names, times and error codes exactly
-## Decisions         what the user or you decided, and why; what was tried and
-                     did not work
-## Open items        what was promised, asked for, or left unfinished
-## Where it stands   only while a task is still running: the step it is on
-                     and the next one`
-
 // mergeRecapAsk is the message that asks for the Recap of a merge: one Recap of
 // the Recaps of the oldest Segments, under the same rules, and which numbers
-// read_segment still reads (specs/compaction.md, a merge). The Recaps
+// read_segment still reads. The Recaps
 // follow it, each with the times it covers. A Segment that has no Recap
 // contributes the digest of its conversation and tool calls instead. When the
 // first is a merged Segment, its Recap comes first and is the far past. Like
@@ -155,7 +172,7 @@ keep the exact names or IDs of the items it changed with that action, even
 if a later recap only reports success. Omit unrelated inventory and
 superseded plans. In Open items, list only unresolved work.
 Do not call tools. Do not address the user. Start with the first heading.
-`, label, recapHeadingBlock, text.MergeRecapAskPrefix)
+`, label, recapHeadingList(), text.MergeRecapAskPrefix)
 	if len(request.Segments) > 0 && len(request.Segments[0].Merged) > 0 {
 		b.WriteString(`
 Update the earlier merged recap with the later changes. Return the complete
@@ -176,9 +193,6 @@ keep each ID with its value in a compact list. State each outcome once.
 // earlier Messages, so it stays small and cannot be refused as too long when
 // the Context was.
 func mergeRecapModelRequest(request MergeRequest, maxTokens uint32) models.ModelRequest {
-	if maxTokens == 0 {
-		maxTokens = DefaultRecapMaxTokens
-	}
 	return models.ModelRequest{
 		Messages: []models.Message{models.UserMessage(mergeRecapAsk(request))},
 		Sampling: models.Sampling{MaxTokens: maxTokens},

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -40,11 +39,11 @@ func (m ModelRecap) complete(ctx context.Context, model models.Model, request mo
 	case reply.stop == models.StopReasonMaxTokens:
 		return spent, fmt.Errorf("%w: the reply was cut off at the output limit", ErrBadRecap)
 	}
-	text, err := validateRecap(reply.text)
+	recap, err := validateRecap(reply.text)
 	if err != nil {
 		return spent, err
 	}
-	message := models.AssistantMessage(text)
+	message := models.AssistantMessage(recap)
 	message.Usage = reply.usage
 	return message, nil
 }
@@ -97,34 +96,43 @@ func (r *recapReply) add(event models.ModelEvent) {
 	}
 }
 
+// recapHeading returns the heading that line is, if it is one.
 func recapHeading(line string) (string, bool) {
-	rest, ok := strings.CutPrefix(line, "## ")
+	rest, ok := strings.CutPrefix(line, headingMark)
 	return strings.TrimSpace(rest), ok
 }
 
 // validateRecap checks a Recap's text: it starts with one of the five
 // headings, uses no other `## ` heading, and has `## What happened`. A heading
 // with nothing under it is fine. It returns the text trimmed.
-func validateRecap(text string) (string, error) {
-	text = strings.TrimSpace(text)
-	known := func(name string) bool { return slices.Contains(recapHeadings, name) }
-	first, _, _ := strings.Cut(text, "\n")
-	if name, ok := recapHeading(first); !ok || !known(name) {
+func validateRecap(reply string) (string, error) {
+	recap := strings.TrimSpace(reply)
+	first, _, _ := strings.Cut(recap, "\n")
+	if name, ok := recapHeading(first); !ok || !isRecapHeading(name) {
 		return "", fmt.Errorf("%w: it does not start with one of the five headings", ErrBadRecap)
 	}
 	happened := false
-	for line := range strings.SplitSeq(text, "\n") {
+	for line := range strings.SplitSeq(recap, "\n") {
 		name, ok := recapHeading(line)
 		if !ok {
 			continue
 		}
-		if !known(name) {
+		if !isRecapHeading(name) {
 			return "", fmt.Errorf("%w: unknown heading %q", ErrBadRecap, name)
 		}
-		happened = happened || name == recapHeadings[0]
+		happened = happened || name == headingHappened
 	}
 	if !happened {
-		return "", fmt.Errorf("%w: no ## What happened", ErrBadRecap)
+		return "", fmt.Errorf("%w: no "+headingMark+headingHappened, ErrBadRecap)
 	}
-	return text, nil
+	return recap, nil
+}
+
+func isRecapHeading(name string) bool {
+	for _, heading := range recapHeadings {
+		if heading.name == name {
+			return true
+		}
+	}
+	return false
 }

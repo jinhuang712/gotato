@@ -225,11 +225,7 @@ func (c Compactor) buildMerged(number int, segments []core.Segment, recap string
 
 // absorbSegment adds segment to merged: its range and its times.
 func absorbSegment(merged *core.Segment, segment core.Segment) {
-	if len(segment.Merged) > 0 {
-		merged.Merged = append(merged.Merged, segment.Merged...)
-	} else {
-		merged.Merged = append(merged.Merged, core.MergedSegment{Number: segment.Number, From: segment.From, To: segment.To, Source: segment.Source})
-	}
+	merged.Merged = append(merged.Merged, unmerged(segment)...)
 	if merged.From.IsZero() || (!segment.From.IsZero() && segment.From.Before(merged.From)) {
 		merged.From = segment.From
 	}

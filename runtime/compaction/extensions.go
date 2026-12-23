@@ -11,14 +11,14 @@ import (
 )
 
 // This file holds the package's Extensions: the interfaces and function types a
-// team implements to extend Gotato, with the values they are given (decision
-// 058). core/extensions_test.go fails when an exported interface or function
+// team implements to extend Gotato, with the values they are given.
+// core/extensions_test.go fails when an exported interface or function
 // type is declared in another file and is not listed there with a reason.
 
 // The parts of a compaction. A Compactor is a frame that runs them in order
 // and alone holds the guarantees; a part returns a value, and only the frame
 // writes. A user replaces one without copying the rest. Whatever a part returns, the
-// frame keeps decision 046's rules: see Compactor.
+// frame keeps its rules: see Compactor.
 
 // SegmentStore is what a compaction reads from and writes to: the Context's
 // Segments and tail, and the two batches that close a Segment and merge the
@@ -28,6 +28,12 @@ import (
 // Reads return what the Context holds now. A write is one batch: it closes or
 // merges and writes the Checkpoint that lists the result together, and when it
 // fails, nothing changed.
+//
+// A store may do more than it must, as *record.Record does. With Compactions()
+// []core.Compaction, a Session sizes its Context at the rate the last compaction
+// recorded until the provider counts again; without it, at one token for four
+// bytes. With Get(key string) (string, bool), a Builder reads the Session's
+// metadata (SegmentInfo.Get).
 // [EXTENSION] a Transcript that is not a record.Record compacts through its own store.
 type SegmentStore interface {
 	// ID is the Session's ID, which the Events of a compaction carry.
@@ -41,10 +47,10 @@ type SegmentStore interface {
 	NextSegment() int
 	// Position says where and when a Message was committed since the last
 	// Checkpoint; ok is false for one it has no position for.
-	Position(models.MessageID) (core.MessagePosition, bool)
+	Position(id models.MessageID) (core.MessagePosition, bool)
 	// Emit publishes an Event about the Session (compaction_started and the
 	// rest).
-	Emit(core.Event)
+	Emit(event core.Event)
 	// CloseSegment closes segment and, in the same batch, writes the
 	// Checkpoint whose Context is every Segment the Context holds, then
 	// segment, then tail.
@@ -60,6 +66,15 @@ type SegmentStore interface {
 // A record.Record is the SegmentStore Gotato ships, which the compiler checks
 // here: package record cannot name this package, which imports it.
 var _ SegmentStore = (*record.Record)(nil)
+
+// compactionHistory and metadataReader are what a SegmentStore may do besides.
+type compactionHistory interface {
+	Compactions() []core.Compaction
+}
+
+type metadataReader interface {
+	Get(key string) (string, bool)
+}
 
 // TurnState is what a Trigger sees before a model call.
 type TurnState struct {
@@ -154,8 +169,7 @@ func (i SegmentInfo) words() words { return wordsIn(i.Location, i.throughCall) }
 // Builder renders the closed Messages as a Segment: the Messages the Context
 // holds in their place and the line of each tool call. The frame stamps
 // Number, From, To, Source and Merged and the Message IDs,
-// appends the Recap, and refuses a Segment that breaks the rules of 034 and
-// 043: a tagged Part whose text holds a tag, a ref (the form of package ref)
+// appends the Recap, and refuses a tagged Part whose text holds a tag, a ref (the form of package ref)
 // that names nothing the Segment closes, or a Message that is not a plain user
 // or assistant Message. CodeSegments is the default.
 //
@@ -192,7 +206,7 @@ type Picker interface {
 // [EXTENSION] a host writes the Recap its own way: another model, a template, a hand-written note.
 type RecapWriter interface {
 	Name() string
-	WriteRecap(context.Context, RecapRequest) (models.Message, error)
+	WriteRecap(ctx context.Context, request RecapRequest) (models.Message, error)
 	// WithAgentModel returns the writer set to use model, the Agent's Model, when
 	// it asks a model and names none; any other writer returns itself. It must
 	// not change the writer it is called on, which a Compactor shares.
@@ -210,7 +224,7 @@ type RecapWriter interface {
 // [EXTENSION] a Recap writer opts in to writing merged Recaps; ModelRecap is the one that does.
 type MergeRecapWriter interface {
 	RecapWriter
-	WriteMergeRecap(context.Context, MergeRequest) (models.Message, error)
+	WriteMergeRecap(ctx context.Context, request MergeRequest) (models.Message, error)
 }
 
 // Originals is where the originals of what compaction and the spill moved out
@@ -219,7 +233,9 @@ type MergeRecapWriter interface {
 // Effect and the wording; an Originals only finds Messages.
 //
 // OriginalsOf reads a record.Record and its log. Any Transcript that
-// keeps the originals can supply its own.
+// keeps the originals can supply its own. One that also has Segments()
+// []core.Segment, as OriginalsOf's does, lets ReadBack search every Segment and
+// tell the model which numbers it can read.
 // [EXTENSION] a Transcript that is not a record.Record says where its originals are.
 type Originals interface {
 	// Ref returns the original a ref names, whole: a Tool Result Message with
@@ -229,7 +245,7 @@ type Originals interface {
 	// error is a store failure: its text is never shown to the model. The zero
 	// Ref asks what there is to read: it fails with ErrNoOriginal, and the
 	// error's Hint() string, if it has one, is shown to the model after the
-	// words of a ref that names nothing.
+	// words of a ref that names nothing and a semicolon.
 	Ref(ctx context.Context, r ref.Ref) (models.Message, error)
 	// Segment returns the Messages the Segment n closed, in order, and
 	// whether it returned them all: false when the store pruned the first
@@ -238,10 +254,22 @@ type Originals interface {
 	Segment(ctx context.Context, n int) (messages []models.Message, complete bool, err error)
 }
 
+// segmentLister is what an Originals may do besides.
+type segmentLister interface {
+	Segments() []core.Segment
+}
+
 // EntryLog is the part of Records that reads a Record's log. Every Records is
-// one.
+// one. One that also has the Load of Records says from the Header whether a
+// Record is still the one a reference names; without it, the first Entry is
+// read for that.
 type EntryLog interface {
 	Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error)
+}
+
+// recordLoader is what an EntryLog may do besides.
+type recordLoader interface {
+	Load(ctx context.Context, id string) (record.Loaded, error)
 }
 
 // RecapRequest is what a RecapWriter is asked to summarize.

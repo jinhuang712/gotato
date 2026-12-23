@@ -1,12 +1,15 @@
 package compaction
 
 import (
+	"cmp"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -32,12 +35,7 @@ func mergeRecapOf(segment core.Segment, loc *time.Location) (name, recap string)
 	if len(segment.Merged) > 0 {
 		name += ", merged earlier, the far past"
 	}
-	if from, to := digestTimes(segment, loc); from != "" {
-		name += ", " + from
-		if to != "" {
-			name += " to " + to
-		}
-	}
+	name += digestSpan(segment, loc)
 	recap = strings.TrimSpace(segment.Recap)
 	if recap == "" {
 		name += ", no recap: its conversation and tool calls"
@@ -65,7 +63,7 @@ func mergeDigest(segments []core.Segment, loc *time.Location) string {
 	for _, segment := range segments {
 		lines = append(lines, digestLine(segment, zone))
 	}
-	const heading = "## What happened\n"
+	const heading = headingMark + headingHappened + "\n"
 	dropped := 0
 	for len(lines) > 1 && len(heading)+len(strings.Join(lines, "\n")) > digestMaxBytes {
 		lines = lines[1:]
@@ -77,7 +75,7 @@ func mergeDigest(segments []core.Segment, loc *time.Location) string {
 		fmt.Fprintf(&b, "- … %d earlier lines left out; read_segment returns the Segments.\n", dropped)
 	}
 	b.WriteString(strings.Join(lines, "\n"))
-	return cutRunes(b.String(), digestMaxBytes+digestNoteBytes)
+	return text.Prefix(b.String(), digestMaxBytes+digestNoteBytes)
 }
 
 func digestLine(segment core.Segment, loc *time.Location) string {
@@ -85,14 +83,7 @@ func digestLine(segment core.Segment, loc *time.Location) string {
 	if len(segment.Numbers()) > 1 {
 		label = "Segments " + rangeLabel(segment.Numbers()) + " (merged earlier)"
 	}
-	span := ""
-	if from, to := digestTimes(segment, loc); from != "" {
-		span = ", " + from
-		if to != "" {
-			span += " to " + to
-		}
-	}
-	line := "- " + label + span + ":"
+	line := "- " + label + digestSpan(segment, loc) + ":"
 	if len(segment.Merged) > 0 {
 		return line + " " + digestMergedRecap(segment.Recap)
 	}
@@ -108,16 +99,20 @@ func digestLine(segment core.Segment, loc *time.Location) string {
 	return line + ownDigestRefs(segment)
 }
 
-// digestTimes formats when a Segment started and ended for its digest line:
-// from is "" when the start is not known, and to when the end is not.
-func digestTimes(segment core.Segment, loc *time.Location) (from, to string) {
-	if !segment.From.IsZero() {
-		from = segment.From.In(loc).Format("2006-01-02 15:04")
-		if !segment.To.IsZero() {
-			to = segment.To.In(loc).Format("2006-01-02 15:04")
-		}
+// minuteLayout writes the times a digest and an ask for a Recap show.
+const minuteLayout = "2006-01-02 15:04"
+
+// digestSpan writes, after a comma, the times a Segment covers, as far as they
+// are known.
+func digestSpan(segment core.Segment, loc *time.Location) string {
+	if segment.From.IsZero() {
+		return ""
 	}
-	return from, to
+	span := ", " + segment.From.In(loc).Format(minuteLayout)
+	if !segment.To.IsZero() {
+		span += " to " + segment.To.In(loc).Format(minuteLayout)
+	}
+	return span
 }
 
 // digestUsers quotes the start of a Segment's first user Messages for its
@@ -157,8 +152,8 @@ func userTexts(segment core.Segment) []string {
 				parts = append(parts, part.Text)
 			}
 		}
-		if text := oneLine(strings.Join(parts, " ")); text != "" {
-			out = append(out, text)
+		if said := oneLine(strings.Join(parts, " ")); said != "" {
+			out = append(out, said)
 		}
 	}
 	return out
@@ -176,20 +171,13 @@ func toolCounts(lines []core.ToolCallLine) string {
 	if total == 0 {
 		return ""
 	}
-	names := make([]string, 0, len(counts))
-	for name := range counts {
-		names = append(names, name)
-	}
-	sort.Slice(names, func(i, j int) bool {
-		if counts[names[i]] != counts[names[j]] {
-			return counts[names[i]] > counts[names[j]]
-		}
-		return names[i] < names[j]
+	names := slices.SortedFunc(maps.Keys(counts), func(a, b string) int {
+		return cmp.Or(cmp.Compare(counts[b], counts[a]), cmp.Compare(a, b))
 	})
 	shown := names[:min(len(names), digestToolsPerLine)]
-	parts := make([]string, len(shown))
-	for i, name := range shown {
-		parts[i] = fmt.Sprintf("%s ×%d", name, counts[name])
+	parts := make([]string, 0, len(shown)+1)
+	for _, name := range shown {
+		parts = append(parts, fmt.Sprintf("%s ×%d", name, counts[name]))
 	}
 	if len(names) > len(shown) {
 		parts = append(parts, "…")
@@ -197,19 +185,11 @@ func toolCounts(lines []core.ToolCallLine) string {
 	return fmt.Sprintf("%d tool calls: %s", total, strings.Join(parts, ", "))
 }
 
-// clip cuts s at limit characters with an ellipsis.
-func clip(s string, limit int) string {
-	if runes := []rune(s); len(runes) > limit {
-		return string(runes[:limit]) + "…"
-	}
-	return s
-}
-
 // withoutHeading returns a Recap on one line, without the `## ` headings.
 func withoutHeading(recap string) string {
 	var kept []string
 	for line := range strings.SplitSeq(recap, "\n") {
-		if strings.HasPrefix(line, "## ") {
+		if strings.HasPrefix(line, headingMark) {
 			continue
 		}
 		kept = append(kept, strings.TrimPrefix(strings.TrimSpace(line), "- "))

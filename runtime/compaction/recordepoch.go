@@ -21,9 +21,7 @@ func sameRecord(ctx context.Context, log EntryLog, id, epoch string) (bool, erro
 	if epoch == "" {
 		return true, nil
 	}
-	if store, ok := log.(interface {
-		Load(ctx context.Context, id string) (record.Loaded, error)
-	}); ok {
+	if store, ok := log.(recordLoader); ok {
 		loaded, err := store.Load(ctx, id)
 		if errors.Is(err, record.ErrNotFound) {
 			return false, nil

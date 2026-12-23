@@ -13,8 +13,8 @@ import (
 )
 
 // SpilledBody returns the full text of a spilled result of rec: from the cache
-// of the live Record, or else read from the Entry at spilled.Seq in log, the store of
-// the Record (or of spilled.SessionID, when the result was inherited from a
+// of the live Record, or else read from the Entry at spilled.Seq in log, the
+// store of the Record (or of spilled.SessionID, when the result was inherited from a
 // parent). pruned is true when the Entry is no longer there, which a team does
 // when it prunes the log or deletes the parent. A body read is cached, within
 // the bytes of bodies a live Record keeps once they are stored.
@@ -44,33 +44,20 @@ func SpilledBody(ctx context.Context, rec *record.Record, log EntryLog, spilled 
 // Segment covers (a fork inherits Segments whose Entries are its parent's). The
 // result names that Session in SessionID, so SpilledBody reads it there.
 func findSpilledOf(ctx context.Context, rec *record.Record, log EntryLog, call models.ToolCallID) (spilled models.SpilledResult, ok bool, err error) {
-	spilled, ok, err = findSpilled(ctx, log, rec.ID(), call, 0)
+	spilled, ok, err = findSpilled(ctx, log, rec.ID(), call, math.MaxUint64)
 	if err != nil || ok {
 		return spilled, ok, err
 	}
 	segments := rec.Segments()
 	for _, segment := range slices.Backward(segments) {
-		for _, source := range segmentSources(segment) {
-			spilled, ok, err = findInSource(ctx, rec, log, source, call)
+		for _, original := range slices.Backward(unmerged(segment)) {
+			spilled, ok, err = findInSource(ctx, rec, log, original.Source, call)
 			if err != nil || ok {
 				return spilled, ok, err
 			}
 		}
 	}
 	return models.SpilledResult{}, false, nil
-}
-
-// segmentSources lists the sources of segment to search, newest first: its
-// own source, or the sources of the Segments it merged.
-func segmentSources(segment core.Segment) []core.SegmentSource {
-	sources := []core.SegmentSource{segment.Source}
-	if len(segment.Merged) > 0 {
-		sources = sources[:0]
-		for _, merged := range slices.Backward(segment.Merged) {
-			sources = append(sources, merged.Source)
-		}
-	}
-	return sources
 }
 
 // findInSource finds the spilled result of call in the log of the Session that
@@ -98,15 +85,12 @@ func findInSource(ctx context.Context, rec *record.Record, log EntryLog, source 
 }
 
 // findSpilled searches the log of Record id for the latest spilled result of
-// call, among the Entries up to maxSeq (all of them when it is 0) that no
+// call, among the Entries up to maxSeq that no
 // rewind had left behind by then.
 func findSpilled(ctx context.Context, log EntryLog, id string, call models.ToolCallID, maxSeq uint64) (spilled models.SpilledResult, ok bool, err error) {
 	entries, err := log.Log(ctx, id, 0, 0)
 	if err != nil {
 		return models.SpilledResult{}, false, err
-	}
-	if maxSeq == 0 {
-		maxSeq = math.MaxUint64
 	}
 	history, err := historyAt(entries, id, maxSeq)
 	if err != nil {

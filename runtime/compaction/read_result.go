@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/internal/text"
@@ -23,13 +22,9 @@ import (
 // no tag of its own: like any Tool Result it has the four tags escaped when it
 // goes into a request.
 func (r ReadBack) resultTool() models.Tool {
-	tool, err := models.NewFuncTool(ref.ReadResult,
+	return resultPager{mustTool(models.NewFuncTool(ref.ReadResult,
 		"Read a message or tool result by ref. A calls ref lists the omitted calls and their result refs.",
-		r.readResult)
-	if err != nil {
-		panic(err)
-	}
-	return resultPager{models.ToolWithEffect(tool, models.ToolEffectRead), r}
+		r.readResult)), r}
 }
 
 // resultPager is read_result, which also tells the core how many pages it makes
@@ -69,20 +64,14 @@ func (r ReadBack) readResult(ctx context.Context, in readResultInput) (string, e
 	if found.ToolResult != nil {
 		return r.readPage("Result", name, callText(found)+toolResultText(found), in.Page)
 	}
-	var parts []string
-	for _, part := range found.Parts {
-		if t := textOfPart(part); t != "" {
-			parts = append(parts, t)
-		}
-	}
-	return r.readPage("Message ("+string(found.Role)+")", name, strings.Join(parts, "\n"), in.Page)
+	return r.readPage("Message ("+string(found.Role)+")", name, textOfParts(found.Parts), in.Page)
 }
 
 // readCalls lists the Tool calls of a group, a line each with the ref of its
 // result, from the Messages the Segment closed over.
 func (r ReadBack) readCalls(ctx context.Context, calls ref.Ref, page int) (string, error) {
 	number, group, _ := calls.Group()
-	if _, err := r.findRef(number); err != nil {
+	if _, err := r.placeOf(number); err != nil {
 		return "", err
 	}
 	messages, complete, err := r.readOriginals(ctx, number)
@@ -99,7 +88,7 @@ func (r ReadBack) readCalls(ctx context.Context, calls ref.Ref, page int) (strin
 	}
 	lines := make([]string, len(groups[group-1]))
 	for i, line := range groups[group-1] {
-		lines[i] = strings.TrimPrefix(renderLine(line, time.UTC), noClock+" ")
+		lines[i] = line.words()
 	}
 	return r.readPage("Tool calls", calls.String(), strings.Join(lines, "\n"), page)
 }
@@ -111,7 +100,7 @@ func callText(result models.Message) string {
 		return ""
 	}
 	call := result.ToolCalls[0]
-	return "[call " + toolLabel(call.ToolID, string(call.ID)) + "] " + cutArgsFull(call.Arguments) + "\n"
+	return "[call " + toolLabel(call.ToolID, string(call.ID)) + "] " + argsLine(call.Arguments) + "\n"
 }
 
 // readPage returns one page of the body a ref names, with the line that says
@@ -137,11 +126,11 @@ func linesOf(body string) func(most int) []string {
 	return func(most int) []string { return text.SplitLines(body, most) }
 }
 
-// hintOf is the text an ErrNoOriginal adds for the model, or "".
+// hintOf is what an ErrNoOriginal adds for the model, after a semicolon, or "".
 func hintOf(err error) string {
 	var hinted interface{ Hint() string }
-	if errors.As(err, &hinted) && errors.Is(err, ErrNoOriginal) {
-		return hinted.Hint()
+	if !errors.Is(err, ErrNoOriginal) || !errors.As(err, &hinted) || hinted.Hint() == "" {
+		return ""
 	}
-	return ""
+	return "; " + hinted.Hint()
 }

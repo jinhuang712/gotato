@@ -17,6 +17,18 @@ import (
 // Messages, each Run's final reply, a service's notices and the groups of tool
 // calls between them. segment_build.go lays them out.
 
+// item is one piece of a Segment, in order: what is kept of a Message, or the
+// lines of a group of tool calls, of which those shown are written out. Only a
+// group has lines.
+type item struct {
+	role  models.Role
+	parts []models.ContentPart
+	lines []callLine
+}
+
+// isCalls reports whether the item is a group of tool calls.
+func (i item) isCalls() bool { return len(i.lines) > 0 }
+
 // collect walks the closed Messages in order and returns what a Segment keeps
 // of them.
 func collect(closed []models.Message, settings SegmentSettings, info SegmentInfo, position func(models.MessageID) (core.MessagePosition, bool)) []item {
@@ -79,7 +91,7 @@ func resultsByCall(messages []models.Message) map[models.ToolCallID]*models.Tool
 // flush writes the pending tool call lines as one item, the next group.
 func (c *collector) flush() {
 	if len(c.pending) > 0 {
-		c.items = append(c.items, item{isCalls: true, lines: c.pending})
+		c.items = append(c.items, item{lines: c.pending})
 		c.pending = nil
 	}
 }
@@ -141,10 +153,12 @@ func (c *collector) calls(message models.Message) {
 // status of its result.
 func (c *collector) callLine(call models.ToolCall, at time.Time) core.ToolCallLine {
 	recap, args := splitToolCallRecap(call.Arguments)
-	line := core.ToolCallLine{At: at, ToolID: call.ToolID, ToolCallRecap: cutLine(recap, c.argChars), Args: cutArgs(args, c.argChars), Status: statusUnanswered}
+	line := core.ToolCallLine{At: at, ToolID: call.ToolID, ToolCallRecap: clip(oneLine(recap), c.argChars), Args: clip(argsLine(args), c.argChars), Status: statusUnanswered}
 	if r := c.results[call.ID]; r != nil {
 		line.Status = r.Status
 		if r.Status != models.ToolResultStatusOK {
+			// The line says how the call ended, as the Status does: a Segment
+			// already written holds it so.
 			line.Code = string(r.Status)
 		}
 	}
@@ -212,13 +226,13 @@ func lastPerGroup(messages []models.Message, groups []string) map[int]bool {
 func (c *collector) keptParts(message models.Message) []models.ContentPart {
 	size := textBytes(message.Parts)
 	if size <= c.limit*text.BytesPerToken {
-		out, _ := cutParts(message.Parts, size)
-		return out
+		return cutParts(message.Parts, size)
 	}
 	end := max(c.limit/foldEndDivisor, 1) * text.BytesPerToken
-	out, _ := cutParts(message.Parts, end)
-	fold := taggedPart(core.TagSegment, numberAttr(c.number), fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.", text.TokensOf(size-2*end), text.TokensOf(size), c.readWhole(message.ID)))
-	return append(out, withRef(fold, ref.Message(string(message.ID))), models.ContentPart{Kind: models.ContentKindText, Text: lastBytes(models.TextOf(message), end)})
+	folded := fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.",
+		text.TokensOf(size-2*end), text.TokensOf(size), c.readWhole(message.ID))
+	fold := taggedPart(core.TagSegment, numberAttr(c.number), folded)
+	return append(cutParts(message.Parts, end), withRef(fold, ref.Message(string(message.ID))), models.ContentPart{Kind: models.ContentKindText, Text: lastBytes(models.TextOf(message), end)})
 }
 
 // readWhole writes the call that returns the Message id whole: by its ref, or
@@ -251,8 +265,9 @@ func textBytes(parts []models.ContentPart) int {
 }
 
 // cutParts keeps the first budget bytes of the text of parts, with a
-// placeholder for an image or a file among them; cut says there was more.
-func cutParts(parts []models.ContentPart, budget int) (out []models.ContentPart, cut bool) {
+// placeholder for an image or a file among them.
+func cutParts(parts []models.ContentPart, budget int) []models.ContentPart {
+	var out []models.ContentPart
 	used := 0
 	for _, part := range parts {
 		switch {
@@ -265,12 +280,12 @@ func cutParts(parts []models.ContentPart, budget int) (out []models.ContentPart,
 			continue
 		}
 		if used+len(part.Text) > budget {
-			return append(out, models.ContentPart{Kind: part.Kind, Text: cutRunes(part.Text, budget-used)}), true
+			return append(out, models.ContentPart{Kind: part.Kind, Text: text.Prefix(part.Text, budget-used)})
 		}
 		used += len(part.Text)
 		out = append(out, models.ContentPart{Kind: part.Kind, Text: part.Text})
 	}
-	return out, false
+	return out
 }
 
 // callGroups returns the groups of tool calls of a Segment's closed Messages, in
@@ -279,7 +294,7 @@ func cutParts(parts []models.ContentPart, budget int) (out []models.ContentPart,
 func callGroups(closed []models.Message) [][]callLine {
 	var out [][]callLine
 	for _, it := range collect(closed, SegmentSettings{}, SegmentInfo{}, noPosition) {
-		if it.isCalls {
+		if it.isCalls() {
 			out = append(out, it.lines)
 		}
 	}

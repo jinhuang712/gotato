@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core/ref"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -68,7 +69,7 @@ func (r ReadBack) foundText(ctx context.Context, numbers []int, find string) (st
 // findInSegment returns the lines of one Segment's originals that hold want, and
 // whether the originals are all there.
 func (r ReadBack) findInSegment(ctx context.Context, number int, want string) (lines []string, complete bool, err error) {
-	if _, err := r.findRef(number); err != nil {
+	if _, err := r.placeOf(number); err != nil {
 		return nil, false, err
 	}
 	messages, complete, err := r.readOriginals(ctx, number)
@@ -103,13 +104,9 @@ func foundIn(number int, message models.Message, want string) []string {
 		add("tool", ref.Result(string(result.CallID)), toolResultText(message))
 		return out
 	}
-	var text []string
-	for _, part := range message.Parts {
-		text = append(text, textOfPart(part))
-	}
-	add(string(message.Role), ref.Message(string(message.ID)), strings.Join(text, "\n"))
+	add(string(message.Role), ref.Message(string(message.ID)), textOfParts(message.Parts))
 	for _, call := range message.ToolCalls {
-		add("call "+toolLabel(call.ToolID, string(call.ID)), ref.Result(string(call.ID)), cutArgsFull(call.Arguments))
+		add("call "+toolLabel(call.ToolID, string(call.ID)), ref.Result(string(call.ID)), argsLine(call.Arguments))
 	}
 	return out
 }
@@ -121,7 +118,6 @@ func around(raw string, at, size int) string {
 	if len(line) <= foundLineBytes {
 		return line
 	}
-	const openingBytes = 48
 	const room = foundLineBytes - 2*len("…")
 	start := originalOffset(raw, at)
 	width := originalOffset(raw[start:], size)
@@ -133,18 +129,18 @@ func around(raw string, at, size int) string {
 		start = len(oneLine(raw[:end])) - width
 	}
 	if width >= room {
-		return cutRunes(line[start:start+width], foundLineBytes)
+		return text.Prefix(line[start:start+width], foundLineBytes)
 	}
 	opening := topicStart(line, min(openingBytes, room-width))
 	window := room - len(opening)
 	from := min(start-(window-width)/2, len(line)-window)
 	if from <= len(opening)+len("…") {
-		return cutRunes(line, foundLineBytes-len("…")) + "…"
+		return text.Prefix(line, foundLineBytes-len("…")) + "…"
 	}
 	for from < start && !utf8.RuneStart(line[from]) {
 		from++
 	}
-	hit := cutRunes(line[from:], window)
+	hit := text.Prefix(line[from:], window)
 	if from+len(hit) < len(line) {
 		hit += "…"
 	}

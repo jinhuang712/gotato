@@ -88,48 +88,33 @@ func (a attempt) retreat(ctx context.Context, r reading, start int) (int, recapO
 	}
 }
 
-// retreatCut moves a compaction cut earlier within stretch[:attempt] by about
-// half its estimated tokens, aligned to a Turn boundary. It returns 0 when no
-// earlier Turn boundary exists.
-func retreatCut(stretch []models.Message, attempt int) int {
-	if attempt <= 1 {
-		return 0
-	}
-	target := estimateTokens(stretch[:attempt]) / 2
-	tokens, best := 0, 0
-	for i := 1; i < attempt; i++ {
-		tokens += estimateTokens(stretch[i-1 : i])
-		if stretch[i].Role == models.RoleToolResult {
-			continue
-		}
-		if best == 0 || tokens <= target {
-			best = i
-		}
-		if tokens >= target {
-			break
-		}
-	}
-	return best
+// retreatCut moves a compaction cut earlier within stretch[:cut] by about half
+// its estimated tokens. It returns 0 when no earlier Turn starts there.
+func retreatCut(stretch []models.Message, cut int) int {
+	return turnWithin(stretch, cut-1, estimateTokens(stretch[:cut])/2)
 }
 
-// fitCut returns the largest Turn boundary <= limit whose estimated tokens fit
-// in budget, or the smallest valid Turn boundary <= limit when even the first
-// Turn exceeds budget.
+// fitCut returns the last Turn boundary up to limit, itself one, that budget
+// tokens reach; 0 is no budget.
 func fitCut(stretch []models.Message, limit, budget int) int {
 	if budget <= 0 || estimateTokens(stretch[:limit]) <= budget {
 		return limit
 	}
+	return turnWithin(stretch, limit, budget)
+}
+
+// turnWithin returns the last Turn boundary up to last with no more than budget
+// estimated tokens before it, or the first one when even that Turn is larger.
+// It is 0 when no Turn starts there.
+func turnWithin(stretch []models.Message, last, budget int) int {
 	tokens, best := 0, 0
-	for i := 1; i <= limit; i++ {
+	for i := 1; i <= last && (best == 0 || tokens < budget); i++ {
 		tokens += estimateTokens(stretch[i-1 : i])
-		if i < limit && stretch[i].Role == models.RoleToolResult {
+		if i < len(stretch) && stretch[i].Role == models.RoleToolResult {
 			continue
 		}
 		if best == 0 || tokens <= budget {
 			best = i
-		}
-		if tokens >= budget {
-			break
 		}
 	}
 	return best

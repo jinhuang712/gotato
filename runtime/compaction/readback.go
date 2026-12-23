@@ -22,6 +22,9 @@ const (
 	// decimalBase is the base page numbers are written in, so 9, 99 and 999 are
 	// the most pages a number of one, two and three digits counts.
 	decimalBase = 10
+	// leastLinesDivisor keeps a quarter of a page for its lines, whatever is
+	// written around them.
+	leastLinesDivisor = 4
 )
 
 // ReadBack is the default core.ReadBack: it offers the two tools that read
@@ -92,10 +95,11 @@ func (f frame) room(limit, most int) int {
 // leave less than a quarter of the page for the lines: first without what the
 // head says besides the page, then without the name.
 func (f frame) within(limit int) frame {
-	if f.room(limit, 1) < limit/4 {
+	least := limit / leastLinesDivisor
+	if f.room(limit, 1) < least {
 		f.head = func(page, pages int) string { return fmt.Sprintf("Page %d of %d.\n", page, pages) }
 	}
-	if f.room(limit, 1) < limit/4 {
+	if f.room(limit, 1) < least {
 		f.name, f.more = "it", func(next int) string { return fmt.Sprintf("the same call with page %d", next) }
 	}
 	return f
@@ -103,7 +107,7 @@ func (f frame) within(limit int) frame {
 
 // paginate cuts what split gives into the pages that f, within the page size,
 // goes around. split returns lines of at most the bytes it is given.
-// [CONTRACT] a page is within PageBytes with its frame: it goes back as a Tool Result, and the Session spills one a byte longer, whose ref leads the model to a page that is spilled again, without end.
+// [CONTRACT] a page with its frame is within PageBytes: the Session spills a Tool Result one byte longer, whose ref leads to a page that is spilled again, without end.
 func (r ReadBack) paginate(f frame, split func(most int) []string) (frame, [][]string) {
 	limit := r.PageBytes()
 	f = f.within(limit)
@@ -136,9 +140,19 @@ func (r ReadBack) Tools(context.Context) ([]models.Tool, error) {
 	return []models.Tool{r.resultTool(), r.segmentTool()}, nil
 }
 
+// mustTool returns tool with the Effect read. A read tool fails to build only
+// when its input, a type of this package, has no schema, so the first Session
+// with a ReadBack shows it.
+func mustTool(tool models.Tool, err error) models.Tool {
+	if err != nil {
+		panic(err)
+	}
+	return models.ToolWithEffect(tool, models.ToolEffectRead)
+}
+
 // segments lists the Segments of the Context when Originals can.
 func (r ReadBack) segments() (segments []core.Segment, listed bool) {
-	lister, ok := r.Originals.(interface{ Segments() []core.Segment })
+	lister, ok := r.Originals.(segmentLister)
 	if !ok {
 		return nil, false
 	}

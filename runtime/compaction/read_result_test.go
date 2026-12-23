@@ -437,7 +437,7 @@ func TestARepeatedCallIDMeansTheLatestSpilledResult(t *testing.T) {
 		t.Fatalf("SpilledResults lists %v, want c1 once", calls)
 	}
 
-	spilled, found, err := compaction.FindSpilled(context.Background(), f.store, "repeat", "c1")
+	spilled, found, err := compaction.FindSpilledIn(context.Background(), f.store, "repeat", "c1")
 	if err != nil || !found {
 		t.Fatalf("FindSpilled = %+v, %v, %v", spilled, found, err)
 	}

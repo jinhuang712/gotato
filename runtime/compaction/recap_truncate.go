@@ -5,15 +5,18 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // TruncateRecap is the deterministic writer for tests and for use without a
-// Model: it lists the text of the closed Messages by role and truncates to
-// MaxChars (default 2000).
+// Model: it lists the text of the closed Messages by role, cut short.
 type TruncateRecap struct {
+	// MaxChars is where the list is cut, in bytes; 0 means 2,000.
 	MaxChars int
 }
+
+const defaultTruncateBytes = 2000
 
 // Name implements RecapWriter.
 func (TruncateRecap) Name() string { return "truncate" }
@@ -27,10 +30,7 @@ func (TruncateRecap) Validate() error { return nil }
 // WriteRecap implements RecapWriter.
 func (t TruncateRecap) WriteRecap(_ context.Context, request RecapRequest) (models.Message, error) {
 	messages := request.Closed
-	limit := t.MaxChars
-	if limit <= 0 {
-		limit = 2000
-	}
+	limit := orDefault(t.MaxChars, defaultTruncateBytes)
 	var b strings.Builder
 	fmt.Fprintf(&b, "Summary of earlier conversation (%d messages):\n", len(messages))
 	for _, message := range messages {
@@ -38,13 +38,13 @@ func (t TruncateRecap) WriteRecap(_ context.Context, request RecapRequest) (mode
 			fmt.Fprintf(&b, "- %s: %s\n", message.Role, line)
 		}
 	}
-	text := b.String()
-	if len(text) > limit {
-		// Cut on a rune boundary: text[:limit] can split a multi-byte rune,
+	list := b.String()
+	if len(list) > limit {
+		// Cut on a rune boundary: list[:limit] can split a multi-byte rune,
 		// and json.Marshal would then turn the invalid bytes into U+FFFD.
-		text = cutRunes(text, limit) + "…"
+		list = text.Prefix(list, limit) + "…"
 	}
-	return models.UserMessage(text), nil
+	return models.UserMessage(list), nil
 }
 
 // truncateLine is the text TruncateRecap lists for message, or "".

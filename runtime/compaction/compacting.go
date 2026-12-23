@@ -164,9 +164,7 @@ func (c compacting) segmentInfo(closed []models.Message, budget int, recap strin
 		Number: c.store.NextSegment(), Location: zoneOf(c.Location), Recap: recap, BudgetTokens: max(budget/segmentBudgetDivisor, 1),
 		Position: c.store.Position, throughCall: c.ThroughCall,
 	}
-	if metadata, ok := c.store.(interface {
-		Get(key string) (string, bool)
-	}); ok {
+	if metadata, ok := c.store.(metadataReader); ok {
 		info.Get = metadata.Get
 	}
 	info.From, info.To, _ = stamps(closed, c.store.Position)
@@ -189,7 +187,7 @@ func (c compacting) segmentOf(closed []models.Message, info SegmentInfo) (core.S
 	messages := cloneAll(built.Messages)
 	if info.Recap != "" {
 		recap := taggedPart(core.TagRecap, numberAttr(info.Number), text.EscapeTags(info.Recap))
-		if n := len(messages); n > 0 && messages[n-1].Role == models.RoleUser {
+		if n := len(messages); messages[n-1].Role == models.RoleUser {
 			messages[n-1].Parts = append(messages[n-1].Parts, recap)
 		} else {
 			messages = append(messages, models.Message{Role: models.RoleUser, Parts: []models.ContentPart{recap}})
@@ -220,15 +218,6 @@ func (c compacting) mergeAfter(ctx context.Context, r reading, done closing) (Re
 	left := r.again(c.store).messages()
 	done.MessagesAfter, done.TokensAfter = len(left), r.tokens(left)
 	return done.Result, nil
-}
-
-// cloneAll copies Messages deeply, so a part cannot change what the frame keeps.
-func cloneAll(messages []models.Message) []models.Message {
-	out := make([]models.Message, len(messages))
-	for i, message := range messages {
-		out[i] = message.Clone()
-	}
-	return out
 }
 
 // keptTail copies the Messages the Context keeps whole after a compaction.

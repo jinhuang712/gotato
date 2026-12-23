@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
@@ -12,13 +13,13 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// noOriginal is an ErrNoOriginal that adds what a model can read instead, in
+// noOriginalError is an ErrNoOriginal that adds what a model can read instead, in
 // text for the model, such as the refs of the results the Record holds.
-type noOriginal struct{ hint string }
+type noOriginalError struct{ hint string }
 
-func (e noOriginal) Error() string        { return ErrNoOriginal.Error() }
-func (e noOriginal) Is(target error) bool { return target == ErrNoOriginal }
-func (e noOriginal) Hint() string         { return e.hint }
+func (noOriginalError) Error() string        { return ErrNoOriginal.Error() }
+func (noOriginalError) Is(target error) bool { return target == ErrNoOriginal }
+func (e noOriginalError) Hint() string       { return e.hint }
 
 // OriginalsOf is the Originals of a record.Record: a Tool Result that was
 // spilled is read from the live Record's cache or else from log, by the
@@ -49,7 +50,7 @@ func (o recordOriginals) Ref(ctx context.Context, r ref.Ref) (models.Message, er
 	case ref.KindResult:
 		return o.resultWithCall(ctx, models.ToolCallID(r.ID))
 	}
-	return models.Message{}, noOriginal{hint: o.listRefs()}
+	return models.Message{}, noOriginalError{hint: o.listRefs()}
 }
 
 // resultWithCall is the result of call, with the call itself in its ToolCalls
@@ -64,6 +65,8 @@ func (o recordOriginals) resultWithCall(ctx context.Context, id models.ToolCallI
 	if _, shown := lastMatch(o.rec.Messages(), asks); shown {
 		return result, nil
 	}
+	// The result is what was asked for: when its call cannot be read, it goes
+	// back without it.
 	if message, err := o.find(ctx, asks); err == nil {
 		result.ToolCalls = []models.ToolCall{message.ToolCalls[slices.IndexFunc(message.ToolCalls, asked)]}
 	}
@@ -114,13 +117,12 @@ func (o recordOriginals) find(ctx context.Context, match func(models.Message) bo
 		return message, nil
 	}
 	gap := false
-	refs, _ := refsOf(o.rec.Segments())
-	for _, at := range slices.Backward(refs) {
-		messages, complete, same, err := o.committed(ctx, at)
+	for _, at := range slices.Backward(closedOver(o.rec.Segments())) {
+		messages, complete, err := o.committed(ctx, at)
 		if err != nil {
 			return models.Message{}, err
 		}
-		gap = gap || !same || !complete
+		gap = gap || !complete
 		if message, ok := lastMatch(messages, match); ok {
 			return message, nil
 		}
@@ -128,7 +130,7 @@ func (o recordOriginals) find(ctx context.Context, match func(models.Message) bo
 	if gap {
 		return models.Message{}, ErrRemoved
 	}
-	return models.Message{}, noOriginal{hint: o.listRefs()}
+	return models.Message{}, noOriginalError{hint: o.listRefs()}
 }
 
 // lastMatch returns the latest of messages that match accepts.
@@ -141,32 +143,26 @@ func lastMatch(messages []models.Message, match func(models.Message) bool) (mode
 	return models.Message{}, false
 }
 
-// committed reads the Messages of one Segment's range from the log. same is
-// false when the Record was deleted and created again under the same ID, which
-// is not the history a fork inherited.
-// [DATA-LOSS] a Record deleted and created again under the same ID must not be read as the history a fork inherited.
-func (o recordOriginals) committed(ctx context.Context, at segmentRef) (messages []models.Message, complete, same bool, err error) {
-	id := o.rec.ID()
-	if at.source.SessionID != "" {
-		id = string(at.source.SessionID)
-	}
-	same, err = sameRecord(ctx, o.log, id, at.source.RecordEpoch)
+// committed reads the Messages of one Segment's range from the log. complete is
+// false when some are gone.
+func (o recordOriginals) committed(ctx context.Context, at core.MergedSegment) (messages []models.Message, complete bool, err error) {
+	id := cmp.Or(string(at.Source.SessionID), o.rec.ID())
+	same, err := sameRecord(ctx, o.log, id, at.Source.RecordEpoch)
+	// [DATA-LOSS] a Record deleted and created again under the same ID must not be read as the history a fork inherited.
 	if err != nil || !same {
-		return nil, false, same, err
+		return nil, false, err
 	}
-	messages, complete, err = committedMessages(ctx, o.log, id, at.source.FromNumber, at.source.ToNumber)
-	return messages, complete, true, err
+	return committedMessages(ctx, o.log, id, at.Source.FromNumber, at.Source.ToNumber)
 }
 
 // Segment implements Originals.
 func (o recordOriginals) Segment(ctx context.Context, n int) ([]models.Message, bool, error) {
-	refs, _ := refsOf(o.rec.Segments())
-	at := slices.IndexFunc(refs, func(r segmentRef) bool { return r.number == n })
-	if at < 0 {
-		return nil, false, noOriginal{}
+	for _, at := range closedOver(o.rec.Segments()) {
+		if at.Number == n {
+			return o.committed(ctx, at)
+		}
 	}
-	messages, complete, _, err := o.committed(ctx, refs[at])
-	return messages, complete, err
+	return nil, false, noOriginalError{}
 }
 
 // listRefs says which results the Context holds, for an error that names a
@@ -174,11 +170,11 @@ func (o recordOriginals) Segment(ctx context.Context, n int) ([]models.Message, 
 func (o recordOriginals) listRefs() string {
 	calls, _ := o.rec.SpilledResults()
 	if len(calls) == 0 {
-		return "; this conversation has no spilled result"
+		return "this conversation has no spilled result"
 	}
 	refs := make([]string, len(calls))
 	for i, call := range calls {
 		refs[i] = ref.Result(string(call)).String()
 	}
-	return "; the results you can read are " + strings.Join(refs, ", ")
+	return "the results you can read are " + strings.Join(refs, ", ")
 }

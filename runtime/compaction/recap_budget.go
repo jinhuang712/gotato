@@ -18,6 +18,8 @@ const (
 	metaHistoryBudget   = "gotato.history_tokens"
 )
 
+// historyBudgetAsk asks for a suggestion of the Segments' budget up to limit.
+// It is empty when limit leaves no choice.
 func historyBudgetAsk(limit int) string {
 	if limit <= leastSegmentsBudgetTokens {
 		return ""
@@ -34,9 +36,9 @@ Keep your recap short regardless of the history budget.`, historyBudgetPrefix, l
 // separateHistoryBudget takes the footer off a validated ModelRecap. Keep
 // the advice on the writer's reply so it travels with a pending Recap, but
 // never read a control line from a transcript or a free-form writer's text.
-func (r RecapRequest) separateHistoryBudget(reply models.Message, err error) (models.Message, error) {
-	if err != nil || !strings.Contains(reply.Parts[0].Text, historyBudgetPrefix) {
-		return reply, err
+func (r RecapRequest) separateHistoryBudget(reply models.Message) models.Message {
+	if !strings.Contains(reply.Parts[0].Text, historyBudgetPrefix) {
+		return reply
 	}
 	part := &reply.Parts[0]
 	lines := strings.Split(part.Text, "\n")
@@ -56,9 +58,11 @@ func (r RecapRequest) separateHistoryBudget(reply models.Message, err error) (mo
 		}
 	}
 	part.Text = strings.TrimSpace(strings.Join(kept, "\n"))
-	return reply, nil
+	return reply
 }
 
+// historyBudget is the budget that reply suggests, or 0 when it suggests none up
+// to limit.
 func historyBudget(reply models.Message, limit int) int {
 	if limit == 0 || len(reply.Parts) == 0 {
 		return 0

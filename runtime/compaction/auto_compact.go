@@ -64,7 +64,7 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 		a.turn, a.started = key, false
 	}
 	if a.started {
-		// [CONTRACT] a Turn compacts at most once (specs/compaction.md): the refusal stands.
+		// [CONTRACT] a Turn compacts at most once: the refusal stands.
 		return core.TurnPrepared{}, nil
 	}
 	r := read(a.store)

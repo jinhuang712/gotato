@@ -9,7 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
-// committedMessages reads back the Messages that Entries from to to (both
+// committedMessages reads back the Messages that the Entries from..to (both
 // included) of Record id committed, in order, as they were: this is how a
 // Segment's originals are read once the Context holds only its rendering. A
 // Message the log holds twice is returned once, and one that a rewind left

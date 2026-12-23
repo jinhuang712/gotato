@@ -2,6 +2,7 @@ package compaction
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
@@ -31,66 +32,40 @@ var (
 	anyRef = regexp.MustCompile(`\b(?:result|msg|calls):[^\s\[\]()"',;<>]+`)
 )
 
-// segmentRefs lists the refs a Segment's own Messages carry, read only from
-// the parts the system wrote (a user's words carry no tag and are never
-// scanned): those of the Messages it kept, and those of its tool results.
-func segmentRefs(segment core.Segment) (msgs, results []string) {
+// segmentRefs are the refs a Segment's own Messages carry, read only from the
+// Parts the system wrote: a user's words carry no tag and are never scanned.
+type segmentRefs struct {
+	// messages are those of the Messages it kept, results those of its tool
+	// results, and calls those of its groups of Tool calls.
+	messages, results, calls []string
+}
+
+// refsOf lists the refs of segment.
+func refsOf(segment core.Segment) segmentRefs {
+	var refs segmentRefs
 	for _, message := range segment.Messages {
 		for _, part := range message.Parts {
 			switch part.Metadata[core.MetaTag] {
 			case core.TagSegment:
-				msgs = appendMsgRefs(msgs, part.Text)
+				refs.messages = append(refs.messages, refsIn(part.Text, msgRefLine)...)
 			case core.TagToolCalls:
-				results = appendResultRefs(results, part.Text)
+				refs.results = append(refs.results, refsIn(part.Text, resultRefsInLine)...)
+				refs.calls = append(refs.calls, refsIn(part.Text, callsRefInLine)...)
 			}
-		}
-	}
-	return msgs, results
-}
-
-// callsRefs lists the refs of groups of Tool calls that a Segment's own
-// Messages carry.
-func callsRefs(segment core.Segment) []string {
-	var out []string
-	for _, message := range segment.Messages {
-		for _, part := range message.Parts {
-			if part.Metadata[core.MetaTag] == core.TagToolCalls {
-				out = appendCallsRefs(out, part.Text)
-			}
-		}
-	}
-	return out
-}
-
-// appendCallsRefs appends the ref that ends a line of a group of Tool calls.
-func appendCallsRefs(refs []string, text string) []string {
-	for line := range strings.SplitSeq(text, "\n") {
-		if m := callsRefInLine.FindStringSubmatch(line); m != nil {
-			refs = append(refs, m[1])
 		}
 	}
 	return refs
 }
 
-// appendMsgRefs appends the ref of each kept Message that the Segment text
-// names on a line of its own.
-func appendMsgRefs(msgs []string, text string) []string {
-	for line := range strings.SplitSeq(text, "\n") {
-		if m := msgRefLine.FindStringSubmatch(line); m != nil {
-			msgs = append(msgs, m[1])
+// refsIn returns the refs that form, which matches a line, finds in body.
+func refsIn(body string, form *regexp.Regexp) []string {
+	var refs []string
+	for line := range strings.SplitSeq(body, "\n") {
+		if found := form.FindStringSubmatch(line); found != nil {
+			refs = append(refs, strings.Fields(found[1])...)
 		}
 	}
-	return msgs
-}
-
-// appendResultRefs appends the refs that end the tool call lines of text.
-func appendResultRefs(results []string, text string) []string {
-	for line := range strings.SplitSeq(text, "\n") {
-		if m := resultRefsInLine.FindStringSubmatch(line); m != nil {
-			results = append(results, strings.Fields(m[1])...)
-		}
-	}
-	return results
+	return refs
 }
 
 // refsText writes refs for a digest line, or "" when there are none.
@@ -134,11 +109,11 @@ func digestMergedRecap(recap string) string {
 // ownDigestRefs writes the refs a Segment's own Messages carry, as many as a
 // digest line keeps.
 func ownDigestRefs(segment core.Segment) string {
-	var refs []string
-	msgs, results := segmentRefs(segment)
-	refs = append(refs, msgs[:min(len(msgs), digestMsgRefs)]...)
-	refs = append(refs, results[:min(len(results), digestResultRefs)]...)
-	if len(refs) > 0 && (len(msgs) > digestMsgRefs || len(results) > digestResultRefs) {
+	carried := refsOf(segment)
+	refs := slices.Concat(
+		carried.messages[:min(len(carried.messages), digestMsgRefs)],
+		carried.results[:min(len(carried.results), digestResultRefs)])
+	if len(carried.messages) > digestMsgRefs || len(carried.results) > digestResultRefs {
 		refs = append(refs, "…")
 	}
 	return refsText(refs)

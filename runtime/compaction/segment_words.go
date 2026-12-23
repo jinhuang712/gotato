@@ -26,7 +26,7 @@ func piecesOf(items []item, number int, loc *time.Location, style lineStyle) []p
 	var out []piece
 	group := 0
 	for _, it := range items {
-		if !it.isCalls {
+		if !it.isCalls() {
 			out = append(out, piece{role: it.role, parts: it.parts})
 			continue
 		}
@@ -34,7 +34,7 @@ func piecesOf(items []item, number int, loc *time.Location, style lineStyle) []p
 		name := ref.Calls(number, group)
 		part := withRef(taggedPart(core.TagToolCalls, nil, callsText(name, it, loc, style)), name)
 		if showsRecap(it.lines) {
-			part = withToolCallRecaps(part)
+			part = withMeta(part, metaToolCallRecaps, "true")
 		}
 		out = append(out, piece{role: models.RoleAssistant, parts: []models.ContentPart{part}})
 	}
@@ -58,10 +58,10 @@ func linesRoom(info SegmentInfo) int {
 	return info.BudgetTokens * text.BytesPerToken / linesRoomDivisor
 }
 
-// A Builder emits at most one block per original Segment. Never infer one
-// from the model's Recap or from the text of a service notice.
-const metaFacts = "gotato.segment_facts"
+// factsRoomDivisor lets the facts of a service fill a quarter of a Segment.
+const factsRoomDivisor = 4
 
+// segmentFacts is the Part that states facts, in complete lines, as many as fit.
 func segmentFacts(info SegmentInfo, facts string) []models.ContentPart {
 	if facts == "" {
 		return nil
@@ -69,8 +69,7 @@ func segmentFacts(info SegmentInfo, facts string) []models.ContentPart {
 	attrs := numberAttr(info.Number)
 	part := taggedPart(core.TagSegment, attrs, "")
 	body := text.EscapeTags(facts)
-	// [LIVENESS] a service may fill a quarter of the Segment with complete lines.
-	room := info.BudgetTokens*text.BytesPerToken/olderWordsDivisor - len(part.Text)
+	room := info.BudgetTokens*text.BytesPerToken/factsRoomDivisor - len(part.Text)
 	if info.BudgetTokens > 0 && len(body) > room {
 		const omitted = "[Further facts omitted]"
 		if room < len(omitted) {
@@ -79,9 +78,7 @@ func segmentFacts(info SegmentInfo, facts string) []models.ContentPart {
 		end := strings.LastIndexByte(body[:room-len(omitted)], '\n')
 		body = body[:end+1] + omitted
 	}
-	part = taggedPart(core.TagSegment, attrs, body)
-	part.Metadata[metaFacts] = "true"
-	return []models.ContentPart{part}
+	return []models.ContentPart{withMeta(taggedPart(core.TagSegment, attrs, body), metaFacts, "true")}
 }
 
 func isFact(part models.ContentPart) bool {
@@ -108,6 +105,26 @@ func withinSegment(pieces []piece, info SegmentInfo) (words []models.ContentPart
 	return olderWords(pieces[:from], info.Number, room/olderWordsDivisor/text.BytesPerToken), pieces[from:]
 }
 
+// showNewest marks the newest limit lines that style writes of the Segment's
+// groups of tool calls as shown, as far as they fit in room bytes: the newest
+// say where the work stands.
+func showNewest(items []item, limit, room int, loc *time.Location, style lineStyle) {
+	for _, it := range slices.Backward(items) {
+		for j := len(it.lines) - 1; j >= 0; j-- {
+			line, ok := style(it.lines[j], loc)
+			if !ok {
+				continue
+			}
+			room -= len(line) + 1
+			if limit == 0 || room < 0 {
+				return
+			}
+			limit--
+			it.lines[j].shown = true
+		}
+	}
+}
+
 // showsRecap reports whether a group of tool calls shows the tool call recap
 // of one of its lines.
 func showsRecap(lines []callLine) bool {
@@ -131,21 +148,30 @@ func olderWords(pieces []piece, number, most int) []models.ContentPart {
 	return keptOf(parts, kept)
 }
 
+const (
+	// mergedFactsDivisor lets the facts of services fill half of what a merge
+	// keeps, before what the tool calls were for and the user's words.
+	mergedFactsDivisor = 2
+	// indexDivisor bounds the index of a merge to a quarter of what it keeps,
+	// and leastIndexBytes is the room it has beside parts that fill all of it.
+	indexDivisor    = 4
+	leastIndexBytes = 160
+)
+
 // mergeParts selects whole parts by priority, newest first within each
 // priority. The index precedes the selected parts in their original order.
 func mergeParts(segments []core.Segment, most int) []models.ContentPart {
 	parts := mergedWords(segments)
 	kept := make([]bool, len(parts))
 	room := most * text.BytesPerToken
-	facts := room / 2
+	facts := room / mergedFactsDivisor
 	left := newestOf(parts, kept, facts, isFact)
 	left = newestOf(parts, kept, room-facts+left, showsToolCallRecap)
 	left = newestOf(parts, kept, left, isWords)
 
-	// [CONTRACT] the shorter header frees 160 bytes for topics. Only
-	// unused space can add to that, so an index never evicts user text.
-	const headerSavings, indexDivisor = 160, 4
-	topics := segmentIndex(segments, min(left+headerSavings, room/indexDivisor))
+	// Only what the selected parts leave unused adds to the least room of the
+	// index, so it never evicts the user's words.
+	topics := segmentIndex(segments, min(left+leastIndexBytes, room/indexDivisor))
 	return append(topics, keptOf(parts, kept)...)
 }
 

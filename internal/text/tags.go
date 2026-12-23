@@ -1,6 +1,7 @@
 package text
 
 import (
+	"slices"
 	"strings"
 )
 
@@ -16,6 +17,9 @@ const (
 )
 
 var tagNames = [...]string{TagSystem, TagSegment, TagToolCalls, TagRecap}
+
+// IsTag reports whether name is one of the four tags.
+func IsTag(name string) bool { return slices.Contains(tagNames[:], name) }
 
 // SystemTag returns the name of the tag a notice of kind is written in:
 // TagSystem, a colon and the kind. A kind that is no tag name has each

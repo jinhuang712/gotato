@@ -55,10 +55,7 @@ func (m ModelRecap) WithAgentModel(model models.Model) RecapWriter {
 // Validate implements RecapWriter: a ModelRecap needs a Model, and a negative
 // Timeout is refused. Compact and the AutoCompactor call it before they do
 // anything.
-func (m ModelRecap) Validate() error { return m.validate() }
-
-// validate refuses a ModelRecap that cannot work.
-func (m ModelRecap) validate() error {
+func (m ModelRecap) Validate() error {
 	if m.Model == nil {
 		return ErrNoRecapModel
 	}
@@ -106,7 +103,7 @@ func (m ModelRecap) Name() string {
 // Message holding the model call's usage. When the call was made but its reply
 // fails the rules, the error comes with a Message that holds the usage only.
 func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.Message, error) {
-	if err := m.validate(); err != nil {
+	if err := m.Validate(); err != nil {
 		return models.Message{}, err
 	}
 	limit := m.maxTokensOf(m.Model)
@@ -119,14 +116,18 @@ func (m ModelRecap) WriteRecap(ctx context.Context, recap RecapRequest) (models.
 	if err != nil {
 		return models.Message{}, err
 	}
-	return recap.separateHistoryBudget(m.complete(ctx, m.Model, request))
+	reply, err := m.complete(ctx, m.Model, request)
+	if err != nil {
+		return reply, err
+	}
+	return recap.separateHistoryBudget(reply), nil
 }
 
 // WriteMergeRecap implements MergeRecapWriter: MergeModel (or Model when nil)
 // writes one Recap from the Recaps of the oldest Segments alone, under the
 // same frame.
 func (m ModelRecap) WriteMergeRecap(ctx context.Context, request MergeRequest) (models.Message, error) {
-	if err := m.validate(); err != nil {
+	if err := m.Validate(); err != nil {
 		return models.Message{}, err
 	}
 	model := m.mergeModel()

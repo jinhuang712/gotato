@@ -75,11 +75,6 @@ func flatten(segments []core.Segment) []models.Message {
 	return out
 }
 
-// compactionHistory is the optional history a SegmentStore can supply.
-type compactionHistory interface {
-	Compactions() []core.Compaction
-}
-
 // rateOf is the rate the counts in tail give, or else the one the newest
 // compaction of store recorded.
 func rateOf(store SegmentStore, tail []models.Message) rate {

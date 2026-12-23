@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/core/ref"
@@ -20,36 +18,13 @@ import (
 // noClock is the time of a tool call line whose time is not known.
 const noClock = "--:--"
 
-// renderLine writes a tool call as one line. The arguments are quoted as text
-// inside <tool_calls>, so they pass through EscapeTags: an argument holding
-// the end of the tag could end the block early.
+// renderLine writes a tool call as one line, after the time it was made.
 func renderLine(line callLine, loc *time.Location) string {
 	clock := noClock
 	if !line.At.IsZero() {
 		clock = line.At.In(loc).Format("15:04")
 	}
-	outcome := "ok"
-	switch {
-	case line.Status == statusUnanswered:
-		outcome = string(statusUnanswered)
-	case line.Code != "":
-		outcome = "error " + text.EscapeTags(oneLine(line.Code))
-	}
-	out := clock + " " + text.EscapeTags(oneLine(line.ToolID))
-	if line.ToolCallRecap != "" {
-		out += " " + text.EscapeTags(line.ToolCallRecap)
-	}
-	if line.Args != "" {
-		out += " " + text.EscapeTags(line.Args)
-	}
-	out += " → " + outcome
-	if line.Count > 1 {
-		out += fmt.Sprintf(" ×%d", line.Count)
-	}
-	if len(line.refs) > 0 {
-		out += " [" + strings.Join(line.refs, " ") + "]"
-	}
-	return out
+	return clock + " " + line.words()
 }
 
 // callLine is a tool call line with the refs of the Tool Results it stands for,
@@ -62,25 +37,32 @@ type callLine struct {
 	shown bool
 }
 
-// metaRef is the ContentPart.Metadata key that holds the ref of what a Part of a
-// Segment stands for: a reply it keeps, a Message it folded or a group of tool
-// calls. The next merge reads it, and it is not sent.
-const metaRef = "gotato.ref"
+// The ContentPart.Metadata keys that mark what a Part of a Segment is, for the
+// next merge. None is sent to a model.
+const (
+	// metaRef holds the ref of what a Part stands for: a reply it keeps, a
+	// Message it folded or a group of tool calls.
+	metaRef = "gotato.ref"
+	// metaToolCallRecaps marks a group of tool calls that shows the tool call
+	// recap of one at least. A Segment out of room and a merge keep such a group
+	// before the user's words, so what the calls were for outlasts them.
+	metaToolCallRecaps = "gotato.tool_call_recaps"
+	// metaFacts marks the facts a service stated. A Builder writes at most one
+	// such Part in a Segment, and nothing else is taken for one: neither the
+	// model's Recap nor the text of a service's notice.
+	metaFacts = "gotato.segment_facts"
+	// metaTopic holds how many consecutive Segments a row of a merge's index
+	// covers. Their numbers come from Segment.Merged, gaps included.
+	metaTopic = "gotato.segment_topic"
+)
 
-// metaToolCallRecaps is the ContentPart.Metadata key that marks a Part of a
-// Segment that writes a group of tool calls showing the tool call recap of one
-// at least. A Segment out of room and a merge keep such a group before the
-// user's words, so what the calls were for outlasts them. It is not sent.
-const metaToolCallRecaps = "gotato.tool_call_recaps"
-
-// withToolCallRecaps returns part marked as a group of tool calls that shows
-// a tool call recap.
-func withToolCallRecaps(part models.ContentPart) models.ContentPart {
+// withMeta returns part with the key of its Metadata set. part is not changed.
+func withMeta(part models.ContentPart, key, value string) models.ContentPart {
 	meta := maps.Clone(part.Metadata)
 	if meta == nil {
 		meta = map[string]string{}
 	}
-	meta[metaToolCallRecaps] = "true"
+	meta[key] = value
 	part.Metadata = meta
 	return part
 }
@@ -91,13 +73,35 @@ func showsToolCallRecap(part models.ContentPart) bool { return part.Metadata[met
 
 // withRef returns part with the ref of what it stands for.
 func withRef(part models.ContentPart, r ref.Ref) models.ContentPart {
-	meta := maps.Clone(part.Metadata)
-	if meta == nil {
-		meta = map[string]string{}
+	return withMeta(part, metaRef, r.String())
+}
+
+// words writes a tool call without its time. The arguments are quoted as text
+// inside <tool_calls>, so they pass through EscapeTags: an argument holding the
+// end of the tag could end the block early.
+func (l callLine) words() string {
+	out := text.EscapeTags(oneLine(l.ToolID))
+	if l.ToolCallRecap != "" {
+		out += " " + text.EscapeTags(l.ToolCallRecap)
 	}
-	meta[metaRef] = r.String()
-	part.Metadata = meta
-	return part
+	if l.Args != "" {
+		out += " " + text.EscapeTags(l.Args)
+	}
+	switch {
+	case l.Status == statusUnanswered:
+		out += " → " + string(statusUnanswered)
+	case l.Code != "":
+		out += " → error " + text.EscapeTags(oneLine(l.Code))
+	default:
+		out += " → ok"
+	}
+	if l.Count > 1 {
+		out += fmt.Sprintf(" ×%d", l.Count)
+	}
+	if len(l.refs) > 0 {
+		out += " [" + strings.Join(l.refs, " ") + "]"
+	}
+	return out
 }
 
 // refPartOf is the part that ends a kept user Message or final reply in a
@@ -110,59 +114,24 @@ func refPartOf(number int, id models.MessageID) []models.ContentPart {
 	return []models.ContentPart{taggedPart(core.TagSegment, numberAttr(number), "ref "+ref.Message(string(id)).String())}
 }
 
-// cutArgs returns a call's arguments as compact JSON on one line, cut at
-// limit characters.
-func cutArgs(arguments []byte, limit int) string {
-	text := string(arguments)
-	var buf bytes.Buffer
-	if json.Compact(&buf, arguments) == nil {
-		text = buf.String()
+// argsLine returns a call's arguments as compact JSON on one line.
+func argsLine(arguments []byte) string {
+	var compact bytes.Buffer
+	if json.Compact(&compact, arguments) == nil {
+		arguments = compact.Bytes()
 	}
-	return cutLine(text, limit)
+	return oneLine(string(arguments))
 }
 
-// cutLine returns s on one line, cut at limit characters.
-func cutLine(s string, limit int) string {
-	s = oneLine(s)
+// clip cuts s at limit characters with an ellipsis.
+func clip(s string, limit int) string {
 	if runes := []rune(s); len(runes) > limit {
-		s = string(runes[:limit]) + "…"
+		return string(runes[:limit]) + "…"
 	}
 	return s
 }
 
 func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
-
-// showNewest marks the newest limit lines that style writes of the Segment's
-// groups of tool calls as shown, as far as they fit in room bytes: the newest
-// say where the work stands.
-func showNewest(items []item, limit, room int, loc *time.Location, style lineStyle) {
-	for _, it := range slices.Backward(items) {
-		for j := len(it.lines) - 1; j >= 0; j-- {
-			line, ok := style(it.lines[j], loc)
-			if !ok {
-				continue
-			}
-			room -= len(line) + 1
-			if limit == 0 || room < 0 {
-				return
-			}
-			limit--
-			it.lines[j].shown = true
-		}
-	}
-}
-
-// cutRunes returns the first n bytes of s, less a rune cut in half.
-func cutRunes(s string, n int) string {
-	if n >= len(s) {
-		return s
-	}
-	n = max(n, 0)
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
-}
 
 // placeholder stands for an image or a file in a Segment: its kind, its name
 // when it has one, and its size.
@@ -175,28 +144,27 @@ func placeholder(part models.ContentPart) models.ContentPart {
 	if name == "" {
 		name = part.Metadata["filename"]
 	}
-	text := fmt.Sprintf("[%s: %d bytes]", kind, len(part.Data))
+	size := fmt.Sprintf("%d bytes", len(part.Data))
 	if name != "" {
-		text = fmt.Sprintf("[%s: %s, %d bytes]", kind, oneLine(name), len(part.Data))
+		size = oneLine(name) + ", " + size
 	}
-	return models.ContentPart{Kind: models.ContentKindText, Text: text}
+	return models.ContentPart{Kind: models.ContentKindText, Text: "[" + kind + ": " + size + "]"}
 }
 
 func isText(part models.ContentPart) bool {
 	return part.Kind == models.ContentKindText || part.Kind == models.ContentKindJSON
 }
 
-// taggedPart is a Part of tagged text the system wrote, marked MetaTag.
-// The tag, its attributes in the order given, and its text on lines of their
-// own.
-func taggedPart(tag string, attrs [][2]string, text string) models.ContentPart {
+// taggedPart is a Part of tagged text the system wrote, marked MetaTag: the
+// tag with its attributes in the order given, and body on lines of its own.
+func taggedPart(tag string, attrs [][2]string, body string) models.ContentPart {
 	var b strings.Builder
 	b.WriteString("<")
 	b.WriteString(tag)
 	for _, attr := range attrs {
 		fmt.Fprintf(&b, " %s=\"%s\"", attr[0], strings.ReplaceAll(attr[1], `"`, "&quot;"))
 	}
-	fmt.Fprintf(&b, ">\n%s\n</%s>", text, tag)
+	fmt.Fprintf(&b, ">\n%s\n</%s>", body, tag)
 	return models.ContentPart{
 		Kind:     models.ContentKindText,
 		Text:     b.String(),
@@ -205,15 +173,6 @@ func taggedPart(tag string, attrs [][2]string, text string) models.ContentPart {
 }
 
 func numberAttr(number int) [][2]string { return [][2]string{{"n", strconv.Itoa(number)}} }
-
-// item is one piece of a Segment, in order: a user Message, a final reply, or
-// a group of tool call lines, of which those shown are written out.
-type item struct {
-	isCalls bool
-	role    models.Role
-	parts   []models.ContentPart
-	lines   []callLine
-}
 
 // statusUnanswered is the status of a call the closed Messages hold no result
 // for.

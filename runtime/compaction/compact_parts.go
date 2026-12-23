@@ -43,6 +43,10 @@ type TailBudget struct {
 	TailTokens int
 }
 
+// defaultTailTokens is the most the kept tail holds when a compaction names no
+// KeepMessages and no TailTokens.
+const defaultTailTokens = 20000
+
 // tailWindowDivisor makes the kept tail at most a quarter of the model's
 // window (or of the ceiling when the window is unknown), so a few long Turns
 // cannot fill the room a compaction frees.

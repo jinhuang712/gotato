@@ -99,6 +99,7 @@ func TestATaggedPartWithATagInItIsRefused(t *testing.T) {
 		"an unknown tag":  {Kind: models.ContentKindText, Text: "<aside>\nx\n</aside>", Metadata: map[string]string{core.MetaTag: "aside"}},
 		"not closed":      {Kind: models.ContentKindText, Text: "<recap n=\"1\">\nx", Metadata: map[string]string{core.MetaTag: core.TagRecap}},
 		"another opening": {Kind: models.ContentKindText, Text: "<segment>\nx\n</segment>", Metadata: map[string]string{core.MetaTag: core.TagRecap}},
+		"a longer name":   {Kind: models.ContentKindText, Text: "<recapture>\nx\n</recap>", Metadata: map[string]string{core.MetaTag: core.TagRecap}},
 	} {
 		builder := buildFunc(func(closed []models.Message, info compaction.SegmentInfo) (core.Segment, error) {
 			built, err := compaction.CodeSegments{}.Build(closed, info)

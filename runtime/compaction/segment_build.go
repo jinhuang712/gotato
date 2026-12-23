@@ -27,9 +27,6 @@ const (
 	// defaultArgChars is how many characters of a tool call's arguments a
 	// line quotes.
 	defaultArgChars = 200
-	// defaultTailTokens is the most the kept tail holds when a compaction
-	// names no KeepMessages and no TailTokens.
-	defaultTailTokens = 20000
 )
 
 // SegmentSettings are the settings of a Segment built by code (CodeSegments).
@@ -54,7 +51,7 @@ func orDefault(value, fallback int) int {
 	return value
 }
 
-// CodeSegments is the default Builder (decision 033, with the refs of 043): the
+// CodeSegments is the default Builder: the
 // Segment shows the user's Messages and each Run's final reply word for word,
 // folded past SegmentSettings.MessageTokens, the Notices a service wrote, and
 // one ref for the tool calls made between two of them. It leaves out tool
@@ -108,7 +105,7 @@ func (c CodeSegments) BuildWithFacts(closed []models.Message, info SegmentInfo, 
 	}
 	fixed := segmentFacts(info, facts)
 	if info.BudgetTokens > 0 && len(fixed) > 0 {
-		info.BudgetTokens -= (partsBytes(fixed) + text.BytesPerToken - 1) / text.BytesPerToken
+		info.BudgetTokens -= text.TokensOf(partsBytes(fixed))
 	}
 	showNewest(items, orDefault(c.ToolLines, defaultToolLines), linesRoom(info), say.zone, style)
 
@@ -135,8 +132,8 @@ func callsText(name ref.Ref, it item, loc *time.Location, style lineStyle) strin
 			hidden += max(line.Count, 1)
 			continue
 		}
-		text, _ := style(line, loc)
-		shown = append(shown, text)
+		written, _ := style(line, loc)
+		shown = append(shown, written)
 	}
 	var out []string
 	if hidden > 0 {
@@ -169,7 +166,7 @@ func stamps(closed []models.Message, position func(models.MessageID) (core.Messa
 }
 
 // widenTimes widens the stretch from..to to take in at, when at is set.
-func widenTimes(from, to, at time.Time) (time.Time, time.Time) {
+func widenTimes(from, to, at time.Time) (first, last time.Time) {
 	if at.IsZero() {
 		return from, to
 	}
@@ -184,7 +181,7 @@ func widenTimes(from, to, at time.Time) (time.Time, time.Time) {
 
 // widenEntries widens the range of Entries first..last to take in p, when p
 // has an Entry number.
-func widenEntries(first, last, p core.MessagePosition) (core.MessagePosition, core.MessagePosition) {
+func widenEntries(first, last, p core.MessagePosition) (from, to core.MessagePosition) {
 	if p.Number <= 0 {
 		return first, last
 	}

@@ -6,13 +6,12 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// metaTopic records how many consecutive originals a row covers. The numbers
-// themselves always come from Segment.Merged, including any gaps.
-const metaTopic = "gotato.segment_topic"
-
+// topic is one row of the index a merge opens with: what the originals it
+// covers, count of them in a row, were about.
 type topic struct {
 	count int
 	text  string
@@ -30,10 +29,10 @@ func segmentIndex(segments []core.Segment, room int) []models.ContentPart {
 		if saved := savedTopics(s); len(saved) > 0 {
 			topics = append(topics, saved...)
 		} else {
-			topics = append(topics, topic{count: max(1, len(s.Merged)), text: segmentTopic(s)})
+			topics = append(topics, topic{count: len(unmerged(s)), text: segmentTopic(s)})
 		}
 	}
-	// [LIVENESS] fit the complete index, down to one row or none.
+	// The whole index fits, or fewer and wider rows do, down to one or none.
 	var rows []models.ContentPart
 	for width := 1; ; width *= 2 {
 		rows = renderTopics(rows[:0], numbers, topics, width)
@@ -59,7 +58,8 @@ func renderTopics(rows []models.ContentPart, numbers []int, topics []topic, widt
 	return rows
 }
 
-// buildMerged puts the index in the opening Message. Older merges without
+// savedTopics reads the index of a merged Segment back from its opening
+// Message, where buildMerged puts it. Older merges without
 // one contribute a single cue for their whole range.
 func savedTopics(s core.Segment) []topic {
 	if len(s.Merged) == 0 || len(s.Messages) == 0 {
@@ -114,14 +114,13 @@ func topicRow(numbers []int, group []topic) models.ContentPart {
 		subject = topicStart(subject, topicBytes-len("…")) + "…"
 	}
 	part := taggedPart(core.TagSegment, [][2]string{{"n", rangeLabel(numbers)}}, topicPrefix+subject)
-	part.Metadata[metaTopic] = strconv.Itoa(len(numbers))
-	return part
+	return withMeta(part, metaTopic, strconv.Itoa(len(numbers)))
 }
 
 // topicStart prefers a word boundary so a range such as 9–19 cannot look
 // like 9–1. A subject with no spaces still fits at a rune boundary.
 func topicStart(subject string, limit int) string {
-	cut := cutRunes(subject, limit)
+	cut := text.Prefix(subject, limit)
 	if len(cut) < len(subject) && subject[len(cut)] != ' ' {
 		if space := strings.LastIndexByte(cut, ' '); space > 0 {
 			cut = cut[:space]
@@ -137,7 +136,7 @@ func segmentTopic(s core.Segment) string {
 	inSummary := false
 	for line := range strings.SplitSeq(s.Recap, "\n") {
 		if name, ok := recapHeading(line); ok {
-			inSummary = name == recapHeadings[0]
+			inSummary = name == headingHappened
 		} else if inSummary && strings.TrimSpace(line) != "" {
 			cue = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "-"))
 			break

@@ -6,38 +6,15 @@ import "time"
 // larger of a tenth of it and defaultReserveTokens, 180K for a 200K window. It
 // is 0, no ceiling, when the window is unknown or too small to leave any.
 func defaultCeiling(window int) int {
-	if window <= 0 {
-		return 0
-	}
 	return max(window-max(window/reserveWindowDivisor, defaultReserveTokens), 0)
 }
 
 // CompactPolicy keeps the numbers a compaction works to: when it is due and
 // how much the Segments may hold. The parts that decide and build are the
 // Compactor's own (Trigger, Cutter, Builder, RecapWriter, Picker), each with
-// the settings it needs.
-//
-// Past the ceiling, estimated in tokens, the Session is compacted before the
-// model call that would send more; a request the provider refuses as too long
-// is compacted once and sent again (AutoCompactor).
-//
-// Past the soft ceiling, a Runner compacts a Session as soon as its Run ends,
-// and the default Trigger before the next Run's first model call when that
-// did not happen; never in the middle of a Run, so no work is cut short. The
-// ceiling guards a size that fails; the soft ceiling is a size that costs more.
-// SoftCeilingTokens above 0 is the soft ceiling in force. At 0 there is none,
-// and a Runner fills it: from the Model's price tier
-// (ModelFacts.PriceTierTokens), else with 400K tokens when the ceiling is
-// higher. A negative one turns it off.
-//
-// CeilingTokens above 0 is the ceiling in force. At 0 it is
-// defaultCeiling(WindowTokens), so a model whose window is known is compacted
-// past it by default, and with no window there is no ceiling. A negative
-// CeilingTokens turns the ceiling off. WindowTokens is the Model's context
-// window, 0 when unknown. DropReasoning leaves the reasoning out of the
-// Messages every compaction keeps (ModelFacts.RoundReasoning). A Compactor
-// embeds a CompactPolicy, so Compact on demand and the automatic compaction
-// share one set of numbers.
+// the settings it needs. A Compactor embeds a CompactPolicy, so Compact on
+// demand and the automatic compaction share one set of numbers. Tokens are the
+// provider's.
 //
 // The zero CompactPolicy is valid and does little: with no window and no
 // ceiling the ceiling trigger is off, so it compacts only a request the
@@ -45,17 +22,32 @@ func defaultCeiling(window int) int {
 // Model.Config().Facts.Window.Tokens(), or CeilingTokens to compact before the
 // limit. A Runner fills the window from the Agent's Model.
 type CompactPolicy struct {
-	CeilingTokens     int
-	WindowTokens      int
+	// CeilingTokens is the size past which the Session is compacted before the
+	// model call that would send more. It guards a size that fails; a request
+	// the provider refuses as too long all the same is compacted once and sent
+	// again (AutoCompactor). At 0 it is defaultCeiling(WindowTokens), so a model
+	// whose window is known is compacted past it by default, and with no window
+	// there is no ceiling. A negative one turns the ceiling off.
+	CeilingTokens int
+	// WindowTokens is the Model's context window, 0 when unknown.
+	WindowTokens int
+	// SoftCeilingTokens is a size that costs more. Past it a Runner compacts a
+	// Session as soon as its Run ends, and the default Trigger before the next
+	// Run's first model call when that did not happen; never in the middle of a
+	// Run, so no work is cut short. At 0 there is none, and a Runner fills it:
+	// from the Model's price tier (ModelFacts.PriceTierTokens), else with 400K
+	// tokens when the ceiling is higher. A negative one turns it off.
 	SoftCeilingTokens int
-	DropReasoning     bool
-	// SegmentBudgetTokens is the most the Segments together may hold, in
-	// provider tokens, before the oldest are merged. A Segment gets half of
-	// it at the measured rate (SegmentInfo.BudgetTokens). 0 means an eighth of the room
-	// the lower of the ceiling and the soft ceiling in force leaves
-	// (segmentsBudget), or defaultSegmentsBudgetTokens with neither. Under
-	// this automatic limit ModelRecap can suggest a smaller budget for the
-	// current close and its merge. A positive setting fixes the budget.
+	// DropReasoning leaves the reasoning out of the Messages every compaction
+	// keeps (ModelFacts.RoundReasoning).
+	DropReasoning bool
+	// SegmentBudgetTokens is the most the Segments together may hold before the
+	// oldest are merged. A Segment gets half of it at the measured rate
+	// (SegmentInfo.BudgetTokens). 0 means an eighth of the room the lower of the
+	// ceiling and the soft ceiling in force leaves (segmentsBudget), or
+	// defaultSegmentsBudgetTokens with neither. Under this automatic limit
+	// ModelRecap can suggest a smaller budget for the current close and its
+	// merge. A positive setting fixes the budget.
 	SegmentBudgetTokens int
 	// Location is the time zone of the times a Segment, a merge's digest or
 	// Recap, a Recap ask and read_segment show. Nil means UTC.
@@ -98,8 +90,8 @@ func (l limits) advice() int {
 	return l.budget
 }
 
-// EffectiveCeilingTokens is the ceiling in force: CeilingTokens when set, else the one the
-// window gives, else 0 for none.
+// EffectiveCeilingTokens is the ceiling in force: CeilingTokens when set, else
+// the one the window gives, else 0 for none.
 func (p CompactPolicy) EffectiveCeilingTokens() int {
 	switch {
 	case p.CeilingTokens > 0:

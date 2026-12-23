@@ -22,6 +22,9 @@ func Cut(s string, limit int) int {
 	return n
 }
 
+// Prefix returns the first limit bytes of s, less a rune cut in half.
+func Prefix(s string, limit int) string { return s[:Cut(s, limit)] }
+
 // SplitLines splits text at its line breaks, and cuts a line longer than limit
 // bytes into pieces of at most that many, on a rune boundary.
 func SplitLines(text string, limit int) []string {
