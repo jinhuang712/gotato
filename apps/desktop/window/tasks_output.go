@@ -170,7 +170,7 @@ func (v *tasksView) panel(task *ui.Memo[contract.TaskInfo]) {
 			})
 		})
 		ui.Show(func() bool { now := log.Get(); return now.read && len(now.rows) == 0 }, func() {
-			v.label("No output yet").Style(s.Position(s.Absolute), s.Top(panelHead), s.Left(taskPad))
+			v.labelOf(func() string { return v.noneYet(key.id) }).Style(s.Position(s.Absolute), s.Top(panelHead), s.Left(taskPad))
 		})
 	})
 }

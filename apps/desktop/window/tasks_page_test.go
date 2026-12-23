@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -285,6 +286,21 @@ func (p *pageView) backToList(by string) {
 	p.t.Helper()
 	if !p.shows("row 000067") || p.shows("row 000100") || !p.shows("Found 1 error.") || p.standing("Latest") != 1 || !p.shows("Finished") {
 		p.t.Fatalf("back by %s the page shows %q", by, p.tt.Texts())
+	}
+}
+
+// The full log of a task that wrote nothing says that more may come only while
+// the task runs.
+func TestTheFullLogOfASilentTask(t *testing.T) {
+	p := newPageView(t, slices.Clone(pageTasks)...)
+	p.daemon.logs.set("dev", "", false)
+	p.clicks("Start dev server, running")
+	p.clicks("Full log")
+	p.waits("No output yet")
+	p.ends("dev", 0)
+	p.waits("No output")
+	if p.shows("No output yet") {
+		t.Errorf("after the end the full log says %q", p.tt.Texts())
 	}
 }
 
