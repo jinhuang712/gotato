@@ -26,6 +26,8 @@ type fakeRemoteExecutor struct {
 	run     func(ctx context.Context, req ExecRequest, out io.Writer) (ExecResult, error)
 	closed  atomic.Bool
 	spilled map[string][]byte
+	// shares is what SharesFiles reports.
+	shares bool
 }
 
 func (f *fakeRemoteExecutor) Run(ctx context.Context, req ExecRequest, out io.Writer) (ExecResult, error) {
@@ -39,6 +41,8 @@ func (f *fakeRemoteExecutor) Run(ctx context.Context, req ExecRequest, out io.Wr
 	return ExecResult{}, nil
 }
 
+func (f *fakeRemoteExecutor) SharesFiles() bool { return f.shares }
+
 func (f *fakeRemoteExecutor) Close() error {
 	f.closed.Store(true)
 	return nil
@@ -48,7 +52,7 @@ func (f *fakeRemoteExecutor) Close() error {
 type fakeSpillExecutor struct {
 	fakeRemoteExecutor
 
-	tasks     []Task
+	tasks     []contract.TaskInfo
 	stopped   []string
 	forgot    []models.SessionID
 	forgetErr error
@@ -69,28 +73,16 @@ func (f *fakeSpillExecutor) StartBackground(session models.SessionID, _, _, comm
 	defer f.mu.Unlock()
 	id := fmt.Sprintf("remote-%d", len(f.tasks)+1)
 	logRef := "$" + contract.ScratchpadEnv + "/" + id + ".log"
-	f.tasks = append(f.tasks, Task{
-		ID: id, Session: session, Command: command, Log: logRef, StartedAt: time.Now(), Running: true,
+	f.tasks = append(f.tasks, contract.TaskInfo{
+		ID: id, Session: string(session), Command: command, Log: logRef, StartedAt: time.Now(), Running: true,
 	})
 	return BackgroundStart{ID: id, Log: logRef}, nil
 }
 
-func (f *fakeSpillExecutor) Tasks() []Task {
+func (f *fakeSpillExecutor) Tasks() []contract.TaskInfo {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return append([]Task(nil), f.tasks...)
-}
-
-func (f *fakeSpillExecutor) Running() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	n := 0
-	for _, t := range f.tasks {
-		if t.Running {
-			n++
-		}
-	}
-	return n
+	return append([]contract.TaskInfo(nil), f.tasks...)
 }
 
 func (f *fakeSpillExecutor) StopTask(id string) error {
@@ -153,7 +145,6 @@ func TestCustomExecutorRemoteFlow(t *testing.T) {
 			_, _ = io.WriteString(out, "remote line 1\nremote line 2\n")
 			return ExecResult{
 				ExitCode:    7,
-				Observed:    true,
 				Changed:     []contract.ChangedFile{{Path: "/repo/a.go", Created: true}},
 				ChangedMore: 2,
 			}, nil
@@ -400,7 +391,7 @@ func TestCustomExecutorRemoteWorkspaceRefusesHostFileTools(t *testing.T) {
 
 	s, err := New(Config{
 		Workspace: func(models.SessionID) (string, error) { return "microvm://tenant-1/repo", nil },
-		Executor:  &fakeRemoteExecutor{},
+		Executor:  &fakeRemoteExecutor{shares: true},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -419,4 +410,36 @@ func TestCustomExecutorRemoteWorkspaceRefusesHostFileTools(t *testing.T) {
 		wantStatus(t, r, models.ToolResultStatusFailed)
 		wantContains(t, r, "not an absolute local path")
 	}
+}
+
+// Where the commands work on the files of another machine, the model gets bash
+// alone, and a cut output is read on with bash, since read would look here.
+func TestFilesOfAnotherMachineAreLeftToBash(t *testing.T) {
+	exec := &fakeSpillExecutor{}
+	exec.run = func(_ context.Context, _ ExecRequest, out io.Writer) (ExecResult, error) {
+		for i := range 2500 {
+			_, _ = fmt.Fprintf(out, "row %d\n", i+1)
+		}
+		return ExecResult{}, nil
+	}
+	s, err := New(Config{
+		Workspace: func(models.SessionID) (string, error) { return "/remote/ws", nil },
+		Executor:  exec,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+
+	if tools := s.Tools(); len(tools) != 1 || tools[0].Spec().ID != contract.ToolBash {
+		t.Errorf("the tools are %d, want bash alone", len(tools))
+	}
+	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "seq 2500"})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if note, _ := cutNote(t, textOf(r)); !strings.Contains(note, "with bash, for example: sed -n") {
+		t.Errorf("the note does not name bash: %q", note)
+	}
+	r = view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "/remote/ws/photo.png"})
+	wantStatus(t, r, models.ToolResultStatusFailed)
+	wantContains(t, r, "on another machine")
 }

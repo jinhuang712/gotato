@@ -1,7 +1,8 @@
 // Package sandbox holds the environment tools of the harness: read, write,
-// edit and bash, and view for a model that takes images. One Sandbox serves every Session of the Daemon at once. It
-// asks for a Session's workspace on every call and keeps, for a Session, only
-// its Scratchpad and the background tasks that bash starts.
+// edit and bash, and view for a model that takes images. One Sandbox serves every
+// Session of the Daemon at once. It asks for a Session's workspace on every call
+// and keeps, for a Session, only its Scratchpad and the background tasks that
+// bash starts.
 //
 // No tool asks for approval. A call that cannot do what was asked goes back
 // to the model as a failed result that says what to do next, and only a
@@ -13,8 +14,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -65,8 +66,8 @@ type Config struct {
 	Folders func(workspace string) []string
 	// Executor runs shell commands for the bash tool. When nil, Sandbox runs
 	// commands through the local host shell unless DisableShell is true.
-	// An Executor may also implement BackgroundExecutor, OutputSpiller, and
-	// io.Closer.
+	// An Executor may also implement BackgroundExecutor, TaskOutputReader,
+	// OutputSpiller, and io.Closer.
 	Executor Executor
 	// DisableShell omits the bash tool from Tools(), disables host subprocess
 	// conversion in view, and removes bash-specific hints from tool errors.
@@ -79,25 +80,50 @@ type Config struct {
 
 // Sandbox serves the environment tools to every Session of a Daemon.
 type Sandbox struct {
-	cfg   Config
-	shell string
-	specs [4]models.ToolSpec
+	cfg Config
+	// backend runs the commands: Config.Executor, the shell of this machine, or
+	// nothing.
+	backend backend
+	specs   [4]models.ToolSpec
 	// viewSpec is the spec of view, which Tools does not return.
 	viewSpec models.ToolSpec
 	// system is the operating system the tools run on, as runtime.GOOS
 	// names it.
 	system string
-	// trackLimit is the most files of one folder whose changes a command
-	// tracks.
-	trackLimit int
-	// now returns the current time for Scratchpad age checks; nil is time.Now.
+	// now returns the current time for Scratchpad age checks.
 	now func() time.Time
-
-	// tasks holds the background tasks and what Close waits for. Its lock is
-	// taken before that of scratch, never after.
-	tasks taskTable
+	// starts lets background tasks start until Close.
+	starts startGate
 	// scratch guards the Scratchpad folders.
 	scratch scratchBook
+}
+
+// backend is an Executor with the optional interfaces it implements, each nil
+// when it does not. The backend of a Sandbox without a shell is the zero one.
+type backend struct {
+	Executor
+
+	background BackgroundExecutor
+	output     TaskOutputReader
+	spiller    OutputSpiller
+	closer     io.Closer
+}
+
+// backendOf returns the backend that cfg asks for.
+func backendOf(cfg Config) backend {
+	exec := cfg.Executor
+	switch {
+	case cfg.DisableShell:
+		return backend{}
+	case exec == nil:
+		exec = newLocalShell(cfg)
+	}
+	b := backend{Executor: exec}
+	b.background, _ = exec.(BackgroundExecutor)
+	b.output, _ = exec.(TaskOutputReader)
+	b.spiller, _ = exec.(OutputSpiller)
+	b.closer, _ = exec.(io.Closer)
+	return b
 }
 
 // New returns a Sandbox for cfg. It creates cfg.ScratchDir when configured and
@@ -111,15 +137,26 @@ func New(cfg Config) (*Sandbox, error) {
 		return nil, err
 	}
 	cfg.ScratchDir = scratchDir
-	shell := ""
-	if cfg.Executor == nil && !cfg.DisableShell {
-		shell = findShell()
+	if cfg.DefaultWorkspace = strings.TrimSpace(cfg.DefaultWorkspace); cfg.DefaultWorkspace != "" {
+		if cfg.DefaultWorkspace, err = filepath.Abs(cfg.DefaultWorkspace); err != nil {
+			return nil, fmt.Errorf("sandbox: resolve the default workspace: %w", err)
+		}
 	}
-	s := &Sandbox{cfg: cfg, shell: shell, trackLimit: trackLimit, system: runtime.GOOS}
+	s := &Sandbox{cfg: cfg, backend: backendOf(cfg), system: runtime.GOOS, now: time.Now}
 	if err := s.buildSpecs(); err != nil {
 		return nil, err
 	}
 	return s, nil
+}
+
+// Close starts no more background tasks, stops those that run, and waits for
+// them and for the commands of canceled calls to end.
+func (s *Sandbox) Close() error {
+	s.starts.close()
+	if s.backend.closer == nil {
+		return nil
+	}
+	return s.backend.closer.Close()
 }
 
 func validateConfig(cfg Config) error {
@@ -149,26 +186,29 @@ func prepareScratchDir(dir string) (string, error) {
 	return abs, nil
 }
 
-// shellMode indicates whether the Sandbox exposes shell execution.
-type shellMode uint8
+// hasShell reports whether the model has bash.
+func (s *Sandbox) hasShell() bool { return s.backend.Executor != nil }
 
-const (
-	shellEnabled shellMode = iota
-	shellDisabled
-)
+// sharesFiles reports whether the Session's files are on this machine.
+func (s *Sandbox) sharesFiles() bool { return !s.hasShell() || s.backend.SharesFiles() }
 
-func (s *Sandbox) shellMode() shellMode {
-	if s.cfg.DisableShell {
-		return shellDisabled
+// withShell is text, and what the model can do with bash when it has it.
+func (s *Sandbox) withShell(text, hint string) string {
+	if !s.hasShell() {
+		return text
 	}
-	return shellEnabled
+	return text + hint
 }
 
-// Tools returns read, write, edit, and (unless DisableShell is true) bash, in
-// this order.
+// Tools returns read, write, edit and bash, in this order: without bash when
+// the Sandbox has no shell, and bash alone when its commands work on the files
+// of another machine.
 func (s *Sandbox) Tools() []models.Tool {
-	if s.cfg.DisableShell {
+	switch {
+	case !s.hasShell():
 		return []models.Tool{readTool{s}, writeTool{s}, editTool{s}}
+	case !s.sharesFiles():
+		return []models.Tool{bashTool{s}}
 	}
 	return []models.Tool{readTool{s}, writeTool{s}, editTool{s}, bashTool{s}}
 }
@@ -224,14 +264,6 @@ func specFor[In any](id, description string, effect models.ToolEffect, sequentia
 	return spec, nil
 }
 
-// findShell returns bash, or sh when no bash is found.
-func findShell() string {
-	if path, err := exec.LookPath("bash"); err == nil {
-		return path
-	}
-	return "sh"
-}
-
 // scratchpad returns the folder of session under the scratch directory. It
 // does not create it: the first command, background task or write that uses
 // it does.
@@ -260,13 +292,11 @@ func (s *Sandbox) MakeScratchpad(session models.SessionID) (string, error) {
 // Forget stops the background tasks of session, waits for them, and removes
 // its Scratchpad. A Session with neither is left as it is.
 func (s *Sandbox) Forget(session models.SessionID) error {
-	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
-		if err := bg.ForgetSession(session); err != nil {
-			// [LIVENESS] keep the local Scratchpad intact when remote task teardown fails so running tasks are not unlinked mid-write.
+	if s.backend.background != nil {
+		if err := s.backend.background.ForgetSession(session); err != nil {
+			// [DATA-LOSS] a task that could not be stopped still writes to the Scratchpad.
 			return err
 		}
-	} else {
-		s.tasks.forget(session)
 	}
 	if s.cfg.ScratchDir == "" {
 		return nil
@@ -281,64 +311,47 @@ func (s *Sandbox) Forget(session models.SessionID) error {
 	return nil
 }
 
-// workspace returns the workspace of session. For the built-in local backend it
-// is cleaned and made absolute; for a custom Executor it is returned verbatim so
-// remote paths and logical workspace identifiers stay intact.
+// workspace returns the workspace of session: an absolute folder of this
+// machine, or what Config.Workspace names when the files are elsewhere.
 func (s *Sandbox) workspace(session models.SessionID) (string, error) {
 	ws, err := s.cfg.Workspace(session)
 	if err != nil {
 		return "", fmt.Errorf("no workspace for Session %s: %w", session, err)
 	}
-	// [CONTRACT] a relative path is resolved against an absolute workspace only; unbound Sessions fall back to DefaultWorkspace when configured.
 	if ws == "" {
-		if s.cfg.DefaultWorkspace != "" {
-			return s.defaultWorkspaceDir()
-		}
-		return "", fmt.Errorf("no workspace for Session %s", session)
+		return s.defaultWorkspace(session)
 	}
-	if s.cfg.Executor != nil {
+	if !s.sharesFiles() {
 		return ws, nil
 	}
-	return filepath.Abs(ws)
+	// [SECURITY] a name that is no path would be a folder of the Daemon's own working directory.
+	if !filepath.IsAbs(ws) {
+		return "", fmt.Errorf("workspace %q is not an absolute local path", ws)
+	}
+	return filepath.Clean(ws), nil
 }
 
-// localWorkspace returns an absolute local workspace path for built-in host
-// file tools (read, write, edit, view). When a custom Executor is configured,
-// non-absolute opaque workspace identifiers (such as microvm://...) are refused
-// instead of resolving relative to the Daemon's working directory.
-func (s *Sandbox) localWorkspace(session models.SessionID) (string, error) {
-	ws, err := s.workspace(session)
-	if err != nil {
-		return "", err
+// defaultWorkspace returns the folder an unbound Session works in, which the
+// first use creates.
+func (s *Sandbox) defaultWorkspace(session models.SessionID) (string, error) {
+	dir := s.cfg.DefaultWorkspace
+	if dir == "" {
+		return "", fmt.Errorf("no workspace for Session %s", session)
 	}
-	if s.cfg.Executor != nil {
-		// [SECURITY] opaque remote workspace identifiers must not resolve against the Daemon's host working directory.
-		if !filepath.IsAbs(ws) {
-			return "", fmt.Errorf("workspace %q is not an absolute local path", ws)
-		}
-		return filepath.Clean(ws), nil
+	if err := os.MkdirAll(dir, dirMode); err != nil {
+		return "", fmt.Errorf("create default workspace %s: %w", dir, err)
 	}
-	return ws, nil
+	return dir, nil
 }
 
-// prepare decodes the arguments of use into args and returns the local
-// workspace of its Session for host file tools.
+// prepare decodes the arguments of use into args and returns the workspace of
+// its Session, or why the call cannot run.
 func (s *Sandbox) prepare(use models.ToolUse, args any) (ws string, failure string) {
-	return prepareWith(use, args, s.localWorkspace)
-}
-
-// prepareExec decodes the arguments of use into args and returns the workspace
-// of its Session for bash execution (verbatim for custom Executors).
-func (s *Sandbox) prepareExec(use models.ToolUse, args any) (ws string, failure string) {
-	return prepareWith(use, args, s.workspace)
-}
-
-func prepareWith(use models.ToolUse, args any, getWorkspace func(models.SessionID) (string, error)) (ws string, failure string) {
 	// [FAILURE-CLASS] arguments the runtime let through but that do not decode go back to the model.
 	if err := json.Unmarshal(use.Arguments, args); err != nil {
 		return "", "The arguments are not valid: " + err.Error() + "."
 	}
-	ws, err := getWorkspace(use.SessionID)
+	ws, err := s.workspace(use.SessionID)
 	if err != nil {
 		return "", "Cannot use the workspace: " + err.Error() + "."
 	}

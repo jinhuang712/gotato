@@ -10,8 +10,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 )
 
 const (

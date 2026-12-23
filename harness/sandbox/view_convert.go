@@ -15,7 +15,7 @@ import (
 // convert turns the file at path, in the format name, into a JPEG with sips,
 // in the Session's Scratchpad, and reads that.
 func (v *viewing) convert(path, name string) string {
-	if v.t.s.cfg.DisableShell {
+	if !v.t.s.hasShell() {
 		return fmt.Sprintf("%s is a %s image; only PNG, JPEG, GIF and WebP are supported without host image conversion.", path, name)
 	}
 	// [LIMITATION] only macOS ships a converter view can count on, so elsewhere the model is told how to convert.

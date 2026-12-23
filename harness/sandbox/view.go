@@ -36,7 +36,7 @@ func (s *Sandbox) BlindView() models.Tool {
 // Spec describes view, with the limit of its model in the description.
 func (t viewTool) Spec() models.ToolSpec {
 	spec := cloneSpec(t.s.viewSpec)
-	spec.Description = viewDescription(t.limits, t.s.system, t.s.shellMode())
+	spec.Description = viewDescription(t.limits, t.s.viewFormats())
 	if t.blind {
 		spec.Description = blindViewDescription
 	}
@@ -89,6 +89,10 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if err := ctx.Err(); err != nil {
 		return models.ToolResult{}, err
 	}
+	// [SECURITY] a path of another machine must not show the model a file of this one.
+	if !t.s.sharesFiles() {
+		return failedResult("The files of this Session are on another machine, where view cannot open them.", nil), nil
+	}
 	v := &viewing{t: t, ctx: ctx, session: use.SessionID}
 	ws, failure := t.s.prepare(use, &v.args)
 	if failure != "" {
@@ -133,18 +137,18 @@ func (v *viewing) run(f file) ([]shot, string) {
 // load reads and measures the image of f, converting a format a model
 // does not take.
 func (v *viewing) load(f file) string {
-	path, mode := f.path, v.t.s.shellMode()
+	path := f.path
 	// The head tells what the file is, so a file that is no image, of any size, is not read whole.
 	head, err := readHead(path, headBytes)
 	if err != nil {
-		return describeUnreadable(path, err, mode)
+		return v.t.s.describeUnreadable(path, err)
 	}
 	format := sniffImage(head)
 	switch {
 	case format.foreign:
 		return v.convert(path, format.name)
 	case format.mime == "":
-		if mode == shellDisabled {
+		if !v.t.s.hasShell() {
 			return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP.", path)
 		}
 		return fmt.Sprintf("%s is not an image view shows: it shows PNG, JPEG, GIF and WebP, and converts HEIC, TIFF and BMP. "+
@@ -152,7 +156,7 @@ func (v *viewing) load(f file) string {
 	}
 	data, err := f.read()
 	if err != nil {
-		return describeUnreadable(path, err, mode)
+		return v.t.s.describeUnreadable(path, err)
 	}
 	v.pic = picture{data: data, format: format}
 	return v.measure()
@@ -218,12 +222,9 @@ func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	p := v.pic
 	// [LIVENESS] decoding holds 4 bytes a pixel twice over, so a huge image would take the machine's memory.
 	if p.width*p.height > maxDecodePixels {
-		if v.t.s.cfg.DisableShell {
-			return nil, fmt.Sprintf("%s is %s pixels, more than the %d view decodes.",
-				v.args.Path, describeSize(p.width, p.height), maxDecodePixels)
-		}
-		return nil, fmt.Sprintf("%s is %s pixels, more than the %d view decodes. Shrink it with bash into $%s and view that.",
-			v.args.Path, describeSize(p.width, p.height), maxDecodePixels, contract.ScratchpadEnv)
+		return nil, v.t.s.withShell(fmt.Sprintf("%s is %s pixels, more than the %d view decodes.",
+			v.args.Path, describeSize(p.width, p.height), maxDecodePixels),
+			" Shrink it with bash into $"+contract.ScratchpadEnv+" and view that.")
 	}
 	stored, err := decodeRGBA(p.data)
 	if err != nil {
@@ -241,7 +242,7 @@ func (v *viewing) render(area image.Rectangle) ([]shot, string) {
 	}
 	// [LIMITATION] the runtime drops a result whose Message passes its limit, and a JPEG below the lower quality reads worse than a smaller region.
 	if len(first.data) > v.t.limits.bytes {
-		return nil, describeTooManyBytes(v.args.Path, first, v.t.limits.bytes, v.t.s.shellMode())
+		return nil, v.t.s.describeTooManyBytes(v.args.Path, first, v.t.limits.bytes)
 	}
 	shots, lost := withDetail(img, first, v.t.limits)
 	if len(lost) == 0 {

@@ -42,16 +42,29 @@ func (o *output) text() string {
 	if !whole {
 		to++
 	}
-	// The read that returns just the lines left out, when the cut falls between lines.
+	// How to read just the lines left out, when the cut falls between lines.
 	how := ""
 	if complete && whole && bytes.HasSuffix(first, []byte("\n")) {
-		how = fmt.Sprintf(" Read them with read, offset=%d and limit=%d.", from, to-from+1)
+		how = o.readOn(from, to)
 	}
 	note := fmt.Sprintf("[Output cut here: lines %d to %d of %d, %d of %d bytes.%s %s]\n", from, to, total, o.total-len(first)-len(last), o.total, how, o.kept(saved, err))
 	if !bytes.HasSuffix(first, []byte("\n")) {
 		note = "\n" + note
 	}
 	return string(first) + note + string(last)
+}
+
+// readHint says how the lines from and to of a saved output, and those between,
+// are read.
+type readHint func(from, to int) string
+
+func readWithRead(from, to int) string {
+	return fmt.Sprintf(" Read them with read, offset=%d and limit=%d.", from, to-from+1)
+}
+
+// readWithBash is for an output that is saved where only commands reach it.
+func readWithBash(from, to int) string {
+	return fmt.Sprintf(" Read them with bash, for example: sed -n '%d,%dp' on that file.", from, to)
 }
 
 // kept says how much of the output the file at saved holds, or why there is

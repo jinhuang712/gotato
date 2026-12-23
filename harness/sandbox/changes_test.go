@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -66,7 +67,7 @@ func TestBashCountsTheChangesPastTheList(t *testing.T) {
 // not named.
 func TestBashTracksNoWorkspacePastTheLimit(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	s.trackLimit = 2
+	localShellOf(t, s).trackLimit = 2
 	for _, name := range []string{"a", "b", "c"} {
 		writeFile(t, filepath.Join(ws, name), "x")
 	}
@@ -147,8 +148,9 @@ func TestBashWalksAFolderOnce(t *testing.T) {
 	inner := filepath.Join(outer, "inner")
 	writeFile(t, filepath.Join(inner, "keep"), "x")
 	b := newBound(t, inner, outer, outer)
-	if roots := b.trackRoots(b.ws); !slices.Equal(roots, []string{b.ws, outer}) {
-		t.Errorf("roots = %v, want the Workspace and the outer folder", roots)
+	watched := localShellOf(t, b.Sandbox).watchedFolders(b.ws)
+	if len(watched) != 2 || watched[0].named != b.ws || watched[1].named != outer {
+		t.Errorf("folders = %v, want the Workspace and the outer folder", watched)
 	}
 	if got := b.changed(t, "echo y > '"+inner+"/keep'"); !slices.Equal(got, []string{filepath.Join(inner, "keep")}) {
 		t.Errorf("changed = %v, want the file once", got)
@@ -163,7 +165,7 @@ func TestBashLimitsEachFolderOnItsOwn(t *testing.T) {
 		writeFile(t, filepath.Join(huge, name), "x")
 	}
 	b := newBound(t, huge, small)
-	b.trackLimit = 2
+	localShellOf(t, b.Sandbox).trackLimit = 2
 	got := b.changed(t, "rm '"+huge+"/a'; echo y > '"+small+"/new'; echo z > '"+b.ws+"/own'")
 	want := []string{filepath.Join(b.ws, "own"), filepath.Join(small, "new")}
 	slices.Sort(want)
@@ -186,5 +188,21 @@ func TestBashIgnoresPythonCacheAndNoOpEdits(t *testing.T) {
 	want := []contract.ChangedFile{{Path: filepath.Join(ws, "same.txt")}}
 	if got := changedOf(t, r.Metadata); !slices.Equal(got, want) {
 		t.Fatalf("changed = %+v, want only %+v", got, want)
+	}
+}
+
+// A folder reached through a link is walked like any other, and its files are
+// named as the person reaches them. One bound by its own path as well counts
+// once.
+func TestBashNamesTheFilesOfAFolderBehindALink(t *testing.T) {
+	kept := t.TempDir()
+	b := newBound(t, kept)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(kept, link); err != nil {
+		t.Fatal(err)
+	}
+	b.ws = link
+	if got, want := b.changed(t, "echo x > new"), []string{filepath.Join(link, "new")}; !slices.Equal(got, want) {
+		t.Errorf("changed = %v, want %v", got, want)
 	}
 }

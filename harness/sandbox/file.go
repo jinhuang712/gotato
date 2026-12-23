@@ -139,16 +139,12 @@ func below(dir, path string) (string, bool) {
 
 // describeUnreadable says why read or view cannot use the file at path, with
 // the way that is left when the model has a shell.
-func describeUnreadable(path string, err error, mode shellMode) string {
+func (s *Sandbox) describeUnreadable(path string, err error) string {
 	switch {
-	case errors.Is(err, fs.ErrNotExist) && mode == shellDisabled:
-		return fmt.Sprintf("File not found: %s. Check the path.", path)
 	case errors.Is(err, fs.ErrNotExist):
-		return fmt.Sprintf("File not found: %s. Check the path, or look for the file with bash (ls, fd, find).", path)
-	case errors.Is(err, errFolder) && mode == shellDisabled:
-		return fmt.Sprintf("%s is a directory, not a file.", path)
+		return s.withShell("File not found: "+path+". Check the path", ", or look for the file with bash (ls, fd, find)") + "."
 	case errors.Is(err, errFolder):
-		return fmt.Sprintf("%s is a directory. List it with bash, for example: ls -la %s", path, path)
+		return s.withShell(path+" is a directory.", " List it with bash, for example: ls -la "+path)
 	}
 	return fmt.Sprintf("Cannot read %s: %v.", path, err)
 }

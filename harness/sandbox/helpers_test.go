@@ -38,6 +38,16 @@ func newTestSandbox(t *testing.T) (*Sandbox, string) {
 	return s, ws
 }
 
+// localShellOf returns the shell of this machine that s runs its commands in.
+func localShellOf(t *testing.T, s *Sandbox) *localShell {
+	t.Helper()
+	shell, ok := s.backend.Executor.(*localShell)
+	if !ok {
+		t.Fatalf("the backend is %T, want the local shell", s.backend.Executor)
+	}
+	return shell
+}
+
 // tool returns the Sandbox tool with the given ID.
 func tool(t *testing.T, s *Sandbox, id string) models.Tool {
 	t.Helper()

@@ -27,15 +27,20 @@ const megapixel = 1_000_000
 // estimate the description gives a model.
 const pixelsPerToken = 750
 
+// viewFormats names the formats view shows, with those it converts only where
+// it converts them.
+func (s *Sandbox) viewFormats() string {
+	const shown = "PNG, JPEG, GIF or WebP"
+	if s.system != "darwin" || !s.hasShell() {
+		return shown
+	}
+	return shown + ", and HEIC, TIFF or BMP, which it converts itself"
+}
+
 // viewDescription is the description of view that a model held to l reads:
 // what a call returns, the limit and the cost, then 2 calls on one photo with
 // what each sends, worked out as a call works it out.
-func viewDescription(l imageLimits, system string, mode shellMode) string {
-	formats := "PNG, JPEG, GIF or WebP"
-	// The formats view converts are named only where it converts them.
-	if system == "darwin" && mode == shellEnabled {
-		formats += ", and HEIC, TIFF or BMP, which it converts itself"
-	}
+func viewDescription(l imageLimits, formats string) string {
 	example := func(args, what string, area image.Rectangle, factor int) string {
 		width, height := l.fit(area.Dx(), area.Dy())
 		if factor > 1 {

@@ -174,7 +174,7 @@ func TestBashFindsTheCommandDir(t *testing.T) {
 	}
 	t.Setenv("PATH", theirs+string(os.PathListSeparator)+os.Getenv("PATH"))
 	s, _ := newTestSandbox(t)
-	s.cfg.CommandDir = ours
+	localShellOf(t, s).commandDir = ours
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "gotato-test-only; gotato-test-both"})
 	if got := textOf(r); got != "ours\ntheirs\n" {
 		t.Fatalf("text = %q", got)

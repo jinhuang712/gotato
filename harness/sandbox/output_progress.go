@@ -19,10 +19,6 @@ const (
 	progressMaxBytes  = 1 << 20
 )
 
-// startProgress reports pending output every progressInterval until the
-// returned function is called, which then reports what is left.
-func (o *output) startProgress() (stop func()) { return o.progress.start() }
-
 // progressTracker batches command output bytes and flushes UTF-8-aligned
 // progress reports within runtime piece and byte limits.
 type progressTracker struct {
@@ -47,6 +43,8 @@ func (p *progressTracker) append(chunk []byte) {
 	p.pending = append(p.pending, chunk[:max(0, min(room, len(chunk)))]...)
 }
 
+// start reports what is pending every progressInterval until the returned
+// function is called, which then reports what is left.
 func (p *progressTracker) start() (stop func()) {
 	if p.report == nil {
 		return func() {}

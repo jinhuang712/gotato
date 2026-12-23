@@ -119,7 +119,7 @@ func (s *Sandbox) sweepEntries(entries []fs.DirEntry, snapshotGen uint64, keep, 
 	tasks := folderNamesSet(s.runningTaskSessions())
 	runningNames := folderNamesSet(running)
 	keepNames := folderNamesSet(keep)
-	now := s.currentTime()
+	now := s.now()
 	var errs []error
 	for _, entry := range entries {
 		name := entry.Name()
@@ -187,25 +187,13 @@ func latestModTime(dir string) (time.Time, bool) {
 	return latest, true
 }
 
-// runningTaskSessions returns the Session IDs that currently own a running
-// background task, including tasks delegated to a BackgroundExecutor.
-// [LIVENESS] never remove the Scratchpad of a Session with a running background task.
+// runningTaskSessions returns the Sessions that own a running background task.
 func (s *Sandbox) runningTaskSessions() map[string]bool {
-	active := map[string]bool{}
-	if bg, ok := s.cfg.Executor.(BackgroundExecutor); ok {
-		for _, t := range bg.Tasks() {
-			if t.Running {
-				active[string(t.Session)] = true
-			}
+	running := map[string]bool{}
+	for _, t := range s.Tasks() {
+		if t.Running {
+			running[t.Session] = true
 		}
 	}
-	s.tasks.addRunningSessions(active)
-	return active
-}
-
-func (s *Sandbox) currentTime() time.Time {
-	if s.now != nil {
-		return s.now()
-	}
-	return time.Now()
+	return running
 }

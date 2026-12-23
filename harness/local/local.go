@@ -171,7 +171,7 @@ func (l *Local) harnessConfig(cfg Config, d harnessDeps) harness.Config {
 		Describe:         describeWith(d.reg, d.outside),
 		FilesDir:         filepath.Join(cmp.Or(cfg.DataDir, d.temp), filesDir),
 		DescribeFile:     sandbox.DescribeFile,
-		Tasks:            taskSource{l.sandbox},
+		Tasks:            l.sandbox,
 		Workspaces:       d.named,
 		Rules:            rulesSvc,
 		Proposals:        propsSvc,
@@ -377,20 +377,4 @@ func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]cont
 		}
 		return rules, skills, problems
 	}
-}
-
-// taskSource shows the sandbox's background tasks in the Daemon's wire form.
-type taskSource struct{ *sandbox.Sandbox }
-
-// Tasks lists every task, newest first.
-func (t taskSource) Tasks() []contract.TaskInfo {
-	tasks := t.Sandbox.Tasks()
-	out := make([]contract.TaskInfo, len(tasks))
-	for i, task := range tasks {
-		out[i] = contract.TaskInfo{
-			ID: task.ID, Session: string(task.Session), Command: task.Command, PID: task.PID, Log: task.Log,
-			StartedAt: task.StartedAt, EndedAt: task.EndedAt, Running: task.Running, ExitCode: task.ExitCode,
-		}
-	}
-	return out
 }

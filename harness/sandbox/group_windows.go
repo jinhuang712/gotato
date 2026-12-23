@@ -17,7 +17,7 @@ func groupAttr() *syscall.SysProcAttr {
 
 // waitGroupGone is a no-op on Windows, where cmd.Wait bounds the task lifecycle
 // and taskkill /T terminates the process tree.
-func waitGroupGone(int, <-chan struct{}) bool { return true }
+func waitGroupGone(int, <-chan struct{}) {}
 
 // stopGroup ends the process pid and every process it started, with the
 // system's taskkill, at once: Windows gives a console command no signal it
@@ -32,3 +32,7 @@ func stopGroup(pid int, done <-chan struct{}) {
 	case <-drain.C:
 	}
 }
+
+// stopHint returns the command that stops the process pid and every process it
+// started.
+func stopHint(pid string) string { return "taskkill /T /F /PID " + pid }

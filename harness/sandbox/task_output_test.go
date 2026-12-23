@@ -59,7 +59,7 @@ func TestTaskBytesText(t *testing.T) {
 				t.Fatal(err)
 			}
 			s, _ := newTestSandbox(t)
-			s.tasks.list = []*task{{info: Task{ID: "t", Log: path, Running: c.running}, done: closedChan()}}
+			localShellOf(t, s).tasks.list = []*task{{info: contract.TaskInfo{ID: "t", Log: path, Running: c.running}, done: closedChan()}}
 			got := readOutput(t, s, "t", c.from, c.limit)
 			want := contract.TaskOutput{Text: c.text, From: c.start, Next: c.end, Size: int64(len(c.log)), Running: c.running}
 			if got != want {

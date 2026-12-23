@@ -31,8 +31,8 @@ func TestWriteThroughALinkToNoFileYet(t *testing.T) {
 // Without a shell a folder is refused in words that hold for each tool.
 func TestAFolderIsNoFile(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	s.cfg.DisableShell = true
-	want := ws + " is a directory, not a file."
+	s.backend = backend{}
+	want := ws + " is a directory."
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "."})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, want)

@@ -38,8 +38,12 @@ const (
 // the first and the last bytes for the result, all bytes in memory or in a
 // file up to maxSaved, and streams throttled progress through its tracker.
 type output struct {
-	dir      string
-	spill    outputSpillFunc
+	dir string
+	// spill saves a cut output elsewhere when the Executor keeps its own files,
+	// and is nil otherwise.
+	spill outputSpillFunc
+	// readOn is how the model is told to read the lines left out.
+	readOn   readHint
 	maxSaved int
 	maxDir   int
 
@@ -59,16 +63,16 @@ type output struct {
 	progress progressTracker
 }
 
+// outputSpillFunc saves a cut output and returns the reference shown to the
+// model.
+type outputSpillFunc func(name string, data []byte) (string, error)
+
 // newOutput returns an output that keeps a cut output in dir and reports
 // progress to progress, which may be nil.
 func newOutput(dir string, progress models.ToolProgressFunc) *output {
-	return newOutputWithSpill(dir, nil, progress)
-}
-
-func newOutputWithSpill(dir string, spill outputSpillFunc, progress models.ToolProgressFunc) *output {
 	return &output{
 		dir:      dir,
-		spill:    spill,
+		readOn:   readWithRead,
 		maxSaved: maxSavedOutputBytes,
 		maxDir:   maxSessionOutputsBytes,
 		sum:      sha256.New(),
@@ -161,11 +165,17 @@ func (o *output) create() (*os.File, error) {
 	return os.CreateTemp(o.dir, ".output-*.tmp")
 }
 
-// discard removes an unsaved temporary spill file if one is still open.
+// errDiscarded is why nothing more of an output is kept.
+var errDiscarded = errors.New("the output was discarded")
+
+// discard ends the output: its temporary file goes, and what a command that is
+// still being ended prints after this is dropped.
 func (o *output) discard() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.dropTemp()
+	// [LIVENESS] a canceled command that prints on would fill a new temporary file that nobody removes.
+	o.err = errDiscarded
 }
 
 func (o *output) dropTemp() {

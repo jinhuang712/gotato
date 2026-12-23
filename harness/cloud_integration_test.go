@@ -41,7 +41,7 @@ func (s cloudRegistrySource) Load(workspace string) (registry.WorkspaceData, err
 type cloudRemoteExec struct {
 	mu      sync.Mutex
 	spilled map[string][]byte
-	tasks   []sandbox.Task
+	tasks   []contract.TaskInfo
 	closed  atomic.Bool
 }
 
@@ -70,26 +70,14 @@ func (e *cloudRemoteExec) StartBackground(session models.SessionID, _, _, comman
 	defer e.mu.Unlock()
 	id := fmt.Sprintf("vm-task-%d", len(e.tasks)+1)
 	logRef := "$" + contract.ScratchpadEnv + "/" + id + ".log"
-	e.tasks = append(e.tasks, sandbox.Task{ID: id, Session: session, Command: command, Log: logRef, StartedAt: time.Now(), Running: true})
+	e.tasks = append(e.tasks, contract.TaskInfo{ID: id, Session: string(session), Command: command, Log: logRef, StartedAt: time.Now(), Running: true})
 	return sandbox.BackgroundStart{ID: id, Log: logRef}, nil
 }
 
-func (e *cloudRemoteExec) Tasks() []sandbox.Task {
+func (e *cloudRemoteExec) Tasks() []contract.TaskInfo {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return slices.Clone(e.tasks)
-}
-
-func (e *cloudRemoteExec) Running() int {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	n := 0
-	for _, tk := range e.tasks {
-		if tk.Running {
-			n++
-		}
-	}
-	return n
 }
 
 func (e *cloudRemoteExec) StopTask(id string) error {
@@ -106,21 +94,8 @@ func (e *cloudRemoteExec) StopTask(id string) error {
 }
 
 func (e *cloudRemoteExec) ForgetSession(models.SessionID) error { return nil }
+func (e *cloudRemoteExec) SharesFiles() bool                    { return false }
 func (e *cloudRemoteExec) Close() error                         { e.closed.Store(true); return nil }
-
-type cloudTaskAdapter struct{ *sandbox.Sandbox }
-
-func (a cloudTaskAdapter) Tasks() []contract.TaskInfo {
-	tasks := a.Sandbox.Tasks()
-	out := make([]contract.TaskInfo, len(tasks))
-	for i, tk := range tasks {
-		out[i] = contract.TaskInfo{
-			ID: tk.ID, Session: string(tk.Session), Command: tk.Command, Log: tk.Log,
-			StartedAt: tk.StartedAt, EndedAt: tk.EndedAt, Running: tk.Running,
-		}
-	}
-	return out
-}
 
 // A zero-shell K8s-style cloud Harness combines split Records/Liveness, custom
 // ResolveWorkspace, AttachmentStore, factory-only NewModel, Admitter, DB-backed
@@ -319,8 +294,8 @@ func runRemotePodA(t *testing.T, cliA *client.Client, modelA *testkit.FakeModel)
 	if !strings.Contains(toolResultText(reqsA[1], "b1"), "$"+contract.ScratchpadEnv+"/output-") {
 		t.Errorf("bash spill result = %q, want $GOTATO_SCRATCHPAD/output-...", toolResultText(reqsA[1], "b1"))
 	}
-	if !strings.Contains(toolResultError(reqsA[1], "r1"), "not an absolute local path") {
-		t.Errorf("host read on remote workspace = %q, want refusal", toolResultError(reqsA[1], "r1"))
+	if !strings.Contains(toolResultError(reqsA[1], "r1"), `unknown tool "read"`) {
+		t.Errorf("host read on remote workspace = %q, want no such tool", toolResultError(reqsA[1], "r1"))
 	}
 	tasks, err := cliA.Tasks(ctx)
 	if err != nil || len(tasks) != 1 || !tasks[0].Running {
@@ -373,7 +348,7 @@ func newRemoteCloudPod(t *testing.T, shared store.Store, lookup models.Tool, exe
 		Store:        shared,
 		NewModel:     func(string, string) (models.Model, error) { return model, nil },
 		Tools:        sb.Tools(),
-		Tasks:        cloudTaskAdapter{sb},
+		Tasks:        sb,
 		ToolProvider: provider,
 		Forget:       func(id models.SessionID) { _ = sb.Forget(id) },
 	})

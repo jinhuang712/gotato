@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -147,5 +148,17 @@ func TestBashProgressPieceSize(t *testing.T) {
 	}
 	if total != 20000 {
 		t.Fatalf("progress carried %d bytes", total)
+	}
+}
+
+// A call may ask for any number of seconds, and one far past the bound does not
+// wrap round to a command that is stopped at once.
+func TestTimeoutOfStaysWithinItsBounds(t *testing.T) {
+	for seconds, want := range map[int]time.Duration{
+		-1: defaultTimeout, 0: defaultTimeout, 5: 5 * time.Second, 3601: maxTimeout, 10_000_000_000: maxTimeout,
+	} {
+		if got := timeoutOf(seconds); got != want {
+			t.Errorf("timeoutOf(%d) = %v, want %v", seconds, got, want)
+		}
 	}
 }

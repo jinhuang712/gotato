@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// groupPollInterval is how often we check whether a process group whose leader
-// exited still holds live descendant processes.
+// groupPollInterval is the time between two looks at a process group whose
+// leader exited.
 const groupPollInterval = 25 * time.Millisecond
 
 // groupAttr starts a command as the leader of a process group of its own,
@@ -19,77 +19,54 @@ func groupAttr() *syscall.SysProcAttr { return &syscall.SysProcAttr{Setpgid: tru
 // groupAlive reports whether any process still belongs to process group pid.
 // POSIX guarantees pgid cannot be reused while any member remains in the group.
 func groupAlive(pid int) bool {
+	// [SECURITY] kill reads a group of 0 as the Daemon's own.
 	if pid <= 0 {
 		return false
 	}
 	return !errors.Is(syscall.Kill(-pid, 0), syscall.ESRCH)
 }
 
-// waitGroupGone waits until no process remains in process group pid, or until
-// stop is closed (if non-nil). It returns true once the group is empty.
-func waitGroupGone(pid int, stop <-chan struct{}) bool {
-	if !groupAlive(pid) {
-		return true
-	}
+// waitGroupGone waits until no process remains in the process group pid leads,
+// or until stop gives a value or is closed.
+func waitGroupGone[T any](pid int, stop <-chan T) {
 	tick := time.NewTicker(groupPollInterval)
 	defer tick.Stop()
-	for {
+	for groupAlive(pid) {
 		select {
 		case <-stop:
-			return !groupAlive(pid)
+			return
 		case <-tick.C:
-			if !groupAlive(pid) {
-				return true
-			}
 		}
 	}
 }
 
-// stopGroup ends every process in the group pid leads: SIGTERM, then SIGKILL
-// after killGrace if either done is still open or any descendant remains in the
-// process group. It returns once done is closed and the group has emptied (or
-// after a bounded wait past SIGKILL so an unkillable process cannot hang Close).
+// stopGroup ends every process in the group pid leads. It returns once done is
+// closed and the group is empty: after SIGTERM, or, when that takes longer than
+// killGrace, after SIGKILL, for which it waits as long again and no longer.
 func stopGroup(pid int, done <-chan struct{}) {
 	// [LIVENESS] the whole group is signaled, so a child the command started does not outlive it.
 	_ = syscall.Kill(-pid, syscall.SIGTERM)
-	deadline := time.NewTimer(killGrace)
-	defer deadline.Stop()
-	if waitDoneAndGroup(pid, done, deadline.C) {
+	if endedInTime(pid, done) {
 		return
 	}
-	// [LIVENESS] a group or descendant that ignores SIGTERM is killed.
+	// [LIVENESS] a group that ignores SIGTERM is killed, and one that cannot be killed does not hold Close.
 	_ = syscall.Kill(-pid, syscall.SIGKILL)
-	drain := time.NewTimer(killGrace)
-	defer drain.Stop()
-	waitDoneAndGroup(pid, done, drain.C)
+	endedInTime(pid, done)
 }
 
-// waitDoneAndGroup waits until both done is closed and process group pid has
-// no live members, or until deadline fires.
-func waitDoneAndGroup(pid int, done <-chan struct{}, deadline <-chan time.Time) bool {
+// endedInTime waits for killGrace at most, and reports whether done was closed
+// and the group pid leads was empty by then.
+func endedInTime(pid int, done <-chan struct{}) bool {
+	deadline := time.NewTimer(killGrace)
+	defer deadline.Stop()
 	select {
 	case <-done:
-	case <-deadline:
+		waitGroupGone(pid, deadline.C)
+		return !groupAlive(pid)
+	case <-deadline.C:
 		return false
 	}
-	return waitGroupUntil(pid, deadline)
 }
 
-// waitGroupUntil polls until process group pid is empty or deadline fires.
-func waitGroupUntil(pid int, deadline <-chan time.Time) bool {
-	if !groupAlive(pid) {
-		return true
-	}
-	tick := time.NewTicker(groupPollInterval)
-	defer tick.Stop()
-	for {
-		select {
-		case <-deadline:
-			return !groupAlive(pid)
-		case <-tick.C:
-			if !groupAlive(pid) {
-				return true
-			}
-		}
-	}
-}
+// stopHint returns the shell command that stops the process group pid leads.
+func stopHint(pid string) string { return "kill -- -" + pid }
