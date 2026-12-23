@@ -95,6 +95,20 @@ func TestLoadRefusesABadTask(t *testing.T) {
 	}
 }
 
+// A task named by a relative folder keeps an absolute one, since its check runs
+// in the workspace.
+func TestATaskFromARelativeFolderFindsItsCheck(t *testing.T) {
+	dir := writeTask(t, "t", `{"id":"t","limit_seconds":1,"prompts":["a"]}`)
+	t.Chdir(filepath.Dir(dir))
+	tk, err := Load("t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !filepath.IsAbs(tk.Check()) || !filepath.IsAbs(tk.Files()) {
+		t.Errorf("the check is %s and the files are %s", tk.Check(), tk.Files())
+	}
+}
+
 // A task states the soft ceiling its conversation compacts past, or none.
 func TestATaskStatesItsSoftCeiling(t *testing.T) {
 	for spec, want := range map[string]int{

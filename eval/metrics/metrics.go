@@ -97,8 +97,15 @@ type Result struct {
 	Counts map[string]int `json:"counts,omitempty"`
 }
 
+// Verdict is what the check of a task said of a trial.
+type Verdict struct {
+	Pass bool
+	// Output is what the check printed.
+	Output string
+}
+
 // Of computes every reading of one trial.
-func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
+func Of(tr trace.Trace, verdict Verdict, counts []task.Count) Result {
 	errs, recovered := ToolErrors(tr.Calls)
 	closed, merges := Compactions(tr.Marks)
 	subagents, subTurns := Subagents(tr.Calls)
@@ -108,8 +115,9 @@ func Of(tr trace.Trace, pass bool, counts []task.Count) Result {
 		CompactionFailures: FailedCompactions(tr.Marks),
 		CompactionSeconds:  CompactionSeconds(tr.Marks),
 		RecapCostUSD:       recapSpent(tr),
-		Pass:               pass,
-		FalseCompletion:    FalseCompletion(tr, pass),
+		Pass:               verdict.Pass,
+		Score:              Score(verdict.Output),
+		FalseCompletion:    FalseCompletion(tr, verdict.Pass),
 		WallSeconds:        tr.Process.WallSeconds,
 		Requests:           len(tr.Requests),
 		ToolCalls:          len(tr.Calls),

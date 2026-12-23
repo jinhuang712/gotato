@@ -73,6 +73,10 @@ func (c Count) ArgsPattern() *regexp.Regexp { return c.args }
 // holds a prompt, a positive limit, files/ and check.sh. It also checks the
 // soft ceiling, counts and optional MCP configuration.
 func Load(dir string) (Task, error) {
+	dir, err := filepath.Abs(dir)
+	if err != nil {
+		return Task{}, fmt.Errorf("task: %w", err)
+	}
 	raw, err := os.ReadFile(filepath.Join(dir, specFile))
 	if err != nil {
 		return Task{}, fmt.Errorf("task: %w", err)

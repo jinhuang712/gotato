@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
 	"github.com/jinhuang712/gotato/eval/metrics"
@@ -25,6 +26,8 @@ type stubAdapter struct {
 	solved string
 	final  string
 	block  bool
+	// silent is what an agent that got no answer from the model says.
+	silent string
 	runs   atomic.Int32
 }
 
@@ -40,6 +43,9 @@ func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result,
 		case <-time.After(job.Limit):
 			process.TimedOut = true
 		}
+	}
+	if s.silent != "" {
+		return adapter.Result{Stderr: s.silent}, nil
 	}
 	if s.solved != "" {
 		if err := os.WriteFile(filepath.Join(job.Dir, "answer.txt"), []byte(s.solved), 0o644); err != nil {
@@ -77,14 +83,20 @@ func stubTask(t *testing.T, root, id string) task.Task {
 }
 
 // testRunner is a runner over a stub, at $1 per million input tokens.
-func testRunner(t *testing.T, a adapter.Adapter, maxCost float64) (*runner, *bytes.Buffer) {
+func testRunner(t *testing.T, a adapter.Adapter) *runner {
 	t.Helper()
-	var log bytes.Buffer
-	rates := catalog.Rates{Input: 1}
 	return &runner{
-		adapter: a, dir: t.TempDir(), model: "p/m", trials: 1, maxCost: maxCost,
-		env: trace.Env{Rates: &rates}, log: &log, checkLimit: time.Minute,
-	}, &log
+		adapter: a, run: &run{path: t.TempDir()}, checkLimit: time.Minute,
+		env: trace.Env{Model: "p/m", Rates: &catalog.Rates{Input: 1}},
+	}
+}
+
+// playAll plays each of tasks once with r under maxCost, and returns the log
+// and the error of the pool.
+func playAll(ctx context.Context, r *runner, maxCost float64, tasks ...task.Task) (string, error) {
+	var log bytes.Buffer
+	err := newPool(maxCost, &log, &costs{}).play(ctx, slotsOf(tasks, 1, r))
+	return log.String(), err
 }
 
 // A trial passes when its check passes in the workspace the agent worked in,
@@ -94,11 +106,11 @@ func TestTrialsPassOrFailByTheCheck(t *testing.T) {
 	root := t.TempDir()
 	tk := stubTask(t, root, "answer")
 	for _, solved := range []string{"42", "41"} {
-		r, _ := testRunner(t, &stubAdapter{solved: solved}, 10)
-		if err := r.runAll(context.Background(), []task.Task{tk}); err != nil {
+		r := testRunner(t, &stubAdapter{solved: solved})
+		if _, err := playAll(t.Context(), r, 10, tk); err != nil {
 			t.Fatal(err)
 		}
-		lines, err := readLines(filepath.Join(r.dir, trialsFile))
+		lines, err := readTrials(filepath.Join(r.run.path, trialsFile))
 		if err != nil || len(lines) != 1 {
 			t.Fatalf("lines = %v, %v", lines, err)
 		}
@@ -117,19 +129,19 @@ func TestTrialsPassOrFailByTheCheck(t *testing.T) {
 func TestARunRecordsTheTrialsOfSharedTasks(t *testing.T) {
 	shared := t.TempDir()
 	public, private := stubTask(t, shared, "public"), stubTask(t, t.TempDir(), "private")
-	r, _ := testRunner(t, &stubAdapter{solved: "42"}, 10)
-	r.record, r.shared = filepath.Join(t.TempDir(), "runs", "run.jsonl"), shared
-	if err := r.runAll(context.Background(), []task.Task{public, private}); err != nil {
+	r := testRunner(t, &stubAdapter{solved: "42"})
+	r.run.record, r.run.shared = filepath.Join(t.TempDir(), "runs", "run.jsonl"), []string{public.ID}
+	if _, err := playAll(t.Context(), r, 10, public, private); err != nil {
 		t.Fatal(err)
 	}
-	recorded, err := readLines(r.record)
+	recorded, err := readTrials(r.run.record)
 	if err != nil || len(recorded) != 1 || recorded[0].Task != "public" {
 		t.Fatalf("recorded %v, %v; want the trial of public alone", recorded, err)
 	}
 	if l := recorded[0]; l.Dir != "" || l.Trace.Final.Text != "" || l.Metrics.CostUSD == nil {
 		t.Errorf("the recorded line is not stripped, or lost its readings: %+v", l)
 	}
-	if all, _ := readLines(filepath.Join(r.dir, trialsFile)); len(all) != 2 {
+	if all, _ := readTrials(filepath.Join(r.run.path, trialsFile)); len(all) != 2 {
 		t.Errorf("the run's own folder holds %d trials, want 2", len(all))
 	}
 }
@@ -142,7 +154,7 @@ func TestACheckReadsTheLastText(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, final := range []string{"It is in b.py.\nANSWER: 42", "ANSWER: 41"} {
-		r, _ := testRunner(t, &stubAdapter{final: final}, 10)
+		r := testRunner(t, &stubAdapter{final: final})
 		l, err := r.trial(context.Background(), tk, 1)
 		if err != nil {
 			t.Fatal(err)
@@ -150,7 +162,7 @@ func TestACheckReadsTheLastText(t *testing.T) {
 		if l.Metrics.Pass != strings.HasSuffix(final, "42") {
 			t.Errorf("final %q: pass %v", final, l.Metrics.Pass)
 		}
-		if kept, err := os.ReadFile(filepath.Join(r.dir, l.Dir, finalFileName)); err != nil || string(kept) != final {
+		if kept, err := os.ReadFile(filepath.Join(r.run.path, l.Dir, finalFile)); err != nil || string(kept) != final {
 			t.Errorf("kept %q, %v", kept, err)
 		}
 	}
@@ -168,7 +180,7 @@ func TestACheckThatCountsGivesAScore(t *testing.T) {
 		if err := os.WriteFile(tk.Check(), []byte(script+"\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		r, _ := testRunner(t, &stubAdapter{final: "done"}, 10)
+		r := testRunner(t, &stubAdapter{final: "done"})
 		l, err := r.trial(context.Background(), tk, 1)
 		if err != nil {
 			t.Fatal(err)
@@ -191,29 +203,81 @@ func TestTheRunStopsAtItsMaxCost(t *testing.T) {
 	root := t.TempDir()
 	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b"), stubTask(t, root, "c")}
 	stub := &stubAdapter{solved: "42"}
-	r, log := testRunner(t, stub, 1.5)
-	err := r.runAll(context.Background(), tasks)
+	log, err := playAll(t.Context(), testRunner(t, stub), 1.5, tasks...)
 	if !errors.Is(err, errCostCap) {
 		t.Fatalf("err = %v, want the cost cap", err)
 	}
 	if stub.runs.Load() != 2 {
 		t.Errorf("trials run = %d, want 2: the second reaches the cap", stub.runs.Load())
 	}
-	if !strings.Contains(log.String(), "1 of 3 trials not started") {
+	if !strings.Contains(log, "1 of 3 trials not started") {
 		t.Errorf("the log does not say what was not started:\n%s", log)
 	}
 }
 
-// The line of a trial says how many of its sub-agents its cost leaves out.
-func TestTheLineOfATrialNamesWhatItsCostLeavesOut(t *testing.T) {
-	for unpriced, want := range map[int]string{
-		0: "$0.0100  0 calls", 1: "$0.0100 and 1 sub-agent of unknown cost  0 calls", 2: "$0.0100 and 2 sub-agents of unknown cost  0 calls",
-	} {
-		r, log := testRunner(t, &stubAdapter{}, 1)
-		r.note(line{Task: "a", Trial: 1, Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedSubagents: unpriced}})
-		if !strings.Contains(log.String(), want) {
-			t.Errorf("with %d of unknown cost the line is %q, want it to hold %q", unpriced, log, want)
+// The line of a trial says how many of its sub-agents its cost leaves out,
+// and of one that failed what its check said.
+func TestTheLineOfATrial(t *testing.T) {
+	cases := []struct {
+		trial trial
+		want  string
+	}{
+		{trial{Metrics: metrics.Result{Pass: true, CostUSD: new(0.01)}, CheckOutput: "score: 3/3"}, "pass  $0.0100  0 calls"},
+		{trial{Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedSubagents: 1}}, "pass  $0.0100 and 1 sub-agent of unknown cost  0 calls"},
+		{trial{Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedSubagents: 2}}, "pass  $0.0100 and 2 sub-agents of unknown cost  0 calls"},
+		{trial{Metrics: metrics.Result{ToolCalls: 4}, CheckOutput: "FAIL: a.fee is 3\nscore: 1/2"}, "FAIL  cost not reported  4 calls  FAIL: a.fee is 3 score: 1/2"},
+		{trial{}, "FAIL  cost not reported  0 calls"},
+	}
+	for _, c := range cases {
+		if got := c.trial.note(); got != c.want {
+			t.Errorf("the line is %q, want %q", got, c.want)
 		}
+	}
+}
+
+// What a check printed is kept with its trial and in the run's record, cut in
+// the middle when it is long, and with no path of this machine.
+func TestATrialKeepsWhatItsCheckSaid(t *testing.T) {
+	tk := stubTask(t, t.TempDir(), "said")
+	script := `echo "FAIL: $PWD/a is 3, by $0"; yes filler | head -n 2000; echo "score: 1/2"; exit 1`
+	if err := os.WriteFile(tk.Check(), []byte(script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := testRunner(t, &stubAdapter{})
+	r.run.record, r.run.shared = filepath.Join(t.TempDir(), "run.jsonl"), []string{tk.ID}
+	if _, err := playAll(t.Context(), r, 10, tk); err != nil {
+		t.Fatal(err)
+	}
+	recorded, err := readTrials(r.run.record)
+	if err != nil || len(recorded) != 1 {
+		t.Fatalf("recorded %v, %v", recorded, err)
+	}
+	said := recorded[0].CheckOutput
+	if !strings.HasPrefix(said, "FAIL: <workspace>/a is 3, by <task>/check.sh\n") || !strings.HasSuffix(said, "\nscore: 1/2") {
+		t.Errorf("the record holds %q", said)
+	}
+	if n := utf8.RuneCountInString(said); n > maxCheckOutput+len(" … ") {
+		t.Errorf("the record holds %d runes of the check", n)
+	}
+}
+
+// A trial in which the model answered nothing is no trial of the agent: it is
+// not kept, the run says why, and the trials after it play.
+func TestATrialWithNoAnswerIsNotKept(t *testing.T) {
+	tasks := stubTasks(t, "a", "b")
+	r := testRunner(t, &stubAdapter{silent: "gotato: model p/m is not offered\n"})
+	log, err := playAll(t.Context(), r, 10, tasks...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.run.trials) != 0 || len(r.run.unanswered) != 2 {
+		t.Errorf("the run holds %d trials and %q", len(r.run.trials), r.run.unanswered)
+	}
+	if err := r.run.noAnswers(); err == nil || !strings.Contains(err.Error(), "2 trials") || !strings.Contains(err.Error(), "not offered") {
+		t.Errorf("the run says %v", err)
+	}
+	if !strings.Contains(log, "b #1  no answer from the model: gotato: model p/m is not offered\n") {
+		t.Errorf("the log says\n%s", log)
 	}
 }
 
@@ -228,13 +292,13 @@ func TestAnInterruptedTrialIsNoTrial(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		r, _ := testRunner(t, stub, 10)
+		r := testRunner(t, stub)
 		ctx, cancel := context.WithCancel(t.Context())
 		time.AfterFunc(100*time.Millisecond, cancel)
-		if err := r.runAll(ctx, []task.Task{tk}); !errors.Is(err, context.Canceled) {
+		if _, err := playAll(ctx, r, 10, tk); !errors.Is(err, context.Canceled) {
 			t.Errorf("interrupted while %s: %v, want the context's error", name, err)
 		}
-		if lines, err := readLines(filepath.Join(r.dir, trialsFile)); !errors.Is(err, os.ErrNotExist) {
+		if lines, err := readTrials(filepath.Join(r.run.path, trialsFile)); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("interrupted while %s: %d trials are kept, %v; want none", name, len(lines), err)
 		}
 	}
@@ -244,7 +308,7 @@ func TestAnInterruptedTrialIsNoTrial(t *testing.T) {
 // as stopped there, and its check still decides it.
 func TestATrialPastItsLimitIsMarked(t *testing.T) {
 	tk := stubTask(t, t.TempDir(), "slow")
-	r, _ := testRunner(t, &stubAdapter{block: true}, 10)
+	r := testRunner(t, &stubAdapter{block: true})
 	start := time.Now()
 	l, err := r.trial(context.Background(), tk, 1)
 	if err != nil {
@@ -283,21 +347,20 @@ func TestRunCommandChecksBeforeRunning(t *testing.T) {
 
 // report reads a run back as a table per task with totals, and as JSON.
 func TestReportReadsARun(t *testing.T) {
-	root := t.TempDir()
-	r, _ := testRunner(t, &stubAdapter{solved: "42"}, 10)
-	r.trials = 2
-	if err := r.runAll(context.Background(), []task.Task{stubTask(t, root, "a")}); err != nil {
+	r := testRunner(t, &stubAdapter{solved: "42"})
+	tk := stubTask(t, t.TempDir(), "a")
+	if err := openPool(10, &costs{}).play(t.Context(), slotsOf([]task.Task{tk}, 2, r)); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := reportCommand([]string{r.dir}, &out); err != nil {
+	if err := reportCommand([]string{r.run.path}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "total") || !strings.Contains(out.String(), "$2.0000") {
 		t.Errorf("report:\n%s", out.String())
 	}
 	out.Reset()
-	if err := reportCommand([]string{r.dir, "--json"}, &out); err != nil {
+	if err := reportCommand([]string{r.run.path, "--json"}, &out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), `"passes": 2`) {
@@ -314,22 +377,20 @@ func TestNewRunnerDoesNotClaimRecordForExtraTasks(t *testing.T) {
 	privateTask := stubTask(t, privateDir, "private-one")
 	bin := filepath.Join(t.TempDir(), "fake-gotato")
 
-	var privateOut bytes.Buffer
-	r, err := runFlags{out: filepath.Join(t.TempDir(), "priv"), gotato: bin}.newRunner(t.Context(), root, []task.Task{privateTask}, catalog.Rates{}, &privateOut)
+	r, err := runFlags{out: filepath.Join(t.TempDir(), "priv"), gotato: bin}.newRunner(t.Context(), repo(root), []task.Task{privateTask}, catalog.Rates{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r.record != "" {
-		t.Fatalf("private run record=%q, want empty", r.record)
+	if r.run.record != "" {
+		t.Fatalf("private run record=%q, want empty", r.run.record)
 	}
 
-	var sharedOut bytes.Buffer
-	r2, err := runFlags{out: filepath.Join(t.TempDir(), "pub"), gotato: bin}.newRunner(t.Context(), root, []task.Task{sharedTask}, catalog.Rates{}, &sharedOut)
+	r2, err := runFlags{out: filepath.Join(t.TempDir(), "pub"), gotato: bin}.newRunner(t.Context(), repo(root), []task.Task{sharedTask}, catalog.Rates{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantRecord := filepath.Join(root, runsDir, "pub.jsonl")
-	if r2.record != wantRecord {
-		t.Fatalf("shared run record=%q, want %q", r2.record, wantRecord)
+	if r2.run.record != wantRecord {
+		t.Fatalf("shared run record=%q, want %q", r2.run.record, wantRecord)
 	}
 }

@@ -69,7 +69,7 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	files := gotatoFiles(outDir)
+	files := filesIn(outDir)
 	limited, cancel := context.WithTimeout(ctx, job.Limit)
 	defer cancel()
 	cmd, closeFiles, err := g.command(limited, job, files)
@@ -86,38 +86,43 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	if err := errors.Join(closeFiles(), leave(), startFailure(cmd, runErr), ctx.Err()); err != nil {
 		return Result{}, err
 	}
-	tr, err := parseGotatoFile(files[0])
+	tr, err := parseGotatoFile(files.events)
 	if err != nil {
 		return Result{}, err
 	}
 	tr.Process = trace.Process{WallSeconds: &wall, PeakRSSBytes: peakRSS(cmd.ProcessState)}
 	tr.Process.TimedOut = limited.Err() != nil
-	tr.Env.Agent, tr.Env.Model, tr.Env.Effort = gotatoName, job.Model, job.Effort
-	return Result{Trace: tr, Files: files}, nil
+	said, err := os.ReadFile(files.stderr)
+	return Result{Trace: tr, Stderr: string(said)}, err
 }
 
-// gotatoFiles are the paths of the files under dir: the Events, the
-// standard error and the prompts.
-func gotatoFiles(dir string) []string {
-	return []string{filepath.Join(dir, eventsFile), filepath.Join(dir, stderrFile), filepath.Join(dir, promptsFile)}
+// trialFiles are the paths of a trial's files: the Events and the standard
+// error the command prints, and the prompts it is given.
+type trialFiles struct{ events, stderr, prompts string }
+
+// filesIn are the files of a trial whose output goes to dir.
+func filesIn(dir string) trialFiles {
+	return trialFiles{
+		events: filepath.Join(dir, eventsFile), stderr: filepath.Join(dir, stderrFile),
+		prompts: filepath.Join(dir, promptsFile),
+	}
 }
 
-// command builds the gotato process of job, its prompts in files[2] and
-// its output going to files[0] and files[1], and returns it with what closes
-// those files.
-func (g *Gotato) command(ctx context.Context, job Job, files []string) (*exec.Cmd, func() error, error) {
+// command builds the gotato process of job, its prompts and its output in
+// files, and returns it with what closes those files.
+func (g *Gotato) command(ctx context.Context, job Job, files trialFiles) (*exec.Cmd, func() error, error) {
 	prompts, err := json.Marshal(job.Prompts)
 	if err != nil {
 		return nil, nil, fmt.Errorf("adapter: %w", err)
 	}
-	if err := os.WriteFile(files[2], prompts, promptsMode); err != nil {
+	if err := os.WriteFile(files.prompts, prompts, promptsMode); err != nil {
 		return nil, nil, fmt.Errorf("adapter: %w", err)
 	}
-	stdout, err := os.Create(files[0])
+	stdout, err := os.Create(files.events)
 	if err != nil {
 		return nil, nil, fmt.Errorf("adapter: %w", err)
 	}
-	stderr, err := os.Create(files[1])
+	stderr, err := os.Create(files.stderr)
 	if err != nil {
 		return nil, nil, errors.Join(fmt.Errorf("adapter: %w", err), stdout.Close())
 	}
@@ -131,7 +136,7 @@ func (g *Gotato) command(ctx context.Context, job Job, files []string) (*exec.Cm
 	if g.NoSubagents {
 		args = append(args, "--no-subagents")
 	}
-	cmd := exec.CommandContext(ctx, g.Binary, append(args, "--prompts", files[2])...)
+	cmd := exec.CommandContext(ctx, g.Binary, append(args, "--prompts", files.prompts)...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = job.Dir, stdout, stderr
 	cmd.Env = cmd.Environ()
 	// [LIVENESS] an interrupt lets gotato close its harness and its tools' processes; the kill after stopGrace ends one that hangs.

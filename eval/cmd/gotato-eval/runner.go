@@ -1,14 +1,13 @@
 package main
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
@@ -18,16 +17,12 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// trialsFile is the file of a run that holds one JSON line per trial.
-const trialsFile = "trials.jsonl"
-
-// checkFileName is where a trial's check output is kept, beside its raw
-// output.
-const checkFileName = "check.txt"
-
-// finalFileName is where a trial's last text is kept, beside its raw output,
-// for its check to read.
-const finalFileName = "final.txt"
+// The files a trial keeps beside its raw output: what its check printed, and
+// the Agent's last text, for the check to read.
+const (
+	checkFile = "check.txt"
+	finalFile = "final.txt"
+)
 
 // finalEnv names, in a task's check, the file that holds the Agent's last
 // text, for a task whose answer is what the Agent says.
@@ -36,190 +31,140 @@ const finalEnv = "EVAL_FINAL"
 // checkLimit is how long a task's check may run.
 const checkLimit = 2 * time.Minute
 
-// The modes of the folders and files a run writes.
+// The runes kept of what a program printed: of a check in the record of its
+// trial, and of any in a line of the log.
 const (
-	dirMode  = 0o755
-	fileMode = 0o644
+	maxCheckOutput = 2000
+	maxSaid        = 300
 )
 
-// runsDir is the folder, from the repository's root, that records every
-// run's trials, stripped, so a reading stays with the change it was taken
-// for; a run's raw output stays in eval/results, which Git ignores.
-const runsDir = "eval/runs"
-
-// errCostCap is a run that stopped at its --max-cost.
-var errCostCap = errors.New("the run stopped at its --max-cost")
-
-// runner plays trials and appends their lines to the run's trials.jsonl.
+// runner plays the trials of one run.
 type runner struct {
-	adapter       adapter.Adapter
-	dir           string
-	model, effort string
-	trials        int
-	maxCost       float64
-	// env is what every trial's trace records of its setting.
+	adapter adapter.Adapter
+	run     *run
+	// env is the setting every trial of the run records, the model and its
+	// effort among it.
 	env        trace.Env
-	log        io.Writer
 	checkLimit time.Duration
-	// record is the file each trial's line is appended to, stripped, and
-	// shared the folder of the tasks it records: a private task's line is
-	// not recorded. An empty record records nothing.
-	record, shared string
-
-	spent float64
 }
 
-// line is one trial, as a line of trials.jsonl.
-type line struct {
-	Task  string `json:"task"`
-	Trial int    `json:"trial"`
-	// Dir is the folder of the trial's raw output, under the run's folder;
-	// a kept line has none.
-	Dir     string         `json:"dir,omitempty"`
-	Metrics metrics.Result `json:"metrics"`
-	Trace   trace.Trace    `json:"trace"`
-}
+// unansweredError is a trial in which the model answered no request, so that
+// it says nothing about the agent: why, as the agent said it.
+type unansweredError struct{ why string }
 
-// runAll plays every trial of tasks, as many at once as the machine and the
-// cap allow. It starts no trial once the cost so far, with the estimated cost
-// of the trials running, reaches the cap, and then says so and returns
-// errCostCap.
-func (r *runner) runAll(ctx context.Context, tasks []task.Task) error {
-	all := turnsOf(tasks, r.trials, []*runner{r})
-	if err := newPool(r.maxCost, r.log, nil).play(ctx, all); err != nil {
-		return err
-	}
-	fmt.Fprintf(r.log, "%d trials, $%.4f, in %s\n", len(all), r.spent, filepath.Join(r.dir, trialsFile))
-	return nil
-}
-
-// note adds a trial's cost to the run's and prints a line about it, after
-// the run's variant when it has one.
-func (r *runner) note(l line) {
-	verdict := "FAIL"
-	if l.Metrics.Pass {
-		verdict = "pass"
-	}
-	cost := "cost not reported"
-	if l.Metrics.CostUSD != nil {
-		r.spent += *l.Metrics.CostUSD
-		cost = fmt.Sprintf("$%.4f", *l.Metrics.CostUSD)
-	}
-	switch n := l.Metrics.UnpricedSubagents; {
-	case n == 1:
-		cost += " and 1 sub-agent of unknown cost"
-	case n > 1:
-		cost += fmt.Sprintf(" and %d sub-agents of unknown cost", n)
-	}
-	if r.env.Variant != "" {
-		fmt.Fprintf(r.log, "%s ", r.env.Variant)
-	}
-	fmt.Fprintf(r.log, "%s #%d  %s  %s  %d calls\n", l.Task, l.Trial, verdict, cost, l.Metrics.ToolCalls)
-}
+func (e unansweredError) Error() string { return "no answer from the model: " + e.why }
 
 // trial plays one trial: a fresh workspace, the agent, the check, and the
 // readings. A ctx that ends before the check does gives its error, since a
 // trial stopped half way says nothing about the agent.
-func (r *runner) trial(ctx context.Context, t task.Task, n int) (line, error) {
+func (r *runner) trial(ctx context.Context, t task.Task, n int) (trial, error) {
 	name := fmt.Sprintf("%s-%d", t.ID, n)
-	outDir := filepath.Join(r.dir, name)
+	outDir := filepath.Join(r.run.path, name)
 	if err := os.MkdirAll(outDir, dirMode); err != nil {
-		return line{}, err
+		return trial{}, err
 	}
 	workspace, err := newWorkspace(t)
 	if err != nil {
-		return line{}, err
+		return trial{}, err
 	}
 	defer func() { _ = os.RemoveAll(workspace) }()
-	tr, err := r.play(ctx, t, workspace, outDir)
+	tr, err := r.runAgent(ctx, t, workspace, outDir)
 	if err != nil {
-		return line{}, err
+		return trial{}, fmt.Errorf("%s: %w", t.ID, err)
 	}
-	pass, said := r.check(ctx, t, workspace, outDir, tr.Final.Text)
+	verdict := r.check(ctx, t, workspace, outDir, tr.Final.Text)
 	if err := ctx.Err(); err != nil {
-		return line{}, err
+		return trial{}, err
 	}
-	l := line{Task: t.ID, Trial: n, Dir: name, Metrics: metrics.Of(tr, pass, t.Counts), Trace: tr}
-	l.Metrics.Score = metrics.Score(said)
-	return l, nil
+	return trial{
+		Task: t.ID, Trial: n, Dir: name, CheckOutput: cut(withoutPaths(verdict.Output, t, workspace), maxCheckOutput),
+		Metrics: metrics.Of(tr, verdict, t.Counts), Trace: tr,
+	}, nil
 }
 
-// keep appends a trial of t to trials.jsonl, and to the run's record when t
-// is one of the shared tasks.
-func (r *runner) keep(t task.Task, l line) error {
-	if err := appendLine(filepath.Join(r.dir, trialsFile), l); err != nil {
-		return err
-	}
-	if r.record == "" || filepath.Dir(t.Dir()) != r.shared {
-		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(r.record), dirMode); err != nil {
-		return err
-	}
-	return appendLine(r.record, stripped(l))
-}
-
-// play runs the agent on the task's prompts and returns its trace, with the
-// run's setting.
-func (r *runner) play(ctx context.Context, t task.Task, workspace, outDir string) (trace.Trace, error) {
-	date := time.Now().Format(time.RFC3339)
-	job := adapter.Job{
+// runAgent runs the agent on the task's prompts and returns its trace, with
+// the run's setting.
+func (r *runner) runAgent(ctx context.Context, t task.Task, workspace, outDir string) (trace.Trace, error) {
+	env := r.env
+	env.Date, env.Agent = time.Now().Format(time.RFC3339), r.adapter.Name()
+	res, err := r.adapter.Run(ctx, adapter.Job{
 		Prompts: t.Prompts, Dir: workspace, OutDir: outDir,
-		Model: r.model, Effort: r.effort, Limit: t.Limit(),
+		Model: env.Model, Effort: env.Effort, Limit: t.Limit(),
 		SoftCeilingTokens: t.SoftCeilingTokens, MCPConfig: t.MCPConfig(),
-	}
-	res, err := r.adapter.Run(ctx, job)
+	})
 	if err != nil {
-		return trace.Trace{}, fmt.Errorf("%s: %w", t.ID, err)
+		return trace.Trace{}, err
 	}
 	tr := res.Trace
-	agent := orDefault(tr.Env.Agent, r.adapter.Name())
-	tr.Env = r.env
-	tr.Env.Date, tr.Env.Agent, tr.Env.Model, tr.Env.Effort = date, agent, r.model, r.effort
-	priceSubagents(tr.Calls, r.model, catalog.Embedded())
+	if len(tr.Requests) == 0 {
+		return trace.Trace{}, unansweredError{why: cmp.Or(cut(res.Stderr, maxSaid), "the agent did not say why")}
+	}
+	tr.Env = env
+	priceSubagents(tr.Calls, env.Model, catalog.Embedded())
 	return tr, nil
 }
 
 // priceSubagents gives each sub-agent that ran on another model than the
-// trial's the rates of its own.
+// trial's the rates of its own, where the catalog has them.
 func priceSubagents(calls []trace.Call, model string, cat catalog.Catalog) {
 	for _, c := range calls {
-		if s := c.Subagent; s != nil && s.Model != "" && s.Model != model {
-			s.Rates = ratesOrNone(cat, s.Model)
+		s := c.Subagent
+		if s == nil || s.Model == "" || s.Model == model {
+			continue
+		}
+		if rates, err := ratesOf(cat, s.Model); err == nil {
+			s.Rates = &rates
 		}
 	}
 }
 
-// check runs the task's check.sh in the workspace, with the Agent's last
-// text in the file finalEnv names, its output kept beside the raw output, and
-// reports whether it exited 0, with what it printed.
-func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir, final string) (pass bool, said string) {
+// check runs the task's check.sh in the workspace, with the Agent's last text
+// in the file finalEnv names, and keeps its output beside the raw output. The
+// trial passes when it exits 0.
+func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir, final string) metrics.Verdict {
 	ctx, cancel := context.WithTimeout(ctx, r.checkLimit)
 	defer cancel()
-	finalPath, err := filepath.Abs(filepath.Join(outDir, finalFileName))
+	finalPath, err := filepath.Abs(filepath.Join(outDir, finalFile))
+	if err == nil {
+		err = os.WriteFile(finalPath, []byte(final), fileMode)
+	}
 	// [DATA-LOSS] a check that cannot be given the last text fails, rather than read the text of another trial.
-	if err != nil || os.WriteFile(finalPath, []byte(final), fileMode) != nil {
-		return false, ""
+	if err != nil {
+		return metrics.Verdict{Output: "the check did not run: " + err.Error()}
 	}
 	cmd := exec.CommandContext(ctx, "/bin/sh", t.Check())
 	cmd.Dir = workspace
 	cmd.Env = append(os.Environ(), finalEnv+"="+finalPath)
 	output, err := cmd.CombinedOutput()
-	_ = os.WriteFile(filepath.Join(outDir, checkFileName), output, fileMode)
-	return err == nil, string(output)
+	_ = os.WriteFile(filepath.Join(outDir, checkFile), output, fileMode)
+	return metrics.Verdict{Pass: err == nil, Output: string(output)}
 }
 
-// appendLine appends v to path as one line of JSON.
-func appendLine(path string, v any) (err error) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return err
+// withoutPaths is what a check of t printed, with the folders of this machine
+// named by what they are, so that a record in Git tells nothing of where it was
+// made.
+func withoutPaths(output string, t task.Task, workspace string) string {
+	return strings.NewReplacer(workspace, "<workspace>", t.Dir(), "<task>").Replace(output)
+}
+
+// note is the line the log holds of a trial: its verdict, its cost, its calls
+// and, of one that failed, what the check said.
+func (t trial) note() string {
+	verdict, said := "FAIL", ""
+	if t.Metrics.Pass {
+		verdict = "pass"
+	} else if t.CheckOutput != "" {
+		said = "  " + cut(strings.Join(strings.Fields(t.CheckOutput), " "), maxSaid)
 	}
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
-	if err != nil {
-		return err
+	spent := "cost not reported"
+	if t.Metrics.CostUSD != nil {
+		spent = cost(*t.Metrics.CostUSD)
 	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	_, err = f.Write(append(raw, '\n'))
-	return err
+	switch n := t.Metrics.UnpricedSubagents; {
+	case n == 1:
+		spent += " and 1 sub-agent of unknown cost"
+	case n > 1:
+		spent += fmt.Sprintf(" and %d sub-agents of unknown cost", n)
+	}
+	return fmt.Sprintf("%s  %s  %d calls%s", verdict, spent, t.Metrics.ToolCalls, said)
 }

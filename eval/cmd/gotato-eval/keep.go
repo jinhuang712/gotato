@@ -10,8 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-
-	"github.com/jinhuang712/gotato/eval/trace"
 )
 
 // baselineName is the form of a kept run's name.
@@ -19,9 +17,6 @@ var baselineName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]*$`)
 
 // keepOperands is what keep is given: a run and a name.
 const keepOperands = 2
-
-// baselineExt is the extension of a kept run's file.
-const baselineExt = ".jsonl"
 
 // keepCommand is keep: it writes a run's lines, without the parts no
 // reading needs, to <dir>/<name>.jsonl, replacing a file of that name, so
@@ -37,56 +32,37 @@ func keepCommand(args []string, out io.Writer) error {
 	if len(operands) != keepOperands {
 		return errors.New("keep: name a run's folder and a name for it")
 	}
-	run, name := operands[0], operands[1]
+	path, name := operands[0], operands[1]
 	if !baselineName.MatchString(name) {
 		return fmt.Errorf("keep: the name %q is not of lowercase letters, digits, dots and dashes", name)
 	}
-	if *dir == "" {
-		root := repoRoot()
-		if root == "" {
-			return errors.New("keep: not inside the repository; name a folder with --dir")
-		}
-		*dir = filepath.Join(root, "eval", "baselines")
+	folder, err := currentRepo().folder(*dir, baselinesDir)
+	if err != nil {
+		return fmt.Errorf("keep: %w", err)
 	}
-	lines, err := readSource(run)
+	kept, err := readRun(path)
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(*dir, name+baselineExt)
-	if err := writeKept(path, lines); err != nil {
+	file := filepath.Join(folder, name+runExt)
+	if err := writeKept(file, kept.trials); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "kept %d lines in %s\n", len(lines), path)
+	fmt.Fprintf(out, "kept %d lines in %s\n", len(kept.trials), file)
 	return nil
 }
 
-// writeKept writes lines to path, each stripped, replacing what was there.
-func writeKept(path string, lines []line) error {
+// writeKept writes trials to path, each stripped, replacing what was there.
+func writeKept(path string, trials []trial) error {
 	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return err
 	}
 	var buf bytes.Buffer
-	for _, l := range lines {
-		raw, err := json.Marshal(stripped(l))
-		if err != nil {
+	enc := json.NewEncoder(&buf)
+	for _, t := range trials {
+		if err := enc.Encode(t.stripped()); err != nil {
 			return err
 		}
-		buf.Write(append(raw, '\n'))
 	}
 	return os.WriteFile(path, buf.Bytes(), fileMode)
-}
-
-// stripped is l without the calls' arguments, the final text and its
-// folder: half of a line, which no reading needs once the trial's counts
-// are taken.
-func stripped(l line) line {
-	l.Dir = ""
-	l.Trace.Final.Text = ""
-	calls := make([]trace.Call, len(l.Trace.Calls))
-	for i, c := range l.Trace.Calls {
-		c.Arguments = ""
-		calls[i] = c
-	}
-	l.Trace.Calls = calls
-	return l
 }

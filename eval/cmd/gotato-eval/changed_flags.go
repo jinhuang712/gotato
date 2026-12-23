@@ -9,9 +9,9 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// minTrials is the fewest trials of a side, since diff marks a reading only
-// with that many on each side.
-const minTrials = minMarked
+// changeTrials is the trials of each task on each side by default, so a
+// reading is told apart from noise.
+const changeTrials = 3
 
 // changedFlags are the flags of changed.
 type changedFlags struct {
@@ -44,8 +44,8 @@ func parseChangedFlags(args []string, out io.Writer) (changedFlags, error) {
 	switch {
 	case fs.NArg() > 0:
 		return f, fmt.Errorf("changed: unexpected %q", fs.Arg(0))
-	case f.trials < minTrials:
-		return f, fmt.Errorf("--trials must be at least %d, since a reading is marked only with that many on each side", minTrials)
+	case f.trials < minMarked:
+		return f, fmt.Errorf("--trials must be at least %d, since a reading is marked only with that many on each side", minMarked)
 	case !f.dryRun && f.maxCost <= 0:
 		return f, errors.New("--max-cost is required, in US dollars")
 	}
@@ -64,7 +64,3 @@ func (f *changedFlags) setOn(value string) error {
 	f.on[w] = model
 	return nil
 }
-
-// changeTrials is the trials of each task on each side by default, so a
-// reading is told apart from noise.
-const changeTrials = 3

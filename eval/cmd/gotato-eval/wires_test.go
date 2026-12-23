@@ -2,15 +2,11 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"io"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -141,95 +137,89 @@ func TestChangedTakesOnPerWire(t *testing.T) {
 
 // A touched wire plays on the model --on names; with none, on the baseline's
 // model when that is on the wire, and otherwise it is a line saying it is not
-// played, and no play.
-func TestWirePlaysChoosesTheModel(t *testing.T) {
-	cat := wireCatalog()
-	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
-	plays, skipped := wirePlays(cat, allWires, map[catalog.Wire]string{responsesWire: "chatgpt/gpt"}, "anthropic/haiku", tasks)
-	if len(plays) != 2 || plays[0].wire != anthropicWire || plays[0].model != "anthropic/haiku" || plays[0].rates == nil {
-		t.Fatalf("plays = %+v", plays)
+// played, and no comparison.
+func TestATouchedWireChoosesItsModel(t *testing.T) {
+	tasks := stubTasks(t, "a")
+	p := changePlan{catalog: wireCatalog(), model: "anthropic/haiku"}
+	p.addComparisons(selection{wires: allWires}, tasks, map[catalog.Wire]string{responsesWire: "chatgpt/gpt"})
+	if len(p.comparisons) != 2 || p.comparisons[0].wire != anthropicWire || p.comparisons[0].model != "anthropic/haiku" {
+		t.Fatalf("comparisons = %+v", p.comparisons)
 	}
 	// A plan's model takes the rates of the OpenAI model of its name.
-	if plays[1].wire != responsesWire || plays[1].model != "chatgpt/gpt" || plays[1].rates == nil || plays[1].rates.Output != 5 {
-		t.Errorf("the chatgpt play = %+v", plays[1])
+	if c := p.comparisons[1]; c.wire != responsesWire || c.model != "chatgpt/gpt" || c.rates.Output != 5 {
+		t.Errorf("the comparison on the plan's model = %+v", c)
 	}
-	want := []string{notPlayed(chatWire), notPlayed(geminiWire)}
-	if !slices.Equal(skipped, want) {
-		t.Errorf("skipped = %q, want %q", skipped, want)
+	if len(p.skipped) != 2 || !strings.HasPrefix(p.skipped[0], "openai-chat-completions: not played, no model of this wire") || !strings.HasPrefix(p.skipped[1], "google-gemini: not played") {
+		t.Errorf("skipped = %q, want the wires with no model", p.skipped)
 	}
 	// A wire the change did not touch is not played, though a model is named.
-	plays, skipped = wirePlays(cat, []catalog.Wire{chatWire}, map[catalog.Wire]string{responsesWire: "chatgpt/x"}, "anthropic/haiku", tasks)
-	if len(plays) != 0 || len(skipped) != 1 {
-		t.Errorf("an untouched wire played: %+v %q", plays, skipped)
+	p = changePlan{catalog: wireCatalog(), model: "anthropic/haiku"}
+	p.addComparisons(selection{wires: []catalog.Wire{chatWire}}, tasks, map[catalog.Wire]string{responsesWire: "chatgpt/x"})
+	if len(p.comparisons) != 0 || len(p.skipped) != 1 {
+		t.Errorf("an untouched wire played: %+v %q", p.comparisons, p.skipped)
 	}
 }
 
-// A smoke task that a wire's play already plays on the baseline's model is
-// left out of the baseline's play, so no task is played twice on one model.
-func TestAddPlaysPlaysATaskOnceOnAModel(t *testing.T) {
-	smoke := stubTask(t, t.TempDir(), "a")
-	other := task.Task{ID: "b", Suites: []string{"context"}}
-	p := changePlan{model: "anthropic/claude-haiku-5-5"}
-	sel := selection{tasks: []task.Task{smoke, other}, wires: []catalog.Wire{anthropicWire}}
-	p.addPlays([]task.Task{smoke, other}, sel, nil)
-	if len(p.plays) != 2 {
-		t.Fatalf("plays = %+v", p.plays)
+// A smoke task that a wire's comparison already plays on the baseline's model
+// is left out of the baseline's own, so no task is played twice on one model.
+func TestATaskIsPlayedOnceOnAModel(t *testing.T) {
+	all := stubTasks(t, "a", "b")
+	p := changePlan{catalog: wireCatalog(), model: "anthropic/haiku"}
+	p.addComparisons(selection{tasks: all, wires: []catalog.Wire{anthropicWire}}, all[:1], nil)
+	if len(p.comparisons) != 2 {
+		t.Fatalf("comparisons = %+v", p.comparisons)
 	}
-	if p.plays[0].wire != anthropicWire || ids(p.plays[0].tasks) != "a" {
-		t.Errorf("the wire's play = %+v", p.plays[0])
+	if c := p.comparisons[0]; c.wire != anthropicWire || ids(c.tasks) != "a" {
+		t.Errorf("the wire's comparison = %+v", c)
 	}
-	if p.plays[1].wire != "" || ids(p.plays[1].tasks) != "b" {
-		t.Errorf("the baseline's play = %+v", p.plays[1])
+	if c := p.comparisons[1]; c.wire != "" || ids(c.tasks) != "b" {
+		t.Errorf("the baseline's comparison = %+v", c)
 	}
 }
 
-// A model with no rates does not play, a plan's model included, since it
-// would run past the cap; a plan's model with the API's rates plays at them.
+// A model with no rates would run past the cap, so the plan says it does not
+// play and plays the rest.
 func TestAModelWithoutRatesDoesNotPlay(t *testing.T) {
-	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
-	p := changePlan{root: t.TempDir(), trials: 1}
-	set := runSetting{stamp: "s", maxCost: 1, bins: [2]string{"/bin/true", "/bin/true"}}
-	_, err := newSides(context.Background(), p, play{wire: responsesWire, model: "chatgpt/x", tasks: tasks}, set, io.Discard)
-	if err == nil || !strings.Contains(err.Error(), "cannot be capped") {
-		t.Errorf("a model with no rates was let through: %v", err)
+	tasks := stubTasks(t, "a", "b")
+	p := changePlan{catalog: wireCatalog(), model: "anthropic/haiku"}
+	p.addComparisons(selection{tasks: tasks, wires: []catalog.Wire{responsesWire}}, tasks[:1], map[catalog.Wire]string{responsesWire: "chatgpt/x"})
+	if len(p.comparisons) != 1 || p.comparisons[0].model != "anthropic/haiku" {
+		t.Errorf("comparisons = %+v, want the baseline's alone", p.comparisons)
 	}
-	rates := ratesOrNone(wireCatalog(), "chatgpt/gpt")
-	sides, err := newSides(context.Background(), p, play{wire: responsesWire, model: "chatgpt/gpt", tasks: tasks, rates: rates}, set, io.Discard)
-	if err != nil || sides[0].env.Rates == nil || sides[1].env.Rates.Output != 5 {
-		t.Errorf("the plan's model did not play at the API's rates: %v", err)
+	if len(p.skipped) != 1 || !strings.Contains(p.skipped[0], "on openai-responses with chatgpt/x: not played") || !strings.Contains(p.skipped[0], "cannot be capped") {
+		t.Errorf("skipped = %q", p.skipped)
 	}
 }
 
-// A play's folder and its recorded file keep today's names on the baseline's
+// A comparison's folders and its records keep today's names on the baseline's
 // model, and carry the wire otherwise.
 func TestRunNameCarriesTheWire(t *testing.T) {
-	if got := (play{}).runName("20261204-010203", baseSide); got != "20261204-010203-base" {
+	if got := (comparison{}).runName("20261204-010203", baseSide); got != "20261204-010203-base" {
 		t.Errorf("name %q", got)
 	}
-	if got := (play{wire: responsesWire}).runName("20261204-010203", headSide); got != "20261204-010203-openai-responses-head" {
+	if got := (comparison{wire: responsesWire}).runName("20261204-010203", headSide); got != "20261204-010203-openai-responses-head" {
 		t.Errorf("name %q", got)
 	}
 }
 
 // The plan prints each wire, each task and the total, and says a plan's
 // model draws on the person's plan and is priced at the API's rates.
-func TestPlanPrintsEachPlay(t *testing.T) {
-	baseline := summarize([]line{trialLine(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 1})})
-	tasks := []task.Task{stubTask(t, t.TempDir(), "a")}
+func TestPlanPrintsEachComparison(t *testing.T) {
+	baseline := &run{trials: []trial{trialOf(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 1})}}
+	tasks := stubTasks(t, "a")
 	p := changePlan{
-		trials:   3,
-		baseline: side{report: baseline},
-		plays: []play{
-			{model: "anthropic/haiku", tasks: tasks, rates: &catalog.Rates{Input: 1}},
-			{wire: responsesWire, model: "chatgpt/gpt", tasks: tasks, rates: &catalog.Rates{Input: 1}},
+		base: "main", trials: 3, costs: costsOf(baseline),
+		comparisons: []comparison{
+			{model: "anthropic/haiku", tasks: tasks},
+			{wire: responsesWire, model: "chatgpt/gpt", tasks: tasks},
 		},
-		skipped: []string{notPlayed(chatWire)},
+		skipped: []string{"openai-chat-completions: not played, no model of this wire"},
 	}
-	if got := p.cost(p.plays[1]); got != 3 {
+	if got := p.cost(p.comparisons[1]); got != 3 {
 		t.Errorf("the plan's cost is %v, want 3", got)
 	}
 	var out bytes.Buffer
-	p.print(&out, "main")
+	p.print(&out)
 	for _, want := range []string{
 		"on the baseline's model anthropic/haiku: tasks a, about $3.0000",
 		"on openai-responses with chatgpt/gpt: tasks a, about $3.0000; the model draws on the person's plan, and its cost is read at the API's rates",
@@ -239,36 +229,5 @@ func TestPlanPrintsEachPlay(t *testing.T) {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the plan lacks %q:\n%s", want, out.String())
 		}
-	}
-}
-
-// A base whose every trial failed with its harness not offering the model
-// does not know the provider; one trial that did anything else does.
-func TestBaseRefusesAModelItDoesNotKnow(t *testing.T) {
-	dir := t.TempDir()
-	write := func(trial, text string) {
-		if err := os.MkdirAll(filepath.Join(dir, trial), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(dir, trial, "stderr.txt"), []byte(text), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	refusal := "gotato: harness: model chatgpt/x is not offered\n"
-	write("a-1", refusal)
-	write("a-2", refusal)
-	base := side{path: dir, lines: []line{{Task: "a", Trial: 1, Dir: "a-1"}, {Task: "a", Trial: 2, Dir: "a-2"}}}
-	if !baseRefusesModel(base, "chatgpt/x") {
-		t.Error("a base that refused every trial was not noticed")
-	}
-	if baseRefusesModel(base, "chatgpt/y") {
-		t.Error("a refusal of another model was taken for this one")
-	}
-	write("a-2", "")
-	if baseRefusesModel(base, "chatgpt/x") {
-		t.Error("a base with a trial that ran was taken for a refusal")
-	}
-	if baseRefusesModel(side{path: dir}, "chatgpt/x") {
-		t.Error("a base with no trial was taken for a refusal")
 	}
 }

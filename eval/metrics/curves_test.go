@@ -139,12 +139,12 @@ func TestTheRecapsAreSpentAndTheCompactionsCounted(t *testing.T) {
 	if closed, merges := Compactions(tr.Marks); closed != 2 || merges != 1 {
 		t.Errorf("%d compactions and %d merges, want 2 and 1", closed, merges)
 	}
-	res := Of(tr, true, nil)
+	res := Of(tr, Verdict{Pass: true}, nil)
 	if res.Compactions != 2 || res.Merges != 1 || !near(res.RecapCostUSD, 2*one) {
 		t.Errorf("the readings = %d compactions, %d merges, Recaps %v", res.Compactions, res.Merges, res.RecapCostUSD)
 	}
 	tr.Marks = tr.Marks[:1]
-	if res := Of(tr, true, nil); res.RecapCostUSD != nil || res.Compactions != 0 {
+	if res := Of(tr, Verdict{Pass: true}, nil); res.RecapCostUSD != nil || res.Compactions != 0 {
 		t.Errorf("a trial that did not compact reads %+v", res)
 	}
 	if RecapCost(trace.Trace{Marks: tr.Marks}) != nil {

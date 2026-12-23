@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -14,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/eval/task"
-	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // TestChooseByTheFilesTouched checks which task or suite each path selects.
@@ -120,8 +118,7 @@ func TestEveryTextOfAToolChoosesATask(t *testing.T) {
 // The tasks are the ones of the suites and the changed tasks, each once and
 // in the order of the set; a task named that no task has is refused.
 func TestPickTakesSuitesAndTasks(t *testing.T) {
-	root := t.TempDir()
-	all := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b")}
+	all := stubTasks(t, "a", "b")
 	if got := ids(pick(all, []string{"smoke", "edit"}, []string{"b"})); got != "a, b" {
 		t.Errorf("picked %q, want a, b", got)
 	}
@@ -136,37 +133,43 @@ func TestPickTakesSuitesAndTasks(t *testing.T) {
 	}
 }
 
-// The cost of a task is its baseline's cost per trial, and an average trial's
-// for a task the baseline does not hold.
-func TestEstimateUsesTheBaselinesCostPerTrial(t *testing.T) {
-	baseline := summarize([]line{
-		trialLine(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.25, edits: 1}),
-		trialLine(trialSpec{task: "a", trial: 2, pass: true, requests: 4, cost: 0.75, edits: 1}),
-		trialLine(trialSpec{task: "b", trial: 1, pass: true, requests: 4, cost: 2, edits: 1}),
-	})
-	root := t.TempDir()
-	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "c")}
+// The plan costs a task at its baseline's cost per trial, on both sides, and a
+// task the baseline does not hold at an average trial's.
+func TestThePlanCostsTasksAtTheBaselinesCostPerTrial(t *testing.T) {
+	baseline := &run{trials: []trial{
+		trialOf(trialSpec{task: "a", trial: 1, pass: true, requests: 4, cost: 0.25, edits: 1}),
+		trialOf(trialSpec{task: "a", trial: 2, pass: true, requests: 4, cost: 0.75, edits: 1}),
+		trialOf(trialSpec{task: "b", trial: 1, pass: true, requests: 4, cost: 2, edits: 1}),
+	}}
+	p := changePlan{trials: 3, costs: costsOf(baseline)}
 	// a costs 0.5 a trial; c is absent, at the average of 3/3 = 1 a trial.
-	if got := estimate(baseline, tasks, 3); math.Abs(got-4.5) > 1e-9 {
-		t.Errorf("estimate %v, want 4.5", got)
+	if got := p.cost(comparison{tasks: stubTasks(t, "a", "c")}); math.Abs(got-2*4.5) > 1e-9 {
+		t.Errorf("the plan costs %v, want 4.5 on each side", got)
 	}
 }
 
-// The newest baseline is the kept file whose name sorts last, since a name
-// starts with its date.
+// The newest baseline is the kept run whose trials were played last, whatever
+// its name and its time zone.
 func TestNewestBaseline(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := newestBaseline(dir); err == nil {
 		t.Error("an empty folder gave a baseline")
 	}
-	for _, name := range []string{"2026-12-03-haiku.jsonl", "2026-12-01-haiku.jsonl", "notes.txt"} {
-		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o644); err != nil {
+	for name, date := range map[string]string{
+		"2026-12-03-haiku": "2026-12-03T23:30:00-08:00",
+		"2026-12-04-haiku": "2026-12-04T09:00:00+08:00",
+		"v0.2":             "2026-12-01T09:00:00+08:00",
+		"undated":          "",
+	} {
+		kept := trialOf(trialSpec{task: "a", trial: 1, pass: true, cost: 1})
+		kept.Trace.Env.Date = date
+		if err := writeKept(filepath.Join(dir, name+runExt), []trial{kept}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	got, err := newestBaseline(dir)
-	if err != nil || filepath.Base(got) != "2026-12-03-haiku.jsonl" {
-		t.Errorf("newest is %q, %v", got, err)
+	if err != nil || filepath.Base(got.path) != "2026-12-03-haiku.jsonl" {
+		t.Errorf("newest is %+v, %v", got, err)
 	}
 }
 
@@ -196,56 +199,99 @@ func TestSplitNamesKeepsSpaces(t *testing.T) {
 	}
 }
 
-// The turns alternate the sides on each trial of each task, the base first.
-func TestTurnsAlternateTheSides(t *testing.T) {
-	root := t.TempDir()
+// The slots alternate the runners on each trial of each task, the base first.
+func TestSlotsAlternateTheSides(t *testing.T) {
 	base, head := &runner{}, &runner{}
-	tasks := []task.Task{stubTask(t, root, "a"), stubTask(t, root, "b")}
 	var got []string
-	for _, tn := range turnsOf(tasks, 2, []*runner{base, head}) {
+	for _, s := range slotsOf(stubTasks(t, "a", "b"), 2, base, head) {
 		side := "head"
-		if tn.side == base {
+		if s.runner == base {
 			side = "base"
 		}
-		got = append(got, fmt.Sprintf("%s%d%s", tn.task.ID, tn.n, side))
+		got = append(got, fmt.Sprintf("%s%d%s", s.task.ID, s.n, side))
 	}
 	want := []string{"a1base", "a1head", "a2base", "a2head", "b1base", "b1head", "b2base", "b2head"}
 	if !slices.Equal(got, want) {
-		t.Errorf("turns %v, want %v", got, want)
+		t.Errorf("slots %v, want %v", got, want)
+	}
+}
+
+// planned is the comparison of one shared task on the chat wire in a new
+// repository, none of it played.
+func planned(t *testing.T) (repo, comparison) {
+	t.Helper()
+	root := repo(t.TempDir())
+	p := changePlan{repo: root, stamp: "20261219-150237", trials: 1, catalog: wireCatalog()}
+	p.compare(chatWire, "gateway/chat", []task.Task{stubTask(t, root.path(tasksDir), "shared")})
+	if len(p.comparisons) != 1 {
+		t.Fatalf("planned %+v, skipped %q", p.comparisons, p.skipped)
+	}
+	return root, p.comparisons[0]
+}
+
+// addTrial adds a passed trial of the shared task to r, under variant.
+func addTrial(t *testing.T, r *run, variant string) {
+	t.Helper()
+	if err := r.add(trialOf(trialSpec{task: "shared", trial: 1, pass: true, requests: 4, cost: 0.5, edits: 2, variant: variant})); err != nil {
+		t.Fatal(err)
 	}
 }
 
 func TestChangedRecordsBothSides(t *testing.T) {
-	root := t.TempDir()
-	tk := stubTask(t, filepath.Join(root, "eval", "tasks"), "shared")
-	p := changePlan{root: root, trials: 1}
-	pl := play{wire: chatWire, model: "p/m", tasks: []task.Task{tk}, rates: &catalog.Rates{Input: 1}}
-	set := runSetting{stamp: "20261219-150237", maxCost: 1, bins: [2]string{"/bin/true", "/bin/true"}}
-	sides, err := newSides(context.Background(), p, pl, set, io.Discard)
-	if err != nil {
-		t.Fatal(err)
-	}
+	root, c := planned(t)
 	var paths []string
-	for i, name := range []string{baseSide, headSide} {
-		l := trialLine(trialSpec{task: tk.ID, trial: 1, pass: true, requests: 4, cost: 0.5, edits: 2, variant: name})
-		if err := sides[i].keep(tk, l); err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(root, runsDir, "20261219-150237-openai-chat-completions-"+name+".jsonl")
+	for _, side := range []struct {
+		name string
+		run  *run
+	}{{baseSide, c.base}, {headSide, c.head}} {
+		addTrial(t, side.run, side.name)
+		path := root.path(runsDir, "20261219-150237-openai-chat-completions-"+side.name+".jsonl")
 		paths = append(paths, path)
-		kept, err := readLines(path)
+		kept, err := readTrials(path)
 		if err != nil || len(kept) != 1 {
-			t.Fatalf("%s record has %d lines, want 1: %v", name, len(kept), err)
+			t.Fatalf("%s record has %d lines, want 1: %v", side.name, len(kept), err)
 		}
-		if got := kept[0]; got.Dir != "" || got.Trace.Final.Text != "" || got.Trace.Calls[0].Arguments != "" || got.Trace.Env.Variant != name || !got.Metrics.Pass {
-			t.Errorf("%s record has unexpected trial: %+v", name, got)
+		if got := kept[0]; got.Dir != "" || got.Trace.Final.Text != "" || got.Trace.Calls[0].Arguments != "" || got.Trace.Env.Variant != side.name || !got.Metrics.Pass {
+			t.Errorf("%s record has unexpected trial: %+v", side.name, got)
 		}
 	}
 	var out strings.Builder
-	if err := reportPairs(&out, []pair{{play: pl, sides: sides}}); err != nil {
+	if err := c.report(&out); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "recorded in "+paths[0]+" and "+paths[1]) {
 		t.Errorf("the comparison does not name the records:\n%s", out.String())
+	}
+}
+
+// A comparison the cap left out says it was not played, and one whose base got
+// no answer lets the change stand alone and says why. Neither fails.
+func TestAComparisonOfASideThatDidNotPlay(t *testing.T) {
+	_, c := planned(t)
+	var out strings.Builder
+	if err := c.report(&out); err != nil || !strings.Contains(out.String(), "not played\n") {
+		t.Errorf("a comparison with no trial says %q, %v", out.String(), err)
+	}
+	c.base.unanswered = []string{"model gateway/chat is not offered"}
+	addTrial(t, c.head, headSide)
+	out.Reset()
+	if err := c.report(&out); err != nil {
+		t.Errorf("a base that lacks the model is a failure: %v", err)
+	}
+	for _, want := range []string{"model gateway/chat is not offered", "head stands alone, recorded in " + c.head.record} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the comparison does not say %q:\n%s", want, out.String())
+		}
+	}
+}
+
+// A change whose agent gets no answer fails, since a change that stops the
+// agent from starting would otherwise show nothing.
+func TestAChangeThatGetsNoAnswerFails(t *testing.T) {
+	_, c := planned(t)
+	addTrial(t, c.base, baseSide)
+	c.head.unanswered = []string{"flag needs an argument"}
+	if err := c.report(io.Discard); err == nil || !strings.Contains(err.Error(), "flag needs an argument") {
+		t.Errorf("a change that never started gave %v", err)
 	}
 }

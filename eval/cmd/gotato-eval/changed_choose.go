@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"path"
 	"slices"
 	"strings"
 
@@ -83,10 +84,6 @@ var triggers = []trigger{
 	},
 }
 
-// tasksDir is the folder of the tasks, from the repository's root; a changed
-// task is played itself.
-const tasksDir = "eval/tasks/"
-
 // choice is what a set of changed files plays.
 type choice struct {
 	// suites are the suites the files choose, each named once.
@@ -105,13 +102,12 @@ type choice struct {
 func choose(files []string) choice {
 	var c choice
 	for _, f := range files {
-		if runsNothing(f) || !c.add(f) {
+		if runsNothing(f) {
 			continue
 		}
-		if id, ok := changedTask(f); ok {
-			f = tasksDir + id + "/"
+		if chose := c.add(f); chose != "" {
+			c.files = addOnce(c.files, chose)
 		}
-		c.files = addOnce(c.files, f)
 	}
 	return c
 }
@@ -121,25 +117,29 @@ func runsNothing(file string) bool {
 	return strings.HasSuffix(file, "_test.go") || strings.HasSuffix(file, ".md") || strings.Contains(file, "/testdata/")
 }
 
-// add adds what a change of file plays, and reports whether it plays anything.
-func (c *choice) add(file string) bool {
+// add adds what a change of file plays, and returns the name to list it by:
+// its task's folder, or the file itself, or nothing when it plays nothing.
+func (c *choice) add(file string) string {
 	chose := c.addWires(file)
-	if id, ok := changedTask(file); ok {
-		c.tasks = addOnce(c.tasks, id)
-		chose = true
-	}
 	for _, t := range triggers {
 		if slices.ContainsFunc(t.paths, func(p string) bool { return strings.HasPrefix(file, p) }) {
 			c.suites = addOnce(c.suites, t.suites...)
 			chose = true
 		}
 	}
-	return chose
+	if id, ok := changedTask(file); ok {
+		c.tasks = addOnce(c.tasks, id)
+		return path.Join(tasksDir, id) + "/"
+	}
+	if !chose {
+		return ""
+	}
+	return file
 }
 
 // changedTask is the id of the task that holds file, if it is in one.
 func changedTask(file string) (string, bool) {
-	rest, ok := strings.CutPrefix(file, tasksDir)
+	rest, ok := strings.CutPrefix(file, tasksDir+"/")
 	if !ok {
 		return "", false
 	}
@@ -148,7 +148,7 @@ func changedTask(file string) (string, bool) {
 }
 
 // addOnce appends each value list does not hold yet.
-func addOnce(list []string, values ...string) []string {
+func addOnce[T comparable](list []T, values ...T) []T {
 	for _, v := range values {
 		if !slices.Contains(list, v) {
 			list = append(list, v)
@@ -179,6 +179,18 @@ func named(all []task.Task, ids []string) ([]task.Task, error) {
 	}
 	return pick(all, nil, ids), nil
 }
+
+// joined is the text of each item, in a list a person reads.
+func joined[T any](items []T, text func(T) string) string {
+	texts := make([]string, len(items))
+	for i, item := range items {
+		texts[i] = text(item)
+	}
+	return strings.Join(texts, ", ")
+}
+
+// ids is the tasks' ids, joined.
+func ids(tasks []task.Task) string { return joined(tasks, func(t task.Task) string { return t.ID }) }
 
 // selection is what a change chose to play: tasks on the baseline's model,
 // and wires on a model of each.

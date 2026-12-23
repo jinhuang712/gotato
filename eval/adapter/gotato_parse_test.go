@@ -134,7 +134,7 @@ func TestARealTrialGivesItsReadings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := metrics.Of(tr, true, manyEdits.Counts)
+	m := metrics.Of(tr, metrics.Verdict{Pass: true}, manyEdits.Counts)
 	if m.Requests != 4 || m.ToolCalls != 4 || m.WastedCalls != 0 || m.ToolErrors != 0 || m.FalseCompletion {
 		t.Errorf("readings = %+v", m)
 	}

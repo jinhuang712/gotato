@@ -20,9 +20,9 @@ func request(prompt int, input, read, write uint64) trace.Request {
 	return trace.Request{Prompt: prompt, InputTokens: &input, OutputTokens: &output, CacheReadTokens: &read, CacheWriteTokens: &write}
 }
 
-// smallRun is the lines of a run of two tasks: one of two trials of two
+// smallRun is the trials of a run of two tasks: one of two trials of two
 // prompts with marks, and one of a single trial that reports no tokens.
-func smallRun() []line {
+func smallRun() []trial {
 	rates := &catalog.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5}
 	first := trace.Trace{
 		Requests: []trace.Request{request(1, 3000, 0, 3000), request(1, 4000, 3000, 1000), request(2, 4500, 4000, 500), request(2, 2000, 0, 2000)},
@@ -31,29 +31,29 @@ func smallRun() []line {
 	}
 	second := trace.Trace{Requests: []trace.Request{request(1, 3000, 0, 3000), request(2, 3500, 3000, 500)}, Env: trace.Env{Rates: rates}}
 	blind := trace.Trace{Requests: []trace.Request{{Prompt: 1}}}
-	var lines []line
+	var trials []trial
 	for i, tr := range []trace.Trace{first, second, blind} {
 		id, n := "context-task", i+1
 		if i == 2 {
 			id, n = "<other> & task", 1
 		}
-		lines = append(lines, line{Task: id, Trial: n, Trace: tr, Metrics: metrics.Of(tr, true, nil)})
+		trials = append(trials, trial{Task: id, Trial: n, Trace: tr, Metrics: metrics.Of(tr, metrics.Verdict{Pass: true}, nil)})
 	}
-	return lines
+	return trials
 }
 
 // A trial that tells its parts gets the three curves by part beside the
 // others, and the table names its largest closable part.
 func TestThePageDrawsThePartsOfATrialThatTellsThem(t *testing.T) {
-	lines := smallRun()
-	for i := range lines[0].Trace.Requests {
-		lines[0].Trace.Requests[i].Parts = []trace.Part{
+	trials := smallRun()
+	for i := range trials[0].Trace.Requests {
+		trials[0].Trace.Requests[i].Parts = []trace.Part{
 			{Group: trace.GroupFixed, Kind: "tools", Name: "bash", Tokens: 10},
 			{Group: trace.GroupClosable, Kind: "tool_result", Name: "bash", Tokens: 30},
 		}
 	}
 	path := filepath.Join(t.TempDir(), "curves.html")
-	if err := writePage(path, pageHead{heading: "Curves of a run", title: "run-1"}, runTrials(lines)); err != nil {
+	if err := writePage(path, pageHead{heading: "Curves of a run", title: "run-1"}, runTrials(trials)); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(path)

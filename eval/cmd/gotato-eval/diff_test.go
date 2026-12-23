@@ -20,13 +20,13 @@ func diffOf(t *testing.T, args ...string) (string, error) {
 // overlaps is not, and tasks on one side only are named.
 func TestDiffMarksReadingsThatMoved(t *testing.T) {
 	a := writeRun(t,
-		trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2, variant: "base"}),
-		trialLine(trialSpec{task: "t", trial: 2, pass: true, requests: 5, cost: 1, edits: 3, variant: "base"}),
-		trialLine(trialSpec{task: "gone", trial: 1, pass: true, requests: 1, cost: 1, variant: "base"}))
+		trialOf(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2, variant: "base"}),
+		trialOf(trialSpec{task: "t", trial: 2, pass: true, requests: 5, cost: 1, edits: 3, variant: "base"}),
+		trialOf(trialSpec{task: "gone", trial: 1, pass: true, requests: 1, cost: 1, variant: "base"}))
 	b := writeRun(t,
-		trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 9, cost: 1, edits: 3, variant: "short-prompt"}),
-		trialLine(trialSpec{task: "t", trial: 2, pass: true, requests: 11, cost: 1, edits: 4, variant: "short-prompt"}),
-		trialLine(trialSpec{task: "new", trial: 1, pass: true, requests: 1, cost: 1, variant: "short-prompt"}))
+		trialOf(trialSpec{task: "t", trial: 1, pass: true, requests: 9, cost: 1, edits: 3, variant: "short-prompt"}),
+		trialOf(trialSpec{task: "t", trial: 2, pass: true, requests: 11, cost: 1, edits: 4, variant: "short-prompt"}),
+		trialOf(trialSpec{task: "new", trial: 1, pass: true, requests: 1, cost: 1, variant: "short-prompt"}))
 	text, err := diffOf(t, a, b)
 	if err != nil {
 		t.Fatal(err)
@@ -61,8 +61,8 @@ func rowNamed(text, name string) string {
 // once; a task that passed in A and passes no trial in B is an error,
 // after the whole comparison is printed.
 func TestDiffFailsOnALostPass(t *testing.T) {
-	a := writeRun(t, trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 1, cost: 1}))
-	b := writeRun(t, trialLine(trialSpec{task: "t", trial: 1, requests: 50, cost: 9}))
+	a := writeRun(t, trialOf(trialSpec{task: "t", trial: 1, pass: true, requests: 1, cost: 1}))
+	b := writeRun(t, trialOf(trialSpec{task: "t", trial: 1, requests: 50, cost: 9}))
 	text, err := diffOf(t, a, b)
 	if err == nil || !strings.Contains(err.Error(), "t") {
 		t.Fatalf("err = %v, want the lost task named", err)
@@ -107,20 +107,17 @@ func TestDiffWritesOnePageOfBoth(t *testing.T) {
 // Each side is named alike only by its letter, and by its variant when it
 // has one of its own.
 func TestSideLabels(t *testing.T) {
-	named := func(variant string) side {
-		return side{lines: []line{trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 1, cost: 1, variant: variant})}}
-	}
 	cases := []struct {
 		a, b string
-		want [sides]string
+		want [comparedRuns]string
 	}{
-		{"", "", [sides]string{"A", "B"}},
-		{"x", "", [sides]string{"x", "B"}},
-		{"x", "x", [sides]string{"A", "B"}},
-		{"x", "y", [sides]string{"x", "y"}},
+		{"", "", [comparedRuns]string{"A", "B"}},
+		{"x", "", [comparedRuns]string{"x", "B"}},
+		{"x", "x", [comparedRuns]string{"A", "B"}},
+		{"x", "y", [comparedRuns]string{"x", "y"}},
 	}
 	for _, c := range cases {
-		if got := sideLabels(named(c.a), named(c.b)); got != c.want {
+		if got := sideLabels(c.a, c.b); got != c.want {
 			t.Errorf("sideLabels(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
 		}
 	}
@@ -129,14 +126,14 @@ func TestSideLabels(t *testing.T) {
 // The head names the most trials each run played at once, and says they
 // differ, since the time a trial takes moves with them.
 func TestDiffSaysHowManyRanAtOnce(t *testing.T) {
-	at := func(parallel ...int) []line {
-		var lines []line
+	at := func(parallel ...int) []trial {
+		var trials []trial
 		for i, n := range parallel {
-			l := trialLine(trialSpec{task: "t", trial: i + 1, pass: true, requests: 4, cost: 1})
+			l := trialOf(trialSpec{task: "t", trial: i + 1, pass: true, requests: 4, cost: 1})
 			l.Trace.Env.Parallel = n
-			lines = append(lines, l)
+			trials = append(trials, l)
 		}
-		return lines
+		return trials
 	}
 	text, err := diffOf(t, writeRun(t, at(0, 0)...), writeRun(t, at(2, 3, 1)...))
 	if err != nil {

@@ -6,7 +6,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
 )
@@ -66,11 +65,7 @@ func wiresOf(file string) []catalog.Wire {
 // reports whether it touches any.
 func (c *choice) addWires(file string) bool {
 	wires := wiresOf(file)
-	for _, w := range wires {
-		if !slices.Contains(c.wires, w) {
-			c.wires = append(c.wires, w)
-		}
-	}
+	c.wires = addOnce(c.wires, wires...)
 	return len(wires) > 0
 }
 
@@ -119,84 +114,5 @@ func parseOn(cat catalog.Catalog, value string) (catalog.Wire, string, error) {
 
 // wireNames is the names of allWires, joined.
 func wireNames() string {
-	names := make([]string, len(allWires))
-	for i, w := range allWires {
-		names[i] = string(w)
-	}
-	return strings.Join(names, ", ")
-}
-
-// play is what changed plays on one model: the trials of tasks, on the base
-// and on the change.
-type play struct {
-	// wire is the wire the play is for; empty is the play of the tasks the
-	// triggers choose, on the baseline's model.
-	wire  catalog.Wire
-	model string
-	tasks []task.Task
-	// rates are the model's prices; nil is a model the catalog gives none,
-	// which does not play.
-	rates *catalog.Rates
-}
-
-// runName is the name of the play's folder and its recorded file on a side:
-// the wire is in it, but for the play on the baseline's model.
-func (pl play) runName(stamp, side string) string {
-	if pl.wire == "" {
-		return stamp + "-" + side
-	}
-	return stamp + "-" + string(pl.wire) + "-" + side
-}
-
-// label says what the play is, for the lines that print its plan and its
-// result.
-func (pl play) label() string {
-	if pl.wire == "" {
-		return "on the baseline's model " + pl.model
-	}
-	return "on " + string(pl.wire) + " with " + pl.model
-}
-
-// ratesOrNone returns the catalog's rates of a "<provider>/<model>", or nil
-// when it gives none. A model of a ChatGPT plan takes the rates of the OpenAI
-// model of its name, so its cost reads as the API would charge it, though the
-// plan pays.
-func ratesOrNone(cat catalog.Catalog, model string) *catalog.Rates {
-	id, name, _ := strings.Cut(model, "/")
-	if id == provider.ChatGPT {
-		id = openAIProvider
-	}
-	return cat.Providers[id].Models[name].Rates
-}
-
-// openAIProvider is the catalog's id of OpenAI, whose models a ChatGPT plan
-// runs.
-const openAIProvider = "openai"
-
-// notPlayed is the line for a touched wire that has no model.
-func notPlayed(w catalog.Wire) string {
-	return fmt.Sprintf("%s: not played, no model of this wire; name one with --on %s=<provider>/<model>", w, w)
-}
-
-// wirePlays is the play of each touched wire that has a model: the one --on
-// names, or else the baseline's model when it is on that wire. A touched wire
-// with neither is returned as a line saying it is not played, which is no
-// failure.
-func wirePlays(cat catalog.Catalog, wires []catalog.Wire, on map[catalog.Wire]string, baseModel string, tasks []task.Task) (plays []play, skipped []string) {
-	baseWire, _ := wireOfModel(cat, baseModel)
-	for _, w := range allWires {
-		if !slices.Contains(wires, w) {
-			continue
-		}
-		model, named := on[w]
-		if !named && w == baseWire {
-			model = baseModel
-		}
-		if model == "" {
-			skipped = append(skipped, notPlayed(w))
-			continue
-		}
-		plays = append(plays, play{wire: w, model: model, tasks: tasks, rates: ratesOrNone(cat, model)})
-	}
-	return plays, skipped
+	return joined(allWires, func(w catalog.Wire) string { return string(w) })
 }

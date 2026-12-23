@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"html"
 	"os"
@@ -94,24 +95,24 @@ func (v trialView) name() string {
 
 // legendLabel is the trial's entry in the legend: its side on a page of two
 // runs, else its name.
-func (v trialView) legendLabel() string { return orDefault(v.side, v.name()) }
+func (v trialView) legendLabel() string { return cmp.Or(v.side, v.name()) }
 
-// drawnTrial is a trial as the page draws it: its line, and the side and
-// color the caller gives it.
+// drawnTrial is a trial as the page draws it, with the side and color the
+// caller gives it.
 type drawnTrial struct {
-	line  line
+	trial trial
 	side  string
 	color string
 }
 
 // runTrials is a run's trials as its own page draws them: each task's
 // trials in the order of the series colors.
-func runTrials(lines []line) []drawnTrial {
+func runTrials(trials []trial) []drawnTrial {
 	seen := map[string]int{}
-	out := make([]drawnTrial, len(lines))
-	for i, l := range lines {
-		out[i] = drawnTrial{line: l, color: colorOf(seen[l.Task])}
-		seen[l.Task]++
+	out := make([]drawnTrial, len(trials))
+	for i, t := range trials {
+		out[i] = drawnTrial{trial: t, color: colorOf(seen[t.Task])}
+		seen[t.Task]++
 	}
 	return out
 }
@@ -131,33 +132,12 @@ func writePage(path string, head pageHead, trials []drawnTrial) error {
 	b.WriteString(`<meta name="viewport" content="width=device-width, initial-scale=1"/>`)
 	fmt.Fprintf(&b, "<title>Curves %s</title><style>%s</style></head><body><main>", html.EscapeString(head.title), pageStyle)
 	fmt.Fprintf(&b, "<h1>%s</h1><p>%s</p>", html.EscapeString(head.heading), html.EscapeString(head.title))
-	order, groups := groupBy(trials, func(d drawnTrial) string { return d.line.Task })
+	order, groups := groupBy(trials, func(d drawnTrial) string { return d.trial.Task })
 	for _, id := range order {
 		writeTask(&b, id, groups[id])
 	}
 	b.WriteString("</main></body></html>\n")
 	return os.WriteFile(path, []byte(b.String()), fileMode)
-}
-
-// groupByTask is the lines of each task, and the tasks in the order they
-// first appear.
-func groupByTask(lines []line) ([]string, map[string][]line) {
-	return groupBy(lines, func(l line) string { return l.Task })
-}
-
-// groupBy is the items of each key, and the keys in the order they first
-// appear.
-func groupBy[T any](items []T, key func(T) string) ([]string, map[string][]T) {
-	groups := map[string][]T{}
-	var order []string
-	for _, item := range items {
-		k := key(item)
-		if _, ok := groups[k]; !ok {
-			order = append(order, k)
-		}
-		groups[k] = append(groups[k], item)
-	}
-	return order, groups
 }
 
 // writeTask writes one task's section: its legend, its charts and a table of
@@ -172,8 +152,8 @@ func writeTask(b *strings.Builder, id string, trials []drawnTrial) {
 	segments := curve{title: "Prompt tokens in Segments, which a merge shortens", format: thousands}
 	closable := curve{title: "Prompt tokens a compaction closes: what came since the last one", format: thousands}
 	for i, d := range trials {
-		tr := d.line.Trace
-		views[i] = trialView{trial: d.line.Trial, side: d.side, color: d.color, marks: tr.Marks, prompts: promptStarts(tr.Requests)}
+		tr := d.trial.Trace
+		views[i] = trialView{trial: d.trial.Trial, side: d.side, color: d.color, marks: tr.Marks, prompts: promptStarts(tr.Requests)}
 		tokens.series = append(tokens.series, inputsOf(tr.Requests))
 		cache.series = append(cache.series, metrics.CacheShare(tr.Requests))
 		spend.series = append(spend.series, pointers(metrics.Spend(tr), len(tr.Requests)))
@@ -221,8 +201,8 @@ func writeLegend(b *strings.Builder, views []trialView) {
 func writeTrialTable(b *strings.Builder, views []trialView, trials []drawnTrial) {
 	b.WriteString(`<table><thead><tr><th>trial</th><th>pass</th><th>requests</th><th>cost</th><th>growth/req</th><th>cache breaks</th><th>tool share</th><th>cache hit</th><th>steady hit</th><th>largest closable part, last request</th></tr></thead><tbody>`)
 	for i, d := range trials {
-		m := d.line.Metrics
-		largest, share := metrics.LargestPart(d.line.Trace.Requests)
+		m := d.trial.Metrics
+		largest, share := metrics.LargestPart(d.trial.Trace.Requests)
 		fmt.Fprintf(b, `<tr><td>%s</td><td>%t</td><td>%d</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>`,
 			html.EscapeString(views[i].name()), m.Pass, m.Requests, decimal(m.CostUSD, "$%.4f"), decimal(m.ContextGrowth, "%.0f"),
 			count(m.CacheBreaks), percent(m.ToolResultShare), percent(m.CacheHitRate), percent(m.SteadyCacheHitRate), html.EscapeString(strings.TrimSpace(largest+" "+percent(share))))

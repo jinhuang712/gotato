@@ -104,14 +104,14 @@ echo 'the command diagnostic' >&2`)
 		t.Errorf("stderr = %q, %v", got, err)
 	}
 	tr := res.Trace
-	if len(tr.Calls) != 4 || tr.Env.Agent != gotatoName || tr.Env.Model != "p/m" || tr.Env.Effort != "low" || tr.Process.TimedOut {
-		t.Errorf("trace: %d calls, env %+v, timed out %v", len(tr.Calls), tr.Env, tr.Process.TimedOut)
+	if len(tr.Calls) != 4 || tr.Process.TimedOut {
+		t.Errorf("trace: %d calls, timed out %v", len(tr.Calls), tr.Process.TimedOut)
 	}
 	if tr.Process.WallSeconds == nil || tr.Process.PeakRSSBytes == nil || *tr.Process.PeakRSSBytes <= 0 {
 		t.Errorf("process = %+v, want its wall time and peak memory", tr.Process)
 	}
-	if len(res.Files) != 3 {
-		t.Errorf("files = %v", res.Files)
+	if res.Stderr != "the command diagnostic\n" {
+		t.Errorf("the result's stderr = %q", res.Stderr)
 	}
 }
 

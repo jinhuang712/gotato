@@ -41,7 +41,7 @@ func TestBinaryCommitOfAFileWithNoStamp(t *testing.T) {
 
 // Every trial of a run records the run's variant and rates.
 func TestBaseEnvRecordsTheVariant(t *testing.T) {
-	env := baseEnv("", "short-prompt", catalog.Rates{Input: 1})
+	env := baseEnv("", "short-prompt", "p/m", catalog.Rates{Input: 1})
 	if env.Variant != "short-prompt" || env.Rates == nil || env.Commit != "" {
 		t.Errorf("env = %+v", env)
 	}
@@ -58,8 +58,8 @@ func TestRepoRootFindsTheCurrentHarnessCommand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := filepath.EvalSymlinks(repoRoot()); got != want {
-		t.Errorf("repoRoot = %q, want %q", got, want)
+	if got, _ := filepath.EvalSymlinks(string(currentRepo())); got != want {
+		t.Errorf("currentRepo = %q, want %q", got, want)
 	}
 }
 

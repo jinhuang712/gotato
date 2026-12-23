@@ -15,14 +15,14 @@ func TestFailedCompactionsAreCountedAndSaid(t *testing.T) {
 	failed := func(cause, text string) trace.Mark {
 		return trace.Mark{Kind: trace.MarkCompactionFailed, Cause: cause, Error: text}
 	}
-	l := trialLine(trialSpec{task: "long", trial: 1, pass: true, requests: 4, cost: 1})
+	l := trialOf(trialSpec{task: "long", trial: 1, pass: true, requests: 4, cost: 1})
 	l.Trace.Marks = []trace.Mark{failed("model_failure", "HTTP 400: missing header"), failed("model_failure", "HTTP 400: missing header"), failed("deadline_exceeded", ""), failed("canceled", "")}
-	l.Metrics = metrics.Of(l.Trace, true, nil)
+	l.Metrics = metrics.Of(l.Trace, metrics.Verdict{Pass: true}, nil)
 	if l.Metrics.CompactionFailures != 3 {
 		t.Errorf("compaction_failures = %d, want 3: the canceled one is not a failure", l.Metrics.CompactionFailures)
 	}
 	var out strings.Builder
-	if err := printReport(&out, summarize([]line{l})); err != nil {
+	if err := printReport(&out, summarize([]trial{l})); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"long: compactions failed 2× model_failure: HTTP 400: missing header\n", "long: compactions failed 1× deadline_exceeded\n"} {
@@ -33,7 +33,7 @@ func TestFailedCompactionsAreCountedAndSaid(t *testing.T) {
 	if strings.Contains(out.String(), "canceled") {
 		t.Errorf("the report counts a canceled compaction:\n%s", out.String())
 	}
-	text, err := diffOf(t, writeRun(t, trialLine(trialSpec{task: "long", trial: 1, pass: true, requests: 4, cost: 1})), writeRun(t, l))
+	text, err := diffOf(t, writeRun(t, trialOf(trialSpec{task: "long", trial: 1, pass: true, requests: 4, cost: 1})), writeRun(t, l))
 	if err != nil {
 		t.Fatal(err)
 	}

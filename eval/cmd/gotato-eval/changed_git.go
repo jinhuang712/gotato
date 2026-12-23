@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -11,13 +12,14 @@ import (
 // changedFiles is what the branch committed since base and what the working
 // tree holds beside it, as scripts/check-changed.sh reads them, and the base
 // it read them against.
-func changedFiles(root, base string) ([]string, string, error) {
+func changedFiles(ctx context.Context, root repo, base string) ([]string, string, error) {
 	if base == "" {
-		branch, err := git(root, "rev-parse", "--abbrev-ref", "HEAD")
+		branch, err := git(ctx, root, "rev-parse", "--abbrev-ref", "HEAD")
 		if err != nil {
 			return nil, "", err
 		}
-		if base, _ = git(root, "config", "branch."+branch+".wtBase"); base == "" {
+		// Git exits 1 for a key that is not set, so its error says no more than the empty value.
+		if base, _ = git(ctx, root, "config", "branch."+branch+".wtBase"); base == "" {
 			return nil, "", errors.New("changed: no base is recorded for this branch; name one with --base")
 		}
 	}
@@ -27,7 +29,7 @@ func changedFiles(root, base string) ([]string, string, error) {
 		{"diff", "--name-only", "-z", "HEAD"},
 		{"ls-files", "-z", "--others", "--exclude-standard"},
 	} {
-		text, err := git(root, args...)
+		text, err := git(ctx, root, args...)
 		if err != nil {
 			return nil, "", err
 		}
@@ -48,10 +50,10 @@ func splitNames(text string) []string {
 	return names
 }
 
-// git runs a git command in dir and returns its output, trimmed.
-func git(dir string, args ...string) (string, error) {
-	cmd := exec.Command("git", args...)
-	cmd.Dir = dir
+// git runs a git command at root and returns its output, trimmed.
+func git(ctx context.Context, root repo, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = string(root)
 	cmd.Stderr = os.Stderr
 	text, err := cmd.Output()
 	if err != nil {

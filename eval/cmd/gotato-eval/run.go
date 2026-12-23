@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -8,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
 	"github.com/jinhuang712/gotato/eval/task"
@@ -62,7 +62,8 @@ func parseRunFlags(args []string, out io.Writer) (runFlags, error) {
 }
 
 // runCommand is run: it checks the model's rates, picks the tasks, and plays
-// their trials, or prints them under --dry-run.
+// their trials, or prints them under --dry-run. It fails when a trial gets no
+// answer from the model.
 func runCommand(ctx context.Context, args []string, out io.Writer) error {
 	f, err := parseRunFlags(args, out)
 	if err != nil {
@@ -72,7 +73,7 @@ func runCommand(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	root := repoRoot()
+	root := currentRepo()
 	tasks, err := chooseTasks(f, root)
 	if err != nil {
 		return err
@@ -81,40 +82,27 @@ func runCommand(ctx context.Context, args []string, out io.Writer) error {
 		printTrials(out, tasks, f)
 		return nil
 	}
-	r, err := f.newRunner(ctx, root, tasks, rates, out)
+	r, err := f.newRunner(ctx, root, tasks, rates)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "run %s, recorded in %s\n", r.dir, orDefault(r.record, "nothing"))
-	return r.runAll(ctx, tasks)
-}
-
-// ratesOf returns the catalog's rates of a "<provider>/<model>".
-func ratesOf(cat catalog.Catalog, model string) (catalog.Rates, error) {
-	rates := ratesOrNone(cat, model)
-	if rates == nil {
-		return catalog.Rates{}, fmt.Errorf("the model %s has no rates in the catalog, so its cost cannot be capped", model)
+	fmt.Fprintf(out, "run %s, recorded in %s\n", r.run.path, cmp.Or(r.run.record, "nothing"))
+	all := slotsOf(tasks, f.trials, r)
+	if err := newPool(f.maxCost, out, &costs{}).play(ctx, all); err != nil {
+		return err
 	}
-	return *rates, nil
+	fmt.Fprintf(out, "%d trials, %s, in %s\n", len(r.run.trials), cost(r.run.spent()), filepath.Join(r.run.path, trialsFile))
+	return r.run.noAnswers()
 }
 
 // chooseTasks loads the tasks of the flags' folders and keeps the ones the
 // flags name.
-func chooseTasks(f runFlags, root string) ([]task.Task, error) {
-	dirs := []string{orDefault(f.tasks, filepath.Join(root, "eval", "tasks"))}
-	if f.extraTasks != "" {
-		dirs = append(dirs, f.extraTasks)
-	}
-	all, err := task.LoadAll(dirs...)
+func chooseTasks(f runFlags, root repo) ([]task.Task, error) {
+	all, err := loadTasks(root, f.tasks, f.extraTasks)
 	if err != nil {
 		return nil, err
 	}
-	var chosen []task.Task
-	for _, t := range all {
-		if t.ID == f.task || (f.suite != "" && t.InSuite(f.suite)) {
-			chosen = append(chosen, t)
-		}
-	}
+	chosen := pick(all, []string{f.suite}, []string{f.task})
 	if len(chosen) == 0 {
 		return nil, fmt.Errorf("no task is named %q or in the suite %q", f.task, f.suite)
 	}
@@ -128,65 +116,40 @@ func printTrials(out io.Writer, tasks []task.Task, f runFlags) {
 		for i := 1; i <= f.trials; i++ {
 			n++
 			fmt.Fprintf(out, "%s #%d  model=%s effort=%s variant=%s limit=%ds\n",
-				t.ID, i, f.model, orDefault(f.effort, "-"), orDefault(f.variant, "-"), t.LimitSeconds)
+				t.ID, i, f.model, cmp.Or(f.effort, "-"), cmp.Or(f.variant, "-"), t.LimitSeconds)
 		}
 	}
 	fmt.Fprintf(out, "%d trials, at most $%.2f\n", n, f.maxCost)
 }
 
-// newRunner makes the run's folder, the gotato adapter, and the record path
-// for shared tasks. It builds gotato into the folder unless the flags name one.
-func (f runFlags) newRunner(ctx context.Context, root string, tasks []task.Task, rates catalog.Rates, out io.Writer) (*runner, error) {
-	dir := orDefault(f.out, filepath.Join(root, "eval", "results", time.Now().Format("20060102-150405")))
+// newRunner is the runner of the flags' run, in the folder they name or in one
+// named by the time. It builds gotato into the folder unless they name one.
+func (f runFlags) newRunner(ctx context.Context, root repo, tasks []task.Task, rates catalog.Rates) (*runner, error) {
+	dir := f.out
+	if dir == "" {
+		results, err := root.folder("", resultsDir)
+		if err != nil {
+			return nil, fmt.Errorf("the run's folder: %w", err)
+		}
+		dir = filepath.Join(results, runStamp())
+	}
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, err
 	}
 	bin := f.gotato
 	if bin == "" {
-		if root == "" {
-			return nil, errors.New("use --gotato to specify a built executable outside the repository")
+		harness, err := root.folder("", harnessDir)
+		if err != nil {
+			return nil, fmt.Errorf("the harness to build: %w", err)
 		}
-		var err error
-		if bin, err = adapter.BuildGotato(ctx, filepath.Join(root, "harness"), dir); err != nil {
+		if bin, err = adapter.BuildGotato(ctx, harness, dir); err != nil {
 			return nil, err
 		}
 	}
-	r := &runner{
-		adapter: &adapter.Gotato{Binary: bin, NoSubagents: f.noSubagents}, dir: dir, model: f.model, effort: f.effort,
-		trials: f.trials, maxCost: f.maxCost, env: baseEnv(bin, f.variant, rates), log: out,
-		checkLimit: checkLimit,
-	}
-	r.configureRecord(root, tasks)
-	return r, nil
-}
-
-// configureRecord sets r.shared and r.record when at least one task belongs to
-// the repository's shared eval/tasks directory.
-func (r *runner) configureRecord(root string, tasks []task.Task) {
-	if root == "" {
-		return
-	}
-	shared := filepath.Join(root, "eval", "tasks")
-	r.shared = shared
-	if hasSharedTask(tasks, shared) {
-		r.record = filepath.Join(root, runsDir, filepath.Base(r.dir)+".jsonl")
-	}
-}
-
-// hasSharedTask reports whether any task in tasks lives under shared.
-func hasSharedTask(tasks []task.Task, shared string) bool {
-	for _, t := range tasks {
-		if filepath.Dir(t.Dir()) == shared {
-			return true
-		}
-	}
-	return false
-}
-
-// orDefault is s, or def when s is empty.
-func orDefault(s, def string) string {
-	if s == "" {
-		return def
-	}
-	return s
+	env := baseEnv(bin, f.variant, f.model, rates)
+	env.Effort = f.effort
+	return &runner{
+		adapter: &adapter.Gotato{Binary: bin, NoSubagents: f.noSubagents},
+		run:     newRun(root, dir, tasks), env: env, checkLimit: checkLimit,
+	}, nil
 }

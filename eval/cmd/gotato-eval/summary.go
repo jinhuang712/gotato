@@ -116,67 +116,82 @@ func optionalNumber(n *int) *float64 {
 	return number(*n)
 }
 
-// summarize reads the lines per task, in the order tasks first appear, and
+// summarize reads trials per task, in the order tasks first appear, and
 // totals them.
-func summarize(lines []line) runReport {
-	order, byTask := groupByTask(lines)
-	rep := runReport{Total: totalOf(lines)}
+func summarize(trials []trial) runReport {
+	order, byTask := groupBy(trials, func(t trial) string { return t.Task })
+	rep := runReport{Total: totalOf(trials)}
 	for _, id := range order {
 		rep.Tasks = append(rep.Tasks, summaryOf(id, byTask[id]))
 	}
 	return rep
 }
 
+// groupBy is the items of each key, and the keys in the order they first
+// appear.
+func groupBy[T any](items []T, key func(T) string) ([]string, map[string][]T) {
+	groups := map[string][]T{}
+	var order []string
+	for _, item := range items {
+		k := key(item)
+		if _, ok := groups[k]; !ok {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], item)
+	}
+	return order, groups
+}
+
 // summaryOf reads one task's trials.
-func summaryOf(id string, lines []line) summary {
-	s := summary{Task: id, Trials: len(lines)}
-	results := make([]metrics.Result, len(lines))
-	for i, l := range lines {
-		results[i] = l.Metrics
-		if l.Metrics.Pass {
+func summaryOf(id string, trials []trial) summary {
+	s := summary{Task: id, Trials: len(trials)}
+	results := make([]metrics.Result, len(trials))
+	for i, t := range trials {
+		results[i] = t.Metrics
+		if t.Metrics.Pass {
 			s.Passes++
 		}
-		if l.Metrics.FalseCompletion {
+		if t.Metrics.FalseCompletion {
 			s.FalseCompletions++
 		}
-		if l.Trace.Process.TimedOut {
+		if t.Trace.Process.TimedOut {
 			s.TimedOut++
 		}
-		s.CompactionErrors = addFailures(s.CompactionErrors, l.Trace.Marks)
+		s.CompactionErrors = addFailures(s.CompactionErrors, t.Trace.Marks)
 	}
 	s.CostUSD = totalCost(results)
 	s.CostPerSuccess = metrics.CostPerSuccess(results)
-	s.Readings = spreadsOf(lines)
+	s.Readings = spreadsOf(trials)
 	return s
 }
 
 // totalOf is the total of a run's trials.
-func totalOf(lines []line) total {
-	t := total{Trials: len(lines)}
-	results := make([]metrics.Result, len(lines))
-	for i, l := range lines {
-		results[i] = l.Metrics
-		if l.Metrics.Pass {
-			t.Passes++
+func totalOf(trials []trial) total {
+	sum := total{Trials: len(trials)}
+	results := make([]metrics.Result, len(trials))
+	for i, t := range trials {
+		results[i] = t.Metrics
+		if t.Metrics.Pass {
+			sum.Passes++
 		}
 	}
-	t.CostUSD = totalCost(results)
-	t.CostPerSuccess = metrics.CostPerSuccess(results)
-	return t
+	sum.CostUSD = totalCost(results)
+	sum.CostPerSuccess = metrics.CostPerSuccess(results)
+	return sum
 }
 
 // spreadsOf is the spread of each reading over the trials that report it.
-func spreadsOf(lines []line) map[string]metrics.Spread {
+func spreadsOf(trials []trial) map[string]metrics.Spread {
 	values := map[string][]float64{}
-	for _, l := range lines {
-		for _, r := range readingsOf(l.Metrics) {
+	for _, t := range trials {
+		for _, r := range readingsOf(t.Metrics) {
 			values[r.name] = append(values[r.name], r.value)
 		}
 		// Derive these counts from the trace so saved runs stay comparable.
-		if n := metrics.ToolResultBytes(l.Trace.Requests); n != nil {
+		if n := metrics.ToolResultBytes(t.Trace.Requests); n != nil {
 			values["tool_result_bytes"] = append(values["tool_result_bytes"], float64(*n))
 		}
-		if n := metrics.CompactionTokensRemoved(l.Trace.Marks); n != nil {
+		if n := metrics.CompactionTokensRemoved(t.Trace.Marks); n != nil {
 			values["compaction_tokens_removed"] = append(values["compaction_tokens_removed"], float64(*n))
 		}
 	}

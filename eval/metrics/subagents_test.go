@@ -41,7 +41,7 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 		Env: trace.Env{Rates: rates},
 	}
 
-	got := Of(tr, true, nil)
+	got := Of(tr, Verdict{Pass: true}, nil)
 	if got.PeakContextTokens == nil || *got.PeakContextTokens != 6500 {
 		t.Fatalf("PeakContextTokens = %v, want 6500", got.PeakContextTokens)
 	}
@@ -66,7 +66,7 @@ func TestSubagentMetricsAndCostPricing(t *testing.T) {
 	if own := SubagentCost(tr); own == nil || math.Abs(*own-(6550.0+5000.0)/1e6) > 1e-12 {
 		t.Fatalf("SubagentCost with a model of its own = %v, want %v", own, (6550.0+5000.0)/1e6)
 	}
-	if empty := Of(trace.Trace{Env: trace.Env{Rates: rates}}, true, nil); empty.PeakContextTokens != nil || empty.SubagentCostUSD != nil || empty.SpawnLatencyMS != nil {
+	if empty := Of(trace.Trace{Env: trace.Env{Rates: rates}}, Verdict{Pass: true}, nil); empty.PeakContextTokens != nil || empty.SubagentCostUSD != nil || empty.SpawnLatencyMS != nil {
 		t.Fatalf("absent subagent/context readings populated on empty trace: %+v", empty)
 	}
 }
@@ -123,7 +123,7 @@ func TestASubagentOfUnknownCostIsCountedApart(t *testing.T) {
 		got := Of(trace.Trace{
 			Calls: []trace.Call{spawn(tc.child)},
 			Env:   trace.Env{Model: "p/m", Rates: &catalog.Rates{Input: 1}},
-		}, true, nil)
+		}, Verdict{Pass: true}, nil)
 		if (got.SubagentCostUSD == nil) != (tc.cost == nil) || tc.cost != nil && *got.SubagentCostUSD != *tc.cost {
 			t.Errorf("a sub-agent %s cost %v, want %v", tc.name, got.SubagentCostUSD, tc.cost)
 		}

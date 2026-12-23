@@ -10,7 +10,7 @@ import (
 // and the folder, replaces a file of the same name, and report reads the
 // kept file as it reads the run.
 func TestKeepWritesABaseline(t *testing.T) {
-	run := writeRun(t, trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2}), trialLine(trialSpec{task: "t", trial: 2, pass: true, requests: 6, cost: 1, edits: 3}))
+	run := writeRun(t, trialOf(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2}), trialOf(trialSpec{task: "t", trial: 2, pass: true, requests: 6, cost: 1, edits: 3}))
 	dir := t.TempDir()
 	var out strings.Builder
 	for range 2 {
@@ -22,7 +22,7 @@ func TestKeepWritesABaseline(t *testing.T) {
 	if !strings.Contains(out.String(), "kept 2 lines in "+path) {
 		t.Errorf("keep printed %q", out.String())
 	}
-	kept, err := readLines(path)
+	kept, err := readTrials(path)
 	if err != nil || len(kept) != 2 {
 		t.Fatalf("kept %d lines, %v; want 2, the file replaced", len(kept), err)
 	}
@@ -45,7 +45,7 @@ func TestKeepWritesABaseline(t *testing.T) {
 // A name must be lowercase letters, digits, dots and dashes, starting with
 // a letter or a digit.
 func TestKeepRefusesABadName(t *testing.T) {
-	run := writeRun(t, trialLine(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2}))
+	run := writeRun(t, trialOf(trialSpec{task: "t", trial: 1, pass: true, requests: 4, cost: 1, edits: 2}))
 	for _, name := range []string{"Base", "../x", ".hidden", "a b", ""} {
 		if err := keepCommand([]string{"--dir", t.TempDir(), run, name}, &strings.Builder{}); err == nil {
 			t.Errorf("the name %q was kept", name)

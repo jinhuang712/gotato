@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"math"
-	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -76,15 +75,10 @@ func knownCosts(ids ...string) *costs {
 
 // parallelOf is how many trials ran at once beside each trial of r's run, in
 // the order they were kept.
-func parallelOf(t *testing.T, r *runner) []int {
-	t.Helper()
-	lines, err := readLines(filepath.Join(r.dir, trialsFile))
-	if err != nil {
-		t.Fatal(err)
-	}
+func parallelOf(r *runner) []int {
 	var most []int
-	for _, l := range lines {
-		most = append(most, l.Trace.Env.Parallel)
+	for _, t := range r.run.trials {
+		most = append(most, t.Trace.Env.Parallel)
 	}
 	return most
 }
@@ -95,21 +89,21 @@ func parallelOf(t *testing.T, r *runner) []int {
 func TestTrialsRunAtOnce(t *testing.T) {
 	tasks := stubTasks(t, "a", "b", "c")
 	m := &meetingAdapter{solved: "42", want: 3}
-	r, _ := testRunner(t, m, 100)
-	if err := openPool(100, knownCosts("a", "b", "c")).play(context.Background(), turnsOf(tasks, 1, []*runner{r})); err != nil {
+	r := testRunner(t, m)
+	if err := openPool(100, knownCosts("a", "b", "c")).play(context.Background(), slotsOf(tasks, 1, r)); err != nil {
 		t.Fatal(err)
 	}
-	if got := parallelOf(t, r); m.most != 3 || !slices.Equal(got, []int{3, 3, 3}) {
+	if got := parallelOf(r); m.most != 3 || !slices.Equal(got, []int{3, 3, 3}) {
 		t.Errorf("at most %d at once, each saw %v; want 3", m.most, got)
 	}
 
 	tasks = stubTasks(t, "first", "b", "c", "d")
 	m = &meetingAdapter{solved: "42", want: 3}
-	r, _ = testRunner(t, m, 100)
-	if err := openPool(100, nil).play(context.Background(), turnsOf(tasks, 1, []*runner{r})); err != nil {
+	r = testRunner(t, m)
+	if err := openPool(100, &costs{}).play(context.Background(), slotsOf(tasks, 1, r)); err != nil {
 		t.Fatal(err)
 	}
-	if got := parallelOf(t, r); !slices.Equal(got, []int{1, 3, 3, 3}) {
+	if got := parallelOf(r); !slices.Equal(got, []int{1, 3, 3, 3}) {
 		t.Errorf("each saw %v at once, want the first alone and then 3", got)
 	}
 }
@@ -119,8 +113,8 @@ func TestTrialsRunAtOnce(t *testing.T) {
 func TestTheCapCountsTheTrialsRunning(t *testing.T) {
 	tasks := stubTasks(t, "a", "b", "c", "d")
 	stub := &stubAdapter{solved: "42"}
-	r, _ := testRunner(t, stub, 2.5)
-	err := openPool(2.5, knownCosts("a", "b", "c", "d")).play(context.Background(), turnsOf(tasks, 1, []*runner{r}))
+	r := testRunner(t, stub)
+	err := openPool(2.5, knownCosts("a", "b", "c", "d")).play(context.Background(), slotsOf(tasks, 1, r))
 	if !errors.Is(err, errCostCap) {
 		t.Fatalf("err = %v, want the cost cap", err)
 	}
@@ -139,10 +133,10 @@ func TestTheCapLearnsThatTrialsCostMore(t *testing.T) {
 		seed.know(tk.ID, 0.1)
 	}
 	stub := &stubAdapter{solved: "42"}
-	r, _ := testRunner(t, stub, 3)
+	r := testRunner(t, stub)
 	p := openPool(3, seed)
 	p.room = func(running int) bool { return running < 2 }
-	if err := p.play(context.Background(), turnsOf(tasks, 1, []*runner{r})); !errors.Is(err, errCostCap) {
+	if err := p.play(context.Background(), slotsOf(tasks, 1, r)); !errors.Is(err, errCostCap) {
 		t.Fatalf("err = %v, want the cost cap", err)
 	}
 	if stub.runs.Load() != 3 {
@@ -159,14 +153,14 @@ func TestOneAtATime(t *testing.T) {
 	}{{"a busy machine", "p/m", false}, {"a sign-in", "chatgpt/m", true}} {
 		tasks := stubTasks(t, "a", "b", "c")
 		m := &meetingAdapter{solved: "42", want: 2}
-		r, _ := testRunner(t, m, 100)
-		r.model = c.model
+		r := testRunner(t, m)
+		r.env.Model = c.model
 		p := openPool(100, knownCosts("a", "b", "c"))
 		p.room = func(int) bool { return c.room }
-		if err := p.play(context.Background(), turnsOf(tasks, 1, []*runner{r})); err != nil {
+		if err := p.play(context.Background(), slotsOf(tasks, 1, r)); err != nil {
 			t.Fatal(err)
 		}
-		if got := parallelOf(t, r); m.most != 1 || !slices.Equal(got, []int{1, 1, 1}) {
+		if got := parallelOf(r); m.most != 1 || !slices.Equal(got, []int{1, 1, 1}) {
 			t.Errorf("%s: %d at once, each saw %v", c.name, m.most, got)
 		}
 	}

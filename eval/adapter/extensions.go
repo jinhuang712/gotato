@@ -48,7 +48,9 @@ type Job struct {
 
 // Result is what one Job left.
 type Result struct {
+	// Trace is what the agent did. Its Env is the caller's to fill.
 	Trace trace.Trace
-	// Files are the raw output files written under the Job's OutDir.
-	Files []string
+	// Stderr is what the agent wrote to its standard error, which says why one
+	// that did nothing did not start.
+	Stderr string
 }
