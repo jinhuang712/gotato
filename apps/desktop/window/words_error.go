@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"errors"
 	"strings"
 
@@ -12,18 +13,21 @@ import (
 // This file writes what failed as the person reads it: what could not be
 // done, and the Daemon's reason.
 
-// problemOf is a failure in the person's words: what could not be done,
-// and the Daemon's reason when it gave one, or that there is no Daemon.
-func problemOf(failed string, err error) string {
+// daemonReason is why the Daemon refused, as it says it, or that there is no
+// Daemon, and "" when nobody said why.
+func daemonReason(err error) string {
 	if errors.Is(err, errNoDaemon) {
-		return withReason(failed, err.Error())
+		return err.Error()
 	}
-	var e *client.Error
-	if !errors.As(err, &e) || e.Message == "" {
-		return sentence(failed)
+	if refused, ok := errors.AsType[*client.Error](err); ok {
+		return refused.Message
 	}
-	return withReason(failed, e.Message)
+	return ""
 }
+
+// problemOf is a failure in the person's words: what could not be done, and
+// the reason when there is one.
+func problemOf(failed string, err error) string { return withReason(failed, daemonReason(err)) }
 
 // sentence is a text that ends as a sentence does.
 func sentence(text string) string {
@@ -33,24 +37,27 @@ func sentence(text string) string {
 	return text + "."
 }
 
-// withReason is what could not be done with the last part of the Daemon's
-// message, which is its reason.
+// withReason is what could not be done, with the heart of the reason.
 func withReason(failed, reason string) string {
-	if i := strings.LastIndex(reason, ": "); i >= 0 {
-		reason = reason[i+2:]
+	if reason == "" {
+		return sentence(failed)
 	}
-	return sentence(failed + ": " + reason)
+	return sentence(failed + ": " + heartOf(reason))
+}
+
+// heartOf is the last part of a reason: what the packages it came through put
+// before it tells the person nothing.
+func heartOf(reason string) string {
+	if _, heart, ok := strings.CutLast(reason, ": "); ok {
+		return heart
+	}
+	return reason
 }
 
 // reasonOf is the Daemon's reason for a refusal, as it says it without its
 // prefix, and with a capital.
 func reasonOf(err error) string {
-	text := err.Error()
-	var e *client.Error
-	if errors.As(err, &e) && e.Message != "" {
-		text = e.Message
-	}
-	return capitalized(strings.TrimPrefix(text, "workspaces: "))
+	return capitalized(strings.TrimPrefix(cmp.Or(daemonReason(err), err.Error()), "workspaces: "))
 }
 
 // saidIn returns what says in line why something failed, and empties the line

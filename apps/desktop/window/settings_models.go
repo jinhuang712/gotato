@@ -2,6 +2,7 @@ package window
 
 import (
 	"cmp"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -49,14 +50,9 @@ type modelsView struct {
 	// typed in it.
 	keyOpen  *ui.Signal[string]
 	keyDraft *ui.Signal[string]
-	// finding says the search of the catalog's providers shows, and find
-	// holds what it looks for.
-	finding *ui.Signal[bool]
-	find    *ui.Signal[string]
-	// searching says the search of the models shows, and search holds what
-	// it looks for.
-	searching *ui.Signal[bool]
-	search    *ui.Signal[string]
+	// providerSearch looks through the catalog's providers, and modelSearch
+	// through the models.
+	providerSearch, modelSearch listSearch
 	// unfolded are the providers of many models that show them all.
 	unfolded *ui.Signal[map[string]bool]
 	// menuOpen says the page's menu shows.
@@ -69,14 +65,39 @@ type modelsView struct {
 	problemAt *ui.Signal[string]
 }
 
+// listSearch is a search of one list of the page: whether its field shows, and
+// what it looks for.
+type listSearch struct {
+	open *ui.Signal[bool]
+	text *ui.Signal[string]
+}
+
+func newListSearch() listSearch {
+	return listSearch{open: ui.NewSignal(false), text: ui.NewSignal("")}
+}
+
+// close hides the field and forgets what it looked for.
+func (l listSearch) close() {
+	l.open.Set(false)
+	l.text.Set("")
+}
+
+// query is what the search looks for, with no regard to case. A binding that
+// calls it follows the field.
+func (l listSearch) query() string { return strings.ToLower(strings.TrimSpace(l.text.Get())) }
+
+// finds reports whether a name or an ID holds what the search looks for.
+func (l listSearch) finds(name, id string) bool {
+	return strings.Contains(strings.ToLower(name+" "+id), l.query())
+}
+
 // newModelsView returns the state of a's Models page, which holds no models.
 func newModelsView(a *App) modelsView {
 	return modelsView{
 		a:    a,
 		held: ui.NewSignalFunc(map[string]*mirror[contract.ProviderModels]{}, nil), unread: ui.NewSignal(""),
 		keyOpen: ui.NewSignal(""), keyDraft: ui.NewSignal(""),
-		finding: ui.NewSignal(false), find: ui.NewSignal(""),
-		searching: ui.NewSignal(false), search: ui.NewSignal(""),
+		providerSearch: newListSearch(), modelSearch: newListSearch(),
 		unfolded: ui.NewSignalFunc(map[string]bool{}, nil),
 		menuOpen: ui.NewSignal(false),
 		signIn:   newSignInView(),
@@ -100,10 +121,8 @@ func (m *modelsView) leave() {
 	m.held.Set(map[string]*mirror[contract.ProviderModels]{})
 	m.keyOpen.Set("")
 	m.keyDraft.Set("")
-	m.finding.Set(false)
-	m.find.Set("")
-	m.searching.Set(false)
-	m.search.Set("")
+	m.providerSearch.close()
+	m.modelSearch.close()
 	m.fail("", "")
 }
 

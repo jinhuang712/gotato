@@ -41,13 +41,13 @@ func TestSnapshotModelsPage(t *testing.T) {
 			v.keyDraft.Set("sk-made-up-1234")
 		},
 		"models-find": func(v *modelsView) {
-			v.finding.Set(true)
-			v.find.Set("m")
+			v.providerSearch.open.Set(true)
+			v.providerSearch.text.Set("m")
 		},
 		"models-problem": func(v *modelsView) {
 			v.fail("openrouter", "The key could not be saved: the key file is read-only")
-			v.searching.Set(true)
-			v.search.Set("opus")
+			v.modelSearch.open.Set(true)
+			v.modelSearch.text.Set("opus")
 		},
 	} {
 		a := modelsApp(func(v *modelsView) {

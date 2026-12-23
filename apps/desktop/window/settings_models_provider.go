@@ -29,16 +29,27 @@ const (
 	foundMost = 8
 )
 
-// popularIDs are the providers the page offers while they are not
-// connected, in order: a plan to sign in to, the makers of the models most
-// used, and a provider of many makers' models behind one key. One the
-// catalog lacks is left out.
-var popularIDs = []string{contract.ProviderChatGPT, "anthropic", "openai", "google", "openrouter"}
+// popular are the providers the page offers while they are not connected, in
+// order, each with the words beside its name: a plan to sign in to, the makers
+// of the models most used, and a provider of many makers' models behind one
+// key. One the catalog lacks is left out.
+var popular = []struct{ id, note string }{
+	{id: contract.ProviderChatGPT, note: "No API key needed"},
+	{id: "anthropic"},
+	{id: "openai"},
+	{id: "google"},
+	{id: "openrouter", note: "Every model with one key"},
+}
 
-// providerNotes are the words beside the name of a provider to connect.
-var providerNotes = map[string]string{
-	contract.ProviderChatGPT: "No API key needed",
-	"openrouter":             "Every model with one key",
+// popularNote is the words beside a popular provider that is not connected, and
+// whether it is one.
+func popularNote(id string) (string, bool) {
+	for _, p := range popular {
+		if p.id == id {
+			return p.note, true
+		}
+	}
+	return "", false
 }
 
 // modelsDraft is what Ask the agent writes in a new conversation's composer,
@@ -69,14 +80,14 @@ func (m *modelsView) providersPart() {
 	})
 }
 
-// popularProviders are the providers of popularIDs that the catalog has and
+// popularProviders are the providers of popular that the catalog has and
 // the person has neither connected nor named. A binding that calls it
 // follows the catalog.
 func (m *modelsView) popularProviders() []contract.ProviderInfo {
 	providers := m.a.catalog.Get().Providers
 	var out []contract.ProviderInfo
-	for _, id := range popularIDs {
-		i := slices.IndexFunc(providers, func(p contract.ProviderInfo) bool { return p.ID == id })
+	for _, offered := range popular {
+		i := slices.IndexFunc(providers, func(p contract.ProviderInfo) bool { return p.ID == offered.id })
 		if i >= 0 && !providers[i].Connected && !providers[i].Added {
 			out = append(out, providers[i])
 		}
@@ -89,16 +100,15 @@ func (m *modelsView) popularProviders() []contract.ProviderInfo {
 // nothing is typed. A binding that calls it follows the catalog and the
 // search.
 func (m *modelsView) foundProviders() []contract.ProviderInfo {
-	query := strings.ToLower(strings.TrimSpace(m.find.Get()))
-	if query == "" {
+	if m.providerSearch.query() == "" {
 		return nil
 	}
 	var out []contract.ProviderInfo
 	for _, p := range m.a.catalog.Get().Providers {
-		if p.Connected || p.Added || slices.Contains(popularIDs, p.ID) {
+		if _, listed := popularNote(p.ID); listed || p.Connected || p.Added {
 			continue
 		}
-		if strings.Contains(strings.ToLower(p.Name+" "+p.ID), query) {
+		if m.providerSearch.finds(p.Name, p.ID) {
 			out = append(out, p)
 		}
 		if len(out) == foundMost {
@@ -162,7 +172,8 @@ func (m *modelsView) noteOf(p contract.ProviderInfo) (string, bool) {
 	case p.Added:
 		return "No key yet", false
 	}
-	return providerNotes[p.ID], false
+	note, _ := popularNote(p.ID)
+	return note, false
 }
 
 // providerEnd builds the end of a provider's row: its menu once it is
@@ -255,18 +266,15 @@ func (m *modelsView) keyField(p contract.ProviderInfo) {
 // catalog's providers, each found one listed under it as a popular one is.
 func (m *modelsView) findRow() {
 	a := m.a
-	ui.Show(m.finding, func() {
+	ui.Show(m.providerSearch.open, func() {
 		ui.Row().Key("find").Style(s.Height(askRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 			a.askIcon(iconSearch)
-			a.field("find-field", m.find, "Search the providers").AutoFocus().Style(s.Grow(1)).Label("Search the providers")
-			a.textButton("find-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(func() {
-				m.finding.Set(false)
-				m.find.Set("")
-			})
+			a.field("find-field", m.providerSearch.text, "Search the providers").AutoFocus().Style(s.Grow(1)).Label("Search the providers")
+			a.textButton("find-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(m.providerSearch.close)
 		})
 		ui.For(m.foundProviders, providerID, m.providerRow)
 	}, func() {
-		a.askButton("find-open", iconSearch, "Find another provider", func() { m.finding.Set(true) })
+		a.askButton("find-open", iconSearch, "Find another provider", func() { m.providerSearch.open.Set(true) })
 	})
 }
 
@@ -274,17 +282,4 @@ func (m *modelsView) findRow() {
 // connect a provider or model in the models file.
 func (m *modelsView) askTheAgent() {
 	m.a.askAgent(modelsDraft(m.modelsFile()))
-}
-
-// withProvider is providers with info in place of the provider of its ID,
-// or added after them.
-func withProvider(providers []contract.ProviderInfo, info contract.ProviderInfo) []contract.ProviderInfo {
-	out := slices.Clone(providers)
-	for i := range out {
-		if out[i].ID == info.ID {
-			out[i] = info
-			return out
-		}
-	}
-	return append(out, info)
 }

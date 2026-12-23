@@ -135,8 +135,8 @@ func TestMeasureHeap(t *testing.T) {
 	for range measureScrollMax {
 		r.tt.Scroll(at, 0, measureScrollStep)
 	}
-	r.app.models.finding.Set(true)
-	r.app.models.find.Set("a")
+	r.app.models.providerSearch.open.Set(true)
+	r.app.models.providerSearch.text.Set("a")
 	r.tt.Frame()
 	models := heapNow(t, "heap-models")
 	r.app.ToggleSettings()

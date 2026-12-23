@@ -3,6 +3,7 @@ package window
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -102,7 +103,7 @@ func (m *modelsView) startSignIn() {
 		return daemon.SignIn(ctx, contract.ProviderChatGPT)
 	}, func(started contract.SignIn, err error) {
 		if err != nil {
-			m.signInFailed(problemOf(signInFailed, err))
+			m.signInFailed(signInProblem(daemonReason(err)))
 			return
 		}
 		v.state.Set(contract.SignInPending)
@@ -122,18 +123,17 @@ func (m *modelsView) openSignIn(window *ui.Context, url string) {
 
 // signInFailed shows a sign-in that failed, with why.
 func (m *modelsView) signInFailed(why string) {
-	m.signIn.failed.Set(saidOnce(why))
+	m.signIn.failed.Set(why)
 	m.signIn.state.Set(contract.SignInFailed)
 }
 
-// saidOnce is a failed sign-in's text with "sign-in" in it once: a reason that
+// signInProblem words a failed sign-in with "sign-in" in it once: a reason that
 // names the sign-in already stands alone, with a capital.
-func saidOnce(text string) string {
-	reason, ok := strings.CutPrefix(text, signInFailed+": ")
-	if !ok || !strings.Contains(reason, "sign-in") {
-		return text
+func signInProblem(reason string) string {
+	if heart := heartOf(reason); strings.Contains(heart, "sign-in") {
+		return sentence(capitalized(heart))
 	}
-	return capitalized(reason)
+	return withReason(signInFailed, reason)
 }
 
 // followSignIn asks the Daemon how a sign-in stands, signInPoll after it
@@ -161,10 +161,10 @@ func (m *modelsView) askSignIn() {
 // signInAnswered takes the Daemon's answer about the sign-in.
 func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
 	v := &m.signIn
-	var refused *client.Error
+	_, refused := errors.AsType[*client.Error](err)
 	switch {
-	case errors.As(err, &refused):
-		m.signInFailed(problemOf(signInFailed, err))
+	case refused:
+		m.signInFailed(signInProblem(daemonReason(err)))
 	case err != nil || now.State == contract.SignInPending:
 		// A Daemon that does not answer is asked again, as one that waits is.
 		v.asked.Set(v.asked.Peek() + 1)
@@ -172,7 +172,7 @@ func (m *modelsView) signInAnswered(now contract.SignIn, err error) {
 		v.state.Set(contract.SignInConnected)
 		m.planConnected()
 	default:
-		m.signInFailed(withReason(signInFailed, now.Message))
+		m.signInFailed(signInProblem(now.Message))
 	}
 }
 
@@ -187,4 +187,17 @@ func (m *modelsView) planConnected() {
 		return c
 	})
 	m.a.catalog.reload()
+}
+
+// withProvider is providers with info in place of the provider of its ID,
+// or added after them.
+func withProvider(providers []contract.ProviderInfo, info contract.ProviderInfo) []contract.ProviderInfo {
+	out := slices.Clone(providers)
+	for i := range out {
+		if out[i].ID == info.ID {
+			out[i] = info
+			return out
+		}
+	}
+	return append(out, info)
 }

@@ -160,7 +160,7 @@ func TestTheSwitchAndDefaultCallTheDaemon(t *testing.T) {
 // The search narrows the models to those whose name holds it.
 func TestSearchNarrowsTheModels(t *testing.T) {
 	r, _ := newModelsRig(t)
-	r.click("Search the models", func() bool { return r.app.models.searching.Peek() })
+	r.click("Search the models", func() bool { return r.app.models.modelSearch.open.Peek() })
 	r.tt.Type("opus")
 	r.tt.Frame()
 	if !r.shows("Opus 5.5") || !r.shows("Opus 5") || r.shows("Haiku 5.5") || r.shows("DeepSeek Flash") {
@@ -247,7 +247,7 @@ func TestRefreshTheCatalog(t *testing.T) {
 // connected by its key as a popular one is.
 func TestFindAnotherProvider(t *testing.T) {
 	r, d := newModelsRig(t)
-	r.click("Find another provider", func() bool { return r.app.models.finding.Peek() })
+	r.click("Find another provider", func() bool { return r.app.models.providerSearch.open.Peek() })
 	r.tt.Type("mis")
 	r.tt.Frame()
 	if !r.shows("Mistral") || r.shows("Groq") {

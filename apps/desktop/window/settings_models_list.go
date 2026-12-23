@@ -5,7 +5,6 @@ import (
 	"context"
 	"maps"
 	"slices"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -73,7 +72,7 @@ func (m *modelsView) modelsPart() {
 		ui.Column().Key("models-part").Style(s.Gap(partHeadGap), s.Margin(partGap, 0, 0, 0)).Children(func() {
 			m.a.partHeadRow(iconChat, "Models", m.modelColumns)
 			m.a.plainBlock("model-groups", func() {
-				ui.Show(m.searching, m.modelSearch)
+				ui.Show(m.modelSearch.open, m.modelSearchField)
 				ui.Column().Style(s.Gap(groupGap)).Children(func() {
 					ui.For(connected, providerID, m.modelGroup)
 				})
@@ -96,11 +95,11 @@ func (m *modelsView) modelColumns() {
 	modelCell(colDefault, s.Justify(s.End), func() {})
 	modelCell(colSwitch, s.Justify(s.End), func() {
 		m.a.iconButtonOf("search-models", iconSearch, "Search the models", searchButton, searchIcon).OnClick(func() {
-			on := !m.searching.Peek()
-			m.searching.Set(on)
-			if !on {
-				m.search.Set("")
+			if m.modelSearch.open.Peek() {
+				m.modelSearch.close()
+				return
 			}
+			m.modelSearch.open.Set(true)
 		})
 	})
 }
@@ -111,11 +110,11 @@ func modelCell(width float32, justify s.Attr, body func()) {
 	ui.Row().Style(s.Width(width), s.NoShrink(true), justify, s.Align(s.Center), s.Gap(gapTight)).Children(body)
 }
 
-// modelSearch builds the field that narrows the models to those whose name
+// modelSearchField builds the field that narrows the models to those whose name
 // holds it.
-func (m *modelsView) modelSearch() {
+func (m *modelsView) modelSearchField() {
 	ui.Row().Key("model-search").Style(s.Padding(0, rowEnd, gapLoose, rowStart), s.Align(s.Center)).Children(func() {
-		m.a.field("model-search-field", m.search, "Search the models").AutoFocus().Style(s.Grow(1)).Label("Model search")
+		m.a.field("model-search-field", m.modelSearch.text, "Search the models").AutoFocus().Style(s.Grow(1)).Label("Model search")
 	})
 }
 
@@ -124,7 +123,7 @@ func (m *modelsView) modelSearch() {
 // the search leaves none of them.
 func (m *modelsView) modelGroup(p contract.ProviderInfo) {
 	models := func() []contract.ShownModel { return m.listedModels(p.ID) }
-	ui.Show(func() bool { return len(models()) > 0 || m.search.Get() == "" }, func() {
+	ui.Show(func() bool { return len(models()) > 0 || m.modelSearch.text.Get() == "" }, func() {
 		ui.Column().Key("group-" + p.ID).Children(func() {
 			m.groupHead(p)
 			ui.For(models, func(x contract.ShownModel) string { return x.ID }, m.modelRow)
@@ -148,10 +147,9 @@ func (m *modelsView) heldModels(id string) []contract.ShownModel {
 // binding that calls it follows them.
 func (m *modelsView) listedModels(id string) []contract.ShownModel {
 	all := m.heldModels(id)
-	query := strings.ToLower(strings.TrimSpace(m.search.Get()))
 	switch {
-	case query != "":
-		return modelsWhere(all, func(x contract.ShownModel) bool { return strings.Contains(strings.ToLower(x.Name+" "+x.ID), query) })
+	case m.modelSearch.query() != "":
+		return modelsWhere(all, func(x contract.ShownModel) bool { return m.modelSearch.finds(x.Name, x.ID) })
 	case len(all) <= foldPast || m.unfolded.Get()[id]:
 		return all
 	}
@@ -193,7 +191,7 @@ func (m *modelsView) groupHead(p contract.ProviderInfo) {
 // foldRow builds, under the models of a provider of more than foldPast, the
 // row that shows them all, or only those turned on again.
 func (m *modelsView) foldRow(p contract.ProviderInfo) {
-	folds := func() bool { return len(m.heldModels(p.ID)) > foldPast && m.search.Get() == "" }
+	folds := func() bool { return len(m.heldModels(p.ID)) > foldPast && m.modelSearch.text.Get() == "" }
 	ui.Show(folds, func() {
 		label := func() string {
 			if m.unfolded.Get()[p.ID] {
