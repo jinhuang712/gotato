@@ -11,7 +11,7 @@ Every kind of Event the runtime publishes, every kind of notice a model is sent,
 - 31 of them are stored, and they are every kind of line a Record holds: 19 facts, which a rebuild of the Session reads, and 12 log entries, which it does not. 4 are deltas, which are only sent, and 11 belong to an Instance and to no Record.
 - A **notice** is a message to the model that says what the user did not say (*Notices*). An Event triggers it, or a condition that became true with no Event of its own. Once sent, a notice is itself in the Record, as Events of its own.
 - The model is sent Messages, Segments, the definitions of tools and the system text, and never an Event as such. So an Event reaches the model only through one of those, and most reach it not at all.
-- 13 kinds of notice are built. The harness holds the rule of which notices exist and sends 10; the runtime gives the notice and sends 3 of its own.
+- 12 kinds of notice are built. The harness holds the rule of which notices exist and sends 9; the runtime gives the notice and sends 3 of its own. A service can add kinds of its own.
 
 <a id="harness-spec-events-and-notices-from-a"></a>
 ## From a fact to the model
@@ -27,7 +27,7 @@ A fact happens, or a condition becomes true
                 └── the Context holds it as tagged text, after the Message it follows
 ```
 
-The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's eleven. The notices of a change of model, of a rule file or of a skill, and of a Session that went back are written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions, or, when its Daemon stopped first, before the first Run the next Daemon starts in the Session. The notice of a closed Segment is sent at once when a Run is going, and before the Session's next Run otherwise.
+The part of the harness that writes notices works as a post office does: it takes each letter, registers it and hands it on as written. It does not weigh a letter, merge two, word one, or choose when one arrives. In code it is the package `harness/postoffice`: its table lists the kinds of notice below, and its Office sends the harness's nine. The notices of a change of model, of a rule file or of a skill, and of a Session that went back are written where a Run is started, and the notice of a stopped Run when the harness reads the Run's end among the Events of its Sessions, or, when its Daemon stopped first, before the first Run the next Daemon starts in the Session. The notice of a closed Segment is sent at once when a Run is going, and before the Session's next Run otherwise.
 
 The list of changed files is a historical fact in the Segment itself. The harness reads successful writes, edits and shell commands committed in the stretch that closes, using the same rules as the ledger. Only a shell command may report a batch of changed paths. It names each path once in order of first change, marks a deletion by the last change of that path, and shows paths under the Workspace relative to it. It leaves out Scratchpad writes and edits. It names at most 40 paths and indicates when a command omitted paths or the list reached its limit. This records observations at the time of the work, without inspecting the current disk.
 
@@ -155,7 +155,7 @@ A Daemon that stops between a Run's end and the notice, as one does whose own en
 
 A Session that goes back keeps the notices that waited at that point, and drops those that came later: a Run that was left behind and had been stopped is told to no model, unless the conversation goes on from that Run. The notices of a change of model, of a rule file and of a skill are written anew, by what the last Messages the Context then holds were written with.
 
-Each rule file and each skill that changed has a notice of its own. A Session keeps a short hash of each rule file and skill of its last Run in its metadata, under `versions`, so a change is told once, also by another Daemon. A skill the model has not loaded is not told, nor one whose text a compaction took out, since the model loads it before it follows it. A change of effort is told to no model: it changes how the provider runs the model, and nothing the model has to know.
+The rules and rule files that changed are told in one notice, and the skills in another. A path or a name in a notice stands on one line, with each angle bracket and each `&` that would read as an entity written as one, so the name of a folder in a repository can neither end a block nor add a line. A Session keeps a short hash of each rule file and skill of its last Run in its metadata, under `versions`, so a change is told once, also by another Daemon. A skill the model has not loaded is not told, nor one whose text a compaction took out, since the model loads it before it follows it. A change of effort is told to no model: it changes how the provider runs the model, and nothing the model has to know.
 
 <a id="harness-spec-events-and-notices-fixed"></a>
 ## Fixed texts in a Tool Result
@@ -182,7 +182,7 @@ Each of the four wire APIs sends a notice as tagged text in a user turn. A model
 <a id="harness-spec-events-and-notices-a"></a>
 ## A namesake
 
-The harness also names its signals to a Client notices: a line on the Daemon's events route that tells a Client to read something again. Its kinds are `sessions`, `tasks` and `catalog`. It is not a message to a model and is in no Record.
+The harness also names its signals to a Client notices: a line on the Daemon's events route that tells a Client to read something again. The code tells the two apart: `harness/contract` names the kinds of such a signal `Notice…`, and calls what a model reads a letter, `Letter…`. A signal is not a message to a model and is in no Record.
 
 <a id="harness-spec-events-and-notices-keeping"></a>
 ## Keeping this page true
@@ -191,4 +191,4 @@ A test of the package `harness/postoffice` holds this page to the code, so a cha
 
 It does not read the column of what reaches the model, the texts of `time_away` and `segment_closed`, which are built from what happened, or the four texts of `reply_cut_off` and the seven other fixed texts of a Tool Result, which the code keeps to itself; those are kept true by hand.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

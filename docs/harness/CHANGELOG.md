@@ -179,6 +179,29 @@ A sign-in with ChatGPT that is stopped or runs out of time says so, where it cou
 
 Breaking Go API change. `accounts.Accounts` makes every change of a person's files itself. `accounts.Read`, `Setup`, `Settings`, `Entry`, `Choice`, `Account`, `ErrInvalid` and the functions `AddProvider`, `SetKey` and `RemoveKey` are gone, and `Accounts.Choose` no longer returns whether the effort was taken: the effort it returns says so.
 
+A folder has one name. A conversation keeps the real path of its folder, in the letters the folder was made with, so one opened through a link, in other letters or by the command is with the others of that folder. A conversation stored under a link is listed with them too, and its next Run tells the model once that its rules stand under the real path now. A folder that a named Workspace binds keeps the path the person wrote.
+
+The name of a folder, a file or a Workspace can no longer write a line of its own into what the model is told, and a Client reads back the path it stands for; a path with a quote, a backslash or an `&` was read wrong.
+
+Rules and skills are read by one reader of the lines between the two `---`:
+
+- a skill may have a description over several lines, a byte order mark, blank lines first, and a nested field called `name`; each was misread or lost the skill;
+- a skill that is left out is named with the reason, and so is a pipe among the rules;
+- a quote inside a word is a letter, and a comma inside a glob belongs to it;
+- a change of a rule's paths keeps the comments between them;
+- a priority is read in letters of any case, also by `remember`.
+
+What cannot be read or changed is told once and in one form, the path first:
+
+- every bad folder of a Workspace is named, where only the first was;
+- a problem of the experimental settings is told after a change too;
+- a queue of rule proposals that cannot be read says so, where it seemed to hold nothing;
+- one Global rule proposed from two folders is one proposal.
+
+`workspace.json` is a settings file like the others: only its person can read it, and a change that changes nothing writes nothing.
+
+Breaking Go API change. `rules.Dir`, from `DirOf` or `DirFor`, with a `Revision` replaces `rules.Store`, `SaveRequest` and `ScanDir`. In `registry` a file of instructions is an `InstructionsDoc` and a rule is a `rules.File`; a `Snapshot` has `InstructionFiles` and `Rules`. `postoffice.RulesChanged` and `SkillsChanged` build the one letter of a change. `harness.Config.NameWorkspace` names the workspace of a stored Session, and nil keeps what is stored.
+
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
 
