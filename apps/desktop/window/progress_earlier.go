@@ -55,11 +55,6 @@ func earlierState(steps []contract.Step) planState {
 	}
 }
 
-// earlierLook is the mark, the color and the word of how a plan was left.
-func (v *progressView) earlierLook(p timeline.Plan) (*ui.SVG, s.Color, string) {
-	return v.planLook(earlierState(p.Steps))
-}
-
 // planList is how a part of the view shows plans: which is open, whether the
 // rows have room for the bar, and whether the part is the history.
 type planList struct {
@@ -141,10 +136,10 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 
 func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planList) {
 	row.Style(s.Height(earlierRow))
-	mark, ink, _ := v.earlierLook(p)
-	v.mark(mark, ink, contextMarkSize)
+	left := planSigns[earlierState(p.Steps)]
+	v.mark(left.mark, left.ink, contextMarkSize)
 	planName(p)
-	ui.Show(list.wide.Get, func() { v.earlierBar(p, ink) })
+	ui.Show(list.wide.Get, func() { v.earlierBar(p, left.ink) })
 	v.cell(countOf(p.Steps).spaced(), earlierCountWide, v.look.text2).Style(s.FontSize(sizeCaption))
 	ui.Text(func() string {
 		if daysAgo(p.At, v.today()) > 0 {
@@ -156,13 +151,13 @@ func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planLis
 
 func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planList) {
 	row.Style(s.Height(historyRow))
-	mark, ink, word := v.earlierLook(p)
+	left := planSigns[earlierState(p.Steps)]
 	v.figures(v.now.minute(p.At), v.look.text2).Style(s.Width(historyTime))
-	v.mark(mark, ink, contextMarkSize)
+	v.mark(left.mark, left.ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() {
-		v.figures(word, ink).Style(s.Width(historyState))
-		v.earlierBar(p, ink)
+		v.figures(left.name, left.ink).Style(s.Width(historyState))
+		v.earlierBar(p, left.ink)
 	})
 	v.cell(countOf(p.Steps).spaced(), earlierCountWide, v.look.text2).Style(s.FontSize(sizeCaption))
 }
@@ -199,28 +194,20 @@ func (v *progressView) record(p timeline.Plan, list planList) {
 }
 
 func (v *progressView) recordState(p timeline.Plan) {
-	mark, ink, word := v.earlierLook(p)
+	left := planSigns[earlierState(p.Steps)]
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-		v.mark(mark, ink, iconSize)
-		ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
+		v.mark(left.mark, left.ink, iconSize)
+		ui.Text(left.name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(left.ink), s.SingleLine(true))
 		v.figuresOf(func() string { return v.today.day(p.At) + " · " + v.today.minute(p.At) }, v.look.text2)
 	})
 }
 
 // recordStep builds one step of an earlier plan. Nothing works on it any more,
 // so the one that was under way is gray.
-func (v *progressView) recordStep(at int, st contract.Step) {
-	mark, markInk, ink := iconTodo, v.look.muted, v.look.text
-	switch st.State {
-	case contract.StepDone:
-		mark, ink = iconDone, v.look.text2
-	case contract.StepInProgress:
-		mark, markInk = iconNow, v.look.text2
-	case contract.StepBlocked:
-		mark, markInk = iconAlert, v.look.warn
-	}
+func (*progressView) recordStep(at int, st contract.Step) {
+	look := stepLookOf(st)
 	ui.Row().Key(at).Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(recordStepPad, 0)).Children(func() {
-		ui.Icon(mark).Style(s.Width(iconSize), s.Height(sizeUI*leading), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))
-		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.TextColor(ink), s.Grow(1), s.MinWidth(0))
+		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(sizeUI*leading), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(look.pastMark))
+		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.TextColor(look.past), s.Grow(1), s.MinWidth(0))
 	})
 }

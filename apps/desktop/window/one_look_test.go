@@ -93,7 +93,7 @@ func TestTheLimitsStandUnderTheirTicks(t *testing.T) {
 // What was stopped has one mark, a plan and a task alike, and what a tool gave
 // back one icon on the Context and the Cost page.
 func TestOneMarkForOneThing(t *testing.T) {
-	if mark, _, _ := (&progressView{kit: costApp().kit}).planLook(planStopped); taskSigns[taskStopped].mark != mark {
+	if taskSigns[taskStopped].mark != planSigns[planStopped].mark {
 		t.Error("a stopped plan and a stopped task have two marks")
 	}
 	if contentSigns[contentResults].mark != partSigns[partResults].mark {

@@ -1,11 +1,5 @@
 package window
 
-import (
-	"github.com/egoist/mygo/ui"
-
-	"github.com/jinhuang712/gotato/harness/contract"
-)
-
 // The icons of the tools. They are drawn as the icons of icons.go are, and
 // each stands for one action: a command run, a file read, written or edited,
 // an image looked at, the web searched, a page of it read, a skill loaded. A
@@ -21,17 +15,3 @@ var (
 	iconToolSkill = icon(`<path d="M8 4.2C6.7 3.3 5 3 2.8 3v8.6c2.2 0 3.9.3 5.2 1.2 1.3-.9 3-1.2 5.2-1.2V3C11 3 9.3 3.3 8 4.2zM8 4.2v8.6"/>`)
 	iconToolOther = icon(`<path d="M6 2.5v3M10 2.5v3M4.5 5.5h7v2.2a3.5 3.5 0 0 1-7 0zM8 11.2v2.3"/>`)
 )
-
-// toolIcons are the icons that stand in for the verb of a tool's line. A
-// tool with no entry shows iconToolOther and its ID.
-var toolIcons = map[string]*ui.SVG{
-	contract.ToolBash:      iconToolBash,
-	contract.ToolRead:      iconToolRead,
-	contract.ToolWrite:     iconToolWrite,
-	contract.ToolEdit:      iconToolEdit,
-	contract.ToolView:      iconToolView,
-	contract.ToolWebSearch: iconToolWeb,
-	contract.ToolWebFetch:  iconToolPage,
-	contract.ToolLoadSkill: iconToolSkill,
-	contract.ToolRemember:  iconRule,
-}

@@ -138,7 +138,7 @@ func toolDrawn(t *timeline.ToolCall) string { return toolLead(t) + t.Summary }
 // toolLead is the text a tool call's line draws before its target: the name
 // of a tool with no icon and a space, and nothing for any other.
 func toolLead(t *timeline.ToolCall) string {
-	if _, known := toolIcons[t.ToolID]; known {
+	if _, known := toolKinds[t.ToolID]; known {
 		return ""
 	}
 	return toolVerb(t) + " "

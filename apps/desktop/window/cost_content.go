@@ -111,11 +111,8 @@ func (c *costSplit) rows() []costContent {
 func (c *costSplit) toolRows() []costContent {
 	var rows []costContent
 	for id, amount := range c.tools {
-		mark := toolIcons[id]
-		if mark == nil {
-			mark = iconToolOther
-		}
-		rows = append(rows, resultRow(toolName(id), mark, amount))
+		kind, _ := toolKindOf(id)
+		rows = append(rows, resultRow(toolName(id), kind.mark, amount))
 	}
 	sortByAmount(rows)
 	if past := len(rows) - toolsShown; past > 1 {

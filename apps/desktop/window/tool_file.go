@@ -2,7 +2,6 @@ package window
 
 import (
 	"path/filepath"
-	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -10,9 +9,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
-
-// fileTools are the tools whose target is one file.
-var fileTools = []string{contract.ToolRead, contract.ToolWrite, contract.ToolEdit, contract.ToolView}
 
 // toolTarget builds the target of a tool call's line, the item id, in the
 // code font, marking the matches of the find field. The path of a tool whose
@@ -27,7 +23,7 @@ func (a *App) toolTarget(v *streamView, id string, t *timeline.ToolCall, soft s.
 			return a.foundSpans(v.spot.Get(), id, toolLead(t), t.Summary)
 		}).Style(s.Font("monospace"), s.FontSize(sizeCode), soft, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 	}
-	if !slices.Contains(fileTools, t.ToolID) {
+	if !toolKinds[t.ToolID].onFile {
 		target()
 		return
 	}
@@ -46,7 +42,7 @@ func (a *App) toolTarget(v *streamView, id string, t *timeline.ToolCall, soft s.
 // when it is relative. It is "" for a tool whose target is no one file, and
 // for a relative target of a conversation with no folder.
 func (a *App) toolFile(cv *conversation, t *timeline.ToolCall) string {
-	if !slices.Contains(fileTools, t.ToolID) || t.Summary == "" {
+	if !toolKinds[t.ToolID].onFile || t.Summary == "" {
 		return ""
 	}
 	if path := t.Metadata[contract.MetaPath]; filepath.IsAbs(path) {

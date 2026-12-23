@@ -95,24 +95,17 @@ func everyToolCase() []toolCase {
 // Every tool that has a verb has an icon, and no two tools share one: a read
 // of a file and a read of a page are two actions.
 func TestEveryToolHasItsOwnIcon(t *testing.T) {
-	for id := range toolVerbs {
-		glyph, ok := toolIcons[id]
-		if !ok || glyph == nil {
-			t.Errorf("the tool %q has a verb and no icon", id)
-			continue
+	for id, kind := range toolKinds {
+		if kind.mark == nil || kind.did == "" || kind.does == "" {
+			t.Errorf("the tool %q is known by %+v, want an icon and its two verbs", id, kind)
 		}
-		if glyph == iconToolOther {
+		if kind.mark == iconToolOther {
 			t.Errorf("the tool %q has the plug of a tool with no icon", id)
 		}
-		for other, glyphOther := range toolIcons {
-			if other != id && glyphOther == glyph {
+		for other, kindOther := range toolKinds {
+			if other != id && kindOther.mark == kind.mark {
 				t.Errorf("the tools %q and %q share an icon", id, other)
 			}
-		}
-	}
-	for id := range toolIcons {
-		if _, ok := toolVerbs[id]; !ok {
-			t.Errorf("the tool %q has an icon and no verb for its text", id)
 		}
 	}
 }

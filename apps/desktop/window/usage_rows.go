@@ -149,10 +149,8 @@ func usageGlyph(t timeline.TurnUsage) *ui.SVG {
 	case t.Origin.Prompt != "":
 		return iconChat
 	case t.Origin.ToolResults > 0:
-		if mark := toolIcons[t.Origin.ToolID]; mark != nil {
-			return mark
-		}
-		return iconToolOther
+		kind, _ := toolKindOf(t.Origin.ToolID)
+		return kind.mark
 	default:
 		return usageMark
 	}

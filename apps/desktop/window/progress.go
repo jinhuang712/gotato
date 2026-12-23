@@ -128,7 +128,7 @@ func (v *cardsView) progressFace(card CardPref) {
 // stepUnderWay shows the step with its status mark unless the card already has a mark on this line.
 func (v *cardsView) stepUnderWay(card CardPref) {
 	ui.DynamicOn(func() contract.Step { return v.a.convs.plan().inCard() }, func(st contract.Step) {
-		look := v.stepLook(st)
+		look := stepLookOf(st)
 		if card.Size == cardMedium {
 			v.a.mark(look.mark, look.ink, iconSize)
 		}
@@ -161,32 +161,36 @@ func (v *cardsView) steps() {
 }
 
 // stepLook is how a step looks by its state: its mark, its color, and what
-// sets its label apart from the other steps.
+// sets its label apart from the other steps. pastMark and past are the colors of
+// its mark and of its label in an earlier plan.
 type stepLook struct {
-	mark   *ui.SVG
-	ink    s.Color
-	stress s.Attr
+	mark           *ui.SVG
+	ink            s.Color
+	stress         s.Attr
+	pastMark, past s.Color
 }
 
-// stepLook is the look of a step. A done step is struck through, and the
+// stepLooks are the looks of a step. A done step is struck through, and the
 // step under way is set heavier.
-func (v *cardsView) stepLook(st contract.Step) stepLook {
-	a := v.a
-	switch st.State {
-	case contract.StepDone:
-		return stepLook{iconDone, a.look.muted, s.Strikethrough(true)}
-	case contract.StepInProgress:
-		return stepLook{iconNow, a.look.text, s.FontWeight(weightMedium)}
-	case contract.StepBlocked:
-		return stepLook{mark: iconAlert, ink: a.look.warn}
-	default:
-		return stepLook{mark: iconTodo, ink: a.look.text2}
+var stepLooks = map[contract.StepState]stepLook{
+	contract.StepPending:    {mark: iconTodo, ink: colors.text2, pastMark: colors.muted, past: colors.text},
+	contract.StepInProgress: {mark: iconNow, ink: colors.text, stress: s.FontWeight(weightMedium), pastMark: colors.text2, past: colors.text},
+	contract.StepBlocked:    {mark: iconAlert, ink: colors.warn, pastMark: colors.warn, past: colors.text},
+	contract.StepDone:       {mark: iconDone, ink: colors.muted, stress: s.Strikethrough(true), pastMark: colors.muted, past: colors.text2},
+}
+
+// stepLookOf is the look of a step, and that of a pending one for a state the
+// window does not know.
+func stepLookOf(st contract.Step) stepLook {
+	if look, ok := stepLooks[st.State]; ok {
+		return look
 	}
+	return stepLooks[contract.StepPending]
 }
 
 // step builds one step in one line: a mark of its state and its label.
 func (v *cardsView) step(st contract.Step) {
-	look := v.stepLook(st)
+	look := stepLookOf(st)
 	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(look.ink))
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(look.ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0), look.stress)

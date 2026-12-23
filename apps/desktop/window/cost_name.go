@@ -60,7 +60,7 @@ func triggerOf(origin timeline.RequestOrigin, subject string) (title, full strin
 	case subject == "":
 	case origin.ToolID == contract.ToolBash:
 		title, full = subject, subject
-	case slices.Contains(fileTools, origin.ToolID):
+	case toolKinds[origin.ToolID].onFile:
 		title, full = title+" · "+shortPath(subject), full+" · "+subject
 	default:
 		title += " · " + subject

@@ -56,12 +56,9 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 		return toolVerb(t)
 	}
 	strong, soft := a.toolLook(cv, t, open)
-	glyph, known := toolIcons[t.ToolID]
-	if !known {
-		glyph = iconToolOther
-	}
+	kind, known := toolKindOf(t.ToolID)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
-		toolMark(glyph, verb, strong)
+		toolMark(kind.mark, verb, strong)
 		if !known {
 			ui.Spans(func() []ui.Span { return a.foundSpans(v.spot.Get(), id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
 		}

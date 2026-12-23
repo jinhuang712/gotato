@@ -18,6 +18,7 @@ const (
 	planBlocked
 	planStopped
 	planDone
+	planStates
 )
 
 // plan is what the Agent last reported it will do, and how far it is. Every view

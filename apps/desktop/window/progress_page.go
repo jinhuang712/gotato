@@ -46,20 +46,13 @@ func (v *progressView) planPage() ui.Element {
 	})
 }
 
-// planLook is the mark, the color and the word of a state of the plan.
-func (v *progressView) planLook(state planState) (*ui.SVG, s.Color, string) {
-	switch state {
-	case planRunning:
-		return iconNow, v.look.running, "In progress"
-	case planBlocked:
-		return iconAlert, v.look.warn, "Blocked"
-	case planStopped:
-		return iconHalted, v.look.text2, "Stopped"
-	case planDone:
-		return iconDone, v.look.ok, "Completed"
-	default:
-		return iconTodo, v.look.text2, "Pending"
-	}
+// planSigns are the signs of the states of the plan.
+var planSigns = [planStates]sign{
+	planPending: {"Pending", iconTodo, colors.text2},
+	planRunning: {"In progress", iconNow, colors.running},
+	planBlocked: {"Blocked", iconAlert, colors.warn},
+	planStopped: {"Stopped", iconHalted, colors.text2},
+	planDone:    {"Completed", iconDone, colors.ok},
 }
 
 // planHead builds the first line: how the plan stands, and how many of its
@@ -67,9 +60,8 @@ func (v *progressView) planLook(state planState) (*ui.SVG, s.Color, string) {
 func (v *progressView) planHead() {
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		ui.DynamicOn(func() planState { return v.report.Get().state }, func(state planState) {
-			mark, ink, word := v.planLook(state)
-			v.mark(mark, ink, contextMarkSize)
-			ui.Text(word).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(ink), s.SingleLine(true))
+			v.mark(planSigns[state].mark, planSigns[state].ink, contextMarkSize)
+			ui.Text(planSigns[state].name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(planSigns[state].ink), s.SingleLine(true))
 		})
 		ui.Spacer()
 		ui.Row().Style(s.Gap(gapTight-2), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.NoShrink(true)).Children(func() {

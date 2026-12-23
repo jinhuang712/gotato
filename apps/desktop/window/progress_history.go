@@ -76,9 +76,8 @@ func (v *progressView) currentButton() {
 		OnClick(func() { v.part.Set(progressCurrent) }).
 		Children(func() {
 			ui.DynamicOn(func() planState { return v.report.Get().state }, func(state planState) {
-				mark, ink, word := v.planLook(state)
-				v.mark(mark, ink, iconSize)
-				v.figures(word, ink).Style(s.FontWeight(weightMedium))
+				v.mark(planSigns[state].mark, planSigns[state].ink, iconSize)
+				v.figures(planSigns[state].name, planSigns[state].ink).Style(s.FontWeight(weightMedium))
 			})
 			v.figuresOf(func() string { return v.report.Get().count().spaced() }, v.look.text2)
 			v.mark(iconRight, v.look.muted, trendFigureIcon)

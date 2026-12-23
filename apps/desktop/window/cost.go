@@ -3,8 +3,6 @@ package window
 import (
 	"maps"
 	"slices"
-
-	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // costGroup is a line of the Cost card for some kinds of token together, in the
@@ -46,22 +44,6 @@ var sourceSigns = [costSourceCount]sign{
 	costFromCompaction:   {name: "Compaction", mark: icon(`<path d="M8 2v4M5.8 4.2 8 6.2l2.2-2M8 14v-4M5.8 11.8 8 9.8l2.2 2M3 8h10"/>`)},
 }
 
-// costSourceOf is the source the results of a Tool belong to. A Tool with no
-// source of its own is the conversation's.
-func costSourceOf(tool string) costSource {
-	switch tool {
-	case contract.ToolView:
-		return costFromImages
-	case contract.ToolRead:
-		return costFromFiles
-	case contract.ToolBash:
-		return costFromCommands
-	case contract.ToolWebFetch, contract.ToolWebSearch:
-		return costFromWeb
-	}
-	return costFromConversation
-}
-
 // costFigures is what the Cost card shows: the total, and the same total split
 // by kind of token and by source. They are known when requests used tokens and
 // the model of each has rates.
@@ -96,7 +78,7 @@ func (s *costSeries) figures() costFigures {
 	}
 	// In one order, so that the same requests give the same sums to the last bit.
 	for _, tool := range slices.Sorted(maps.Keys(s.split.tools)) {
-		out.sources[costSourceOf(tool)] += s.split.tools[tool]
+		out.sources[toolKinds[tool].source] += s.split.tools[tool]
 	}
 	return out
 }

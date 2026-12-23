@@ -5,38 +5,55 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// verb is the words for what a tool did and, while it runs, does.
-type verb struct{ did, does string }
-
-// toolVerbs are the verbs of the tools. A tool with no entry is named by its
-// ID.
-var toolVerbs = map[string]verb{
-	contract.ToolRead:      {"Read", "Reading"},
-	contract.ToolWrite:     {"Wrote", "Writing"},
-	contract.ToolEdit:      {"Edited", "Editing"},
-	contract.ToolBash:      {"Ran", "Running"},
-	contract.ToolView:      {"Viewed", "Viewing"},
-	contract.ToolWebSearch: {"Searched the web for", "Searching the web for"},
-	contract.ToolWebFetch:  {"Read", "Reading"},
-	contract.ToolLoadSkill: {"Loaded skill", "Loading skill"},
-	contract.ToolRemember:  {"Suggested a rule", "Suggesting a rule"},
+// toolKind is what the window knows of a tool.
+type toolKind struct {
+	// did and does are the words for what it did and, while it runs, does.
+	did, does string
+	// mark stands in for these words in the line of a call.
+	mark *ui.SVG
+	// onFile says that its target is one file.
+	onFile bool
+	// source is what the cost of its results counts to.
+	source costSource
 }
 
-// toolVerb is the word a tool call's line starts with: for a tool with no
-// verb of its own, its name in words.
+// toolKinds are the tools the window knows, by their IDs. The results of the
+// others count to the conversation, as those of a tool with no source here do.
+var toolKinds = map[string]toolKind{
+	contract.ToolRead:      {did: "Read", does: "Reading", mark: iconToolRead, onFile: true, source: costFromFiles},
+	contract.ToolWrite:     {did: "Wrote", does: "Writing", mark: iconToolWrite, onFile: true},
+	contract.ToolEdit:      {did: "Edited", does: "Editing", mark: iconToolEdit, onFile: true},
+	contract.ToolBash:      {did: "Ran", does: "Running", mark: iconToolBash, source: costFromCommands},
+	contract.ToolView:      {did: "Viewed", does: "Viewing", mark: iconToolView, onFile: true, source: costFromImages},
+	contract.ToolWebSearch: {did: "Searched the web for", does: "Searching the web for", mark: iconToolWeb, source: costFromWeb},
+	contract.ToolWebFetch:  {did: "Read", does: "Reading", mark: iconToolPage, source: costFromWeb},
+	contract.ToolLoadSkill: {did: "Loaded skill", does: "Loading skill", mark: iconToolSkill},
+	contract.ToolRemember:  {did: "Suggested a rule", does: "Suggesting a rule", mark: iconRule},
+}
+
+// toolKindOf is the kind of the tool of an ID, and for one the window does not
+// know a plug and its name in words. known tells the two apart.
+func toolKindOf(id string) (kind toolKind, known bool) {
+	if kind, known = toolKinds[id]; known {
+		return kind, true
+	}
+	name := toolName(id)
+	return toolKind{did: name, does: name, mark: iconToolOther}, false
+}
+
+// toolVerb is the word a tool call's line starts with.
 func toolVerb(t *timeline.ToolCall) string {
-	words, ok := toolVerbs[t.ToolID]
-	if !ok {
-		return toolName(t.ToolID)
-	}
+	kind, _ := toolKindOf(t.ToolID)
 	if t.State == timeline.ToolPending || t.State == timeline.ToolRunning {
-		return words.does
+		return kind.does
 	}
-	return words.did
+	return kind.did
 }
 
 // toolMeta is the short fact at the end of a line: how a call that did not
