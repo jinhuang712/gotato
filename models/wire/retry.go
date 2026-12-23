@@ -2,6 +2,9 @@ package wire
 
 import (
 	"errors"
+	"math/rand/v2"
+	"net/http"
+	"strings"
 	"time"
 )
 
@@ -41,7 +44,7 @@ func WithRetry(retry Retry) Option {
 	return func(o *options) { o.retry = retry }
 }
 
-// check refuses a Retry that cannot work and fills the zero fields of one that
+// checked refuses a Retry that cannot work and fills the zero fields of one that
 // retries.
 func (r Retry) checked() (Retry, error) {
 	if r.Max < 0 || r.Backoff < 0 || r.MaxWait < 0 {
@@ -57,4 +60,42 @@ func (r Retry) checked() (Retry, error) {
 		r.MaxWait = DefaultRetry.MaxWait
 	}
 	return r, nil
+}
+
+// wait is how long to wait before the request is sent again for the nth time,
+// from 1: the Backoff, which grows with n, or what the provider asked for in
+// header, never more than MaxWait.
+func (r Retry) wait(n int, header http.Header) time.Duration {
+	if delay, asked := retryAfter(header); asked {
+		return min(delay, r.MaxWait)
+	}
+	if r.Backoff > r.MaxWait/time.Duration(n) {
+		return r.MaxWait
+	}
+	return min(withJitter(r.Backoff*time.Duration(n)), r.MaxWait)
+}
+
+// jitterDivisor sets the most jitter a backoff takes: a quarter of it.
+const jitterDivisor = 4
+
+// withJitter adds up to 25% to a backoff so a fleet recovering from the same
+// outage does not retry in lockstep. The delay never shrinks below the base.
+func withJitter(delay time.Duration) time.Duration {
+	return delay + rand.N(delay/jitterDivisor+1)
+}
+
+// retryAfter is the wait a provider asked for with retry-after-ms or
+// Retry-After, a number of seconds or a date, and whether it asked for one.
+func retryAfter(header http.Header) (time.Duration, bool) {
+	if delay, err := time.ParseDuration(strings.TrimSpace(header.Get("retry-after-ms")) + "ms"); err == nil && delay >= 0 {
+		return delay, true
+	}
+	value := strings.TrimSpace(header.Get("retry-after"))
+	if delay, err := time.ParseDuration(value + "s"); err == nil && delay >= 0 {
+		return delay, true
+	}
+	if when, err := http.ParseTime(value); err == nil {
+		return max(time.Until(when), 0), true
+	}
+	return 0, false
 }

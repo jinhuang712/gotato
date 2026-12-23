@@ -2,8 +2,6 @@ package wire
 
 import (
 	"bufio"
-	"context"
-	"fmt"
 	"strings"
 )
 
@@ -28,21 +26,23 @@ func readBoundedLine(reader *bufio.Reader) (string, error) {
 		}
 		buf = append(buf, b)
 		if len(buf) > maxSSELineBytes {
-			return "", fmt.Errorf("model: SSE line exceeds %d bytes", maxSSELineBytes)
+			return "", protocolFailure("SSE line exceeds %d bytes", maxSSELineBytes)
 		}
 	}
 }
 
 // readSSEEvent reads one event: its "event:" name and its data: lines joined
-// by a newline, enforcing the line and event size limits. Lines of any other
-// field, and comments, are dropped, and an event with no data line is not one.
-func readSSEEvent(ctx context.Context, reader *bufio.Reader) (SSEEvent, error) {
+// by a newline. A line or an event over its size limit is a protocol failure;
+// any other error is the reader's, and says that the body ended or was cut off.
+// Lines of any other field, and comments, are dropped, and an event with no
+// data line is not one.
+func readSSEEvent(reader *bufio.Reader) (SSEEvent, error) {
 	var (
 		lines  []string
 		fields sseFields
 	)
 	for {
-		line, err := nextSSELine(ctx, reader)
+		line, err := nextSSELine(reader)
 		if line == "" && err == nil && len(lines) > 0 {
 			return SSEEvent{Name: fields.name, Data: strings.Join(lines, "\n")}, nil
 		}
@@ -62,12 +62,8 @@ func readSSEEvent(ctx context.Context, reader *bufio.Reader) (SSEEvent, error) {
 	}
 }
 
-// nextSSELine reads one line without its carriage return, or returns the
-// error of ctx once it is done.
-func nextSSELine(ctx context.Context, reader *bufio.Reader) (string, error) {
-	if err := ctx.Err(); err != nil {
-		return "", err
-	}
+// nextSSELine reads one line without its carriage return.
+func nextSSELine(reader *bufio.Reader) (string, error) {
 	raw, err := readBoundedLine(reader)
 	return strings.TrimSuffix(raw, "\r"), err
 }
@@ -88,7 +84,7 @@ func (f *sseFields) take(line string) (payload string, data bool, err error) {
 		payload = strings.TrimSpace(after)
 		f.total += len(payload)
 		if f.total > maxSSEEventBytes {
-			return "", false, fmt.Errorf("model: SSE event exceeds %d bytes", maxSSEEventBytes)
+			return "", false, protocolFailure("SSE event exceeds %d bytes", maxSSEEventBytes)
 		}
 		return payload, true, nil
 	}

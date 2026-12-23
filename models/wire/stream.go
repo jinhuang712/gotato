@@ -5,132 +5,120 @@ import (
 	"context"
 	"errors"
 	"io"
-	"net/http"
-	"sync"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
-// stream is the one stream loop of every wire API. It owns the HTTP response,
-// the SSE reader and the restart after a cut, and hands each event to the
-// Decoder of the wire. Nothing under it reads the bytes of the reply, so the
-// guard against repeating output on a restart (restart.go) holds for any wire.
+// stream is the one stream loop of every wire API. It reads the reply of a
+// call and hands each event to the Decoder of the wire. Nothing under it reads
+// the bytes of the reply, so what a cut becomes is one rule for any wire.
 type stream struct {
-	client  *Client
-	newDec  func() Decoder
+	call    *call
+	body    io.ReadCloser
+	reader  *bufio.Reader
 	decoder Decoder
-	restart restarter
-
-	response  *http.Response
-	reader    *bufio.Reader
-	closeOnce sync.Once
 
 	queue []models.ModelEvent
-	// done is set when the Decoder says the reply is complete, and err when
-	// the reply failed: both once the queue is drained.
-	done bool
-	err  error
+	// end is how the reply ended, returned once the queue is drained and by
+	// every Recv after: io.EOF when it is complete, or the failure. It is nil
+	// while the reply goes on.
+	end error
 }
 
-func newStream(client *Client, response *http.Response, newDecoder func() Decoder, open func(context.Context) (*http.Response, error)) *stream {
-	return &stream{
-		client:   client,
-		newDec:   newDecoder,
-		decoder:  newDecoder(),
-		restart:  restarter{client: client, open: open},
-		response: response,
-		reader:   bufio.NewReader(response.Body),
-	}
+func newStream(call *call, body io.ReadCloser) *stream {
+	s := &stream{call: call}
+	s.follow(body)
+	return s
+}
+
+// follow starts reading a reply from its beginning, and forgets what was read
+// of the one before.
+func (s *stream) follow(body io.ReadCloser) {
+	s.body = body
+	s.reader = bufio.NewReader(body)
+	s.decoder = s.call.request.NewDecoder()
+	s.queue = nil
 }
 
 // Recv returns the next event. Events the Decoder returned with a failure are
-// delivered before it, and the failure is returned by every Recv after, so a
-// later call never reads as a clean end.
+// delivered before it. When ctx ends while Recv waits for the provider, the
+// call ends with it.
 func (s *stream) Recv(ctx context.Context) (models.ModelEvent, error) {
-	if ctx == nil {
-		ctx = context.Background()
+	if len(s.queue) == 0 && s.end == nil {
+		release := s.call.endWith(ctx)
+		defer release()
 	}
 	for len(s.queue) == 0 {
-		if s.err != nil {
-			return models.ModelEvent{}, s.err
+		if s.end != nil {
+			return models.ModelEvent{}, s.end
 		}
-		if s.done {
-			return models.ModelEvent{}, io.EOF
-		}
-		if err := s.readEvent(ctx); err != nil {
-			return models.ModelEvent{}, err
-		}
+		s.read()
 	}
 	event := s.queue[0]
 	s.queue = s.queue[1:]
-	s.restart.delivered = true
+	s.call.delivered = true
 	return event, nil
 }
 
-// readEvent reads and decodes one event. At the end of the body it tells the
-// Decoder, and an end that does not settle the stream, or a cut, is
-// recovered on a re-issued response; the error is the one Recv returns.
-func (s *stream) readEvent(ctx context.Context) error {
-	event, err := readSSEEvent(ctx, s.reader)
+// read reads and decodes one event. A body that ends is told to the Decoder,
+// which may know that the reply was complete; if it does not, the reply was
+// cut off.
+func (s *stream) read() {
+	if s.end = s.call.over(); s.end != nil {
+		return
+	}
+	event, err := readSSEEvent(s.reader)
 	if err == nil {
 		s.decode(event)
-		return nil
+		return
 	}
-	if errors.Is(err, io.EOF) && s.decodeEnd() {
-		return nil
+	if errors.Is(err, io.EOF) {
+		s.decode(SSEEvent{End: true})
+		if s.end != nil {
+			return
+		}
 	}
-	response, rerr := s.restart.recover(ctx, err)
-	if rerr != nil {
-		return rerr
+	if _, final := errors.AsType[*models.RuntimeError](err); final {
+		s.end = err
+		return
 	}
-	s.reopen(response)
-	return nil
+	s.recover(err)
 }
 
-// decode hands one event to the Decoder and takes what it yields.
+// decode hands one event to the Decoder and takes what it yields. An error the
+// stream carried is not a cut: it ends the reply, classified, so an overflow
+// is reported as one.
 func (s *stream) decode(event SSEEvent) {
 	events, done, err := s.decoder.Decode(event)
 	s.queue = append(s.queue, events...)
-	s.done = s.done || done
-	if err == nil {
+	if failure, ok := errors.AsType[Failure](err); ok {
+		err = s.call.client.fail(failure)
+	}
+	if done && err == nil {
+		err = io.EOF
+	}
+	s.end = err
+}
+
+// recover goes on with a reply sent again after a cut, or ends the stream with
+// the failure the cut becomes.
+func (s *stream) recover(cut error) {
+	// [FAILURE-CLASS] the cause keeps the text but not the chain: an Error that unwrapped to io.EOF would read as a clean end.
+	failure := Failure{Message: streamInterruptedMessage, Err: errors.New(cut.Error())}
+	if s.end = s.call.again(failure); s.end != nil {
 		return
 	}
-	// An error is not an interruption: it is not sent again as a cut stream
-	// is. A Failure is classified, so an overflow is reported as one.
-	if failure, ok := errors.AsType[Failure](err); ok {
-		err = s.client.fail(failure)
+	_ = s.body.Close()
+	body, err := s.call.connect()
+	if err != nil {
+		s.end = err
+		return
 	}
-	s.err = err
+	s.follow(body)
 }
 
-// decodeEnd tells the Decoder the body ended between events, and reports
-// whether that settled the stream: the reply was complete, or it failed.
-func (s *stream) decodeEnd() bool {
-	s.decode(SSEEvent{End: true})
-	return s.done || s.err != nil
-}
-
-// reopen continues on a re-issued response, discarding everything decoded from
-// the interrupted one (nothing of it reached the caller, or the Session was
-// told to drop it).
-func (s *stream) reopen(response *http.Response) {
-	if s.response != nil && s.response.Body != nil {
-		_ = s.response.Body.Close()
-	}
-	s.response = response
-	s.reader = bufio.NewReader(response.Body)
-	s.decoder = s.newDec()
-	s.queue = nil
-	s.done = false
-	s.err = nil
-}
-
-// Close closes the response body. Closing it twice is safe.
+// Close ends the call, and the connection with it. Closing twice is safe.
 func (s *stream) Close() error {
-	s.closeOnce.Do(func() {
-		if s.response != nil && s.response.Body != nil {
-			_ = s.response.Body.Close()
-		}
-	})
+	s.call.end(context.Canceled)
 	return nil
 }

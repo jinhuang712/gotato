@@ -156,6 +156,10 @@ func errorCode(raw json.RawMessage) string {
 // transportMessage is the public Message of a request that could not be sent.
 const transportMessage = "the request could not be sent"
 
+// [SECURITY] a fixed text, so the read error that may name a host never reaches the Model or a client.
+// streamInterruptedMessage is the public Message of a stream cut off.
+const streamInterruptedMessage = "stream interrupted"
+
 // protocolFailure is the error of a reply that breaks the wire API's rules:
 // the runtime ends the Run with the code model_protocol_failure.
 func protocolFailure(format string, args ...any) error {

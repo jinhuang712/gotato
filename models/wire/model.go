@@ -34,10 +34,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -95,7 +96,7 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 	if client == nil {
 		client = NewHTTPClient(defaultConnectTimeout, defaultResponseHeaderTimeout)
 	}
-	conn.Headers = cloneHeaders(conn.Headers)
+	conn.Headers = maps.Clone(conn.Headers)
 	if model.Sampling.Temperature != nil {
 		temperature := *model.Sampling.Temperature
 		model.Sampling.Temperature = &temperature
@@ -188,39 +189,46 @@ func (c *Client) fail(failure Failure) *Error { return newError(failure, c.class
 
 // Stream sends the request and returns the reply as it arrives. A refused
 // request is an *Error; a stream cut after its headers is sent again within
-// the Retry (see stream.go). Closing the stream, or canceling ctx, ends the
+// the Retry (see call.go). Closing the stream, or canceling ctx, ends the
 // connection.
 func (c *Client) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	if err := checkHeaders(requestHeaders(ctx)); err != nil {
-		// Sending it again cannot help, so it is not a transport failure.
-		return nil, &Error{Message: "a request header is not valid: " + err.Error()}
-	}
-	base := c.baseHeader(ctx, request.CacheKey)
-	encoded, err := c.wire.Encode(Call{Model: c.Config(), Request: request, APIKey: c.conn.APIKey, CacheKey: request.CacheKey, Header: base.Clone()})
+	encoded, header, err := c.encode(ctx, request)
 	if err != nil {
 		return nil, err
 	}
+	call := newCall(ctx, c, encoded, header)
+	body, err := call.connect()
+	if err != nil {
+		call.end(err)
+		return nil, err
+	}
+	return newStream(call, body), nil
+}
+
+// encode has the wire write the request, and puts its headers over those of
+// the Connection and of ctx.
+func (c *Client) encode(ctx context.Context, request models.ModelRequest) (*Request, http.Header, error) {
+	if err := checkHeaders(requestHeaders(ctx)); err != nil {
+		// Sending it again cannot help, so it is not a transport failure.
+		return nil, nil, &Error{Message: "a request header is not valid: " + err.Error()}
+	}
+	header := c.baseHeader(ctx, request.CacheKey)
+	encoded, err := c.wire.Encode(Call{Model: c.Config(), Request: request, APIKey: c.conn.APIKey, CacheKey: request.CacheKey, Header: header.Clone()})
+	if err != nil {
+		return nil, nil, err
+	}
 	if encoded == nil || encoded.NewDecoder == nil {
-		return nil, errors.New("model: the wire API returned no request or no decoder")
+		return nil, nil, errors.New("model: the wire API returned no request or no decoder")
 	}
 	if err := checkHeaders(singleValues(encoded.Header)); err != nil {
-		return nil, &Error{Message: "a header of the wire API is not valid: " + err.Error()}
+		return nil, nil, &Error{Message: "a header of the wire API is not valid: " + err.Error()}
 	}
-	header := base
 	header.Set("Content-Type", "application/json")
 	header.Set("Accept", "text/event-stream")
 	for name, values := range encoded.Header {
-		header[http.CanonicalHeaderKey(name)] = append([]string(nil), values...)
+		header[http.CanonicalHeaderKey(name)] = slices.Clone(values)
 	}
-	open := func(ctx context.Context) (*http.Response, error) { return c.send(ctx, encoded.Body, header) }
-	response, err := open(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return newStream(c, response, encoded.NewDecoder, open), nil
+	return encoded, header, nil
 }
 
 // baseHeader is the headers the Connection and the context give a request: the
@@ -257,17 +265,6 @@ func withDefault(value, fallback string) string {
 		return fallback
 	}
 	return value
-}
-
-// retryWait is how long to wait before attempt+1: the Retry's backoff, which
-// grows with the attempt, or the provider's Retry-After, whichever applies,
-// never more than MaxWait.
-func (c *Client) retryWait(header http.Header, attempt int) time.Duration {
-	delay := withJitter(c.retry.Backoff * time.Duration(attempt+1))
-	if retryAfter := retryAfterDuration(header); retryAfter >= 0 {
-		delay = retryAfter
-	}
-	return min(delay, c.retry.MaxWait)
 }
 
 // Client implements this Extension, which the compiler checks here.
