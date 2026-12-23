@@ -65,7 +65,7 @@ The window is a Client. A background process, the Daemon (`gotato-desktop daemon
 
 Updating the app ends no Run: the new window shows what the old Daemon still works on, and steers and stops it. A Run started with `gotato` shows in the window the same way.
 
-When the Daemon dies without warning, the window finds or starts another within seconds and goes on with it, and what was typed stays in the composer. A tool call the dead Daemon left without a result is shown as interrupted and gets no stored result: nothing runs it again, and at the next message the Agent is told that the call stopped and that its effect is unknown.
+A window whose Daemon did not start says so, and Settings and every pane still open. When the Daemon dies without warning, the window finds or starts another within seconds and goes on with it, and what was typed stays in the composer. A tool call the dead Daemon left without a result is shown as interrupted and gets no stored result: nothing runs it again, and at the next message the Agent is told that the call stopped and that its effect is unknown.
 
 `gotato-desktop` with an argument it does not know prints its usage and opens no window.
 
