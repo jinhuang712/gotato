@@ -114,28 +114,6 @@ const InputImage = "image"
 // TakesImages reports whether the model takes images.
 func (m Model) TakesImages() bool { return slices.Contains(m.Inputs, InputImage) }
 
-// Rates are the prices of a model, in US dollars per million tokens: input
-// sent fresh, input read from the prompt cache, input written to it, and
-// output. A request whose prompt is larger than a tier's AboveTokens is
-// priced at that tier's rates.
-type Rates struct {
-	Input      float64    `json:"input"`
-	CacheRead  float64    `json:"cache_read"`
-	CacheWrite float64    `json:"cache_write"`
-	Output     float64    `json:"output"`
-	Tiers      []RateTier `json:"tiers,omitempty"`
-}
-
-// RateTier is the prices of a request whose prompt is larger than
-// AboveTokens.
-type RateTier struct {
-	AboveTokens int     `json:"above_tokens"`
-	Input       float64 `json:"input"`
-	CacheRead   float64 `json:"cache_read"`
-	CacheWrite  float64 `json:"cache_write"`
-	Output      float64 `json:"output"`
-}
-
 // Over returns p with every fact o states put over it. A model o names is
 // put over p's model of that ID, or added.
 func (p Provider) Over(o Provider) Provider {

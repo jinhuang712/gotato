@@ -11,7 +11,7 @@
 //	report, err := workload.Run(ctx, workload.Config{
 //	    Model:     client,
 //	    ModelName: "your-model",
-//	    Price:     workload.Price{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75},
+//	    Price:     catalog.Prices{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75},
 //	}, reftasks.ReferenceTasks())
 //
 // Every number about a Run comes from the Runner's Events and RunResults,
@@ -29,6 +29,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -43,7 +44,7 @@ type Config struct {
 	// ModelName names the Model in the report.
 	ModelName string
 	// Price turns token usage into a cost. A zero Price reports no cost.
-	Price Price
+	Price catalog.Prices
 	// Store holds the Sessions. Nil uses a memory store; a file store times
 	// loads and saves from disk.
 	Store store.Store
@@ -98,7 +99,7 @@ func newReport(cfg Config) Report {
 	if report.Model == "" && cfg.Model == nil {
 		report.Model = "fake"
 	}
-	if cfg.Price != (Price{}) {
+	if cfg.Price != (catalog.Prices{}) {
 		price := cfg.Price
 		report.Price = &price
 	}
@@ -226,7 +227,7 @@ type build struct {
 func playTask(ctx context.Context, runner *host.Runner, cfg Config, task reftasks.Task) play {
 	p := play{stats: &stats{}}
 	if task.Model == nil {
-		p.live = &liveCalls{price: cfg.Price, resumed: -1}
+		p.live = &liveCalls{rates: catalog.Rates{Prices: cfg.Price}, resumed: -1}
 	}
 	history := task.History
 	if task.Pause > 0 {
@@ -323,7 +324,7 @@ func (p *play) playRun(ctx context.Context, runner *host.Runner, prompt string, 
 	})
 	p.stats.addRun(time.Since(started))
 	p.runs++
-	p.usage = addUsage(p.usage, result.Result.Usage)
+	p.usage = p.usage.Add(result.Result.Usage)
 	if f, failed := runFailure(result, err); failed {
 		return result.FinalText, &f
 	}
@@ -474,16 +475,6 @@ type toolCall struct {
 	toolID   string
 	status   string
 	executed bool
-}
-
-func addUsage(a, b models.Usage) models.Usage {
-	return models.Usage{
-		InputTokens:      a.InputTokens + b.InputTokens,
-		OutputTokens:     a.OutputTokens + b.OutputTokens,
-		TotalTokens:      a.TotalTokens + b.TotalTokens,
-		CacheReadTokens:  a.CacheReadTokens + b.CacheReadTokens,
-		CacheWriteTokens: a.CacheWriteTokens + b.CacheWriteTokens,
-	}
 }
 
 // memoryStore is a Store of one MemoryStore, for a play that was given none.

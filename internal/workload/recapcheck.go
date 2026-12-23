@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 
 	"github.com/jinhuang712/gotato/core"
@@ -30,7 +31,7 @@ type RecapCheckConfig struct {
 	MaxTokens uint32
 	// Price and MaxCostUSD apply to the conversation, both sets of questions
 	// and the Recap together, as in Config.
-	Price      Price
+	Price      catalog.Prices
 	MaxCostUSD float64
 }
 

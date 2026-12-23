@@ -31,7 +31,6 @@ var fileLayer = map[string]int{
 	"events.go":      layerValues,
 	"id.go":          layerValues,
 	"limits.go":      layerValues,
-	"model.go":       layerValues,
 	"segment.go":     layerValues,
 	"tags.go":        layerValues,
 	"tool.go":        layerValues,

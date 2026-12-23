@@ -95,10 +95,7 @@ func (m *cachedModel) total() models.Usage {
 	defer m.mu.Unlock()
 	var sum models.Usage
 	for _, u := range m.used {
-		sum.InputTokens += u.InputTokens
-		sum.OutputTokens += u.OutputTokens
-		sum.CacheReadTokens += u.CacheReadTokens
-		sum.CacheWriteTokens += u.CacheWriteTokens
+		sum = sum.Add(u)
 	}
 	return sum
 }

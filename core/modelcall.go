@@ -155,6 +155,6 @@ func (t *turn) callOnce(refused *models.RuntimeError) (modelErr, failure *models
 		return nil, err
 	}
 	t.assistant, modelErr = r.readAssistant(id, t.request.request)
-	r.usage = addUsage(r.usage, t.assistant.Usage)
+	r.usage = r.usage.Add(t.assistant.Usage)
 	return modelErr, nil
 }

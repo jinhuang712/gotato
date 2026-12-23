@@ -68,6 +68,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/cmd/gatewayconf"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -208,8 +209,8 @@ func (c config) problem() string {
 
 // checkLive refuses a cost cap that could not hold, and a task that only a real
 // model plays when there is no -live or no -price.
-func checkLive(c config, price workload.Price, tasks []reftasks.Task) error {
-	noPrice := price == (workload.Price{})
+func checkLive(c config, price catalog.Prices, tasks []reftasks.Task) error {
+	noPrice := price == (catalog.Prices{})
 	// [IMPORTANT] a cap that counts nothing would let a paid run go on.
 	if c.maxCost > 0 && noPrice {
 		return errors.New("-max-cost needs -price")
@@ -263,7 +264,7 @@ func setLiveModel(cfg *workload.Config, path string, getenv func(string) string,
 		return exitError, false
 	}
 	cfg.Model, cfg.ModelName = client, config.Model.Name
-	if cfg.Price == (workload.Price{}) {
+	if cfg.Price == (catalog.Prices{}) {
 		fmt.Fprintln(stderr, "gotato-workload: no -price, so the report has no cost")
 	}
 	return exitOK, true
@@ -340,23 +341,23 @@ func runRecapCheck(ctx context.Context, cfg workload.RecapCheckConfig, minShare 
 
 // parsePrice reads "input,output,cache_read,cache_write"; the cache prices
 // may be left out.
-func parsePrice(value string) (workload.Price, error) {
+func parsePrice(value string) (catalog.Prices, error) {
 	if strings.TrimSpace(value) == "" {
-		return workload.Price{}, nil
+		return catalog.Prices{}, nil
 	}
 	fields := strings.Split(value, ",")
 	if len(fields) < 2 || len(fields) > priceFields {
-		return workload.Price{}, fmt.Errorf("-price wants input,output[,cache_read[,cache_write]], got %q", value)
+		return catalog.Prices{}, fmt.Errorf("-price wants input,output[,cache_read[,cache_write]], got %q", value)
 	}
 	numbers := make([]float64, priceFields)
 	for i, field := range fields {
 		n, err := strconv.ParseFloat(strings.TrimSpace(field), 64)
 		if err != nil || n < 0 {
-			return workload.Price{}, fmt.Errorf("-price: %q is not a price", field)
+			return catalog.Prices{}, fmt.Errorf("-price: %q is not a price", field)
 		}
 		numbers[i] = n
 	}
-	return workload.Price{Input: numbers[0], Output: numbers[1], CacheRead: numbers[2], CacheWrite: numbers[3]}, nil
+	return catalog.Prices{Input: numbers[0], Output: numbers[1], CacheRead: numbers[2], CacheWrite: numbers[3]}, nil
 }
 
 // selectTasks picks reference tasks by name, in the order given. With no names

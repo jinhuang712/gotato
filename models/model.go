@@ -1,6 +1,7 @@
 package models
 
 import (
+	"cmp"
 	"time"
 )
 
@@ -53,8 +54,9 @@ type ModelConfig struct {
 	// Facts is what the model is. Nothing overrides it, and Gotato guesses
 	// none of it from a name.
 	Facts ModelFacts `json:"facts,omitzero"`
-	// Sampling holds the defaults of every call. The Session's WithSampling
-	// overrides them field by field into ModelRequest.Sampling.
+	// Sampling holds the model's defaults, for a caller to lay its own
+	// Sampling over (Sampling.Over) before it calls. A Model sends the
+	// Sampling of the request alone and fills nothing in.
 	Sampling Sampling `json:"sampling,omitzero"`
 }
 
@@ -114,6 +116,16 @@ type Sampling struct {
 	MaxTokens        uint32   `json:"max_tokens,omitempty"`
 	ReasoningEffort  string   `json:"reasoning_effort,omitempty"`
 	ReasoningSummary string   `json:"reasoning_summary,omitempty"`
+}
+
+// Over returns base with every field that s sets put over it.
+func (s Sampling) Over(base Sampling) Sampling {
+	return Sampling{
+		Temperature:      cmp.Or(s.Temperature, base.Temperature),
+		MaxTokens:        cmp.Or(s.MaxTokens, base.MaxTokens),
+		ReasoningEffort:  cmp.Or(s.ReasoningEffort, base.ReasoningEffort),
+		ReasoningSummary: cmp.Or(s.ReasoningSummary, base.ReasoningSummary),
+	}
 }
 
 // ModelEventKind says what a ModelEvent carries.

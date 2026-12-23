@@ -2,36 +2,15 @@ package workload
 
 import (
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
-
-// tokensPerPriceUnit is the number of tokens a Price is stated per.
-const tokensPerPriceUnit = 1e6
-
-// Price is what a model charges, in US dollars per million tokens.
-type Price struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cache_read"`
-	CacheWrite float64 `json:"cache_write"`
-}
-
-// Cost is what usage costs at this price. Usage.InputTokens counts cached
-// tokens too, as every wire API reports it, so cache reads and writes
-// are taken out of it and priced on their own.
-func (p Price) Cost(usage models.Usage) float64 {
-	cached := min(usage.InputTokens, usage.CacheReadTokens+usage.CacheWriteTokens)
-	return (float64(usage.InputTokens-cached)*p.Input +
-		float64(usage.OutputTokens)*p.Output +
-		float64(usage.CacheReadTokens)*p.CacheRead +
-		float64(usage.CacheWriteTokens)*p.CacheWrite) / tokensPerPriceUnit
-}
 
 // Report is what one workload run measured.
 type Report struct {
-	Model       string `json:"model"`
-	Price       *Price `json:"price,omitempty"`
-	Plays       int    `json:"plays"`
-	Concurrency int    `json:"concurrency"`
+	Model       string          `json:"model"`
+	Price       *catalog.Prices `json:"price,omitempty"`
+	Plays       int             `json:"plays"`
+	Concurrency int             `json:"concurrency"`
 	// GotatoFailures counts the failures caused by Gotato or the store, over
 	// every task. GOALS.md O8 wants 0.
 	GotatoFailures int `json:"gotato_failures"`

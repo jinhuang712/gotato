@@ -130,9 +130,9 @@ func TestBoundaryProblems(t *testing.T) {
 		imports []string
 		want    int
 	}{
-		{"wire/model.go", []string{"net/http", modelsModule, modelsModule + "/internal/text"}, 0},
+		{"wire/model.go", []string{"net/http", modelsModule, modelsModule + "/internal/layercheck"}, 0},
 		{"provider/provider.go", []string{"fmt", modelsModule, modelsModule + "/wire", modelsModule + "/catalog"}, 0},
-		{"wiretest/fakemodel.go", []string{modelsModule + "/internal/text"}, 0},
+		{"wiretest/fakemodel.go", []string{modelsModule + "/internal/layercheck"}, 0},
 		{"catalog/store.go", []string{"os", "path/filepath", "net/http"}, 0},
 		{"provider/wire_test.go", []string{repository + "/gotato"}, 1},
 		{"wire/wire_test.go", []string{repository + "/testkit"}, 1},

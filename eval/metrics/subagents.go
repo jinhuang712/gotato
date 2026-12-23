@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -157,11 +158,9 @@ func subagentCallCost(u *trace.SubagentUsage, rates catalog.Rates) float64 {
 	if prompt == 0 {
 		prompt = u.InputTokens
 	}
-	rates = TierOf(rates, prompt)
-	fresh := uint64(0)
-	if u.InputTokens > u.CacheReadTokens+u.CacheWriteTokens {
-		fresh = u.InputTokens - u.CacheReadTokens - u.CacheWriteTokens
-	}
-	return (float64(fresh)*rates.Input + float64(u.CacheReadTokens)*rates.CacheRead +
-		float64(u.CacheWriteTokens)*rates.CacheWrite + float64(u.OutputTokens)*rates.Output) / perMillion
+	atSize := catalog.Rates{Prices: rates.At(prompt)}
+	return atSize.Cost(models.Usage{
+		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+		CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens,
+	})
 }

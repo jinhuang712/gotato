@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // errMaxCost refuses a model call once the spend has passed Config.MaxCostUSD.
@@ -15,7 +16,7 @@ var errMaxCost = errors.New("workload: the spend passed the cost cap")
 // spend adds up what the model calls of a workload run cost, a Recap's
 // included, against Config.MaxCostUSD. Its methods serve concurrent plays.
 type spend struct {
-	price Price
+	rates catalog.Rates
 	limit float64
 
 	mu  sync.Mutex
@@ -23,7 +24,7 @@ type spend struct {
 }
 
 // newSpend starts the spend of a run, or returns nil when it has no cap.
-func newSpend(price Price, limit float64) *spend {
+func newSpend(price catalog.Prices, limit float64) *spend {
 	if limit <= 0 {
 		return nil
 	}
@@ -34,13 +35,13 @@ func newSpend(price Price, limit float64) *spend {
 	if price.CacheWrite == 0 {
 		price.CacheWrite = price.Input
 	}
-	return &spend{price: price, limit: limit}
+	return &spend{rates: catalog.Rates{Prices: price}, limit: limit}
 }
 
 func (s *spend) add(usage models.Usage) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.usd += s.price.Cost(usage)
+	s.usd += s.rates.Cost(usage)
 }
 
 // total is the spend so far, 0 without a cap.

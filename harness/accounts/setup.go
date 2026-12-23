@@ -270,9 +270,9 @@ func ratesOf(r *catalog.Rates) *contract.Rates {
 	if r == nil {
 		return nil
 	}
-	out := &contract.Rates{Input: r.Input, CacheRead: r.CacheRead, CacheWrite: r.CacheWrite, Output: r.Output}
+	out := &contract.Rates{Prices: contract.Prices(r.Prices)}
 	for _, t := range r.Tiers {
-		out.Tiers = append(out.Tiers, contract.RateTier(t))
+		out.Tiers = append(out.Tiers, contract.RateTier{AboveTokens: t.AboveTokens, Prices: contract.Prices(t.Prices)})
 	}
 	return out
 }

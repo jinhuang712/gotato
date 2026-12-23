@@ -258,6 +258,17 @@ type Usage struct {
 	CacheWriteTokens uint64 `json:"cache_write_tokens,omitempty"`
 }
 
+// Add returns the tokens of u and other together.
+func (u Usage) Add(other Usage) Usage {
+	return Usage{
+		InputTokens:      u.InputTokens + other.InputTokens,
+		OutputTokens:     u.OutputTokens + other.OutputTokens,
+		TotalTokens:      u.TotalTokens + other.TotalTokens,
+		CacheReadTokens:  u.CacheReadTokens + other.CacheReadTokens,
+		CacheWriteTokens: u.CacheWriteTokens + other.CacheWriteTokens,
+	}
+}
+
 // StopReason is why a model call or a Turn stopped. A Message's StopReason is
 // the Model's: StopReasonToolCalls when it called Tools, and
 // StopReasonMaxTokens when the output limit cut it off, even next to Tool

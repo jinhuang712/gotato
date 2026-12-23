@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -143,7 +144,7 @@ func (m usageModel) Stream(ctx context.Context, request models.ModelRequest) (mo
 func (m usageModel) Config() models.ModelConfig { return models.ModelConfig{} }
 
 func TestCostAndCacheHitRate(t *testing.T) {
-	price := workload.Price{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75}
+	price := catalog.Prices{Input: 3, Output: 15, CacheRead: 0.3, CacheWrite: 3.75}
 	task := reftasks.LookupTask()
 	report, err := workload.Run(context.Background(), workload.Config{
 		Model:     usageModel{inner: task.Model},

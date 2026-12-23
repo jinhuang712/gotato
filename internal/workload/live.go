@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -62,7 +63,7 @@ type CompactionCall struct {
 
 // liveCalls gathers the model calls of one play of a live task from its Events.
 type liveCalls struct {
-	price       Price
+	rates       catalog.Rates
 	turns       []ModelCall
 	compactions []CompactionCall
 	// resumed is how many Turns were played before the pause, or -1 when the
@@ -92,7 +93,7 @@ func (l *liveCalls) observe(event core.Event) {
 }
 
 func (l *liveCalls) call(usage models.Usage, elapsedMS float64) ModelCall {
-	return ModelCall{Usage: usage, CostUSD: l.price.Cost(usage), ElapsedMS: elapsedMS}
+	return ModelCall{Usage: usage, CostUSD: l.rates.Cost(usage), ElapsedMS: elapsedMS}
 }
 
 // compacted adds a compaction that was written, which took elapsed.

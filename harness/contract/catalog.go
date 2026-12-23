@@ -187,39 +187,26 @@ const (
 	WebFile = "web.json"
 )
 
-// Rates are the prices of a model, in US dollars per million tokens: input
-// sent fresh, input read from the prompt cache, input written to it, and
-// output. A request whose prompt is larger than a tier's AboveTokens is
-// priced at that tier's rates.
+// Prices are those of the catalog of models (catalog.Prices), in a type of the
+// contract's own, since the contract imports nothing of this repository.
+type Prices struct {
+	Input      float64 `json:"input"`
+	CacheRead  float64 `json:"cache_read"`
+	CacheWrite float64 `json:"cache_write"`
+	Output     float64 `json:"output"`
+}
+
+// Rates are the prices of a model with those of its tiers (catalog.Rates).
 type Rates struct {
-	Input      float64    `json:"input"`
-	CacheRead  float64    `json:"cache_read"`
-	CacheWrite float64    `json:"cache_write"`
-	Output     float64    `json:"output"`
-	Tiers      []RateTier `json:"tiers,omitempty"`
+	Prices
+
+	Tiers []RateTier `json:"tiers,omitempty"`
 }
 
-// At is the rates of a request whose prompt holds prompt tokens: those of the
-// largest tier the prompt is larger than, else the base rates.
-func (r Rates) At(prompt uint64) Rates {
-	out, above := r, 0
-	for _, t := range r.Tiers {
-		if prompt > uint64(max(t.AboveTokens, 0)) && t.AboveTokens >= above {
-			above = t.AboveTokens
-			out = Rates{Input: t.Input, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Output: t.Output}
-		}
-	}
-	return out
-}
-
-// RateTier is the prices of a request whose prompt is larger than
-// AboveTokens.
+// RateTier is the prices of one tier (catalog.RateTier).
 type RateTier struct {
-	AboveTokens int     `json:"above_tokens"`
-	Input       float64 `json:"input"`
-	CacheRead   float64 `json:"cache_read"`
-	CacheWrite  float64 `json:"cache_write"`
-	Output      float64 `json:"output"`
+	AboveTokens int `json:"above_tokens"`
+	Prices
 }
 
 // RuleInfo is one rule file of the configuration.

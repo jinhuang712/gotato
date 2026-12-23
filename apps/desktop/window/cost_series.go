@@ -103,8 +103,8 @@ func (u *usage) priceRequests(series *costSeries) {
 			continue
 		}
 		r.cost, r.priced = timeline.Cost(r.turn.Usage, rates), true
-		rates = rates.At(r.turn.Usage.InputTokens)
-		for kind, rate := range [tokenKinds]float64{rates.CacheRead, rates.Input, rates.CacheWrite, rates.Output} {
+		prices := timeline.CatalogRates(rates).At(r.turn.Usage.InputTokens)
+		for kind, rate := range [tokenKinds]float64{prices.CacheRead, prices.Input, prices.CacheWrite, prices.Output} {
 			r.costs[kind] = float64(r.tokens[kind]) * rate / perMillion
 		}
 	}

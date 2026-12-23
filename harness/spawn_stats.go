@@ -19,10 +19,7 @@ type spawnStats struct {
 	latencyMS  float64
 	turns      int
 	toolCalls  int
-	input      uint64
-	output     uint64
-	cacheRead  uint64
-	cacheWrite uint64
+	usage      models.Usage
 	peakInput  uint64
 }
 
@@ -59,13 +56,8 @@ func (s *spawnStats) observe(e core.Event) {
 }
 
 func (s *spawnStats) addUsage(u models.Usage) {
-	s.input += u.InputTokens
-	s.output += u.OutputTokens
-	s.cacheRead += u.CacheReadTokens
-	s.cacheWrite += u.CacheWriteTokens
-	if u.InputTokens > s.peakInput {
-		s.peakInput = u.InputTokens
-	}
+	s.usage = s.usage.Add(u)
+	s.peakInput = max(s.peakInput, u.InputTokens)
 }
 
 func (s *spawnStats) writeMetadata(meta map[string]string) {
@@ -79,17 +71,17 @@ func (s *spawnStats) writeMetadata(meta map[string]string) {
 	}
 	if s.turns > 0 {
 		meta[contract.MetaChildTurns] = strconv.Itoa(s.turns)
-		meta[contract.MetaInputTokens] = strconv.FormatUint(s.input, 10)
-		meta[contract.MetaOutputTokens] = strconv.FormatUint(s.output, 10)
+		meta[contract.MetaInputTokens] = strconv.FormatUint(s.usage.InputTokens, 10)
+		meta[contract.MetaOutputTokens] = strconv.FormatUint(s.usage.OutputTokens, 10)
 	}
 	if s.toolCalls > 0 {
 		meta[contract.MetaChildToolCalls] = strconv.Itoa(s.toolCalls)
 	}
-	if s.cacheRead > 0 {
-		meta[contract.MetaCacheReadTokens] = strconv.FormatUint(s.cacheRead, 10)
+	if s.usage.CacheReadTokens > 0 {
+		meta[contract.MetaCacheReadTokens] = strconv.FormatUint(s.usage.CacheReadTokens, 10)
 	}
-	if s.cacheWrite > 0 {
-		meta[contract.MetaCacheWriteTokens] = strconv.FormatUint(s.cacheWrite, 10)
+	if s.usage.CacheWriteTokens > 0 {
+		meta[contract.MetaCacheWriteTokens] = strconv.FormatUint(s.usage.CacheWriteTokens, 10)
 	}
 	if s.peakInput > 0 {
 		meta[contract.MetaChildPeakTokens] = strconv.FormatUint(s.peakInput, 10)

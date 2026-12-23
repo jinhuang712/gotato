@@ -2,26 +2,18 @@ package metrics
 
 import (
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// perMillion is the count of tokens catalog.Rates are priced per, and
 // msPerSecond converts milliseconds to seconds.
-const (
-	perMillion  = 1e6
-	msPerSecond = 1000
-)
+const msPerSecond = 1000
 
 // Cost is what the trial's requests cost in US dollars at the rates its
-// trace records, each request at the tier its prompt size falls in, with the
-// requests that wrote the Recaps of its compactions (RecapCost) and any
-// synchronous spawned sessions (SubagentCost). The input sent fresh is the
-// input less what was read from or written to the cache. It is absent when
-// the trace has no rates or a request does not report its input and output
-// tokens.
-//
-// It is the definition the desktop app prices a Turn by
-// (harness/timeline.Cost), taken over catalog.Rates.
+// trace records (catalog.Rates.Cost), with the requests that wrote the Recaps
+// of its compactions (RecapCost) and any synchronous spawned sessions
+// (SubagentCost). It is absent when the trace has no rates or a request does
+// not report its input and output tokens.
 func Cost(tr trace.Trace) *float64 {
 	total := RecapCost(tr)
 	if total == nil {
@@ -115,28 +107,10 @@ const canceledCause = "canceled"
 
 // requestCost is the cost of one request at rates.
 func requestCost(r trace.Request, rates catalog.Rates) float64 {
-	input, output := *r.InputTokens, *r.OutputTokens
-	read, write := valueOf(r.CacheReadTokens), valueOf(r.CacheWriteTokens)
-	rates = TierOf(rates, input)
-	fresh := uint64(0)
-	if input > read+write {
-		fresh = input - read - write
-	}
-	return (float64(fresh)*rates.Input + float64(read)*rates.CacheRead +
-		float64(write)*rates.CacheWrite + float64(output)*rates.Output) / perMillion
-}
-
-// TierOf is the rates of a request whose prompt holds prompt tokens: those of
-// the largest tier the prompt is larger than, else the base rates.
-func TierOf(rates catalog.Rates, prompt uint64) catalog.Rates {
-	out, above := rates, 0
-	for _, t := range rates.Tiers {
-		if prompt > uint64(max(t.AboveTokens, 0)) && t.AboveTokens >= above {
-			above = t.AboveTokens
-			out = catalog.Rates{Input: t.Input, CacheRead: t.CacheRead, CacheWrite: t.CacheWrite, Output: t.Output}
-		}
-	}
-	return out
+	return rates.Cost(models.Usage{
+		InputTokens: *r.InputTokens, OutputTokens: *r.OutputTokens,
+		CacheReadTokens: valueOf(r.CacheReadTokens), CacheWriteTokens: valueOf(r.CacheWriteTokens),
+	})
 }
 
 // CostPerSuccess is the cost of a set of trials over the count that passed.

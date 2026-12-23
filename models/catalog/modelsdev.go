@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 )
@@ -143,29 +144,21 @@ func ratesOf(cost *devCost) *Rates {
 	if cost == nil || cost.Input == nil || cost.Output == nil {
 		return nil
 	}
-	rates := cost.over(Rates{})
+	rates := Rates{Prices: cost.over(Prices{})}
 	for _, t := range cost.Tiers {
-		if t.Tier.Type != tierContext || t.Tier.Size <= 0 {
-			continue
+		if t.Tier.Type == tierContext && t.Tier.Size > 0 {
+			rates.Tiers = append(rates.Tiers, RateTier{AboveTokens: t.Tier.Size, Prices: t.over(rates.Prices)})
 		}
-		tier := t.over(rates)
-		rates.Tiers = append(rates.Tiers, RateTier{
-			AboveTokens: t.Tier.Size, Input: tier.Input, CacheRead: tier.CacheRead, CacheWrite: tier.CacheWrite, Output: tier.Output,
-		})
 	}
 	return &rates
 }
 
 // over is base with every price r names put over it.
-func (r devRates) over(base Rates) Rates {
-	out := Rates{Input: base.Input, CacheRead: base.CacheRead, CacheWrite: base.CacheWrite, Output: base.Output}
-	for _, p := range []struct {
-		from *float64
-		to   *float64
-	}{{r.Input, &out.Input}, {r.Output, &out.Output}, {r.CacheRead, &out.CacheRead}, {r.CacheWrite, &out.CacheWrite}} {
-		if p.from != nil {
-			*p.to = *p.from
-		}
+func (r devRates) over(base Prices) Prices {
+	return Prices{
+		Input:      *cmp.Or(r.Input, &base.Input),
+		CacheRead:  *cmp.Or(r.CacheRead, &base.CacheRead),
+		CacheWrite: *cmp.Or(r.CacheWrite, &base.CacheWrite),
+		Output:     *cmp.Or(r.Output, &base.Output),
 	}
-	return out
 }

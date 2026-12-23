@@ -53,12 +53,3 @@ func (r RunResult) Clone() RunResult {
 	}
 	return out
 }
-
-func addUsage(total, current models.Usage) models.Usage {
-	total.InputTokens += current.InputTokens
-	total.OutputTokens += current.OutputTokens
-	total.TotalTokens += current.TotalTokens
-	total.CacheReadTokens += current.CacheReadTokens
-	total.CacheWriteTokens += current.CacheWriteTokens
-	return total
-}

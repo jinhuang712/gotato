@@ -66,7 +66,7 @@ func (c *sessionConfig) overModelSampling() error {
 	if err != nil {
 		return runtimeError(models.CodeInvalidArgument, "NewSession", "the Model's Config failed", err)
 	}
-	c.sampling = samplingOver(c.sampling, config.Sampling)
+	c.sampling = c.sampling.Over(config.Sampling)
 	return nil
 }
 

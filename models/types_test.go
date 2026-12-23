@@ -2,6 +2,7 @@ package models
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 )
 
@@ -57,5 +58,30 @@ func TestToolUseCarriesNoOutcome(t *testing.T) {
 		if _, ok := fields[key]; ok {
 			t.Errorf("ToolUse JSON has %q: %s", key, encoded)
 		}
+	}
+}
+
+// Two usages add up in every field, so one added later cannot be left out.
+func TestUsageAddsEveryField(t *testing.T) {
+	var one, two Usage
+	for i := range reflect.TypeFor[Usage]().NumField() {
+		reflect.ValueOf(&one).Elem().Field(i).SetUint(uint64(i + 1))
+		reflect.ValueOf(&two).Elem().Field(i).SetUint(uint64(2 * (i + 1)))
+	}
+	if got := one.Add(one); got != two {
+		t.Errorf("sum = %+v, want %+v", got, two)
+	}
+}
+
+// A Sampling laid over another wins in every field it sets, and leaves the
+// other's in each it does not.
+func TestSamplingOverWinsWhereItIsSet(t *testing.T) {
+	own := Sampling{Temperature: new(0.0), MaxTokens: 10, ReasoningEffort: "low", ReasoningSummary: "auto"}
+	base := Sampling{Temperature: new(1.0), MaxTokens: 20, ReasoningEffort: "high", ReasoningSummary: "none"}
+	if got := own.Over(base); got != own {
+		t.Errorf("a full Sampling over another = %+v, want %+v", got, own)
+	}
+	if got := (Sampling{}).Over(base); got != base {
+		t.Errorf("an empty Sampling over another = %+v, want %+v", got, base)
 	}
 }

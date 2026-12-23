@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -62,7 +63,7 @@ func (f *taskFold) add(ctx context.Context, i int, p play) {
 	report.Runs += p.runs
 	report.Turns += p.turns
 	report.ToolCalls += p.toolCalls
-	report.Usage = addUsage(report.Usage, p.usage)
+	report.Usage = report.Usage.Add(p.usage)
 	f.laterInput += p.laterInput
 	f.laterCached += p.laterCached
 	f.total.add(p.stats)
@@ -81,7 +82,7 @@ func (f *taskFold) add(ctx context.Context, i int, p play) {
 func (f *taskFold) finish(elapsed time.Duration) TaskReport {
 	report := f.report
 	report.Failures = f.failures.list()
-	report.CostUSD = f.cfg.Price.Cost(report.Usage)
+	report.CostUSD = catalog.Rates{Prices: f.cfg.Price}.Cost(report.Usage)
 	if f.laterInput > 0 {
 		rate := float64(f.laterCached) / float64(f.laterInput)
 		report.CacheHitRate = &rate

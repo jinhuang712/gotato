@@ -96,11 +96,7 @@ func (s *Record) endRun(run RunInfo) {
 		s.totals.running = ""
 	}
 	s.noteEnd(run)
-	s.totals.usage.InputTokens += run.Usage.InputTokens
-	s.totals.usage.OutputTokens += run.Usage.OutputTokens
-	s.totals.usage.TotalTokens += run.Usage.TotalTokens
-	s.totals.usage.CacheReadTokens += run.Usage.CacheReadTokens
-	s.totals.usage.CacheWriteTokens += run.Usage.CacheWriteTokens
+	s.totals.usage = s.totals.usage.Add(run.Usage)
 }
 
 // noteEnd notes run as the last that ended, unless a later one is. The caller

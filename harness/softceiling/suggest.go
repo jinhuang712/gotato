@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 const (
@@ -334,8 +336,8 @@ const perMillion = 1e6
 
 // ratesAt is the rates of a request of prompt tokens. A provider that states no
 // price for a cache sells what it reads and writes there as input.
-func ratesAt(rates contract.Rates, prompt float64) contract.Rates {
-	out := rates.At(uint64(prompt))
+func ratesAt(rates contract.Rates, prompt float64) catalog.Prices {
+	out := timeline.CatalogRates(rates).At(uint64(prompt))
 	out.CacheRead, out.CacheWrite = cmp.Or(out.CacheRead, out.Input), cmp.Or(out.CacheWrite, out.Input)
 	return out
 }
