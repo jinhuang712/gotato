@@ -31,10 +31,10 @@ func (a *App) reload() {
 	a.status.reload()
 	a.catalog.reload()
 	a.convs.sessions.reload()
-	a.spaces.reload()
+	a.spaces.list.reload()
 	a.tasks.reload()
 	a.mcp.list.reload()
-	a.suggested.reloadSuggested()
+	a.suggested.list.reload()
 }
 
 // catalogAnswered follows an answer about the catalog. The first one with no key
@@ -108,9 +108,9 @@ func (a *App) noticed(n contract.Notice) {
 			a.mcp.list.reload()
 		}
 		a.convs.sessions.reload()
-		a.spaces.reload()
+		a.spaces.list.reload()
 	case contract.NoticeWorkspaces:
-		a.spaces.reload()
+		a.spaces.list.reload()
 	case contract.NoticeCatalog:
 		a.reload()
 	case contract.NoticeTasks:
@@ -120,6 +120,6 @@ func (a *App) noticed(n contract.Notice) {
 		a.mcp.list.reload()
 	case contract.NoticeRules, contract.NoticeRuleProposals, contract.NoticeExperimental:
 		a.rules.refreshRules()
-		a.suggested.reloadSuggested()
+		a.suggested.list.reload()
 	}
 }

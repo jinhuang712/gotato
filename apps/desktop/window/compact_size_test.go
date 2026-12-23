@@ -132,11 +132,11 @@ func TestAChangeIsWrittenWithItsSign(t *testing.T) {
 // While too few compactions say anything, the menu says how far it is.
 func TestTheMenuSaysWhatASuggestionNeeds(t *testing.T) {
 	a := sampleApp()
-	a.sizes.ceilings.Set(contract.SoftCeilings{Compactions: 3, NeedsCompactions: 20})
+	a.sizes.ceilings.hear(contract.SoftCeilings{Compactions: 3, NeedsCompactions: 20})
 	if got := a.sizes.suggestShort(); got != "3 of 20 compactions" {
 		t.Errorf("note = %q", got)
 	}
-	a.sizes.ceilings.Set(contract.SoftCeilings{Compactions: 24, NeedsCompactions: 20})
+	a.sizes.ceilings.hear(contract.SoftCeilings{Compactions: 24, NeedsCompactions: 20})
 	if got := a.sizes.suggestShort(); got != "" {
 		t.Errorf("with enough compactions the note is %q", got)
 	}
@@ -144,6 +144,6 @@ func TestTheMenuSaysWhatASuggestionNeeds(t *testing.T) {
 
 func TestSnapshotSuggestedSize(t *testing.T) {
 	a, _ := sampleConversation(t, nil)
-	a.sizes.ceilings.Set(suggestedFor(a.picker.model()))
+	a.sizes.ceilings.hear(suggestedFor(a.picker.model()))
 	snap(t, "suggested-size", snapWidth, snapHeight, a.View)
 }

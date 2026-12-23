@@ -138,7 +138,7 @@ type App struct {
 	opener *opener
 	// spaces is what the window knows of the named Workspaces, and the view
 	// that shows one in the conversation's place.
-	spaces spaceState
+	spaces *spaceState
 	// search is the search of every conversation.
 	search searching
 	// models is the state of the Models page of Settings.
@@ -146,11 +146,11 @@ type App struct {
 	// mcp is the MCP servers page.
 	mcp mcpView
 	// sizes is past which size conversations are compacted.
-	sizes compactSizes
+	sizes *compactSizes
 	// rules are those of every place, and suggested the changes of rules the
 	// Agent suggests.
 	rules     keptRules
-	suggested suggestedRules
+	suggested *suggestedRules
 	// tasks are the Daemon's background tasks.
 	tasks *taskList
 	// rename is the title the person edits, moreOpen says whether the
@@ -216,7 +216,7 @@ func (a *App) initViews() {
 	a.moreOpen = ui.NewSignal(false)
 	a.spaces = newSpaceState(a)
 	a.search = newSearching(a)
-	a.panes = newPanes(a.convs, &a.spaces, &a.search)
+	a.panes = newPanes(a.convs, a.spaces, &a.search)
 	a.models = newModelsView(a)
 	a.mcp = newMCPView(a)
 	a.sizes = newCompactSizes(a.daemon, a.now, a.prefs, a.convs, &a.picker)

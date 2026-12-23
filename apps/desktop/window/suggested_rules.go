@@ -19,19 +19,18 @@ const suggestionRest = 500 * time.Millisecond
 type suggestedRules struct {
 	// a is the App the suggestions are shown in.
 	a *App
-	// list is oldest first, and asks counts the questions for it, so that an
-	// answer an older one brings late changes nothing.
-	list *ui.Signal[[]contract.RuleProposal]
-	asks int
+	// list is oldest first.
+	list *mirror[[]contract.RuleProposal]
 	// at is the one the card shows.
 	at *ui.Signal[suggestionPlace]
-	// shownAt is when the card came to show another, and answering says the
-	// Daemon was given an answer and has not taken it yet.
-	shownAt   time.Time
-	answering bool
+	// shownAt is when the card came to show another.
+	shownAt time.Time
 	// problem is what the last answer could not do.
 	problem *ui.Signal[string]
 }
+
+// suggestionAnswer is the key of an answer on its way: one goes at a time.
+const suggestionAnswer = "answer"
 
 // suggestionPlace is a suggestion by its ID, and where it last stood among
 // those of its conversation, for when it is gone.
@@ -40,25 +39,11 @@ type suggestionPlace struct {
 	at          int
 }
 
-func newSuggestedRules(a *App) suggestedRules {
-	return suggestedRules{
-		a:       a,
-		list:    ui.NewSignalFunc([]contract.RuleProposal(nil), nil),
-		at:      ui.NewSignal(suggestionPlace{}),
-		problem: ui.NewSignal(""),
-	}
-}
-
-// reloadSuggested asks the Daemon for the suggestions that wait.
-func (r *suggestedRules) reloadSuggested() {
-	r.asks++
-	asked := r.asks
-	fetch(r.a.daemon, waitingRules(), func(list []contract.RuleProposal, err error) {
-		// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
-		if err == nil && asked == r.asks {
-			r.setSuggested(list)
-		}
-	})
+func newSuggestedRules(a *App) *suggestedRules {
+	r := &suggestedRules{a: a, at: ui.NewSignal(suggestionPlace{}), problem: ui.NewSignal("")}
+	// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
+	r.list = newMirror(a.daemon, waitingRules, func(error) { r.keepPlace() })
+	return r
 }
 
 // waitingRules reads the suggestions that wait, oldest first, and none while
@@ -75,15 +60,14 @@ func waitingRules() daemonCall[[]contract.RuleProposal] {
 	}
 }
 
-// setSuggested takes the suggestions that wait. The card keeps the one it
-// shows, wherever that stands now.
-func (r *suggestedRules) setSuggested(list []contract.RuleProposal) {
+// keepPlace has the card keep the suggestion it shows, wherever that stands now
+// in the list.
+func (r *suggestedRules) keepPlace() {
 	place := r.at.Peek()
-	if i := slices.IndexFunc(suggestedIn(list, place.session), func(p contract.RuleProposal) bool { return p.ID == place.id }); i >= 0 {
+	if i := slices.IndexFunc(suggestedIn(r.list.Peek(), place.session), func(p contract.RuleProposal) bool { return p.ID == place.id }); i >= 0 {
 		place.at = i
 		r.at.Set(place)
 	}
-	r.list.Set(list)
 }
 
 // suggestedIn are the suggestions of list that came from a conversation.
@@ -169,23 +153,22 @@ func (r *suggestedRules) answerSuggestion(failed string, answer func(daemon Back
 	a := r.a
 	now := ui.Untrack(r.suggestionNow)
 	// [IMPORTANT] the next suggestion comes under the pointer, so the second click of a double click would answer one nobody has read.
-	if now.ID == "" || r.answering || a.now().Sub(r.shownAt) < suggestionRest {
+	if now.ID == "" || r.list.waits(suggestionAnswer) || a.now().Sub(r.shownAt) < suggestionRest {
 		return
 	}
-	r.answering = true
 	r.problem.Set("")
 	a.draft.focus()
-	tell(a.daemon, func(daemon Backend, ctx context.Context) error {
+	r.list.change(change[[]contract.RuleProposal]{key: suggestionAnswer, send: func(daemon Backend, ctx context.Context) error {
 		return answer(daemon, ctx, now.ID)
-	}, func(err error) {
-		r.answering = false
+	}}, func(err error) {
 		if err != nil {
 			r.problem.Set(problemOf(failed, err))
-		} else {
-			r.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
-			r.list.Set(slices.DeleteFunc(slices.Clone(r.list.Peek()), func(p contract.RuleProposal) bool { return p.ID == now.ID }))
-			taken(now)
+			return
 		}
-		r.reloadSuggested()
+		r.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
+		r.list.learn(func(list []contract.RuleProposal) []contract.RuleProposal {
+			return slices.DeleteFunc(slices.Clone(list), func(p contract.RuleProposal) bool { return p.ID == now.ID })
+		})
+		taken(now)
 	})
 }

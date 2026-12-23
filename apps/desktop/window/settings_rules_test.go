@@ -122,7 +122,7 @@ func TestAPlaceFollowsTheNameOfItsWorkspace(t *testing.T) {
 		spaces []contract.WorkspaceInfo
 		want   string
 	}{{[]contract.WorkspaceInfo{named}, "Taxes 2026"}, {nil, "taxes"}} {
-		r.app.spaces.set(contract.WorkspaceList{Workspaces: c.spaces})
+		r.app.spaces.list.hear(contract.WorkspaceList{Workspaces: c.spaces})
 		r.tt.Frame()
 		if !r.shows(c.want) {
 			t.Errorf("the page does not show %q: %q", c.want, r.tt.Texts())
@@ -294,7 +294,7 @@ func TestAProblemOfAFileInWords(t *testing.T) {
 func TestSnapshotRules(t *testing.T) {
 	page := func(kept []contract.AtomicRuleInfo, broken ...string) *App {
 		a := settingsApp(pageRules, new([]string), new([]string))
-		a.spaces.list.Set(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{taxesSpace()}})
+		a.spaces.list.hear(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{taxesSpace()}})
 		suggesting := contract.ExperimentalState{}
 		suggesting.Flags.Remember = true
 		a.rules.hear(rulesSaid{Rules: append([]contract.AtomicRuleInfo{}, kept...), Problems: broken, features: suggesting})

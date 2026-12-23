@@ -49,8 +49,8 @@ func (s *spaceState) draftOf(w contract.WorkspaceInfo) *rulesDraft {
 		d = &rulesDraft{
 			daemon: s.a.daemon, changed: s.replace,
 			listed: func(list contract.WorkspaceList) {
-				s.gen++
-				s.set(list)
+				s.list.hear(list)
+				s.followList()
 			},
 			id: w.ID, text: ui.NewSignal(w.Rules), saved: w.Rules, conflict: ui.NewSignal(false), failed: ui.NewSignal(""),
 		}
@@ -134,7 +134,7 @@ func (s *spaceState) keepRules() {
 	p := s.a.prefs.Peek()
 	left := map[string]contract.ChangeRules{}
 	for id, change := range p.RulesLeft {
-		if _, ok := s.byID(id); ok || !s.heard {
+		if _, ok := s.byID(id); ok || !s.list.heard() {
 			left[id] = change
 		}
 	}

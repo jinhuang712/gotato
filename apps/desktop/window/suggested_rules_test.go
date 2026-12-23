@@ -385,7 +385,7 @@ func TestSnapshotSuggestedRuleCard(t *testing.T) {
 	draw := func(name string, size image.Point, problem string, shown ...contract.RuleProposal) {
 		t.Helper()
 		a, _ := sampleConversation(t, nil)
-		a.suggested.list.Set(shown)
+		a.suggested.list.hear(shown)
 		snapEach(t, "suggested-rule-"+name, size, a.View, func(tt *ui.Tester) {
 			tt.Frame()
 			a.suggested.problem.Set(problem)

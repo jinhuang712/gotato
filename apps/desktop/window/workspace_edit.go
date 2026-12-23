@@ -96,16 +96,15 @@ func (s *spaceState) deleteSection(id string) {
 // conversations stay.
 func (s *spaceState) delete(id string) {
 	s.edit.failed.Set(spaceFail{})
-	tell(s.a.daemon, func(daemon Backend, ctx context.Context) error {
+	s.list.change(change[contract.WorkspaceList]{key: id, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.RemoveWorkspace(ctx, id)
-	}, func(err error) {
+	}}, func(err error) {
 		if err != nil {
 			s.edit.failed.Set(spaceFail{partDelete, reasonOf(err)})
 			return
 		}
 		s.close()
 		s.drop(id)
-		s.reload()
 		s.a.convs.sessions.reload()
 	})
 }

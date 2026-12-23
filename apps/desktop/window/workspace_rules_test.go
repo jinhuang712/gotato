@@ -185,7 +185,7 @@ func TestALeftConflictKeepsTheTypedText(t *testing.T) {
 	}
 	// A list read again does not take the text either.
 	reads := r.daemon.spaces.readCount()
-	r.app.spaces.reload()
+	r.app.spaces.list.reload()
 	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
 	settle(r.tt)
 	r.wantRules("after the list", "Mine.")
@@ -239,7 +239,7 @@ func TestAConflictOutlivesTheWindow(t *testing.T) {
 	r.app.prefs.path = path
 	r.app.prefs.Set(loadPrefs(path))
 	r.daemon.spaces.setTaxRules("The Agent wrote this.")
-	r.app.spaces.reload()
+	r.app.spaces.list.reload()
 	r.pump("the list is read", func() bool {
 		w, _ := r.app.spaces.byID("taxes")
 		return w.Rules == "The Agent wrote this."
@@ -265,12 +265,12 @@ func TestAConflictOutlivesTheWindow(t *testing.T) {
 func TestTheAgentsChangeOfTheRules(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.daemon.spaces.setTaxRules("The Agent wrote this.")
-	r.app.spaces.reload()
+	r.app.spaces.list.reload()
 	r.until("the field takes it", func() bool { return r.rulesArea().Value == "The Agent wrote this." })
 
 	r.typeRules("Typed, not saved.")
 	r.daemon.spaces.setTaxRules("The Agent wrote that.")
-	r.app.spaces.reload()
+	r.app.spaces.list.reload()
 	reads := r.daemon.spaces.readCount()
 	r.pump("the list is read", func() bool { return r.daemon.spaces.readCount() > reads })
 	settle(r.tt)

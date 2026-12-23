@@ -63,8 +63,7 @@ func snapSkills() []contract.SkillInfo {
 // the design sheet, and the view p.
 func spaceSnapApp(p Prefs) *App {
 	a := sampleApp()
-	a.spaces.list.Set(contract.WorkspaceList{Workspaces: snapSpaces()})
-	a.spaces.heard = true
+	a.spaces.list.hear(contract.WorkspaceList{Workspaces: snapSpaces()})
 	a.convs.sessions.hear(snapSpaceSessions())
 	a.prefs.Set(p)
 	a.cfg.PickFolder = func(string) (string, bool) { return "", false }
@@ -199,7 +198,7 @@ func TestSnapshotThePlacePicker(t *testing.T) {
 	a.workspace.Set(taxesDir)
 	snapSpaceView(t, "ws-picker-picked", size, a, nothing)
 	a, _ = sampleConversation(t, nil)
-	a.spaces.list.Set(contract.WorkspaceList{Workspaces: snapSpaces()})
+	a.spaces.list.hear(contract.WorkspaceList{Workspaces: snapSpaces()})
 	a.convs.sessions.learn(func(list []contract.SessionInfo) []contract.SessionInfo {
 		list[0].Workspace = taxesDir
 		return list

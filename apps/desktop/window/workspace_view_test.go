@@ -70,7 +70,7 @@ func TestAnEmptyWorkspaceSaysWhatToDo(t *testing.T) {
 	r := spaceSide(t)
 	r.app.ToggleSidebar()
 	r.daemon.spaces.set(func(f *fakeSpaces) { f.list[0].Problems = []string{"workspace.json: invalid character"} })
-	r.app.spaces.reload()
+	r.app.spaces.list.reload()
 	r.app.spaces.open("boat")
 	r.until("the view shows", func() bool { return r.shows("Folders") && r.shows("workspace.json: invalid character") })
 	for _, want := range []string{"No folders yet. Add the ones this work is in.", "No skills yet. Ask for one in a conversation here."} {
@@ -113,7 +113,7 @@ func TestEveryWayOutClosesTheWorkspaceView(t *testing.T) {
 func TestAWorkspaceThatIsGoneClosesItsView(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.daemon.spaces.set(func(f *fakeSpaces) { f.list = f.list[:2] })
-	r.app.spaces.reload()
+	r.app.spaces.list.reload()
 	r.until("the view closes", func() bool { return !r.app.spaces.shows() })
 }
 
@@ -212,7 +212,7 @@ func TestRevealAFolderAndRemoveTheLast(t *testing.T) {
 	r.daemon.spaces.set(func(f *fakeSpaces) {
 		f.list[2].Folders = []contract.WorkspaceFolder{{Path: "~/Receipts"}, {Path: "/Volumes/Backup/Scans", Missing: true}}
 	})
-	r.app.spaces.reload()
+	r.app.spaces.list.reload()
 	r.until("the list loads", func() bool { return len(r.app.spaces.list.Peek().Workspaces[2].Folders) == 2 })
 	var shown []string
 	r.app.opener.reveal = func(path string) { shown = append(shown, path) }

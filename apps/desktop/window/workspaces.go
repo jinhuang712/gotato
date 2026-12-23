@@ -22,12 +22,8 @@ type wsTarget struct {
 // Daemon gave, the view that shows one, and what the person typed into it.
 type spaceState struct {
 	a *App
-	// list is the Daemon's list, by name. heard says the Daemon answered at
-	// least once, and gen counts the changes the window made to the list
-	// itself, so that an answer that was asked for before one is dropped.
-	list  *ui.Signal[contract.WorkspaceList]
-	heard bool
-	gen   int
+	// list is the Daemon's list, by name.
+	list *mirror[contract.WorkspaceList]
 	// target is what the view shows, skills the skills of the shown
 	// Workspace and of its folders, and edit what the person is doing in
 	// the view.
@@ -45,36 +41,33 @@ type spaceState struct {
 }
 
 // newSpaceState returns the state of a window that knows no Workspace.
-func newSpaceState(a *App) spaceState {
-	return spaceState{
+func newSpaceState(a *App) *spaceState {
+	s := &spaceState{
 		a:      a,
-		list:   ui.NewSignalFunc(contract.WorkspaceList{}, nil),
 		target: ui.NewSignal(wsTarget{}),
 		skills: ui.NewSignalFunc([]contract.SkillInfo(nil), slices.Equal[[]contract.SkillInfo]),
 		edit:   newSpaceEdit(), rules: map[string]*rulesDraft{}, pickOpen: ui.NewSignal(false),
 	}
+	s.list = newMirror(a.daemon, always(Backend.Workspaces), s.answered)
+	return s
 }
 
-// reload asks the Daemon for its list of named Workspaces. A Daemon
-// that cannot answer leaves the list as it is.
-func (s *spaceState) reload() {
-	gen := s.gen
-	fetch(s.a.daemon, Backend.Workspaces, func(list contract.WorkspaceList, err error) {
-		if err == nil && gen == s.gen {
-			s.set(list)
-			s.loadSkills()
-			s.a.rules.refreshRules()
-		}
-	})
+// answered follows an answer about the list.
+func (s *spaceState) answered(err error) {
+	// [LIMITATION] a list that could not be read stays as it was, and is asked for again with the next notice.
+	if err != nil {
+		return
+	}
+	s.followList()
+	s.loadSkills()
+	s.a.rules.refreshRules()
 }
 
-// set takes the list of Workspaces the Daemon gave. The rules of each
-// follow the file unless the person has typed what is not saved, and the
+// followList brings what the window keeps of each Workspace up to the list. The
+// rules follow the file unless the person has typed what is not saved, and the
 // view of a Workspace that is gone closes.
-func (s *spaceState) set(list contract.WorkspaceList) {
-	s.heard = true
-	s.list.Set(list)
-	for _, w := range list.Workspaces {
+func (s *spaceState) followList() {
+	for _, w := range s.list.Peek().Workspaces {
 		if d := s.rules[w.ID]; d != nil {
 			d.read(w.Rules)
 		}
@@ -88,27 +81,29 @@ func (s *spaceState) set(list contract.WorkspaceList) {
 // replace puts a Workspace the Daemon answered with in the list, in
 // place of the one of its ID, or by its name when the list had none.
 func (s *spaceState) replace(w contract.WorkspaceInfo) {
-	list := s.list.Peek()
-	list.Workspaces = slices.Clone(list.Workspaces)
-	if i := slices.IndexFunc(list.Workspaces, func(o contract.WorkspaceInfo) bool { return o.ID == w.ID }); i >= 0 {
-		list.Workspaces[i] = w
-	} else {
+	s.list.learn(func(list contract.WorkspaceList) contract.WorkspaceList {
+		list.Workspaces = slices.Clone(list.Workspaces)
+		if i := slices.IndexFunc(list.Workspaces, func(o contract.WorkspaceInfo) bool { return o.ID == w.ID }); i >= 0 {
+			list.Workspaces[i] = w
+			return list
+		}
 		list.Workspaces = append(list.Workspaces, w)
 		slices.SortStableFunc(list.Workspaces, func(x, y contract.WorkspaceInfo) int {
 			return strings.Compare(strings.ToLower(x.Name), strings.ToLower(y.Name))
 		})
-	}
-	s.gen++
-	s.set(list)
+		return list
+	})
+	s.followList()
 }
 
 // drop takes a Workspace out of the list.
 func (s *spaceState) drop(id string) {
-	list := s.list.Peek()
-	list.Workspaces = slices.DeleteFunc(slices.Clone(list.Workspaces), func(w contract.WorkspaceInfo) bool { return w.ID == id })
-	s.gen++
 	delete(s.rules, id)
-	s.set(list)
+	s.list.learn(func(list contract.WorkspaceList) contract.WorkspaceList {
+		list.Workspaces = slices.DeleteFunc(slices.Clone(list.Workspaces), func(w contract.WorkspaceInfo) bool { return w.ID == id })
+		return list
+	})
+	s.followList()
 }
 
 // byID finds a named Workspace by its ID. A binding that calls it

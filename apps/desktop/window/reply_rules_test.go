@@ -144,7 +144,7 @@ func TestOnlyAFileOfMarkdownIsOpenedAsARule(t *testing.T) {
 
 func TestWhereARuleHoldsInWords(t *testing.T) {
 	a := sampleApp()
-	a.spaces.list.Set(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w", Name: "Payments", Dir: "/cfg/workspaces/w"}}})
+	a.spaces.list.hear(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w", Name: "Payments", Dir: "/cfg/workspaces/w"}}})
 	in := func(folder string, layer string, paths ...string) timeline.Rule {
 		return timeline.Rule{Slug: "x", Layer: layer, Path: folder + "/.gotato/rules/x.md", Paths: paths}
 	}

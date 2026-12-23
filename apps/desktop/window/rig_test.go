@@ -321,7 +321,7 @@ func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.W
 	// A list is nil until it arrives: one that came later, also an empty
 	// one, would replace what a test set.
 	r.until("the catalog and the lists load", func() bool {
-		return r.app.catalog.heard() && r.app.convs.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.heard)
+		return r.app.catalog.heard() && r.app.convs.sessions.Peek() != nil && r.app.tasks.Peek() != nil && (len(spaces) == 0 || r.app.spaces.list.heard())
 	})
 	return r
 }

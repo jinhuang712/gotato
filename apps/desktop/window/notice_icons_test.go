@@ -104,7 +104,7 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 	}
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
-	a.sizes.ceilings.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
+	a.sizes.ceilings.hear(suggestedFor("anthropic/claude-sonnet-5-5"))
 	a.link.Set(linkUp)
 	a.catalog.learn(func(c contract.Catalog) contract.Catalog {
 		c.KeySet = false
@@ -216,6 +216,6 @@ func TestSnapshotNoticeIcons(t *testing.T) {
 	a.convs.byID["s1"] = cv
 	a.convs.selected.Set("s1")
 	cv.problem.Set("The API key for Anthropic was rejected (HTTP 401).")
-	a.sizes.ceilings.Set(suggestedFor("anthropic/claude-sonnet-5-5"))
+	a.sizes.ceilings.hear(suggestedFor("anthropic/claude-sonnet-5-5"))
 	snap(t, "notice-icons", snapWidth, snapHeight, a.View)
 }
