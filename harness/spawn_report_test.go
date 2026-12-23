@@ -192,6 +192,24 @@ func TestEveryReportOfABatchReachesItsParent(t *testing.T) {
 	})
 }
 
+// The watch of the Sessions may fall behind and miss that a report was dropped.
+func TestAReportDroppedUnseenIsSentAgain(t *testing.T) {
+	t.Parallel()
+	s := newHelpers(t, 1, nil)
+	s.queued()
+	held := report{s.parent, s.children()[0]}
+	s.h.orch.mu.Lock()
+	s.h.orch.held[held].message = "left while the watch was behind"
+	s.h.orch.mu.Unlock()
+	if code := s.stop(s.parent); code/100 != 2 {
+		t.Fatalf("stop = %d", code)
+	}
+	eventually(t, "the parent rests", func() bool { return s.runsEnded(s.parent, core.RunStatusCanceled) == 1 && !s.session(s.parent).Running })
+	s.h.observe(core.EventsSkipped{Skipped: 1})
+	s.completesPrompt("go on")
+	s.heard(s.rig)
+}
+
 // A person who takes a report out of the queue has settled it.
 func TestAReportTakenOutOfTheQueueIsNotSentAgain(t *testing.T) {
 	t.Parallel()

@@ -1,6 +1,9 @@
 package harness
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -23,6 +26,8 @@ type heldReport struct {
 	// message is the queued message that carries the report, and empty while no
 	// queue has it.
 	message models.MessageID
+	// unsure says that the watch missed Events, so the message may have left.
+	unsure bool
 	// seen is what became of the parent's messages while the report was sent.
 	seen map[models.MessageID]messageFate
 }
@@ -42,12 +47,13 @@ func (o *orchState) releaseReport(key report) {
 	o.mu.Unlock()
 }
 
-// reportWaits reports whether a queue has the report now.
+// reportWaits reports whether a queue is known to have the report now, or its
+// parent read it a moment ago.
 func (o *orchState) reportWaits(key report) bool {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	held := o.held[key]
-	return held != nil && held.message != ""
+	return held != nil && held.message != "" && !held.unsure
 }
 
 // reportQueued notes the message that carries the report, and says what became
@@ -87,6 +93,19 @@ func (o *orchState) messageLeft(parent string, message models.MessageID, fate me
 		}
 	}
 	return report{}, nil
+}
+
+// doubtReports notes that the watch missed Events, and lists the Sessions that
+// have not read a report.
+func (o *orchState) doubtReports() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	parents := map[string]bool{}
+	for key, held := range o.held {
+		held.unsure = true
+		parents[key.parent] = true
+	}
+	return slices.Collect(maps.Keys(parents))
 }
 
 // forgetReports lets go of every report from or to a deleted Session. The caller

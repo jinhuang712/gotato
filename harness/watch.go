@@ -102,6 +102,12 @@ func (h *Harness) reconcileSkipped() {
 	clear(h.titles)
 	h.localDeletes.dropFinished()
 	h.ledger.clearUnadmitted()
+	// [LIVENESS] a report whose Message left the queue unseen would count as waiting for good; one of a Session that runs is sent again at its Run's end.
+	for _, parent := range h.orch.doubtReports() {
+		if !h.isRunning(parent) && !h.isDraining() {
+			h.orch.wg.Go(func() { h.reconcilePendingNotifies(parent) })
+		}
+	}
 	h.hub.send(contract.NoticeSessions)
 }
 
