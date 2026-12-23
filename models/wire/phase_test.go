@@ -68,7 +68,7 @@ func TestAnthropicAsksForNotesAndReadsThemAsCommentary(t *testing.T) {
 		}
 	}
 
-	m := replyOf(t, newAnthropicDecoder(nil, anthropicThinkingPhase(facts)), []string{
+	m := replyOf(t, newAnthropicDecoder(toolNames{}, anthropicThinkingPhase(facts)), []string{
 		`{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig-1"}}`,
 		`{"type":"content_block_stop","index":0}`,
@@ -84,7 +84,7 @@ func TestAnthropicAsksForNotesAndReadsThemAsCommentary(t *testing.T) {
 	if got := phasesOf(m); !slices.Equal(got, []string{": ", "commentary: Found it."}) {
 		t.Fatalf("parts = %q", got)
 	}
-	blocks, err := anthropicAssistantBlocks(m, map[string]string{}, reasoningKept)
+	blocks, err := anthropicAssistantBlocks(m, toolNames{}, reasoningKept)
 	if err != nil || len(blocks) != 3 || blocks[1]["type"] != "thinking" || blocks[1]["thinking"] != "Found it." || blocks[1]["signature"] != "sig-2" {
 		t.Fatalf("sent back = %v (%v), want the note as the block it came in", blocks, err)
 	}
@@ -93,7 +93,7 @@ func TestAnthropicAsksForNotesAndReadsThemAsCommentary(t *testing.T) {
 // The thinking of a model that is asked for no notes is reasoning, also when
 // it has a text.
 func TestAnthropicThinkingWithATextIsNoNoteUnlessAsked(t *testing.T) {
-	events, _, err := decodeAll(t, newAnthropicDecoder(nil, anthropicThinkingPhase(models.ModelFacts{})), []string{
+	events, _, err := decodeAll(t, newAnthropicDecoder(toolNames{}, anthropicThinkingPhase(models.ModelFacts{})), []string{
 		`{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"plan"}}`,
 	})
 	if err != nil || len(events) != 1 || events[0].Phase != "" {
@@ -105,7 +105,7 @@ func TestAnthropicThinkingWithATextIsNoNoteUnlessAsked(t *testing.T) {
 // delta on, or from its end when only the finished item names it, and it goes
 // back as it came. A message that names none goes back with none.
 func TestResponsesMessageKeepsItsPhase(t *testing.T) {
-	m := replyOf(t, newResponsesDecoder(nil), []string{
+	m := replyOf(t, newResponsesDecoder(toolNames{}), []string{
 		`{"type":"response.output_item.added","output_index":0,"item":{"type":"message","phase":"commentary"}}`,
 		`{"type":"response.output_text.delta","output_index":0,"delta":"Looking."}`,
 		`{"type":"response.output_item.done","output_index":0,"item":{"type":"message","phase":"commentary","content":[{"type":"output_text","text":"Looking."}]}}`,
@@ -122,7 +122,7 @@ func TestResponsesMessageKeepsItsPhase(t *testing.T) {
 		message models.Message
 		want    []string
 	}{{m, []string{"commentary", "final_answer"}}, {models.AssistantMessage("plain"), []string{""}}} {
-		items, err := convertResponsesMessage(tc.message, map[string]string{}, reasoningKept)
+		items, err := convertResponsesMessage(tc.message, toolNames{}, reasoningKept)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,8 +1,7 @@
 package wire
 
 import (
-	"encoding/json"
-	"fmt"
+	"cmp"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -40,10 +39,7 @@ type anthropicEvent struct {
 		StopReason  string `json:"stop_reason"`
 	} `json:"delta"`
 	Usage *anthropicUsage `json:"usage"`
-	Error *struct {
-		Type    string `json:"type"`
-		Message string `json:"message"`
-	} `json:"error"`
+	Error *providerError  `json:"error"`
 }
 
 type anthropicBlockState struct {
@@ -58,117 +54,107 @@ type anthropicBlockState struct {
 
 // anthropicDecoder reads the reply of one Anthropic Messages attempt.
 type anthropicDecoder struct {
-	nameMap map[string]string
+	replyEvents
+
 	// thinking is the phase of the thinking text the request asked for.
 	thinking models.TextPhase
 	blocks   map[int]*anthropicBlockState
-	queue    []models.ModelEvent
-	usage    anthropicUsage
+	counts   anthropicUsage
 	stop     models.StopReason
-	model    string
-	finished bool
 }
 
-func newAnthropicDecoder(names map[string]string, thinking models.TextPhase) *anthropicDecoder {
-	return &anthropicDecoder{nameMap: names, thinking: thinking, blocks: make(map[int]*anthropicBlockState)}
+func newAnthropicDecoder(names toolNames, thinking models.TextPhase) *anthropicDecoder {
+	return &anthropicDecoder{names: names, thinking: thinking, blocks: make(map[int]*anthropicBlockState)}
 }
 
 // Decode reads one event. A body that ends before message_stop is handed back
 // to the stream loop as an interruption.
-func (s *anthropicDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
-	var err error
-	if !event.End && event.Data != "" {
-		var parsed anthropicEvent
-		if jerr := json.Unmarshal([]byte(event.Data), &parsed); jerr != nil {
-			return nil, false, fmt.Errorf("model: invalid SSE event: %w", jerr)
-		}
-		err = s.process(parsed)
+func (d *anthropicDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
+	if event.End || event.Data == "" {
+		return d.take(nil)
 	}
-	out := s.queue
-	s.queue = nil
-	return out, s.finished, err
+	var parsed anthropicEvent
+	if err := readEvent(event.Data, &parsed); err != nil {
+		return d.take(err)
+	}
+	return d.take(d.process(parsed))
 }
 
-// process applies one decoded SSE event to the stream's state, queueing the
+// process applies one decoded SSE event to the stream's state, adding the
 // ModelEvents it yields.
-func (s *anthropicDecoder) process(event anthropicEvent) error {
+func (d *anthropicDecoder) process(event anthropicEvent) error {
 	switch event.Type {
 	case "message_start":
 		if event.Message != nil {
-			s.usage = event.Message.Usage
-			s.model = event.Message.Model
+			d.counts = event.Message.Usage
+			d.model = event.Message.Model
 		}
 	case "content_block_start":
-		s.startBlock(event)
+		d.startBlock(event)
 	case "content_block_delta":
-		s.blockDelta(event)
+		d.blockDelta(event)
 	case "content_block_stop":
-		block := s.blocks[event.Index]
+		block := d.blocks[event.Index]
 		if block == nil {
 			return nil
 		}
-		delete(s.blocks, event.Index)
-		return s.finishBlock(block)
+		delete(d.blocks, event.Index)
+		d.finishBlock(block)
 	case "message_delta":
-		return s.messageDelta(event)
+		return d.messageDelta(event)
 	case "message_stop":
-		s.stopMessage()
+		d.complete()
 	case "error":
-		return s.streamError(event)
+		if event.Error == nil {
+			event.Error = &providerError{}
+		}
+		return event.Error.during("Anthropic Messages stream error")
 	}
 	return nil
 }
 
 // startBlock opens a content block: a text or thinking block may carry its
 // first characters already, and a tool_use block names the call it begins.
-func (s *anthropicDecoder) startBlock(event anthropicEvent) {
+func (d *anthropicDecoder) startBlock(event anthropicEvent) {
 	if event.ContentBlock == nil {
 		return
 	}
 	block := &anthropicBlockState{kind: event.ContentBlock.Type, id: event.ContentBlock.ID, name: event.ContentBlock.Name,
 		signature: event.ContentBlock.Signature, data: event.ContentBlock.Data}
-	s.blocks[event.Index] = block
+	d.blocks[event.Index] = block
 	switch block.kind {
 	case "text":
-		if event.ContentBlock.Text != "" {
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: event.ContentBlock.Text})
-		}
+		d.text(event.ContentBlock.Text, "")
 	case "thinking":
-		if event.ContentBlock.Thinking != "" {
-			block.thinking.WriteString(event.ContentBlock.Thinking)
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.ContentBlock.Thinking, Phase: s.thinking})
-		}
+		block.thinking.WriteString(event.ContentBlock.Thinking)
+		d.reasoning(event.ContentBlock.Thinking, d.thinking)
 	case "tool_use":
-		s.queue = append(s.queue, toolCallOpened(s.nameMap, block.id, block.name))
+		d.opened(block.id, block.name)
 	}
 }
 
-// blockDelta adds a delta to its open block: text and thinking are queued as
-// they arrive, tool input and the signature are kept until the block stops.
-func (s *anthropicDecoder) blockDelta(event anthropicEvent) {
-	block := s.blocks[event.Index]
+// blockDelta adds a delta to its open block: text and thinking go out as they
+// arrive, tool input and the signature are kept until the block stops.
+func (d *anthropicDecoder) blockDelta(event anthropicEvent) {
+	block := d.blocks[event.Index]
 	if block == nil || event.Delta == nil {
 		return
 	}
 	switch event.Delta.Type {
 	case "text_delta":
-		if event.Delta.Text != "" {
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: event.Delta.Text})
-		}
+		d.text(event.Delta.Text, "")
 	case "input_json_delta":
 		block.input.WriteString(event.Delta.PartialJSON)
 	case "thinking_delta":
-		if event.Delta.Thinking != "" {
-			block.thinking.WriteString(event.Delta.Thinking)
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.Delta.Thinking, Phase: s.thinking})
-		}
+		block.thinking.WriteString(event.Delta.Thinking)
+		d.reasoning(event.Delta.Thinking, d.thinking)
 	case "signature_delta":
 		block.signature += event.Delta.Signature
 	}
 }
 
 // messageDelta records the stop reason and the usage the message ends with.
-func (s *anthropicDecoder) messageDelta(event anthropicEvent) error {
+func (d *anthropicDecoder) messageDelta(event anthropicEvent) error {
 	if event.Delta != nil && event.Delta.StopReason == "model_context_window_exceeded" {
 		// The window ran out during the reply. That is an overflow, not
 		// an output limit: a continuation would ask the model again on
@@ -180,94 +166,53 @@ func (s *anthropicDecoder) messageDelta(event anthropicEvent) error {
 		if !ok {
 			return protocolFailure("Anthropic stream ended with the unknown stop_reason %q", event.Delta.StopReason)
 		}
-		s.stop = stop
+		d.stop = stop
 	}
 	if event.Usage != nil {
-		s.mergeUsage(*event.Usage)
+		d.counts = event.Usage.over(d.counts)
 	}
 	return nil
 }
 
-// stopMessage ends the stream with its Usage and Done events.
-func (s *anthropicDecoder) stopMessage() {
-	usage := s.gotatoUsage()
-	if s.stop == "" {
-		s.stop = models.StopReasonEndTurn
-	}
-	s.queue = append(s.queue,
-		models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: usage},
-		models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: s.stop, Usage: usage, Model: s.model})
-	s.finished = true
+// complete ends the reply with its Usage and Done events.
+func (d *anthropicDecoder) complete() {
+	d.used(d.counts.usage())
+	d.done(d.stop)
 }
 
-// streamError is the Error an "error" event stands for.
-func (s *anthropicDecoder) streamError(event anthropicEvent) error {
-	message, kind := "stream error", ""
-	if event.Error != nil {
-		message, kind = event.Error.Message, event.Error.Type
-	}
-	return Failure{Message: message, Type: kind}
-}
-
-// [LIMITATION] a tool call's arguments are emitted whole once complete, never as partial JSON, because the Session runs a call only on complete arguments.
-func (s *anthropicDecoder) finishBlock(block *anthropicBlockState) error {
+// finishBlock adds what a block says once it is whole.
+func (d *anthropicDecoder) finishBlock(block *anthropicBlockState) {
 	switch block.kind {
 	case "tool_use":
-		arguments := block.input.String()
-		if arguments == "" {
-			arguments = "{}"
-		}
-		name := block.name
-		if original, ok := s.nameMap[name]; ok {
-			name = original
-		}
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{
-			ID: models.ToolCallID(block.id), ToolID: name, Arguments: []byte(arguments),
-		}})
+		d.call(block.id, block.name, block.input.String(), nil)
 	case "thinking":
-		artifact, err := json.Marshal(anthropicBlock{"type": "thinking", "thinking": block.thinking.String(), "signature": block.signature})
-		if err != nil {
-			return err
-		}
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
+		d.signed(artifactJSON(anthropicBlock{"type": "thinking", "thinking": block.thinking.String(), "signature": block.signature}))
 	case "redacted_thinking":
-		artifact, err := json.Marshal(anthropicBlock{"type": "redacted_thinking", "data": block.data})
-		if err != nil {
-			return err
-		}
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
-	}
-	return nil
-}
-
-// mergeUsage folds the cumulative counts of a message_delta into the counts
-// from message_start.
-func (s *anthropicDecoder) mergeUsage(delta anthropicUsage) {
-	if delta.OutputTokens != 0 {
-		s.usage.OutputTokens = delta.OutputTokens
-	}
-	if delta.InputTokens != 0 {
-		s.usage.InputTokens = delta.InputTokens
-	}
-	if delta.CacheReadInputTokens != 0 {
-		s.usage.CacheReadInputTokens = delta.CacheReadInputTokens
-	}
-	if delta.CacheCreationInputTokens != 0 {
-		s.usage.CacheCreationInputTokens = delta.CacheCreationInputTokens
+		d.signed(artifactJSON(anthropicBlock{"type": "redacted_thinking", "data": block.data}))
 	}
 }
 
-// gotatoUsage converts provider counts: the provider reports uncached input
-// separately from cache reads and writes, and models.Usage counts all of them
-// as input.
-func (s *anthropicDecoder) gotatoUsage() models.Usage {
-	input := s.usage.InputTokens + s.usage.CacheReadInputTokens + s.usage.CacheCreationInputTokens
+// over is the cumulative counts of a message_delta, with those it leaves out
+// from base, the counts before it.
+func (u anthropicUsage) over(base anthropicUsage) anthropicUsage {
+	return anthropicUsage{
+		InputTokens:              cmp.Or(u.InputTokens, base.InputTokens),
+		OutputTokens:             cmp.Or(u.OutputTokens, base.OutputTokens),
+		CacheCreationInputTokens: cmp.Or(u.CacheCreationInputTokens, base.CacheCreationInputTokens),
+		CacheReadInputTokens:     cmp.Or(u.CacheReadInputTokens, base.CacheReadInputTokens),
+	}
+}
+
+// usage converts the provider's counts: it reports uncached input apart from
+// cache reads and writes, and models.Usage counts all of them as input.
+func (u anthropicUsage) usage() models.Usage {
+	input := u.InputTokens + u.CacheReadInputTokens + u.CacheCreationInputTokens
 	return models.Usage{
 		InputTokens:      input,
-		OutputTokens:     s.usage.OutputTokens,
-		TotalTokens:      input + s.usage.OutputTokens,
-		CacheReadTokens:  s.usage.CacheReadInputTokens,
-		CacheWriteTokens: s.usage.CacheCreationInputTokens,
+		OutputTokens:     u.OutputTokens,
+		TotalTokens:      input + u.OutputTokens,
+		CacheReadTokens:  u.CacheReadInputTokens,
+		CacheWriteTokens: u.CacheCreationInputTokens,
 	}
 }
 

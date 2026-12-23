@@ -1,6 +1,7 @@
 package models
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 )
@@ -135,14 +136,16 @@ func (b *ReplyBuilder) addToolCall(call *ToolCall) *RuntimeError {
 }
 
 // addDone completes the reply with its stop reason, and its usage when the
-// Done carries one.
+// Done carries one. A reply with Tool Calls stopped for them, unless the output
+// limit cut it off: StopReasonMaxTokens stays, so whoever reads the reply sees
+// the cut-off.
 func (b *ReplyBuilder) addDone(stop StopReason, usage Usage) {
 	b.done = true
-	b.message.StopReason = stop
-	if b.message.StopReason == "" {
-		b.message.StopReason = StopReasonEndTurn
+	b.message.StopReason = cmp.Or(stop, StopReasonEndTurn)
+	if len(b.message.ToolCalls) > 0 && stop != StopReasonMaxTokens {
+		b.message.StopReason = StopReasonToolCalls
 	}
-	if usage.TotalTokens != 0 || usage.InputTokens != 0 || usage.OutputTokens != 0 {
+	if usage != (Usage{}) {
 		b.message.Usage = usage
 	}
 }

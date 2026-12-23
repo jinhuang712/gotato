@@ -145,11 +145,14 @@ type ModelEvent struct {
 	// Phase is the phase the provider gave the Text of a delta, when it gives
 	// one. A text delta with a Phase and no Text gives the phase of the text
 	// before it, for a provider that names it last.
-	Phase             TextPhase  `json:"phase,omitempty"`
-	ReasoningArtifact []byte     `json:"reasoning_artifact,omitempty"`
-	ToolCall          *ToolCall  `json:"tool_call,omitempty"`
-	Usage             Usage      `json:"usage,omitzero"`
-	StopReason        StopReason `json:"stop_reason,omitempty"`
+	Phase             TextPhase `json:"phase,omitempty"`
+	ReasoningArtifact []byte    `json:"reasoning_artifact,omitempty"`
+	ToolCall          *ToolCall `json:"tool_call,omitempty"`
+	Usage             Usage     `json:"usage,omitzero"`
+	// StopReason is what the provider ended the reply with. Some name no reason
+	// of its own for a reply that called Tools; ReplyBuilder knows, and gives
+	// that reply StopReasonToolCalls.
+	StopReason StopReason `json:"stop_reason,omitempty"`
 	// Model is the model the provider reports answering, when it reports
 	// one. Behind an endpoint that falls back to another model, it can differ
 	// from the model that was requested. Any event may carry it; the last

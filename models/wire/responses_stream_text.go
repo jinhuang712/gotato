@@ -1,8 +1,6 @@
 package wire
 
-import (
-	"github.com/jinhuang712/gotato/models"
-)
+import "github.com/jinhuang712/gotato/models"
 
 // The phases the provider names a message item by.
 const (
@@ -22,10 +20,6 @@ func responsesPhase(name string) models.TextPhase {
 	return ""
 }
 
-// responsesTexts are the message items of one reply by output index, as far
-// as they streamed.
-type responsesTexts map[int]responsesMessageState
-
 // responsesMessageState is what is known of a message item before it is
 // finished: the phase it named as it began, and that some of its text came.
 type responsesMessageState struct {
@@ -33,37 +27,33 @@ type responsesMessageState struct {
 	streamed bool
 }
 
-// open notes the phase an item names as it begins.
-func (t responsesTexts) open(index int, item responsesOutputItem) {
-	t[index] = responsesMessageState{phase: responsesPhase(item.Phase)}
-}
-
-// delta is the event of a piece of an item's text.
-func (t responsesTexts) delta(event responsesEvent) []models.ModelEvent {
-	if event.Delta == "" {
-		return nil
+// messageAt returns the message item at an output index, starting one if there
+// is none.
+func (d *responsesDecoder) messageAt(index int) *responsesMessageState {
+	message := d.messages[index]
+	if message == nil {
+		message = &responsesMessageState{}
+		d.messages[index] = message
 	}
-	state := t[event.OutputIndex]
-	state.streamed = true
-	t[event.OutputIndex] = state
-	return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: event.Delta, Phase: state.phase}}
+	return message
 }
 
-// finish is what a finished message item adds to what streamed of it: its text
-// when none streamed, or its phase when the item named none as it began.
-func (t responsesTexts) finish(index int, item responsesOutputItem) []models.ModelEvent {
-	phase := responsesPhase(item.Phase)
-	if t[index].streamed {
-		if phase == "" || t[index].phase != "" {
-			return nil
+// messageDone takes a finished message. It adds the text when none of it
+// streamed, or the phase when the item named none as it began.
+func (d *responsesDecoder) messageDone(index int, item responsesOutputItem) {
+	message, phase := d.messageAt(index), responsesPhase(item.Phase)
+	if message.streamed {
+		if phase != "" && message.phase == "" {
+			d.phase(phase)
 		}
-		return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Phase: phase}}
+		return
 	}
-	var out []models.ModelEvent
 	for _, content := range item.Content {
-		if content.Type == "output_text" && content.Text != "" {
-			out = append(out, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: content.Text, Phase: phase})
+		switch content.Type {
+		case "output_text":
+			d.text(content.Text, phase)
+		case "refusal":
+			d.text(content.Refusal, phase)
 		}
 	}
-	return out
 }

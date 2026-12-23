@@ -118,7 +118,7 @@ func TestConvertMessageToolResultKeepsJSONContent(t *testing.T) {
 		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK},
 		Parts:      []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"summary":"sunny"}`}},
 	}
-	wire, err := convertChatMessage(message, map[string]string{}, true)
+	wire, err := convertChatMessage(message, toolNames{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestConvertMessageToolResultFallsBackToSafeError(t *testing.T) {
 		Role:       models.RoleToolResult,
 		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusFailed, SafeError: "upstream is down"},
 	}
-	wire, err := convertChatMessage(message, map[string]string{}, true)
+	wire, err := convertChatMessage(message, toolNames{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

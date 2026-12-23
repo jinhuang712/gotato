@@ -197,7 +197,7 @@ func TestResponsesStreamReassemblesToolCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if doneEvent.Kind != models.ModelEventKindDone || doneEvent.StopReason != models.StopReasonToolCalls {
+	if doneEvent.Kind != models.ModelEventKindDone || doneEvent.StopReason != models.StopReasonEndTurn {
 		t.Fatalf("done event = %+v", doneEvent)
 	}
 }
@@ -315,7 +315,7 @@ func TestConvertResponsesMessageJoinsAdjacentText(t *testing.T) {
 	message := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{
 		{Kind: models.ContentKindText, Text: "hel"}, {Kind: models.ContentKindText, Text: "lo"}, {Kind: models.ContentKindText, Text: " world"},
 	}}
-	items, err := convertResponsesMessage(message, map[string]string{}, true)
+	items, err := convertResponsesMessage(message, toolNames{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func TestConvertResponsesMessageToolResultKeepsJSONContent(t *testing.T) {
 		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK},
 		Parts:      []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"summary":"sunny"}`}},
 	}
-	items, err := convertResponsesMessage(message, map[string]string{}, true)
+	items, err := convertResponsesMessage(message, toolNames{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -355,7 +355,7 @@ func TestConvertResponsesMessageToolResultFallsBackToSafeError(t *testing.T) {
 		Role:       models.RoleToolResult,
 		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusFailed, SafeError: "upstream is down"},
 	}
-	items, err := convertResponsesMessage(message, map[string]string{}, true)
+	items, err := convertResponsesMessage(message, toolNames{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}

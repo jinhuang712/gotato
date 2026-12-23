@@ -1,7 +1,8 @@
 package wire
 
 import (
-	"encoding/json"
+	"cmp"
+	"crypto/rand"
 	"fmt"
 	"strings"
 
@@ -10,232 +11,173 @@ import (
 
 // geminiDecoder reads the reply of one Gemini streamGenerateContent attempt.
 type geminiDecoder struct {
-	nameMap     map[string]string
-	queue       []models.ModelEvent
-	finish      models.StopReason
-	usage       models.Usage
-	hasUsage    bool
-	model       string
-	sawToolCall bool
-	callSeq     int
-	thoughtOpen bool
-	thoughtText strings.Builder
-	thoughtSig  string
-	finished    bool
+	replyEvents
+
+	finish models.StopReason
+	// spent is the usage the last chunk that had one reported, or nil.
+	spent *geminiUsageMetadata
+	// thought is the thought in progress, or nil.
+	thought *geminiThought
+	// callIDs is what the IDs made up in this reply begin with, and madeUp how
+	// many there are.
+	callIDs string
+	madeUp  int
 }
 
-func newGeminiDecoder(names map[string]string) *geminiDecoder {
-	return &geminiDecoder{nameMap: names}
+// geminiThought is a thought as far as it streamed.
+type geminiThought struct {
+	text      strings.Builder
+	signature string
 }
 
-// Decode reads one chunk. A stream that ends with no finishReason is handed back
-// to the stream loop as an interruption so a cut stream restarts.
-func (s *geminiDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
-	err := s.decode(event)
-	out := s.queue
-	s.queue = nil
-	return out, s.finished, err
+func newGeminiDecoder(names toolNames) *geminiDecoder {
+	return &geminiDecoder{names: names, callIDs: geminiSyntheticCallIDPrefix + rand.Text() + "_"}
 }
 
-func (s *geminiDecoder) decode(event SSEEvent) error {
-	if event.End {
-		if s.finish != "" {
-			s.finishStream()
+// Decode reads one chunk. A body that ends with no finishReason is handed back
+// to the stream loop as an interruption, so a cut stream restarts.
+func (d *geminiDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
+	if event.End || event.Data == "[DONE]" {
+		if d.finish != "" {
+			d.complete()
 		}
-		return nil
+		return d.take(nil)
 	}
-	data := event.Data
-	if data == "[DONE]" {
-		if s.finish != "" {
-			s.finishStream()
-		}
-		return nil
-	}
-	if data == "" {
-		return nil
+	if event.Data == "" {
+		return d.take(nil)
 	}
 	var chunk geminiResponseChunk
-	if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-		return fmt.Errorf("model: invalid SSE chunk: %w", err)
+	if err := readEvent(event.Data, &chunk); err != nil {
+		return d.take(err)
 	}
-	if err := s.processResponse(chunk); err != nil {
-		s.finished = true
-		return err
+	return d.take(d.process(chunk))
+}
+
+func (d *geminiDecoder) process(chunk geminiResponseChunk) error {
+	if chunk.Error != nil {
+		return chunk.Error.during("Gemini stream error")
+	}
+	if chunk.ModelVersion != "" {
+		d.model = chunk.ModelVersion
+	}
+	if chunk.UsageMetadata != nil {
+		d.spent = chunk.UsageMetadata
+	}
+	if len(chunk.Candidates) > 0 {
+		return d.candidate(chunk.Candidates[0])
+	}
+	if chunk.PromptFeedback != nil && chunk.PromptFeedback.BlockReason != "" {
+		return chunk.PromptFeedback.failure()
 	}
 	return nil
 }
 
-func (s *geminiDecoder) processResponse(chunk geminiResponseChunk) error {
-	if chunk.Error != nil {
-		return geminiFailureFromError(chunk.Error)
+// failure is the refusal of a prompt.
+func (f geminiPromptFeedback) failure() Failure {
+	message := "Gemini blocked the prompt: " + f.BlockReason
+	if f.BlockReasonMessage != "" {
+		message += ": " + f.BlockReasonMessage
 	}
-	if chunk.ModelVersion != "" {
-		s.model = chunk.ModelVersion
-	}
-	if chunk.UsageMetadata != nil {
-		s.processUsage(chunk.UsageMetadata)
-	}
-	if len(chunk.Candidates) == 0 {
-		if chunk.PromptFeedback != nil && chunk.PromptFeedback.BlockReason != "" {
-			reason := chunk.PromptFeedback.BlockReason
-			msg := "Gemini blocked the prompt: " + reason
-			if chunk.PromptFeedback.BlockReasonMessage != "" {
-				msg += ": " + chunk.PromptFeedback.BlockReasonMessage
-			}
-			return Failure{Message: msg, Code: reason}
-		}
-		return nil
-	}
-	return s.processCandidate(chunk.Candidates[0])
+	return Failure{Message: message, Code: f.BlockReason}
 }
 
-func geminiFailureFromError(e *geminiStreamError) error {
-	msg := e.Message
-	if msg == "" {
-		msg = e.Status
-	}
-	if msg == "" {
-		msg = "stream error"
-	}
-	return Failure{Message: "Gemini stream error: " + msg, Code: errorCode(e.Code), Type: e.Status}
-}
-
-func (s *geminiDecoder) processUsage(u *geminiUsageMetadata) {
-	output := u.CandidatesTokenCount + u.ThoughtsTokenCount
-	total := u.TotalTokenCount
-	if total == 0 {
-		total = u.PromptTokenCount + output
-	}
-	s.usage = models.Usage{
-		InputTokens:     u.PromptTokenCount,
-		OutputTokens:    output,
-		TotalTokens:     total,
-		CacheReadTokens: min(u.CachedContentTokenCount, u.PromptTokenCount),
-	}
-	s.hasUsage = true
-}
-
-func (s *geminiDecoder) processCandidate(c geminiCandidate) error {
-	for _, part := range c.Content.Parts {
-		if err := s.processPart(part); err != nil {
+func (d *geminiDecoder) candidate(candidate geminiCandidate) error {
+	for _, part := range candidate.Content.Parts {
+		if err := d.part(part); err != nil {
 			return err
 		}
 	}
-	if c.FinishReason != "" {
-		stop, ok := geminiStopReason(c.FinishReason)
+	if candidate.FinishReason != "" {
+		stop, ok := geminiStopReason(candidate.FinishReason)
 		if !ok {
-			return protocolFailure("Gemini stream ended with the unknown finishReason %q", c.FinishReason)
+			return protocolFailure("Gemini stream ended with the unknown finishReason %q", candidate.FinishReason)
 		}
-		s.finish = stop
+		d.finish = stop
 	}
 	return nil
 }
 
-func (s *geminiDecoder) processPart(part geminiResponsePart) error {
+func (d *geminiDecoder) part(part geminiResponsePart) error {
 	if part.Thought {
-		s.thoughtOpen = true
-		if part.Text != "" {
-			s.thoughtText.WriteString(part.Text)
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: part.Text})
-		}
-		if part.ThoughtSignature != "" {
-			s.thoughtSig = part.ThoughtSignature
-		}
+		d.think(part)
 		return nil
 	}
-	s.flushThought()
+	d.endThought()
 	if part.FunctionCall != nil {
-		return s.processFunctionCall(part.FunctionCall, part.ThoughtSignature)
+		return d.functionCall(part.FunctionCall, part.ThoughtSignature)
 	}
-	if part.Text != "" {
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: part.Text})
-	}
+	d.text(part.Text, "")
 	if part.ThoughtSignature != "" {
-		s.queue = append(s.queue, models.ModelEvent{
-			Kind:              models.ModelEventKindReasoningDone,
-			ReasoningArtifact: marshalGeminiThought(false, "", part.ThoughtSignature),
-		})
+		d.signed(artifactJSON(geminiThoughtArtifact{GeminiThought: true, ThoughtSignature: part.ThoughtSignature}))
 	}
 	return nil
 }
 
-func (s *geminiDecoder) flushThought() {
-	if !s.thoughtOpen {
+// think adds a part to the thought in progress.
+func (d *geminiDecoder) think(part geminiResponsePart) {
+	if d.thought == nil {
+		d.thought = &geminiThought{}
+	}
+	d.thought.text.WriteString(part.Text)
+	d.reasoning(part.Text, "")
+	if part.ThoughtSignature != "" {
+		d.thought.signature = part.ThoughtSignature
+	}
+}
+
+// endThought signs the thought in progress, if there is one.
+func (d *geminiDecoder) endThought() {
+	if d.thought == nil {
 		return
 	}
-	artifact := marshalGeminiThought(true, s.thoughtText.String(), s.thoughtSig)
-	s.thoughtOpen = false
-	s.thoughtText.Reset()
-	s.thoughtSig = ""
-	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
+	d.signed(artifactJSON(geminiThoughtArtifact{
+		GeminiThought: true, Thought: true, Text: d.thought.text.String(), ThoughtSignature: d.thought.signature,
+	}))
+	d.thought = nil
 }
 
-func marshalGeminiThought(thought bool, text, sig string) []byte {
-	b, _ := json.Marshal(geminiThoughtArtifact{
-		GeminiThought:    true,
-		Thought:          thought,
-		Text:             text,
-		ThoughtSignature: sig,
-	})
-	return b
-}
-
-func (s *geminiDecoder) processFunctionCall(call *geminiResponseCall, sig string) error {
+func (d *geminiDecoder) functionCall(call *geminiResponseCall, thoughtSignature string) error {
 	if call.Name == "" {
 		return protocolFailure("Gemini functionCall is missing name")
 	}
-	s.callSeq++
 	id := call.ID
 	if id == "" {
-		id = fmt.Sprintf("%s%d", geminiSyntheticCallIDPrefix, s.callSeq)
+		// A Session finds a Tool Result by its call's ID, so an ID made up
+		// here is one no other reply has.
+		d.madeUp++
+		id = fmt.Sprintf("%s%d", d.callIDs, d.madeUp)
 	}
-	name := call.Name
-	if original, ok := s.nameMap[name]; ok {
-		name = original
+	var signature []byte
+	if thoughtSignature != "" {
+		signature = artifactJSON(geminiCallSignature{Google: &geminiGoogleSignature{ThoughtSignature: thoughtSignature}})
 	}
-	args := strings.TrimSpace(string(call.Args))
-	if args == "" || args == "null" {
-		args = "{}"
-	}
-	var callSig []byte
-	if sig != "" {
-		callSig, _ = json.Marshal(geminiCallSignature{Google: &geminiGoogleSignature{ThoughtSignature: sig}})
-	}
-	s.sawToolCall = true
-	s.queue = append(s.queue,
-		toolCallOpened(s.nameMap, id, call.Name),
-		models.ModelEvent{
-			Kind: models.ModelEventKindToolCall,
-			ToolCall: &models.ToolCall{
-				ID:        models.ToolCallID(id),
-				ToolID:    name,
-				Arguments: []byte(args),
-				Signature: callSig,
-			},
-		},
-	)
+	d.opened(id, call.Name)
+	d.call(id, call.Name, string(call.Args), signature)
 	return nil
 }
 
-func (s *geminiDecoder) finishStream() {
-	s.flushThought()
-	stop := s.finish
-	if stop == models.StopReasonEndTurn && s.sawToolCall {
-		stop = models.StopReasonToolCalls
+func (d *geminiDecoder) complete() {
+	d.endThought()
+	if d.spent != nil {
+		d.used(d.spent.usage())
 	}
-	if s.hasUsage {
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: s.usage})
-	}
-	s.queue = append(s.queue, models.ModelEvent{
-		Kind:       models.ModelEventKindDone,
-		StopReason: stop,
-		Usage:      s.usage,
-		Model:      s.model,
-	})
-	s.finished = true
+	d.done(d.finish)
 }
 
-func geminiStopReason(reason string) (models.StopReason, bool) {
+// usage counts the thoughts as output, which the provider reports apart.
+func (u geminiUsageMetadata) usage() models.Usage {
+	output := u.CandidatesTokenCount + u.ThoughtsTokenCount
+	return models.Usage{
+		InputTokens:     u.PromptTokenCount,
+		OutputTokens:    output,
+		TotalTokens:     cmp.Or(u.TotalTokenCount, u.PromptTokenCount+output),
+		CacheReadTokens: min(u.CachedContentTokenCount, u.PromptTokenCount),
+	}
+}
+
+// geminiStopReason maps a finishReason; ok is false for one it does not know,
+// which fails the stream rather than ending the Turn cleanly.
+func geminiStopReason(reason string) (stop models.StopReason, ok bool) {
 	switch reason {
 	case "STOP":
 		return models.StopReasonEndTurn, true
@@ -246,7 +188,6 @@ func geminiStopReason(reason string) (models.StopReason, bool) {
 		"MALFORMED_FUNCTION_CALL", "UNEXPECTED_TOOL_CALL", "TOO_MANY_TOOL_CALLS",
 		"MISSING_THOUGHT_SIGNATURE", "LANGUAGE", "OTHER":
 		return models.StopReasonError, true
-	default:
-		return "", false
 	}
+	return "", false
 }

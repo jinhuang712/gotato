@@ -1,8 +1,6 @@
 package wire
 
-import (
-	"encoding/json"
-)
+import "encoding/json"
 
 type geminiRequest struct {
 	SystemInstruction *geminiContent   `json:"systemInstruction,omitempty"`
@@ -88,7 +86,7 @@ type geminiResponseChunk struct {
 	UsageMetadata  *geminiUsageMetadata  `json:"usageMetadata"`
 	ModelVersion   string                `json:"modelVersion"`
 	PromptFeedback *geminiPromptFeedback `json:"promptFeedback"`
-	Error          *geminiStreamError    `json:"error"`
+	Error          *providerError        `json:"error"`
 }
 
 type geminiCandidate struct {
@@ -122,10 +120,4 @@ type geminiUsageMetadata struct {
 type geminiPromptFeedback struct {
 	BlockReason        string `json:"blockReason"`
 	BlockReasonMessage string `json:"blockReasonMessage"`
-}
-
-type geminiStreamError struct {
-	Message string          `json:"message"`
-	Code    json.RawMessage `json:"code"`
-	Status  string          `json:"status"`
 }

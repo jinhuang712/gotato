@@ -1,211 +1,158 @@
 package wire
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
+	"cmp"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
 // responsesDecoder reads the reply of one Responses attempt.
 type responsesDecoder struct {
-	nameMap  map[string]string
+	replyEvents
+
+	// calls and messages are the items of the reply by output index, as far
+	// as they streamed.
 	calls    map[int]*responsesCall
-	texts    responsesTexts
-	queue    []models.ModelEvent
-	model    string
-	finished bool
-	terminal error
+	messages map[int]*responsesMessageState
 }
 
-func newResponsesDecoder(names map[string]string) *responsesDecoder {
-	return &responsesDecoder{nameMap: names, calls: make(map[int]*responsesCall), texts: responsesTexts{}}
+func newResponsesDecoder(names toolNames) *responsesDecoder {
+	return &responsesDecoder{names: names, calls: make(map[int]*responsesCall), messages: make(map[int]*responsesMessageState)}
 }
 
 // Decode reads one event. A body that ends before a response.completed,
 // response.incomplete or response.failed is handed back to the stream loop as
 // an interruption.
-func (s *responsesDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
-	if !event.End && event.Data != "" && event.Data != "[DONE]" {
-		var parsed responsesEvent
-		if err := json.Unmarshal([]byte(event.Data), &parsed); err != nil {
-			return nil, false, fmt.Errorf("model: invalid Responses SSE event: %w", err)
-		}
-		s.processResponsesEvent(parsed, []byte(event.Data))
+func (d *responsesDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
+	if event.End || event.Data == "" || event.Data == "[DONE]" {
+		return d.take(nil)
 	}
-	out := s.queue
-	s.queue = nil
-	err := s.terminal
-	s.terminal = nil
-	return out, s.finished, err
+	var parsed responsesEvent
+	if err := readEvent(event.Data, &parsed); err != nil {
+		return d.take(err)
+	}
+	return d.take(d.process(parsed))
 }
 
-func (s *responsesDecoder) processResponsesEvent(event responsesEvent, raw []byte) {
+func (d *responsesDecoder) process(event responsesEvent) error {
 	switch event.Type {
 	case "response.created", "response.in_progress":
-		if event.Response != nil && event.Response.Model != "" {
-			s.model = event.Response.Model
+		if event.Response != nil {
+			d.model = cmp.Or(event.Response.Model, d.model)
 		}
 	case "response.completed", "response.incomplete":
-		s.finishResponsesResponse(event.Response)
+		return d.complete(event.Response)
 	case "response.failed":
-		message, code := responsesFailure(event)
-		s.finishWithError(Failure{Message: "Responses response failed: " + message, Code: code})
+		reason := providerError{Message: event.Message}
+		if event.Response != nil && event.Response.Error != nil {
+			reason = *event.Response.Error
+		}
+		return reason.during("Responses response failed")
 	case "error":
-		s.finishWithError(Failure{Message: "Responses stream error: " + responsesErrorMessage(event), Code: event.Code})
+		return providerError{Message: event.Message, Code: event.Code}.during("Responses stream error")
+	case "response.output_item.added", "response.output_item.done":
+		return d.item(event)
 	default:
-		s.processResponsesOutput(event, raw)
+		d.delta(event)
 	}
+	return nil
 }
 
-// processResponsesOutput handles an event about one output item: its text,
-// its reasoning, its call's arguments, or the item whole.
-func (s *responsesDecoder) processResponsesOutput(event responsesEvent, raw []byte) {
-	switch event.Type {
-	case "response.output_item.added":
-		if event.Item == nil {
-			return
-		}
-		s.ensureResponsesCall(event.OutputIndex, event.Item)
-		s.openResponsesCall(event.OutputIndex)
-		s.texts.open(event.OutputIndex, *event.Item)
-	case "response.output_text.delta", "response.refusal.delta":
-		s.queue = append(s.queue, s.texts.delta(event)...)
-	case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
-		if event.Delta != "" {
-			s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: event.Delta})
-		}
-	case "response.function_call_arguments.delta":
-		call := s.responsesCallAt(event.OutputIndex)
-		call.arguments += event.Delta
-	case "response.function_call_arguments.done":
-		call := s.responsesCallAt(event.OutputIndex)
-		call.arguments = event.Arguments
-		call.argumentsDone = true
-	case "response.output_item.done":
-		if event.Item == nil {
-			return
-		}
-		itemRaw := responsesItemRaw(raw)
-		s.finishResponsesItem(event.OutputIndex, *event.Item, itemRaw)
-	}
-}
-
-// responsesFailure returns the message and the code of a response.failed event.
-func responsesFailure(event responsesEvent) (message, code string) {
-	message = event.Message
-	if event.Response != nil && event.Response.Error != nil {
-		message = event.Response.Error.Message
-		if message == "" {
-			message = event.Response.Error.Code
-		}
-		code = event.Response.Error.Code
-	}
-	if message == "" {
-		message = "Responses response failed"
-	}
-	return message, code
-}
-
-// responsesErrorMessage returns the message of an error event.
-func responsesErrorMessage(event responsesEvent) string {
-	if event.Message != "" {
-		return event.Message
-	}
-	if event.Code != "" {
-		return event.Code
-	}
-	return "Responses stream error"
-}
-
-func responsesItemRaw(event []byte) []byte {
-	var envelope struct {
-		Item json.RawMessage `json:"item"`
-	}
-	if err := json.Unmarshal(event, &envelope); err != nil || len(envelope.Item) == 0 {
+// item takes an event about a whole output item: that it began, with what is
+// known of it, or that it is finished.
+func (d *responsesDecoder) item(event responsesEvent) error {
+	if len(event.Item) == 0 {
 		return nil
 	}
-	return append([]byte(nil), envelope.Item...)
+	var item responsesOutputItem
+	if err := readEvent(string(event.Item), &item); err != nil {
+		return err
+	}
+	if event.Type == "response.output_item.added" {
+		d.itemAdded(event.OutputIndex, item)
+		return nil
+	}
+	switch item.Type {
+	case "function_call":
+		d.callDone(event.OutputIndex, item)
+	case "message":
+		d.messageDone(event.OutputIndex, item)
+	case "reasoning":
+		// A later request sends the item back as it came, with the fields
+		// this wire does not read.
+		d.signed(event.Item)
+	}
+	return nil
 }
 
-func (s *responsesDecoder) finishResponsesItem(index int, item responsesOutputItem, raw []byte) {
-	if item.Type == "reasoning" {
-		s.queueResponsesReasoning(item, raw)
-		return
+// itemAdded takes what an item says of itself as it begins.
+func (d *responsesDecoder) itemAdded(index int, item responsesOutputItem) {
+	switch item.Type {
+	case "function_call":
+		call := d.callAt(index)
+		call.learn(item)
+		if call.named() {
+			d.opened(call.callID, call.name)
+		}
+	case "message":
+		d.messageAt(index).phase = responsesPhase(item.Phase)
 	}
-	if item.Type == "message" {
-		s.queue = append(s.queue, s.texts.finish(index, item)...)
-		return
-	}
-	if item.Type != "function_call" {
-		return
-	}
-	s.ensureResponsesCall(index, &item)
-	if call := s.calls[index]; call != nil {
-		call.argumentsDone = true
-	}
-	s.emitResponsesCall(index)
 }
 
-// queueResponsesReasoning queues a finished reasoning item as the artifact a
-// later request replays: the raw item when there is one.
-func (s *responsesDecoder) queueResponsesReasoning(item responsesOutputItem, raw []byte) {
-	artifact, err := json.Marshal(item)
-	if err == nil && len(raw) > 0 {
-		artifact = append([]byte(nil), raw...)
+// delta takes an event about a piece of an output item.
+func (d *responsesDecoder) delta(event responsesEvent) {
+	switch event.Type {
+	case "response.output_text.delta", "response.refusal.delta":
+		message := d.messageAt(event.OutputIndex)
+		message.streamed = message.streamed || event.Delta != ""
+		d.text(event.Delta, message.phase)
+	case "response.reasoning_summary_text.delta", "response.reasoning_text.delta":
+		d.reasoning(event.Delta, "")
+	case "response.function_call_arguments.delta":
+		d.callAt(event.OutputIndex).arguments += event.Delta
+	case "response.function_call_arguments.done":
+		call := d.callAt(event.OutputIndex)
+		call.arguments, call.whole = event.Arguments, true
 	}
-	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
 }
 
-func (s *responsesDecoder) finishResponsesResponse(response *responsesResponse) {
+// complete ends the reply: the calls not yet delivered, then its usage and its
+// stop.
+func (d *responsesDecoder) complete(response *responsesResponse) error {
 	if response == nil {
-		s.finishWithError(errors.New("model: Responses completion has no response"))
-		return
+		return protocolFailure("Responses completion has no response")
 	}
-	stop, ok := responsesStopReason(response.Status, response.IncompleteDetails)
+	stop, ok := responsesStopReason(response.Status, response.IncompleteDetails.Reason)
 	if !ok {
-		s.finishWithError(protocolFailure("Responses response ended with the unknown status %q", response.Status))
-		return
+		return protocolFailure("Responses response ended with the unknown status %q", response.Status)
 	}
-	if response.Model != "" {
-		s.model = response.Model
+	d.model = cmp.Or(response.Model, d.model)
+	if err := d.deliverCalls(stop); err != nil {
+		return err
 	}
-	if !s.emitResponsesCalls(stop) {
-		return
-	}
-	usage := s.queueResponsesUsage(response)
-	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: s.toolCallsStop(stop), Usage: usage, Model: s.model})
-	s.finished = true
-}
-
-// queueResponsesUsage queues the response's usage, when it has one, and
-// returns it.
-func (s *responsesDecoder) queueResponsesUsage(response *responsesResponse) models.Usage {
-	var usage models.Usage
 	if response.Usage != nil {
-		usage = models.Usage{
-			InputTokens:  response.Usage.InputTokens,
-			OutputTokens: response.Usage.OutputTokens,
-			TotalTokens:  response.Usage.TotalTokens,
-		}
-		if details := response.Usage.InputTokensDetails; details != nil {
-			usage.CacheReadTokens = details.CachedTokens
-			usage.CacheWriteTokens = details.CacheWriteTokens
-		}
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: usage})
+		d.used(response.Usage.usage())
 	}
-	return usage
+	d.done(stop)
+	return nil
 }
 
-// responsesStopReason maps a response's status; ok is false for one it does
-// not know, which fails the stream.
-func responsesStopReason(status string, details *struct {
-	Reason string `json:"reason"`
-}) (stop models.StopReason, ok bool) {
+func (u responsesUsage) usage() models.Usage {
+	return models.Usage{
+		InputTokens:      u.InputTokens,
+		OutputTokens:     u.OutputTokens,
+		TotalTokens:      u.TotalTokens,
+		CacheReadTokens:  u.InputTokensDetails.CachedTokens,
+		CacheWriteTokens: u.InputTokensDetails.CacheWriteTokens,
+	}
+}
+
+// responsesStopReason maps a response's status, and why it is incomplete; ok
+// is false for a status it does not know, which fails the stream.
+func responsesStopReason(status, incomplete string) (stop models.StopReason, ok bool) {
 	switch status {
 	case "incomplete":
-		if details != nil && details.Reason == "max_output_tokens" {
+		if incomplete == "max_output_tokens" {
 			return models.StopReasonMaxTokens, true
 		}
 		return models.StopReasonError, true
@@ -215,12 +162,4 @@ func responsesStopReason(status string, details *struct {
 		return models.StopReasonEndTurn, true
 	}
 	return "", false
-}
-
-func (s *responsesDecoder) finishWithError(err error) {
-	if s.finished {
-		return
-	}
-	s.finished = true
-	s.terminal = err
 }

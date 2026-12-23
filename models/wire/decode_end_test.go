@@ -32,20 +32,20 @@ func decodeAll(t *testing.T, decoder Decoder, lines []string) (events []models.M
 func newDecoderFor(api apiKind) Decoder {
 	switch api {
 	case APIResponses:
-		return newResponsesDecoder(nil)
+		return newResponsesDecoder(toolNames{})
 	case APIAnthropicMessages:
-		return newAnthropicDecoder(nil, "")
+		return newAnthropicDecoder(toolNames{}, "")
 	case APIGemini:
-		return newGeminiDecoder(nil)
+		return newGeminiDecoder(toolNames{})
 	}
-	return newChatDecoder(nil)
+	return newChatDecoder(toolNames{})
 }
 
 // A chat reply that ends after a finish_reason, with no [DONE], is complete:
 // the End event completes it, and the Done event is yielded there.
 func TestChatDecodeEndCompletesAfterAFinishReasonWithoutDONE(t *testing.T) {
 	lines := textReply[APIChatCompletions]
-	events, done, err := decodeAll(t, newChatDecoder(nil), lines[:len(lines)-1]) // no [DONE]
+	events, done, err := decodeAll(t, newChatDecoder(toolNames{}), lines[:len(lines)-1]) // no [DONE]
 	if err != nil || !done {
 		t.Fatalf("done = %v, err = %v", done, err)
 	}
@@ -53,7 +53,7 @@ func TestChatDecodeEndCompletesAfterAFinishReasonWithoutDONE(t *testing.T) {
 		t.Fatalf("events = %+v", events)
 	}
 	// With [DONE] it is complete before the End, and the End is never sent.
-	decoder := newChatDecoder(nil)
+	decoder := newChatDecoder(toolNames{})
 	events, done, err = decodeAll(t, decoder, lines)
 	if err != nil || !done || events[len(events)-1].Kind != models.ModelEventKindDone {
 		t.Fatalf("with [DONE]: done = %v, err = %v, events = %+v", done, err, events)
@@ -62,14 +62,14 @@ func TestChatDecodeEndCompletesAfterAFinishReasonWithoutDONE(t *testing.T) {
 
 // Without a finish_reason the chat End says nothing: the reply is cut.
 func TestChatDecodeEndWithoutAFinishReasonIsACut(t *testing.T) {
-	events, done, err := decodeAll(t, newChatDecoder(nil), textReply[APIChatCompletions][:1])
+	events, done, err := decodeAll(t, newChatDecoder(toolNames{}), textReply[APIChatCompletions][:1])
 	if err != nil || done {
 		t.Fatalf("done = %v, err = %v", done, err)
 	}
 	if textOf(events) != "ok" {
 		t.Fatalf("events = %+v", events)
 	}
-	if _, done, err := newChatDecoder(nil).Decode(SSEEvent{End: true}); done || err != nil {
+	if _, done, err := newChatDecoder(toolNames{}).Decode(SSEEvent{End: true}); done || err != nil {
 		t.Fatalf("End alone: done = %v, err = %v", done, err)
 	}
 }
@@ -164,5 +164,16 @@ func TestEveryWireCutAfterOutputIsTheSameInterruption(t *testing.T) {
 			t.Errorf("%s: text = %q", api, textOf(events))
 		}
 		server.Close()
+	}
+}
+
+// A refusal is what the model answered, also when the provider sends it only
+// with the finished item.
+func TestAResponsesRefusalThatDidNotStreamIsText(t *testing.T) {
+	events, _, err := decodeAll(t, newDecoderFor(APIResponses), []string{
+		`{"type":"response.output_item.done","output_index":0,"item":{"type":"message","content":[{"type":"refusal","refusal":"no"}]}}`,
+	})
+	if err != nil || textOf(events) != "no" {
+		t.Fatalf("text = %q, err = %v, want the refusal", textOf(events), err)
 	}
 }

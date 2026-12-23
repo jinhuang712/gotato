@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -34,7 +35,7 @@ func providerFunctionName(id string) string {
 		return hashedFunctionName(id)
 	}
 	if len(name) > maxFunctionName {
-		return name[:maxFunctionName-len("_")-truncatedHashChars] + "_" + shortHash(id, truncatedHashChars)
+		return withHash(name, id, truncatedHashChars)
 	}
 	return name
 }
@@ -42,14 +43,15 @@ func providerFunctionName(id string) string {
 // hashedFunctionName is the collision fallback: a readable prefix plus a hash
 // of the full ID, unique per ID.
 func hashedFunctionName(id string) string {
-	prefix := sanitizeFunctionName(id)
-	if len(prefix) > maxFunctionName-len("_")-fallbackHashChars {
-		prefix = prefix[:maxFunctionName-len("_")-fallbackHashChars]
-	}
-	if prefix == "" {
-		prefix = "tool"
-	}
-	return prefix + "_" + shortHash(id, fallbackHashChars)
+	return withHash(cmp.Or(sanitizeFunctionName(id), "tool"), id, fallbackHashChars)
+}
+
+// withHash is name, cut to leave room, with chars hex characters of the hash
+// of id after it.
+func withHash(name, id string, chars int) string {
+	sum := sha256.Sum256([]byte(id))
+	hash := "_" + hex.EncodeToString(sum[:])[:chars]
+	return name[:min(len(name), maxFunctionName-len(hash))] + hash
 }
 
 // plainFunctionName reports whether s matches ^[a-zA-Z0-9_-]{1,64}$, the
@@ -72,63 +74,76 @@ func sanitizeFunctionName(id string) string {
 	return b.String()
 }
 
-func shortHash(id string, n int) string {
-	sum := sha256.Sum256([]byte(id))
-	return hex.EncodeToString(sum[:])[:n]
+// toolNames are the names a request's Tools have on the wire, both ways. They
+// are settled once for a request, so no later step can fail to name a Tool.
+type toolNames struct {
+	// sent is the provider name of a Tool ID, and ids the Tool ID of a
+	// provider name.
+	sent, ids map[string]string
 }
 
-// functionNames names every Tool ID a request uses, its Tools and the Tool
-// Calls in its history, and returns the map from provider name to Tool ID.
-// IDs that providers accept claim their own names first, so when two IDs
-// sanitize to the same name (a.b and a_b), the rewritten one takes the hash
-// and a_b goes out unchanged, whatever order the IDs come in.
-func functionNames(request models.ModelRequest) (map[string]string, error) {
+// of is the name a Tool of the request is sent by.
+func (n toolNames) of(id string) string { return n.sent[id] }
+
+// toolID is the ID of the Tool the model called by name, or name itself when
+// the request sent no such Tool.
+func (n toolNames) toolID(name string) string {
+	if id, ok := n.ids[name]; ok {
+		return id
+	}
+	return name
+}
+
+// newToolNames names every Tool ID a request uses, its Tools and the Tool
+// Calls in its history. IDs that providers accept claim their own names first,
+// so when two IDs sanitize to the same name (a.b and a_b), the rewritten one
+// takes the hash and a_b goes out unchanged, whatever order the IDs come in.
+func newToolNames(request models.ModelRequest) (toolNames, error) {
+	ids := toolIDs(request)
+	names := toolNames{sent: make(map[string]string, len(ids)), ids: make(map[string]string, len(ids))}
+	for _, id := range ids {
+		if plainFunctionName(id) {
+			names.sent[id], names.ids[id] = id, id
+		}
+	}
+	for _, id := range ids {
+		if err := names.assign(id); err != nil {
+			return toolNames{}, err
+		}
+	}
+	return names, nil
+}
+
+// toolIDs is every Tool ID of a request, with repeats: those of its Tools, and
+// those of the calls in its history, as the model wrote them.
+func toolIDs(request models.ModelRequest) []string {
 	ids := make([]string, 0, len(request.Tools))
 	for _, spec := range request.Tools {
 		ids = append(ids, spec.ID)
 	}
 	for _, message := range request.Messages {
 		for _, call := range message.ToolCalls {
-			toolID, _ := call.Written()
-			ids = append(ids, toolID)
+			id, _ := call.Written()
+			ids = append(ids, id)
 		}
 	}
-	names := make(map[string]string, len(ids))
-	for _, id := range ids {
-		if plainFunctionName(id) {
-			names[id] = id
-		}
-	}
-	for _, id := range ids {
-		if _, err := assignFunctionName(names, id); err != nil {
-			return nil, err
-		}
-	}
-	return names, nil
+	return ids
 }
 
-// toolCallOpened is the event of a call the model began to write, whose Tool
-// it named name, a provider name of names.
-func toolCallOpened(names map[string]string, id, name string) models.ModelEvent {
-	if original, ok := names[name]; ok {
-		name = original
+// assign settles the name of id, unless it has one. When the name id sanitizes
+// to belongs to another ID, id falls back to a hashed name, so every Tool in a
+// request keeps a distinct name.
+func (n toolNames) assign(id string) error {
+	if _, named := n.sent[id]; named {
+		return nil
 	}
-	return models.ModelEvent{Kind: models.ModelEventKindToolCallOpened, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: name}}
-}
-
-// assignFunctionName records the provider name for id in names (provider
-// name -> Tool ID) and returns it. When the name id sanitizes to belongs to
-// another ID, id falls back to a hashed name, so every Tool in a request
-// keeps a distinct name. functionNames runs it over a whole request first,
-// so later calls for the same request only look names up.
-func assignFunctionName(names map[string]string, id string) (string, error) {
 	name := providerFunctionName(id)
-	if previous, exists := names[name]; exists && previous != id {
+	if _, taken := n.ids[name]; taken {
 		name = hashedFunctionName(id)
-		if previous, exists := names[name]; exists && previous != id {
-			return "", fmt.Errorf("model: Tool IDs collide after encoding: %q and %q", previous, id)
-		}
 	}
-	names[name] = id
-	return name, nil
+	if other, taken := n.ids[name]; taken {
+		return fmt.Errorf("model: Tool IDs collide after encoding: %q and %q", other, id)
+	}
+	n.sent[id], n.ids[name] = name, id
+	return nil
 }

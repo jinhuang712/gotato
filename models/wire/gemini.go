@@ -46,21 +46,21 @@ func (Gemini) Encode(call Call) (*Request, error) {
 	}, nil
 }
 
-func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
+func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
 	if err := refuseReasoningSummary("Gemini", request.Sampling); err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
-	names, err := functionNames(request)
+	names, err := newToolNames(request)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	tools, err := geminiTools(request.Tools, names)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	contents, err := geminiContents(model.Facts.RoundReasoning, request.Messages, names)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	payload := geminiRequest{
 		Tools:            tools,
@@ -72,7 +72,7 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, nil, fmt.Errorf("model: encode request: %w", err)
+		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
 	return body, names, nil
 }
@@ -101,26 +101,22 @@ func geminiGenConfigOf(sampling models.Sampling) *geminiGenConfig {
 	return &cfg
 }
 
-func geminiTools(specs []models.ToolSpec, names map[string]string) ([]geminiTool, error) {
+func geminiTools(specs []models.ToolSpec, names toolNames) ([]geminiTool, error) {
 	if len(specs) == 0 {
 		return nil, nil
 	}
 	decls := make([]geminiFunctionDecl, 0, len(specs))
 	for _, spec := range specs {
-		name, err := assignFunctionName(names, spec.ID)
-		if err != nil {
-			return nil, err
-		}
 		schema, err := toolSchema(spec, `{"type":"object","properties":{}}`)
 		if err != nil {
 			return nil, err
 		}
-		decls = append(decls, geminiFunctionDecl{Name: name, Description: spec.Description, ParametersJSONSchema: schema})
+		decls = append(decls, geminiFunctionDecl{Name: names.of(spec.ID), Description: spec.Description, ParametersJSONSchema: schema})
 	}
 	return []geminiTool{{FunctionDeclarations: decls}}, nil
 }
 
-func geminiContents(roundReasoning bool, messages []models.Message, names map[string]string) ([]geminiContent, error) {
+func geminiContents(roundReasoning bool, messages []models.Message, names toolNames) ([]geminiContent, error) {
 	start := roundStart(messages)
 	callNames := make(map[models.ToolCallID]string)
 	contents := make([]geminiContent, 0, len(messages))
@@ -144,7 +140,7 @@ func appendGeminiContent(contents []geminiContent, role string, parts []geminiPa
 	return append(contents, geminiContent{Role: role, Parts: parts})
 }
 
-func geminiMessageParts(message models.Message, names map[string]string, callNames map[models.ToolCallID]string, replay reasoningReplay) (string, []geminiPart, error) {
+func geminiMessageParts(message models.Message, names toolNames, callNames map[models.ToolCallID]string, replay reasoningReplay) (string, []geminiPart, error) {
 	switch message.Role {
 	case models.RoleUser, models.RoleNotice:
 		return "user", geminiUserParts(message), nil
@@ -175,7 +171,7 @@ func geminiUserParts(message models.Message) []geminiPart {
 	return parts
 }
 
-func geminiAssistantParts(message models.Message, names map[string]string, callNames map[models.ToolCallID]string, replay reasoningReplay) ([]geminiPart, error) {
+func geminiAssistantParts(message models.Message, names toolNames, callNames map[models.ToolCallID]string, replay reasoningReplay) ([]geminiPart, error) {
 	var parts []geminiPart
 	for _, part := range message.Parts {
 		if part.Kind == models.ContentKindReasoning && replay == reasoningDropped {
@@ -226,14 +222,11 @@ func appendGeminiThoughtPart(parts []geminiPart, signature []byte) []geminiPart 
 	return append(parts, geminiPart{ThoughtSignature: art.ThoughtSignature})
 }
 
-func appendGeminiToolCalls(parts []geminiPart, calls []models.ToolCall, names map[string]string, callNames map[models.ToolCallID]string) ([]geminiPart, error) {
+func appendGeminiToolCalls(parts []geminiPart, calls []models.ToolCall, names toolNames, callNames map[models.ToolCallID]string) ([]geminiPart, error) {
 	hasSig := anyGeminiCallSignature(calls)
 	for i, call := range calls {
 		toolID, arguments := call.Written()
-		name, err := assignFunctionName(names, toolID)
-		if err != nil {
-			return nil, err
-		}
+		name := names.of(toolID)
 		callNames[call.ID] = name
 		sig := extractGeminiThoughtSignature(call.Signature)
 		if !hasSig && i == 0 {

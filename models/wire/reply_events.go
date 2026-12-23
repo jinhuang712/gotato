@@ -1,0 +1,102 @@
+package wire
+
+import (
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"github.com/jinhuang712/gotato/models"
+)
+
+// replyEvents is what a Decoder says of a reply, as ModelEvents in order. It
+// holds what is the same for every wire API: our Tool IDs, the arguments of a
+// call that takes none, and how a reply ends. The decoder that embeds it keeps
+// only what its own protocol needs to be read.
+type replyEvents struct {
+	names    toolNames
+	model    string
+	usage    models.Usage
+	queue    []models.ModelEvent
+	finished bool
+}
+
+func (r *replyEvents) add(event models.ModelEvent) { r.queue = append(r.queue, event) }
+
+// text adds a piece of the answer.
+func (r *replyEvents) text(text string, phase models.TextPhase) {
+	if text != "" {
+		r.add(models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: text, Phase: phase})
+	}
+}
+
+// phase names the phase of the text already sent.
+func (r *replyEvents) phase(phase models.TextPhase) {
+	r.add(models.ModelEvent{Kind: models.ModelEventKindTextDelta, Phase: phase})
+}
+
+// reasoning adds a piece of the thinking.
+func (r *replyEvents) reasoning(text string, phase models.TextPhase) {
+	if text != "" {
+		r.add(models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: text, Phase: phase})
+	}
+}
+
+// signed ends a block of thinking with the artifact a later request sends back.
+func (r *replyEvents) signed(artifact []byte) {
+	r.add(models.ModelEvent{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: artifact})
+}
+
+// opened says that the model began to write a call of the function name.
+func (r *replyEvents) opened(id, name string) {
+	r.add(models.ModelEvent{Kind: models.ModelEventKindToolCallOpened, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: r.names.toolID(name)}})
+}
+
+// call adds a call of the function name. Providers write the arguments of a
+// call that takes none as nothing, as null or as {}, and core takes only a JSON
+// object.
+//
+// [LIMITATION] a call is added once its arguments are complete, never as partial JSON, because the Session runs a call only on complete arguments.
+func (r *replyEvents) call(id, name, arguments string, signature []byte) {
+	if written := strings.TrimSpace(arguments); written == "" || written == "null" {
+		arguments = emptyJSONObject
+	}
+	r.add(models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{
+		ID: models.ToolCallID(id), ToolID: r.names.toolID(name), Arguments: []byte(arguments), Signature: signature,
+	}})
+}
+
+// used says what the reply has used so far.
+func (r *replyEvents) used(usage models.Usage) {
+	r.usage = usage
+	r.add(models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: usage})
+}
+
+// done completes the reply. An empty stop is the end of the Turn.
+func (r *replyEvents) done(stop models.StopReason) {
+	r.add(models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: cmp.Or(stop, models.StopReasonEndTurn), Usage: r.usage, Model: r.model})
+	r.finished = true
+}
+
+// take is what Decode returns: the events added since the last take, whether
+// the reply is complete, and err.
+func (r *replyEvents) take(err error) ([]models.ModelEvent, bool, error) {
+	events := r.queue
+	r.queue = nil
+	return events, r.finished, err
+}
+
+// readEvent reads the JSON of one event into chunk.
+func readEvent(data string, chunk any) error {
+	if err := json.Unmarshal([]byte(data), chunk); err != nil {
+		return fmt.Errorf("model: invalid SSE event: %w", err)
+	}
+	return nil
+}
+
+// artifactJSON is a reasoning artifact or a signature made here. It holds
+// strings and booleans alone, which always encode.
+func artifactJSON(artifact any) []byte {
+	encoded, _ := json.Marshal(artifact)
+	return encoded
+}

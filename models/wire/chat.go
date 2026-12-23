@@ -48,35 +48,35 @@ func (w ChatCompletions) cacheKeyField() string {
 	return w.CacheKeyField
 }
 
-func encodeChatRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
+func encodeChatRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
 	if err := refuseReasoningConfig("Chat Completions", request.Sampling); err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
-	names, err := functionNames(request)
+	names, err := newToolNames(request)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	messages, err := chatMessages(model, request, names)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	tools, err := chatTools(request.Tools, names)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	payload := chatRequest{Model: model.Name, Messages: messages, Tools: tools, Stream: true, StreamOptions: &chatStreamOptions{IncludeUsage: true}}
 	payload.Temperature = request.Sampling.Temperature
 	payload.MaxTokens = request.Sampling.MaxTokens
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, nil, fmt.Errorf("model: encode request: %w", err)
+		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
 	return body, names, nil
 }
 
 // chatMessages converts the system instructions and the history into the
 // request's messages.
-func chatMessages(model models.ModelConfig, request models.ModelRequest, names map[string]string) ([]chatMessage, error) {
+func chatMessages(model models.ModelConfig, request models.ModelRequest, names toolNames) ([]chatMessage, error) {
 	messages := make([]chatMessage, 0, len(request.Messages)+1)
 	if request.SystemInstructions != "" {
 		messages = append(messages, chatMessage{Role: "system", Content: request.SystemInstructions})
@@ -136,23 +136,19 @@ func flushChatImages(messages []chatMessage, images []models.ContentPart) ([]cha
 }
 
 // chatTools encodes the tools as functions.
-func chatTools(specs []models.ToolSpec, names map[string]string) ([]chatTool, error) {
+func chatTools(specs []models.ToolSpec, names toolNames) ([]chatTool, error) {
 	tools := make([]chatTool, 0, len(specs))
 	for _, spec := range specs {
-		name, err := assignFunctionName(names, spec.ID)
-		if err != nil {
-			return nil, err
-		}
 		parameters, err := toolSchema(spec, `{}`)
 		if err != nil {
 			return nil, err
 		}
-		tools = append(tools, chatTool{Type: "function", Function: chatFunction{Name: name, Description: spec.Description, Parameters: parameters}})
+		tools = append(tools, chatTool{Type: "function", Function: chatFunction{Name: names.of(spec.ID), Description: spec.Description, Parameters: parameters}})
 	}
 	return tools, nil
 }
 
-func convertChatMessage(message models.Message, names map[string]string, replay reasoningReplay) (chatMessage, error) {
+func convertChatMessage(message models.Message, names toolNames, replay reasoningReplay) (chatMessage, error) {
 	if message.Role == models.RoleToolResult {
 		return chatToolResultMessage(message), nil
 	}
@@ -214,14 +210,11 @@ func checkChatParts(parts []models.ContentPart) error {
 }
 
 // chatToolCalls replays the Tool Calls of an assistant Message.
-func chatToolCalls(calls []models.ToolCall, names map[string]string) ([]chatToolCall, error) {
+func chatToolCalls(calls []models.ToolCall, names toolNames) ([]chatToolCall, error) {
 	var out []chatToolCall
 	for _, call := range calls {
 		toolID, arguments := call.Written()
-		name, err := assignFunctionName(names, toolID)
-		if err != nil {
-			return nil, err
-		}
+		name := names.of(toolID)
 		wire := chatToolCall{ID: string(call.ID), Type: "function", Function: chatFunctionCall{Name: name, Arguments: string(replayArguments(arguments))}}
 		// The call's extra_content goes back as it came. Another wire API's
 		// artifact, such as a Responses item ID, is not an object.

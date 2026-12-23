@@ -3,38 +3,33 @@ package wire
 import (
 	"cmp"
 	"encoding/json"
-	"fmt"
-	"strings"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
 // chatDecoder reads the reply of one Chat Completions attempt.
 type chatDecoder struct {
-	nameMap map[string]string
+	replyEvents
+
 	// calls are the Tool calls in the order they first appeared; byIndex
 	// is the call each provider index names now, and last the call the
 	// latest delta added to.
-	calls    []*chatCall
-	byIndex  map[int]*chatCall
-	last     *chatCall
-	queue    []models.ModelEvent
-	finish   models.StopReason
-	usage    models.Usage
-	model    string
-	finished bool
+	calls   []*chatCall
+	byIndex map[int]*chatCall
+	last    *chatCall
+	finish  models.StopReason
 }
 
-func newChatDecoder(names map[string]string) *chatDecoder {
-	return &chatDecoder{nameMap: names, byIndex: make(map[int]*chatCall)}
+func newChatDecoder(names toolNames) *chatDecoder {
+	return &chatDecoder{names: names, byIndex: make(map[int]*chatCall)}
 }
 
 type chatCall struct {
 	id, name, arguments string
 	// extra is the call's extra_content, from whichever delta carried it.
 	extra json.RawMessage
-	// opened records that the call's ToolCallOpened was queued.
-	opened bool
+	// announced records that the call was opened.
+	announced bool
 }
 
 type chatChunk struct {
@@ -43,13 +38,9 @@ type chatChunk struct {
 	Model string `json:"model"`
 	// Error is an error the provider sent in the middle of the stream, as
 	// {"error": {...}} in place of a chunk.
-	Error *struct {
-		Message string          `json:"message"`
-		Code    json.RawMessage `json:"code"`
-		Type    string          `json:"type"`
-	} `json:"error"`
-	Choices []chatChoice `json:"choices"`
-	Usage   *chatUsage   `json:"usage"`
+	Error   *providerError `json:"error"`
+	Choices []chatChoice   `json:"choices"`
+	Usage   *chatUsage     `json:"usage"`
 }
 
 // chatChoice is one choice of a chunk.
@@ -90,121 +81,90 @@ type chatUsage struct {
 	CacheCreationInputTokens uint64 `json:"cache_creation_input_tokens,omitempty"`
 }
 
-// Decode reads one chunk. A stream that ends with no finish_reason is handed
-// back to the stream loop as an ordinary interruption, so its error has no
-// "ended before completion" text: the end of a chat reply is not one event (a
-// provider may omit [DONE] after a finish_reason), so there is no single
-// missing event to name, as the other two APIs name theirs.
-func (s *chatDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
-	err := s.decode(event)
-	out := s.queue
-	s.queue = nil
-	return out, s.finished, err
-}
-
-func (s *chatDecoder) decode(event SSEEvent) error {
-	if event.End {
-		// A provider that omits [DONE] after a finish_reason still completed
-		// the response.
-		if s.finish != "" {
-			s.finishStream()
-		}
-		return nil
+// Decode reads one chunk. A body that ends with no finish_reason is handed
+// back to the stream loop as an interruption; one that ends after it is
+// complete, since a provider may omit [DONE].
+func (d *chatDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
+	if event.Data == "[DONE]" || event.End && d.finish != "" {
+		d.complete()
+		return d.take(nil)
 	}
-	data := event.Data
-	if data == "[DONE]" {
-		s.finishStream()
-		return nil
-	}
-	if data == "" {
-		return nil
+	if event.End || event.Data == "" {
+		return d.take(nil)
 	}
 	var chunk chatChunk
-	if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-		return fmt.Errorf("model: invalid SSE chunk: %w", err)
+	if err := readEvent(event.Data, &chunk); err != nil {
+		return d.take(err)
 	}
-	if chunk.Error != nil {
-		// An error is not an interruption: it is not sent again as a cut
-		// stream is, and an overflow is reported as one.
-		s.finished = true
-		message := chunk.Error.Message
-		if message == "" {
-			message = chunk.Error.Type
-		}
-		return Failure{Message: "Chat Completions stream error: " + message, Code: errorCode(chunk.Error.Code), Type: chunk.Error.Type}
-	}
-	if err := s.processChunk(chunk); err != nil {
-		s.finished = true
-		return err
-	}
-	return nil
+	return d.take(d.process(chunk))
 }
 
-func (s *chatDecoder) processChunk(chunk chatChunk) error {
+func (d *chatDecoder) process(chunk chatChunk) error {
+	if chunk.Error != nil {
+		return chunk.Error.during("Chat Completions stream error")
+	}
 	if chunk.Model != "" {
-		s.model = chunk.Model
+		d.model = chunk.Model
 	}
 	if chunk.Usage != nil {
-		s.addUsage(chunk.Usage)
+		d.used(chunk.Usage.usage())
 	}
 	for _, choice := range chunk.Choices {
-		if err := s.processChoice(choice); err != nil {
+		if err := d.choice(choice); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// addUsage records a chunk's usage and queues it.
-func (s *chatDecoder) addUsage(usage *chatUsage) {
-	s.usage = models.Usage{InputTokens: usage.PromptTokens, OutputTokens: usage.CompletionTokens, TotalTokens: usage.TotalTokens}
-	cached := max(usage.PromptCacheHitTokens, usage.CacheReadInputTokens)
-	if d := usage.PromptTokensDetails; d != nil && d.CachedTokens > cached {
-		cached = d.CachedTokens
+// usage counts the cached tokens under whichever of its names the server used.
+func (u chatUsage) usage() models.Usage {
+	cached := max(u.PromptCacheHitTokens, u.CacheReadInputTokens)
+	if u.PromptTokensDetails != nil {
+		cached = max(cached, u.PromptTokensDetails.CachedTokens)
 	}
-	s.usage.CacheReadTokens = min(cached, s.usage.InputTokens)
-	s.usage.CacheWriteTokens = min(usage.CacheCreationInputTokens, s.usage.InputTokens-s.usage.CacheReadTokens)
-	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: s.usage})
+	cached = min(cached, u.PromptTokens)
+	return models.Usage{
+		InputTokens:      u.PromptTokens,
+		OutputTokens:     u.CompletionTokens,
+		TotalTokens:      u.TotalTokens,
+		CacheReadTokens:  cached,
+		CacheWriteTokens: min(u.CacheCreationInputTokens, u.PromptTokens-cached),
+	}
 }
 
-// processChoice queues a choice's reasoning and text, adds its Tool call
-// pieces and records its finish_reason.
-func (s *chatDecoder) processChoice(choice chatChoice) error {
-	if reasoning := cmp.Or(choice.Delta.ReasoningContent, choice.Delta.Reasoning); reasoning != "" {
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindReasoningDelta, Text: reasoning})
-	}
-	if choice.Delta.Content != "" {
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: choice.Delta.Content})
-	}
+// choice adds a choice's reasoning, text and pieces of Tool calls, and records
+// its finish_reason.
+func (d *chatDecoder) choice(choice chatChoice) error {
+	d.reasoning(cmp.Or(choice.Delta.ReasoningContent, choice.Delta.Reasoning), "")
+	d.text(choice.Delta.Content, "")
 	for _, delta := range choice.Delta.ToolCalls {
-		s.addToolCallDelta(delta)
+		d.toolCallDelta(delta)
 	}
 	if choice.FinishReason != nil && *choice.FinishReason != "" {
 		stop, ok := chatStopReason(*choice.FinishReason)
 		if !ok {
 			return protocolFailure("Chat Completions stream ended with the unknown finish_reason %q", *choice.FinishReason)
 		}
-		s.finish = stop
+		d.finish = stop
 	}
 	return nil
 }
 
-// addToolCallDelta adds one piece to the Tool call it belongs to.
-func (s *chatDecoder) addToolCallDelta(delta chatToolCallDelta) {
-	call := s.callFor(delta.Index, delta.ID)
+// toolCallDelta adds one piece to the Tool call it belongs to.
+func (d *chatDecoder) toolCallDelta(delta chatToolCallDelta) {
+	call := d.callFor(delta.Index, delta.ID)
 	if delta.ID != "" {
 		call.id = delta.ID
 	}
-	if delta.Function.Name != "" {
-		call.name += delta.Function.Name
-	}
+	call.name += delta.Function.Name
 	call.arguments += delta.Function.Arguments
 	if isJSONObject(delta.ExtraContent) {
 		call.extra = delta.ExtraContent
 	}
-	if !call.opened && call.id != "" && call.name != "" {
-		call.opened = true
-		s.queue = append(s.queue, toolCallOpened(s.nameMap, call.id, call.name))
+	if !call.announced && call.id != "" && call.name != "" {
+		call.announced = true
+		d.opened(call.id, call.name)
 	}
 }
 
@@ -214,43 +174,27 @@ func (s *chatDecoder) addToolCallDelta(delta chatToolCallDelta) {
 // index, with a null one, or all at index 0. So a delta that names an ID
 // other than the one its index holds starts a new call, and a delta without
 // an index adds to the last call.
-func (s *chatDecoder) callFor(index *int, id string) *chatCall {
-	call := s.last
+func (d *chatDecoder) callFor(index *int, id string) *chatCall {
+	call := d.last
 	if index != nil {
-		call = s.byIndex[*index]
+		call = d.byIndex[*index]
 	}
 	if call == nil || (id != "" && call.id != "" && id != call.id) {
 		call = &chatCall{}
-		s.calls = append(s.calls, call)
+		d.calls = append(d.calls, call)
 		if index != nil {
-			s.byIndex[*index] = call
+			d.byIndex[*index] = call
 		}
 	}
-	s.last = call
+	d.last = call
 	return call
 }
 
-// [LIMITATION] a tool call's arguments are emitted whole once complete, never as partial JSON, because the Session runs a call only on complete arguments.
-func (s *chatDecoder) finishStream() {
-	for _, call := range s.calls {
-		name := call.name
-		if original, ok := s.nameMap[name]; ok {
-			name = original
-		}
-		// A provider may stream a call that takes no arguments with empty
-		// arguments. Core accepts only JSON, so the call would fail as invalid
-		// arguments; the Responses and Anthropic adapters send {} too.
-		arguments := call.arguments
-		if strings.TrimSpace(arguments) == "" {
-			arguments = "{}"
-		}
-		s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: models.ToolCallID(call.id), ToolID: name, Arguments: []byte(arguments), Signature: call.extra}})
+func (d *chatDecoder) complete() {
+	for _, call := range d.calls {
+		d.call(call.id, call.name, call.arguments, call.extra)
 	}
-	if s.finish == "" {
-		s.finish = models.StopReasonEndTurn
-	}
-	s.queue = append(s.queue, models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: s.finish, Usage: s.usage, Model: s.model})
-	s.finished = true
+	d.done(d.finish)
 }
 
 // chatStopReason maps a finish_reason; ok is false for one it does not know
@@ -264,7 +208,7 @@ func chatStopReason(reason string) (stop models.StopReason, ok bool) {
 		return models.StopReasonMaxTokens, true
 	case "content_filter":
 		return models.StopReasonError, true
-	case "stop", "":
+	case "stop":
 		return models.StopReasonEndTurn, true
 	}
 	return "", false

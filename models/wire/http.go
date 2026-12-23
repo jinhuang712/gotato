@@ -33,7 +33,8 @@ func (c *Client) post(ctx context.Context, body []byte, header http.Header) (io.
 	}
 	defer func() { _ = response.Body.Close() }()
 	refusal := readErrorBody(reply)
-	return nil, Failure{Status: status, Message: refusal.Message, Code: refusal.Code, Type: refusal.Type, Header: response.Header}
+	refusal.Status, refusal.Header = status, response.Header
+	return nil, refusal
 }
 
 // replyBody is the body of a response, whose first bytes can be looked at.

@@ -1,7 +1,7 @@
 package wire
 
 import (
-	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -84,13 +84,7 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("model: HTTP %d: %s", e.StatusCode, e.Message)
 }
 
-// errorBody is what a refused request's body says: the message to show, and
-// the code and type the provider named, either of which may carry the reason
-// alone.
-type errorBody struct {
-	Message, Code, Type string
-}
-
+// [LIVENESS] a refusal's body is read and kept in part only, however much of it a provider sends.
 // The limits of an error body read: the bytes read at most, and the bytes of
 // its text kept as the Message.
 const (
@@ -98,56 +92,69 @@ const (
 	maxErrorMessageBytes = 512
 )
 
-type structuredErrorBody struct {
-	Error struct {
-		Message string          `json:"message"`
-		Code    json.RawMessage `json:"code"`
-		Type    string          `json:"type"`
-		Status  string          `json:"status"`
-	} `json:"error"`
+// providerError is how a provider writes what went wrong, in the body of a
+// refusal or in the middle of a stream. OpenAI and Anthropic name the kind of
+// the error in type, and Google in status.
+type providerError struct {
+	Message string          `json:"message"`
+	Code    json.RawMessage `json:"code"`
+	Type    string          `json:"type"`
+	Status  string          `json:"status"`
 }
 
-func parseStructuredError(data []byte) errorBody {
-	trimmed := bytes.TrimSpace(data)
-	var item structuredErrorBody
-	if len(trimmed) > 0 && trimmed[0] == '[' {
-		var list []structuredErrorBody
-		if json.Unmarshal(trimmed, &list) != nil || len(list) == 0 {
-			return errorBody{}
-		}
-		item = list[0]
-	} else if json.Unmarshal(trimmed, &item) != nil {
-		return errorBody{}
-	}
-	kind := item.Error.Type
-	if kind == "" {
-		kind = item.Error.Status
-	}
-	return errorBody{Message: item.Error.Message, Code: errorCode(item.Error.Code), Type: kind}
+// failure is the Failure of a refused request, with the provider's own text,
+// which may be empty.
+func (e providerError) failure() Failure {
+	return Failure{Message: e.Message, Code: errorCode(e.Code), Type: cmp.Or(e.Type, e.Status)}
 }
 
-func readErrorBody(body io.Reader) errorBody {
+// during is the Failure of an error told in the middle of a stream. Its text
+// says what failed, and why as well as the provider said it.
+func (e providerError) during(what string) Failure {
+	failure := e.failure()
+	failure.Message = what + ": " + cmp.Or(failure.Message, failure.Type, failure.Code, "no reason given")
+	return failure
+}
+
+// refusalOf is the Failure a refusal's body tells: an object with an error in
+// it, or a list whose first item is one. It is empty for any other body.
+func refusalOf(data []byte) Failure {
+	type body struct {
+		Error providerError `json:"error"`
+	}
+	var list []body
+	if json.Unmarshal(data, &list) == nil && len(list) > 0 {
+		return list[0].Error.failure()
+	}
+	var item body
+	if json.Unmarshal(data, &item) != nil {
+		return Failure{}
+	}
+	return item.Error.failure()
+}
+
+// readErrorBody is the Failure a refusal's body tells, with the start of the
+// body as its text when the body names none.
+func readErrorBody(body io.Reader) Failure {
+	// A body that cannot be read to its end still says what arrived.
 	data, _ := io.ReadAll(io.LimitReader(body, maxErrorBodyBytes))
 	if len(data) == 0 {
-		return errorBody{Message: "empty response"}
+		return Failure{Message: "empty response"}
 	}
-	out := parseStructuredError(data)
-	if out.Message == "" {
-		out.Message = strings.TrimSpace(string(data))
-		out.Message = out.Message[:text.Cut(out.Message, maxErrorMessageBytes)]
+	refusal := refusalOf(data)
+	if refusal.Message == "" {
+		refusal.Message = strings.TrimSpace(string(data))
+		refusal.Message = refusal.Message[:text.Cut(refusal.Message, maxErrorMessageBytes)]
 	}
-	return out
+	return refusal
 }
 
 // errorCode reads an error's code, which providers write as a string, as a
 // number or as null.
 func errorCode(raw json.RawMessage) string {
-	var text string
-	if json.Unmarshal(raw, &text) == nil {
-		return text
-	}
-	if string(raw) == "null" {
-		return ""
+	var code string
+	if json.Unmarshal(raw, &code) == nil {
+		return code
 	}
 	return string(raw)
 }

@@ -70,13 +70,10 @@ func anthropicToolResultBlock(message models.Message) anthropicBlock {
 }
 
 // appendAnthropicToolUses appends a tool_use block for each Tool Call.
-func appendAnthropicToolUses(blocks []anthropicBlock, calls []models.ToolCall, names map[string]string) ([]anthropicBlock, error) {
+func appendAnthropicToolUses(blocks []anthropicBlock, calls []models.ToolCall, names toolNames) ([]anthropicBlock, error) {
 	for _, call := range calls {
 		toolID, arguments := call.Written()
-		name, err := assignFunctionName(names, toolID)
-		if err != nil {
-			return nil, err
-		}
+		name := names.of(toolID)
 		blocks = append(blocks, anthropicBlock{"type": "tool_use", "id": string(call.ID), "name": name, "input": json.RawMessage(replayArguments(arguments))})
 	}
 	return blocks, nil
@@ -114,7 +111,7 @@ const anthropicSystemRole = "system"
 // encodeMessages adds the Messages to the request and records in ends where
 // the last block of each one ended up; a Message with no blocks gets message
 // -1. A notice goes as a system message where noticesAsSystem says so.
-func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []models.Message, names map[string]string, facts models.ModelFacts) error {
+func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []models.Message, names toolNames, facts models.ModelFacts) error {
 	roles, sent, err := sentMessages(messages, names, facts)
 	if err != nil {
 		return err
@@ -130,7 +127,7 @@ func (p *anthropicRequest) encodeMessages(ends []blockRef, messages []models.Mes
 }
 
 // sentMessages returns the role and the blocks each Message is sent as.
-func sentMessages(messages []models.Message, names map[string]string, facts models.ModelFacts) ([]string, [][]anthropicBlock, error) {
+func sentMessages(messages []models.Message, names toolNames, facts models.ModelFacts) ([]string, [][]anthropicBlock, error) {
 	start := roundStart(messages)
 	roles, sent := make([]string, len(messages)), make([][]anthropicBlock, len(messages))
 	for i, message := range messages {

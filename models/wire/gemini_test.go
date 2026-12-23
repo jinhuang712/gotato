@@ -98,6 +98,28 @@ func TestGeminiMergesParallelToolResultsAndHandlesSyntheticIDs(t *testing.T) {
 	}
 }
 
+// A Session finds a Tool Result by the ID of its call, so an ID this wire makes
+// up is not used again by a later reply.
+func TestGeminiMakesUpAnIDNoOtherReplyHas(t *testing.T) {
+	seen := map[models.ToolCallID]bool{}
+	for range 2 {
+		events, _, err := decodeAll(t, newDecoderFor(APIGemini), []string{
+			`{"candidates":[{"content":{"parts":[{"functionCall":{"name":"a"}},{"functionCall":{"name":"b"}}]},"finishReason":"STOP"}]}`,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, event := range events {
+			if event.Kind == models.ModelEventKindToolCall {
+				seen[event.ToolCall.ID] = true
+			}
+		}
+	}
+	if len(seen) != 4 {
+		t.Fatalf("IDs = %v, want 4 different ones", seen)
+	}
+}
+
 func TestGeminiDecodesThoughtsSignaturesCallsAndUsage(t *testing.T) {
 	frames := []string{
 		`{"candidates":[{"content":{"role":"model","parts":[{"thought":true,"text":"plan "} ]}}],"modelVersion":"gemini-3.5-flash"}`,
@@ -136,7 +158,7 @@ func TestGeminiDecodesThoughtsSignaturesCallsAndUsage(t *testing.T) {
 	if msg.Usage.InputTokens != 100 || msg.Usage.CacheReadTokens != 40 || msg.Usage.OutputTokens != 30 || msg.Usage.TotalTokens != 130 {
 		t.Fatalf("usage = %+v", msg.Usage)
 	}
-	if len(msg.ToolCalls) != 1 || msg.ToolCalls[0].ID != "gemini_call_1" || msg.ToolCalls[0].ToolID != "demo.echo" {
+	if len(msg.ToolCalls) != 1 || !strings.HasPrefix(string(msg.ToolCalls[0].ID), geminiSyntheticCallIDPrefix) || msg.ToolCalls[0].ToolID != "demo.echo" {
 		t.Fatalf("calls = %+v", msg.ToolCalls)
 	}
 	// Replay message in Round 1 and start Round 2 with RoundReasoning=true.
@@ -175,7 +197,7 @@ func TestGeminiStopReasonsAndPromptBlock(t *testing.T) {
 		{"NO_IMAGE", models.StopReasonError},
 		{"OTHER", models.StopReasonError},
 	} {
-		dec := newGeminiDecoder(nil)
+		dec := newGeminiDecoder(toolNames{})
 		events, done, err := decodeAll(t, dec, []string{
 			`{"candidates":[{"content":{"role":"model","parts":[{"text":"hi"}]},"finishReason":"` + tc.reason + `"}]}`,
 		})
@@ -183,7 +205,7 @@ func TestGeminiStopReasonsAndPromptBlock(t *testing.T) {
 			t.Errorf("%s: done=%v err=%v events=%+v", tc.reason, done, err, events)
 		}
 	}
-	dec := newGeminiDecoder(nil)
+	dec := newGeminiDecoder(toolNames{})
 	_, _, err := dec.Decode(SSEEvent{Data: `{"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"unsafe content"}}`})
 	if err == nil || !strings.Contains(err.Error(), "SAFETY") || !strings.Contains(err.Error(), "unsafe content") {
 		t.Fatalf("blockReason err = %v", err)
@@ -218,7 +240,7 @@ func TestGeminiUnsignedParallelCallsAndNullArgs(t *testing.T) {
 		t.Fatalf("unsigned parallel calls = %+v, want skip validator on first call only", parts)
 	}
 
-	dec := newGeminiDecoder(nil)
+	dec := newGeminiDecoder(toolNames{})
 	events, done, err := decodeAll(t, dec, []string{
 		`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"echo","args":null}}]},"finishReason":"STOP"}]}`,
 	})

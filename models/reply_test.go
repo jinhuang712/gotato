@@ -44,6 +44,28 @@ func TestReplyBuilderRefusesABadToolCall(t *testing.T) {
 	}
 }
 
+// A reply that called Tools stopped for them, whatever word its provider ended
+// it with, unless the output limit cut it off.
+func TestAReplyWithCallsStoppedForThem(t *testing.T) {
+	call := models.ToolCall{ID: "c1", ToolID: "echo"}
+	for told, want := range map[models.StopReason]models.StopReason{
+		models.StopReasonEndTurn:   models.StopReasonToolCalls,
+		models.StopReasonError:     models.StopReasonToolCalls,
+		"":                         models.StopReasonToolCalls,
+		models.StopReasonMaxTokens: models.StopReasonMaxTokens,
+	} {
+		reply := models.NewReplyBuilder(models.Message{}, 0)
+		for _, event := range []models.ModelEvent{{Kind: models.ModelEventKindToolCall, ToolCall: &call}, {Kind: models.ModelEventKindDone, StopReason: told}} {
+			if err := reply.Add(event); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := reply.Message().StopReason; got != want {
+			t.Errorf("a Done of %q: StopReason = %q, want %q", told, got, want)
+		}
+	}
+}
+
 // Text with no phase of its provider's is told by the reply it is in. A phase
 // the provider gave stays, and parts text from the text beside it.
 func TestPhaseOfTellsCommentaryFromAnAnswer(t *testing.T) {

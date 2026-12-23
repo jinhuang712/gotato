@@ -78,10 +78,10 @@ func (w Responses) Encode(call Call) (*Request, error) {
 
 // encodeResponsesRequest is the JSON body of a call, with the names its
 // functions are sent by.
-func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
+func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
 	payload, names, err := responsesPayload(model, request)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	body, err := marshalResponses(payload)
 	return body, names, err
@@ -98,19 +98,19 @@ func marshalResponses(payload *responsesRequest) ([]byte, error) {
 
 // responsesPayload is the request of a call, with the names its functions
 // are sent by.
-func responsesPayload(model models.ModelConfig, request models.ModelRequest) (*responsesRequest, map[string]string, error) {
-	names, err := functionNames(request)
+func responsesPayload(model models.ModelConfig, request models.ModelRequest) (*responsesRequest, toolNames, error) {
+	names, err := newToolNames(request)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	input, err := responsesInput(model, request.Messages, names)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 
 	tools, err := responsesTools(request.Tools, names)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 
 	parallel := true
@@ -130,7 +130,7 @@ func responsesPayload(model models.ModelConfig, request models.ModelRequest) (*r
 }
 
 // responsesInput converts the history into the request's input items.
-func responsesInput(model models.ModelConfig, messages []models.Message, names map[string]string) ([]any, error) {
+func responsesInput(model models.ModelConfig, messages []models.Message, names toolNames) ([]any, error) {
 	input := make([]any, 0, len(messages)*responsesItemsPerMessage)
 	start := roundStart(messages)
 	for i, message := range messages {
@@ -178,18 +178,14 @@ func setOriginalDetail(part any) {
 }
 
 // responsesTools encodes the tools as functions, in the order given.
-func responsesTools(specs []models.ToolSpec, names map[string]string) ([]any, error) {
+func responsesTools(specs []models.ToolSpec, names toolNames) ([]any, error) {
 	tools := make([]any, 0, len(specs))
 	for _, spec := range specs {
-		name, err := assignFunctionName(names, spec.ID)
-		if err != nil {
-			return nil, err
-		}
 		parameters, err := toolSchema(spec, `{"type":"object"}`)
 		if err != nil {
 			return nil, err
 		}
-		tools = append(tools, responsesTool{Type: "function", Name: name, Description: spec.Description, Parameters: parameters})
+		tools = append(tools, responsesTool{Type: "function", Name: names.of(spec.ID), Description: spec.Description, Parameters: parameters})
 	}
 	return tools, nil
 }
@@ -229,7 +225,7 @@ func (p *responsesRequest) forPlan() {
 
 // convertResponsesMessage turns one Message into the Responses input items it
 // stands for: none, one or several.
-func convertResponsesMessage(message models.Message, names map[string]string, replay reasoningReplay) ([]any, error) {
+func convertResponsesMessage(message models.Message, names toolNames, replay reasoningReplay) ([]any, error) {
 	switch message.Role {
 	case models.RoleUser, models.RoleNotice:
 		// A notice (F4.4) is tagged text in a user item.
@@ -252,7 +248,7 @@ func convertResponsesMessage(message models.Message, names map[string]string, re
 
 // responsesAssistantItems is an assistant Message as output messages,
 // reasoning items and function calls, in that order.
-func responsesAssistantItems(message models.Message, names map[string]string, replay reasoningReplay) ([]any, error) {
+func responsesAssistantItems(message models.Message, names toolNames, replay reasoningReplay) ([]any, error) {
 	items := make([]any, 0, len(message.Parts)+len(message.ToolCalls))
 	items, err := appendResponsesAssistantParts(items, message.Parts, replay)
 	if err != nil {
@@ -318,13 +314,10 @@ func (t *responsesText) flush(items []any) []any {
 
 // appendResponsesCalls adds the Tool Calls of an assistant Message as
 // function calls.
-func appendResponsesCalls(items []any, calls []models.ToolCall, names map[string]string, replay reasoningReplay) ([]any, error) {
+func appendResponsesCalls(items []any, calls []models.ToolCall, names toolNames, replay reasoningReplay) ([]any, error) {
 	for _, call := range calls {
 		toolID, _ := call.Written()
-		name, err := assignFunctionName(names, toolID)
-		if err != nil {
-			return nil, err
-		}
+		name := names.of(toolID)
 		item := responsesFunctionCallItem(call, name)
 		// A call whose reasoning item is left out goes without its item
 		// ID too, as a call from another wire API does, so it never

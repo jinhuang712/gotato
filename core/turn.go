@@ -30,11 +30,6 @@ func (t *turn) ended(stop models.StopReason) TurnEnded {
 func (t *turn) commitReply() (uint64, *models.RuntimeError) {
 	r := t.run
 	calls := t.assistant.ToolCalls
-	// A Message with Tool calls stopped for them, unless the output limit
-	// cut it off: StopReasonMaxTokens stays, so a TurnStopper sees the cut-off.
-	if len(calls) > 0 && t.assistant.StopReason != models.StopReasonMaxTokens {
-		t.assistant.StopReason = models.StopReasonToolCalls
-	}
 	ended := func(header Header, reply models.Message) Event {
 		return ReplyEnded{Header: header, Message: reply, Model: reply.Model, StopReason: reply.StopReason, ToolCalls: len(calls)}
 	}

@@ -1,8 +1,6 @@
 package wire
 
-import (
-	"encoding/json"
-)
+import "encoding/json"
 
 type responsesRequest struct {
 	Model             string              `json:"model"`
@@ -77,54 +75,50 @@ type responsesFunctionOutput struct {
 	Output any `json:"output"`
 }
 
+// responsesOutputItem is what this wire reads of an output item.
 type responsesOutputItem struct {
-	Type             string `json:"type"`
-	ID               string `json:"id"`
-	CallID           string `json:"call_id"`
-	Name             string `json:"name"`
-	Arguments        string `json:"arguments"`
-	Phase            string `json:"phase,omitempty"`
-	EncryptedContent string `json:"encrypted_content,omitempty"`
-	Summary          []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	} `json:"summary,omitempty"`
-	Content []struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	} `json:"content,omitempty"`
+	Type      string `json:"type"`
+	ID        string `json:"id"`
+	CallID    string `json:"call_id"`
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+	Phase     string `json:"phase"`
+	Content   []struct {
+		Type    string `json:"type"`
+		Text    string `json:"text"`
+		Refusal string `json:"refusal"`
+	} `json:"content"`
 }
 
 type responsesResponse struct {
-	ID                string `json:"id"`
 	Status            string `json:"status"`
-	Model             string `json:"model,omitempty"`
-	IncompleteDetails *struct {
+	Model             string `json:"model"`
+	IncompleteDetails struct {
 		Reason string `json:"reason"`
-	} `json:"incomplete_details,omitempty"`
-	Usage *struct {
-		InputTokens        uint64 `json:"input_tokens"`
-		OutputTokens       uint64 `json:"output_tokens"`
-		TotalTokens        uint64 `json:"total_tokens"`
-		InputTokensDetails *struct {
-			CachedTokens     uint64 `json:"cached_tokens"`
-			CacheWriteTokens uint64 `json:"cache_write_tokens"`
-		} `json:"input_tokens_details,omitempty"`
-	} `json:"usage,omitempty"`
-	Output []responsesOutputItem `json:"output,omitempty"`
-	Error  *struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	} `json:"error,omitempty"`
+	} `json:"incomplete_details"`
+	Usage *responsesUsage `json:"usage"`
+	Error *providerError  `json:"error"`
+}
+
+type responsesUsage struct {
+	InputTokens        uint64 `json:"input_tokens"`
+	OutputTokens       uint64 `json:"output_tokens"`
+	TotalTokens        uint64 `json:"total_tokens"`
+	InputTokensDetails struct {
+		CachedTokens     uint64 `json:"cached_tokens"`
+		CacheWriteTokens uint64 `json:"cache_write_tokens"`
+	} `json:"input_tokens_details"`
 }
 
 type responsesEvent struct {
-	Type        string               `json:"type"`
-	OutputIndex int                  `json:"output_index"`
-	Delta       string               `json:"delta"`
-	Arguments   string               `json:"arguments"`
-	Item        *responsesOutputItem `json:"item,omitempty"`
-	Response    *responsesResponse   `json:"response,omitempty"`
-	Code        string               `json:"code,omitempty"`
-	Message     string               `json:"message,omitempty"`
+	Type        string `json:"type"`
+	OutputIndex int    `json:"output_index"`
+	Delta       string `json:"delta"`
+	Arguments   string `json:"arguments"`
+	// Item is the item as the provider wrote it, since a reasoning item is
+	// sent back so.
+	Item     json.RawMessage    `json:"item"`
+	Response *responsesResponse `json:"response"`
+	Code     json.RawMessage    `json:"code"`
+	Message  string             `json:"message"`
 }

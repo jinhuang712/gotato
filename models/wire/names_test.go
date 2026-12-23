@@ -28,22 +28,20 @@ func TestFunctionNamesStayReadable(t *testing.T) {
 	}
 }
 
-func TestAssignFunctionNameResolvesCollisions(t *testing.T) {
-	names := map[string]string{}
-	a, err := assignFunctionName(names, "a_b")
-	if err != nil || a != "a_b" {
-		t.Fatalf("first = %q, %v", a, err)
+func TestToolNamesResolveCollisions(t *testing.T) {
+	names, err := newToolNames(models.ModelRequest{Tools: []models.ToolSpec{{ID: "a_b"}, {ID: "a.b"}}})
+	if err != nil {
+		t.Fatal(err)
 	}
-	b, err := assignFunctionName(names, "a.b")
-	if err != nil || b == a || !strings.HasPrefix(b, "a_b_") || len(b) > maxFunctionName {
-		t.Fatalf("colliding id got %q, %v", b, err)
+	a, b := names.of("a_b"), names.of("a.b")
+	if a != "a_b" {
+		t.Fatalf("first = %q", a)
 	}
-	// Stable within a request: the same ID maps to the same name again.
-	if again, _ := assignFunctionName(names, "a.b"); again != b {
-		t.Fatalf("second assignment = %q, want %q", again, b)
+	if b == a || !strings.HasPrefix(b, "a_b_") || len(b) > maxFunctionName {
+		t.Fatalf("colliding id got %q", b)
 	}
-	if names[a] != "a_b" || names[b] != "a.b" {
-		t.Fatalf("reverse map = %v", names)
+	if names.toolID(a) != "a_b" || names.toolID(b) != "a.b" {
+		t.Fatalf("reverse map = %v", names.ids)
 	}
 }
 
@@ -71,15 +69,10 @@ func TestAcceptedToolIDsKeepTheirNamesInACollision(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s, %s: %v", api, label, err)
 			}
-			if names["a_b"] != "a_b" {
-				t.Errorf("%s, %s: the name a_b belongs to %q, want a_b", api, label, names["a_b"])
+			if id := names.toolID("a_b"); id != "a_b" {
+				t.Errorf("%s, %s: the name a_b belongs to %q, want a_b", api, label, id)
 			}
-			hashed := ""
-			for name, id := range names {
-				if id == "a.b" {
-					hashed = name
-				}
-			}
+			hashed := names.of("a.b")
 			if !strings.HasPrefix(hashed, "a_b_") || !plainFunctionName(hashed) {
 				t.Errorf("%s, %s: a.b goes out as %q, want a_b_ plus a hash", api, label, hashed)
 			}

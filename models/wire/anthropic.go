@@ -149,21 +149,21 @@ type anthropicTool struct {
 // blockRef locates the last content block a models Message produced.
 type blockRef struct{ message, block int }
 
-func encodeAnthropicRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, map[string]string, error) {
+func encodeAnthropicRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
 	if err := refuseReasoningSummary("Anthropic Messages", request.Sampling); err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
-	names, err := functionNames(request)
+	names, err := newToolNames(request)
 	if err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	payload := newAnthropicPayload(model, request)
 	if payload.Tools, err = anthropicTools(request.Tools, names); err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	ends := make([]blockRef, len(request.Messages))
 	if err := payload.encodeMessages(ends, request.Messages, names, model.Facts); err != nil {
-		return nil, nil, err
+		return nil, toolNames{}, err
 	}
 	breakpoints := request.CacheBreakpoints
 	if model.Facts.RoundReasoning {
@@ -177,7 +177,7 @@ func encodeAnthropicRequest(model models.ModelConfig, request models.ModelReques
 
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, nil, fmt.Errorf("model: encode request: %w", err)
+		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
 	return body, names, nil
 }
@@ -222,23 +222,19 @@ func anthropicThinkingOf(facts models.ModelFacts) *anthropicThinking {
 }
 
 // anthropicTools encodes the tools in the order given.
-func anthropicTools(specs []models.ToolSpec, names map[string]string) ([]anthropicTool, error) {
+func anthropicTools(specs []models.ToolSpec, names toolNames) ([]anthropicTool, error) {
 	var tools []anthropicTool
 	for _, spec := range specs {
-		name, err := assignFunctionName(names, spec.ID)
-		if err != nil {
-			return nil, err
-		}
 		schema, err := toolSchema(spec, `{"type":"object"}`)
 		if err != nil {
 			return nil, err
 		}
-		tools = append(tools, anthropicTool{Name: name, Description: spec.Description, InputSchema: schema})
+		tools = append(tools, anthropicTool{Name: names.of(spec.ID), Description: spec.Description, InputSchema: schema})
 	}
 	return tools, nil
 }
 
-func anthropicBlocks(message models.Message, names map[string]string, replay reasoningReplay) (string, []anthropicBlock, error) {
+func anthropicBlocks(message models.Message, names toolNames, replay reasoningReplay) (string, []anthropicBlock, error) {
 	switch message.Role {
 	case models.RoleUser, models.RoleNotice:
 		// A notice (F4.4) is tagged text in the adjacent user turn, unless
@@ -259,7 +255,7 @@ func anthropicBlocks(message models.Message, names map[string]string, replay rea
 
 // anthropicAssistantBlocks encodes the parts and Tool Calls of an assistant
 // Message, leaving its reasoning out when replay drops it.
-func anthropicAssistantBlocks(message models.Message, names map[string]string, replay reasoningReplay) ([]anthropicBlock, error) {
+func anthropicAssistantBlocks(message models.Message, names toolNames, replay reasoningReplay) ([]anthropicBlock, error) {
 	var blocks []anthropicBlock
 	for _, part := range message.Parts {
 		if part.Kind == models.ContentKindReasoning && replay == reasoningDropped {
