@@ -196,12 +196,8 @@ func TestAPageStatesItsTitleToTheClient(t *testing.T) {
 // oversized responses omit command hints.
 func TestWebFetchThatKeepsNothing(t *testing.T) {
 	r := &rig{t: t, hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
-	w, err := New(Config{Transport: r})
-	if err != nil {
-		t.Fatalf("New without Keep: %v", err)
-	}
-	r.web = w
-	for _, tool := range w.Tools() {
+	r.web = New(Config{Transport: r})
+	for _, tool := range r.web.Tools() {
 		if tool.Spec().ID == contract.ToolWebFetch && strings.Contains(tool.Spec().Description, "Scratchpad") {
 			t.Errorf("diskless web_fetch description mentions Scratchpad: %q", tool.Spec().Description)
 		}
@@ -231,7 +227,7 @@ func TestWebFetchThatKeepsNothing(t *testing.T) {
 func TestWebFetchNamesAFileAsKeepSays(t *testing.T) {
 	r := &rig{t: t, hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
 	spilled := map[string][]byte{}
-	w, err := New(Config{
+	r.web = New(Config{
 		Transport: r,
 		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (string, error) {
 			name := kind + "-1" + ending
@@ -239,10 +235,6 @@ func TestWebFetchNamesAFileAsKeepSays(t *testing.T) {
 			return "$" + contract.ScratchpadEnv + "/" + name, nil
 		},
 	})
-	if err != nil {
-		t.Fatalf("New with Keep: %v", err)
-	}
-	r.web = w
 
 	var long strings.Builder
 	for n := range 3000 {

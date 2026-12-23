@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -18,7 +19,7 @@ var errPausedByUser = models.ErrorOf(models.CodeInvalidState, "harness: the user
 
 // controlTool builds the Harness's tool that controls a helper.
 func (h *Harness) controlTool() models.Tool {
-	spec := toolSpec[contract.ControlArgs](contract.ToolControl, controlDescription, models.ToolEffectDestructive)
+	spec := tool.Spec[contract.ControlArgs](contract.ToolControl, controlDescription, models.ToolEffectDestructive)
 	// Calls of one reply take effect in the order it wrote them.
 	spec.Sequential = true
 	return &proxyTool{spec: spec, run: h.runControl}

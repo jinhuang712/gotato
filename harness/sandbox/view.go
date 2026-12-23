@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -35,7 +36,7 @@ func (s *Sandbox) BlindView() models.Tool {
 
 // Spec describes view, with the limit of its model in the description.
 func (t viewTool) Spec() models.ToolSpec {
-	spec := cloneSpec(t.s.viewSpec)
+	spec := viewSpec
 	spec.Description = viewDescription(t.limits, t.s.viewFormats())
 	if t.blind {
 		spec.Description = blindViewDescription
@@ -85,12 +86,12 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	}
 	// [SECURITY] a path of another machine must not show the model a file of this one.
 	if !t.s.sharesFiles() {
-		return failedResult("The files of this Session are on another machine, where view cannot open them.", nil), nil
+		return tool.Failed("The files of this Session are on another machine, where view cannot open them.", nil), nil
 	}
 	v := &viewing{t: t, session: use.SessionID}
 	ws, failure := t.s.prepare(use, &v.args)
 	if failure != "" {
-		return failedResult(failure, nil), nil
+		return tool.Failed(failure, nil), nil
 	}
 	f := t.s.file(use.SessionID, ws, v.args.Path)
 	meta := f.meta()
@@ -99,7 +100,7 @@ func (t viewTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 		return models.ToolResult{}, err
 	}
 	if failure != "" {
-		return failedResult(failure, meta), nil
+		return tool.Failed(failure, meta), nil
 	}
 	return v.result(answer, meta), nil
 }
@@ -258,12 +259,12 @@ func (v *viewing) withParts(answer reply, img *image.RGBA, lost []image.Rectangl
 // describes it.
 func (v *viewing) result(answer reply, meta map[string]string) models.ToolResult {
 	if v.t.blind {
-		return okResult(answer.pic.describe(v.args.Path)+"\n"+blindNotShown, meta)
+		return tool.OK(answer.pic.describe(v.args.Path)+"\n"+blindNotShown, meta)
 	}
 	lines, shots := v.describe(answer), answer.shots
 	// A call that inspects is worked out as the call without it, so its answer is what that call sends.
 	if v.args.Inspect {
-		return okResult(strings.Join(lines, "\n")+describeInspected(shots, v.call()), meta)
+		return tool.OK(strings.Join(lines, "\n")+describeInspected(shots, v.call()), meta)
 	}
 	// Each image follows the text that says what it is: a model that reads the lines of several images apart from
 	// them places what it sees in the wrong one.

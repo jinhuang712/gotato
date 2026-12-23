@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -44,21 +45,21 @@ func (g *startGate) close() {
 // startBackground starts the command of req as a background task.
 func (s *Sandbox) startBackground(req ExecRequest) models.ToolResult {
 	if s.backend.background == nil {
-		return failedResult("Background tasks are not supported by this execution backend.", nil)
+		return tool.Failed("Background tasks are not supported by this execution backend.", nil)
 	}
 	done, ok := s.starts.enter()
 	if !ok {
 		// [LIVENESS] a closed Sandbox starts no task that nothing would stop.
-		return failedResult("Background tasks are not available: the sandbox is closed.", nil)
+		return tool.Failed("Background tasks are not available: the sandbox is closed.", nil)
 	}
 	defer done()
 	scratch, err := s.commandScratchpad(req.Session)
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
+		return tool.Failed(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
 	}
 	started, err := s.backend.background.StartBackground(req.Session, req.Workspace, scratch, req.Command)
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
+		return tool.Failed(fmt.Sprintf("Cannot start the background task: %v.", err), nil)
 	}
 	return startedResult(started)
 }
@@ -82,7 +83,7 @@ func startedResult(started BackgroundStart) models.ToolResult {
 	if started.StopHint != "" {
 		b.WriteString(" Stop it with: " + started.StopHint)
 	}
-	return okResult(b.String(), meta)
+	return tool.OK(b.String(), meta)
 }
 
 // Tasks returns every background task, newest first.

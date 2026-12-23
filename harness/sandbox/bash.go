@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -26,7 +27,7 @@ const (
 type bashTool struct{ s *Sandbox }
 
 // Spec describes bash.
-func (t bashTool) Spec() models.ToolSpec { return cloneSpec(t.s.specs[3]) }
+func (bashTool) Spec() models.ToolSpec { return bashSpec }
 
 // Execute runs one command in the workspace, or starts it as a background
 // task.
@@ -37,10 +38,10 @@ func (t bashTool) Execute(ctx context.Context, use models.ToolUse, progress mode
 	var args contract.BashArgs
 	ws, failure := t.s.prepare(use, &args)
 	if failure != "" {
-		return failedResult(failure, nil), nil
+		return tool.Failed(failure, nil), nil
 	}
 	if strings.TrimSpace(args.Command) == "" {
-		return failedResult("The command is empty. Give a shell command to run.", nil), nil
+		return tool.Failed("The command is empty. Give a shell command to run.", nil), nil
 	}
 	req := ExecRequest{Session: use.SessionID, Workspace: ws, Command: args.Command, Timeout: timeoutOf(args.Timeout)}
 	if args.Background {
@@ -63,7 +64,7 @@ func timeoutOf(seconds int) time.Duration {
 func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress models.ToolProgressFunc) (models.ToolResult, error) {
 	var err error
 	if req.Scratchpad, err = s.commandScratchpad(req.Session); err != nil {
-		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
+		return tool.Failed(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
 	}
 	out := s.newOutput(ctx, req, progress)
 	defer out.discard()
@@ -76,12 +77,12 @@ func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress mode
 	meta := changedFilesMeta(res)
 	switch {
 	case res.TimedOut:
-		return failedResult(fmt.Sprintf("Timed out after %d s.\n%s", int(req.Timeout/time.Second), out.settle()), meta), nil
+		return tool.Failed(fmt.Sprintf("Timed out after %d s.\n%s", int(req.Timeout/time.Second), out.settle()), meta), nil
 	case err != nil:
-		return failedResult(fmt.Sprintf("Cannot run the command: %v.", err), meta), nil
+		return tool.Failed(fmt.Sprintf("Cannot run the command: %v.", err), meta), nil
 	}
 	meta[contract.MetaExitCode] = strconv.Itoa(res.ExitCode)
-	return okResult(withExitCode(out.settle(), res.ExitCode), meta), nil
+	return tool.OK(withExitCode(out.settle(), res.ExitCode), meta), nil
 }
 
 // newOutput returns the output that collects what the command of req prints.
@@ -109,7 +110,7 @@ func printedSoFar(out *output) models.ToolResult {
 	if text == "" {
 		return models.ToolResult{}
 	}
-	return failedResult(text, nil)
+	return tool.Failed(text, nil)
 }
 
 // withExitCode is the output of a command that exited, with its code when it is

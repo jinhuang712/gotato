@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -15,7 +16,7 @@ import (
 type writeTool struct{ s *Sandbox }
 
 // Spec describes write.
-func (t writeTool) Spec() models.ToolSpec { return cloneSpec(t.s.specs[1]) }
+func (writeTool) Spec() models.ToolSpec { return writeSpec }
 
 // Execute creates or replaces one file, or adds to its end.
 func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
@@ -25,17 +26,17 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	var args contract.WriteArgs
 	ws, failure := t.s.prepare(use, &args)
 	if failure != "" {
-		return failedResult(failure, nil), nil
+		return tool.Failed(failure, nil), nil
 	}
 	f := t.s.file(use.SessionID, ws, args.Path)
 	if f.scratch != "" {
 		if _, err := t.s.MakeScratchpad(use.SessionID); err != nil {
-			return failedResult(fmt.Sprintf("Cannot create the Scratchpad: %v.", err), f.meta()), nil
+			return tool.Failed(fmt.Sprintf("Cannot create the Scratchpad: %v.", err), f.meta()), nil
 		}
 	}
 	old, err := f.read()
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return failedResult(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
+		return tool.Failed(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
 	}
 	content := args.Content
 	if args.Append {
@@ -43,14 +44,14 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	}
 	created, err := f.replace([]byte(content))
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
+		return tool.Failed(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
 	}
 	added, removed := lineCounts(string(old), content)
 	meta := changedMeta(f, added, removed)
 	if created {
 		meta[contract.MetaCreated] = "true"
 	}
-	return okResult(writeText(f.shown, args, len(splitLines(string(old))), added, removed), meta), nil
+	return tool.OK(writeText(f.shown, args, len(splitLines(string(old))), added, removed), meta), nil
 }
 
 // writeText is the text of a write's result: what it did and its counts, and

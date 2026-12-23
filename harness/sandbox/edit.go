@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -15,7 +16,7 @@ import (
 type editTool struct{ s *Sandbox }
 
 // Spec describes edit.
-func (t editTool) Spec() models.ToolSpec { return cloneSpec(t.s.specs[2]) }
+func (editTool) Spec() models.ToolSpec { return editSpec }
 
 // Execute replaces old_text in one file, once or at every place.
 func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
@@ -25,23 +26,23 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	var args contract.EditArgs
 	ws, failure := t.s.prepare(use, &args)
 	if failure != "" {
-		return failedResult(failure, nil), nil
+		return tool.Failed(failure, nil), nil
 	}
 	f := t.s.file(use.SessionID, ws, args.Path)
 	raw, err := f.read()
 	if errors.Is(err, fs.ErrNotExist) {
-		return failedResult(fmt.Sprintf("File not found: %s. Create a file with write.", f.shown), f.meta()), nil
+		return tool.Failed(fmt.Sprintf("File not found: %s. Create a file with write.", f.shown), f.meta()), nil
 	}
 	if err != nil {
-		return failedResult(fmt.Sprintf("Cannot read %s: %v.", f.shown, err), f.meta()), nil
+		return tool.Failed(fmt.Sprintf("Cannot read %s: %v.", f.shown, err), f.meta()), nil
 	}
 	old := string(raw)
 	updated, places, failure := replace(old, f.shown, args)
 	if failure != "" {
-		return failedResult(failure, f.meta()), nil
+		return tool.Failed(failure, f.meta()), nil
 	}
 	if _, err := f.replace([]byte(updated)); err != nil {
-		return failedResult(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
+		return tool.Failed(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
 	}
 	added, removed := lineCounts(old, updated)
 	text := fmt.Sprintf("Edited %s (+%d -%d)", f.shown, added, removed)
@@ -51,7 +52,7 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	if lines := len(splitLines(old)); 2*removed > lines {
 		text += fmt.Sprintf("\nThis edit replaced %d of the %d lines of %s. When most of a file changes, write sends the new file once, where edit sends the old lines and the new.", removed, lines, f.shown)
 	}
-	return okResult(text, changedMeta(f, added, removed)), nil
+	return tool.OK(text, changedMeta(f, added, removed)), nil
 }
 
 // replace returns content with old_text replaced, once or at every place,

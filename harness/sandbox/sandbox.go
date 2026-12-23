@@ -10,8 +10,6 @@
 package sandbox
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,6 +21,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/sessiondir"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -84,9 +83,6 @@ type Sandbox struct {
 	// backend runs the commands: Config.Executor, the shell of this machine, or
 	// nothing.
 	backend backend
-	specs   [4]models.ToolSpec
-	// viewSpec is the spec of view, which Tools does not return.
-	viewSpec models.ToolSpec
 	// system is the operating system the tools run on, as runtime.GOOS
 	// names it.
 	system string
@@ -142,11 +138,7 @@ func New(cfg Config) (*Sandbox, error) {
 			return nil, fmt.Errorf("sandbox: resolve the default workspace: %w", err)
 		}
 	}
-	s := &Sandbox{cfg: cfg, backend: backendOf(cfg), system: runtime.GOOS, now: time.Now, scratch: sessiondir.New(scratchDir)}
-	if err := s.buildSpecs(); err != nil {
-		return nil, err
-	}
-	return s, nil
+	return &Sandbox{cfg: cfg, backend: backendOf(cfg), system: runtime.GOOS, now: time.Now, scratch: sessiondir.New(scratchDir)}, nil
 }
 
 // Close starts no more background tasks, stops those that run, and waits for
@@ -213,57 +205,6 @@ func (s *Sandbox) Tools() []models.Tool {
 	return []models.Tool{readTool{s}, writeTool{s}, editTool{s}, bashTool{s}}
 }
 
-// The descriptions the model reads.
-const (
-	readDescription  = "Reads text by line, up to 2,000 lines or 30 KiB. If the requested range continues, use the next offset and limit shown."
-	writeDescription = "Creates a file, or replaces its whole content, creating missing directories; with append, " +
-		"adds content at the end of the file instead. To change part of a file, use edit."
-	editDescription = "Replaces one exact piece of text in a file: old_text must match the file exactly and be " +
-		"found once, or set replace_all to replace every place it is found. For several changes, make several calls."
-	bashDescription = "Runs a shell command in the workspace. Timeout is 120 seconds by default, at most 3,600. Use background for long-running commands. " +
-		"Output over 16 KiB or 2,000 lines shows the start and end. Search the saved log for details instead of rerunning the command. " +
-		"$" + contract.ScratchpadEnv + " is your Scratchpad."
-)
-
-// buildSpecs derives the specs from the contract's argument structs.
-func (s *Sandbox) buildSpecs() error {
-	var err error
-	specs := [4]func() (models.ToolSpec, error){
-		func() (models.ToolSpec, error) {
-			return specFor[contract.ReadArgs](contract.ToolRead, readDescription, models.ToolEffectRead, false)
-		},
-		func() (models.ToolSpec, error) {
-			return specFor[contract.WriteArgs](contract.ToolWrite, writeDescription, models.ToolEffectWriteLocal, true)
-		},
-		func() (models.ToolSpec, error) {
-			return specFor[contract.EditArgs](contract.ToolEdit, editDescription, models.ToolEffectWriteLocal, true)
-		},
-		func() (models.ToolSpec, error) {
-			return specFor[contract.BashArgs](contract.ToolBash, bashDescription, models.ToolEffectDestructive, true)
-		},
-	}
-	for i, build := range specs {
-		if s.specs[i], err = build(); err != nil {
-			return err
-		}
-	}
-	// The description is the model's own, since it states the model's limit: viewTool.Spec writes it.
-	s.viewSpec, err = specFor[contract.ViewArgs](contract.ToolView, "", models.ToolEffectRead, false)
-	return err
-}
-
-// specFor builds a ToolSpec whose InputSchema the runtime derives from In.
-func specFor[In any](id, description string, effect models.ToolEffect, sequential bool) (models.ToolSpec, error) {
-	derived, err := models.NewFuncTool(id, description, func(context.Context, In) (string, error) { return "", nil })
-	if err != nil {
-		return models.ToolSpec{}, fmt.Errorf("sandbox: derive the schema of %s: %w", id, err)
-	}
-	spec := derived.Spec()
-	spec.Effect = effect
-	spec.Sequential = sequential
-	return spec, nil
-}
-
 // workspace returns the workspace of session: an absolute folder of this
 // machine, or what Config.Workspace names when the files are elsewhere.
 func (s *Sandbox) workspace(session models.SessionID) (string, error) {
@@ -299,10 +240,9 @@ func (s *Sandbox) defaultWorkspace(session models.SessionID) (string, error) {
 
 // prepare decodes the arguments of use into args and returns the workspace of
 // its Session, or why the call cannot run.
-func (s *Sandbox) prepare(use models.ToolUse, args any) (ws string, failure string) {
-	// [FAILURE-CLASS] arguments the runtime let through but that do not decode go back to the model.
-	if err := json.Unmarshal(use.Arguments, args); err != nil {
-		return "", "The arguments are not valid: " + err.Error() + "."
+func (s *Sandbox) prepare(use models.ToolUse, args any) (ws, failure string) {
+	if failure := tool.Decode(use, args); failure != "" {
+		return "", failure
 	}
 	ws, err := s.workspace(use.SessionID)
 	if err != nil {
@@ -337,22 +277,4 @@ func (s *Sandbox) resolvePath(session models.SessionID, ws, path string) string 
 		path = filepath.Join(ws, path)
 	}
 	return filepath.Clean(path)
-}
-
-// okResult is an ok result with text and meta.
-func okResult(text string, meta map[string]string) models.ToolResult {
-	return textResult(models.ToolResultStatusOK, text, meta)
-}
-
-// failedResult is a failed result with text and meta.
-func failedResult(text string, meta map[string]string) models.ToolResult {
-	return textResult(models.ToolResultStatusFailed, text, meta)
-}
-
-func textResult(status models.ToolResultStatus, text string, meta map[string]string) models.ToolResult {
-	return models.ToolResult{
-		Status:   status,
-		Content:  []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-		Metadata: meta,
-	}
 }

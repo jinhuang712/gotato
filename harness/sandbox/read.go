@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -25,7 +25,7 @@ const (
 type readTool struct{ s *Sandbox }
 
 // Spec describes read.
-func (t readTool) Spec() models.ToolSpec { return cloneSpec(t.s.specs[0]) }
+func (readTool) Spec() models.ToolSpec { return readSpec }
 
 // Execute reads one window of a text file.
 func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
@@ -35,16 +35,16 @@ func (t readTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 	var args contract.ReadArgs
 	ws, failure := t.s.prepare(use, &args)
 	if failure != "" {
-		return failedResult(failure, nil), nil
+		return tool.Failed(failure, nil), nil
 	}
 	f := t.s.file(use.SessionID, ws, args.Path)
 	meta := f.meta()
 	text, lines, failure := t.s.readWindow(f.path, args.Offset, args.Limit)
 	if failure != "" {
-		return failedResult(failure, meta), nil
+		return tool.Failed(failure, meta), nil
 	}
 	meta[contract.MetaLines] = lines
-	return okResult(text, meta), nil
+	return tool.OK(text, meta), nil
 }
 
 // window is the part of a file a read returns.
@@ -191,10 +191,4 @@ func nextLine(r *bufio.Reader) (fileLine, error) {
 		}
 		return l, err
 	}
-}
-
-// cloneSpec copies spec so a caller cannot change the Sandbox's.
-func cloneSpec(spec models.ToolSpec) models.ToolSpec {
-	spec.InputSchema = slices.Clone(spec.InputSchema)
-	return spec
 }

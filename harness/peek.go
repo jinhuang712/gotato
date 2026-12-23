@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -23,7 +24,7 @@ const peekFollowWait = 30 * time.Second
 
 // peekTool builds the Harness's tool that reads another Session.
 func (h *Harness) peekTool() models.Tool {
-	return &proxyTool{run: h.runPeek, spec: toolSpec[contract.PeekArgs](contract.ToolPeek, peekDescription, models.ToolEffectRead)}
+	return &proxyTool{run: h.runPeek, spec: tool.Spec[contract.PeekArgs](contract.ToolPeek, peekDescription, models.ToolEffectRead)}
 }
 
 func (h *Harness) runPeek(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -42,7 +43,7 @@ func (h *Harness) subagentTools(id models.SessionID) []models.Tool {
 
 // spawnTool builds the Harness's spawn tool.
 func (h *Harness) spawnTool() models.Tool {
-	return &proxyTool{run: h.runSpawn, spec: toolSpec[contract.SpawnArgs](contract.ToolSpawn, spawnDescription, models.ToolEffectDestructive)}
+	return &proxyTool{run: h.runSpawn, spec: tool.Spec[contract.SpawnArgs](contract.ToolSpawn, spawnDescription, models.ToolEffectDestructive)}
 }
 
 func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress models.ToolProgressFunc) (models.ToolResult, error) {

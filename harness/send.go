@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -17,7 +18,7 @@ const sendDescription = "Send a message to another Session in your collaboration
 
 // sendTool builds the Harness's cross-session send tool.
 func (h *Harness) sendTool() models.Tool {
-	return &proxyTool{run: h.runSend, spec: toolSpec[contract.SendArgs](contract.ToolSend, sendDescription, models.ToolEffectDestructive)}
+	return &proxyTool{run: h.runSend, spec: tool.Spec[contract.SendArgs](contract.ToolSend, sendDescription, models.ToolEffectDestructive)}
 }
 
 type validatedSend struct {

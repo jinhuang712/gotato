@@ -28,7 +28,7 @@ type rig struct {
 func newRig(t *testing.T) *rig {
 	t.Helper()
 	r := &rig{t: t, dir: t.TempDir(), scratch: t.TempDir(), hosts: map[string]http.HandlerFunc{}, keys: map[string]string{}}
-	w, err := New(Config{
+	r.web = New(Config{
 		Dir: r.dir,
 		Key: func(variable string) string { return r.keys[variable] },
 		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (string, error) {
@@ -37,10 +37,6 @@ func newRig(t *testing.T) *rig {
 		},
 		Transport: r,
 	})
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	r.web = w
 	return r
 }
 

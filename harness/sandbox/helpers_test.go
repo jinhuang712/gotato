@@ -48,8 +48,8 @@ func localShellOf(t *testing.T, s *Sandbox) *localShell {
 	return shell
 }
 
-// tool returns the Sandbox tool with the given ID.
-func tool(t *testing.T, s *Sandbox, id string) models.Tool {
+// toolOf returns the Sandbox tool with the given ID.
+func toolOf(t *testing.T, s *Sandbox, id string) models.Tool {
 	t.Helper()
 	for _, candidate := range s.Tools() {
 		if candidate.Spec().ID == id {
@@ -95,7 +95,7 @@ func callWith(t *testing.T, s *Sandbox, c toolCall) (models.ToolResult, error) {
 		c.session = testSession
 	}
 	use := models.ToolUse{SessionID: c.session, CallID: "c1", ToolID: c.id, Arguments: raw}
-	return tool(t, s, c.id).Execute(c.ctx, use, c.progress)
+	return toolOf(t, s, c.id).Execute(c.ctx, use, c.progress)
 }
 
 // textOf joins the text parts of a result.

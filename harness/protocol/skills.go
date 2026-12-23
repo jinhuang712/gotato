@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -45,7 +46,7 @@ func (t skillTool) Spec() models.ToolSpec { return t.spec }
 
 // Execute implements models.Tool.
 func (t skillTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
-	return ok(t.body, map[string]string{contract.MetaSkill: t.name}), nil
+	return tool.OK(t.body, map[string]string{contract.MetaSkill: t.name}), nil
 }
 
 var _ models.Tool = skillTool{}

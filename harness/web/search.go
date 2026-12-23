@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -31,26 +32,26 @@ type found struct{ title, url, published, excerpt string }
 type searchTool struct{ w *Web }
 
 // Spec implements models.Tool.
-func (t searchTool) Spec() models.ToolSpec { return t.w.search }
+func (searchTool) Spec() models.ToolSpec { return searchSpec }
 
 // Execute implements models.Tool. It asks the services in their order until
 // one answers.
 func (t searchTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	var args contract.WebSearchArgs
-	if failure := decode(use, &args); failure != "" {
-		return result(models.ToolResultStatusFailed, failure), nil
+	if failure := tool.Decode(use, &args); failure != "" {
+		return tool.Failed(failure, nil), nil
 	}
 	query := strings.TrimSpace(args.Query)
 	if query == "" {
-		return result(models.ToolResultStatusFailed, "The query is blank."), nil
+		return tool.Failed("The query is blank.", nil), nil
 	}
 	services, err := t.w.services()
 	if err != nil {
 		// [SECURITY] a file that cannot be read sends the query nowhere: the person may have named their own service to keep it from the others.
-		return result(models.ToolResultStatusFailed, "The search is not set up: "+err.Error()+"."), nil
+		return tool.Failed("The search is not set up: "+err.Error()+".", nil), nil
 	}
 	if len(services) == 0 {
-		return result(models.ToolResultStatusFailed, "The person turned the search off in "+t.w.file()+"."), nil
+		return tool.Failed("The person turned the search off in "+t.w.file()+".", nil), nil
 	}
 	var refused []string
 	for _, s := range services {
@@ -59,11 +60,11 @@ func (t searchTool) Execute(ctx context.Context, use models.ToolUse, _ models.To
 			return models.ToolResult{}, ctx.Err()
 		}
 		if err == nil {
-			return result(models.ToolResultStatusOK, heading(s, refused)+text), nil
+			return tool.OK(heading(s, refused)+text, nil), nil
 		}
 		refused = append(refused, s.name+" did not answer: "+err.Error())
 	}
-	return result(models.ToolResultStatusFailed, t.w.noAnswer(services, refused)), nil
+	return tool.Failed(t.w.noAnswer(services, refused), nil), nil
 }
 
 // ask puts the query to one service, within searchTimeout.

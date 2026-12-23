@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -42,22 +43,28 @@ const (
 type fetchTool struct{ w *Web }
 
 // Spec implements models.Tool.
-func (t fetchTool) Spec() models.ToolSpec { return t.w.fetch }
+func (t fetchTool) Spec() models.ToolSpec {
+	spec := fetchSpec
+	if t.w.cfg.Keep == nil {
+		spec.Description = fetchKeepsNothingDescription
+	}
+	return spec
+}
 
 // Execute implements models.Tool.
 func (t fetchTool) Execute(ctx context.Context, use models.ToolUse, _ models.ToolProgressFunc) (models.ToolResult, error) {
 	var args contract.WebFetchArgs
-	if failure := decode(use, &args); failure != "" {
-		return result(models.ToolResultStatusFailed, failure), nil
+	if failure := tool.Decode(use, &args); failure != "" {
+		return tool.Failed(failure, nil), nil
 	}
 	text, title, err := t.w.read(ctx, use.SessionID, args.URL)
 	if ctx.Err() != nil {
 		return models.ToolResult{}, ctx.Err()
 	}
 	if err != nil {
-		return result(models.ToolResultStatusFailed, "Cannot read "+args.URL+": "+err.Error()+"."), nil
+		return tool.Failed("Cannot read "+args.URL+": "+err.Error()+".", nil), nil
 	}
-	res := result(models.ToolResultStatusOK, text)
+	res := tool.OK(text, nil)
 	if title != "" {
 		// The title goes to the Client only: the text the model is sent is the same.
 		res.Metadata = map[string]string{contract.MetaTitle: cut(title, titleBytes)}
@@ -130,7 +137,7 @@ type download struct {
 
 // download fetches target, following its redirects.
 func (w *Web) download(ctx context.Context, target *url.URL) (download, error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), http.NoBody)
 	if err != nil {
 		return download{}, err
 	}

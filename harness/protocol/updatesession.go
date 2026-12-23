@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -33,18 +34,18 @@ const updateSessionDescription = "Report the task's title, what you are doing no
 // calling Session's title, so that the answer tells the Agent its title is
 // not shown.
 func UpdateSession(titleByPerson func(models.SessionID) bool) models.Tool {
-	tool, err := models.NewFuncTool(contract.ToolUpdateSession, updateSessionDescription,
+	report, err := models.NewFuncTool(contract.ToolUpdateSession, updateSessionDescription,
 		func(_ context.Context, update contract.SessionUpdate) (models.ToolResult, error) {
 			if reason := checkUpdate(update); reason != "" {
 				return failed(reason), nil
 			}
-			return ok(noted(update.Steps), nil), nil
+			return tool.OK(noted(update.Steps), nil), nil
 		})
 	// [IMPORTANT] the argument struct is fixed in code, so a schema error is a programming error.
 	if err != nil {
 		panic(fmt.Sprintf("protocol: build %s: %v", contract.ToolUpdateSession, err))
 	}
-	return models.ToolWithEffect(updateSession{Tool: tool, titleByPerson: titleByPerson}, models.ToolEffectRead)
+	return models.ToolWithEffect(updateSession{Tool: report, titleByPerson: titleByPerson}, models.ToolEffectRead)
 }
 
 // updateSession answers a report, and says so when the title it names is
@@ -67,7 +68,7 @@ func (t updateSession) Execute(ctx context.Context, use models.ToolUse, progress
 	}
 	var update contract.SessionUpdate
 	if json.Unmarshal(use.Arguments, &update) == nil && update.Title != "" && t.titleByPerson(use.SessionID) {
-		return ok(noted(update.Steps)+titleNotShown, nil), nil
+		return tool.OK(noted(update.Steps)+titleNotShown, nil), nil
 	}
 	return result, nil
 }
@@ -124,10 +125,4 @@ func noted(steps []contract.Step) string {
 // failed is a result the model reads as a refusal.
 func failed(reason string) models.ToolResult {
 	return models.ToolResult{Status: models.ToolResultStatusFailed, SafeError: reason}
-}
-
-// ok is a successful result holding text.
-func ok(text string, metadata map[string]string) models.ToolResult {
-	return models.ToolResult{Status: models.ToolResultStatusOK, Metadata: metadata,
-		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}}}
 }

@@ -166,10 +166,7 @@ func newZeroShellCloudPod(t *testing.T, lookup models.Tool, transport http.Round
 		t.Fatalf("sandbox.New DisableShell: %v", err)
 	}
 	t.Cleanup(func() { _ = sb.Close() })
-	outside, err := web.New(web.Config{Transport: transport})
-	if err != nil {
-		t.Fatalf("web.New diskless: %v", err)
-	}
+	outside := web.New(web.Config{Transport: transport})
 	h, err = New(Config{
 		Store:            shared,
 		Address:          "http://pod-1.internal:8080",
