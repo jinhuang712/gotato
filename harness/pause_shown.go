@@ -10,7 +10,8 @@ import (
 
 // This file says what a Client is shown of the pauses, and tells it of changes.
 
-// The first and the longest wait between two looks at the Runs that are pausing.
+// The first and the longest wait between two looks at the Runs that are pausing,
+// and between two tries to lift a pause.
 const (
 	pauseLookFirst = 50 * time.Millisecond
 	pauseLookMax   = 2 * time.Second
@@ -44,12 +45,7 @@ func (h *Harness) watchPausing() {
 	last := h.pausingIDs()
 	// [CONCURRENCY] a Run may have come to wait since the notice of the pause.
 	h.hub.send(contract.NoticeSessions)
-	for wait := pauseLookFirst; len(last) > 0; wait = min(wait*2, pauseLookMax) {
-		select {
-		case <-h.ctx.Done():
-			return
-		case <-time.After(wait):
-		}
+	for wait := pauseLookFirst; len(last) > 0 && sleep(h.ctx, wait) == nil; wait = min(wait*2, pauseLookMax) {
 		if now := h.pausingIDs(); !slices.Equal(now, last) {
 			last = now
 			h.hub.send(contract.NoticeSessions)
@@ -59,7 +55,5 @@ func (h *Harness) watchPausing() {
 
 // pausingIDs lists the Sessions whose held Run does not wait yet, sorted.
 func (h *Harness) pausingIDs() []string {
-	ids := h.sessions.admittedIDs()
-	slices.Sort(ids)
-	return slices.DeleteFunc(ids, func(id string) bool { return h.pauseOf(h.ctx, id) != contract.PausePausing })
+	return slices.DeleteFunc(h.sessions.admittedIDs(), func(id string) bool { return h.pauseOf(h.ctx, id) != contract.PausePausing })
 }

@@ -123,3 +123,24 @@ func TestHoldReportsAClosedFile(t *testing.T) {
 		t.Error("Hold of a closed file gave no error")
 	}
 }
+
+func TestTryAcquireDoesNotWait(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), ".some.lock")
+	first, err := TryAcquire(path, 0o600)
+	if first == nil || err != nil {
+		t.Fatalf("TryAcquire of a free lock = held %t, %v", first != nil, err)
+	}
+	if second, err := TryAcquire(path, 0o600); second != nil || err != nil {
+		t.Errorf("TryAcquire of a held lock = held %t, %v, want neither", second != nil, err)
+	}
+	first()
+	again, err := TryAcquire(path, 0o600)
+	if again == nil || err != nil {
+		t.Fatalf("TryAcquire after the release = held %t, %v", again != nil, err)
+	}
+	again()
+	if held, err := TryAcquire(filepath.Join(t.TempDir(), "missing", ".some.lock"), 0o600); held != nil || !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("TryAcquire in a missing folder = held %t, %v, want ErrNotExist", held != nil, err)
+	}
+}

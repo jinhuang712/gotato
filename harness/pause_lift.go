@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -52,12 +51,7 @@ func (h *Harness) liftClosing(name string) bool {
 // lifted has passed.
 // [LIVENESS] nobody is left to resume the helper that an Agent paused, so it would wait for good.
 func (h *Harness) retryLift(name string) {
-	for wait := pauseLookFirst; ; wait = min(wait*2, pauseLookMax) {
-		select {
-		case <-h.ctx.Done():
-			return
-		case <-time.After(wait):
-		}
+	for wait := pauseLookFirst; sleep(h.ctx, wait) == nil; wait = min(wait*2, pauseLookMax) {
 		if h.liftedAtLast(name) {
 			return
 		}

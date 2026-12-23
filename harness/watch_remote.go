@@ -83,28 +83,25 @@ func (w *remoteWatchers) unwatch(id string, sw *sessionWatcher, sub *remoteSub) 
 	}
 }
 
+// run has the streams of the Session move once its writer does.
+// [LIVENESS] a look that fails moves none: it is only made again, less and less often.
 func (w *remoteWatchers) run(ctx context.Context, id string, sw *sessionWatcher) {
-	wait := w.interval
-	timer := time.NewTimer(wait)
-	defer timer.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-timer.C:
-		}
-		pollCtx, cancel := context.WithTimeout(ctx, remoteWatchPollTimeout)
-		addr, err := w.poll(pollCtx, id)
-		cancel()
+	for wait := w.interval; sleep(ctx, wait) == nil; {
+		addr, err := w.look(ctx, id)
 		if err != nil {
 			wait = min(max(wait*2, w.interval), remoteWatchMaxBackoff)
-			timer.Reset(wait)
 			continue
 		}
 		wait = w.interval
 		w.notifyMoved(id, sw, addr)
-		timer.Reset(wait)
 	}
+}
+
+// look asks once where the Session runs.
+func (w *remoteWatchers) look(ctx context.Context, id string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, remoteWatchPollTimeout)
+	defer cancel()
+	return w.poll(ctx, id)
 }
 
 func (w *remoteWatchers) notifyMoved(id string, sw *sessionWatcher, currentAddr string) {

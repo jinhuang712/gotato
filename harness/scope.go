@@ -57,7 +57,7 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 	if err := h.waitForEnding(ctx, id); err != nil {
 		return contract.SessionInfo{}, err
 	}
-	unlockScope, err := h.tryLockSessionScope(id)
+	unlockScope, err := h.lockScopeForChange(id)
 	if err != nil {
 		return contract.SessionInfo{}, err
 	}

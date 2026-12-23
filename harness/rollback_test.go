@@ -182,7 +182,7 @@ func (r *rollbackRig) holdsNothing() {
 	if gate := r.h.admit; gate.runs != 0 || len(gate.sessions) != 0 {
 		r.t.Errorf("the gate still counts %d Runs of %v", gate.runs, gate.sessions)
 	}
-	unlock, err := r.h.tryLockSessionScope(r.id)
+	unlock, err := r.h.lockScopeForChange(r.id)
 	if err != nil {
 		r.t.Fatalf("the scope is still owned: %v", err)
 	}

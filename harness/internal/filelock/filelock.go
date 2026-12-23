@@ -24,6 +24,24 @@ func Acquire(path string, mode os.FileMode) (release func(), err error) {
 	return release, nil
 }
 
+// TryAcquire is Acquire for a caller that does not wait: with no error it returns
+// no release when another opening of the file has the lock.
+func TryAcquire(path string, mode os.FileMode) (release func(), err error) {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, mode)
+	if err != nil {
+		return nil, fmt.Errorf("open lock: %w", err)
+	}
+	taken, err := tryLock(f)
+	if err != nil {
+		err = fmt.Errorf("lock %s: %w", path, err)
+	}
+	if !taken {
+		_ = f.Close()
+		return nil, err
+	}
+	return releaseOf(f), nil
+}
+
 // Hold waits for the exclusive lock on f, which the caller opened, and takes f
 // over: the returned function releases the lock and closes f, and so does a Hold
 // that fails. The lock belongs to that opening of the file: another one waits,
@@ -33,8 +51,12 @@ func Hold(f *os.File) (release func(), err error) {
 		_ = f.Close()
 		return nil, err
 	}
+	return releaseOf(f), nil
+}
+
+func releaseOf(f *os.File) func() {
 	return func() {
 		_ = unlock(f)
 		_ = f.Close()
-	}, nil
+	}
 }

@@ -54,7 +54,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, on
 			h.unreserve(id)
 		}
 	}()
-	unlockScope, err := h.lockSessionScopeForRun(ctx, id)
+	unlockScope, err := h.lockScopeForRun(ctx, id)
 	if err != nil {
 		return nil, err
 	}
