@@ -103,6 +103,9 @@ const (
 	labelGap = 6
 	// labelRise centers a label's text on its gridline.
 	labelRise = 4
+	// edgeGap is how far a mark that no two requests hold between them stands
+	// from the first or the last.
+	edgeGap = 3
 	// promptTick is the length of a prompt's tick under the x axis.
 	promptTick = 7
 	// between is the offset of a position halfway between two requests.
@@ -200,11 +203,12 @@ func markText(m trace.Mark) string {
 }
 
 // writeMarks writes a trial's marks as vertical lines between the requests
-// they came between, and its prompts' starts as ticks under the axis in its
+// they came between, or beside the first or the last, and its prompts' starts as ticks under the axis in its
 // color.
 func writeMarks(b *strings.Builder, s scale, v trialView) {
 	for _, m := range v.marks {
-		x := s.x(float64(m.Before) + between)
+		// A mark before the first request or after the last stands beside it, or the chart would cut it off.
+		x := min(max(s.x(float64(m.Before)+between), marginLeft-edgeGap), chartWidth-marginRight+edgeGap)
 		fmt.Fprintf(b, `<line class="mark %s" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>%s, before request %d: %s</title></line>`,
 			html.EscapeString(string(m.Kind)), x, marginTop, x, axisY, html.EscapeString(v.name()), m.Before+1, html.EscapeString(markText(m)))
 	}
