@@ -73,16 +73,6 @@ func daemonOf(t *testing.T, home string) *client.Client {
 	return c
 }
 
-// workingDir is the directory the command runs in.
-func workingDir(t *testing.T) string {
-	t.Helper()
-	dir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return dir
-}
-
 // By default the Daemon keeps the conversation: the Session is there, with
 // the current directory as its Workspace, after the command ends. --continue
 // goes on with the newest such Session that has no Parent, whatever newer

@@ -27,14 +27,22 @@ func sessionServer(t *testing.T, handler http.HandlerFunc) *client.Client {
 	return client.New(client.Config{BaseURL: s.URL})
 }
 
+// workingDir is the real path of the directory the command runs in, by which the
+// Daemon knows it.
+func workingDir(t *testing.T) string {
+	t.Helper()
+	dir, err := folder.Resolve(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 func TestSessionSearchFiltersBeforeLimitAndOmitsReplies(t *testing.T) {
+	workspace := workingDir(t)
 	c := sessionServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != contract.RouteSearch || r.URL.Query().Get("q") != "word" {
 			t.Errorf("unexpected search %s", r.URL)
-		}
-		workspace, err := filepath.Abs(".")
-		if err != nil {
-			t.Error(err)
 		}
 		fmt.Fprintf(w, `{"sessions":[{"session":{"id":"wrong","workspace":"/else"}},
 			{"session":{"id":"yes","workspace":%q,"last":{"status":"completed","reply":"secret"}}},
