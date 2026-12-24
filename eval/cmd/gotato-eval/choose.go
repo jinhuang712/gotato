@@ -74,9 +74,9 @@ var triggers = []trigger{
 		suites: []string{"configuration"},
 	},
 	// The Context, compaction and caching, with what the harness adds to a
-	// Segment and tells the model after it; the sentence on the tags that ends the
-	// system part; the notices after a reply that was cut off; and the results that
-	// settle the calls of a Run that stopped.
+	// Segment and tells the model after it; the sentence on the tags that ends
+	// the system part; the notices after a reply that was cut off; and the
+	// results that settle the calls of a Run that stopped.
 	{
 		paths: []string{
 			"core/context", "core/segment", "core/spill", "core/tags.go", "core/notice.go", "core/toolgroup.go",

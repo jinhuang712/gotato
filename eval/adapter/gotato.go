@@ -61,8 +61,8 @@ func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 // Run implements Adapter. It keeps the Events gotato prints in
 // events.jsonl and reads the trace from them, and interrupts it at the limit,
 // killing it if it has not exited stopGrace later. What gotato left running
-// ends with it. A Job runs in a home of
-// its own, but for one on a sign-in (inTrialHome).
+// ends with it. A Job runs in a home of its own, but for one on a sign-in
+// (inTrialHome).
 func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	outDir, err := filepath.Abs(job.OutDir)
 	if err != nil {

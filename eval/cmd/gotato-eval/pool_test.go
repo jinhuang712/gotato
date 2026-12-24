@@ -137,8 +137,8 @@ func cheapTrial(task string) trial {
 	return t
 }
 
-// What is known of a task on a cheaper model is taken at the prices of the model
-// that plays it, so a cap holds from the first trial on.
+// What is known of a task on a cheaper model is taken at the prices of the
+// model that plays it, so a cap holds from the first trial on.
 func TestTheCapHoldsOnADearerModel(t *testing.T) {
 	baseline := &run{trials: []trial{cheapTrial("a"), cheapTrial("b"), cheapTrial("c")}}
 	stub := &stubAdapter{solved: "42"}
@@ -208,8 +208,8 @@ func TestOneAtATime(t *testing.T) {
 	}
 }
 
-// A sign-in is its provider's, so trials of two models that share one run one at
-// a time too.
+// A sign-in is its provider's, so trials of two models that share one run one
+// at a time too.
 func TestTwoModelsOfOneSignInRunOneAtATime(t *testing.T) {
 	m := &meetingAdapter{solved: "42", want: 2}
 	one, other := testRunner(t, m), testRunner(t, m)

@@ -86,8 +86,8 @@ func (m Mark) FailedCompaction() bool {
 // Request is one model request: its tokens, and its timing where the agent
 // reports them.
 type Request struct {
-	// Usage is the request's tokens, nil when the agent does not report them, or
-	// has none to report, as of a reply that was cut off.
+	// Usage is the request's tokens, nil when the agent does not report them,
+	// or has none to report, as of a reply that was cut off.
 	*models.Usage
 
 	// Turn is the agent's number of the Turn the request belongs to, when it

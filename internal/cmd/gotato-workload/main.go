@@ -48,9 +48,10 @@
 //
 // Exit codes: 0 when the report shows no failure caused by Gotato or the store
 // and no Turn whose Context differed from its inspection; 1 on an error, and
-// when -max-cost or an interrupt stopped the run; 2 on a usage error; 3 when one of those goals
-// failed. With -recap-check, 0 means the model wrote a Recap and the share
-// answered after the compaction reached -min-share, and 3 means it did not.
+// when -max-cost or an interrupt stopped the run; 2 on a usage error; 3 when
+// one of those goals failed. With -recap-check, 0 means the model wrote a Recap
+// and the share answered after the compaction reached -min-share, and 3 means
+// it did not.
 package main
 
 import (

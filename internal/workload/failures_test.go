@@ -81,8 +81,8 @@ func TestRunFailureAttribution(t *testing.T) {
 	}
 }
 
-// A setup that the caller canceled is the caller's, and one that failed with
-// no code is the store's.
+// A setup that the caller canceled is the caller's, and one that failed with no
+// code is the store's.
 func TestSetupFailureAttribution(t *testing.T) {
 	for err, want := range map[error]Cause{
 		models.ErrorOf(models.CodeCanceled, "canceled"): CauseCanceled,

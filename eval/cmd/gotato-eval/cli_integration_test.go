@@ -97,8 +97,9 @@ func TestCLITrialWithInstalledCommands(t *testing.T) {
 	}
 }
 
-// The guard names every command the CLI has. One it does not name could pass for
-// a prompt, so a new command is refused until someone decides what it may do.
+// The guard names every command the CLI has. One it does not name could pass
+// for a prompt, so a new command is refused until someone decides what it may
+// do.
 func TestTheGuardNamesEveryCommand(t *testing.T) {
 	bin, err := adapter.BuildGotato(t.Context(), "../../../harness", t.TempDir())
 	if err != nil {

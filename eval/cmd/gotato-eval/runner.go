@@ -147,7 +147,8 @@ func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir, fina
 	if err != nil {
 		return metrics.Verdict{Output: "the check did not run: " + err.Error()}
 	}
-	// The check prints into the file itself, so a process that holds its output open is not waited for.
+	// The check prints into the file itself, so a process that holds its output
+	// open is not waited for.
 	outputPath := filepath.Join(outDir, checkFile)
 	output, err := os.Create(outputPath)
 	if err != nil {

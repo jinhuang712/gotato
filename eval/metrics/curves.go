@@ -51,9 +51,9 @@ func sumOf(a, b *int) *int {
 	return new(*a + *b)
 }
 
-// contextGrowth is the prompt tokens added per step: the last request's
-// input tokens less the first's, over the steps between them. A compaction
-// between them lowers it. It is absent when there is no step.
+// contextGrowth is the prompt tokens added per step: the last request's input
+// tokens less the first's, over the steps between them. A compaction between
+// them lowers it. It is absent when there is no step.
 func contextGrowth(tr trace.Trace) *float64 {
 	steps := stepsOf(tr)
 	if len(steps) == 0 {
@@ -65,9 +65,9 @@ func contextGrowth(tr trace.Trace) *float64 {
 
 // cacheBreaks (D3.C4) is the count of steps whose request read less from
 // the cache than the request before it held there, its cache-read plus its
-// cache-write tokens, with no compaction between the two: the prompt's
-// prefix was sent again at full price. It is absent when no step can be
-// read: there is none, or a compaction is in each.
+// cache-write tokens, with no compaction between the two: the prompt's prefix
+// was sent again at full price. It is absent when no step can be read: there is
+// none, or a compaction is in each.
 func cacheBreaks(tr trace.Trace) *int {
 	breaks, read := 0, false
 	for _, s := range stepsOf(tr) {

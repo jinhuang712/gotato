@@ -222,8 +222,8 @@ func TestTheRunStopsAtItsMaxCost(t *testing.T) {
 	}
 }
 
-// The line of a trial says how many requests and sub-agents its cost leaves out,
-// and of one that failed what its check said.
+// The line of a trial says how many requests and sub-agents its cost leaves
+// out, and of one that failed what its check said.
 func TestTheLineOfATrial(t *testing.T) {
 	cases := []struct {
 		trial trial

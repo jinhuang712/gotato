@@ -64,8 +64,7 @@ func unpricedRequests(tr trace.Trace) int {
 // Spend is the dollars spent up to and with each request, at the trace's
 // rates. A Recap is spent with the request its compaction came before, or with
 // the last when none came after, and a sub-agent's requests are left out, as is
-// one that names no tokens. It is
-// absent when the trial's cost is.
+// one that names no tokens. It is absent when the trial's cost is.
 func Spend(tr trace.Trace) []float64 {
 	if cost(tr) == nil || len(tr.Requests) == 0 {
 		return nil

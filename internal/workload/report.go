@@ -70,8 +70,8 @@ type Timing struct {
 	// ModelMS is the model's own time: that of every reply, one that was cut
 	// off and sent again among them, and of every Recap a Run waited for.
 	ModelMS float64 `json:"model_ms"`
-	// ToolMS is the time in which a Tool ran. Tools that ran side by side
-	// count once.
+	// ToolMS is the time in which a Tool ran. Tools that ran side by side count
+	// once.
 	ToolMS float64 `json:"tool_ms"`
 	// LoadMS and SaveMS are the store's time to load and save the Session.
 	LoadMS float64 `json:"load_ms"`

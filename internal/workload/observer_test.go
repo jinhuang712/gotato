@@ -12,9 +12,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The time of a Run that is not the model's or a tool's is Gotato's, so a
-// Recap written between two Turns, a reply that was sent again and tools that
-// ran side by side each go where they were spent, once.
+// The time of a Run that is not the model's or a tool's is Gotato's, so a Recap
+// written between two Turns, a reply that was sent again and tools that ran
+// side by side each go where they were spent, once.
 func TestTheTimeOfARunIsCountedWhereItWasSpent(t *testing.T) {
 	t.Parallel()
 	start := time.Now()

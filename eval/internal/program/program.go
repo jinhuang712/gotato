@@ -1,6 +1,6 @@
-// Package program starts the programs an evaluation runs, and ends each of
-// them with everything it started: the agent's code runs under a trial and
-// under its check, and may never end by itself.
+// Package program starts the programs an evaluation runs, and ends each of them
+// with everything it started: the agent's code runs under a trial and under its
+// check, and may never end by itself.
 package program
 
 import (
