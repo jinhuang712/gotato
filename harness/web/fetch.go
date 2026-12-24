@@ -138,7 +138,8 @@ func addressOf(address string) (*url.URL, error) {
 type download struct {
 	// url is where the answer came from, after any redirect.
 	url *url.URL
-	// kind is the media type, and header the whole Content-Type.
+	// kind is the media type, which the body tells when the site does not, and
+	// header the whole Content-Type as the site states it.
 	kind, header string
 	body         []byte
 }
@@ -169,8 +170,7 @@ func (w *Web) download(ctx context.Context, target *url.URL) (download, error) {
 	}
 	d := download{url: response.Request.URL, header: response.Header.Get("Content-Type"), body: body}
 	if d.kind, _, _ = mime.ParseMediaType(d.header); d.kind == "" {
-		d.header = http.DetectContentType(body[:min(len(body), sniffBytes)])
-		d.kind, _, _ = mime.ParseMediaType(d.header)
+		d.kind, _, _ = mime.ParseMediaType(http.DetectContentType(body[:min(len(body), sniffBytes)]))
 	}
 	if response.StatusCode/100 != 2 {
 		return download{}, fmt.Errorf("the site answered %s%s", response.Status, d.words())

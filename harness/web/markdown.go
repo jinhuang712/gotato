@@ -1,12 +1,11 @@
 package web
 
 import (
-	"bytes"
-	"fmt"
-	"io"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/JohannesKaufmann/html-to-markdown/v2/converter"
 	"github.com/JohannesKaufmann/html-to-markdown/v2/plugin/base"
@@ -31,13 +30,15 @@ const (
 // next to no text.
 const needsBrowser = "[The page holds next to no text of its own: it needs a browser to draw it.]"
 
-// decoded is the answer's text in UTF-8, from the encoding it states.
+// decoded is the answer's text in UTF-8, from the encoding that its site or the
+// page itself names.
 func (d download) decoded() (string, error) {
-	reader, err := charset.NewReader(bytes.NewReader(d.body), d.header)
-	if err != nil {
-		return "", fmt.Errorf("its encoding is not known: %w", err)
+	from, name, certain := charset.DetermineEncoding(d.body, d.header)
+	// charset looks at the head alone, and takes windows-1252 when nothing in it says otherwise.
+	if !certain && name == "windows-1252" && utf8.Valid(d.body) {
+		return string(d.body), nil
 	}
-	text, err := io.ReadAll(reader)
+	text, err := from.NewDecoder().Bytes(d.body)
 	return string(text), err
 }
 
@@ -65,6 +66,7 @@ func markdown(d download) (document, error) {
 	if t := find(root, func(n *html.Node) bool { return n.DataAtom == atom.Title }); t != nil {
 		p.title = oneLine(textOf(t))
 	}
+	from := baseOf(root, d.url)
 	scripted := find(root, func(n *html.Node) bool { return n.DataAtom == atom.Script }) != nil
 	drop(root, atom.Script, atom.Style, atom.Noscript, atom.Template, atom.Iframe, atom.Svg, atom.Head)
 	describeImages(root)
@@ -74,13 +76,27 @@ func markdown(d download) (document, error) {
 	convert := converter.NewConverter(converter.WithPlugins(base.NewBasePlugin(),
 		commonmark.NewCommonmarkPlugin(commonmark.WithLinkEmptyContentBehavior(commonmark.LinkBehaviorSkip), commonmark.WithListEndComment(false)),
 		table.NewTablePlugin(table.WithCellPaddingBehavior(table.CellPaddingBehaviorMinimal), table.WithSkipEmptyRows(true))))
-	out, err := convert.ConvertNode(part, converter.WithDomain(d.url.String()))
+	out, err := convert.ConvertNode(part, converter.WithDomain(from.String()))
 	if err != nil {
 		return document{}, err
 	}
 	p.text = strings.TrimSpace(string(out))
 	p.undrawn = scripted && len(p.text) < minPageText
 	return p, nil
+}
+
+// baseOf is the address the links of a page at own count from: the one its first
+// base element with an address states, or own.
+func baseOf(root *html.Node, own *url.URL) *url.URL {
+	element := find(root, func(n *html.Node) bool { return n.DataAtom == atom.Base && attribute(n, "href") != "" })
+	if element == nil {
+		return own
+	}
+	stated, err := own.Parse(strings.TrimSpace(attribute(element, "href")))
+	if err != nil {
+		return own
+	}
+	return stated
 }
 
 // mainPart is the part of a page that holds its text: its main element, else

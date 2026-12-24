@@ -61,6 +61,53 @@ func TestAPageInAnotherEncoding(t *testing.T) {
 	wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK), "个人所得税")
 }
 
+// A text that names no encoding and is UTF-8 throughout is read as that, however
+// late its first letter outside ASCII comes.
+func TestAUTF8TextThatNamesNoEncoding(t *testing.T) {
+	const late = "café 中文"
+	lead := strings.Repeat("x", 1100)
+	for contentType, body := range map[string]string{
+		"application/json": `{"a": "` + lead + `", "b": "` + late + `"}`,
+		"text/plain":       lead + late,
+		"text/html":        "<html><body><p>" + lead + "</p><p>" + late + "</p></body></html>",
+	} {
+		r := newRig(t)
+		r.serve(contentType, body)
+		wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK), late)
+	}
+}
+
+// An encoding that a page names holds, and a site that states no type names none.
+func TestAPageNamesItsEncoding(t *testing.T) {
+	const own = "<html><head><meta charset=gb2312></head><body><p>\xb8\xf6\xc8\xcb\xcb\xf9\xb5\xc3\xcb\xb0</p></body></html>"
+	for _, contentType := range []string{"text/html", ""} {
+		r := newRig(t)
+		r.hosts[host] = func(w http.ResponseWriter, _ *http.Request) {
+			w.Header()["Content-Type"] = []string{contentType}
+			_, _ = w.Write([]byte(own))
+		}
+		wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK), "个人所得税")
+	}
+	r := newRig(t)
+	r.serve("text/plain", "caf\xe9")
+	wants(t, r.call(contract.ToolWebFetch, page("https://example.org"), models.ToolResultStatusOK), "café")
+}
+
+// The links of a page count from the base address it states, which itself may be
+// relative, and from the page's own when it states none that can be read.
+func TestLinksCountFromTheBaseOfThePage(t *testing.T) {
+	for head, want := range map[string]string{
+		`<base href="https://docs.example.org/v2/">`:         "https://docs.example.org/v2/two.html",
+		`<base target="_blank"><base href="/docs/v2/">`:      "https://example.org/docs/v2/two.html",
+		`<base href="http://%zz/"><title>no address</title>`: "https://example.org/a/b/two.html",
+		"": "https://example.org/a/b/two.html",
+	} {
+		r := newRig(t)
+		r.serve("text/html", "<html><head>"+head+`</head><body><p>See <a href="two.html">two</a>.</p></body></html>`)
+		wants(t, r.call(contract.ToolWebFetch, page("https://example.org/a/b/one.html"), models.ToolResultStatusOK), "[two]("+want+")")
+	}
+}
+
 // A page that shows its text only in a browser is said to.
 func TestAPageDrawnByScripts(t *testing.T) {
 	r := newRig(t)
