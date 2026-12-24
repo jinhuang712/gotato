@@ -243,8 +243,10 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 	if err := h.chooseModel(setup, &run, f); err != nil {
 		return plannedRun{}, err
 	}
-	if run.prompt.Text, err = h.attach(ctx, f.filesOf(id), p.Text, p.Attachments); err != nil {
+	attached, err := h.prepareAttachments(ctx, id, f.filesOf(id), p.Attachments)
+	if err != nil {
 		return plannedRun{}, err
 	}
+	run.prompt.Text = attached.join(p.Text)
 	return run, nil
 }

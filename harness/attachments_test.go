@@ -113,6 +113,20 @@ func TestAMessageWithABadFileIsRefused(t *testing.T) {
 	}
 }
 
+// Of several files, the person is told which one could not be handed over: the
+// last part of the refusal, which a window shows alone, names it.
+func TestTheRefusalOfAFileNamesIt(t *testing.T) {
+	t.Parallel()
+	store := newLocalAttachmentStore(t.TempDir(), nil)
+	_, err := store.Describe(t.Context(), filepath.Join(t.TempDir(), "b.png"))
+	if err == nil {
+		t.Fatal("a file that is not there was handed over")
+	}
+	if _, last, _ := strings.CutLast(err.Error(), ": "); last != "b.png is not there" {
+		t.Errorf("the refusal ends with %q", last)
+	}
+}
+
 // The files a conversation carried go as it is deleted, and stay while a fork
 // of it, whose copied messages name them, is there.
 func TestKeptFilesGoWithTheLastConversationThatNamesThem(t *testing.T) {

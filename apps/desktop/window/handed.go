@@ -49,7 +49,7 @@ type handing struct {
 	over *ui.Signal[bool]
 	lit  *ui.Signal[string]
 	// sent are the files of the messages sent from here that do not show in
-	// the conversation yet, by the message's text without the space around it.
+	// the conversation yet, by the sentKey of the message's text.
 	sent map[string][]handed
 	// regained is the text at the top of the draft that came back unsent, as
 	// far as the draft still starts with it.
@@ -98,17 +98,23 @@ func attachments(files []handed) []contract.Attachment {
 	return out
 }
 
+// sentKey is a message's text without the space around it and the labels of its
+// files, which the Daemon may number anew.
+func sentKey(text string) string {
+	return strings.TrimSpace(contract.AttachmentMark.ReplaceAllString(text, "[]"))
+}
+
 // arrival is how a message comes into the conversation: one with files that
 // was just sent from here fades in, as its files leave the composer, and any
 // other is there. A pasted image, which has a path only once it was sent,
 // keeps the picture it had.
 func (h *handing) arrival(text string, files []handed) s.Attr {
-	text = strings.TrimSpace(text)
-	before, ok := h.sent[text]
+	key := sentKey(text)
+	before, ok := h.sent[key]
 	if !ok {
 		return s.Attr{}
 	}
-	delete(h.sent, text)
+	delete(h.sent, key)
 	for i, f := range files {
 		if i < len(before) {
 			h.thumbs.rename(before[i].key, f.key)

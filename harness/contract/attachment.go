@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"bytes"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -14,7 +15,8 @@ import (
 // the mark, the path and the Note. The model opens the file by its path.
 type Attachment struct {
 	// Label names the file in the conversation: its kind and a number, such as
-	// "Image #1".
+	// "Image #1". The Daemon gives the file another number, in the text too, when
+	// the conversation has the label for another file.
 	Label string `json:"label"`
 	// Path is the file on the Daemon's machine. It is empty in a request that
 	// carries Data.
@@ -89,6 +91,53 @@ func PlainMarks(text string, files []Attachment) string {
 		text = strings.ReplaceAll(text, f.Mark(), f.Plain())
 	}
 	return text
+}
+
+// RenameMarks returns text with the mark of each label of names in the words of
+// the label it names.
+func RenameMarks(text string, names map[string]string) string {
+	return AttachmentMark.ReplaceAllStringFunc(text, func(mark string) string {
+		label := strings.Trim(mark, "[]")
+		if to, ok := names[label]; ok {
+			label = to
+		}
+		return "[" + label + "]"
+	})
+}
+
+// Renumber says which label each of files is to have, by the one it has, in a
+// conversation that holds the files of held: its own, unless held gave that to
+// another file. It then gets the label that held gives the same file, or the next
+// number after all in use.
+func Renumber(files, held []Attachment) (names map[string]string) {
+	last := 0
+	for _, f := range slices.Concat(files, held) {
+		last = max(last, f.Number())
+	}
+	names = make(map[string]string, len(files))
+	for _, f := range files {
+		names[f.Label] = f.Label
+		// [DATA-LOSS] two files under one label would send the one the person did not mean.
+		if !slices.ContainsFunc(held, func(other Attachment) bool { return other.Label == f.Label && !f.isSame(other) }) {
+			continue
+		}
+		at := slices.IndexFunc(held, func(other Attachment) bool {
+			return other.Label != f.Label && other.Kind() == f.Kind() && f.isSame(other)
+		})
+		if at >= 0 {
+			names[f.Label] = held[at].Label
+			continue
+		}
+		last++
+		names[f.Label] = LabelOf(f.Kind(), last)
+	}
+	return names
+}
+
+// isSame reports whether two Attachments are one file: by the path, or by what
+// they hold when neither has one.
+func (a Attachment) isSame(other Attachment) bool {
+	return a.Path == other.Path && (a.Path != "" || bytes.Equal(a.Data, other.Data))
 }
 
 // Valid reports whether the Attachment can be written into a message and read

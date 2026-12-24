@@ -16,7 +16,7 @@ type saying struct {
 	prompt contract.Prompt
 	// kept are the files of the message that were prepared for a queue. prompt
 	// has them no more.
-	kept []contract.Attachment
+	kept handedOver
 }
 
 // mayStart reports whether the message starts a Run when none is in flight. An
@@ -28,7 +28,7 @@ func (m *saying) mayStart() bool {
 // own is the prompt of a Run that the message starts.
 func (m *saying) own() contract.Prompt {
 	own := m.prompt
-	own.Text = contract.JoinAttachments(own.Text, m.kept)
+	own.Text = m.kept.join(own.Text)
 	return own
 }
 
@@ -100,12 +100,12 @@ func (h *Harness) queuedText(ctx context.Context, id string, m *saying) (string,
 		if err != nil {
 			return "", err
 		}
-		if m.kept, err = h.prepareAttachments(ctx, f.filesOf(id), m.prompt.Attachments); err != nil {
+		if m.kept, err = h.prepareAttachments(ctx, id, f.filesOf(id), m.prompt.Attachments); err != nil {
 			return "", err
 		}
 		m.prompt.Attachments = nil
 	}
-	return contract.JoinAttachments(body, m.kept), nil
+	return m.kept.join(body), nil
 }
 
 // sayFromAgent is say for a report or a message of another Session. It notes

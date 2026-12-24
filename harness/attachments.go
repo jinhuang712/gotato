@@ -32,39 +32,31 @@ var keptEndings = map[string]string{
 	"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf",
 }
 
-// attach returns the message of text and the files handed over with it: a
-// file the request carried is kept in folder by the AttachmentStore, and each
-// gets its reference and note.
-func (h *Harness) attach(ctx context.Context, folder, text string, files []contract.Attachment) (string, error) {
-	out, err := h.prepareAttachments(ctx, folder, files)
-	if err != nil {
-		return "", err
-	}
-	return contract.JoinAttachments(text, out), nil
-}
-
-func (h *Harness) prepareAttachments(ctx context.Context, folder string, files []contract.Attachment) ([]contract.Attachment, error) {
+// prepareAttachments makes the files handed over with a message for the Session
+// id ready for the model: a file the request carried is kept in folder by the
+// AttachmentStore, and each gets its reference, its note and its label.
+func (h *Harness) prepareAttachments(ctx context.Context, id, folder string, files []contract.Attachment) (handedOver, error) {
 	out := make([]contract.Attachment, 0, len(files))
 	for _, file := range files {
 		if len(file.Data) > 0 {
 			kept, err := h.attachments.Put(ctx, folder, file.Data)
 			if err != nil {
-				return nil, err
+				return handedOver{}, err
 			}
 			file.Path, file.Data = kept, nil
 		}
 		// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
 		if !file.Valid() || strings.TrimSpace(file.Path) == "" {
-			return nil, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
+			return handedOver{}, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
 		}
 		note, err := h.attachments.Describe(ctx, file.Path)
 		if err != nil {
-			return nil, err
+			return handedOver{}, err
 		}
 		file.Note = sanitizeAttachmentNote(note)
 		out = append(out, file)
 	}
-	return out, nil
+	return h.number(ctx, id, out)
 }
 
 // sanitizeAttachmentNote makes a custom AttachmentStore's description safe for
@@ -120,11 +112,12 @@ func (s *localAttachmentStore) Describe(_ context.Context, path string) (string,
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach relative path "+path)
 	}
 	if _, err := os.Stat(path); err != nil {
-		reason := err.Error()
-		if pathErr, ok := errors.AsType[*fs.PathError](err); ok {
-			reason = pathErr.Err.Error()
+		// The last part of the message stands alone in a window, which shows it to a person who handed over several files.
+		reason := "is not there"
+		if pathErr, ok := errors.AsType[*fs.PathError](err); ok && !errors.Is(err, fs.ErrNotExist) {
+			reason = "cannot be read (" + pathErr.Err.Error() + ")"
 		}
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach "+path+": "+reason)
+		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach: "+filepath.Base(path)+" "+reason)
 	}
 	if s.describe == nil {
 		return "file", nil

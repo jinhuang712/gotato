@@ -162,6 +162,7 @@ func (h *Harness) forgetDeleted(id string, asked time.Time) {
 func (h *Harness) dropDeleted(id string) {
 	h.sessions.forget(id)
 	h.reports.forget(id)
+	h.labels.forget(id)
 	h.waits.abandon(id, "that session was deleted")
 	if h.cfg.Forget != nil {
 		h.cfg.Forget(models.SessionID(id))

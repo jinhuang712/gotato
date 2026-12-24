@@ -246,6 +246,8 @@ type Harness struct {
 	work sync.WaitGroup
 	// reports are those of background helpers on their way to their parents.
 	reports reports
+	// labels are those of the files that messages carry.
+	labels fileLabels
 
 	// pauses holds which Runs are paused, and by whom.
 	pauses pauses
@@ -310,6 +312,7 @@ func newHarness(cfg Config) (*Harness, error) {
 		peers:        peers{streams: map[*openStream]struct{}{}},
 		waits:        newSendWaits(),
 		reports:      newReports(),
+		labels:       newFileLabels(),
 		pauses:       newPauses(),
 	}
 	if err := h.admit.validate(); err != nil {

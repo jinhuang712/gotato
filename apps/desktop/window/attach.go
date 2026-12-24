@@ -1,7 +1,6 @@
 package window
 
 import (
-	"bytes"
 	"maps"
 	"os"
 	"slices"
@@ -85,19 +84,24 @@ func needsSpace(r rune) bool {
 // isSpace reports whether r is a space of the text, and not the edge of a chip.
 func isSpace(r rune) bool { return unicode.IsSpace(r) && r != chipEdge }
 
-// lastNumber is the highest number a file of the open conversation has: in
-// its messages, its queue and the draft.
+// lastNumber is the highest number a file has that the window knows of. The
+// Daemon, which knows them all, numbers a file anew whose number is taken.
 func (h *handing) lastNumber() int {
 	last := 0
-	for _, f := range h.files.Peek() {
+	for _, f := range h.inUse() {
 		last = max(last, f.Number())
 	}
-	if cv := ui.Untrack(h.convs.current); cv != nil {
-		for _, f := range cv.files() {
-			last = max(last, f.Number())
-		}
-	}
 	return last
+}
+
+// inUse are the files that have a label in the open conversation: in its messages,
+// its queue and the draft.
+func (h *handing) inUse() []contract.Attachment {
+	files := attachments(slices.Collect(maps.Values(h.files.Peek())))
+	if cv := ui.Untrack(h.convs.current); cv != nil {
+		files = append(files, cv.files()...)
+	}
+	return files
 }
 
 // files are the files of the messages the conversation shows, the queued ones
@@ -114,63 +118,19 @@ func (cv *conversation) files() []contract.Attachment {
 }
 
 // adopt takes the files of a message for the draft, and returns the message's
-// text as the composer holds it. A file whose label the draft gave another
-// file gets the next number, in the text too.
+// text as the composer holds it. A file whose label another file has gets the next
+// number, in the text too.
 func (h *handing) adopt(text string, files []contract.Attachment) string {
-	known, coming := maps.Clone(h.files.Peek()), make([]handed, len(files))
-	for i, f := range files {
-		f.Note = ""
-		coming[i] = handed{Attachment: f, key: keyOf(f)}
-	}
-	var held []contract.Attachment
-	for _, f := range known {
-		held = append(held, f.Attachment)
-	}
-	named := renumbered(coming, held, h.lastNumber())
-	for _, f := range named {
-		known[f.Label] = f
+	known, named := maps.Clone(h.files.Peek()), make(map[string]handed, len(files))
+	labels := contract.Renumber(files, h.inUse())
+	for _, f := range files {
+		before := f.Label
+		f.Label, f.Note = labels[before], ""
+		named[before] = handed{Attachment: f, key: keyOf(f)}
+		known[f.Label] = named[before]
 	}
 	h.files.Set(known)
 	return written(text, named)
-}
-
-// addressed is the composer's text as a message of the open conversation says it,
-// with the files it carries. A file got its number where it was handed over, and
-// the draft goes with the person from there, so one whose label the conversation
-// gave another file gets the next number, in the text too.
-func (h *handing) addressed(text string) (words string, files []handed) {
-	var held []contract.Attachment
-	if cv := ui.Untrack(h.convs.current); cv != nil {
-		held = cv.files()
-	}
-	files = namedIn(text, h.files.Peek())
-	named := renumbered(files, held, h.lastNumber())
-	for i, f := range files {
-		files[i] = named[f.Label]
-	}
-	return said(written(said(text), named)), files
-}
-
-// renumbered is files by the labels they had, where one whose label another file
-// of held has gets the next number after last.
-func renumbered(files []handed, held []contract.Attachment, last int) map[string]handed {
-	named := make(map[string]handed, len(files))
-	for _, f := range files {
-		label := f.Label
-		// [DATA-LOSS] two files under one label would send the one the person did not mean.
-		if slices.ContainsFunc(held, func(other contract.Attachment) bool { return other.Label == label && !sameFile(f.Attachment, other) }) {
-			last++
-			f.Label = contract.LabelOf(f.Kind(), last)
-		}
-		named[label] = f
-	}
-	return named
-}
-
-// sameFile reports whether two attachments are one file: by the path, or by what
-// they hold when neither has one.
-func sameFile(x, y contract.Attachment) bool {
-	return x.Path == y.Path && (x.Path != "" || bytes.Equal(x.Data, y.Data))
 }
 
 // unhand takes a file out of the draft: each of its chips, with the space

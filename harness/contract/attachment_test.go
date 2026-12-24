@@ -91,3 +91,34 @@ func TestALabelIsAKindAndANumber(t *testing.T) {
 		t.Errorf("the label %q is the %q with number %d", a.Label, a.Kind(), a.Number())
 	}
 }
+
+// A label that another file has gives way to the next number, or to the label
+// that the same file has already, and every other label stays. The marks of a text
+// change all at once, so that no two files trade places.
+func TestALabelNamesOneFile(t *testing.T) {
+	file := func(label, path string) Attachment { return Attachment{Label: label, Path: path} }
+	held := []Attachment{file("Image #1", "/a.png"), file("File #2", "/b.txt"), {Label: "Image #3", Data: []byte("x")}}
+	for _, c := range []struct {
+		name  string
+		files []Attachment
+		want  map[string]string
+	}{
+		{"its own", []Attachment{file("Image #1", "/a.png"), file("Image #7", "/c.png")}, map[string]string{"Image #1": "Image #1", "Image #7": "Image #7"}},
+		{"taken", []Attachment{file("Image #1", "/c.png"), file("File #2", "/d.txt")}, map[string]string{"Image #1": "Image #4", "File #2": "File #5"}},
+		{
+			"known by another label",
+			[]Attachment{file("File #1", "/x"), file("File #2", "/x"), file("Image #3", "/a.png")},
+			map[string]string{"File #1": "File #1", "File #2": "File #4", "Image #3": "Image #1"},
+		},
+		{"with no path", []Attachment{{Label: "Image #3", Data: []byte("x")}}, map[string]string{"Image #3": "Image #3"}},
+		{"another with no path", []Attachment{{Label: "Image #3", Data: []byte("y")}}, map[string]string{"Image #3": "Image #4"}},
+	} {
+		if got := Renumber(c.files, held); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	names := map[string]string{"Image #1": "Image #2", "Image #2": "Image #3"}
+	if got := RenameMarks("[Image #1] over [Image #2], not [File #1]", names); got != "[Image #2] over [Image #3], not [File #1]" {
+		t.Errorf("the text says %q", got)
+	}
+}

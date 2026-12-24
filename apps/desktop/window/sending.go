@@ -45,10 +45,10 @@ func (a *App) submit(backend Backend, kind, text string) {
 	if cv != nil {
 		cv.problem.Set("")
 	}
-	text, handedOver := a.handing.addressed(text)
-	files := attachments(handedOver)
+	handedOver := namedIn(text, a.handing.files.Peek())
+	text, files := said(text), attachments(handedOver)
 	if len(files) > 0 {
-		a.handing.sent[strings.TrimSpace(text)] = handedOver
+		a.handing.sent[sentKey(text)] = handedOver
 	}
 	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
 	if back := a.draft.back.Peek(); cv != nil && back.key != "" {
@@ -97,7 +97,7 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 			return
 		}
 		a.daemon.post(func() {
-			delete(a.handing.sent, strings.TrimSpace(p.Text))
+			delete(a.handing.sent, sentKey(p.Text))
 			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)})
 		})
 	})
@@ -221,7 +221,7 @@ func notSent(err error) string {
 // refused takes note that the Daemon refused a message, and returns why, or
 // "" when the line over the composer already says what to do.
 func (a *App) refused(cv *conversation, text string, err error) string {
-	delete(a.handing.sent, strings.TrimSpace(text))
+	delete(a.handing.sent, sentKey(text))
 	cv.place.sending = false
 	if a.models.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 		return ""
