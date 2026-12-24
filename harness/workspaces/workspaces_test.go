@@ -327,6 +327,23 @@ func TestChangeRenamesAndKeepsTheRest(t *testing.T) {
 	}
 }
 
+// A bound folder has the real path of its directory, by which a Session in it
+// goes, beside the words the person wrote.
+func TestABoundFolderHasItsRealPath(t *testing.T) {
+	d := newDesk(t)
+	real, link := t.TempDir(), filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	info := d.create(t, "Taxes", link, filepath.Join(link, "gone"))
+	if f := info.Folders[0]; f.Path != link || f.Dir != real || f.Missing {
+		t.Errorf("a folder bound by a link = %+v, want %s for %s", f, real, link)
+	}
+	if f := info.Folders[1]; f.Dir != filepath.Join(real, "gone") || !f.Missing {
+		t.Errorf("a folder that is gone = %+v", f)
+	}
+}
+
 // Two Daemons that change one Workspace at once lose no change, and the text
 // around it stays as the person wrote it.
 func TestTwoStoresLoseNoChange(t *testing.T) {

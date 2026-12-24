@@ -3,11 +3,12 @@ package workspaces
 import (
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 // Folder is one folder a Workspace binds.
@@ -15,13 +16,11 @@ type Folder struct {
 	// Path is the folder as workspace.json keeps it: cleaned, and absolute or
 	// starting with "~/".
 	Path string
-	// Dir is its absolute path, with "~/" expanded. A link in it stays: a Client
-	// is given Path alone, and finds the rules of the folder by it.
+	// Dir is its real path, by which its rules and the Sessions in it go, as far
+	// as it is there.
 	Dir string
 	// Missing is true when no directory is there now.
 	Missing bool
-
-	info os.FileInfo
 }
 
 // homePrefix starts a folder in the person's home folder.
@@ -58,8 +57,10 @@ func (s *Store) folderOf(raw string) (Folder, error) {
 	if home {
 		f.Path = s.spell(dir)
 	}
-	if info, err := os.Stat(dir); err == nil && info.IsDir() {
-		f.Missing, f.info = false, info
+	if real, err := folder.Resolve(dir); err == nil {
+		f.Dir, f.Missing = real, false
+	} else {
+		f.Dir = folder.Real(dir)
 	}
 	return f, nil
 }
@@ -74,7 +75,7 @@ func (s *Store) spell(dir string) string {
 }
 
 // folderList reads the folders of a list, each once: two spellings of one
-// folder, such as "~/Downloads" and its absolute path, are one. What cannot be
+// folder, such as "~/Downloads", its absolute path and a link to it, are one. What cannot be
 // read is named in problems and left out.
 func (s *Store) folderList(raw []string) (list []Folder, problems []string) {
 	for _, one := range raw {
@@ -83,20 +84,11 @@ func (s *Store) folderList(raw []string) (list []Folder, problems []string) {
 			problems = append(problems, err.Error())
 			continue
 		}
-		if !slices.ContainsFunc(list, func(other Folder) bool { return sameFolder(other, f) }) {
+		if !slices.ContainsFunc(list, func(other Folder) bool { return other.Dir == f.Dir }) {
 			list = append(list, f)
 		}
 	}
 	return list, problems
-}
-
-// sameFolder reports whether two folders are one: the same path, or the same
-// directory by another name, as a link or a letter of another case makes.
-func sameFolder(a, b Folder) bool {
-	if a.Dir == b.Dir {
-		return true
-	}
-	return a.info != nil && b.info != nil && os.SameFile(a.info, b.info)
 }
 
 // paths are the Path of each folder.

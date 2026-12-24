@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -82,7 +83,25 @@ func (d *fakeDaemon) Workspaces(context.Context) (contract.WorkspaceList, error)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.reads++
-	return contract.WorkspaceList{Workspaces: slices.Clone(f.list), Problems: f.problems}, nil
+	list := make([]contract.WorkspaceInfo, len(f.list))
+	for i, w := range f.list {
+		list[i] = placed(w)
+	}
+	return contract.WorkspaceList{Workspaces: list, Problems: f.problems}, nil
+}
+
+// placed is w with the place of each folder that names none: the fake has no
+// links, so it is the path in full.
+func placed(w contract.WorkspaceInfo) contract.WorkspaceInfo {
+	w.Folders = slices.Clone(w.Folders)
+	for i := range w.Folders {
+		f := &w.Folders[i]
+		if rest, home := strings.CutPrefix(f.Path, "~/"); home && f.Dir == "" {
+			f.Dir = "/Users/sam/" + rest
+		}
+		f.Dir = cmp.Or(f.Dir, f.Path)
+	}
+	return w
 }
 
 func (d *fakeDaemon) NewWorkspace(_ context.Context, w contract.NewWorkspace) (contract.WorkspaceInfo, error) {
@@ -99,7 +118,7 @@ func (d *fakeDaemon) NewWorkspace(_ context.Context, w contract.NewWorkspace) (c
 		info.Folders = append(info.Folders, contract.WorkspaceFolder{Path: p})
 	}
 	f.list = append(f.list, info)
-	return info, nil
+	return placed(info), nil
 }
 
 func (d *fakeDaemon) ChangeWorkspace(_ context.Context, id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error) {
@@ -133,7 +152,7 @@ func (d *fakeDaemon) ChangeWorkspace(_ context.Context, id string, c contract.Ch
 		if c.Rules != nil {
 			w.Rules = c.Rules.Text
 		}
-		return *w, nil
+		return placed(*w), nil
 	}
 	return contract.WorkspaceInfo{}, &client.Error{Code: "not_found", Message: "workspaces: no such Workspace"}
 }

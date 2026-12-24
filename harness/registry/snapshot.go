@@ -3,6 +3,7 @@ package registry
 import (
 	"sync/atomic"
 
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -86,6 +87,7 @@ func (s *Snapshot) Readers() int { return int(s.readers.Load()) }
 // MatchPathRules returns the active rules for some files that hold for the file
 // at path, in the order of rules.Compare.
 func (s *Snapshot) MatchPathRules(path string) []rules.Rule {
+	path = s.inRoots(path)
 	var matched []rules.Rule
 	for _, r := range s.Rules {
 		if rules.MatchPathInRoots(r, s.workRoots, path) {
@@ -93,4 +95,14 @@ func (s *Snapshot) MatchPathRules(path string) []rules.Rule {
 		}
 	}
 	return matched
+}
+
+// inRoots is path as the globs of the rules count it. The work roots are real
+// paths, so a file that was named through a link to one goes by its real path; one
+// that lies in none keeps the path it was named by.
+func (s *Snapshot) inRoots(path string) string {
+	if real := folder.Real(path); !rules.InRoots(s.workRoots, path) && rules.InRoots(s.workRoots, real) {
+		return real
+	}
+	return path
 }

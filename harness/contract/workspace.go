@@ -35,6 +35,8 @@ type WorkspaceFolder struct {
 	// Path is the folder as the person or the Agent wrote it: absolute, or
 	// starting with "~/" for the home folder.
 	Path string `json:"path"`
+	// Dir is its real path, by which its rules and the Sessions in it go.
+	Dir string `json:"dir"`
 	// Missing is true when the folder is not there now, such as one on a disk
 	// that is not plugged in. It stays in the list.
 	Missing bool `json:"missing,omitempty"`

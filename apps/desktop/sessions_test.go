@@ -38,7 +38,12 @@ func (d *day) folder(name string, files map[string]string) string {
 			d.t.Fatal(err)
 		}
 	}
-	return dir
+	// The Agent is told a folder by its real path, and on macOS the temporary ones are under a link.
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	return real
 }
 
 // space makes a Workspace and opens its view.

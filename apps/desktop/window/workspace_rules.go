@@ -52,15 +52,16 @@ func (s *spaceState) rulesSection(id string, info *ui.Memo[contract.WorkspaceInf
 // stand at the edges of the view. The files of a place that are broken are named
 // over its rules.
 func (s *spaceState) fileRules(info *ui.Memo[contract.WorkspaceInfo]) {
-	places := func() []string { return s.ruledPlaces(info.Get()) }
+	places := func() []contract.WorkspaceFolder { return s.ruledPlaces(info.Get()) }
 	some := func() bool { return len(places()) > 0 || s.a.rules.loadError.Get() != "" }
 	f := s.a.newForm()
 	ui.Column().Style(style.Margin(0, -rowEnd, 0, -rowStart), style.When(some, style.Margin(gapTight, -rowEnd, 0, -rowStart)), style.Gap(gapLoose)).Children(func() {
 		pageProblems([]*ui.Signal[string]{s.a.rules.loadError, f.problem}, func() []string { return nil })
-		ui.For(places, func(dir string) string { return dir }, func(dir string) {
+		ui.For(places, func(place contract.WorkspaceFolder) string { return place.Dir }, func(place contract.WorkspaceFolder) {
+			dir := place.Dir
 			ui.Column().Key("rules-of-" + dir).Children(func() {
 				if dir != info.Peek().Dir {
-					s.ruledFolder(dir)
+					s.ruledFolder(s.expand(place.Path))
 				}
 				s.brokenRules(dir)
 				s.a.rules.ruleRows(dir, f)
@@ -69,7 +70,8 @@ func (s *spaceState) fileRules(info *ui.Memo[contract.WorkspaceInfo]) {
 	})
 }
 
-// ruledFolder builds the name of the folder dir over its rules.
+// ruledFolder builds the name of a folder over its rules. dir is its path as
+// the person wrote it, in full.
 func (s *spaceState) ruledFolder(dir string) {
 	ui.Row().Style(style.Height(cardRow), style.Padding(0, rowEnd, 0, rowStart), style.Gap(gapLoose), style.Align(style.Center), style.TextColor(colors.text2)).Children(func() {
 		ui.Icon(iconFolder).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
@@ -120,14 +122,13 @@ func namesPath(text, path string) bool {
 
 // ruledPlaces are the places of the Workspace w that have rules, or files of
 // rules that are broken: its own directory and the folders it binds.
-func (s *spaceState) ruledPlaces(w contract.WorkspaceInfo) []string {
-	places := []string{w.Dir}
-	for _, f := range w.Folders {
-		places = append(places, s.expand(f.Path))
-	}
+func (s *spaceState) ruledPlaces(w contract.WorkspaceInfo) []contract.WorkspaceFolder {
+	places := append([]contract.WorkspaceFolder{{Path: w.Dir, Dir: w.Dir}}, w.Folders...)
 	list := s.a.rules.Get()
 	ruled := rulePlaces(list.Rules)
-	return slices.DeleteFunc(places, func(dir string) bool { return !slices.Contains(ruled, dir) && len(brokenIn(list.Problems, dir)) == 0 })
+	return slices.DeleteFunc(places, func(place contract.WorkspaceFolder) bool {
+		return !slices.Contains(ruled, place.Dir) && len(brokenIn(list.Problems, place.Dir)) == 0
+	})
 }
 
 // rulesNote builds what stands under the rules: the conflict with its two

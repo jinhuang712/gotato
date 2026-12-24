@@ -34,7 +34,7 @@ func readInfo(w Workspace) contract.WorkspaceInfo {
 		Problems: w.Problems,
 	}
 	for i, f := range w.Folders {
-		info.Folders[i] = contract.WorkspaceFolder{Path: f.Path, Missing: f.Missing}
+		info.Folders[i] = contract.WorkspaceFolder{Path: f.Path, Dir: f.Dir, Missing: f.Missing}
 	}
 	rules, err := readRules(w.Dir)
 	info.Rules = rules

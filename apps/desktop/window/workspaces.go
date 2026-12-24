@@ -105,7 +105,7 @@ func (s *spaceState) givenRulesOf(cv *conversation, folder string) bool {
 		return false
 	}
 	space, _ := s.places().byDir(info.Workspace)
-	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return s.expand(f.Path) == folder })
+	return info.Workspace == folder || slices.ContainsFunc(space.Folders, func(f contract.WorkspaceFolder) bool { return f.Dir == folder })
 }
 
 // reach is what a rule holds for: the files of its globs, or everything, in

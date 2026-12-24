@@ -92,8 +92,8 @@ func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.Workspac
 // skillHome names where a skill of a Workspace comes from: the bound folder
 // that holds it, or the Workspace itself.
 func (s *spaceState) skillHome(sk contract.SkillInfo, w contract.WorkspaceInfo) string {
-	if folder, ok := s.folderIn(w, filepath.Dir(sk.Path)); ok && sk.Layer != contract.RuleScopeWorkspace {
-		return filepath.Base(folder)
+	if folder, root := s.boundOver(w, filepath.Dir(sk.Path)); root != "" && sk.Layer != contract.RuleScopeWorkspace {
+		return filepath.Base(s.expand(folder.Path))
 	}
 	return "Workspace"
 }

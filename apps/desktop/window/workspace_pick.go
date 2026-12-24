@@ -178,15 +178,22 @@ func (s *spaceState) pickPlace(dir string) {
 	s.workIn(s.a.convs.current(), dir)
 }
 
-// folderIn is the bound folder of a Workspace that holds dir, written in
-// full: the deepest, when several do. It is false when none does.
+// folderIn is the bound folder of a Workspace that holds dir, written in full:
+// the deepest, when several do. It is false when none does.
 func (s *spaceState) folderIn(w contract.WorkspaceInfo, dir string) (string, bool) {
-	root := ""
+	_, root := s.boundOver(w, dir)
+	return root, root != ""
+}
+
+// boundOver is the bound folder of a Workspace that holds dir, and its path in
+// full: its real one or the one the person wrote, whichever dir lies under.
+func (s *spaceState) boundOver(w contract.WorkspaceInfo, dir string) (over contract.WorkspaceFolder, root string) {
 	for _, f := range w.Folders {
-		folder := s.expand(f.Path)
-		if rel, err := filepath.Rel(folder, dir); err == nil && filepath.IsLocal(rel) && len(folder) > len(root) {
-			root = folder
+		for _, path := range []string{f.Dir, s.expand(f.Path)} {
+			if rel, err := filepath.Rel(path, dir); err == nil && filepath.IsLocal(rel) && len(path) > len(root) {
+				over, root = f, path
+			}
 		}
 	}
-	return root, root != ""
+	return over, root
 }
