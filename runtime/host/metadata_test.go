@@ -217,11 +217,7 @@ func TestSetMetadataRacingRunEnd(t *testing.T) {
 			defer proceed()
 			install(runner, hold.hook)
 			done := startRun(t, runner, id, "first")
-			select {
-			case <-hold.reached:
-			case <-time.After(5 * time.Second):
-				t.Fatal("the Run did not reach its end hook")
-			}
+			testkit.Receive(t, "the Run to reach its end hook", hold.reached)
 
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()

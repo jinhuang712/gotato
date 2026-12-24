@@ -108,11 +108,7 @@ func TestStreamChecksTheEpochAfterTheReadNotBefore(t *testing.T) {
 	id := runOn(t, a, "", "one").SessionID
 	stream := caughtUp(t, a, id)
 	gate.armed.Store(true)
-	select {
-	case <-gate.entered:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the stream never looked in the store")
-	}
+	testkit.Receive(t, "the stream to look in the store", gate.entered)
 	recreate(t, b, id)
 	close(gate.release)
 	endsWithoutNewEvents(t, stream)
@@ -130,11 +126,7 @@ func TestFirstCatchUpChecksTheEpochAfterItsRead(t *testing.T) {
 	id := runOn(t, a, "", "one").SessionID
 	gate.armed.Store(true)
 	stream := streamOf(t, a, id)
-	select {
-	case <-gate.entered:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the catch-up never read the store")
-	}
+	testkit.Receive(t, "the catch-up to read the store", gate.entered)
 	createAgain(t, b, id)
 	close(gate.release)
 	endsWithoutNewEvents(t, stream)

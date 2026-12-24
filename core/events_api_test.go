@@ -15,15 +15,6 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-func waitFor(t *testing.T, ch <-chan struct{}, what string) {
-	t.Helper()
-	select {
-	case <-ch:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("timeout: " + what)
-	}
-}
-
 // blockedIn polls goroutine stacks until one is blocked on a mutex under a
 // frame that contains name.
 func blockedIn(t *testing.T, name string) {
@@ -51,7 +42,7 @@ func TestSteerQueuedAcrossCloseIsDropped(t *testing.T) {
 	}
 	res := make(chan error, 1)
 	go func() { res <- s.Steer(context.Background(), models.UserMessage("late")) }()
-	waitFor(t, j.entered, "steer write entered")
+	testkit.Receive(t, "the steer write to begin", j.entered)
 	if err := s.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +65,7 @@ func TestNoticeQueuedAcrossCloseIsDropped(t *testing.T) {
 	}
 	res := make(chan error, 1)
 	go func() { _, err := s.Notice(context.Background(), "k", "late"); res <- err }()
-	waitFor(t, j.entered, "notice write entered")
+	testkit.Receive(t, "the notice write to begin", j.entered)
 	if err := s.Close(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +101,7 @@ func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
 	defer func() { _ = s.Close(context.Background()) }()
 	run1 := make(chan error, 1)
 	go func() { _, err := s.Prompt(context.Background(), models.UserMessage("one")); run1 <- err }()
-	waitFor(t, j.entered, "run_ended write entered")
+	testkit.Receive(t, "the run_ended write to begin", j.entered)
 	ierr := make(chan error, 1)
 	go func() { ierr <- s.Interrupt(context.Background(), models.UserMessage("stale")) }()
 	blockedIn(t, "(*Session).accept")
@@ -162,7 +153,7 @@ func TestOversizedControlMessageIsRefusedAtTheDoor(t *testing.T) {
 		r, _ := s.Prompt(context.Background(), models.UserMessage("hi"))
 		done <- r
 	}()
-	waitFor(t, started, "model call started")
+	testkit.Receive(t, "the model call to start", started)
 	big := models.UserMessage(strings.Repeat("x", 4096))
 	for name, err := range map[string]error{
 		"Steer":     s.Steer(context.Background(), big),

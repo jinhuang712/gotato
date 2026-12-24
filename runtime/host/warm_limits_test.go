@@ -284,11 +284,7 @@ func TestMemoryLimitEvictsTheLongestIdleWarmSessionAndRefusesOnlyWhenAllRun(t *t
 		}()
 	}
 	for range 2 {
-		select {
-		case <-model.started:
-		case <-time.After(5 * time.Second):
-			t.Fatal("the model was not called twice")
-		}
+		testkit.Receive(t, "the model to be called twice", model.started)
 	}
 	for _, request := range []host.RunRequest{{Prompt: "four"}, {SessionID: first.SessionID, Prompt: "wake"}} {
 		_, err := runner.Run(ctx, request)
@@ -322,11 +318,7 @@ func TestMemoryLimitNeverEvictsARunningSession(t *testing.T) {
 		result, _ := runner.Run(ctx, host.RunRequest{Prompt: "busy"})
 		done <- result
 	}()
-	select {
-	case <-model.started:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the busy Run did not start")
-	}
+	testkit.Receive(t, "the busy Run to start", model.started)
 	// The busy Session and the idle one fill the instance.
 	if runner.WarmSessions() != 1 || runner.ActiveSessions() != 1 {
 		t.Fatalf("warm %d, active %d, want 1 and 1", runner.WarmSessions(), runner.ActiveSessions())

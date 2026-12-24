@@ -105,20 +105,12 @@ func testToolHangs(t *testing.T) {
 			res, err := r.runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: "use-tool two"})
 			done <- outcome{res, err}
 		}()
-		select {
-		case <-started:
-		case <-time.After(10 * time.Second):
-			t.Fatal("the tool never started")
-		}
+		testkit.Receive(t, "the tool to start", started)
 		if err := r.runner.AbortSession(context.Background(), id); err != nil {
 			t.Fatal(err)
 		}
-		select {
-		case o := <-done:
-			wantSettled(t, o.res, core.RunStatusCanceled)
-		case <-time.After(10 * time.Second):
-			t.Fatal("the Run did not settle after it was canceled")
-		}
+		o := testkit.Receive(t, "the Run to settle after it was canceled", done)
+		wantSettled(t, o.res, core.RunStatusCanceled)
 		r.wantUsable(id, before)
 	})
 }
@@ -241,11 +233,7 @@ func testSinkStops(t *testing.T) {
 		})
 		finished <- err
 	}()
-	select {
-	case <-got:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the sink got no Event")
-	}
+	testkit.Receive(t, "the sink to get an Event", got)
 	// The sink is stuck; the Run must still settle and be saved.
 	settled := testkit.Within(testkit.HangLimit, func() bool {
 		view, err := r.runner.Record(ctx, id)

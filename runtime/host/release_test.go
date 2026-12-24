@@ -176,7 +176,7 @@ func TestARepairThatHangsDoesNotEndTheInstance(t *testing.T) {
 	runner := instanceRunner(t, testkit.AsStore(st), "instance-a", testkit.EchoModel{}, host.Heartbeat{TTL: time.Second})
 	defer close(st.proceed)
 	runOn(t, runner, "", "one")
-	waitChan(t, "the repair of the release", st.stalled)
+	testkit.Receive(t, "the repair of the release", st.stalled)
 
 	before := st.beats.Load()
 	testkit.Eventually(t, "a TTL of renewals beside the repair that hangs", func() bool { return st.beats.Load() > before+3 })

@@ -89,16 +89,12 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 					t.Fatalf("the new Record ends at %d (%v), want the old one's %d", again.Seq, err, stream.Head)
 				}
 				c.change(a, id)
-				select {
-				case end := <-ended:
-					if len(end.numbers) > 0 {
-						t.Fatalf("try %d: the old stream delivered Events %v of the Record created again", try, end.numbers)
-					}
-					if !errors.Is(end.err, host.ErrCannotResume) {
-						t.Fatalf("try %d: the old stream ended with %v, want cannot_resume", try, end.err)
-					}
-				case <-time.After(5 * time.Second):
-					t.Fatalf("try %d: the old stream never ended", try)
+				end := testkit.Receive(t, fmt.Sprintf("try %d: the old stream to end", try), ended)
+				if len(end.numbers) > 0 {
+					t.Fatalf("try %d: the old stream delivered Events %v of the Record created again", try, end.numbers)
+				}
+				if !errors.Is(end.err, host.ErrCannotResume) {
+					t.Fatalf("try %d: the old stream ended with %v, want cannot_resume", try, end.err)
 				}
 			}
 		})
@@ -110,16 +106,12 @@ func TestOpeningARecordCreatedAgainSendsNoClaimToAnOldStream(t *testing.T) {
 // not found.
 func waitEnd(t *testing.T, ended <-chan streamEnd) {
 	t.Helper()
-	select {
-	case end := <-ended:
-		if len(end.numbers) > 0 {
-			t.Fatalf("the old stream delivered Events %v of the Record created again", end.numbers)
-		}
-		if !errors.Is(end.err, host.ErrCannotResume) && !errors.Is(end.err, record.ErrNotFound) {
-			t.Fatalf("the old stream ended with %v, want cannot_resume or not found", end.err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the old stream never ended")
+	end := testkit.Receive(t, "the old stream to end", ended)
+	if len(end.numbers) > 0 {
+		t.Fatalf("the old stream delivered Events %v of the Record created again", end.numbers)
+	}
+	if !errors.Is(end.err, host.ErrCannotResume) && !errors.Is(end.err, record.ErrNotFound) {
+		t.Fatalf("the old stream ended with %v, want cannot_resume or not found", end.err)
 	}
 }
 
@@ -278,22 +270,14 @@ func TestStreamThatReadTheOldRecordDoesNotFollowTheNewOne(t *testing.T) {
 	// The stream reads the old Record, and is held before it starts.
 	gate.armed.Store(true)
 	opening := openAside(a, id, host.StreamFrom{After: before.Seq})
-	select {
-	case <-gate.loaded:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the stream never read the Record")
-	}
+	testkit.Receive(t, "the stream to read the Record", gate.loaded)
 
 	// Meanwhile the Session is deleted and created again, and a Run on this
 	// instance opens the new Record and is held at its model call.
 	createAgain(t, b, id)
 	model.armed.Store(true)
 	ran := runAside(a, host.RunRequest{SessionID: id, Prompt: "use-tool"})
-	select {
-	case <-model.started:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Run never called its model")
-	}
+	testkit.Receive(t, "the Run to call its model", model.started)
 	held, err := store.Records.Load(ctx, id)
 	if err != nil {
 		t.Fatal(err)
@@ -338,12 +322,8 @@ func TestOpeningAStreamOfARecordCreatedAgainEndsTheOldStreams(t *testing.T) {
 
 	createAgain(t, b, id)
 	streamOf(t, a, id)
-	select {
-	case end := <-oldEnded:
-		if len(end.numbers) > 0 || !errors.Is(end.err, host.ErrCannotResume) {
-			t.Fatalf("the old stream delivered %v and ended with %v, want nothing and cannot_resume", end.numbers, end.err)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("the old stream stayed open after a stream of the new Record opened on its instance")
+	end := testkit.Receive(t, "the old stream to end after a stream of the new Record opened on its instance", oldEnded)
+	if len(end.numbers) > 0 || !errors.Is(end.err, host.ErrCannotResume) {
+		t.Fatalf("the old stream delivered %v and ended with %v, want nothing and cannot_resume", end.numbers, end.err)
 	}
 }

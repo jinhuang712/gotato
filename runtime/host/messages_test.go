@@ -290,13 +290,9 @@ func TestAbortSessionNamesARun(t *testing.T) {
 	if err := a.AbortSession(ctx, s.ID, host.AbortRun(second)); err != nil {
 		t.Fatalf("AbortSession of the Run going = %v", err)
 	}
-	select {
-	case response := <-result:
-		if response.Result.Status != core.RunStatusCanceled {
-			t.Fatalf("the aborted Run settled as %q, want canceled", response.Result.Status)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the named abort did not stop the Run")
+	response := testkit.Receive(t, "the named abort to stop the Run", result)
+	if response.Result.Status != core.RunStatusCanceled {
+		t.Fatalf("the aborted Run settled as %q, want canceled", response.Result.Status)
 	}
 	close(block)
 }

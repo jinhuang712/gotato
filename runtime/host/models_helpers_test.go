@@ -2,11 +2,11 @@ package host_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -191,13 +191,9 @@ func (m *stagedModel) request(call int) []models.Message {
 
 func waitCall(t *testing.T, m *stagedModel, want int) {
 	t.Helper()
-	select {
-	case got := <-m.started:
-		if got != want {
-			t.Fatalf("model call %d started, want %d", got, want)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatalf("model call %d never started", want)
+	got := testkit.Receive(t, fmt.Sprintf("model call %d to start", want), m.started)
+	if got != want {
+		t.Fatalf("model call %d started, want %d", got, want)
 	}
 }
 

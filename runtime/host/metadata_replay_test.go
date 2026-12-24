@@ -42,13 +42,7 @@ func TestSetMetadataDuringARunSurvivesCompactionAndCrash(t *testing.T) {
 	id := createMetadataSession(t, runner)
 	nextCall := func() chan error {
 		t.Helper()
-		select {
-		case call := <-requests:
-			return call
-		case <-time.After(5 * time.Second):
-			t.Fatal("the model was not called")
-			return nil
-		}
+		return testkit.Receive(t, "the model to be called", requests)
 	}
 	for _, word := range []string{"alpha", "bravo"} {
 		done := startRun(t, runner, id, prompt(word))

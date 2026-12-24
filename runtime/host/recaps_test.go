@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -63,7 +62,7 @@ func slowRecapRunner(t *testing.T) recapUnderWay {
 	})
 	first := runOn(t, runner, "", strings.Repeat("one ", 2000))
 	runOn(t, runner, first.SessionID, strings.Repeat("two ", 2000))
-	waitChan(t, "the Recap", model.started)
+	testkit.Receive(t, "the Recap", model.started)
 	return recapUnderWay{runner: runner, model: model, st: st, id: first.SessionID}
 }
 
@@ -148,9 +147,5 @@ func TestARecapUnderWayEndsWithItsSession(t *testing.T) {
 		defer close(closed)
 		_ = runner.Close(context.Background())
 	}()
-	select {
-	case <-closed:
-	case <-time.After(10 * time.Second):
-		t.Fatal("Close waits for a Recap under way")
-	}
+	testkit.Receive(t, "Close to return while a Recap is under way", closed)
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock"
 	"github.com/jinhuang712/gotato/runtime/host/internal/warm"
 )
@@ -187,11 +188,7 @@ func TestDrainRefusesAndWaitsForRunsAndLockedCallers(t *testing.T) {
 		t.Fatal("drained while a caller still holds a Session lock")
 	}
 	endLocked()
-	select {
-	case <-drained:
-	case <-time.After(2 * time.Second):
-		t.Fatal("not drained after the last Run and caller ended")
-	}
+	testkit.Receive(t, "the drain to end after the last Run and caller", drained)
 }
 
 // Admission is atomic: a limit that decide enforces by the counts never lets

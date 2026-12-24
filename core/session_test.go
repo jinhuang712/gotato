@@ -134,11 +134,7 @@ func TestSessionSingleFlight(t *testing.T) {
 	defer func() { _ = agent.Close(context.Background()) }()
 	first := make(chan error, 1)
 	go func() { _, runErr := agent.Prompt(context.Background(), models.UserMessage("first")); first <- runErr }()
-	select {
-	case <-started:
-	case <-time.After(time.Second):
-		t.Fatal("Model was not called")
-	}
+	awaitValue(t, "the Model to be called", started)
 	if _, err := agent.Prompt(context.Background(), models.UserMessage("second")); !models.IsCode(err, models.CodeBusy) {
 		t.Fatalf("expected busy, got %v", err)
 	}

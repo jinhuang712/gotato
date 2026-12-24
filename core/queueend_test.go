@@ -4,7 +4,6 @@ import (
 	"context"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -132,13 +131,9 @@ func TestControlMessagesDoNotSurviveAFailedRun(t *testing.T) {
 	}
 	agent.Abort()
 	model.gate <- struct{}{}
-	select {
-	case ran := <-done:
-		if err := ran.err; !models.IsCode(err, models.CodeCanceled) {
-			t.Fatalf("aborted Run error = %v", err)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("aborted Run did not return")
+	ran := awaitValue(t, "the aborted Run to return", done)
+	if err := ran.err; !models.IsCode(err, models.CodeCanceled) {
+		t.Fatalf("aborted Run error = %v", err)
 	}
 
 	model.gate <- struct{}{}

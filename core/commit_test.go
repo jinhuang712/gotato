@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -63,11 +62,7 @@ func TestAnInterruptWhoseCutOffReplyIsLostFailsTheRun(t *testing.T) {
 	}
 	defer func() { _ = session.Close(context.Background()) }()
 	done := goPrompt(context.Background(), session, "go")
-	select {
-	case <-reached:
-	case <-time.After(time.Second):
-		t.Fatal("the reply never began")
-	}
+	awaitValue(t, "the reply to begin", reached)
 	if err := session.Interrupt(context.Background(), models.UserMessage("stop that")); err != nil {
 		t.Fatal(err)
 	}

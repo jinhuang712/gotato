@@ -63,13 +63,9 @@ func TestAbortSettlesRunWithStalledTool(t *testing.T) {
 	}
 
 	agent.Abort()
-	select {
-	case promptErr := <-resultCh:
-		if !models.IsCode(promptErr, models.CodeCanceled) {
-			t.Fatalf("prompt error = %v", promptErr)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("Run did not settle after Abort with a stalled Tool")
+	promptErr := awaitValue(t, "the Run to settle after Abort with a stalled Tool", resultCh)
+	if !models.IsCode(promptErr, models.CodeCanceled) {
+		t.Fatalf("prompt error = %v", promptErr)
 	}
 }
 

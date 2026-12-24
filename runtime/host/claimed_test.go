@@ -184,7 +184,7 @@ func TestAWarmCopyInUseLeavesMemoryWithTheDrain(t *testing.T) {
 	instance := instanceRecorder(t, runner)
 	model.armed.Store(true)
 	ran := runAside(runner, host.RunRequest{SessionID: id, Prompt: "two"})
-	waitChan(t, "the Run to call the model", model.started)
+	testkit.Receive(t, "the Run to call the model", model.started)
 	drained := make(chan error, 1)
 	go func() { drained <- runner.Drain(ctx) }()
 	testkit.Eventually(t, "the drain to begin", runner.Draining)

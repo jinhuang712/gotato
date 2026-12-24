@@ -27,7 +27,7 @@ func TestSlowSubscriberCatchesUpFromTheRecord(t *testing.T) {
 		feed.publish(delta(n, "x"))
 	}
 	var stored []uint64
-	deadline := time.After(10 * time.Second)
+	deadline := time.After(hangLimit)
 	for len(stored) < total {
 		select {
 		case <-deadline:
@@ -196,11 +196,7 @@ func TestTailDoesNotDropDeltasWhileItReads(t *testing.T) {
 	defer func() { _ = sub.Close() }()
 	live(t, sub)
 	source.armed.Store(true)
-	select {
-	case <-source.entered:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the tail never looked in the source")
-	}
+	awaitValue(t, "the tail to look in the source", source.entered)
 	feed.publish(TextDelta{Number: 1, Text: "hello"})
 	close(source.release)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

@@ -77,11 +77,7 @@ func TestCloseEndsARunPausedDuringItsModelCall(t *testing.T) {
 	if response := awaitRun(t, done); response.result.Status != RunStatusCanceled || tool.count() != 0 {
 		t.Fatalf("the paused Run settled as %q after %d Tool runs, want canceled after none", response.result.Status, tool.count())
 	}
-	select {
-	case <-s.Done():
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Session did not close")
-	}
+	awaitValue(t, "the Session to close", s.Done())
 }
 
 // The deadline of a Run counts while it is paused.
@@ -141,11 +137,7 @@ func TestAResumeAfterCloseIsRefused(t *testing.T) {
 	journal := &journalTranscript{hold: make(chan struct{}), writing: make(chan struct{}, 1), holdKinds: map[EventKind]bool{EventKindTurnEnded: true}}
 	s = newSearchSession(t, model, WithTranscript(journal), WithTools(hookTool{id: "first", hook: func() { mustPause(t, s, "user") }}))
 	done := goPrompt(context.Background(), s, "go")
-	select {
-	case <-journal.writing:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the paused Run stored nothing")
-	}
+	awaitValue(t, "the paused Run to store something", journal.writing)
 	run := s.PauseState().RunID
 	ended, cancel := context.WithCancel(context.Background())
 	cancel()

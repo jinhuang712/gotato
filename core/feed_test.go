@@ -43,11 +43,7 @@ func TestPublishNeverBlocks(t *testing.T) {
 			feed.publish(delta(n, "x"))
 		}
 	}()
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("Publish waited for a subscriber that does not read")
-	}
+	awaitValue(t, "Publish to go past a subscriber that does not read", done)
 }
 
 // The Instance's stream has no number: a slow subscriber skips Events and is
@@ -259,14 +255,14 @@ func TestRetainZeroesTheTrimmedTail(t *testing.T) {
 	}
 }
 
-// publishReturns reports whether publish returns within a second.
+// publishReturns reports whether publish returns within hangLimit.
 func publishReturns(publish func()) bool {
 	done := make(chan struct{})
 	go func() { publish(); close(done) }()
 	select {
 	case <-done:
 		return true
-	case <-time.After(time.Second):
+	case <-time.After(hangLimit):
 		return false
 	}
 }

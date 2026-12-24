@@ -205,13 +205,8 @@ func TestFilterPanicDoesNotHangTheSession(t *testing.T) {
 	defer func() { _ = sub.Close() }()
 	done := make(chan error, 1)
 	go func() { _, err := s.Prompt(context.Background(), models.UserMessage("hi")); done <- err }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Prompt hung after a filter panicked")
+	if err := awaitValue(t, "Prompt to return after a filter panicked", done); err != nil {
+		t.Fatal(err)
 	}
 	endsInAnExtensionFailure(t, sub)
 }

@@ -100,9 +100,5 @@ func TestRunPartCountsAbortWritesToTheirEnd(t *testing.T) {
 	case <-time.After(20 * time.Millisecond):
 	}
 	r.aborts.Done()
-	select {
-	case <-waited:
-	case <-time.After(time.Second):
-		t.Fatal("Wait did not return after the write finished")
-	}
+	awaitValue(t, "Wait to return after the write finished", waited)
 }

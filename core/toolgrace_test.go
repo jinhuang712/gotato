@@ -54,23 +54,14 @@ func cancelOnceStarted(t *testing.T, agent *Session, started <-chan struct{}, ca
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := goPrompt(ctx, agent, "go")
-	timeout := time.After(10 * time.Second)
 	for range calls {
-		select {
-		case <-started:
-		case <-timeout:
-			t.Fatal("the Tools did not start")
-		}
+		awaitValue(t, "the Tools to start", started)
 	}
 	canceled := time.Now()
 	cancel()
-	select {
-	case ran := <-done:
-		if err := ran.err; !models.IsCode(err, models.CodeCanceled) {
-			t.Fatalf("the canceled Run's error = %v", err)
-		}
-	case <-timeout:
-		t.Fatal("the canceled Run did not settle")
+	ran := awaitValue(t, "the canceled Run to settle", done)
+	if err := ran.err; !models.IsCode(err, models.CodeCanceled) {
+		t.Fatalf("the canceled Run's error = %v", err)
 	}
 	return time.Since(canceled)
 }

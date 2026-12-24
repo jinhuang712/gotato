@@ -287,11 +287,7 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 		_, err := a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "go"})
 		result <- err
 	}()
-	select {
-	case <-started:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the tool did not start")
-	}
+	testkit.Receive(t, "the tool to start", started)
 	child, err := b.Fork(ctx, host.ForkRequest{SessionID: s.ID})
 	if err != nil {
 		t.Fatal(err)

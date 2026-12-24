@@ -74,7 +74,7 @@ func TestACopyClaimedUnderAnOldNameIsLoadedAgain(t *testing.T) {
 		response, _ := runner.Run(context.Background(), host.RunRequest{Prompt: "one"})
 		done <- response
 	}()
-	waitChan(t, "the release of the first Run", release.entered)
+	testkit.Receive(t, "the release of the first Run", release.entered)
 	faults.fail("Beat", true)
 	testkit.Eventually(t, "the Instance to lapse", runner.Lapsed)
 	// The row must be past its TTL in the store too, or the next beat renews it.

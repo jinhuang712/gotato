@@ -34,7 +34,7 @@ func TestSplitLinesWithALimitBelowTheFirstRune(t *testing.T) {
 		if want := []string{"日", "本", "a", "日", "b", "日", "b", "日", "b"}; !reflect.DeepEqual(got, want) {
 			t.Errorf("SplitLines = %q, want %q", got, want)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("SplitLines does not end when the limit is below one rune")
 	}
 }

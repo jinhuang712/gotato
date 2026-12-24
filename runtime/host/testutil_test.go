@@ -84,15 +84,6 @@ func newRunnerOn(t *testing.T, st store.Store, agent profile.AgentProfile, mutat
 	return runnerOf(t, cfg)
 }
 
-func waitChan(t *testing.T, what string, ch <-chan struct{}) {
-	t.Helper()
-	select {
-	case <-ch:
-	case <-time.After(testkit.HangLimit):
-		t.Fatalf("waited %s in vain for %s", testkit.HangLimit, what)
-	}
-}
-
 type stranger struct{}
 
 func refused(ctx context.Context) bool { return ctx.Value(stranger{}) != nil }
@@ -177,11 +168,7 @@ func holdBeforeReleaseOn(t *testing.T, st store.Store) settledRun {
 		result, _ := runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: "hello"})
 		done <- result
 	}()
-	select {
-	case <-hold.reached:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Run never reached the end")
-	}
+	testkit.Receive(t, "the Run to reach the end", hold.reached)
 	return settledRun{runner: runner, id: id, hold: hold, done: done}
 }
 
@@ -221,13 +208,7 @@ func startRun(t *testing.T, runner *host.Runner, id, prompt string) chan host.Ru
 
 func settled(t *testing.T, done chan host.RunResponse) host.RunResponse {
 	t.Helper()
-	select {
-	case result := <-done:
-		return result
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Run did not settle")
-		return host.RunResponse{}
-	}
+	return testkit.Receive(t, "the Run to settle", done)
 }
 
 // runBehindAHeldOne is a Session with a Run held in its model call for the

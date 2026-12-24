@@ -25,7 +25,7 @@ func TestASlowPauseBetweenTwoRunsIsNotLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.release()
-	waitChan(t, "the Run to settle", hold.reached)
+	testkit.Receive(t, "the Run to settle", hold.reached)
 	asked := make(chan struct{}, 8)
 	f.SetBeforePause(func() { asked <- struct{}{} })
 	paused := make(chan core.PauseState, 1)
@@ -37,7 +37,7 @@ func TestASlowPauseBetweenTwoRunsIsNotLost(t *testing.T) {
 		}
 		paused <- state
 	}()
-	waitChan(t, "the pause to find the ending Run", asked)
+	testkit.Receive(t, "the pause to find the ending Run", asked)
 	close(hold.proceed)
 	settled(t, done)
 	state := <-paused

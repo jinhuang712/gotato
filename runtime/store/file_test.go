@@ -115,7 +115,7 @@ func TestFileStoreBeatDoesNotBlockAppend(t *testing.T) {
 		if err != nil {
 			t.Error(err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(testkit.HangLimit):
 		t.Error("an Append waited for a heartbeat")
 		appended = nil
 	}

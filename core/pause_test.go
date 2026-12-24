@@ -5,7 +5,6 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -47,13 +46,7 @@ func hookModelOf(scripts ...[]models.ModelEvent) *hookModel {
 
 func awaitRun(t *testing.T, done <-chan promptResponse) promptResponse {
 	t.Helper()
-	select {
-	case response := <-done:
-		return response
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Run did not settle")
-		return promptResponse{}
-	}
+	return awaitValue(t, "the Run to settle", done)
 }
 
 func completed(t *testing.T, done <-chan promptResponse) RunResult {

@@ -49,7 +49,7 @@ func TestAPauseReachesARunThatIsStarting(t *testing.T) {
 	slow.entered = entered
 	slow.mu.Unlock()
 	done := p.run(ctx)
-	waitChan(t, "the Run to load its Session", entered)
+	testkit.Receive(t, "the Run to load its Session", entered)
 
 	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
 	defer cancel()
@@ -94,7 +94,7 @@ func TestAResumeBetweenTwoRunsReleasesTheNext(t *testing.T) {
 			set(f.Runner, hold.hook)
 			done, first := f.pauseAndSteer(t, "user")
 			f.release()
-			waitChan(t, "the Run to settle", hold.reached)
+			testkit.Receive(t, "the Run to settle", hold.reached)
 			resumed := make(chan error, 1)
 			go func() {
 				_, err := f.ResumeSession(context.Background(), f.id, first, "user")
@@ -144,7 +144,7 @@ func TestAPauseOfARunThatIsEndingHoldsTheNext(t *testing.T) {
 				t.Fatal(err)
 			}
 			f.release()
-			waitChan(t, "the Run to settle", hold.reached)
+			testkit.Receive(t, "the Run to settle", hold.reached)
 
 			if _, err := f.PauseSession(ctx, f.id, going.RunID, "user"); !errors.Is(err, host.ErrNoRun) {
 				t.Fatalf("PauseSession of the ending Run by its ID = %v, want ErrNoRun", err)
@@ -167,7 +167,7 @@ func TestAPauseOfARunThatIsEndingHoldsTheNext(t *testing.T) {
 				paused <- answer{state, err}
 			}()
 			// The Run that follows may end before a pause that comes late.
-			waitChan(t, "the pause to find the ending Run", asked)
+			testkit.Receive(t, "the pause to find the ending Run", asked)
 			close(hold.proceed)
 			got := <-paused
 			settled(t, done)
@@ -250,12 +250,12 @@ func TestAResumeReachesARunThatWaitsBehindAnother(t *testing.T) {
 				}
 			}
 			f.release()
-			waitChan(t, "the paused Run to be over", hold.reached)
+			testkit.Receive(t, "the paused Run to be over", hold.reached)
 			if when == "before the other Run" {
 				resume()
 			}
 			close(hold.proceed)
-			waitChan(t, "the other Run to call the model", between.other.reached)
+			testkit.Receive(t, "the other Run to call the model", between.other.reached)
 			if when == "during the other Run" {
 				resume()
 			}
@@ -307,7 +307,7 @@ func TestAnAbortOfASettledRunLeavesTheNextAlone(t *testing.T) {
 	f.SetBeforeDetach(hold.hook)
 	done, first := f.pauseAndSteer(t, "user")
 	f.release()
-	waitChan(t, "the Run to settle", hold.reached)
+	testkit.Receive(t, "the Run to settle", hold.reached)
 	if err := f.AbortSession(ctx, f.id, host.AbortRun(first)); !errors.Is(err, host.ErrNoRun) {
 		t.Errorf("AbortRun of the settled Run = %v, want ErrNoRun", err)
 	}
@@ -342,7 +342,7 @@ func TestAPauseBetweenTwoRunsHoldsTheOneThatGoesNext(t *testing.T) {
 			set(f.Runner, hold.hook)
 			between := f.withAnotherWaiting(t)
 			f.release()
-			waitChan(t, "the Run to settle", hold.reached)
+			testkit.Receive(t, "the Run to settle", hold.reached)
 			short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
 			defer cancel()
 			if _, err := f.PauseSession(short, f.id, "", "user"); !errors.Is(err, context.DeadlineExceeded) {
@@ -392,15 +392,15 @@ func TestAPauseCallAnswersForTheRunGoingAfterItsRead(t *testing.T) {
 		}
 		answered <- state
 	}()
-	waitChan(t, "the call to read the store", read.reached)
+	testkit.Receive(t, "the call to read the store", read.reached)
 	f.release()
 	settled(t, between.steered)
-	waitChan(t, "the other Run to call the model", between.other.reached)
+	testkit.Receive(t, "the other Run to call the model", between.other.reached)
 	close(read.proceed)
 	var state core.PauseState
 	select {
 	case state = <-answered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testkit.HangLimit):
 		t.Error("PauseState waits for a Run that waits itself")
 	}
 	if _, err := f.ResumeSession(ctx, f.id, between.paused, "user"); err != nil {

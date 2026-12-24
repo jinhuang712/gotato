@@ -44,13 +44,9 @@ func TestAMessageWhileARunIsEndingRunsInTheNextRun(t *testing.T) {
 	if first := <-held.done; first.FinalText != "echo: hello" {
 		t.Fatalf("first Run = %q", first.FinalText)
 	}
-	select {
-	case got := <-answered:
-		if got.err != nil || got.result.Queued || got.result.Run == nil || got.result.Run.FinalText != "echo: again" {
-			t.Fatalf("Send = %+v, %v; want a following Run answering \"echo: again\"", got.result, got.err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Send never answered")
+	got := testkit.Receive(t, "Send to answer", answered)
+	if got.err != nil || got.result.Queued || got.result.Run == nil || got.result.Run.FinalText != "echo: again" {
+		t.Fatalf("Send = %+v, %v; want a following Run answering \"echo: again\"", got.result, got.err)
 	}
 }
 
@@ -128,7 +124,7 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 	}
 	rec := testkit.RecordSubscription(sub)
 	go func() { _, _ = runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "one"}) }()
-	waitChan(t, "the first model call", inFirst)
+	testkit.Receive(t, "the first model call", inFirst)
 	// A message the first Run will not take before it fails: it is left for
 	// the Run that follows.
 	if r, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindSteer, Text: "late"}); err != nil || !r.Queued {
@@ -142,14 +138,14 @@ func TestAbortOfSettledRunMustNotStopTheFollowOnRun(t *testing.T) {
 		return first != ""
 	})
 	close(failFirst)
-	waitChan(t, "the first Run's release write", releaseHold.entered)
+	testkit.Receive(t, "the first Run's release write", releaseHold.entered)
 	// The first Run is settled and its end is stored; only its save is held.
 	abortErr := runner.AbortSession(ctx, s.ID, host.AbortRun(first))
 	close(releaseHold.proceed)
 	if !errors.Is(abortErr, host.ErrNoRun) {
 		t.Errorf("AbortRun(settled run) = %v, want ErrNoRun", abortErr)
 	}
-	waitChan(t, "second model call", inSecond)
+	testkit.Receive(t, "second model call", inSecond)
 	close(leaveSecond)
 	if !testkit.Within(testkit.HangLimit, func() bool { return len(rec.OfKind(core.EventKindRunEnded)) >= 2 }) {
 		t.Fatalf("follow-on Run never ended; kinds %v, model calls %d", rec.Kinds(), model.Calls())

@@ -123,11 +123,7 @@ func startHeldRuns(t *testing.T, ctx context.Context, runner *host.Runner, model
 		}()
 	}
 	for range 2 {
-		select {
-		case <-model.started:
-		case <-time.After(5 * time.Second):
-			t.Fatal("the model was not called twice")
-		}
+		testkit.Receive(t, "the model to be called twice", model.started)
 	}
 	return results
 }
@@ -159,13 +155,9 @@ func requireRefusedAsOverloaded(t *testing.T, runner *host.Runner, idleID string
 func requireHeldRunsComplete(t *testing.T, results <-chan host.RunResponse) {
 	t.Helper()
 	for range 2 {
-		select {
-		case result := <-results:
-			if result.Result.Status != core.RunStatusCompleted {
-				t.Fatalf("held run = %+v", result)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("held run did not end")
+		result := testkit.Receive(t, "the held Run to end", results)
+		if result.Result.Status != core.RunStatusCompleted {
+			t.Fatalf("held run = %+v", result)
 		}
 	}
 }
@@ -280,7 +272,7 @@ func TestActivationLimitHoldsForABurstOfCreatingRuns(t *testing.T) {
 		})
 	}
 	refused := 0
-	deadline := time.After(5 * time.Second)
+	deadline := time.After(testkit.HangLimit)
 	for refused < 4 {
 		select {
 		case err := <-errs:

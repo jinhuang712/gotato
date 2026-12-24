@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -14,11 +15,7 @@ import (
 func awaitArrivals(t *testing.T, arrive chan string, count int) {
 	t.Helper()
 	for i := range count {
-		select {
-		case <-arrive:
-		case <-time.After(3 * time.Second):
-			t.Fatalf("only %d of %d Tools were running at once", i, count)
-		}
+		awaitValue(t, fmt.Sprintf("%d Tools to run at once, with %d of them running", count, i), arrive)
 	}
 }
 
@@ -66,15 +63,10 @@ func TestParallelToolsCommitInSourceOrder(t *testing.T) {
 	// channel the worker has already sent on, and this margin covers that hop.
 	time.Sleep(50 * time.Millisecond)
 	close(slowRelease)
-	requireSettled(t, done, "parallel batch did not settle")
-	var order toolOrder
-	select {
-	case order = <-observed:
-		if order.err != nil {
-			t.Fatal(order.err)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("Event stream did not reach run_ended")
+	requireSettled(t, done, "the parallel batch to settle")
+	order := awaitValue(t, "the Event stream to reach run_ended", observed)
+	if order.err != nil {
+		t.Fatal(order.err)
 	}
 	if tracker.peakValue() != 2 {
 		t.Fatalf("parallel peak = %d", tracker.peakValue())
@@ -127,17 +119,12 @@ func observeToolOrder(events Subscription) <-chan toolOrder {
 	return observed
 }
 
-// requireSettled fails the test when the Run of a batch has not ended well
-// within three seconds.
-func requireSettled(t *testing.T, done <-chan promptResponse, failure string) {
+// requireSettled fails the test when the Run of a batch has not ended well.
+func requireSettled(t *testing.T, done <-chan promptResponse, what string) {
 	t.Helper()
-	select {
-	case response := <-done:
-		if response.err != nil {
-			t.Fatal(response.err)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal(failure)
+	response := awaitValue(t, what, done)
+	if response.err != nil {
+		t.Fatal(response.err)
 	}
 }
 
@@ -169,13 +156,9 @@ func TestSequentialToolRunsAlone(t *testing.T) {
 	// one is held would mean the guard ran alongside another Tool.
 	expectArrival := func(want string) {
 		t.Helper()
-		select {
-		case got := <-arrive:
-			if got != want {
-				t.Fatalf("Tool arrival = %q, want %q", got, want)
-			}
-		case <-time.After(3 * time.Second):
-			t.Fatalf("Tool %q did not start", want)
+		got := awaitValue(t, fmt.Sprintf("Tool %q to start", want), arrive)
+		if got != want {
+			t.Fatalf("Tool arrival = %q, want %q", got, want)
 		}
 	}
 	assertAlone := func() {
@@ -196,7 +179,7 @@ func TestSequentialToolRunsAlone(t *testing.T) {
 	expectArrival("b")
 	close(bRelease)
 
-	requireSettled(t, done, "sequential batch did not settle")
+	requireSettled(t, done, "the sequential batch to settle")
 	if tracker.peakValue() != 1 {
 		t.Fatalf("a Sequential Tool ran alongside others: peak = %d", tracker.peakValue())
 	}
@@ -233,7 +216,7 @@ func TestParallelWorkerBoundIsRespected(t *testing.T) {
 	}
 	close(release)
 	awaitArrivals(t, arrive, 2)
-	requireSettled(t, done, "bounded batch did not settle")
+	requireSettled(t, done, "the bounded batch to settle")
 	if tracker.peakValue() != 2 {
 		t.Fatalf("worker bound not exercised: peak = %d", tracker.peakValue())
 	}

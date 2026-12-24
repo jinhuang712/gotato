@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 
@@ -136,12 +135,7 @@ func TestSinkThatNeverReadsDoesNotSlowTheSession(t *testing.T) {
 	}
 
 	close(gate)
-	var out outcome
-	select {
-	case out = <-done:
-	case <-time.After(30 * time.Second):
-		t.Fatal("StreamRun did not return after its sink went on")
-	}
+	out := testkit.Receive(t, "StreamRun to return after its sink went on", done)
 	if out.err != nil || out.result.Result.Status != core.RunStatusCompleted {
 		t.Fatalf("the Run = %+v, %v", out.result.Result, out.err)
 	}

@@ -108,15 +108,15 @@ func TestCloseDoesNotWaitBehindAStalledMessage(t *testing.T) {
 		defer close(sent)
 		_, _ = p.Send(ctx, host.MessageRequest{SessionID: p.id, Text: "steer"})
 	}()
-	waitChan(t, "the message to be stuck in the store", queued.entered)
+	testkit.Receive(t, "the message to be stuck in the store", queued.entered)
 	closed := make(chan struct{})
 	go func() {
 		defer close(closed)
 		_ = p.Close(ctx)
 	}()
-	waitChan(t, "Close to return", closed)
+	testkit.Receive(t, "Close to return", closed)
 	close(queued.proceed)
-	waitChan(t, "Send to return", sent)
+	testkit.Receive(t, "Send to return", sent)
 	if response := settled(t, done); response.Result.Status == core.RunStatusCompleted || p.tool.Calls() != 0 {
 		t.Fatalf("the paused Run = %+v after %d Tool runs, want stopped before its Tool", response.Result, p.tool.Calls())
 	}
@@ -177,7 +177,7 @@ func TestNoCallChangesAPauseOnceTheRunnerCloses(t *testing.T) {
 					t.Error("the Tool ran once the Runner closed")
 				}
 				close(closing.proceed)
-				waitChan(t, "Close to return", closed)
+				testkit.Receive(t, "Close to return", closed)
 				if name == "pause" {
 					// Nothing pauses the Run, and Close leaves it to its end.
 					p.tool.Handler = nil
@@ -215,7 +215,7 @@ func TestNoCallChangesAPauseOnceTheRunnerCloses(t *testing.T) {
 			t.Errorf("duplicate resume during Close = %v, want ErrNoRun", err)
 		}
 		close(closing.proceed)
-		waitChan(t, "Close to return", closed)
+		testkit.Receive(t, "Close to return", closed)
 		p.release()
 		if response := settled(t, done); response.Result.Status != core.RunStatusCompleted {
 			t.Fatalf("an unpaused Run hit by a late resume during Close = %+v, want completed", response.Result)

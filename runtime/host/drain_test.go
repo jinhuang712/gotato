@@ -279,13 +279,9 @@ func TestDrainCancelsQueuedRun(t *testing.T) {
 	if elapsed := time.Since(start); elapsed > time.Second {
 		t.Fatalf("drain waited %v for a queued run", elapsed)
 	}
-	select {
-	case result := <-queued:
-		if result.Result.Status != core.RunStatusCanceled {
-			t.Fatalf("queued status = %q, want canceled", result.Result.Status)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("drain left the queued run running")
+	result := testkit.Receive(t, "the drain to end the queued Run", queued)
+	if result.Result.Status != core.RunStatusCanceled {
+		t.Fatalf("queued status = %q, want canceled", result.Result.Status)
 	}
 }
 
@@ -316,7 +312,7 @@ func TestDrainMustWaitForACompactionInFlight(t *testing.T) {
 		_, err := runner.Compact(ctx, s.ID, compaction.CompactConfig{KeepMessages: 1})
 		compacted <- err
 	}()
-	waitChan(t, "the compaction's write", hold.entered)
+	testkit.Receive(t, "the compaction's write", hold.entered)
 	drained := make(chan error, 1)
 	go func() { drained <- runner.Drain(ctx) }()
 	select {

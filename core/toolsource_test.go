@@ -7,7 +7,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -272,13 +271,9 @@ func TestASlowToolSourceDoesNotBlockTools(t *testing.T) {
 	<-source.entered
 	listed := make(chan []models.ToolSpec, 1)
 	go func() { listed <- session.Tools() }()
-	select {
-	case got := <-listed:
-		if len(got) != 1 || got[0].ID != "demo.echo" {
-			t.Fatalf("Tools = %+v, want the last set", got)
-		}
-	case <-time.After(100 * time.Millisecond):
-		t.Fatal("Tools waited for a ToolSource")
+	got := awaitValue(t, "Tools to answer without waiting for a ToolSource", listed)
+	if len(got) != 1 || got[0].ID != "demo.echo" {
+		t.Fatalf("Tools = %+v, want the last set", got)
 	}
 	release()
 	if err := <-done; err != nil {

@@ -60,11 +60,7 @@ func startHeldAgent(t *testing.T, agent profile.AgentProfile, mutate ...func(*ho
 		result, _ := runner.Run(context.Background(), host.RunRequest{SessionID: rig.id, Prompt: "hello"})
 		rig.done <- result
 	}()
-	select {
-	case <-rig.hold.reached:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Run never settled")
-	}
+	testkit.Receive(t, "the Run to settle", rig.hold.reached)
 	return rig
 }
 
@@ -72,13 +68,7 @@ func startHeldAgent(t *testing.T, agent profile.AgentProfile, mutate ...func(*ho
 func (r *handoffRig) release(t *testing.T) host.RunResponse {
 	t.Helper()
 	close(r.hold.proceed)
-	select {
-	case result := <-r.done:
-		return result
-	case <-time.After(5 * time.Second):
-		t.Fatal("the held Run did not return")
-		return host.RunResponse{}
-	}
+	return testkit.Receive(t, "the held Run to return", r.done)
 }
 
 // waitFollowingRun waits until the held Run and the one that follows it have
@@ -299,13 +289,9 @@ func TestSendDoesNotSpinOnALiveSessionThatRefuses(t *testing.T) {
 		t.Fatalf("Send went round its loop %d times while the Run was held", n)
 	}
 	rig.release(t)
-	select {
-	case err := <-sent:
-		if err != nil {
-			t.Fatalf("Send = %v", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Send did not return after the Run was released")
+	err := testkit.Receive(t, "Send to return after the Run was released", sent)
+	if err != nil {
+		t.Fatalf("Send = %v", err)
 	}
 }
 

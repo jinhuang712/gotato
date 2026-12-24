@@ -102,13 +102,9 @@ func TestQueuedRunIsCancelable(t *testing.T) {
 	// registered), settling it as canceled instead of leaving it invisible.
 	testkit.Eventually(t, "one active Run", func() bool { return runner.ActiveRuns() == 1 })
 	testkit.Eventually(t, "a Run to abort", func() bool { return runner.AbortSession(ctx, id) == nil })
-	select {
-	case result := <-queued:
-		if result.Result.Status != core.RunStatusCanceled {
-			t.Fatalf("queued status = %q err=%v, want canceled", result.Result.Status, result.Result.Error)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("queued run was not canceled")
+	result := testkit.Receive(t, "the queued Run to be canceled", queued)
+	if result.Result.Status != core.RunStatusCanceled {
+		t.Fatalf("queued status = %q err=%v, want canceled", result.Result.Status, result.Result.Error)
 	}
 }
 
@@ -189,13 +185,9 @@ func TestAbortSessionReachesRunLoadingSession(t *testing.T) {
 	if err := runner.AbortSession(context.Background(), "loading-1"); err != nil {
 		t.Fatalf("AbortSession while loading = %v", err)
 	}
-	select {
-	case runErr := <-resultCh:
-		if !errors.Is(runErr, context.Canceled) {
-			t.Fatalf("run error = %v", runErr)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("Run did not return after AbortSession")
+	runErr := testkit.Receive(t, "the Run to return after AbortSession", resultCh)
+	if !errors.Is(runErr, context.Canceled) {
+		t.Fatalf("run error = %v", runErr)
 	}
 }
 

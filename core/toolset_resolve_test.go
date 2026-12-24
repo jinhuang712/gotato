@@ -36,19 +36,11 @@ func TestNewSessionCancelsAResolutionInProgress(t *testing.T) {
 			WithToolSet(set))
 		done <- err
 	}()
-	select {
-	case <-set.entered:
-	case <-time.After(3 * time.Second):
-		t.Fatal("the resolution never reached the ToolSet")
-	}
+	awaitValue(t, "the resolution to reach the ToolSet", set.entered)
 	cancel()
-	select {
-	case err := <-done:
-		if !models.IsCode(err, models.CodeCanceled) {
-			t.Fatalf("err = %v, want canceled", err)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("NewSession did not return after the context ended")
+	err := awaitValue(t, "NewSession to return after the context ended", done)
+	if !models.IsCode(err, models.CodeCanceled) {
+		t.Fatalf("err = %v, want canceled", err)
 	}
 }
 
@@ -103,7 +95,7 @@ func (b *barrier) arrive() error {
 	select {
 	case <-open:
 		return nil
-	case <-time.After(20 * time.Second):
+	case <-time.After(hangLimit):
 		return errors.New("ToolSets did not resolve at the same time")
 	}
 }
@@ -247,19 +239,11 @@ func TestACanceledRunStopsAParallelResolution(t *testing.T) {
 	defer cancel()
 	done := goPrompt(ctx, agent, "two")
 	for range n {
-		select {
-		case <-entered:
-		case <-time.After(10 * time.Second):
-			t.Fatal("the ToolSets did not all start resolving")
-		}
+		awaitValue(t, "all the ToolSets to start resolving", entered)
 	}
 	cancel()
-	select {
-	case ran := <-done:
-		if err := ran.err; err == nil {
-			t.Fatal("a canceled resolution did not fail the Run")
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the Run did not return after cancel")
+	ran := awaitValue(t, "the Run to return after cancel", done)
+	if err := ran.err; err == nil {
+		t.Fatal("a canceled resolution did not fail the Run")
 	}
 }

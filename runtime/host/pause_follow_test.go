@@ -272,7 +272,7 @@ func TestAPauseOfACompletedRunHoldsTheRunThatFollows(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.release()
-	waitChan(t, "the Run to settle", hold.reached)
+	testkit.Receive(t, "the Run to settle", hold.reached)
 	if sent, err := f.Send(ctx, host.MessageRequest{SessionID: f.id, Text: "late"}); err != nil || !sent.Queued {
 		t.Fatalf("Send = %+v, %v; want queued", sent, err)
 	}
@@ -315,7 +315,7 @@ func TestAPauseGoesDownAChainOfRuns(t *testing.T) {
 	if _, err := f.ResumeSession(ctx, f.id, first, "user"); err != nil {
 		t.Fatal(err)
 	}
-	waitChan(t, "the second Run to call the model", calling.reached)
+	testkit.Receive(t, "the second Run to call the model", calling.reached)
 	if state, err := f.PauseSession(ctx, f.id, second, "user"); err != nil || state.RunID != second {
 		t.Fatalf("PauseSession = %+v, %v", state, err)
 	}
@@ -356,7 +356,7 @@ func TestARefusedInterruptReachesThePausedRunThatFollows(t *testing.T) {
 	f.SetBeforeRelease(release.hook)
 	done, first := f.pauseAndSteer(t, "user")
 	f.release()
-	waitChan(t, "the Run to settle", detach.reached)
+	testkit.Receive(t, "the Run to settle", detach.reached)
 	type answer struct {
 		result host.MessageResult
 		err    error
@@ -369,16 +369,12 @@ func TestARefusedInterruptReachesThePausedRunThatFollows(t *testing.T) {
 	// The settled Run refuses the Interrupt without an Event to wait for.
 	time.Sleep(20 * time.Millisecond)
 	close(detach.proceed)
-	waitChan(t, "the Run to be detached", release.reached)
+	testkit.Receive(t, "the Run to be detached", release.reached)
 	close(release.proceed)
 	settled(t, done)
-	select {
-	case got := <-answered:
-		if got.err != nil || !got.result.Queued {
-			t.Fatalf("Send = %+v, %v; want queued", got.result, got.err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Error("the Interrupt waits for the end of the paused Run")
+	got := testkit.Receive(t, "the Interrupt to be answered before the paused Run ends", answered)
+	if got.err != nil || !got.result.Queued {
+		t.Fatalf("Send = %+v, %v; want queued", got.result, got.err)
 	}
 	state := f.awaitWaiting(t)
 	if state.RunID == first || f.model.Calls() != 1 {

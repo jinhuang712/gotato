@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 
@@ -245,13 +245,8 @@ func (r *rig) settled(request host.RunRequest) (host.RunResponse, error) {
 		res, err := r.runner.Run(context.Background(), request)
 		done <- outcome{res, err}
 	}()
-	select {
-	case o := <-done:
-		return o.res, o.err
-	case <-time.After(10 * time.Second):
-		r.t.Fatal("the Run did not settle")
-		return host.RunResponse{}, nil
-	}
+	o := testkit.Receive(r.t, "the Run to settle", done)
+	return o.res, o.err
 }
 
 // wantSettled checks that a Run that met a fault ended with a status that is

@@ -187,7 +187,7 @@ func startIdleCompaction(t *testing.T, bounds host.Bounds) idleCompaction {
 		c.clock.Advance(55 * time.Minute)
 		close(c.ended)
 	}()
-	waitChan(t, "the idle compaction to ask for a Recap", model.started)
+	testkit.Receive(t, "the idle compaction to ask for a Recap", model.started)
 	return c
 }
 
@@ -195,7 +195,7 @@ func startIdleCompaction(t *testing.T, bounds host.Bounds) idleCompaction {
 // canceled compaction in the Record and no Segment.
 func (c idleCompaction) isCanceled(t *testing.T) {
 	t.Helper()
-	waitChan(t, "the idle compaction to end", c.ended)
+	testkit.Receive(t, "the idle compaction to end", c.ended)
 	kinds := storedKinds(t, testkit.AsStore(c.store), c.id)
 	if count(kinds, core.EventKindCompactionStarted) != 1 || count(kinds, core.EventKindCompactionFailed) != 1 || count(kinds, core.EventKindSegmentClosed) != 0 {
 		t.Fatalf("stored Events %v, want one canceled compaction and no Segment", kinds)

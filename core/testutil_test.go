@@ -112,27 +112,38 @@ func finalScript(text string) []models.ModelEvent {
 	return []models.ModelEvent{{Kind: models.ModelEventKindTextDelta, Text: text}, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonEndTurn}}
 }
 
+// hangLimit is testkit.HangLimit for the tests inside this package, which
+// testkit imports.
+const hangLimit = 30 * time.Second
+
 // eventually waits until ok holds, and fails the test when it does not. It is
-// testkit.Eventually for the tests inside this package, which testkit imports.
+// testkit.Eventually for the tests inside this package.
 func eventually(t *testing.T, what string, ok func() bool) {
 	t.Helper()
-	const limit = 30 * time.Second
-	for deadline := time.Now().Add(limit); !ok(); time.Sleep(time.Millisecond) {
+	for deadline := time.Now().Add(hangLimit); !ok(); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
-			t.Fatalf("waited %s in vain for %s", limit, what)
+			t.Fatalf("waited %s in vain for %s", hangLimit, what)
 		}
 	}
 }
 
-func waitForCall(t *testing.T, started chan int, want int) {
+// awaitValue waits for a value of from, or for its end. It is testkit.Receive for
+// the tests inside this package.
+func awaitValue[T any](t *testing.T, what string, from <-chan T) (value T) {
 	t.Helper()
 	select {
-	case got := <-started:
-		if got != want {
-			t.Fatalf("Model call index = %d, want %d", got, want)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatalf("Model call %d never started", want)
+	case value = <-from:
+	case <-time.After(hangLimit):
+		t.Fatalf("waited %s in vain for %s", hangLimit, what)
+	}
+	return value
+}
+
+func waitForCall(t *testing.T, started chan int, want int) {
+	t.Helper()
+	got := awaitValue(t, fmt.Sprintf("Model call %d to start", want), started)
+	if got != want {
+		t.Fatalf("Model call index = %d, want %d", got, want)
 	}
 }
 

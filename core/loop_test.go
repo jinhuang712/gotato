@@ -84,20 +84,11 @@ func TestInterruptCutsTheModelCallShortAndStartsTheNextTurn(t *testing.T) {
 		}
 		done <- result
 	}()
-	select {
-	case <-model.hanging:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the model call never started")
-	}
+	awaitValue(t, "the model call to start", model.hanging)
 	if err := session.Interrupt(context.Background(), models.UserMessage("do B instead")); err != nil {
 		t.Fatal(err)
 	}
-	var result RunResult
-	select {
-	case result = <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the interrupted Run did not settle")
-	}
+	result := awaitValue(t, "the interrupted Run to settle", done)
 	if result.Status != RunStatusCompleted || models.TextOf(*result.FinalMessage) != "B done" {
 		t.Fatalf("result = %+v", result)
 	}
@@ -179,22 +170,14 @@ func TestInterruptLetsARunningToolFinish(t *testing.T) {
 		}
 		done <- result
 	}()
-	select {
-	case <-tool.started:
-	case <-time.After(2 * time.Second):
-		t.Fatal("the tool never started")
-	}
+	awaitValue(t, "the tool to start", tool.started)
 	if err := session.Interrupt(context.Background(), models.UserMessage("change of plans")); err != nil {
 		t.Fatal(err)
 	}
 	close(tool.release)
-	select {
-	case result := <-done:
-		if result.Status != RunStatusCompleted {
-			t.Fatalf("result = %+v", result)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("the Run did not settle")
+	result := awaitValue(t, "the Run to settle", done)
+	if result.Status != RunStatusCompleted {
+		t.Fatalf("result = %+v", result)
 	}
 	if tool.canceled {
 		t.Fatal("an Interrupt canceled the running tool")

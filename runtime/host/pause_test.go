@@ -211,7 +211,7 @@ func TestPauseCallsDoNotWaitBehindAStalledMessage(t *testing.T) {
 		defer close(sent)
 		_, _ = p.Send(ctx, host.MessageRequest{SessionID: p.id, Text: "steer"})
 	}()
-	waitChan(t, "the message to be stuck in the store", queued.entered)
+	testkit.Receive(t, "the message to be stuck in the store", queued.entered)
 	answered := make(chan struct{})
 	go func() {
 		defer close(answered)
@@ -227,12 +227,12 @@ func TestPauseCallsDoNotWaitBehindAStalledMessage(t *testing.T) {
 	}()
 	select {
 	case <-answered:
-	case <-time.After(2 * time.Second):
+	case <-time.After(testkit.HangLimit):
 		t.Error("the pause calls wait behind the message")
 	}
 	close(queued.proceed)
-	waitChan(t, "the pause calls to answer", answered)
-	waitChan(t, "Send to return", sent)
+	testkit.Receive(t, "the pause calls to answer", answered)
+	testkit.Receive(t, "Send to return", sent)
 	if _, err := p.ResumeSession(ctx, p.id, state.RunID, "user"); err != nil {
 		t.Fatal(err)
 	}

@@ -134,11 +134,11 @@ func startResolving(t *testing.T) resolvingRun {
 
 func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
-	defer cancel()
+	ctx := t.Context()
 	set := resolvingSet{entered: make(chan context.Context, 1), release: make(chan struct{})}
 	agent := profile.AgentProfile{Name: "slow", Model: testkit.EchoModel{}, ToolSets: []profile.ToolSet{{Set: set}}}
-	r := runnerOf(t, host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name})
+	// The bound on a ToolSet is far off, so that it does not end what is blocked.
+	r := runnerOf(t, host.Config{Store: testkit.MemStore(), Profiles: registry(t, agent), DefaultAgent: agent.Name, ToolSetTimeout: time.Hour})
 	rec, err := r.CreateSession(ctx, host.CreateSessionRequest{Agent: agent.Name})
 	if err != nil {
 		t.Fatal(err)
@@ -159,29 +159,12 @@ func TestStreamRunAdmittedDoesNotWaitForSlowToolSet(t *testing.T) {
 		}
 		done <- err
 	}()
-	select {
-	case <-set.entered:
-	case <-ctx.Done():
-		t.Fatal("the ToolSet did not start resolving")
-	}
-	select {
-	case <-admitted:
-	case <-ctx.Done():
-		t.Fatal("admitted did not fire while Tools was blocked")
-	}
-	select {
-	case <-started:
-	case <-ctx.Done():
-		t.Fatal("RunStarted did not arrive while Tools was blocked")
-	}
+	testkit.Receive(t, "the ToolSet to start resolving", set.entered)
+	testkit.Receive(t, "admitted to fire while Tools is blocked", admitted)
+	testkit.Receive(t, "RunStarted to arrive while Tools is blocked", started)
 	close(set.release)
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-ctx.Done():
-		t.Fatal("the Run did not finish after releasing Tools")
+	if err := testkit.Receive(t, "the Run to finish after releasing Tools", done); err != nil {
+		t.Fatal(err)
 	}
 }
 
