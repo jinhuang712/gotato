@@ -29,20 +29,19 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 		return tool.Failed(failure, nil), nil
 	}
 	f := t.s.file(use.SessionID, ws, args.Path)
-	raw, err := f.read()
-	if errors.Is(err, fs.ErrNotExist) {
-		return tool.Failed(fmt.Sprintf("File not found: %s. Create a file with write.", f.shown), f.meta()), nil
-	}
-	if err != nil {
-		return tool.Failed(fmt.Sprintf("Cannot read %s: %v.", f.shown, err), f.meta()), nil
-	}
-	old := string(raw)
-	updated, places, failure := replace(old, f.shown, args)
+	var old, updated string
+	var places int
+	_, failure = f.change(func(raw []byte, err error) ([]byte, string) {
+		if failure := notEditable(f, err); failure != "" {
+			return nil, failure
+		}
+		var failure string
+		old = string(raw)
+		updated, places, failure = replace(old, f.shown, args)
+		return []byte(updated), failure
+	})
 	if failure != "" {
 		return tool.Failed(failure, f.meta()), nil
-	}
-	if _, err := f.replace([]byte(updated)); err != nil {
-		return tool.Failed(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
 	}
 	added, removed := lineCounts(old, updated)
 	text := fmt.Sprintf("Edited %s (+%d -%d)", f.shown, added, removed)
@@ -54,6 +53,17 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 			"where edit sends the old lines and the new.", removed, count, f.shown)
 	}
 	return tool.OK(text, changedMeta(f, added, removed)), nil
+}
+
+// notEditable is why f cannot be edited when a read of it gave err, or "".
+func notEditable(f file, err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, fs.ErrNotExist):
+		return fmt.Sprintf("File not found: %s. Create a file with write.", f.shown)
+	}
+	return fmt.Sprintf("Cannot read %s: %v.", f.shown, err)
 }
 
 // replace returns content with old_text replaced, once or at every place,

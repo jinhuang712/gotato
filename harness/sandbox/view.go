@@ -145,7 +145,7 @@ func (v *viewing) load(ctx context.Context, f file) (picture, string) {
 	case format.mime == "":
 		return picture{}, v.t.s.describeNoImage(path)
 	}
-	data, err := f.read()
+	data, _, err := readWhole(f.path)
 	if err != nil {
 		return picture{}, v.t.s.describeUnreadable(path, err)
 	}

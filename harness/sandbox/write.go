@@ -34,24 +34,32 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 			return tool.Failed(fmt.Sprintf("Cannot create the Scratchpad: %v.", err), f.meta()), nil
 		}
 	}
-	old, err := f.read()
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return tool.Failed(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
+	old, content, created, failure := f.write(args)
+	if failure != "" {
+		return tool.Failed(failure, f.meta()), nil
 	}
-	content := args.Content
-	if args.Append {
-		content = string(old) + args.Content
-	}
-	created, err := f.replace([]byte(content))
-	if err != nil {
-		return tool.Failed(fmt.Sprintf("Cannot write %s: %v.", f.shown, err), f.meta()), nil
-	}
-	added, removed := lineCounts(string(old), content)
+	added, removed := lineCounts(old, content)
 	meta := changedMeta(f, added, removed)
 	if created {
 		meta[contract.MetaCreated] = "true"
 	}
-	return tool.OK(writeText(f.shown, args, len(splitLines(string(old))), added, removed), meta), nil
+	return tool.OK(writeText(f.shown, args, len(splitLines(old)), added, removed), meta), nil
+}
+
+// write makes the change that args asks of f, and returns what the file held and
+// holds now, whether it is new, or why nothing changed.
+func (f file) write(args contract.WriteArgs) (old, content string, created bool, failure string) {
+	created, failure = f.change(func(raw []byte, err error) ([]byte, string) {
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Sprintf("Cannot write %s: %v.", f.shown, err)
+		}
+		old, content = string(raw), args.Content
+		if args.Append {
+			content = old + args.Content
+		}
+		return []byte(content), ""
+	})
+	return old, content, created, failure
 }
 
 // writeText is the text of a write's result: what it did and its counts, and

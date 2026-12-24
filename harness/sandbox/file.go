@@ -24,9 +24,12 @@ const (
 var (
 	errFolder  = errors.New("it is a directory")
 	errSpecial = errors.New("it is a pipe or a device, not a file")
+	// errReadOnly and errChanged are why a file is not changed.
+	errReadOnly = errors.New("it is read-only")
+	errChanged  = errors.New("the file changed meanwhile; read it again")
 )
 
-// file is a file a call names. Every tool opens and replaces it through its
+// file is a file a call names. Every tool opens and changes it through its
 // methods, which follow a link at its path to the same place.
 type file struct {
 	// path is absolute and cleaned, as the model named it.
@@ -36,20 +39,24 @@ type file struct {
 	shown string
 	// scratch is the Scratchpad when the file lies in it, or "".
 	scratch string
+	// changing holds the files that a call changes now, for all Sessions.
+	changing *pathLocks
 }
 
 // file is the file that path names in a call of session, whose workspace is ws.
 func (s *Sandbox) file(session models.SessionID, ws, path string) file {
-	path = s.resolvePath(session, ws, path)
+	f := file{path: s.resolvePath(session, ws, path), changing: &s.changing}
+	f.shown = f.path
 	if scratch, err := s.scratchpad(session); err == nil {
-		if rel, ok := below(scratch, path); ok {
-			return file{path: path, shown: "$" + contract.ScratchpadEnv + "/" + filepath.ToSlash(rel), scratch: scratch}
+		if rel, ok := below(scratch, f.path); ok {
+			f.shown, f.scratch = "$"+contract.ScratchpadEnv+"/"+filepath.ToSlash(rel), scratch
+			return f
 		}
 	}
-	if rel, ok := below(ws, path); ok {
-		return file{path: path, shown: rel}
+	if rel, ok := below(ws, f.path); ok {
+		f.shown = rel
 	}
-	return file{path: path, shown: path}
+	return f
 }
 
 // meta is the metadata every result about f carries. A file of the Scratchpad
@@ -62,20 +69,40 @@ func (f file) meta() map[string]string {
 	return meta
 }
 
-// open opens the file at path, or says what is there instead.
+// open opens the file at path, or says what is there instead. The info is that
+// of the file it opened.
 func open(path string) (*os.File, fs.FileInfo, error) {
 	info, err := os.Stat(path)
-	switch {
-	case err != nil:
-		return nil, nil, err
-	case info.IsDir():
-		return nil, info, errFolder
-	case !info.Mode().IsRegular():
+	if err == nil {
+		err = regular(info)
+	}
+	if err != nil {
 		// [LIVENESS] opening a pipe waits for someone to write to it.
-		return nil, info, errSpecial
+		return nil, nil, err
 	}
 	f, err := os.Open(path)
-	return f, info, err
+	if err != nil {
+		return nil, nil, err
+	}
+	if info, err = f.Stat(); err == nil {
+		err = regular(info)
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, nil, err
+	}
+	return f, info, nil
+}
+
+// regular is why info is not that of a file, or nil.
+func regular(info fs.FileInfo) error {
+	switch {
+	case info.IsDir():
+		return errFolder
+	case !info.Mode().IsRegular():
+		return errSpecial
+	}
+	return nil
 }
 
 // readHead returns the first n bytes of the file at path, or all of a shorter
@@ -89,42 +116,106 @@ func readHead(path string, n int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(f, n))
 }
 
-// read returns the whole file.
-func (f file) read() ([]byte, error) {
-	opened, info, err := open(f.path)
-	if err != nil {
-		return nil, err
+// change makes what edit returns the whole of the file, creating it and its
+// folder when they are missing and keeping the mode of a file that is there, and
+// reports whether it created the file, or why nothing changed. It is the only way
+// a tool changes a file. edit is given what the file holds, or why that cannot be
+// read, which is fs.ErrNotExist when it is not there yet. It returns a failure
+// for an err it cannot go on from.
+//
+// [DATA-LOSS] the Sessions of a Daemon work on the same files, so one waits until the change of another is made.
+func (f file) change(edit func(old []byte, err error) (content []byte, failure string)) (created bool, failure string) {
+	path, err := atomicfile.Resolve(f.path)
+	if err == nil {
+		defer f.changing.lock(path)()
 	}
-	defer func() { _ = opened.Close() }()
-	// [LIVENESS] a file of any size would take the memory every Session shares.
-	if info.Size() > maxFileBytes {
-		return nil, fmt.Errorf("it is %d bytes, more than the %d a tool holds", info.Size(), maxFileBytes)
+	var old []byte
+	var seen fs.FileInfo
+	if err == nil {
+		old, seen, err = readWhole(path)
 	}
-	return io.ReadAll(opened)
+	content, failure := edit(old, err)
+	if failure != "" {
+		return false, failure
+	}
+	if err := replaceSeen(path, content, seen); err != nil {
+		return false, fmt.Sprintf("Cannot write %s: %v.", f.shown, err)
+	}
+	return seen == nil, ""
 }
 
-// replace makes content the whole of the file, creating it and its folder when
-// they are missing and keeping the mode of a file that is there, and reports
-// whether it created the file.
-func (f file) replace(content []byte) (created bool, err error) {
-	path, err := atomicfile.Resolve(f.path)
+// readWhole returns what the file at path holds, and the file as it was when the
+// read began.
+func readWhole(path string) ([]byte, fs.FileInfo, error) {
+	f, info, err := open(path)
 	if err != nil {
-		return false, err
+		return nil, nil, err
 	}
+	defer func() { _ = f.Close() }()
+	// [LIVENESS] a file of any size would take the memory every Session shares.
+	if info.Size() > maxFileBytes {
+		return nil, nil, fmt.Errorf("it is %d bytes, more than the %d a tool holds", info.Size(), maxFileBytes)
+	}
+	// A file may grow, and one of the system may state no size at all.
+	data, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
+	if err == nil && len(data) > maxFileBytes {
+		err = fmt.Errorf("it is more than the %d bytes a tool holds", maxFileBytes)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	return data, info, nil
+}
+
+// replaceSeen replaces the file at path, which a read found as seen, nil for
+// none, unless it is another by now.
+func replaceSeen(path string, content []byte, seen fs.FileInfo) error {
 	mode := os.FileMode(fileMode)
-	info, err := os.Stat(path)
-	switch {
-	case err == nil:
-		mode = info.Mode().Perm()
-	case errors.Is(err, fs.ErrNotExist):
-		created = true
-	default:
-		return false, err
+	if seen != nil {
+		mode = seen.Mode().Perm()
+		if err := writable(path); err != nil {
+			return err
+		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
-		return false, fmt.Errorf("create the directory: %w", err)
+		return fmt.Errorf("create the directory: %w", err)
 	}
-	return created, atomicfile.Write(path, content, mode)
+	// [LIMITATION] no system replaces a file only if it is still the same, so a change that falls between this look and the rename is lost.
+	return atomicfile.WriteIf(path, content, mode, func() error { return stillThere(path, seen) })
+}
+
+// writable refuses a file that may not be written to. A rename asks for no more
+// than a right on the folder, and would replace it all the same.
+func writable(path string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	switch {
+	case err == nil:
+		return f.Close()
+	case errors.Is(err, fs.ErrPermission):
+		return errReadOnly
+	}
+	// Any other reason, such as that the file is a program that runs, does not keep a rename from taking its place.
+	return nil
+}
+
+// stillThere returns errChanged when the file at path is not as it was seen, nil
+// for none.
+func stillThere(path string, seen fs.FileInfo) error {
+	now, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		now, err = nil, nil
+	}
+	if err != nil {
+		return err
+	}
+	if now == nil && seen == nil {
+		return nil
+	}
+	// [DATA-LOSS] a person or a command may have changed the file since it was read, and its new text would be replaced unseen.
+	if now == nil || seen == nil || !os.SameFile(now, seen) || now.Size() != seen.Size() || !now.ModTime().Equal(seen.ModTime()) {
+		return errChanged
+	}
+	return nil
 }
 
 // below returns where path lies relative to dir, and whether it lies below dir:

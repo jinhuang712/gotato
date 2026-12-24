@@ -90,6 +90,8 @@ type Sandbox struct {
 	now func() time.Time
 	// starts lets background tasks start until Close.
 	starts startGate
+	// changing holds the files that write and edit change now.
+	changing pathLocks
 	// scratch is the Scratchpads, in the scratch directory.
 	scratch *sessiondir.Dirs
 }

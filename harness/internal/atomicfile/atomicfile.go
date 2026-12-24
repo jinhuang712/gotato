@@ -13,6 +13,12 @@ import (
 // Write replaces the file path leads to (Resolve) with data, in one rename, so
 // a reader sees the old file or the new one and never half of it.
 func Write(path string, data []byte, mode os.FileMode) error {
+	return WriteIf(path, data, mode, func() error { return nil })
+}
+
+// WriteIf is Write unless ready, which it calls right before the rename, fails.
+// The file then stays as it is, and the error is that of ready.
+func WriteIf(path string, data []byte, mode os.FileMode, ready func() error) error {
 	path, err := Resolve(path)
 	if err != nil {
 		return err
@@ -23,6 +29,10 @@ func Write(path string, data []byte, mode os.FileMode) error {
 		return fmt.Errorf("create temp in %s: %w", dir, err)
 	}
 	if err := fill(tmp, data, mode); err != nil {
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	if err := ready(); err != nil {
 		_ = os.Remove(tmp.Name())
 		return err
 	}
