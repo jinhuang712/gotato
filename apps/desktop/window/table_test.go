@@ -192,7 +192,7 @@ func streamedReply(t *testing.T, prompt, text string) []core.Event {
 
 // The tables of an open conversation are fitted anew for another text size.
 func TestATableFitsAnotherTextSize(t *testing.T) {
-	for _, size := range []string{"small", "large"} {
+	for _, size := range []string{textSmall, textLarge} {
 		opened := replyConversation(t, wideTable)
 		opened.prefs.choose(lookText, size)
 		want := lastCellEnds(t, ui.NewTesterWith(opened.View, narrowWidth, snapHeight, ui.TesterOptions{}))

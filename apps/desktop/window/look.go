@@ -250,16 +250,16 @@ func (l *look) theme(t *ui.Theme) *ui.Theme {
 	return t
 }
 
-// followTheme themes the window as the person chose, "light" or "dark", or
+// followTheme themes the window as the person chose, light or dark, or
 // as the system's appearance says, and again when the choice changes.
 func (a *App) followTheme() {
 	c := ui.Current()
 	c.SetThemes(lightTheme, darkTheme)
 	ui.Effect(func() {
 		switch a.prefs.Get().Theme {
-		case "light":
+		case themeLight:
 			c.SetTheme(lightTheme)
-		case "dark":
+		case themeDark:
 			c.SetTheme(darkTheme)
 		default:
 			c.SetTheme(nil)

@@ -214,3 +214,12 @@ func TestTheControlsOfAppearanceLineUp(t *testing.T) {
 		}
 	}
 }
+
+// Every text size that is offered has a size in points.
+func TestEveryTextSizeHasASize(t *testing.T) {
+	for _, c := range lookText.choices {
+		if bodySizes[c.value] <= 0 {
+			t.Errorf("the text size %q is %v points", c.value, bodySizes[c.value])
+		}
+	}
+}

@@ -83,6 +83,18 @@ const (
 	detailVerbose = "verbose"
 )
 
+// The values of Prefs.Theme, where the system's is the one its appearance has, and
+// of Prefs.TextSize.
+const (
+	themeSystem = "system"
+	themeLight  = "light"
+	themeDark   = "dark"
+
+	textSmall   = "small"
+	textDefault = "default"
+	textLarge   = "large"
+)
+
 // The sizes of the conversation's text beside sizeBody, in points.
 const (
 	sizeBodySmall = 14
@@ -90,7 +102,7 @@ const (
 )
 
 // bodySizes are the sizes of the conversation's text by the values of lookText.
-var bodySizes = map[string]float32{"small": sizeBodySmall, "default": sizeBody, "large": sizeBodyLarge}
+var bodySizes = map[string]float32{textSmall: sizeBodySmall, textDefault: sizeBody, textLarge: sizeBodyLarge}
 
 // defaultPrefs are the Prefs of a person who chose nothing.
 func defaultPrefs() Prefs {

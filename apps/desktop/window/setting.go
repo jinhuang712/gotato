@@ -65,11 +65,11 @@ func numberSlot(field func(p *Prefs) *float32) prefSlot {
 // The settings of the Appearance page.
 var (
 	lookTheme = setting{"theme", "Theme", []choice{
-		{"system", "System", iconMark(iconTheme)}, {"light", "Light", iconMark(iconSun)}, {"dark", "Dark", iconMark(iconMoon)},
-	}, "system", textSlot(func(p *Prefs) *string { return &p.Theme })}
+		{themeSystem, "System", iconMark(iconTheme)}, {themeLight, "Light", iconMark(iconSun)}, {themeDark, "Dark", iconMark(iconMoon)},
+	}, themeSystem, textSlot(func(p *Prefs) *string { return &p.Theme })}
 	lookText = setting{"text_size", "Text size", []choice{
-		{"small", "Small", letterOf(letterSmall)}, {"default", "Default", letterOf(letterUsual)}, {"large", "Large", letterOf(letterLarge)},
-	}, "default", textSlot(func(p *Prefs) *string { return &p.TextSize })}
+		{textSmall, "Small", letterOf(letterSmall)}, {textDefault, "Default", letterOf(letterUsual)}, {textLarge, "Large", letterOf(letterLarge)},
+	}, textDefault, textSlot(func(p *Prefs) *string { return &p.TextSize })}
 	lookWrap = setting{"wrap_code", "Long code lines", []choice{
 		{switchOff, "Scroll", iconMark(iconScroll)}, {switchOn, "Wrap", iconMark(iconWrap)},
 	}, switchOn, switchSlot(func(p *Prefs) *bool { return &p.WrapCode })}
