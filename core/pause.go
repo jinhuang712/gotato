@@ -51,15 +51,7 @@ func (s *Session) Pause(runID models.RunID, key string) (PauseState, error) {
 		// [CONTRACT] callers that leave the key out would share one hold, and each would release the others'.
 		return PauseState{}, runtimeError(models.CodeInvalidArgument, "Pause", "a pause needs a key", nil)
 	}
-	// [LIVENESS] a Session that closes ends its paused Run, so it takes no pause.
-	if err := s.life.admissionError("Pause"); err != nil {
-		return PauseState{}, err
-	}
-	state, held := s.inbox.hold(runID, key)
-	if !held {
-		return PauseState{}, notInFlight("Pause")
-	}
-	return state, nil
+	return s.turnPause("Pause", s.inbox.hold, runID, key)
 }
 
 // Resume releases key, and the Run goes on from where it stopped once no key
@@ -77,13 +69,19 @@ func (s *Session) Resume(runID models.RunID, key string) (PauseState, error) {
 		// [CONTRACT] a late Resume that names no Run would release the pause of a later one.
 		return PauseState{}, runtimeError(models.CodeInvalidArgument, "Resume", "a resume names its Run", nil)
 	}
-	// [CONTRACT] a Session that closes ends its paused Run, so a resume it took would promise a Run that does not go on.
-	if err := s.life.admissionError("Resume"); err != nil {
+	return s.turnPause("Resume", s.inbox.Resume, runID, key)
+}
+
+// turnPause has turn hold or release the Run in flight for the method op, unless
+// the Session closes.
+func (s *Session) turnPause(op string, turn func(models.RunID, string) (PauseState, bool), runID models.RunID, key string) (PauseState, error) {
+	// [CONTRACT] a Session that closes ends its paused Run, so a call it took would promise a Run that does not go on.
+	if err := s.life.admissionError(op); err != nil {
 		return PauseState{}, err
 	}
-	state, released := s.inbox.Resume(runID, key)
-	if !released {
-		return PauseState{}, notInFlight("Resume")
+	state, inFlight := turn(runID, key)
+	if !inFlight {
+		return PauseState{}, notInFlight(op)
 	}
 	return state, nil
 }
