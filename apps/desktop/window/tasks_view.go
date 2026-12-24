@@ -25,8 +25,8 @@ type tasksView struct {
 	daemon *daemon
 	card   *taskCard
 
-	// full is the task whose full log shows, "" for the list, and fullPlace
-	// where that log is scrolled to.
+	// full is the task whose full log the person opened, "" for the list, and
+	// fullPlace where that log is scrolled to.
 	full      *ui.Signal[string]
 	fullPlace outputPlace
 	panes     map[string]*taskPane
@@ -96,9 +96,20 @@ func (v *tasksView) openFull(id string) {
 	v.full.Set(id)
 }
 
+// shownFull is the task whose full log shows, and "" while the list does, which it
+// also does once the Daemon no longer lists that task. A binding that calls it
+// follows both.
+func (v *tasksView) shownFull() string {
+	id := v.full.Get()
+	if _, ok := v.task(id); !ok {
+		return ""
+	}
+	return id
+}
+
 // dismiss goes from the full log back to the list.
 func (v *tasksView) dismiss() bool {
-	if v.full.Peek() == "" {
+	if ui.Untrack(v.shownFull) == "" {
 		return false
 	}
 	v.full.Set("")
@@ -123,7 +134,7 @@ func (v *tasksView) followOutputs() {
 
 // wants are the outputs that show: that of the full log alone, or each task's.
 func (v *tasksView) wants() []logWant {
-	if id := v.full.Get(); id != "" {
+	if id := v.shownFull(); id != "" {
 		return []logWant{{logKey{id, true}, logFull, openEvery}}
 	}
 	var out []logWant

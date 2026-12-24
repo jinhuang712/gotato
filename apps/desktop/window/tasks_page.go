@@ -44,13 +44,7 @@ var iconLive = icon(`<path d="M2.5 6.5v3M5.3 4v8M8 6v4M10.7 3.2v9.6M13.5 6.5v3"/
 // page builds the list of the tasks, or the full log of one.
 func (v *tasksView) page() {
 	v.followOutputs()
-	ui.DynamicOn(func() string {
-		id := v.full.Get()
-		if _, ok := v.task(id); !ok {
-			return ""
-		}
-		return id
-	}, func(id string) {
+	ui.DynamicOn(v.shownFull, func(id string) {
 		if id != "" {
 			v.fullLog(id)
 			return

@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -127,4 +129,20 @@ func TestFollowWakesTheReader(t *testing.T) {
 	if len(r.reader.wake) != 1 || !slices.Equal(r.reader.wants, []logWant{{key: logKey{id: "t"}}}) {
 		t.Errorf("wants %+v, woken %d times", r.reader.wants, len(r.reader.wake))
 	}
+}
+
+// A full log whose task the Daemon no longer lists gives way to the list, which
+// reads its outputs, and there is no log left for Escape to close.
+func TestAFullLogWhoseTaskIsGone(t *testing.T) {
+	p := newPageView(t, pageTasks[0])
+	p.clicks("Run all tests, running")
+	p.clicks("Full log")
+	p.tasks = nil
+	p.daemon.logs.set("build", pageOutputs["build"], true)
+	p.tasks = append(p.tasks, pageTasks[3])
+	p.lists()
+	p.waits("438 modules transformed")
+	p.tt.Key(0, ui.KeyEscape)
+	settle(p.tt)
+	p.wantPane("after one Escape", paneBody)
 }
