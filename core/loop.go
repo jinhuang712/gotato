@@ -11,19 +11,20 @@ import (
 // appends no user Message and picks up the committed transcript as it stands.
 func (s *Session) executeRun(ctx context.Context, prompt *control) (RunResult, error) {
 	r := s.begin(ctx)
+	r.prompt = prompt
 	defer r.leave()
 	failure := r.announce()
 	s.stage(RunStarted{Header: r.header(), RequestID: s.host.requestID})
 	if failure != nil {
 		return r.end(nil, failure)
 	}
-	return r.end(r.work(prompt))
+	return r.end(r.work())
 }
 
 // work is what the Run does between its RunStarted and its RunEnded: it commits
 // the prompt, if there is one, and runs the Turns. It returns the answer they
 // came to, or why there is none.
-func (r *run) work(prompt *control) (*answer, *models.RuntimeError) {
+func (r *run) work() (*answer, *models.RuntimeError) {
 	if err := r.prepareToolSets(); err != nil {
 		return nil, err
 	}
@@ -35,10 +36,8 @@ func (r *run) work(prompt *control) (*answer, *models.RuntimeError) {
 	if err := r.s.history.measure(); err != nil {
 		return nil, err
 	}
-	if prompt != nil {
-		if err := r.commitNow(*prompt); err != nil {
-			return nil, err
-		}
+	if err := r.commitPrompt(); err != nil {
+		return nil, err
 	}
 	return r.runTurns()
 }

@@ -37,6 +37,9 @@ type run struct {
 	ctx     context.Context // the Run's own, canceled by Abort
 	// turn is the Turn the Run is at, zero before the first.
 	turn models.TurnNumber
+	// prompt is the message the Run starts with, until it is committed. It is
+	// nil for a Continue.
+	prompt *control
 	// first is the number of Messages the Transcript held when the Run began.
 	first int
 

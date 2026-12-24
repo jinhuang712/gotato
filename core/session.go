@@ -195,7 +195,7 @@ type sessionCommand struct {
 	// operation names the call for its errors: "Prompt" or "Continue".
 	operation string
 	ctx       context.Context
-	// runPrompt is the message the Run starts with, nil for a Continue.
+	// prompt is the message the Run starts with, nil for a Continue.
 	prompt *control
 	result chan promptResponse
 }

@@ -58,6 +58,7 @@ func statusOf(code models.ErrorCode) RunStatus {
 // Journal that has stopped refuses it too, and then nothing was stored, and
 // nothing is sent.
 func (r *run) writeEnd(ended RunEnded) *models.RuntimeError {
+	r.dropPrompt()
 	if keeps := r.beginEnd(ended.Status); !keeps {
 		r.dropWaiting()
 	}

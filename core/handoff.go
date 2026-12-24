@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -38,20 +37,14 @@ func (s *Session) fillInbox(kept []PendingNotice) {
 
 // runNext is Prompt for the first message that a settled Run left in the host's
 // inbox, committed with the source it was queued under.
-// [DATA-LOSS] a message reported queued must end committed or dropped, and a Run that never committed the one it starts with does not drop it.
+// [DATA-LOSS] a message reported queued must end committed or dropped: a Run that began sees to the one it starts with (dropPrompt), and one that never began does not.
 func (s *Session) runNext(ctx context.Context) (RunResult, error) {
 	next := s.inbox.takeNext()
 	result, err := s.runPrompt(ctx, next)
-	if err != nil && !s.committed(next.message.ID) {
+	if result.RunID == "" && models.NotRun(err) {
 		s.drop(next, DropWhyRunFailed)
 	}
 	return result, err
-}
-
-// committed reports whether the Transcript holds the Message named id.
-func (s *Session) committed(id models.MessageID) bool {
-	messages, _ := s.history.messages()
-	return slices.ContainsFunc(messages, func(m models.Message) bool { return m.ID == id })
 }
 
 // settleInbox gives the inbox back to the host once the Session's Run is over,

@@ -38,8 +38,20 @@ func withID(message models.Message) models.Message {
 
 func newMessageID() models.MessageID { return models.MessageID(nextID("message")) }
 
-// commitNow commits a message that never waited, such as the prompt, and stores
-// it.
+// commitPrompt commits the message the Run starts with, if there is one, and
+// stores it.
+func (r *run) commitPrompt() *models.RuntimeError {
+	if r.prompt == nil {
+		return nil
+	}
+	if failure := r.commit(r.prompt.message, r.prompt.committed); failure != nil {
+		return failure
+	}
+	r.prompt = nil
+	return r.flush()
+}
+
+// commitNow commits a message that never waited, and stores it.
 func (r *run) commitNow(c control) *models.RuntimeError {
 	if failure := r.commit(c.message, c.committed); failure != nil {
 		return failure
@@ -100,6 +112,15 @@ func (r *run) takeFrom(take func() *lease) (injected bool, failure *models.Runti
 		return false, failure
 	}
 	return r.commitTaken(take())
+}
+
+// dropPrompt stages the MessageDropped of the message the Run was to start with
+// when it waited before and the Run ends without it. A prompt that never waited
+// has no Event to close.
+func (r *run) dropPrompt() {
+	if r.prompt != nil && r.prompt.number != 0 {
+		r.s.stage(r.prompt.dropped(r.header(), DropWhyRunFailed))
+	}
 }
 
 // dropWaiting stages the MessageDropped of each message that waits as the Run
