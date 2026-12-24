@@ -96,8 +96,11 @@ type Message struct {
 	// Parts holds the content of the Message. For a committed RoleToolResult,
 	// Parts holds each text and image once in the Record, warm Sessions, and
 	// Events.
-	Parts     []ContentPart `json:"parts,omitempty"`
-	ToolCalls []ToolCall    `json:"tool_calls,omitempty"`
+	Parts []ContentPart `json:"parts,omitempty"`
+	// ToolCalls are the calls of a reply, in the order the Model made them.
+	//
+	// [LIMITATION] nothing says where among the Parts a call stood, so a reply that thinks or speaks between two of its calls goes back to its provider with every call after every Part.
+	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
 	// ToolResult holds the result of a Tool call. Once committed as a
 	// RoleToolResult Message, its Content is nil and the output lives in Parts.
 	ToolResult *ToolResult `json:"tool_result,omitempty"`

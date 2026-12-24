@@ -146,6 +146,8 @@ func geminiUserParts(parts []models.ContentPart) []geminiPart {
 	return out
 }
 
+// geminiReplyParts is a reply as its Parts in their order, and then its calls,
+// also one that the provider wrote between two Parts (models.Message.ToolCalls).
 func geminiReplyParts(message models.Message, names wireNames) []geminiPart {
 	var parts []geminiPart
 	for _, part := range message.Parts {

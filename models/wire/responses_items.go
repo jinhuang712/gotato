@@ -55,7 +55,8 @@ func (w responsesItems) output(message models.Message) any {
 }
 
 // reply is a reply as its Parts in their order, each a reasoning item or an
-// output message, and then its function calls.
+// output message, and then its function calls. A call that the provider wrote
+// between two Parts so comes back after both (models.Message.ToolCalls).
 func (w responsesItems) reply(message models.Message) []any {
 	items := make([]any, 0, len(message.Parts)+len(message.ToolCalls))
 	// Text Parts of one phase beside each other are one output message, since
