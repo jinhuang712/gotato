@@ -71,10 +71,12 @@ type reader struct {
 	// it was made from, which are older and counted there.
 	created, ended time.Time
 	model          string
-	// next is the request under way. Until the provider's count of it says their
-	// rate, fixed and total are the estimates of its front and of all of it, and
-	// again that of what its Tool Results read again.
+	// next is the request under way, and used follows what it used. Until the
+	// provider's count of it says their rate, fixed and total are the estimates
+	// of its front and of all of it, and again that of what its Tool Results
+	// read again.
 	next                request
+	used                timeline.RequestUsage
 	fixed, total, again int
 	// calls holds, by call, the share of what it names that was named before,
 	// and known every file and page a call named.
@@ -83,6 +85,7 @@ type reader struct {
 }
 
 func (r *reader) see(event core.Event) {
+	r.used.Apply(event)
 	switch e := event.(type) {
 	case core.SessionCreated:
 		r.created = e.CreatedAt
@@ -138,11 +141,12 @@ func (r *reader) built(parts []core.ContextPart) {
 func (r *reader) turn(e core.TurnEnded) {
 	r.ended = e.Time
 	done := r.next
-	if e.Usage.InputTokens == 0 {
+	used := r.used.Used()
+	if used.InputTokens == 0 {
 		// A Turn that failed sent nothing the model counted; the next one goes on from where it stood.
 		return
 	}
-	rate := timeline.TokenRateOf(e.Usage.InputTokens, r.total)
+	rate := timeline.TokenRateOf(used.InputTokens, r.total)
 	done.front, done.again = float64(rate.Tokens(r.fixed)), float64(rate.Tokens(r.again))
 	r.again = 0
 	copied := e.Time.Before(r.created)
@@ -150,7 +154,7 @@ func (r *reader) turn(e core.TurnEnded) {
 	if copied {
 		return
 	}
-	done.model, done.prompt, done.out = r.model, float64(e.Usage.InputTokens), float64(e.Usage.OutputTokens)
+	done.model, done.prompt, done.out = r.model, float64(used.InputTokens), float64(used.OutputTokens)
 	r.requests = append(r.requests, done)
 }
 

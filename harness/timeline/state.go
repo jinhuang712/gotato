@@ -23,6 +23,7 @@ type State struct {
 	fresh bool
 	// context holds estimates; Context gives them in the provider's tokens.
 	context  Context
+	request  RequestUsage
 	contents contentsBook
 	semantic Semantic
 	plans    plans
@@ -63,6 +64,7 @@ func (s *State) Apply(e core.Event) {
 	s.head = head
 	// Each kind of Event is of one of the three below; the ledger reads the Run as it stood before.
 	s.turns.apply(e, s.run)
+	s.request.Apply(e)
 	s.applyConversation(e)
 	s.applyRun(e)
 	s.applySession(e)
@@ -83,10 +85,10 @@ func (s *State) applyConversation(e core.Event) {
 	case core.ReplyPartKept:
 		s.replyPartKept(e)
 	case core.ReplyEnded:
-		s.requestCounted(e.Message.Usage)
+		s.requestCounted()
 		s.replyEnded(e)
 	case core.ReplyCutOff:
-		s.requestCounted(e.Message.Usage)
+		s.requestCounted()
 		s.replyCutOff(e)
 	case core.ToolStarted:
 		s.run.ToolCalls++
@@ -114,8 +116,7 @@ func (s *State) applyRun(e core.Event) {
 	case core.TurnEnded:
 		s.replies.closeOpen(e.Time)
 		s.context.Usage = e.Usage
-		// A reply that was interrupted before its first text has no Event of its own.
-		s.requestCounted(e.Usage)
+		s.requestCounted()
 	case core.ContextBuilt:
 		s.turns.requestBuilt(e.Parts)
 		s.context.recordRequest(e)

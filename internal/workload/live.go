@@ -29,7 +29,8 @@ type LiveReport struct {
 	Compactions []CompactionCall `json:"compactions,omitempty"`
 }
 
-// ModelCall is what one model call used, cost and took.
+// ModelCall is what one model call used, cost and took. A request that was sent
+// again is one call, which used what all its replies did.
 type ModelCall struct {
 	models.Usage
 

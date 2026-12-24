@@ -154,7 +154,7 @@ func (t *turn) callOnce(refused *models.RuntimeError) (modelErr, failure *models
 	if err := r.flush(); err != nil {
 		return nil, err
 	}
-	t.assistant, modelErr = r.readAssistant(id, t.request.request)
-	r.usage = r.usage.Add(t.assistant.Usage)
+	t.assistant, modelErr = t.readAssistant(id)
+	t.used(t.assistant.Usage)
 	return modelErr, nil
 }

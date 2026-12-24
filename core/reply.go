@@ -31,18 +31,19 @@ func replyBytes(message models.Message) (text, reasoning uint64) {
 	return text, reasoning
 }
 
-// readAssistant streams one reply from the Model, whose Message gets id, and
-// returns it with its Usage. After the stream has started, a failure returns
-// what was received as a cut-off reply together with the error.
-func (r *run) readAssistant(id models.MessageID, request models.ModelRequest) (models.Message, *models.RuntimeError) {
+// readAssistant streams the reply to the Turn's request, whose Message gets id,
+// and returns it with its Usage. After the stream has started, a failure
+// returns what was received as a cut-off reply together with the error.
+func (t *turn) readAssistant(id models.MessageID) (models.Message, *models.RuntimeError) {
+	r := t.run
 	limits := r.s.def.limits
 	ctx, cancel := boundedContext(r.ctx, limits.ModelCallDeadline)
 	defer cancel()
 	defer r.cutBy(cancel)()
-	reader := &assistantReader{run: r}
+	reader := &assistantReader{run: r, turn: t}
 	reader.startReply(id, "")
 	ctx = models.WithModelRetryReporter(ctx, reader.retried)
-	stream, err := r.s.openStream(ctx, request)
+	stream, err := r.s.openStream(ctx, t.request.request)
 	if err != nil {
 		return models.Message{}, classifyModelError(r.ctx, ctx, limits.ModelCallDeadline, err)
 	}
@@ -90,7 +91,8 @@ func receive(ctx context.Context, stream models.ModelStream) (event models.Model
 // assistantReader is the state of one reply while its stream is read: the
 // Message built so far, with its Usage, and the text not yet stored as a part.
 type assistantReader struct {
-	run *run
+	run  *run
+	turn *turn
 	// id is the ID of the reply's Message.
 	id models.MessageID
 	// reply builds the Message from the stream's events and stops a reply that
@@ -216,13 +218,13 @@ func (r *assistantReader) resetPart() {
 }
 
 // retried handles the Model's report that it sends the request again. What came
-// of the reply is void, and what it used counts for the Run like that of any
+// of the reply is void, and what it used counts for the Turn like that of any
 // other reply.
 func (r *assistantReader) retried(retry models.ModelRetry) {
 	s := r.run.s
 	retried := ModelRetried{Header: r.run.header(), Attempt: retry.Attempt, WaitMS: millis(retry.Wait), Error: retry.Error}
 	received, partial := r.reply.Message(), r.cutOff()
-	r.run.usage = r.run.usage.Add(received.Usage)
+	r.turn.used(received.Usage)
 	if len(received.Parts) == 0 && len(received.ToolCalls) == 0 {
 		r.startReply(r.id, received.Model)
 		// A retry before any output falls between steps: it gets a write of

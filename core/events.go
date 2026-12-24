@@ -294,7 +294,10 @@ type RunEnded struct {
 // TurnStarted is published when a Turn starts.
 type TurnStarted struct{ Header }
 
-// TurnEnded is published when a Turn ends, with its usage.
+// TurnEnded is published when a Turn ends. Usage is what all its model requests
+// used together: a Turn whose request was sent again counts the replies that
+// were replaced, also one that left no reply_cut_off. What one request used is
+// the Usage of its reply.
 type TurnEnded struct {
 	Header
 
@@ -387,9 +390,10 @@ type ToolCallOpened struct {
 }
 
 // ReplyCutOff is published when the reply's stream breaks, and the text so far
-// is kept as a Cut-off reply. Cause is the code the model call ended with. A
-// reply_cut_off notice follows it when the model is to read the reply, and
-// none does when the same request is sent again.
+// is kept as a Cut-off reply, whose Usage is what that one request used. Cause
+// is the code the model call ended with. A reply_cut_off notice follows it when
+// the model is to read the reply, and none does when the same request is sent
+// again.
 type ReplyCutOff struct {
 	Header
 

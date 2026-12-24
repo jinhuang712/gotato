@@ -13,14 +13,20 @@ type turn struct {
 	started   time.Time
 	request   turnBuild
 	assistant models.Message // the reply, with its Usage
+	usage     models.Usage   // what all the requests of the Turn used together
 	text      uint64         // bytes of text in the reply
 	reasoning uint64         // bytes of reasoning in the reply
+}
+
+// used counts what one request of the Turn used, for the Turn and for its Run.
+func (t *turn) used(usage models.Usage) {
+	t.usage, t.run.usage = t.usage.Add(usage), t.run.usage.Add(usage)
 }
 
 // ended is the TurnEnded Event of the Turn, which stopped for stop.
 func (t *turn) ended(stop models.StopReason) TurnEnded {
 	return TurnEnded{
-		Header: t.run.header(), StopReason: stop, Usage: t.assistant.Usage,
+		Header: t.run.header(), StopReason: stop, Usage: t.usage,
 		ElapsedMS: millis(time.Since(t.started)), TextBytes: t.text, ReasoningBytes: t.reasoning,
 	}
 }

@@ -101,6 +101,16 @@ func (t TurnUsage) ModelID() string { return cmp.Or(t.Asked, t.Model) }
 // was not a Turn.
 func (t TurnUsage) IsCompaction() bool { return t.Number == 0 }
 
+// end takes what the end of the Turn says. Its usage is that of all its requests:
+// when the replies told of less, one was replaced with no Event of its own, and
+// the speed, which is of one reply, is not known.
+func (t *TurnUsage) end(e core.TurnEnded) {
+	if told := t.Usage; told != (models.Usage{}) && told != e.Usage {
+		t.ReplyElapsed = 0
+	}
+	t.Usage, t.Elapsed = e.Usage, elapsedMS(e.ElapsedMS)
+}
+
 // LiveSpeed captures streaming timing for the reply currently in flight.
 type LiveSpeed struct {
 	// Active reports whether a reply is in flight.

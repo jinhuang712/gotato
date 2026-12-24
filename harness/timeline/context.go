@@ -1,9 +1,6 @@
 package timeline
 
-import (
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/models"
-)
+import "github.com/jinhuang712/gotato/core"
 
 // recordRequest sizes the request by the kinds of its parts, as estimated.
 func (c *Context) recordRequest(e core.ContextBuilt) {
@@ -40,10 +37,10 @@ func (c *Context) at(rate TokenRate) Context {
 	return out
 }
 
-// requestCounted takes what a model call used, whose input is the provider's
-// count of the last request. A call that was stopped or broke off may have none.
-func (s *State) requestCounted(used models.Usage) {
-	if rate := TokenRateOf(used.InputTokens, s.context.TotalTokens); rate > 0 {
+// requestCounted takes the provider's count of the last request. A call that
+// was stopped or broke off may have none.
+func (s *State) requestCounted() {
+	if rate := TokenRateOf(s.request.Used().InputTokens, s.context.TotalTokens); rate > 0 {
 		s.contents.counted(rate)
 	}
 }

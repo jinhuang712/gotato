@@ -1,0 +1,40 @@
+package timeline
+
+import (
+	"cmp"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
+)
+
+// RequestUsage follows what the last request to the model used, whose input is
+// the size of the Context as the provider counted it. The end of a Turn says
+// what all its requests used together (core.TurnEnded), so it is asked only
+// where the Turn had one request and no reply told.
+type RequestUsage struct {
+	used models.Usage
+	// again says the request under way was sent more than once.
+	again bool
+}
+
+// Apply folds one Event.
+func (r *RequestUsage) Apply(event core.Event) {
+	switch e := event.(type) {
+	case core.TurnStarted, core.ContextBuilt:
+		*r = RequestUsage{}
+	case core.ModelRetried:
+		r.again = true
+	case core.ReplyEnded:
+		r.used = cmp.Or(e.Message.Usage, r.used)
+	case core.ReplyCutOff:
+		r.used = cmp.Or(e.Message.Usage, r.used)
+	case core.TurnEnded:
+		// A reply that was interrupted before its first text has no Event of its own.
+		if !r.again {
+			r.used = cmp.Or(r.used, e.Usage)
+		}
+	}
+}
+
+// Used is what the last request used, as far as the Events tell.
+func (r *RequestUsage) Used() models.Usage { return r.used }

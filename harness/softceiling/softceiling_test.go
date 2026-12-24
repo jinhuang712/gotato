@@ -111,6 +111,24 @@ func readAll(sessions ...[]core.Event) []History {
 	return out
 }
 
+// A Turn whose request was sent again used what both replies did, and the size
+// of its request is that of one.
+func TestARequestSentAgainHasTheSizeOfOne(t *testing.T) {
+	s := newScript(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
+	s.request(1000, "a.go", 100)
+	last := len(s.events) - 1
+	one := models.Usage{InputTokens: s.prompt, OutputTokens: 800}
+	s.events[last] = core.TurnEnded{Time: s.at, Usage: one.Add(one)}
+	s.events = slices.Insert(s.events, 3, core.Event(core.ModelRetried{Time: s.at, Attempt: 1}))
+	reply, _ := s.events[4].(core.ReplyEnded)
+	reply.Message.Usage = one
+	s.events[4] = reply
+	got := readAll(s.events)[0].requests
+	if len(got) != 1 || got[0].prompt != 7000 || got[0].out != 800 || got[0].front != 6000 {
+		t.Errorf("the requests are %+v, want one of 7000 tokens with a front of 6000", got)
+	}
+}
+
 // Once enough compactions say what one costs, a size is suggested that costs
 // less than the one in force and compacts less than the cheapest, rounded, with
 // what it changes.

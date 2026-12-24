@@ -189,11 +189,11 @@ func TestAnOverloadInMidStreamIsSentAgain(t *testing.T) {
 }
 
 // A provider counts a reply that it broke off, also when the request is then
-// sent again: the Run used what both replies did, and the log of the first says
-// what that one used.
+// sent again: the Run and its Turn used what both replies did, and the log of
+// the first, which it has when text came, says what that one used.
 func TestTheUsageOfAReplySentAgainCountsForTheRun(t *testing.T) {
 	used := models.Usage{InputTokens: 500, OutputTokens: 20, TotalTokens: 520}
-	for name, delta := range map[string]string{"after text": `{"content":"half of an"}`, "after nothing": `{}`} {
+	for name, delta := range map[string]string{"after text": `{"content":"half of an"}`, "after a thought": `{"reasoning_content":"let me see"}`, "after nothing": `{}`} {
 		t.Run(name, func(t *testing.T) {
 			session, recorder, calls := answeredBy(t, func(w http.ResponseWriter, _ *http.Request) {
 				begin(w, delta)
@@ -205,6 +205,11 @@ func TestTheUsageOfAReplySentAgainCountsForTheRun(t *testing.T) {
 			}
 			if own := result.FinalMessage.Usage; own != (models.Usage{}) {
 				t.Errorf("the second reply says it used %+v, and its provider said nothing", own)
+			}
+			for _, event := range recorder.OfKind(core.EventKindTurnEnded) {
+				if turn := event.(core.TurnEnded); turn.Usage != used {
+					t.Errorf("the Turn says it used %+v, want %+v", turn.Usage, used)
+				}
 			}
 			for _, event := range recorder.OfKind(core.EventKindReplyCutOff) {
 				if cut := event.(core.ReplyCutOff).Message; cut.Usage != used {
