@@ -17,8 +17,9 @@ const EndingPattern = `\.[A-Za-z0-9]{1,8}`
 
 var ending = regexp.MustCompile(`^` + EndingPattern + `$`)
 
-// Ending is the ending of a file's name or path that tells its type, such as
-// ".md", or "" when it has none.
+// Ending is the ending of a file's name or path when it has the form of one that
+// tells a type, such as ".md", and else "". The end of a number, such as ".5",
+// has that form too.
 //
 // [SECURITY] an address or a name a site gives names a file by it, so it holds letters and digits alone.
 func Ending(name string) string {

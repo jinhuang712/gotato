@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -218,16 +219,22 @@ func (d download) text() (document, error) {
 // that the system lists, which it does by the alphabet.
 var usualEndings = map[string]string{"image/jpeg": ".jpg", "audio/mpeg": ".mp3", "video/mp4": ".mp4"}
 
+// untyped is the media type of a file whose site says nothing of what it is.
+const untyped = "application/octet-stream"
+
 // extension is the end of a file's name that says its type to the other
-// tools: the address's own, else the usual one of the media type.
+// tools: the address's own when it is one of the media type or that type tells
+// nothing, and else the usual one of the type.
 func (d download) extension() string {
-	if own := fsname.Ending(d.url.Path); own != "" {
+	known, _ := mime.ExtensionsByType(d.kind)
+	own := fsname.Ending(d.url.Path)
+	if own != "" && (d.kind == untyped || len(known) == 0 || slices.Contains(known, strings.ToLower(own))) {
 		return own
 	}
 	if usual, ok := usualEndings[d.kind]; ok {
 		return usual
 	}
-	if known, _ := mime.ExtensionsByType(d.kind); len(known) > 0 {
+	if len(known) > 0 {
 		return fsname.Ending(known[0])
 	}
 	return ""

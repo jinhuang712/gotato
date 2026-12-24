@@ -303,13 +303,18 @@ func TestWebFetchNamesAFileAsKeepSays(t *testing.T) {
 }
 
 // A file is saved under an ending the other tools know: the address's own when
-// it is one, and else the usual one of its type.
+// it is one of the type that the site states, or the type says nothing, and else
+// the usual one of the type.
 func TestAFileIsNamedForItsType(t *testing.T) {
 	r := newRig(t)
 	for _, c := range []struct{ address, kind, want string }{
 		{"https://example.org/photo", "image/jpeg", "file-1.jpg"},
 		{"https://example.org/photo.JPEG", "image/jpeg", "file-1.JPEG"},
 		{"https://example.org/a.b-c", "image/png", "file-1.png"},
+		{"https://example.org/pdf/2301.12345", "application/pdf", "file-1.pdf"},
+		{"https://example.org/get.php", "application/pdf", "file-1.pdf"},
+		{"https://example.org/model.gguf", "application/octet-stream", "file-1.gguf"},
+		{"https://example.org/table.parquet", "application/x-gotato-unknown", "file-1.parquet"},
 	} {
 		r.serve(c.kind, "\x00\x01")
 		text := r.call(contract.ToolWebFetch, page(c.address), models.ToolResultStatusOK)
