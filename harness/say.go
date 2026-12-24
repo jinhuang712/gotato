@@ -117,7 +117,7 @@ func (h *Harness) sayFromAgent(ctx context.Context, id string, kind host.Message
 	}
 	if sent.messageID != "" {
 		// [LIVENESS] the sender waits for no write to the Session of another.
-		h.work.Go(func() { h.keep(id, map[string]string{contract.SessionAgentMessage: sent.messageID}) })
+		h.work.Go(func() { h.keepEach(id, contract.SessionAgentMessage, sent.messageID) })
 	}
 	return sent, err
 }

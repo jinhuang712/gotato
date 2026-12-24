@@ -33,6 +33,19 @@ func (h *Harness) keep(id string, update map[string]string) {
 	}
 }
 
+// keepEach stores value under key by itself, for a key of which a reader needs
+// every value it ever had: of what waits for keep, only the last is written. A
+// value that cannot be stored now is left to keep.
+//
+// [LIMITATION] of several values that could not be stored, only the last is kept, since the facts hold one for each key.
+func (h *Harness) keepEach(id, key, value string) {
+	defer h.storing.Lock(id)()
+	update := map[string]string{key: value}
+	if h.change(id, update) != nil {
+		h.sessions.note(id, update)
+	}
+}
+
 // storeAllLeft writes what waits to be stored of every Session, once the Runner
 // is closed and holds none.
 func (h *Harness) storeAllLeft(ctx context.Context) error {

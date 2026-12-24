@@ -160,6 +160,21 @@ func TestAReportIsNoMessageOfThePerson(t *testing.T) {
 	}
 }
 
+// The reports of helpers that end at once are each told from the messages of
+// the person.
+func TestReportsThatComeAtOnceAreNoMessagesOfThePerson(t *testing.T) {
+	t.Parallel()
+	s := newHelpers(t, 5, nil)
+	s.queued()
+	testkit.Eventually(t, "every report is told apart", func() bool {
+		state := timeline.New()
+		for _, event := range s.storedOf(s.parent) {
+			state.Apply(event)
+		}
+		return len(state.Queue()) == 0
+	})
+}
+
 // A report that waits in the queue as the person stops the parent is not lost:
 // the parent rests, and hears it once the person goes on.
 func TestAStopKeepsTheReportOfABackgroundHelper(t *testing.T) {

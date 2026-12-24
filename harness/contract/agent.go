@@ -70,7 +70,9 @@ const (
 	// SessionAgentMessage names the last message another Agent sent into the queue of
 	// the Session's Run, as a report or with send. Its message_queued does not say
 	// so, and a Client that reads each change of the key knows which of the messages
-	// that wait, or were dropped, are not the person's.
+	// that wait, or were dropped, are not the person's. It needs every value
+	// the key ever had, so each is written by itself, and none in place of
+	// another.
 	SessionAgentMessage = "agent_message"
 	// SessionNoSubagents disables the spawn, send, peek and control tools and removes them from the system instruction.
 	SessionNoSubagents = "no_subagents"
