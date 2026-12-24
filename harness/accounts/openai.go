@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
 // The words of a request to OpenAI that a sign-in and a refresh share.
@@ -37,13 +39,10 @@ const (
 	// oauthCodeBytes is the most of an OAuth error code that is kept.
 	oauthCodeBytes = 64
 	// openAIRequestTimeout bounds one request of a sign-in or a refresh.
+	//
+	// [LIVENESS] a request that hangs never holds a refresh, or the Run that waits for it, for longer than this.
 	openAIRequestTimeout = 30 * time.Second
 )
-
-// openAIHTTP sends the requests of a sign-in and of a refresh.
-//
-// [LIVENESS] a request that hangs never holds a refresh, or the Run that waits for it, for longer than this.
-var openAIHTTP = &http.Client{Timeout: openAIRequestTimeout}
 
 // openAI is OpenAI as a sign-in with ChatGPT asks it: its authorization server
 // at issuer and the plan's API at api.
@@ -72,10 +71,15 @@ func unusable(err error) bool {
 	return ok && slices.Contains(unusableCodes, refused.code)
 }
 
-// ask sends a request for what and reads its answer, of JSON, into answer.
+// ask sends a request for what and reads its answer, of JSON, into answer. A
+// redirect to another server is an answer like any other status than 200.
 func ask(req *http.Request, what string, answer any) error {
 	req.Header.Set("Accept", "application/json")
-	resp, err := openAIHTTP.Do(req)
+	client := http.Client{
+		Timeout:       openAIRequestTimeout,
+		CheckRedirect: sameorigin.Redirects(req.URL.String(), func(*url.URL) error { return http.ErrUseLastResponse }),
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("accounts: reach %s: %w", what, err)
 	}

@@ -325,6 +325,21 @@ func TestARenewalThatFailsForNowKeepsTheSignIn(t *testing.T) {
 	}
 }
 
+// A redirect of the authorization server to another one is not followed: the
+// form that would be sent again holds the refresh token.
+func TestATokenIsNotSentToAnotherServer(t *testing.T) {
+	var sent string
+	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sent = r.FormValue("refresh_token") }))
+	defer other.Close()
+	issuer := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	defer issuer.Close()
+	s := newSignIn(ChatGPTConfig{Issuer: issuer.URL}, t.TempDir())
+	_, err := s.openAI.refresh(t.Context(), signInRecord{ClientID: "c", RefreshToken: "r-1"})
+	if refused, ok := errors.AsType[*refusal](err); !ok || refused.status != http.StatusTemporaryRedirect || sent != "" {
+		t.Errorf("err = %v, the other server received %q; want the redirect refused", err, sent)
+	}
+}
+
 // A refresh reads the file again first, so a token another process renewed
 // is used as it is; and a refresh refused as spent reads it again and keeps
 // a newer token another process wrote meanwhile.
