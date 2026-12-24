@@ -185,6 +185,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: One failed read of the store no longer drops a warm Session and tells its subscribers `taken_over`; the call returns `store_failure`, and the copy stays.
 - Fixed: `Runner.Notice` returns the number of a notice that is stored, also when the release after it failed; it returned an error, and a caller that sent the notice again told the model twice.
 - Fixed: On a machine whose clock was set back, an Instance refuses writes until its next renewal lands; it let every write through for as long as the clock had gone back.
+- Changed: A Run that fails because its Model refused the request as `invalid_argument` has that code and the Model's text; it was a `model_failure` that said only that the call failed.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
@@ -214,6 +215,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: The stream of a Run asks a proxy not to hold it back, with `X-Accel-Buffering: no`, and both streams reach the client at once also behind a middleware that wraps the writer.
 - Fixed: `GET …/events` answers 500 when an Event cannot be encoded; it answered 200 with half a body.
 - Added: `host.RetryAfterOf` reads how long a refused caller should wait, as `host.WriterOf` reads the writer's address, and `http.RecordEpochHeader` names the header `Record-Epoch`.
+- Fixed: `POST /v1/sessions/{id}/runs/stream` sends a comment line while its Run is silent, as the Session's stream does, so a proxy with an idle limit does not cut it and cancel the Run.
 
 <a id="runtime-changelog-0-3-0-2026-11-29"></a>
 ## 0.3.0 — 2026-11-29
@@ -387,6 +389,7 @@ Package names in the entries are as they were when each change was made, and the
 - Added: `WithToolFilter(keep)` leaves a tool out, and `WithToolRename(rename)` changes the name the Model sees.
 - Added: `WithSequentialWrites()` marks every tool above `read` as `Sequential`.
 - Fixed: With `WithListCache`, a tool listing that fails no longer loses the server's `list_changed`, so the next resolution lists again.
+- Fixed: The model reads why an MCP server refused a call, such as a missing argument, where it read that the call failed and may have run.
 
 <a id="runtime-changelog-library"></a>
 ### Library

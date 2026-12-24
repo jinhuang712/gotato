@@ -29,7 +29,7 @@ The Session starts a call, reads events until `done`, and always closes the stre
     │ Close                                                        │
 ```
 
-The reply is a Message put together event by event, and each delta is also sent on as an Event. A stream that ends with no `done`, a tool call with no ID, or an event of an unknown kind is a protocol failure, never a finished answer. A reply that grows past the Message limit is stopped while it streams.
+The reply is a Message put together event by event, and each delta is also sent on as an Event. A stream that ends with no `done`, a tool call with no ID, or an event of an unknown kind is a protocol failure, never a finished answer. A reply that the provider broke off, for a filter or a call it could not read, is a failure too: each wire knows the few words by which its provider ends a whole reply, and any other word is the reason of the failure. A reply that grows past the Message limit is stopped while it streams.
 
 A delta carries the phase its provider gave it, `commentary` or `answer`, and so does the Part it ends up in (*Commentary and answer*). A phase that is worked out, because a tool call followed or none did, is `Message.PhaseOf` and is never stored, so only what a provider said goes back to it. Anthropic's notes are Parts of reasoning with the phase `commentary`, since the provider takes them back as the thinking blocks they came in.
 
@@ -93,7 +93,7 @@ A delta carries the phase its provider gave it, `commentary` or `answer`, and so
 
 A `wire.API` writes one request and reads its reply, and does nothing else: it never sends, retries or classifies. A new protocol is one type outside Gotato, passed to `wire.New`: it reuses the connection, the retry and the classifier, and no vendor SDK enters your service. Nothing under the wire reads its bytes, so the wire keeps the rule that a request only grows at its end for its own bytes.
 
-The shipped wires first make a request sendable, in one step for all of them, so a wire says only how a request is written. That step leaves out Messages with nothing in them and the reasoning another provider signed, which it tells by the shape of what was signed, and it refuses a Tool Result that names no call. A request sends the Sampling it names: whoever makes it lays the model's defaults under its own (`Sampling.Over`), as the Session does.
+The shipped wires first make a request sendable, in one step for all of them, so a wire says only how a request is written. That step leaves out Messages with nothing in them and the reasoning another provider signed, which it tells by the shape of what was signed, and it refuses a Tool Result that names no call. It settles the ID of each call and of its Tool Result: a wire whose provider takes only letters, digits, `_` and `-` sends any other ID in that form, and the Chat Completions wire sends an ID back as it was written, since some models read their own. A request sends the Sampling it names: whoever makes it lays the model's defaults under its own (`Sampling.Over`), as the Session does.
 
 The table shows how the facts steer a shipped wire, and where each wire puts an image of a Tool Result.
 
@@ -112,7 +112,7 @@ The table shows how the facts steer a shipped wire, and where each wire puts an 
 <a id="models-spec-model-the-connection"></a>
 ### The connection
 
-`Connection` says where to send the request and as whom, whatever wire is spoken over it. Its `Endpoint` is the complete URL, path included, so the bridge keeps no table of providers' addresses. Its headers go under the wire's own, so none can replace the credential. Any other authentication, a signed request or a token that expires, goes in the HTTP client's `RoundTripper`, as for MCP (decision *A caller's identity, credential and quota belong to the service around Gotato*).
+`Connection` says where to send the request and as whom, whatever wire is spoken over it. Its `Endpoint` is the complete URL, path included, so the bridge keeps no table of providers' addresses. Its headers go under the wire's own, so none can replace the credential. A redirect is not followed, since the key and the prompt would go to whatever host it names, unless the HTTP client says otherwise by a `CheckRedirect` of its own. Any other authentication, a signed request or a token that expires, goes in the HTTP client's `RoundTripper`, as for MCP (decision *A caller's identity, credential and quota belong to the service around Gotato*).
 
 <a id="models-spec-model-the-retry-and-the"></a>
 ### The retry and the meaning of an error
@@ -129,7 +129,8 @@ Each layer repairs the failure it can see, and no layer repairs another's.
  model, send        no response yet               send again: transport error, 429 (not a hard
                                                   quota), 500, 502, 503, 504, 529, or words
                                                   that say rate limit, overloaded, unavailable
- model, stream      a stream cut                  open the stream again with the same request
+ model, stream      a stream cut, or an error in  send the same request again
+                    it that says it may pass
  Session, Turn      "request too long", before    ask the TurnPreparer to shorten it,
                     any output                    then call once more (once per Turn)
  caller             everything else               reads Retryable and decides
@@ -137,12 +138,12 @@ Each layer repairs the failure it can see, and no layer repairs another's.
 
 An HTTP 402 payment refusal stops the call even if the provider mentions a rate limit in its explanation.
 
-One call has one owner, and the bridge's two layers share its `Retry`: a count of the requests sent again, whatever went wrong, a first wait that grows with jitter, and a cap on every wait. A provider's `Retry-After` wins over the backoff, and the cap keeps it from holding a Run for an hour. Each repeat is stored as a `model_retried` Event. A mistake in the settings, such as a distrusted certificate or a host that does not exist, fails at once. An error the provider sends in the middle of a stream is never sent again by the bridge: the stream began, so the caller decides.
+One call has one owner, and the bridge's two layers share its `Retry`: a count of the requests sent again, whatever went wrong, a first wait that grows with jitter, and a cap on every wait. A provider's `Retry-After` wins over the backoff, and the cap keeps it from holding a Run for an hour. Each repeat is stored as a `model_retried` Event. A mistake in the settings, such as a distrusted certificate or a host that does not exist, fails at once. An error that the provider tells in the middle of a stream is treated like a refusal with the same words: one that may pass is sent again (*A failure told in a stream is sent again like a cut*).
 
 <a id="models-spec-model-a-stream-cut-after"></a>
 ## A stream cut after output
 
-A cut after output is sent again only when its caller listens for the retry, and the caller drops what it had; a Session is one such caller.
+A cut after output, or an error told after it, is sent again only when its caller listens for the retry, and the caller drops what it had; a Session is one such caller.
 
 ```text
  reply_started A ─ text_delta ─ text_delta ─ ✂ cut
@@ -177,7 +178,7 @@ The model bridge answers two questions by method, and the core reads only those.
  error from Stream or Recv
    │ ctx ended?      ─▶ canceled / deadline_exceeded   (Run's ctx, or the call's deadline)
    │ stream ended without done ─▶ model_protocol_failure
-   │ coded protocol_failure or not_supported ─▶ kept as it is
+   │ coded protocol_failure, invalid_argument or not_supported ─▶ kept as it is
    │ ContextOverflow() true ─▶ context_overflow        (400/413 whose words say "too long" or "too many images")
    └ anything else ─▶ model_failure, Retryable = err.Retryable()
 ```
@@ -185,7 +186,7 @@ The model bridge answers two questions by method, and the core reads only those.
 - **A `Failure` goes in, a `Verdict` comes out.** A Failure is what one attempt showed, and a Verdict is what it means: may a retry pass, and was the request longer than the window. Every error path of the bridge goes through the Classifier.
 - **`DefaultClassifier` reads a short list of phrases for "too long".** Providers publish no stable code for it. An Overflow verdict is never Retryable, and a request whose `max_tokens` alone is too large is not an overflow, since compaction cannot shorten it. A refusal for more images than one request takes is on the list, since a compaction leaves a line of text in an image's place.
 - **A team adds to it by wrapping it.** Its Classifier calls the default and then changes the Verdict.
-- **What the core sees.** The Message of the error is the provider's own reply or a fixed text of the bridge. The transport error, which may name a host, stays on the Cause.
+- **What the core sees.** The Message of the error is the start of the provider's own reply or a fixed text of the bridge. A request that cannot be written is refused as `invalid_argument` before it is sent. The transport error, which may name a host, stays on the Cause.
 
 <a id="models-spec-model-see-also"></a>
 ## See also

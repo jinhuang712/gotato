@@ -82,7 +82,7 @@ A failure inside a Run is handled where it is, and only some end the Run.
  tool error ────────▶ failed Tool Result ("tool failed", a code) ──▶ the model reads it, Run goes on
  tool panic ────────▶ same
  bad tool arguments ▶ refused Tool Result ─────────────────────────▶ the model corrects itself
- model failure ─────▶ Run ends: status failed, Error = model_failure
+ model failure ─────▶ Run ends: status failed, Error = model_failure, or the code the Model gave
  context ended ─────▶ Run ends: canceled or deadline_exceeded
  write fails ───────▶ Run ends: failed, store_failure
 ```

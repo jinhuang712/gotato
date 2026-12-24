@@ -48,5 +48,16 @@ What changed in the model layer, from the user's side, newest first. An entry is
 - Changed: `models.ReplyBuilder` says `tool_calls` as the stop reason of every reply with calls, and a Message it gave out does not change as the reply goes on.
 - Changed: `models.NewFuncTool` refuses an input type that decodes itself with `UnmarshalJSON`, and an `enum` on a field that is not text; the Schema it wrote for them was one that no value could meet.
 - Changed: A nil `context.Context` is no longer replaced, and the User-Agent is `gotato` without a version.
+- Breaking: A reply that its provider broke off, for a filter, a refusal, a malformed call or a reason nobody knows, is a `model_failure` that names the provider's word, on every wire; most ended the Turn as an answer, and an unknown word was a `model_protocol_failure`. `models.ReplyBuilder` refuses a `Done` of `StopReasonError` in the same way.
+- Changed: An error that a provider tells inside a stream and that may pass, such as an overload, is sent again within `wire.Retry` like a cut stream; it ended the call at once.
+- Breaking: `wire.Client` follows no redirect unless its `HTTPClient` has a `CheckRedirect`; a redirect to another host took the API key and the prompt along, and is now a refusal with its status.
+- Fixed: The Responses wire tells a call that the output limit cut off, as the other wires do, where it left the call out; and `models.ReplyBuilder` leaves the last call of such a reply without arguments when it has none, so it is refused and does not run.
+- Fixed: The Chat Completions wire reads the text of a refusal, where the reply was empty.
+- Fixed: An event that does not parse is a `model_protocol_failure`, and a request that cannot be written, such as one with a Tool whose schema is not JSON, is `invalid_argument`, each with its reason; both were a `model_failure` that said only that the call failed.
+- Fixed: The error of a chat server that is a bare text is shown.
+- Changed: The Message of a `wire.Error` holds at most 512 bytes wherever the provider told it, and the Classifier reads the whole text before that cut.
+- Fixed: The connection of a complete reply serves the next Turn; most Turns opened a new one.
+- Fixed: A Session goes on with another provider when its call IDs hold characters that provider refuses, such as `functions.read:0`: the Responses, Anthropic Messages and Gemini wires send such an ID in a plain form.
+- Fixed: `Usage.TotalTokens` is the input and the output when a chat or Responses server names no total, and cached tokens are never more than the input.
 
 <!-- pmo-doc: 0.2.4 -->
