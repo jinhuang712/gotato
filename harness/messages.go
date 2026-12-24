@@ -47,7 +47,7 @@ func validateMessage(m contract.Message) error {
 func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
 	if m.Kind != contract.MessageInterrupt && !h.isAdmitted(id) {
 		// What a Run needs is checked before a file is kept.
-		_, err := h.startRun(ctx, id, contract.Prompt{Text: m.Text, Attachments: m.Attachments}, nil)
+		_, err := h.startRun(ctx, id, askedByPerson, contract.Prompt{Text: m.Text, Attachments: m.Attachments}, nil)
 		if !errors.Is(err, host.ErrBusy) {
 			return contract.Sent{}, err
 		}
@@ -64,7 +64,7 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 	if err != nil {
 		return contract.Sent{}, err
 	}
-	message := saying{kind: host.MessageKind(m.Kind), text: contract.JoinAttachments(body, attached)}
+	message := saying{by: askedByPerson, kind: host.MessageKind(m.Kind), text: contract.JoinAttachments(body, attached)}
 	// An interrupt of a person is for the Run they see, and starts none.
 	if m.Kind != contract.MessageInterrupt {
 		message.prompt = contract.JoinAttachments(m.Text, attached)

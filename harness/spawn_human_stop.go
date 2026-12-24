@@ -8,9 +8,10 @@ import (
 )
 
 // isHumanStopped reports whether a person stopped the Session and wrote nothing
-// to it since.
+// to it since. It asks the store, as whoever starts a Session without its person
+// does: the stop may have been made in another Daemon.
 func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
-	f, err := h.facts(ctx, id)
+	f, err := h.factsNow(ctx, id)
 	return f.humanStopped, err
 }
 

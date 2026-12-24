@@ -107,7 +107,7 @@ func TestRefusedForwardAndTakeOverNeverInterruptLiveRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := podA.startRun(ctx, s.ID, contract.Prompt{Text: "stay alive"}, nil); err != nil {
+	if _, err := podA.startRun(ctx, s.ID, askedByPerson, contract.Prompt{Text: "stay alive"}, nil); err != nil {
 		t.Fatalf("podA startRun: %v", err)
 	}
 	testkit.Eventually(t, "podA holds live claim", func() bool {

@@ -51,6 +51,9 @@ var (
 	errOutputRange = models.ErrorOf(models.CodeInvalidArgument, "harness: from is a byte offset, and max a number of bytes, 4 or more")
 	// errPausedByUser refuses an Agent what would undo a person's pause.
 	errPausedByUser = models.ErrorOf(models.CodeInvalidState, "harness: the user paused it, and only the user can resume it")
+	// errStoppedByUser refuses the Run that an Agent asks of a Session a person
+	// stopped.
+	errStoppedByUser = &models.RuntimeError{Code: models.CodeInvalidState, Message: "harness: the user stopped it; wait for the user to resume it", NotRun: true}
 	// errOlderDaemon refuses a pause that would leave a part of the work going.
 	errOlderDaemon = models.ErrorOf(models.CodeInvalidState, "harness: a Daemon of an older version runs a part of this work and cannot pause it")
 	// errNotAdmitted stands for a refusal the Runner gave without an error.

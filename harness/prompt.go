@@ -19,17 +19,27 @@ func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	h.personWrote(r.Context(), id)
-	if _, err := h.startRun(r.Context(), id, request, nil); err != nil {
+	if _, err := h.startRun(r.Context(), id, askedByPerson, request, nil); err != nil {
 		WriteError(w, err)
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, struct{}{})
 }
 
-// startRun starts a Run of the Session in a goroutine of the Harness, and
+// asker is who a Run is started for.
+type asker int
+
+const (
+	// askedByAgent is another Session, by a spawn, a message or a report, or a
+	// schedule.
+	askedByAgent asker = iota
+	askedByPerson
+)
+
+// startRun starts a Run of the Session for by in a goroutine of the Harness, and
 // returns once it is admitted, or with the refusal. onEvent is given each of its
 // Events, unless it is nil.
-func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
+func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
 	if h.isDraining() {
 		return nil, host.ErrDraining
 	}
@@ -37,6 +47,7 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, on
 	if err != nil {
 		return nil, err
 	}
+	run.by = by
 	if err := h.reserveOrWait(ctx, id); err != nil {
 		return nil, err
 	}
@@ -84,11 +95,15 @@ func (h *Harness) startRun(ctx context.Context, id string, p contract.Prompt, on
 
 // refreshPlan returns run as it is once the scope of its Session is held: by the
 // facts as they are now, with the model they name, unless the Session was deleted
-// or replaced since plan.
+// or replaced since plan, or a person stopped it and did not ask for the Run.
 func (h *Harness) refreshPlan(ctx context.Context, id string, run plannedRun) (plannedRun, error) {
 	fresh, err := h.verifyRunSession(ctx, id, run.facts.epoch)
 	if err != nil {
 		return plannedRun{}, err
+	}
+	// [CONTRACT] a stop may have come since the Agent was found free to start the Session, and only its person takes it back.
+	if fresh.humanStopped && run.by != askedByPerson {
+		return plannedRun{}, errStoppedByUser
 	}
 	if fresh.model != run.facts.model || fresh.effort != run.facts.effort {
 		if err := h.chooseModel(h.setup(), &run, fresh); err != nil {
@@ -169,7 +184,7 @@ func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[stri
 		update[contract.SessionForked] = ""
 	}
 	if run.facts.humanStopped {
-		// [CONCURRENCY] a stopped Session is started by its person alone, and is stopped until its Run holds it: a report would otherwise start one first, and the person be told that it is busy.
+		// [CONCURRENCY] only the person's Run gets here, and the Session is stopped until that holds it: a report would otherwise start one first, and the person be told that it is busy.
 		update[contract.SessionHumanStopped] = ""
 	}
 	if h.usesStoreScopeLease() {
@@ -181,6 +196,7 @@ func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[stri
 // plannedRun is what a Run is started with: the facts of its Session, the
 // prompt with the lines of its files, and the model with its Agent.
 type plannedRun struct {
+	by                   asker
 	facts                facts
 	prompt               contract.Prompt
 	model, effort, agent string

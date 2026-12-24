@@ -10,6 +10,7 @@ import (
 
 // saying is a message to a Session, from a person or from another Session.
 type saying struct {
+	by   asker
 	kind host.MessageKind
 	// text is what a Run in flight takes into its queue.
 	text string
@@ -25,7 +26,7 @@ func (h *Harness) say(ctx context.Context, id string, m saying) (queuedID string
 	if m.prompt == "" || !errors.Is(err, host.ErrNoRun) {
 		return queuedID, nil, err
 	}
-	started, err = h.startRun(ctx, id, contract.Prompt{Text: m.prompt}, nil)
+	started, err = h.startRun(ctx, id, m.by, contract.Prompt{Text: m.prompt}, nil)
 	if !errors.Is(err, host.ErrBusy) {
 		return "", started, err
 	}
@@ -45,7 +46,7 @@ func (h *Harness) queue(ctx context.Context, id string, m saying) (messageID str
 // sayFromAgent is say for a report or a message of another Session. It notes
 // that no person started the Run.
 func (h *Harness) sayFromAgent(ctx context.Context, id string, kind host.MessageKind, text string) (queuedID string, started *launchHandle, err error) {
-	queuedID, started, err = h.say(ctx, id, saying{kind: kind, text: text, prompt: text})
+	queuedID, started, err = h.say(ctx, id, saying{by: askedByAgent, kind: kind, text: text, prompt: text})
 	if started != nil {
 		h.sessions.noteWoken(id)
 	}
