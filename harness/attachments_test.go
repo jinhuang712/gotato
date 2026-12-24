@@ -335,20 +335,16 @@ func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 	}
 }
 
-// Local attachment Sweep preserves pre-upgrade raw mixed-case folders for
-// active Sessions and never deletes a folder recreated via Put after Sweep's
-// directory snapshot.
-func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
+// Local attachment Sweep keeps the folders of active Sessions and never deletes
+// a folder recreated via Keep after Sweep's directory snapshot.
+func TestLocalAttachmentSweepKeepsActiveAndRecreatedFolders(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	st := newLocalAttachmentStore(dir, nil)
 	ctx := t.Context()
 
-	legacyFile := filepath.Join(dir, "LegacyProj", "old.png")
-	if err := os.MkdirAll(filepath.Dir(legacyFile), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(legacyFile, pasted("legacy"), 0o600); err != nil {
+	keptPath, err := st.Keep(ctx, "Active", contract.Attachment{Data: pasted("kept")})
+	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := st.Keep(ctx, "Reused", contract.Attachment{Data: pasted("before")}); err != nil {
@@ -366,13 +362,13 @@ func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
 		if putErr != nil {
 			return nil, putErr
 		}
-		return map[string]bool{"LegacyProj": true}, nil
+		return map[string]bool{"Active": true}, nil
 	})
 	if err != nil {
 		t.Fatalf("Sweep: %v", err)
 	}
-	if _, err := os.Stat(legacyFile); err != nil {
-		t.Errorf("Sweep removed legacy raw folder file: %v", err)
+	if _, err := os.Stat(keptPath); err != nil {
+		t.Errorf("Sweep removed the file of an active Session: %v", err)
 	}
 	if _, err := os.Stat(recreatedPath); err != nil {
 		t.Errorf("Sweep removed concurrently recreated attachment: %v", err)

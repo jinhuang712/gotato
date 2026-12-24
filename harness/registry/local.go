@@ -188,7 +188,7 @@ func (d *WorkspaceData) addProblem(path string, err error) {
 // folders of one workspace share the bound of maxFolders.
 func (d *WorkspaceData) filesBelow(root string) []string {
 	var list []string
-	// The walk does not enter a root that is a link, as a bound folder may be, or the folder of a Session stored before.
+	// The walk does not enter a root that is a link, as a bound folder may be.
 	walked := folder.Real(root)
 	_ = filepath.WalkDir(walked, func(path string, entry fs.DirEntry, err error) error {
 		rel, _ := filepath.Rel(walked, path)

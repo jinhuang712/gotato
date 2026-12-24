@@ -58,7 +58,7 @@ func (d *Dirs) Make(id string) (string, error) {
 // that is not the one of the Session id.
 func (d *Dirs) OfAnother(id, path string) bool {
 	dir := filepath.Dir(path)
-	if Names(map[string]bool{id: true})[filepath.Base(dir)] {
+	if own, err := d.Path(id); err == nil && filepath.Base(own) == filepath.Base(dir) {
 		return false
 	}
 	// The folders are compared and not their names, since a link leads to the root by another one.
@@ -142,14 +142,12 @@ func (d *Dirs) removeLocked(name string) error {
 }
 
 // Names returns the names of the folders of the Sessions that ids holds as
-// true: the one Path gives and, for a folder of an earlier version, the ID
-// itself.
+// true.
 func Names(ids map[string]bool) map[string]bool {
-	const perID = 2
-	names := make(map[string]bool, perID*len(ids))
+	names := make(map[string]bool, len(ids))
 	for id, in := range ids {
 		if in && oneName(id) {
-			names[fsname.Encode(id)], names[id] = true, true
+			names[fsname.Encode(id)] = true
 		}
 	}
 	return names

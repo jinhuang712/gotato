@@ -441,18 +441,3 @@ func TestADetachedScheduleOfALostSessionKeepsWhatWasOffAtFirst(t *testing.T) {
 	}
 	r.firesWithout("after the Session went", "fix")
 }
-
-// A schedule an earlier version wrote names no servers: it loads, and fires with
-// every server once its Session is gone.
-func TestAScheduleWithoutKeptSwitchesFires(t *testing.T) {
-	t.Parallel()
-	dir, clk := t.TempDir(), &fakeClock{cur: time.Now()}
-	writeFile(t, dir, schedule.File, `[{"id":"sched-old","kind":"interval","expr":"5m","prompt":"tick","mode":"detach","context":"fresh",
-		"parent_session":"gone","model":"anthropic/claude-opus-5-5","effort":"low","created_at":"2026-01-02T03:04:05Z",
-		"next_run_at":"`+clk.now().Add(5*time.Minute).Format(time.RFC3339)+`","run_count":0,"enabled":true,"collab_group":"g"}]`)
-	r := newScheduleRig(t, dir, clk)
-	if got := r.keptOff(); got != nil {
-		t.Errorf("the schedule has %q off, want none", got)
-	}
-	r.firesWithout("written by an earlier version")
-}

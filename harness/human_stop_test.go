@@ -143,8 +143,7 @@ func TestTheHarnessKnowsEverySessionKey(t *testing.T) {
 			return true
 		})
 	}
-	own := []string{scopeLeaseKey, retiredMCPTools, retiredRememberTool, retiredAgentMessage}
-	if want := len(harnessKeys) - len(own); named != want {
-		t.Errorf("the contract names %d keys, and the Harness knows %d of it beside its own %q", named, want, own)
+	if want := len(harnessKeys) - 1; named != want {
+		t.Errorf("the contract names %d keys, and the Harness knows %d of it beside its own %q", named, want, scopeLeaseKey)
 	}
 }

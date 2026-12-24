@@ -175,15 +175,6 @@ func (h *Harness) factsOfRecord(rec *record.Record) facts {
 	return f
 }
 
-// The keys in which earlier versions kept the tools a Session had frozen, and
-// the last message of another Agent. No code reads them.
-// [CONTRACT] a stored Session may hold them, and they are not a caller's metadata.
-const (
-	retiredMCPTools     = "mcp_tools"
-	retiredRememberTool = "remember_tool"
-	retiredAgentMessage = "agent_message"
-)
-
 // harnessKeys are the metadata keys the Harness owns. One is true when a fork
 // starts without it (startOfFork), since it is of the Session as a helper, of a
 // stop, or of a Run.
@@ -205,9 +196,6 @@ var harnessKeys = map[string]bool{
 	contract.SessionNotified:     true,
 	contract.SessionHumanStopped: true,
 	scopeLeaseKey:                true,
-	retiredMCPTools:              false,
-	retiredRememberTool:          false,
-	retiredAgentMessage:          false,
 }
 
 // isHarnessKey reports whether key is owned internally by the harness.

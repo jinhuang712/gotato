@@ -11,10 +11,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// Sweep protects delegated BackgroundExecutor tasks, preserves legacy unencoded
-// folders, skips folders recreated after the sweep snapshot, and Forget keeps
-// local Scratchpads intact if remote teardown fails.
-func TestSweepAndForgetWithBackgroundExecutorAndLegacyFolders(t *testing.T) {
+// Sweep protects delegated BackgroundExecutor tasks, skips folders recreated
+// after the sweep snapshot, and Forget keeps local Scratchpads intact if remote
+// teardown fails.
+func TestSweepAndForgetWithBackgroundExecutor(t *testing.T) {
 	exec := &fakeSpillExecutor{}
 	scratchRoot := t.TempDir()
 	s, err := New(Config{
@@ -41,9 +41,12 @@ func TestSweepAndForgetWithBackgroundExecutorAndLegacyFolders(t *testing.T) {
 	_ = os.Chtimes(bgLog, stale, stale)
 	_ = os.Chtimes(bgDir, stale, stale)
 
-	// Legacy unencoded folder for a kept mixed-case Session survives Sweep.
-	legacyDir := filepath.Join(scratchRoot, "LegacyProj")
-	writeFile(t, filepath.Join(legacyDir, "old.txt"), "keep")
+	// The folder of a kept Session survives Sweep.
+	keptDir, err := s.MakeScratchpad("KeptProj")
+	if err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(keptDir, "old.txt"), "keep")
 
 	// Orphan folder for a deleted Session is removed by Sweep.
 	orphanDir, err := s.MakeScratchpad("DeletedProj")
@@ -68,7 +71,7 @@ func TestSweepAndForgetWithBackgroundExecutorAndLegacyFolders(t *testing.T) {
 			return nil, nil, mkErr
 		}
 		writeFile(t, filepath.Join(dir, "after.txt"), "new")
-		return map[string]bool{"LegacyProj": true}, nil, nil
+		return map[string]bool{"KeptProj": true}, nil, nil
 	}, time.Hour)
 	if err != nil {
 		t.Fatalf("Sweep: %v", err)
@@ -76,7 +79,7 @@ func TestSweepAndForgetWithBackgroundExecutorAndLegacyFolders(t *testing.T) {
 
 	for _, mustExist := range []string{
 		bgLog,
-		filepath.Join(legacyDir, "old.txt"),
+		filepath.Join(keptDir, "old.txt"),
 		filepath.Join(reusedDir, "after.txt"),
 	} {
 		if _, err := os.Stat(mustExist); err != nil {

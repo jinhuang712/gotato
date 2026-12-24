@@ -64,7 +64,6 @@ func TestOfAnotherTellsAFileOfAnotherFolder(t *testing.T) {
 		filepath.Join(theirs, "f"):                      true,
 		filepath.Join(link, filepath.Base(theirs), "f"): true,
 		filepath.Join(mine, "f"):                        false,
-		filepath.Join(root, "Mine", "f"):                false,
 		filepath.Join(root, "f"):                        false,
 		filepath.Join(t.TempDir(), "theirs", "f"):       false,
 	} {
@@ -74,18 +73,17 @@ func TestOfAnotherTellsAFileOfAnotherFolder(t *testing.T) {
 	}
 }
 
-// Sweep removes what nobody keeps. It leaves the folder an earlier version
-// named with the ID itself, a file that is no folder, and a folder that was
-// made while the Sessions were listed.
+// Sweep removes what nobody keeps. It leaves a file that is no folder, and a
+// folder that was made while the Sessions were listed.
 func TestSweepRemovesWhatNobodyKeeps(t *testing.T) {
 	root := t.TempDir()
 	d := New(root)
 	orphan, kept, reused := mustMake(t, d, "orphan"), mustMake(t, d, "Kept"), mustMake(t, d, "reused")
-	old, file := filepath.Join(root, "Old"), filepath.Join(root, "file")
-	if err := errors.Join(os.Mkdir(old, mode), os.WriteFile(file, nil, 0o600)); err != nil {
+	file := filepath.Join(root, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	keep := keepOnly("Kept", "Old")
+	keep := keepOnly("Kept")
 	err := d.Sweep(func() (func(string) bool, error) {
 		mustMake(t, d, "reused")
 		return keep()
@@ -93,7 +91,7 @@ func TestSweepRemovesWhatNobodyKeeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, want := range map[string]bool{orphan: false, kept: true, reused: true, old: true, file: true} {
+	for path, want := range map[string]bool{orphan: false, kept: true, reused: true, file: true} {
 		if got := there(path); got != want {
 			t.Errorf("%s is there = %v, want %v", path, got, want)
 		}
