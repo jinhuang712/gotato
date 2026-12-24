@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the grid G, README lockups, app icon and the twelve Dock frames.
+"""Draw the grid G, README lockups, share card, app icon and Dock frames.
 
 Run python3 scripts/desktop-icon.py on macOS with rsvg-convert and iconutil.
 Coordinates are (row, column) on the 824-unit face of a 1024-unit icon.
@@ -16,6 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
+SHARE_CARD = ROOT / "site" / "assets" / "social.png"
 DESKTOP = ROOT / "apps" / "desktop"
 DESKTOP_ASSETS_DIR = DESKTOP / "assets"
 DOCK = DESKTOP / "cmd" / "gotato-desktop" / "dock"
@@ -295,10 +296,21 @@ def macos_canvas_svg(mode: dict[str, str], head: int | None = None) -> str:
     )
 
 
-def render(source: str, size: int, target: Path) -> None:
-    """Rasterize one square icon at its intended pixel size."""
+def share_card() -> str:
+    """Draw the picture that a link to the site shows."""
+    return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">'
+        f'<rect width="1200" height="630" fill="{DARK["bottom"]}"/>'
+        f'<g transform="translate(150 170) scale(2.5)">{logo(DARK, still=True)}</g>'
+        f'<text x="172" y="492" font-family="Helvetica Neue" font-size="50" '
+        f'fill="{DARK["ring"]}">Agent-as-a-Service in Pure Go</text></svg>'
+    )
+
+
+def render(source: str, width: int, target: Path) -> None:
+    """Rasterize a picture at its intended width in pixels."""
     subprocess.run(
-        ["rsvg-convert", "-w", str(size), "-h", str(size), "-o", str(target)],
+        ["rsvg-convert", "-w", str(width), "-o", str(target)],
         input=source,
         text=True,
         check=True,
@@ -333,3 +345,4 @@ if __name__ == "__main__":
     write_brand_svgs()
     write_icon_composer_bundle()
     build_icons()
+    render(share_card(), 1200, SHARE_CARD)
