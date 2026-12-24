@@ -89,7 +89,7 @@ A Rewind takes a Session back to before a user Message that started a Run. It re
                    └────────────────────────────────────────────────┘
 ```
 
-A load starts at the new Checkpoint and needs no rule of its own. What reads the log by range, the originals of a Segment and a spilled result found by its call, walks back from its end instead: from each `session_rewound` it goes on at the Entry that one kept. A `session_rewound` in a part left behind is then never met, so a Session can go back into such a part, or on from its end. The end of a part is the last Entry before the next Run or before the Rewind that left it, without the `message_dropped` Entries that Rewind wrote for the waiting notices, so those wait again. Above, going on from the end of "b" keeps 40. The Messages, Segments, loaded Tools, waiting notices and the last Run's end are those of the kept Entry; the metadata, the Runs, the usage, the list of compactions and the next Segment's number go on from now.
+A load starts at the new Checkpoint and needs no rule of its own. The originals of a Segment are read from the log by range, and that walks back from the end of the range instead: from each `session_rewound` it goes on at the Entry that one kept. A `session_rewound` in a part left behind is then never met, so a Session can go back into such a part, or on from its end. The end of a part is the last Entry before the next Run or before the Rewind that left it, without the `message_dropped` Entries that Rewind wrote for the waiting notices, so those wait again. Above, going on from the end of "b" keeps 40. The Messages, Segments, loaded Tools, waiting notices and the last Run's end are those of the kept Entry; the metadata, the Runs, the usage, the list of compactions and the next Segment's number go on from now.
 
 <a id="runtime-spec-record-a-fork"></a>
 ## A Fork
@@ -131,7 +131,7 @@ A Tool Result over one page is stored whole as an Entry of its own, and the Mess
  read_result(ref, page) ─▶ Records.Log(after=11, limit=1) ─▶ the body, one page at a time
 ```
 
-The body is written before the Message, so a crash between the two leaves a Log entry nobody points to, and nothing else. It is a Log entry, so a load does not read it, and a Session with many large results loads as fast as one with none. A fork that is no clone keeps the parent's Session and epoch in the pointer, so a parent that was deleted and created again reads as pruned and not as another body.
+The body is written before the Message, so a crash between the two leaves a Log entry nobody points to, and nothing else. It is a Log entry, so a load does not read it, and a Session with many large results loads as fast as one with none. The pointer is the one way to the body: when a Segment closed over the Message, the Message is read back from the log first. A fork that is no clone keeps the parent's Session and epoch in the pointer, so a parent that was deleted and created again reads as pruned and not as another body.
 
 <a id="runtime-spec-record-see-also"></a>
 ## See also

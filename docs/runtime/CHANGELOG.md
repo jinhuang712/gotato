@@ -107,6 +107,11 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: A merge whose Recap failed ends with that failure's code as the `cause` of its `compaction_failed`, and `MergeResult.Error` holds the failure's public text.
 - Changed: A Recap writer that panics fails with `extension_failure`, as any other part does; it was `model_failure`.
 - Changed: A Segment part whose tag only starts like one of Gotato's four, such as `<recapture>`, is refused; it passed for a `<recap>`.
+- Fixed: `read_segment` with `find` searches the full text of a spilled result, and says when that text was removed; it searched the preview alone and told the model that no line holds what it asked for. An `Originals` that lists no Segments is asked for one by its number.
+- Fixed: A spilled result read back by its ref keeps its status and its images; it was `ok` and text alone.
+- Fixed: A folded message in a Segment keeps the images after its cut, and its end is the end of its last text also when that is JSON.
+- Fixed: A Recap whose reply breaks off, ends in an error or never ends is dropped, and what it used is in `Compaction.RecapUsage`; a broken one lost its usage, one that ended in an error was taken for whole, and an endless one had no bound.
+- Breaking: `Compaction.RecapError` is no longer `skipped_overflow`; a `ModelRecap` that is given no Context fails with `invalid_argument` whatever the compaction's reason. Only a direct `Compact` with the reason `overflow` and no `WithRecapContext` said it.
 
 <a id="runtime-changelog-go"></a>
 ### Go
@@ -186,6 +191,9 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: `Runner.Notice` returns the number of a notice that is stored, also when the release after it failed; it returned an error, and a caller that sent the notice again told the model twice.
 - Fixed: On a machine whose clock was set back, an Instance refuses writes until its next renewal lands; it let every write through for as long as the clock had gone back.
 - Changed: A Run that fails because its Model refused the request as `invalid_argument` has that code and the Model's text; it was a `model_failure` that said only that the call failed.
+- Fixed: A message that waited and then starts a Run is reported once, as committed or as dropped; a Run that compacted and then failed reported it as both.
+- Fixed: `Session.Close` gives a Journal that does not answer 10 seconds for each message that still waits, and then goes on; it waited for good.
+- Fixed: A Tool's argument that may be null can be null, also when its schema names required members; the check took `required` to ask for an object and refused the call. Only `type` says what a value has to be.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
@@ -204,6 +212,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: `Runner.StreamSession` returns `store_failure` when the store does not answer, as every other call does, so the HTTP API answers 503 and not 500.
 - Changed: `store.CheckID` refuses an ID of blanks, so `Runner.Fork` refuses one as `Runner.CreateSession` did.
 - Changed: The conformance suite asks a store for more of what the Extensions state: `invalid_argument` for a write with no Entries, for a Record that does not start with a Checkpoint and for a Cursor the store did not make, and a TTL of 0 that removes an expired Liveness row.
+- Changed: `SubscribeTail` on a Session's Feed without `SubscribeAfter` is refused with `invalid_argument`; such a stream had no number to look on from and said nothing of what another Instance wrote.
 
 <a id="runtime-changelog-http-api"></a>
 ### HTTP API

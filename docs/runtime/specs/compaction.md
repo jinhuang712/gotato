@@ -147,7 +147,7 @@ The table shows what the default Builder, `CodeSegments`, writes for each thing 
 | a user Message, a Run's final reply | word for word; one past a limit is folded: its start, a line with its ref `msg:<message_id>`, and its end |
 | the tool calls between two of them | with a Recap, one ref with the number of the calls not shown, and a line for each of the newest calls that carry a tool call recap: time, tool, its tool call recap, `ok` or the error code, and `[result:<call_id>]` |
 | the same with no Recap | the newest of them, in half the Segment at most, one line each: time, tool, its tool call recap if any, its other arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
-| an image or a file | a placeholder that names its kind and size |
+| an image or a file | a placeholder that names its kind and size, where it stood, also in a folded Message |
 | facts supplied by a service | one escaped block of complete lines, tagged with the original Segment number |
 | a notice from the service | word for word; Gotato's own notices are left out |
 | a Run's other text, its reasoning, the tool results | nothing; the refs lead back to them |
@@ -158,7 +158,7 @@ A tool call recap is a few words with no punctuation that a model writes in a ca
 
 `read_result(ref)` returns the original of a ref, page by page, from the Record, so every instance resolves it alike, after a merge and in a Fork too. `read_segment(n)` returns a whole Segment, and `read_segment(find="text")` the lines that hold a text, each with its ref, so a model that knows a number or a name need not open the originals to find it. Reasoning gets no ref and is not read back.
 
-A search result names the original Segment, the role and a reference. The search matches the original line without regard to case, then collapses whitespace for display. Each snippet is at most 300 bytes before escaping, including any ellipses. For a distant match, the snippet includes up to 48 bytes from the start of that line so an order number or other label can identify the hit. A longer match takes priority over that opening. The snippet can omit nearby details. Use the reference for the exact original. The search shows up to five hits from each text and points to the original for the rest. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
+A search result names the original Segment, the role and a reference. The search reads the whole of a result, also of one whose Message holds a preview, and says when some originals were removed from the Record. It matches the original line without regard to case, then collapses whitespace for display. Each snippet is at most 300 bytes before escaping, including any ellipses. For a distant match, the snippet includes up to 48 bytes from the start of that line so an order number or other label can identify the hit. A longer match takes priority over that opening. The snippet can omit nearby details. Use the reference for the exact original. The search shows up to five hits from each text and points to the original for the rest. The ref form is a contract, since a Segment carries it forever, so it lives in the small public package `core/ref`.
 
 <a id="runtime-spec-compaction-the-recap"></a>
 ## The Recap
