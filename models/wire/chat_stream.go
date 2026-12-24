@@ -21,7 +21,7 @@ type chatDecoder struct {
 	finish string
 }
 
-func newChatDecoder(names toolNames) *chatDecoder {
+func newChatDecoder(names wireNames) *chatDecoder {
 	return &chatDecoder{names: names, byIndex: make(map[int]*chatCall)}
 }
 

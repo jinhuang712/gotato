@@ -75,10 +75,10 @@ func (w Responses) Encode(call Call) (*Request, error) {
 
 // encodeResponsesRequest is the JSON body of a call, with the names its
 // functions are sent by.
-func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
+func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
 	payload, names, err := responsesPayload(model, request)
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	body, err := marshalResponses(payload)
 	return body, names, err
@@ -95,15 +95,14 @@ func marshalResponses(payload *responsesRequest) ([]byte, error) {
 
 // responsesPayload is the request of a call, with the names its functions
 // are sent by.
-func responsesPayload(model models.ModelConfig, request models.ModelRequest) (*responsesRequest, toolNames, error) {
-	request.Messages = unpackedCallIDs(request.Messages)
-	request, names, err := prepared(request, model.Facts, isResponsesReasoning)
+func responsesPayload(model models.ModelConfig, request models.ModelRequest) (*responsesRequest, wireNames, error) {
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isResponsesReasoning, callID: isPlainName})
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	tools, err := responsesTools(request.Tools, names)
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	payload := &responsesRequest{
 		Model:             model.Name,
@@ -135,7 +134,7 @@ func responsesReasoningOf(sampling models.Sampling) *responsesReasoning {
 }
 
 // responsesTools encodes the tools as functions, in the order given.
-func responsesTools(specs []models.ToolSpec, names toolNames) ([]any, error) {
+func responsesTools(specs []models.ToolSpec, names wireNames) ([]any, error) {
 	tools := make([]any, 0, len(specs))
 	for _, spec := range specs {
 		parameters, err := toolSchema(spec, `{"type":"object"}`)

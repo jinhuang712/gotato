@@ -65,17 +65,17 @@ func (w ChatCompletions) checkReasoning(sampling models.Sampling) error {
 
 // encodeRequest is the JSON body of a call, with the names its functions are
 // sent by.
-func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
+func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
 	if err := w.checkReasoning(request.Sampling); err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
-	request, names, err := prepared(request, model.Facts, isReasoningText)
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isReasoningText, callID: anyCallID})
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	tools, err := chatTools(request.Tools, names)
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	body, err := json.Marshal(chatRequest{
 		Model:           model.Name,
@@ -88,7 +88,7 @@ func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.
 		ReasoningEffort: request.Sampling.ReasoningEffort,
 	})
 	if err != nil {
-		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)
+		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
 	return body, names, nil
 }
@@ -97,7 +97,7 @@ func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.
 // request's messages. A tool message carries text only, and the tool messages
 // of a reply must directly follow it, so the images of a run of Tool Results go
 // in one user message after the whole run.
-func chatMessages(request models.ModelRequest, names toolNames) []chatMessage {
+func chatMessages(request models.ModelRequest, names wireNames) []chatMessage {
 	messages := make([]chatMessage, 0, len(request.Messages)+1)
 	if request.SystemInstructions != "" {
 		messages = append(messages, chatMessage{Role: chatRoleSystem, Content: request.SystemInstructions})
@@ -137,7 +137,7 @@ func appendChatImages(messages []chatMessage, images []models.ContentPart) []cha
 }
 
 // chatTools encodes the tools as functions.
-func chatTools(specs []models.ToolSpec, names toolNames) ([]chatTool, error) {
+func chatTools(specs []models.ToolSpec, names wireNames) ([]chatTool, error) {
 	tools := make([]chatTool, 0, len(specs))
 	for _, spec := range specs {
 		parameters, err := toolSchema(spec, `{}`)
@@ -170,7 +170,7 @@ func chatUserMessage(parts []models.ContentPart) chatMessage {
 }
 
 // chatReply is a reply with its reasoning and its Tool Calls.
-func chatReply(message models.Message, names toolNames) chatMessage {
+func chatReply(message models.Message, names wireNames) chatMessage {
 	out := chatMessage{Role: chatRoleAssistant, Content: models.TextOf(message), ReasoningContent: models.ReasoningOf(message)}
 	for _, call := range message.ToolCalls {
 		out.ToolCalls = append(out.ToolCalls, chatToolCall{

@@ -16,7 +16,7 @@ type responsesDecoder struct {
 	messages map[int]*responsesMessageState
 }
 
-func newResponsesDecoder(names toolNames) *responsesDecoder {
+func newResponsesDecoder(names wireNames) *responsesDecoder {
 	return &responsesDecoder{names: names, calls: make(map[int]*responsesCall), messages: make(map[int]*responsesMessageState)}
 }
 

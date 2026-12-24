@@ -21,7 +21,11 @@ func encoded(t *testing.T, api apiKind, messages ...models.Message) string {
 // kept.
 func readied(t *testing.T, message models.Message, takes func(models.ContentPart) bool) models.Message {
 	t.Helper()
-	out, err := sendableMessage(message, takes)
+	ids, err := newWireNames(callIDs([]models.Message{message}), anyCallID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := sendableMessage(message, takes, ids)
 	if err != nil {
 		t.Fatal(err)
 	}

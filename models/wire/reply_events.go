@@ -12,7 +12,7 @@ import (
 // call that takes none, and how a reply ends. The decoder that embeds it keeps
 // only what its own protocol needs to be read.
 type replyEvents struct {
-	names    toolNames
+	names    wireNames
 	model    string
 	usage    models.Usage
 	queue    []models.ModelEvent

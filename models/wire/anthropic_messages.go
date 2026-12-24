@@ -18,7 +18,7 @@ const (
 // addMessages adds the history to the request and returns, for each Message,
 // the block a cache marker after it goes on, or nil. The API alternates roles:
 // consecutive Tool Results and user turns join one user message, in order.
-func (p *anthropicRequest) addMessages(messages []models.Message, names toolNames, facts models.ModelFacts) []anthropicBlock {
+func (p *anthropicRequest) addMessages(messages []models.Message, names wireNames, facts models.ModelFacts) []anthropicBlock {
 	roles := anthropicRoles(messages)
 	if facts.MidSystem {
 		noticesAsSystem(roles, messages)
@@ -86,7 +86,7 @@ func takesSystem(messages []models.Message, start, end int) bool {
 }
 
 // anthropicBlocks is the content blocks a Message is sent as.
-func anthropicBlocks(message models.Message, names toolNames) []anthropicBlock {
+func anthropicBlocks(message models.Message, names wireNames) []anthropicBlock {
 	switch message.Role {
 	case models.RoleAssistant:
 		return append(anthropicContent(message.Parts), anthropicToolUses(message.ToolCalls, names)...)
@@ -119,7 +119,7 @@ func anthropicContent(parts []models.ContentPart) []anthropicBlock {
 }
 
 // anthropicToolUses is a tool_use block for each Tool Call.
-func anthropicToolUses(calls []models.ToolCall, names toolNames) []anthropicBlock {
+func anthropicToolUses(calls []models.ToolCall, names wireNames) []anthropicBlock {
 	blocks := make([]anthropicBlock, 0, len(calls))
 	for _, call := range calls {
 		blocks = append(blocks, anthropicBlock{"type": "tool_use", "id": string(call.ID), "name": names.of(call.ToolID), "input": json.RawMessage(call.Arguments)})

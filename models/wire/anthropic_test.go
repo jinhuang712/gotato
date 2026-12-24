@@ -47,7 +47,7 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 			`{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"hello"}}`,
 			`{"type":"content_block_stop","index":1}`,
 			`{"type":"ping"}`,
-			`{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_1","name":"` + providerFunctionName("fs.read") + `","input":{}}}`,
+			`{"type":"content_block_start","index":2,"content_block":{"type":"tool_use","id":"toolu_1","name":"` + plainName("fs.read") + `","input":{}}}`,
 			`{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{\"path\":"}}`,
 			`{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"\"a.go\"}"}}`,
 			`{"type":"content_block_stop","index":2}`,

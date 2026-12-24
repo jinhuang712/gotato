@@ -9,12 +9,12 @@ import (
 
 // prepared is request as sendable makes it, with the names its Tools are sent
 // by.
-func prepared(request models.ModelRequest, facts models.ModelFacts, own func(models.ContentPart) bool) (models.ModelRequest, toolNames, error) {
+func prepared(request models.ModelRequest, facts models.ModelFacts, own ownForms) (models.ModelRequest, wireNames, error) {
 	request, err := sendable(request, facts, own)
 	if err != nil {
-		return models.ModelRequest{}, toolNames{}, err
+		return models.ModelRequest{}, wireNames{}, err
 	}
-	names, err := newToolNames(request)
+	names, err := newWireNames(toolIDs(request), isPlainName)
 	return request, names, err
 }
 

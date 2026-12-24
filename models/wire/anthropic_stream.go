@@ -64,7 +64,7 @@ type anthropicDecoder struct {
 	stop string
 }
 
-func newAnthropicDecoder(names toolNames, thinking models.TextPhase) *anthropicDecoder {
+func newAnthropicDecoder(names wireNames, thinking models.TextPhase) *anthropicDecoder {
 	return &anthropicDecoder{names: names, thinking: thinking, blocks: make(map[int]*anthropicBlockState)}
 }
 

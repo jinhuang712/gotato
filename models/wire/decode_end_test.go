@@ -26,20 +26,20 @@ func decodeAll(t *testing.T, decoder Decoder, lines []string) (events []models.M
 func newDecoderFor(api apiKind) Decoder {
 	switch api {
 	case APIResponses:
-		return newResponsesDecoder(toolNames{})
+		return newResponsesDecoder(wireNames{})
 	case APIAnthropicMessages:
-		return newAnthropicDecoder(toolNames{}, "")
+		return newAnthropicDecoder(wireNames{}, "")
 	case APIGemini:
-		return newGeminiDecoder(toolNames{})
+		return newGeminiDecoder(wireNames{})
 	}
-	return newChatDecoder(toolNames{})
+	return newChatDecoder(wireNames{})
 }
 
 // A chat reply that ends after a finish_reason, with no [DONE], is complete:
 // the End event completes it, and the Done event is yielded there.
 func TestChatDecodeEndCompletesAfterAFinishReasonWithoutDONE(t *testing.T) {
 	lines := textReply[APIChatCompletions]
-	events, done, err := decodeAll(t, newChatDecoder(toolNames{}), lines[:len(lines)-1]) // no [DONE]
+	events, done, err := decodeAll(t, newChatDecoder(wireNames{}), lines[:len(lines)-1]) // no [DONE]
 	if err != nil || !done {
 		t.Fatalf("done = %v, err = %v", done, err)
 	}
@@ -47,7 +47,7 @@ func TestChatDecodeEndCompletesAfterAFinishReasonWithoutDONE(t *testing.T) {
 		t.Fatalf("events = %+v", events)
 	}
 	// With [DONE] it is complete before the End, and the End is never sent.
-	decoder := newChatDecoder(toolNames{})
+	decoder := newChatDecoder(wireNames{})
 	events, done, err = decodeAll(t, decoder, lines)
 	if err != nil || !done || events[len(events)-1].Kind != models.ModelEventKindDone {
 		t.Fatalf("with [DONE]: done = %v, err = %v, events = %+v", done, err, events)
@@ -56,14 +56,14 @@ func TestChatDecodeEndCompletesAfterAFinishReasonWithoutDONE(t *testing.T) {
 
 // Without a finish_reason the chat End says nothing: the reply is cut.
 func TestChatDecodeEndWithoutAFinishReasonIsACut(t *testing.T) {
-	events, done, err := decodeAll(t, newChatDecoder(toolNames{}), textReply[APIChatCompletions][:1])
+	events, done, err := decodeAll(t, newChatDecoder(wireNames{}), textReply[APIChatCompletions][:1])
 	if err != nil || done {
 		t.Fatalf("done = %v, err = %v", done, err)
 	}
 	if textOf(events) != "ok" {
 		t.Fatalf("events = %+v", events)
 	}
-	if _, done, err := newChatDecoder(toolNames{}).Decode(SSEEvent{End: true}); done || err != nil {
+	if _, done, err := newChatDecoder(wireNames{}).Decode(SSEEvent{End: true}); done || err != nil {
 		t.Fatalf("End alone: done = %v, err = %v", done, err)
 	}
 }

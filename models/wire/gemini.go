@@ -50,17 +50,17 @@ func (Gemini) Encode(call Call) (*Request, error) {
 	}, nil
 }
 
-func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
+func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
 	if err := refuseReasoningSummary("Gemini", request.Sampling); err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
-	request, names, err := prepared(request, model.Facts, isGeminiReasoning)
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isGeminiReasoning, callID: isPlainName})
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	tools, err := geminiTools(request.Tools, names)
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	payload := geminiRequest{
 		Tools:            tools,
@@ -72,7 +72,7 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)
+		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
 	return body, names, nil
 }
@@ -90,7 +90,7 @@ func geminiGenConfigOf(sampling models.Sampling) *geminiGenConfig {
 	return &config
 }
 
-func geminiTools(specs []models.ToolSpec, names toolNames) ([]geminiTool, error) {
+func geminiTools(specs []models.ToolSpec, names wireNames) ([]geminiTool, error) {
 	if len(specs) == 0 {
 		return nil, nil
 	}
@@ -107,7 +107,7 @@ func geminiTools(specs []models.ToolSpec, names toolNames) ([]geminiTool, error)
 
 // geminiContents converts the history into turns, which alternate: what
 // follows a turn of the same role joins it.
-func geminiContents(messages []models.Message, names toolNames) []geminiContent {
+func geminiContents(messages []models.Message, names wireNames) []geminiContent {
 	callNames := make(map[models.ToolCallID]string)
 	contents := make([]geminiContent, 0, len(messages))
 	for _, message := range messages {
@@ -145,7 +145,7 @@ func geminiUserParts(parts []models.ContentPart) []geminiPart {
 	return out
 }
 
-func geminiReplyParts(message models.Message, names toolNames) []geminiPart {
+func geminiReplyParts(message models.Message, names wireNames) []geminiPart {
 	var parts []geminiPart
 	for _, part := range message.Parts {
 		if part.Kind == models.ContentKindReasoning {
@@ -179,7 +179,7 @@ func appendGeminiThought(parts []geminiPart, artifact []byte) []geminiPart {
 
 // geminiCalls is the calls of a reply. Gemini signs the first of them, and
 // refuses calls none of which is signed, as another model's are.
-func geminiCalls(calls []models.ToolCall, names toolNames) []geminiPart {
+func geminiCalls(calls []models.ToolCall, names wireNames) []geminiPart {
 	parts := make([]geminiPart, 0, len(calls))
 	signed := false
 	for _, call := range calls {

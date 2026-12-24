@@ -2,7 +2,6 @@ package wire
 
 import (
 	"encoding/json"
-	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -11,7 +10,7 @@ import (
 // responsesItems writes the input items of one request: names are those its
 // functions are sent by, and detail the one its images are read at.
 type responsesItems struct {
-	names  toolNames
+	names  wireNames
 	detail string
 }
 
@@ -113,35 +112,4 @@ func responsesImageDetail(facts models.ModelFacts) string {
 		return "original"
 	}
 	return "auto"
-}
-
-// unpackedCallIDs is messages with the call IDs of the first Sessions in the
-// form of today: those hold the provider's item ID after a "|" in the call ID,
-// where a call has a Signature for it now.
-//
-// [CONTRACT] a Session saved before a call had a Signature may still hold such an ID; without this its history is refused.
-func unpackedCallIDs(messages []models.Message) []models.Message {
-	out := slices.Clone(messages)
-	for i, message := range out {
-		if message.ToolResult != nil {
-			result := *message.ToolResult
-			result.CallID, _ = unpackedCallID(result.CallID)
-			out[i].ToolResult = &result
-		}
-		out[i].ToolCalls = slices.Clone(message.ToolCalls)
-		for j, call := range message.ToolCalls {
-			id, item := unpackedCallID(call.ID)
-			out[i].ToolCalls[j].ID = id
-			if item != "" && callItemID(call.Signature) == "" {
-				out[i].ToolCalls[j].Signature = []byte(item)
-			}
-		}
-	}
-	return out
-}
-
-// unpackedCallID is the two IDs in a packed call ID, or the ID alone.
-func unpackedCallID(packed models.ToolCallID) (id models.ToolCallID, item string) {
-	before, item, _ := strings.Cut(string(packed), "|")
-	return models.ToolCallID(before), item
 }

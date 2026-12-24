@@ -101,24 +101,24 @@ func anthropicThinkingPhase(facts models.ModelFacts) models.TextPhase {
 	return ""
 }
 
-func encodeAnthropicRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, toolNames, error) {
+func encodeAnthropicRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
 	if err := refuseReasoningSummary("Anthropic Messages", request.Sampling); err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
-	request, names, err := prepared(request, model.Facts, isAnthropicReasoning)
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isAnthropicReasoning, callID: isPlainName})
 	if err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	payload := newAnthropicPayload(model, request)
 	if payload.Tools, err = anthropicTools(request.Tools, names); err != nil {
-		return nil, toolNames{}, err
+		return nil, wireNames{}, err
 	}
 	ends := payload.addMessages(request.Messages, names, model.Facts)
 	payload.markCache(anthropicBreakpoints(request, model.Facts), ends, anthropicCacheMarker(model.Facts.CacheRetention))
 
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, toolNames{}, fmt.Errorf("model: encode request: %w", err)
+		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
 	return body, names, nil
 }
@@ -160,7 +160,7 @@ func anthropicThinkingOf(facts models.ModelFacts) *anthropicThinking {
 }
 
 // anthropicTools encodes the tools in the order given.
-func anthropicTools(specs []models.ToolSpec, names toolNames) ([]anthropicTool, error) {
+func anthropicTools(specs []models.ToolSpec, names wireNames) ([]anthropicTool, error) {
 	var tools []anthropicTool
 	for _, spec := range specs {
 		schema, err := toolSchema(spec, `{"type":"object"}`)

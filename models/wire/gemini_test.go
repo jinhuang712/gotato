@@ -190,7 +190,7 @@ func TestGeminiStopReasonsAndPromptBlock(t *testing.T) {
 		{"STOP", models.StopReasonEndTurn},
 		{"MAX_TOKENS", models.StopReasonMaxTokens},
 	} {
-		dec := newGeminiDecoder(toolNames{})
+		dec := newGeminiDecoder(wireNames{})
 		events, done, err := decodeAll(t, dec, []string{
 			`{"candidates":[{"content":{"role":"model","parts":[{"text":"hi"}]},"finishReason":"` + tc.reason + `"}]}`,
 		})
@@ -198,7 +198,7 @@ func TestGeminiStopReasonsAndPromptBlock(t *testing.T) {
 			t.Errorf("%s: done=%v err=%v events=%+v", tc.reason, done, err, events)
 		}
 	}
-	dec := newGeminiDecoder(toolNames{})
+	dec := newGeminiDecoder(wireNames{})
 	_, _, err := dec.Decode(SSEEvent{Data: `{"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"unsafe content"}}`})
 	if err == nil || !strings.Contains(err.Error(), "SAFETY") || !strings.Contains(err.Error(), "unsafe content") {
 		t.Fatalf("blockReason err = %v", err)
@@ -233,7 +233,7 @@ func TestGeminiUnsignedParallelCallsAndNullArgs(t *testing.T) {
 		t.Fatalf("unsigned parallel calls = %+v, want skip validator on first call only", parts)
 	}
 
-	dec := newGeminiDecoder(toolNames{})
+	dec := newGeminiDecoder(wireNames{})
 	events, done, err := decodeAll(t, dec, []string{
 		`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"echo","args":null}}]},"finishReason":"STOP"}]}`,
 	})

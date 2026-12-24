@@ -22,7 +22,7 @@ func TestAHistoryCallWithAnEnvelopeGoesBackAsCall(t *testing.T) {
 		},
 	}
 	for name, call := range calls {
-		ran := []byte(`"name":"` + providerFunctionName(call.ToolID) + `"`)
+		ran := []byte(`"name":"` + plainName(call.ToolID) + `"`)
 		for _, api := range wireAPIs {
 			t.Run(name+"/"+string(api), func(t *testing.T) {
 				assistant := models.AssistantMessage("")

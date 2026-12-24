@@ -8,9 +8,18 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// ownForms are what a wire takes back in the form a provider wrote it.
+type ownForms struct {
+	// reasoning reports whether the wire takes a reasoning Part of a reply.
+	reasoning func(models.ContentPart) bool
+	// callID reports whether the wire takes the ID of a call as it is. Any other
+	// ID is sent by its plain name.
+	callID func(string) bool
+}
+
 // sendable is request as every wire sends it, so that what is sent is decided
-// once and a wire only says how it is written. own reports whether the wire
-// takes a reply's reasoning Part back. After it:
+// once and a wire only says how it is written. own is what the wire takes back
+// as it was written. After it:
 //
 //   - every Message has something to send, and the cache breakpoints after a
 //     Message point at those left;
@@ -19,7 +28,8 @@ import (
 //   - a reply holds text and the reasoning its wire takes back, and its calls
 //     are as the model wrote them, with a JSON object for arguments;
 //   - a Tool Result names its call, and holds its output as text and images in
-//     their order, or its safe error as text.
+//     their order, or its safe error as text;
+//   - a call and its Tool Result have one ID, in a form the wire takes.
 //
 // With ModelFacts.RoundReasoning, a reply before the current Round is sent
 // without its reasoning. A provider that takes only the current Round's needs
@@ -27,7 +37,11 @@ import (
 // every reasoning artifact from the start of the Transcript up to the Round,
 // and it is never sent again, so a provider's check of the prefix a thinking
 // block was written under still holds for every block that is sent.
-func sendable(request models.ModelRequest, facts models.ModelFacts, own func(models.ContentPart) bool) (models.ModelRequest, error) {
+func sendable(request models.ModelRequest, facts models.ModelFacts, own ownForms) (models.ModelRequest, error) {
+	ids, err := newWireNames(callIDs(request.Messages), own.callID)
+	if err != nil {
+		return models.ModelRequest{}, err
+	}
 	reasoned := 0
 	if facts.RoundReasoning {
 		reasoned = roundStart(request.Messages) + 1
@@ -35,11 +49,11 @@ func sendable(request models.ModelRequest, facts models.ModelFacts, own func(mod
 	messages := make([]models.Message, 0, len(request.Messages))
 	places := make(map[int]int, len(request.Messages))
 	for i, message := range request.Messages {
-		takes := own
+		takes := own.reasoning
 		if i < reasoned {
 			takes = nil
 		}
-		message, err := sendableMessage(message, takes)
+		message, err := sendableMessage(message, takes, ids)
 		if err != nil {
 			return models.ModelRequest{}, err
 		}
@@ -85,16 +99,16 @@ func movedBreakpoints(points []models.CacheBreakpoint, places map[int]int) []mod
 	return moved
 }
 
-// sendableMessage is message as sendable promises it. takes is nil for a reply
-// that is sent without its reasoning.
-func sendableMessage(message models.Message, takes func(models.ContentPart) bool) (models.Message, error) {
+// sendableMessage is message as sendable promises it, with its call IDs as ids
+// names them. takes is nil for a reply that is sent without its reasoning.
+func sendableMessage(message models.Message, takes func(models.ContentPart) bool, ids wireNames) (models.Message, error) {
 	var err error
 	switch message.Role {
 	case models.RoleUser, models.RoleNotice:
 		message.Parts, err = userParts(message.Parts)
 	case models.RoleAssistant:
 		message.Parts, err = replyParts(message.Parts, takes)
-		message.ToolCalls = replyCalls(message.ToolCalls)
+		message.ToolCalls = replyCalls(message.ToolCalls, ids)
 		if takes == nil {
 			forgetItems(message.ToolCalls)
 		}
@@ -103,6 +117,9 @@ func sendableMessage(message models.Message, takes func(models.ContentPart) bool
 			return models.Message{}, refused("a Tool Result has no call ID")
 		}
 		message.Parts = resultParts(message)
+		result := *message.ToolResult
+		result.CallID = sentCallID(result.CallID, ids)
+		message.ToolResult = &result
 	default:
 		return models.Message{}, refused("unsupported Message role %q", message.Role)
 	}
@@ -160,17 +177,58 @@ func unsupportedPart(part models.ContentPart) error {
 // failed Tool Result after it tells the model why: it is sent with {}, since a
 // provider would refuse the whole request for the broken text, and so end the
 // Run the Loop meant to continue.
-func replyCalls(calls []models.ToolCall) []models.ToolCall {
+func replyCalls(calls []models.ToolCall, ids wireNames) []models.ToolCall {
 	out := make([]models.ToolCall, 0, len(calls))
 	for _, call := range calls {
 		id, arguments := call.Written()
 		if !isJSONObject(arguments) {
 			arguments = []byte(emptyJSONObject)
 		}
-		out = append(out, models.ToolCall{ID: call.ID, ToolID: id, Arguments: arguments, Signature: call.Signature})
+		signature := call.Signature
+		if _, item := unpackedCallID(call.ID); item != "" && callItemID(signature) == "" {
+			signature = []byte(item)
+		}
+		out = append(out, models.ToolCall{ID: sentCallID(call.ID, ids), ToolID: id, Arguments: arguments, Signature: signature})
 	}
 	return out
 }
+
+// callIDs is the ID of every call and of every Tool Result of messages, with
+// repeats.
+func callIDs(messages []models.Message) []string {
+	var ids []string
+	for _, message := range messages {
+		for _, call := range message.ToolCalls {
+			id, _ := unpackedCallID(call.ID)
+			ids = append(ids, id)
+		}
+		if message.ToolResult != nil {
+			id, _ := unpackedCallID(message.ToolResult.CallID)
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// sentCallID is the ID a call or its Tool Result is sent with.
+func sentCallID(id models.ToolCallID, ids wireNames) models.ToolCallID {
+	own, _ := unpackedCallID(id)
+	return models.ToolCallID(ids.of(own))
+}
+
+// unpackedCallID is a call's ID, and the item ID that the first Sessions kept
+// after a "|" in it, where a call has a Signature for it now.
+//
+// [CONTRACT] a Session saved before a call had a Signature may still hold such an ID; without this its history is refused.
+func unpackedCallID(packed models.ToolCallID) (id, item string) {
+	id, item, _ = strings.Cut(string(packed), "|")
+	return id, item
+}
+
+// anyCallID is the rule of a wire that takes every ID back: its providers
+// write IDs in forms of their own, such as functions.read:0, and some models
+// read them.
+func anyCallID(string) bool { return true }
 
 // forgetItems takes the provider's item IDs off calls whose reasoning is left
 // out, so none names an output its reasoning came with.

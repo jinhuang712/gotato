@@ -31,7 +31,7 @@ type geminiThought struct {
 	signature string
 }
 
-func newGeminiDecoder(names toolNames) *geminiDecoder {
+func newGeminiDecoder(names wireNames) *geminiDecoder {
 	return &geminiDecoder{names: names, callIDs: geminiSyntheticCallIDPrefix + rand.Text() + "_"}
 }
 

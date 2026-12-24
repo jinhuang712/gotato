@@ -15,21 +15,21 @@ func TestFunctionNamesStayReadable(t *testing.T) {
 		"fs/read-all": "fs_read-all",
 	}
 	for id, want := range cases {
-		if got := providerFunctionName(id); got != want {
-			t.Fatalf("providerFunctionName(%q) = %q, want %q", id, got, want)
+		if got := plainName(id); got != want {
+			t.Fatalf("plainName(%q) = %q, want %q", id, got, want)
 		}
 	}
 	long := strings.Repeat("x", 100)
-	if got := providerFunctionName(long); len(got) != maxFunctionName || !strings.HasPrefix(got, "xxxx") {
+	if got := plainName(long); len(got) != maxNameBytes || !strings.HasPrefix(got, "xxxx") {
 		t.Fatalf("long name = %q (%d)", got, len(got))
 	}
-	if got := providerFunctionName(""); got == "" || len(got) > maxFunctionName {
+	if got := plainName(""); got == "" || len(got) > maxNameBytes {
 		t.Fatalf("empty id name = %q", got)
 	}
 }
 
 func TestToolNamesResolveCollisions(t *testing.T) {
-	names, err := newToolNames(models.ModelRequest{Tools: []models.ToolSpec{{ID: "a_b"}, {ID: "a.b"}}})
+	names, err := newWireNames([]string{"a_b", "a.b"}, isPlainName)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestToolNamesResolveCollisions(t *testing.T) {
 	if a != "a_b" {
 		t.Fatalf("first = %q", a)
 	}
-	if b == a || !strings.HasPrefix(b, "a_b_") || len(b) > maxFunctionName {
+	if b == a || !strings.HasPrefix(b, "a_b_") || len(b) > maxNameBytes {
 		t.Fatalf("colliding id got %q", b)
 	}
 	if names.toolID(a) != "a_b" || names.toolID(b) != "a.b" {
@@ -73,7 +73,7 @@ func TestAcceptedToolIDsKeepTheirNamesInACollision(t *testing.T) {
 				t.Errorf("%s, %s: the name a_b belongs to %q, want a_b", api, label, id)
 			}
 			hashed := names.of("a.b")
-			if !strings.HasPrefix(hashed, "a_b_") || !plainFunctionName(hashed) {
+			if !strings.HasPrefix(hashed, "a_b_") || !isPlainName(hashed) {
 				t.Errorf("%s, %s: a.b goes out as %q, want a_b_ plus a hash", api, label, hashed)
 			}
 		}
@@ -96,12 +96,12 @@ func TestFunctionNamesStayReadableWhenProvidersAcceptThem(t *testing.T) {
 	}
 	seen := map[string]string{}
 	for _, tc := range cases {
-		name := providerFunctionName(tc.id)
+		name := plainName(tc.id)
 		if got := name != tc.id; got != tc.encoded {
-			t.Errorf("providerFunctionName(%q) = %q; encoded %v, want %v", tc.id, name, got, tc.encoded)
+			t.Errorf("plainName(%q) = %q; encoded %v, want %v", tc.id, name, got, tc.encoded)
 		}
-		if !plainFunctionName(name) {
-			t.Errorf("providerFunctionName(%q) = %q is not a valid function name", tc.id, name)
+		if !isPlainName(name) {
+			t.Errorf("plainName(%q) = %q is not a valid function name", tc.id, name)
 		}
 		if other, dup := seen[name]; dup {
 			t.Errorf("%q and %q share the wire name %q", other, tc.id, name)

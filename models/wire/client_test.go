@@ -53,7 +53,7 @@ func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
 // The pieces of a call's arguments come together to one call to the Tool the
 // request offered, whatever name the provider knows it by.
 func TestAWireReassemblesAToolCall(t *testing.T) {
-	name := providerFunctionName("demo.echo")
+	name := plainName("demo.echo")
 	for _, tc := range []struct {
 		api   apiKind
 		lines []string

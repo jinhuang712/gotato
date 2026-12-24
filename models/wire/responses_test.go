@@ -159,7 +159,7 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 // the one cut short as it came. One that has no call_id yet is left out, since
 // nobody could answer it. The stop stays StopReasonMaxTokens.
 func TestResponsesCutOffTellsEveryCallWithAName(t *testing.T) {
-	name := providerFunctionName("demo.echo")
+	name := plainName("demo.echo")
 	calls, stop := responsesCallsAndStop(t,
 		`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`"}}`,
 		`{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`","arguments":"{\"value\":\"x\"}"}}`,
@@ -178,7 +178,7 @@ func TestResponsesCutOffTellsEveryCallWithAName(t *testing.T) {
 // A call whose arguments finished before the cut-off is delivered, even
 // without its output_item.done.
 func TestResponsesCutOffDeliversACallWhoseArgumentsFinished(t *testing.T) {
-	name := providerFunctionName("demo.echo")
+	name := plainName("demo.echo")
 	calls, stop := responsesCallsAndStop(t,
 		`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`"}}`,
 		`{"type":"response.function_call_arguments.done","output_index":0,"arguments":"{\"value\":\"x\"}"}`,
