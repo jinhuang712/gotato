@@ -9,10 +9,13 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host/internal/clock"
 )
 
+// drainSettle is what Drain gives the Runs it stopped to notice that. No bound
+// of the core says it: a Run whose Model or Tool ignores its ctx has none.
+const drainSettle = 5 * time.Second
+
 // drainStopWait is how long Drain waits, after its ctx ended and it stopped the
-// Runs, for them to settle: a Run that ignores its ctx returns from Prompt after
-// settleGrace, and its end is written within the bound of a store write.
-var drainStopWait = settleGrace + writeTimeout
+// Runs, for them to settle and to write their end.
+var drainStopWait = drainSettle + writeTimeout
 
 // stopWait returns drainStopWait, or the value a test set.
 func (r *Runner) stopWait() time.Duration {

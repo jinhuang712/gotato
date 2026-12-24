@@ -83,9 +83,6 @@ var (
 	// MaxNotices is func(core.Limits) int: how many notices may wait in a
 	// Session of the Limits, whose zero fields are the defaults.
 	MaxNotices any
-	// SettleGrace is time.Duration: how long Prompt waits, after its ctx ends,
-	// for a Run that ignores it to settle.
-	SettleGrace any
 	// Published is func(*core.Session) uint64: how many Events the Session
 	// has published.
 	Published any
