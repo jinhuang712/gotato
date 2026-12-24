@@ -89,12 +89,12 @@ func menuScenes() []menuScene {
 		{name: "conversation", window: listOf(contract.SessionInfo{ID: "s1", Title: "A task"}), at: "A task", entries: conversationEntries},
 		{name: "conversation-running", window: listOf(contract.SessionInfo{ID: "s1", Title: "A task", Running: true}), at: "A task", entries: conversationEntries},
 		{name: "folder", window: foldersWindow, at: "alpha", entries: []string{"New conversation here N", "Copy path C", "Reveal in Finder F"}},
-		{name: "workspace", window: func(t *testing.T) *ui.Tester { return spaceSide(t).tt }, at: "Taxes",
+		{name: "workspace", window: spaceWindow, at: "Taxes",
 			entries: []string{"New conversation here N", "Open O", "Rename R", "Delete D"}},
 
 		{name: "person", window: sampledWindow, at: "Split chat.go so the window only draws. Keep the tests green.",
 			entries: []string{"Copy C", "Edit E", "Rewind to here R", "Fork from here F"}},
-		{name: "queued", window: func(t *testing.T) *ui.Tester { return newQueue(t, core.MessageSourceSteer).tt }, at: "text of q1",
+		{name: "queued", window: queueWindow, at: "text of q1",
 			entries: []string{"Edit E", "Remove R"}},
 		{name: "reply", window: pricedWindow, at: sampleReplyText,
 			entries: []string{"Copy C", "Copy as Markdown M", "Quote in the composer Q", "Open usage O"}},
@@ -104,12 +104,12 @@ func menuScenes() []menuScene {
 
 		{name: "progress", window: sampledWindow, at: "Progress card",
 			entries: []string{"Copy checklist C", "Small S", "Large L", "Move to the sidebar V"}},
-		{name: "card", window: func(t *testing.T) *ui.Tester { return newCardRig(t).tt }, at: "Context card", entries: cardEntries},
-		{name: "file", window: func(t *testing.T) *ui.Tester { return usedRig(t, cardFiles).tt }, at: "costs.csv, spreadsheets",
+		{name: "card", window: cardWindow, at: "Context card", entries: cardEntries},
+		{name: "file", window: filesWindow, at: "costs.csv, spreadsheets",
 			entries: slices.Concat([]string{"Copy path C", "Reveal in Finder F"}, cardEntries)},
-		{name: "task", window: func(t *testing.T) *ui.Tester { return tasksRig(t, workTasks...).tt }, at: "npm run dev, running",
+		{name: "task", window: tasksWindow, at: "npm run dev, running",
 			entries: slices.Concat([]string{"Open log O", "Copy command C", "Stop T"}, cardEntries)},
-		{name: "source", window: func(t *testing.T) *ui.Tester { return usedRig(t, cardSources).tt }, at: "Invoice rules, web pages",
+		{name: "source", window: sourcesWindow, at: "Invoice rules, web pages",
 			entries: slices.Concat([]string{"Open in browser O", "Copy address C"}, cardEntries)},
 		{name: "model", window: modelsWindow, at: "Haiku 5.5", entries: []string{"Make default M"}},
 	}
@@ -118,6 +118,36 @@ func menuScenes() []menuScene {
 func sampledWindow(t *testing.T) *ui.Tester {
 	t.Helper()
 	return sampledRig(t).tt
+}
+
+func spaceWindow(t *testing.T) *ui.Tester {
+	t.Helper()
+	return spaceSide(t).tt
+}
+
+func queueWindow(t *testing.T) *ui.Tester {
+	t.Helper()
+	return newQueue(t, core.MessageSourceSteer).tt
+}
+
+func cardWindow(t *testing.T) *ui.Tester {
+	t.Helper()
+	return newCardRig(t).tt
+}
+
+func filesWindow(t *testing.T) *ui.Tester {
+	t.Helper()
+	return usedRig(t, cardFiles).tt
+}
+
+func tasksWindow(t *testing.T) *ui.Tester {
+	t.Helper()
+	return tasksRig(t, workTasks...).tt
+}
+
+func sourcesWindow(t *testing.T) *ui.Tester {
+	t.Helper()
+	return usedRig(t, cardSources).tt
 }
 
 // runningWindow is a conversation whose Run goes, in a window that can save a
