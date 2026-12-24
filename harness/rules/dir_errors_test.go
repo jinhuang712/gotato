@@ -21,7 +21,7 @@ func TestAProblemNamesItsFileOnce(t *testing.T) {
 	if err := os.WriteFile(large, make([]byte, promptfile.MaxBytes+1), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	found, problems := dirOf(t, LayerGlobal, root).Scan()
+	found, problems := rulesOf(t, LayerGlobal, root).Scan()
 	if len(found) != 0 || len(problems) != 2 {
 		t.Fatalf("Scan = %+v, %q", found, problems)
 	}
@@ -37,7 +37,7 @@ func TestAProblemNamesItsFileOnce(t *testing.T) {
 	if err := os.Symlink(root, settings); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	if _, problems := dirOf(t, LayerWorkspace, linked).Files(); len(problems) != 1 || problems[0] != settings+": rules: invalid: must not be a symlink" {
+	if _, problems := rulesOf(t, LayerWorkspace, linked).Files(); len(problems) != 1 || problems[0] != settings+": rules: invalid: must not be a symlink" {
 		t.Errorf("a settings directory that is a link: %q", problems)
 	}
 }
@@ -47,7 +47,7 @@ func TestAProblemNamesItsFileOnce(t *testing.T) {
 func TestAStaleRevisionIsToldInOneWay(t *testing.T) {
 	t.Parallel()
 	root, _ := ruleOnDisk(t, "Text.\n", 0o644)
-	dir := dirOf(t, LayerGlobal, root)
+	dir := rulesOf(t, LayerGlobal, root)
 	for want, text := range map[Revision]string{
 		NoRevision:             "rules: conflict: rule already exists",
 		ExactRevision("stale"): "rules: conflict: rule changed concurrently",
@@ -70,7 +70,7 @@ func TestAStaleRevisionIsToldInOneWay(t *testing.T) {
 func TestAFileTooLargeIsDeletedOnlyAsItIs(t *testing.T) {
 	t.Parallel()
 	root, path := ruleOnDisk(t, strings.Repeat("a", promptfile.MaxBytes+1), 0o644)
-	dir := dirOf(t, LayerGlobal, root)
+	dir := rulesOf(t, LayerGlobal, root)
 	if err := dir.Delete("own", ExactRevision("known")); !errors.Is(err, ErrConflict) {
 		t.Errorf("Delete with a revision = %v, want ErrConflict", err)
 	}
@@ -87,7 +87,7 @@ func TestTurningOnWhatIsOnKeepsBareMarkdown(t *testing.T) {
 	t.Parallel()
 	const written = "\n\nText.\r\n"
 	root, path := ruleOnDisk(t, written, 0o644)
-	if _, err := dirOf(t, LayerGlobal, root).SetEnabled("own", AnyRevision, true); err != nil || contentOf(t, path) != written {
+	if _, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", AnyRevision, true); err != nil || contentOf(t, path) != written {
 		t.Errorf("the file became %q, %v", contentOf(t, path), err)
 	}
 }

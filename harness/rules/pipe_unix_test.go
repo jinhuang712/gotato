@@ -16,7 +16,7 @@ func TestAPipeIsNoRule(t *testing.T) {
 	if err := syscall.Mkfifo(filepath.Join(filepath.Dir(path), "pipe.md"), 0o644); err != nil {
 		t.Skipf("no pipes here: %v", err)
 	}
-	found, problems := dirOf(t, LayerGlobal, root).Scan()
+	found, problems := rulesOf(t, LayerGlobal, root).Scan()
 	if len(found) != 1 || len(problems) != 1 || !strings.Contains(problems[0], "pipe.md: rules: invalid: is not a regular file") {
 		t.Errorf("Scan = %+v, %q", found, problems)
 	}

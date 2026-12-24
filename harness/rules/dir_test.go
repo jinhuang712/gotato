@@ -15,8 +15,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 )
 
-// dirOf is the rules directory of layer in root.
-func dirOf(t *testing.T, layer Layer, root string) Dir {
+// rulesOf is the rules directory of layer in root.
+func rulesOf(t *testing.T, layer Layer, root string) Dir {
 	t.Helper()
 	dir, err := DirOf(layer, root)
 	if err != nil {
@@ -28,7 +28,7 @@ func dirOf(t *testing.T, layer Layer, root string) Dir {
 func TestDirCRUDRevisionAndSymlinkProtection(t *testing.T) {
 	root := t.TempDir()
 
-	saved, err := dirOf(t, LayerGlobal, root).Save("ask-before-push", NoRevision, Rule{
+	saved, err := rulesOf(t, LayerGlobal, root).Save("ask-before-push", NoRevision, Rule{
 		Description: "Ask before push", Required: true, Priority: PriorityHigh, Enabled: true, Body: "Always ask first.",
 	})
 	if err != nil {
@@ -38,14 +38,14 @@ func TestDirCRUDRevisionAndSymlinkProtection(t *testing.T) {
 		t.Fatalf("key = %q", saved.Key)
 	}
 	// Non-clobbering create rejects duplicate.
-	_, err = dirOf(t, LayerGlobal, root).Save("ask-before-push", NoRevision, Rule{Required: true, Priority: PriorityHigh, Enabled: true, Body: "Dup"})
+	_, err = rulesOf(t, LayerGlobal, root).Save("ask-before-push", NoRevision, Rule{Required: true, Priority: PriorityHigh, Enabled: true, Body: "Dup"})
 	if !errors.Is(err, ErrConflict) {
 		t.Fatalf("duplicate create err = %v, want ErrConflict", err)
 	}
 
 	// Toggle enabled with matching revision.
 	rev := saved.Revision
-	toggled, err := dirOf(t, LayerGlobal, root).SetEnabled("ask-before-push", ExactRevision(rev), false)
+	toggled, err := rulesOf(t, LayerGlobal, root).SetEnabled("ask-before-push", ExactRevision(rev), false)
 	if err != nil {
 		t.Fatalf("SetEnabled: %v", err)
 	}
@@ -53,16 +53,16 @@ func TestDirCRUDRevisionAndSymlinkProtection(t *testing.T) {
 		t.Fatal("expected rule to be disabled")
 	}
 	// Stale revision returns conflict.
-	if _, err := dirOf(t, LayerGlobal, root).SetEnabled("ask-before-push", ExactRevision(rev), true); !errors.Is(err, ErrConflict) {
+	if _, err := rulesOf(t, LayerGlobal, root).SetEnabled("ask-before-push", ExactRevision(rev), true); !errors.Is(err, ErrConflict) {
 		t.Fatalf("stale SetEnabled err = %v, want ErrConflict", err)
 	}
 
 	// Delete with current revision.
 	curRev := toggled.Revision
-	if err := dirOf(t, LayerGlobal, root).Delete("ask-before-push", ExactRevision(curRev)); err != nil {
+	if err := rulesOf(t, LayerGlobal, root).Delete("ask-before-push", ExactRevision(curRev)); err != nil {
 		t.Fatalf("Delete: %v", err)
 	}
-	if _, err := dirOf(t, LayerGlobal, root).Get("ask-before-push"); !errors.Is(err, ErrNotFound) {
+	if _, err := rulesOf(t, LayerGlobal, root).Get("ask-before-push"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Get after delete err = %v, want ErrNotFound", err)
 	}
 }
@@ -81,14 +81,14 @@ func TestDirRejectsSymlinkEscapes(t *testing.T) {
 	if err := os.Symlink(secret, filepath.Join(rulesDir, "escape.md")); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	found, problems := dirOf(t, LayerWorkspace, ws).Scan()
+	found, problems := rulesOf(t, LayerWorkspace, ws).Scan()
 	if len(found) != 0 {
 		t.Fatalf("found symlinked rule: %+v", found)
 	}
 	if len(problems) == 0 || !strings.Contains(problems[0], "symlink") {
 		t.Fatalf("expected symlink problem, got %v", problems)
 	}
-	_, err := dirOf(t, LayerWorkspace, ws).Save("escape", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "overwrite"})
+	_, err := rulesOf(t, LayerWorkspace, ws).Save("escape", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "overwrite"})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("Save over symlink err = %v, want ErrInvalid", err)
 	}
@@ -101,7 +101,7 @@ func TestDirRejectsSymlinkEscapes(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(ws2, ".gotato", "rules")); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	_, err = dirOf(t, LayerWorkspace, ws2).Save("ok", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "x"})
+	_, err = rulesOf(t, LayerWorkspace, ws2).Save("ok", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "x"})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("Save into symlinked dir err = %v, want ErrInvalid", err)
 	}
@@ -116,7 +116,7 @@ func TestDirRejectsSymlinkEscapes(t *testing.T) {
 	if err := os.Symlink(outsideLock, filepath.Join(ws3Rules, lockFileName)); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	_, err = dirOf(t, LayerWorkspace, ws3).Save("ok", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "x"})
+	_, err = rulesOf(t, LayerWorkspace, ws3).Save("ok", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "x"})
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("Save with symlinked lock err = %v, want ErrInvalid", err)
 	}
@@ -135,23 +135,23 @@ func TestDirSetEnabledChecksSizeLimitAndDeletedConflict(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(rulesDir, "huge.md"), []byte(nearMax), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := dirOf(t, LayerGlobal, root).SetEnabled("huge", AnyRevision, false); !errors.Is(err, ErrInvalid) {
+	if _, err := rulesOf(t, LayerGlobal, root).SetEnabled("huge", AnyRevision, false); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("SetEnabled over size limit err = %v, want ErrInvalid", err)
 	}
 
 	// Checked SetEnabled or Delete against a missing rule returns ErrConflict, not ErrNotFound.
 	stale := "deadbeef"
-	if _, err := dirOf(t, LayerGlobal, root).SetEnabled("gone", ExactRevision(stale), false); !errors.Is(err, ErrConflict) {
+	if _, err := rulesOf(t, LayerGlobal, root).SetEnabled("gone", ExactRevision(stale), false); !errors.Is(err, ErrConflict) {
 		t.Fatalf("checked SetEnabled missing err = %v, want ErrConflict", err)
 	}
-	if err := dirOf(t, LayerGlobal, root).Delete("gone", ExactRevision(stale)); !errors.Is(err, ErrConflict) {
+	if err := rulesOf(t, LayerGlobal, root).Delete("gone", ExactRevision(stale)); !errors.Is(err, ErrConflict) {
 		t.Fatalf("checked Delete missing err = %v, want ErrConflict", err)
 	}
 }
 
 func TestDirConcurrentCreatesSerializeWithSingleWinner(t *testing.T) {
 	root := t.TempDir()
-	dir := dirOf(t, LayerGlobal, root)
+	dir := rulesOf(t, LayerGlobal, root)
 	const workers = 8
 	var wg sync.WaitGroup
 	wins := make(chan int, workers)
@@ -228,7 +228,7 @@ func TestDirSetEnabledKeepsTheFileAsWritten(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, path := ruleOnDisk(t, tc.before, 0o644)
-			off, err := dirOf(t, LayerGlobal, root).SetEnabled("own", AnyRevision, false)
+			off, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", AnyRevision, false)
 			if err != nil {
 				t.Fatalf("SetEnabled(false): %v", err)
 			}
@@ -238,7 +238,7 @@ func TestDirSetEnabledKeepsTheFileAsWritten(t *testing.T) {
 			if off.Enabled || off.Revision != rawRevision([]byte(tc.after)) || off.Slug != "own" || off.Path != path {
 				t.Errorf("rule = %+v, want the one on disk, off", off)
 			}
-			if _, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(off.Revision), true); err != nil {
+			if _, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(off.Revision), true); err != nil {
 				t.Fatalf("SetEnabled(true): %v", err)
 			}
 			if got, want := contentOf(t, path), strings.Replace(tc.after, "false # keep", "true # keep", 1); strings.Contains(tc.after, "# keep") && got != want {
@@ -263,11 +263,11 @@ func TestDirSetEnabledOfBareMarkdownKeepsItsBody(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, path := ruleOnDisk(t, tc.mark+tc.before, 0o644)
-			first, err := dirOf(t, LayerGlobal, root).Get("own")
+			first, err := rulesOf(t, LayerGlobal, root).Get("own")
 			if err != nil {
 				t.Fatal(err)
 			}
-			off, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(first.Revision), false)
+			off, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(first.Revision), false)
 			if err != nil || off.Enabled || off.Body != first.Body {
 				t.Fatalf("SetEnabled(false) = %+v, %v, want it off with the body %q", off, err, first.Body)
 			}
@@ -275,7 +275,7 @@ func TestDirSetEnabledOfBareMarkdownKeepsItsBody(t *testing.T) {
 			if got, want := contentOf(t, path), tc.mark+head+tc.before; got != want {
 				t.Errorf("the file is\n%q\nwant\n%q", got, want)
 			}
-			on, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(off.Revision), true)
+			on, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(off.Revision), true)
 			if err != nil || !on.Enabled || on.Body != first.Body || on.Hash != first.Hash {
 				t.Errorf("SetEnabled(true) = %+v, %v, want the rule as it was, %+v", on, err, first)
 			}
@@ -293,7 +293,7 @@ func TestDirKeepsTheModeOfARuleFile(t *testing.T) {
 		t.Skip("a file has no such permissions on Windows")
 	}
 	root, path := ruleOnDisk(t, "Private.\n", 0o600)
-	if _, err := dirOf(t, LayerGlobal, root).SetEnabled("own", AnyRevision, false); err != nil {
+	if _, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", AnyRevision, false); err != nil {
 		t.Fatal(err)
 	}
 	if got := permOf(t, path); got != 0o600 {
@@ -301,7 +301,7 @@ func TestDirKeepsTheModeOfARuleFile(t *testing.T) {
 	}
 	save := func(slug string) string {
 		t.Helper()
-		saved, err := dirOf(t, LayerGlobal, root).Save(slug, AnyRevision, Rule{Required: true, Enabled: true, Body: "Text."})
+		saved, err := rulesOf(t, LayerGlobal, root).Save(slug, AnyRevision, Rule{Required: true, Enabled: true, Body: "Text."})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -329,11 +329,11 @@ func TestDirSetEnabledToTheSameStateWritesNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	rev, stale := rawRevision([]byte(written)), "deadbeef"
-	same, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(rev), false)
+	same, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(rev), false)
 	if err != nil || same.Enabled || same.Revision != rev || same.Key != contract.RuleKey(string(LayerGlobal), root, "own") {
 		t.Fatalf("SetEnabled to the same state = %+v, %v, want the rule as it is", same, err)
 	}
-	if _, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(stale), false); !errors.Is(err, ErrConflict) {
+	if _, err := rulesOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(stale), false); !errors.Is(err, ErrConflict) {
 		t.Errorf("a stale revision err = %v, want ErrConflict", err)
 	}
 	after, err := os.Stat(path)
@@ -352,7 +352,7 @@ func TestDirSaveWaitsForThePeerThatHoldsTheLock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := dirOf(t, LayerGlobal, root)
+	dir := rulesOf(t, LayerGlobal, root)
 	done := make(chan error, 1)
 	go func() {
 		_, err := dir.Save("own", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "New."})

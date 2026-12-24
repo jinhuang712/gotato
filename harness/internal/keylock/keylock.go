@@ -36,7 +36,8 @@ func (l *Locks) Lock(key string) (unlock func()) {
 		entry.mu.Unlock()
 		l.mu.Lock()
 		defer l.mu.Unlock()
-		if entry.users--; entry.users == 0 {
+		entry.users--
+		if entry.users == 0 {
 			delete(l.locks, key)
 		}
 	}

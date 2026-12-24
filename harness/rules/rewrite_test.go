@@ -8,7 +8,7 @@ import (
 func saveOver(t *testing.T, content string, change func(r *Rule)) string {
 	t.Helper()
 	root, path := ruleOnDisk(t, content, 0o644)
-	dir := dirOf(t, LayerGlobal, root)
+	dir := rulesOf(t, LayerGlobal, root)
 	r, err := dir.Get("own")
 	if err != nil {
 		t.Fatal(err)
