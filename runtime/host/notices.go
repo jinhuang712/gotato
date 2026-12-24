@@ -117,12 +117,12 @@ func (r *Runner) writeNotice(ctx context.Context, request NoticeRequest) (uint64
 func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, models.MessageID, error) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
-	if h.run.live == nil {
+	if h.live == nil {
 		return 0, "", errRunOver
 	}
 	message := newNotice(models.NoticeSourceService, kind, text)
 	message.ID = newMessageID()
-	number, err := queueNotice(ctx, h.run.live, message)
+	number, err := queueNotice(ctx, h.live, message)
 	return number, message.ID, err
 }
 

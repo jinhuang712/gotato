@@ -21,13 +21,15 @@ type runHandle struct {
 	// messages and the keys that are left.
 	inbox hostInbox
 	// liveMu is held while a message for the Run goes to its live Session, which
-	// may take as long as a store write (messages.go). The live Session changes
-	// under liveMu and mu both, so no message goes to one that is withdrawn, and
-	// is read under either.
+	// may take as long as a store write (messages.go).
 	//
 	// Lock order: liveMu, then mu, then the locks of the live Session that no
 	// write holds (core.Session.Pause and PauseState). The inbox has a leaf lock.
 	liveMu sync.Mutex
+	// live is the live Session, while it takes messages. It changes under liveMu
+	// and mu both, so no message goes to one that is withdrawn, and is read under
+	// either. All else that changes is guarded by mu alone.
+	live *core.Session
 
 	// mu guards what follows, and is never held across a call that may read or
 	// write the store, so a call that takes it alone answers at once.
@@ -50,8 +52,6 @@ type runHandle struct {
 type handledRun struct {
 	// id is empty until the Run has begun.
 	id models.RunID
-	// live is the live Session, while it takes messages.
-	live *core.Session
 	// cancel stops the Run while it has no live Session yet: it waits for the
 	// Session or loads it.
 	cancel  context.CancelFunc
@@ -92,7 +92,7 @@ func (v runView) expected() bool { return v.live != nil || v.coming }
 func (h *runHandle) view() runView {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return runView{live: h.run.live, begun: h.run.id != "", coming: h.coming, changed: h.changed}
+	return runView{live: h.live, begun: h.run.id != "", coming: h.coming, changed: h.changed}
 }
 
 // changeLocked wakes whoever waits on a view. The caller holds mu.
@@ -107,7 +107,7 @@ func (h *runHandle) attachLive(live *core.Session) {
 	defer h.liveMu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.run.live, h.coming = live, false
+	h.live, h.coming = live, false
 	h.changeLocked()
 }
 
@@ -130,10 +130,10 @@ func (h *runHandle) detachLive(dropWhy func() core.DropWhy) (follows bool) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	// What is dropped is reported here, which writes: mu is not held yet.
-	follows = settleInbox(h.run.live, dropWhy())
+	follows = settleInbox(h.live, dropWhy())
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.run.live, h.coming = nil, follows
+	h.live, h.coming = nil, follows
 	h.changeLocked()
 	return follows
 }
@@ -155,7 +155,7 @@ func (h *runHandle) finish() {
 	defer h.liveMu.Unlock()
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.run.live, h.coming = nil, false
+	h.live, h.coming = nil, false
 	// The messages are gone already: only keys can be left.
 	h.inbox.Empty()
 	close(h.changed)
@@ -200,7 +200,7 @@ func (h *runHandle) onRun(ctx context.Context, do func(*core.Session) error) err
 func (h *runHandle) whileLive(live *core.Session, do func(*core.Session) error) (called bool, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.run.live != live {
+	if h.live != live {
 		return false, nil
 	}
 	return true, do(live)
@@ -212,9 +212,9 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 	defer h.liveMu.Unlock()
 	// [OWNERSHIP] a detached or unsaved Run leaves the write to the persistent path.
 	switch {
-	case h.run.live == nil:
+	case h.live == nil:
 		return errRunOver
-	case !h.run.live.Transcript().Capabilities().Durable:
+	case !h.live.Transcript().Capabilities().Durable:
 		return models.ErrorOf(models.CodeInvalidState, "the run is not saved")
 	}
 	events := make([]core.Event, 0, len(metadata))
@@ -223,7 +223,7 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 			Header: sessionHeader(h.sessionID), Key: key, Value: metadata[key],
 		})
 	}
-	_, err := writeEvents(ctx, h.run.live, events)
+	_, err := writeEvents(ctx, h.live, events)
 	return err
 }
 
@@ -232,7 +232,7 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 func (h *runHandle) send(ctx context.Context, request MessageRequest, message models.Message) error {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
-	live := h.run.live
+	live := h.live
 	if live == nil {
 		return errRunOver
 	}
@@ -245,10 +245,10 @@ func (h *runHandle) send(ctx context.Context, request MessageRequest, message mo
 func (h *runHandle) withdraw(id models.MessageID) (models.Message, error) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
-	if h.run.live == nil {
+	if h.live == nil {
 		return models.Message{}, ErrNoRun
 	}
-	return withdraw(h.run.live, id)
+	return withdraw(h.live, id)
 }
 
 // retargetHandle moves an admitted Run to the Session ID it turned out to own.

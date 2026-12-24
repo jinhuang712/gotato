@@ -7,7 +7,7 @@ import "github.com/jinhuang712/gotato/models"
 // hook that startRun installs calls it.
 func (h *runHandle) abortIfStopped() {
 	h.mu.Lock()
-	stopped, live := h.run.stopped, h.run.live
+	stopped, live := h.run.stopped, h.live
 	h.mu.Unlock()
 	if stopped && live != nil {
 		live.Abort()
@@ -44,7 +44,7 @@ func (h *runHandle) stopRun(runID models.RunID) bool {
 		return true
 	}
 	run.stopped = true
-	live, cancel := run.live, run.cancel
+	live, cancel := h.live, run.cancel
 	h.mu.Unlock()
 	if live != nil {
 		live.Abort()

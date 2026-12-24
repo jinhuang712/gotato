@@ -278,5 +278,23 @@ func TestAnAbortByIDNeverStopsTheRunThatFollows(t *testing.T) {
 	}
 }
 
+// A message that comes while a handle is made that of the Run that follows finds
+// no live Session. The two hold no lock in common, so neither may touch what the
+// other writes, which the race detector tells.
+func TestAMessageMayMeetTheTurnToTheNextRun(t *testing.T) {
+	t.Parallel()
+	for range 100 {
+		h := newRunHandle("", func() {})
+		var both sync.WaitGroup
+		both.Go(func() { h.follow(func() {}) })
+		both.Go(func() {
+			if err := h.send(t.Context(), MessageRequest{}, models.UserMessage("hi")); !errors.Is(err, errRunOver) {
+				t.Errorf("send = %v, want %v", err, errRunOver)
+			}
+		})
+		both.Wait()
+	}
+}
+
 // mayFollow lets a Run follow with whatever messages are left.
 func mayFollow() core.DropWhy { return "" }
