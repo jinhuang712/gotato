@@ -6,6 +6,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -222,36 +223,33 @@ func TestTheKeysOfASettledRunWaitOnItsHandle(t *testing.T) {
 // offered again then, not when the live Session goes with the end of the Run.
 func TestAnInterruptWaitsForTheRunToBegin(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
-	live, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), withInbox(newInbox()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = live.Close(ctx) })
-	h := newRunHandle("", func() {})
-	h.attachLive(live)
-	offered := make(chan error, 1)
-	go func() {
-		queued, err := sendToRun(ctx, h, MessageRequest{Kind: MessageKindInterrupt}, models.UserMessage("interrupt"))
-		if queued {
-			t.Error("a Session with no Run took an Interrupt")
-		}
-		offered <- err
-	}()
-	select {
-	case err := <-offered:
-		t.Fatalf("the message is offered again at once (%v), before anything changed", err)
-	case <-time.After(20 * time.Millisecond):
-	}
-	h.begin("run-1")
-	select {
-	case err := <-offered:
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		live, err := core.NewSession(ctx, core.WithModel(testkit.EchoModel{}), withInbox(newInbox()))
 		if err != nil {
 			t.Fatal(err)
 		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("the message waits past the start of the Run")
-	}
+		defer func() { _ = live.Close(ctx) }()
+		h := newRunHandle("", func() {})
+		h.attachLive(live)
+		offered := false
+		go func() {
+			queued, err := sendToRun(ctx, h, MessageRequest{Kind: MessageKindInterrupt}, models.UserMessage("interrupt"))
+			if queued || err != nil {
+				t.Errorf("queued = %v, err = %v, want a Session with no Run to refuse the Interrupt", queued, err)
+			}
+			offered = true
+		}()
+		synctest.Wait()
+		if offered {
+			t.Fatal("the message is offered again at once, before anything changed")
+		}
+		h.begin("run-1")
+		synctest.Wait()
+		if !offered {
+			t.Fatal("the message waits past the start of the Run")
+		}
+	})
 }
 
 // Naming the Run to stop and stopping it are one step: a Run that settles
