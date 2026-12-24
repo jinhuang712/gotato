@@ -109,11 +109,15 @@ func (h *Harness) queuedText(ctx context.Context, id string, m *saying) (string,
 }
 
 // sayFromAgent is say for a report or a message of another Session. It notes
-// that no person started the Run.
+// that no person started the Run, or whose the message in the queue is.
 func (h *Harness) sayFromAgent(ctx context.Context, id string, kind host.MessageKind, text string) (delivery, error) {
 	sent, err := h.say(ctx, id, saying{by: askedByAgent, kind: kind, prompt: contract.Prompt{Text: text}})
 	if sent.started != nil {
 		h.sessions.noteWoken(id)
+	}
+	if sent.messageID != "" {
+		// [LIVENESS] the sender waits for no write to the Session of another.
+		h.work.Go(func() { h.keep(id, map[string]string{contract.SessionAgentMessage: sent.messageID}) })
 	}
 	return sent, err
 }

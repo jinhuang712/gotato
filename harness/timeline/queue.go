@@ -14,12 +14,25 @@ import (
 // those waiting, and those that never got there.
 type mailbox struct {
 	queue   []Queued
-	dropped []Queued
+	dropped []lostMessage
 	// notes are the texts NoteQueued gave of messages no Event named yet.
 	notes map[models.MessageID]string
+	// aside are the messages that neither wait nor were dropped as far as the person
+	// goes: those another Agent sent, and the dropped ones the person put away.
+	aside map[models.MessageID]bool
 }
 
-func newMailbox() mailbox { return mailbox{notes: map[models.MessageID]string{}} }
+// lostMessage is a message that was dropped or refused. past says that a Run
+// started since.
+type lostMessage struct {
+	Queued
+
+	past bool
+}
+
+func newMailbox() mailbox {
+	return mailbox{notes: map[models.MessageID]string{}, aside: map[models.MessageID]bool{}}
+}
 
 // NoteQueued remembers the text of a message this Client queued, by the ID the
 // Daemon returned, because message_queued carries no text. It may come before
@@ -27,43 +40,90 @@ func newMailbox() mailbox { return mailbox{notes: map[models.MessageID]string{}}
 func (s *State) NoteQueued(id models.MessageID, text string) { s.mail.note(id, text) }
 
 // Renew returns an empty State to take the place of s, for the Events of the
-// same conversation from the first on. It keeps the texts NoteQueued gave of
-// the messages that wait or were dropped, because no Event carries them.
+// same conversation from the first on. It keeps what no Event carries: the texts
+// NoteQueued gave of the messages that wait or were dropped, and which of these
+// PutAwayDropped put away.
 func Renew(s *State) *State {
 	next := New()
-	next.mail.notes = s.mail.texts()
+	next.mail.notes, next.mail.aside = s.mail.texts(), maps.Clone(s.mail.aside)
 	return next
 }
 
-// Queue returns the messages waiting.
-func (s *State) Queue() []Queued { return slices.Clone(s.mail.queue) }
+// Queue returns the messages of the person that wait.
+func (s *State) Queue() []Queued {
+	return slices.DeleteFunc(slices.Clone(s.mail.queue), func(q Queued) bool { return s.mail.aside[q.ID] })
+}
 
-// Dropped returns the messages dropped or refused, with why.
-func (s *State) Dropped() []Queued { return slices.Clone(s.mail.dropped) }
-
-func (m *mailbox) note(id models.MessageID, text string) {
-	for _, list := range [][]Queued{m.queue, m.dropped} {
-		if i := indexOf(list, id); i >= 0 {
-			list[i].Text, list[i].Files = contract.SplitAttachments(text)
-			return
+// Dropped returns the messages of the person that were dropped or refused, with
+// why, but for those put away. One with no text, which this Client can only tell
+// of, is not told of again once another Run started.
+func (s *State) Dropped() []Queued {
+	var dropped []Queued
+	for _, m := range s.mail.dropped {
+		if !s.mail.aside[m.ID] && (!m.past || m.hasText()) {
+			dropped = append(dropped, m.Queued)
 		}
 	}
+	return dropped
+}
+
+// PutAwayDropped takes the messages out of Dropped that are in it now.
+func (s *State) PutAwayDropped() {
+	for _, m := range s.mail.dropped {
+		s.mail.aside[m.ID] = true
+	}
+}
+
+// hasText reports whether NoteQueued gave the message's text.
+func (q *Queued) hasText() bool { return q.Text != "" || len(q.Files) > 0 }
+
+func (m *mailbox) note(id models.MessageID, text string) {
+	if q := m.find(id); q != nil {
+		q.Text, q.Files = contract.SplitAttachments(text)
+		return
+	}
 	m.notes[id] = text
+}
+
+// find returns the message id among those that wait or were dropped, or nil.
+func (m *mailbox) find(id models.MessageID) *Queued {
+	if i := m.waiting(id); i >= 0 {
+		return &m.queue[i]
+	}
+	for i := range m.dropped {
+		if m.dropped[i].ID == id {
+			return &m.dropped[i].Queued
+		}
+	}
+	return nil
+}
+
+// runStarted notes that a Run started since the messages were dropped.
+func (m *mailbox) runStarted() {
+	for i := range m.dropped {
+		m.dropped[i].past = true
+	}
 }
 
 // texts are the texts the Client gave of the messages not in the conversation.
 func (m *mailbox) texts() map[models.MessageID]string {
 	texts := maps.Clone(m.notes)
-	for _, q := range slices.Concat(m.queue, m.dropped) {
-		if q.Text != "" || len(q.Files) > 0 {
+	keep := func(q *Queued) {
+		if q.hasText() {
 			texts[q.ID] = contract.JoinAttachments(q.Text, q.Files)
 		}
+	}
+	for i := range m.queue {
+		keep(&m.queue[i])
+	}
+	for i := range m.dropped {
+		keep(&m.dropped[i].Queued)
 	}
 	return texts
 }
 
 func (m *mailbox) queued(e core.MessageQueued) {
-	if indexOf(m.queue, e.MessageID) >= 0 {
+	if m.waiting(e.MessageID) >= 0 {
 		return
 	}
 	text, files := contract.SplitAttachments(m.takeNote(e.MessageID))
@@ -72,7 +132,7 @@ func (m *mailbox) queued(e core.MessageQueued) {
 
 // committed takes out a message that is part of the conversation now.
 func (m *mailbox) committed(id models.MessageID) {
-	if i := indexOf(m.queue, id); i >= 0 {
+	if i := m.waiting(id); i >= 0 {
 		m.queue = slices.Delete(m.queue, i, i+1)
 	}
 	delete(m.notes, id)
@@ -83,7 +143,7 @@ func (m *mailbox) committed(id models.MessageID) {
 // person took back.
 func (m *mailbox) drop(id models.MessageID, source core.MessageSource, why string, at time.Time) {
 	q := Queued{ID: id, Source: source, At: at}
-	if i := indexOf(m.queue, id); i >= 0 {
+	if i := m.waiting(id); i >= 0 {
 		q = m.queue[i]
 		m.queue = slices.Delete(m.queue, i, i+1)
 	} else {
@@ -94,7 +154,7 @@ func (m *mailbox) drop(id models.MessageID, source core.MessageSource, why strin
 	}
 	if why != string(core.DropWhyWithdrawn) {
 		q.Why = why
-		m.dropped = append(m.dropped, q)
+		m.dropped = append(m.dropped, lostMessage{Queued: q})
 	}
 }
 
@@ -104,6 +164,7 @@ func (m *mailbox) takeNote(id models.MessageID) string {
 	return text
 }
 
-func indexOf(list []Queued, id models.MessageID) int {
-	return slices.IndexFunc(list, func(q Queued) bool { return q.ID == id })
+// waiting is the place of the message id among those that wait, or -1.
+func (m *mailbox) waiting(id models.MessageID) int {
+	return slices.IndexFunc(m.queue, func(q Queued) bool { return q.ID == id })
 }

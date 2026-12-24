@@ -134,6 +134,10 @@ func (s *State) applySession(e core.Event) {
 		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.MessageRejected:
 		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
+	case core.MetadataChanged:
+		if e.Key == contract.SessionAgentMessage {
+			s.mail.aside[models.MessageID(e.Value)] = true
+		}
 	case core.NoticeCommitted:
 		s.noticeCommitted(e)
 	case core.SessionCreated:
@@ -199,6 +203,7 @@ func (s *State) activity() Activity {
 func (s *State) runStarted(e core.RunStarted) {
 	s.run = Run{ID: e.RunID, Running: true, StartedAt: e.Time, Status: core.RunStatusRunning}
 	s.fresh = true
+	s.mail.runStarted()
 }
 
 func (s *State) runEnded(e core.RunEnded) {

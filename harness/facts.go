@@ -203,6 +203,7 @@ var harnessKeys = map[string]bool{
 	contract.SessionSpawnOutput:  true,
 	contract.SessionNotified:     true,
 	contract.SessionHumanStopped: true,
+	contract.SessionAgentMessage: true,
 	scopeLeaseKey:                true,
 	retiredMCPTools:              false,
 	retiredRememberTool:          false,

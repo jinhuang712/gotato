@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -131,6 +132,32 @@ func (s *helpers) queued() {
 	testkit.Eventually(s.t, "the reports wait", func() bool {
 		return !slices.ContainsFunc(s.children(), func(id string) bool { return !s.h.reports.waits(id) })
 	})
+}
+
+// A Client tells a report from a message of the person: it is neither among those
+// that wait for the Run nor among those that a stop dropped, also for a Client that
+// comes later.
+func TestAReportIsNoMessageOfThePerson(t *testing.T) {
+	t.Parallel()
+	s := newHelpers(t, 1, nil)
+	s.queued()
+	client := func() *timeline.State {
+		state := timeline.New()
+		for _, event := range s.storedOf(s.parent) {
+			state.Apply(event)
+		}
+		return state
+	}
+	testkit.Eventually(t, "the report is told apart", func() bool { return len(client().Queue()) == 0 })
+	if code := s.stop(s.parent); code/100 != 2 {
+		t.Fatalf("stop = %d", code)
+	}
+	testkit.Eventually(t, "the report is dropped", func() bool {
+		return slices.ContainsFunc(s.storedOf(s.parent), func(e core.Event) bool { return e.Kind() == core.EventKindMessageDropped })
+	})
+	if got := client().Dropped(); len(got) != 0 {
+		t.Errorf("the person is told that %+v was not sent", got)
+	}
 }
 
 // A report that waits in the queue as the person stops the parent is not lost:

@@ -67,6 +67,11 @@ const (
 	SessionNotified = "notified"
 	// SessionHumanStopped marks a Session whose Run was explicitly stopped by a Client abort.
 	SessionHumanStopped = "human_stopped"
+	// SessionAgentMessage names the last message another Agent sent into the queue of
+	// the Session's Run, as a report or with send. Its message_queued does not say
+	// so, and a Client that reads each change of the key knows which of the messages
+	// that wait, or were dropped, are not the person's.
+	SessionAgentMessage = "agent_message"
 	// SessionNoSubagents disables the spawn, send, peek and control tools and removes them from the system instruction.
 	SessionNoSubagents = "no_subagents"
 	// SessionMCPOff names the MCP servers a person turned off for a Session, separated by commas.

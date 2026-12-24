@@ -66,9 +66,6 @@ type conversation struct {
 	oldSettings *ui.Signal[models.RunID]
 	// stopAsked is the Run the person asked to stop, which is asked once.
 	stopAsked models.RunID
-	// dismissed is how many of the dropped messages the person was shown and
-	// put away.
-	dismissed int
 }
 
 // streamPlace is where the person left the stream of a conversation, kept from

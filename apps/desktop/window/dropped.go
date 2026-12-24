@@ -25,8 +25,7 @@ func (c *conversations) dropped() []timeline.Queued {
 // sender got them back with the reason. A binding that calls it follows the
 // conversation's Events.
 func (cv *conversation) dropped() []timeline.Queued {
-	lost := cv.state().Dropped()
-	return slices.DeleteFunc(lost[min(cv.dismissed, len(lost)):], func(q timeline.Queued) bool {
+	return slices.DeleteFunc(cv.state().Dropped(), func(q timeline.Queued) bool {
 		return q.Text == "" && len(q.Files) == 0 && (q.Why == string(core.RejectWhyQueueFull) || q.Why == string(core.RejectWhyTooLarge))
 	})
 }
@@ -34,7 +33,7 @@ func (cv *conversation) dropped() []timeline.Queued {
 // clearDropped puts the dropped messages of the open conversation away.
 func (a *App) clearDropped() {
 	if cv := a.convs.current(); cv != nil {
-		cv.dismissed = len(cv.live.Peek().Dropped())
+		cv.live.Peek().PutAwayDropped()
 		cv.live.Notify()
 	}
 }
