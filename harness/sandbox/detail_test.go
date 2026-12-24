@@ -106,6 +106,31 @@ Image 2, fine detail of image 1: left=88.8 top=94.9 right=95.2 bottom=99.2, sent
 	}
 }
 
+// A picture on a clear background, as a diagram is often exported, is seen as on
+// white: its black print is fine detail, and a JPEG of it is not black all over.
+func TestAClearBackgroundIsWhite(t *testing.T) {
+	t.Parallel()
+	onWhite := page(3000, 2000, image.Rect(2610, 1690, 2720, 1720))
+	bare := image.NewNRGBA(onWhite.Bounds())
+	for y := range 2000 {
+		for x := range 3000 {
+			if onWhite.RGBAAt(x, y).R == 0 {
+				bare.SetNRGBA(x, y, color.NRGBA{A: 255})
+			}
+		}
+	}
+	decoded, err := decodeRGBA(encodePNG(t, bare))
+	if err != nil || !bytes.Equal(decoded.Pix, onWhite.Pix) {
+		t.Fatalf("a clear picture is not decoded as on white (%v)", err)
+	}
+	s, ws := newTestSandbox(t)
+	writeImage(t, ws, "clear.png", encodePNG(t, bare))
+	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "clear.png"})
+	if sent := images(t, r); len(sent) != 2 {
+		t.Errorf("sent %d images, want the picture and its fine detail:\n%s", len(sent), textOf(r))
+	}
+}
+
 // fineFile is a 1200×900 page with one patch of fine print, which fits
 // fineLimits as it is.
 var (

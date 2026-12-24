@@ -79,14 +79,17 @@ func (p picture) sendMIME() string {
 	return mimeJPEG
 }
 
-// decodeRGBA decodes data into an RGBA image whose bounds start at 0, 0.
+// decodeRGBA decodes data into an RGBA image whose bounds start at 0, 0. What is
+// clear in it is white, as on a page: a JPEG has no clear pixels, and without a
+// ground of their own they count as black.
 func decodeRGBA(data []byte) (*image.RGBA, error) {
 	src, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
 	out := image.NewRGBA(image.Rect(0, 0, src.Bounds().Dx(), src.Bounds().Dy()))
-	draw.Draw(out, out.Bounds(), src, src.Bounds().Min, draw.Src)
+	draw.Draw(out, out.Bounds(), image.White, image.Point{}, draw.Src)
+	draw.Draw(out, out.Bounds(), src, src.Bounds().Min, draw.Over)
 	return out, nil
 }
 
