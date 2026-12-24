@@ -178,7 +178,7 @@ func (b *sessionBook) wroteTo(id string) {
 	b.edit(id, func(e *sessionEntry) { e.alone = aloneTime{} })
 }
 
-// isSettled reports whether the Session was settled and ran nowhere else since.
+// isSettled reports whether the Session was settled and did not run since.
 func (b *sessionBook) isSettled(id string) (settled bool) {
 	b.read(id, func(e *sessionEntry) { settled = e.settled })
 	return settled

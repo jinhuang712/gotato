@@ -183,6 +183,8 @@ func (b *sessionBook) runEnded(id string, run models.RunID) {
 // and reports whether there was anything.
 func (b *sessionBook) endAdmission(id string) (ended bool) {
 	b.edit(id, func(e *sessionEntry) {
+		// [DATA-LOSS] a Run may have ended without its run_ended stored, as when this Daemon's name lapsed under it, so what a look found before or during it holds no more.
+		e.settled = false
 		if ended = e.inFlight != nil; ended {
 			close(e.inFlight.changed)
 			e.inFlight = nil

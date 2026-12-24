@@ -40,12 +40,12 @@ func (h *Harness) recovering(next http.Handler) http.Handler {
 	})
 }
 
-// settle settles the Session once in the life of this Harness, and again after
-// another Daemon ran it: a Run that a stopped Daemon left running is ended as
-// interrupted. The runtime answers a tool call that Run left without a result:
-// the next writer of the Session stores the answer, and the model decides what to
-// do. A Session whose last holder still counts as alive is settled once that
-// holder lapses.
+// settle settles the Session once, and again after it ran, here or in another
+// Daemon: a Run that a stopped Daemon left running is ended as interrupted, and
+// a message it left in the queue is dropped. The runtime answers a tool call
+// that Run left without a result: the next writer of the Session stores the
+// answer, and the model decides what to do. A Session whose last holder still
+// counts as alive is settled once that holder lapses.
 func (h *Harness) settle(ctx context.Context, id string) {
 	if h.isSettled(id) || h.isAdmitted(id) {
 		return

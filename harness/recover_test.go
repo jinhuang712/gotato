@@ -2,7 +2,9 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -12,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -94,8 +97,8 @@ func TestATitleReportedBeforeAKillIsStoredWhenTheSessionIsSettled(t *testing.T) 
 // A Session a stopped Daemon left in a tool call is settled when a Daemon
 // first reads it: the Run ends as interrupted, and the call that ran and the one
 // that never started each get one stored result, which says so. A second read,
-// and a new Daemon, write nothing more. A Session whose Run ended before its Daemon
-// stopped is only claimed and given back, once.
+// and a new Daemon, write nothing more. A Session whose Run ended before its
+// Daemon stopped is only claimed and given back, once.
 func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -323,5 +326,61 @@ func TestSyncSettledTitleRefusesToOverwriteConcurrentHumanRename(t *testing.T) {
 	meta := r.metadata("race-title")
 	if meta[contract.SessionTitle] != "Human Title" || meta[contract.SessionTitleBy] != contract.TitleByPerson {
 		t.Fatalf("metadata after race = %v, want Human Title by person", meta)
+	}
+}
+
+// A Daemon whose Liveness row expired under a Run, as while the Mac slept,
+// writes under a new name from then on, and the end of that Run is not stored.
+// The Daemon ends it then, though it had settled the Session before, and nobody
+// has to ask.
+func TestARunThatOutlivedItsDaemonsNameIsEnded(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	model, release := blocked(testkit.Text("ok"))
+	defer release()
+	r := newRig(t, model, func(c *testConfig) {
+		c.DataDir, c.Heartbeat = dir, host.Heartbeat{TTL: 600 * time.Millisecond, Wait: 100 * time.Millisecond}
+	})
+	id := r.create(t.TempDir()).ID
+	r.do(http.MethodGet, path(contract.RuntimeRouteContext, id), nil, nil)
+	if status, code := r.prompt(id, contract.Prompt{Text: "work"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s", status, code)
+	}
+	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
+	before := r.h.Runner().Instance()
+	testkit.Eventually(t, "another name", func() bool {
+		expireInstances(t, dir)
+		return r.h.Runner().Instance() != before
+	})
+	release()
+	testkit.Eventually(t, "the end of the Run", func() bool { return r.runsEnded(id, core.RunStatusFailed) == 1 })
+}
+
+// expireInstances sets the Liveness rows below dataDir to have expired.
+func expireInstances(t *testing.T, dataDir string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dataDir, "sessions", ".instances", "*.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		var row map[string]any
+		if err := json.Unmarshal(raw, &row); err != nil {
+			t.Fatal(err)
+		}
+		if row["expires"] == nil {
+			t.Fatalf("the row %s has no expires", raw)
+		}
+		row["expires"] = time.Now().Add(-time.Hour)
+		if raw, err = json.Marshal(row); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

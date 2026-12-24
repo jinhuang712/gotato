@@ -3,6 +3,7 @@ package harness
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"sync"
@@ -158,6 +159,10 @@ func (l *launchTask) run() {
 	}, l.handleEvent)
 	if called {
 		l.h.keep(l.request.SessionID, nil)
+		if errors.Is(err, host.ErrNotPersisted) {
+			// [LIVENESS] the Record still shows the Run as going, and a Client that follows it waits for its end.
+			l.h.work.Go(func() { l.h.settle(l.h.ctx, l.request.SessionID) })
+		}
 		l.done <- runOutcome{response: resp, err: err}
 	}
 	l.end(l.runID())

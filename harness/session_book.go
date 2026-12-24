@@ -38,8 +38,9 @@ type sessionEntry struct {
 	left  leftBehind
 	alone aloneTime
 
-	// settled says that no Run a stopped Daemon left is still running in the
-	// Record, and waiting that a retry looks at it until its last holder lapses.
+	// settled says that a look since the last Run found nothing in the Record
+	// that a stopped Daemon left, and waiting that a retry looks at it until
+	// its last holder lapses.
 	settled, waiting bool
 }
 
