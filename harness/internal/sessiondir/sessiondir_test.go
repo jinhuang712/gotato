@@ -50,6 +50,30 @@ func TestPathGivesEachIDAFolder(t *testing.T) {
 	}
 }
 
+// A file is of another Session when it lies in another folder of the root, by
+// whatever name the root is reached.
+func TestOfAnotherTellsAFileOfAnotherFolder(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "root")
+	d := New(root)
+	mine, theirs := mustMake(t, d, "Mine"), mustMake(t, d, "theirs")
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{
+		filepath.Join(theirs, "f"):                      true,
+		filepath.Join(link, filepath.Base(theirs), "f"): true,
+		filepath.Join(mine, "f"):                        false,
+		filepath.Join(root, "Mine", "f"):                false,
+		filepath.Join(root, "f"):                        false,
+		filepath.Join(t.TempDir(), "theirs", "f"):       false,
+	} {
+		if got := d.OfAnother("Mine", path); got != want {
+			t.Errorf("OfAnother(%s) = %v, want %v", path, got, want)
+		}
+	}
+}
+
 // Sweep removes what nobody keeps. It leaves the folder an earlier version
 // named with the ID itself, a file that is no folder, and a folder that was
 // made while the Sessions were listed.

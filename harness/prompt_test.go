@@ -340,8 +340,8 @@ type funcAttachmentStore struct {
 	put func(ctx context.Context, folder string, data []byte) (string, error)
 }
 
-func (f funcAttachmentStore) Put(ctx context.Context, folder string, data []byte) (string, error) {
-	return f.put(ctx, folder, data)
+func (f funcAttachmentStore) Keep(ctx context.Context, folder string, file contract.Attachment) (string, error) {
+	return f.put(ctx, folder, file.Data)
 }
 
 func (funcAttachmentStore) Describe(context.Context, string) (string, error) { return "file", nil }

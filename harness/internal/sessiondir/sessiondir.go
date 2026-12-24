@@ -54,6 +54,19 @@ func (d *Dirs) Make(id string) (string, error) {
 	return dir, os.MkdirAll(dir, mode)
 }
 
+// OfAnother reports whether the file at path lies in a folder of this root
+// that is not the one of the Session id.
+func (d *Dirs) OfAnother(id, path string) bool {
+	dir := filepath.Dir(path)
+	if Names(map[string]bool{id: true})[filepath.Base(dir)] {
+		return false
+	}
+	// The folders are compared and not their names, since a link leads to the root by another one.
+	root, rootErr := os.Stat(d.root)
+	parent, parentErr := os.Stat(filepath.Dir(dir))
+	return rootErr == nil && parentErr == nil && os.SameFile(root, parent)
+}
+
 // Remove removes the folder of the Session id with all it holds. A Session that
 // has none is left as it is.
 func (d *Dirs) Remove(id string) error {

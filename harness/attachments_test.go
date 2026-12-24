@@ -166,6 +166,41 @@ func TestKeptFilesGoWithTheLastConversationThatNamesThem(t *testing.T) {
 	}
 }
 
+// A file the Daemon keeps for one conversation, handed to another by its path as
+// a Client does with a message it took back, is kept for that one too, so it
+// outlives the first. A fork shares the folder of its source and copies
+// nothing.
+func TestAKeptFileHandedToAnotherConversationStaysWithIt(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, keepsFiles)
+	hand := func(id string, file contract.Attachment, runs int) string {
+		t.Helper()
+		r.completes(id, contract.Prompt{Text: "see [Image #1]", Attachments: []contract.Attachment{file}}, runs)
+		_, files := lastSent(t, model)
+		return files[0].Path
+	}
+	first, second := r.create(t.TempDir()), r.create(t.TempDir())
+	kept := hand(first.ID, contract.Attachment{Label: "Image #1", Data: pasted("a")}, 1)
+	fork := r.fork(first.ID, "")
+	if inFork := hand(fork.ID, contract.Attachment{Label: "Image #1", Path: kept}, 2); inFork != kept {
+		t.Errorf("a fork was given %s for the file it shares at %s", inFork, kept)
+	}
+	moved := hand(second.ID, contract.Attachment{Label: "Image #1", Path: kept}, 1)
+	for _, id := range []string{first.ID, fork.ID} {
+		if status := r.do(http.MethodDelete, path(contract.RuntimeRouteSession, id), nil, nil); status != http.StatusOK {
+			t.Fatalf("delete = %d", status)
+		}
+	}
+	testkit.Eventually(t, "the files of the deleted conversations to go", func() bool {
+		_, err := os.Stat(kept)
+		return os.IsNotExist(err)
+	})
+	if got, err := os.ReadFile(moved); err != nil || !bytes.Equal(got, pasted("a")) {
+		t.Errorf("the second conversation's file at %s is gone: %v", moved, err)
+	}
+}
+
 // memoryAttachmentStore stores blobs in memory under s3:// URIs without
 // touching the local filesystem.
 type memoryAttachmentStore struct {
@@ -176,11 +211,19 @@ type memoryAttachmentStore struct {
 	callActive  bool
 }
 
-func (s *memoryAttachmentStore) Put(_ context.Context, folder string, data []byte) (string, error) {
+func (s *memoryAttachmentStore) Keep(_ context.Context, folder string, file contract.Attachment) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.blobs == nil {
 		s.blobs = map[string][]byte{}
+	}
+	data := file.Data
+	if len(data) == 0 {
+		blob, mine := s.blobs[file.Path]
+		if !mine || strings.HasPrefix(file.Path, "s3://attachments/"+folder+"/") {
+			return file.Path, nil
+		}
+		data = blob
 	}
 	ref := fmt.Sprintf("s3://attachments/%s/blob-%d.png", folder, len(s.blobs)+1)
 	s.blobs[ref] = bytes.Clone(data)
@@ -263,11 +306,11 @@ func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 	dir := t.TempDir()
 	st := newLocalAttachmentStore(dir, nil)
 	ctx := t.Context()
-	pUpper, err := st.Put(ctx, "Project", pasted("upper"))
+	pUpper, err := st.Keep(ctx, "Project", contract.Attachment{Data: pasted("upper")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	pLower, err := st.Put(ctx, "project", pasted("lower"))
+	pLower, err := st.Keep(ctx, "project", contract.Attachment{Data: pasted("lower")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,10 +351,10 @@ func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
 	if err := os.WriteFile(legacyFile, pasted("legacy"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.Put(ctx, "Reused", pasted("before")); err != nil {
+	if _, err := st.Keep(ctx, "Reused", contract.Attachment{Data: pasted("before")}); err != nil {
 		t.Fatal(err)
 	}
-	orphanPath, err := st.Put(ctx, "Deleted", pasted("orphan"))
+	orphanPath, err := st.Keep(ctx, "Deleted", contract.Attachment{Data: pasted("orphan")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +362,7 @@ func TestLocalAttachmentSweepPreservesLegacyAndRecreatedFolders(t *testing.T) {
 	var recreatedPath string
 	err = st.Sweep(ctx, func() (map[string]bool, error) {
 		var putErr error
-		recreatedPath, putErr = st.Put(ctx, "Reused", pasted("after"))
+		recreatedPath, putErr = st.Keep(ctx, "Reused", contract.Attachment{Data: pasted("after")})
 		if putErr != nil {
 			return nil, putErr
 		}

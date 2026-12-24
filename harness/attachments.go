@@ -33,18 +33,16 @@ var keptEndings = map[string]string{
 }
 
 // prepareAttachments makes the files handed over with a message for the Session
-// id ready for the model: a file the request carried is kept in folder by the
-// AttachmentStore, and each gets its reference, its note and its label.
+// id ready for the model: each gets its reference, which the AttachmentStore
+// keeps for folder, its note and its label.
 func (h *Harness) prepareAttachments(ctx context.Context, id, folder string, files []contract.Attachment) (handedOver, error) {
 	out := make([]contract.Attachment, 0, len(files))
 	for _, file := range files {
-		if len(file.Data) > 0 {
-			kept, err := h.attachments.Put(ctx, folder, file.Data)
-			if err != nil {
-				return handedOver{}, err
-			}
-			file.Path, file.Data = kept, nil
+		ref, err := h.attachments.Keep(ctx, folder, file)
+		if err != nil {
+			return handedOver{}, err
 		}
+		file.Path, file.Data = ref, nil
 		// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
 		if !file.Valid() || strings.TrimSpace(file.Path) == "" {
 			return handedOver{}, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
@@ -88,7 +86,28 @@ func newLocalAttachmentStore(dir string, describe func(path string) string) *loc
 	return s
 }
 
-func (s *localAttachmentStore) Put(_ context.Context, folder string, data []byte) (string, error) {
+func (s *localAttachmentStore) Keep(_ context.Context, folder string, file contract.Attachment) (string, error) {
+	if len(file.Data) > 0 {
+		return s.put(folder, file.Data)
+	}
+	// [DATA-LOSS] the folder of another Session goes with it, and a message that named a file there would lose the file.
+	if s.dirs == nil || !filepath.IsAbs(file.Path) || !s.dirs.OfAnother(folder, file.Path) {
+		return file.Path, nil
+	}
+	data, err := os.ReadFile(file.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		// Describe refuses it and says that it is not there.
+		return file.Path, nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("harness: keep a file of the message: %w", err)
+	}
+	return s.put(folder, data)
+}
+
+// put writes data into folder, under a name its content gives, and returns
+// where.
+func (s *localAttachmentStore) put(folder string, data []byte) (string, error) {
 	if s.dirs == nil {
 		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no files")
 	}

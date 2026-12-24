@@ -126,9 +126,14 @@ type TaskSource interface {
 
 // AttachmentStore persists and describes files attached to messages.
 type AttachmentStore interface {
-	// Put persists data under folder (the Session's attachment group, shared
-	// with forks) and returns the reference carried in the message.
-	Put(ctx context.Context, folder string, data []byte) (ref string, err error)
+	// Keep returns the reference that a message of the Session carries for
+	// file, and keeps what it names for as long as folder (the Session's
+	// attachment group, shared with forks) is in use. A file that came as Data
+	// is persisted under folder. For one that came as a Path, where it lies
+	// says who keeps it: a reference the store keeps under another folder is
+	// copied to this one, since that folder goes with its own Sessions, and any
+	// other is the person's own and is returned as it is.
+	Keep(ctx context.Context, folder string, file contract.Attachment) (ref string, err error)
 	// Describe validates ref and returns a short human-readable note for the
 	// model (such as format and size).
 	Describe(ctx context.Context, ref string) (note string, err error)
