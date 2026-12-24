@@ -9,157 +9,177 @@
   <img src="assets/gotato-logo.svg" alt="Gotato" width="328">
 </picture>
 
-**Agent-as-a-Service**<br>
-Any service can easily become an agent, and the agent itself runs like a lightweight service — inside your cloud services, or behind a headless harness.
+**Agent-as-a-Service in Pure Go**
 
-<sub>The desktop app's window is built with [MyGo](https://github.com/egoist/mygo).</sub>
+A lightweight agent runtime, headless harness, and zero-cgo native desktop app.<br>
+Durable by default, multi-instance safe without external locks, zero third-party dependencies in the core.
+
+<sub>Native desktop window rendered in Go with [MyGo](https://github.com/egoist/mygo).</sub>
 
 [![CI](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml/badge.svg)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/jinhuang712/gotato.svg)](https://pkg.go.dev/github.com/jinhuang712/gotato)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 ![Go](https://img.shields.io/badge/Go-1.27.5%2B-00ADD8?logo=go&logoColor=white)
-![Status](https://img.shields.io/badge/status-pre--release-orange)
 
 </div>
 
-What we stand for:
+<a id="readme-benchmarks"></a>
+## Benchmarks
 
-- **Same harness in the cloud and at your desk.** One UI-free kernel and HTTP contract serve the window and CLI today, built to extend to remote servers.
-- **One language, one binary, every OS.** Pure Go from the model call to the window, with the first desktop release targeting macOS.
-- **Durable on day 1.** Every step is written to your store before the next begins.
-- **Hot reload.** A changed rule, skill or tool counts at the next Run, with no restart.
-- **Pluggable extensions.** The model, the store, the tools and the Context are interfaces with defaults you replace.
-- **An entirely Go-native desktop app.**
-- **Light, and nearly free to run in parallel.** A Session activates on demand as a goroutine over shared pools, starts no process, and leaves memory when idle.
+### Desktop app vs. desktop agent apps
 
-<a id="project-overview"></a>
-## Project overview
+Measured on macOS with a live window on screen (`scripts/desktop-compare.sh apps`, `scripts/desktop-frames.sh`, 2026-12-08):
 
-Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
+| App | Processes | Memory Footprint | Idle CPU (60s) |
+|---|---:|---:|---:|
+| **Gotato Desktop** (empty conversation) | **2** | **96 MB** *(84 window + 12 Daemon)* | **0.03–0.12%** |
+| **Gotato Desktop** (1,000 messages, idle) | **2** | **108 MB** *(91 window + 17 Daemon)* | **0.25%** |
+| OpenCode *(empty, 2026-12-01)* | — | 498 MB | 0.17% |
+| Claude Desktop *(active day state)* | 6 | 1,192–1,319 MB | 3.3–3.7% |
+| Antigravity *(active day state)* | 13 | 1,877 MB | 1.6–2.2% |
 
-The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Each card of the Overview opens a page that explains its figure, and a conversation can turn off an MCP server for itself. Run control comes next. The unified Gotato CLI has its own joint checkpoint. The CLI and Desktop must follow and control the same conversation through one harness. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
+- **120 FPS native UI** on a 1,000-message conversation: **8.33 ms** median / **8.96 ms** p95 frame interval while streaming (**0.3 ms** median CPU work), and **8.00 ms** median / **9.88 ms** p95 while scrolling (**0.2 ms** median CPU work).
 
-| Area | Work that can proceed now | What the release needs |
-|---|---|---|
-| [Desktop](apps/desktop/README.md) | Drive Run control against the Daemon, then finish Settings, sessions and search. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
-| [Harness](docs/harness/README.md) | Shared MCP connections, the unified CLI, and agent discovery are verified; `harness/v0.1.1` shipped on `12d18fd8`. | Maintainer review of the rewritten positioning documents to sign off Headless harness MVP and Context growth in long Sessions. |
-| [Runtime](docs/runtime/README.md) | Crash replay, 2,000-Turn workloads, and live Recap checks are verified; `v0.3.10` shipped on `12d18fd8`. | Recheck breaking changes and footprint before tagging `v0.4.0`. |
-| [Models](docs/models/specs/model.md) | All four wire APIs, Gemini streaming and tool replay, and Responses phases passed on OpenCode Go; `models/v0.1.1` shipped on `12d18fd8`. | Ready for `v0.4.0`; direct Google and Anthropic credentials remain unqualified separately. |
-| [Eval](docs/harness/specs/eval.md) | Group the cross-screen checks for Run control, recovery and configuration with the daily scenarios. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
+### Headless CLI vs. agent CLIs
 
-**Release order.** The five libraries published an initial tested set on `6c6413f7` (Runtime `v0.3.9`; `models`, `adapters/http`, `adapters/mcp`, and `harness` `v0.1.0`) and the `v0.3.10` / `v0.1.1` patch release on `12d18fd8` (`models/v0.1.1`, `v0.3.10`, `adapters/http/v0.1.1`, `adapters/mcp/v0.1.1`, and `harness/v0.1.1`) integrating cloud-session ports, pluggable execution, `Runner.Settle`, and multi-agent orchestration. Small iterations bump the patch version (`Z`) on all five libraries together on one tested commit while Runtime iterates toward `v0.4.0`. Desktop `v0.1.0` can run acceptance in parallel and publishes after the library checks and Mac acceptance are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
+Median of 3 runs on the same file-edit task with `claude-haiku-5-5`, plus 12 concurrent tasks (`scripts/desktop-compare.sh cli` & `dozen`, 2026-12-01):
 
-<a id="readme-what-we-commit-to"></a>
-## What we commit to
+| Tool | Peak RSS (1 task) | Processes | 12 Concurrent Tasks | Prompt Tokens (3 reqs) | Wall Time |
+|---|---:|---:|---|---:|---:|
+| **Gotato (`gotato`)** | **23.9 MB** | **1** | **33 MB · 1 proc · 3.8 s** | **7,433** ($0.0003) | **2.7 s** |
+| pi | 165 MB | 1 | — | — | — |
+| agy | 226 MB | 2 | — | — | — |
+| Claude Code *(clean)* | 272 MB | 3 | 3,289 MB · 17 procs · 7.5 s | 60,044 ($0.0024) | 5.3 s |
+| Codex CLI | 304 MB | 7 | — | — | — |
+| Claude Code *(configured)* | 392 MB | 3 | — | 105,188 ($0.0064) | 10.8 s |
 
-<a id="readme-the-desktop-app"></a>
-### The desktop app
+- **0.020 MB per idle Session** (`scripts/desktop-measure.sh`: Daemon RSS 22.4 MB at 10 Sessions → 24.3 MB at 110 Sessions), dropping to **0 MB** when all leases expire.
+- On a 3-bug Go package fix task (median of 3 runs, all passing): **13,552** prompt tokens / **7.0 s** vs. Claude Code *(clean)* **84,106** tokens / **10.5 s**.
 
-A native window over the harness, for anyone who hands everyday work to an agent.
+### Runtime & model layer
 
-- **Minimal.** It is one executable with no cgo, and it shows no web page: every screen is native UI drawn in Go. Its built-in tools are few: read, write and edit a file, run a command, view an image, and search and read the web. It has no approval prompts, and no state for a person to tidy by hand.
-- **Light.** One more Session starts no process: a Session is a goroutine while it works and a record on disk while it waits. An idle Session leaves memory and comes back whole, and the Daemon exits when nothing holds it. Its memory and idle CPU are measured beside other desktop agent apps, and the readings are published as they are.
-- **Fast.** Typing, a streaming reply and scrolling stay smooth in a long conversation. Starting the app, opening a Session and reattaching to a Run do not wait on a load a person can see.
-- **Honest about state.** Closing the window, an upgrade or a crash loses no work: a Run goes on in the Daemon, and the window reattaches to it. A crash is recorded as it happened, and no tool is replayed blindly. What code knows as fact (the Run, the files changed, the tokens and the cost) is shown apart from what the Agent reports as its intent.
-- **Changed without a restart.** A changed rule, skill or tool counts at the next Run, and a Run in flight keeps what it started with.
-- **Written for Chinese as for English.** The composer takes an input method.
+Measured on Apple M5 Pro, Go 1.27.5 (`BenchmarkStartup`, `scripts/models-measure.sh`, 2026-12-19):
 
-<a id="readme-the-harness"></a>
-### The harness
-
-What turns a Session into one a person works in: its tools, its rules and skills, the person's providers and keys.
-
-- **The same in the cloud and at a desk.** It is a Go module with no window in it. One HTTP contract serves the desktop window and headless command on a local Daemon, and exposes environment-agnostic ports (injected stores, multi-instance HTTP forwarding, attachment/search/MCP/registry adapters) for server deployments.
-- **A client owns no execution.** Everything an Agent needs runs inside the harness: tools, rules, skills, the sandbox, MCP connections, and multi-agent orchestration (`spawn`, `send`, and schedules). A client shows a Session and sends input.
-- **Shared services.** Decoupled logical services run in-process inside one Daemon: all Sessions share one sandbox, immutable configuration snapshots, one pooled connection per MCP server, and flat-Session orchestration.
-- **Where tools run can be replaced.** `harness/sandbox` runs locally by default and accepts a pluggable `Executor` (with optional `BackgroundExecutor` and `OutputSpiller`) or `DisableShell` for zero-shell pods, while `harness/web` supports pluggable `Spill` or diskless mode.
-- **The runtime through its public API alone.** The harness holds no shortcut into the runtime, and it knows no model provider: what a provider is belongs to the model layer, and a person's keys and choices belong to the harness.
-
-<a id="readme-the-agent-runtime"></a>
-### The agent runtime
-
-A Go library that runs agent Sessions inside your service, on as many copies of it as you run.
-
-- **Stable.** No conversation is lost: every step is written to your store before the next begins, and any instance loads a Session and goes on. A Session has one writer at a time across instances. A failure stays local and leaves the Session usable, and a stream is never cut silently. The Go API, the HTTP contract and the shape of a saved Session change only in a versioned break that is written down.
-- **Efficient.** A request only grows at its end, so a provider's prompt cache is reused Turn after Turn. A long Session stays inside its window by compaction, and the originals stay readable. An idle Session is its Record in your store and holds no memory.
-- **Ready to use.** A small `main` runs an agent in process, with no server, no daemon and no database. There is one loop and no workflow language, and you see exactly what the model sees. Your storage, your telemetry and your model endpoint are each an interface with a default you can replace. It has a Go API, and an HTTP API and MCP tools as optional adapters.
-- **One agent at its smallest.** The agent itself, the loop and its live Session, runs in memory and keeps nothing. Keeping a Session is the runtime's job, above it.
-
-<a id="readme-the-model-layer"></a>
-### The model layer
-
-A gateway to models that any program takes by itself, whether or not it runs an agent.
-
-- **Minimal.** It is a Go module that depends on the standard library alone and on nothing else of this repository. Its vocabulary is small: a Message, a Model, a Tool, an error with its code, and the reading of one reply.
-- **Fast.** It streams each event as it arrives, and it keeps the bytes of a request stable so that the provider's cache does the saving. What it costs is measured on its own, apart from the agent above it.
-- **Easy to extend.** A provider that speaks a supported wire API works through configuration alone. Four layers each have a default you can replace: the wire API, the connection, the retry and the meaning of an error. A new wire API is one type written outside this repository. A catalog of providers and their models ships with it, refreshes on demand, and can be left unused.
-
-<a id="readme-what-each-part-leaves-out"></a>
-### What each part leaves out
-
-A part stays small by leaving work to the part above it, or to you.
-
-| Part | Leaves out |
+| Metric | Reading |
 |---|---|
-| Model layer | Agents, Sessions and storage |
-| Agent runtime | A machine to run tools on, a tool catalog, a ready-made client, a product UI, agent roles and hierarchies, task graphs, a workflow language, a memory architecture, storage engines and telemetry backends |
-| Harness | A window, and any knowledge of a model provider |
-| Desktop app | A web page in the window, a terminal UI, tool approval, a dedicated search tool, a language server and a debugger |
+| Reference service cold start (`/healthz` 200) | **9.67 ms** median |
+| Runtime CPU overhead per Turn (10 / 100 / 1,000 msgs) | **0.083 / 0.238 / 1.562 ms** |
+| Standalone `models` stripped binary & wire overhead | **7.0 MB** · **8.9–22.6 µs/call** *(0 third-party deps)* |
+| Long-session durability | **2,000-Turn** workload + crash replay verified |
 
-<a id="readme-how-it-compares-roughly"></a>
-## How it compares, roughly
+<sub>Notes: Competitor desktop apps were measured as left after normal daily use; small-task token ratios reflect fixed harness prompt overhead rather than long conversations. All measurement scripts live in `scripts/`.</sub>
 
-A first reading, taken on one machine on 2026-12-01. It is rough: the task is small, and the apps were not all in the same state. It is here to show the size of the gap, and a fuller comparison will replace it. The tools compared and how each reading was taken are recorded under the desktop comparison goals in `pmo`.
+<a id="readme-quick-start"></a>
+## Quick start
 
-| Reading | Gotato | Beside it |
-|---|---|---|
-| Memory of the desktop app, window and Daemon | 78 MB in 2 processes | 498 MB to 2,010 MB in 4 to 8 processes, for 3 desktop agent apps |
-| Peak memory of a headless run of one small task | 24 MB in 1 process | 165 MB to 304 MB in 1 to 7 processes, for 4 agent command-line tools |
-| 12 tasks at once | 33 MB in 1 process, done in 3.8 s | 3,289 MB in 17 processes, done in 7.5 s, for one of those tools |
-| Prompt tokens for the small task | 7,433 | 60,044, for the same tool |
+Requires **Go 1.27.5+**.
 
-<a id="readme-take-the-part-you-need"></a>
-## Take the part you need
+### Embed in Go
 
-Each deployment is a set of parts, and none carries a part above it.
+```sh
+go get github.com/jinhuang712/gotato@v0.3.10
+```
 
-| You build | You take | Where |
-|---|---|---|
-| A program that calls a model | the model layer | `models/` |
-| One agent, in memory | and the agent | `core/` |
-| An agent inside your service, with Sessions that are kept | and the runtime, with the adapters you want | `runtime/`, `adapters/` |
-| A Session for a person, hosted | and the harness | `harness/` |
-| The desktop app | and the window | `apps/desktop/` |
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/wire"
+)
+
+func main() {
+	m, _ := wire.New(
+		wire.AnthropicMessages{}, // or wire.ChatCompletions{}, wire.Responses{}, wire.Gemini{}
+		wire.Connection{
+			Endpoint: "https://api.anthropic.com/v1/messages",
+			APIKey:   os.Getenv("ANTHROPIC_API_KEY"),
+		},
+		models.ModelConfig{
+			Name:  "claude-sonnet-5-5",
+			Facts: models.ModelFacts{Window: models.WindowTokens(200_000)},
+		},
+	)
+
+	weather, _ := models.NewFuncTool("weather", "Returns the weather of a city.", func(_ context.Context, in struct {
+		City string `json:"city" description:"city to look up"`
+	}) (string, error) {
+		return "sunny in " + in.City, nil
+	})
+
+	ctx := context.Background()
+	s, _ := core.NewSession(ctx,
+		core.WithModel(m),
+		core.WithInstruction("You are a helpful assistant."),
+		core.WithTools(weather),
+	)
+	defer s.Close(ctx)
+
+	res, _ := s.Prompt(ctx, models.UserMessage("What is the weather in Shenzhen?"))
+	fmt.Println(models.TextOf(*res.FinalMessage))
+}
+```
+
+### Headless CLI (`gotato`)
+
+```sh
+go -C harness/cmd build -o ../../gotato ./gotato
+./gotato config providers sign-in chatgpt          # or pass an API key via stdin
+./gotato "Explain the store fencing design"
+./gotato --format json --continue "Add a test for it"
+```
+
+### Native Desktop (`gotato-desktop`, macOS)
+
+```sh
+scripts/desktop-app.sh                             # builds apps/desktop/build/Gotato.app
+# or run directly from source:
+(cd apps/desktop && go run ./cmd/gotato-desktop)
+```
+
+<a id="readme-architecture"></a>
+## Architecture
+
+Gotato is organized into six composable layers. Lower layers never import higher layers (`core/layering_test.go` and per-module `boundary_test.go` enforce this mechanically):
+
+- **Write-ahead durability**: Every Session is an append-only `Record` split into rebuild **Facts** and **Log** entries with **Checkpoints**. Model calls and tool groups persist before executing, streaming output checkpoints every 1s / 4 KiB, and crash recovery separates started-unknown tools from unstarted ones without blind replay.
+- **Multi-instance single-writer without external locks**: No etcd or Redis locks and no peer-to-peer coordination. Every `Append` checks a two-fence condition (Record Epoch + log head CAS) backed by an O(1) per-instance `Liveness` row. Idle Sessions become lock-free warm caches; misrouted in-flight controls single-hop forward via `Gotato-Writer`, and SSE streams follow writer moves with `Last-Event-ID` resume.
+- **Zero-dependency core**: `models` imports only the Go standard library; the root module (`core` + `runtime`) depends only on `models`.
+- **Shared-service harness**: One UI-free Daemon serves both `gotato` CLI and Desktop over HTTP/SSE, sharing a pluggable sandbox (`Executor` / `DisableShell`), RCU hot-reloaded rules & skills, a pooled MCP client, and flat-session multi-agent orchestration (`spawn`, `send`, `peek`, `control`, schedules).
+- **Native Go desktop**: Zero cgo and zero WebView — one Go binary renders every pixel natively with full CJK IME support.
 
 <a id="readme-modules"></a>
 ## Modules
 
-The repository holds nine Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they release together on one tested commit.
+Take only the layer you need — nothing pulls in a layer above it.
 
-| Module | What it is | Entry doc |
-|---|---|---|
-| `models` | The model layer: the vocabulary, the wire APIs, the providers and their catalog | [docs/models/specs/model.md](docs/models/specs/model.md) |
-| `.` | The agent (`core`) and the runtime (`runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`) | [docs/runtime/README.md](docs/runtime/README.md) |
-| `adapters/http` | The HTTP and server-sent-event API over the host | [docs/runtime/specs/http.md](docs/runtime/specs/http.md) |
-| `adapters/mcp` | An MCP server's tools as a tool set | [docs/runtime/specs/mcp.md](docs/runtime/specs/mcp.md) |
-| `harness` | The harness library and its Daemon | [docs/harness/README.md](docs/harness/README.md) |
-| `harness/cmd` | The headless command `gotato` and the optional MCP adapter shared with Desktop | [docs/harness/README.md](docs/harness/README.md) |
-| `apps/desktop` | The desktop app `gotato-desktop` | [apps/desktop/README.md](apps/desktop/README.md) |
-| `bench/refservice` | The reference service the runtime's goals measure | [bench/refservice/README.md](bench/refservice/README.md) |
-| `eval` | The evaluation pipeline and its command `gotato-eval`, with no contract | [docs/harness/specs/eval.md](docs/harness/specs/eval.md) |
+| Need | Module | What it holds | Docs |
+|---|---|---|---|
+| Model gateway alone | `models` | `Message`, `Model`, `Tool`, 4 wire APIs, catalog, provider builder, `wiretest` *(stdlib only)* | [specs/model.md](docs/models/specs/model.md) |
+| In-memory agent or durable multi-instance runtime | `.` *(root)* | `core` (Session, Loop, Context) + `runtime` (`record`, `compaction`, `store`, `profile`, `host`) | [docs/runtime/README.md](docs/runtime/README.md) |
+| HTTP + SSE server API | `adapters/http` | Standard `http.Handler` over `host.Runner` with SSE resume and single-hop writer forwarding | [specs/http.md](docs/runtime/specs/http.md) |
+| MCP tool servers | `adapters/mcp` | Exposes MCP server tools as a `ToolSet` | [specs/mcp.md](docs/runtime/specs/mcp.md) |
+| Hosted or local agent harness | `harness` | UI-free Daemon, Client, timeline, shared sandbox/MCP pool, RCU config, multi-agent orchestration | [docs/harness/README.md](docs/harness/README.md) |
+| Headless CLI | `harness/cmd` | Standalone `gotato` command | [docs/harness/README.md](docs/harness/README.md#harness-readme-run) |
+| Native desktop app | `apps/desktop` | Zero-cgo macOS window (`gotato-desktop`) over the harness | [apps/desktop/README.md](apps/desktop/README.md) |
+| Benchmarks & evaluation | `bench/refservice` · `eval` | Reference service benchmarks and `gotato-eval` pipeline | [specs/eval.md](docs/harness/specs/eval.md) |
 
 <a id="readme-docs"></a>
 ## Docs
 
-| Doc | Answers |
+| Doc | What it covers |
 |---|---|
-| `pmo summary` / `pmo dashboard` | Where each commitment stands, features, checkpoints, goals, issues, discussions, and decisions across all five modules (the four product lines and `eval`) |
-| [docs/runtime/README.md](docs/runtime/README.md) | Gotato Runtime: install, architecture, specs, designs, and runbook |
-| [docs/harness/README.md](docs/harness/README.md) | The harness: how to run it, architecture, configuration, evaluation, and designs |
-| [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: how to run it, design, architecture, and UI/UX spec |
-| [AGENTS.md](AGENTS.md) | The engineering rules of the repository, for people and coding agents |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute, the checks, and how a release is cut |
-| [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | A coding-agent skill for embedding Gotato Runtime in a Go project |
+| [docs/runtime/README.md](docs/runtime/README.md) | Gotato Runtime: install, layered architecture, specs, designs, and runbook |
+| [docs/harness/README.md](docs/harness/README.md) | Harness & CLI: running `gotato`, configuration, events, and evaluation |
+| [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: macOS install, CLI integration, architecture, and UI/UX spec |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute, run checks, and cut releases |
+| [AGENTS.md](AGENTS.md) | Repository rules, engineering workflow, and current project overview |
+| [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | Coding-agent skill for embedding Gotato Runtime in a Go project |
 
 <a id="readme-license"></a>
 ## License

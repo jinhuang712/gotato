@@ -11,10 +11,27 @@ Every runtime change passes the questions in *Keeping it small*; what fails them
 
 When a window is new or was compacted, follow this fast path before touching anything:
 
-1. Read the [project overview](README.md#project-overview) and run `pmo summary --whole`. Use `pmo list checkpoint milestone release --open --sort priority,road_depth --select module,road_depth` for the whole project. A module's next item belongs to that module alone. Read `pmo tree design --full --whole` or `pmo tree design --for <path> --full --whole` for the rules that govern your work.
+1. Read the [project overview](#project-overview) and run `pmo summary --whole`. Use `pmo list checkpoint milestone release --open --sort priority,road_depth --select module,road_depth` for the whole project. A module's next item belongs to that module alone. Read `pmo tree design --full --whole` or `pmo tree design --for <path> --full --whole` for the rules that govern your work.
 2. Read this file (`AGENTS.md`), and [apps/desktop/AGENTS.md](apps/desktop/AGENTS.md) when touching `apps/desktop` or `harness`.
 3. Query the active module in `pmo` (`models`, `runtime`, `harness`, `desktop`, or `eval`) using `pmo tree`, `pmo list`, `pmo find`, and `pmo show` to inspect open checkpoints, features, goals, issues, discussions, and decisions.
 4. Before modifying any behavior, design, or API, read the reference document that owns it (`PROPOSAL.md`, `PHILOSOPHY.md`, `GLOSSARY.md`, `RUNBOOK.md`, `specs/`, `CHANGELOG.md`) **in full in your own window**, plus `pmo show <id>` on the relevant features, goals, and decisions. Never hand a project document to a subagent to read or write; subagents may read the code.
+
+<a id="project-overview"></a>
+## Project overview
+
+Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
+
+The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Each card of the Overview opens a page that explains its figure, and a conversation can turn off an MCP server for itself. Run control comes next. The unified Gotato CLI has its own joint checkpoint. The CLI and Desktop must follow and control the same conversation through one harness. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
+
+| Area | Work that can proceed now | What the release needs |
+|---|---|---|
+| [Desktop](apps/desktop/README.md) | Drive Run control against the Daemon, then finish Settings, sessions and search. | The maintainer checks input, clipboard, menus and motion on an unlocked Mac. |
+| [Harness](docs/harness/README.md) | Shared MCP connections, the unified CLI, and agent discovery are verified; `harness/v0.1.1` shipped on `12d18fd8`. | Maintainer review of the rewritten positioning documents to sign off Headless harness MVP and Context growth in long Sessions. |
+| [Runtime](docs/runtime/README.md) | Crash replay, 2,000-Turn workloads, and live Recap checks are verified; `v0.3.10` shipped on `12d18fd8`. | Recheck breaking changes and footprint before tagging `v0.4.0`. |
+| [Models](docs/models/specs/model.md) | All four wire APIs, Gemini streaming and tool replay, and Responses phases passed on OpenCode Go; `models/v0.1.1` shipped on `12d18fd8`. | Ready for `v0.4.0`; direct Google and Anthropic credentials remain unqualified separately. |
+| [Eval](docs/harness/specs/eval.md) | Group the cross-screen checks for Run control, recovery and configuration with the daily scenarios. | Compare memory and idle CPU under the same conditions and play the 23 scenarios on the candidate. |
+
+**Release order.** The five libraries published an initial tested set on `6c6413f7` (Runtime `v0.3.9`; `models`, `adapters/http`, `adapters/mcp`, and `harness` `v0.1.0`) and the `v0.3.10` / `v0.1.1` patch release on `12d18fd8` (`models/v0.1.1`, `v0.3.10`, `adapters/http/v0.1.1`, `adapters/mcp/v0.1.1`, and `harness/v0.1.1`) integrating cloud-session ports, pluggable execution, `Runner.Settle`, and multi-agent orchestration. Small iterations bump the patch version (`Z`) on all five libraries together on one tested commit while Runtime iterates toward `v0.4.0`. Desktop `v0.1.0` can run acceptance in parallel and publishes after the library checks and Mac acceptance are complete. Delegated work, remote Sessions and other operating systems follow separately. The [release guide](CONTRIBUTING.md#contributing-cut-a-release) covers tagging and installation checks. The pmo dashboard shows the current evidence and open decisions.
 
 <a id="agents-documentation-layout"></a>
 ## Documentation layout
@@ -29,7 +46,7 @@ When a window is new or was compacted, follow this fast path before touching any
   - A milestone marks a capability. Use `ships` to name the checkpoints included in a release. Use `waits-for` for other prerequisites.
 - **Keep one focus and allow independent work in parallel.**
   - A checkpoint holds one feature group. Its deliveries live in its links. Its text explains why it matters and how to judge it.
-  - On the roadmap, P0 is the current focus, P1 supports the current releases, P2 follows them and P3 needs evidence of demand. Module order suggests a pace. Keep one owner for each shared interaction or contract. Review holds when a release ships and update the [project overview](README.md#project-overview) when the focus changes.
+  - On the roadmap, P0 is the current focus, P1 supports the current releases, P2 follows them and P3 needs evidence of demand. Module order suggests a pace. Keep one owner for each shared interaction or contract. Review holds when a release ships and update the [project overview](#project-overview) when the focus changes.
   - Use `waits-for` only when a checkpoint needs another result. When only a particular item needs it, link the prerequisite to that item with `blocks`. Check `pmo list checkpoint --open --priority P1 --open-waits :none --open-blockers :none --select module,phase` for parallel work, then check its direct deliveries for holds or decisions.
   - Finish feature checkpoints with offline checks. Reserve a real provider, a lit screen or a paid run for the corresponding release checks under the evaluation policy.
   - Leave finished checkpoints alone. Run `pmo check <release> --delivery` to trace outstanding evidence before treating a release as ready.
