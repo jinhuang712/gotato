@@ -37,19 +37,15 @@ func (p *contextPage) segmentPanel() {
 	budget := p.followBudget()
 	ui.Column().Children(func() {
 		ui.DynamicOn(p.contents.Get, func(held *timeline.Contents) {
-			p.activeSegments(held.Segments, budget)
+			p.activeSegments(held, budget)
 			p.currentTail(held)
 		})
 	})
 }
 
-func (p *contextPage) activeSegments(segments []timeline.Segment, budget ui.Reader[int]) {
-	used := 0
-	for _, segment := range segments {
-		used += segment.Tokens
-	}
-	headingRow("Segments", func() { segmentsHeld(used, budget) })
-	for _, segment := range segments {
+func (p *contextPage) activeSegments(held *timeline.Contents, budget ui.Reader[int]) {
+	headingRow("Segments", func() { segmentsHeld(held, budget) })
+	for _, segment := range held.Segments {
 		p.segmentRow(segment)
 	}
 }

@@ -13,6 +13,10 @@ import (
 // the last compaction left for the next one. It is never changed once given, so
 // that a view tells a change by the pointer.
 type Contents struct {
+	// Rate turns another estimate of this Session into the tokens that Parts and
+	// Segments are in, the provider's. It is that of the last request counted,
+	// which holds through a compaction until the next count.
+	Rate TokenRate
 	// Parts are the parts of the last request, nil before the first.
 	Parts []core.ContextPart
 	// Segments are those in force, oldest first.
@@ -30,8 +34,8 @@ type Segment struct {
 	// From and To are when the stretch it closed began and ended.
 	From, To time.Time
 	Recap    string
-	// Tokens is its estimated size, as the last request that held it says once
-	// there was one.
+	// Tokens is its size at Contents.Rate, estimated as the last request that
+	// held it says once there was one.
 	Tokens int
 	// Merged are the Segments it stands for, oldest first, when it merged some.
 	Merged []MergedSegment
@@ -50,10 +54,13 @@ func (s *State) Contents() *Contents { return s.contents.now }
 // contentsBook follows what the Context holds piece by piece.
 type contentsBook struct {
 	now *Contents
+	// parts are those of the last request, as estimated.
+	parts []core.ContextPart
 	// active are the numbers of the Segments in force, oldest first.
 	active []int
-	// closed is every Segment closed so far, by number. One that was merged or
-	// left behind stays, since a merge names it and going back can bring it back.
+	// closed is every Segment closed so far, by number, its size as estimated.
+	// One that was merged or left behind stays, since a merge names it and going
+	// back can bring it back.
 	closed map[int]Segment
 }
 
@@ -74,14 +81,26 @@ func (b *contentsBook) requestBuilt(parts []core.ContextPart) {
 			b.closed[number] = segment
 		}
 	}
-	b.now = &Contents{Parts: parts, Segments: b.segments()}
+	b.parts = parts
+	rate := b.now.Rate.next()
+	b.now = &Contents{Rate: rate, Parts: rate.parts(parts), Segments: b.segments(rate)}
+}
+
+// counted takes the rate of the last request, now that the provider counted it.
+func (b *contentsBook) counted(rate TokenRate) {
+	if rate == b.now.Rate {
+		return
+	}
+	now := *b.now
+	now.Rate, now.Parts, now.Segments = rate, rate.parts(b.parts), b.segments(rate)
+	b.now = &now
 }
 
 // startFrom takes the Segments and the count of messages that the Context starts
 // anew from.
 func (b *contentsBook) startFrom(segments []int, messages int) {
 	b.active = segments
-	b.now = &Contents{Parts: b.now.Parts, Segments: b.segments(), Checkpoint: true, Retained: messages}
+	b.now = &Contents{Rate: b.now.Rate, Parts: b.now.Parts, Segments: b.segments(b.now.Rate), Checkpoint: true, Retained: messages}
 }
 
 // segmentClosed keeps a Segment, which may be in force already: those that a fork
@@ -100,19 +119,21 @@ func (b *contentsBook) segmentClosed(closed core.Segment) {
 	b.closed[closed.Number] = segment
 	if slices.Contains(b.active, closed.Number) {
 		now := *b.now
-		now.Segments = b.segments()
+		now.Segments = b.segments(now.Rate)
 		b.now = &now
 	}
 }
 
-// segments are the Segments in force, each with the Recaps of those it merged.
-func (b *contentsBook) segments() []Segment {
+// segments are the Segments in force at rate, each with the Recaps of those it
+// merged.
+func (b *contentsBook) segments(rate TokenRate) []Segment {
 	out := make([]Segment, len(b.active))
 	for i, number := range b.active {
 		segment, ok := b.closed[number]
 		if !ok {
 			segment.Number = number
 		}
+		segment.Tokens = rate.Tokens(segment.Tokens)
 		segment.Merged = slices.Clone(segment.Merged)
 		for j := range segment.Merged {
 			segment.Merged[j].Recap = b.closed[segment.Merged[j].Number].Recap

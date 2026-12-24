@@ -110,7 +110,7 @@ func foldedItems(events []core.Event) []*timeline.Item {
 // What a server takes is its definitions the model was told and the calls and
 // results still in the context, and nothing of Gotato's own tools.
 func TestMCPUsesAddUpByServerAndTool(t *testing.T) {
-	uses := mcpUsesOf(sessionServers(), serverParts(), foldedItems(serverEvents(serverCalls(), nil)))
+	uses := mcpUsesOf(sessionServers(), &timeline.Contents{Parts: serverParts()}, foldedItems(serverEvents(serverCalls(), nil)))
 	sum := 0
 	for _, use := range uses.servers {
 		sum += use.tokens
@@ -126,14 +126,18 @@ func TestMCPUsesAddUpByServerAndTool(t *testing.T) {
 	}
 	// A server with many tools is told of by one line, which is no tool's.
 	grouped := []contract.SessionMCPServer{{Name: "big", State: contract.MCPStateConnected, Tools: []contract.MCPTool{{Name: "one", Tokens: 9000}}, Told: map[string]int{"": 30}}}
-	if uses := mcpUsesOf(grouped, nil, nil); uses.total != 30 || len(uses.tools) != 0 {
+	if uses := mcpUsesOf(grouped, &timeline.Contents{}, nil); uses.total != 30 || len(uses.tools) != 0 {
 		t.Errorf("a server told of by one line = %+v", uses)
+	}
+	// The Daemon estimates a definition, and the Context's rate sizes it like the rest.
+	if uses := mcpUsesOf(grouped, &timeline.Contents{Rate: 2, Parts: serverParts()}, nil); uses.servers["big"].tokens != 60 || uses.servers["figma"].tokens != 3300 {
+		t.Errorf("at 2 tokens for an estimated one the servers take %+v", uses.servers)
 	}
 }
 
 func TestAServersRowSaysHowItStands(t *testing.T) {
 	servers := sessionServers()
-	uses := mcpUsesOf(servers, serverParts(), foldedItems(serverEvents(serverCalls(), nil)))
+	uses := mcpUsesOf(servers, &timeline.Contents{Parts: serverParts()}, foldedItems(serverEvents(serverCalls(), nil)))
 	disabled := contract.SessionMCPServer{Name: "old", Disabled: true, State: contract.MCPStateOff, Tools: []contract.MCPTool{{Name: "a"}}}
 	idle := contract.SessionMCPServer{Name: "new", Kind: contract.MCPKindStdio, State: contract.MCPStateIdle}
 	for _, c := range []struct {
@@ -166,7 +170,7 @@ func TestAServersRowSaysHowItStands(t *testing.T) {
 // without the tools of a server that is off or failed.
 func TestTheToolsAreOneListByTheirContext(t *testing.T) {
 	servers := sessionServers()
-	lines := toolLines(servers, mcpUsesOf(servers, serverParts(), foldedItems(serverEvents(serverCalls(), nil))))
+	lines := toolLines(servers, mcpUsesOf(servers, &timeline.Contents{Parts: serverParts()}, foldedItems(serverEvents(serverCalls(), nil))))
 	var names []string
 	for _, line := range lines {
 		names = append(names, line.name)

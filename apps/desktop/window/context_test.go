@@ -172,7 +172,7 @@ func TestChangedFileMenu(t *testing.T) {
 // compactedSince is what the Daemon sends after the Event of number last as it
 // compacts the priced conversation: the Segment it closes, the Checkpoint that
 // starts from it, and the request that follows, whose parts add up to the size
-// the compaction left.
+// the compaction left, which is what the provider counted.
 func compactedSince(last uint64) []core.Event {
 	at := fixedNow.Add(-40 * time.Minute)
 	header := func() core.Header {
@@ -196,6 +196,7 @@ func compactedSince(last uint64) []core.Event {
 			{Kind: core.ContextPartKindReply, Tokens: 9_300},
 			{Kind: core.ContextPartKindToolResult, Name: contract.ToolRead, Tokens: 16_400},
 		}},
+		core.TurnEnded{Header: header(), Usage: models.Usage{InputTokens: 41_800}},
 	}
 }
 

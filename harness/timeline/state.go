@@ -20,7 +20,8 @@ type State struct {
 
 	run Run
 	// fresh says the Run in flight has committed no message yet.
-	fresh    bool
+	fresh bool
+	// context holds estimates; Context gives them in the provider's tokens.
 	context  Context
 	contents contentsBook
 	semantic Semantic
@@ -82,8 +83,10 @@ func (s *State) applyConversation(e core.Event) {
 	case core.ReplyPartKept:
 		s.replyPartKept(e)
 	case core.ReplyEnded:
+		s.requestCounted(e.Message.Usage)
 		s.replyEnded(e)
 	case core.ReplyCutOff:
+		s.requestCounted(e.Message.Usage)
 		s.replyCutOff(e)
 	case core.ToolStarted:
 		s.run.ToolCalls++
@@ -111,6 +114,8 @@ func (s *State) applyRun(e core.Event) {
 	case core.TurnEnded:
 		s.replies.closeOpen(e.Time)
 		s.context.Usage = e.Usage
+		// A reply that was interrupted before its first text has no Event of its own.
+		s.requestCounted(e.Usage)
 	case core.ContextBuilt:
 		s.turns.requestBuilt(e.Parts)
 		s.context.recordRequest(e)
@@ -169,7 +174,7 @@ func (s *State) Semantic() Semantic {
 }
 
 // Context returns what the last request held.
-func (s *State) Context() Context { return s.context }
+func (s *State) Context() Context { return s.context.at(s.contents.now.Rate) }
 
 // Compacting reports whether a compaction is in flight, in a Run or between two.
 func (s *State) Compacting() bool { return s.compaction.running }

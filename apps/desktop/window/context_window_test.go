@@ -10,6 +10,8 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 func inspectionSample(t *testing.T) *App {
@@ -119,6 +121,29 @@ func TestContextWindow(t *testing.T) {
 	}
 	settle(tt)
 	find("Context card")
+}
+
+// How full the window is and the budget of the segments are in the tokens of the
+// provider, which the limits of the model are stated in: a request that the
+// provider counted at twice its estimate fills twice as much.
+func TestTheContextFillsTheWindowAsTheProviderCounts(t *testing.T) {
+	a := inspectionSample(t)
+	tt := ui.NewTester(a.View, 1320, 778)
+	settle(tt)
+	cv := a.convs.current()
+	h := core.NewHeader("s1", "", 0)
+	h.Number = cv.live.Peek().Head() + 1
+	cv.drain(&feed{inbox: []core.Event{core.TurnEnded{Header: h, Usage: models.Usage{InputTokens: 2 * 76_800}}}})
+	settle(tt)
+	for _, shown := range []string{"153.6k", "120%", "0 available", "Segment budget 9.2k / 11k", "80.8k"} {
+		if _, ok := tt.Find(shown); !ok {
+			t.Errorf("no %q in %q", shown, tt.Texts())
+		}
+	}
+	rows := contextMessageRows(record.Report{Request: models.ModelRequest{SystemInstructions: "12345678"}}, cv.state().Contents().Rate)
+	if rows[0].tokens != 4 {
+		t.Errorf("8 bytes of the next request are %d tokens beside that, want 4", rows[0].tokens)
+	}
 }
 
 func TestSnapshotContextWindow(t *testing.T) {

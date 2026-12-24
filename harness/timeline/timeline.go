@@ -248,9 +248,13 @@ type TaskRef struct {
 // Context is what the last request held, from the last context_built, and
 // what the last Turn used.
 type Context struct {
-	// These are the estimated sizes of the parts of the request, by their kind.
+	// These are the sizes of the parts of the request, by their kind, in the
+	// provider's tokens: the estimates at Contents.Rate, or the estimates alone
+	// while the provider has counted no request.
 	SystemTokens, ToolDefsTokens, SegmentsTokens, HistoryTokens, ToolResultsTokens, NoticeTokens int
-	// TotalTokens is the sum of the estimates.
+	// TotalTokens is the size of the request in the same tokens: the provider's
+	// count of it once there is one. The parts are rounded one by one, so their
+	// sum can be a few tokens off.
 	TotalTokens int
 	// PrefixHash tells one prefix that a provider can cache from another.
 	PrefixHash string

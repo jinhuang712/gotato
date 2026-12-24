@@ -15,7 +15,8 @@ import (
 const segmentBudgetBar = 54
 
 // segmentBudget is the most the active segments may hold together before the
-// oldest are merged, as an inspection gave it. Zero is not known.
+// oldest are merged, as an inspection gave it: in estimated tokens. Zero is not
+// known.
 type segmentBudget struct {
 	at     budgetMoment
 	tokens int
@@ -75,23 +76,27 @@ func (p *contextPage) readBudget(d *daemon, at budgetMoment, shown *ui.Signal[in
 
 // segmentsHeld shows what the active segments hold, beside their budget once
 // it is known.
-func segmentsHeld(used int, budget ui.Reader[int]) {
+func segmentsHeld(held *timeline.Contents, budget ui.Reader[int]) {
+	used := 0
+	for _, segment := range held.Segments {
+		used += segment.Tokens
+	}
 	if used == 0 {
 		return
 	}
-	ui.DynamicOn(budget.Get, func(most int) {
+	ui.DynamicOn(func() int { return held.Rate.Tokens(budget.Get()) }, func(most int) {
 		if most <= 0 {
 			label(tokensText(used))
 			return
 		}
-		held := fineThousands(used) + " / " + fineThousands(most)
-		ui.Row().Label("Segment budget "+held).Tooltip("The active segments and the most they may hold together before the oldest are merged. Recent messages are not part of it.").
+		text := fineThousands(used) + " / " + fineThousands(most)
+		ui.Row().Label("Segment budget "+text).Tooltip("The active segments and the most they may hold together before the oldest are merged. Recent messages are not part of it.").
 			Style(s.Align(s.Center), s.Gap(gapTight), s.NoShrink(true)).Children(func() {
 			label("Budget")
 			ui.Row().Style(s.Width(segmentBudgetBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(colors.fill2)).Children(func() {
 				ui.Box().Style(s.Width(segmentBudgetBar*min(1, float32(used)/float32(most))), s.Height(s.Fill), s.Radius(partsRound), s.Background(partSigns[partSegments].ink))
 			})
-			figures(held, colors.text2)
+			figures(text, colors.text2)
 		})
 	})
 }

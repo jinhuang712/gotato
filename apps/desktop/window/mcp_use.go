@@ -44,13 +44,14 @@ type mcpUses struct {
 // mcpUsesOf reads what each server takes: the definitions from the Daemon's
 // list, the calls and their results from the parts of the last request, and
 // the counts from the conversation. A server that left Settings still counts
-// while the context holds something of it.
-func mcpUsesOf(list []contract.SessionMCPServer, parts []core.ContextPart, items []*timeline.Item) mcpUses {
+// while the context holds something of it. All tokens are at the rate of the
+// Context, whose window they are shares of.
+func mcpUsesOf(list []contract.SessionMCPServer, held *timeline.Contents, items []*timeline.Item) mcpUses {
 	uses := mcpUses{servers: map[string]mcpUse{}, tools: map[string]mcpUse{}}
 	for _, server := range list {
-		uses.told(server)
+		uses.told(server, held.Rate)
 	}
-	for _, part := range parts {
+	for _, part := range held.Parts {
 		if part.Kind == core.ContextPartKindToolCall || part.Kind == core.ContextPartKindToolResult {
 			uses.addTool(part.Name, mcpUse{tokens: part.Tokens})
 		}
@@ -65,12 +66,13 @@ func mcpUsesOf(list []contract.SessionMCPServer, parts []core.ContextPart, items
 }
 
 // told adds the definitions of a server that the model was told. The line that
-// stands for many tools is the server's alone.
-func (u *mcpUses) told(server contract.SessionMCPServer) {
-	u.addServer(server.Name, mcpUse{tokens: server.Told[""]})
+// stands for many tools is the server's alone. The Daemon estimates them, and
+// rate gives them in the provider's tokens.
+func (u *mcpUses) told(server contract.SessionMCPServer, rate timeline.TokenRate) {
+	u.addServer(server.Name, mcpUse{tokens: rate.Tokens(server.Told[""])})
 	for tool, tokens := range server.Told {
 		if tool != "" {
-			u.addTool(contract.MCPToolID(server.Name, tool), mcpUse{tokens: tokens})
+			u.addTool(contract.MCPToolID(server.Name, tool), mcpUse{tokens: rate.Tokens(tokens)})
 		}
 	}
 }

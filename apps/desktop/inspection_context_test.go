@@ -2,6 +2,7 @@ package desktop_test
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -15,7 +16,8 @@ import (
 type contextChecks struct{ *inspected }
 
 // check compares the open Context view with the Events and the requests behind
-// it: the size of each part with the last request's context_built, that Event
+// it: the size of each part with the last request's context_built and the
+// model's count of that request, the size of all with that count, the Event
 // with the request the model got, each Turn's row with what the model said it
 // used, and the totals with all of them.
 func (v contextChecks) check(stage string) {
@@ -27,9 +29,13 @@ func (v contextChecks) check(stage string) {
 		v.t.Errorf("%s: the Event says %d messages, %d tools and %d bytes of instructions, the model got %d, %d and %d", stage,
 			built.Messages, built.Tools, built.SystemBytes, len(request.Messages), len(request.Tools), len(request.SystemInstructions))
 	}
-	v.checkParts(stage, built)
+	counted := used[len(used)-1].InputTokens
+	v.checkParts(stage, built, counted)
 
 	got := v.copied()
+	if got.Context.TotalTokens != int(counted) {
+		v.t.Errorf("%s: the Context holds %d tokens, the model counted %d", stage, got.Context.TotalTokens, counted)
+	}
 	if len(got.Turns) != len(used) {
 		v.t.Fatalf("%s: the window has %d Turns, the model answered %d", stage, len(got.Turns), len(used))
 	}
@@ -60,9 +66,19 @@ func grouped(n int) string {
 	return fmt.Sprintf("%d,%03d", n/thousand, n%thousand)
 }
 
+// inCounted gives tokens of the request that built estimates in the tokens the
+// model counted it in.
+func inCounted(built core.ContextBuilt, counted uint64, tokens int) int {
+	total := 0
+	for _, part := range built.Parts {
+		total += part.Tokens
+	}
+	return int(math.Round(float64(tokens) * float64(counted) / float64(total)))
+}
+
 // checkParts compares the parts of the bar, which name their exact size, with
-// those the Event gives.
-func (v contextChecks) checkParts(stage string, built core.ContextBuilt) {
+// those the Event gives, in the tokens the model counted.
+func (v contextChecks) checkParts(stage string, built core.ContextBuilt, counted uint64) {
 	v.t.Helper()
 	sizes := map[string]int{}
 	for _, part := range built.Parts {
@@ -71,7 +87,7 @@ func (v contextChecks) checkParts(stage string, built core.ContextBuilt) {
 	// The part of the notices has a tooltip and no name of its own.
 	delete(sizes, "Notices")
 	for name, tokens := range sizes {
-		if want := fmt.Sprintf("%s · %s tokens", name, grouped(tokens)); tokens > 0 {
+		if want := fmt.Sprintf("%s · %s tokens", name, grouped(inCounted(built, counted, tokens))); tokens > 0 {
 			if _, ok := v.tt.AccessNamed(want); !ok {
 				v.t.Errorf("%s: no part %q in the Context view: %q", stage, want, v.tt.Texts())
 			}
@@ -159,7 +175,8 @@ func (v contextChecks) compact() {
 }
 
 // checkBudget compares the budget of the segments in the open Context view with
-// the Daemon's, and what they hold with the Event.
+// the Daemon's, and what they hold with the Event, both in the tokens the model
+// counted the last request in.
 func (v contextChecks) checkBudget() {
 	v.t.Helper()
 	sessions, err := v.c.Sessions(v.t.Context())
@@ -170,13 +187,16 @@ func (v contextChecks) checkBudget() {
 	if err != nil || report.SegmentBudgetTokens == 0 {
 		v.t.Fatalf("the Daemon gives the budget %d (%v)", report.SegmentBudgetTokens, err)
 	}
-	held := 0
-	for _, part := range lastOf[core.ContextBuilt](v.t, v.events()).Parts {
+	held, built := 0, lastOf[core.ContextBuilt](v.t, v.events())
+	for _, part := range built.Parts {
 		if part.Kind == core.ContextPartKindSegment {
 			held += part.Tokens
 		}
 	}
+	_, used := v.model.turns()
+	counted := used[len(used)-1].InputTokens
 	short := func(n int) string {
+		n = inCounted(built, counted, n)
 		if n < 1000 {
 			return strconv.Itoa(n)
 		}

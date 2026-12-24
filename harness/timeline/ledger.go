@@ -116,7 +116,8 @@ type LiveSpeed struct {
 }
 
 // RequestTokens is a request's estimated tokens, as its context_built Event
-// gives them.
+// gives them. They tell how the request divides, and compare with one another
+// alone: its size in the provider's tokens is the InputTokens of its Usage.
 type RequestTokens struct {
 	// Total is the whole request.
 	Total int `json:"total"`

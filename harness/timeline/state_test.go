@@ -337,23 +337,24 @@ func TestContext(t *testing.T) {
 	s := fold([]core.Event{
 		created,
 		withNotices,
-		core.TurnEnded{Header: q.stored(), Usage: models.Usage{InputTokens: 7}},
+		core.TurnEnded{Header: q.stored(), Usage: models.Usage{InputTokens: 56}},
 	})
+	// The provider counted twice the estimate.
 	c := s.Context()
-	if c.HistoryTokens != 4 {
-		t.Errorf("history tokens = %d, want 4", c.HistoryTokens)
+	if c.HistoryTokens != 8 {
+		t.Errorf("history tokens = %d, want 8", c.HistoryTokens)
 	}
-	if c.NoticeTokens != 13 {
-		t.Errorf("notice tokens = %d, want 13", c.NoticeTokens)
+	if c.NoticeTokens != 26 {
+		t.Errorf("notice tokens = %d, want 26", c.NoticeTokens)
 	}
-	if c.TotalTokens != 28 || c.ToolResultsTokens != 5 || c.PrefixHash != "h1" || c.PrefixStable || c.Compactions != 1 || c.Usage.InputTokens != 7 {
+	if c.TotalTokens != 56 || c.ToolResultsTokens != 10 || c.PrefixHash != "h1" || c.PrefixStable || c.Compactions != 1 || c.Usage.InputTokens != 56 {
 		t.Fatalf("context = %+v", c)
 	}
 	s.Apply(built("h1"))
 	if !s.Context().PrefixStable {
 		t.Fatal("same hash not stable")
 	}
-	if c := s.Context(); c.NoticeTokens != 0 || c.TotalTokens != 15 || c.Usage.InputTokens != 7 {
+	if c := s.Context(); c.NoticeTokens != 0 || c.TotalTokens != 30 || c.Usage.InputTokens != 56 {
 		t.Fatalf("rebuilt context = %+v", c)
 	}
 	s.Apply(core.CompactionEnded{Header: q.stored()})

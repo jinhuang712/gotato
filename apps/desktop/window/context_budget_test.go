@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
@@ -34,6 +35,8 @@ func TestTheSegmentBudgetIsReadWhenItCanChange(t *testing.T) {
 		r.feed(core.SegmentClosed{Header: header(), Segment: core.Segment{Number: number, Recap: "Earlier work"}})
 		r.feed(core.CompactionEnded{Header: header(), Compaction: &core.Compaction{Segment: number}, Segments: []int{number}})
 		r.feed(core.ContextBuilt{Header: header(), Parts: []core.ContextPart{{Kind: core.ContextPartKindSegment, Name: "1", Tokens: tokens}}})
+		// The provider counts it as estimated.
+		r.feed(core.TurnEnded{Header: header(), Usage: models.Usage{InputTokens: uint64(tokens)}})
 	}
 	r.feed(core.RunStarted{Header: header()})
 	closed(1, 3000)

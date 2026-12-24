@@ -201,7 +201,7 @@ func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
 		{Role: models.RoleToolResult,
 			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: "file unavailable"}},
 			ToolResult: &models.ToolResult{CallID: "read-2", Status: models.ToolResultStatusFailed, SafeError: "file unavailable"}},
-	}}})
+	}}}, 0)
 	wantBodies := []string{
 		"<segment n=\"2\">Earlier work</segment>",
 		"Reasoning\nThink\nCall read({\"path\":\"work.go\"})",

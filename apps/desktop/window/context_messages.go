@@ -65,12 +65,13 @@ func (p *contextPage) followMessages() {
 // preview, so it says why there is none.
 func (p *contextPage) loadMessages(d *daemon, at messagesHead, shown *ui.Signal[*requestMessages]) {
 	cv := p.cv
+	rate := at.state.Contents().Rate
 	ask(d, func(daemon Backend, ctx context.Context) (*requestMessages, error) {
 		report, err := daemon.Context(ctx, cv.id)
 		if err != nil {
 			return nil, err
 		}
-		return &requestMessages{at: at, rows: contextMessageRows(report), beforeCompaction: report.CompactionPending}, nil
+		return &requestMessages{at: at, rows: contextMessageRows(report, rate), beforeCompaction: report.CompactionPending}, nil
 	}, func(read *requestMessages, err error) {
 		switch {
 		case messagesAt(cv.live.Peek()) != at:
@@ -141,7 +142,9 @@ type contextMessage struct {
 	tokens                     int
 }
 
-func contextMessageRows(report record.Report) []contextMessage {
+// contextMessageRows are the pieces of the request that report describes, each
+// sized at rate like the parts of the Context they are read beside.
+func contextMessageRows(report record.Report, rate timeline.TokenRate) []contextMessage {
 	request := report.Request
 	rows := make([]contextMessage, 0, 2+len(request.Messages))
 	if text := request.SystemInstructions; strings.TrimSpace(text) != "" {
@@ -153,6 +156,9 @@ func contextMessageRows(report record.Report) []contextMessage {
 	for i, m := range request.Messages {
 		body := messageBody(m)
 		rows = append(rows, messageRow(messageRole(m.Role, body), "#"+strconv.Itoa(i+1), body))
+	}
+	for i := range rows {
+		rows[i].tokens = rate.Tokens(rows[i].tokens)
 	}
 	return rows
 }
