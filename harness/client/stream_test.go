@@ -11,9 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -343,39 +341,22 @@ func TestWatchGivesUpOnAMissingSession(t *testing.T) {
 	}
 }
 
-// Persistent not_found after an initial connection resets once immediately and
-// then backs off instead of tight-looping.
-func TestWatchBacksOffOnRepeatedNotFound(t *testing.T) {
-	var attempts atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if attempts.Add(1) == 1 {
-			w.Header().Set("Content-Type", "text/event-stream")
-			_, _ = io.WriteString(w, head("e1", 0))
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusNotFound)
-		_, _ = io.WriteString(w, `{"code":"not_found","message":"deleted"}`)
-	}))
-	defer srv.Close()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 350*time.Millisecond)
-	defer cancel()
-	c := New(Config{BaseURL: srv.URL})
-	var resets, reconnects atomic.Int32
-	_ = c.Watch(ctx, "s", Watcher{
-		Reset: func() { resets.Add(1) },
-		State: func(s ConnState, _ error) {
-			if s == ConnStateReconnecting {
-				reconnects.Add(1)
-			}
-		},
-	})
-	if n := attempts.Load(); n > 6 {
-		t.Fatalf("attempts during 350ms = %d, want backoff (<= 6)", n)
+// A Session that is not found any more is looked for once from the start, where
+// a Record made again under its ID is found, and then the Watch gives up.
+func TestWatchGivesUpOnASessionThatIsGone(t *testing.T) {
+	gone := refuse(http.StatusNotFound, `{"code":"not_found","message":"no Session"}`)
+	answers := []func(http.ResponseWriter, *http.Request){streamOK("e1", sse(t, stored(1))), gone, streamOK("e2", sse(t, stored(1))), gone, gone}
+	srv, c := newScript(t, answers...)
+	log := &watchLog{}
+	if err := c.Watch(t.Context(), "s", log.watcher()); LossOf(err) != LossSession {
+		t.Fatalf("Watch = %v, want the Session gone", err)
 	}
-	if resets.Load() < 2 || reconnects.Load() == 0 {
-		t.Fatalf("resets=%d reconnects=%d, want backoff after repeated not_found", resets.Load(), reconnects.Load())
+	want := []string{"connected", "run_started#1", "reconnecting", "reset", "connected", "run_started#1", "reconnecting", "reset", "lost"}
+	if got := log.all(); !reflect.DeepEqual(got, want) {
+		t.Errorf("the Watch reports %q, want %q", got, want)
+	}
+	if n := len(srv.seen()); n != 5 {
+		t.Errorf("the Watch asked %d times, want 5", n)
 	}
 }
 

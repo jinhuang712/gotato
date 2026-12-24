@@ -19,15 +19,11 @@ type openStream struct {
 	move    context.CancelFunc
 }
 
-// whyDraining is the why of the reconnect frame that ends a stream when this
-// Daemon goes, as the runtime writes it for the streams it serves itself.
-const whyDraining = "draining"
-
 // following serves a Session's stream from the Instance that runs it, since
 // only that one has a reply as it is written. When the Session moves or the
-// proxy drains, the stream ends with a reconnect frame. One that is read here goes
-// on through the drain: the runtime ends it after the last Event of its Run, with
-// the same advice.
+// proxy drains, the stream ends with a reconnect frame. One that is read here
+// goes on through the drain: the runtime ends it after the last Event of its
+// Run, with the same advice.
 func (h *Harness) following(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !h.shouldFollowStream(r) {
@@ -95,7 +91,7 @@ func (h *Harness) passStream(w http.ResponseWriter, r *http.Request, from place,
 func (h *Harness) whyStreamEnded(outer, inner *http.Request, from place) string {
 	switch {
 	case h.streamCtx.Err() != nil && !from.isHere():
-		return whyDraining
+		return contract.RuntimeWhyDraining
 	case inner.Context().Err() != nil && outer.Context().Err() == nil:
 		return contract.WhyMoved
 	}

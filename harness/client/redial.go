@@ -2,12 +2,9 @@ package client
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"net"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -18,8 +15,15 @@ const (
 	redialPauseMax   = 4 * time.Second
 )
 
-// socketDialer dials the socket of the Client's Daemon. When the Daemon is
-// gone and redial is set, it finds or starts another and dials that one from
+// place is the socket of a Client's Daemon. ends says that the Daemon told that
+// it ends, so the next connection is to be with another.
+type place struct {
+	socket string
+	ends   bool
+}
+
+// socketDialer dials the socket of the Client's Daemon. When the Daemon ends or
+// is gone and redial is set, it finds or starts another and dials that one from
 // then on.
 type socketDialer struct {
 	net    net.Dialer
@@ -31,52 +35,82 @@ type socketDialer struct {
 	next   time.Time
 	failed error
 
-	mu     sync.Mutex
-	socket string
+	mu sync.Mutex
+	at place
 }
 
 // newSocketDialer returns the dialer of socket, which redial replaces when
 // its Daemon is gone. A nil redial keeps socket.
 func newSocketDialer(socket string, redial func(context.Context) (string, error)) *socketDialer {
-	return &socketDialer{socket: socket, redial: redial, turn: make(chan struct{}, 1)}
+	return &socketDialer{at: place{socket: socket}, redial: redial, turn: make(chan struct{}, 1)}
 }
 
-// current is the socket of the Daemon in use.
-func (d *socketDialer) current() string {
+// current is where the Daemon in use is.
+func (d *socketDialer) current() place {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return d.socket
+	return d.at
+}
+
+// moveTo makes the Daemon at to the one in use.
+func (d *socketDialer) moveTo(to place) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.at = to
+}
+
+// leave has the next connection go to another Daemon than the one in use, which
+// said that it ends. When it was another one that ends, as one behind it, the
+// search finds the one in use again.
+func (d *socketDialer) leave() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.at.ends = d.redial != nil
 }
 
 // dial connects to the Daemon in use, or to the one that replaces it.
 func (d *socketDialer) dial(ctx context.Context, _, _ string) (net.Conn, error) {
-	socket := d.current()
-	conn, err := d.net.DialContext(ctx, "unix", socket)
-	if err == nil || d.redial == nil || !gone(err) {
-		return conn, err
+	at := d.current()
+	if at.ends {
+		return d.replace(ctx, at)
 	}
-	return d.replace(ctx, socket)
+	conn, err := d.connect(ctx, at.socket)
+	switch {
+	case LossOf(err) != LossDaemon:
+		return conn, err
+	case d.redial == nil:
+		// [LIVENESS] no other Daemon takes the socket of one that is gone, so nobody is to wait for it.
+		return nil, fmt.Errorf("%w: %w", ErrStart, err)
+	}
+	return d.replace(ctx, at)
+}
+
+// connect dials one socket.
+func (d *socketDialer) connect(ctx context.Context, socket string) (net.Conn, error) {
+	return d.net.DialContext(ctx, "unix", socket)
 }
 
 // replace finds or starts the Daemon that takes the place of the one at
-// dead, unless another dial did so already, and connects to it.
-func (d *socketDialer) replace(ctx context.Context, dead string) (net.Conn, error) {
+// before, unless another dial did so already, and connects to it.
+func (d *socketDialer) replace(ctx context.Context, before place) (net.Conn, error) {
 	select {
 	case d.turn <- struct{}{}:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
 	defer func() { <-d.turn }()
-	if socket := d.current(); socket != dead {
-		return d.net.DialContext(ctx, "unix", socket)
+	if now := d.current(); now != before {
+		return d.connect(ctx, now.socket)
 	}
 	// [LIVENESS] a Daemon that did not start is tried again after a pause that grows, never in a tight loop.
 	if d.failed != nil && time.Now().Before(d.next) {
 		return nil, d.failed
 	}
-	// [OWNERSHIP] a Daemon that answers when asked again keeps its place, so one failed dial starts no second Daemon.
-	if conn, err := d.net.DialContext(ctx, "unix", dead); err == nil || !gone(err) {
-		return conn, err
+	if !before.ends {
+		// [OWNERSHIP] a Daemon that answers when asked again keeps its place, so one failed dial starts no second Daemon.
+		if conn, err := d.connect(ctx, before.socket); LossOf(err) != LossDaemon {
+			return conn, err
+		}
 	}
 	// The new Daemon outlives the request that found the old one gone.
 	socket, err := d.redial(context.WithoutCancel(ctx))
@@ -87,14 +121,6 @@ func (d *socketDialer) replace(ctx context.Context, dead string) (net.Conn, erro
 		return nil, d.failed
 	}
 	d.pause, d.failed = 0, nil
-	d.mu.Lock()
-	d.socket = socket
-	d.mu.Unlock()
-	return d.net.DialContext(ctx, "unix", socket)
-}
-
-// gone reports whether a dial error says no Daemon listens on the socket:
-// it refuses, or its file is missing. A slow answer is not gone.
-func gone(err error) bool {
-	return errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, fs.ErrNotExist)
+	d.moveTo(place{socket: socket})
+	return d.connect(ctx, socket)
 }

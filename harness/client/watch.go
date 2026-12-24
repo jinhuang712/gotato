@@ -7,7 +7,6 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // The waits between attempts to reconnect a Watch: the first, doubled after
@@ -48,11 +47,13 @@ type Watcher struct {
 
 // watch is the state of one Watch.
 type watch struct {
-	client    *Client
-	session   string
-	w         Watcher
-	pos       Position
-	connected bool
+	client  *Client
+	session string
+	w       Watcher
+	pos     Position
+	// found says that the Session was there since the Watch last started over
+	// because it was not.
+	found bool
 	// resets counts the times the Watch started over since a stream last held.
 	resets  int
 	backoff time.Duration
@@ -68,10 +69,14 @@ type watch struct {
 // reconnects with a backoff (200 ms doubling to 5 s) and resumes after the
 // last stored Event it delivered, so no stored Event is delivered twice or
 // skipped. A stream that moved to another Daemon of the desk goes on there at
-// once, and State hears of no lost connection. When the Daemon answers
-// cannot_resume, or not_found after a first success, it calls Reset and starts
-// again from 0. It returns ctx's error, or the error of a first attempt that
-// found no Session.
+// once, and State hears of no lost connection. When the Record was replaced it
+// calls Reset and starts again from its start.
+//
+// It returns ctx's error, or the error it gave up with: the Session is gone
+// (LossSession), its Daemon is gone and no other could be had (ErrStart), or an
+// Event is too large to read. A Session that is not found after a first success
+// is looked for once more from the start, where a Record made again under the
+// same ID is found.
 func (c *Client) Watch(ctx context.Context, session string, w Watcher) error {
 	wt := &watch{client: c, session: session, w: w, backoff: watchBackoffFirst}
 	for {
@@ -88,20 +93,24 @@ func (c *Client) Watch(ctx context.Context, session string, w Watcher) error {
 // after acts on the error an attempt ended with. It returns nil once the next
 // attempt is due, and the error the Watch ends with when there is none.
 func (wt *watch) after(ctx context.Context, err error) error {
+	loss := LossOf(err)
 	switch {
-	case IsCode(err, contract.RuntimeCodeCannotResume), IsCode(err, string(models.CodeNotFound)) && wt.connected:
-		wt.startOver()
-		if wt.resets == 1 {
-			return nil
-		}
-		wt.state(ConnStateReconnecting, err)
-		return wt.wait(ctx)
-	case IsCode(err, string(models.CodeNotFound)), errors.Is(err, errFrameTooLarge):
-		wt.state(ConnStateLost, err)
-		return err
 	case errors.Is(err, errMoved):
 		return wt.move(ctx)
+	case IsCode(err, contract.RuntimeCodeCannotResume):
+		return wt.startOver(ctx, err)
+	case loss == LossSession && wt.found:
+		wt.found = false
+		return wt.startOver(ctx, err)
+	case loss == LossSession, errors.Is(err, ErrStart), errors.Is(err, errFrameTooLarge):
+		wt.state(ConnStateLost, err)
+		return err
 	}
+	return wt.again(ctx, err)
+}
+
+// again has the next attempt made after a wait.
+func (wt *watch) again(ctx context.Context, err error) error {
 	wt.state(ConnStateReconnecting, err)
 	return wt.wait(ctx)
 }
@@ -125,7 +134,7 @@ func (wt *watch) attempt(ctx context.Context) error {
 	}
 	defer func() { _ = stream.Close() }()
 	opened := time.Now()
-	wt.connected = true
+	wt.found = true
 	wt.pos.Epoch = stream.Epoch()
 	wt.state(ConnStateConnected, nil)
 	wt.behind, wt.head = true, stream.Head()
@@ -177,13 +186,18 @@ func (wt *watch) apply(event core.Event) {
 	}
 }
 
-// startOver makes the next attempt begin at the start of the Record.
-func (wt *watch) startOver() {
+// startOver makes the next attempt begin at the start of the Record: at once,
+// or after a wait when no stream held since the last time.
+func (wt *watch) startOver(ctx context.Context, err error) error {
 	wt.resets++
 	wt.pos = Position{}
 	if wt.w.Reset != nil {
 		wt.w.Reset()
 	}
+	if wt.resets == 1 {
+		return nil
+	}
+	return wt.again(ctx, err)
 }
 
 // wait sleeps the backoff, or until ctx ends, and doubles the backoff.

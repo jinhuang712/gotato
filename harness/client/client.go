@@ -47,6 +47,9 @@ type Client struct {
 	http       *http.Client
 	streamHTTP *http.Client
 	headers    http.Header
+	// daemon is how the Client reaches its Daemon over a socket, and nil for
+	// one with a BaseURL.
+	daemon *socketDialer
 }
 
 const (
@@ -122,7 +125,7 @@ func newSocketClient(d *socketDialer) *Client {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport:     &http.Transport{DialContext: d.dial, IdleConnTimeout: socketIdleTimeout},
 	}
-	return &Client{base: socketBaseURL, http: hc, streamHTTP: hc}
+	return &Client{base: socketBaseURL, http: hc, streamHTTP: hc, daemon: d}
 }
 
 // pathOf fills the {…} of a route pattern with the escaped ids, in order.
@@ -181,9 +184,18 @@ func (c *Client) do(ctx context.Context, hc *http.Client, method, path string, b
 	}
 	if resp.StatusCode/100 != 2 {
 		defer func() { _ = resp.Body.Close() }()
-		return nil, errorOf(resp)
+		return nil, c.heard(errorOf(resp))
 	}
 	return resp, nil
+}
+
+// heard takes note of what the Daemon said in err, which it returns: after the
+// word that it ends, the next connection is with another one.
+func (c *Client) heard(err error) error {
+	if c.daemon != nil && LossOf(err) == LossDaemon {
+		c.daemon.leave()
+	}
+	return err
 }
 
 // call sends one request whose answer holds nothing to read.

@@ -30,6 +30,10 @@ const (
 	// RuntimeCodeCannotResume is the code of a stream that cannot go on from
 	// the position asked for, because the Record was replaced.
 	RuntimeCodeCannotResume = "cannot_resume"
+	// RuntimeCodeDraining is the code of a request that a Daemon refuses
+	// because it ends. Nothing came of the request, and another Daemon may take
+	// it.
+	RuntimeCodeDraining = "draining"
 	// RuntimeHeaderWriter is the header that carries, on a not_writer answer,
 	// the address of the Daemon that writes the Session.
 	RuntimeHeaderWriter = "Gotato-Writer"
@@ -53,3 +57,7 @@ const (
 // that ended the stream knows where it goes on, so a Client opens it there
 // again at once, after the last Event it has.
 const WhyMoved = "moved"
+
+// RuntimeWhyDraining is the why of the reconnect frame that ends a Session's
+// stream because the Daemon that serves it ends.
+const RuntimeWhyDraining = "draining"

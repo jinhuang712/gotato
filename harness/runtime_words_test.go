@@ -12,6 +12,8 @@ import (
 func TestTheContractSpellsTheRuntimesWords(t *testing.T) {
 	for _, word := range []struct{ contract, runtime string }{
 		{contract.RuntimeCodeCannotResume, string(host.CodeCannotResume)},
+		{contract.RuntimeCodeDraining, string(host.CodeDraining)},
+		{contract.RuntimeWhyDraining, host.NewReconnect("draining").Why},
 		{contract.RuntimeHeaderWriter, httpapi.WriterHeader},
 		{contract.RuntimeHeaderEpoch, httpapi.RecordEpochHeader},
 	} {

@@ -13,7 +13,8 @@ import (
 
 var (
 	// ErrStart is the error of a request whose Daemon was gone, when no other
-	// Daemon could be found or started in its place.
+	// Daemon could be found or started in its place, or the Client looks for
+	// none (New).
 	ErrStart = errors.New("client: the Daemon is gone and no other could be started")
 
 	// errFrameTooLarge ends a stream with a frame of more than maxSSEFrameBytes.
@@ -22,6 +23,8 @@ var (
 	// Daemon of the desk. It is a clean end (io.EOF), and the stream goes on
 	// where it is opened again.
 	errMoved = fmt.Errorf("client: the stream moved to another Daemon: %w", io.EOF)
+	// errEnding ends a stream whose Daemon ends. It is a clean end (io.EOF).
+	errEnding = fmt.Errorf("client: the Daemon ends: %w", io.EOF)
 )
 
 // errorBodyBytes caps how much of an error answer is read.

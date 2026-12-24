@@ -13,17 +13,23 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// healthyAt serves /healthz on socket and returns a function that stops it
-// and removes the socket, as a killed Daemon leaves nothing listening.
+// healthyAt is serveUntil of a Daemon that answers /healthz.
 func healthyAt(t *testing.T, socket string) (stop func()) {
+	t.Helper()
+	return serveUntil(t, socket, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+}
+
+// serveUntil serves h on socket and returns a function that stops it and
+// removes the socket, as a Daemon that ended leaves nothing listening.
+func serveUntil(t *testing.T, socket string, h http.Handler) (stop func()) {
 	t.Helper()
 	ln, err := net.Listen("unix", socket)
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"ok":true}`))
-	}))
+	srv := httptest.NewUnstartedServer(h)
 	_ = srv.Listener.Close()
 	srv.Listener = ln
 	srv.Start()

@@ -28,6 +28,7 @@ type Position struct {
 // Stream is a Session's stream: every stored Event after a Position, and then
 // the live Events across Runs. Its methods are not for concurrent use.
 type Stream struct {
+	client *Client
 	frames *frames
 	epoch  string
 	head   uint64
@@ -52,7 +53,7 @@ func (c *Client) Stream(ctx context.Context, session string, from Position) (*St
 	if err != nil {
 		return nil, err
 	}
-	s := &Stream{frames: frames, epoch: frames.epoch}
+	s := &Stream{client: c, frames: frames, epoch: frames.epoch}
 	firstCtx, cancelFirst := context.WithTimeout(ctx, streamHandshakeTimeout)
 	first, err := frames.next(firstCtx)
 	cancelFirst()
@@ -103,7 +104,7 @@ func (s *Stream) Next(ctx context.Context) (core.Event, error) {
 		}
 		if end := endOf(fr); end != nil {
 			_ = s.Close()
-			return nil, end
+			return nil, s.client.heard(end)
 		}
 		event, err := core.UnmarshalEvent([]byte(fr.data))
 		if err != nil {
@@ -119,8 +120,13 @@ func endOf(fr frame) error {
 	switch fr.event {
 	case contract.RuntimeFrameReconnect:
 		var advice reconnect
-		if json.Unmarshal([]byte(fr.data), &advice) == nil && advice.Why == contract.WhyMoved {
+		// Advice that cannot be read is none, and the stream has ended all the same.
+		_ = json.Unmarshal([]byte(fr.data), &advice)
+		switch advice.Why {
+		case contract.WhyMoved:
 			return errMoved
+		case contract.RuntimeWhyDraining:
+			return errEnding
 		}
 		return io.EOF
 	case contract.RuntimeFrameError:
