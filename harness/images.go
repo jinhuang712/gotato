@@ -39,29 +39,30 @@ func (fittedPictures) Advisory() bool { return true }
 // After fits the images of result, which the runtime keeps in one Message. One
 // that cannot be made to fit becomes a line of text that says why.
 func (f fittedPictures) After(_ context.Context, result models.ToolResult) (models.ToolResult, error) {
-	count, total := 0, 0
-	for _, p := range result.Content {
-		if p.Kind == models.ContentKindImage {
-			count, total = count+1, total+len(p.Data)
-		}
-	}
-	limits := f.limits
-	if total > limits.Bytes {
-		limits.Bytes /= count
-	}
+	var images, sizes []int
 	for i, p := range result.Content {
-		if p.Kind != models.ContentKindImage {
-			continue
+		if p.Kind == models.ContentKindImage {
+			images, sizes = append(images, i), append(sizes, len(p.Data))
 		}
-		data, mime, err := picture.FitTo(limits, p.Data)
-		if err != nil {
-			p = models.ContentPart{Kind: models.ContentKindText, Text: "[image not shown: " + err.Error() + "]", Metadata: p.Metadata}
-		} else {
-			p.Data, p.MIMEType = data, mime
-		}
-		result.Content[i] = p
 	}
+	picture.Share(f.limits.Bytes, sizes, func(i, share int) (used int) {
+		p := &result.Content[images[i]]
+		*p = f.fitted(*p, share)
+		return len(p.Data)
+	})
 	return result, nil
+}
+
+// fitted is the image p in at most share bytes, or the line that stands for it.
+func (f fittedPictures) fitted(p models.ContentPart, share int) models.ContentPart {
+	limits := f.limits
+	limits.Bytes = share
+	data, mime, err := picture.FitTo(limits, p.Data)
+	if err != nil {
+		return models.ContentPart{Kind: models.ContentKindText, Text: "[image not shown: " + err.Error() + "]", Metadata: p.Metadata}
+	}
+	p.Data, p.MIMEType = data, mime
+	return p
 }
 
 // extensionsFor returns the Extensions of an Agent on a model of facts:

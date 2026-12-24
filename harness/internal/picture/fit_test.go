@@ -40,6 +40,28 @@ func TestFitTo(t *testing.T) {
 	}
 }
 
+// A picture whose JPEG takes too many bytes loses pixels until it fits, and
+// keeps its shape. One that no size makes fit is refused in words that are
+// true.
+func TestFitToFewBytes(t *testing.T) {
+	data := picturetest.PNG(t, picturetest.Noise(900, 600))
+	for _, room := range []int{200_000, 40_000, 5_000} {
+		got, mime, err := FitTo(Limits{Edge: 1568, Pixels: 1_150_000, Bytes: room}, data)
+		if err != nil || mime != MIMEJPEG || len(got) > room || len(got) < room/3 {
+			t.Errorf("in %d bytes: %d of %s, %v", room, len(got), mime, err)
+			continue
+		}
+		pic, err := Of(got, Sniff(got))
+		if shape := float64(pic.Width) / float64(pic.Height); err != nil || shape < 1.4 || shape > 1.6 {
+			t.Errorf("in %d bytes: %d×%d, %v, want the shape kept", room, pic.Width, pic.Height, err)
+		}
+	}
+	_, _, err := FitTo(Limits{Edge: 1568, Pixels: 1_150_000, Bytes: 100}, data)
+	if err == nil || !strings.Contains(err.Error(), "bytes, and the smallest JPEG made of it takes ") || !strings.HasSuffix(err.Error(), ", more than the 100 there is room for") {
+		t.Errorf("in 100 bytes: %v", err)
+	}
+}
+
 // A picture whose pixels cannot be decoded stays as it is when it is small. One
 // that is large, or that no model reads, is refused with the reason.
 func TestFitToAPictureItCannotDecode(t *testing.T) {
