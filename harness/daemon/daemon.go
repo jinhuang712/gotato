@@ -31,8 +31,10 @@ const (
 	// drainTimeout bounds the drain of the Runs in flight.
 	drainTimeout = 30 * time.Second
 	// shutdownTimeout bounds how long the server waits for the answers under
-	// way: the drain ended every stream that is read.
-	shutdownTimeout = 2 * time.Second
+	// way: the drain ended every stream that is read. It is longer than the 5 s
+	// after which the server closes a connection that a Client opened and never
+	// used, which is no failure.
+	shutdownTimeout = 7 * time.Second
 	// closeTimeout bounds what the harness still writes as it closes.
 	closeTimeout = 10 * time.Second
 	// readHeaderTimeout bounds how long a Client takes to send its headers.
@@ -157,14 +159,14 @@ func (c *idleClock) over(now time.Time, leases contract.Leases) bool {
 	return now.Sub(c.since) >= c.grace
 }
 
-// stop drains the harness, shuts the server down and closes the harness. ctx has
-// ended, or ends nothing any more.
+// stop drains the harness, shuts the server down and closes the harness. ctx
+// has ended, or ends nothing any more.
 //
 // [DATA-LOSS] each step has a time of its own, so a connection that does not end leaves the harness the time to store the last titles and to remove its Liveness row.
 func stop(ctx context.Context, h *harness.Harness, server *http.Server) error {
 	ctx = context.WithoutCancel(ctx)
-	// A connection that stays would bring the next request here too, where it is
-	// refused. A Client that has to connect looks for a Daemon that stays.
+	// A connection that stays would bring the next request here too, where it
+	// is refused. A Client that has to connect looks for a Daemon that stays.
 	server.SetKeepAlivesEnabled(false)
 	return errors.Join(
 		within(ctx, drainTimeout, h.Drain),
