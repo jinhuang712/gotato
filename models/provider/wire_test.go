@@ -108,9 +108,11 @@ func TestEachWireTalksToItsEndpoint(t *testing.T) {
 }
 
 // A reply may be as long as the catalog says the model's replies go, on
-// each wire; a model with no stated length keeps each wire's own default.
+// each wire; a model with no stated length keeps each wire's own default. A
+// length that is the whole window leaves no room for a prompt, so it is sent only
+// where the API asks for one.
 func TestTheReplyLengthFollowsTheModel(t *testing.T) {
-	const output = 64000
+	const output, window = 64_000, 100_000
 	for _, c := range []struct {
 		wire            catalog.Wire
 		endpoint, field string
@@ -122,9 +124,13 @@ func TestTheReplyLengthFollowsTheModel(t *testing.T) {
 		{catalog.WireGemini, "/v1beta/models", "generationConfig.maxOutputTokens", nil},
 	} {
 		t.Run(string(c.wire), func(t *testing.T) {
-			for stated, want := range map[int]any{output: float64(output), 0: c.unstated} {
+			whole := c.unstated
+			if c.wire == catalog.WireAnthropicMessages {
+				whole = float64(window)
+			}
+			for stated, want := range map[int]any{output: float64(output), 0: c.unstated, window: whole} {
 				_, request := ask(t, "p", catalog.Provider{Wire: c.wire, Endpoint: c.endpoint,
-					Models: map[string]catalog.Model{"m-1": {Window: 100_000, Output: stated}}}, "k", "")
+					Models: map[string]catalog.Model{"m-1": {Window: window, Output: stated}}}, "k", "")
 				if got := request.field(c.field); got != want {
 					t.Errorf("an output of %d: %s = %v, want %v", stated, c.field, got, want)
 				}

@@ -182,10 +182,6 @@ func (f Found) Describe(effort string) models.ModelConfig {
 	if f.Window > 0 {
 		window = models.WindowTokens(f.Window)
 	}
-	sampling := models.Sampling{ReasoningEffort: effort}
-	if f.Output > 0 {
-		sampling.MaxTokens = uint32(min(f.Output, math.MaxUint32))
-	}
 	return models.ModelConfig{
 		Name: f.Name,
 		Facts: models.ModelFacts{
@@ -193,8 +189,19 @@ func (f Found) Describe(effort string) models.ModelConfig {
 			Images: f.TakesImages(), ImageEdgePixels: f.ImageEdgePixels, ImagePixels: f.ImagePixels,
 			ThinkingBinding: f.ThinkingBinding, MidSystem: f.MidSystem, ProgressNotes: f.ProgressNotes,
 		},
-		Sampling: sampling,
+		Sampling: models.Sampling{ReasoningEffort: effort, MaxTokens: f.maxTokens()},
 	}
+}
+
+// maxTokens is the longest reply to ask for, or 0 to leave it to the provider.
+// The source writes the whole window where it knows no limit of the reply. A
+// prompt has no room beside that, and a server that checks the two together
+// refuses every request, so only a wire that needs a limit is given it.
+func (f Found) maxTokens() uint32 {
+	if f.Window > 0 && f.Output >= f.Window && f.Conn().Wire != catalog.WireAnthropicMessages {
+		return 0
+	}
+	return uint32(min(max(f.Output, 0), math.MaxUint32))
 }
 
 // cacheRetention is how long f's provider keeps the prompt cache.
