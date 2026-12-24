@@ -67,9 +67,12 @@ type Timing struct {
 	ElapsedMS float64 `json:"elapsed_ms"`
 	// RunMS is the wall time of every Run, summed.
 	RunMS float64 `json:"run_ms"`
-	// ModelMS is the model's own time: inside Stream and every Recv.
+	// ModelMS is the model's own time: that of every reply, one that was cut
+	// off and sent again among them, and of every Recap a Run waited for.
 	ModelMS float64 `json:"model_ms"`
-	ToolMS  float64 `json:"tool_ms"`
+	// ToolMS is the time in which a Tool ran. Tools that ran side by side
+	// count once.
+	ToolMS float64 `json:"tool_ms"`
 	// LoadMS and SaveMS are the store's time to load and save the Session.
 	LoadMS float64 `json:"load_ms"`
 	SaveMS float64 `json:"save_ms"`
@@ -85,8 +88,8 @@ type Timing struct {
 	// adds before the first token.
 	BeforeRequestPerRunMS float64 `json:"before_request_per_run_ms"`
 	// ModelFirstTokenMS is the model's own time to its first text token, from
-	// a Turn's context_built to its first text_delta, averaged over the
-	// Turns that stream text.
+	// the start of the reply to its first text_delta, averaged over the Turns
+	// that stream text.
 	ModelFirstTokenMS float64 `json:"model_first_token_ms"`
 	// GotatoToModel and LoadToModel compare GotatoMS and LoadMS with the
 	// model's own time. They are absent when the model took no measurable

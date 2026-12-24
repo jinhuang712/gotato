@@ -57,9 +57,10 @@ func playTask(ctx context.Context, runner *host.Runner, cfg Config, task reftask
 
 	// Every number about a Run comes from its Events, as a team would
 	// compute it from its own telemetry. The model's time runs from a Turn's
-	// context_built to its reply_ended, or to run_ended when the call failed;
-	// a tool's time runs from tool_started to tool_ended; the store's time is
-	// in the Instance's session_loaded and session_saved.
+	// reply_started to its reply_ended, or to run_ended when the call failed,
+	// and a compaction_ended says how long its Recap took; the tools' time is
+	// that in which any ran, from tool_started to tool_ended; the store's time
+	// is in the Instance's session_loaded and session_saved.
 	storeEvents, err := subscribeStoreEvents(ctx, runner, s.ID)
 	if err != nil {
 		p.fail(newFailure(KindSetup, CauseStore, err.Error()))
@@ -97,10 +98,10 @@ func subscribeStoreEvents(ctx context.Context, runner *host.Runner, id string) (
 
 // playPrompts runs each prompt of task on the play's Session in turn, after
 // the task's pause when it is the last, and returns the final texts of the Runs
-// and the play's tool calls. Once the spend passes its cap it stops, and returns
-// fewer texts than the task has prompts.
+// that completed and the play's tool calls. Once the spend passes its cap it
+// stops.
 func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents core.Subscription, spend *spend, task reftasks.Task) ([]string, []core.ToolEnded) {
-	o := playObserver{play: p, toolStarts: map[models.ToolCallID]time.Time{}}
+	o := playObserver{play: p, running: map[models.ToolCallID]bool{}}
 	var answers []string
 	for i, prompt := range task.Prompts {
 		if spend.passed() {
@@ -130,6 +131,7 @@ func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents
 func (p *play) playRun(ctx context.Context, runner *host.Runner, prompt string, o *playObserver) (string, *failure) {
 	started := time.Now()
 	o.started, o.requested, o.streaming = started, false, false
+	clear(o.running)
 	result, err := runner.StreamRun(ctx, host.RunRequest{SessionID: p.sessionID, Prompt: prompt}, func(event core.Event) error {
 		o.observe(event)
 		if p.live != nil {
@@ -176,12 +178,15 @@ func (p *play) addToolFailures(calls []core.ToolEnded) {
 // playObserver reads the Run Events of one play into it.
 type playObserver struct {
 	play *play
-	// calls are the tool calls that ended, and toolStarts is when each began.
-	calls      []core.ToolEnded
-	toolStarts map[models.ToolCallID]time.Time
+	// calls are the tool calls that ended, running those that began and have
+	// not, and anyRan is when the first of running began beside no other.
+	calls   []core.ToolEnded
+	running map[models.ToolCallID]bool
+	anyRan  time.Time
 	// ended is how many Turns ended.
 	ended int
-	// waiting is when the model was asked, and zero when it has answered.
+	// waiting is when the model was asked for a reply, and zero when it has
+	// ended one.
 	waiting time.Time
 	// started, requested and streaming belong to the current Run.
 	started              time.Time
@@ -194,23 +199,27 @@ func (o *playObserver) observe(event core.Event) {
 		o.play.turns++
 	case core.ContextBuilt:
 		o.contextBuilt(e)
+	case core.ReplyStarted:
+		o.waiting = e.Time
 	case core.TextDelta:
 		o.textDelta(e)
 	case core.ReplyEnded, core.ReplyCutOff, core.RunEnded:
 		o.modelEnded(event.Head().Time)
 	case core.ToolStarted:
-		o.toolStarts[e.CallID] = e.Time
+		o.toolStarted(e)
 	case core.ToolEnded:
 		o.toolEnded(e)
+	case core.CompactionEnded:
+		o.compactionEnded(e)
 	case core.TurnEnded:
 		o.turnEnded(e)
 	}
 }
 
-// contextBuilt records a Turn's build and starts the model's time.
+// contextBuilt records a Turn's build, and the time to a Run's first.
 func (o *playObserver) contextBuilt(e core.ContextBuilt) {
 	o.play.builds = append(o.play.builds, build{messages: e.SourceMessages, prefix: e.PrefixHash})
-	o.waiting, o.streaming = e.Time, false
+	o.streaming = false
 	if !o.requested {
 		o.play.stats.beforeRequest += since(o.started, e.Time)
 		o.requested = true
@@ -235,12 +244,31 @@ func (o *playObserver) modelEnded(end time.Time) {
 	}
 }
 
-// toolEnded adds a tool's time and records its call.
-func (o *playObserver) toolEnded(e core.ToolEnded) {
-	if start, ok := o.toolStarts[e.CallID]; ok {
-		o.play.stats.tool += since(start, e.Time)
+// toolStarted starts the tools' time when no other tool runs.
+func (o *playObserver) toolStarted(e core.ToolStarted) {
+	if len(o.running) == 0 {
+		o.anyRan = e.Time
 	}
+	o.running[e.CallID] = true
+}
+
+// toolEnded records a call, and adds the tools' time once none runs.
+func (o *playObserver) toolEnded(e core.ToolEnded) {
 	o.calls = append(o.calls, e)
+	if !o.running[e.CallID] {
+		return
+	}
+	delete(o.running, e.CallID)
+	if len(o.running) == 0 {
+		o.play.stats.tool += since(o.anyRan, e.Time)
+	}
+}
+
+// compactionEnded adds the time the model took to write a Recap.
+func (o *playObserver) compactionEnded(e core.CompactionEnded) {
+	if e.Compaction != nil {
+		o.play.stats.model += elapsed(e.Compaction.RecapElapsedMS)
+	}
 }
 
 // turnEnded adds a Turn's input and cached tokens, from the second Turn on: a
