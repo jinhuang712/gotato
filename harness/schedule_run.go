@@ -62,7 +62,7 @@ func (h *Harness) runScheduled(entry schedule.Entry) {
 }
 
 // launchScheduled creates the Session of a tick and starts its Run. childID is
-// empty when there is no Session left.
+// empty when it cannot start, since no Session is left then.
 func (h *Harness) launchScheduled(entry schedule.Entry) (childID string, handle *launchHandle, err error) {
 	req, err := h.scheduledLaunch(entry)
 	if err != nil {
@@ -72,7 +72,10 @@ func (h *Harness) launchScheduled(entry schedule.Entry) (childID string, handle 
 	if err != nil {
 		return "", nil, err
 	}
-	return h.startChild(h.ctx, child.ID, req, nil)
+	if handle, err = h.startChild(h.ctx, child.ID, req, nil); err != nil {
+		return "", nil, err
+	}
+	return child.ID, handle, nil
 }
 
 // scheduledLaunch is the spawn of a tick, with what its parent has now. It fails

@@ -326,3 +326,25 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 		t.Fatalf("expected fail-fast slot rejection, got %+v err=%v", res, err)
 	}
 }
+
+// A spawn whose Run does not start leaves no Session behind, in any mode.
+func TestASpawnThatCannotStartLeavesNoSession(t *testing.T) {
+	t.Parallel()
+	d := newDetachRig(t, func(c *testConfig) {
+		c.Pin = func(models.SessionID, string) (func(), error) {
+			return nil, models.ErrorOf(models.CodeInvalidState, "no pin")
+		}
+	})
+	parent := d.create(t.TempDir()).ID
+	for _, mode := range []string{contract.SpawnModeWait, contract.SpawnModeNotify, contract.SpawnModeDetach} {
+		res, err := d.h.runSpawn(t.Context(), models.ToolUse{
+			SessionID: models.SessionID(parent), Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "quick", Mode: mode}),
+		}, nil)
+		if err != nil || res.Status != models.ToolResultStatusFailed {
+			t.Fatalf("spawn in mode %s = %+v, %v, want a failure", mode, res, err)
+		}
+		if got := len(d.listAll().Sessions); got != 1 {
+			t.Errorf("after a spawn in mode %s there are %d Sessions, want the parent alone", mode, got)
+		}
+	}
+}

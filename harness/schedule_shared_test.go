@@ -358,18 +358,19 @@ func TestAScheduleThatCannotStartTellsItsParent(t *testing.T) {
 	}
 }
 
-// The Session of a tick that could not start is named by its schedule when it is
-// there, and only then: a helper is taken back, and a detached one stays.
-func TestAScheduleThatCannotStartNamesTheSessionThatIsLeft(t *testing.T) {
+// A tick that could not start leaves no Session in any mode, and its schedule
+// names none.
+func TestAScheduleThatCannotStartLeavesNoSession(t *testing.T) {
 	t.Parallel()
-	for mode, stays := range map[string]bool{contract.SpawnModeNotify: false, contract.SpawnModeDetach: true} {
+	for _, mode := range []string{contract.SpawnModeNotify, contract.SpawnModeDetach} {
 		t.Run(mode, func(t *testing.T) {
 			t.Parallel()
 			d := newScheduleDesk(t, 1)
 			r := d.daemons[0]
+			parent := r.create(t.TempDir()).ID
 			info, err := r.h.sched.add(&schedule.Entry{
 				Kind: contract.ScheduleKindOnce, Expr: "10m", Prompt: "once", Mode: mode, Model: "nobody/nothing",
-				ParentSession: r.create(t.TempDir()).ID, NextRunAt: d.clk.now().Add(10 * time.Minute)})
+				ParentSession: parent, NextRunAt: d.clk.now().Add(10 * time.Minute)})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -378,13 +379,11 @@ func TestAScheduleThatCannotStartNamesTheSessionThatIsLeft(t *testing.T) {
 				info, _ = r.scheduled(info.ID)
 				return info.LastStatus == string(core.RunStatusFailed)
 			})
-			if (info.LastSessionID != "") != stays {
-				t.Fatalf("the schedule names the Session %q, want one: %t", info.LastSessionID, stays)
+			if info.LastSessionID != "" {
+				t.Errorf("the schedule names the Session %q, want none", info.LastSessionID)
 			}
-			if stays {
-				if got := r.session(info.LastSessionID); got.ID != info.LastSessionID {
-					t.Errorf("the Session it names is %+v", got)
-				}
+			if got := r.listAll().Sessions; len(got) != 1 || got[0].ID != parent {
+				t.Errorf("the Sessions are %+v, want the parent alone", got)
 			}
 		})
 	}

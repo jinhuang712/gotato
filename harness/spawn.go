@@ -131,7 +131,7 @@ func (h *Harness) executeSpawn(ctx context.Context, req spawnLaunch, progress mo
 	if req.plan.mode == contract.SpawnModeWait {
 		return h.spawnAndWait(ctx, child.ID, req, newSpawnStats(startedAt, progress))
 	}
-	_, handle, err := h.startChild(ctx, child.ID, req, nil)
+	handle, err := h.startChild(ctx, child.ID, req, nil)
 	if err != nil {
 		h.releaseSlot()
 		return notStarted(err)
@@ -154,15 +154,17 @@ func notStarted(err error) models.ToolResult {
 	return failedToolResult("Cannot start spawned session: " + err.Error())
 }
 
-// startChild starts the Run of a Session that createSpawnedSession made, and
-// answers with the ID of that Session. A helper that cannot start is deleted
-// again, since nobody knows of it, and the ID is empty then.
-func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunch, onEvent func(core.Event)) (left string, handle *launchHandle, err error) {
-	handle, err = h.startRun(ctx, childID, askedByAgent, contract.Prompt{Text: req.prompt(), Model: req.model, Effort: req.effort}, onEvent)
-	if err != nil && isHelperMode(req.plan.mode) && h.runner.DeleteSession(context.WithoutCancel(h.ctx), childID) == nil {
-		return "", nil, err
+// startChild starts the Run of a Session that createSpawnedSession made. One that
+// cannot start is deleted again, in every mode: it holds nothing of its own, and
+// nobody is told of it.
+func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunch, onEvent func(core.Event)) (*launchHandle, error) {
+	handle, err := h.startRun(ctx, childID, askedByAgent, contract.Prompt{Text: req.prompt(), Model: req.model, Effort: req.effort}, onEvent)
+	if err != nil {
+		// [LIMITATION] one that the store does not delete now stays, as an empty Session.
+		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), childID)
+		return nil, err
 	}
-	return childID, handle, err
+	return handle, nil
 }
 
 func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (record.Info, error) {
@@ -237,7 +239,7 @@ func (h *Harness) spawnAndWait(ctx context.Context, childID string, req spawnLau
 	// [LIVENESS] the caller reads no message until this call returns, so from before the child runs no send may wait for it through the child.
 	h.waits.beginSpawn(req.callerID, childID)
 	defer h.waits.endSpawn(childID)
-	_, handle, err := h.startChild(ctx, childID, req, stats.observe)
+	handle, err := h.startChild(ctx, childID, req, stats.observe)
 	if err != nil {
 		return notStarted(err)
 	}
