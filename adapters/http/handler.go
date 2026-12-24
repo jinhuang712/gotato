@@ -20,7 +20,8 @@
 //
 // Bodies are JSON and unknown fields are refused (400); a body over 1 MiB (see
 // WithMaxBody) is refused (413). Errors are {"code", "message", "not_run"?,
-// "retryable"?}, and every one carries a code.
+// "retryable"?}, and every one of a route carries a code. A path with no route
+// (404) and a method it does not take (405) get the plain text of net/http.
 //
 // # Telling a refusal apart
 //
