@@ -527,9 +527,9 @@ type NoticeQueued struct {
 }
 
 // NoticeCommitted is published when a notice enters the Transcript, right
-// before a model call. Queued is the number of the notice_queued it came from,
-// absent for a notice of Gotato's own, which is committed at once; its cause is
-// in Message.Notice.CausedBy.
+// before a model call. Queued is the number of the notice_queued it came from.
+// It is absent for a notice that never waited, as those of Gotato's own but
+// time_away; its cause is in Message.Notice.CausedBy.
 type NoticeCommitted struct {
 	Header
 

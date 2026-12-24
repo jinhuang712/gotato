@@ -19,8 +19,8 @@ type Limits struct {
 	MaxSteerMessages    uint32
 	MaxFollowUpMessages uint32
 	// MaxNotices bounds the notices that wait for the next model call
-	// (Session.Notice). Gotato's own notices are not queued and not bounded by
-	// it.
+	// (Session.Notice). Of Gotato's own notices, time_away waits like one of a
+	// service; the others are committed at once and not bounded by it.
 	MaxNotices uint32
 	// MaxTruncatedContinuations bounds, per Run, how many Turns that stopped
 	// at the Model's output limit without a Tool Call are continued with
