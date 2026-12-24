@@ -106,18 +106,8 @@ func newWindow(app *window.App) *mygo.Window {
 	})
 }
 
-// connect finds the Daemon of this build under a home directory, or starts
-// executable as one. An empty executable is this program.
-func connect(home, executable string) (*client.Client, error) {
-	return client.Connect(context.Background(), cli.ConnectConfig(home, executable))
-}
-
-// connectWindow connects as connect does, with a Client that finds or starts
-// a Daemon again the same way when its Daemon is gone.
-func connectWindow(home, executable string) (*client.Client, error) {
-	return windowClient(cli.ConnectConfig(home, executable))
-}
-
+// windowClient connects to the Daemon, or starts one, with a Client that does so
+// again when its Daemon is gone.
 func windowClient(cfg client.ConnectConfig) (*client.Client, error) {
 	cfg.Redial = true
 	return client.Connect(context.Background(), cfg)
