@@ -40,7 +40,7 @@ var (
 	// cannot resume (host.CodeCannotResume): the same string, so a transport
 	// answers both alike. The core states it as a string because the code is
 	// the host's.
-	ErrEventsLost = models.ErrorOf("cannot_resume", "gotato: the Events this subscriber missed are no longer available")
+	ErrEventsLost = models.ErrorOf("cannot_resume", "the Events this subscriber missed are no longer available")
 
 	// errFinalWriteTimeout is the cause of a finalContext that ran out of time.
 	errFinalWriteTimeout = errors.New("the Run's last write took too long")

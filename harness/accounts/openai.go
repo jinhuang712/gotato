@@ -65,7 +65,7 @@ type refusal struct {
 }
 
 func (e *refusal) Error() string {
-	return strings.TrimSpace(fmt.Sprintf("accounts: %s answered %d %s", e.what, e.status, e.code))
+	return strings.TrimSpace(fmt.Sprintf("%s answered %d %s", e.what, e.status, e.code))
 }
 
 // unusableCodes are the codes by which the token endpoint says a refresh

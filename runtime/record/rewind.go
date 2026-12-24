@@ -110,7 +110,7 @@ func runStartOf(entries []Entry, sessionID string, id models.MessageID) (uint64,
 			first = false
 		}
 	}
-	return 0, errorf(models.CodeInvalidArgument, "record: no Run of this Session was started by message %q", id)
+	return 0, errorf(models.CodeInvalidArgument, "no Run of this Session was started by message %q", id)
 }
 
 // recordAt rebuilds the Record as it stood at Entry at, from the last

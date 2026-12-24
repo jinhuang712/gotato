@@ -45,7 +45,7 @@ func (f *fakeRules) turn(what string, do func()) error {
 	defer f.mu.Unlock()
 	f.turned = append(f.turned, what)
 	if f.refuse != "" {
-		return &client.Error{Message: "rules: " + f.refuse}
+		return &client.Error{Message: f.refuse}
 	}
 	do()
 	return nil
@@ -241,9 +241,9 @@ func (r *rig) turn(name string) {
 // folder of another that is a link, as the Daemon lists them.
 func brokenSample() []string {
 	return []string{
-		"/Users/sam/.config/gotato/rules/tone.md: rules: invalid: unclosed frontmatter",
-		workAlpha + "/.gotato/rules/deploy.md: rules: invalid: " + workAlpha + "/.gotato/rules/deploy.md exceeds 65536 bytes",
-		"rules: invalid: /Users/sam/old/.gotato must not be a symlink",
+		"/Users/sam/.config/gotato/rules/tone.md: unclosed frontmatter",
+		workAlpha + "/.gotato/rules/deploy.md: is longer than 65536 bytes",
+		"/Users/sam/old/.gotato: must not be a symlink",
 	}
 }
 
@@ -267,7 +267,7 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 	r.daemon.rules.mu.Unlock()
 	r.app.rules.reload()
 	r.until("the broken rules show", func() bool { return r.shows("~/.config/gotato/rules/tone.md: unclosed frontmatter.") })
-	for _, want := range []string{"~/work/alpha/.gotato/rules/deploy.md exceeds 65536 bytes.", "~/old/.gotato must not be a symlink."} {
+	for _, want := range []string{"~/work/alpha/.gotato/rules/deploy.md: is longer than 65536 bytes.", "~/old/.gotato: must not be a symlink."} {
 		if !slices.Contains(r.tt.Texts(), want) {
 			t.Errorf("the page does not show %q: %q", want, r.tt.Texts())
 		}
@@ -279,12 +279,11 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 
 func TestAProblemOfAFileInWords(t *testing.T) {
 	for problem, want := range map[string]string{
-		"/a/.gotato/rules/x.md: rules: invalid: unclosed frontmatter":                      "/a/.gotato/rules/x.md: unclosed frontmatter",
-		"/a/.gotato/rules/x.md: symlinked rule files are not allowed":                      "/a/.gotato/rules/x.md: symlinked rule files are not allowed",
-		"/a/.gotato/rules/x.md: rules: open /a/.gotato/rules/x.md: permission denied":      "/a/.gotato/rules/x.md: permission denied",
-		"/a/.gotato/rules/x.md: rules: invalid: /a/.gotato/rules/x.md exceeds 65536 bytes": "/a/.gotato/rules/x.md exceeds 65536 bytes",
-		"/a/.gotato/rules: permission denied":                                              "/a/.gotato/rules: permission denied",
-		"rules: invalid: /a/.gotato must not be a symlink":                                 "/a/.gotato must not be a symlink",
+		"/a/.gotato/rules/x.md: unclosed frontmatter":                          "/a/.gotato/rules/x.md: unclosed frontmatter",
+		"/a/.gotato/rules/x.md: symlinked rule files are not allowed":          "/a/.gotato/rules/x.md: symlinked rule files are not allowed",
+		"/a/.gotato/rules/x.md: open /a/.gotato/rules/x.md: permission denied": "/a/.gotato/rules/x.md: permission denied",
+		"/a/.gotato/rules: permission denied":                                  "/a/.gotato/rules: permission denied",
+		"/a/.gotato: must not be a symlink":                                    "/a/.gotato: must not be a symlink",
 	} {
 		if got := fileProblem(problem); got != want {
 			t.Errorf("%q = %q, want %q", problem, got, want)

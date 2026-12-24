@@ -180,7 +180,7 @@ func parseListQuery(r *http.Request) (store.ListQuery, error) {
 	}
 	n, err := strconv.Atoi(raw)
 	if err != nil || n <= 0 {
-		return store.ListQuery{}, models.ErrorOf(models.CodeInvalidArgument, "harness: limit must be a positive integer")
+		return store.ListQuery{}, models.ErrorOf(models.CodeInvalidArgument, "limit must be a positive integer")
 	}
 	query.Limit = min(n, listLimit)
 	return query, nil

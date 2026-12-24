@@ -218,10 +218,10 @@ func localWorkspace(asked string) (string, error) {
 	workspace, err := folder.Resolve(asked)
 	// [CONTRACT] a desk Session's tools work in a directory that exists.
 	if failed, ok := errors.AsType[*fs.PathError](err); ok {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+failed.Path+" cannot be used: "+failed.Err.Error())
+		return "", models.ErrorOf(models.CodeInvalidArgument, "workspace "+failed.Path+" cannot be used: "+failed.Err.Error())
 	}
 	if err != nil {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "local: workspace "+err.Error())
+		return "", models.ErrorOf(models.CodeInvalidArgument, "workspace "+err.Error())
 	}
 	return workspace, nil
 }

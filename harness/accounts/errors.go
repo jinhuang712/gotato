@@ -10,14 +10,14 @@ import (
 
 var (
 	// errNoProvider answers a change of a provider that does not exist.
-	errNoProvider = models.ErrorOf(models.CodeNotFound, "accounts: no such provider")
+	errNoProvider = models.ErrorOf(models.CodeNotFound, "no such provider")
 	// errNoKey is the error of a model whose provider has no key.
-	errNoKey = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "accounts: no provider has a key")
+	errNoKey = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "no provider has a key")
 	// errSignInAgain is the error of a model of the ChatGPT provider whose
 	// sign-in can no longer be renewed.
-	errSignInAgain = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "accounts: the ChatGPT sign-in could not be renewed; sign in with ChatGPT again")
+	errSignInAgain = models.ErrorOf(models.ErrorCode(contract.CodeNoKey), "the ChatGPT sign-in could not be renewed; sign in with ChatGPT again")
 	// errNoSignIn refuses a sign-in of a provider that does not sign in.
-	errNoSignIn = models.ErrorOf(models.CodeInvalidArgument, "accounts: only the provider chatgpt signs in")
+	errNoSignIn = models.ErrorOf(models.CodeInvalidArgument, "only the provider chatgpt signs in")
 
 	// errSignInTimedOut ends a sign-in the person did not finish in time.
 	errSignInTimedOut = errors.New("accounts: the ChatGPT sign-in was not finished in time")
@@ -41,7 +41,7 @@ var (
 type renewalError struct{ cause error }
 
 // renewalFailed is all that a client reads of a renewalError.
-const renewalFailed = "accounts: the ChatGPT sign-in could not be renewed for now"
+const renewalFailed = "the ChatGPT sign-in could not be renewed for now"
 
 func (e *renewalError) Error() string { return renewalFailed + ": " + e.cause.Error() }
 
@@ -59,5 +59,5 @@ func (*renewalError) Retryable() bool { return true }
 
 // invalid refuses a change of the person's, in words that name no key.
 func invalid(format string, args ...any) error {
-	return models.ErrorOf(models.CodeInvalidArgument, "accounts: "+fmt.Sprintf(format, args...))
+	return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf(format, args...))
 }

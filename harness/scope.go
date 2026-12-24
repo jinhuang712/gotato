@@ -38,10 +38,10 @@ func (h *Harness) validateScopeChange(req contract.SetSessionWorkspace) (string,
 	blank := strings.TrimSpace(req.Workspace) == ""
 	// [CONTRACT] an empty body must never accidentally detach a Session's workspace.
 	if req.Detach && !blank {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: workspace and detach cannot both be set")
+		return "", models.ErrorOf(models.CodeInvalidArgument, "workspace and detach cannot both be set")
 	}
 	if !req.Detach && blank {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: workspace is required unless detach is true")
+		return "", models.ErrorOf(models.CodeInvalidArgument, "workspace is required unless detach is true")
 	}
 	if req.Detach {
 		return "", nil

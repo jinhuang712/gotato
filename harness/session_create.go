@@ -64,7 +64,7 @@ func createMetadata(request contract.NewSession, workspace string) (map[string]s
 	metadata := map[string]string{}
 	for k, v := range request.Metadata {
 		if isHarnessKey(k) {
-			return nil, models.ErrorOf(models.CodeInvalidArgument, "harness: metadata key "+k+" is reserved")
+			return nil, models.ErrorOf(models.CodeInvalidArgument, "metadata key "+k+" is reserved")
 		}
 		metadata[k] = v
 	}

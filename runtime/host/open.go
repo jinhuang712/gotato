@@ -206,7 +206,7 @@ func (r *Runner) waitToOpen(ctx context.Context, sessionID string, wait *openWai
 // busyElsewhere refuses a Run on a Session that is running on another
 // Instance. It wraps ErrBusy, so errors.Is matches it, and says when to retry.
 func busyElsewhere(retryAfter time.Duration) error {
-	busy := models.ErrorOf(models.CodeBusy, "host: the session is running on another instance")
+	busy := models.ErrorOf(models.CodeBusy, "the session is running on another instance")
 	busy.Cause = ErrBusy
 	busy.Details = map[string]string{detailRetryAfterMS: strconv.FormatInt(retryAfter.Milliseconds(), 10)}
 	return busy

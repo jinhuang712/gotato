@@ -78,6 +78,8 @@ The report of a helper no longer shows as a message from another window. A messa
 
 A conversation that another window or a command deleted is let go, with "The conversation was deleted." It said that it was reconnecting for good. What you typed stays in the composer, and a message that was not sent shows among those of new conversations.
 
+What refuses a change is told whole. A reason with a colon in it was cut to what follows its last colon, so the problem of a file lost the name of the file.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 

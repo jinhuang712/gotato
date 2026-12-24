@@ -104,10 +104,10 @@ func FromDocument(doc Document) (*Record, error) {
 		doc.SchemaVersion = SchemaVersion
 	}
 	if doc.SchemaVersion > SchemaVersion {
-		return nil, models.ErrorOf(models.CodeNotSupported, "record: unsupported schema_version")
+		return nil, models.ErrorOf(models.CodeNotSupported, "unsupported schema_version")
 	}
 	if doc.ID == "" {
-		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: document has no id")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "document has no id")
 	}
 	s := blank()
 	s.id, s.epoch = doc.ID, newEpoch()
@@ -124,7 +124,7 @@ func FromDocument(doc Document) (*Record, error) {
 	}
 	if s.segments.prefixLen() > len(doc.Messages) {
 		// [DATA-LOSS] with fewer Messages than its Segments render, where the tail starts would be a guess.
-		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: document holds fewer messages than its segments render")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "document holds fewer messages than its segments render")
 	}
 	s.messages = spillsOf(cloneMessages(doc.Messages), doc.ID, doc.RecordEpoch)
 	s.startTail()

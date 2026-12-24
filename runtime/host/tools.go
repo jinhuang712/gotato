@@ -78,7 +78,7 @@ func agentToolEntries(ctx context.Context, agent profile.AgentProfile, filter *s
 	for _, tool := range offered {
 		// [CONTRACT] the listing refuses the surface a Session refuses: a Tool ID two parts of the Agent supply.
 		if listed(entries, tool.spec.ID) {
-			return nil, models.ErrorOf(models.CodeInvalidArgument, "host: Agent "+agent.Name+" has two Tools with ID "+tool.spec.ID)
+			return nil, models.ErrorOf(models.CodeInvalidArgument, "Agent "+agent.Name+" has two Tools with ID "+tool.spec.ID)
 		}
 		entries = append(entries, ToolEntry{Spec: tool.spec, Active: filter.active(tool.spec.ID)})
 	}
@@ -225,7 +225,7 @@ func (r *Runner) lookupTool(ctx context.Context, agent profile.AgentProfile, rea
 	}
 	if !found {
 		// Refused before the Session is claimed, so an unknown tool writes nothing.
-		return ToolEntry{}, models.ErrorOf(models.CodeInvalidArgument, "host: unknown tool "+toolID)
+		return ToolEntry{}, models.ErrorOf(models.CodeInvalidArgument, "unknown tool "+toolID)
 	}
 	return entry, nil
 }
@@ -260,7 +260,7 @@ func toolSetsTimedOut(ctx context.Context, err error) bool {
 
 // toolSetsTimeout is the error of a ToolSet bound that ran out.
 func toolSetsTimeout(cause error) error {
-	return foreignError(models.CodeDeadlineExceeded, "host: the tool sets did not answer in time", cause)
+	return foreignError(models.CodeDeadlineExceeded, "the tool sets did not answer in time", cause)
 }
 
 // findSetTool looks for toolID among the tools of the Agent's ToolSets, which
@@ -279,7 +279,7 @@ func (r *Runner) findSetTool(ctx context.Context, agent profile.AgentProfile, s 
 func setToolOf(sets []core.ToolSetStatus, toolID string) (entry ToolEntry, found bool, err error) {
 	for _, set := range sets {
 		if set.Unavailable && strings.HasPrefix(toolID, set.Name+".") {
-			return ToolEntry{}, false, models.ErrorOf(models.CodeInvalidArgument, "host: tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
+			return ToolEntry{}, false, models.ErrorOf(models.CodeInvalidArgument, "tool set "+set.Name+" is unavailable now; "+toolID+" cannot be checked")
 		}
 		for _, tool := range set.Tools {
 			if tool.ID == toolID {

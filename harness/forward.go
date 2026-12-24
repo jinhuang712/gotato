@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
@@ -153,16 +153,9 @@ func (h *Harness) remoteWriterAddress(ctx context.Context, id string) (string, e
 
 // writeNotWriter answers 409 not_writer as the runtime's HTTP API does.
 func writeNotWriter(w http.ResponseWriter, address string) {
-	w.Header().Set(httpapi.NotRunHeader, "true")
-	w.Header().Set(httpapi.RetryableHeader, "true")
-	if address != "" {
-		w.Header().Set(httpapi.WriterHeader, address)
-	}
-	WriteJSON(w, http.StatusConflict, errorBody{
-		Code:      string(host.CodeNotWriter),
-		Message:   "harness: another instance is writing this session",
-		NotRun:    true,
-		Retryable: true,
-		Writer:    address,
+	WriteError(w, &models.RuntimeError{
+		Code: host.CodeNotWriter, Message: "another instance is writing this session", NotRun: true, Retryable: true,
+		// [CONTRACT] host.WriterOf reads the address of the writer here.
+		Details: map[string]string{"writer": address},
 	})
 }

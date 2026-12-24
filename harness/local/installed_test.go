@@ -10,7 +10,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // With no extension installed the person's MCP file counts for nothing: no
@@ -28,8 +27,8 @@ func TestWithNoExtensionInstalledTheMCPFileStartsNothing(t *testing.T) {
 	if err != nil || status.Extensions == nil || len(status.Extensions) != 0 {
 		t.Errorf("the extensions are %#v (%v), want an empty list", status.Extensions, err)
 	}
-	if _, err := s.client.MCPServers(t.Context()); !client.IsCode(err, string(models.CodeNotFound)) {
-		t.Errorf("the list of the MCP servers = %v, want %s", err, models.CodeNotFound)
+	if _, err := s.client.MCPServers(t.Context()); !client.IsCode(err, contract.CodeNoRoute) {
+		t.Errorf("the list of the MCP servers = %v, want %s", err, contract.CodeNoRoute)
 	}
 	session, err := s.client.NewSession(t.Context(), contract.NewSession{Workspace: workspace})
 	if err != nil {

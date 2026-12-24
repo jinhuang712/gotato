@@ -101,7 +101,9 @@ func pausedAlready(w http.ResponseWriter, _ string) { w.WriteHeader(http.StatusN
 func runsNothing(w http.ResponseWriter, _ string) {
 	WriteError(w, models.ErrorOf(models.CodeInvalidState, "no run"))
 }
-func hasNoRoute(w http.ResponseWriter, _ string) { WriteError(w, errNoRoute) }
+func hasNoRoute(w http.ResponseWriter, _ string) {
+	WriteJSON(w, http.StatusNotFound, errorBody{Code: string(models.CodeNotFound), Message: olderNoRoute})
+}
 func isBroken(w http.ResponseWriter, _ string) {
 	failure := models.ErrorOf(models.CodeStoreFailure, "the store is down")
 	failure.NotRun = true

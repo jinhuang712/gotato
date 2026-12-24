@@ -10,16 +10,16 @@ import (
 
 var (
 	// ErrNotFound reports that no rule file exists for the requested scope and slug.
-	ErrNotFound = models.ErrorOf(models.CodeNotFound, "rules: not found")
+	ErrNotFound = models.ErrorOf(models.CodeNotFound, "no such rule")
 	// ErrInvalid reports malformed rule input, frontmatter, slug, or path.
-	ErrInvalid = models.ErrorOf(models.CodeInvalidArgument, "rules: invalid")
+	ErrInvalid = models.ErrorOf(models.CodeInvalidArgument, "the rule is not valid")
 	// ErrConflict reports that a rule file changed concurrently or already exists.
-	ErrConflict = models.ErrorOf(models.CodeInvalidState, "rules: conflict")
+	ErrConflict = models.ErrorOf(models.CodeInvalidState, "the rule was changed meanwhile")
 )
 
-func invalid(format string, args ...any) error { return refusal.Because(ErrInvalid, format, args...) }
+func invalid(format string, args ...any) error { return refusal.Of(ErrInvalid, format, args...) }
 
-func conflict(format string, args ...any) error { return refusal.Because(ErrConflict, format, args...) }
+func conflict(format string, args ...any) error { return refusal.Of(ErrConflict, format, args...) }
 
 // at is err of the file or the directory path, which it names first. ErrNotFound
 // stays bare: the caller named the rule.
@@ -28,7 +28,7 @@ func at(path string, err error) error {
 		return err
 	}
 	if errors.Is(err, ErrInvalid) {
-		return refusal.Of(ErrInvalid, path+": "+refusal.Text(err))
+		return invalid("%s: %s", path, refusal.Text(err))
 	}
 	return fmt.Errorf("%s: %w", path, err)
 }

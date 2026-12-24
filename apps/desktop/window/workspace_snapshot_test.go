@@ -155,10 +155,10 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 	a.rules.hear(rulesSaid{Rules: append(keptSample(), months)})
 	snapSpaceView(t, "ws-view-rules", size, a, nothing)
 	broken := []string{
-		taxesDir + "/.gotato/rules/letters.md: rules: invalid: unclosed frontmatter",
-		"/Users/sam/Receipts/.gotato/rules/names-of-the-receipts.md: rules: invalid: unknown frontmatter key \"prioritty\" at frontmatter line 3, " +
+		taxesDir + "/.gotato/rules/letters.md: unclosed frontmatter",
+		"/Users/sam/Receipts/.gotato/rules/names-of-the-receipts.md: unknown frontmatter key \"prioritty\" at frontmatter line 3, " +
 			"expected one of description, required, priority, enabled and paths",
-		"rules: invalid: /Users/sam/Downloads/.gotato must not be a symlink",
+		"/Users/sam/Downloads/.gotato: must not be a symlink",
 		"/Volumes/Backup/Scans: open /Volumes/Backup/Scans: permission denied",
 	}
 	a = openedSpace()

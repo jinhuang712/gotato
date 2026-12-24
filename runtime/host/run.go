@@ -225,12 +225,12 @@ func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *
 func (request RunRequest) validate() error {
 	switch asks := strings.TrimSpace(request.Prompt) != ""; {
 	case asks && request.Continue:
-		return models.ErrorOf(models.CodeInvalidArgument, "host: continue takes no prompt")
+		return models.ErrorOf(models.CodeInvalidArgument, "continue takes no prompt")
 	case !asks && !request.Continue:
-		return models.ErrorOf(models.CodeInvalidArgument, "host: prompt is required")
+		return models.ErrorOf(models.CodeInvalidArgument, "prompt is required")
 	}
 	if request.SessionID != "" && (request.Task != "" || request.TaskSpec != nil) {
-		return models.ErrorOf(models.CodeInvalidArgument, "host: a Run of a TaskSpec opens a new Session, so it takes no SessionID")
+		return models.ErrorOf(models.CodeInvalidArgument, "a Run of a TaskSpec opens a new Session, so it takes no SessionID")
 	}
 	// [CONTRACT] a key under the Runner's prefix is refused, not dropped or overridden, before the Run is admitted or anything is written.
 	if err := refuseReserved(request.Metadata, request.Update); err != nil {
@@ -238,7 +238,7 @@ func (request RunRequest) validate() error {
 	}
 	// [CONTRACT] a client's negative timeout is refused, not read as no bound.
 	if request.Timeout < 0 {
-		return models.ErrorOf(models.CodeInvalidArgument, "host: timeout must not be negative")
+		return models.ErrorOf(models.CodeInvalidArgument, "timeout must not be negative")
 	}
 	return nil
 }

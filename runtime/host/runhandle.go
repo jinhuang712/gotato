@@ -215,7 +215,7 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 	case h.run.live == nil:
 		return errRunOver
 	case !h.run.live.Transcript().Capabilities().Durable:
-		return models.ErrorOf(models.CodeInvalidState, "host: the run is not saved")
+		return models.ErrorOf(models.CodeInvalidState, "the run is not saved")
 	}
 	events := make([]core.Event, 0, len(metadata))
 	for _, key := range slices.Sorted(maps.Keys(metadata)) {

@@ -258,7 +258,7 @@ func TestATwiceNamedToolFailsTheAgentsTools(t *testing.T) {
 	}
 	// The error names the Agent and the Tool ID, not the Tool.
 	_, err := runner.Tools(context.Background(), "twice", "")
-	if want := "host: Agent twice has two Tools with ID lookup"; err == nil || !strings.Contains(err.Error(), want) {
+	if want := "Agent twice has two Tools with ID lookup"; err == nil || !strings.Contains(err.Error(), want) {
 		t.Fatalf("Runner.Tools err = %v, want it to contain %q", err, want)
 	}
 }

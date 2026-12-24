@@ -25,6 +25,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -145,7 +146,7 @@ func (s *Store) Scan() (list []Workspace, problems []string) {
 func (s *Store) Get(id string) (Workspace, error) {
 	if !s.has(id) {
 		s.forget(id)
-		return Workspace{}, fail(ErrNotFound, "%q names no Workspace", id)
+		return Workspace{}, refusal.Of(ErrNotFound, "%q names no Workspace", id)
 	}
 	w := Workspace{ID: id, Name: id, Dir: filepath.Join(s.root, id)}
 	now := s.lastOf(id).Read(func() (*settingsfile.Document, error) { return s.readSettings(id) })

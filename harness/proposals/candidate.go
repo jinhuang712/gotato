@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -38,7 +37,7 @@ func (s *Store) candidate(req EnqueueRequest) (contract.RuleProposal, error) {
 	}
 	args.ID = strings.TrimSpace(args.ID)
 	if err := rules.ValidateSlug(args.ID); err != nil {
-		return contract.RuleProposal{}, invalid("%s", refusal.Text(err))
+		return contract.RuleProposal{}, refusedField(err)
 	}
 	dir, err := rules.DirFor(args.Scope, s.globalDir, req.Workspace)
 	if err != nil {

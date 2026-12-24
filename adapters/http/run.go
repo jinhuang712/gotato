@@ -90,7 +90,7 @@ func (h *Handler) runStream(w http.ResponseWriter, r *http.Request) error {
 	out.start()
 	// A frame that cannot be written has no reader, and the Run is over.
 	if failed {
-		_ = out.send("error", failureOf(err).body)
+		_ = out.send("error", failureOf(err, nil).body)
 	} else {
 		_ = out.send("result", result)
 	}

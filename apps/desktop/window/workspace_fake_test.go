@@ -111,7 +111,7 @@ func (d *fakeDaemon) NewWorkspace(_ context.Context, w contract.NewWorkspace) (c
 	defer f.mu.Unlock()
 	f.made = append(f.made, w)
 	if f.refuse != "" {
-		return contract.WorkspaceInfo{}, &client.Error{Code: "invalid_argument", Message: "workspaces: " + f.refuse}
+		return contract.WorkspaceInfo{}, &client.Error{Code: "invalid_argument", Message: f.refuse}
 	}
 	info := contract.WorkspaceInfo{ID: strings.ToLower(w.Name), Name: w.Name, Dir: "/Users/sam/.config/gotato/workspaces/" + strings.ToLower(w.Name)}
 	for _, p := range w.Folders {
@@ -132,11 +132,11 @@ func (d *fakeDaemon) ChangeWorkspace(_ context.Context, id string, c contract.Ch
 			continue
 		}
 		if f.refuse != "" {
-			return contract.WorkspaceInfo{}, &client.Error{Code: "invalid_argument", Message: "workspaces: " + f.refuse}
+			return contract.WorkspaceInfo{}, &client.Error{Code: "invalid_argument", Message: f.refuse}
 		}
 		w := &f.list[i]
 		if c.Rules != nil && c.Rules.From != w.Rules {
-			return contract.WorkspaceInfo{}, &client.Error{Code: "conflict", Message: "workspaces: the rules were changed meanwhile"}
+			return contract.WorkspaceInfo{}, &client.Error{Code: "conflict", Message: "the rules were changed meanwhile"}
 		}
 		if c.Name != nil {
 			w.Name = *c.Name
@@ -150,7 +150,7 @@ func (d *fakeDaemon) ChangeWorkspace(_ context.Context, id string, c contract.Ch
 		}
 		return placed(*w), nil
 	}
-	return contract.WorkspaceInfo{}, &client.Error{Code: "not_found", Message: "workspaces: no such Workspace"}
+	return contract.WorkspaceInfo{}, &client.Error{Code: "not_found", Message: "no such Workspace"}
 }
 
 func (d *fakeDaemon) RemoveWorkspace(_ context.Context, id string) error {
@@ -160,7 +160,7 @@ func (d *fakeDaemon) RemoveWorkspace(_ context.Context, id string) error {
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)
 	if f.refuse != "" {
-		return &client.Error{Code: "invalid_argument", Message: "workspaces: " + f.refuse}
+		return &client.Error{Code: "invalid_argument", Message: f.refuse}
 	}
 	f.list = slices.DeleteFunc(f.list, func(w contract.WorkspaceInfo) bool { return w.ID == id })
 	return nil

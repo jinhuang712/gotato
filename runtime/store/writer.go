@@ -73,7 +73,7 @@ func (s WriteStats) Since(before WriteStats) WriteStats {
 func CreateWriter(ctx context.Context, store Records, r *record.Record, instance string, options ...WriterOption) (*Writer, error) {
 	config := newWriterConfig(options)
 	if r.Head() > 0 {
-		return nil, models.ErrorOf(models.CodeInvalidState, "store: the Record is stored already")
+		return nil, models.ErrorOf(models.CodeInvalidState, "the Record is stored already")
 	}
 	// The write does not end with ctx, so a caller that is gone already is asked
 	// about here.

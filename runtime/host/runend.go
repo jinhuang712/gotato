@@ -62,7 +62,7 @@ func (st *runState) addSaveFailure(result *core.RunResult, saveErr error) {
 	// both (errors.Is still matches each).
 	saveFailure, ok := errors.AsType[*models.RuntimeError](saveErr)
 	if !ok {
-		saveFailure = foreignError(models.CodeStoreFailure, "host: the Run could not be saved", saveErr)
+		saveFailure = foreignError(models.CodeStoreFailure, "the Run could not be saved", saveErr)
 		saveErr = saveFailure
 	}
 	// completed never carries an error. The Run's own writes settle it as
@@ -106,7 +106,7 @@ func (st *runState) respond(auto *compaction.AutoCompactor, result core.RunResul
 		if runtimeErr, ok := errors.AsType[*models.RuntimeError](runErr); ok {
 			out.Result.Error = runtimeErr
 		} else {
-			out.Result.Error = foreignError(models.CodeInternalInvariant, "host: the Run failed", runErr)
+			out.Result.Error = foreignError(models.CodeInternalInvariant, "the Run failed", runErr)
 		}
 		if out.Result.Status == "" {
 			out.Result.Status = statusOf(out.Result.Error.Code)
@@ -118,9 +118,9 @@ func (st *runState) respond(auto *compaction.AutoCompactor, result core.RunResul
 // canceledResponse reports a Run canceled before its live Session was built as a
 // settled canceled Run.
 func canceledResponse(sessionID, agent string, err error) RunResponse {
-	code, message := models.CodeCanceled, "host: the Run was canceled before it started"
+	code, message := models.CodeCanceled, "the Run was canceled before it started"
 	if errors.Is(err, context.DeadlineExceeded) {
-		code, message = models.CodeDeadlineExceeded, "host: the Run timed out before it started"
+		code, message = models.CodeDeadlineExceeded, "the Run timed out before it started"
 	}
 	return RunResponse{
 		SessionID: sessionID,

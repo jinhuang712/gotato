@@ -6,6 +6,10 @@ import "time"
 // key.
 const CodeNoKey = "no_api_key"
 
+// CodeNoRoute is the code of the 404 for a path that no route of the Daemon
+// serves, such as one that only a newer Daemon has.
+const CodeNoRoute = "no_route"
+
 // The states of SessionInfo.Pause.
 const (
 	// PausePausing is a Run that is asked to pause while work in flight

@@ -167,7 +167,7 @@ func (request MessageRequest) validate() error {
 	default:
 		return nil
 	}
-	return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: "+problem))
+	return notRunError(models.ErrorOf(models.CodeInvalidArgument, problem))
 }
 
 // queueToLiveRun hands the message to the Run in flight on this Instance and

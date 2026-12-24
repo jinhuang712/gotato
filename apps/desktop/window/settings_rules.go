@@ -63,15 +63,11 @@ func (k *keptRules) rulesProblems() []string {
 	return lines
 }
 
-// fileProblem is a problem of a file as the Daemon lists it, without the names
-// of its own errors, and with the file named once, before what is wrong with it.
+// fileProblem is a problem of a file as the Daemon lists it, with the file
+// named once, before what is wrong with it.
 func fileProblem(problem string) string {
-	parts := slices.DeleteFunc(strings.Split(problem, ": "), func(part string) bool { return part == "rules" || part == "invalid" })
-	if len(parts) == 0 {
-		return problem
-	}
-	text := strings.Join(parts, ": ")
-	return text[strings.LastIndex(text, parts[0]):]
+	file, _, _ := strings.Cut(problem, ": ")
+	return problem[strings.LastIndex(problem, file):]
 }
 
 // shortIn is text with each path in it as short writes it.

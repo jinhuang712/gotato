@@ -167,7 +167,7 @@ func (r *Runner) checkResumeInput(ctx context.Context, sessionID string, runID m
 	}
 	if runID == "" {
 		// [CONTRACT] a resume that names no Run is refused as core.Session.Resume refuses it, at any moment.
-		return models.ErrorOf(models.CodeInvalidArgument, "host: a resume names its Run")
+		return models.ErrorOf(models.CodeInvalidArgument, "a resume names its Run")
 	}
 	return nil
 }

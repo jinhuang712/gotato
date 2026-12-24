@@ -178,7 +178,7 @@ func (t *sessionTools) offer(tools []offeredTool, list []models.Tool) ([]offered
 func specOf(tool models.Tool) (spec models.ToolSpec, err error) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			err = models.ErrorOf(models.CodeExtensionFailure, "host: a Tool's Spec panicked")
+			err = models.ErrorOf(models.CodeExtensionFailure, "a Tool's Spec panicked")
 		}
 	}()
 	return tool.Spec(), nil

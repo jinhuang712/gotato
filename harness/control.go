@@ -59,13 +59,13 @@ func (h *Harness) control(ctx context.Context, parentID, childID, action string)
 	case contract.ControlTerminate:
 		return h.terminateHelper(ctx, childID)
 	}
-	return "", models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: invalid action %q; use pause, resume, terminate, or detach", action))
+	return "", models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("invalid action %q; use pause, resume, terminate, or detach", action))
 }
 
 func (h *Harness) pauseHelper(ctx context.Context, parentID, childID string) (string, error) {
 	if h.waits.awaitsSpawn(childID) {
 		// [LIVENESS] its parent waits inside that call and could never resume it.
-		return "", models.ErrorOf(models.CodeBusy, fmt.Sprintf("harness: the spawn call that started session %s still waits for it", childID))
+		return "", models.ErrorOf(models.CodeBusy, fmt.Sprintf("the spawn call that started session %s still waits for it", childID))
 	}
 	if _, err := h.pause(ctx, agentHold(childID), childID, parentID); err != nil {
 		return "", err

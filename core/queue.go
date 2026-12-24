@@ -99,7 +99,7 @@ func (s *Session) accept(ctx context.Context, operation string, c control) (uint
 	// The place is reserved before the message is written as queued, so a
 	// message that is reported queued is never refused for want of room.
 	if !s.inbox.reserve(c.kind) {
-		return 0, s.reject(ctx, c, RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, operation, operation+" buffer is full", nil))
+		return 0, s.reject(ctx, c, RejectWhyQueueFull, runtimeError(models.CodeLimitExceeded, operation, "too many messages are waiting", nil))
 	}
 	// [CONTRACT] the message is written as queued before it can be committed, so the Record never shows a commit with no queueing.
 	queued := c.queued(s.nowHeader())

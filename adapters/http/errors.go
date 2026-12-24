@@ -63,8 +63,15 @@ var statusOfCode = map[models.ErrorCode]int{
 // StatusFor maps a runtime error to an HTTP status. It translates the error's
 // code; it decides nothing about whether the request ran or may be retried,
 // which the error says itself.
-func StatusFor(err error) int {
+func StatusFor(err error) int { return statusOf(err, nil) }
+
+// statusOf is StatusFor, with the status of the codes in own beside the
+// runtime's.
+func statusOf(err error, own map[models.ErrorCode]int) int {
 	if runtimeErr, ok := errors.AsType[*models.RuntimeError](err); ok {
+		if status, ok := own[runtimeErr.Code]; ok {
+			return status
+		}
 		if status, ok := statusOfCode[runtimeErr.Code]; ok {
 			return status
 		}

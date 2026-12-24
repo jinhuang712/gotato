@@ -17,7 +17,7 @@ import (
 const signInAddress = "https://chat.example/authorize"
 
 // declined is the Daemon's message of a sign-in the person declined.
-const declined = "accounts: the ChatGPT sign-in was declined"
+const declined = "the ChatGPT sign-in was declined"
 
 // signInDaemon is a modelsDaemon with nothing connected, whose sign-in
 // stands as the test says. Its fields are read under the modelsDaemon's
@@ -193,7 +193,7 @@ func TestAStartWithAKeyStaysOnTheConversation(t *testing.T) {
 // the line that says what to do and no error of the Daemon's.
 func TestAMessageWithNothingConnectedComesBack(t *testing.T) {
 	d := unconnectedDaemon()
-	d.refuse = &client.Error{Code: contract.CodeNoKey, Message: "harness: no provider has a key", NotRun: true}
+	d.refuse = &client.Error{Code: contract.CodeNoKey, Message: "no provider has a key", NotRun: true}
 	r := newSignInRig(t, d)
 	r.app.startNew()
 	r.tt.Frame()

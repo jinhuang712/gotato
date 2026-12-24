@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/harness/internal/promptfile"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -36,7 +37,7 @@ func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) 
 	}
 	folders, problems := s.folderList(c.Folders)
 	if len(problems) > 0 {
-		return contract.WorkspaceInfo{}, fail(ErrInvalid, "%s", strings.Join(problems, "; "))
+		return contract.WorkspaceInfo{}, refusal.Of(ErrInvalid, "%s", strings.Join(problems, "; "))
 	}
 	id, err := s.makeDir(name)
 	if err != nil {
@@ -59,9 +60,9 @@ func cleanName(name string) (string, error) {
 	name = oneLine(name)
 	switch {
 	case name == "":
-		return "", fail(ErrInvalid, "the name is blank")
+		return "", refusal.Of(ErrInvalid, "the name is blank")
 	case utf8.RuneCountInString(name) > maxNameRunes:
-		return "", fail(ErrInvalid, "the name is longer than %d characters", maxNameRunes)
+		return "", refusal.Of(ErrInvalid, "the name is longer than %d characters", maxNameRunes)
 	}
 	return name, nil
 }
@@ -113,7 +114,7 @@ func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.Workspac
 	}
 	// Changing the settings of an ID that names none would make its directory.
 	if !s.has(id) {
-		return contract.WorkspaceInfo{}, fail(ErrNotFound, "%q names no Workspace", id)
+		return contract.WorkspaceInfo{}, refusal.Of(ErrNotFound, "%q names no Workspace", id)
 	}
 	given, err := s.checked(c)
 	if err != nil {
@@ -122,7 +123,7 @@ func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.Workspac
 	err = s.settings(id).Change(func(doc *settingsfile.Document) error {
 		// [CONCURRENCY] looked at again under the lock, so a Workspace that ended meanwhile does not come back.
 		if !s.has(id) {
-			return fail(ErrNotFound, "%q names no Workspace", id)
+			return refusal.Of(ErrNotFound, "%q names no Workspace", id)
 		}
 		dir := filepath.Join(s.root, id)
 		if err := checkRules(dir, c.Rules); err != nil {
@@ -165,7 +166,7 @@ func (s *Store) checked(c contract.ChangeWorkspace) (settingsChange, error) {
 		}
 		f, err := s.folderOf(one.given)
 		if err != nil {
-			return settingsChange{}, fail(ErrInvalid, "%v", err)
+			return settingsChange{}, refusal.Of(ErrInvalid, "%v", err)
 		}
 		*one.into = &f
 	}
@@ -227,15 +228,15 @@ func checkRules(dir string, r *contract.ChangeRules) error {
 		return nil
 	}
 	if len(r.Text) > promptfile.MaxBytes {
-		return fail(ErrInvalid, "the rules are longer than %d bytes", promptfile.MaxBytes)
+		return refusal.Of(ErrInvalid, "the rules are longer than %d bytes", promptfile.MaxBytes)
 	}
 	now, err := readRules(dir)
 	if err != nil {
-		return fail(ErrInvalid, "%v", err)
+		return refusal.Of(ErrInvalid, "%v", err)
 	}
 	// [DATA-LOSS] the Agent changes the rules too, so a change that started from another text would write over its work.
 	if now != r.From {
-		return fail(ErrConflict, "%s of %s says something else now; read it again before changing it", rulesFile, filepath.Base(dir))
+		return refusal.Of(ErrConflict, "%s of %s says something else now; read it again before changing it", rulesFile, filepath.Base(dir))
 	}
 	return nil
 }
@@ -281,7 +282,7 @@ func (s *Store) Remove(id string) error {
 	case s.root == "":
 		return ErrNoDir
 	case !s.has(id):
-		return fail(ErrNotFound, "%q names no Workspace", id)
+		return refusal.Of(ErrNotFound, "%q names no Workspace", id)
 	}
 	return s.settings(id).SetAside(contract.WorkspaceRemovedFile)
 }

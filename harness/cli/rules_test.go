@@ -117,7 +117,7 @@ func TestRulesSetKeepsWhatIsLeftOut(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet && missing {
 			w.WriteHeader(http.StatusNotFound)
-			_, _ = w.Write([]byte(`{"code":"not_found","message":"rules: not found"}`))
+			_, _ = w.Write([]byte(`{"code":"not_found","message":"no such rule"}`))
 			return
 		}
 		saved = contract.SaveRule{}

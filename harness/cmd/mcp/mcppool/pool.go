@@ -30,6 +30,7 @@ import (
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -329,7 +330,7 @@ func (p *Pool) defOf(name string, loadErr error) (contract.MCPServer, error) {
 	}
 	def, ok := p.defs[name]
 	if !ok {
-		return contract.MCPServer{}, fail(ErrNotFound, "no server %q", name)
+		return contract.MCPServer{}, refusal.Of(ErrNotFound, "no server %q", name)
 	}
 	return def, nil
 }
@@ -359,7 +360,7 @@ func infoOf(def contract.MCPServer, s *toolSet) contract.MCPServerInfo {
 func (p *Pool) Put(s contract.MCPServer) (contract.MCPServerInfo, error) {
 	s, err := checked(s)
 	if err != nil {
-		return contract.MCPServerInfo{}, fail(ErrInvalid, "the server %q: %v", s.Name, err)
+		return contract.MCPServerInfo{}, refusal.Of(ErrInvalid, "the server %q: %v", s.Name, err)
 	}
 	return p.changeOf(s.Name, func() error { return p.store.Put(s) })
 }

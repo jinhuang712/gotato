@@ -15,25 +15,25 @@ import (
 var (
 	// ErrBusy is returned when a Session already has a Run in flight and the
 	// policy is QueuePolicyReject.
-	ErrBusy = models.ErrorOf(models.CodeBusy, "host: session has a run in flight")
+	ErrBusy = models.ErrorOf(models.CodeBusy, "session has a run in flight")
 
 	// ErrCapacity is returned when MaxActiveRuns is reached.
 	// It is refused at admission, so the Run is not run, and another Instance, or
 	// this one later, may take it.
-	ErrCapacity = refusedAtAdmission(models.ErrorOf(models.CodeLimitExceeded, "host: maximum active runs reached"))
+	ErrCapacity = refusedAtAdmission(models.ErrorOf(models.CodeLimitExceeded, "maximum active runs reached"))
 
 	// ErrOverloaded is returned when the Instance is at its MaxActiveSessions and
 	// the Run would activate another Session. The Run did not start and nothing
 	// was written, so it is safe to send again to another Instance.
-	ErrOverloaded = errorOf(CodeOverloaded, "host: this instance is at its limit of active sessions")
+	ErrOverloaded = errorOf(CodeOverloaded, "this instance is at its limit of active sessions")
 
 	// ErrUnknownAgent is returned for an unregistered Agent name.
 	// The Run is refused before it starts, so it is not run.
-	ErrUnknownAgent = notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: unknown agent"))
+	ErrUnknownAgent = notRunError(models.ErrorOf(models.CodeInvalidArgument, "unknown agent"))
 
 	// ErrUnknownTask is returned when a request names a TaskSpec nothing is
 	// registered under. It is refused before anything is written, so it is not run.
-	ErrUnknownTask = notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: unknown task"))
+	ErrUnknownTask = notRunError(models.ErrorOf(models.CodeInvalidArgument, "unknown task"))
 
 	// ErrReservedKey is returned when a caller sets a Session metadata key under
 	// ReservedPrefix ("gotato."): every call that takes metadata refuses it
@@ -41,16 +41,16 @@ var (
 	// names the key. Those keys are the Runner's: the Agent changes only by
 	// RunRequest.Agent, a Tool is switched only by SetToolActive, and the cache
 	// key is set only by CreateSession and Fork. Match it with errors.Is.
-	ErrReservedKey = notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a metadata key under \"gotato.\" belongs to the Runner"))
+	ErrReservedKey = notRunError(models.ErrorOf(models.CodeInvalidArgument, "a metadata key under \"gotato.\" belongs to the Runner"))
 
 	// ErrSessionExists is returned when an explicit Session ID is already taken.
 	// It has its own code, already_exists, so a client can tell "the ID is
 	// taken" from the other invalid_state answers without reading the message.
-	ErrSessionExists = errorOf(CodeAlreadyExists, "host: session already exists")
+	ErrSessionExists = errorOf(CodeAlreadyExists, "session already exists")
 
 	// ErrDraining refuses a new Run, and taking a Session over from another
 	// Instance, once the Runner drains.
-	ErrDraining = errorOf(CodeDraining, "host: draining")
+	ErrDraining = errorOf(CodeDraining, "this instance is draining and takes no new Run")
 
 	// ErrNotPersisted reports that a write of a Run failed, so the Record does not
 	// hold the Run. The Run outcome is still returned, settled as core.RunStatusFailed
@@ -64,7 +64,7 @@ var (
 	// client saw, because the Record was deleted and created again under the same
 	// ID, or the number is past the Record's last Event. The client starts over
 	// from the first Event.
-	ErrCannotResume = errorOf(CodeCannotResume, "host: the stream cannot resume from that position")
+	ErrCannotResume = errorOf(CodeCannotResume, "the stream cannot resume from that position")
 
 	// ErrNoRun is returned by AbortSession, PauseSession, ResumeSession,
 	// PauseState, Withdraw, and Send with QueueOnly when no Run is going on the
@@ -72,11 +72,11 @@ var (
 	// or to pause, no message waits, and no Run is started. A call that names a
 	// Run gets it too when another Run is going and not that one, and so does a
 	// PauseSession of a closed Runner, which pauses nothing more.
-	ErrNoRun = models.ErrorOf(models.CodeInvalidState, "host: session has no active run")
+	ErrNoRun = models.ErrorOf(models.CodeInvalidState, "session has no active run")
 
 	// errRunOver tells a call that had found a Run that the Run takes nothing
 	// more: the caller looks again (gone).
-	errRunOver = models.ErrorOf(models.CodeInvalidState, "host: the run is over")
+	errRunOver = models.ErrorOf(models.CodeInvalidState, "the run is over")
 )
 
 // refusedAtAdmission marks a refusal made before a Run started: nothing ran,
@@ -95,7 +95,7 @@ func notRunError(e *models.RuntimeError) *models.RuntimeError {
 // notPersistedSentinel builds ErrNotPersisted. It carries store_failure, and is
 // not retryable by itself: the Run may have run.
 func notPersistedSentinel() *models.RuntimeError {
-	e := models.ErrorOf(models.CodeStoreFailure, "host: session was not persisted")
+	e := models.ErrorOf(models.CodeStoreFailure, "session was not persisted")
 	e.Retryable = false
 	return e
 }
@@ -149,7 +149,7 @@ func storeFailureOf(ctx context.Context, err error) error {
 		}
 		return err
 	}
-	failure := models.ErrorOf(models.CodeStoreFailure, "host: the store could not be reached")
+	failure := models.ErrorOf(models.CodeStoreFailure, "the store could not be reached")
 	failure.Operation, failure.Cause, failure.NotRun = "host.Store", err, true
 	return failure
 }

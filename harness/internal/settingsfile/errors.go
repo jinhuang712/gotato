@@ -2,7 +2,6 @@ package settingsfile
 
 import (
 	"errors"
-	"fmt"
 
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/models"
@@ -28,5 +27,5 @@ func (e *shapeError) Error() string { return e.text }
 
 // invalid is ErrInvalid with the words that say what is wrong with the file.
 func invalid(format string, args ...any) error {
-	return refusal.Of(ErrInvalid, fmt.Sprintf(format, args...))
+	return refusal.Of(ErrInvalid, format, args...)
 }

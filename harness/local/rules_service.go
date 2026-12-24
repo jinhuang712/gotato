@@ -111,7 +111,7 @@ func (r *localRules) Save(req contract.SaveRule) (contract.AtomicRuleInfo, error
 
 func (r *localRules) SetEnabled(slug string, req contract.SetRuleEnabled) (contract.AtomicRuleInfo, error) {
 	if req.Enabled == nil {
-		return contract.AtomicRuleInfo{}, refusal.Because(rules.ErrInvalid, "enabled is required")
+		return contract.AtomicRuleInfo{}, refusal.Of(rules.ErrInvalid, "enabled is required")
 	}
 	dir, err := r.dir(req.Scope, req.Workspace)
 	if err != nil {

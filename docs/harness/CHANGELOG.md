@@ -24,7 +24,7 @@ The harness freezes changed paths in the Segment from the committed tool results
 
 A compaction is written by code and the model together: the person's messages and the last replies stay word for word, a reference stands for the tool calls, and the conversation's own model writes what the work found, which costs one more request, read from the cache. A message sent while a conversation past its size to compact at is being compacted goes on with what the model has written of it so far. Before, a line for each tool call stood in its place, and a model in a long task opened the results again. The model is also told which files it changed in the part that was closed, which skills it had loaded there, and which background tasks still ran — delivered synchronously before the first post-compaction model request when a compaction runs inside a Run, tracked by Segment number so messages or notices queued during compaction or merging cannot hide them. A long talk with no tools is compacted too: past its share, the part keeps the last replies word for word and, before them, the person's messages, where it kept every reply, freed nothing and could stop the next message as too long.
 
-The Daemon answers its own routes and 6 of the runtime's, the ones a Client calls: the health check, and the stream, the context, compact, abort and delete of one conversation. Any other path answers 404.
+The Daemon answers its own routes and 6 of the runtime's, the ones a Client calls: the health check, and the stream, the context, compact, abort and delete of one conversation. Any other path answers 404 with the code `no_route`; it was `not_found`, which also says that a conversation does not exist.
 
 After a Run is stopped, the model of the conversation's next Run is told so in a notice: that the last Run was stopped on request before it finished, and that a tool call running then may have taken effect in part. A Run has one such notice however many times its stop was asked for, also when the Daemon stopped before it wrote the notice, or stopped the Run as it ended: the next Daemon then writes it.
 
@@ -132,6 +132,8 @@ A Client sorts a loss into three: the connection broke, the Daemon ends or ended
 The end of a Daemon has a time for each step, so a Client that reads nothing no longer takes the time in which the last titles are stored and the Daemon's row is removed. As one Daemon of two ends, a stream of a Run that it still finishes goes on to the end of that Run; it was cut without a word.
 
 A Daemon works in the person's home folder, whichever Client started it, and does not keep the folder of that Client in use.
+
+Breaking HTTP change. The `message` of an error answer holds the reason alone. Before `"invalid_argument: harness: the title is blank"`, now `"the title is blank"`, beside the same `code`. A Client shows it as it is, and cuts nothing off. In Go, the texts of `rules`, `proposals`, `workspaces` and `accounts` name no package either.
 
 <a id="harness-changelog-tools"></a>
 ### Tools

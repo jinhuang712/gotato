@@ -200,7 +200,7 @@ func TestRememberTurnedOnCountsAtTheNextRun(t *testing.T) {
 	for _, kind := range []string{contract.MessageSteer, contract.MessageFollowUp, contract.MessageInterrupt} {
 		var refusal errorBody
 		message := contract.Message{Kind: kind, Text: "/remember this"}
-		if code := r.do(http.MethodPost, path(contract.RouteMessages, r.id), message, &refusal); code != http.StatusBadRequest || refusal.Message != errRememberNextRun.Error() {
+		if code := r.do(http.MethodPost, path(contract.RouteMessages, r.id), message, &refusal); code != http.StatusBadRequest || refusal.Message != errRememberNextRun.Message {
 			t.Errorf("/remember as a %s = %d %q, want 400 until the next Run", kind, code, refusal.Message)
 		}
 	}

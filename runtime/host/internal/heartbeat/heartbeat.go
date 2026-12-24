@@ -33,11 +33,11 @@ const guardMargin = 5
 
 // ErrLapsed refuses a write once this Instance cannot show that its row is
 // alive: another Instance may hold its Sessions by now.
-var ErrLapsed = lostRow("host: this instance's liveness row may have expired")
+var ErrLapsed = lostRow("this instance's liveness row may have expired")
 
 // ErrClosed refuses a write once Close has removed this Instance's row. It is
 // a conflict, as ErrLapsed is.
-var ErrClosed = lostRow("host: the runner is closed")
+var ErrClosed = lostRow("the runner is closed")
 
 // lostRow builds a refusal of a write that carries conflict and wraps
 // store.ErrConflict, so the checks for a lost race match it as they match a

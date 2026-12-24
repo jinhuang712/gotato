@@ -200,7 +200,7 @@ func TestOnlyTheRoutesAClientCallsReachTheRuntime(t *testing.T) {
 		{http.MethodGet, "/nowhere"},
 	} {
 		var body errorBody
-		if code := r.do(tc.method, tc.route, nil, &body); code != http.StatusNotFound || body.Code != string(models.CodeNotFound) || body.Message != errNoRoute.Error() {
+		if code := r.do(tc.method, tc.route, nil, &body); code != http.StatusNotFound || body.Code != contract.CodeNoRoute {
 			t.Errorf("%s %s = %d %+v, want the 404 of an unserved route", tc.method, tc.route, code, body)
 		}
 	}
@@ -215,7 +215,7 @@ func (r *rig) noSuchSession(method, route string) bool {
 	r.t.Helper()
 	var body errorBody
 	r.do(method, route, nil, &body)
-	return body.Message != errNoRoute.Error()
+	return body.Code != contract.CodeNoRoute
 }
 
 // decodeUpTo returns 413 on oversized bodies and 400 on trailing JSON tokens,
@@ -242,7 +242,7 @@ func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, contract.RouteSessions, strings.NewReader(big))
 	r.h.Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), codeBodyTooLarge) {
+	if rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), string(codeBodyTooLarge)) {
 		t.Fatalf("oversized JSON = %d %s, want 413 body_too_large", rec.Code, rec.Body.String())
 	}
 
@@ -287,7 +287,7 @@ func TestTheApprovalOfAProposalReadsItsBodyAsEveryRoute(t *testing.T) {
 	}{
 		{"no body", "", http.StatusNotFound, string(models.CodeNotFound)},
 		{"a body that is no JSON", "{", http.StatusBadRequest, string(models.CodeInvalidArgument)},
-		{"a body past the bound", `{"body":"` + strings.Repeat("a", contract.MaxBodyBytes) + `"}`, http.StatusRequestEntityTooLarge, codeBodyTooLarge},
+		{"a body past the bound", `{"body":"` + strings.Repeat("a", contract.MaxBodyBytes) + `"}`, http.StatusRequestEntityTooLarge, string(codeBodyTooLarge)},
 	} {
 		answer, err := r.server.Client().Post(r.server.URL+path(contract.RouteRuleProposalApprove, "p1"), "application/json", strings.NewReader(c.body))
 		if err != nil {
@@ -312,8 +312,8 @@ func TestTheRefusalOfAnUnknownTaskSaysSoOnce(t *testing.T) {
 	}
 	defer func() { _ = answer.Body.Close() }()
 	var body errorBody
-	if err := json.NewDecoder(answer.Body).Decode(&body); err != nil || body.Message != errNoTask.Error() {
-		t.Errorf("the refusal says %q (%v), want %q", body.Message, err, errNoTask.Error())
+	if err := json.NewDecoder(answer.Body).Decode(&body); err != nil || body.Message != errNoTask.Message {
+		t.Errorf("the refusal says %q (%v), want %q", body.Message, err, errNoTask.Message)
 	}
 }
 

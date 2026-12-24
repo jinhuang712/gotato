@@ -47,9 +47,9 @@ func (r *Runner) resolveTask(ctx context.Context, name string, value *profile.Ta
 func checkTaskRequest(name string, value *profile.TaskSpec, agent string) error {
 	switch {
 	case name != "" && value != nil:
-		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: Task and TaskSpec are exclusive: a request names a registered TaskSpec or carries one"))
+		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "Task and TaskSpec are exclusive: a request names a registered TaskSpec or carries one"))
 	case agent != "":
-		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: a Session of a TaskSpec runs the TaskSpec's own AgentProfile, so it takes no Agent"))
+		return notRunError(models.ErrorOf(models.CodeInvalidArgument, "a Session of a TaskSpec runs the TaskSpec's own AgentProfile, so it takes no Agent"))
 	}
 	return nil
 }
@@ -126,7 +126,7 @@ func profileError(err error) error {
 	if _, ok := errors.AsType[*models.RuntimeError](err); ok {
 		return asNotRun(err)
 	}
-	refused := models.ErrorOf(models.CodeStoreFailure, fmt.Sprintf("host: %v", err))
+	refused := models.ErrorOf(models.CodeStoreFailure, fmt.Sprintf("%v", err))
 	refused.NotRun, refused.Cause = true, err
 	return refused
 }

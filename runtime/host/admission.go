@@ -151,7 +151,7 @@ func refusedByAdmitter(err error) error {
 	if _, ok := errors.AsType[*models.RuntimeError](err); ok {
 		return err
 	}
-	refused := models.ErrorOf(models.CodeLimitExceeded, "host: "+err.Error())
+	refused := models.ErrorOf(models.CodeLimitExceeded, err.Error())
 	refused.Cause = err
 	return refused
 }

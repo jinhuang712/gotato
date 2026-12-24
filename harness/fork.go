@@ -94,16 +94,16 @@ func (h *Harness) sendForkRewoundNotice(ctx context.Context, parentID, childID s
 func (h *Harness) validateFork(req contract.Fork) (workspace, title string, err error) {
 	if req.Before != "" && req.At != 0 {
 		// [CONTRACT] a fork names at most one cut point: before or at.
-		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: fork takes before or at, not both")
+		return "", "", models.ErrorOf(models.CodeInvalidArgument, "fork takes before or at, not both")
 	}
 	if req.Title != "" {
 		title = strings.TrimSpace(req.Title)
 		if title == "" {
-			return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: the title is blank")
+			return "", "", models.ErrorOf(models.CodeInvalidArgument, "the title is blank")
 		}
 	}
 	if req.DetachWorkspace && req.Workspace != "" {
-		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: fork cannot set both workspace and detach_workspace")
+		return "", "", models.ErrorOf(models.CodeInvalidArgument, "fork cannot set both workspace and detach_workspace")
 	}
 	if req.Workspace != "" {
 		workspace, err = h.resolveWorkspace(req.Workspace)

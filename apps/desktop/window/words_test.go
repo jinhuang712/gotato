@@ -35,15 +35,13 @@ func TestCapitalized(t *testing.T) {
 }
 
 // The reason of a refusal is the Daemon's message, or the error's own text
-// when it gave none, without the prefix of a Workspace and with a capital.
+// when it gave none, with a capital.
 func TestReasonOf(t *testing.T) {
 	for want, err := range map[string]error{
-		"The name is taken":   &client.Error{Message: "workspaces: the name is taken"},
-		"No such folder":      fmt.Errorf("client: %w", &client.Error{Message: "no such folder"}),
-		"The daemon is gone":  errors.New("the daemon is gone"),
-		"Élan is not a name":  errors.New("workspaces: élan is not a name"),
-		"":                    errors.New("workspaces: "),
-		"Says workspaces: so": errors.New("says workspaces: so"),
+		"The name is taken":  &client.Error{Message: "the name is taken"},
+		"No such folder":     fmt.Errorf("client: %w", &client.Error{Message: "no such folder"}),
+		"The daemon is gone": errors.New("the daemon is gone"),
+		"Élan is not a name": errors.New("élan is not a name"),
 	} {
 		if got := reasonOf(err); got != want {
 			t.Errorf("reasonOf(%q) = %q, want %q", err, got, want)

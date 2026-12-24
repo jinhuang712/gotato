@@ -171,7 +171,7 @@ func (r *Runner) StreamSession(ctx context.Context, sessionID string, from Strea
 // cannotResume builds the error of a position that cannot be resumed, with the
 // Record's epoch and last number for the client to start over from.
 func cannotResume(why, epoch string, head uint64) error {
-	err := errorOf(CodeCannotResume, "host: the stream cannot resume: "+why)
+	err := errorOf(CodeCannotResume, "the stream cannot resume: "+why)
 	err.Cause = ErrCannotResume
 	err.Details = map[string]string{"record_epoch": epoch, "head": strconv.FormatUint(head, 10)}
 	return err

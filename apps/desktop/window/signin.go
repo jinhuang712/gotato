@@ -59,8 +59,8 @@ func (f signInFailure) words() string {
 	if f.noBrowser {
 		return "Your browser could not be opened."
 	}
-	if heart := heartOf(f.reason); strings.Contains(heart, "sign-in") {
-		return sentence(capitalized(heart))
+	if strings.Contains(f.reason, "sign-in") {
+		return sentence(capitalized(f.reason))
 	}
 	return withReason(signInFailed, f.reason)
 }

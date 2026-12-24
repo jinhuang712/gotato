@@ -53,10 +53,10 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 		if id == "" || !h.hasKey(s) {
 			return "", "", errNoKey
 		}
-		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: model "+id+" is not offered")
+		return "", "", models.ErrorOf(models.CodeInvalidArgument, "model "+id+" is not offered")
 	}
 	if p.Effort != "" && effort != p.Effort {
-		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: model "+id+" does not take the effort "+p.Effort)
+		return "", "", models.ErrorOf(models.CodeInvalidArgument, "model "+id+" does not take the effort "+p.Effort)
 	}
 	return model, effort, nil
 }
@@ -73,8 +73,8 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (ve
 }
 
 // noteWhatCameBefore writes the notices of what became of the Session since its
-// last Run, and returns the encoded versions that the Messages above were written
-// with.
+// last Run, and returns the encoded versions that the Messages above were
+// written with.
 func (h *Harness) noteWhatCameBefore(ctx context.Context, id string, run plannedRun) (given string, err error) {
 	closed := h.sessions.takeClosed(id)
 	if run.prompt.Before != "" || run.prompt.After != "" {

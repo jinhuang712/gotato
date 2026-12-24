@@ -8,17 +8,17 @@ import (
 
 var (
 	// ErrNotRegistered is returned for a name no registration answers to.
-	ErrNotRegistered = models.ErrorOf(models.CodeInvalidArgument, "profile: not registered")
+	ErrNotRegistered = models.ErrorOf(models.CodeInvalidArgument, "no Agent or TaskSpec is registered under that name")
 	// ErrUnknownName matches the error for a model, Tool or ToolSet name the
 	// Catalog does not hold.
-	ErrUnknownName = models.ErrorOf(models.CodeInvalidArgument, "profile: the Catalog has no such name")
+	ErrUnknownName = models.ErrorOf(models.CodeInvalidArgument, "the Catalog has no such name")
 	// ErrWidens matches the error for a TaskSpec that goes beyond its
 	// AgentProfile.
-	ErrWidens = models.ErrorOf(models.CodeInvalidArgument, "profile: a TaskSpec may only narrow its AgentProfile")
+	ErrWidens = models.ErrorOf(models.CodeInvalidArgument, "a TaskSpec may only narrow its AgentProfile")
 	// ErrNotData is returned when an AgentProfile is encoded as a document
 	// and holds Go values (ToolSources, Extensions, a part, a model or a time
 	// zone with no name and the like) that a document cannot carry.
-	ErrNotData = models.ErrorOf(models.CodeInvalidArgument, "profile: the AgentProfile holds Go values a document cannot carry")
+	ErrNotData = models.ErrorOf(models.CodeInvalidArgument, "the AgentProfile holds Go values a document cannot carry")
 )
 
 // Kinds of the names a Catalog resolves, as unknownNameError.Kind says.
@@ -38,7 +38,7 @@ type unknownNameError struct {
 }
 
 func (e *unknownNameError) Error() string {
-	return fmt.Sprintf("profile: the Catalog has no %s %q", e.Kind, e.Name)
+	return fmt.Sprintf("the Catalog has no %s %q", e.Kind, e.Name)
 }
 
 // Is matches ErrUnknownName.
@@ -72,7 +72,7 @@ type widenError struct {
 }
 
 func (e *widenError) Error() string {
-	return fmt.Sprintf("profile: TaskSpec %q widens AgentProfile %q: %s: %s", e.Task, e.Profile, e.Bound, e.Detail)
+	return fmt.Sprintf("TaskSpec %q widens AgentProfile %q: %s: %s", e.Task, e.Profile, e.Bound, e.Detail)
 }
 
 // Is matches ErrWidens.
@@ -83,5 +83,5 @@ func (e *widenError) Unwrap() error { return models.ErrorOf(models.CodeInvalidAr
 
 // invalidf is an invalid_argument error with a message of this package.
 func invalidf(format string, args ...any) *models.RuntimeError {
-	return models.ErrorOf(models.CodeInvalidArgument, "profile: "+fmt.Sprintf(format, args...))
+	return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf(format, args...))
 }

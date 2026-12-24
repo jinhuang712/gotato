@@ -207,7 +207,7 @@ func TestTheCardKeepsTheSuggestionItShows(t *testing.T) {
 func TestAnAnswerThatFailsSaysWhy(t *testing.T) {
 	r, rest := newSuggestRig(t)
 	r.daemon.rules.mu.Lock()
-	r.daemon.rules.refuse = "proposals: conflict: the rule changed since"
+	r.daemon.rules.refuse = "the rule changed since"
 	r.daemon.rules.mu.Unlock()
 	rest()
 	r.press("Approve")

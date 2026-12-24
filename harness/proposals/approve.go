@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -112,7 +111,7 @@ func override(p *contract.RuleProposal, ov contract.ApproveProposal) error {
 		p.ExpectedRevision = new(string)
 	}
 	if err := rules.ValidateSlug(p.Slug); err != nil {
-		return invalid("%s", refusal.Text(err))
+		return refusedField(err)
 	}
 	return overrideContent(p, ov)
 }

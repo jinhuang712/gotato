@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -54,7 +55,7 @@ func (e fileEntry) server(name string) contract.MCPServer {
 func (f fileStore) Load() (servers map[string]contract.MCPServer, problems []string, err error) {
 	keys, entries, err := f.read()
 	if err != nil {
-		return nil, []string{err.Error()}, fail(ErrInvalid, "%v", err)
+		return nil, []string{err.Error()}, refusal.Of(ErrInvalid, "%v", err)
 	}
 	for _, key := range slices.Sorted(maps.Keys(keys)) {
 		if key != keyServers {
@@ -151,7 +152,7 @@ func (f fileStore) Change(name string, c contract.ChangeMCPServer) error {
 			return err
 		}
 		if entry == nil {
-			return fail(ErrInvalid, "the server %q of %s is null; fix it first", name, contract.MCPFile)
+			return refusal.Of(ErrInvalid, "the server %q of %s is null; fix it first", name, contract.MCPFile)
 		}
 		if err := turnServer(doc, c.Disabled, keyServers, name, keyDisabled); err != nil {
 			return err
@@ -177,7 +178,7 @@ func (f fileStore) changeEntry(name string, edit func(doc *settingsfile.Document
 			return err
 		}
 		if _, ok := entries[name]; !ok {
-			return fail(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
+			return refusal.Of(ErrNotFound, "no server %q in %s", name, contract.MCPFile)
 		}
 		return edit(doc)
 	})

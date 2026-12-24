@@ -60,7 +60,7 @@ func (d *fakeDaemon) ChangeMCPServer(_ context.Context, name string, c contract.
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.refuse != "" {
-		return contract.MCPServerInfo{}, &client.Error{Code: string(models.CodeInvalidArgument), Message: "harness: " + f.refuse}
+		return contract.MCPServerInfo{}, &client.Error{Code: string(models.CodeInvalidArgument), Message: f.refuse}
 	}
 	at := f.at(name)
 	if at < 0 {
@@ -375,7 +375,7 @@ func (d *fakeDaemon) SetSessionMCPServer(_ context.Context, session string, set 
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.refuse != "" {
-		return nil, &client.Error{Code: string(models.CodeInvalidArgument), Message: "harness: " + f.refuse}
+		return nil, &client.Error{Code: string(models.CodeInvalidArgument), Message: f.refuse}
 	}
 	word := " on"
 	if set.Off {

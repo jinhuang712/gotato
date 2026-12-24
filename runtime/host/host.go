@@ -236,7 +236,7 @@ func (r *Runner) Events(ctx context.Context, sessionID string) ([]core.Event, er
 func (r *Runner) Sessions(ctx context.Context, q store.ListQuery) (store.ListPage, error) {
 	lister, ok := r.store.Records.(store.Lister)
 	if !ok {
-		return store.ListPage{}, models.ErrorOf(models.CodeNotSupported, "host: the store does not list Sessions (its Records is not a store.Lister)")
+		return store.ListPage{}, models.ErrorOf(models.CodeNotSupported, "the store does not list Sessions (its Records is not a store.Lister)")
 	}
 	page, err := lister.List(ctx, q)
 	return page, storeFailureOf(ctx, err)

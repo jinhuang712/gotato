@@ -17,7 +17,7 @@ func TestAPipeIsNoRule(t *testing.T) {
 		t.Skipf("no pipes here: %v", err)
 	}
 	found, problems := rulesOf(t, LayerGlobal, root).Scan()
-	if len(found) != 1 || len(problems) != 1 || !strings.Contains(problems[0], "pipe.md: rules: invalid: is not a regular file") {
+	if len(found) != 1 || len(problems) != 1 || !strings.Contains(problems[0], "pipe.md: is not a regular file") {
 		t.Errorf("Scan = %+v, %q", found, problems)
 	}
 }

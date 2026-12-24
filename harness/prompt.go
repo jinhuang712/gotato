@@ -194,7 +194,7 @@ func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (f
 	if wantEpoch != "" && f.epoch != wantEpoch {
 		return facts{}, &models.RuntimeError{
 			Code:      models.CodeInvalidState,
-			Message:   "harness: session was replaced before run admission",
+			Message:   "session was replaced before run admission",
 			NotRun:    true,
 			Retryable: true,
 		}
@@ -236,7 +236,7 @@ type plannedRun struct {
 // none.
 func (h *Harness) plan(ctx context.Context, id string, p *spoken) (plannedRun, error) {
 	if strings.TrimSpace(p.Text) == "" {
-		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
+		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "the prompt is blank")
 	}
 	rawText, _ := contract.SplitAttachments(p.Text)
 	note, remember := parseRememberSlash(rawText)

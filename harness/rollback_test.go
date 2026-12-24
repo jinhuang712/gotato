@@ -224,7 +224,7 @@ var rollbackStages = []rollbackStage{
 			}
 		}
 		return nil
-	}, "not found", nil},
+	}, "no such Session", nil},
 	{"its model is offered no more", contract.Prompt{Text: "hi"}, func(t *testing.T, r *rollbackRig) func() {
 		t.Helper()
 		r.unblock()

@@ -32,7 +32,7 @@ const peerURL = "http://daemon"
 
 // peerSilent is the message of a request whose Session runs in another Daemon
 // that took the request and gave no answer.
-const peerSilent = "harness: the Daemon that runs this conversation does not answer"
+const peerSilent = "the Daemon that runs this conversation does not answer"
 
 // place is where a Session runs that does not run here: a Daemon of the desk,
 // by its socket, or another Instance, by its address. The zero value is here.
@@ -167,7 +167,7 @@ func readForwardBody(w http.ResponseWriter, r *http.Request, limit int64) ([]byt
 
 func writeForwardFailed(w http.ResponseWriter, err error) {
 	log.Printf("harness: 502 forward_failed: %v", err)
-	WriteJSON(w, http.StatusBadGateway, errorBody{Code: codeForwardFailed, Message: peerSilent})
+	WriteJSON(w, http.StatusBadGateway, errorBody{Code: string(codeForwardFailed), Message: peerSilent})
 }
 
 // passOn answers with what another place answered: its end-to-end headers, its

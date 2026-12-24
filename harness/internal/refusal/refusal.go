@@ -10,28 +10,12 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// Of is an error with the code of sentinel that says text. errors.Is finds
-// sentinel in it.
-func Of(sentinel *models.RuntimeError, text string) error {
-	e := models.ErrorOf(sentinel.Code, text)
+// Of is an error with the code of sentinel that says why in the words of
+// format. errors.Is finds sentinel in it.
+func Of(sentinel *models.RuntimeError, format string, args ...any) error {
+	e := models.ErrorOf(sentinel.Code, fmt.Sprintf(format, args...))
 	e.Cause = sentinel
 	return e
-}
-
-// Because is an error with the code of sentinel that says why in the words of
-// format, after those of sentinel.
-func Because(sentinel *models.RuntimeError, format string, args ...any) error {
-	return Of(sentinel, sentinel.Message+": "+fmt.Sprintf(format, args...))
-}
-
-// Detail is what an error that Because made of sentinel says after the words of
-// sentinel, and false for any other error.
-func Detail(err error, sentinel *models.RuntimeError) (string, bool) {
-	coded, ok := errors.AsType[*models.RuntimeError](err)
-	if !ok || !errors.Is(err, sentinel) {
-		return "", false
-	}
-	return strings.CutPrefix(coded.Message, sentinel.Message+": ")
 }
 
 // Text is what err says without its code, for a sentence that a person or a

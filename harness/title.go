@@ -30,7 +30,7 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 	}
 	id, title := r.PathValue("id"), strings.TrimSpace(request.Title)
 	if title == "" {
-		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the title is blank"))
+		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "the title is blank"))
 		return
 	}
 	h.settle(r.Context(), id)

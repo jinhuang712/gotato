@@ -37,7 +37,7 @@ func TestAProblemNamesItsFileOnce(t *testing.T) {
 	if err := os.Symlink(root, settings); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	if _, problems := rulesOf(t, LayerWorkspace, linked).Files(); len(problems) != 1 || problems[0] != settings+": rules: invalid: must not be a symlink" {
+	if _, problems := rulesOf(t, LayerWorkspace, linked).Files(); len(problems) != 1 || problems[0] != settings+": must not be a symlink" {
 		t.Errorf("a settings directory that is a link: %q", problems)
 	}
 }
@@ -49,8 +49,8 @@ func TestAStaleRevisionIsToldInOneWay(t *testing.T) {
 	root, _ := ruleOnDisk(t, "Text.\n", 0o644)
 	dir := rulesOf(t, LayerGlobal, root)
 	for want, text := range map[Revision]string{
-		NoRevision:             "rules: conflict: rule already exists",
-		ExactRevision("stale"): "rules: conflict: rule changed concurrently",
+		NoRevision:             "rule already exists",
+		ExactRevision("stale"): "rule changed concurrently",
 	} {
 		_, saved := dir.Save("own", want, Rule{Body: "New."})
 		_, enabled := dir.SetEnabled("own", want, false)

@@ -143,7 +143,7 @@ func TestBinaryScenario(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, _, errOut = runBin("session", "show", "missing")
-	if code != ExitNotFound || !strings.Contains(errOut, "not found") {
+	if code != ExitNotFound || !strings.Contains(errOut, "no such Session") {
 		t.Fatalf("exit=%d stderr=%q", code, errOut)
 	}
 	code, out, _ = runBin("doctor", "--json")

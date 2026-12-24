@@ -56,7 +56,7 @@ func unknown(ctx context.Context, what string, err error) error {
 		}
 		return notRun(err)
 	}
-	failure := models.ErrorOf(models.CodeStoreFailure, "harness: the store does not tell "+what)
+	failure := models.ErrorOf(models.CodeStoreFailure, "the store does not tell "+what)
 	failure.Cause, failure.NotRun = err, true
 	return failure
 }

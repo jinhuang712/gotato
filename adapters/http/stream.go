@@ -93,7 +93,7 @@ func (h *Handler) sessionStream(w http.ResponseWriter, r *http.Request) error {
 // not the client still reads it.
 func endOf(out *eventStream, stream *host.SessionStream, err error) {
 	if !errors.Is(err, io.EOF) {
-		_ = out.send("error", failureOf(err).body)
+		_ = out.send("error", failureOf(err, nil).body)
 		return
 	}
 	if hint := stream.Reconnect(); hint != nil {

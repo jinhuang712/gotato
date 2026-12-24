@@ -141,7 +141,7 @@ func listsAndDeletes(t *testing.T, server *httptest.Server, fork string) {
 		t.Fatalf("delete = %d", status)
 	}
 	status, body = call(t, server, http.MethodGet, "/v1/sessions/"+fork, nil)
-	if status != http.StatusNotFound || !strings.Contains(string(body), "not found") {
+	if status != http.StatusNotFound || !strings.Contains(string(body), "no such Session") {
 		t.Fatalf("get deleted = %d %s", status, body)
 	}
 }

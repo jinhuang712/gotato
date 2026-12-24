@@ -271,7 +271,7 @@ func (p *pauses) refusesDetachLocked(id string) error {
 		return errPausedByUser
 	case held:
 		// [LIVENESS] its parent could not resume it once it is no helper.
-		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("harness: session %s is paused; resume it before you detach it", id))
+		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("session %s is paused; resume it before you detach it", id))
 	}
 	return nil
 }

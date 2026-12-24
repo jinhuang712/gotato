@@ -135,7 +135,7 @@ func (r ReadBack) page(f frame, page int, split func(most int) []string) (string
 // spill or the first compaction and the provider's prompt cache stays intact.
 func (r ReadBack) Tools(context.Context) ([]models.Tool, error) {
 	if r.Originals == nil {
-		return nil, models.ErrorOf(models.CodeInvalidArgument, "compaction: ReadBack has no Originals")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "ReadBack has no Originals")
 	}
 	return []models.Tool{r.resultTool(), r.segmentTool()}, nil
 }

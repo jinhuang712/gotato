@@ -49,7 +49,7 @@ func (h *Harness) checkHelper(ctx context.Context, parentID, childID string) err
 	helper := readMetadata(child.Metadata)
 	// [SECURITY] the group tells the parent from another Session that took its ID since.
 	if !helper.isHelperOf(parentID) || !sameCollabGroup(readMetadata(parent.Metadata).collabGroup, helper.collabGroup) {
-		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: session %s is not a wait or notify helper of session %s", childID, parentID))
+		return models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("session %s is not a wait or notify helper of session %s", childID, parentID))
 	}
 	return nil
 }
@@ -65,7 +65,7 @@ func (h *Harness) checkDetach(ctx context.Context, parentID, childID string) err
 	}
 	if h.waits.awaitsSpawn(childID) {
 		// [CONTRACT] stopping the Run of the waiting call stops this one, which a detached Session outlives.
-		return models.ErrorOf(models.CodeBusy, fmt.Sprintf("harness: the spawn call that started session %s still waits for it; detach it once the call returned", childID))
+		return models.ErrorOf(models.CodeBusy, fmt.Sprintf("the spawn call that started session %s still waits for it; detach it once the call returned", childID))
 	}
 	events, err := h.runner.Events(ctx, childID)
 	if err != nil {
@@ -73,7 +73,7 @@ func (h *Harness) checkDetach(ctx context.Context, parentID, childID string) err
 	}
 	if readsParent(events) {
 		// [DATA-LOSS] with the parent deleted, read_segment and read_result would answer that this history was removed.
-		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("harness: session %s was forked with compacted history "+
+		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("session %s was forked with compacted history "+
 			"or large results that only session %s holds, so it cannot be detached; keep it as a helper, or spawn a new session "+
 			"with context fork and mode detach, which copies them", childID, parentID))
 	}

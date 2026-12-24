@@ -89,7 +89,7 @@ func (request NoticeRequest) validate() error {
 	default:
 		return nil
 	}
-	return notRunError(models.ErrorOf(models.CodeInvalidArgument, "host: "+problem))
+	return notRunError(models.ErrorOf(models.CodeInvalidArgument, problem))
 }
 
 // writeNotice queues the notice with the Run that is going on this Instance,
@@ -163,7 +163,7 @@ func (c *claimed) noticeLimit(ctx context.Context) (int, error) {
 // Session already holds limit notices, and returns the Event's number.
 func writeNoticeQueued(ctx context.Context, writer *store.Writer, request NoticeRequest, id models.MessageID, limit int) (uint64, error) {
 	if len(writer.Record().PendingNotices()) >= limit {
-		return 0, notRunError(models.ErrorOf(models.CodeLimitExceeded, "host: the notice queue is full"))
+		return 0, notRunError(models.ErrorOf(models.CodeLimitExceeded, "the notice queue is full"))
 	}
 	// The Writer returns the Event with the number it stored it under.
 	written, err := writer.Write(ctx, []core.Event{core.NoticeQueued{

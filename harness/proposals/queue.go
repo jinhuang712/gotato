@@ -12,7 +12,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -112,7 +111,7 @@ func (s *Store) read() ([]queueEntry, error) {
 // unreadable refuses the file path of a queue, which it names first, as a problem
 // of a file is written.
 func unreadable(path string, err error) error {
-	return refusal.Of(ErrInvalid, fmt.Sprintf("%s: %s: %v", path, ErrInvalid.Message, err))
+	return invalid("%s: %v", path, err)
 }
 
 func (q *queue) write() error {

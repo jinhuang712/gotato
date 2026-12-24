@@ -26,7 +26,7 @@ type task struct {
 // stop ends t, unless it already ended, or says that it goes on.
 func (t *task) stop() error {
 	if !t.group.Stop() {
-		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("sandbox: a process of %s (pid %d) does not end", t.info.ID, t.info.PID))
+		return models.ErrorOf(models.CodeInvalidState, fmt.Sprintf("a process of %s (pid %d) does not end", t.info.ID, t.info.PID))
 	}
 	<-t.settled
 	return nil

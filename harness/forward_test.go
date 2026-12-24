@@ -209,7 +209,7 @@ func TestForwardSecurityHeadersRedirectsAndBodyLimits(t *testing.T) {
 	var body3 errorBody
 	_ = json.NewDecoder(resp3.Body).Decode(&body3)
 	_ = resp3.Body.Close()
-	if resp3.StatusCode != http.StatusBadGateway || body3.Code != codeForwardFailed {
+	if resp3.StatusCode != http.StatusBadGateway || body3.Code != string(codeForwardFailed) {
 		t.Fatalf("3xx peer answer = %d %+v, want 502 %s", resp3.StatusCode, body3, codeForwardFailed)
 	}
 
@@ -223,7 +223,7 @@ func TestForwardSecurityHeadersRedirectsAndBodyLimits(t *testing.T) {
 	var bodyBig errorBody
 	_ = json.NewDecoder(respBig.Body).Decode(&bodyBig)
 	_ = respBig.Body.Close()
-	if respBig.StatusCode != http.StatusRequestEntityTooLarge || bodyBig.Code != codeBodyTooLarge {
+	if respBig.StatusCode != http.StatusRequestEntityTooLarge || bodyBig.Code != string(codeBodyTooLarge) {
 		t.Fatalf("oversized rename = %d %+v, want 413 %s", respBig.StatusCode, bodyBig, codeBodyTooLarge)
 	}
 }

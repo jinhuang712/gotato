@@ -22,8 +22,8 @@ func TestAKeptReadingOutlivesABrokenFile(t *testing.T) {
 	if first.Value != 0 || !errors.Is(first.Problem, broken) || !errors.Is(first.Unknown, ErrInvalid) || !models.NotRun(first.Unknown) {
 		t.Errorf("with no good reading = %+v, want its problem and a refusal", first)
 	}
-	if text := first.Unknown.Error(); strings.Count(text, ": ") != 1 || !strings.Contains(text, "/x/a.json does not parse, root value is null; fix it first") {
-		t.Errorf("refusal = %q, want one part after the code that names the file", text)
+	if text := first.Unknown.Error(); !strings.HasSuffix(text, ": /x/a.json does not parse: root value is null; fix it first") {
+		t.Errorf("refusal = %q, want the problem of the file, and what to do", text)
 	}
 	if now := k.Read(good(1)); now != (Reading[int]{Value: 1}) {
 		t.Errorf("a good reading = %+v", now)

@@ -140,7 +140,7 @@ func (st *runState) findAgent(ctx context.Context) (profile.AgentProfile, error)
 	case request.Agent != "":
 		if _, task := st.s.Get(metaTask); task {
 			// [CONTRACT] a Session opened for a TaskSpec keeps its AgentProfile: the snapshot narrows that one alone.
-			return profile.AgentProfile{}, models.ErrorOf(models.CodeInvalidArgument, "host: a Session opened for a TaskSpec keeps its AgentProfile")
+			return profile.AgentProfile{}, models.ErrorOf(models.CodeInvalidArgument, "a Session opened for a TaskSpec keeps its AgentProfile")
 		}
 		return r.agentNamed(ctx, request.Agent)
 	}

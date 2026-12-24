@@ -48,7 +48,7 @@ type ForkRequest struct {
 func (request ForkRequest) validate() error {
 	if request.Before != "" && request.At != 0 {
 		// [CONTRACT] a fork names at most one cut point: Before or At.
-		return models.ErrorOf(models.CodeInvalidArgument, "host: fork takes Before or At, not both")
+		return models.ErrorOf(models.CodeInvalidArgument, "fork takes Before or At, not both")
 	}
 	return refuseReserved(request.Metadata)
 }

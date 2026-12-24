@@ -60,7 +60,7 @@ func (m ModelRecap) Validate() error {
 		return ErrNoRecapModel
 	}
 	if m.Timeout < 0 {
-		return models.ErrorOf(models.CodeInvalidArgument, "compaction: ModelRecap.Timeout cannot be negative")
+		return models.ErrorOf(models.CodeInvalidArgument, "ModelRecap.Timeout cannot be negative")
 	}
 	return nil
 }

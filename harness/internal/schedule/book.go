@@ -138,7 +138,7 @@ func (b *Book) bytes() ([]byte, error) {
 }
 
 func unreadable(cause error) error {
-	failure := models.ErrorOf(models.CodeStoreFailure, "harness: "+File+" cannot be read, so the schedules in it neither run nor change")
+	failure := models.ErrorOf(models.CodeStoreFailure, File+" cannot be read, so the schedules in it neither run nor change")
 	failure.Cause, failure.NotRun = cause, true
 	return failure
 }

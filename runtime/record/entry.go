@@ -70,7 +70,7 @@ var storedLayers = map[core.EventKind]Layer{
 func layerOf(kind core.EventKind) (Layer, error) {
 	layer, ok := storedLayers[kind]
 	if !ok {
-		return "", errorf(models.CodeInternalInvariant, "record: the Event kind %q has no Layer; list it in storedLayers", kind)
+		return "", errorf(models.CodeInternalInvariant, "the Event kind %q has no Layer; list it in storedLayers", kind)
 	}
 	return layer, nil
 }

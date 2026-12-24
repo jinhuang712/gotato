@@ -390,3 +390,9 @@ func TestPublicTextSurvivesAPanickingPublic(t *testing.T) {
 		t.Fatalf("PublicText = %q", got)
 	}
 }
+
+// The Message of an error with a code is read by a person or a model, so it
+// names no package. What the Store suite says is read by who writes a store.
+func TestTheTextOfACodedErrorNamesNoPackage(t *testing.T) {
+	testkit.RequireReadableTexts(t, []string{"../models", ".", "../runtime", "../adapters"}, "../runtime/store/storetest/fill.go")
+}

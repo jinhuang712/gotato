@@ -28,7 +28,7 @@ func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
 		head = entries[len(entries)-1].Seq
 	}
 	if at > head {
-		return nil, errorf(models.CodeInvalidArgument, "record: Entry %d is past the Session's head %d", at, head)
+		return nil, errorf(models.CodeInvalidArgument, "Entry %d is past the Session's head %d", at, head)
 	}
 	if len(entries) == 0 || at < entries[0].Seq {
 		// [DATA-LOSS] a log pruned past this point cannot say what the Session held then.
@@ -70,7 +70,7 @@ func clone(entries []Entry, id string, drop []string) (*Record, error) {
 	}
 	if s.totals.running != "" {
 		// [DATA-LOSS] the Run may be going on elsewhere, so the copy can say neither that it ended nor what its tool calls did.
-		return nil, models.ErrorOf(models.CodeBusy, "record: a Run of the Session has not ended")
+		return nil, models.ErrorOf(models.CodeBusy, "a Run of the Session has not ended")
 	}
 	s.settleClone(drop)
 	return s, nil
@@ -91,7 +91,7 @@ func cloneAt(entries []Entry, id string, drop []string) (*Record, error) {
 func prepareClone(entries []Entry, id string) (*Record, error) {
 	if last := len(entries) - 1; last < 0 || entries[last].Seq != uint64(len(entries)) {
 		// [DATA-LOSS] a log with Entries removed, copied as it is, would pass for the whole history.
-		return nil, models.ErrorOf(models.CodeInvalidState, "record: Entries of the Session were removed, so its history cannot be copied")
+		return nil, models.ErrorOf(models.CodeInvalidState, "Entries of the Session were removed, so its history cannot be copied")
 	}
 	copied := make([]Entry, len(entries), len(entries)+1)
 	for i, entry := range entries {

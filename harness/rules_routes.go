@@ -93,7 +93,7 @@ func (h *Harness) setRuleEnabled(w http.ResponseWriter, r *http.Request) {
 	}
 	request.Workspace = workspace
 	if request.Enabled == nil {
-		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: enabled is required"))
+		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "enabled is required"))
 		return
 	}
 	info, err := h.cfg.Rules.SetEnabled(r.PathValue("slug"), request)

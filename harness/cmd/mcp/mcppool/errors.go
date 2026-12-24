@@ -1,9 +1,6 @@
 package mcppool
 
 import (
-	"fmt"
-
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -17,11 +14,5 @@ var (
 	// a URL, a file that does not parse.
 	ErrInvalid = settingsfile.ErrInvalid
 	// ErrNotFound is the error of a name that names no server.
-	ErrNotFound = models.ErrorOf(models.CodeNotFound, "mcp: no such server")
+	ErrNotFound = models.ErrorOf(models.CodeNotFound, "no such server")
 )
-
-// fail is an error that carries the code of sentinel and says why in the
-// words of format; errors.Is finds sentinel in it.
-func fail(sentinel *models.RuntimeError, format string, args ...any) error {
-	return refusal.Of(sentinel, "mcp: "+fmt.Sprintf(format, args...))
-}

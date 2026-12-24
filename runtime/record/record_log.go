@@ -70,7 +70,7 @@ func takeEntries(s *Record) ([]Entry, []core.Event, Header, error) {
 		}
 		// [DATA-LOSS] an Entry at another position than its Event's number would be read as another Event.
 		if at := s.log.head + uint64(len(entries)) + 1; entry.Seq != at {
-			return nil, nil, Header{}, errorf(models.CodeInternalInvariant, "record: Event %d queued at position %d", entry.Seq, at)
+			return nil, nil, Header{}, errorf(models.CodeInternalInvariant, "Event %d queued at position %d", entry.Seq, at)
 		}
 		entries, events = append(entries, entry), append(events, event)
 	}

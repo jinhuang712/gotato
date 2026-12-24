@@ -22,7 +22,7 @@ const (
 // not run, and a retry at the writer may succeed. The address is the writer's
 // advertised one, absent when it advertises none.
 func notWriter(writer store.InstanceState) *models.RuntimeError {
-	e := errorOf(CodeNotWriter, "host: the session's run is going on another instance")
+	e := errorOf(CodeNotWriter, "the session's run is going on another instance")
 	e.Details = map[string]string{detailWriterInstance: writer.ID}
 	if writer.Address != "" {
 		e.Details[detailWriter] = writer.Address

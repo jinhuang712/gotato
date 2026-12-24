@@ -133,7 +133,7 @@ func controlSizeError(limits Limits, message models.Message, operation string) e
 		return runtimeError(models.CodeInvalidArgument, operation, "cannot encode "+operation+" message", err)
 	}
 	if uint64(len(encoded)) > limits.MaxMessageBytes {
-		return messageTooLarge(operation, operation+" message is over the maximum Message bytes")
+		return messageTooLarge(operation, "the message is too long")
 	}
 	return nil
 }

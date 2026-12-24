@@ -37,28 +37,16 @@ func sentence(text string) string {
 	return text + "."
 }
 
-// withReason is what could not be done, with the heart of the reason.
+// withReason is what could not be done, and why.
 func withReason(failed, reason string) string {
 	if reason == "" {
 		return sentence(failed)
 	}
-	return sentence(failed + ": " + heartOf(reason))
+	return sentence(failed + ": " + reason)
 }
 
-// heartOf is the last part of a reason: what the packages it came through put
-// before it tells the person nothing.
-func heartOf(reason string) string {
-	if _, heart, ok := strings.CutLast(reason, ": "); ok {
-		return heart
-	}
-	return reason
-}
-
-// reasonOf is the Daemon's reason for a refusal, as it says it without its
-// prefix, and with a capital.
-func reasonOf(err error) string {
-	return capitalized(strings.TrimPrefix(cmp.Or(daemonReason(err), err.Error()), "workspaces: "))
-}
+// reasonOf is the Daemon's reason for a refusal, with a capital.
+func reasonOf(err error) string { return capitalized(cmp.Or(daemonReason(err), err.Error())) }
 
 // saidIn returns what says in line why something failed, and empties the line
 // when it did not.

@@ -215,26 +215,11 @@ func (a *App) sent(id string, p contract.Prompt, err error) {
 	}
 }
 
-// refusedWhys are the words for a message over a limit, by the end of the
-// runtime's message.
-// [WORKAROUND] the error has one code for both limits; it goes once the error names the limit.
-var refusedWhys = map[string]string{
-	"buffer is full":                    "too many messages are waiting",
-	"is over the maximum Message bytes": "the text is too long",
-}
-
 // failedToSend says that a message was not sent.
 const failedToSend = "The message was not sent"
 
 // notSent says that a message was not sent, and why.
-func notSent(err error) string {
-	for end, words := range refusedWhys {
-		if strings.HasSuffix(err.Error(), end) {
-			return sentence(failedToSend + ": " + words)
-		}
-	}
-	return problemOf(failedToSend, err)
-}
+func notSent(err error) string { return problemOf(failedToSend, err) }
 
 // refused takes note that the Daemon refused a message, and returns why, or
 // "" when the line over the composer already says what to do. cv is nil when

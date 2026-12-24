@@ -135,7 +135,7 @@ Each surface keeps one table from code to its own form, and a test fails when a 
                          with --json: {error, exit_code, code, not_run, retryable}
 ```
 
-The status is a view of the code and decides nothing: whether a request ran and whether to retry are the runtime's words, copied to the headers and body. A load balancer reads the headers and does not need to know a single code. The CLI's exit codes belong to the test tool and carry no contract.
+The message is the `Message` of the error, with what stands behind it in a refusal, such as the name that is unknown. The code has a field of its own, and what the error came through goes to the log. The status is a view of the code and decides nothing: whether a request ran and whether to retry are the runtime's words, copied to the headers and body. A load balancer reads the headers and does not need to know a single code. The CLI's exit codes belong to the test tool and carry no contract.
 
 <a id="runtime-spec-errors-foreign-text-stays"></a>
 ## Foreign text stays on the Cause

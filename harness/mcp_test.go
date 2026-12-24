@@ -149,7 +149,7 @@ func TestWithNoProviderNothingIsMounted(t *testing.T) {
 		{http.MethodPost, path(contract.RouteCheckMCPServer, "fix")},
 	} {
 		var body errorBody
-		if status := r.do(route.method, route.path, nil, &body); status != http.StatusNotFound || body.Message != errNoRoute.Error() {
+		if status := r.do(route.method, route.path, nil, &body); status != http.StatusNotFound || body.Code != contract.CodeNoRoute {
 			t.Errorf("%s %s = %d %+v, want the 404 of an unserved route", route.method, route.path, status, body)
 		}
 	}
@@ -301,7 +301,7 @@ func TestTheRoutesOfAProviderAnswerAsTheDaemonsOwn(t *testing.T) {
 		{"a change", `{"name":"web"}`, http.StatusOK, `"name":"web"`},
 		{"an unknown field", `{"nme":"web"}`, http.StatusBadRequest, "nme"},
 		{"trailing data", `{"name":"web"} {}`, http.StatusBadRequest, "trailing data"},
-		{"more than 1 MiB", `{"name":"` + strings.Repeat("x", contract.MaxBodyBytes) + `"}`, http.StatusRequestEntityTooLarge, codeBodyTooLarge},
+		{"more than 1 MiB", `{"name":"` + strings.Repeat("x", contract.MaxBodyBytes) + `"}`, http.StatusRequestEntityTooLarge, string(codeBodyTooLarge)},
 		{"a failure inside", `{"name":"` + brokenName + `"}`, http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError)},
 	} {
 		rec := httptest.NewRecorder()

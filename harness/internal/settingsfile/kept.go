@@ -1,7 +1,6 @@
 package settingsfile
 
 import (
-	"strings"
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
@@ -48,11 +47,9 @@ func (k *Kept[T]) Read(read func() (T, error)) Reading[T] {
 	return now
 }
 
-// unknown is the refusal of what needs a file that no reading was good of. Its
-// text is one part, since a Client may show no more of a refusal than what
-// follows its last colon, and the person has to learn which file it is.
+// unknown is the refusal of what needs a file that no reading was good of.
 func unknown(problem error) error {
-	e := models.ErrorOf(ErrInvalid.Code, strings.ReplaceAll(refusal.Text(problem), ": ", ", ")+"; fix it first")
+	e := models.ErrorOf(ErrInvalid.Code, refusal.Text(problem)+"; fix it first")
 	e.Cause, e.NotRun = ErrInvalid, true
 	return e
 }

@@ -30,7 +30,7 @@ type RewindRequest struct {
 func (request RewindRequest) point() (hostlink.RewindPoint, error) {
 	if (request.Before == "") == (request.After == "") {
 		// [CONTRACT] a rewind names exactly one point: Before or After.
-		return hostlink.RewindPoint{}, models.ErrorOf(models.CodeInvalidArgument, "host: rewind takes one of Before and After")
+		return hostlink.RewindPoint{}, models.ErrorOf(models.CodeInvalidArgument, "rewind takes one of Before and After")
 	}
 	if request.After != "" {
 		return hostlink.RewindPoint{MessageID: string(request.After), After: true}, nil

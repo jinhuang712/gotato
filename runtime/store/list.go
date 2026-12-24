@@ -67,7 +67,7 @@ func afterCursor(infos []record.Info, cursor string) ([]record.Info, error) {
 		err = json.Unmarshal(raw, &after)
 	}
 	if err != nil {
-		return nil, models.ErrorOf(models.CodeInvalidArgument, "store: the list cursor is not one this store made")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "the list cursor is not one this store made")
 	}
 	i, found := slices.BinarySearchFunc(infos, after, func(info record.Info, at listCursor) int {
 		return compareNewestFirst(placeOf(info), at)

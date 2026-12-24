@@ -127,6 +127,19 @@ func exchange(ctx context.Context, socket, method, path string, out any) (http.H
 	return response.Header, nil
 }
 
+// errorBody is the body of an error answer, as httpapi.WriteError writes it.
+type errorBody struct {
+	Code      string `json:"code,omitempty"`
+	Message   string `json:"message"`
+	NotRun    bool   `json:"not_run,omitempty"`
+	Retryable bool   `json:"retryable,omitempty"`
+	Writer    string `json:"writer,omitempty"`
+}
+
+// olderNoRoute is what a Daemon of version 0.3.10 or older says of a route it
+// does not have, which it gives the code not_found.
+const olderNoRoute = "not_found: harness: no such route"
+
 // peerError is the error that the Daemon on socket answered, with its code when
 // it gave one. It is errNoRoute from an older one that has no such route.
 func peerError(socket string, response *http.Response) error {
@@ -134,7 +147,8 @@ func peerError(socket string, response *http.Response) error {
 	if json.NewDecoder(io.LimitReader(response.Body, contract.MaxBodyBytes)).Decode(&body) != nil || body.Code == "" {
 		return fmt.Errorf("harness: the Daemon on %s answered %s", socket, response.Status)
 	}
-	if body.Message == errNoRoute.Error() {
+	// [WORKAROUND] an older Daemon finishes its Runs beside this one; its words can go once nobody upgrades from 0.3.10.
+	if body.Code == contract.CodeNoRoute || body.Message == olderNoRoute {
 		return fmt.Errorf("harness: the Daemon on %s answered: %w", socket, errNoRoute)
 	}
 	err := models.ErrorOf(models.ErrorCode(body.Code), body.Message)

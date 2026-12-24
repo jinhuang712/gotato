@@ -41,21 +41,12 @@ func Parse(content string) (Rule, error) {
 			return Rule{}, invalid("unknown field %q at frontmatter line %d", field.Name, field.Line)
 		}
 		if err := read(&r, field); err != nil {
-			return Rule{}, invalid("%s: %s", field.Name, detailOf(err))
+			return Rule{}, invalid("%s: %s", field.Name, refusal.Text(err))
 		}
 	}
 	r.Body = strings.Trim(strings.ReplaceAll(doc.Body(), "\r\n", "\n"), "\n")
 	r.Hash = r.ContentHash()
 	return r, nil
-}
-
-// detailOf is what err says, without the words that every error of a rule begins
-// with.
-func detailOf(err error) string {
-	if detail, ok := refusal.Detail(err, ErrInvalid); ok {
-		return detail
-	}
-	return err.Error()
 }
 
 // fieldReaders read each field into a rule.

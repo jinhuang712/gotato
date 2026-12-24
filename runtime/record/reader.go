@@ -39,7 +39,7 @@ type replyPart struct {
 // window. The Record has no journal: it is for reading until a writer takes it.
 func (r *reader) read(entries, segments []Entry) (*Record, error) {
 	if len(entries) == 0 || !entries[0].IsCheckpoint() {
-		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: a log must start at a checkpoint")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "a log must start at a checkpoint")
 	}
 	r.rec = blank()
 	if err := r.applySegments(segments); err != nil {
@@ -49,7 +49,7 @@ func (r *reader) read(entries, segments []Entry) (*Record, error) {
 		return nil, err
 	}
 	if r.rec.id == "" {
-		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: checkpoint has no id")
+		return nil, models.ErrorOf(models.CodeInvalidArgument, "checkpoint has no id")
 	}
 	if err := r.finish(); err != nil {
 		return nil, err
@@ -80,7 +80,7 @@ func (r *reader) finish() error {
 func (r *reader) applySegments(segments []Entry) error {
 	for _, entry := range segments {
 		if entry.Kind != core.EventKindSegmentClosed {
-			return errorf(models.CodeInvalidArgument, "record: entry %d (%s) is not a segment_closed Entry", entry.Seq, entry.Kind)
+			return errorf(models.CodeInvalidArgument, "entry %d (%s) is not a segment_closed Entry", entry.Seq, entry.Kind)
 		}
 		if err := r.apply(entry); err != nil {
 			return err
@@ -94,7 +94,7 @@ func (r *reader) applyLog(entries []Entry) error {
 	for i, entry := range entries {
 		// [DATA-LOSS] Entries out of order would rebuild a Session that never was.
 		if i > 0 && entry.Seq <= entries[i-1].Seq {
-			return errorf(models.CodeInvalidArgument, "record: entry %d follows entry %d", entry.Seq, entries[i-1].Seq)
+			return errorf(models.CodeInvalidArgument, "entry %d follows entry %d", entry.Seq, entries[i-1].Seq)
 		}
 		if err := r.apply(entry); err != nil {
 			return err
@@ -112,7 +112,7 @@ func (r *reader) apply(entry Entry) error {
 	}
 	// [DATA-LOSS] a kind this version does not know may be a fact, and leaving it out would misread the Session.
 	if _, unknown := event.(core.UnknownEvent); unknown {
-		return errorf(models.CodeNotSupported, "record: entry %d has unknown kind %q", entry.Seq, entry.Kind)
+		return errorf(models.CodeNotSupported, "entry %d has unknown kind %q", entry.Seq, entry.Kind)
 	}
 	r.fold(event)
 	at := event.Head().Time
@@ -259,7 +259,7 @@ func (s *state) putSegmentsInFront() error {
 	for _, number := range s.segments.used {
 		// [DATA-LOSS] a Context without one of its Segments would pass for the whole.
 		if _, ok := s.segments.closed[number]; !ok {
-			return errorf(models.CodeInvalidArgument, "record: the checkpoint uses segment %d, which the log does not hold", number)
+			return errorf(models.CodeInvalidArgument, "the checkpoint uses segment %d, which the log does not hold", number)
 		}
 	}
 	if len(s.segments.used) > 0 {

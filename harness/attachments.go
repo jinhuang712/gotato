@@ -86,7 +86,7 @@ func (h *Harness) keepFile(ctx context.Context, folder string, file contract.Att
 	file.Path, file.Data = ref, nil
 	// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
 	if !file.Valid() || strings.TrimSpace(file.Path) == "" {
-		return file, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
+		return file, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("cannot attach %q at %q", file.Label, file.Path))
 	}
 	note, err := h.attachments.Describe(ctx, file.Path)
 	file.Note = sanitizeAttachmentNote(note)
@@ -145,10 +145,10 @@ func (s *localAttachmentStore) Keep(_ context.Context, folder string, file contr
 // where.
 func (s *localAttachmentStore) put(folder string, data []byte) (string, error) {
 	if s.dirs == nil {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: this Daemon keeps no files")
+		return "", models.ErrorOf(models.CodeInvalidArgument, "this Daemon keeps no files")
 	}
 	if _, err := s.dirs.Path(folder); err != nil {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: keep a file of the message: "+err.Error())
+		return "", models.ErrorOf(models.CodeInvalidArgument, "keep a file of the message: "+err.Error())
 	}
 	dir, err := s.dirs.Make(folder)
 	if err != nil {
@@ -164,7 +164,7 @@ func (s *localAttachmentStore) put(folder string, data []byte) (string, error) {
 
 func (s *localAttachmentStore) Describe(_ context.Context, path string) (string, error) {
 	if !filepath.IsAbs(path) {
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach relative path "+path)
+		return "", models.ErrorOf(models.CodeInvalidArgument, "cannot attach relative path "+path)
 	}
 	if _, err := os.Stat(path); err != nil {
 		// The last part of the message stands alone in a window, which shows it to a person who handed over several files.
@@ -172,7 +172,7 @@ func (s *localAttachmentStore) Describe(_ context.Context, path string) (string,
 		if pathErr, ok := errors.AsType[*fs.PathError](err); ok && !errors.Is(err, fs.ErrNotExist) {
 			reason = "cannot be read (" + pathErr.Err.Error() + ")"
 		}
-		return "", models.ErrorOf(models.CodeInvalidArgument, "harness: cannot attach: "+filepath.Base(path)+" "+reason)
+		return "", models.ErrorOf(models.CodeInvalidArgument, "cannot attach: "+filepath.Base(path)+" "+reason)
 	}
 	if s.describe == nil {
 		return "file", nil

@@ -265,7 +265,7 @@ func TestAMessageToASessionBusyElsewhereIsRefused(t *testing.T) {
 		t.Fatalf("take the lock as another Daemon: %v", err)
 	}
 	defer unlock()
-	r.wantRefused("the message", <-r.posts(contract.RouteMessages, id, contract.Message{Text: "hi"}), string(models.CodeBusy))
+	r.wantRefused("the message", <-r.posts(contract.RouteMessages, id, contract.Message{Text: "hi"}), "has a run in flight")
 }
 
 // Whatever refuses a prompt or a message before a Run says that nothing ran, so

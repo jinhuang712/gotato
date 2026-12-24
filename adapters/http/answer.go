@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
@@ -23,8 +24,16 @@ type route func(w http.ResponseWriter, r *http.Request) error
 // returns.
 func (serve route) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := serve(w, r); err != nil {
-		failureOf(err).answer(w)
+		WriteError(w, err, nil)
 	}
+}
+
+// WriteError answers a request with err as every route of this package does:
+// the status of its code, the headers that a client or a load balancer acts on,
+// and a body that says the same with a message to read. own is the status of
+// each code that a service has beside the runtime's, for the routes it adds.
+func WriteError(w http.ResponseWriter, err error, own map[models.ErrorCode]int) {
+	failureOf(err, own).answer(w)
 }
 
 // errorResponse is the JSON body of every error answer.
@@ -53,9 +62,10 @@ type failure struct {
 	body       errorResponse
 }
 
-// failureOf turns any error into what the client is told of it.
-func failureOf(err error) failure {
-	status, message := toldOf(err)
+// failureOf turns any error into what the client is told of it, with the status
+// of the codes in own.
+func failureOf(err error, own map[models.ErrorCode]int) failure {
+	status, message := toldOf(err, own)
 	f := failure{status: status, body: errorResponse{
 		Message: message,
 		// [CONTRACT] a Run whose result was not kept did run, so nobody may send it again as if it had not.
@@ -73,7 +83,7 @@ func failureOf(err error) failure {
 
 // toldOf returns the status of err and the message a client reads. A message
 // that is not the error's own text leaves that text in the server's log.
-func toldOf(err error) (status int, message string) {
+func toldOf(err error, own map[models.ErrorCode]int) (status int, message string) {
 	switch {
 	case errors.Is(err, host.ErrNotPersisted) && errors.Is(err, store.ErrConflict):
 		status, message = http.StatusConflict, "another writer took the Session during the Run, so its result was not kept"
@@ -82,15 +92,28 @@ func toldOf(err error) (status int, message string) {
 		// sending the request to another Instance, and this Run did run.
 		status, message = http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError)
 	default:
-		status = StatusFor(err)
-		if status < http.StatusInternalServerError || models.NotRun(err) {
-			return status, err.Error()
+		status, message = statusOf(err, own), messageOf(err)
+		if message != "" && (status < http.StatusInternalServerError || models.NotRun(err)) {
+			return status, message
 		}
 		message = http.StatusText(status)
 	}
 	// [SECURITY] the details of a store or a file system go to the server's log and never to a client.
 	log.Printf("adapter/http: %d %s: %v", status, http.StatusText(status), err)
 	return status, message
+}
+
+// messageOf is what a client reads of err: the Message of its RuntimeError, and
+// what stands behind it in a refusal, such as the name that is unknown. What a
+// wrap put in front says where the error came through, which is for the log. It
+// is empty for an error with no code.
+func messageOf(err error) string {
+	coded, ok := errors.AsType[*models.RuntimeError](err)
+	if !ok {
+		return ""
+	}
+	_, rest, _ := strings.Cut(err.Error(), coded.Error())
+	return coded.Message + rest
 }
 
 // answer sends the failure. The headers a client or a load balancer acts on are
