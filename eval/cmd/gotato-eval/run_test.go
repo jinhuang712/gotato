@@ -62,6 +62,23 @@ func TestNewRunnerDoesNotClaimRecordForExtraTasks(t *testing.T) {
 	}
 }
 
+// A folder that holds a run, and the name of a recorded one, are refused before
+// anything is built, since the trials of two runs would read as one.
+func TestARunNeedsAFolderAndARecordOfItsOwn(t *testing.T) {
+	root := repo(t.TempDir())
+	tasks := []task.Task{stubTask(t, root.path(tasksDir), "shared")}
+	played := writeRun(t, trialOf(trialSpec{task: "shared", trial: 1}))
+	recorded := filepath.Join(t.TempDir(), "same-name")
+	if err := appendLine(root.path(runsDir, "same-name.jsonl"), trialOf(trialSpec{task: "shared", trial: 1})); err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []string{played, recorded} {
+		if _, err := (&runFlags{out: out}).newRunner(t.Context(), root, tasks, catalog.Rates{}); err == nil || !strings.Contains(err.Error(), "already") {
+			t.Errorf("a run into %s gave %v", out, err)
+		}
+	}
+}
+
 func TestRunAcceptsGotatoBinary(t *testing.T) {
 	var f runFlags
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)

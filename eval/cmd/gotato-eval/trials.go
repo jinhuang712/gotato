@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -88,6 +89,22 @@ func newRun(r repo, dir string, tasks []task.Task) *run {
 		out.record = r.path(runsDir, filepath.Base(dir)+runExt)
 	}
 	return out
+}
+
+// isNew refuses a run whose folder or whose record holds the trials of another
+// already, since both would read as one run.
+func (r *run) isNew() error {
+	for _, file := range []string{filepath.Join(r.path, trialsFile), r.record} {
+		if file == "" {
+			continue
+		}
+		if _, err := os.Stat(file); err == nil {
+			return fmt.Errorf("%s already holds a run; name another folder", file)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
 }
 
 // add adds a trial to the run, to its trials.jsonl, and to its record when its

@@ -72,7 +72,7 @@ func (f *runFlags) bind(fs *flag.FlagSet) {
 	fs.StringVar(&f.variant, "variant", "", "a `name` for what this run tries, kept in each trial")
 	fs.IntVar(&f.trials, "trials", 1, "trials of each task")
 	fs.Float64Var(&f.maxCost, "max-cost", 0, "start no trial once the trials cost this many US dollars (required)")
-	fs.StringVar(&f.out, "out", "", "the run's `folder` (default eval/results/<time> of the repository)")
+	fs.StringVar(&f.out, "out", "", "the run's `folder`, which holds no run yet (default eval/results/<time> of the repository)")
 	fs.StringVar(&f.gotato, "gotato", "", "`path` to a built gotato executable")
 	fs.BoolVar(&f.noSubagents, "no-subagents", false, "pass --no-subagents to gotato for ablation runs")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "print the trials and run none")
@@ -142,6 +142,10 @@ func (f *runFlags) newRunner(ctx context.Context, root repo, tasks []task.Task, 
 		}
 		dir = filepath.Join(results, runStamp())
 	}
+	played := newRun(root, dir, tasks)
+	if err := played.isNew(); err != nil {
+		return nil, err
+	}
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, err
 	}
@@ -159,6 +163,6 @@ func (f *runFlags) newRunner(ctx context.Context, root repo, tasks []task.Task, 
 	env.Effort = f.effort
 	return &runner{
 		adapter: &adapter.Gotato{Binary: bin, NoSubagents: f.noSubagents},
-		run:     newRun(root, dir, tasks), env: env, checkLimit: checkLimit,
+		run:     played, env: env, checkLimit: checkLimit,
 	}, nil
 }
