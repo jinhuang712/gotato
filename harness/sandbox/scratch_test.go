@@ -143,6 +143,7 @@ func TestACommandSeesItsSessionsScratchpadInItsEnvironment(t *testing.T) {
 func TestWriteAndEditAcceptThePathOfTheCallersScratchpad(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	s.cfg.ScratchDir = filepath.Join(ws, "scratch")
+	s.work = workOf(s.cfg)
 	s.scratch = sessiondir.New(s.cfg.ScratchDir)
 	path := filepath.Join(s.cfg.ScratchDir, "a", "notes", "draft.txt")
 	r, err := callWith(t, s, toolCall{session: "a", id: contract.ToolWrite, args: contract.WriteArgs{Path: path, Content: "one\n"}})
@@ -206,7 +207,8 @@ func TestTheFileToolsTakeTheScratchpadsVariableInAPath(t *testing.T) {
 }
 
 // TestWriteAndEditReachAnotherSessionsScratchpad checks that the tools name
-// another Session's paths by their absolute paths without a Scratchpad tag.
+// another Session's paths by their absolute paths, and that such a file is of
+// nobody's work either.
 func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	other := filepath.Join(s.cfg.ScratchDir, "b", "x.txt")
@@ -217,7 +219,7 @@ func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
-	wantPathMetadata(t, r, fresh, "")
+	wantPathMetadata(t, r, fresh, "true")
 	wantContains(t, r, "Wrote "+fresh)
 	if got := readFile(t, fresh); got != "x\n" {
 		t.Errorf("the new file reads %q", got)
@@ -227,13 +229,13 @@ func TestWriteAndEditReachAnotherSessionsScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
-	wantPathMetadata(t, r, other, "")
+	wantPathMetadata(t, r, other, "true")
 	r, err = callWith(t, s, toolCall{session: "a", id: contract.ToolRead, args: contract.ReadArgs{Path: other}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantStatus(t, r, models.ToolResultStatusOK)
-	wantPathMetadata(t, r, other, "")
+	wantPathMetadata(t, r, other, "true")
 	if got := readFile(t, other); got != "changed\n" {
 		t.Errorf("the other Session's file reads %q", got)
 	}

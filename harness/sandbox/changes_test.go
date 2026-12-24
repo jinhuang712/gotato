@@ -148,7 +148,7 @@ func TestBashWalksAFolderOnce(t *testing.T) {
 	inner := filepath.Join(outer, "inner")
 	writeFile(t, filepath.Join(inner, "keep"), "x")
 	b := newBound(t, inner, outer, outer)
-	watched := localShellOf(t, b.Sandbox).watchedFolders(b.ws)
+	watched := distinctFolders(b.work.folders(b.ws))
 	if len(watched) != 2 || watched[0] != b.ws || watched[1] != outer {
 		t.Errorf("folders = %v, want the Workspace and the outer folder", watched)
 	}

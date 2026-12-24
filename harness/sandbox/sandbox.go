@@ -56,6 +56,11 @@ type Config struct {
 	// files the Agent keeps there. Required for the default local shell; may be
 	// empty when Executor is set or DisableShell is true.
 	ScratchDir string
+	// DataDir is the data directory of the Daemon, which holds what it keeps,
+	// such as the Records and the files of the messages. Nothing in it is of a
+	// person's work but a folder that a Session works in. Empty is none beside
+	// ScratchDir.
+	DataDir string
 	// DefaultWorkspace is the durable Gotato-owned directory used when a
 	// Session is unbound (Workspace returns ""). Unlike ScratchDir, it persists
 	// across idle Set Aside and Daemon restarts.
@@ -95,6 +100,8 @@ type Sandbox struct {
 	changing keylock.Locks
 	// scratch is the Scratchpads, in the scratch directory.
 	scratch *sessiondir.Dirs
+	// work tells what a person works on from what the Daemon keeps.
+	work work
 }
 
 // backend is an Executor with the optional interfaces it implements, each nil
@@ -141,7 +148,7 @@ func New(cfg Config) (*Sandbox, error) {
 			return nil, fmt.Errorf("sandbox: resolve the default workspace: %w", err)
 		}
 	}
-	return &Sandbox{cfg: cfg, backend: backendOf(cfg), system: runtime.GOOS, now: time.Now, scratch: sessiondir.New(scratchDir)}, nil
+	return &Sandbox{cfg: cfg, backend: backendOf(cfg), system: runtime.GOOS, now: time.Now, scratch: sessiondir.New(scratchDir), work: workOf(cfg)}, nil
 }
 
 // Close starts no more background tasks, stops those that run, and waits for

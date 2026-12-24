@@ -66,10 +66,13 @@ const SpillMark = "[Result cut: "
 // The keys of the facts a tool result carries in its Metadata. Code writes
 // them and a Client reads them, so no model token is spent on them.
 const (
-	// MetaPath is the real path of the file a call read or changed, whatever name
-	// the call has for it, so one file is one string here and in MetaChanged.
+	// MetaPath is the real path of the file a call read or changed, whatever
+	// name the call has for it, so one file is one string here and in
+	// MetaChanged.
 	MetaPath = "path"
-	// MetaScratchpad is "true" when the path lies inside the calling Session's Scratchpad.
+	// MetaScratchpad is "true" when the file is the Daemon's and not of the
+	// person's work: it lies in a Scratchpad, or elsewhere in the data
+	// directory.
 	MetaScratchpad = "scratchpad"
 	// MetaAdded and MetaRemoved are the lines a change added and removed, in
 	// decimal. A write that replaced a file too large to count gives neither.

@@ -123,6 +123,7 @@ func (l *Local) assemble(cfg Config) error {
 	// What asks the Harness here is built before it, and runs once harness.New
 	// has set it through Config.Ready.
 	l.sandbox, err = sandbox.New(sandbox.Config{
+		DataDir:          l.roots.base,
 		ScratchDir:       filepath.Join(l.roots.base, scratchDir),
 		DefaultWorkspace: defaultWS,
 		Workspace:        func(session models.SessionID) (string, error) { return l.Workspace(session) },

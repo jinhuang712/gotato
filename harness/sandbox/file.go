@@ -31,8 +31,8 @@ var (
 	errChanged  = errors.New("the file changed meanwhile; read it again")
 )
 
-// tooLargeError is why a file is not held in memory whole. bytes is what it has, or
-// 0 when it only turned out to have more than maxFileBytes.
+// tooLargeError is why a file is not held in memory whole. bytes is what it
+// has, or 0 when it only turned out to have more than maxFileBytes.
 type tooLargeError struct{ bytes int64 }
 
 func (e tooLargeError) Error() string {
@@ -47,8 +47,9 @@ func (e tooLargeError) Error() string {
 type file struct {
 	// path is absolute and cleaned, as the model named it.
 	path string
-	// real is where path leads, also when no file is there yet: the one name the
-	// file has for everyone but the model. lost is why path leads nowhere, or nil.
+	// real is where path leads, also when no file is there yet: the one name
+	// the file has for everyone but the model. lost is why path leads nowhere,
+	// or nil.
 	real string
 	lost error
 	// shown is how a result names it: relative to the workspace, or to the
@@ -56,6 +57,8 @@ type file struct {
 	shown string
 	// scratch is the Scratchpad when the file lies in it, or "".
 	scratch string
+	// kept is set for a file of the Daemon's, which is not of the person's work.
+	kept bool
 	// changing holds the files that a call changes now, for all Sessions.
 	changing *keylock.Locks
 }
@@ -64,6 +67,7 @@ type file struct {
 func (s *Sandbox) file(session models.SessionID, ws, path string) file {
 	f := file{path: s.resolvePath(session, ws, path), changing: &s.changing}
 	f.real, f.lost = placeOf(f.path)
+	f.kept = s.work.leavesOut(f.real, func() []string { return s.work.folders(ws) })
 	f.shown = f.path
 	if scratch, err := s.scratchpad(session); err == nil {
 		if rel, ok := below(scratch, f.path); ok {
@@ -77,8 +81,9 @@ func (s *Sandbox) file(session models.SessionID, ws, path string) file {
 	return f
 }
 
-// placeOf is the real path of the file that a write to path makes or changes, and
-// path itself with the reason when it leads nowhere, such as a link to itself.
+// placeOf is the real path of the file that a write to path makes or changes,
+// and path itself with the reason when it leads nowhere, such as a link to
+// itself.
 func placeOf(path string) (string, error) {
 	end, err := atomicfile.Resolve(path)
 	if err != nil {
@@ -88,11 +93,11 @@ func placeOf(path string) (string, error) {
 	return folder.Real(end), nil
 }
 
-// meta is the metadata every result about f carries. A file of the Scratchpad
-// is marked, so a Client does not count it to the person's work.
+// meta is the metadata every result about f carries. A file that the Daemon
+// keeps is marked, so a Client does not count it to the person's work.
 func (f file) meta() map[string]string {
 	meta := map[string]string{contract.MetaPath: f.real}
-	if f.scratch != "" {
+	if f.kept {
 		meta[contract.MetaScratchpad] = "true"
 	}
 	return meta
@@ -150,8 +155,8 @@ func readHead(path string, n int64) ([]byte, error) {
 type change struct {
 	old, now string
 	created  bool
-	// unread is set when the call replaced a file whose text nobody read, so old
-	// says nothing.
+	// unread is set when the call replaced a file whose text nobody read, so
+	// old says nothing.
 	unread bool
 }
 
@@ -159,7 +164,8 @@ type change struct {
 // folder when they are missing and keeping the mode of a file that is there, or
 // returns why nothing changed. It is the only way a tool changes a file. edit is
 // given what the file holds, or why that cannot be read, which is fs.ErrNotExist
-// when it is not there yet and a tooLargeError when it is too large to hold. It returns a failure for an err it cannot go on from.
+// when it is not there yet and a tooLargeError when it is too large to hold. It
+// returns a failure for an err it cannot go on from.
 //
 // [DATA-LOSS] the Sessions of a Daemon work on the same files, so one waits until the change of another is made.
 func (f file) change(edit func(old string, err error) (now, failure string)) (change, string) {

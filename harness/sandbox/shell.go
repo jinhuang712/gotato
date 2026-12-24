@@ -24,9 +24,10 @@ const taskIDBytes = 4
 type localShell struct {
 	// shell is the path of the shell.
 	shell string
-	// commandDir is Config.CommandDir, and folders is Config.Folders.
+	// commandDir is Config.CommandDir.
 	commandDir string
-	folders    func(workspace string) []string
+	// work tells which changes of a command are named.
+	work work
 	// trackLimit is the most files of one folder whose changes a command
 	// tracks.
 	trackLimit int
@@ -41,7 +42,7 @@ var (
 )
 
 func newLocalShell(cfg Config) *localShell {
-	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, folders: cfg.Folders, trackLimit: trackLimit}
+	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, work: workOf(cfg), trackLimit: trackLimit}
 }
 
 // findShell returns bash, or sh when no bash is found.
@@ -71,7 +72,9 @@ func (l *localShell) command(ws, scratch, line string) *exec.Cmd {
 // Run implements Executor. Its result names the files the command changed in
 // the workspace and in the folders a named Workspace binds.
 func (l *localShell) Run(ctx context.Context, req ExecRequest, out io.Writer) (ExecResult, error) {
-	watched := watchFolders(l.watchedFolders(req.Workspace), l.trackLimit)
+	folders := l.work.folders(req.Workspace)
+	skip := func(dir string) bool { return l.work.leavesOut(dir, func() []string { return folders }) }
+	watched := watchFolders(folders, skip, l.trackLimit)
 	f, err := l.start(req, out)
 	if err != nil {
 		return ExecResult{}, err
@@ -83,20 +86,6 @@ func (l *localShell) Run(ctx context.Context, req ExecRequest, out io.Writer) (E
 	}
 	res.Changed = watched.changed()
 	return res, nil
-}
-
-// watchedFolders are the folders to walk for a command in ws: the workspace and
-// the folders bound to it, by their real paths.
-func (l *localShell) watchedFolders(ws string) []string {
-	paths := []string{ws}
-	if l.folders != nil {
-		for _, dir := range l.folders(ws) {
-			if abs, err := filepath.Abs(dir); err == nil {
-				paths = append(paths, abs)
-			}
-		}
-	}
-	return distinctFolders(paths)
 }
 
 // StartBackground implements BackgroundExecutor. The task's output goes to a
