@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 574" width="880" height="574" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="t">Desktop apps: idle memory footprint</title>
+<desc id="d">Gotato Desktop d3fbd25e: 74.0 MB, 2 processes, 0.05% idle CPU; OpenCode Desktop v2.6.7: 412.0 MB, 2 processes, 98.45% idle CPU; PI-Desktop v0.25.1: 720.3 MB, 12 processes, 0.28% idle CPU; Claude Desktop v20.1351.0: 1,199.7 MB, 16 processes, 0.48% idle CPU; Codex Desktop ChatGPT.app v26.1218.51550: 1,459.3 MB, 21 processes, 0.32% idle CPU</desc>
+<rect x="0.75" y="0.75" width="878.5" height="572.5" rx="8" fill="#141417" stroke="#26262b" stroke-width="1.5"/>
+<rect x="45.23" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="39.49" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="33.74" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="28" y="32.74" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="28" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="28" y="44.23" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="33.74" y="49.97" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="39.49" y="49.97" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="45.23" y="49.97" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="45.23" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#fcfcfc"/>
+<rect x="50.97" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#fcfcfc"/>
+<rect x="50.97" y="44.23" width="5.03" height="5.03" rx="1.26" fill="#fcfcfc"/>
+<rect x="39.49" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#00add8"/>
+<text x="70" y="40" font-size="19" font-weight="600" fill="#f4f4f4" text-anchor="start">Desktop apps: idle memory footprint</text>
+<text x="70" y="60" font-size="13" font-weight="400" fill="#8a8a91" text-anchor="start">60 s idle sample · Apple M5 Pro, macOS arm64 · 2026-12-24 · lower is better</text>
+<text x="636" y="100" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="end">Footprint</text>
+<text x="704" y="100" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="end">vs Gotato</text>
+<text x="774" y="100" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="end">Processes</text>
+<text x="852" y="100" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="end">Idle CPU</text>
+<rect x="14" y="112" width="852" height="70" rx="8" fill="#00add8" fill-opacity="0.08"/>
+<text x="28" y="136" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start"><tspan>Gotato Desktop</tspan><tspan dx="8" font-size="12" font-weight="400" fill="#8a8a91">fresh</tspan></text>
+<text x="28" y="154" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">d3fbd25e</text>
+<text x="28" y="171" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="start">Pure Go / MyGo, zero cgo</text>
+<clipPath id="bar1"><rect x="262" y="126" width="13.79" height="20" rx="5"/></clipPath><g clip-path="url(#bar1)">
+<rect x="262" y="126" width="10.25" height="20" rx="0" fill="#00add8"/>
+<rect x="272.25" y="126" width="3.54" height="20" rx="0" fill="#008cb0"/>
+</g>
+<rect x="262" y="157" width="9" height="9" rx="2.25" fill="#00add8"/>
+<text x="277" y="166" font-size="12" font-weight="400" fill="#c8c8cd" text-anchor="start">window 55 MB</text>
+<rect x="375.8" y="157" width="9" height="9" rx="2.25" fill="#008cb0"/>
+<text x="390.8" y="166" font-size="12" font-weight="400" fill="#c8c8cd" text-anchor="start">Daemon 19 MB</text>
+<text x="636" y="152" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">74.0 MB</text>
+<text x="677" y="152" font-size="13" font-weight="600" fill="#f4f4f4" text-anchor="middle">1×</text>
+<text x="774" y="152" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">2</text>
+<text x="852" y="152" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">0.05%</text>
+<text x="28" y="210" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start"><tspan>OpenCode Desktop</tspan><tspan dx="8" font-size="12" font-weight="400" fill="#8a8a91">fresh</tspan></text>
+<text x="28" y="228" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">v2.6.7</text>
+<text x="28" y="245" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="start">Rust / Rune UI + Bun opencode-cli</text>
+<clipPath id="bar2"><rect x="262" y="200" width="76.79" height="20" rx="5"/></clipPath><g clip-path="url(#bar2)">
+<rect x="262" y="200" width="31.31" height="20" rx="0" fill="#3e3e45"/>
+<rect x="293.31" y="200" width="45.48" height="20" rx="0" fill="#595963"/>
+</g>
+<rect x="262" y="231" width="9" height="9" rx="2.25" fill="#3e3e45"/>
+<text x="277" y="240" font-size="12" font-weight="400" fill="#c8c8cd" text-anchor="start">Rune UI 168 MB</text>
+<rect x="389.6" y="231" width="9" height="9" rx="2.25" fill="#595963"/>
+<text x="404.6" y="240" font-size="12" font-weight="400" fill="#c8c8cd" text-anchor="start">opencode-cli 244 MB</text>
+<text x="636" y="226" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">412.0 MB</text>
+<rect x="650" y="210" width="54" height="23" rx="8" fill="#1d1d21"/>
+<text x="677" y="226" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">5.6×</text>
+<text x="774" y="226" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">2</text>
+<rect x="787" y="210" width="72" height="23" rx="8" fill="#ef4444" fill-opacity="0.08"/>
+<text x="852" y="226" font-size="14" font-weight="600" fill="#ef4444" text-anchor="end">98.45%*</text>
+<text x="28" y="284" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start"><tspan>PI-Desktop</tspan><tspan dx="8" font-size="12" font-weight="400" fill="#8a8a91">fresh</tspan></text>
+<text x="28" y="302" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">v0.25.1</text>
+<text x="28" y="319" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="start">Electron + Rust host core</text>
+<rect x="262" y="285" width="134.26" height="20" rx="5" fill="#3e3e45"/>
+<text x="636" y="300" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">720.3 MB</text>
+<rect x="650" y="284" width="54" height="23" rx="8" fill="#1d1d21"/>
+<text x="677" y="300" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">9.7×</text>
+<text x="774" y="300" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">12</text>
+<text x="852" y="300" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">0.28%</text>
+<text x="28" y="358" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start"><tspan>Claude Desktop</tspan><tspan dx="8" font-size="12" font-weight="400" fill="#8a8a91">active day</tspan></text>
+<text x="28" y="376" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">v20.1351.0</text>
+<text x="28" y="393" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="start">Electron</text>
+<rect x="262" y="359" width="223.61" height="20" rx="5" fill="#3e3e45"/>
+<text x="636" y="374" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">1,199.7 MB</text>
+<rect x="650" y="358" width="54" height="23" rx="8" fill="#1d1d21"/>
+<text x="677" y="374" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">16.2×</text>
+<text x="774" y="374" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">16</text>
+<text x="852" y="374" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">0.48%</text>
+<text x="28" y="432" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start"><tspan>Codex Desktop</tspan><tspan dx="8" font-size="12" font-weight="400" fill="#8a8a91">active day</tspan></text>
+<text x="28" y="450" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">ChatGPT.app v26.1218.51550</text>
+<text x="28" y="467" font-size="12" font-weight="400" fill="#8a8a91" text-anchor="start">Codex Framework</text>
+<rect x="262" y="433" width="272" height="20" rx="5" fill="#3e3e45"/>
+<text x="636" y="448" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">1,459.3 MB</text>
+<rect x="650" y="432" width="54" height="23" rx="8" fill="#1d1d21"/>
+<text x="677" y="448" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">19.7×</text>
+<text x="774" y="448" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">21</text>
+<text x="852" y="448" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">0.32%</text>
+<text x="28" y="512" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">* OpenCode Desktop v2.6.7: its Rune UI process held about 100% of one CPU core for over 2 min while idle.</text>
+<text x="28" y="532" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">Fresh: newly opened on an empty conversation. Active day: measured as it stood during a day of use.</text>
+<text x="28" y="552" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">scripts/desktop-compare.sh apps</text>
+</svg>
