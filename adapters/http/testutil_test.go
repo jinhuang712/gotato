@@ -210,19 +210,9 @@ func running(t *testing.T, in *instance, g *gate) (string, func() host.RunRespon
 		result, _ := in.runner.Run(context.Background(), host.RunRequest{SessionID: s.ID, Prompt: "hello"})
 		done <- result
 	}()
-	select {
-	case <-g.started:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Run never reached the model")
-	}
+	testkit.Receive(t, "the Run to reach the model", g.started)
 	return s.ID, func() host.RunResponse {
-		select {
-		case result := <-done:
-			return result
-		case <-time.After(5 * time.Second):
-			t.Fatal("the Run did not settle")
-			return host.RunResponse{}
-		}
+		return testkit.Receive(t, "the Run to settle", done)
 	}
 }
 

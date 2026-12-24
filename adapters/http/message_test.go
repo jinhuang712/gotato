@@ -267,11 +267,7 @@ func TestMessageWhileARunIsEndingRunsInTheNextRun(t *testing.T) {
 	go func() {
 		_, _ = a.runner.Run(context.Background(), host.RunRequest{SessionID: s.ID, Prompt: "hello"})
 	}()
-	select {
-	case <-gate.reached:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the Run never reached its release")
-	}
+	testkit.Receive(t, "the Run to reach its release", gate.reached)
 	type answer struct {
 		status int
 		body   []byte
@@ -287,19 +283,15 @@ func TestMessageWhileARunIsEndingRunsInTheNextRun(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 	close(gate.proceed)
-	select {
-	case got := <-answered:
-		var out struct {
-			Queued bool `json:"queued"`
-			Run    *struct {
-				FinalText string `json:"final_text"`
-			} `json:"run"`
-		}
-		if err := json.Unmarshal(got.body, &out); err != nil || got.status != http.StatusOK || out.Queued || out.Run == nil || out.Run.FinalText != "echo: again" {
-			t.Fatalf("message = %d %s, want 200 with a following Run answering \"echo: again\"", got.status, got.body)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the message never answered")
+	got := testkit.Receive(t, "the message to be answered", answered)
+	var out struct {
+		Queued bool `json:"queued"`
+		Run    *struct {
+			FinalText string `json:"final_text"`
+		} `json:"run"`
+	}
+	if err := json.Unmarshal(got.body, &out); err != nil || got.status != http.StatusOK || out.Queued || out.Run == nil || out.Run.FinalText != "echo: again" {
+		t.Fatalf("message = %d %s, want 200 with a following Run answering \"echo: again\"", got.status, got.body)
 	}
 }
 

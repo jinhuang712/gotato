@@ -11,7 +11,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
@@ -162,11 +161,7 @@ func TestSSEClientThatStopsReadingDoesNotSlowTheRun(t *testing.T) {
 
 	// The client reads again: it still gets every stored Event, once, in order.
 	close(w.gate)
-	select {
-	case <-served:
-	case <-time.After(30 * time.Second):
-		t.Fatal("the handler did not finish after the client went on")
-	}
+	testkit.Receive(t, "the handler to finish after the client went on", served)
 	got, last := storedFramesOf(t, w.text())
 	if last != "result" {
 		t.Fatalf("the stream ended with %q, want result", last)

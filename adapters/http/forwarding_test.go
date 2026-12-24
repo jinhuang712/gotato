@@ -57,11 +57,7 @@ func TestForwardDoesNotFollowARedirectOutOfTheAllowList(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { _, _ = a.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "go"}) }()
-	select {
-	case <-entered:
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for the writer's model call")
-	}
+	testkit.Receive(t, "the writer to call its model", entered)
 	defer close(release)
 
 	req := httptest.NewRequest(http.MethodPost, "/v1/sessions/"+s.ID+"/messages", bytes.NewBufferString(`{"text":"hi"}`))
