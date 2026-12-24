@@ -113,6 +113,7 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 	if err != nil {
 		return TaskReport{}, err
 	}
+	defer closeRunner(ctx, runner)
 	// The inspector rebuilds each Turn's Transcript in a store of its own and
 	// inspects it with the same Spec.
 	inspectStore := memoryStore()
@@ -120,6 +121,7 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 	if err != nil {
 		return TaskReport{}, err
 	}
+	defer closeRunner(ctx, inspector)
 
 	started := time.Now()
 	plays := runPlays(ctx, runner, cfg, task)
@@ -130,6 +132,18 @@ func runTask(ctx context.Context, cfg Config, task reftasks.Task) (TaskReport, e
 		fold.add(ctx, i, p)
 	}
 	return fold.finish(elapsed), nil
+}
+
+// closeTimeout bounds the write that takes a Runner's Liveness row away.
+const closeTimeout = 5 * time.Second
+
+// closeRunner ends runner, so that a store keeps no row of it that says it is
+// alive, and its warm Sessions are not beside the next task measured.
+func closeRunner(ctx context.Context, runner *host.Runner) {
+	// [LIVENESS] a workload that was interrupted still takes its rows away, so the time to do it is its own.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTimeout)
+	defer cancel()
+	_ = runner.Close(ctx)
 }
 
 // taskModel returns the Model a task plays against: the live one when the

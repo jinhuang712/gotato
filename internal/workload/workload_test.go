@@ -3,6 +3,7 @@ package workload_test
 import (
 	"context"
 	"math"
+	"path/filepath"
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -192,6 +193,27 @@ func TestFailedRunsAreAttributed(t *testing.T) {
 	if failures[0].Kind != workload.KindCheck || failures[0].Cause != workload.CauseModel ||
 		failures[1].Kind != workload.KindRun || failures[1].Cause != workload.CauseProvider || failures[1].Code != models.CodeModelFailure {
 		t.Fatalf("failures = %+v", failures)
+	}
+}
+
+// An Instance that ended leaves no row that says it is alive, so nothing waits
+// for it to expire.
+func TestAWorkloadLeavesNoInstanceBehind(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	st, err := store.NewFileStore(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := store.Store{Records: st, Liveness: st}
+	if _, err := workload.Run(t.Context(), workload.Config{Store: kept}, []reftasks.Task{reftasks.LookupTask(), reftasks.HistoryTask(10)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workload.RunRecapCheck(t.Context(), workload.RecapCheckConfig{Store: kept}, reftasks.PaymentsRecapCheck()); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := filepath.Glob(filepath.Join(dir, ".instances", "*.json")); err != nil || len(rows) != 0 {
+		t.Errorf("the store holds the rows %q, %v; want none", rows, err)
 	}
 }
 

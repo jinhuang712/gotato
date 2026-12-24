@@ -117,6 +117,7 @@ func RunRecapCheck(ctx context.Context, cfg RecapCheckConfig, check reftasks.Rec
 	if err != nil {
 		return RecapReport{}, err
 	}
+	defer closeRunner(ctx, runner)
 
 	r := recapRun{runner: runner, check: check, questions: questions}
 	r.report = RecapReport{Check: check.Name, Model: cfg.ModelName, Questions: len(check.Questions)}
