@@ -141,6 +141,27 @@ func TestExpiredRowTakesANewNameAndRefusesTheOldOne(t *testing.T) {
 	}
 }
 
+// A clock that is set back makes every renewal look new, so the guard takes a
+// renewal in the future as no proof, and the next one repairs it.
+func TestAClockSetBackDoesNotKeepADeadRowAlive(t *testing.T) {
+	ctx := context.Background()
+	c := clocktest.New(time.Unix(100_000, 0))
+	st := &flaky{Liveness: store.NewMemoryStore()}
+	row := New((&recorder{}).config(st, c))
+	t.Cleanup(func() { _ = row.Close(ctx) })
+	if err := row.Live(ctx); err != nil {
+		t.Fatal(err)
+	}
+	c.SetBack(time.Hour)
+	if err := row.Guard(row.Name()); err != ErrLapsed || !row.Lapsed() {
+		t.Fatalf("Guard after the clock was set back = %v, Lapsed = %v, want ErrLapsed", err, row.Lapsed())
+	}
+	c.Advance(3 * time.Second)
+	if err := row.Guard(row.Name()); err != nil {
+		t.Fatalf("Guard after the next renewal = %v", err)
+	}
+}
+
 func TestMarkDrainingIsCarriedByTheRow(t *testing.T) {
 	ctx := context.Background()
 	c := clocktest.New(time.Unix(1000, 0))

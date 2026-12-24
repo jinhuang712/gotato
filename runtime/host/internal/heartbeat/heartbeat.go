@@ -78,6 +78,13 @@ type Config struct {
 	OnBeat func(ctx context.Context)
 }
 
+// beat is one renewal sent to the store: its place in the order they were sent,
+// and the time, which the guard counts from.
+type beat struct {
+	number uint64
+	sent   time.Time
+}
+
 // Row is one Instance's Liveness row.
 type Row struct {
 	cfg Config
@@ -86,8 +93,10 @@ type Row struct {
 	started  bool
 	draining bool
 	closed   bool
-	lastSent time.Time
-	expired  bool
+	// beats counts the renewals sent, and last is the latest one that was stored.
+	beats   uint64
+	last    beat
+	expired bool
 	// instance is the name this Instance writes with. It changes when the row
 	// expired and the Instance registered a new one (see renew).
 	instance string
@@ -123,10 +132,19 @@ func (r *Row) newName() string {
 	return r.cfg.Label + "-" + text.NewID()[:8]
 }
 
+// next numbers the renewal that is sent now. The caller holds mu.
+func (r *Row) next() beat {
+	r.beats++
+	return beat{number: r.beats, sent: r.cfg.Clock.Now()}
+}
+
 // stale reports whether the last renewal is older than the TTL less guardMargin.
 // The caller holds mu.
 func (r *Row) stale() bool {
-	return clock.Since(r.cfg.Clock, r.lastSent) > r.cfg.TTL-r.cfg.TTL/guardMargin
+	margin := r.cfg.TTL / guardMargin
+	age := clock.Since(r.cfg.Clock, r.last.sent)
+	// [OWNERSHIP] a renewal in the future is one of a clock that was set back since, and says nothing of its age.
+	return age > r.cfg.TTL-margin || age < -margin
 }
 
 // Lapsed reports whether the Instance cannot show now that its row is alive:
@@ -207,15 +225,15 @@ func (r *Row) within(do func(ctx context.Context)) {
 func (r *Row) renew(ctx context.Context) error {
 	r.mu.Lock()
 	row := store.InstanceRow{ID: r.instance, Draining: r.draining, Address: r.cfg.Address}
+	beat := r.next()
 	r.mu.Unlock()
-	sent := r.cfg.Clock.Now()
 	err := r.cfg.Store.Beat(ctx, row, r.cfg.TTL)
 	r.mu.Lock()
 	switch {
 	case errors.Is(err, store.ErrExpired):
 		r.expired = true
-	case err == nil && sent.After(r.lastSent):
-		r.lastSent = sent
+	case err == nil && beat.number > r.last.number:
+		r.last = beat
 	}
 	closed := r.closed
 	r.mu.Unlock()
@@ -231,7 +249,9 @@ func (r *Row) renew(ctx context.Context) error {
 func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 	row := old
 	row.ID = r.newName()
-	sent := r.cfg.Clock.Now()
+	r.mu.Lock()
+	beat := r.next()
+	r.mu.Unlock()
 	if err := r.cfg.Store.Beat(ctx, row, r.cfg.TTL); err != nil {
 		return err
 	}
@@ -247,7 +267,7 @@ func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 	r.instance = row.ID
 	r.expired = false
 	r.reported = false
-	r.lastSent = sent
+	r.last = beat
 	r.mu.Unlock()
 	// [LIMITATION] the removal is best effort: an expired row that stays is not alive, only kept.
 	_ = r.remove(ctx, old.ID)

@@ -85,6 +85,17 @@ func (m *Manual) Advance(d time.Duration) {
 	}
 }
 
+// SetBack sets the clock back by d, as a machine's clock is set. Its timers
+// still fire after as long as they were armed for, as a machine's do.
+func (m *Manual) SetBack(d time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.now = m.now.Add(-d)
+	for _, t := range m.timers {
+		t.at = t.at.Add(-d)
+	}
+}
+
 // due returns the earliest armed timer that is due by target, or nil. The
 // caller holds mu.
 func (m *Manual) due(target time.Time) *timer {
