@@ -11,12 +11,14 @@ import (
 // size is the size of the Context r in the provider's tokens, sent with the
 // instruction and the tools of request: the input and output tokens the last
 // model call reported, plus what came after it at the rate of that count
-// (tokensAfter). With no reported usage it is an estimate.
+// (tokensAfter). With no reported usage it is an estimate. A reply that broke
+// off is passed over: its usage says what it had used by then, not what it holds.
 func (r reading) size(request models.ModelRequest) int {
 	messages := r.messages()
 	for i, message := range slices.Backward(messages) {
 		usage := message.Usage
-		if message.Role == models.RoleAssistant && usage.InputTokens+usage.OutputTokens > 0 {
+		whole := message.Role == models.RoleAssistant && message.StopReason != models.StopReasonCutOff
+		if whole && usage.InputTokens+usage.OutputTokens > 0 {
 			sent := requestBytes(request) + messagesBytes(messages[:i])
 			return int(usage.InputTokens+usage.OutputTokens) + tokensAfter(messagesBytes(messages[i+1:]), int(usage.InputTokens), sent)
 		}

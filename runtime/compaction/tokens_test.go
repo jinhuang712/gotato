@@ -55,6 +55,21 @@ func TestWhatCameAfterASmallRequestCountsAtMostATokenAByte(t *testing.T) {
 	}
 }
 
+// A provider may count a reply as it begins. One that broke off after that holds
+// more than its count, so the size is taken from the last whole reply.
+func TestTheCountOfAReplyThatBrokeOffIsNotTheSizeOfTheContext(t *testing.T) {
+	t.Parallel()
+	question, whole := models.UserMessage(strings.Repeat("x", 400)), models.AssistantMessage("ok")
+	whole.Usage = models.Usage{InputTokens: 100}
+	cut := models.AssistantMessage(strings.Repeat("y", 8000))
+	cut.StopReason, cut.Usage = models.StopReasonCutOff, models.Usage{InputTokens: 110, OutputTokens: 1}
+	told := models.Message{Role: models.RoleNotice, Notice: &models.NoticeInfo{Source: models.NoticeSourceGotato, Kind: core.NoticeReplyCutOff}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "cut off"}}}
+	rec := record.New(record.WithMessages(question, whole, models.UserMessage("more"), cut, told))
+	if _, due := compaction.AutoCompact(rec, compaction.Compactor{CeilingTokens: 1500, SoftCeilingTokens: -1}).PendingFor(models.ModelRequest{}); !due {
+		t.Fatal("8,000 bytes of a reply that broke off are not past a ceiling of 1,500 tokens")
+	}
+}
+
 // countedTurns are n Turns of one Run with 400 estimated tokens each, after which
 // the provider counted perTurn tokens more, and 9,000 of its own from the start.
 func countedTurns(n, perTurn int) []models.Message {
