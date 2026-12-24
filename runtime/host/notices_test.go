@@ -359,8 +359,11 @@ func TestAFailedWriteOfAnyExitIsRepaired(t *testing.T) {
 			base := testkit.MemStore()
 			faulty := &failOnceStore{StoreParts: testkit.PartsOf(base), failKind: tc.kind}
 			profiles := registry(t, profile.AgentProfile{Name: "echo", Model: testkit.DemoModel{}, Tools: []models.Tool{testkit.DemoEchoTool()}})
-			liveness := host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}
-			a := runnerOf(t, host.Config{Store: testkit.AsStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
+			// The Instance's time is the test's own, so a machine that stalls
+			// cannot let its row expire, which would end the Claim instead.
+			clock := newFakeClock()
+			liveness := host.Heartbeat{TTL: 24 * time.Hour, Wait: 30 * time.Millisecond}
+			a := runnerOf(t, host.WithClock(host.Config{Store: testkit.AsStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness}, clock))
 			b := runnerOf(t, host.Config{Store: base, Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
 
 			rec, err := a.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
@@ -378,10 +381,10 @@ func TestAFailedWriteOfAnyExitIsRepaired(t *testing.T) {
 			if !faulty.hit.Load() {
 				t.Fatal("the fault was not exercised")
 			}
-			testkit.Eventually(t, "the repair to release the Session", func() bool {
-				loaded, err := base.Records.Load(ctx, rec.ID)
-				return err == nil && !testkit.Held(loaded)
-			})
+			clock.Advance(liveness.TTL / 2)
+			if loaded, err := base.Records.Load(ctx, rec.ID); err != nil || testkit.Held(loaded) {
+				t.Fatalf("the repair left the Session busy (load: %v)", err)
+			}
 			if _, err := b.Run(ctx, host.RunRequest{SessionID: rec.ID, Prompt: "on the other instance"}); err != nil {
 				t.Fatalf("the other Instance cannot run the Session: %v", err)
 			}

@@ -150,7 +150,7 @@ type sessionPlan struct {
 // member killed between two prompts. Each Session ends with the Transcript
 // and the Events, in the same order and under the same numbers, that one
 // member gives for the same task. A client that follows each Session's stream
-// on an member that is not the writer reads the same Events.
+// on a member that is not the writer reads the same Events.
 func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 	tasks := reftasks.ReferenceTasks()
 	for _, kill := range []bool{false, true} {

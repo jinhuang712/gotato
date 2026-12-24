@@ -114,7 +114,7 @@ func TestConcurrentMessagesToOneSessionAreNeverInterleaved(t *testing.T) {
 	}
 }
 
-// An member killed in the middle of the traffic, while it holds a Claim: the
+// A member killed in the middle of the traffic, while it holds a Claim: the
 // Run it was running is lost and its client gets no 200; every Run that did
 // answer 200 landed once, followed by its reply; the Session the dead member
 // held is taken over by another member; and the proxy drops the dead one from

@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"io"
 	"math/rand/v2"
 	"net"
@@ -34,7 +35,7 @@ import (
 
 // ---- the instances ----------------------------------------------------------
 
-// killStore is an member's view of the shared store. Once dead it fails
+// killStore is a member's view of the shared store. Once dead it fails
 // every call, as a store does for a process that is gone.
 type killStore struct {
 	store.Records
@@ -198,7 +199,7 @@ func (c *cluster) coin() bool {
 	return c.random.IntN(2) == 0
 }
 
-// kill makes an member die: its store fails every call, and its server stops
+// kill makes a member die: its store fails every call, and its server stops
 // answering. The proxy learns it by the refused connection.
 func (c *cluster) kill(in *member) {
 	in.killed.Store(true)
@@ -224,7 +225,7 @@ type ringPoint struct {
 
 // hashProxy is the load balancer the documents describe: a consistent hash on
 // the session-id header, one retry on another member after a 503 marked not
-// run, and an member whose connection is refused leaves the ring. A request
+// run, and a member whose connection is refused leaves the ring. A request
 // whose connection broke after it was sent is not retried: it may have run. A request
 // with no header, one that creates a Session, goes to a random member.
 type hashProxy struct {
@@ -236,10 +237,12 @@ type hashProxy struct {
 	hashed   atomic.Int64
 }
 
+// hashOf spreads the points of a member over the whole ring. The names of its
+// points differ in the last digits alone, and a hash that mixes these badly, as
+// FNV does, leaves a member with nearly no Session or nearly all of them.
 func hashOf(s string) uint64 {
-	h := fnv.New64a()
-	_, _ = h.Write([]byte(s))
-	return h.Sum64()
+	sum := sha256.Sum256([]byte(s))
+	return binary.BigEndian.Uint64(sum[:])
 }
 
 func newHashProxy(backends []*backend, seed uint64) *hashProxy {
@@ -286,7 +289,7 @@ func (p *hashProxy) owner(key string) string {
 }
 
 // proxyTransport opens a connection for every request. A pooled connection to
-// an member that was just killed looks alive until the next write fails, and
+// a member that was just killed looks alive until the next write fails, and
 // that failure comes after the request may have been sent, so it is not
 // retried; a new connection is refused instead, which the proxy retries.
 var proxyTransport = &http.Transport{DisableKeepAlives: true}
@@ -357,7 +360,7 @@ type clusterCall struct {
 	sessionID string
 }
 
-// clusterSend makes one request, to the proxy or straight to an member.
+// clusterSend makes one request, to the proxy or straight to a member.
 func clusterSend(t *testing.T, base string, call clusterCall) reply {
 	t.Helper()
 	var raw []byte
