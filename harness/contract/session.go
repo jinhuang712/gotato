@@ -197,10 +197,15 @@ const SessionTitleBy = "title_by"
 // TitleByPerson is the SessionTitleBy of a title the person gave.
 const TitleByPerson = "person"
 
-// Message is the body of POST RouteMessages.
+// Message is the body of POST RouteMessages. One that finds no Run in flight
+// starts a Run of its own, with the RequestID, the Model and the Effort of a
+// Prompt; a Run in flight that takes the message keeps its own.
 type Message struct {
-	Kind string `json:"kind"`
-	Text string `json:"text"`
+	Kind      string `json:"kind"`
+	RequestID string `json:"request_id,omitempty"`
+	Text      string `json:"text"`
+	Model     string `json:"model,omitempty"`
+	Effort    string `json:"effort,omitempty"`
 	// Attachments are the files Text names.
 	Attachments []Attachment `json:"attachments,omitempty"`
 }

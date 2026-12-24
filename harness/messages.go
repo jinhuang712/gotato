@@ -45,9 +45,10 @@ func validateMessage(m contract.Message) error {
 // sayFromPerson hands a message to the Session: to the Run in flight, or to one
 // of its own.
 func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
+	own := contract.Prompt{RequestID: m.RequestID, Text: m.Text, Model: m.Model, Effort: m.Effort, Attachments: m.Attachments}
 	if m.Kind != contract.MessageInterrupt && !h.isAdmitted(id) {
 		// What a Run needs is checked before a file is kept.
-		_, err := h.startRun(ctx, id, askedByPerson, contract.Prompt{Text: m.Text, Attachments: m.Attachments}, nil)
+		_, err := h.startRun(ctx, id, askedByPerson, own, nil)
 		if !errors.Is(err, host.ErrBusy) {
 			return contract.Sent{}, err
 		}
@@ -67,7 +68,8 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 	message := saying{by: askedByPerson, kind: host.MessageKind(m.Kind), text: contract.JoinAttachments(body, attached)}
 	// An interrupt of a person is for the Run they see, and starts none.
 	if m.Kind != contract.MessageInterrupt {
-		message.prompt = contract.JoinAttachments(m.Text, attached)
+		own.Text, own.Attachments = contract.JoinAttachments(m.Text, attached), nil
+		message.prompt = own
 	}
 	queuedID, started, err := h.say(ctx, id, message)
 	if err != nil || started != nil {
