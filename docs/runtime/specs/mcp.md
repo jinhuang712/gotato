@@ -64,7 +64,7 @@ A call passes the Run's context to the SDK, so stopping the Run cancels the call
 | audio, a resource link, another resource | one line that names the content and its size |
 | a result marked as an error | a failed Tool Result whose content the model reads |
 
-`_meta` is copied without the key that marks Gotato's own text, so a server cannot write tagged text as the system. A transport or protocol failure never reaches the model in the SDK's words, which name URLs and hosts: it reads whether the call may have run, since that decides whether it may send the call again. When the server itself answers with an error, the model reads the server's words, such as which argument is missing. A tool that asks for input in the middle of a call gets no answer, because there is no person to ask, and the call ends with a failed result that says so.
+`_meta` is copied without the key that marks Gotato's own text, so a server cannot write tagged text as the system. A transport or protocol failure never reaches the model in the SDK's words, which name URLs and hosts: it reads whether the call may have run, since that decides whether it may send the call again. When the server itself answers with an error, the model reads the server's words, such as which argument is missing, and that the call may have run unless the error says that the server refused it. A tool that asks for input in the middle of a call gets no answer, because there is no person to ask, and the call ends with a failed result that says so.
 
 <a id="runtime-spec-mcp-authentication"></a>
 ## Authentication

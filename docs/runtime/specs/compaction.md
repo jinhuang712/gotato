@@ -149,7 +149,7 @@ The table shows what the default Builder, `CodeSegments`, writes for each thing 
 | the same with no Recap | the newest of them, in half the Segment at most, one line each: time, tool, its tool call recap if any, its other arguments cut short, `ok` or the error code, and `[result:<call_id>]`, a repeated call counted; a ref for the older ones; and the line `ref msg:<id>` after each message |
 | an image or a file | a placeholder that names its kind and size, where it stood, also in a folded Message |
 | facts supplied by a service | one escaped block of complete lines, tagged with the original Segment number |
-| a notice from the service | word for word; Gotato's own notices are left out |
+| a notice from the service | as a user Message, with the ref `msg:<message_id>` when it is folded; Gotato's own notices are left out |
 | a Run's other text, its reasoning, the tool results | nothing; the refs lead back to them |
 
 A Builder may use `CodeSegments.BuildWithFacts` to retain facts it derives from committed Messages. `SegmentInfo.Get` reads Session metadata when the store supplies that method. The block takes at most a quarter of the estimated Segment budget, including its wrapper and escaping. On overflow it keeps a prefix of whole lines followed by an omission marker. When even that marker and wrapper cannot fit, it leaves the block out. The Recap does not decide which facts fit. With no facts, the default rendering is unchanged.
@@ -195,7 +195,9 @@ soft   ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ �
        │   ✕ overflow: the provider refused the request as too long, at any size
 ```
 
-An overflow is the provider saying no, so it can happen below the ceiling when the size estimate was low. A Turn compacts at most once, so if the retry is refused again the Run ends instead of looping. If the entire tail must stay, the Runtime can still merge the oldest Segments. It uses the smaller of the policy budget and any limit the refusal names, converted at the measured or saved token rate. The Segments have a budget of their own, and a Run's first Turn that finds them past it merges alone (`past_budget`).
+An overflow is the provider saying no, so it can happen below the ceiling when the size estimate was low. A Turn compacts at most once, so if the retry is refused again the Run ends instead of looping. A merge that fails after a Segment was closed does not end it: the shorter request is sent. If the entire tail must stay, the Runtime can still merge the oldest Segments. It uses the smaller of the policy budget and any limit the refusal names, converted at the measured or saved token rate. The Segments have a budget of their own, and a Run's first Turn that finds them past it merges alone (`past_budget`).
+
+A transcript is also bounded in bytes (`Limits.MaxTranscriptBytes`), which images reach long before the window is full. Past half of the bound a Context is due as `past_ceiling`, and the kept tail takes at most a quarter of it, but never less than a Run's last Turn.
 
 The ceiling is the model's window less a reserve, unless the Agent sets its own. A negative ceiling turns the size trigger off, and with no window and no ceiling only an overflow compacts.
 

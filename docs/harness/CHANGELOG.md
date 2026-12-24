@@ -103,6 +103,36 @@ A Client moves past a stored Event whose kind it does not know, as a newer Daemo
 
 A Client that follows a conversation whose stream opens and fails again waits longer each time, up to 5 seconds, where it asked five times a second.
 
+A Stop reaches a Run that is only starting: the prompt is refused as one that did not run, and says who stopped it. It was answered 409, and the Run did all its work. A message sent while a Run is starting waits for it, and goes with it when that Run is stopped; it was refused as busy. Every refusal before a Run now says `not_run`, a blank prompt, an unknown effort and a missing file among them.
+
+A Run whose Daemon lost its name while the computer slept ends as interrupted, where it showed as going for good. A message left in the queue by a Daemon that is gone is dropped at the next look at the conversation.
+
+The Daemon numbers the files of a conversation, since it alone sees every message. Two Clients could each send an `Image #1`, and the model was told of the wrong one. The answer to a queued message gives its text as it was sent (`contract.Sent.Text`). A file that cannot be handed over is refused by its name.
+
+A Session's metadata names the last message another Agent sent into its queue, as `agent_message`, so a Client tells a helper's report from the person's own message. `timeline.State.Queue` and `Dropped` hold the person's alone, and `PutAwayDropped` takes what the person has read out of `Dropped`.
+
+`timeline.State.Context` and `Contents` are in the tokens the provider counted, as the model's window is, where they were estimates of 4 bytes a token. `Contents.Rate` turns another estimate of the same request into them. The front that a suggested soft ceiling is worked out with is counted alike, so a suggestion can change.
+
+The cost of a conversation counts a reply that broke off, which stood in the Run's total and in no row.
+
+A message that finds its Run over starts one with the model and the effort that the person chose, where it took those of the Run before.
+
+Breaking: `POST /daemon/v1/workspaces/{id}` takes `add_folder` or `remove_folder` in place of the whole list `folders`, so a change by the window keeps a folder that the Agent added meanwhile. `WorkspaceFolder.Dir` is the folder's real path.
+
+A message to a conversation whose folder was moved or deleted is refused with the folder's name and what helps, where it failed with "Internal Server Error".
+
+A pasted file that is taken back and sent to another conversation is kept for that one too; it went when the first conversation was deleted. Breaking for a Go program with an `AttachmentStore` of its own: `Put(folder, data)` is `Keep(folder, file)`, which takes every file of a message and says who keeps it.
+
+Reports of helpers that end at the same moment all show as reports; only the last did, and the others as messages of the person. What a spawn call says its helper used is the Run's own total, with its compactions.
+
+A file is prepared once, whichever way its message goes, and a refused message gives its number back, so a conversation no longer begins with `File 2`.
+
+A Client sorts a loss into three: the connection broke, the Daemon ends or ended, the Session is gone (`client.LossOf`). `Watch` ends as lost when nobody can bring its Daemon back or its Session was deleted; it waited for good. Every Client that `Connect` returns finds or starts another Daemon, also as soon as its own says that it ends. Breaking for a Go program: `ConnectConfig.Redial` is gone and `Version` is a function, asked before each search.
+
+The end of a Daemon has a time for each step, so a Client that reads nothing no longer takes the time in which the last titles are stored and the Daemon's row is removed. As one Daemon of two ends, a stream of a Run that it still finishes goes on to the end of that Run; it was cut without a word.
+
+A Daemon works in the person's home folder, whichever Client started it, and does not keep the folder of that Client in use.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 
@@ -199,6 +229,22 @@ Stopping a background task that does not end is an error that says so, and its S
 
 The key of a search service stays on its own server: a redirect to another one is refused. A search command of the person's own ends with all that it started, and its output is read up to what a result holds.
 
+A result that is JSON alone, as an MCP server may answer, is shown; the card said that there was no output.
+
+A server that a command starts outside its process group goes on, and the result says so; its next line of output ended it without a word. A search command that leaves a program behind gives its answer at once, where it failed after 2 seconds.
+
+Stopping a background task of another Daemon waits up to 5 seconds for its end, and a task that does not end says why; it failed after 1 second or with "Internal Server Error".
+
+A file that web_fetch keeps is named by the type its site states when the address does not fit it. A plain file beside the folders of skills is passed by, where it was shown as a broken skill.
+
+One file is one entry in the list of changed files, by its real path, whatever link a tool or a command reached it through. What lies in the Daemon's data directory is not of the person's work, for a command too, but for a folder there that a conversation works in: a command in the home folder listed Records and logs as changed.
+
+A picture that a tool of an MCP server brings is turned upright, shrunk to what the model reads and rid of its metadata, as `view` does. One that no model reads, or that is too large and cannot be made smaller, is a line that says why. A provider refused such a picture, and every later request of the conversation.
+
+The log of a background task stops at 64 MiB and says so in its last line, and a task counts as ended once its log is whole. `write` replaces a file of more than 64 MiB, and gives no counts of lines then; it was refused.
+
+The room for the images of one result goes to the smallest first, and a larger one is shrunk until it fits. A screenshot beside some icons became a line of text though most of the room was free.
+
 <a id="harness-changelog-configuration"></a>
 ### Configuration
 
@@ -258,6 +304,18 @@ An `AGENTS.md`, a `CLAUDE.md` or a skill that is a link out of its folder is not
 
 Approving a proposal of a rule that is approved already, such as by a request sent again, gives the same answer while the rule still says the same, where it was a conflict.
 
+A settings file in the middle of an edit takes nothing away: what `models.json`, `env`, `chatgpt.json` or a `workspace.json` said last holds, beside the problem. It was read as a file that states nothing, so a Run lost its provider or its folders. When such a file was never read well, a Run that needs it is refused with the file's problem, and the Daemon starts all the same.
+
+Setting or removing a key is a change of the provider, whichever of its variables holds the key. One that the environment would undo is refused with the variable's name; both were answered as done. The default model cannot be hidden. Clients are told whenever the models or the providers changed, also when a sign-in ended or a file was edited by hand.
+
+Stopping a Run while the sign-in with ChatGPT is renewed keeps the person signed in. A token that the plan refuses before its time is renewed, and the request is sent once more.
+
+The rules of a folder that a Workspace binds through a link hold for the files in it by either path, and are listed once.
+
+A `chatgpt.json` that does not parse stops no Run that the last reading still serves, and the next sign-in or renewal writes it whole. Signing in failed on it with the same words as the Run.
+
+An MCP server that Gotato starts works in the person's home folder. It worked in the folder of whichever window or command had started the Daemon, so a server with a relative path worked by chance: give it a full path.
+
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
 
@@ -288,6 +346,8 @@ Breaking Go API change in `harness/contract` and `harness/client`. The notices a
 Control+C exits 130 in every operation, such as a sign-in that is stopped; only a Run did. A folder that is not there, or an empty name of one, is a wrong use in every operation and exits 2: `session list --dir ""` listed the conversations of every folder.
 
 `gotato session history` shows a message as its sender wrote it, without the lines and the frame that the harness adds for the model.
+
+A command whose Daemon ends during its Run finds or starts another one and says how the Run ended, or ends with an error when there is none. It waited for good and said nothing.
 
 <a id="harness-changelog-model"></a>
 ### Model

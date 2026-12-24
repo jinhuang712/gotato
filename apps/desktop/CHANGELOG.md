@@ -70,6 +70,14 @@ An answer that comes late leaves the keyboard and the view with you: a refused m
 
 A refused answer to a suggested rule is said with that rule, where it stood under whichever one the card had turned to. Korean keeps the spaces between its words on the cards and beside a file in the composer. A file in a draft that you take to another conversation gets the next free number there, where two files could share a name.
 
+A conversation whose stream broke during a task follows the list of conversations, where it said `Working` for good and the next message did not use the model you had picked. It keeps what it showed while it cannot be read again.
+
+A message whose answer was lost says "It is not known whether the message arrived." until the conversation shows it. It was given back as not sent, and sending it again could send it twice.
+
+The report of a helper no longer shows as a message from another window. A message that did not go is told once, and no longer again in every new window. A file that is gone is named: "b.png is not there".
+
+A conversation that another window or a command deleted is let go, with "The conversation was deleted." It said that it was reconnecting for good. What you typed stays in the composer, and a message that was not sent shows among those of new conversations.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
@@ -121,6 +129,8 @@ Of two quick changes of one thing, such as a title or a default model, the last 
 
 The `PATH` that the Agent's commands get from your login shell holds that path alone. A greeting of the shell became part of it, and a program the shell's profile left running held it back.
 
+The window reads its lists once the Daemon tells it of changes, so what changes while it connects shows. It says that the connection is up from that moment and no sooner.
+
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
 
@@ -153,6 +163,8 @@ Preferences that are a link stay a link, and the file it leads to is the one tha
 An MCP server that waits for its next use is `Idle` in Settings too, where it was `Not connected`. Leaving the Models page that opens on a first start leads to the conversation, as leaving every other page does. A shortcut that ends in a backslash and is refused is named as you wrote it, and the help of `gotato config` has every description in one column.
 
 A model that is connected while the window is open has its size in Settings and its limits on the Context page at once. A size shows as you state it and goes back when it is refused, and its box follows a suggestion you take beside it. A size that was mistyped is said on the Models page alone, and not over the composer too.
+
+`Default` in a size box asks once, and a mistyped size leaves the page once it is put right. The folder of a Workspace that you add or remove changes alone, so one that the Agent added meanwhile stays.
 
 <a id="desktop-changelog-inspection"></a>
 ### Inspection
@@ -203,6 +215,8 @@ The reason of a missed cache is found against the same Turn as the miss itself, 
 A Segment is named by the first line of its Recap as the conversation draws it. The name kept half of a bold mark, and a first line such as `#12 is fixed` was skipped. The Context card counts past 100% when a request was larger than the window, where it stopped there.
 
 A comparison with HEAD that takes too long says so, where it said that there is no HEAD. Escape leaves the list of the tasks at the first press after the task of a full log is gone.
+
+The Context card, the Context page, the Segments and what the MCP servers take are in the tokens the provider counts, as the model's window is. They were estimates, too low for a Claude model, so the card stayed calm until the conversation was compacted.
 
 <a id="desktop-changelog-model"></a>
 ### Model

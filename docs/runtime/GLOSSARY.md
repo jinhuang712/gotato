@@ -95,7 +95,7 @@ Each package declares its Extensions in `extensions.go`; [specs/ARCHITECTURE.md]
 | **ReadBack** | What makes the originals Gotato moved out of the Context readable again: a ToolSource that offers `read_result` and `read_segment`, and the one owner of the Page size.<br>**In code:** `core.ReadBack`, `core.WithReadBack`; the default is `compaction.ReadBack{Originals, PageSize, Location}`; an AgentProfile may replace it with `profile.AgentProfile.ReadBack`. |
 | **Page size** | The most one page of a read holds, in bytes: 32 KiB, about 8K tokens, by default. The spill threshold, the pages a preview counts and the pages of both read tools all use this one number.<br>**Not:** page limit<br>**In code:** `core.ReadBack.PageBytes`, `compaction.DefaultPageBytes` |
 | **Originals** | Where a ReadBack reads the originals from: a Message by its Ref, and the Messages a Segment closed.<br>**In code:** `compaction.Originals` (`Ref`, `Segment`), `compaction.OriginalsOf`; `ErrNoOriginal`, `ErrRemoved` |
-| **Ref** | The name of one original a Segment or a spilled result points to: `result:<call_id>` for a Tool Result, `msg:<message_id>` for a user or assistant Message, `calls:<segment>.<group>` for the Tool calls between two Messages of a Segment. The form is a contract, since a Segment carries it forever.<br>**Not:** id, link<br>**In code:** the package `ref` in `core/ref`: `ref.Result`, `ref.Message`, `ref.Calls`, `ref.Parse`, `ref.Safe` |
+| **Ref** | The name of one original a Segment or a spilled result points to: `result:<call_id>` for a Tool Result, `msg:<message_id>` for a user or assistant Message or a notice, `calls:<segment>.<group>` for the Tool calls between two Messages of a Segment. The form is a contract, since a Segment carries it forever.<br>**Not:** id, link<br>**In code:** the package `ref` in `core/ref`: `ref.Result`, `ref.Message`, `ref.Calls`, `ref.Parse`, `ref.Safe` |
 
 <a id="runtime-glossary-hosting"></a>
 ## Hosting
@@ -201,4 +201,4 @@ The changelog names packages as they were when each change was made. Read them t
 | model profile (the model's description) | Model config and Model facts |
 | `gotato.instruction`, `gotato.compact_ceiling` (metadata keys) | none; another instruction or ceiling is another Agent |
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

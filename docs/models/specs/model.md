@@ -93,7 +93,7 @@ A delta carries the phase its provider gave it, `commentary` or `answer`, and so
 
 A `wire.API` writes one request and reads its reply, and does nothing else: it never sends, retries or classifies. A new protocol is one type outside Gotato, passed to `wire.New`: it reuses the connection, the retry and the classifier, and no vendor SDK enters your service. Nothing under the wire reads its bytes, so the wire keeps the rule that a request only grows at its end for its own bytes.
 
-The shipped wires first make a request sendable, in one step for all of them, so a wire says only how a request is written. That step leaves out Messages with nothing in them and the reasoning another provider signed, which it tells by the shape of what was signed, and it refuses a Tool Result that names no call. It settles the ID of each call and of its Tool Result: a wire whose provider takes only letters, digits, `_` and `-` sends any other ID in that form, and the Chat Completions wire sends an ID back as it was written, since some models read their own. A request sends the Sampling it names: whoever makes it lays the model's defaults under its own (`Sampling.Over`), as the Session does.
+The shipped wires first make a request sendable, in one step for all of them, so a wire says only how a request is written. That step leaves out what a provider refuses for good: a Message with nothing in it, a text of white space alone, and a reply of reasoning alone. What a provider signed goes back to the model and the endpoint that signed it and to no other, and the item ID of a call only beside its reasoning. The step refuses a Tool Result that names no call. It settles the ID of each call and of its Tool Result: a wire whose provider takes only letters, digits, `_` and `-` sends any other ID in that form, and the Chat Completions wire sends an ID back as it was written, since some models read their own. A request sends the Sampling it names: whoever makes it lays the model's defaults under its own (`Sampling.Over`), as the Session does.
 
 The table shows how the facts steer a shipped wire, and where each wire puts an image of a Tool Result.
 
@@ -153,7 +153,7 @@ A cut after output, or an error told after it, is sent again only when its calle
                                     (text kept as a log)   (the whole new reply)
 ```
 
-The first reply stays on the Record as a Cut-off reply, only as a log: no notice follows it, so the Context never sends it to a model. A reader that sees `model_retried` throws away the deltas since the last `reply_started`. A caller that reads the Client with no Session gets a Retryable error instead, because sending again would show it the same output twice. When the attempts run out, the Run fails with `model_failure`, and the reply cut last is kept with a notice of the cut, which the model of the next Run reads.
+The first reply stays on the Record as a Cut-off reply with what it used, which counts for the Run, only as a log: no notice follows it, so the Context never sends it to a model. A reader that sees `model_retried` throws away the deltas since the last `reply_started`. A caller that reads the Client with no Session gets a Retryable error instead, because sending again would show it the same output twice. When the attempts run out, the Run fails with `model_failure`, and the reply cut last is kept with a notice of the cut, which the model of the next Run reads.
 
 <a id="models-spec-model-reasoning-goes-back"></a>
 ## Reasoning goes back for the current Round
@@ -179,7 +179,7 @@ The model bridge answers two questions by method, and the core reads only those.
    │ ctx ended?      ─▶ canceled / deadline_exceeded   (Run's ctx, or the call's deadline)
    │ stream ended without done ─▶ model_protocol_failure
    │ coded protocol_failure, invalid_argument or not_supported ─▶ kept as it is
-   │ ContextOverflow() true ─▶ context_overflow        (400/413 whose words say "too long" or "too many images")
+   │ ContextOverflow() true ─▶ context_overflow        (any 413; a 400 that says "too long" or "too many images")
    └ anything else ─▶ model_failure, Retryable = err.Retryable()
 ```
 

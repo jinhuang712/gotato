@@ -64,6 +64,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: The estimate of a request counts the bytes the model reads, once; it counted a Tool Result's text twice, a reasoning signature and the JSON around each Message, and a user message a Segment kept word for word as history.
 - Changed: What came after the last reply counts at the rate of the provider's count of the request that reply answered, at most a token a byte; it counted 4 bytes a token.
 - Fixed: `compaction.ReadBack.Tools` offers `read_segment` alongside `read_result` from Turn 1 for tool-bearing agents (returning a clean message before any Segment closes) instead of adding it after the first compaction, eliminating the Compaction #1 tool-list cache invalidation.
+- Fixed: A Tool Result of JSON over one page is spilled like text, as an MCP server's `structuredContent` or a typed `NewFuncTool` gives it; up to 4 MiB of it went whole into every request.
 
 <a id="runtime-changelog-compaction"></a>
 ### Compaction
@@ -112,6 +113,14 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A folded message in a Segment keeps the images after its cut, and its end is the end of its last text also when that is JSON.
 - Fixed: A Recap whose reply breaks off, ends in an error or never ends is dropped, and what it used is in `Compaction.RecapUsage`; a broken one lost its usage, one that ended in an error was taken for whole, and an endless one had no bound.
 - Breaking: `Compaction.RecapError` is no longer `skipped_overflow`; a `ModelRecap` that is given no Context fails with `invalid_argument` whatever the compaction's reason. Only a direct `Compact` with the reason `overflow` and no `WithRecapContext` said it.
+- Fixed: The size of a Context is taken from the count of the last whole reply; a reply that broke off says only what it had used by then, so the size came out too small.
+- Fixed: A fork reads back the messages it began with, also once they are closed into a Segment; the Segment came back without them. A Segment whose messages are no longer all in the Record says so.
+- Added: `read_result` reads a notice by the ref that a folded notice names, and a search labels it `system:<kind>`.
+- Fixed: After a refusal as too long, a merge that fails no longer ends the Run when a Segment was closed: the shorter request is sent once.
+- Changed: A Context past half of `Limits.MaxTranscriptBytes` is compacted as `past_ceiling`, and its tail keeps at most a quarter, but always the last Turn of a Run. A Run that looked at many images ended with `limit_exceeded`, and so did every later prompt.
+- Fixed: `RunResponse.Compacted` is true for a Run that only merged Segments.
+- Fixed: The bound in bytes holds the kept tail only of a compaction that the bytes made due or that follows a refusal as too long. Any other keeps what the Cutter or `KeepMessages` says, large images too.
+- Fixed: A Trigger that failed is not asked again in the same Turn.
 
 <a id="runtime-changelog-go"></a>
 ### Go
@@ -194,6 +203,14 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A message that waited and then starts a Run is reported once, as committed or as dropped; a Run that compacted and then failed reported it as both.
 - Fixed: `Session.Close` gives a Journal that does not answer 10 seconds for each message that still waits, and then goes on; it waited for good.
 - Fixed: A Tool's argument that may be null can be null, also when its schema names required members; the check took `required` to ask for an object and refused the call. Only `type` says what a value has to be.
+- Fixed: The usage of a Run counts a reply that broke off and was sent for again, and the `reply_cut_off` of it says what it used; both left it out.
+- Changed: `Runner.Settle` also ends what a gone Instance left between two Runs, a queued message and its Claim, and reports true for that.
+- Fixed: A Run past its deadline on a Model that ignores its ctx is answered once it ended, with its ID and its usage; it was answered with neither, and an empty Run followed.
+- Fixed: A fork at an Entry inside a rewind stands after the rewind; it kept the history the rewind had left.
+- Changed: A message that is refused for a full queue or for its size says that it did not run.
+- Changed: The usage of `turn_ended` is that of all requests of the Turn, a reply that was replaced before its first text among them, so the Turns that ended add up to their Run. It was that of the last reply, which its own `reply_ended` or `reply_cut_off` says.
+- Fixed: A Message that a Session starts with and that has no ID gets one, so it is read back once it is closed into a Segment; the model was told that it was removed.
+- Fixed: A Record made of a `Document` names the Record whose log holds what its Segments closed and its spilled results; it could take Entries of its own log for them.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
@@ -225,6 +242,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: `GET …/events` answers 500 when an Event cannot be encoded; it answered 200 with half a body.
 - Added: `host.RetryAfterOf` reads how long a refused caller should wait, as `host.WriterOf` reads the writer's address, and `http.RecordEpochHeader` names the header `Record-Epoch`.
 - Fixed: `POST /v1/sessions/{id}/runs/stream` sends a comment line while its Run is silent, as the Session's stream does, so a proxy with an idle limit does not cut it and cancel the Run.
+- Changed: A client that takes longer than 30 seconds to read one frame of a stream is cut. A reader of a Session resumes after its last Event; one that holds the stream of a Run ends that Run, as any that drops it does. Such a client held the handler and the server's `Shutdown` for as long as its connection stood.
 
 <a id="runtime-changelog-0-3-0-2026-11-29"></a>
 ## 0.3.0 — 2026-11-29
@@ -399,6 +417,7 @@ Package names in the entries are as they were when each change was made, and the
 - Added: `WithSequentialWrites()` marks every tool above `read` as `Sequential`.
 - Fixed: With `WithListCache`, a tool listing that fails no longer loses the server's `list_changed`, so the next resolution lists again.
 - Fixed: The model reads why an MCP server refused a call, such as a missing argument, where it read that the call failed and may have run.
+- Fixed: The model reads that a call may have run when the server answered it with an error, unless the error says that the server refused the call; it read the server's words alone.
 
 <a id="runtime-changelog-library"></a>
 ### Library

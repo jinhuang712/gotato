@@ -15,14 +15,14 @@ The harness takes a person's keys, model choices, MCP servers, web search servic
 <a id="harness-spec-configuration-keys-and"></a>
 ## Keys and ChatGPT sign-in
 
-A provider is connected when its key is in `~/.config/gotato/env` or in the process environment under the provider's variable (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, and so on). `env` is read again for each Run, so adding or changing a key requires no restart.
+A provider is connected when its key is in `~/.config/gotato/env` or in the process environment under the provider's variable (`ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, `GEMINI_API_KEY`, and so on). `env` is read again for each Run, so adding or changing a key requires no restart. The process environment counts first, and a change of a key that it would undo is refused.
 
 A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT instead (`chatgpt` provider): tokens live in `~/.config/gotato/chatgpt.json` and refresh when a Run needs them. A refresh that fails for now leaves the token in use until it ends; only a refused one asks for a new sign-in. Cost is tracked at the API's rates for the OpenAI model of the same name so runs remain comparable. The sign-in follows OpenAI's flow for local open-source apps (`gotato config providers sign-in chatgpt` or **Continue with ChatGPT** in Settings); the harness never opens a browser itself and prints or shows the URL to open.
 
 <a id="harness-spec-configuration-models-file"></a>
 ## Models file (`models.json`)
 
-`~/.config/gotato/models.json` names the default model and effort, the models shown in selectors, soft compaction ceilings, and any provider or model overrides over the built-in catalog. A provider named there overlays the catalog's provider of the same ID; one the catalog lacks keeps only the facts stated in the file (never inheriting facts from a catalog model of the same name). Unknown or misspelled keys are reported as problems without discarding valid entries. A value of the wrong form is a problem too, and Gotato changes the file only after the person puts it right.
+`~/.config/gotato/models.json` names the default model and effort, the models shown in selectors, soft compaction ceilings, and any provider or model overrides over the built-in catalog. A provider named there overlays the catalog's provider of the same ID; one the catalog lacks keeps only the facts stated in the file (never inheriting facts from a catalog model of the same name). Unknown or misspelled keys are reported as problems without discarding valid entries. A value of the wrong form is a problem too, and Gotato changes the file only after the person puts it right. While the file cannot be read, what it said last holds, and a Run is refused with the problem when it was never read. The same holds for `env`, `chatgpt.json` and a `workspace.json`.
 
 | Of | Key | States |
 |---|---|---|
@@ -41,7 +41,7 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 | | `key`, `env` | the variable that holds its key, named with letters, digits and underscores, and further ones to try |
 | | `models` | its models, by ID |
 | a model | `name`, `released` | its name, and the day it came out, which orders the newest first |
-| | `window`, `output` | its context window and its longest reply, in tokens |
+| | `window`, `output` | its context window and its longest reply, in tokens; an `output` as long as the window says nothing, and the provider's default holds |
 | | `efforts` | the efforts it takes, least first |
 | | `rates` | its prices in dollars per million tokens: `input`, `cache_read`, `cache_write` and `output`, and under `tiers` the same past a prompt of `above_tokens` |
 | | `inputs` | what it takes: `["text", "image"]` for a model that takes images |
@@ -64,7 +64,7 @@ For each model, the Daemon computes a suggested `soft_ceiling_tokens` value from
 
 | An entry of `mcpServers` | Means |
 |---|---|
-| `command`, `args`, `env` | a program the Daemon starts and speaks to over its input and output, with the Daemon's environment and `env` |
+| `command`, `args`, `env` | a program the Daemon starts and speaks to over its input and output, with the Daemon's environment and `env`, in the person's home folder |
 | `url`, `headers` | an endpoint spoken to over streamable HTTP, sent `headers` with every request |
 | `disabled` | the server stays in the file, gives no tools and starts nothing |
 | `disabledTools` | a new Run cannot use these tool names. A Run already in flight keeps the selection it started with |
@@ -87,7 +87,7 @@ Configuration is composed across three layers (`harness/registry` and `harness/w
 
 Rules add up (Global, then Workspace, then bound folders) in full with no file-size cap. A link that leads out of its folder is not read and is named as a problem, except in `~/.config/gotato/`, whose links the person made; skills override by name (Folder overrides Workspace, which overrides Global) and load on demand: the model runs `skill.<name>` with `call`. Beside `AGENTS.md`, Gotato-specific atomic behavioral rules live one Markdown file per rule under `~/.config/gotato/rules/<slug>.md` (Global) and `<workspace>/.gotato/rules/<slug>.md` (plain folders, named Workspaces, and bound folders) with optional strict YAML frontmatter (`description`, `required`, `priority`, `enabled`, `paths`). Always-on atomic rules render deterministically inside `<user_rules>` (with Global required rules explicitly taking precedence over workspace or folder conflicts); path-scoped rules stay dormant until a file tool (`read`, `write`, `edit`, `view`) touches a matching path or a shell command changes one (a file only read through the shell activates none), appending once per active tail via `rules_activated` and re-activating after compaction.
 
-A Session keeps the real path of its folder, with links followed and in the letters the folder was made with, so it is one folder however a person came to it. A bound folder of a named Workspace keeps the path the person wrote.
+A Session keeps the real path of its folder, with links followed and in the letters the folder was made with, so it is one folder however a person came to it. A bound folder of a named Workspace is shown by the path the person wrote and known by its real path.
 
 A Session may also start unbound (`workspace == ""`), loading only the Global layer while executing tools in a durable Gotato-owned default workspace directory (`~/.gotato/workspace/`, never swept like Scratchpads), and assign, switch, or detach a folder or named Workspace between Runs via `POST /daemon/v1/sessions/{id}/workspace`. Optional experimental features live in `~/.config/gotato/experimental.json` (`harness/experimental`). When `remember` is enabled, `/remember` distills rules in the main Session (the message keeps the person's words, and the instructions for the model follow them in a `<remember_instructions>` block that a Client never shows) and the `remember` tool queues non-blocking proposals in `~/.gotato/rule_proposals.json` (`harness/proposals`) for optimistic-revision-checked approval. A newer proposal for the same rule dismisses the pending older one, and a proposal whose `paths` match every file becomes an always-on rule. The model runs `remember` with `call`. Turning the feature on or off counts at the next Run of every conversation, whose model is told in a `tools_offered` notice. To preserve provider prompt-cache prefixes across Runs and Workspaces, the fixed instruction stays globally static while `<workspace>`, `<instructions>`, `<user_rules>`, `<folder_instructions>`, and `<skills>` are delivered in an append-only `<system:workspace_context>` notice at Run 1, updated via append-only tail notices (batched `rules_changed`, `rules_activated`, `skill_changed`, `tools_offered`, and `workspace_context` deltas), and mechanically rebased whenever compaction closes earlier history.
 

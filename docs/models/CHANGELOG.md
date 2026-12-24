@@ -59,5 +59,18 @@ What changed in the model layer, from the user's side, newest first. An entry is
 - Fixed: The connection of a complete reply serves the next Turn; most Turns opened a new one.
 - Fixed: A Session goes on with another provider when its call IDs hold characters that provider refuses, such as `functions.read:0`: the Responses, Anthropic Messages and Gemini wires send such an ID in a plain form.
 - Fixed: `Usage.TotalTokens` is the input and the output when a chat or Responses server names no total, and cached tokens are never more than the input.
+- Fixed: What a reply used is told as its provider says it, and before the failure of a reply that broke off. A Claude reply that was stopped and a Responses reply that failed had no usage, and the usage of a reply was lost when its request was sent again.
+- Changed: `models.TextOf` takes the JSON Parts of a Message as the text they are to a model; it left them out.
+- Fixed: A call ID with a bar in it, such as `echo|0`, is sent as it is on every wire that takes it; it was cut at the bar, so two calls could become one.
+- Changed: A wire tells the arguments of a call as they were written, which is nothing or `null` for some calls that take none, and `models.ReplyBuilder` makes `{}` of those. The last call of a reply that the output limit cut off runs when its `{}` was written; it was refused.
+- Fixed: A call that the output limit cut off before it had a name is left out on the Chat Completions wire, as on the Responses wire; it failed the reply.
+- Fixed: A reply of reasoning alone, and a text of white space alone, are sent to no provider. Some refuse them, and then every later request of the conversation.
+- Changed: What a provider signed goes back only to the model and the endpoint that signed it. After a change of model the new one was sent the old one's and could refuse the conversation. The writer stands before the provider's bytes in `Signature`, so an older Gotato that opens a new Record leaves the reasoning out.
+- Fixed: The item ID of a Responses call goes back only with the reasoning it came with, since the provider asks for the two together.
+- Fixed: A Claude reply that ends inside a Tool call runs the call, or fails when its arguments are not whole; the Run ended with an empty answer.
+- Changed: Any HTTP 413, and Anthropic's refusal of a large image among many, is a request that is too long, so the conversation is compacted and sent again; it failed for good.
+- Changed: A model whose stated output is as long as its window is asked for no length, except on the Anthropic wire, which needs one.
+- Changed: The catalog knows the image limits of a Claude model at every provider that serves it on the Anthropic wire.
+- Fixed: A caller that hears of no retry, such as the one that writes a Recap, is told what every attempt used and not what the last one did.
 
 <!-- pmo-doc: 0.2.4 -->

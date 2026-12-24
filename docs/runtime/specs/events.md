@@ -49,7 +49,7 @@ The writer that numbers Events holds the span of the Run: it opens when `run_sta
 <a id="runtime-spec-events-what-a-turn-s"></a>
 ## What a Turn's Context is made of
 
-`context_built` carries, next to its prefix hash and sizes, the request part by part, each with an estimate in tokens, as [context.md](context.md#runtime-spec-context-the-request-by-part) lays them out. A part is an estimate, and the provider's count of the same request, in the `turn_ended` that follows, is its size.
+`context_built` carries, next to its prefix hash and sizes, the request part by part, each with an estimate in tokens, as [context.md](context.md#runtime-spec-context-the-request-by-part) lays them out. A part is an estimate, and the provider's count of the same request, in the usage of the reply that follows, is its size. The usage of `turn_ended` is that of all requests of the Turn.
 
 <a id="runtime-spec-events-what-a-reply-s-text"></a>
 ## What a reply's text is
@@ -134,4 +134,4 @@ A client that lost its connection resumes on any instance with the last number a
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [The store is the only truth](../DESIGNS.md#the-store-is-the-only-truth) and [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen), *Events*, and decisions *Events are typed values, written before they are sent, and no subscriber slows a Session*, *Every step is written as it happens, as facts and a log*, *Every Entry is an Event, and the Record is the Session's Event log*, *Gotato ships no machine, no command-running tool, no tool catalog and no client* and *The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.4 -->

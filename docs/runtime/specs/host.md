@@ -88,7 +88,7 @@ Who may claim a Session depends on whether its last Writer is still using it.
 
 A live holder is waited for, even a draining one, because taking its Session would fence a Run that is about to be saved. A dead holder costs one expiry. What the dead Writer only had in memory, a queued message or the Step in flight, is gone, and its caller sends it again.
 
-A caller that only wants to finish a dead Writer's open Run without starting a new one calls `Runner.Settle`. When no Run is open it writes nothing to the Record or to Liveness and returns `false`; when another live Instance holds the Session it returns `not_writer` with that Instance's address; otherwise it claims, interrupts the open Run, and releases the Claim in one conditional write without loading an AgentProfile or keeping a warm copy.
+A caller that only wants to end what a dead Writer left, without starting a Run, calls `Runner.Settle`: an open Run, or between two Runs the queued messages and the Claim. When nobody holds the Session it writes nothing to the Record or to Liveness and returns `false`; when another live Instance holds it, it returns `not_writer` with that Instance's address; otherwise it claims, ends what was left, and releases the Claim in one conditional write without loading an AgentProfile or keeping a warm copy.
 
 <a id="runtime-spec-host-a-warm-session-is-a"></a>
 ## A Warm Session is a cache

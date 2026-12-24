@@ -25,7 +25,7 @@ The harness has 18 terms of its own:
   - In code: `harness/postoffice`.
   - Not: the signals to a Client on the Daemon's events route, which the code names notices too (`contract.Notice`).
 - **Safe Point**: A Run boundary (in-flight tool call settled and Turn committed to Record) where a draining Daemon cleanly persists state and hands off Writer ownership.
-- **Scratchpad**: The folder of one Session on the machine its tools run on, removed when the Session is deleted. It holds the log of a background task, the whole of an output the shell cut, and the temporary files the Agent keeps there. The Agent names it `$GOTATO_SCRATCHPAD`.
+- **Scratchpad**: The folder of one Session on the machine its tools run on, removed when the Session is deleted. It holds the log of a background task, up to 64 MiB, the whole of an output the shell cut, and the temporary files the Agent keeps there. The Agent names it `$GOTATO_SCRATCHPAD`.
   - In code: `sandbox.Config.ScratchDir`, `Sandbox.Forget`, `contract.ScratchpadEnv`; on a desk `~/.gotato/scratch/<Session ID>`.
   - Not: temp folder · task directory.
 - **Native tool**: A tool that is part of Gotato, is never turned off, and stands in every request: `bash`, `read`, `edit`, `write`, `view`, `pick` and `call`.
@@ -46,4 +46,4 @@ The harness has 18 terms of its own:
 - **Baseline**: A product the harness or the app is measured against in `/eval/`, with the number recorded by the evaluation runner.
   - Not: competitor.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->
