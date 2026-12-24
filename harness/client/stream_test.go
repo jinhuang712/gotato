@@ -334,6 +334,32 @@ func TestWatchCountsAnEventOfAnUnknownKind(t *testing.T) {
 	}
 }
 
+// A stream that opens and fails at once keeps the wait as long as it grew, and
+// one that brought something new, or that held for longer than the wait, sets
+// it back.
+func TestWatchKeepsItsWaitUntilAStreamHolds(t *testing.T) {
+	const grown = 8 * watchBackoffFirst
+	failed := "event: error\ndata: {\"code\":\"store_failure\",\"message\":\"disk\"}\n\n"
+	_, c := newScript(t, streamOK("e1", failed), streamOK("e1", sse(t, stored(1))+failed), streamOK("e1", failed))
+	wt := &watch{client: c, session: "s"}
+	for _, tc := range []struct {
+		name         string
+		before, want time.Duration
+	}{
+		{"fails at once", grown, grown},
+		{"brings an Event", grown, watchBackoffFirst},
+		{"holds longer than the wait", 0, watchBackoffFirst},
+	} {
+		wt.backoff, wt.resets = tc.before, 1
+		if err := wt.attempt(t.Context()); !IsCode(err, "store_failure") {
+			t.Fatalf("%s: attempt = %v", tc.name, err)
+		}
+		if wt.backoff != tc.want || (wt.resets == 0) != (tc.want == watchBackoffFirst) {
+			t.Errorf("%s: the wait is %v after %d resets, want %v", tc.name, wt.backoff, wt.resets, tc.want)
+		}
+	}
+}
+
 func TestWatchResetsWhenTheRecordWasReplaced(t *testing.T) {
 	srv, c := newScript(t,
 		streamOK("e1", sse(t, stored(1), stored(2))),

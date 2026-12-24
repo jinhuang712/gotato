@@ -53,7 +53,7 @@ type watch struct {
 	w         Watcher
 	pos       Position
 	connected bool
-	// resets counts the times the Watch started over since it last connected.
+	// resets counts the times the Watch started over since a stream last held.
 	resets  int
 	backoff time.Duration
 	// moved is when the stream last moved to another Daemon.
@@ -124,9 +124,8 @@ func (wt *watch) attempt(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = stream.Close() }()
+	opened := time.Now()
 	wt.connected = true
-	wt.resets = 0
-	wt.backoff = watchBackoffFirst
 	wt.pos.Epoch = stream.Epoch()
 	wt.state(ConnStateConnected, nil)
 	wt.behind, wt.head = true, stream.Head()
@@ -134,6 +133,9 @@ func (wt *watch) attempt(ctx context.Context) error {
 	for {
 		event, err := stream.Next(ctx)
 		if err != nil {
+			if time.Since(opened) > wt.backoff {
+				wt.held()
+			}
 			return err
 		}
 		wt.apply(event)
@@ -153,6 +155,12 @@ func (wt *watch) caughtUp() {
 	}
 }
 
+// held sets the waits back, as the stream brought something new or lived longer
+// than the wait before the next attempt.
+//
+// [LIVENESS] a stream that opens and fails at once does not count, so the waits grow while a Daemon does that.
+func (wt *watch) held() { wt.resets, wt.backoff = 0, watchBackoffFirst }
+
 // apply delivers an Event and moves the position past a stored one.
 func (wt *watch) apply(event core.Event) {
 	now, again := contract.Advance(wt.pos.After, event.Class(), event.Head().Number)
@@ -160,7 +168,10 @@ func (wt *watch) apply(event core.Event) {
 		// [DATA-LOSS] a stored Event at or before the position was applied already.
 		return
 	}
-	wt.pos.After = now
+	if now > wt.pos.After {
+		wt.pos.After = now
+		wt.held()
+	}
 	if wt.w.Apply != nil {
 		wt.w.Apply(event)
 	}
