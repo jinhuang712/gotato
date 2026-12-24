@@ -24,11 +24,15 @@ type Report struct {
 	Strategy         string `json:"strategy"`
 	SourceMessages   int    `json:"source_messages"`
 	SelectedMessages int    `json:"selected_messages"`
-	ApproxTokens     int    `json:"approx_tokens"`
-	SystemBytes      int    `json:"system_bytes"`
+	// ApproxTokens is the estimated size of the request, bytes over 4: the sum
+	// of Parts. A provider can count up to twice as many tokens or more, so it
+	// is compared with the provider's own numbers, such as WindowTokens, only
+	// after it is scaled by the count of a request.
+	ApproxTokens int `json:"approx_tokens"`
+	SystemBytes  int `json:"system_bytes"`
 	// Parts is the request part by part, each with its estimate in tokens
 	// (core.ContextPart), the parts the context_built Event of that Turn
-	// carries; ApproxTokens is their sum.
+	// carries. They tell how the request divides.
 	Parts []core.ContextPart `json:"parts"`
 	// PrefixHash covers the system prompt, the tools, and every Message but
 	// the last, so two Reports with equal PrefixHash present an identical
@@ -41,9 +45,9 @@ type Report struct {
 	CompactionPending bool `json:"compaction_pending"`
 	// CompactCeilingTokens is always present: 0 means the ceiling trigger is
 	// off (no window and no CeilingTokens), so the Session compacts only after
-	// a refusal as too long. It, CompactSoftCeilingTokens and WindowTokens let
-	// the room left read beside the parts; the other two are 0 when the
-	// Session has none or the model states none. A host fills all three.
+	// a refusal as too long. It, CompactSoftCeilingTokens and WindowTokens are
+	// in the provider's tokens; the other two are 0 when the Session has none
+	// or the model states none. A host fills all three.
 	CompactCeilingTokens     int `json:"compact_ceiling_tokens"`
 	CompactSoftCeilingTokens int `json:"compact_soft_ceiling_tokens"`
 	WindowTokens             int `json:"window_tokens"`
