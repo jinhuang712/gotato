@@ -64,7 +64,7 @@ func (h *Handler) sessionStream(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer func() { _ = stream.Close() }()
 	w.Header().Set(RecordEpochHeader, stream.RecordEpoch)
-	out := newEventStream(w, h.keepAlive)
+	out := h.newEventStream(w)
 	defer out.end()
 	out.start()
 	// The first frame also sets the wait a browser uses after a lost

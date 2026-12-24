@@ -2,6 +2,7 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -18,9 +19,10 @@ import (
 // written for keepAlive gets a comment, which a client skips and a proxy with an
 // idle limit counts as traffic.
 type eventStream struct {
-	control   *http.ResponseController
-	keepAlive time.Duration
-	started   bool
+	control      *http.ResponseController
+	keepAlive    time.Duration
+	frameTimeout time.Duration
+	started      bool
 
 	// mu guards what follows, which the keep-alive writes from a goroutine of its
 	// own.
@@ -32,8 +34,9 @@ type eventStream struct {
 	ended bool
 }
 
-func newEventStream(w http.ResponseWriter, keepAlive time.Duration) *eventStream {
-	return &eventStream{w: w, control: http.NewResponseController(w), keepAlive: keepAlive}
+// newEventStream is the stream that h answers a request with on w.
+func (h *Handler) newEventStream(w http.ResponseWriter) *eventStream {
+	return &eventStream{w: w, control: http.NewResponseController(w), keepAlive: h.keepAlive, frameTimeout: h.frameTimeout}
 }
 
 // start sends the status and the headers of a stream. Only the first call does
@@ -48,8 +51,10 @@ func (s *eventStream) start() {
 	header.Set("Cache-Control", "no-cache")
 	// A proxy that buffers by default, such as nginx, reads this and does not.
 	header.Set("X-Accel-Buffering", "no")
+	s.limitWrite()
 	s.w.WriteHeader(http.StatusOK)
-	s.flush()
+	// Headers that cannot be sent end the request, as a frame does.
+	_ = s.flush()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// A keep-alive that cannot be written has no reader, and ends the request.
@@ -115,14 +120,33 @@ func (s *eventStream) write(format string, args ...any) error {
 	if s.ended {
 		return nil
 	}
+	s.limitWrite()
 	if _, err := fmt.Fprintf(s.w, format, args...); err != nil {
 		return err
 	}
-	s.flush()
+	if err := s.flush(); err != nil {
+		return err
+	}
 	s.idle.Reset(s.keepAlive)
 	return nil
 }
 
+// limitWrite gives the writes until the next flush ends the time a frame has. A
+// writer that takes no deadline goes without.
+//
+// [LIVENESS] a write that waits for a client that reads nothing does not see the request end, and would hold the handler, its Feed and the server's Shutdown.
+func (s *eventStream) limitWrite() {
+	_ = s.control.SetWriteDeadline(time.Now().Add(s.frameTimeout))
+}
+
 // flush hands what was written to the network. A writer that cannot flush sends
 // it when the answer ends, which is late and not wrong.
-func (s *eventStream) flush() { _ = s.control.Flush() }
+func (s *eventStream) flush() error {
+	err := s.control.Flush()
+	// The next frame has a time of its own, however long the stream is idle.
+	_ = s.control.SetWriteDeadline(time.Time{})
+	if errors.Is(err, http.ErrNotSupported) {
+		return nil
+	}
+	return err
+}

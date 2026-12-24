@@ -77,7 +77,7 @@ func (h *Handler) runStream(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	out := newEventStream(w, h.keepAlive)
+	out := h.newEventStream(w)
 	defer out.end()
 	// The stream answers 200 once the Run is starting, holding its Session. A
 	// request refused before that never gets there, and answers the status and

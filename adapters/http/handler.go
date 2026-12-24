@@ -86,6 +86,11 @@
 // its "number" repeats that of the stored Event it follows: by design, it
 // says where in the Record the delta falls.
 //
+// A client that takes longer than 30 seconds to read a frame of a stream is
+// cut, so that one which stopped reading holds nothing here. One that watches a
+// Session resumes after the last Event it read; one that holds the stream of a
+// Run ends that Run, as any client that drops it does.
+//
 // A message (steer, follow_up or interrupt), a notice and an abort reach the
 // Run in flight on this Instance. For a Run another live Instance writes, they
 // answer 409 not_writer, marked not run, with the writer's advertised address
@@ -116,6 +121,9 @@ const (
 	defaultKeepAlive = 15 * time.Second
 )
 
+// frameTimeout is how long a client may take to read one frame of a stream.
+const frameTimeout = 30 * time.Second
+
 // ContractVersion is the HTTP contract version. Field names and status codes
 // documented here are stable within a version.
 const ContractVersion = "2"
@@ -125,7 +133,9 @@ type Handler struct {
 	runner    *host.Runner
 	mux       *http.ServeMux
 	keepAlive time.Duration
-	maxBody   int64
+	// frameTimeout is the constant of its name, or the value a test set.
+	frameTimeout time.Duration
+	maxBody      int64
 	// forwarding sends a request for a Run that another Instance writes to that
 	// Instance. Nil answers it not_writer.
 	forwarding *forwarding
@@ -179,7 +189,7 @@ func WithForwarding(client *http.Client, allow func(address string) bool) Option
 
 // New creates a Handler over runner.
 func New(runner *host.Runner, options ...Option) *Handler {
-	h := &Handler{runner: runner, mux: http.NewServeMux(), keepAlive: defaultKeepAlive, maxBody: defaultMaxBody}
+	h := &Handler{runner: runner, mux: http.NewServeMux(), keepAlive: defaultKeepAlive, frameTimeout: frameTimeout, maxBody: defaultMaxBody}
 	for _, option := range options {
 		if option != nil {
 			option(h)
