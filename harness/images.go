@@ -6,6 +6,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -21,13 +22,56 @@ const imageNotShown = ", not shown: this model takes no images]"
 
 var _ core.MessageConverter = imagesAsLines{}
 
-// extensionsFor returns the Extensions of an Agent on a model of facts:
-// imagesAsLines for a model that takes no images.
-func extensionsFor(facts models.ModelFacts) []any {
-	if facts.Images {
-		return nil
+// fittedPictures makes each image of a Tool Result one that a model held to
+// limits takes, whoever brings it: view, a tool of an MCP server, or one of the
+// program's.
+type fittedPictures struct{ limits picture.Limits }
+
+var (
+	_ core.PostToolUse       = fittedPictures{}
+	_ core.AdvisoryExtension = fittedPictures{}
+)
+
+// Advisory implements core.AdvisoryExtension: an image that cannot be fitted is
+// no reason to end a Run.
+func (fittedPictures) Advisory() bool { return true }
+
+// After fits the images of result, which the runtime keeps in one Message. One
+// that cannot be made to fit becomes a line of text that says why.
+func (f fittedPictures) After(_ context.Context, result models.ToolResult) (models.ToolResult, error) {
+	count, total := 0, 0
+	for _, p := range result.Content {
+		if p.Kind == models.ContentKindImage {
+			count, total = count+1, total+len(p.Data)
+		}
 	}
-	return []any{imagesAsLines{}}
+	limits := f.limits
+	if total > limits.Bytes {
+		limits.Bytes /= count
+	}
+	for i, p := range result.Content {
+		if p.Kind != models.ContentKindImage {
+			continue
+		}
+		data, mime, err := picture.FitTo(limits, p.Data)
+		if err != nil {
+			p = models.ContentPart{Kind: models.ContentKindText, Text: "[image not shown: " + err.Error() + "]", Metadata: p.Metadata}
+		} else {
+			p.Data, p.MIMEType = data, mime
+		}
+		result.Content[i] = p
+	}
+	return result, nil
+}
+
+// extensionsFor returns the Extensions of an Agent on a model of facts:
+// fittedPictures, and imagesAsLines for a model that takes no images.
+func extensionsFor(facts models.ModelFacts) []any {
+	out := []any{fittedPictures{limits: picture.LimitsOf(facts.ImageEdgePixels, facts.ImagePixels)}}
+	if !facts.Images {
+		out = append(out, imagesAsLines{})
+	}
+	return out
 }
 
 // Convert returns messages with every image turned into its line. It changes
