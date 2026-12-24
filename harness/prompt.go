@@ -41,6 +41,15 @@ const (
 // returns once it is admitted, or with the refusal, which says NotRun. onEvent
 // is given each of its Events, unless it is nil.
 func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
+	said := spoken{Prompt: p}
+	handle, err := h.startSpoken(ctx, id, by, &said, onEvent)
+	h.freeLabels(id, &said, err)
+	return handle, err
+}
+
+// startSpoken is startRun for a prompt whose files may be prepared already. On
+// a refusal they are the caller's still, to say again or to take back.
+func (h *Harness) startSpoken(ctx context.Context, id string, by asker, p *spoken, onEvent func(core.Event)) (*launchHandle, error) {
 	if h.isDraining() {
 		return nil, host.ErrDraining
 	}
@@ -222,8 +231,10 @@ type plannedRun struct {
 	rememberNote         string
 }
 
-// plan reads what a Run of p needs, or refuses it. It reserves nothing.
-func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plannedRun, error) {
+// plan reads what a Run of p needs, or refuses it. It reserves nothing, and
+// prepares the files of p last, so one that is refused for its model keeps
+// none.
+func (h *Harness) plan(ctx context.Context, id string, p *spoken) (plannedRun, error) {
 	if strings.TrimSpace(p.Text) == "" {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "harness: the prompt is blank")
 	}
@@ -239,14 +250,13 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 	if err != nil {
 		return plannedRun{}, err
 	}
-	run := plannedRun{facts: f, prompt: p, rememberSlash: remember, rememberNote: note}
+	run := plannedRun{facts: f, prompt: p.Prompt, rememberSlash: remember, rememberNote: note}
 	if err := h.chooseModel(setup, &run, f); err != nil {
 		return plannedRun{}, err
 	}
-	attached, err := h.prepareAttachments(ctx, id, f.filesOf(id), p.Attachments)
-	if err != nil {
+	if err := h.prepare(ctx, id, p); err != nil {
 		return plannedRun{}, err
 	}
-	run.prompt.Text = attached.join(p.Text)
+	run.prompt.Text = p.files.join(p.Text)
 	return run, nil
 }

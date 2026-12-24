@@ -32,29 +32,65 @@ var keptEndings = map[string]string{
 	"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf",
 }
 
-// prepareAttachments makes the files handed over with a message for the Session
-// id ready for the model: each gets its reference, which the AttachmentStore
-// keeps for folder, its note and its label.
-func (h *Harness) prepareAttachments(ctx context.Context, id, folder string, files []contract.Attachment) (handedOver, error) {
-	out := make([]contract.Attachment, 0, len(files))
-	for _, file := range files {
-		ref, err := h.attachments.Keep(ctx, folder, file)
-		if err != nil {
-			return handedOver{}, err
-		}
-		file.Path, file.Data = ref, nil
-		// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
-		if !file.Valid() || strings.TrimSpace(file.Path) == "" {
-			return handedOver{}, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
-		}
-		note, err := h.attachments.Describe(ctx, file.Path)
-		if err != nil {
-			return handedOver{}, err
-		}
-		file.Note = sanitizeAttachmentNote(note)
-		out = append(out, file)
+// spoken is the prompt of a message, whose files are prepared once, whichever
+// way it goes first: into the queue of a Run, or as a Run of its own.
+type spoken struct {
+	// Prompt is the message as it was sent. Its Attachments are those that are
+	// not prepared yet: all, or none.
+	contract.Prompt
+
+	// files are the files that were prepared.
+	files handedOver
+}
+
+// prepare makes the files handed over with a message for the Session id ready
+// for the model, unless they are: each gets its reference, which the
+// AttachmentStore keeps for the Session, its note and its label. Who made p
+// calls freeLabels when no message came of it.
+func (h *Harness) prepare(ctx context.Context, id string, p *spoken) error {
+	if len(p.Attachments) == 0 {
+		return nil
 	}
-	return h.number(ctx, id, out)
+	f, err := h.facts(ctx, id)
+	if err != nil {
+		return err
+	}
+	ready := make([]contract.Attachment, len(p.Attachments))
+	for i, file := range p.Attachments {
+		if ready[i], err = h.keepFile(ctx, f.filesOf(id), file); err != nil {
+			return err
+		}
+	}
+	if p.files, err = h.number(ctx, id, ready); err != nil {
+		return err
+	}
+	p.Attachments = nil
+	return nil
+}
+
+// freeLabels lets the next message have the labels of the files of p, when err
+// says that nothing came of p.
+func (h *Harness) freeLabels(id string, p *spoken, err error) {
+	if models.NotRun(err) {
+		h.labels.drop(id, p.files.files)
+	}
+}
+
+// keepFile is file with the reference that the AttachmentStore keeps for
+// folder, and its note.
+func (h *Harness) keepFile(ctx context.Context, folder string, file contract.Attachment) (contract.Attachment, error) {
+	ref, err := h.attachments.Keep(ctx, folder, file)
+	if err != nil {
+		return file, err
+	}
+	file.Path, file.Data = ref, nil
+	// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
+	if !file.Valid() || strings.TrimSpace(file.Path) == "" {
+		return file, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("harness: cannot attach %q at %q", file.Label, file.Path))
+	}
+	note, err := h.attachments.Describe(ctx, file.Path)
+	file.Note = sanitizeAttachmentNote(note)
+	return file, err
 }
 
 // sanitizeAttachmentNote makes a custom AttachmentStore's description safe for

@@ -21,28 +21,55 @@ type fileLabels struct {
 	mu sync.Mutex
 	// given are the files numbered here, by Session. Their messages may wait for
 	// a Run, or for their turn to start one, and stand in no Record yet.
-	given map[string][]contract.Attachment
+	given map[string][]givenFile
 }
 
-func newFileLabels() fileLabels { return fileLabels{given: map[string][]contract.Attachment{}} }
+// givenFile is a file under the label it got.
+type givenFile struct {
+	label, path string
+	// messages is how many messages carry it, so that one that is refused does
+	// not take the label from another.
+	messages int
+}
+
+func newFileLabels() fileLabels { return fileLabels{given: map[string][]givenFile{}} }
 
 // of is the files numbered here for a Session.
 func (l *fileLabels) of(session string) []contract.Attachment {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return slices.Clone(l.given[session])
+	files := make([]contract.Attachment, len(l.given[session]))
+	for i, f := range l.given[session] {
+		files[i] = contract.Attachment{Label: f.label, Path: f.path}
+	}
+	return files
 }
 
-// add notes files under the labels they got.
-func (l *fileLabels) add(session string, files []contract.Attachment) {
+// add notes files, those of one message, under the labels they got.
+func (l *fileLabels) add(session string, files []contract.Attachment) { l.count(session, files, 1) }
+
+// drop takes back the add of files, whose message was refused.
+func (l *fileLabels) drop(session string, files []contract.Attachment) { l.count(session, files, -1) }
+
+// count adds by to the messages that carry each of files, and lets go of a file
+// that none carries. A file that a deleted Session had is not known any more.
+func (l *fileLabels) count(session string, files []contract.Attachment, by int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	given := l.given[session]
 	for _, f := range files {
-		known := func(other contract.Attachment) bool { return other.Label == f.Label && other.Path == f.Path }
-		if !slices.ContainsFunc(l.given[session], known) {
-			l.given[session] = append(l.given[session], contract.Attachment{Label: f.Label, Path: f.Path})
+		at := slices.IndexFunc(given, func(g givenFile) bool { return g.label == f.Label && g.path == f.Path })
+		if at < 0 {
+			at, given = len(given), append(given, givenFile{label: f.Label, path: f.Path})
 		}
+		given[at].messages += by
 	}
+	given = slices.DeleteFunc(given, func(g givenFile) bool { return g.messages <= 0 })
+	if len(given) == 0 {
+		delete(l.given, session)
+		return
+	}
+	l.given[session] = given
 }
 
 // forget lets go of a deleted Session.

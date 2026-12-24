@@ -1,14 +1,17 @@
 package harness
 
 import (
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // notes writes a file of each name to a folder, and returns their paths.
@@ -80,4 +83,67 @@ func TestTheDaemonNumbersTheFilesOfTheQueue(t *testing.T) {
 	}
 	release()
 	testkit.Eventually(t, "the Run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
+}
+
+// A refused message takes no label from another one that carries the same file
+// and waits.
+func TestARefusedMessageTakesNoLabelFromAnother(t *testing.T) {
+	t.Parallel()
+	l := newFileLabels()
+	both, one := []contract.Attachment{{Label: "File #1", Path: "/a"}, {Label: "File #2", Path: "/b"}}, asFile("File #1", "/a")
+	l.add("s", one)
+	l.add("s", both)
+	l.drop("s", both)
+	if got := l.of("s"); len(got) != 1 || got[0].Label != "File #1" || got[0].Path != "/a" {
+		t.Errorf("held = %+v, want the file of the message that waits", got)
+	}
+	l.drop("s", one)
+	if got := l.of("s"); len(got) != 0 || len(l.given) != 0 {
+		t.Errorf("held = %+v, want nothing", got)
+	}
+}
+
+// A refused message leaves its numbers to the next one, whether it was a prompt
+// or a message that found no Run.
+func TestARefusedMessageGivesItsNumbersBack(t *testing.T) {
+	t.Parallel()
+	for name, send := range map[string]func(r *rig, id string, files []contract.Attachment) int{
+		"a prompt": func(r *rig, id string, files []contract.Attachment) int {
+			status, _ := r.prompt(id, contract.Prompt{Text: "see [File #1]", Attachments: files})
+			return status
+		},
+		"a message": func(r *rig, id string, files []contract.Attachment) int {
+			m := contract.Message{Kind: contract.MessageFollowUp, Text: "see [File #1]", Attachments: files}
+			return r.do(http.MethodPost, path(contract.RouteMessages, id), m, nil)
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			model := testkit.NewFakeModel(testkit.Text("one"))
+			var refuse atomic.Bool
+			refuse.Store(true)
+			r := newRig(t, model, func(cfg *testConfig) {
+				keepsFiles(cfg)
+				cfg.Pin = func(models.SessionID, string) (func(), error) {
+					if refuse.Load() {
+						return nil, errors.New("no rules")
+					}
+					return func() {}, nil
+				}
+			})
+			id := r.create(t.TempDir()).ID
+			at := notes(t, "a.txt", "b.txt")
+			if status := send(r, id, asFile("File #1", at[0])); status/100 == 2 {
+				t.Fatalf("the first = %d, want it refused", status)
+			}
+			refuse.Store(false)
+			if status := send(r, id, asFile("File #1", at[1])); status != http.StatusAccepted {
+				t.Fatalf("the second = %d", status)
+			}
+			testkit.Eventually(t, "the Run to end", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == 1 })
+			if text, files := lastSent(t, model); text != "see [File #1]" || len(files) != 1 || files[0].Label != "File #1" || files[0].Path != at[1] {
+				t.Errorf("the model was sent %q with %+v, want the first number", text, files)
+			}
+		})
+	}
 }

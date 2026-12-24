@@ -44,9 +44,8 @@ func validateMessage(m contract.Message) error {
 // sayFromPerson hands a message to the Session: to the Run in flight, or to one
 // of its own.
 func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
-	sent, err := h.say(ctx, id, saying{by: askedByPerson, kind: host.MessageKind(m.Kind), prompt: contract.Prompt{
-		RequestID: m.RequestID, Text: m.Text, Model: m.Model, Effort: m.Effort, Attachments: m.Attachments,
-	}})
+	sent, err := h.say(ctx, id, saying{by: askedByPerson, kind: host.MessageKind(m.Kind),
+		RequestID: m.RequestID, Text: m.Text, Model: m.Model, Effort: m.Effort, Attachments: m.Attachments})
 	if err != nil || sent.started != nil {
 		return contract.Sent{}, err
 	}
