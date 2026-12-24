@@ -56,8 +56,7 @@ func (c *conversations) follow(cv *conversation, backend Backend) {
 			Link: func(up bool) {
 				post(func() { cv.down.Set(!up) })
 				if !up {
-					// What came of the history shows while the Daemon is away.
-					deliver(func() { f.reading = false })
+					deliver(f.interrupted)
 				}
 			},
 		})
@@ -78,6 +77,10 @@ func (f *feed) deliver(change func()) (ask bool) {
 	f.waiting = f.waiting || ask
 	return ask
 }
+
+// interrupted takes note that the Daemon is away: what came of the history shows
+// meanwhile. Where nothing came of it yet, what the window showed before stays.
+func (f *feed) interrupted() { f.reading = f.reading && len(f.inbox) == 0 }
 
 // take empties the feed. ok is false while the history is being read, and
 // nothing is taken then.

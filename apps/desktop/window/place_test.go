@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
@@ -133,7 +134,7 @@ func TestARunThatEndsAfterTheFollowWasCut(t *testing.T) {
 func TestACutConversationIsReadAgainAsItsRunEnds(t *testing.T) {
 	r, cv := cutDuringARun(t)
 	over := core.NewHeader("s1", "run-1", 0)
-	over.Number = 2
+	over.Number = cv.live.Peek().Head() + 1
 	r.daemon.mu.Lock()
 	r.daemon.records["s1"] = append(r.daemon.records["s1"], core.RunEnded{Header: over, Status: core.RunStatusCompleted})
 	r.daemon.mu.Unlock()
@@ -144,12 +145,27 @@ func TestACutConversationIsReadAgainAsItsRunEnds(t *testing.T) {
 	}
 }
 
+// A follow that ends before it read anything leaves the history that an earlier one
+// read, and says why there is no more of it.
+func TestACutConversationStaysAsNothingMoreIsRead(t *testing.T) {
+	r, cv := cutDuringARun(t)
+	r.daemon.mu.Lock()
+	r.daemon.gone = &client.Error{Message: "the Record cannot be opened"}
+	r.daemon.mu.Unlock()
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.until("the second follow ends too", func() bool { return r.past("The conversation could not be read: the Record cannot be opened.") })
+	if !r.past("Sort the bills") || cv.live.Peek().Run().ID != "run-1" {
+		t.Errorf("the history left the window: %q", r.tt.Texts())
+	}
+}
+
 // cutDuringARun opens s1, whose Run goes as the window's follow of it ends with an
 // error.
 func cutDuringARun(t *testing.T) (*rig, *conversation) {
 	t.Helper()
 	r := newRigListing(t, []contract.SessionInfo{{ID: "s1", Title: "A task"}})
 	cv := r.running()
+	r.feed(committed("Sort the bills"))
 	r.daemon.cut <- errors.New("a frame is too large")
 	r.until("the window says why", func() bool { return r.past("The conversation could not be read.") })
 	return r, cv
