@@ -60,7 +60,8 @@ type anthropicDecoder struct {
 	thinking models.TextPhase
 	blocks   map[int]*anthropicBlockState
 	counts   anthropicUsage
-	stop     models.StopReason
+	// stop is the provider's word for why the reply ended.
+	stop string
 }
 
 func newAnthropicDecoder(names toolNames, thinking models.TextPhase) *anthropicDecoder {
@@ -101,9 +102,9 @@ func (d *anthropicDecoder) process(event anthropicEvent) error {
 		delete(d.blocks, event.Index)
 		d.finishBlock(block)
 	case "message_delta":
-		return d.messageDelta(event)
+		d.messageDelta(event)
 	case "message_stop":
-		d.complete()
+		return d.complete()
 	case "error":
 		if event.Error == nil {
 			event.Error = &providerError{}
@@ -154,30 +155,24 @@ func (d *anthropicDecoder) blockDelta(event anthropicEvent) {
 }
 
 // messageDelta records the stop reason and the usage the message ends with.
-func (d *anthropicDecoder) messageDelta(event anthropicEvent) error {
-	if event.Delta != nil && event.Delta.StopReason == "model_context_window_exceeded" {
-		// The window ran out during the reply. That is an overflow, not
-		// an output limit: a continuation would ask the model again on
-		// a full window. The text received stays as a cut-off reply.
-		return Failure{Message: "the context window was exceeded during the reply", Code: event.Delta.StopReason}
-	}
-	if event.Delta != nil && event.Delta.StopReason != "" {
-		stop, ok := anthropicStopReason(event.Delta.StopReason)
-		if !ok {
-			return protocolFailure("Anthropic stream ended with the unknown stop_reason %q", event.Delta.StopReason)
-		}
-		d.stop = stop
+func (d *anthropicDecoder) messageDelta(event anthropicEvent) {
+	if event.Delta != nil {
+		d.stop = cmp.Or(event.Delta.StopReason, d.stop)
 	}
 	if event.Usage != nil {
 		d.counts = event.Usage.over(d.counts)
 	}
-	return nil
 }
 
-// complete ends the reply with its Usage and Done events.
-func (d *anthropicDecoder) complete() {
+// complete ends the reply: what it used, then its stop.
+func (d *anthropicDecoder) complete() error {
 	d.used(d.counts.usage())
-	d.done(d.stop)
+	stop, err := anthropicStops.read(d.stop)
+	if err != nil {
+		return err
+	}
+	d.done(stop)
+	return nil
 }
 
 // finishBlock adds what a block says once it is whole.
@@ -216,18 +211,13 @@ func (u anthropicUsage) usage() models.Usage {
 	}
 }
 
-// anthropicStopReason maps a stop_reason; ok is false for one it does not
-// know, which fails the stream rather than ending the Turn cleanly.
-func anthropicStopReason(reason string) (stop models.StopReason, ok bool) {
-	switch reason {
-	case "tool_use":
-		return models.StopReasonToolCalls, true
-	case "max_tokens":
-		return models.StopReasonMaxTokens, true
-	case "refusal":
-		return models.StopReasonError, true
-	case "end_turn", "stop_sequence":
-		return models.StopReasonEndTurn, true
-	}
-	return "", false
-}
+// anthropicStops are the stop_reasons of a whole reply. One that is not here,
+// model_context_window_exceeded, says that the window ran out during the reply:
+// an overflow (overflowPhrases) and not the output limit, since a continuation
+// would ask the model again on a full window.
+var anthropicStops = stopWords{api: "Anthropic Messages", whole: map[string]models.StopReason{
+	"end_turn":      models.StopReasonEndTurn,
+	"stop_sequence": models.StopReasonEndTurn,
+	"tool_use":      models.StopReasonToolCalls,
+	"max_tokens":    models.StopReasonMaxTokens,
+}}

@@ -17,7 +17,8 @@ type chatDecoder struct {
 	calls   []*chatCall
 	byIndex map[int]*chatCall
 	last    *chatCall
-	finish  models.StopReason
+	// finish is the provider's word for why the reply ended.
+	finish string
 }
 
 func newChatDecoder(names toolNames) *chatDecoder {
@@ -51,7 +52,8 @@ type chatChoice struct {
 		Reasoning        string              `json:"reasoning"`
 		ToolCalls        []chatToolCallDelta `json:"tool_calls"`
 	} `json:"delta"`
-	FinishReason *string `json:"finish_reason"`
+	// FinishReason is empty, or null, until the reply ends.
+	FinishReason string `json:"finish_reason"`
 }
 
 // chatToolCallDelta is one piece of a Tool call in a choice's delta.
@@ -86,8 +88,7 @@ type chatUsage struct {
 // complete, since a provider may omit [DONE].
 func (d *chatDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
 	if event.Data == "[DONE]" || event.End && d.finish != "" {
-		d.complete()
-		return d.take(nil)
+		return d.take(d.complete())
 	}
 	if event.End || event.Data == "" {
 		return d.take(nil)
@@ -110,9 +111,7 @@ func (d *chatDecoder) process(chunk chatChunk) error {
 		d.used(chunk.Usage.usage())
 	}
 	for _, choice := range chunk.Choices {
-		if err := d.choice(choice); err != nil {
-			return err
-		}
+		d.choice(choice)
 	}
 	return nil
 }
@@ -135,20 +134,13 @@ func (u chatUsage) usage() models.Usage {
 
 // choice adds a choice's reasoning, text and pieces of Tool calls, and records
 // its finish_reason.
-func (d *chatDecoder) choice(choice chatChoice) error {
+func (d *chatDecoder) choice(choice chatChoice) {
 	d.reasoning(cmp.Or(choice.Delta.ReasoningContent, choice.Delta.Reasoning), "")
 	d.text(choice.Delta.Content, "")
 	for _, delta := range choice.Delta.ToolCalls {
 		d.toolCallDelta(delta)
 	}
-	if choice.FinishReason != nil && *choice.FinishReason != "" {
-		stop, ok := chatStopReason(*choice.FinishReason)
-		if !ok {
-			return protocolFailure("Chat Completions stream ended with the unknown finish_reason %q", *choice.FinishReason)
-		}
-		d.finish = stop
-	}
-	return nil
+	d.finish = cmp.Or(choice.FinishReason, d.finish)
 }
 
 // toolCallDelta adds one piece to the Tool call it belongs to.
@@ -190,26 +182,22 @@ func (d *chatDecoder) callFor(index *int, id string) *chatCall {
 	return call
 }
 
-func (d *chatDecoder) complete() {
+func (d *chatDecoder) complete() error {
+	stop, err := chatStops.read(d.finish)
+	if err != nil {
+		return err
+	}
 	for _, call := range d.calls {
 		d.call(call.id, call.name, call.arguments, call.extra)
 	}
-	d.done(d.finish)
+	d.done(stop)
+	return nil
 }
 
-// chatStopReason maps a finish_reason; ok is false for one it does not know
-// (DeepSeek's insufficient_system_resource, say), which fails the stream
-// rather than ending the Turn cleanly with a cut-off answer.
-func chatStopReason(reason string) (stop models.StopReason, ok bool) {
-	switch reason {
-	case "tool_calls", "function_call":
-		return models.StopReasonToolCalls, true
-	case "length":
-		return models.StopReasonMaxTokens, true
-	case "content_filter":
-		return models.StopReasonError, true
-	case "stop":
-		return models.StopReasonEndTurn, true
-	}
-	return "", false
-}
+// chatStops are the finish_reasons of a whole reply.
+var chatStops = stopWords{api: "Chat Completions", whole: map[string]models.StopReason{
+	"stop":          models.StopReasonEndTurn,
+	"tool_calls":    models.StopReasonToolCalls,
+	"function_call": models.StopReasonToolCalls,
+	"length":        models.StopReasonMaxTokens,
+}}

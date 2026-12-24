@@ -284,7 +284,10 @@ const (
 	StopReasonEndTurn   StopReason = "end_turn"
 	StopReasonToolCalls StopReason = "tool_calls"
 	StopReasonMaxTokens StopReason = "max_tokens"
-	StopReasonError     StopReason = "error"
+	// StopReasonError is the word of a Model whose reply broke off for a reason
+	// that is no other's. Such a reply is no answer: a ReplyBuilder refuses it as
+	// a model_failure. A Model that knows why returns an error instead.
+	StopReasonError StopReason = "error"
 	// StopReasonCutOff marks a reply whose stream broke before the Model finished:
 	// the Message keeps the text received so far. It stays in the Transcript,
 	// and a Model is sent it only when a notice after it says why it was cut;

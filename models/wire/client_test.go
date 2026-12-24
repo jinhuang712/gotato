@@ -90,27 +90,14 @@ func TestAWireReassemblesAToolCall(t *testing.T) {
 	}
 }
 
-// A finish reason the decoder does not know, and a call it cannot name, fail
-// the stream with model_protocol_failure; neither is a clean end of turn.
-func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
+// A call that the decoder cannot name fails the stream with
+// model_protocol_failure, and is no clean end of the Turn.
+func TestAnUnnamedCallFailsTheStream(t *testing.T) {
 	cases := []struct {
 		name   string
 		api    apiKind
 		frames []string
 	}{
-		{"chat unknown finish_reason", APIChatCompletions, []string{
-			`{"choices":[{"delta":{"content":"par"}}]}`,
-			`{"choices":[{"delta":{},"finish_reason":"insufficient_system_resource"}]}`, `[DONE]`}},
-		{"anthropic pause_turn", APIAnthropicMessages, []string{
-			`{"type":"message_start","message":{"usage":{}}}`,
-			`{"type":"message_delta","delta":{"stop_reason":"pause_turn"},"usage":{"output_tokens":1}}`,
-			`{"type":"message_stop"}`}},
-		{"anthropic unknown stop_reason", APIAnthropicMessages, []string{
-			`{"type":"message_start","message":{"usage":{}}}`,
-			`{"type":"message_delta","delta":{"stop_reason":"brand_new"},"usage":{"output_tokens":1}}`,
-			`{"type":"message_stop"}`}},
-		{"responses unknown status", APIResponses, []string{
-			`{"type":"response.completed","response":{"status":"queued"}}`}},
 		{"responses call without call_id", APIResponses, []string{
 			`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","name":"echo"}}`,
 			`{"type":"response.function_call_arguments.done","output_index":0,"arguments":"{}"}`,
@@ -121,8 +108,6 @@ func TestUnknownFinishAndUnnamedCallFailTheStream(t *testing.T) {
 		{"responses call without name", APIResponses, []string{
 			`{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{}"}`,
 			`{"type":"response.completed","response":{"status":"completed"}}`}},
-		{"gemini unknown finishReason", APIGemini, []string{
-			`{"candidates":[{"content":{"role":"model","parts":[{"text":"par"}]},"finishReason":"UNKNOWN_REASON"}]}`}},
 		{"gemini call without name", APIGemini, []string{
 			`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"args":{}}}]}}]}`}},
 	}

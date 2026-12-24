@@ -13,7 +13,8 @@ import (
 type geminiDecoder struct {
 	replyEvents
 
-	finish models.StopReason
+	// finish is the provider's word for why the reply ended.
+	finish string
 	// spent is the usage the last chunk that had one reported, or nil.
 	spent *geminiUsageMetadata
 	// thought is the thought in progress, or nil.
@@ -38,10 +39,10 @@ func newGeminiDecoder(names toolNames) *geminiDecoder {
 // to the stream loop as an interruption, so a cut stream restarts.
 func (d *geminiDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) {
 	if event.End || event.Data == "[DONE]" {
-		if d.finish != "" {
-			d.complete()
+		if d.finish == "" {
+			return d.take(nil)
 		}
-		return d.take(nil)
+		return d.take(d.complete())
 	}
 	if event.Data == "" {
 		return d.take(nil)
@@ -87,13 +88,7 @@ func (d *geminiDecoder) candidate(candidate geminiCandidate) error {
 			return err
 		}
 	}
-	if candidate.FinishReason != "" {
-		stop, ok := geminiStopReason(candidate.FinishReason)
-		if !ok {
-			return protocolFailure("Gemini stream ended with the unknown finishReason %q", candidate.FinishReason)
-		}
-		d.finish = stop
-	}
+	d.finish = cmp.Or(candidate.FinishReason, d.finish)
 	return nil
 }
 
@@ -156,12 +151,17 @@ func (d *geminiDecoder) functionCall(call *geminiResponseCall, thoughtSignature 
 	return nil
 }
 
-func (d *geminiDecoder) complete() {
+func (d *geminiDecoder) complete() error {
 	d.endThought()
 	if d.spent != nil {
 		d.used(d.spent.usage())
 	}
-	d.done(d.finish)
+	stop, err := geminiStops.read(d.finish)
+	if err != nil {
+		return err
+	}
+	d.done(stop)
+	return nil
 }
 
 // usage counts the thoughts as output, which the provider reports apart.
@@ -175,19 +175,8 @@ func (u geminiUsageMetadata) usage() models.Usage {
 	}
 }
 
-// geminiStopReason maps a finishReason; ok is false for one it does not know,
-// which fails the stream rather than ending the Turn cleanly.
-func geminiStopReason(reason string) (stop models.StopReason, ok bool) {
-	switch reason {
-	case "STOP":
-		return models.StopReasonEndTurn, true
-	case "MAX_TOKENS":
-		return models.StopReasonMaxTokens, true
-	case "SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII",
-		"IMAGE_SAFETY", "IMAGE_PROHIBITED_CONTENT", "IMAGE_RECITATION", "IMAGE_OTHER", "NO_IMAGE",
-		"MALFORMED_FUNCTION_CALL", "UNEXPECTED_TOOL_CALL", "TOO_MANY_TOOL_CALLS",
-		"MISSING_THOUGHT_SIGNATURE", "LANGUAGE", "OTHER":
-		return models.StopReasonError, true
-	}
-	return "", false
-}
+// geminiStops are the finishReasons of a whole reply.
+var geminiStops = stopWords{api: "Gemini", whole: map[string]models.StopReason{
+	"STOP":       models.StopReasonEndTurn,
+	"MAX_TOKENS": models.StopReasonMaxTokens,
+}}

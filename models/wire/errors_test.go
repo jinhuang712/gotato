@@ -57,9 +57,8 @@ func TestErrorIsPublicAndKeepsTheTransportCauseHidden(t *testing.T) {
 	}
 }
 
-// streamErrorCases is one mid-stream provider error per wire, with whether it
-// is transient. Every wire classifies by the same rule, and none of them
-// sends the request again once the stream has started.
+// streamErrorCases are errors a provider tells in the middle of a stream, with
+// whether they are transient. Every wire classifies by the same rule.
 var streamErrorCases = []struct {
 	name      string
 	api       apiKind
@@ -131,8 +130,12 @@ func TestStreamErrorsAreClassifiedAlikeOnEveryWire(t *testing.T) {
 			if modelErr.Retryable() != tc.retryable {
 				t.Fatalf("Retryable() = %v, want %v (%v)", modelErr.Retryable(), tc.retryable, err)
 			}
-			if got := requests.Load(); got != 1 {
-				t.Fatalf("requests = %d, want 1: a stream that started is never sent again by the Client", got)
+			want := int32(1)
+			if tc.retryable {
+				want += int32(quickRetry(2).Max)
+			}
+			if got := requests.Load(); got != want {
+				t.Fatalf("requests = %d, want %d: what may pass is sent again, up to the Max of the Retry", got, want)
 			}
 		})
 	}

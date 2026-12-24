@@ -46,9 +46,10 @@ func NewReplyBuilder(start Message, maxMessageBytes uint64) *ReplyBuilder {
 }
 
 // Add adds one ModelEvent to the reply. It refuses an event of an unknown
-// kind, a Tool Call without an ID or a Tool or with an ID already used, and
-// an event that would make the reply larger than its bound; a refused event
-// is not applied, so what CutOff keeps stays within the bound.
+// kind, a Tool Call without an ID or a Tool or with an ID already used, a Done
+// that says the reply ended in an error, and an event that would make the reply
+// larger than its bound; a refused event is not applied, so what CutOff keeps
+// stays within the bound.
 func (b *ReplyBuilder) Add(event ModelEvent) *RuntimeError {
 	if err := b.apply(event); err != nil {
 		return err
@@ -76,7 +77,7 @@ func (b *ReplyBuilder) apply(event ModelEvent) *RuntimeError {
 	case ModelEventKindUsage:
 		b.message.Usage = event.Usage
 	case ModelEventKindDone:
-		b.addDone(event.StopReason, event.Usage)
+		return b.addDone(event.StopReason, event.Usage)
 	default:
 		return runtimeError(CodeModelProtocolFailure, "ModelStream", "unknown Model event", nil)
 	}
@@ -209,7 +210,10 @@ func (b *ReplyBuilder) addToolCall(call *ToolCall) *RuntimeError {
 // Done carries one. A reply with Tool Calls stopped for them, unless the output
 // limit cut it off: StopReasonMaxTokens stays, so whoever reads the reply sees
 // the cut-off.
-func (b *ReplyBuilder) addDone(stop StopReason, usage Usage) {
+func (b *ReplyBuilder) addDone(stop StopReason, usage Usage) *RuntimeError {
+	if stop == StopReasonError {
+		return runtimeError(CodeModelFailure, "ModelStream", "the model ended its reply with an error", nil)
+	}
 	b.done = true
 	b.message.StopReason = cmp.Or(stop, StopReasonEndTurn)
 	if len(b.message.ToolCalls) > 0 && stop != StopReasonMaxTokens {
@@ -218,6 +222,7 @@ func (b *ReplyBuilder) addDone(stop StopReason, usage Usage) {
 	if usage != (Usage{}) {
 		b.message.Usage = usage
 	}
+	return nil
 }
 
 // grow adds n bytes to the reply and refuses the event that would make the

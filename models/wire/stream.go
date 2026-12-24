@@ -60,39 +60,17 @@ func (s *stream) Recv(ctx context.Context) (models.ModelEvent, error) {
 	return event, nil
 }
 
-// read reads and decodes one event. A body that ends is told to the Decoder,
-// which may know that the reply was complete; if it does not, the reply was
-// cut off.
+// read reads one event and settles what becomes of the reply. A reply that
+// failed, whether it was cut off or its provider said so, is one Failure of the
+// call, like a refusal; any other error is final.
 func (s *stream) read() {
 	if s.end = s.call.over(); s.end != nil {
 		return
 	}
-	event, err := readSSEEvent(s.reader)
-	if err == nil {
-		s.decode(event)
-		return
-	}
-	if errors.Is(err, io.EOF) {
-		s.decode(SSEEvent{End: true})
-		if s.end != nil {
-			return
-		}
-	}
-	if _, final := errors.AsType[*models.RuntimeError](err); final {
-		s.end = err
-		return
-	}
-	s.recover(err)
-}
-
-// decode hands one event to the Decoder and takes what it yields. An error the
-// stream carried is not a cut: it ends the reply, classified, so an overflow
-// is reported as one.
-func (s *stream) decode(event SSEEvent) {
-	events, done, err := s.decoder.Decode(event)
-	s.queue = append(s.queue, events...)
+	done, err := s.next()
 	if failure, ok := errors.AsType[Failure](err); ok {
-		err = s.call.client.fail(failure)
+		s.recover(failure)
+		return
 	}
 	if done && err == nil {
 		err = io.EOF
@@ -100,11 +78,38 @@ func (s *stream) decode(event SSEEvent) {
 	s.end = err
 }
 
-// recover goes on with a reply sent again after a cut, or ends the stream with
-// the failure the cut becomes.
-func (s *stream) recover(cut error) {
-	// [FAILURE-CLASS] the cause keeps the text but not the chain: an Error that unwrapped to io.EOF would read as a clean end.
-	failure := Failure{Message: streamInterruptedMessage, Err: errors.New(cut.Error())}
+// next reads one event and hands it to the Decoder. A body that ends is told to
+// the Decoder, which may know that the reply was complete; if it does not, the
+// reply was cut off.
+func (s *stream) next() (done bool, err error) {
+	event, end := readSSEEvent(s.reader)
+	if errors.Is(end, io.EOF) {
+		event = SSEEvent{End: true}
+	} else if end != nil {
+		return false, cutOff(end)
+	}
+	events, done, err := s.decoder.Decode(event)
+	s.queue = append(s.queue, events...)
+	if event.End && !done && err == nil {
+		err = cutOff(end)
+	}
+	return done, err
+}
+
+// cutOff is what the error that ended a body becomes: the Failure of a reply cut
+// off, or the error itself when the reply broke a rule of the stream.
+//
+// [FAILURE-CLASS] the cause keeps the text but not the chain: an Error that unwrapped to io.EOF would read as a clean end.
+func cutOff(end error) error {
+	if _, broken := errors.AsType[*models.RuntimeError](end); broken {
+		return end
+	}
+	return Failure{Message: streamInterruptedMessage, Err: errors.New(end.Error())}
+}
+
+// recover goes on with the reply to the request sent again, or ends the stream
+// with what the failure becomes.
+func (s *stream) recover(failure Failure) {
 	if s.end = s.call.again(failure); s.end != nil {
 		return
 	}

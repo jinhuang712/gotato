@@ -123,7 +123,6 @@ func TestAReplyWithCallsStoppedForThem(t *testing.T) {
 	call := models.ToolCall{ID: "c1", ToolID: "echo"}
 	for told, want := range map[models.StopReason]models.StopReason{
 		models.StopReasonEndTurn:   models.StopReasonToolCalls,
-		models.StopReasonError:     models.StopReasonToolCalls,
 		"":                         models.StopReasonToolCalls,
 		models.StopReasonMaxTokens: models.StopReasonMaxTokens,
 	} {
@@ -136,6 +135,19 @@ func TestAReplyWithCallsStoppedForThem(t *testing.T) {
 		if got := reply.Message().StopReason; got != want {
 			t.Errorf("a Done of %q: StopReason = %q, want %q", told, got, want)
 		}
+	}
+}
+
+// A Done that says the reply ended in an error completes nothing: what came is
+// no answer, whichever Model says so.
+func TestADoneOfAnErrorIsRefused(t *testing.T) {
+	reply := models.NewReplyBuilder(models.Message{ID: "m1"}, 0)
+	if err := reply.Add(models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: "par"}); err != nil {
+		t.Fatal(err)
+	}
+	err := reply.Add(models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: models.StopReasonError})
+	if err == nil || err.Code != models.CodeModelFailure || reply.Done() || models.TextOf(reply.CutOff()) != "par" {
+		t.Fatalf("err = %v, done = %v, want a model_failure and the text kept as cut off", err, reply.Done())
 	}
 }
 

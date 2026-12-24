@@ -155,9 +155,6 @@ func (c *Client) Config() models.ModelConfig {
 	return ownConfig(c.model)
 }
 
-// fail is the Error a Failure becomes under the Client's Classifier.
-func (c *Client) fail(failure Failure) *Error { return newError(failure, c.classify(failure)) }
-
 // Stream sends the request and returns the reply as it arrives. A refused
 // request is an *Error; a stream cut after its headers is sent again within
 // the Retry (see call.go). Closing the stream, or canceling ctx, ends the

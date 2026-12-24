@@ -189,13 +189,6 @@ func TestGeminiStopReasonsAndPromptBlock(t *testing.T) {
 	}{
 		{"STOP", models.StopReasonEndTurn},
 		{"MAX_TOKENS", models.StopReasonMaxTokens},
-		{"SAFETY", models.StopReasonError},
-		{"MALFORMED_FUNCTION_CALL", models.StopReasonError},
-		{"TOO_MANY_TOOL_CALLS", models.StopReasonError},
-		{"MISSING_THOUGHT_SIGNATURE", models.StopReasonError},
-		{"IMAGE_PROHIBITED_CONTENT", models.StopReasonError},
-		{"NO_IMAGE", models.StopReasonError},
-		{"OTHER", models.StopReasonError},
 	} {
 		dec := newGeminiDecoder(toolNames{})
 		events, done, err := decodeAll(t, dec, []string{

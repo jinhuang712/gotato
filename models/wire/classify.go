@@ -169,14 +169,13 @@ var spentQuotaPhrases = []string{
 }
 
 // passingKinds are the types and codes, lower case, by which a provider says
-// of an error it sends in the middle of a stream that the failure is its own
-// and may pass. The error is marked Retryable for the caller, which can run
-// the Turn again; this package itself sends a stream that started again only
-// when a caller listens for it (see call.again).
+// of an error it tells in the middle of a stream, or of a reply it broke off,
+// that the failure is its own and may pass.
 var passingKinds = []string{
 	"overloaded_error", "api_error", "rate_limit_error", // Anthropic
 	"server_error", "rate_limit_exceeded", "service_unavailable_error", // the OpenAI wires
 	"unavailable", "internal", // Gemini
+	"insufficient_system_resource", // DeepSeek, a reply broken off for lack of room
 }
 
 // names reports whether the failure's message, code or type holds one of

@@ -116,22 +116,25 @@ func (d *responsesDecoder) delta(event responsesEvent) {
 	}
 }
 
-// complete ends the reply: the calls not yet delivered, then its usage and its
+// complete ends the reply: what it used, the calls not yet delivered and its
 // stop.
 func (d *responsesDecoder) complete(response *responsesResponse) error {
 	if response == nil {
 		return protocolFailure("Responses completion has no response")
 	}
-	stop, ok := responsesStopReason(response.Status, response.IncompleteDetails.Reason)
-	if !ok {
-		return protocolFailure("Responses response ended with the unknown status %q", response.Status)
-	}
 	d.model = cmp.Or(response.Model, d.model)
-	if err := d.deliverCalls(stop); err != nil {
-		return err
-	}
 	if response.Usage != nil {
 		d.used(response.Usage.usage())
+	}
+	stop, err := responsesStops.read(response.stop())
+	if err != nil && response.Error != nil {
+		return response.Error.during("Responses response failed")
+	}
+	if err != nil {
+		return err
+	}
+	if err := d.deliverCalls(stop); err != nil {
+		return err
 	}
 	d.done(stop)
 	return nil
@@ -147,19 +150,17 @@ func (u responsesUsage) usage() models.Usage {
 	}
 }
 
-// responsesStopReason maps a response's status, and why it is incomplete; ok
-// is false for a status it does not know, which fails the stream.
-func responsesStopReason(status, incomplete string) (stop models.StopReason, ok bool) {
-	switch status {
-	case "incomplete":
-		if incomplete == "max_output_tokens" {
-			return models.StopReasonMaxTokens, true
-		}
-		return models.StopReasonError, true
-	case "failed", "canceled", "cancelled":
-		return models.StopReasonError, true
-	case "", "completed":
-		return models.StopReasonEndTurn, true
+// stop is the provider's word for how the response ended: its status, or why it
+// is incomplete.
+func (r responsesResponse) stop() string {
+	if r.Status == "incomplete" {
+		return cmp.Or(r.IncompleteDetails.Reason, r.Status)
 	}
-	return "", false
+	return r.Status
 }
+
+// responsesStops are the words of a whole response.
+var responsesStops = stopWords{api: "Responses", whole: map[string]models.StopReason{
+	"completed":         models.StopReasonEndTurn,
+	"max_output_tokens": models.StopReasonMaxTokens,
+}}

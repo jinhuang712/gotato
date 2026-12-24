@@ -1,7 +1,6 @@
 package wire
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -56,7 +55,7 @@ func (r *replyEvents) opened(id, name string) {
 // call that takes none as nothing, as null or as {}, and core takes only a JSON
 // object.
 //
-// [LIMITATION] a call is added once its arguments are complete, never as partial JSON, because the Session runs a call only on complete arguments.
+// [LIMITATION] a call is added once no more of its arguments comes, never in pieces, because the Session runs a call only on arguments that are whole JSON.
 func (r *replyEvents) call(id, name, arguments string, signature []byte) {
 	if written := strings.TrimSpace(arguments); written == "" || written == "null" {
 		arguments = emptyJSONObject
@@ -72,10 +71,34 @@ func (r *replyEvents) used(usage models.Usage) {
 	r.add(models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: usage})
 }
 
-// done completes the reply. An empty stop is the end of the Turn.
+// done completes the reply.
 func (r *replyEvents) done(stop models.StopReason) {
-	r.add(models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: cmp.Or(stop, models.StopReasonEndTurn), Usage: r.usage, Model: r.model})
+	r.add(models.ModelEvent{Kind: models.ModelEventKindDone, StopReason: stop, Usage: r.usage, Model: r.model})
 	r.finished = true
+}
+
+// stopWords are the words by which a wire API says that a reply is whole, with
+// what each means.
+type stopWords struct {
+	api   string
+	whole map[string]models.StopReason
+}
+
+// read is why a reply stopped, by its provider's word. No word is the end of
+// the Turn. A word that is not one of a whole reply says that the provider
+// broke it off, such as for a filter or a call it could not read, so the reply
+// failed: what came of it is no answer.
+//
+// [FAILURE-CLASS] a word nobody knows is a failure too, or a new one would pass a broken reply off as an answer.
+func (w stopWords) read(word string) (models.StopReason, error) {
+	if word == "" {
+		return models.StopReasonEndTurn, nil
+	}
+	stop, ok := w.whole[word]
+	if !ok {
+		return "", Failure{Message: w.api + " ended the reply: " + word, Code: word}
+	}
+	return stop, nil
 }
 
 // take is what Decode returns: the events added since the last take, whether

@@ -77,9 +77,11 @@ type Decoder interface {
 	// Decode reads one Server-Sent Event of the reply. It returns the
 	// ModelEvents it yields, in order, and whether the reply is complete: after
 	// done the Client reads no more. An error ends the reply after the
-	// events returned with it. A Failure (the error an event of the stream
-	// carries) is classified by the Client's Classifier; any other error ends
-	// the Run as it is, as a protocol failure does.
+	// events returned with it. A Failure says that the provider failed, by an
+	// error in the stream or by a word that it broke the reply off: the
+	// Client's Classifier says what it means, and one that may pass is sent
+	// again as a cut is. Any other error is final and says that the reply
+	// breaks the rules of the wire.
 	//
 	// When the body ends between events, Decode is called once with an event
 	// whose End is set. A Decoder that can tell the reply was complete

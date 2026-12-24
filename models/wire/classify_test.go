@@ -30,7 +30,9 @@ func TestDefaultClassifierJudgesEveryKindOfFailure(t *testing.T) {
 		{"plan limit", Failure{Status: 429, Message: "slow down", Code: "subscription_sharing_usage_limit_exceeded"}, Verdict{}},
 		{"plan limit in the stream", Failure{Message: "rate limit", Code: "subscription_sharing_usage_limit_exceeded"}, Verdict{}},
 		{"plan usage unavailable", Failure{Status: 503, Message: "later", Code: "subscription_sharing_usage_unavailable"}, Verdict{Retryable: true}},
-		{"stream overflow", Failure{Message: "the context window was exceeded during the reply", Code: "model_context_window_exceeded"}, Verdict{Overflow: true}},
+		{"a reply over the window", Failure{Message: "Anthropic Messages ended the reply: model_context_window_exceeded", Code: "model_context_window_exceeded"}, Verdict{Overflow: true}},
+		{"a reply with no room", Failure{Message: "Chat Completions ended the reply: insufficient_system_resource", Code: "insufficient_system_resource"}, Verdict{Retryable: true}},
+		{"a reply that was filtered", Failure{Message: "Chat Completions ended the reply: content_filter", Code: "content_filter"}, Verdict{}},
 	} {
 		if got := DefaultClassifier(tc.failure); got != tc.want {
 			t.Errorf("%s: verdict = %+v, want %+v", tc.name, got, tc.want)

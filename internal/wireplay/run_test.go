@@ -2,6 +2,7 @@ package wireplay
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -151,5 +152,37 @@ func TestEveryWireSendsAJSONToolResultEscaped(t *testing.T) {
 		if !strings.Contains(string(encoded.Body), "\x5c\x5cu003c/tool_calls") {
 			t.Errorf("%s: tag not escaped in the text the model reads: %s", w.name, encoded.Body)
 		}
+	}
+}
+
+// A reply that the provider broke off, such as for a filter, is no answer: the
+// Run fails and says why, and the text that came is kept as a cut-off reply.
+func TestAReplyTheProviderBrokeOffFailsTheRun(t *testing.T) {
+	session, recorder, calls := answeredBy(t, func(w http.ResponseWriter, _ *http.Request) {
+		begin(w, `{"content":"half of an"}`)
+		_, _ = io.WriteString(w, `data: {"choices":[{"delta":{},"finish_reason":"content_filter"}]}`+"\n\ndata: [DONE]\n\n")
+	})
+	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
+	if !models.IsCode(err, models.CodeModelFailure) || result.Status != core.RunStatusFailed || !strings.Contains(result.Error.Message, "content_filter") {
+		t.Fatalf("result = %+v, err = %v, want a model_failure that names content_filter", result, err)
+	}
+	if len(recorder.OfKind(core.EventKindReplyCutOff)) != 1 || calls.Load() != 1 {
+		t.Errorf("after %d requests the Events are %v, want the text as a cut-off reply", calls.Load(), recorder.Kinds())
+	}
+}
+
+// An overload told inside the stream passes like a cut: the Run goes on with the
+// reply to the request sent again.
+func TestAnOverloadInMidStreamIsSentAgain(t *testing.T) {
+	session, recorder, calls := answeredBy(t, func(w http.ResponseWriter, _ *http.Request) {
+		begin(w, `{"content":"half of an"}`)
+		_, _ = io.WriteString(w, `data: {"error":{"type":"overloaded_error","message":"Overloaded"}}`+"\n\n")
+	}, saying("the answer"))
+	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
+	if err != nil || models.TextOf(*result.FinalMessage) != "the answer" || calls.Load() != 2 {
+		t.Fatalf("result = %+v, err = %v after %d requests", result, err, calls.Load())
+	}
+	if len(recorder.OfKind(core.EventKindModelRetried)) != 1 || len(recorder.OfKind(core.EventKindReplyCutOff)) != 1 {
+		t.Errorf("Events are %v, want one retry and the first text as a log", recorder.Kinds())
 	}
 }
