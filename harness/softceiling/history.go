@@ -217,11 +217,7 @@ func (r *reader) answered(m models.Message) {
 	}
 	share := r.calls[result.CallID]
 	delete(r.calls, result.CallID)
-	parts := m.Parts
-	if len(parts) == 0 {
-		parts = result.Content
-	}
-	for _, part := range parts {
+	for _, part := range m.Parts {
 		r.again += int(share * float64(contract.EstimateTokens(len(part.Text))))
 	}
 }

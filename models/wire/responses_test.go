@@ -130,11 +130,10 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.call.ToolID = "demo.echo"
 			tc.call.Arguments = []byte(`{"value":"x"}`)
-			result := models.ToolResult{CallID: tc.call.ID, Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}}
 			body, _, err := Responses{}.encodeRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{
 				models.UserMessage("go"),
 				{Role: models.RoleAssistant, Parts: tc.parts, ToolCalls: []models.ToolCall{tc.call}},
-				{Role: models.RoleToolResult, ToolResult: &result},
+				textResult(tc.call.ID, "done"),
 			}})
 			if err != nil {
 				t.Fatal(err)

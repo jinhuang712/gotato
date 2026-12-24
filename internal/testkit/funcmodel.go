@@ -59,20 +59,15 @@ func ToolResults(request models.ModelRequest) []string {
 	return out
 }
 
-// MessageText returns the text of a Message: its Parts, else the content of its
-// tool result, else the result's safe error.
+// MessageText returns the text of a Message: its Parts, else the safe error of
+// its tool result.
 func MessageText(msg models.Message) string {
 	var b strings.Builder
 	for _, p := range msg.Parts {
 		b.WriteString(p.Text)
 	}
 	if b.Len() == 0 && msg.ToolResult != nil {
-		for _, p := range msg.ToolResult.Content {
-			b.WriteString(p.Text)
-		}
-		if b.Len() == 0 {
-			b.WriteString(msg.ToolResult.SafeError)
-		}
+		b.WriteString(msg.ToolResult.SafeError)
 	}
 	return b.String()
 }

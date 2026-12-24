@@ -235,18 +235,14 @@ func messageLabel(message models.Message, part models.ContentPart) string {
 	return string(message.Role)
 }
 
-// toolResultText is the text of a Tool Result Message: its Parts or legacy
-// Content, followed by the error text a failed call left.
+// toolResultText is the text of a Tool Result Message: its Parts, followed by
+// the error text a failed call left.
 func toolResultText(message models.Message) string {
 	result := message.ToolResult
 	if result == nil {
 		return ""
 	}
-	parts := message.Parts
-	if len(parts) == 0 {
-		parts = result.Content
-	}
-	body := textOfParts(parts)
+	body := textOfParts(message.Parts)
 	if body == "" || result.SafeError == "" {
 		return body + result.SafeError
 	}

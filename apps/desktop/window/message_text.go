@@ -31,15 +31,11 @@ func messageRole(role models.Role, text string) string {
 func messageBody(m models.Message) string {
 	var lines []string
 	var safeError string
-	parts := m.Parts
 	if r := m.ToolResult; r != nil {
 		lines = append(lines, fmt.Sprintf("Result %s · %s", r.CallID, r.Status))
-		if len(parts) == 0 {
-			parts = r.Content
-		}
 		safeError = r.SafeError
 	}
-	for _, p := range parts {
+	for _, p := range m.Parts {
 		lines = append(lines, messagePart(p))
 		if p.Kind == models.ContentKindText && p.Text == safeError {
 			safeError = ""

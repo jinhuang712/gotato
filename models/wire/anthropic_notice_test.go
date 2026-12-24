@@ -56,7 +56,7 @@ func TestANoticeIsASystemMessageWhereTheModelAndItsPlaceTakeOne(t *testing.T) {
 	takes := models.ModelFacts{MidSystem: true}
 	call := models.ToolCall{ID: "c1", ToolID: "run", Arguments: json.RawMessage(`{}`)}
 	calls := models.Message{Role: models.RoleAssistant, ToolCalls: []models.ToolCall{call}}
-	result := models.Message{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "c1", Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}}}
+	result := textResult("c1", "done")
 	for _, tc := range []struct {
 		name     string
 		facts    models.ModelFacts

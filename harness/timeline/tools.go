@@ -166,9 +166,6 @@ func stateOf(status models.ToolResultStatus) ToolState {
 // resultText returns the text parts of a result, or its public failure text
 // when it has none.
 func resultText(m models.Message) string {
-	if len(m.Parts) == 0 && m.ToolResult != nil {
-		m.Parts = m.ToolResult.Content
-	}
 	text := models.TextOf(m)
 	if text == "" && m.ToolResult != nil {
 		return m.ToolResult.SafeError

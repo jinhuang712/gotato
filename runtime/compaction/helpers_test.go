@@ -43,6 +43,11 @@ func newFixture(t *testing.T) *fixture {
 	return f
 }
 
+// textParts is content of one text.
+func textParts(text string) []models.ContentPart {
+	return []models.ContentPart{{Kind: models.ContentKindText, Text: text}}
+}
+
 // commit stores m as committed minute minutes after 10:00 UTC.
 func (f *fixture) commit(m models.Message, minute int) models.Message {
 	f.t.Helper()

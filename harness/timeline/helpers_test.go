@@ -76,10 +76,10 @@ func call(t *testing.T, id models.ToolCallID, tool string, args any) models.Tool
 }
 
 func resultMsg(id models.MessageID, callID models.ToolCallID, status models.ToolResultStatus, text string, meta map[string]string) models.Message {
-	return models.Message{ID: id, Role: models.RoleToolResult, ToolResult: &models.ToolResult{
-		CallID: callID, Status: status, Metadata: meta, Executed: true,
-		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
-	}}
+	return models.Message{
+		ID: id, Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
+		ToolResult: &models.ToolResult{CallID: callID, Status: status, Metadata: meta, Executed: true},
+	}
 }
 
 // toolRun returns the stored Events of one finished tool call.

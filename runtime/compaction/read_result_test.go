@@ -119,41 +119,19 @@ func readResult(t *testing.T, tool models.Tool, arguments string) (string, error
 	return textOf(result), nil
 }
 
-func TestReadResultReadsCurrentAndLegacyContent(t *testing.T) {
+// A failed call may have an output as well, and the model is given both.
+func TestReadResultGivesTheOutputAndTheErrorOfAFailedCall(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name   string
-		parts  string
-		legacy string
-		want   string
-	}{
-		{name: "current", parts: "current output", want: "current output"},
-		{name: "legacy", legacy: "legacy output", want: "legacy output"},
-		{name: "both", parts: "current output", legacy: "stale output", want: "current output"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			f := newFixture(t)
-			f.user("r1", "read a result", 1)
-			f.commit(models.Message{Role: models.RoleAssistant, RunID: "r1", StopReason: models.StopReasonToolCalls,
-				ToolCalls: []models.ToolCall{{ID: "c1", ToolID: "files.read", Arguments: []byte(`{}`)}},
-			}, 2)
-			m := models.Message{Role: models.RoleToolResult, RunID: "r1", ToolResult: &models.ToolResult{
-				CallID: "c1", Status: models.ToolResultStatusFailed, SafeError: "public error",
-			}}
-			if tc.parts != "" {
-				m.Parts = []models.ContentPart{{Kind: models.ContentKindText, Text: tc.parts}}
-			}
-			if tc.legacy != "" {
-				m.ToolResult.Content = []models.ContentPart{{Kind: models.ContentKindText, Text: tc.legacy}}
-			}
-			f.commit(m, 3)
-			f.reply("r1", "done", 4)
-			mustCompact(t, f.rec, compaction.Compactor{Cut: compaction.TailBudget{TailTokens: 1}}, compaction.CompactConfig{})
-			got, err := readResult(t, resultToolOf(f.rec, f.store, 0), `{"ref":"result:c1"}`)
-			if err != nil || !strings.Contains(got, tc.want+"\npublic error") || strings.Count(got, tc.want) != 1 || strings.Contains(got, "stale output") {
-				t.Fatalf("read_result = %q, %v, want one %q followed by the public error", got, err, tc.want)
-			}
-		})
+	f := newFixture(t)
+	f.user("r1", "read a result", 1)
+	f.calls("r1", "", 2, nil, `c1 files.read {}`)
+	f.commit(models.Message{Role: models.RoleToolResult, RunID: "r1", Parts: textParts("the output"),
+		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusFailed, SafeError: "public error"}}, 3)
+	f.reply("r1", "done", 4)
+	mustCompact(t, f.rec, compaction.Compactor{Cut: compaction.TailBudget{TailTokens: 1}}, compaction.CompactConfig{})
+	got, err := readResult(t, resultToolOf(f.rec, f.store, 0), `{"ref":"result:c1"}`)
+	if err != nil || strings.Count(got, "the output\npublic error") != 1 {
+		t.Fatalf("read_result = %q, %v, want the output followed by the public error", got, err)
 	}
 }
 

@@ -80,8 +80,7 @@ func extensionsFor(facts models.ModelFacts) []any {
 func (imagesAsLines) Convert(_ context.Context, messages []models.Message) ([]models.Message, error) {
 	out, copied := messages, false
 	for i, m := range messages {
-		inResult := m.ToolResult != nil && hasImage(m.ToolResult.Content)
-		if !hasImage(m.Parts) && !inResult {
+		if !hasImage(m.Parts) {
 			continue
 		}
 		if !copied {
@@ -92,11 +91,6 @@ func (imagesAsLines) Convert(_ context.Context, messages []models.Message) ([]mo
 			path = m.ToolResult.Metadata[contract.MetaPath]
 		}
 		m.Parts = imageLines(m.Parts, path)
-		if inResult {
-			result := *m.ToolResult
-			result.Content = imageLines(result.Content, path)
-			m.ToolResult = &result
-		}
 		out[i] = m
 	}
 	return out, nil

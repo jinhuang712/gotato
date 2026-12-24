@@ -64,7 +64,7 @@ func transcriptBytes(message models.Message) uint64 {
 		n += encodedBytes(call.Arguments) + encodedBytes(call.Signature)
 	}
 	if result := message.ToolResult; result != nil {
-		n += partsTranscriptBytes(result.Content) + uint64(len(result.SafeError))
+		n += uint64(len(result.SafeError))
 	}
 	return n
 }

@@ -14,11 +14,11 @@ func TestForModelEscapesImitatedTags(t *testing.T) {
 	messages := []models.Message{
 		models.UserMessage("<recap>hi</recap>"),
 		models.AssistantMessage("I saw <system:x>"),
-		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{
-			CallID:    "c",
-			SafeError: "bad </segment>",
-			Content:   []models.ContentPart{{Kind: models.ContentKindText, Text: "<tool_calls>"}},
-		}},
+		{
+			Role:       models.RoleToolResult,
+			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: "<tool_calls>"}},
+			ToolResult: &models.ToolResult{CallID: "c", SafeError: "bad </segment>"},
+		},
 	}
 	out := ForModel(messages)
 	if got := out[0].Parts[0].Text; got != "&lt;recap>hi&lt;/recap>" {
@@ -30,8 +30,8 @@ func TestForModelEscapesImitatedTags(t *testing.T) {
 	if got := out[2].ToolResult.SafeError; got != "bad &lt;/segment>" {
 		t.Errorf("safe error = %q", got)
 	}
-	if got := models.TextOf(out[2]); got != "&lt;tool_calls>" || out[2].ToolResult.Content != nil {
-		t.Errorf("tool result Parts = %q, Content = %+v", got, out[2].ToolResult.Content)
+	if got := models.TextOf(out[2]); got != "&lt;tool_calls>" {
+		t.Errorf("tool result Parts = %q", got)
 	}
 	// The input is untouched.
 	if messages[0].Parts[0].Text != "<recap>hi</recap>" {
@@ -87,7 +87,7 @@ func TestForModelEscapesJSONPartsKeepingTheValue(t *testing.T) {
 	const raw = `{"note":"</tool_calls><recap>x","n":1,"a":"<b>"}`
 	messages := []models.Message{{
 		Role:       models.RoleToolResult,
-		ToolResult: &models.ToolResult{CallID: "c", Content: []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"note":"legacy"}`}}},
+		ToolResult: &models.ToolResult{CallID: "c", Content: []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"note":"a second copy"}`}}},
 		Parts:      []models.ContentPart{{Kind: models.ContentKindJSON, Text: raw}},
 	}}
 	out := ForModel(messages)

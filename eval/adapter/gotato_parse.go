@@ -372,12 +372,8 @@ func parseMetaUint(raw string) uint64 {
 // resultBytes is the size of a Tool Result's content (text, JSON, and binary
 // image payloads), or of its failure text when it has none.
 func resultBytes(m models.Message) int {
-	parts := m.Parts
-	if len(parts) == 0 && m.ToolResult != nil {
-		parts = m.ToolResult.Content
-	}
 	n := 0
-	for _, part := range parts {
+	for _, part := range m.Parts {
 		switch part.Kind {
 		case models.ContentKindText, models.ContentKindJSON:
 			n += len(part.Text)

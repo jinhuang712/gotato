@@ -96,16 +96,11 @@ func ForModel(messages []models.Message) []models.Message {
 // text escaped as ForModel says.
 func messageForModel(message models.Message) models.Message {
 	m := models.Message{Role: message.Role, ToolCalls: cloneToolCalls(message.ToolCalls)}
-	parts := message.Parts
 	if result := message.ToolResult; result != nil {
-		// [CONTRACT] older Messages may store their output in ToolResult.Content alone.
-		if len(parts) == 0 {
-			parts = result.Content
-		}
 		m.ToolResult = toolResultForModel(result)
 	}
-	m.Parts = make([]models.ContentPart, 0, len(parts))
-	for _, part := range parts {
+	m.Parts = make([]models.ContentPart, 0, len(message.Parts))
+	for _, part := range message.Parts {
 		if _, tagged := part.Metadata[MetaTag]; !tagged {
 			part.Text = escapePartText(part)
 		}

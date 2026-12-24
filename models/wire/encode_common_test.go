@@ -144,7 +144,7 @@ func TestRunIDNeverReachesAWireRequest(t *testing.T) {
 		call.ToolCalls = []models.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(`{"q":"x"}`)}}
 		echoed := []models.ContentPart{{Kind: models.ContentKindText, Text: "x"}}
 		result := models.Message{Role: models.RoleToolResult, Parts: echoed,
-			ToolResult: &models.ToolResult{CallID: "call_1", Status: models.ToolResultStatusOK, Content: echoed}}
+			ToolResult: &models.ToolResult{CallID: "call_1", Status: models.ToolResultStatusOK}}
 		reply := models.AssistantMessage("done")
 		messages := []models.Message{user, call, result, reply}
 		for i := range messages {

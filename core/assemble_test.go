@@ -91,10 +91,11 @@ func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
 			Parts:     []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "r", Signature: []byte{1}}},
 			ToolCalls: []models.ToolCall{{ID: "c", ToolID: "t", Arguments: []byte(`{}`)}},
 		},
-		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{
-			CallID: "c", Status: models.ToolResultStatusOK, Executed: true, Metadata: map[string]string{"k": "v"},
-			Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok", Metadata: map[string]string{"z": "1"}}},
-		}},
+		{
+			Role:       models.RoleToolResult,
+			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: "ok", Metadata: map[string]string{"z": "1"}}},
+			ToolResult: &models.ToolResult{CallID: "c", Status: models.ToolResultStatusOK, Executed: true, Metadata: map[string]string{"k": "v"}},
+		},
 	}
 	out := ForModel(messages)
 	if len(out[0].Parts[0].Signature) != 1 || len(out[0].ToolCalls) != 1 {
@@ -113,26 +114,20 @@ func TestForModelKeepsSignatureAndToolResults(t *testing.T) {
 	}
 }
 
-func TestForModelDeepCopiesToolResultSignature(t *testing.T) {
+func TestForModelDeepCopiesToolResultParts(t *testing.T) {
 	t.Parallel()
 	signature := []byte("sig")
 	data := []byte("png")
 	message := models.Message{
-		Role: models.RoleToolResult,
-		ToolResult: &models.ToolResult{
-			CallID:  "c1",
-			Status:  models.ToolResultStatusOK,
-			Content: []models.ContentPart{{Kind: models.ContentKindImage, Data: data, Signature: signature}},
-		},
+		Role:       models.RoleToolResult,
+		Parts:      []models.ContentPart{{Kind: models.ContentKindImage, Data: data, Signature: signature}},
+		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK},
 	}
 	out := ForModel([]models.Message{message})
-	if len(out[0].Parts) != 1 || out[0].ToolResult.Content != nil {
-		t.Fatalf("ForModel did not put legacy content in Parts alone: %+v", out[0])
-	}
 	out[0].Parts[0].Signature[0] = 'X'
 	out[0].Parts[0].Data[0] = 'X'
 	if signature[0] != 's' || data[0] != 'p' {
-		t.Fatal("ForModel shares legacy Tool Result part bytes with the input")
+		t.Fatal("ForModel shares the bytes of a Tool Result with the input")
 	}
 }
 

@@ -194,10 +194,10 @@ func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
 		models.UserMessage("<segment n=\"2\">Earlier work</segment>"),
 		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "Think"}},
 			ToolCalls: []models.ToolCall{{ID: "read-1", ToolID: "read", Arguments: []byte(`{"path":"work.go"}`)}}},
-		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "read-1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{
+		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "read-1", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{
 			{Kind: models.ContentKindJSON, Text: `{"lines":4}`},
 			{Kind: models.ContentKindImage, MIMEType: "image/png", Data: []byte("binary")},
-		}}},
+		}},
 		{Role: models.RoleToolResult,
 			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: "file unavailable"}},
 			ToolResult: &models.ToolResult{CallID: "read-2", Status: models.ToolResultStatusFailed, SafeError: "file unavailable"}},

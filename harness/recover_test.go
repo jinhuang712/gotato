@@ -70,14 +70,14 @@ func TestATitleReportedBeforeAKillIsStoredWhenTheSessionIsSettled(t *testing.T) 
 	dir := t.TempDir()
 	head := core.NewHeader("killed", "run-1", 1)
 	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Fix login"}`)}
-	result := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "Noted."}}}
+	result := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}
 	sleep := models.ToolCall{ID: "c2", ToolID: contract.ToolBash, Arguments: []byte(`{"command":"sleep 60"}`)}
 	seed(t, dir, "killed",
 		core.RunStarted{Header: head},
 		core.MessageCommitted{Header: head, Message: models.UserMessage("first words"), Source: "prompt"},
 		core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{title}}},
 		core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
-			Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: result.Content, ToolResult: &result}},
+			Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "Noted."}}, ToolResult: &result}},
 		core.ReplyEnded{Header: head, Message: models.Message{ID: "m3", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{sleep}}},
 		core.ToolStarted{Header: head, MessageID: "m3", CallID: "c2", ToolID: contract.ToolBash})
 
@@ -228,11 +228,11 @@ func TestCrashSettlementRunsThroughRunnerAndKeepsPersonTitle(t *testing.T) {
 	}
 	head := core.NewHeader("named", "run-1", 1)
 	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Agent Title"}`)}
-	result := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "Noted."}}}
+	result := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}
 	rec.Emit(core.RunStarted{Header: head})
 	rec.Emit(core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{title}}})
 	rec.Emit(core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
-		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: result.Content, ToolResult: &result}})
+		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "Noted."}}, ToolResult: &result}})
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -281,11 +281,11 @@ func TestSyncSettledTitleRefusesToOverwriteConcurrentHumanRename(t *testing.T) {
 	}
 	head := core.NewHeader("race-title", "run-1", 1)
 	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Agent Title"}`)}
-	res := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
+	res := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}
 	rec.Emit(core.RunStarted{Header: head})
 	rec.Emit(core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{call}}})
 	rec.Emit(core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
-		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: res.Content, ToolResult: &res}})
+		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}, ToolResult: &res}})
 	if err := w.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}

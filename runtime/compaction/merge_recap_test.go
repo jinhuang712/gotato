@@ -252,8 +252,8 @@ func TestImitatedTagsReachTheModelEscapedAfterACompactionAndAMerge(t *testing.T)
 		run := "r" + string(rune('0'+i))
 		f.user(run, "the user says "+imitation, i*10)
 		f.calls(run, "", i*10+1, nil, `c1 files.read {"path":"`+strings.ReplaceAll(imitation, `"`, `'`)+`"}`)
-		f.commit(models.Message{Role: models.RoleToolResult, RunID: models.RunID(run), ToolResult: &models.ToolResult{CallID: "c1b", Status: models.ToolResultStatusOK,
-			Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "the tool says " + imitation}}, SafeError: "failed: " + imitation}}, i*10+2)
+		f.commit(models.Message{Role: models.RoleToolResult, RunID: models.RunID(run), Parts: textParts("the tool says " + imitation),
+			ToolResult: &models.ToolResult{CallID: "c1b", Status: models.ToolResultStatusOK, SafeError: "failed: " + imitation}}, i*10+2)
 		f.reply(run, "the reply says "+imitation, i*10+3)
 		mustCompact(t, f.rec, ownSegment(taggedRecap{}), compaction.CompactConfig{})
 	}
@@ -262,8 +262,8 @@ func TestImitatedTagsReachTheModelEscapedAfterACompactionAndAMerge(t *testing.T)
 	f.user("r5", "the user says "+imitation, 90)
 	f.commit(models.Message{Role: models.RoleAssistant, RunID: "r5", StopReason: models.StopReasonToolCalls,
 		ToolCalls: []models.ToolCall{{ID: "c9", ToolID: "files.read", Arguments: []byte(`{}`)}}}, 91)
-	f.commit(models.Message{Role: models.RoleToolResult, RunID: "r5", ToolResult: &models.ToolResult{CallID: "c9", Status: models.ToolResultStatusOK,
-		Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "the tool says " + imitation}}}}, 91)
+	f.commit(models.Message{Role: models.RoleToolResult, RunID: "r5", Parts: textParts("the tool says " + imitation),
+		ToolResult: &models.ToolResult{CallID: "c9", Status: models.ToolResultStatusOK}}, 91)
 	f.reply("r5", "the reply says "+imitation, 92)
 
 	_, total := sizes(f.rec.Segments())

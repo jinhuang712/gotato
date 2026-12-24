@@ -123,29 +123,11 @@ func TestToolLifecycle(t *testing.T) {
 	}
 }
 
-func TestToolResultCommittedReadsCurrentAndLegacyContent(t *testing.T) {
-	for _, legacy := range []bool{false, true} {
-		q := newSeq()
-		s := fold([]core.Event{
-			core.RunStarted{Header: q.stored()},
-			core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "a.go"}))},
-		})
-		m := resultMsg("r1", "c1", models.ToolResultStatusOK, "package a", nil)
-		if !legacy {
-			m.Parts, m.ToolResult.Content = m.ToolResult.Content, nil
-		}
-		s.Apply(core.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: models.ToolResultStatusOK, Message: m})
-		if items := s.Items(); len(items) != 1 || items[0].Text != "package a" {
-			t.Errorf("legacy=%v: items = %+v, want one tool with text package a", legacy, items)
-		}
-	}
-}
-
 // A result that is JSON alone, as an MCP server may answer, is text to read.
 func TestAResultThatIsJSONIsShown(t *testing.T) {
 	q := newSeq()
 	m := resultMsg("r1", "c1", models.ToolResultStatusOK, `{"n":1}`, nil)
-	m.ToolResult.Content[0].Kind = models.ContentKindJSON
+	m.Parts[0].Kind = models.ContentKindJSON
 	s := fold([]core.Event{
 		core.RunStarted{Header: q.stored()},
 		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", call(t, "c1", "server.count", struct{}{}))},
