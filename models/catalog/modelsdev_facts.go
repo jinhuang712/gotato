@@ -1,16 +1,30 @@
 package catalog
 
 import (
+	"cmp"
+	"path"
 	"slices"
+	"strings"
 )
 
 // withOwnFacts is c with the facts Gotato states itself, which the source
-// does not, put over it: the image limits of Anthropic's and OpenAI's models
-// and how long their prompt cache is kept, which of Anthropic's models bind
-// reasoning, take a system message in mid-conversation and write notes between
-// their Tool calls, and the header OpenCode's providers take a conversation's
-// cache key in. It changes the models of Anthropic and OpenAI in place.
+// does not, put over it. It changes the models of c in place.
+//
+// What a Claude model is holds at every provider that serves it on Anthropic's
+// wire: the limits of its images. What a provider offers holds at that provider
+// alone: how long Anthropic and OpenAI keep a prompt cache, which of Anthropic's
+// models are asked to drop bound reasoning, take a system message in
+// mid-conversation and write notes between their Tool calls, and the header
+// OpenCode's providers take a conversation's cache key in.
+//
+// A Claude model binds its reasoning at every provider, and only at Anthropic is
+// it known that the beta header arrives by which the request asks to drop it.
+//
+// [LIMITATION] at another provider, a request after a compaction may be refused for the reasoning the Context keeps.
 func withOwnFacts(c Catalog) Catalog {
+	for _, p := range c.Providers {
+		stateClaudeImages(p)
+	}
 	for _, id := range openCodeIDs {
 		if p, ok := c.Providers[id]; ok {
 			p.CacheKeyHeader = openCodeSession
@@ -18,13 +32,16 @@ func withOwnFacts(c Catalog) Catalog {
 		}
 	}
 	if anthropic, ok := c.Providers[anthropicID]; ok {
-		anthropic = withImageLimits(withLongCache(anthropic), anthropicImages)
-		anthropic = withFact(anthropic, anthropicBinding, func(m *Model) { m.ThinkingBinding = true })
+		anthropic = withFact(withLongCache(anthropic), anthropicBinding, func(m *Model) { m.ThinkingBinding = true })
 		anthropic = withFact(anthropic, anthropicMidSystem, func(m *Model) { m.MidSystem = true })
 		c.Providers[anthropicID] = withFact(anthropic, anthropicNotes, func(m *Model) { m.ProgressNotes = true })
 	}
 	if openAI, ok := c.Providers[openAIID]; ok {
-		c.Providers[openAIID] = withImageLimits(withOpenAICache(openAI), openAIImages)
+		openAI = withOpenAICache(openAI)
+		for id, m := range openAI.Models {
+			openAI.Models[id] = m.withImages(openAIImages[id])
+		}
+		c.Providers[openAIID] = openAI
 	}
 	return c
 }
@@ -91,7 +108,7 @@ var (
 	lowResolution  = imageLimit{edge: lowResolutionEdge, pixels: lowResolutionPixels}
 )
 
-// anthropicImages are the image limits of Anthropic's models by model ID.
+// anthropicImages are the image limits of Anthropic's models by claudeName.
 var anthropicImages = map[string]imageLimit{
 	"claude-haiku-4-5":          lowResolution,
 	"claude-haiku-4-5-20251001": lowResolution,
@@ -204,13 +221,24 @@ func withFact(p Provider, ids []string, state func(*Model)) Provider {
 	return p
 }
 
-// withImageLimits is p with the image limits of the models limits names.
-func withImageLimits(p Provider, limits map[string]imageLimit) Provider {
+// stateClaudeImages states the image limits of the Claude models that p serves on
+// Anthropic's wire.
+func stateClaudeImages(p Provider) {
 	for id, m := range p.Models {
-		if limit, ok := limits[id]; ok {
-			m.ImageEdgePixels, m.ImagePixels = limit.edge, limit.pixels
-			p.Models[id] = m
+		if cmp.Or(m.Wire, p.Wire) == WireAnthropicMessages {
+			p.Models[id] = m.withImages(anthropicImages[claudeName(id)])
 		}
 	}
-	return p
+}
+
+// claudeName is a model ID as Anthropic writes it. Other providers put the
+// maker before it, and a dot in its version: anthropic/claude-opus-5.5.
+func claudeName(id string) string { return strings.ReplaceAll(path.Base(id), ".", "-") }
+
+// withImages is m with an image limit; the zero limit is not known and states
+// nothing.
+func (m Model) withImages(limit imageLimit) Model {
+	m.ImageEdgePixels = cmp.Or(limit.edge, m.ImageEdgePixels)
+	m.ImagePixels = cmp.Or(limit.pixels, m.ImagePixels)
+	return m
 }

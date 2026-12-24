@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -113,6 +114,30 @@ func TestAnthropicsModelsThatBindThinkingStateIt(t *testing.T) {
 	}
 	if m := p.Models["claude-opus-5"]; m.ThinkingBinding {
 		t.Errorf("claude-opus-5 = %+v, want no binding stated", m)
+	}
+}
+
+// What a Claude model is, holds at every provider that serves it on Anthropic's
+// wire, however it writes the name. What Anthropic offers does not, and neither
+// does the binding, which would send a beta header a proxy may not pass on.
+func TestAClaudeModelReadsImagesAlikeAtEveryProvider(t *testing.T) {
+	claude := Provider{Wire: WireAnthropicMessages, Models: map[string]Model{
+		"claude-opus-5-5": {}, "claude-opus-5.5": {}, "anthropic/claude-opus-5.5": {}, "claude-new": {}, "claude-sonnet-5-5": {Wire: WireChatCompletions},
+	}}
+	other := Provider{Wire: WireChatCompletions, Models: map[string]Model{"claude-haiku-4.5": {Wire: WireAnthropicMessages}, "claude-opus-5-5": {}}}
+	c := withOwnFacts(Catalog{Providers: map[string]Provider{"proxy": claude, "other": other}})
+	for id, edge := range map[string]int{
+		"proxy claude-opus-5-5": 2576, "proxy claude-opus-5.5": 2576, "proxy anthropic/claude-opus-5.5": 2576, "proxy claude-new": 0, "proxy claude-sonnet-5-5": 0,
+		"other claude-haiku-4.5": 1568, "other claude-opus-5-5": 0,
+	} {
+		provider, name, _ := strings.Cut(id, " ")
+		m := c.Providers[provider].Models[name]
+		if m.ImageEdgePixels != edge {
+			t.Errorf("%s reads %d pixels, want %d", id, m.ImageEdgePixels, edge)
+		}
+		if m.ThinkingBinding || m.MidSystem || m.ProgressNotes || m.CacheMinutes != 0 {
+			t.Errorf("%s = %+v, want nothing that Anthropic offers itself", id, m)
+		}
 	}
 }
 
