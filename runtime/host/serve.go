@@ -87,11 +87,14 @@ func (st *runState) leaveFeed() {
 }
 
 // endUnstarted ends a Run that failed under, or while it waited for, the
-// Session's lock, and reports a canceled wait as a settled canceled Run.
+// Session's lock, and reports one that was canceled meanwhile as a settled
+// canceled Run. The Run's own context says so: an error that wraps a deadline
+// may be that of a store or a ToolSource, whose Run is refused.
 func (st *runState) endUnstarted(runCtx context.Context, err error) (RunResponse, error) {
 	err = st.abandon(runCtx, err)
+	canceled := errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)
 	// [CONTRACT] a Run canceled before it started settles as a canceled Run, and not as a bare error.
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if canceled && runCtx.Err() != nil {
 		return canceledResponse(st.sessionID, st.request.Agent, err), err
 	}
 	return RunResponse{}, err

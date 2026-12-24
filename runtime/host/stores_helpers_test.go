@@ -60,6 +60,9 @@ var errConnReset = errors.New("connection reset")
 type faultStore struct {
 	testkit.StoreParts
 
+	// err is what a failing call returns, errConnReset when it is nil.
+	err error
+
 	mu   sync.Mutex
 	down map[string]bool
 }
@@ -75,57 +78,64 @@ func (s *faultStore) fail(op string, on bool) {
 	s.down[op] = on
 }
 
-func (s *faultStore) failing(op string) bool {
+// fault is what the call named op fails with, or nil.
+func (s *faultStore) fault(op string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.down[op]
+	switch {
+	case !s.down[op]:
+		return nil
+	case s.err != nil:
+		return s.err
+	}
+	return errConnReset
 }
 
 func (s *faultStore) Load(ctx context.Context, id string) (record.Loaded, error) {
-	if s.failing("Load") {
-		return record.Loaded{}, errConnReset
+	if err := s.fault("Load"); err != nil {
+		return record.Loaded{}, err
 	}
 	return s.StoreParts.Load(ctx, id)
 }
 
 func (s *faultStore) Create(ctx context.Context, id string, entries []record.Entry, summary record.Header) error {
-	if s.failing("Create") {
-		return errConnReset
+	if err := s.fault("Create"); err != nil {
+		return err
 	}
 	return s.StoreParts.Create(ctx, id, entries, summary)
 }
 
 func (s *faultStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
-	if s.failing("Append") {
-		return errConnReset
+	if err := s.fault("Append"); err != nil {
+		return err
 	}
 	return s.StoreParts.Append(ctx, id, after, entries, summary)
 }
 
 func (s *faultStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
-	if s.failing("Beat") {
-		return errConnReset
+	if err := s.fault("Beat"); err != nil {
+		return err
 	}
 	return s.StoreParts.Beat(ctx, row, ttl)
 }
 
 func (s *faultStore) Delete(ctx context.Context, id string) error {
-	if s.failing("Delete") {
-		return errConnReset
+	if err := s.fault("Delete"); err != nil {
+		return err
 	}
 	return s.StoreParts.Delete(ctx, id)
 }
 
 func (s *faultStore) Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error) {
-	if s.failing("Log") {
-		return nil, errConnReset
+	if err := s.fault("Log"); err != nil {
+		return nil, err
 	}
 	return s.StoreParts.Log(ctx, id, after, limit)
 }
 
 func (s *faultStore) Instance(ctx context.Context, id string) (store.InstanceState, error) {
-	if s.failing("Instance") {
-		return store.InstanceState{}, errConnReset
+	if err := s.fault("Instance"); err != nil {
+		return store.InstanceState{}, err
 	}
 	return s.StoreParts.Instance(ctx, id)
 }

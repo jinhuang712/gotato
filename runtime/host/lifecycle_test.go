@@ -3,6 +3,7 @@ package host_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -154,6 +155,16 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 		store.fail("Load", false)
 		if _, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "hi"}); err != nil {
 			t.Fatalf("the same request after the store returned: %v", err)
+		}
+	})
+	t.Run("Load that times out", func(t *testing.T) {
+		runner, store, id := newRunner(t)
+		store.err = fmt.Errorf("query: %w", context.DeadlineExceeded)
+		store.fail("Load", true)
+		response, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "hi"})
+		wantNotRunStoreFailure(t, "Run with Load timing out", err)
+		if response.SessionID != "" || response.Result.Status != "" {
+			t.Fatalf("the response = %+v, want none: the deadline was the store's, not the Run's", response)
 		}
 	})
 	t.Run("Create by Run", func(t *testing.T) {
