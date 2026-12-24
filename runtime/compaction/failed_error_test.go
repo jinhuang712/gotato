@@ -75,7 +75,7 @@ func TestAClosedSegmentRecordsTheRecapFailure(t *testing.T) {
 		{"plain error", failingRecap{}, core.CompactionWhyOnDemand, nil, "model_failure", ""},
 		{"panic", panickingRecap{}, core.CompactionWhyOnDemand, nil, "extension_failure", compaction.ErrBadPart.Message},
 		{"empty recap", emptyRecap{}, core.CompactionWhyOnDemand, nil, "empty_recap", ""},
-		{"overflow", compaction.ModelRecap{Model: errModel{refused}}, core.CompactionWhyOverflow, nil, "skipped_overflow", ""},
+		{"no context", compaction.ModelRecap{Model: errModel{refused}}, core.CompactionWhyOverflow, nil, "invalid_argument", compaction.ErrNoRecapContext.Message},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)

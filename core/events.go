@@ -197,16 +197,13 @@ type Compaction struct {
 	Recap string `json:"recap"`
 	// RecapError says why a Recap that was asked for is missing: the code of
 	// the failure (a model_failure, a context_overflow, a deadline_exceeded, a
-	// model_protocol_failure for a reply that is not a Recap), "empty_recap"
-	// when the writer returned no text, or "skipped_overflow" when an overflow
-	// compaction had no Context to ask the writer on. It is empty when Recap
-	// names a writer, and when there is no writer at all ("none" without an
-	// error).
+	// model_protocol_failure for a reply that is not a Recap), or "empty_recap"
+	// when the writer returned no text. It is empty when Recap names a writer,
+	// and when there is no writer at all ("none" without an error).
 	RecapError string `json:"recap_error,omitempty"`
 	// RecapErrorText is the failure's Message when a Recap failed, such as
 	// what a provider answered when it refused the request. It is empty for
-	// failures with no public message (such as empty_recap, skipped_overflow,
-	// or a canceled call).
+	// failures with no public message (such as empty_recap or a canceled call).
 	RecapErrorText string `json:"recap_error_text,omitempty"`
 	BytesBefore    int    `json:"bytes_before"`
 	BytesAfter     int    `json:"bytes_after"`

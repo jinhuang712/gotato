@@ -3,7 +3,6 @@ package compaction
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"time"
 
@@ -68,11 +67,6 @@ func (a attempt) compaction(r reading, after []models.Message, recap recapOutcom
 const (
 	// recapNone is the Compaction.Recap of a Segment that has none.
 	recapNone = "none"
-	// recapSkippedOverflow is the Compaction.RecapError of a compaction that ran
-	// because the provider refused a request as too long, and whose Recap needs
-	// the Context: that request would be refused again, so the writer is not
-	// asked.
-	recapSkippedOverflow = "skipped_overflow"
 	// recapEmpty is the Compaction.RecapError of a writer that returned no text.
 	recapEmpty = "empty_recap"
 )
@@ -105,8 +99,6 @@ func (a attempt) ask(ctx context.Context, writer RecapWriter, write func(context
 	}
 	text := strings.TrimSpace(models.TextOf(message))
 	switch {
-	case errors.Is(err, ErrNoRecapContext) && a.why == core.CompactionWhyOverflow:
-		out.failure = recapSkippedOverflow
 	case err != nil:
 		out.failure, out.failureText = string(causeOf(err, models.CodeModelFailure)), errorText(err)
 	case text == "":
@@ -124,9 +116,9 @@ func (a attempt) writeRecap(ctx context.Context, closed []models.Message, next f
 		return recapOutcome{name: recapNone}, nil
 	}
 	from, _, _ := stamps(closed, a.store.Position)
-	request := RecapRequest{Segment: a.store.NextSegment(), Closed: cloneAll(closed), From: from, Location: a.Location, afterRefusal: a.refused != nil}
-	if a.why != core.CompactionWhyOverflow {
-		request.SegmentBudgetTokens = a.limits.advice()
+	request := RecapRequest{
+		Segment: a.store.NextSegment(), Closed: cloneAll(closed), From: from, Location: a.Location,
+		SegmentBudgetTokens: a.limits.advice(), afterRefusal: a.refused != nil,
 	}
 	suggested := 0
 	out, err := a.ask(ctx, a.Recap, func(ctx context.Context) (models.Message, error) {
