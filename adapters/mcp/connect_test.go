@@ -42,13 +42,8 @@ func TestACanceledContextEndsTheCall(t *testing.T) {
 	}()
 	<-entered
 	cancel()
-	select {
-	case err := <-done:
-		if err == nil {
-			t.Fatal("the canceled call returned no error")
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("cancel did not end the call")
+	if err := testkit.Receive(t, "cancel to end the call", done); err == nil {
+		t.Fatal("the canceled call returned no error")
 	}
 }
 
@@ -149,38 +144,29 @@ func silentServer(t *testing.T) string {
 // own context, and Close does not wait for the connect.
 func TestASilentServerDoesNotStallTheToolSet(t *testing.T) {
 	t.Parallel()
-	set := newSet(t, gmcp.StreamableHTTP(silentServer(t)), gmcp.WithConnectTimeout(300*time.Millisecond))
+	// The bound is far from soon, so a call that waited for the connect is late.
+	const bound, soon = 3 * time.Second, time.Second
+	set := newSet(t, gmcp.StreamableHTTP(silentServer(t)), gmcp.WithConnectTimeout(bound))
 
 	first := make(chan error, 1)
+	began := time.Now()
 	go func() {
 		_, err := set.Tools(context.Background())
 		first <- err
 	}()
 	time.Sleep(50 * time.Millisecond) // the first call is connecting
 
-	began := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
-	_, err := set.Tools(ctx)
-	cancel()
-	if err == nil || time.Since(began) > 250*time.Millisecond {
+	defer cancel()
+	if _, err := set.Tools(ctx); err == nil || time.Since(began) > soon {
 		t.Fatalf("a second caller returned %v after %v; want its own context to end the wait", err, time.Since(began))
 	}
-
-	closed := make(chan struct{})
-	go func() { _ = set.Close(); close(closed) }()
-	select {
-	case <-closed:
-	case <-time.After(250 * time.Millisecond):
-		t.Fatal("Close waited for the connect")
+	_ = set.Close()
+	if took := time.Since(began); took > soon {
+		t.Fatalf("Close returned %v after the connect began, so it waited for the connect", took)
 	}
-
-	select {
-	case err := <-first:
-		if err == nil {
-			t.Fatal("the first call succeeded against a silent server")
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("the connect was not bounded")
+	if err := testkit.Receive(t, "the connect to reach its bound", first); err == nil {
+		t.Fatal("the first call succeeded against a silent server")
 	}
 }
 

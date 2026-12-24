@@ -13,6 +13,7 @@ import (
 
 	gmcp "github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -203,7 +204,7 @@ func TestAConnectAfterCloseEndsOutsideTheLock(t *testing.T) {
 	go func() { asked <- set.PID() }()
 	select {
 	case <-asked:
-	case <-time.After(time.Second):
+	case <-time.After(testkit.HangLimit):
 		t.Error("the ToolSet stood still while the connection closed")
 	}
 	close(slow.closed)
