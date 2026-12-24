@@ -1,7 +1,6 @@
 package timeline
 
 import (
-	"math"
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
@@ -21,7 +20,7 @@ type branches struct {
 	// notice of it, in order.
 	given []given
 	// rewinds are the times the Session went back, in order.
-	rewinds []rewind
+	rewinds Rewinds
 	// parent is the message that started the Run before the one a message
 	// started, nil for the first, and sent holds the messages of each parent
 	// in the order they were sent.
@@ -35,34 +34,7 @@ func newBranches() branches {
 
 // reportsAt are the reports of the conversation as it stood at the Event at.
 func (b *branches) reportsAt(at uint64) []report {
-	return slices.DeleteFunc(slices.Clone(b.reports), func(r report) bool { return !b.holds(r.number, at) })
-}
-
-// rewind is one time the Session went back, at the Event number: the Events
-// after kept, up to it, were left behind.
-type rewind struct{ kept, number uint64 }
-
-// now is the point of the conversation as it stands.
-const now = math.MaxUint64
-
-// holds reports whether the Event number is part of the conversation as it
-// stood at the Event at. A rewind that was itself left behind says nothing.
-func (b *branches) holds(number, at uint64) bool {
-	if number > at {
-		return false
-	}
-	for _, r := range slices.Backward(b.rewinds) {
-		switch {
-		case r.number > at:
-			continue
-		case number > r.number:
-			return true
-		case number > r.kept:
-			return false
-		}
-		at = r.kept
-	}
-	return true
+	return slices.DeleteFunc(slices.Clone(b.reports), func(r report) bool { return !b.rewinds.holds(r.number, at) })
 }
 
 // starts notes a message that started a Run, sent under the conversation
@@ -90,7 +62,7 @@ func lastStart(items []*Item) int {
 // back to: its Items, and the steps and status the Agent had reported. What
 // the Runs left behind used and changed still counts, since it happened.
 func (s *State) sessionRewound(e core.SessionRewound) {
-	s.past.rewinds = append(s.past.rewinds, rewind{kept: e.Kept, number: e.Number})
+	s.past.rewinds.Add(e)
 	s.items, s.semantic, s.plans = s.stoodAt(now)
 	s.rules.wentBack(&s.past, s.items)
 	s.contents.startFrom(e.Segments, len(e.Messages))
@@ -99,7 +71,7 @@ func (s *State) sessionRewound(e core.SessionRewound) {
 // stoodAt returns the conversation as it stood at the Event at, and what the
 // Agent had reported and planned by then. The title is the one of now.
 func (s *State) stoodAt(at uint64) ([]*Item, Semantic, plans) {
-	items := slices.DeleteFunc(slices.Clone(s.past.items), func(item *Item) bool { return !s.past.holds(s.past.made[item], at) })
+	items := slices.DeleteFunc(slices.Clone(s.past.items), func(item *Item) bool { return !s.past.rewinds.holds(s.past.made[item], at) })
 	reports, then := s.past.reportsAt(at), Semantic{}
 	if last := len(reports) - 1; last >= 0 {
 		then = reports[last].semantic
@@ -146,10 +118,6 @@ func (s *State) BranchOf(id models.MessageID) (Branch, bool) {
 	if at := lastStart(s.items); last == nil || at >= 0 && s.items[at] == last {
 		return Branch{}, false
 	}
-	end := uint64(now)
-	if i := slices.IndexFunc(s.past.rewinds, func(r rewind) bool { return r.number > s.past.made[last] }); i >= 0 {
-		end = s.past.rewinds[i].number - 1
-	}
-	items, semantic, plans := s.stoodAt(end)
+	items, semantic, plans := s.stoodAt(s.past.rewinds.before(s.past.made[last]))
 	return Branch{Items: items, Semantic: semantic, EarlierPlans: plans.earlier, Last: last.Message}, true
 }

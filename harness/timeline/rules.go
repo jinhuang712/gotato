@@ -256,7 +256,7 @@ func (w *ruleWatch) segmentClosed(segment core.Segment, number uint64) {
 func (w *ruleWatch) wentBack(past *branches, items []*Item) {
 	w.given = given{}
 	for _, g := range past.given {
-		if past.holds(g.number, now) {
+		if past.rewinds.holds(g.number, now) {
 			w.given = g
 		}
 	}

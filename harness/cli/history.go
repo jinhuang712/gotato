@@ -3,12 +3,12 @@ package cli
 import (
 	"context"
 	"flag"
-	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -47,8 +47,6 @@ type historyStep struct {
 	Preview   string            `json:"preview,omitempty"`
 }
 
-type rewindSpan struct{ kept, seq uint64 }
-
 func sessionHistoryOperation() operation {
 	var limit int
 	return operation{
@@ -83,11 +81,13 @@ type historyBuilder struct {
 	runs    []historyRun
 	open    int
 	calls   map[models.ToolCallID]string
-	rewinds []rewindSpan
+	rewinds timeline.Rewinds
 }
 
 func (b *historyBuilder) finish(id, epoch string, head uint64, limit int) sessionHistory {
-	b.markRewound(head)
+	for i := range b.runs {
+		b.runs[i].Rewound = !b.rewinds.Hold(b.runs[i].StartSeq)
+	}
 	runs := b.runs
 	if limit > 0 && len(runs) > limit {
 		runs = runs[len(runs)-limit:]
@@ -112,7 +112,7 @@ func (b *historyBuilder) apply(event core.Event) {
 	case core.RunEnded:
 		b.endRun(e)
 	case core.SessionRewound:
-		b.rewinds = append(b.rewinds, rewindSpan{kept: e.Kept, seq: e.Number})
+		b.rewinds.Add(e)
 	}
 }
 
@@ -185,21 +185,6 @@ func (b *historyBuilder) endRun(e core.RunEnded) {
 	b.runs[b.open].Status = e.Status
 	b.runs[b.open].EndSeq = e.Number
 	b.open = -1
-}
-
-func (b *historyBuilder) markRewound(head uint64) {
-	hi := head
-	for _, span := range slices.Backward(b.rewinds) {
-		if span.seq > hi {
-			continue
-		}
-		for j := range b.runs {
-			if b.runs[j].StartSeq > span.kept && b.runs[j].StartSeq <= span.seq {
-				b.runs[j].Rewound = true
-			}
-		}
-		hi = span.kept
-	}
 }
 
 func toolStepPreview(msg models.Message) string {

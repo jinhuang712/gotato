@@ -5,13 +5,13 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -81,8 +81,16 @@ func (v *peekView) add(event core.Event) {
 
 func (v *peekView) rebuild() {
 	v.entries, v.calls = nil, map[models.ToolCallID]peekCall{}
-	for _, event := range currentBranch(v.events) {
-		v.show(event)
+	var rewinds timeline.Rewinds
+	for _, event := range v.events {
+		if rewound, ok := event.(core.SessionRewound); ok {
+			rewinds.Add(rewound)
+		}
+	}
+	for _, event := range v.events {
+		if rewinds.Hold(event.Head().Number) {
+			v.show(event)
+		}
 	}
 }
 
@@ -128,32 +136,6 @@ func (v *peekView) last() uint64 {
 		return 0
 	}
 	return v.entries[len(v.entries)-1].Sequence
-}
-
-// currentBranch returns the events that are part of the conversation as it
-// stands. A rewind leaves behind what came after the Event it kept, an earlier
-// rewind among them, which then left nothing behind.
-func currentBranch(events []core.Event) []core.Event {
-	var parts [][]core.Event
-	for {
-		start, kept := 0, uint64(0)
-		for i, event := range slices.Backward(events) {
-			if rewound, ok := event.(core.SessionRewound); ok {
-				start, kept = i+1, rewound.Kept
-				break
-			}
-		}
-		parts = append(parts, events[start:])
-		if start == 0 {
-			break
-		}
-		events = events[:start-1]
-		if end := slices.IndexFunc(events, func(e core.Event) bool { return e.Head().Number > kept }); end >= 0 {
-			events = events[:end]
-		}
-	}
-	slices.Reverse(parts)
-	return slices.Concat(parts...)
 }
 
 // peekMessage is a message as its sender wrote it, without the frame the
