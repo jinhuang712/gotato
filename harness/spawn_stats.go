@@ -22,8 +22,10 @@ type spawnStats struct {
 	latencyMS  float64
 	turns      int
 	toolCalls  int
-	usage      models.Usage
-	peakInput  uint64
+	// replies is what the Run used and recaps what its compactions did, which
+	// the total of a Run leaves out.
+	replies, recaps models.Usage
+	peakInput       uint64
 }
 
 func newSpawnStats(startedAt time.Time, progress models.ToolProgressFunc) *spawnStats {
@@ -56,46 +58,52 @@ func (s *spawnStats) count(e core.Event) {
 	case core.TurnStarted:
 		s.turns++
 	case core.ReplyEnded:
-		s.addUsage(ev.Message.Usage)
+		s.add(&s.replies, ev.Message.Usage)
 	case core.ReplyCutOff:
-		s.addUsage(ev.Message.Usage)
+		s.add(&s.replies, ev.Message.Usage)
+	case core.RunEnded:
+		// A reply that was replaced before its first text has no Event, and the
+		// Run counts it.
+		s.replies = ev.Usage
 	case core.ToolStarted:
 		s.toolCalls++
 	case core.CompactionEnded:
 		if ev.Compaction != nil && ev.Compaction.RecapUsage != nil {
-			s.addUsage(*ev.Compaction.RecapUsage)
+			s.add(&s.recaps, *ev.Compaction.RecapUsage)
 		}
 	case core.CompactionFailed:
 		if ev.RecapUsage != nil {
-			s.addUsage(*ev.RecapUsage)
+			s.add(&s.recaps, *ev.RecapUsage)
 		}
 	}
 }
 
-func (s *spawnStats) addUsage(u models.Usage) {
-	s.usage = s.usage.Add(u)
+// add counts in sum what one model call used.
+func (s *spawnStats) add(sum *models.Usage, u models.Usage) {
+	*sum = sum.Add(u)
 	s.peakInput = max(s.peakInput, u.InputTokens)
 }
 
 func (s *spawnStats) writeMetadata(meta map[string]string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	usage := s.replies.Add(s.recaps)
 	if s.runStarted {
 		meta[contract.MetaSpawnLatencyMS] = formatLatencyMS(s.latencyMS)
 	}
 	if s.turns > 0 {
 		meta[contract.MetaChildTurns] = strconv.Itoa(s.turns)
-		meta[contract.MetaInputTokens] = strconv.FormatUint(s.usage.InputTokens, 10)
-		meta[contract.MetaOutputTokens] = strconv.FormatUint(s.usage.OutputTokens, 10)
+		meta[contract.MetaInputTokens] = strconv.FormatUint(usage.InputTokens, 10)
+		meta[contract.MetaOutputTokens] = strconv.FormatUint(usage.OutputTokens, 10)
 	}
 	if s.toolCalls > 0 {
 		meta[contract.MetaChildToolCalls] = strconv.Itoa(s.toolCalls)
 	}
-	if s.usage.CacheReadTokens > 0 {
-		meta[contract.MetaCacheReadTokens] = strconv.FormatUint(s.usage.CacheReadTokens, 10)
+	if usage.CacheReadTokens > 0 {
+		meta[contract.MetaCacheReadTokens] = strconv.FormatUint(usage.CacheReadTokens, 10)
 	}
-	if s.usage.CacheWriteTokens > 0 {
-		meta[contract.MetaCacheWriteTokens] = strconv.FormatUint(s.usage.CacheWriteTokens, 10)
+	if usage.CacheWriteTokens > 0 {
+		meta[contract.MetaCacheWriteTokens] = strconv.FormatUint(usage.CacheWriteTokens, 10)
 	}
 	if s.peakInput > 0 {
 		meta[contract.MetaChildPeakTokens] = strconv.FormatUint(s.peakInput, 10)

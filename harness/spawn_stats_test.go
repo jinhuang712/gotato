@@ -138,4 +138,11 @@ func TestSpawnStatsIncludesCompactionRecapAndCutOffUsage(t *testing.T) {
 		}
 	}
 	assertValidLatencyMeta(t, meta, "recap-stats")
+
+	// The Run counts a reply that was replaced and left no Event of its own.
+	stats.observe(core.RunEnded{Usage: models.Usage{InputTokens: 1800, OutputTokens: 70, CacheReadTokens: 500}})
+	stats.writeMetadata(meta)
+	if in, out := meta[contract.MetaInputTokens], meta[contract.MetaOutputTokens]; in != "4200" || out != "240" {
+		t.Errorf("once the Run ended, it used %s tokens in and %s out, want its 1800 and 70 with the Recaps", in, out)
+	}
 }
