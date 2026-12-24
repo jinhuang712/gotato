@@ -104,7 +104,7 @@ func TestFilterMayEndWhileTheTailReads(t *testing.T) {
 	feed := newFeed(source)
 	var sub Subscription
 	ready := make(chan struct{})
-	s, err := feed.Subscribe(context.Background(), SubscribeTail(10*time.Millisecond), SubscribeFilter(func(e Event) bool {
+	s, err := feed.Subscribe(context.Background(), SubscribeAfter(0), SubscribeTail(10*time.Millisecond), SubscribeFilter(func(e Event) bool {
 		<-ready
 		if e.Head().Number == 2 {
 			sub.End()

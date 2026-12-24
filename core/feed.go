@@ -111,13 +111,18 @@ func (f *Feed) lastNumber() uint64 {
 // an error, or when ctx ends. Close it, or pass a ctx that ends: a Subscription
 // on context.Background() that is never closed lives until its Feed closes.
 //
-// Subscribe on a closed Feed returns a nil Subscription and io.EOF.
+// Subscribe on a closed Feed returns a nil Subscription and io.EOF. A
+// SubscribeTail of a Session's Feed without a SubscribeAfter is refused with
+// invalid_argument.
 func (f *Feed) Subscribe(ctx context.Context, options ...SubscribeOption) (Subscription, error) {
 	var config subscribeConfig
 	for _, option := range options {
 		if option != nil {
 			option(&config)
 		}
+	}
+	if config.tail > 0 && !config.hasAfter && !f.mixed {
+		return nil, runtimeError(models.CodeInvalidArgument, "Subscribe", "SubscribeTail needs SubscribeAfter, which says where the stream looks on from", nil)
 	}
 	if config.buffer <= 0 {
 		config.buffer = defaultSubscriptionBuffer
@@ -287,8 +292,9 @@ func SubscribeAfter(n uint64) SubscribeOption {
 // stream that follows a Session whose writer is another Instance needs the
 // tail to see what that Instance writes; it costs one read of the source per
 // interval while the stream is idle, and a subscribeVerify check only after a
-// read that returned Events. It has no effect on a Feed without a source, or
-// on an Instance's stream.
+// read that returned Events. It looks on from where SubscribeAfter started the
+// stream, so it needs that. It has no effect on a Feed without a source, or on
+// an Instance's stream.
 func SubscribeTail(interval time.Duration) SubscribeOption {
 	return func(c *subscribeConfig) { c.tail = interval }
 }

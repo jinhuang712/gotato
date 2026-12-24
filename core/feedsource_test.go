@@ -7,6 +7,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/models"
 )
 
 // A subscriber that falls behind stops being buffered and catches up by number:
@@ -267,5 +269,15 @@ func TestWithoutTailAnIdleStreamStaysIdle(t *testing.T) {
 	defer cancel()
 	if event, err := sub.Next(ctx); err == nil {
 		t.Fatalf("an idle stream delivered %v without being given it", event.Kind())
+	}
+}
+
+// A stream that names no Event to look on from would find nothing that another
+// Instance writes, so the tail is refused without one.
+func TestATailNeedsAPlaceToStart(t *testing.T) {
+	t.Parallel()
+	feed := newFeed(&sliceSource{})
+	if sub, err := feed.Subscribe(context.Background(), SubscribeTail(time.Millisecond)); !models.IsCode(err, models.CodeInvalidArgument) || sub != nil {
+		t.Fatalf("Subscribe = %v, %v, want invalid_argument", sub, err)
 	}
 }
