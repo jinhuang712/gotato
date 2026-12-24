@@ -1,6 +1,7 @@
 package window
 
 import (
+	"bytes"
 	"maps"
 	"os"
 	"slices"
@@ -113,20 +114,60 @@ func (cv *conversation) files() []contract.Attachment {
 // text as the composer holds it. A file whose label the draft gave another
 // file gets the next number, in the text too.
 func (h *handing) adopt(text string, files []contract.Attachment) string {
-	known, next := maps.Clone(h.files.Peek()), h.lastNumber()
-	named := map[string]handed{}
-	for _, f := range files {
+	known, coming := maps.Clone(h.files.Peek()), make([]handed, len(files))
+	for i, f := range files {
 		f.Note = ""
-		file := handed{Attachment: f, key: keyOf(f)}
-		if held, ok := known[f.Label]; ok && held.key != file.key {
-			// [DATA-LOSS] two files under one label would send the one the person did not mean.
-			next++
-			file.Label = contract.LabelOf(f.Kind(), next)
-		}
-		known[file.Label], named[f.Label] = file, file
+		coming[i] = handed{Attachment: f, key: keyOf(f)}
+	}
+	var held []contract.Attachment
+	for _, f := range known {
+		held = append(held, f.Attachment)
+	}
+	named := renumbered(coming, held, h.lastNumber())
+	for _, f := range named {
+		known[f.Label] = f
 	}
 	h.files.Set(known)
 	return written(text, named)
+}
+
+// addressed is the composer's text as a message of the open conversation says it,
+// with the files it carries. A file got its number where it was handed over, and
+// the draft goes with the person from there, so one whose label the conversation
+// gave another file gets the next number, in the text too.
+func (h *handing) addressed(text string) (words string, files []handed) {
+	var held []contract.Attachment
+	if cv := ui.Untrack(h.convs.current); cv != nil {
+		held = cv.files()
+	}
+	files = namedIn(text, h.files.Peek())
+	named := renumbered(files, held, h.lastNumber())
+	for i, f := range files {
+		files[i] = named[f.Label]
+	}
+	return said(written(said(text), named)), files
+}
+
+// renumbered is files by the labels they had, where one whose label another file
+// of held has gets the next number after last.
+func renumbered(files []handed, held []contract.Attachment, last int) map[string]handed {
+	named := make(map[string]handed, len(files))
+	for _, f := range files {
+		label := f.Label
+		// [DATA-LOSS] two files under one label would send the one the person did not mean.
+		if slices.ContainsFunc(held, func(other contract.Attachment) bool { return other.Label == label && !sameFile(f.Attachment, other) }) {
+			last++
+			f.Label = contract.LabelOf(f.Kind(), last)
+		}
+		named[label] = f
+	}
+	return named
+}
+
+// sameFile reports whether two attachments are one file: by the path, or by what
+// they hold when neither has one.
+func sameFile(x, y contract.Attachment) bool {
+	return x.Path == y.Path && (x.Path != "" || bytes.Equal(x.Data, y.Data))
 }
 
 // unhand takes a file out of the draft: each of its chips, with the space

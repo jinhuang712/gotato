@@ -45,10 +45,10 @@ func (a *App) submit(backend Backend, kind, text string) {
 	if cv != nil {
 		cv.problem.Set("")
 	}
-	files, shown := a.handing.carried(text), namedIn(text, a.handing.files.Peek())
-	text = said(text)
+	text, handedOver := a.handing.addressed(text)
+	files := attachments(handedOver)
 	if len(files) > 0 {
-		a.handing.sent[strings.TrimSpace(text)] = shown
+		a.handing.sent[strings.TrimSpace(text)] = handedOver
 	}
 	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
 	if back := a.draft.back.Peek(); cv != nil && back.key != "" {

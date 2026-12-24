@@ -79,6 +79,11 @@ func (r *rig) tiles() []string {
 	return out
 }
 
+// carried are the files that a text of the composer carries.
+func (r *rig) carried(text string) []contract.Attachment {
+	return attachments(namedIn(text, r.app.handing.files.Peek()))
+}
+
 // An image pasted into a sentence stands there as its mark, and goes with the
 // message. Two images and a file count on from each other.
 func TestPastedImagesGoWithTheMessage(t *testing.T) {
@@ -195,7 +200,7 @@ func TestAChipWithoutItsEdgesNamesItsFile(t *testing.T) {
 	chip := strings.Trim(r.app.draft.Peek(), string(chipEdge))
 	r.paste(transfer.New(transfer.NewItem(transfer.Bytes(transfer.Text, []byte(chip)))))
 	r.wantDraft("[Image #1][Image #1]")
-	if files := r.app.handing.carried(chip); len(files) != 1 {
+	if files := r.carried(chip); len(files) != 1 {
 		t.Errorf("the pasted chip names %d files", len(files))
 	}
 }
@@ -317,7 +322,7 @@ func TestARefusedMessageKeepsItsFiles(t *testing.T) {
 		t.Errorf("the composer shows %q", got)
 	}
 	text := r.app.draft.Peek()
-	files := r.app.handing.carried(text)
+	files := r.carried(text)
 	r.app.draft.empty()
 	r.app.handing.dropSent()
 	r.app.sent("s1", said(text), files, errRefused)
@@ -346,7 +351,7 @@ func TestASentImageKeepsItsPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	file := contract.Attachment{Label: "Image #1", Path: path, Note: "PNG image, 80×40 pixels"}
-	r.feed(committed(2, "m1", "[Image #1]", file))
+	r.feed(committed("[Image #1]", file))
 	settle(r.tt)
 	if r.app.thumbs.made[keyOf(file)] != before {
 		t.Error("the message made the picture again")
@@ -356,12 +361,13 @@ func TestASentImageKeepsItsPicture(t *testing.T) {
 	}
 }
 
-// committed is a message of the person's as the Record holds it.
-func committed(number uint64, id, text string, files ...contract.Attachment) core.MessageCommitted {
+// committed is the first message of the person's as the Record holds it, after the
+// start of its Run.
+func committed(text string, files ...contract.Attachment) core.MessageCommitted {
 	head := core.NewHeader("s1", "run-1", 0)
-	head.Number = number
+	head.Number = 2
 	m := models.UserMessage(contract.JoinAttachments(text, files))
-	m.ID = models.MessageID(id)
+	m.ID = "m1"
 	return core.MessageCommitted{Header: head, Message: m, Source: core.MessageSourcePrompt}
 }
 
@@ -381,7 +387,7 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r.feed(committed(2, "m1", "Does [Image #1] match [File #2]?",
+	r.feed(committed("Does [Image #1] match [File #2]?",
 		contract.Attachment{Label: "Image #1", Path: shot, Note: "PNG image, 80×40 pixels"}, contract.Attachment{Label: "File #2", Path: script, Note: "COMMAND file, 10 bytes"}))
 	ended := core.NewHeader("s1", "run-1", 0)
 	ended.Number = 3
@@ -409,11 +415,11 @@ func TestASentMessageShowsItsFiles(t *testing.T) {
 	}
 	settle(r.tt)
 	r.wantDraft("Does [Image #3] match [File #2]?")
-	if files := r.app.handing.carried(r.app.draft.Peek()); len(files) != 2 || files[0].Path != shot || files[1].Path != script {
+	if files := r.carried(r.app.draft.Peek()); len(files) != 2 || files[0].Path != shot || files[1].Path != script {
 		t.Errorf("the edited message carries %+v", files)
 	}
 	r.app.draft.stayHere()
-	if files := r.app.handing.carried(r.app.draft.Peek()); len(files) != 1 || files[0].Path != "" {
+	if files := r.carried(r.app.draft.Peek()); len(files) != 1 || files[0].Path != "" {
 		t.Errorf("the draft that was put aside carries %+v", files)
 	}
 }

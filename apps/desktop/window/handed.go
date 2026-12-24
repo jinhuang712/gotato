@@ -89,10 +89,10 @@ func namedIn(text string, files map[string]handed) []handed {
 	return out
 }
 
-// carried returns the files that the composer's text names.
-func (h *handing) carried(text string) []contract.Attachment {
+// attachments are files as a message carries them.
+func attachments(files []handed) []contract.Attachment {
 	var out []contract.Attachment
-	for _, f := range namedIn(text, h.files.Peek()) {
+	for _, f := range files {
 		out = append(out, f.Attachment)
 	}
 	return out
