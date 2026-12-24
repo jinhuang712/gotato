@@ -174,8 +174,9 @@ func TestACutLastLineIsSkipped(t *testing.T) {
 	}
 }
 
-// The parts a context_built tells reach the request it comes before, each
-// with its group, and a request with none before it has none.
+// The parts a context_built tells reach the request of its Turn, each with its
+// group, also when it is sent again after its reply broke off. A Turn that tells
+// none has none.
 func TestTheContextsPartsReachTheNextRequest(t *testing.T) {
 	reply := models.Message{ID: "r1", Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}}
 	events := []core.Event{
@@ -185,7 +186,9 @@ func TestTheContextsPartsReachTheNextRequest(t *testing.T) {
 			{Kind: core.ContextPartKindSegment, Name: "1", Tokens: 40},
 			{Kind: core.ContextPartKindToolResult, Name: "bash", Tokens: 60},
 		}},
+		core.ReplyCutOff{RunID: "run-1", Turn: 1, Message: reply},
 		core.ReplyEnded{RunID: "run-1", Turn: 1, Message: reply},
+		core.TurnStarted{RunID: "run-1", Turn: 2},
 		core.ReplyEnded{RunID: "run-1", Turn: 2, Message: reply},
 	}
 	tr := parseGotato(events)
@@ -194,7 +197,7 @@ func TestTheContextsPartsReachTheNextRequest(t *testing.T) {
 		{Group: trace.GroupMergeable, Kind: "segment", Name: "1", Tokens: 40},
 		{Group: trace.GroupClosable, Kind: "tool_result", Name: "bash", Tokens: 60},
 	}
-	if len(tr.Requests) != 2 || !slices.Equal(tr.Requests[0].Parts, want) || tr.Requests[1].Parts != nil {
+	if len(tr.Requests) != 3 || !slices.Equal(tr.Requests[0].Parts, want) || !slices.Equal(tr.Requests[1].Parts, want) || tr.Requests[2].Parts != nil {
 		t.Fatalf("requests = %+v", tr.Requests)
 	}
 }

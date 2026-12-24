@@ -110,8 +110,8 @@ type parser struct {
 	// resultBytes is the size of the Tool Results committed since the last
 	// request.
 	resultBytes int
-	// parts is the parts of the request about to be sent, from its
-	// context_built.
+	// parts is the parts of the request of the Turn, from its context_built. A
+	// request that is sent again, since its reply broke off, has the same.
 	parts []trace.Part
 	// The start supplies timing and the trigger if the terminal Event omits them.
 	compactionStart core.CompactionStarted
@@ -130,6 +130,8 @@ func (p *parser) event(event core.Event) {
 		p.mark(p.compactionFailedMark(e))
 	case core.ToolResultSpilled:
 		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
+	case core.TurnStarted:
+		p.parts = nil
 	case core.ContextBuilt:
 		p.parts = partsOf(e.Parts)
 	case core.ReplyStarted:
@@ -247,7 +249,6 @@ func (p *parser) reply(h core.Header, m models.Message) {
 		Turn: int(h.Turn), Prompt: p.run(h.RunID), ToolResultBytes: &results,
 		Usage: usageOf(m.Usage), Parts: p.parts,
 	}
-	p.parts = nil
 	if start, ok := p.starts[m.ID]; ok {
 		r.DurationMS = millisBetween(start, h.Time)
 		if first, ok := p.streamed[m.ID]; ok {
