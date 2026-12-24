@@ -8,11 +8,13 @@ import (
 )
 
 // A reply holds what its provider signed, for that provider to have back: the
-// Signature of a reasoning Part and of a Tool Call. A Session may change its
-// model from one wire to another, and a wire can only read its own, so each is
-// told here by its shape, which names who wrote it. Another's is left out.
+// Signature of a reasoning Part and of a Tool Call. The Client leaves out what
+// another writer signed (writer). An older Record does not say who that was, and
+// a Session may change its model from one wire to another, so each wire also
+// tells an artifact by its shape, which names the protocol, and leaves out one of
+// another.
 
-// artifactMark is the part of a reasoning artifact that names its writer: the
+// artifactMark is the part of a reasoning artifact that names its protocol: the
 // type of a Responses item or of an Anthropic block, or the mark this package
 // puts on a Gemini thought.
 type artifactMark struct {

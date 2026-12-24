@@ -119,7 +119,9 @@ func (s *stream) next() (done bool, err error) {
 		return false, cutOff(end)
 	}
 	events, done, err := s.decoder.Decode(event)
+	queued := len(s.queue)
 	s.queue = append(s.queue, events...)
+	s.call.client.writer.seal(s.queue[queued:])
 	if event.End && !done && err == nil {
 		err = cutOff(end)
 	}

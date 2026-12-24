@@ -97,7 +97,7 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	}
 	events = events[1:]
 	var artifact map[string]string
-	if err := json.Unmarshal(events[1].ReasoningArtifact, &artifact); err != nil || artifact["type"] != "thinking" || artifact["thinking"] != "plan" || artifact["signature"] != "sig-1" {
+	if err := json.Unmarshal(unsealed(t, events[1].ReasoningArtifact), &artifact); err != nil || artifact["type"] != "thinking" || artifact["thinking"] != "plan" || artifact["signature"] != "sig-1" {
 		t.Fatalf("reasoning artifact = %s (%v)", events[1].ReasoningArtifact, err)
 	}
 	if opened := events[3].ToolCall; opened == nil || opened.ID != "toolu_1" || opened.ToolID != "fs.read" || opened.Arguments != nil {

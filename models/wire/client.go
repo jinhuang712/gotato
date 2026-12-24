@@ -38,8 +38,10 @@ type Client struct {
 	conn       Connection
 	httpClient *http.Client
 	model      models.ModelConfig
-	retry      Retry
-	classify   Classifier
+	// writer is who this Client's artifacts are signed by.
+	writer   writer
+	retry    Retry
+	classify Classifier
 }
 
 var _ models.Model = (*Client)(nil)
@@ -68,7 +70,7 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 		return nil, err
 	}
 	conn.Headers = maps.Clone(conn.Headers)
-	return &Client{wire: wire, conn: conn, httpClient: senderOf(conn.HTTPClient), model: ownConfig(model), retry: set.retry, classify: set.classify}, nil
+	return &Client{wire: wire, conn: conn, httpClient: senderOf(conn.HTTPClient), model: ownConfig(model), writer: writerOf(model, conn), retry: set.retry, classify: set.classify}, nil
 }
 
 // ownConfig is a copy of model that shares no memory with it.
@@ -176,6 +178,7 @@ func (c *Client) encode(ctx context.Context, request models.ModelRequest) (*Requ
 	if err := checkHeaders(requestHeaders(ctx)); err != nil {
 		return nil, nil, refused("a request header is not valid: %v", err)
 	}
+	request.Messages = c.writer.open(request.Messages)
 	header := c.baseHeader(ctx, request.CacheKey)
 	encoded, err := c.wire.Encode(Call{Model: c.Config(), Request: request, APIKey: c.conn.APIKey, CacheKey: request.CacheKey, Header: header.Clone()})
 	if err != nil {

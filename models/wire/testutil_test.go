@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -178,6 +179,20 @@ func textOf(events []models.ModelEvent) string {
 		}
 	}
 	return b.String()
+}
+
+// unsealed is the artifact in an envelope, as its provider wrote it.
+func unsealed(t *testing.T, signature []byte) []byte {
+	t.Helper()
+	if len(signature) == 0 {
+		return nil
+	}
+	rest, enveloped := bytes.CutPrefix(signature, []byte(envelopeMark))
+	_, artifact, ended := bytes.Cut(rest, []byte(envelopeEnd))
+	if !enveloped || !ended {
+		t.Fatalf("%q is in no envelope", signature)
+	}
+	return artifact
 }
 
 const roleChunk = `{"choices":[{"delta":{"role":"assistant"}}]}`

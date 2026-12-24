@@ -165,12 +165,12 @@ func TestGeminiDecodesThoughtsSignaturesCallsAndUsage(t *testing.T) {
 	msg.Parts = append(msg.Parts, models.ContentPart{Kind: models.ContentKindText, Text: "calling"})
 	req := models.ModelRequest{
 		Tools: []models.ToolSpec{{ID: "demo.echo"}},
-		Messages: []models.Message{
+		Messages: client.writer.open([]models.Message{
 			models.UserMessage("hi"),
 			msg,
 			textResult(msg.ToolCalls[0].ID, "done"),
 			models.UserMessage("next"),
-		},
+		}),
 	}
 	kept, _, err := encodeGeminiRequest(modelOf(models.ModelFacts{RoundReasoning: false}), req)
 	if err != nil || !strings.Contains(string(kept), "tsig-1") || !strings.Contains(string(kept), "csig-1") {

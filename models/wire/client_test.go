@@ -80,7 +80,8 @@ func TestAWireReassemblesAToolCall(t *testing.T) {
 			if err != nil || len(events) != 2 || events[0].Kind != models.ModelEventKindToolCall || events[0].ToolCall == nil {
 				t.Fatalf("events = %+v, err = %v, want the call and the end", events, err)
 			}
-			if call := events[0].ToolCall; call.ID != tc.want.ID || !bytes.Equal(call.Signature, tc.want.Signature) || call.ToolID != "demo.echo" || string(call.Arguments) != `{"value":"x"}` {
+			call := events[0].ToolCall
+			if call.ID != tc.want.ID || !bytes.Equal(unsealed(t, call.Signature), tc.want.Signature) || call.ToolID != "demo.echo" || string(call.Arguments) != `{"value":"x"}` {
 				t.Fatalf("tool call = %+v", call)
 			}
 			if done := events[1]; done.Kind != models.ModelEventKindDone || done.StopReason != tc.stop {

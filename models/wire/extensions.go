@@ -41,7 +41,9 @@ type Call struct {
 	// Model is what the Client was built with: the name to send and the facts
 	// that steer the wire (the cache retention, the reasoning rules).
 	Model models.ModelConfig
-	// Request is the Context to send, with the Sampling of this call.
+	// Request is the Context to send, with the Sampling of this call. The
+	// artifacts in it are this Client's own, as its Decoder gave them, and those
+	// of a Record that does not say who signed them.
 	Request models.ModelRequest
 	// APIKey is the Connection's key, for the wire to put where its
 	// protocol wants a credential. Empty when there is none.
@@ -90,6 +92,10 @@ type Decoder interface {
 	// answers done, as a chat reply does after a finish reason without a
 	// closing [DONE]; one that cannot answers nothing, and the Client treats
 	// the reply as cut off and sends the request again.
+	//
+	// The Client marks the artifacts of the events, a ReasoningArtifact and the
+	// Signature of a call, with the model and the endpoint that signed them, and
+	// gives them back to Encode of a Client of the same two alone.
 	Decode(event SSEEvent) (events []models.ModelEvent, done bool, err error)
 }
 

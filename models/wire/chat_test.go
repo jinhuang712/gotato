@@ -24,7 +24,9 @@ func streamedCalls(t *testing.T, chunks ...string) []models.ToolCall {
 	var calls []models.ToolCall
 	for _, event := range events {
 		if event.Kind == models.ModelEventKindToolCall {
-			calls = append(calls, *event.ToolCall)
+			call := *event.ToolCall
+			call.Signature = unsealed(t, call.Signature)
+			calls = append(calls, call)
 		}
 	}
 	return calls
