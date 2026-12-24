@@ -31,13 +31,16 @@ type mirror[T any] struct {
 
 // change is a change of what a mirror holds, on its way to the Daemon.
 type change[T any] struct {
-	// key names what the change is about, for a control that waits for it.
+	// key names what the change is about, for a control that waits for it. The
+	// changes of one key are sent in turn, and one with no key goes at once.
 	key string
 	// show gives what the change makes of a value, which it leaves as it was:
 	// it is laid over each word of the Daemon anew. Nil shows nothing before
 	// the Daemon took the change.
 	show func(T) T
 	send func(daemon Backend, ctx context.Context) error
+	// answered takes why the change was refused, or nil, to whoever asked for it.
+	answered func(err error)
 }
 
 // newMirror returns a mirror of what the Daemon has not said yet.
@@ -91,19 +94,42 @@ func (m *mirror[T]) learn(edit func(T) T) {
 	}
 }
 
-// change shows c at once and sends it. then runs once the Daemon answered, and
-// takes why the change was refused to whoever asked for it. What the Daemon says
-// after it is read again either way.
+// change shows c at once and sends it, after the changes of the same thing that
+// wait, so that the last one the person made is the last the Daemon takes. then
+// runs once the Daemon answered, and takes why the change was refused to whoever
+// asked for it. What the Daemon says after it is read again either way.
 func (m *mirror[T]) change(c change[T], then func(err error)) {
+	c.answered = then
+	first := m.next(c.key) == nil
 	m.waiting = append(m.waiting, &c)
 	m.lay()
+	if first {
+		m.send(&c)
+	}
+}
+
+// next is the first change of what key names that waits, or nil. The changes
+// with no key are of nothing in common, and none of them is next.
+func (m *mirror[T]) next(key string) *change[T] {
+	i := slices.IndexFunc(m.waiting, func(c *change[T]) bool { return c.key == key })
+	if key == "" || i < 0 {
+		return nil
+	}
+	return m.waiting[i]
+}
+
+// send has the Daemon make a change, and then the next one of the same thing.
+func (m *mirror[T]) send(c *change[T]) {
 	tell(m.daemon, c.send, func(err error) {
-		m.waiting = slices.DeleteFunc(m.waiting, func(w *change[T]) bool { return w == &c })
+		m.waiting = slices.DeleteFunc(m.waiting, func(w *change[T]) bool { return w == c })
 		if err == nil && c.show != nil {
 			m.said = c.show(m.said)
 		}
 		m.lay()
-		then(err)
+		if next := m.next(c.key); next != nil {
+			m.send(next)
+		}
+		c.answered(err)
 		m.reload()
 	})
 }
@@ -112,7 +138,7 @@ func (m *mirror[T]) change(c change[T], then func(err error)) {
 // calls it follows the mirror.
 func (m *mirror[T]) waits(key string) bool {
 	m.shown.Get()
-	return slices.ContainsFunc(m.waiting, func(c *change[T]) bool { return c.key == key })
+	return m.next(key) != nil
 }
 
 // lay shows the Daemon's word with the changes that wait over it.

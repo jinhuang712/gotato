@@ -173,13 +173,15 @@ func TestTheOpenViewFollowsTheAgent(t *testing.T) {
 	}
 	d.clickLast("Remove")
 	d.untilGone("receipts")
-	list, err := d.client.Workspaces(t.Context())
-	if err != nil || len(list.Workspaces) != 1 {
-		t.Fatalf("the Daemon lists %+v: %v", list, err)
-	}
-	if got := list.Workspaces[0]; got.Name != "Taxes 2026" || len(got.Folders) != 1 || got.Rules != "Answer in Danish." {
-		t.Errorf("the Daemon has %+v", got)
-	}
+	// The view shows both changes before the Daemon took them.
+	d.pump("the Daemon to have what the view shows", func() bool {
+		list, err := d.client.Workspaces(t.Context())
+		if err != nil || len(list.Workspaces) != 1 {
+			t.Fatalf("the Daemon lists %+v: %v", list, err)
+		}
+		got := list.Workspaces[0]
+		return got.Name == "Taxes 2026" && len(got.Folders) == 1 && got.Rules == "Answer in Danish."
+	})
 }
 
 // The person and the Agent change the rules at once. Nothing is written over

@@ -198,13 +198,13 @@ func TestAddingAndRemovingAFolder(t *testing.T) {
 	if err := r.tt.Click("Add folder…"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("the folder shows", func() bool { return r.shows("~/Desktop") })
+	r.until("the folder shows and is sent", func() bool { return r.shows("~/Desktop") && len(r.daemon.spaces.sent()) == 1 })
 	got := r.daemon.spaces.sent()
 	if len(got) != 1 || got[0].change.Folders == nil || !slices.Equal(*got[0].change.Folders, []string{"~/Receipts", "~/Downloads", "/Volumes/Backup/Scans", "/Users/sam/Desktop"}) {
 		t.Fatalf("Add folder sent %+v", got)
 	}
 	r.clickBeside("~/Downloads", "Remove")
-	r.until("the folder goes", func() bool { return !r.shows("~/Downloads") })
+	r.until("the folder goes and the change is sent", func() bool { return !r.shows("~/Downloads") && len(r.daemon.spaces.sent()) == 2 })
 	got = r.daemon.spaces.sent()
 	if len(got) != 2 || !slices.Equal(*got[1].change.Folders, []string{"~/Receipts", "/Volumes/Backup/Scans", "/Users/sam/Desktop"}) {
 		t.Fatalf("Remove sent %+v", got)
@@ -236,13 +236,14 @@ func TestRevealAFolderAndRemoveTheLast(t *testing.T) {
 	if want := []string{"/Users/sam/Receipts"}; !slices.Equal(shown, want) {
 		t.Errorf("Finder showed %q, want %q", shown, want)
 	}
+	before := len(r.daemon.spaces.sent())
 	for left := 2; left > 0; left-- {
 		if err := r.tt.Click("Remove"); err != nil {
 			t.Fatal(err)
 		}
 		r.until("a folder goes", func() bool { return countText(r.tt.Texts(), "Remove") < left })
 	}
-	r.until("no folder is left", func() bool { return r.shows("No folders yet") })
+	r.until("no folder is left", func() bool { return r.shows("No folders yet") && len(r.daemon.spaces.sent()) == before+2 })
 	last := r.daemon.spaces.sent()
 	if f := last[len(last)-1].change.Folders; f == nil || len(*f) != 0 {
 		t.Errorf("the last Remove sent %v, want an empty list", f)
@@ -381,4 +382,28 @@ func TestTheComposerHasTheFocusOnceAViewCloses(t *testing.T) {
 	settle(r.tt)
 	r.app.ToggleSettings()
 	typed("after Settings", r)
+}
+
+// Two folders taken off in a row both go, though the Daemon has not answered the
+// first change when the second is made.
+func TestTwoFoldersRemovedInARow(t *testing.T) {
+	r := spaceView(t, "taxes")
+	r.app.spaces.open("boat")
+	r.daemon.spaces.set(func(f *fakeSpaces) {
+		f.list[0].Folders = []contract.WorkspaceFolder{{Path: "/a/A1"}, {Path: "/b/B2"}, {Path: "/c/C3"}}
+	})
+	r.app.spaces.list.reload()
+	r.until("the folders show", func() bool { return r.shows("C3") })
+	let := r.daemon.spaces.held()
+	r.clickBeside("/a/A1", "Remove")
+	r.until("the first change goes", func() bool { return len(r.daemon.spaces.sent()) == 1 })
+	if r.shows("A1") {
+		t.Error("the folder stays until the Daemon answers")
+	}
+	r.clickBeside("/b/B2", "Remove")
+	let()
+	r.until("the second change goes", func() bool { return len(r.daemon.spaces.sent()) == 2 })
+	if got := *r.daemon.spaces.sent()[1].change.Folders; !slices.Equal(got, []string{"/c/C3"}) {
+		t.Errorf("the second change leaves %q", got)
+	}
 }

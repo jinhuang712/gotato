@@ -266,9 +266,13 @@ func (m *modelsView) defaultMenu(row ui.Element, id string, can func() bool) {
 	})
 }
 
+// defaultModel is the key of a change of the default, which is one thing
+// whichever model it names.
+const defaultModel = "default"
+
 // makeDefault makes a model the default of a new conversation.
 func (m *modelsView) makeDefault(id string) {
-	m.a.catalog.change(change[contract.Catalog]{key: id, show: func(c contract.Catalog) contract.Catalog {
+	m.a.catalog.change(change[contract.Catalog]{key: defaultModel, show: func(c contract.Catalog) contract.Catalog {
 		c.DefaultModel = id
 		return c
 	}, send: func(daemon Backend, ctx context.Context) error {

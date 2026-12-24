@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"testing"
+	"testing/synctest"
 )
 
 // mirrorRig is a mirror of a list of words. The Daemon answers a read with what
@@ -132,4 +134,51 @@ func TestAMirrorAsksAgainForWhatItLearned(t *testing.T) {
 	r.wants("learned", "a", "b")
 	r.read("a", "b")
 	r.wants("read again", "a", "b")
+}
+
+// Two changes of one thing reach the Daemon in the order they were made, the
+// second once the first was answered, and one of another thing waits for neither.
+func TestAMirrorSendsTheChangesOfOneThingInTurn(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := newMirrorRig(t)
+		var mu sync.Mutex
+		var sent []string
+		answers := map[string]chan error{}
+		set := func(key, word string) {
+			answers[word] = make(chan error)
+			r.mirror.change(change[[]string]{key: key, show: func([]string) []string { return []string{word} }, send: func(Backend, context.Context) error {
+				mu.Lock()
+				sent = append(sent, word)
+				mu.Unlock()
+				return <-answers[word]
+			}}, func(err error) { r.failed = append(r.failed, err) })
+		}
+		wantSent := func(when string, want ...string) {
+			t.Helper()
+			synctest.Wait()
+			mu.Lock()
+			defer mu.Unlock()
+			if !slices.Equal(sent, want) {
+				t.Errorf("%s the Daemon was sent %q, want %q", when, sent, want)
+			}
+		}
+		set("switch", "on")
+		wantSent("at first", "on")
+		set("switch", "off")
+		wantSent("before it answered", "on")
+		set("other", "else")
+		wantSent("with a change of another thing", "on", "else")
+		answers["on"] <- errors.New("refused")
+		(<-r.posts)()
+		wantSent("once it answered", "on", "else", "off")
+		for _, word := range []string{"else", "off"} {
+			answers[word] <- nil
+			for before := len(r.failed); len(r.failed) == before; {
+				(<-r.posts)()
+			}
+		}
+		if len(r.mirror.waiting) != 0 || !slices.Equal(r.mirror.said, []string{"off"}) {
+			t.Errorf("%d changes wait, and the Daemon's word is held as %q", len(r.mirror.waiting), r.mirror.said)
+		}
+	})
 }
