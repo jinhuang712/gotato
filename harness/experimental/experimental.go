@@ -3,6 +3,7 @@
 package experimental
 
 import (
+	"errors"
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -16,6 +17,7 @@ const keyRemember = "remember"
 // Daemons that share the directory.
 type Store struct {
 	file settingsfile.File
+	last settingsfile.Kept[contract.ExperimentalFlags]
 
 	mu sync.Mutex
 	// kept are the flags of a Store with no directory; guarded by mu.
@@ -28,27 +30,33 @@ func New(globalDir string) *Store {
 	return &Store{file: settingsfile.In(globalDir, contract.ExperimentalFile)}
 }
 
-// Get is the flags as they stand, and what could not be read of them.
+// Get is the flags as they stand, and what is wrong with the file. What the
+// file said last holds while it cannot be read, so an edit by hand turns nothing
+// off halfway.
 func (s *Store) Get() contract.ExperimentalState {
 	if s.file.Path() == "" {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		return contract.ExperimentalState{Flags: s.kept}
 	}
-	doc, err := s.file.Read()
-	if err != nil {
-		return contract.ExperimentalState{Problems: []contract.Problem{problem.Of(s.file.Path(), err)}}
-	}
-	return s.stateOf(doc)
-}
-
-// stateOf is the flags a document holds. A flag that is not a boolean is off
-// and a problem.
-func (s *Store) stateOf(doc *settingsfile.Document) (state contract.ExperimentalState) {
-	if _, err := doc.Decode(&state.Flags.Remember, keyRemember); err != nil {
-		state.Problems = []contract.Problem{{Path: s.file.Path(), Why: "remember must be boolean"}}
+	now := s.last.Read(s.read)
+	state := contract.ExperimentalState{Flags: now.Value}
+	if now.Problem != nil {
+		state.Problems = []contract.Problem{problem.Of(s.file.Path(), now.Problem)}
 	}
 	return state
+}
+
+// read is the flags the file holds.
+func (s *Store) read() (flags contract.ExperimentalFlags, err error) {
+	doc, err := s.file.Read()
+	if err != nil {
+		return flags, err
+	}
+	if _, err := doc.Decode(&flags.Remember, keyRemember); err != nil {
+		return flags, errors.New("remember must be boolean")
+	}
+	return flags, nil
 }
 
 // RememberEnabled reports whether the person turned on remember.
@@ -57,23 +65,28 @@ func (s *Store) RememberEnabled() bool {
 }
 
 // Set changes the flags that patch gives, and returns the state after it.
-func (s *Store) Set(patch contract.SetExperimental) (state contract.ExperimentalState, err error) {
+func (s *Store) Set(patch contract.SetExperimental) (contract.ExperimentalState, error) {
 	if s.file.Path() == "" {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if patch.Remember != nil {
-			s.kept.Remember = *patch.Remember
-		}
-		return contract.ExperimentalState{Flags: s.kept}, nil
+		s.keep(patch)
+		return s.Get(), nil
 	}
-	err = s.file.Change(func(doc *settingsfile.Document) error {
-		if patch.Remember != nil {
-			if err := doc.Set(*patch.Remember, keyRemember); err != nil {
-				return err
-			}
+	err := s.file.Change(func(doc *settingsfile.Document) error {
+		if patch.Remember == nil {
+			return nil
 		}
-		state = s.stateOf(doc)
-		return nil
+		return doc.Set(*patch.Remember, keyRemember)
 	})
-	return state, err
+	if err != nil {
+		return contract.ExperimentalState{}, err
+	}
+	return s.Get(), nil
+}
+
+// keep changes the flags of a Store with no directory.
+func (s *Store) keep(patch contract.SetExperimental) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if patch.Remember != nil {
+		s.kept.Remember = *patch.Remember
+	}
 }

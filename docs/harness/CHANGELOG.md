@@ -308,7 +308,7 @@ An `AGENTS.md`, a `CLAUDE.md` or a skill that is a link out of its folder is not
 
 Approving a proposal of a rule that is approved already, such as by a request sent again, gives the same answer while the rule still says the same, where it was a conflict.
 
-A settings file in the middle of an edit takes nothing away: what `models.json`, `env`, `chatgpt.json` or a `workspace.json` said last holds, beside the problem. It was read as a file that states nothing, so a Run lost its provider or its folders. When such a file was never read well, a Run that needs it is refused with the file's problem, and the Daemon starts all the same.
+A settings file in the middle of an edit takes nothing away: what `models.json`, `env`, `chatgpt.json`, `experimental.json` or a `workspace.json` said last holds, beside the problem. It was read as a file that states nothing, so a Run lost its provider or its folders. When such a file was never read well, a Run that needs it is refused with the file's problem, and the Daemon starts all the same.
 
 Setting or removing a key is a change of the provider, whichever of its variables holds the key. One that the environment would undo is refused with the variable's name; both were answered as done. The default model cannot be hidden. Clients are told whenever the models or the providers changed, also when a sign-in ended or a file was edited by hand.
 

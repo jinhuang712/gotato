@@ -99,6 +99,10 @@ func TestAPromptInAFolderThatIsGoneSaysSo(t *testing.T) {
 	}
 	refusedWith(t, s.client.Prompt(t.Context(), session.ID, contract.Prompt{Text: "hi"}), "the folder "+session.Workspace+" is not there", "choose another one")
 	problemOfCatalog(t, s, session.Workspace, session.Workspace, "is not there; choose another one for this conversation")
+	if err := os.WriteFile(dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	refusedWith(t, s.client.Prompt(t.Context(), session.ID, contract.Prompt{Text: "hi"}), "the folder "+session.Workspace+" is a file now", "choose another one")
 	if _, err := s.client.SetSessionWorkspace(t.Context(), session.ID, contract.SetSessionWorkspace{Workspace: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}

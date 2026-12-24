@@ -95,3 +95,23 @@ func TestAProblemIsToldAfterAChangeToo(t *testing.T) {
 		}
 	}
 }
+
+// A file in the middle of an edit turns nothing off: what it said last holds,
+// beside the problem.
+func TestAFlagStaysWhileTheFileIsEdited(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s := New(dir)
+	on := true
+	if _, err := s.Set(contract.SetExperimental{Remember: &on}); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{`{"remember": `, `{"remember": "yes"}`} {
+		if err := os.WriteFile(filepath.Join(dir, contract.ExperimentalFile), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if state := s.Get(); !state.Flags.Remember || len(state.Problems) != 1 {
+			t.Errorf("with %s the state is %+v, want the flag on and one problem", text, state)
+		}
+	}
+}

@@ -74,7 +74,10 @@ func checkFolder(workspace string) error {
 		return nil
 	}
 	gone := "is not there"
-	if errors.Is(err, fs.ErrPermission) {
+	switch {
+	case err == nil:
+		gone = "is a file now"
+	case errors.Is(err, fs.ErrPermission):
 		gone = "cannot be opened"
 	}
 	why := problem.FileError{Path: workspace, Err: errors.New(gone + "; choose another one for this conversation")}
