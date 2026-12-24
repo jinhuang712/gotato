@@ -311,6 +311,29 @@ func TestWatchSaysWhenItCaughtUp(t *testing.T) {
 	}
 }
 
+// A stored Event of a kind that this Client does not know moves the position
+// as any other: the Watch catches up with it, and goes on after it.
+func TestWatchCountsAnEventOfAnUnknownKind(t *testing.T) {
+	unknown := "id: 2\nevent: later_kind\ndata: {\"kind\":\"later_kind\",\"session_id\":\"s\",\"number\":2}\n\n"
+	srv, c := newScript(t, streamHeld("e1", 2, sse(t, stored(1))+unknown), streamHeld("e1", 2, sse(t, stored(3))))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	log := &watchLog{cancel: cancel, stopAt: 3}
+	w := log.watcher()
+	w.State = nil
+	w.CaughtUp = func() { log.add("caught up") }
+	if err := c.Watch(ctx, "s", w); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Watch ended with %v", err)
+	}
+	want := []string{"run_started#1", "later_kind#2", "caught up", "caught up", "run_started#3"}
+	if got := log.all(); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v\nwant %v", got, want)
+	}
+	if q := srv.seen(); q[1] != "after=2&record_epoch=e1" {
+		t.Errorf("the second connection asks %q, want to go on after 2", q[1])
+	}
+}
+
 func TestWatchResetsWhenTheRecordWasReplaced(t *testing.T) {
 	srv, c := newScript(t,
 		streamOK("e1", sse(t, stored(1), stored(2))),

@@ -76,8 +76,9 @@ func (p *printer) apply(e core.Event) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.helpers.see(e)
+	number := e.Head().Number
 	// [DATA-LOSS] the watch replays the Session from its start, and a Run of an earlier command must not count as one of this.
-	if p.done || (e.Class() == core.EventClassStored && e.Head().Number <= p.after) {
+	if p.done || (number > 0 && number <= p.after) {
 		return
 	}
 	// [CONCURRENCY] A peer can finish its Run between attachment and submission.

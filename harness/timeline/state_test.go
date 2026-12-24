@@ -68,6 +68,18 @@ func TestUpdateSessionKeepsWhatTheAgentReported(t *testing.T) {
 	wantKinds(t, s, timeline.ItemRunEnd)
 }
 
+// A stored Event of a kind that this State does not know moves its head.
+func TestAnEventOfAnUnknownKindMovesTheHead(t *testing.T) {
+	q := newSeq()
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.UnknownEvent{Header: q.stored(), EventKind: "later_kind"},
+	})
+	if s.Head() != q.number {
+		t.Errorf("Head = %d, want %d", s.Head(), q.number)
+	}
+}
+
 // An empty list of steps clears the list, and a report with no list keeps it.
 func TestAnEmptyListClearsTheSteps(t *testing.T) {
 	q := newSeq()

@@ -29,9 +29,7 @@ type helperRuns struct {
 
 // see takes every Event the watch reads, printed or not.
 func (h *helperRuns) see(e core.Event) {
-	if e.Class() == core.EventClassStored {
-		h.seen = max(h.seen, e.Head().Number)
-	}
+	h.seen, _ = contract.Advance(h.seen, e.Class(), e.Head().Number)
 }
 
 // note takes each Event printed, and marks a spawn call that went to the

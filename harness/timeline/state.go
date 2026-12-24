@@ -55,13 +55,12 @@ func New() *State {
 // ignored, so a replay is harmless.
 func (s *State) Apply(e core.Event) {
 	h := e.Head()
-	if e.Class() == core.EventClassStored && h.Number != 0 {
+	head, again := contract.Advance(s.head, e.Class(), h.Number)
+	if again {
 		// [CONTRACT] a stored Event replayed on reattach is folded in once.
-		if h.Number <= s.head {
-			return
-		}
-		s.head = h.Number
+		return
 	}
+	s.head = head
 	// Each kind of Event is of one of the three below; the ledger reads the Run as it stood before.
 	s.turns.apply(e, s.run)
 	s.applyConversation(e)

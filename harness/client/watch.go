@@ -155,14 +155,12 @@ func (wt *watch) caughtUp() {
 
 // apply delivers an Event and moves the position past a stored one.
 func (wt *watch) apply(event core.Event) {
-	number := event.Head().Number
-	if event.Class() == core.EventClassStored && number > 0 {
+	now, again := contract.Advance(wt.pos.After, event.Class(), event.Head().Number)
+	if again {
 		// [DATA-LOSS] a stored Event at or before the position was applied already.
-		if number <= wt.pos.After {
-			return
-		}
-		wt.pos.After = number
+		return
 	}
+	wt.pos.After = now
 	if wt.w.Apply != nil {
 		wt.w.Apply(event)
 	}

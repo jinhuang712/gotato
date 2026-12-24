@@ -6,6 +6,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // defaultEventLimit is the size of a page of events that names none.
@@ -74,11 +75,9 @@ func storedEvents(ctx context.Context, c *client.Client, session string, from cl
 		if err != nil {
 			return "", 0, err
 		}
-		// A delta repeats the preceding number. New event kinds can still advance it.
-		if event.Head().Number > n {
-			if n = event.Head().Number; !take(event) {
-				break
-			}
+		last := n
+		if n, _ = contract.Advance(last, event.Class(), event.Head().Number); n > last && !take(event) {
+			break
 		}
 	}
 	return epoch, head, nil
