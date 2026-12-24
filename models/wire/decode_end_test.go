@@ -94,13 +94,21 @@ func TestAChatReplyWithoutDONECompletesWithoutARestart(t *testing.T) {
 	}
 }
 
-// A refusal is what the model answered, also when the provider sends it only
-// with the finished item.
-func TestAResponsesRefusalThatDidNotStreamIsText(t *testing.T) {
-	events, _, err := decodeAll(t, newDecoderFor(APIResponses), []string{
-		`{"type":"response.output_item.done","output_index":0,"item":{"type":"message","content":[{"type":"refusal","refusal":"no"}]}}`,
-	})
-	if err != nil || textOf(events) != "no" {
-		t.Fatalf("text = %q, err = %v, want the refusal", textOf(events), err)
+// A refusal is what the model answered, on each wire that tells it apart from
+// the text and also when the provider sends it only with the finished item.
+func TestARefusalIsText(t *testing.T) {
+	for name, tc := range map[string]struct {
+		api   apiKind
+		frame string
+	}{
+		"chat":                     {APIChatCompletions, `{"choices":[{"delta":{"content":null,"refusal":"no"}}]}`},
+		"responses, as it streams": {APIResponses, `{"type":"response.refusal.delta","output_index":0,"delta":"no"}`},
+		"responses, with the item": {APIResponses,
+			`{"type":"response.output_item.done","output_index":0,"item":{"type":"message","content":[{"type":"refusal","refusal":"no"}]}}`},
+	} {
+		events, _, err := decodeAll(t, newDecoderFor(tc.api), []string{tc.frame})
+		if err != nil || textOf(events) != "no" {
+			t.Errorf("%s: text = %q, err = %v, want the refusal", name, textOf(events), err)
+		}
 	}
 }

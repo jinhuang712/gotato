@@ -48,6 +48,7 @@ type chatChunk struct {
 type chatChoice struct {
 	Delta struct {
 		Content          string              `json:"content"`
+		Refusal          string              `json:"refusal"`
 		ReasoningContent string              `json:"reasoning_content"`
 		Reasoning        string              `json:"reasoning"`
 		ToolCalls        []chatToolCallDelta `json:"tool_calls"`
@@ -133,10 +134,11 @@ func (u chatUsage) usage() models.Usage {
 }
 
 // choice adds a choice's reasoning, text and pieces of Tool calls, and records
-// its finish_reason.
+// its finish_reason. A refusal is what the model answered.
 func (d *chatDecoder) choice(choice chatChoice) {
 	d.reasoning(cmp.Or(choice.Delta.ReasoningContent, choice.Delta.Reasoning), "")
 	d.text(choice.Delta.Content, "")
+	d.text(choice.Delta.Refusal, "")
 	for _, delta := range choice.Delta.ToolCalls {
 		d.toolCallDelta(delta)
 	}
