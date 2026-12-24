@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"encoding/json"
 
 	"github.com/egoist/mygo/ui"
@@ -37,16 +38,12 @@ func (a *App) toolMenu(line ui.Element, cv *conversation, it *timeline.Item, ope
 
 // toolCopy returns the original command or the path a tool read or changed.
 func toolCopy(t *timeline.ToolCall) (command, path string) {
+	if command := fullCommand(t); command != "" {
+		return command, ""
+	}
 	var args struct {
-		Path    string `json:"path"`
-		Command string `json:"command"`
+		Path string `json:"path"`
 	}
 	_ = json.Unmarshal(t.Args, &args)
-	switch {
-	case t.ToolID == contract.ToolBash && args.Command != "":
-		return args.Command, ""
-	case t.Metadata[contract.MetaPath] != "":
-		return "", t.Metadata[contract.MetaPath]
-	}
-	return "", args.Path
+	return "", cmp.Or(t.Metadata[contract.MetaPath], args.Path)
 }

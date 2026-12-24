@@ -63,13 +63,14 @@ func settingsColumn(col ui.Element) ui.Element {
 }
 
 // settingsBlock builds rows of a page of Settings that belong together in a
-// filled block, as Models holds its own: no line parts two rows, and room
-// parts the blocks.
+// filled block, which gives them the room at their sides: no line parts two
+// rows, and room parts the blocks.
 func settingsBlock(key string, rows func()) {
 	block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, rowEnd, blockInset, rowStart)).Children(rows)
 }
 
-// plainBlock builds a block whose rows no line parts.
+// plainBlock is a settingsBlock whose rows bring the room at their sides
+// themselves, so that the ground of a row reaches the edge of the block.
 func plainBlock(key string, rows func()) {
 	block().Key(key).Style(s.NoShrink(true), s.Padding(blockInset, 0, blockInset, 0)).Children(rows)
 }
@@ -127,7 +128,7 @@ func aboutRow(key, name string, value func(), actions ...rowAction) {
 	settingFrame(key, s.Center, func() {
 		ui.Text(name).Style(s.FontSize(sizeUI), s.Width(settingRowName), s.NoShrink(true), s.SingleLine(true))
 		ui.Row().Style(s.Grow(1), s.MinWidth(0)).Children(value)
-		rowActions(key, colors.text2, actions)
+		rowActions(key, actions)
 	})
 }
 
@@ -146,24 +147,18 @@ type rowAction struct {
 // while the pointer or the keyboard is on the row.
 func hoverActions(key string, actions []rowAction) {
 	ui.Row().Style(s.NoShrink(true), onItsRow).Children(func() {
-		rowActions(key, colors.text2, actions)
+		rowActions(key, actions)
 	})
 }
 
-// rowActions builds the actions at the end of a row as quiet text buttons,
-// drawn in quiet until the pointer is on one, or on the row of a
-// settingRow they end.
-func rowActions(key string, quiet s.Color, actions []rowAction) {
+// rowActions builds the actions at the end of a row as quiet text buttons.
+func rowActions(key string, actions []rowAction) {
 	if len(actions) == 0 {
 		return
 	}
 	ui.Row().Style(s.NoShrink(true), s.Gap(2), s.Margin(0, -padControl, 0, 0)).Children(func() {
 		for _, act := range actions {
-			textButton(key+"/"+act.label, act.label, nil, nil).
-				Style(s.TextColor(quiet), s.GroupHover(s.TextColor(colors.text2)), s.Hover(s.TextColor(colors.text2))).
-				OnClick(func() {
-					act.do()
-				})
+			textButton(key+"/"+act.label, act.label, nil, nil).OnClick(act.do)
 		}
 	})
 }

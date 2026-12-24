@@ -10,7 +10,7 @@ import (
 )
 
 // sendWays are the ways to send a message while a Run goes, with the keys
-// of each.
+// of each. The first is what the button beside their menu does.
 var sendWays = []struct {
 	kind, label string
 	action      shortcutID
@@ -52,10 +52,10 @@ var sendAction = s.Of(s.TextColor(colors.onSolid), s.Hover(s.Opacity(sendHover))
 func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
 	ui.Row().Style(s.Radius(sendSize/2), s.Background(colors.solid)).Children(func() {
 		const dividerAlpha = 0.28
-		const label = "Send at the next step"
-		ui.ButtonBase().Key("send").Label(label).Tooltip(label).
+		next := sendWays[0]
+		ui.ButtonBase().Key("send").Label(next.label).Tooltip(next.label).
 			Style(s.Height(sendSize), s.Padding(0, padControl, 0, padControl+gapTight/2), sendAction).
-			OnClick(func() { c.a.send(contract.MessageSteer) }).Children(func() {
+			OnClick(func() { c.a.send(next.kind) }).Children(func() {
 			ui.Row().Style(s.Gap(gapTight)).Children(func() {
 				ui.Show(func() bool { return size.Get().Width > hideSendArrowAt }, func() {
 					iconIn(iconArrowUp, colors.onSolid, iconSize)

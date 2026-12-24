@@ -62,18 +62,18 @@ func messagePart(p models.ContentPart) string {
 		}
 		return "Reasoning\n" + p.Text
 	case models.ContentKindImage:
-		return messageMedia("Image", p.MIMEType)
+		return imageWords(p.MIMEType)
 	default:
 		return p.Text
 	}
 }
 
-// messageMedia stands for a part that is no text, with its detail when known.
-func messageMedia(kind, detail string) string {
-	if detail != "" {
-		return "[" + kind + ": " + detail + "]"
+// imageWords stands for an image, with its type when that is known.
+func imageWords(mime string) string {
+	if mime != "" {
+		return "[Image: " + mime + "]"
 	}
-	return "[" + kind + "]"
+	return "[Image]"
 }
 
 // messagePreview is the start of a body on one line.
