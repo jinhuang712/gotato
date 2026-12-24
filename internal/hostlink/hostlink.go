@@ -226,12 +226,16 @@ const MetadataStrategy = "strategy"
 // compaction is loaded, and set by its init.
 var (
 	// DescribeCompaction is func(*compaction.AutoCompactor, *record.Report,
-	// models.ModelRequest): it fills in what the Report says of the compaction of
-	// the next Run, which would send the request.
+	// models.ModelRequest): it fills in what the Report says of the compaction
+	// of the next Run, which would send the request.
 	DescribeCompaction any
+	// BoundCompactor is func(compaction.Compactor, uint64)
+	// compaction.Compactor: the Compactor for a Session whose transcript is
+	// held to so many bytes, 0 for the default.
+	BoundCompactor any
 	// SameRecord is func(context.Context, compaction.EntryLog, string, string)
-	// (bool, error): whether the Record stored under the ID is still the one with
-	// the epoch.
+	// (bool, error): whether the Record stored under the ID is still the one
+	// with the epoch.
 	SameRecord any
 )
 

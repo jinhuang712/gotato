@@ -105,7 +105,9 @@ type TurnState struct {
 // Segments are due to merge, any other reason that a Segment closes (and the
 // Segments merge after it, if they pass their budget). The frame compacts at
 // most once per Turn, whatever the answer, and ends a Run that is still past
-// the ceiling after its compaction. CeilingTrigger is the default.
+// the ceiling after its compaction. It also compacts a Context that holds half
+// the bytes of core.Limits.MaxTranscriptBytes, as past_ceiling, when the answer
+// is that no Segment is due. CeilingTrigger is the default.
 // [EXTENSION] a host decides when a Session compacts.
 type Trigger interface {
 	Due(ctx context.Context, state TurnState) (why core.CompactionWhy, due bool)
@@ -128,9 +130,10 @@ type CutInfo struct {
 // Cutter says where the kept tail starts. Cut returns the index in stretch,
 // the Messages since the last Checkpoint, of the first Message the tail
 // keeps: the Messages before it are closed into a Segment. 0 closes nothing.
-// The frame moves the index forward to a Turn boundary, so a tool call keeps
-// its result, and back to keep a Run's last Turn; an index outside the stretch
-// fails the compaction. TailBudget is the default.
+// The frame moves the index forward until the tail holds no more than a quarter
+// of the bytes of core.Limits.MaxTranscriptBytes, and to a Turn boundary, so a
+// tool call keeps its result, and back to keep a Run's last Turn; an index
+// outside the stretch fails the compaction. TailBudget is the default.
 // [EXTENSION] a host decides how much of the recent conversation stays word for word.
 type Cutter interface {
 	Cut(stretch []models.Message, info CutInfo) int
@@ -240,12 +243,12 @@ type MergeRecapWriter interface {
 type Originals interface {
 	// Ref returns the original a ref names, whole: a Tool Result Message with
 	// the full text of its body, even a spilled one, or a Message of any other
-	// role, a notice among them. It fails with ErrNoOriginal when nothing in the conversation
-	// has the ref, and ErrRemoved when it had one that was pruned. Any other
-	// error is a store failure: its text is never shown to the model. The zero
-	// Ref asks what there is to read: it fails with ErrNoOriginal, and the
-	// error's Hint() string, if it has one, is shown to the model after the
-	// words of a ref that names nothing and a semicolon.
+	// role, a notice among them. It fails with ErrNoOriginal when nothing in
+	// the conversation has the ref, and ErrRemoved when it had one that was
+	// pruned. Any other error is a store failure: its text is never shown to
+	// the model. The zero Ref asks what there is to read: it fails with
+	// ErrNoOriginal, and the error's Hint() string, if it has one, is shown to
+	// the model after the words of a ref that names nothing and a semicolon.
 	Ref(ctx context.Context, r ref.Ref) (models.Message, error)
 	// Segment returns the Messages the Segment n closed, in order, and
 	// whether it returned them all: false when the store pruned the first
@@ -270,8 +273,8 @@ type spillReader interface {
 
 // EntryLog is the part of Records that reads a Record's log. Every Records is
 // one. The first Entry says whether a Record is still the one a reference
-// names; one that also has the Load of Records says it from the Header when that
-// Entry was pruned.
+// names; one that also has the Load of Records says it from the Header when
+// that Entry was pruned.
 type EntryLog interface {
 	Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error)
 }

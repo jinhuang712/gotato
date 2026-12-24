@@ -14,6 +14,8 @@ import (
 var (
 	ReadSpilled = readSpilled
 
+	BoundedBy = boundedBy
+
 	ValidateRecap = validateRecap
 
 	MergeDigest            = mergeDigest

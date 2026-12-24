@@ -119,10 +119,14 @@ func CompactPolicyFor(policy compaction.CompactPolicy, facts models.ModelFacts) 
 }
 
 // compactorFor is the Agent's Compactor with the numbers CompactPolicyFor
-// gives, its Recap writer given the Agent's Model when it names none, and its
-// Segments worded for where the Agent's Sessions have the read tools.
+// gives, the bytes the Agent's Limits allow a transcript, its Recap writer
+// given the Agent's Model when it names none, and its Segments worded for where
+// the Agent's Sessions have the read tools.
 func compactorFor(agent profile.AgentProfile) compaction.Compactor {
 	compactor := agent.Compact
+	if agent.Limits != nil {
+		compactor = boundCompactor(compactor, agent.Limits.MaxTranscriptBytes)
+	}
 	compactor.ThroughCall = readsThroughCall(agent)
 	compactor.CompactPolicy = CompactPolicyFor(compactor.CompactPolicy, agent.Model.Config().Facts)
 	compactor.Recap = withAgentModel(compactor.Recap, agent.Model)

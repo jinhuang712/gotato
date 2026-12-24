@@ -153,7 +153,9 @@ type CompactionWhy string
 // The reasons a compaction ran. The ones with a comment are not obvious from
 // the name.
 const (
-	CompactionWhyOnDemand    CompactionWhy = "on_demand"
+	CompactionWhyOnDemand CompactionWhy = "on_demand"
+	// CompactionWhyPastCeiling means the Context was past the ceiling in
+	// tokens, or held half the bytes of Limits.MaxTranscriptBytes.
 	CompactionWhyPastCeiling CompactionWhy = "past_ceiling"
 	// CompactionWhyPastSoftCeiling means a Run ended, or started, with the
 	// Context past the soft ceiling, a size that costs more and does not fail.

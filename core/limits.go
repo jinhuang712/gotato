@@ -14,7 +14,10 @@ type Limits struct {
 	// MaxMessageBytes bounds one Message. A Model's reply is held to it while
 	// it streams: the call is stopped, with limit_exceeded, before the reply
 	// grows past it.
-	MaxMessageBytes     uint64
+	MaxMessageBytes uint64
+	// MaxTranscriptBytes bounds the Transcript the model is sent, as it is
+	// encoded. An automatic compaction (package compaction) is due at half of
+	// it.
 	MaxTranscriptBytes  uint64
 	MaxSteerMessages    uint32
 	MaxFollowUpMessages uint32

@@ -27,6 +27,8 @@ package compaction
 //     Merged and the Message IDs, appends the Recap escaped, and refuses a
 //     tagged Part whose text holds a tag and a ref that names nothing the
 //     Segment closed, so every item stays readable by read_segment(n).
+//   - Bytes: a Context past half of core.Limits.MaxTranscriptBytes is compacted
+//     and the tail holds a quarter of them at most, since that bound ends a Run.
 //   - Per Turn: a Turn compacts at most once; what the Run staged is
 //     flushed before the write, and a Run still past the ceiling after its
 //     compaction ends with limit_exceeded.
@@ -58,6 +60,10 @@ type Compactor struct {
 	// puts the two for the Agent, whatever the profile holds. A Segment already
 	// written keeps its words.
 	ThroughCall bool
+
+	// transcriptBytes is the bound of the Session's transcript, which
+	// host.Runner sets (boundedBy); 0 is the default one.
+	transcriptBytes uint64
 }
 
 func (c Compactor) trigger() Trigger {

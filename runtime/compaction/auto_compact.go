@@ -17,10 +17,12 @@ import (
 // is due: by default past the ceiling (why: past_ceiling), when the provider
 // refused the request as too long (why: overflow), and, on a Run's first Turn,
 // past the soft ceiling (why: past_soft_ceiling) and when the Segments are past
-// their budget (why: past_budget). A Turn compacts at
-// most once, whatever the Trigger says: once a compaction or a merge has
-// started in it, even one that was dropped. A Turn that is still past the
-// ceiling after its compaction ends the Run with an error of
+// their budget (why: past_budget). Whatever the Trigger says, one is due, as
+// past_ceiling, when the Context holds half the bytes its transcript may
+// (core.Limits.MaxTranscriptBytes), which images fill long before the window. A
+// Turn compacts at most once, whatever the Trigger says: once a compaction or a
+// merge has started in it, even one that was dropped. A Turn that is still past
+// the ceiling after its compaction ends the Run with an error of
 // CodeLimitExceeded; a Turn whose request is still refused ends it with
 // CodeContextOverflow.
 type AutoCompactor struct {
@@ -67,12 +69,11 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 		return core.TurnPrepared{}, nil
 	}
 	r := read(a.store)
-	why, due, err := a.due(ctx, a.turnState(r, pending))
+	why, due, err := a.due(ctx, r, a.turnState(r, pending))
 	if err != nil {
-		// The Turn goes on without a compaction, and is not asked about again.
+		// The Turn does not ask the Trigger again.
 		a.started = true
 		a.store.Emit(core.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err, models.CodeExtensionFailure)})
-		return core.TurnPrepared{}, nil
 	}
 	if !due {
 		return core.TurnPrepared{}, nil
@@ -144,9 +145,20 @@ func (a *AutoCompactor) checkCeiling(prepared core.TurnPrepared, dropped bool, r
 	return models.ErrorOf(models.CodeLimitExceeded, fmt.Sprintf("%s (about %d tokens, ceiling %d)", why, fresh, ceiling))
 }
 
-// due asks the Trigger. One that panics, or says a compaction is due without
-// saying why, is an error.
-func (a *AutoCompactor) due(ctx context.Context, state TurnState) (why core.CompactionWhy, due bool, err error) {
+// due says whether a compaction of the Context r is due, and why: as the
+// Trigger says, and past the bytes of a Context whatever it says. err is the
+// Trigger's failure, which leaves the bytes to decide.
+func (a *AutoCompactor) due(ctx context.Context, r reading, state TurnState) (why core.CompactionWhy, due bool, err error) {
+	why, due, err = a.triggered(ctx, state)
+	if closes := err == nil && due && why != core.CompactionWhyPastBudget; !closes && a.compactor.pastBytes(r) {
+		return core.CompactionWhyPastCeiling, true, err
+	}
+	return why, due && err == nil, err
+}
+
+// triggered asks the Trigger. One that panics, or says a compaction is due
+// without saying why, is an error.
+func (a *AutoCompactor) triggered(ctx context.Context, state TurnState) (why core.CompactionWhy, due bool, err error) {
 	trigger := a.compactor.trigger()
 	err = guardPanic("Trigger", func() { why, due = trigger.Due(ctx, state) })
 	if err == nil && due && why == "" {
@@ -266,17 +278,17 @@ func (a *AutoCompactor) PendingFor(request models.ModelRequest) (core.Compaction
 	if isNilStore(a.store) {
 		return "", false
 	}
-	state := a.turnState(read(a.store), core.PendingTurn{Turn: 1, Request: request})
-	why, due, err := a.due(context.Background(), state)
-	if err != nil || !due || why == core.CompactionWhyPastBudget {
+	r := read(a.store)
+	why, due, _ := a.due(context.Background(), r, a.turnState(r, core.PendingTurn{Turn: 1, Request: request}))
+	if !due || why == core.CompactionWhyPastBudget {
 		return "", false
 	}
 	return why, true
 }
 
 // CeilingTokens returns the size, in the provider's tokens, past which a
-// Session compacts first (CompactPolicy.EffectiveCeilingTokens); 0 means this
-// trigger is off.
+// Session compacts first (CompactPolicy.EffectiveCeilingTokens); 0 means that
+// no number of tokens makes it.
 func (a *AutoCompactor) CeilingTokens() int { return a.limits.ceiling }
 
 // SegmentBudgetTokens returns the most the Segments together may hold before

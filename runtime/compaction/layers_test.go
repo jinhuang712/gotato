@@ -64,6 +64,7 @@ var fileLayer = map[string]int{
 	"segment_collect.go": layerSegments,
 	"segment_words.go":   layerSegments,
 	// compaction decisions
+	"compact_bytes.go":  layerDecisions,
 	"compact_cut.go":    layerDecisions,
 	"compact_parts.go":  layerDecisions,
 	"compact_policy.go": layerDecisions,
