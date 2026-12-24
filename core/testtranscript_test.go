@@ -156,6 +156,7 @@ func (r *recorder) events() []Event {
 		return uint64(len(got)) >= r.s.published()
 	})
 	requireRunSpans(r.t, got)
+	requireTurnSpans(r.t, got)
 	return got
 }
 

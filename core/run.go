@@ -37,6 +37,8 @@ type run struct {
 	ctx     context.Context // the Run's own, canceled by Abort
 	// turn is the Turn the Run is at, zero before the first.
 	turn models.TurnNumber
+	// at is the Turn that began and has not ended, nil between two.
+	at *turn
 	// prompt is the message the Run starts with, until it is committed. It is
 	// nil for a Continue.
 	prompt *control
@@ -48,9 +50,6 @@ type run struct {
 	truncatedContinuations uint32
 	textBytes              uint64
 	reasoningBytes         uint64
-	// batch is the Tool batch of the last committed assistant Message, while
-	// some of its calls still have no committed result.
-	batch openBatch
 }
 
 // runShared is the part of a Run that Abort, Pause, Interrupt and the write of

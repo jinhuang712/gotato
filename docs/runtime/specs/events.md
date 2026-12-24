@@ -49,7 +49,7 @@ The writer that numbers Events holds the span of the Run: it opens when `run_sta
 <a id="runtime-spec-events-what-a-turn-s"></a>
 ## What a Turn's Context is made of
 
-`context_built` carries, next to its prefix hash and sizes, the request part by part, each with an estimate in tokens, as [context.md](context.md#runtime-spec-context-the-request-by-part) lays them out. A part is an estimate, and the provider's count of the same request, in the usage of the reply that follows, is its size. The usage of `turn_ended` is that of all requests of the Turn.
+`context_built` carries, next to its prefix hash and sizes, the request part by part, each with an estimate in tokens, as [context.md](context.md#runtime-spec-context-the-request-by-part) lays them out. A part is an estimate, and the provider's count of the same request, in the usage of the reply that follows, is its size. The usage of `turn_ended` is that of all requests of the Turn. Every Turn that starts has one, also when its Run fails in it, so the Turns add up to their Run; only the Turn of an Instance that is gone has none.
 
 <a id="runtime-spec-events-what-a-reply-s-text"></a>
 ## What a reply's text is

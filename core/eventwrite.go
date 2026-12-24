@@ -141,10 +141,8 @@ type span struct {
 	turn models.TurnNumber
 }
 
-// openSpan stamps the Events that name no Run, opens the Run's span when
-// events hold its run_started, and tracks the open Turn in write order. It
-// returns the Events to write and the span they fall in. An Abort that came
-// before the span opened is written right after run_started.
+// openSpan places events in the span of the Run in flight, in write order (see
+// place). It returns the Events to write and the span they fall in.
 // [CONCURRENCY] caller holds events.mu; the span opens and abortBeforeStart is read in one run.mu step, so an Abort either sees the span open or is written here.
 func (s *Session) openSpan(events []Event) ([]Event, span) {
 	s.run.mu.Lock()
@@ -156,24 +154,38 @@ func (s *Session) openSpan(events []Event) ([]Event, span) {
 	before := span{run: r, turn: r.openTurn}
 	out := make([]Event, 0, len(events)+1)
 	for _, event := range events {
+		out = append(out, r.place(event)...)
+	}
+	return out, before
+}
+
+// place returns what is written for event. A run_started opens the span of the
+// Run, with an Abort that came before it right behind it; the start and the end
+// of a Turn move the open Turn; and any other Event that names no Run is
+// stamped with the Run and its open Turn.
+// [CONCURRENCY] caller holds run.mu.
+func (r *run) place(event Event) []Event {
+	switch event.Kind() {
+	case EventKindRunStarted:
+		r.open, r.openTurn = true, 0
+		if r.abortBeforeStart {
+			r.abortBeforeStart = false
+			return []Event{event, AbortRequested{Header: NewHeader(r.s.def.id, r.id, 0)}}
+		}
+	case EventKindTurnStarted:
+		r.openTurn = event.Head().Turn
+	case EventKindTurnEnded:
+		if r.openTurn == 0 {
+			// [CONTRACT] a turn_ended follows its turn_started, which a Journal may have refused before it takes this write.
+			return nil
+		}
+		r.openTurn = 0
+	default:
 		if event.Head().RunID == "" && r.open {
 			event = withHeader(event, func(h *Header) { h.RunID, h.Turn = r.id, r.openTurn })
 		}
-		out = append(out, event)
-		switch event.Kind() {
-		case EventKindRunStarted:
-			r.open, r.openTurn = true, 0
-			if r.abortBeforeStart {
-				r.abortBeforeStart = false
-				out = append(out, AbortRequested{Header: NewHeader(s.def.id, r.id, 0)})
-			}
-		case EventKindTurnStarted:
-			r.openTurn = event.Head().Turn
-		case EventKindTurnEnded:
-			r.openTurn = 0
-		}
 	}
-	return out, before
+	return []Event{event}
 }
 
 // closeSpan closes the Run's span after a successful write of run_ended or

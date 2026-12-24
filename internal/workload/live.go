@@ -72,7 +72,7 @@ type liveCalls struct {
 	// play had none.
 	resumed int
 	// replying and compacting are when the reply and the compaction at hand
-	// started; replyMS is the time of the Turn's last reply.
+	// started; replyMS is the time of the Turn's last reply, 0 when none came.
 	replying, compacting time.Time
 	replyMS              float64
 }
@@ -84,7 +84,7 @@ func (l *liveCalls) observe(event core.Event) {
 	case core.ReplyEnded:
 		l.replyMS = ms(e.Time.Sub(l.replying))
 	case core.TurnEnded:
-		l.turns = append(l.turns, l.call(e.Usage, l.replyMS))
+		l.turns, l.replyMS = append(l.turns, l.call(e.Usage, l.replyMS)), 0
 	case core.CompactionStarted:
 		l.compacting = e.Time
 	case core.CompactionEnded:

@@ -294,10 +294,13 @@ type RunEnded struct {
 // TurnStarted is published when a Turn starts.
 type TurnStarted struct{ Header }
 
-// TurnEnded is published when a Turn ends. Usage is what all its model requests
-// used together: a Turn whose request was sent again counts the replies that
-// were replaced, also one that left no reply_cut_off. What one request used is
-// the Usage of its reply.
+// TurnEnded is published when a Turn ends, also when its Run fails in it: only
+// the Turn of an Instance that is gone has none. StopReason is that of its
+// reply, tool_calls when the reply asked for Tools, and cut_off when no reply
+// came. Tools are the calls whose result was committed. Usage is what all its
+// model requests used together: a Turn whose request was sent again counts the
+// replies that were replaced, also one that left no reply_cut_off. What one
+// request used is the Usage of its reply.
 type TurnEnded struct {
 	Header
 

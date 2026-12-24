@@ -24,7 +24,9 @@ func (r *run) end(final *answer, failure *models.RuntimeError) (RunResult, error
 	if failure != nil {
 		result.Status, result.Error = statusOf(failure.Code), failure
 		ended.Cause, ended.Error = failure.Code, failure.Message
-		r.closeOpenCalls(failure, result.Status)
+		if r.at != nil {
+			r.at.fail(failure, result.Status)
+		}
 	} else {
 		message := final.message.Clone()
 		result.FinalMessage = &message
@@ -97,26 +99,31 @@ func (r *run) beginEnd(status RunStatus) (keeps bool) {
 	return keeps
 }
 
-// closeOpenCalls commits a closing result for every open call of a Run that
-// ends with cause. Every provider refuses a request in which a Tool call has
-// no result, so a Transcript left with an open call could never run again.
+// fail ends the Turn that a Run is at as cause ends the Run with status.
+func (t *turn) fail(cause *models.RuntimeError, status RunStatus) {
+	t.closeOpenCalls(cause, status)
+	t.end()
+}
+
+// closeOpenCalls commits a closing result for every open call of a Turn whose
+// Run ends with cause. Every provider refuses a request in which a Tool call
+// has no result, so a Transcript left with an open call could never run again.
 // The closing results are exempt from the Message and transcript limits,
 // because the Run may be ending on one of them. A call keeps Executed true when
 // its executor's outcome had already arrived.
-func (r *run) closeOpenCalls(cause *models.RuntimeError, status RunStatus) {
+func (t *turn) closeOpenCalls(cause *models.RuntimeError, status RunStatus) {
 	resultStatus := models.ToolResultStatusFailed
 	if status != RunStatusFailed {
 		resultStatus = models.ToolResultStatusCanceled
 	}
 	text := fmt.Sprintf("%s: the Run ended before this call's result was committed", cause.Code)
-	for i := r.batch.next; i < len(r.batch.calls); i++ {
-		call := r.batch.calls[i]
-		result := textResult(call.ID, resultStatus, text)
-		result.Executed = r.batch.outcomes[i].Executed
-		if err := r.commitWithin(unbounded, toolResultMessage(result), resultCommitted(resultStatus)); err != nil {
+	for i := len(t.batch.results); i < len(t.batch.calls); i++ {
+		result := textResult(t.batch.calls[i].ID, resultStatus, text)
+		result.Executed = t.batch.outcomes[i].Executed
+		if err := t.run.commitWithin(unbounded, toolResultMessage(result), resultCommitted(resultStatus)); err != nil {
 			// [LIMITATION] a Transcript that refuses a closing result leaves this call and those after it open: there is no other place to keep them.
-			break
+			return
 		}
+		t.batch.results = append(t.batch.results, result)
 	}
-	r.batch = openBatch{}
 }

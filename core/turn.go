@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"strings"
 	"time"
 
@@ -16,6 +17,7 @@ type turn struct {
 	usage     models.Usage   // what all the requests of the Turn used together
 	text      uint64         // bytes of text in the reply
 	reasoning uint64         // bytes of reasoning in the reply
+	batch     toolBatch      // the Tool calls the reply asked for
 }
 
 // used counts what one request of the Turn used, for the Turn and for its Run.
@@ -23,12 +25,33 @@ func (t *turn) used(usage models.Usage) {
 	t.usage, t.run.usage = t.usage.Add(usage), t.run.usage.Add(usage)
 }
 
-// ended is the TurnEnded Event of the Turn, which stopped for stop.
-func (t *turn) ended(stop models.StopReason) TurnEnded {
-	return TurnEnded{
-		Header: t.run.header(), StopReason: stop, Usage: t.usage,
+// beginTurn makes a new Turn the one the Run is at, and stages its TurnStarted.
+func (r *run) beginTurn() *turn {
+	r.turn++
+	r.at = &turn{run: r, started: time.Now()}
+	r.s.stage(TurnStarted{Header: r.header()})
+	return r.at
+}
+
+// end stages the TurnEnded of the Turn, after which the Run is at none. Each
+// Turn ends here once: as its work is done, or as a failure ends the Run.
+func (t *turn) end() {
+	t.run.at = nil
+	tools := t.batch.ended()
+	t.run.s.stage(TurnEnded{
+		Header: t.run.header(), StopReason: t.stopReason(), Usage: t.usage,
 		ElapsedMS: millis(time.Since(t.started)), TextBytes: t.text, ReasoningBytes: t.reasoning,
+		ToolCalls: len(tools), Tools: tools,
+	})
+}
+
+// stopReason is why the Turn stopped: as its reply did, for its Tool calls when
+// it asked for some, or cut off when no reply came.
+func (t *turn) stopReason() models.StopReason {
+	if len(t.assistant.ToolCalls) > 0 {
+		return models.StopReasonToolCalls
 	}
+	return cmp.Or(t.assistant.StopReason, models.StopReasonCutOff)
 }
 
 // commitReply commits the reply of the Turn, and returns the number of its
@@ -42,7 +65,7 @@ func (t *turn) commitReply() (uint64, *models.RuntimeError) {
 	if err := r.commit(t.assistant, ended); err != nil {
 		return 0, err
 	}
-	r.batch = openBatch{calls: calls}
+	t.batch.calls = calls
 	return r.s.flushNumbered(r.ctx, EventKindReplyEnded)
 }
 
@@ -57,7 +80,7 @@ func (t *turn) afterModelError(modelErr *models.RuntimeError) *models.RuntimeErr
 		if err := t.keepCutOff(modelErr.Code, true); err != nil {
 			return err
 		}
-		r.s.stage(t.ended(models.StopReasonCutOff))
+		t.end()
 		_, failure := r.commitTaken(r.s.inbox.takeBetweenTurns())
 		return failure
 	}
@@ -103,10 +126,10 @@ func cutOffBy(cause models.ErrorCode) func(Header, models.Message) Event {
 // otherwise. replyNumber is the number of the reply's Event.
 func (t *turn) endAnswerTurn(replyNumber uint64) (*answer, *models.RuntimeError) {
 	r := t.run
-	r.s.stage(t.ended(t.assistant.StopReason))
+	t.end()
 	// A TurnStopper runs after TurnEnded and before continuation
 	// selection. A stop preserves the Turn and settles the Run.
-	decision, failure := t.stop(nil)
+	decision, failure := t.stop()
 	if failure != nil {
 		return nil, failure
 	}
@@ -146,14 +169,11 @@ func continueNotice(cut models.Message) models.Message {
 // goes on to the next Turn unless a TurnStopper stops it.
 func (t *turn) endToolTurn() (*answer, *models.RuntimeError) {
 	r := t.run
-	settled, failure := t.runToolBatch()
-	if failure != nil {
+	if failure := t.runToolBatch(); failure != nil {
 		return nil, failure
 	}
-	turnEnded := t.ended(models.StopReasonToolCalls)
-	turnEnded.ToolCalls, turnEnded.Tools = len(t.assistant.ToolCalls), settled.outcomes
-	r.s.stage(turnEnded)
-	decision, failure := t.stop(settled.results)
+	t.end()
+	decision, failure := t.stop()
 	if failure != nil {
 		return nil, failure
 	}
@@ -163,15 +183,10 @@ func (t *turn) endToolTurn() (*answer, *models.RuntimeError) {
 	return nil, r.boundary()
 }
 
-// stop asks the TurnStoppers whether the Run stops after this Turn. results are
-// those of its Tool calls; a Turn that had none stopped as its reply did.
-func (t *turn) stop(results []models.ToolResult) (StopDecision, *models.RuntimeError) {
+// stop asks the TurnStoppers whether the Run stops after this Turn.
+func (t *turn) stop() (StopDecision, *models.RuntimeError) {
 	r := t.run
-	reason := t.assistant.StopReason
-	if len(t.assistant.ToolCalls) > 0 {
-		reason = models.StopReasonToolCalls
-	}
 	return r.s.def.extensions.stopTurn(r.ctx, TurnSnapshot{
-		SessionID: r.s.def.id, RunID: r.id, Turn: r.turn, Assistant: t.assistant.Clone(), ToolResults: results, StopReason: reason,
+		SessionID: r.s.def.id, RunID: r.id, Turn: r.turn, Assistant: t.assistant.Clone(), ToolResults: t.batch.results, StopReason: t.stopReason(),
 	})
 }

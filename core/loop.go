@@ -2,7 +2,6 @@ package core
 
 import (
 	"context"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -63,9 +62,7 @@ func (r *run) runTurn() (*answer, *models.RuntimeError) {
 	if failure := contextFailure(r.ctx, "turn"); failure != nil {
 		return nil, failure
 	}
-	r.turn++
-	t := &turn{run: r, started: time.Now()}
-	r.s.stage(TurnStarted{Header: r.header()})
+	t := r.beginTurn()
 	// The Tool surface is refreshed at the Turn boundary so every Tool the
 	// Model is shown in this request resolves for the whole Turn.
 	if failure := r.refreshTools(); failure != nil {
