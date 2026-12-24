@@ -93,8 +93,8 @@ func (r *rig) wantRefused(what string, got posted, words string) {
 	}
 }
 
-// A stop that comes while a Run is only reserved is taken, and the Run is refused
-// and does nothing. Only a person's stop keeps the Session stopped.
+// A stop that comes while a Run is only reserved is taken, and the Run is
+// refused and does nothing. Only a person's stop keeps the Session stopped.
 func TestAStopReachesARunThatIsOnlyReserved(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -132,8 +132,8 @@ func TestAStopReachesARunThatIsOnlyReserved(t *testing.T) {
 	}
 }
 
-// A stop ends what the start of a reserved Run waits for, and the Session is free
-// for the next one.
+// A stop ends what the start of a reserved Run waits for, and the Session is
+// free for the next one.
 func TestAStopEndsTheWaitOfAReservation(t *testing.T) {
 	t.Parallel()
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
@@ -155,9 +155,9 @@ func TestAStopEndsTheWaitOfAReservation(t *testing.T) {
 	r.completes(id, contract.Prompt{Text: "again"}, 1)
 }
 
-// A stop meets the reservation or the Run: once the Run is handed over it is the
-// Runner's to stop, and one that was stopped before is not handed over. The start
-// is told of either stop, until the Run started.
+// A stop meets the reservation or the Run: once the Run is handed over it is
+// the Runner's to stop, and one that was stopped before is not handed over. The
+// start is told of either stop, until the Run started.
 func TestAReservationIsStoppedOrHandedOver(t *testing.T) {
 	t.Parallel()
 	b := newSessionBook()
@@ -195,8 +195,8 @@ func TestAReservationIsStoppedOrHandedOver(t *testing.T) {
 }
 
 // A message that comes while a Run is only reserved waits for it: the Run takes
-// it into its queue, or it starts one once the reservation is given back, and it
-// goes with a reservation that was stopped.
+// it into its queue, or it starts one once the reservation is given back, and
+// it goes with a reservation that was stopped.
 func TestAMessageWaitsForARunThatIsOnlyReserved(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -242,8 +242,8 @@ func TestAMessageWaitsForARunThatIsOnlyReserved(t *testing.T) {
 	}
 }
 
-// A message to a Session that another Daemon has at work is refused as busy when
-// the policy is to reject, and is not tried for good.
+// A message to a Session that another Daemon has at work is refused as busy
+// when the policy is to reject, and is not tried for good.
 func TestAMessageToASessionBusyElsewhereIsRefused(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -266,4 +266,37 @@ func TestAMessageToASessionBusyElsewhereIsRefused(t *testing.T) {
 	}
 	defer unlock()
 	r.wantRefused("the message", <-r.posts(contract.RouteMessages, id, contract.Message{Text: "hi"}), string(models.CodeBusy))
+}
+
+// Whatever refuses a prompt or a message before a Run says that nothing ran, so
+// a Client knows that it may send the text again.
+func TestARefusalBeforeARunSaysNotRun(t *testing.T) {
+	t.Parallel()
+	const secret = "/private/folder"
+	r := newRig(t, testkit.NewFakeModel(), func(c *testConfig) {
+		c.Pin = func(models.SessionID, string) (func(), error) { return nil, errors.New("open " + secret) }
+	})
+	id := r.create(t.TempDir()).ID
+	gone := []contract.Attachment{{Label: "File #1", Path: filepath.Join(t.TempDir(), "gone.txt")}}
+	for name, c := range map[string]struct {
+		route, id string
+		body      any
+		status    int
+	}{
+		"a blank prompt":           {contract.RoutePrompt, id, contract.Prompt{}, http.StatusBadRequest},
+		"remember while it is off": {contract.RoutePrompt, id, contract.Prompt{Text: "/remember this"}, http.StatusBadRequest},
+		"an unknown effort":        {contract.RoutePrompt, id, contract.Prompt{Text: "hi", Effort: "bogus"}, http.StatusBadRequest},
+		"a file that is gone":      {contract.RoutePrompt, id, contract.Prompt{Text: "hi", Attachments: gone}, http.StatusBadRequest},
+		"a failure with no code":   {contract.RoutePrompt, id, contract.Prompt{Text: "hi"}, http.StatusInternalServerError},
+		"a Session that is gone":   {contract.RoutePrompt, "gone", contract.Prompt{Text: "hi"}, http.StatusNotFound},
+		"a blank message":          {contract.RouteMessages, id, contract.Message{}, http.StatusBadRequest},
+		"an unknown kind":          {contract.RouteMessages, id, contract.Message{Kind: "bogus", Text: "hi"}, http.StatusBadRequest},
+		"an interrupt of nothing":  {contract.RouteMessages, id, contract.Message{Kind: contract.MessageInterrupt, Text: "hi"}, http.StatusConflict},
+		"a body of another form":   {contract.RoutePrompt, id, map[string]string{"bogus": "hi"}, http.StatusBadRequest},
+	} {
+		got := <-r.posts(c.route, c.id, c.body)
+		if got.status != c.status || !got.NotRun || got.Message == "" || strings.Contains(got.Message, secret) {
+			t.Errorf("%s = %d %+v, want %d, not run, and words without a path of this machine", name, got.status, got.errorBody, c.status)
+		}
+	}
 }

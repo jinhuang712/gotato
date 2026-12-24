@@ -37,7 +37,7 @@ func validateMessage(m contract.Message) error {
 	case "", contract.MessageSteer, contract.MessageFollowUp, contract.MessageInterrupt:
 		return nil
 	default:
-		return models.ErrorOf(models.CodeInvalidArgument, "harness: unknown message kind "+m.Kind)
+		return notRun(models.ErrorOf(models.CodeInvalidArgument, "harness: unknown message kind "+m.Kind))
 	}
 }
 

@@ -20,8 +20,8 @@ type inFlight struct {
 	// launched is false until the Runner has the Run, which is only reserved
 	// before.
 	launched bool
-	// stopped says who stopped the Run before it started, and is nil otherwise. stopStart ends the ctx its start works with, and is nil until
-	// startUnder.
+	// stopped says who stopped the Run before it started, and is nil otherwise.
+	// stopStart ends the ctx its start works with, and is nil until startUnder.
 	stopped   *models.RuntimeError
 	stopStart context.CancelCauseFunc
 	// changed is closed when the entry changes state or goes, and is then
@@ -140,7 +140,8 @@ func (b *sessionBook) reserve(id string) (refusal error) {
 }
 
 // startUnder returns the ctx that the start of the Session's reserved Run works
-// with: ctx, which a stop of the reservation ends too, with the stop as its cause.
+// with: ctx, which a stop of the reservation ends too, with the stop as its
+// cause.
 func (b *sessionBook) startUnder(ctx context.Context, id string) (context.Context, context.CancelFunc) {
 	ctx, stop := context.WithCancelCause(ctx)
 	b.withRun(id, func(run *inFlight) {
@@ -152,9 +153,9 @@ func (b *sessionBook) startUnder(ctx context.Context, id string) (context.Contex
 	return ctx, func() { stop(nil) }
 }
 
-// noteStop notes why the Session's Run is stopped, unless that started, and ends
-// the ctx of its start. It reports whether that stopped the Run, which is only
-// reserved then: one that the Runner has is the Runner's to stop too.
+// noteStop notes why the Session's Run is stopped, unless that started, and
+// ends the ctx of its start. It reports whether that stopped the Run, which is
+// only reserved then: one that the Runner has is the Runner's to stop too.
 func (b *sessionBook) noteStop(id string, why *models.RuntimeError) (stopped bool) {
 	b.withRun(id, func(run *inFlight) {
 		stopped = !run.launched
@@ -213,7 +214,7 @@ func (b *sessionBook) awaitLaunch(ctx context.Context, id string) (launched bool
 	}
 }
 
-// stopOf is the stop that reached run while it was only reserved, or nil.
+// stopOf is the stop that reached run before it started, or nil.
 func (b *sessionBook) stopOf(run *inFlight) *models.RuntimeError {
 	b.mu.Lock()
 	defer b.mu.Unlock()

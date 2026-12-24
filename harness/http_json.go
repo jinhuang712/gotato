@@ -59,12 +59,27 @@ func WriteError(w http.ResponseWriter, err error) {
 		status, body.Code = http.StatusNotFound, string(models.CodeNotFound)
 	}
 	writeErrorHeaders(w, err, &body)
-	// [SECURITY] a 5xx keeps store and file details in the log, out of the answer.
-	if status >= http.StatusInternalServerError && !body.NotRun {
-		log.Printf("harness: %d: %v", status, err)
-		body.Message = http.StatusText(status)
+	if status >= http.StatusInternalServerError {
+		body.Message = publicMessage(status, err)
 	}
 	WriteJSON(w, status, body)
+}
+
+// publicMessage is what the answer with a 5xx says of err: what refuses a
+// request that did not run, by the coded part alone where notRun marked it, and
+// else the status.
+// [SECURITY] store and file details stay in the log, out of the answer.
+func publicMessage(status int, err error) string {
+	public := http.StatusText(status)
+	if marked, ok := errors.AsType[notRunError](err); ok {
+		public = marked.marked.Error()
+	} else if models.NotRun(err) {
+		public = err.Error()
+	}
+	if public != err.Error() {
+		log.Printf("harness: %d: %v", status, err)
+	}
+	return public
 }
 
 func writeErrorHeaders(w http.ResponseWriter, err error, body *errorBody) {
@@ -137,16 +152,19 @@ func decodeUpTo(w http.ResponseWriter, r *http.Request, limit int64, into any) b
 }
 
 // writeBodyError answers a request whose body could not be read, for err.
+// Nothing of it was done.
 func writeBodyError(w http.ResponseWriter, err error) {
 	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
+		w.Header().Set(httpapi.NotRunHeader, "true")
 		WriteJSON(w, http.StatusRequestEntityTooLarge, errorBody{
 			Code:    codeBodyTooLarge,
 			Message: "harness: request body too large",
+			NotRun:  true,
 		})
 		return
 	}
 	if !errors.Is(err, errTrailingData) {
 		err = models.ErrorOf(models.CodeInvalidArgument, "harness: the request body is wrong: "+err.Error())
 	}
-	WriteError(w, err)
+	WriteError(w, notRun(err))
 }

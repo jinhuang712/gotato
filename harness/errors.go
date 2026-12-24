@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"context"
 	"errors"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -54,9 +55,9 @@ var (
 	// errStoppedByUser refuses the Run that an Agent asks of a Session a person
 	// stopped.
 	errStoppedByUser = &models.RuntimeError{Code: models.CodeInvalidState, Message: "harness: the user stopped it; wait for the user to resume it", NotRun: true}
-	// errRunInFlight refuses a second Run of a Session that has one in flight in
-	// this Daemon. It is a host.ErrBusy that says where the Run is, so whoever
-	// brought a message hands it to that Run.
+	// errRunInFlight refuses a second Run of a Session that has one in flight
+	// in this Daemon. It is a host.ErrBusy that says where the Run is, so
+	// whoever brought a message hands it to that Run.
 	errRunInFlight = &models.RuntimeError{
 		Code: models.CodeBusy, Message: host.ErrBusy.Message, NotRun: true, Retryable: true, Cause: host.ErrBusy,
 	}
@@ -79,6 +80,40 @@ var (
 func stoppedAtStart(message string) *models.RuntimeError {
 	return &models.RuntimeError{Code: models.CodeInvalidState, Message: message, NotRun: true}
 }
+
+// notRun marks err as the refusal of a request of which nothing ran, where the
+// place that returns it knows so and the one that made it could not. It reads
+// as before, and errors.As finds the mark first. err itself, which its maker
+// may return to others, stays as it is.
+func notRun(err error) error {
+	var marked models.RuntimeError
+	switch typed, ok := errors.AsType[*models.RuntimeError](err); {
+	case ok && typed.NotRun:
+		return err
+	case ok:
+		marked = *typed
+	case isNotFound(err):
+		marked.Code, marked.Message = models.CodeNotFound, err.Error()
+	case errors.Is(err, context.Canceled):
+		marked.Code, marked.Message = models.CodeCanceled, err.Error()
+	case errors.Is(err, context.DeadlineExceeded):
+		marked.Code, marked.Message = models.CodeDeadlineExceeded, err.Error()
+	default:
+		// [SECURITY] what has no code may name files of this machine, and is read in the log alone.
+		marked.Code, marked.Message = models.CodeInternalInvariant, "harness: the run could not be started"
+	}
+	marked.NotRun = true
+	return notRunError{error: err, marked: &marked}
+}
+
+// notRunError is an error of a request of which nothing ran.
+type notRunError struct {
+	error
+
+	marked *models.RuntimeError
+}
+
+func (e notRunError) Unwrap() []error { return []error{e.marked, e.error} }
 
 // What a caller inside the package acts on, and no Client sees as such.
 var (

@@ -82,13 +82,8 @@ func callAdmitter(ctx context.Context, admitter host.Admitter, admission host.Ad
 // wrapAdmitRefusal is the refusal err of an Admitter as a Client sees it.
 // [FAILURE-CLASS] an Admitter is asked before anything is written, so its refusal says NotRun.
 func wrapAdmitRefusal(err error) error {
-	if rt, ok := errors.AsType[*models.RuntimeError](err); ok {
-		if rt.NotRun {
-			return err
-		}
-		copied := *rt
-		copied.NotRun, copied.Cause = true, err
-		return &copied
+	if _, ok := errors.AsType[*models.RuntimeError](err); ok {
+		return notRun(err)
 	}
 	return &models.RuntimeError{
 		Code:    models.CodeLimitExceeded,

@@ -38,8 +38,8 @@ const (
 )
 
 // startRun starts a Run of the Session for by in a goroutine of the Harness, and
-// returns once it is admitted, or with the refusal. onEvent is given each of its
-// Events, unless it is nil.
+// returns once it is admitted, or with the refusal, which says NotRun. onEvent
+// is given each of its Events, unless it is nil.
 func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
 	if h.isDraining() {
 		return nil, host.ErrDraining
@@ -50,7 +50,7 @@ func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.
 		err = h.reserveOrWait(ctx, id)
 	}
 	if err != nil {
-		return nil, err
+		return nil, notRun(err)
 	}
 	ctx, done := h.sessions.startUnder(ctx, id)
 	defer done()
@@ -62,7 +62,8 @@ func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.
 		// The step that the stop cut short knows only that its ctx ended.
 		err = stopped
 	}
-	return nil, err
+	// [CONTRACT] nothing ran, whichever step refused it, and a Client sends the text again by that alone.
+	return nil, notRun(err)
 }
 
 // startReserved starts run, for which the Session is reserved, or gives the

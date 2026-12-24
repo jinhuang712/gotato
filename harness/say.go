@@ -40,13 +40,13 @@ type delivery struct {
 }
 
 // say puts a message into the queue of the Session's Run in flight, or starts a
-// Run with it when there is none. It waits for a Run that is only reserved until
-// that is launched or given back, and fails when that was stopped.
+// Run with it when there is none. It waits for a Run that is only reserved
+// until that is launched or given back, and fails when that was stopped.
 func (h *Harness) say(ctx context.Context, id string, m saying) (delivery, error) {
 	for {
 		mayWait, err := h.awaitQueue(ctx, id, &m)
 		if err != nil {
-			return delivery{}, err
+			return delivery{}, notRun(err)
 		}
 		if mayWait {
 			queued, err := h.queue(ctx, id, &m)
@@ -69,9 +69,9 @@ func (h *Harness) awaitQueue(ctx context.Context, id string, m *saying) (bool, e
 	if err != nil {
 		return false, err
 	}
-	// A person's message was brought to where the Session runs, and what a Run needs
-	// is checked before its files are kept. For an Agent's, the Runner looks
-	// whether another Instance has the Session.
+	// A person's message was brought to where the Session runs, and what a Run
+	// needs is checked before its files are kept. For an Agent's, the Runner
+	// looks whether another Instance has the Session.
 	return launched || m.by != askedByPerson || !m.mayStart(), nil
 }
 
@@ -79,9 +79,12 @@ func (h *Harness) awaitQueue(ctx context.Context, id string, m *saying) (bool, e
 func (h *Harness) queue(ctx context.Context, id string, m *saying) (delivery, error) {
 	text, err := h.queuedText(ctx, id, m)
 	if err != nil {
-		return delivery{}, err
+		return delivery{}, notRun(err)
 	}
 	sent, err := h.runner.Send(ctx, host.MessageRequest{SessionID: id, Kind: m.kind, Text: text, QueueOnly: true})
+	if errors.Is(err, host.ErrNoRun) {
+		err = notRun(err)
+	}
 	return delivery{messageID: sent.MessageID, text: text}, err
 }
 

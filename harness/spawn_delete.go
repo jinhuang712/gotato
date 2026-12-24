@@ -51,13 +51,10 @@ func unknown(ctx context.Context, what string, err error) error {
 		return err
 	}
 	if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
-		if typed.Code != models.CodeStoreFailure || typed.NotRun {
+		if typed.Code != models.CodeStoreFailure {
 			return err
 		}
-		// [CONTRACT] a store does not know what its failure kept from running, so a copy says it: the error is the store's, which may return it to others.
-		marked := *typed
-		marked.NotRun = true
-		return &marked
+		return notRun(err)
 	}
 	failure := models.ErrorOf(models.CodeStoreFailure, "harness: the store does not tell "+what)
 	failure.Cause, failure.NotRun = err, true
