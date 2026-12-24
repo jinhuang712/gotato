@@ -61,8 +61,15 @@ func probe(ctx context.Context, socket, version string) bool {
 
 // Start runs `<executable> daemon` as a process of its own session, detached
 // from this process's terminal and lifetime, with its output appended to
-// logFile, and waits up to 10 s for its socket to answer Healthy.
+// logFile, and waits up to 10 s for its socket to answer Healthy. The Daemon
+// works in the person's home folder: it serves every Client, so the folder of
+// the one that happened to start it must not decide where its servers work, nor
+// be kept in use.
 func Start(ctx context.Context, executable, runDir, logFile string) (socket string, err error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("client: find the folder the Daemon works in: %w", err)
+	}
 	if err := os.MkdirAll(runDir, contract.RunDirMode); err != nil {
 		return "", fmt.Errorf("client: create the run directory %s: %w", runDir, err)
 	}
@@ -75,8 +82,10 @@ func Start(ctx context.Context, executable, runDir, logFile string) (socket stri
 	}
 	defer func() { _ = log.Close() }()
 	cmd := exec.Command(executable, "daemon")
+	cmd.Dir = home
 	cmd.Stdout, cmd.Stderr = log, log
-	cmd.Env = append(os.Environ(), contract.EnvRunDir+"="+runDir)
+	// Environ names the folder too, as PWD.
+	cmd.Env = append(cmd.Environ(), contract.EnvRunDir+"="+runDir)
 	cmd.SysProcAttr = detached()
 	if err := cmd.Start(); err != nil {
 		return "", fmt.Errorf("client: start the Daemon %s: %w", executable, err)
@@ -120,8 +129,8 @@ type ConnectConfig struct {
 	// RunDir holds the Daemons' sockets.
 	RunDir string
 	// Version says which version a Daemon must report. It is asked before each
-	// search, since the program may be replaced while the Client runs. Nil takes
-	// any.
+	// search, since the program may be replaced while the Client runs. Nil
+	// takes any.
 	Version func() string
 	// Executable is the program to run as `<Executable> daemon`; empty is
 	// this process's own executable.
@@ -131,9 +140,9 @@ type ConnectConfig struct {
 }
 
 // Connect finds a Daemon or starts one, and returns its Client. The Client does
-// so again when its Daemon ends or is gone: it says so, or its socket refuses or
-// is missing. A request that finds no Daemon and starts none fails with ErrStart,
-// and the next attempt waits a pause that grows from 0.5 s to 4 s.
+// so again when its Daemon ends or is gone: it says so, or its socket refuses
+// or is missing. A request that finds no Daemon and starts none fails with
+// ErrStart, and the next attempt waits a pause that grows from 0.5 s to 4 s.
 func Connect(ctx context.Context, cfg ConnectConfig) (*Client, error) {
 	socket, err := findOrStart(ctx, cfg)
 	if err != nil {

@@ -29,6 +29,9 @@ const (
 func TestMain(m *testing.M) {
 	if os.Getenv(serverEnv) != "" {
 		note("start")
+		if folder, err := os.Getwd(); err == nil {
+			note("in " + folder)
+		}
 		err := echoServer(os.Getenv(tagEnv)).Run(context.Background(), &sdk.StdioTransport{})
 		note("exit")
 		if err != nil {

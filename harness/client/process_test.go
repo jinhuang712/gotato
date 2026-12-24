@@ -236,3 +236,36 @@ func TestAClientFindsTheDaemonOfAReplacedProgram(t *testing.T) {
 		t.Errorf("the Client reaches %+v, want the Daemon of the new build", second)
 	}
 }
+
+// The Daemon works in the home folder, whichever folder its first Client was in.
+func TestStartPutsTheDaemonIntoTheHomeFolder(t *testing.T) {
+	bin := buildHelper(t)
+	dir, home := shortDir(t), t.TempDir()
+	t.Setenv("HOME", home)
+	socket, err := Start(t.Context(), bin, filepath.Join(dir, "run"), filepath.Join(dir, "log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopHelper(t, socket)
+	status, err := New(Config{Socket: socket}).Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !sameFolder(t, status.DataDir, home) {
+		t.Errorf("the Daemon works in %s, want %s", status.DataDir, home)
+	}
+}
+
+// sameFolder reports whether two paths lead to one folder.
+func sameFolder(t *testing.T, a, b string) bool {
+	t.Helper()
+	one, err := os.Stat(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := os.Stat(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return os.SameFile(one, other)
+}

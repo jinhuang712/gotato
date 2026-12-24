@@ -243,13 +243,20 @@ func newToolSet(def contract.MCPServer, description string, connectTimeout time.
 		}
 		transport = mcp.StreamableHTTP(def.URL, mcp.WithHTTPClient(client))
 	default:
+		// A server works in the home folder whichever program holds the pool:
+		// every Session shares it, and the folder of a command, or of the
+		// Client that started the Daemon, says nothing about it. Without a home
+		// folder nothing but that of the program is left.
+		home, _ := os.UserHomeDir()
 		env := make([]string, 0, len(def.Env))
 		for _, name := range slices.Sorted(maps.Keys(def.Env)) {
 			env = append(env, name+"="+def.Env[name])
 		}
 		transport = mcp.StdioCommand(func() *exec.Cmd {
 			cmd := exec.Command(def.Command, def.Args...)
-			cmd.Env = append(os.Environ(), env...)
+			cmd.Dir = home
+			// Environ names the folder too, as PWD.
+			cmd.Env = append(cmd.Environ(), env...)
 			return cmd
 		})
 	}

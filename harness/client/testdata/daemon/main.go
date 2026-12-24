@@ -1,6 +1,7 @@
 // Command daemon is a stand-in Daemon for the tests of package client. Run
 // with the argument "daemon", it serves /healthz and the Daemon's status on
-// $GOTATO_RUN_DIR/daemon-<pid>.sock until it is sent SIGTERM.
+// $GOTATO_RUN_DIR/daemon-<pid>.sock until it is sent SIGTERM. Its data folder
+// is the one it works in.
 package main
 
 import (
@@ -30,12 +31,17 @@ func main() {
 		os.Exit(1)
 	}
 	defer func() { _ = os.Remove(socket) }()
+	folder, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "contract": "2"})
 	})
 	mux.HandleFunc("GET /daemon/v1/status", func(w http.ResponseWriter, _ *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"pid": os.Getpid(), "version": version, "socket": socket})
+		_ = json.NewEncoder(w).Encode(map[string]any{"pid": os.Getpid(), "version": version, "socket": socket, "data_dir": folder})
 	})
 	go func() { _ = http.Serve(ln, mux) }()
 	stop := make(chan os.Signal, 1)

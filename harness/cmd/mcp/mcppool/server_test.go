@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -228,5 +229,25 @@ func TestAToolThatIsNotTheOneListedIsRefused(t *testing.T) {
 	}
 	if calls.Load() != 0 {
 		t.Fatalf("drifted server executed %d times, want 0", calls.Load())
+	}
+}
+
+// A stdio server works in the home folder, whichever folder the program that
+// holds the pool is in.
+func TestAServerWorksInTheHomeFolder(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	dir := t.TempDir()
+	log := filepath.Join(dir, "log")
+	writeServers(t, dir, map[string]any{"near": stdio("near", log)})
+	if info, err := newPool(t, dir).Check(t.Context(), "near"); err != nil || info.State != contract.MCPStateConnected {
+		t.Fatalf("near = %+v (%v)", info, err)
+	}
+	if lines(t, log, "in "+home) != 1 {
+		raw, _ := os.ReadFile(log)
+		t.Errorf("the server notes %q, want that it works in %s", raw, home)
 	}
 }
