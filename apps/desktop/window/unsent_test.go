@@ -222,6 +222,60 @@ func TestAProblemGoesAsThePersonGoesOn(t *testing.T) {
 	}
 }
 
+// Messages sent before the Daemon made the new conversation are messages of that
+// conversation, in the order they were sent.
+func TestMessagesSentBeforeTheConversationIsMade(t *testing.T) {
+	r := slowRig(t)
+	r.say("first", 0)
+	r.say("second", 0)
+	r.say("third", 0)
+	for range 4 {
+		r.daemon.slow <- nil
+	}
+	r.until("the last one is sent", func() bool { return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 3 })
+	r.until("the conversation shows", func() bool { return r.app.convs.selected.Peek() == "s1" })
+	if made := r.daemon.count(func() int { return len(r.daemon.created) }); made != 1 {
+		t.Errorf("three messages made %d conversations", made)
+	}
+	var sent []string
+	for _, p := range r.daemon.prompts {
+		sent = append(sent, p.Text)
+	}
+	if !slices.Equal(sent, []string{"first", "second", "third"}) {
+		t.Errorf("the Daemon was sent %q", sent)
+	}
+}
+
+// When the Daemon does not make the conversation, every message sent to it comes
+// back, in order, and the next one asks for a conversation again.
+func TestAConversationNotMadeGivesItsMessagesBack(t *testing.T) {
+	r := slowRig(t)
+	r.say("first", 0)
+	r.say("second", 0)
+	r.daemon.slow <- errRefused
+	r.until("both are back", func() bool { return strings.Contains(r.app.draft.Peek(), "second") })
+	if got := r.app.draft.Peek(); got != "first\n\nsecond" || !r.shows(errRefused.Message) {
+		t.Errorf("the composer holds %q, and the window shows %q", got, r.tt.Texts())
+	}
+	r.say("", 0)
+	r.made()
+	if made := r.daemon.count(func() int { return len(r.daemon.created) }); made != 2 || r.app.convs.selected.Peek() != "s1" {
+		t.Errorf("the window asked for %d conversations and shows %q", made, r.app.convs.selected.Peek())
+	}
+}
+
+// A message sent in another new conversation is not one of the first.
+func TestTwoNewConversationsAreTwo(t *testing.T) {
+	r := slowRig(t)
+	r.say("first", 0)
+	r.app.startNew()
+	r.say("second", 0)
+	r.pump("both are asked for", func() bool { return r.daemon.count(func() int { return len(r.daemon.created) }) == 2 })
+	for range 4 {
+		r.daemon.slow <- nil
+	}
+}
+
 // A message that comes back while the person writes elsewhere in the window
 // leaves the keyboard where it is.
 func TestARefusalLeavesTheKeyboardAlone(t *testing.T) {

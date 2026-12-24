@@ -59,60 +59,100 @@ func (a *App) submit(backend Backend, kind, text string) {
 	}
 	if cv != nil && cv.state().Run().Running {
 		cv.scrollToEnd()
-		cv.inOrder(func() { a.queue(backend, cv, contract.Message{Kind: kind, Text: text, Attachments: files}) })
+		cv.inOrder(func() { a.queue(backend, cv.id, contract.Message{Kind: kind, Text: text, Attachments: files}) })
 		return
 	}
 	if cv == nil {
-		go a.begin(backend, a.workspace.Peek(), prompt, a.started.Peek())
+		a.promptNew(backend, kind, prompt)
 		return
 	}
 	cv.place.sending = true
 	prompt.After = string(ui.Untrack(cv.shown).Last)
-	cv.inOrder(func() { a.prompt(backend, cv, kind, prompt) })
+	cv.inOrder(func() { a.prompt(backend, cv.id, kind, prompt) })
 }
 
-// begin creates a Session in workspace and starts its first Run. started is
-// the new conversation the message was sent in. It runs off the UI thread.
-func (a *App) begin(backend Backend, workspace string, p contract.Prompt, started int) {
-	info, err := backend.NewSession(a.daemon.ctx, contract.NewSession{Workspace: workspace})
-	if err != nil {
+// unmade is a new conversation that the Daemon was asked for and has not made
+// yet. The request for it is the first in its line, and the messages the person
+// sends it follow, so that they are messages of one conversation, which takes
+// the line over.
+type unmade struct {
+	line
+
+	// id is the conversation's once it is made, and err why it is not. A call in
+	// the line may read them.
+	id  string
+	err error
+}
+
+// promptNew sends a message to the new conversation the person is in, which its
+// first message creates.
+func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
+	if a.making == nil {
+		a.create(backend)
+	}
+	making := a.making
+	making.inOrder(func() {
+		if making.err == nil {
+			a.prompt(backend, making.id, kind, p)
+			return
+		}
 		a.daemon.post(func() {
 			delete(a.handing.sent, strings.TrimSpace(p.Text))
-			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(err)})
+			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)})
 		})
-		return
-	}
-	answered := make(chan struct{})
-	defer close(answered)
-	a.daemon.post(func() {
-		a.convs.add(info)
-		a.convs.followNow(info.ID)
-		a.convs.byID[info.ID].lastSent = answered
-		if a.convs.selected.Peek() == "" && a.started.Peek() == started {
-			a.choose(info.ID)
-		}
 	})
-	err = backend.Prompt(a.daemon.ctx, info.ID, p)
-	a.daemon.post(func() { a.sent(info.ID, p.Text, p.Attachments, err) })
+}
+
+// create asks the Daemon for the Session of the new conversation the person is
+// in, which opens once it is made unless they went elsewhere.
+func (a *App) create(backend Backend) {
+	making, workspace := &unmade{}, a.workspace.Peek()
+	a.making = making
+	making.inOrder(func() {
+		info, err := backend.NewSession(a.daemon.ctx, contract.NewSession{Workspace: workspace})
+		making.id, making.err = info.ID, err
+		a.daemon.post(func() {
+			here := a.making == making
+			if here {
+				a.making = nil
+			}
+			if err != nil {
+				return
+			}
+			a.convs.add(info)
+			a.convs.followNow(info.ID)
+			a.convs.byID[info.ID].line = &making.line
+			if here && a.convs.selected.Peek() == "" {
+				a.choose(info.ID)
+			}
+		})
+	})
 }
 
 // prompt starts a Run of the conversation. When one goes that the window has
 // not read of yet, the message is queued for it as kind. It runs off the UI
 // thread.
-func (a *App) prompt(backend Backend, cv *conversation, kind string, p contract.Prompt) {
-	err := backend.Prompt(a.daemon.ctx, cv.id, p)
+func (a *App) prompt(backend Backend, id, kind string, p contract.Prompt) {
+	err := backend.Prompt(a.daemon.ctx, id, p)
 	if client.IsCode(err, string(models.CodeBusy)) {
-		a.queue(backend, cv, contract.Message{Kind: kind, Text: p.Text, Attachments: p.Attachments})
+		a.queue(backend, id, contract.Message{Kind: kind, Text: p.Text, Attachments: p.Attachments})
 		return
 	}
-	a.daemon.post(func() { a.sent(cv.id, p.Text, p.Attachments, err) })
+	a.daemon.post(func() { a.sent(id, p.Text, p.Attachments, err) })
+}
+
+// line is what the person sends one conversation, which the Daemon takes in the
+// order they sent it. The zero line is empty.
+type line struct {
+	// lastSent is closed once the Daemon answered the last call of the line. It is
+	// nil before the first.
+	lastSent chan struct{}
 }
 
 // inOrder runs send, which sends a message of the conversation, off the UI
-// thread and after the Daemon answered the ones before it, so that it takes
-// them in the order the person sent them.
-func (cv *conversation) inOrder(send func()) {
-	turn := cv.takeTurn()
+// thread and after the Daemon answered the ones before it.
+func (l *line) inOrder(send func()) {
+	turn := l.takeTurn()
 	go func() {
 		defer turn()()
 		send()
@@ -122,9 +162,9 @@ func (cv *conversation) inOrder(send func()) {
 // takeTurn puts a call about the conversation in line behind those the person
 // made before it. The call waits for its turn off the UI thread, and what turn
 // gives lets the next one go.
-func (cv *conversation) takeTurn() (turn func() (done func())) {
-	before, last := cv.lastSent, make(chan struct{})
-	cv.lastSent = last
+func (l *line) takeTurn() (turn func() (done func())) {
+	before, last := l.lastSent, make(chan struct{})
+	l.lastSent = last
 	return func() func() {
 		if before != nil {
 			<-before
@@ -134,14 +174,14 @@ func (cv *conversation) takeTurn() (turn func() (done func())) {
 }
 
 // queue queues a message for the Run in flight. It runs off the UI thread.
-func (a *App) queue(backend Backend, cv *conversation, m contract.Message) {
-	sent, err := backend.Send(a.daemon.ctx, cv.id, m)
+func (a *App) queue(backend Backend, id string, m contract.Message) {
+	sent, err := backend.Send(a.daemon.ctx, id, m)
 	a.daemon.post(func() {
-		if err == nil && sent.Queued {
+		if cv := a.convs.byID[id]; cv != nil && err == nil && sent.Queued {
 			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), cmp.Or(sent.Text, m.Text))
 			cv.live.Notify()
 		}
-		a.sent(cv.id, m.Text, m.Attachments, err)
+		a.sent(id, m.Text, m.Attachments, err)
 	})
 }
 

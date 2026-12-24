@@ -66,6 +66,7 @@ func (a *App) startNew() {
 // Settings or whatever else the person looks at, and leaves the keyboard alone.
 func (a *App) letGoOpen() {
 	bump(a.started)
+	a.making = nil
 	a.problem.Set("")
 	a.convs.selected.Set("")
 	a.picker.forget()

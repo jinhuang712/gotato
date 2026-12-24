@@ -14,6 +14,9 @@ import (
 // while it shows or runs, and lets its state go after. Its fields are read
 // and written on the UI thread.
 type conversation struct {
+	// line is what the person sends it, in order.
+	*line
+
 	id string
 	// stop ends the follow of its Events, and feed is what that follow
 	// delivers. feed is nil while the conversation is not followed: it is let go,
@@ -61,9 +64,6 @@ type conversation struct {
 	oldSettings *ui.Signal[models.RunID]
 	// stopAsked is the Run the person asked to stop, which is asked once.
 	stopAsked models.RunID
-	// lastSent is closed once the Daemon answered the last message the person
-	// sent. It is nil before the first.
-	lastSent chan struct{}
 	// dismissed is how many of the dropped messages the person was shown and
 	// put away.
 	dismissed int
@@ -98,7 +98,7 @@ func newStreamPlace() *streamPlace {
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		id: id, stop: stop,
+		line: &line{}, id: id, stop: stop,
 		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false), unread: ui.NewSignal(""),
 		open: ui.NewSet[string](), held: map[string]bool{},
 		place:   newStreamPlace(),
