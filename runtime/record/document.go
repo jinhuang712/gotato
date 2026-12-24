@@ -95,7 +95,8 @@ func (s *Record) Snapshot() Document {
 // FromDocument rebuilds a Record from a persisted Document. A Document is a
 // state, not an identity: the Record has an epoch of its own, new, whatever
 // Document.RecordEpoch says, so a writer of a deleted Record can never write
-// into the Record made from its Document. Its Events go on from the number of
+// into the Record made from its Document. What its Segments closed is in the log
+// of the Record the Document was taken of, so each names that one. Its Events go on from the number of
 // the last one the Document holds.
 func FromDocument(doc Document) (*Record, error) {
 	if doc.SchemaVersion == 0 {
@@ -115,7 +116,9 @@ func FromDocument(doc Document) (*Record, error) {
 		s.createdAt = s.now().UTC()
 	}
 	for _, segment := range doc.Segments {
-		s.segments.add(segment.Clone())
+		segment = segment.Clone()
+		nameSources(&segment, doc.ID, doc.RecordEpoch)
+		s.segments.add(segment)
 		s.segments.used = append(s.segments.used, segment.Number)
 	}
 	if s.segments.prefixLen() > len(doc.Messages) {
@@ -123,6 +126,7 @@ func FromDocument(doc Document) (*Record, error) {
 		return nil, models.ErrorOf(models.CodeInvalidArgument, "record: document holds fewer messages than its segments render")
 	}
 	s.messages = cloneMessages(doc.Messages)
+	s.startTail()
 	s.compactions = slices.Clone(doc.Compactions)
 	s.setMetadata(maps.Clone(doc.Metadata))
 	s.totals = runTotals{runs: slices.Clone(doc.Runs), baseRuns: doc.EarlierRuns, usage: doc.Usage}

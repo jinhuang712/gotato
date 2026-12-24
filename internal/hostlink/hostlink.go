@@ -265,6 +265,11 @@ var (
 	CutOffNotice any
 )
 
+// WithID is func(models.Message) models.Message: the Message with an ID, a new
+// one when it has none. Package record gives one to each Message a Record
+// starts with, as the core does to each a Run commits.
+var WithID any
+
 // RewindPoint is the point a Record goes back to: before the Run that the user
 // Message MessageID started, or after it.
 type RewindPoint struct {

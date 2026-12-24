@@ -79,16 +79,16 @@ func (b *segmentBook) keepPositions(kept []core.MessagePosition) {
 	}
 }
 
-// startWith gives messages, which a Record starts with, their place in its
-// first Entry. A Message with no ID has none, since nothing can ask for it.
-func (b *segmentBook) startWith(messages []models.Message) {
-	for _, message := range messages {
-		if message.ID == "" {
-			continue
-		}
-		position := b.positions[message.ID]
-		position.ID, position.Number = message.ID, firstEntry
-		b.positions[message.ID] = position
+// startTail makes the tail what a new Record starts with, whichever way it was
+// made: each Message has an ID, a new one when it came with none, and its place
+// in the first Entry. A Segment finds what it closed by both.
+func (s *state) startTail() {
+	for i := s.segments.prefixLen(); i < len(s.messages); i++ {
+		s.messages[i] = withID(s.messages[i])
+		id := s.messages[i].ID
+		position := s.segments.positions[id]
+		position.ID, position.Number = id, firstEntry
+		s.segments.positions[id] = position
 	}
 }
 

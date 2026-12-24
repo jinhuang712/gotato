@@ -17,6 +17,8 @@ var (
 	withSession = hostlink.WithSession.(func(core.Event, models.SessionID) core.Event)
 	withoutBody = hostlink.WithoutBody.(func(core.Event) core.Event)
 
+	withID = hostlink.WithID.(func(models.Message) models.Message)
+
 	assembleRequest = hostlink.AssembleRequest.(func(core.ModelContext, []models.ToolSpec) (models.ModelRequest, string))
 	estimateContext = hostlink.EstimateContext.(func(core.ModelContext, models.ModelRequest) []core.ContextPart)
 	messagesBytes   = hostlink.MessagesBytes.(func([]models.Message) int)

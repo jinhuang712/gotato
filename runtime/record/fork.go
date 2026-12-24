@@ -60,7 +60,7 @@ func Fork(parent *Record, options ...Option) *Record {
 	child.totals.usage = parent.totals.usage
 	child.compactions = slices.Clone(parent.compactions)
 	child.segments = parent.segments.inherited(parent.id, parent.epoch)
-	child.segments.startWith(child.messages[child.segments.prefixLen():])
+	child.startTail()
 	if len(child.metadata) == 0 {
 		child.metadata = maps.Clone(parent.metadata)
 	}
@@ -72,18 +72,24 @@ func Fork(parent *Record, options ...Option) *Record {
 // of the Context, which keep their numbers and name the parent in their Source,
 // unless they already name an earlier Record, and when the Messages were
 // committed. Where they were means something in the parent's log alone: the
-// fork holds them in its own first Entry (startWith).
+// fork holds them in its own first Entry (startTail).
 func (b *segmentBook) inherited(parentID, parentEpoch string) segmentBook {
 	out := newSegmentBook()
 	for _, segment := range b.list() {
-		nameSource(&segment.Source, parentID, parentEpoch)
-		for i := range segment.Merged {
-			nameSource(&segment.Merged[i].Source, parentID, parentEpoch)
-		}
+		nameSources(&segment, parentID, parentEpoch)
 		out.closed[segment.Number] = segment
 	}
 	out.used, out.max, out.positions = slices.Clone(b.used), b.max, maps.Clone(b.positions)
 	return out
+}
+
+// nameSources names the Record that each source of segment is of, unless it
+// names one: the numbers of a source mean nothing in another Record's log.
+func nameSources(segment *core.Segment, id, epoch string) {
+	nameSource(&segment.Source, id, epoch)
+	for i := range segment.Merged {
+		nameSource(&segment.Merged[i].Source, id, epoch)
+	}
 }
 
 // nameSource names the Record a source is of, unless it names one.

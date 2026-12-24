@@ -55,6 +55,9 @@ func init() {
 	hostlink.WithSession = withSession
 	hostlink.WithoutBody = withoutBody
 
+	// How a Message that a Record starts with gets its ID.
+	hostlink.WithID = withID
+
 	// How a request is laid out and measured, and how a notice is made, for the
 	// inspection of a Record and the host's own notices.
 	hostlink.AssembleRequest = assembleRequest

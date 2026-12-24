@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
@@ -108,21 +107,4 @@ func TestTwoSegmentsShareTheInheritedMessages(t *testing.T) {
 		t.Errorf("a Segment reads more or less than it closed:\n%s\n%s", first, second)
 	}
 	expectAll(t, "calls:2.1", f.readRef("calls:2.1"), "payments.retry")
-}
-
-// A closed Message that no Entry is known to hold makes the Segment incomplete,
-// and the model is told so.
-func TestASegmentOfAMessageWithNoEntrySaysThatSomeAreMissing(t *testing.T) {
-	t.Parallel()
-	f := newFixture(t)
-	f.rec = record.New(record.WithID("seeded"), record.WithMessages(models.UserMessage("a question with no ID")))
-	writer, err := store.CreateWriter(f.ctx, f.store, f.rec, "instance-a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.writer = writer
-	f.reply("r1", "an answer", 1)
-	f.user("r2", "thanks", 2)
-	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{KeepMessages: 1})
-	expectAll(t, "read_segment", f.readWith(`{"segment":1}`), "Some of this segment's messages were removed", "an answer")
 }

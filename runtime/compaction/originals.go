@@ -166,16 +166,21 @@ func (o recordOriginals) closing(n int) (core.Compaction, bool) {
 }
 
 // between returns the messages from the one with the ID from to the one with
-// the ID to, each as far as it is there: the first Entry of a Record can hold
-// more Messages than one Segment closed.
+// the ID to: the first Entry of a Record can hold more Messages than one
+// Segment closed. With one end gone it goes as far as there are messages.
 func between(messages []models.Message, from, to models.MessageID) []models.Message {
 	at := func(id models.MessageID) int {
 		return slices.IndexFunc(messages, func(message models.Message) bool { return id != "" && message.ID == id })
 	}
-	if last := at(to); last >= 0 {
+	first, last := at(from), at(to)
+	if first < 0 && last < 0 {
+		// [DATA-LOSS] a range with neither end is of another log, and its Messages must not be read as the Segment's.
+		return nil
+	}
+	if last >= 0 {
 		messages = messages[:last+1]
 	}
-	return messages[max(at(from), 0):]
+	return messages[max(first, 0):]
 }
 
 // Segment implements Originals.

@@ -60,7 +60,8 @@ func WithMetadata(metadata map[string]string) Option {
 }
 
 // WithMessages sets the Messages a new Record starts with, as history that
-// its first Entry holds rather than Messages committed one by one.
+// its first Entry holds rather than Messages committed one by one. One that has
+// no ID gets one in the Record.
 func WithMessages(messages ...models.Message) Option {
 	return func(s *Record) { s.messages = cloneMessages(messages) }
 }
@@ -77,7 +78,7 @@ func New(options ...Option) *Record {
 		s.id = text.NewID()
 	}
 	s.setMetadata(s.metadata)
-	s.segments.startWith(s.messages)
+	s.startTail()
 	s.epoch = newEpoch()
 	s.createdAt = s.now().UTC()
 	s.updatedAt = s.createdAt
