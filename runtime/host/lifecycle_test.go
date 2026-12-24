@@ -167,6 +167,12 @@ func TestStoreErrorsBeforeAnyRunWriteAreClassified(t *testing.T) {
 			t.Fatalf("the response = %+v, want none: the deadline was the store's, not the Run's", response)
 		}
 	})
+	t.Run("StreamSession", func(t *testing.T) {
+		runner, store, id := newRunner(t)
+		store.fail("Load", true)
+		_, err := runner.StreamSession(ctx, id, host.StreamFrom{})
+		wantNotRunStoreFailure(t, "StreamSession with Load failing", err)
+	})
 	t.Run("Create by Run", func(t *testing.T) {
 		runner, store, _ := newRunner(t)
 		store.fail("Create", true)

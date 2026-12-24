@@ -14,7 +14,7 @@ import (
 func (r *Runner) loadForStream(ctx context.Context, sessionID string, from StreamFrom) (record.Loaded, error) {
 	loaded, err := r.store.Records.Load(ctx, sessionID)
 	if err != nil {
-		return loaded, err
+		return loaded, storeFailureOf(ctx, err)
 	}
 	epoch := loaded.Header.Epoch
 	if from.RecordEpoch != "" && from.RecordEpoch != epoch {
@@ -48,7 +48,7 @@ func (r *Runner) epochVerifier(sessionID, epoch string) func(ctx context.Context
 func (r *Runner) firstEpoch(ctx context.Context, sessionID string) (string, error) {
 	entries, err := r.store.Records.Log(ctx, sessionID, 0, 1)
 	if err != nil || len(entries) == 0 || entries[0].Kind != core.EventKindSessionCreated {
-		return "", err
+		return "", storeFailureOf(ctx, err)
 	}
 	event, err := entries[0].Event(models.SessionID(sessionID))
 	if created, ok := event.(core.SessionCreated); ok {
@@ -64,7 +64,7 @@ func (r *Runner) sameEpoch(ctx context.Context, sessionID, epoch string) error {
 	if err == nil && now.Header.Epoch != epoch {
 		return recordReplaced(now)
 	}
-	return err
+	return storeFailureOf(ctx, err)
 }
 
 // recordReplaced ends a stream whose Record was created again as now.
