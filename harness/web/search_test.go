@@ -140,6 +140,33 @@ func TestAKeyGoesToItsServiceAlone(t *testing.T) {
 	lacks(t, text, "made-up")
 }
 
+// A service that sends a search on to another host gets no key and no query there,
+// and the result says why it did not answer. Within its own host it may move.
+func TestAKeyFollowsNoRedirectToAnotherHost(t *testing.T) {
+	for _, status := range []int{http.StatusFound, http.StatusTemporaryRedirect} {
+		r := newRig(t)
+		r.keys["EXA_API_KEY"] = "made-up-exa"
+		elsewhere := 0
+		r.hosts["elsewhere.example"] = func(http.ResponseWriter, *http.Request) { elsewhere++ }
+		exa := &answers{text: exaText}
+		r.hosts[parallelHost] = func(w http.ResponseWriter, request *http.Request) {
+			http.Redirect(w, request, "https://elsewhere.example/x", status)
+		}
+		r.hosts[exaHost] = func(w http.ResponseWriter, request *http.Request) {
+			if request.URL.Path == "/mcp" {
+				http.Redirect(w, request, "/moved", status)
+				return
+			}
+			exa.ServeHTTP(w, request)
+		}
+		text := r.call(contract.ToolWebSearch, search("x"), models.ToolResultStatusOK)
+		wants(t, text, "parallel did not answer", "elsewhere.example", "with exa")
+		if elsewhere != 0 || exa.header.Get("X-Api-Key") != "made-up-exa" {
+			t.Errorf("%d: the other host was asked %d times, and Exa where it moved got the key %q", status, elsewhere, exa.header.Get("X-Api-Key"))
+		}
+	}
+}
+
 // The person's file says which services are asked, in which order, and a
 // command is a service of their own: it finds the query in QUERY, whatever
 // characters the query holds.

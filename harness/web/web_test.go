@@ -48,6 +48,9 @@ func (r *rig) RoundTrip(request *http.Request) (*http.Response, error) {
 		r.t.Errorf("a request went to %s", request.URL.Host)
 		handler = http.NotFound
 	}
+	if request.Body == nil {
+		request.Body = http.NoBody // As a server gives a request with no body.
+	}
 	recorder := httptest.NewRecorder()
 	handler(recorder, request)
 	response := recorder.Result()

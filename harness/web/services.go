@@ -9,6 +9,7 @@ import (
 	"io"
 	"io/fs"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
 const (
@@ -203,7 +205,10 @@ func (w *Web) callMCP(ctx context.Context, s shippedService, key, query string) 
 	if key != "" {
 		request.Header.Set(s.header, s.prefix+key)
 	}
-	response, err := w.client.Do(request)
+	client := http.Client{Transport: w.cfg.Transport, CheckRedirect: sameorigin.Redirects(s.url, func(to *url.URL) error {
+		return fmt.Errorf("it sends the search on to %s, which is another server", to.Host)
+	})}
+	response, err := client.Do(request)
 	if err != nil {
 		return "", err
 	}
