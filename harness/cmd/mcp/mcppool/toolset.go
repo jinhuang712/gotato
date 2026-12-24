@@ -63,14 +63,11 @@ func (v *toolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	return out, nil
 }
 
-// bytesPerToken is the bytes the runtime counts as one token of a request.
-const bytesPerToken = 4
-
 // tokensOf is about how much of a model's context a tool of the server takes:
 // its definition, under its ID with the server's name.
 func (s *server) tokensOf(spec models.ToolSpec) int {
 	spec.ID = contract.MCPToolID(s.def.Name, spec.ID)
-	return (len(core.ToolDefinition(spec)) + bytesPerToken - 1) / bytesPerToken
+	return contract.EstimateTokens(len(core.ToolDefinition(spec)))
 }
 
 // list lists set's tools and keeps what it found, or why it failed. A caller

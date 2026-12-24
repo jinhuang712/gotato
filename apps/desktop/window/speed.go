@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -39,7 +40,7 @@ func liveReading(live timeline.LiveSpeed) (speedReading, bool) {
 	if !live.Active || live.FirstAt.IsZero() || live.Bytes == 0 || d < liveSpeedAfter {
 		return speedReading{}, false
 	}
-	return speedReading{float64(timeline.EstimateTokens(live.Bytes)) / d.Seconds(), live.FirstToken, true}, true
+	return speedReading{float64(contract.EstimateTokens(live.Bytes)) / d.Seconds(), live.FirstToken, true}, true
 }
 
 // speedNow is the reading of the reply that streams, once there is one, and else

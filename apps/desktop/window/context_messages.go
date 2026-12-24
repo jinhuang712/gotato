@@ -11,6 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -191,6 +192,6 @@ func toolDefinitionsRow(tools []models.ToolSpec, parts []core.ContextPart) conte
 func messageRow(role, index, body string) contextMessage {
 	return contextMessage{
 		role: role, index: index, body: body, preview: messagePreview(body),
-		tokens: timeline.EstimateTokens(len(body)),
+		tokens: contract.EstimateTokens(len(body)),
 	}
 }

@@ -129,10 +129,7 @@ func (h *Harness) toldOfMCP(ctx context.Context, id string) map[string]map[strin
 		if out[server] == nil {
 			out[server] = map[string]int{}
 		}
-		out[server][tool] = (bytes + bytesPerToken - 1) / bytesPerToken
+		out[server][tool] = contract.EstimateTokens(bytes)
 	}
 	return out
 }
-
-// bytesPerToken is how an estimate counts tokens before a provider does.
-const bytesPerToken = 4

@@ -208,7 +208,7 @@ func TestIdleServerStopsAndStartsAgain(t *testing.T) {
 func TestDiscoveryKeepsServerDescription(t *testing.T) {
 	const description = "Echo any text, with a suffix."
 	echoed := models.ToolSpec{ID: "fix.echo", Description: "Echo the text.\nMore words.", InputSchema: json.RawMessage(`{"properties":{"text":{"type":"string"}},"type":"object"}`)}
-	wantTokens := (len(core.ToolDefinition(echoed)) + bytesPerToken - 1) / bytesPerToken
+	wantTokens := contract.EstimateTokens(len(core.ToolDefinition(echoed)))
 	for _, discovery := range []string{"Tools", "Check"} {
 		t.Run(discovery, func(t *testing.T) {
 			var upstream atomic.Pointer[sdk.Server]

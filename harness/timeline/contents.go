@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Contents is the Context piece by piece: what the last request held, and what
@@ -92,7 +93,7 @@ func (b *contentsBook) segmentClosed(closed core.Segment) {
 			bytes += len(part.Text)
 		}
 	}
-	segment := Segment{Number: closed.Number, From: closed.From, To: closed.To, Recap: closed.Recap, Tokens: EstimateTokens(bytes)}
+	segment := Segment{Number: closed.Number, From: closed.From, To: closed.To, Recap: closed.Recap, Tokens: contract.EstimateTokens(bytes)}
 	for _, merged := range closed.Merged {
 		segment.Merged = append(segment.Merged, MergedSegment{MergedSegment: merged})
 	}
@@ -119,15 +120,4 @@ func (b *contentsBook) segments() []Segment {
 		out[i] = segment
 	}
 	return out
-}
-
-// bytesPerToken is the size of a token in the estimate that core sizes the parts
-// of a request by.
-const bytesPerToken = 4
-
-// EstimateTokens is about how many tokens n bytes of text are, where nothing
-// counted them.
-func EstimateTokens(n int) int {
-	// [CONTRACT] it rounds up as core does, so that the size of a Segment stays the same when a request first says it.
-	return (n + bytesPerToken - 1) / bytesPerToken
 }

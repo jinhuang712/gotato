@@ -123,7 +123,7 @@ func offersOf(tools []models.Tool) []postoffice.Offer {
 // externalOfferBytes is about how much of a conversation the definitions of MCP
 // tools take. A server whose definitions do not fit is told of by
 // its name and the count of its tools, and the model finds them with pick.
-const externalOfferBytes = 8192 * bytesPerToken
+const externalOfferBytes = 8192 * contract.BytesPerToken
 
 // externalOffers are the offers of the tools of servers. A server keeps the form
 // it was told of in, so one that comes later rewrites none that is there, and
