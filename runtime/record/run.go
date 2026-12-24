@@ -54,14 +54,6 @@ func (s *Record) Runs() []RunInfo {
 	return slices.Clone(s.totals.runs)
 }
 
-// runningID returns the ID of the Run that started and never ended, or empty
-// when no Run is open.
-func runningID(s *Record) models.RunID {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.totals.running
-}
-
 // LastRunEnd returns when the last Run that ended did: the Session's last busy
 // time. It is the zero time when no Run has ended. A Checkpoint keeps it, so a
 // Record loaded from its last Checkpoint knows it too.
