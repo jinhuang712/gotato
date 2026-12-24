@@ -63,8 +63,8 @@ func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 }
 
 // A key file made by the writer lives in a directory only the person can
-// read, and a key of two lines or for a provider that has no variable to hold it
-// is refused.
+// read, and a key of two lines or for a provider that has no variable to hold
+// it is refused.
 func TestSetKeyMakesAPrivateFileAndRefusesBadInput(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "gotato")
 	a := accountsIn(t, dir)
@@ -91,8 +91,8 @@ func TestSetKeyMakesAPrivateFileAndRefusesBadInput(t *testing.T) {
 
 // A removed key disconnects its provider and a saved one is the one in use,
 // whichever of the provider's variables the person wrote theirs under. What the
-// environment sets counts before the key file, so a change that it would undo is
-// refused with the name of its variable, and changes nothing.
+// environment sets counts before the key file, so a change that it would undo
+// is refused with the name of its variable, and changes nothing.
 func TestAChangedKeyIsTheKeyInUse(t *testing.T) {
 	const set = "CHOSEN"
 	for _, tc := range []struct {
@@ -192,6 +192,30 @@ func TestTheLastShownModelStays(t *testing.T) {
 				t.Errorf("offered = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// The default is not hidden, since a Client looks it up among the models
+// offered; once another one is the default it is.
+func TestTheDefaultModelStaysShown(t *testing.T) {
+	dir := t.TempDir()
+	a := accountsIn(t, dir)
+	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+	if err := a.SetDefault("anthropic/a5"); err != nil {
+		t.Fatal(err)
+	}
+	hide := contract.ShowModel{Model: "anthropic/a5"}
+	if err := a.ShowModel(hide); !models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), "default") {
+		t.Errorf("hiding the default = %v, want a refusal that says so", err)
+	}
+	if now := a.Catalog(); !slices.Contains(ids(now.Models), now.DefaultModel) {
+		t.Errorf("the default %s is not among the models offered: %v", now.DefaultModel, ids(now.Models))
+	}
+	if err := a.SetDefault("anthropic/a4"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.ShowModel(hide); err != nil || a.read().shows(hide.Model) {
+		t.Errorf("hiding what is no longer the default = %v, shown %v", err, a.read().shows(hide.Model))
 	}
 }
 

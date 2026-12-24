@@ -186,6 +186,13 @@ func (s *setup) shows(id string) bool {
 	return slices.ContainsFunc(s.offered(), func(m contract.ModelInfo) bool { return m.ID == id })
 }
 
+// isDefault reports whether the model of a whole ID is the default the person
+// states.
+func (s *setup) isDefault(id string) bool {
+	found, ok := s.connectedModel(s.settings.Default.Model)
+	return ok && found.ID == id
+}
+
 // provider is the provider of an ID.
 func (s *setup) provider(id string) (provider.Account, bool) {
 	i := slices.IndexFunc(s.providers, func(a provider.Account) bool { return a.ID == id })

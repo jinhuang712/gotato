@@ -146,8 +146,8 @@ func lines(raw []byte) []string {
 
 // ShowModel shows a model in the composer, or stops showing it. When the
 // models file names none that can be offered, the models offered now are named
-// first, so that the others stay as they are. The last model shown is not
-// hidden.
+// first, so that the others stay as they are. Neither the last model shown nor
+// the default is hidden.
 func (a *Accounts) ShowModel(m contract.ShowModel) error {
 	return a.change(m.Model, func(now *setup, doc *settingsfile.Document) error {
 		found, err := now.known(m.Model)
@@ -176,6 +176,10 @@ func writeShown(doc *settingsfile.Document, now *setup, m contract.ShowModel) er
 	if !m.Shown && now.shows(m.Model) && !slices.ContainsFunc(list, now.offers) {
 		// [CONTRACT] a list that offers nothing means the newest of each provider, so it would show the model again, with others.
 		return invalid("%s is the last model shown; show another one before hiding it", m.Model)
+	}
+	if !m.Shown && now.shows(m.Model) && now.isDefault(m.Model) {
+		// [CONTRACT] a Client looks the default up among the models offered, for its efforts, its window and its price.
+		return invalid("%s is the default model; make another one the default before hiding it", m.Model)
 	}
 	if len(list) == 0 {
 		doc.Delete(keyShow)
