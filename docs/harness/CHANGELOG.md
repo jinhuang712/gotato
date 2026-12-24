@@ -97,6 +97,11 @@ A pause that an Agent placed on its helper stays the Agent's when a request to r
 Deleting a conversation that runs in another Daemon ends a `send` that waits for its reply at once, where the Agent sat out its timeout.
 
 The title of a conversation follows its first message when that is edited, also while something else of the conversation waits to be stored.
+A reply that was cut off keeps its thinking in the conversation, where it vanished as the reply ended.
+
+A Client moves past a stored Event whose kind it does not know, as a newer Daemon may send. Before, the window kept reading the conversation, and `gotato` waited for its helpers without end, when such an Event was the last one. `contract.Advance` says where a reader stands after an Event.
+
+A Client that follows a conversation whose stream opens and fails again waits longer each time, up to 5 seconds, where it asked five times a second.
 
 <a id="harness-changelog-tools"></a>
 ### Tools
@@ -254,13 +259,15 @@ The command waits for the background helpers its conversation started with `spaw
 
 A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.
 
----
-
 An answer written to a file that is a link goes to the file the link leads to, and keeps its mode; the link was replaced, and that file kept its old text. On Windows the command beside the app is found.
 
 A wrong use of a command starts no Daemon, and says how the command is written: `use gotato session show ID`. An ID, a provider or a model that begins with a dash is refused as a flag in the wrong place, and `--format` and `--kind` refuse a word they do not know. Every query that is asked for JSON says that it prints JSON already, `config --help` lists the scenario commands, and an address in an answer keeps its `&`, which was written `\u0026`.
 
 Breaking Go API change in `harness/contract` and `harness/client`. The notices a model reads are `Letter…`, such as `LetterRulesChanged`, and `Notice…` are the ones a Client hears. `SendExpect`, `SpawnStatus` and `AgentEnvelopeKind` are types, `MaxTaskOutput` is `MaxTaskOutputBytes`, and the name of a Daemon's socket is in the contract: `SocketPath`, `SocketPID`, `Sockets` and `EnvRunDir`, which leave `client` and `daemon`. An envelope no longer carries the expression of a schedule in its `Status`.
+
+Control+C exits 130 in every operation, such as a sign-in that is stopped; only a Run did. A folder that is not there, or an empty name of one, is a wrong use in every operation and exits 2: `session list --dir ""` listed the conversations of every folder.
+
+`gotato session history` shows a message as its sender wrote it, without the lines and the frame that the harness adds for the model.
 
 <a id="harness-changelog-model"></a>
 ### Model
@@ -276,5 +283,9 @@ Once a person's conversations have been compacted often enough, the Daemon works
 A fact stated in `models.json` for a model while the Daemon runs counts at the next Run: that it takes images, the size of an image it reads, its longest reply, or that its provider binds reasoning. Before, a model already in use kept what it was first built on until the Daemon started again, apart from its window and how it is reached.
 
 A key of `models.json` that names nothing the file states, such as a fact misspelled, is named among the problems of the person's files, and the rest of the file still counts; before, it was left out with nothing to say so. A model given a wire of its own that is none of the three is a problem too. `gotato` prints the problems of the person's files on standard error, which only the window showed.
+
+A ChatGPT sign-in outlasts a renewal that fails for now, such as with no network: its token serves until it ends, and a Run then fails as one that may be tried again. Before, every failure ended the Run and asked the person to sign in again. The sign-in and the renewal follow no redirect, which could have taken the tokens to another server.
+
+A list of shown models in `models.json` whose providers are all not connected counts as none, and is named as a problem; a person with a key had no model to choose. The last model shown is not hidden, and the refusal says to show another one first: the list was empty then, so the model came back with others.
 
 <!-- pmo-doc: 0.2.4 -->
