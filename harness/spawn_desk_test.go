@@ -2,6 +2,8 @@ package harness
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -124,10 +126,17 @@ const heartbeatOfATest = 2 * time.Second
 // after the one that writes there was killed.
 func crashed(t *testing.T, dir string) *detachRig {
 	t.Helper()
-	left := t.TempDir()
-	if err := os.CopyFS(left, os.DirFS(dir)); err != nil {
-		t.Fatal(err)
-	}
+	var left string
+	// A write replaces a file with a temporary one, so a copy that ran into one is
+	// no moment of the directory.
+	testkit.Eventually(t, "a copy with no write in it", func() bool {
+		left = t.TempDir()
+		err := os.CopyFS(left, os.DirFS(dir))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			t.Fatal(err)
+		}
+		return err == nil
+	})
 	return newDetachRig(t, func(c *testConfig) { c.DataDir = left })
 }
 
