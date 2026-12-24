@@ -92,13 +92,15 @@ func (s *geminiStream) finishReply() {
 	s.out.event("", map[string]any{"candidates": []any{candidate}, "modelVersion": s.model, "usageMetadata": s.usage()})
 }
 
+// usage is what the reply used. Gemini counts the thoughts apart from the
+// candidates, and the output of the plan holds both.
 func (s *geminiStream) usage() map[string]any {
 	thoughts := len(s.reasoning) / bytesPerToken
 	return map[string]any{
 		"promptTokenCount":        s.input,
 		"cachedContentTokenCount": s.cached,
-		"candidatesTokenCount":    s.output,
+		"candidatesTokenCount":    s.output - thoughts,
 		"thoughtsTokenCount":      thoughts,
-		"totalTokenCount":         s.input + s.output + thoughts,
+		"totalTokenCount":         s.input + s.output,
 	}
 }
