@@ -99,7 +99,9 @@ const sizeFailed = "The size could not be changed"
 // takes how it went to the form that asked.
 func (c *compactSizes) set(model string, tokens int, answered func(err error)) {
 	c.wanted, c.suggest = true, true
-	c.ceilings.change(change[contract.SoftCeilings]{key: model, send: func(daemon Backend, ctx context.Context) error {
+	c.ceilings.change(change[contract.SoftCeilings]{key: model, show: func(said contract.SoftCeilings) contract.SoftCeilings {
+		return withSize(said, model, tokens)
+	}, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
 	}}, func(err error) {
 		if err == nil {
@@ -110,6 +112,21 @@ func (c *compactSizes) set(model string, tokens int, answered func(err error)) {
 		}
 		answered(err)
 	})
+}
+
+// withSize is said with the size of a model as the person states it, which gets no
+// suggestion, or with its default for 0, whose size the Daemon says.
+func withSize(said contract.SoftCeilings, model string, tokens int) contract.SoftCeilings {
+	said.Models = slices.Clone(said.Models)
+	for i := range said.Models {
+		if size := &said.Models[i]; size.Model == model {
+			size.Stated = tokens > 0
+			if size.Stated {
+				size.Tokens, size.Suggested = tokens, nil
+			}
+		}
+	}
+	return said
 }
 
 // of is the size past which a model's conversations compact, as the

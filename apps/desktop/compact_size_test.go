@@ -164,9 +164,7 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	// Once taken, the size is stated in Opus's row and no longer suggested.
 	v.until("Claude Opus 5.5", "200k")
 	v.untilGone("Use 200k: cost")
-	if got := statedSizes(t, global); got != "map["+sizeModel+":200000]" {
-		t.Errorf("the models file states %s", got)
-	}
+	v.pump("the models file to state the size", func() bool { return statedSizes(t, global) == "map["+sizeModel+":200000]" })
 	// An empty box gives the model its default back.
 	if err := v.tt.Hover("Claude Opus 5.5"); err != nil {
 		t.Fatal(err)
@@ -178,7 +176,5 @@ func TestTheWindowSuggestsASizeFromRealWork(t *testing.T) {
 	v.tt.Key(0, ui.KeyEnter)
 	v.tt.Frame()
 	v.until("Use 200k: cost")
-	if got := statedSizes(t, global); got != "map[]" {
-		t.Errorf("the models file still states %s", got)
-	}
+	v.pump("the models file to state no size", func() bool { return statedSizes(t, global) == "map[]" })
 }

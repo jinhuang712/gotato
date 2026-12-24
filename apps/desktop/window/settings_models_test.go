@@ -204,7 +204,11 @@ func TestASizeIsTypedInItsRow(t *testing.T) {
 	r.tt.Key(0, ui.KeyEnter)
 	r.tt.Frame()
 	r.until("the size is stated", func() bool { return len(stated()) == 1 })
-	r.click("Use 300k: cost −6%, time +3%, compactions +32%", func() bool { return len(stated()) == 2 })
+	// A size the person states gets no suggestion. The fake says its own sizes
+	// again, with the suggestion.
+	const suggested = "Use 300k: cost −6%, time +3%, compactions +32%"
+	r.until("the sizes are read again", func() bool { _, shows := r.tt.AccessNamed(suggested); return shows })
+	r.click(suggested, func() bool { return len(stated()) == 2 })
 	want := []contract.SetSoftCeiling{{Model: "anthropic/claude-haiku-5-5", Tokens: 300_000}, {Model: "anthropic/claude-haiku-5-5", Tokens: 300_000}}
 	if got := stated(); !slices.Equal(got, want) {
 		t.Errorf("stated %+v, want %+v", got, want)

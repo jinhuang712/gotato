@@ -63,7 +63,7 @@ func TestASuggestedSizeShowsAsARunEnds(t *testing.T) {
 	if err := r.tt.Click("Use 300k"); err != nil {
 		t.Fatal(err)
 	}
-	r.until("the suggestion leaves", func() bool { return !r.shows(askedSize) })
+	r.until("the suggestion leaves and the size is stated", func() bool { return !r.shows(askedSize) && len(r.stated()) > 0 })
 	if want := (contract.SetSoftCeiling{Model: "model-a", Tokens: 300_000}); len(r.daemon.stated) != 1 || r.daemon.stated[0] != want {
 		t.Errorf("stated %+v, want %+v", r.daemon.stated, want)
 	}

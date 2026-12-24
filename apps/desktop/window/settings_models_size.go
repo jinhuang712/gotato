@@ -39,14 +39,18 @@ func (m *modelsView) sizeCell(id, name string, lit func() bool, typing *ui.Signa
 
 // sizeBox builds the box a model's size is typed in: the stated size, or
 // the default as its placeholder. Enter or leaving the box states what it
-// holds, and an empty box gives the model its default back.
+// holds, and an empty box gives the model its default back. While it holds the
+// size in force it follows that, as one is stated beside it or refused.
 func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, typing *ui.Signal[bool]) {
-	first := ui.Untrack(size)
-	draft := ui.NewSignal(statedWords(first))
-	sent := draft.Peek()
+	draft := ui.NewSignal(statedWords(ui.Untrack(size)))
+	ui.Watch(size, func(now, before contract.SoftCeiling) {
+		if saysSize(draft.Peek(), before) {
+			draft.Set(statedWords(now))
+		}
+	})
 	commit := func() {
 		text := strings.TrimSpace(draft.Peek())
-		if text == sent {
+		if saysSize(text, ui.Untrack(size)) {
 			return
 		}
 		tokens, ok := parseSize(text)
@@ -54,7 +58,6 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 			m.mistyped("Type a size such as 250k or 1M")
 			return
 		}
-		sent = text
 		m.setSize(id, tokens)
 	}
 	in := ui.TextInputBase(draft).Placeholder(func() string { return defaultWords(size()) })
@@ -115,6 +118,13 @@ func statedWords(size contract.SoftCeiling) string {
 		return sizeWords(size)
 	}
 	return ""
+}
+
+// saysSize reports whether text, as a person types it, says the size they stated,
+// or is empty as they stated none.
+func saysSize(text string, size contract.SoftCeiling) bool {
+	tokens, ok := parseSize(text)
+	return text == statedWords(size) || ok && size.Stated && tokens > 0 && tokens == size.Tokens
 }
 
 // defaultWords is the placeholder of the box of a size: the default, which
