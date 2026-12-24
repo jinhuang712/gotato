@@ -265,6 +265,27 @@ func TestANoticeLeftByAStoppedRunWaitsForTheNextRun(t *testing.T) {
 	}
 }
 
+// A notice is stored before the Session is released, so a release that fails
+// does not undo it: a caller told of a failure would send it again.
+func TestANoticeThatIsStoredIsNoFailure(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := &failOnceStore{StoreParts: testkit.PartsOf(testkit.MemStore()), failKind: core.EventKindSessionReleased}
+	runner := instanceRunner(t, testkit.AsStore(st), "instance-a", testkit.EchoModel{}, steadyLiveness)
+	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.armed.Store(true)
+	notice, err := runner.Notice(ctx, host.NoticeRequest{SessionID: s.ID, Kind: "k", Text: "once"})
+	if err != nil || !st.hit.Load() {
+		t.Fatalf("Notice = %+v, %v (release failed: %v), want its number", notice, err, st.hit.Load())
+	}
+	if queued, _ := noticeEvents(t, runner, s.ID); len(queued) != 1 || queued[0].Number != notice.Number {
+		t.Fatalf("notice_queued = %+v, want the one Notice returned, %d", queued, notice.Number)
+	}
+}
+
 // failOnceStore fails the first Append, once armed, that writes an Entry of the
 // kind in failKind. The Store recovers at once.
 type failOnceStore struct {

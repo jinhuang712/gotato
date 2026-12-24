@@ -139,9 +139,10 @@ func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (
 		number, err = writeNoticeQueued(ctx, c.writer, request, id, limit)
 		return err
 	})
-	if err != nil {
+	if number == 0 {
 		return 0, "", err
 	}
+	// [CONTRACT] a notice that is stored reaches the model, also when the release after it failed: that is reported by its Event and repaired, and a caller told of it would send the notice again.
 	return number, id, nil
 }
 
