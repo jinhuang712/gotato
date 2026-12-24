@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -115,8 +116,12 @@ func (s *Session) accept(ctx context.Context, operation string, c control) (uint
 	return c.number, nil
 }
 
-// reject reports a message that never waits, and returns err, which says why.
+// reject reports a message that never waits, and returns err, which says why, as an
+// error of a request that did not run.
 func (s *Session) reject(ctx context.Context, c control, why RejectWhy, err error) error {
+	if refused, ok := errors.AsType[*models.RuntimeError](err); ok {
+		refused.NotRun = true
+	}
 	// [LIMITATION] the message_rejected is best effort: the caller already gets the error.
 	_ = s.write(ctx, c.rejected(s.nowHeader(), why))
 	return err
