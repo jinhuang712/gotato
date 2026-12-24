@@ -270,6 +270,7 @@ func TestAgentProfileDocumentRoundTrips(t *testing.T) {
 		"nameless zone": func(p *profile.AgentProfile) { p.Compact.Location = time.FixedZone("", 3600) },
 		"unknown zone":  func(p *profile.AgentProfile) { p.Compact.Location = time.FixedZone("X", 3600) },
 		"local zone":    func(p *profile.AgentProfile) { p.Compact.Location = time.Local },
+		"no model name": func(p *profile.AgentProfile) { p.ModelName = "" },
 	} {
 		bad := inline()
 		mutate(&bad)

@@ -155,12 +155,12 @@ func decodeCompact(p *AgentProfile, c *CompactDoc) error {
 // by ModelName and its Tools and ToolSets by their IDs and names. It returns
 // ErrNotData for a profile that holds Go values a document cannot carry
 // (ToolSources, Extensions, a ToolSearcher, ContextBuilder, ReadBack or a part
-// of Compact), and for a Compact that sets a window, which the Runner fills
-// from the model, or a time zone that is known by no name everywhere, such as
-// time.Local. decodeAgentProfile reads it back through a Catalog that holds
-// the same names.
+// of Compact), for one with no ModelName, whose model is a Go value alone, and
+// for a Compact that sets a window, which the Runner fills from the model, or a
+// time zone that is known by no name everywhere, such as time.Local.
+// decodeAgentProfile reads it back through a Catalog that holds the same names.
 func EncodeAgentProfile(p AgentProfile) ([]byte, error) {
-	if holdsGoValues(p) || p.Compact.WindowTokens != 0 || !hasZoneName(p.Compact.Location) {
+	if holdsGoValues(p) || p.ModelName == "" || p.Compact.WindowTokens != 0 || !hasZoneName(p.Compact.Location) {
 		return nil, fmt.Errorf("%w: AgentProfile %q", ErrNotData, p.Name)
 	}
 	d := AgentProfileDoc{

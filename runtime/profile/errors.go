@@ -16,8 +16,8 @@ var (
 	// AgentProfile.
 	ErrWidens = models.ErrorOf(models.CodeInvalidArgument, "profile: a TaskSpec may only narrow its AgentProfile")
 	// ErrNotData is returned when an AgentProfile is encoded as a document
-	// and holds Go values (ToolSources, Extensions, a part, a time zone with no
-	// name and the like) that a document cannot carry.
+	// and holds Go values (ToolSources, Extensions, a part, a model or a time
+	// zone with no name and the like) that a document cannot carry.
 	ErrNotData = models.ErrorOf(models.CodeInvalidArgument, "profile: the AgentProfile holds Go values a document cannot carry")
 )
 
