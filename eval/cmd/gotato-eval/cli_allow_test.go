@@ -13,6 +13,8 @@ func TestCLIAdmission(t *testing.T) {
 		{"--prompt-file", "-"},
 		{"--", "--desktop"}, // literal prompt text
 		{"--", "rules", "delete", "no-emoji"},
+		{"write the receipt", "--json"}, // the CLI refuses it, and says how to put it right
+		{"write the receipt", "-o", "answer.txt"},
 	} {
 		if !cliAllowed(argv, "/fixture", "receipt") {
 			t.Errorf("rejected safe argv %q", argv)

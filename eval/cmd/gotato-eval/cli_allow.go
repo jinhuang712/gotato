@@ -169,10 +169,11 @@ func (rules cliFlagRules) after(args []string, workspace string) (words []string
 }
 
 // cliIsPrompt reports whether words, which are not empty, are a prompt and
-// nothing else.
+// nothing else. No command has a space in its name, so a first word with one is a
+// prompt whatever follows it, such as a flag that the CLI then refuses.
 func cliIsPrompt(words []string) bool {
 	// [SECURITY] a word with others after it may be a command that the guard does not know, which could reach past the fixture.
-	return words[0] == "--" || len(words) == 1 && cliCommands[words[0]] == nil
+	return words[0] == "--" || strings.Contains(words[0], " ") || len(words) == 1 && cliCommands[words[0]] == nil
 }
 
 func cliPromptToken(token string) bool {
