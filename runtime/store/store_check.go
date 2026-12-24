@@ -14,12 +14,12 @@ import (
 const MaxIDBytes = 100
 
 // CheckID returns ErrInvalidID, with the reason, for an ID no Store should
-// keep: an empty one, one longer than MaxIDBytes, one that is not valid UTF-8
-// or has a control character, one with a path separator or "..", and one that
-// starts with ".". A Store calls it first, so all of them refuse these IDs
-// the same way. A Store may refuse more IDs, with ErrInvalidID too: the
-// FileStore refuses one whose file name would be too long, and a SQL store
-// keeps every other ID Gotato makes.
+// keep: a blank one, one longer than MaxIDBytes, one that is not valid UTF-8 or
+// has a control character, one with a path separator or "..", and one that
+// starts with ".". A Store calls it first, so all of them refuse these IDs the
+// same way. A Store may refuse more IDs, with ErrInvalidID too: the FileStore
+// refuses one whose file name would be too long, and a SQL store keeps every
+// other ID Gotato makes.
 func CheckID(id string) error {
 	if reason := keyProblem(id, MaxIDBytes); reason != "" {
 		return fmt.Errorf("%w %q: %s", ErrInvalidID, id, reason)
@@ -72,8 +72,8 @@ func CheckDefinitionKey(kind, name string) error {
 // store must be able to name it, a file store by a file of its own.
 func keyProblem(key string, maxBytes int) string {
 	switch {
-	case key == "":
-		return "it is empty"
+	case strings.TrimSpace(key) == "":
+		return "it is blank"
 	case len(key) > maxBytes:
 		return fmt.Sprintf("it is longer than %d bytes", maxBytes)
 	case !utf8.ValidString(key):

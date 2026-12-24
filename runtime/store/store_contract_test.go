@@ -29,6 +29,7 @@ func TestCheckID(t *testing.T) {
 		{strings.Repeat("会", 23), true}, // 69 bytes: only the FileStore refuses its file name
 		{"café", true},
 		{"", false},
+		{"  ", false},
 		{strings.Repeat("x", store.MaxIDBytes+1), false},
 		{"a/b", false},
 		{`a\b`, false},

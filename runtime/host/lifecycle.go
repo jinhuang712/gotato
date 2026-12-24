@@ -46,10 +46,7 @@ type CreateSessionRequest struct {
 
 // validate refuses a request that breaks a contract, before anything is read.
 func (request CreateSessionRequest) validate() error {
-	switch {
-	case request.ID != "" && strings.TrimSpace(request.ID) == "":
-		return models.ErrorOf(models.CodeInvalidArgument, "host: session ID is blank")
-	case request.CacheKey != "" && strings.TrimSpace(request.CacheKey) == "":
+	if request.CacheKey != "" && strings.TrimSpace(request.CacheKey) == "" {
 		return models.ErrorOf(models.CodeInvalidArgument, "host: cache key is blank")
 	}
 	return refuseReserved(request.Metadata)
