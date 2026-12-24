@@ -10,8 +10,8 @@ var (
 	// errHelp says the person asked how to use the command, with --help. The
 	// command says so on standard output and exits 0.
 	errHelp = errors.New("help asked for")
-	// errInterrupted says Control+C stopped the command. The Run in flight was
-	// stopped first, and the command exits 130.
+	// errInterrupted says Control+C stopped the command, which exits 130. A Run
+	// in flight was stopped first.
 	errInterrupted = errors.New("interrupted")
 	// errNoConversation says --continue found no conversation of the current
 	// directory to go on with.

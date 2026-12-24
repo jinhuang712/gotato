@@ -134,9 +134,7 @@ func (inv invocation) dispatchBare() error {
 
 // converse runs the prompts that args give.
 func (inv invocation) converse(args []string) error {
-	ctx, stop := interruptible()
-	defer stop()
-	err := inv.run(ctx, args)
+	err := interruptible(func(ctx context.Context) error { return inv.run(ctx, args) })
 	if errors.Is(err, errHelp) {
 		return inv.help("", formatText, inv.out)
 	}
@@ -150,15 +148,23 @@ func (inv invocation) operate(op operation, given []string) error {
 		return err
 	}
 	in.stdin, in.out, in.daemon = inv.stdin, inv.out, connect
-	ctx, stop := interruptible()
-	defer stop()
-	return op.run(ctx, in)
+	return interruptible(func(ctx context.Context) error { return op.run(ctx, in) })
 }
 
-// interruptible is a context that the first interrupt ends. The next one ends
-// the program at once.
-func interruptible() (context.Context, context.CancelFunc) {
+// interruptible runs do with a context that the first interrupt ends, and
+// returns errInterrupted when do failed after it, with what else went wrong.
+// The next interrupt ends the program at once.
+func interruptible(do func(ctx context.Context) error) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 	context.AfterFunc(ctx, stop)
-	return ctx, stop
+	err := do(ctx)
+	switch {
+	case err == nil, ctx.Err() == nil, errors.Is(err, errInterrupted):
+		return err
+	case errors.Is(err, context.Canceled):
+		return errInterrupted
+	default:
+		return errors.Join(errInterrupted, err)
+	}
 }
