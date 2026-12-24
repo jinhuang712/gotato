@@ -154,13 +154,15 @@ func storeFailureOf(ctx context.Context, err error) error {
 	return failure
 }
 
-// refuseReserved is ErrReservedKey, naming the first key of metadata (in key
-// order) that lies under ReservedPrefix, or nil when none does. Every path that
-// takes a caller's metadata calls it before it writes anything.
-func refuseReserved(metadata map[string]string) error {
-	for _, key := range slices.Sorted(maps.Keys(metadata)) {
-		if strings.HasPrefix(key, ReservedPrefix) {
-			return fmt.Errorf("%w: %q", ErrReservedKey, key)
+// refuseReserved is ErrReservedKey, naming the first key of the metadata given
+// (in key order) that lies under ReservedPrefix, or nil when none does. Every
+// path that takes a caller's metadata calls it before it writes anything.
+func refuseReserved(given ...map[string]string) error {
+	for _, metadata := range given {
+		for _, key := range slices.Sorted(maps.Keys(metadata)) {
+			if strings.HasPrefix(key, ReservedPrefix) {
+				return fmt.Errorf("%w: %q", ErrReservedKey, key)
+			}
 		}
 	}
 	return nil

@@ -223,20 +223,17 @@ func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *
 // validate refuses a request whose fields contradict each other or
 // break a contract, before the Run is admitted.
 func (request RunRequest) validate() error {
-	if !request.Continue && strings.TrimSpace(request.Prompt) == "" {
-		return models.ErrorOf(models.CodeInvalidArgument, "host: prompt is required")
-	}
-	if request.Continue && strings.TrimSpace(request.Prompt) != "" {
+	switch asks := strings.TrimSpace(request.Prompt) != ""; {
+	case asks && request.Continue:
 		return models.ErrorOf(models.CodeInvalidArgument, "host: continue takes no prompt")
+	case !asks && !request.Continue:
+		return models.ErrorOf(models.CodeInvalidArgument, "host: prompt is required")
 	}
 	if request.SessionID != "" && (request.Task != "" || request.TaskSpec != nil) {
 		return models.ErrorOf(models.CodeInvalidArgument, "host: a Run of a TaskSpec opens a new Session, so it takes no SessionID")
 	}
 	// [CONTRACT] a key under the Runner's prefix is refused, not dropped or overridden, before the Run is admitted or anything is written.
-	if err := refuseReserved(request.Metadata); err != nil {
-		return err
-	}
-	if err := refuseReserved(request.Update); err != nil {
+	if err := refuseReserved(request.Metadata, request.Update); err != nil {
 		return err
 	}
 	// [CONTRACT] a client's negative timeout is refused, not read as no bound.
