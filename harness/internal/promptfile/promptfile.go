@@ -1,6 +1,8 @@
-// Package promptfile reads a file that the harness writes itself and that goes
-// whole into a prompt: a rule, or the instructions of a named Workspace. A file
-// that the person alone writes is read in full (package registry).
+// Package promptfile reads a file that a request writes and a page shows, and
+// that goes whole into a prompt: a rule, or the instructions of a named Workspace.
+// The bound guards what is written and shown. It is none on the Context: the
+// prompt takes a file of instructions in full, however long it is (package
+// registry).
 package promptfile
 
 import (
@@ -21,7 +23,7 @@ func Read(r io.Reader) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	// [LIVENESS] a larger one, which a request or the model can write, would fill the Context of every Session it is for.
+	// [LIVENESS] a larger one, which something else than a request can write, would fill the memory and the page of who looks at it.
 	if len(data) > MaxBytes {
 		return "", ErrTooLong
 	}
