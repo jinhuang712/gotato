@@ -156,7 +156,7 @@ func (h *Harness) pinRun(ctx context.Context, id string, run plannedRun) (releas
 		return nil, err
 	}
 	pins.add(admitRelease)
-	_, unpin, err := h.registry.Pin(models.SessionID(id), run.facts.workspace)
+	_, unpin, err := h.cfg.Registry.Pin(models.SessionID(id), run.facts.workspace)
 	if err != nil {
 		return nil, err
 	}

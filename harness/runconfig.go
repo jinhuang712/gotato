@@ -57,7 +57,7 @@ type runConfig struct {
 
 // configOf is the configuration the Run of a Session holds.
 func (h *Harness) configOf(id string) (runConfig, error) {
-	snap := h.registry.Held(models.SessionID(id))
+	snap := h.cfg.Registry.Held(models.SessionID(id))
 	if snap == nil {
 		return runConfig{}, nil
 	}
@@ -112,7 +112,7 @@ func (c runConfig) skillDescription(name string) string {
 // listConfig adds to a Catalog the rules and skills that a new Run in its
 // workspace would carry, and what is wrong with the person's files.
 func (h *Harness) listConfig(catalog *contract.Catalog) {
-	snap, err := h.registry.Current(catalog.Workspace)
+	snap, err := h.cfg.Registry.Current(catalog.Workspace)
 	if err != nil {
 		catalog.Problems = append(catalog.Problems, refusal.Text(err))
 		return

@@ -79,7 +79,7 @@ func (h *Harness) freeLabels(id string, p *spoken, err error) {
 // keepFile is file with the reference that the AttachmentStore keeps for
 // folder, and its note.
 func (h *Harness) keepFile(ctx context.Context, folder string, file contract.Attachment) (contract.Attachment, error) {
-	ref, err := h.attachments.Keep(ctx, folder, file)
+	ref, err := h.cfg.Attachments.Keep(ctx, folder, file)
 	if err != nil {
 		return file, err
 	}
@@ -88,7 +88,7 @@ func (h *Harness) keepFile(ctx context.Context, folder string, file contract.Att
 	if !file.Valid() || strings.TrimSpace(file.Path) == "" {
 		return file, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("cannot attach %q at %q", file.Label, file.Path))
 	}
-	note, err := h.attachments.Describe(ctx, file.Path)
+	note, err := h.cfg.Attachments.Describe(ctx, file.Path)
 	file.Note = sanitizeAttachmentNote(note)
 	return file, err
 }

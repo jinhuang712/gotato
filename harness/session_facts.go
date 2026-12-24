@@ -171,7 +171,7 @@ func (h *Harness) facts(ctx context.Context, id string) (facts, error) {
 // them: from the store when another Daemon may write there, unless a Run in
 // flight here keeps the others out.
 func (h *Harness) factsNow(ctx context.Context, id string) (facts, error) {
-	if (h.multiInstance() || h.cfg.DataDir != "") && !h.isAdmitted(id) {
+	if (h.shared || h.cfg.DataDir != "") && !h.isAdmitted(id) {
 		return h.readFacts(ctx, id)
 	}
 	return h.facts(ctx, id)

@@ -66,7 +66,7 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 		SkillVersions:    map[string]string{"sk": "v2"},
 	}
 	givenBytes, _ := json.Marshal(before)
-	r.h.registry = holding(func(models.SessionID) *registry.Snapshot { return now })
+	r.h.cfg.Registry = holding(func(models.SessionID) *registry.Snapshot { return now })
 
 	var sent []string
 	r.h.office = postoffice.New(func(_ context.Context, req host.NoticeRequest) (host.NoticeResult, error) {

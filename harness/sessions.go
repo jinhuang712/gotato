@@ -40,7 +40,7 @@ func (h *Harness) newSessionLook() sessionLook {
 // the pause of a Run that goes here or in another Daemon.
 func (h *Harness) sessionInfo(ctx context.Context, info record.Info, look sessionLook) contract.SessionInfo {
 	item := h.infoOf(info, h.sessions.view(info.ID, h.factsOfInfo(info), look.asOf))
-	if !item.Running && h.multiInstance() && info.Runs > 0 && info.LastRun == nil {
+	if !item.Running && h.shared && info.Runs > 0 && info.LastRun == nil {
 		// [LIMITATION] while the store does not tell who writes it, a Session is shown at rest: the list only shows, and the next look asks again.
 		_, item.Running, _ = h.writerIn(ctx, info.ID, look.instances)
 	}

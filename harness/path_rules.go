@@ -26,7 +26,7 @@ var (
 func (pathRulePreparer) Advisory() bool { return true }
 
 func (p pathRulePreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
-	held := p.h.registry.Held(pending.SessionID)
+	held := p.h.cfg.Registry.Held(pending.SessionID)
 	if held == nil || pending.Overflow {
 		return core.TurnPrepared{}, nil
 	}

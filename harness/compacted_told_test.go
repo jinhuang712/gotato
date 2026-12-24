@@ -162,7 +162,7 @@ func TestNothingWrittenMeanwhileHidesACompaction(t *testing.T) {
 				r.completes(id, contract.Prompt{Text: "write it"}, 1)
 				testkit.Eventually(t, "the admission to go", func() bool { return !r.h.isAdmitted(id) })
 
-				writer, err := store.OpenWriter(ctx, r.h.store.Records, id, r.h.runner.Instance(), store.WithIdle())
+				writer, err := store.OpenWriter(ctx, r.h.cfg.Store.Records, id, r.h.runner.Instance(), store.WithIdle())
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -164,7 +164,7 @@ func (h *Harness) dropDeleted(id string) {
 	h.reports.forget(id)
 	h.labels.forget(id)
 	h.waits.abandon(id, "that session was deleted")
-	h.registry.Forget(models.SessionID(id))
+	h.cfg.Registry.Forget(models.SessionID(id))
 	if h.cfg.Forget != nil {
 		h.cfg.Forget(models.SessionID(id))
 	}

@@ -60,7 +60,7 @@ func (h *Harness) settle(ctx context.Context, id string) {
 		// [FAILURE-CLASS] a Session that cannot be read now is settled on a later read.
 		return
 	case done:
-		if !h.multiInstance() {
+		if !h.shared {
 			h.sessions.noteSettled(id)
 		}
 	default:
@@ -73,7 +73,7 @@ func (h *Harness) settle(ctx context.Context, id string) {
 // isSettled reports whether the Session needs no settling. With other Instances
 // on the Store none is ever remembered as settled: any may have run it since.
 func (h *Harness) isSettled(id string) bool {
-	return !h.multiInstance() && h.sessions.isSettled(id)
+	return !h.shared && h.sessions.isSettled(id)
 }
 
 // settleLater settles the Session once its last holder lapses, or stops
@@ -103,7 +103,7 @@ func (h *Harness) settleStep(id string) bool {
 	if !done && !errors.Is(err, record.ErrNotFound) {
 		return false
 	}
-	if done && !h.multiInstance() {
+	if done && !h.shared {
 		h.sessions.noteSettled(id)
 	}
 	h.sessions.endWait(id)

@@ -35,7 +35,7 @@ func (h *Harness) servesDesk(r *http.Request) bool {
 // heldRemotely answers the request when the Session runs on a remote Instance,
 // which is no Daemon of the desk, and reports whether it did.
 func (h *Harness) heldRemotely(w http.ResponseWriter, r *http.Request) bool {
-	return h.multiInstance() && h.deskPlace(r).isHere() && h.servedByWriter(w, r, routeChanges)
+	return h.shared && h.deskPlace(r).isHere() && h.servedByWriter(w, r, routeChanges)
 }
 
 // deskPause is where one person's pause of root is new.

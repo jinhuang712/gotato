@@ -24,7 +24,7 @@ func detached(ctx context.Context) (context.Context, context.CancelFunc) {
 
 // openRecord opens a Session's authoritative Record from the Store.
 func (h *Harness) openRecord(ctx context.Context, id string) (*record.Record, error) {
-	return store.Open(ctx, h.store.Records, id)
+	return store.Open(ctx, h.cfg.Store.Records, id)
 }
 
 // writerInfo identifies another live Instance currently holding a Session.
@@ -68,7 +68,7 @@ type instanceLook struct {
 }
 
 func (h *Harness) newInstanceLook() *instanceLook {
-	return &instanceLook{liveness: h.store.Liveness, seen: map[string]store.InstanceState{}}
+	return &instanceLook{liveness: h.cfg.Store.Liveness, seen: map[string]store.InstanceState{}}
 }
 
 func (l *instanceLook) state(ctx context.Context, instance string) (store.InstanceState, error) {
@@ -90,7 +90,7 @@ func (l *instanceLook) state(ctx context.Context, instance string) (store.Instan
 func (h *Harness) takeOver(ctx context.Context, id string, check func(*record.Record) error, change func(*record.Record)) error {
 	ctx, cancel := context.WithTimeout(ctx, persistTimeout)
 	defer cancel()
-	records := checkedRecords{Records: h.store.Records, check: func(ctx context.Context, rec *record.Record) error {
+	records := checkedRecords{Records: h.cfg.Store.Records, check: func(ctx context.Context, rec *record.Record) error {
 		if err := h.checkHolder(ctx, rec); err != nil {
 			return err
 		}

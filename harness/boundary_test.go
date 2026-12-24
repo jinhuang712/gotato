@@ -40,13 +40,13 @@ var optionalModules = []string{commandModule, mcpAdapterModule, mcpSDKModule}
 
 // storeImporters are the files of the harness that may import the runtime's
 // store package, apart from test files. The harness reaches the runtime through
-// host.Runner: harness.go builds the stores the Runner is given, sessions.go
+// host.Runner: config.go opens the store the Runner is given, sessions.go
 // names a type the Runner's own API takes, and writer.go reads authoritative
 // stored Records/holders and performs CAS-guarded settled/post-close title
 // writes (crash settlement goes through host.Runner.Settle). The list is meant
 // to shrink, never to grow.
 var storeImporters = []string{
-	"harness.go",  // builds the stores the runtime and the harness share
+	"config.go",   // names the store a program gives, and opens one when it gives none
 	"writer.go",   // reads stored Records/holders and writes CAS-guarded settled/post-close titles
 	"sessions.go", // names store.ListQuery, which Runner.Sessions takes
 }

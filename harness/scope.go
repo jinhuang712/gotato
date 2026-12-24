@@ -87,11 +87,11 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 }
 
 func (h *Harness) usesStoreScopeLease() bool {
-	return h.multiInstance() && h.cfg.DataDir == ""
+	return h.shared && h.cfg.DataDir == ""
 }
 
 func (h *Harness) checkRemoteScopeBusy(ctx context.Context, id string) error {
-	if !h.multiInstance() {
+	if !h.shared {
 		return nil
 	}
 	_, held, err := h.writerElsewhere(ctx, id)

@@ -28,7 +28,7 @@ func (s offeredSource) Tools(ctx context.Context) ([]models.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, protocol.Skills(s.h.registry.Held(id))...)
+	out = append(out, protocol.Skills(s.h.cfg.Registry.Held(id))...)
 	for _, server := range s.h.mcpServersOf(string(id)) {
 		out = append(out, server.Tools...)
 	}

@@ -21,7 +21,7 @@ func (h *Harness) scheduleSweeps() {
 
 // sweepFiles asks the AttachmentStore to remove folders no Session uses.
 func (h *Harness) sweepFiles(ctx context.Context) {
-	err := h.attachments.Sweep(ctx, func() (map[string]bool, error) {
+	err := h.cfg.Attachments.Sweep(ctx, func() (map[string]bool, error) {
 		return h.filesInUse(ctx)
 	})
 	if err != nil {
