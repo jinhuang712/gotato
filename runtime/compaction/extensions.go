@@ -269,9 +269,9 @@ type spillReader interface {
 }
 
 // EntryLog is the part of Records that reads a Record's log. Every Records is
-// one. One that also has the Load of Records says from the Header whether a
-// Record is still the one a reference names; without it, the first Entry is
-// read for that.
+// one. The first Entry says whether a Record is still the one a reference
+// names; one that also has the Load of Records says it from the Header when that
+// Entry was pruned.
 type EntryLog interface {
 	Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error)
 }

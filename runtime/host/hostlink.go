@@ -88,9 +88,12 @@ var (
 	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, hostlink.RewindPoint, []string) (core.SessionRewound, error))
 )
 
-// describeCompaction is package compaction's account of the compaction of a
-// Session's next Run, handed over in the same way.
-var describeCompaction = hostlink.DescribeCompaction.(func(*compaction.AutoCompactor, *record.Report, models.ModelRequest))
+// The calls of package compaction that only the host makes, handed over in the
+// same way.
+var (
+	describeCompaction = hostlink.DescribeCompaction.(func(*compaction.AutoCompactor, *record.Report, models.ModelRequest))
+	sameRecord         = hostlink.SameRecord.(func(context.Context, compaction.EntryLog, string, string) (bool, error))
+)
 
 // newNotice is the core's notice Message, handed over through
 // internal/hostlink in the same way and asserted here.

@@ -3,8 +3,6 @@ package host
 import (
 	"context"
 
-	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
 
@@ -31,40 +29,21 @@ func (r *Runner) loadForStream(ctx context.Context, sessionID string, from Strea
 // and before they are delivered: an epoch never comes back, so if the Record
 // still has the stream's epoch after the read, the Events came from it.
 func (r *Runner) epochVerifier(sessionID, epoch string) func(ctx context.Context) error {
-	return func(ctx context.Context) error {
-		// The first Entry names the epoch, and one Entry is read at the same
-		// cost however long the Record is. Only where it does not show this
-		// epoch is the whole Record loaded.
-		first, err := r.firstEpoch(ctx, sessionID)
-		if err != nil || first == epoch {
-			return err
-		}
-		return r.sameEpoch(ctx, sessionID, epoch)
-	}
+	return func(ctx context.Context) error { return r.sameEpoch(ctx, sessionID, epoch) }
 }
 
-// firstEpoch is the epoch the first Entry of a Record names, and "" for a
-// Record whose first Entry names none.
-func (r *Runner) firstEpoch(ctx context.Context, sessionID string) (string, error) {
-	entries, err := r.store.Records.Log(ctx, sessionID, 0, 1)
-	if err != nil || len(entries) == 0 || entries[0].Kind != core.EventKindSessionCreated {
-		return "", storeFailureOf(ctx, err)
-	}
-	event, err := entries[0].Event(models.SessionID(sessionID))
-	if created, ok := event.(core.SessionCreated); ok {
-		return created.RecordEpoch, err
-	}
-	return "", err
-}
-
-// sameEpoch reads the Record again, and returns ErrCannotResume when its epoch
-// is not epoch.
+// sameEpoch asks the store whether the Record still has epoch, and returns
+// ErrCannotResume, which names the Record there is now, when it has not.
 func (r *Runner) sameEpoch(ctx context.Context, sessionID, epoch string) error {
-	now, err := r.store.Records.Load(ctx, sessionID)
-	if err == nil && now.Header.Epoch != epoch {
-		return recordReplaced(now)
+	same, err := sameRecord(ctx, r.store.Records, sessionID, epoch)
+	if err != nil || same {
+		return storeFailureOf(ctx, err)
 	}
-	return storeFailureOf(ctx, err)
+	now, err := r.store.Records.Load(ctx, sessionID)
+	if err != nil {
+		return storeFailureOf(ctx, err)
+	}
+	return recordReplaced(now)
 }
 
 // recordReplaced ends a stream whose Record was created again as now.

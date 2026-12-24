@@ -2,8 +2,9 @@ package compaction
 
 import "github.com/jinhuang712/gotato/internal/hostlink"
 
-// The numbers in force are not part of the package's API: package compaction
-// sets the call that reports them in internal/hostlink, for the host alone.
+// The calls that only the host makes are not part of the package's API: package
+// compaction sets them in internal/hostlink.
 func init() {
 	hostlink.DescribeCompaction = describe
+	hostlink.SameRecord = sameRecord
 }

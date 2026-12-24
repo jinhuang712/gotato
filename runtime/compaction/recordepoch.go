@@ -14,26 +14,26 @@ import (
 // (SpilledResult, SegmentSource) keeps the epoch, so that a Record deleted and
 // created again under the same ID is not read as the one the reference meant.
 // It is false when there is no Record under id. An empty epoch is a reference
-// that has none, and any Record under id is then the same. A log that is not
-// Records is asked for the Record's first Entry, and when that was removed, or
-// holds no epoch, the answer is false.
+// that has none, and any Record under id is then the same.
+//
+// The first Entry names the epoch, and one Entry is read at the same cost
+// however long the Record is. Only where it names none, because it was pruned,
+// is the whole Record loaded for its Header. A log that is not Records has no
+// Load, and the answer is then false.
 func sameRecord(ctx context.Context, log EntryLog, id, epoch string) (bool, error) {
 	if epoch == "" {
 		return true, nil
 	}
-	if store, ok := log.(recordLoader); ok {
-		loaded, err := store.Load(ctx, id)
-		if errors.Is(err, record.ErrNotFound) {
-			return false, nil
-		}
-		return err == nil && loaded.Header.Epoch == epoch, err
+	named, err := firstEpoch(ctx, log, id)
+	if store, ok := log.(recordLoader); ok && err == nil && named == "" {
+		var loaded record.Loaded
+		loaded, err = store.Load(ctx, id)
+		named = loaded.Header.Epoch
 	}
-	// [CONTRACT] an EntryLog that is not Records has no Load; the exported Extension is asked for the first Entry.
-	created, err := firstEpoch(ctx, log, id)
 	if errors.Is(err, record.ErrNotFound) {
 		return false, nil
 	}
-	return created == epoch, err
+	return err == nil && named == epoch, err
 }
 
 // firstEpoch is the epoch that the first Entry of the Record under id holds,

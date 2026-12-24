@@ -222,11 +222,18 @@ var (
 // ContextBuilder names its strategy.
 const MetadataStrategy = "strategy"
 
-// DescribeCompaction is func(*compaction.AutoCompactor, *record.Report,
-// models.ModelRequest): it fills in what the Report says of the compaction of
-// the next Run, which would send the request. It is nil until package
+// The calls of package compaction that only the host makes. Each is nil until
 // compaction is loaded, and set by its init.
-var DescribeCompaction any
+var (
+	// DescribeCompaction is func(*compaction.AutoCompactor, *record.Report,
+	// models.ModelRequest): it fills in what the Report says of the compaction of
+	// the next Run, which would send the request.
+	DescribeCompaction any
+	// SameRecord is func(context.Context, compaction.EntryLog, string, string)
+	// (bool, error): whether the Record stored under the ID is still the one with
+	// the epoch.
+	SameRecord any
+)
 
 // The calls of the core that the inspection of a Record and the host's own
 // notices make. Each is nil until the core is loaded, and set by its init.
