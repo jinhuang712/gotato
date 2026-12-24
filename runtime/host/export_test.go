@@ -47,7 +47,7 @@ func (r *Runner) WarmLimit() int { return r.bounds.MaxWarmSessions }
 
 // MarkUnreleased and RepairReleases expose the repair of release writes to a
 // test, which drives a pass itself instead of waiting for a tick.
-func (r *Runner) MarkUnreleased(id string) { r.releases.mark(id) }
+func (r *Runner) MarkUnreleased(id string) { r.repairs.mark(id) }
 
 // RepairReleases runs one repair pass.
-func (r *Runner) RepairReleases() { r.retryReleases(context.Background()) }
+func (r *Runner) RepairReleases() { r.repairs.pass(context.Background()) }

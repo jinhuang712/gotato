@@ -105,5 +105,6 @@ func (r *Runner) Close(ctx context.Context) error {
 	// Warm Sessions hold no Claim, so letting them go writes nothing.
 	r.warm.Close()
 	r.dropAllWarm(core.UnloadWhyClosed)
+	r.repairs.stop()
 	return r.instance.Close(ctx)
 }

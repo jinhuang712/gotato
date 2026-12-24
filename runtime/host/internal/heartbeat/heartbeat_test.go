@@ -13,11 +13,13 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// flaky is a Liveness store a test can make refuse a renewal.
+// flaky is a Liveness store a test can make refuse a renewal, and which counts
+// those it took.
 type flaky struct {
 	store.Liveness
 
-	down atomic.Bool
+	beats atomic.Int32
+	down  atomic.Bool
 	// expire makes a renewal of the named row answer store.ErrExpired.
 	expire atomic.Value
 }
@@ -29,6 +31,9 @@ func (f *flaky) Beat(ctx context.Context, row store.InstanceRow, ttl time.Durati
 	if name, _ := f.expire.Load().(string); name != "" && name == row.ID && ttl > 0 {
 		return store.ErrExpired
 	}
+	if ttl > 0 {
+		f.beats.Add(1)
+	}
 	return f.Liveness.Beat(ctx, row, ttl)
 }
 
@@ -36,7 +41,6 @@ type recorder struct {
 	mu      sync.Mutex
 	lapsed  []string
 	renamed int
-	beats   int
 }
 
 func (r *recorder) config(st store.Liveness, c clock.Clock) Config {
@@ -44,7 +48,6 @@ func (r *recorder) config(st store.Liveness, c clock.Clock) Config {
 		Store: st, Clock: c, Label: "pod", Address: "http://pod:8080", TTL: 9 * time.Second,
 		OnLapse:  func(name string) { r.mu.Lock(); r.lapsed = append(r.lapsed, name); r.mu.Unlock() },
 		OnRename: func() { r.mu.Lock(); r.renamed++; r.mu.Unlock() },
-		OnBeat:   func(context.Context) { r.mu.Lock(); r.beats++; r.mu.Unlock() },
 	}
 }
 
@@ -69,9 +72,10 @@ func TestLiveWritesTheRowOnceAndRenewsItEveryThirdOfTheTTL(t *testing.T) {
 	if !state.Alive || state.Address != "http://pod:8080" {
 		t.Fatalf("row = %+v, want alive with the address", state)
 	}
+	first := st.beats.Load()
 	c.Advance(10 * time.Second)
-	if rec.beats != 3 {
-		t.Fatalf("%d renewals in 10s at a TTL of 9s, want 3", rec.beats)
+	if got := st.beats.Load() - first; got != 3 {
+		t.Fatalf("%d renewals in 10s at a TTL of 9s, want 3", got)
 	}
 	if err := row.Guard(row.Name()); err != nil {
 		t.Fatalf("Guard of a renewed row = %v", err)
@@ -203,9 +207,9 @@ func TestCloseRemovesTheRowAndRefusesLaterWrites(t *testing.T) {
 	if err := row.Live(ctx); err != ErrClosed {
 		t.Fatalf("Live after Close = %v, want ErrClosed", err)
 	}
-	before := rec.beats
+	before := st.beats.Load()
 	c.Advance(time.Minute)
-	if rec.beats != before {
+	if st.beats.Load() != before {
 		t.Fatal("the renewals went on after Close")
 	}
 }

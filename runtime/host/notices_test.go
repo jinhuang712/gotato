@@ -266,25 +266,13 @@ func TestANoticeLeftByAStoppedRunWaitsForTheNextRun(t *testing.T) {
 }
 
 // failOnceStore fails the first Append, once armed, that writes an Entry of the
-// kind in failKind. The Store recovers at once, and beats counts the renewals
-// of Liveness rows after arming, so that a test can wait for repair passes
-// without sleeping.
+// kind in failKind. The Store recovers at once.
 type failOnceStore struct {
 	testkit.StoreParts
 
 	failKind core.EventKind
 	armed    atomic.Bool
 	hit      atomic.Bool
-	beats    atomic.Int32
-	ticks    chan struct{}
-}
-
-func (s *failOnceStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
-	err := s.StoreParts.Beat(ctx, row, ttl)
-	if err == nil && ttl > 0 && s.armed.Load() && s.beats.Add(1) == 3 {
-		close(s.ticks)
-	}
-	return err
 }
 
 func (s *failOnceStore) Append(ctx context.Context, id string, after uint64, entries []record.Entry, info record.Header) error {
@@ -298,12 +286,12 @@ func (s *failOnceStore) Append(ctx context.Context, id string, after uint64, ent
 	return s.StoreParts.Append(ctx, id, after, entries, info)
 }
 
-// Every exit that holds a Claim must have the heartbeat give it back when a
-// write of that exit failed, whatever the write was: a step of a Run, the
-// release itself, a compaction, a notice, a tool's activation. The Instance
-// stays healthy and renews its Liveness row, so nothing else would end the
-// Claim, and another Instance would find the Session busy for good.
-func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
+// Every exit that holds a Claim must have the repair give it back when a write
+// of that exit failed, whatever the write was: a step of a Run, the release
+// itself, a compaction, a notice, a tool's activation. The Instance stays
+// healthy and renews its Liveness row, so nothing else would end the Claim, and
+// another Instance would find the Session busy for good.
+func TestAFailedWriteOfAnyExitIsRepaired(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name string
@@ -348,7 +336,7 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			base := testkit.MemStore()
-			faulty := &failOnceStore{StoreParts: testkit.PartsOf(base), failKind: tc.kind, ticks: make(chan struct{})}
+			faulty := &failOnceStore{StoreParts: testkit.PartsOf(base), failKind: tc.kind}
 			profiles := registry(t, profile.AgentProfile{Name: "echo", Model: testkit.DemoModel{}, Tools: []models.Tool{testkit.DemoEchoTool()}})
 			liveness := host.Heartbeat{TTL: time.Second, Wait: 30 * time.Millisecond}
 			a := runnerOf(t, host.Config{Store: testkit.AsStore(faulty), Profiles: profiles, DefaultAgent: "echo", Warm: host.WarmPolicy{TTL: -1}, Heartbeat: liveness})
@@ -369,20 +357,10 @@ func TestFailedWriteOfAnyExitIsRepairedByTheHeartbeat(t *testing.T) {
 			if !faulty.hit.Load() {
 				t.Fatal("the fault was not exercised")
 			}
-			// The third renewal after the fault proves that two repair passes
-			// have finished.
-			select {
-			case <-faulty.ticks:
-			case <-ctx.Done():
-				t.Fatal("the holder's heartbeat did not renew")
-			}
-			loaded, err := base.Records.Load(ctx, rec.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if testkit.Held(loaded) {
-				t.Fatal("the Session is still held after the store recovered")
-			}
+			testkit.Eventually(t, "the repair to release the Session", func() bool {
+				loaded, err := base.Records.Load(ctx, rec.ID)
+				return err == nil && !testkit.Held(loaded)
+			})
 			if _, err := b.Run(ctx, host.RunRequest{SessionID: rec.ID, Prompt: "on the other instance"}); err != nil {
 				t.Fatalf("the other Instance cannot run the Session: %v", err)
 			}

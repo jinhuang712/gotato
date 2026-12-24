@@ -101,8 +101,8 @@ type Runner struct {
 	feeds *feedSet
 	// streams are the Session streams open for clients.
 	streams streamSet
-	// releases holds the Sessions whose release write failed.
-	releases releaseSet
+	// repairs releases again the Sessions whose release write failed.
+	repairs *repairs
 
 	// profiles are the definitions the Runner serves, and defaultAgent is the
 	// AgentProfile a request that names none runs.
@@ -199,8 +199,8 @@ func New(cfg Config) (*Runner, error) {
 		TTL:      r.heartbeat.TTL,
 		OnLapse:  r.lapseNotice,
 		OnRename: func() { r.dropAllWarm(core.UnloadWhyLivenessLapsed) },
-		OnBeat:   r.retryReleases,
 	})
+	r.repairs = &repairs{clock: r.clock, every: r.heartbeat.TTL / repairsPerTTL, repair: r.repairRelease}
 	return r, nil
 }
 

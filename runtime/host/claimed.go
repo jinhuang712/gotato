@@ -84,7 +84,7 @@ func (r *Runner) take(ctx context.Context, writer *store.Writer, why core.ClaimW
 // [LIVENESS] a Claim that landed with no Writer would hold the Session busy under this Instance for good.
 func (r *Runner) landed(rec *record.Record, err error) error {
 	if models.IsCode(err, models.CodeStoreFailure) {
-		r.releases.mark(rec.ID())
+		r.repairs.mark(rec.ID())
 		r.noteFailure(err, rec)
 	}
 	return err
@@ -92,8 +92,8 @@ func (r *Runner) landed(rec *record.Record, err error) error {
 
 // release writes everything queued and gives the Claim back, once: a later call
 // returns what the first did. It reports a write that failed, and remembers a
-// Session that stays busy for the repair (retryReleases). A Session that was
-// released stays in memory as a cache the store can always replace.
+// Session that stays busy for the repair (repairs). A Session that was released
+// stays in memory as a cache the store can always replace.
 func (c *claimed) release(ctx context.Context) error {
 	if c.over {
 		return c.err
@@ -112,14 +112,14 @@ func (c *claimed) release(ctx context.Context) error {
 
 // fail lets go of a Session whose Writer stopped. The store may still show it
 // busy under this Instance, whose Liveness row goes on renewing, so no other
-// Instance could take it: the heartbeat releases it again.
+// Instance could take it: the repair releases it again.
 func (c *claimed) fail() {
 	// [OWNERSHIP] a Record that another Instance holds or that is gone is not ours to give back.
 	if lostRace(c.err) {
 		c.leave(core.UnloadWhyTakenOver)
 		return
 	}
-	c.r.releases.mark(c.writer.ID())
+	c.r.repairs.mark(c.writer.ID())
 	c.leave(core.UnloadWhyFailed)
 }
 

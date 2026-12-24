@@ -2,14 +2,17 @@ package host_test
 
 import (
 	"context"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
 	"github.com/jinhuang712/gotato/runtime/record"
+	"github.com/jinhuang712/gotato/runtime/store"
 )
 
 // loadCountStore counts the Loads that reach the Store. A repair pass opens
@@ -135,4 +138,50 @@ func TestAClaimThatLandedWithNoWriterIsGivenBackByTheRepair(t *testing.T) {
 	if testkit.Held(loaded) {
 		t.Fatalf("the Session is still held after the repair: %+v", loaded.Header.Info)
 	}
+}
+
+// stalledRepair fails the first release that is written, and holds the second,
+// which is its repair, until the test lets go of it.
+type stalledRepair struct {
+	testkit.StoreParts
+
+	releases, beats  atomic.Int32
+	stalled, proceed chan struct{}
+}
+
+func (s *stalledRepair) Append(ctx context.Context, id string, after uint64, entries []record.Entry, summary record.Header) error {
+	if slices.ContainsFunc(entries, func(e record.Entry) bool { return e.Kind == core.EventKindSessionReleased }) {
+		switch s.releases.Add(1) {
+		case 1:
+			return errConnReset
+		case 2:
+			close(s.stalled)
+			<-s.proceed
+		}
+	}
+	return s.StoreParts.Append(ctx, id, after, entries, summary)
+}
+
+func (s *stalledRepair) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
+	s.beats.Add(1)
+	return s.StoreParts.Beat(ctx, row, ttl)
+}
+
+// A write of a release outlives the time its caller gave it, so a repair that
+// hangs must not hold back the renewals: the Liveness row of the Instance would
+// expire, and with it every other Session it runs.
+func TestARepairThatHangsDoesNotEndTheInstance(t *testing.T) {
+	t.Parallel()
+	st := &stalledRepair{StoreParts: testkit.PartsOf(testkit.MemStore()), stalled: make(chan struct{}), proceed: make(chan struct{})}
+	runner := instanceRunner(t, testkit.AsStore(st), "instance-a", testkit.EchoModel{}, host.Heartbeat{TTL: time.Second})
+	defer close(st.proceed)
+	runOn(t, runner, "", "one")
+	waitChan(t, "the repair of the release", st.stalled)
+
+	before := st.beats.Load()
+	testkit.Eventually(t, "a TTL of renewals beside the repair that hangs", func() bool { return st.beats.Load() > before+3 })
+	if runner.Lapsed() {
+		t.Fatal("the Instance lapsed while a repair was hanging")
+	}
+	runOn(t, runner, "", "another Session")
 }

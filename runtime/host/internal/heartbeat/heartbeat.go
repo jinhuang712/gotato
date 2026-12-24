@@ -73,9 +73,6 @@ type Config struct {
 	// OnRename is called after the row expired and the Row took a new name:
 	// whatever the Instance kept under the old name is of no use.
 	OnRename func()
-	// OnBeat is called after each periodic renewal, with a ctx that ends when the
-	// next one is due.
-	OnBeat func(ctx context.Context)
 }
 
 // beat is one renewal sent to the store: its place in the order they were sent,
@@ -194,22 +191,14 @@ func (r *Row) Live(ctx context.Context) error {
 	return nil
 }
 
-// tick is one beat of the renewals: the row, then whatever the Instance does
-// each beat.
+// tick is one beat of the renewals. It does nothing else, so that nothing the
+// Instance does can hold back the next one.
 func (r *Row) tick() {
-	// [LIMITATION] a beat that fails is not reported here: the next tick beats again, and Lapsed says when the row is too old.
-	r.within(func(ctx context.Context) { _ = r.renew(ctx) })
-	if r.cfg.OnBeat != nil {
-		r.within(r.cfg.OnBeat)
-	}
-}
-
-// within calls do with the time between two beats to take.
-// [LIVENESS] a slow store cannot hold back the next renewal.
-func (r *Row) within(do func(ctx context.Context)) {
+	// [LIVENESS] a slow store cannot hold back the next renewal either.
 	ctx, cancel := context.WithTimeout(context.Background(), r.cfg.TTL/beatsPerTTL)
 	defer cancel()
-	do(ctx)
+	// [LIMITATION] a beat that fails is not reported here: the next tick beats again, and Lapsed says when the row is too old.
+	_ = r.renew(ctx)
 }
 
 // renew renews the row once. The time it was sent, not answered, is what the
