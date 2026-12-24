@@ -9,12 +9,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// foreignIDs are call IDs as providers write them, and as the first Sessions
-// kept them.
+// foreignIDs are call IDs as providers write them.
 var foreignIDs = []string{
 	"toolu_01A",
 	"functions.read:0", "functions_read_0",
-	"call_7|fc_7",
 	"echo|0", "echo|1",
 	"chatcmpl-tool-" + strings.Repeat("0123456789abcdef", 4),
 }
@@ -53,11 +51,11 @@ func TestTheCallIDsOfAnotherProviderAreSent(t *testing.T) {
 		if distinct := slices.Compact(slices.Sorted(slices.Values(calls))); len(distinct) != len(calls) {
 			t.Errorf("%s: two calls share an ID: %q", api, calls)
 		}
-		if calls[0] != "toolu_01A" || calls[2] != "functions_read_0" || calls[3] != "call_7" {
+		if calls[0] != "toolu_01A" || calls[2] != "functions_read_0" {
 			t.Errorf("%s: a plain ID was changed: %q", api, calls)
 		}
 		if api == APIChatCompletions {
-			if !slices.Equal(calls[4:], foreignIDs[4:]) || calls[1] != foreignIDs[1] {
+			if !slices.Equal(calls[3:], foreignIDs[3:]) || calls[1] != foreignIDs[1] {
 				t.Errorf("chat: an ID was changed: %q", calls)
 			}
 			continue

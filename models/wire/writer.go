@@ -30,8 +30,7 @@ func writerOf(model models.ModelConfig, conn Connection) writer {
 	return writer(hex.EncodeToString(sum[:writerBytes]))
 }
 
-// An envelope is envelopeMark, the writer, envelopeEnd and the artifact. No
-// provider's artifact begins as one: those are JSON objects and item IDs.
+// An envelope is envelopeMark, the writer, envelopeEnd and the artifact.
 const (
 	envelopeMark = "gotato-writer:"
 	envelopeEnd  = ";"
@@ -47,15 +46,9 @@ func (w writer) sealed(artifact []byte) []byte {
 
 // opened is the artifact that signature holds, and nothing when it is another
 // writer's.
-//
-// [CONTRACT] an older Record holds artifacts with no envelope; each is given as it is, and the wire tells it by its shape.
 func (w writer) opened(signature []byte) []byte {
-	rest, enveloped := bytes.CutPrefix(signature, []byte(envelopeMark))
-	if !enveloped {
-		return signature
-	}
-	by, artifact, _ := bytes.Cut(rest, []byte(envelopeEnd))
-	if string(by) != string(w) {
+	artifact, own := bytes.CutPrefix(signature, []byte(envelopeMark+string(w)+envelopeEnd))
+	if !own {
 		return nil
 	}
 	return artifact

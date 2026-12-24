@@ -54,32 +54,6 @@ func TestEveryWireSendsWhatAUserMayWrite(t *testing.T) {
 	}
 }
 
-// foreignArtifacts are the reasoning artifacts of the three wires that sign
-// one, by the wire that wrote them.
-var foreignArtifacts = map[apiKind]string{
-	APIResponses:         `{"type":"reasoning","id":"rs_1","encrypted_content":"secret"}`,
-	APIAnthropicMessages: `{"type":"thinking","thinking":"t","signature":"secret"}`,
-	APIGemini:            `{"gemini_thought":true,"thought":true,"text":"t","thoughtSignature":"secret"}`,
-}
-
-// A Session may change its model from one wire to another: each sends the
-// reasoning it wrote back, and leaves out what another one wrote.
-func TestAWireSendsBackItsOwnReasoningAlone(t *testing.T) {
-	for writer, artifact := range foreignArtifacts {
-		reply := models.AssistantMessage("answer")
-		reply.Parts = append([]models.ContentPart{{Kind: models.ContentKindReasoning, Signature: []byte(artifact)}}, reply.Parts...)
-		for _, api := range wireAPIs {
-			body := encoded(t, api, models.UserMessage("q"), reply, models.UserMessage("next"))
-			if sent := strings.Contains(body, "secret"); sent != (api == writer) {
-				t.Errorf("%s was sent the reasoning %s wrote: %v", api, writer, sent)
-			}
-			if !strings.Contains(body, "answer") {
-				t.Errorf("%s lost the text beside it: %s", api, body)
-			}
-		}
-	}
-}
-
 // A Message with nothing to send leaves no trace, and a cache breakpoint after
 // one that stays still falls on it.
 func TestAMessageWithNothingToSendIsLeftOut(t *testing.T) {
@@ -116,7 +90,7 @@ func TestAToolResultWithNoCallIDIsRefused(t *testing.T) {
 // The provider refuses a cache marker on thinking, so a marker after a reply
 // goes on its last block that is none, and nowhere when it has none.
 func TestACacheMarkerIsNeverOnThinking(t *testing.T) {
-	thinking := models.ContentPart{Kind: models.ContentKindReasoning, Signature: []byte(foreignArtifacts[APIAnthropicMessages])}
+	thinking := reasoningPart(APIAnthropicMessages, "r1")
 	text := models.ContentPart{Kind: models.ContentKindText, Text: "said"}
 	for name, tc := range map[string]struct {
 		parts []models.ContentPart

@@ -67,7 +67,6 @@ type geminiThinkingConfig struct {
 }
 
 type geminiThoughtArtifact struct {
-	GeminiThought    bool   `json:"gemini_thought"`
 	Thought          bool   `json:"thought"`
 	Text             string `json:"text,omitempty"`
 	ThoughtSignature string `json:"thoughtSignature,omitempty"`

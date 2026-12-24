@@ -99,7 +99,7 @@ func (d *geminiDecoder) part(part geminiResponsePart) error {
 	}
 	d.text(part.Text, "")
 	if part.ThoughtSignature != "" {
-		d.signed(artifactJSON(geminiThoughtArtifact{GeminiThought: true, ThoughtSignature: part.ThoughtSignature}))
+		d.signed(artifactJSON(geminiThoughtArtifact{ThoughtSignature: part.ThoughtSignature}))
 	}
 	return nil
 }
@@ -121,9 +121,7 @@ func (d *geminiDecoder) endThought() {
 	if d.thought == nil {
 		return
 	}
-	d.signed(artifactJSON(geminiThoughtArtifact{
-		GeminiThought: true, Thought: true, Text: d.thought.text.String(), ThoughtSignature: d.thought.signature,
-	}))
+	d.signed(artifactJSON(geminiThoughtArtifact{Thought: true, Text: d.thought.text.String(), ThoughtSignature: d.thought.signature}))
 	d.thought = nil
 }
 

@@ -18,9 +18,19 @@ func reasoningPart(api apiKind, label string) models.ContentPart {
 	case APIResponses:
 		part.Signature = []byte(`{"type":"reasoning","id":"rs_` + label + `","encrypted_content":"enc-` + label + `","summary":[]}`)
 	case APIGemini:
-		part.Signature = []byte(`{"gemini_thought":true,"thought":true,"text":"think-` + label + `","thoughtSignature":"sig-` + label + `"}`)
+		part.Signature = []byte(`{"thought":true,"text":"think-` + label + `","thoughtSignature":"sig-` + label + `"}`)
 	}
 	return part
+}
+
+// signedBy is messages with the artifacts of their replies as client keeps them.
+func signedBy(client *Client, messages []models.Message) []models.Message {
+	for _, message := range messages {
+		for i := range message.Parts {
+			message.Parts[i].Signature = client.writer.sealed(message.Parts[i].Signature)
+		}
+	}
+	return messages
 }
 
 // sentReasoning is how a reasoning Part shows in an encoded request.
@@ -116,8 +126,8 @@ func TestRoundReasoningModelsSendOnlyTheCurrentRoundsReasoning(t *testing.T) {
 // reasoning item, so no item names an output whose reasoning is gone.
 func TestResponsesLeavesOutTheItemIDsOfEarlierRounds(t *testing.T) {
 	messages := twoRounds(APIResponses)
-	messages[1].ToolCalls = []models.ToolCall{{ID: "c1|fc_1", ToolID: "echo", Arguments: []byte(`{}`)}}
-	messages[5].ToolCalls = []models.ToolCall{{ID: "c3|fc_3", ToolID: "echo", Arguments: []byte(`{}`)}}
+	messages[1].ToolCalls = []models.ToolCall{{ID: "c1", ToolID: "echo", Arguments: []byte(`{}`), Signature: []byte("fc_1")}}
+	messages[5].ToolCalls = []models.ToolCall{{ID: "c3", ToolID: "echo", Arguments: []byte(`{}`), Signature: []byte("fc_3")}}
 	openai := sentTurn(t, APIResponses, models.ModelFacts{RoundReasoning: true}, messages)
 	if strings.Contains(openai, "fc_1") || !strings.Contains(openai, `"call_id":"c1"`) {
 		t.Errorf("the earlier Round's call keeps its item ID, or lost its call:\n%s", openai)

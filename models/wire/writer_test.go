@@ -91,6 +91,7 @@ func TestASignatureGoesBackToItsWriterAlone(t *testing.T) {
 			writer, other := newSigner(t, api), newSigner(t, api)
 			reply := writer.answer(t, api, "m", models.UserMessage("q"))
 			history := []models.Message{models.UserMessage("q"), reply, echoResult("c1")}
+			before, _ := json.Marshal(history)
 			for _, to := range []struct {
 				who, model string
 				at         *signer
@@ -107,6 +108,9 @@ func TestASignatureGoesBackToItsWriterAlone(t *testing.T) {
 				if !strings.Contains(to.at.sent, "said") || !strings.Contains(to.at.sent, "c1") {
 					t.Errorf("%s was not sent the text and the call: %s", to.who, to.at.sent)
 				}
+			}
+			if after, _ := json.Marshal(history); !bytes.Equal(after, before) {
+				t.Error("a request changed the caller's Messages")
 			}
 		})
 	}
@@ -137,20 +141,30 @@ func TestAChatAPITakesTheThoughtsOfAnotherWriter(t *testing.T) {
 	}
 }
 
-// A Record written before artifacts had an envelope holds them bare. Each goes
-// to the wire its shape names, as it did, and the request is the caller's: it is
-// not changed.
-func TestABareArtifactIsToldByItsShape(t *testing.T) {
-	for _, api := range []apiKind{APIResponses, APIAnthropicMessages, APIGemini} {
-		provider := newSigner(t, api)
-		reply := reasoned(api, "old", "said", echoCall("c1"))
-		before, _ := json.Marshal(reply)
-		provider.answer(t, api, "m", models.UserMessage("q"), reply, echoResult("c1"))
-		if !strings.Contains(provider.sent, sentReasoning(api, "old")) {
-			t.Errorf("%s lost the reasoning of an older Record: %s", api, provider.sent)
-		}
-		if after, _ := json.Marshal(reply); !bytes.Equal(after, before) {
-			t.Errorf("%s changed the caller's Message", api)
+// A Session may change its model from one wire to another, and may hold a reply
+// that no Client brought. What was signed there is of use to no other wire.
+func TestASignatureFromElsewhereIsLeftOut(t *testing.T) {
+	histories := map[string]models.Message{}
+	for _, api := range wireAPIs {
+		histories[string(api)] = newSigner(t, api).answer(t, api, "m", models.UserMessage("q"))
+	}
+	bare := reasoned(APIAnthropicMessages, "bare", "said", echoCall("c1"))
+	bare.ToolCalls[0].Signature = []byte("signed-call")
+	histories["no Client"] = bare
+	for from, reply := range histories {
+		for _, api := range wireAPIs {
+			if string(api) == from {
+				continue
+			}
+			to := newSigner(t, api)
+			to.answer(t, api, "m", models.UserMessage("q"), reply, echoResult("c1"))
+			if strings.Contains(to.sent, "sig-") || strings.Contains(to.sent, "signed-") || !strings.Contains(to.sent, "said") {
+				t.Errorf("%s was sent what %s signed, or lost its text: %s", api, from, to.sent)
+			}
+			// Gemini refuses a history whose calls nobody signed, unless it is told to let them pass.
+			if api == APIGemini && !strings.Contains(to.sent, `"thoughtSignature":"skip_thought_signature_validator"`) {
+				t.Errorf("Gemini is sent a call of %s with no signature: %s", from, to.sent)
+			}
 		}
 	}
 }

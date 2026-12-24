@@ -60,7 +60,7 @@ func (w responsesItems) reply(message models.Message) []any {
 	calls := make([]any, 0, len(message.ToolCalls))
 	for _, call := range message.ToolCalls {
 		calls = append(calls, responsesFunctionCall{
-			Type: "function_call", ID: callItemID(call.Signature), CallID: string(call.ID),
+			Type: "function_call", ID: string(call.Signature), CallID: string(call.ID),
 			Name: w.names.of(call.ToolID), Arguments: string(call.Arguments),
 		})
 	}

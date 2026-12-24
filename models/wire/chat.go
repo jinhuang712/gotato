@@ -176,7 +176,7 @@ func chatReply(message models.Message, names wireNames) chatMessage {
 		out.ToolCalls = append(out.ToolCalls, chatToolCall{
 			ID: string(call.ID), Type: "function",
 			Function:     chatFunctionCall{Name: names.of(call.ToolID), Arguments: string(call.Arguments)},
-			ExtraContent: callExtra(call.Signature),
+			ExtraContent: call.Signature,
 		})
 	}
 	return out

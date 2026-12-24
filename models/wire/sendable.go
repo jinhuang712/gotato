@@ -15,6 +15,9 @@ type ownForms struct {
 	// lastReasoning reports whether the wire takes reasoning that nothing
 	// follows in its reply, neither a text nor a call.
 	lastReasoning bool
+	// itemIDs reports whether the Signature of a call is the ID of an output,
+	// which the wire takes only beside the reasoning it came with.
+	itemIDs bool
 	// callID reports whether the wire takes the ID of a call as it is. Any other
 	// ID is sent by its plain name.
 	callID func(string) bool
@@ -113,7 +116,7 @@ func sendableMessage(message models.Message, own ownForms, ids wireNames) (model
 	case models.RoleAssistant:
 		message.Parts, err = replyParts(message.Parts, own.reasoning)
 		message.ToolCalls = replyCalls(message.ToolCalls, ids)
-		if !slices.ContainsFunc(message.Parts, isReasoning) {
+		if own.itemIDs && !slices.ContainsFunc(message.Parts, isReasoning) {
 			forgetItems(message.ToolCalls)
 		}
 		if len(message.ToolCalls) == 0 {
@@ -251,11 +254,7 @@ func replyCalls(calls []models.ToolCall, ids wireNames) []models.ToolCall {
 		if !isJSONObject(arguments) {
 			arguments = []byte(emptyJSONObject)
 		}
-		signature := call.Signature
-		if _, item := unpackedCallID(call.ID); item != "" && callItemID(signature) == "" {
-			signature = []byte(item)
-		}
-		out = append(out, models.ToolCall{ID: sentCallID(call.ID, ids), ToolID: id, Arguments: arguments, Signature: signature})
+		out = append(out, models.ToolCall{ID: sentCallID(call.ID, ids), ToolID: id, Arguments: arguments, Signature: call.Signature})
 	}
 	return out
 }
@@ -266,12 +265,10 @@ func callIDs(messages []models.Message) []string {
 	var ids []string
 	for _, message := range messages {
 		for _, call := range message.ToolCalls {
-			id, _ := unpackedCallID(call.ID)
-			ids = append(ids, id)
+			ids = append(ids, string(call.ID))
 		}
 		if message.ToolResult != nil {
-			id, _ := unpackedCallID(message.ToolResult.CallID)
-			ids = append(ids, id)
+			ids = append(ids, string(message.ToolResult.CallID))
 		}
 	}
 	return ids
@@ -279,25 +276,7 @@ func callIDs(messages []models.Message) []string {
 
 // sentCallID is the ID a call or its Tool Result is sent with.
 func sentCallID(id models.ToolCallID, ids wireNames) models.ToolCallID {
-	own, _ := unpackedCallID(id)
-	return models.ToolCallID(ids.of(own))
-}
-
-// responsesCallItem is what the item ID of a function call begins with in the
-// Responses API.
-const responsesCallItem = "fc_"
-
-// unpackedCallID is a call's ID, and the item ID of the Responses API that the
-// first Sessions kept after a "|" in it, where a call has a Signature for it now.
-// Any other ID with a "|" is a provider's own, and whole.
-//
-// [CONTRACT] a Session saved before a call had a Signature may still hold such an ID; without this its history is refused.
-func unpackedCallID(packed models.ToolCallID) (id, item string) {
-	id, item, _ = strings.Cut(string(packed), "|")
-	if !strings.HasPrefix(item, responsesCallItem) {
-		return string(packed), ""
-	}
-	return id, item
+	return models.ToolCallID(ids.of(string(id)))
 }
 
 // anyCallID is the rule of a wire that takes every ID back: its providers
@@ -311,9 +290,7 @@ func anyCallID(string) bool { return true }
 // provider asks for the two together. A call that never had any needs no ID.
 func forgetItems(calls []models.ToolCall) {
 	for i := range calls {
-		if callItemID(calls[i].Signature) != "" {
-			calls[i].Signature = nil
-		}
+		calls[i].Signature = nil
 	}
 }
 

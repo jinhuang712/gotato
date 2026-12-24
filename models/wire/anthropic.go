@@ -117,7 +117,7 @@ func (w AnthropicMessages) body(model models.ModelConfig, request models.ModelRe
 	if err := refuseReasoningSummary("Anthropic Messages", request.Sampling); err != nil {
 		return nil, wireNames{}, err
 	}
-	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isAnthropicReasoning, callID: isPlainName})
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isSigned, callID: isPlainName})
 	if err != nil {
 		return nil, wireNames{}, err
 	}

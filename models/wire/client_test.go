@@ -12,44 +12,6 @@ import (
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
-// ToolCall.Signature belongs to the wire API that streamed the call. A
-// Session that moves to another wire API must not send one wire API's
-// artifact as the other's: a Responses item ID is not extra_content, and
-// extra_content is not an item ID.
-func TestACallsSignatureStaysWithItsWireAPI(t *testing.T) {
-	request := func(signature string) models.ModelRequest {
-		return models.ModelRequest{Messages: []models.Message{
-			models.UserMessage("q"),
-			{Role: models.RoleAssistant, ToolCalls: []models.ToolCall{{ID: "call_1", ToolID: "echo", Arguments: []byte(`{}`), Signature: []byte(signature)}}},
-			echoResult("call_1"),
-		}}
-	}
-	chat, _, err := ChatCompletions{}.encodeRequest(modelOf(models.ModelFacts{}), request("fc_1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(chat), "extra_content") || strings.Contains(string(chat), "fc_1") {
-		t.Errorf("a Responses item ID went out on the chat API:\n%s", chat)
-	}
-	responses, _, err := Responses{}.encodeRequest(modelOf(models.ModelFacts{}), request(`{"google":{"thought_signature":"sig-A"}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(responses), "sig-A") {
-		t.Errorf("chat extra_content went out as a Responses item ID:\n%s", responses)
-	}
-	geminiFromResponses, _, err := encodeGeminiRequest(modelOf(models.ModelFacts{}), request("fc_1"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(geminiFromResponses), "fc_1") {
-		t.Errorf("a Responses item ID went out on Gemini:\n%s", geminiFromResponses)
-	}
-	if !strings.Contains(string(geminiFromResponses), `"thoughtSignature":"skip_thought_signature_validator"`) {
-		t.Errorf("an unsigned cross-model tool call did not carry the skip validator on Gemini:\n%s", geminiFromResponses)
-	}
-}
-
 // The pieces of a call's arguments come together to one call to the Tool the
 // request offered, whatever name the provider knows it by.
 func TestAWireReassemblesAToolCall(t *testing.T) {

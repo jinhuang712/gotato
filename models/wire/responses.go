@@ -86,7 +86,7 @@ func (w Responses) encodeRequest(model models.ModelConfig, request models.ModelR
 // responsesPayload is the request of a call, with the names its functions
 // are sent by.
 func responsesPayload(model models.ModelConfig, request models.ModelRequest) (*responsesRequest, wireNames, error) {
-	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isResponsesReasoning, callID: isPlainName})
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isSigned, itemIDs: true, callID: isPlainName})
 	if err != nil {
 		return nil, wireNames{}, err
 	}

@@ -55,7 +55,7 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 		return nil, wireNames{}, err
 	}
 	// The signature of a text comes after it, as reasoning that nothing follows.
-	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isGeminiReasoning, lastReasoning: true, callID: isPlainName})
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isSigned, lastReasoning: true, callID: isPlainName})
 	if err != nil {
 		return nil, wireNames{}, err
 	}
@@ -227,7 +227,7 @@ func geminiCallID(id models.ToolCallID) string {
 // empty when it has none.
 func geminiCallThought(signature []byte) string {
 	var extra geminiCallSignature
-	if json.Unmarshal(callExtra(signature), &extra) != nil || extra.Google == nil {
+	if json.Unmarshal(signature, &extra) != nil || extra.Google == nil {
 		return ""
 	}
 	return extra.Google.ThoughtSignature

@@ -115,9 +115,7 @@ func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 // The provider's item ID goes back as the function_call's id beside the
 // reasoning the call came with, and the call ID as its call_id and the output's
 // call_id. The provider refuses such an ID without its reasoning, which a
-// compaction may have left out, so the ID stays away then. A Session saved
-// before ToolCall.Signature packed the item ID into the call ID, and still
-// replays.
+// compaction may have left out, so the ID stays away then.
 func TestResponsesReplaysToolCallItemID(t *testing.T) {
 	reasoned := []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: []byte(`{"type":"reasoning","id":"rs_1"}`)}}
 	for _, tc := range []struct {
@@ -127,7 +125,6 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 		want  any
 	}{
 		{name: "signature", parts: reasoned, call: models.ToolCall{ID: "call_1", Signature: []byte("fc_1")}, want: "fc_1"},
-		{name: "packed call ID", parts: reasoned, call: models.ToolCall{ID: "call_1|fc_1"}, want: "fc_1"},
 		{name: "no reasoning", call: models.ToolCall{ID: "call_1", Signature: []byte("fc_1")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -234,7 +231,7 @@ func TestConvertResponsesMessageJoinsAdjacentText(t *testing.T) {
 	message := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{
 		{Kind: models.ContentKindText, Text: "hel"}, {Kind: models.ContentKindText, Text: "lo"}, {Kind: models.ContentKindText, Text: " world"},
 	}}
-	items := responsesItems{}.of([]models.Message{readied(t, message, isResponsesReasoning)})
+	items := responsesItems{}.of([]models.Message{readied(t, message, isSigned)})
 	if len(items) != 1 {
 		t.Fatalf("items = %#v", items)
 	}
@@ -253,7 +250,7 @@ func TestConvertResponsesMessageToolResultKeepsJSONContent(t *testing.T) {
 		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK},
 		Parts:      []models.ContentPart{{Kind: models.ContentKindJSON, Text: `{"summary":"sunny"}`}},
 	}
-	items := responsesItems{}.of([]models.Message{readied(t, message, isResponsesReasoning)})
+	items := responsesItems{}.of([]models.Message{readied(t, message, isSigned)})
 	if len(items) != 1 {
 		t.Fatalf("items = %#v", items)
 	}
@@ -268,7 +265,7 @@ func TestConvertResponsesMessageToolResultFallsBackToSafeError(t *testing.T) {
 		Role:       models.RoleToolResult,
 		ToolResult: &models.ToolResult{CallID: "c1", Status: models.ToolResultStatusFailed, SafeError: "upstream is down"},
 	}
-	items := responsesItems{}.of([]models.Message{readied(t, message, isResponsesReasoning)})
+	items := responsesItems{}.of([]models.Message{readied(t, message, isSigned)})
 	output, ok := items[0].(responsesFunctionOutput)
 	if !ok || output.Output != "upstream is down" {
 		t.Fatalf("output = %#v", items[0])

@@ -25,7 +25,7 @@ func takenByEveryFake(t *testing.T, historyOf func(api apiKind) []models.Message
 			}
 		}
 		fake, client := newFake(t, w)
-		stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: historyOf(api)})
+		stream, err := client.Stream(context.Background(), models.ModelRequest{Messages: signedBy(client, historyOf(api))})
 		if err != nil {
 			t.Errorf("%s: %v", api, err)
 		} else {
