@@ -58,6 +58,34 @@ func TestTransportErrorMessageDoesNotNameTheEndpoint(t *testing.T) {
 	}
 }
 
+// A redirect is not followed: net/http would send the prompt, and each key it
+// does not know, to the host the redirect names. A client that says how it
+// follows redirects keeps its own rule.
+func TestTheKeyAndThePromptFollowNoRedirect(t *testing.T) {
+	for _, api := range wireAPIs {
+		elsewhere, reached := playing(t, replying(t, textReply[api]...))
+		url, calls := playing(t, func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, elsewhere, http.StatusTemporaryRedirect)
+		})
+		_, err := newClientFor(t, wireOf(api), url, modelOf(models.ModelFacts{})).Stream(context.Background(), hello())
+		failure := asModelError(t, err)
+		if reached.Load() != 0 || calls.Load() != 1 || failure.StatusCode != http.StatusTemporaryRedirect || failure.Retryable() {
+			t.Fatalf("%s: %d requests went on, err = %v after %d, want a refusal", api, reached.Load(), err, calls.Load())
+		}
+		if strings.Contains(failure.Public(), "127.0.0.1") || !strings.Contains(failure.Unwrap().Error(), elsewhere) {
+			t.Errorf("%s: public text %q, cause %v, want the address in the cause alone", api, failure.Public(), failure.Unwrap())
+		}
+
+		follows, err := New(wireOf(api), Connection{Endpoint: url, HTTPClient: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return nil }}}, modelOf(models.ModelFacts{}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if events, err := collectEvents(t, open(t, context.Background(), follows, hello())); err != nil || textOf(events) != "ok" {
+			t.Errorf("%s: a client with a rule of its own: text = %q, err = %v", api, textOf(events), err)
+		}
+	}
+}
+
 // A provider that answers 200 with a JSON error body, not a stream, has its
 // message surfaced. The retry class is the table of mid-stream errors: an
 // authentication error is not sent again, an overload is.

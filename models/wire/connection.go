@@ -27,8 +27,23 @@ type Connection struct {
 	Headers map[string]string
 	// HTTPClient sends the requests. Nil is one made by NewHTTPClient, with
 	// 10 seconds to connect and 60 seconds until the response headers. A client
-	// you pass is used as it is and keeps its own timeouts, proxy and transport.
+	// you pass keeps its own timeouts, proxy and transport. A redirect is not
+	// followed unless its CheckRedirect says so.
 	HTTPClient *http.Client
+}
+
+// senderOf is the client that sends the requests: a copy of the one given, or
+// one with the defaults, that follows no redirect of its own accord.
+func senderOf(given *http.Client) *http.Client {
+	if given == nil {
+		given = NewHTTPClient(defaultConnectTimeout, defaultResponseHeaderTimeout)
+	}
+	own := *given
+	if own.CheckRedirect == nil {
+		// [SECURITY] net/http sends the body and every key it does not know, such as x-api-key, on to whatever host a redirect names.
+		own.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	}
+	return &own
 }
 
 // The timeouts of the HTTP client this package makes when Connection.HTTPClient

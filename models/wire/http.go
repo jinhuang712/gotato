@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 )
@@ -32,6 +33,9 @@ func (c *Client) post(ctx context.Context, body []byte, header http.Header) (io.
 		status = 0
 	}
 	defer func() { _ = response.Body.Close() }()
+	if status >= 300 && status < 400 {
+		return nil, Failure{Status: status, Message: redirectMessage, Header: response.Header, Err: errors.New("redirected to " + response.Header.Get("Location"))}
+	}
 	refusal := readErrorBody(reply)
 	refusal.Status, refusal.Header = status, response.Header
 	return nil, refusal

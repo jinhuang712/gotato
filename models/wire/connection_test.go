@@ -299,7 +299,7 @@ func TestNewHTTPClientSetsItsTimeoutsOnTheTransport(t *testing.T) {
 }
 
 // With no HTTPClient the Client uses NewHTTPClient(10s, 60s); one that is
-// passed is used as it is.
+// passed keeps its settings, and is not changed itself.
 func TestTheDefaultHTTPClientHasTheOldTimeoutsAndAGivenOneIsKept(t *testing.T) {
 	client, err := New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat"}, modelOf(models.ModelFacts{}))
 	if err != nil {
@@ -312,13 +312,13 @@ func TestTheDefaultHTTPClientHasTheOldTimeoutsAndAGivenOneIsKept(t *testing.T) {
 	if transport.ResponseHeaderTimeout != 60*time.Second || transport.TLSHandshakeTimeout != 10*time.Second {
 		t.Fatalf("defaults changed: header %v, tls %v", transport.ResponseHeaderTimeout, transport.TLSHandshakeTimeout)
 	}
-	mine := &http.Client{Timeout: time.Hour}
+	mine := &http.Client{Timeout: time.Hour, Transport: &http.Transport{}}
 	client, err = New(ChatCompletions{}, Connection{Endpoint: "http://127.0.0.1:1/chat", HTTPClient: mine}, modelOf(models.ModelFacts{}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if client.httpClient != mine {
-		t.Fatal("the HTTP client passed was replaced")
+	if client.httpClient.Transport != mine.Transport || client.httpClient.Timeout != mine.Timeout || mine.CheckRedirect != nil {
+		t.Fatalf("the HTTP client passed became %+v, and is now %+v", client.httpClient, mine)
 	}
 }
 

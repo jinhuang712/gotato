@@ -167,6 +167,11 @@ func errorCode(raw json.RawMessage) string {
 // [SECURITY] a fixed text, so the transport error that names a host never reaches the Model or a client.
 const transportMessage = "the request could not be sent"
 
+// redirectMessage is the public Message of a redirect that was not followed.
+//
+// [SECURITY] a fixed text, so the address and the page of a redirect never reach the Model or a client.
+const redirectMessage = "the endpoint redirects to another address, which is not followed; set the address the model answers at"
+
 // streamInterruptedMessage is the public Message of a stream cut off.
 //
 // [SECURITY] a fixed text, so the read error that may name a host never reaches the Model or a client.

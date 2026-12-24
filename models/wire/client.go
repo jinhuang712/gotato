@@ -67,12 +67,8 @@ func New(wire API, conn Connection, model models.ModelConfig, opts ...Option) (*
 	if err != nil {
 		return nil, err
 	}
-	client := conn.HTTPClient
-	if client == nil {
-		client = NewHTTPClient(defaultConnectTimeout, defaultResponseHeaderTimeout)
-	}
 	conn.Headers = maps.Clone(conn.Headers)
-	return &Client{wire: wire, conn: conn, httpClient: client, model: ownConfig(model), retry: set.retry, classify: set.classify}, nil
+	return &Client{wire: wire, conn: conn, httpClient: senderOf(conn.HTTPClient), model: ownConfig(model), retry: set.retry, classify: set.classify}, nil
 }
 
 // ownConfig is a copy of model that shares no memory with it.
