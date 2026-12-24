@@ -28,7 +28,7 @@ type tree struct {
 //
 // [SECURITY] a repository may hold a link to a file of the person's, such as one with their keys, and what is read here goes to the provider.
 func (t tree) place(path string) (base, rel string, err error) {
-	real, err := filepath.EvalSymlinks(path)
+	end, err := filepath.EvalSymlinks(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return "", "", errAbsent
 	}
@@ -36,10 +36,10 @@ func (t tree) place(path string) (base, rel string, err error) {
 		return "", "", err
 	}
 	if t.own {
-		return filepath.Dir(real), filepath.Base(real), nil
+		return filepath.Dir(end), filepath.Base(end), nil
 	}
 	base = folder.Real(t.dir)
-	rel, err = filepath.Rel(base, real)
+	rel, err = filepath.Rel(base, end)
 	if err != nil || !filepath.IsLocal(rel) {
 		return "", "", errLeadsOut
 	}

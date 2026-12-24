@@ -104,7 +104,7 @@ func TestAnApprovalSentAgainIsAnsweredWhoeverReadBetween(t *testing.T) {
 	globalDir := t.TempDir()
 	s := New(t.TempDir(), globalDir)
 	const slug = "manners"
-	p, _ := proposeGlobal(t, s, "", slug, "Be kind.")
+	p, _ := proposeGlobal(t, s, "", slug, "Say please.")
 	cutOffApproval(t, s, p.ID, func(p *contract.RuleProposal) { p.Body = body })
 	dir := dirOf(t, rules.LayerGlobal, globalDir)
 	save(t, "the rule of the approval", dir, slug, rules.Rule{Required: true, Priority: rules.PriorityHigh, Enabled: true, Body: body})
