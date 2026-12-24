@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"syscall"
 
 	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
@@ -29,7 +30,8 @@ type tree struct {
 // [SECURITY] a repository may hold a link to a file of the person's, such as one with their keys, and what is read here goes to the provider.
 func (t tree) place(path string) (base, rel string, err error) {
 	end, err := filepath.EvalSymlinks(path)
-	if errors.Is(err, os.ErrNotExist) {
+	// A path through a file that is no folder leads to no file either, such as to a skill below a README.md.
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return "", "", errAbsent
 	}
 	if err != nil {

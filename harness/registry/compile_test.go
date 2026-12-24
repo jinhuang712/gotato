@@ -113,6 +113,17 @@ func TestSkillsMergeSortAndSkip(t *testing.T) {
 	}
 }
 
+// A file beside the folders of skills is no skill, and no broken one.
+func TestAFileBesideTheSkillsIsNoProblem(t *testing.T) {
+	l := newLayout(t)
+	writeFile(t, filepath.Join(l.global, "skills", "README.md"), "What lies here.")
+	writeFile(t, filepath.Join(l.global, "skills", "deploy", "SKILL.md"), skillFile("deploy", "Ship it", "steps"))
+	snap := current(t, l.registry(), l.workspace)
+	if len(snap.Skills) != 1 || len(snap.Problems) != 0 {
+		t.Errorf("skills = %+v with the problems %v, want one and none", snap.Skills, snap.Problems)
+	}
+}
+
 func TestCurrentRefusesAMissingWorkspace(t *testing.T) {
 	l := newLayout(t)
 	if _, err := l.registry().Current(filepath.Join(l.workspace, "absent")); err == nil {
