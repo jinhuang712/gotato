@@ -12,8 +12,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
 // The words of a request to OpenAI that a sign-in and a refresh share.
@@ -44,6 +42,15 @@ const (
 	openAIRequestTimeout = 30 * time.Second
 )
 
+// openAIHTTP sends the requests of a sign-in and of a refresh, and follows no
+// redirect.
+//
+// [SECURITY] net/http would send the form, with its refresh token or its code, again to whatever host a redirect names.
+var openAIHTTP = &http.Client{
+	Timeout:       openAIRequestTimeout,
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
 // openAI is OpenAI as a sign-in with ChatGPT asks it: its authorization server
 // at issuer and the plan's API at api.
 type openAI struct{ issuer, api string }
@@ -72,14 +79,10 @@ func unusable(err error) bool {
 }
 
 // ask sends a request for what and reads its answer, of JSON, into answer. A
-// redirect to another server is an answer like any other status than 200.
+// redirect is a refusal, as any other status than 200.
 func ask(req *http.Request, what string, answer any) error {
 	req.Header.Set("Accept", "application/json")
-	client := http.Client{
-		Timeout:       openAIRequestTimeout,
-		CheckRedirect: sameorigin.Redirects(req.URL.String(), func(*url.URL) error { return http.ErrUseLastResponse }),
-	}
-	resp, err := client.Do(req)
+	resp, err := openAIHTTP.Do(req)
 	if err != nil {
 		return fmt.Errorf("accounts: reach %s: %w", what, err)
 	}

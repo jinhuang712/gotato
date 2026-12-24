@@ -325,8 +325,8 @@ func TestARenewalThatFailsForNowKeepsTheSignIn(t *testing.T) {
 	}
 }
 
-// A redirect of the authorization server to another one is not followed: the
-// form that would be sent again holds the refresh token.
+// A redirect of the authorization server is not followed: the form that would
+// be sent again holds the refresh token.
 func TestATokenIsNotSentToAnotherServer(t *testing.T) {
 	var sent string
 	other := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { sent = r.FormValue("refresh_token") }))
