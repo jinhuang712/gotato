@@ -9,7 +9,6 @@ package web
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"unicode/utf8"
 
@@ -29,13 +28,10 @@ type Config struct {
 	// Key returns the key the person set in a variable, or "". Nil has none.
 	Key func(variable string) string
 	// Keep saves a long page or a file that is no text for a Session, and
-	// returns how the model names it. The kind is "page" or "file", and ending
+	// returns how the model finds it. The kind is "page" or "file", and ending
 	// says the type of the file, such as ".md", or is empty. Nil keeps nothing: a
 	// long page is cut, and of a file its type and size are told.
-	Keep func(ctx context.Context, session models.SessionID, kind, ending string, content []byte) (ref string, err error)
-	// ReadOn says how the model reads a file of Keep on from a line, 1 for the
-	// first. Nil names the tool read.
-	ReadOn func(line int, ref string) string
+	Keep func(ctx context.Context, session models.SessionID, kind, ending string, content []byte) (contract.KeptFile, error)
 	// Transport sends the requests. Nil is http.DefaultTransport.
 	//
 	// [LIMITATION] web_fetch reads any address the Daemon reaches, those of its own network among them, which on a desk a command reaches too. A service that gives its Sessions no shell gives a Transport that refuses private addresses when it dials.
@@ -73,11 +69,6 @@ var (
 func New(cfg Config) *Web {
 	if cfg.Key == nil {
 		cfg.Key = func(string) string { return "" }
-	}
-	if cfg.ReadOn == nil {
-		cfg.ReadOn = func(line int, ref string) string {
-			return fmt.Sprintf("Read on with read, offset=%d, path %s", line, ref)
-		}
 	}
 	return &Web{cfg: cfg, client: &http.Client{Transport: cfg.Transport}}
 }

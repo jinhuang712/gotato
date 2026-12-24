@@ -1,13 +1,32 @@
 // Package fsname maps arbitrary Session IDs to injective, case- and
-// Unicode-safe directory names within POSIX filename limits.
+// Unicode-safe directory names within POSIX filename limits, and says which
+// ending of a file's name tells its type.
 package fsname
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"path"
+	"regexp"
 	"strings"
 )
+
+// EndingPattern is what an ending that tells a file's type looks like.
+const EndingPattern = `\.[A-Za-z0-9]{1,8}`
+
+var ending = regexp.MustCompile(`^` + EndingPattern + `$`)
+
+// Ending is the ending of a file's name or path that tells its type, such as
+// ".md", or "" when it has none.
+//
+// [SECURITY] an address or a name a site gives names a file by it, so it holds letters and digits alone.
+func Ending(name string) string {
+	if own := path.Ext(name); ending.MatchString(own) {
+		return own
+	}
+	return ""
+}
 
 // MaxEncodedBytes caps encoded directory names well below POSIX NAME_MAX (255).
 const MaxEncodedBytes = 200

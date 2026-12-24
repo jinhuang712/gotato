@@ -8,13 +8,12 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
-	"path"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -117,7 +116,7 @@ func (w *Web) save(ctx context.Context, session models.SessionID, d download) (s
 	if err != nil {
 		return "", err
 	}
-	return what + ", saved as " + file, nil
+	return what + ", saved as " + file.Ref, nil
 }
 
 // addressOf reads an address as a person writes it, with https when it names
@@ -215,11 +214,6 @@ func (d download) text() (document, error) {
 	return document{text: text}, err
 }
 
-// ownEnding is an ending of an address that says the type of its file.
-//
-// [SECURITY] an address names a file here, so its ending holds letters and digits alone.
-var ownEnding = regexp.MustCompile(`^\.[A-Za-z0-9]{1,8}$`)
-
 // usualEndings are the endings of the types whose usual one is not the first
 // that the system lists, which it does by the alphabet.
 var usualEndings = map[string]string{"image/jpeg": ".jpg", "audio/mpeg": ".mp3", "video/mp4": ".mp4"}
@@ -227,14 +221,14 @@ var usualEndings = map[string]string{"image/jpeg": ".jpg", "audio/mpeg": ".mp3",
 // extension is the end of a file's name that says its type to the other
 // tools: the address's own, else the usual one of the media type.
 func (d download) extension() string {
-	if own := path.Ext(d.url.Path); ownEnding.MatchString(own) {
+	if own := fsname.Ending(d.url.Path); own != "" {
 		return own
 	}
 	if usual, ok := usualEndings[d.kind]; ok {
 		return usual
 	}
-	if known, _ := mime.ExtensionsByType(d.kind); len(known) > 0 && ownEnding.MatchString(known[0]) {
-		return known[0]
+	if known, _ := mime.ExtensionsByType(d.kind); len(known) > 0 {
+		return fsname.Ending(known[0])
 	}
 	return ""
 }
@@ -266,5 +260,5 @@ func (w *Web) fit(ctx context.Context, session models.SessionID, text string) (s
 		next = 1
 	}
 	return start + fmt.Sprintf("[Cut here: %d of %d characters. %s]",
-		utf8.RuneCountInString(start), utf8.RuneCountInString(text), w.cfg.ReadOn(next, file)), nil
+		utf8.RuneCountInString(start), utf8.RuneCountInString(text), file.ReadOn(next)), nil
 }

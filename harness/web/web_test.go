@@ -32,9 +32,9 @@ func newRig(t *testing.T) *rig {
 	r.web = New(Config{
 		Dir: r.dir,
 		Key: func(variable string) string { return r.keys[variable] },
-		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (string, error) {
+		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (contract.KeptFile, error) {
 			path := filepath.Join(r.scratch, kind+"-1"+ending)
-			return path, os.WriteFile(path, content, 0o600)
+			return contract.KeptFile{Ref: path}, os.WriteFile(path, content, 0o600)
 		},
 		Transport: r,
 	})

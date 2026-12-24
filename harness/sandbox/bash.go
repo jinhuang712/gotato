@@ -67,7 +67,7 @@ func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress mode
 	if req.Scratchpad, err = s.commandScratchpad(req.Session); err != nil {
 		return tool.Failed(fmt.Sprintf("Cannot run the command: %v.", err), nil), nil
 	}
-	out := s.newOutput(ctx, req, progress)
+	out := newOutput(s.keeperOf(ctx, req.Session, req.Scratchpad), progress)
 	defer out.discard()
 	stopProgress := out.progress.start()
 	res, err := s.backend.Run(ctx, req, out)
@@ -89,15 +89,6 @@ func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress mode
 		text = withLine(text, "[Still running as "+res.Left.text()+"]")
 	}
 	return tool.OK(text, meta), nil
-}
-
-// newOutput returns the output that collects what the command of req prints.
-func (s *Sandbox) newOutput(ctx context.Context, req ExecRequest, progress models.ToolProgressFunc) *output {
-	out := newOutput(s.keeperOf(ctx, req.Session, req.Scratchpad), progress)
-	if !s.backend.SharesFiles() {
-		out.readOn = readWithBash
-	}
-	return out
 }
 
 // commandScratchpad returns the Scratchpad a command of session gets, which it

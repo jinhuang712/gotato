@@ -8,6 +8,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -30,9 +31,7 @@ const (
 // file up to maxSaved, and streams throttled progress through its tracker.
 type output struct {
 	// files keeps a cut output.
-	files keeper
-	// readOn is how the model is told to read the lines left out.
-	readOn   readHint
+	files    keeper
 	maxSaved int
 
 	mu     sync.Mutex
@@ -56,7 +55,6 @@ type output struct {
 func newOutput(files keeper, progress models.ToolProgressFunc) *output {
 	return &output{
 		files:    files,
-		readOn:   readWithRead,
 		maxSaved: maxSavedOutputBytes,
 		sum:      sha256.New(),
 		progress: progressTracker{report: progress},
@@ -154,11 +152,11 @@ func (o *output) dropTemp() {
 }
 
 // save writes the kept output to a file named by its content and returns how
-// the model names it, or why it could not. The caller holds o.mu.
-func (o *output) save() (string, error) {
+// the model finds it, or why it could not. The caller holds o.mu.
+func (o *output) save() (contract.KeptFile, error) {
 	if o.err != nil {
 		o.dropTemp()
-		return "", o.err
+		return contract.KeptFile{}, o.err
 	}
 	name := nameKept(keptOutput, o.sum.Sum(nil), ".log")
 	if o.file == nil {
@@ -168,7 +166,7 @@ func (o *output) save() (string, error) {
 	o.file = nil
 	if err := temp.Close(); err != nil {
 		_ = os.Remove(temp.Name())
-		return "", err
+		return contract.KeptFile{}, err
 	}
 	return o.files.adopt(name, temp.Name())
 }

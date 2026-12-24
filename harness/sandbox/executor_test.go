@@ -439,8 +439,9 @@ func TestFilesOfAnotherMachineAreLeftToBash(t *testing.T) {
 	if note, _ := cutNote(t, textOf(r)); !strings.Contains(note, "with bash, for example: sed -n") {
 		t.Errorf("the note does not name bash: %q", note)
 	}
-	if on := s.ReadOn(7, "$X/page.md"); on != "Read on with bash, for example: tail -n +7 $X/page.md" {
-		t.Errorf("a kept file is read on with %q", on)
+	kept, err := s.Keep(t.Context(), testSession, "page", ".md", []byte("words"))
+	if on := kept.ReadOn(7); err != nil || on != "Read on with bash, for example: tail -n +7 "+kept.Ref {
+		t.Errorf("a kept file is read on with %q, %v", on, err)
 	}
 	r = view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "/remote/ws/photo.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)

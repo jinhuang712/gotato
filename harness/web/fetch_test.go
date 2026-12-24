@@ -276,12 +276,11 @@ func TestWebFetchNamesAFileAsKeepSays(t *testing.T) {
 	spilled := map[string][]byte{}
 	r.web = New(Config{
 		Transport: r,
-		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (string, error) {
+		Keep: func(_ context.Context, _ models.SessionID, kind, ending string, content []byte) (contract.KeptFile, error) {
 			name := kind + "-1" + ending
 			spilled[name] = append([]byte(nil), content...)
-			return "$" + contract.ScratchpadEnv + "/" + name, nil
+			return contract.KeptFile{Ref: "$" + contract.ScratchpadEnv + "/" + name, CommandsOnly: true}, nil
 		},
-		ReadOn: func(line int, ref string) string { return fmt.Sprintf("line %d, path %s", line, ref) },
 	})
 
 	var long strings.Builder
@@ -290,7 +289,7 @@ func TestWebFetchNamesAFileAsKeepSays(t *testing.T) {
 	}
 	r.serve("text/plain", long.String())
 	text := r.call(contract.ToolWebFetch, page("https://example.org/long.txt"), models.ToolResultStatusOK)
-	wants(t, text, "path $"+contract.ScratchpadEnv+"/page-1.md")
+	wants(t, text, "Read on with bash, for example: tail -n +", " $"+contract.ScratchpadEnv+"/page-1.md]")
 	if string(spilled["page-1.md"]) != long.String() {
 		t.Fatalf("spilled page mismatch: len=%d", len(spilled["page-1.md"]))
 	}

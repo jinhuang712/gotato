@@ -12,7 +12,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -32,7 +34,7 @@ const (
 
 // keptName is the name of a kept file. A file of any other name is the Agent's
 // own, which no eviction touches.
-var keptName = regexp.MustCompile(`^(output|page|file)-[0-9a-f]{16}(\.[A-Za-z0-9]{1,8})?$`)
+var keptName = regexp.MustCompile(`^(output|page|file)-[0-9a-f]{16}(` + fsname.EndingPattern + `)?$`)
 
 var errNoScratchpad = errors.New("no scratchpad configured")
 
@@ -42,35 +44,26 @@ func nameKept(kind string, sum []byte, ending string) string {
 }
 
 // Keep saves content for session where its commands reach it, and returns how
-// the model names the file. Equal content is saved once. The kind of file is
-// "output", "page" or "file", and ending says its type, such as ".md", or is
-// empty.
-func (s *Sandbox) Keep(ctx context.Context, session models.SessionID, kind, ending string, content []byte) (string, error) {
+// the model finds the file. Equal content is saved once. The kind of file is
+// "output", "page" or "file", and ending says its type, such as ".md". One that
+// tells no type is left out.
+func (s *Sandbox) Keep(ctx context.Context, session models.SessionID, kind, ending string, content []byte) (contract.KeptFile, error) {
 	sum := sha256.Sum256(content)
-	name := nameKept(kind, sum[:], ending)
+	name := nameKept(kind, sum[:], fsname.Ending(ending))
 	// [DATA-LOSS] a file of another name would never be evicted, or an eviction would take a file of the Agent for it.
 	if !keptName.MatchString(name) {
-		return "", fmt.Errorf("sandbox: %q does not name a kept file", name)
+		return contract.KeptFile{}, fmt.Errorf("sandbox: %q does not name a kept file", name)
 	}
 	scratch, err := s.commandScratchpad(session)
 	if err != nil {
-		return "", err
+		return contract.KeptFile{}, err
 	}
 	return s.keeperOf(ctx, session, scratch).keep(name, content)
 }
 
-// ReadOn says how the model reads the file that Keep named ref on from a line,
-// 1 for the first: with read, or with bash where only commands reach it.
-func (s *Sandbox) ReadOn(line int, ref string) string {
-	if !s.sharesFiles() {
-		return fmt.Sprintf("Read on with bash, for example: tail -n +%d %s", line, ref)
-	}
-	return fmt.Sprintf("Read on with read, offset=%d, path %s", line, ref)
-}
-
 // keeperOf returns the keeper of session, whose Scratchpad is scratch or "".
 func (s *Sandbox) keeperOf(ctx context.Context, session models.SessionID, scratch string) keeper {
-	k := keeper{dir: scratch, budget: maxKeptBytes}
+	k := keeper{dir: scratch, budget: maxKeptBytes, commandsOnly: !s.sharesFiles()}
 	if spiller := s.backend.spiller; spiller != nil {
 		k.spill = func(name string, data []byte) (string, error) { return spiller.SpillOutput(ctx, session, name, data) }
 	}
@@ -85,6 +78,8 @@ type keeper struct {
 	// spill saves a file where the Executor keeps its own, in place of dir. Nil
 	// for an Executor that keeps none.
 	spill func(name string, data []byte) (ref string, err error)
+	// commandsOnly is set when read does not reach what is kept.
+	commandsOnly bool
 	// budget is the most the kept files of dir take together.
 	budget int64
 }
@@ -99,8 +94,14 @@ func (k keeper) temp() (*os.File, error) {
 	return os.CreateTemp(k.dir, ".gotato-output-*.tmp")
 }
 
-// keep saves data as name and returns how the model names it.
-func (k keeper) keep(name string, data []byte) (string, error) {
+// keep saves data as name and returns how the model finds it.
+func (k keeper) keep(name string, data []byte) (contract.KeptFile, error) {
+	ref, err := k.save(name, data)
+	return contract.KeptFile{Ref: ref, CommandsOnly: k.commandsOnly}, err
+}
+
+// save saves data as name and returns how the model names it.
+func (k keeper) save(name string, data []byte) (string, error) {
 	switch {
 	case k.spill != nil:
 		return k.spill(name, data)
@@ -119,8 +120,14 @@ func (k keeper) keep(name string, data []byte) (string, error) {
 
 // adopt saves the file at temp as name, as keep does, and leaves nothing at
 // temp.
-func (k keeper) adopt(name, temp string) (string, error) {
+func (k keeper) adopt(name, temp string) (contract.KeptFile, error) {
 	defer func() { _ = os.Remove(temp) }()
+	ref, err := k.move(name, temp)
+	return contract.KeptFile{Ref: ref, CommandsOnly: k.commandsOnly}, err
+}
+
+// move is save for the file at temp, which may stay there.
+func (k keeper) move(name, temp string) (string, error) {
 	if k.spill != nil {
 		data, err := os.ReadFile(temp)
 		if err != nil {
