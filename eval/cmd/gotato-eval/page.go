@@ -95,7 +95,7 @@ func writeTask(b *strings.Builder, id string, trials []drawnTrial) {
 	views := make([]trialView, len(trials))
 	for i, d := range trials {
 		tr := d.trial.Trace
-		views[i] = trialView{trial: d.trial.Trial, side: d.side, color: d.color, marks: tr.Marks, prompts: promptStarts(tr.Requests)}
+		views[i] = trialView{trial: d.trial.Trial, side: d.side, color: d.color, requests: len(tr.Requests), marks: tr.Marks, prompts: promptStarts(tr.Requests)}
 	}
 	writeLegend(b, views)
 	for _, c := range curves {

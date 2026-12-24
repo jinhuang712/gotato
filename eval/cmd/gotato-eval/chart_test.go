@@ -39,19 +39,23 @@ func TestASeriesBreaksAtAnAbsentValue(t *testing.T) {
 }
 
 // A mark before the first request or after the last is drawn at the edge of the
-// chart, and one between two requests between them.
+// chart, and one between two requests between them, and each says where it is.
 func TestAMarkStaysInTheChart(t *testing.T) {
 	x := regexp.MustCompile(`class="mark[^>]* x1="([0-9.-]+)"`)
 	s := scale{requests: 5, top: 1}
+	places := map[int]string{0: "before request 1:", 2: "before request 3:", 5: "after the last request:"}
 	for before, within := range map[int][2]float64{0: {labelGap, s.x(1)}, 2: {s.x(2), s.x(3)}, 5: {s.x(5), chartWidth}} {
 		var b strings.Builder
-		writeMarks(&b, s, trialView{trial: 1, marks: []trace.Mark{{Kind: trace.MarkCompactionFailed, Before: before}}})
+		writeMarks(&b, s, trialView{trial: 1, requests: 5, marks: []trace.Mark{{Kind: trace.MarkCompactionFailed, Before: before}}})
 		found := x.FindStringSubmatch(b.String())
 		if found == nil {
 			t.Fatalf("no mark in %s", b.String())
 		}
 		if at, err := strconv.ParseFloat(found[1], 64); err != nil || at <= within[0] || at >= within[1] {
 			t.Errorf("a mark before request %d of 5 is drawn at %v, %v; want it between %v and %v", before+1, at, err, within[0], within[1])
+		}
+		if !strings.Contains(b.String(), places[before]) {
+			t.Errorf("a mark before request %d of 5 says %s, want it %s", before+1, b.String(), places[before])
 		}
 	}
 }
