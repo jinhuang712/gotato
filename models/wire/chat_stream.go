@@ -123,13 +123,12 @@ func (u chatUsage) usage() models.Usage {
 	if u.PromptTokensDetails != nil {
 		cached = max(cached, u.PromptTokensDetails.CachedTokens)
 	}
-	cached = min(cached, u.PromptTokens)
 	return models.Usage{
 		InputTokens:      u.PromptTokens,
 		OutputTokens:     u.CompletionTokens,
 		TotalTokens:      u.TotalTokens,
 		CacheReadTokens:  cached,
-		CacheWriteTokens: min(u.CacheCreationInputTokens, u.PromptTokens-cached),
+		CacheWriteTokens: u.CacheCreationInputTokens,
 	}
 }
 

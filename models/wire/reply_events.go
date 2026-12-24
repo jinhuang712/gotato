@@ -1,6 +1,7 @@
 package wire
 
 import (
+	"cmp"
 	"encoding/json"
 	"strings"
 
@@ -64,8 +65,13 @@ func (r *replyEvents) call(id, name, arguments string, signature []byte) {
 	}})
 }
 
-// used says what the reply has used so far.
+// used says what the reply has used so far. Whatever its provider counts, the
+// cached tokens are part of the input, and a total that is left out is the input
+// and the output.
 func (r *replyEvents) used(usage models.Usage) {
+	usage.CacheReadTokens = min(usage.CacheReadTokens, usage.InputTokens)
+	usage.CacheWriteTokens = min(usage.CacheWriteTokens, usage.InputTokens-usage.CacheReadTokens)
+	usage.TotalTokens = cmp.Or(usage.TotalTokens, usage.InputTokens+usage.OutputTokens)
 	r.usage = usage
 	r.add(models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: usage})
 }

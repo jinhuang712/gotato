@@ -205,7 +205,6 @@ func (u anthropicUsage) usage() models.Usage {
 	return models.Usage{
 		InputTokens:      input,
 		OutputTokens:     u.OutputTokens,
-		TotalTokens:      input + u.OutputTokens,
 		CacheReadTokens:  u.CacheReadInputTokens,
 		CacheWriteTokens: u.CacheCreationInputTokens,
 	}

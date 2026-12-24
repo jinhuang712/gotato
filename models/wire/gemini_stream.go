@@ -166,12 +166,11 @@ func (d *geminiDecoder) complete() error {
 
 // usage counts the thoughts as output, which the provider reports apart.
 func (u geminiUsageMetadata) usage() models.Usage {
-	output := u.CandidatesTokenCount + u.ThoughtsTokenCount
 	return models.Usage{
 		InputTokens:     u.PromptTokenCount,
-		OutputTokens:    output,
-		TotalTokens:     cmp.Or(u.TotalTokenCount, u.PromptTokenCount+output),
-		CacheReadTokens: min(u.CachedContentTokenCount, u.PromptTokenCount),
+		OutputTokens:    u.CandidatesTokenCount + u.ThoughtsTokenCount,
+		TotalTokens:     u.TotalTokenCount,
+		CacheReadTokens: u.CachedContentTokenCount,
 	}
 }
 
