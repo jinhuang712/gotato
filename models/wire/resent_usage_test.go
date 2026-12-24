@@ -12,7 +12,7 @@ import (
 // reply used.
 func TestWhatAReplacedReplyUsedIsCountedOnce(t *testing.T) {
 	began := `{"type":"message_start","message":{"usage":{"input_tokens":100,"output_tokens":1}}}`
-	broken := replying(t, began, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)
+	overloaded := replying(t, began, `{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}`)
 	whole := replying(t, began,
 		`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ok"}}`,
@@ -27,7 +27,7 @@ func TestWhatAReplacedReplyUsedIsCountedOnce(t *testing.T) {
 		"a Session hears": {heard, models.Usage{InputTokens: 100, OutputTokens: 7, TotalTokens: 107}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			url, calls := playing(t, broken, broken, whole)
+			url, calls := playing(t, overloaded, cutting(began), whole)
 			events, err := collectEvents(t, open(t, tc.ctx, newClientFor(t, wireOf(APIAnthropicMessages), url, modelOf(models.ModelFacts{})), hello()))
 			if err != nil || calls.Load() != 3 {
 				t.Fatalf("err = %v after %d requests", err, calls.Load())
