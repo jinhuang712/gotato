@@ -75,10 +75,14 @@ func (h *Harness) resumeHere(ctx context.Context, root string) error {
 type pauseMade struct {
 	// isNew says that the pause was not in force before and is now.
 	isNew bool
-	// renewed says that one under the same name was over and about to be lifted
-	// because root itself went idle here, also when the request failed.
-	renewed bool
+	// was is the phase of a pause under the same name that was over and about to be
+	// lifted, also when the request failed, and holdInForce with none.
+	was holdPhase
 }
+
+// renewed reports whether the one before it was over because its root went idle
+// here.
+func (m pauseMade) renewed() bool { return m.was == holdOverWithRoot }
 
 // pause puts the pause name of root in force for owner, and asks every Run of
 // root and of the helpers under it to stop at its next safe point. It waits for
@@ -102,14 +106,13 @@ func (h *Harness) pauseLocked(ctx context.Context, name, root, owner string) (pa
 	if err != nil {
 		return pauseMade{}, err
 	}
-	renewed := made.isNew && left != nil
 	// [CONCURRENCY] listed with root held: a helper that starts from here on finds that and joins, and one that started before is listed.
 	h.addHeld(name, h.workingUnder(ctx, root)...)
 	runs, held := h.pauses.runsOf(name)
 	if !held {
 		h.pauses.remove(name)
 		_, err := h.runner.PauseState(ctx, root)
-		return pauseMade{renewed: made.renewed}, cmp.Or[error](err, host.ErrNoRun)
+		return pauseMade{was: made.was}, cmp.Or[error](err, host.ErrNoRun)
 	}
 	defer h.pausesChanged()
 	paused, err := h.pauseRuns(ctx, name, runs)
@@ -120,14 +123,7 @@ func (h *Harness) pauseLocked(ctx context.Context, name, root, owner string) (pa
 		return pauseMade{}, partlyRun(err)
 	}
 	maps.Copy(paused, left)
-	err = h.undoPause(name, paused, err)
-	if made.renewed {
-		// [LIVENESS] the lift it came before is still to have its turn: that lets go of what is left, and tells the other Daemons.
-		h.pauses.reclose(name, root, holdOverWithRoot)
-	} else if renewed {
-		h.pauses.reclose(name, root, holdOver)
-	}
-	return pauseMade{renewed: made.renewed}, err
+	return pauseMade{was: made.was}, h.undoPause(name, made, paused, err)
 }
 
 // openHold puts a pause in force, which holds root when that is at work here, and
@@ -154,17 +150,20 @@ func (h *Harness) pauseRuns(ctx context.Context, name string, runs map[string]mo
 	return paused, nil
 }
 
-// undoPause takes back a pause that failed with cause after it held the Runs
-// paused, and returns what its caller is told. The caller holds changing.
-func (h *Harness) undoPause(name string, paused map[string]models.RunID, cause error) error {
+// undoPause takes back a pause that came to made and failed with cause after it
+// held the Runs paused, and returns what its caller is told. The lift of one that
+// it took over is still to have its turn, which lets go of what is left and tells
+// the other Daemons. The caller holds changing.
+func (h *Harness) undoPause(name string, made pauseMade, paused map[string]models.RunID, cause error) error {
 	// [LIVENESS] the caller may be gone, which can be why the pause failed, and these Runs would then wait for good.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(h.ctx), pauseUndoTimeout)
 	defer cancel()
 	if h.resumeRuns(ctx, name, paused) != nil {
-		// [LIVENESS] a Run that cannot be let go keeps the pause in force, so that asking for its resume reaches it.
+		// [LIVENESS] a Run that cannot be let go keeps the pause, so that asking for its resume reaches it.
+		h.pauses.reclose(name, made)
 		return partlyRun(cause)
 	}
-	h.pauses.remove(name)
+	h.pauses.takeBack(name, made)
 	return cause
 }
 

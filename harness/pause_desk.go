@@ -109,7 +109,7 @@ func (h *Harness) takeBack(ctx context.Context, made deskPause, cause error) err
 	defer cancel()
 	hereStays := h.takeBackHere(ctx, made)
 	sockets := made.sockets
-	if made.here.renewed {
+	if made.here.renewed() {
 		// [LIVENESS] the pause it took over was over everywhere, and this one kept its end from the other Daemons (leaveDesk).
 		sockets = h.peersAtWork(ctx)
 	}

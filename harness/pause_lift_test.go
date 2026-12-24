@@ -81,7 +81,7 @@ func TestLeavePausesKeepsAPauseThatCameSince(t *testing.T) {
 			}
 			made, err := p.h.pauseLocked(ctx, name, main, "")
 			unlock()
-			if fails != errors.Is(err, context.Canceled) || made.isNew == fails || !made.renewed {
+			if fails != errors.Is(err, context.Canceled) || made.isNew == fails || !made.renewed() {
 				t.Fatalf("the new pause = %+v, %v", made, err)
 			}
 			testkit.Eventually(t, "the lift to be over", func() bool { return changing.users(name) == 0 })
@@ -169,7 +169,7 @@ func TestLeavePausesTriesAgainOnlyWhileThePauseIsOver(t *testing.T) {
 	records.probe(downFor(""))
 	made, err := p.h.pauseLocked(t.Context(), name, main, "")
 	unlock()
-	if err != nil || !made.isNew || !made.renewed {
+	if err != nil || !made.isNew || !made.renewed() {
 		t.Fatalf("the new pause = %+v, %v", made, err)
 	}
 	testkit.Eventually(t, "the retry to end", func() bool { return !retries() })
@@ -177,10 +177,51 @@ func TestLeavePausesTriesAgainOnlyWhileThePauseIsOver(t *testing.T) {
 		t.Errorf("the helper is held by %q, want the new pause", keys)
 	}
 	records.probe(downFor(near))
-	p.h.pauses.reclose(name, main, holdOver)
+	p.h.pauses.reclose(name, pauseMade{was: holdOver})
 	p.h.liftClosing(name)
 	if !retries() {
 		t.Error("the pause that is over again is not tried again")
 	}
 	// The rig fails the test when Close does not end in time.
+}
+
+// A pause of an Agent that fails while the one before it is still to be lifted
+// leaves that one as it was: the Agent's, so the end of its work ends it.
+func TestAFailedPauseLeavesTheAgentsPauseToItsOwner(t *testing.T) {
+	t.Parallel()
+	p, records := newProbedRig(t)
+	main := p.start("answer main")
+	near := p.helper(main, contract.SpawnModeNotify, "work near")
+	p.calling("near")
+	p.controls(main, near, contract.ControlPause)
+	p.open("near")
+	p.parks(near)
+	records.probe(downFor(near))
+	p.open("main")
+	name := agentHold(near)
+	testkit.Eventually(t, "the pause to be over", func() bool { return p.h.pauses.isClosing(name) && !p.h.isAdmitted(main) })
+	if err := p.h.reserve(main); err != nil {
+		t.Fatal(err)
+	}
+	defer p.h.unreserve(main)
+	unlock := p.h.pauses.changing.lock(name)
+	defer unlock()
+	records.probe(downFor(""))
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := p.h.pauseLocked(canceled, name, near, main); !errors.Is(err, context.Canceled) {
+		t.Fatalf("the pause = %v, want it canceled", err)
+	}
+	if !p.h.pauses.isClosing(name) {
+		t.Fatal("the pause before it is no longer to be lifted")
+	}
+	if held, _ := p.h.pauses.holding(near); held {
+		t.Error("the pause still holds the helper it let go")
+	}
+	if _, err := p.h.openHold(name, near, main); err != nil {
+		t.Fatal(err)
+	}
+	if _, byPerson := p.h.pauses.holding(near); byPerson {
+		t.Error("the pause of the Agent counts as one of the person")
+	}
 }

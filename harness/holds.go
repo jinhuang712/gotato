@@ -44,6 +44,9 @@ type hold struct {
 // byPerson reports whether a person asked for the pause.
 func (h *hold) byPerson() bool { return h.owner == "" }
 
+// closeIn has the pause be over in phase, unless it is over for more already.
+func (h *hold) closeIn(phase holdPhase) { h.phase = max(h.phase, phase) }
+
 // pauses are the pauses in force here, and which Runs they hold. They are kept
 // in memory alone, as the Runs they hold are.
 // [CONCURRENCY] mu comes before sessionBook.mu, the one lock taken while it is held: what a method asks meanwhile, such as atWork, reads the sessionBook alone.
@@ -141,15 +144,26 @@ func (p *pauses) isClosing(name string) bool {
 	return hold != nil && hold.phase != holdInForce
 }
 
-// reclose says of the pause name of root that it is over after all, in phase, and
-// still to be lifted.
-func (p *pauses) reclose(name, root string, phase holdPhase) {
+// takeBack ends a request for the pause name that came to made and then failed,
+// with the Runs it held let go. One that was over before the request is so again,
+// and still to be lifted: it holds nothing any more, and is of the same owner.
+func (p *pauses) takeBack(name string, made pauseMade) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.holds[name] == nil {
-		p.holds[name] = &hold{root: root, held: map[string]bool{}}
+	if made.was == holdInForce {
+		delete(p.holds, name)
+		return
 	}
-	p.holds[name].phase = max(p.holds[name].phase, phase)
+	clear(p.holds[name].held)
+	p.holds[name].closeIn(made.was)
+}
+
+// reclose is takeBack for a request that could not let go of its Runs: what is in
+// force stays, but one that was over before is over again, with all it holds.
+func (p *pauses) reclose(name string, made pauseMade) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.holds[name].closeIn(made.was)
 }
 
 // beginRetry marks the pause name for retryLift, and reports false when it is
@@ -284,10 +298,12 @@ func (p *pauses) open(name, root, owner string, atWork func(id string) bool) (ma
 	}
 	now := p.holds[name]
 	if now == nil {
-		now = &hold{root: root, owner: owner, held: map[string]bool{}, phase: holdOver}
+		made.isNew = true
+		now = &hold{root: root, owner: owner, held: map[string]bool{}}
 		p.holds[name] = now
+	} else {
+		made = pauseMade{isNew: now.phase != holdInForce, was: now.phase}
 	}
-	made = pauseMade{isNew: now.phase != holdInForce, renewed: now.phase == holdOverWithRoot}
 	now.phase = holdInForce
 	if atWork(root) {
 		now.held[root] = true
@@ -336,7 +352,7 @@ func (p *pauses) leave(id string, end func()) (over []string) {
 		case held && hold.root == id:
 			hold.phase = holdOverWithRoot
 		case hold.owner == id, held && len(hold.held) == 0:
-			hold.phase = max(hold.phase, holdOver)
+			hold.closeIn(holdOver)
 		default:
 			continue
 		}
