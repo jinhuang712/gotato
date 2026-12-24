@@ -47,11 +47,7 @@ func TestUnderNohupTheEndOfTheTerminalStopsNothing(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	select {
-	case <-ctx.Done():
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("no signal ends the context")
-	}
+	testkit.Receive(t, "a signal to end the context", ctx.Done())
 	if cause := context.Cause(ctx); !strings.Contains(cause.Error(), syscall.SIGTERM.String()) {
 		t.Errorf("the context ended for %q, want %q", cause, syscall.SIGTERM)
 	}
