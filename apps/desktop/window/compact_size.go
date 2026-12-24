@@ -31,12 +31,10 @@ type compactSizes struct {
 	// wanted says that something of the window shows sizes, which then follow the
 	// catalog.
 	wanted bool
-	// problem is what the last change of a size could not do.
-	problem *ui.Signal[string]
 }
 
 func newCompactSizes(d *daemon, now clock, prefs *preferences, convs *conversations, picker *modelPicker) *compactSizes {
-	c := &compactSizes{now: now, prefs: prefs, convs: convs, picker: picker, problem: ui.NewSignal("")}
+	c := &compactSizes{now: now, prefs: prefs, convs: convs, picker: picker}
 	// [LIMITATION] sizes that could not be read stay as they were, and are asked for again later: nobody waits for them.
 	c.ceilings = newMirror(d, c.question, func(error) {})
 	return c
@@ -94,33 +92,23 @@ func (c *compactSizes) look() {
 	}
 }
 
-// take states the size of a model as a person types it, and is false for a text
-// that is no size.
-func (c *compactSizes) take(model, text string) bool {
-	tokens, ok := parseSize(text)
-	if !ok {
-		c.problem.Set("Type a size such as 250k or 1M")
-		return false
-	}
-	c.set(model, tokens)
-	return true
-}
+// sizeFailed says that the Daemon refused a size.
+const sizeFailed = "The size could not be changed"
 
-// set states the size of a model, or gives it its default back with 0.
-func (c *compactSizes) set(model string, tokens int) {
-	c.problem.Set("")
+// set states the size of a model, or gives it its default back with 0. answered
+// takes how it went to the form that asked.
+func (c *compactSizes) set(model string, tokens int, answered func(err error)) {
 	c.wanted, c.suggest = true, true
 	c.ceilings.change(change[contract.SoftCeilings]{key: model, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
 	}}, func(err error) {
-		if err != nil {
-			c.problem.Set(problemOf("The size could not be changed", err))
-			return
+		if err == nil {
+			c.convs.settingsChanged(func(cv *conversation) bool {
+				info, ok := c.convs.session(cv.id)
+				return ok && info.Model == model
+			})
 		}
-		c.convs.settingsChanged(func(cv *conversation) bool {
-			info, ok := c.convs.session(cv.id)
-			return ok && info.Model == model
-		})
+		answered(err)
 	})
 }
 

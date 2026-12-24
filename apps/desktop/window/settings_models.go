@@ -1,7 +1,6 @@
 package window
 
 import (
-	"cmp"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -137,7 +136,7 @@ func (m *modelsView) pageProblem() {
 		if m.problemAt.Get() == "" && m.form.problem.Get() != "" {
 			return m.form.problem.Get()
 		}
-		return cmp.Or(m.unread.Get(), m.a.sizes.problem.Get())
+		return m.unread.Get()
 	}
 	ui.Show(func() bool { return problems() != "" }, func() {
 		ui.Text(problems).Style(s.FontSize(sizeCaption), s.TextColor(colors.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))

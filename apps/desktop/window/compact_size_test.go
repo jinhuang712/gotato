@@ -163,6 +163,66 @@ func TestASuggestionOutlivesAChangeOfTheCatalog(t *testing.T) {
 	}
 }
 
+// refuse has the fake Daemon refuse what it is asked from now on.
+func (r *rig) refuse(err error) {
+	r.daemon.mu.Lock()
+	defer r.daemon.mu.Unlock()
+	r.daemon.refuse = err
+}
+
+// What is wrong with a size is said by the form it was given in: a mistyped one
+// on the page, and nowhere once the page is closed, and a refused suggestion
+// under the suggestion.
+func TestAWrongSizeIsSaidWhereItWasGiven(t *testing.T) {
+	const mistyped = "Type a size such as 250k or 1M"
+	r, _ := newModelsRig(t)
+	r.until("the sizes show", func() bool { return r.shows("250k") && r.shows("100k") })
+	typeSize := func(text string) {
+		t.Helper()
+		if err := r.tt.Hover("Haiku 5.5"); err != nil {
+			t.Fatal(err)
+		}
+		r.tt.Frame()
+		r.click("Compacted past, for Haiku 5.5", func() bool { return true })
+		r.tt.Command("selectAll")
+		r.tt.Type(text)
+	}
+	typeSize("abc")
+	r.tt.Key(0, ui.KeyEnter)
+	r.tt.Frame()
+	if !r.shows(mistyped) {
+		t.Fatalf("the page says nothing of the size: %q", r.tt.Texts())
+	}
+	r.daemon.mu.Lock()
+	r.daemon.sizes = suggestedFor("anthropic/claude-sonnet-5-5")
+	r.daemon.mu.Unlock()
+	r.app.sizes.load()
+	r.app.panes.close()
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.app.open("s1")
+	r.until("the suggestion shows", func() bool { return r.shows("Compact claude-sonnet-5-5 at 300k") })
+	if r.shows(mistyped) {
+		t.Errorf("the suggestion says what was typed in Settings: %q", r.tt.Texts())
+	}
+	r.refuse(errRefused)
+	r.click("Use 300k", func() bool { return r.shows("The size could not be changed: the Session is busy.") })
+	r.app.panes.showPage(pageModels)
+	r.tt.Frame()
+	r.until("the page shows", func() bool { return r.shows("Haiku 5.5") })
+	if r.shows("The size could not be changed") || r.shows(mistyped) {
+		t.Errorf("the page says what it was not asked: %q", r.tt.Texts())
+	}
+	// A size that was still being typed as the page closed is said on none.
+	typeSize("xyz")
+	r.app.panes.close()
+	settle(r.tt)
+	r.app.panes.showPage(pageModels)
+	settle(r.tt)
+	if r.shows(mistyped) {
+		t.Errorf("the page says at once what is wrong with a size of its last showing: %q", r.tt.Texts())
+	}
+}
+
 // A change has its sign, and one that rounds to nothing has none.
 func TestAChangeIsWrittenWithItsSign(t *testing.T) {
 	for share, want := range map[float64]string{0.32: "+32%", -0.062: "\u22126%", 0.004: "0%", -0.004: "0%"} {

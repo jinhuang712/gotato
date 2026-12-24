@@ -19,19 +19,28 @@ func (a *App) sizeHint() {
 		if size.Suggested == nil {
 			return
 		}
+		f := a.newForm()
+		use := func() {
+			f.asks()
+			a.sizes.set(size.Model, size.Suggested.Tokens, func(err error) {
+				if err != nil {
+					f.refused(sizeFailed, err)
+				}
+			})
+		}
 		block().Key("size-hint").Style(s.Padding(gapLoose, gapTight, gapLoose, blockPad)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 				ui.Icon(iconCompaction).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(colors.text2))
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					ui.Text(sizeQuestion(a.catalog.name(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.MaxLines(2))
 					ui.Row().Style(s.Gap(figureGap)).Children(func() { sizeFigures(*size.Suggested) })
-					ui.Show(func() bool { return a.sizes.problem.Get() != "" }, func() {
-						ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(colors.bad), s.MaxLines(2))
+					ui.Show(func() bool { return f.problem.Get() != "" }, func() {
+						ui.Text(f.problem).Style(s.FontSize(sizeCaption), s.TextColor(colors.bad), s.MaxLines(2))
 					})
 				})
 				textButton("use-size", "Use "+thousands(size.Suggested.Tokens), nil, nil).
 					Style(s.NoShrink(true), s.TextColor(colors.text), s.Background(colors.fill2)).
-					OnClick(func() { a.sizes.set(size.Model, size.Suggested.Tokens) })
+					OnClick(use)
 				iconButton("leave-size", iconClose, "Dismiss").Style(s.NoShrink(true)).OnClick(func() { a.sizes.putAway(size.Model) })
 			})
 		})

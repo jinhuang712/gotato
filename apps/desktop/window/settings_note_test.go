@@ -108,7 +108,7 @@ func TestThePagesThatLeaveTheNote(t *testing.T) {
 	t.Run("a size to compact at", func(t *testing.T) {
 		r := newRig(t)
 		same, other := runningIn(r.app, "s8", "", "anthropic/claude-haiku-5-5"), runningIn(r.app, "s9", "", "other/model")
-		r.app.sizes.set("anthropic/claude-haiku-5-5", 300_000)
+		r.app.sizes.set("anthropic/claude-haiku-5-5", 300_000, func(error) {})
 		r.until("the task on the model is told", func() bool { return noted(same) })
 		if noted(other) {
 			t.Error("the size of one model is noted for another")

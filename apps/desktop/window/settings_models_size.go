@@ -41,7 +41,6 @@ func (m *modelsView) sizeCell(id, name string, lit func() bool, typing *ui.Signa
 // the default as its placeholder. Enter or leaving the box states what it
 // holds, and an empty box gives the model its default back.
 func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, typing *ui.Signal[bool]) {
-	a := m.a
 	first := ui.Untrack(size)
 	draft := ui.NewSignal(statedWords(first))
 	sent := draft.Peek()
@@ -50,9 +49,13 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 		if text == sent {
 			return
 		}
-		if a.sizes.take(id, text) {
-			sent = text
+		tokens, ok := parseSize(text)
+		if !ok {
+			m.mistyped("Type a size such as 250k or 1M")
+			return
 		}
+		sent = text
+		m.setSize(id, tokens)
 	}
 	in := ui.TextInputBase(draft).Placeholder(func() string { return defaultWords(size()) })
 	in.OnSubmit(commit)
@@ -68,10 +71,14 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 		})
 }
 
+// setSize states the size of a model, and says on the page why it was refused.
+func (m *modelsView) setSize(id string, tokens int) {
+	m.a.sizes.set(id, tokens, m.told(sizeFailed, "", func() {}))
+}
+
 // suggestButton builds the size suggested for a model, in green, which a
 // click states.
 func (m *modelsView) suggestButton(id string, size func() contract.SoftCeiling) {
-	a := m.a
 	tokens := func() int {
 		if c := size().Suggested; c != nil {
 			return c.Tokens
@@ -85,7 +92,7 @@ func (m *modelsView) suggestButton(id string, size func() contract.SoftCeiling) 
 		}
 		return fmt.Sprintf("Use %s: cost %s, time %s, compactions %s", thousands(c.Tokens), changeOf(-c.CostLess), changeOf(c.TimeMore), changeOf(c.CompactionsMore))
 	}
-	ui.ButtonBase().Key("suggested-"+id).Label(tip).Tooltip(tip).OnClick(func() { a.sizes.set(id, tokens()) }).
+	ui.ButtonBase().Key("suggested-"+id).Label(tip).Tooltip(tip).OnClick(func() { m.setSize(id, tokens()) }).
 		Style(s.Height(suggestHeight), s.Padding(0, tagPad), s.Radius(radiusControl-2), s.Background(colors.okSoft), s.Align(s.Center), s.NoShrink(true)).
 		Children(func() {
 			ui.Text(func() string { return thousands(tokens()) }).Style(s.FontSize(sizeCaption), s.TextColor(colors.ok), s.FontFeatures("tnum"), s.SingleLine(true))

@@ -85,6 +85,12 @@ func (m *modelsView) told(failed, about string, then func()) func(err error) {
 	}
 }
 
+// mistyped says at the top of the page what is wrong with what the person typed.
+func (m *modelsView) mistyped(words string) {
+	m.problemAt.Set("")
+	m.form.problem.Set(words)
+}
+
 // changeFiles changes the person's files on the Daemon in a way that the catalog
 // shows once it is read again.
 func (m *modelsView) changeFiles(failed, about string, send func(daemon Backend, ctx context.Context) error) {
