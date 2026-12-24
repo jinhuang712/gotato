@@ -19,7 +19,9 @@ const (
 	marginRight  = 12.0
 	marginTop    = 10.0
 	marginBottom = 26.0
-	gridLines    = 4
+	// axisY is where the x axis stands.
+	axisY     = chartHeight - marginBottom
+	gridLines = 4
 	// maxDots is the most requests a series shows a dot per request for.
 	maxDots = 80
 )
@@ -65,12 +67,9 @@ func (s scale) x(position float64) float64 {
 
 // y is where a value falls.
 func (s scale) y(v float64) float64 {
-	height := chartHeight - marginTop - marginBottom
+	height := axisY - marginTop
 	return marginTop + height*(1-v/s.top)
 }
-
-// bottom is the y of the x axis.
-func (scale) bottom() float64 { return chartHeight - marginBottom }
 
 // scaleOf fits a scale to the trials' values of c.
 func scaleOf(c curve, values [][]*float64) scale {
@@ -207,12 +206,12 @@ func writeMarks(b *strings.Builder, s scale, v trialView) {
 	for _, m := range v.marks {
 		x := s.x(float64(m.Before) + between)
 		fmt.Fprintf(b, `<line class="mark %s" x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f"><title>%s, before request %d: %s</title></line>`,
-			html.EscapeString(string(m.Kind)), x, marginTop, x, s.bottom(), html.EscapeString(v.name()), m.Before+1, html.EscapeString(markText(m)))
+			html.EscapeString(string(m.Kind)), x, marginTop, x, axisY, html.EscapeString(v.name()), m.Before+1, html.EscapeString(markText(m)))
 	}
 	for _, p := range v.prompts {
 		x := s.x(float64(p.request) + between)
 		fmt.Fprintf(b, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" style="stroke:%s;stroke-width:2"><title>%s: prompt %d starts at request %d</title></line>`,
-			x, s.bottom(), x, s.bottom()+promptTick, v.color, html.EscapeString(v.name()), p.prompt, p.request+1)
+			x, axisY, x, axisY+promptTick, v.color, html.EscapeString(v.name()), p.prompt, p.request+1)
 	}
 }
 
