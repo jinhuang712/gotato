@@ -49,7 +49,7 @@ The table shows the harness as a service and the two places it is meant to run, 
 | `harness/daemon` | The process around the service: the per-PID socket, the leases and the end with the last one |
 | `harness/local` | The assembly of the services a desk runs, shared by the Daemon and the headless command |
 | `harness/sandbox` | The 4 environment tools, `view`, and background tasks; supports a pluggable `Executor` (`BackgroundExecutor`, `OutputSpiller`) for remote execution and `DisableShell` for zero-shell pods |
-| `harness/web` | `web_search` with the search services that ship and the person's own, and `web_fetch` with HTML-to-Markdown conversion plus pluggable `Spill` or diskless truncation |
+| `harness/web` | `web_search` with the search services that ship and the person's own, and `web_fetch` with HTML-to-Markdown conversion plus a pluggable `Keep` for long pages, or a cut without one |
 | `harness/registry` | Rules and skills compiled into snapshots that a Run pins |
 | `harness/cmd/mcp` | The optional adapter. Its `mcppool` package shares one `adapters/mcp` ToolSet per server across Sessions and drains retired connections when the last Run releases them. |
 | `harness/workspaces` | The files of the named Workspaces: their names, folders and rules, read and changed |

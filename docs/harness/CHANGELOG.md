@@ -174,7 +174,7 @@ Breaking Go API change. An `Executor` says with `SharesFiles` whether its comman
 
 - `harness.Config.Ready` hands the Harness over before it starts any background work, so a hook that asks it cannot run before it is set;
 - `registry.Config.Subagents` says which Sessions are told of sub-agents; `registry.GlobalInstructionWithoutSubagents` is gone;
-- `web.New` returns no error, and `web.Config.Keep` with `ReadOn` replaces `Scratchpad` and `Spill`;
+- `web.New` returns no error, and `web.Config.Keep` replaces `Scratchpad` and `Spill`. It returns a `contract.KeptFile`, as `Sandbox.Keep` does, which says how the model reads the file on;
 - a `BackgroundExecutor` lists its tasks as `contract.TaskInfo`; `sandbox.Task`, `ExecResult.Observed` and `BackgroundExecutor.Running` are gone.
 
 A pool of MCP servers over a `Store` of the application no longer names `mcp.json` in its problems and refusals, and a closed one says that the servers are closed. `harness.MCPServers` names what a `ToolProvider` of MCP servers implements, so the compiler finds a method that is missing.
@@ -182,6 +182,22 @@ A pool of MCP servers over a `Store` of the application no longer names `mcp.jso
 A daily schedule whose hour the clocks skip, as they go forward, comes due the next day. The search for its next time never ended, with the schedules locked for every Daemon. A schedule names the Session of its last run only while that is there, and a write of the schedules that fails is logged.
 
 A long report of a helper to its parent is cut between two characters, where one of Chinese ended in a broken one. A tool says that a helper was detached or paused only once it was.
+
+What a command leaves running, such as a server started with `&`, is a background task: the result of `bash` names it, its log and how to stop it, a Client lists it, and it ends with its conversation. Before, it ran on unseen, also after the Daemon ended. A command that leaves something waits 1 second for it to end first. An `Executor` of a service tells of such a task in `ExecResult.Left`.
+
+`write` and `edit` change a file one call at a time, also for two conversations that work in one folder, and refuse a file that changed since they read it. Before, one of two changes made at once was lost. A file that is read-only is no longer replaced.
+
+`~` at the start of a path names the home folder in `read`, `write`, `edit` and `view`; `write` made a folder of that name in the Workspace.
+
+The count of changed lines of a very large change takes a tenth of a second at most, where it could take minutes.
+
+`view` shows an image with a clear background as on white, where a dark text on it was lost on black.
+
+Stopping a background task that does not end is an error that says so, and its Scratchpad stays; it was reported as stopped. The `Close`, `StopTask` and `ForgetSession` of a Go `BackgroundExecutor` say the same.
+
+`web_fetch` reads a page in UTF-8 that names no encoding, and counts its links from the address that the page names for them.
+
+The key of a search service stays on its own server: a redirect to another one is refused. A search command of the person's own ends with all that it started, and its output is read up to what a result holds.
 
 <a id="harness-changelog-configuration"></a>
 ### Configuration
@@ -237,6 +253,10 @@ Breaking Go API change. `rules.Dir`, from `DirOf` or `DirFor`, with a `Revision`
 - The soft ceilings of the models come with the hard one: the size past which a conversation is compacted before the next model call. A Client no longer works it out by a rule of its own.
 
 The approval of a suggested rule whose body is over 1 MiB answers 413 `body_too_large`, as every other route does, and no longer 400.
+
+An `AGENTS.md`, a `CLAUDE.md` or a skill that is a link out of its folder is not read, and is named among the problems of the person's files. A repository could otherwise link one to a file of the person's, such as one with keys, and send it to the provider. A link that stays in the folder is followed, and so is every link in the person's own configuration folder.
+
+Approving a proposal of a rule that is approved already, such as by a request sent again, gives the same answer while the rule still says the same, where it was a conflict.
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
