@@ -17,7 +17,6 @@ import (
 	"sync"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
@@ -28,11 +27,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
-
-// crashWait is how long the crash test waits for a step: a Daemon to start
-// or die, a tool call to start, or the second Daemon to settle a crashed
-// Session after the 10-second heartbeat TTL lapses under parallel test load.
-const crashWait = 30 * time.Second
 
 // crashCall is the ID of the bash call the scripted model makes.
 const crashCall = "toolu_crash"
@@ -138,7 +132,7 @@ func crashHome(t *testing.T, provider string) (home, workspace string) {
 // Event, and returns the Events it saw.
 func watchUntil(t *testing.T, daemon *client.Client, session string, stop func(core.Event) bool) []core.Event {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), crashWait)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	var seen []core.Event
 	done := false

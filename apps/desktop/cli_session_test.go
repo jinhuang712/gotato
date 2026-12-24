@@ -3,12 +3,12 @@ package desktop_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -193,14 +193,9 @@ func (d *cliDay) startCLI(args ...string) func(any) {
 	}()
 	return func(result any) {
 		d.t.Helper()
-		select {
-		case code := <-done:
-			if code != 0 {
-				d.t.Fatalf("gotato %v exited %d: %s", args, code, notes.String())
-			}
-		// [LIVENESS] A command waiting on a missing Event must not hang the test.
-		case <-time.After(e2eWait):
-			d.t.Fatalf("gotato %v did not finish", args)
+		code := testkit.Receive(d.t, fmt.Sprintf("gotato %v to finish", args), done)
+		if code != 0 {
+			d.t.Fatalf("gotato %v exited %d: %s", args, code, notes.String())
 		}
 		if err := json.Unmarshal(out.Bytes(), result); err != nil {
 			d.t.Fatalf("gotato %v wrote %q: %v", args, out.String(), err)
@@ -229,7 +224,7 @@ type cliReceipt struct {
 // runFromCLI holds the reply until the window shows the Run in progress.
 func (d *cliDay) runFromCLI(prompt, answer string, flags ...string) cliReceipt {
 	d.t.Helper()
-	args := append([]string{"--format", "json", "--timeout", e2eWait.String()}, flags...)
+	args := append([]string{"--format", "json", "--timeout", testkit.HangLimit.String()}, flags...)
 	finish := d.startCLI(append(args, prompt)...)
 	call := d.asked()
 	d.until(prompt, "Stop")

@@ -26,7 +26,6 @@ import (
 const (
 	e2eWidth  = 1180
 	e2eHeight = 780
-	e2eWait   = 20 * time.Second
 	e2eSettle = 5 * time.Second
 	e2eIdle   = 20 * time.Millisecond
 )
@@ -214,7 +213,7 @@ func (v *view) untilGone(text string) {
 // still meanwhile, which it does not in wait.
 func (v *view) pump(what string, ok func() bool) {
 	v.t.Helper()
-	timeout := time.After(e2eWait)
+	timeout := time.After(testkit.HangLimit)
 	for !ok() {
 		select {
 		case fn := <-v.posts:
@@ -222,7 +221,7 @@ func (v *view) pump(what string, ok func() bool) {
 			v.tt.Frame()
 		case <-time.After(e2eIdle):
 		case <-timeout:
-			v.t.Fatalf("waited %s in vain for %s; the window shows %q", e2eWait, what, v.tt.Texts())
+			v.t.Fatalf("waited %s in vain for %s; the window shows %q", testkit.HangLimit, what, v.tt.Texts())
 		}
 	}
 }
@@ -231,7 +230,7 @@ func (v *view) pump(what string, ok func() bool) {
 // nothing is missing; what it says names what is.
 func (v *view) wait(missing func() string) {
 	v.t.Helper()
-	timeout := time.After(e2eWait)
+	timeout := time.After(testkit.HangLimit)
 	for missing() != "" {
 		select {
 		case fn := <-v.posts:

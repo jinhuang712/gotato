@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/accounts/chatgpttest"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
@@ -81,7 +82,7 @@ func TestAFirstStartFromNoKeyToAReply(t *testing.T) {
 // gets its reply.
 func TestAFirstStartFromTheSignInToAReply(t *testing.T) {
 	fake := chatgpttest.New(t)
-	v := firstWindow(t, accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: e2eWait})
+	v := firstWindow(t, accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: testkit.HangLimit})
 	// approve waits for the browser to open the sign-in started after seen
 	// addresses opened, and lets it through.
 	approve := func(seen int) {

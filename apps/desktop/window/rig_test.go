@@ -12,6 +12,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/internal/testkit"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -23,7 +24,6 @@ import (
 const (
 	rigWidth  = 1000
 	rigHeight = 720
-	rigWait   = 5 * time.Second
 	// rigLook is how often a wait looks again at what it waits for.
 	rigLook = time.Millisecond
 )
@@ -366,7 +366,7 @@ func (r *rig) until(what string, done func() bool) {
 // off the UI thread and post nothing, as a stop the Daemon accepts does.
 func (r *rig) pump(what string, done func() bool) {
 	r.t.Helper()
-	timeout := time.After(rigWait)
+	timeout := time.After(testkit.HangLimit)
 	for !done() {
 		select {
 		case fn := <-r.posts:
@@ -385,7 +385,7 @@ func (r *rig) feed(e core.Event) {
 	r.t.Helper()
 	want := r.daemon.handed.Load() + 1
 	r.daemon.events <- e
-	timeout := time.After(rigWait)
+	timeout := time.After(testkit.HangLimit)
 	// The App posts for other reasons too, such as a list it loaded, so one
 	// post is not the sign that the Event arrived: the fake Daemon's count
 	// and an empty inbox are.
@@ -414,7 +414,7 @@ func (r *rig) feed(e core.Event) {
 func (r *rig) hand(events []core.Event) {
 	r.t.Helper()
 	want := r.daemon.handed.Load() + int64(len(events))
-	timeout := time.After(rigWait)
+	timeout := time.After(testkit.HangLimit)
 	for _, e := range events {
 		r.daemon.events <- e
 	}

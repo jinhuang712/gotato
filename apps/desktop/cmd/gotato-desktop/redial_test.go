@@ -55,10 +55,10 @@ func (v *redialView) shows(want string) bool {
 }
 
 // pump runs what the window posts, as its thread would, and moves its clock
-// while nothing arrives, until done holds or crashWait passes.
+// while nothing arrives, until done holds or testkit.HangLimit passes.
 func (v *redialView) pump(what string, done func() bool) {
 	v.t.Helper()
-	timeout := time.After(crashWait)
+	timeout := time.After(testkit.HangLimit)
 	for !done() {
 		select {
 		case fn := <-v.posts:
@@ -67,7 +67,7 @@ func (v *redialView) pump(what string, done func() bool) {
 		case <-time.After(redialIdle):
 			v.tt.Advance(redialTick)
 		case <-timeout:
-			v.t.Fatalf("waited %s for %s; the window shows %q", crashWait, what, v.tt.Texts())
+			v.t.Fatalf("waited %s for %s; the window shows %q", testkit.HangLimit, what, v.tt.Texts())
 		}
 	}
 }
