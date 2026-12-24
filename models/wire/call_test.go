@@ -90,13 +90,9 @@ func TestTheContextOfARecvEndsIt(t *testing.T) {
 	defer cancel()
 	ended := make(chan error, 1)
 	go func() { _, err := stream.Recv(ctx); ended <- err }()
-	select {
-	case err := <-ended:
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatalf("err = %v, want the deadline of the Recv", err)
-		}
-	case <-time.After(5 * time.Second):
-		t.Fatal("Recv outlived its context")
+	err := receive(t, "Recv to end with its context", ended)
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want the deadline of the Recv", err)
 	}
 }
 

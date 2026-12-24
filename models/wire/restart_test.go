@@ -103,12 +103,8 @@ func TestStreamRestartStopsOnCancellation(t *testing.T) {
 	go func() { _, err := stream.Recv(ctx); done <- err }()
 	<-dropped // the stream is now waiting out the hour-long restart backoff
 	cancel()
-	select {
-	case err := <-done:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("error = %v, want context.Canceled", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("a canceled context did not stop the restart backoff")
+	err := receive(t, "a canceled context to stop the restart backoff", done)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want context.Canceled", err)
 	}
 }

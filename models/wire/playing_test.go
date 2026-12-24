@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -53,6 +54,20 @@ func dropConnection(w http.ResponseWriter, lines ...string) {
 	}
 	_ = http.NewResponseController(w).Flush()
 	panic(http.ErrAbortHandler)
+}
+
+// receive waits for a value of from, or for its end, and fails the test when
+// neither comes within a limit that only a hang reaches. It is testkit.Receive
+// for this module, which cannot import testkit.
+func receive[T any](t *testing.T, what string, from <-chan T) (value T) {
+	t.Helper()
+	const limit = 30 * time.Second
+	select {
+	case value = <-from:
+	case <-time.After(limit):
+		t.Fatalf("waited %s in vain for %s", limit, what)
+	}
+	return value
 }
 
 // open starts a call of client that ends with the test.
