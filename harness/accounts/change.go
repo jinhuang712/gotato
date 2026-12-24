@@ -43,28 +43,72 @@ func providerOf(model string) string {
 	return id
 }
 
-// SetKey writes the key of a variable to the key file: it replaces the
-// variable's line, or appends one, and keeps every other line as it is.
-func (a *Accounts) SetKey(variable, value string) error {
+// SetKey writes the key of a provider to the key file: it replaces the line of
+// the provider's variable, or appends one, and keeps every other line as it is.
+func (a *Accounts) SetKey(id, value string) error {
 	value = strings.TrimSpace(value)
 	// [SECURITY] a key with a line break would write lines of its own into the key file.
 	if value == "" || strings.ContainsAny(value, "\r\n") {
 		return invalid("a key is one line of text")
 	}
-	return a.changeKeys(variable, variable+"="+value)
-}
-
-// RemoveKey removes the variable's lines from the key file and keeps every
-// other line as it is.
-func (a *Accounts) RemoveKey(variable string) error { return a.changeKeys(variable, "") }
-
-// changeKeys puts line in place of the variable's lines in the key file. An
-// empty line drops them.
-func (a *Accounts) changeKeys(variable, line string) error {
-	if err := checkVariable(variable); err != nil {
+	variables, err := a.variablesOf(id)
+	if err != nil {
 		return err
 	}
-	return a.files.keys().Edit(func(text []byte) ([]byte, error) { return withLine(text, variable, line), nil })
+	// The first variable counts before the others, wherever those are set.
+	variable := variables[0]
+	if err := a.notInEnvironment(variable); err != nil {
+		return err
+	}
+	return a.changeKeys(func(text []byte) []byte { return withLine(text, variable, variable+"="+value) })
+}
+
+// RemoveKey removes the lines of every variable of a provider from the key file
+// and keeps every other line as it is.
+func (a *Accounts) RemoveKey(id string) error {
+	variables, err := a.variablesOf(id)
+	if err != nil {
+		return err
+	}
+	if err := a.notInEnvironment(variables...); err != nil {
+		return err
+	}
+	return a.changeKeys(func(text []byte) []byte {
+		for _, variable := range variables {
+			text = withLine(text, variable, "")
+		}
+		return text
+	})
+}
+
+// variablesOf are the variables that a key of the provider is read from, the one
+// that counts first in front, or the refusal of a provider that has none.
+func (a *Accounts) variablesOf(id string) ([]string, error) {
+	p, ok := a.read(id).provider(id)
+	if !ok {
+		return nil, errNoProvider
+	}
+	if len(p.Env) == 0 {
+		return nil, invalid("the provider %s names no variable for its key", id)
+	}
+	return p.Env, checkVariable(p.Env[0])
+}
+
+// notInEnvironment refuses a change of the key file that would change nothing,
+// since the environment sets one of variables.
+func (a *Accounts) notInEnvironment(variables ...string) error {
+	for _, variable := range variables {
+		// [CONTRACT] a change that is answered as done is the one the next request uses.
+		if a.files.getenv(variable) != "" {
+			return invalid("%s is set in the environment, which counts before the key file", variable)
+		}
+	}
+	return nil
+}
+
+// changeKeys lets edit change the text of the key file.
+func (a *Accounts) changeKeys(edit func(text []byte) []byte) error {
+	return a.files.keys().Edit(func(text []byte) ([]byte, error) { return edit(text), nil })
 }
 
 // withLine is the text of a key file with line in place of the variable's

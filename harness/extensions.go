@@ -43,9 +43,10 @@ type Models interface {
 	SetScenario(s contract.NamedScenario) error
 	// Refresh fetches the catalog of providers again.
 	Refresh(ctx context.Context) error
-	// SetKey writes the key of a variable, and RemoveKey removes it.
-	SetKey(variable, value string) error
-	RemoveKey(variable string) error
+	// SetKey writes the key of the provider of an ID, and RemoveKey removes it.
+	// Each is refused when another key would still count.
+	SetKey(provider, value string) error
+	RemoveKey(provider string) error
 	// ShowModel shows a model in the composer, or stops showing it.
 	ShowModel(m contract.ShowModel) error
 	// SetDefault makes a model the default of a new conversation.

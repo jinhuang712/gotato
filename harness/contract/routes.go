@@ -76,7 +76,9 @@ const (
 	RouteProvider = "/daemon/v1/providers/{id}"
 	// RouteProviderKey answers POST (SetKey) with 204 once the key of the
 	// provider {id} is written to KeyFile, and DELETE with 204 once it is
-	// removed from it. No route ever answers with a key.
+	// removed from it. Both are refused with invalid_argument while the
+	// Daemon's environment sets a key that counts before the file. No route
+	// ever answers with a key.
 	RouteProviderKey = "/daemon/v1/providers/{id}/key"
 	// RouteProviderSignIn answers POST with the SignIn of a new sign-in to
 	// the provider {id}, which only ProviderChatGPT has: its URL, which the

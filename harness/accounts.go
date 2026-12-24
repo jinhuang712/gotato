@@ -4,7 +4,6 @@ import (
 	"net/http"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // The routes of this file change the person's key file and models file.
@@ -28,27 +27,12 @@ func (h *Harness) setKey(w http.ResponseWriter, r *http.Request) {
 	if !DecodeJSON(w, r, &body) {
 		return
 	}
-	h.changeKey(w, r, func(variable string) error { return h.models.SetKey(variable, body.Value) })
+	h.changed(w, h.models.SetKey(r.PathValue("id"), body.Value))
 }
 
 // removeKey answers DELETE RouteProviderKey.
 func (h *Harness) removeKey(w http.ResponseWriter, r *http.Request) {
-	h.changeKey(w, r, func(variable string) error { return h.models.RemoveKey(variable) })
-}
-
-// changeKey runs change on the key variable of the provider the request
-// names, and answers.
-func (h *Harness) changeKey(w http.ResponseWriter, r *http.Request, change func(variable string) error) {
-	p, ok := h.models.Provider(r.PathValue("id"))
-	if !ok {
-		WriteError(w, errNoProvider)
-		return
-	}
-	if p.Provider.KeyVariable == "" {
-		WriteError(w, models.ErrorOf(models.CodeInvalidArgument, "harness: the provider names no variable for its key"))
-		return
-	}
-	h.changed(w, change(p.Provider.KeyVariable))
+	h.changed(w, h.models.RemoveKey(r.PathValue("id")))
 }
 
 // showModel answers POST RouteShowModel.

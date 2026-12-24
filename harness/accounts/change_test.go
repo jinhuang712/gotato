@@ -31,13 +31,13 @@ func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 	dir := t.TempDir()
 	a := accountsIn(t, dir)
 	write(t, dir, contract.KeyFile, "# my keys\nOTHER=1\nDEEPSEEK_API_KEY=old\n\nexport PATH=x\n")
-	if err := a.SetKey("DEEPSEEK_API_KEY", " made-up-1 "); err != nil {
+	if err := a.SetKey("deepseek", " made-up-1 "); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := read(t, dir, contract.KeyFile), "# my keys\nOTHER=1\nDEEPSEEK_API_KEY=made-up-1\n\nexport PATH=x\n"; got != want {
 		t.Errorf("key file = %q, want %q", got, want)
 	}
-	if err := a.SetKey("ANTHROPIC_API_KEY", "made-up-2"); err != nil {
+	if err := a.SetKey("anthropic", "made-up-2"); err != nil {
 		t.Fatal(err)
 	}
 	if got := connected(setupIn(testCatalog(), dir, env{}.get)); !slices.Equal(got, []string{"anthropic", "deepseek"}) {
@@ -47,7 +47,7 @@ func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("key file mode = %v %v, want 0600", info.Mode().Perm(), err)
 	}
-	if err := a.RemoveKey("DEEPSEEK_API_KEY"); err != nil {
+	if err := a.RemoveKey("deepseek"); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := read(t, dir, contract.KeyFile), "# my keys\nOTHER=1\n\nexport PATH=x\nANTHROPIC_API_KEY=made-up-2\n"; got != want {
@@ -63,24 +63,67 @@ func TestSetKeyKeepsTheOtherLines(t *testing.T) {
 }
 
 // A key file made by the writer lives in a directory only the person can
-// read, and a key of two lines or a variable that is not a name is
-// refused.
+// read, and a key of two lines or for a provider that has no variable to hold it
+// is refused.
 func TestSetKeyMakesAPrivateFileAndRefusesBadInput(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "gotato")
 	a := accountsIn(t, dir)
-	if err := a.SetKey("A_KEY", "made-up"); err != nil {
+	if err := a.SetKey("deepseek", "made-up"); err != nil {
 		t.Fatal(err)
 	}
 	if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0o700 {
 		t.Errorf("directory mode = %v %v", info.Mode().Perm(), err)
 	}
-	for _, bad := range [][2]string{{"A_KEY", "one\nB=two"}, {"A_KEY", "  "}, {"A KEY", "x"}, {"", "x"}} {
+	write(t, dir, contract.ModelsFile, `{"providers": {"odd": {"key": "A KEY", "wire": "openai-chat-completions", "endpoint": "https://odd.test"},
+	  "bare": {"wire": "openai-chat-completions", "endpoint": "https://bare.test"}}}`)
+	for _, bad := range [][2]string{{"deepseek", "one\nB=two"}, {"deepseek", "  "}, {"odd", "x"}, {"bare", "x"}} {
 		if err := a.SetKey(bad[0], bad[1]); !models.IsCode(err, models.CodeInvalidArgument) {
 			t.Errorf("SetKey(%q, %q) = %v, want it refused", bad[0], bad[1], err)
 		}
 	}
-	if got := read(t, dir, contract.KeyFile); got != "A_KEY=made-up\n" {
+	if err := a.SetKey("nobody", "x"); !models.IsCode(err, models.CodeNotFound) {
+		t.Errorf("the key of an unknown provider = %v, want not found", err)
+	}
+	if got := read(t, dir, contract.KeyFile); got != "DEEPSEEK_API_KEY=made-up\n" {
 		t.Errorf("key file = %q", got)
+	}
+}
+
+// A removed key disconnects its provider and a saved one is the one in use,
+// whichever of the provider's variables the person wrote theirs under. What the
+// environment sets counts before the key file, so a change that it would undo is
+// refused with the name of its variable, and changes nothing.
+func TestAChangedKeyIsTheKeyInUse(t *testing.T) {
+	const set = "CHOSEN"
+	for _, tc := range []struct {
+		name, file string
+		env        env
+		change     func(a *Accounts) error
+		refused    string
+		key        string
+	}{
+		{"removed under a second name", "SECOND_KEY=k\nFIRST_KEY=j\n", nil, func(a *Accounts) error { return a.RemoveKey("two") }, "", ""},
+		{"saved over a second name", "SECOND_KEY=k\n", nil, func(a *Accounts) error { return a.SetKey("two", set) }, "", set},
+		{"saved beside the environment's second", "", env{"SECOND_KEY": "e"}, func(a *Accounts) error { return a.SetKey("two", set) }, "", set},
+		{"saved under the environment's", "FIRST_KEY=k\n", env{"FIRST_KEY": "e"}, func(a *Accounts) error { return a.SetKey("two", set) }, "FIRST_KEY", "e"},
+		{"removed under the environment's", "FIRST_KEY=k\n", env{"SECOND_KEY": "e"}, func(a *Accounts) error { return a.RemoveKey("two") }, "SECOND_KEY", "k"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			write(t, dir, contract.KeyFile, tc.file)
+			write(t, dir, contract.ModelsFile, `{"providers": {"two": {"env": ["FIRST_KEY", "SECOND_KEY"], "wire": "openai-chat-completions", "endpoint": "https://two.test"}}}`)
+			a := New(Config{Dir: dir, Getenv: tc.env.get, CatalogDir: t.TempDir()})
+			err := tc.change(a)
+			if tc.refused == "" && err != nil || tc.refused != "" && (!models.IsCode(err, models.CodeInvalidArgument) || !strings.Contains(err.Error(), tc.refused+" is set in the environment")) {
+				t.Errorf("err = %v, want a refusal that names %q", err, tc.refused)
+			}
+			if got := a.files.read().keys.of("FIRST_KEY", "SECOND_KEY"); got != tc.key {
+				t.Errorf("the key in use = %q, want %q", got, tc.key)
+			}
+			if got := read(t, dir, contract.KeyFile); tc.refused != "" && got != tc.file {
+				t.Errorf("a refused change wrote the key file: %q", got)
+			}
+		})
 	}
 }
 
@@ -204,6 +247,12 @@ func TestChangesAtOnceLoseNone(t *testing.T) {
 	a := accountsIn(t, dir)
 	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
 	hidden := []string{"anthropic/a5", "anthropic/a4", "anthropic/a3"}
+	var own []string
+	for _, id := range hidden {
+		name := strings.TrimPrefix(id, "anthropic/")
+		own = append(own, `"own-`+name+`": {"key": "`+strings.ToUpper(name)+`_KEY", "wire": "openai-chat-completions", "endpoint": "https://own.test"}`)
+	}
+	write(t, dir, contract.ModelsFile, `{"providers": {`+strings.Join(own, ", ")+`}}`)
 	var wg sync.WaitGroup
 	for _, id := range hidden {
 		wg.Go(func() {
@@ -212,7 +261,7 @@ func TestChangesAtOnceLoseNone(t *testing.T) {
 			}
 		})
 		wg.Go(func() {
-			if err := a.SetKey(strings.ToUpper(id[len(id)-2:])+"_KEY", "made-up"); err != nil {
+			if err := a.SetKey("own-"+strings.TrimPrefix(id, "anthropic/"), "made-up"); err != nil {
 				t.Error(err)
 			}
 		})
