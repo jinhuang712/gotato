@@ -148,7 +148,36 @@ func (o recordOriginals) committed(ctx context.Context, at core.MergedSegment) (
 	if err != nil || !same {
 		return nil, false, err
 	}
-	return committedMessages(ctx, o.log, source)
+	messages, complete, err = committedMessages(ctx, o.log, source)
+	if closing, ok := o.closing(at.Number); ok && err == nil {
+		messages = between(messages, closing.FromMessageID, closing.ToMessageID)
+		// [DATA-LOSS] a closed Message that no Entry of the range holds must not pass for one that never was.
+		complete = complete && len(messages) >= closing.ReplacedMessages
+	}
+	return messages, complete, err
+}
+
+// closing is the compaction that closed the Segment n, when the Record lists it.
+func (o recordOriginals) closing(n int) (core.Compaction, bool) {
+	for _, compaction := range slices.Backward(o.rec.Compactions()) {
+		if compaction.Segment == n && len(compaction.Merged) == 0 {
+			return compaction, true
+		}
+	}
+	return core.Compaction{}, false
+}
+
+// between returns the messages from the one with the ID from to the one with
+// the ID to, each as far as it is there: the first Entry of a Record can hold
+// more Messages than one Segment closed.
+func between(messages []models.Message, from, to models.MessageID) []models.Message {
+	at := func(id models.MessageID) int {
+		return slices.IndexFunc(messages, func(message models.Message) bool { return id != "" && message.ID == id })
+	}
+	if last := at(to); last >= 0 {
+		messages = messages[:last+1]
+	}
+	return messages[max(at(from), 0):]
 }
 
 // Segment implements Originals.

@@ -77,6 +77,7 @@ func New(options ...Option) *Record {
 		s.id = text.NewID()
 	}
 	s.setMetadata(s.metadata)
+	s.segments.startWith(s.messages)
 	s.epoch = newEpoch()
 	s.createdAt = s.now().UTC()
 	s.updatedAt = s.createdAt

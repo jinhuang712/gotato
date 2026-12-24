@@ -55,8 +55,9 @@ var (
 var (
 	// CommittedIn is func(entries []record.Entry, id, epoch string, end uint64)
 	// ([]models.Message, error): the Messages that the Entries of a Record up
-	// to the Seq committed, each once, without those a rewind had left behind by
-	// then. A spilled result among them names that Record.
+	// to the Seq hold, those it started with included, each once, without those
+	// a rewind had left behind by then. A spilled result among them names that
+	// Record.
 	CommittedIn any
 	// CachedSpill is func(*record.Record, uint64) (string, bool): the body of
 	// the spilled result at the Seq, from the cache of a live Record.

@@ -8,6 +8,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// firstEntry is the number of the first Entry of a log, a session_created,
+// which holds the Messages its Record started with.
+const firstEntry = 1
+
 // segmentBook is the Segments a Record has seen closed, which of them the
 // Context starts with, and where the Messages after them were committed.
 type segmentBook struct {
@@ -67,7 +71,24 @@ func (b *segmentBook) list() []core.Segment {
 func (b *segmentBook) keepPositions(kept []core.MessagePosition) {
 	b.positions = map[models.MessageID]core.MessagePosition{}
 	for _, position := range kept {
+		if position.Number == 0 {
+			// A fork once stored what it inherited without a number.
+			position.Number = firstEntry
+		}
 		b.positions[position.ID] = position
+	}
+}
+
+// startWith gives messages, which a Record starts with, their place in its
+// first Entry. A Message with no ID has none, since nothing can ask for it.
+func (b *segmentBook) startWith(messages []models.Message) {
+	for _, message := range messages {
+		if message.ID == "" {
+			continue
+		}
+		position := b.positions[message.ID]
+		position.ID, position.Number = message.ID, firstEntry
+		b.positions[message.ID] = position
 	}
 }
 

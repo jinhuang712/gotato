@@ -60,6 +60,7 @@ func Fork(parent *Record, options ...Option) *Record {
 	child.totals.usage = parent.totals.usage
 	child.compactions = slices.Clone(parent.compactions)
 	child.segments = parent.segments.inherited(parent.id, parent.epoch)
+	child.segments.startWith(child.messages[child.segments.prefixLen():])
 	if len(child.metadata) == 0 {
 		child.metadata = maps.Clone(parent.metadata)
 	}
@@ -70,7 +71,8 @@ func Fork(parent *Record, options ...Option) *Record {
 // inherited is what a fork takes of the Segments of the Record parentID: those
 // of the Context, which keep their numbers and name the parent in their Source,
 // unless they already name an earlier Record, and when the Messages were
-// committed. An Entry number means something in the parent's log alone.
+// committed. Where they were means something in the parent's log alone: the
+// fork holds them in its own first Entry (startWith).
 func (b *segmentBook) inherited(parentID, parentEpoch string) segmentBook {
 	out := newSegmentBook()
 	for _, segment := range b.list() {
@@ -80,11 +82,7 @@ func (b *segmentBook) inherited(parentID, parentEpoch string) segmentBook {
 		}
 		out.closed[segment.Number] = segment
 	}
-	out.used, out.max = slices.Clone(b.used), b.max
-	for id, position := range b.positions {
-		position.Number = 0
-		out.positions[id] = position
-	}
+	out.used, out.max, out.positions = slices.Clone(b.used), b.max, maps.Clone(b.positions)
 	return out
 }
 

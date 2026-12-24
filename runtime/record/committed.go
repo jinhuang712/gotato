@@ -6,8 +6,9 @@ import (
 )
 
 // committedIn returns the Messages that the entries of the Record id up to the
-// number end committed, each once, without those that a rewind had left behind
-// by then. A spilled result among them names that Record, which epoch belongs to.
+// number end hold, those the Record started with included, each once, without
+// those that a rewind had left behind by then. A spilled result among them
+// names that Record, which epoch belongs to.
 func committedIn(entries []Entry, id, epoch string, end uint64) (messages []models.Message, err error) {
 	history, err := historyAt(entries, id, end)
 	if err != nil {
@@ -19,14 +20,27 @@ func committedIn(entries []Entry, id, epoch string, end uint64) (messages []mode
 		if err != nil {
 			return nil, err
 		}
-		message, ok := messageOf(event)
-		if !ok || (message.ID != "" && seen[message.ID]) {
-			continue
+		for _, message := range messagesOf(event) {
+			if message.ID != "" && seen[message.ID] {
+				continue
+			}
+			seen[message.ID] = true
+			messages = append(messages, message)
 		}
-		seen[message.ID] = true
-		messages = append(messages, message)
 	}
 	return spillsOf(messages, id, epoch), nil
+}
+
+// messagesOf returns the Messages an Event brings into its Record: the one it
+// commits, or those a session_created starts with.
+func messagesOf(event core.Event) []models.Message {
+	if created, ok := event.(core.SessionCreated); ok {
+		return created.Messages
+	}
+	if message, ok := messageOf(event); ok {
+		return []models.Message{message}
+	}
+	return nil
 }
 
 // messageOf returns the Message a commit Event carries.
