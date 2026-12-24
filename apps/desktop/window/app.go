@@ -164,7 +164,8 @@ type App struct {
 type linkState int
 
 const (
-	// linkUp is a Daemon that answers.
+	// linkUp is a Daemon that tells its notices, or the first one, which is
+	// still being connected to.
 	linkUp linkState = iota
 	// linkRetrying is a connection that dropped and is being made again.
 	linkRetrying
@@ -198,8 +199,9 @@ func New(cfg Config) *App {
 		workspace: ui.NewSignal(cfg.Workspace),
 		prefs:     newPreferences(cfg.PrefsPath),
 	}
-	a.convs = newConversations(d, newSubmissions(a.unsent), a.linked)
-	a.status = newMirror(d, always(Backend.Status), a.linked)
+	a.convs = newConversations(d, newSubmissions(a.unsent), a.deletedElsewhere)
+	// [LIMITATION] a status that could not be read stays as it was, until the Daemon is connected to again.
+	a.status = newMirror(d, always(Backend.Status), func(error) {})
 	a.catalog = newModelCatalog(d, a.workspace, a.catalogAnswered)
 	a.popups = &popups{prefs: a.prefs}
 	a.tasks = newTaskList(a.daemon, a.convs, a.problem)

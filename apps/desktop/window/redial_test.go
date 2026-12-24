@@ -22,7 +22,7 @@ func (startless) Status(context.Context) (contract.Status, error) { return contr
 
 func (startless) Sessions(context.Context) ([]contract.SessionInfo, error) { return nil, errGone }
 
-func (startless) Notices(context.Context, func(contract.Notice)) error { return errGone }
+func (startless) Notices(context.Context, func(), func(contract.Notice)) error { return errGone }
 
 // When the Daemon is gone and a new one does not start, the line over the
 // composer says so in place of "Reconnecting".

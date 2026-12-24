@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -252,11 +253,24 @@ func (cv *conversation) unfollow() {
 	cv.down.Set(false)
 }
 
-// unfollowed takes the error that ended the follow of a conversation. The open
-// one keeps the history it shows and says it. Any other is let go without a
-// word. Either is followed again as it opens, or as the list changes while it
-// runs.
+// followCut follows the open conversation again when its follow ended with an
+// error, once there is a Daemon to ask.
+func (c *conversations) followCut() {
+	if cv := c.byID[c.selected.Peek()]; cv != nil && cv.cut() {
+		c.followNow(cv.id)
+	}
+}
+
+// unfollowed takes the error that ended the follow of a conversation. One that
+// is deleted is let go for good. Else the open one keeps the history it shows
+// and says it, and any other is let go without a word. Either is followed again
+// as it opens, as the list changes while it runs, or as the window has a Daemon
+// again.
 func (c *conversations) unfollowed(cv *conversation, err error) {
+	if client.LossOf(err) == client.LossSession {
+		c.deleted(cv.id)
+		return
+	}
 	if c.selected.Peek() != cv.id {
 		cv.release()
 		return

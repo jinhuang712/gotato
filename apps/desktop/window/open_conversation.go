@@ -95,18 +95,61 @@ func (a *App) remove(id string) {
 			a.problem.Set(problemOf("The conversation could not be deleted", err))
 			return
 		}
-		if cv := a.convs.byID[id]; cv != nil {
-			cv.stop()
-			delete(a.convs.byID, id)
-		}
-		a.unpin(id)
-		if a.convs.selected.Peek() != id {
+		if !a.forget(id) {
 			return
 		}
-		if now := a.stands(); now == asked || now.pane == paneInspection {
+		if a.stands() == asked {
 			a.startNew()
 			return
 		}
-		a.letGoOpen()
+		a.leaveDeleted()
 	})
+}
+
+// deletedElsewhere lets go of a conversation that another Client deleted, as
+// remove does, and says so when the person is in it. What they typed there
+// stays in the composer.
+func (a *App) deletedElsewhere(id string) {
+	// A change of the person's own that is on its way may be the delete.
+	asked := a.convs.sessions.next(id) != nil
+	if !a.forget(id) {
+		return
+	}
+	if a.draft.back.Peek().edits {
+		// [DATA-LOSS] an earlier message that is being changed is taken out of the composer with its conversation.
+		changed := a.draft.Peek()
+		a.draft.stayHere()
+		a.draft.write(over(changed, a.draft.Peek()))
+	}
+	a.leaveDeleted()
+	if !asked {
+		a.problem.Set(lineDeleted)
+	}
+}
+
+// lineDeleted is the line over the composer once the conversation that was open
+// is gone.
+const lineDeleted = "The conversation was deleted."
+
+// forget drops what the window holds of a conversation that is deleted, and
+// reports whether it is the open one, which the caller leaves.
+func (a *App) forget(id string) (open bool) {
+	if cv := a.convs.byID[id]; cv != nil {
+		cv.stop()
+		delete(a.convs.byID, id)
+	}
+	a.unpin(id)
+	a.keepUnsentOf(id)
+	return a.convs.selected.Peek() == id
+}
+
+// leaveDeleted leaves the open conversation, which is deleted, for an empty
+// one. The person stays in what covers it, unless that is a card of the
+// conversation, which goes with it.
+func (a *App) leaveDeleted() {
+	if a.stands().pane == paneInspection {
+		a.startNew()
+		return
+	}
+	a.letGoOpen()
 }

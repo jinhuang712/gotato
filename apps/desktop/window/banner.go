@@ -9,6 +9,10 @@ import (
 // and a new one did not start.
 const lineStartFailed = "The Daemon stopped and a new one did not start. Trying again."
 
+// lineReconnecting is the line over the composer while the connection to the
+// Daemon is being made again.
+const lineReconnecting = "Reconnecting. Your draft is kept."
+
 // bannerLine is the one line over the composer that says what is wrong, and
 // whether it is a problem of the last message, shown in red, or a state of
 // the link, shown in gray.
@@ -43,20 +47,23 @@ func lineIcon(svg *ui.SVG) func() {
 }
 
 // bannerText is the bannerLine of a conversation, or of a new one when cv
-// is nil: what the last message could not do, why the conversation could not be
-// read, or that the Daemon does not answer. A binding that calls it follows what it reads.
+// is nil: what the last message could not do, that the Daemon does not answer,
+// or why the conversation could not be read, which a Daemon that is gone
+// explains. A binding that calls it follows what it reads.
 func (a *App) bannerText(cv *conversation) bannerLine {
 	switch {
 	case cv != nil && cv.problem.Get() != "":
 		return bannerLine{cv.problem.Get(), true}
-	case cv != nil && cv.unread.Get() != "":
-		return bannerLine{cv.unread.Get(), true}
 	case a.problem.Get() != "":
 		return bannerLine{a.problem.Get(), true}
 	case a.link.Get() == linkStartFailed:
 		return bannerLine{text: lineStartFailed}
-	case a.link.Get() != linkUp || (cv != nil && cv.down.Get()):
-		return bannerLine{text: "Reconnecting. Your draft is kept."}
+	case a.link.Get() != linkUp:
+		return bannerLine{text: lineReconnecting}
+	case cv != nil && cv.unread.Get() != "":
+		return bannerLine{cv.unread.Get(), true}
+	case cv != nil && cv.down.Get():
+		return bannerLine{text: lineReconnecting}
 	}
 	return bannerLine{}
 }

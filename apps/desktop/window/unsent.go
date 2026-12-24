@@ -47,6 +47,20 @@ func (a *App) keepUnsure(m unsent) {
 	a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 }
 
+// keepUnsentOf keeps the messages of a conversation that is deleted among those
+// of new ones.
+//
+// [DATA-LOSS] a message shows with its conversation, and nobody opens one that is gone.
+func (a *App) keepUnsentOf(id string) {
+	all := slices.Clone(a.unsent.Peek())
+	for i := range all {
+		if all[i].session == id {
+			all[i].session = ""
+		}
+	}
+	a.unsent.Set(all)
+}
+
 // takeUp puts a message that was not sent in the composer, files and all, over
 // what the person typed since, and reports whether it did. It leaves the
 // keyboard where it is, since a refusal may come while they type elsewhere.
@@ -118,7 +132,7 @@ func (a *App) unsentText() string {
 		return plural(len(here), "message") + " of new conversations were not sent."
 	case len(here) > 1:
 		return plural(len(here), "message") + " were not sent."
-	case elsewhere:
+	case elsewhere && sure:
 		return "The first message of a new conversation was not sent."
 	}
 	return cmp.Or(here[0].why, sentence(failedToSend))

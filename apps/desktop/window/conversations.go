@@ -26,14 +26,18 @@ type conversations struct {
 	followed *ui.Signal[int]
 	// sends are the messages sent from here whose arrival is not known yet.
 	sends *submissions
+	// deleted is called for a conversation that is followed and that the Daemon
+	// has no more.
+	deleted func(id string)
 }
 
 // newConversations returns the conversations before the Daemon listed any.
-// answered follows each answer about the list.
-func newConversations(d *daemon, sends *submissions, answered func(err error)) *conversations {
+func newConversations(d *daemon, sends *submissions, deleted func(id string)) *conversations {
 	return &conversations{
-		daemon:   d,
-		sessions: newMirror(d, always(Backend.Sessions), answered),
+		daemon:  d,
+		deleted: deleted,
+		// [LIMITATION] a list that could not be read stays as it was, and is asked for again with the next notice.
+		sessions: newMirror(d, always(Backend.Sessions), func(error) {}),
 		selected: ui.NewSignal(""),
 		byID:     map[string]*conversation{},
 		followed: ui.NewSignal(0),

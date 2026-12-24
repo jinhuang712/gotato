@@ -276,8 +276,9 @@ func (d *fakeDaemon) Watch(ctx context.Context, id string, w Watcher) error {
 	}
 }
 
-func (d *fakeDaemon) Notices(ctx context.Context, fn func(contract.Notice)) error {
+func (d *fakeDaemon) Notices(ctx context.Context, open func(), fn func(contract.Notice)) error {
 	d.rules.told.Store(&fn)
+	open()
 	<-ctx.Done()
 	return nil
 }

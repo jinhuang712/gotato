@@ -114,8 +114,11 @@ type Backend interface {
 	// was replaced and the Events start over, and Link each time the
 	// connection drops or comes back.
 	Watch(ctx context.Context, session string, w Watcher) error
-	// Notices calls fn for each notice of the Daemon until ctx ends.
-	Notices(ctx context.Context, fn func(contract.Notice)) error
+	// Notices calls open once the Daemon tells its notices, and then fn for
+	// each of them, until ctx ends or the connection drops. What changes after
+	// open was called is told, so what is read from then on does not go stale
+	// unnoticed.
+	Notices(ctx context.Context, open func(), fn func(contract.Notice)) error
 }
 
 // Watcher is what Watch calls. Each function runs on the goroutine that

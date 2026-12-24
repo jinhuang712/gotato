@@ -13,15 +13,14 @@ import (
 // not answer again.
 const retryPause = time.Second
 
-// Start loads what the Daemon lists and follows its notices until the App
-// closes. Call it once, before the window draws.
+// Start follows the Daemon's notices until the App closes, and loads what it
+// lists. Call it once, before the window draws.
 func (a *App) Start() {
 	backend, ok := a.daemon.reach()
 	if !ok {
 		return
 	}
 	a.trackSeen()
-	a.reload()
 	go a.listen(backend)
 }
 
@@ -40,7 +39,7 @@ func (a *App) reload() {
 // catalogAnswered follows an answer about the catalog: the sizes are those of its
 // models, and the first one with no key opens the page to connect a model.
 func (a *App) catalogAnswered(err error) {
-	// [LIMITATION] a catalog that could not be read stays as it was: a Daemon that is gone says so where its state is read.
+	// [LIMITATION] a catalog that could not be read stays as it was: a Daemon that is gone says so where its notices are followed.
 	if err != nil {
 		return
 	}
@@ -52,42 +51,32 @@ func (a *App) catalogAnswered(err error) {
 	}
 }
 
-// listen follows the Daemon's notices. When the connection drops it says
-// so, waits, and loads everything again once the Daemon answers.
+// listen follows the Daemon's notices. When the connection drops it says so,
+// waits, and connects again. Nothing else sets how the connection stands, so
+// the window says that it is up only while a change would be told.
 func (a *App) listen(backend Backend) {
 	for a.daemon.ctx.Err() == nil {
-		err := backend.Notices(a.daemon.ctx, func(n contract.Notice) {
+		err := backend.Notices(a.daemon.ctx, func() { a.daemon.post(a.linked) }, func(n contract.Notice) {
 			a.daemon.post(func() { a.noticed(n) })
 		})
 		if a.daemon.ctx.Err() != nil {
 			return
 		}
-		a.daemon.post(func() {
-			a.lost(err)
-			if err != nil {
-				a.status.learn(func(status contract.Status) contract.Status {
-					status.PID = 0
-					return status
-				})
-			}
-		})
+		a.daemon.post(func() { a.lost(err) })
 		select {
 		case <-a.daemon.ctx.Done():
 			return
 		case <-time.After(retryPause):
 		}
-		a.daemon.post(a.reload)
 	}
 }
 
-// linked notes how the Daemon answered. With err the connection is made again,
-// and when no Daemon answers and none started, the window says so.
-func (a *App) linked(err error) {
-	if err == nil {
-		a.link.Set(linkUp)
-		return
-	}
-	a.lost(err)
+// linked notes that the Daemon tells its notices, and reads all that the window
+// shows of it. What was read sooner could have changed without a word.
+func (a *App) linked() {
+	a.link.Set(linkUp)
+	a.reload()
+	a.convs.followCut()
 }
 
 // lost notes that the connection dropped, with why when that is known.

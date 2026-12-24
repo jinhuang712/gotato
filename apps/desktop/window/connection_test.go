@@ -1,0 +1,128 @@
+package window
+
+import (
+	"context"
+	"sync/atomic"
+	"testing"
+
+	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
+
+	"github.com/egoist/mygo/ui"
+)
+
+// tellingDaemon is a Daemon that answers every question, and tells its notices
+// as the test says.
+type tellingDaemon struct {
+	*fakeDaemon
+
+	// asked has a value for each time the window asks for the notices. The test
+	// answers with an error in refuse, or with a channel in tell, whose end
+	// drops the connection.
+	asked  chan struct{}
+	refuse chan error
+	tell   chan chan struct{}
+	// told says that the notices are told now, and unseen counts the lists read
+	// while they are not.
+	told   atomic.Bool
+	unseen atomic.Int32
+}
+
+func (d *tellingDaemon) Sessions(ctx context.Context) ([]contract.SessionInfo, error) {
+	if !d.told.Load() {
+		d.unseen.Add(1)
+	}
+	return d.fakeDaemon.Sessions(ctx)
+}
+
+func (d *tellingDaemon) Notices(ctx context.Context, open func(), _ func(contract.Notice)) error {
+	select {
+	case d.asked <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	select {
+	case err := <-d.refuse:
+		return err
+	case over := <-d.tell:
+		d.told.Store(true)
+		defer d.told.Store(false)
+		open()
+		select {
+		case <-over:
+		case <-ctx.Done():
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// newTellingRig is a window on a tellingDaemon that lists one conversation.
+func newTellingRig(t *testing.T) (*rig, *tellingDaemon) {
+	t.Helper()
+	fake := &fakeDaemon{keySet: true, events: make(chan core.Event, 1), cut: make(chan error), listed: []contract.SessionInfo{{ID: "s1", Title: "A task"}}}
+	d := &tellingDaemon{fakeDaemon: fake, asked: make(chan struct{}), refuse: make(chan error), tell: make(chan chan struct{})}
+	r := &rig{t: t, daemon: fake, posts: make(chan func(), 256)}
+	r.app = New(Config{Backend: d, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
+	t.Cleanup(r.app.Close)
+	r.tt = ui.NewTesterWith(r.app.View, rigWidth, rigHeight, ui.TesterOptions{})
+	r.app.Start()
+	return r, d
+}
+
+// opens has the Daemon tell its notices, and gives what drops the connection.
+func (d *tellingDaemon) opens() (drop func()) {
+	<-d.asked
+	over := make(chan struct{})
+	d.tell <- over
+	return func() { close(over) }
+}
+
+// The window reads what it shows once it is told of changes, and never sooner:
+// a change between the two would not show. Until then the connection is not up,
+// whatever else the Daemon answers.
+func TestTheWindowReadsOnceItIsTold(t *testing.T) {
+	r, d := newTellingRig(t)
+	<-d.asked
+	d.refuse <- &client.Error{Code: contract.RuntimeCodeDraining, Message: "draining", NotRun: true}
+	r.pump("the window says that it connects again", func() bool { return r.shows(lineReconnecting) })
+	drop := d.opens()
+	r.pump("the list", func() bool { return len(r.app.convs.sessions.Peek()) == 1 })
+	if n := d.unseen.Load(); n != 0 {
+		t.Errorf("the window read the list %d times while no change would be told", n)
+	}
+	if r.app.link.Peek() != linkUp || r.shows(lineReconnecting) {
+		t.Errorf("the notices are told, and the window shows %q", r.tt.Texts())
+	}
+	drop()
+	r.pump("the window says that it connects again", func() bool { return r.shows(lineReconnecting) })
+}
+
+// A conversation whose follow ended because no Daemon could be had is followed
+// again once there is one, and until then the window says what is wrong once.
+func TestAConversationComesBackWithItsDaemon(t *testing.T) {
+	r, d := newTellingRig(t)
+	drop := d.opens()
+	r.pump("the list", func() bool { return len(r.app.convs.sessions.Peek()) == 1 })
+	r.app.open("s1")
+	cv := r.app.convs.byID["s1"]
+	r.pump("the conversation is read", func() bool { return cv.read.Peek() })
+
+	drop()
+	r.daemon.cut <- errGone
+	r.pump("the follow ends", func() bool { return cv.feed == nil })
+	<-d.asked
+	d.refuse <- errGone
+	r.pump("the line of a failed start", func() bool { return r.shows(lineStartFailed) })
+	if r.shows("could not be read") {
+		t.Errorf("the window says twice what is wrong: %q", r.tt.Texts())
+	}
+
+	d.opens()
+	r.pump("the conversation is followed again", func() bool { return cv.feed != nil && !cv.cut() })
+	if r.shows(lineStartFailed) || r.shows(lineReconnecting) {
+		t.Errorf("the Daemon is back, and the window shows %q", r.tt.Texts())
+	}
+}

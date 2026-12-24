@@ -27,14 +27,16 @@ func (r *Remote) Watch(ctx context.Context, session string, w Watcher) error {
 	})
 }
 
-// Notices calls fn for each notice of the Daemon until ctx ends or the
-// connection drops.
-func (r *Remote) Notices(ctx context.Context, fn func(contract.Notice)) error {
+// Notices calls open once the stream of the Daemon's notices is open, which its
+// answer says, and then fn for each notice until ctx ends or the connection
+// drops.
+func (r *Remote) Notices(ctx context.Context, open func(), fn func(contract.Notice)) error {
 	notices, err := r.Client.Notices(ctx)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = notices.Close() }()
+	open()
 	for {
 		n, err := notices.Next(ctx)
 		if errors.Is(err, io.EOF) {

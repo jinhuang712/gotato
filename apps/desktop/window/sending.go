@@ -199,8 +199,11 @@ func (a *App) queue(backend Backend, id string, m contract.Message) {
 func (a *App) sent(id string, p contract.Prompt, err error) {
 	arrived := a.convs.sends.answered(p.RequestID)
 	cv, m := a.convs.byID[id], unsent{session: id, text: p.Text, files: p.Attachments}
+	if cv == nil {
+		// The conversation was deleted meanwhile, and forget keeps its messages so too.
+		m.session = ""
+	}
 	switch {
-	case cv == nil:
 	case err == nil || arrived:
 		a.handing.dropSent()
 	case client.NotRun(err):
@@ -234,10 +237,13 @@ func notSent(err error) string {
 }
 
 // refused takes note that the Daemon refused a message, and returns why, or
-// "" when the line over the composer already says what to do.
+// "" when the line over the composer already says what to do. cv is nil when
+// the conversation is deleted.
 func (a *App) refused(cv *conversation, text string, err error) string {
 	delete(a.handing.sent, sentKey(text))
-	cv.place.sending = false
+	if cv != nil {
+		cv.place.sending = false
+	}
 	if a.models.unconnected() && client.IsCode(err, contract.CodeNoKey) {
 		return ""
 	}
