@@ -1,69 +1,106 @@
 package main
 
-import "math"
+import (
+	"cmp"
+	"math"
 
-// costs is what trials cost, by task, to estimate a trial before it ends:
-// the trials that ended, and the costs known before, such as a baseline's.
-type costs struct {
-	ended, known map[string][]float64
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
+)
+
+// pricedModel is a model with its rates.
+type pricedModel struct {
+	name  string
+	rates catalog.Rates
 }
+
+// spending is what one trial of a task cost, on its model, with the tokens its
+// requests named.
+type spending struct {
+	model pricedModel
+	task  string
+	usage models.Usage
+	usd   float64
+}
+
+// spendingOf is what t cost, usd.
+func spendingOf(t trial, usd float64) spending {
+	s := spending{model: pricedModel{name: t.Trace.Env.Model}, task: t.Task, usd: usd}
+	if t.Trace.Env.Rates != nil {
+		s.model.rates = *t.Trace.Env.Rates
+	}
+	for _, r := range t.Trace.Requests {
+		if r.Usage != nil {
+			s.usage = s.usage.Add(*r.Usage)
+		}
+	}
+	return s
+}
+
+// on is what the trial would have cost on m: the same tokens at the prices of m.
+// [LIMITATION] with no rates of one of the two models there is no ratio, and the cost is taken as it is.
+func (s spending) on(m pricedModel) float64 {
+	if s.model.name == m.name {
+		return s.usd
+	}
+	usage := cmp.Or(s.usage, models.Usage{InputTokens: 1, OutputTokens: 1})
+	// The usage adds up every request, while a tier goes by the size of one.
+	was := catalog.Rates{Prices: s.model.rates.Prices}.Cost(usage)
+	is := catalog.Rates{Prices: m.rates.Prices}.Cost(usage)
+	if was == 0 || is == 0 {
+		return s.usd
+	}
+	return s.usd * is / was
+}
+
+// costs is what trials cost, to estimate a trial before it ends: the trials
+// that ended, and those known before, such as a baseline's.
+type costs struct{ ended, known []spending }
 
 // costsOf is the costs of a run's trials, known before any other ends.
 func costsOf(r *run) *costs {
 	c := &costs{}
 	for _, t := range r.trials {
 		if t.Metrics.CostUSD != nil {
-			c.know(t.Task, *t.Metrics.CostUSD)
+			c.known = append(c.known, spendingOf(t, *t.Metrics.CostUSD))
 		}
 	}
 	return c
 }
 
-// add counts a trial of task that cost cost.
-func (c *costs) add(task string, cost float64) {
-	if c.ended == nil {
-		c.ended = map[string][]float64{}
-	}
-	c.ended[task] = append(c.ended[task], cost)
-}
-
-// know counts cost as known of a trial of task before any ends.
-func (c *costs) know(task string, cost float64) {
-	if c.known == nil {
-		c.known = map[string][]float64{}
-	}
-	c.known[task] = append(c.known[task], cost)
-}
-
-// estimate is what a trial of task is likely to cost: the mean of its
-// trials that ended, or else of its known costs, or else of every trial that
-// ended, or else of every known cost. A known cost is raised by drift. With
-// none of them it is +Inf, so that a trial of a cost unknown runs alone until
-// it ends.
-func (c *costs) estimate(task string) float64 {
-	ended, known := c.ended[task], c.known[task]
-	switch {
-	case len(ended) > 0:
-		return mean(ended)
-	case len(known) > 0:
-		return mean(known) * c.drift()
-	case len(c.ended) > 0:
-		return mean(allOf(c.ended))
-	case len(c.known) > 0:
-		return mean(allOf(c.known))
+// estimate is what a trial of task on m is likely to cost: the mean of the
+// trials nearest to it, which are those of the task on m, then of the task on
+// any model, then of any task on m, then all. Among them the trials that ended
+// go before the known ones, whose cost is raised by drift. With none it is
+// +Inf, so that a trial of a cost unknown runs alone until it ends.
+func (c *costs) estimate(task string, m pricedModel) float64 {
+	drift := c.drift(m)
+	for _, near := range []func(spending) bool{
+		func(s spending) bool { return s.task == task && s.model.name == m.name },
+		func(s spending) bool { return s.task == task },
+		func(s spending) bool { return s.model.name == m.name },
+		func(spending) bool { return true },
+	} {
+		if usd, ok := meanOn(m, c.ended, near); ok {
+			return usd
+		}
+		if usd, ok := meanOn(m, c.known, near); ok {
+			return usd * drift
+		}
 	}
 	return math.Inf(1)
 }
 
 // drift is how many times what was known of their tasks the trials that ended
-// cost, and at least 1: a run whose trials cost more than those of its
+// on m cost, and at least 1: a run whose trials cost more than those of its
 // baseline is taken to go on so, and one whose trials cost less may not.
-func (c *costs) drift() float64 {
+func (c *costs) drift(m pricedModel) float64 {
 	ended, known := 0.0, 0.0
-	for task, costs := range c.ended {
-		if before := c.known[task]; len(before) > 0 {
-			ended += mean(costs)
-			known += mean(before)
+	for _, s := range c.ended {
+		before, ok := meanOn(m, c.known, func(k spending) bool { return k.task == s.task })
+		if ok && s.model.name == m.name {
+			ended += s.usd
+			known += before
 		}
 	}
 	if known == 0 {
@@ -72,20 +109,15 @@ func (c *costs) drift() float64 {
 	return max(1, ended/known)
 }
 
-// allOf is every cost of byTask.
-func allOf(byTask map[string][]float64) []float64 {
-	var all []float64
-	for _, costs := range byTask {
-		all = append(all, costs...)
+// meanOn is the mean on m of the spendings that near picks, or false when it
+// picks none.
+func meanOn(m pricedModel, all []spending, near func(spending) bool) (float64, bool) {
+	sum, n := 0.0, 0
+	for _, s := range all {
+		if near(s) {
+			sum += s.on(m)
+			n++
+		}
 	}
-	return all
-}
-
-// mean is the mean of values, which are not empty.
-func mean(values []float64) float64 {
-	sum := 0.0
-	for _, v := range values {
-		sum += v
-	}
-	return sum / float64(len(values))
+	return sum / float64(max(n, 1)), n > 0
 }

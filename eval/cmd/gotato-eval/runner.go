@@ -52,6 +52,18 @@ type runner struct {
 	checkLimit time.Duration
 }
 
+// priced is the model the runner plays on, with its rates.
+func (r *runner) priced() pricedModel {
+	m := pricedModel{name: r.env.Model}
+	if r.env.Rates != nil {
+		m.rates = *r.env.Rates
+	}
+	return m
+}
+
+// signsIn reports whether the runner's model is reached through a sign-in.
+func (r *runner) signsIn() bool { return adapter.SignsIn(r.env.Model) }
+
 // unansweredError is a trial in which the model answered no request, so that
 // it says nothing about the agent: why, as the agent said it.
 type unansweredError struct{ why string }

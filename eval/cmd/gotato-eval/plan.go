@@ -34,7 +34,7 @@ type changePlan struct {
 }
 
 // prepare finds the change's fork and what it plays, and prints the comparisons
-// with their cost at the baseline's cost per trial.
+// with their cost, estimated from the baseline's.
 func (p *changePlan) prepare(ctx context.Context, f changedFlags, out io.Writer) error {
 	files, base, err := changedFiles(ctx, p.repo, f.base)
 	if err != nil {
@@ -153,11 +153,12 @@ func without(tasks, played []task.Task) []task.Task {
 	return kept
 }
 
-// cost is what both sides of c cost at the baseline's cost per trial.
+// cost is what both sides of c cost at the baseline's cost per trial, taken at
+// the rates of c's model.
 func (p *changePlan) cost(c comparison) float64 {
 	oneSide := 0.0
 	for _, t := range c.tasks {
-		oneSide += p.costs.estimate(t.ID) * float64(p.trials)
+		oneSide += p.costs.estimate(t.ID, pricedModel{name: c.model, rates: c.rates}) * float64(p.trials)
 	}
 	return 2 * oneSide
 }

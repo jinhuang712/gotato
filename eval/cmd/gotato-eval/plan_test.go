@@ -25,6 +25,16 @@ func TestThePlanCostsTasksAtTheBaselinesCostPerTrial(t *testing.T) {
 	}
 }
 
+// A comparison on another model than the baseline's is planned at that model's
+// rates.
+func TestThePlanCostsAComparisonAtItsModelsRates(t *testing.T) {
+	p := changePlan{trials: 3, costs: costsOf(&run{trials: []trial{cheapTrial("a")}})}
+	c := comparison{model: "p/m", rates: catalog.Rates{Input: 1}, tasks: stubTasks(t, "a")}
+	if got := p.cost(c); math.Abs(got-6) > 1e-9 {
+		t.Errorf("6 trials of $1 are planned at $%v", got)
+	}
+}
+
 // The newest baseline is the kept run whose trials were played last, whatever
 // its name and its time zone.
 func TestNewestBaseline(t *testing.T) {

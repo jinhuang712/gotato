@@ -6,11 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"sync"
 	"time"
 
-	"github.com/jinhuang712/gotato/eval/adapter"
 	"github.com/jinhuang712/gotato/eval/task"
 )
 
@@ -87,7 +87,7 @@ func (p *pool) play(ctx context.Context, all []slot) error {
 		if err := p.wait(ctx, s); err != nil {
 			wg.Wait()
 			if errors.Is(err, errCostCap) {
-				fmt.Fprintf(p.log, "stopped: %s spent of the $%.2f cap; %d of %d trials not started\n", cost(p.spent), p.maxCost, len(all)-i, len(all))
+				fmt.Fprintln(p.log, p.stopped(len(all)-i, len(all)))
 			}
 			return err
 		}
@@ -121,7 +121,7 @@ func (p *pool) ready(ctx context.Context, s slot) (bool, error) {
 	p.mu.Lock()
 	failed, running := p.failed, len(p.running)
 	committed := p.spent + p.runningCost()
-	alone := adapter.SignsIn(s.runner.env.Model) && p.runs(s.runner.env.Model)
+	alone := s.runner.signsIn() && slices.ContainsFunc(p.running, func(t *runningTrial) bool { return t.runner.signsIn() })
 	p.mu.Unlock()
 	switch {
 	case failed != nil:
@@ -132,7 +132,7 @@ func (p *pool) ready(ctx context.Context, s slot) (bool, error) {
 		return false, errCostCap
 	case committed >= p.maxCost:
 		return false, nil
-	// [SECURITY] two processes that renew one sign-in at once can lose it, so its trials run one at a time.
+	// [SECURITY] two processes that renew one sign-in at once can lose it, so the trials that use it run one at a time, whatever their models.
 	case alone:
 		return false, nil
 	}
@@ -174,10 +174,7 @@ func (p *pool) end(ended *runningTrial, t trial, err error) {
 		p.failed = cmp.Or(p.failed, err)
 		return
 	}
-	if t.Metrics.CostUSD != nil {
-		p.spent += *t.Metrics.CostUSD
-		p.costs.add(t.Task, *t.Metrics.CostUSD)
-	}
+	p.charge(t, r.priced())
 	p.note(ended.slot, t.note())
 }
 
@@ -204,12 +201,33 @@ func (p *pool) wake() {
 func (p *pool) runningCost() float64 {
 	sum := 0.0
 	for _, t := range p.running {
-		sum += p.costs.estimate(t.task.ID)
+		sum += p.costs.estimate(t.task.ID, t.runner.priced())
 	}
 	return sum
 }
 
-// runs reports whether a trial of model is running; the caller holds mu.
-func (p *pool) runs(model string) bool {
-	return slices.ContainsFunc(p.running, func(t *runningTrial) bool { return t.runner.env.Model == model })
+// charge counts what t cost on m toward the cap, and as what its task costs. A
+// cost that is not known, or not whole, counts at the estimate of one when that
+// is more; the caller holds mu.
+func (p *pool) charge(t trial, m pricedModel) {
+	usd := p.costs.estimate(t.Task, m)
+	if known := t.Metrics.CostUSD; known != nil {
+		whole := t.Metrics.UnpricedRequests+t.Metrics.UnpricedSubagents == 0
+		if whole || math.IsInf(usd, 1) || usd < *known {
+			usd = *known
+		}
+	}
+	p.spent += usd
+	if !math.IsInf(usd, 1) {
+		p.costs.ended = append(p.costs.ended, spendingOf(t, usd))
+	}
+}
+
+// stopped is the line that says why the cap left trials of all unstarted.
+func (p *pool) stopped(left, all int) string {
+	why := cost(p.spent) + " spent of"
+	if math.IsInf(p.spent, 1) {
+		why = "the cost of a trial is not known, so nothing holds"
+	}
+	return fmt.Sprintf("stopped: %s the $%.2f cap; %d of %d trials not started", why, p.maxCost, left, all)
 }

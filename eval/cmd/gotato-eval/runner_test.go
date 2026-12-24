@@ -29,6 +29,8 @@ type stubAdapter struct {
 	solved string
 	final  string
 	block  bool
+	// mute leaves the tokens of the request out.
+	mute bool
 	// silent is what an agent that got no answer from the model says.
 	silent string
 	runs   atomic.Int32
@@ -59,6 +61,9 @@ func (s *stubAdapter) Run(ctx context.Context, job adapter.Job) (adapter.Result,
 		Requests: []trace.Request{{Usage: &models.Usage{InputTokens: 1_000_000}}},
 		Final:    trace.Final{Text: s.final, Status: trace.StatusCompleted},
 		Process:  process,
+	}
+	if s.mute {
+		tr.Requests[0].Usage = nil
 	}
 	return adapter.Result{Trace: tr}, nil
 }
