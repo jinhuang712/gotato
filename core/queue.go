@@ -125,8 +125,11 @@ func (s *Session) reject(ctx context.Context, c control, why RejectWhy, err erro
 // drop reports a message that waited, or was reported to, and that no Run will
 // take.
 func (s *Session) drop(c control, why DropWhy) {
+	// [LIVENESS] a Journal that does not answer cannot hold Close, which drops what still waits.
+	ctx, cancel := finalContext(context.Background())
+	defer cancel()
 	// [LIMITATION] the message_dropped is best effort: nobody waits for it, and one the Journal refuses leaves its message_queued open in the Record.
-	_ = s.write(context.Background(), c.dropped(s.nowHeader(), why))
+	_ = s.write(ctx, c.dropped(s.nowHeader(), why))
 }
 
 // droppedError is the error of an operation whose message was dropped as it

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
@@ -245,14 +246,19 @@ func TestAbortAfterTheRunBeganToEndStoresNothing(t *testing.T) {
 	}
 }
 
-// stalledJournal never finishes a write of a queued message until its ctx ends.
-type stalledJournal struct{ journalTranscript }
+// stalledJournal never finishes a write of an Event of the kind stalls until its
+// ctx ends.
+type stalledJournal struct {
+	journalTranscript
+
+	stalls EventKind
+}
 
 func (j *stalledJournal) Capabilities() Capabilities { return Capabilities{Journal: j} }
 
 func (j *stalledJournal) Write(ctx context.Context, events []Event) ([]Event, error) {
 	for _, event := range events {
-		if event.Kind() == EventKindMessageQueued {
+		if event.Kind() == j.stalls {
 			<-ctx.Done()
 			return nil, ctx.Err()
 		}
@@ -264,7 +270,7 @@ func (j *stalledJournal) Write(ctx context.Context, events []Event) ([]Event, er
 // store does not hold the caller past its deadline.
 func TestSteerHonorsItsContext(t *testing.T) {
 	t.Parallel()
-	session, err := NewSession(context.Background(), WithModel(&testModel{}), WithTranscript(&stalledJournal{}))
+	session, err := NewSession(context.Background(), WithModel(&testModel{}), WithTranscript(&stalledJournal{stalls: EventKindMessageQueued}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,6 +289,25 @@ func TestSteerHonorsItsContext(t *testing.T) {
 	if !models.IsCode(err, models.CodeDeadlineExceeded) || time.Since(started) > 2*time.Second {
 		t.Fatalf("FollowUp over a stalled store = %v after %v, want deadline_exceeded", err, time.Since(started))
 	}
+}
+
+// Close reports what still waited as dropped, and a Journal that does not answer
+// does not hold it for good.
+func TestCloseGivesUpOnAStalledJournal(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		session, err := NewSession(t.Context(), WithModel(&testModel{}), WithTranscript(&stalledJournal{stalls: EventKindMessageDropped}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := session.FollowUp(t.Context(), models.UserMessage("waits")); err != nil {
+			t.Fatal(err)
+		}
+		// On the clock of the bubble the wait takes no time; one with no end is a deadlock.
+		if err := session.Close(t.Context()); err != nil {
+			t.Error(err)
+		}
+	})
 }
 
 // runSpanKinds lists an Event stream as kind@run, so a test reads where each
