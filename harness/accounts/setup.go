@@ -100,8 +100,12 @@ func providersOf(src catalog.Source, st stated, api string, also []string) (map[
 }
 
 // choose sets chosen: the person's default, else the cheapest model offered,
-// with an effort the model takes.
+// with an effort the model takes. A choice of the person's that offers nothing
+// is a problem.
 func (s *setup) choose() {
+	if len(s.settings.Show) > 0 && len(s.shown()) == 0 && s.connected() {
+		s.problems = append(s.problems, contract.ModelsFile+": "+keyShow+" names only models of providers that are not connected, so the newest models of the connected ones are offered")
+	}
 	stated := s.settings.Default
 	found, ok := s.connectedModel(stated.Model)
 	if !ok && stated.Model != "" {
@@ -129,6 +133,12 @@ func (s *setup) connectedModel(id string) (provider.Found, bool) {
 	return found, ok && found.Account.Connected()
 }
 
+// offers reports whether a provider that is connected has the model of an ID.
+func (s *setup) offers(id string) bool {
+	_, ok := s.connectedModel(id)
+	return ok
+}
+
 // known is the model of an ID, or the refusal of a change that names one no
 // provider has.
 func (s *setup) known(id string) (provider.Found, error) {
@@ -139,16 +149,24 @@ func (s *setup) known(id string) (provider.Found, error) {
 	return found, nil
 }
 
-// offered are the models the selector offers: the ones the person shows,
-// else the newest of each connected provider, newest first.
-func (s *setup) offered() []contract.ModelInfo {
+// shown are the models of connected providers that the person shows. It is
+// empty when they name none, and also when the providers of all they name are
+// not connected.
+func (s *setup) shown() []contract.ModelInfo {
 	var out []contract.ModelInfo
-	if len(s.settings.Show) > 0 {
-		for _, id := range s.settings.Show {
-			if found, ok := s.connectedModel(id); ok {
-				out = append(out, infoOf(found))
-			}
+	for _, id := range s.settings.Show {
+		if found, ok := s.connectedModel(id); ok {
+			out = append(out, infoOf(found))
 		}
+	}
+	return out
+}
+
+// offered are the models the selector offers: the ones shown, else the newest
+// of each connected provider, newest first.
+func (s *setup) offered() []contract.ModelInfo {
+	out := s.shown()
+	if len(out) > 0 {
 		return out
 	}
 	for _, a := range s.providers {

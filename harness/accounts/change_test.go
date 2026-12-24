@@ -122,6 +122,36 @@ func TestChoicesKeepThePersonsProviders(t *testing.T) {
 	}
 }
 
+// The last model shown is not hidden, since no list means the newest of each
+// provider: with models of an unconnected provider beside it as without. The
+// others can be hidden, and one that is not shown is no last one.
+func TestTheLastShownModelStays(t *testing.T) {
+	for _, tc := range []struct {
+		name, show, hide string
+		refused          bool
+		want             []string
+	}{
+		{"alone", `["anthropic/a1"]`, "anthropic/a1", true, []string{"anthropic/a1"}},
+		{"beside an unconnected one", `["deepseek/deepseek-flash", "anthropic/a1"]`, "anthropic/a1", true, []string{"anthropic/a1"}},
+		{"beside another", `["anthropic/a1", "anthropic/a2"]`, "anthropic/a1", false, []string{"anthropic/a2"}},
+		{"of a list that offers none", `["deepseek/deepseek-flash"]`, "anthropic/a5", false, []string{"anthropic/a4", "anthropic/a3", "anthropic/a2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			a := accountsIn(t, dir)
+			write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+			write(t, dir, contract.ModelsFile, `{"show": `+tc.show+`}`)
+			err := a.ShowModel(contract.ShowModel{Model: tc.hide})
+			if models.IsCode(err, models.CodeInvalidArgument) != tc.refused || !tc.refused && err != nil {
+				t.Errorf("hiding %s = %v, want refused %v", tc.hide, err, tc.refused)
+			}
+			if got := ids(a.Catalog().Models); !slices.Equal(got, tc.want) {
+				t.Errorf("offered = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // A models file that does not parse is never written over.
 func TestABrokenModelsFileIsKept(t *testing.T) {
 	dir := t.TempDir()

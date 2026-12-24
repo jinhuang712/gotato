@@ -139,6 +139,24 @@ func TestTheModelsFileStatesTheChoices(t *testing.T) {
 	}
 }
 
+// A list of shown models that no connected provider has offers what no list
+// does, and is a problem.
+func TestAListOfUnconnectedModelsCountsAsNone(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, contract.ModelsFile, `{"show": ["deepseek/deepseek-flash"]}`)
+	if s := setupIn(testCatalog(), dir, env{}.get); len(s.problems) != 0 || len(s.offered()) != 0 {
+		t.Errorf("with no key: problems %q, offered %v", s.problems, ids(s.offered()))
+	}
+	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+	s := setupIn(testCatalog(), dir, env{}.get)
+	if got := ids(s.offered()); !slices.Equal(got, []string{"anthropic/a5", "anthropic/a4", "anthropic/a3", "anthropic/a2"}) || s.chosen.Model == "" {
+		t.Errorf("offered = %v, default %q; want the newest of the connected provider", got, s.chosen.Model)
+	}
+	if len(s.problems) != 1 || !strings.Contains(s.problems[0], "show") {
+		t.Errorf("problems = %q, want one of the list", s.problems)
+	}
+}
+
 // A models file that does not parse is a problem, and the keys still work.
 func TestABrokenModelsFileIsAProblem(t *testing.T) {
 	dir := t.TempDir()
