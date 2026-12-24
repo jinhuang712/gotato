@@ -145,11 +145,7 @@ func workOn(histories []History, m Model) work {
 		w.model.Retention = shortRetention
 	}
 	for _, h := range histories {
-		for _, r := range h.requests {
-			if r.model == m.ID {
-				w.front = max(w.front, r.front)
-			}
-		}
+		w.front = max(w.front, h.frontOn(m.ID))
 	}
 	for _, h := range histories {
 		w.rows = append(w.rows, w.rowsOf(h)...)
@@ -164,6 +160,17 @@ func workOn(histories []History, m Model) work {
 	count := float64(max(w.count, 1))
 	w.meanStep, w.meanOut = max(1, step/count), out/count
 	return w
+}
+
+// frontOn is the largest front of the requests that ran on the model.
+func (h History) frontOn(model string) float64 {
+	front := 0.0
+	for _, r := range h.requests {
+		if r.model == model {
+			front = max(front, r.front)
+		}
+	}
+	return front
 }
 
 // rowsOf are the rows of one Session's requests that ran on the model.

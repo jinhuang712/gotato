@@ -51,21 +51,7 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 			draft.Set(statedWords(now))
 		}
 	})
-	commit := func() {
-		if now := ui.Untrack(size); saysSize(draft.Peek(), now) {
-			draft.Set(statedWords(now))
-			if m.form.problem.Peek() == noSize {
-				m.form.asks()
-			}
-			return
-		}
-		tokens, ok := parseSize(draft.Peek())
-		if !ok {
-			m.mistyped(noSize)
-			return
-		}
-		m.setSize(id, tokens)
-	}
+	commit := func() { m.commitSize(id, draft, ui.Untrack(size)) }
 	in := ui.TextInputBase(draft).Placeholder(func() string { return defaultWords(size()) })
 	in.OnSubmit(commit)
 	in.Key("size-"+id).Label("Compacted past, for "+name).
@@ -78,6 +64,23 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 				commit()
 			}
 		})
+}
+
+// commitSize states what a size box holds, unless that is the size in force.
+func (m *modelsView) commitSize(id string, draft *ui.Signal[string], now contract.SoftCeiling) {
+	if saysSize(draft.Peek(), now) {
+		draft.Set(statedWords(now))
+		if m.form.problem.Peek() == noSize {
+			m.form.asks()
+		}
+		return
+	}
+	tokens, ok := parseSize(draft.Peek())
+	if !ok {
+		m.mistyped(noSize)
+		return
+	}
+	m.setSize(id, tokens)
 }
 
 // setSize states the size of a model, and says on the page why it was refused.

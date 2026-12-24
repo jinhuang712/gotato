@@ -124,18 +124,26 @@ func (a *App) unsentText() string {
 	sure := slices.ContainsFunc(here, func(m unsent) bool { return !m.unsure() })
 	unsure := slices.ContainsFunc(here, func(m unsent) bool { return m.unsure() })
 	switch {
-	case len(here) > 1 && unsure && !sure:
-		return unknownArrival + "these " + plural(len(here), "message") + " arrived."
-	case len(here) > 1 && unsure:
-		return plural(len(here), "message") + " were not sent, or may not have arrived."
-	case len(here) > 1 && elsewhere:
-		return plural(len(here), "message") + " of new conversations were not sent."
-	case len(here) > 1:
-		return plural(len(here), "message") + " were not sent."
-	case elsewhere && sure:
+	case len(here) == 1 && elsewhere && sure:
 		return "The first message of a new conversation was not sent."
+	case len(here) == 1:
+		return cmp.Or(here[0].why, sentence(failedToSend))
 	}
-	return cmp.Or(here[0].why, sentence(failedToSend))
+	return severalUnsent(plural(len(here), "message"), sure, unsure, elsewhere)
+}
+
+// severalUnsent is unsentText for the messages that count names, some of which
+// were surely not sent, or may have arrived.
+func severalUnsent(count string, sure, unsure, elsewhere bool) string {
+	switch {
+	case unsure && !sure:
+		return unknownArrival + "these " + count + " arrived."
+	case unsure:
+		return count + " were not sent, or may not have arrived."
+	case elsewhere:
+		return count + " of new conversations were not sent."
+	}
+	return count + " were not sent."
 }
 
 // givenBack builds the line for the messages that could not go back into the

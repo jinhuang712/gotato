@@ -28,7 +28,8 @@ type Position struct {
 // Stream is a Session's stream: every stored Event after a Position, and then
 // the live Events across Runs. Its methods are not for concurrent use.
 type Stream struct {
-	client *Client
+	// heard takes note of an end that says something of the Daemon.
+	heard  func(error) error
 	frames *frames
 	epoch  string
 	head   uint64
@@ -53,7 +54,7 @@ func (c *Client) Stream(ctx context.Context, session string, from Position) (*St
 	if err != nil {
 		return nil, err
 	}
-	s := &Stream{client: c, frames: frames, epoch: frames.epoch}
+	s := &Stream{heard: c.heard, frames: frames, epoch: frames.epoch}
 	firstCtx, cancelFirst := context.WithTimeout(ctx, streamHandshakeTimeout)
 	first, err := frames.next(firstCtx)
 	cancelFirst()
@@ -104,7 +105,7 @@ func (s *Stream) Next(ctx context.Context) (core.Event, error) {
 		}
 		if end := endOf(fr); end != nil {
 			_ = s.Close()
-			return nil, s.client.heard(end)
+			return nil, s.heard(end)
 		}
 		event, err := core.UnmarshalEvent([]byte(fr.data))
 		if err != nil {

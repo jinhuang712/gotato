@@ -119,10 +119,8 @@ func (cv *conversation) drain(f *feed) {
 	}
 	for _, e := range events {
 		state.Apply(e)
-		if start, ok := e.(core.RunStarted); ok {
-			cv.sends.runStarted(start)
-		}
 	}
+	cv.sends.runsStarted(events)
 	if !anew {
 		ran = cv.happened(events)
 	}

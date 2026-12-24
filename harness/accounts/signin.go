@@ -196,7 +196,13 @@ func (s *signIn) renewFile(ctx context.Context) error {
 	if refused != nil && !unusable(refused) {
 		return sent.served(refused)
 	}
-	_, err = s.file.change(func(r *signInRecord) {
+	return s.keepAnswer(sent, got, refused)
+}
+
+// keepAnswer writes what the refresh token of sent was answered with: the
+// tokens got, or refused, which signs the person out.
+func (s *signIn) keepAnswer(sent signInRecord, got tokens, refused error) error {
+	_, err := s.file.change(func(r *signInRecord) {
 		switch {
 		case r.signedIn() && r.RefreshToken != sent.RefreshToken:
 			// [DATA-LOSS] another process renewed the sign-in or signed in meanwhile; its tokens are kept.

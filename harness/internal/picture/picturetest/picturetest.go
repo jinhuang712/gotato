@@ -27,8 +27,9 @@ func Gradient(width, height int) *image.RGBA {
 func Page(width, height int, fine image.Rectangle) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, width, height))
 	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
-	for x := 100; x+200 < width/2; x += 400 {
-		draw.Draw(img, image.Rect(x, 100, x+200, 300), image.Black, image.Point{}, draw.Src)
+	const margin, square = 100, 200
+	for x := margin; x+square < width/2; x += 2 * square {
+		draw.Draw(img, image.Rect(x, margin, x+square, margin+square), image.Black, image.Point{}, draw.Src)
 	}
 	for y := fine.Min.Y; y < fine.Max.Y; y += 2 {
 		draw.Draw(img, image.Rect(fine.Min.X, y, fine.Max.X, y+1), image.NewUniform(color.Black), image.Point{}, draw.Src)

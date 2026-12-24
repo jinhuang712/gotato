@@ -126,12 +126,8 @@ func (r *chatMessages) message(i int, m chatMessage) *apiError {
 	case "user":
 		r.p.events = append(r.p.events, event{text: chatContentText(m.Content)})
 	case "assistant":
-		// DeepSeek's refusal; its reasoning_content alone is no reply either.
-		if chatContentText(m.Content) == "" && len(m.ToolCalls) == 0 {
-			return openAIErr(http.StatusBadRequest, "Invalid assistant message: content or tool_calls must be set", "", "invalid_request_error")
-		}
-		for _, tc := range m.ToolCalls {
-			r.pending[tc.ID] = true
+		if e := r.assistant(m); e != nil {
+			return e
 		}
 	case "tool":
 		if !r.pending[m.ToolCallID] {
@@ -142,6 +138,19 @@ func (r *chatMessages) message(i int, m chatMessage) *apiError {
 		r.p.events = append(r.p.events, event{toolResult: true, text: chatContentText(m.Content)})
 	}
 	r.seenOther = true
+	return nil
+}
+
+// assistant reads a message of the assistant, whose tool calls wait for their
+// answers from then on.
+func (r *chatMessages) assistant(m chatMessage) *apiError {
+	// DeepSeek's refusal; its reasoning_content alone is no reply either.
+	if chatContentText(m.Content) == "" && len(m.ToolCalls) == 0 {
+		return openAIErr(http.StatusBadRequest, "Invalid assistant message: content or tool_calls must be set", "", "invalid_request_error")
+	}
+	for _, tc := range m.ToolCalls {
+		r.pending[tc.ID] = true
+	}
 	return nil
 }
 

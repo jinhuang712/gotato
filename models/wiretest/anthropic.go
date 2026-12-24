@@ -104,19 +104,18 @@ func (a *anthropicWire) checkContent(http.Header) *apiError {
 
 // holdsBlankText reports whether one of blocks, or a block in a tool_result
 // among them, is a text of white space alone.
-func holdsBlankText(blocks []map[string]any) bool {
-	for _, b := range blocks {
-		if text, isText := b["text"].(string); isText && strings.TrimSpace(text) == "" {
-			return true
-		}
-		inner, _ := b["content"].([]any)
-		for _, v := range inner {
-			if block, isBlock := v.(map[string]any); isBlock && holdsBlankText([]map[string]any{block}) {
-				return true
-			}
-		}
+func holdsBlankText(blocks []map[string]any) bool { return slices.ContainsFunc(blocks, isBlank) }
+
+// isBlank is holdsBlankText for one block.
+func isBlank(block map[string]any) bool {
+	if text, isText := block["text"].(string); isText && strings.TrimSpace(text) == "" {
+		return true
 	}
-	return false
+	inner, _ := block["content"].([]any)
+	return slices.ContainsFunc(inner, func(v any) bool {
+		block, isBlock := v.(map[string]any)
+		return isBlock && isBlank(block)
+	})
 }
 
 // blockIDs returns the field of each block of the kind, "" where it is

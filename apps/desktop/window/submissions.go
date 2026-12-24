@@ -56,10 +56,12 @@ func (l *submissions) answered(request string) (arrived bool) {
 	return arrived
 }
 
-// runStarted takes note of the message whose request started a Run.
-func (l *submissions) runStarted(e core.RunStarted) {
-	if e.RequestID != "" {
-		l.arrived(func(m *unsent) bool { return m.request == e.RequestID })
+// runsStarted takes note of the messages whose requests started Runs in events.
+func (l *submissions) runsStarted(events []core.Event) {
+	for _, e := range events {
+		if start, ok := e.(core.RunStarted); ok && start.RequestID != "" {
+			l.arrived(func(m *unsent) bool { return m.request == start.RequestID })
+		}
 	}
 }
 

@@ -177,19 +177,30 @@ func writeShown(doc *settingsfile.Document, now *setup, m contract.ShowModel) er
 	if m.Shown {
 		list = append(list, m.Model)
 	}
-	if !m.Shown && now.shows(m.Model) && !slices.ContainsFunc(list, now.offers) {
-		// [CONTRACT] a list that offers nothing means the newest of each provider, so it would show the model again, with others.
-		return invalid("%s is the last model shown; show another one before hiding it", m.Model)
-	}
-	if !m.Shown && now.shows(m.Model) && now.isDefault(m.Model) {
-		// [CONTRACT] a Client looks the default up among the models offered, for its efforts, its window and its price.
-		return invalid("%s is the default model; make another one the default before hiding it", m.Model)
+	if !m.Shown && now.shows(m.Model) {
+		if err := mayHide(now, m.Model, list); err != nil {
+			return err
+		}
 	}
 	if len(list) == 0 {
 		doc.Delete(keyShow)
 		return nil
 	}
 	return doc.Set(list, keyShow)
+}
+
+// mayHide refuses to hide a model that must stay shown. left is the list as it
+// is without the model.
+func mayHide(now *setup, model string, left []string) error {
+	switch {
+	case !slices.ContainsFunc(left, now.offers):
+		// [CONTRACT] a list that offers nothing means the newest of each provider, so it would show the model again, with others.
+		return invalid("%s is the last model shown; show another one before hiding it", model)
+	case now.isDefault(model):
+		// [CONTRACT] a Client looks the default up among the models offered, for its efforts, its window and its price.
+		return invalid("%s is the default model; make another one the default before hiding it", model)
+	}
+	return nil
 }
 
 // SetDefault makes a model the default of a new conversation, with the
