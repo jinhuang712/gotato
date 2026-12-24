@@ -246,6 +246,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: A client that takes longer than 30 seconds to read one frame of a stream is cut. A reader of a Session resumes after its last Event; one that holds the stream of a Run ends that Run, as any that drops it does. Such a client held the handler and the server's `Shutdown` for as long as its connection stood.
 - Breaking: The `message` of an error answer is what the `RuntimeError` says, for the person or the program that reads it. It repeated the code, and named the Go packages that the error came through. Before `"not_found: record: not found"`, now `"no such Session"`; `code` says the rest, as it did. No `RuntimeError` of a Gotato package starts with the name of its package any more.
 - Added: `http.WriteError` answers an error of a service's own route as the routes of the API do, with the status of the codes that the service has beside the runtime's.
+- Fixed: A browser that reconnects to a stream it opened with `after` goes on after the last Event it saw. Its `Last-Event-ID` wins over `after` now; `after` won, and the browser got again all that came since it opened the stream.
 
 <a id="runtime-changelog-0-3-0-2026-11-29"></a>
 ## 0.3.0 — 2026-11-29

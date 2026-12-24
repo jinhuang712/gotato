@@ -62,12 +62,13 @@ func TestSessionStreamResumesAfterLastEventID(t *testing.T) {
 		}
 	}
 
-	// The after parameter wins over Last-Event-ID.
-	_, f2, _ := openSession(t, server, id, "?after="+strconv.Itoa(head-1), map[string]string{"Last-Event-ID": "1"})
+	// A browser reconnects to the URL it opened, and its Last-Event-ID is the
+	// later of the two.
+	_, f2, _ := openSession(t, server, id, "?after=1", map[string]string{"Last-Event-ID": strconv.Itoa(head - 1)})
 	startOf(t, f2)
 	stored = readStored(t, f2, 1)
 	if stored[0].number != uint64(head) {
-		t.Fatalf("after=%d resumed at %d", head-1, stored[0].number)
+		t.Fatalf("after Event %d the stream resumed at %d", head-1, stored[0].number)
 	}
 
 	// The same stream carries the Events of a later Run, live, from head+1.

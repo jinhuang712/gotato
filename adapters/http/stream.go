@@ -1,6 +1,7 @@
 package http
 
 import (
+	"cmp"
 	"errors"
 	"io"
 	"net/http"
@@ -20,16 +21,14 @@ type streamStart struct {
 	Head        uint64 `json:"head"`
 }
 
-// fromOf reads where a client's stream starts. The after parameter wins over
-// the Last-Event-ID header that a browser's EventSource sends by itself; the
-// epoch is the record_epoch parameter, or the Record-Epoch
+// fromOf reads where a client's stream starts: after the Last-Event-ID that a
+// browser's EventSource sends as it reconnects, or else the after parameter.
+// The URL of an EventSource stays as it was opened, so the header is the later
+// of the two. The epoch is the record_epoch parameter, or the Record-Epoch
 // header.
 func fromOf(r *http.Request) (host.StreamFrom, error) {
 	var from host.StreamFrom
-	raw := strings.TrimSpace(r.URL.Query().Get("after"))
-	if raw == "" {
-		raw = strings.TrimSpace(r.Header.Get("Last-Event-ID"))
-	}
+	raw := cmp.Or(strings.TrimSpace(r.Header.Get("Last-Event-ID")), strings.TrimSpace(r.URL.Query().Get("after")))
 	if raw != "" {
 		after, err := strconv.ParseUint(raw, 10, 64)
 		if err != nil {

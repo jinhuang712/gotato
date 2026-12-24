@@ -61,7 +61,7 @@ The Session's stream sends the stored Events after a number, from the Record, th
    epoch is not E1, or 40 > head ─▶ 409 cannot_resume, with the current epoch and head
 ```
 
-Each stored Event's number is its position in the Record and its SSE `id`, so a browser resumes on its own. Partial text is sent live and never stored, so it has no `id`, and a client replaces its partial text with the stored reply when it arrives. Partial text is sent only on the writer, so a stream on another instance sees stored Events only. A drain ends a stream with a reconnect event and a spread wait, so clients do not return at once. A client that takes longer than 30 seconds to read a frame is cut, so one that stopped reading holds nothing.
+Each stored Event's number is its position in the Record and its SSE `id`, so a browser resumes on its own: its `Last-Event-ID` wins over the `after` of the URL it opened. Partial text is sent live and never stored, so it has no `id`, and a client replaces its partial text with the stored reply when it arrives. Partial text is sent only on the writer, so a stream on another instance sees stored Events only. A drain ends a stream with a reconnect event and a spread wait, so clients do not return at once. A client that takes longer than 30 seconds to read a frame is cut, so one that stopped reading holds nothing.
 
 <a id="runtime-spec-http-forwarding-to-the"></a>
 ## Forwarding to the writer
