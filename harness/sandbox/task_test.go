@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/processgroup"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -17,7 +18,7 @@ func startTask(t *testing.T, s *Sandbox, command string) string {
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: command, Background: true})
 	wantStatus(t, r, models.ToolResultStatusOK)
 	id, pid, log := r.Metadata[contract.MetaTaskID], r.Metadata[contract.MetaPID], r.Metadata[contract.MetaLog]
-	want := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: %s", id, pid, log, stopHint(pid))
+	want := fmt.Sprintf("Started background task %s (pid %s). Output: %s. Stop it with: %s", id, pid, log, processgroup.StopCommand(s.Tasks()[0].PID))
 	if textOf(r) != want {
 		t.Fatalf("text = %q, want %q", textOf(r), want)
 	}

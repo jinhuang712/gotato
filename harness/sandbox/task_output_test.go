@@ -6,10 +6,12 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/processgroup"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -60,7 +62,11 @@ func TestTaskBytesText(t *testing.T) {
 				t.Fatal(err)
 			}
 			s, _ := newTestSandbox(t)
-			localShellOf(t, s).tasks.list = []*task{{info: contract.TaskInfo{ID: "t", Log: path, Running: c.running}, done: closedChan()}}
+			group, err := processgroup.Start(exec.Command("sleep", "60"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			localShellOf(t, s).tasks.list = []*task{{info: contract.TaskInfo{ID: "t", Log: path, Running: c.running}, group: group, settled: closedChan()}}
 			got := readOutput(t, s, "t", c.from, c.limit)
 			want := contract.TaskOutput{Text: c.text, From: c.start, Next: c.end, Size: int64(len(c.log)), Running: c.running}
 			if got != want {

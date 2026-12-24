@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -64,26 +63,38 @@ func (s *Sandbox) startBackground(req ExecRequest) models.ToolResult {
 	return startedResult(started)
 }
 
-// startedResult tells the model of the task that started: how it is called,
-// where its output goes and how it is stopped, as far as the Executor says.
+// startedResult tells the model of the task that started.
 func startedResult(started BackgroundStart) models.ToolResult {
-	meta := map[string]string{contract.MetaTaskID: started.ID}
-	var b strings.Builder
-	b.WriteString("Started background task " + started.ID)
-	if started.PID > 0 {
-		pid := strconv.Itoa(started.PID)
-		meta[contract.MetaPID] = pid
-		b.WriteString(" (pid " + pid + ")")
+	return tool.OK("Started "+started.text(), started.meta())
+}
+
+// text says how the task is called, where its output goes and how it is
+// stopped, as far as the Executor says.
+func (b BackgroundStart) text() string {
+	text := "background task " + b.ID
+	if b.PID > 0 {
+		text += " (pid " + strconv.Itoa(b.PID) + ")"
 	}
-	b.WriteString(".")
-	if started.Log != "" {
-		meta[contract.MetaLog] = started.Log
-		b.WriteString(" Output: " + started.Log + ".")
+	text += "."
+	if b.Log != "" {
+		text += " Output: " + b.Log + "."
 	}
-	if started.StopHint != "" {
-		b.WriteString(" Stop it with: " + started.StopHint)
+	if b.StopHint != "" {
+		text += " Stop it with: " + b.StopHint
 	}
-	return tool.OK(b.String(), meta)
+	return text
+}
+
+// meta is the metadata of a result that tells of the task.
+func (b BackgroundStart) meta() map[string]string {
+	meta := map[string]string{contract.MetaTaskID: b.ID}
+	if b.PID > 0 {
+		meta[contract.MetaPID] = strconv.Itoa(b.PID)
+	}
+	if b.Log != "" {
+		meta[contract.MetaLog] = b.Log
+	}
+	return meta
 }
 
 // Tasks returns every background task, newest first.
@@ -115,8 +126,8 @@ func (s *Sandbox) Running() int {
 	return n
 }
 
-// StopTask stops the background task id and waits for it to end. A task that
-// already ended is left as it is.
+// StopTask stops the background task id and waits for it to end, or fails when
+// it does not. A task that already ended is left as it is.
 func (s *Sandbox) StopTask(id string) error {
 	if s.backend.background == nil {
 		return fmt.Errorf("%w: %s", errUnknownTask, id)

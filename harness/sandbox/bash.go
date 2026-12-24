@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
@@ -82,7 +83,12 @@ func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress mode
 		return tool.Failed(fmt.Sprintf("Cannot run the command: %v.", err), meta), nil
 	}
 	meta[contract.MetaExitCode] = strconv.Itoa(res.ExitCode)
-	return tool.OK(withExitCode(out.settle(), res.ExitCode), meta), nil
+	text := withExitCode(out.settle(), res.ExitCode)
+	if res.Left != nil {
+		maps.Copy(meta, res.Left.meta())
+		text = withLine(text, "[Still running as "+res.Left.text()+"]")
+	}
+	return tool.OK(text, meta), nil
 }
 
 // newOutput returns the output that collects what the command of req prints.
@@ -119,10 +125,15 @@ func withExitCode(text string, code int) string {
 	if code == 0 {
 		return text
 	}
+	return withLine(text, fmt.Sprintf("[exit code %d]", code))
+}
+
+// withLine is text with line after it, on a line of its own.
+func withLine(text, line string) string {
 	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	return text + fmt.Sprintf("[exit code %d]", code)
+	return text + line
 }
 
 // changedFilesMeta is the metadata of the files a command changed: the first

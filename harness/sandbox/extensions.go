@@ -35,6 +35,9 @@ type ExecResult struct {
 	Changed []contract.ChangedFile
 	// ChangedMore counts additional changed files beyond Changed when already truncated.
 	ChangedMore int
+	// Left is the background task that goes on with what the command left
+	// running, or nil when it left nothing.
+	Left *BackgroundStart
 }
 
 // Executor runs the shell commands of the bash tool. The Sandbox has one of its
@@ -73,10 +76,11 @@ type BackgroundExecutor interface {
 	StartBackground(session models.SessionID, workspace, scratchpad, command string) (BackgroundStart, error)
 	// Tasks returns every task, newest first.
 	Tasks() []contract.TaskInfo
-	// StopTask stops a task and waits for it to end.
+	// StopTask stops a task and waits for it to end. It fails for one that does
+	// not.
 	StopTask(id string) error
 	// ForgetSession stops the tasks of a Session, waits for them and drops
-	// them.
+	// them. It fails when one does not end, since that one still writes.
 	ForgetSession(session models.SessionID) error
 }
 

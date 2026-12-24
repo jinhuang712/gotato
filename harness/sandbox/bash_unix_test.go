@@ -5,7 +5,9 @@ package sandbox
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -76,6 +78,92 @@ func TestBashCancelReturnsOutputBeforeTheKill(t *testing.T) {
 	}
 	if err := syscall.Kill(pid, 0); !errors.Is(err, syscall.ESRCH) {
 		t.Errorf("the shell runs on after Close: %v", err)
+	}
+}
+
+// A server that a foreground command leaves behind is a background task like any
+// other: the result names it, its log takes what it prints from then on, and it
+// ends with the Session.
+func TestWhatAForegroundCommandLeavesIsATask(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	r := call(t, s, contract.ToolBash, contract.BashArgs{
+		Command: "sh -c 'echo $$ > child.pid; until [ -e go ]; do sleep 0.05; done; echo later; sleep 60' & echo first",
+	})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	tasks := s.Tasks()
+	if len(tasks) != 1 || !tasks[0].Running || tasks[0].Session != string(testSession) {
+		t.Fatalf("tasks = %+v, want the one that was left", tasks)
+	}
+	left := tasks[0]
+	want := fmt.Sprintf("first\n[Still running as background task %s (pid %d). Output: %s. Stop it with: kill -- -%d]", left.ID, left.PID, left.Log, left.PID)
+	if textOf(r) != want || r.Metadata[contract.MetaTaskID] != left.ID || r.Metadata[contract.MetaExitCode] != "0" {
+		t.Errorf("the result is %q with %v, want %q", textOf(r), r.Metadata, want)
+	}
+	writeFile(t, filepath.Join(ws, "go"), "")
+	testkit.Eventually(t, "what it prints later", func() bool {
+		out, err := s.TaskOutput(t.Context(), left.ID, 0, 100)
+		return err == nil && out.Text == "later\n"
+	})
+	if err := s.Forget(testSession); err != nil {
+		t.Fatal(err)
+	}
+	waitGone(t, childPID(t, filepath.Join(ws, "child.pid")))
+}
+
+// A process that prints elsewhere is a task too, whose result names no output.
+func TestALeftProcessThatPrintsElsewhere(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "sleep 60 >/dev/null 2>&1 & echo $! > child.pid"})
+	wantContains(t, r, "[Still running as background task ")
+	if strings.Contains(textOf(r), "Output:") {
+		t.Errorf("the result names an output that stays empty: %q", textOf(r))
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	waitGone(t, childPID(t, filepath.Join(ws, "child.pid")))
+}
+
+// What ends with its shell, or right after it, is nobody's task, and all it
+// prints is in the result.
+func TestWhatEndsWithItsCommandIsNoTask(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	for command, want := range map[string]string{
+		"yes | head -n 1":                        "y\n",
+		"(sleep 0.2; echo late) & echo at once":  "at once\nlate\n",
+		"(sleep 0.2) >/dev/null 2>&1 & echo now": "now\n",
+	} {
+		r := call(t, s, contract.ToolBash, contract.BashArgs{Command: command})
+		if textOf(r) != want || len(s.Tasks()) != 0 {
+			t.Errorf("%s: %q with %d tasks, want %q and none", command, textOf(r), len(s.Tasks()), want)
+		}
+	}
+}
+
+// A task that does not end is not said to have: it stays in the list, and the
+// Scratchpad it writes to stays with it.
+func TestATaskThatDoesNotEndKeepsItsScratchpad(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	id := startTask(t, s, "sleep 60")
+	// A process that ended and was not waited for is still one of its group, and no signal takes it away.
+	unreaped := exec.Command("sleep", "60")
+	unreaped.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: s.Tasks()[0].PID}
+	if err := unreaped.Start(); err != nil {
+		t.Fatal(err)
+	}
+	log := s.Tasks()[0].Log
+	if err := s.Forget(testSession); err == nil {
+		t.Error("Forget succeeded though a process of the task is left")
+	}
+	if _, err := os.Stat(log); err != nil || s.Running() != 1 {
+		t.Errorf("the log is gone (%v) or the task is, %d run", err, s.Running())
+	}
+	_ = unreaped.Wait()
+	if err := s.StopTask(id); err != nil {
+		t.Errorf("StopTask once it can end: %v", err)
+	}
+	if err := s.Forget(testSession); err != nil || len(s.Tasks()) != 0 {
+		t.Errorf("Forget = %v with %d tasks left", err, len(s.Tasks()))
 	}
 }
 
