@@ -98,11 +98,12 @@ func TestAClientsRetryIsAnEvent(t *testing.T) {
 
 // A reasoning reply is kept by the Session and replayed in the tool loop, and
 // the fake, which refuses a request that drops what the provider requires,
-// accepts it. The same loop without the reasoning is refused.
+// accepts it. The same loop without the reasoning is refused, but by Responses:
+// it asks for the reasoning of a call that is named by its item ID, and the wire
+// sends no such ID without the reasoning.
 func TestReasoningIsReplayedAndTheFakeRefusesARequestThatDropsIt(t *testing.T) {
 	refusals := map[string]string{
 		wiretest.APIAnthropic: "Expected `thinking` or `redacted_thinking`",
-		wiretest.APIResponses: "without its required 'reasoning' item",
 		wiretest.APIChat:      "`reasoning_content` in the thinking mode must be passed back",
 		wiretest.APIGemini:    "missing its required thought part",
 	}
@@ -120,8 +121,8 @@ func TestReasoningIsReplayedAndTheFakeRefusesARequestThatDropsIt(t *testing.T) {
 			}
 			loop[1].Parts = slices.DeleteFunc(slices.Clone(loop[1].Parts), func(part models.ContentPart) bool { return part.Kind == models.ContentKindReasoning })
 			_, err = client.Stream(context.Background(), models.ModelRequest{Messages: loop, Tools: session.Tools()})
-			if !strings.Contains(refusalOf(err), refusals[w.name]) {
-				t.Fatalf("a request without the reasoning: %v", err)
+			if want, refused := refusals[w.name]; refused != (err != nil) || !strings.Contains(refusalOf(err), want) {
+				t.Fatalf("a request without the reasoning: %v, want a refusal %v with %q", err, refused, want)
 			}
 			if n := len(fake.Requests()); n != 3 {
 				t.Fatalf("%d requests", n)

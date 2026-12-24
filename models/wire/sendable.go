@@ -113,7 +113,7 @@ func sendableMessage(message models.Message, own ownForms, ids wireNames) (model
 	case models.RoleAssistant:
 		message.Parts, err = replyParts(message.Parts, own.reasoning)
 		message.ToolCalls = replyCalls(message.ToolCalls, ids)
-		if own.reasoning == nil {
+		if !slices.ContainsFunc(message.Parts, isReasoning) {
 			forgetItems(message.ToolCalls)
 		}
 		if len(message.ToolCalls) == 0 {
@@ -285,8 +285,10 @@ func unpackedCallID(packed models.ToolCallID) (id, item string) {
 // read them.
 func anyCallID(string) bool { return true }
 
-// forgetItems takes the provider's item IDs off calls whose reasoning is left
-// out, so none names an output its reasoning came with.
+// forgetItems takes the provider's item IDs off calls that are sent with no
+// reasoning. An ID names an output that belongs to the reasoning it came with,
+// which was left out here, by a compaction, or as another writer's, and the
+// provider asks for the two together. A call that never had any needs no ID.
 func forgetItems(calls []models.ToolCall) {
 	for i := range calls {
 		if callItemID(calls[i].Signature) != "" {
@@ -340,6 +342,8 @@ func typedImage(part models.ContentPart) models.ContentPart {
 }
 
 func isImage(part models.ContentPart) bool { return part.Kind == models.ContentKindImage }
+
+func isReasoning(part models.ContentPart) bool { return part.Kind == models.ContentKindReasoning }
 
 func isText(part models.ContentPart) bool { return part.Kind == models.ContentKindText }
 

@@ -112,16 +112,23 @@ func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 	}
 }
 
-// The provider's item ID goes back as the function_call's id, and the call
-// ID as its call_id and the output's call_id. A Session saved before
-// ToolCall.Signature packed the item ID into the call ID, and still replays.
+// The provider's item ID goes back as the function_call's id beside the
+// reasoning the call came with, and the call ID as its call_id and the output's
+// call_id. The provider refuses such an ID without its reasoning, which a
+// compaction may have left out, so the ID stays away then. A Session saved
+// before ToolCall.Signature packed the item ID into the call ID, and still
+// replays.
 func TestResponsesReplaysToolCallItemID(t *testing.T) {
+	reasoned := []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: []byte(`{"type":"reasoning","id":"rs_1"}`)}}
 	for _, tc := range []struct {
-		name string
-		call models.ToolCall
+		name  string
+		parts []models.ContentPart
+		call  models.ToolCall
+		want  any
 	}{
-		{name: "signature", call: models.ToolCall{ID: "call_1", Signature: []byte("fc_1")}},
-		{name: "packed call ID", call: models.ToolCall{ID: "call_1|fc_1"}},
+		{name: "signature", parts: reasoned, call: models.ToolCall{ID: "call_1", Signature: []byte("fc_1")}, want: "fc_1"},
+		{name: "packed call ID", parts: reasoned, call: models.ToolCall{ID: "call_1|fc_1"}, want: "fc_1"},
+		{name: "no reasoning", call: models.ToolCall{ID: "call_1", Signature: []byte("fc_1")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tc.call.ToolID = "demo.echo"
@@ -129,7 +136,7 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 			result := models.ToolResult{CallID: tc.call.ID, Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}}
 			body, _, err := Responses{}.encodeRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{
 				models.UserMessage("go"),
-				{Role: models.RoleAssistant, ToolCalls: []models.ToolCall{tc.call}},
+				{Role: models.RoleAssistant, Parts: tc.parts, ToolCalls: []models.ToolCall{tc.call}},
 				{Role: models.RoleToolResult, ToolResult: &result},
 			}})
 			if err != nil {
@@ -141,11 +148,11 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 			if err := json.Unmarshal(body, &request); err != nil {
 				t.Fatal(err)
 			}
-			if len(request.Input) != 3 {
+			if len(request.Input) != 3+len(tc.parts) {
 				t.Fatalf("input = %v", request.Input)
 			}
-			call, output := request.Input[1], request.Input[2]
-			if call["type"] != "function_call" || call["id"] != "fc_1" || call["call_id"] != "call_1" {
+			call, output := request.Input[len(request.Input)-2], request.Input[len(request.Input)-1]
+			if call["type"] != "function_call" || call["id"] != tc.want || call["call_id"] != "call_1" {
 				t.Fatalf("function_call = %v", call)
 			}
 			if output["type"] != "function_call_output" || output["call_id"] != "call_1" {
