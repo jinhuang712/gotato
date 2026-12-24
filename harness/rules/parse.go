@@ -29,7 +29,7 @@ func Parse(content string) (Rule, error) {
 		Priority: PriorityNormal,
 		Enabled:  true,
 		Bytes:    int64(len(content)),
-		Revision: RawRevision([]byte(content)),
+		Revision: rawRevision([]byte(content)),
 	}
 	doc, err := frontmatter.Parse(content)
 	if err != nil {

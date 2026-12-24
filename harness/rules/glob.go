@@ -8,8 +8,8 @@ import (
 	"strings"
 )
 
-// ValidateGlob validates a path glob pattern used in a rule's paths field.
-func ValidateGlob(pattern string) error {
+// validateGlob validates a path glob pattern used in a rule's paths field.
+func validateGlob(pattern string) error {
 	if strings.TrimSpace(pattern) == "" || strings.TrimSpace(pattern) != pattern {
 		return fmt.Errorf("glob pattern %q must be non-empty without surrounding whitespace", pattern)
 	}
@@ -27,7 +27,7 @@ func ValidateGlob(pattern string) error {
 // ValidateGlobs validates every pattern of a rule's paths field.
 func ValidateGlobs(patterns []string) error {
 	for _, pattern := range patterns {
-		if err := ValidateGlob(pattern); err != nil {
+		if err := validateGlob(pattern); err != nil {
 			return err
 		}
 	}
@@ -50,10 +50,10 @@ func validateGlobSegment(pattern, seg string) error {
 	return nil
 }
 
-// MatchGlob reports whether slash-separated relPath matches pattern.
+// matchGlob reports whether slash-separated relPath matches pattern.
 // Pattern supports '*', '?', '[...]', and '**' matching zero or more path segments.
-func MatchGlob(pattern, relPath string) bool {
-	if ValidateGlob(pattern) != nil {
+func matchGlob(pattern, relPath string) bool {
+	if validateGlob(pattern) != nil {
 		return false
 	}
 	rel := cleanSlash(relPath)
@@ -64,10 +64,10 @@ func MatchGlob(pattern, relPath string) bool {
 	return matchSegments(splitNonEmpty(pat), splitNonEmpty(rel))
 }
 
-// MatchAny reports whether relPath matches any pattern in patterns.
-func MatchAny(patterns []string, relPath string) bool {
+// matchAny reports whether relPath matches any pattern in patterns.
+func matchAny(patterns []string, relPath string) bool {
 	for _, pat := range patterns {
-		if MatchGlob(pat, relPath) {
+		if matchGlob(pat, relPath) {
 			return true
 		}
 	}
@@ -102,7 +102,7 @@ func matchGlobalPath(r Rule, workRoots []string, targetPath string) bool {
 		}
 		if rel, ok := relWithin(root, targetPath); ok {
 			inAnyRoot = true
-			if MatchAny(r.Paths, rel) {
+			if matchAny(r.Paths, rel) {
 				return true
 			}
 		}
@@ -111,11 +111,11 @@ func matchGlobalPath(r Rule, workRoots []string, targetPath string) bool {
 		return false
 	}
 	cleaned := cleanSlash(targetPath)
-	if MatchAny(r.Paths, cleaned) {
+	if matchAny(r.Paths, cleaned) {
 		return true
 	}
 	base := path.Base(cleaned)
-	return base != "" && base != "." && base != "/" && MatchAny(r.Paths, base)
+	return base != "" && base != "." && base != "/" && matchAny(r.Paths, base)
 }
 
 func matchWorkspacePath(r Rule, workRoots []string, targetPath string) bool {
@@ -126,7 +126,7 @@ func matchWorkspacePath(r Rule, workRoots []string, targetPath string) bool {
 		if root == "" {
 			continue
 		}
-		if rel, ok := relWithin(root, targetPath); ok && MatchAny(r.Paths, rel) {
+		if rel, ok := relWithin(root, targetPath); ok && matchAny(r.Paths, rel) {
 			return true
 		}
 	}
@@ -142,7 +142,7 @@ func matchFolderPath(r Rule, workRoots []string, targetPath string) bool {
 		return false
 	}
 	rel, ok := relWithin(root, targetPath)
-	return ok && MatchAny(r.Paths, rel)
+	return ok && matchAny(r.Paths, rel)
 }
 
 func relWithin(root, target string) (string, bool) {

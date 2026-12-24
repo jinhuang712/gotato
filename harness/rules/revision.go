@@ -49,7 +49,7 @@ func (r Revision) check(content *string) error {
 		return conflict("rule already exists")
 	case r.kind == revisionExact && content == nil:
 		return conflict("rule no longer exists")
-	case r.kind == revisionExact && RawRevision([]byte(*content)) != r.of:
+	case r.kind == revisionExact && rawRevision([]byte(*content)) != r.of:
 		return conflict("rule changed concurrently")
 	}
 	return nil

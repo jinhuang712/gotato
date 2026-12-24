@@ -23,8 +23,8 @@ func TestARunReadsTheSkillItPinned(t *testing.T) {
 	if body, _ := bodyOf(fresh, "s"); body != "the new body" {
 		t.Errorf("new snapshot body = %q, want the new body", body)
 	}
-	if r.Pinned("s1") != old || r.Pinned("s2") != fresh {
-		t.Error("Pinned does not give each Session its own snapshot")
+	if r.pinnedBy("s1") != old || r.pinnedBy("s2") != fresh {
+		t.Error("the Registry does not give each Session its own snapshot")
 	}
 }
 
@@ -41,19 +41,19 @@ func TestReadersFollowPinsAndReleases(t *testing.T) {
 	}
 	releaseOne()
 	releaseOne()
-	if one.Readers() != 1 || r.Pinned("s1") != nil {
-		t.Errorf("after release twice: readers %d, pinned %v; want 1 and nil", one.Readers(), r.Pinned("s1"))
+	if one.Readers() != 1 || r.pinnedBy("s1") != nil {
+		t.Errorf("after release twice: readers %d, pinned %v; want 1 and nil", one.Readers(), r.pinnedBy("s1"))
 	}
 	again, releaseAgain := pin(t, r, "s2", l.workspace)
 	if again.Readers() != 1 {
 		t.Errorf("a second pin of one Session counts %d readers, want 1", again.Readers())
 	}
 	releaseTwo()
-	if r.Pinned("s2") != again || again.Readers() != 1 {
+	if r.pinnedBy("s2") != again || again.Readers() != 1 {
 		t.Error("the replaced pin's release dropped the new one")
 	}
 	releaseAgain()
-	if again.Readers() != 0 || r.Pinned("s2") != nil {
+	if again.Readers() != 0 || r.pinnedBy("s2") != nil {
 		t.Errorf("readers %d after every release, want 0", again.Readers())
 	}
 }
@@ -72,7 +72,7 @@ func TestARunWithNoPinGoesOnWithTheLastSnapshot(t *testing.T) {
 		t.Errorf("during the Run: held %v, want the pinned snapshot", r.Held("s1"))
 	}
 	release()
-	if r.Pinned("s1") != nil || r.Held("s1") != snap {
-		t.Errorf("after the Run: pinned %v, held %v; want nil and the last snapshot", r.Pinned("s1"), r.Held("s1"))
+	if r.pinnedBy("s1") != nil || r.Held("s1") != snap {
+		t.Errorf("after the Run: pinned %v, held %v; want nil and the last snapshot", r.pinnedBy("s1"), r.Held("s1"))
 	}
 }

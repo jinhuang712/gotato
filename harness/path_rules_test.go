@@ -93,8 +93,8 @@ func TestToolResultPathsNamesWhatACommandChanged(t *testing.T) {
 
 func TestActivePathRuleKeysReplaysActivationAndRemoval(t *testing.T) {
 	t.Parallel()
-	k1 := rules.RuleKey(rules.LayerWorkspace, "/wsA", "go-style")
-	k2 := rules.RuleKey(rules.LayerGlobal, "/global", "sec")
+	k1 := contract.RuleKey(string(rules.LayerWorkspace), "/wsA", "go-style")
+	k2 := contract.RuleKey(string(rules.LayerGlobal), "/global", "sec")
 	act := postoffice.RulesActivated("s1", []string{"/wsA/main.go"}, []rules.Rule{
 		{Key: k1, Slug: "go-style", Layer: rules.LayerWorkspace, Required: true, Priority: rules.PriorityNormal, Enabled: true, Paths: []string{"*.go"}, Body: "Go."},
 		{Key: k2, Slug: "sec", Layer: rules.LayerGlobal, Required: true, Priority: rules.PriorityHigh, Enabled: true, Paths: []string{"*.go"}, Body: "Sec."},

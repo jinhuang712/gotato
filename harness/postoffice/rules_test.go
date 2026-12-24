@@ -16,7 +16,7 @@ func TestSeventeenChangedRulesAreOneNotice(t *testing.T) {
 	for i := 17; i >= 1; i-- {
 		slug := fmt.Sprintf("rule-%02d", i)
 		atomic = append(atomic, postoffice.RuleChange{
-			Key:  rules.RuleKey(rules.LayerWorkspace, "/ws", slug),
+			Key:  contract.RuleKey(string(rules.LayerWorkspace), "/ws", slug),
 			Kind: postoffice.ChangeAdded,
 			Rule: rules.Rule{
 				Slug:     slug,
@@ -105,8 +105,8 @@ func TestANewSkillIsToldWithOneFullStop(t *testing.T) {
 }
 
 func TestRulesActivatedAndRemovedHeaderKeyRoundTripAndSpoofResistance(t *testing.T) {
-	key1 := rules.RuleKey(rules.LayerWorkspace, `/ws/dir with spaces,comma&"quote"`, "go-style")
-	key2 := rules.RuleKey(rules.LayerGlobal, "/home/u/.config/gotato", "sec-check")
+	key1 := contract.RuleKey(string(rules.LayerWorkspace), `/ws/dir with spaces,comma&"quote"`, "go-style")
+	key2 := contract.RuleKey(string(rules.LayerGlobal), "/home/u/.config/gotato", "sec-check")
 	activated := postoffice.RulesActivated("s1", []string{"/ws/a.go"}, []rules.Rule{
 		{
 			Key:      key2,

@@ -96,14 +96,14 @@ func TestPinFromSeveralGoroutines(t *testing.T) {
 						t.Error(err)
 					}
 				}
-				_ = r.Pinned(session)
+				_ = r.pinnedBy(session)
 				release()
 			}
 		})
 	}
 	wg.Wait()
 	for i := range workers {
-		if r.Pinned(models.SessionID(string(rune('a'+i)))) != nil {
+		if r.pinnedBy(models.SessionID(string(rune('a'+i)))) != nil {
 			t.Error("a released Session is still pinned")
 		}
 	}

@@ -33,7 +33,7 @@ func TestDirCRUDRevisionAndSymlinkProtection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Save create: %v", err)
 	}
-	if saved.Key != RuleKey(LayerGlobal, root, "ask-before-push") {
+	if saved.Key != contract.RuleKey(string(LayerGlobal), root, "ask-before-push") {
 		t.Fatalf("key = %q", saved.Key)
 	}
 	// Non-clobbering create rejects duplicate.
@@ -234,7 +234,7 @@ func TestDirSetEnabledKeepsTheFileAsWritten(t *testing.T) {
 			if got := contentOf(t, path); got != tc.after {
 				t.Fatalf("the file is\n%q\nwant\n%q", got, tc.after)
 			}
-			if off.Enabled || off.Revision != RawRevision([]byte(tc.after)) || off.Slug != "own" || off.Path != path {
+			if off.Enabled || off.Revision != rawRevision([]byte(tc.after)) || off.Slug != "own" || off.Path != path {
 				t.Errorf("rule = %+v, want the one on disk, off", off)
 			}
 			if _, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(off.Revision), true); err != nil {
@@ -327,9 +327,9 @@ func TestDirSetEnabledToTheSameStateWritesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rev, stale := RawRevision([]byte(written)), "deadbeef"
+	rev, stale := rawRevision([]byte(written)), "deadbeef"
 	same, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(rev), false)
-	if err != nil || same.Enabled || same.Revision != rev || same.Key != RuleKey(LayerGlobal, root, "own") {
+	if err != nil || same.Enabled || same.Revision != rev || same.Key != contract.RuleKey(string(LayerGlobal), root, "own") {
 		t.Fatalf("SetEnabled to the same state = %+v, %v, want the rule as it is", same, err)
 	}
 	if _, err := dirOf(t, LayerGlobal, root).SetEnabled("own", ExactRevision(stale), false); !errors.Is(err, ErrConflict) {

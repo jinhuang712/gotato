@@ -4,9 +4,11 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-func TestRuleIdentitySummaryAndClone(t *testing.T) {
+func TestRuleIdentityAndClone(t *testing.T) {
 	if !LayerGlobal.Valid() || !LayerWorkspace.Valid() || !LayerFolder.Valid() || Layer("other").Valid() {
 		t.Fatal("Layer.Valid mismatch")
 	}
@@ -23,22 +25,19 @@ func TestRuleIdentitySummaryAndClone(t *testing.T) {
 		Paths:    []string{"**/*.go"},
 		Body:     "# Heading\nDetails",
 	}
-	r.Key = RuleKey(r.Layer, r.Source, r.Slug)
+	r.Key = contract.RuleKey(string(r.Layer), r.Source, r.Slug)
 	if r.Key != "workspace:/repo:bump-z" {
 		t.Fatalf("Key = %q", r.Key)
 	}
 	if !r.Active() || !r.IsPathScoped() {
 		t.Fatalf("expected active path-scoped rule: %+v", r)
 	}
-	if got := r.Summary(); got != "Heading" {
-		t.Fatalf("Summary = %q, want Heading", got)
-	}
 	cp := r.Clone()
 	cp.Paths[0] = "changed"
 	if slices.Equal(cp.Paths, r.Paths) {
 		t.Fatal("Clone aliased Paths slice")
 	}
-	if r.ContentHash() == "" || RawRevision([]byte("x")) == "" {
+	if r.ContentHash() == "" || rawRevision([]byte("x")) == "" {
 		t.Fatal("expected non-empty hashes")
 	}
 	if err := ValidateSlug("../bad"); !errors.Is(err, ErrInvalid) {

@@ -19,7 +19,7 @@ func saveOver(t *testing.T, content string, change func(r *Rule)) string {
 		t.Fatal(err)
 	}
 	got := contentOf(t, path)
-	if saved.Revision != RawRevision([]byte(got)) || saved.Body != r.Body {
+	if saved.Revision != rawRevision([]byte(got)) || saved.Body != r.Body {
 		t.Errorf("Save answered %+v for the file\n%s", saved, got)
 	}
 	return got

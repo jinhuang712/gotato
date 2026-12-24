@@ -122,16 +122,6 @@ func (r *Registry) unpin(session models.SessionID, p *pinned) {
 	})
 }
 
-// Pinned is the Snapshot a Session's Run holds, or nil.
-func (r *Registry) Pinned(session models.SessionID) *Snapshot {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if p := r.pins[session]; p != nil {
-		return p.snap
-	}
-	return nil
-}
-
 // Forget drops the last-held Snapshot cached for a deleted Session without
 // disturbing an active Run pin.
 func (r *Registry) Forget(session models.SessionID) {

@@ -1,6 +1,9 @@
 package rules
 
-import "github.com/jinhuang712/gotato/harness/internal/refusal"
+import (
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
+)
 
 // File is a rule as it is kept: where it comes from, and its Markdown text. It
 // is read by Rule, whether it is a file or a row in the store of a service.
@@ -27,7 +30,7 @@ func (f File) Rule() (Rule, error) {
 		return Rule{}, err
 	}
 	r.Slug, r.Layer, r.Source, r.Path = f.Slug, f.Layer, f.Source, f.Path
-	r.Key = RuleKey(f.Layer, f.Source, f.Slug)
+	r.Key = contract.RuleKey(string(f.Layer), f.Source, f.Slug)
 	r.Hash = r.ContentHash()
 	return r, nil
 }

@@ -68,8 +68,8 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 		t.Fatalf("first prompt = %d %s", status, code)
 	}
 	testkit.Eventually(t, "the first model call", func() bool { return g.count() == 1 })
-	snapshot := workspaces.Pinned(id)
-	if snapshot == nil {
+	snapshot := workspaces.Held(id)
+	if snapshot == nil || snapshot.Readers() != 1 {
 		t.Fatal("the first Run has no workspace pin")
 	}
 	status, sent := r.send(s.ID, contract.MessageFollowUp, "use fix.echo")
@@ -82,7 +82,7 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 	if got := toolResultText(model.Requests()[2], call.ID); got != "echo: follow-on" {
 		t.Errorf("follow-on tool result = %q, want echo: follow-on", got)
 	}
-	if got := workspaces.Pinned(id); got != snapshot {
+	if got := workspaces.Held(id); got != snapshot || snapshot.Readers() != 1 {
 		t.Error("the follow-on Run lost the first Run's workspace pin")
 	}
 	pins := provider.held()
@@ -93,7 +93,7 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 	testkit.Eventually(t, "the follow-on Run to complete", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	testkit.Eventually(t, "the release of the servers", func() bool { return pins[0].released.Load() == 1 })
 	testkit.Eventually(t, "the follow-on Run to leave the Harness", func() bool { return !r.h.isRunning(s.ID) })
-	testkit.Eventually(t, "the release of the workspace", func() bool { return workspaces.Pinned(id) == nil && snapshot.Readers() == 0 })
+	testkit.Eventually(t, "the release of the workspace", func() bool { return snapshot.Readers() == 0 })
 	if len(r.h.mcpServersOf(s.ID)) != 0 {
 		t.Error("the Harness keeps the servers of a Run that ended")
 	}

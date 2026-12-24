@@ -22,8 +22,8 @@ func TestMatchGlob(t *testing.T) {
 		{"**", "anything/at/all.txt", true},
 	}
 	for _, tc := range cases {
-		if got := MatchGlob(tc.pat, tc.path); got != tc.want {
-			t.Errorf("MatchGlob(%q, %q) = %v, want %v", tc.pat, tc.path, got, tc.want)
+		if got := matchGlob(tc.pat, tc.path); got != tc.want {
+			t.Errorf("matchGlob(%q, %q) = %v, want %v", tc.pat, tc.path, got, tc.want)
 		}
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // layout is a Global directory and a workspace, both empty, for one test.
@@ -92,4 +93,14 @@ func bodyOf(snap *Snapshot, name string) (string, error) {
 func blocksOf(snap *Snapshot) []contract.RuleBlock {
 	blocks, _ := contract.ReadRuleBlocks(snap.WorkspaceContext)
 	return blocks
+}
+
+// pinnedBy is the Snapshot a Session's Run holds, or nil.
+func (r *Registry) pinnedBy(session models.SessionID) *Snapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p := r.pins[session]; p != nil {
+		return p.snap
+	}
+	return nil
 }

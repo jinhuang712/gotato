@@ -32,7 +32,7 @@ func skillRegistry(t *testing.T, names ...string) (*registry.Registry, string) {
 
 func TestSkillsAreTheOnesTheRunPinned(t *testing.T) {
 	r, workspace := skillRegistry(t, "deploy", "review")
-	if tools := Skills(r.Pinned("s1")); len(tools) != 0 {
+	if tools := Skills(r.Held("s1")); len(tools) != 0 {
 		t.Errorf("a Session with no pin has %d skills, want none", len(tools))
 	}
 	snap, release, err := r.Pin("s1", workspace)
@@ -69,7 +69,7 @@ func TestASkillIsLoadedWithCallAndFoundWithPick(t *testing.T) {
 		testkit.Text("done"))
 	ctx := t.Context()
 	var id models.SessionID
-	s, err := core.NewSession(ctx, core.WithModel(model), core.WithPickSource(pinnedSkills{func() *registry.Snapshot { return r.Pinned(id) }}))
+	s, err := core.NewSession(ctx, core.WithModel(model), core.WithPickSource(pinnedSkills{func() *registry.Snapshot { return r.Held(id) }}))
 	if err != nil {
 		t.Fatal(err)
 	}

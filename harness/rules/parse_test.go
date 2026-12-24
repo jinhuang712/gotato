@@ -21,9 +21,6 @@ func TestParseBareMarkdownUsesDefaults(t *testing.T) {
 	if r.Body != "Never use emoji in replies." {
 		t.Fatalf("body = %q", r.Body)
 	}
-	if r.Summary() != "Never use emoji in replies." {
-		t.Fatalf("summary = %q", r.Summary())
-	}
 	if r.Hash == "" || r.Revision == "" {
 		t.Fatalf("missing hashes: hash=%q rev=%q", r.Hash, r.Revision)
 	}
@@ -146,7 +143,7 @@ func TestParseReadsFrontmatterAfterAMarkOrBlankLines(t *testing.T) {
 			if r.Enabled || !slices.Equal(r.Paths, []string{"**/*.go"}) || r.Body != "Use gofmt." {
 				t.Errorf("rule = %+v, want it off, for Go files, with its body alone", r)
 			}
-			if r.Bytes != int64(len(content)) || r.Revision != RawRevision([]byte(content)) {
+			if r.Bytes != int64(len(content)) || r.Revision != rawRevision([]byte(content)) {
 				t.Errorf("bytes = %d and revision = %s, want those of the file as it is", r.Bytes, r.Revision)
 			}
 		})

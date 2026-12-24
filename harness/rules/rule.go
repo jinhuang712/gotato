@@ -12,8 +12,6 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-
-	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Layer names the configuration layer a rule comes from.
@@ -137,30 +135,11 @@ func isASCIIAlphaNum(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
 }
 
-// RuleKey builds the stable cross-layer identity for a rule.
-func RuleKey(layer Layer, source, slug string) string {
-	return contract.RuleKey(string(layer), source, slug)
-}
-
 // IsPathScoped reports whether the rule activates only when matching paths are accessed.
 func (r Rule) IsPathScoped() bool { return len(r.Paths) > 0 }
 
 // Active reports whether the rule is enabled and carries non-empty instructions.
 func (r Rule) Active() bool { return r.Enabled && strings.TrimSpace(r.Body) != "" }
-
-// Summary returns Description when set, or derives a one-line summary from Body.
-func (r Rule) Summary() string {
-	if s := strings.TrimSpace(r.Description); s != "" {
-		return s
-	}
-	for line := range strings.SplitSeq(r.Body, "\n") {
-		trimmed := strings.TrimSpace(strings.TrimLeft(strings.TrimSpace(line), "#"))
-		if trimmed != "" {
-			return trimmed
-		}
-	}
-	return r.Slug
-}
 
 // ContentHash computes the short semantic version digest of r's effective fields.
 func (r Rule) ContentHash() string {
@@ -193,8 +172,8 @@ func VersionOf(text string) string {
 	return hex.EncodeToString(sum[:versionBytes])
 }
 
-// RawRevision returns the full SHA-256 hex digest of raw file bytes.
-func RawRevision(data []byte) string {
+// rawRevision returns the full SHA-256 hex digest of raw file bytes.
+func rawRevision(data []byte) string {
 	sum := sha256.Sum256(data)
 	return hex.EncodeToString(sum[:])
 }
