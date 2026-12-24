@@ -16,7 +16,8 @@ import (
 type conversation struct {
 	id string
 	// stop ends the follow of its Events, and feed is what that follow
-	// delivers. feed is nil while the conversation is let go.
+	// delivers. feed is nil while the conversation is not followed: it is let go,
+	// or the follow ended with an error.
 	stop context.CancelFunc
 	feed *feed
 	// live holds the state the Events fold into. The state changes in place,
@@ -47,6 +48,9 @@ type conversation struct {
 	held map[string]bool
 	// down says the connection to the Daemon dropped.
 	down *ui.Signal[bool]
+	// unread is why its follow ended, while it holds the history that this left,
+	// and "" otherwise.
+	unread *ui.Signal[string]
 	// problem is what the last message could not do, shown over the composer.
 	problem *ui.Signal[string]
 	// refusedCompaction is why the Daemon refused the last compaction the
@@ -95,7 +99,7 @@ func newStreamPlace() *streamPlace {
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
 		id: id, stop: stop,
-		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false),
+		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false), unread: ui.NewSignal(""),
 		open: ui.NewSet[string](), held: map[string]bool{},
 		place:   newStreamPlace(),
 		version: ui.NewSignal(models.MessageID("")), oldSettings: ui.NewSignal(models.RunID("")), helpers: ui.NewSignal(helperCost{}),

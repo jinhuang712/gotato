@@ -43,12 +43,14 @@ func lineIcon(svg *ui.SVG) func() {
 }
 
 // bannerText is the bannerLine of a conversation, or of a new one when cv
-// is nil: what the last message could not do, or that the Daemon does not
-// answer. A binding that calls it follows what it reads.
+// is nil: what the last message could not do, why the conversation could not be
+// read, or that the Daemon does not answer. A binding that calls it follows what it reads.
 func (a *App) bannerText(cv *conversation) bannerLine {
 	switch {
 	case cv != nil && cv.problem.Get() != "":
 		return bannerLine{cv.problem.Get(), true}
+	case cv != nil && cv.unread.Get() != "":
+		return bannerLine{cv.unread.Get(), true}
 	case a.problem.Get() != "":
 		return bannerLine{a.problem.Get(), true}
 	case a.link.Get() == linkStartFailed:

@@ -82,6 +82,8 @@ type fakeDaemon struct {
 	held chan Watcher
 	// gone, when a test sets it, is the error every follow ends with at once.
 	gone error
+	// cut ends a follow that goes with the error a test sends.
+	cut chan error
 	// handed counts the Events the window's Watcher has taken.
 	handed atomic.Int64
 	// spaces is the named Workspaces the fake keeps.
@@ -253,6 +255,9 @@ func (d *fakeDaemon) Watch(ctx context.Context, id string, w Watcher) error {
 		select {
 		case <-ctx.Done():
 			return nil
+		case err := <-d.cut:
+			w.Link(false)
+			return err
 		case e := <-d.events:
 			d.mu.Lock()
 			if d.records == nil {
@@ -316,7 +321,7 @@ func newRigSpaces(t *testing.T, listed []contract.SessionInfo, spaces []contract
 
 func newRigView(t *testing.T, listed []contract.SessionInfo, spaces []contract.WorkspaceInfo, view func(*App)) *rig {
 	t.Helper()
-	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 64), listed: listed}, posts: make(chan func(), 256)}
+	r := &rig{t: t, daemon: &fakeDaemon{keySet: true, events: make(chan core.Event, 64), cut: make(chan error), listed: listed}, posts: make(chan func(), 256)}
 	r.daemon.spaces.list = spaces
 	r.app = New(Config{Backend: r.daemon, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
 	dealInOrder(r.app)

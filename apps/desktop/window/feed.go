@@ -30,7 +30,8 @@ func (c *conversations) follow(cv *conversation, backend Backend) {
 	ctx, stop := context.WithCancel(c.daemon.ctx)
 	f := &feed{reading: true, anew: true}
 	cv.stop, cv.feed = stop, f
-	cv.read.Set(false)
+	// What an ended follow left shows until the new one has read the history.
+	cv.read.Set(cv.cut())
 	// post runs fn on the UI thread unless the conversation was let go since.
 	post := func(fn func()) {
 		c.daemon.post(func() {
@@ -129,6 +130,7 @@ func (cv *conversation) drain(f *feed) {
 	if !anew && len(events) > 0 {
 		cv.live.Notify()
 	}
+	cv.unread.Set("")
 	cv.read.Set(true)
 }
 
@@ -186,14 +188,28 @@ func (c *conversations) followNow(id string) {
 
 // letGo ends the follow of a conversation that neither shows nor runs, by its
 // Events and by the list, and drops its history, which the Daemon keeps. What
-// the person did to its view stays, so it comes back as it was left.
+// the person did to its view stays, so it comes back as it was left. A history
+// that is not followed any more says nothing of whether the conversation runs.
 func (c *conversations) letGo(id string) {
 	cv := c.byID[id]
-	if cv == nil || cv.feed == nil || !cv.read.Peek() || c.selected.Peek() == id || cv.live.Peek().Run().Running || ui.Untrack(func() bool { return c.listedRunning(id) }) {
+	if cv == nil || c.selected.Peek() == id {
+		return
+	}
+	if cv.feed == nil && !cv.cut() || cv.feed != nil && c.goesOn(cv) {
 		return
 	}
 	cv.release()
 }
+
+// goesOn reports whether there is more to come of a conversation that is
+// followed: its history, or the rest of a Run.
+func (c *conversations) goesOn(cv *conversation) bool {
+	return !cv.read.Peek() || cv.live.Peek().Run().Running || ui.Untrack(func() bool { return c.listedRunning(cv.id) })
+}
+
+// cut reports whether the conversation holds the history of a follow that ended
+// with an error.
+func (cv *conversation) cut() bool { return cv.unread.Peek() != "" }
 
 // listedRunning reports whether the list says a conversation is running.
 func (c *conversations) listedRunning(id string) bool {
@@ -201,22 +217,31 @@ func (c *conversations) listedRunning(id string) bool {
 	return s.Running
 }
 
-// release ends the follow of a conversation and drops its history.
+// release ends the follow of a conversation and drops its history, with what was
+// wrong with either.
 func (cv *conversation) release() {
-	cv.stop()
-	cv.feed = nil
+	cv.unfollow()
+	cv.unread.Set("")
 	cv.live.Set(cv.freshTimeline())
 }
 
+// unfollow ends the follow of a conversation, which then has no connection that
+// could be down. followNow follows it again.
+func (cv *conversation) unfollow() {
+	cv.stop()
+	cv.feed = nil
+	cv.down.Set(false)
+}
+
 // unfollowed takes the error that ended the follow of a conversation. The open
-// one says it. Any other is let go without a word, and is followed again as it
-// opens, or as the list changes while it runs.
+// one keeps the history it shows and says it. Any other is let go without a
+// word. Either is followed again as it opens, or as the list changes while it
+// runs.
 func (c *conversations) unfollowed(cv *conversation, err error) {
 	if c.selected.Peek() != cv.id {
 		cv.release()
-		cv.down.Set(false)
 		return
 	}
-	cv.down.Set(true)
-	cv.problem.Set(problemOf("The conversation could not be read", err))
+	cv.unfollow()
+	cv.unread.Set(problemOf("The conversation could not be read", err))
 }

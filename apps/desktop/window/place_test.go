@@ -2,11 +2,13 @@ package window
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // leaveAndReturn goes to a new conversation and back to "s1".
@@ -103,4 +105,32 @@ func TestAConversationThatRunsIsFollowedToItsEnd(t *testing.T) {
 	over.Number = 2
 	r.daemon.events <- core.RunEnded{Header: over, Status: core.RunStatusCompleted}
 	r.until("the conversation is let go", func() bool { return cv.feed == nil })
+}
+
+// A follow that ends during a Run leaves the open conversation as it stood and
+// says why, and the conversation is followed again as the person comes back to it.
+func TestAConversationThatCouldNotBeReadIsFollowedAgain(t *testing.T) {
+	const unread = "The conversation could not be read."
+	r := newRigListing(t, []contract.SessionInfo{{ID: "s1", Title: "A task"}, {ID: "s2", Title: "Another"}})
+	cv := r.running()
+	r.feed(committed("Sort the bills"))
+	r.daemon.cut <- errors.New("a frame is too large")
+	r.until("the window says why", func() bool { return r.past(unread) })
+	if !r.past("Sort the bills") {
+		t.Errorf("the conversation left the window: %q", r.tt.Texts())
+	}
+	r.app.open("s2")
+	r.until("the other conversation is read", func() bool { return r.app.convs.byID["s2"].read.Peek() })
+	if held := len(cv.live.Peek().Items()); held != 0 || r.past(unread) {
+		t.Errorf("the window holds %d items of a conversation that neither shows nor is followed, and shows %q", held, r.tt.Texts())
+	}
+	r.app.open("s1")
+	r.until("the conversation is read again", func() bool { return r.past("Sort the bills") })
+	if r.past(unread) || r.past("Reconnecting") {
+		t.Errorf("the conversation still says it could not be read: %q", r.tt.Texts())
+	}
+	over := core.NewHeader("s1", "run-1", 0)
+	over.Number = 3
+	r.daemon.events <- core.RunEnded{Header: over, Status: core.RunStatusCompleted}
+	r.until("the end of the Run", func() bool { return !cv.live.Peek().Run().Running })
 }
