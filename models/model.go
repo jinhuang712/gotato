@@ -132,7 +132,8 @@ func (s Sampling) Over(base Sampling) Sampling {
 type ModelEventKind string
 
 // The kinds of ModelEvent. A reply is a stream of deltas and Tool calls, then
-// Usage, then ModelEventKindDone.
+// Usage, then ModelEventKindDone. A Usage is what the reply used so far, so the
+// last one of a reply holds.
 const (
 	ModelEventKindTextDelta      ModelEventKind = "text_delta"
 	ModelEventKindReasoningDelta ModelEventKind = "reasoning_delta"

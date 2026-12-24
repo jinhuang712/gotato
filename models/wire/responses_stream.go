@@ -35,11 +35,10 @@ func (d *responsesDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, er
 }
 
 func (d *responsesDecoder) process(event responsesEvent) error {
+	if event.Response != nil {
+		d.learn(*event.Response)
+	}
 	switch event.Type {
-	case "response.created", "response.in_progress":
-		if event.Response != nil {
-			d.model = cmp.Or(event.Response.Model, d.model)
-		}
 	case "response.completed", "response.incomplete":
 		return d.complete(event.Response)
 	case "response.failed":
@@ -56,6 +55,15 @@ func (d *responsesDecoder) process(event responsesEvent) error {
 		d.delta(event)
 	}
 	return nil
+}
+
+// learn takes what an event says of the whole reply so far: its model, and what
+// it used.
+func (d *responsesDecoder) learn(response responsesResponse) {
+	d.model = cmp.Or(response.Model, d.model)
+	if response.Usage != nil {
+		d.used(response.Usage.usage())
+	}
 }
 
 // item takes an event about a whole output item: that it began, with what is
@@ -115,15 +123,10 @@ func (d *responsesDecoder) delta(event responsesEvent) {
 	}
 }
 
-// complete ends the reply: what it used, the calls not yet delivered and its
-// stop.
+// complete ends the reply: the calls not yet delivered, and its stop.
 func (d *responsesDecoder) complete(response *responsesResponse) error {
 	if response == nil {
 		return protocolFailure("Responses completion has no response")
-	}
-	d.model = cmp.Or(response.Model, d.model)
-	if response.Usage != nil {
-		d.used(response.Usage.usage())
 	}
 	stop, err := responsesStops.read(response.stop())
 	if err != nil && response.Error != nil {

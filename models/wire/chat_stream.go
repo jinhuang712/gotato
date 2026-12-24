@@ -102,14 +102,12 @@ func (d *chatDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error) 
 }
 
 func (d *chatDecoder) process(chunk chatChunk) error {
-	if chunk.Error != nil {
-		return chunk.Error.during("Chat Completions stream error")
-	}
-	if chunk.Model != "" {
-		d.model = chunk.Model
-	}
+	d.model = cmp.Or(chunk.Model, d.model)
 	if chunk.Usage != nil {
 		d.used(chunk.Usage.usage())
+	}
+	if chunk.Error != nil {
+		return chunk.Error.during("Chat Completions stream error")
 	}
 	for _, choice := range chunk.Choices {
 		d.choice(choice)

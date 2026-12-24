@@ -87,8 +87,8 @@ func (d *anthropicDecoder) process(event anthropicEvent) error {
 	switch event.Type {
 	case "message_start":
 		if event.Message != nil {
-			d.counts = event.Message.Usage
 			d.model = event.Message.Model
+			d.count(event.Message.Usage)
 		}
 	case "content_block_start":
 		d.startBlock(event)
@@ -160,13 +160,19 @@ func (d *anthropicDecoder) messageDelta(event anthropicEvent) {
 		d.stop = cmp.Or(event.Delta.StopReason, d.stop)
 	}
 	if event.Usage != nil {
-		d.counts = event.Usage.over(d.counts)
+		d.count(*event.Usage)
 	}
 }
 
-// complete ends the reply: what it used, then its stop.
-func (d *anthropicDecoder) complete() error {
+// count tells what the reply used so far, by the counts of an event over those
+// before it.
+func (d *anthropicDecoder) count(counts anthropicUsage) {
+	d.counts = counts.over(d.counts)
 	d.used(d.counts.usage())
+}
+
+// complete ends the reply.
+func (d *anthropicDecoder) complete() error {
 	stop, err := anthropicStops.read(d.stop)
 	if err != nil {
 		return err

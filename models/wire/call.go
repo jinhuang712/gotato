@@ -27,7 +27,8 @@ type call struct {
 
 	// resent is how often the request was sent again.
 	resent int
-	// delivered is set once an event of the reply reached the caller.
+	// delivered is set once output of the reply reached the caller. What a reply
+	// used is none: the next reply says it again.
 	delivered bool
 }
 

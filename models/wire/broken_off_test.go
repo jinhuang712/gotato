@@ -123,6 +123,21 @@ func TestAPassingErrorInAStreamIsSentAgain(t *testing.T) {
 	}
 }
 
+// A provider that tells what a reply used and that it failed in one event has
+// both told, in that order, before the request is sent again. What was used is
+// no output, so it does not keep the request from being sent again.
+func TestWhatABrokenOffReplyUsedIsToldBeforeTheNext(t *testing.T) {
+	failed := `{"type":"response.failed","response":{"status":"failed","error":{"code":"server_error","message":"busy"},"usage":{"input_tokens":5,"output_tokens":2}}}`
+	url, calls := playing(t, replying(t, failed), replying(t, textReply[APIResponses]...))
+	events, err := collectEvents(t, open(t, context.Background(), newClientFor(t, wireOf(APIResponses), url, modelOf(models.ModelFacts{})), hello()))
+	if err != nil || textOf(events) != "ok" || calls.Load() != 2 {
+		t.Fatalf("text = %q, err = %v after %d requests, want the second reply", textOf(events), err, calls.Load())
+	}
+	if first := events[0]; first.Kind != models.ModelEventKindUsage || first.Usage.InputTokens != 5 || first.Usage.OutputTokens != 2 {
+		t.Fatalf("the first event is %+v, want what the first reply used", first)
+	}
+}
+
 // Text that was delivered is dropped only by a caller that listens, so an error
 // after it is sent again for that caller alone.
 func TestAPassingErrorAfterTextIsSentAgainForWhoListens(t *testing.T) {

@@ -15,8 +15,6 @@ type geminiDecoder struct {
 
 	// finish is the provider's word for why the reply ended.
 	finish string
-	// spent is the usage the last chunk that had one reported, or nil.
-	spent *geminiUsageMetadata
 	// thought is the thought in progress, or nil.
 	thought *geminiThought
 	// callIDs is what the IDs made up in this reply begin with, and madeUp how
@@ -55,14 +53,12 @@ func (d *geminiDecoder) Decode(event SSEEvent) ([]models.ModelEvent, bool, error
 }
 
 func (d *geminiDecoder) process(chunk geminiResponseChunk) error {
+	d.model = cmp.Or(chunk.ModelVersion, d.model)
+	if chunk.UsageMetadata != nil {
+		d.used(chunk.UsageMetadata.usage())
+	}
 	if chunk.Error != nil {
 		return chunk.Error.during("Gemini stream error")
-	}
-	if chunk.ModelVersion != "" {
-		d.model = chunk.ModelVersion
-	}
-	if chunk.UsageMetadata != nil {
-		d.spent = chunk.UsageMetadata
 	}
 	if len(chunk.Candidates) > 0 {
 		return d.candidate(chunk.Candidates[0])
@@ -153,9 +149,6 @@ func (d *geminiDecoder) functionCall(call *geminiResponseCall, thoughtSignature 
 
 func (d *geminiDecoder) complete() error {
 	d.endThought()
-	if d.spent != nil {
-		d.used(d.spent.usage())
-	}
 	stop, err := geminiStops.read(d.finish)
 	if err != nil {
 		return err

@@ -20,6 +20,10 @@ type stream struct {
 	decoder Decoder
 
 	queue []models.ModelEvent
+	// failure is why the reply broke off, or nil. It is settled once the queue
+	// is drained: what a reply used is told before its failure, also when the
+	// request is sent again.
+	failure *Failure
 	// end is how the reply ended, returned once the queue is drained and by
 	// every Recv after: io.EOF when it is complete, or the failure. It is nil
 	// while the reply goes on.
@@ -38,7 +42,7 @@ func (s *stream) follow(body io.ReadCloser) {
 	s.body = body
 	s.reader = bufio.NewReader(body)
 	s.decoder = s.call.request.NewDecoder()
-	s.queue = nil
+	s.queue, s.failure = nil, nil
 }
 
 // Recv returns the next event. Events the Decoder returned with a failure are
@@ -50,14 +54,20 @@ func (s *stream) Recv(ctx context.Context) (models.ModelEvent, error) {
 		defer release()
 	}
 	for len(s.queue) == 0 {
-		if s.end != nil {
+		switch {
+		case s.end != nil:
 			return models.ModelEvent{}, s.end
+		case s.failure != nil:
+			s.recover(*s.failure)
+		default:
+			s.read()
 		}
-		s.read()
 	}
 	event := s.queue[0]
 	s.queue = s.queue[1:]
-	s.call.delivered = true
+	if event.Kind != models.ModelEventKindUsage {
+		s.call.delivered = true
+	}
 	return event, nil
 }
 
@@ -70,7 +80,7 @@ func (s *stream) read() {
 	}
 	done, err := s.next()
 	if failure, ok := errors.AsType[Failure](err); ok {
-		s.recover(failure)
+		s.failure = &failure
 		return
 	}
 	if done && err == nil {

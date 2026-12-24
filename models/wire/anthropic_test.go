@@ -84,13 +84,18 @@ func TestAnthropicStreamNormalizesReasoningTextToolsAndUsage(t *testing.T) {
 	for i, event := range events {
 		kinds[i] = event.Kind
 	}
+	// What is used so far is told as the reply begins, and again as it ends.
 	want := []models.ModelEventKind{
-		models.ModelEventKindReasoningDelta, models.ModelEventKindReasoningDone, models.ModelEventKindTextDelta,
+		models.ModelEventKindUsage, models.ModelEventKindReasoningDelta, models.ModelEventKindReasoningDone, models.ModelEventKindTextDelta,
 		models.ModelEventKindToolCallOpened, models.ModelEventKindToolCall, models.ModelEventKindUsage, models.ModelEventKindDone,
 	}
 	if !slices.Equal(kinds, want) {
 		t.Fatalf("event kinds = %v, want %v", kinds, want)
 	}
+	if first := events[0].Usage; first.InputTokens != 125 || first.CacheReadTokens != 100 {
+		t.Fatalf("the reply begins with a usage of %+v, want its input", first)
+	}
+	events = events[1:]
 	var artifact map[string]string
 	if err := json.Unmarshal(events[1].ReasoningArtifact, &artifact); err != nil || artifact["type"] != "thinking" || artifact["thinking"] != "plan" || artifact["signature"] != "sig-1" {
 		t.Fatalf("reasoning artifact = %s (%v)", events[1].ReasoningArtifact, err)
