@@ -187,6 +187,33 @@ func TestAnOverloadInMidStreamIsSentAgain(t *testing.T) {
 	}
 }
 
+// A provider counts a reply that it broke off, also when the request is then
+// sent again: the Run used what both replies did, and the log of the first says
+// what that one used.
+func TestTheUsageOfAReplySentAgainCountsForTheRun(t *testing.T) {
+	used := models.Usage{InputTokens: 500, OutputTokens: 20, TotalTokens: 520}
+	for name, delta := range map[string]string{"after text": `{"content":"half of an"}`, "after nothing": `{}`} {
+		t.Run(name, func(t *testing.T) {
+			session, recorder, calls := answeredBy(t, func(w http.ResponseWriter, _ *http.Request) {
+				begin(w, delta)
+				_, _ = io.WriteString(w, `data: {"choices":[{"delta":{},"finish_reason":"insufficient_system_resource"}],"usage":{"prompt_tokens":500,"completion_tokens":20}}`+"\n\ndata: [DONE]\n\n")
+			}, saying("the answer"))
+			result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
+			if err != nil || calls.Load() != 2 || result.Usage != used {
+				t.Fatalf("result = %+v, err = %v after %d requests, want a usage of %+v", result, err, calls.Load(), used)
+			}
+			if own := result.FinalMessage.Usage; own != (models.Usage{}) {
+				t.Errorf("the second reply says it used %+v, and its provider said nothing", own)
+			}
+			for _, event := range recorder.OfKind(core.EventKindReplyCutOff) {
+				if cut := event.(core.ReplyCutOff).Message; cut.Usage != used {
+					t.Errorf("the reply that broke off says it used %+v, want %+v", cut.Usage, used)
+				}
+			}
+		})
+	}
+}
+
 // What a broken stream or a chat server's bare error says reaches the person,
 // and nothing of an event that does not parse does.
 func TestAReplyThatDoesNotParseSaysSo(t *testing.T) {

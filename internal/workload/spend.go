@@ -93,6 +93,8 @@ func (m cappedModel) Stream(ctx context.Context, request models.ModelRequest) (m
 }
 
 // cappedStream adds the usage of one reply to the spend when it is closed.
+//
+// [LIMITATION] a reply that broke off and was sent again counts once here: the stream does not say where the second begins.
 type cappedStream struct {
 	models.ModelStream
 

@@ -39,10 +39,8 @@ func (r *run) readAssistant(id models.MessageID, request models.ModelRequest) (m
 	ctx, cancel := boundedContext(r.ctx, limits.ModelCallDeadline)
 	defer cancel()
 	defer r.cutBy(cancel)()
-	reader := &assistantReader{
-		run: r, id: id, partStarted: time.Now(),
-		reply: models.NewReplyBuilder(models.Message{ID: id, RunID: r.id}, limits.MaxMessageBytes),
-	}
+	reader := &assistantReader{run: r}
+	reader.startReply(id, "")
 	ctx = models.WithModelRetryReporter(ctx, reader.retried)
 	stream, err := r.s.openStream(ctx, request)
 	if err != nil {
@@ -135,9 +133,15 @@ func (r *assistantReader) read(modelCtx context.Context, stream models.ModelStre
 // broken ends a reply whose stream has started and failed: what was received
 // is kept as a cut-off reply, so what the Model said is not lost.
 func (r *assistantReader) broken(err *models.RuntimeError) (models.Message, *models.RuntimeError) {
-	partial := openCalls(r.reply.CutOff())
+	return openCalls(r.cutOff()), err
+}
+
+// cutOff is what is kept of a reply that broke off, with what it used. The
+// Message has no ID when no text came.
+func (r *assistantReader) cutOff() models.Message {
+	partial := r.reply.CutOff()
 	partial.Usage = r.reply.Message().Usage
-	return partial, err
+	return partial
 }
 
 // apply adds one Model event to the reply, and sends and stores the text it
@@ -211,12 +215,16 @@ func (r *assistantReader) resetPart() {
 	r.partStarted = time.Now()
 }
 
-// retried handles the Model's report that it sends the request again.
+// retried handles the Model's report that it sends the request again. What came
+// of the reply is void, and what it used counts for the Run like that of any
+// other reply.
 func (r *assistantReader) retried(retry models.ModelRetry) {
 	s := r.run.s
 	retried := ModelRetried{Header: r.run.header(), Attempt: retry.Attempt, WaitMS: millis(retry.Wait), Error: retry.Error}
-	received := r.reply.Message()
+	received, partial := r.reply.Message(), r.cutOff()
+	r.run.usage = r.run.usage.Add(received.Usage)
 	if len(received.Parts) == 0 && len(received.ToolCalls) == 0 {
+		r.startReply(r.id, received.Model)
 		// A retry before any output falls between steps: it gets a write of
 		// its own.
 		r.keepWriteErr(s.write(r.run.ctx, retried))
@@ -229,14 +237,19 @@ func (r *assistantReader) retried(retry models.ModelRetry) {
 	// the old one.
 	s.stage(retried)
 	// [LIMITATION] the void reply is kept as a log: one the Transcript refuses is lost, and the reply that replaces it goes on.
-	if partial := r.reply.CutOff(); partial.ID != "" {
+	if partial.ID != "" {
 		_ = r.run.commit(partial, cutOffBy(models.CodeModelFailure))
 	}
-	r.id = newMessageID()
-	r.reply = models.NewReplyBuilder(models.Message{ID: r.id, RunID: r.run.id, Model: received.Model}, s.def.limits.MaxMessageBytes)
-	r.resetPart()
+	r.startReply(newMessageID(), received.Model)
 	s.stage(ReplyStarted{Header: r.run.header(), MessageID: r.id})
 	r.keepWriteErr(r.run.flush())
+}
+
+// startReply begins the Message of a reply, with none of what came before.
+func (r *assistantReader) startReply(id models.MessageID, model string) {
+	r.id = id
+	r.reply = models.NewReplyBuilder(models.Message{ID: id, RunID: r.run.id, Model: model}, r.run.s.def.limits.MaxMessageBytes)
+	r.resetPart()
 }
 
 // keepWriteErr keeps the first failed write of a retry for read.
