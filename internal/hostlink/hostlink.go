@@ -70,6 +70,11 @@ var (
 	// takes the inbox back, without the notices, and reports whether messages are
 	// left for a Run that follows. It drops them when it is given a reason.
 	SettleInbox any
+	// Send is func(context.Context, *core.Session, models.Message,
+	// core.MessageSource, string) error: Steer, FollowUp or Interrupt, as the
+	// source says, for the request of the given ID, which the message's Events
+	// name.
+	Send any
 	// Withdraw is func(*core.Session, models.MessageID) (models.Message,
 	// error): it takes back a Steer or a FollowUp that still waits.
 	Withdraw any

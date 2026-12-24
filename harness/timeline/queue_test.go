@@ -20,18 +20,19 @@ func lost(q *seq, id models.MessageID) core.Event {
 }
 
 // A message that another Agent sent, such as the report of a helper, is not among
-// those of the person: it neither waits nor was dropped, however late the Daemon
-// says whose it is.
+// those of the person: it neither waits, nor was dropped or refused.
 func TestAMessageOfAnAgentIsNotOfThePerson(t *testing.T) {
 	q := newSeq()
-	from := func(id string) core.Event {
-		return core.MetadataChanged{Header: q.stored(), Key: contract.SessionAgentMessage, Value: id}
+	helpers := contract.AgentRequestID("child")
+	reports := func(id models.MessageID) core.Event {
+		return core.MessageQueued{Header: q.stored(), MessageID: id, Source: core.MessageSourceSteer, RequestID: helpers}
 	}
-	s := fold([]core.Event{core.RunStarted{Header: q.stored()}, waits(q, "m1"), from("m1"), waits(q, "m2"), waits(q, "m3"), from("m3")})
+	s := fold([]core.Event{core.RunStarted{Header: q.stored()}, reports("m1"), waits(q, "m2"), reports("m3")})
 	if got := s.Queue(); len(got) != 1 || got[0].ID != "m2" {
 		t.Errorf("queue = %+v", got)
 	}
-	applyAll(s, []core.Event{lost(q, "m1"), waits(q, "m4"), lost(q, "m4"), from("m4")})
+	refused := core.MessageRejected{Header: q.stored(), MessageID: "m4", Source: core.MessageSourceSteer, Why: core.RejectWhyQueueFull, RequestID: helpers}
+	applyAll(s, []core.Event{lost(q, "m1"), refused})
 	if got := s.Dropped(); len(got) != 0 {
 		t.Errorf("dropped = %+v", got)
 	}

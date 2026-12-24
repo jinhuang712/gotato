@@ -122,6 +122,13 @@ func (m *mailbox) texts() map[models.MessageID]string {
 	return texts
 }
 
+// asked puts the message id aside when the request that sent it was no person's.
+func (m *mailbox) asked(id models.MessageID, requestID string) {
+	if contract.ByAgent(requestID) {
+		m.aside[id] = true
+	}
+}
+
 func (m *mailbox) queued(e core.MessageQueued) {
 	if m.waiting(e.MessageID) >= 0 {
 		return

@@ -67,13 +67,6 @@ const (
 	SessionNotified = "notified"
 	// SessionHumanStopped marks a Session whose Run was explicitly stopped by a Client abort.
 	SessionHumanStopped = "human_stopped"
-	// SessionAgentMessage names the last message another Agent sent into the queue of
-	// the Session's Run, as a report or with send. Its message_queued does not say
-	// so, and a Client that reads each change of the key knows which of the messages
-	// that wait, or were dropped, are not the person's. It needs every value
-	// the key ever had, so each is written by itself, and none in place of
-	// another.
-	SessionAgentMessage = "agent_message"
 	// SessionNoSubagents disables the spawn, send, peek and control tools and removes them from the system instruction.
 	SessionNoSubagents = "no_subagents"
 	// SessionMCPOff names the MCP servers a person turned off for a Session, separated by commas.
@@ -202,6 +195,20 @@ type ControlArgs struct {
 	SessionID string `json:"session_id" description:"Session ID of a wait or notify helper you started"`
 	Action    string `json:"action" enum:"pause,resume,terminate,detach" description:"pause lets work in flight finish and then holds the Session until you resume it or your own work ends; resume lets it go on; terminate ends its current work and keeps its history, so a later send can start it again; detach makes it independent, and it does not report back"`
 }
+
+// agentRequest is what the request ID of a Run or a message begins with that no
+// person asked for.
+const agentRequest = "agent:"
+
+// AgentRequestID is the request ID of what the Session or the schedule from
+// started or sent: a helper's first Run, a message and a report. The
+// message_queued of the message holds it, and the run_started of a Run it
+// starts, so a Client tells them from the person's, whose request IDs begin
+// otherwise.
+func AgentRequestID(from string) string { return agentRequest + from }
+
+// ByAgent reports whether a request ID is one that AgentRequestID gives.
+func ByAgent(requestID string) bool { return strings.HasPrefix(requestID, agentRequest) }
 
 // AgentEnvelopeKind is what a message that the harness framed is.
 type AgentEnvelopeKind string

@@ -40,10 +40,15 @@ func (s *Session) Steer(ctx context.Context, message models.Message) error {
 // flight, or when the Run ends before the Interrupt reaches its queue.
 // ctx and a nil result mean what they mean for Steer.
 func (s *Session) Interrupt(ctx context.Context, message models.Message) error {
+	return s.cutIn(ctx, newControl(message, MessageSourceInterrupt))
+}
+
+// cutIn queues c and cancels the model call in flight.
+func (s *Session) cutIn(ctx context.Context, c control) error {
 	if !s.inRun() {
 		return runtimeError(models.CodeInvalidState, "Interrupt", "no Run is in flight", nil)
 	}
-	if err := s.queueMessage(ctx, "Interrupt", newControl(message, MessageSourceInterrupt)); err != nil {
+	if err := s.queueMessage(ctx, "Interrupt", c); err != nil {
 		return err
 	}
 	s.run.mu.Lock()
@@ -69,6 +74,21 @@ func (s *Session) inRun() bool {
 // Steer.
 func (s *Session) FollowUp(ctx context.Context, message models.Message) error {
 	return s.queueMessage(ctx, "FollowUp", newControl(message, MessageSourceFollowUp))
+}
+
+// sendFor is Steer, FollowUp or Interrupt, as source says, for a request to the
+// host. The Events of the message name the request, and so does the Run that it
+// starts when the Run in flight leaves it.
+func (s *Session) sendFor(ctx context.Context, message models.Message, source MessageSource, request string) error {
+	c := newControl(message, source)
+	c.request = request
+	switch source {
+	case MessageSourceInterrupt:
+		return s.cutIn(ctx, c)
+	case MessageSourceFollowUp:
+		return s.queueMessage(ctx, "FollowUp", c)
+	}
+	return s.queueMessage(ctx, "Steer", c)
 }
 
 // queueMessage accepts a message of the user.

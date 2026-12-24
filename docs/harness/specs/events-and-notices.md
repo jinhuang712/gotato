@@ -46,7 +46,7 @@ A rebuild of a Session reads these 19 kinds. The table says when each is publish
 | `metadata_changed` | a key of the metadata changes, such as the title or the model | nothing; a change of model is told by the notice `model_changed`, which the harness writes from a comparison and not from this Event |
 | `run_started` | a Run begins | nothing |
 | `run_ended` | a Run settles as completed, canceled, past its deadline or failed | nothing of its own; a Run that ended as canceled is told to the Session's next Run by the notice `run_stopped` |
-| `message_queued` | a message waits for the Loop | nothing until it is committed |
+| `message_queued` | a message waits for the Loop; its `request_id` begins with `agent:` when no person sent it | nothing until it is committed |
 | `message_committed` | a user message enters the Transcript | the message |
 | `message_dropped` | a waiting message is dropped | nothing |
 | `notice_queued` | a notice is handed in | nothing until it is committed |

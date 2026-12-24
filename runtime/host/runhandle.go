@@ -229,21 +229,14 @@ func (h *runHandle) setMetadata(ctx context.Context, metadata map[string]string)
 
 // send puts the message in the live Session's queue, or fails with
 // invalid_state when the Run has no live Session any more.
-func (h *runHandle) send(ctx context.Context, kind MessageKind, message models.Message) error {
+func (h *runHandle) send(ctx context.Context, request MessageRequest, message models.Message) error {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	live := h.run.live
 	if live == nil {
 		return errRunOver
 	}
-	switch kind {
-	case MessageKindFollowUp:
-		return live.FollowUp(ctx, message)
-	case MessageKindInterrupt:
-		return live.Interrupt(ctx, message)
-	default:
-		return live.Steer(ctx, message)
-	}
+	return sendMessage(ctx, live, message, request.Kind.source(), request.RequestID)
 }
 
 // withdraw takes a waiting message back from the live Session. It fails with

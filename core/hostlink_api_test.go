@@ -38,7 +38,7 @@ func TestEveryHostCallIsSetByTheCore(t *testing.T) {
 		"WithFeed": hostlink.WithFeed, "WithRunStart": hostlink.WithRunStart, "NewInbox": hostlink.NewInbox, "WithInbox": hostlink.WithInbox,
 		"WithRequestID": hostlink.WithRequestID, "WithDeferToolSets": hostlink.WithDeferToolSets,
 		"FillInbox": hostlink.FillInbox, "RunNext": hostlink.RunNext, "SettleInbox": hostlink.SettleInbox,
-		"Withdraw": hostlink.Withdraw, "Published": hostlink.Published, "FeedLast": hostlink.FeedLast,
+		"Send": hostlink.Send, "Withdraw": hostlink.Withdraw, "Published": hostlink.Published, "FeedLast": hostlink.FeedLast,
 		"NewFeed": hostlink.NewFeed, "NewInstanceFeed": hostlink.NewInstanceFeed, "MirrorTo": hostlink.MirrorTo,
 		"SetLabel": hostlink.SetLabel, "Publish": hostlink.Publish, "PublishLabeled": hostlink.PublishLabeled,
 		"QueueNotice": hostlink.QueueNotice, "SubscribeVerify": hostlink.SubscribeVerify, "SubscribeLabelFilter": hostlink.SubscribeLabelFilter,

@@ -13,11 +13,20 @@ func (s *Session) executeRun(ctx context.Context, prompt *control) (RunResult, e
 	r.prompt = prompt
 	defer r.leave()
 	failure := r.announce()
-	s.stage(RunStarted{Header: r.header(), RequestID: s.host.requestID})
+	s.stage(RunStarted{Header: r.header(), RequestID: s.requestOf(prompt)})
 	if failure != nil {
 		return r.end(nil, failure)
 	}
 	return r.end(r.work())
+}
+
+// requestOf is the request that asks for a Run with prompt: the one that sent
+// the message into the queue of the Run before, or the host's.
+func (s *Session) requestOf(prompt *control) string {
+	if prompt != nil && prompt.request != "" {
+		return prompt.request
+	}
+	return s.host.requestID
 }
 
 // work is what the Run does between its RunStarted and its RunEnded: it commits

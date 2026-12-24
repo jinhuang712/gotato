@@ -158,7 +158,8 @@ func notStarted(err error) models.ToolResult {
 // cannot start is deleted again, in every mode: it holds nothing of its own, and
 // nobody is told of it.
 func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunch, onEvent func(core.Event)) (*launchHandle, error) {
-	handle, err := h.startRun(ctx, childID, askedByAgent, contract.Prompt{Text: req.prompt(), Model: req.model, Effort: req.effort}, onEvent)
+	first := contract.Prompt{RequestID: contract.AgentRequestID(req.callerID), Text: req.prompt(), Model: req.model, Effort: req.effort}
+	handle, err := h.startRun(ctx, childID, askedByAgent, first, onEvent)
 	if err != nil {
 		// [LIMITATION] one that the store does not delete now stays, as an empty Session.
 		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), childID)

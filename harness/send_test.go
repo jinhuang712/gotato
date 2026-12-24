@@ -158,6 +158,30 @@ func TestSendSteerInterruptQueueAndMustRespond(t *testing.T) {
 	testkit.Eventually(t, "parent and peer idle after reply", func() bool {
 		return !r.h.isRunning(parent.ID) && !r.h.isRunning(peerID) && r.h.Runner().ActiveRuns() == 0
 	})
+	requireAskedBy(t, r.storedOf(peerID), parent.ID)
+}
+
+// requireAskedBy fails unless each Run and each message of a Session names a
+// request of the Agent from, so a Client takes none of them for the person's.
+func requireAskedBy(t *testing.T, events []core.Event, from string) {
+	t.Helper()
+	queued := 0
+	for _, event := range events {
+		request := contract.AgentRequestID(from)
+		switch e := event.(type) {
+		case core.RunStarted:
+			request = e.RequestID
+		case core.MessageQueued:
+			queued++
+			request = e.RequestID
+		}
+		if request != contract.AgentRequestID(from) {
+			t.Errorf("%s names the request %q, want one of the Agent %s", event.Kind(), request, from)
+		}
+	}
+	if queued == 0 {
+		t.Error("no message waited, so the test proves nothing of one that does")
+	}
 }
 
 // A caller follows up on a helper it waited for, knowing it only by the text of

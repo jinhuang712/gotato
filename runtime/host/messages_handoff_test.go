@@ -182,6 +182,37 @@ func TestAFollowingRunCommitsItsFirstMessageWithItsSource(t *testing.T) {
 	}
 }
 
+// A caller finds what became of its request in the Record alone: a message that
+// waits names the request that sent it, and a Run that follows names the
+// request of the message it starts with.
+func TestAWaitingMessageAndTheRunItStartsNameItsRequest(t *testing.T) {
+	t.Parallel()
+	rig := startHeld(t)
+	for _, request := range []string{"req-1", "req-2"} {
+		if sent, err := rig.runner.Send(t.Context(), host.MessageRequest{SessionID: rig.id, Text: request, RequestID: request}); err != nil || !sent.Queued {
+			t.Fatalf("Send(%s) = %+v, %v; want queued", request, sent, err)
+		}
+	}
+	rig.release(t)
+	rig.waitFollowingRun(t)
+	events, err := rig.runner.Events(t.Context(), rig.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var queued, started []string
+	for _, event := range events {
+		switch e := event.(type) {
+		case core.MessageQueued:
+			queued = append(queued, e.RequestID)
+		case core.RunStarted:
+			started = append(started, e.RequestID)
+		}
+	}
+	if !equal(queued, []string{"req-1", "req-2"}) || !equal(started, []string{"", "req-1"}) {
+		t.Fatalf("queued by %q and started by %q, want req-1 and req-2, and none and req-1", queued, started)
+	}
+}
+
 // Several leftovers keep the order they were accepted in, a Steer and a
 // FollowUp alike, and run in one Run.
 func TestLeftoverMessagesKeepTheirOrder(t *testing.T) {

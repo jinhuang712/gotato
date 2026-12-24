@@ -38,6 +38,7 @@ var (
 	fillInbox   = hostlink.FillInbox.(func(*core.Session, []core.PendingNotice))
 	settleInbox = hostlink.SettleInbox.(func(*core.Session, core.DropWhy) bool)
 	runNext     = hostlink.RunNext.(func(context.Context, *core.Session) (core.RunResult, error))
+	sendMessage = hostlink.Send.(func(context.Context, *core.Session, models.Message, core.MessageSource, string) error)
 	withdraw    = hostlink.Withdraw.(func(*core.Session, models.MessageID) (models.Message, error))
 	writeEvents = hostlink.WriteEvents.(func(context.Context, *core.Session, []core.Event) ([]core.Event, error))
 	statusOf    = hostlink.StatusOf.(func(models.ErrorCode) core.RunStatus)

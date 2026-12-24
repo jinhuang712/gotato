@@ -108,7 +108,7 @@ func TestOnlyThePersonsRunTakesTheirStopBack(t *testing.T) {
 	id := r.create(t.TempDir()).ID
 	r.h.stopByPerson(t, id)
 	r.h.keep(id, nil)
-	sent, err := r.h.sayFromAgent(t.Context(), id, host.MessageKindSteer, "more")
+	sent, err := r.h.sayFromAgent(t.Context(), id, "someone", host.MessageKindSteer, "more")
 	if sent.started != nil || !models.IsCode(err, models.CodeInvalidState) || !models.NotRun(err) {
 		t.Errorf("the Run of an Agent = %v, %v, want it refused", sent.started, err)
 	}

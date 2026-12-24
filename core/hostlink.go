@@ -27,6 +27,9 @@ func init() {
 	hostlink.SettleInbox = (*Session).settleInbox
 
 	// What a host asks of a live Session.
+	hostlink.Send = func(ctx context.Context, s *Session, message models.Message, source MessageSource, request string) error {
+		return s.sendFor(ctx, message, source, request)
+	}
 	hostlink.Withdraw = (*Session).withdraw
 	hostlink.QueueNotice = func(ctx context.Context, s *Session, message models.Message) (uint64, error) {
 		return s.queueNotice(ctx, message)

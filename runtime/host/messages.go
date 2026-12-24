@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"strings"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -29,6 +30,9 @@ func (k MessageKind) Valid() bool {
 	return k == MessageKindSteer || k == MessageKindFollowUp || k == MessageKindInterrupt
 }
 
+// source is k as the core calls it, by the same word.
+func (k MessageKind) source() core.MessageSource { return core.MessageSource(k) }
+
 // MessageRequest is one message for a Session.
 type MessageRequest struct {
 	SessionID string
@@ -37,11 +41,11 @@ type MessageRequest struct {
 	Text string
 	// RequestID is the caller's own identifier of this request, echoed in
 	// MessageResult.RequestID. When the message starts a Run it is recorded in
-	// that Run's run_started Event, as RunRequest.RequestID is. A message that a
-	// Run in flight takes is answered with the RequestID and the message's ID
-	// (MessageResult.MessageID), and the Record names the message by that ID
-	// alone. Gotato does not deduplicate: a message sent again with the same
-	// RequestID is a second message.
+	// that Run's run_started Event, as RunRequest.RequestID is, also when an
+	// earlier Run left the message. When a Run in flight takes the message, its
+	// message_queued holds it beside the message's ID
+	// (MessageResult.MessageID). Gotato does not deduplicate: a message sent
+	// again with the same RequestID is a second message.
 	RequestID string
 	// QueueOnly refuses to start a new Run when no Run is in flight on this
 	// Instance, returning ErrNoRun instead of running the message synchronously.
@@ -211,7 +215,7 @@ func (r *Runner) queueOnce(ctx context.Context, request MessageRequest, message 
 func sendToRun(ctx context.Context, handle *runHandle, request MessageRequest, message models.Message) (bool, error) {
 	// [LIVENESS] the view is from before the message is offered: a change right after the refusal would else be missed, and the wait last until the end of a paused Run.
 	changed := handle.view().changed
-	err := handle.send(ctx, request.Kind, message)
+	err := handle.send(ctx, request, message)
 	switch {
 	case err == nil:
 		return true, nil

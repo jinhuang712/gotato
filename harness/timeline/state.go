@@ -128,17 +128,15 @@ func (s *State) applyRun(e core.Event) {
 func (s *State) applySession(e core.Event) {
 	switch e := e.(type) {
 	case core.MessageQueued:
+		s.mail.asked(e.MessageID, e.RequestID)
 		s.mail.queued(e)
 	case core.MessageCommitted:
 		s.messageCommitted(e)
 	case core.MessageDropped:
 		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
 	case core.MessageRejected:
+		s.mail.asked(e.MessageID, e.RequestID)
 		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
-	case core.MetadataChanged:
-		if e.Key == contract.SessionAgentMessage {
-			s.mail.aside[models.MessageID(e.Value)] = true
-		}
 	case core.NoticeCommitted:
 		s.noticeCommitted(e)
 	case core.SessionCreated:

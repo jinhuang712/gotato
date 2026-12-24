@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -59,7 +60,7 @@ func (p *printer) belongs(e core.Event) bool {
 		switch {
 		case p.request != "" && start.RequestID == p.request:
 			p.current, p.request = start.RunID, ""
-		case p.helpers.started && start.RequestID == "":
+		case p.helpers.started && contract.ByAgent(start.RequestID):
 			p.current, p.helpers.running = start.RunID, true
 		}
 	}

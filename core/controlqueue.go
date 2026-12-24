@@ -36,6 +36,8 @@ type control struct {
 	seq     uint64
 	message models.Message
 	source  MessageSource
+	// request is what the host's caller calls the request that sent it, or empty.
+	request string
 	// kind is the queue it waits in: a FollowUp that an earlier Run left may wait
 	// among the Steers.
 	kind controlKind
@@ -58,7 +60,7 @@ func (c control) queued(header Header) Event {
 		notice := c.message.Notice
 		return NoticeQueued{Header: header, MessageID: c.message.ID, NoticeKind: notice.Kind, Source: notice.Source, Text: models.TextOf(c.message)}
 	}
-	return MessageQueued{Header: header, MessageID: c.message.ID, Source: c.source}
+	return MessageQueued{Header: header, MessageID: c.message.ID, Source: c.source, RequestID: c.request}
 }
 
 // committed is the Event that says a Run committed the message, as message.
@@ -76,7 +78,7 @@ func (c control) dropped(header Header, why DropWhy) Event {
 
 // rejected is the Event that says the message never waited.
 func (c control) rejected(header Header, why RejectWhy) Event {
-	return MessageRejected{Header: header, MessageID: c.message.ID, Source: c.source, Why: why}
+	return MessageRejected{Header: header, MessageID: c.message.ID, Source: c.source, Why: why, RequestID: c.request}
 }
 
 // controlQueue holds every message that waits for a Run: Steers, Interrupts,

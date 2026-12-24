@@ -214,6 +214,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A Message that a Session starts with and that has no ID gets one, so it is read back once it is closed into a Segment; the model was told that it was removed.
 - Fixed: A Record made of a `Document` names the Record whose log holds what its Segments closed and its spilled results; it could take Entries of its own log for them.
 - Changed: Every Turn that starts ends with `turn_ended`, also the Turn in which its Run failed or was stopped: it says what the Turn used, and how each Tool call it had asked for ended. Its `stop_reason` is `cut_off` when no reply came. Such a Turn had no `turn_ended`, so the Turns of a failed Run added up to less than the Run. Only the Turn of an Instance that is gone still has none.
+- Added: `message_queued` and `message_rejected` name the request that sent the message (`request_id`), and a Run that follows with a message that an earlier Run left names that message's request in its `run_started`. The `RequestID` of `Runner.Send` was in the Record only when the message started a Run at once.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store

@@ -501,12 +501,14 @@ func withoutBody(event Event) Event {
 // ---- Messages into a Session ------------------------------------------------
 
 // MessageQueued is published when a Steer, FollowUp or Interrupt waits for its
-// point in the Run.
+// point in the Run. RequestID is the caller's identifier of the request that
+// sent it to a host, absent when none was given.
 type MessageQueued struct {
 	Header
 
 	MessageID models.MessageID `json:"message_id"`
 	Source    MessageSource    `json:"source"`
+	RequestID string           `json:"request_id,omitempty"`
 }
 
 // MessageCommitted is published when a user Message enters the Transcript, with
@@ -554,13 +556,14 @@ type MessageDropped struct {
 }
 
 // MessageRejected is published when a message is refused, with why (see
-// RejectWhy): it never waited.
+// RejectWhy): it never waited. RequestID is as in MessageQueued.
 type MessageRejected struct {
 	Header
 
 	MessageID models.MessageID `json:"message_id"`
 	Source    MessageSource    `json:"source"`
 	Why       RejectWhy        `json:"why"`
+	RequestID string           `json:"request_id,omitempty"`
 }
 
 // AbortRequested is published when an Abort arrives. The Run's RunEnded

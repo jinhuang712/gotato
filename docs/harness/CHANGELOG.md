@@ -109,7 +109,7 @@ A Run whose Daemon lost its name while the computer slept ends as interrupted, w
 
 The Daemon numbers the files of a conversation, since it alone sees every message. Two Clients could each send an `Image #1`, and the model was told of the wrong one. The answer to a queued message gives its text as it was sent (`contract.Sent.Text`). A file that cannot be handed over is refused by its name.
 
-A Session's metadata names the last message another Agent sent into its queue, as `agent_message`, so a Client tells a helper's report from the person's own message. `timeline.State.Queue` and `Dropped` hold the person's alone, and `PutAwayDropped` takes what the person has read out of `Dropped`.
+What an Agent started or sent names its request, `agent:` and the Session it came from (`contract.AgentRequestID`), in the `run_started` of a Run and in the `message_queued` of a message that waits, so a Client tells a helper's report from the person's own message (`contract.ByAgent`). The headless command no longer prints the Run of another Client's late message as the answer to a report. `timeline.State.Queue` and `Dropped` hold the person's alone, and `PutAwayDropped` takes what the person has read out of `Dropped`.
 
 `timeline.State.Context` and `Contents` are in the tokens the provider counted, as the model's window is, where they were estimates of 4 bytes a token. `Contents.Rate` turns another estimate of the same request into them. The front that a suggested soft ceiling is worked out with is counted alike, so a suggestion can change.
 
