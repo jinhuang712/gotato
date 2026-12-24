@@ -250,7 +250,7 @@ The package `testkit` is `internal/testkit`: every module of this repository imp
 | a model that answers from the request (shared by agents, racy input order) | `testkit.FuncModel` with `testkit.ToolResults` / `testkit.UserText`; `testkit.ModelFunc` when nothing reads its requests |
 | a tool that returns a fixed result and records calls | `testkit.FakeTool` |
 | a tool that computes its result | `testkit.MustTool` |
-| to wait for what must happen | `testkit.Eventually(t, what, ok)`, or `testkit.Within` for a test that says more when it does not; no loop of its own and no `time.Sleep` |
+| to wait for what must happen | `testkit.Receive(t, what, channel)` for what a channel brings, `testkit.Eventually(t, what, ok)` for the rest, or `testkit.Within` for a test that says more when it does not; no loop of its own and no `time.Sleep` |
 | prove a `store.Records`, `store.Liveness`, `store.Lister` or `store.Definitions` adapter keeps its contract | `storetest.RunRecords`, `RunLiveness`, `RunLister`, `RunDefinitions` in `runtime/store/storetest` |
 | capture every Event of a live Session or a Subscription in order | `testkit.RecordEvents(session)` right after `core.NewSession`, or `testkit.RecordSubscription(sub)`; read `Events()`, `Kinds()`, `OfKind(kind)` |
 | a pre-populated Session Record | `testkit.NewRecord("q", "a", ...)` |

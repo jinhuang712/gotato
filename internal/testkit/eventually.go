@@ -11,8 +11,9 @@ const (
 	lookEvery = 5 * time.Millisecond
 )
 
-// failer is the part of a testing.TB that Eventually needs. The package does
-// not import testing, since programs that ship its demo Model link it.
+// failer is the part of a testing.TB that Eventually and Receive need. The
+// package does not import testing, since programs that ship its demo Model link
+// it.
 type failer interface {
 	Helper()
 	Fatalf(format string, arguments ...any)
@@ -28,6 +29,22 @@ func Eventually(t failer, what string, ok func() bool) {
 	if !Within(HangLimit, ok) {
 		t.Fatalf("waited %s in vain for %s", HangLimit, what)
 	}
+}
+
+// Receive waits for a value of from, or for its end, which is the zero T, and
+// fails the test when neither comes within HangLimit. what says what the test
+// waits for, as in "the Run to end".
+//
+// It is for what must happen, and it is called where Fatalf may be: on the
+// goroutine of the test.
+func Receive[T any](t failer, what string, from <-chan T) (value T) {
+	t.Helper()
+	select {
+	case value = <-from:
+	case <-time.After(HangLimit):
+		t.Fatalf("waited %s in vain for %s", HangLimit, what)
+	}
+	return value
 }
 
 // Within waits until ok holds or limit has passed, and reports whether it held.
