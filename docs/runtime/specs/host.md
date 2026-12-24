@@ -107,7 +107,7 @@ After a Run the Instance keeps the Record and its Writer in memory, with no Clai
      yes ─▶ another Instance wrote: drop the copy, load from the last Checkpoint
 ```
 
-The copy holds no Claim, so another Instance can take the Session over at any time, and the head check finds out in one cheap read. Warm Sessions count toward the Instance's limit of active Sessions, and the longest-idle one is evicted first, so a Run is refused only when every live Session is running. A copy whose Writer failed is never kept.
+The copy holds no Claim, so another Instance can take the Session over at any time, and the head check finds out in one cheap read. Warm Sessions count toward the Instance's limit of active Sessions, and the longest-idle one is evicted first, so a Run is refused only when every live Session is running. A copy whose Writer failed is never kept, and one that was claimed under a name the Instance has lost is loaded again.
 
 <a id="runtime-spec-host-a-runner-is-built-from"></a>
 ## A Runner is built from parts
@@ -122,7 +122,7 @@ A Runner does eight jobs, and each is a part with its own lock and file, called 
    locks      one Run per Session in this process
    feeds      the Instance's stream and the Feed of each Record in use
    streams    the Session streams open for clients
-   releases   the Sessions whose release write failed, repaired on the heartbeat
+   repairs    the Sessions whose release write failed, on a ticker of their own
    asks       the pauses that wait for a Run to take them
    + the definitions, the store, one clock (internal/clock) and the test hooks
 ```

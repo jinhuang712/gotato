@@ -113,12 +113,12 @@ A write passes a `Header` with its Entries, and the Store keeps the last one wit
 <a id="runtime-spec-store-listing"></a>
 ## Listing
 
-Listing is optional because the runtime never lists. `Lister.List` returns the Records, most recently updated first, a page at a time; without it `Runner.Sessions` is `not_supported`. There are no filters: a service queries its own columns.
+Listing is optional because the runtime never lists. `Lister.List` returns the Records, most recently updated first and those updated at one time by ID, a page at a time; without it `Runner.Sessions` is `not_supported`. There are no filters: a service queries its own columns.
 
 <a id="runtime-spec-store-liveness-rows"></a>
 ## Liveness rows
 
-An Instance proves it is alive with one row, however many Sessions it holds. `Beat` renews the row by the store's clock. An expired row stays, so the next `Beat` fails with `ErrExpired` and the row never comes back, and a TTL of 0 removes the row, which is how an Instance leaves. An unknown Instance is simply not alive, so every Claim that names it is dead. The memory and file stores time rows by the clock of the machine, so a file store shared by several machines needs synced clocks.
+An Instance proves it is alive with one row, however many Sessions it holds. `Beat` renews the row by the store's clock. An expired row stays, so the next `Beat` fails with `ErrExpired` and the row never comes back, and a TTL of 0 removes the row, expired or not, which is how an Instance leaves. An unknown Instance is simply not alive, so every Claim that names it is dead. The memory and file stores time rows by the clock of the machine, so a file store shared by several machines needs synced clocks.
 
 <a id="runtime-spec-store-the-writer"></a>
 ## The Writer

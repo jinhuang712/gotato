@@ -126,6 +126,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: A Registry refuses an AgentProfile with a nil among its `Tools`, `ToolSources` or `PickSources`, which panicked the first TaskSpec that named it, and a stored document with text after its JSON.
 - Changed: A profile whose compaction names a time zone that other Instances cannot look up, such as `time.Local`, has no document (`profile.ErrNotData`); it was written as UTC or under a name that reading it refuses.
 - Breaking: `host.RunRejected.Why` is a `host.RunRejectedWhy` and `host.RunWaiting.Why` a `host.RunWaitingWhy`, each with a constant for every reason; each was a `string`. The JSON is the same.
+- Fixed: `profile.EncodeAgentProfile` returns `ErrNotData` for a profile with no `ModelName`; it wrote a document that no Catalog can read.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo
@@ -177,6 +178,13 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: The text of an error of the host starts with `host:`, and an AgentProfile or a TaskSpec that is not known is named; some texts started with `service:`.
 - Changed: An empty Session ID, a reserved metadata key and a wrong cache key are refused before the profile store is read. A nil `context.Context` is an error of the caller, as in the standard library, where the host replaced it.
 - Fixed: Each Tool call of a Session has an ID of its own, with `-2`, `-3` and so on after one that the Session holds already, in the Events, the Record and what the Tool is given; a provider may begin its IDs anew with each reply, and a Segment then wrote a call that failed as `ok`, and `read_result` found the later result alone.
+- Fixed: A store that hangs while a failed release is written again no longer holds back the renewals of the Liveness row; the Instance lost its row, and with it every Session it ran.
+- Fixed: A change of a Session that a Run is just making waits for that Run; it could take the Claim, and the Run failed with `conflict`.
+- Fixed: A Run whose store timed out is refused with `store_failure` and says that nothing ran; it was answered as a Run that had timed out.
+- Fixed: A Run on a warm Session after its Instance took a new name loads the Session; it failed with "this instance's liveness row may have expired".
+- Fixed: One failed read of the store no longer drops a warm Session and tells its subscribers `taken_over`; the call returns `store_failure`, and the copy stays.
+- Fixed: `Runner.Notice` returns the number of a notice that is stored, also when the release after it failed; it returned an error, and a caller that sent the notice again told the model twice.
+- Fixed: On a machine whose clock was set back, an Instance refuses writes until its next renewal lands; it let every write through for as long as the clock had gone back.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
@@ -192,6 +200,9 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: An error to which a store gave a code keeps it on every write, a store that ran out of its own time is a `store_failure`, and an Event that cannot be encoded is none.
 - Changed: `storetest` fills every field of its samples, so a store that forgets a field on `Append`, does not know the Checkpoint of a rewind or refuses a wrong position with an error of its own now fails. An adapter that passed before may fail.
 - Fixed: A subscriber that reads slowly gets the `session_unloaded` that ends a Session's stream; it could be lost.
+- Fixed: `Runner.StreamSession` returns `store_failure` when the store does not answer, as every other call does, so the HTTP API answers 503 and not 500.
+- Changed: `store.CheckID` refuses an ID of blanks, so `Runner.Fork` refuses one as `Runner.CreateSession` did.
+- Changed: The conformance suite asks a store for more of what the Extensions state: `invalid_argument` for a write with no Entries, for a Record that does not start with a Checkpoint and for a Cursor the store did not make, and a TTL of 0 that removes an expired Liveness row.
 
 <a id="runtime-changelog-http-api"></a>
 ### HTTP API
