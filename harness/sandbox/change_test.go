@@ -100,3 +100,25 @@ func TestAReadOnlyFileIsNotChanged(t *testing.T) {
 		t.Errorf("the file holds %q", got)
 	}
 }
+
+// A path in the home folder is written as a shell takes it, for every file tool.
+func TestAPathInTheHomeFolder(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	s, ws := newTestSandbox(t)
+	wantStatus(t, call(t, s, contract.ToolWrite, contract.WriteArgs{Path: "~/sub/x.txt", Content: "words\n"}), models.ToolResultStatusOK)
+	if got := readFile(t, filepath.Join(home, "sub", "x.txt")); got != "words\n" {
+		t.Errorf("the file holds %q", got)
+	}
+	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "~/sub/x.txt"})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if r.Metadata[contract.MetaPath] != filepath.Join(home, "sub", "x.txt") {
+		t.Errorf("the path is %q", r.Metadata[contract.MetaPath])
+	}
+	wantContains(t, call(t, s, contract.ToolRead, contract.ReadArgs{Path: "~"}), home+" is a directory")
+	for _, own := range []string{"./~/x.txt", "~x.txt"} {
+		wantStatus(t, call(t, s, contract.ToolWrite, contract.WriteArgs{Path: own, Content: "words\n"}), models.ToolResultStatusOK)
+		readFile(t, filepath.Join(ws, own))
+	}
+}

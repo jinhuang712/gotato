@@ -253,26 +253,34 @@ func (s *Sandbox) prepare(use models.ToolUse, args any) (ws, failure string) {
 	return ws, ""
 }
 
-// expand replaces the Scratchpad's variable at the start of path, written
-// $GOTATO_SCRATCHPAD or ${GOTATO_SCRATCHPAD}, with the Scratchpad of session.
-// A file tool runs no shell, so without it the name would be a folder of the
-// workspace.
+// expand replaces what a shell would at the start of path: the Scratchpad's
+// variable, written $GOTATO_SCRATCHPAD or ${GOTATO_SCRATCHPAD}, with the
+// Scratchpad of session, and ~ with the person's home folder. A file tool runs
+// no shell, so without it the name would be a folder of the workspace.
 func (s *Sandbox) expand(session models.SessionID, path string) string {
 	for _, name := range []string{"$" + contract.ScratchpadEnv, "${" + contract.ScratchpadEnv + "}"} {
-		rest, found := strings.CutPrefix(path, name)
-		if !found || (rest != "" && rest[0] != '/' && rest[0] != filepath.Separator) {
-			continue
+		if rest, ok := cutFolder(path, name); ok {
+			if scratch, err := s.scratchpad(session); err == nil {
+				return scratch + rest
+			}
 		}
-		if scratch, err := s.scratchpad(session); err == nil {
-			return scratch + rest
+	}
+	if rest, ok := cutFolder(path, "~"); ok {
+		if home, err := os.UserHomeDir(); err == nil {
+			return home + rest
 		}
 	}
 	return path
 }
 
+// cutFolder returns path after its first folder, and whether that is name.
+func cutFolder(path, name string) (rest string, ok bool) {
+	rest, ok = strings.CutPrefix(path, name)
+	return rest, ok && (rest == "" || rest[0] == '/' || rest[0] == filepath.Separator)
+}
+
 // resolvePath returns path as an absolute cleaned path, as every file tool
-// reads it: the Scratchpad's variable expanded, and a relative path taken
-// against ws.
+// reads it: expanded, and a relative path taken against ws.
 func (s *Sandbox) resolvePath(session models.SessionID, ws, path string) string {
 	path = s.expand(session, path)
 	if !filepath.IsAbs(path) {
