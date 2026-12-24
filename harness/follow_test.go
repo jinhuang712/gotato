@@ -243,7 +243,7 @@ func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
 	var pins []string
 	r := newRig(t, nil, func(cfg *testConfig) {
 		cfg.NewModel = func(string, string) (models.Model, error) { return g.model(), nil }
-		cfg.Pin = func(_ models.SessionID, _ string) (func(), error) {
+		cfg.Registry = pinsWith(func(_ models.SessionID, _ string) (func(), error) {
 			mu.Lock()
 			pins = append(pins, "pin")
 			mu.Unlock()
@@ -252,7 +252,7 @@ func TestFollowOnRunHoldsAdmissionAgainstConcurrentPrompt(t *testing.T) {
 				pins = append(pins, "release")
 				mu.Unlock()
 			}, nil
-		}
+		})
 	})
 	s := r.create(t.TempDir())
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {

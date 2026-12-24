@@ -124,12 +124,12 @@ func TestARefusedMessageGivesItsNumbersBack(t *testing.T) {
 			refuse.Store(true)
 			r := newRig(t, model, func(cfg *testConfig) {
 				keepsFiles(cfg)
-				cfg.Pin = func(models.SessionID, string) (func(), error) {
+				cfg.Registry = pinsWith(func(models.SessionID, string) (func(), error) {
 					if refuse.Load() {
 						return nil, errors.New("no rules")
 					}
 					return func() {}, nil
-				}
+				})
 			})
 			id := r.create(t.TempDir()).ID
 			at := notes(t, "a.txt", "b.txt")

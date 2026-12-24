@@ -15,20 +15,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 
 	"github.com/jinhuang712/gotato/models"
 
 	"github.com/jinhuang712/gotato/harness"
 	"github.com/jinhuang712/gotato/harness/accounts"
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
-	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/harness/sandbox"
 	"github.com/jinhuang712/gotato/harness/web"
 	"github.com/jinhuang712/gotato/harness/workspaces"
@@ -163,13 +159,9 @@ func (l *Local) harnessConfig(cfg Config, d services) harness.Config {
 		NewModel:         cfg.NewModel,
 		Tools:            l.sandbox.Tools(),
 		InternalTools:    append(d.outside.Tools(), protocol.UpdateSession(byPerson)),
-		SessionTools:     func(session models.SessionID) []models.Tool { return protocol.Skills(l.reg.Held(session)) },
-		ContextBuilder:   l.reg.ContextBuilder(),
 		ModelTools:       l.modelTools,
-		Pin:              pinWith(l.reg),
-		Versions:         versionsWith(l.reg),
-		MatchPathRules:   matchPathRulesWith(l.reg),
-		Describe:         describeWith(l.reg, d.outside),
+		Registry:         l.reg,
+		Problems:         d.outside.Problems,
 		FilesDir:         filepath.Join(l.roots.base, filesDir),
 		DescribeFile:     sandbox.DescribeFile,
 		Tasks:            l.sandbox,
@@ -276,110 +268,9 @@ func (l *Local) modelTools(facts models.ModelFacts) []models.Tool {
 	return []models.Tool{l.sandbox.View(facts.ImageEdgePixels, facts.ImagePixels)}
 }
 
-// forget drops what the Sandbox and Registry keep for a deleted Session.
+// forget drops what the Sandbox keeps for a deleted Session.
 func (l *Local) forget(session models.SessionID) {
-	l.reg.Forget(session)
 	if err := l.sandbox.Forget(session); err != nil {
 		log.Printf("local: forget the Session %s: %v", session, err)
-	}
-}
-
-// pinWith pins a workspace's snapshot for a Run.
-func pinWith(reg *registry.Registry) func(models.SessionID, string) (func(), error) {
-	return func(session models.SessionID, workspace string) (func(), error) {
-		_, release, err := reg.Pin(session, workspace)
-		return release, err
-	}
-}
-
-// versionsWith are the versions and live context payloads of the workspace,
-// rules, folder instructions, and skills a Session's Run is pinned to.
-func versionsWith(reg *registry.Registry) func(models.SessionID) harness.Versions {
-	return func(session models.SessionID) harness.Versions {
-		snap := reg.Held(session)
-		if snap == nil {
-			return harness.Versions{}
-		}
-		return harness.Versions{
-			Scope:           snap.Workspace,
-			Workspace:       snap.WorkspaceVersion,
-			Folders:         snap.FolderVersion,
-			ContextHash:     snap.Hash,
-			Rules:           snap.InstructionVersions,
-			AtomicRules:     snap.RuleVersions,
-			PathRules:       snap.PathRuleVersions,
-			Skills:          snap.SkillVersions,
-			WorkspaceText:   snap.WorkspaceSection,
-			FoldersText:     snap.FoldersText,
-			SkillsText:      snap.SkillsText,
-			ContextText:     snap.WorkspaceContext,
-			RuleTexts:       snapshotRuleTexts(snap),
-			AtomicRuleItems: snapshotAtomicItems(snap, snap.RuleVersions),
-			PathRuleItems:   snapshotAtomicItems(snap, snap.PathRuleVersions),
-			SkillDescs:      snapshotSkillDescs(snap),
-		}
-	}
-}
-
-func snapshotRuleTexts(snap *registry.Snapshot) map[string]string {
-	out := make(map[string]string, len(snap.InstructionFiles))
-	for _, f := range snap.InstructionFiles {
-		out[f.Path] = f.Text
-	}
-	return out
-}
-
-// snapshotAtomicItems are the rules of the snapshot that versions names by key.
-func snapshotAtomicItems(snap *registry.Snapshot, versions map[string]string) map[string]rules.Rule {
-	out := make(map[string]rules.Rule, len(versions))
-	for _, r := range snap.Rules {
-		if _, ok := versions[r.Key]; ok {
-			out[r.Key] = r.Clone()
-		}
-	}
-	return out
-}
-
-func snapshotSkillDescs(snap *registry.Snapshot) map[string]string {
-	out := make(map[string]string, len(snap.Skills))
-	for _, s := range snap.Skills {
-		out[s.Name] = s.Description
-	}
-	return out
-}
-
-// matchPathRulesWith are the rules of a Session's pinned snapshot that apply to
-// a path.
-func matchPathRulesWith(reg *registry.Registry) func(models.SessionID, string) []rules.Rule {
-	return func(session models.SessionID, targetPath string) []rules.Rule {
-		snap := reg.Held(session)
-		if snap == nil {
-			return nil
-		}
-		return snap.MatchPathRules(targetPath)
-	}
-}
-
-// describeWith lists the rules and skills a new Run in a workspace (or unbound
-// when empty) would carry, and what is wrong with the person's files.
-func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
-	return func(workspace string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
-		snap, err := reg.Current(workspace)
-		if err != nil {
-			return nil, nil, []string{refusal.Text(err)}
-		}
-		ruleInfos := make([]contract.RuleInfo, len(snap.InstructionFiles))
-		for i, r := range snap.InstructionFiles {
-			ruleInfos[i] = contract.RuleInfo{Layer: string(r.Layer), Path: r.Path, Bytes: int(r.Bytes)}
-		}
-		skillInfos := make([]contract.SkillInfo, len(snap.Skills))
-		for i, s := range snap.Skills {
-			skillInfos[i] = contract.SkillInfo{Name: s.Name, Description: s.Description, Layer: string(s.Layer), Path: s.Path, Bytes: int(s.Bytes)}
-		}
-		problems := slices.Clone(snap.Problems)
-		if problem := outside.Problem(); problem != "" {
-			problems = append(problems, problem)
-		}
-		return ruleInfos, skillInfos, problems
 	}
 }

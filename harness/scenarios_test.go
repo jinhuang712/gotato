@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -145,9 +146,9 @@ func TestTheModelIsToldOfTheScenarios(t *testing.T) {
 	r, fm := newFuncRig(t, func(_ context.Context, _ models.ModelRequest) (testkit.Script, error) { return testkit.Text("ok"), nil },
 		func(c *testConfig) {
 			c.GlobalDir = dir
-			c.Versions = func(models.SessionID) Versions {
-				return Versions{Workspace: "w", WorkspaceText: "<workspace>\n/w\n</workspace>", ContextText: "<workspace>\n/w\n</workspace>"}
-			}
+			c.Registry = holding(func(models.SessionID) *registry.Snapshot {
+				return &registry.Snapshot{WorkspaceVersion: "w", WorkspaceSection: "<workspace>\n/w\n</workspace>", WorkspaceContext: "<workspace>\n/w\n</workspace>"}
+			})
 		})
 	runs := map[string]int{}
 	told := func(id string) string {

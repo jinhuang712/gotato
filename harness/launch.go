@@ -170,21 +170,6 @@ func (l *launchTask) run() {
 	}
 }
 
-// pin calls Config.Pin, and returns a release to call once.
-func (h *Harness) pin(id, workspace string) (func(), error) {
-	if h.cfg.Pin == nil {
-		return func() {}, nil
-	}
-	release, err := h.cfg.Pin(models.SessionID(id), workspace)
-	if err != nil {
-		return nil, err
-	}
-	if release == nil {
-		return func() {}, nil
-	}
-	return release, nil
-}
-
 // admitted remembers what an admitted Run changed, and tells the Clients.
 func (h *Harness) admitted(id string, run plannedRun, update map[string]string) {
 	h.sessions.settle(id, joined(update, map[string]string{contract.SessionAgent: run.agent}), run.facts.unstored)

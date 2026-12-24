@@ -8,6 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -25,7 +26,8 @@ var (
 func (pathRulePreparer) Advisory() bool { return true }
 
 func (p pathRulePreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn) (core.TurnPrepared, error) {
-	if p.h.cfg.MatchPathRules == nil || pending.Overflow {
+	held := p.h.registry.Held(pending.SessionID)
+	if held == nil || pending.Overflow {
 		return core.TurnPrepared{}, nil
 	}
 	rec := recordOf(pending)
@@ -37,7 +39,7 @@ func (p pathRulePreparer) PrepareTurn(ctx context.Context, pending core.PendingT
 	if len(paths) == 0 {
 		return core.TurnPrepared{}, nil
 	}
-	matched, triggered := p.h.matchUnactivatedPathRules(pending.SessionID, paths, activePathRuleKeys(tail))
+	matched, triggered := newPathRules(held, paths, activePathRuleKeys(tail))
 	if len(matched) == 0 {
 		return core.TurnPrepared{}, nil
 	}
@@ -51,11 +53,13 @@ func (p pathRulePreparer) PrepareTurn(ctx context.Context, pending core.PendingT
 	return core.TurnPrepared{Changed: true}, nil
 }
 
-func (h *Harness) matchUnactivatedPathRules(session models.SessionID, paths []string, active map[string]bool) (matched []rules.Rule, triggered []string) {
+// newPathRules are the rules for some files of snap that hold for one of paths
+// and are not active yet, with the paths each was found by.
+func newPathRules(snap *registry.Snapshot, paths []string, active map[string]bool) (matched []rules.Rule, triggered []string) {
 	seenRule := map[string]bool{}
 	seenPath := map[string]bool{}
 	for _, target := range paths {
-		for _, r := range h.cfg.MatchPathRules(session, target) {
+		for _, r := range snap.MatchPathRules(target) {
 			if active[r.Key] || seenRule[r.Key] {
 				continue
 			}

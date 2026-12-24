@@ -331,9 +331,9 @@ func TestSpawnGuardrailsCascadeDeleteAndPagination(t *testing.T) {
 func TestASpawnThatCannotStartLeavesNoSession(t *testing.T) {
 	t.Parallel()
 	d := newDetachRig(t, func(c *testConfig) {
-		c.Pin = func(models.SessionID, string) (func(), error) {
+		c.Registry = pinsWith(func(models.SessionID, string) (func(), error) {
 			return nil, models.ErrorOf(models.CodeInvalidState, "no pin")
-		}
+		})
 	})
 	parent := d.create(t.TempDir()).ID
 	for _, mode := range []string{contract.SpawnModeWait, contract.SpawnModeNotify, contract.SpawnModeDetach} {

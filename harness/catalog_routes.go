@@ -2,7 +2,6 @@ package harness
 
 import (
 	"net/http"
-	"slices"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -31,10 +30,11 @@ func (h *Harness) describe(workspace string) contract.Catalog {
 	h.seeCatalog(setup)
 	catalog := setup.Catalog
 	catalog.KeySet, catalog.Workspace = h.hasKey(setup), workspace
-	if h.cfg.Describe != nil {
-		var problems []string
-		catalog.Rules, catalog.Skills, problems = h.cfg.Describe(workspace)
-		catalog.Problems = slices.Concat(problems, setup.Problems)
+	catalog.Problems = nil
+	h.listConfig(&catalog)
+	if h.cfg.Problems != nil {
+		catalog.Problems = append(catalog.Problems, h.cfg.Problems()...)
 	}
+	catalog.Problems = append(catalog.Problems, setup.Problems...)
 	return catalog
 }

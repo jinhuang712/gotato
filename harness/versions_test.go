@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -16,14 +17,10 @@ import (
 
 func TestAWorkspaceDeltaIsNoBaseline(t *testing.T) {
 	t.Parallel()
-	before := Versions{Workspace: "vA"}
-	now := Versions{
-		Workspace:     "vB",
-		WorkspaceText: "<workspace>\n/wsB\n</workspace>",
-		ContextText:   "<workspace>\n/wsB\n</workspace>",
-	}
-	given, _ := json.Marshal(before)
-	encoded, _ := json.Marshal(now)
+	const text = "<workspace>\n/wsB\n</workspace>"
+	now := runConfig{Snapshot: &registry.Snapshot{WorkspaceSection: text}, versions: versions{Workspace: "vB"}, context: text}
+	given, _ := json.Marshal(versions{Workspace: "vA"})
+	encoded, _ := json.Marshal(now.versions)
 	tail := []models.Message{{
 		Role:   models.RoleNotice,
 		Notice: &models.NoticeInfo{Kind: postoffice.LetterWorkspaceContext},
@@ -58,18 +55,18 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 		core.MessageCommitted{Header: head, Message: models.Message{ID: "m2", Role: models.RoleToolResult, ToolResult: &loaded}},
 		core.RunEnded{Header: head, Status: core.RunStatusCompleted})
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })
-	before := Versions{
+	before := versions{
 		Workspace: "vA",
 		Skills:    map[string]string{"sk": "v1"},
 	}
-	now := Versions{
-		Workspace:     "vB",
-		WorkspaceText: "<workspace>\n/wsB\n</workspace>",
-		ContextText:   "<workspace>\n/wsB\n</workspace>",
-		Skills:        map[string]string{"sk": "v2"},
+	now := &registry.Snapshot{
+		WorkspaceVersion: "vB",
+		WorkspaceSection: "<workspace>\n/wsB\n</workspace>",
+		WorkspaceContext: "<workspace>\n/wsB\n</workspace>",
+		SkillVersions:    map[string]string{"sk": "v2"},
 	}
 	givenBytes, _ := json.Marshal(before)
-	r.h.cfg.Versions = func(models.SessionID) Versions { return now }
+	r.h.registry = holding(func(models.SessionID) *registry.Snapshot { return now })
 
 	var sent []string
 	r.h.office = postoffice.New(func(_ context.Context, req host.NoticeRequest) (host.NoticeResult, error) {
@@ -80,7 +77,11 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 		return host.NoticeResult{SessionID: req.SessionID}, nil
 	})
 	// Pre-populate a pending identical delta to verify deduplication on retry.
-	deltaText := workspaceDelta(before, now)
+	given, err := r.h.configOf("s1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deltaText := configChange{before: before, now: given}.workspaceDelta()
 	pending := []core.PendingNotice{{Kind: postoffice.LetterWorkspaceContext, Text: deltaText}}
 	if !hasPendingLetter(pending, postoffice.WorkspaceContext("s1", deltaText)) {
 		t.Fatal("hasPendingLetter failed to recognize identical pending notice")
@@ -93,7 +94,7 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 	if updated == "" {
 		t.Fatal("expected required Workspace version to advance even though optional skill_changed failed")
 	}
-	var committed Versions
+	var committed versions
 	if err := json.Unmarshal([]byte(updated), &committed); err != nil {
 		t.Fatalf("unmarshal committed versions: %v", err)
 	}

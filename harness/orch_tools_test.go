@@ -77,7 +77,7 @@ func TestSpawnedSessionsShareTheCallersStaticPrefix(t *testing.T) {
 			spawnOf(t, "fresh", contract.SpawnArgs{Prompt: "child-fresh"}),
 			spawnOf(t, "fork", contract.SpawnArgs{Prompt: "child-fork", Context: contract.SpawnContextFork}),
 		), nil
-	}, func(c *testConfig) { c.ContextBuilder = reg.ContextBuilder() })
+	}, func(c *testConfig) { c.Registry = reg })
 	r.completes(r.create(t.TempDir()).ID, contract.Prompt{Text: "start"}, 1)
 
 	mu.Lock()

@@ -14,9 +14,9 @@ import (
 // goBack takes the Session back to before the message that p takes the place of,
 // or to the end of the part that p goes on with, and writes the notices of the
 // Run about to start on model: another model wrote the replies above it, and what
-// the tools changed since stays changed. It returns the encoded Versions the
-// Messages above were written with (writtenAbove). The caller holds the Session's
-// reservation.
+// the tools changed since stays changed. It returns the encoded versions the
+// Messages above were written with (writtenAbove). The caller holds the
+// Session's reservation.
 func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Prompt) (given string, err error) {
 	if err := h.closeStop(ctx, id); err != nil {
 		return "", err

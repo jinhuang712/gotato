@@ -169,7 +169,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 	var mu sync.Mutex
 	var log []string
 	r := newRig(t, model, func(cfg *testConfig) {
-		cfg.Pin = func(_ models.SessionID, workspace string) (func(), error) {
+		cfg.Registry = pinsWith(func(_ models.SessionID, workspace string) (func(), error) {
 			mu.Lock()
 			defer mu.Unlock()
 			log = append(log, "pin "+workspace)
@@ -178,7 +178,7 @@ func TestPinWrapsEachRun(t *testing.T) {
 				defer mu.Unlock()
 				log = append(log, "release")
 			}, nil
-		}
+		})
 	})
 	dir := t.TempDir()
 	s := r.create(dir)
@@ -295,10 +295,10 @@ func TestPromptAbortsWhenSessionReplacedDuringPlan(t *testing.T) {
 				return "blob-old", nil
 			},
 		}
-		cfg.Pin = func(_ models.SessionID, ws string) (func(), error) {
+		cfg.Registry = pinsWith(func(_ models.SessionID, ws string) (func(), error) {
 			pinnedWS.Store(ws)
 			return func() {}, nil
-		}
+		})
 	})
 	var created contract.SessionInfo
 	if status := r.do(http.MethodPost, contract.RouteSessions, contract.NewSession{ID: "reused", Workspace: wsOld}, &created); status != http.StatusCreated {

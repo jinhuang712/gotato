@@ -36,6 +36,7 @@ func (s cloudRegistrySource) Load(workspace string) (registry.WorkspaceData, err
 	return registry.WorkspaceData{
 		Stamp:        "v1:" + workspace,
 		Instructions: []registry.InstructionsDoc{{Layer: rules.LayerWorkspace, Path: "db://rules/" + workspace, Text: s.ruleText}},
+		Skills:       []registry.SkillDoc{{Layer: rules.LayerWorkspace, Name: "refund", Description: "Refund an order.", Path: "db://skills/refund", Body: "Look the order up first."}},
 	}, nil
 }
 
@@ -115,6 +116,7 @@ func TestCloudZeroShellPodIntegration(t *testing.T) {
 		testkit.ToolCalls(
 			mcpCall(t, "c1", contract.ToolWebFetch, contract.WebFetchArgs{URL: pageSrv.URL}),
 			through(t, "c2", "crm.lookup", map[string]any{"q": "acct-1"}),
+			through(t, "c3", contract.SkillTool("refund"), map[string]any{}),
 		),
 		testkit.Text("cloud reply"),
 	)
@@ -176,25 +178,8 @@ func newZeroShellCloudPod(t *testing.T, lookup models.Tool, transport http.Round
 		ResolveWorkspace: func(asked string) (string, error) { return "tenant://" + asked, nil },
 		NewModel:         func(string, string) (models.Model, error) { return model, nil },
 		Tools:            slices.Concat(sb.Tools(), outside.Tools()),
-		ContextBuilder:   reg.ContextBuilder(),
-		Pin: func(id models.SessionID, ws string) (func(), error) {
-			_, rel, pinErr := reg.Pin(id, ws)
-			return rel, pinErr
-		},
-		Versions: func(id models.SessionID) Versions {
-			snap := reg.Held(id)
-			if snap == nil {
-				return Versions{}
-			}
-			return Versions{
-				Workspace:     snap.WorkspaceVersion,
-				ContextHash:   snap.Hash,
-				Rules:         snap.InstructionVersions,
-				ContextText:   snap.WorkspaceContext,
-				WorkspaceText: snap.WorkspaceSection,
-			}
-		},
-		ToolProvider: provider,
+		Registry:         reg,
+		ToolProvider:     provider,
 	})
 	if err != nil {
 		t.Fatalf("harness.New: %v", err)
@@ -228,6 +213,9 @@ func assertZeroShellRequests(t *testing.T, reqs []models.ModelRequest, lookup *m
 	}
 	if !strings.Contains(toolResultText(reqs[1], "c2"), "ran:") || lookup.calls.Load() != 1 {
 		t.Errorf("crm.lookup result = %q (calls=%d)", toolResultText(reqs[1], "c2"), lookup.calls.Load())
+	}
+	if got := toolResultText(reqs[1], "c3"); !strings.Contains(got, "Look the order up first.") {
+		t.Errorf("the skill of the registry.Source reads %q", got)
 	}
 }
 

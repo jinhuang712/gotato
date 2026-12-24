@@ -57,10 +57,7 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 	workspaces := registry.New(registry.Config{})
 	r, provider := mcpRig(t, map[string]*fakeServer{"fix": newFakeServer(echoTool{})}, func(c *testConfig) {
 		withModel(model)(c)
-		c.Pin = func(id models.SessionID, workspace string) (func(), error) {
-			_, release, err := workspaces.Pin(id, workspace)
-			return release, err
-		}
+		c.Registry = workspaces
 	})
 	s := r.create(t.TempDir())
 	id := models.SessionID(s.ID)

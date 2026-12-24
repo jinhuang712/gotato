@@ -108,12 +108,12 @@ type entry struct {
 // file is the path of the person's web file.
 func (w *Web) file() string { return filepath.Join(w.cfg.Dir, contract.WebFile) }
 
-// Problem is what is wrong with the person's web file, or "".
-func (w *Web) Problem() string {
+// Problems is what is wrong with the person's web file.
+func (w *Web) Problems() []string {
 	if _, err := w.services(); err != nil {
-		return err.Error()
+		return []string{err.Error()}
 	}
-	return ""
+	return nil
 }
 
 // services are the services to ask, in order, as the person's file stands.

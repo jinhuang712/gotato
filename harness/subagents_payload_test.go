@@ -78,25 +78,7 @@ func firstRequests(t *testing.T) (parent, child models.ModelRequest) {
 			Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "prefix-child"}),
 		}), nil
 	}, func(c *testConfig) {
-		c.ContextBuilder = reg.ContextBuilder()
-		c.Pin = func(session models.SessionID, workspace string) (func(), error) {
-			_, release, err := reg.Pin(session, workspace)
-			return release, err
-		}
-		c.Versions = func(session models.SessionID) Versions {
-			snap := reg.Held(session)
-			if snap == nil {
-				return Versions{}
-			}
-			return Versions{
-				Workspace:     snap.WorkspaceVersion,
-				Folders:       snap.FolderVersion,
-				ContextHash:   snap.Hash,
-				WorkspaceText: snap.WorkspaceSection,
-				FoldersText:   snap.FoldersText,
-				ContextText:   snap.WorkspaceContext,
-			}
-		}
+		c.Registry = reg
 	})
 	session := r.create(ws)
 	if status, code := r.prompt(session.ID, contract.Prompt{Text: "prefix-parent"}); status != http.StatusAccepted {

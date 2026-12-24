@@ -162,7 +162,7 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 }
 
 // noteFork writes the notices of the first Run of a forked Session, which is
-// about to start on model with text, and returns the encoded Versions the
+// about to start on model with text, and returns the encoded versions the
 // Messages above were written with. The metadata was copied from the Run that
 // the fork left out, so who wrote what is read from the Record. A fork with
 // nothing above is named after text, as a new Session is.

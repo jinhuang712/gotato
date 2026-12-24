@@ -128,12 +128,12 @@ func newRollbackRig(t *testing.T) *rollbackRig {
 		c.Models = goneModels{Models: accounts.New(accounts.Config{Getenv: c.Getenv, CatalogDir: r.dataDir}), gone: &r.modelsGone}
 		c.Proposals, c.Experimental = proposals.New("", t.TempDir()), r.flags
 		c.Admitter, c.ToolProvider = loggedAdmitter{r}, loggedProvider{r}
-		c.Pin = func(session models.SessionID, _ string) (func(), error) {
+		c.Registry = pinsWith(func(session models.SessionID, _ string) (func(), error) {
 			if r.pinFails != nil {
 				return nil, r.pinFails()
 			}
 			return r.takes("pin", string(session)), nil
-		}
+		})
 		c.Attachments = funcAttachmentStore{put: func(context.Context, string, []byte) (string, error) {
 			if r.during != nil {
 				once.Do(r.during)

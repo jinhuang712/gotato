@@ -9,43 +9,14 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
-	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 )
-
-// Versions are the workspace binding, folder instructions, rule files (by
-// path), active always-on atomic rules (by key), and skills (by name) that a
-// Run is given, each with a short version that changes with its text. A Session
-// keeps those of its last Run in its metadata, so any Daemon sees what changed.
-// The live text fields are carried in memory only for append-only notices and
-// compaction rebases.
-type Versions struct {
-	Scope       string            `json:"scope,omitempty"`
-	Workspace   string            `json:"workspace,omitempty"`
-	Folders     string            `json:"folders,omitempty"`
-	ContextHash string            `json:"context_hash,omitempty"`
-	Rules       map[string]string `json:"rules,omitempty"`
-	AtomicRules map[string]string `json:"atomic_rules,omitempty"`
-	PathRules   map[string]string `json:"path_rules,omitempty"`
-	Skills      map[string]string `json:"skills,omitempty"`
-	Scenarios   string            `json:"scenarios,omitempty"`
-
-	WorkspaceText   string                `json:"-"`
-	FoldersText     string                `json:"-"`
-	SkillsText      string                `json:"-"`
-	ScenariosText   string                `json:"-"`
-	ContextText     string                `json:"-"`
-	RuleTexts       map[string]string     `json:"-"`
-	AtomicRuleItems map[string]rules.Rule `json:"-"`
-	PathRuleItems   map[string]rules.Rule `json:"-"`
-	SkillDescs      map[string]string     `json:"-"`
-}
 
 type configPlan struct {
 	required []postoffice.Letter
 	skills   []postoffice.Letter
 	hasPrior bool
-	before   Versions
+	before   versions
 }
 
 // noteConfigChange emits the Session's initial or rebased workspace_context
@@ -56,14 +27,11 @@ type configPlan struct {
 // deduplicated on retry, and required version advances commit even if the
 // delivery of a skill's fails.
 func (h *Harness) noteConfigChange(ctx context.Context, id, given string) (string, error) {
-	if h.cfg.Versions == nil {
-		return "", nil
-	}
-	now, err := h.contextVersions(id)
-	if err != nil {
+	now, err := h.configOf(id)
+	if err != nil || now.Snapshot == nil {
 		return "", err
 	}
-	encoded, err := json.Marshal(now)
+	encoded, err := json.Marshal(now.versions)
 	if err != nil {
 		return "", err
 	}
@@ -75,7 +43,7 @@ func (h *Harness) noteConfigChange(ctx context.Context, id, given string) (strin
 	if err := h.sendRequiredLetters(ctx, pending, plan.required); err != nil {
 		return "", err
 	}
-	committed := now
+	committed := now.versions
 	if !h.sendOptionalLetters(ctx, pending, plan.skills) && plan.hasPrior {
 		committed.Skills = plan.before.Skills
 	}
@@ -130,14 +98,15 @@ func hasPendingLetter(pending []core.PendingNotice, letter postoffice.Letter) bo
 	return false
 }
 
-func planConfigLetters(id, given, encoded string, tail []models.Message, now Versions) configPlan {
+func planConfigLetters(id, given, encoded string, tail []models.Message, now runConfig) configPlan {
 	var plan configPlan
 	baseline := lastFullWorkspaceContext(tail)
-	// A Session with no Versions, such as a fork, may hold the context of another Workspace.
-	inherited := given == "" && baseline != now.ContextText
-	needsContext := now.ContextText != "" && (baseline == "" || inherited)
+	// A Session with no versions, such as a fork, may hold the context of
+	// another Workspace.
+	inherited := given == "" && baseline != now.context
+	needsContext := now.context != "" && (baseline == "" || inherited)
 	if needsContext {
-		plan.required = append(plan.required, postoffice.WorkspaceContext(id, now.ContextText))
+		plan.required = append(plan.required, postoffice.WorkspaceContext(id, now.context))
 	}
 	change := configChange{id: id, tail: tail, now: now}
 	if given == "" || given == encoded || json.Unmarshal([]byte(given), &change.before) != nil {
@@ -157,8 +126,8 @@ func planConfigLetters(id, given, encoded string, tail []models.Message, now Ver
 type configChange struct {
 	id     string
 	tail   []models.Message
-	before Versions
-	now    Versions
+	before versions
+	now    runConfig
 }
 
 // planRebased adds what a whole workspace context, which goes out with it, does
@@ -167,7 +136,7 @@ func (c configChange) planRebased(plan *configPlan) {
 	if letter, ok := postoffice.RulesChanged(c.id, nil, c.pathRules()); ok {
 		plan.required = append(plan.required, letter)
 	}
-	if letter, ok := c.skillLetter(nil); ok {
+	if letter, ok := c.skillLetter(tellsNoNew); ok {
 		plan.skills = append(plan.skills, letter)
 	}
 }
@@ -175,23 +144,30 @@ func (c configChange) planRebased(plan *configPlan) {
 // planDelta adds what changed since the last Run, for a model that holds a whole
 // workspace context.
 func (c configChange) planDelta(plan *configPlan) {
-	if update := workspaceDelta(c.before, c.now); update != "" {
+	if update := c.workspaceDelta(); update != "" {
 		plan.required = append(plan.required, postoffice.WorkspaceContext(c.id, update))
 	}
 	if letter, ok := c.ruleLetter(); ok {
 		plan.required = append(plan.required, letter)
 	}
-	added := c.now.SkillDescs
-	if c.before.Workspace != c.now.Workspace {
-		// The delta of another Workspace lists its skills.
-		added = nil
+	// The delta of another Workspace lists its skills.
+	added := c.now.skillDescription
+	if c.scopeChanged() {
+		added = tellsNoNew
 	}
 	if letter, ok := c.skillLetter(added); ok {
 		plan.skills = append(plan.skills, letter)
 	}
 }
 
-// lastVersions are the encoded Versions of the Session's last Run, or none.
+// tellsNoNew describes no new skill: a whole text that goes out lists them.
+func tellsNoNew(string) string { return "" }
+
+// scopeChanged reports whether the Session is in another Workspace now, or in
+// the same one with other words for it.
+func (c configChange) scopeChanged() bool { return c.before.Workspace != c.now.versions.Workspace }
+
+// lastVersions are the encoded versions of the Session's last Run, or none.
 func (h *Harness) lastVersions(id string) string {
 	f, _ := h.sessions.factsOf(id)
 	return f.versions
@@ -199,14 +175,13 @@ func (h *Harness) lastVersions(id string) string {
 
 // skillLetter tells of the skills whose text tail holds and that are not the same
 // any more, and of the new ones that added describes.
-func (c configChange) skillLetter(added map[string]string) (postoffice.Letter, bool) {
-	loaded, diff := loadedSkills(c.tail), changes(c.before.Skills, c.now.Skills)
+func (c configChange) skillLetter(added func(name string) string) (postoffice.Letter, bool) {
+	loaded, diff := loadedSkills(c.tail), changes(c.before.Skills, c.now.versions.Skills)
 	var told []postoffice.SkillChange
 	for _, name := range slices.Sorted(maps.Keys(diff)) {
-		switch desc := added[name]; {
-		case loaded[name]:
+		if loaded[name] {
 			told = append(told, postoffice.SkillChange{Name: name, Kind: heldChange(diff[name])})
-		case diff[name] == postoffice.ChangeAdded && desc != "":
+		} else if desc := added(name); diff[name] == postoffice.ChangeAdded && desc != "" {
 			told = append(told, postoffice.SkillChange{Name: name, Kind: postoffice.ChangeAdded, Description: desc})
 		}
 	}
@@ -226,17 +201,17 @@ func heldChange(kind postoffice.ChangeKind) postoffice.ChangeKind {
 // the path rules that tail holds and that did.
 func (c configChange) ruleLetter() (postoffice.Letter, bool) {
 	var files []postoffice.InstructionsChange
-	for path, kind := range changes(c.before.Rules, c.now.Rules) {
-		files = append(files, postoffice.InstructionsChange{Path: path, Kind: kind, Content: c.now.RuleTexts[path]})
+	for path, kind := range changes(c.before.Rules, c.now.versions.Rules) {
+		files = append(files, postoffice.InstructionsChange{Path: path, Kind: kind, Content: c.now.instructions(path)})
 	}
 	byKey := map[string]postoffice.RuleChange{}
-	for key, kind := range changes(c.before.AtomicRules, c.now.AtomicRules) {
-		byKey[key] = postoffice.RuleChange{Key: key, Kind: kind, Rule: c.now.AtomicRuleItems[key]}
+	for key, kind := range changes(c.before.AtomicRules, c.now.versions.AtomicRules) {
+		byKey[key] = postoffice.RuleChange{Key: key, Kind: kind, Rule: c.now.rule(key)}
 	}
 	for key := range activePathRuleKeys(c.tail) {
-		if _, promoted := c.now.AtomicRules[key]; promoted {
+		if _, promoted := c.now.versions.AtomicRules[key]; promoted {
 			// The model holds a rule that is always on now: it changed, and is not new.
-			byKey[key] = postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: c.now.AtomicRuleItems[key]}
+			byKey[key] = postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: c.now.rule(key)}
 		} else if change, changed := c.pathRule(key); changed {
 			byKey[key] = change
 		}
@@ -253,7 +228,7 @@ func (c configChange) ruleLetter() (postoffice.Letter, bool) {
 func (c configChange) pathRules() []postoffice.RuleChange {
 	var told []postoffice.RuleChange
 	for _, key := range slices.Sorted(maps.Keys(activePathRuleKeys(c.tail))) {
-		if _, promoted := c.now.AtomicRules[key]; promoted {
+		if _, promoted := c.now.versions.AtomicRules[key]; promoted {
 			continue
 		}
 		if change, changed := c.pathRule(key); changed {
@@ -265,30 +240,31 @@ func (c configChange) pathRules() []postoffice.RuleChange {
 
 // pathRule is how the path rule key changed, or false when it is as it was.
 func (c configChange) pathRule(key string) (change postoffice.RuleChange, changed bool) {
-	version, stays := c.now.PathRules[key]
+	version, stays := c.now.versions.PathRules[key]
 	switch {
 	case !stays:
 		return postoffice.RuleChange{Key: key, Kind: postoffice.ChangeRemoved}, true
 	case c.before.PathRules[key] != version:
-		return postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: c.now.PathRuleItems[key]}, true
+		return postoffice.RuleChange{Key: key, Kind: postoffice.ChangeEdited, Rule: c.now.rule(key)}, true
 	}
 	return postoffice.RuleChange{}, false
 }
 
-func workspaceDelta(before, now Versions) string {
-	scopeChanged := before.Workspace != now.Workspace
+// workspaceDelta is what changed of the workspace context, or empty.
+func (c configChange) workspaceDelta() string {
+	before, now := c.before, c.now.versions
 	var parts []string
-	if scopeChanged && now.WorkspaceText != "" {
-		parts = append(parts, now.WorkspaceText)
+	if c.scopeChanged() && c.now.WorkspaceSection != "" {
+		parts = append(parts, c.now.WorkspaceSection)
 	}
 	if before.Folders != now.Folders {
-		parts = append(parts, folderBlockOrNone(now.FoldersText))
+		parts = append(parts, folderBlockOrNone(c.now.FoldersText))
 	}
-	if scopeChanged && !maps.Equal(before.Skills, now.Skills) {
-		parts = append(parts, skillsBlockOrNone(now.SkillsText))
+	if c.scopeChanged() && !maps.Equal(before.Skills, now.Skills) {
+		parts = append(parts, skillsBlockOrNone(c.now.SkillsText))
 	}
-	if before.Scenarios != now.Scenarios && now.ScenariosText != "" {
-		parts = append(parts, now.ScenariosText)
+	if before.Scenarios != now.Scenarios && c.now.scenarios != "" {
+		parts = append(parts, c.now.scenarios)
 	}
 	if len(parts) == 0 {
 		return ""

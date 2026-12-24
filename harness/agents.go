@@ -63,7 +63,7 @@ func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort str
 
 // noteBefore writes the notices of the Run about to start on run.model, and
 // first takes the Session back when the Prompt says to which message. It
-// returns the Versions to keep with the Run, as noteConfigChange does.
+// returns the versions to keep with the Run, as noteConfigChange does.
 func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (versions string, err error) {
 	given, err := h.noteWhatCameBefore(ctx, id, run)
 	if err != nil {
@@ -73,7 +73,7 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (ve
 }
 
 // noteWhatCameBefore writes the notices of what became of the Session since its
-// last Run, and returns the encoded Versions that the Messages above were written
+// last Run, and returns the encoded versions that the Messages above were written
 // with.
 func (h *Harness) noteWhatCameBefore(ctx context.Context, id string, run plannedRun) (given string, err error) {
 	closed := h.sessions.takeClosed(id)
@@ -180,7 +180,7 @@ func (h *Harness) registerProfile(name, model string, reg registeredProfile, too
 		Tools:          tools,
 		PickSources:    []core.ToolSource{offeredSource{h: h}},
 		Extensions:     append(extensionsFor(reg.facts), holdPreparer{h: h}, segmentLetterPreparer{h: h}, offerPreparer{h: h}, pathRulePreparer{h: h}),
-		ContextBuilder: h.cfg.ContextBuilder,
+		ContextBuilder: h.contexts,
 		Compact: compaction.Compactor{
 			CompactPolicy: compaction.CompactPolicy{SoftCeilingTokens: reg.softCeiling},
 			Builder:       harnessSegments{nameWorkspace: h.nameWorkspace},

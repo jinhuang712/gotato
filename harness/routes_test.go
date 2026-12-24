@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/proposals"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -25,9 +27,8 @@ func TestStatusCatalogAndTasks(t *testing.T) {
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
 		cfg.Tasks = tasks
 		cfg.Socket = "/run/x.sock"
-		cfg.Describe = func(workspace string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
-			return []contract.RuleInfo{{Layer: "workspace", Path: workspace + "/AGENTS.md"}}, nil, nil
-		}
+		cfg.Registry = registry.New(registry.Config{})
+		cfg.Problems = func() []string { return []string{"a file is wrong"} }
 	})
 	var status contract.Status
 	if code := r.do(http.MethodGet, contract.RouteStatus, nil, &status); code != http.StatusOK {
@@ -37,9 +38,11 @@ func TestStatusCatalogAndTasks(t *testing.T) {
 		t.Errorf("status = %+v", status)
 	}
 	var catalog contract.Catalog
-	r.do(http.MethodGet, contract.RouteCatalog+"?workspace=/w", nil, &catalog)
+	workspace := t.TempDir()
+	writeFile(t, workspace, "AGENTS.md", "Answer briefly.")
+	r.do(http.MethodGet, contract.RouteCatalog+"?workspace="+url.QueryEscape(workspace), nil, &catalog)
 	if !catalog.KeySet || len(catalog.Models) == 0 || len(catalog.Providers) == 0 ||
-		catalog.Workspace != "/w" || len(catalog.Rules) != 1 || catalog.DefaultModel == "" {
+		catalog.Workspace != workspace || len(catalog.Rules) != 1 || !slices.Equal(catalog.Problems, []string{"a file is wrong"}) || catalog.DefaultModel == "" {
 		t.Errorf("catalog = %+v", catalog)
 	}
 	var list contract.TaskList

@@ -11,12 +11,12 @@ import (
 )
 
 // writing is what a Message was written with: the AgentProfile and the encoded
-// Versions of its Run.
+// versions of its Run.
 type writing struct{ agent, versions string }
 
 // writtenAbove returns the model that wrote the last reply among messages, the
 // Context of a Session that goes on from an earlier point, and the encoded
-// Versions its last Message was written with. Either is empty when the Context
+// versions its last Message was written with. Either is empty when the Context
 // holds no such Message. The metadata cannot say: it names the last Run, which
 // may be one the Session left out.
 func writtenAbove(messages []models.Message, events []core.Event) (model, versions string) {
@@ -48,17 +48,18 @@ func writings(events []core.Event) map[models.MessageID]writing {
 }
 
 // writingReplay follows the Events of a Session for what each Message was written
-// with. The Versions of a Run count only once every notice that tells of them has
-// entered the Transcript, so a fork cut before one is told of the change again.
+// with. The versions of a Run count only once every notice that tells of them
+// has entered the Transcript, so a fork cut before one is told of the change
+// again.
 type writingReplay struct {
 	// with is what each Message so far was written with, by its ID.
 	with map[models.MessageID]writing
 	// now is what a Message that comes now is written with.
 	now writing
-	// staged are the Versions of the last Run, told of or not.
+	// staged are the versions of the last Run, told of or not.
 	staged string
-	// untold are the notices of the Versions that wait, by the number of the Event
-	// that queued them.
+	// untold are the notices of the versions that wait, by the number of the
+	// Event that queued them.
 	untold map[uint64]models.MessageID
 }
 

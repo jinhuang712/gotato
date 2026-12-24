@@ -165,7 +165,7 @@ The default local tool list contains only `bash`, `read`, `edit`, `write`, `view
 - before, a request declared the tools of the MCP servers a conversation started with, `mcp_search`, `call_tool`, `load_skill` and `remember`; now it declares none of them, and the notices `mcp_changed`, `tool_disabled` and `tool_enabled` are gone;
 - before, a tool of an MCP server whose effect or schema had changed since the conversation began was refused; now each Run lists its servers anew, and a call reaches the tool as that Run listed it;
 - before, `/remember` was refused in a conversation that began while it was off; now it works in any, once it is on;
-- in Go, `harness.Config` takes `InternalTools` and `SessionTools` beside `Tools`. The types `contract.LoadSkillArgs`, `MCPSearchArgs`, `CallToolArgs`, `SessionMCPTools` and `SessionRememberTool` are gone, and an MCP server cannot be named `skill`. `MCPServerInfo.Tokens` counts the definitions of the tools that are on, and no line of a catalog.
+- in Go, `harness.Config` takes `InternalTools` beside `Tools`. The types `contract.LoadSkillArgs`, `MCPSearchArgs`, `CallToolArgs`, `SessionMCPTools` and `SessionRememberTool` are gone, and an MCP server cannot be named `skill`. `MCPServerInfo.Tokens` counts the definitions of the tools that are on, and no line of a catalog.
 
 A conversation of an earlier version goes on as it is. Its first request after the upgrade is read by the provider anew, once.
 
@@ -295,7 +295,7 @@ What cannot be read or changed is told once and in one form, the path first:
 
 `workspace.json` is a settings file like the others: only its person can read it, and a change that changes nothing writes nothing.
 
-Breaking Go API change. `rules.Dir`, from `DirOf` or `DirFor`, with a `Revision` replaces `rules.Store`, `SaveRequest` and `ScanDir`. In `registry` a file of instructions is an `InstructionsDoc` and a rule is a `rules.File`; a `Snapshot` has `InstructionFiles` and `Rules`. `postoffice.RulesChanged` and `SkillsChanged` build the one letter of a change. `harness.Config.NameWorkspace` names the workspace of a stored Session, and nil keeps what is stored.
+Breaking Go API change. `rules.Dir`, from `DirOf` or `DirFor`, with a `Revision` replaces `rules.Store`, `SaveRequest` and `ScanDir`. In `registry` a file of instructions is an `InstructionsDoc` and a rule is a `rules.File`; a `Snapshot` has `InstructionFiles` and `Rules`. `postoffice.RulesChanged` and `SkillsChanged` build the one letter of a change. `harness.Config.NameWorkspace` names the workspace of a stored Session, and nil keeps what is stored. `harness.Config.Registry` takes the `registry.Registry` as it is, and `Problems` names what is wrong with other files of the person. Before, a program passed `ContextBuilder`, `Pin`, `Versions`, `Describe` and `SessionTools`, each a function around the same registry, and one that left a function out had an Agent without its skills. The type `harness.Versions` is gone.
 - The soft ceilings of the models come with the hard one: the size past which a conversation is compacted before the next model call. A Client no longer works it out by a rule of its own.
 
 The approval of a suggested rule whose body is over 1 MiB answers 413 `body_too_large`, as every other route does, and no longer 400.

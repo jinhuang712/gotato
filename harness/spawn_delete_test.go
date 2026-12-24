@@ -21,13 +21,13 @@ func TestADeleteStopsAHelperThatIsStarting(t *testing.T) {
 	letStart := sync.OnceFunc(func() { close(start) })
 	parent := ""
 	d := newDetachRig(t, func(c *testConfig) {
-		c.Pin = func(session models.SessionID, _ string) (func(), error) {
+		c.Registry = pinsWith(func(session models.SessionID, _ string) (func(), error) {
 			if id := string(session); id != parent {
 				starting <- id
 				<-start
 			}
 			return func() {}, nil
-		}
+		})
 	})
 	t.Cleanup(letStart)
 	parent = d.create(t.TempDir()).ID

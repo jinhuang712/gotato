@@ -19,7 +19,7 @@ import (
 )
 
 // reservedRig is a Harness that holds its first Run between the reservation and
-// the launch, in Config.Pin, until open is given what that answers.
+// the launch, in Registry.Pin, until open is given what that answers.
 type reservedRig struct {
 	*rig
 
@@ -33,13 +33,13 @@ func newReservedRig(t *testing.T, scripts ...testkit.Script) *reservedRig {
 	r := &reservedRig{pinning: make(chan struct{}), pinned: make(chan error, 1)}
 	var first sync.Once
 	r.rig = newRig(t, testkit.NewFakeModel(scripts...), func(c *testConfig) {
-		c.Pin = func(models.SessionID, string) (release func(), err error) {
+		c.Registry = pinsWith(func(models.SessionID, string) (release func(), err error) {
 			first.Do(func() {
 				close(r.pinning)
 				err = <-r.pinned
 			})
 			return nil, err
-		}
+		})
 	})
 	r.parent = r.stores(map[string]string{contract.SessionCollabGroup: "group"})
 	r.id = r.stores(map[string]string{
@@ -274,7 +274,7 @@ func TestARefusalBeforeARunSaysNotRun(t *testing.T) {
 	t.Parallel()
 	const secret = "/private/folder"
 	r := newRig(t, testkit.NewFakeModel(), func(c *testConfig) {
-		c.Pin = func(models.SessionID, string) (func(), error) { return nil, errors.New("open " + secret) }
+		c.Registry = pinsWith(func(models.SessionID, string) (func(), error) { return nil, errors.New("open " + secret) })
 	})
 	id := r.create(t.TempDir()).ID
 	gone := []contract.Attachment{{Label: "File #1", Path: filepath.Join(t.TempDir(), "gone.txt")}}

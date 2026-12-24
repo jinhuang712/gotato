@@ -13,6 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
@@ -45,7 +46,7 @@ func (r *rig) toldOf(id string, after uint64) []string {
 	return out
 }
 
-// contextOnDisk is the workspace_context text a rig's Versions read, which a
+// contextOnDisk is the workspace_context text a rig's Registry reads, which a
 // test changes as a person does who edits a rule.
 type contextOnDisk struct{ text atomic.Value }
 
@@ -53,9 +54,9 @@ func (c *contextOnDisk) write(rule string) {
 	c.text.Store("<workspace>\n/w\n</workspace>\n\n" + rule)
 }
 
-func (c *contextOnDisk) versions(models.SessionID) Versions {
+func (c *contextOnDisk) held(models.SessionID) *registry.Snapshot {
 	text, _ := c.text.Load().(string)
-	return Versions{Workspace: "w1", ContextHash: text, ContextText: text}
+	return &registry.Snapshot{WorkspaceVersion: "w1", Hash: text, WorkspaceContext: text}
 }
 
 // compactingRig is a rig on model whose tools answer with enough bytes that a
@@ -65,7 +66,7 @@ func compactingRig(t *testing.T, model *scriptedModel, disk *contextOnDisk, edit
 	big := strings.Repeat("data line ", 12_000)
 	return newRig(t, testkit.NewFakeModel(testkit.Text("unused")), func(cfg *testConfig) {
 		cfg.NewModel = func(string, string) (models.Model, error) { return model, nil }
-		cfg.Versions = disk.versions
+		cfg.Registry = holding(disk.held)
 		cfg.Tools = []models.Tool{
 			stubTool{id: contract.ToolWrite, body: big, meta: map[string]string{contract.MetaPath: "/w/app.py"}},
 			stubTool{id: contract.ToolRead, body: big, meta: map[string]string{contract.MetaPath: "/w/app.py"}},

@@ -198,13 +198,13 @@ func TestADetachWaitsForAReportOnItsWay(t *testing.T) {
 	var parent atomic.Pointer[string]
 	reached, proceed := make(chan struct{}, 1), make(chan struct{})
 	d := newDetachRig(t, func(c *testConfig) {
-		c.Pin = func(session models.SessionID, _ string) (func(), error) {
+		c.Registry = pinsWith(func(session models.SessionID, _ string) (func(), error) {
 			if id := parent.Load(); id != nil && *id == string(session) {
 				reached <- struct{}{}
 				<-proceed
 			}
 			return nil, nil
-		}
+		})
 	})
 	id := d.create(t.TempDir()).ID
 	parent.Store(&id)

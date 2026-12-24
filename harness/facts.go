@@ -48,7 +48,7 @@ type sessionMetadata struct {
 	parent   string
 	// model and effort are of the Session's last Run.
 	model, effort string
-	// versions are the encoded Versions of the Session's last Run.
+	// versions are the encoded versions of the Session's last Run.
 	versions string
 	// forked says the Session was forked and had no Run since, so its
 	// metadata does not say what wrote the Messages above.

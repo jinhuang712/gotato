@@ -138,7 +138,7 @@ func TestSendWaitsForgetASpawnThatDoesNotStart(t *testing.T) {
 	r, _ := newFuncRig(t, func(context.Context, models.ModelRequest) (testkit.Script, error) {
 		return testkit.Text("ok"), nil
 	}, func(c *testConfig) {
-		c.Pin = func(models.SessionID, string) (func(), error) { return nil, errors.New("no room") }
+		c.Registry = pinsWith(func(models.SessionID, string) (func(), error) { return nil, errors.New("no room") })
 	})
 	res, err := r.h.runSpawn(t.Context(), models.ToolUse{
 		SessionID: models.SessionID(r.create(t.TempDir()).ID), Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "task"}),

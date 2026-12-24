@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -164,9 +165,9 @@ func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
 	big := strings.Repeat("data line ", 12_000)
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("unused")), func(cfg *testConfig) {
 		cfg.NewModel = func(string, string) (models.Model, error) { return model, nil }
-		cfg.Versions = func(models.SessionID) Versions {
-			return Versions{Workspace: "w1", ContextHash: "h1", ContextText: ctxText}
-		}
+		cfg.Registry = holding(func(models.SessionID) *registry.Snapshot {
+			return &registry.Snapshot{WorkspaceVersion: "w1", Hash: "h1", WorkspaceContext: ctxText}
+		})
 		cfg.Tools = []models.Tool{
 			stubTool{id: contract.ToolWrite, body: big, meta: map[string]string{contract.MetaPath: filepath.Join(ws, "app.py")}},
 			stubTool{id: contract.ToolRead, body: big, meta: map[string]string{contract.MetaPath: filepath.Join(ws, "app.py")}},

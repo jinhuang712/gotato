@@ -156,11 +156,11 @@ func (h *Harness) pinRun(ctx context.Context, id string, run plannedRun) (releas
 		return nil, err
 	}
 	pins.add(admitRelease)
-	pinned, err := h.pin(id, run.facts.workspace)
+	_, unpin, err := h.registry.Pin(models.SessionID(id), run.facts.workspace)
 	if err != nil {
 		return nil, err
 	}
-	pins.add(pinned)
+	pins.add(unpin)
 	// The MCP servers are pinned last, so a refused Run reads no MCP file, and before the Run starts, so none it may use closes under it.
 	pins.add(h.pinMCP(id))
 	return pins.handOver(), nil

@@ -2,15 +2,12 @@ package harness
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"maps"
 	"net/http"
 	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models"
 )
 
 // builtInScenarios are the kinds of work a Session is spawned for that the
@@ -133,26 +130,3 @@ func presetOf(s contract.Scenario) string {
 	}
 	return strings.Join(parts, ", ")
 }
-
-// contextVersions are the Versions of a Session's pinned configuration, with
-// the scenarios added for a Session that can spawn.
-func (h *Harness) contextVersions(id string) (Versions, error) {
-	if h.cfg.Versions == nil {
-		return Versions{}, nil
-	}
-	now := h.cfg.Versions(models.SessionID(id))
-	if now.ContextText == "" {
-		return now, nil
-	}
-	if off, err := h.SubagentsDisabled(models.SessionID(id)); off || err != nil {
-		return now, err
-	}
-	now.ScenariosText = renderScenarios(h.scenarios())
-	sum := sha256.Sum256([]byte(now.ScenariosText))
-	now.Scenarios = hex.EncodeToString(sum[:scenarioVersionBytes])
-	now.ContextText += "\n" + now.ScenariosText
-	return now, nil
-}
-
-// scenarioVersionBytes is how much of the block's SHA-256 its version keeps.
-const scenarioVersionBytes = 6

@@ -4,8 +4,10 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/proposals"
+	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -63,6 +65,28 @@ type Models interface {
 	// connected.
 	SignIn(ctx context.Context, id string, finished func(error)) (string, error)
 }
+
+// Registry is what the person wrote for the Agent, as registry.Registry keeps
+// it: one Snapshot for a workspace, which a Run holds from its start to its
+// end.
+type Registry interface {
+	// Pin gives the Snapshot of a workspace to the next Run of a Session and to
+	// the Runs that follow on it, until release. The Harness calls release
+	// once.
+	Pin(session models.SessionID, workspace string) (snap *registry.Snapshot, release func(), err error)
+	// Held is the Snapshot the Run of a Session holds or, with none pinned,
+	// that of its last Run. It is nil when none is known.
+	Held(session models.SessionID) *registry.Snapshot
+	// Current is the Snapshot a new Run in a workspace would hold.
+	Current(workspace string) (*registry.Snapshot, error)
+	// ContextBuilder puts the instruction of the Snapshot a Session holds in
+	// front of its requests. Nil is the runtime's default.
+	ContextBuilder() core.ContextBuilder
+	// Forget drops what is kept of a Session that was deleted.
+	Forget(session models.SessionID)
+}
+
+var _ Registry = (*registry.Registry)(nil)
 
 // ToolProvider is an extension that gives every Agent the tools of external
 // servers, such as MCP servers. The Harness knows none of its protocol: it

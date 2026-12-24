@@ -192,12 +192,12 @@ func TestAWrongFileSendsNothing(t *testing.T) {
 		r := newRig(t)
 		r.file(content)
 		wants(t, r.call(contract.ToolWebSearch, search("x"), models.ToolResultStatusFailed), contract.WebFile)
-		if r.web.Problem() == "" {
+		if len(r.web.Problems()) == 0 {
 			t.Errorf("%s: no problem is named", content)
 		}
 	}
-	if problem := newRig(t).web.Problem(); problem != "" {
-		t.Errorf("with no file there is a problem: %s", problem)
+	if problems := newRig(t).web.Problems(); len(problems) != 0 {
+		t.Errorf("with no file there are problems: %q", problems)
 	}
 }
 

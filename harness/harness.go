@@ -19,7 +19,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/harness/postoffice"
-	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
@@ -86,28 +85,15 @@ type Config struct {
 	// InternalTools are Gotato's own tools beside the native ones. The model
 	// runs them with call, from the definitions a notice gives it.
 	InternalTools []models.Tool
-	// SessionTools returns what one Session runs with call beside them: its
-	// skills. The model is told of them in the Session's workspace context. Nil
-	// is none.
-	SessionTools func(session models.SessionID) []models.Tool
 	// ModelTools returns the tools an Agent on a model of facts has besides
 	// Tools, such as one that shows it images. Nil is none.
 	ModelTools func(facts models.ModelFacts) []models.Tool
-	// ContextBuilder builds the Context. Nil is the runtime's default.
-	ContextBuilder core.ContextBuilder
-	// Pin is called before a Run starts. Its release runs when the admission
-	// ends, after any follow-on Runs, or when admission fails.
-	Pin func(session models.SessionID, workspace string) (release func(), err error)
-	// Versions are the rules and skills of the Run a Session is pinned for.
-	// Nil tells no model of a change to them.
-	Versions func(session models.SessionID) Versions
-	// MatchPathRules returns the active path-scoped atomic rules from the
-	// Session's pinned snapshot matching targetPath. Nil disables path-scoped
-	// rule activation.
-	MatchPathRules func(session models.SessionID, targetPath string) []rules.Rule
-	// Describe fills the rules, skills and problems of a Catalog for a
-	// workspace. Nil is none.
-	Describe func(workspace string) (rules []contract.RuleInfo, skills []contract.SkillInfo, problems []string)
+	// Registry is what the person wrote for the Agent: the instructions, rules
+	// and skills of each workspace. Nil is none.
+	Registry Registry
+	// Problems is what is wrong with the person's files beside those that
+	// Models and Registry read, for a Catalog. Nil is nothing.
+	Problems func() []string
 	// Attachments persists and describes files carried by messages. When nil,
 	// Harness uses a local-disk store over FilesDir and DescribeFile.
 	Attachments AttachmentStore
@@ -146,8 +132,8 @@ type Config struct {
 	// servers, harness/cmd/mcp, brings the routes that manage them too. Nil is
 	// none. Close leaves it open.
 	ToolProvider ToolProvider
-	// Forget is called once a Session is deleted, so that the services drop
-	// what they keep for it. Nil does nothing.
+	// Forget is called once a Session is deleted, so that the services beside
+	// Registry drop what they keep for it. Nil does nothing.
 	Forget func(session models.SessionID)
 	// SweepScratch removes orphan Scratchpads of deleted Sessions and stale
 	// Scratchpads untouched longer than maxAge. Nil does nothing.
@@ -166,8 +152,11 @@ const defaultInstance = "harness"
 
 // Harness is the service of a Daemon.
 type Harness struct {
-	cfg         Config
-	models      Models
+	cfg      Config
+	models   Models
+	registry Registry
+	// contexts builds the Context of every Agent.
+	contexts    core.ContextBuilder
 	attachments AttachmentStore
 	started     time.Time
 	store       store.Store
@@ -299,6 +288,7 @@ func newHarness(cfg Config) (*Harness, error) {
 	h := &Harness{
 		cfg:          cfg,
 		models:       cfg.Models,
+		registry:     cfg.Registry,
 		attachments:  cfg.Attachments,
 		admit:        newAdmitGate(cfg.Admitter),
 		started:      time.Now(),
@@ -331,6 +321,10 @@ func newHarness(cfg Config) (*Harness, error) {
 		}
 		h.models = factoryModels{}
 	}
+	if h.registry == nil {
+		h.registry = noRegistry{}
+	}
+	h.contexts = h.registry.ContextBuilder()
 	return h, nil
 }
 
