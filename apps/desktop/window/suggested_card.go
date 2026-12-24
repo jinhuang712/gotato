@@ -74,7 +74,8 @@ var suggestedKinds = map[string]string{
 }
 
 // suggestedWords builds what a suggestion says: the rule, what it sets beside the
-// rule's text, the Agent's reason, and what the last answer could not do.
+// rule's text, the Agent's reason, and why
+// the last answer to it was refused.
 func (r *suggestedRules) suggestedWords(p suggestion) {
 	ui.Column().Style(s.Gap(gapTight), s.Padding(gapLoose+2, gapLoose, gapLoose*2-2, 0)).Children(func() {
 		scrolling(suggestedMax, func() { r.suggestedText(p) })
@@ -84,8 +85,9 @@ func (r *suggestedRules) suggestedWords(p suggestion) {
 		if p.Reason != "" {
 			ui.Text(p.Reason).Style(underRule, s.TextColor(colors.text2), s.MaxLines(ruleLines))
 		}
-		ui.Show(func() bool { return r.problem.Get() != "" }, func() {
-			ui.Text(r.problem).Selectable().Style(underRule, s.TextColor(colors.bad))
+		problem := func() string { return r.problemWith(p.ID) }
+		ui.Show(func() bool { return problem() != "" }, func() {
+			ui.Text(problem).Selectable().Style(underRule, s.TextColor(colors.bad))
 		})
 	})
 }

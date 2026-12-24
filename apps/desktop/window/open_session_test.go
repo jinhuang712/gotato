@@ -46,3 +46,18 @@ func TestOpenSessionBeforeTheCatalogArrives(t *testing.T) {
 		t.Fatalf("the requested conversation is hidden: %q", r.tt.Texts())
 	}
 }
+
+// The first catalog may come long after the window opened. One with no key opens
+// the page to connect a model over a new conversation, and moves nobody who
+// opened something else.
+func TestTheFirstCatalogMovesNobody(t *testing.T) {
+	d := unconnectedDaemon()
+	r := &rig{t: t, daemon: d.fakeDaemon, posts: make(chan func(), 256)}
+	r.app = New(Config{Backend: d, Post: func(fn func()) { r.posts <- fn }, Home: "/Users/sam"})
+	t.Cleanup(r.app.Close)
+	r.tt = ui.NewTester(r.app.View, rigWidth, rigHeight)
+	r.app.panes.showSearch()
+	r.app.Start()
+	r.until("the catalog", func() bool { return r.app.catalog.heard() })
+	r.wantPane("after the first catalog", paneSearch)
+}

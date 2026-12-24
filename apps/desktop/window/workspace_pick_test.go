@@ -301,3 +301,20 @@ func TestAFilesFolderInAWorkspace(t *testing.T) {
 		t.Errorf("the folder of a file in a plain folder is %q", got)
 	}
 }
+
+// A Workspace made late is the place of the new conversation it was made for, and
+// of no other that the person began meanwhile.
+func TestAWorkspaceMadeLateIsNoPlaceOfAnother(t *testing.T) {
+	r := pickRig(t)
+	let := r.daemon.spaces.held()
+	r.app.spaces.openNew()
+	settle(r.tt)
+	r.tt.Type("Passport")
+	r.tt.Key(0, ui.KeyEnter)
+	r.app.startNewIn("/work/alpha")
+	let()
+	r.until("the Workspace is listed", func() bool { _, ok := r.app.spaces.byID("passport"); return ok })
+	if got := r.app.workspace.Peek(); got != "/work/alpha" {
+		t.Errorf("the new conversation is to work in %q", got)
+	}
+}

@@ -46,8 +46,8 @@ func (a *App) catalogAnswered(err error) {
 	}
 	a.sizes.catalogRead()
 	first := a.catalog.words.Peek() == 1
-	// [CONTRACT] first-start setup must not cover a requested Session.
-	if first && !a.catalog.Peek().KeySet && a.convs.selected.Peek() == "" {
+	// [CONTRACT] first-start setup must not cover a requested Session, nor what the person opened before the Daemon answered.
+	if now := a.stands(); first && !a.catalog.Peek().KeySet && now.conversation == "" && now.pane == paneBody {
 		a.panes.showPage(pageModels)
 	}
 }

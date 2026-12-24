@@ -41,8 +41,10 @@ type fakeDaemon struct {
 	back        string // the text a message taken back has, when set
 	aborts      int
 	deleted     int
-	renamed     []string
-	forks       []contract.Fork
+	// deleteGate, when a test sets it, holds each delete until it is closed.
+	deleteGate chan struct{}
+	renamed    []string
+	forks      []contract.Fork
 	// forkGate, when a test sets it, holds each fork until it is closed.
 	forkGate chan struct{}
 	listed   []contract.SessionInfo
@@ -164,6 +166,9 @@ func (d *fakeDaemon) Fork(_ context.Context, session string, f contract.Fork) (c
 }
 
 func (d *fakeDaemon) Delete(context.Context, string) error {
+	if d.deleteGate != nil {
+		<-d.deleteGate
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.deleted++

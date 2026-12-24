@@ -101,10 +101,13 @@ func (a *App) queueButtons(m timeline.Queued) {
 
 // editQueued takes a queued message back into the composer.
 func (a *App) editQueued(id models.MessageID) {
+	asked := a.stands()
 	a.withdraw(id, func(session, text string) {
 		m := unsent{session: session, why: "You took this message out of the queue."}
 		m.text, m.files = contract.SplitAttachments(text)
-		a.takeUp(m)
+		if a.takeUp(m) && a.stands() == asked {
+			a.draft.focus()
+		}
 	})
 }
 

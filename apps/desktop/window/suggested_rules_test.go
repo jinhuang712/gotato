@@ -390,7 +390,7 @@ func TestSnapshotSuggestedRuleCard(t *testing.T) {
 		a.suggested.list.hear(shown)
 		snapEach(t, "suggested-rule-"+name, size, a.View, func(tt *ui.Tester) {
 			tt.Frame()
-			a.suggested.problem.Set(problem)
+			a.suggested.refused.Set(refusedAnswer{shown[0].ID, problem})
 		})
 	}
 	draw("new", size, "", added)
@@ -406,4 +406,50 @@ func TestSnapshotSuggestedRuleCard(t *testing.T) {
 	draw("off", size, "", off)
 	draw("pager", size, "", added, change, off)
 	draw("problem", size, "The rule could not be saved: the rule changed since.", change)
+}
+
+// answersLate has the fake Daemon hold its answers to the suggestions, and gives
+// what lets them go.
+func (r *rig) answersLate() (let func()) {
+	r.daemon.rules.mu.Lock()
+	return r.daemon.rules.mu.Unlock
+}
+
+// A refusal that comes once the person turned to another suggestion is said with
+// the one it is about.
+func TestALateRefusalStaysWithItsSuggestion(t *testing.T) {
+	r, rest := newSuggestRig(t)
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.refuse = "the rule changed since"
+	r.daemon.rules.mu.Unlock()
+	rest()
+	let := r.answersLate()
+	r.press("Approve")
+	r.press("Next")
+	let()
+	r.until("the refusal is heard", func() bool { return !r.app.suggested.list.waits(suggestionAnswer) })
+	if !r.shows("platform-team") || r.shows("could not be saved") {
+		t.Errorf("the suggestion nobody answered shows %q", r.tt.Texts())
+	}
+	r.press("Previous")
+	settle(r.tt)
+	if !r.shows("The rule could not be saved: the rule changed since.") {
+		t.Errorf("the refused suggestion shows %q", r.tt.Texts())
+	}
+}
+
+// An answer that comes once the person turned to another suggestion leaves them
+// on that one.
+func TestALateAnswerLeavesTheCardWhereItIs(t *testing.T) {
+	r, rest := newSuggestRig(t)
+	rest()
+	let := r.answersLate()
+	r.press("Approve")
+	r.press("Next")
+	r.press("Next")
+	let()
+	r.until("the answer is taken", func() bool { return r.shows("2 of 2") || r.shows("1 of 2") })
+	if !r.shows("Keep every reply under 40 words.") {
+		t.Errorf("the card shows %q", r.tt.Texts())
+	}
 }

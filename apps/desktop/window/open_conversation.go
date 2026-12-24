@@ -55,14 +55,20 @@ func (a *App) stands() standpoint {
 // startNew opens an empty conversation: its Session is created with its
 // first message.
 func (a *App) startNew() {
-	bump(a.started)
-	a.problem.Set("")
 	// [IMPORTANT] the conversation is let go before the pane over it closes: were it
 	// to show for a moment, followSeen would keep a result nobody saw as looked at.
-	a.convs.selected.Set("")
+	a.letGoOpen()
 	a.panes.close()
-	a.picker.forget()
 	a.draft.focus()
+}
+
+// letGoOpen puts an empty conversation in the place of the open one, under
+// Settings or whatever else the person looks at, and leaves the keyboard alone.
+func (a *App) letGoOpen() {
+	bump(a.started)
+	a.problem.Set("")
+	a.convs.selected.Set("")
+	a.picker.forget()
 }
 
 // askAgent opens a new conversation whose composer asks the Agent for what
@@ -78,8 +84,10 @@ func (a *App) askAgent(text string) {
 }
 
 // remove deletes a conversation that has no Run in flight, and closes it
-// when it is the open one.
+// when it is the open one. A person who opened something else meanwhile stays
+// there, unless that is a card of the conversation, which goes with it.
 func (a *App) remove(id string) {
+	asked := a.stands()
 	a.convs.sessions.change(change[[]contract.SessionInfo]{key: id, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.Delete(ctx, id)
 	}}, func(err error) {
@@ -92,8 +100,13 @@ func (a *App) remove(id string) {
 			delete(a.convs.byID, id)
 		}
 		a.unpin(id)
-		if a.convs.selected.Peek() == id {
-			a.startNew()
+		if a.convs.selected.Peek() != id {
+			return
 		}
+		if now := a.stands(); now == asked || now.pane == paneInspection {
+			a.startNew()
+			return
+		}
+		a.letGoOpen()
 	})
 }

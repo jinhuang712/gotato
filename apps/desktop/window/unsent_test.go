@@ -221,3 +221,20 @@ func TestAProblemGoesAsThePersonGoesOn(t *testing.T) {
 		})
 	}
 }
+
+// A message that comes back while the person writes elsewhere in the window
+// leaves the keyboard where it is.
+func TestARefusalLeavesTheKeyboardAlone(t *testing.T) {
+	r := slowRig(t)
+	r.running()
+	r.say("first", 0)
+	r.app.panes.showSearch()
+	settle(r.tt)
+	r.tt.Type("inv")
+	r.daemon.slow <- errRefused
+	r.until("the message is back", func() bool { return r.app.draft.Peek() == "first" })
+	r.tt.Type("oice")
+	if r.app.draft.Peek() != "first" || r.app.search.text.Peek() != "invoice" {
+		t.Errorf("the composer holds %q, and the search %q", r.app.draft.Peek(), r.app.search.text.Peek())
+	}
+}

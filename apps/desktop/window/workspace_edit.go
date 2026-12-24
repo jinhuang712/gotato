@@ -76,7 +76,7 @@ func (s *spaceState) create(p *spacePage) {
 	}
 	p.making = true
 	p.creating.asks()
-	body, cv := contract.NewWorkspace{Name: name, Folders: slices.Clone(p.folders.Peek())}, s.a.convs.current()
+	body, workIn := contract.NewWorkspace{Name: name, Folders: slices.Clone(p.folders.Peek())}, s.workLater()
 	ask(s.a.daemon, func(daemon Backend, ctx context.Context) (contract.WorkspaceInfo, error) {
 		return daemon.NewWorkspace(ctx, body)
 	}, func(w contract.WorkspaceInfo, err error) {
@@ -86,7 +86,7 @@ func (s *spaceState) create(p *spacePage) {
 			return
 		}
 		s.replace(w)
-		s.workIn(cv, w.Dir)
+		workIn(w.Dir)
 		if p.creating.shows() {
 			s.open(w.ID)
 		}

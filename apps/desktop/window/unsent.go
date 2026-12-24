@@ -32,7 +32,8 @@ func (a *App) giveBack(m unsent) {
 }
 
 // takeUp puts a message that was not sent in the composer, files and all, over
-// what the person typed since, and reports whether it did. While they are in
+// what the person typed since, and reports whether it did. It leaves the keyboard
+// where it is, since a refusal may come while they type elsewhere. While they are in
 // another conversation, edit an earlier message or compose a word with an input
 // method it waits in a line of its own.
 func (a *App) takeUp(m unsent) bool {
@@ -42,7 +43,6 @@ func (a *App) takeUp(m unsent) bool {
 		return false
 	}
 	a.draft.write(a.handing.regain(m, a.draft.Peek()))
-	a.draft.focus()
 	return true
 }
 
@@ -119,6 +119,7 @@ func (a *App) restoreUnsent() {
 	for _, m := range back {
 		a.takeUp(m)
 	}
+	a.draft.focus()
 }
 
 // dismissUnsent puts the refused messages that show away, and returns them.

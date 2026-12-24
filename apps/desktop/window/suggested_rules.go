@@ -25,9 +25,13 @@ type suggestedRules struct {
 	at *ui.Signal[suggestionPlace]
 	// shownAt is when the card came to show another.
 	shownAt time.Time
-	// problem is what the last answer could not do.
-	problem *ui.Signal[string]
+	// refused is the last answer that the Daemon did not take.
+	refused *ui.Signal[refusedAnswer]
 }
+
+// refusedAnswer is why an answer to a suggestion was refused, which is said with
+// the suggestion of that ID and with no other.
+type refusedAnswer struct{ id, why string }
 
 // suggestionAnswer is the key of an answer on its way: one goes at a time.
 const suggestionAnswer = "answer"
@@ -40,7 +44,7 @@ type suggestionPlace struct {
 }
 
 func newSuggestedRules(a *App) *suggestedRules {
-	r := &suggestedRules{a: a, at: ui.NewSignal(suggestionPlace{}), problem: ui.NewSignal("")}
+	r := &suggestedRules{a: a, at: ui.NewSignal(suggestionPlace{}), refused: ui.NewSignal(refusedAnswer{})}
 	// [LIMITATION] suggestions that could not be read stay as they were, and are asked for again with the next notice: nobody waits for them.
 	r.list = newMirror(a.daemon, waitingRules, func(error) { r.keepPlace() })
 	return r
@@ -115,13 +119,18 @@ func (r *suggestedRules) turnSuggestion(by int) {
 	}
 }
 
-// followSuggestion notes when the card comes to show another suggestion, which
-// ends what is said of the one before it.
+// followSuggestion notes when the card comes to show another suggestion.
 func (r *suggestedRules) followSuggestion() {
-	ui.Watch(func() string { return r.suggestionNow().ID }, func(_, _ string) {
-		r.shownAt = r.a.now()
-		r.problem.Set("")
-	})
+	ui.Watch(func() string { return r.suggestionNow().ID }, func(_, _ string) { r.shownAt = r.a.now() })
+}
+
+// problemWith is why the last answer to a suggestion was refused, and "" when it
+// was not. A binding that calls it follows the refusals.
+func (r *suggestedRules) problemWith(id string) string {
+	if refused := r.refused.Get(); refused.id == id {
+		return refused.why
+	}
+	return ""
 }
 
 // approveSuggestion writes the suggestion shown to its rule's file, which the
@@ -147,8 +156,8 @@ func (r *suggestedRules) dismissSuggestion() {
 }
 
 // answerSuggestion gives the Daemon an answer to the suggestion shown, whose
-// place the next one takes, or says what failed. taken follows an answer the
-// Daemon took.
+// place the next one takes while the card still shows it, or says with it what
+// failed. taken follows an answer the Daemon took.
 func (r *suggestedRules) answerSuggestion(failed string, answer func(daemon Backend, ctx context.Context, id string) error, taken func(suggestion)) {
 	a := r.a
 	now := ui.Untrack(r.suggestionNow)
@@ -156,16 +165,18 @@ func (r *suggestedRules) answerSuggestion(failed string, answer func(daemon Back
 	if now.ID == "" || r.list.waits(suggestionAnswer) || a.now().Sub(r.shownAt) < suggestionRest {
 		return
 	}
-	r.problem.Set("")
+	r.refused.Set(refusedAnswer{})
 	a.draft.focus()
 	r.list.change(change[[]contract.RuleProposal]{key: suggestionAnswer, send: func(daemon Backend, ctx context.Context) error {
 		return answer(daemon, ctx, now.ID)
 	}}, func(err error) {
 		if err != nil {
-			r.problem.Set(problemOf(failed, err))
+			r.refused.Set(refusedAnswer{now.ID, problemOf(failed, err)})
 			return
 		}
-		r.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
+		if ui.Untrack(r.suggestionNow).ID == now.ID {
+			r.at.Set(suggestionPlace{session: now.SessionID, at: now.at})
+		}
 		r.list.learn(func(list []contract.RuleProposal) []contract.RuleProposal {
 			return slices.DeleteFunc(slices.Clone(list), func(p contract.RuleProposal) bool { return p.ID == now.ID })
 		})
