@@ -7,18 +7,25 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/workload"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
+// runCommand runs the command where keyVariable holds a key and no other
+// variable is set.
 func runCommand(t *testing.T, args ...string) (int, workload.Report, string) {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	code := run(context.Background(), args, &stdout, &stderr, func(string) string { return "" })
+	code := run(context.Background(), args, &stdout, &stderr, func(name string) string {
+		if name == keyVariable {
+			return "test"
+		}
+		return ""
+	})
 	var report workload.Report
 	if stdout.Len() > 0 {
 		if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
@@ -89,15 +96,27 @@ func TestUsageErrors(t *testing.T) {
 	}
 }
 
-func TestLiveRunNeedsAGatewayConfiguration(t *testing.T) {
-	code, _, stderr := runCommand(t, "-live", "-gateway-config", filepath.Join(t.TempDir(), "missing.yaml"))
-	if code != exitError || !strings.Contains(stderr, "gateway configuration") {
-		t.Fatalf("exit %d: %s", code, stderr)
+// A live run says what is missing: the file, the provider, the model or the key.
+func TestALiveRunSaysWhatItIsMissing(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing.json")
+	for _, tc := range []struct {
+		args []string
+		code int
+		want string
+	}{
+		{[]string{"-live", "mine/local-model", "-catalog", missing}, exitError, missing},
+		{[]string{"-live", "nobody/model"}, exitUsage, `no provider "nobody"`},
+		{[]string{"-live", "opencode-go/nothing"}, exitUsage, "no such model"},
+		{[]string{"-live", "opencode-go/deepseek-v4.1-flash"}, exitError, "OPENCODE_API_KEY"},
+	} {
+		if code, _, stderr := runCommand(t, tc.args...); code != tc.code || !strings.Contains(stderr, tc.want) {
+			t.Errorf("%v: exit %d, %q; want exit %d and %q", tc.args, code, stderr, tc.code, tc.want)
+		}
 	}
 }
 
 // TestLiveRunAgainstALocalProvider plays the lookup task through the real
-// gateway against a local server that speaks the chat completions wire API:
+// model bridge against a local server that speaks the chat completions wire API:
 // it asks for orders.lookup, then answers from the tool result, and reports
 // usage with cached tokens the way a provider does.
 func TestLiveRunAgainstALocalProvider(t *testing.T) {
@@ -123,17 +142,14 @@ func TestLiveRunAgainstALocalProvider(t *testing.T) {
 		_, _ = w.Write([]byte("data: [DONE]\n\n"))
 	}))
 	defer provider.Close()
-	config := filepath.Join(t.TempDir(), "gateway.yaml")
-	if err := os.WriteFile(config, []byte("api: openai-chat-completions\nendpoint: "+provider.URL+"/v1/chat/completions\napi_key: test\nmodel: local-model\nwindow: unknown\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 
-	code, report, stderr := runCommand(t, "-live", "-gateway-config", config, "-tasks", "lookup", "-price", "3,15,0.3")
+	atModel := live(t, catalog.WireChatCompletions, provider.URL+"/v1/chat/completions")
+	code, report, stderr := runCommand(t, append(atModel, "-tasks", "lookup", "-price", "3,15,0.3")...)
 	if code != exitOK {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
 	lookup := report.Tasks[0]
-	if report.Model != "local-model" || lookup.Passed != 1 || lookup.ToolCalls != 1 || lookup.Usage.InputTokens != 2000 || lookup.Usage.CacheReadTokens != 1200 {
+	if report.Model != "mine/local-model" || lookup.Passed != 1 || lookup.ToolCalls != 1 || lookup.Usage.InputTokens != 2000 || lookup.Usage.CacheReadTokens != 1200 {
 		t.Fatalf("report = %+v", report)
 	}
 	// 800 uncached input tokens at $3, 1,200 cached at $0.30 and 40 output

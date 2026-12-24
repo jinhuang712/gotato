@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -17,10 +18,14 @@ import (
 	itext "github.com/jinhuang712/gotato/internal/text"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
 const testPrice = "1,5,0.1,1.25"
+
+// keyVariable holds the key of the providers of these tests.
+const keyVariable = "TEST_GATEWAY_KEY"
 
 // costOf is the cost of usage at testPrice, written out apart from the code
 // under test. The providers of these tests write no cache.
@@ -30,13 +35,21 @@ func costOf(usage models.Usage) float64 {
 
 func near(a, b float64) bool { return math.Abs(a-b) < 1e-9 }
 
-func writeGateway(t *testing.T, api, endpoint string) string {
+// live are the flags of a live run against a model at endpoint, which a
+// catalog of its own names.
+func live(t *testing.T, wire catalog.Wire, endpoint string) []string {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "gateway.yaml")
-	if err := os.WriteFile(path, []byte("api: "+api+"\nendpoint: "+endpoint+"\napi_key: test\nmodel: local-model\nwindow: 200000\n"), 0o600); err != nil {
+	raw, err := json.Marshal(catalog.Catalog{Providers: map[string]catalog.Provider{"mine": {
+		Env: []string{keyVariable}, Wire: wire, Endpoint: endpoint, Models: map[string]catalog.Model{"local-model": {Window: 200_000}},
+	}}})
+	if err != nil {
 		t.Fatal(err)
 	}
-	return path
+	path := filepath.Join(t.TempDir(), "gateway.json")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return []string{"-live", "mine/local-model", "-catalog", path}
 }
 
 // logReader is a provider of the chat completions wire API whose model does
@@ -128,9 +141,9 @@ func TestLiveLongSessionReportsTheProvidersNumbers(t *testing.T) {
 	model := &logReader{}
 	provider := httptest.NewServer(model)
 	defer provider.Close()
-	gateway := writeGateway(t, "openai-chat-completions", provider.URL+"/v1/chat/completions")
+	atModel := live(t, catalog.WireChatCompletions, provider.URL+"/v1/chat/completions")
 
-	code, report, stderr := runCommand(t, "-live", "-gateway-config", gateway, "-price", testPrice, "-max-cost", "100", "-tasks", "live_long_session", "-turns", "100")
+	code, report, stderr := runCommand(t, append(atModel, "-price", testPrice, "-max-cost", "100", "-tasks", "live_long_session", "-turns", "100")...)
 	if code != exitOK {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
@@ -138,22 +151,22 @@ func TestLiveLongSessionReportsTheProvidersNumbers(t *testing.T) {
 	if task.Passed != 1 || task.Turns != 100 || task.Runs != 5 || task.ToolCalls != 95 || len(task.Failures) != 0 || task.Live == nil {
 		t.Fatalf("task = %+v", task)
 	}
-	live, all := task.Live, model.spent[len(model.spent)-1]
-	if !near(live.CostUSD, all) || !near(report.SpentUSD, all) || report.StoppedAtMaxCost || task.CostUSD >= live.CostUSD {
-		t.Errorf("the calls cost %v: live %v, spent %v, Turns %v", all, live.CostUSD, report.SpentUSD, task.CostUSD)
+	calls, all := task.Live, model.spent[len(model.spent)-1]
+	if !near(calls.CostUSD, all) || !near(report.SpentUSD, all) || report.StoppedAtMaxCost || task.CostUSD >= calls.CostUSD {
+		t.Errorf("the calls cost %v: live %v, spent %v, Turns %v", all, calls.CostUSD, report.SpentUSD, task.CostUSD)
 	}
-	if len(live.AtTurn) != 3 {
-		t.Fatalf("at_turn = %+v, want Turns 1, 10 and 100", live.AtTurn)
+	if len(calls.AtTurn) != 3 {
+		t.Fatalf("at_turn = %+v, want Turns 1, 10 and 100", calls.AtTurn)
 	}
 	for i, turn := range []int{1, 10, 100} {
-		if at := live.AtTurn[i]; at.Turn != turn || !sameCall(at.ModelCall, model.turns[turn-1]) {
+		if at := calls.AtTurn[i]; at.Turn != turn || !sameCall(at.ModelCall, model.turns[turn-1]) {
 			t.Errorf("at Turn %d: %+v, want %+v", turn, at, model.turns[turn-1])
 		}
 	}
-	if len(live.Compactions) < 3 || len(live.Compactions) != len(model.recaps) || len(live.AfterPause) != 0 {
-		t.Fatalf("%d compactions, %d Recap calls, after_pause %+v", len(live.Compactions), len(model.recaps), live.AfterPause)
+	if len(calls.Compactions) < 3 || len(calls.Compactions) != len(model.recaps) || len(calls.AfterPause) != 0 {
+		t.Fatalf("%d compactions, %d Recap calls, after_pause %+v", len(calls.Compactions), len(model.recaps), calls.AfterPause)
 	}
-	for i, c := range live.Compactions {
+	for i, c := range calls.Compactions {
 		if c.Recap == nil || !sameCall(*c.Recap, model.recaps[i]) || c.Error != "" || c.TakenOutTokens <= 0 {
 			t.Errorf("compaction %d = %+v, want the Recap call %+v", i, c, model.recaps[i])
 			continue
@@ -183,8 +196,8 @@ func TestMaxCostStopsALiveRun(t *testing.T) {
 	for _, noUsage := range []bool{false, true} {
 		model := &logReader{noUsage: noUsage}
 		provider := httptest.NewServer(model)
-		gateway := writeGateway(t, "openai-chat-completions", provider.URL+"/v1/chat/completions")
-		code, report, stderr := runCommand(t, "-live", "-gateway-config", gateway, "-price", testPrice, "-max-cost", fmt.Sprint(limit), "-tasks", "live_long_session,lookup")
+		atModel := live(t, catalog.WireChatCompletions, provider.URL+"/v1/chat/completions")
+		code, report, stderr := runCommand(t, append(atModel, "-price", testPrice, "-max-cost", fmt.Sprint(limit), "-tasks", "live_long_session,lookup")...)
 		provider.Close()
 		if code != exitError || !strings.Contains(stderr, "-max-cost") || !report.StoppedAtMaxCost || report.SpentUSD <= limit || len(report.Tasks) != 1 {
 			t.Fatalf("no usage %v: exit %d, report %+v\n%s", noUsage, code, report, stderr)
@@ -211,10 +224,10 @@ func TestIdleReturnComparesTheFirstRequestAfterAPause(t *testing.T) {
 	model := wiretest.New()
 	provider := httptest.NewServer(model)
 	defer provider.Close()
-	gateway := writeGateway(t, "anthropic-messages", provider.URL+"/v1/messages")
+	atModel := live(t, catalog.WireAnthropicMessages, provider.URL+"/v1/messages")
 
 	const pauseMS = 50
-	code, report, stderr := runCommand(t, "-live", "-gateway-config", gateway, "-price", testPrice, "-tasks", "idle_return,idle_return_compacted", "-pause", fmt.Sprintf("%dms", pauseMS))
+	code, report, stderr := runCommand(t, append(atModel, "-price", testPrice, "-tasks", "idle_return,idle_return_compacted", "-pause", fmt.Sprintf("%dms", pauseMS))...)
 	if code != exitOK {
 		t.Fatalf("exit %d: %s", code, stderr)
 	}
@@ -256,11 +269,12 @@ func TestIdleReturnComparesTheFirstRequestAfterAPause(t *testing.T) {
 // A task that only a real model plays is refused without -live or without a
 // price, and so is a cap that could not hold.
 func TestTheLiveTasksNeedAPrice(t *testing.T) {
+	unpriced := slices.Clip(live(t, catalog.WireChatCompletions, "http://127.0.0.1:1/v1/chat/completions"))
 	for _, args := range [][]string{
 		{"-tasks", "live_long_session", "-price", testPrice},
-		{"-tasks", "live_long_session", "-live"},
-		{"-tasks", "idle_return", "-live"},
-		{"-tasks", "idle_return_compacted", "-live"},
+		append(unpriced, "-tasks", "live_long_session"),
+		append(unpriced, "-tasks", "idle_return"),
+		append(unpriced, "-tasks", "idle_return_compacted"),
 		{"-max-cost", "1"},
 		{"-max-cost", "1", "-recap-check"},
 		{"-max-cost", "-1", "-price", testPrice},

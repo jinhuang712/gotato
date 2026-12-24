@@ -2,12 +2,23 @@
 // goals measure, and prints its report as JSON on stdout.
 //
 // With no flags it plays every task with its fake model, as CI does. With
-// -live it plays them against the provider in the gateway configuration: the
-// live run. The live run calls a paid model, so it runs on demand, never in
-// CI.
+// -live it plays them against a model of the catalog, named as
+// provider/model: the live run. The live run calls a paid model, so it runs on
+// demand, never in CI.
 //
 //	gotato-workload -tasks lookup,history_100 -plays 20 -concurrency 4
-//	gotato-workload -live -gateway-config gateway.yaml -price 3,15,0.3,3.75
+//	gotato-workload -live opencode-go/deepseek-v4.1-flash
+//
+// The key is read from the variable that the catalog names for the provider.
+// -catalog reads the providers from a file instead of the catalog that ships,
+// for a gateway of your own. The file is in the catalog's own form:
+//
+//	{"providers": {"mine": {
+//	  "env": ["MY_GATEWAY_KEY"],
+//	  "wire": "openai-chat-completions",
+//	  "endpoint": "https://gateway.example.com/v1/chat/completions",
+//	  "models": {"my-model": {"window": 200000}}
+//	}}}
 //
 // -recap-check runs the payments check instead of the tasks: it plays a
 // conversation whose facts only Tool Results held, compacts the Session with
@@ -15,14 +26,14 @@
 // and after. A team runs it on its own gateway before it turns the model's
 // Recap on:
 //
-//	gotato-workload -recap-check -live -gateway-config gateway.yaml -min-share 0.8 -price 3,15,0.3 -max-cost 1
+//	gotato-workload -recap-check -live mine/my-model -catalog gateway.json -min-share 0.8 -price 3,15,0.3 -max-cost 1
 //
 // -tasks long_session (or long_session_recap, with the model's Recap on) plays
 // 2,000 Turns of 20 KB Tool Results on one Session against a fake model with a
 // 128K-token window, and reports the size of its requests against the window.
 // It plays only when named.
 //
-// Three tasks play only when named and only with -live and -price, since a
+// Three tasks play only when named and only with -live and a price, since a
 // real model plays them at length. Their report has a "live" part with the
 // tokens, the cost and the time of the calls measured:
 //
@@ -35,16 +46,17 @@
 //
 // For example:
 //
-//	gotato-workload -live -price 1,5,0.1,1.25 -max-cost 4 -tasks live_long_session -turns 100
-//	gotato-workload -live -price 1,5,0.1,1.25 -max-cost 1 -tasks idle_return,idle_return_compacted -pause 6m
+//	gotato-workload -live opencode-go/deepseek-v4.1-flash -max-cost 4 -tasks live_long_session -turns 100
+//	gotato-workload -live opencode-go/deepseek-v4.1-flash -max-cost 1 -tasks idle_return,idle_return_compacted -pause 6m
 //
 // -max-cost, in US dollars, stops the run before the next model call once the
 // calls so far cost more, and still prints the report. An interrupt prints the
 // report of the tasks played before it.
 //
 // -price is the model's price in US dollars per million tokens: input,
-// output, cache read and cache write. Keep the model and its price fixed from
-// one release to the next, so the numbers compare.
+// output, cache read and cache write. Without it the price is the catalog's.
+// Keep the model and its price fixed from one release to the next, so the
+// numbers compare.
 //
 // Exit codes: 0 when the report shows no failure caused by Gotato or the store
 // and no Turn whose Context differed from its inspection; 1 on an error, and
@@ -68,7 +80,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jinhuang712/gotato/internal/cmd/gatewayconf"
 	"github.com/jinhuang712/gotato/internal/reftasks"
 	"github.com/jinhuang712/gotato/internal/workload"
 	"github.com/jinhuang712/gotato/models/catalog"
@@ -100,23 +111,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 	if !ok {
 		return code
 	}
-	price, err := parsePrice(c.price)
+	cfg, tasks, err := c.workload(getenv)
 	if err != nil {
 		fmt.Fprintln(stderr, "gotato-workload:", err)
-		return exitUsage
-	}
-	tasks, err := selectTasks(c.tasks, reftasks.LiveLongSession(c.turns), reftasks.IdleReturn(c.pause), reftasks.IdleReturnCompacted(c.pause))
-	if err == nil {
-		err = checkLive(c, price, tasks)
-	}
-	if err != nil {
-		fmt.Fprintln(stderr, "gotato-workload:", err)
-		return exitUsage
-	}
-
-	cfg := workload.Config{Price: price, Plays: c.plays, Concurrency: c.concurrency, SkipContextCheck: c.skipContext, MaxCostUSD: c.maxCost}
-	if code, ok := configure(&cfg, c, getenv, stderr); !ok {
-		return code
+		if _, ok := errors.AsType[usageError](err); ok {
+			return exitUsage
+		}
+		return exitError
 	}
 
 	if c.recapCheck {
@@ -130,20 +131,20 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, getenv fu
 
 // config holds the command's flags.
 type config struct {
-	live          bool
-	gatewayConfig string
-	price         string
-	tasks         string
-	plays         int
-	concurrency   int
-	storeDir      string
-	recapCheck    bool
-	minShare      float64
-	recapTokens   uint
-	skipContext   bool
-	turns         int
-	pause         time.Duration
-	maxCost       float64
+	live        string
+	catalog     string
+	price       string
+	tasks       string
+	plays       int
+	concurrency int
+	storeDir    string
+	recapCheck  bool
+	minShare    float64
+	recapTokens uint
+	skipContext bool
+	turns       int
+	pause       time.Duration
+	maxCost     float64
 }
 
 // The sizes the live tasks play at by default.
@@ -162,9 +163,9 @@ const (
 func parseFlags(args []string, stderr io.Writer) (c config, code int, ok bool) {
 	flags := flag.NewFlagSet("gotato-workload", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	flags.BoolVar(&c.live, "live", false, "play the tasks against the provider in the gateway configuration")
-	flags.StringVar(&c.gatewayConfig, "gateway-config", "", "gateway YAML for -live (default $GOTATO_GATEWAY_CONFIG or gateway.yaml)")
-	flags.StringVar(&c.price, "price", "", "the model's price in USD per million tokens: input,output,cache_read,cache_write")
+	flags.StringVar(&c.live, "live", "", "play the tasks against this model of the catalog, as provider/model")
+	flags.StringVar(&c.catalog, "catalog", "", "with -live: read the providers from this file, in the catalog's own form (default the catalog that ships)")
+	flags.StringVar(&c.price, "price", "", "the model's price in USD per million tokens: input,output,cache_read,cache_write (default the catalog's)")
 	flags.StringVar(&c.tasks, "tasks", "", "comma-separated tasks to play (default all)")
 	flags.IntVar(&c.plays, "plays", 1, "how many times each task is played")
 	flags.IntVar(&c.concurrency, "concurrency", 1, "how many plays of a task run at once")
@@ -210,67 +211,41 @@ func (c config) problem() string {
 	return ""
 }
 
-// checkLive refuses a cost cap that could not hold, and a task that only a real
-// model plays when there is no -live or no -price.
-func checkLive(c config, price catalog.Prices, tasks []reftasks.Task) error {
-	noPrice := price == (catalog.Prices{})
-	// [IMPORTANT] a cap that counts nothing would let a paid run go on.
-	if c.maxCost > 0 && noPrice {
-		return errors.New("-max-cost needs -price")
+// usageError says why the flags cannot be used as they were given.
+type usageError struct{ error }
+
+// workload is what the flags ask to play, and the tasks to play.
+func (c config) workload(getenv func(string) string) (cfg workload.Config, tasks []reftasks.Task, err error) {
+	cfg = workload.Config{Plays: c.plays, Concurrency: c.concurrency, SkipContextCheck: c.skipContext, MaxCostUSD: c.maxCost}
+	if tasks, err = selectTasks(c.tasks, reftasks.LiveLongSession(c.turns), reftasks.IdleReturn(c.pause), reftasks.IdleReturnCompacted(c.pause)); err != nil {
+		return cfg, nil, usageError{err}
 	}
-	for _, task := range tasks {
-		// [IMPORTANT] these tasks cost dollars, so they run only when the cost is counted.
-		if task.Model == nil && (!c.live || noPrice) {
-			return fmt.Errorf("the task %s needs -live and -price", task.Name)
+	if err := c.setLiveModel(&cfg, getenv); err != nil {
+		return cfg, nil, err
+	}
+	if c.price != "" {
+		if cfg.Price, err = parsePrice(c.price); err != nil {
+			return cfg, nil, usageError{err}
 		}
 	}
-	return nil
+	if err := c.checkCost(cfg.Price, tasks); err != nil {
+		return cfg, nil, usageError{err}
+	}
+	cfg.Store, err = c.store()
+	return cfg, tasks, err
 }
 
-// configure sets the live Model and the file store the flags ask for. When ok
-// is false the command exits with code.
-func configure(cfg *workload.Config, c config, getenv func(string) string, stderr io.Writer) (code int, ok bool) {
-	if c.live {
-		if code, ok := setLiveModel(cfg, c.gatewayConfig, getenv, stderr); !ok {
-			return code, false
-		}
+// store is the store of files that -store names, or none, which leaves the
+// workload its own in memory.
+func (c config) store() (store.Store, error) {
+	if c.storeDir == "" {
+		return store.Store{}, nil
 	}
-	if c.storeDir != "" {
-		st, err := store.NewFileStore(c.storeDir)
-		if err != nil {
-			fmt.Fprintln(stderr, "gotato-workload:", err)
-			return exitError, false
-		}
-		cfg.Store = store.Store{Records: st, Liveness: st}
-	}
-	return exitOK, true
-}
-
-// setLiveModel sets the Model of the gateway configuration at path, or at
-// $GOTATO_GATEWAY_CONFIG or gateway.yaml when path is empty. When ok is false
-// the command exits with code.
-func setLiveModel(cfg *workload.Config, path string, getenv func(string) string, stderr io.Writer) (code int, ok bool) {
-	if path == "" {
-		path = getenv("GOTATO_GATEWAY_CONFIG")
-	}
-	if path == "" {
-		path = "gateway.yaml"
-	}
-	config, err := gatewayconf.Load(path)
+	files, err := store.NewFileStore(c.storeDir)
 	if err != nil {
-		fmt.Fprintln(stderr, "gotato-workload: the live run needs a gateway configuration:", err)
-		return exitError, false
+		return store.Store{}, err
 	}
-	client, err := config.New()
-	if err != nil {
-		fmt.Fprintln(stderr, "gotato-workload:", err)
-		return exitError, false
-	}
-	cfg.Model, cfg.ModelName = client, config.Model.Name
-	if cfg.Price == (catalog.Prices{}) {
-		fmt.Fprintln(stderr, "gotato-workload: no -price, so the report has no cost")
-	}
-	return exitOK, true
+	return store.Store{Records: files, Liveness: files}, nil
 }
 
 // runTasks plays the tasks and prints the report. It exits 3 when a failure
