@@ -1,5 +1,5 @@
 // Package program starts the programs an evaluation runs, and ends each of them
-// with everything it started: the agent's code runs under a trial and under its
+// with its process group: the agent's code runs under a trial and under its
 // check, and may never end by itself.
 package program
 
@@ -12,7 +12,10 @@ import (
 
 // Program is a program that leads a process group of its own. Its Run and its
 // Wait return once the program has ended, and leave nothing of its group
-// running.
+// running. A signal that ends the evaluation does not reach the group, so what
+// may end it must end ctx.
+//
+// [LIMITATION] what the program started in a group of its own is not reached: gotato does that for its commands, and ends them when it is interrupted but not when it is killed.
 type Program struct{ *exec.Cmd }
 
 // New is the program at path with args. Once ctx ends it is interrupted, so

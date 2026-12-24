@@ -15,14 +15,23 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"syscall"
 )
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := untilStopped()
 	err := dispatch(ctx, os.Args[1:], os.Stdout)
 	stop()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gotato-eval:", err)
 		os.Exit(1)
 	}
+}
+
+// untilStopped is the context of the command, which every signal that stops the
+// command ends: Ctrl+C, a request to end, and the end of its terminal.
+//
+// [LIVENESS] each program leads a group of its own, so a signal that ended the command alone would leave an agent on a paid model.
+func untilStopped() (context.Context, context.CancelFunc) {
+	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 }
