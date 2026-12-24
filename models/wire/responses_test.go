@@ -96,7 +96,7 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 
 func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 	artifact := []byte(`{"type":"reasoning","id":"rs_1","encrypted_content":"opaque"}`)
-	reasoned := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: artifact}}}
+	reasoned := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: artifact}, textPart("said")}}
 	body, _, err := Responses{}.encodeRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{reasoned, models.UserMessage("next")}})
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +107,7 @@ func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 	if err := json.Unmarshal(body, &request); err != nil {
 		t.Fatal(err)
 	}
-	if len(request.Input) != 2 || string(request.Input[0]) != string(artifact) {
+	if len(request.Input) != 3 || string(request.Input[0]) != string(artifact) {
 		t.Fatalf("input = %s", request.Input)
 	}
 }

@@ -12,6 +12,9 @@ import (
 type ownForms struct {
 	// reasoning reports whether the wire takes a reasoning Part of a reply.
 	reasoning func(models.ContentPart) bool
+	// lastReasoning reports whether the wire takes reasoning that nothing
+	// follows in its reply, neither a text nor a call.
+	lastReasoning bool
 	// callID reports whether the wire takes the ID of a call as it is. Any other
 	// ID is sent by its plain name.
 	callID func(string) bool
@@ -21,12 +24,13 @@ type ownForms struct {
 // once and a wire only says how it is written. own is what the wire takes back
 // as it was written. After it:
 //
-//   - every Message has something to send, and the cache breakpoints after a
-//     Message point at those left;
+//   - every Message has something its provider takes, and the cache breakpoints
+//     after a Message point at those left;
+//   - no text is white space alone, but for the whole output of a Tool Result;
 //   - a user's Message, and a notice, holds text, and images with data and a
 //     type;
-//   - a reply holds text and the reasoning its wire takes back, and its calls
-//     are as the model wrote them, with a JSON object for arguments;
+//   - a reply holds a text or a call, and the reasoning its wire takes back; its
+//     calls are as the model wrote them, with a JSON object for arguments;
 //   - a Tool Result names its call, and holds its output as text and images in
 //     their order, or its safe error as text;
 //   - a call and its Tool Result have one ID, in a form the wire takes.
@@ -49,9 +53,9 @@ func sendable(request models.ModelRequest, facts models.ModelFacts, own ownForms
 	messages := make([]models.Message, 0, len(request.Messages))
 	places := make(map[int]int, len(request.Messages))
 	for i, message := range request.Messages {
-		takes := own.reasoning
+		takes := own
 		if i < reasoned {
-			takes = nil
+			takes.reasoning = nil
 		}
 		message, err := sendableMessage(message, takes, ids)
 		if err != nil {
@@ -100,17 +104,20 @@ func movedBreakpoints(points []models.CacheBreakpoint, places map[int]int) []mod
 }
 
 // sendableMessage is message as sendable promises it, with its call IDs as ids
-// names them. takes is nil for a reply that is sent without its reasoning.
-func sendableMessage(message models.Message, takes func(models.ContentPart) bool, ids wireNames) (models.Message, error) {
+// names them. own has no reasoning for a reply that is sent without its own.
+func sendableMessage(message models.Message, own ownForms, ids wireNames) (models.Message, error) {
 	var err error
 	switch message.Role {
 	case models.RoleUser, models.RoleNotice:
 		message.Parts, err = userParts(message.Parts)
 	case models.RoleAssistant:
-		message.Parts, err = replyParts(message.Parts, takes)
+		message.Parts, err = replyParts(message.Parts, own.reasoning)
 		message.ToolCalls = replyCalls(message.ToolCalls, ids)
-		if takes == nil {
+		if own.reasoning == nil {
 			forgetItems(message.ToolCalls)
+		}
+		if len(message.ToolCalls) == 0 {
+			message.Parts = own.endedByText(message.Parts)
 		}
 	case models.RoleToolResult:
 		if message.ToolResult == nil || message.ToolResult.CallID == "" {
@@ -133,9 +140,7 @@ func userParts(parts []models.ContentPart) ([]models.ContentPart, error) {
 	for _, part := range parts {
 		switch part.Kind {
 		case models.ContentKindText, models.ContentKindJSON:
-			if part.Text != "" {
-				out = append(out, models.ContentPart{Kind: models.ContentKindText, Text: part.Text})
-			}
+			out = append(out, models.ContentPart{Kind: models.ContentKindText, Text: part.Text})
 		case models.ContentKindImage:
 			if len(part.Data) > 0 {
 				out = append(out, typedImage(part))
@@ -145,7 +150,7 @@ func userParts(parts []models.ContentPart) ([]models.ContentPart, error) {
 			return nil, unsupportedPart(part)
 		}
 	}
-	return out, nil
+	return withoutBlanks(out), nil
 }
 
 // replyParts is the text of a reply, and the reasoning takes reports the wire
@@ -165,7 +170,49 @@ func replyParts(parts []models.ContentPart, takes func(models.ContentPart) bool)
 			return nil, unsupportedPart(part)
 		}
 	}
-	return out, nil
+	return withoutBlanks(out), nil
+}
+
+// withoutBlanks is parts without the texts of white space alone. Neighbouring
+// texts of one phase are one text that came in pieces, so a blank one goes with
+// its neighbour, and white space between two words stays there.
+//
+// [LIVENESS] a provider that refuses a blank text refuses every later request too, since each holds the history.
+func withoutBlanks(parts []models.ContentPart) []models.ContentPart {
+	var out []models.ContentPart
+	for _, part := range parts {
+		if last := len(out) - 1; last >= 0 && isOneText(out[last], part) && (isBlank(out[last]) || isBlank(part)) {
+			out[last].Text += part.Text
+			continue
+		}
+		out = append(out, part)
+	}
+	return slices.DeleteFunc(out, isBlank)
+}
+
+// isOneText reports whether two neighbouring Parts are pieces of one text.
+func isOneText(a, b models.ContentPart) bool { return isText(a) && isText(b) && a.Phase == b.Phase }
+
+// isBlank reports whether a Part is a text of white space alone.
+func isBlank(part models.ContentPart) bool {
+	return isText(part) && strings.TrimSpace(part.Text) == ""
+}
+
+// endedByText is the Parts of a reply that calls no Tool: none without a text,
+// and none after the last text unless the wire takes reasoning there.
+//
+// [LIVENESS] a model that spends its output limit thinking leaves such a reply, and a provider that refuses it refuses every later request too.
+func (own ownForms) endedByText(parts []models.ContentPart) []models.ContentPart {
+	for i, part := range slices.Backward(parts) {
+		if !isText(part) {
+			continue
+		}
+		if own.lastReasoning {
+			return parts
+		}
+		return parts[:i+1]
+	}
+	return nil
 }
 
 func unsupportedPart(part models.ContentPart) error {
@@ -250,14 +297,14 @@ func forgetItems(calls []models.ToolCall) {
 
 // resultParts is a Tool Result's output in the order of its Parts: each run of
 // text as one Part, JSON among it, since a typed Tool returns its output so,
-// and each image that carries data. A result with no text begins with its safe
-// error, when it has one. A tool that puts the words about an image right
+// and each image that carries data. White space alone is sent only when it is
+// the whole output, never beside an image. A result with no text begins with its
+// safe error, when it has one. A tool that puts the words about an image right
 // before it has them sent there, which is where a model looks for them.
 func resultParts(message models.Message) []models.ContentPart {
 	var (
 		out     []models.ContentPart
 		pending strings.Builder
-		spoke   bool
 	)
 	flush := func() {
 		if pending.Len() > 0 {
@@ -269,7 +316,6 @@ func resultParts(message models.Message) []models.ContentPart {
 		switch part.Kind {
 		case models.ContentKindText, models.ContentKindReasoning, models.ContentKindJSON:
 			pending.WriteString(part.Text)
-			spoke = spoke || part.Text != ""
 		case models.ContentKindImage:
 			if len(part.Data) > 0 {
 				flush()
@@ -278,7 +324,10 @@ func resultParts(message models.Message) []models.ContentPart {
 		}
 	}
 	flush()
-	if safeError := message.ToolResult.SafeError; !spoke && safeError != "" {
+	if slices.ContainsFunc(out, isImage) {
+		out = withoutBlanks(out)
+	}
+	if safeError := message.ToolResult.SafeError; safeError != "" && !slices.ContainsFunc(out, isText) {
 		out = slices.Insert(out, 0, models.ContentPart{Kind: models.ContentKindText, Text: safeError})
 	}
 	return out
@@ -290,11 +339,15 @@ func typedImage(part models.ContentPart) models.ContentPart {
 	return part
 }
 
+func isImage(part models.ContentPart) bool { return part.Kind == models.ContentKindImage }
+
+func isText(part models.ContentPart) bool { return part.Kind == models.ContentKindText }
+
 // imagesOf is the image Parts of a sendable Message.
 func imagesOf(message models.Message) []models.ContentPart {
 	var images []models.ContentPart
 	for _, part := range message.Parts {
-		if part.Kind == models.ContentKindImage {
+		if isImage(part) {
 			images = append(images, part)
 		}
 	}

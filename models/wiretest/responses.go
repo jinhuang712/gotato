@@ -76,6 +76,11 @@ func (r *responsesWire) parse(request *Request) (*parsed, *apiError) {
 	if e := items.unanswered(); e != nil {
 		return nil, e
 	}
+	for i := range r.items {
+		if e := checkReasoningFollowed(r.items, i); e != nil {
+			return nil, e
+		}
+	}
 	return p, nil
 }
 
@@ -170,19 +175,18 @@ func encrypted(id string) string {
 	return "fake-enc:" + digest("fake-enc/"+id, signatureBytes)
 }
 
-// validateReasoning applies the pairing the API requires of reasoning items:
-// a function call that came with a reasoning item is sent with it, a
-// reasoning item is followed by the output it came with, and its encrypted
-// content is as it was received.
+// validateReasoning applies what the API requires of reasoning items: a
+// function call that came with one is sent with it, and its encrypted content
+// is as it was received.
 func (r *responsesWire) validateReasoning() *apiError {
 	seen := map[string]bool{}
-	for i, it := range r.items {
+	for _, it := range r.items {
 		kind, _ := it["type"].(string)
 		id, _ := it["id"].(string)
 		var e *apiError
 		switch kind {
 		case "reasoning":
-			e = checkReasoningItem(r.items, i, id)
+			e = checkEncrypted(it, id)
 			seen[id] = true
 		case "function_call":
 			e = checkCallReasoning(id, seen)
@@ -194,18 +198,28 @@ func (r *responsesWire) validateReasoning() *apiError {
 	return nil
 }
 
-// checkReasoningItem refuses the reasoning item i when its encrypted content
-// is not as it was received, or no output item follows it.
-func checkReasoningItem(items []map[string]any, i int, id string) *apiError {
-	if enc, ok := items[i]["encrypted_content"].(string); ok && enc != encrypted(id) {
+// checkEncrypted refuses a reasoning item whose encrypted content is not as it
+// was received.
+func checkEncrypted(it map[string]any, id string) *apiError {
+	if enc, ok := it["encrypted_content"].(string); ok && enc != encrypted(id) {
 		return openAIErr(http.StatusBadRequest, fmt.Sprintf("The encrypted content for item %s could not be verified. "+
 			"Reason: Encrypted content could not be decrypted or parsed.", id), "", "invalid_encrypted_content")
 	}
-	next := ""
-	if i+1 < len(items) {
-		next, _ = items[i+1]["type"].(string)
+	return nil
+}
+
+// checkReasoningFollowed refuses item i when it is reasoning and the output it
+// came with, a message of the model or a function call, does not follow it.
+func checkReasoningFollowed(items []map[string]any, i int) *apiError {
+	if kind, _ := itemKind(items[i]); kind != "reasoning" {
+		return nil
 	}
-	if next != "function_call" && next != "message" {
+	next, role := "", ""
+	if i+1 < len(items) {
+		next, role = itemKind(items[i+1])
+	}
+	if next != "function_call" && (next != "message" || role != "assistant") {
+		id, _ := items[i]["id"].(string)
 		return openAIErr(http.StatusBadRequest, fmt.Sprintf("Item '%s' of type 'reasoning' was provided without its required following item.", id), "input", "")
 	}
 	return nil

@@ -125,8 +125,9 @@ func (t *turn) endAnswerTurn(replyNumber uint64) (*answer, *models.RuntimeError)
 // continueNotice is the notice a Run goes on with after cut, a reply that hit
 // the output limit. It says where the reply stopped: one cut in its text goes
 // on from there, and one that held none is asked for less reasoning. It is a
-// notice and not a user Message, so it starts no Round, and the reasoning of the
-// cut reply stays in the request.
+// notice and not a user Message, so it starts no Round, and a reply cut in its
+// text keeps the reasoning before the text. One that held reasoning alone is not
+// sent, since a provider takes no reasoning that nothing follows.
 func continueNotice(cut models.Message) models.Message {
 	text := TruncatedContinuationText
 	if strings.TrimSpace(models.TextOf(cut)) != "" {

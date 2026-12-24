@@ -54,7 +54,8 @@ func encodeGeminiRequest(model models.ModelConfig, request models.ModelRequest) 
 	if err := refuseReasoningSummary("Gemini", request.Sampling); err != nil {
 		return nil, wireNames{}, err
 	}
-	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isGeminiReasoning, callID: isPlainName})
+	// The signature of a text comes after it, as reasoning that nothing follows.
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isGeminiReasoning, lastReasoning: true, callID: isPlainName})
 	if err != nil {
 		return nil, wireNames{}, err
 	}

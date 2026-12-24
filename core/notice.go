@@ -62,7 +62,7 @@ const (
 // with, and asked says that an Interrupt or a stop of the Run asked for the
 // cut. It reports false for a reply that gets no notice.
 func cutOffNotice(cut models.Message, cause models.ErrorCode, asked bool) (models.Message, bool) {
-	// [IMPORTANT] a reply of white space alone gets no notice, so it is never sent: a provider refuses a request that holds one.
+	// [IMPORTANT] a reply of white space alone gets no notice, so ForModel leaves it out: no provider takes one, and the notice would speak of a reply that is not there.
 	if strings.TrimSpace(models.TextOf(cut)) == "" {
 		return models.Message{}, false
 	}

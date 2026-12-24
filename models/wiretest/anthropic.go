@@ -35,7 +35,7 @@ func (a *anthropicWire) parse(request *Request) (*parsed, *apiError) {
 		return nil, a.invalid("Request body is not valid JSON: " + err.Error())
 	}
 	a.raw = request.JSON
-	for _, check := range []func(http.Header) *apiError{a.checkRequest, a.decodeBlocks, a.checkToolLoop, a.checkMidSystem} {
+	for _, check := range []func(http.Header) *apiError{a.checkRequest, a.decodeBlocks, a.checkContent, a.checkToolLoop, a.checkMidSystem} {
 		if e := check(request.Header); e != nil {
 			return nil, e
 		}
@@ -86,6 +86,37 @@ func (a *anthropicWire) decodeBlocks(http.Header) *apiError {
 		a.blocks[i] = blocks
 	}
 	return nil
+}
+
+// checkContent refuses a text of white space alone, wherever it stands, and a
+// reply that ends in thinking.
+func (a *anthropicWire) checkContent(http.Header) *apiError {
+	for i, m := range a.Messages {
+		if holdsBlankText(a.blocks[i]) {
+			return a.invalid("messages: text content blocks must contain non-whitespace text")
+		}
+		if last := len(a.blocks[i]) - 1; m.Role == "assistant" && last >= 0 && isThinking(a.blocks[i][last]) {
+			return a.invalid(fmt.Sprintf("messages.%d: The final block in an assistant message cannot be `%v`.", i, a.blocks[i][last]["type"]))
+		}
+	}
+	return nil
+}
+
+// holdsBlankText reports whether one of blocks, or a block in a tool_result
+// among them, is a text of white space alone.
+func holdsBlankText(blocks []map[string]any) bool {
+	for _, b := range blocks {
+		if text, isText := b["text"].(string); isText && strings.TrimSpace(text) == "" {
+			return true
+		}
+		inner, _ := b["content"].([]any)
+		for _, v := range inner {
+			if block, isBlock := v.(map[string]any); isBlock && holdsBlankText([]map[string]any{block}) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // blockIDs returns the field of each block of the kind, "" where it is

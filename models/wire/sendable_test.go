@@ -25,7 +25,7 @@ func readied(t *testing.T, message models.Message, takes func(models.ContentPart
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := sendableMessage(message, takes, ids)
+	out, err := sendableMessage(message, ownForms{reasoning: takes}, ids)
 	if err != nil {
 		t.Fatal(err)
 	}

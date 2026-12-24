@@ -137,7 +137,11 @@ func (a *anthropicWire) checkThinking(i, j int, b map[string]any) (bool, *apiErr
 
 // startsWithThinking reports whether the first block is a thinking block.
 func startsWithThinking(blocks []map[string]any) bool {
-	return len(blocks) > 0 && (blocks[0]["type"] == "thinking" || blocks[0]["type"] == "redacted_thinking")
+	return len(blocks) > 0 && isThinking(blocks[0])
+}
+
+func isThinking(block map[string]any) bool {
+	return block["type"] == "thinking" || block["type"] == "redacted_thinking"
 }
 
 func firstType(blocks []map[string]any) any {

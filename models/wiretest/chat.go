@@ -126,6 +126,10 @@ func (r *chatMessages) message(i int, m chatMessage) *apiError {
 	case "user":
 		r.p.events = append(r.p.events, event{text: chatContentText(m.Content)})
 	case "assistant":
+		// DeepSeek's refusal; its reasoning_content alone is no reply either.
+		if chatContentText(m.Content) == "" && len(m.ToolCalls) == 0 {
+			return openAIErr(http.StatusBadRequest, "Invalid assistant message: content or tool_calls must be set", "", "invalid_request_error")
+		}
 		for _, tc := range m.ToolCalls {
 			r.pending[tc.ID] = true
 		}

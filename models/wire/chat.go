@@ -69,7 +69,7 @@ func (w ChatCompletions) encodeRequest(model models.ModelConfig, request models.
 	if err := w.checkReasoning(request.Sampling); err != nil {
 		return nil, wireNames{}, err
 	}
-	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isReasoningText, callID: anyCallID})
+	request, names, err := prepared(request, model.Facts, ownForms{reasoning: isReasoningText, lastReasoning: true, callID: anyCallID})
 	if err != nil {
 		return nil, wireNames{}, err
 	}
