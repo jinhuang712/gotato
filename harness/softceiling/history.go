@@ -16,6 +16,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/core/ref"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -25,18 +26,12 @@ const (
 	// usualFrom is how many requests after a compaction a usual stretch starts
 	// at the earliest.
 	usualFrom = 50
-	// bytesPerToken sizes the text of a Tool Result. Tool output is code and
-	// paths, which hold fewer bytes a token than prose.
-	bytesPerToken = 3
 )
 
 // History is what one Session says of the person's work: the size of each
 // request, and what its Tool Results read again.
 type History struct {
 	requests []request
-	// frontTokens is the instruction and the tools, which no compaction
-	// shortens.
-	frontTokens int
 }
 
 // request is one request to a model.
@@ -44,9 +39,12 @@ type request struct {
 	model string
 	// gap is the time since the request before ended.
 	gap time.Duration
-	// prompt and out are the tokens it sent and got, and again those of its
-	// Tool Results that the model had read before.
-	prompt, out, again float64
+	// prompt and out are the tokens it sent and got. front is the part of prompt
+	// that is the instruction and the tools, which no compaction shortens, and
+	// again the tokens of its Tool Results that the model had read before. All
+	// are in the provider's tokens: the last two are estimates at the rate it
+	// counted the request.
+	prompt, out, front, again float64
 	// startsRun marks the first request of a Run, afterCompaction one that
 	// follows a compaction, and startsAnew one that does not go on from the
 	// request before it: the first, and one sent after the Session went back.
@@ -73,8 +71,11 @@ type reader struct {
 	// it was made from, which are older and counted there.
 	created, ended time.Time
 	model          string
-	// next is the request under way.
-	next request
+	// next is the request under way. Until the provider's count of it says their
+	// rate, fixed and total are the estimates of its front and of all of it, and
+	// again that of what its Tool Results read again.
+	next                request
+	fixed, total, again int
 	// calls holds, by call, the share of what it names that was named before,
 	// and known every file and page a call named.
 	calls map[models.ToolCallID]float64
@@ -104,7 +105,7 @@ func (r *reader) see(event core.Event) {
 			r.next.gap = e.Time.Sub(r.ended)
 		}
 	case core.ContextBuilt:
-		r.front(e.Parts)
+		r.built(e.Parts)
 	case core.ReplyEnded:
 		r.called(e.Message.ToolCalls)
 	case core.ToolResultCommitted:
@@ -121,15 +122,16 @@ func (r *reader) profile(name string) {
 	}
 }
 
-// front sums the parts no compaction shortens.
-func (r *reader) front(parts []core.ContextPart) {
-	tokens := 0
+// built sums the parts of the request under way, and those no compaction
+// shortens. A request built again in its Turn replaces the one before.
+func (r *reader) built(parts []core.ContextPart) {
+	r.fixed, r.total = 0, 0
 	for _, part := range parts {
+		r.total += part.Tokens
 		if part.Kind.Group() == core.ContextGroupFixed {
-			tokens += part.Tokens
+			r.fixed += part.Tokens
 		}
 	}
-	r.frontTokens = max(r.frontTokens, tokens)
 }
 
 // turn ends the request under way.
@@ -140,6 +142,9 @@ func (r *reader) turn(e core.TurnEnded) {
 		// A Turn that failed sent nothing the model counted; the next one goes on from where it stood.
 		return
 	}
+	rate := timeline.TokenRateOf(e.Usage.InputTokens, r.total)
+	done.front, done.again = float64(rate.Tokens(r.fixed)), float64(rate.Tokens(r.again))
+	r.again = 0
 	copied := e.Time.Before(r.created)
 	r.next = request{startsAnew: copied}
 	if copied {
@@ -213,6 +218,6 @@ func (r *reader) answered(m models.Message) {
 		parts = result.Content
 	}
 	for _, part := range parts {
-		r.next.again += share * float64(len(part.Text)) / bytesPerToken
+		r.again += int(share * float64(contract.EstimateTokens(len(part.Text))))
 	}
 }

@@ -102,6 +102,7 @@ func Suggest(histories []History, again Reread, m Model) *contract.SuggestedCeil
 // one another, with the mean of what a request adds and gets.
 type work struct {
 	model Model
+	// front is the largest front of a request on the model.
 	front float64
 	rows  [][]played
 	// count is how many requests the rows hold, and meanStep and meanOut the
@@ -144,7 +145,11 @@ func workOn(histories []History, m Model) work {
 		w.model.Retention = shortRetention
 	}
 	for _, h := range histories {
-		w.front = max(w.front, float64(h.frontTokens))
+		for _, r := range h.requests {
+			if r.model == m.ID {
+				w.front = max(w.front, r.front)
+			}
+		}
 	}
 	for _, h := range histories {
 		w.rows = append(w.rows, w.rowsOf(h)...)

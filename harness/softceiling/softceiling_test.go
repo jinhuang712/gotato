@@ -31,10 +31,18 @@ type script struct {
 	at     time.Time
 	prompt uint64
 	calls  int
+	// rate is how many tokens the provider counts for one estimated token, 1
+	// when it is not set.
+	rate float64
+	// front is the instruction and the tools, as counted.
+	front int
 }
 
+// estimated is what the runtime estimates counted tokens at.
+func (s *script) estimated(counted int) int { return int(float64(counted) / cmp.Or(s.rate, 1)) }
+
 func newScript(created time.Time) *script {
-	return &script{at: created, prompt: 6000, events: []core.Event{
+	return &script{at: created, prompt: 6000, front: 6000, events: []core.Event{
 		core.SessionCreated{Time: created, CreatedAt: created, Metadata: map[string]string{contract.SessionAgent: contract.ProfileName(testModel, "high")}},
 	}}
 }
@@ -49,11 +57,13 @@ func (s *script) request(step uint64, name string, result int) {
 	args, _ := json.Marshal(contract.ReadArgs{Path: "/w/" + name})
 	s.events = append(s.events,
 		core.TurnStarted{Header: head},
-		core.ContextBuilt{Header: head, Parts: []core.ContextPart{{Kind: core.ContextPartKindTools, Tokens: 6000}}},
+		core.ContextBuilt{Header: head, Parts: []core.ContextPart{
+			{Kind: core.ContextPartKindTools, Tokens: s.estimated(s.front)}, {Kind: core.ContextPartKindReply, Tokens: s.estimated(int(s.prompt) - s.front)},
+		}},
 		core.ReplyEnded{Header: head, Message: models.Message{ToolCalls: []models.ToolCall{{ID: id, ToolID: contract.ToolRead, Arguments: args}}}},
 		core.ToolResultCommitted{Header: head, Message: models.Message{
 			Role:       models.RoleToolResult,
-			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", result*bytesPerToken)}},
+			Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("x", s.estimated(result)*contract.BytesPerToken)}},
 			ToolResult: &models.ToolResult{CallID: id},
 		}},
 		core.TurnEnded{Header: head, Usage: models.Usage{InputTokens: s.prompt, OutputTokens: 800}})
@@ -164,6 +174,34 @@ func TestASizeHoldsWhatACompactionLeaves(t *testing.T) {
 	best := w.balance(20_000)
 	if left := 6000 + mergePast(best) + tailTokens + 20_000; best <= left {
 		t.Errorf("best = %.0f, and a compaction leaves up to %.0f", best, left)
+	}
+}
+
+// The instruction, the tools and what is read again are sized as the provider
+// counts them, like the requests they are taken from: a model whose tokens hold
+// half the bytes has the same work, at the same sizes. What is the front of one
+// model is not that of another.
+func TestTheWorkIsInTheProvidersTokens(t *testing.T) {
+	work := func(rate float64) *script {
+		s := newScript(time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC))
+		s.rate = rate
+		s.request(1000, "a.go", 100)
+		s.request(1000, "a.go", 300)
+		return s
+	}
+	for _, rate := range []float64{1, 2} {
+		h := readAll(work(rate).events)[0]
+		if w := workOn([]History{h}, opus); w.front != 6000 || h.requests[1].again != 300 {
+			t.Errorf("at %v tokens for an estimated one the front is %.0f and %.0f are read again, want 6000 and 300", rate, w.front, h.requests[1].again)
+		}
+	}
+	s := work(1)
+	s.events = append(s.events, core.MetadataChanged{Key: contract.SessionAgent, Value: contract.ProfileName("p/other", "high")})
+	s.front = 20_000
+	s.prompt = 90_000
+	s.request(1000, "b.go", 100)
+	if w := workOn(readAll(s.events), opus); w.front != 6000 {
+		t.Errorf("the front is %.0f after a request to another model, want 6000", w.front)
 	}
 }
 
