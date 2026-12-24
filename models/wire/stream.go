@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -73,9 +74,28 @@ func (s *stream) read() {
 		return
 	}
 	if done && err == nil {
+		s.drain()
 		err = io.EOF
 	}
 	s.end = err
+}
+
+// The most that is read, and waited for, after a reply that is complete: the
+// closing words of a stream. A new connection costs about as long.
+const (
+	drainBytes = 4 << 10
+	drainTime  = 50 * time.Millisecond
+)
+
+// drain reads what is left of the body once the reply is complete. A connection
+// whose body was read to its end serves the next Turn; any other is closed, and
+// the next Turn dials and shakes hands again.
+//
+// [LIVENESS] a provider that leaves the stream open holds the reply back no longer than drainTime.
+func (s *stream) drain() {
+	enough := time.AfterFunc(drainTime, func() { s.call.end(context.Canceled) })
+	defer enough.Stop()
+	_, _ = io.CopyN(io.Discard, s.reader, drainBytes)
 }
 
 // next reads one event and hands it to the Decoder. A body that ends is told to
