@@ -53,8 +53,9 @@ func phasesOf(m models.Message) []string {
 // reasoning beside it stays reasoning with no text.
 func TestAnthropicAsksForNotesAndReadsThemAsCommentary(t *testing.T) {
 	facts := models.ModelFacts{ThinkingBinding: true, ProgressNotes: true}
+	asking := AnthropicMessages{DropMismatched: true}
 	server := newHeaderServer(t, APIAnthropicMessages)
-	header := server.send(t, clientSetup{wire: AnthropicMessages{}, conn: Connection{APIKey: "k"}, model: modelOf(facts)}, context.Background(), hello())
+	header := server.send(t, clientSetup{wire: asking, conn: Connection{APIKey: "k"}, model: modelOf(facts)}, context.Background(), hello())
 	if got := header.Get("anthropic-beta"); got != anthropicBindingBeta+","+anthropicNotesBeta {
 		t.Errorf("anthropic-beta = %q", got)
 	}
@@ -62,7 +63,7 @@ func TestAnthropicAsksForNotesAndReadsThemAsCommentary(t *testing.T) {
 		`"thinking":{"type":"adaptive","block_binding":{"prefix_mismatch_behavior":"drop_block"},"display":"updates"}`: facts,
 		`"thinking":{"type":"adaptive","display":"updates"}`:                                                           {ProgressNotes: true},
 	} {
-		body, _, err := encodeAnthropicRequest(modelOf(facts), hello())
+		body, _, err := asking.body(modelOf(facts), hello())
 		if err != nil || !strings.Contains(string(body), want) {
 			t.Errorf("request = %s (%v), want %s", body, err, want)
 		}

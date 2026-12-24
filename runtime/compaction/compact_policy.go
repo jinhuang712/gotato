@@ -39,7 +39,8 @@ type CompactPolicy struct {
 	// tokens when the ceiling is higher. A negative one turns it off.
 	SoftCeilingTokens int
 	// DropReasoning leaves the reasoning out of the Messages every compaction
-	// keeps (ModelFacts.RoundReasoning).
+	// keeps, since they then stand under another prefix. A Runner sets it for a
+	// Model whose facts say RoundReasoning or ThinkingBinding.
 	DropReasoning bool
 	// SegmentBudgetTokens is the most the Segments together may hold before the
 	// oldest are merged. A Segment gets half of it at the measured rate

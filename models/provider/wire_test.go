@@ -161,3 +161,17 @@ func TestTheChatGPTProviderSendsThePlansShape(t *testing.T) {
 		}
 	}
 }
+
+// Anthropic itself is asked to drop reasoning it would refuse. Another provider
+// of a model that binds its reasoning may refuse the question, so it is sent a
+// request that does not hold it.
+func TestOnlyAnthropicIsAskedToDropReasoning(t *testing.T) {
+	for _, id := range []string{anthropic, "proxy"} {
+		_, request := ask(t, id, catalog.Provider{Wire: catalog.WireAnthropicMessages, Endpoint: "/v1/messages",
+			Models: map[string]catalog.Model{"m-1": {Window: 1000, ThinkingBinding: true}}}, "k", "")
+		asked := request.field("thinking.block_binding") != nil
+		if beta := request.header.Get("anthropic-beta") != ""; asked != (id == anthropic) || beta != asked {
+			t.Errorf("%s: asked to drop reasoning %v, a beta header sent %v", id, asked, beta)
+		}
+	}
+}

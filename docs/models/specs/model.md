@@ -48,7 +48,7 @@ A Part also says how many of the reply's calls came before it (`ContentPart.Afte
  │    ├── CacheRetention    how long the provider keeps the prompt cache (0 = unknown)
  │    ├── PriceTierTokens   the prompt size past which a higher rate starts (0 = none)
  │    ├── RoundReasoning    the provider takes back only the current Round's reasoning
- │    ├── ThinkingBinding   the provider checks the prefix a thinking block was written under
+ │    ├── ThinkingBinding   the model's reasoning is refused under another prefix than it was written under
  │    ├── MidSystem         the model takes a system message in the middle of a conversation
  │    ├── ProgressNotes     the model writes notes for the person between its tool calls
  │    ├── Images            the model takes images
@@ -103,7 +103,7 @@ The table shows how the facts steer a shipped wire, and where each wire puts an 
 |---|---|---|---|---|
 | `RoundReasoning` | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out | earlier Rounds' reasoning left out, and a cache marker where the last Round started | earlier Rounds' reasoning left out; unsigned cross-model tool-call groups carry `skip_thought_signature_validator` on the first call |
 | `CacheRetention` | not used | `prompt_cache_options` with ttl 30m, only when exactly 30m | `cache_control` ttl 1h on every marker, only when 1h or more | not used |
-| `ThinkingBinding` | not used | not used | `thinking` block_binding `drop_block`, with its beta header | not used |
+| `ThinkingBinding` | not used | not used | with `DropMismatched`, `thinking` block_binding `drop_block`, with its beta header | not used |
 | `MidSystem` | not used | not used | a notice is a message of the role `system`, where it follows a user turn or a Tool Result and is last or before a reply; notices in a row are one such message | not used |
 | `ProgressNotes` | not used | not used | `thinking` display `updates`, with its beta header; thinking that then has a text is a note | not used |
 | `Sampling.ReasoningEffort` | sent as `reasoning_effort` with `SendEffort`, and refused as `not_supported` without it | sent | sent as `output_config.effort` | sent as `generationConfig.thinkingConfig` with `includeThoughts: true` |

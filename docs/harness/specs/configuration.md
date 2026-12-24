@@ -46,7 +46,7 @@ A person with a ChatGPT Plus or Pro plan and no API key signs in with ChatGPT in
 | | `rates` | its prices in dollars per million tokens: `input`, `cache_read`, `cache_write` and `output`, and under `tiers` the same past a prompt of `above_tokens` |
 | | `inputs` | what it takes: `["text", "image"]` for a model that takes images |
 | | `image_edge_pixels`, `image_pixels` | the longest edge and the most pixels of an image it reads in full |
-| | `thinking_binding` | `true` when its provider refuses a reply's reasoning that comes back under another request than it was written under; a provider that does and states no such fact refuses each request after a compaction, and the Run that fails says so in the provider's words |
+| | `thinking_binding` | `true` when its provider refuses a reply's reasoning that comes back under another request than it was written under, so a compaction leaves the reasoning out; the catalog states it for the Claude models that do, and a provider that does and states no such fact refuses each request after a compaction, and the Run that fails says so in the provider's words |
 | | `mid_system` | `true` when it takes a system message in the middle of a conversation, which a notice is then sent as on the Anthropic wire |
 | | `progress_notes` | `true` when it writes notes for the person between its tool calls, apart from its text, which the Anthropic wire then asks for |
 | | `cache_minutes` | how long its provider keeps the prompt cache: on the Anthropic wire, 60 or more asks for the one-hour cache |

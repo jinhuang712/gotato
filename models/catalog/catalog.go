@@ -89,10 +89,9 @@ type Model struct {
 	// itself. Zero is not known.
 	ImageEdgePixels int `json:"image_edge_pixels,omitempty"`
 	ImagePixels     int `json:"image_pixels,omitempty"`
-	// ThinkingBinding is set when the provider refuses a reply's reasoning
-	// that comes back under another prefix than it was written under
-	// (models.ModelFacts.ThinkingBinding). Unset is not known, which asks the
-	// provider for nothing.
+	// ThinkingBinding is set when a reply's reasoning is refused under another
+	// prefix than it was written under (models.ModelFacts.ThinkingBinding).
+	// Unset is not known, which sends it back.
 	ThinkingBinding bool `json:"thinking_binding,omitempty"`
 	// MidSystem is set when the model takes a system message in the middle
 	// of a conversation (models.ModelFacts.MidSystem). Unset is not known,

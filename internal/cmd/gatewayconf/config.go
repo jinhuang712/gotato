@@ -271,7 +271,7 @@ func (in file) anthropicWire() (wire.API, error) {
 	if in.CacheKeyField != "" {
 		return nil, fmt.Errorf("cache_key_field is not supported by %s, which caches by cache_control", APIAnthropicMessages)
 	}
-	return wire.AnthropicMessages{Version: in.AnthropicVersion}, nil
+	return wire.AnthropicMessages{Version: in.AnthropicVersion, DropMismatched: true}, nil
 }
 
 func (in file) geminiWire() (wire.API, error) {

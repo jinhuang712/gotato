@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -11,19 +12,15 @@ import (
 // does not, put over it. It changes the models of c in place.
 //
 // What a Claude model is holds at every provider that serves it on Anthropic's
-// wire: the limits of its images. What a provider offers holds at that provider
-// alone: how long Anthropic and OpenAI keep a prompt cache, which of Anthropic's
-// models are asked to drop bound reasoning, take a system message in
-// mid-conversation and write notes between their Tool calls, and the header
-// OpenCode's providers take a conversation's cache key in.
-//
-// A Claude model binds its reasoning at every provider, and only at Anthropic is
-// it known that the beta header arrives by which the request asks to drop it.
-//
-// [LIMITATION] at another provider, a request after a compaction may be refused for the reasoning the Context keeps.
+// wire: the limits of its images, and whether its reasoning is bound to the
+// prefix it was written under. What a provider offers holds at that provider
+// alone: how long Anthropic and OpenAI keep a prompt cache, which of
+// Anthropic's models take a system message in mid-conversation and write notes
+// between their Tool calls, and the header OpenCode's providers take a
+// conversation's cache key in.
 func withOwnFacts(c Catalog) Catalog {
 	for _, p := range c.Providers {
-		stateClaudeImages(p)
+		stateClaudeFacts(p)
 	}
 	for _, id := range openCodeIDs {
 		if p, ok := c.Providers[id]; ok {
@@ -32,8 +29,7 @@ func withOwnFacts(c Catalog) Catalog {
 		}
 	}
 	if anthropic, ok := c.Providers[anthropicID]; ok {
-		anthropic = withFact(withLongCache(anthropic), anthropicBinding, func(m *Model) { m.ThinkingBinding = true })
-		anthropic = withFact(anthropic, anthropicMidSystem, func(m *Model) { m.MidSystem = true })
+		anthropic = withFact(withLongCache(anthropic), anthropicMidSystem, func(m *Model) { m.MidSystem = true })
 		c.Providers[anthropicID] = withFact(anthropic, anthropicNotes, func(m *Model) { m.ProgressNotes = true })
 	}
 	if openAI, ok := c.Providers[openAIID]; ok {
@@ -92,7 +88,7 @@ var openAIImages = map[string]imageLimit{
 }
 
 // anthropicID is the source's ID of Anthropic, whose image limits and
-// thinking binding it does not state.
+// reasoning's binding it does not state.
 const anthropicID = "anthropic"
 
 // imageLimit is the longest edge and the most pixels of an image a model reads
@@ -124,18 +120,6 @@ var anthropicImages = map[string]imageLimit{
 	"claude-opus-5-5":           highResolution,
 	"claude-sonnet-5-5":         highResolution,
 	"claude-haiku-5-5":          highResolution,
-}
-
-// anthropicBinding are Anthropic's models that refuse a reply's reasoning
-// sent back under another system part, by model ID. Measured on 2026-12-07 by
-// sending each model its own reasoning back under a changed system part: these
-// 5 answered HTTP 400, and the other 9 of the catalog took it or wrote none.
-var anthropicBinding = []string{
-	"claude-fable-5-1",
-	"claude-fable-5-2",
-	"claude-haiku-5-5",
-	"claude-opus-5-5",
-	"claude-sonnet-5-5",
 }
 
 // anthropicMidSystem are Anthropic's models that take a system message in the
@@ -177,6 +161,31 @@ const (
 // longWritePrice is the price of a write to Anthropic's one-hour cache, as a
 // multiple of the input's. The source states the price of the 5-minute one.
 const longWritePrice = 2
+
+// bindsThinking reports whether a Claude model, by claudeName, refuses its
+// reasoning under another prefix than it was written under: the ones after the
+// first of the fifth generation. Each of these on the provider's page of the
+// check is one, as read on 2026-12-24. So were the 5 in the catalog that
+// answered HTTP 400 on 2026-12-07, where the 9 others took their reasoning back
+// or wrote none.
+func bindsThinking(name string) bool {
+	const generation = 5
+	major, minor := claudeVersion(name)
+	return major > generation || major == generation && minor > 0
+}
+
+// claudeVersion is the version in a Claude model's name, such as 5 and 5 of
+// claude-opus-5-5, or zeros. A day at its end is no part of it.
+func claudeVersion(name string) (major, minor int) {
+	var numbers []int
+	for word := range strings.SplitSeq(name, "-") {
+		if n, err := strconv.Atoi(word); err == nil && len(word) < len("20060102") {
+			numbers = append(numbers, n)
+		}
+	}
+	numbers = append(numbers, 0, 0)
+	return numbers[0], numbers[1]
+}
 
 // withLongCache is p, Anthropic, with every model on the one-hour cache, at the
 // price of a write to it.
@@ -221,13 +230,16 @@ func withFact(p Provider, ids []string, state func(*Model)) Provider {
 	return p
 }
 
-// stateClaudeImages states the image limits of the Claude models that p serves on
-// Anthropic's wire.
-func stateClaudeImages(p Provider) {
+// stateClaudeFacts states the image limits and the binding of the Claude models
+// that p serves on Anthropic's wire.
+func stateClaudeFacts(p Provider) {
 	for id, m := range p.Models {
-		if cmp.Or(m.Wire, p.Wire) == WireAnthropicMessages {
-			p.Models[id] = m.withImages(anthropicImages[claudeName(id)])
+		if cmp.Or(m.Wire, p.Wire) != WireAnthropicMessages {
+			continue
 		}
+		name := claudeName(id)
+		m.ThinkingBinding = m.ThinkingBinding || bindsThinking(name)
+		p.Models[id] = m.withImages(anthropicImages[name])
 	}
 }
 

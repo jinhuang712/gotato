@@ -107,7 +107,7 @@ func TestFromModelsDevKnowsAnthropicsImageLimits(t *testing.T) {
 // An Anthropic model that was seen to refuse reasoning under another prefix
 // states it, since the source does not; a model not seen to states nothing.
 func TestAnthropicsModelsThatBindThinkingStateIt(t *testing.T) {
-	c := withOwnFacts(Catalog{Providers: map[string]Provider{anthropicID: {Models: map[string]Model{"claude-haiku-5-5": {Window: 1}, "claude-opus-5": {Window: 2}}}}})
+	c := withOwnFacts(Catalog{Providers: map[string]Provider{anthropicID: {Wire: WireAnthropicMessages, Models: map[string]Model{"claude-haiku-5-5": {Window: 1}, "claude-opus-5": {Window: 2}}}}})
 	p := c.Providers[anthropicID]
 	if m := p.Models["claude-haiku-5-5"]; !m.ThinkingBinding || m.Window != 1 {
 		t.Errorf("claude-haiku-5-5 = %+v, want the binding stated", m)
@@ -118,9 +118,8 @@ func TestAnthropicsModelsThatBindThinkingStateIt(t *testing.T) {
 }
 
 // What a Claude model is, holds at every provider that serves it on Anthropic's
-// wire, however it writes the name. What Anthropic offers does not, and neither
-// does the binding, which would send a beta header a proxy may not pass on.
-func TestAClaudeModelReadsImagesAlikeAtEveryProvider(t *testing.T) {
+// wire, however it writes the name. What Anthropic offers does not.
+func TestAClaudeModelIsTheSameAtEveryProvider(t *testing.T) {
 	claude := Provider{Wire: WireAnthropicMessages, Models: map[string]Model{
 		"claude-opus-5-5": {}, "claude-opus-5.5": {}, "anthropic/claude-opus-5.5": {}, "claude-new": {}, "claude-sonnet-5-5": {Wire: WireChatCompletions},
 	}}
@@ -135,7 +134,10 @@ func TestAClaudeModelReadsImagesAlikeAtEveryProvider(t *testing.T) {
 		if m.ImageEdgePixels != edge {
 			t.Errorf("%s reads %d pixels, want %d", id, m.ImageEdgePixels, edge)
 		}
-		if m.ThinkingBinding || m.MidSystem || m.ProgressNotes || m.CacheMinutes != 0 {
+		if binds := edge == highResolutionEdge; m.ThinkingBinding != binds {
+			t.Errorf("%s binds its reasoning: %v, want %v", id, m.ThinkingBinding, binds)
+		}
+		if m.MidSystem || m.ProgressNotes || m.CacheMinutes != 0 {
 			t.Errorf("%s = %+v, want nothing that Anthropic offers itself", id, m)
 		}
 	}
@@ -198,5 +200,20 @@ func TestOpenCodesProvidersNameTheirSessionHeader(t *testing.T) {
 	}
 	if got := c.Providers["deepseek"].CacheKeyHeader; got != "" {
 		t.Errorf("deepseek header = %q, want none", got)
+	}
+}
+
+// A Claude model that comes out after this was written binds its reasoning like
+// the ones before it, so its version says so and no list has to name it.
+func TestTheVersionOfAClaudeModelSaysWhetherItBindsThinking(t *testing.T) {
+	for name, binds := range map[string]bool{
+		"claude-3-5-sonnet-20241022": false, "claude-haiku-4-5-20251001": false, "claude-opus-4-8": false,
+		"claude-opus-5": false, "claude-sonnet-5-20260601": false,
+		"claude-fable-5-1": true, "claude-haiku-5-5-20260901": true, "claude-opus-5-99": true, "claude-opus-6": true,
+		"claude-new": false, "": false,
+	} {
+		if got := bindsThinking(name); got != binds {
+			t.Errorf("%q binds its reasoning: %v, want %v", name, got, binds)
+		}
 	}
 }

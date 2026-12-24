@@ -83,9 +83,10 @@ type ModelFacts struct {
 	// Messages it keeps. Left unset, every reasoning artifact goes back,
 	// which a provider accepts.
 	RoundReasoning bool `json:"round_reasoning,omitempty"`
-	// ThinkingBinding is set when the provider checks the prefix a thinking
-	// block was written under, so a wire API that can may ask it to drop a
-	// block whose prefix changed instead of refusing the request.
+	// ThinkingBinding is set when a reply's reasoning is bound to the prefix it
+	// was written under, and refused under another. A compaction then leaves
+	// the reasoning out of the Messages it keeps, and a wire API whose provider
+	// can may ask for such reasoning to be dropped instead of refused.
 	ThinkingBinding bool `json:"thinking_binding,omitempty"`
 	// MidSystem is set when the model takes a system message in the middle
 	// of a conversation, so a wire API that can sends a notice as one where

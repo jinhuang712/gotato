@@ -260,7 +260,7 @@ func cacheControls(t *testing.T, body string) []map[string]any {
 var wireEncoders = map[apiKind]func(models.ModelConfig, models.ModelRequest) ([]byte, wireNames, error){
 	APIChatCompletions:   ChatCompletions{}.encodeRequest,
 	APIResponses:         Responses{}.encodeRequest,
-	APIAnthropicMessages: encodeAnthropicRequest,
+	APIAnthropicMessages: AnthropicMessages{}.body,
 	APIGemini:            encodeGeminiRequest,
 }
 

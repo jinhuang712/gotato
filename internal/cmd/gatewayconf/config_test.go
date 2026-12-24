@@ -199,8 +199,8 @@ func TestWireNamesMapToWires(t *testing.T) {
 		{"", wire.ChatCompletions{}},
 		{"api: openai-chat-completions\ncache_key_field: prompt_cache_key\n", wire.ChatCompletions{CacheKeyField: "prompt_cache_key"}},
 		{"api: openai-responses\ncache_key_field: prompt_cache_key\n", wire.Responses{CacheKeyField: "prompt_cache_key"}},
-		{"api: anthropic-messages\n", wire.AnthropicMessages{}},
-		{"api: anthropic-messages\nanthropic_version: 2023-06-01\n", wire.AnthropicMessages{Version: "2023-06-01"}},
+		{"api: anthropic-messages\n", wire.AnthropicMessages{DropMismatched: true}},
+		{"api: anthropic-messages\nanthropic_version: 2023-06-01\n", wire.AnthropicMessages{Version: "2023-06-01", DropMismatched: true}},
 		{"api: google-gemini\n", wire.Gemini{}},
 	} {
 		config, err := Parse([]byte(base + tc.extra))

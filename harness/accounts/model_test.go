@@ -11,9 +11,9 @@ import (
 )
 
 // A fact the person states for a model while the Daemon runs counts at the
-// model's next request, as a key does: the request asks the provider to drop
-// reasoning whose prefix changed once the models file says the provider binds
-// it, and a model that was built before the change is built again.
+// model's next request, as a key does: the request asks for the model's notes
+// once the models file says that it writes them, and a model that was built
+// before the change is built again.
 func TestAFactStatedWhileTheDaemonRunsCountsAtTheNextRequest(t *testing.T) {
 	fake := wiretest.New()
 	server := httptest.NewServer(fake)
@@ -27,23 +27,23 @@ func TestAFactStatedWhileTheDaemonRunsCountsAtTheNextRequest(t *testing.T) {
 	write(t, dir, contract.ModelsFile, provider(""))
 	a := New(Config{Dir: dir, Getenv: env{}.get, CatalogDir: t.TempDir()})
 	m := a.Model("mine/m", "")
-	asksToDrop := func() bool {
+	asksForNotes := func() bool {
 		t.Helper()
 		if _, err := say(t, m); err != nil {
 			t.Fatal(err)
 		}
 		requests := fake.Requests()
-		return strings.Contains(string(requests[len(requests)-1].Body), "block_binding")
+		return strings.Contains(string(requests[len(requests)-1].Body), `"display":"updates"`)
 	}
-	if asksToDrop() {
-		t.Fatal("a model that states no binding asks the provider to drop reasoning")
+	if asksForNotes() {
+		t.Fatal("a model that states no notes asks the provider for them")
 	}
-	write(t, dir, contract.ModelsFile, provider(`, "thinking_binding": true`))
-	if !m.Config().Facts.ThinkingBinding {
-		t.Fatal("the model does not say that its provider binds reasoning")
+	write(t, dir, contract.ModelsFile, provider(`, "progress_notes": true`))
+	if !m.Config().Facts.ProgressNotes {
+		t.Fatal("the model does not say that it writes notes")
 	}
-	if !asksToDrop() {
-		t.Error("the request after the fact was stated does not ask the provider to drop reasoning: the model was not built again")
+	if !asksForNotes() {
+		t.Error("the request after the fact was stated does not ask the provider for notes: the model was not built again")
 	}
 }
 

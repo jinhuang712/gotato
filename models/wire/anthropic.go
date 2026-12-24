@@ -30,6 +30,11 @@ type AnthropicMessages struct {
 	// Version is the anthropic-version header. Empty is 2023-06-01. A version
 	// a Connection's Headers already name is kept when Version is empty.
 	Version string
+	// DropMismatched asks the provider to drop a thinking block that comes back
+	// under another prefix than it was written under, where it would refuse the
+	// request of a model whose facts say ThinkingBinding. Set it for a provider
+	// that takes the beta header this needs, as Anthropic itself does.
+	DropMismatched bool
 }
 
 var _ API = AnthropicMessages{}
@@ -37,25 +42,25 @@ var _ API = AnthropicMessages{}
 // Encode implements API. The model's facts steer four things: with
 // RoundReasoning the reasoning of an earlier Round is left out of the history
 // and a cache marker is added where the last Round started; with
-// ThinkingBinding the request asks the provider to drop a thinking block whose
-// prefix changed (block_binding drop_block, with its beta header) instead of
-// refusing the request; with ProgressNotes the request asks for the notes the
-// model writes between its Tool calls (the thinking display "updates", with its
-// beta header); and with a CacheRetention of an hour or more every
-// cache_control marker asks for the one-hour ttl, which costs twice the input
-// price for a cache write, where a shorter or unknown retention keeps the
-// provider's default. It sends Sampling's Temperature, its MaxTokens (8192 when
-// unset) and its ReasoningEffort, as output_config.effort, and refuses a
+// ThinkingBinding, and DropMismatched, the request asks the provider to drop a
+// thinking block whose prefix changed (block_binding drop_block, with its beta
+// header) instead of refusing the request; with ProgressNotes the request asks
+// for the notes the model writes between its Tool calls (the thinking display
+// "updates", with its beta header); and with a CacheRetention of an hour or
+// more every cache_control marker asks for the one-hour ttl, which costs twice
+// the input price for a cache write, where a shorter or unknown retention keeps
+// the provider's default. It sends Sampling's Temperature, its MaxTokens (8192
+// when unset) and its ReasoningEffort, as output_config.effort, and refuses a
 // request that sets a reasoning summary. The CacheKey goes in the Connection's
 // CacheKeyHeader only.
 func (w AnthropicMessages) Encode(call Call) (*Request, error) {
-	body, names, err := encodeAnthropicRequest(call.Model, call.Request)
+	body, names, err := w.body(call.Model, call.Request)
 	if err != nil {
 		return nil, err
 	}
 	header := http.Header{}
 	header.Set("anthropic-version", cmp.Or(w.Version, call.Header.Get("anthropic-version"), defaultAnthropicVersion))
-	if betas := anthropicBetas(call.Header.Get("anthropic-beta"), call.Model.Facts); betas != "" {
+	if betas := w.betas(call.Header.Get("anthropic-beta"), call.Model.Facts); betas != "" {
 		header.Set("anthropic-beta", betas)
 	}
 	if call.APIKey != "" {
@@ -66,11 +71,17 @@ func (w AnthropicMessages) Encode(call Call) (*Request, error) {
 	}}, nil
 }
 
-// anthropicBetas is the configured anthropic-beta list with the betas a model's
-// facts need after it.
-func anthropicBetas(configured string, facts models.ModelFacts) string {
+// asksToDrop reports whether a request for a model of facts asks the provider
+// to drop the thinking it would refuse.
+func (w AnthropicMessages) asksToDrop(facts models.ModelFacts) bool {
+	return w.DropMismatched && facts.ThinkingBinding
+}
+
+// betas is the configured anthropic-beta list with the betas a model's facts
+// need after it.
+func (w AnthropicMessages) betas(configured string, facts models.ModelFacts) string {
 	betas := configured
-	if facts.ThinkingBinding {
+	if w.asksToDrop(facts) {
 		betas = withAnthropicBeta(betas, anthropicBindingBeta)
 	}
 	if facts.ProgressNotes {
@@ -101,7 +112,8 @@ func anthropicThinkingPhase(facts models.ModelFacts) models.TextPhase {
 	return ""
 }
 
-func encodeAnthropicRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
+// body is the JSON of a request, and the names its tools are sent with.
+func (w AnthropicMessages) body(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
 	if err := refuseReasoningSummary("Anthropic Messages", request.Sampling); err != nil {
 		return nil, wireNames{}, err
 	}
@@ -110,6 +122,7 @@ func encodeAnthropicRequest(model models.ModelConfig, request models.ModelReques
 		return nil, wireNames{}, err
 	}
 	payload := newAnthropicPayload(model, request)
+	payload.Thinking = w.thinking(model.Facts)
 	if payload.Tools, err = anthropicTools(request.Tools, names); err != nil {
 		return nil, wireNames{}, err
 	}
@@ -124,7 +137,7 @@ func encodeAnthropicRequest(model models.ModelConfig, request models.ModelReques
 }
 
 // newAnthropicPayload returns a request with its settings and system
-// instructions, before its tools and messages.
+// instructions, before its thinking, its tools and its messages.
 func newAnthropicPayload(model models.ModelConfig, request models.ModelRequest) anthropicRequest {
 	payload := anthropicRequest{
 		Model:       model.Name,
@@ -132,7 +145,6 @@ func newAnthropicPayload(model models.ModelConfig, request models.ModelRequest) 
 		Temperature: request.Sampling.Temperature,
 		Stream:      true,
 		Messages:    make([]anthropicMessage, 0, len(request.Messages)),
-		Thinking:    anthropicThinkingOf(model.Facts),
 	}
 	if request.Sampling.ReasoningEffort != "" {
 		payload.OutputConfig = &anthropicOutputConfig{Effort: request.Sampling.ReasoningEffort}
@@ -143,14 +155,14 @@ func newAnthropicPayload(model models.ModelConfig, request models.ModelRequest) 
 	return payload
 }
 
-// anthropicThinkingOf is the thinking setting a model's facts need, or nil when
-// they need none.
-func anthropicThinkingOf(facts models.ModelFacts) *anthropicThinking {
-	if !facts.ThinkingBinding && !facts.ProgressNotes {
+// thinking is the thinking setting a model's facts need, or nil when they need
+// none.
+func (w AnthropicMessages) thinking(facts models.ModelFacts) *anthropicThinking {
+	if !w.asksToDrop(facts) && !facts.ProgressNotes {
 		return nil
 	}
 	thinking := &anthropicThinking{Type: "adaptive"}
-	if facts.ThinkingBinding {
+	if w.asksToDrop(facts) {
 		thinking.BlockBinding = &anthropicBlockBinding{PrefixMismatchBehavior: "drop_block"}
 	}
 	if facts.ProgressNotes {

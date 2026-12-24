@@ -35,6 +35,10 @@ const (
 // ChatGPTPlan).
 const ChatGPT = "chatgpt"
 
+// anthropic is the ID of Anthropic itself, the one provider known to take the
+// beta header that wire.AnthropicMessages.DropMismatched sends.
+const anthropic = "anthropic"
+
 // idSeparator parts a provider from a model in a model ID.
 const idSeparator = "/"
 
@@ -145,7 +149,7 @@ func (f Found) build(effort string) (models.Model, error) {
 	var wireAPI wire.API
 	switch conn.Wire {
 	case catalog.WireAnthropicMessages:
-		wireAPI = wire.AnthropicMessages{Version: DefaultVersion}
+		wireAPI = wire.AnthropicMessages{Version: DefaultVersion, DropMismatched: f.Account.ID == anthropic}
 	case catalog.WireResponses:
 		wireAPI = wire.Responses{ChatGPTPlan: f.Account.ID == ChatGPT}
 	case catalog.WireChatCompletions:

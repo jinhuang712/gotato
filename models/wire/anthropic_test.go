@@ -143,7 +143,7 @@ func TestAnthropicRequestReplaysReasoningMergesToolResultsAndPlacesCacheMarkers(
 		},
 		Sampling: models.Sampling{MaxTokens: 512},
 	}
-	body, _, err := encodeAnthropicRequest(modelOf(models.ModelFacts{}), request)
+	body, _, err := AnthropicMessages{}.body(modelOf(models.ModelFacts{}), request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,7 @@ func TestAnthropicCacheBreakpointsKeepTheLastFour(t *testing.T) {
 		request.CacheBreakpoints = append(request.CacheBreakpoints, models.CacheBreakpoint{After: models.CacheAnchorAfterMessage, Index: 2*i + 1})
 	}
 	request.CacheBreakpoints = append([]models.CacheBreakpoint{{After: models.CacheAnchorAfterSystem}}, request.CacheBreakpoints...)
-	body, _, err := encodeAnthropicRequest(modelOf(models.ModelFacts{}), request)
+	body, _, err := AnthropicMessages{}.body(modelOf(models.ModelFacts{}), request)
 	if err != nil {
 		t.Fatal(err)
 	}

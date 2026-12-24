@@ -213,8 +213,9 @@ func TestAnthropicVersionPrecedence(t *testing.T) {
 	}
 }
 
-// The binding beta is sent iff the model's ThinkingBinding fact says so, merged
-// after any beta the Connection or the context names.
+// The binding beta is sent to a provider that takes it, iff the model's
+// ThinkingBinding fact says so, merged after any beta the Connection or the
+// context names.
 func TestThinkingBindingFactSendsTheBetaHeaderMergedWithTheConfiguredOne(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
@@ -233,7 +234,7 @@ func TestThinkingBindingFactSendsTheBetaHeaderMergedWithTheConfiguredOne(t *test
 		if tc.configured != "" {
 			conn.Headers = map[string]string{"anthropic-beta": tc.configured}
 		}
-		header := server.send(t, clientSetup{wire: AnthropicMessages{}, conn: conn, model: modelOf(models.ModelFacts{ThinkingBinding: tc.binding})}, context.Background(), hello())
+		header := server.send(t, clientSetup{wire: AnthropicMessages{DropMismatched: true}, conn: conn, model: modelOf(models.ModelFacts{ThinkingBinding: tc.binding})}, context.Background(), hello())
 		if got := header.Get("anthropic-beta"); got != tc.want {
 			t.Errorf("%s: anthropic-beta = %q, want %q", tc.name, got, tc.want)
 		}
@@ -241,7 +242,7 @@ func TestThinkingBindingFactSendsTheBetaHeaderMergedWithTheConfiguredOne(t *test
 	// A beta from the request's context is merged too.
 	server := newHeaderServer(t, APIAnthropicMessages)
 	ctx := WithRequestHeaders(context.Background(), map[string]string{"anthropic-beta": "ctx-beta"})
-	header := server.send(t, clientSetup{wire: AnthropicMessages{}, conn: Connection{APIKey: "k"}, model: modelOf(models.ModelFacts{ThinkingBinding: true})}, ctx, hello())
+	header := server.send(t, clientSetup{wire: AnthropicMessages{DropMismatched: true}, conn: Connection{APIKey: "k"}, model: modelOf(models.ModelFacts{ThinkingBinding: true})}, ctx, hello())
 	if got := header.Get("anthropic-beta"); got != "ctx-beta,"+anthropicBindingBeta {
 		t.Errorf("anthropic-beta = %q", got)
 	}

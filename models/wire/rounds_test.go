@@ -157,25 +157,33 @@ func TestAModelWithNoStatedFactsGetsEveryReasoningAndNothingElse(t *testing.T) {
 }
 
 // A model whose facts say ThinkingBinding checks the prefix a thinking block
-// was written under, so it is asked to drop a block whose prefix changed
-// instead of refusing the request. block_binding lives in the thinking
-// object, and "adaptive" is its default, so it changes nothing else. A model
-// without the fact gets no thinking object: "adaptive" would turn thinking on
-// for a model that does not take it.
-func TestAnthropicBindsThinkingOnlyWhereTheFactIsStated(t *testing.T) {
+// was written under, so a provider that takes the question is asked to drop a
+// block whose prefix changed instead of refusing the request. block_binding
+// lives in the thinking object, and "adaptive" is its default, so it changes
+// nothing else. A model without the fact gets no thinking object: "adaptive"
+// would turn thinking on for a model that does not take it. Neither does a
+// provider that is not known to take the question: it may refuse every request
+// that holds it.
+func TestAnthropicIsAskedToDropThinkingOnlyWhereItCan(t *testing.T) {
 	const binding = `{"type":"adaptive","block_binding":{"prefix_mismatch_behavior":"drop_block"}}`
+	asking := AnthropicMessages{DropMismatched: true}
 	for _, tc := range []struct {
+		wire  AnthropicMessages
 		facts models.ModelFacts
 		want  string
 	}{
-		{models.ModelFacts{ThinkingBinding: true}, binding},
-		{models.ModelFacts{ThinkingBinding: true, RoundReasoning: true}, binding},
-		{models.ModelFacts{RoundReasoning: true}, ""},
-		{models.ModelFacts{}, ""},
+		{asking, models.ModelFacts{ThinkingBinding: true}, binding},
+		{asking, models.ModelFacts{ThinkingBinding: true, RoundReasoning: true}, binding},
+		{asking, models.ModelFacts{RoundReasoning: true}, ""},
+		{asking, models.ModelFacts{}, ""},
+		{AnthropicMessages{}, models.ModelFacts{ThinkingBinding: true}, ""},
 	} {
-		body := sentTurn(t, APIAnthropicMessages, tc.facts, twoRounds(APIAnthropicMessages))
-		if got := string(topLevel(t, body)["thinking"]); got != tc.want {
-			t.Errorf("%+v: thinking = %q, want %q", tc.facts, got, tc.want)
+		body, _, err := tc.wire.body(modelOf(tc.facts), models.ModelRequest{Messages: twoRounds(APIAnthropicMessages)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := string(topLevel(t, string(body))["thinking"]); got != tc.want {
+			t.Errorf("%+v, %+v: thinking = %q, want %q", tc.wire, tc.facts, got, tc.want)
 		}
 	}
 }

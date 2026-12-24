@@ -90,7 +90,7 @@ func TestAMessageWithNothingToSendIsLeftOut(t *testing.T) {
 			t.Errorf("%s: sent %s\nwant %s", api, got, want)
 		}
 	}
-	body, _, err := encodeAnthropicRequest(modelOf(models.ModelFacts{}), models.ModelRequest{Messages: with, CacheBreakpoints: []models.CacheBreakpoint{
+	body, _, err := AnthropicMessages{}.body(modelOf(models.ModelFacts{}), models.ModelRequest{Messages: with, CacheBreakpoints: []models.CacheBreakpoint{
 		{After: models.CacheAnchorAfterMessage, Index: 1}, {After: models.CacheAnchorAfterMessage, Index: 3},
 	}})
 	if err != nil {
@@ -122,7 +122,7 @@ func TestACacheMarkerIsNeverOnThinking(t *testing.T) {
 		parts []models.ContentPart
 		want  int
 	}{"thinking alone": {[]models.ContentPart{thinking}, 0}, "text before it": {[]models.ContentPart{text, thinking}, 1}} {
-		body, _, err := encodeAnthropicRequest(modelOf(models.ModelFacts{}), models.ModelRequest{
+		body, _, err := AnthropicMessages{}.body(modelOf(models.ModelFacts{}), models.ModelRequest{
 			Messages:         []models.Message{models.UserMessage("q"), {Role: models.RoleAssistant, Parts: tc.parts}},
 			CacheBreakpoints: []models.CacheBreakpoint{{After: models.CacheAnchorAfterMessage, Index: 1}},
 		})

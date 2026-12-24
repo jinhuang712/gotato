@@ -43,7 +43,7 @@ The Context is a stack; a compaction changes the bottom and leaves the top as it
 └──────────────────┘        └──────────────────┘
 ```
 
-The provider's prompt cache matches on a prefix, which is why a Segment is written once and never edited. The kept tail is the newest Messages, left whole. In the middle of a Run it always holds the Run's last reply and everything committed after it, since the next model call continues from there.
+The provider's prompt cache matches on a prefix, which is why a Segment is written once and never edited. The kept tail is the newest Messages, left whole but for their reasoning where the model takes none back after them (`RoundReasoning`) or refuses it once a Segment stands before it (`ThinkingBinding`). In the middle of a Run it always holds the Run's last reply and everything committed after it, since the next model call continues from there.
 
 <a id="runtime-spec-compaction-one-compaction"></a>
 ## One compaction
