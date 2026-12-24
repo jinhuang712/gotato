@@ -12,7 +12,7 @@ import (
 )
 
 // This file takes a Run of a Session from its reservation to its end: it marks
-// each step in the runLedger, and tells the pauses and the Clients.
+// each step in the sessionBook, and tells the pauses and the Clients.
 
 // isRunning reports whether a Run of the Session goes here at this moment, or is
 // about to start. Between a Run and the one that follows it none does, though
@@ -33,7 +33,7 @@ func (h *Harness) runningHere() []contract.RunningSession {
 	return running
 }
 
-// titlesInFlight is runningHere without the pauses. The mu of the runLedger is
+// titlesInFlight is runningHere without the pauses. The mu of the sessionBook is
 // held for neither these nor the titles.
 // [CONCURRENCY] a stopped Run counts, since another Daemon that starts the Session's next Run before the letter is written would write it too.
 func (h *Harness) titlesInFlight() []contract.RunningSession {

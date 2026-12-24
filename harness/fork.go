@@ -4,10 +4,8 @@ import (
 	"context"
 	"maps"
 	"net/http"
-	"slices"
 	"strings"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/models"
@@ -82,7 +80,12 @@ func (h *Harness) sendForkRewoundNotice(ctx context.Context, parentID, childID s
 	if kept == 0 {
 		return
 	}
-	if letter, changed := postoffice.SessionRewound(childID, kept, waitingAt(events, kept), events); changed {
+	child, err := h.openRecord(ctx, childID)
+	if err != nil {
+		// [LIMITATION] a fork that cannot be read as soon as it is made gets no letter, which may wait in it already.
+		return
+	}
+	if letter, changed := postoffice.SessionRewound(childID, kept, child.PendingNotices(), events); changed {
 		// [LIMITATION] a letter the runtime refuses is dropped: the fork exists already.
 		_ = h.office.Send(ctx, letter)
 	}
@@ -156,25 +159,6 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 		metadata[contract.SessionWorkspace] = f.workspace
 	}
 	return metadata
-}
-
-// waitingAt returns the notices that waited at the Event numbered at.
-func waitingAt(events []core.Event, at uint64) []core.PendingNotice {
-	var waiting []core.PendingNotice
-	for _, event := range events {
-		if event.Head().Number > at {
-			break
-		}
-		switch e := event.(type) {
-		case core.NoticeQueued:
-			waiting = append(waiting, core.PendingNotice{MessageID: e.MessageID, Kind: e.NoticeKind, Source: e.Source, Text: e.Text, Number: e.Number})
-		case core.NoticeCommitted:
-			waiting = slices.DeleteFunc(waiting, func(n core.PendingNotice) bool { return n.Number == e.Queued })
-		case core.SessionRewound:
-			waiting = slices.Clone(e.Notices)
-		}
-	}
-	return waiting
 }
 
 // noteFork writes the notices of the first Run of a forked Session, which is

@@ -82,7 +82,7 @@ func (p loggedProvider) Close() error { return nil }
 func (p loggedPin) Release()          { p.release() }
 
 // takes logs that the prompt of the Session took what, and returns the release
-// that logs the end of it. A release asks the runLedger, so it fails to return
+// that logs the end of it. A release asks the sessionBook, so it fails to return
 // when it is called with the lock of that held.
 func (r *rollbackRig) takes(what, session string) func() {
 	note := func(line string) {

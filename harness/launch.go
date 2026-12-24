@@ -85,9 +85,7 @@ func (r *runResources) rollback() bool {
 func (h *Harness) launch(request host.RunRequest, release func(), onEvent func(core.Event)) (*launchHandle, error) {
 	h.markLaunched(request.SessionID)
 	finish := sync.OnceFunc(func() {
-		if release != nil {
-			release()
-		}
+		release()
 		h.clearAdmission(request.SessionID)
 		h.sessions.done()
 	})

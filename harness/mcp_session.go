@@ -7,7 +7,7 @@ import (
 )
 
 // mcpRunPin holds the servers of a Session's Run, and of any follow-on Run
-// under the same admission. mu of the runLedger guards it.
+// under the same admission. mu of the sessionBook guards it.
 type mcpRunPin struct {
 	held ToolPin
 	// servers is what each server listed at the first Turn that had it on, by
@@ -53,7 +53,7 @@ func (h *Harness) listPinnedMCP(ctx context.Context, id string) (servers []ToolS
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	// [CONCURRENCY] read again, since a server may be switched off while they are asked, and before mu, which is not held with the cache's.
+	// [CONCURRENCY] read again, since a server may be switched off while they are asked, and before noteListed, which holds the book's mu.
 	off := h.mcpOff(id)
 	return h.sessions.noteListed(pin, names, found, off), len(names) > 0, nil
 }
