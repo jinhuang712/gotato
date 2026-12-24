@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
@@ -302,6 +304,38 @@ func TestAnInterruptedTrialIsNoTrial(t *testing.T) {
 			t.Errorf("interrupted while %s: %d trials are kept, %v; want none", name, len(lines), err)
 		}
 	}
+}
+
+// A check that runs out of time ends with every program it started, fails, and
+// says why beside what it printed.
+func TestACheckPastItsLimitEndsWithWhatItStarted(t *testing.T) {
+	tk := stubTask(t, t.TempDir(), "endless")
+	pid := filepath.Join(tk.Dir(), "pid")
+	script := `echo hi; /bin/sh -c 'echo $$ > "` + pid + `"; exec sleep 20'; exit 0`
+	if err := os.WriteFile(tk.Check(), []byte(script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := testRunner(t, &stubAdapter{})
+	r.checkLimit = 500 * time.Millisecond
+	start := time.Now()
+	l, err := r.trial(t.Context(), tk, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("the trial took %s", took)
+	}
+	if l.Metrics.Pass || !strings.HasPrefix(l.CheckOutput, "hi\n") || !strings.Contains(l.CheckOutput, "ran out of time") {
+		t.Errorf("pass %v, and the check said %q", l.Metrics.Pass, l.CheckOutput)
+	}
+	raw, err := os.ReadFile(pid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	started := strings.TrimSpace(string(raw))
+	testkit.Eventually(t, "the end of the program the check started", func() bool {
+		return exec.Command("/bin/kill", "-0", started).Run() != nil
+	})
 }
 
 // A trial whose agent is still running past its limit is ended and marked

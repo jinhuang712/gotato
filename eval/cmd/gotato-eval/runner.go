@@ -5,12 +5,12 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
+	"github.com/jinhuang712/gotato/eval/internal/program"
 	"github.com/jinhuang712/gotato/eval/metrics"
 	"github.com/jinhuang712/gotato/eval/task"
 	"github.com/jinhuang712/gotato/eval/trace"
@@ -28,8 +28,12 @@ const (
 // text, for a task whose answer is what the Agent says.
 const finalEnv = "EVAL_FINAL"
 
-// checkLimit is how long a task's check may run.
-const checkLimit = 2 * time.Minute
+// checkLimit is how long a task's check may run, and checkGrace how long one
+// that is stopped there has to end by itself.
+const (
+	checkLimit = 2 * time.Minute
+	checkGrace = time.Second
+)
 
 // The runes kept of what a program printed: of a check in the record of its
 // trial, and of any in a line of the log.
@@ -120,10 +124,9 @@ func priceSubagents(calls []trace.Call, model string, cat catalog.Catalog) {
 
 // check runs the task's check.sh in the workspace, with the Agent's last text
 // in the file finalEnv names, and keeps its output beside the raw output. The
-// trial passes when it exits 0.
+// trial passes when it exits 0. At the limit the check ends with everything it
+// started, and the output of the Verdict says so.
 func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir, final string) metrics.Verdict {
-	ctx, cancel := context.WithTimeout(ctx, r.checkLimit)
-	defer cancel()
 	finalPath, err := filepath.Abs(filepath.Join(outDir, finalFile))
 	if err == nil {
 		err = os.WriteFile(finalPath, []byte(final), fileMode)
@@ -132,12 +135,24 @@ func (r *runner) check(ctx context.Context, t task.Task, workspace, outDir, fina
 	if err != nil {
 		return metrics.Verdict{Output: "the check did not run: " + err.Error()}
 	}
-	cmd := exec.CommandContext(ctx, "/bin/sh", t.Check())
-	cmd.Dir = workspace
+	// The check prints into the file itself, so a process that holds its output open is not waited for.
+	outputPath := filepath.Join(outDir, checkFile)
+	output, err := os.Create(outputPath)
+	if err != nil {
+		return metrics.Verdict{Output: "the check did not run: " + err.Error()}
+	}
+	limited, cancel := context.WithTimeout(ctx, r.checkLimit)
+	defer cancel()
+	cmd := program.New(limited, checkGrace, "/bin/sh", t.Check())
+	cmd.Dir, cmd.Stdout, cmd.Stderr = workspace, output, output
 	cmd.Env = append(os.Environ(), finalEnv+"="+finalPath)
-	output, err := cmd.CombinedOutput()
-	_ = os.WriteFile(filepath.Join(outDir, checkFile), output, fileMode)
-	return metrics.Verdict{Pass: err == nil, Output: string(output)}
+	err = cmd.Run()
+	_ = output.Close()
+	said, _ := os.ReadFile(outputPath)
+	if err != nil && limited.Err() != nil {
+		said = fmt.Appendf(said, "\nthe check ran out of time after %s", r.checkLimit)
+	}
+	return metrics.Verdict{Pass: err == nil, Output: string(said)}
 }
 
 // withoutPaths is what a check of t printed, with the folders of this machine

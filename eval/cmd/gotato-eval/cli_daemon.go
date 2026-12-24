@@ -9,17 +9,17 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/internal/clitest"
+	"github.com/jinhuang712/gotato/eval/internal/program"
 )
 
 const (
 	cliHomeMode      = 0o700
-	cliDaemonGrace   = 2 * time.Second
+	cliStopGrace     = 2 * time.Second
 	cliSocketPoll    = 20 * time.Millisecond
 	cliSocketTimeout = 100 * time.Millisecond
 	cliOutputLimit   = 256 << 10
@@ -55,8 +55,8 @@ func (d *cliDaemon) makeHome() (err error) {
 	return err
 }
 
-func (d *cliDaemon) command(ctx context.Context, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, d.bin, args...)
+func (d *cliDaemon) command(ctx context.Context, args ...string) program.Program {
+	cmd := program.New(ctx, cliStopGrace, d.bin, args...)
 	// [SECURITY] Desktop uses argv[0] for a bare CLI invocation. Avoid its
 	// window entry point and inherit neither login shell nor provider keys.
 	cmd.Args[0] = "gotato"
@@ -68,8 +68,6 @@ func (d *cliDaemon) command(ctx context.Context, args ...string) *exec.Cmd {
 func (d *cliDaemon) start(ctx context.Context) error {
 	daemonCtx, cancel := context.WithCancel(ctx)
 	cmd := d.command(daemonCtx, "daemon")
-	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
-	cmd.WaitDelay = cliDaemonGrace
 	if err := cmd.Start(); err != nil {
 		cancel()
 		return fmt.Errorf("start isolated CLI daemon: %w", err)

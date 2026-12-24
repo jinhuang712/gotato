@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/jinhuang712/gotato/eval/internal/program"
 	"github.com/jinhuang712/gotato/eval/trace"
 )
 
@@ -21,7 +22,7 @@ const (
 )
 
 // stopGrace is how long gotato has, once interrupted at its limit, to
-// close its harness and exit before it is killed.
+// close its harness and its tools' processes and exit before it is killed.
 const stopGrace = 10 * time.Second
 
 // gotatoName is the agent name a gotato trace records.
@@ -59,7 +60,8 @@ func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 
 // Run implements Adapter. It keeps the Events gotato prints in
 // events.jsonl and reads the trace from them, and interrupts it at the limit,
-// killing it if it has not exited stopGrace later. A Job runs in a home of
+// killing it if it has not exited stopGrace later. What gotato left running
+// ends with it. A Job runs in a home of
 // its own, but for one on a sign-in (inTrialHome).
 func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	outDir, err := filepath.Abs(job.OutDir)
@@ -73,14 +75,14 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	leave, err := inTrialHome(cmd, job)
+	leave, err := inTrialHome(cmd.Cmd, job)
 	if err != nil {
 		return Result{}, errors.Join(err, closeFiles())
 	}
 	start := time.Now()
 	runErr := cmd.Run()
 	wall := time.Since(start).Seconds()
-	if err := errors.Join(closeFiles(), leave(), startFailure(cmd, runErr), ctx.Err()); err != nil {
+	if err := errors.Join(closeFiles(), leave(), startFailure(cmd.Cmd, runErr), ctx.Err()); err != nil {
 		return Result{}, err
 	}
 	tr, err := parseGotatoFile(files.events)
@@ -107,21 +109,21 @@ func filesIn(dir string) trialFiles {
 
 // command builds the gotato process of job, its prompts and its output in
 // files, and returns it with what closes those files.
-func (g *Gotato) command(ctx context.Context, job Job, files trialFiles) (*exec.Cmd, func() error, error) {
+func (g *Gotato) command(ctx context.Context, job Job, files trialFiles) (cmd program.Program, closeFiles func() error, err error) {
 	prompts, err := json.Marshal(job.Prompts)
 	if err != nil {
-		return nil, nil, fmt.Errorf("adapter: %w", err)
+		return cmd, nil, fmt.Errorf("adapter: %w", err)
 	}
 	if err := os.WriteFile(files.prompts, prompts, privateFileMode); err != nil {
-		return nil, nil, fmt.Errorf("adapter: %w", err)
+		return cmd, nil, fmt.Errorf("adapter: %w", err)
 	}
 	stdout, err := os.Create(files.events)
 	if err != nil {
-		return nil, nil, fmt.Errorf("adapter: %w", err)
+		return cmd, nil, fmt.Errorf("adapter: %w", err)
 	}
 	stderr, err := os.Create(files.stderr)
 	if err != nil {
-		return nil, nil, errors.Join(fmt.Errorf("adapter: %w", err), stdout.Close())
+		return cmd, nil, errors.Join(fmt.Errorf("adapter: %w", err), stdout.Close())
 	}
 	args := []string{"--temporary", "--json"}
 	if job.Model != "" {
@@ -133,14 +135,10 @@ func (g *Gotato) command(ctx context.Context, job Job, files trialFiles) (*exec.
 	if g.NoSubagents {
 		args = append(args, "--no-subagents")
 	}
-	cmd := exec.CommandContext(ctx, g.Binary, append(args, "--prompts", files.prompts)...)
+	cmd = program.New(ctx, stopGrace, g.Binary, append(args, "--prompts", files.prompts)...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = job.Dir, stdout, stderr
 	cmd.Env = cmd.Environ()
-	// [LIVENESS] an interrupt lets gotato close its harness and its tools' processes; the kill after stopGrace ends one that hangs.
-	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
-	cmd.WaitDelay = stopGrace
-	closeFiles := func() error { return errors.Join(stdout.Close(), stderr.Close()) }
-	return cmd, closeFiles, nil
+	return cmd, func() error { return errors.Join(stdout.Close(), stderr.Close()) }, nil
 }
 
 // startFailure is err when the process could not be started, and nil when
