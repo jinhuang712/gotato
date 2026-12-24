@@ -86,7 +86,7 @@ func (q *queue) add(candidate contract.RuleProposal) (out contract.RuleProposal,
 			return entry.RuleProposal, true, nil
 		}
 		// Both hold the same revision of one rule, so approving either leaves the other in conflict for good.
-		entry.close(entry.RuleProposal, contract.ProposalStatusDismissed)
+		entry.close(contract.ProposalStatusDismissed)
 	}
 	q.entries = append(q.entries, queueEntry{RuleProposal: candidate})
 	q.trim()
@@ -105,7 +105,7 @@ func (s *Store) Dismiss(id string) (contract.RuleProposal, error) {
 		if err != nil {
 			return err
 		}
-		entry.close(entry.RuleProposal, contract.ProposalStatusDismissed)
+		entry.close(contract.ProposalStatusDismissed)
 		if err := q.write(); err != nil {
 			return err
 		}

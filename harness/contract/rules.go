@@ -122,7 +122,7 @@ type RuleProposal struct {
 	Description string   `json:"description,omitempty"`
 	Required    bool     `json:"required"`
 	Priority    string   `json:"priority"`
-	Enabled     *bool    `json:"enabled,omitempty"`
+	Enabled     bool     `json:"enabled"`
 	Paths       []string `json:"paths,omitempty"`
 	Body        string   `json:"body,omitempty"`
 	// Was is the Body of the rule that an update puts Body in the place of, as

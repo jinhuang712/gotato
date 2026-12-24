@@ -294,9 +294,8 @@ func cutOffApproval(t *testing.T, s *Store, id string, change func(p *contract.R
 		if err != nil {
 			return err
 		}
-		target := entry.RuleProposal
-		change(&target)
-		entry.Commit = &approvalCommit{Target: target}
+		change(&entry.RuleProposal)
+		entry.Approving = true
 		return q.write()
 	})
 	if err != nil {

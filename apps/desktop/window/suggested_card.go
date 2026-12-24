@@ -153,7 +153,7 @@ func (r *suggestedRules) aroundText(p suggestion) string {
 	}
 	says := "The text stays the same. The rule will be " + kind + " with " + cmp.Or(rulePriorities[p.Priority], "normal priority") +
 		", for " + r.a.spaces.reach(p.Scope, p.Paths, p.Workspace) + "."
-	if p.Enabled != nil && !*p.Enabled {
+	if !p.Enabled {
 		says += " It stays off."
 	}
 	if p.Description != "" {

@@ -98,11 +98,12 @@ func suggestions() []contract.RuleProposal {
 			Required: true, Priority: "normal", Body: "Keep every reply under 40 words.", Reason: "You asked for longer explanations twice.", CreatedAt: at(3)},
 		{ID: "change", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate,
 			Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta", Paths: []string{"**/*.py"},
-			Required: true, Priority: "normal", Was: "The owner is team-b.", Body: "The owner is platform-team.", Reason: "You said the owner is platform-team from now on.", CreatedAt: at(2)},
+			Required: true, Enabled: true, Priority: "normal", Was: "The owner is team-b.", Body: "The owner is platform-team.",
+			Reason: "You said the owner is platform-team from now on.", CreatedAt: at(2)},
 		{ID: "new", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionCreate, Scope: contract.RuleScopeGlobal,
-			Required: true, Priority: "normal", Body: "Never use emoji in replies.", Reason: "You said: no emoji in your replies, whatever the project.", CreatedAt: at(1)},
+			Required: true, Enabled: true, Priority: "normal", Body: "Never use emoji in replies.", Reason: "You said: no emoji in your replies, whatever the project.", CreatedAt: at(1)},
 		{ID: "elsewhere", SessionID: "s2", Status: contract.ProposalStatusPending, Action: contract.ProposalActionCreate, Scope: contract.RuleScopeGlobal,
-			Body: "Of another conversation.", CreatedAt: at(0)},
+			Enabled: true, Body: "Of another conversation.", CreatedAt: at(0)},
 	}
 }
 
@@ -234,7 +235,7 @@ func TestNoSuggestionShowsWithTheFeatureOff(t *testing.T) {
 func aroundOnly() contract.RuleProposal {
 	return contract.RuleProposal{
 		ID: "around", SessionID: "s1", Status: contract.ProposalStatusPending, Action: contract.ProposalActionUpdate,
-		Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta",
+		Scope: contract.RuleScopeWorkspace, Workspace: "/work/beta", Enabled: true,
 		Paths: []string{"**/*.py"}, Priority: "high", Was: "The owner is team-b.\n", Body: "The owner is team-b.", Description: "Who owns a file.",
 		Reason: "You said the owner matters most in Python files.", CreatedAt: fixedNow,
 	}
@@ -284,12 +285,7 @@ func TestWhatASuggestionSetsBesideTheText(t *testing.T) {
 	if want := "The text stays the same. The rule will be a must with normal priority, for everything in beta."; a.suggested.aroundText(around) != want {
 		t.Errorf("a change to what most rules have says %q, want %q", a.suggested.aroundText(around), want)
 	}
-	on, off := true, false
-	around.Enabled, around.Description = &on, "Who owns a file."
-	if got := a.suggested.aroundText(around); strings.Contains(got, "off") {
-		t.Errorf("a change of a rule that is on says %q", got)
-	}
-	around.Enabled = &off
+	around.Enabled, around.Description = false, "Who owns a file."
 	want = "The text stays the same. The rule will be a must with normal priority, for everything in beta. It stays off. " +
 		"Its description will be “Who owns a file”."
 	if a.suggested.aroundText(around) != want {
@@ -399,7 +395,7 @@ func TestSnapshotSuggestedRuleCard(t *testing.T) {
 	draw("around", size, "", aroundOnly())
 	draw("around-narrow", image.Pt(640, 480), "", aroundOnly())
 	stays := aroundOnly()
-	stays.Enabled = new(bool)
+	stays.Enabled = false
 	draw("around-off", size, "", stays)
 	draw("around-long", size, "", longAround())
 	draw("around-long-narrow", image.Pt(640, 480), "", longAround())

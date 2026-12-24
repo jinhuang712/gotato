@@ -24,23 +24,17 @@ const (
 	maxStoredItems = 500
 )
 
-// approvalCommit records the intended final proposal state on disk before the
-// target rule file is mutated so a crash between rule commit and queue save
-// reconciles deterministically without duplicate writes or bogus dismissals.
-type approvalCommit struct {
-	Target contract.RuleProposal `json:"target"`
-}
-
 type queueEntry struct {
 	contract.RuleProposal
 
-	Commit *approvalCommit `json:"commit,omitempty"`
+	// Approving is stored before the rule is written, with what the person
+	// changed of the proposal, and says that the rule may stand on disk already.
+	Approving bool `json:"approving,omitempty"`
 }
 
-// close ends the proposal of e as p, with status.
-func (e *queueEntry) close(p contract.RuleProposal, status string) {
-	p.Status, p.UpdatedAt = status, time.Now().UTC()
-	*e = queueEntry{RuleProposal: p}
+// close ends the proposal of e with status.
+func (e *queueEntry) close(status string) {
+	e.Status, e.UpdatedAt, e.Approving = status, time.Now().UTC(), false
 }
 
 type queueDocument struct {
@@ -130,12 +124,11 @@ func (q *queue) recover() {
 	recovered := false
 	for i := range q.entries {
 		entry := &q.entries[i]
-		if entry.Commit == nil {
+		if !entry.Approving {
 			continue
 		}
-		target := entry.Commit.Target
-		if _, ok := q.store.written(target); ok {
-			entry.close(target, contract.ProposalStatusApproved)
+		if _, ok := q.store.written(entry.RuleProposal); ok {
+			entry.close(contract.ProposalStatusApproved)
 			recovered = true
 		}
 	}
@@ -145,14 +138,14 @@ func (q *queue) recover() {
 	}
 }
 
-// written is the rule that target makes, when it is on disk.
-func (s *Store) written(target contract.RuleProposal) (rules.Rule, bool) {
-	dir, err := rules.DirFor(target.Scope, s.globalDir, target.Workspace)
+// written is the rule that p makes, when it is on disk.
+func (s *Store) written(p contract.RuleProposal) (rules.Rule, bool) {
+	dir, err := rules.DirFor(p.Scope, s.globalDir, p.Workspace)
 	if err != nil {
 		return rules.Rule{}, false
 	}
-	cur, err := dir.Get(target.Slug)
-	return cur, err == nil && sameContent(cur, ruleOf(target))
+	cur, err := dir.Get(p.Slug)
+	return cur, err == nil && sameContent(cur, ruleOf(p))
 }
 
 func (q *queue) find(id string) (*queueEntry, error) {

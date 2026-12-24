@@ -26,20 +26,19 @@ func proposalOf(scope string, r rules.Rule) contract.RuleProposal {
 		Description: r.Description,
 		Required:    r.Required,
 		Priority:    string(r.Priority),
-		Enabled:     &r.Enabled,
+		Enabled:     r.Enabled,
 		Paths:       slices.Clone(r.Paths),
 		Body:        r.Body,
 	}
 }
 
-// ruleOf is the rule that p makes. A proposal that does not say whether the rule
-// is on turns it on, unless it is one to disable it.
+// ruleOf is the rule that p makes.
 func ruleOf(p contract.RuleProposal) rules.Rule {
 	return rules.Rule{
 		Description: p.Description,
 		Required:    p.Required,
 		Priority:    rules.Priority(p.Priority),
-		Enabled:     p.Action != contract.ProposalActionDisable && (p.Enabled == nil || *p.Enabled),
+		Enabled:     p.Enabled,
 		Paths:       slices.Clone(p.Paths),
 		Body:        p.Body,
 	}

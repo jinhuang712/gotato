@@ -49,27 +49,27 @@ func (q *queue) approve(id string, overrides contract.ApproveProposal) (contract
 	if err != nil {
 		return contract.ApprovedProposal{}, err
 	}
-	target := entry.RuleProposal
-	if err := override(&target, overrides); err != nil {
+	proposed := *entry
+	if err := override(&entry.RuleProposal, overrides); err != nil {
 		return contract.ApprovedProposal{}, err
 	}
-	dir, err := rules.DirFor(target.Scope, q.store.globalDir, target.Workspace)
+	dir, err := rules.DirFor(entry.Scope, q.store.globalDir, entry.Workspace)
 	if err != nil {
 		return contract.ApprovedProposal{}, refusedField(err)
 	}
-	// [DATA-LOSS] persist the final approved target (with overrides) before mutating the rule file so crashes reconcile without duplicate writes.
-	entry.Commit = &approvalCommit{Target: target}
+	// [DATA-LOSS] what is approved is stored before the rule is written, so an approval that is cut off in between is told from one that never began.
+	entry.Approving = true
 	if err := q.write(); err != nil {
 		return contract.ApprovedProposal{}, err
 	}
-	saved, err := commit(dir, target)
+	saved, err := commit(dir, entry.RuleProposal)
 	if err != nil {
-		entry.Commit = nil
-		// A write that fails leaves an intent whose rule is not on disk, which the next read passes over.
+		*entry = proposed
+		// A write that fails leaves an approval whose rule is not on disk, which the next read passes over.
 		_ = q.write()
 		return contract.ApprovedProposal{}, err
 	}
-	entry.close(target, contract.ProposalStatusApproved)
+	entry.close(contract.ProposalStatusApproved)
 	if err := q.write(); err != nil {
 		return contract.ApprovedProposal{}, err
 	}
