@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -90,6 +91,8 @@ func diffRows(before, after string) []diffRow {
 func noDiff(err error) []diffRow {
 	why := "No local HEAD comparison available"
 	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		why = "The comparison took too long"
 	case errors.Is(err, errDiffLarge):
 		why = "Change too large to preview"
 	case errors.Is(err, errDiffBinary):

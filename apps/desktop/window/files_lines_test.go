@@ -1,6 +1,7 @@
 package window
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -43,5 +44,12 @@ func TestTheWidestLineOfADiff(t *testing.T) {
 	}
 	if got := widestText([]diffRow{{text: plain}, {text: wide}}); got != wide {
 		t.Errorf("the widest of 60 letters and 35 wide signs is %q", got)
+	}
+}
+
+// A comparison that took too long says so, and not that there is no HEAD.
+func TestAComparisonThatTookTooLongSaysSo(t *testing.T) {
+	if got := noDiff(context.DeadlineExceeded); len(got) != 1 || got[0].text != "The comparison took too long" {
+		t.Errorf("the diff says %+v", got)
 	}
 }
