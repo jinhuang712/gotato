@@ -135,6 +135,16 @@ A Daemon works in the person's home folder, whichever Client started it, and doe
 
 Breaking HTTP change. The `message` of an error answer holds the reason alone. Before `"invalid_argument: harness: the title is blank"`, now `"the title is blank"`, beside the same `code`. A Client shows it as it is, and cuts nothing off. In Go, the texts of `rules`, `proposals`, `workspaces` and `accounts` name no package either.
 
+Breaking: what is stored is read in its current form alone. A conversation of an earlier version still opens and goes on, and what it stored in another form shows blank:
+
+- a call that a stopped Daemon left with no result shows as failed, and no longer as interrupted;
+- a compaction that did not say how long it took shows no time;
+- a call of `mcp_search`, `call_tool` or `load_skill` shows no line of what it was for;
+- a conversation whose model names no provider is listed under that name;
+- a Scratchpad or a folder of attachments named by an ID with a capital letter, as an earlier version named it, counts as one that no conversation has, and the next sweep removes it.
+
+In Go, `contract.ToolMCPSearch` and `contract.ToolCallTool` are gone, and `softceiling.Read` takes the Events alone.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 
@@ -169,7 +179,7 @@ The default local tool list contains only `bash`, `read`, `edit`, `write`, `view
 - before, `/remember` was refused in a conversation that began while it was off; now it works in any, once it is on;
 - in Go, `harness.Config` takes `InternalTools` beside `Tools`. The types `contract.LoadSkillArgs`, `MCPSearchArgs`, `CallToolArgs`, `SessionMCPTools` and `SessionRememberTool` are gone, and an MCP server cannot be named `skill`. `MCPServerInfo.Tokens` counts the definitions of the tools that are on, and no line of a catalog.
 
-A conversation of an earlier version goes on as it is. Its first request after the upgrade is read by the provider anew, once.
+A conversation of an earlier version goes on. Its first request after the upgrade is read by the provider anew, once.
 
 `spawn` takes an optional `scenario`, the name of a kind of work: `advising`, `code-review`, `investigation`, `plan-review`, `reading` or `search`, or one a person adds. `models.json` presets the context, model and effort of each under `scenarios`, `GET` and `POST /daemon/v1/scenarios` read and change them, and the model is told which there are. A spawn in the background that fails now says why, as one that is waited for does. `harness.Models` has two more methods, `Scenarios` and `SetScenario`, which an implementation of it must add.
 
@@ -321,6 +331,8 @@ A `chatgpt.json` that does not parse stops no Run that the last reading still se
 An MCP server that Gotato starts works in the person's home folder. It worked in the folder of whichever window or command had started the Daemon, so a server with a relative path worked by chance: give it a full path.
 
 Breaking HTTP change. `problems` of the catalog, the experimental settings, the rules, the proposals of rules, the MCP servers and the Workspaces is a list of objects. Before `["/home/you/.config/gotato/mcp.json: the key \"x\" is not read"]`, now `[{"path": "/home/you/.config/gotato/mcp.json", "why": "the key \"x\" is not read"}]`. `path` is the file or the folder in full, and is left out when the problem is of none. In Go it is `contract.Problem`, whose `String` is the line as it was, and every `Problems` of the harness holds it. A Client had to find the path in the text, and cut one with a colon in the wrong place.
+
+Breaking for a stored queue of rule proposals: an approval is kept in its proposal, with what the person changed of it, where a second copy stood beside it. A proposal without `enabled` turns its rule off, and an approval that a Daemon of an earlier version was writing as it stopped stays pending. In Go, `contract.RuleProposal.Enabled` is a bool.
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
