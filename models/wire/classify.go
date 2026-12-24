@@ -50,8 +50,9 @@ type Verdict struct {
 	// Retry.Max, and a Run's model_failure carries it when the retries run out.
 	Retryable bool
 	// Overflow is set when the request was longer than the model's context
-	// window, or held more images than one request takes, so sending it again
-	// cannot help and compaction should run. It is never Retryable.
+	// window or than one request may be, or held more or larger images than one
+	// request takes, so sending it again cannot help and compaction should run.
+	// It is never Retryable.
 	Overflow bool
 	// Limit is the limit in tokens the failure names, or 0 (see
 	// Error.ContextLimit).
@@ -75,11 +76,11 @@ type Verdict struct {
 //   - an error told in a 2xx response is retryable when its code or type is
 //     one by which a provider says the failure is its own and may pass
 //     (passingKinds), or by its text as above;
-//   - a 400 or 413, or an error told in a 2xx response, whose message, code
-//     or type holds one of the phrases by which providers say the request
-//     was longer than the model's context window, or held more images than
-//     one request takes, is an overflow, with the limit in tokens its text
-//     names.
+//   - a 413 is an overflow, and so is a 400, or an error told in a 2xx
+//     response, whose message, code or type holds one of the phrases by which
+//     providers say the request was longer than the model's context window, or
+//     held more or larger images than one request takes. It has the limit in
+//     tokens its text names.
 func DefaultClassifier(f Failure) Verdict {
 	var v Verdict
 	// [FAILURE-CLASS] a ChatGPT plan's refusal stays the same on every attempt until the person acts.
@@ -89,8 +90,10 @@ func DefaultClassifier(f Failure) Verdict {
 	switch {
 	case f.Status != 0:
 		v.Retryable = refusalPasses(f)
-		v.Overflow = (f.Status == http.StatusBadRequest || f.Status == http.StatusRequestEntityTooLarge) &&
-			f.names(overflowPhrases)
+		// A 413 of a proxy whose limit no compaction can meet costs one compaction before the same refusal.
+		// [LIVENESS] a 413 is too large whatever its words, and stays so until a compaction frees the images.
+		v.Overflow = f.Status == http.StatusRequestEntityTooLarge ||
+			f.Status == http.StatusBadRequest && f.names(overflowPhrases)
 	case f.Err != nil && f.Code == "" && f.Type == "":
 		v.Retryable = transientTransport(f.Err)
 	default:
@@ -220,13 +223,14 @@ func isA[E error](err error) bool {
 
 // overflowPhrases are the fragments, lower case, by which a provider's error
 // body says the request was longer than the model's context window, or held
-// more images than one request takes. They are the only place this package
-// reads that out of prose: providers publish no stable code for it on every
-// wire API. They are matched against an error's message, code and type. The
-// list is short on purpose. models/wiretest plays each provider's wording of
-// a request too long, which is the providers' documentation and wording
-// reports, not a live provider; the two wordings for images are what a live
-// provider answered. A provider that words it differently is reported as an
+// more or larger images than one request takes. They are the only place this
+// package reads that out of prose: providers publish no stable code for it on
+// every wire API. They are matched against an error's message, code and type.
+// The list is short on purpose. models/wiretest plays each provider's wording
+// of a request too long, which is the providers' documentation and wording
+// reports, not a live provider. Of the wordings for images, the two for their
+// count are what a live provider answered, and the one for their size is its
+// documentation's. A provider that words it differently is reported as an
 // ordinary failure, unless the team wraps DefaultClassifier with its own
 // wording.
 var overflowPhrases = []string{
@@ -240,6 +244,7 @@ var overflowPhrases = []string{
 	// [LIVENESS] a Context keeps its images until a compaction, so one past the provider's count would be refused for good; an overflow is compacted and sent again.
 	"too many images",                      // Anthropic Messages, more images and documents than one request takes
 	"too much media",                       // Anthropic Messages, the same when the images stand in Tool Results
+	"many-image requests",                  // Anthropic Messages, an image over the lower limit of pixels that holds past 20 images
 	"exceeds the maximum number of tokens", // Google Gemini REST API
 }
 
