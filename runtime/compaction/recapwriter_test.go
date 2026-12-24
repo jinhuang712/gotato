@@ -73,9 +73,8 @@ func TestTheConfiguredRecapEndsTheSegmentEscaped(t *testing.T) {
 func TestARecapThatFailsLeavesTheSegmentWithoutOne(t *testing.T) {
 	t.Parallel()
 	for name, writer := range map[string]compaction.RecapWriter{
-		"error":  failingRecap{},
-		"empty":  fixedRecap{"   "},
-		"stream": compaction.ModelRecap{Model: testkit.NewFakeModel(testkit.Script{{Kind: models.ModelEventKindTextDelta, Text: "partial"}})},
+		"error": failingRecap{},
+		"empty": fixedRecap{"   "},
 	} {
 		f := newFixture(t)
 		threeRuns(f)
@@ -88,6 +87,33 @@ func TestARecapThatFailsLeavesTheSegmentWithoutOne(t *testing.T) {
 		}
 		if !strings.Contains(dump(f.rec.Segments()[0].Messages), "3 of 412 failed.") {
 			t.Errorf("%s: the Segment lost its conversation", name)
+		}
+	}
+}
+
+// A Recap whose reply cannot be used is dropped, and what it cost is recorded as
+// far as the model said: also when the reply broke off or never ends.
+func TestARecapThatBreaksOffIsStillPaidFor(t *testing.T) {
+	t.Parallel()
+	spent := models.Usage{InputTokens: 900, OutputTokens: 30, TotalTokens: 930}
+	usage := models.ModelEvent{Kind: models.ModelEventKindUsage, Usage: spent}
+	recap := models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: goodRecap}
+	endless := models.ModelEvent{Kind: models.ModelEventKindTextDelta, Text: strings.Repeat("x", int(core.DefaultLimits().MaxMessageBytes))}
+	for name, tc := range map[string]struct {
+		script testkit.Script
+		code   models.ErrorCode
+	}{
+		"broke off":         {testkit.Script{usage, recap}, models.CodeModelFailure},
+		"ended in an error": {testkit.Script{usage, recap, {Kind: models.ModelEventKindDone, StopReason: models.StopReasonError}}, models.CodeModelFailure},
+		"never ends":        {testkit.Script{usage, recap, endless}, models.CodeLimitExceeded},
+	} {
+		f := newFixture(t)
+		threeRuns(f)
+		writer := compaction.ModelRecap{Model: testkit.NewFakeModel(tc.script)}
+		result := mustCompact(t, f.rec, compaction.Compactor{Recap: writer}, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
+		done := result.Compaction
+		if done.Recap != "none" || done.RecapError != string(tc.code) || done.RecapUsage == nil || *done.RecapUsage != spent {
+			t.Errorf("%s: recap %q, error %q, usage %+v, want none, %s and %+v", name, done.Recap, done.RecapError, done.RecapUsage, tc.code, spent)
 		}
 	}
 }
