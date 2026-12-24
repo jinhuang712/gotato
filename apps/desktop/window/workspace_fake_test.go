@@ -141,13 +141,9 @@ func (d *fakeDaemon) ChangeWorkspace(_ context.Context, id string, c contract.Ch
 		if c.Name != nil {
 			w.Name = *c.Name
 		}
-		if c.Folders != nil {
-			before := w.Folders
-			w.Folders = nil
-			for _, p := range *c.Folders {
-				at := slices.IndexFunc(before, func(f contract.WorkspaceFolder) bool { return f.Path == p })
-				w.Folders = append(w.Folders, contract.WorkspaceFolder{Path: p, Missing: at >= 0 && before[at].Missing})
-			}
+		w.Folders = slices.DeleteFunc(slices.Clone(w.Folders), func(f contract.WorkspaceFolder) bool { return f.Path == c.RemoveFolder })
+		if c.AddFolder != "" {
+			w.Folders = append(w.Folders, contract.WorkspaceFolder{Path: c.AddFolder})
 		}
 		if c.Rules != nil {
 			w.Rules = c.Rules.Text

@@ -29,7 +29,8 @@ func (s *spaceState) change(id string, to contract.ChangeWorkspace, part *form, 
 }
 
 // withChange is list with the name and the folders of a Workspace as a change
-// leaves them. Whether a folder it adds is there is for the Daemon to say.
+// leaves them. Whether a folder it adds is there, and where it leads, is for
+// the Daemon to say.
 func withChange(list contract.WorkspaceList, id string, to contract.ChangeWorkspace) contract.WorkspaceList {
 	list.Workspaces = slices.Clone(list.Workspaces)
 	i := slices.IndexFunc(list.Workspaces, func(w contract.WorkspaceInfo) bool { return w.ID == id })
@@ -40,15 +41,9 @@ func withChange(list contract.WorkspaceList, id string, to contract.ChangeWorksp
 	if to.Name != nil {
 		w.Name = *to.Name
 	}
-	if to.Folders != nil {
-		before := w.Folders
-		w.Folders = make([]contract.WorkspaceFolder, len(*to.Folders))
-		for at, path := range *to.Folders {
-			w.Folders[at].Path = path
-			if was := slices.IndexFunc(before, func(f contract.WorkspaceFolder) bool { return f.Path == path }); was >= 0 {
-				w.Folders[at] = before[was]
-			}
-		}
+	w.Folders = slices.DeleteFunc(slices.Clone(w.Folders), func(f contract.WorkspaceFolder) bool { return f.Path == to.RemoveFolder })
+	if to.AddFolder != "" {
+		w.Folders = append(w.Folders, contract.WorkspaceFolder{Path: to.AddFolder})
 	}
 	return list
 }

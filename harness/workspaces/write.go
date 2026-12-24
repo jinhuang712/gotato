@@ -1,11 +1,13 @@
 package workspaces
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -32,15 +34,20 @@ func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) 
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	folders, err := s.checkedFolders(c.Folders)
-	if err != nil {
-		return contract.WorkspaceInfo{}, err
+	folders, problems := s.folderList(c.Folders)
+	if len(problems) > 0 {
+		return contract.WorkspaceInfo{}, fail(ErrInvalid, "%s", strings.Join(problems, "; "))
 	}
 	id, err := s.makeDir(name)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	err = s.settings(id).Change(func(doc *settingsfile.Document) error { return setSettings(doc, &name, folders) })
+	err = s.settings(id).Change(func(doc *settingsfile.Document) error {
+		if err := doc.Set(name, keyName); err != nil {
+			return err
+		}
+		return doc.Set(paths(folders), keyFolders)
+	})
 	if err != nil {
 		return contract.WorkspaceInfo{}, errors.Join(err, os.Remove(filepath.Join(s.root, id)))
 	}
@@ -98,8 +105,8 @@ func (s *Store) makeDir(name string) (string, error) {
 // Change changes the name, the folders or the rules of a Workspace, each
 // only when c gives it. A change that is refused changes nothing. The rules are
 // written before the settings, so when the settings cannot be written, the rules
-// have changed. A name or a list of folders that is not given stays in the file as
-// it is, also when it holds what the reader could not use.
+// have changed. What c does not give stays in the file as it is, also when it
+// holds what the reader could not use.
 func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.WorkspaceInfo, error) {
 	if s.root == "" {
 		return contract.WorkspaceInfo{}, ErrNoDir
@@ -108,7 +115,7 @@ func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.Workspac
 	if !s.has(id) {
 		return contract.WorkspaceInfo{}, fail(ErrNotFound, "%q names no Workspace", id)
 	}
-	name, folders, err := s.checked(c)
+	given, err := s.checked(c)
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
@@ -121,7 +128,7 @@ func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.Workspac
 		if err := checkRules(dir, c.Rules); err != nil {
 			return err
 		}
-		if err := setSettings(doc, name, folders); err != nil {
+		if err := s.changeSettings(doc, given); err != nil {
 			return err
 		}
 		return writeRules(dir, c.Rules)
@@ -132,44 +139,85 @@ func (s *Store) Change(id string, c contract.ChangeWorkspace) (contract.Workspac
 	return s.info(id)
 }
 
-// checked is the name and the folders that c gives, as they are written, or a
-// refusal.
-func (s *Store) checked(c contract.ChangeWorkspace) (name *string, folders []string, err error) {
+// settingsChange is a change of a workspace.json that may be made. What is nil
+// stays as it is.
+type settingsChange struct {
+	name        *string
+	add, remove *Folder
+}
+
+// checked is the change of the settings that c gives, or a refusal.
+func (s *Store) checked(c contract.ChangeWorkspace) (settingsChange, error) {
+	var out settingsChange
 	if c.Name != nil {
 		clean, err := cleanName(*c.Name)
 		if err != nil {
-			return nil, nil, err
+			return settingsChange{}, err
 		}
-		name = &clean
+		out.name = &clean
 	}
-	if c.Folders != nil {
-		folders, err = s.checkedFolders(*c.Folders)
+	for _, one := range []struct {
+		given string
+		into  **Folder
+	}{{c.AddFolder, &out.add}, {c.RemoveFolder, &out.remove}} {
+		if one.given == "" {
+			continue
+		}
+		f, err := s.folderOf(one.given)
+		if err != nil {
+			return settingsChange{}, fail(ErrInvalid, "%v", err)
+		}
+		*one.into = &f
 	}
-	return name, folders, err
+	return out, nil
 }
 
-// checkedFolders are the folders a person gave, as they are written and never
-// nil, or a refusal that names each bad one.
-func (s *Store) checkedFolders(given []string) ([]string, error) {
-	list, problems := s.folderList(given)
-	if len(problems) > 0 {
-		return nil, fail(ErrInvalid, "%s", strings.Join(problems, "; "))
-	}
-	return paths(list), nil
-}
-
-// setSettings puts the name and the folders that are given, which are not nil,
-// into doc.
-func setSettings(doc *settingsfile.Document, name *string, folders []string) error {
-	if name != nil {
-		if err := doc.Set(*name, keyName); err != nil {
+// changeSettings puts the change c into doc.
+func (s *Store) changeSettings(doc *settingsfile.Document, c settingsChange) error {
+	if c.name != nil {
+		if err := doc.Set(*c.name, keyName); err != nil {
 			return err
 		}
 	}
-	if folders == nil {
+	if c.add == nil && c.remove == nil {
 		return nil
 	}
-	return doc.Set(folders, keyFolders)
+	var items []json.RawMessage
+	if _, err := doc.Decode(&items, keyFolders); err != nil {
+		return err
+	}
+	left := s.changedFolders(items, c)
+	if slices.EqualFunc(left, items, slices.Equal[json.RawMessage]) {
+		return nil
+	}
+	return doc.Set(left, keyFolders)
+}
+
+// changedFolders are the items of the list of folders as c leaves them.
+func (s *Store) changedFolders(items []json.RawMessage, c settingsChange) []json.RawMessage {
+	names := func(f *Folder) func(json.RawMessage) bool {
+		return func(item json.RawMessage) bool { return s.names(item, *f) }
+	}
+	left := slices.Clone(items)
+	if c.remove != nil {
+		left = slices.DeleteFunc(left, names(c.remove))
+	}
+	if c.add != nil && !slices.ContainsFunc(left, names(c.add)) {
+		path, _ := json.Marshal(c.add.Path)
+		left = append(left, path)
+	}
+	return left
+}
+
+// names reports whether an item of the list of folders names f, by whatever
+// path.
+func (s *Store) names(item json.RawMessage, f Folder) bool {
+	var path string
+	if json.Unmarshal(item, &path) != nil {
+		return false
+	}
+	named, err := s.folderOf(path)
+	return err == nil && named.Dir == f.Dir
 }
 
 // checkRules refuses a change of the rules that is too long, or that started

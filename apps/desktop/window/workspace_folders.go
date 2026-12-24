@@ -16,26 +16,17 @@ import (
 type folderSource struct {
 	// list is the folders as they stand, which a binding follows.
 	list func() []contract.WorkspaceFolder
-	// set replaces the list of folders by these paths.
-	set func(paths []string)
-}
-
-// paths are the paths of the folders as written.
-func paths(folders []contract.WorkspaceFolder) []string {
-	out := make([]string, len(folders))
-	for i, f := range folders {
-		out[i] = f.Path
-	}
-	return out
+	// add and remove change the list by one folder, which goes by its path.
+	add, remove func(path string)
 }
 
 // folderSource is the source of the folders of the Workspace of p.
 func (s *spaceState) folderSource(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) folderSource {
+	change := func(to contract.ChangeWorkspace) { s.change(p.id, to, p.binding, "The folders could not be changed") }
 	return folderSource{
-		list: func() []contract.WorkspaceFolder { return info.Get().Folders },
-		set: func(list []string) {
-			s.change(p.id, contract.ChangeWorkspace{Folders: &list}, p.binding, "The folders could not be changed")
-		},
+		list:   func() []contract.WorkspaceFolder { return info.Get().Folders },
+		add:    func(path string) { change(contract.ChangeWorkspace{AddFolder: path}) },
+		remove: func(path string) { change(contract.ChangeWorkspace{RemoveFolder: path}) },
 	}
 }
 
@@ -49,7 +40,10 @@ func draftSource(p *spacePage) folderSource {
 			}
 			return out
 		},
-		set: p.folders.Set,
+		add: func(path string) { p.folders.Set(append(slices.Clone(p.folders.Peek()), path)) },
+		remove: func(path string) {
+			p.folders.Set(slices.DeleteFunc(slices.Clone(p.folders.Peek()), func(p string) bool { return p == path }))
+		},
 	}
 }
 
@@ -124,10 +118,7 @@ func (s *spaceState) folderActions(f contract.WorkspaceFolder, full string, src 
 	if !f.Missing {
 		actions = s.a.opener.revealAction(full)
 	}
-	actions = append(actions, rowAction{"Remove", func() {
-		rest := slices.DeleteFunc(paths(src.list()), func(p string) bool { return p == f.Path })
-		src.set(rest)
-	}})
+	actions = append(actions, rowAction{"Remove", func() { src.remove(f.Path) }})
 	hoverActions("folder-"+f.Path, actions)
 }
 
@@ -139,8 +130,8 @@ func (s *spaceState) addFolder(src folderSource) {
 		from = s.expand(list[len(list)-1].Path)
 	}
 	s.askFolder(from, func(dir string) {
-		if now := paths(src.list()); !slices.Contains(now, dir) {
-			src.set(append(now, dir))
+		if !slices.ContainsFunc(src.list(), func(f contract.WorkspaceFolder) bool { return f.Path == dir }) {
+			src.add(dir)
 		}
 	})
 }

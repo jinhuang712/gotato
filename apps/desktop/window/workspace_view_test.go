@@ -162,7 +162,7 @@ func TestRenamingAWorkspace(t *testing.T) {
 	edit("Taxes", "Income tax", func() { r.tt.Key(0, ui.KeyEnter) })
 	r.until("the name changes", func() bool { return r.shows("Income tax") })
 	got := r.daemon.spaces.sent()
-	if len(got) != 1 || got[0].change.Name == nil || *got[0].change.Name != "Income tax" || got[0].change.Folders != nil || got[0].change.Rules != nil {
+	if len(got) != 1 || got[0].change.Name == nil || *got[0].change.Name != "Income tax" || got[0].change.AddFolder != "" || got[0].change.RemoveFolder != "" || got[0].change.Rules != nil {
 		t.Fatalf("Enter sent %+v", got)
 	}
 	edit("Income tax", "Taxes", func() { r.tt.Key(0, ui.KeyTab) })
@@ -192,7 +192,7 @@ func TestARefusedNameIsSaidBesideTheName(t *testing.T) {
 }
 
 // The folders are added with the system's dialog and taken off with Remove,
-// which sends the list that is left and touches nothing else.
+// which send the one folder and touch nothing else.
 func TestAddingAndRemovingAFolder(t *testing.T) {
 	r := spaceView(t, "taxes")
 	if err := r.tt.Click("Add folder…"); err != nil {
@@ -200,19 +200,19 @@ func TestAddingAndRemovingAFolder(t *testing.T) {
 	}
 	r.until("the folder shows and is sent", func() bool { return r.shows("~/Desktop") && len(r.daemon.spaces.sent()) == 1 })
 	got := r.daemon.spaces.sent()
-	if len(got) != 1 || got[0].change.Folders == nil || !slices.Equal(*got[0].change.Folders, []string{"~/Receipts", "~/Downloads", "/Volumes/Backup/Scans", "/Users/sam/Desktop"}) {
+	if len(got) != 1 || got[0].change != (contract.ChangeWorkspace{AddFolder: "/Users/sam/Desktop"}) {
 		t.Fatalf("Add folder sent %+v", got)
 	}
 	r.clickBeside("~/Downloads", "Remove")
 	r.until("the folder goes and the change is sent", func() bool { return !r.shows("~/Downloads") && len(r.daemon.spaces.sent()) == 2 })
 	got = r.daemon.spaces.sent()
-	if len(got) != 2 || !slices.Equal(*got[1].change.Folders, []string{"~/Receipts", "/Volumes/Backup/Scans", "/Users/sam/Desktop"}) {
+	if len(got) != 2 || got[1].change != (contract.ChangeWorkspace{RemoveFolder: "~/Downloads"}) {
 		t.Fatalf("Remove sent %+v", got)
 	}
 }
 
 // A folder that is there offers Reveal in Finder, and a missing one does
-// not. Removing the last folder sends an empty list, not none.
+// not. Removing the last folder leaves none.
 func TestRevealAFolderAndRemoveTheLast(t *testing.T) {
 	r := spaceSide(t)
 	r.daemon.spaces.set(func(f *fakeSpaces) {
@@ -245,8 +245,8 @@ func TestRevealAFolderAndRemoveTheLast(t *testing.T) {
 	}
 	r.until("no folder is left", func() bool { return r.shows("No folders yet") && len(r.daemon.spaces.sent()) == before+2 })
 	last := r.daemon.spaces.sent()
-	if f := last[len(last)-1].change.Folders; f == nil || len(*f) != 0 {
-		t.Errorf("the last Remove sent %v, want an empty list", f)
+	if f := last[len(last)-1].change.RemoveFolder; f != "/Volumes/Backup/Scans" {
+		t.Errorf("the last Remove sent %q, want the last folder", f)
 	}
 }
 
@@ -403,7 +403,8 @@ func TestTwoFoldersRemovedInARow(t *testing.T) {
 	r.clickBeside("/b/B2", "Remove")
 	let()
 	r.until("the second change goes", func() bool { return len(r.daemon.spaces.sent()) == 2 })
-	if got := *r.daemon.spaces.sent()[1].change.Folders; !slices.Equal(got, []string{"/c/C3"}) {
-		t.Errorf("the second change leaves %q", got)
+	r.until("the first folder stays gone", func() bool { return !r.shows("A1") && !r.shows("B2") && r.shows("C3") })
+	if got := r.daemon.spaces.sent()[1].change.RemoveFolder; got != "/b/B2" {
+		t.Errorf("the second change takes %q away", got)
 	}
 }

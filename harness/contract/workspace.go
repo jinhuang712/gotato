@@ -79,8 +79,13 @@ type NewWorkspace struct {
 type ChangeWorkspace struct {
 	// Name renames the Workspace, and leaves its directory as it is.
 	Name *string `json:"name,omitempty"`
-	// Folders replaces the whole list of folders; an empty list binds none.
-	Folders *[]string `json:"folders,omitempty"`
+	// AddFolder binds a folder more, absolute or starting with "~/". One that
+	// is bound already stays as it is. The Agent changes the list too, so a
+	// change says what it adds or takes away and never the whole list.
+	AddFolder string `json:"add_folder,omitempty"`
+	// RemoveFolder binds a folder no longer, and leaves the folder itself
+	// alone. One that is not bound changes nothing.
+	RemoveFolder string `json:"remove_folder,omitempty"`
 	// Rules replaces the text of AGENTS.md.
 	Rules *ChangeRules `json:"rules,omitempty"`
 }

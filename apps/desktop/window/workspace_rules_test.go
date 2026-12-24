@@ -58,7 +58,7 @@ func TestRulesAreSavedAfterAPause(t *testing.T) {
 	r.tt.Advance(200 * time.Millisecond)
 	got := r.wantSent(1)
 	want := &struct{ from, text string }{taxesSpace().Rules, "Be brief. Ask first."}
-	if c := got[0].change.Rules; c == nil || c.From != want.from || c.Text != want.text || got[0].change.Name != nil || got[0].change.Folders != nil {
+	if c := got[0].change.Rules; c == nil || c.From != want.from || c.Text != want.text || got[0].change.Name != nil || got[0].change.AddFolder != "" || got[0].change.RemoveFolder != "" {
 		t.Errorf("the change is %+v, want rules from %q to %q", got[0].change, want.from, want.text)
 	}
 	if r.daemon.spaces.taxRules() != want.text {

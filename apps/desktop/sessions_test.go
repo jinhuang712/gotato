@@ -162,8 +162,8 @@ func TestTheOpenViewFollowsTheAgent(t *testing.T) {
 	d, _ := newDay(t)
 	receipts := d.folder("receipts", map[string]string{"AGENTS.md": "Hello."})
 	w := d.space("Taxes", d.workspace)
-	name, folders := "Income tax", []string{d.workspace, receipts}
-	d.changes(w.ID, contract.ChangeWorkspace{Name: &name, Folders: &folders, Rules: &contract.ChangeRules{Text: "Answer in Danish."}})
+	name := "Income tax"
+	d.changes(w.ID, contract.ChangeWorkspace{Name: &name, AddFolder: receipts, Rules: &contract.ChangeRules{Text: "Answer in Danish."}})
 	d.until("Income tax", "receipts")
 	d.showsRules("Answer in Danish.")
 

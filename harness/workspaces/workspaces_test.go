@@ -185,11 +185,11 @@ func TestAFolderThatIsNotAbsoluteIsRefusedAndReported(t *testing.T) {
 	}
 	info := d.create(t, "Good", "/one")
 	for _, bad := range []string{"relative", "~x"} {
-		if _, err := d.Change(info.ID, contract.ChangeWorkspace{Folders: &[]string{"/two", bad}}); !errors.Is(err, ErrInvalid) {
+		if _, err := d.Change(info.ID, contract.ChangeWorkspace{AddFolder: bad}); !errors.Is(err, ErrInvalid) {
 			t.Errorf("Change with folder %q: %v, want ErrInvalid", bad, err)
 		}
 	}
-	if got := d.file(t, info.ID, "workspace.json"); !strings.Contains(got, `"/one"`) || strings.Contains(got, "/two") {
+	if got := d.file(t, info.ID, "workspace.json"); !strings.Contains(got, `"/one"`) || strings.Contains(got, "relative") {
 		t.Errorf("a refused change wrote workspace.json:\n%s", got)
 	}
 
@@ -310,17 +310,12 @@ func TestChangeRenamesAndKeepsTheRest(t *testing.T) {
 		t.Errorf("the folders a change did not give were rewritten: %s", doc["folders"])
 	}
 
-	folders := []string{"~/a", "/two"}
-	got, err = d.Change(info.ID, contract.ChangeWorkspace{Folders: &folders})
+	got, err = d.Change(info.ID, contract.ChangeWorkspace{AddFolder: "~/a"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Name != "Receipts" || !slices.Equal(folderPaths(got), folders) {
-		t.Errorf("after the folders: %+v", got)
-	}
-	none := []string{}
-	if got, err = d.Change(info.ID, contract.ChangeWorkspace{Folders: &none}); err != nil || len(got.Folders) != 0 {
-		t.Errorf("binding none: %+v, %v", got, err)
+	if got.Name != "Receipts" || folderPaths(got)[len(got.Folders)-1] != "~/a" || !strings.Contains(d.file(t, info.ID, "workspace.json"), "relative") {
+		t.Errorf("after a folder more: %+v", got)
 	}
 	if entries, _ := os.ReadDir(info.Dir); len(entries) != 1 {
 		t.Errorf("the directory holds %d files after the writes, want workspace.json alone", len(entries))
@@ -344,6 +339,39 @@ func TestABoundFolderHasItsRealPath(t *testing.T) {
 	}
 }
 
+// A folder is added and taken away in the list as the file has it now, which
+// the Agent may have changed since a Client read it. A folder is known by any path
+// that leads to it.
+func TestAFolderIsAddedAndRemovedAlone(t *testing.T) {
+	d := newDesk(t)
+	real, link := t.TempDir(), filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	info := d.create(t, "Taxes", "/one")
+	d.write(t, info.ID, "workspace.json", `{"name": "Taxes", "folders": ["/one", "/agents", 7, "`+link+`"]}`)
+	for _, step := range []struct {
+		name   string
+		change contract.ChangeWorkspace
+		want   []string
+	}{
+		{"one more", contract.ChangeWorkspace{AddFolder: "/two/"}, []string{"/one", "/agents", link, "/two"}},
+		{"one that is bound", contract.ChangeWorkspace{AddFolder: "/one"}, []string{"/one", "/agents", link, "/two"}},
+		{"one that is bound by a link", contract.ChangeWorkspace{AddFolder: real}, []string{"/one", "/agents", link, "/two"}},
+		{"one less", contract.ChangeWorkspace{RemoveFolder: "/one"}, []string{"/agents", link, "/two"}},
+		{"one that is not bound", contract.ChangeWorkspace{RemoveFolder: "/one"}, []string{"/agents", link, "/two"}},
+		{"one by its other path", contract.ChangeWorkspace{RemoveFolder: real}, []string{"/agents", "/two"}},
+	} {
+		got, err := d.Change(info.ID, step.change)
+		if err != nil || !slices.Equal(folderPaths(got), step.want) {
+			t.Errorf("%s: folders = %v, %v, want %v", step.name, folderPaths(got), err, step.want)
+		}
+	}
+	if got := d.file(t, info.ID, "workspace.json"); !strings.Contains(got, "7") {
+		t.Errorf("what nobody asked to change is gone:\n%s", got)
+	}
+}
+
 // Two Daemons that change one Workspace at once lose no change, and the text
 // around it stays as the person wrote it.
 func TestTwoStoresLoseNoChange(t *testing.T) {
@@ -352,9 +380,9 @@ func TestTwoStoresLoseNoChange(t *testing.T) {
 	peer := New(Config{GlobalDir: d.global, Home: d.home})
 	for i := range 10 {
 		d.write(t, info.ID, "workspace.json", `{"note": "a & b",  "name": "Old", "folders": []}`)
-		name, folders := fmt.Sprint("New ", i), []string{"/one"}
+		name := fmt.Sprint("New ", i)
 		var wg sync.WaitGroup
-		for s, c := range map[*Store]contract.ChangeWorkspace{d.Store: {Name: &name}, peer: {Folders: &folders}} {
+		for s, c := range map[*Store]contract.ChangeWorkspace{d.Store: {Name: &name}, peer: {AddFolder: "/one"}} {
 			wg.Go(func() {
 				if _, err := s.Change(info.ID, c); err != nil {
 					t.Error(err)
