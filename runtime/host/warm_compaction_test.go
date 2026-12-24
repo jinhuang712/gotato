@@ -272,3 +272,20 @@ func TestIdleCompactionDropsACopyAnotherInstanceReplaced(t *testing.T) {
 		t.Fatalf("session_unloaded = %v with %d warm Sessions, want [taken_over] and 0", got, a.WarmSessions())
 	}
 }
+
+// A store that fails the look at the head says nothing of the copy: the idle
+// compaction is skipped, and the copy stays for the next Run.
+func TestIdleCompactionKeepsACopyTheStoreSaidNothingOf(t *testing.T) {
+	t.Parallel()
+	clock := newFakeClock()
+	st := &faultStore{StoreParts: testkit.PartsOf(testkit.MemStore())}
+	runner := warmInstance(t, testkit.AsStore(st), "a", clock, warmAgent{testkit.EchoModel{}, host.WarmPolicy{}})
+	first := runOn(t, runner, "", "one")
+	st.fail("Log", true)
+	clock.Advance(55 * time.Minute)
+	if runner.WarmSessions() != 1 {
+		t.Fatal("the copy was dropped for one failed read")
+	}
+	st.fail("Log", false)
+	runOn(t, runner, first.SessionID, "two")
+}
