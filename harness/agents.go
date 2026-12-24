@@ -123,16 +123,6 @@ func (h *Harness) noteModelChange(ctx context.Context, id, wrote, model string) 
 	return h.office.Send(ctx, letter)
 }
 
-// shownModel is a Session's model as the list names it: by its whole ID,
-// also for a Session stored before IDs named providers.
-func (h *Harness) shownModel(model string) string {
-	if model == "" || strings.Contains(model, "/") {
-		return model
-	}
-	whole, _, _ := h.models.Choose(model, "")
-	return cmp.Or(whole, model)
-}
-
 // ensureProfile registers the profile of a model and an effort the first time
 // it is named, and again when its model states other facts or the person
 // another soft ceiling, and returns its name.

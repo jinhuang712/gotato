@@ -106,7 +106,7 @@ func longSession(compactions int, again func(i int) int) []core.Event {
 func readAll(sessions ...[]core.Event) []History {
 	var out []History
 	for _, events := range sessions {
-		out = append(out, Read(events, func(model string) string { return model }))
+		out = append(out, Read(events))
 	}
 	return out
 }

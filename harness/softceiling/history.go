@@ -51,10 +51,9 @@ type request struct {
 	startsRun, afterCompaction, startsAnew bool
 }
 
-// Read reads a Session's stored Events, in order. whole gives the ID of a model
-// that a Session stored before IDs named providers kept without one.
-func Read(events []core.Event, whole func(model string) string) History {
-	r := reader{whole: whole, calls: map[models.ToolCallID]float64{}, known: map[string]bool{}}
+// Read reads a Session's stored Events, in order.
+func Read(events []core.Event) History {
+	r := reader{calls: map[models.ToolCallID]float64{}, known: map[string]bool{}}
 	r.next.startsAnew = true
 	for _, event := range events {
 		r.see(event)
@@ -66,7 +65,6 @@ func Read(events []core.Event, whole func(model string) string) History {
 type reader struct {
 	History
 
-	whole func(model string) string
 	// created is when the Session was. A fork holds the Events of the Session
 	// it was made from, which are older and counted there.
 	created, ended time.Time
@@ -120,8 +118,7 @@ func (r *reader) see(event core.Event) {
 
 func (r *reader) profile(name string) {
 	if name != "" {
-		model, _ := contract.ParseProfile(name)
-		r.model = r.whole(model)
+		r.model, _ = contract.ParseProfile(name)
 	}
 }
 

@@ -75,33 +75,6 @@ func TestRefreshReplacesTheCatalog(t *testing.T) {
 	}
 }
 
-// A Session stored before model IDs named providers lists under its whole
-// ID, and its next Run uses the model of the provider connected.
-func TestAnOldModelIDResolves(t *testing.T) {
-	t.Parallel()
-	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), nil)
-	old, err := r.h.ensureProfile("claude-opus-5-5", "low")
-	if err != nil {
-		t.Fatal(err)
-	}
-	info, err := r.h.Runner().CreateSession(t.Context(), host.CreateSessionRequest{
-		Agent: old, Metadata: map[string]string{contract.SessionWorkspace: t.TempDir()},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := r.session(info.ID); got.Model != "anthropic/claude-opus-5-5" || got.Effort != "low" {
-		t.Errorf("old session lists as %s@%s", got.Model, got.Effort)
-	}
-	if status, code := r.prompt(info.ID, contract.Prompt{Text: "hi"}); status != http.StatusAccepted {
-		t.Fatalf("prompt = %d %s", status, code)
-	}
-	testkit.Eventually(t, "the run", func() bool { return r.runsEnded(info.ID, core.RunStatusCompleted) == 1 })
-	if agent := r.metadata(info.ID)["gotato.agent"]; agent != "anthropic/claude-opus-5-5@low" {
-		t.Errorf("gotato.agent = %q, want the whole ID", agent)
-	}
-}
-
 // A soft ceiling the person states for a model in the models file is the
 // Session's, from the next Run on, and a negative one turns it off; a model the
 // file states none for keeps its own.

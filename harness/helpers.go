@@ -107,7 +107,7 @@ func (h *Harness) requestsOf(ctx context.Context, info record.Info) ([]helperReq
 	if err != nil {
 		return nil, err
 	}
-	requests := h.readRequests(events)
+	requests := readRequests(events)
 	if h.helped.sessions == nil || len(h.helped.sessions) >= helperReadMost {
 		// [LIVENESS] what was read is dropped at a bound, so a long-lived Daemon does not keep every helper it ever showed.
 		h.helped.sessions = map[string]helperWork{}
@@ -117,7 +117,7 @@ func (h *Harness) requestsOf(ctx context.Context, info record.Info) ([]helperReq
 }
 
 // readRequests folds a helper's Events into its requests, a compaction's too.
-func (h *Harness) readRequests(events []core.Event) []helperRequest {
+func readRequests(events []core.Event) []helperRequest {
 	state := timeline.New()
 	for _, event := range events {
 		state.Apply(event)
@@ -125,7 +125,7 @@ func (h *Harness) readRequests(events []core.Event) []helperRequest {
 	var out []helperRequest
 	for _, request := range state.Requests() {
 		if request.Usage != (models.Usage{}) {
-			out = append(out, helperRequest{model: h.shownModel(request.ModelID()), usage: request.Usage})
+			out = append(out, helperRequest{model: request.ModelID(), usage: request.Usage})
 		}
 	}
 	return out
