@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"sync"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -12,14 +14,26 @@ import (
 
 // eventStream writes server-sent events. Every method hands what it wrote to
 // the network at once, through any middleware's writer that can be unwrapped.
+// From start to end it also keeps itself alive: a stream on which nothing was
+// written for keepAlive gets a comment, which a client skips and a proxy with an
+// idle limit counts as traffic.
 type eventStream struct {
-	w       http.ResponseWriter
-	control *http.ResponseController
-	started bool
+	control   *http.ResponseController
+	keepAlive time.Duration
+	started   bool
+
+	// mu guards what follows, which the keep-alive writes from a goroutine of its
+	// own.
+	mu sync.Mutex
+	w  http.ResponseWriter
+	// idle sends the next keep-alive.
+	idle *time.Timer
+	// ended is set once the answer is over.
+	ended bool
 }
 
-func newEventStream(w http.ResponseWriter) *eventStream {
-	return &eventStream{w: w, control: http.NewResponseController(w)}
+func newEventStream(w http.ResponseWriter, keepAlive time.Duration) *eventStream {
+	return &eventStream{w: w, control: http.NewResponseController(w), keepAlive: keepAlive}
 }
 
 // start sends the status and the headers of a stream. Only the first call does
@@ -36,6 +50,20 @@ func (s *eventStream) start() {
 	header.Set("X-Accel-Buffering", "no")
 	s.w.WriteHeader(http.StatusOK)
 	s.flush()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// A keep-alive that cannot be written has no reader, and ends the request.
+	s.idle = time.AfterFunc(s.keepAlive, func() { _ = s.write(": keepalive\n\n") })
+}
+
+// end stops the keep-alive. A handler calls it before it returns.
+func (s *eventStream) end() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ended = true
+	if s.idle != nil {
+		s.idle.Stop()
+	}
 }
 
 // event sends one Event. A stored Event carries its number as the id, which a
@@ -66,10 +94,11 @@ func (s *eventStream) send(name string, value any) error {
 // sendWithRetry is send with the wait, in milliseconds, that a browser's
 // EventSource takes before it reconnects.
 func (s *eventStream) sendWithRetry(name string, retryMS int64, value any) error {
-	if err := s.write("retry: %d\n", retryMS); err != nil {
+	data, err := json.Marshal(value)
+	if err != nil {
 		return err
 	}
-	return s.send(name, value)
+	return s.write("retry: %d\nevent: %s\ndata: %s\n\n", retryMS, name, data)
 }
 
 // reconnect sends the advice to reconnect: the retry field and the data say the
@@ -78,15 +107,19 @@ func (s *eventStream) reconnect(hint *host.Reconnect) error {
 	return s.sendWithRetry("reconnect", hint.RetryAfterMS, hint)
 }
 
-// keepAlive sends a comment, which a client skips and a proxy with an idle
-// limit counts as traffic.
-func (s *eventStream) keepAlive() error { return s.write(": keepalive\n\n") }
-
+// write sends one whole frame, and puts the next keep-alive off.
 func (s *eventStream) write(format string, args ...any) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// [CONCURRENCY] a keep-alive that comes due as the handler returns must not write to an answer that is over.
+	if s.ended {
+		return nil
+	}
 	if _, err := fmt.Fprintf(s.w, format, args...); err != nil {
 		return err
 	}
 	s.flush()
+	s.idle.Reset(s.keepAlive)
 	return nil
 }
 

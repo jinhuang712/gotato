@@ -1,7 +1,6 @@
 package http
 
 import (
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -65,7 +64,8 @@ func (h *Handler) sessionStream(w http.ResponseWriter, r *http.Request) error {
 	}
 	defer func() { _ = stream.Close() }()
 	w.Header().Set(RecordEpochHeader, stream.RecordEpoch)
-	out := newEventStream(w)
+	out := newEventStream(w, h.keepAlive)
+	defer out.end()
 	out.start()
 	// The first frame also sets the wait a browser uses after a lost
 	// connection, spread at random for each client.
@@ -73,35 +73,30 @@ func (h *Handler) sessionStream(w http.ResponseWriter, r *http.Request) error {
 	if err := out.sendWithRetry("stream", host.NewReconnect("").RetryAfterMS, start); err != nil {
 		return nil
 	}
-	for h.nextFrame(r.Context(), out, stream) {
+	for {
+		event, err := stream.Next(r.Context())
+		switch {
+		case r.Context().Err() != nil:
+			return nil
+		case err != nil:
+			endOf(out, stream, err)
+			return nil
+		}
+		if out.event(event) != nil {
+			return nil
+		}
 	}
-	return nil
 }
 
-// nextFrame waits for the stream's next Event, at most as long as the
-// keep-alive, and sends the frame for what came. It reports whether the stream
-// goes on.
-func (h *Handler) nextFrame(ctx context.Context, out *eventStream, stream *host.SessionStream) bool {
-	next, cancel := context.WithTimeout(ctx, h.keepAlive)
-	defer cancel()
-	event, err := stream.Next(next)
-	switch {
-	case err == nil:
-		return out.event(event) == nil
-	case ctx.Err() != nil:
-		return false
-	// [FAILURE-CLASS] only the timer of this call is a keep-alive; a store's own deadline error is a failure.
-	case next.Err() != nil && errors.Is(err, context.DeadlineExceeded):
-		return out.keepAlive() == nil
-	case errors.Is(err, io.EOF):
-		if hint := stream.Reconnect(); hint != nil {
-			// The stream is over, whether or not the client still reads it.
-			_ = out.reconnect(hint)
-		}
-		return false
-	default:
-		// The stream is over, whether or not the client still reads it.
+// endOf sends the last frame of a Session's stream that ended with err: advice
+// to reconnect when that cures it, or the error. The stream is over, whether or
+// not the client still reads it.
+func endOf(out *eventStream, stream *host.SessionStream, err error) {
+	if !errors.Is(err, io.EOF) {
 		_ = out.send("error", failureOf(err).body)
-		return false
+		return
+	}
+	if hint := stream.Reconnect(); hint != nil {
+		_ = out.reconnect(hint)
 	}
 }

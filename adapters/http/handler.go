@@ -143,9 +143,9 @@ func WithMaxBody(n int64) Option {
 	}
 }
 
-// WithKeepAlive sets how long an idle Session stream waits before it sends a
-// comment line, so a proxy with an idle limit does not cut it. The default is
-// 15 seconds. A value of zero or less keeps it.
+// WithKeepAlive sets how long a stream of a Session or of a Run stays silent
+// before it sends a comment line, so a proxy with an idle limit does not cut it.
+// The default is 15 seconds. A value of zero or less keeps it.
 func WithKeepAlive(d time.Duration) Option {
 	return func(h *Handler) {
 		if d > 0 {

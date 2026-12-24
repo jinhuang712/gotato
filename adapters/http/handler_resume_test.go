@@ -255,6 +255,44 @@ func TestSessionStreamSendsKeepaliveComments(t *testing.T) {
 	}
 }
 
+// The stream of a Run sends the comment too while its model says nothing: a
+// proxy that cut it would cancel the Run.
+func TestRunStreamSendsKeepaliveComments(t *testing.T) {
+	slow := &drainGate{gate: make(chan struct{}), started: make(chan struct{}, 1)}
+	runner, err := host.New(workload.WithAgents(host.Config{Store: testkit.MemStore()}, []profile.AgentProfile{{Name: "echo", Model: slow}}...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(httpapi.New(runner, httpapi.WithKeepAlive(30*time.Millisecond)))
+	t.Cleanup(server.Close)
+	created, err := runner.CreateSession(context.Background(), host.CreateSessionRequest{Agent: "echo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.Post(server.URL+"/v1/sessions/"+created.ID+"/runs/stream", "application/json", strings.NewReader(`{"prompt":"hi"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	f := newFrames(response.Body)
+	comments := 0
+	for {
+		fr, err := f.next()
+		if err != nil {
+			t.Fatalf("the stream ended after %d comments: %v", comments, err)
+		}
+		if fr.event == "result" {
+			break
+		}
+		if !fr.comment {
+			continue
+		}
+		if comments++; comments == 2 {
+			close(slow.gate)
+		}
+	}
+}
+
 // timeoutLogStore fails the log read with an error that wraps DeadlineExceeded once armed.
 type timeoutLogStore struct {
 	testkit.StoreParts
