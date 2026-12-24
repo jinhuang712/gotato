@@ -33,5 +33,10 @@ func main() {
 //
 // [LIVENESS] each program leads a group of its own, so a signal that ended the command alone would leave an agent on a paid model.
 func untilStopped() (context.Context, context.CancelFunc) {
-	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	stops := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	// Under nohup the hangup is ignored, and a Notify for it would end that.
+	if !signal.Ignored(syscall.SIGHUP) {
+		stops = append(stops, syscall.SIGHUP)
+	}
+	return signal.NotifyContext(context.Background(), stops...)
 }
