@@ -44,13 +44,20 @@ func (r *Runner) claimWarm(ctx context.Context, entry *warm.Entry[*warmCopy], wa
 	return c, err
 }
 
-// checkCopy reports whether a warm copy is what the store holds. One that is
-// not leaves memory. When the caller gave up, or the store does not show it the
-// Session, that is the error, and the copy stays: it says nothing of the copy,
-// and a caller the store refuses must not drop the owner's.
+// checkCopy reports whether a warm copy is what the store holds, and may be
+// claimed under the name this Instance has now. One that is not leaves memory.
+// When the caller gave up, or the store does not show it the Session, that is
+// the error, and the copy stays: it says nothing of the copy, and a caller the
+// store refuses must not drop the owner's.
 // [LIMITATION] a refusal and a delete both read as not found, so a Session deleted elsewhere stays warm until its TTL.
 func (r *Runner) checkCopy(ctx context.Context, entry *warm.Entry[*warmCopy]) (current bool, err error) {
-	stale, err := entry.Value.writer.Stale(ctx)
+	writer := entry.Value.writer
+	if writer.Record().Claim().Instance != r.id() {
+		// The copy resumes under the name of a row that expired.
+		r.dropCopy(entry, core.UnloadWhyLivenessLapsed)
+		return false, nil
+	}
+	stale, err := writer.Stale(ctx)
 	switch {
 	case ctx.Err() != nil:
 		return false, ctx.Err()

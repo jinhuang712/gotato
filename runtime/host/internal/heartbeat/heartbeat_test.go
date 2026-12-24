@@ -22,6 +22,8 @@ type flaky struct {
 	down  atomic.Bool
 	// expire makes a renewal of the named row answer store.ErrExpired.
 	expire atomic.Value
+	// removing is told of a row before it is removed.
+	removing func(name string)
 }
 
 func (f *flaky) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
@@ -33,6 +35,8 @@ func (f *flaky) Beat(ctx context.Context, row store.InstanceRow, ttl time.Durati
 	}
 	if ttl > 0 {
 		f.beats.Add(1)
+	} else if f.removing != nil {
+		f.removing(row.ID)
 	}
 	return f.Liveness.Beat(ctx, row, ttl)
 }
@@ -142,6 +146,27 @@ func TestExpiredRowTakesANewNameAndRefusesTheOldOne(t *testing.T) {
 	}
 	if state, _ := st.Instance(ctx, row.Name()); !state.Alive {
 		t.Fatal("the new name has no live row")
+	}
+}
+
+// The copies of the old name are of no use from the moment the new name is in
+// force, so they go before the Row asks the store for anything more.
+func TestTheRenameIsToldBeforeTheOldRowIsRemoved(t *testing.T) {
+	ctx := context.Background()
+	c := clocktest.New(time.Unix(1000, 0))
+	st := &flaky{Liveness: store.NewMemoryStore()}
+	rec := &recorder{}
+	row := New(rec.config(st, c))
+	t.Cleanup(func() { _ = row.Close(ctx) })
+	if err := row.Live(ctx); err != nil {
+		t.Fatal(err)
+	}
+	told := -1
+	st.removing = func(string) { told = rec.renamed }
+	st.expire.Store(row.Name())
+	c.Advance(3 * time.Second)
+	if told != 1 {
+		t.Fatalf("%d renames were told when the old row was removed, want 1", told)
 	}
 }
 

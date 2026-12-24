@@ -258,12 +258,11 @@ func (r *Row) reregister(ctx context.Context, old store.InstanceRow) error {
 	r.reported = false
 	r.last = beat
 	r.mu.Unlock()
-	// [LIMITATION] the removal is best effort: an expired row that stays is not alive, only kept.
-	_ = r.remove(ctx, old.ID)
-	// A warm copy holds no Claim, but resumes with the old name.
 	if r.cfg.OnRename != nil {
 		r.cfg.OnRename()
 	}
+	// [LIMITATION] the removal is best effort: an expired row that stays is not alive, only kept.
+	_ = r.remove(ctx, old.ID)
 	return nil
 }
 
