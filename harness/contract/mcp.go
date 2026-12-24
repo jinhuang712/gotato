@@ -100,7 +100,7 @@ type MCPServerInfo struct {
 	Disabled    bool     `json:"disabled,omitempty"`
 	State       MCPState `json:"state"`
 	// Error says why the last connect or listing failed, when State is
-	// MCPStateFailed.
+	// MCPStateFailed. It does not say the Name again.
 	Error string `json:"error,omitempty"`
 	// Tools are the tools the server listed at its last connect, by the name
 	// the server gives them; empty before it ever connected.

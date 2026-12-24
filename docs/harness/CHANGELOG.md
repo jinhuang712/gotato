@@ -247,6 +247,8 @@ The log of a background task stops at 64 MiB and says so in its last line, and a
 
 The room for the images of one result goes to the smallest first, and a larger one is shrunk until it fits. A screenshot beside some icons became a line of text though most of the room was free.
 
+Breaking HTTP change. `error` of an MCP server in a list no longer repeats its name. Before `"mcp notes: connect: connection refused"`, now `"connect: connection refused"`, beside `name`.
+
 <a id="harness-changelog-configuration"></a>
 ### Configuration
 

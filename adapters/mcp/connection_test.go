@@ -207,7 +207,7 @@ func TestAConnectAfterCloseEndsOutsideTheLock(t *testing.T) {
 		t.Error("the ToolSet stood still while the connection closed")
 	}
 	close(slow.closed)
-	if err := <-done; err == nil || !strings.Contains(err.Error(), "closed") {
+	if err := <-done; err == nil || err.Error() != "ToolSet is closed" {
 		t.Fatalf("the listing = %v, want the ToolSet to be closed", err)
 	}
 }

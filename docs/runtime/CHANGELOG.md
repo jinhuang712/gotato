@@ -143,6 +143,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: A profile whose compaction names a time zone that other Instances cannot look up, such as `time.Local`, has no document (`profile.ErrNotData`); it was written as UTC or under a name that reading it refuses.
 - Breaking: `host.RunRejected.Why` is a `host.RunRejectedWhy` and `host.RunWaiting.Why` a `host.RunWaitingWhy`, each with a constant for every reason; each was a `string`. The JSON is the same.
 - Fixed: `profile.EncodeAgentProfile` returns `ErrNotData` for a profile with no `ModelName`; it wrote a document that no Catalog can read.
+- Breaking: The error of `mcp.ToolSet.Tools` leaves out the name of the ToolSet, which its caller has. Before `mcp notes: connect: …`, now `connect: …`. The error of a call names the tool, also when no connection was made for it: `mcp notes.search: connect: …`.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo

@@ -124,7 +124,7 @@ func NewToolSet(name string, transport Transport, options ...ToolSetOption) (*To
 	if !s.cfg.defaultEffect.Valid() {
 		return nil, fmt.Errorf("mcp: unknown default Effect %q", s.cfg.defaultEffect)
 	}
-	s.conn = &connection{name: name, transport: transport, timeout: s.cfg.connectTimeout, progress: s.forwardProgress}
+	s.conn = &connection{transport: transport, timeout: s.cfg.connectTimeout, progress: s.forwardProgress}
 	return s, nil
 }
 
@@ -173,7 +173,8 @@ func (s *ToolSet) forwardProgress(_ context.Context, req *sdk.ProgressNotificati
 }
 
 // Tools implements models.ToolSet: it lists the server's tools. A failure
-// leaves the ToolSet unavailable for the Run that asked.
+// leaves the ToolSet unavailable for the Run that asked, and its error leaves out
+// the name of the ToolSet, which the caller has.
 func (s *ToolSet) Tools(ctx context.Context) ([]models.Tool, error) {
 	if last := s.conn.last(); last != nil {
 		if kept := last.current(); kept != nil && time.Since(kept.readAt) < s.cfg.cacheTTL {

@@ -2,7 +2,6 @@ package mcppool
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"strings"
 
@@ -89,7 +88,7 @@ func (s *server) list(caller context.Context, set *mcp.ToolSet) ([]models.Tool, 
 				}
 			})
 		}
-		return nil, errors.New(text)
+		return nil, s.named(text)
 	}
 	s.update(func() { s.keep(set, tools) })
 	return tools, nil

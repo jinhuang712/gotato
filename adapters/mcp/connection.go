@@ -14,8 +14,6 @@ import (
 // connection owns the one link that the Sessions of a ToolSet share: it makes
 // the link at the first use, makes another when that one is gone, and ends it.
 type connection struct {
-	// name is the ToolSet's, for the errors.
-	name      string
 	transport Transport
 	// timeout bounds one connect; not above zero means no bound.
 	timeout time.Duration
@@ -116,7 +114,8 @@ func (c *connection) close() error {
 	return l.session.Close()
 }
 
-func (c *connection) closedError() error { return fmt.Errorf("mcp %s: ToolSet is closed", c.name) }
+// errClosed is why a closed ToolSet makes no link.
+var errClosed = errors.New("ToolSet is closed")
 
 // connect returns the live link, making it when there is none. A server that
 // never answers holds neither another caller, who waits only as long as its own
@@ -130,7 +129,7 @@ func (c *connection) connect(ctx context.Context) (*link, error) {
 		select {
 		case <-attempt.done:
 		case <-ctx.Done():
-			return nil, fmt.Errorf("mcp %s: connect: %w", c.name, ctx.Err())
+			return nil, fmt.Errorf("connect: %w", ctx.Err())
 		}
 		if !attempt.abandoned || ctx.Err() != nil {
 			return attempt.link, attempt.err
@@ -145,7 +144,7 @@ func (c *connection) join(ctx context.Context) (*link, *connectAttempt, error) {
 	if c.closed || c.live || c.connecting != nil {
 		defer c.mu.Unlock()
 		if c.closed {
-			return nil, nil, c.closedError()
+			return nil, nil, errClosed
 		}
 		if c.live {
 			return c.link, nil, nil
@@ -176,7 +175,7 @@ func (c *connection) make(ctx context.Context, attempt *connectAttempt) {
 	}
 	c.mu.Unlock()
 	if late {
-		attempt.link, attempt.err = nil, c.closedError()
+		attempt.link, attempt.err = nil, errClosed
 		// [LIVENESS] the end of a subprocess takes seconds, so it is not waited for under the lock.
 		_ = l.session.Close()
 	}
@@ -208,7 +207,7 @@ func (c *connection) dial(ctx context.Context) (*link, error) {
 	transport := c.transport()
 	session, err := connectWithin(dialCtx, client, transport)
 	if err != nil {
-		return nil, fmt.Errorf("mcp %s: connect: %w", c.name, err)
+		return nil, fmt.Errorf("connect: %w", err)
 	}
 	l.session = session
 	if command, ok := transport.(*commandTransport); ok && command.Command.Process != nil {

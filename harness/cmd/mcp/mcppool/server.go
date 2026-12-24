@@ -49,8 +49,10 @@ type server struct {
 	// stops because it is part of the prompt.
 	description string
 	state       contract.MCPState
-	errText     string
-	known       []contract.MCPTool
+	// errText is why the server failed, without its name, which stands beside it
+	// in the list.
+	errText string
+	known   []contract.MCPTool
 }
 
 // newServer is the server of a definition, not started.
@@ -101,6 +103,10 @@ func (s *server) scrub(text string) string {
 	return text
 }
 
+// named is an error of the server that says why, for one who reads it with no name
+// beside it.
+func (s *server) named(why string) error { return fmt.Errorf("mcp %s: %s", s.def.Name, why) }
+
 // begin counts one call in flight and returns the ToolSet, started when it
 // was stopped. A retired server still serves the Runs that hold it; once none
 // does it answers with an error, and a Run goes on without it.
@@ -113,17 +119,17 @@ func (s *server) begin() (set *mcp.ToolSet, err error) {
 func (s *server) beginLocked() (*mcp.ToolSet, error) {
 	p := s.pool
 	if p.closed {
-		return nil, fmt.Errorf("mcp %s: the servers are closed", s.def.Name)
+		return nil, s.named("the servers are closed")
 	}
 	if s.retired && s.holders == 0 {
-		return nil, fmt.Errorf("mcp %s: the server was changed or removed; its tools come back at the next Run", s.def.Name)
+		return nil, s.named("the server was changed or removed; its tools come back at the next Run")
 	}
 	if s.set == nil {
 		set, err := newToolSet(s.def, s.description, p.connect)
 		if err != nil {
 			text := s.scrub(err.Error())
 			s.state, s.errText = contract.MCPStateFailed, text
-			return nil, errors.New(text)
+			return nil, s.named(text)
 		}
 		s.set, s.last = set, p.ending[s.def.Name]
 	}

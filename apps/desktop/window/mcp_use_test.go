@@ -39,7 +39,7 @@ func sessionServers() []contract.SessionMCPServer {
 	first.Process = &contract.MCPProcess{PID: 4128, MemoryBytes: 84 << 20, CPUPercent: 2.1}
 	return []contract.SessionMCPServer{
 		first, told(figma),
-		{Name: "tracker", Kind: contract.MCPKindHTTP, State: contract.MCPStateFailed, Error: "mcp tracker: the server answered 401"},
+		{Name: "tracker", Kind: contract.MCPKindHTTP, State: contract.MCPStateFailed, Error: "the server answered 401"},
 		{Name: "browser", Kind: contract.MCPKindStdio, State: contract.MCPStateIdle, Tools: []contract.MCPTool{{Name: "open"}, {Name: "click"}, {Name: "read"}}, Off: true},
 	}
 }

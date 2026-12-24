@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -152,6 +153,13 @@ func TestFailingServerFailsNoRun(t *testing.T) {
 	checked, err := p.Check(ctx, "bad")
 	if err != nil || checked.State != contract.MCPStateFailed || checked.Error == "" {
 		t.Errorf("Check(bad) = %+v, %v; want failed with its error", checked, err)
+	}
+	// The list has the name beside the error, and who lists the tools has not.
+	if strings.HasPrefix(checked.Error, "mcp") || !strings.HasPrefix(checked.Error, "connect: ") {
+		t.Errorf("the error of the server reads %q, want it without the name", checked.Error)
+	}
+	if _, err := named(t, sets, "bad").Tools(ctx); err == nil || err.Error() != "mcp bad: "+checked.Error {
+		t.Errorf("listing the tools = %v, want the name and %q", err, checked.Error)
 	}
 }
 

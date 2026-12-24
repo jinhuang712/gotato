@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -36,8 +35,7 @@ func standingOf(server contract.MCPServerInfo) mcpStanding {
 	words := mcpWords[server.State]
 	st := mcpStanding{state: server.State, word: words[0], short: words[1], tools: len(server.Tools)}
 	if server.State == contract.MCPStateFailed {
-		// The Daemon puts the server's name before the reason, which stands beside it.
-		st.why = capitalized(cmp.Or(strings.TrimPrefix(server.Error, "mcp "+server.Name+": "), "Could not connect"))
+		st.why = capitalized(cmp.Or(server.Error, "Could not connect"))
 	}
 	for _, tool := range server.Tools {
 		if !tool.Disabled {

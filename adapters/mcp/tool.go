@@ -93,6 +93,9 @@ func (t *tool) Execute(ctx context.Context, use models.ToolUse, progress models.
 		}
 		return nil
 	})
+	if _, named := errors.AsType[callError](err); err != nil && !named {
+		err = t.named(err)
+	}
 	if err != nil {
 		return models.ToolResult{}, err
 	}

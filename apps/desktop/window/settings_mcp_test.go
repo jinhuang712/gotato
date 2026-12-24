@@ -113,7 +113,7 @@ func mcpSample() contract.MCPServerList {
 				{Name: "delete_repository", Description: "Deletes a repository for good.", Tokens: 150, Disabled: true}}},
 		{Name: "notes", Kind: contract.MCPKindStdio, Command: "notes-mcp", Disabled: true, State: contract.MCPStateOff},
 		{Name: "tracker", Kind: contract.MCPKindHTTP, URL: "https://tracker.example/mcp", HeaderNames: []string{"Authorization"},
-			State: contract.MCPStateFailed, Error: "mcp tracker: the server answered 401"},
+			State: contract.MCPStateFailed, Error: "the server answered 401"},
 	}}
 }
 
@@ -298,7 +298,7 @@ func mcpPictured() contract.MCPServerList {
 				tool("get_file", "Reads a design file.", 1240), tool("get_comments", "Reads the comments of a file.", 340), tool("export_image", "Exports a frame as an image.", 460)}},
 		{Name: "notes", Kind: contract.MCPKindStdio, Command: "notes-mcp", Disabled: true, State: contract.MCPStateOff},
 		{Name: "tracker", Kind: contract.MCPKindHTTP, URL: "https://tracker.example/mcp", HeaderNames: []string{"Authorization"},
-			State: contract.MCPStateFailed, Error: "mcp tracker: the server answered 401"},
+			State: contract.MCPStateFailed, Error: "the server answered 401"},
 	}}
 }
 

@@ -2,7 +2,6 @@ package mcppool
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/models"
@@ -26,7 +25,7 @@ func (t *tool) Execute(ctx context.Context, use models.ToolUse, progress models.
 	defer t.server.end()
 	// [SECURITY] a server that stopped and started may have another tool under this name, which nobody allowed. One a Run holds does not stop.
 	if set != t.set {
-		return models.ToolResult{}, fmt.Errorf("mcp %s: the server stopped since the tool %s was listed", t.server.def.Name, t.Spec().ID)
+		return models.ToolResult{}, t.server.named("the server stopped since the tool " + t.Spec().ID + " was listed")
 	}
 	return t.Tool.Execute(ctx, use, progress)
 }

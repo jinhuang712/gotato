@@ -85,7 +85,7 @@ func (s *ToolSet) read(ctx context.Context, l *link) (*listing, error) {
 	var listed []*sdk.Tool
 	for t, err := range l.session.Tools(ctx, nil) {
 		if err != nil {
-			return nil, fmt.Errorf("mcp %s: list tools: %w", s.name, err)
+			return nil, fmt.Errorf("list tools: %w", err)
 		}
 		listed = append(listed, t)
 	}

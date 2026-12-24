@@ -377,6 +377,24 @@ func TestAFailedCallHasFixedPublicText(t *testing.T) {
 	}
 }
 
+// The error of a listing leaves out the ToolSet's name, which the caller has, and
+// that of a call names the tool, also when the ToolSet made no link for it.
+func TestTheErrorOfACallNamesItsTool(t *testing.T) {
+	t.Parallel()
+	set := newSet(t, inMemory(t, newServer()))
+	tools, err := set.Tools(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := set.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, err = toolNamed(t, tools, "echo").Execute(context.Background(), models.ToolUse{Arguments: []byte(`{"text":"hi"}`)}, nil)
+	if want := "mcp " + set.Spec().Name + ".echo: ToolSet is closed"; err == nil || err.Error() != want {
+		t.Errorf("the call failed with %v, want %q", err, want)
+	}
+}
+
 // field returns m[key] as a T, and fails the test, naming what it got, when it
 // is another type.
 func field[T any](t *testing.T, m map[string]any, key string) T {

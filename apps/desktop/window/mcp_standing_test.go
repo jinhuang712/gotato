@@ -25,7 +25,7 @@ func TestAnIdleServerIsIdleEverywhere(t *testing.T) {
 // A server that one conversation turned off is off there, whatever became of its
 // connection, and the list of the others is left alone.
 func TestAServerOffForAConversationIsOffThere(t *testing.T) {
-	server := contract.MCPServerInfo{Name: "tracker", State: contract.MCPStateFailed, Error: "mcp tracker: the server answered 401"}
+	server := contract.MCPServerInfo{Name: "tracker", State: contract.MCPStateFailed, Error: "the server answered 401"}
 	all := contract.MCPServerList{Servers: []contract.MCPServerInfo{server}}
 	here := mcpSummaryOf(withOff(all, []string{"tracker"}))
 	if here.failed != 0 || mcpSummaryOf(all).failure != "tracker" {
