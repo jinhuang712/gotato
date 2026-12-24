@@ -5,8 +5,15 @@ import (
 	"strings"
 )
 
-// maxDiffLines is the most lines on either side that lineCounts diffs.
-const maxDiffLines = 20000
+const (
+	// maxDiffDistance is the most changed lines that lineCounts counts one by
+	// one.
+	maxDiffDistance = 8000
+	// maxDiffSteps bounds the work of a count, a tenth of a second or so: what
+	// maxDiffDistance takes when no line is found again, and as much for the
+	// lines that are.
+	maxDiffSteps = maxDiffDistance * maxDiffDistance
+)
 
 // lineCounts returns how many lines a line diff from old to updated adds and
 // removes.
@@ -18,11 +25,11 @@ func lineCounts(old, updated string) (added, removed int) {
 	for len(a) > 0 && len(b) > 0 && a[len(a)-1] == b[len(b)-1] {
 		a, b = a[:len(a)-1], b[:len(b)-1]
 	}
-	// [LIMITATION] past the cap a diff costs too much, so every old line counts as removed and every new line as added.
-	if len(a) > maxDiffLines || len(b) > maxDiffLines {
+	d, ok := editDistance(a, b)
+	// [LIMITATION] past the bounds a diff costs too much, so every line from the first change to the last counts as removed and added.
+	if !ok {
 		return len(b), len(a)
 	}
-	d := editDistance(a, b)
 	added = (d + len(b) - len(a)) / 2
 	return added, d - added
 }
@@ -35,21 +42,27 @@ func splitLines(s string) []string { return slices.Collect(strings.Lines(s)) }
 func mostOf(part, whole int) bool { return 2*part > whole }
 
 // editDistance is the fewest lines to add and remove to turn a into b, by
-// Myers' greedy algorithm.
-func editDistance(a, b []string) int {
-	most := len(a) + len(b)
+// Myers' greedy algorithm, and false when it is past the bounds.
+func editDistance(a, b []string) (int, bool) {
+	most := min(len(a)+len(b), maxDiffDistance)
 	v := make([]int, 2*most+2)
+	steps := 0
 	for d := 0; d <= most; d++ {
 		for k := -d; k <= d; k += 2 {
-			x := furthest(v, most, k, d)
-			x = slide(a, b, x, x-k)
+			from := furthest(v, most, k, d)
+			x := slide(a, b, from, from-k)
 			v[most+k] = x
 			if x >= len(a) && x-k >= len(b) {
-				return d
+				return d, true
 			}
+			steps += 1 + x - from
+		}
+		// [LIVENESS] the work grows with the square of the lines that differ, and no call can be canceled in it.
+		if steps > maxDiffSteps {
+			return 0, false
 		}
 	}
-	return most
+	return 0, false
 }
 
 // furthest is where diagonal k starts on step d: one step down from diagonal

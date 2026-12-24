@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// lineCounts counts a line diff, and gives up past the line cap.
+// lineCounts counts a line diff, and gives up past the bound.
 func TestLineCounts(t *testing.T) {
 	cases := []struct {
 		old, new       string
@@ -24,12 +24,30 @@ func TestLineCounts(t *testing.T) {
 			t.Errorf("lineCounts(%q, %q) = +%d -%d, want +%d -%d", c.old, c.new, added, removed, c.added, c.removed)
 		}
 	}
-	big := numbered(maxDiffLines + 1)
+	big := numbered(1_000_000)
 	if added, removed := lineCounts(big, "x\n"+big); added != 1 || removed != 0 {
 		t.Errorf("common lines are not trimmed: +%d -%d", added, removed)
 	}
-	added, removed := lineCounts(big, strings.ReplaceAll(big, "line", "row"))
-	if added != maxDiffLines+1 || removed != maxDiffLines+1 {
-		t.Errorf("past the cap = +%d -%d", added, removed)
+	if added, removed := lineCounts(big, "x\n"+strings.Replace(big, "line 500000\n", "", 1)+"y\n"); added != 2 || removed != 1 {
+		t.Errorf("three changes far apart in a long file = +%d -%d, want +2 -1", added, removed)
+	}
+	replaced := numbered(maxDiffDistance)
+	added, removed := lineCounts(replaced, strings.ReplaceAll(replaced, "line", "row"))
+	if added != maxDiffDistance || removed != maxDiffDistance {
+		t.Errorf("past the bound = +%d -%d", added, removed)
+	}
+}
+
+// The work of a count is bounded, also where many lines are the same.
+func BenchmarkLineCountsAtTheBound(b *testing.B) {
+	for name, texts := range map[string][2]string{
+		"all differ": {numbered(20_000), strings.ReplaceAll(numbered(20_000), "line", "row")},
+		"one line":   {"x\n" + strings.Repeat("\n", 1_000_000) + "x\n", "y\n" + strings.Repeat("\n", 990_000) + "y\n"},
+	} {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				lineCounts(texts[0], texts[1])
+			}
+		})
 	}
 }
