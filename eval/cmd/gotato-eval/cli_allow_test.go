@@ -12,6 +12,7 @@ func TestCLIAdmission(t *testing.T) {
 		{"--format=json", "-o", "answer.txt", "write the receipt"},
 		{"--prompt-file", "-"},
 		{"--", "--desktop"}, // literal prompt text
+		{"--", "rules", "delete", "no-emoji"},
 	} {
 		if !cliAllowed(argv, "/fixture", "receipt") {
 			t.Errorf("rejected safe argv %q", argv)
@@ -31,6 +32,11 @@ func TestCLIAdmission(t *testing.T) {
 		{"-C", "/outside", "-o", "answer.txt", "hello"},
 		{"--file", "/outside", "hello"},
 		{"run", "--desktop", "hello"},
+		{"rules", "delete", "no-emoji", "--scope", "workspace", "--dir", "/outside"},
+		{"rules", "list"},
+		{"--json", "rules"},
+		{"a-later-command", "delete", "it"},
+		{"hello", "--model", "anthropic/haiku"},
 	} {
 		if cliAllowed(argv, "/fixture", "receipt") {
 			t.Errorf("accepted argv outside the fixture %q", argv)

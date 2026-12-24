@@ -6,6 +6,36 @@ import (
 	"strings"
 )
 
+// cliCall is what follows a command an operator asks for, and the fixture it
+// would run in.
+type cliCall struct {
+	args                []string
+	workspace, scenario string
+}
+
+// cliCommands are the first words that the CLI takes for a command, each with
+// what the fixture admits of it.
+var cliCommands = map[string]func(cliCall) bool{
+	"config":    cliAllowedConfig,
+	"daemon":    cliRefused,
+	"rules":     cliRefused,
+	"run":       cliRefused,
+	"session":   cliAllowedSession,
+	"status":    cliAllowedAlone,
+	"task":      cliAllowedList,
+	"version":   cliAllowedAlone,
+	"--version": cliAllowedAlone,
+	"workspace": cliAllowedList,
+}
+
+func cliRefused(cliCall) bool { return false }
+
+func cliAllowedAlone(call cliCall) bool { return len(call.args) == 0 }
+
+func cliAllowedList(call cliCall) bool {
+	return len(call.args) == 0 || slices.Equal(call.args, []string{"list"})
+}
+
 // cliAllowed admits the CLI surfaces the fixture can exercise. The executable
 // itself is the trusted test subject.
 func cliAllowed(args []string, workspace, scenario string) bool {
@@ -20,19 +50,11 @@ func cliAllowed(args []string, workspace, scenario string) bool {
 	if scenario == "keymap" && !slices.Contains([]string{"config", "version", "--version"}, args[0]) {
 		return false
 	}
-	switch args[0] {
-	case "daemon", "--open-session", "run":
-		return false
-	case "status", "version", "--version":
-		return len(args) == 1
-	case "config":
-		return cliAllowedConfig(args[1:], scenario)
-	case "workspace", "task":
-		return len(args) == 1 || slices.Equal(args[1:], []string{"list"})
-	case "session":
-		return cliAllowedSession(args[1:], workspace)
+	if allowed, known := cliCommands[args[0]]; known {
+		return allowed(cliCall{args: args[1:], workspace: workspace, scenario: scenario})
 	}
-	return cliRunFlags.allowed(args, workspace)
+	words, ok := cliRunFlags.after(args, workspace)
+	return ok && (len(words) == 0 || cliIsPrompt(words))
 }
 
 func cliAllowedHelp(args []string) bool {
@@ -54,7 +76,8 @@ func cliAllowedHelp(args []string) bool {
 	return false
 }
 
-func cliAllowedConfig(args []string, scenario string) bool {
+func cliAllowedConfig(call cliCall) bool {
+	args, keymap := call.args, call.scenario == "keymap"
 	switch len(args) {
 	case 0:
 		return true
@@ -66,9 +89,9 @@ func cliAllowedConfig(args []string, scenario string) bool {
 		return len(args) == 2 && cliKeymapKey(args[1])
 	case "reset":
 		// [CONTRACT] Only the keymap task owns preference writes.
-		return scenario == "keymap" && !slices.ContainsFunc(args[1:], func(s string) bool { return !cliKeymapKey(s) })
+		return keymap && !slices.ContainsFunc(args[1:], func(s string) bool { return !cliKeymapKey(s) })
 	case "set":
-		return scenario == "keymap" && cliKeymapPairs(args[1:])
+		return keymap && cliKeymapPairs(args[1:])
 	}
 	return false
 }
@@ -89,13 +112,15 @@ func cliKeymapPairs(args []string) bool {
 	return true
 }
 
-func cliAllowedSession(args []string, workspace string) bool {
+func cliAllowedSession(call cliCall) bool {
+	args := call.args
 	if len(args) == 0 {
 		return true
 	}
 	switch args[0] {
 	case "list":
-		return cliListFlags.allowed(args[1:], workspace)
+		words, ok := cliListFlags.after(args[1:], call.workspace)
+		return ok && len(words) == 0
 	case "show", "context":
 		return len(args) == 2
 	case "events", "message":
@@ -104,15 +129,13 @@ func cliAllowedSession(args []string, workspace string) bool {
 	return false
 }
 
-type cliFlagRules struct {
-	switches, values []string
-	allowText        bool
-}
+// cliFlagRules are the flags the fixture admits: those that stand alone, and
+// those that take a value.
+type cliFlagRules struct{ switches, values []string }
 
 var cliRunFlags = cliFlagRules{
-	switches:  []string{"json", "continue", "c", "fork", "temporary", "dry-run", "h", "help"},
-	values:    []string{"format", "resume", "r", "title", "timeout", "cd", "C", "prompts", "prompt-file", "output-last-message", "o"},
-	allowText: true,
+	switches: []string{"json", "continue", "c", "fork", "temporary", "dry-run", "h", "help"},
+	values:   []string{"format", "resume", "r", "title", "timeout", "cd", "C", "prompts", "prompt-file", "output-last-message", "o"},
 }
 
 var cliListFlags = cliFlagRules{
@@ -120,29 +143,38 @@ var cliListFlags = cliFlagRules{
 	values:   []string{"limit", "search", "dir"},
 }
 
+// after is what follows the flags args begins with, from the first word that is
+// no flag, and whether the fixture admits each of them.
 // [SECURITY] Files and directories are limited to the synthetic workspace.
 // A provider or desktop flag never passes through the direct-run path.
-func (rules cliFlagRules) allowed(args []string, workspace string) bool {
+func (rules cliFlagRules) after(args []string, workspace string) (words []string, ok bool) {
 	for len(args) > 0 {
 		token := args[0]
-		args = args[1:]
 		if cliPromptToken(token) {
-			return rules.allowText
+			return args, true
 		}
+		args = args[1:]
 		name, set := cliFlagName(token)
 		if slices.Contains(rules.switches, name) {
 			continue
 		}
 		if !slices.Contains(rules.values, name) {
-			return false
+			return nil, false
 		}
 		var value string
 		value, args = cliFlagOperand(set, args)
 		if !cliAllowedFlagValue(name, value, workspace) {
-			return false
+			return nil, false
 		}
 	}
-	return true
+	return nil, true
+}
+
+// cliIsPrompt reports whether words, which are not empty, are a prompt and
+// nothing else.
+func cliIsPrompt(words []string) bool {
+	// [SECURITY] a word with others after it may be a command that the guard does not know, which could reach past the fixture.
+	return words[0] == "--" || len(words) == 1 && cliCommands[words[0]] == nil
 }
 
 func cliPromptToken(token string) bool {

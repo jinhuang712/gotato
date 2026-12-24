@@ -5,10 +5,12 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/eval/adapter"
@@ -92,6 +94,31 @@ func TestCLITrialWithInstalledCommands(t *testing.T) {
 				t.Fatal(reason)
 			}
 		})
+	}
+}
+
+// The guard names every command the CLI has. One it does not name could pass for
+// a prompt, so a new command is refused until someone decides what it may do.
+func TestTheGuardNamesEveryCommand(t *testing.T) {
+	bin, err := adapter.BuildGotato(t.Context(), "../../../harness", t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := &cliDaemon{bin: bin, modelURL: "http://127.0.0.1:0"}
+	t.Cleanup(func() { _ = os.RemoveAll(d.home) })
+	if err := d.makeHome(); err != nil {
+		t.Fatal(err)
+	}
+	help := cliJSON[struct {
+		Commands []struct{ Path string }
+	}](d.run(t.Context(), "", "--help", "--json"))
+	if len(help.Commands) == 0 {
+		t.Fatal("the help names no command")
+	}
+	for _, c := range help.Commands {
+		if word, _, _ := strings.Cut(c.Path, " "); cliCommands[word] == nil {
+			t.Errorf("the guard does not know the command %q", c.Path)
+		}
 	}
 }
 
