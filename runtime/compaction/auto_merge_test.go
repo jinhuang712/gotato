@@ -249,27 +249,47 @@ func TestTheLimitARefusalNamesSizesTheMerge(t *testing.T) {
 	}
 }
 
-// When the Recap of the merge on an overflow fails, nothing is merged and the
-// Run ends with context_overflow, so a caller is told rather than left with a
-// merge that kept nothing of the far past.
-func TestAFailedMergeRecapOnAnOverflowEndsTheRunWithContextOverflow(t *testing.T) {
+// When the Recap of the merge on an overflow fails, nothing is merged, but the
+// Segment that was closed made the request shorter: it is sent again, and the
+// provider says whether it fits. A second refusal ends the Run with its code.
+func TestAFailedMergeOnAnOverflowStillSendsTheShorterRequest(t *testing.T) {
 	t.Parallel()
-	l := overflowFixture(t, compaction.ModelRecap{Model: errModel{errors.New("gateway down")}})
-	model := &stepModel{steps: []any{refusal{}, answering("never")}}
-	result, err := l.run(model, "six", "ok")
-	if !models.IsCode(err, models.CodeContextOverflow) || result.Status != core.RunStatusFailed || model.calls() != 1 {
-		t.Fatalf("result = %+v, err = %v, %d calls", result, err, model.calls())
+	for name, tc := range map[string]struct {
+		second any
+		code   models.ErrorCode
+	}{
+		"it fits":                 {answering("fits now"), ""},
+		"it is refused as before": {refusal{}, models.CodeContextOverflow},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			l := overflowFixture(t, compaction.ModelRecap{Model: errModel{errors.New("gateway down")}})
+			model := &stepModel{steps: []any{refusal{}, tc.second, answering("never")}}
+			_, err := l.run(model, "six", "ok")
+			if (err != nil) != (tc.code != "") || (err != nil && !models.IsCode(err, tc.code)) || model.calls() != 2 {
+				t.Fatalf("err = %v after %d calls, want the code %q after 2", err, model.calls(), tc.code)
+			}
+			if l.merged() || l.segmentCount() != 4 {
+				t.Errorf("merged = %v with %d Segments, want the three and the one the compaction closed", l.merged(), l.segmentCount())
+			}
+		})
+	}
+}
+
+// When nothing can be closed and the merge fails, the request would be sent as
+// it was refused: the Run ends with context_overflow, and the error says why.
+func TestAFailedMergeWithNothingToCloseEndsTheRunWithContextOverflow(t *testing.T) {
+	t.Parallel()
+	l := segmented(t, 3, func(int) compaction.Compactor {
+		return compaction.Compactor{Recap: compaction.ModelRecap{Model: errModel{errors.New("gateway down")}}}
+	})
+	model := &stepModel{steps: []any{limitedRefusalError{limit: 600}, answering("never")}}
+	_, err := l.run(model, "four", "ok")
+	if !models.IsCode(err, models.CodeContextOverflow) || model.calls() != 1 {
+		t.Fatalf("err = %v, %d calls", err, model.calls())
 	}
 	if !strings.Contains(err.Error(), "nothing was merged") || !strings.Contains(err.Error(), "the Recap failed") || strings.Contains(err.Error(), "gateway down") {
 		t.Errorf("the error does not say why: %v", err)
-	}
-	for _, segment := range l.writer.Record().Segments() {
-		if len(segment.Merged) > 0 {
-			t.Errorf("Segment %d is merged although its Recap failed", segment.Number)
-		}
-	}
-	if l.segmentCount() != 4 {
-		t.Errorf("%d Segments, want the three and the one the compaction closed", l.segmentCount())
 	}
 }
 

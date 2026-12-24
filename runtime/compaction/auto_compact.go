@@ -169,14 +169,16 @@ func (a *AutoCompactor) compact(ctx context.Context, call compacting, pending co
 	if result.Replaced {
 		a.last = result
 		a.runs++
-		return core.TurnPrepared{Changed: true}, false, overflowMergeError(pending, result.Merge)
+		// The request is shorter now, also when the merge after it failed: the
+		// provider says whether it fits.
+		return core.TurnPrepared{Changed: true}, false, nil
 	}
 	// Nothing to close, but the Segments may still pass their budget.
 	merge, err := a.merge(ctx, call)
 	if err != nil {
 		return prepared, false, err
 	}
-	return core.TurnPrepared{Changed: merge.Merged}, false, overflowMergeError(pending, &merge)
+	return core.TurnPrepared{Changed: merge.Merged}, false, overflowMergeError(pending, merge)
 }
 
 // merge merges the oldest Segments when they pass their budget, with no Segment
@@ -215,9 +217,9 @@ func (a *AutoCompactor) compacting(pending core.PendingTurn, why core.Compaction
 }
 
 // overflowMergeError returns an error of CodeContextOverflow when pending was
-// refused as too long and merge could not be written.
-func overflowMergeError(pending core.PendingTurn, merge *MergeResult) error {
-	if pending.Overflow && merge != nil && merge.Error != "" {
+// refused as too long, nothing was closed and merge could not be written.
+func overflowMergeError(pending core.PendingTurn, merge MergeResult) error {
+	if pending.Overflow && merge.Error != "" {
 		// A merge that could not be written leaves the far past as it was:
 		// the caller is told, not left with a request that is refused again.
 		return models.ErrorOf(models.CodeContextOverflow,
