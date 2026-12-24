@@ -92,9 +92,7 @@ func listen(runDir string) (net.Listener, string, error) {
 	if len(socket) > maxSocketPath {
 		return nil, "", fmt.Errorf("daemon: the socket path %s is too long: %d bytes, and the system allows %d", socket, len(socket), maxSocketPath)
 	}
-	// [SECURITY] only the user who runs the Daemon can talk to it. The socket
-	// is bound under a name no Client looks for, restricted, and only then
-	// given its name, so it is never there with a wider mode.
+	// [SECURITY] only the user who runs the Daemon can talk to it. The socket is bound under a name no Client looks for, restricted, and only then given its name, so it is never there with a wider mode.
 	hidden := strings.TrimSuffix(socket, filepath.Ext(socket)) + bindingSuffix
 	// [LIVENESS] a socket that an earlier process of this pid left under the name would block Listen.
 	_ = os.Remove(hidden)

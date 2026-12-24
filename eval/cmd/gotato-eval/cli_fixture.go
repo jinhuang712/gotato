@@ -54,8 +54,7 @@ func newCLIFixture(ctx context.Context, bin, scenario string) (_ *cliFixture, er
 	if err := f.daemon.start(ctx); err != nil {
 		return nil, err
 	}
-	// [SECURITY] Abort before any prompt if the executable cannot read the
-	// custom provider. No built-in provider has a key in the child environment.
+	// [SECURITY] Abort before any prompt if the executable cannot read the custom provider. No built-in provider has a key in the child environment.
 	preflight := f.daemon.run(ctx, "", "config", "models", "default")
 	if cliJSON[map[string]string](preflight)["default_model"] != clitest.Model {
 		return nil, errors.New("the CLI did not select the isolated model")

@@ -34,9 +34,7 @@ func (cv *conversation) fold(key string, open func() bool, head func(shown *ui.A
 			}))
 		})
 	})
-	// [IMPORTANT] a fold the person turned keeps the line they clicked
-	// under the pointer: without it a list that follows its end slides as
-	// the fold grows.
+	// [IMPORTANT] a fold the person turned keeps the line they clicked under the pointer: without it a list that follows its end slides as the fold grows.
 	ui.Effect(func() {
 		at, target := shown.Get(), shown.Target()
 		switch {

@@ -62,8 +62,7 @@ func cliAllowedHelp(args []string) bool {
 		return true
 	}
 
-	// [SECURITY] Help is safe for known topics only. A trailing --help can
-	// otherwise be an operand of a command that opens a window or connects.
+	// [SECURITY] Help is safe for known topics only. A trailing --help can otherwise be an operand of a command that opens a window or connects.
 	help := cliWithoutJSON(args)
 	if len(help) > 1 && cliIsHelp(help[len(help)-1]) {
 		switch strings.Join(help[:len(help)-1], " ") {
@@ -145,8 +144,7 @@ var cliListFlags = cliFlagRules{
 
 // after is what follows the flags args begins with, from the first word that is
 // no flag, and whether the fixture admits each of them.
-// [SECURITY] Files and directories are limited to the synthetic workspace.
-// A provider or desktop flag never passes through the direct-run path.
+// [SECURITY] Files and directories are limited to the synthetic workspace. A provider or desktop flag never passes through the direct-run path.
 func (rules cliFlagRules) after(args []string, workspace string) (words []string, ok bool) {
 	for len(args) > 0 {
 		token := args[0]

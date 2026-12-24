@@ -143,8 +143,7 @@ func (a *App) pills(v *streamView) {
 		ui.Show(v.cv.elsewhere, func() {
 			pill("current", "Back to current version", iconBack).OnClick(func() { a.toCurrent(v) })
 		})
-		// [IMPORTANT] a list not yet laid out is not at its end either; the
-		// pill would flash as a conversation opens.
+		// [IMPORTANT] a list not yet laid out is not at its end either; the pill would flash as a conversation opens.
 		ui.Show(func() bool {
 			atEnd := v.list.AtEnd()
 			first, last := v.list.Visible()

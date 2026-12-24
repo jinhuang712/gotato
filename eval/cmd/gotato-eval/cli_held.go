@@ -101,16 +101,14 @@ func (h *heldRun) serveModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	content, _ := json.Marshal(messages.Messages)
-	// [SECURITY] wiretest's tool and quirk directives may change what the
-	// model executes. This fixture only generates text.
+	// [SECURITY] wiretest's tool and quirk directives may change what the model executes. This fixture only generates text.
 	if bytes.Contains(content, []byte("[quirk:")) || bytes.Contains(content, []byte("use-tool")) {
 		http.Error(w, "fixture accepts text prompts only", http.StatusBadRequest)
 		return
 	}
 	if h.holds && bytes.Contains(content, []byte(cliHoldPrompt)) {
 		w = &cliHeldResponse{ResponseWriter: w, beforeBody: func() {
-			// [LIVENESS] Flush the provider headers first so the wait for an
-			// operator does not hit the model's response-header timeout.
+			// [LIVENESS] Flush the provider headers first so the wait for an operator does not hit the model's response-header timeout.
 			h.startOnce.Do(func() { close(h.started) })
 			select {
 			case <-h.latch:

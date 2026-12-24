@@ -315,9 +315,7 @@ func (g *given) withPath(path string) int {
 
 // layerOf is where a file of instructions holds that does not say so itself:
 // one in the Session's folder or over it belongs to the folder.
-// [LIMITATION] a file of a named Workspace may be in any folder it binds, so
-// one for every Session that comes while the Session works there is taken for
-// the Workspace's.
+// [LIMITATION] a file of a named Workspace may be in any folder it binds, so one for every Session that comes while the Session works there is taken for the Workspace's.
 func layerOf(path string, place *Place) string {
 	if place == nil || place.Folder == "" {
 		return contract.RuleScopeGlobal

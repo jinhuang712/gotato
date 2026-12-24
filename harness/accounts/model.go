@@ -54,8 +54,7 @@ func (m *providerModel) current(ctx context.Context) (models.Model, error) {
 	}
 	found, ok := s.connectedModel(m.id)
 	if !ok {
-		// [CONTRACT] with no key a Session can still be created and listed; its
-		// profile needs a model, and a Prompt is refused before it reaches it.
+		// [CONTRACT] with no key a Session can still be created and listed; its profile needs a model, and a Prompt is refused before it reaches it.
 		return nil, errNoKey
 	}
 	now := reached{conn: found.Conn(), config: found.Describe(m.effort)}

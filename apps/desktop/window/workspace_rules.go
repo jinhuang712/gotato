@@ -102,8 +102,7 @@ func brokenLine(problem, dir string) string {
 func brokenIn(problems []string, dir string) []string {
 	var in []string
 	for _, problem := range problems {
-		// [IMPORTANT] The colon ends the name: a folder inside dir, or one whose
-		// name only starts the same, is another place.
+		// [IMPORTANT] The colon ends the name: a folder inside dir, or one whose name only starts the same, is another place.
 		ofPlace := strings.HasPrefix(problem, dir+": ") || namesPath(problem, filepath.Join(dir, filepath.Dir(rulesFolder)))
 		if ofPlace && !slices.Contains(in, problem) {
 			in = append(in, problem)

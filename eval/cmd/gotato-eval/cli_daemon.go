@@ -57,8 +57,7 @@ func (d *cliDaemon) makeHome() (err error) {
 
 func (d *cliDaemon) command(ctx context.Context, args ...string) program.Program {
 	cmd := program.New(ctx, cliStopGrace, d.bin, args...)
-	// [SECURITY] Desktop uses argv[0] for a bare CLI invocation. Avoid its
-	// window entry point and inherit neither login shell nor provider keys.
+	// [SECURITY] Desktop uses argv[0] for a bare CLI invocation. Avoid its window entry point and inherit neither login shell nor provider keys.
 	cmd.Args[0] = "gotato"
 	cmd.Dir = d.workspace
 	cmd.Env = clitest.Env(d.home, d.modelURL)

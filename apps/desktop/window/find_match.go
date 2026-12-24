@@ -250,8 +250,7 @@ func (v *streamView) revealHit(hit findHit, moves int) {
 		if _, made := v.made[ix.messages[at]]; !made {
 			v.list.ScrollTo(at, 0)
 		}
-		// [WORKAROUND] MyGo reveals a changed ordinal only. Release it
-		// between moves, and let folded work open before revealing it.
+		// [WORKAROUND] MyGo reveals a changed ordinal only. Release it between moves, and let folded work open before revealing it.
 		var wait time.Duration
 		if hit.folded {
 			wait = foldTime

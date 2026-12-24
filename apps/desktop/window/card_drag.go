@@ -177,8 +177,7 @@ func (l *lifting) letCardGo() {
 
 // endDrag lets a card go that is still up as its drag ends.
 //
-// [LIVENESS] a card let go before a frame has no sheet under it to end the
-// drag, and would stay up.
+// [LIVENESS] a card let go before a frame has no sheet under it to end the drag, and would stay up.
 func (l *lifting) endDrag(name string) {
 	if l.name.Peek() == name && !l.landing.Peek() {
 		l.letCardGo()
