@@ -75,12 +75,13 @@ func TestAPictureOfAServerIsFittedToTheModel(t *testing.T) {
 // model: the small ones as they are, and a large one in what they leave.
 func TestALargePictureLosesNoRoomToSmallOnes(t *testing.T) {
 	t.Parallel()
-	large, icon := picturetest.PNG(t, picturetest.Noise(980, 1000)), picturetest.PNG(t, picturetest.Noise(80, 60))
+	const room = 750_000
+	large, icon := picturetest.PNG(t, picturetest.Noise(490, 500)), picturetest.PNG(t, picturetest.Noise(80, 60))
 	parts := []models.ContentPart{imagePartOf(large, picture.MIMEPNG)}
 	for range 10 {
 		parts = append(parts, imagePartOf(icon, picture.MIMEPNG))
 	}
-	got, err := fittedPictures{limits: picture.LimitsOf(0, 0)}.After(t.Context(), models.ToolResult{Content: parts})
+	got, err := fittedPictures{limits: picture.Limits{Edge: 1568, Pixels: 1_150_000, Bytes: room}}.After(t.Context(), models.ToolResult{Content: parts})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +92,7 @@ func TestALargePictureLosesNoRoomToSmallOnes(t *testing.T) {
 	}
 	first := got.Content[0]
 	pic, err := picture.Of(first.Data, picture.Sniff(first.Data))
-	if err != nil || image.Pt(pic.Width, pic.Height) != image.Pt(980, 1000) {
+	if err != nil || image.Pt(pic.Width, pic.Height) != image.Pt(490, 500) {
 		t.Errorf("the large picture is %d×%d, %v %q, want it whole", pic.Width, pic.Height, err, first.Text)
 	}
 }
@@ -99,12 +100,13 @@ func TestALargePictureLosesNoRoomToSmallOnes(t *testing.T) {
 // Many pictures in one result reach the model smaller, and none is dropped.
 func TestManyPicturesOfAResultAreAllSeen(t *testing.T) {
 	t.Parallel()
-	photo := picturetest.PNG(t, picturetest.Noise(900, 1200))
+	const room = 330_000
+	photo := picturetest.PNG(t, picturetest.Noise(300, 400))
 	var parts []models.ContentPart
 	for range 12 {
 		parts = append(parts, imagePartOf(photo, picture.MIMEPNG))
 	}
-	got, err := fittedPictures{limits: picture.LimitsOf(0, 0)}.After(t.Context(), models.ToolResult{Content: parts})
+	got, err := fittedPictures{limits: picture.Limits{Edge: 1568, Pixels: 1_150_000, Bytes: room}}.After(t.Context(), models.ToolResult{Content: parts})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,8 +117,8 @@ func TestManyPicturesOfAResultAreAllSeen(t *testing.T) {
 			t.Errorf("picture %d became %q", i, p.Text)
 		}
 	}
-	if total > picture.MaxResultBytes {
-		t.Errorf("the pictures take %d bytes together, more than %d", total, picture.MaxResultBytes)
+	if total > room {
+		t.Errorf("the pictures take %d bytes together, more than %d", total, room)
 	}
 }
 
