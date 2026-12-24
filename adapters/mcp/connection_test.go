@@ -56,15 +56,18 @@ func TestACallThatMayHaveRunIsNotCalledUnsent(t *testing.T) {
 }
 
 // A server that answers a call with a protocol error says why, and the model
-// reads it: it can mend its arguments.
-func TestTheModelReadsWhyAServerRefusedACall(t *testing.T) {
+// reads it: it can mend its arguments. Unless the server refused the call, it may
+// have run, and the model reads that too, since it may send the call again.
+func TestTheModelReadsWhyAServerFailedACall(t *testing.T) {
 	t.Parallel()
 	const why = "missing field path"
 	server := sdk.NewServer(&sdk.Implementation{Name: "fixture", Version: "1"}, nil)
-	server.AddTool(&sdk.Tool{Name: "strict", InputSchema: map[string]any{"type": "object"}},
-		func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: why + strings.Repeat(" and more", 100)}
-		})
+	for name, code := range map[string]int64{"strict": jsonrpc.CodeInvalidParams, "broken": jsonrpc.CodeInternalError, "own": 7} {
+		server.AddTool(&sdk.Tool{Name: name, InputSchema: map[string]any{"type": "object"}},
+			func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+				return nil, &jsonrpc.Error{Code: code, Message: why + strings.Repeat(" and more", 100)}
+			})
+	}
 	inner := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
 	httpServer := httptest.NewServer(inner)
 	t.Cleanup(func() { httpServer.CloseClientConnections(); httpServer.Close() })
@@ -73,10 +76,12 @@ func TestTheModelReadsWhyAServerRefusedACall(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = toolNamed(t, tools, "strict").Execute(t.Context(), models.ToolUse{Arguments: []byte(`{}`)}, nil)
-		text := publicText(t, err)
-		if !strings.Contains(text, why) || strings.Contains(text, "may have run") || len(text) > 300 {
-			t.Errorf("%s: public text = %q, want the server's words, cut", name, text)
+		for tool, mayHaveRun := range map[string]bool{"strict": false, "broken": true, "own": true} {
+			_, err = toolNamed(t, tools, tool).Execute(t.Context(), models.ToolUse{Arguments: []byte(`{}`)}, nil)
+			text := publicText(t, err)
+			if !strings.Contains(text, why) || strings.Contains(text, "may have run") != mayHaveRun || len(text) > 300 {
+				t.Errorf("%s, %s: public text = %q, want the server's words, cut, and that it may have run: %v", name, tool, text, mayHaveRun)
+			}
 		}
 	}
 }

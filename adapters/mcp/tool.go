@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -161,26 +162,33 @@ func (t *tool) callFailure(err error) callError {
 	if errors.Is(err, sdk.ErrSessionMissing) {
 		return callError{cause: t.named(err), public: t.notTaken(), unsent: true}
 	}
-	public := fmt.Sprintf("mcp %s.%s: the call failed, and it may have run", t.set.name, t.name)
-	if words := answered(err); words != "" {
-		public = fmt.Sprintf("mcp %s.%s: the server answered with an error: %s", t.set.name, t.name, words)
+	says := "the call failed, and it may have run"
+	if words, refused := answered(err); refused {
+		says = "the server answered with an error: " + words
+	} else if words != "" {
+		says = "the server answered with an error, and the call may have run: " + words
 	}
-	return callError{cause: t.named(err), public: public}
+	return callError{cause: t.named(err), public: fmt.Sprintf("mcp %s.%s: %s", t.set.name, t.name, says)}
 }
 
 // codeRejected is the code by which the SDK marks a failure of its own
 // transport, in the type of a server's error.
 const codeRejected = -32005
 
+// refusals are the codes by which a server says that it ran nothing: it could
+// not read the call, does not know the tool, or takes no such arguments. Any
+// other code may be of a tool that failed half way.
+var refusals = []int64{jsonrpc.CodeParseError, jsonrpc.CodeInvalidRequest, jsonrpc.CodeMethodNotFound, jsonrpc.CodeInvalidParams}
+
 // answered is what a server said in place of a result, such as which argument is
-// wrong, or empty when no answer came. The model reads it like the content of a
-// failed result.
-func answered(err error) string {
+// wrong, and whether it refused the call by it. It is empty when no answer came.
+// The model reads it like the content of a failed result.
+func answered(err error) (words string, refused bool) {
 	answer, ok := errors.AsType[*jsonrpc.Error](err)
 	if !ok || gone(err) || answer.Code == codeRejected {
-		return ""
+		return "", false
 	}
-	return shortText(answer.Message)
+	return shortText(answer.Message), slices.Contains(refusals, answer.Code)
 }
 
 func (t *tool) named(err error) error {
