@@ -88,9 +88,9 @@ func TestNoticeQueuedAcrossCloseIsDropped(t *testing.T) {
 }
 
 // An Interrupt that waits behind the write of run_ended is refused: it does
-// not reach the next Run, whose first model call it would cancel.
+// not reach the next Run, whose first model call it would cancel. The test runs
+// alone: it finds the call that waits in the stacks of the whole process.
 func TestInterruptDuringRunEndDoesNotLeakIntoTheNextRun(t *testing.T) {
-	t.Parallel()
 	j := newHoldJournal(func(e core.Event) bool { _, ok := e.(core.RunEnded); return ok })
 	var mu sync.Mutex
 	var ctxErrs []error
