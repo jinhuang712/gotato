@@ -37,12 +37,16 @@ type Config struct {
 	// first. Nil names the tool read.
 	ReadOn func(line int, ref string) string
 	// Transport sends the requests. Nil is http.DefaultTransport.
+	//
+	// [LIMITATION] web_fetch reads any address the Daemon reaches, those of its own network among them, which on a desk a command reaches too. A service that gives its Sessions no shell gives a Transport that refuses private addresses when it dials.
 	Transport http.RoundTripper
 }
 
 // Web serves the tools of the web to every Session of a Daemon.
 type Web struct {
-	cfg    Config
+	cfg Config
+	// client fetches the pages, and follows a redirect wherever it leads. It
+	// carries no key.
 	client *http.Client
 }
 
