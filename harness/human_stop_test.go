@@ -86,6 +86,28 @@ func TestAStopTheStoreRefusedHolds(t *testing.T) {
 	}
 }
 
+// A person's message takes back a stop that no write has stored too: nothing
+// stores it over the Run that the message started, or after it.
+func TestAPersonsMessageTakesBackAStopTheStoreRefused(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), nil)
+	id := r.create(t.TempDir()).ID
+	r.h.stopByPerson(t, id)
+	if status, sent := r.send(id, contract.MessageFollowUp, "go on"); status != http.StatusAccepted || sent.Queued {
+		t.Fatalf("message = %d %+v", status, sent)
+	}
+	testkit.Eventually(t, "the Run to end", func() bool { return !r.h.isAdmitted(id) })
+	if r.h.personStopped(t, id) {
+		t.Error("the Session is still stopped here")
+	}
+	if err := r.h.storeAllLeft(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := r.metadata(id)[contract.SessionHumanStopped]; got != "" {
+		t.Errorf("the store says %q after the person wrote", got)
+	}
+}
+
 // Every metadata key of a Session that the contract names is known as the
 // Harness's own, so no Client sets one and each fork treats it on purpose.
 func TestTheHarnessKnowsEverySessionKey(t *testing.T) {

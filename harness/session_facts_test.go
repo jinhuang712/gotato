@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strconv"
@@ -146,6 +147,21 @@ func TestSessionBookUpdatesOnlyWhatItHolds(t *testing.T) {
 	book.changeFacts("missing", func(*facts) { t.Error("a Session that is not held was changed") })
 	if f, ok := book.factsOf("missing"); ok || f.title != "" {
 		t.Errorf("get of a Session not held = %+v, %t", f, ok)
+	}
+}
+
+// What an admitted Run stores answers what waited as it was planned. A title
+// that was reported since still waits.
+func TestSessionBookSettlesWhatAWriteAnswers(t *testing.T) {
+	t.Parallel()
+	book := newSessionBook()
+	waiting := map[string]string{contract.SessionTitle: "First", contract.SessionHumanStopped: metadataTrue, contract.SessionSpawnDepth: "1"}
+	book.reset("s", facts{}.with(nil, waiting))
+	book.note("s", map[string]string{contract.SessionTitle: "Second"})
+	book.settle("s", map[string]string{contract.SessionTitle: "First", contract.SessionHumanStopped: ""}, waiting)
+	want := map[string]string{contract.SessionTitle: "Second", contract.SessionSpawnDepth: "1"}
+	if held, _ := book.factsOf("s"); !maps.Equal(held.unstored, want) || held.humanStopped || held.title != "Second" {
+		t.Errorf("still waiting %v of %+v, want %v", held.unstored, held, want)
 	}
 }
 

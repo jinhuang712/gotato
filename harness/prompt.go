@@ -89,7 +89,7 @@ func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.
 	if err != nil {
 		return nil, err
 	}
-	h.admitted(id, run.agent, update)
+	h.admitted(id, run, update)
 	return handle, nil
 }
 

@@ -182,8 +182,8 @@ func (h *Harness) pin(id, workspace string) (func(), error) {
 }
 
 // admitted remembers what an admitted Run changed, and tells the Clients.
-func (h *Harness) admitted(id, agent string, update map[string]string) {
-	h.sessions.store(id, joined(update, map[string]string{contract.SessionAgent: agent}))
+func (h *Harness) admitted(id string, run plannedRun, update map[string]string) {
+	h.sessions.settle(id, joined(update, map[string]string{contract.SessionAgent: run.agent}), run.facts.unstored)
 	h.sessions.changeFacts(id, func(f *facts) { f.ran = true })
 	h.hub.send(contract.NoticeSessions)
 }

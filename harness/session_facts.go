@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -78,6 +79,20 @@ func (b *sessionBook) changeFacts(id string, change func(*facts)) {
 // store notes that update is stored now.
 func (b *sessionBook) store(id string, update map[string]string) {
 	b.changeFacts(id, func(f *facts) { *f = f.with(joined(f.stored, update), f.unstored) })
+}
+
+// settle notes that update is stored now and answers waiting, what was yet to
+// be stored as update was made. What a key was given since then still waits.
+func (b *sessionBook) settle(id string, update, waiting map[string]string) {
+	b.changeFacts(id, func(f *facts) {
+		left := maps.Clone(f.unstored)
+		maps.DeleteFunc(left, func(key, value string) bool {
+			_, stored := update[key]
+			answered, waited := waiting[key]
+			return stored && waited && value == answered
+		})
+		*f = f.with(joined(f.stored, update), left)
+	})
 }
 
 // note takes update for so, though no write has stored it yet.
