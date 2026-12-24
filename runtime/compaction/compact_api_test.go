@@ -256,6 +256,22 @@ func TestDefaultTailIsTheLatestRunsTurnsWithinABudget(t *testing.T) {
 	}
 }
 
+// One compaction can name another writer of Recaps than the Compactor has.
+func TestACompactionTakesTheRecapWriterItIsGiven(t *testing.T) {
+	t.Parallel()
+	for _, own := range []compaction.RecapWriter{nil, compaction.TruncateRecap{}} {
+		f := newFixture(t)
+		f.user("r1", "first", 1)
+		f.reply("r1", "first answer", 2)
+		f.user("r2", "second", 3)
+		f.reply("r2", "second answer", 4)
+		mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{KeepMessages: 1, Recap: own})
+		if got := f.rec.Segments()[0].Recap; (got != "") != (own != nil) {
+			t.Errorf("with the writer %T the Recap is %q", own, got)
+		}
+	}
+}
+
 func TestACompactionWhoseTailCoversTheStretchClosesNothing(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

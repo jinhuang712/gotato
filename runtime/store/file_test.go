@@ -211,6 +211,30 @@ func TestFileStoreStrayFileInRecordDirIsAnError(t *testing.T) {
 	}
 }
 
+// What a crash or a person leaves in the store's directory is no Record: a file,
+// a Record's directory with nothing in it, and one whose log has no write yet.
+func TestFileStoreListLeavesOutWhatIsNoRecord(t *testing.T) {
+	t.Parallel()
+	st, dir, _ := oneRecord(t)
+	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, left := range []string{"empty", filepath.Join("unwritten", "1")} {
+		if err := os.MkdirAll(filepath.Join(dir, left), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page, err := st.List(context.Background(), store.ListQuery{})
+	if err != nil || len(page.Infos) != 1 || page.Infos[0].ID != "r" {
+		t.Fatalf("List = %+v, %v; want the one Record", page, err)
+	}
+	for _, id := range []string{"empty", "unwritten"} {
+		if _, err := st.Load(context.Background(), id); !errors.Is(err, record.ErrNotFound) {
+			t.Errorf("Load(%s) = %v, want ErrNotFound", id, err)
+		}
+	}
+}
+
 // List decodes the summary of the last write and skips its Entries: a last
 // write whose Entries are not Entries still lists.
 func TestFileStoreListDoesNotDecodeTheEntriesOfTheLastWrite(t *testing.T) {
