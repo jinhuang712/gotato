@@ -11,35 +11,19 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// makeSession makes the Session of a Run that names none: a Record that is
-// created and claimed, or one in memory for a Run that is not saved. The Run's
-// stream starts before the Session is created, so its first Event is the
-// session_created that the Run caused.
-func (st *runState) makeSession(ctx, runCtx context.Context) error {
+// makeSession makes the Session of a Run that names none, in memory:
+// openSession stores it once the Run holds its lock.
+func (st *runState) makeSession(ctx context.Context) error {
 	if st.request.SkipSave {
 		st.makeUnsavedSession()
-		return st.watch(ctx, st.feed.Feed)
+		return nil
 	}
-	r := st.r
-	fresh, agent, err := r.newSession(ctx, st.request.Agent, st.task, st.request.Metadata)
+	fresh, agent, err := st.r.newSession(ctx, st.request.Agent, st.task, st.request.Metadata)
 	if err != nil {
 		return err
 	}
-	st.agent = &agent
-	st.feed = r.feeds.use(keyOf(fresh), agent.Name)
-	if err := st.watch(ctx, st.feed.Feed); err != nil {
-		return err
-	}
-	writer, err := r.create(runCtx, fresh, st.feed)
-	var stats store.WriteStats
-	if writer != nil {
-		stats = writer.Stats()
-	}
-	r.announce(savedEvent(fresh.ID(), "", fresh.Len(), stats, err), agent.Name)
-	if err != nil {
-		return err
-	}
-	st.s, st.held = fresh, &claimed{r: r, writer: writer, feed: st.feed, before: stats, agent: &agent}
+	st.s, st.agent = fresh, &agent
+	st.feed = st.r.feeds.use(keyOf(fresh), agent.Name)
 	return nil
 }
 
@@ -58,15 +42,43 @@ func (st *runState) watch(ctx context.Context, feed *core.Feed) error {
 	return st.stream.follow(ctx, feed, st.track.ends)
 }
 
-// openSession opens an existing Session once, under the lock: another Run may
+// openSession opens the Session of the Run, under its lock: one that is stored,
+// or the one that the Run made.
+func (st *runState) openSession(ctx, runCtx context.Context) error {
+	if st.request.SessionID != "" {
+		return st.openStored(ctx, runCtx)
+	}
+	// The stream starts first, so its first Event is the session_created that
+	// the Run causes.
+	if err := st.watch(ctx, st.feed.Feed); err != nil || st.request.SkipSave {
+		return err
+	}
+	return st.createSession(runCtx)
+}
+
+// createSession stores the Session that the Run made, and claims it with the
+// same write.
+func (st *runState) createSession(runCtx context.Context) error {
+	r := st.r
+	writer, err := r.create(runCtx, st.s, st.feed)
+	var stats store.WriteStats
+	if writer != nil {
+		stats = writer.Stats()
+	}
+	r.announce(savedEvent(st.sessionID, "", st.s.Len(), stats, err), st.agent.Name)
+	if err != nil {
+		return err
+	}
+	st.held = &claimed{r: r, writer: writer, feed: st.feed, before: stats, agent: st.agent}
+	return nil
+}
+
+// openStored opens an existing Session once, under the lock: another Run may
 // have saved it meanwhile, and a Session deleted in between must not be
 // resurrected from a stale copy. A Run writes as this Instance: it claims the
-// Session, and a stale writer is fenced. A Run that made its Session has nothing
-// to open. The Run's stream starts with the claim.
-func (st *runState) openSession(ctx, runCtx context.Context) error {
-	if st.s != nil {
-		return nil
-	}
+// Session, and a stale writer is fenced. The Run's stream starts with the
+// claim.
+func (st *runState) openStored(ctx, runCtx context.Context) error {
 	r, began := st.r, st.r.clock.Now()
 	var err error
 	if st.request.SkipSave {

@@ -62,11 +62,11 @@ func (st *runState) serve(ctx, runCtx context.Context) (RunResponse, error) {
 	defer st.stream.end()
 	defer st.leaveFeed()
 	if st.sessionID == "" {
-		if err := st.makeSession(ctx, runCtx); err != nil {
+		if err := st.makeSession(ctx); err != nil {
 			return RunResponse{}, err
 		}
-		// A newly created Session has a generated ID; retarget the handle so
-		// AbortSession can find it for the rest of the Run.
+		// A new Session has a generated ID; retarget the handle so AbortSession
+		// can find it for the rest of the Run.
 		st.sessionID = st.s.ID()
 		st.r.retargetHandle(st.handle, st.sessionID)
 	}
