@@ -36,10 +36,11 @@ type AutoCompactor struct {
 	runs int
 	// turn is the Turn being prepared.
 	turn turnKey
-	// started says a compaction or a merge started in turn (it emitted
-	// compaction_started), whether or not it was written. A check that found
-	// nothing to close or merge did not start one.
-	started bool
+	// settled says turn is through with compacting: a compaction or a merge
+	// started in it (it emitted compaction_started), whether or not it was
+	// written, or its Trigger failed. A check that found nothing to close or
+	// merge settles nothing.
+	settled bool
 }
 
 type turnKey struct {
@@ -65,14 +66,14 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 		return core.TurnPrepared{}, err
 	}
 	// [CONTRACT] a Turn compacts at most once: the refusal stands.
-	if a.startedIn(pending) {
+	if a.settledIn(pending) {
 		return core.TurnPrepared{}, nil
 	}
 	r := read(a.store)
 	why, due, err := a.due(ctx, r, a.turnState(r, pending))
 	if err != nil {
 		// The Turn does not ask the Trigger again.
-		a.started = true
+		a.settled = true
 		a.store.Emit(core.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err, models.CodeExtensionFailure)})
 	}
 	if !due {
@@ -97,13 +98,13 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 	return prepared, a.checkCeiling(prepared, dropped, pending.Request)
 }
 
-// startedIn reports whether a compaction was begun in the Turn of pending
-// already, which is the Turn that a.started speaks of from then on.
-func (a *AutoCompactor) startedIn(pending core.PendingTurn) bool {
+// settledIn reports whether the Turn of pending, which is the one that
+// a.settled speaks of from then on, is through with compacting already.
+func (a *AutoCompactor) settledIn(pending core.PendingTurn) bool {
 	if key := (turnKey{pending.RunID, pending.Turn}); key != a.turn {
-		a.turn, a.started = key, false
+		a.turn, a.settled = key, false
 	}
-	return a.started
+	return a.settled
 }
 
 // turnState is what the Trigger is told before pending's model call, for the
@@ -173,7 +174,7 @@ func (a *AutoCompactor) compact(ctx context.Context, call compacting, pending co
 	result, err := call.run(ctx)
 	// A compaction that was dropped counts as the Turn's; one that found
 	// nothing to close does not.
-	a.started = err != nil || result.Replaced
+	a.settled = a.settled || err != nil || result.Replaced
 	if err != nil {
 		if ctx.Err() != nil {
 			return prepared, false, err
@@ -200,7 +201,7 @@ func (a *AutoCompactor) compact(ctx context.Context, call compacting, pending co
 func (a *AutoCompactor) merge(ctx context.Context, call compacting) (MergeResult, error) {
 	r := read(a.store)
 	merge, err := call.mergeOldest(ctx, r, r.rate.estimated(call.limits.budget))
-	a.started = merge.started()
+	a.settled = a.settled || merge.started()
 	if merge.Merged {
 		a.runs++
 	}

@@ -119,6 +119,29 @@ func (w wrapper) WithAgentModel(model models.Model) compaction.RecapWriter {
 
 func (w wrapper) Validate() error { return w.inner.Validate() }
 
+// A Trigger that failed is not asked again in its Turn, also when the bytes
+// then made a compaction due that found nothing to close.
+func TestATriggerThatFailedIsAskedOncePerTurn(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.commit(models.Message{RunID: "r1", Role: models.RoleUser,
+		Parts: []models.ContentPart{{Kind: models.ContentKindImage, MIMEType: "image/png", Data: make([]byte, 600_000)}}}, 1)
+	asked := 0
+	broken := triggerFunc(func(compaction.TurnState) (core.CompactionWhy, bool) { asked++; panic("no trigger") })
+	auto := compaction.AutoCompact(f.rec, compaction.BoundedBy(compaction.Compactor{Trigger: broken}, 1<<20))
+	for _, overflow := range []bool{false, true} {
+		if prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "r1", Turn: 1, Overflow: overflow}); err != nil || prepared.Changed {
+			t.Fatalf("prepare = %+v, %v, want nothing to close", prepared, err)
+		}
+	}
+	if asked != 1 {
+		t.Errorf("the Trigger was asked %d times in one Turn, want once", asked)
+	}
+	if _, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "r1", Turn: 2}); err != nil || asked != 2 {
+		t.Errorf("the next Turn asked the Trigger %d times in all, want 2 (%v)", asked, err)
+	}
+}
+
 // A Trigger of the user's is told the size of the Context with no ceiling,
 // the same size it is told with one.
 func TestACustomTriggerIsToldTheSizeWithNoCeiling(t *testing.T) {
