@@ -54,3 +54,22 @@ func TestContextWaitsForManualCompaction(t *testing.T) {
 	r.feed(core.CompactionEnded{Header: head()})
 	r.until("preview ready after compaction", func() bool { return r.inspections() == 1 })
 }
+
+// The title of a Segment is the first line of its Recap that is no heading, as
+// the person reads it, without the marks of Markdown.
+func TestASegmentIsNamedByItsFirstLine(t *testing.T) {
+	for recap, want := range map[string]string{
+		"## Goal\nFix the parser.\nThen the tests.": "Fix the parser.",
+		"**Goal**: fix it":                          "Goal: fix it",
+		"# Work\n\n- **Files**: a.go\n- b.go":       "Files: a.go",
+		"* *Now* it runs":                           "Now it runs",
+		"1. `go.mod` is new":                        "go.mod is new",
+		"#12 is fixed":                              "#12 is fixed",
+		"## Nothing else":                           "Segment",
+		"":                                          "Segment",
+	} {
+		if got := segmentTitle(recap); got != want {
+			t.Errorf("%q is named %q, want %q", recap, got, want)
+		}
+	}
+}

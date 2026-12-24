@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"fmt"
 	"strconv"
 	"strings"
@@ -20,14 +21,16 @@ func (p *contextPage) segmentSpan(from, to time.Time) string {
 	return p.a.now.minutes(timeRange{from, to})
 }
 
+// segmentTitle is the first line of a Recap that is no heading, as the person
+// reads it.
 func segmentTitle(recap string) string {
-	for line := range strings.Lines(recap) {
-		line = strings.TrimSpace(line)
-		if line != "" && !strings.HasPrefix(line, "#") {
-			return plainText(strings.TrimLeft(line, "- *"))
+	title := ""
+	eachText(recap, func(_ string, words blockWords) {
+		if title == "" && !words.heading {
+			title, _, _ = strings.Cut(strings.TrimSpace(words.text()), "\n")
 		}
-	}
-	return "Segment"
+	})
+	return cmp.Or(title, "Segment")
 }
 
 func (p *contextPage) segmentPanel() {

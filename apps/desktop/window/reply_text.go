@@ -40,11 +40,11 @@ func plainText(source string) string {
 var taskMarks = map[parser.Task]string{parser.Unchecked: "[ ] ", parser.Checked: "[x] "}
 
 // blockWords is the words of one block: the lines of code as they were
-// written, or the inlines of a paragraph.
+// written, or the inlines of a paragraph or a heading.
 type blockWords struct {
-	verbatim bool
-	lines    string
-	inlines  []parser.Inline
+	verbatim, heading bool
+	lines             string
+	inlines           []parser.Inline
 }
 
 // text is the words with the line breaks as they were written: a recap has a
@@ -74,9 +74,9 @@ func eachText(source string, each func(lead string, words blockWords)) {
 	above := 0
 	for i := 1; i < doc.Len(); i++ {
 		words := blockWords{}
-		switch doc.Block(i).Kind {
+		switch kind := doc.Block(i).Kind; kind {
 		case parser.Paragraph, parser.Heading, parser.TableCell:
-			words.inlines = doc.Inlines(i)
+			words.heading, words.inlines = kind == parser.Heading, doc.Inlines(i)
 		case parser.CodeBlock, parser.HTMLBlock, parser.MathBlock:
 			words.verbatim, words.lines = true, doc.Lines(i)
 		default:
