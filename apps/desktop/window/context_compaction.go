@@ -25,21 +25,21 @@ func (p *contextPage) compactionPanel() {
 	ui.Column().Children(func() {
 		headingRow("Compaction", func() {
 			ui.Show(func() bool { return cv.read.Get() && !p.busy() && cv.state().Context().TotalTokens > 0 }, func() {
-				a.textButton("compact-context", "Compact now", iconCompaction, nil).Style(s.Margin(0, -padControl, 0, 0)).OnClick(func() { a.compact(cv) })
+				textButton("compact-context", "Compact now", iconCompaction, nil).Style(s.Margin(0, -padControl, 0, 0)).OnClick(func() { a.compact(cv) })
 			})
 		})
-		a.lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{cv.refusedCompaction.Get(), true} }))
-		ui.DynamicOn(p.limits.Get, p.limitRows)
+		lineBlock(ui.NewMemo(func() bannerLine { return bannerLine{cv.refusedCompaction.Get(), true} }))
+		ui.DynamicOn(p.limits.Get, limitRows)
 		// A compaction and going back both give the Context other contents.
 		ui.DynamicOn(p.contents.Get, func(*timeline.Contents) {
 			items := compactionItems(cv.live.Peek())
 			if len(items) == 0 {
 				return
 			}
-			a.inspectionRow("context-history", "History", open, func() {
-				a.mark(iconHistory, a.look.text2, contextMarkSize)
+			inspectionRow("context-history", "History", open, func() {
+				iconIn(iconHistory, colors.text2, contextMarkSize)
 				inspectionName("History")
-				a.label(plural(len(items), "event")).Style(s.TextColor(a.look.text2))
+				label(plural(len(items), "event")).Style(s.TextColor(colors.text2))
 			}, func() {
 				for _, it := range slices.Backward(items) {
 					p.historyItem(it)
@@ -51,27 +51,26 @@ func (p *contextPage) compactionPanel() {
 
 // limitRows builds the sizes past which the conversation is compacted. A model
 // with no size of its own has the hard one alone.
-func (p *contextPage) limitRows(l contextLimits) {
+func limitRows(l contextLimits) {
 	if l.known {
-		p.threshold(iconSoftLimit, "Soft limit", "After a task", l.soft, "Off")
+		thresholdRow(iconSoftLimit, "Soft limit", "After a task", l.soft, "Off")
 	}
-	p.threshold(iconHardLimit, "Hard limit", "Before a model call", l.hard, notKnown)
+	thresholdRow(iconHardLimit, "Hard limit", "Before a model call", l.hard, notKnown)
 }
 
-// threshold builds the row of a limit of n tokens, which none stands for while n
+// thresholdRow builds the row of a limit of n tokens, which none stands for while n
 // is 0.
-func (p *contextPage) threshold(mark *ui.SVG, title, when string, n int, none string) {
-	a := p.a
+func thresholdRow(mark *ui.SVG, title, when string, n int, none string) {
 	value := fineThousands(n)
 	if n <= 0 {
 		value, when = none, ""
 	}
 	ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap), s.Padding(0, contextRowGap+iconSize, 0, 0)).Children(func() {
-		a.mark(mark, a.look.text2, contextMarkSize)
+		iconIn(mark, colors.text2, contextMarkSize)
 		ui.Text(title).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
 		ui.Spacer()
-		a.label(when).Style(s.MinWidth(0))
-		a.cell(value, contextNumberWidth, a.look.text2)
+		label(when).Style(s.MinWidth(0))
+		cell(value, contextNumberWidth, colors.text2)
 	})
 }
 
@@ -100,16 +99,16 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 	cp := it.Compaction
 	counts := fmt.Sprintf("%s before, %s after", thousands(cp.TokensBefore), thousands(cp.TokensAfter))
 	open := rows.row(it.ID)
-	row := a.foldButton(it.ID, counts, open).Style(s.Height(controlHeight), s.Padding(0, gapLoose/2)).Children(func() {
+	row := foldButton(it.ID, counts, open).Style(s.Height(controlHeight), s.Padding(0, gapLoose/2)).Children(func() {
 		if !cp.At.IsZero() {
-			a.label(a.now.minute(cp.At))
+			label(a.now.minute(cp.At))
 		}
 		inspectionName(compactionReason(it.Why))
 		if cp.Segment > 0 {
-			a.label("#" + strconv.Itoa(cp.Segment))
+			label("#" + strconv.Itoa(cp.Segment))
 		}
-		ui.Text(fineThousands(cp.TokensBefore)+" → "+fineThousands(cp.TokensAfter)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(a.look.text2), s.SingleLine(true))
-		a.foldMark(open, iconSize)
+		ui.Text(fineThousands(cp.TokensBefore)+" → "+fineThousands(cp.TokensAfter)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(colors.text2), s.SingleLine(true))
+		foldMark(open, iconSize)
 	})
 	if rows.target == it.ID {
 		rows.target = ""
@@ -117,22 +116,21 @@ func (p *contextPage) historyItem(it *timeline.Item) {
 	}
 	ui.Show(open.Get, func() {
 		if cp.ReplacedMessages > 0 {
-			a.label(plural(cp.ReplacedMessages, "message"))
+			label(plural(cp.ReplacedMessages, "message"))
 		}
 		if cp.SuggestedBudgetTokens > 0 {
-			a.label("Suggested budget · " + fineThousands(cp.SuggestedBudgetTokens))
+			label("Suggested budget · " + fineThousands(cp.SuggestedBudgetTokens))
 		}
-		p.recapText(it.Text)
+		recapText(it.Text)
 	})
 }
 
-func (p *contextPage) recapText(body string) {
-	a := p.a
+func recapText(body string) {
 	if body == "" {
-		a.label("No recap recorded")
+		label("No recap recorded")
 		return
 	}
-	ui.Text(plainText(body)).Selectable().Style(s.TextColor(a.look.text2), s.FontSize(sizeUI), s.LineHeight(lineHeight))
+	ui.Text(plainText(body)).Selectable().Style(s.TextColor(colors.text2), s.FontSize(sizeUI), s.LineHeight(lineHeight))
 }
 
 // compactionItems keeps the timeline IDs that link dividers to their rows.

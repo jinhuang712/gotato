@@ -19,20 +19,20 @@ func (a *App) sizeHint() {
 		if size.Suggested == nil {
 			return
 		}
-		a.block().Key("size-hint").Style(s.Padding(gapLoose, gapTight, gapLoose, blockPad)).Children(func() {
+		block().Key("size-hint").Style(s.Padding(gapLoose, gapTight, gapLoose, blockPad)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-				ui.Icon(iconCompaction).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(a.look.text2))
+				ui.Icon(iconCompaction).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(colors.text2))
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-					ui.Text(sizeQuestion(a.catalog.name(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.MaxLines(2))
-					ui.Row().Style(s.Gap(figureGap)).Children(func() { a.sizeFigures(*size.Suggested) })
+					ui.Text(sizeQuestion(a.catalog.name(size.Model), size)).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.MaxLines(2))
+					ui.Row().Style(s.Gap(figureGap)).Children(func() { sizeFigures(*size.Suggested) })
 					ui.Show(func() bool { return a.sizes.problem.Get() != "" }, func() {
-						ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(a.look.bad), s.MaxLines(2))
+						ui.Text(a.sizes.problem).Style(s.FontSize(sizeCaption), s.TextColor(colors.bad), s.MaxLines(2))
 					})
 				})
-				a.textButton("use-size", "Use "+thousands(size.Suggested.Tokens), nil, nil).
-					Style(s.NoShrink(true), s.TextColor(a.look.text), s.Background(a.look.fill2)).
+				textButton("use-size", "Use "+thousands(size.Suggested.Tokens), nil, nil).
+					Style(s.NoShrink(true), s.TextColor(colors.text), s.Background(colors.fill2)).
 					OnClick(func() { a.sizes.set(size.Model, size.Suggested.Tokens) })
-				a.iconButton("leave-size", iconClose, "Dismiss").Style(s.NoShrink(true)).OnClick(func() { a.sizes.putAway(size.Model) })
+				iconButton("leave-size", iconClose, "Dismiss").Style(s.NoShrink(true)).OnClick(func() { a.sizes.putAway(size.Model) })
 			})
 		})
 	})
@@ -52,14 +52,14 @@ const figureGap = 14
 
 // sizeFigures builds what the size would have changed in the person's past
 // conversations, each a label and its figure. The saving is green.
-func (a *App) sizeFigures(suggested contract.SuggestedCeiling) {
+func sizeFigures(suggested contract.SuggestedCeiling) {
 	figure := func(label string, share float64, ink s.Color) {
 		ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-			ui.Text(label).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.SingleLine(true))
+			ui.Text(label).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.SingleLine(true))
 			ui.Text(changeOf(share)).Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(ink), s.SingleLine(true))
 		})
 	}
-	figure("Cost", -suggested.CostLess, a.look.ok)
-	figure("Time", suggested.TimeMore, a.look.text)
-	figure("Compactions", suggested.CompactionsMore, a.look.text)
+	figure("Cost", -suggested.CostLess, colors.ok)
+	figure("Time", suggested.TimeMore, colors.text)
+	figure("Compactions", suggested.CompactionsMore, colors.text)
 }

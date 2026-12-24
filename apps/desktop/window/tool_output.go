@@ -17,10 +17,10 @@ import (
 // follows the call as it runs and ends.
 func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 	if a.detail() == detailVerbose {
-		a.editorBlock(cv, it)
+		editorBlock(cv, it)
 		return
 	}
-	a.outputBlock(func() string {
+	outputBlock(func() string {
 		cv.state()
 		return cmp.Or(toolOutput(it), "No output")
 	})
@@ -28,7 +28,7 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 		cv.state()
 		return it.Tool.Spilled
 	}, func() {
-		a.labelOf(func() string {
+		labelOf(func() string {
 			cv.state()
 			return spillNote(it.Text)
 		}).Style(s.Padding(gapTight, toolPad, 0, toolPad))

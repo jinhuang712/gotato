@@ -75,13 +75,13 @@ func (p *contextPage) dismiss() bool {
 
 func (p *contextPage) heading(title func()) {
 	ui.Show(p.preview.Get, func() {
-		p.a.textButton("context-back", messagesTitle, iconChevronBack, nil).Label(messagesTitle).OnClick(func() { p.preview.Set(false) })
+		textButton("context-back", messagesTitle, iconChevronBack, nil).Label(messagesTitle).OnClick(func() { p.preview.Set(false) })
 	}, title)
 }
 
 func (p *contextPage) previewButton() {
 	ui.Show(func() bool { return !p.preview.Get() }, func() {
-		p.a.textButton("context-messages", "Preview", iconEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { p.preview.Set(true) })
+		textButton("context-messages", "Preview", iconEye, nil).Label(messagesTitle).Tooltip(messagesTitle).OnClick(func() { p.preview.Set(true) })
 	})
 }
 
@@ -103,9 +103,9 @@ func (p *contextPage) page() {
 func (p *contextPage) nextRequest() {
 	ui.Show(p.cv.read.Get, func() {
 		ui.Show(p.busy, func() {
-			p.a.label("Preview available when the task finishes.")
+			label("Preview available when the task finishes.")
 		}, p.followMessages)
-	}, func() { p.a.label("Loading conversation") })
+	}, func() { label("Loading conversation") })
 }
 
 func (p *contextPage) columns(wide func() bool) {

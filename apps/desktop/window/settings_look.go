@@ -9,7 +9,7 @@ import (
 // row of the page whose ways are marks with their names, applied and kept
 // at once.
 func (a *App) appearancePage() {
-	a.settingsBlock("appearance", func() {
+	settingsBlock("appearance", func() {
 		for _, s := range lookSettings {
 			a.lookChoice(s)
 		}
@@ -20,12 +20,12 @@ func (a *App) appearancePage() {
 // page: its name on the left, and on the right its values as a segmented
 // control whose thumb slides to the one chosen. They share its width evenly.
 func (a *App) lookChoice(s setting) {
-	a.controlRow(s.name, s.title, func() {
+	controlRow(s.name, s.title, func() {
 		chosen := a.prefs.chosen(s)
-		seg := a.segmentFrame(chosen)
+		seg := segmentFrame(chosen)
 		seg.Group.Key(s.name + "-ways").Style(style.Width(markControlWidth)).Children(func() {
 			for i, c := range s.choices {
-				a.markSegment(seg.Segment(), s.name, c.label, func() bool { return chosen.Get() == i }, c.mark)
+				markSegment(seg.Segment(), s.name, c.label, func() bool { return chosen.Get() == i }, c.mark)
 			}
 		})
 	})

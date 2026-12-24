@@ -50,7 +50,7 @@ func (r *rig) mustBoxOver(text string) float32 {
 // A task that ended with no output has none, and one that runs has none yet.
 func TestATaskWithNoOutputSaysSo(t *testing.T) {
 	r := newRig(t)
-	v := newTasksView(r.app.kit, r.app.daemon, &r.app.taskCard, r.running())
+	v := newTasksView(r.app.daemon, &r.app.taskCard, r.running())
 	for running, want := range map[bool]string{true: "No output yet", false: "No output"} {
 		r.app.tasks.hear([]contract.TaskInfo{{ID: "t1", Session: r.app.convs.selected.Peek(), Command: "true", Running: running}})
 		if got := v.noneYet("t1"); got != want {
@@ -127,7 +127,7 @@ func TestAPageFadesWhereItGoesOn(t *testing.T) {
 func TestFilesOfOneKindAreCountedOnce(t *testing.T) {
 	one := []tally{{iconAlert, s.Color{}, 6, "read"}}
 	for _, kinds := range [][]tally{one, append(one, tally{iconAlert, s.Color{}, 2, "changed"})} {
-		tt := ui.NewTester(func() { costApp().inspectionCounts("8 files", "", kinds, func() {}) }, 400, 200)
+		tt := ui.NewTester(func() { inspectionCounts("8 files", "", kinds, func() {}) }, 400, 200)
 		settle(tt)
 		if _, shown := tt.Find("Read"); shown != (len(kinds) > 1) {
 			t.Errorf("with %d kinds the counts show %v", len(kinds), shown)

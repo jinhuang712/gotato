@@ -116,11 +116,11 @@ func (b *sidebar) sideButton(c sideCard) {
 	card.Children(func() {
 		ui.Column().Style(style.Width(style.Fill), style.MinWidth(0)).Children(func() {
 			ui.Row().Style(style.Height(titleTall), style.Gap(headGap)).Children(func() {
-				b.sideMark(c)
+				sideMark(c)
 				b.sideTitle(c)
 				b.sideAge(c)
 			})
-			b.sideUnder(c)
+			sideUnder(c)
 		})
 	})
 	b.rowMenu(card, c.id)
@@ -132,19 +132,19 @@ func (b *sidebar) sideButton(c sideCard) {
 func (b *sidebar) sideField(c sideCard) {
 	ui.Column().Style(style.Padding(renameTop, 0, rowPadY, 0), style.MinHeight(cardLeast)).Children(func() {
 		ui.Row().Style(style.Height(renameTall), style.NoShrink(true), style.Padding(0, rowPad), style.Gap(headGap), style.Margin(0, 0, -renameOver-underGap, 0)).Children(func() {
-			b.sideMark(c)
+			sideMark(c)
 			field := ui.Row().Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, renameSide), style.Margin(0, -renameSide))
-			b.a.floating(field, renameRound).Children(func() { b.a.rename.field().Style(style.Grow(1)) })
+			floating(field, renameRound).Children(func() { b.a.rename.field().Style(style.Grow(1)) })
 		})
-		ui.Column().Style(style.Padding(0, rowPad)).Children(func() { b.sideUnder(c) })
+		ui.Column().Style(style.Padding(0, rowPad)).Children(func() { sideUnder(c) })
 	})
 }
 
 // sideMark builds the mark of a card's state in the column before its title,
 // which is there in every state so that the title never moves.
-func (b *sidebar) sideMark(c sideCard) {
+func sideMark(c sideCard) {
 	ui.Box().Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
-		ui.DynamicOn(func() cardState { return c.facts.Get().state }, b.a.stateMark)
+		ui.DynamicOn(func() cardState { return c.facts.Get().state }, stateMark)
 	})
 }
 
@@ -153,7 +153,7 @@ func (b *sidebar) sideMark(c sideCard) {
 func (b *sidebar) sideTitle(c sideCard) {
 	strong := func() bool { return b.isOpen(c) || c.facts.Get().state != cardIdle }
 	ui.Text(func() string { return c.facts.Get().title }).
-		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.When(strong, style.TextColor(b.a.look.text), style.FontWeight(weightMedium)))
+		Style(style.SingleLine(true), style.Grow(1), style.MinWidth(0), style.When(strong, style.TextColor(colors.text), style.FontWeight(weightMedium)))
 }
 
 // sideAge builds a card's age, which follows the clock and the list: how long
@@ -166,7 +166,7 @@ func (b *sidebar) sideAge(c sideCard) {
 		if told() {
 			return cardSigns[c.facts.Get().state].ink
 		}
-		return a.look.muted
+		return colors.muted
 	}
 	ui.Text(func() string {
 		c.tick.Get()
@@ -181,7 +181,7 @@ func (b *sidebar) sideAge(c sideCard) {
 }
 
 // sideUnder builds the lines under a card's title, in line with it.
-func (b *sidebar) sideUnder(c sideCard) {
+func sideUnder(c sideCard) {
 	type shown struct {
 		state cardState
 		lines [cardLinesMost]cardLine
@@ -192,7 +192,7 @@ func (b *sidebar) sideUnder(c sideCard) {
 	}, func(now shown) {
 		for i, line := range now.lines {
 			if line.kind != lineNone {
-				b.sideLine(i, line, cardSigns[now.state].ink)
+				sideLine(i, line, cardSigns[now.state].ink)
 			}
 		}
 	})
@@ -200,15 +200,15 @@ func (b *sidebar) sideUnder(c sideCard) {
 
 // sideLine builds the line at a place under a card's title, with what stands at
 // its end. ink is the color of the card's state.
-func (b *sidebar) sideLine(at int, line cardLine, ink style.Color) {
-	over, look := lineOver(line.kind), b.fit.lineLook(line.kind, ink)
+func sideLine(at int, line cardLine, ink style.Color) {
+	over, look := lineOver(line.kind), lineLook(line.kind, ink)
 	ui.Row().Key(at).Style(style.Margin(over, 0, 0, rowIndent), style.Gap(gapTight), style.NoShrink(true)).Children(func() {
 		ui.Text(line.text).Style(look, style.LineHeight(leading), style.Grow(1), style.MinWidth(0))
 		if line.end != "" {
-			ui.Text(line.end).Style(style.FontSize(sizeCaption), style.TextColor(b.a.look.muted), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"))
+			ui.Text(line.end).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.NoShrink(true), style.FontFeatures("tnum"))
 		}
 		if line.pin {
-			ui.Icon(iconPin).Label("Pinned").Style(style.Width(pinSize), style.Height(pinSize), style.NoShrink(true), style.TextColor(b.a.look.muted))
+			ui.Icon(iconPin).Label("Pinned").Style(style.Width(pinSize), style.Height(pinSize), style.NoShrink(true), style.TextColor(colors.muted))
 		}
 	})
 }

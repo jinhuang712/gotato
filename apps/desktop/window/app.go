@@ -64,9 +64,6 @@ type Config struct {
 // open, and which panes show. What a view shows is held in signals, which
 // the view follows; they are read and written on the UI thread only.
 type App struct {
-	// kit builds the parts of the views, in the look every view draws with.
-	kit
-
 	cfg Config
 	// now is the clock the window tells the time by.
 	now clock
@@ -188,7 +185,6 @@ func New(cfg Config) *App {
 	d := &daemon{backend: cfg.Backend, ctx: ctx, post: cfg.Post}
 	a := &App{
 		cfg:       cfg,
-		look:      colors,
 		daemon:    d,
 		stop:      stop,
 		problem:   ui.NewSignal(cfg.Problem),
@@ -224,20 +220,20 @@ func (a *App) initViews() {
 	a.sizes = newCompactSizes(a.daemon, a.now, a.prefs, a.convs, &a.picker)
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
-	a.handing = newHanding(a.kit, a.draft, a.convs, &a.thumbs, a.opener)
-	a.picker = newModelPicker(a.kit, a.convs, a.catalog, a.popups)
+	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
+	a.picker = newModelPicker(a.convs, a.catalog, a.popups)
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)
-	a.lift = newLifting(a.kit, a.prefs, &a.room, &a.cards, a.windowWidth)
+	a.lift = newLifting(a.prefs, &a.room, &a.cards, a.windowWidth)
 	a.usage = newUsage(a.now, a.convs.current, a.catalog)
-	a.used = newLedgerView(a.kit, a.convs, &a.cards)
+	a.used = newLedgerView(a.convs, &a.cards)
 	a.cards = newCardsView(a)
 	a.files = newFilesView(a)
-	a.taskCard = newTaskCard(a.kit, a.tasks, a.now, &a.cards, a.opener)
+	a.taskCard = newTaskCard(a.tasks, a.now, &a.cards, a.opener)
 	a.room = newRoomView(a.prefs, a.panes, a.cfg.SetMinSize)
-	a.rename = newRenaming(a.kit, a.prefs, a.convs, a.problem)
+	a.rename = newRenaming(a.prefs, a.convs, a.problem)
 	a.side = newSidebar(a)
-	a.find = newFinder(a.kit, a.prefs, a.draft.focus)
+	a.find = newFinder(a.prefs, a.draft.focus)
 }
 
 // Close saves the rules the person typed last and ends every call to the

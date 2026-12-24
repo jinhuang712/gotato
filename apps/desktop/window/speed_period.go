@@ -20,7 +20,7 @@ func (v *speedView) periodButton(timed func() bool) {
 			v.period.Set(!v.period.Peek())
 			v.gaps.Set(false)
 		})
-	v.trendChoice(button, name, v.period)
+	trendChoice(button, name, v.period)
 }
 
 // periodPanel builds the panel of the time window: its dates and clock times,
@@ -28,11 +28,11 @@ func (v *speedView) periodButton(timed func() bool) {
 func (v *speedView) periodPanel() {
 	dates := func() string { return v.now.days(v.shown.Get().timeRange) }
 	clocks := func() string { return v.now.seconds(v.shown.Get().timeRange) }
-	v.block().Key("speed-period-panel").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Margin(-gapLoose, 0, inspectionPad-gapTight, 0)).Children(func() {
+	block().Key("speed-period-panel").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Margin(-gapLoose, 0, inspectionPad-gapTight, 0)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Gap(gapLoose), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-				v.figuresOf(dates, v.look.text).Style(s.FontWeight(weightBold))
-				v.figuresOf(clocks, v.look.text2)
+				figuresOf(dates, colors.text).Style(s.FontWeight(weightBold))
+				figuresOf(clocks, colors.text2)
 			})
 			v.presets()
 		})
@@ -41,8 +41,8 @@ func (v *speedView) periodPanel() {
 			return func() string { return v.now.second(end(v.series.Get().session())) }
 		}
 		ui.Row().Style(s.Justify(s.SpaceBetween)).Children(func() {
-			v.figuresOf(session(func(r timeRange) time.Time { return r.from }), v.look.text2)
-			v.figuresOf(session(func(r timeRange) time.Time { return r.to }), v.look.text2)
+			figuresOf(session(func(r timeRange) time.Time { return r.from }), colors.text2)
+			figuresOf(session(func(r timeRange) time.Time { return r.to }), colors.text2)
 		})
 	})
 }
@@ -52,10 +52,10 @@ func (v *speedView) periodPanel() {
 func (v *speedView) presets() {
 	at := func() int { return slices.Index(speedPresets, v.window.Get()) }
 	chosen := ui.NewSignal(ui.Untrack(at))
-	seg := v.segmentFrame(chosen)
+	seg := segmentFrame(chosen)
 	seg.Group.Label("Time window").KeepFocus().Style(s.Width(float32(len(speedPresets)*periodWay)), s.NoShrink(true)).Children(func() {
 		for i, preset := range speedPresets {
-			v.segment(seg.Segment().Label(preset.short()), "speed-period", preset.short(), func() bool { return chosen.Get() == i })
+			segment(seg.Segment().Label(preset.short()), "speed-period", preset.short(), func() bool { return chosen.Get() == i })
 		}
 	})
 	ui.Watch(at, func(i, _ int) { chosen.Set(i) })

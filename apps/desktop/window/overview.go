@@ -18,10 +18,10 @@ const (
 // something to say.
 func (a *App) overview(cv *conversation) {
 	a.mcp.list.reload()
-	ui.ScrollView().Hidden(func() bool { return a.panes.shown() != paneBody || a.room.overviewYields() }).Style(s.Width(overviewWidth), s.NoShrink(true), s.Background(a.look.chrome)).Children(func() {
+	ui.ScrollView().Hidden(func() bool { return a.panes.shown() != paneBody || a.room.overviewYields() }).Style(s.Width(overviewWidth), s.NoShrink(true), s.Background(colors.chrome)).Children(func() {
 		ui.Column().Style(s.Padding(headerHeight, overviewPad, overviewPad, overviewPad), s.Gap(overviewGap)).Children(func() {
 			if cv == nil {
-				a.label("Nothing yet")
+				label("Nothing yet")
 				return
 			}
 			a.cards.cardsIn(placeSidebar)

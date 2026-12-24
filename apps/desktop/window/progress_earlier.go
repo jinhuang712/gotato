@@ -87,12 +87,12 @@ func (v *progressView) shown() []timeline.Plan {
 func (v *progressView) earlier(list planList) {
 	ui.Column().Style(s.NoShrink(true), s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 		ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, gapTight, 0), s.Gap(gapLoose)).Children(func() {
-			v.mark(iconHistory, v.look.text2, contextMarkSize)
+			iconIn(iconHistory, colors.text2, contextMarkSize)
 			heading("Earlier plans")
-			v.figuresOf(func() string { return grouped(len(v.plans.Get())) }, v.look.muted)
+			figuresOf(func() string { return grouped(len(v.plans.Get())) }, colors.muted)
 			ui.Spacer()
 			ui.Show(func() bool { return len(v.plans.Get()) > earlierShown }, func() {
-				v.textButton("progress-history", "Show all", nil, iconChevronRight).Style(s.Margin(0, -padControl, 0, 0), s.FontSize(sizeCaption)).
+				textButton("progress-history", "Show all", nil, iconChevronRight).Style(s.Margin(0, -padControl, 0, 0), s.FontSize(sizeCaption)).
 					OnClick(func() { v.part.Set(progressHistory) })
 			})
 		})
@@ -114,7 +114,7 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 	open := ui.NewMemo(func() bool { return list.open.Get() == p.Number })
 	row := ui.ButtonBase().Label(p.Name).Expanded(open).
 		Style(s.Radius(radiusControl), s.Justify(s.Start), s.Gap(progressStepGap), s.NoShrink(true),
-			s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), ground, s.When(open, s.Background(v.look.fill))).
+			s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), ground, s.When(open, s.Background(colors.fill))).
 		OnClick(func() {
 			if open.Peek() {
 				list.open.Set(0)
@@ -128,7 +128,7 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 	}
 	row.Children(func() {
 		line(row, p, list)
-		v.foldMark(open, trendFigureIcon)
+		foldMark(open, trendFigureIcon)
 	})
 	ui.Show(open.Get, func() { v.record(p, list) })
 }
@@ -136,38 +136,38 @@ func (v *progressView) plan(p timeline.Plan, list planList) {
 func (v *progressView) earlierLine(row ui.Element, p timeline.Plan, list planList) {
 	row.Style(s.Height(earlierRow))
 	left := planSigns[earlierState(p.Steps)]
-	v.mark(left.mark, left.ink, contextMarkSize)
+	iconIn(left.mark, left.ink, contextMarkSize)
 	planName(p)
-	ui.Show(list.wide.Get, func() { v.earlierBar(p, left.ink) })
-	v.cell(countOf(p.Steps).spaced(), earlierCountWide, v.look.text2).Style(s.FontSize(sizeCaption))
+	ui.Show(list.wide.Get, func() { earlierBar(p, left.ink) })
+	cell(countOf(p.Steps).spaced(), earlierCountWide, colors.text2).Style(s.FontSize(sizeCaption))
 	ui.Text(func() string {
 		if daysAgo(p.At, v.today()) > 0 {
 			return v.today.day(p.At)
 		}
 		return v.today.minute(p.At)
-	}).Style(s.Width(earlierTime), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(v.look.text2), s.SingleLine(true))
+	}).Style(s.Width(earlierTime), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.TextColor(colors.text2), s.SingleLine(true))
 }
 
 func (v *progressView) historyLine(row ui.Element, p timeline.Plan, list planList) {
 	row.Style(s.Height(historyRow))
 	left := planSigns[earlierState(p.Steps)]
-	v.figures(v.now.minute(p.At), v.look.text2).Style(s.Width(historyTime))
-	v.mark(left.mark, left.ink, contextMarkSize)
+	figures(v.now.minute(p.At), colors.text2).Style(s.Width(historyTime))
+	iconIn(left.mark, left.ink, contextMarkSize)
 	planName(p)
 	ui.Show(list.wide.Get, func() {
-		v.figures(left.name, left.ink).Style(s.Width(historyState))
-		v.earlierBar(p, left.ink)
+		figures(left.name, left.ink).Style(s.Width(historyState))
+		earlierBar(p, left.ink)
 	})
-	v.cell(countOf(p.Steps).spaced(), earlierCountWide, v.look.text2).Style(s.FontSize(sizeCaption))
+	cell(countOf(p.Steps).spaced(), earlierCountWide, colors.text2).Style(s.FontSize(sizeCaption))
 }
 
 func planName(p timeline.Plan) {
 	ui.Text(p.Name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0)).Tooltip(p.Name)
 }
 
-func (v *progressView) earlierBar(p timeline.Plan, ink s.Color) {
+func earlierBar(p timeline.Plan, ink s.Color) {
 	ui.Row().Style(s.Width(earlierBarWide), s.Height(earlierBarTall), s.NoShrink(true)).Children(func() {
-		v.segments(segmentsOf(p.Steps, ink, earlierBarWide))
+		planBar(segmentsOf(p.Steps, ink, earlierBarWide))
 	})
 }
 
@@ -182,11 +182,11 @@ func (v *progressView) record(p timeline.Plan, list planList) {
 		// A wide row of the history says it already, under the name of the day.
 		ui.Show(func() bool { return !list.history || !list.wide.Get() }, func() { v.recordState(p) })
 		if p.Status != "" {
-			ui.Text(p.Status).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.TextColor(v.look.text2))
+			ui.Text(p.Status).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.TextColor(colors.text2))
 		}
 		ui.Column().Children(func() {
 			for i, st := range p.Steps {
-				v.recordStep(i, st)
+				recordStep(i, st)
 			}
 		})
 	})
@@ -195,15 +195,15 @@ func (v *progressView) record(p timeline.Plan, list planList) {
 func (v *progressView) recordState(p timeline.Plan) {
 	left := planSigns[earlierState(p.Steps)]
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-		v.mark(left.mark, left.ink, iconSize)
+		iconIn(left.mark, left.ink, iconSize)
 		ui.Text(left.name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(left.ink), s.SingleLine(true))
-		v.figuresOf(func() string { return v.today.day(p.At) + " · " + v.today.minute(p.At) }, v.look.text2)
+		figuresOf(func() string { return v.today.day(p.At) + " · " + v.today.minute(p.At) }, colors.text2)
 	})
 }
 
 // recordStep builds one step of an earlier plan. Nothing works on it any more,
 // so the one that was under way is gray.
-func (*progressView) recordStep(at int, st contract.Step) {
+func recordStep(at int, st contract.Step) {
 	look := stepLookOf(st)
 	ui.Row().Key(at).Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(recordStepPad, 0)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(sizeUI*leading), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(look.pastMark))

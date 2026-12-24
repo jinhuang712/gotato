@@ -20,7 +20,7 @@ func (a *App) toolTarget(v *streamView, id string, t *timeline.ToolCall, soft s.
 	target := func() ui.Element {
 		return ui.Spans(func() []ui.Span {
 			cv.state()
-			return a.foundSpans(v.spot.Get(), id, toolLead(t), t.Summary)
+			return foundSpans(v.spot.Get(), id, toolLead(t), t.Summary)
 		}).Style(s.Font("monospace"), s.FontSize(sizeCode), soft, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 	}
 	if !toolKinds[t.ToolID].onFile {

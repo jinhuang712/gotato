@@ -37,8 +37,8 @@ const placeTip = "Where this conversation works"
 // picks another.
 func (s *spaceState) placeButton() {
 	b := ui.ButtonBase().Key("workspace").Tooltip(placeTip).
-		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeCaption), style.TextColor(s.a.look.muted),
-			style.When(s.pickOpen, style.Background(s.a.look.fill)), ground)
+		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Radius(radiusControl), style.FontSize(sizeCaption), style.TextColor(colors.muted),
+			style.When(s.pickOpen, style.Background(colors.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(style.Gap(gapTight)).Children(func() {
 			ui.DynamicOn(func() *ui.SVG { return s.places().icon(s.a.here()) }, func(svg *ui.SVG) {
@@ -56,7 +56,7 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 	closeWithButton(s.pickOpen)
 	b.OnClick(func() { s.pickOpen.Set(!s.pickOpen.Peek()) })
 	s.a.popups.popover(b, s.pickOpen, func(panel ui.Element) {
-		s.a.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
+		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
 		ui.Dynamic(s.placeRows)
 	}, ui.Placement{Side: side, Align: style.Start, Offset: placeGap})
 }
@@ -100,22 +100,22 @@ func (s *spaceState) placeRows() {
 	picked := s.a.here()
 	spaces, folders := s.offered(picked)
 	ui.Show(s.a.convs.running, func() {
-		ui.Text("The folder can change once the task ends.").Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.Padding(gapTight, menuPad))
+		ui.Text("The folder can change once the task ends.").Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.Padding(gapTight, menuPad))
 	})
 	all := append(slices.Clone(spaces), folders...)
 	focus := slices.IndexFunc(all, func(p pickRow) bool { return p.dir == picked })
 	for i, p := range all {
 		if i == len(spaces) && i > 0 {
-			s.a.panelRule()
+			panelRule()
 		}
 		p.picked = p.dir == picked
-		row := s.placeRow("place-"+p.dir, p)
+		row := placeRow("place-"+p.dir, p)
 		if i == max(focus, 0) {
 			row.AutoFocus()
 		}
 		row.Disabled(s.a.convs.running).OnClick(func() { s.pickPlace(p.dir) })
 	}
-	s.a.panelRule()
+	panelRule()
 	s.placeActions()
 	s.placeVisit(picked)
 }
@@ -124,12 +124,12 @@ func (s *spaceState) placeRows() {
 // with the system's dialog, and a new Workspace.
 func (s *spaceState) placeActions() {
 	if s.a.cfg.PickFolder != nil {
-		s.placeRow("choose-folder", pickRow{label: "Choose folder…", icon: iconFolder}).Disabled(s.a.convs.running).OnClick(func() {
+		placeRow("choose-folder", pickRow{label: "Choose folder…", icon: iconFolder}).Disabled(s.a.convs.running).OnClick(func() {
 			s.pickOpen.Set(false)
 			s.pickFolder()
 		})
 	}
-	s.placeRow("new-workspace", pickRow{label: "New Workspace…", icon: iconWorkspace}).Disabled(s.a.convs.running).OnClick(func() {
+	placeRow("new-workspace", pickRow{label: "New Workspace…", icon: iconWorkspace}).Disabled(s.a.convs.running).OnClick(func() {
 		s.pickOpen.Set(false)
 		s.openNew()
 	})
@@ -147,8 +147,8 @@ func (s *spaceState) placeVisit(dir string) {
 	if dir == "" || visit == nil {
 		return
 	}
-	s.a.panelRule()
-	s.placeRow("visit", row).OnClick(func() {
+	panelRule()
+	placeRow("visit", row).OnClick(func() {
 		s.pickOpen.Set(false)
 		visit(dir)
 	})
@@ -157,17 +157,17 @@ func (s *spaceState) placeVisit(dir string) {
 // placeRow builds one row of the panel: an icon, a name, the path in the
 // muted color when the place has one, and a check mark at the end while it
 // is the place in use.
-func (s *spaceState) placeRow(key string, p pickRow) ui.Element {
-	return s.a.menuRowOf(key, func() {
-		s.a.mark(p.icon, s.a.look.text2, iconSize)
+func placeRow(key string, p pickRow) ui.Element {
+	return menuRowOf(key, func() {
+		iconIn(p.icon, colors.text2, iconSize)
 		ui.Text(p.label).Style(style.SingleLine(true), style.MinWidth(0), style.MaxWidth(placeNameWidth))
 		if p.note != "" {
-			ui.Text(p.note).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
+			ui.Text(p.note).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
 		} else {
 			ui.Spacer()
 		}
 		if p.picked {
-			s.a.mark(iconCheck, s.a.look.text2, iconSize)
+			iconIn(iconCheck, colors.text2, iconSize)
 		}
 	}).Style(style.Disabled(style.Opacity(alphaMuted)))
 }

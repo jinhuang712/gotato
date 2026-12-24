@@ -87,7 +87,6 @@ func TestProviderLogoLookup(t *testing.T) {
 // A known provider's mark draws its logo, and an unknown one's the first
 // letter of its name, or a question mark when it has none.
 func TestProviderMarkFallbackAndLogo(t *testing.T) {
-	a := settingsApp(pageModels, new([]string), new([]string))
 	for _, c := range []struct {
 		id, name, letter string
 		logo             bool
@@ -97,7 +96,7 @@ func TestProviderMarkFallbackAndLogo(t *testing.T) {
 		{"unknown-custom-provider", "Xylo", "X", false},
 		{"unknown-custom-provider", "", "?", false},
 	} {
-		tt := ui.NewTester(func() { a.providerMark(c.id, c.name, providerMarkSize) }, 100, 100)
+		tt := ui.NewTester(func() { providerMark(c.id, c.name, providerMarkSize) }, 100, 100)
 		tt.Frame()
 		hasLetter := slices.Contains(tt.Texts(), c.letter)
 		tt.Close()

@@ -96,8 +96,8 @@ func (s *spaceState) loadSkills(p *spacePage) {
 
 // failLine builds the reason the Daemon gave for refusing a change made in a
 // part of the page, while it stands.
-func (s *spaceState) failLine(part *form) {
+func failLine(part *form) {
 	ui.Show(func() bool { return part.problem.Get() != "" }, func() {
-		ui.Text(part.problem).Style(style.FontSize(sizeUI), style.TextColor(s.a.look.bad))
+		ui.Text(part.problem).Style(style.FontSize(sizeUI), style.TextColor(colors.bad))
 	})
 }

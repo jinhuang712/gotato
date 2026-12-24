@@ -23,14 +23,14 @@ var (
 
 // missList builds the list of the misses in the range, newest first.
 func (v *cacheView) missList(charts ui.Element) {
-	v.trendList("Cache misses", v.list, func() {
+	trendList("Cache misses", v.list, func() {
 		ui.DynamicOn(v.shown.Get, func(shown *cacheShown) {
 			if len(shown.missed) == 0 {
-				v.label("No misses in this range")
+				label("No misses in this range")
 				return
 			}
 			for _, r := range slices.Backward(shown.missed) {
-				v.missRow(r, shown.clock(r, v.now)).OnClick(func() {
+				missRow(r, shown.clock(r, v.now)).OnClick(func() {
 					v.list.Set(false)
 					v.cursor.pin(r.turn.Number)
 					charts.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Start})
@@ -42,17 +42,17 @@ func (v *cacheView) missList(charts ui.Element) {
 
 // missRow builds the row of one miss: when it was, its reason, and the hit rate
 // before it and at it.
-func (v *cacheView) missRow(r cacheReply, clock string) ui.Element {
+func missRow(r cacheReply, clock string) ui.Element {
 	return ui.ButtonBase().Key(r.turn.Number).Label("Miss "+clock).Style(trendRow, s.Gap(missApart)).Children(func() {
-		v.figures(clock, v.look.text2)
+		figures(clock, colors.text2)
 		ui.Row().Style(s.Gap(gapTight), s.Grow(1), s.MinWidth(0)).Children(func() {
-			v.mark(missSigns[r.why].mark, v.look.text2, trendFigureIcon)
-			v.figures(missSigns[r.why].name, v.look.text)
+			iconIn(missSigns[r.why].mark, colors.text2, trendFigureIcon)
+			figures(missSigns[r.why].name, colors.text)
 		})
 		ui.Row().Style(s.Gap(missRates), s.NoShrink(true)).Children(func() {
-			v.figures(fineShare(r.before), v.look.text2)
-			v.mark(iconInto, v.look.muted, trendFigureIcon)
-			v.figures(fineShare(r.rate()), v.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(missAt), s.TextAlign(s.End))
+			figures(fineShare(r.before), colors.text2)
+			iconIn(iconInto, colors.muted, trendFigureIcon)
+			figures(fineShare(r.rate()), colors.text).Style(s.FontWeight(weightMedium), s.MinWidth(missAt), s.TextAlign(s.End))
 		})
 	})
 }

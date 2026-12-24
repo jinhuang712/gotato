@@ -29,7 +29,7 @@ const (
 // thought builds a thought that is all the work of row, with the rules of the
 // reply under it at the other end of its line.
 func (a *App) thought(cv *conversation, it *timeline.Item, row func() streamRow) {
-	a.thinking(cv, it, func(line func()) { a.besideRules(row, line) })
+	thinkingLine(cv, it, func(line func()) { a.besideRules(row, line) })
 }
 
 // besideRules builds a line of the stream with the rules of row at its other
@@ -50,14 +50,14 @@ func (a *App) rulesButton(rules func() []timeline.Rule) {
 	label := func() string { text, _ := rulesLabel(rules()); return text }
 	news := func() bool { _, news := rulesLabel(rules()); return news }
 	b := ui.ButtonBase().Key("rules").Label(label).Style(s.NoShrink(true), s.Height(toolRow), s.Gap(gapTight-1), s.Radius(radiusPick+2), s.Padding(0, gapTight), s.Margin(0, -gapTight, 0, 0),
-		s.FontSize(sizeUI), s.TextColor(a.look.muted), s.When(news, s.TextColor(a.look.text)), ground, s.When(open.Get, s.Background(a.look.fill2)))
+		s.FontSize(sizeUI), s.TextColor(colors.muted), s.When(news, s.TextColor(colors.text)), ground, s.When(open.Get, s.Background(colors.fill2)))
 	b.Children(func() {
 		ui.Icon(iconRule).Style(s.Width(toolIconSize), s.Height(toolIconSize))
 		ui.Text(label).Style(s.SingleLine(true))
 	})
 	b.OnClick(func() { open.Set(!open.Peek()) })
 	a.popups.popover(b, open, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(s.Width(rulesWidth), panelMotion).FocusGroup(ui.Vertical)
+		floating(panel, radiusPanel).Style(s.Width(rulesWidth), panelMotion).FocusGroup(ui.Vertical)
 		panel.Children(func() {
 			scrolling(rulesTall, func() {
 				ui.For(func() []timeline.Rule { return inOrder(rules()) }, ruleKey, func(r timeline.Rule) { a.ruleRow(r, open) })
@@ -75,9 +75,9 @@ func ruleKey(r timeline.Rule) string {
 // click opens its file.
 func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 	gone := r.State == timeline.RuleDropped || r.State == timeline.RuleLeft
-	ink, under := a.look.text, a.look.text2
+	ink, under := colors.text, colors.text2
 	if gone {
-		ink, under = a.look.muted, a.look.muted
+		ink, under = colors.muted, colors.muted
 	}
 	most := ruleLines
 	if r.Slug == "" {
@@ -97,12 +97,12 @@ func (a *App) ruleRow(r timeline.Rule, open *ui.Signal[bool]) {
 			ui.Text(holds).Style(s.FontSize(sizeCaption), s.TextColor(under), s.MaxLines(holdLines))
 		})
 		if word := ruleNews[r.State]; word != "" {
-			ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(a.look.text), s.NoShrink(true), s.Margin(1, 0, 0, 0))
+			ui.Text(word).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(colors.text), s.NoShrink(true), s.Margin(1, 0, 0, 0))
 		}
 		// The room of the icon stays, so that the words beside it line up.
 		ui.Box().Style(s.Width(launchSize), s.Height(launchSize), s.NoShrink(true), s.Margin(2, 0, 0, 0)).Children(func() {
 			if opens {
-				a.launchMark()
+				launchMark()
 			}
 		})
 	})

@@ -21,8 +21,6 @@ var iconStopTask = icon(`<rect x="3.9" y="3.9" width="8.2" height="8.2" rx="1.8"
 // taskCard is the background tasks of the open conversation: the card, its rows
 // and what a row does.
 type taskCard struct {
-	kit
-
 	tasks  *taskList
 	now    clock
 	cards  *cardsView
@@ -35,8 +33,8 @@ type taskCard struct {
 
 // newTaskCard makes the card of the background tasks. It holds nothing to read
 // until follow has made its memo, which belongs to the window that builds.
-func newTaskCard(k kit, l *taskList, now clock, cards *cardsView, o *opener) taskCard {
-	return taskCard{kit: k, tasks: l, now: now, cards: cards, opener: o}
+func newTaskCard(l *taskList, now clock, cards *cardsView, o *opener) taskCard {
+	return taskCard{tasks: l, now: now, cards: cards, opener: o}
 }
 
 // follow keeps the tasks of the open conversation, so that the cards read
@@ -57,10 +55,10 @@ func (v *taskCard) taskTime(t contract.TaskInfo) func() string {
 	return func() string { return took(now.Get().Sub(t.StartedAt)) }
 }
 
-// stateIcon builds the icon of a task's state in its color.
-func (v *taskCard) stateIcon(t contract.TaskInfo) {
+// taskIcon builds the icon of a task's state in its color.
+func taskIcon(t contract.TaskInfo) {
 	state := taskSigns[taskStateOf(t)]
-	v.mark(state.mark, state.ink, iconSize)
+	iconIn(state.mark, state.ink, iconSize)
 }
 
 // tasksCard is the card of the background tasks of the conversation: how many
@@ -74,7 +72,7 @@ func tasksCard() cardKind {
 		tall:   func(a *App, card CardPref, wide float32) float32 { return a.taskCard.tasksBody(card, wide) },
 		line:   func(a *App) float32 { return a.taskCard.tasksLine() },
 		page: cardPage{title: tasksPageTitle, view: func(a *App, cv *conversation, _ string) chartView {
-			return newTasksView(a.kit, a.daemon, &a.taskCard, cv)
+			return newTasksView(a.daemon, &a.taskCard, cv)
 		}},
 	}
 }
@@ -87,7 +85,7 @@ func (v *taskCard) tasksFace(card CardPref) {
 	case cardMedium:
 		ui.DynamicOn(func() mediumKey { return mediumOf(v.tasksHere.Get()) }, v.tasksMedium)
 	default:
-		ui.DynamicOn(func() taskSum { return sumOf(v.tasksHere.Get()) }, func(now taskSum) { v.tasksSmall(card, now) })
+		ui.DynamicOn(func() taskSum { return sumOf(v.tasksHere.Get()) }, func(now taskSum) { tasksSmall(card, now) })
 	}
 }
 
@@ -120,24 +118,24 @@ func mediumOf(tasks []contract.TaskInfo) mediumKey {
 
 // tasksSmall builds the small card of the background tasks. Over the composer
 // it is one line.
-func (v *taskCard) tasksSmall(card CardPref, now taskSum) {
+func tasksSmall(card CardPref, now taskSum) {
 	if card.Place == placeComposer {
-		v.lineFace(tasksTitle, now.tallies())
+		lineFace(tasksTitle, now.tallies())
 		return
 	}
-	v.smallFace(tasksTitle, now.total(), now.tallies())
+	smallFace(tasksTitle, now.total(), now.tallies())
 }
 
 // tasksMedium builds the medium card: the title with the states at its end, and
 // under it a line for each task that runs.
 func (v *taskCard) tasksMedium(now mediumKey) {
-	v.tallyTitle(tasksTitle, now.sum.tallies())
+	tallyTitle(tasksTitle, now.sum.tallies())
 	ui.Column().Style(s.Margin(listOver, 0, 0, 0)).Children(func() {
 		for _, t := range now.lines[:now.n] {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose), s.NoShrink(true)).Children(func() {
-				v.stateIcon(t)
-				ui.Text(t.Command).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextColor(v.taskInk(t))).TruncateMiddle()
-				v.figuresOf(v.taskTime(t), v.look.muted)
+				taskIcon(t)
+				ui.Text(t.Command).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.TextColor(taskInk(t))).TruncateMiddle()
+				figuresOf(v.taskTime(t), colors.muted)
 			})
 		}
 	})
@@ -145,11 +143,11 @@ func (v *taskCard) tasksMedium(now mediumKey) {
 
 // taskInk is the color of a task's command: muted for a task that ended with no
 // failure, so that the eye goes to what runs and what failed.
-func (v *taskCard) taskInk(t contract.TaskInfo) s.Color {
+func taskInk(t contract.TaskInfo) s.Color {
 	if state := taskStateOf(t); state == taskDone || state == taskStopped {
-		return v.look.muted
+		return colors.muted
 	}
-	return v.look.text
+	return colors.text
 }
 
 // tasksBody is the height of what a medium or large card of the tasks of the
@@ -172,7 +170,7 @@ func (v *taskCard) tasksLine() float32 {
 // task.
 func (v *taskCard) tasksWhole() {
 	ui.DynamicOn(func() int { return len(v.tasksHere.Get()) }, func(n int) {
-		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.counted(tasksTitle, n) })
+		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { counted(tasksTitle, n) })
 	})
 	v.cards.rowsBox(cardTasks, v.tasksList)
 }
@@ -188,13 +186,13 @@ func (v *taskCard) tasksList(columns func() int) {
 // click offers the log, the command and what the card's own menu does.
 func (v *taskCard) taskCell(t contract.TaskInfo) {
 	log := t.Log
-	cell := v.rowCell("task-"+t.ID, t.Command+", "+taskSigns[taskStateOf(t)].word(), ground).Group().Tooltip(t.Command)
+	cell := rowCell("task-"+t.ID, t.Command+", "+taskSigns[taskStateOf(t)].word(), ground).Group().Tooltip(t.Command)
 	if v.opener.opensLog(log) {
 		cell.OnClick(func() { v.opener.open(log) })
 	}
 	cell.Children(func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { v.stateIcon(t) })
-		v.rowText(t.Command, v.taskInk(t), v.taskTime(t), s.FontFeatures("tnum"))
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { taskIcon(t) })
+		rowText(t.Command, taskInk(t), v.taskTime(t), s.FontFeatures("tnum"))
 		if t.Running {
 			v.stopButton(t.ID)
 		}
@@ -207,7 +205,7 @@ func (v *taskCard) taskCell(t contract.TaskInfo) {
 // keyboard is in the task's row. It ends where the text of the row does.
 func (v *taskCard) stopButton(id string) {
 	ui.Box().Style(s.Margin((listRow-barHeight)/2, -stepInset, 0, 0), s.NoShrink(true), onItsRow).Children(func() {
-		v.rowButton("stop-"+id, iconStopTask, "Stop").OnClick(func() { v.tasks.stop(id) })
+		rowButton("stop-"+id, iconStopTask, "Stop").OnClick(func() { v.tasks.stop(id) })
 	})
 }
 

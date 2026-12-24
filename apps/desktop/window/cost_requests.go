@@ -44,14 +44,14 @@ var litRow = s.Of(s.Background(colors.fill2), s.Hover(s.Background(colors.fill2)
 // ledger builds the requests under their heading, which stays in view under the
 // bars. kept is how high the bars that stay are.
 func (v *costView) ledger(layout ui.Reader[trendLayout], kept func() float32) {
-	head := ui.Column().Key("requests-head").Style(s.NoShrink(true), s.Background(v.look.canvas), staying, s.Padding(requestsOver, gapTight, 0, gapTight), staysAt(layout, kept))
+	head := ui.Column().Key("requests-head").Style(s.NoShrink(true), s.Background(colors.canvas), staying, s.Padding(requestsOver, gapTight, 0, gapTight), staysAt(layout, kept))
 	tall := head.Size()
 	head.Children(func() {
 		headingRow("Requests", nil)
 		ui.Row().Style(s.Height(controlHeight), s.Margin(-(controlHeight+gapTight), 0, gapTight, 0)).Children(func() {
-			v.labelOf(func() string { return grouped(len(v.series.Get().requests)) }).Style(s.FontFeatures("tnum"), s.Padding(0, 0, 0, textWidth("Requests", headingSize)+2*gapLoose))
+			labelOf(func() string { return grouped(len(v.series.Get().requests)) }).Style(s.FontFeatures("tnum"), s.Padding(0, 0, 0, textWidth("Requests", headingSize)+2*gapLoose))
 			ui.Spacer()
-			v.textButtonOf("cost-sort", v.sorting, iconSort, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(v.sort)
+			textButtonOf("cost-sort", v.sorting, iconSort, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(v.sort)
 		})
 		ui.DynamicOn(func() costPane { return costPane{layout.Get(), v.form.Get()} }, v.columnNames)
 	})
@@ -147,7 +147,7 @@ func (v *costView) columns(row ui.Element, l trendLayout, c requestCells) {
 }
 
 func (v *costView) columnNames(p costPane) {
-	name := func(text string) func() { return func() { v.label(text) } }
+	name := func(text string) func() { return func() { label(text) } }
 	row := ui.Row().Style(s.Height(requestHeads), s.Margin(0, -gapTight))
 	v.columns(row, p.trendLayout, requestCells{name("Time"), name("Request"), name("Input"), name("Output"), name("Cost"), func() {}})
 }
@@ -161,9 +161,9 @@ func (v *costView) request(place int, l trendLayout) {
 		at, held := v.cursor.at()
 		return held && at == place
 	})
-	ink := v.look.text
+	ink := colors.text
 	if read().turn.Failed {
-		ink = v.look.warn
+		ink = colors.warn
 	}
 	row := ui.ButtonBase().Label(fmt.Sprintf("Request %d: %s", place, name.title)).Expanded(open).KeepFocus().
 		Style(s.Width(s.Fill), s.Height(requestTall), s.Radius(radiusPick), s.Justify(s.Start), ground, s.When(lit, litRow)).
@@ -176,21 +176,21 @@ func (v *costView) request(place int, l trendLayout) {
 			}
 		})
 	count := func(of func(costRequest) uint64) func() {
-		return func() { v.figuresOf(func() string { return grouped(int(of(read()))) }, v.look.text2) }
+		return func() { figuresOf(func() string { return grouped(int(of(read()))) }, colors.text2) }
 	}
 	v.columns(row, l, requestCells{
-		time: func() { v.figuresOf(func() string { return v.clock(read()) }, v.look.muted) },
+		time: func() { figuresOf(func() string { return v.clock(read()) }, colors.muted) },
 		request: func() {
-			v.mark(name.mark, v.look.text2, iconSize)
+			iconIn(name.mark, colors.text2, iconSize)
 			ui.Text(name.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.MinWidth(0)).Tooltip(name.full)
 		},
 		input:  count(func(r costRequest) uint64 { return r.tokens.input() }),
 		output: count(func(r costRequest) uint64 { return r.tokens[tokenOutput] }),
 		amount: func() {
-			v.figuresOf(func() string { return priceText(read()) }, v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+			figuresOf(func() string { return priceText(read()) }, colors.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 		},
 		end: func() {
-			v.foldMark(open, trendFigureIcon)
+			foldMark(open, trendFigureIcon)
 		},
 	})
 }
@@ -223,10 +223,10 @@ func priceText(r costRequest) string {
 // detail builds what a row unfolds to: the request in full, and what each kind
 // of token came to.
 func (v *costView) detail(r costRequest, l trendLayout) {
-	v.block().Style(s.Radius(radiusControl), s.Padding(cardPadY+gapTight/2, trendNotePad), s.Margin(gapTight/2, -gapTight, gapLoose, -gapTight), s.Gap(gapLoose)).Children(func() {
+	block().Style(s.Radius(radiusControl), s.Padding(cardPadY+gapTight/2, trendNotePad), s.Margin(gapTight/2, -gapTight, gapLoose, -gapTight), s.Gap(gapLoose)).Children(func() {
 		ui.Column().Children(func() {
 			ui.Text(v.name(r).full).Style(s.FontSize(sizeUI), s.MaxLines(detailLines))
-			v.figures(v.identity(r), v.look.muted).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0))
+			figures(v.identity(r), colors.muted).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0))
 		})
 		ui.Row().Style(s.Wrap(true), s.GapY(gapLoose), s.Align(s.Start)).Children(func() {
 			kinds := v.series.Peek().kinds()
@@ -235,7 +235,7 @@ func (v *costView) detail(r costRequest, l trendLayout) {
 				share = s.Width(s.Percent(percent * half))
 			}
 			for _, kind := range kinds {
-				ui.Column().Key(kind).Style(share).Children(func() { v.detailKind(r, kind) })
+				ui.Column().Key(kind).Style(share).Children(func() { detailKind(r, kind) })
 			}
 		})
 	})
@@ -257,16 +257,16 @@ func (v *costView) identity(r costRequest) string {
 	return text
 }
 
-func (v *costView) detailKind(r costRequest, kind tokenKind) {
+func detailKind(r costRequest, kind tokenKind) {
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
 		trendDot(tokenSigns[kind].ink)
-		v.figures(tokenSigns[kind].name, v.look.text2)
+		figures(tokenSigns[kind].name, colors.text2)
 	})
 	tokens := grouped(int(r.tokens[kind])) + " tokens"
 	if r.priced {
-		v.figures(money(r.costs[kind]), v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
-		v.figures(tokens, v.look.muted).Style(s.FontSize(trendLabelSize))
+		figures(money(r.costs[kind]), colors.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+		figures(tokens, colors.muted).Style(s.FontSize(trendLabelSize))
 		return
 	}
-	v.figures(tokens, v.look.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
+	figures(tokens, colors.text).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium))
 }

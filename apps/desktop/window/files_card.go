@@ -34,7 +34,7 @@ func filesCard() cardKind {
 				a.files.filesWhole()
 				return
 			}
-			ui.DynamicOn(func() changeSum { return a.files.changes.Get().sum }, func(now changeSum) { a.files.filesFace(card, now) })
+			ui.DynamicOn(func() changeSum { return a.files.changes.Get().sum }, func(now changeSum) { filesFace(card, now) })
 		},
 		tall: func(a *App, card CardPref, wide float32) float32 { return a.files.filesBody(card, wide) },
 		line: func(a *App) float32 { return a.files.filesLine() },
@@ -45,17 +45,17 @@ func filesCard() cardKind {
 }
 
 // filesFace builds what the small and the medium card of the files show.
-func (v *filesView) filesFace(card CardPref, now changeSum) {
+func filesFace(card CardPref, now changeSum) {
 	tallies := now.tallies()
 	switch {
 	case card.Size == cardMedium:
-		v.kindsTable(now, tallies)
+		fileKindsTable(now, tallies)
 	case card.Place == placeComposer:
-		v.a.lineFace(filesTitle, tallies)
+		lineFace(filesTitle, tallies)
 	default:
 		total := now.total().files
 		fit, gap, apart := smallFits(tallies, total)
-		v.a.smallFaceWith(filesTitle, total, fit, gap, apart)
+		smallFaceWith(filesTitle, total, fit, gap, apart)
 	}
 }
 
@@ -75,10 +75,9 @@ func (v *filesView) filesLine() float32 {
 	return tallyWidth(filesTitle, v.changes.Get().sum.tallies())
 }
 
-// kindsTable builds the medium card: the total, and under it a line for each
+// fileKindsTable builds the medium card: the total, and under it a line for each
 // kind. A column of numbers is as wide as its widest one.
-func (v *filesView) kindsTable(now changeSum, tallies []tally) {
-	a := v.a
+func fileKindsTable(now changeSum, tallies []tally) {
 	held := now.held()
 	column := func(apart float32, first func(), each func(at int)) ui.Element {
 		return ui.Column().Style(s.Margin(0, 0, 0, apart), s.Align(s.End), s.NoShrink(true)).Children(func() {
@@ -90,12 +89,12 @@ func (v *filesView) kindsTable(now changeSum, tallies []tally) {
 	}
 	all := now.total()
 	ui.Row().Style(s.Align(s.Start), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
-		column(0, func() { a.counted(filesTitle, all.files) }, func(at int) { a.tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
+		column(0, func() { counted(filesTitle, all.files) }, func(at int) { tallyCell(tallies[at], iconSize, kindGap) }).Style(s.Align(s.Start), s.Grow(1))
 		if all.added > 0 {
-			column(totalApart, func() { v.addedTotal(all) }, func(at int) { a.figures(now.kinds[held[at]].up(), a.look.muted) })
+			column(totalApart, func() { addedTotal(all) }, func(at int) { figures(now.kinds[held[at]].up(), colors.muted) })
 		}
 		if all.removed > 0 {
-			column(linesApart, func() { v.removedTotal(all) }, func(at int) { a.figures(now.kinds[held[at]].down(), a.look.muted) })
+			column(linesApart, func() { removedTotal(all) }, func(at int) { figures(now.kinds[held[at]].down(), colors.muted) })
 		}
 	})
 }
@@ -104,33 +103,33 @@ func (v *filesView) kindsTable(now changeSum, tallies []tally) {
 func (v *filesView) filesWhole() {
 	ui.DynamicOn(func() changeCount { return v.changes.Get().sum.total() }, func(all changeCount) {
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true), cardActive(s.Padding(0, cardIconSlot, 0, 0))).Children(func() {
-			v.a.counted(filesTitle, all.files)
-			v.changeTotals(all)
+			counted(filesTitle, all.files)
+			changeTotals(all)
 		})
 	})
 	v.a.cards.rowsBox(cardFiles, v.filesList)
 }
 
 // changeTotals builds, at the end of its row, the lines added and removed.
-func (v *filesView) changeTotals(all changeCount) {
+func changeTotals(all changeCount) {
 	ui.Spacer()
 	ui.Row().Style(s.Gap(linesApart)).Children(func() {
-		v.addedTotal(all)
-		v.removedTotal(all)
+		addedTotal(all)
+		removedTotal(all)
 	})
 }
 
 // addedTotal builds the lines added to every file, and nothing when there are none.
-func (v *filesView) addedTotal(all changeCount) {
+func addedTotal(all changeCount) {
 	if all.added > 0 {
-		v.a.figures(all.up(), v.a.look.ok).Style(stressed)
+		figures(all.up(), colors.ok).Style(stressed)
 	}
 }
 
 // removedTotal builds the lines removed from every file, and nothing when there are none.
-func (v *filesView) removedTotal(all changeCount) {
+func removedTotal(all changeCount) {
 	if all.removed > 0 {
-		v.a.figures(all.down(), v.a.look.bad).Style(stressed)
+		figures(all.down(), colors.bad).Style(stressed)
 	}
 }
 
@@ -141,7 +140,7 @@ func (v *filesView) filesDetails() {
 	a := v.a
 	ui.DynamicOn(func() changeSum { return v.changes.Get().sum }, func(sum changeSum) {
 		total := sum.total()
-		a.inspectionCounts(plural(total.files, "file"), sum.words(), sum.tallies(), func() { v.changeTotals(total) })
+		inspectionCounts(plural(total.files, "file"), sum.words(), sum.tallies(), func() { changeTotals(total) })
 	})
 	cv, target := a.convs.current(), a.panes.now.Peek().target.item
 	ui.Show(v.hasDiffs, func() { v.fileReview(cv, target) }, func() {

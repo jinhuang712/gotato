@@ -11,8 +11,6 @@ import (
 // modelPicker is the choice of the model and the effort of the next Run, and
 // the menus of the composer that change it.
 type modelPicker struct {
-	kit
-
 	convs   *conversations
 	catalog modelCatalog
 	popups  *popups
@@ -26,9 +24,9 @@ type modelPicker struct {
 	effortOpen   *ui.Signal[bool]
 }
 
-func newModelPicker(k kit, convs *conversations, catalog modelCatalog, over *popups) modelPicker {
+func newModelPicker(convs *conversations, catalog modelCatalog, over *popups) modelPicker {
 	return modelPicker{
-		kit: k, convs: convs, catalog: catalog, popups: over,
+		convs: convs, catalog: catalog, popups: over,
 		pickedModel:  ui.NewSignal(""),
 		pickedEffort: ui.NewSignal(""),
 		modelOpen:    ui.NewSignal(false),

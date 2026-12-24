@@ -123,7 +123,7 @@ type cardMatch struct{ conv, name string }
 // another and not through it.
 func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 	spot := lastSpot(name, spots)
-	cell := ui.Box().Key("cell-"+name).Group().Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(v.a.look.canvas), s.Enter(s.Opacity(0)),
+	cell := ui.Box().Key("cell-"+name).Group().Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(colors.canvas), s.Enter(s.Opacity(0)),
 		s.Dynamic(func() s.Attr {
 			at := spot.Get()
 			wide := s.Width(at.box.W)
@@ -169,7 +169,7 @@ func (v *cardsView) cardMoves(name string) func() s.Attr {
 	match := cardMatch{v.a.convs.currentID(), name}
 	flies := ui.Animate(&ui.Transition{Animation: sizeMotion, Position: true, Size: true, Match: match})
 	yields := ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Match: match})
-	stays := s.Of(ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Opacity: true}), s.Background(v.a.look.fill), s.BorderColor(s.Transparent))
+	stays := s.Of(ui.Animate(&ui.Transition{Animation: cardMotion, Position: true, Size: true, Opacity: true}), s.Background(colors.fill), s.BorderColor(s.Transparent))
 	return func() s.Attr {
 		switch v.a.lift.name.Get() {
 		case "":

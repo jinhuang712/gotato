@@ -5,17 +5,12 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// kit builds the parts every view is made of. A part follows what it is given
-// and the look alone, so none of them reads what the App holds. The App embeds
-// one, and builds a part as its own.
-//
-// Each file is named for what stands on the screen, with the sizes of its parts at
-// its head: kit_button.go, kit_card.go, kit_chart.go, kit_menu.go, kit_page.go,
+// The parts every view is made of are functions. A part follows what it is given
+// and colors alone, so none of them reads what the App holds. Each file is named
+// for what stands on the screen, with the sizes of its parts at its head:
+// kit_button.go, kit_card.go, kit_chart.go, kit_menu.go, kit_page.go,
 // kit_scroll.go, kit_segment.go, kit_settings.go, kit_table.go and kit_text.go.
 // The grounds of all of them are here, and how they move is in kit_motion.go.
-type kit struct {
-	look *look
-}
 
 // The sizes of the small parts every view is built from, in points.
 const (
@@ -31,8 +26,8 @@ const (
 	padControl = 9
 )
 
-// mark builds an icon of the given size in a color.
-func (*kit) mark(svg *ui.SVG, ink s.Color, size float32) {
+// iconIn builds an icon of the given size in a color.
+func iconIn(svg *ui.SVG, ink s.Color, size float32) {
 	ui.Icon(svg).Style(s.Width(size), s.Height(size), s.NoShrink(true), s.TextColor(ink))
 }
 
@@ -42,15 +37,15 @@ var onItsRow = s.Of(s.Opacity(0), s.GroupHover(s.Opacity(1)), s.GroupFocusWithin
 
 // block builds a filled, rounded column: the look of every block of the
 // conversation's dock. It has no border.
-func (k *kit) block() ui.Element {
-	return ui.Column().Style(s.Background(k.look.fill), s.Radius(radiusBlock))
+func block() ui.Element {
+	return ui.Column().Style(s.Background(colors.fill), s.Radius(radiusBlock))
 }
 
 // floating shapes a panel that floats over the window: the raised ground, a
 // hairline around it, a light on its upper edge and a soft shadow far under
 // it.
-func (k *kit) floating(panel ui.Element, radius float32) ui.Element {
-	return panel.Style(s.Background(k.look.raised), s.Radius(radius), floatShadow)
+func floating(panel ui.Element, radius float32) ui.Element {
+	return panel.Style(s.Background(colors.raised), s.Radius(radius), floatShadow)
 }
 
 // The shadow of a floating panel: a hairline ring and one long, soft drop.
@@ -71,8 +66,8 @@ var floatShadow = s.Shadow(
 
 // divider builds the hairline between two panes. The panes share one
 // ground, so the line alone parts them.
-func (k *kit) divider() {
-	ui.Box().Style(s.Width(1), s.NoShrink(true), s.Background(k.look.canvas)).Children(func() {
-		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(k.look.line))
+func divider() {
+	ui.Box().Style(s.Width(1), s.NoShrink(true), s.Background(colors.canvas)).Children(func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(colors.line))
 	})
 }

@@ -20,30 +20,30 @@ const (
 )
 
 // menuRowOf builds one row of a panel, which parts fills from its start.
-func (k *kit) menuRowOf(key string, parts func()) ui.Element {
+func menuRowOf(key string, parts func()) ui.Element {
 	return ui.ButtonBase().Key(key).FocusRing(false).
-		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(k.look.text), rowGround).
+		Style(s.Height(menuRow), s.Padding(0, menuPad, 0, menuPad), s.Radius(radiusPick), s.FontSize(sizeUI), s.TextColor(colors.text), rowGround).
 		Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Center)).Children(parts)
 		})
 }
 
-// menuRow builds one row of a panel: a label, with a check mark at its end
+// menuChoice builds one row of a panel: a label, with a check mark at its end
 // while marked, when marked is given.
-func (k *kit) menuRow(key, label string, marked func() bool) ui.Element {
-	return k.menuRowOf(key, func() {
+func menuChoice(key, label string, marked func() bool) ui.Element {
+	return menuRowOf(key, func() {
 		menuLabel(label)
 		if marked != nil {
-			ui.Show(marked, func() { k.mark(iconCheck, k.look.text2, iconSize) })
+			ui.Show(marked, func() { iconIn(iconCheck, colors.text2, iconSize) })
 		}
 	})
 }
 
 // menuLine builds one row of a menu: a label, and a muted note at its end.
-func (k *kit) menuLine(key, label, note string) ui.Element {
-	return k.menuRowOf(key, func() {
+func menuLine(key, label, note string) ui.Element {
+	return menuRowOf(key, func() {
 		menuLabel(label)
-		ui.Text(note).Style(s.SingleLine(true), s.TextColor(k.look.muted), s.FontSize(sizeCaption))
+		ui.Text(note).Style(s.SingleLine(true), s.TextColor(colors.muted), s.FontSize(sizeCaption))
 	})
 }
 
@@ -55,13 +55,13 @@ func menuLabel(label string) {
 // providerLabel names a provider over its models, with over points of room
 // over the name: a group after the models of another provider stands apart
 // from them.
-func (k *kit) providerLabel(name string, over float32) {
-	k.label(name).Key("provider-" + name).Style(s.Padding(over, menuPad, panelPad/2, menuPad))
+func providerLabel(name string, over float32) {
+	label(name).Key("provider-" + name).Style(s.Padding(over, menuPad, panelPad/2, menuPad))
 }
 
 // panelRule builds the line between two groups of a panel's rows.
-func (k *kit) panelRule() {
-	ui.Box().Style(s.Height(1), s.Margin(panelPad, 0), s.Background(k.look.line))
+func panelRule() {
+	ui.Box().Style(s.Height(1), s.Margin(panelPad, 0), s.Background(colors.line))
 }
 
 // panelMotion is how a panel opens from its button and closes back into

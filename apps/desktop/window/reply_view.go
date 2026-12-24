@@ -61,7 +61,7 @@ func (a *App) reply(v *streamView, it *timeline.Item) {
 					}
 					return -1
 				},
-				Color: a.look.found, CurrentColor: a.look.foundNow,
+				Color: colors.found, CurrentColor: colors.foundNow,
 			})
 			md.Style(ui.LiveOpacity(func() float32 {
 				if cutOff() {
@@ -70,6 +70,6 @@ func (a *App) reply(v *streamView, it *timeline.Item) {
 				return 1
 			}))
 		})
-		ui.Show(cutOff, func() { a.rule("Interrupted") })
+		ui.Show(cutOff, func() { rule("Interrupted") })
 	})
 }

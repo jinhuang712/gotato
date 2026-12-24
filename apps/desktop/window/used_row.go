@@ -23,7 +23,7 @@ func webAddress(address string) bool {
 
 // pageOpener returns what opens a page's address in the browser, as a link in a
 // reply is opened, and nil for an address of no page.
-func (*cardsView) pageOpener(address string) func() {
+func pageOpener(address string) func() {
 	// [SECURITY] the address comes from the model, and any scheme but http and https would open an app or a file.
 	if !webAddress(address) {
 		return nil
@@ -50,7 +50,7 @@ func (v *cardsView) usedActOf(it usedItem) usedAct {
 			m.Item("Copy", ui.KeyC).Icon(iconCopy).OnClick(func() { c.WriteClipboard(it.title) })
 		}}
 	}
-	open := v.pageOpener(it.address)
+	open := pageOpener(it.address)
 	return usedAct{click: open, menu: func(m *letterMenu) {
 		if open != nil {
 			m.Item("Open in browser", ui.KeyO).Icon(iconToolPage).OnClick(open)
@@ -76,10 +76,9 @@ func (it usedItem) key() string {
 // usedCell builds one item of what the conversation used in its card: the icon
 // of its kind, and its name over a second line.
 func (v *cardsView) usedCell(card string, it usedItem) {
-	a := v.a
 	v.usedButton(card, it, func() {
-		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { a.mark(it.kind.mark, it.kind.ink, iconSize) })
-		a.rowText(it.title, a.look.text, v.usedUnder(it), s.Of())
+		ui.Box().Style(s.Padding(factTop, 0, 0, 0), s.NoShrink(true)).Children(func() { iconIn(it.kind.mark, it.kind.ink, iconSize) })
+		rowText(it.title, colors.text, v.usedUnder(it), s.Of())
 	})
 }
 
@@ -88,12 +87,11 @@ func (v *cardsView) usedCell(card string, it usedItem) {
 // nothing without it. The name gives way first, and the end takes at most half
 // of the line.
 func (v *cardsView) usedLine(card string, it usedItem, side func() string) {
-	a := v.a
 	v.usedButton(card, it, func() {
-		a.mark(it.kind.mark, it.kind.ink, iconSize)
-		ui.Text(it.title).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+		iconIn(it.kind.mark, it.kind.ink, iconSize)
+		ui.Text(it.title).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
 		if side != nil {
-			a.figuresOf(side, a.look.muted).Style(s.MaxWidth(s.Percent(sideMost))).TruncateMiddle()
+			figuresOf(side, colors.muted).Style(s.MaxWidth(s.Percent(sideMost))).TruncateMiddle()
 		}
 	}).Style(s.Height(pageRow), s.Align(s.Center))
 }
@@ -103,14 +101,13 @@ func (v *cardsView) usedLine(card string, it usedItem, side func() string) {
 // ground under the pointer. A right click offers what the item has and what the
 // card's own menu does.
 func (v *cardsView) usedButton(card string, it usedItem, inside func()) ui.Element {
-	a := v.a
 	act := v.usedActOf(it)
 	hover := s.Of()
 	if act.click != nil {
 		hover = ground
 	}
 	key := card + "-" + it.key()
-	cell := a.rowCell(key, it.title+", "+it.kind.word(), hover)
+	cell := rowCell(key, it.title+", "+it.kind.word(), hover)
 	switch {
 	case card == cardFiles:
 		cell.Tooltip(it.detail)

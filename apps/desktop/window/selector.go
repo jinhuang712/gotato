@@ -37,7 +37,7 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 				return p.modelLabel().provider != "" && showProvider()
 			}, func() {
 				ui.Text(func() string { return p.modelLabel().provider }).
-					Style(style.TextColor(p.look.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0),
+					Style(style.TextColor(colors.muted), style.SingleLine(true), style.MaxWidth(providerWidth), style.Shrink(1), style.MinWidth(0),
 						style.Width(func() style.Length {
 							provider := p.modelLabel().provider
 							if provider == "" {
@@ -48,17 +48,17 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 							}
 							return style.Auto
 						}))
-				ui.Text("/").Style(style.TextColor(p.look.muted), style.NoShrink(true))
+				ui.Text("/").Style(style.TextColor(colors.muted), style.NoShrink(true))
 			})
 			ui.Text(func() string { return p.modelLabel().name }).
-				Style(style.TextColor(p.look.text2), style.SingleLine(true), style.MinWidth(0))
+				Style(style.TextColor(colors.text2), style.SingleLine(true), style.MinWidth(0))
 		})
 	})
 	b.OnClick(func() {
 		p.modelOpen.Set(!p.modelOpen.Peek())
 	})
 	p.popups.popover(b, p.modelOpen, func(panel ui.Element) {
-		p.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
+		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		p.modelRows()
 	})
@@ -107,11 +107,11 @@ func (p *modelPicker) modelRows() {
 			if e.after {
 				over += panelPad
 			}
-			p.providerLabel(e.group, over)
+			providerLabel(e.group, over)
 		}
 		id := e.model.ID
 		inUse := func() bool { return p.model() == id }
-		row := p.menuRow("model-"+id, ui.Untrack(func() string { return p.catalog.name(id) }), inUse)
+		row := menuChoice("model-"+id, ui.Untrack(func() string { return p.catalog.name(id) }), inUse)
 		if ui.Untrack(inUse) {
 			row.AutoFocus()
 		}

@@ -40,11 +40,11 @@ func (b *sidebar) viewButton() {
 	lit := ui.NewMemo(func() bool { return open.Get() || b.filtering() })
 	button := ui.ButtonBase().Key("side-view").Label("View").Tooltip(b.viewTip).
 		Style(style.Width(rowHeight), style.Height(rowHeight), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center), style.Justify(style.Center),
-			style.TextColor(a.look.text2), style.When(lit, style.Background(a.look.fill)), ground).
+			style.TextColor(colors.text2), style.When(lit, style.Background(colors.fill)), ground).
 		Children(func() { ui.Icon(iconView).Style(style.Width(iconSize), style.Height(iconSize)) })
 	button.OnClick(func() { open.Set(!open.Peek()) })
 	a.popups.popover(button, open, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(style.Padding(viewPad), style.Width(viewWidth), style.Gap(viewGap), panelMotion).Children(func() {
+		floating(panel, radiusPanel).Style(style.Padding(viewPad), style.Width(viewWidth), style.Gap(viewGap), panelMotion).Children(func() {
 			for _, v := range viewSettings {
 				b.viewField(v)
 			}
@@ -60,11 +60,11 @@ func (b *sidebar) viewField(v setting) {
 	a := b.a
 	chosen := a.prefs.chosen(v)
 	ui.Column().Key(v.title).Style(style.Gap(viewFields)).Children(func() {
-		a.label(v.title)
-		seg := a.segmentFrame(chosen)
+		label(v.title)
+		seg := segmentFrame(chosen)
 		seg.Group.Style(style.Width(style.Fill)).Label(v.title).Children(func() {
 			for i, c := range v.choices {
-				a.segment(seg.Segment(), v.title, c.label, func() bool { return chosen.Get() == i })
+				segment(seg.Segment(), v.title, c.label, func() bool { return chosen.Get() == i })
 			}
 		})
 	})
@@ -75,8 +75,8 @@ func (b *sidebar) viewField(v setting) {
 func (f *fitting) field() {
 	on := ui.NewSignal(f.prefs.Peek().SideFit)
 	ui.Row().Key("fit").Style(style.Align(style.Center), style.Gap(gapLoose)).Children(func() {
-		ui.Text("Shrink to fit").Style(style.FontSize(sizeCaption), style.TextColor(f.look.text2), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-		f.onOff("fit", on, "Shrink to fit")
+		ui.Text("Shrink to fit").Style(style.FontSize(sizeCaption), style.TextColor(colors.text2), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+		onOff("fit", on, "Shrink to fit")
 	})
 	ui.Watch(on.Get, func(v, _ bool) {
 		f.prefs.change(func(p *Prefs) { p.SideFit = v })

@@ -46,7 +46,7 @@ func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
 	if priced {
 		heads = usageHeads
 	}
-	rows := []usageRow{{key: "usage-head", head: true, cells: heads, color: a.look.muted, weight: weightRegular}}
+	rows := []usageRow{{key: "usage-head", head: true, cells: heads, color: colors.muted, weight: weightRegular}}
 	// Reverse the display only. Costs and compaction keys retain their original index.
 	for i, t := range slices.Backward(requests) {
 		row := a.requestRow(i, t)
@@ -60,16 +60,16 @@ func (a *App) usageRows(requests []timeline.TurnUsage) []usageRow {
 	if priced {
 		total = append(total, totalCost)
 	}
-	return append(rows, usageRow{key: "usage-total", cells: total, color: a.look.text, weight: weightMedium})
+	return append(rows, usageRow{key: "usage-total", cells: total, color: colors.text, weight: weightMedium})
 }
 
 func (a *App) requestRow(i int, t timeline.TurnUsage) usageRow {
 	name := strconv.Itoa(t.Number)
-	key, ink := "turn-"+name, a.look.text
+	key, ink := "turn-"+name, colors.text
 	if t.IsCompaction() {
 		key, name = "recap-"+strconv.Itoa(i), compactionRow
 		if t.Failed {
-			name, ink = failedCompactionName(t.Cause), a.look.warn
+			name, ink = failedCompactionName(t.Cause), colors.warn
 		}
 	}
 	rate, _ := timeline.Speed(t)
@@ -173,27 +173,27 @@ func toolInput(origin timeline.RequestOrigin) (title, full string) {
 // usageLine builds a row. Its columns of numbers stay the same in a narrow
 // window, where the title takes a line above them, as the first column can only
 // hold the number.
-func (a *App) usageLine(r usageRow, l usageLayout) {
+func usageLine(r usageRow, l usageLayout) {
 	of := r.request
 	switch {
 	case of == nil:
-		a.usageCells(r, l, func() { ui.Text(r.cells[0]).Style(s.FontSize(l.size), s.TextColor(r.color), s.SingleLine(true)) })
+		usageCells(r, l, func() { ui.Text(r.cells[0]).Style(s.FontSize(l.size), s.TextColor(r.color), s.SingleLine(true)) })
 	case l.request < usageRequestWidth:
 		ui.Row().Style(s.Gap(gapLoose), s.Margin(gapLoose, 0, 0, 0)).Children(func() {
-			a.mark(of.mark, a.look.text2, iconSize)
+			iconIn(of.mark, colors.text2, iconSize)
 			ui.Text(of.title).Style(s.SingleLine(true), s.FontSize(sizeUI), s.TextColor(r.color), s.Grow(1), s.MinWidth(0)).Tooltip(of.tip)
-			a.label(of.stamp).Style(s.NoShrink(true), s.FontFeatures("tnum"))
+			label(of.stamp).Style(s.NoShrink(true), s.FontFeatures("tnum"))
 		})
-		a.usageCells(r, l, func() { a.label(cmp.Or(of.ref, compactionRow)).Style(s.FontFeatures("tnum")) })
+		usageCells(r, l, func() { label(cmp.Or(of.ref, compactionRow)).Style(s.FontFeatures("tnum")) })
 	default:
-		a.usageCells(r, l, func() { a.usageTitle(*of, r.color) })
+		usageCells(r, l, func() { usageTitle(*of, r.color) })
 	}
 }
 
 // usageTitle builds what a request was sent for over its number and its time.
-func (a *App) usageTitle(of usageRequest, ink s.Color) {
+func usageTitle(of usageRequest, ink s.Color) {
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
-		a.mark(of.mark, a.look.text2, iconSize)
+		iconIn(of.mark, colors.text2, iconSize)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			ui.Text(of.title).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true)).Tooltip(of.tip)
 			under := of.ref
@@ -201,13 +201,13 @@ func (a *App) usageTitle(of usageRequest, ink s.Color) {
 				under += " · "
 			}
 			if under += of.stamp; under != "" {
-				a.label(under).Style(s.FontFeatures("tnum"))
+				label(under).Style(s.FontFeatures("tnum"))
 			}
 		})
 	})
 }
 
-func (a *App) usageCells(r usageRow, l usageLayout, first func()) {
+func usageCells(r usageRow, l usageLayout, first func()) {
 	height := float32(usageRowHeight)
 	if r.request != nil && l.request >= usageRequestWidth {
 		height += cardHead
@@ -218,9 +218,9 @@ func (a *App) usageCells(r usageRow, l usageLayout, first func()) {
 			if r.head {
 				text = l.heads[i+1]
 			}
-			cell := a.cell(text, l.widths[i], r.color).Style(s.Grow(1), s.FontSize(l.size))
+			shown := cell(text, l.widths[i], r.color).Style(s.Grow(1), s.FontSize(l.size))
 			if text != r.cells[i+1] || textWidth(text, l.size) > l.widths[i] {
-				cell.Tooltip(r.cells[i+1])
+				shown.Tooltip(r.cells[i+1])
 			}
 		}
 	})

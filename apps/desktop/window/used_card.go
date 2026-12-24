@@ -16,8 +16,6 @@ const smallRoom = cardHalf - 2*cardBorder - 2*cardPadX
 // ledgerView is what the open conversation used, extensions and sources, and the
 // cards that show it.
 type ledgerView struct {
-	kit
-
 	convs *conversations
 	cards *cardsView
 
@@ -29,8 +27,8 @@ type ledgerView struct {
 // newLedgerView makes the view of what the open conversation used. It holds
 // nothing to read until follow has made its memos, which belong to the window that
 // builds.
-func newLedgerView(k kit, convs *conversations, cards *cardsView) ledgerView {
-	return ledgerView{kit: k, convs: convs, cards: cards}
+func newLedgerView(convs *conversations, cards *cardsView) ledgerView {
+	return ledgerView{convs: convs, cards: cards}
 }
 
 // follow keeps what the open conversation used, so that the cards read it again
@@ -112,20 +110,20 @@ func (v *ledgerView) listedFace(card CardPref, l usedList, u *usedCard) {
 	tallies := u.tallies()
 	switch {
 	case card.Size == cardMedium:
-		v.headLine(l.title, v.totalFigure(grouped(u.total)))
+		headLine(l.title, totalFigure(grouped(u.total)))
 		rows := make([]tableRow, len(u.kinds))
 		for i, k := range u.kinds {
-			rows[i] = tableRow{mark: v.glyph(k.kind.mark), name: k.kind.name, value: grouped(k.count)}
+			rows[i] = tableRow{mark: glyph(k.kind.mark), name: k.kind.name, value: grouped(k.count)}
 		}
-		v.table(mediumGrid.look(rows), listOver, rows)
+		table(mediumGrid.look(rows), listOver, rows)
 	case card.Size == cardLarge:
-		v.headLine(l.title, v.totalFigure(grouped(u.total)))
+		headLine(l.title, totalFigure(grouped(u.total)))
 		v.cards.rowsBox(l.card, func(columns func() int) { v.listedList(l, columns) })
 	case card.Place == placeComposer:
-		v.lineFace(l.title, tallies)
+		lineFace(l.title, tallies)
 	default:
 		fit, gap, apart := smallFits(tallies, u.total)
-		v.smallFaceWith(l.title, u.total, fit, gap, apart)
+		smallFaceWith(l.title, u.total, fit, gap, apart)
 	}
 }
 
@@ -180,8 +178,8 @@ func (v *ledgerView) listedList(l usedList, columns func() int) {
 func (v *ledgerView) listedDetails(l usedList) {
 	used := l.used(v)
 	ui.Show(func() bool { return used.Get() != nil }, func() {
-		groupList(&v.kit, func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { v.cards.usedLine(l.card, it, pageHost(it)) })
-	}, func() { v.label("Nothing yet") })
+		groupList(func() []rowGroup[usedItem] { return usedGroups(used.Get()) }, usedItem.key, func(it usedItem) { v.cards.usedLine(l.card, it, pageHost(it)) })
+	}, func() { label("Nothing yet") })
 }
 
 // usedGroups are the items the conversation used under their kinds, each kind

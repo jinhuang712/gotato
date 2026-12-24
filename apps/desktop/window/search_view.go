@@ -40,7 +40,7 @@ func (s *searching) view() {
 		ui.Column().Style(column, style.Padding(gapLoose, inspectionPad, inspectionPad, inspectionPad), style.Gap(searchGap)).Children(func() {
 			ui.Row().Style(style.Gap(gapLoose)).Children(func() {
 				s.textField()
-				s.a.iconButton("close-search", iconClose, "Close").OnClick(s.a.panes.close)
+				iconButton("close-search", iconClose, "Close").OnClick(s.a.panes.close)
 			})
 			s.pills()
 			s.summary()
@@ -58,7 +58,7 @@ func (s *searching) view() {
 // what was found first.
 func (s *searching) textField() {
 	box := style.Of(style.Grow(1), style.MinWidth(0), style.Height(searchFieldHeight), style.Padding(0, padControl), style.Gap(gapLoose))
-	ui.Row().Style(box, style.Radius(radiusControl), style.Background(s.a.look.fill), style.TextColor(s.a.look.text2)).Children(func() {
+	ui.Row().Style(box, style.Radius(radiusControl), style.Background(colors.fill), style.TextColor(colors.text2)).Children(func() {
 		ui.Icon(iconSearch).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
 		ui.TextInputBase(s.text).Placeholder("Search the conversations").
 			OnTextKey(func(k ui.TextKey) bool {
@@ -70,7 +70,7 @@ func (s *searching) textField() {
 			}).
 			OnChange(s.typed).
 			Key("search-field").Label("Search").Ref(&s.field).AutoFocus().
-			Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(s.a.look.text), style.PlaceholderColor(s.a.look.muted))
+			Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(colors.text), style.PlaceholderColor(colors.muted))
 	})
 }
 
@@ -81,9 +81,9 @@ func (s *searching) summary() {
 	ui.Text(func() string { return summaryOf(s.found.Get(), s.foundShown(), len(s.foundListed())) }).
 		Style(style.FontSize(sizeCaption), style.Padding(0, padControl), style.TextColor(func() style.Color {
 			if s.found.Get().failed != "" {
-				return s.a.look.bad
+				return colors.bad
 			}
-			return s.a.look.muted
+			return colors.muted
 		}))
 }
 
@@ -130,11 +130,11 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 			Style(style.Align(style.Start), style.Gap(gapLoose), style.Padding(gapTight, padControl), style.Radius(radiusControl), style.Justify(style.Start), ground).
 			OnClick(func() { s.openFound(f.Session.ID, first) }).
 			Children(func() {
-				s.entryIcon(iconChat, s.a.look.text2)
+				entryIcon(iconChat, colors.text2)
 				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 					ui.Row().Style(style.Gap(gapLoose)).Children(func() {
-						s.marked(titleOf(f.Session), text).Style(style.FontSize(sizeUI), style.FontWeight(weightMedium), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
-						ui.Text(age(s.a.now().Sub(f.Session.UpdatedAt))).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.NoShrink(true), style.FontFeatures("tnum"))
+						markedText(titleOf(f.Session), text).Style(style.FontSize(sizeUI), style.FontWeight(weightMedium), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+						ui.Text(age(s.a.now().Sub(f.Session.UpdatedAt))).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.NoShrink(true), style.FontFeatures("tnum"))
 					})
 					s.entryPlace(f.Session)
 				})
@@ -144,12 +144,12 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 				Style(style.Align(style.Start), style.Gap(gapLoose), style.Padding(gapTight, padControl), style.Radius(radiusControl), style.Justify(style.Start), ground).
 				OnClick(func() { s.openFound(f.Session.ID, m.Item) }).
 				Children(func() {
-					s.entryIcon(saidIcon(m.By), s.a.look.muted)
-					s.marked(m.Text, text).Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(s.a.look.text2), style.MaxLines(2))
+					entryIcon(saidIcon(m.By), colors.muted)
+					markedText(m.Text, text).Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(colors.text2), style.MaxLines(2))
 				})
 		}
 		if more := f.Count - len(f.Matches); more > 0 && len(f.Matches) > 0 {
-			ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.Padding(0, padControl, 0, padControl+iconSize+gapLoose), style.TextColor(s.a.look.muted)).Children(func() {
+			ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.Padding(0, padControl, 0, padControl+iconSize+gapLoose), style.TextColor(colors.muted)).Children(func() {
 				ui.Icon(iconPlus).Style(style.Width(placeIconSize-1), style.Height(placeIconSize-1), style.NoShrink(true))
 				ui.Text(grouped(more) + " more").Style(style.FontSize(sizeCaption))
 			})
@@ -160,7 +160,7 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 // entryIcon builds the icon at the start of a row of what was found, in ink,
 // lined up with the first line of the row's text, or with svg nil the room of
 // one, so that the text of every row starts at one place.
-func (*searching) entryIcon(svg *ui.SVG, ink style.Color) {
+func entryIcon(svg *ui.SVG, ink style.Color) {
 	slot := style.Of(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.AlignSelf(style.Start), style.Margin(1, 0, 0, 0))
 	if svg == nil {
 		ui.Box().Style(slot)
@@ -173,7 +173,7 @@ func (*searching) entryIcon(svg *ui.SVG, ink style.Color) {
 // Workspace or the folder the conversation works in.
 func (s *searching) entryPlace(info contract.SessionInfo) {
 	dir := info.Workspace
-	ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.TextColor(s.a.look.muted)).Children(func() {
+	ui.Row().Style(style.Gap(gapTight), style.Align(style.Center), style.TextColor(colors.muted)).Children(func() {
 		ui.Icon(s.a.spaces.places().icon(dir)).Style(style.Width(placeIconSize), style.Height(placeIconSize), style.NoShrink(true))
 		ui.Text(s.a.spaces.places().name(dir)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
 	})
@@ -189,15 +189,15 @@ func saidIcon(by string) *ui.SVG {
 	return nil
 }
 
-// marked builds text with each place that holds a word of find marked: in the
+// markedText builds text with each place that holds a word of find marked: in the
 // text's own color, a little heavier, on the ground of a selected row.
-func (s *searching) marked(text, find string) ui.Element {
+func markedText(text, find string) ui.Element {
 	runs := markedRuns(text, contract.SearchWords(find)...)
 	spans := make([]ui.Span, len(runs))
 	for i, r := range runs {
 		spans[i] = ui.Span{Text: r.text}
 		if r.marked {
-			spans[i].Style = style.Of(style.TextColor(s.a.look.text), style.FontWeight(markWeight), style.Background(s.a.look.fill2), style.Radius(markRadius), style.Padding(0, markPad))
+			spans[i].Style = style.Of(style.TextColor(colors.text), style.FontWeight(markWeight), style.Background(colors.fill2), style.Radius(markRadius), style.Padding(0, markPad))
 		}
 	}
 	return ui.Spans(spans)

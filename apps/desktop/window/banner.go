@@ -20,14 +20,14 @@ type bannerLine struct {
 // banner builds the bannerLine over the composer while there is one. It
 // blocks nothing.
 func (a *App) banner() {
-	a.lineBlock(ui.NewMemo(func() bannerLine { return a.bannerText(a.convs.current()) }))
+	lineBlock(ui.NewMemo(func() bannerLine { return a.bannerText(a.convs.current()) }))
 }
 
 // lineBlock builds a bannerLine as a block with its icon, while it has a text.
-func (k *kit) lineBlock(line *ui.Memo[bannerLine]) {
+func lineBlock(line *ui.Memo[bannerLine]) {
 	ui.Show(func() bool { return line.Get().text != "" }, func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(k.look.text2), s.Background(k.look.fill),
-			s.When(func() bool { return line.Get().bad }, s.TextColor(k.look.bad), s.Background(k.look.badSoft))).
+		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(colors.text2), s.Background(colors.fill),
+			s.When(func() bool { return line.Get().bad }, s.TextColor(colors.bad), s.Background(colors.badSoft))).
 			Children(func() {
 				ui.Show(func() bool { return line.Get().bad }, lineIcon(iconAlert), lineIcon(iconReconnect))
 				ui.Text(func() string { return line.Get().text }).Selectable().Style(s.FontSize(sizeCaption), s.Grow(1), s.MinWidth(0))

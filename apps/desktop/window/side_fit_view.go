@@ -24,8 +24,6 @@ const (
 // fitting is the sidebar's shrink to fit: the folds its cards are drawn at,
 // which is all the cards follow, and what settles them.
 type fitting struct {
-	kit
-
 	prefs *preferences
 	side  *sidebar
 
@@ -44,8 +42,8 @@ type fitting struct {
 }
 
 // newFitting returns a fit that has settled nothing.
-func newFitting(k kit, prefs *preferences, side *sidebar) fitting {
-	return fitting{kit: k, prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), shaped: map[cardLine]float32{}, drawn: func() float32 { return 0 }}
+func newFitting(prefs *preferences, side *sidebar) fitting {
+	return fitting{prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), shaped: map[cardLine]float32{}, drawn: func() float32 { return 0 }}
 }
 
 // folds are the folds the cards are drawn at: every card at the chosen size,
@@ -202,7 +200,7 @@ func (f *fitting) lineTall(c *ui.Context, line cardLine) float32 {
 	if len(f.shaped) >= shapedMost {
 		clear(f.shaped)
 	}
-	tall := c.ShapeText(line.text, style.Of(f.lineLook(line.kind, cardSigns[cardIdle].ground), style.LineHeight(leading)), cardTextWidth).Height
+	tall := c.ShapeText(line.text, style.Of(lineLook(line.kind, cardSigns[cardIdle].ground), style.LineHeight(leading)), cardTextWidth).Height
 	f.shaped[line] = tall
 	return tall
 }
@@ -217,14 +215,14 @@ func lineOver(kind lineKind) float32 {
 
 // lineLook is how the text of a line under a card's title looks. ink is the
 // color of the card's state.
-func (f *fitting) lineLook(kind lineKind, ink style.Color) style.Attr {
+func lineLook(kind lineKind, ink style.Color) style.Attr {
 	switch kind {
 	case linePlace:
-		return style.Of(style.FontSize(sizeUnder), style.TextColor(f.look.muted), style.SingleLine(true))
+		return style.Of(style.FontSize(sizeUnder), style.TextColor(colors.muted), style.SingleLine(true))
 	case lineState:
 		return style.Of(style.FontSize(sizeCaption), style.TextColor(ink), style.FontWeight(weightMedium), style.SingleLine(true))
 	case lineText:
-		return style.Of(style.FontSize(sizeCaption), style.TextColor(f.look.text2), style.MaxLines(textLines))
+		return style.Of(style.FontSize(sizeCaption), style.TextColor(colors.text2), style.MaxLines(textLines))
 	}
-	return style.Of(style.FontSize(sizeCaption), style.TextColor(f.look.muted), style.SingleLine(true))
+	return style.Of(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true))
 }

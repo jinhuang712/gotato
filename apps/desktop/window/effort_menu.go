@@ -29,7 +29,7 @@ func (p *modelPicker) effortMenuButton() {
 		p.effortOpen.Set(!p.effortOpen.Peek())
 	})
 	p.popups.popover(b, p.effortOpen, func(panel ui.Element) {
-		p.floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
+		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(effortWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		ui.For(p.modelEfforts, func(e string) string { return e }, p.effortRow)
 	})
@@ -45,7 +45,7 @@ func (p *modelPicker) effortWords() {
 // effortLabel is the effort of the next Run, as a word, muted and leaning a
 // little, so that it reads apart from the model's name beside it.
 func (p *modelPicker) effortLabel() {
-	ui.Text(func() string { return effortName(p.effort()) }).Style(style.TextColor(p.look.muted), style.Skew(effortLean, 0), style.SingleLine(true))
+	ui.Text(func() string { return effortName(p.effort()) }).Style(style.TextColor(colors.muted), style.Skew(effortLean, 0), style.SingleLine(true))
 }
 
 // effortLean is how far the effort's word leans to the right, in degrees.
@@ -78,7 +78,7 @@ const footerLeaves = 120 * time.Millisecond
 // opens while it is the effort in use. Picking it closes the menu.
 func (p *modelPicker) effortRow(effort string) {
 	inUse := func() bool { return p.effort() == effort }
-	row := p.menuRow("effort-"+effort, effortName(effort), inUse)
+	row := menuChoice("effort-"+effort, effortName(effort), inUse)
 	if ui.Untrack(inUse) {
 		row.AutoFocus()
 	}

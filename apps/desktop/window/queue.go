@@ -34,10 +34,10 @@ func (c *conversations) queued() []timeline.Queued {
 // one line of text, in a block of their own on the composer.
 func (a *App) queueBlock() {
 	ui.Show(func() bool { return len(a.convs.queued()) > 0 }, func() {
-		a.block().Style(s.Padding(0, blockPad, blockFoot-queueTrim, blockPad)).Children(func() {
+		block().Style(s.Padding(0, blockPad, blockFoot-queueTrim, blockPad)).Children(func() {
 			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight)).Children(func() {
-				a.mark(iconQueue, a.look.text2, toolIconSize)
-				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
+				iconIn(iconQueue, colors.text2, toolIconSize)
+				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))
 			})
 			ui.For(a.convs.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
 		})
@@ -57,7 +57,7 @@ func (a *App) queueLine(m timeline.Queued) {
 	}
 	line := ui.Row().Group().Style(s.Height(queueRow), s.Gap(queueApart))
 	line.Children(func() {
-		ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		a.queueEnd(m)
 	})
 	if takesBack(m) {
@@ -79,7 +79,7 @@ func (a *App) queueMenu(line ui.Element, id models.MessageID) {
 func (a *App) queueEnd(m timeline.Queued) {
 	ui.Row().Style(s.Height(queueRow), s.NoShrink(true), s.Justify(s.End), s.MinWidth(2*barHeight)).Children(func() {
 		if note := queueNote(string(m.Source)); note != "" {
-			label := ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
+			label := ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true))
 			if takesBack(m) {
 				label.Style(s.GroupHover(s.Opacity(0)), s.GroupFocusWithin(s.Opacity(0)))
 			}
@@ -94,8 +94,8 @@ func (a *App) queueEnd(m timeline.Queued) {
 // text of the block does.
 func (a *App) queueButtons(m timeline.Queued) {
 	ui.Row().Style(s.Position(s.Absolute), s.Right(-stepInset), s.Top((queueRow-barHeight)/2), onItsRow).Children(func() {
-		a.rowButton("edit-"+string(m.ID), iconEdit, "Edit").OnClick(func() { a.editQueued(m.ID) })
-		a.rowButton("remove-"+string(m.ID), iconClose, "Remove").OnClick(func() { a.removeQueued(m.ID) })
+		rowButton("edit-"+string(m.ID), iconEdit, "Edit").OnClick(func() { a.editQueued(m.ID) })
+		rowButton("remove-"+string(m.ID), iconClose, "Remove").OnClick(func() { a.removeQueued(m.ID) })
 	})
 }
 

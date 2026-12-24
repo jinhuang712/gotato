@@ -234,8 +234,8 @@ func TestContextUsageCountsCanceledAndFailedCompactions(t *testing.T) {
 	if n := len(rows); n != 6 {
 		t.Fatalf("got %d usage rows, want 6: %+v", n, rows)
 	}
-	assertCompactionUsage(t, a, rows[3], "Compaction (canceled)", requests[1].Usage)
-	assertCompactionUsage(t, a, rows[2], "Compaction (failed)", requests[2].Usage)
+	assertCompactionUsage(t, rows[3], "Compaction (canceled)", requests[1].Usage)
+	assertCompactionUsage(t, rows[2], "Compaction (failed)", requests[2].Usage)
 	wantedCost := money(timeline.Cost(want, sonnetRates))
 	total := []string{"Total", thousands(int(want.InputTokens)), "0", "0", thousands(int(want.OutputTokens)), "", "66", wantedCost}
 	if !slices.Equal(rows[5].cells, total) || !r.shows(wantedCost) {
@@ -272,10 +272,10 @@ func assertUsageColumns(t *testing.T, r *cardRig, rows []usageRow) {
 	}
 }
 
-func assertCompactionUsage(t *testing.T, a *App, row usageRow, label string, used models.Usage) {
+func assertCompactionUsage(t *testing.T, row usageRow, label string, used models.Usage) {
 	t.Helper()
 	want := append(rowCells(label, used, "", ""), money(timeline.Cost(used, sonnetRates)))
-	if !slices.Equal(row.cells, want) || row.color != a.look.warn || textWidth(label, sizeUI) > usageRequestWidth {
+	if !slices.Equal(row.cells, want) || row.color != colors.warn || textWidth(label, sizeUI) > usageRequestWidth {
 		t.Errorf("compaction row = %+v, want %v in the warning color", row, want)
 	}
 }

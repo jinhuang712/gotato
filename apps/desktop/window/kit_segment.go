@@ -21,33 +21,33 @@ const (
 // segmentFrame makes a segmented control, whose choice is the one at the index
 // that chosen holds: the ground its thumb slides on, whose corners follow the
 // thumb's. Its caller gives the Group a width, a label and its segments.
-func (k *kit) segmentFrame(chosen *ui.Signal[int]) *ui.SegmentedParts {
+func segmentFrame(chosen *ui.Signal[int]) *ui.SegmentedParts {
 	seg := ui.SegmentedBase(chosen)
-	seg.Group.Style(s.Padding(segmentInset), s.Radius(radiusPick+segmentInset), s.Background(k.look.fill))
+	seg.Group.Style(s.Padding(segmentInset), s.Radius(radiusPick+segmentInset), s.Background(colors.fill))
 	return seg
 }
 
 // segment builds one choice of a segmented control, which holds the thumb
 // while chosen says so; the thumb slides to it from the one chosen before in
 // the same control.
-func (k *kit) segment(seg ui.Element, control, name string, chosen func() bool) {
-	k.segmentOf(seg, control, chosen, func() { ui.Text(name).Style(s.SingleLine(true)) })
+func segment(seg ui.Element, control, name string, chosen func() bool) {
+	segmentOf(seg, control, chosen, func() { ui.Text(name).Style(s.SingleLine(true)) })
 }
 
 // segmentOf is segment with what build makes in place of a name.
-func (k *kit) segmentOf(seg ui.Element, control string, chosen func() bool, build func()) {
+func segmentOf(seg ui.Element, control string, chosen func() bool, build func()) {
 	seg.Style(s.Width(0), s.Grow(1), s.MaxLines(1), s.Height(segmentHeight), s.Radius(radiusPick), s.Align(s.Center), s.Justify(s.Center),
-		s.FontSize(sizeCaption), s.TextColor(k.look.text2), s.Checked(s.TextColor(k.look.text), underWays)).
+		s.FontSize(sizeCaption), s.TextColor(colors.text2), s.Checked(s.TextColor(colors.text), underWays)).
 		Children(func() {
-			ui.Show(chosen, k.segmentThumb(control))
+			ui.Show(chosen, thumbOf(control))
 			build()
 		})
 }
 
 // markSegment builds one way of a segmented control of marks: its mark
 // and its name, over the thumb while on says so.
-func (k *kit) markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
-	k.segmentOf(way, control, on, func() {
+func markSegment(way ui.Element, control, label string, on func() bool, mark func()) {
+	segmentOf(way, control, on, func() {
 		ui.Row().Style(s.Gap(gapTight), s.Align(s.Center)).Children(func() {
 			mark()
 			ui.Text(label).Style(s.SingleLine(true))
@@ -56,12 +56,12 @@ func (k *kit) markSegment(way ui.Element, control, label string, on func() bool,
 	way.Label(label).Style(s.Height(markSegmentHeight), s.FontSize(sizeUI))
 }
 
-// segmentThumb returns the builder of the thumb of a segmented control,
+// thumbOf returns the builder of the thumb of a segmented control,
 // under the choice that holds it.
-func (k *kit) segmentThumb(control string) func() {
+func thumbOf(control string) func() {
 	return func() {
-		ui.Box().Key("thumb").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radiusPick), s.Background(k.look.raised),
-			s.Shadow(s.BoxShadow{Spread: hairline, Color: k.look.line2}), s.ZIndex(-1), thumbMotion(control))
+		ui.Box().Key("thumb").Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.Radius(radiusPick), s.Background(colors.raised),
+			s.Shadow(s.BoxShadow{Spread: hairline, Color: colors.line2}), s.ZIndex(-1), thumbMotion(control))
 	}
 }
 

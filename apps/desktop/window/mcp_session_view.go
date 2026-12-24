@@ -25,7 +25,7 @@ const (
 
 func (a *App) mcpSessionPage(cv *conversation) {
 	v := &mcpSession{
-		kit: a.kit, daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: func() { a.openSettings(pageMCP) },
+		daemon: a.daemon, changed: a.mcp.changed, picker: &a.picker, manage: func() { a.openSettings(pageMCP) },
 		cv: cv, list: ownServersOf(a.daemon, cv), tab: ui.NewSignal(mcpTabServers),
 	}
 	v.uses = ui.NewMemoFunc(func() mcpUses {
@@ -43,7 +43,7 @@ func (a *App) mcpSessionPage(cv *conversation) {
 func (v *mcpSession) page() {
 	for _, wrong := range []*ui.Signal[string]{v.list.refusal, v.list.problem} {
 		ui.Show(func() bool { return wrong.Get() != "" }, func() {
-			ui.Text(wrong.Get).Style(s.FontSize(sizeCaption), s.TextColor(v.look.bad), s.Margin(0, 0, gapLoose, 0))
+			ui.Text(wrong.Get).Style(s.FontSize(sizeCaption), s.TextColor(colors.bad), s.Margin(0, 0, gapLoose, 0))
 		})
 	}
 	ui.Show(v.list.heard, func() {
@@ -56,11 +56,11 @@ func (v *mcpSession) page() {
 			}
 			v.rows(func() []mcpLine { return serverLines(v.list.Get(), v.uses.Get()) })
 			ui.Row().Style(s.Margin(gapLoose, 0, 0, -gapLoose), s.NoShrink(true)).Children(func() {
-				v.textButton("mcp-manage", "Manage in Settings", iconSettings, nil).OnClick(v.manage)
+				textButton("mcp-manage", "Manage in Settings", iconSettings, nil).OnClick(v.manage)
 			})
 		})
 	}, func() {
-		ui.Show(func() bool { return v.list.problem.Get() == "" }, func() { v.label("Loading") })
+		ui.Show(func() bool { return v.list.problem.Get() == "" }, func() { label("Loading") })
 	})
 }
 
@@ -70,7 +70,7 @@ func (v *mcpSession) head() {
 	ui.Column().Style(s.Gap(cardPadY), s.NoShrink(true), s.Margin(0, 0, inspectionGap, 0)).Children(func() {
 		ui.Row().Style(s.Gap(gapTight)).Children(func() {
 			ui.Text(func() string { return fineThousands(v.uses.Get().total) }).Style(leadFigure)
-			quiet := s.Of(s.FontSize(headingSize), s.TextColor(v.look.text2))
+			quiet := s.Of(s.FontSize(headingSize), s.TextColor(colors.text2))
 			ui.Text("tokens").Style(quiet)
 			ui.Spacer()
 			ui.Text(func() string {
@@ -105,21 +105,21 @@ func (v *mcpSession) bar() {
 	}, slices.Equal)
 	ui.Dynamic(func() {
 		if len(pieces.Get()) == 0 {
-			ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.Background(v.look.fill2))
+			ui.Box().Style(s.Grow(1), s.Height(s.Fill), s.Background(colors.fill2))
 		}
 		for _, p := range pieces.Get() {
 			ui.Box().Key(p.name).Tooltip(p.name+" · "+tokensText(p.tokens)).
-				Style(s.Width(0), s.Grow(float32(p.tokens)), s.Height(s.Fill), s.Background(v.serverInk(p.color)))
+				Style(s.Width(0), s.Grow(float32(p.tokens)), s.Height(s.Fill), s.Background(serverInk(p.color)))
 		}
 	})
 }
 
 // serverInk is the color of a server by its place. Past the colors there are,
 // servers share a gray and are told apart by their names.
-func (v *mcpSession) serverInk(place int) s.Color {
+func serverInk(place int) s.Color {
 	order := [...]partKind{partConversation, partTools, partSegments, partResults, partNotices, partInstructions}
 	if place >= len(order) {
-		return v.look.muted
+		return colors.muted
 	}
 	return partSigns[order[place]].ink
 }
@@ -162,14 +162,14 @@ func (v *mcpSession) row(line *ui.Memo[mcpLine]) {
 
 // facts are the parts of a row that say something.
 func (v *mcpSession) facts(l mcpLine) {
-	ink, under, dot := v.look.text, v.look.muted, v.serverInk(l.color)
+	ink, under, dot := colors.text, colors.muted, serverInk(l.color)
 	switch l.state {
 	case contract.MCPStateFailed:
-		under, dot = v.look.bad, v.look.bad
+		under, dot = colors.bad, colors.bad
 	case contract.MCPStateOff:
-		ink = v.look.muted
+		ink = colors.muted
 		if !l.counted {
-			dot = v.look.fill2
+			dot = colors.fill2
 		}
 	}
 	ui.Row().Style(s.Width(mcpUseLead), s.Height(mcpUseRow), s.Padding(mcpUseLift, 0, 0, 0), s.Align(s.Start), s.NoShrink(true)).Children(func() {
@@ -181,24 +181,24 @@ func (v *mcpSession) facts(l mcpLine) {
 			ui.Text(l.under).Style(s.FontSize(sizeCaption), s.TextColor(under), s.SingleLine(true))
 		}
 	})
-	v.pair(l.context)
-	ui.Show(v.showsCalls, func() { v.pair(l.calls) })
-	ui.Show(func() bool { return v.tab.Get() == mcpTabServers && v.showsProcess() }, func() { v.pair(l.process) })
+	linePair(l.context)
+	ui.Show(v.showsCalls, func() { linePair(l.calls) })
+	ui.Show(func() bool { return v.tab.Get() == mcpTabServers && v.showsProcess() }, func() { linePair(l.process) })
 }
 
-// pair is a column's two lines, the second quiet, or one quiet line.
-func (v *mcpSession) pair(lines [2]string) {
+// linePair is a column's two lines, the second quiet, or one quiet line.
+func linePair(lines [2]string) {
 	ui.Column().Style(s.Width(mcpUseColumn), s.NoShrink(true), s.Align(s.End), s.Gap(1)).Children(func() {
 		if lines[0] == "" {
 			return
 		}
-		ink := v.look.text
+		ink := colors.text
 		if lines[1] == "" {
-			ink = v.look.muted
+			ink = colors.muted
 		}
-		v.figures(lines[0], ink).Style(s.FontSize(sizeUI))
+		figures(lines[0], ink).Style(s.FontSize(sizeUI))
 		if lines[1] != "" {
-			v.figures(lines[1], v.look.muted)
+			figures(lines[1], colors.muted)
 		}
 	})
 }
@@ -212,7 +212,7 @@ func (v *mcpSession) power(line *ui.Memo[mcpLine]) {
 			v.turn(name, now)
 		}
 	})
-	v.onOff("mcp-power-"+name, on, name+" in this conversation").Disabled(func() bool { return line.Get().fixed }).
+	onOff("mcp-power-"+name, on, name+" in this conversation").Disabled(func() bool { return line.Get().fixed }).
 		Tooltip(func() string {
 			if line.Get().fixed {
 				return "Turn it on in Settings"
@@ -227,13 +227,13 @@ func (v *mcpSession) showsProcess() bool { return v.width() >= mcpWithProcess }
 // tabs switch the list, and name its columns.
 func (v *mcpSession) tabs() {
 	name := func(text string) ui.Element {
-		return v.cell(text, mcpUseColumn, v.look.muted).Style(s.FontSize(sizeCaption))
+		return cell(text, mcpUseColumn, colors.muted).Style(s.FontSize(sizeCaption))
 	}
 	ui.Row().Style(s.Height(controlHeight), s.Margin(0, 0, 2*gapLoose, 0), s.NoShrink(true)).Children(func() {
-		seg := v.segmentFrame(v.tab)
+		seg := segmentFrame(v.tab)
 		seg.Group.Style(s.Width(mcpSegmentWidth)).Label("Show").Children(func() {
 			for i, title := range []string{"Servers", "Tools"} {
-				v.segment(seg.Segment(), "mcp-tab", title, func() bool { return v.tab.Get() == i })
+				segment(seg.Segment(), "mcp-tab", title, func() bool { return v.tab.Get() == i })
 			}
 		})
 		ui.Spacer()

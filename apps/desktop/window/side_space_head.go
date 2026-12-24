@@ -23,7 +23,7 @@ const (
 func (b *sidebar) spaceHead(it sideItem) {
 	open := b.spaceShows(it.space)
 	bar := ui.Row().Key(it.key).Group().Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.NoShrink(true), style.Radius(radiusControl), style.Align(style.Center),
-		style.When(open, style.Background(b.a.look.fill2)))
+		style.When(open, style.Background(colors.fill2)))
 	b.order.dragHead(bar, it)
 	bar.Children(func() {
 		b.spaceLink(it)
@@ -42,17 +42,17 @@ func (b *sidebar) spaceShows(id string) func() bool {
 func (b *sidebar) spaceLink(it sideItem) {
 	a := b.a
 	link := ui.ButtonBase().Key("open").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, spaceEndPad, 0, rowPad), style.Radius(radiusControl),
-		style.TextColor(a.look.muted), style.When(b.spaceShows(it.space), style.TextColor(a.look.text)), ground)
+		style.TextColor(colors.muted), style.When(b.spaceShows(it.space), style.TextColor(colors.text)), ground)
 	link.Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Align(style.Center)).Children(func() {
 			ui.Row().Style(style.Gap(headGap), style.MinWidth(0), style.Margin(0, spaceNamePad, 0, 0)).Children(func() {
 				ui.Icon(iconWorkspace).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
-				a.headName(it.name).Style(style.When(b.spaceShows(it.space), style.TextColor(a.look.text)))
+				headName(it.name).Style(style.When(b.spaceShows(it.space), style.TextColor(colors.text)))
 			})
 			b.spaceChevron(it)
 			ui.Spacer()
 			if it.folded {
-				b.yieldingEnd(it)
+				yieldingEnd(it)
 			}
 		})
 	})
@@ -69,7 +69,7 @@ func (b *sidebar) spaceChevron(it sideItem) {
 	}
 	ui.ButtonBase().Key("fold").Label(label).Tooltip(label).
 		Style(style.Width(plusSize), style.Height(plusSize), style.NoShrink(true), style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center),
-			style.TextColor(b.a.look.muted), ground, shows).
+			style.TextColor(colors.muted), ground, shows).
 		Children(func() { ui.Icon(svg).Style(style.Width(chevronSize), style.Height(chevronSize)) }).
 		OnClick(func() { b.toggleFold(it.path) })
 }

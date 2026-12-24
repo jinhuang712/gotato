@@ -56,12 +56,12 @@ const (
 
 // fullInk is the color of how full the context is: calm, amber when it is
 // nearly full and red when it is almost full.
-func (v *cardsView) fullInk(used float32, calm s.Color) s.Color {
+func fullInk(used float32, calm s.Color) s.Color {
 	switch {
 	case used >= contextFull:
-		return v.a.look.bad
+		return colors.bad
 	case used >= contextWarn:
-		return v.a.look.warn
+		return colors.warn
 	default:
 		return calm
 	}
@@ -120,23 +120,23 @@ func contextCard() cardKind {
 // contextFace builds the card at each size.
 func (v *cardsView) contextFace(card CardPref, now contextNow) {
 	figure, of := now.figure()
-	ink := v.fullInk(now.share(), v.a.look.text)
+	ink := fullInk(now.share(), colors.text)
 	if card.Size == cardSmall && card.Place == placeSidebar {
-		v.a.cardFigure(contextTitle, figure, of, ink)
+		cardFigure(contextTitle, figure, of, ink)
 		return
 	}
 	full := func() {
-		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(v.a.look.muted)}}).
+		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(colors.muted)}}).
 			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"))
 	}
 	if card.Size == cardSmall {
-		v.a.oneLine(contextTitle, full)
+		lineFaceWith(contextTitle, full)
 		return
 	}
-	v.a.headLine(contextTitle, full)
+	headLine(contextTitle, full)
 	bar := v.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
 	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
-		v.partsGrid(now.ctx)
+		partsGrid(now.ctx)
 	} else {
 		clearGrip := s.Margin(cardBarOver, gapLoose, 0, 0)
 		bar.Style(cardActive(clearGrip))
@@ -160,13 +160,13 @@ func heldParts(ctx timeline.Context) []partKind {
 // mark, its name and its tokens. A column is as wide as its widest part, and what
 // is left stands between the two, so that a long name finds room beside a short
 // one.
-func (v *cardsView) partsGrid(ctx timeline.Context) {
+func partsGrid(ctx timeline.Context) {
 	tokens, held := partTokens(ctx), heldParts(ctx)
 	ui.Row().Style(s.Margin(cardBarUnder, 0, 0, 0), s.MaxWidth(partsWidth), s.Gap(cardPartGap), s.Align(s.Start), s.Justify(s.SpaceBetween)).Children(func() {
 		for first := range partColumns {
 			ui.Column().Style(s.NoShrink(true), s.Gap(0)).Children(func() {
 				for at := first; at < len(held); at += partColumns {
-					v.partCell(held[at], tokens[held[at]])
+					partCell(held[at], tokens[held[at]])
 				}
 			})
 		}
@@ -174,10 +174,10 @@ func (v *cardsView) partsGrid(ctx timeline.Context) {
 }
 
 // partCell builds one part of the request in its column of the card.
-func (v *cardsView) partCell(part partKind, tokens int) {
+func partCell(part partKind, tokens int) {
 	ui.Row().Style(s.Height(cardPart), s.Gap(cardPartMark)).Children(func() {
 		partMark(partSigns[part].ink)
-		ui.Text(partSigns[part].name).Style(s.FontSize(sizeCardPart), s.TextColor(v.a.look.text2), s.SingleLine(true), s.Grow(1), s.NoShrink(true))
+		ui.Text(partSigns[part].name).Style(s.FontSize(sizeCardPart), s.TextColor(colors.text2), s.SingleLine(true), s.Grow(1), s.NoShrink(true))
 		ui.Text(thousands(tokens)).Style(s.FontSize(sizeCardPart), s.SingleLine(true), s.FontFeatures("tnum"), s.NoShrink(true))
 	})
 }

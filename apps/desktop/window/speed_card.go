@@ -62,7 +62,7 @@ func speedCard() cardKind {
 		tall:   func(_ *App, card CardPref, wide float32) float32 { return speedBody(card, wide) },
 		line:   func(a *App) float32 { return a.cards.speedWidth() },
 		page: cardPage{reports: true, view: func(a *App, _ *conversation, _ string) chartView {
-			return newSpeedView(a.kit, a.now, &a.usage)
+			return newSpeedView(a.now, &a.usage)
 		}},
 	}
 }
@@ -76,14 +76,14 @@ func (v *cardsView) speedFace(card CardPref) {
 		v.speedHead()
 		v.speedWhole()
 	case card.Place == placeComposer:
-		v.a.oneLine(speedTitle, func() {
-			v.a.figuresOf(v.nowSpeed, v.a.look.text)
+		lineFaceWith(speedTitle, func() {
+			figuresOf(v.nowSpeed, colors.text)
 			v.speedClock(endsIcon)
 		})
 	default:
 		ui.DynamicOn(v.a.usage.speedNow.Get, func(r speedReading) {
 			if r.rate > 0 {
-				v.a.cardFigure(speedTitle, r.number(), perSecond, v.a.look.text)
+				cardFigure(speedTitle, r.number(), perSecond, colors.text)
 			}
 		})
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.speedClock(endsSmall) })
@@ -98,23 +98,23 @@ func (v *cardsView) speedClock(size float32) {
 	text := ui.NewMemo(func() string { return latency(v.a.usage.speedNow.Get().firstToken) })
 	ui.Show(func() bool { return text.Get() != "" }, func() {
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
-			v.a.mark(iconClock, v.a.look.text2, size)
-			v.a.figuresOf(text.Get, v.a.look.text2)
+			iconIn(iconClock, colors.text2, size)
+			figuresOf(text.Get, colors.text2)
 		})
 	})
 }
 
 func (v *cardsView) speedHead() {
-	v.a.headLine(speedTitle, func() {
+	headLine(speedTitle, func() {
 		v.speedClock(endsIcon)
-		v.a.figuresOf(v.nowSpeed, v.a.look.text).Style(stressed)
+		figuresOf(v.nowSpeed, colors.text).Style(stressed)
 	})
 }
 
 // speedWhole puts the curve above the figures in the sidebar, and to their
 // left when the card has room for three columns.
 func (v *cardsView) speedWhole() {
-	v.a.wideBox(v.placeGrid(cardSpeed), func(g grid) {
+	wideBox(v.placeGrid(cardSpeed), func(g grid) {
 		if g.columns == 1 {
 			v.speedCurveBox(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
 			v.speedTable(g, curveOver, speedLarge)
@@ -150,7 +150,7 @@ func (v *cardsView) speedTable(g grid, over float32, measures []speedMeasure) {
 				lines = append(lines, tableRow{name: m.name, value: value})
 			}
 		}
-		v.a.table(g.look(lines), over, lines)
+		table(g.look(lines), over, lines)
 	})
 }
 
@@ -208,7 +208,7 @@ func (v *cardsView) paintSpeed(p *ui.Painter, r ui.Rect) {
 	for i, point := range curve {
 		ys[i] = r.Y + curvePad + (r.H-2*curvePad)*(1-float32(point.rate/peak))
 	}
-	p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, v.a.look.running)
+	p.StrokePath(curvePath(ys, r.X+curveEdge, r.W-2*curveEdge), curveStroke, colors.running)
 }
 
 func speedTip(curve []speedPoint, at int) string {

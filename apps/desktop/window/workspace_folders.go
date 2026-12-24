@@ -56,19 +56,19 @@ func draftSource(p *spacePage) folderSource {
 // foldersSection builds the folders a Workspace binds, and under them the
 // button that adds one.
 func (s *spaceState) foldersSection(p *spacePage, src folderSource) {
-	s.a.section("Folders", func() {
+	section("Folders", func() {
 		ui.Column().Style(style.Gap(gapTight)).Children(func() {
 			ui.Dynamic(func() {
 				folders := src.list()
 				if len(folders) == 0 {
-					s.a.hint("No folders yet. Add the ones this work is in.")
+					hint("No folders yet. Add the ones this work is in.")
 					return
 				}
 				for _, f := range folders {
 					s.folderRow(f, src)
 				}
 			})
-			s.failLine(p.binding)
+			failLine(p.binding)
 			if s.a.cfg.PickFolder != nil {
 				s.addFolderButton(src)
 			}
@@ -82,7 +82,7 @@ func (s *spaceState) foldersSection(p *spacePage, src folderSource) {
 func (s *spaceState) addFolderButton(src folderSource) {
 	ui.ButtonBase().Key("add-folder").Label("Add folder").
 		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, padControl), style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), ground,
-			style.TextColor(s.a.look.text2), style.FontSize(sizeUI), style.Align(style.Center), style.Justify(style.Start), style.AlignSelf(style.Start), style.Gap(gapLoose)).
+			style.TextColor(colors.text2), style.FontSize(sizeUI), style.Align(style.Center), style.Justify(style.Start), style.AlignSelf(style.Start), style.Gap(gapLoose)).
 		OnClick(func() { s.addFolder(src) }).
 		Children(func() {
 			ui.Icon(iconPlus).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
@@ -96,18 +96,18 @@ func (s *spaceState) addFolderButton(src folderSource) {
 func (s *spaceState) folderRow(f contract.WorkspaceFolder, src folderSource) {
 	full := s.expand(f.Path)
 	ui.Row().Key("folder-"+f.Path).Group().Style(style.MinHeight(cardRow+gapLoose), style.Gap(gapLoose), style.Align(style.Center)).Children(func() {
-		ink := s.a.look.text
+		ink := colors.text
 		if f.Missing {
-			ink = s.a.look.text2
+			ink = colors.text2
 		}
 		ui.Icon(iconFolder).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true), style.TextColor(ink))
 		ui.Text(filepath.Base(full)).Style(style.FontSize(sizeUI), style.TextColor(ink), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(spaceFolderName))
-		ui.Text(s.a.short(full)).Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
+		ui.Text(s.a.short(full)).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.Grow(1), style.MinWidth(0)).TruncateMiddle()
 		s.folderActions(f, full, src)
 		if f.Missing {
 			ui.Row().Style(style.Position(style.Absolute), style.Right(0), style.Top(0), style.Bottom(0), style.Align(style.Center),
 				style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
-				ui.Text("Not available").Style(style.FontSize(sizeCaption), style.TextColor(s.a.look.muted), style.SingleLine(true))
+				ui.Text("Not available").Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true))
 			})
 		}
 	})
@@ -128,7 +128,7 @@ func (s *spaceState) folderActions(f contract.WorkspaceFolder, full string, src 
 		rest := slices.DeleteFunc(paths(src.list()), func(p string) bool { return p == f.Path })
 		src.set(rest)
 	}})
-	s.a.hoverActions("folder-"+f.Path, actions)
+	hoverActions("folder-"+f.Path, actions)
 }
 
 // addFolder asks the person for a folder with the system's dialog and adds it

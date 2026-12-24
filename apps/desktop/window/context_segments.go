@@ -45,97 +45,96 @@ func (p *contextPage) activeSegments(segments []timeline.Segment, budget ui.Read
 	for _, segment := range segments {
 		used += segment.Tokens
 	}
-	headingRow("Segments", func() { p.segmentsHeld(used, budget) })
+	headingRow("Segments", func() { segmentsHeld(used, budget) })
 	for _, segment := range segments {
 		p.segmentRow(segment)
 	}
 }
 
 // noSegments says that nothing stands under the heading.
-func (p *contextPage) noSegments() {
-	p.a.label("No segments yet").Style(s.Margin(gapTight, 0))
+func noSegments() {
+	label("No segments yet").Style(s.Margin(gapTight, 0))
 }
 
 // retainedTail builds the messages that the last compaction kept as they were.
-func (p *contextPage) retainedTail(held *timeline.Contents) {
-	a := p.a
+func retainedTail(held *timeline.Contents) {
 	if len(held.Segments) == 0 && held.Retained == 0 {
-		p.noSegments()
+		noSegments()
 		return
 	}
 	ui.Row().Style(s.Height(contextRowHeight), s.Gap(contextRowGap)).Children(func() {
-		a.mark(iconNow, partSigns[partConversation].ink, contextMarkSize)
+		iconIn(iconNow, partSigns[partConversation].ink, contextMarkSize)
 		inspectionName("Current")
-		a.label(plural(held.Retained, "message") + " retained")
+		label(plural(held.Retained, "message") + " retained")
 	})
 }
 
 func (p *contextPage) currentTail(held *timeline.Contents) {
-	a, c := p.a, p.ctx.Get()
+	c := p.ctx.Get()
 	if held.Checkpoint {
-		p.retainedTail(held)
+		retainedTail(held)
 		return
 	}
 	if c.TotalTokens == 0 {
 		if len(held.Segments) == 0 {
-			p.noSegments()
+			noSegments()
 		}
 		return
 	}
 	open := p.rows.row("current")
-	a.inspectionRow("context-current", "Current", open, func() {
-		a.mark(iconNow, partSigns[partConversation].ink, contextMarkSize)
+	inspectionRow("context-current", "Current", open, func() {
+		iconIn(iconNow, partSigns[partConversation].ink, contextMarkSize)
 		inspectionName("Current")
-		a.label("Uncompressed")
-		a.cell(fineThousands(c.HistoryTokens+c.ToolResultsTokens+c.NoticeTokens), contextNumberWidth, a.look.text2)
+		label("Uncompressed")
+		cell(fineThousands(c.HistoryTokens+c.ToolResultsTokens+c.NoticeTokens), contextNumberWidth, colors.text2)
 	}, func() {
-		a.label("Last request")
+		label("Last request")
 		for _, idx := range heldParts(c) {
 			if idx != partConversation && idx != partResults && idx != partNotices {
 				continue
 			}
 			ui.Row().Children(func() {
 				inspectionName(partSigns[idx].name)
-				a.cell(fineThousands(partTokens(c)[idx]), contextNumberWidth, a.look.text2)
+				cell(fineThousands(partTokens(c)[idx]), contextNumberWidth, colors.text2)
 			})
 		}
 	})
 }
 
 func (p *contextPage) segmentRow(seg timeline.Segment) {
-	a, rows := p.a, p.rows
+	rows := p.rows
 	number := "#" + strconv.Itoa(seg.Number)
 	open := rows.row(number)
-	a.inspectionRow("segment-"+number, "Segment "+number, open, func() {
+	inspectionRow("segment-"+number, "Segment "+number, open, func() {
 		if len(seg.Merged) > 0 {
-			a.mark(iconMerge, a.look.text2, contextMarkSize)
+			iconIn(iconMerge, colors.text2, contextMarkSize)
 		} else {
-			a.mark(iconTodo, a.look.muted, contextMarkSize)
+			iconIn(iconTodo, colors.muted, contextMarkSize)
 		}
-		a.label(number)
+		label(number)
 		title := segmentTitle(seg.Recap)
 		inspectionName(title).Tooltip(title)
 		if len(seg.Merged) > 0 {
-			a.label(mergedLabel(seg.Merged))
+			label(mergedLabel(seg.Merged))
 		}
 		if seg.Tokens > 0 {
-			a.cell(fineThousands(seg.Tokens), contextNumberWidth, a.look.text2)
+			cell(fineThousands(seg.Tokens), contextNumberWidth, colors.text2)
 		}
 	}, func() {
 		if span := p.segmentSpan(seg.From, seg.To); span != "" {
-			a.label(span)
+			label(span)
 		}
-		p.recapText(seg.Recap)
+		recapText(seg.Recap)
 		for _, m := range seg.Merged {
 			name := "Original #" + strconv.Itoa(m.Number)
 			show := rows.row(number + name)
-			a.foldButton("segment-"+number+"-"+name, name, show).Style(s.Height(controlHeight)).Children(func() {
-				a.foldMark(show, iconSize)
-				a.label("#" + strconv.Itoa(m.Number))
+			foldButton("segment-"+number+"-"+name, name, show).Style(s.Height(controlHeight)).Children(func() {
+				foldMark(show, iconSize)
+				label("#" + strconv.Itoa(m.Number))
 				inspectionName(segmentTitle(m.Recap))
-				a.label(p.segmentSpan(m.From, m.To)).Style(s.MinWidth(0))
+				label(p.segmentSpan(m.From, m.To)).Style(s.MinWidth(0))
 			})
-			ui.Show(show.Get, func() { p.recapText(m.Recap) })
+			ui.Show(show.Get, func() { recapText(m.Recap) })
 		}
 	})
 }

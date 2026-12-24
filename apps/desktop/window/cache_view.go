@@ -10,8 +10,6 @@ import (
 // cacheView is the state of the expanded Cache view, which starts anew each time
 // the view opens.
 type cacheView struct {
-	kit
-
 	now    clock
 	popups *popups
 	usage  *usage
@@ -29,9 +27,9 @@ type cacheView struct {
 	plot   *ui.Memo[*cachePlot]
 }
 
-func newCacheView(k kit, now clock, over *popups, u *usage) *cacheView {
+func newCacheView(now clock, over *popups, u *usage) *cacheView {
 	v := &cacheView{
-		kit: k, now: now, popups: over, usage: u, series: u.cache, last: ui.NewSignal(0), rings: ui.NewSignal(true),
+		now: now, popups: over, usage: u, series: u.cache, last: ui.NewSignal(0), rings: ui.NewSignal(true),
 		menu: ui.NewSignal(false), list: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
 	v.shown = ui.NewMemo(func() *cacheShown { return v.series.Get().within(v.last.Get()) })

@@ -67,37 +67,37 @@ func atoiOr(s string, usual int) int {
 // editorBlock builds what a call returned as a code editor shows a file:
 // the call's whole target over a hairline, then the first editorLines lines
 // of the result after their numbers, and a quiet line that counts the rest.
-func (a *App) editorBlock(cv *conversation, it *timeline.Item) {
+func editorBlock(cv *conversation, it *timeline.Item) {
 	view := func() editorView {
 		cv.state()
 		return editorViewOf(it.Tool, toolOutput(it))
 	}
-	edge := s.Of(s.Radius(radiusPanel), s.BorderWidth(1), s.BorderColor(a.look.line2))
+	edge := s.Of(s.Radius(radiusPanel), s.BorderWidth(1), s.BorderColor(colors.line2))
 	// The block starts under the recap, after the icon of the line.
 	ui.Box().Style(s.Width(s.Fill), s.Padding(gapTight, 0, gapLoose, toolIconSize+gapLoose)).Children(func() {
-		a.editorFrame(view, edge)
+		editorFrame(view, edge)
 	})
 }
 
 // editorFrame builds the frame of editorBlock with its header, numbered
 // lines and count of the lines that follow.
-func (a *App) editorFrame(view func() editorView, edge s.Attr) {
+func editorFrame(view func() editorView, edge s.Attr) {
 	code := s.Of(s.Font("monospace"), s.FontSize(sizeCaption), s.LineHeight(lineHeight))
 	ui.Column().Style(s.Width(s.Fill), edge).Children(func() {
 		ui.Show(func() bool { return view().header != "" }, func() {
-			ui.Text(func() string { return view().header }).Selectable().Style(code, s.TextColor(a.look.text2), s.Padding(gapTight, gapLoose))
-			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(a.look.line2))
+			ui.Text(func() string { return view().header }).Selectable().Style(code, s.TextColor(colors.text2), s.Padding(gapTight, gapLoose))
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(colors.line2))
 		})
 		ui.Row().Style(s.Padding(gapTight, gapLoose), s.Gap(gapLoose)).Children(func() {
-			ui.Text(func() string { return view().numbers }).Style(code, s.TextColor(a.look.muted), s.TextAlign(s.End), s.NoShrink(true))
+			ui.Text(func() string { return view().numbers }).Style(code, s.TextColor(colors.muted), s.TextAlign(s.End), s.NoShrink(true))
 			ui.Spans(func() []ui.Span {
 				v := view()
-				return codeSpans(v.lines, v.lang, a.codeColors())
-			}).Selectable().Style(code, s.TextColor(a.look.text), s.Shrink(1), s.MinWidth(0))
+				return codeSpans(v.lines, v.lang, codeColors())
+			}).Selectable().Style(code, s.TextColor(colors.text), s.Shrink(1), s.MinWidth(0))
 		})
 		ui.Show(func() bool { return view().more > 0 }, func() {
 			ui.Text(func() string { return plural(view().more, "more line") }).
-				Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.Padding(0, gapLoose, gapTight, gapLoose))
+				Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.Padding(0, gapLoose, gapTight, gapLoose))
 		})
 	})
 }

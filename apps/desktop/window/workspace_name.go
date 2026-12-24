@@ -52,7 +52,7 @@ func (s *spaceState) nameField(p *spacePage, enter func(text string), escape fun
 	})
 	field.Key("name-field").Label("Name").
 		Style(style.FontSize(pageTitleSize), style.FontWeight(weightMedium), style.Height(spaceNameHeight), style.Padding(0, padControl, 0, padControl),
-			style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), style.Background(s.a.look.fill), style.PlaceholderColor(s.a.look.muted), style.MinWidth(0)).
+			style.Margin(0, 0, 0, -padControl), style.Radius(radiusControl), style.Background(colors.fill), style.PlaceholderColor(colors.muted), style.MinWidth(0)).
 		OnFocus(func(on bool) {
 			if on && p.selectName {
 				p.selectName = false

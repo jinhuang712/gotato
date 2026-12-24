@@ -43,7 +43,7 @@ func (v *cardsView) cardInside(card CardPref) {
 	ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), cardPad(card), cardFades).Children(func() {
 		if cv := v.a.convs.current(); cv != nil {
 			cardOf(card.Name).body(v.a, cv, card)
-			v.cardControls(card)
+			cardControls(card)
 		}
 	})
 }

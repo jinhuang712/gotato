@@ -55,7 +55,7 @@ func (b *sidebar) rowMenu(row ui.Element, id string) {
 func (b *sidebar) moreRow(it sideItem) {
 	ui.ButtonBase().Key(it.key).
 		Style(style.Height(rowHeight), style.Margin(noteMargin, 0, 0, 0), style.Padding(0, rowPad, 0, rowPad), style.Radius(radiusControl),
-			style.FontSize(sizeUI), style.TextColor(b.a.look.muted), ground).
+			style.FontSize(sizeUI), style.TextColor(colors.muted), ground).
 		Children(func() {
 			ui.Row().Style(style.Width(style.Fill)).Children(func() { ui.Text(grouped(it.count) + " not shown").Style(style.SingleLine(true)) })
 		}).

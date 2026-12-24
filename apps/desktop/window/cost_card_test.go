@@ -7,7 +7,7 @@ import "testing"
 // the sidebar.
 func TestTheFiguresOfTheCostStandInColumns(t *testing.T) {
 	r := usageRig(t)
-	kinds, sources := r.app.cards.costRows(r.app.usage.costFigures.Peek())
+	kinds, sources := costRows(r.app.usage.costFigures.Peek())
 	value := func(i int, ofKinds bool) string {
 		if ofKinds {
 			return kinds[i].value
@@ -48,7 +48,7 @@ func TestTheFiguresOfTheCostStandInColumns(t *testing.T) {
 // over the composer, and its body is as high as its lines.
 func TestTheCostCardHoldsEverySource(t *testing.T) {
 	r := usageRig(t)
-	_, sources := r.app.cards.costRows(r.app.usage.costFigures.Peek())
+	_, sources := costRows(r.app.usage.costFigures.Peek())
 	if len(sources) < 3 {
 		t.Fatalf("the sample has %d sources", len(sources))
 	}

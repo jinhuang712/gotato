@@ -13,8 +13,7 @@ func TestTheLastMissIsNeverCut(t *testing.T) {
 	for _, reason := range missSigns[whyModel:] {
 		why := reason.name
 		for _, g := range []grid{gridOf(0), gridOf(tableThree)} {
-			a := sampleApp()
-			rows := []tableRow{{mark: a.glyph(iconLastMiss), name: "Last miss", value: why}}
+			rows := []tableRow{{mark: glyph(iconLastMiss), name: "Last miss", value: why}}
 			// The column is all the room the card has in the sidebar, and a
 			// third of it over the composer.
 			wide := float32(overviewWidth - 2*overviewPad - 2 - 2*cardPadX)
@@ -22,7 +21,7 @@ func TestTheLastMissIsNeverCut(t *testing.T) {
 				wide = (inside(columnWidth) - 2*listApart) / tableColumns
 			}
 			tt := ui.NewTester(func() {
-				ui.Column().Label("column").Style(s.Width(wide), s.NoShrink(true)).Children(func() { a.table(g.column().look(rows), 0, rows) })
+				ui.Column().Label("column").Style(s.Width(wide), s.NoShrink(true)).Children(func() { table(g.column().look(rows), 0, rows) })
 			}, 700, 100)
 			settle(tt)
 			column, name, value := findIn(t, tt, "column"), findIn(t, tt, "Last miss"), findIn(t, tt, why)

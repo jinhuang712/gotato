@@ -39,7 +39,7 @@ func progressCard() cardKind {
 		},
 		tall: func(a *App, card CardPref, _ float32) float32 { return a.cards.progressBody(card) },
 		line: func(a *App) float32 { return a.cards.progressLine() },
-		page: cardPage{view: func(a *App, _ *conversation, _ string) chartView { return newProgressView(a.kit, a.convs, a.now) }},
+		page: cardPage{view: func(a *App, _ *conversation, _ string) chartView { return newProgressView(a.convs, a.now) }},
 	}
 }
 
@@ -91,11 +91,11 @@ func (v *cardsView) clearedFace(card CardPref) {
 	a := v.a
 	if card.Place == placeComposer {
 		ui.Row().Style(s.Height(s.Fill)).Children(func() {
-			ui.Text(v.earlierCount).Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.SingleLine(true))
+			ui.Text(v.earlierCount).Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.SingleLine(true))
 		})
 		return
 	}
-	ui.DynamicOn(func() int { return len(a.convs.earlierPlans()) }, func(n int) { a.cardFigure(progressTitle, grouped(n), "earlier", a.look.text) })
+	ui.DynamicOn(func() int { return len(a.convs.earlierPlans()) }, func(n int) { cardFigure(progressTitle, grouped(n), "earlier", colors.text) })
 }
 
 // progressFace builds what the card of the progress shows at its size. Over
@@ -105,19 +105,19 @@ func (v *cardsView) progressFace(card CardPref) {
 	count := func() string { return a.convs.plan().count().spaced() }
 	switch {
 	case card.Size == cardLarge:
-		a.headLine(progressTitle, func() { a.figuresOf(count, a.look.muted) })
+		headLine(progressTitle, func() { figuresOf(count, colors.muted) })
 		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(v.steps)
 	case card.Size == cardMedium:
-		a.headLine(progressTitle, func() { a.figuresOf(count, a.look.muted) })
+		headLine(progressTitle, func() { figuresOf(count, colors.muted) })
 		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card) })
 	case card.Place == placeComposer:
 		ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
 			v.stepUnderWay(card)
-			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
+			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
 		ui.DynamicOn(func() outOf { return a.convs.plan().count() }, func(now outOf) {
-			a.cardFigure(progressTitle, grouped(now.n), now.after(), a.look.text)
+			cardFigure(progressTitle, grouped(now.n), now.after(), colors.text)
 		})
 	}
 }
@@ -128,7 +128,7 @@ func (v *cardsView) stepUnderWay(card CardPref) {
 	ui.DynamicOn(func() contract.Step { return v.a.convs.plan().inCard() }, func(st contract.Step) {
 		look := stepLookOf(st)
 		if card.Size == cardMedium {
-			v.a.mark(look.mark, look.ink, iconSize)
+			iconIn(look.mark, look.ink, iconSize)
 		}
 		ui.Text(st.Label).Style(s.FontSize(sizeUI), s.TextColor(look.ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 	})
@@ -139,7 +139,7 @@ func (v *cardsView) stepUnderWay(card CardPref) {
 // stands in the middle, and the steps glide on as the Agent does.
 func (v *cardsView) steps() {
 	a := v.a
-	list := ui.List(func() []numberedStep { return a.convs.plan().numbered() }, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { v.step(n.step) }).RowHeight(stepRow)
+	list := ui.List(func() []numberedStep { return a.convs.plan().numbered() }, func(n numberedStep) int { return n.at }, func(n numberedStep, _ ui.ListRow) { stepLine(n.step) }).RowHeight(stepRow)
 	list.RowStyle(s.Width(s.Fill))
 	list.Style(s.Height(func() float32 { return float32(min(len(a.convs.plan().steps), stepsShown)) * stepRow }))
 	place := ui.NewScrollState()
@@ -186,8 +186,8 @@ func stepLookOf(st contract.Step) stepLook {
 	return stepLooks[contract.StepPending]
 }
 
-// step builds one step in one line: a mark of its state and its label.
-func (*cardsView) step(st contract.Step) {
+// stepLine builds one step in one line: a mark of its state and its label.
+func stepLine(st contract.Step) {
 	look := stepLookOf(st)
 	ui.Row().Style(s.Height(stepRow), s.Gap(gapLoose)).Children(func() {
 		ui.Icon(look.mark).Style(s.Width(iconSize), s.Height(iconSize), s.TextColor(look.ink))

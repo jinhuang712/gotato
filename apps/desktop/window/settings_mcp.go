@@ -20,20 +20,20 @@ func (v *mcpView) page() {
 	a := v.a
 	v.list.reload()
 	f := a.newForm()
-	a.pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, v.problems)
+	pageProblems([]*ui.Signal[string]{v.loadError, f.problem}, v.problems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
 		ui.Dynamic(func() {
 			list := v.list.Get()
 			if len(list.Servers) == 0 {
-				a.settingsBlock("empty", func() {
+				settingsBlock("empty", func() {
 					ui.Row().Style(s.Height(actionRowHeight), s.Align(s.Center)).Children(func() {
-						ui.Text("No servers configured").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2), s.Grow(1))
-						a.textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(v.askAgent)
+						ui.Text("No servers configured").Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.Grow(1))
+						textButton("mcp-ask", mcpAsk, iconCompose, nil).OnClick(v.askAgent)
 					})
 				})
 				return
 			}
-			a.settingsBlock("servers", func() {
+			settingsBlock("servers", func() {
 				for _, server := range list.Servers {
 					v.row(server, f)
 				}
@@ -45,12 +45,12 @@ func (v *mcpView) page() {
 
 func (v *mcpView) actions(list contract.MCPServerList) {
 	a := v.a
-	a.plainBlock("mcp-actions", func() {
-		a.settingsAction("mcp-usage", iconMCPUsage, "Context usage", func() { a.panes.showPage(pageMCPUse) }, func() {
-			a.figures(mcpTokenLabel(estimateMCP(list).total), a.look.text2)
-			a.mark(iconChevronRight, a.look.muted, noteIcon)
+	plainBlock("mcp-actions", func() {
+		settingsAction("mcp-usage", iconMCPUsage, "Context usage", func() { a.panes.showPage(pageMCPUse) }, func() {
+			figures(mcpTokenLabel(estimateMCP(list).total), colors.text2)
+			iconIn(iconChevronRight, colors.muted, noteIcon)
 		})
-		a.settingsAction("mcp-ask", iconCompose, mcpAsk, v.askAgent, nil)
+		settingsAction("mcp-ask", iconCompose, mcpAsk, v.askAgent, nil)
 	})
 }
 

@@ -42,11 +42,11 @@ var iconUsage = icon(`<path d="M3 13V8.5M8 13V2.5M13 13V6" stroke-width="1.9"/>`
 // reply opens.
 func (a *App) usageSection() {
 	requests := a.usage.requests
-	a.factLine(func() string { return reuseLine(a.usage.cache.Get()) })
+	factLine(func() string { return reuseLine(a.usage.cache.Get()) })
 	ui.Show(func() bool { return len(requests.Get()) > 0 }, func() {
 		a.usageTable(requests)
-		a.factLine(func() string { return cacheLine(timeline.Sum(requests.Get())) })
-	}, func() { a.label("No requests yet") })
+		factLine(func() string { return cacheLine(timeline.Sum(requests.Get())) })
+	}, func() { label("No requests yet") })
 }
 
 // cacheLine says how much of the input was read from the prompt cache, or
@@ -87,7 +87,7 @@ func (a *App) usageTable(requests ui.Reader[[]timeline.TurnUsage]) {
 			ui.Column().Style(s.Width(func() float32 {
 				return max(size.Get().Width, layout.width(columns()))
 			})).Children(func() {
-				ui.For(rows, func(r usageRow) string { return r.key }, func(r usageRow) { a.usageLine(r, layout) })
+				ui.For(rows, func(r usageRow) string { return r.key }, func(r usageRow) { usageLine(r, layout) })
 			})
 		})
 	})

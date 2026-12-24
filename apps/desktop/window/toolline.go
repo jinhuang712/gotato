@@ -51,12 +51,12 @@ func (a *App) toolWords(v *streamView, id string, t *timeline.ToolCall, open fun
 		cv.state()
 		return toolVerb(t)
 	}
-	strong, soft := a.toolLook(cv, t, open)
+	strong, soft := toolLook(cv, t, open)
 	kind, known := toolKindOf(t.ToolID)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose)).Children(func() {
 		toolMark(kind.mark, verb, strong)
 		if !known {
-			ui.Spans(func() []ui.Span { return a.foundSpans(v.spot.Get(), id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
+			ui.Spans(func() []ui.Span { return foundSpans(v.spot.Get(), id, "", verb()) }).Style(s.FontSize(sizeUI), strong, s.SingleLine(true), s.NoShrink(true))
 		}
 		recap := func() string {
 			cv.state()
@@ -96,17 +96,17 @@ func toolMark(glyph *ui.SVG, verb func() string, strong s.Attr) {
 // toolLook is the colors of a tool call's line, of its verb and of the rest
 // of it, as toolInks gives them for the call's state and whether it is
 // unfolded, and the lit colors while the pointer is on the line.
-func (a *App) toolLook(cv *conversation, t *timeline.ToolCall, open func() bool) (verb, rest s.Attr) {
+func toolLook(cv *conversation, t *timeline.ToolCall, open func() bool) (verb, rest s.Attr) {
 	look := func(pick func(ink, soft s.Color) s.Color) s.Attr {
 		return s.Of(
 			s.TextColor(func() s.Color {
 				cv.state()
-				return pick(a.toolInks(t, open()))
+				return pick(toolInks(t, open()))
 			}),
 			s.When(func() bool {
 				cv.state()
 				return !failed(t)
-			}, s.GroupHover(s.TextColor(pick(a.toolInks(t, true))))),
+			}, s.GroupHover(s.TextColor(pick(toolInks(t, true))))),
 		)
 	}
 	return look(func(ink, _ s.Color) s.Color { return ink }), look(func(_, soft s.Color) s.Color { return soft })
@@ -121,13 +121,13 @@ func failed(t *timeline.ToolCall) bool {
 // toolInks are the colors of a line's verb and of the rest of it: muted,
 // one step stronger under the pointer or unfolded, and red for a call that
 // failed.
-func (a *App) toolInks(t *timeline.ToolCall, lit bool) (ink, soft s.Color) {
+func toolInks(t *timeline.ToolCall, lit bool) (ink, soft s.Color) {
 	switch {
 	case failed(t):
-		return a.look.bad, a.look.bad
+		return colors.bad, colors.bad
 	case lit:
-		return a.look.text, a.look.text2
+		return colors.text, colors.text2
 	default:
-		return a.look.text2, a.look.muted
+		return colors.text2, colors.muted
 	}
 }

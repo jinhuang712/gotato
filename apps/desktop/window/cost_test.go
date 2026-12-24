@@ -145,7 +145,7 @@ func rowNames(rows []tableRow) []string {
 func TestCostSourcesKeepTheirOrder(t *testing.T) {
 	a := costApp()
 	u := models.Usage{InputTokens: 1000, OutputTokens: 10}
-	kinds, sources := a.cards.costRows(figuresFor(a, []timeline.TurnUsage{
+	kinds, sources := costRows(figuresFor(a, []timeline.TurnUsage{
 		{Model: "p/alpha", Usage: u},
 		turnOf(1, "p/alpha", u, results(1000, "web_fetch", 500, "view", 250)),
 	}))

@@ -294,7 +294,7 @@ func (p *pageView) backToList(by string) {
 // only what changed, and may not have noticed that it was closed.
 func TestAFullLogOpenedAgainKeepsItsLines(t *testing.T) {
 	r := newRig(t)
-	v := newTasksView(r.app.kit, r.app.daemon, &r.app.taskCard, r.running())
+	v := newTasksView(r.app.daemon, &r.app.taskCard, r.running())
 	key := logKey{"t", true}
 	v.openFull("t")
 	v.log(key).Set(logShown{read: true, latest: "ready"})
@@ -385,7 +385,7 @@ func TestALateAnswerIsDropped(t *testing.T) {
 	open := ui.NewSignal(true)
 	var v *tasksView
 	tt := ui.NewTester(func() {
-		v = newTasksView(r.app.kit, r.app.daemon, &r.app.taskCard, r.app.convs.byID["s1"])
+		v = newTasksView(r.app.daemon, &r.app.taskCard, r.app.convs.byID["s1"])
 		ui.Show(open.Get, v.page)
 	}, 1300, 900)
 	log := func() string { return v.log(logKey{id: "tests"}).Peek().latest }

@@ -123,7 +123,7 @@ func (v *speedView) trackKey(e ui.KeyEvent) bool {
 }
 
 func (v *speedView) paintTrack(p *ui.Painter, r ui.Rect, whole *speedPlot) {
-	look, held := v.look, v.shown.Peek().timeRange
+	look, held := colors, v.shown.Peek().timeRange
 	bed := ui.Rect{X: r.X, Y: r.Y + trackInset, W: r.W, H: r.H - 2*trackInset}
 	curve := ui.Rect{X: r.X, Y: r.Y + trackInset + trackCurveIn, W: r.W, H: r.H - 2*trackInset - 2*trackCurveIn}
 	from, to := chart.X(r, whole.time(held.from)), chart.X(r, whole.time(held.to))
@@ -134,14 +134,14 @@ func (v *speedView) paintTrack(p *ui.Painter, r ui.Rect, whole *speedPlot) {
 	p.Fill(chosen, look.running.Alpha(trackWash), trackRangeRound)
 	p.Clip(chosen, 0, func() { line.paint(p, curve, look.running, trackStroke) })
 	p.Border(chosen, look.running.Alpha(trackRing), 1, trackRangeRound)
-	v.paintGrip(p, r, from)
-	v.paintGrip(p, r, to)
+	paintGrip(p, r, from)
+	paintGrip(p, r, to)
 }
 
-func (v *speedView) paintGrip(p *ui.Painter, r ui.Rect, x float32) {
+func paintGrip(p *ui.Painter, r ui.Rect, x float32) {
 	grip := ui.Rect{X: x - trackGrip/2, Y: r.Y + trackGripIn, W: trackGrip, H: r.H - 2*trackGripIn}
-	p.Fill(grip, v.look.canvas, trackRound)
-	p.Border(grip, v.look.running, 1, trackRound)
+	p.Fill(grip, colors.canvas, trackRound)
+	p.Border(grip, colors.running, 1, trackRound)
 	middle := r.Y + r.H/2
-	p.Line(x, middle-trackNotch, x, middle+trackNotch, cursorLine, v.look.running)
+	p.Line(x, middle-trackNotch, x, middle+trackNotch, cursorLine, colors.running)
 }

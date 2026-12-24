@@ -60,11 +60,11 @@ func (v *costView) charts(layout ui.Reader[trendLayout], bars func(build func())
 	ui.Shortcut(0, ui.KeyEnter, v.enter)
 	trendCharts("Cost charts", v.spoken, v.step, v.cursor.leave, func() {
 		ui.DynamicOn(pane, func(p costPane) {
-			title := trendTitle{mark: iconRising, ink: v.look.running, name: "Cost over time", read: v.sum, least: costRead, note: v.moment}
+			title := trendTitle{mark: iconRising, ink: colors.running, name: "Cost over time", read: v.sum, least: costRead, note: v.moment}
 			if !p.priced {
 				title.name = "Tokens over time"
 			}
-			v.trendHeading(title, p.trendLayout, 0, v.peakButton)
+			trendHeading(title, p.trendLayout, 0, v.peakButton)
 		})
 		type contentPane struct {
 			costPane
@@ -75,8 +75,8 @@ func (v *costView) charts(layout ui.Reader[trendLayout], bars func(build func())
 		v.chart(trendChart{name: "Cumulative chart", least: costSumTall, most: costSumTall, room: trendRoom{costGutter, costGutter, trendFoot}, paint: v.paintSums, cursor: v.paintSumCursor})
 		bars(func() {
 			ui.DynamicOn(pane, func(p costPane) {
-				title := trendTitle{mark: iconUsage, ink: v.look.text2, name: "Per request", read: v.one, note: v.named, cuts: true}
-				v.trendHeading(title, p.trendLayout, 0, func() { v.legend(p) })
+				title := trendTitle{mark: iconUsage, ink: colors.text2, name: "Per request", read: v.one, note: v.named, cuts: true}
+				trendHeading(title, p.trendLayout, 0, func() { v.legend(p) })
 			})
 			v.chart(trendChart{name: "Per request chart", least: costBarTall, most: costBarTall, room: trendRoom{costGutter, costGutter, trendAxisFoot}, paint: v.paintBars, cursor: v.paintBarCursor})
 		})
@@ -105,9 +105,9 @@ func (v *costView) peakButton() {
 		Style(s.Height(controlHeight), s.MinWidth(0), s.Padding(0, gapTight), s.Margin(0, -gapTight, 0, 0), s.Radius(radiusPick), s.Gap(gapTight), ground).
 		OnClick(func() { v.unfold(v.series.Peek().peak) }).
 		Children(func() {
-			v.figuresOf(func() string { return "Peak · " + v.name(peak()).title }, v.look.text2).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0), s.MaxWidth(peakMost))
-			v.figuresOf(func() string { return v.series.Get().text(peak().amount) }, v.look.text).Style(s.FontWeight(weightMedium))
-			v.mark(iconChevronRight, v.look.muted, trendFigureIcon)
+			figuresOf(func() string { return "Peak · " + v.name(peak()).title }, colors.text2).Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0), s.MaxWidth(peakMost))
+			figuresOf(func() string { return v.series.Get().text(peak().amount) }, colors.text).Style(s.FontWeight(weightMedium))
+			iconIn(iconChevronRight, colors.muted, trendFigureIcon)
 		})
 }
 
@@ -160,22 +160,22 @@ func (v *costView) legendRow(p costPane, entries []legendEntry) {
 // legendPart builds one entry of a legend.
 func (v *costView) legendPart(p costPane, entry legendEntry) {
 	trendDot(entry.ink)
-	v.figures(entry.name, v.look.text2)
+	figures(entry.name, colors.text2)
 	ui.Show(func() bool { _, on := v.under(); return on }, func() {
 		if p.paired {
 			ui.Spacer()
 		}
-		v.figuresOf(func() string {
+		figuresOf(func() string {
 			r, _ := v.under()
 			return v.series.Get().text(entry.amount(r))
-		}, v.look.text).Style(s.FontWeight(weightMedium), s.MinWidth(costLegend), s.TextAlign(s.End))
+		}, colors.text).Style(s.FontWeight(weightMedium), s.MinWidth(costLegend), s.TextAlign(s.End))
 	})
 }
 
 func (v *costView) paintSums(p *ui.Painter, r, box ui.Rect) {
 	plot := v.plot.Peek()
-	v.paintValues(p, r, amountTicks(plot.sums, costSumTicks))
-	plot.curve.paint(p, r, v.look.running, trendWidth(box.W))
+	paintValues(p, r, amountTicks(plot.sums, costSumTicks))
+	plot.curve.paint(p, r, colors.running, trendWidth(box.W))
 	for kind, curve := range plot.contents {
 		if curve != nil {
 			curve.paint(p, r, contentSigns[kind].ink, contentStroke)
@@ -194,20 +194,20 @@ func (v *costView) paintSumCursor(p *ui.Painter, r ui.Rect) {
 	}
 	x := chart.X(r, plot.xs[place-1])
 	if on {
-		v.paintCursorLine(p, r, x)
+		paintCursorLine(p, r, x)
 		for kind, curve := range plot.contents {
 			if curve != nil {
-				v.paintCursorDot(p, x, chart.Y(r, curve.ys[place-1]), contentSigns[kind].ink)
+				paintCursorDot(p, x, chart.Y(r, curve.ys[place-1]), contentSigns[kind].ink)
 			}
 		}
 	}
-	v.paintCursorDot(p, x, chart.Y(r, plot.curve.ys[place-1]), v.look.running)
+	paintCursorDot(p, x, chart.Y(r, plot.curve.ys[place-1]), colors.running)
 }
 
 func (v *costView) paintBars(p *ui.Painter, r, box ui.Rect) {
 	plot := v.plot.Peek()
-	v.paintValues(p, r, amountTicks(plot.bars, costBarTicks))
-	v.paintAxis(p, r, box, plot.labels(r.W, v.now))
+	paintValues(p, r, amountTicks(plot.bars, costBarTicks))
+	paintAxis(p, r, box, plot.labels(r.W, v.now))
 	for _, place := range plot.columns(r.W) {
 		v.paintBar(p, r, place)
 	}
@@ -228,7 +228,7 @@ func (v *costView) paintBar(p *ui.Painter, r ui.Rect, place int) {
 		y = top
 	}
 	if request.turn.Failed {
-		paintDot(p, column.X+column.W/2, y-failedOver, failedDot, v.look.warn)
+		paintDot(p, column.X+column.W/2, y-failedOver, failedDot, colors.warn)
 	}
 }
 
@@ -241,7 +241,7 @@ func (v *costView) paintBarCursor(p *ui.Painter, r ui.Rect) {
 	}
 	over := ui.Rect{X: r.X, Y: r.Y - trendTop, W: r.W, H: r.H + trendTop}
 	column := v.plot.Peek().column(over, place)
-	p.Fill(over, v.look.canvas.Alpha(barVeil), 0)
-	p.Fill(column, v.look.canvas, 0)
+	p.Fill(over, colors.canvas.Alpha(barVeil), 0)
+	p.Fill(column, colors.canvas, 0)
 	v.paintBar(p, r, place)
 }

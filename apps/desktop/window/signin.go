@@ -96,7 +96,7 @@ func (m *modelsView) connectLine() {
 	a := m.a
 	ui.Show(func() bool { return m.unconnected() && a.link.Get() == linkUp }, func() {
 		ui.ButtonBase().Key("connect").OnClick(func() { a.openSettings(pageModels) }).
-			Style(s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(a.look.text2), s.Background(a.look.fill), s.Hover(s.Background(a.look.fill2))).
+			Style(s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(colors.text2), s.Background(colors.fill), s.Hover(s.Background(colors.fill2))).
 			Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(gapLoose), s.Align(s.Start)).Children(func() {
 					ui.Icon(iconKey).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start))
@@ -109,7 +109,7 @@ func (m *modelsView) connectLine() {
 // planLabel builds the words by the model selector while the model is one
 // of the person's ChatGPT plan.
 func (m *modelsView) planLabel() {
-	ui.Show(m.a.picker.onPlan, func() { m.a.label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
+	ui.Show(m.a.picker.onPlan, func() { label(lineOnPlan).Style(s.MinWidth(0), s.Padding(0, gapTight, 0, 0), footerSlide) })
 }
 
 // startSignIn starts a sign-in with ChatGPT.

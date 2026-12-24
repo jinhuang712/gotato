@@ -65,8 +65,8 @@ func maskEnds(list ui.Element, height, reach, over, under float32) {
 // outputBlock builds a filled block of text in the code font that follows
 // what text reads, can be selected, and scrolls once it is taller than
 // toolBodyMax.
-func (k *kit) outputBlock(text func() string) {
-	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusBlock), s.Background(k.look.fill)).Children(func() {
-		ui.Text(text).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(k.look.text2), s.Padding(gapLoose+2, toolPad))
+func outputBlock(text func() string) {
+	ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusBlock), s.Background(colors.fill)).Children(func() {
+		ui.Text(text).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.LineHeight(lineHeight), s.TextColor(colors.text2), s.Padding(gapLoose+2, toolPad))
 	})
 }

@@ -22,8 +22,6 @@ const (
 // mcpSession is the MCP page of one conversation: what each server takes of
 // it, and a switch that counts for it alone.
 type mcpSession struct {
-	kit
-
 	daemon *daemon
 	// changed counts the notices of a change of the servers.
 	changed *ui.Signal[uint64]

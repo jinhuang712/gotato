@@ -18,16 +18,16 @@ func (s *spaceState) deleteSection(p *spacePage) {
 	ui.Column().Style(style.Gap(gapTight)).Children(func() {
 		ui.Show(p.confirm, func() {
 			ui.Row().Style(style.Gap(gapLoose), style.Align(style.Center), style.Margin(0, 0, 0, -padControl)).Children(func() {
-				ui.Text("Delete this Workspace? Its folders and conversations stay.").Style(style.FontSize(sizeUI), style.TextColor(s.a.look.text2), style.Padding(0, 0, 0, padControl))
-				s.a.textButton("delete-yes", "Delete", nil, nil).Style(style.TextColor(s.a.look.bad)).OnClick(func() { s.delete(p) })
-				s.a.textButton("delete-no", "Cancel", nil, nil).OnClick(func() { p.confirm.Set(false) })
+				ui.Text("Delete this Workspace? Its folders and conversations stay.").Style(style.FontSize(sizeUI), style.TextColor(colors.text2), style.Padding(0, 0, 0, padControl))
+				textButton("delete-yes", "Delete", nil, nil).Style(style.TextColor(colors.bad)).OnClick(func() { s.delete(p) })
+				textButton("delete-no", "Cancel", nil, nil).OnClick(func() { p.confirm.Set(false) })
 			})
 		}, func() {
 			ui.Row().Style(style.Margin(0, 0, 0, -padControl)).Children(func() {
-				s.a.textButton("delete", "Delete Workspace", nil, nil).Style(style.TextColor(s.a.look.muted)).OnClick(p.askDelete)
+				textButton("delete", "Delete Workspace", nil, nil).Style(style.TextColor(colors.muted)).OnClick(p.askDelete)
 			})
 		})
-		s.failLine(p.deleting)
+		failLine(p.deleting)
 	})
 }
 
@@ -60,9 +60,9 @@ func (s *spaceState) newBody(p *spacePage) {
 	s.foldersSection(p, draftSource(p))
 	ui.Column().Style(style.Gap(gapTight)).Children(func() {
 		ui.Row().Children(func() {
-			s.a.solid(s.a.textButton("create", "Create", nil, nil)).Disabled(blank).OnClick(create)
+			solid(textButton("create", "Create", nil, nil)).Disabled(blank).OnClick(create)
 		})
-		s.failLine(p.creating)
+		failLine(p.creating)
 	})
 }
 

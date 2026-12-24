@@ -11,9 +11,8 @@ import (
 // In the dark appearance a floating panel is lighter at its upper edge than
 // inside.
 func TestAPanelHasALightUpperEdgeInTheDark(t *testing.T) {
-	a := sampleApp()
 	tt := ui.NewTesterWith(func() {
-		a.floating(ui.Column().Style(s.Width(80), s.Height(60)), 0)
+		floating(ui.Column().Style(s.Width(80), s.Height(60)), 0)
 	}, 80, 60, ui.TesterOptions{Dark: true})
 	tt.Frame()
 	img := tt.Image()

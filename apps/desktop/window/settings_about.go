@@ -31,17 +31,17 @@ func (a *App) globalDir() string {
 func (a *App) aboutPage() {
 	ui.Dynamic(func() {
 		st := a.status.Get()
-		a.settingsBlock("about", func() {
+		settingsBlock("about", func() {
 			if st.Version != "" {
-				a.aboutRow("version", "Version", func() {
-					ui.Text(st.Version).Selectable().Style(style.FontSize(sizeUI), style.TextColor(a.look.text2), style.FontFeatures("tnum"), style.SingleLine(true))
+				aboutRow("version", "Version", func() {
+					ui.Text(st.Version).Selectable().Style(style.FontSize(sizeUI), style.TextColor(colors.text2), style.FontFeatures("tnum"), style.SingleLine(true))
 				})
 			}
 			sessions, logs := dataPath(st.DataDir, sessionsDir), dataPath(st.DataDir, logsDir)
 			for _, f := range []struct{ key, name, path string }{
 				{"sessions", "Conversations", sessions}, {"logs", "Logs", logs}, {"config", "Configuration", a.globalDir()},
 			} {
-				a.aboutRow(f.key, f.name, func() { a.pathValue(f.path).Style(style.TextColor(a.look.text2)) }, a.opener.openAction("Open", f.path)...)
+				aboutRow(f.key, f.name, func() { a.pathValue(f.path).Style(style.TextColor(colors.text2)) }, a.opener.openAction("Open", f.path)...)
 			}
 		})
 	})

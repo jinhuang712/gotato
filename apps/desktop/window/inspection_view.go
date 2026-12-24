@@ -94,8 +94,8 @@ func (a *App) inspectionView(target inspectionTarget) {
 			a.panes.close()
 		}
 	})
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(inspectionInset), s.Background(a.look.fill)).Children(func() {
-		ui.Column().Key("context-window").Style(inspectionMotion, s.Grow(1), s.MinHeight(0), s.Background(a.look.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(inspectionInset), s.Background(colors.fill)).Children(func() {
+		ui.Column().Key("context-window").Style(inspectionMotion, s.Grow(1), s.MinHeight(0), s.Background(colors.canvas), s.Radius(radiusComposer), s.Overflow(s.Clip)).Children(func() {
 			a.inspectionHeader(page, cv, view)
 			view.page()
 		})
@@ -127,15 +127,15 @@ func (a *App) inspectionHeader(page cardPage, cv *conversation, view chartView) 
 			noted.notesButton()
 		}
 		if page.reports {
-			a.iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { a.copyReport(c, cv) })
+			iconButton("copy-context", iconCopy, "Copy report as JSON").OnClick(func() { a.copyReport(c, cv) })
 		}
-		a.iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.close)
+		iconButton("collapse-context", iconCollapse, "Collapse to card").OnClick(a.panes.close)
 	})
 }
 
 // inspectionTitle names the page, and the conversation beside it.
 func (a *App) inspectionTitle(page cardPage) {
-	a.mark(page.icon, a.look.text, contextMarkSize+1)
+	iconIn(page.icon, colors.text, contextMarkSize+1)
 	heading(page.title)
-	a.labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
+	labelOf(a.title).Style(s.MinWidth(0), s.Margin(0, 0, 0, gapTight))
 }

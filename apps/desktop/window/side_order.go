@@ -16,8 +16,6 @@ const liftedMost = 320
 // ordering is the drag of a group by its header to another place among the
 // groups of its kind.
 type ordering struct {
-	kit
-
 	prefs *preferences
 	side  *sidebar
 
@@ -58,8 +56,8 @@ type orderedList struct {
 }
 
 // newOrdering returns a drag of no group.
-func newOrdering(k kit, prefs *preferences, side *sidebar) ordering {
-	return ordering{kit: k, prefs: prefs, side: side, up: ui.NewSignalFunc[*heldGroup](nil, nil), landing: ui.NewSignal(false), tried: ui.NewSignalFunc[[]string](nil, nil),
+func newOrdering(prefs *preferences, side *sidebar) ordering {
+	return ordering{prefs: prefs, side: side, up: ui.NewSignalFunc[*heldGroup](nil, nil), landing: ui.NewSignal(false), tried: ui.NewSignalFunc[[]string](nil, nil),
 		at: ui.NewSignal(float32(0)), heads: map[string]ui.Element{}, list: orderedList{shown: func() []sideItem { return nil }}}
 }
 
@@ -198,7 +196,7 @@ func (o *ordering) aloft() {
 	ui.Show(func() bool { return o.up.Get() != nil }, func() {
 		ui.Overlay(func() {
 			ui.Column().IgnoreInput(true).Style(style.Position(style.Absolute), style.Left(o.box.X), style.Width(o.box.W), style.MaxHeight(liftedMost), style.Overflow(style.Clip),
-				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(o.look.raised),
+				style.Gap(sideRowGap), style.Radius(radiusControl), style.Background(colors.raised),
 				style.When(func() bool { return !o.landing.Get() }, floatShadow), style.Enter(style.Shadow(style.BoxShadow{})),
 				ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
 				style.Dynamic(func() style.Attr { return style.Top(o.aloftAt() - headTopFirst) })).

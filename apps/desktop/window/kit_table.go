@@ -107,7 +107,7 @@ type gridLayout func(width float32) grid
 func (g grid) chartHeight() float32 { return curveTall * g.tall / tableTall }
 
 // wideBox rebuilds a measurement only when its grid changes.
-func (*kit) wideBox(layout gridLayout, build func(g grid)) {
+func wideBox(layout gridLayout, build func(g grid)) {
 	box := ui.Column().Style(s.NoShrink(true))
 	size := box.Size()
 	box.Children(func() {
@@ -118,7 +118,7 @@ func (*kit) wideBox(layout gridLayout, build func(g grid)) {
 // table builds rows in lines of as many columns as the table has, with over
 // above them. A column of figures is as wide as the widest, and a name is
 // never cut, so that what a column says is whole.
-func (k *kit) table(t tableLook, over float32, rows []tableRow) {
+func table(t tableLook, over float32, rows []tableRow) {
 	if len(rows) == 0 {
 		return
 	}
@@ -126,7 +126,7 @@ func (k *kit) table(t tableLook, over float32, rows []tableRow) {
 		for part := range slices.Chunk(rows, t.columns) {
 			ui.Row().Style(s.Height(t.tall), s.Gap(listApart), s.NoShrink(true)).Children(func() {
 				for _, r := range part {
-					k.tableCell(t, r)
+					tableCell(t, r)
 				}
 				for range t.columns - len(part) {
 					ui.Spacer().Style(s.Basis(0))
@@ -137,34 +137,34 @@ func (k *kit) table(t tableLook, over float32, rows []tableRow) {
 }
 
 // tableCell builds one row of a table.
-func (k *kit) tableCell(t tableLook, r tableRow) {
+func tableCell(t tableLook, r tableRow) {
 	ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(tableGap)).Children(func() {
 		if r.mark != nil {
 			r.mark()
 		}
-		ui.Text(r.name).Style(s.FontSize(t.size), s.TextColor(k.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(textWidth(r.name, t.size)))
-		k.tableFigure(r.share, t.share, t.size, k.look.muted)
-		k.tableFigure(r.value, t.value, t.size, k.look.text)
+		ui.Text(r.name).Style(s.FontSize(t.size), s.TextColor(colors.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(textWidth(r.name, t.size)))
+		tableFigure(r.share, t.share, t.size, colors.muted)
+		tableFigure(r.value, t.value, t.size, colors.text)
 	})
 }
 
 // tableFigure builds one figure of a row in a column wide points wide, with its
 // end in line with the others'. A table with no such column leaves it out.
-func (k *kit) tableFigure(text string, wide, size float32, ink s.Color) {
+func tableFigure(text string, wide, size float32, ink s.Color) {
 	if wide == 0 {
 		return
 	}
-	k.figures(text, ink).Style(s.FontSize(size), s.Width(wide), s.TextAlign(s.End))
+	figures(text, ink).Style(s.FontSize(size), s.Width(wide), s.TextAlign(s.End))
 }
 
 // cell builds one right-aligned number of a fixed width.
-func (*kit) cell(text string, width float32, ink s.Color) ui.Element {
+func cell(text string, width float32, ink s.Color) ui.Element {
 	return ui.Text(text).Style(s.Width(width), s.NoShrink(true), s.TextAlign(s.End), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.TextColor(ink), s.SingleLine(true))
 }
 
 // swatch builds the mark of a row that stands for a part of a bar, a square in
 // its color.
-func (*kit) swatch(ink s.Color) func() {
+func swatch(ink s.Color) func() {
 	return func() {
 		ui.Row().Style(s.Width(tableMark), s.Justify(s.Center), s.NoShrink(true)).Children(func() { partMark(ink) })
 	}
@@ -177,8 +177,8 @@ func partMark(ink s.Color) {
 
 // glyph builds the mark of a row that stands for a thing, an icon in the
 // secondary color.
-func (k *kit) glyph(svg *ui.SVG) func() {
+func glyph(svg *ui.SVG) func() {
 	return func() {
-		ui.Icon(svg).Style(s.Width(tableMark), s.Height(tableMark), s.NoShrink(true), s.TextColor(k.look.text2))
+		ui.Icon(svg).Style(s.Width(tableMark), s.Height(tableMark), s.NoShrink(true), s.TextColor(colors.text2))
 	}
 }

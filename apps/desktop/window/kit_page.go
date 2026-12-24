@@ -62,7 +62,7 @@ func heading(title string) {
 
 // section builds one section of a page: a title and its lines under it. It
 // has no ground and no edge.
-func (*kit) section(title string, lines func()) {
+func section(title string, lines func()) {
 	ui.Column().Children(func() {
 		ui.Row().Style(s.Height(sectionHeadHeight)).Children(func() {
 			ui.Text(title).Style(s.FontSize(sizeUI), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
@@ -72,20 +72,20 @@ func (*kit) section(title string, lines func()) {
 }
 
 // hint builds a quiet line of what a section holds when it holds nothing.
-func (k *kit) hint(text string) {
-	ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(k.look.muted), s.Padding(gapTight, 0))
+func hint(text string) {
+	ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(colors.muted), s.Padding(gapTight, 0))
 }
 
 // inspectionRow builds a row of a table that opens: line builds its columns,
 // which stay in place, and body what shows under it.
-func (k *kit) inspectionRow(key, title string, open *ui.Signal[bool], line, body func()) {
-	row := k.foldButton(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), s.Gap(contextRowGap))
+func inspectionRow(key, title string, open *ui.Signal[bool], line, body func()) {
+	row := foldButton(key, title, open).Style(s.Height(contextRowHeight), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset), s.Gap(contextRowGap))
 	row.Children(func() {
 		line()
-		k.foldMark(open, iconSize)
+		foldMark(open, iconSize)
 	})
 	ui.Show(open.Get, func() {
-		k.block().Style(s.Radius(radiusControl), s.Padding(cardPadY, cardPadX), s.Margin(gapTight/2, 0, inspectionInset, 0), s.Gap(gapTight)).Children(body)
+		block().Style(s.Radius(radiusControl), s.Padding(cardPadY, cardPadX), s.Margin(gapTight/2, 0, inspectionInset, 0), s.Gap(gapTight)).Children(body)
 	})
 }
 

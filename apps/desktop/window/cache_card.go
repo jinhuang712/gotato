@@ -55,7 +55,7 @@ func cacheCard() cardKind {
 		tall: func(a *App, card CardPref, wide float32) float32 { return a.cards.cacheBody(card, wide) },
 		line: func(a *App) float32 { return a.cards.cacheWidth() },
 		page: cardPage{reports: true, view: func(a *App, _ *conversation, _ string) chartView {
-			return newCacheView(a.kit, a.now, a.popups, &a.usage)
+			return newCacheView(a.now, a.popups, &a.usage)
 		}},
 	}
 }
@@ -70,12 +70,12 @@ func (v *cardsView) cacheFace(card CardPref) {
 		v.cacheHead(endsIcon)
 		v.cacheWhole(v.placeGrid(cardCache))
 	case card.Place == placeComposer:
-		v.a.oneLine(cacheTitle, func() {
+		lineFaceWith(cacheTitle, func() {
 			v.rateFigure()
 			v.endsFigure(endsIcon)
 		})
 	default:
-		ui.DynamicOn(v.hitRate, func(rate string) { v.a.cardFigure(cacheTitle, rate, "", v.a.look.text) })
+		ui.DynamicOn(v.hitRate, func(rate string) { cardFigure(cacheTitle, rate, "", colors.text) })
 		ui.Row().Style(s.Height(cardHead), s.NoShrink(true)).Children(func() { v.endsFigure(endsSmall) })
 	}
 }
@@ -83,7 +83,7 @@ func (v *cardsView) cacheFace(card CardPref) {
 // hitRate is the share of the input the cache read.
 func (v *cardsView) hitRate() string { return shareText(v.a.usage.tokens.Get().share(tokenHit)) }
 
-func (v *cardsView) rateFigure() ui.Element { return v.a.figuresOf(v.hitRate, v.a.look.text) }
+func (v *cardsView) rateFigure() ui.Element { return figuresOf(v.hitRate, colors.text) }
 
 // endsFigure builds how long the cache still lasts, as a clock and the time in
 // the secondary color, or the warning color while the end is near, or that a
@@ -94,13 +94,13 @@ func (v *cardsView) endsFigure(size float32) {
 		if e.state == cacheNotKnown {
 			return
 		}
-		ink := v.a.look.text2
+		ink := colors.text2
 		if e.near() {
-			ink = v.a.look.warn
+			ink = colors.warn
 		}
 		ui.Row().Style(s.Gap(endsGap), s.NoShrink(true)).Children(func() {
-			v.a.mark(endsMark(e), ink, size)
-			v.a.figures(e.words(), ink)
+			iconIn(endsMark(e), ink, size)
+			figures(e.words(), ink)
 		})
 	})
 }
@@ -117,7 +117,7 @@ func endsMark(e cacheEnd) *ui.SVG {
 // cacheHead builds the first line of a card of the cache: its title, and at its
 // end the time the cache lasts and the rate.
 func (v *cardsView) cacheHead(size float32) {
-	v.a.headLine(cacheTitle, func() {
+	headLine(cacheTitle, func() {
 		v.endsFigure(size)
 		v.rateFigure().Style(stressed)
 	})
@@ -129,9 +129,9 @@ func (v *cardsView) cacheKinds(g grid, over float32) {
 	ui.DynamicOn(v.a.usage.tokens.Get, func(tokens tokenCounts) {
 		rows := make([]tableRow, inputKinds)
 		for kind := range inputKinds {
-			rows[kind] = tableRow{mark: v.a.swatch(tokenSigns[kind].ink), name: tokenSigns[kind].name, share: shareText(tokens.share(kind)), value: thousands(int(tokens[kind]))}
+			rows[kind] = tableRow{mark: swatch(tokenSigns[kind].ink), name: tokenSigns[kind].name, share: shareText(tokens.share(kind)), value: thousands(int(tokens[kind]))}
 		}
-		v.a.table(g.look(rows), over, rows)
+		table(g.look(rows), over, rows)
 	})
 }
 
@@ -141,15 +141,15 @@ func (v *cardsView) cacheKinds(g grid, over float32) {
 func (v *cardsView) cacheFacts(g grid, over float32) {
 	ui.DynamicOn(v.a.usage.facts.Get, func(f cacheFacts) {
 		rows := []tableRow{
-			{mark: v.a.glyph(iconMisses), name: "Misses", value: grouped(f.misses)},
+			{mark: glyph(iconMisses), name: "Misses", value: grouped(f.misses)},
 		}
 		if f.why != whyUnknown {
-			rows = append(rows, tableRow{mark: v.a.glyph(iconLastMiss), name: "Last miss", value: missSigns[f.why].name})
+			rows = append(rows, tableRow{mark: glyph(iconLastMiss), name: "Last miss", value: missSigns[f.why].name})
 		}
 		if f.saved.known {
-			rows = append(rows, tableRow{mark: v.a.glyph(iconCost), name: "Saved", value: f.saved.words()})
+			rows = append(rows, tableRow{mark: glyph(iconCost), name: "Saved", value: f.saved.words()})
 		}
-		v.a.table(g.look(rows), over, rows)
+		table(g.look(rows), over, rows)
 	})
 }
 
@@ -157,7 +157,7 @@ func (v *cardsView) cacheFacts(g grid, over float32) {
 // three kinds and the facts, one under the other, or in three columns where the
 // room is wide.
 func (v *cardsView) cacheWhole(layout gridLayout) {
-	v.a.wideBox(layout, func(g grid) {
+	wideBox(layout, func(g grid) {
 		if g.columns == 1 {
 			v.curveChart(g.chartHeight()).Style(s.Margin(curveOver, 0, 0, 0))
 			v.cacheKinds(g, curveOver)

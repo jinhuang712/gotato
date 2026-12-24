@@ -26,7 +26,7 @@ type markScene struct {
 
 func newMarkScene(t *testing.T) *markScene {
 	t.Helper()
-	a := App{look: colors}
+	a := App{}
 	cv := newConversation("s1", func() {})
 	cv.state().Apply(core.RunStarted{})
 	active := ui.NewSignal(true)
@@ -35,8 +35,8 @@ func newMarkScene(t *testing.T) *markScene {
 		ui.Column().Children(func() {
 			ui.Show(active.Get, func() {
 				a.working(cv)
-				a.stateMark(cardRunning)
-			}, func() { a.stateMark(cardDone) })
+				stateMark(cardRunning)
+			}, func() { stateMark(cardDone) })
 		})
 	}, 160, 48, ui.TesterOptions{Now: time.Unix(0, 0)})
 	tt.SetScale(markScale)

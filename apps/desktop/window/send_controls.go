@@ -28,10 +28,10 @@ func (c *composerView) runControls(size ui.Reader[ui.Size]) {
 	ui.Show(c.a.convs.running, func() {
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose+2)).Children(func() {
 			ui.Show(typed, func() { c.nextStepButton(size) })
-			c.a.round("stop", iconStop, "Stop").OnClick(c.a.abort)
+			round("stop", iconStop, "Stop").OnClick(c.a.abort)
 		})
 	}, func() {
-		c.a.round("send", iconArrowUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {
+		round("send", iconArrowUp, "Send").Disabled(empty).Style(s.When(typed, solidLook)).OnClick(func() {
 			c.a.send(contract.MessageSteer)
 		})
 	})
@@ -50,7 +50,7 @@ var sendAction = s.Of(s.TextColor(colors.onSolid), s.Hover(s.Opacity(sendHover))
 // nextStepButton names when Enter takes effect. The chevron opens the
 // menu without sending the message.
 func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
-	ui.Row().Style(s.Radius(sendSize/2), s.Background(c.a.look.solid)).Children(func() {
+	ui.Row().Style(s.Radius(sendSize/2), s.Background(colors.solid)).Children(func() {
 		const dividerAlpha = 0.28
 		const label = "Send at the next step"
 		ui.ButtonBase().Key("send").Label(label).Tooltip(label).
@@ -58,12 +58,12 @@ func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
 			OnClick(func() { c.a.send(contract.MessageSteer) }).Children(func() {
 			ui.Row().Style(s.Gap(gapTight)).Children(func() {
 				ui.Show(func() bool { return size.Get().Width > hideSendArrowAt }, func() {
-					c.a.mark(iconArrowUp, c.a.look.onSolid, iconSize)
+					iconIn(iconArrowUp, colors.onSolid, iconSize)
 				})
 				ui.Text("Next step").Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.SingleLine(true))
 			})
 		})
-		ui.Box().Style(s.Width(1), s.Height(iconSize), s.Background(c.a.look.onSolid.Alpha(dividerAlpha)))
+		ui.Box().Style(s.Width(1), s.Height(iconSize), s.Background(colors.onSolid.Alpha(dividerAlpha)))
 		c.sendMenu()
 	})
 }
@@ -72,14 +72,14 @@ func (c *composerView) nextStepButton(size ui.Reader[ui.Size]) {
 // Its first way takes the focus as the menu shows.
 func (c *composerView) sendMenu() {
 	closeWithButton(c.sendOpen)
-	b := c.a.iconButtonOf("send-mode", iconChevronDown, "Ways to send", sendSize, iconSize-2).
-		Style(sendAction, s.When(c.sendOpen, s.Background(c.a.look.onSolid.Alpha(alphaLineStrong)))).
+	b := iconButtonOf("send-mode", iconChevronDown, "Ways to send", sendSize, iconSize-2).
+		Style(sendAction, s.When(c.sendOpen, s.Background(colors.onSolid.Alpha(alphaLineStrong)))).
 		OnClick(func() { c.sendOpen.Set(!c.sendOpen.Peek()) })
 	c.a.popups.popover(b, c.sendOpen, func(panel ui.Element) {
-		c.a.floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
+		floating(panel, radiusPanel).Style(s.Margin(panelGap, 0), s.Padding(panelPad), s.Width(sendMenuWidth), panelMotion).
 			FocusGroup(ui.Vertical)
 		for i, way := range sendWays {
-			line := c.a.menuLine("way-"+way.kind, way.label, strings.Join(c.a.prefs.keys[way.action].caps(), ""))
+			line := menuLine("way-"+way.kind, way.label, strings.Join(c.a.prefs.keys[way.action].caps(), ""))
 			if i == 0 {
 				line.AutoFocus()
 			}

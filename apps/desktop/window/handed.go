@@ -37,8 +37,6 @@ func (f handed) name() string {
 // the next message carries: those whose chip it holds. So deleting a chip
 // takes its file out, and undoing that puts it back.
 type handing struct {
-	kit
-
 	draft  *draft
 	convs  *conversations
 	thumbs *thumbs
@@ -58,9 +56,9 @@ type handing struct {
 	regained string
 }
 
-func newHanding(k kit, d *draft, convs *conversations, th *thumbs, o *opener) handing {
+func newHanding(d *draft, convs *conversations, th *thumbs, o *opener) handing {
 	return handing{
-		kit: k, draft: d, convs: convs, thumbs: th, opener: o, sent: map[string][]handed{},
+		draft: d, convs: convs, thumbs: th, opener: o, sent: map[string][]handed{},
 		files: ui.NewSignalFunc(map[string]handed{}, nil), over: ui.NewSignal(false), lit: ui.NewSignal(""),
 	}
 }

@@ -46,9 +46,9 @@ func (c *composerView) draftToggle() ui.Reader[bool] {
 		c.a.draft.focus()
 	}
 	ui.Show(expanded, func() {
-		c.a.iconButtonOf("collapse-composer", iconCollapse, "Collapse composer", composerRow, iconSize).OnClick(toggle)
+		iconButtonOf("collapse-composer", iconCollapse, "Collapse composer", composerRow, iconSize).OnClick(toggle)
 	}, func() {
-		c.a.iconButtonOf("expand-composer", iconExpand, "Expand composer", composerRow, iconSize).OnClick(toggle)
+		iconButtonOf("expand-composer", iconExpand, "Expand composer", composerRow, iconSize).OnClick(toggle)
 	})
 	return expanded
 }

@@ -61,17 +61,16 @@ func providerID(p contract.ProviderInfo) string { return p.ID }
 // file, then the popular ones to connect, a search of the catalog, and the
 // way to ask the Agent for the rest.
 func (m *modelsView) providersPart() {
-	a := m.a
 	ui.Column().Key("providers").Style(s.Gap(partHeadGap)).Children(func() {
-		a.partHeadRow(iconKey, "Providers", func() {})
+		partHeadRow(iconKey, "Providers", func() {})
 		ui.Show(func() bool { return len(m.listedProviders()) > 0 }, func() {
-			a.plainBlock("listed", func() { ui.For(m.listedProviders, providerID, m.providerRow) })
+			plainBlock("listed", func() { ui.For(m.listedProviders, providerID, m.providerRow) })
 		})
-		ui.Show(func() bool { return len(m.popularProviders()) > 0 }, func() { a.partLabel("Popular") })
-		a.plainBlock("to-connect", func() {
+		ui.Show(func() bool { return len(m.popularProviders()) > 0 }, func() { partLabel("Popular") })
+		plainBlock("to-connect", func() {
 			ui.For(m.popularProviders, providerID, m.providerRow)
 			m.findRow()
-			a.settingsAction("ask", iconCompose, "Something else? Ask the agent", m.askTheAgent, nil)
+			settingsAction("ask", iconCompose, "Something else? Ask the agent", m.askTheAgent, nil)
 		})
 	})
 }
@@ -120,7 +119,7 @@ func (m *modelsView) foundProviders() []contract.ProviderInfo {
 func (m *modelsView) providerRow(p contract.ProviderInfo) {
 	ui.Column().Key("provider-" + p.ID).Children(func() {
 		ui.Row().Style(s.MinHeight(providerRowHeight), s.Padding(providerPad, rowEnd, providerPad, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-			m.a.providerMark(p.ID, p.Name, providerMarkSize)
+			providerMark(p.ID, p.Name, providerMarkSize)
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 				ui.Text(p.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
 				m.providerNote(p)
@@ -134,14 +133,13 @@ func (m *modelsView) providerRow(p contract.ProviderInfo) {
 // providerNote builds the words beside a provider's name, in red with an
 // icon before them when they say what went wrong.
 func (m *modelsView) providerNote(p contract.ProviderInfo) {
-	a := m.a
 	words := func() string { w, _ := m.noteOf(p); return w }
 	bad := func() bool { _, b := m.noteOf(p); return b }
 	ui.Row().Style(s.Gap(noteGap), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 		ui.Show(bad, func() {
-			ui.Icon(iconAlert).Style(s.Width(noteIcon), s.Height(noteIcon), s.NoShrink(true), s.TextColor(a.look.bad))
+			ui.Icon(iconAlert).Style(s.Width(noteIcon), s.Height(noteIcon), s.NoShrink(true), s.TextColor(colors.bad))
 		})
-		ui.Text(words).Style(s.FontSize(sizeCaption), s.MaxLines(2), s.MinWidth(0), s.TextColor(a.look.muted), s.When(bad, s.TextColor(a.look.bad)))
+		ui.Text(words).Style(s.FontSize(sizeCaption), s.MaxLines(2), s.MinWidth(0), s.TextColor(colors.muted), s.When(bad, s.TextColor(colors.bad)))
 	})
 }
 
@@ -179,9 +177,9 @@ func (m *modelsView) providerEnd(p contract.ProviderInfo) {
 	case p.Connected:
 		m.providerMenu(p)
 	case p.ID == contract.ProviderChatGPT:
-		m.a.connectButton("sign-in", m.signInLabel).OnClick(m.startSignIn)
+		connectButton("sign-in", m.signInLabel).OnClick(m.startSignIn)
 	default:
-		m.a.connectButton("add-key-"+p.ID, func() string { return "Add key" }).OnClick(func() { m.openKey(p.ID) })
+		connectButton("add-key-"+p.ID, func() string { return "Add key" }).OnClick(func() { m.openKey(p.ID) })
 	}
 }
 
@@ -212,7 +210,7 @@ func (m *modelsView) providerMenu(p contract.ProviderInfo) {
 			m.changeFiles("The key could not be removed", p.ID, func(daemon Backend, ctx context.Context) error { return daemon.RemoveKey(ctx, p.ID) })
 		})
 	})
-	a.moreButton(more.Key("menu-"+p.ID), p.Name+" menu", open).Style(s.NoShrink(true))
+	moreButton(more.Key("menu-"+p.ID), p.Name+" menu", open).Style(s.NoShrink(true))
 }
 
 // openKey opens the key field of a provider, empty.
@@ -227,7 +225,6 @@ func (m *modelsView) openKey(id string) {
 // hands the key to the Daemon and empties the field; the key is never shown
 // again.
 func (m *modelsView) keyField(p contract.ProviderInfo) {
-	a := m.a
 	closeKey := func() {
 		m.keyDraft.Set("")
 		m.keyOpen.Set("")
@@ -245,27 +242,26 @@ func (m *modelsView) keyField(p contract.ProviderInfo) {
 		verb = "Save"
 	}
 	ui.Row().Key("key").Style(s.Padding(0, rowEnd, gapLoose, rowStart+providerMarkSize+rowGap), s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
-		field := a.field("key-field", m.keyDraft, "Paste the "+p.Name+" key").Password(true)
-		field.OnSubmit(save)
-		field.AutoFocus().Style(s.Grow(1)).Label("Key")
-		a.solid(a.textButton("key-save", verb, nil, nil)).Style(s.NoShrink(true)).OnClick(save)
-		a.textButton("key-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(closeKey)
+		key := field("key-field", m.keyDraft, "Paste the "+p.Name+" key").Password(true)
+		key.OnSubmit(save)
+		key.AutoFocus().Style(s.Grow(1)).Label("Key")
+		solid(textButton("key-save", verb, nil, nil)).Style(s.NoShrink(true)).OnClick(save)
+		textButton("key-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(closeKey)
 	})
 }
 
 // findRow builds Find another provider, which opens a search of the
 // catalog's providers, each found one listed under it as a popular one is.
 func (m *modelsView) findRow() {
-	a := m.a
 	ui.Show(m.providerSearch.open, func() {
 		ui.Row().Key("find").Style(s.Height(actionRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-			a.rowIcon(iconSearch)
-			a.field("find-field", m.providerSearch.text, "Search the providers").AutoFocus().Style(s.Grow(1)).Label("Search the providers")
-			a.textButton("find-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(m.providerSearch.close)
+			rowIcon(iconSearch)
+			field("find-field", m.providerSearch.text, "Search the providers").AutoFocus().Style(s.Grow(1)).Label("Search the providers")
+			textButton("find-cancel", "Cancel", nil, nil).Style(s.NoShrink(true)).OnClick(m.providerSearch.close)
 		})
 		ui.For(m.foundProviders, providerID, m.providerRow)
 	}, func() {
-		a.settingsAction("find-open", iconSearch, "Find another provider", m.providerSearch.show, nil)
+		settingsAction("find-open", iconSearch, "Find another provider", m.providerSearch.show, nil)
 	})
 }
 

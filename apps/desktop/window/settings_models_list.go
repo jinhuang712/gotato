@@ -70,8 +70,8 @@ func (m *modelsView) modelsPart() {
 	}
 	ui.Show(func() bool { return len(connected()) > 0 }, func() {
 		ui.Column().Key("models-part").Style(s.Gap(partHeadGap), s.Margin(partGap, 0, 0, 0)).Children(func() {
-			m.a.partHeadRow(iconChat, "Models", m.modelColumns)
-			m.a.plainBlock("model-groups", func() {
+			partHeadRow(iconChat, "Models", m.modelColumns)
+			plainBlock("model-groups", func() {
 				ui.Show(m.modelSearch.open, m.modelSearchField)
 				ui.Column().Style(s.Gap(groupGap)).Children(func() {
 					ui.For(connected, providerID, m.modelGroup)
@@ -85,7 +85,7 @@ func (m *modelsView) modelsPart() {
 // column, and the search of the models.
 func (m *modelsView) modelColumns() {
 	head := func(svg *ui.SVG, tip string) {
-		ui.Icon(svg).Label(tip).Tooltip(tip).Style(s.Width(columnIcon), s.Height(columnIcon), s.TextColor(m.a.look.muted))
+		ui.Icon(svg).Label(tip).Tooltip(tip).Style(s.Width(columnIcon), s.Height(columnIcon), s.TextColor(colors.muted))
 	}
 	modelCell(colWindow, s.Justify(s.End), func() { head(iconWindow, "Context window") })
 	modelCell(colCost, s.Justify(s.Center), func() {})
@@ -94,7 +94,7 @@ func (m *modelsView) modelColumns() {
 	})
 	modelCell(colDefault, s.Justify(s.End), func() {})
 	modelCell(colSwitch, s.Justify(s.End), func() {
-		m.a.iconButtonOf("search-models", iconSearch, "Search the models", searchButton, searchIcon).OnClick(func() {
+		iconButtonOf("search-models", iconSearch, "Search the models", searchButton, searchIcon).OnClick(func() {
 			if m.modelSearch.open.Peek() {
 				m.modelSearch.close()
 				return
@@ -114,7 +114,7 @@ func modelCell(width float32, justify s.Attr, body func()) {
 // holds it.
 func (m *modelsView) modelSearchField() {
 	ui.Row().Key("model-search").Style(s.Padding(0, rowEnd, gapLoose, rowStart), s.Align(s.Center)).Children(func() {
-		m.a.field("model-search-field", m.modelSearch.text, "Search the models").AutoFocus().Style(s.Grow(1)).Label("Model search")
+		field("model-search-field", m.modelSearch.text, "Search the models").AutoFocus().Style(s.Grow(1)).Label("Model search")
 	})
 }
 
@@ -170,7 +170,6 @@ func modelsWhere(all []contract.ShownModel, keep func(contract.ShownModel) bool)
 // groupHead builds the row of a provider over its models: its mark, its
 // name, and how many of its models the composer offers.
 func (m *modelsView) groupHead(p contract.ProviderInfo) {
-	a := m.a
 	count := func() string {
 		all := m.heldModels(p.ID)
 		on := 0
@@ -182,9 +181,9 @@ func (m *modelsView) groupHead(p contract.ProviderInfo) {
 		return thousands(on) + " of " + thousands(len(all))
 	}
 	ui.Row().Style(s.Height(groupRowHeight), s.Padding(0, rowEnd, 0, rowStart), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
-		a.providerMark(p.ID, p.Name, groupMarkSize)
-		ui.Text(p.Name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(a.look.text2), s.SingleLine(true))
-		ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+		providerMark(p.ID, p.Name, groupMarkSize)
+		ui.Text(p.Name).Style(s.FontSize(sizeCaption), s.FontWeight(weightMedium), s.TextColor(colors.text2), s.SingleLine(true))
+		ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 	})
 }
 
@@ -200,7 +199,7 @@ func (m *modelsView) foldRow(p contract.ProviderInfo) {
 			return "Show all " + thousands(len(m.heldModels(p.ID)))
 		}
 		ui.Row().Style(s.Height(modelRowHeight), s.Padding(0, rowEnd, 0, modelIndent-padControl), s.Align(s.Center)).Children(func() {
-			m.a.textButtonOf("fold-"+p.ID, label, nil, nil).Style(s.TextColor(m.a.look.muted)).OnClick(func() {
+			textButtonOf("fold-"+p.ID, label, nil, nil).Style(s.TextColor(colors.muted)).OnClick(func() {
 				unfolded := maps.Clone(m.unfolded.Peek())
 				unfolded[p.ID] = !unfolded[p.ID]
 				m.unfolded.Set(unfolded)
@@ -218,20 +217,20 @@ func (m *modelsView) modelRow(x contract.ShownModel) {
 	hovered, typing := ui.NewSignal(false), ui.NewSignal(false)
 	lit := func() bool { return hovered.Get() || typing.Get() }
 	row := ui.Row().Key(x.ID).OnHover(hovered.Set).
-		Style(s.Height(modelRowHeight), s.Padding(0, rowEnd, 0, modelIndent), s.Gap(rowGap), s.Align(s.Center), s.When(lit, s.Background(a.look.fill2)))
+		Style(s.Height(modelRowHeight), s.Padding(0, rowEnd, 0, modelIndent), s.Gap(rowGap), s.Align(s.Center), s.When(lit, s.Background(colors.fill2)))
 	m.defaultMenu(row, x.ID, func() bool { return x.Shown && a.catalog.Peek().DefaultModel != x.ID })
 	row.Children(func() {
-		ink := a.look.text2
+		ink := colors.text2
 		if x.Shown {
-			ink = a.look.text
+			ink = colors.text
 		}
 		ui.Text(name).Style(s.FontSize(sizeUI), s.TextColor(ink), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		modelCell(colWindow, s.Justify(s.End), func() {
 			if x.WindowTokens > 0 {
-				ui.Text(thousands(x.WindowTokens)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+				ui.Text(thousands(x.WindowTokens)).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 			}
 		})
-		modelCell(colCost, s.Justify(s.Center), func() { m.costMarks(x.Rates) })
+		modelCell(colCost, s.Justify(s.Center), func() { costMarks(x.Rates) })
 		modelCell(colSize, s.Justify(s.Start), func() {
 			if x.Shown {
 				m.sizeCell(x.ID, name, lit, typing)
@@ -247,11 +246,11 @@ func (m *modelsView) modelRow(x contract.ShownModel) {
 func (m *modelsView) defaultCell(x contract.ShownModel, hovered *ui.Signal[bool]) {
 	a := m.a
 	ui.Show(func() bool { return a.catalog.Get().DefaultModel == x.ID }, func() {
-		a.tag("Default", a.look.fill2, a.look.text2).Style(s.Background(a.look.canvas))
+		tag("Default", colors.fill2, colors.text2).Style(s.Background(colors.canvas))
 	}, func() {
 		ui.Show(func() bool { return x.Shown && hovered.Get() }, func() {
-			a.textButton("default-"+x.ID, "Make default", nil, nil).
-				Style(s.NoShrink(true), s.Height(makeDefaultHeight), s.Padding(0, makeDefaultPad, 0, makeDefaultPad), s.FontSize(sizeCaption), s.Background(a.look.canvas)).
+			textButton("default-"+x.ID, "Make default", nil, nil).
+				Style(s.NoShrink(true), s.Height(makeDefaultHeight), s.Padding(0, makeDefaultPad, 0, makeDefaultPad), s.FontSize(sizeCaption), s.Background(colors.canvas)).
 				OnClick(func() { m.makeDefault(x.ID) })
 		})
 	})
@@ -285,7 +284,7 @@ func (m *modelsView) showSwitch(x contract.ShownModel, name string) {
 			m.offer(x.ID, v)
 		}
 	})
-	m.a.onOff("show-"+x.ID, on, "Offer "+name)
+	onOff("show-"+x.ID, on, "Offer "+name)
 }
 
 // offer has the composer offer a model, or not, and asks for the sizes again,

@@ -34,7 +34,7 @@ func (v *speedView) page() {
 func (v *speedView) main(layout ui.Reader[trendLayout]) {
 	v.controls(layout)
 	ui.Show(v.period.Get, v.periodPanel)
-	ui.Show(v.notes.Get, v.notesPanel)
+	ui.Show(v.notes.Get, notesPanel)
 	ui.Show(v.empty, v.emptyRange, func() {
 		v.charts(layout)
 		ui.DynamicOn(layout.Get, v.totals)
@@ -46,11 +46,11 @@ func (v *speedView) main(layout ui.Reader[trendLayout]) {
 func (v *speedView) controls(layout ui.Reader[trendLayout]) {
 	timed := func() bool { return v.series.Get().timed }
 	ui.Row().Key("controls").Style(s.NoShrink(true), s.Gap(trendRowGap), s.Margin(0, 0, inspectionGap-gapLoose, 0)).Children(func() {
-		seg := v.segmentFrame(v.axis)
+		seg := segmentFrame(v.axis)
 		seg.Group.Label("Horizontal axis").KeepFocus().Style(s.Width(2*speedAxisWay+2*segmentInset), s.NoShrink(true)).Children(func() {
 			for i, name := range []string{"By reply", "By time"} {
 				way := seg.Segment().Label(name)
-				v.segment(way, "speed-axis", name, func() bool { return v.axis.Get() == i })
+				segment(way, "speed-axis", name, func() bool { return v.axis.Get() == i })
 				if i == axisTime {
 					way.Disabled(func() bool { return !timed() })
 				}
@@ -73,24 +73,24 @@ func (v *speedView) gapNote(l trendLayout) {
 		row.Style(s.Position(s.Absolute), s.Top(segmentHeight+gapLoose+gapTight), s.Left(0))
 	}
 	row.Children(func() {
-		v.mark(iconCompaction, v.look.text2, trendFigureIcon)
-		v.figuresOf(func() string {
+		iconIn(iconCompaction, colors.text2, trendFigureIcon)
+		figuresOf(func() string {
 			if at := v.pick.Get(); at.kind == pickGap && v.shown.Get().timed {
 				return name + " · " + v.gapLength(at.index)
 			}
 			return name
-		}, v.look.text2)
+		}, colors.text2)
 	})
 }
 
-func (v *speedView) notesButton() { v.trendNotesButton("speed-info", v.notes) }
+func (v *speedView) notesButton() { trendNotesButton("speed-info", v.notes) }
 
-func (v *speedView) notesPanel() { v.trendNotes(speedNotes) }
+func notesPanel() { trendNotes(speedNotes) }
 
 // emptyRange stands in place of the charts of a window with no replies.
 func (v *speedView) emptyRange() {
-	v.trendNothing(iconCompaction, "No replies in this range", func() string { return v.shown.Get().emptyReason() }, func() {
-		v.textButton("speed-full", "Show all replies", nil, nil).Style(s.Background(v.look.fill), s.Margin(gapLoose, 0, 0, 0)).OnClick(func() {
+	trendNothing(iconCompaction, "No replies in this range", func() string { return v.shown.Get().emptyReason() }, func() {
+		textButton("speed-full", "Show all replies", nil, nil).Style(s.Background(colors.fill), s.Margin(gapLoose, 0, 0, 0)).OnClick(func() {
 			v.window.Set(speedWindow{})
 			v.period.Set(false)
 		})
@@ -99,15 +99,15 @@ func (v *speedView) emptyRange() {
 
 // totals builds the figures of the window in one row, or in pairs.
 func (v *speedView) totals(l trendLayout) {
-	named := func(mark *ui.SVG, name string) func() { return func() { v.trendFigureName(mark, name) } }
+	named := func(mark *ui.SVG, name string) func() { return func() { trendFigureName(mark, name) } }
 	of := func(text func(*speedShown) string) func() string {
 		return func() string { return text(v.shown.Get()) }
 	}
 	unit := func(text string) func() string { return func() string { return text } }
 	trendFigures(l, func(each s.Attr) {
-		v.trendFigure(named(iconChat, "Replies"), of(func(w *speedShown) string { return grouped(len(w.replies())) }), unit("")).Style(each)
-		v.trendFigure(named(iconPeak, "Peak speed"), of(func(w *speedShown) string { return metricText(speedRate, w.peak) }), unit(perSecond)).Style(each)
-		v.trendFigure(named(iconOutput, "Total output"), of(func(w *speedShown) string { return grouped(int(w.output)) }), unit("tokens")).Style(each)
-		v.trendFigure(v.gapButton, of(func(w *speedShown) string { return grouped(len(w.pauses())) }), of((*speedShown).pausedText)).Style(each)
+		trendFigure(named(iconChat, "Replies"), of(func(w *speedShown) string { return grouped(len(w.replies())) }), unit("")).Style(each)
+		trendFigure(named(iconPeak, "Peak speed"), of(func(w *speedShown) string { return metricText(speedRate, w.peak) }), unit(perSecond)).Style(each)
+		trendFigure(named(iconOutput, "Total output"), of(func(w *speedShown) string { return grouped(int(w.output)) }), unit("tokens")).Style(each)
+		trendFigure(v.gapButton, of(func(w *speedShown) string { return grouped(len(w.pauses())) }), of((*speedShown).pausedText)).Style(each)
 	})
 }

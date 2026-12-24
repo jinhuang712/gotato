@@ -56,7 +56,7 @@ func (p *contextPage) followMessages() {
 	}
 	ui.Watch(func() messagesHead { return messagesAt(cv.state()) }, func(at, _ messagesHead) { load(at) })
 	ui.DynamicOn(result.Get, func(r *requestMessages) {
-		p.messageList(r, func() { load(messagesAt(cv.live.Peek())) })
+		contextMessageList(r, func() { load(messagesAt(cv.live.Peek())) })
 	})
 }
 
@@ -82,58 +82,56 @@ func (p *contextPage) loadMessages(d *daemon, at messagesHead, shown *ui.Signal[
 	})
 }
 
-func (p *contextPage) messageList(result *requestMessages, retry func()) {
-	a := p.a
+func contextMessageList(result *requestMessages, retry func()) {
 	switch {
 	case result == nil:
-		a.label("Loading")
+		label("Loading")
 	case result.err != nil:
 		ui.Row().Style(s.Gap(gapTight)).Children(func() {
-			ui.Text(problemOf("The next request could not be read", result.err)).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.Grow(1), s.MinWidth(0))
-			a.textButton("retry-context-messages", "Retry", nil, nil).OnClick(retry)
+			ui.Text(problemOf("The next request could not be read", result.err)).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.Grow(1), s.MinWidth(0))
+			textButton("retry-context-messages", "Retry", nil, nil).OnClick(retry)
 		})
 	case len(result.rows) == 0:
-		a.label("Nothing to preview")
+		label("Nothing to preview")
 	default:
 		ui.Column().Style(s.Gap(gapTight)).Children(func() {
 			if result.beforeCompaction {
-				a.label("This preview shows the request before compaction.")
+				label("This preview shows the request before compaction.")
 			}
 			for _, m := range result.rows {
-				p.contextMessageRow(m)
+				contextMessageRow(m)
 			}
 		})
 	}
 }
 
-func (p *contextPage) contextMessageRow(m contextMessage) {
-	a, c := p.a, ui.Current()
+func contextMessageRow(m contextMessage) {
+	c := ui.Current()
 	open := ui.NewSignal(false)
-	a.block().Style(s.Radius(radiusControl), s.Padding(gapTight), s.Gap(gapTight)).Children(func() {
+	block().Style(s.Radius(radiusControl), s.Padding(gapTight), s.Gap(gapTight)).Children(func() {
 		ui.Row().Style(s.Align(s.Start), s.Gap(gapTight)).Children(func() {
-			a.foldButton("message-"+m.index, m.role+" "+m.index, open).
+			foldButton("message-"+m.index, m.role+" "+m.index, open).
 				Style(s.Direction(s.Vertical), s.Align(s.Stretch), s.Grow(1), s.MinWidth(0), s.Padding(0, gapTight, gapTight, gapTight)).Children(func() {
-				p.contextMessageHead(m, open)
+				contextMessageHead(m, open)
 				ui.Show(func() bool { return !open.Get() }, func() {
-					a.label(m.preview).Style(s.TextColor(a.look.text2))
+					label(m.preview).Style(s.TextColor(colors.text2))
 				})
 			})
-			a.textButton("copy-"+m.index, "Copy", nil, nil).Label("Copy " + m.role + " " + m.index).
+			textButton("copy-"+m.index, "Copy", nil, nil).Label("Copy " + m.role + " " + m.index).
 				OnClick(func() { c.WriteClipboard(m.body) })
 		})
 		ui.Show(open.Get, func() {
-			ui.Text(m.body).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.TextColor(a.look.text2), s.Padding(0, gapTight, gapTight, gapTight))
+			ui.Text(m.body).Selectable().Style(s.Font("monospace"), s.FontSize(sizeCode), s.TextColor(colors.text2), s.Padding(0, gapTight, gapTight, gapTight))
 		})
 	})
 }
 
-func (p *contextPage) contextMessageHead(m contextMessage, open *ui.Signal[bool]) {
-	a := p.a
+func contextMessageHead(m contextMessage, open *ui.Signal[bool]) {
 	ui.Row().Style(s.Height(controlHeight), s.Gap(gapTight)).Children(func() {
-		a.foldMark(open, iconSize)
-		a.figures(m.role, a.look.text2).Style(s.Padding(1, gapTight), s.Radius(radiusPick), s.Background(a.look.fill2))
-		ui.Text(m.index).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		a.figures("~"+thousands(m.tokens)+" tok", a.look.muted)
+		foldMark(open, iconSize)
+		figures(m.role, colors.text2).Style(s.Padding(1, gapTight), s.Radius(radiusPick), s.Background(colors.fill2))
+		ui.Text(m.index).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		figures("~"+thousands(m.tokens)+" tok", colors.muted)
 	})
 }
 

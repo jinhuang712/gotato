@@ -27,20 +27,20 @@ func (s *speedShown) pausedText() string {
 func (v *speedView) gapButton() {
 	const name = "Compaction gaps"
 	ui.Show(func() bool { return v.shown.Get().timed },
-		func() { v.trendFigureButton(iconCompaction, name, v.gaps) },
-		func() { v.trendFigureName(iconCompaction, name) })
+		func() { trendFigureButton(iconCompaction, name, v.gaps) },
+		func() { trendFigureName(iconCompaction, name) })
 }
 
 // gapList builds the list of the gaps in the window.
 func (v *speedView) gapList(charts ui.Element) {
-	v.trendList("Between replies", v.gaps, func() {
+	trendList("Between replies", v.gaps, func() {
 		ui.DynamicOn(v.shown.Get, func(shown *speedShown) { v.gapRows(shown, charts) })
 	})
 }
 
 func (v *speedView) gapRows(shown *speedShown, charts ui.Element) {
 	if len(shown.pauses()) == 0 {
-		v.label("No compaction gaps in this range.")
+		label("No compaction gaps in this range.")
 		return
 	}
 	longest := shown.inside(shown.pauses()[0])
@@ -68,10 +68,10 @@ func (v *speedView) gapRow(shown *speedShown, g speedGap, share float32) ui.Elem
 	inside := timeRange{shown.clamped(g.start), shown.clamped(g.end)}
 	clocks := v.now.span(inside)
 	return ui.ButtonBase().Key(g.after).Label("Gap "+clocks).Style(trendRow, s.Gap(gapRowApart)).Children(func() {
-		v.figures(clocks, v.look.text2)
-		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(v.look.fill2)).Children(func() {
-			ui.Box().Style(s.Width(s.Percent(percent*share)), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(v.look.muted))
+		figures(clocks, colors.text2)
+		ui.Box().Style(s.Grow(1), s.MinWidth(0), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(colors.fill2)).Children(func() {
+			ui.Box().Style(s.Width(s.Percent(percent*share)), s.Height(gapBarTall), s.Radius(gapBarTall/2), s.Background(colors.muted))
 		})
-		v.figures(gapText(shown.inside(g)), v.look.text).Style(s.MinWidth(gapLengthW), s.TextAlign(s.End), s.FontWeight(weightMedium))
+		figures(gapText(shown.inside(g)), colors.text).Style(s.MinWidth(gapLengthW), s.TextAlign(s.End), s.FontWeight(weightMedium))
 	})
 }

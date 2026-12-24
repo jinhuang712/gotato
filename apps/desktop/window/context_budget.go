@@ -75,24 +75,23 @@ func (p *contextPage) readBudget(d *daemon, at budgetMoment, shown *ui.Signal[in
 
 // segmentsHeld shows what the active segments hold, beside their budget once
 // it is known.
-func (p *contextPage) segmentsHeld(used int, budget ui.Reader[int]) {
-	a := p.a
+func segmentsHeld(used int, budget ui.Reader[int]) {
 	if used == 0 {
 		return
 	}
 	ui.DynamicOn(budget.Get, func(most int) {
 		if most <= 0 {
-			a.label(tokensText(used))
+			label(tokensText(used))
 			return
 		}
 		held := fineThousands(used) + " / " + fineThousands(most)
 		ui.Row().Label("Segment budget "+held).Tooltip("The active segments and the most they may hold together before the oldest are merged. Recent messages are not part of it.").
 			Style(s.Align(s.Center), s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-			a.label("Budget")
-			ui.Row().Style(s.Width(segmentBudgetBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(a.look.fill2)).Children(func() {
+			label("Budget")
+			ui.Row().Style(s.Width(segmentBudgetBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(colors.fill2)).Children(func() {
 				ui.Box().Style(s.Width(segmentBudgetBar*min(1, float32(used)/float32(most))), s.Height(s.Fill), s.Radius(partsRound), s.Background(partSigns[partSegments].ink))
 			})
-			a.figures(held, a.look.text2)
+			figures(held, colors.text2)
 		})
 	})
 }

@@ -145,7 +145,7 @@ func (c *composerView) composerHint() string {
 // it, the controls of a message.
 func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 	card := ui.Column().Style(s.Padding(composerPadTop, composerPadSide-padControl, composerPadFoot, composerPadSide-padControl), s.Gap(gapLoose))
-	c.a.floating(card, radiusComposer)
+	floating(card, radiusComposer)
 	c.focusAfterPanels()
 	size := card.Size()
 	card.Children(func() {
@@ -157,7 +157,7 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 		showProvider := func() bool { return !c.a.convs.running() || size.Get().Width > hideProviderAt }
 		ui.Row().Style(s.Gap(gapTight / 2)).Children(func() {
 			if c.a.cfg.PickFiles != nil {
-				c.a.iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
+				iconButton("attach", iconAttach, "Attach files").OnClick(c.a.AttachFiles)
 			}
 			c.a.picker.modelButton(showProvider)
 			ui.Show(func() bool { return !c.a.convs.running() || size.Get().Width > hideEffortAt }, c.a.picker.effortButton)
@@ -188,8 +188,8 @@ func (c *composerView) backLine() {
 				return "Editing an earlier message"
 			}
 			return "Rewinding to an earlier message"
-		}).Style(s.FontSize(sizeCaption), s.TextColor(c.a.look.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		c.a.textButton("stay-here", "Cancel", nil, nil).Style(s.FontSize(sizeCaption)).OnClick(func() {
+		}).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		textButton("stay-here", "Cancel", nil, nil).Style(s.FontSize(sizeCaption)).OnClick(func() {
 			c.a.draft.stayHere()
 			c.a.draft.focus()
 		})

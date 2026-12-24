@@ -19,8 +19,6 @@ type speedLines struct{ average, median *ui.Signal[bool] }
 // speedView is the state of the expanded Speed view, which starts anew each
 // time the view opens.
 type speedView struct {
-	kit
-
 	now   clock
 	usage *usage
 
@@ -41,9 +39,9 @@ type speedView struct {
 	pick   *ui.Memo[speedPick]
 }
 
-func newSpeedView(k kit, now clock, u *usage) *speedView {
+func newSpeedView(now clock, u *usage) *speedView {
 	v := &speedView{
-		kit: k, now: now, usage: u, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}), series: u.speed,
+		now: now, usage: u, axis: ui.NewSignal(axisReply), window: ui.NewSignal(speedWindow{}), series: u.speed,
 		period: ui.NewSignal(false), gaps: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}
 	for m := range v.lines {

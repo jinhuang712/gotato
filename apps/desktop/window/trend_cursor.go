@@ -16,21 +16,21 @@ const (
 )
 
 // paintCursorLine draws the cursor over the height of a chart.
-func (k *kit) paintCursorLine(p *ui.Painter, r ui.Rect, x float32) {
+func paintCursorLine(p *ui.Painter, r ui.Rect, x float32) {
 	path := (&ui.Path{}).MoveTo(x, r.Y).LineTo(x, r.Y+r.H).Dash(0, cursorOn, cursorOff)
-	p.StrokePath(path, cursorLine, k.look.muted)
+	p.StrokePath(path, cursorLine, colors.muted)
 }
 
 // paintCursorDot marks the point of a curve the cursor is on, ringed in the
 // ground so that it stands off the line.
-func (k *kit) paintCursorDot(p *ui.Painter, x, y float32, ink s.Color) {
-	paintDot(p, x, y, cursorDot+cursorRing/2, k.look.canvas)
+func paintCursorDot(p *ui.Painter, x, y float32, ink s.Color) {
+	paintDot(p, x, y, cursorDot+cursorRing/2, colors.canvas)
 	paintDot(p, x, y, cursorDot-cursorRing/2, ink)
 }
 
 // paintCursorSpan marks a stretch of a chart.
-func (v *speedView) paintCursorSpan(p *ui.Painter, r ui.Rect, left, right float32) {
-	p.Fill(ui.Rect{X: left, Y: r.Y, W: right - left, H: r.H}, v.look.fill2, cursorOn)
+func paintCursorSpan(p *ui.Painter, r ui.Rect, left, right float32) {
+	p.Fill(ui.Rect{X: left, Y: r.Y, W: right - left, H: r.H}, colors.fill2, cursorOn)
 }
 
 // trendPin is a place on the charts of one axis. A pinned one stays as the

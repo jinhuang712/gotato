@@ -76,30 +76,30 @@ type trendTitle struct {
 
 // trendHeading builds the title of a chart and what stands at its right, which
 // a narrow view puts under the title.
-func (k *kit) trendHeading(t trendTitle, l trendLayout, over float32, beside func()) {
+func trendHeading(t trendTitle, l trendLayout, over float32, beside func()) {
 	line := s.Of(s.MinHeight(trendHeadTall), s.NoShrink(true), s.Gap(gapLoose))
 	if !l.stacked {
 		ui.Row().Style(line, s.Margin(over, 0, 0, 0)).Children(func() {
-			k.trendTitle(t, l)
+			t.build(l)
 			ui.Spacer()
 			beside()
 		})
 		return
 	}
 	ui.Column().Style(s.NoShrink(true), s.Margin(over, 0, 0, 0)).Children(func() {
-		ui.Row().Style(line).Children(func() { k.trendTitle(t, l) })
+		ui.Row().Style(line).Children(func() { t.build(l) })
 		ui.Row().Style(line, s.Margin(0, 0, 0, -gapTight)).Children(beside)
 	})
 }
 
-// trendTitle builds the name of a chart, its reading and its note, which takes a
+// build draws the name of a chart, its reading and its note, which takes a
 // place of its own when the view is narrow.
-func (k *kit) trendTitle(t trendTitle, l trendLayout) {
-	k.mark(t.mark, t.ink, trendHeadIcon)
+func (t trendTitle) build(l trendLayout) {
+	iconIn(t.mark, t.ink, trendHeadIcon)
 	heading(t.name)
 	note := func() {
 		if t.note != nil {
-			text := k.figuresOf(t.note, k.look.text2)
+			text := figuresOf(t.note, colors.text2)
 			if t.cuts {
 				text.Style(s.NoShrink(false), s.Shrink(1), s.MinWidth(0))
 			}
@@ -113,11 +113,11 @@ func (k *kit) trendTitle(t trendTitle, l trendLayout) {
 		ui.Text(t.read).Label(func() string { return strings.TrimSpace(t.name + " " + t.read()) }).
 			Style(s.FontSize(trendReadSize), s.FontWeight(weightMedium), s.TextColor(func() s.Color {
 				if t.read() == notKnown {
-					return k.look.muted
+					return colors.muted
 				}
-				return k.look.text
+				return colors.text
 			}), s.LetterSpacing(trendTrack), s.FontFeatures("tnum"), s.SingleLine(true))
-		ui.Show(func() bool { return t.unit != "" && t.read() != notKnown }, func() { k.figures(t.unit, k.look.text2) })
+		ui.Show(func() bool { return t.unit != "" && t.read() != notKnown }, func() { figures(t.unit, colors.text2) })
 	})
 	if !l.stacked {
 		note()
@@ -126,22 +126,22 @@ func (k *kit) trendTitle(t trendTitle, l trendLayout) {
 
 // trendChoice makes b the button at the right of a view that names what its
 // charts show and opens the way to choose it.
-func (k *kit) trendChoice(b ui.Element, name func() string, open *ui.Signal[bool]) {
+func trendChoice(b ui.Element, name func() string, open *ui.Signal[bool]) {
 	b.Style(s.Height(controlHeight), s.NoShrink(true), s.Padding(0, padControl), s.Margin(0, -padControl, 0, 0), s.Radius(radiusControl), s.Gap(gapTight), ground).
 		Children(func() {
-			k.mark(iconClock, k.look.text2, iconSize)
-			k.figuresOf(name, k.look.text2)
-			k.openChevron(open)
+			iconIn(iconClock, colors.text2, iconSize)
+			figuresOf(name, colors.text2)
+			openChevron(open)
 		})
 }
 
 // trendNothing stands in place of the charts while there is nothing to draw,
 // and says why. more builds what comes after.
-func (k *kit) trendNothing(mark *ui.SVG, title string, why func() string, more func()) {
+func trendNothing(mark *ui.SVG, title string, why func() string, more func()) {
 	ui.Column().Key("nothing").Style(s.Grow(1), s.MinHeight(trendEmpty), s.Align(s.Center), s.Justify(s.Center), s.Gap(gapLoose)).Children(func() {
-		k.mark(mark, k.look.text2, trendEmptyIcon)
+		iconIn(mark, colors.text2, trendEmptyIcon)
 		heading(title)
-		ui.Text(why).Style(s.FontSize(sizeUI), s.TextColor(k.look.text2), s.TextAlign(s.Center))
+		ui.Text(why).Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.TextAlign(s.Center))
 		if more != nil {
 			more()
 		}
@@ -149,18 +149,18 @@ func (k *kit) trendNothing(mark *ui.SVG, title string, why func() string, more f
 }
 
 // trendNotesButton builds the button of the header that opens the notes.
-func (k *kit) trendNotesButton(key string, open *ui.Signal[bool]) {
-	k.iconButton(key, iconAbout, "How it’s measured").Expanded(open.Get).OnClick(func() { open.Set(!open.Peek()) })
+func trendNotesButton(key string, open *ui.Signal[bool]) {
+	iconButton(key, iconAbout, "How it’s measured").Expanded(open.Get).OnClick(func() { open.Set(!open.Peek()) })
 }
 
 // trendNotes builds the notes on how a view measures, and scrolls to them.
-func (k *kit) trendNotes(notes []string) {
-	block := k.block().Key("notes").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Gap(gapTight), s.Margin(0, 0, inspectionPad-gapTight, 0)).Children(func() {
+func trendNotes(notes []string) {
+	panel := block().Key("notes").Style(s.NoShrink(true), s.Padding(trendNotePad), s.Gap(gapTight), s.Margin(0, 0, inspectionPad-gapTight, 0)).Children(func() {
 		for _, note := range notes {
-			ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(k.look.text2))
+			ui.Text(note).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2))
 		}
 	})
-	block.ScrollIntoView(ui.ScrollIntoViewOptions{})
+	panel.ScrollIntoView(ui.ScrollIntoViewOptions{})
 }
 
 // trendFigures builds the figures under the charts in one row, or in pairs. Each
@@ -182,45 +182,45 @@ func trendDot(ink s.Color) {
 
 // trendFigure builds one figure under a chart: head builds its name, and under
 // it stand the value and its unit.
-func (k *kit) trendFigure(head func(), value, unit func() string) ui.Element {
+func trendFigure(head func(), value, unit func() string) ui.Element {
 	return ui.Column().Style(s.NoShrink(true), s.MinWidth(0)).Children(func() {
 		ui.Row().Style(s.Height(trendFigureHead)).Children(head)
 		ui.Row().Style(s.Align(s.Baseline), s.Gap(gapTight-2)).Children(func() {
 			ui.Text(value).Style(s.FontSize(trendFigureSize), s.FontWeight(weightMedium), s.LetterSpacing(trendTrack), s.FontFeatures("tnum"), s.SingleLine(true))
-			k.figuresOf(unit, k.look.text2)
+			figuresOf(unit, colors.text2)
 		})
 	})
 }
 
 // trendFigureName builds the name of a figure after its icon.
-func (k *kit) trendFigureName(mark *ui.SVG, name string) {
+func trendFigureName(mark *ui.SVG, name string) {
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
-		k.mark(mark, k.look.text2, trendFigureIcon)
-		k.figures(name, k.look.text2)
+		iconIn(mark, colors.text2, trendFigureIcon)
+		figures(name, colors.text2)
 	})
 }
 
 // trendFigureButton builds the name of a figure as the button that opens its
 // list.
-func (k *kit) trendFigureButton(mark *ui.SVG, name string, open *ui.Signal[bool]) {
+func trendFigureButton(mark *ui.SVG, name string, open *ui.Signal[bool]) {
 	ui.ButtonBase().Key(name).Label(name).Expanded(open.Get).
 		Style(s.Height(trendFigureHead), s.Padding(0, gapTight), s.Margin(0, -gapTight), s.Radius(radiusPick), s.Gap(gapTight), ground).
 		OnClick(func() { open.Set(!open.Peek()) }).
 		Children(func() {
-			k.trendFigureName(mark, name)
-			k.openChevron(open)
+			trendFigureName(mark, name)
+			openChevron(open)
 		})
 }
 
 // trendList builds a list under the charts, closed by the button that leads
 // back to them, and scrolls to it.
-func (k *kit) trendList(title string, open *ui.Signal[bool], rows func()) {
+func trendList(title string, open *ui.Signal[bool], rows func()) {
 	list := ui.Column().Key("list").Style(inspectionColumn, s.MaxWidth(inspectionMost), s.Padding(0, inspectionPad, inspectionPad, inspectionPad), s.NoShrink(true)).Children(func() {
-		k.block().Style(s.Padding(trendNotePad)).Children(func() {
+		block().Style(s.Padding(trendNotePad)).Children(func() {
 			ui.Row().Style(s.Margin(0, 0, gapLoose, 0)).Children(func() {
 				ui.Text(title).Style(s.FontSize(sizeCaption), s.FontWeight(weightBold))
 				ui.Spacer()
-				k.textButton("list-back", "Back to charts", nil, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(func() { open.Set(false) })
+				textButton("list-back", "Back to charts", nil, nil).Style(s.FontSize(sizeCaption), s.Margin(0, -padControl, 0, 0)).OnClick(func() { open.Set(false) })
 			})
 			rows()
 		})

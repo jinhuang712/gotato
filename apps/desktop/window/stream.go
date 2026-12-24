@@ -62,7 +62,7 @@ type streamView struct {
 // final reply under it.
 func (a *App) stream(cv *conversation) {
 	v := &streamView{
-		cv: cv, theme: a.markdownTheme(), found: ui.NewSignal(foundRow{}), made: map[string]madeExchange{},
+		cv: cv, theme: markdownTheme(), found: ui.NewSignal(foundRow{}), made: map[string]madeExchange{},
 		index: ui.NewMemoFunc(func() streamIndex { return indexRows(cv.rows()) }, nil),
 		glide: newGlide(),
 	}
@@ -141,7 +141,7 @@ func keepPlace[T any, K comparable](list *ui.ListElement[T, K], scroll *ui.Scrol
 func (a *App) pills(v *streamView) {
 	ui.Row().Key("pills").Style(s.NoShrink(true), s.Justify(s.Center), s.Gap(gapLoose), s.Height(0)).Children(func() {
 		ui.Show(v.cv.elsewhere, func() {
-			a.pill("current", "Back to current version", iconBack).OnClick(func() { a.toCurrent(v) })
+			pill("current", "Back to current version", iconBack).OnClick(func() { a.toCurrent(v) })
 		})
 		// [IMPORTANT] a list not yet laid out is not at its end either; the
 		// pill would flash as a conversation opens.
@@ -151,7 +151,7 @@ func (a *App) pills(v *streamView) {
 			// The bar under the last reply shows nothing until the pointer is there.
 			return last >= first && !atEnd && v.below() > barGap+barHeight && !v.on.Get()
 		}, func() {
-			a.pill("jump", "Jump to latest", iconChevronDown).OnClick(v.followEnd)
+			pill("jump", "Jump to latest", iconChevronDown).OnClick(v.followEnd)
 		})
 	})
 }
@@ -162,17 +162,17 @@ func (a *App) item(v *streamView, it *timeline.Item) {
 	case timeline.ItemUser:
 		a.userMessage(v, it)
 	case timeline.ItemThinking:
-		a.thinking(v.cv, it, func(line func()) { line() })
+		thinkingLine(v.cv, it, func(line func()) { line() })
 	case timeline.ItemReply:
 		a.replyMessage(v, it)
 	case timeline.ItemTool:
 		a.toolLine(v, it)
 	case timeline.ItemNotice:
-		a.notice(it)
+		noticeLine(it)
 	case timeline.ItemCompaction:
 		a.compaction(v, it)
 	case timeline.ItemRunEnd:
-		a.runEnd(it)
+		runEndLine(it)
 	}
 }
 
@@ -189,7 +189,7 @@ func (a *App) userBubble(v *streamView, it *timeline.Item) {
 			return
 		}
 		bubble := a.handing.bubbleText(v, it, files).Style(s.FontSize(a.prefs.bodySize), s.LineHeight(lineHeight),
-			s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(a.look.fill2), s.MaxWidth(bubbleWidth))
+			s.Padding(bubblePadY, bubblePadX), s.Radius(radiusBubble), s.Background(colors.fill2), s.MaxWidth(bubbleWidth))
 		a.userMenu(bubble, v.cv, it)
 	})
 }

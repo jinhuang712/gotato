@@ -45,17 +45,17 @@ func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 		ui.Row().Style(style.Gap(gapLoose), style.Align(style.Start)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(gapTight)).Children(func() {
 				ui.Show(p.naming, func() { s.renameField(p) }, func() { p.nameButton(info) })
-				s.failLine(p.renaming)
+				failLine(p.renaming)
 			})
 			s.closeButton()
 		})
 		ui.Dynamic(func() {
 			for _, p := range info.Get().Problems {
-				ui.Text(sentence(p)).Style(style.FontSize(sizeUI), style.TextColor(s.a.look.warn))
+				ui.Text(sentence(p)).Style(style.FontSize(sizeUI), style.TextColor(colors.warn))
 			}
 		})
 		ui.Row().Style(style.Margin(gapTight, 0, 0, -padControl)).Children(func() {
-			s.a.textButton("new-here", "New conversation", iconCompose, nil).OnClick(func() {
+			textButton("new-here", "New conversation", iconCompose, nil).OnClick(func() {
 				s.a.startNewIn(info.Peek().Dir)
 			})
 		})
@@ -65,18 +65,18 @@ func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 // closeButton builds the button that closes the view, centered on the
 // name.
 func (s *spaceState) closeButton() {
-	s.a.iconButton("close-workspace", iconClose, "Close").Style(style.Margin((spaceNameHeight-controlHeight)/2, 0, 0, 0)).OnClick(s.a.panes.close)
+	iconButton("close-workspace", iconClose, "Close").Style(style.Margin((spaceNameHeight-controlHeight)/2, 0, 0, 0)).OnClick(s.a.panes.close)
 }
 
 // skillsSection builds the skills of the Workspace and of its folders, as
 // the Skills page of Settings draws them, without the global ones. Each says
 // where it comes from by a name the person knows, and by no path.
 func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
-	s.a.section("Skills", func() {
+	section("Skills", func() {
 		ui.Dynamic(func() {
 			skills := p.skills.Get()
 			if len(skills) == 0 {
-				s.a.hint("No skills yet. Ask for one in a conversation here.")
+				hint("No skills yet. Ask for one in a conversation here.")
 				return
 			}
 			// Room parts the rows, with no line between them.
@@ -102,10 +102,10 @@ func (s *spaceState) skillHome(sk contract.SkillInfo, w contract.WorkspaceInfo) 
 // which names where it comes from, and its actions, which, like a folder's, show
 // under the pointer alone.
 func (a *App) skillRow(sk contract.SkillInfo, from string) {
-	a.settingRow(sk.Path, sk.Name, func() {
+	settingRow(sk.Path, sk.Name, func() {
 		ui.Column().Style(style.Grow(1), style.MinWidth(0), style.Gap(2)).Children(func() {
-			a.value(sk.Description)
-			ui.Row().Style(style.Gap(gapLoose)).Children(func() { a.label(from).Style(style.NoShrink(true)) })
+			value(sk.Description)
+			ui.Row().Style(style.Gap(gapLoose)).Children(func() { label(from).Style(style.NoShrink(true)) })
 		})
-	}, func() { a.hoverActions(sk.Path, a.opener.fileActions(sk.Path)) })
+	}, func() { hoverActions(sk.Path, a.opener.fileActions(sk.Path)) })
 }

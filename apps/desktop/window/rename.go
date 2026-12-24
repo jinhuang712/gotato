@@ -11,8 +11,6 @@ import (
 // the sidebar, or in the header. target says which, and draft holds the
 // title as the field edits it.
 type renaming struct {
-	kit
-
 	prefs *preferences
 	convs *conversations
 	// problem says what could not be done.
@@ -32,8 +30,8 @@ type renameTarget struct {
 }
 
 // newRenaming returns a renaming of no conversation.
-func newRenaming(k kit, prefs *preferences, convs *conversations, problem *ui.Signal[string]) renaming {
-	return renaming{kit: k, prefs: prefs, convs: convs, problem: problem, target: ui.NewSignal(renameTarget{}), draft: ui.NewSignal("")}
+func newRenaming(prefs *preferences, convs *conversations, problem *ui.Signal[string]) renaming {
+	return renaming{prefs: prefs, convs: convs, problem: problem, target: ui.NewSignal(renameTarget{}), draft: ui.NewSignal("")}
 }
 
 // on reports whether the title of a conversation is being edited where t says.
@@ -74,7 +72,7 @@ func (r *renaming) field() ui.Element {
 			}
 			return true
 		}).
-		Key("rename").Style(style.FontSize(sizeUI), style.TextColor(r.look.text), style.MinWidth(0)).
+		Key("rename").Style(style.FontSize(sizeUI), style.TextColor(colors.text), style.MinWidth(0)).
 		OnFocus(func(on bool) {
 			if on {
 				r.selectFresh(field)

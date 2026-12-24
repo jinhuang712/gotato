@@ -32,9 +32,9 @@ func (b *sidebar) sideHead(it sideItem) {
 	case itemWorkspace:
 		b.spaceHead(it)
 	case itemPinned:
-		b.foldHead(it, iconPin, b.a.togglePinned)
+		foldHead(it, iconPin, b.a.togglePinned)
 	default:
-		b.foldHead(it, nil, func() { b.toggleDay(it.day) })
+		foldHead(it, nil, func() { b.toggleDay(it.day) })
 	}
 }
 
@@ -46,7 +46,7 @@ func (b *sidebar) folderHead(it sideItem) {
 	b.order.dragHead(bar, it)
 	bar.Children(func() {
 		head := ui.ButtonBase().Key("fold").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill), style.Padding(0, rowPad),
-			style.Radius(radiusControl), style.TextColor(b.a.look.muted), ground)
+			style.Radius(radiusControl), style.TextColor(colors.muted), ground)
 		if it.path != "" {
 			head.Tooltip(b.a.short(it.path))
 		}
@@ -64,25 +64,25 @@ func (b *sidebar) folderLine(it sideItem) {
 	a := b.a
 	ui.Row().Style(style.Width(style.Fill), style.Gap(headGap)).Children(func() {
 		ui.Icon(a.spaces.places().icon(it.path)).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
-		a.headName(it.name)
+		headName(it.name)
 		if it.near != "" {
-			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted.Alpha(nearAlpha)), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
+			ui.Text(it.near).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted.Alpha(nearAlpha)), style.SingleLine(true), style.NoShrink(true), style.MaxWidth(nearWidth))
 		}
 		if !it.folded {
 			return
 		}
 		ui.Icon(iconChevronRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
 		ui.Spacer()
-		b.yieldingEnd(it)
+		yieldingEnd(it)
 	})
 }
 
 // yieldingEnd builds the end of a folded header that has a plus: what goes
 // on in the group, which gives its place to the plus while the header is
 // under the pointer or the keyboard.
-func (b *sidebar) yieldingEnd(it sideItem) {
+func yieldingEnd(it sideItem) {
 	ui.Row().Style(style.NoShrink(true), style.Opacity(1), style.GroupHover(style.Opacity(0)), style.GroupFocusWithin(style.Opacity(0))).Children(func() {
-		b.foldedEnd(it)
+		foldedEnd(it)
 	})
 }
 
@@ -91,7 +91,7 @@ func (b *sidebar) yieldingEnd(it sideItem) {
 func (b *sidebar) newHere(dir string) {
 	ui.ButtonBase().Key("here").Label("New conversation here").Tooltip("New conversation here").
 		Style(style.Position(style.Absolute), style.Top((headHeight-plusSize)/2), style.Right(rowPad-padPlus), style.Width(plusSize), style.Height(plusSize),
-			style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center), style.TextColor(b.a.look.text2), ground,
+			style.Radius(radiusControl-padPlus), style.Align(style.Center), style.Justify(style.Center), style.TextColor(colors.text2), ground,
 			onItsRow).
 		Children(func() { ui.Icon(iconPlus).Style(style.Width(iconSize-2), style.Height(iconSize-2)) }).
 		OnClick(func() { b.a.startNewIn(dir) })
@@ -138,14 +138,14 @@ func (b *sidebar) toggleDay(day dayGroup) {
 // foldHead builds the header of a group that is the window's own, Pinned or
 // a day: a button that folds and unfolds it, with svg before its name when
 // it has one. Folded, it shows a chevron and what goes on in the group.
-func (b *sidebar) foldHead(it sideItem, svg *ui.SVG, toggle func()) {
+func foldHead(it sideItem, svg *ui.SVG, toggle func()) {
 	label := "Fold " + it.name
 	if it.folded {
 		label = "Unfold " + it.name
 	}
 	head := ui.ButtonBase().Key(it.key).Label(label).
 		Style(style.Height(headHeight), style.Margin(it.headTop(), 0, 0, 0), style.Padding(0, rowPad), style.Radius(radiusControl), style.NoShrink(true),
-			style.TextColor(b.a.look.muted), ground)
+			style.TextColor(colors.muted), ground)
 	if it.folded {
 		head.Tooltip(it.tally.words())
 	}
@@ -154,13 +154,13 @@ func (b *sidebar) foldHead(it sideItem, svg *ui.SVG, toggle func()) {
 			if svg != nil {
 				ui.Icon(svg).Style(style.Width(headIcon), style.Height(headIcon), style.NoShrink(true))
 			}
-			b.a.headName(it.name)
+			headName(it.name)
 			if !it.folded {
 				return
 			}
 			ui.Icon(iconChevronRight).Style(style.Width(chevronSize), style.Height(chevronSize), style.NoShrink(true))
 			ui.Spacer()
-			b.foldedEnd(it)
+			foldedEnd(it)
 		})
 	})
 	head.OnClick(toggle)

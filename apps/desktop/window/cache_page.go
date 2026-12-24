@@ -45,9 +45,9 @@ func (v *cacheView) page() {
 func (v *cacheView) empty() bool { return !v.series.Get().used }
 
 func (v *cacheView) main(layout ui.Reader[trendLayout]) {
-	ui.Show(v.notes.Get, func() { v.trendNotes(cacheNotes) })
+	ui.Show(v.notes.Get, func() { trendNotes(cacheNotes) })
 	ui.Show(v.empty, func() {
-		v.trendNothing(iconCache, "No cache use yet", func() string {
+		trendNothing(iconCache, "No cache use yet", func() string {
 			return "No reply in this conversation reported reading from the cache or writing to it."
 		}, nil)
 	}, func() {
@@ -58,7 +58,7 @@ func (v *cacheView) main(layout ui.Reader[trendLayout]) {
 	})
 }
 
-func (v *cacheView) notesButton() { v.trendNotesButton("cache-info", v.notes) }
+func (v *cacheView) notesButton() { trendNotesButton("cache-info", v.notes) }
 
 // controls builds the button that shows the rings on the misses, and the one of
 // the range. A narrow view sets them apart.
@@ -73,7 +73,7 @@ func (v *cacheView) controls(l trendLayout) {
 			m.Item(rangeText(r.last, len(v.series.Peek().replies)), r.key).Radio(v.last.Peek() == r.last).OnClick(func() { v.last.Set(r.last) })
 		}
 	})
-	v.trendChoice(button.Key("cache-range").Label(func() string { return "Range: " + name() }), name, v.menu)
+	trendChoice(button.Key("cache-range").Label(func() string { return "Range: " + name() }), name, v.menu)
 }
 
 // rangeText names a range of the last replies of n, or all of them.
@@ -94,9 +94,9 @@ func (v *cacheView) ringToggle() {
 		Style(s.Height(controlHeight), s.Padding(0, gapTight), s.Radius(radiusPick), s.Gap(gapTight), s.NoShrink(true), ground, trendOff(v.rings)).
 		Children(func() {
 			ui.Box().Style(s.Width(ringMark), s.Height(ringMark), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
-				v.paintRing(p, r.X+r.W/2, r.Y+r.H/2, (ringMark-ringLine)/2)
+				paintRing(p, r.X+r.W/2, r.Y+r.H/2, (ringMark-ringLine)/2)
 			})
-			v.figuresOf(func() string { return plural(len(v.shown.Get().missed), "miss") }, v.look.text2)
+			figuresOf(func() string { return plural(len(v.shown.Get().missed), "miss") }, colors.text2)
 		})
 }
 
@@ -113,16 +113,16 @@ func (v *cacheView) totals(f cacheFigures) {
 		return func() string { return grouped(of(v.shown.Get())) }
 	}
 	trendFigures(f.trendLayout, func(each s.Attr) {
-		v.trendFigure(func() { v.trendFigureName(iconLayers, "Total input") }, count(func(c *cacheShown) int { return int(c.tokens.input()) }), unit).Style(each)
+		trendFigure(func() { trendFigureName(iconLayers, "Total input") }, count(func(c *cacheShown) int { return int(c.tokens.input()) }), unit).Style(each)
 		for _, kind := range v.series.Peek().kinds() {
-			v.trendFigure(func() {
+			trendFigure(func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
 					trendDot(tokenSigns[kind].ink)
-					v.figures(tokenSigns[kind].name, v.look.text2)
+					figures(tokenSigns[kind].name, colors.text2)
 				})
 			}, count(func(c *cacheShown) int { return int(c.tokens[kind]) }), unit).Style(each)
 		}
-		v.trendFigure(func() { v.trendFigureButton(iconMiss, "Cache misses", v.list) }, count(func(c *cacheShown) int { return len(c.missed) }), unit).Style(each)
+		trendFigure(func() { trendFigureButton(iconMiss, "Cache misses", v.list) }, count(func(c *cacheShown) int { return len(c.missed) }), unit).Style(each)
 	})
 }
 
@@ -132,36 +132,36 @@ func (v *cacheView) ending() {
 	saved := ui.NewMemo(func() saving { return v.usage.saved(v.shown.Get().requests) })
 	ui.Show(func() bool { return v.usage.ends.Get().state != cacheNotKnown || saved.Get().known }, func() {
 		ui.Row().Key("ending").Style(s.Wrap(true), s.Gap(cacheEndApart), s.GapY(gapTight), s.NoShrink(true), s.Margin(0, 0, cacheEndUnder, 0)).Children(func() {
-			ui.DynamicOn(v.usage.ends.Get, v.endsLine)
-			ui.DynamicOn(saved.Get, v.savedLine)
+			ui.DynamicOn(v.usage.ends.Get, endsLine)
+			ui.DynamicOn(saved.Get, savedLine)
 		})
 	})
 }
 
 // endsLine says in words when the cache ends, in the warning color while the end
 // is near.
-func (v *cacheView) endsLine(e cacheEnd) {
-	ink, strong := v.look.text2, v.look.text
+func endsLine(e cacheEnd) {
+	ink, strong := colors.text2, colors.text
 	if e.near() {
-		ink, strong = v.look.warn, v.look.warn
+		ink, strong = colors.warn, colors.warn
 	}
 	switch e.state {
 	case cacheCompacted:
-		v.factWords(endsMark(e), "Cache ended by a compaction", "", ink, strong)
+		factWords(endsMark(e), "Cache ended by a compaction", "", ink, strong)
 	case cacheExpired:
-		v.factWords(endsMark(e), "Cache expired", "", ink, strong)
+		factWords(endsMark(e), "Cache expired", "", ink, strong)
 	case cacheLasts:
-		v.factWords(endsMark(e), "Cache expires in", e.words(), ink, strong)
+		factWords(endsMark(e), "Cache expires in", e.words(), ink, strong)
 	case cacheNotKnown:
 	}
 }
 
-func (v *cacheView) savedLine(saved saving) {
+func savedLine(saved saving) {
 	switch {
 	case !saved.known:
 	case saved.amount <= 0:
-		v.factWords(iconCost, "Nothing saved yet", "", v.look.text2, v.look.text)
+		factWords(iconCost, "Nothing saved yet", "", colors.text2, colors.text)
 	default:
-		v.factWords(iconCost, "Saved", money(saved.amount), v.look.text2, v.look.text)
+		factWords(iconCost, "Saved", money(saved.amount), colors.text2, colors.text)
 	}
 }

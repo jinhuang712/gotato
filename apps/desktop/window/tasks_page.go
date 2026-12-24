@@ -65,7 +65,7 @@ func (v *tasksView) list() {
 		ui.Column().Style(inspectionColumn, s.MaxWidth(tasksWidth), s.Gap(inspectionGap)).Children(func() {
 			v.group("Running", true)
 			v.group("Finished", false)
-			ui.Show(func() bool { return len(v.card.tasksHere.Get()) == 0 }, func() { v.label("No background tasks") })
+			ui.Show(func() bool { return len(v.card.tasksHere.Get()) == 0 }, func() { label("No background tasks") })
 		})
 	})
 }
@@ -88,7 +88,7 @@ func (v *tasksView) group(title string, running bool) {
 // end of its output.
 func (v *tasksView) taskBlock(t contract.TaskInfo) {
 	pane := v.pane(t.ID)
-	v.block().Style(s.NoShrink(true)).Children(func() {
+	block().Style(s.NoShrink(true)).Children(func() {
 		v.blockHead(t, pane.open)
 		ui.Show(pane.open.Get, func() { v.blockOutput(t, &pane.place) })
 	})
@@ -111,13 +111,13 @@ func (v *tasksView) blockHead(t contract.TaskInfo, open *ui.Signal[bool]) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(gapTight)).Children(func() {
 			ui.Row().Style(s.Gap(taskNameGap)).Children(func() {
 				ui.Row().Style(s.Gap(gapTight), s.MinWidth(0), s.Shrink(1)).Children(func() {
-					v.foldMark(open, iconSize)
+					foldMark(open, iconSize)
 					ui.Text(func() string { return v.nameOf(t) }).Style(s.FontSize(sizeTask), s.FontWeight(weightBold), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
 				})
-				ui.Text(v.card.taskTime(t)).Style(s.FontSize(sizeUI), s.TextColor(v.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
+				ui.Text(v.card.taskTime(t)).Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.NoShrink(true))
 			})
 			ui.Show(func() bool { return !open.Get() }, func() {
-				ui.Text(v.message(t.ID)).Style(s.FontSize(sizeUI), s.TextColor(v.look.text2), s.SingleLine(true), s.Padding(0, 0, 0, iconSize+gapTight))
+				ui.Text(v.message(t.ID)).Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.SingleLine(true), s.Padding(0, 0, 0, iconSize+gapTight))
 			})
 		})
 		v.stopOrState(t)
@@ -151,22 +151,22 @@ func (v *tasksView) stopOrState(t contract.TaskInfo) {
 		v.stop(t.ID)
 		return
 	}
-	v.stateLine(t)
+	taskStateLine(t)
 }
 
-// stateLine builds the state of a task: its icon and its word.
-func (v *tasksView) stateLine(t contract.TaskInfo) {
+// taskStateLine builds the state of a task: its icon and its word.
+func taskStateLine(t contract.TaskInfo) {
 	state := taskSigns[taskStateOf(t)]
 	ui.Row().Style(s.Gap(gapTight), s.NoShrink(true)).Children(func() {
-		v.card.stateIcon(t)
+		taskIcon(t)
 		ui.Text(state.name).Style(s.FontSize(sizeUI), s.TextColor(state.ink), s.SingleLine(true))
 	})
 }
 
 // stop builds Stop, whose text ends where that of the other states does.
 func (v *tasksView) stop(id string) {
-	v.textButton("stop-"+id, "Stop", iconStopTask, nil).Label("Stop").
-		Style(s.TextColor(v.look.bad), s.Margin(0, -padControl, 0, 0), s.NoShrink(true)).OnClick(func() { v.card.tasks.stop(id) })
+	textButton("stop-"+id, "Stop", iconStopTask, nil).Label("Stop").
+		Style(s.TextColor(colors.bad), s.Margin(0, -padControl, 0, 0), s.NoShrink(true)).OnClick(func() { v.card.tasks.stop(id) })
 }
 
 // blockOutput builds the end of a task's output, and under it how the task
@@ -174,7 +174,7 @@ func (v *tasksView) stop(id string) {
 func (v *tasksView) blockOutput(t contract.TaskInfo, place *outputPlace) {
 	key := logKey{id: t.ID}
 	var list outputList
-	ui.Column().Style(s.NoShrink(true), s.Background(v.look.canvas), s.Radius(radiusControl), s.Margin(0, outputInset), s.Padding(outputPad, 0)).Children(func() {
+	ui.Column().Style(s.NoShrink(true), s.Background(colors.canvas), s.Radius(radiusControl), s.Margin(0, outputInset), s.Padding(outputPad, 0)).Children(func() {
 		list = v.output(key, place)
 		list.Style(s.Height(outputShown*outputPitch), s.NoShrink(true))
 		v.noOutput(key, outputPad, outputInset)
@@ -182,8 +182,8 @@ func (v *tasksView) blockOutput(t contract.TaskInfo, place *outputPlace) {
 	ui.Row().Style(s.Height(taskFoot), s.NoShrink(true), s.Padding(0, taskPad-padControl, 0, taskPad), s.Gap(gapTight)).Children(func() {
 		v.outputNote(t, key)
 		ui.Spacer()
-		v.latestButton("latest-"+t.ID, list)
-		v.textButton("full-"+t.ID, "Full log", nil, iconLaunch).Style(s.FontSize(sizeCaption)).OnClick(func() { v.openFull(t.ID) })
+		latestButton("latest-"+t.ID, list)
+		textButton("full-"+t.ID, "Full log", nil, iconLaunch).Style(s.FontSize(sizeCaption)).OnClick(func() { v.openFull(t.ID) })
 	})
 }
 
@@ -197,12 +197,12 @@ func (v *tasksView) outputNote(t contract.TaskInfo, key logKey) {
 	ui.DynamicOn(func() readProblem { return log.Get().problem }, func(problem readProblem) {
 		switch {
 		case problem != readWell:
-			say(problem.words(), v.look.text2)
+			say(problem.words(), colors.text2)
 		case t.Running:
-			v.mark(iconLive, v.look.ok, iconSize-1)
-			say("Live", v.look.ok)
+			iconIn(iconLive, colors.ok, iconSize-1)
+			say("Live", colors.ok)
 		default:
-			say(fmt.Sprint("Exit ", t.ExitCode), v.look.text2)
+			say(fmt.Sprint("Exit ", t.ExitCode), colors.text2)
 		}
 	})
 }

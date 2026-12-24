@@ -103,8 +103,8 @@ func (h *handing) tile(f handed, several func() bool) {
 		h.opens(f).Style(s.Width(tileSize), s.Height(tileSize), s.Radius(radiusControl)).Children(func() {
 			picture := h.thumbs.of(f)
 			ui.Show(func() bool { return picture.Get() != nil }, func() {
-				h.picture(picture, radiusControl)
-				ui.Show(several, func() { h.badge(f) })
+				pictureOf(picture, radiusControl)
+				ui.Show(several, func() { fileBadge(f) })
 			}, func() { h.namedTile(f, several) })
 		})
 		ui.ButtonBase().Key("unhand-"+f.Label).Label("Remove "+f.Plain()).
@@ -125,14 +125,14 @@ func (h *handing) namedTile(f handed, several func() bool) {
 		named.Jump(0)
 		named.Set(1)
 	}
-	ui.Box().Style(filling, s.Background(h.look.fill2))
+	ui.Box().Style(filling, s.Background(colors.fill2))
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(tilePad), s.Align(s.Start), ui.LiveOpacity(named)).Children(func() {
-		ui.Row().Style(s.Gap(tileInset), s.TextColor(h.look.text2)).Children(func() {
-			h.fileIcon(f)
-			ui.Show(several, func() { h.numberOf(f) })
+		ui.Row().Style(s.Gap(tileInset), s.TextColor(colors.text2)).Children(func() {
+			fileIcon(f)
+			ui.Show(several, func() { fileNumber(f) })
 		})
 		ui.Spacer()
-		ui.Text(f.name()).Style(s.FontSize(sizeTile), s.LineHeight(tileLine), s.MaxLines(2), s.TextColor(h.look.text))
+		ui.Text(f.name()).Style(s.FontSize(sizeTile), s.LineHeight(tileLine), s.MaxLines(2), s.TextColor(colors.text))
 	})
 }
 
@@ -140,7 +140,7 @@ func (h *handing) namedTile(f handed, several func() bool) {
 const nameWait = 400 * time.Millisecond
 
 // fileIcon builds the icon of a file with no picture.
-func (*handing) fileIcon(f handed) {
+func fileIcon(f handed) {
 	mark := iconFile
 	if f.Kind() == contract.AttachedFolder {
 		mark = iconFolder
@@ -148,9 +148,9 @@ func (*handing) fileIcon(f handed) {
 	ui.Icon(mark).Style(s.Width(iconSize), s.Height(iconSize), s.NoShrink(true))
 }
 
-// numberOf builds a file's number, the one its chip in the text has, unless
+// fileNumber builds a file's number, the one its chip in the text has, unless
 // the file is alone.
-func (*handing) numberOf(f handed) {
+func fileNumber(f handed) {
 	if f.alone {
 		return
 	}
@@ -169,12 +169,12 @@ func (h *handing) opens(f handed) ui.Element {
 	return b.OnClick(func() { h.opener.openFile(f.Path) })
 }
 
-// picture fills its parent, rounded by radius, with a file's picture, cut at
+// pictureOf fills its parent, rounded by radius, with a file's picture, cut at
 // its end when its shape is another. A hairline over it keeps a white page
 // apart from a white window.
-func (h *handing) picture(of *ui.Signal[ui.ImageSource], radius float32) {
+func pictureOf(of *ui.Signal[ui.ImageSource], radius float32) {
 	ui.Image(of).Fit(ui.Cover).ObjectPosition(0, 0).Style(filling, pictureMotion)
-	ui.Box().Style(filling, s.ZIndex(1), s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: h.look.line2, Inset: true}))
+	ui.Box().Style(filling, s.ZIndex(1), s.Radius(radius), s.Shadow(s.BoxShadow{Spread: hairline, Color: colors.line2, Inset: true}))
 }
 
 // pictureMotion fades in a picture that was made after its place showed.
@@ -183,11 +183,11 @@ var pictureMotion = s.Of(s.Enter(s.Opacity(0)), ui.Animate(&ui.Transition{Animat
 // filling lays an element over the whole of its parent.
 var filling = s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(s.Fill), s.Height(s.Fill))
 
-// badge puts a file's number on its picture, unless the file is alone.
-func (h *handing) badge(f handed) {
+// fileBadge puts a file's number on its picture, unless the file is alone.
+func fileBadge(f handed) {
 	if f.alone {
 		return
 	}
 	ui.Row().Style(s.Position(s.Absolute), s.Left(tileInset), s.Bottom(tileInset), s.Height(badgeSize), s.MinWidth(badgeSize), s.Padding(0, tileInset),
-		s.Radius(badgeSize/2), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText)).Children(func() { h.numberOf(f) })
+		s.Radius(badgeSize/2), s.Justify(s.Center), s.Background(onPicture), s.TextColor(onPictureText)).Children(func() { fileNumber(f) })
 }

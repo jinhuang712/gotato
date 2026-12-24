@@ -23,7 +23,7 @@ func (a *App) headerMenu(cv *conversation) {
 		m.Separator()
 		m.Item("Delete", ui.KeyD).Danger(iconTrash).DisabledWhen(running).OnClick(func() { a.remove(cv.id) })
 	})
-	a.moreButton(more.Key("conversation-menu"), "More", a.moreOpen)
+	moreButton(more.Key("conversation-menu"), "More", a.moreOpen)
 }
 
 // shareItems are the items of the header's menu that take the

@@ -45,22 +45,22 @@ func (r *suggestedRules) ruleCard() {
 	r.followSuggestion()
 	now := ui.NewMemoFunc(r.suggestionNow, nil)
 	ui.Show(func() bool { return now.Get().ID != "" }, func() {
-		a.block().Key("suggested-rule").Style(s.Padding(gapLoose*2, gapLoose+2, gapLoose+2, gapLoose*2)).Children(func() {
-			ui.Row().Style(s.Gap(gapTight+1), s.TextColor(a.look.text2)).Children(func() {
-				a.mark(iconRule, a.look.text2, toolIconSize)
+		block().Key("suggested-rule").Style(s.Padding(gapLoose*2, gapLoose+2, gapLoose+2, gapLoose*2)).Children(func() {
+			ui.Row().Style(s.Gap(gapTight+1), s.TextColor(colors.text2)).Children(func() {
+				iconIn(iconRule, colors.text2, toolIconSize)
 				ui.Text(func() string { return suggestedKinds[now.Get().Action] }).Style(s.FontSize(sizeUI), s.SingleLine(true), s.NoShrink(true))
 				ui.Text(func() string {
 					p := now.Get()
 					return "For " + a.spaces.reach(p.Scope, p.Paths, p.Workspace)
-				}).Style(s.FontSize(sizeUI), s.TextColor(a.look.muted), s.SingleLine(true), s.MinWidth(0))
+				}).Style(s.FontSize(sizeUI), s.TextColor(colors.muted), s.SingleLine(true), s.MinWidth(0))
 			})
 			ui.DynamicOn(func() string { return now.Get().ID }, func(string) { r.suggestedWords(now.Peek()) })
 			ui.Row().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 				ui.Show(func() bool { return now.Get().of > 1 }, func() { r.suggestionPager(now) })
 				ui.Spacer()
-				a.textButton("dismiss-rule", "Dismiss", nil, nil).Style(s.NoShrink(true), s.Height(answerHeight), s.Padding(0, dismissPad)).OnClick(r.dismissSuggestion)
-				a.textButton("approve-rule", "Approve", nil, nil).
-					Style(s.NoShrink(true), s.Height(answerHeight), s.Padding(0, approvePad), solidLook, sendAction, s.Hover(s.Background(a.look.solid))).OnClick(r.approveSuggestion)
+				textButton("dismiss-rule", "Dismiss", nil, nil).Style(s.NoShrink(true), s.Height(answerHeight), s.Padding(0, dismissPad)).OnClick(r.dismissSuggestion)
+				textButton("approve-rule", "Approve", nil, nil).
+					Style(s.NoShrink(true), s.Height(answerHeight), s.Padding(0, approvePad), solidLook, sendAction, s.Hover(s.Background(colors.solid))).OnClick(r.approveSuggestion)
 			})
 		})
 	})
@@ -76,17 +76,16 @@ var suggestedKinds = map[string]string{
 // suggestedWords builds what a suggestion says: the rule, what it sets beside the
 // rule's text, the Agent's reason, and what the last answer could not do.
 func (r *suggestedRules) suggestedWords(p suggestion) {
-	a := r.a
 	ui.Column().Style(s.Gap(gapTight), s.Padding(gapLoose+2, gapLoose, gapLoose*2-2, 0)).Children(func() {
 		scrolling(suggestedMax, func() { r.suggestedText(p) })
 		if weight := p.weight(); weight != "" && !p.sameText() {
-			ui.Text(weight).Style(underRule, s.TextColor(a.look.muted))
+			ui.Text(weight).Style(underRule, s.TextColor(colors.muted))
 		}
 		if p.Reason != "" {
-			ui.Text(p.Reason).Style(underRule, s.TextColor(a.look.text2), s.MaxLines(ruleLines))
+			ui.Text(p.Reason).Style(underRule, s.TextColor(colors.text2), s.MaxLines(ruleLines))
 		}
 		ui.Show(func() bool { return r.problem.Get() != "" }, func() {
-			ui.Text(r.problem).Selectable().Style(underRule, s.TextColor(a.look.bad))
+			ui.Text(r.problem).Selectable().Style(underRule, s.TextColor(colors.bad))
 		})
 	})
 }
@@ -95,22 +94,21 @@ func (r *suggestedRules) suggestedWords(p suggestion) {
 // text that stays is no news: it is quieter than one that is, and stands under
 // what changes around it, which a long rule would push out of sight.
 func (r *suggestedRules) suggestedText(p suggestion) {
-	a := r.a
 	was, say := strings.TrimSpace(p.Was), strings.TrimSpace(p.Body)
-	look := s.Of(s.TextColor(a.look.text), s.FontWeight(weightMedium))
+	look := s.Of(s.TextColor(colors.text), s.FontWeight(weightMedium))
 	switch {
 	case p.Action == contract.ProposalActionDisable:
 		was, say = say, ""
 	case p.sameText():
-		was, look = "", s.Of(s.TextColor(a.look.text2))
+		was, look = "", s.Of(s.TextColor(colors.text2))
 	}
 	rule := s.Of(s.FontSize(sizeBody), s.LineHeight(suggestedLeading))
 	ui.Column().Style(s.Gap(gapTight)).Children(func() {
 		if p.sameText() {
-			ui.Text(func() string { return r.aroundText(p) }).Selectable().Style(underRule, s.TextColor(a.look.text))
+			ui.Text(func() string { return r.aroundText(p) }).Selectable().Style(underRule, s.TextColor(colors.text))
 		}
 		if was != "" {
-			ui.Text(was).Style(rule, s.TextColor(a.look.muted), s.Strikethrough(true))
+			ui.Text(was).Style(rule, s.TextColor(colors.muted), s.Strikethrough(true))
 		}
 		if say != "" {
 			ui.Text(say).Selectable().Style(rule, look)
@@ -167,10 +165,10 @@ func (r *suggestedRules) aroundText(p suggestion) string {
 // is.
 func (r *suggestedRules) suggestionPager(now *ui.Memo[suggestion]) {
 	arrow := func(key string, svg *ui.SVG, label string, by int, off func() bool) ui.Element {
-		return r.a.iconButton(key, svg, label).Disabled(off).Style(s.Disabled(s.Opacity(alphaMuted))).OnClick(func() { r.turnSuggestion(by) })
+		return iconButton(key, svg, label).Disabled(off).Style(s.Disabled(s.Opacity(alphaMuted))).OnClick(func() { r.turnSuggestion(by) })
 	}
 	arrow("previous-rule", iconArrowLeft, "Previous", -1, func() bool { return now.Get().at == 0 }).Style(s.Margin(0, 0, 0, -gapTight))
 	ui.Text(func() string { return outOf{now.Get().at + 1, now.Get().of}.words() }).
-		Style(s.FontSize(sizeUI), s.TextColor(r.a.look.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, 2))
+		Style(s.FontSize(sizeUI), s.TextColor(colors.text2), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, 2))
 	arrow("next-rule", iconArrowRight, "Next", 1, func() bool { return now.Get().at+1 >= now.Get().of })
 }

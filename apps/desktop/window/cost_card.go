@@ -27,7 +27,7 @@ func costCard() cardKind {
 		tall: func(a *App, card CardPref, wide float32) float32 { return a.cards.costBody(card, wide) },
 		line: func(a *App) float32 { return a.cards.costWidth() },
 		page: cardPage{reports: true, view: func(a *App, cv *conversation, _ string) chartView {
-			return newCostView(a.kit, a.daemon, a.now, &a.usage, cv)
+			return newCostView(a.daemon, a.now, &a.usage, cv)
 		}},
 	}
 }
@@ -40,23 +40,23 @@ func (v *cardsView) costFace(card CardPref, c costFigures) {
 	total := money(c.total)
 	switch {
 	case card.Size == cardMedium:
-		kinds, _ := v.costRows(c)
-		v.a.headLine(costTitle, v.a.totalFigure(total))
-		v.a.table(mediumGrid.look(kinds), listOver, kinds)
+		kinds, _ := costRows(c)
+		headLine(costTitle, totalFigure(total))
+		table(mediumGrid.look(kinds), listOver, kinds)
 	case card.Size == cardLarge:
-		v.a.headLine(costTitle, v.a.totalFigure(total))
-		v.costWhole(c, v.placeGrid(cardCost))
+		headLine(costTitle, totalFigure(total))
+		costWhole(c, v.placeGrid(cardCost))
 	case card.Place == placeComposer:
-		v.a.oneLine(costTitle, func() { v.a.figures(total, v.a.look.text) })
+		lineFaceWith(costTitle, func() { figures(total, colors.text) })
 	default:
-		v.a.cardFigure(costTitle, total, "", v.a.look.text)
+		cardFigure(costTitle, total, "", colors.text)
 	}
 }
 
 // costWhole builds the bar of the three kinds of token and,
 // under it, the kinds and the sources, each with its share and its cost. Where
 // the room is wide, the rows stand in three columns.
-func (v *cardsView) costWhole(c costFigures, layout gridLayout) {
+func costWhole(c costFigures, layout gridLayout) {
 	ui.Row().Style(s.Height(cardBar), s.Gap(partsGap), s.Margin(cardBarOver, 0, 0, 0), s.NoShrink(true)).Children(func() {
 		for i, cost := range c.groups {
 			if cost > 0 {
@@ -64,17 +64,17 @@ func (v *cardsView) costWhole(c costFigures, layout gridLayout) {
 			}
 		}
 	})
-	v.a.wideBox(layout, func(g grid) {
-		kinds, sources := v.costRows(c)
+	wideBox(layout, func(g grid) {
+		kinds, sources := costRows(c)
 		t := g.look(kinds, sources)
-		v.a.table(t, g.firstOver, kinds)
-		v.a.table(t, tableOver, sources)
+		table(t, g.firstOver, kinds)
+		table(t, tableOver, sources)
 	})
 }
 
 // costRows are the lines of the kinds of token of a cost, and of the sources that
 // cost something.
-func (v *cardsView) costRows(c costFigures) (kinds, sources []tableRow) {
+func costRows(c costFigures) (kinds, sources []tableRow) {
 	row := func(mark func(), name string, cost float64) tableRow {
 		share := 0.0
 		if c.total > 0 {
@@ -83,11 +83,11 @@ func (v *cardsView) costRows(c costFigures) (kinds, sources []tableRow) {
 		return tableRow{mark: mark, name: name, share: shareText(share), value: money(cost)}
 	}
 	for i, group := range costGroups {
-		kinds = append(kinds, row(v.a.swatch(tokenSigns[group.kinds[0]].ink), group.name, c.groups[i]))
+		kinds = append(kinds, row(swatch(tokenSigns[group.kinds[0]].ink), group.name, c.groups[i]))
 	}
 	for i, source := range sourceSigns {
 		if c.sources[i] > 0 {
-			sources = append(sources, row(v.a.glyph(source.mark), source.name, c.sources[i]))
+			sources = append(sources, row(glyph(source.mark), source.name, c.sources[i]))
 		}
 	}
 	return kinds, sources
@@ -100,7 +100,7 @@ func (v *cardsView) costBody(c CardPref, wide float32) float32 {
 		return listOver + costGroupCount*kindRow
 	}
 	g := gridOf(inside(wide))
-	kinds, sources := v.costRows(v.a.usage.costFigures.Get())
+	kinds, sources := costRows(v.a.usage.costFigures.Get())
 	return cardBarOver + cardBar + g.height(len(kinds), g.firstOver) + g.height(len(sources), tableOver)
 }
 

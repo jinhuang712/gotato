@@ -36,7 +36,7 @@ type sidebar struct {
 }
 
 func newSidebar(a *App) sidebar {
-	return sidebar{a: a, hold: newOrderHold(), order: newOrdering(a.kit, a.prefs, &a.side), fit: newFitting(a.kit, a.prefs, &a.side)}
+	return sidebar{a: a, hold: newOrderHold(), order: newOrdering(a.prefs, &a.side), fit: newFitting(a.prefs, &a.side)}
 }
 
 // sidebar builds the left pane: New conversation, the list of conversations,
@@ -45,15 +45,15 @@ func newSidebar(a *App) sidebar {
 func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 	a := b.a
 	ui.Column().Style(style.Width(sidebarWidth), style.NoShrink(true), style.Height(style.Fill),
-		style.Background(a.look.chrome), style.When(a.panes.on(paneInspection), style.Background(a.look.fill))).Children(func() {
+		style.Background(colors.chrome), style.When(a.panes.on(paneInspection), style.Background(colors.fill))).Children(func() {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
 		ui.Show(a.panes.on(paneSettings), a.settingsSide, func() {
 			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
 				ui.Row().Style(style.Gap(sideGap)).Children(func() {
-					a.sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
+					sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
 					b.viewButton()
 				})
-				a.sideAction("search", iconSearch, "Search").Style(style.When(a.panes.on(paneSearch), sideOn)).OnClick(a.OpenSearch)
+				sideAction("search", iconSearch, "Search").Style(style.When(a.panes.on(paneSearch), sideOn)).OnClick(a.OpenSearch)
 			})
 			b.conversations()
 			b.sideFoot()
@@ -77,7 +77,7 @@ func (b *sidebar) sidePane(bar ui.Reader[ui.TitleBar]) {
 			style.Width(func() style.Length { return style.Px(w.Get()) })).
 		Children(func() {
 			b.sidebar(bar)
-			ui.Show(a.panes.on(paneInspection), func() { ui.Box().Style(style.Width(1), style.Background(a.look.fill)) }, a.divider)
+			ui.Show(a.panes.on(paneInspection), func() { ui.Box().Style(style.Width(1), style.Background(colors.fill)) }, divider)
 		})
 }
 
@@ -87,7 +87,7 @@ func (b *sidebar) sidePane(bar ui.Reader[ui.TitleBar]) {
 func (b *sidebar) sideFoot() {
 	a := b.a
 	ui.Column().Style(style.NoShrink(true), style.Padding(sidePad)).Children(func() {
-		a.sideAction("settings", iconSettings, "Settings").
+		sideAction("settings", iconSettings, "Settings").
 			Style(style.When(a.panes.on(paneSettings), sideOn)).
 			OnClick(a.ToggleSettings)
 	})

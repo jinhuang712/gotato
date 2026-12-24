@@ -33,14 +33,14 @@ func (s *spaceState) rulesSection(id string, info *ui.Memo[contract.WorkspaceInf
 	if d.dirty() {
 		d.typed()
 	}
-	s.a.section("Rules", func() {
+	section("Rules", func() {
 		ui.Column().Style(style.Gap(gapTight)).Children(func() {
 			ui.TextAreaBase(d.text).Lines(rulesLines, rulesMaxLines).Placeholder("What should every conversation here know or do?").
 				OnChange(d.typed).OnFocusLeave(d.save).
 				Key("rules").Label("Rules").
-				Style(style.FontSize(sizeUI), style.LineHeight(lineHeight), style.Padding(composerPadFoot, padControl+2), style.Radius(radiusControl), style.Background(s.a.look.fill),
-					style.PlaceholderColor(s.a.look.muted), style.Width(style.Fill))
-			s.rulesNote(d)
+				Style(style.FontSize(sizeUI), style.LineHeight(lineHeight), style.Padding(composerPadFoot, padControl+2), style.Radius(radiusControl), style.Background(colors.fill),
+					style.PlaceholderColor(colors.muted), style.Width(style.Fill))
+			rulesNote(d)
 		})
 		s.fileRules(info)
 	})
@@ -56,7 +56,7 @@ func (s *spaceState) fileRules(info *ui.Memo[contract.WorkspaceInfo]) {
 	some := func() bool { return len(places()) > 0 || s.a.rules.loadError.Get() != "" }
 	f := s.a.newForm()
 	ui.Column().Style(style.Margin(0, -rowEnd, 0, -rowStart), style.When(some, style.Margin(gapTight, -rowEnd, 0, -rowStart)), style.Gap(gapLoose)).Children(func() {
-		s.a.pageProblems([]*ui.Signal[string]{s.a.rules.loadError, f.problem}, func() []string { return nil })
+		pageProblems([]*ui.Signal[string]{s.a.rules.loadError, f.problem}, func() []string { return nil })
 		ui.For(places, func(dir string) string { return dir }, func(dir string) {
 			ui.Column().Key("rules-of-" + dir).Children(func() {
 				if dir != info.Peek().Dir {
@@ -71,7 +71,7 @@ func (s *spaceState) fileRules(info *ui.Memo[contract.WorkspaceInfo]) {
 
 // ruledFolder builds the name of the folder dir over its rules.
 func (s *spaceState) ruledFolder(dir string) {
-	ui.Row().Style(style.Height(cardRow), style.Padding(0, rowEnd, 0, rowStart), style.Gap(gapLoose), style.Align(style.Center), style.TextColor(s.a.look.text2)).Children(func() {
+	ui.Row().Style(style.Height(cardRow), style.Padding(0, rowEnd, 0, rowStart), style.Gap(gapLoose), style.Align(style.Center), style.TextColor(colors.text2)).Children(func() {
 		ui.Icon(iconFolder).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
 		ui.Text(filepath.Base(dir)).Tooltip(s.a.short(dir)).Style(style.FontSize(sizeUI), style.SingleLine(true))
 	})
@@ -84,7 +84,7 @@ func (s *spaceState) brokenRules(dir string) {
 	ui.For(broken, func(problem string) string { return problem }, func(problem string) {
 		full := fileProblem(problem)
 		ui.Text(brokenLine(full, dir)).Tooltip(s.a.rules.shortIn(full)).
-			Style(style.FontSize(sizeCaption), style.LineHeight(leading), style.TextColor(s.a.look.bad), style.MaxLines(keptRuleLines), style.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
+			Style(style.FontSize(sizeCaption), style.LineHeight(leading), style.TextColor(colors.bad), style.MaxLines(keptRuleLines), style.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
 	})
 }
 
@@ -133,15 +133,15 @@ func (s *spaceState) ruledPlaces(w contract.WorkspaceInfo) []string {
 
 // rulesNote builds what stands under the rules: the conflict with its two
 // answers, or the reason a save failed.
-func (s *spaceState) rulesNote(d *rulesDraft) {
+func rulesNote(d *rulesDraft) {
 	ui.Show(d.conflict.Get, func() {
 		ui.Row().Style(style.Gap(gapTight), style.Align(style.Center)).Children(func() {
-			ui.Text("The rules were changed meanwhile.").Style(style.FontSize(sizeUI), style.TextColor(s.a.look.warn), style.SingleLine(true))
-			s.a.textButton("use-new", "Use the new text", nil, nil).OnClick(func() { d.resolve(useFile) })
-			s.a.textButton("keep-mine", "Keep mine", nil, nil).OnClick(func() { d.resolve(keepMine) })
+			ui.Text("The rules were changed meanwhile.").Style(style.FontSize(sizeUI), style.TextColor(colors.warn), style.SingleLine(true))
+			textButton("use-new", "Use the new text", nil, nil).OnClick(func() { d.resolve(useFile) })
+			textButton("keep-mine", "Keep mine", nil, nil).OnClick(func() { d.resolve(keepMine) })
 		})
 	})
 	ui.Show(func() bool { return d.failed.Get() != "" }, func() {
-		ui.Text(d.failed).Style(style.FontSize(sizeUI), style.TextColor(s.a.look.bad))
+		ui.Text(d.failed).Style(style.FontSize(sizeUI), style.TextColor(colors.bad))
 	})
 }

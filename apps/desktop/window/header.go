@@ -20,7 +20,7 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 	ui.Row().Key("header").Hidden(a.panes.on(paneInspection)).DragWindow().Style(s.Height(headerHeight), s.NoShrink(true), s.Gap(gapTight), s.Dynamic(func() s.Attr {
 		return s.Padding(0, headerPad, 0, headerPad+controls.Get())
 	})).Children(func() {
-		a.iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
+		iconButton("toggle-sidebar", iconSidebar, "Toggle sidebar").OnClick(a.ToggleSidebar)
 		a.headerTitle()
 		ui.Show(a.panes.on(paneBody), func() {
 			ui.DynamicOn(a.convs.currentID, func(id string) {
@@ -28,7 +28,7 @@ func (a *App) header(bar ui.Reader[ui.TitleBar]) {
 					a.headerMenu(cv)
 				}
 			})
-			a.iconButton("toggle-overview", iconOverview, "Toggle Overview").OnClick(a.ToggleOverview)
+			iconButton("toggle-overview", iconOverview, "Toggle Overview").OnClick(a.ToggleOverview)
 		})
 	})
 }
@@ -52,8 +52,8 @@ func (a *App) headerTitle() {
 // panel that picks another.
 func (a *App) headerFolder() {
 	b := ui.ButtonBase().Key("folder").Tooltip(placeTip)
-	b.Style(s.FontSize(sizeUnder), s.LineHeight(titleLine), s.TextColor(a.look.muted), s.MaxWidth(s.Fill), s.Radius(radiusControl), s.Padding(1, gapTight), s.Margin(0, 0, 0, -gapTight),
-		s.When(a.spaces.pickOpen, s.Background(a.look.fill)), ground)
+	b.Style(s.FontSize(sizeUnder), s.LineHeight(titleLine), s.TextColor(colors.muted), s.MaxWidth(s.Fill), s.Radius(radiusControl), s.Padding(1, gapTight), s.Margin(0, 0, 0, -gapTight),
+		s.When(a.spaces.pickOpen, s.Background(colors.fill)), ground)
 	b.Children(func() {
 		ui.Row().Style(s.Gap(headerIconGap), s.Align(s.Center)).Children(func() {
 			ui.Show(a.spaces.inSpace, func() {

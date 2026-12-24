@@ -21,31 +21,31 @@ func noticeIcon(kind string) *ui.SVG {
 	return iconAbout
 }
 
-// notice builds a centered pill: something the conversation was told that
+// noticeLine builds a centered pill: something the conversation was told that
 // nobody typed, with a quiet icon saying whether time passed or another notice
 // arrived.
-func (a *App) notice(it *timeline.Item) {
+func noticeLine(it *timeline.Item) {
 	ui.Row().Style(s.Justify(s.Center)).Children(func() {
-		ui.Row().Style(s.Gap(gapTight), s.Padding(noticePillPadY, bubblePadX), s.Radius(radiusBlock), s.Background(a.look.fill), s.TextColor(a.look.text2)).Children(func() {
-			a.mark(noticeIcon(it.NoticeKind), a.look.muted, iconSmall)
+		ui.Row().Style(s.Gap(gapTight), s.Padding(noticePillPadY, bubblePadX), s.Radius(radiusBlock), s.Background(colors.fill), s.TextColor(colors.text2)).Children(func() {
+			iconIn(noticeIcon(it.NoticeKind), colors.muted, iconSmall)
 			ui.Text(it.Text).Style(s.FontSize(sizeCaption), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		})
 	})
 }
 
-// runEnd builds what is said when a Run did not complete: a quiet line for
+// runEndLine builds what is said when a Run did not complete: a quiet line for
 // a Run the person stopped, and a red block that says why one failed, with
 // what the provider answered.
-func (a *App) runEnd(it *timeline.Item) {
+func runEndLine(it *timeline.Item) {
 	if it.Status == core.RunStatusCanceled {
-		a.rule("Stopped")
+		rule("Stopped")
 		return
 	}
 	text := failureText(contract.LastRun{Status: string(it.Status), Error: string(it.Cause)})
 	if it.Error != "" {
 		text += "\n" + it.Error
 	}
-	ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, bubblePadX), s.Radius(radiusBlock), s.TextColor(a.look.bad), s.Background(a.look.badSoft)).Children(func() {
+	ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(gapLoose, bubblePadX), s.Radius(radiusBlock), s.TextColor(colors.bad), s.Background(colors.badSoft)).Children(func() {
 		ui.Icon(iconAlert).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start))
 		ui.Text(text).Selectable().Style(s.FontSize(sizeUI), s.Grow(1), s.MinWidth(0))
 	})

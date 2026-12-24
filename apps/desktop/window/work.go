@@ -37,7 +37,7 @@ func (a *App) work(v *streamView, key string, row func() streamRow) {
 		}
 	})
 	ui.Show(func() bool { return row().parted }, func() {
-		ui.Box().Key("parted").Style(style.Height(partedTall), style.Margin(partedOver, 0, 0, 0), style.Background(a.look.line))
+		ui.Box().Key("parted").Style(style.Height(partedTall), style.Margin(partedOver, 0, 0, 0), style.Background(colors.line))
 	})
 }
 
@@ -52,7 +52,7 @@ func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 	open := func() bool { return (live() && !rolls()) || cv.open.Has(key) }
 	cv.fold(key, open, func(shown *ui.Animated) {
 		ui.Show(live, func() { a.workingLine(cv, key, shown) }, func() {
-			a.besideRules(row, func() { a.workedLine(cv, key, row, shown) })
+			a.besideRules(row, func() { workedLine(cv, key, row, shown) })
 		})
 		a.briefLine(v, key, row)
 	}, func() {
@@ -77,10 +77,10 @@ func (a *App) workItem(v *streamView, it *timeline.Item) {
 // workedLine builds the one line that work which is over folds to, with a
 // chevron that turns as far as shown says the lines are open. A click opens
 // or closes them.
-func (a *App) workedLine(cv *conversation, key string, row func() streamRow, shown *ui.Animated) {
+func workedLine(cv *conversation, key string, row func() streamRow, shown *ui.Animated) {
 	open := func() bool { return cv.open.Has(key) }
 	line := ui.ButtonBase().Key("worked").Style(style.AlignSelf(style.Start), style.Height(toolRow), style.Gap(gapTight), style.FontSize(sizeUI),
-		style.TextColor(a.look.muted), style.When(open, style.TextColor(a.look.text2)), style.Hover(style.TextColor(a.look.text2)))
+		style.TextColor(colors.muted), style.When(open, style.TextColor(colors.text2)), style.Hover(style.TextColor(colors.text2)))
 	line.Children(func() {
 		ui.Text(func() string { return workedLabel(row()) }).Style(style.SingleLine(true))
 		foldChevron(shown)
@@ -105,8 +105,8 @@ func workedLabel(r streamRow) string {
 // unfolds every line of the work or folds them back to one.
 func (a *App) workingLine(cv *conversation, key string, shown *ui.Animated) {
 	ui.Show(func() bool { return a.detail() == detailBrief }, func() {
-		line := ui.ButtonBase().Key("working").Style(style.AlignSelf(style.Start), style.Gap(gapTight), style.TextColor(a.look.muted),
-			style.Hover(style.TextColor(a.look.text2)))
+		line := ui.ButtonBase().Key("working").Style(style.AlignSelf(style.Start), style.Gap(gapTight), style.TextColor(colors.muted),
+			style.Hover(style.TextColor(colors.text2)))
 		line.Children(func() {
 			a.working(cv)
 			foldChevron(shown)
@@ -129,10 +129,10 @@ func (a *App) working(cv *conversation) {
 					return wordCompacting
 				}
 				return wordWorking
-			}).Style(style.FontSize(sizeUI), style.TextColor(a.look.text2), style.SingleLine(true))
+			}).Style(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
 		})
 		ui.Show(func() bool { return !run().StartedAt.IsZero() }, func() {
-			ui.Text(a.now.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(a.look.muted), style.SingleLine(true), style.FontFeatures("tnum"))
+			ui.Text(a.now.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.FontFeatures("tnum"))
 		})
 	})
 }

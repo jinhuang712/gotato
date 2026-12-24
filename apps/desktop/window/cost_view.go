@@ -9,8 +9,6 @@ import (
 // costView is the state of the expanded Cost view, which starts anew each time
 // the view opens.
 type costView struct {
-	kit
-
 	now   clock
 	usage *usage
 	cv    *conversation
@@ -40,9 +38,9 @@ type costReveal struct{ place, turn int }
 // whether the amounts are dollars, and whether a request wrote to the cache.
 type costForm struct{ priced, writes bool }
 
-func newCostView(k kit, d *daemon, now clock, u *usage, cv *conversation) *costView {
+func newCostView(d *daemon, now clock, u *usage, cv *conversation) *costView {
 	v := &costView{
-		kit: k, now: now, usage: u, cv: cv, series: u.cost,
+		now: now, usage: u, cv: cv, series: u.cost,
 		open: ui.NewSignal(0), shown: ui.NewSignal(costReveal{}),
 		highest: ui.NewSignal(false), tools: ui.NewSignal(false), notes: ui.NewSignal(false),
 	}

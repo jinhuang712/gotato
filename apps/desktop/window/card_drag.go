@@ -31,8 +31,6 @@ type heldCard string
 
 // lifting is the card the person drags.
 type lifting struct {
-	kit
-
 	prefs *preferences
 	room  *roomView
 	// view is where the cards stand.
@@ -66,8 +64,8 @@ type lifting struct {
 	opened bool
 }
 
-func newLifting(k kit, prefs *preferences, room *roomView, view *cardsView, windowWidth func() float32) lifting {
-	return lifting{kit: k, prefs: prefs, room: room, view: view, windowWidth: windowWidth,
+func newLifting(prefs *preferences, room *roomView, view *cardsView, windowWidth func() float32) lifting {
+	return lifting{prefs: prefs, room: room, view: view, windowWidth: windowWidth,
 		name: ui.NewSignal(""), landing: ui.NewSignal(false), cards: ui.NewSignalFunc([]CardPref(nil), nil), at: ui.NewSignal(ui.Point{}),
 		cells: map[string]ui.Element{}, fields: map[string]ui.Element{}}
 }
@@ -232,7 +230,7 @@ func (l *lifting) liftedCard() {
 		}
 		return first
 	}
-	ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(l.look.raised),
+	ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(colors.raised),
 		s.When(func() bool { return !l.landing.Get() }, liftShadow), s.Enter(s.Shadow(s.BoxShadow{})),
 		ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
 		s.Dynamic(func() s.Attr {

@@ -140,7 +140,7 @@ func (m *modelsView) pageProblem() {
 		return cmp.Or(m.unread.Get(), m.a.sizes.problem.Get())
 	}
 	ui.Show(func() bool { return problems() != "" }, func() {
-		ui.Text(problems).Style(s.FontSize(sizeCaption), s.TextColor(m.a.look.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
+		ui.Text(problems).Style(s.FontSize(sizeCaption), s.TextColor(colors.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
 	})
 }
 
@@ -160,5 +160,5 @@ func (m *modelsView) modelsMenu() {
 		}
 		menu.Item("Refresh catalog", ui.KeyR).Icon(iconReconnect).OnClick(m.refreshCatalog)
 	})
-	a.moreButton(more.Key("models-menu"), "More", m.menuOpen).Style(s.NoShrink(true))
+	moreButton(more.Key("models-menu"), "More", m.menuOpen).Style(s.NoShrink(true))
 }

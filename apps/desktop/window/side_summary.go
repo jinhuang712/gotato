@@ -85,12 +85,12 @@ const markGap = 3
 // foldedEnd builds the end of a folded header: the states of its
 // conversations as their cards' own marks, and the number of the idle ones
 // when nothing else goes on.
-func (b *sidebar) foldedEnd(it sideItem) {
+func foldedEnd(it sideItem) {
 	ui.Row().Style(style.NoShrink(true), style.Gap(headGap), style.Align(style.Center)).Label(it.tally.words()).Children(func() {
 		for _, run := range it.tally.runs() {
 			ui.Row().Key(int(run.state)).Style(style.Gap(markGap), style.Align(style.Center)).Children(func() {
 				for i := range run.marks() {
-					ui.Box().Key(i).Children(func() { b.a.stateMark(run.state) })
+					ui.Box().Key(i).Children(func() { stateMark(run.state) })
 				}
 				if run.state == cardIdle || run.counted() {
 					ui.Text(grouped(run.count)).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.FontFeatures("tnum"),

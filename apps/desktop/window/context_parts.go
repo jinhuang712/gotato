@@ -51,5 +51,5 @@ const (
 
 // partsBar and the full meter keep the same scale, category colors and order.
 func (v *cardsView) partsBar(ctx timeline.Context, height float32) ui.Element {
-	return v.a.contextMeter(ctx, v.a.picker.windowTokens(), height, nil)
+	return contextMeter(ctx, v.a.picker.windowTokens(), height, nil)
 }

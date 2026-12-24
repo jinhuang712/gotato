@@ -38,7 +38,7 @@ func (v *progressView) history(place *ui.ScrollState, width func() float32) {
 	days := func() []planDay { return planDays(v.plans.Get(), v.now) }
 	ui.For(days, func(d planDay) string { return d.date }, func(d planDay) {
 		ui.Row().Style(s.Height(historyHead), s.NoShrink(true), s.Margin(historyOver-gapLoose, 0, 0, 0)).Children(func() {
-			ui.Text(func() string { return v.today.day(d.at) }).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(v.look.text2), s.SingleLine(true))
+			ui.Text(func() string { return v.today.day(d.at) }).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(colors.text2), s.SingleLine(true))
 		})
 		ui.Column().Style(s.NoShrink(true), s.Margin(-gapLoose, 0, 0, 0)).Children(func() {
 			v.plansOf(func() []timeline.Plan {
@@ -52,14 +52,14 @@ func (v *progressView) history(place *ui.ScrollState, width func() float32) {
 // the present one stands.
 func (v *progressView) historyBar() {
 	ui.Row().Style(s.NoShrink(true), s.Gap(gapLoose)).Children(func() {
-		seg := v.segmentFrame(v.part)
+		seg := segmentFrame(v.part)
 		seg.Group.Label("Plans").Style(s.Width(progressParts*historyWay), s.NoShrink(true)).Children(func() {
-			v.segment(seg.Segment().Label("Current"), "progress", "Current", func() bool { return v.part.Get() == progressCurrent })
-			v.segmentOf(seg.Segment().Label("History"), "progress", v.inHistory, func() {
+			segment(seg.Segment().Label("Current"), "progress", "Current", func() bool { return v.part.Get() == progressCurrent })
+			segmentOf(seg.Segment().Label("History"), "progress", v.inHistory, func() {
 				ui.Row().Style(s.Gap(gapTight)).Children(func() {
 					ui.Icon(iconHistory).Style(s.Width(iconSize-2), s.Height(iconSize-2))
 					ui.Text("History").Style(s.SingleLine(true))
-					v.figuresOf(func() string { return grouped(len(v.plans.Get())) }, v.look.muted)
+					figuresOf(func() string { return grouped(len(v.plans.Get())) }, colors.muted)
 				})
 			})
 		})
@@ -75,10 +75,10 @@ func (v *progressView) currentButton() {
 		OnClick(func() { v.part.Set(progressCurrent) }).
 		Children(func() {
 			ui.DynamicOn(func() planState { return v.report.Get().state }, func(state planState) {
-				v.mark(planSigns[state].mark, planSigns[state].ink, iconSize)
-				v.figures(planSigns[state].name, planSigns[state].ink).Style(s.FontWeight(weightMedium))
+				iconIn(planSigns[state].mark, planSigns[state].ink, iconSize)
+				figures(planSigns[state].name, planSigns[state].ink).Style(s.FontWeight(weightMedium))
 			})
-			v.figuresOf(func() string { return v.report.Get().count().spaced() }, v.look.text2)
-			v.mark(iconChevronRight, v.look.muted, trendFigureIcon)
+			figuresOf(func() string { return v.report.Get().count().spaced() }, colors.text2)
+			iconIn(iconChevronRight, colors.muted, trendFigureIcon)
 		})
 }

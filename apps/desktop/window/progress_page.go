@@ -41,7 +41,7 @@ func (v *progressView) planPage() ui.Element {
 			v.planBlockedSteps()
 			v.planNext()
 			v.planCompleted(unfolded)
-		}, func() { v.label("No active plan") })
+		}, func() { label("No active plan") })
 	})
 }
 
@@ -59,13 +59,13 @@ var planSigns = [planStates]sign{
 func (v *progressView) planHead() {
 	ui.Row().Style(s.Gap(gapLoose)).Children(func() {
 		ui.DynamicOn(func() planState { return v.report.Get().state }, func(state planState) {
-			v.mark(planSigns[state].mark, planSigns[state].ink, contextMarkSize)
+			iconIn(planSigns[state].mark, planSigns[state].ink, contextMarkSize)
 			ui.Text(planSigns[state].name).Style(s.FontSize(sizeUI), s.FontWeight(weightMedium), s.TextColor(planSigns[state].ink), s.SingleLine(true))
 		})
 		ui.Spacer()
 		ui.Row().Style(s.Gap(gapTight-2), s.FontSize(sizeUI), s.FontFeatures("tnum"), s.NoShrink(true)).Children(func() {
 			ui.Text(func() string { return v.report.Get().count().words() }).Style(s.FontWeight(weightBold), s.SingleLine(true))
-			ui.Text("completed").Style(s.TextColor(v.look.text2), s.SingleLine(true))
+			ui.Text("completed").Style(s.TextColor(colors.text2), s.SingleLine(true))
 		})
 	})
 }
@@ -104,19 +104,19 @@ func (v *progressView) planBar() {
 	size := bar.Size()
 	bar.Children(func() {
 		ui.DynamicOn(func() planSegments {
-			now, ink := v.report.Get(), v.look.running
+			now, ink := v.report.Get(), colors.running
 			switch now.state {
 			case planDone:
-				ink = v.look.ok
+				ink = colors.ok
 			case planStopped:
-				ink = v.look.muted
+				ink = colors.muted
 			}
 			return segmentsOf(now.steps, ink, size.Get().Width)
-		}, v.segments)
+		}, planBar)
 	})
 }
 
-func (v *progressView) segments(bar planSegments) {
+func planBar(bar planSegments) {
 	piece := func(share int, ink s.Color) ui.Element {
 		return ui.Box().Style(s.Height(s.Fill), s.Basis(0), s.Grow(float32(share)), s.Background(ink))
 	}
@@ -124,13 +124,13 @@ func (v *progressView) segments(bar planSegments) {
 		done := strings.Count(bar.steps, "1")
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(partsRound), s.Overflow(s.Clip)).Children(func() {
 			piece(done, bar.ink)
-			piece(len(bar.steps)-done, v.look.fill2)
+			piece(len(bar.steps)-done, colors.fill2)
 		})
 		return
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(progressBarGap)).Children(func() {
 		for _, step := range bar.steps {
-			ink := v.look.fill2
+			ink := colors.fill2
 			if step == '1' {
 				ink = bar.ink
 			}
@@ -150,14 +150,14 @@ func (v *progressView) planNow() {
 				ui.Text(heading).Style(s.FontSize(progressHeading), s.FontWeight(weightBold), s.LineHeight(leading))
 			})
 			ui.Show(func() bool { return status() != "" }, func() {
-				ui.Text(status).Style(s.FontSize(headingSize), s.LineHeight(leading), s.TextColor(v.look.text2))
+				ui.Text(status).Style(s.FontSize(headingSize), s.LineHeight(leading), s.TextColor(colors.text2))
 			})
 		})
 	})
 }
 
 // planRows builds steps one under the other, each with a mark.
-func (*progressView) planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s.Color) {
+func planRows(steps func() []numberedStep, mark *ui.SVG, markInk, ink s.Color) {
 	ui.For(steps, func(n numberedStep) numberedStep { return n }, func(n numberedStep) {
 		ui.Row().Style(s.Gap(progressStepGap), s.NoShrink(true), s.Padding(progressStepPad, 0)).Children(func() {
 			ui.Icon(mark).Style(s.Width(contextMarkSize), s.Height(sizeBody*leading), s.NoShrink(true), s.AlignSelf(s.Start), s.TextColor(markInk))
@@ -172,7 +172,7 @@ func (v *progressView) planBlockedSteps() {
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			ui.Show(func() bool { return v.report.Get().state != planBlocked }, func() { headingRow("Blocked", nil) })
-			v.planRows(steps, iconAlert, v.look.warn, v.look.text)
+			planRows(steps, iconAlert, colors.warn, colors.text)
 		})
 	})
 }
@@ -183,7 +183,7 @@ func (v *progressView) planNext() {
 	ui.Show(func() bool { return len(steps()) > 0 }, func() {
 		ui.Column().Style(s.Margin(progressSectionOver, 0, 0, 0)).Children(func() {
 			headingRow("Up next", nil)
-			v.planRows(steps, iconTodo, v.look.muted, v.look.text)
+			planRows(steps, iconTodo, colors.muted, colors.text)
 		})
 	})
 }
@@ -197,22 +197,22 @@ func (v *progressView) planCompleted(unfolded *ui.Signal[bool]) {
 			ui.DynamicOn(func() bool { return v.report.Get().state == planDone }, func(finished bool) {
 				if finished {
 					headingRow("Completed", nil)
-					v.planRows(steps, iconDone, v.look.ok, v.look.text2)
+					planRows(steps, iconDone, colors.ok, colors.text2)
 					return
 				}
-				v.completedToggle(func() int { return len(steps()) }, unfolded)
-				ui.Show(unfolded.Get, func() { v.planRows(steps, iconDone, v.look.muted, v.look.text2) })
+				completedToggle(func() int { return len(steps()) }, unfolded)
+				ui.Show(unfolded.Get, func() { planRows(steps, iconDone, colors.muted, colors.text2) })
 			})
 		})
 	})
 }
 
 // completedToggle builds the heading that folds the done steps.
-func (v *progressView) completedToggle(count func() int, unfolded *ui.Signal[bool]) {
-	row := v.foldButton("progress-completed", "Completed steps", unfolded)
+func completedToggle(count func() int, unfolded *ui.Signal[bool]) {
+	row := foldButton("progress-completed", "Completed steps", unfolded)
 	row.Style(s.Height(controlHeight), s.AlignSelf(s.Start), s.Padding(0, inspectionInset), s.Margin(0, -inspectionInset)).Children(func() {
-		ui.Text("Completed").Style(s.FontSize(headingSize), s.TextColor(v.look.text2), s.SingleLine(true))
-		ui.Text(func() string { return grouped(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(v.look.muted), s.SingleLine(true), s.FontFeatures("tnum"))
-		v.foldMark(unfolded, iconSize)
+		ui.Text("Completed").Style(s.FontSize(headingSize), s.TextColor(colors.text2), s.SingleLine(true))
+		ui.Text(func() string { return grouped(count()) }).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true), s.FontFeatures("tnum"))
+		foldMark(unfolded, iconSize)
 	})
 }

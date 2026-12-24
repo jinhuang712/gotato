@@ -45,11 +45,11 @@ func (a *App) userMessage(v *streamView, it *timeline.Item) {
 			ui.Row().Children(func() {
 				ui.Row().Key("bar-" + it.ID).Style(barLook).Children(func() {
 					a.barTime(cv, it)
-					a.barCopy(it.ID, func() string { return contract.PlainMarks(it.Text, it.Files) })
+					barCopy(it.ID, func() string { return contract.PlainMarks(it.Text, it.Files) })
 					if it.StartsRun {
 						a.barAction("edit-"+it.ID, iconEdit, "Edit").OnClick(func() { a.editMessage(it) })
 						a.barAction("rewind-"+it.ID, iconBack, "Rewind to here").OnClick(func() { a.draft.rewindTo(it) })
-						a.barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
+						barButton("fork-"+it.ID, iconFork, "Fork from here").OnClick(func() { a.forkFrom(cv, it) })
 					}
 				})
 				a.versions(v, it)
@@ -68,7 +68,7 @@ func (a *App) replyMessage(v *streamView, it *timeline.Item) {
 				v.cv.state()
 				return !it.Streaming
 			}, func() {
-				a.barCopy(it.ID, func() string { return plainText(it.Text) })
+				barCopy(it.ID, func() string { return plainText(it.Text) })
 				a.barTime(v.cv, it)
 			})
 		})
@@ -80,19 +80,19 @@ func (a *App) barTime(cv *conversation, it *timeline.Item) {
 	ui.Text(func() string {
 		cv.state()
 		return a.now.moment(it.At)
-	}).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, barTimePad))
+	}).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.FontFeatures("tnum"), s.SingleLine(true), s.Padding(0, barTimePad))
 }
 
 // barCopy builds the button that copies a message's text.
-func (k *kit) barCopy(id string, text func() string) {
+func barCopy(id string, text func() string) {
 	c := ui.Current()
-	k.barButton("copy-"+id, iconCopy, "Copy").OnClick(func() { c.WriteClipboard(text()) })
+	barButton("copy-"+id, iconCopy, "Copy").OnClick(func() { c.WriteClipboard(text()) })
 }
 
 // barAction builds a button that changes where the conversation stands,
 // which is off while a Run goes and says so.
 func (a *App) barAction(key string, svg *ui.SVG, label string) ui.Element {
-	return a.barButton(key, svg, label).Disabled(a.convs.running).Tooltip(func() string {
+	return barButton(key, svg, label).Disabled(a.convs.running).Tooltip(func() string {
 		if a.convs.running() {
 			return "Stop the task first"
 		}

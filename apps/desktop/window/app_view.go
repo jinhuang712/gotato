@@ -29,7 +29,7 @@ func (a *App) View() {
 	a.side.order.takeBeside(window)
 	window.Children(func() {
 		a.side.sidePane(bar)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(a.look.canvas)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(colors.canvas)).Children(func() {
 			a.header(bar)
 			a.prefs.keys[shortcutContext].bind(a.ToggleContext)
 			a.prefs.keys[shortcutSearch].bind(a.search.open)

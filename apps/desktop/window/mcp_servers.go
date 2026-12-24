@@ -114,20 +114,20 @@ func changeConnection(ctx context.Context, daemon Backend, server contract.MCPSe
 // row keeps the second line for the enabled count or the reason there
 // is no live count. The connection control stays in the same place.
 func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
-	a, st := v.a, standingOf(server)
+	st := standingOf(server)
 	ui.Row().Key(server.Name).Style(s.Height(mcpRowHeight), s.Gap(rowGap), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(noteGap)).Children(func() {
 			ui.Text(server.Name).Tooltip(server.Name).Style(s.FontSize(sizeUI), s.SingleLine(true), s.MinWidth(0)).TruncateMiddle()
 			switch st.state {
 			case contract.MCPStateConnected:
-				a.figures(st.toolWords(), a.look.text2)
+				figures(st.toolWords(), colors.text2)
 			case contract.MCPStateFailed:
 				ui.Row().Tooltip(st.why).Style(s.Gap(noteGap), s.Align(s.Center)).Children(func() {
-					a.mark(iconAlert, a.look.bad, noteIcon)
-					a.figures(st.word, a.look.bad)
+					iconIn(iconAlert, colors.bad, noteIcon)
+					figures(st.word, colors.bad)
 				})
 			default:
-				a.figures(st.word, a.look.text2)
+				figures(st.word, colors.text2)
 			}
 		})
 		v.connection(server, f)
@@ -137,13 +137,12 @@ func (v *mcpView) row(server contract.MCPServerInfo, f *form) {
 // connection keeps power in the same place in every state. Connected
 // is just a status. Starting or retrying an enabled server leaves the file alone.
 func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
-	a := v.a
 	busy := func() bool { return v.pending(server) != "" }
 	switch server.State {
 	case contract.MCPStateConnected:
 		ui.Row().Style(s.NoShrink(true), s.Gap(gapTight), s.Align(s.Center), s.Margin(0, gapTight, 0, 0)).Children(func() {
-			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(a.look.ok))
-			a.figures(standingOf(server).word, a.look.text2)
+			ui.Box().Style(s.Width(mcpDot), s.Height(mcpDot), s.Radius(mcpDot/2), s.Background(colors.ok))
+			figures(standingOf(server).word, colors.text2)
 		})
 	case contract.MCPStateFailed, contract.MCPStateIdle:
 		v.checkButton(server, busy, f)
@@ -153,7 +152,7 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 	if server.Disabled {
 		action, target = "Turn on", contract.MCPStateConnected
 	}
-	a.connectButton("power-"+server.Name, func() string {
+	connectButton("power-"+server.Name, func() string {
 		if v.pending(server) == contract.MCPStateOff {
 			return "Turning off…"
 		}
@@ -162,7 +161,7 @@ func (v *mcpView) connection(server contract.MCPServerInfo, f *form) {
 		}
 		return action
 	}).Label(action+" "+server.Name).Disabled(busy).
-		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(a.look.text)).
+		Style(s.MinWidth(mcpPowerWidth), s.Align(s.Center), s.Justify(s.Center), s.TextColor(colors.text)).
 		OnClick(func() { v.turn(f, server, target) })
 }
 
@@ -174,7 +173,7 @@ func (v *mcpView) checkButton(server contract.MCPServerInfo, busy func() bool, f
 	if st.state == contract.MCPStateFailed {
 		action, hint = "Retry", st.why
 	}
-	v.a.textButtonOf("check-"+server.Name, func() string {
+	textButtonOf("check-"+server.Name, func() string {
 		if v.pending(server) == contract.MCPStateConnected {
 			return "Connecting…"
 		}

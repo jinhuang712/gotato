@@ -19,8 +19,6 @@ const (
 // time the view opens: on the present plan, or on the earlier ones when there is
 // no present one.
 type progressView struct {
-	kit
-
 	convs *conversations
 	now   clock
 
@@ -35,9 +33,9 @@ type progressView struct {
 	open [progressParts]*ui.Signal[uint64]
 }
 
-func newProgressView(k kit, convs *conversations, now clock) *progressView {
+func newProgressView(convs *conversations, now clock) *progressView {
 	v := &progressView{
-		kit: k, convs: convs, now: now,
+		convs: convs, now: now,
 		report: ui.NewMemoFunc(convs.plan, samePlan), plans: ui.NewMemoFunc(convs.earlierPlans, samePlans),
 		today: now.followDay().Get, part: ui.NewSignal(progressCurrent),
 	}

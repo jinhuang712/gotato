@@ -21,7 +21,7 @@ const (
 func (f *finder) bar(hits *ui.Memo[[]findHit]) {
 	ui.Show(f.open, func() {
 		bar := ui.Row().Key("find").Style(s.Position(s.Absolute), s.Top(findInset), s.Right(findInset), s.Height(findHeight), s.Padding(0, padControl, 0, padControl), s.Gap(gapTight))
-		f.floating(bar, radiusControl)
+		floating(bar, radiusControl)
 		bar.Children(func() {
 			ui.TextInputBase(f.query).Placeholder("Find in the conversation").OnTextKey(f.key).OnChange(func() {
 				f.target.Set(findTarget{})
@@ -29,11 +29,11 @@ func (f *finder) bar(hits *ui.Memo[[]findHit]) {
 				f.goTo(0)
 			}).Key("find-field").Ref(&f.field).AutoFocus().Style(s.Width(findWidth), s.FontSize(sizeUI))
 			ui.Show(func() bool { return f.query.Get() != "" }, func() {
-				f.labelOf(func() string {
+				labelOf(func() string {
 					return findCount(f.at.Get(), len(hits.Get()))
 				}).Style(s.FontFeatures("tnum"), s.NoShrink(true))
 			})
-			f.iconButton("find-close", iconClose, "Close").Style(s.Width(controlHeight-gapTight), s.Height(controlHeight-gapTight)).OnClick(f.close)
+			iconButton("find-close", iconClose, "Close").Style(s.Width(controlHeight-gapTight), s.Height(controlHeight-gapTight)).OnClick(f.close)
 		})
 	})
 }

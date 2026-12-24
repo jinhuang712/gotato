@@ -75,9 +75,9 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 		ui.Spacer()
 		if reviewPath(root, path) != "" {
 			ui.Show(local.Get, func() {
-				a.textButton("session-edits", "Session edits", iconChevronBack, nil).Label("Session edits").OnClick(func() { local.Set(false) })
+				textButton("session-edits", "Session edits", iconChevronBack, nil).Label("Session edits").OnClick(func() { local.Set(false) })
 			}, func() {
-				a.textButton("compare-head", "Compare with HEAD", iconCompare, nil).Label("Compare with HEAD").
+				textButton("compare-head", "Compare with HEAD", iconCompare, nil).Label("Compare with HEAD").
 					Tooltip("Compare the local working tree with HEAD, including changes outside this session").OnClick(func() { local.Set(true) })
 			})
 		}
@@ -85,7 +85,7 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 	ui.Show(local.Get, func() { v.workingDiff(root, path) }, func() {
 		at := ui.NewMemo(func() messagesHead { return messagesAt(cv.state()) })
 		edits := ui.NewMemoFunc(func() []timeline.FileEdit { return at.Get().state.FileEdits(path) }, slices.Equal[[]timeline.FileEdit])
-		ui.Dynamic(func() { v.reviewLines(sessionDiff(edits.Get())) })
+		ui.Dynamic(func() { reviewLines(sessionDiff(edits.Get())) })
 	})
 }
 
@@ -93,7 +93,7 @@ func (v *filesView) reviewFile(cv *conversation, path string) {
 // from disk, as the person asks for it, and leaving it drops its result.
 func (v *filesView) workingDiff(root, path string) {
 	a := v.a
-	a.label("Working tree vs HEAD").Tooltip("Includes changes outside this session")
+	label("Working tree vs HEAD").Tooltip("Includes changes outside this session")
 	ctx, cancel := context.WithTimeout(a.daemon.ctx, reviewTimeout)
 	ui.OnCleanup(cancel)
 	result := ui.NewSignalFunc[[]diffRow](nil, nil)
@@ -113,9 +113,9 @@ func (v *filesView) workingDiff(root, path string) {
 	ui.Dynamic(func() {
 		rows := result.Get()
 		if rows == nil {
-			a.label("Comparing…")
+			label("Comparing…")
 			return
 		}
-		v.reviewLines(rows)
+		reviewLines(rows)
 	})
 }

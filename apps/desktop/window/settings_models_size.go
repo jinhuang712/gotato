@@ -30,7 +30,7 @@ func (m *modelsView) sizeCell(id, name string, lit func() bool, typing *ui.Signa
 		ui.Show(lit, func() { m.sizeBox(id, name, size, typing) }, func() {
 			ui.Row().Style(s.Width(sizeBoxWidth), s.Height(sizeBoxHeight), s.Padding(0, sizeBoxPad, 0, sizeBoxPad), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				ui.Text(func() string { return sizeWords(size()) }).
-					Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.SingleLine(true), s.TextColor(a.look.muted), s.When(func() bool { return size().Stated }, s.TextColor(a.look.text)))
+					Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.SingleLine(true), s.TextColor(colors.muted), s.When(func() bool { return size().Stated }, s.TextColor(colors.text)))
 			})
 		})
 		ui.Show(func() bool { return size().Suggested != nil }, func() { m.suggestButton(id, size) })
@@ -58,8 +58,8 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 	in.OnSubmit(commit)
 	in.Key("size-"+id).Label("Compacted past, for "+name).
 		Style(s.FontSize(sizeCaption), s.FontFeatures("tnum"), s.Width(sizeBoxWidth), s.Height(sizeBoxHeight), s.Padding(0, sizeBoxPad, 0, sizeBoxPad),
-			s.Radius(radiusControl-2), s.Background(a.look.canvas), s.PlaceholderColor(a.look.muted), s.NoShrink(true),
-			s.Focused(s.Shadow(s.BoxShadow{Spread: sizeRing, Color: a.look.line2}))).
+			s.Radius(radiusControl-2), s.Background(colors.canvas), s.PlaceholderColor(colors.muted), s.NoShrink(true),
+			s.Focused(s.Shadow(s.BoxShadow{Spread: sizeRing, Color: colors.line2}))).
 		OnFocus(func(on bool) {
 			typing.Set(on)
 			if !on {
@@ -86,9 +86,9 @@ func (m *modelsView) suggestButton(id string, size func() contract.SoftCeiling) 
 		return fmt.Sprintf("Use %s: cost %s, time %s, compactions %s", thousands(c.Tokens), changeOf(-c.CostLess), changeOf(c.TimeMore), changeOf(c.CompactionsMore))
 	}
 	ui.ButtonBase().Key("suggested-"+id).Label(tip).Tooltip(tip).OnClick(func() { a.sizes.set(id, tokens()) }).
-		Style(s.Height(suggestHeight), s.Padding(0, tagPad), s.Radius(radiusControl-2), s.Background(a.look.okSoft), s.Align(s.Center), s.NoShrink(true)).
+		Style(s.Height(suggestHeight), s.Padding(0, tagPad), s.Radius(radiusControl-2), s.Background(colors.okSoft), s.Align(s.Center), s.NoShrink(true)).
 		Children(func() {
-			ui.Text(func() string { return thousands(tokens()) }).Style(s.FontSize(sizeCaption), s.TextColor(a.look.ok), s.FontFeatures("tnum"), s.SingleLine(true))
+			ui.Text(func() string { return thousands(tokens()) }).Style(s.FontSize(sizeCaption), s.TextColor(colors.ok), s.FontFeatures("tnum"), s.SingleLine(true))
 		})
 }
 

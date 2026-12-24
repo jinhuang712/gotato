@@ -150,7 +150,7 @@ func (a *App) typed(line string) {
 	shaped := ui.ShapeText(line, greetingStyle, 0)
 	ui.Row().Label(line).Style(s.NoShrink(true), s.Width(shaped.Width), s.Height(shaped.Height)).Children(func() {
 		ui.Text(func() string { return string(letters[:int(count.Get())]) }).Style(greetingStyle, s.SingleLine(true), s.NoShrink(true))
-		ui.Box().Key("caret").Style(s.NoShrink(true), s.Width(caretWidth), s.Height(greetingSize), s.Margin(0, 0, 0, caretGap), s.Radius(caretWidth/2), s.Background(a.look.text), s.Opacity(caret.Get))
+		ui.Box().Key("caret").Style(s.NoShrink(true), s.Width(caretWidth), s.Height(greetingSize), s.Margin(0, 0, 0, caretGap), s.Radius(caretWidth/2), s.Background(colors.text), s.Opacity(caret.Get))
 	})
 }
 

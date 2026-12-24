@@ -7,15 +7,15 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
-// thinking builds the model's reasoning as one line that unfolds:
+// thinkingLine builds the model's reasoning as one line that unfolds:
 // "Thinking" while it arrives, and how long it took once the reply follows.
 // place builds the line it is given where the line stands.
-func (a *App) thinking(cv *conversation, it *timeline.Item, place func(line func())) {
+func thinkingLine(cv *conversation, it *timeline.Item, place func(line func())) {
 	open := func() bool { return cv.open.Has(it.ID) }
 	cv.fold(it.ID, open, func(*ui.Animated) {
 		place(func() {
 			line := ui.ButtonBase().Key("fold-"+it.ID).Style(s.AlignSelf(s.Start), s.Height(toolRow), s.FontSize(sizeUI),
-				s.TextColor(a.look.text2), s.When(open, s.TextColor(a.look.text)), s.Hover(s.TextColor(a.look.text)))
+				s.TextColor(colors.text2), s.When(open, s.TextColor(colors.text)), s.Hover(s.TextColor(colors.text)))
 			line.Children(func() {
 				ui.Text(func() string {
 					cv.state()
@@ -30,7 +30,7 @@ func (a *App) thinking(cv *conversation, it *timeline.Item, place func(line func
 		ui.Text(func() string {
 			cv.state()
 			return it.Text
-		}).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.TextColor(a.look.text2), s.Padding(gapLoose, toolPad), s.Radius(radiusBlock), s.Background(a.look.fill))
+		}).Selectable().Style(s.FontSize(sizeUI), s.LineHeight(lineHeight), s.TextColor(colors.text2), s.Padding(gapLoose, toolPad), s.Radius(radiusBlock), s.Background(colors.fill))
 	})
 }
 

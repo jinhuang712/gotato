@@ -171,11 +171,11 @@ func (s *searching) pill(p searchPill) {
 	open := ui.NewSignal(false)
 	s.a.popups.buttonMenu(open, ui.Placement{Align: style.Start, Offset: menuPlaceGap}, p.fill).Key("search-"+p.key).Label(p.name).
 		Style(style.Height(controlHeight), style.Padding(0, padControl, 0, pillLead), style.Gap(gapTight), style.Radius(radiusControl), style.FontSize(sizeUI),
-			style.TextColor(s.a.look.text2), style.BorderWidth(1), style.BorderColor(s.a.look.line2), ground, style.When(p.set, pillSet)).
+			style.TextColor(colors.text2), style.BorderWidth(1), style.BorderColor(colors.line2), ground, style.When(p.set, pillSet)).
 		Children(func() {
 			ui.Icon(p.icon).Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true))
 			ui.Text(p.label).Style(style.SingleLine(true))
-			ui.Icon(iconChevronDown).Style(style.Width(pillChevron), style.Height(pillChevron), style.TextColor(s.a.look.muted), style.NoShrink(true))
+			ui.Icon(iconChevronDown).Style(style.Width(pillChevron), style.Height(pillChevron), style.TextColor(colors.muted), style.NoShrink(true))
 		})
 }
 

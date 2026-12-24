@@ -22,8 +22,6 @@ type taskPane struct {
 // tasksView is the state of the page of the background tasks, which starts anew
 // each time the page opens.
 type tasksView struct {
-	kit
-
 	daemon *daemon
 	card   *taskCard
 
@@ -39,9 +37,9 @@ type tasksView struct {
 	names *ui.Memo[map[string]string]
 }
 
-func newTasksView(k kit, d *daemon, card *taskCard, cv *conversation) *tasksView {
+func newTasksView(d *daemon, card *taskCard, cv *conversation) *tasksView {
 	return &tasksView{
-		kit: k, daemon: d, card: card,
+		daemon: d, card: card,
 		full: ui.NewSignal(""), panes: map[string]*taskPane{}, place: ui.NewScrollState(), logs: map[logKey]*ui.Signal[logShown]{},
 		names: ui.NewMemoFunc(func() map[string]string { return taskNames(cv.state().Items()) }, maps.Equal[map[string]string]),
 	}

@@ -42,37 +42,35 @@ func (p *contextPage) capacity() {
 	ui.DynamicOn(func() reading { return reading{p.limits.Get(), p.ctx.Get()} }, func(m reading) {
 		n, l := m.ctx.TotalTokens, m.limits
 		ui.Column().Style(s.Gap(cardPadY)).Children(func() {
-			p.capacityHeadline(n, l.window)
+			capacityHeadline(n, l.window)
 			p.capacityBar(m.ctx, l)
-			p.capacityLegend(n, l)
+			capacityLegend(n, l)
 		})
 	})
 }
 
-func (p *contextPage) capacityHeadline(n, window int) {
-	a := p.a
+func capacityHeadline(n, window int) {
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
 		ui.Text(fineThousands(n)).Style(leadFigure)
 		unit := "tokens"
 		if window > 0 {
 			unit = "/ " + fineThousands(window) + " tokens"
 		}
-		ui.Text(unit).Style(s.FontSize(headingSize), s.TextColor(a.look.text2))
+		ui.Text(unit).Style(s.FontSize(headingSize), s.TextColor(colors.text2))
 		ui.Spacer()
 		if window > 0 {
-			ui.Text(shareText(float64(n)/float64(window))).Style(s.FontSize(contextShare), s.FontWeight(weightMedium), s.TextColor(a.cards.fullInk(float32(n)/float32(window), a.look.text)))
+			ui.Text(shareText(float64(n)/float64(window))).Style(s.FontSize(contextShare), s.FontWeight(weightMedium), s.TextColor(fullInk(float32(n)/float32(window), colors.text)))
 		}
 	})
 }
 
 func (p *contextPage) capacityBar(ctx timeline.Context, l contextLimits) {
-	a := p.a
 	ui.Box().Style(s.Height(contextBar)).Children(func() {
-		a.contextMeter(ctx, l.window, contextBar, p.rows).Style(s.Width(s.Fill))
+		contextMeter(ctx, l.window, contextBar, p.rows).Style(s.Width(s.Fill))
 		for _, v := range []int{l.soft, l.hard} {
 			if v > 0 && v < l.window {
 				place := s.Of(s.Position(s.Absolute), s.Left(s.Percent(100*float32(v)/float32(l.window))), s.Top(-contextTickOver))
-				ui.Box().IgnoreInput(true).Style(place, s.Height(contextBar+2*contextTickOver), s.Width(contextTickWidth), s.Radius(1), s.Background(a.look.muted))
+				ui.Box().IgnoreInput(true).Style(place, s.Height(contextBar+2*contextTickOver), s.Width(contextTickWidth), s.Radius(1), s.Background(colors.muted))
 			}
 		}
 	})
@@ -80,8 +78,7 @@ func (p *contextPage) capacityBar(ctx timeline.Context, l contextLimits) {
 
 // capacityLegend builds the line under the bar: the room that is left, and the
 // name of each limit under its tick.
-func (p *contextPage) capacityLegend(n int, l contextLimits) {
-	a := p.a
+func capacityLegend(n int, l contextLimits) {
 	left := "Window size unavailable"
 	if l.window > 0 {
 		left = fineThousands(max(0, l.window-n)) + " available"
@@ -90,9 +87,9 @@ func (p *contextPage) capacityLegend(n int, l contextLimits) {
 	row := ui.Row()
 	size := row.Size()
 	row.Children(func() {
-		a.label(left).Style(s.Grow(1), s.MinWidth(0), s.TextColor(a.look.text2))
+		label(left).Style(s.Grow(1), s.MinWidth(0), s.TextColor(colors.text2))
 		for i, tick := range ticks {
-			a.label(tick.name).Style(s.TextColor(a.look.text2), s.Position(s.Absolute), s.Top(0), s.Dynamic(func() s.Attr {
+			label(tick.name).Style(s.TextColor(colors.text2), s.Position(s.Absolute), s.Top(0), s.Dynamic(func() s.Attr {
 				return s.Left(tickSpots(ticks, free, size.Get().Width)[i])
 			}))
 		}

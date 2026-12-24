@@ -35,16 +35,16 @@ func (k *keptRules) rulesPage() {
 	a := k.a
 	k.reload()
 	f := a.newForm()
-	a.pageProblems([]*ui.Signal[string]{k.loadError, f.problem}, k.rulesProblems)
+	pageProblems([]*ui.Signal[string]{k.loadError, f.problem}, k.rulesProblems)
 	ui.Column().Style(s.Margin(settingsRowInset, 0, 0, 0), s.Gap(settingsGroupGap)).Children(func() {
-		a.plainBlock("rules-settings", func() {
+		plainBlock("rules-settings", func() {
 			k.suggestRow(f)
-			a.settingsAction("rules-ask", iconCompose, rulesAsk, func() { a.askAgent(rulesDraftText) }, nil)
+			settingsAction("rules-ask", iconCompose, rulesAsk, func() { a.askAgent(rulesDraftText) }, nil)
 		})
 		ui.Show(k.none, func() {
-			a.settingsBlock("no-rules", func() {
+			settingsBlock("no-rules", func() {
 				ui.Row().Style(s.Height(actionRowHeight), s.Align(s.Center)).Children(func() {
-					ui.Text("No rules yet").Style(s.FontSize(sizeUI), s.TextColor(a.look.text2))
+					ui.Text("No rules yet").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))
 				})
 			})
 		})
@@ -85,13 +85,12 @@ func (k *keptRules) shortIn(text string) string {
 
 // suggestRow builds the switch that lets the Agent suggest rules.
 func (k *keptRules) suggestRow(f *form) {
-	a := k.a
-	ui.Row().Style(s.Padding(gapLoose, rowEnd, gapLoose, rowStart), s.Gap(rowGap), s.Align(s.Center), s.TextColor(a.look.text2)).Children(func() {
-		a.rowIcon(iconChat)
+	ui.Row().Style(s.Padding(gapLoose, rowEnd, gapLoose, rowStart), s.Gap(rowGap), s.Align(s.Center), s.TextColor(colors.text2)).Children(func() {
+		rowIcon(iconChat)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center)).Children(func() {
-				ui.Text("Suggest rules").Style(s.FontSize(sizeUI), s.TextColor(a.look.text), s.SingleLine(true))
-				a.tag("Experimental", a.look.canvas, a.look.text2)
+				ui.Text("Suggest rules").Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true))
+				tag("Experimental", colors.canvas, colors.text2)
 			})
 			ui.Text("/remember turns what you said into rules, and each waits for your approval").Style(s.FontSize(sizeCaption))
 		})
@@ -109,7 +108,7 @@ func (k *keptRules) turnSwitch(key, label string, is func() bool, turn func(on b
 			turn(v)
 		}
 	})
-	k.a.onOff("turn-"+key, on, label).Disabled(func() bool { return k.waits(key) })
+	onOff("turn-"+key, on, label).Disabled(func() bool { return k.waits(key) })
 }
 
 // rulePlaces are the places of rules, each once and in the order of its first
@@ -150,16 +149,15 @@ func (k *keptRules) headOf(dir string) placeHead {
 
 // placeRules builds the rules of the place dir under its name.
 func (k *keptRules) placeRules(dir string, f *form) {
-	a := k.a
 	ui.Column().Style(s.Gap(partHeadGap)).Children(func() {
 		ui.DynamicOn(func() placeHead { return k.headOf(dir) }, func(h placeHead) {
-			a.partHeadRow(h.icon, h.name, func() {
+			partHeadRow(h.icon, h.name, func() {
 				if h.near != "" {
-					ui.Text("in "+h.near).Tooltip(dir).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.SingleLine(true))
+					ui.Text("in "+h.near).Tooltip(dir).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true))
 				}
 			})
 		})
-		a.plainBlock("rules-of-"+dir, func() { k.ruleRows(dir, f) })
+		plainBlock("rules-of-"+dir, func() { k.ruleRows(dir, f) })
 	})
 }
 
@@ -194,15 +192,15 @@ func (k *keptRules) keptRule(path string, f *form) {
 			text = ui.ButtonBase().Label(says).Tooltip("Open " + filepath.Base(path)).OnClick(func() { a.opener.open(path) })
 		}
 		text.Key("text").Style(s.Grow(1), s.MinWidth(0), s.Padding(keptRulePad, 0, keptRulePad, rowStart), s.Gap(rowGap), s.Justify(s.Start), s.Align(s.Center),
-			s.TextColor(a.look.text), s.When(off, s.TextColor(a.look.muted))).Children(func() {
+			s.TextColor(colors.text), s.When(off, s.TextColor(colors.muted))).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Text(says).Style(s.FontSize(sizeUI), s.LineHeight(leading), s.MaxLines(keptRuleLines))
 				ui.Show(func() bool { return files() != "" }, func() {
-					ui.Text(files).Style(s.FontSize(sizeCaption), s.TextColor(a.look.text2), s.When(off, s.TextColor(a.look.muted)), s.SingleLine(true))
+					ui.Text(files).Style(s.FontSize(sizeCaption), s.TextColor(colors.text2), s.When(off, s.TextColor(colors.muted)), s.SingleLine(true))
 				})
 			})
 			if opens {
-				a.launchMark()
+				launchMark()
 			}
 		})
 		k.turnSwitch(path, ui.Untrack(says), func() bool { return rule().Enabled }, func(on bool) { k.turnRule(f, k.at(path), on) })

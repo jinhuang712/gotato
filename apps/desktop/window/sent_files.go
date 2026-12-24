@@ -44,9 +44,9 @@ func (h *handing) sentFile(f handed) {
 	case !h.thumbs.pictured(f):
 		h.fileLine(f)
 	case f.Kind() == contract.AttachedImage:
-		h.shot(f, height*shapeOf(f.Note), height, h.badge)
+		h.shot(f, height*shapeOf(f.Note), height, fileBadge)
 	default:
-		h.shot(f, shotHeight*pageShape, shotHeight, h.pageFoot)
+		h.shot(f, shotHeight*pageShape, shotHeight, pageFoot)
 	}
 }
 
@@ -54,17 +54,17 @@ func (h *handing) sentFile(f handed) {
 // is known from the message, so nothing moves as the picture arrives.
 func (h *handing) shot(f handed, width, height float32, over func(handed)) {
 	picture := h.thumbs.of(f)
-	h.opens(f).Key("shot-"+f.Label).Style(s.Width(min(width, bubbleWidth)), s.Height(height), s.Radius(radiusShot), s.Background(h.look.fill)).Children(func() {
-		ui.Show(func() bool { return picture.Get() != nil }, func() { h.picture(picture, radiusShot) })
+	h.opens(f).Key("shot-"+f.Label).Style(s.Width(min(width, bubbleWidth)), s.Height(height), s.Radius(radiusShot), s.Background(colors.fill)).Children(func() {
+		ui.Show(func() bool { return picture.Get() != nil }, func() { pictureOf(picture, radiusShot) })
 		over(f)
 	})
 }
 
 // pageFoot puts a document's name at the foot of its first page.
-func (h *handing) pageFoot(f handed) {
+func pageFoot(f handed) {
 	ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Bottom(0), s.Width(s.Fill), s.Height(pageName),
 		s.Padding(0, gapLoose), s.Gap(tileInset), s.Background(paper), s.TextColor(paperText)).Children(func() {
-		h.numberOf(f)
+		fileNumber(f)
 		ui.Text(f.name()).Style(s.FontSize(sizeBadge), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 	})
 }
@@ -72,13 +72,13 @@ func (h *handing) pageFoot(f handed) {
 // fileLine builds a sent file with no picture: its icon, its name and its
 // size.
 func (h *handing) fileLine(f handed) {
-	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight+gapLoose), s.Padding(0, blockPad), s.Radius(radiusShot), s.Background(h.look.fill2), s.MaxWidth(bubbleWidth)).Children(func() {
-		ui.Row().Style(s.Gap(gapLoose), s.MinWidth(0), s.TextColor(h.look.text2)).Children(func() {
-			h.fileIcon(f)
-			h.numberOf(f)
-			ui.Text(f.name()).Style(s.FontSize(sizeUI), s.TextColor(h.look.text), s.SingleLine(true), s.MinWidth(0))
+	h.opens(f).Key("shot-"+f.Label).Style(s.Height(controlHeight+gapLoose), s.Padding(0, blockPad), s.Radius(radiusShot), s.Background(colors.fill2), s.MaxWidth(bubbleWidth)).Children(func() {
+		ui.Row().Style(s.Gap(gapLoose), s.MinWidth(0), s.TextColor(colors.text2)).Children(func() {
+			fileIcon(f)
+			fileNumber(f)
+			ui.Text(f.name()).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.MinWidth(0))
 			if _, size, ok := strings.Cut(f.Note, ", "); ok {
-				ui.Text(size).Style(s.FontSize(sizeCaption), s.TextColor(h.look.muted), s.SingleLine(true), s.NoShrink(true))
+				ui.Text(size).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true), s.NoShrink(true))
 			}
 		})
 	})

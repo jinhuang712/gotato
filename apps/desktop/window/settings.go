@@ -56,7 +56,7 @@ var settingsPages = [...]struct {
 	pageKeymap:     {name: "Keymap", icon: iconKeys, build: func(a *App) { blockPage(0, a.shortcutsPage) }},
 	pageAbout:      {name: "About", icon: iconAbout, build: func(a *App) { blockPage(settingsRowInset, a.aboutPage) }},
 	pageMCPUse: {name: "MCP context", build: func(a *App) { a.mcp.context() }, lead: func(a *App) {
-		a.iconButton("mcp-back", iconChevronLeft, "Back to "+mcpTitle).OnClick(func() { a.panes.showPage(pageMCP) })
+		iconButton("mcp-back", iconChevronLeft, "Back to "+mcpTitle).OnClick(func() { a.panes.showPage(pageMCP) })
 	}, end: func(a *App) { a.mcp.groupChoice() }},
 }
 
@@ -72,7 +72,7 @@ func (p settingsPage) listed() settingsPage {
 // the whole width beside the sidebar, which lists the pages.
 func (a *App) settings(page settingsPage) {
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
-		a.settingsScroll(func() {
+		settingsScroll(func() {
 			a.pageTitle(page)
 			settingsPages[page].build(a)
 		})
@@ -83,15 +83,15 @@ func (a *App) settings(page settingsPage) {
 // conversations, and the pages, each beside its icon.
 func (a *App) settingsSide() {
 	ui.Column().Style(s.Padding(0, sidePad, sidePad, sidePad), s.Gap(1)).Children(func() {
-		a.sideAction("back", iconChevronLeft, "Settings").
-			Style(s.TextColor(a.look.text), s.FontWeight(weightMedium), s.Margin(0, 0, settingsBackGap, 0)).
+		sideAction("back", iconChevronLeft, "Settings").
+			Style(s.TextColor(colors.text), s.FontWeight(weightMedium), s.Margin(0, 0, settingsBackGap, 0)).
 			OnClick(a.panes.close)
 		for i, row := range settingsPages {
 			page := settingsPage(i)
 			if page.listed() != page {
 				continue
 			}
-			a.sideAction("page-"+row.name, row.icon, row.name).
+			sideAction("page-"+row.name, row.icon, row.name).
 				Style(s.When(func() bool { return a.panes.onPage(page) }, sideOn)).
 				OnClick(func() { a.panes.showPage(page) })
 		}

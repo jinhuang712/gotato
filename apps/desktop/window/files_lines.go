@@ -100,7 +100,7 @@ func noDiff(err error) []diffRow {
 
 // reviewLines builds the rows of a diff. The gutters are as wide as the whole file
 // needs, and the list scrolls sideways as far as its widest line.
-func (v *filesView) reviewLines(rows []diffRow) {
+func reviewLines(rows []diffRow) {
 	at := make([]int, len(rows))
 	var numbers diffGutters
 	for i, r := range rows {
@@ -115,7 +115,7 @@ func (v *filesView) reviewLines(rows []diffRow) {
 	code := s.Of(s.Font("monospace"), s.FontSize(sizeCode), s.SingleLine(true))
 	width := ui.ShapeText(widestText(rows), code, 0).Width + numbers.before + numbers.after + diffSignWidth + 2*listPad
 	list := ui.List(at, func(i int) int { return i }, func(i int, _ ui.ListRow) {
-		v.reviewLine(rows[i], numbers, code)
+		reviewLine(rows[i], numbers, code)
 	})
 	list.RowHeight(diffPitch).RowWidth(width).RowStyle(s.Width(s.Fill))
 	list.Style(s.Grow(1), s.MinHeight(0), s.Radius(radiusControl))
@@ -142,7 +142,7 @@ type diffGutters struct{ before, after float32 }
 
 // lineNumber builds the number of a line in its column, which stays empty where
 // the side has no such line.
-func (v *filesView) lineNumber(n int, width float32) {
+func lineNumber(n int, width float32) {
 	if width == 0 {
 		return
 	}
@@ -150,30 +150,29 @@ func (v *filesView) lineNumber(n int, width float32) {
 	if n != 0 {
 		text = strconv.Itoa(n)
 	}
-	v.a.cell(text, width, v.a.look.muted).Style(s.FontSize(sizeCaption))
+	cell(text, width, colors.muted).Style(s.FontSize(sizeCaption))
 }
 
 // reviewLine builds one row of a diff.
-func (v *filesView) reviewLine(r diffRow, numbers diffGutters, code s.Attr) {
-	a := v.a
-	sign, ink, bg := "", a.look.muted, s.Of()
+func reviewLine(r diffRow, numbers diffGutters, code s.Attr) {
+	sign, ink, bg := "", colors.muted, s.Of()
 	switch r.kind {
 	case diffGap, diffNote:
 		words := r.text
 		if r.kind == diffGap {
 			words = "···"
 		}
-		ui.Row().Style(s.Height(diffPitch), s.Padding(0, listPad)).Children(func() { a.label(words) })
+		ui.Row().Style(s.Height(diffPitch), s.Padding(0, listPad)).Children(func() { label(words) })
 		return
 	case diffAdded:
-		sign, ink, bg = "+", a.look.ok, s.Background(a.look.okSoft)
+		sign, ink, bg = "+", colors.ok, s.Background(colors.okSoft)
 	case diffRemoved:
-		sign, ink, bg = "−", a.look.bad, s.Background(a.look.badSoft)
+		sign, ink, bg = "−", colors.bad, s.Background(colors.badSoft)
 	}
 	ui.Row().Style(s.Height(diffPitch), s.Padding(0, listPad), bg).Children(func() {
-		v.lineNumber(r.before, numbers.before)
-		v.lineNumber(r.after, numbers.after)
+		lineNumber(r.before, numbers.before)
+		lineNumber(r.after, numbers.after)
 		ui.Text(sign).Style(code, s.Width(diffSignWidth), s.TextAlign(s.Center), s.NoShrink(true), s.TextColor(ink))
-		ui.Text(r.shown()).Selectable().Style(code, s.NoShrink(true), s.TextColor(a.look.text))
+		ui.Text(r.shown()).Selectable().Style(code, s.NoShrink(true), s.TextColor(colors.text))
 	})
 }

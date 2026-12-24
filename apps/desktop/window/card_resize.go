@@ -22,7 +22,7 @@ func (l *lifting) cardCorner(card ui.Reader[CardPref]) {
 	ui.Row().Key("corner-"+card.Peek().Name).Style(s.Position(s.Absolute), s.Right(0), s.Bottom(0), s.Width(cornerSize), s.Height(cornerSize), s.Padding(cornerInset), s.Cursor(s.CursorResizeNWSE),
 		cardHint, s.When(held, s.Opacity(1)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true})).
 		OnPointer(l.cornerDrag(card, held)).Children(func() {
-		ui.Icon(iconGrip).Style(s.Width(cornerSize-2*cornerInset), s.Height(cornerSize-2*cornerInset), s.TextColor(l.look.muted))
+		ui.Icon(iconGrip).Style(s.Width(cornerSize-2*cornerInset), s.Height(cornerSize-2*cornerInset), s.TextColor(colors.muted))
 	})
 }
 

@@ -54,7 +54,7 @@ func (a *App) versions(v *streamView, it *timeline.Item) {
 			ui.Text(func() string {
 				all := cv.state().Versions(it)
 				return outOf{slices.Index(all, it) + 1, len(all)}.spaced()
-			}).Style(s.FontSize(sizeCaption), s.TextColor(a.look.muted), s.FontFeatures("tnum"), s.SingleLine(true))
+			}).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.FontFeatures("tnum"), s.SingleLine(true))
 			a.versionArrow(v, it, 1, "Next version", iconChevronRight)
 		})
 	})
@@ -65,7 +65,7 @@ func (a *App) versions(v *streamView, it *timeline.Item) {
 func (a *App) versionArrow(v *streamView, it *timeline.Item, by int, label string, svg *ui.SVG) {
 	cv := v.cv
 	none := func() bool { return cv.versionBy(it, by) == nil }
-	arrow := a.iconButtonOf(label+it.ID, svg, label, barHeight, arrowIcon).Style(s.Width(arrowWidth), s.Radius(radiusControl-2), s.When(none, s.TextColor(a.look.muted)))
+	arrow := iconButtonOf(label+it.ID, svg, label, barHeight, arrowIcon).Style(s.Width(arrowWidth), s.Radius(radiusControl-2), s.When(none, s.TextColor(colors.muted)))
 	arrow.Disabled(func() bool { return none() || a.convs.running() })
 	arrow.Tooltip(func() string {
 		if a.convs.running() {

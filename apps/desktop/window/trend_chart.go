@@ -119,31 +119,31 @@ func tickText(p *ui.Painter, label string) *ui.TextLayout {
 }
 
 // paintTick writes one value of an axis, centered on y, and at x as align says.
-func (k *kit) paintTick(p *ui.Painter, text *ui.TextLayout, x, y float32, align s.Alignment) {
+func paintTick(p *ui.Painter, text *ui.TextLayout, x, y float32, align s.Alignment) {
 	switch align {
 	case s.End:
 		x -= text.Width
 	case s.Center:
 		x -= text.Width / 2
 	}
-	p.Text(text, x, y-text.Height/2, k.look.text2)
+	p.Text(text, x, y-text.Height/2, colors.text2)
 }
 
 // paintValues writes the values of the vertical axis beside the area r.
-func (k *kit) paintValues(p *ui.Painter, r ui.Rect, ticks []chart.Tick) {
+func paintValues(p *ui.Painter, r ui.Rect, ticks []chart.Tick) {
 	for _, t := range ticks {
-		k.paintTick(p, tickText(p, t.Label), r.X-trendLabelGap, chart.Y(r, t.At), s.End)
+		paintTick(p, tickText(p, t.Label), r.X-trendLabelGap, chart.Y(r, t.At), s.End)
 	}
 }
 
 // paintAxis writes the ticks of the shared axis at the foot of the box around
 // the area r.
-func (k *kit) paintAxis(p *ui.Painter, r, box ui.Rect, ticks []chart.Tick) {
+func paintAxis(p *ui.Painter, r, box ui.Rect, ticks []chart.Tick) {
 	y := box.Y + box.H - trendLabelSize/2
 	for _, t := range ticks {
 		text := tickText(p, t.Label)
 		x, align := axisSpot(chart.X(r, t.At), text.Width, box.X+box.W)
-		k.paintTick(p, text, x, y, align)
+		paintTick(p, text, x, y, align)
 	}
 }
 

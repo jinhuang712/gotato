@@ -69,7 +69,7 @@ func (a *App) movedLine(cv *conversation, it *timeline.Item) {
 		if words == "" {
 			return
 		}
-		ui.Row().Key("moved").Style(style.Justify(style.End), style.Gap(gapTight-1), style.Padding(0, gapTight/2, gapLoose, 0), style.TextColor(a.look.text2)).Children(func() {
+		ui.Row().Key("moved").Style(style.Justify(style.End), style.Gap(gapTight-1), style.Padding(0, gapTight/2, gapLoose, 0), style.TextColor(colors.text2)).Children(func() {
 			ui.Icon(a.spaces.places().icon(it.Moved.Folder)).Style(style.Width(toolIconSize), style.Height(toolIconSize), style.NoShrink(true))
 			ui.Text(words).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
 		})

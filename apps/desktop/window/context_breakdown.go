@@ -22,7 +22,7 @@ func (r *inspectionRows) openPart(part partKind) *ui.Signal[bool] {
 	return r.row("part-" + strconv.Itoa(int(part)))
 }
 
-func (a *App) contextMeter(ctx timeline.Context, window int, height float32, rows *inspectionRows) ui.Element {
+func contextMeter(ctx timeline.Context, window int, height float32, rows *inspectionRows) ui.Element {
 	return ui.Row().Style(s.Height(height), s.NoShrink(true), s.Gap(partsGap)).Children(func() {
 		values := partTokens(ctx)
 		for _, i := range heldParts(ctx) {
@@ -40,7 +40,7 @@ func (a *App) contextMeter(ctx timeline.Context, window int, height float32, row
 			piece.Style(s.Height(s.Fill), s.Basis(0), s.Grow(float32(values[i])), s.Radius(partsRound), s.Background(partSigns[i].ink))
 		}
 		if spare := window - ctx.TotalTokens; spare > 0 || ctx.TotalTokens == 0 {
-			ui.Box().Style(s.Height(s.Fill), s.Grow(float32(max(1, spare))), s.Radius(partsRound), s.Background(a.look.fill2))
+			ui.Box().Style(s.Height(s.Fill), s.Grow(float32(max(1, spare))), s.Radius(partsRound), s.Background(colors.fill2))
 		}
 	})
 }
@@ -92,15 +92,15 @@ func placeOf(p core.ContextPart) (part partKind, name string) {
 }
 
 func (p *contextPage) breakdown() {
-	a, cv := p.a, p.cv
+	cv := p.cv
 	ui.Column().Children(func() {
 		headingRow("Breakdown", func() {
-			ui.Show(func() bool { return cv.state().Context().TotalTokens > 0 }, func() { a.label("Last request") })
+			ui.Show(func() bool { return cv.state().Context().TotalTokens > 0 }, func() { label("Last request") })
 		})
 		ui.DynamicOn(p.contents.Get, func(held *timeline.Contents) {
 			c := p.ctx.Get()
 			if c.TotalTokens == 0 {
-				a.label("No request recorded")
+				label("No request recorded")
 				return
 			}
 			for _, i := range heldParts(c) {
@@ -111,13 +111,12 @@ func (p *contextPage) breakdown() {
 }
 
 func (p *contextPage) breakdownRow(parts []core.ContextPart, c timeline.Context, i partKind) {
-	a := p.a
 	sign, tokens := partSigns[i], partTokens(c)[i]
 	line := func() {
-		a.mark(sign.mark, sign.ink, contextMarkSize)
+		iconIn(sign.mark, sign.ink, contextMarkSize)
 		inspectionName(sign.name)
-		a.cell(fineThousands(tokens), contextNumberWidth, a.look.text)
-		a.cell(shareText(float64(tokens)/float64(c.TotalTokens)), contextShareWidth, a.look.text2)
+		cell(fineThousands(tokens), contextNumberWidth, colors.text)
+		cell(shareText(float64(tokens)/float64(c.TotalTokens)), contextShareWidth, colors.text2)
 	}
 	// ContextBuilt records one estimate for all notices, with no subcategories.
 	if i == partNotices {
@@ -125,14 +124,14 @@ func (p *contextPage) breakdownRow(parts []core.ContextPart, c timeline.Context,
 			Tooltip(sizeOf(i, tokens)).Children(line)
 		return
 	}
-	a.inspectionRow("breakdown-"+strconv.Itoa(int(i)), sign.name, p.rows.openPart(i), line, func() {
+	inspectionRow("breakdown-"+strconv.Itoa(int(i)), sign.name, p.rows.openPart(i), line, func() {
 		for _, part := range partDetails(parts, i) {
 			ui.Row().Style(s.Height(cardRow), s.Gap(gapLoose)).Children(func() {
 				inspectionName(part.name).Tooltip(part.name)
-				ui.Box().Style(s.Width(contextDetailBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(a.look.fill2)).Children(func() {
+				ui.Box().Style(s.Width(contextDetailBar), s.Height(2*partsRound), s.Radius(partsRound), s.Background(colors.fill2)).Children(func() {
 					ui.Box().Style(s.Width(s.Percent(100*float32(part.tokens)/float32(tokens))), s.Height(s.Fill), s.Radius(partsRound), s.Background(sign.ink))
 				})
-				a.cell(fineThousands(part.tokens), contextNumberWidth, a.look.text2)
+				cell(fineThousands(part.tokens), contextNumberWidth, colors.text2)
 			})
 		}
 	})

@@ -100,7 +100,7 @@ func TestATableFitsTheColumn(t *testing.T) {
 // A cell is measured with its bold words in the weight they are drawn in, also
 // where code stands among them, and what follows them in its own.
 func TestABoldCellIsMeasuredBold(t *testing.T) {
-	th := sampleApp().markdownTheme()
+	th := markdownTheme()
 	width := func(cell string) float32 {
 		return measureTables("| A |\n|---|\n| "+cell+" |\n", th)[0][0]
 	}

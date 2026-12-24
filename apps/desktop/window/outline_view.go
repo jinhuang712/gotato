@@ -52,8 +52,8 @@ func (a *App) outline(v *streamView) {
 		}).Children(func() {
 			a.outlineTicks(o)
 			ui.Column().Children(func() {
-				a.outlineStep(o, -1, iconChevronUp, "Previous message")
-				a.outlineStep(o, 1, iconChevronDown, "Next message")
+				outlineStep(o, -1, iconChevronUp, "Previous message")
+				outlineStep(o, 1, iconChevronDown, "Next message")
 			})
 		})
 	})
@@ -75,14 +75,14 @@ func (a *App) outlineTicks(o *outline) {
 	lines.Children(func() {
 		ui.For(func() []int { return upTo(o.ticks()) }, func(tick int) int { return tick }, func(tick int) {
 			ui.Row().Style(s.Height(tickPitch), s.Padding(0, 0, 0, tickInset)).Children(func() {
-				ui.Box().Style(s.Height(tickThick), s.Radius(tickThick/2), s.Background(a.look.text), tickMotion,
+				ui.Box().Style(s.Height(tickThick), s.Radius(tickThick/2), s.Background(colors.text), tickMotion,
 					s.Opacity(func() float32 { return o.ink(tick) }), s.Width(func() float32 { return o.width(tick) }))
 			})
 		})
 	})
 	a.popups.popover(lines, o.open, func(panel ui.Element) {
-		a.floating(panel, radiusPanel).Style(s.Padding(panelPad), s.Width(outlineWidth), outlineMotion).OnHover(hover)
-		a.outlineList(o)
+		floating(panel, radiusPanel).Style(s.Padding(panelPad), s.Width(outlineWidth), outlineMotion).OnHover(hover)
+		outlineList(o)
 	}, ui.Placement{Side: ui.SideRight, Align: s.Center, Offset: panelGap})
 }
 
@@ -122,13 +122,13 @@ func (o *outline) width(tick int) float32 {
 // outlineList builds the list of the messages, each as its first line. It
 // opens with the one whose line is under the pointer in the middle, which is
 // filled, or else the one in view, and fades toward an end with more.
-func (a *App) outlineList(o *outline) {
+func outlineList(o *outline) {
 	list := ui.List(o.asked.Get, func(message string) string { return message }, func(message string, row ui.ListRow) {
 		here := func() bool { return o.here.Get() == row.Index() }
-		a.menuRowOf("outline-"+message, func() {
+		menuRowOf("outline-"+message, func() {
 			ui.Text(func() string { return o.view.index.Get().title(message) }).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
-		}).Style(s.Width(s.Fill), s.TextColor(a.look.text2), s.When(here, s.TextColor(a.look.text), s.FontWeight(weightMedium)),
-			s.When(func() bool { return o.lit.Get() == row.Index() }, s.Background(a.look.fill2))).
+		}).Style(s.Width(s.Fill), s.TextColor(colors.text2), s.When(here, s.TextColor(colors.text), s.FontWeight(weightMedium)),
+			s.When(func() bool { return o.lit.Get() == row.Index() }, s.Background(colors.fill2))).
 			OnClick(func() { o.goTo(message) })
 	}).RowHeight(menuRow)
 	list.Style(s.Height(func() float32 { return float32(min(len(o.asked.Get()), outlineRows)) * menuRow }))
@@ -150,14 +150,14 @@ func (a *App) outlineList(o *outline) {
 }
 
 // outlineStep builds the button that goes one message up or down.
-func (a *App) outlineStep(o *outline, by int, svg *ui.SVG, label string) {
+func outlineStep(o *outline, by int, svg *ui.SVG, label string) {
 	none := func() bool {
 		o.here.Get()
 		o.view.cv.place.scroll.Y()
 		_, ok := o.step(by)
 		return !ok
 	}
-	a.iconButtonOf(label, svg, label, stepHeight, stepIcon).Disabled(none).Style(s.TextColor(a.look.muted), s.Hover(s.TextColor(a.look.text2)), s.Disabled(s.Opacity(alphaMuted))).
+	iconButtonOf(label, svg, label, stepHeight, stepIcon).Disabled(none).Style(s.TextColor(colors.muted), s.Hover(s.TextColor(colors.text2)), s.Disabled(s.Opacity(alphaMuted))).
 		OnClick(func() {
 			if to, ok := o.step(by); ok {
 				o.goTo(o.asked.Peek()[to])
