@@ -1,8 +1,6 @@
 package window
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -48,8 +46,3 @@ const (
 	partsGap   = 2
 	partsRound = 2
 )
-
-// partsBar and the full meter keep the same scale, category colors and order.
-func (v *cardsView) partsBar(ctx timeline.Context, height float32) ui.Element {
-	return contextMeter(ctx, v.a.picker.windowTokens(), height, nil)
-}

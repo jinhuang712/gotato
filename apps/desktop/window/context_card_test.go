@@ -240,6 +240,7 @@ func TestContextFigure(t *testing.T) {
 		{300, 400_000, "<1% / 400k"},
 		{0, 1_000_000, "0% / 1M"},
 		{48_000, 0, "48k tokens"},
+		{300_000, 200_000, "150% / 200k"},
 	} {
 		figure, of := contextNow{timeline.Context{TotalTokens: c.tokens}, c.window}.figure()
 		if got := figure + " " + of; got != c.want {

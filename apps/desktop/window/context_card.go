@@ -40,12 +40,13 @@ type contextNow struct {
 	window int
 }
 
-// share is how full the model's context window is, from 0 to 1.
-func (n contextNow) share() float32 {
+// share is how full the model's context window is, 1 for a full one. It is more
+// for a request that does not fit, such as one of a model with a larger window.
+func (n contextNow) share() float64 {
 	if n.window == 0 {
 		return 0
 	}
-	return min(1, float32(n.ctx.TotalTokens)/float32(n.window))
+	return float64(n.ctx.TotalTokens) / float64(n.window)
 }
 
 // The shares of the context window at which the card warns.
@@ -56,7 +57,7 @@ const (
 
 // fullInk is the color of how full the context is: calm, amber when it is
 // nearly full and red when it is almost full.
-func fullInk(used float32, calm s.Color) s.Color {
+func fullInk(used float64, calm s.Color) s.Color {
 	switch {
 	case used >= contextFull:
 		return colors.bad
@@ -73,7 +74,7 @@ func (n contextNow) figure() (figure, of string) {
 	if n.window == 0 {
 		return thousands(n.ctx.TotalTokens), "tokens"
 	}
-	return shareText(float64(n.share())), "/ " + thousands(n.window)
+	return shareText(n.share()), "/ " + thousands(n.window)
 }
 
 // contextBody is the height of what a medium or large card of the Context
@@ -105,7 +106,7 @@ func contextCard() cardKind {
 		body: func(a *App, cv *conversation, card CardPref) {
 			ctx := contextOf(cv)
 			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.picker.windowTokens()} }, func(now contextNow) {
-				a.cards.contextFace(card, now)
+				contextFace(card, now)
 			})
 		},
 		tall: func(a *App, card CardPref, _ float32) float32 { return a.cards.contextBody(card) },
@@ -118,7 +119,7 @@ func contextCard() cardKind {
 }
 
 // contextFace builds the card at each size.
-func (v *cardsView) contextFace(card CardPref, now contextNow) {
+func contextFace(card CardPref, now contextNow) {
 	figure, of := now.figure()
 	ink := fullInk(now.share(), colors.text)
 	if card.Size == cardSmall && card.Place == placeSidebar {
@@ -134,7 +135,7 @@ func (v *cardsView) contextFace(card CardPref, now contextNow) {
 		return
 	}
 	headLine(contextTitle, full)
-	bar := v.partsBar(now.ctx, cardBar).Style(s.Margin(cardBarOver, 0, 0, 0))
+	bar := contextMeter(now.ctx, now.window, cardBar, nil).Style(s.Margin(cardBarOver, 0, 0, 0))
 	if card.Size == cardLarge && now.ctx.TotalTokens > 0 {
 		partsGrid(now.ctx)
 	} else {

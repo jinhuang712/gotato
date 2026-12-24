@@ -40,26 +40,27 @@ func (p *contextPage) capacity() {
 		ctx    timeline.Context
 	}
 	ui.DynamicOn(func() reading { return reading{p.limits.Get(), p.ctx.Get()} }, func(m reading) {
-		n, l := m.ctx.TotalTokens, m.limits
+		l := m.limits
 		ui.Column().Style(s.Gap(cardPadY)).Children(func() {
-			capacityHeadline(n, l.window)
+			capacityHeadline(contextNow{m.ctx, l.window})
 			p.capacityBar(m.ctx, l)
-			capacityLegend(n, l)
+			capacityLegend(m.ctx.TotalTokens, l)
 		})
 	})
 }
 
-func capacityHeadline(n, window int) {
+// capacityHeadline builds what the last request held, and how full the window is.
+func capacityHeadline(now contextNow) {
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
-		ui.Text(fineThousands(n)).Style(leadFigure)
+		ui.Text(fineThousands(now.ctx.TotalTokens)).Style(leadFigure)
 		unit := "tokens"
-		if window > 0 {
-			unit = "/ " + fineThousands(window) + " tokens"
+		if now.window > 0 {
+			unit = "/ " + fineThousands(now.window) + " tokens"
 		}
 		ui.Text(unit).Style(s.FontSize(headingSize), s.TextColor(colors.text2))
 		ui.Spacer()
-		if window > 0 {
-			ui.Text(shareText(float64(n)/float64(window))).Style(s.FontSize(contextShare), s.FontWeight(weightMedium), s.TextColor(fullInk(float32(n)/float32(window), colors.text)))
+		if now.window > 0 {
+			ui.Text(shareText(now.share())).Style(s.FontSize(contextShare), s.FontWeight(weightMedium), s.TextColor(fullInk(now.share(), colors.text)))
 		}
 	})
 }
