@@ -111,8 +111,7 @@ func (d *responsesDecoder) delta(event responsesEvent) {
 	case "response.function_call_arguments.delta":
 		d.callAt(event.OutputIndex).arguments += event.Delta
 	case "response.function_call_arguments.done":
-		call := d.callAt(event.OutputIndex)
-		call.arguments, call.whole = event.Arguments, true
+		d.callAt(event.OutputIndex).arguments = event.Arguments
 	}
 }
 

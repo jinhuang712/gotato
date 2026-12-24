@@ -155,22 +155,23 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 	}
 }
 
-// A response that the output limit cut off delivers the calls that finished
-// and drops the one cut short: its arguments are incomplete. The stop stays
-// StopReasonMaxTokens, so the agent learns that the reply was cut off.
-func TestResponsesCutOffDropsTheUnfinishedCallAndReportsMaxTokens(t *testing.T) {
+// A response that the output limit cut off tells the calls that finished, and
+// the one cut short as it came. One that has no call_id yet is left out, since
+// nobody could answer it. The stop stays StopReasonMaxTokens.
+func TestResponsesCutOffTellsEveryCallWithAName(t *testing.T) {
 	name := providerFunctionName("demo.echo")
 	calls, stop := responsesCallsAndStop(t,
 		`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`"}}`,
 		`{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"call_1","name":"`+name+`","arguments":"{\"value\":\"x\"}"}}`,
 		`{"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_2","call_id":"call_2","name":"`+name+`"}}`,
 		`{"type":"response.function_call_arguments.delta","output_index":1,"delta":"{\"value\":\"a long"}`,
+		`{"type":"response.output_item.added","output_index":2,"item":{"type":"function_call","id":"fc_3"}}`,
 		`{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`)
 	if stop != models.StopReasonMaxTokens {
 		t.Fatalf("stop reason = %q, want %q", stop, models.StopReasonMaxTokens)
 	}
-	if len(calls) != 1 || calls[0].ID != "call_1" || string(calls[0].Arguments) != `{"value":"x"}` {
-		t.Fatalf("calls = %+v, want only the finished call", calls)
+	if len(calls) != 2 || string(calls[0].Arguments) != `{"value":"x"}` || calls[1].ID != "call_2" || string(calls[1].Arguments) != `{"value":"a long` {
+		t.Fatalf("calls = %+v, want the finished call and the cut one as it came", calls)
 	}
 }
 

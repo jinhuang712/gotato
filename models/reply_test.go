@@ -151,6 +151,28 @@ func TestADoneOfAnErrorIsRefused(t *testing.T) {
 	}
 }
 
+// The output limit may cut a call off before the first of its arguments, which
+// looks like a call that takes none. The last call of such a reply is left with
+// no arguments, so nobody runs it; the calls before it are whole.
+func TestTheLastCallOfACutReplyRunsOnNoEmptyArguments(t *testing.T) {
+	for stop, want := range map[models.StopReason]string{models.StopReasonMaxTokens: "", models.StopReasonToolCalls: "{}"} {
+		reply := models.NewReplyBuilder(models.Message{}, 0)
+		for _, event := range []models.ModelEvent{
+			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "echo", Arguments: []byte("{}")}},
+			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c2", ToolID: "echo", Arguments: []byte("{}")}},
+			{Kind: models.ModelEventKindDone, StopReason: stop},
+		} {
+			if err := reply.Add(event); err != nil {
+				t.Fatal(err)
+			}
+		}
+		calls := reply.Message().ToolCalls
+		if string(calls[0].Arguments) != "{}" || string(calls[1].Arguments) != want {
+			t.Errorf("a stop of %q: arguments %q and %q, want {} and %q", stop, calls[0].Arguments, calls[1].Arguments, want)
+		}
+	}
+}
+
 // Text with no phase of its provider's is told by the reply it is in. A phase
 // the provider gave stays, and parts text from the text beside it.
 func TestPhaseOfTellsCommentaryFromAnAnswer(t *testing.T) {

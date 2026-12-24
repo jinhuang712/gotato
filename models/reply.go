@@ -1,6 +1,7 @@
 package models
 
 import (
+	"bytes"
 	"cmp"
 	"slices"
 	"strings"
@@ -216,13 +217,30 @@ func (b *ReplyBuilder) addDone(stop StopReason, usage Usage) *RuntimeError {
 	}
 	b.done = true
 	b.message.StopReason = cmp.Or(stop, StopReasonEndTurn)
-	if len(b.message.ToolCalls) > 0 && stop != StopReasonMaxTokens {
+	switch last := len(b.message.ToolCalls) - 1; {
+	case last < 0:
+	case stop == StopReasonMaxTokens:
+		b.message.ToolCalls[last].Arguments = written(b.message.ToolCalls[last].Arguments)
+	default:
 		b.message.StopReason = StopReasonToolCalls
 	}
 	if usage != (Usage{}) {
 		b.message.Usage = usage
 	}
 	return nil
+}
+
+// written is the arguments of a call that the output limit may have cut off, or
+// nil for {}: a Model tells a call that was cut before the first of them like one
+// that takes none. A call with no arguments is refused, and the Model makes it
+// again.
+//
+// [DATA-LOSS] the call would run on none of the arguments the Model was about to write.
+func written(arguments []byte) []byte {
+	if string(bytes.TrimSpace(arguments)) == "{}" {
+		return nil
+	}
+	return arguments
 }
 
 // grow adds n bytes to the reply and refuses the event that would make the

@@ -148,3 +148,40 @@ func TestAPassingErrorAfterTextIsSentAgainForWhoListens(t *testing.T) {
 		}
 	}
 }
+
+// A call that the output limit cut off is told as it came on every wire, so a
+// Session refuses it and the model makes it again. One wire that dropped the
+// call would leave the model to think that it was made.
+func TestACallTheOutputLimitCutOffIsToldAsItCame(t *testing.T) {
+	const cut = `{"path":"a.go","content":"pack`
+	for api, frames := range map[apiKind][]string{
+		APIChatCompletions: {
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"write","arguments":"{\"path\":\"a.go\",\"content\":\"pack"}}]}}]}`,
+			`{"choices":[{"delta":{},"finish_reason":"length"}]}`, `[DONE]`},
+		APIResponses: {
+			`{"type":"response.output_item.added","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"c1","name":"write"}}`,
+			`{"type":"response.function_call_arguments.delta","output_index":0,"delta":"{\"path\":\"a.go\",\"content\":\"pack"}`,
+			`{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`},
+		APIAnthropicMessages: {
+			`{"type":"message_start","message":{"usage":{}}}`,
+			`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"c1","name":"write"}}`,
+			`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"path\":\"a.go\",\"content\":\"pack"}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"message_delta","delta":{"stop_reason":"max_tokens"}}`,
+			`{"type":"message_stop"}`},
+	} {
+		events, done, err := decodeAll(t, newDecoderFor(api), frames)
+		if err != nil || !done || events[len(events)-1].StopReason != models.StopReasonMaxTokens {
+			t.Errorf("%s: done = %v, err = %v, events = %+v", api, done, err, events)
+		}
+		var told []string
+		for _, event := range events {
+			if event.Kind == models.ModelEventKindToolCall {
+				told = append(told, string(event.ToolCall.ID)+" "+string(event.ToolCall.Arguments))
+			}
+		}
+		if len(told) != 1 || told[0] != "c1 "+cut {
+			t.Errorf("%s: calls = %q, want the one call as it came", api, told)
+		}
+	}
+}
