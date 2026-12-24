@@ -234,7 +234,7 @@ func TestStrictDecodeRetryAfterCachedHandlerAndHubCoalescing(t *testing.T) {
 	}
 
 	// Oversized JSON body returns 413 body_too_large.
-	big := `{"workspace":"` + strings.Repeat("x", maxBody+10) + `"}`
+	big := `{"workspace":"` + strings.Repeat("x", contract.MaxBodyBytes+10) + `"}`
 	rec = httptest.NewRecorder()
 	req = httptest.NewRequest(http.MethodPost, contract.RouteSessions, strings.NewReader(big))
 	r.h.Handler().ServeHTTP(rec, req)
@@ -283,7 +283,7 @@ func TestTheApprovalOfAProposalReadsItsBodyAsEveryRoute(t *testing.T) {
 	}{
 		{"no body", "", http.StatusNotFound, string(models.CodeNotFound)},
 		{"a body that is no JSON", "{", http.StatusBadRequest, string(models.CodeInvalidArgument)},
-		{"a body past the bound", `{"body":"` + strings.Repeat("a", maxBody) + `"}`, http.StatusRequestEntityTooLarge, codeBodyTooLarge},
+		{"a body past the bound", `{"body":"` + strings.Repeat("a", contract.MaxBodyBytes) + `"}`, http.StatusRequestEntityTooLarge, codeBodyTooLarge},
 	} {
 		answer, err := r.server.Client().Post(r.server.URL+path(contract.RouteRuleProposalApprove, "p1"), "application/json", strings.NewReader(c.body))
 		if err != nil {

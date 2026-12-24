@@ -214,7 +214,7 @@ func TestForwardSecurityHeadersRedirectsAndBodyLimits(t *testing.T) {
 	}
 
 	// Non-message route enforces 1 MiB limit and answers 413 body_too_large.
-	huge := `{"title":"` + strings.Repeat("a", maxBody+1024) + `"}`
+	huge := `{"title":"` + strings.Repeat("a", contract.MaxBodyBytes+1024) + `"}`
 	reqBig, _ := http.NewRequestWithContext(ctx, http.MethodPost, podB.server.URL+path(contract.RouteTitle, s.ID), strings.NewReader(huge))
 	respBig, err := podB.server.Client().Do(reqBig)
 	if err != nil {

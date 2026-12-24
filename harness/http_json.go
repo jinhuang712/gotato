@@ -15,13 +15,9 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-const (
-	// maxBody is the largest request body the Daemon's routes read.
-	maxBody = 1 << 20
-	// maxMessageBody is the largest body of a request that carries a message,
-	// whose files are in base64.
-	maxMessageBody = 64 << 20
-)
+// maxMessageBody is the largest body of a request that carries a message, whose
+// files are in base64. Any other holds at most contract.MaxBodyBytes.
+const maxMessageBody = 64 << 20
 
 const (
 	// codeBodyTooLarge is the code of a 413, as adapters/http writes it.
@@ -106,7 +102,7 @@ func queryFlag(r *http.Request, name string) bool { return r.URL.Query().Get(nam
 // answers the request itself and reports false when the body is wrong. The routes
 // of the MCP servers read their bodies with it too.
 func DecodeJSON(w http.ResponseWriter, r *http.Request, into any) bool {
-	return decodeUpTo(w, r, maxBody, into)
+	return decodeUpTo(w, r, contract.MaxBodyBytes, into)
 }
 
 // decodeMessage decodes a body that holds a message and its files.

@@ -114,7 +114,7 @@ func exchange(ctx context.Context, socket, method, path string, out any) (http.H
 // it gave one. It is errNoRoute from an older one that has no such route.
 func peerError(socket string, response *http.Response) error {
 	var body errorBody
-	if json.NewDecoder(io.LimitReader(response.Body, maxBody)).Decode(&body) != nil || body.Code == "" {
+	if json.NewDecoder(io.LimitReader(response.Body, contract.MaxBodyBytes)).Decode(&body) != nil || body.Code == "" {
 		return fmt.Errorf("harness: the Daemon on %s answered %s", socket, response.Status)
 	}
 	if body.Message == errNoRoute.Error() {

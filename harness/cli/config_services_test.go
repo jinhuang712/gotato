@@ -120,7 +120,7 @@ func TestServiceConfigRejectsInvalidInputWithoutEchoingIt(t *testing.T) {
 		{"mcp put", `{"name":"demo","env":{"TOKEN":false}} fake-secret`},
 		{"mcp put", `{"name":"demo","command":"ignored"} {"env":{"TOKEN":"fake-secret"}}`},
 		{"mcp put", "null"},
-		{"mcp put", strings.Repeat(" ", maxInputBytes) + "{}"},
+		{"mcp put", strings.Repeat(" ", contract.MaxBodyBytes) + "{}"},
 		{"mcp tool toggle demo example", ""},
 		{"scenarios set", ""},
 	}

@@ -76,7 +76,7 @@ func (h *Harness) streamPlace(r *http.Request) place {
 // passStream passes on the stream as from serves it. It reports false when nobody
 // listens there.
 func (h *Harness) passStream(w http.ResponseWriter, r *http.Request, from place, move context.CancelFunc) bool {
-	answer, handled := sendOn(w, r, from.streaming(), maxBody)
+	answer, handled := sendOn(w, r, from.streaming(), contract.MaxBodyBytes)
 	if answer == nil {
 		return handled
 	}

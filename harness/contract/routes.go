@@ -1,5 +1,9 @@
 package contract
 
+// MaxBodyBytes is the most that a request to the Daemon's routes may hold. One
+// that carries a message may hold more, since its files come with it.
+const MaxBodyBytes = 1 << 20
+
 // The routes the Daemon serves beside the runtime's HTTP contract. A Run
 // started through the runtime's own routes lives as long as its request, so
 // these routes start a Run on the Daemon's side and answer at once.

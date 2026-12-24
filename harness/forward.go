@@ -49,7 +49,7 @@ func (k routeKind) bodyLimit() int64 {
 	if k == routeMessage {
 		return maxMessageBody
 	}
-	return maxBody
+	return contract.MaxBodyBytes
 }
 
 // whereItRuns serves a request for a Session where the Session runs: next when

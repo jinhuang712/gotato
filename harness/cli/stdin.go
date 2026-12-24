@@ -5,25 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-const (
-	mebibyte = 1 << 20
-	// maxInputBytes is the most that the Daemon takes in one request, so more
-	// could not be sent.
-	maxInputBytes = mebibyte
-)
+const mebibyte = 1 << 20
 
-// readInput reads what an operation takes from standard input.
+// readInput reads what an operation takes from standard input to configure the
+// harness. More than a request may hold could not be sent.
 func readInput(stdin io.Reader) ([]byte, error) {
-	data, err := io.ReadAll(io.LimitReader(stdin, maxInputBytes+1))
+	data, err := io.ReadAll(io.LimitReader(stdin, contract.MaxBodyBytes+1))
 	// [SECURITY] stdin can contain secrets, so underlying read errors stay private.
 	if err != nil {
 		return nil, errors.New("could not read configuration from stdin")
 	}
 	// [LIVENESS] limit the amount buffered from a piped input.
-	if len(data) > maxInputBytes {
-		return nil, usagef("stdin exceeds %d MiB", maxInputBytes/mebibyte)
+	if len(data) > contract.MaxBodyBytes {
+		return nil, usagef("stdin exceeds %d MiB", contract.MaxBodyBytes/mebibyte)
 	}
 	return data, nil
 }
