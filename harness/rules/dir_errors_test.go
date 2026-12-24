@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -17,7 +18,7 @@ func TestAProblemNamesItsFileOnce(t *testing.T) {
 	t.Parallel()
 	root, path := ruleOnDisk(t, "---\nnope: 1\n---\nText.\n", 0o644)
 	large := filepath.Join(filepath.Dir(path), "large.md")
-	if err := os.WriteFile(large, make([]byte, maxRuleFileBytes+1), 0o644); err != nil {
+	if err := os.WriteFile(large, make([]byte, promptfile.MaxBytes+1), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	found, problems := dirOf(t, LayerGlobal, root).Scan()
@@ -68,7 +69,7 @@ func TestAStaleRevisionIsToldInOneWay(t *testing.T) {
 // believes to know what it holds.
 func TestAFileTooLargeIsDeletedOnlyAsItIs(t *testing.T) {
 	t.Parallel()
-	root, path := ruleOnDisk(t, strings.Repeat("a", maxRuleFileBytes+1), 0o644)
+	root, path := ruleOnDisk(t, strings.Repeat("a", promptfile.MaxBytes+1), 0o644)
 	dir := dirOf(t, LayerGlobal, root)
 	if err := dir.Delete("own", ExactRevision("known")); !errors.Is(err, ErrConflict) {
 		t.Errorf("Delete with a revision = %v, want ErrConflict", err)

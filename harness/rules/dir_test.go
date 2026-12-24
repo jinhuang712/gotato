@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
+	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 )
 
 // dirOf is the rules directory of layer in root.
@@ -130,7 +131,7 @@ func TestDirSetEnabledChecksSizeLimitAndDeletedConflict(t *testing.T) {
 	if err := os.MkdirAll(rulesDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	nearMax := strings.Repeat("a", maxRuleFileBytes-5)
+	nearMax := strings.Repeat("a", promptfile.MaxBytes-5)
 	if err := os.WriteFile(filepath.Join(rulesDir, "huge.md"), []byte(nearMax), 0o644); err != nil {
 		t.Fatal(err)
 	}

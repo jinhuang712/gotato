@@ -68,12 +68,12 @@ func TestClaudeFileIsTheFallback(t *testing.T) {
 
 func TestALargeRuleFileIsReadInFull(t *testing.T) {
 	l := newLayout(t)
-	size := (64 << 10) + 100
+	const size = 1 << 20
 	body := strings.Repeat("a", size)
 	writeFile(t, filepath.Join(l.workspace, "AGENTS.md"), body)
 	snap := current(t, l.registry(), l.workspace)
 	rule := snap.InstructionFiles[0]
-	if rule.Bytes != int64(size) {
+	if rule.Bytes != size {
 		t.Errorf("rule = %+v, want %d bytes", rule, size)
 	}
 	if !strings.Contains(rendered(snap), body) {

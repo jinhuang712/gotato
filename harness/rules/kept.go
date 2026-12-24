@@ -3,13 +3,13 @@ package rules
 import (
 	"crypto/rand"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
+	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 )
 
 const (
@@ -18,13 +18,11 @@ const (
 	ruleExt = ".md"
 	// tempFileMode is that of a file while it is written.
 	tempFileMode = 0o600
-	// maxRuleFileBytes bounds one rule file, which the model reads whole.
-	maxRuleFileBytes = 256 << 10
 )
 
 var (
 	// errTooLarge is why a file is not read.
-	errTooLarge = invalid("exceeds %d bytes", maxRuleFileBytes)
+	errTooLarge = invalid("%v", promptfile.ErrTooLong)
 	// errIrregular refuses a pipe or a device, and a file that another took the
 	// place of while it was opened.
 	errIrregular = invalid("is not a regular file")
@@ -67,14 +65,14 @@ func (d *openDir) read(slug string) (kept, error) {
 	if err != nil {
 		return kept{}, err
 	}
-	data, err := io.ReadAll(io.LimitReader(f, maxRuleFileBytes+1))
+	content, err := promptfile.Read(f)
+	if errors.Is(err, promptfile.ErrTooLong) {
+		return kept{}, errTooLarge
+	}
 	if err != nil {
 		return kept{}, err
 	}
-	if len(data) > maxRuleFileBytes {
-		return kept{}, errTooLarge
-	}
-	return kept{content: string(data), mode: info.Mode().Perm()}, nil
+	return kept{content: content, mode: info.Mode().Perm()}, nil
 }
 
 // openFile opens a regular file in the directory.
@@ -173,7 +171,7 @@ func (d *openDir) change(slug string, want Revision, edit func(old *string) (str
 	if err != nil || old != nil && content == *old {
 		return r, err
 	}
-	if len(content) > maxRuleFileBytes {
+	if len(content) > promptfile.MaxBytes {
 		return Rule{}, at(path, errTooLarge)
 	}
 	if err := d.write(slug+ruleExt, content, now.mode); err != nil {

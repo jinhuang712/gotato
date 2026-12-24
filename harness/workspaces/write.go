@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
+	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -19,8 +20,6 @@ const (
 	rulesFile = contract.InstructionsFile
 	// maxNameRunes bounds a name, which the instruction repeats.
 	maxNameRunes = 80
-	// maxRulesBytes bounds the rules a change carries and reads back.
-	maxRulesBytes = 256 << 10
 
 	rootMode = 0o700
 	dirMode  = 0o755
@@ -179,8 +178,8 @@ func checkRules(dir string, r *contract.ChangeRules) error {
 	if r == nil {
 		return nil
 	}
-	if len(r.Text) > maxRulesBytes {
-		return fail(ErrInvalid, "the rules are longer than %d bytes", maxRulesBytes)
+	if len(r.Text) > promptfile.MaxBytes {
+		return fail(ErrInvalid, "the rules are longer than %d bytes", promptfile.MaxBytes)
 	}
 	now, err := readRules(dir)
 	if err != nil {
@@ -211,16 +210,19 @@ func writeRules(dir string, r *contract.ChangeRules) error {
 // readRules is the text of AGENTS.md in dir, empty when there is none.
 func readRules(dir string) (string, error) {
 	path := filepath.Join(dir, rulesFile)
-	data, err := os.ReadFile(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	f, err := os.Open(path)
+	if errors.Is(err, fs.ErrNotExist) {
 		return "", nil
-	case err != nil:
-		return "", fmt.Errorf("%s cannot be read: %w", path, err)
-	case len(data) > maxRulesBytes:
-		return "", fmt.Errorf("%s is longer than %d bytes", path, maxRulesBytes)
 	}
-	return string(data), nil
+	if err != nil {
+		return "", fmt.Errorf("%s cannot be read: %w", path, err)
+	}
+	defer func() { _ = f.Close() }()
+	text, err := promptfile.Read(f)
+	if err != nil {
+		return "", fmt.Errorf("%s cannot be read: %w", path, err)
+	}
+	return text, nil
 }
 
 // Remove ends a Workspace: its workspace.json is renamed, and nothing else

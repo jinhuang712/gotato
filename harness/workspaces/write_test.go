@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 )
 
 // A change of the rules carries the text it started from, and is refused as
@@ -48,7 +49,7 @@ func TestRulesChangeNeedsTheTextItStartedFrom(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(info.Dir, "AGENTS.md")); !os.IsNotExist(err) {
 		t.Errorf("empty rules left the file: %v", err)
 	}
-	if err := change("", strings.Repeat("x", maxRulesBytes+1)); !errors.Is(err, ErrInvalid) {
+	if err := change("", strings.Repeat("x", promptfile.MaxBytes+1)); !errors.Is(err, ErrInvalid) {
 		t.Errorf("long rules: %v, want ErrInvalid", err)
 	}
 	if got, _ := d.Get(info.ID); got.Name != "Taxes" {

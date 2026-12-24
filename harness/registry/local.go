@@ -39,8 +39,9 @@ type localSource struct {
 func (l localSource) Load(workspace string) (WorkspaceData, error) {
 	var d WorkspaceData
 	if l.globalDir != "" {
-		d.addInstructions(rules.LayerGlobal, filepath.Join(l.globalDir, contract.InstructionsFile))
-		d.addSkills(rules.LayerGlobal, filepath.Join(l.globalDir, contract.SkillsDir))
+		own := l.tree(l.globalDir)
+		d.addInstructions(rules.LayerGlobal, own, contract.InstructionsFile)
+		d.addSkills(rules.LayerGlobal, own, contract.SkillsDir)
 		d.addRules(rules.LayerGlobal, l.globalDir)
 	}
 	if workspace == "" {
@@ -54,25 +55,35 @@ func (l localSource) Load(workspace string) (WorkspaceData, error) {
 	if !info.IsDir() {
 		return WorkspaceData{}, fmt.Errorf("%s is not a directory", workspace)
 	}
-	d.addFolder(rules.LayerWorkspace, workspace)
+	d.addFolder(rules.LayerWorkspace, l.tree(workspace))
 	d.Folders = d.filesBelow(workspace)
 	if l.named != nil {
 		if named, ok := l.named(workspace); ok {
-			d.addNamed(&named)
+			d.addNamed(l, &named)
 		}
 	}
 	return d, nil
 }
 
+// tree is the folder dir. The person's own is their Global directory and what is
+// below it, such as the directory of a named Workspace.
+func (l localSource) tree(dir string) tree {
+	if l.globalDir == "" {
+		return tree{dir: dir}
+	}
+	rel, err := filepath.Rel(folder.Real(l.globalDir), folder.Real(dir))
+	return tree{dir: dir, own: err == nil && filepath.IsLocal(rel)}
+}
+
 // addNamed adds what the folders a named Workspace binds hold.
-func (d *WorkspaceData) addNamed(named *Named) {
+func (d *WorkspaceData) addNamed(l localSource, named *Named) {
 	d.Named = named
 	d.Problems = append(d.Problems, named.Problems...)
 	for _, f := range named.Folders {
 		if f.Missing {
 			continue
 		}
-		d.addFolder(rules.LayerFolder, f.Dir)
+		d.addFolder(rules.LayerFolder, l.tree(f.Dir))
 		for _, below := range d.filesBelow(f.Dir) {
 			d.Folders = append(d.Folders, filepath.Join(f.Dir, filepath.FromSlash(below)))
 		}
@@ -80,16 +91,17 @@ func (d *WorkspaceData) addNamed(named *Named) {
 }
 
 // addFolder adds what a folder holds for the Agent.
-func (d *WorkspaceData) addFolder(layer rules.Layer, dir string) {
-	d.addInstructions(layer, filepath.Join(dir, contract.InstructionsFile), filepath.Join(dir, fallbackFile))
-	d.addSkills(layer, filepath.Join(dir, contract.FolderSettingsDir, contract.SkillsDir))
-	d.addRules(layer, dir)
+func (d *WorkspaceData) addFolder(layer rules.Layer, t tree) {
+	d.addInstructions(layer, t, contract.InstructionsFile, fallbackFile)
+	d.addSkills(layer, t, filepath.Join(contract.FolderSettingsDir, contract.SkillsDir))
+	d.addRules(layer, t.dir)
 }
 
-// addInstructions adds the first of paths that is there.
-func (d *WorkspaceData) addInstructions(layer rules.Layer, paths ...string) {
-	for _, path := range paths {
-		if text, ok := d.read(path); ok {
+// addInstructions adds the first of the files names of t that can be read.
+func (d *WorkspaceData) addInstructions(layer rules.Layer, t tree, names ...string) {
+	for _, name := range names {
+		path := filepath.Join(t.dir, name)
+		if text, ok := d.read(t, path); ok {
 			d.Instructions = append(d.Instructions, InstructionsDoc{Layer: layer, Path: path, Text: text})
 			return
 		}
@@ -107,10 +119,12 @@ func (d *WorkspaceData) addRules(layer rules.Layer, dir string) {
 	d.Problems = append(d.Problems, problems...)
 }
 
-func (d *WorkspaceData) addSkills(layer rules.Layer, dir string) {
-	entries, err := os.ReadDir(dir)
+// addSkills adds the skills of the folder name of t.
+func (d *WorkspaceData) addSkills(layer rules.Layer, t tree, name string) {
+	dir := filepath.Join(t.dir, name)
+	entries, err := t.entries(dir)
 	// [DATA-LOSS] a skills directory that cannot be read is named, so the person sees why its skills are missing.
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err != nil && !errors.Is(err, errAbsent) {
 		d.addProblem(dir, err)
 	}
 	for _, entry := range entries {
@@ -118,7 +132,7 @@ func (d *WorkspaceData) addSkills(layer rules.Layer, dir string) {
 			continue
 		}
 		path := filepath.Join(dir, entry.Name(), skillFileName)
-		text, ok := d.read(path)
+		text, ok := d.read(t, path)
 		if !ok {
 			continue
 		}
@@ -133,22 +147,14 @@ func (d *WorkspaceData) addSkills(layer rules.Layer, dir string) {
 	}
 }
 
-// read is the text of a regular file, and false when none is there.
-func (d *WorkspaceData) read(path string) (string, bool) {
-	info, err := os.Stat(path)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && !info.Mode().IsRegular() {
-		return "", false
-	}
-	var data []byte
-	if err == nil {
-		data, err = os.ReadFile(path)
-	}
-	// [DATA-LOSS] a file that cannot be read is named, so the person sees why it is missing.
-	if err != nil {
+// read is the text of the file at path in t, and false when none is there.
+func (d *WorkspaceData) read(t tree, path string) (string, bool) {
+	text, err := t.read(path)
+	// [DATA-LOSS] a file that is there and is not read is named, so the person sees why it is missing.
+	if err != nil && !errors.Is(err, errAbsent) {
 		d.addProblem(path, err)
-		return "", false
 	}
-	return string(data), true
+	return text, err == nil
 }
 
 func (d *WorkspaceData) addProblem(path string, err error) {
@@ -158,7 +164,8 @@ func (d *WorkspaceData) addProblem(path string, err error) {
 // problemOf says what is wrong with the file at path, which it names once.
 func problemOf(path string, err error) string {
 	var at *fs.PathError
-	if errors.As(err, &at) && at.Path == path {
+	// The path within a root is relative, and says less than path.
+	if errors.As(err, &at) && (at.Path == path || !filepath.IsAbs(at.Path)) {
 		err = at.Err
 	}
 	return fmt.Sprintf("%s: %v", path, err)
