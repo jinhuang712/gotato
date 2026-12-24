@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -17,7 +18,7 @@ func (a *App) MenuBar() []*mygo.MenuItem {
 		a.barItem("Keyboard Shortcuts", shortcutShortcuts, nil, func() { a.openSettings(pageKeymap) }),
 		a.barItem("Open Daemon Logs", noShortcut, func() bool {
 			return a.status.Get().DataDir != "" && a.opener.open != nil
-		}, func() { a.opener.open(dataPath(a.status.Peek().DataDir, logsDir)) }),
+		}, func() { a.opener.open(dataPath(a.status.Peek().DataDir, contract.DataLogsDir)) }),
 	}}
 	if runtime.GOOS == "darwin" {
 		help.Role = mygo.RoleHelp

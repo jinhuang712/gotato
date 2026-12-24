@@ -14,6 +14,10 @@ const (
 // MaxTaskOutputBytes is the most bytes of a task's output one TaskOutput covers.
 const MaxTaskOutputBytes = 256 << 10
 
+// SignalExitBase is added to the number of a signal to give the exit code of a
+// command that the signal ended, as a shell does.
+const SignalExitBase = 128
+
 // TaskInfo is one background task.
 type TaskInfo struct {
 	ID        string    `json:"id"`
@@ -24,7 +28,10 @@ type TaskInfo struct {
 	StartedAt time.Time `json:"started_at"`
 	EndedAt   time.Time `json:"ended_at,omitzero"`
 	Running   bool      `json:"running"`
-	ExitCode  int       `json:"exit_code"`
+	// ExitCode is how a task that ended did: the code of its command,
+	// SignalExitBase and the signal's number for one a signal ended, and -1 for
+	// one that could not be waited for.
+	ExitCode int `json:"exit_code"`
 }
 
 // TaskList is the answer of GET RouteTasks, newest first.

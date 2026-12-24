@@ -26,10 +26,6 @@ var taskSigns = [taskStates]sign{
 	taskFailed:  {"Failed", iconAlert, colors.bad},
 }
 
-// signalBase is the exit code of a process that a signal ended, with the
-// signal's number added.
-const signalBase = 128
-
 // stopSignals are the signals that someone sends to end a process.
 var stopSignals = []syscall.Signal{syscall.SIGINT, syscall.SIGKILL, syscall.SIGTERM}
 
@@ -41,7 +37,7 @@ func taskStateOf(t contract.TaskInfo) taskState {
 		return taskRuns
 	case t.ExitCode == 0:
 		return taskDone
-	case slices.Contains(stopSignals, syscall.Signal(t.ExitCode-signalBase)):
+	case slices.Contains(stopSignals, syscall.Signal(t.ExitCode-contract.SignalExitBase)):
 		return taskStopped
 	default:
 		return taskFailed

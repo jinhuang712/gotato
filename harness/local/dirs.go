@@ -1,6 +1,10 @@
 package local
 
-import "path/filepath"
+import (
+	"path/filepath"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
 
 // Dirs are the directories a desk's Daemon and its Clients keep their files in.
 type Dirs struct {
@@ -21,8 +25,8 @@ func DirsOf(home string) Dirs {
 	data := filepath.Join(home, ".gotato")
 	return Dirs{
 		Data:   data,
-		Global: filepath.Join(home, ".config", "gotato"),
+		Global: filepath.Join(home, filepath.FromSlash(contract.HomeGlobalDir)),
 		Run:    filepath.Join(data, "run"),
-		Logs:   filepath.Join(data, "logs"),
+		Logs:   filepath.Join(data, contract.DataLogsDir),
 	}
 }

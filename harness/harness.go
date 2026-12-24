@@ -402,7 +402,7 @@ func (h *Harness) openStore() error {
 		h.store = store.Store{Records: mem, Liveness: mem}
 		return nil
 	}
-	files, err := store.NewFileStore(filepath.Join(h.cfg.DataDir, "sessions"))
+	files, err := store.NewFileStore(filepath.Join(h.cfg.DataDir, contract.DataSessionsDir))
 	if err != nil {
 		return fmt.Errorf("harness: open the store: %w", err)
 	}

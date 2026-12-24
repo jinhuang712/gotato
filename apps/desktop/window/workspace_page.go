@@ -89,7 +89,7 @@ func (s *spaceState) loadSkills(p *spacePage) {
 	}, func(catalog contract.Catalog, err error) {
 		// [LIMITATION] skills that could not be read stay away: the view is asked for them again as it opens.
 		if err == nil {
-			p.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == layerGlobal }))
+			p.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == contract.RuleScopeGlobal }))
 		}
 	})
 }

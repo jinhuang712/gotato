@@ -5,14 +5,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-)
 
-// The folders the Settings view points at, under the Daemon's data folder.
-const (
-	// sessionsDir and logsDir are where the Daemon keeps the conversations
-	// and its log, in its data folder.
-	sessionsDir = "sessions"
-	logsDir     = "logs"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // globalDir is the configuration folder: what the Daemon says, else the one
@@ -22,7 +16,7 @@ func (a *App) globalDir() string {
 	if dir := a.status.Get().GlobalDir; dir != "" {
 		return dir
 	}
-	return filepath.Join(a.cfg.Home, ".config", "gotato")
+	return filepath.Join(a.cfg.Home, filepath.FromSlash(contract.HomeGlobalDir))
 }
 
 // aboutPage says which version runs and where the app keeps its files: the
@@ -37,7 +31,7 @@ func (a *App) aboutPage() {
 					ui.Text(st.Version).Selectable().Style(style.FontSize(sizeUI), style.TextColor(colors.text2), style.FontFeatures("tnum"), style.SingleLine(true))
 				})
 			}
-			sessions, logs := dataPath(st.DataDir, sessionsDir), dataPath(st.DataDir, logsDir)
+			sessions, logs := dataPath(st.DataDir, contract.DataSessionsDir), dataPath(st.DataDir, contract.DataLogsDir)
 			for _, f := range []struct{ key, name, path string }{
 				{"sessions", "Conversations", sessions}, {"logs", "Logs", logs}, {"config", "Configuration", a.globalDir()},
 			} {

@@ -2,16 +2,29 @@ package contract
 
 import "time"
 
+// The directories a Daemon keeps its files in.
+const (
+	// DataSessionsDir is the directory of Status.DataDir that holds the Sessions.
+	DataSessionsDir = "sessions"
+	// DataLogsDir is the directory of Status.DataDir that holds the Daemon's log.
+	DataLogsDir = "logs"
+	// HomeGlobalDir is where Status.GlobalDir is under a home directory, with a
+	// slash between its parts.
+	HomeGlobalDir = ".config/gotato"
+)
+
 // Status is what the Daemon says about itself.
 type Status struct {
 	PID       int       `json:"pid"`
 	Version   string    `json:"version"`
 	StartedAt time.Time `json:"started_at"`
 	Socket    string    `json:"socket"`
-	DataDir   string    `json:"data_dir"`
-	GlobalDir string    `json:"global_dir"`
-	Draining  bool      `json:"draining"`
-	Leases    Leases    `json:"leases"`
+	// DataDir holds what the Daemon writes, and GlobalDir the person's
+	// configuration.
+	DataDir   string `json:"data_dir"`
+	GlobalDir string `json:"global_dir"`
+	Draining  bool   `json:"draining"`
+	Leases    Leases `json:"leases"`
 	// Running are the Sessions with a Run in flight in this Daemon.
 	Running []RunningSession `json:"running,omitempty"`
 	// Paused are the IDs of those of Running that a person paused with the helpers

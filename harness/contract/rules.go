@@ -8,10 +8,14 @@ const ExperimentalFile = "experimental.json"
 // ToolRemember is the ID of the experimental non-blocking rule proposal tool.
 const ToolRemember = "remember"
 
-// Rule scopes and proposal actions/statuses.
+// Rule scopes, priorities and proposal actions/statuses.
 const (
 	RuleScopeGlobal    = "global"
 	RuleScopeWorkspace = "workspace"
+
+	RulePriorityHigh   = "high"
+	RulePriorityNormal = "normal"
+	RulePriorityLow    = "low"
 
 	ProposalActionCreate  = "create"
 	ProposalActionUpdate  = "update"

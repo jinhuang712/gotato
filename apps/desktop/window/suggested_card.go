@@ -124,7 +124,7 @@ func (p suggestion) sameText() bool {
 
 // rulePriorities are the priorities of a rule that are not the normal one, in
 // words.
-var rulePriorities = map[string]string{"high": "high priority", "low": "low priority"}
+var rulePriorities = map[string]string{contract.RulePriorityHigh: "high priority", contract.RulePriorityLow: "low priority"}
 
 // weight says how much a suggested rule counts, and nothing when that is as much
 // as most do or the rule is turned off.

@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // Layer names the configuration layer a rule comes from.
@@ -19,9 +21,9 @@ type Layer string
 
 const (
 	// LayerGlobal applies across every Session from the user's global rules directory.
-	LayerGlobal Layer = "global"
+	LayerGlobal Layer = contract.RuleScopeGlobal
 	// LayerWorkspace applies to a Session's bound plain folder or named Workspace.
-	LayerWorkspace Layer = "workspace"
+	LayerWorkspace Layer = contract.RuleScopeWorkspace
 	// LayerFolder applies to a folder bound by a named Workspace.
 	LayerFolder Layer = "folder"
 )
@@ -31,11 +33,11 @@ type Priority string
 
 const (
 	// PriorityHigh is the highest priority tier.
-	PriorityHigh Priority = "high"
+	PriorityHigh Priority = contract.RulePriorityHigh
 	// PriorityNormal is the default priority tier.
-	PriorityNormal Priority = "normal"
+	PriorityNormal Priority = contract.RulePriorityNormal
 	// PriorityLow is the lowest priority tier.
-	PriorityLow Priority = "low"
+	PriorityLow Priority = contract.RulePriorityLow
 )
 
 // maxSlugLen bounds a rule filename stem so paths stay portable across OSes.

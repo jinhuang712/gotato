@@ -96,13 +96,6 @@ func (s *spaceState) byID(id string) (contract.WorkspaceInfo, bool) {
 	return contract.WorkspaceInfo{}, false
 }
 
-// The layers of the rules and skills that every folder shares, and that a
-// Workspace has of its own.
-const (
-	layerGlobal    = "global"
-	layerWorkspace = "workspace"
-)
-
 // givenRulesOf reports whether a conversation is given the rules of folder: it
 // works in that very folder, or in a named Workspace that binds it. A folder
 // under another is not given the rules of the one over it.

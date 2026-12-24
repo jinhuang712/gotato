@@ -6,8 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
@@ -52,7 +54,7 @@ func TestAGroupThatIgnoresTheFirstSignalIsKilled(t *testing.T) {
 	if !g.Stop() {
 		t.Fatal("the group did not end")
 	}
-	if code := g.ExitCode(); code != signalExitBase+9 {
+	if code := g.ExitCode(); code != contract.SignalExitBase+int(syscall.SIGKILL) {
 		t.Errorf("exit code = %d, want that of SIGKILL", code)
 	}
 }

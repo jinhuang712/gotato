@@ -19,7 +19,7 @@ const (
 )
 
 // rulesFolder is where a place keeps its rules, a file each.
-const rulesFolder = ".gotato/rules"
+const rulesFolder = contract.FolderSettingsDir + "/" + contract.RulesDir
 
 // rulesSection builds the rules of a Workspace: the field, and under it the
 // line that says why they are not saved, when something is wrong. The rules

@@ -68,9 +68,9 @@ func (s *spaceState) closeButton() {
 	iconButton("close-workspace", iconClose, "Close").Style(style.Margin((spaceNameHeight-controlHeight)/2, 0, 0, 0)).OnClick(s.a.panes.close)
 }
 
-// skillsSection builds the skills of the Workspace and of its folders, as
-// the Skills page of Settings draws them, without the global ones. Each says
-// where it comes from by a name the person knows, and by no path.
+// skillsSection builds the skills of the Workspace and of its folders, without
+// the global ones. Each says where it comes from by a name the person knows, and
+// by no path.
 func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 	section("Skills", func() {
 		ui.Dynamic(func() {
@@ -92,7 +92,7 @@ func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.Workspac
 // skillHome names where a skill of a Workspace comes from: the bound folder
 // that holds it, or the Workspace itself.
 func (s *spaceState) skillHome(sk contract.SkillInfo, w contract.WorkspaceInfo) string {
-	if folder, ok := s.folderIn(w, filepath.Dir(sk.Path)); ok && sk.Layer != layerWorkspace {
+	if folder, ok := s.folderIn(w, filepath.Dir(sk.Path)); ok && sk.Layer != contract.RuleScopeWorkspace {
 		return filepath.Base(folder)
 	}
 	return "Workspace"

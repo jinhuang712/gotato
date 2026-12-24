@@ -7,16 +7,13 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-const (
-	// killGrace is how long a group has to end after each signal that asks or
-	// makes it to.
-	killGrace = 2 * time.Second
-	// signalExitBase is added to a signal's number to give the exit code of a
-	// command it ended, as a shell does.
-	signalExitBase = 128
-)
+// killGrace is how long a group has to end after each signal that asks or makes
+// it to.
+const killGrace = 2 * time.Second
 
 // Group is a command that runs, with every process it started and left in its
 // group.
@@ -59,15 +56,15 @@ func (g *Group) Gone() <-chan struct{} { return g.gone }
 // Err is what the wait for the command that Exited gave, as exec.Cmd.Wait has it.
 func (g *Group) Err() error { return g.err }
 
-// ExitCode is the exit code of the command that Exited, 128 plus the signal for
-// one a signal ended. It is -1 for one that could not be waited for.
+// ExitCode is the exit code of the command that Exited, as contract.TaskInfo
+// gives it.
 func (g *Group) ExitCode() int {
 	state := g.cmd.ProcessState
 	if state == nil {
 		return -1
 	}
 	if status, ok := state.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-		return signalExitBase + int(status.Signal())
+		return contract.SignalExitBase + int(status.Signal())
 	}
 	return state.ExitCode()
 }
