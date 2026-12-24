@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
+	"github.com/jinhuang712/gotato/harness/internal/picture/picturetest"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -22,7 +24,7 @@ func TestViewRefusesHEICOffMacOS(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	s.system = "linux"
 	writeFile(t, filepath.Join(ws, "photo.heic"), heicHead)
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "photo.heic"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "photo.heic"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "is a HEIC image, and view converts one only on macOS", `"$GOTATO_SCRATCHPAD/photo.jpg"`)
 }
@@ -36,14 +38,14 @@ func TestViewConvertsHEIC(t *testing.T) {
 		t.Skip("no sips")
 	}
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.png", encodePNG(t, gradient(64, 48)))
+	writeImage(t, ws, "photo.png", picturetest.PNG(t, picturetest.Gradient(64, 48)))
 	heic := filepath.Join(ws, "photo.heic")
 	if out, err := exec.Command("sips", "-s", "format", "heic", filepath.Join(ws, "photo.png"), "--out", heic).CombinedOutput(); err != nil {
 		t.Skipf("sips cannot write HEIC here: %v: %s", err, out)
 	}
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "photo.heic"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "photo.heic"})
 	img := images(t, r)[0]
-	if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 48 || r.Content[1].MIMEType != mimeJPEG {
+	if img.Bounds().Dx() != 64 || img.Bounds().Dy() != 48 || r.Content[1].MIMEType != picture.MIMEJPEG {
 		t.Fatalf("sent %s %v, want a 64×48 JPEG", r.Content[1].MIMEType, img.Bounds())
 	}
 	wantContains(t, r, "photo.heic: JPEG converted from HEIC, 64×48 pixels.")
@@ -60,15 +62,16 @@ func webpChunk(fourCC string, data []byte) []byte {
 // A WebP goes as it is, without its Exif chunk, its flags and size to match.
 func TestViewWebPWithoutExif(t *testing.T) {
 	s, ws := newTestSandbox(t)
+	const metadataFlags = 0x08 | 0x04
 	vp8x := []byte{0x08, 0, 0, 0, 63, 1, 0, 199, 0, 0} // the Exif flag, then 320-1 and 200-1
 	body := append(append([]byte("WEBP"), webpChunk("VP8X", vp8x)...), webpChunk("EXIF", []byte("GPS!"))...)
 	file := append(binary.LittleEndian.AppendUint32([]byte("RIFF"), uint32(len(body))), body...)
 	writeImage(t, ws, "pic.webp", file)
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "pic.webp"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "pic.webp"})
 	wantStatus(t, r, models.ToolResultStatusOK)
 	sent := r.Content[1].Data
-	if r.Content[1].MIMEType != mimeWebP || bytes.Contains(sent, []byte("GPS!")) || sent[20]&webpMetadataFlags != 0 ||
-		int(binary.LittleEndian.Uint32(sent[4:])) != len(sent)-webpChunkHead {
+	if r.Content[1].MIMEType != picture.MIMEWebP || bytes.Contains(sent, []byte("GPS!")) || sent[20]&metadataFlags != 0 ||
+		int(binary.LittleEndian.Uint32(sent[4:])) != len(sent)-8 {
 		t.Fatalf("sent %s % x, want the WebP without its Exif", r.Content[1].MIMEType, sent)
 	}
 	wantContains(t, r, "pic.webp: WebP, 320×200 pixels.")
@@ -96,7 +99,7 @@ func TestViewSaysWhyAWebPIsNotSent(t *testing.T) {
 		s.system = c.system
 		c.change(s)
 		writeImage(t, ws, "big.webp", large)
-		r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "big.webp"})
+		r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "big.webp"})
 		wantStatus(t, r, models.ToolResultStatusFailed)
 		wantContains(t, r, "is a WebP image, which view sends here only as it is", c.wants)
 		if strings.Contains(textOf(r), "are supported") {
@@ -111,7 +114,7 @@ func TestViewSendsNoWebPWithoutASize(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	s.system = "linux"
 	writeImage(t, ws, "broken.webp", webpFile("VP8 ", []byte{0, 0}))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "broken.webp"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "broken.webp"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "states no size")
 }

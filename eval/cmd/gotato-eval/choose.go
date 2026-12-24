@@ -30,9 +30,8 @@ var triggers = []trigger{
 	// How view sends an image: its rule, its formats, its cutting and its text.
 	{
 		paths: []string{
-			"harness/sandbox/view", "harness/sandbox/image", "harness/sandbox/detail",
-			"harness/sandbox/region", "harness/sandbox/tiles", "harness/sandbox/picture",
-			"harness/sandbox/png", "harness/sandbox/jpeg", "harness/sandbox/exif", "harness/sandbox/webp",
+			"harness/sandbox/view", "harness/sandbox/detail", "harness/sandbox/region", "harness/sandbox/tiles",
+			"harness/internal/picture/", "harness/images",
 		},
 		suites: []string{"image"},
 	},

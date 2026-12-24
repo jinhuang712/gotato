@@ -1,6 +1,10 @@
 package sandbox
 
-import "image"
+import (
+	"image"
+
+	"github.com/jinhuang712/gotato/harness/internal/picture"
+)
 
 const (
 	// maxTiles is the most tiles view cuts an image into.
@@ -29,7 +33,7 @@ func tileStarts(total, n, length int) []int {
 
 // planTiles cuts area into the fewest tiles that each fit l, in rows from the
 // top left, or returns nil when that takes more than maxTiles.
-func planTiles(area image.Rectangle, l imageLimits) []image.Rectangle {
+func planTiles(area image.Rectangle, l picture.Limits) []image.Rectangle {
 	w, h := area.Dx(), area.Dy()
 	for count := 1; count <= maxTiles; count++ {
 		for cols := 1; cols <= count; cols++ {
@@ -38,7 +42,7 @@ func planTiles(area image.Rectangle, l imageLimits) []image.Rectangle {
 			}
 			rows := count / cols
 			tw, th := tileLength(w, cols), tileLength(h, rows)
-			if l.fits(tw, th) {
+			if l.Fits(tw, th) {
 				return gridOf(area, cols, rows, image.Pt(tw, th))
 			}
 		}

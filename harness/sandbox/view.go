@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
 	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -15,7 +16,7 @@ import (
 // viewTool is the view tool, held to one model's limits.
 type viewTool struct {
 	s      *Sandbox
-	limits imageLimits
+	limits picture.Limits
 	// blind marks the view of a model that takes no images: it says what
 	// the file is and sends no image.
 	blind bool
@@ -25,13 +26,13 @@ type viewTool struct {
 // longest edge and the most pixels of an image the model reads in full. Zero
 // takes 1568 and 1,150,000.
 func (s *Sandbox) View(edgePixels, pixels int) models.Tool {
-	return viewTool{s: s, limits: limitsOf(edgePixels, pixels)}
+	return viewTool{s: s, limits: picture.LimitsOf(edgePixels, pixels)}
 }
 
 // BlindView returns the view tool for a model that takes no images: it
 // answers the file's format and size, and that the model cannot see it.
 func (s *Sandbox) BlindView() models.Tool {
-	return viewTool{s: s, limits: limitsOf(0, 0), blind: true}
+	return viewTool{s: s, limits: picture.LimitsOf(0, 0), blind: true}
 }
 
 // Spec describes view, with the limit of its model in the description.
@@ -56,9 +57,25 @@ type shot struct {
 	detail bool
 }
 
+// encodeArea is the first image of a call: part, shrunk to fit l when it does
+// not, or enlarged factor times, and encoded as mime, or as a JPEG when that
+// takes more than the bytes of l.
+func encodeArea(part *image.RGBA, factor int, mime string, l picture.Limits) (shot, error) {
+	area := part.Bounds()
+	width, height := l.Fit(area.Dx(), area.Dy())
+	if factor > 1 {
+		width, height = area.Dx()*factor, area.Dy()*factor
+		part = picture.Enlarge(part, width, height)
+	} else {
+		part = picture.Shrink(part, width, height)
+	}
+	data, sent, err := picture.EncodeWithin(part, mime, l.Bytes)
+	return shot{area: area, width: width, height: height, mime: sent, data: data}, err
+}
+
 // reply is what a call answers: the picture, and the images of it to send.
 type reply struct {
-	pic   picture
+	pic   picture.Picture
 	shots []shot
 	// inParts is set when the image is sent as its parts at scale 1, in
 	// place of itself shrunk.
@@ -121,8 +138,8 @@ func (v *viewing) run(ctx context.Context, f file) (reply, string) {
 	if s, sent := v.passThrough(pic); sent {
 		return reply{pic: pic, shots: withDetailOfFile(pic, s, v.t.limits)}, ""
 	}
-	if pic.format.mime == mimeWebP {
-		if pic, failure = v.convert(ctx, f.path, pic.format.name); failure != "" {
+	if pic.Format.MIME == picture.MIMEWebP {
+		if pic, failure = v.convert(ctx, f.path, pic.Format.Name); failure != "" {
 			return reply{}, failure
 		}
 	}
@@ -131,63 +148,62 @@ func (v *viewing) run(ctx context.Context, f file) (reply, string) {
 
 // load reads the image of f, converting a format a model does not take. The
 // picture has a size.
-func (v *viewing) load(ctx context.Context, f file) (picture, string) {
+func (v *viewing) load(ctx context.Context, f file) (picture.Picture, string) {
 	path := f.path
 	// The head tells what the file is, so a file that is no image, of any size, is not read whole.
-	head, err := readHead(path, headBytes)
+	head, err := readHead(path, picture.HeadBytes)
 	if err != nil {
-		return picture{}, v.t.s.describeUnreadable(path, err)
+		return picture.Picture{}, v.t.s.describeUnreadable(path, err)
 	}
-	format := sniffImage(head)
+	format := picture.Sniff(head)
 	switch {
-	case format.foreign:
-		return v.convert(ctx, path, format.name)
-	case format.mime == "":
-		return picture{}, v.t.s.describeNoImage(path)
+	case format.Foreign:
+		return v.convert(ctx, path, format.Name)
+	case format.MIME == "":
+		return picture.Picture{}, v.t.s.describeNoImage(path)
 	}
 	data, _, err := readWhole(f.path)
 	if err != nil {
-		return picture{}, v.t.s.describeUnreadable(path, err)
+		return picture.Picture{}, v.t.s.describeUnreadable(path, err)
 	}
-	pic, err := pictureOf(data, format)
+	pic, err := picture.Of(data, format)
 	switch {
 	case err == nil:
 		return pic, ""
-	case format.mime == mimeWebP && v.t.s.converts():
+	case format.MIME == picture.MIMEWebP && v.t.s.converts():
 		// The converter may still read a file whose header view cannot.
-		return v.convert(ctx, path, format.name)
+		return v.convert(ctx, path, format.Name)
 	}
-	return picture{}, v.describeUndecodable(format, err)
+	return picture.Picture{}, v.describeUndecodable(format, err)
 }
 
 // describeUndecodable says why the image of the call, a file of format, is not
 // shown.
-func (v *viewing) describeUndecodable(format imageFormat, err error) string {
-	return fmt.Sprintf("Cannot decode the %s image %s: %v.", format.name, v.args.Path, err)
+func (v *viewing) describeUndecodable(format picture.Format, err error) string {
+	return fmt.Sprintf("Cannot decode the %s image %s: %v.", format.Name, v.args.Path, err)
 }
 
 // area is the part of pic the call shows, in its pixels: its region, or the
 // whole image.
-func (v *viewing) area(pic picture) image.Rectangle {
+func (v *viewing) area(pic picture.Picture) image.Rectangle {
 	if v.args.Region == nil {
-		return image.Rect(0, 0, pic.width, pic.height)
+		return image.Rect(0, 0, pic.Width, pic.Height)
 	}
-	return pixelsOf(*v.args.Region, pic.width, pic.height)
+	return pixelsOf(*v.args.Region, pic.Width, pic.Height)
 }
 
 // passThrough sends the file itself, its metadata dropped, when the call
 // asks for the whole image, the model reads it as it is stored, and a result
 // holds its bytes; sent is false when the image must be decoded first.
-func (v *viewing) passThrough(p picture) (s shot, sent bool) {
-	if v.args.Region != nil || p.orientation != orientationUpright || p.format.mime == mimeGIF || !v.t.limits.fits(p.width, p.height) {
+func (v *viewing) passThrough(p picture.Picture) (s shot, sent bool) {
+	if v.args.Region != nil {
 		return shot{}, false
 	}
-	data, ok := stripMetadata(p.data, p.format.mime)
-	// A JPEG or PNG it cannot walk is decoded instead, which drops its metadata too, and so is one of too many bytes.
-	if !ok || len(data) > v.t.limits.bytes {
+	data, ok := p.AsIs(v.t.limits)
+	if !ok {
 		return shot{}, false
 	}
-	return shot{area: v.area(p), width: p.width, height: p.height, mime: p.format.mime, data: data}, true
+	return shot{area: v.area(p), width: p.Width, height: p.Height, mime: p.Format.MIME, data: data}, true
 }
 
 // render decodes p and returns the images of the call's area to send: the
@@ -195,26 +211,26 @@ func (v *viewing) passThrough(p picture) (s shot, sent bool) {
 // detail, when they are few; or, when the shrinking loses more, the parts that
 // hold the detail at scale 1: in its place when they are all of it, and after
 // it otherwise, when those are few.
-func (v *viewing) render(p picture) (reply, string) {
-	img, err := p.decode()
+func (v *viewing) render(p picture.Picture) (reply, string) {
+	img, err := p.Decode()
 	switch {
-	case errors.Is(err, errTooManyPixels):
+	case errors.Is(err, picture.ErrTooManyPixels):
 		return reply{}, v.t.s.describeTooManyPixels(v.args.Path, p)
 	case err != nil:
-		return reply{}, v.describeUndecodable(p.format, err)
+		return reply{}, v.describeUndecodable(p.Format, err)
 	}
 	area, factor := v.area(p), 1
 	// A small region is sent enlarged, so a model does not enlarge it with a command; a whole image is sent as it is.
 	if v.args.Region != nil {
 		factor = regionFactor(area, v.t.limits)
 	}
-	first, err := encodeArea(partOf(img, area), factor, p.sendMIME(), v.t.limits)
+	first, err := encodeArea(picture.PartOf(img, area), factor, p.SendMIME(), v.t.limits)
 	if err != nil {
 		return reply{}, fmt.Sprintf("Cannot encode %s: %v.", v.args.Path, err)
 	}
 	// [LIMITATION] the runtime drops a result whose Message passes its limit, and a JPEG below the lower quality reads worse than a smaller region.
-	if len(first.data) > v.t.limits.bytes {
-		return reply{}, v.t.s.describeTooManyBytes(v.args.Path, first, v.t.limits.bytes)
+	if len(first.data) > v.t.limits.Bytes {
+		return reply{}, v.t.s.describeTooManyBytes(v.args.Path, first, v.t.limits.Bytes)
 	}
 	shots, lost := withDetail(img, first, v.t.limits)
 	answer := reply{pic: p, shots: shots}
@@ -246,7 +262,7 @@ func (v *viewing) withParts(answer reply, img *image.RGBA, lost []image.Rectangl
 		}
 	} else if len(held) < maxSentParts {
 		// With the image before them, the parts that hold detail are then no more images than an image in parts.
-		if detail := detailShots(img, held, 1, first.mime, v.t.limits.bytes-len(first.data)); detail != nil {
+		if detail := detailShots(img, held, 1, first.mime, v.t.limits.Bytes-len(first.data)); detail != nil {
 			answer.shots = append(answer.shots, detail...)
 			return answer
 		}
@@ -259,7 +275,7 @@ func (v *viewing) withParts(answer reply, img *image.RGBA, lost []image.Rectangl
 // describes it.
 func (v *viewing) result(answer reply, meta map[string]string) models.ToolResult {
 	if v.t.blind {
-		return tool.OK(answer.pic.describe(v.args.Path)+"\n"+blindNotShown, meta)
+		return tool.OK(describePicture(answer.pic, v.args.Path)+"\n"+blindNotShown, meta)
 	}
 	lines, shots := v.describe(answer), answer.shots
 	// A call that inspects is worked out as the call without it, so its answer is what that call sends.

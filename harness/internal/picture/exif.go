@@ -1,4 +1,4 @@
-package sandbox
+package picture
 
 import (
 	"encoding/binary"
@@ -15,13 +15,13 @@ const (
 
 // exifOrientation reads the orientation tag of IFD0 of a TIFF structure, or
 // 0 when it has none.
-func exifOrientation(tiff []byte) orientation {
+func exifOrientation(tiff []byte) Orientation {
 	order := tiffOrder(tiff)
 	if order == nil {
 		return 0
 	}
 	value, ok := ifd0Value(tiff, order, tiffTagOrientation)
-	if o := orientation(value); ok && o >= orientationUpright && o <= orientationLast {
+	if o := Orientation(value); ok && o >= Upright && o <= orientationLast {
 		return o
 	}
 	return 0

@@ -10,40 +10,18 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
-	"image/png"
-	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
+	"github.com/jinhuang712/gotato/harness/internal/picture/picturetest"
 	"github.com/jinhuang712/gotato/models"
 )
-
-// gradient is a width×height image whose red is x and green is y, mod 256.
-func gradient(width, height int) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, width, height))
-	for y := range height {
-		for x := range width {
-			img.SetRGBA(x, y, color.RGBA{uint8(x), uint8(y), 0, 255})
-		}
-	}
-	return img
-}
-
-// encodePNG encodes img as a PNG.
-func encodePNG(t *testing.T, img image.Image) []byte {
-	t.Helper()
-	var out bytes.Buffer
-	if err := png.Encode(&out, img); err != nil {
-		t.Fatal(err)
-	}
-	return out.Bytes()
-}
 
 // encodeJPEG encodes img as a JPEG with segments put right after its SOI.
 func encodeJPEG(t *testing.T, img image.Image, segments ...[]byte) []byte {
@@ -56,6 +34,15 @@ func encodeJPEG(t *testing.T, img image.Image, segments ...[]byte) []byte {
 	return append(append(data[:2:2], bytes.Join(segments, nil)...), data[2:]...)
 }
 
+// The markers of the JPEG segments that the tests write, and the EXIF tag of an
+// image's orientation.
+const (
+	exifMarker     = 0xE1
+	iccMarker      = 0xE2
+	commentMarker  = 0xFE
+	orientationTag = 0x0112
+)
+
 // jpegSegmentOf is a JPEG segment of marker with body.
 func jpegSegmentOf(marker byte, body []byte) []byte {
 	seg := []byte{0xFF, marker, 0, 0}
@@ -66,7 +53,7 @@ func jpegSegmentOf(marker byte, body []byte) []byte {
 // exifOf is an Exif APP1 segment whose IFD0 holds entries, each a tag and
 // a SHORT value, big-endian.
 func exifOf(entries map[uint16]uint16) []byte {
-	return jpegSegmentOf(jpegAPP1, append([]byte("Exif\x00\x00"), exifTIFF(entries)...))
+	return jpegSegmentOf(exifMarker, append([]byte("Exif\x00\x00"), exifTIFF(entries)...))
 }
 
 // exifTIFF is the TIFF structure of EXIF data whose IFD0 holds entries, as a
@@ -98,16 +85,16 @@ func withPNGChunk(data, chunk []byte) []byte {
 }
 
 // view calls the view tool of s, held to limits, with args.
-func view(t *testing.T, s *Sandbox, limits imageLimits, args contract.ViewArgs) models.ToolResult {
+func view(t *testing.T, s *Sandbox, limits picture.Limits, args contract.ViewArgs) models.ToolResult {
 	t.Helper()
 	raw, err := json.Marshal(args)
 	if err != nil {
 		t.Fatal(err)
 	}
 	use := models.ToolUse{SessionID: testSession, CallID: "c1", ToolID: contract.ToolView, Arguments: raw}
-	tool := viewTool{s: s, limits: limitsOf(limits.edge, limits.pixels)}
-	if limits.bytes > 0 {
-		tool.limits.bytes = limits.bytes
+	tool := viewTool{s: s, limits: picture.LimitsOf(limits.Edge, limits.Pixels)}
+	if limits.Bytes > 0 {
+		tool.limits.Bytes = limits.Bytes
 	}
 	r, err := tool.Execute(context.Background(), use, nil)
 	if err != nil {
@@ -152,11 +139,11 @@ func writeImage(t *testing.T, ws, name string, data []byte) {
 // A small PNG goes as it is, without its text chunks.
 func TestViewSmallPNGWithoutMetadata(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	clean := encodePNG(t, gradient(10, 6))
+	clean := picturetest.PNG(t, picturetest.Gradient(10, 6))
 	writeImage(t, ws, "small.png", withPNGChunk(clean, pngChunk("tEXt", []byte("Author\x00someone"))))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "small.png"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "small.png"})
 	images(t, r)
-	if r.Content[1].MIMEType != mimePNG || !bytes.Equal(r.Content[1].Data, clean) {
+	if r.Content[1].MIMEType != picture.MIMEPNG || !bytes.Equal(r.Content[1].Data, clean) {
 		t.Fatalf("sent %s of %d bytes, want the PNG without its tEXt chunk", r.Content[1].MIMEType, len(r.Content[1].Data))
 	}
 	wantContains(t, r, "small.png: PNG, 10×6 pixels.", "Image 1, the whole image, sent at 10×6 (scale 1).")
@@ -195,11 +182,11 @@ func wantUprightHalves(t *testing.T, r models.ToolResult) {
 // A JPEG of EXIF orientation 6 is sent turned upright: its left half on top.
 func TestViewTurnsJPEGUpright(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "turned.jpg", encodeJPEG(t, sidewaysHalves(), exifOf(map[uint16]uint16{tiffTagOrientation: 6})))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "turned.jpg"})
+	writeImage(t, ws, "turned.jpg", encodeJPEG(t, sidewaysHalves(), exifOf(map[uint16]uint16{orientationTag: 6})))
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "turned.jpg"})
 	wantUprightHalves(t, r)
 	wantContains(t, r, "turned.jpg: JPEG, 20×40 pixels, turned upright by its EXIF orientation 6.")
-	if sendsSegment(t, r.Content[1].Data, jpegAPP1) {
+	if sendsSegment(t, r.Content[1].Data, exifMarker) {
 		t.Fatal("the sent JPEG still has an APP1 segment")
 	}
 }
@@ -208,9 +195,9 @@ func TestViewTurnsJPEGUpright(t *testing.T) {
 // converted from a phone's HEIC, is sent turned upright too.
 func TestViewTurnsPNGUpright(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	stored := encodePNG(t, sidewaysHalves())
-	writeImage(t, ws, "turned.png", withPNGChunk(stored, pngChunk("eXIf", exifTIFF(map[uint16]uint16{tiffTagOrientation: 6}))))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "turned.png"})
+	stored := picturetest.PNG(t, sidewaysHalves())
+	writeImage(t, ws, "turned.png", withPNGChunk(stored, pngChunk("eXIf", exifTIFF(map[uint16]uint16{orientationTag: 6}))))
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "turned.png"})
 	wantUprightHalves(t, r)
 	wantContains(t, r, "turned.png: PNG, 20×40 pixels, turned upright by its EXIF orientation 6.")
 }
@@ -218,11 +205,17 @@ func TestViewTurnsPNGUpright(t *testing.T) {
 // sendsSegment reports whether a JPEG has a segment of marker.
 func sendsSegment(t *testing.T, data []byte, marker byte) bool {
 	t.Helper()
-	segments, _, ok := jpegSegments(data)
-	if !ok {
-		t.Fatal("the sent JPEG cannot be walked")
+	const scan = 0xDA
+	for at := 2; at+4 <= len(data) && data[at] == 0xFF; at += 2 + int(binary.BigEndian.Uint16(data[at+2:])) {
+		switch data[at+1] {
+		case marker:
+			return true
+		case scan:
+			return false
+		}
 	}
-	return slices.ContainsFunc(segments, func(seg jpegSegment) bool { return seg.marker == marker })
+	t.Fatal("the sent JPEG cannot be walked")
+	return false
 }
 
 // A JPEG whose Exif holds GPS goes as it is stored, without its Exif and
@@ -230,19 +223,19 @@ func sendsSegment(t *testing.T, data []byte, marker byte) bool {
 func TestViewDropsJPEGExif(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	const gpsIFD = 0x8825
-	icc := jpegSegmentOf(jpegAPP2, []byte("ICC_PROFILE\x00\x01\x01profile"))
-	data := encodeJPEG(t, gradient(30, 20), exifOf(map[uint16]uint16{gpsIFD: 26}), icc, jpegSegmentOf(jpegCOM, []byte("shot at home")))
+	icc := jpegSegmentOf(iccMarker, []byte("ICC_PROFILE\x00\x01\x01profile"))
+	data := encodeJPEG(t, picturetest.Gradient(30, 20), exifOf(map[uint16]uint16{gpsIFD: 26}), icc, jpegSegmentOf(commentMarker, []byte("shot at home")))
 	writeImage(t, ws, "gps.jpg", data)
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "gps.jpg"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "gps.jpg"})
 	images(t, r)
 	sent := r.Content[1].Data
-	if sendsSegment(t, sent, jpegAPP1) || bytes.Contains(sent, []byte("Exif")) || bytes.Contains(sent, []byte("shot at home")) {
+	if sendsSegment(t, sent, exifMarker) || bytes.Contains(sent, []byte("Exif")) || bytes.Contains(sent, []byte("shot at home")) {
 		t.Fatal("the sent JPEG still has its Exif or its comment")
 	}
-	if !sendsSegment(t, sent, jpegAPP2) {
+	if !sendsSegment(t, sent, iccMarker) {
 		t.Fatal("the sent JPEG lost its ICC profile")
 	}
-	if len(sent) != len(data)-len(exifOf(map[uint16]uint16{gpsIFD: 26}))-len("shot at home")-jpegHeaderLen {
+	if len(sent) != len(data)-len(exifOf(map[uint16]uint16{gpsIFD: 26}))-len("shot at home")-len(jpegSegmentOf(commentMarker, nil)) {
 		t.Fatalf("sent %d bytes of %d; want the file less its Exif and comment", len(sent), len(data))
 	}
 }
@@ -251,19 +244,19 @@ func TestViewDropsJPEGExif(t *testing.T) {
 func TestViewShrinksToTheLimits(t *testing.T) {
 	cases := []struct {
 		name          string
-		limits        imageLimits
+		limits        picture.Limits
 		width, height int
 	}{
-		{"edge", imageLimits{edge: 100, pixels: 1_000_000}, 100, 50},
-		{"pixels", imageLimits{edge: 1000, pixels: 6000}, 109, 54},
+		{"edge", picture.Limits{Edge: 100, Pixels: 1_000_000}, 100, 50},
+		{"pixels", picture.Limits{Edge: 1000, Pixels: 6000}, 109, 54},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			s, ws := newTestSandbox(t)
-			writeImage(t, ws, "wide.png", encodePNG(t, gradient(400, 200)))
+			writeImage(t, ws, "wide.png", picturetest.PNG(t, picturetest.Gradient(400, 200)))
 			r := view(t, s, c.limits, contract.ViewArgs{Path: "wide.png"})
 			b := images(t, r)[0].Bounds()
-			if b.Dx() != c.width || b.Dy() != c.height || !c.limits.fits(b.Dx(), b.Dy()) {
+			if b.Dx() != c.width || b.Dy() != c.height || !c.limits.Fits(b.Dx(), b.Dy()) {
 				t.Fatalf("sent %d×%d, want %d×%d", b.Dx(), b.Dy(), c.width, c.height)
 			}
 		})
@@ -273,29 +266,15 @@ func TestViewShrinksToTheLimits(t *testing.T) {
 // An image of more pixels than view decodes is refused before decoding.
 func TestViewRefusesHugeImage(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	data := encodePNG(t, gradient(1, 1))
+	data := picturetest.PNG(t, picturetest.Gradient(1, 1))
 	const ihdr = 8 + 8 // the signature, then the IHDR chunk's length and type
 	binary.BigEndian.PutUint32(data[ihdr:], 20_000)
 	binary.BigEndian.PutUint32(data[ihdr+4:], 20_000)
 	binary.BigEndian.PutUint32(data[ihdr+13:], crc32.ChecksumIEEE(data[ihdr-4:ihdr+13]))
 	writeImage(t, ws, "huge.png", data)
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "huge.png"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "huge.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "20000×20000 pixels, more than")
-}
-
-// noise is a width×height image of random pixels, which no encoding makes
-// small: a PNG of it takes about 3 bytes a pixel.
-func noise(width, height int) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	rng := rand.New(rand.NewPCG(1, 2))
-	for i := range img.Pix {
-		img.Pix[i] = uint8(rng.Uint32())
-	}
-	for i := 3; i < len(img.Pix); i += 4 {
-		img.Pix[i] = 255
-	}
-	return img
 }
 
 // sentBytes is the bytes of the images of a result, and their MIME types.
@@ -314,19 +293,19 @@ func sentBytes(r models.ToolResult) (int, []string) {
 // a PNG does, is sent as a JPEG; a PNG within them stays a PNG.
 func TestViewSendsAPNGTooLargeAsAJPEG(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	limits := imageLimits{edge: 2576, pixels: 3_750_000, bytes: 400_000}
-	writeImage(t, ws, "photo.png", encodePNG(t, noise(500, 400)))
-	writeImage(t, ws, "scan.png", encodePNG(t, gradient(500, 400)))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000, Bytes: 400_000}
+	writeImage(t, ws, "photo.png", picturetest.PNG(t, picturetest.Noise(500, 400)))
+	writeImage(t, ws, "scan.png", picturetest.PNG(t, picturetest.Gradient(500, 400)))
 	for _, args := range []contract.ViewArgs{{Path: "photo.png"}, {Path: "photo.png", Region: &contract.ViewRegion{Left: 2, Top: 2.5, Right: 98, Bottom: 97.5}}} {
 		r := view(t, s, limits, args)
 		wantStatus(t, r, models.ToolResultStatusOK)
 		// The images of the call together stay within the bytes, the first of them a JPEG.
-		if total, mimes := sentBytes(r); total > limits.bytes || len(mimes) == 0 || mimes[0] != mimeJPEG {
-			t.Errorf("%+v sent %d bytes as %v, want at most %d, the first a JPEG\n%s", args, total, mimes, limits.bytes, r.Content[0].Text)
+		if total, mimes := sentBytes(r); total > limits.Bytes || len(mimes) == 0 || mimes[0] != picture.MIMEJPEG {
+			t.Errorf("%+v sent %d bytes as %v, want at most %d, the first a JPEG\n%s", args, total, mimes, limits.Bytes, r.Content[0].Text)
 		}
 	}
 	r := view(t, s, limits, contract.ViewArgs{Path: "scan.png"})
-	if _, mimes := sentBytes(r); len(mimes) == 0 || mimes[0] != mimePNG {
+	if _, mimes := sentBytes(r); len(mimes) == 0 || mimes[0] != picture.MIMEPNG {
 		t.Errorf("a PNG within the bytes was sent as %v, want a PNG first", mimes)
 	}
 }
@@ -336,15 +315,15 @@ func TestViewSendsAPNGTooLargeAsAJPEG(t *testing.T) {
 func TestViewEncodesAJPEGTooLargeAgain(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	var stored bytes.Buffer
-	if err := jpeg.Encode(&stored, noise(500, 400), &jpeg.Options{Quality: 100}); err != nil {
+	if err := jpeg.Encode(&stored, picturetest.Noise(500, 400), &jpeg.Options{Quality: 100}); err != nil {
 		t.Fatal(err)
 	}
-	limits := imageLimits{edge: 2576, pixels: 3_750_000, bytes: stored.Len() - 1}
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000, Bytes: stored.Len() - 1}
 	writeImage(t, ws, "fine.jpg", stored.Bytes())
 	r := view(t, s, limits, contract.ViewArgs{Path: "fine.jpg"})
 	wantStatus(t, r, models.ToolResultStatusOK)
-	if total, _ := sentBytes(r); total > limits.bytes || images(t, r)[0].Bounds().Dx() != 500 {
-		t.Errorf("sent %d bytes at %v, want at most %d at 500 wide", total, images(t, r)[0].Bounds(), limits.bytes)
+	if total, _ := sentBytes(r); total > limits.Bytes || images(t, r)[0].Bounds().Dx() != 500 {
+		t.Errorf("sent %d bytes at %v, want at most %d at 500 wide", total, images(t, r)[0].Bounds(), limits.Bytes)
 	}
 }
 
@@ -352,8 +331,8 @@ func TestViewEncodesAJPEGTooLargeAgain(t *testing.T) {
 // refused.
 func TestViewRefusesTooManyBytes(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "noise.png", encodePNG(t, noise(500, 400)))
-	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000, bytes: 20_000}, contract.ViewArgs{Path: "noise.png"})
+	writeImage(t, ws, "noise.png", picturetest.PNG(t, picturetest.Noise(500, 400)))
+	r := view(t, s, picture.Limits{Edge: 2576, Pixels: 3_750_000, Bytes: 20_000}, contract.ViewArgs{Path: "noise.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "even as a JPEG", "over the 20000 a result holds", "View a smaller region of it")
 }
@@ -361,7 +340,7 @@ func TestViewRefusesTooManyBytes(t *testing.T) {
 // The bytes a result holds of images fit one Message of the runtime, which
 // holds each image once, in base64.
 func TestViewResultFitsOneMessage(t *testing.T) {
-	image := models.ContentPart{Kind: models.ContentKindImage, MIMEType: mimeJPEG, Data: make([]byte, maxResultImageBytes)}
+	image := models.ContentPart{Kind: models.ContentKindImage, MIMEType: picture.MIMEJPEG, Data: make([]byte, picture.MaxResultBytes)}
 	text := models.ContentPart{Kind: models.ContentKindText, Text: strings.Repeat("x", 4096)}
 	result := models.ToolResult{Status: models.ToolResultStatusOK, Content: []models.ContentPart{text, image}}
 	message := models.Message{Role: models.RoleToolResult, Parts: result.Content, ToolResult: &result}
@@ -371,7 +350,7 @@ func TestViewResultFitsOneMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if limit := core.DefaultLimits().MaxMessageBytes; uint64(len(encoded)) > limit {
-		t.Fatalf("a result of %d bytes of images takes a Message of %d bytes, over the runtime's %d", maxResultImageBytes, len(encoded), limit)
+		t.Fatalf("a result of %d bytes of images takes a Message of %d bytes, over the runtime's %d", picture.MaxResultBytes, len(encoded), limit)
 	}
 }
 
@@ -388,7 +367,7 @@ func TestViewReadsOnlyTheHeadOfAFileThatIsNoImage(t *testing.T) {
 	}
 	var before, after runtime.MemStats
 	runtime.ReadMemStats(&before)
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "disk.img"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "disk.img"})
 	runtime.ReadMemStats(&after)
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "is not an image view shows")
@@ -402,7 +381,7 @@ func TestViewDescriptionNamesConversionOnlyOnMacOS(t *testing.T) {
 	s, _ := newTestSandbox(t)
 	for system, want := range map[string]bool{"darwin": true, "linux": false, "windows": false} {
 		s.system = system
-		if got := strings.Contains(viewTool{s: s, limits: limitsOf(0, 0)}.Spec().Description, "HEIC"); got != want {
+		if got := strings.Contains(viewTool{s: s, limits: picture.LimitsOf(0, 0)}.Spec().Description, "HEIC"); got != want {
 			t.Errorf("on %s the description names HEIC: %v, want %v", system, got, want)
 		}
 	}
@@ -412,7 +391,7 @@ func TestViewDescriptionNamesConversionOnlyOnMacOS(t *testing.T) {
 func TestViewRefusesText(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "cars.txt"), "BMW and others\n")
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "cars.txt"})
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "cars.txt"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "is not an image view shows")
 }
@@ -420,7 +399,7 @@ func TestViewRefusesText(t *testing.T) {
 // read refuses an image and points to view.
 func TestReadPointsToView(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "pic.png", encodePNG(t, gradient(2, 2)))
+	writeImage(t, ws, "pic.png", picturetest.PNG(t, picturetest.Gradient(2, 2)))
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "pic.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "with the view tool")
@@ -432,8 +411,8 @@ func TestViewScratchpadSetsScratchpadMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MakeScratchpad: %v", err)
 	}
-	writeImage(t, scratch, "shot.png", encodePNG(t, gradient(4, 4)))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: filepath.Join(scratch, "shot.png")})
+	writeImage(t, scratch, "shot.png", picturetest.PNG(t, picturetest.Gradient(4, 4)))
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: filepath.Join(scratch, "shot.png")})
 	wantStatus(t, r, models.ToolResultStatusOK)
 	if r.Metadata[contract.MetaScratchpad] != "true" {
 		t.Fatalf("view scratchpad metadata = %v, want %s=true", r.Metadata, contract.MetaScratchpad)

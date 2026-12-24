@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
+	"github.com/jinhuang712/gotato/harness/internal/picture/picturetest"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -60,8 +62,8 @@ func regionOf(t *testing.T, text string) contract.ViewRegion {
 // each pixel a blend of the pixels of the image around it.
 func TestViewSendsASmallRegionEnlarged(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "grid.png", encodePNG(t, gradient(100, 80)))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{Left: 10, Top: 25, Right: 40, Bottom: 75}})
+	writeImage(t, ws, "grid.png", picturetest.PNG(t, picturetest.Gradient(100, 80)))
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &contract.ViewRegion{Left: 10, Top: 25, Right: 40, Bottom: 75}})
 	img := images(t, r)[0]
 	red, green, _, _ := img.At(0, 0).RGBA()
 	if b := img.Bounds(); b.Dx() != 90 || b.Dy() != 120 || red>>8 != 10 || green>>8 != 20 {
@@ -81,8 +83,8 @@ func TestViewSendsASmallRegionEnlarged(t *testing.T) {
 // as far as the edge allows.
 func TestViewEnlargesARegionWithinTheEdge(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "wide.png", encodePNG(t, gradient(400, 200)))
-	r := view(t, s, imageLimits{edge: 100, pixels: 1_000_000}, contract.ViewArgs{Path: "wide.png", Region: &contract.ViewRegion{Left: 0, Top: 0, Right: 10, Bottom: 5}})
+	writeImage(t, ws, "wide.png", picturetest.PNG(t, picturetest.Gradient(400, 200)))
+	r := view(t, s, picture.Limits{Edge: 100, Pixels: 1_000_000}, contract.ViewArgs{Path: "wide.png", Region: &contract.ViewRegion{Left: 0, Top: 0, Right: 10, Bottom: 5}})
 	if b := images(t, r)[0].Bounds(); b.Dx() != 80 || b.Dy() != 20 {
 		t.Fatalf("sent %v, want 80×20", b)
 	}
@@ -93,7 +95,7 @@ func TestViewEnlargesARegionWithinTheEdge(t *testing.T) {
 // values given, not clipped.
 func TestViewRefusesAnInvalidRegion(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "grid.png", encodePNG(t, gradient(100, 80)))
+	writeImage(t, ws, "grid.png", picturetest.PNG(t, picturetest.Gradient(100, 80)))
 	for _, c := range []struct {
 		region contract.ViewRegion
 		given  string
@@ -103,7 +105,7 @@ func TestViewRefusesAnInvalidRegion(t *testing.T) {
 		{contract.ViewRegion{Left: -5, Top: 0, Right: 50, Bottom: 10}, "left=-5 top=0 right=50 bottom=10"},
 		{contract.ViewRegion{Left: 0, Top: 0, Right: 120, Bottom: 10.5}, "left=0 top=0 right=120 bottom=10.5"},
 	} {
-		r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &c.region})
+		r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "grid.png", Region: &c.region})
 		wantStatus(t, r, models.ToolResultStatusFailed)
 		wantContains(t, r, "The region "+c.given+" is not a part of the image", "0 <= left < right <= 100 and 0 <= top < bottom <= 100")
 	}
@@ -113,8 +115,8 @@ func TestViewRefusesAnInvalidRegion(t *testing.T) {
 // is sent at scale 1, and the whole image shrunk.
 func TestViewSendsWhatFitsAtFullScale(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "wide.png", encodePNG(t, gradient(400, 200)))
-	limits := imageLimits{edge: 100, pixels: 10_000}
+	writeImage(t, ws, "wide.png", picturetest.PNG(t, picturetest.Gradient(400, 200)))
+	limits := picture.Limits{Edge: 100, Pixels: 10_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "wide.png", Region: &contract.ViewRegion{Left: 25, Top: 50, Right: 50, Bottom: 100}})
 	if b := images(t, r)[0].Bounds(); b.Dx() != 100 || b.Dy() != 100 {
 		t.Fatalf("sent %v, want 100×100", b)
@@ -128,14 +130,14 @@ func TestViewSendsWhatFitsAtFullScale(t *testing.T) {
 // call sends under that limit, the region's played on a photo of that size.
 func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.png", encodePNG(t, gradient(exampleWidth, exampleHeight)))
+	writeImage(t, ws, "photo.png", picturetest.PNG(t, picturetest.Gradient(exampleWidth, exampleHeight)))
 	for _, c := range []struct {
-		limits                     imageLimits
+		limits                     picture.Limits
 		limit, cost, whole, region string
 	}{
-		{limitsOf(0, 0), "1568 pixels on the longer edge, and 1.15 megapixels", "at most 1533 an image, and 6133 a call",
+		{picture.LimitsOf(0, 0), "1568 pixels on the longer edge, and 1.15 megapixels", "at most 1533 an image, and 6133 a call",
 			"sent at 1313×875 (scale 0.219)", "sent at 1468×783 (scale 0.979)"},
-		{limitsOf(2576, 3_750_000), "2576 pixels on the longer edge, and 3.75 megapixels", "at most 5000 an image, and 20000 a call",
+		{picture.LimitsOf(2576, 3_750_000), "2576 pixels on the longer edge, and 3.75 megapixels", "at most 5000 an image, and 20000 a call",
 			"sent at 2371×1581 (scale 0.395)", "sent at 1500×800 (scale 1)"},
 	} {
 		description := viewTool{s: s, limits: c.limits}.Spec().Description
@@ -163,7 +165,7 @@ func TestViewDescriptionStatesTheLimitAndItsExamplesHold(t *testing.T) {
 // it cannot see it, with no image.
 func TestBlindViewShowsNothing(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.png", encodePNG(t, gradient(40, 30)))
+	writeImage(t, ws, "photo.png", picturetest.PNG(t, picturetest.Gradient(40, 30)))
 	tool := s.BlindView()
 	if got := tool.Spec().Description; got != blindViewDescription {
 		t.Errorf("description = %q", got)
@@ -189,10 +191,10 @@ func TestBlindViewShowsNothing(t *testing.T) {
 // by its fine detail, and an image sent in parts.
 func TestViewInspect(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "photo.jpg", encodeJPEG(t, gradient(4032, 3024)))
-	writeImage(t, ws, "fine.png", encodePNG(t, page(1200, 900, finePatch)))
-	writeImage(t, ws, "page.png", encodePNG(t, page(1290, 8000, image.Rect(50, 50, 1240, 7950))))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	writeImage(t, ws, "photo.jpg", encodeJPEG(t, picturetest.Gradient(4032, 3024)))
+	writeImage(t, ws, "fine.png", picturetest.PNG(t, picturetest.Page(1200, 900, finePatch)))
+	writeImage(t, ws, "page.png", picturetest.PNG(t, picturetest.Page(1290, 8000, image.Rect(50, 50, 1240, 7950))))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	for _, c := range []struct {
 		args   contract.ViewArgs
 		images int

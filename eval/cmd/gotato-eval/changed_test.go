@@ -24,7 +24,7 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "other code", files: []string{"harness/sessions.go", "eval/metrics/metrics.go", "apps/desktop/window/window.go"}},
 		{name: "a tool", files: []string{"harness/sandbox/edit.go"}, suites: []string{"smoke", "edit"}},
 		{name: "a tool of the web", files: []string{"harness/web/search.go"}, suites: []string{"web"}},
-		{name: "how view sends an image", files: []string{"harness/sandbox/detail.go", "harness/sandbox/webp.go", "harness/sandbox/view_test.go"}, suites: []string{"smoke", "edit", "image"}},
+		{name: "how view sends an image", files: []string{"harness/sandbox/detail.go", "harness/internal/picture/webp.go", "harness/sandbox/view_test.go"}, suites: []string{"smoke", "edit", "image"}},
 		{name: "the MCP adapter", files: []string{"adapters/mcp/transport.go"}, suites: []string{"mcp"}},
 		{name: "the MCP servers of the commands", files: []string{"harness/cmd/mcp/pool.go"}, suites: []string{"mcp"}},
 		{name: "the entry point of gotato", files: []string{"harness/cmd/gotato/main.go"}, suites: []string{"mcp"}},

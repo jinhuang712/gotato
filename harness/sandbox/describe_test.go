@@ -4,21 +4,23 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness/internal/picture/picturetest"
 )
 
 // A file handed over is described by its format and the size a person sees.
 func TestDescribeFile(t *testing.T) {
 	dir := t.TempDir()
-	turned := encodeJPEG(t, gradient(30, 20), exifOf(map[uint16]uint16{tiffTagOrientation: 6}))
+	turned := encodeJPEG(t, picturetest.Gradient(30, 20), exifOf(map[uint16]uint16{orientationTag: 6}))
 	for name, c := range map[string]struct {
 		data []byte
 		want string
 	}{
-		"a.png":     {encodePNG(t, gradient(30, 20)), "PNG image, 30×20 pixels"},
-		"noending":  {encodePNG(t, gradient(3, 2)), "PNG image, 3×2 pixels"},
+		"a.png":     {picturetest.PNG(t, picturetest.Gradient(30, 20)), "PNG image, 30×20 pixels"},
+		"noending":  {picturetest.PNG(t, picturetest.Gradient(3, 2)), "PNG image, 3×2 pixels"},
 		"photo.jpg": {turned, "JPEG image, 20×30 pixels"},
-		"photo.png": {withPNGChunk(encodePNG(t, gradient(30, 20)), pngChunk("eXIf", exifTIFF(map[uint16]uint16{tiffTagOrientation: 6}))), "PNG image, 20×30 pixels"},
-		"cut.png":   {encodePNG(t, gradient(30, 20))[:12], "PNG image, 12 bytes"},
+		"photo.png": {withPNGChunk(picturetest.PNG(t, picturetest.Gradient(30, 20)), pngChunk("eXIf", exifTIFF(map[uint16]uint16{orientationTag: 6}))), "PNG image, 20×30 pixels"},
+		"cut.png":   {picturetest.PNG(t, picturetest.Gradient(30, 20))[:12], "PNG image, 12 bytes"},
 		"lease.pdf": {make([]byte, 214_000), "PDF file, 214 KB"},
 		"film.mov":  {make([]byte, 2_100_000), "MOV file, 2.1 MB"},
 		"a.(b)":     {[]byte("x"), "file, 1 bytes"},

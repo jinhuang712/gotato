@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
 	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -124,7 +125,7 @@ func (s *Sandbox) readWindow(path string, offset, limit int) (text, lines, failu
 func (s *Sandbox) describeNoText(path string, r *bufio.Reader) string {
 	head, _ := r.Peek(binarySniffBytes)
 	switch {
-	case sniffImage(head[:min(len(head), headBytes)]).name != "":
+	case picture.Sniff(head[:min(len(head), picture.HeadBytes)]).Name != "":
 		// [LIMITATION] read returns text alone; an image is view's.
 		return fmt.Sprintf("%s is an image, and read returns text only. Look at it with the view tool.", path)
 	case bytes.IndexByte(head, 0) < 0:

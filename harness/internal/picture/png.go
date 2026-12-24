@@ -1,4 +1,4 @@
-package sandbox
+package picture
 
 import (
 	"encoding/binary"
@@ -51,8 +51,8 @@ func stripPNG(data []byte) ([]byte, bool) {
 
 // pngOrientation returns the EXIF orientation of a PNG's eXIf chunk, upright
 // when it states none.
-func pngOrientation(data []byte) orientation {
-	turn := orientationUpright
+func pngOrientation(data []byte) Orientation {
+	turn := Upright
 	walkPNG(data, func(kind string, _, body []byte) {
 		if kind != "eXIf" {
 			return

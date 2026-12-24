@@ -1,4 +1,4 @@
-package sandbox
+package picture
 
 import (
 	"bytes"
@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// The JPEG markers view reads.
+// The JPEG markers that are read.
 const (
 	jpegMarkerStart = 0xFF
 	jpegSOS         = 0xDA // start of scan: the image data follows
@@ -23,7 +23,7 @@ const (
 	jpegHeaderLen   = 4 // the marker and the length
 )
 
-// The heads of the JPEG segments view looks into.
+// The heads of the JPEG segments that are looked into.
 var (
 	exifHead = []byte("Exif\x00\x00")
 	iccHead  = []byte("ICC_PROFILE\x00")
@@ -68,7 +68,7 @@ func jpegSegments(data []byte) (segments []jpegSegment, scan int, ok bool) {
 
 // jpegOrientation returns the EXIF orientation of a JPEG, upright when it
 // states none.
-func jpegOrientation(data []byte) orientation {
+func jpegOrientation(data []byte) Orientation {
 	segments, _, _ := jpegSegments(data)
 	for _, seg := range segments {
 		if seg.marker != jpegAPP1 || !bytes.HasPrefix(seg.body, exifHead) {
@@ -78,7 +78,7 @@ func jpegOrientation(data []byte) orientation {
 			return o
 		}
 	}
-	return orientationUpright
+	return Upright
 }
 
 // keepJPEGSegment reports whether a segment of a JPEG carries no metadata:

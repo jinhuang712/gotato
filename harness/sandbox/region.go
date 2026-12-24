@@ -7,6 +7,7 @@ import (
 	"strconv"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
 )
 
 const (
@@ -92,16 +93,16 @@ func regionSlack(n int) int {
 // listedLimits returns l narrowed so that a part of a width×height image
 // within it still fits l after it grows by its regionSlack, or false when
 // nothing would.
-func listedLimits(l imageLimits, width, height int) (imageLimits, bool) {
+func listedLimits(l picture.Limits, width, height int) (picture.Limits, bool) {
 	sx, sy := regionSlack(width), regionSlack(height)
-	narrow := imageLimits{edge: l.edge - max(sx, sy), pixels: l.pixels - l.edge*(sx+sy) - sx*sy, bytes: l.bytes}
-	return narrow, narrow.edge > 0 && narrow.pixels > 0
+	narrow := picture.Limits{Edge: l.Edge - max(sx, sy), Pixels: l.Pixels - l.Edge*(sx+sy) - sx*sy, Bytes: l.Bytes}
+	return narrow, narrow.Edge > 0 && narrow.Pixels > 0
 }
 
 // readingParts cuts area of a width×height image into the fewest parts that
 // each fit l when viewed as a region, or returns nil when that takes more
 // than maxTiles.
-func readingParts(area image.Rectangle, width, height int, l imageLimits) []image.Rectangle {
+func readingParts(area image.Rectangle, width, height int, l picture.Limits) []image.Rectangle {
 	narrow, ok := listedLimits(l, width, height)
 	if !ok {
 		return nil

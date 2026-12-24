@@ -1,4 +1,4 @@
-package sandbox
+package picture
 
 import "image"
 
@@ -23,9 +23,9 @@ func taps(first, n, m int) []tap {
 	return out
 }
 
-// enlarge returns src enlarged to width×height, each target pixel a blend of
+// Enlarge returns src enlarged to width×height, each target pixel a blend of
 // the 4 source pixels around it.
-func enlarge(src *image.RGBA, width, height int) *image.RGBA {
+func Enlarge(src *image.RGBA, width, height int) *image.RGBA {
 	b := src.Bounds()
 	out := image.NewRGBA(image.Rect(0, 0, width, height))
 	columns := taps(b.Min.X, b.Dx(), width)
@@ -65,9 +65,9 @@ func spans(first, n, m int) []span {
 	return out
 }
 
-// shrink returns src shrunk to width×height, each target pixel the average of
+// Shrink returns src shrunk to width×height, each target pixel the average of
 // the source pixels it covers, or src itself when it has that size.
-func shrink(src *image.RGBA, width, height int) *image.RGBA {
+func Shrink(src *image.RGBA, width, height int) *image.RGBA {
 	b := src.Bounds()
 	if b.Dx() == width && b.Dy() == height {
 		return src

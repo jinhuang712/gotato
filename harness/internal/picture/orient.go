@@ -1,22 +1,22 @@
-package sandbox
+package picture
 
 import "image"
 
-// orientation is an EXIF orientation: how the stored pixels map to the
-// upright image.
-type orientation int
+// Orientation is an EXIF orientation: how the stored pixels map to the upright
+// image.
+type Orientation int
 
-// orientationUpright is the orientation of an image stored upright; the
-// orientations from 5 on swap width and height.
+// Upright is the orientation of an image stored upright; the orientations from
+// 5 on swap width and height.
 const (
-	orientationUpright orientation = 1
-	orientationSwaps   orientation = 5
-	orientationLast    orientation = 8
+	Upright          Orientation = 1
+	orientationSwaps Orientation = 5
+	orientationLast  Orientation = 8
 )
 
 // sourceOf maps pixel x, y of the upright image to the stored pixel of a
 // w×h stored image, for each orientation.
-var sourceOf = map[orientation]func(x, y, w, h int) (int, int){
+var sourceOf = map[Orientation]func(x, y, w, h int) (int, int){
 	2: func(x, y, w, _ int) (int, int) { return w - 1 - x, y },
 	3: func(x, y, w, h int) (int, int) { return w - 1 - x, h - 1 - y },
 	4: func(x, y, _, h int) (int, int) { return x, h - 1 - y },
@@ -27,7 +27,7 @@ var sourceOf = map[orientation]func(x, y, w, h int) (int, int){
 }
 
 // upright returns the size of a w×h stored image once turned upright.
-func (o orientation) upright(w, h int) (width, height int) {
+func (o Orientation) upright(w, h int) (width, height int) {
 	if o >= orientationSwaps {
 		return h, w
 	}
@@ -35,7 +35,7 @@ func (o orientation) upright(w, h int) (width, height int) {
 }
 
 // turn returns src turned upright by o.
-func (o orientation) turn(src *image.RGBA) *image.RGBA {
+func (o Orientation) turn(src *image.RGBA) *image.RGBA {
 	from, ok := sourceOf[o]
 	if !ok {
 		return src

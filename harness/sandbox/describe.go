@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/internal/fsname"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
 )
 
 // describeHeadBytes is the head of an image DescribeFile reads to measure it.
@@ -36,14 +37,14 @@ func DescribeFile(path string) string {
 	if err != nil {
 		return kind + ", " + describeBytes(info.Size())
 	}
-	format := sniffImage(head[:min(len(head), headBytes)])
-	if format.name == "" {
+	format := picture.Sniff(head[:min(len(head), picture.HeadBytes)])
+	if format.Name == "" {
 		return kind + ", " + describeBytes(info.Size())
 	}
-	if size, _, err := measure(head, format); err == nil {
-		return fmt.Sprintf("%s image, %s pixels", format.name, describeSize(size.X, size.Y))
+	if size, _, err := picture.Measure(head, format); err == nil {
+		return fmt.Sprintf("%s image, %s pixels", format.Name, describeSize(size.X, size.Y))
 	}
-	return format.name + " image, " + describeBytes(info.Size())
+	return format.Name + " image, " + describeBytes(info.Size())
 }
 
 // describeBytes is a file's size in the unit a person reads it in.

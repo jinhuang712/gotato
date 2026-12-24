@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -443,7 +444,7 @@ func TestFilesOfAnotherMachineAreLeftToBash(t *testing.T) {
 	if on := kept.ReadOn(7); err != nil || on != "Read on with bash, for example: tail -n +7 "+kept.Ref {
 		t.Errorf("a kept file is read on with %q, %v", on, err)
 	}
-	r = view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "/remote/ws/photo.png"})
+	r = view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "/remote/ws/photo.png"})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, "on another machine")
 }

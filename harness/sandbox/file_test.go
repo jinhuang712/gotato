@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
+	"github.com/jinhuang712/gotato/harness/internal/picture/picturetest"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -36,7 +38,7 @@ func TestAFolderIsNoFile(t *testing.T) {
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "."})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, want)
-	r = view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "."})
+	r = view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "."})
 	wantStatus(t, r, models.ToolResultStatusFailed)
 	wantContains(t, r, want)
 }
@@ -48,7 +50,7 @@ func TestReadTellsAnImageByItsBytes(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "favicon.ico"), "\x00\x00\x01\x00\x01\x00\x10\x10")
 	writeFile(t, filepath.Join(ws, "words.png"), "words\n")
-	writeImage(t, ws, "photo", encodePNG(t, gradient(3, 2)))
+	writeImage(t, ws, "photo", picturetest.PNG(t, picturetest.Gradient(3, 2)))
 
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "favicon.ico"})
 	wantStatus(t, r, models.ToolResultStatusFailed)

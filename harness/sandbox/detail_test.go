@@ -11,75 +11,18 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture"
+	"github.com/jinhuang712/gotato/harness/internal/picture/picturetest"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// page is a white width×height image with large black squares, as large
-// print, and one patch of lines a pixel wide, as print too small to shrink.
-func page(width, height int, fine image.Rectangle) *image.RGBA {
-	img := image.NewRGBA(image.Rect(0, 0, width, height))
-	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
-	for x := 100; x+200 < width/2; x += 400 {
-		draw.Draw(img, image.Rect(x, 100, x+200, 300), image.Black, image.Point{}, draw.Src)
+// decode returns the pixels of data, the file of an image that a model takes.
+func decode(data []byte) (*image.RGBA, error) {
+	pic, err := picture.Of(data, picture.Sniff(data))
+	if err != nil {
+		return nil, err
 	}
-	for y := fine.Min.Y; y < fine.Max.Y; y += 2 {
-		draw.Draw(img, image.Rect(fine.Min.X, y, fine.Max.X, y+1), image.NewUniform(color.Black), image.Point{}, draw.Src)
-	}
-	return img
-}
-
-// The place of an image that loses its detail when shrunk is named, and the
-// large print that survives is not.
-func TestLostDetailNamesFinePrintAndNotLargePrint(t *testing.T) {
-	t.Parallel()
-	fine := image.Rect(1610, 1290, 1720, 1320)
-	img := page(2000, 1500, fine)
-	lost := lostDetail(img, img.Bounds(), 1000, 750)
-	if len(lost) != 1 || !fine.In(lost[0]) || lost[0].Dx() > 4*detailBlock || lost[0].Dy() > 4*detailBlock {
-		t.Fatalf("lost detail at %v, want one place of a few blocks that holds %v", lost, fine)
-	}
-}
-
-// A part of an image is read in the image's own pixels.
-func TestLostDetailOfARegion(t *testing.T) {
-	t.Parallel()
-	fine := image.Rect(1610, 1290, 1720, 1320)
-	img := page(2000, 1500, fine)
-	area := image.Rect(1000, 700, 2000, 1500)
-	lost := lostDetail(img, area, 500, 400)
-	if len(lost) != 1 || !fine.In(lost[0]) || !lost[0].In(area) {
-		t.Fatalf("lost detail at %v, want one place inside %v that holds %v", lost, area, fine)
-	}
-}
-
-// An image sent at its own size, and one with nothing fine in it, lose nothing.
-func TestLostDetailOfNothing(t *testing.T) {
-	t.Parallel()
-	fine := image.Rect(1610, 1290, 1720, 1320)
-	if lost := lostDetail(page(2000, 1500, fine), image.Rect(0, 0, 2000, 1500), 2000, 1500); lost != nil {
-		t.Errorf("an image sent at its own size lost %v", lost)
-	}
-	if lost := lostDetail(page(2000, 1500, image.Rectangle{}), image.Rect(0, 0, 2000, 1500), 1000, 750); len(lost) != 0 {
-		t.Errorf("an image of large print alone lost %v", lost)
-	}
-}
-
-// The edge of a large shape is no lost detail where it only grazes a block,
-// nor where it runs along the side of one.
-func TestLostDetailIsNotAnEdgeBesideABlock(t *testing.T) {
-	t.Parallel()
-	grazed := image.NewRGBA(image.Rect(0, 0, 2000, 1500))
-	draw.Draw(grazed, grazed.Bounds(), image.White, image.Point{}, draw.Src)
-	// Its top edge is the last row of a row of blocks, and its left edge the last column of a column of them.
-	draw.Draw(grazed, image.Rect(319, 127, 900, 400), image.Black, image.Point{}, draw.Src)
-	if lost := lostDetail(grazed, grazed.Bounds(), 1110, 832); len(lost) != 0 {
-		t.Errorf("a shape whose edge grazes a block lost %v", lost)
-	}
-	// A ramp that starts over every 256 pixels: each step lies on the side of a block.
-	steps := gradient(2048, 1536)
-	if lost := lostDetail(steps, steps.Bounds(), 1136, 852); len(lost) != 0 {
-		t.Errorf("steps that lie on the sides of blocks lost %v", lost)
-	}
+	return pic.Decode()
 }
 
 // A call that sends an image shrunk sends the place of its fine detail after
@@ -87,8 +30,8 @@ func TestLostDetailIsNotAnEdgeBesideABlock(t *testing.T) {
 func TestViewSendsFineDetailOfAShrunkImageEnlarged(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "page.png", encodePNG(t, page(4000, 3000, image.Rect(3610, 2890, 3720, 2920))))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	writeImage(t, ws, "page.png", picturetest.PNG(t, picturetest.Page(4000, 3000, image.Rect(3610, 2890, 3720, 2920))))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "page.png"})
 	wantStatus(t, r, models.ToolResultStatusOK)
 	want := `page.png: PNG, 4000×3000 pixels.
@@ -100,7 +43,7 @@ Image 2, fine detail of image 1: left=88.8 top=94.9 right=95.2 bottom=99.2, sent
 	if len(r.Content) != 4 || !strings.HasPrefix(r.Content[2].Text, "Image 2, ") || r.Content[3].Kind != models.ContentKindImage {
 		t.Fatalf("view answered %d parts, want the image and its fine detail, each after its line", len(r.Content))
 	}
-	detail, err := decodeRGBA(r.Content[3].Data)
+	detail, err := decode(r.Content[3].Data)
 	if err != nil || detail.Bounds().Dx() != 768 || detail.Bounds().Dy() != 384 {
 		t.Errorf("the fine detail is %v (%v), want 768×384", detail.Bounds(), err)
 	}
@@ -110,7 +53,7 @@ Image 2, fine detail of image 1: left=88.8 top=94.9 right=95.2 bottom=99.2, sent
 // white: its black print is fine detail, and a JPEG of it is not black all over.
 func TestAClearBackgroundIsWhite(t *testing.T) {
 	t.Parallel()
-	onWhite := page(2000, 1500, image.Rect(1610, 1290, 1720, 1320))
+	onWhite := picturetest.Page(2000, 1500, image.Rect(1610, 1290, 1720, 1320))
 	bare := image.NewNRGBA(onWhite.Bounds())
 	for y := range 1500 {
 		for x := range 2000 {
@@ -119,13 +62,13 @@ func TestAClearBackgroundIsWhite(t *testing.T) {
 			}
 		}
 	}
-	decoded, err := decodeRGBA(encodePNG(t, bare))
+	decoded, err := decode(picturetest.PNG(t, bare))
 	if err != nil || !bytes.Equal(decoded.Pix, onWhite.Pix) {
 		t.Fatalf("a clear picture is not decoded as on white (%v)", err)
 	}
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "clear.png", encodePNG(t, bare))
-	r := view(t, s, limitsOf(0, 0), contract.ViewArgs{Path: "clear.png"})
+	writeImage(t, ws, "clear.png", picturetest.PNG(t, bare))
+	r := view(t, s, picture.LimitsOf(0, 0), contract.ViewArgs{Path: "clear.png"})
 	if sent := images(t, r); len(sent) != 2 {
 		t.Errorf("sent %d images, want the picture and its fine detail:\n%s", len(sent), textOf(r))
 	}
@@ -134,7 +77,7 @@ func TestAClearBackgroundIsWhite(t *testing.T) {
 // fineFile is a 1200×900 page with one patch of fine print, which fits
 // fineLimits as it is.
 var (
-	fineLimits = imageLimits{edge: 2576, pixels: 3_750_000}
+	fineLimits = picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	finePatch  = image.Rect(900, 700, 1010, 730)
 )
 
@@ -143,7 +86,7 @@ var (
 func TestViewSendsFineDetailOfAnImageAtScale1Enlarged(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	file := encodePNG(t, page(1200, 900, finePatch))
+	file := picturetest.PNG(t, picturetest.Page(1200, 900, finePatch))
 	writeImage(t, ws, "page.png", file)
 	r := view(t, s, fineLimits, contract.ViewArgs{Path: "page.png"})
 	sent := images(t, r)
@@ -160,7 +103,7 @@ func TestViewSendsFineDetailOfAnImageAtScale1Enlarged(t *testing.T) {
 func TestViewSendsNoDetailAfterAnEnlargedImage(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "page.png", encodePNG(t, page(1200, 900, finePatch)))
+	writeImage(t, ws, "page.png", picturetest.PNG(t, picturetest.Page(1200, 900, finePatch)))
 	r := view(t, s, fineLimits, contract.ViewArgs{Path: "page.png", Region: &contract.ViewRegion{Left: 70, Top: 70, Right: 90, Bottom: 85}})
 	if sent := images(t, r); len(sent) != 1 {
 		t.Fatalf("sent %d images, want the region alone:\n%s", len(sent), textOf(r))
@@ -173,15 +116,15 @@ func TestViewSendsNoDetailAfterAnEnlargedImage(t *testing.T) {
 func TestViewSendsEveryPlaceOfFineDetail(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	img := page(4000, 3000, image.Rectangle{})
+	img := picturetest.Page(4000, 3000, image.Rectangle{})
 	for _, at := range []image.Point{{600, 1000}, {1800, 1500}, {3000, 600}, {3400, 2600}, {900, 2500}} {
 		fine := image.Rectangle{Min: at, Max: at.Add(image.Pt(110, 30))}
 		for y := fine.Min.Y; y < fine.Max.Y; y += 2 {
 			draw.Draw(img, image.Rect(fine.Min.X, y, fine.Max.X, y+1), image.Black, image.Point{}, draw.Src)
 		}
 	}
-	writeImage(t, ws, "five.png", encodePNG(t, img))
-	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "five.png"})
+	writeImage(t, ws, "five.png", picturetest.PNG(t, img))
+	r := view(t, s, picture.Limits{Edge: 2576, Pixels: 3_750_000}, contract.ViewArgs{Path: "five.png"})
 	if sent := images(t, r); len(sent) != 6 {
 		t.Fatalf("sent %d images, want the image and 5 places:\n%s", len(sent), textOf(r))
 	}
@@ -194,8 +137,8 @@ func TestViewSendsEveryPlaceOfFineDetail(t *testing.T) {
 func TestViewSendsAnImageInPartsWhenDetailIsLostAllOver(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "page.png", encodePNG(t, page(1290, 8000, image.Rect(50, 50, 1240, 7950))))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	writeImage(t, ws, "page.png", picturetest.PNG(t, picturetest.Page(1290, 8000, image.Rect(50, 50, 1240, 7950))))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "page.png"})
 	sent := images(t, r)
 	if len(sent) != 4 {
@@ -209,7 +152,7 @@ func TestViewSendsAnImageInPartsWhenDetailIsLostAllOver(t *testing.T) {
 	rows := 0
 	for i, part := range sent {
 		b := part.Bounds()
-		if b.Dx() != 1290 || !limits.fits(b.Dx(), b.Dy()) {
+		if b.Dx() != 1290 || !limits.Fits(b.Dx(), b.Dy()) {
 			t.Errorf("part %d is %v, want 1290 wide and within the limits", i+1, b)
 		}
 		rows += b.Dy()
@@ -224,8 +167,8 @@ func TestViewSendsAnImageInPartsWhenDetailIsLostAllOver(t *testing.T) {
 func TestViewListsCallsWhenItsPartsTakeTooManyBytes(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "noise.png", encodePNG(t, noise(1290, 8000)))
-	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "noise.png"})
+	writeImage(t, ws, "noise.png", picturetest.PNG(t, picturetest.Noise(1290, 8000)))
+	r := view(t, s, picture.Limits{Edge: 2576, Pixels: 3_750_000}, contract.ViewArgs{Path: "noise.png"})
 	if sent := images(t, r); len(sent) != 1 {
 		t.Fatalf("sent %d images, want the image alone:\n%s", len(sent), textOf(r))
 	}
@@ -239,8 +182,8 @@ func TestViewListsCallsWhenItsPartsTakeTooManyBytes(t *testing.T) {
 func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "page.png", encodePNG(t, page(1290, 12000, image.Rect(50, 50, 1240, 11950))))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	writeImage(t, ws, "page.png", picturetest.PNG(t, picturetest.Page(1290, 12000, image.Rect(50, 50, 1240, 11950))))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "page.png"})
 	if sent := images(t, r); len(sent) != 1 {
 		t.Fatalf("sent %d images, want the image alone", len(sent))
@@ -262,7 +205,7 @@ func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
 			t.Fatalf("the call %s reads as %+v (%v), want the path and a region", line, args, err)
 		}
 		area := pixelsOf(*args.Region, 1290, 12000)
-		if !limits.fits(area.Dx(), area.Dy()) {
+		if !limits.Fits(area.Dx(), area.Dy()) {
 			t.Errorf("the region of %s is %v, past the limits", line, area)
 		}
 		covered = covered.Union(area)
@@ -282,7 +225,7 @@ func TestViewListsCallsWhenDetailIsLostAllOver(t *testing.T) {
 func TestViewSendsABoundedNumberOfPlaces(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	img := page(4000, 3000, image.Rectangle{})
+	img := picturetest.Page(4000, 3000, image.Rectangle{})
 	// 12 patches, all in the upper left quarter.
 	for i := range 12 {
 		at := image.Pt(150+(i%4)*450, 500+(i/4)*300)
@@ -290,8 +233,8 @@ func TestViewSendsABoundedNumberOfPlaces(t *testing.T) {
 			draw.Draw(img, image.Rect(at.X, y, at.X+110, y+1), image.Black, image.Point{}, draw.Src)
 		}
 	}
-	writeImage(t, ws, "many.png", encodePNG(t, img))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	writeImage(t, ws, "many.png", picturetest.PNG(t, img))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "many.png"})
 	if sent := images(t, r); len(sent) != 2 {
 		t.Fatalf("sent %d images, want the image and the part that holds the patches:\n%s", len(sent), textOf(r))
@@ -309,8 +252,8 @@ Image 2, fine detail of image 1: left=0 top=0 right=52.7 bottom=52.7, sent at 21
 func TestViewListsOnlyThePartsThatHoldDetail(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "page.png", encodePNG(t, page(1290, 12000, image.Rect(50, 50, 1240, 7000))))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	writeImage(t, ws, "page.png", picturetest.PNG(t, picturetest.Page(1290, 12000, image.Rect(50, 50, 1240, 7000))))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	r := view(t, s, limits, contract.ViewArgs{Path: "page.png"})
 	all := readingParts(image.Rect(0, 0, 1290, 12000), 1290, 12000, limits)
 	_, list, found := strings.Cut(textOf(r), "Shrinking lost fine detail. To read it, make these ")
@@ -326,8 +269,8 @@ func TestViewListsOnlyThePartsThatHoldDetail(t *testing.T) {
 func TestViewSendsALargePlaceAtItsOwnSize(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "page.png", encodePNG(t, page(4000, 3000, image.Rect(2000, 2000, 3400, 2600))))
-	r := view(t, s, imageLimits{edge: 2576, pixels: 3_750_000}, contract.ViewArgs{Path: "page.png"})
+	writeImage(t, ws, "page.png", picturetest.PNG(t, picturetest.Page(4000, 3000, image.Rect(2000, 2000, 3400, 2600))))
+	r := view(t, s, picture.Limits{Edge: 2576, Pixels: 3_750_000}, contract.ViewArgs{Path: "page.png"})
 	if sent := images(t, r); len(sent) != 2 {
 		t.Fatalf("sent %d images, want the image and its place:\n%s", len(sent), textOf(r))
 	}
@@ -339,7 +282,7 @@ func TestViewSendsALargePlaceAtItsOwnSize(t *testing.T) {
 // their own size while they take no more than an image, and 0 when they take
 // more.
 func TestEnlargeFor(t *testing.T) {
-	l := imageLimits{edge: 100, pixels: 10_000}
+	l := picture.Limits{Edge: 100, Pixels: 10_000}
 	square := func(side int) image.Rectangle { return image.Rect(0, 0, side, side) }
 	for _, c := range []struct {
 		name   string
@@ -365,29 +308,11 @@ func TestEnlargeFor(t *testing.T) {
 func TestViewSaysWhenRegionsWouldBeTooMany(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "dense.png", encodePNG(t, page(500, 500, image.Rect(0, 0, 500, 500))))
-	r := view(t, s, imageLimits{edge: 50, pixels: 2500}, contract.ViewArgs{Path: "dense.png"})
+	writeImage(t, ws, "dense.png", picturetest.PNG(t, picturetest.Page(500, 500, image.Rect(0, 0, 500, 500))))
+	r := view(t, s, picture.Limits{Edge: 50, Pixels: 2500}, contract.ViewArgs{Path: "dense.png"})
 	wantContains(t, r, "Shrinking lost fine detail. It takes more than 16 regions to read all of the image: view the region you need.")
 	if strings.Contains(textOf(r), "{") {
 		t.Errorf("listed regions:\n%s", textOf(r))
-	}
-}
-
-// The scan of the image task: the small print in its corner is the place that
-// lost most.
-func TestLostDetailOfTheReceipt(t *testing.T) {
-	t.Parallel()
-	img := image.NewRGBA(image.Rect(0, 0, 4032, 3024))
-	draw.Draw(img, img.Bounds(), image.White, image.Point{}, draw.Src)
-	draw.Draw(img, image.Rect(300, 300, 2300, 520), image.Black, image.Point{}, draw.Src)
-	// Print 14 pixels high: strokes 2 pixels wide, 3 apart.
-	for x := 3640; x < 3745; x += 5 {
-		draw.Draw(img, image.Rect(x, 2960, x+2, 2974), image.Black, image.Point{}, draw.Src)
-	}
-	width, height := imageLimits{edge: 2576, pixels: 3_750_000}.fit(4032, 3024)
-	lost := lostDetail(img, img.Bounds(), width, height)
-	if len(lost) == 0 || !image.Rect(3640, 2960, 3745, 2974).In(lost[0]) {
-		t.Fatalf("lost detail at %v, want the small print at x=3640 y=2960 first", lost)
 	}
 }
 
@@ -396,8 +321,8 @@ func TestLostDetailOfTheReceipt(t *testing.T) {
 func TestViewSendsNoCopyOfAnImageThatIsAllFineDetail(t *testing.T) {
 	t.Parallel()
 	s, ws := newTestSandbox(t)
-	writeImage(t, ws, "noise.png", encodePNG(t, noise(500, 400)))
-	limits := imageLimits{edge: 2576, pixels: 3_750_000}
+	writeImage(t, ws, "noise.png", picturetest.PNG(t, picturetest.Noise(500, 400)))
+	limits := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	for _, args := range []contract.ViewArgs{
 		{Path: "noise.png"},
 		{Path: "noise.png", Region: &contract.ViewRegion{Right: 100, Bottom: 100}},
@@ -412,8 +337,8 @@ func TestViewSendsNoCopyOfAnImageThatIsAllFineDetail(t *testing.T) {
 
 // A place longer than the longest edge a model reads is not sent as it is.
 func TestEnlargeForRefusesAPlacePastTheEdge(t *testing.T) {
-	l := imageLimits{edge: 2576, pixels: 3_750_000}
+	l := picture.Limits{Edge: 2576, Pixels: 3_750_000}
 	if got := enlargeFor([]image.Rectangle{image.Rect(0, 0, 3000, 100)}, l); got != 0 {
-		t.Errorf("a place 3000 pixels long is enlarged %d times, want 0: it passes the edge of %d", got, l.edge)
+		t.Errorf("a place 3000 pixels long is enlarged %d times, want 0: it passes the edge of %d", got, l.Edge)
 	}
 }

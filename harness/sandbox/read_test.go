@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/picture/picturetest"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -96,7 +97,7 @@ func TestReadResultStaysWithinOnePage(t *testing.T) {
 func TestReadRefusals(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	writeFile(t, filepath.Join(ws, "bin.dat"), "abc\x00def")
-	writeImage(t, ws, "pic.png", encodePNG(t, gradient(2, 2)))
+	writeImage(t, ws, "pic.png", picturetest.PNG(t, picturetest.Gradient(2, 2)))
 	if err := os.Mkdir(filepath.Join(ws, "dir"), 0o755); err != nil {
 		t.Fatal(err)
 	}

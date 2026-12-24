@@ -1,4 +1,4 @@
-package sandbox
+package picture
 
 import (
 	"encoding/binary"
