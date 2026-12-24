@@ -30,6 +30,17 @@ var (
 	errChanged  = errors.New("the file changed meanwhile; read it again")
 )
 
+// tooLargeError is why a file is not held in memory whole. bytes is what it has, or
+// 0 when it only turned out to have more than maxFileBytes.
+type tooLargeError struct{ bytes int64 }
+
+func (e tooLargeError) Error() string {
+	if e.bytes == 0 {
+		return fmt.Sprintf("it is more than the %d bytes a tool holds", maxFileBytes)
+	}
+	return fmt.Sprintf("it is %d bytes, more than the %d a tool holds", e.bytes, maxFileBytes)
+}
+
 // file is a file a call names. Every tool opens and changes it through its
 // methods, which follow a link at its path to the same place.
 type file struct {
@@ -122,13 +133,16 @@ func readHead(path string, n int64) ([]byte, error) {
 type change struct {
 	old, now string
 	created  bool
+	// unread is set when the call replaced a file whose text nobody read, so old
+	// says nothing.
+	unread bool
 }
 
 // change makes what edit returns the whole of the file, creating it and its
 // folder when they are missing and keeping the mode of a file that is there, or
 // returns why nothing changed. It is the only way a tool changes a file. edit is
 // given what the file holds, or why that cannot be read, which is fs.ErrNotExist
-// when it is not there yet. It returns a failure for an err it cannot go on from.
+// when it is not there yet and a tooLargeError when it is too large to hold. It returns a failure for an err it cannot go on from.
 //
 // [DATA-LOSS] the Sessions of a Daemon work on the same files, so one waits until the change of another is made.
 func (f file) change(edit func(old string, err error) (now, failure string)) (change, string) {
@@ -141,7 +155,7 @@ func (f file) change(edit func(old string, err error) (now, failure string)) (ch
 	if err == nil {
 		old, seen, err = readWhole(path)
 	}
-	done := change{old: string(old), created: seen == nil}
+	done := change{old: string(old), created: seen == nil, unread: seen != nil && err != nil}
 	var failure string
 	if done.now, failure = edit(done.old, err); failure != "" {
 		return change{}, failure
@@ -153,7 +167,7 @@ func (f file) change(edit func(old string, err error) (now, failure string)) (ch
 }
 
 // readWhole returns what the file at path holds, and the file as it was when the
-// read began.
+// read began, which it returns with a tooLargeError too.
 func readWhole(path string) ([]byte, fs.FileInfo, error) {
 	f, info, err := open(path)
 	if err != nil {
@@ -162,15 +176,15 @@ func readWhole(path string) ([]byte, fs.FileInfo, error) {
 	defer func() { _ = f.Close() }()
 	// [LIVENESS] a file of any size would take the memory every Session shares.
 	if info.Size() > maxFileBytes {
-		return nil, nil, fmt.Errorf("it is %d bytes, more than the %d a tool holds", info.Size(), maxFileBytes)
+		return nil, info, tooLargeError{bytes: info.Size()}
 	}
 	// A file may grow, and one of the system may state no size at all.
 	data, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
-	if err == nil && len(data) > maxFileBytes {
-		err = fmt.Errorf("it is more than the %d bytes a tool holds", maxFileBytes)
-	}
-	if err != nil {
+	switch {
+	case err != nil:
 		return nil, nil, err
+	case len(data) > maxFileBytes:
+		return nil, info, tooLargeError{}
 	}
 	return data, info, nil
 }

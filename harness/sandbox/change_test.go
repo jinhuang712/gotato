@@ -122,3 +122,24 @@ func TestAPathInTheHomeFolder(t *testing.T) {
 		readFile(t, filepath.Join(ws, own))
 	}
 }
+
+// A file too large to hold that changed while it was replaced stays as well: what
+// it is tells that, and not its text.
+func TestAFileTooLargeToHoldThatChangedMeanwhileIsLeft(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	path := filepath.Join(ws, "big.log")
+	writeFile(t, path, "")
+	if err := os.Truncate(path, maxFileBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	_, failure := s.file(testSession, ws, "big.log").change(func(string, error) (now, failure string) {
+		writeFile(t, path, "new\n")
+		return "the tool's\n", ""
+	})
+	if want := "Cannot write big.log: the file changed meanwhile; read it again."; failure != want {
+		t.Errorf("failure = %q, want %q", failure, want)
+	}
+	if got := readFile(t, path); got != "new\n" {
+		t.Errorf("the file holds %q", got)
+	}
+}

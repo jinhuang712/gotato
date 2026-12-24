@@ -71,7 +71,7 @@ const (
 	// MetaScratchpad is "true" when the path lies inside the calling Session's Scratchpad.
 	MetaScratchpad = "scratchpad"
 	// MetaAdded and MetaRemoved are the lines a change added and removed, in
-	// decimal.
+	// decimal. A write that replaced a file too large to count gives neither.
 	MetaAdded   = "added"
 	MetaRemoved = "removed"
 	// MetaCreated is "true" when a write created the file.

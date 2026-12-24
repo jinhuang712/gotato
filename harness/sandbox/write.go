@@ -38,6 +38,9 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 	if failure != "" {
 		return tool.Failed(failure, f.meta()), nil
 	}
+	if done.unread {
+		return tool.OK("Wrote "+f.shown, f.meta()), nil
+	}
 	added, removed := lineCounts(done.old, done.now)
 	meta := changedMeta(f, added, removed)
 	if done.created {
@@ -49,8 +52,10 @@ func (t writeTool) Execute(ctx context.Context, use models.ToolUse, _ models.Too
 // written is what f holds after the call args, when a read of it gave old and
 // err, or why it cannot be written.
 func written(f file, args contract.WriteArgs, old string, err error) (now, failure string) {
+	// What does not append needs the old text for the counts of its lines alone.
+	_, tooLarge := errors.AsType[tooLargeError](err)
 	switch {
-	case err != nil && !errors.Is(err, fs.ErrNotExist):
+	case err != nil && !errors.Is(err, fs.ErrNotExist) && (args.Append || !tooLarge):
 		return "", fmt.Sprintf("Cannot write %s: %v.", f.shown, err)
 	case args.Append:
 		return old + args.Content, ""

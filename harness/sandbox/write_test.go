@@ -156,3 +156,34 @@ func TestWriteThroughLinkInside(t *testing.T) {
 		t.Fatal("link replaced")
 	}
 }
+
+// A write that does not append needs nothing of the file it replaces, so one too
+// large to hold is replaced like any other. Nobody counted its lines, and the
+// result says no counts.
+func TestWriteReplacesAFileTooLargeToHold(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	path := filepath.Join(ws, "big.log")
+	writeFile(t, path, "first\n")
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(path, maxFileBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	r := call(t, s, contract.ToolWrite, contract.WriteArgs{Path: "big.log", Content: "x\n"})
+	wantStatus(t, r, models.ToolResultStatusOK)
+	if got := textOf(r); got != "Wrote big.log" {
+		t.Errorf("text = %q", got)
+	}
+	if got := readFile(t, path); got != "x\n" {
+		t.Errorf("the file holds %d bytes", len(got))
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v, %v", info.Mode(), err)
+	}
+	for _, key := range []string{contract.MetaAdded, contract.MetaRemoved, contract.MetaCreated} {
+		if got, ok := r.Metadata[key]; ok {
+			t.Errorf("metadata[%s] = %q, want none", key, got)
+		}
+	}
+}
