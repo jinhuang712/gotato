@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -55,11 +54,7 @@ func outsideRun(t *testing.T, h *harness, id, address string) func() {
 		defer close(done)
 		_, _ = runner.Run(context.Background(), host.RunRequest{SessionID: id, Prompt: "hello"})
 	}()
-	select {
-	case <-model.started:
-	case <-time.After(10 * time.Second):
-		t.Fatal("the outside Run never started")
-	}
+	testkit.Receive(t, "the outside Run to start", model.started)
 	return func() {
 		close(model.release)
 		<-done

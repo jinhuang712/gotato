@@ -2,7 +2,8 @@ package main
 
 import (
 	"testing"
-	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // TestServeHonorsTimeout verifies --timeout bounds the serve lifetime; without
@@ -15,13 +16,9 @@ func TestServeHonorsTimeout(t *testing.T) {
 		code, _, _ := h.run("serve", "--addr", "127.0.0.1:0", "--timeout", "30ms", "--drain-timeout", "1ms", "--jsonl")
 		done <- code
 	}()
-	select {
-	case code := <-done:
-		if code != ExitOK {
-			t.Fatalf("serve exit = %d", code)
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("serve did not honor --timeout")
+	code := testkit.Receive(t, "serve to honor --timeout", done)
+	if code != ExitOK {
+		t.Fatalf("serve exit = %d", code)
 	}
 }
 
