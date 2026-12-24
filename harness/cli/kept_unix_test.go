@@ -5,6 +5,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"strings"
 	"syscall"
@@ -20,7 +21,7 @@ import (
 // limit, and points the person's models file there at a fake provider. The
 // Daemon the command starts is this test binary, shut down and gone when the
 // test ends.
-func keptSetup(t *testing.T, provider *requests) string {
+func keptSetup(t *testing.T, provider http.Handler) string {
 	t.Helper()
 	home, err := os.MkdirTemp("/tmp", "gr")
 	if err != nil {

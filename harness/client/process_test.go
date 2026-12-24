@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // helperVersion is the version testdata/daemon reports.
@@ -152,7 +153,7 @@ func TestStartFailsWhenTheDaemonExits(t *testing.T) {
 func TestConnectFindsOrStarts(t *testing.T) {
 	bin := buildHelper(t)
 	dir := shortDir(t)
-	cfg := ConnectConfig{RunDir: filepath.Join(dir, "run"), Version: helperVersion, Executable: bin, LogFile: filepath.Join(dir, "log")}
+	cfg := ConnectConfig{RunDir: filepath.Join(dir, "run"), Version: func() string { return helperVersion }, Executable: bin, LogFile: filepath.Join(dir, "log")}
 	ctx := context.Background()
 	c, err := Connect(ctx, cfg)
 	if err != nil {
@@ -170,7 +171,7 @@ func TestConnectFindsOrStarts(t *testing.T) {
 	if again, err := c.Status(ctx); err != nil || again.PID != first.PID {
 		t.Fatalf("a second Connect reached %+v (%v), want the running Daemon %d", again, err, first.PID)
 	}
-	cfg.Version = "other"
+	cfg.Version = func() string { return "other" }
 	c, err = Connect(ctx, cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -200,5 +201,38 @@ func TestProbeSkipsDrainingDaemon(t *testing.T) {
 	serveSocket(t, socket, mux)
 	if probe(context.Background(), socket, "v1") {
 		t.Fatal("probe accepted a draining Daemon")
+	}
+}
+
+// A Client whose program was replaced looks for a Daemon of the new build, and
+// starts none beside it.
+func TestAClientFindsTheDaemonOfAReplacedProgram(t *testing.T) {
+	bin := buildHelper(t)
+	dir := shortDir(t)
+	runDir := filepath.Join(dir, "run")
+	onDisk := helperVersion
+	c, err := Connect(t.Context(), ConnectConfig{RunDir: runDir, Version: func() string { return onDisk }, Executable: bin, LogFile: filepath.Join(dir, "log")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := c.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid := stopHelper(t, first.Socket)
+	onDisk = "the-new-build"
+	newer := contract.SocketPath(runDir, 1)
+	daemonAt(t, newer, onDisk)
+	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Eventually(t, "the older Daemon to end", func() bool { return syscall.Kill(pid, 0) != nil })
+	second, err := c.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Socket != newer {
+		stopHelper(t, second.Socket)
+		t.Errorf("the Client reaches %+v, want the Daemon of the new build", second)
 	}
 }

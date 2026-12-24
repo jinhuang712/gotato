@@ -49,7 +49,8 @@ func homeDir() (string, error) {
 }
 
 // connect finds the Daemon of this build under the person's home directory, or
-// starts this program as one, and returns a Client of it.
+// starts this program as one, and returns a Client of it, which does so again
+// when the Daemon goes during the command.
 func connect(ctx context.Context) (*client.Client, error) {
 	home, err := homeDir()
 	if err != nil {
@@ -63,6 +64,6 @@ func connect(ctx context.Context) (*client.Client, error) {
 func ConnectConfig(home, executable string) client.ConnectConfig {
 	dirs := local.DirsOf(home)
 	return client.ConnectConfig{
-		RunDir: dirs.Run, Version: daemon.ExecutableVersion(), Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
+		RunDir: dirs.Run, Version: daemon.ExecutableVersion, Executable: executable, LogFile: filepath.Join(dirs.Logs, logFile),
 	}
 }

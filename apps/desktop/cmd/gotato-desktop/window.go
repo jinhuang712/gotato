@@ -81,7 +81,7 @@ func runWindow(session string) error {
 		Reveal:     func(path string) { mygo.Shell.ShowItemInFolder(path) },
 		SaveFile:   func(name string, data []byte) { saveFile(win, home, name, data) },
 	}
-	daemon, err := windowClient(conn)
+	daemon, err := client.Connect(context.Background(), conn)
 	if err != nil {
 		cfg.Problem = "The Daemon did not start: " + err.Error()
 	} else {
@@ -104,13 +104,6 @@ func newWindow(app *window.App) *mygo.Window {
 			mygo.App.SetMenu(mygo.NewMenu(app.MenuBar()))
 		}),
 	})
-}
-
-// windowClient connects to the Daemon, or starts one, with a Client that does so
-// again when its Daemon is gone.
-func windowClient(cfg client.ConnectConfig) (*client.Client, error) {
-	cfg.Redial = true
-	return client.Connect(context.Background(), cfg)
 }
 
 // pickFolder asks the person for a folder with the system's dialog. It

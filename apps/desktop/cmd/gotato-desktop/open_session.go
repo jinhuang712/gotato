@@ -40,7 +40,7 @@ func openDesktop(id string) error {
 // MyGo takes the name at lock time, before it draws any menus.
 func firstWindow(cfg client.ConnectConfig) bool {
 	name := mygo.App.Name()
-	mygo.App.SetName("Gotato\n" + cfg.RunDir + "\n" + cfg.Version)
+	mygo.App.SetName("Gotato\n" + cfg.RunDir + "\n" + cfg.Version())
 	defer mygo.App.SetName(name)
 	return mygo.App.RequestSingleInstanceLock()
 }

@@ -119,28 +119,25 @@ func awaitHealthy(ctx context.Context, socket string, exited <-chan error) error
 type ConnectConfig struct {
 	// RunDir holds the Daemons' sockets.
 	RunDir string
-	// Version is the version a Daemon must report; empty takes any.
-	Version string
+	// Version says which version a Daemon must report. It is asked before each
+	// search, since the program may be replaced while the Client runs. Nil takes
+	// any.
+	Version func() string
 	// Executable is the program to run as `<Executable> daemon`; empty is
 	// this process's own executable.
 	Executable string
 	// LogFile receives a started Daemon's output.
 	LogFile string
-	// Redial makes the Client find or start a Daemon again, as Connect does,
-	// when its Daemon is gone: its socket refuses or is missing. A request
-	// that finds no Daemon and starts none fails with ErrStart, and the next
-	// attempt waits a pause that grows from 0.5 s to 4 s.
-	Redial bool
 }
 
-// Connect finds a Daemon or starts one, and returns its Client.
+// Connect finds a Daemon or starts one, and returns its Client. The Client does
+// so again when its Daemon ends or is gone: it says so, or its socket refuses or
+// is missing. A request that finds no Daemon and starts none fails with ErrStart,
+// and the next attempt waits a pause that grows from 0.5 s to 4 s.
 func Connect(ctx context.Context, cfg ConnectConfig) (*Client, error) {
 	socket, err := findOrStart(ctx, cfg)
 	if err != nil {
 		return nil, err
-	}
-	if !cfg.Redial {
-		return New(Config{Socket: socket}), nil
 	}
 	redial := func(ctx context.Context) (string, error) { return findOrStart(ctx, cfg) }
 	return newSocketClient(newSocketDialer(socket, redial)), nil
@@ -148,7 +145,11 @@ func Connect(ctx context.Context, cfg ConnectConfig) (*Client, error) {
 
 // findOrStart returns the socket of a Daemon it finds, or of one it starts.
 func findOrStart(ctx context.Context, cfg ConnectConfig) (string, error) {
-	if socket, ok := Find(ctx, cfg.RunDir, cfg.Version); ok {
+	version := ""
+	if cfg.Version != nil {
+		version = cfg.Version()
+	}
+	if socket, ok := Find(ctx, cfg.RunDir, version); ok {
 		return socket, nil
 	}
 	executable := cfg.Executable

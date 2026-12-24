@@ -10,10 +10,12 @@ import (
 // versionBytes is how many bytes of the program's hash name its version.
 const versionBytes = 6
 
-// ExecutableVersion names this build of the running program: the start of the
-// hash of its own file. A Client that asks for it therefore reattaches only to
-// a Daemon of its own build, and starts a new Daemon after an upgrade. It is
-// "unknown" when the program's file cannot be read.
+// ExecutableVersion names the build of this program that is on disk now: the
+// start of the hash of the file it was started from. A Client asks for it each
+// time it looks for a Daemon, so it finds one of its own build, and after an
+// upgrade one of the new build, which is what it would start: a window that was
+// open meanwhile then works with a newer Daemon. A Daemon asks once, as it
+// starts. It is "unknown" when the program's file cannot be read.
 func ExecutableVersion() string {
 	path, err := os.Executable()
 	if err != nil {
