@@ -2,7 +2,6 @@ package wire
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -110,9 +109,13 @@ func (r *replyEvents) take(err error) ([]models.ModelEvent, bool, error) {
 }
 
 // readEvent reads the JSON of one event into chunk.
+//
+// [SECURITY] the text says nothing of the event, which may hold any part of the conversation; why it does not parse is the cause.
 func readEvent(data string, chunk any) error {
 	if err := json.Unmarshal([]byte(data), chunk); err != nil {
-		return fmt.Errorf("model: invalid SSE event: %w", err)
+		failure := protocolFailure("the provider sent an event that does not parse")
+		failure.Cause = err
+		return failure
 	}
 	return nil
 }

@@ -2,7 +2,6 @@ package wire
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -83,9 +82,9 @@ func TestNewRefusesAHeaderOrEndpointThatCanNeverBeSent(t *testing.T) {
 	}
 }
 
-// A per-request header that net/http refuses fails the call once, not
-// retryable.
-func TestAnInvalidRequestHeaderIsNotRetried(t *testing.T) {
+// A per-request header that net/http refuses is a mistake of the request, and
+// nothing is sent.
+func TestAnInvalidRequestHeaderIsRefused(t *testing.T) {
 	var hits atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 	defer server.Close()
@@ -95,8 +94,7 @@ func TestAnInvalidRequestHeaderIsNotRetried(t *testing.T) {
 	}
 	ctx := WithRequestHeaders(context.Background(), map[string]string{"bad name": "v"})
 	_, err = client.Stream(ctx, models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
-	var failure *Error
-	if !errors.As(err, &failure) || failure.Retryable() || hits.Load() != 0 {
-		t.Fatalf("err = %v, retryable and %d requests; want a plain Error and no request", err, hits.Load())
+	if !models.IsCode(err, models.CodeInvalidArgument) || hits.Load() != 0 {
+		t.Fatalf("err = %v after %d requests, want invalid_argument and no request", err, hits.Load())
 	}
 }

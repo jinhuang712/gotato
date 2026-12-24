@@ -104,6 +104,16 @@ type providerError struct {
 	Status  string          `json:"status"`
 }
 
+// UnmarshalJSON reads an error that is an object, or its text alone, as some
+// chat servers write it.
+func (e *providerError) UnmarshalJSON(data []byte) error {
+	if json.Unmarshal(data, &e.Message) == nil {
+		return nil
+	}
+	type object providerError
+	return json.Unmarshal(data, (*object)(e))
+}
+
 // failure is the Failure of a refused request, with the provider's own text,
 // which may be empty.
 func (e providerError) failure() Failure {
@@ -179,6 +189,12 @@ const streamInterruptedMessage = "stream interrupted"
 
 // protocolFailure is the error of a reply that breaks the wire API's rules:
 // the runtime ends the Run with the code model_protocol_failure.
-func protocolFailure(format string, args ...any) error {
+func protocolFailure(format string, args ...any) *models.RuntimeError {
 	return &models.RuntimeError{Code: models.CodeModelProtocolFailure, Operation: "ModelStream", Message: "model: " + fmt.Sprintf(format, args...)}
+}
+
+// refused is the error of a request that no provider can be sent: the runtime
+// ends the Run with the code invalid_argument, and nothing is sent again.
+func refused(format string, args ...any) *models.RuntimeError {
+	return &models.RuntimeError{Code: models.CodeInvalidArgument, Operation: "Model.Stream", Message: "model: " + fmt.Sprintf(format, args...)}
 }

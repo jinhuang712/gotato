@@ -27,7 +27,7 @@ func toolSchema(spec models.ToolSpec, fallback string) (json.RawMessage, error) 
 		schema = []byte(fallback)
 	}
 	if !json.Valid(schema) {
-		return nil, fmt.Errorf("model: Tool %q has invalid InputSchema", spec.ID)
+		return nil, refused("Tool %q has invalid InputSchema", spec.ID)
 	}
 	return json.RawMessage(schema), nil
 }

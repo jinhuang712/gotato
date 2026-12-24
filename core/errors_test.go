@@ -50,17 +50,21 @@ func TestModelFailureIsRetryableWhenTheModelSaysSo(t *testing.T) {
 	}
 }
 
-func TestModelProtocolFailureFromTheModelKeepsItsCode(t *testing.T) {
+// A Model that says by a code what is wrong with its reply, or with the request,
+// is quoted: a person can mend a request they were told of.
+func TestAModelsOwnCodeAndTextAreKept(t *testing.T) {
 	t.Parallel()
-	broken := &models.RuntimeError{Code: models.CodeModelProtocolFailure, Operation: "ModelStream", Message: "unknown finish reason"}
-	session, err := NewSession(context.Background(), WithModel(failingModel{err: fmt.Errorf("model: %w", broken)}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = session.Close(context.Background()) }()
-	result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
-	if result.Status != RunStatusFailed || !models.IsCode(err, models.CodeModelProtocolFailure) {
-		t.Fatalf("result = %+v, err = %v", result, err)
+	for _, code := range []models.ErrorCode{models.CodeModelProtocolFailure, models.CodeInvalidArgument, models.CodeNotSupported} {
+		own := &models.RuntimeError{Code: code, Operation: "Model.Stream", Message: "what is wrong"}
+		session, err := NewSession(context.Background(), WithModel(failingModel{err: fmt.Errorf("model: %w", own)}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
+		if result.Status != RunStatusFailed || !models.IsCode(err, code) || result.Error.Message != "what is wrong" {
+			t.Errorf("%s: result = %+v, err = %v", code, result, err)
+		}
+		_ = session.Close(context.Background())
 	}
 }
 

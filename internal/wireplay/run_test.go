@@ -186,3 +186,24 @@ func TestAnOverloadInMidStreamIsSentAgain(t *testing.T) {
 		t.Errorf("Events are %v, want one retry and the first text as a log", recorder.Kinds())
 	}
 }
+
+// What a broken stream or a chat server's bare error says reaches the person,
+// and nothing of an event that does not parse does.
+func TestAReplyThatDoesNotParseSaysSo(t *testing.T) {
+	for frame, want := range map[string]struct {
+		code models.ErrorCode
+		text string
+	}{
+		`{"choices": secret`:              {models.CodeModelProtocolFailure, "an event that does not parse"},
+		`{"error":"no such model: tiny"}`: {models.CodeModelFailure, "no such model: tiny"},
+	} {
+		session, _, _ := answeredBy(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = io.WriteString(w, "data: "+frame+"\n\n")
+		})
+		result, err := session.Prompt(context.Background(), models.UserMessage("hi"))
+		if !models.IsCode(err, want.code) || !strings.Contains(result.Error.Message, want.text) || strings.Contains(result.Error.Message, "secret") {
+			t.Errorf("%s: err = %v, want %s that says %q", frame, err, want.code, want.text)
+		}
+	}
+}

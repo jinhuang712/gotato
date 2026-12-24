@@ -80,8 +80,10 @@ type Decoder interface {
 	// events returned with it. A Failure says that the provider failed, by an
 	// error in the stream or by a word that it broke the reply off: the
 	// Client's Classifier says what it means, and one that may pass is sent
-	// again as a cut is. Any other error is final and says that the reply
-	// breaks the rules of the wire.
+	// again as a cut is. Any other error is final. A Run keeps the text of a
+	// *models.RuntimeError of the code model_protocol_failure, which says that
+	// the reply breaks the rules of the wire; of an error of another type it
+	// tells the person only that the model call failed.
 	//
 	// When the body ends between events, Decode is called once with an event
 	// whose End is set. A Decoder that can tell the reply was complete

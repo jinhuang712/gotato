@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"slices"
 	"time"
 
 	"github.com/jinhuang712/gotato/models"
@@ -109,13 +110,15 @@ func classifyModelContextError(runCtx, modelCtx context.Context, limit time.Dura
 	return failure
 }
 
+// codesOfAModel are the codes by which a Model says what is wrong, which the Run
+// keeps: a reply that breaks the rules of its stream, and a request that cannot
+// be sent as it is or as it was set.
+var codesOfAModel = []models.ErrorCode{models.CodeModelProtocolFailure, models.CodeInvalidArgument, models.CodeNotSupported}
+
 // classifyModelFailure classifies an error a Model returned that is not a
 // context error.
 func classifyModelFailure(err error) *models.RuntimeError {
-	// A Model that finds its reply broken (a stream that ends with a finish
-	// reason nobody knows), or a request it cannot send as set, says so with
-	// a code of its own, and the Run keeps it.
-	if coded, _ := errors.AsType[*models.RuntimeError](err); coded != nil && (coded.Code == models.CodeModelProtocolFailure || coded.Code == models.CodeNotSupported) {
+	if coded, _ := errors.AsType[*models.RuntimeError](err); coded != nil && slices.Contains(codesOfAModel, coded.Code) {
 		return coded
 	}
 	if overflow, ok := errors.AsType[overflowing](err); ok && overflow.ContextOverflow() {

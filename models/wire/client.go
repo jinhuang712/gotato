@@ -151,10 +151,11 @@ func (c *Client) Config() models.ModelConfig {
 	return ownConfig(c.model)
 }
 
-// Stream sends the request and returns the reply as it arrives. A refused
-// request is an *Error; a stream cut after its headers is sent again within
-// the Retry (see call.go). Closing the stream, or canceling ctx, ends the
-// connection.
+// Stream sends the request and returns the reply as it arrives. A refusal of the
+// provider is an *Error, and a request that cannot be written is a
+// *models.RuntimeError of the code invalid_argument or not_supported. A stream
+// cut after its headers is sent again within the Retry (see call.go). Closing
+// the stream, or canceling ctx, ends the connection.
 func (c *Client) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
 	encoded, header, err := c.encode(ctx, request)
 	if err != nil {
@@ -173,8 +174,7 @@ func (c *Client) Stream(ctx context.Context, request models.ModelRequest) (model
 // the Connection and of ctx.
 func (c *Client) encode(ctx context.Context, request models.ModelRequest) (*Request, http.Header, error) {
 	if err := checkHeaders(requestHeaders(ctx)); err != nil {
-		// Sending it again cannot help, so it is not a transport failure.
-		return nil, nil, &Error{Message: "a request header is not valid: " + err.Error()}
+		return nil, nil, refused("a request header is not valid: %v", err)
 	}
 	header := c.baseHeader(ctx, request.CacheKey)
 	encoded, err := c.wire.Encode(Call{Model: c.Config(), Request: request, APIKey: c.conn.APIKey, CacheKey: request.CacheKey, Header: header.Clone()})
@@ -185,7 +185,7 @@ func (c *Client) encode(ctx context.Context, request models.ModelRequest) (*Requ
 		return nil, nil, errors.New("model: the wire API returned no request or no decoder")
 	}
 	if err := checkHeaders(singleValues(encoded.Header)); err != nil {
-		return nil, nil, &Error{Message: "a header of the wire API is not valid: " + err.Error()}
+		return nil, nil, refused("a header of the wire API is not valid: %v", err)
 	}
 	header.Set("Content-Type", "application/json")
 	header.Set("Accept", "text/event-stream")

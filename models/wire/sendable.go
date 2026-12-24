@@ -2,8 +2,6 @@ package wire
 
 import (
 	"cmp"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -102,11 +100,11 @@ func sendableMessage(message models.Message, takes func(models.ContentPart) bool
 		}
 	case models.RoleToolResult:
 		if message.ToolResult == nil || message.ToolResult.CallID == "" {
-			return models.Message{}, errors.New("model: a Tool Result has no call ID")
+			return models.Message{}, refused("a Tool Result has no call ID")
 		}
 		message.Parts = resultParts(message)
 	default:
-		return models.Message{}, fmt.Errorf("model: unsupported Message role %q", message.Role)
+		return models.Message{}, refused("unsupported Message role %q", message.Role)
 	}
 	return message, err
 }
@@ -154,7 +152,7 @@ func replyParts(parts []models.ContentPart, takes func(models.ContentPart) bool)
 }
 
 func unsupportedPart(part models.ContentPart) error {
-	return fmt.Errorf("model: a Message of its role cannot hold content of the kind %q", part.Kind)
+	return refused("a Message of its role cannot hold content of the kind %q", part.Kind)
 }
 
 // replyCalls is calls as the model wrote them. A call whose arguments are not a

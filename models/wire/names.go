@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -142,7 +141,7 @@ func (n toolNames) assign(id string) error {
 		name = hashedFunctionName(id)
 	}
 	if other, taken := n.ids[name]; taken {
-		return fmt.Errorf("model: Tool IDs collide after encoding: %q and %q", other, id)
+		return refused("Tool IDs collide after encoding: %q and %q", other, id)
 	}
 	n.sent[id], n.ids[name] = name, id
 	return nil
