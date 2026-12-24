@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
@@ -91,8 +92,8 @@ func checkListBadCursor(ctx context.Context, open Open) error {
 	if _, err := create(ctx, st, "r1"); err != nil {
 		return fmt.Errorf("create: %w", err)
 	}
-	if page, err := lister.List(ctx, store.ListQuery{Cursor: "%%% not a cursor %%%"}); err == nil {
-		return failf("List with a Cursor the store did not make returned %+v and no error, want an error (invalid_argument is best)", page)
+	if page, err := lister.List(ctx, store.ListQuery{Cursor: "%%% not a cursor %%%"}); !models.IsCode(err, models.CodeInvalidArgument) {
+		return failf("List with a Cursor the store did not make returned %+v, %v, want invalid_argument", page, err)
 	}
 	return nil
 }

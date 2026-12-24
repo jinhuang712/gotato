@@ -30,6 +30,7 @@ type mem struct {
 	del      func(m *mem, ctx context.Context, id string) error
 	beat     func(m *mem, ctx context.Context, row store.InstanceRow, ttl time.Duration) error
 	instance func(m *mem, ctx context.Context, id string) (store.InstanceState, error)
+	list     func(m *mem, ctx context.Context, q store.ListQuery) (store.ListPage, error)
 }
 
 func (m *mem) Append(ctx context.Context, id string, after uint64, e []record.Entry, h record.Header) error {
@@ -81,6 +82,13 @@ func (m *mem) Instance(ctx context.Context, id string) (store.InstanceState, err
 	return m.MemoryStore.Instance(ctx, id)
 }
 
+func (m *mem) List(ctx context.Context, q store.ListQuery) (store.ListPage, error) {
+	if m.list != nil {
+		return m.list(m, ctx, q)
+	}
+	return m.MemoryStore.List(ctx, q)
+}
+
 // survives reports whether the suite passes on a store with the mutation.
 func survives(suite func(t *testing.T, shared *store.MemoryStore, mutate func(m *mem)), mutate func(m *mem)) bool {
 	tests := []testing.InternalTest{{Name: "suite", F: func(t *testing.T) {
@@ -92,14 +100,24 @@ func survives(suite func(t *testing.T, shared *store.MemoryStore, mutate func(m 
 
 func records(t *testing.T, _ *store.MemoryStore, mutate func(m *mem)) {
 	t.Helper()
-	storetest.RunRecords(t, func() (storetest.Open, func(), error) {
+	storetest.RunRecords(t, mutated(mutate))
+}
+
+func lister(t *testing.T, _ *store.MemoryStore, mutate func(m *mem)) {
+	t.Helper()
+	storetest.RunLister(t, mutated(mutate))
+}
+
+// mutated is a Backing whose handles have the mutation.
+func mutated(mutate func(m *mem)) storetest.Backing {
+	return func() (storetest.Open, func(), error) {
 		shared := store.NewMemoryStore()
 		return func() store.Records {
 			m := &mem{MemoryStore: shared}
 			mutate(m)
 			return m
 		}, nil, nil
-	})
+	}
 }
 
 func liveness(t *testing.T, _ *store.MemoryStore, mutate func(m *mem)) {
@@ -199,6 +217,49 @@ var recordsMutants = map[string]func(m *mem){
 			return err
 		}
 	},
+	"append-takes-a-write-with-no-entries": func(m *mem) {
+		m.append = func(m *mem, ctx context.Context, id string, after uint64, e []record.Entry, h record.Header) error {
+			if len(e) == 0 {
+				return nil
+			}
+			return m.MemoryStore.Append(ctx, id, after, e, h)
+		}
+	},
+	// Rule 2: a Record starts with a Checkpoint, or no Load can start.
+	"create-takes-a-record-with-no-checkpoint": func(m *mem) {
+		m.create = func(m *mem, ctx context.Context, id string, e []record.Entry, h record.Header) error {
+			if len(e) > 0 && !e[0].IsCheckpoint() {
+				return nil
+			}
+			return m.MemoryStore.Create(ctx, id, e, h)
+		}
+	},
+}
+
+// listerMutants each break one rule of store.Lister.
+var listerMutants = map[string]func(m *mem){
+	"list-refuses-a-bad-cursor-with-an-error-of-its-own": func(m *mem) {
+		m.list = func(m *mem, ctx context.Context, q store.ListQuery) (store.ListPage, error) {
+			page, err := m.MemoryStore.List(ctx, q)
+			if err != nil {
+				return page, errors.New("bad cursor")
+			}
+			return page, nil
+		}
+	},
+	// Records updated at one time are listed by ID.
+	"list-orders-ties-as-they-come": func(m *mem) {
+		m.list = func(m *mem, ctx context.Context, q store.ListQuery) (store.ListPage, error) {
+			page, err := m.MemoryStore.List(ctx, q)
+			slices.SortStableFunc(page.Infos, func(a, b record.Info) int {
+				if !a.UpdatedAt.Equal(b.UpdatedAt) {
+					return 0
+				}
+				return strings.Compare(b.ID, a.ID)
+			})
+			return page, err
+		}
+	},
 }
 
 // livenessMutants each break one rule of store.Liveness.
@@ -232,6 +293,15 @@ var livenessMutants = map[string]func(m *mem){
 			return m.MemoryStore.Beat(ctx, row, ttl)
 		}
 	},
+	// Liveness rule: a ttl of 0 removes the row, whether or not it has expired.
+	"beat-zero-on-an-expired-row-is-refused": func(m *mem) {
+		m.beat = func(m *mem, ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
+			if ttl == 0 && errors.Is(m.MemoryStore.Beat(ctx, row, time.Nanosecond), store.ErrExpired) {
+				return store.ErrExpired
+			}
+			return m.MemoryStore.Beat(ctx, row, ttl)
+		}
+	},
 	// Every store refuses the IDs that CheckID does, in every call.
 	"beat-takes-an-id-with-a-new-line": func(m *mem) {
 		m.beat = func(m *mem, ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
@@ -246,6 +316,11 @@ var livenessMutants = map[string]func(m *mem){
 func TestTheSuiteCatchesEachBrokenStoreRule(t *testing.T) {
 	for name, mutate := range recordsMutants {
 		if survives(records, mutate) {
+			t.Errorf("the suite passes a store that breaks: %s", name)
+		}
+	}
+	for name, mutate := range listerMutants {
+		if survives(lister, mutate) {
 			t.Errorf("the suite passes a store that breaks: %s", name)
 		}
 	}

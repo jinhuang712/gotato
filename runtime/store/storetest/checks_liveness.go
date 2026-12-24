@@ -46,6 +46,12 @@ func checkExpiry(ctx context.Context, live livenessStore) error {
 	if err := st.Beat(ctx, store.InstanceRow{ID: "instance-b"}, time.Hour); !errors.Is(err, store.ErrExpired) {
 		return failf("Beat after the row's ttl returned %v, want ErrExpired: an expired row must stay, so that it never comes back", err)
 	}
+	if err := st.Beat(ctx, store.InstanceRow{ID: "instance-b"}, 0); err != nil {
+		return failf("Beat with ttl 0 on an expired row returned %v, want nil: an Instance that stops ends its row, whatever its state", err)
+	}
+	if err := st.Beat(ctx, store.InstanceRow{ID: "instance-b"}, time.Hour); err != nil {
+		return failf("Beat after ttl 0 ended an expired row returned %v, want a new row: ttl 0 must leave nothing of the old row", err)
+	}
 	return nil
 }
 

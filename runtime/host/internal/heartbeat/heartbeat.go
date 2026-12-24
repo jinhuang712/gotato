@@ -333,10 +333,5 @@ func (r *Row) Close(ctx context.Context) error {
 		return nil
 	}
 	ticker.Stop()
-	err := r.remove(ctx, name)
-	if errors.Is(err, store.ErrExpired) {
-		// A store that keeps an ended row refuses an expired one.
-		return nil
-	}
-	return err
+	return r.remove(ctx, name)
 }

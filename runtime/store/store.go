@@ -46,6 +46,7 @@ type ListQuery struct {
 type ListPage struct {
 	Infos []record.Info `json:"sessions"`
 	// Next is the Cursor of the page that follows, or empty after the last
-	// page. A Record updated while a caller pages may repeat or be skipped.
+	// page, which a page without Infos always is. A Record updated while a
+	// caller pages may repeat or be skipped.
 	Next string `json:"next,omitempty"`
 }

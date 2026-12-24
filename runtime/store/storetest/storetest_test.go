@@ -340,7 +340,7 @@ func (s paging) List(ctx context.Context, q store.ListQuery) (store.ListPage, er
 	start := 0
 	if q.Cursor != "" {
 		if start, err = strconv.Atoi(q.Cursor); err != nil {
-			return store.ListPage{}, err
+			return store.ListPage{}, models.ErrorOf(models.CodeInvalidArgument, "the cursor is no offset")
 		}
 	}
 	limit := q.Limit
@@ -421,7 +421,7 @@ func TestTheLivenessSuiteAdvancesAFakeClockInsteadOfSleeping(t *testing.T) {
 		shared := store.NewMemoryStore()
 		return func() store.Liveness { return shared }, nil, nil
 	}, storetest.WithAdvance(func(time.Duration) {}))
-	if !mentions(problems, "an expired Liveness row is not alive, and Beat on it is ErrExpired") {
+	if !mentions(problems, "an expired Liveness row is not alive, Beat on it is ErrExpired, and ttl 0 removes it") {
 		t.Fatalf("problems = %v, want the expiry check to fail for a clock that was not advanced", problems)
 	}
 }

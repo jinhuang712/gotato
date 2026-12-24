@@ -128,6 +128,7 @@ var recordsChecks = []check[Open]{
 	{"a Load racing Appends reads the Record in one read", checkLoadRacingAppends},
 	{"a stale writer is refused with ErrConflict and writes nothing", checkStaleWriter},
 	{"Append must continue the head, or it is refused", checkContinuesHead},
+	{"a write with no Entries, and a Record that does not start with a Checkpoint, are refused with invalid_argument", checkBadBatch},
 	{"of writers racing for one position, exactly one wins", checkRace},
 	{"Log returns at most limit Entries, and every Entry when limit is 0 or less", checkLogLimit},
 	{"Header.Epoch is kept by Create and Append and returned by Load", checkEpochKept},
@@ -159,7 +160,7 @@ var livenessChecks = []check[livenessStore]{
 	{"Beat creates a Liveness row that Instance returns, and ttl 0 ends it", checkBeatCreatesRow},
 	{"Beat on a live row renews it and replaces the whole row", checkBeatRenews},
 	{"Beat with ttl 0 on a row that is not there is not an error", checkBeatEndsMissingRow},
-	{"an expired Liveness row is not alive, and Beat on it is ErrExpired", checkExpiry},
+	{"an expired Liveness row is not alive, Beat on it is ErrExpired, and ttl 0 removes it", checkExpiry},
 	{"a row ended with ttl 0 is removed, for every handle", checkEndedRemoved},
 	{"an Instance ID the store cannot keep is refused by Beat with ErrInvalidID", checkBeatInvalidID},
 	{"every field of InstanceRow is kept", checkRowFieldsKept},
@@ -168,7 +169,7 @@ var livenessChecks = []check[livenessStore]{
 var listerChecks = []check[Open]{
 	{"List returns the last Info of each Record, newest update first", checkList},
 	{"List pages by Limit and Cursor, every Record once", checkListPaging},
-	{"List with a Cursor the store did not make is an error", checkListBadCursor},
+	{"List with a Cursor the store did not make is invalid_argument", checkListBadCursor},
 	{"List leaves out a deleted Record and keeps IDs that differ by case or Unicode form apart", checkListAfterDelete},
 }
 

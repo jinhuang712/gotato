@@ -30,8 +30,9 @@ import (
 //     Checkpoint on; Log returns every Entry, facts and log, in order.
 //  2. A write continues the log: its Entries have the Seqs after+1, after+2
 //     and so on, and a Record starts with a Checkpoint at Seq 1. A batch that
-//     does not is refused with CodeInvalidArgument; an Append whose after is
-//     not the Record's last position is refused with ErrConflict.
+//     does not, or that holds no Entry, is refused with CodeInvalidArgument; an
+//     Append whose after is not the Record's last position is refused with
+//     ErrConflict.
 //  3. Header.Epoch is required on Create and Append: a write that names none
 //     is refused with CodeInvalidArgument. Append checks it before the
 //     position. An epoch that is not the stored Record's is ErrNotFound, not
@@ -80,7 +81,8 @@ type Records interface {
 	// Log returns the Entries, facts and log, after position after, in order:
 	// at most limit of them, or all when limit is 0 or less. A caller that
 	// needs one Entry, or one page, passes a limit so that the Record is not
-	// read to its end.
+	// read to its end. After the last position, or past it, the answer is empty
+	// and no error.
 	Log(ctx context.Context, id string, after uint64, limit int) ([]record.Entry, error)
 	// Delete removes a Record, and fails with ErrNotFound when there is none.
 	// A writer that appends to it afterwards gets ErrNotFound.
@@ -88,12 +90,12 @@ type Records interface {
 }
 
 // Lister is the optional capability of Records to list what it keeps, the most
-// recently updated first, a page at a time. The runtime never lists; a service
-// that wants Runner.Sessions has a store that does. A caller finds it with
-// store.Records.(Lister), and without it Sessions is not_supported. A Cursor is
-// opaque to the caller; a store that cannot read one fails with
-// CodeInvalidArgument. Filters are not part of it: a service queries its own
-// columns.
+// recently updated first and those updated at one time by ID, a page at a time.
+// The runtime never lists; a service that wants Runner.Sessions has a store
+// that does. A caller finds it with store.Records.(Lister), and without it
+// Sessions is not_supported. A Cursor is opaque to the caller; a store that
+// cannot read one fails with CodeInvalidArgument. Filters are not part of it: a
+// service queries its own columns.
 type Lister interface {
 	List(ctx context.Context, q ListQuery) (ListPage, error)
 }
@@ -103,16 +105,17 @@ type Lister interface {
 // likely to miss, which the suite (RunLiveness) checks:
 //
 //  1. Beat keeps an expired row, so that the next Beat returns ErrExpired and
-//     the row never comes back. Only a ttl of 0 removes a row, and a Beat with
-//     a ttl of 0 on a missing row is not an error.
+//     the row never comes back. Only a ttl of 0 removes a row, an expired one
+//     too, and a Beat with a ttl of 0 on a missing row is not an error.
 //  2. Instance of an unknown ID is not an error: it is a state that is not
 //     alive.
 type Liveness interface {
 	// Beat renews an Instance's Liveness row until ttl from now, by the
 	// store's clock, and creates it the first time. It fails with ErrExpired
 	// once the row has expired, so a row that expired never comes back. A
-	// ttl of 0 removes the row: an Instance ends its row so when it stops,
-	// and never beats again, so the store keeps nothing of it.
+	// ttl of 0 removes the row, whether or not it has expired: an Instance ends
+	// its row so when it stops, and never beats again, so the store keeps
+	// nothing of it.
 	Beat(ctx context.Context, row InstanceRow, ttl time.Duration) error
 	// Instance returns an Instance's state. An unknown or removed Instance is
 	// not alive, so every Claim that names it is dead.

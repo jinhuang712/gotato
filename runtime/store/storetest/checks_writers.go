@@ -52,6 +52,35 @@ func checkContinuesHead(ctx context.Context, open Open) error {
 	return nil
 }
 
+// checkBadBatch checks that a store refuses a write that says nothing, and a
+// Record that a Load could not start at, and that it keeps nothing of either.
+func checkBadBatch(ctx context.Context, open Open) error {
+	st := open()
+	for _, batch := range []struct {
+		what    string
+		entries []record.Entry
+	}{{"no Entries", nil}, {"a first Entry that is no Checkpoint", []record.Entry{fact(1, "a")}}} {
+		if err := st.Create(ctx, "r1", batch.entries, header("r1", 1)); !models.IsCode(err, models.CodeInvalidArgument) {
+			return failf("Create with %s returned %v, want invalid_argument (call store.CheckBatch first)", batch.what, err)
+		}
+		if _, err := open().Load(ctx, "r1"); !errors.Is(err, record.ErrNotFound) {
+			return failf("Load after a Create with %s was refused returned %v, want ErrNotFound: %s", batch.what, err, ruleAtomic)
+		}
+	}
+	first, err := create(ctx, st, "r1")
+	if err != nil {
+		return fmt.Errorf("create: %w", err)
+	}
+	if err := st.Append(ctx, "r1", 3, nil, header("r1", 3)); !models.IsCode(err, models.CodeInvalidArgument) {
+		return failf("an Append with no Entries returned %v, want invalid_argument (call store.CheckBatch first)", err)
+	}
+	log, err := open().Log(ctx, "r1", 0, 0)
+	if err != nil {
+		return fmt.Errorf("log: %w", err)
+	}
+	return sameEntries("Log after the refused Append", log, first, ruleAtomic)
+}
+
 // racers is how many Instances race for one thing.
 const racers = 8
 
