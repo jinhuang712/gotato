@@ -9,13 +9,16 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/accounts/chatgpttest"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
@@ -403,6 +406,97 @@ func TestARenewalMeetsAChangeOfAnotherProcess(t *testing.T) {
 				t.Errorf("record = client %q, access %q, refresh %q, %v; want access %q", rec.ClientID, rec.AccessToken, rec.RefreshToken, err, tc.want)
 			}
 		})
+	}
+}
+
+// heldRenewal is a sign-in whose token is due, at a server that holds the answer
+// of a renewal until answer is called. asked receives once for each renewal the
+// server is asked for.
+func heldRenewal(t *testing.T) (s *signIn, asked <-chan struct{}, answer func()) {
+	t.Helper()
+	asks, held := make(chan struct{}, 8), make(chan struct{})
+	answer = sync.OnceFunc(func() { close(held) })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asks <- struct{}{}
+		<-held
+		_, _ = io.WriteString(w, `{"access_token":"a-2","refresh_token":"r-2"}`)
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(answer)
+	dir := t.TempDir()
+	keep(t, dir, signInRecord{ClientID: "c", HostID: "h", AccessToken: "a-1", RefreshToken: "r-1", ExpiresAt: time.Now().Add(time.Minute)})
+	return newSignIn(ChatGPTConfig{Issuer: server.URL}, dir), asks, answer
+}
+
+// A Run that is stopped while it waits for a renewal leaves at once, and the
+// renewal goes on: the server has spent the old refresh token by then, so the
+// new one that it answers is kept.
+func TestAStoppedRunLosesNoRenewal(t *testing.T) {
+	s, asked, answer := heldRenewal(t)
+	ctx, stop := context.WithCancel(t.Context())
+	outcome := make(chan error, 1)
+	go func() { outcome <- s.renew(ctx) }()
+	<-asked
+	stop()
+	if err := <-outcome; !errors.Is(err, context.Canceled) {
+		t.Errorf("the stopped Run = %v, want its cancellation", err)
+	}
+	answer()
+	testkit.Eventually(t, "the new refresh token to be kept", func() bool {
+		held, err := s.file.read()
+		return err == nil && held.RefreshToken == "r-2"
+	})
+}
+
+// Runs that need a renewal at once share one, and the end of the Daemon waits
+// for it.
+func TestARenewalIsSharedAndWaitedFor(t *testing.T) {
+	s, asked, answer := heldRenewal(t)
+	outcomes := make(chan error, 2)
+	for range cap(outcomes) {
+		go func() { outcomes <- s.renew(t.Context()) }()
+	}
+	<-asked
+	ended, end := context.WithCancel(t.Context())
+	end()
+	if err := s.settle(ended); !errors.Is(err, context.Canceled) {
+		t.Errorf("settle past its time = %v, want its cancellation", err)
+	}
+	answer()
+	if err := s.settle(t.Context()); err != nil {
+		t.Error(err)
+	}
+	if held, err := s.file.read(); err != nil || held.RefreshToken != "r-2" {
+		t.Errorf("once settled the file holds %q, %v", held.RefreshToken, err)
+	}
+	for range cap(outcomes) {
+		if err := <-outcomes; err != nil {
+			t.Error(err)
+		}
+	}
+	if len(asked) != 0 {
+		t.Error("two Runs renewed the sign-in twice")
+	}
+}
+
+// A token that the plan's API refuses before its time is renewed, and the
+// request goes once more; when the renewal is refused too, the person is told to
+// sign in again.
+func TestATokenRefusedBeforeItsTimeIsRenewed(t *testing.T) {
+	r := newPlanRig(t)
+	r.signIn()
+	m := r.a.Model("chatgpt/"+chatgpttest.Model, "")
+	r.fake.Revoke()
+	if text, err := say(t, m); err != nil || text != "pong" || r.fake.Refreshes() != 1 {
+		t.Fatalf("after the token ended early: %q, %v, %d refreshes; want the reply after one", text, err, r.fake.Refreshes())
+	}
+	if seen := r.fake.Seen(); !slices.Equal(seen, []string{"Bearer access-1", "Bearer access-2"}) {
+		t.Errorf("Authorization = %v, want the old token once and then the new one", seen)
+	}
+	r.fake.Revoke()
+	r.fake.Set(chatgpttest.Settings{RefreshError: "invalid_grant"})
+	if _, err := say(t, m); !errors.Is(err, errSignInAgain) {
+		t.Errorf("err = %v, want one that asks for another sign-in", err)
 	}
 }
 

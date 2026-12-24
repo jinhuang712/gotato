@@ -108,7 +108,7 @@ func (a *Accounts) Choose(id, effort string) (model, chosen string, ok bool) {
 // the providers and the person's files on each call, so a key written while
 // the Daemon runs serves the next Run.
 func (a *Accounts) Model(id, effort string) models.Model {
-	return &providerModel{read: func() *setup { return a.read() }, renew: a.signIn.renew, id: id, effort: effort}
+	return &providerModel{read: func() *setup { return a.read() }, signIn: a.signIn, id: id, effort: effort}
 }
 
 // SoftCeiling is the soft ceiling the person states for the model of an ID, in
@@ -142,3 +142,9 @@ func (a *Accounts) SignIn(ctx context.Context, id string, finished func(error)) 
 	}
 	return a.signIn.begin(ctx, finished)
 }
+
+// Close returns once no renewal of the sign-in with ChatGPT is under way, or
+// with the end of ctx. The caller closes first what sends requests.
+//
+// [DATA-LOSS] a Daemon that ended in the middle of a renewal would lose the new refresh token, and the person their sign-in.
+func (a *Accounts) Close(ctx context.Context) error { return a.signIn.settle(ctx) }

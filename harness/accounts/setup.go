@@ -24,7 +24,9 @@ type setup struct {
 	// chosen is the model and effort a new conversation uses: the person's,
 	// else the cheapest model offered. Its Model is empty when no provider is
 	// connected.
-	chosen   choice
+	chosen choice
+	// token is the access token of the sign-in with ChatGPT, "" without one.
+	token    string
 	problems []string
 }
 
@@ -46,6 +48,7 @@ func newSetup(src catalog.Source, st stated, api string, also ...string) *setup 
 		key := st.keys.of(p.Env...)
 		if id == provider.ChatGPT && st.signIn != nil {
 			key = st.signIn.key()
+			s.token = key
 		}
 		s.providers = append(s.providers, provider.NewAccount(id, p, key))
 	}

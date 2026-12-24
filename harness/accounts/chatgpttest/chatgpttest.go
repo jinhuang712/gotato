@@ -161,6 +161,13 @@ func (s *Server) Approve(authorize string, edit func(url.Values)) int {
 	return resp.StatusCode
 }
 
+// Revoke ends every access token issued so far before its time.
+func (s *Server) Revoke() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.access)
+}
+
 // Seen are the Authorization headers of the requests to responses.
 func (s *Server) Seen() []string {
 	s.mu.Lock()

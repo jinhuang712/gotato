@@ -38,7 +38,7 @@ const (
 	oauthCodeBytes = 64
 	// openAIRequestTimeout bounds one request of a sign-in or a refresh.
 	//
-	// [LIVENESS] a request that hangs never holds a refresh, or the Run that waits for it, for longer than this.
+	// [LIVENESS] a request that hangs never holds a renewal, or the Runs and the end of the Daemon that wait for it, for longer than this.
 	openAIRequestTimeout = 30 * time.Second
 )
 

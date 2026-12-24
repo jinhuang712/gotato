@@ -40,15 +40,23 @@ type signIn struct {
 	file    signInFile
 	timeout time.Duration
 
-	// renewing is held by the one renewal under way.
-	//
-	// [CONCURRENCY] a refresh token rotates: two refreshes at once would spend it twice and lose the sign-in.
-	renewing sync.Mutex
-
+	// mu guards what follows.
 	mu sync.Mutex
 	// stop stops the last sign-in begun, which does nothing to one that ended;
-	// nil before the first, and guarded by mu.
+	// nil before the first.
 	stop context.CancelFunc
+	// renewing is the renewal under way, nil when there is none.
+	//
+	// [CONCURRENCY] a refresh token rotates: two refreshes at once would spend it twice and lose the sign-in.
+	renewing *renewal
+}
+
+// renewal is one renewal of the sign-in, which every Run that needs it waits
+// for.
+type renewal struct {
+	// done is closed once it is over, and err is then its outcome.
+	done chan struct{}
+	err  error
 }
 
 // newSignIn is the sign-in of cfg, kept in the configuration directory dir.
@@ -100,16 +108,82 @@ func (s *signIn) replace(stop context.CancelFunc) {
 	s.stop = stop
 }
 
-// renew sees to an access token that serves a request: it renews the one the
-// file holds when it is due, and writes the file. A token that another process
-// renewed is used as it is, and so is one that lasts though it could not be
-// renewed. The error is errSignInAgain when the person must sign in again, and
-// a renewalError when another try may succeed.
+// renew sees to an access token that serves a request: one that is due is
+// renewed, by the renewal under way when there is one. A caller waits for it no
+// longer than ctx. The error is errSignInAgain when the person must sign in
+// again, and a renewalError when another try may succeed.
+func (s *signIn) renew(ctx context.Context) error {
+	held, err := s.file.read()
+	if err != nil {
+		return err
+	}
+	if held.signedIn() && !held.due() {
+		return nil
+	}
+	shared := s.renewal(ctx)
+	select {
+	case <-shared.done:
+		return shared.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// renewal is the renewal under way, or one that it starts with the values of
+// ctx.
+func (s *signIn) renewal(ctx context.Context) *renewal {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.renewing != nil {
+		return s.renewing
+	}
+	started := &renewal{done: make(chan struct{})}
+	s.renewing = started
+	// [DATA-LOSS] a server that answers has spent the old refresh token, so the end of the Run that asked first does not end the renewal; openAIRequestTimeout does.
+	ctx = context.WithoutCancel(ctx)
+	go func() {
+		defer close(started.done)
+		started.err = s.renewFile(ctx)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.renewing = nil
+	}()
+	return started
+}
+
+// settle returns once no renewal is under way, or with the end of ctx.
+func (s *signIn) settle(ctx context.Context) error {
+	s.mu.Lock()
+	under := s.renewing
+	s.mu.Unlock()
+	if under == nil {
+		return nil
+	}
+	select {
+	case <-under.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// spend marks the access token as due, though its time is not over: the plan's
+// API refused it. A token that another one replaced meanwhile changes nothing.
+func (s *signIn) spend(access string) error {
+	_, err := s.file.change(func(r *signInRecord) {
+		if r.AccessToken == access {
+			r.ExpiresAt = time.Time{}
+		}
+	})
+	return err
+}
+
+// renewFile renews the access token the file holds when it is due, and writes
+// the file. A token that another process renewed is used as it is, and so is
+// one that lasts though it could not be renewed.
 //
 // [LIMITATION] two processes that renew at once can both send the same refresh token: the file's lock is not held over the network.
-func (s *signIn) renew(ctx context.Context) error {
-	s.renewing.Lock()
-	defer s.renewing.Unlock()
+func (s *signIn) renewFile(ctx context.Context) error {
 	sent, err := s.file.read()
 	switch {
 	case err != nil:

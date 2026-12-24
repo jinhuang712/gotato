@@ -79,6 +79,7 @@ type Local struct {
 
 	sandbox *sandbox.Sandbox
 	reg     *registry.Registry
+	account *accounts.Accounts
 	// tools is the extension the harness was given; nil is none.
 	tools harness.ToolProvider
 	// roots is where the services keep what they write.
@@ -134,9 +135,9 @@ func (l *Local) assemble(cfg Config) error {
 		GlobalDir: cfg.GlobalDir, Named: namedWith(named), DefaultWorkspace: defaultWS,
 		Subagents: l.hasSubagents,
 	})
-	account := accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT})
-	outside := web.New(web.Config{Dir: cfg.GlobalDir, Key: account.Key, Keep: l.sandbox.Keep})
-	if _, err := harness.New(l.harnessConfig(cfg, services{named: named, account: account, outside: outside})); err != nil {
+	l.account = accounts.New(accounts.Config{Dir: cfg.GlobalDir, CatalogDir: cfg.DataDir, ChatGPT: cfg.ChatGPT})
+	outside := web.New(web.Config{Dir: cfg.GlobalDir, Key: l.account.Key, Keep: l.sandbox.Keep})
+	if _, err := harness.New(l.harnessConfig(cfg, services{named: named, outside: outside})); err != nil {
 		return fmt.Errorf("local: start the harness: %w", err)
 	}
 	return nil
@@ -146,7 +147,6 @@ func (l *Local) assemble(cfg Config) error {
 // which Local keeps.
 type services struct {
 	named   *workspaces.Store
-	account *accounts.Accounts
 	outside *web.Web
 }
 
@@ -157,7 +157,7 @@ func (l *Local) harnessConfig(cfg Config, d services) harness.Config {
 	return harness.Config{
 		DataDir: cfg.DataDir, GlobalDir: cfg.GlobalDir, Version: cfg.Version, Socket: cfg.Socket, Instance: cfg.Instance, Peers: cfg.Peers,
 		Ready:            func(h *harness.Harness) { l.Harness = h },
-		Models:           d.account,
+		Models:           l.account,
 		NewModel:         cfg.NewModel,
 		Tools:            l.sandbox.Tools(),
 		InternalTools:    append(d.outside.Tools(), protocol.UpdateSession(byPerson)),
@@ -188,10 +188,11 @@ func (l *Local) newRuleServices(cfg Config, named *workspaces.Store) (harness.Ru
 		localProposals{Store: proposals.New(cfg.DataDir, cfg.GlobalDir), named: named}
 }
 
-// Close closes the Harness, then the ToolProvider whose servers it held, stops
-// every background task, and removes a temporary data directory.
+// Close closes the Harness, waits for a renewal of a sign-in that is under way,
+// closes the ToolProvider whose servers the Harness held, stops every background
+// task, and removes a temporary data directory.
 func (l *Local) Close(ctx context.Context) error {
-	return errors.Join(l.Harness.Close(ctx), l.closeServices())
+	return errors.Join(l.Harness.Close(ctx), l.account.Close(ctx), l.closeServices())
 }
 
 // closeServices closes what New took over or built, as far as it came.
