@@ -28,11 +28,8 @@ func snapSpaces() []contract.WorkspaceInfo {
 		"Name a scan with its date and its sender.\n" +
 		"Keep the amounts in euros.\n" +
 		"Say so when a receipt is hard to read."
-	return []contract.WorkspaceInfo{
-		{ID: "garden", Name: "Garden", Dir: gardenDir},
-		{ID: "passport", Name: "Passport", Dir: "/Users/sam/.config/gotato/workspaces/passport", Folders: []contract.WorkspaceFolder{{Path: "~/Scans"}}},
-		taxes,
-	}
+	passport := contract.WorkspaceInfo{ID: "passport", Name: "Passport", Dir: "/Users/sam/.config/gotato/workspaces/passport", Folders: []contract.WorkspaceFolder{{Path: "~/Scans"}}}
+	return []contract.WorkspaceInfo{{ID: "garden", Name: "Garden", Dir: gardenDir}, placed(passport), placed(taxes)}
 }
 
 // snapSpaceSessions are the conversations of the design sheet: in Taxes, in

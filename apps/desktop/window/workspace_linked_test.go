@@ -26,3 +26,30 @@ func TestTheViewListsTheRulesOfAFolderBoundByALink(t *testing.T) {
 		t.Errorf("the folder is not named as the person named it: %q", texts)
 	}
 }
+
+// A folder that was just added stands without rules until the Daemon says where
+// it leads: the rules that name no place are those of every project.
+func TestAFolderThatIsBeingAddedHasNoRules(t *testing.T) {
+	const everywhere = "Ask before every git push."
+	r := spaceSide(t)
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.kept = keptSample()
+	r.daemon.rules.mu.Unlock()
+	r.app.spaces.open("taxes")
+	r.until("the rules are read", func() bool { return len(r.app.rules.Peek().Rules) > 0 })
+	gate := make(chan struct{})
+	r.daemon.spaces.set(func(f *fakeSpaces) { f.gate = gate })
+	r.app.cfg.PickFolder = func(string) (string, bool) { return "/Users/sam/Desktop", true }
+	if err := r.tt.Click("Add folder…"); err != nil {
+		t.Fatal(err)
+	}
+	r.until("the folder shows", func() bool { return r.shows("Desktop") })
+	if r.shows(everywhere) {
+		t.Errorf("a rule of every project stands under the new folder: %q", r.tt.Texts())
+	}
+	close(gate)
+	r.until("the folder has its place", func() bool {
+		folders := r.app.spaces.list.Peek().Workspaces[2].Folders
+		return folders[len(folders)-1].Dir != ""
+	})
+}

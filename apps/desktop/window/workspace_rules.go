@@ -121,13 +121,15 @@ func namesPath(text, path string) bool {
 }
 
 // ruledPlaces are the places of the Workspace w that have rules, or files of
-// rules that are broken: its own directory and the folders it binds.
+// rules that are broken: its own directory and the folders it binds. A folder
+// that is still being added has no place until the Daemon says where it leads,
+// and the rules that name no place are those of every project.
 func (s *spaceState) ruledPlaces(w contract.WorkspaceInfo) []contract.WorkspaceFolder {
 	places := append([]contract.WorkspaceFolder{{Path: w.Dir, Dir: w.Dir}}, w.Folders...)
 	list := s.a.rules.Get()
 	ruled := rulePlaces(list.Rules)
 	return slices.DeleteFunc(places, func(place contract.WorkspaceFolder) bool {
-		return !slices.Contains(ruled, place.Dir) && len(brokenIn(list.Problems, place.Dir)) == 0
+		return place.Dir == "" || !slices.Contains(ruled, place.Dir) && len(brokenIn(list.Problems, place.Dir)) == 0
 	})
 }
 
