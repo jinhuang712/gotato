@@ -23,7 +23,7 @@ const (
 // on in the conversation as it stands, so that one shows while it goes.
 func (cv *conversation) shown() timeline.Branch {
 	st := cv.state()
-	if version := cv.version.Get(); version != "" && !st.Run().Running {
+	if version := cv.version.Get(); version != "" && !cv.run().Running {
 		if branch, other := st.BranchOf(version); other {
 			return branch
 		}

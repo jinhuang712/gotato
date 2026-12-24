@@ -1,6 +1,8 @@
 package window
 
 import (
+	"github.com/egoist/mygo/ui"
+
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -13,7 +15,7 @@ var settingsNote = &timeline.Item{ID: "settings-changed", Kind: timeline.ItemNot
 // until it ends. holds reports whether the change concerns a conversation.
 func (c *conversations) settingsChanged(holds func(cv *conversation) bool) {
 	for _, cv := range c.byID {
-		if run := cv.live.Peek().Run(); run.Running && holds(cv) {
+		if run := ui.Untrack(cv.run); run.Running && holds(cv) {
 			cv.oldSettings.Set(run.ID)
 		}
 	}

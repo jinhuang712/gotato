@@ -36,11 +36,12 @@ func (c *conversations) live(s contract.SessionInfo) liveFacts {
 
 // withEvents is a Session as the list says it, with what the Events of its
 // conversation say of a Run the list does not know yet, when the window
-// follows them. A binding that calls it follows the conversation's Events.
+// follows them and that follow did not end with an error. A binding that calls
+// it follows the conversation's Events.
 func (c *conversations) withEvents(s contract.SessionInfo) contract.SessionInfo {
 	c.followed.Get()
 	cv := c.byID[s.ID]
-	if cv == nil {
+	if cv == nil || cv.unread.Get() != "" {
 		return s
 	}
 	return eventsAhead(s, cv.state())

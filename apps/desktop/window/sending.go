@@ -57,7 +57,7 @@ func (a *App) submit(backend Backend, kind, text string) {
 		cv.inOrder(func() { a.promptBack(backend, cv, prompt, back) })
 		return
 	}
-	if cv != nil && cv.state().Run().Running {
+	if cv != nil && ui.Untrack(cv.run).Running {
 		cv.scrollToEnd()
 		cv.inOrder(func() { a.queue(backend, cv.id, contract.Message{Kind: kind, Text: text, Attachments: files}) })
 		return
@@ -237,7 +237,7 @@ func (a *App) abort() {
 	if cv == nil {
 		return
 	}
-	run := cv.live.Peek().Run()
+	run := ui.Untrack(cv.run)
 	if run.Running && run.ID != "" && cv.stopAsked == run.ID {
 		return
 	}

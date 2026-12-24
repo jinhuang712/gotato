@@ -55,7 +55,7 @@ func (v *streamView) rowsChanged(ix streamIndex) {
 	case v.text != "" && v.text != was:
 		v.standAsWorkFolds()
 	case !v.atTop():
-	case v.text == "" && v.cv.live.Peek().Run().Running:
+	case v.text == "" && ui.Untrack(v.cv.run).Running:
 		v.followEnd()
 	default:
 		v.list.HoldPlace()
@@ -123,7 +123,7 @@ func (v *streamView) noteArrival(ix streamIndex) bool {
 	// A conversation that went back shows an earlier message as its last,
 	// which did not arrive.
 	_, here := ix.at[place.newest]
-	came := newest != "" && newest != place.newest && (v.cv.live.Peek().Run().Running || place.seen && (here || place.newest == ""))
+	came := newest != "" && newest != place.newest && (ui.Untrack(v.cv.run).Running || place.seen && (here || place.newest == ""))
 	place.newest, place.seen = newest, true
 	if came {
 		place.top.Set(newest)

@@ -120,7 +120,7 @@ func (a *App) workingLine(cv *conversation, key string, shown *ui.Animated) {
 // working builds the line over live work: the Run goes on, and the line
 // says for how long.
 func (a *App) working(cv *conversation) {
-	run := func() timeline.Run { return cv.state().Run() }
+	run := cv.run
 	ui.Row().Style(style.Height(toolRow), style.Gap(gapLoose)).Children(func() {
 		ui.Row().Style(style.Gap(gapTight), style.NoShrink(true)).Children(func() {
 			streamMark.element(workMark)

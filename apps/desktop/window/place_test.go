@@ -107,6 +107,54 @@ func TestAConversationThatRunsIsFollowedToItsEnd(t *testing.T) {
 	r.until("the conversation is let go", func() bool { return cv.feed == nil })
 }
 
+// Whether a conversation runs whose follow ended is the list's to say: once that
+// says the Run is over, nothing shows it as going, and the next message starts a
+// Run with the model that is picked.
+func TestARunThatEndsAfterTheFollowWasCut(t *testing.T) {
+	r, cv := cutDuringARun(t)
+	// The follow that the list brings is still to begin.
+	cv.stop, cv.feed = func() {}, &feed{reading: true}
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	settle(r.tt)
+	if r.shows("Working") || r.app.convs.running() || r.app.convs.runs("s1") {
+		t.Errorf("a Run that is over shows as going: %q", r.tt.Texts())
+	}
+	r.say("next", 0)
+	r.until("the message is sent", func() bool {
+		return r.daemon.count(func() int { return len(r.daemon.prompts) + len(r.daemon.messages) }) == 1
+	})
+	if len(r.daemon.prompts) != 1 {
+		t.Error("the message went to a Run that is over")
+	}
+}
+
+// A conversation whose follow ended during a Run is read again once the list says
+// that the Run is over.
+func TestACutConversationIsReadAgainAsItsRunEnds(t *testing.T) {
+	r, cv := cutDuringARun(t)
+	over := core.NewHeader("s1", "run-1", 0)
+	over.Number = 2
+	r.daemon.mu.Lock()
+	r.daemon.records["s1"] = append(r.daemon.records["s1"], core.RunEnded{Header: over, Status: core.RunStatusCompleted})
+	r.daemon.mu.Unlock()
+	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	r.until("the conversation is read again", func() bool { return cv.feed != nil && !cv.cut() })
+	if cv.live.Peek().Run().Running {
+		t.Error("the end of the Run is missing")
+	}
+}
+
+// cutDuringARun opens s1, whose Run goes as the window's follow of it ends with an
+// error.
+func cutDuringARun(t *testing.T) (*rig, *conversation) {
+	t.Helper()
+	r := newRigListing(t, []contract.SessionInfo{{ID: "s1", Title: "A task"}})
+	cv := r.running()
+	r.daemon.cut <- errors.New("a frame is too large")
+	r.until("the window says why", func() bool { return r.past("The conversation could not be read.") })
+	return r, cv
+}
+
 // A follow that ends during a Run leaves the open conversation as it stood and
 // says why, and the conversation is followed again as the person comes back to it.
 func TestAConversationThatCouldNotBeReadIsFollowedAgain(t *testing.T) {

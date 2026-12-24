@@ -57,7 +57,7 @@ func (c *conversations) currentID() string {
 // that calls it follows the conversation and its Events.
 func (c *conversations) running() bool {
 	cv := c.current()
-	return cv != nil && cv.state().Run().Running
+	return cv != nil && cv.run().Running
 }
 
 // session finds a Session of the list by its ID.
@@ -75,7 +75,7 @@ func (c *conversations) session(id string) (contract.SessionInfo, bool) {
 // order.
 func (c *conversations) runs(id string) bool {
 	cv := c.byID[id]
-	return c.listedRunning(id) || cv != nil && cv.state().Run().Running
+	return c.listedRunning(id) || cv != nil && cv.run().Running
 }
 
 // menuRunning is runs for a menu, whose entries follow it.

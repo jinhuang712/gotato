@@ -150,14 +150,16 @@ func (cv *conversation) happened(events []core.Event) (ran bool) {
 }
 
 // followRunning follows every conversation the list says is running, also one
-// the person never opened, and lets each go once it neither shows nor runs.
+// the person never opened, and lets each go once it neither shows nor runs. One
+// whose follow ended during a Run is followed again as the list says that the Run
+// is over, too, for how it ended.
 func (a *App) followRunning() {
 	if show := a.cfg.SetRunning; show != nil {
 		ui.Watch(a.anyRunning, func(running, _ bool) { show(running) })
 	}
 	ui.WatchFunc(a.convs.sessions.Get, func(list, _ []contract.SessionInfo) {
 		for _, s := range list {
-			if s.Running {
+			if s.Running || a.convs.leftRunning(s.ID) {
 				a.convs.followNow(s.ID)
 			}
 		}
@@ -178,6 +180,7 @@ func (c *conversations) followNow(id string) {
 	cv, ok := c.byID[id]
 	if !ok {
 		cv = newConversation(id, func() {})
+		cv.listed = func() bool { return c.listedRunning(id) }
 		c.byID[id] = cv
 		bump(c.followed)
 	}
@@ -210,6 +213,13 @@ func (c *conversations) goesOn(cv *conversation) bool {
 // cut reports whether the conversation holds the history of a follow that ended
 // with an error.
 func (cv *conversation) cut() bool { return cv.unread.Peek() != "" }
+
+// leftRunning reports whether the window holds a conversation whose follow ended
+// during a Run.
+func (c *conversations) leftRunning(id string) bool {
+	cv := c.byID[id]
+	return cv != nil && cv.cut() && cv.live.Peek().Run().Running
+}
 
 // listedRunning reports whether the list says a conversation is running.
 func (c *conversations) listedRunning(id string) bool {

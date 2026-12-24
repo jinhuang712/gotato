@@ -51,7 +51,7 @@ func (c *conversations) plan() plan {
 	if cv == nil {
 		return planOf(timeline.Semantic{}, timeline.Run{})
 	}
-	run := cv.state().Run()
+	run := cv.run()
 	if cv.elsewhere() {
 		// No Run goes in another version of the conversation.
 		run = timeline.Run{}

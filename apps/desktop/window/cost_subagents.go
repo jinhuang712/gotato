@@ -44,7 +44,7 @@ func followHelpers(d *daemon, cv *conversation, requests func() int) {
 		requests int
 		running  bool
 	}
-	now := func() moment { return moment{requests(), cv.state().Run().Running} }
+	now := func() moment { return moment{requests(), cv.run().Running} }
 	ui.Watch(now, func(moment, moment) {
 		fetch(reading.next(d), func(daemon Backend, ctx context.Context) ([]contract.Helper, error) {
 			return daemon.Helpers(ctx, cv.id)

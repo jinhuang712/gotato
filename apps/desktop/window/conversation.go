@@ -18,6 +18,8 @@ type conversation struct {
 	*line
 
 	id string
+	// listed reports whether the list says that it runs.
+	listed func() bool
 	// stop ends the follow of its Events, and feed is what that follow
 	// delivers. feed is nil while the conversation is not followed: it is let go,
 	// or the follow ended with an error.
@@ -98,7 +100,7 @@ func newStreamPlace() *streamPlace {
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		line: &line{}, id: id, stop: stop,
+		line: &line{}, id: id, listed: func() bool { return false }, stop: stop,
 		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false), unread: ui.NewSignal(""),
 		open: ui.NewSet[string](), held: map[string]bool{},
 		place:   newStreamPlace(),
@@ -111,10 +113,28 @@ func newConversation(id string, stop context.CancelFunc) *conversation {
 // that calls it runs again after every Event.
 func (cv *conversation) state() *timeline.State { return cv.live.Get() }
 
+// run is the Run in flight, or the last one. Whether one goes is the list's to
+// say while the history is one that a follow left as it ended, since no Event
+// can end that Run any more. A binding that calls it follows the conversation,
+// and the list then.
+func (cv *conversation) run() timeline.Run {
+	run := cv.state().Run()
+	if cv.unread.Get() == "" {
+		return run
+	}
+	goes := cv.listed()
+	if goes && !run.Running {
+		// A Run the history knows nothing of.
+		return timeline.Run{Running: true, Activity: timeline.ActivityWaitingModel}
+	}
+	run.Running = goes
+	return run
+}
+
 // rows are the rows of the stream, of the version the person looks at. A
 // binding that calls it follows the conversation.
 func (cv *conversation) rows() []streamRow {
-	run := cv.state().Run()
+	run := cv.run()
 	return cv.withSettingsNote(streamRows(cv.shown().Items, run), run)
 }
 
