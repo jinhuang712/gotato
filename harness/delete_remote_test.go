@@ -15,6 +15,7 @@ import (
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -330,6 +331,30 @@ func TestAForwardedDeleteIsTheWritersToMake(t *testing.T) {
 			t.Fatalf("delete = %d %+v, want 200", got.status, got.body)
 		}
 		d.deletedWith(t, c.parent)
+	})
+	t.Run("what is left where it was asked for goes too", func(t *testing.T) {
+		t.Parallel()
+		c := newDeleteCluster(t, true)
+		h := c.other.h
+		var forgotten []models.SessionID
+		h.cfg.Forget = func(id models.SessionID) { forgotten = append(forgotten, id) }
+		if _, err := h.facts(t.Context(), c.parent); err != nil {
+			t.Fatal(err)
+		}
+		h.reports.hand(h.reports.take("helper", c.parent), core.RunStatusCompleted, "done")
+		c.claims(t)
+		if got := <-c.deletes(t); got.status != http.StatusOK {
+			t.Fatalf("delete = %d %+v, want 200", got.status, got.body)
+		}
+		if want := []models.SessionID{models.SessionID(c.parent)}; !slices.Equal(forgotten, want) {
+			t.Errorf("Forget was called for %q, want %q", forgotten, want)
+		}
+		if got := h.reports.pending(c.parent); got != 0 {
+			t.Errorf("%d reports are still on their way to it", got)
+		}
+		if _, held := h.sessions.factsOf(c.parent); held {
+			t.Error("its facts are still kept")
+		}
 	})
 	t.Run("the writer is dead", func(t *testing.T) {
 		t.Parallel()

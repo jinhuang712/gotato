@@ -139,18 +139,33 @@ func (r *statusRecorder) WriteHeader(code int) {
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-// cleanUpDeleted drops what is left here of a Session that was deleted, and tells
+// cleanUpDeleted drops what is left of a Session that was deleted here, and tells
 // the Clients. It waits for Config.Forget. The caller holds sessionLife.
 func (h *Harness) cleanUpDeleted(id string) {
+	h.dropDeleted(id)
+	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
+	h.scheduleSweeps()
+	h.hub.send(contract.NoticeSessions)
+}
+
+// forgetDeleted drops what is kept here of a Session that was deleted elsewhere,
+// at asked or later. Who deleted it stops its tasks and sweeps its folders.
+func (h *Harness) forgetDeleted(id string, asked time.Time) {
+	defer h.sessionLife.lock(id)()
+	if !h.isMadeAnew(id, asked) {
+		h.dropDeleted(id)
+	}
+}
+
+// dropDeleted drops what this process keeps for a Session that is gone, and has
+// those that wait for it wait no longer. The caller holds sessionLife.
+func (h *Harness) dropDeleted(id string) {
 	h.sessions.forget(id)
 	h.reports.forget(id)
 	h.waits.abandon(id, "that session was deleted")
 	if h.cfg.Forget != nil {
 		h.cfg.Forget(models.SessionID(id))
 	}
-	h.letters.Go(func() { h.stopTasksOf(h.ctx, id) })
-	h.scheduleSweeps()
-	h.hub.send(contract.NoticeSessions)
 }
 
 // isMadeAnew reports whether a Session was made here under the ID since the one

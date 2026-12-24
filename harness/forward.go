@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"net/http"
+	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -67,6 +68,7 @@ func (h *Harness) whereItRuns(kind routeKind, next http.HandlerFunc) http.Handle
 // servedAt sends the request on and passes the answer on. It reports false
 // when nobody listens there.
 func (h *Harness) servedAt(w http.ResponseWriter, r *http.Request, to place, kind routeKind) bool {
+	asked := time.Now()
 	answer, handled := sendOn(w, r, to, kind.bodyLimit())
 	if answer == nil {
 		return handled
@@ -74,7 +76,7 @@ func (h *Harness) servedAt(w http.ResponseWriter, r *http.Request, to place, kin
 	defer func() { _ = answer.Body.Close() }()
 	passOn(w, answer)
 	if kind == routeDeletes && answer.StatusCode/100 == 2 {
-		h.sessions.forget(r.PathValue("id"))
+		h.forgetDeleted(r.PathValue("id"), asked)
 	}
 	if r.Method != http.MethodGet {
 		// Who changed the Session told its own Clients.
