@@ -104,7 +104,7 @@ func (s *signIn) replace(stop context.CancelFunc) {
 // file holds when it is due, and writes the file. A token that another process
 // renewed is used as it is, and so is one that lasts though it could not be
 // renewed. The error is errSignInAgain when the person must sign in again, and
-// a renewalFailure when another try may succeed.
+// a renewalError when another try may succeed.
 //
 // [LIMITATION] two processes that renew at once can both send the same refresh token: the file's lock is not held over the network.
 func (s *signIn) renew(ctx context.Context) error {

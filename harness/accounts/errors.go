@@ -36,26 +36,26 @@ var (
 	errBadIDToken = errors.New("accounts: the ChatGPT ID token is not valid")
 )
 
-// renewalFailure is the error of a model of the ChatGPT provider whose token is
+// renewalError is the error of a model of the ChatGPT provider whose token is
 // over and could not be renewed, though the sign-in stands.
-type renewalFailure struct{ cause error }
+type renewalError struct{ cause error }
 
-// renewalFailed is all that a client reads of a renewalFailure.
+// renewalFailed is all that a client reads of a renewalError.
 const renewalFailed = "accounts: the ChatGPT sign-in could not be renewed for now"
 
-func (e *renewalFailure) Error() string { return renewalFailed + ": " + e.cause.Error() }
+func (e *renewalError) Error() string { return renewalFailed + ": " + e.cause.Error() }
 
-func (e *renewalFailure) Unwrap() error { return e.cause }
+func (e *renewalError) Unwrap() error { return e.cause }
 
 // Public is the text without its cause.
 //
 // [SECURITY] the cause can name a host, a proxy or a folder of the person.
-func (e *renewalFailure) Public() string { return renewalFailed }
+func (*renewalError) Public() string { return renewalFailed }
 
 // Retryable says that the same request may succeed later.
 //
 // [FAILURE-CLASS] the refresh token was not refused, so a later renewal can succeed and nobody needs to sign in again.
-func (e *renewalFailure) Retryable() bool { return true }
+func (*renewalError) Retryable() bool { return true }
 
 // invalid refuses a change of the person's, in words that name no key.
 func invalid(format string, args ...any) error {

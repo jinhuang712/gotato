@@ -74,7 +74,7 @@ func (r *signInRecord) served(err error) error {
 	if err == nil || time.Now().Before(r.ExpiresAt) {
 		return nil
 	}
-	return &renewalFailure{cause: err}
+	return &renewalError{cause: err}
 }
 
 // take puts a token answer into the record: the tokens, their expiry and the
