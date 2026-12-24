@@ -146,17 +146,23 @@ func userTexts(segment core.Segment) []string {
 		if message.Role != models.RoleUser {
 			continue
 		}
-		var parts []string
-		for _, part := range message.Parts {
-			if _, tagged := part.Metadata[core.MetaTag]; !tagged && part.Kind == models.ContentKindText && strings.TrimSpace(part.Text) != "" {
-				parts = append(parts, part.Text)
-			}
-		}
-		if said := oneLine(strings.Join(parts, " ")); said != "" {
+		if said := untagged(message); said != "" {
 			out = append(out, said)
 		}
 	}
 	return out
+}
+
+// untagged is the text of a Message in one line, without the Parts that a tag
+// marks as somebody else's.
+func untagged(message models.Message) string {
+	var parts []string
+	for _, part := range message.Parts {
+		if _, tagged := part.Metadata[core.MetaTag]; !tagged && part.Kind == models.ContentKindText {
+			parts = append(parts, part.Text)
+		}
+	}
+	return oneLine(strings.Join(parts, " "))
 }
 
 // toolCounts writes a Segment's tool call lines as a count by tool.

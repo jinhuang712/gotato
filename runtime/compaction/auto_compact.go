@@ -60,11 +60,8 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 	if err := a.compactor.Validate(); err != nil {
 		return core.TurnPrepared{}, err
 	}
-	if key := (turnKey{pending.RunID, pending.Turn}); key != a.turn {
-		a.turn, a.started = key, false
-	}
-	if a.started {
-		// [CONTRACT] a Turn compacts at most once: the refusal stands.
+	// [CONTRACT] a Turn compacts at most once: the refusal stands.
+	if a.startedIn(pending) {
 		return core.TurnPrepared{}, nil
 	}
 	r := read(a.store)
@@ -95,6 +92,15 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 		return prepared, err
 	}
 	return prepared, a.checkCeiling(prepared, dropped, pending.Request)
+}
+
+// startedIn reports whether a compaction was begun in the Turn of pending
+// already, which is the Turn that a.started speaks of from then on.
+func (a *AutoCompactor) startedIn(pending core.PendingTurn) bool {
+	if key := (turnKey{pending.RunID, pending.Turn}); key != a.turn {
+		a.turn, a.started = key, false
+	}
+	return a.started
 }
 
 // turnState is what the Trigger is told before pending's model call, for the
