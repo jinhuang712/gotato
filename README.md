@@ -16,6 +16,7 @@ Durable by default, multi-instance safe without external locks, zero third-party
 
 <sub>Native desktop window rendered in Go with [MyGo](https://github.com/egoist/mygo).</sub>
 
+[![Site & Benchmarks](https://img.shields.io/badge/Site%20%26%20Benchmarks-GitHub%20Pages-00ADD8)](https://jinhuang712.github.io/gotato/)
 [![CI](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml/badge.svg)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/jinhuang712/gotato.svg)](https://pkg.go.dev/github.com/jinhuang712/gotato)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -26,60 +27,92 @@ Durable by default, multi-instance safe without external locks, zero third-party
 <a id="readme-benchmarks"></a>
 ## Benchmarks
 
-All benchmarks below were measured on Apple M5 Pro (macOS arm64, Go 1.27.5) on **2026-12-24** using the scripts in `scripts/`. All live CLI runs used the exact same model (`opencode-go/deepseek-v4.1-flash`).
+Measured on Apple M5 Pro (`macOS arm64`, Go 1.27.5) on **2026-12-24** via `scripts/`. Every live headless CLI run used the same model (`opencode-go/deepseek-v4.1-flash`). For interactive sorting, per-harness profiles, TUI ecosystem reference, and interactive architecture diagrams, see the **[Gotato site](https://jinhuang712.github.io/gotato/#benchmarks)** (backed by [`site/data/benchmarks.json`](site/data/benchmarks.json)).
 
-### Desktop app vs. desktop agent apps
+### Desktop apps
 
-60-second idle sample on macOS (`scripts/desktop-compare.sh apps`):
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-desktop-dark.svg">
+  <img src="assets/bench-desktop.svg" alt="Desktop apps: idle memory footprint — Gotato Desktop 74.0 MB vs OpenCode Desktop 412.0 MB, PI-Desktop 720.3 MB, Claude Desktop 1,199.7 MB, Codex Desktop 1,459.3 MB">
+</picture>
 
-| App & Version | Stack | Processes | Memory Footprint | Resident (RSS) | Idle CPU |
-|---|---|---:|---:|---:|---:|
-| **Gotato Desktop** *(window + Daemon)* | Pure Go / MyGo *(zero cgo)* | **2** | **74.0 MB** *(55 + 19)* | **153.1 MB** | **0.05%** |
-| **Gotato Daemon** *(alone)* | Pure Go | **1** | **19.0 MB** | **35.3 MB** | **0.03%** |
-| OpenCode Desktop *(`v2.6.7`, fresh)* | Rust / Rune UI + Bun CLI | 2 | 412.0 MB *(168 + 244)* | 728.1 MB | 98.45%\* |
-| PI-Desktop *(`v0.25.1`, fresh)* | Electron + Rust host | 12 | 720.3 MB | 1,506.7 MB | 0.28% |
-| Claude Desktop *(`v20.1351.0`, active day)* | Electron | 16 | 1,199.7 MB | 2,117.7 MB | 0.48% |
-| Codex Desktop *(`ChatGPT.app v26.1218.51550`, active day)* | Codex Framework | 21 | 1,459.3 MB | 2,039.4 MB | 0.32% |
+<details>
+<summary>Full numbers &amp; methodology (Desktop apps &amp; native UI frames)</summary>
+
+60-second idle sample on macOS (`scripts/desktop-compare.sh apps`, 2026-12-24). Desktop apps are compared only against desktop apps:
+
+| App & Version | Stack | State | Processes | Memory Footprint | Resident (RSS) | Idle CPU |
+|---|---|---|---:|---:|---:|---:|
+| **Gotato Desktop** (`d3fbd25e`) | Pure Go / MyGo *(zero cgo)* | fresh | **2** | **74.0 MB** *(55 window + 19 Daemon)* | **153.1 MB** | **0.05%** |
+| OpenCode Desktop (`v2.6.7`) | Rust / Rune UI + Bun `opencode-cli` | fresh | 2 | 412.0 MB *(168 Rune UI + 244 CLI)* | 728.1 MB | 98.45%\* |
+| PI-Desktop (`v0.25.1`) | Electron + Rust host core | fresh | 12 | 720.3 MB | 1,506.7 MB | 0.28% |
+| Claude Desktop (`v20.1351.0`) | Electron | active day | 16 | 1,199.7 MB | 2,117.7 MB | 0.48% |
+| Codex Desktop (`ChatGPT.app v26.1218.51550`) | Codex Framework | active day | 21 | 1,459.3 MB | 2,039.4 MB | 0.32% |
 
 - **Native UI frame cost** on a 1,000-message conversation: **0.764 ms** median / **1.679 ms** p95 offscreen CPU work while streaming, **0.177 ms** median / **0.233 ms** p95 while scrolling, and **0 frames / 0 bindings** in 10 s when unfocused (`scripts/desktop-measure.sh`, 2026-12-24); **120 FPS** on a lit screen (**8.33 ms** streaming / **8.00 ms** scrolling median, `scripts/desktop-frames.sh`, 2026-12-08).
+- \*OpenCode Desktop `v2.6.7`'s Rune UI process (`OpenCode`) sustained ~100% of one CPU core over >2 min while idle; its `opencode-cli` sidecar was 0.0% CPU. Freshly opened apps (`Gotato Desktop`, `OpenCode Desktop`, `PI-Desktop`) were measured on an empty conversation; `Claude Desktop` and `Codex Desktop` were measured in their existing active-day state and are not strictly like-for-like.
 
-### Headless CLI & 12-concurrent tasks
+</details>
 
-Identical file-edit task on `opencode-go/deepseek-v4.1-flash` — single task is median of 3 runs (15/15 passing); 12 concurrent is all 12/12 passing (`scripts/desktop-compare.sh cli` & `dozen`):
+### Headless CLI (1 task & 12 concurrent tasks)
 
-| Tool & Version | Peak RSS (1 task) | Procs | Prompt Tokens (3 turns) | Wall Time | 12 Concurrent Tasks (Peak RSS · Procs · Time) |
-|---|---:|---:|---:|---:|---|
-| **Gotato (`gotato`)** | **40.0 MB** | **1** | 15,017 *(9,728 cached)* | **6.19 s** | **47.8 MB · 1 proc · 10.69 s** *(12 Sessions / 1 Daemon)* |
-| Claude Code *(`2.1.357`, clean)* | 149.6 MB | 1 | 36,760 *(24,832 cached)* | 7.26 s | 1,766.8 MB · 15 procs · 8.65 s |
-| Pi CLI *(`1.11.0`, clean)* | 156.6 MB | 1 | **7,745** *(4,864 cached)* | 7.23 s | 1,935.6 MB · 13 procs · **7.20 s** |
-| Codex CLI *(`0.179.0`, clean)* | 159.3 MB | 6 | 26,417 *(21,504 cached)* | 9.62 s | 1,766.5 MB · 68 procs · 11.17 s |
-| OpenCode CLI *(`v2.6.7`)* | 518.3 MB | 2 | 34,446 *(22,784 cached)* | 8.49 s | 2,022.2 MB · 14 procs · 43.40 s *(1 server + 12 clients)* |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-cli-headless-dark.svg">
+  <img src="assets/bench-cli-headless.svg" alt="Headless CLIs: peak RSS of the same file-edit task — 1 task: Gotato 40.0 MB vs 149.6–518.3 MB; 12 concurrent tasks: Gotato 47.8 MB vs 1,766.5–2,022.2 MB">
+</picture>
 
-- **0.018 MB per idle Session** (`scripts/desktop-measure.sh`: Daemon RSS 33.9 MB at 10 Sessions → 35.7 MB at 110 Sessions), dropping to **0 MB** when all leases expire.
+<details>
+<summary>Full numbers &amp; methodology (Headless CLI: 1 task &amp; 12 concurrent)</summary>
 
-### Interactive TUI idle footprint
+Identical file-edit task on `opencode-go/deepseek-v4.1-flash` (`scripts/desktop-compare.sh cli` & `dozen`, 2026-12-24). Single task is the median of 3 runs (15/15 passing); 12 concurrent starts tasks 0.25 s apart in one round per CLI (60/60 passing):
 
-Clean 120×40 PTY, zero model calls, 20-second idle sample (`scripts/desktop-compare.sh tui`). Gotato ships a headless CLI and native Desktop rather than a TUI; its idle Daemon is listed for reference:
+| CLI & Version | Stack | 1 Task Peak RSS *(3 runs)* | Procs | Prompt Tokens *(cached / out)* | 1 Task Wall Time *(3 runs)* | 12 Concurrent Tasks *(Peak RSS · vs Gotato · Procs · Time · Setup)* |
+|---|---|---:|---:|---:|---:|---|
+| **Gotato** (`d3fbd25e`, `gotato`) | Go | **40.0 MB** *(40.0 / 41.4 / 39.0)* | **1** | 15,017 *(9,728 / 144)* | **6.19 s** *(6.62 / 6.09 / 6.19)* | **47.8 MB · 1× · 1 proc · 10.69 s** *(12 Sessions in 1 Daemon)* |
+| Claude Code (`2.1.357`, `claude -p`) | Bun native binary | 149.6 MB *(149.8 / 148.8 / 149.6)* | 1 | 36,760 *(24,832 / 245)* | 7.26 s *(7.63 / 6.84 / 7.26)* | 1,766.8 MB · 37.0× · 15 procs · 8.65 s *(12 clean processes)* |
+| Pi CLI (`1.11.0`, `pi --print`) | Node.js | 156.6 MB *(156.2 / 157.0 / 156.6)* | 1 | **7,745** *(4,864 / 142)* | 7.23 s *(7.23 / 6.62 / 8.51)* | 1,935.6 MB · 40.5× · 13 procs · **7.20 s** *(12 clean processes)* |
+| Codex CLI (`0.179.0`, `codex exec`) | Rust | 159.3 MB *(159.3 / 160.9 / 158.2)* | 6 | 26,417 *(21,504 / 269)* | 9.62 s *(11.13 / 8.34 / 9.62)* | 1,766.5 MB · 37.0× · 68 procs · 11.17 s *(12 clean processes)* |
+| OpenCode CLI (`v2.6.7`, `opencode run`) | Bun | 518.3 MB *(534.2 / 518.3 / 481.4)* | 2 | 34,446 *(22,784 / 216)* | 8.49 s *(8.49 / 8.44 / 14.40)* | 2,022.2 MB · 42.3× · 14 procs · 43.40 s *(1 `opencode serve` + 12 clients)* |
 
-| Tool & Version | Processes | Memory Footprint | Resident (RSS) | Idle CPU |
-|---|---:|---:|---:|---:|
-| **Gotato Daemon** *(1 idle session, no TUI)* | **1** | 29.0 MB | **45.5 MB** | 0.10% |
-| Codex TUI *(`0.179.0`, clean)* | 1 | **24.0 MB** | 77.6 MB | **0.00%** |
-| Claude Code TUI *(`2.1.357`, clean)* | 1 | 57.0 MB | 178.5 MB | 0.55% |
-| Pi TUI *(`1.11.0`, clean)* | 1 | 145.0 MB | 189.3 MB | **0.00%** |
-| OpenCode TUI *(`v2.6.7`, standalone)* | 2 | 319.0 MB | 693.7 MB | 2.85% |
+- Gotato's 12 concurrent tasks went to its Daemon over HTTP (idle Daemon RSS was 33.4 MB before launch), so its reading holds no client process. OpenCode CLI's reading includes both its private `opencode serve` process and its 12 `opencode run --server` clients. RSS is summed across all processes of a CLI and sampled 10×/s.
 
-### Runtime & model layer
+</details>
 
-| Metric | Reading |
-|---|---|
-| Reference service cold start (`/healthz` 200, `BenchmarkStartup`) | **5.56 ms** median |
-| Gotato Desktop signed binary (`CGO_ENABLED=0`, darwin/arm64) | **34.8 MB** *(Daemon ready in 62.2 ms)* |
-| Runtime CPU overhead per Turn (10 / 100 / 1,000 msgs, 2026-12-19) | **0.083 / 0.238 / 1.562 ms** |
-| Standalone `models` stripped binary & wire overhead (`scripts/models-measure.sh`) | **7.0 MB** · **12.1–28.1 µs/call** *(0 third-party deps)* |
-| Long-session durability | **2,000-Turn** workload + crash replay verified |
+### Runtime, Daemon & model layer
 
-<sub>\*OpenCode Desktop `v2.6.7`'s Rune UI process (`OpenCode`) sustained ~100% of one CPU core while idle across >2 min of observation; its `opencode-cli` sidecar was 0.0% CPU. Freshly opened desktop apps were measured on an empty conversation; Claude Desktop and Codex Desktop were measured in their existing active-day state.</sub>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-runtime-dark.svg">
+  <img src="assets/bench-runtime.svg" alt="Gotato Runtime, Daemon and model layer — 5.56 ms cold start, 0.018 MB per idle Session, 0.083–1.562 ms Turn CPU, 34.8 MB Desktop binary, 7.0 MB standalone models, 120 FPS native frames">
+</picture>
+
+<details>
+<summary>Full numbers &amp; methodology (Runtime, Daemon, model layer &amp; TUI ecosystem reference)</summary>
+
+#### Gotato Runtime, Daemon & model layer
+
+| Metric | Reading | Source |
+|---|---|---|
+| Reference service cold start (`/healthz` 200) | **5.56 ms** median *(5.556 / 5.537 / 5.666 ms)* | `BenchmarkStartup` (2026-12-24) |
+| Daemon idle memory (alone) | **19.0 MB** footprint · **31.64 MB** RSS · **62.19 ms** ready | `scripts/desktop-measure.sh` (2026-12-24) |
+| Daemon idle memory (attached to Desktop / 1 idle Session) | **19.0 MB** footprint / **35.3 MB** RSS · **29.0 MB** / **45.5 MB** | `scripts/desktop-compare.sh` (2026-12-24) |
+| Marginal cost per idle Session in Daemon | **0.018 MB / Session** *(33.9 MB at 10 → 35.7 MB at 110; 0 MB after leases expire)* | `scripts/desktop-measure.sh` (2026-12-24) |
+| Gotato Desktop signed binary (`CGO_ENABLED=0`, darwin/arm64) | **34.8 MB** | `scripts/desktop-app.sh` (2026-12-24) |
+| Runtime CPU overhead per Turn (10 / 100 / 1,000 Messages) | **0.083 / 0.238 / 1.562 ms** | Runtime bench (2026-12-19) |
+| Standalone `models` stripped binary & wire overhead | **7.0 MB** *(0 external deps, 3 repo pkgs)* · Gemini **12.1 µs**, Anthropic **16.8 µs**, Chat **16.8 µs**, Responses **28.1 µs** | `scripts/models-measure.sh` (2026-12-24) |
+| Long-session durability | **2,000-Turn** workload + crash replay verified | Runtime workload suite |
+
+#### Interactive TUI ecosystem reference
+
+Gotato intentionally ships no TUI — it provides a headless CLI and a native Desktop app instead. The four terminal UIs are listed separately here as an ecosystem reference without mixing Gotato Daemon into the TUI comparison (`scripts/desktop-compare.sh tui`, clean 120×40 PTY, 0 model calls, 20 s idle sample, 2026-12-24):
+
+| TUI & Version | Stack | Processes | Memory Footprint | Resident (RSS) | Idle CPU |
+|---|---|---:|---:|---:|---:|
+| Codex TUI (`0.179.0`) | Rust | 1 | **24.0 MB** | **77.6 MB** | **0.00%** |
+| Claude Code TUI (`2.1.357`) | Bun native binary | 1 | 57.0 MB | 178.5 MB | 0.55% |
+| Pi TUI (`1.11.0`) | Node.js | 1 | 145.0 MB | 189.3 MB | **0.00%** |
+| OpenCode TUI (`v2.6.7`) | Bun | 2 | 319.0 MB | 693.7 MB | 2.85% |
+
+</details>
 
 <a id="readme-quick-start"></a>
 ## Quick start
