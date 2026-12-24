@@ -47,7 +47,8 @@ var (
 	NewInbox any
 	// WithInbox is func(an inbox) core.SessionOption: the Session takes its
 	// messages and its pause from the inbox, and leaves in it what its Run did
-	// not take, instead of dropping that when the Run or the Session ends.
+	// not take, instead of dropping that when the Run or the Session ends. A
+	// Prompt then returns once its Run ended, however long that takes.
 	WithInbox any
 	// WithRequestID is func(string) core.SessionOption: the caller's
 	// identifier of the request that makes the Session run.

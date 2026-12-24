@@ -270,6 +270,11 @@ func (s *Session) submit(cmd sessionCommand) (RunResult, error) {
 	if err := s.admit(cmd); err != nil {
 		return RunResult{}, err
 	}
+	if s.host.ownsInbox {
+		// [DATA-LOSS] the host takes the inbox back as this returns, and a Run that still goes would lose what waits in it, and its result.
+		response := <-cmd.result
+		return response.result, response.err
+	}
 	return settled(cmd)
 }
 
@@ -298,7 +303,7 @@ func (s *Session) admit(cmd sessionCommand) error {
 }
 
 // settleGrace is how long Prompt and Continue wait, after their ctx ends, for
-// the Run to settle under it.
+// the Run to settle under it, when no host owns the Session's inbox.
 const settleGrace = 5 * time.Second
 
 // settled waits for the RunResult of cmd, which was admitted.

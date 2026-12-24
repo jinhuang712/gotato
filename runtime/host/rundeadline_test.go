@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -51,6 +52,39 @@ func runDeadline(t *testing.T, ctx context.Context, runTimeout, requestTimeout t
 	probe.mu.Lock()
 	defer probe.mu.Unlock()
 	return probe.deadline.Sub(start), probe.has
+}
+
+// A Model that ignores its ctx for longer than the core waits for a caller
+// still ends its Run: the answer names the Run, and a message that came
+// meanwhile is dropped with it and starts none.
+func TestARunPastItsDeadlineIsAnsweredOnceItEnded(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		const timeout, clings = time.Second, time.Minute
+		model := &stubbornModel{started: make(chan struct{}), release: make(chan struct{})}
+		runner, st := newRunner(t, profile.AgentProfile{Name: "stubborn", Model: model})
+		s, err := runner.CreateSession(t.Context(), host.CreateSessionRequest{Agent: "stubborn"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		go func() {
+			<-model.started
+			if _, err := runner.Send(t.Context(), host.MessageRequest{SessionID: s.ID, Kind: host.MessageKindFollowUp, Text: "and this"}); err != nil {
+				t.Errorf("the message: %v", err)
+			}
+			time.Sleep(clings)
+			close(model.release)
+		}()
+		out, err := runner.Run(t.Context(), host.RunRequest{SessionID: s.ID, Prompt: "go", Timeout: timeout})
+		if out.Result.RunID == "" || out.Result.Status != core.RunStatusDeadlineExceeded || !models.IsCode(err, models.CodeDeadlineExceeded) {
+			t.Errorf("the answer = %+v, %v, want the Run that passed its deadline", out.Result, err)
+		}
+		synctest.Wait()
+		kinds := storedKinds(t, st, s.ID)
+		if count(kinds, core.EventKindRunStarted) != 1 || count(kinds, core.EventKindMessageDropped) != 1 || count(kinds, core.EventKindSessionClaimed) != 2 {
+			t.Errorf("stored kinds = %v, want 1 run_started, 1 message_dropped, and the claims of the create and the Run", kinds)
+		}
+	})
 }
 
 // A Run of an Agent with no RunTimeout has a deadline of 30 minutes.
