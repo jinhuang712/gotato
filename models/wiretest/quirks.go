@@ -95,17 +95,26 @@ func (q *quirks) set(name, value string) error {
 			return fmt.Errorf("fakemodel: quirk cached=%q is not a count", value)
 		}
 	default:
-		known, ok := quirkFlags[name]
-		if !ok {
-			return fmt.Errorf("fakemodel: unknown quirk %q", name)
-		}
-		for _, flag := range flags(value) {
-			if !slices.Contains(known, flag) {
-				return fmt.Errorf("fakemodel: quirk %s has no flag %q", name, flag)
-			}
+		if err := checkFlags(name, value); err != nil {
+			return err
 		}
 	}
 	q.byName[name] = value
+	return nil
+}
+
+// checkFlags refuses a quirk the fake does not know, and a flag that the quirk
+// does not have.
+func checkFlags(name, value string) error {
+	known, ok := quirkFlags[name]
+	if !ok {
+		return fmt.Errorf("fakemodel: unknown quirk %q", name)
+	}
+	for _, flag := range flags(value) {
+		if !slices.Contains(known, flag) {
+			return fmt.Errorf("fakemodel: quirk %s has no flag %q", name, flag)
+		}
+	}
 	return nil
 }
 
