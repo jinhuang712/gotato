@@ -83,7 +83,9 @@ func TestSessionBookWakesPromptsAsTheLastRunLetsGo(t *testing.T) {
 	if err := h.reserve(id); err != nil {
 		t.Fatal(err)
 	}
-	h.markLaunched(id)
+	if err := h.sessions.handOver(id); err != nil {
+		t.Fatal(err)
+	}
 
 	const waiters = 4
 	answers := make(chan error, waiters)

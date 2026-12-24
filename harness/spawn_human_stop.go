@@ -15,7 +15,8 @@ func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 	return f.humanStopped, err
 }
 
-// abortSession wraps RuntimeRouteAbort to record explicit human Stop authority.
+// abortSession answers POST RuntimeRouteAbort in place of the runtime, which
+// knows no Run that is only reserved here, and records the person's stop.
 func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if h.isAdmitted(id) {
@@ -24,7 +25,12 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 		// [CONTRACT] Record human stop before aborting so RunEnded reconciliation cannot auto-wake the Session.
 		h.keep(id, map[string]string{contract.SessionHumanStopped: metadataTrue})
 	}
-	h.recovering(h.api).ServeHTTP(w, r)
+	h.settle(r.Context(), id)
+	if err := h.stopWork(r.Context(), id, errStoppedAtStart); err != nil {
+		WriteError(w, err)
+		return
+	}
+	WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
 }
 
 // personWrote lets a Session act on its own again, and those that go with it, as

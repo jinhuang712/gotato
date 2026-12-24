@@ -63,6 +63,17 @@ var (
 	errHolderAlive = models.ErrorOf(host.CodeNotWriter, "harness: another live instance holds the session")
 )
 
+// Who stopped a Run that was only reserved, which is refused with it.
+var (
+	errStoppedAtStart    = stoppedAtStart("harness: the user stopped it before it started")
+	errTerminatedAtStart = stoppedAtStart("harness: the agent it works for terminated it before it started")
+	errDeletedAtStart    = stoppedAtStart("harness: the session it works for is being deleted")
+)
+
+func stoppedAtStart(message string) *models.RuntimeError {
+	return &models.RuntimeError{Code: models.CodeInvalidState, Message: message, NotRun: true}
+}
+
 // What a caller inside the package acts on, and no Client sees as such.
 var (
 	errPeekGroup = errors.New("harness: the peer is of another collaboration group")

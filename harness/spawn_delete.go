@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/jinhuang712/gotato/models"
 )
@@ -76,25 +75,18 @@ func (h *Harness) deleteHelpers(ctx context.Context, helpers []string) {
 	}
 }
 
-// abortAgain is how long endWork waits before it aborts once more.
-const abortAgain = 50 * time.Millisecond
-
-// endWork aborts what is in flight of the Session here, and returns once it let
-// go or ctx ended. A Run that follows the one it aborted is aborted too.
+// endWork stops what is in flight of the Session here, and returns once it let
+// go or ctx ended. A Run that follows the one it stopped is stopped too.
 func (h *Harness) endWork(ctx context.Context, id string) {
 	for {
 		changed := h.sessions.untilChange(id)
 		if changed == nil {
 			return
 		}
-		var again <-chan time.Time
-		if err := h.runner.AbortSession(ctx, id); err != nil {
-			// [LIVENESS] the Runner does not know a Run that is only reserved here, so the abort misses one that is starting, which would do all of its work.
-			again = time.After(abortAgain)
-		}
+		// One that cannot be stopped is ending, or goes on until it ends by itself.
+		_ = h.stopWork(ctx, id, errDeletedAtStart)
 		select {
 		case <-changed:
-		case <-again:
 		case <-ctx.Done():
 			return
 		}

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -44,13 +45,29 @@ func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.
 		return nil, host.ErrDraining
 	}
 	run, err := h.plan(ctx, id, p)
+	if err == nil {
+		run.by = by
+		err = h.reserveOrWait(ctx, id)
+	}
 	if err != nil {
 		return nil, err
 	}
-	run.by = by
-	if err := h.reserveOrWait(ctx, id); err != nil {
-		return nil, err
+	ctx, done := h.sessions.startUnder(ctx, id)
+	defer done()
+	handle, err := h.startReserved(ctx, id, run, onEvent)
+	if err == nil {
+		return handle, nil
 	}
+	if stopped, ok := errors.AsType[*models.RuntimeError](context.Cause(ctx)); ok {
+		// The step that the stop cut short knows only that its ctx ended.
+		err = stopped
+	}
+	return nil, err
+}
+
+// startReserved starts run, for which the Session is reserved, or gives the
+// reservation back and says why not. ctx is that of startUnder.
+func (h *Harness) startReserved(ctx context.Context, id string, run plannedRun, onEvent func(core.Event)) (*launchHandle, error) {
 	var held runResources
 	defer func() {
 		// [LIVENESS] every way out before launch owns the Run gives the reservation back here, last, or the Session would stay busy for good.
@@ -84,7 +101,7 @@ func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.
 	// The facts were read before noteBefore, so a Segment that closed since, as when a compaction in the background ends now, is the Run's to tell of.
 	h.tellSegment(id, run.facts.segment)
 	update := h.runUpdate(id, run, versions)
-	request := host.RunRequest{SessionID: id, RequestID: p.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
+	request := host.RunRequest{SessionID: id, RequestID: run.prompt.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
 	handle, err := h.launch(request, held.handOver(), onEvent)
 	if err != nil {
 		return nil, err

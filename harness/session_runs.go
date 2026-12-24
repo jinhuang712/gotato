@@ -17,8 +17,13 @@ type inFlight struct {
 	goes bool
 	// run is the Run that goes, empty until the one that was reserved started.
 	run models.RunID
-	// launched is false until the Runner was handed the Run.
+	// launched is false until the Runner has the Run, which is only reserved
+	// before.
 	launched bool
+	// stopped says who stopped the Run before it started, and is nil otherwise. stopStart ends the ctx its start works with, and is nil until
+	// startUnder.
+	stopped   *models.RuntimeError
+	stopStart context.CancelCauseFunc
 	// changed is closed when the entry changes state or goes, and is then
 	// another.
 	changed chan struct{}
@@ -132,6 +137,53 @@ func (b *sessionBook) reserve(id string) (refusal error) {
 		b.wg.Add(1)
 	})
 	return refusal
+}
+
+// startUnder returns the ctx that the start of the Session's reserved Run works
+// with: ctx, which a stop of the reservation ends too, with the stop as its cause.
+func (b *sessionBook) startUnder(ctx context.Context, id string) (context.Context, context.CancelFunc) {
+	ctx, stop := context.WithCancelCause(ctx)
+	b.withRun(id, func(run *inFlight) {
+		run.stopStart = stop
+		if run.stopped != nil {
+			stop(run.stopped)
+		}
+	})
+	return ctx, func() { stop(nil) }
+}
+
+// noteStop notes why the Session's Run is stopped, unless that started, and ends
+// the ctx of its start. It reports whether that stopped the Run, which is only
+// reserved then: one that the Runner has is the Runner's to stop too.
+func (b *sessionBook) noteStop(id string, why *models.RuntimeError) (stopped bool) {
+	b.withRun(id, func(run *inFlight) {
+		stopped = !run.launched
+		if run.run != "" || run.stopped != nil {
+			return
+		}
+		run.stopped = why
+		if run.stopStart != nil {
+			run.stopStart(why)
+		}
+	})
+	return stopped
+}
+
+// handOver marks the Session's reserved Run as the Runner's, or refuses it with
+// the stop that reached the reservation.
+// [CONCURRENCY] both are one step under mu, so a stop meets either the reservation or the Run.
+func (b *sessionBook) handOver(id string) error {
+	var stopped *models.RuntimeError
+	b.withRun(id, func(run *inFlight) {
+		if stopped = run.stopped; stopped == nil {
+			run.launched = true
+			run.tell()
+		}
+	})
+	if stopped != nil {
+		return stopped
+	}
+	return nil
 }
 
 // busy reports whether a Run of the Session is in flight here, with a channel

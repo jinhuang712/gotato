@@ -84,7 +84,6 @@ func (r *runResources) rollback() bool {
 // It owns release and the reservation of the Session from the call on, and lets
 // go of both once: also when it fails, as the Runner refused the Run.
 func (h *Harness) launch(request host.RunRequest, release func(), onEvent func(core.Event)) (*launchHandle, error) {
-	h.markLaunched(request.SessionID)
 	finish := sync.OnceFunc(func() {
 		release()
 		h.clearAdmission(request.SessionID)
@@ -93,7 +92,7 @@ func (h *Harness) launch(request host.RunRequest, release func(), onEvent func(c
 	task := &launchTask{
 		h:        h,
 		request:  request,
-		lease:    &runLease{release: finish},
+		lease:    &runLease{handOver: func() error { return h.sessions.handOver(request.SessionID) }, release: finish},
 		onEvent:  onEvent,
 		admitted: make(chan struct{}),
 		refused:  make(chan error, 1),

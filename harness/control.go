@@ -97,7 +97,7 @@ func (h *Harness) terminateHelper(ctx context.Context, childID string) (string, 
 		// [CONTRACT] a send after it would start the Session again, past the person's pause.
 		return "", errPausedByUser
 	}
-	if err := h.runner.AbortSession(ctx, childID); err != nil {
+	if err := h.stopWork(ctx, childID, errTerminatedAtStart); err != nil {
 		return "", err
 	}
 	// [LIVENESS] the Run that would reply ends here, so its askers do not sit out the timeout.

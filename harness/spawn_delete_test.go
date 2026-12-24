@@ -2,6 +2,7 @@ package harness
 
 import (
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -12,8 +13,8 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// A helper that is only starting as its parent is deleted is stopped once it
-// runs, and the delete does not wait for its work.
+// A helper that is only starting as its parent is deleted never runs, and the
+// spawn that starts it says why.
 func TestADeleteStopsAHelperThatIsStarting(t *testing.T) {
 	t.Parallel()
 	starting, start := make(chan string, 1), make(chan struct{})
@@ -30,9 +31,11 @@ func TestADeleteStopsAHelperThatIsStarting(t *testing.T) {
 	})
 	t.Cleanup(letStart)
 	parent = d.create(t.TempDir()).ID
+	spawned := make(chan models.ToolResult, 1)
 	go func() {
 		use := models.ToolUse{SessionID: models.SessionID(parent), Arguments: spawnCallJSON(t, contract.SpawnArgs{Prompt: "hold", Mode: contract.SpawnModeNotify})}
-		_, _ = d.h.runSpawn(t.Context(), use, nil)
+		result, _ := d.h.runSpawn(t.Context(), use, nil)
+		spawned <- result
 	}()
 	helper := <-starting
 
@@ -43,17 +46,24 @@ func TestADeleteStopsAHelperThatIsStarting(t *testing.T) {
 	select {
 	case status := <-deleted:
 		t.Fatalf("the delete answered %d while the helper was starting", status)
-	case <-time.After(2 * abortAgain):
+	case <-time.After(10 * pollEvery):
 	}
+	testkit.Eventually(t, "the stop of the helper", func() (stopped bool) {
+		d.h.sessions.withRun(helper, func(run *inFlight) { stopped = run.stopped != nil })
+		return stopped
+	})
 	letStart()
 	select {
 	case status := <-deleted:
 		if status/100 != 2 {
 			t.Errorf("delete = %d", status)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(testkit.HangLimit):
 		d.release()
 		t.Fatal("the delete waits for the work of the helper")
+	}
+	if result := <-spawned; !strings.Contains(result.SafeError, errDeletedAtStart.Message) {
+		t.Errorf("the spawn = %+v, want it refused with %q", result, errDeletedAtStart.Message)
 	}
 	if d.h.isAdmitted(helper) {
 		t.Error("the helper still runs")
@@ -84,7 +94,7 @@ func TestADeleteWaitsForAHelperBetweenTwoRuns(t *testing.T) {
 	select {
 	case status := <-deleted:
 		t.Fatalf("the delete answered %d while the helper was between two Runs", status)
-	case <-time.After(2 * abortAgain):
+	case <-time.After(10 * pollEvery):
 	}
 	r.h.runStarted(helper.ID, "r2")
 	letGo()

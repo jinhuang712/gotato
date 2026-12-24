@@ -102,9 +102,13 @@ func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
 	return len(runs) > 0 && !runs[len(runs)-1].EndedAt.IsZero()
 }
 
-// markLaunched marks the Session's reserved admission as handed to the Runner.
-func (h *Harness) markLaunched(id string) {
-	h.sessions.withRun(id, func(run *inFlight) { run.launched = true })
+// stopWork stops what is in flight of the Session here: the Run the Runner has, or
+// one that is only reserved. One that did not start yet is refused with why.
+func (h *Harness) stopWork(ctx context.Context, id string, why *models.RuntimeError) error {
+	if h.sessions.noteStop(id, why) {
+		return nil
+	}
+	return h.runner.AbortSession(ctx, id)
 }
 
 // clearAdmission ends what is in flight of the Session, once its admission is
@@ -159,10 +163,12 @@ func (h *Harness) runEnded(id string, run models.RunID) {
 // runLeaseKey is the key of a launch's runLease in the context of its Run.
 type runLeaseKey struct{}
 
-// runLease passes the release of a launch's pins to the Runner.
+// runLease passes the release of a launch's pins to the Runner. handOver is asked
+// as the Runner admits the Run, and refuses one that was stopped by then.
 type runLease struct {
-	release func()
-	taken   atomic.Bool
+	handOver func() error
+	release  func()
+	taken    atomic.Bool
 }
 
 func (l *runLease) take() (func(), bool) {
@@ -179,13 +185,18 @@ type runAdmitter struct{}
 
 var _ host.Admitter = runAdmitter{}
 
-// Admit takes the lease of the launch. The Runner holds the lock of its table
-// meanwhile, so nothing here waits.
+// Admit takes the lease of the launch.
+// [CONCURRENCY] the Runner holds the lock of its table meanwhile, so nothing here waits, and a stop that finds the Run handed over finds it in that table.
 func (runAdmitter) Admit(ctx context.Context, _ host.Admission, _ host.Load) (func(), error) {
-	if lease, ok := ctx.Value(runLeaseKey{}).(*runLease); ok {
-		if release, ok := lease.take(); ok {
-			return release, nil
-		}
+	lease, ok := ctx.Value(runLeaseKey{}).(*runLease)
+	if !ok {
+		return nil, nil
+	}
+	if err := lease.handOver(); err != nil {
+		return nil, err
+	}
+	if release, ok := lease.take(); ok {
+		return release, nil
 	}
 	return nil, nil
 }
