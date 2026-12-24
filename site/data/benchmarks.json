@@ -55,8 +55,7 @@
           }
         ],
         "rss_mb": 728.1,
-        "idle_cpu_pct": 98.45,
-        "note": "its window process kept one CPU core busy for over 2 min with no input; its opencode-cli process read 0.0%."
+        "idle_cpu_pct": 98.45
       },
       {
         "id": "pi",
@@ -129,7 +128,8 @@
           "p95": 9.88
         }
       }
-    }
+    },
+    "note": "its window process kept one CPU core busy for over 2 minutes with no input, while its other process read 0.0%. This is one reading of one version."
   },
   "cli_single": {
     "title": "Headless CLI, 1 task",

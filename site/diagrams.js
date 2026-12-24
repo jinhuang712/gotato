@@ -3,7 +3,10 @@
 (() => {
   "use strict";
 
-  const { $, $$, esc, picker } = window.Gotato;
+  const { $, $$ } = window.Gotato;
+
+  const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ENTITIES[c]);
 
   // An element of a diagram names the cases it belongs to: hot (the durable
   // path), bad (a conflict or a crash), ghost (not reached) or only (drawn in
@@ -227,23 +230,25 @@
 
   for (const [id, diagram] of Object.entries(DIAGRAMS)) {
     const panel = $(`#panel-${id}`);
-    panel.innerHTML = `<div data-pick></div>
-      <div class="card">
-        <div class="diagram-scroll" tabindex="0" role="region" aria-label="Diagram"><svg class="diagram" viewBox="0 0 960 ${diagram.height}" role="img" aria-label="${esc(diagram.label)}">${diagram.draw()}</svg></div>
-        <dl class="readout" aria-live="polite"></dl>
-      </div>`;
+    const choices = diagram.cases.map((c) => `<label><input type="radio" name="${id}" value="${c.id}"><span>${esc(c.label)}</span></label>`);
+    panel.innerHTML = `<fieldset class="pick"><legend>${diagram.pick}</legend>${choices.join("")}</fieldset>
+      <div class="scroll" tabindex="0" role="region" aria-label="Diagram"><svg class="diagram" viewBox="0 0 960 ${diagram.height}" role="img" aria-label="${esc(diagram.label)}">${diagram.draw()}</svg></div>
+      <dl class="readout" aria-live="polite"></dl>`;
     const marked = $$("[data-hot], [data-bad], [data-ghost], [data-only]", panel);
     const has = (node, kind, state) => {
       const list = node.getAttribute(`data-${kind}`);
       return list !== null && (list === "*" || list.split(" ").includes(state));
     };
-    picker($("[data-pick]", panel), diagram.pick, diagram.cases, (state) => {
+    const show = (state) => {
       for (const node of marked) {
         for (const kind of ["hot", "bad", "ghost"]) node.classList.toggle(kind, has(node, kind, state));
         if (node.hasAttribute("data-only")) node.style.display = has(node, "only", state) ? "" : "none";
       }
       const { text: answers } = diagram.cases.find((c) => c.id === state);
       $(".readout", panel).innerHTML = diagram.terms.map((term, i) => `<div><dt>${term}</dt><dd>${esc(answers[i])}</dd></div>`).join("");
-    });
+    };
+    $(".pick", panel).addEventListener("change", (event) => show(event.target.value));
+    $("input", panel).checked = true;
+    show(diagram.cases[0].id);
   }
 })();

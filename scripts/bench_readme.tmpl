@@ -1,75 +1,76 @@
-Read on one $machine ($os, Go $go). Desktop apps stand beside desktop apps, and headless commands beside headless commands. The [site](https://jinhuang712.github.io/gotato/#benchmarks) sorts each chart by any metric and shows every harness by itself.
+12 agents at work take **$agents_memory** with Gotato, and $agents_least to $agents_most with four other agent commands. One cell is 10 MB of memory.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/agents-dark.svg">
+  <img src="assets/agents.svg" alt="Peak memory of five agent commands with one task and with 12 at once. The table below holds every number." width="880">
+</picture>
+</p>
+
+Every command did the same small file task on `$model`, from an empty home with no personal settings. The memory is the peak of all its processes together, and the median of three rounds. $passed of $total tasks ended with the right file.
+
+<details>
+<summary>Every reading of the commands</summary>
+
+<br>
+
+One task, `scripts/bench-compare.py cli`, $agents_date:
+
+$one_task
+
+12 tasks at once, `scripts/bench-compare.py dozen`, $agents_date:
+
+$twelve_tasks
+
+- The 12 starts are a quarter of a second apart. Gotato's Daemon and OpenCode's server are up before the clock starts, and their memory counts. A page that two processes share counts twice.
+- The wall time holds the provider's answer time. The provider also limits calls per minute, and a command that meets the limit waits. *Refused* counts the tasks of each round whose command reported that, so the wall time of such a round says little about the command.
+
+</details>
 
 ### Desktop apps
 
+The desktop app rests at **$app_memory**, its window and its Daemon together.
+
+<p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-desktop-dark.svg">
-  <img src="assets/bench-desktop.svg" alt="Memory footprint of freshly opened desktop apps: $desktop_alt">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/desktop-dark.svg">
+  <img src="assets/desktop.svg" alt="Memory of five desktop apps at rest. The table below holds every number." width="880">
 </picture>
+</p>
 
 <details>
-<summary>Every number of the desktop apps</summary>
+<summary>Every reading of the desktop apps</summary>
 
-`$desktop_command`, $desktop_conditions, $desktop_date.
+<br>
 
-$desktop_table
+At rest for 60 s with no input, `scripts/bench-compare.py apps`, $app_date:
 
-- A fresh app was just opened on an empty conversation. An app in use stood as it was during a working day, so its row is not like for like.
-- By part: $desktop_parts.
-- $desktop_note
+$desktop
+
+OpenCode Desktop: $app_note
 
 </details>
 
-### Headless CLIs
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-cli-headless-dark.svg">
-  <img src="assets/bench-cli-headless.svg" alt="Peak memory of headless CLIs, one task: $one_alt. 12 tasks at once: $many_alt">
-</picture>
+### More readings
 
 <details>
-<summary>Every number of the headless CLIs</summary>
+<summary>Terminal interfaces, where Gotato has none</summary>
 
-Every harness ran the same file-edit task on `$model` through its own command, from an empty home with no personal settings. Each number is a median.
+<br>
 
-**One task.** `$one_command`, $one_date. $one_conditions, $one_passed.
+At rest for 20 s on an open prompt, `scripts/bench-compare.py tui`, $terminal_date:
 
-$one_table
-
-**12 tasks at once.** `$many_command`, $many_date. $many_conditions, $many_passed.
-
-$many_table
-
-- The 12 starts are $stagger s apart. Gotato's Daemon and OpenCode's server are up before the clock starts, and their memory counts.
-- RSS is summed over all processes of a CLI, ten times a second, so a page that two processes share counts twice.
-- Wall time holds the provider's answer time, which changes from minute to minute.
-- The provider also limits calls per minute, and a CLI that meets the limit waits. *Refused* counts the tasks of a round whose CLI reported the limit, so the wall time of such a round says little about the CLI.
+$terminal
 
 </details>
 
-### Terminal interfaces
-
-Gotato has none: it is a command and a native window. The other four are here for reference.
-
 <details>
-<summary>Every number of the terminal interfaces</summary>
+<summary>Gotato's runtime, Daemon, window and model layer on their own</summary>
 
-`$tui_command`, $tui_date. $tui_conditions.
+<br>
 
-$tui_table
+$alone
 
 </details>
 
-### Gotato's runtime, Daemon and model layer
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-runtime-dark.svg">
-  <img src="assets/bench-runtime.svg" alt="Gotato alone: $runtime_alt">
-</picture>
-
-<details>
-<summary>Every number of Gotato alone</summary>
-
-$runtime_table
-
-</details>
+All of it was read on one $machine with $os and Go $go. The [site](https://jinhuang712.github.io/gotato/) shows the same figures larger.

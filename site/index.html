@@ -30,114 +30,155 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="top">
-  <div class="wrap top-row">
-    <a class="brand" href="#main" aria-label="Gotato, back to the top">
-      <img class="on-light" src="assets/gotato-logo-still.svg" alt="" width="130" height="36">
-      <img class="on-dark" src="assets/gotato-logo-dark-still.svg" alt="" width="130" height="36">
-    </a>
-    <nav class="nav" aria-label="Sections">
-      <a href="#benchmarks">Benchmarks</a>
-      <a href="#harnesses">Harnesses</a>
-      <a href="#architecture">Architecture</a>
-      <a href="#quick-start">Quick start</a>
-      <a href="#methodology">Methodology</a>
-    </nav>
-    <div class="top-actions">
+<header class="top wrap">
+  <a class="brand" href="#main" aria-label="Gotato, back to the top">
+    <img class="on-light" src="assets/gotato-logo-still.svg" alt="" width="144" height="40">
+    <img class="on-dark" src="assets/gotato-logo-dark-still.svg" alt="" width="144" height="40">
+  </a>
+  <nav aria-label="Sections">
+    <a href="#benchmarks">Benchmarks</a>
+    <a href="#how">How it works</a>
+    <a href="#layers">Layers</a>
+    <a href="#quick-start">Quick start</a>
+    <a href="https://github.com/jinhuang712/gotato">GitHub</a>
+  </nav>
       <button class="icon-button" id="theme" type="button" aria-label="Switch to the dark theme">
         <svg class="on-light" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
         <svg class="on-dark" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10" cy="10" r="3.4"/><path d="M10 2v1.8M10 16.2V18M2 10h1.8M16.2 10H18M4.3 4.3l1.3 1.3M14.4 14.4l1.3 1.3M15.7 4.3l-1.3 1.3M5.6 14.4l-1.3 1.3"/></g></svg>
       </button>
-      <a class="button" href="https://github.com/jinhuang712/gotato">GitHub</a>
-    </div>
-  </div>
 </header>
 
 <main id="main">
   <section class="hero wrap">
-    <div class="hero-text">
-      <h1><span class="whole">Agent-as-a-Service</span> in Pure Go</h1>
-      <p class="lead">An agent runtime you embed in a Go service, a headless CLI, and a native desktop app. Every step is stored before the next one begins, any instance can pick a conversation up, and the core has no third-party dependency.</p>
-      <p class="actions">
-        <a class="button solid" href="#quick-start">Quick start</a>
-        <a class="button" href="#benchmarks">See the benchmarks</a>
-      </p>
-    </div>
-    <svg class="grid-g" viewBox="100 100 624 624" role="img" aria-label="The Gotato mark, a letter G on a 5 by 5 grid">
-      <g class="arc">
-        <rect x="612" y="356" width="112" height="112" rx="28" style="animation-delay:-1.5s"/>
-        <rect x="484" y="100" width="112" height="112" rx="28" style="animation-delay:-1s"/>
-        <rect x="356" y="100" width="112" height="112" rx="28" style="animation-delay:-.75s"/>
-        <rect x="228" y="100" width="112" height="112" rx="28" style="animation-delay:-.5s"/>
-        <rect x="100" y="228" width="112" height="112" rx="28" style="animation-delay:-.25s"/>
-        <rect x="100" y="356" width="112" height="112" rx="28" style="animation-delay:-1.5s"/>
-        <rect x="100" y="484" width="112" height="112" rx="28" style="animation-delay:-1.25s"/>
-        <rect x="228" y="612" width="112" height="112" rx="28" style="animation-delay:-1s"/>
-        <rect x="356" y="612" width="112" height="112" rx="28" style="animation-delay:-.75s"/>
-        <rect x="484" y="612" width="112" height="112" rx="28" style="animation-delay:-.5s"/>
-        <rect x="612" y="484" width="112" height="112" rx="28" style="animation-delay:-.25s"/>
-      </g>
-      <rect x="484" y="356" width="112" height="112" rx="28"/>
-      <rect class="center" x="356" y="356" width="112" height="112" rx="28"/>
-    </svg>
-    <dl class="figures">
-      <div><dt>Gotato Desktop just opened, window and Daemon</dt><dd><span data-figure="desktop">74</span> <small>MB</small></dd></div>
-      <div><dt>One Daemon with 12 Sessions at work</dt><dd><span data-figure="twelve">39.0</span> <small>MB</small></dd></div>
-      <div><dt>Cold start of a service</dt><dd><span data-figure="start">5.56</span> <small>ms</small></dd></div>
-      <div><dt>Third-party dependencies in the core</dt><dd><span data-figure="deps">0</span></dd></div>
-    </dl>
+    <h1><span>Agent-as-a-Service</span> <br>in Pure Go</h1>
+    <p class="lead">Put an agent inside your Go service, keep its conversations in your own store, and let any instance carry them on. The same harness comes as a command and as a native desktop app.</p>
+    <p class="actions"><a class="button" href="#quick-start">Get started</a></p>
   </section>
 
   <section id="benchmarks" class="wrap">
-    <h2>Benchmarks</h2>
-    <p class="intro">Desktop apps stand beside desktop apps, headless commands beside headless commands, and terminal interfaces beside each other. Pick a metric to sort by. Lower is better in all of them.</p>
-    <noscript><p class="note">The charts need JavaScript. The same readings are in <a href="data/benchmarks.json">benchmarks.json</a> and in the <a href="https://github.com/jinhuang712/gotato#readme">README</a>.</p></noscript>
-    <div class="tabs" role="tablist" aria-label="Benchmark categories" data-tabs="bench">
-      <button role="tab" id="tab-desktop" aria-controls="panel-desktop">Desktop apps</button>
-      <button role="tab" id="tab-cli_single" aria-controls="panel-cli_single">Headless CLI, 1 task</button>
-      <button role="tab" id="tab-cli_dozen" aria-controls="panel-cli_dozen">Headless CLI, 12 at once</button>
-      <button role="tab" id="tab-tui" aria-controls="panel-tui">Terminal interfaces</button>
-      <button role="tab" id="tab-runtime" aria-controls="panel-runtime">Gotato alone</button>
-    </div>
-    <div class="panel" role="tabpanel" id="panel-desktop" aria-labelledby="tab-desktop" tabindex="0"></div>
-    <div class="panel" role="tabpanel" id="panel-cli_single" aria-labelledby="tab-cli_single" tabindex="0"></div>
-    <div class="panel" role="tabpanel" id="panel-cli_dozen" aria-labelledby="tab-cli_dozen" tabindex="0"></div>
-    <div class="panel" role="tabpanel" id="panel-tui" aria-labelledby="tab-tui" tabindex="0"></div>
-    <div class="panel" role="tabpanel" id="panel-runtime" aria-labelledby="tab-runtime" tabindex="0"></div>
+    <h2>12 agents at work in <!-- made: agents-memory -->265 MB<!-- /made --></h2>
+    <p class="intro">Five agent commands did the same small file task, first alone and then 12 at once, all on one model. Every cell is <i class="cell"></i> 10 MB of memory at the peak.</p>
+    <div class="heads" aria-hidden="true"><span>One task</span><span>12 tasks at once</span></div>
+    <div id="agents"><!-- made: agents --><ol class="rows two">
+<li class="own"><h3>Gotato<small>8575c00a</small></h3><div class="amount"><span class="label">One task</span><svg viewBox="0 0 16 80" aria-hidden="true" style="--columns:1;animation-duration:24ms;animation-timing-function:steps(1)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7z" stroke-width="7"/></svg><p><b>31 MB</b></p></div><div class="amount"><span class="label">12 tasks at once</span><svg viewBox="0 0 96 80" aria-hidden="true" style="--columns:6;animation-duration:144ms;animation-timing-function:steps(6)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>265 MB</b></p></div></li>
+<li><h3>Codex CLI<small>0.179.0</small></h3><div class="amount"><span class="label">One task</span><svg viewBox="0 0 48 80" aria-hidden="true" style="--columns:3;animation-duration:72ms;animation-timing-function:steps(3)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7z" stroke-width="7"/></svg><p><b>121 MB</b></p></div><div class="amount"><span class="label">12 tasks at once</span><svg viewBox="0 0 432 80" aria-hidden="true" style="--columns:27;animation-duration:648ms;animation-timing-function:steps(27)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,309 MB</b><small>4.9×</small></p></div></li>
+<li><h3>Claude Code<small>2.1.357</small></h3><div class="amount"><span class="label">One task</span><svg viewBox="0 0 48 80" aria-hidden="true" style="--columns:3;animation-duration:72ms;animation-timing-function:steps(3)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>135 MB</b></p></div><div class="amount"><span class="label">12 tasks at once</span><svg viewBox="0 0 528 80" aria-hidden="true" style="--columns:33;animation-duration:792ms;animation-timing-function:steps(33)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v0h-7z" stroke-width="7"/></svg><p><b>1,616 MB</b><small>6.1×</small></p></div></li>
+<li><h3>OpenCode CLI<small>v2.6.7</small></h3><div class="amount"><span class="label">One task</span><svg viewBox="0 0 144 80" aria-hidden="true" style="--columns:9;animation-duration:216ms;animation-timing-function:steps(9)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v0h-7z" stroke-width="7"/></svg><p><b>426 MB</b></p></div><div class="amount"><span class="label">12 tasks at once</span><svg viewBox="0 0 560 80" aria-hidden="true" style="--columns:35;animation-duration:840ms;animation-timing-function:steps(35)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v7h-7zM515.5 35.5h7v7h-7zM515.5 51.5h7v7h-7zM515.5 67.5h7v7h-7zM531.5 3.5h7v7h-7zM531.5 19.5h7v7h-7zM531.5 35.5h7v7h-7zM531.5 51.5h7v7h-7zM531.5 67.5h7v7h-7zM547.5 3.5h7v7h-7zM547.5 19.5h7v7h-7zM547.5 35.5h7v7h-7zM547.5 51.5h7v7h-7zM547.5 67.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,748 MB</b><small>6.6×</small></p></div></li>
+<li><h3>Pi CLI<small>1.11.0</small></h3><div class="amount"><span class="label">One task</span><svg viewBox="0 0 48 80" aria-hidden="true" style="--columns:3;animation-duration:72ms;animation-timing-function:steps(3)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7z" stroke-width="7"/></svg><p><b>152 MB</b></p></div><div class="amount"><span class="label">12 tasks at once</span><svg viewBox="0 0 592 80" aria-hidden="true" style="--columns:37;animation-duration:888ms;animation-timing-function:steps(37)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7zM467.5 19.5h7v7h-7zM467.5 35.5h7v7h-7zM467.5 51.5h7v7h-7zM467.5 67.5h7v7h-7zM483.5 3.5h7v7h-7zM483.5 19.5h7v7h-7zM483.5 35.5h7v7h-7zM483.5 51.5h7v7h-7zM483.5 67.5h7v7h-7zM499.5 3.5h7v7h-7zM499.5 19.5h7v7h-7zM499.5 35.5h7v7h-7zM499.5 51.5h7v7h-7zM499.5 67.5h7v7h-7zM515.5 3.5h7v7h-7zM515.5 19.5h7v7h-7zM515.5 35.5h7v7h-7zM515.5 51.5h7v7h-7zM515.5 67.5h7v7h-7zM531.5 3.5h7v7h-7zM531.5 19.5h7v7h-7zM531.5 35.5h7v7h-7zM531.5 51.5h7v7h-7zM531.5 67.5h7v7h-7zM547.5 3.5h7v7h-7zM547.5 19.5h7v7h-7zM547.5 35.5h7v7h-7zM547.5 51.5h7v7h-7zM547.5 67.5h7v7h-7zM563.5 3.5h7v7h-7zM563.5 19.5h7v7h-7zM563.5 35.5h7v7h-7zM563.5 51.5h7v7h-7zM563.5 67.5h7v7h-7zM579.5 3.5h7v7h-7zM579.5 19.5h7v7h-7zM579.5 35.5h7v7h-7zM579.5 51.5h7v0h-7z" stroke-width="7"/></svg><p><b>1,834 MB</b><small>6.9×</small></p></div></li>
+</ol><!-- /made --></div>
+    <p class="note">The memory is the resident memory of all processes together, and the median of three rounds. <!-- made: passed -->195 of 195<!-- /made --> tasks ended with the right file. Each command started in an empty home, with no personal settings.</p>
+    <details><summary>Every reading of the commands</summary>
+      <!-- made: agents-tables --><div class="scroll" tabindex="0" role="region" aria-label="One task"><table><caption>One task</caption><thead><tr><th class=word>CLI</th><th class=word>Version</th><th class=word>Command</th><th>Peak RSS</th><th>Each, MB</th><th>Processes</th><th>Wall time</th><th>Each, s</th><th>Prompt tokens</th><th>Cached</th><th>Output</th></tr></thead><tbody>
+<tr class=own><td class=word>Gotato</td><td class=word>8575c00a</td><td class=word>gotato --temporary</td><td><b>30.6 MB</b></td><td>30.5 / 30.6 / 30.8</td><td>1</td><td><b>6.01 s</b></td><td>6.01 / 5.51 / 8.43</td><td>14,943</td><td>12,544</td><td>139</td></tr>
+<tr><td class=word>Codex CLI</td><td class=word>0.179.0</td><td class=word>codex exec</td><td>120.9 MB</td><td>121.2 / 120.9 / 120.2</td><td>4</td><td>8.54 s</td><td>8.54 / 10.99 / 7.71</td><td>25,792</td><td>24,576</td><td>292</td></tr>
+<tr><td class=word>Claude Code</td><td class=word>2.1.357</td><td class=word>claude -p</td><td>134.9 MB</td><td>134.6 / 135.4 / 134.9</td><td>1</td><td>6.26 s</td><td>6.26 / 6.30 / 5.45</td><td>36,364</td><td>24,576</td><td>189</td></tr>
+<tr><td class=word>Pi CLI</td><td class=word>1.11.0</td><td class=word>pi --print</td><td>152.4 MB</td><td>152.4 / 153.3 / 152.2</td><td>2</td><td>9.14 s</td><td>6.24 / 10.05 / 9.14</td><td><b>5,279</b></td><td>3,584</td><td>185</td></tr>
+<tr><td class=word>OpenCode CLI</td><td class=word>v2.6.7</td><td class=word>opencode run --standalone</td><td>426.0 MB</td><td>434.8 / 426.0 / 425.1</td><td>2</td><td>7.24 s</td><td>6.94 / 7.24 / 7.55</td><td>15,940</td><td>12,032</td><td>160</td></tr>
+</tbody></table></div><div class="scroll" tabindex="0" role="region" aria-label="12 tasks at once"><table><caption>12 tasks at once</caption><thead><tr><th class=word>CLI</th><th class=word>Version</th><th class=word>Setup</th><th>vs Gotato</th><th>Peak RSS</th><th>Each, MB</th><th>Processes</th><th>Wall time</th><th>Each, s</th><th>Refused, each</th></tr></thead><tbody>
+<tr class=own><td class=word>Gotato</td><td class=word>8575c00a</td><td class=word>12 clients of 1 Daemon</td><td>1.0×</td><td><b>265.3 MB</b></td><td>264.0 / 265.3 / 266.5</td><td>13</td><td>10.28 s</td><td>14.31 / 8.85 / 10.28</td><td>0 / 0 / 0</td></tr>
+<tr><td class=word>Codex CLI</td><td class=word>0.179.0</td><td class=word>12 commands</td><td>4.9×</td><td>1,309.0 MB</td><td>1,309.0 / 1,329.5 / 1,289.8</td><td>18</td><td>14.50 s</td><td>57.38 / 14.28 / 14.50</td><td>4 / 0 / 0</td></tr>
+<tr><td class=word>Claude Code</td><td class=word>2.1.357</td><td class=word>12 commands</td><td>6.1×</td><td>1,616.4 MB</td><td>1,616.4 / 1,608.0 / 1,620.9</td><td>12</td><td>11.17 s</td><td>11.17 / 13.65 / 8.94</td><td>0 / 0 / 0</td></tr>
+<tr><td class=word>OpenCode CLI</td><td class=word>v2.6.7</td><td class=word>12 clients of 1 server</td><td>6.6×</td><td>1,747.6 MB</td><td>1,743.9 / 1,747.6 / 1,750.4</td><td>13</td><td><b>9.31 s</b></td><td>9.27 / 9.31 / 11.41</td><td>0 / 0 / 0</td></tr>
+<tr><td class=word>Pi CLI</td><td class=word>1.11.0</td><td class=word>12 commands</td><td>6.9×</td><td>1,833.5 MB</td><td>1,833.5 / 1,791.8 / 1,833.5</td><td>12</td><td>10.38 s</td><td>8.27 / 28.06 / 10.38</td><td>0 / 1 / 0</td></tr>
+</tbody></table></div><!-- /made -->
+      <p class="note">The 12 starts are a quarter of a second apart. Gotato's Daemon and OpenCode's server are up before the clock starts, and their memory counts. A page that two processes share counts twice.</p>
+      <p class="note">The wall time holds the provider's answer time. The provider also limits calls per minute, and a command that meets the limit waits. Refused counts the tasks of each round whose command reported that, so the wall time of such a round says little about the command.</p>
+    </details>
   </section>
 
-  <section id="harnesses" class="wrap">
-    <h2>Harness by harness</h2>
-    <p class="intro">Each card holds what one harness read in every mode it has. The place under a reading counts from the lowest, which is the best.</p>
-    <div class="cards" id="profiles"></div>
+  <section id="desktop" class="wrap">
+    <h2>A desktop app in <!-- made: app-memory -->74 MB<!-- /made --></h2>
+    <p class="intro">Desktop apps beside desktop apps, at rest for a minute with no input. Gotato's reading holds its window and its Daemon.</p>
+    <!-- made: desktop --><h3 class="state">Just opened</h3><ol class="rows">
+<li class="own"><h3>Gotato Desktop<small>8575c00a</small></h3><div class="amount"><span class="label">Memory</span><svg viewBox="0 0 32 80" aria-hidden="true" style="--columns:2;animation-duration:48ms;animation-timing-function:steps(2)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v0h-7z" stroke-width="7"/></svg><p><b>74 MB</b><small>2 processes</small></p></div></li>
+<li><h3>OpenCode Desktop<small>v2.6.7</small></h3><div class="amount"><span class="label">Memory</span><svg viewBox="0 0 144 80" aria-hidden="true" style="--columns:9;animation-duration:216ms;animation-timing-function:steps(9)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7z" stroke-width="7"/></svg><p><b>412 MB</b><small>5.6×, 2 processes</small></p></div></li>
+<li><h3>PI-Desktop<small>v0.25.1</small></h3><div class="amount"><span class="label">Memory</span><svg viewBox="0 0 240 80" aria-hidden="true" style="--columns:15;animation-duration:360ms;animation-timing-function:steps(15)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7z" stroke-width="7"/></svg><p><b>720 MB</b><small>9.7×, 12 processes</small></p></div></li>
+</ol><h3 class="state">In use on a working day, so not like for like</h3><ol class="rows">
+<li><h3>Claude Desktop<small>v20.1351.0</small></h3><div class="amount"><span class="label">Memory</span><svg viewBox="0 0 384 80" aria-hidden="true" style="--columns:24;animation-duration:576ms;animation-timing-function:steps(24)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,200 MB</b><small>16 processes</small></p></div></li>
+<li><h3>Codex Desktop<small>v26.1218.51550</small></h3><div class="amount"><span class="label">Memory</span><svg viewBox="0 0 480 80" aria-hidden="true" style="--columns:30;animation-duration:720ms;animation-timing-function:steps(30)"><path d="M3.5 3.5h7v7h-7zM3.5 19.5h7v7h-7zM3.5 35.5h7v7h-7zM3.5 51.5h7v7h-7zM3.5 67.5h7v7h-7zM19.5 3.5h7v7h-7zM19.5 19.5h7v7h-7zM19.5 35.5h7v7h-7zM19.5 51.5h7v7h-7zM19.5 67.5h7v7h-7zM35.5 3.5h7v7h-7zM35.5 19.5h7v7h-7zM35.5 35.5h7v7h-7zM35.5 51.5h7v7h-7zM35.5 67.5h7v7h-7zM51.5 3.5h7v7h-7zM51.5 19.5h7v7h-7zM51.5 35.5h7v7h-7zM51.5 51.5h7v7h-7zM51.5 67.5h7v7h-7zM67.5 3.5h7v7h-7zM67.5 19.5h7v7h-7zM67.5 35.5h7v7h-7zM67.5 51.5h7v7h-7zM67.5 67.5h7v7h-7zM83.5 3.5h7v7h-7zM83.5 19.5h7v7h-7zM83.5 35.5h7v7h-7zM83.5 51.5h7v7h-7zM83.5 67.5h7v7h-7zM99.5 3.5h7v7h-7zM99.5 19.5h7v7h-7zM99.5 35.5h7v7h-7zM99.5 51.5h7v7h-7zM99.5 67.5h7v7h-7zM115.5 3.5h7v7h-7zM115.5 19.5h7v7h-7zM115.5 35.5h7v7h-7zM115.5 51.5h7v7h-7zM115.5 67.5h7v7h-7zM131.5 3.5h7v7h-7zM131.5 19.5h7v7h-7zM131.5 35.5h7v7h-7zM131.5 51.5h7v7h-7zM131.5 67.5h7v7h-7zM147.5 3.5h7v7h-7zM147.5 19.5h7v7h-7zM147.5 35.5h7v7h-7zM147.5 51.5h7v7h-7zM147.5 67.5h7v7h-7zM163.5 3.5h7v7h-7zM163.5 19.5h7v7h-7zM163.5 35.5h7v7h-7zM163.5 51.5h7v7h-7zM163.5 67.5h7v7h-7zM179.5 3.5h7v7h-7zM179.5 19.5h7v7h-7zM179.5 35.5h7v7h-7zM179.5 51.5h7v7h-7zM179.5 67.5h7v7h-7zM195.5 3.5h7v7h-7zM195.5 19.5h7v7h-7zM195.5 35.5h7v7h-7zM195.5 51.5h7v7h-7zM195.5 67.5h7v7h-7zM211.5 3.5h7v7h-7zM211.5 19.5h7v7h-7zM211.5 35.5h7v7h-7zM211.5 51.5h7v7h-7zM211.5 67.5h7v7h-7zM227.5 3.5h7v7h-7zM227.5 19.5h7v7h-7zM227.5 35.5h7v7h-7zM227.5 51.5h7v7h-7zM227.5 67.5h7v7h-7zM243.5 3.5h7v7h-7zM243.5 19.5h7v7h-7zM243.5 35.5h7v7h-7zM243.5 51.5h7v7h-7zM243.5 67.5h7v7h-7zM259.5 3.5h7v7h-7zM259.5 19.5h7v7h-7zM259.5 35.5h7v7h-7zM259.5 51.5h7v7h-7zM259.5 67.5h7v7h-7zM275.5 3.5h7v7h-7zM275.5 19.5h7v7h-7zM275.5 35.5h7v7h-7zM275.5 51.5h7v7h-7zM275.5 67.5h7v7h-7zM291.5 3.5h7v7h-7zM291.5 19.5h7v7h-7zM291.5 35.5h7v7h-7zM291.5 51.5h7v7h-7zM291.5 67.5h7v7h-7zM307.5 3.5h7v7h-7zM307.5 19.5h7v7h-7zM307.5 35.5h7v7h-7zM307.5 51.5h7v7h-7zM307.5 67.5h7v7h-7zM323.5 3.5h7v7h-7zM323.5 19.5h7v7h-7zM323.5 35.5h7v7h-7zM323.5 51.5h7v7h-7zM323.5 67.5h7v7h-7zM339.5 3.5h7v7h-7zM339.5 19.5h7v7h-7zM339.5 35.5h7v7h-7zM339.5 51.5h7v7h-7zM339.5 67.5h7v7h-7zM355.5 3.5h7v7h-7zM355.5 19.5h7v7h-7zM355.5 35.5h7v7h-7zM355.5 51.5h7v7h-7zM355.5 67.5h7v7h-7zM371.5 3.5h7v7h-7zM371.5 19.5h7v7h-7zM371.5 35.5h7v7h-7zM371.5 51.5h7v7h-7zM371.5 67.5h7v7h-7zM387.5 3.5h7v7h-7zM387.5 19.5h7v7h-7zM387.5 35.5h7v7h-7zM387.5 51.5h7v7h-7zM387.5 67.5h7v7h-7zM403.5 3.5h7v7h-7zM403.5 19.5h7v7h-7zM403.5 35.5h7v7h-7zM403.5 51.5h7v7h-7zM403.5 67.5h7v7h-7zM419.5 3.5h7v7h-7zM419.5 19.5h7v7h-7zM419.5 35.5h7v7h-7zM419.5 51.5h7v7h-7zM419.5 67.5h7v7h-7zM435.5 3.5h7v7h-7zM435.5 19.5h7v7h-7zM435.5 35.5h7v7h-7zM435.5 51.5h7v7h-7zM435.5 67.5h7v7h-7zM451.5 3.5h7v7h-7zM451.5 19.5h7v7h-7zM451.5 35.5h7v7h-7zM451.5 51.5h7v7h-7zM451.5 67.5h7v7h-7zM467.5 3.5h7v7h-7z" stroke-width="7"/></svg><p><b>1,459 MB</b><small>21 processes</small></p></div></li>
+</ol><!-- /made -->
+    <details><summary>Every reading of the desktop apps</summary>
+      <!-- made: desktop-table --><div class="scroll" tabindex="0" role="region" aria-label="Desktop apps"><table><caption>Desktop apps</caption><thead><tr><th class=word>App</th><th class=word>Version</th><th class=word>Stack</th><th class=word>State</th><th>Processes</th><th>Footprint</th><th>RSS</th><th>Idle CPU</th></tr></thead><tbody>
+<tr class=own><td class=word>Gotato Desktop</td><td class=word>8575c00a</td><td class=word>Go, MyGo, no cgo</td><td class=word>just opened</td><td>2</td><td><b>74.0 MB</b></td><td><b>153.1 MB</b></td><td><b>0.05%</b></td></tr>
+<tr><td class=word>OpenCode Desktop</td><td class=word>v2.6.7</td><td class=word>Rust, Rune UI, Bun opencode-cli</td><td class=word>just opened</td><td>2</td><td>412.0 MB</td><td>728.1 MB</td><td>98.45%</td></tr>
+<tr><td class=word>PI-Desktop</td><td class=word>v0.25.1</td><td class=word>Electron, Rust host</td><td class=word>just opened</td><td>12</td><td>720.3 MB</td><td>1,506.7 MB</td><td>0.28%</td></tr>
+<tr><td class=word>Claude Desktop</td><td class=word>v20.1351.0</td><td class=word>Electron</td><td class=word>in use</td><td>16</td><td>1,199.7 MB</td><td>2,117.7 MB</td><td>0.48%</td></tr>
+<tr><td class=word>Codex Desktop</td><td class=word>v26.1218.51550</td><td class=word>ChatGPT.app, Chromium</td><td class=word>in use</td><td>21</td><td>1,459.3 MB</td><td>2,039.4 MB</td><td>0.32%</td></tr>
+</tbody></table></div><!-- /made -->
+      <p class="note">OpenCode Desktop: <!-- made: note -->its window process kept one CPU core busy for over 2 minutes with no input, while its other process read 0.0%. This is one reading of one version.<!-- /made --></p>
+    </details>
   </section>
 
-  <section id="architecture" class="wrap">
-    <h2>Architecture</h2>
-    <p class="intro">Four mechanisms let any instance of your service work on any conversation, with a plain database behind it. Pick a case above a diagram to see what happens in it.</p>
-    <div class="tabs" role="tablist" aria-label="Architecture diagrams" data-tabs="arch">
+  <section id="terminal" class="wrap">
+    <h2>Terminal interfaces</h2>
+    <p class="intro">Gotato has none: it is a command and a native window. The other four stand here for reference, at rest on an open prompt.</p>
+    <!-- made: terminal --><div class="scroll" tabindex="0" role="region" aria-label="Terminal interfaces"><table><caption>Terminal interfaces</caption><thead><tr><th class=word>TUI</th><th class=word>Version</th><th class=word>Stack</th><th>Processes</th><th>Footprint</th><th>RSS</th><th>Idle CPU</th></tr></thead><tbody>
+<tr><td class=word>Claude Code TUI</td><td class=word>2.1.357</td><td class=word>Bun native binary</td><td>1</td><td><b>42.0 MB</b></td><td>168.7 MB</td><td>0.30%</td></tr>
+<tr><td class=word>Pi TUI</td><td class=word>1.11.0</td><td class=word>Node.js</td><td>1</td><td>117.0 MB</td><td><b>161.5 MB</b></td><td><b>0.00%</b></td></tr>
+<tr><td class=word>OpenCode TUI</td><td class=word>v2.6.7</td><td class=word>Bun</td><td>2</td><td>337.0 MB</td><td>769.9 MB</td><td>2.70%</td></tr>
+<tr><td class=word>Codex TUI</td><td class=word>0.179.0</td><td class=word>Rust</td><td>3</td><td>448.0 MB</td><td>605.0 MB</td><td><b>0.00%</b></td></tr>
+</tbody></table></div><!-- /made -->
+  </section>
+
+  <section id="alone" class="wrap">
+    <h2>Gotato on its own</h2>
+    <p class="intro">What the runtime, the Daemon, the window and the model layer cost, with no other product beside them.</p>
+    <!-- made: alone --><div class="scroll" tabindex="0" role="region" aria-label="Gotato on its own"><table><caption>Gotato on its own</caption><thead><tr><th class=word>What</th><th class=word>Reading</th><th class=word>From</th><th class=word>Date</th></tr></thead><tbody>
+<tr><td class=word>A service starts</td><td class=word>5.56 ms</td><td class=word>go -C bench/refservice test -bench Startup</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>A Daemon starts and answers</td><td class=word>62 ms</td><td class=word>scripts/desktop-measure.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>A Daemon at rest</td><td class=word>31.6 MB RSS</td><td class=word>scripts/desktop-measure.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>Each further Session at rest</td><td class=word>0.018 MB</td><td class=word>scripts/desktop-measure.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>12 Sessions at work in one Daemon, sent over HTTP</td><td class=word>39.0 MB peak RSS</td><td class=word>scripts/bench-compare.py daemon</td><td class=word>2026-12-25</td></tr>
+<tr><td class=word>Gotato&#x27;s own CPU per Turn at 10, 100, 1,000 Messages</td><td class=word>0.116, 0.269, 1.470 ms</td><td class=word>go run ./internal/cmd/gotato-workload</td><td class=word>2026-12-25</td></tr>
+<tr><td class=word>The desktop app, one signed binary</td><td class=word>34.8 MB</td><td class=word>scripts/desktop-app.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>A program that only calls a model</td><td class=word>7.0 MB</td><td class=word>scripts/models-measure.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>The model layer&#x27;s own time per call</td><td class=word>Google Gemini 12.1 µs, Anthropic Messages 16.8 µs, OpenAI Chat Completions 16.8 µs, OpenAI Responses 28.1 µs</td><td class=word>scripts/models-measure.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>CPU per frame while a reply streams, 1,000 Messages</td><td class=word>0.764 ms, p95 1.679 ms</td><td class=word>scripts/desktop-measure.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>CPU per frame while 1,000 Messages scroll</td><td class=word>0.177 ms, p95 0.233 ms</td><td class=word>scripts/desktop-measure.sh</td><td class=word>2026-12-24</td></tr>
+<tr><td class=word>Frames on a lit screen</td><td class=word>120 per second</td><td class=word>scripts/desktop-frames.sh</td><td class=word>2026-12-08</td></tr>
+</tbody></table></div><!-- /made -->
+  </section>
+
+  <section id="how" class="wrap">
+    <h2>Any instance can go on where another stopped</h2>
+    <p class="intro">Four mechanisms do this on a plain database, with no lock service. Pick a case to see what happens in it.</p>
+    <div class="tabs" role="tablist" aria-label="Mechanisms">
       <button role="tab" id="tab-durability" aria-controls="panel-durability">Every step is stored first</button>
       <button role="tab" id="tab-fences" aria-controls="panel-fences">One writer at a time</button>
       <button role="tab" id="tab-liveness" aria-controls="panel-liveness">A crash frees its Sessions</button>
       <button role="tab" id="tab-reroute" aria-controls="panel-reroute">Any instance finds the writer</button>
     </div>
-    <div class="panel" role="tabpanel" id="panel-durability" aria-labelledby="tab-durability" tabindex="0"></div>
-    <div class="panel" role="tabpanel" id="panel-fences" aria-labelledby="tab-fences" tabindex="0"></div>
-    <div class="panel" role="tabpanel" id="panel-liveness" aria-labelledby="tab-liveness" tabindex="0"></div>
-    <div class="panel" role="tabpanel" id="panel-reroute" aria-labelledby="tab-reroute" tabindex="0"></div>
+    <div role="tabpanel" id="panel-durability" aria-labelledby="tab-durability" tabindex="0"></div>
+    <div role="tabpanel" id="panel-fences" aria-labelledby="tab-fences" tabindex="0"></div>
+    <div role="tabpanel" id="panel-liveness" aria-labelledby="tab-liveness" tabindex="0"></div>
+    <div role="tabpanel" id="panel-reroute" aria-labelledby="tab-reroute" tabindex="0"></div>
+    <noscript><p class="note">The diagrams need JavaScript. The <a href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md">runtime guide</a> tells the same in words.</p></noscript>
+  </section>
+
+  <section id="layers" class="wrap">
+    <h2>Take only the layers you need</h2>
+    <p class="intro">Each column is something you can build, and its blue cells are the layers it takes. A layer imports only the ones below it, and tests keep it so.</p>
+    <!-- made: layers --><table class="layers"><thead><tr><td></td><th><span>Model calls</span></th><th><span>One agent</span></th><th><span>Go service</span></th><th><span>Command, server</span></th><th><span>Desktop app</span></th></tr></thead><tbody>
+<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/apps/desktop/README.md">Desktop app</a><p>A native macOS window, drawn in Go</p><code>apps/desktop</code></th><td class="off"><i class="unseen">no</i></td><td class="off"><i class="unseen">no</i></td><td class="off"><i class="unseen">no</i></td><td class="off"><i class="unseen">no</i></td><td class="on"><i class="unseen">yes</i></td></tr>
+<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md">Harness</a><p>A Daemon and the gotato command, with tools and rules</p><code>harness</code></th><td class="off"><i class="unseen">no</i></td><td class="off"><i class="unseen">no</i></td><td class="off"><i class="unseen">no</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td></tr>
+<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/specs/http.md">Adapters</a><p>An HTTP and SSE API, and the tools of MCP servers</p><code>adapters/http, adapters/mcp</code></th><td class="off"><i class="unseen">no</i></td><td class="off"><i class="unseen">no</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td></tr>
+<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md">Runtime</a><p>Sessions kept in your store, on many instances</p><code>runtime</code></th><td class="off"><i class="unseen">no</i></td><td class="off"><i class="unseen">no</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td></tr>
+<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md">Agent</a><p>One agent in memory: the loop, its tools, its Context</p><code>core</code></th><td class="off"><i class="unseen">no</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td></tr>
+<tr><th scope="row"><a class="layer" href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md">Models</a><p>Four provider APIs, on the standard library alone</p><code>models</code></th><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td><td class="on"><i class="unseen">yes</i></td></tr>
+</tbody></table><!-- /made -->
   </section>
 
   <section id="quick-start" class="wrap">
     <h2>Quick start</h2>
     <p class="intro">Gotato needs Go 1.27.5 or newer.</p>
-    <div class="tabs" role="tablist" aria-label="Ways to start" data-tabs="start">
-      <button role="tab" id="tab-sdk" aria-controls="panel-sdk">Go SDK</button>
-      <button role="tab" id="tab-cli" aria-controls="panel-cli">Headless CLI</button>
-      <button role="tab" id="tab-mac" aria-controls="panel-mac">macOS Desktop</button>
+    <div class="tabs" role="tablist" aria-label="Ways to start">
+      <button role="tab" id="tab-sdk" aria-controls="panel-sdk">In a Go program</button>
+      <button role="tab" id="tab-cli" aria-controls="panel-cli">As a command</button>
+      <button role="tab" id="tab-mac" aria-controls="panel-mac">As a desktop app</button>
     </div>
-    <div class="panel" role="tabpanel" id="panel-sdk" aria-labelledby="tab-sdk" tabindex="0">
+    <div role="tabpanel" id="panel-sdk" aria-labelledby="tab-sdk" tabindex="0">
       <p>Save this as <code>main.go</code> in a new folder:</p>
-      <div class="code"><button class="copy" type="button">Copy</button><pre><code>package main
+      <div class="code"><button class="copy" type="button">Copy</button><!-- made: code-1 --><pre><code>package main
 
 import (
 	"context"
@@ -201,59 +242,44 @@ func ask(ctx context.Context, question string) (string, error) {
 		return "", err
 	}
 	return models.TextOf(*result.FinalMessage), nil
-}</code></pre></div>
+}</code></pre><!-- /made --></div>
       <p>Then run it:</p>
-      <div class="code"><button class="copy" type="button">Copy</button><pre><code>go mod init example.com/hello
+      <div class="code"><button class="copy" type="button">Copy</button><!-- made: code-2 --><pre><code>go mod init example.com/hello
 go get github.com/jinhuang712/gotato@v0.3.10
 go mod tidy
-ANTHROPIC_API_KEY=... go run .</code></pre></div>
+ANTHROPIC_API_KEY=... go run .</code></pre><!-- /made --></div>
     </div>
-    <div class="panel" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli" tabindex="0">
+    <div role="tabpanel" id="panel-cli" aria-labelledby="tab-cli" tabindex="0">
       <p>From a clone of the repository:</p>
-      <div class="code"><button class="copy" type="button">Copy</button><pre><code>go -C harness/cmd build -o ../../gotato ./gotato
+      <div class="code"><button class="copy" type="button">Copy</button><!-- made: code-3 --><pre><code>go -C harness/cmd build -o ../../gotato ./gotato
 ./gotato config providers sign-in chatgpt          # or: config providers key set PROVIDER &lt; key.txt
 ./gotato "Explain the store fencing design"
-./gotato --format json --continue "Add a test for it"</code></pre></div>
+./gotato --format json --continue "Add a test for it"</code></pre><!-- /made --></div>
     </div>
-    <div class="panel" role="tabpanel" id="panel-mac" aria-labelledby="tab-mac" tabindex="0">
+    <div role="tabpanel" id="panel-mac" aria-labelledby="tab-mac" tabindex="0">
       <p>From a clone of the repository:</p>
-      <div class="code"><button class="copy" type="button">Copy</button><pre><code>scripts/desktop-app.sh                             # builds apps/desktop/build/Gotato.app
-(cd apps/desktop &amp;&amp; go run ./cmd/gotato-desktop)   # or runs it from source</code></pre></div>
-    </div>
-
-    <h3>Composable modules</h3>
-    <p class="intro">Take the layer you need. No module pulls in one above it.</p>
-    <div class="table-scroll" tabindex="0" role="region" aria-label="Modules">
-      <table class="modules">
-        <thead><tr><th scope="col">Need</th><th scope="col">Module</th><th scope="col">What it holds</th><th scope="col">Docs</th></tr></thead>
-        <tbody>
-          <tr><th scope="row">Model gateway alone</th><td><code>models</code></td><td>Messages, models, tools, 4 wire APIs, the provider catalog; standard library only</td><td><a href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md">model.md</a></td></tr>
-          <tr><th scope="row">In-memory agent, or a durable runtime</th><td><code>.</code> (root)</td><td><code>core</code> (Session, Loop, Context) and <code>runtime</code> (record, compaction, store, profile, host)</td><td><a href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md">Runtime README</a></td></tr>
-          <tr><th scope="row">HTTP and SSE API</th><td><code>adapters/http</code></td><td>A standard <code>http.Handler</code> with SSE resume and single-hop forwarding to the writer</td><td><a href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/specs/http.md">http.md</a></td></tr>
-          <tr><th scope="row">MCP tool servers</th><td><code>adapters/mcp</code></td><td>The tools of an MCP server as a <code>ToolSet</code></td><td><a href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/specs/mcp.md">mcp.md</a></td></tr>
-          <tr><th scope="row">Hosted or local harness</th><td><code>harness</code></td><td>The Daemon, its Client, the shared sandbox and MCP pool, multi-agent orchestration</td><td><a href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md">Harness README</a></td></tr>
-          <tr><th scope="row">Headless CLI</th><td><code>harness/cmd</code></td><td>The standalone <code>gotato</code> command</td><td><a href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md#harness-readme-run">Run guide</a></td></tr>
-          <tr><th scope="row">Native desktop app</th><td><code>apps/desktop</code></td><td>The zero-cgo macOS window over the harness</td><td><a href="https://github.com/jinhuang712/gotato/blob/main/apps/desktop/README.md">Desktop README</a></td></tr>
-          <tr><th scope="row">Benchmarks and evaluation</th><td><code>bench/refservice</code>, <code>eval</code></td><td>The reference service and the <code>gotato-eval</code> pipeline</td><td><a href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/specs/eval.md">eval.md</a></td></tr>
-        </tbody>
-      </table>
+      <div class="code"><button class="copy" type="button">Copy</button><!-- made: code-4 --><pre><code>scripts/desktop-app.sh                             # builds apps/desktop/build/Gotato.app
+(cd apps/desktop &amp;&amp; go run ./cmd/gotato-desktop)   # or runs it from source</code></pre><!-- /made --></div>
     </div>
   </section>
 
-  <section id="methodology" class="wrap">
+  <section id="method" class="wrap">
     <h2>How it was measured</h2>
-    <div id="method"></div>
+    <ul class="plain">
+      <li><b>One machine.</b> An <!-- made: machine -->Apple M5 Pro with macOS arm64 and Go 1.27.5<!-- /made -->. Expect other numbers elsewhere.</li>
+      <li><b>One model.</b> Every task ran on <!-- made: model -->opencode-go/deepseek-v4.1-flash<!-- /made -->, which all five commands can reach.</li>
+      <li><b>One small task.</b> It reads a file and writes one. It shows what a harness costs before the work grows, and says nothing about the quality of long work.</li>
+      <li><b>Two kinds of memory.</b> The footprint of an app is what macOS charges to its processes. The resident memory of a command counts a shared page once for each process, so a sum over many reads higher than what they use together.</li>
+      <li><b>Take it again.</b> <a href="https://github.com/jinhuang712/gotato/blob/main/scripts/bench-compare.py">bench-compare.py</a> measures, and <a href="data/benchmarks.json">benchmarks.json</a> holds every reading of this page.</li>
+    </ul>
   </section>
 </main>
 
-<footer class="wrap foot">
-  <p>Gotato is licensed under the <a href="https://github.com/jinhuang712/gotato/blob/main/LICENSE">Apache License 2.0</a>. The readings on this page come from <a href="data/benchmarks.json">benchmarks.json</a>.</p>
+<footer class="wrap">
+  <p>Gotato is open source under the <a href="https://github.com/jinhuang712/gotato/blob/main/LICENSE">Apache License 2.0</a>. The window is drawn with <a href="https://github.com/egoist/mygo">MyGo</a>, and this page is set in Rubik.</p>
 </footer>
 
-<script src="data/benchmarks.js"></script>
-<script src="lib.js"></script>
+<script src="page.js"></script>
 <script src="diagrams.js"></script>
-<script src="profiles.js"></script>
-<script src="app.js"></script>
 </body>
 </html>

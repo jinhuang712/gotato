@@ -11,6 +11,8 @@ from unittest import mock
 import bench_harness
 import bench_page
 import bench_proc
+import bench_tables
+from bench_cells import cells
 
 FOLDER = Path(__file__).parent
 
@@ -121,6 +123,26 @@ class Publishing(unittest.TestCase):
         self.assertEqual(own["runs_refused"], [1, 0, 0])
         self.assertEqual(data["cli_dozen"]["passed"], 12 * len(rows))
         self.assertEqual(data["tui"], self.data["tui"])
+
+    def test_an_amount_is_drawn_to_the_nearest_half_cell(self):
+        drawn = {mb: cells(mb, 16) for mb in (1, 31, 74, 265)}
+        counts = {mb: each.path.count("z") for mb, each in drawn.items()}
+        self.assertEqual(counts, {1: 1, 31: 3, 74: 8, 265: 27})
+        halves = {mb: each.path.count("v0h") for mb, each in drawn.items()}
+        self.assertEqual(halves, {1: 1, 31: 0, 74: 1, 265: 1})
+        self.assertEqual([each.columns for each in drawn.values()], [1, 1, 2, 6])
+
+    def test_a_table_marks_the_lowest_reading_and_gotato(self):
+        data = copy.deepcopy(self.data)
+        data["cli_single"]["items"][-1]["wall_s"] = 0.5
+        table = bench_tables.one_task(data)
+        self.assertEqual([row.own for row in table.rows].count(True), 1)
+        best = [
+            row.cells for row in table.rows if row.best[table.heads.index("Wall time")]
+        ]
+        self.assertEqual(
+            [cells_[0] for cells_ in best], [data["cli_single"]["items"][-1]["name"]]
+        )
 
     def test_the_page_takes_the_code_of_the_readme(self):
         page = charts.PAGE.read_text(encoding="utf-8")

@@ -7,7 +7,6 @@ on:
       - "site/**"
       - "assets/**"
       - "scripts/bench*"
-      - "scripts/layers_figure.py"
       - "README.md"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
