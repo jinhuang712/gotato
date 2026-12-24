@@ -49,7 +49,7 @@ type Kind int
 const (
 	// KindResult is a Tool Result, named by its call's ID.
 	KindResult Kind = iota + 1
-	// KindMessage is a user or assistant Message, named by its ID.
+	// KindMessage is a Message that is no Tool Result, named by its ID.
 	KindMessage
 	// KindCalls is a group of Tool calls, named by its Segment and its place
 	// in it.

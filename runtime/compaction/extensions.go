@@ -239,8 +239,8 @@ type MergeRecapWriter interface {
 // [EXTENSION] a Transcript that is not a record.Record says where its originals are.
 type Originals interface {
 	// Ref returns the original a ref names, whole: a Tool Result Message with
-	// the full text of its body, even a spilled one, or a user or assistant
-	// Message. It fails with ErrNoOriginal when nothing in the conversation
+	// the full text of its body, even a spilled one, or a Message of any other
+	// role, a notice among them. It fails with ErrNoOriginal when nothing in the conversation
 	// has the ref, and ErrRemoved when it had one that was pruned. Any other
 	// error is a store failure: its text is never shown to the model. The zero
 	// Ref asks what there is to read: it fails with ErrNoOriginal, and the

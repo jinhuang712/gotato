@@ -216,23 +216,23 @@ func (o *originalLines) message(message models.Message) {
 		if body == "" {
 			continue
 		}
-		o.emit(messageLabel(message, part), body)
+		o.emit("["+messageLabel(message, part)+"]", body)
 	}
 	for _, call := range message.ToolCalls {
 		o.emit("[call "+toolLabel(call.ToolID, string(call.ID))+"]", argsLine(call.Arguments))
 	}
 }
 
-// messageLabel is the prefix of one Part of a Message: its role, or for a
+// messageLabel says whose words one Part of a Message is: its role, or for a
 // notice the name of the tag the Context writes it in, system and its kind.
 func messageLabel(message models.Message, part models.ContentPart) string {
 	switch {
 	case message.Role == models.RoleNotice && message.Notice != nil:
-		return "[" + text.SystemTag(message.Notice.Kind) + "]"
+		return text.SystemTag(message.Notice.Kind)
 	case message.Role == models.RoleNotice, part.Metadata[core.MetaTag] == core.TagSystem:
-		return "[" + core.TagSystem + "]"
+		return core.TagSystem
 	}
-	return "[" + string(message.Role) + "]"
+	return string(message.Role)
 }
 
 // toolResultText is the text of a Tool Result Message: its Parts or legacy

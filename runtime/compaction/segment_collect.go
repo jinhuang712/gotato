@@ -122,8 +122,19 @@ func (c *collector) notice(message models.Message) {
 		return
 	}
 	c.flush()
-	if parts := c.keptParts(message); len(parts) > 0 {
-		c.items = append(c.items, item{role: models.RoleUser, parts: []models.ContentPart{noticePart(message.Notice.Kind, parts)}})
+	kind := message.Notice.Kind
+	first, last, fold := c.foldedParts(message)
+	var parts []models.ContentPart
+	if len(first) > 0 {
+		parts = append(parts, noticePart(kind, first))
+	}
+	if fold != "" {
+		// The line stands beside the notice's words, where nobody can write it.
+		// It names no ref for a merge, which leaves notices out.
+		parts = append(parts, taggedPart(core.TagSegment, numberAttr(c.number), fold), noticePart(kind, last))
+	}
+	if len(parts) > 0 {
+		c.items = append(c.items, item{role: models.RoleUser, parts: parts})
 	}
 }
 
@@ -219,23 +230,32 @@ func lastPerGroup(messages []models.Message, groups []string) map[int]bool {
 	return final
 }
 
-// keptParts keeps the text of a Message word for word, and folds one past limit
-// tokens: its start and its end stay, with a line between them that says how
-// to read it whole. An image or a file becomes a placeholder, and reasoning is
-// left out.
+// keptParts is what a Segment keeps of a Message (foldedParts), with the line
+// about what is folded in a Part of its own.
 func (c *collector) keptParts(message models.Message) []models.ContentPart {
+	first, last, folded := c.foldedParts(message)
+	if folded == "" {
+		return first
+	}
+	fold := withRef(taggedPart(core.TagSegment, numberAttr(c.number), folded), ref.Message(string(message.ID)))
+	return slices.Concat(first, []models.ContentPart{fold}, last)
+}
+
+// foldedParts keeps the text of a Message word for word, in first, and folds
+// one past limit tokens: its start and its end stay, in first and last, and
+// fold is the line between them that says how to read it whole. An image or a
+// file becomes a placeholder, and reasoning is left out.
+func (c *collector) foldedParts(message models.Message) (first, last []models.ContentPart, fold string) {
 	size := textBytes(message.Parts)
 	most := c.limit * text.BytesPerToken
 	if size <= most {
-		all, _ := splitParts(message.Parts, size, size)
-		return all
+		first, _ = splitParts(message.Parts, size, size)
+		return first, nil, ""
 	}
 	end := max(most/foldEndDivisor, 1)
-	folded := fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.",
+	first, last = splitParts(message.Parts, end, size-end)
+	return first, last, fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.",
 		text.TokensOf(size-2*end), text.TokensOf(size), c.readWhole(message.ID))
-	fold := withRef(taggedPart(core.TagSegment, numberAttr(c.number), folded), ref.Message(string(message.ID)))
-	first, last := splitParts(message.Parts, end, size-end)
-	return slices.Concat(first, []models.ContentPart{fold}, last)
 }
 
 // readWhole writes the call that returns the Message id whole: by its ref, or

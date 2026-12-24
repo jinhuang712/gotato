@@ -107,31 +107,41 @@ func (r ReadBack) whole(ctx context.Context, message models.Message) (models.Mes
 // foundIn returns the lines of a Message that hold want, which is in lower
 // case, each after its Segment, whose words they are and their ref.
 func foundIn(number int, message models.Message, want string) []string {
+	if result := message.ToolResult; result != nil {
+		return foundLines(number, want, ref.Result(string(result.CallID)), said{"tool", toolResultText(message)})
+	}
+	parts := make([]said, len(message.Parts))
+	for i, part := range message.Parts {
+		parts[i] = said{messageLabel(message, part), textOfPart(part)}
+	}
+	out := foundLines(number, want, ref.Message(string(message.ID)), parts...)
+	for _, call := range message.ToolCalls {
+		words := said{"call " + toolLabel(call.ToolID, string(call.ID)), argsLine(call.Arguments)}
+		out = append(out, foundLines(number, want, ref.Result(string(call.ID)), words)...)
+	}
+	return out
+}
+
+// said is a text and whose words it is.
+type said struct{ label, body string }
+
+// foundLines returns the lines that hold want of the texts that the ref from
+// reads whole, foundLinesPerText of them at most.
+func foundLines(number int, want string, from ref.Ref, texts ...said) []string {
 	var out []string
-	add := func(label string, from ref.Ref, body string) {
-		found := 0
-		for line := range strings.Lines(body) {
+	for _, words := range texts {
+		for line := range strings.Lines(words.body) {
 			line = strings.TrimSpace(line)
 			at := strings.Index(strings.ToLower(line), want)
 			if at < 0 {
 				continue
 			}
-			found++
-			if found > foundLinesPerText {
-				out = append(out, fmt.Sprintf("segment %d [%s] more lines in %s", number, label, from))
-				return
+			if len(out) == foundLinesPerText {
+				return append(out, fmt.Sprintf("segment %d [%s] more lines in %s", number, words.label, from))
 			}
 			snippet := around(line, at, len(want))
-			out = append(out, fmt.Sprintf("segment %d [%s] %s: %s", number, label, from, escapeLine(snippet)))
+			out = append(out, fmt.Sprintf("segment %d [%s] %s: %s", number, words.label, from, escapeLine(snippet)))
 		}
-	}
-	if result := message.ToolResult; result != nil {
-		add("tool", ref.Result(string(result.CallID)), toolResultText(message))
-		return out
-	}
-	add(string(message.Role), ref.Message(string(message.ID)), textOfParts(message.Parts))
-	for _, call := range message.ToolCalls {
-		add("call "+toolLabel(call.ToolID, string(call.ID)), ref.Result(string(call.ID)), argsLine(call.Arguments))
 	}
 	return out
 }

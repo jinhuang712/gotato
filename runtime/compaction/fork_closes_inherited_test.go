@@ -1,7 +1,6 @@
 package compaction_test
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -27,7 +26,7 @@ func (f *fixture) forked() *fixture {
 // readRef is what read_result returns for a ref, with the text of its error.
 func (f *fixture) readRef(name string) string {
 	f.t.Helper()
-	out, err := readResult(f.t, resultToolOf(f.rec, f.store, 0), fmt.Sprintf(`{"ref":%q}`, name))
+	out, err := f.read(name, 0)
 	if err != nil {
 		return err.Error()
 	}
@@ -37,7 +36,7 @@ func (f *fixture) readRef(name string) string {
 // readWith is what read_segment returns for its arguments.
 func (f *fixture) readWith(arguments string) string {
 	f.t.Helper()
-	out, err := readSegment(f.t, segmentToolOf(f.rec, f.store, 0), arguments)
+	out, err := f.segmentTool(arguments)
 	if err != nil {
 		return err.Error()
 	}
@@ -111,8 +110,8 @@ func TestTwoSegmentsShareTheInheritedMessages(t *testing.T) {
 	expectAll(t, "calls:2.1", f.readRef("calls:2.1"), "payments.retry")
 }
 
-// A closed Message that no Entry is known to hold makes the Segment
-// incomplete, and the model is told so.
+// A closed Message that no Entry is known to hold makes the Segment incomplete,
+// and the model is told so.
 func TestASegmentOfAMessageWithNoEntrySaysThatSomeAreMissing(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)

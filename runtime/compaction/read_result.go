@@ -64,7 +64,7 @@ func (r ReadBack) readResult(ctx context.Context, in readResultInput) (string, e
 	if found.ToolResult != nil {
 		return r.readPage("Result", name, callText(found)+toolResultText(found), in.Page)
 	}
-	return r.readPage("Message ("+string(found.Role)+")", name, textOfParts(found.Parts), in.Page)
+	return r.readPage("Message ("+messageLabel(found, models.ContentPart{})+")", name, textOfParts(found.Parts), in.Page)
 }
 
 // readCalls lists the Tool calls of a group, a line each with the ref of its

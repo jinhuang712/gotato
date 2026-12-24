@@ -44,9 +44,7 @@ func (o recordOriginals) Ref(ctx context.Context, r ref.Ref) (models.Message, er
 	switch r.Kind {
 	case ref.KindMessage:
 		id := models.MessageID(r.ID)
-		return o.find(ctx, func(m models.Message) bool {
-			return m.ID == id && m.ToolResult == nil && (m.Role == models.RoleUser || m.Role == models.RoleAssistant)
-		})
+		return o.find(ctx, func(m models.Message) bool { return m.ID == id && m.Role != models.RoleToolResult })
 	case ref.KindResult:
 		return o.resultWithCall(ctx, models.ToolCallID(r.ID))
 	}
