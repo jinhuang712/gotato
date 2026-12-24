@@ -119,6 +119,50 @@ func TestSuggestionsAreTurnedOff(t *testing.T) {
 	}
 }
 
+// tell sends the window a notice, as the Daemon does.
+func (r *rig) tell(kind string) {
+	r.t.Helper()
+	r.until("the window follows the notices", func() bool { return r.daemon.rules.told.Load() != nil })
+	(*r.daemon.rules.told.Load())(contract.Notice{Kind: kind})
+}
+
+// The sizes are those of the models of the catalog, so a model that is connected
+// while the window is open has its size too. Until something shows one, nobody
+// asks.
+func TestTheSizesFollowTheCatalog(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.tell(contract.NoticeCatalog)
+	r.until("the catalog is read again", func() bool { return r.app.catalog.words.Peek() == 2 })
+	if asked := r.asks(); len(asked) != 0 {
+		t.Fatalf("the window asked %v before anything showed a size", asked)
+	}
+	r.daemon.sizes = contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: "model-a", HardTokens: 900}}}
+	r.app.ToggleContext()
+	r.until("the page has the sizes", r.app.sizes.ceilings.heard)
+	r.daemon.mu.Lock()
+	r.daemon.sizes.Models = append(slices.Clone(r.daemon.sizes.Models), contract.SoftCeiling{Model: "model-b", Tokens: 96_000, HardTokens: 112_000})
+	r.daemon.mu.Unlock()
+	r.tell(contract.NoticeCatalog)
+	r.until("the size of the new model", func() bool { _, known := r.app.sizes.of("model-b"); return known })
+	if got := r.asks(); slices.Contains(got, true) {
+		t.Errorf("asked %v: a page that shows the sizes in force asks for no suggestion", got)
+	}
+}
+
+// A suggestion that shows stays as the catalog is read again.
+func TestASuggestionOutlivesAChangeOfTheCatalog(t *testing.T) {
+	r := newRig(t)
+	r.daemon.sizes = suggestedFor("model-a")
+	r.endRun(r.running())
+	r.until("the suggestion shows", func() bool { return r.shows(askedSize) })
+	r.tell(contract.NoticeCatalog)
+	r.until("the sizes are asked for again", func() bool { return r.app.sizes.ceilings.words.Peek() == 2 })
+	if got := r.asks(); !slices.Equal(got, []bool{true, true}) || !r.shows(askedSize) {
+		t.Errorf("asked %v, and the window shows %q", got, r.tt.Texts())
+	}
+}
+
 // A change has its sign, and one that rounds to nothing has none.
 func TestAChangeIsWrittenWithItsSign(t *testing.T) {
 	for share, want := range map[float64]string{0.32: "+32%", -0.062: "\u22126%", 0.004: "0%", -0.004: "0%"} {

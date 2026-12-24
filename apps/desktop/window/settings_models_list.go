@@ -287,8 +287,7 @@ func (m *modelsView) showSwitch(x contract.ShownModel, name string) {
 	onOff("show-"+x.ID, on, "Offer "+name)
 }
 
-// offer has the composer offer a model, or not, and asks for the sizes again,
-// which cover the models offered.
+// offer has the composer offer a model, or not.
 func (m *modelsView) offer(id string, shown bool) {
 	models, ok := m.held.Peek()[providerIn(id)]
 	if !ok {
@@ -304,8 +303,5 @@ func (m *modelsView) offer(id string, shown bool) {
 		return p
 	}, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.ShowModel(ctx, contract.ShowModel{Model: id, Shown: shown})
-	}}, m.told("The model could not be changed", "", func() {
-		m.a.catalog.reload()
-		m.a.sizes.load()
-	}))
+	}}, m.told("The model could not be changed", "", m.a.catalog.reload))
 }

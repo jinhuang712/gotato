@@ -37,13 +37,14 @@ func (a *App) reload() {
 	a.suggested.list.reload()
 }
 
-// catalogAnswered follows an answer about the catalog. The first one with no key
-// opens the page to connect a model.
+// catalogAnswered follows an answer about the catalog: the sizes are those of its
+// models, and the first one with no key opens the page to connect a model.
 func (a *App) catalogAnswered(err error) {
 	// [LIMITATION] a catalog that could not be read stays as it was: a Daemon that is gone says so where its state is read.
 	if err != nil {
 		return
 	}
+	a.sizes.catalogRead()
 	first := a.catalog.words.Peek() == 1
 	// [CONTRACT] first-start setup must not cover a requested Session.
 	if first && !a.catalog.Peek().KeySet && a.convs.selected.Peek() == "" {

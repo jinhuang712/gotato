@@ -28,6 +28,9 @@ type compactSizes struct {
 	// conversations.
 	asked   time.Time
 	suggest bool
+	// wanted says that something of the window shows sizes, which then follow the
+	// catalog.
+	wanted bool
 	// problem is what the last change of a size could not do.
 	problem *ui.Signal[string]
 }
@@ -70,12 +73,22 @@ func (c *compactSizes) follow() {
 
 // load asks the Daemon for the sizes, and may ask for suggestions.
 func (c *compactSizes) load() {
-	c.suggest = true
+	c.wanted, c.suggest = true, true
 	c.ceilings.reload()
+}
+
+// catalogRead asks for the sizes of the models that the catalog now holds. It
+// asks for suggestions as the question before it did, so that one that shows
+// stays.
+func (c *compactSizes) catalogRead() {
+	if c.wanted {
+		c.ceilings.reload()
+	}
 }
 
 // look asks for the sizes in force when the Daemon never said them.
 func (c *compactSizes) look() {
+	c.wanted = true
 	if c.ceilings.words.Peek() == 0 && !c.ceilings.reading.waits() {
 		c.ceilings.reload()
 	}
@@ -96,7 +109,7 @@ func (c *compactSizes) take(model, text string) bool {
 // set states the size of a model, or gives it its default back with 0.
 func (c *compactSizes) set(model string, tokens int) {
 	c.problem.Set("")
-	c.suggest = true
+	c.wanted, c.suggest = true, true
 	c.ceilings.change(change[contract.SoftCeilings]{key: model, send: func(daemon Backend, ctx context.Context) error {
 		return daemon.SetSoftCeiling(ctx, contract.SetSoftCeiling{Model: model, Tokens: tokens})
 	}}, func(err error) {
