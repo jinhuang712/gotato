@@ -57,7 +57,7 @@ func (h *Harness) runScheduled(entry schedule.Entry) {
 	// [CONTRACT] a parent that a person stopped is not woken, nor one that cannot be read to tell.
 	if stopped, stopErr := h.isHumanStopped(h.ctx, entry.ParentSession); !stopped && stopErr == nil {
 		text := contract.FormatSpawnCallback(entry.ID, contract.SpawnStatus(core.RunStatusFailed), "The scheduled session could not start: "+err.Error())
-		_, _, _ = h.sayFromAgent(h.ctx, entry.ParentSession, host.MessageKindSteer, text)
+		_, _ = h.sayFromAgent(h.ctx, entry.ParentSession, host.MessageKindSteer, text)
 	}
 }
 

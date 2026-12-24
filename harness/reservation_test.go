@@ -4,11 +4,15 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -188,4 +192,78 @@ func TestAReservationIsStoppedOrHandedOver(t *testing.T) {
 		b.endAdmission("s")
 		b.done()
 	}
+}
+
+// A message that comes while a Run is only reserved waits for it: the Run takes
+// it into its queue, or it starts one once the reservation is given back, and it
+// goes with a reservation that was stopped.
+func TestAMessageWaitsForARunThatIsOnlyReserved(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		pinned  error
+		stopped bool
+		queued  bool
+		runs    int
+	}{
+		"which goes":          {queued: true, runs: 1},
+		"which is given back": {pinned: errors.New("no pin"), runs: 1},
+		"which is stopped":    {stopped: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newReservedRig(t, testkit.Text("one"), testkit.Text("two"))
+			prompt := r.reserves()
+			message := r.posts(contract.RouteMessages, r.id, contract.Message{Kind: contract.MessageFollowUp, Text: "and this"})
+			select {
+			case got := <-message:
+				t.Errorf("the message was answered %d %+v before the Run started", got.status, got.errorBody)
+				message = nil
+			case <-time.After(10 * pollEvery):
+			}
+			if c.stopped {
+				r.stop(r.id)
+			}
+			r.pinned <- c.pinned
+			<-prompt
+			if message == nil {
+				return
+			}
+			got := <-message
+			if c.stopped {
+				r.wantRefused("the message", got, "the user stopped it")
+			} else if got.status != http.StatusAccepted || got.Queued != c.queued {
+				t.Errorf("the message = %d %+v, want it queued: %t", got.status, got, c.queued)
+			}
+			testkit.Eventually(t, "the end", func() bool { return !r.h.isAdmitted(r.id) })
+			if n := r.runsEnded(r.id, core.RunStatusCompleted); n != c.runs {
+				t.Errorf("%d Runs completed, want %d", n, c.runs)
+			}
+		})
+	}
+}
+
+// A message to a Session that another Daemon has at work is refused as busy when
+// the policy is to reject, and is not tried for good.
+func TestAMessageToASessionBusyElsewhereIsRefused(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	r := newRig(t, testkit.NewFakeModel(), func(c *testConfig) {
+		c.DataDir, c.Bounds.Queue = dir, host.QueuePolicyReject
+	})
+	id := r.create(t.TempDir()).ID
+	unlock, err := r.h.lockScopeForChange(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock()
+	files, err := filepath.Glob(filepath.Join(dir, scopeLockDir, "*"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("the lock files are %q, %v", files, err)
+	}
+	unlock, err = filelock.TryAcquire(files[0], scopeLockFileMode)
+	if err != nil || unlock == nil {
+		t.Fatalf("take the lock as another Daemon: %v", err)
+	}
+	defer unlock()
+	r.wantRefused("the message", <-r.posts(contract.RouteMessages, id, contract.Message{Text: "hi"}), string(models.CodeBusy))
 }

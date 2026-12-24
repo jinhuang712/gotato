@@ -58,7 +58,7 @@ func (h *Harness) reserve(id string) error {
 // for, and only one that goes on is busy.
 func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 	for {
-		if err := h.reserve(id); !errors.Is(err, host.ErrBusy) {
+		if err := h.reserve(id); !errors.Is(err, errRunInFlight) {
 			return err
 		}
 		if err := h.waitForEnding(ctx, id); err != nil {
@@ -69,7 +69,7 @@ func (h *Harness) reserveOrWait(ctx context.Context, id string) error {
 
 // waitForEnding returns once no Run of the Session is in flight here. It
 // waits for a Run that has already stored its run_ended and refuses any other
-// with host.ErrBusy.
+// with errRunInFlight.
 func (h *Harness) waitForEnding(ctx context.Context, id string) error {
 	for {
 		wait, busy := h.sessions.busy(id)
@@ -81,7 +81,7 @@ func (h *Harness) waitForEnding(ctx context.Context, id string) error {
 			if err := ctx.Err(); err != nil {
 				return fmt.Errorf("harness: wait for the last run: %w", err)
 			}
-			return host.ErrBusy
+			return errRunInFlight
 		}
 		select {
 		case <-wait:
@@ -102,8 +102,8 @@ func (h *Harness) lastRunEnded(ctx context.Context, id string) bool {
 	return len(runs) > 0 && !runs[len(runs)-1].EndedAt.IsZero()
 }
 
-// stopWork stops what is in flight of the Session here: the Run the Runner has, or
-// one that is only reserved. One that did not start yet is refused with why.
+// stopWork stops what is in flight of the Session here: the Run the Runner has,
+// or one that is only reserved. One that did not start yet is refused with why.
 func (h *Harness) stopWork(ctx context.Context, id string, why *models.RuntimeError) error {
 	if h.sessions.noteStop(id, why) {
 		return nil
@@ -163,8 +163,8 @@ func (h *Harness) runEnded(id string, run models.RunID) {
 // runLeaseKey is the key of a launch's runLease in the context of its Run.
 type runLeaseKey struct{}
 
-// runLease passes the release of a launch's pins to the Runner. handOver is asked
-// as the Runner admits the Run, and refuses one that was stopped by then.
+// runLease passes the release of a launch's pins to the Runner. handOver is
+// asked as the Runner admits the Run, and refuses one that was stopped by then.
 type runLease struct {
 	handOver func() error
 	release  func()

@@ -54,6 +54,12 @@ var (
 	// errStoppedByUser refuses the Run that an Agent asks of a Session a person
 	// stopped.
 	errStoppedByUser = &models.RuntimeError{Code: models.CodeInvalidState, Message: "harness: the user stopped it; wait for the user to resume it", NotRun: true}
+	// errRunInFlight refuses a second Run of a Session that has one in flight in
+	// this Daemon. It is a host.ErrBusy that says where the Run is, so whoever
+	// brought a message hands it to that Run.
+	errRunInFlight = &models.RuntimeError{
+		Code: models.CodeBusy, Message: host.ErrBusy.Message, NotRun: true, Retryable: true, Cause: host.ErrBusy,
+	}
 	// errOlderDaemon refuses a pause that would leave a part of the work going.
 	errOlderDaemon = models.ErrorOf(models.CodeInvalidState, "harness: a Daemon of an older version runs a part of this work and cannot pause it")
 	// errNotAdmitted stands for a refusal the Runner gave without an error.

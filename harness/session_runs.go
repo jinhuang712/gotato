@@ -130,7 +130,7 @@ func (b *sessionBook) reserve(id string) (refusal error) {
 	}
 	b.editLocked(id, func(e *sessionEntry) {
 		if e.inFlight != nil {
-			refusal = host.ErrBusy
+			refusal = errRunInFlight
 			return
 		}
 		e.inFlight = &inFlight{goes: true, changed: make(chan struct{})}
@@ -184,6 +184,40 @@ func (b *sessionBook) handOver(id string) error {
 		return stopped
 	}
 	return nil
+}
+
+// awaitLaunch waits while a Run of the Session is only reserved, and reports
+// whether the Runner has one then. It fails with the stop that ended the
+// reservation, and with the error of ctx.
+func (b *sessionBook) awaitLaunch(ctx context.Context, id string) (launched bool, err error) {
+	for {
+		var waited *inFlight
+		var changed <-chan struct{}
+		b.withRun(id, func(run *inFlight) {
+			if launched = run.launched; !launched {
+				waited, changed = run, run.changed
+			}
+		})
+		if waited == nil {
+			return launched, nil
+		}
+		select {
+		case <-changed:
+		case <-ctx.Done():
+			return false, fmt.Errorf("harness: wait for the start of a run: %w", ctx.Err())
+		}
+		if stopped := b.stopOf(waited); stopped != nil {
+			// [CONTRACT] a stop drops what waits for the Run it ends, and a message of before starts none after it.
+			return false, stopped
+		}
+	}
+}
+
+// stopOf is the stop that reached run while it was only reserved, or nil.
+func (b *sessionBook) stopOf(run *inFlight) *models.RuntimeError {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return run.stopped
 }
 
 // busy reports whether a Run of the Session is in flight here, with a channel

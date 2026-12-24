@@ -108,9 +108,9 @@ func TestOnlyThePersonsRunTakesTheirStopBack(t *testing.T) {
 	id := r.create(t.TempDir()).ID
 	r.h.stopByPerson(t, id)
 	r.h.keep(id, nil)
-	_, started, err := r.h.sayFromAgent(t.Context(), id, host.MessageKindSteer, "more")
-	if started != nil || !models.IsCode(err, models.CodeInvalidState) || !models.NotRun(err) {
-		t.Errorf("the Run of an Agent = %v, %v, want it refused", started, err)
+	sent, err := r.h.sayFromAgent(t.Context(), id, host.MessageKindSteer, "more")
+	if sent.started != nil || !models.IsCode(err, models.CodeInvalidState) || !models.NotRun(err) {
+		t.Errorf("the Run of an Agent = %v, %v, want it refused", sent.started, err)
 	}
 	if got := r.metadata(id)[contract.SessionHumanStopped]; got != metadataTrue {
 		t.Fatalf("the store says of the stop %q", got)

@@ -34,8 +34,8 @@ func (h *Harness) deliver(one *report, status core.RunStatus, reply string) {
 	if status == core.RunStatusCompleted && helper.spawnOutput == contract.SpawnOutputNone {
 		body = "completed"
 	}
-	message, _, err := h.sayFromAgent(h.ctx, one.parent, host.MessageKindSteer, contract.FormatSpawnCallback(one.helper, contract.SpawnStatus(status), body))
-	h.reportSent(one, models.MessageID(message), err)
+	sent, err := h.sayFromAgent(h.ctx, one.parent, host.MessageKindSteer, contract.FormatSpawnCallback(one.helper, contract.SpawnStatus(status), body))
+	h.reportSent(one, models.MessageID(sent.messageID), err)
 }
 
 // deliverFound is deliver for a helper whose Run was found to have ended.

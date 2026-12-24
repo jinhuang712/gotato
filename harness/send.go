@@ -168,13 +168,13 @@ func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validat
 		framed = contract.FormatAgentRequest(callerID, req.token, req.message)
 		meta[contract.MetaReplyTo] = req.token
 	}
-	msgID, started, err := h.sayFromAgent(ctx, req.to, req.kind, framed)
+	sent, err := h.sayFromAgent(ctx, req.to, req.kind, framed)
 	if err != nil {
 		return failedToolResult(fmt.Sprintf("Failed to deliver to %s: %v", req.to, err)), nil
 	}
 	text := fmt.Sprintf("Delivered to %s (target was idle; started new run, %s).", req.to, req.expect)
-	if msgID != "" {
-		text = fmt.Sprintf("Delivered to %s (queued as %s, %s, message %s).", req.to, req.delivery, req.expect, msgID)
+	if sent.messageID != "" {
+		text = fmt.Sprintf("Delivered to %s (queued as %s, %s, message %s).", req.to, req.delivery, req.expect, sent.messageID)
 	}
-	return textToolResult(text, meta), started
+	return textToolResult(text, meta), sent.started
 }
