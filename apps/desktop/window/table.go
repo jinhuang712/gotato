@@ -19,27 +19,34 @@ const tableNarrowest = 6
 // tableFrame is the width, in points, of a table's left and right border.
 const tableFrame = 2
 
-// fitTables returns the widest a column of a table in the reply text may
-// grow before its cells wrap, in whole ems, so that every table of the reply
-// fits the width col, the reply, has: a binding that calls it follows that
-// width. A reply with no table, or with no width yet, keeps the theme's. The
-// columns are measured once, the first time a width asks for them, with the
-// theme as th is when fitTables is called; th itself is left as it is.
-func fitTables(col ui.Element, text string, th *markdown.Theme) func() float32 {
-	theme := *th
-	if !strings.Contains(text, "|") {
-		return func() float32 { return theme.TableMaxColumn }
-	}
-	size := col.Size()
+// fitTables returns what gives, for a size of the text, the widest a column of a
+// table in a reply may grow before its cells wrap, in whole ems, so that every
+// table of the reply fits the width col, the reply, has. whole gives the text of
+// the reply once all of it arrived, and "" until then: a reply that streams keeps
+// the theme's widest, as does one with no table or with no width yet, since a
+// table that is fitted anew is made anew. A binding that calls it follows the
+// text and the width. The columns are measured once for a text and a size.
+func fitTables(col ui.Element, whole func() string, th *markdown.Theme) func(size float32) float32 {
+	room := col.Size()
 	var columns [][]float32
-	measured := false
-	return func() float32 {
-		width := size.Get().Width
-		if width <= 0 {
-			return theme.TableMaxColumn
+	var measured struct {
+		text string
+		size float32
+	}
+	return func(size float32) float32 {
+		text := whole()
+		if !strings.Contains(text, "|") {
+			return th.TableMaxColumn
 		}
-		if !measured {
-			columns, measured = measureTables(text, &theme), true
+		width := room.Get().Width
+		if width <= 0 {
+			return th.TableMaxColumn
+		}
+		theme := *th
+		theme.FontSize = size
+		if measured.text != text || measured.size != size {
+			columns = measureTables(text, &theme)
+			measured.text, measured.size = text, size
 		}
 		return fitColumns(columns, width, &theme)
 	}

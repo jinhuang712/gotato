@@ -2,6 +2,8 @@ package window
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -110,5 +112,96 @@ func TestABoldCellIsMeasuredBold(t *testing.T) {
 	}
 	if part := width("**wide words** of a cell"); part <= plain || part >= bold {
 		t.Errorf("a cell that is bold in part is %v wide, want it between %v and %v", part, plain, bold)
+	}
+}
+
+// lastCellEnds is where the last cell of a table ends in windows of several
+// widths, in the first of which the App is open already.
+func lastCellEnds(t *testing.T, tt *ui.Tester) []float32 {
+	t.Helper()
+	var ends []float32
+	for _, width := range []int{900, narrowWidth, 1100} {
+		tt.Resize(float32(width), snapHeight)
+		tt.Advance(snapSettle)
+		ends = append(ends, rightOf(t, tt, wideCell))
+	}
+	return ends
+}
+
+// A table that arrived piece by piece is as wide as the same table opened whole.
+func TestAStreamedTableFitsTheColumn(t *testing.T) {
+	whole := replyConversation(t, wideTable)
+	whole.room.overviewShown.Set(true)
+	want := lastCellEnds(t, ui.NewTesterWith(whole.View, narrowWidth, snapHeight, ui.TesterOptions{}))
+
+	a := replyConversation(t, wideTable)
+	a.room.overviewShown.Set(true)
+	done := a.convs.byID["s2"].live.Peek()
+	cv := newConversation("s2", func() {})
+	a.convs.byID["s2"] = cv
+	tt := ui.NewTesterWith(a.View, narrowWidth, snapHeight, ui.TesterOptions{})
+	apply := func(e core.Event) {
+		cv.live.Peek().Apply(e)
+		cv.live.Notify()
+		tt.Frame()
+	}
+	for _, e := range streamedReply(t, done.Items()[0].Text, wideTable) {
+		apply(e)
+	}
+	tt.Advance(snapSettle)
+	if got := lastCellEnds(t, tt); !slices.Equal(got, want) {
+		t.Errorf("the streamed table ends at %v, and the one opened whole at %v", got, want)
+	}
+}
+
+// streamedReply is the Events of a Run in which the model answers prompt with
+// text, a line at a time.
+func streamedReply(t *testing.T, prompt, text string) []core.Event {
+	t.Helper()
+	ctx := t.Context()
+	session, err := core.NewSession(ctx, core.WithModel(testkit.NewFakeModel(testkit.Text(text))))
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := testkit.RecordEvents(session)
+	if _, err := session.Prompt(ctx, models.UserMessage(prompt)); err != nil {
+		t.Fatal(err)
+	}
+	if err := session.Close(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var events []core.Event
+	streamed := false
+	for _, e := range recorder.Events() {
+		delta, ok := e.(core.TextDelta)
+		if !ok {
+			events = append(events, e)
+			continue
+		}
+		if streamed {
+			continue
+		}
+		streamed = true
+		for line := range strings.SplitAfterSeq(text, "\n") {
+			delta.Text = line
+			events = append(events, delta)
+		}
+	}
+	return events
+}
+
+// The tables of an open conversation are fitted anew for another text size.
+func TestATableFitsAnotherTextSize(t *testing.T) {
+	for _, size := range []string{"small", "large"} {
+		opened := replyConversation(t, wideTable)
+		opened.prefs.choose(lookText, size)
+		want := lastCellEnds(t, ui.NewTesterWith(opened.View, narrowWidth, snapHeight, ui.TesterOptions{}))
+		a := replyConversation(t, wideTable)
+		tt := ui.NewTesterWith(a.View, narrowWidth, snapHeight, ui.TesterOptions{})
+		tt.Advance(snapSettle)
+		a.prefs.choose(lookText, size)
+		if got := lastCellEnds(t, tt); !slices.Equal(got, want) {
+			t.Errorf("in %s text, chosen while it shows, the table ends at %v, and at %v opened so", size, got, want)
+		}
 	}
 }

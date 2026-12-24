@@ -36,12 +36,17 @@ func (a *App) reply(v *streamView, it *timeline.Item) {
 		cv.state()
 		return it.CutOff
 	}
-	fitted := *v.theme
-	fitted.FontSize = ui.Untrack(a.prefs.bodySize)
-	widest := fitTables(col, it.Text, &fitted)
+	widest := fitTables(col, func() string {
+		cv.state()
+		if it.Streaming {
+			return ""
+		}
+		return it.Text
+	}, v.theme)
 	col.Children(func() {
 		ui.DynamicOn(func() replyLook {
-			return replyLook{size: a.prefs.bodySize(), wrap: a.prefs.Get().WrapCode, widest: widest()}
+			size := a.prefs.bodySize()
+			return replyLook{size: size, wrap: a.prefs.Get().WrapCode, widest: widest(size)}
 		}, func(look replyLook) {
 			theme := *v.theme
 			theme.FontSize, theme.TableMaxColumn = look.size, look.widest
