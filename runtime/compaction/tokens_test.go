@@ -63,7 +63,11 @@ func TestTheCountOfAReplyThatBrokeOffIsNotTheSizeOfTheContext(t *testing.T) {
 	whole.Usage = models.Usage{InputTokens: 100}
 	cut := models.AssistantMessage(strings.Repeat("y", 8000))
 	cut.StopReason, cut.Usage = models.StopReasonCutOff, models.Usage{InputTokens: 110, OutputTokens: 1}
-	told := models.Message{Role: models.RoleNotice, Notice: &models.NoticeInfo{Source: models.NoticeSourceGotato, Kind: core.NoticeReplyCutOff}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "cut off"}}}
+	told := models.Message{
+		Role:   models.RoleNotice,
+		Notice: &models.NoticeInfo{Source: models.NoticeSourceGotato, Kind: core.NoticeReplyCutOff},
+		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: "cut off"}},
+	}
 	rec := record.New(record.WithMessages(question, whole, models.UserMessage("more"), cut, told))
 	if _, due := compaction.AutoCompact(rec, compaction.Compactor{CeilingTokens: 1500, SoftCeilingTokens: -1}).PendingFor(models.ModelRequest{}); !due {
 		t.Fatal("8,000 bytes of a reply that broke off are not past a ceiling of 1,500 tokens")
