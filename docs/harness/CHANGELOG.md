@@ -84,6 +84,20 @@ A person's message that meets a Run just begun joins that Run, where it was answ
 
 Deleting a conversation waits for a helper that is between two Runs, which stayed behind with references to a conversation that was gone. A Session that another Daemon deleted is forgotten here at once. A Session between two Runs counts as at work everywhere, so its Scratchpad is not swept.
 
+A person's Stop holds in every Daemon until the person writes again. Before, another Daemon went by what it had read earlier, so the report of a background helper, a schedule or an Agent's message could start the stopped conversation again and take the Stop back; and a Stop that the store had refused stopped the conversation once more after the person's next message.
+
+The report of a background helper reaches its parent also when the Daemon that ran the helper is gone. The next Daemon, or one that runs beside it, ends the Run that nobody runs any more, and wakes a parent that is idle. Before, a report was lost until the parent's next Run, or for good.
+
+A helper started with `context="fork"` by another helper reports on its own. Before, it took over that its parent had reported, so its own report was dropped and the parent waited for it.
+
+A detached spawn or a scheduled one that cannot start leaves no empty conversation in the list.
+
+A pause that an Agent placed on its helper stays the Agent's when a request to renew it fails. Before, it then counted as the person's, and the Agent could not resume its helper.
+
+Deleting a conversation that runs in another Daemon ends a `send` that waits for its reply at once, where the Agent sat out its timeout.
+
+The title of a conversation follows its first message when that is edited, also while something else of the conversation waits to be stored.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 
