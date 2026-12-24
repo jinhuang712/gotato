@@ -62,6 +62,14 @@ A quote you put in the composer can be undone, as a pasted one can. What you had
 
 What fails says in one sentence what did not happen and why, as in `The folder did not change: the folder is gone`. A search that fails says so with its reason in the same form.
 
+Messages sent in quick succession to a new conversation go to that one conversation, in their order. Two of them made two conversations. When the conversation cannot be made, all of them come back into the composer.
+
+A table that arrived piece by piece fits the column once its reply ends, and again after another text size is chosen. It was cut at the edge until the conversation was opened anew.
+
+An answer that comes late leaves the keyboard and the view with you: a refused message, a finished delete and the first list of models took them. A new conversation takes no Workspace that was made for another one.
+
+A refused answer to a suggested rule is said with that rule, where it stood under whichever one the card had turned to. Korean keeps the spaces between its words on the cards and beside a file in the composer. A file in a draft that you take to another conversation gets the next free number there, where two files could share a name.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
@@ -107,6 +115,12 @@ The menu of Where in the search always holds the place that is chosen, also when
 
 An export is named for the conversation it holds. While the search or another view stood over the conversation, it took the name of that view.
 
+A conversation whose connection to the Daemon ended with an error is read again when you open it, or once it runs. It stayed unread until the app was started again.
+
+Of two quick changes of one thing, such as a title or a default model, the last one you made holds. The older one could win. The name and the folders of a Workspace change at once, and go back when the Daemon refuses.
+
+The `PATH` that the Agent's commands get from your login shell holds that path alone. A greeting of the shell became part of it, and a program the shell's profile left running held it back.
+
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
 
@@ -137,6 +151,8 @@ The page of the models follows the Daemon while it is open: a refresh of the cat
 Preferences that are a link stay a link, and the file it leads to is the one that changes. The link was replaced, and that file kept its old text.
 
 An MCP server that waits for its next use is `Idle` in Settings too, where it was `Not connected`. Leaving the Models page that opens on a first start leads to the conversation, as leaving every other page does. A shortcut that ends in a backslash and is refused is named as you wrote it, and the help of `gotato config` has every description in one column.
+
+A model that is connected while the window is open has its size in Settings and its limits on the Context page at once. A size shows as you state it and goes back when it is refused, and its box follows a suggestion you take beside it. A size that was mistyped is said on the Models page alone, and not over the composer too.
 
 <a id="desktop-changelog-inspection"></a>
 ### Inspection
@@ -181,6 +197,12 @@ The last label of a chart's axis stays inside the chart, where one with seconds 
 The changes of a file scroll sideways as far as their widest line. With accents or Chinese in them they scrolled far past it.
 
 The Context card and the Context page name a part the same way: Segments and Tools, where one of them said Summaries and the other Tool definitions. The card shows every name whole, where Conversation was cut to `Conversat…` beside real sizes, and it rounds a size as the other cards do. The page groups the thousands of an exact size, as in `40,400 tokens`, and so do the counts of the cards, the plans and the find field.
+
+The reason of a missed cache is found against the same Turn as the miss itself, so one after a refused or a stopped request has a reason, where it read `Cause unknown`.
+
+A Segment is named by the first line of its Recap as the conversation draws it. The name kept half of a bold mark, and a first line such as `#12 is fixed` was skipped. The Context card counts past 100% when a request was larger than the window, where it stopped there.
+
+A comparison with HEAD that takes too long says so, where it said that there is no HEAD. Escape leaves the list of the tasks at the first press after the task of a full log is gone.
 
 <a id="desktop-changelog-model"></a>
 ### Model
