@@ -6,7 +6,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 func sessionOperations() []operation {
@@ -108,12 +107,9 @@ func listSessionsOperation() operation {
 			if err := checkLimit(limit); err != nil {
 				return err
 			}
-			path := ""
-			if dir != "" {
-				var err error
-				if path, err = folder.Resolve(dir); err != nil {
-					return err
-				}
+			path, err := in.dirOf("dir", dir)
+			if err != nil {
+				return err
 			}
 			return in.ask(ctx, func(c *client.Client) (any, error) {
 				rows, err := matchingSessions(ctx, c, search)

@@ -322,3 +322,24 @@ func TestNewestOfIncludesDetachAndSkipsHelpers(t *testing.T) {
 		t.Fatalf("newestOf = %q, want %q", got, "detached-peer")
 	}
 }
+
+// A folder is named by one rule in every operation: a name with nothing in it,
+// or of no folder, is a wrong use, and nothing reaches the Daemon.
+func TestANameOfNoFolderIsAWrongUse(t *testing.T) {
+	gone := filepath.Join(t.TempDir(), "gone")
+	for _, args := range [][]string{
+		{"session", "list", "--dir", ""},
+		{"session", "list", "--dir", gone},
+		{"rules", "list", "--dir", ""},
+		{"rules", "list", "--dir", gone},
+		{"workspace", "create", "Docs", gone},
+		{"session", "fork", "s1", "-C", gone},
+	} {
+		if out, err := operate(t, nil, nil, args...); exitCode(err) != exitUsage || out != "" {
+			t.Errorf("%q = %v with exit code %d, want %d", args, err, exitCode(err), exitUsage)
+		}
+	}
+	if _, err := parseOptions([]string{"-C", gone, "hello"}); exitCode(err) != exitUsage {
+		t.Errorf("a prompt in no folder = %v, want a wrong use", err)
+	}
+}

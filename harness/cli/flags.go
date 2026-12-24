@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 const runUsage = "gotato [flags] [PROMPT...]"
@@ -185,7 +184,7 @@ func (o *options) checkIO() error {
 }
 
 func (o *options) resolvePaths() error {
-	dir, err := folder.Resolve(o.dir)
+	dir, err := directory(o.dir)
 	if err != nil {
 		return err
 	}

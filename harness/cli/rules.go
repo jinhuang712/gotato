@@ -218,9 +218,8 @@ func (l *ruleLayer) settle(in *input) error {
 	case l.scope == "":
 		l.scope = contract.RuleScopeGlobal
 	case l.scope == contract.RuleScopeWorkspace && dir == "":
-		if l.dir, err = folder.Resolve("."); err != nil {
-			return usagef("%w", err)
-		}
+		l.dir, err = directory(".")
+		return err
 	case l.scope != contract.RuleScopeGlobal && l.scope != contract.RuleScopeWorkspace:
 		return usagef("--scope must be global or workspace")
 	}
@@ -251,7 +250,13 @@ func (in *input) dirOf(name, value string) (string, error) {
 	if strings.TrimSpace(value) == "" {
 		return "", usagef("--%s requires a directory", name)
 	}
-	dir, err := folder.Resolve(value)
+	return directory(value)
+}
+
+// directory is the whole path of the directory a person named. A name of none
+// is a wrong use.
+func directory(name string) (string, error) {
+	dir, err := folder.Resolve(name)
 	if err != nil {
 		return "", usagef("%w", err)
 	}
