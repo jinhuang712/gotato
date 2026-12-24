@@ -13,11 +13,17 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// runBig runs one Run in which a Tool returns size bytes, over a Journal that
-// keeps what is spilled, and returns the committed Tool Result Message.
+// runBig is committedResult a Tool that returns size bytes of text.
 func runBig(t *testing.T, size int, options ...SessionOption) models.Message {
 	t.Helper()
-	options = append([]SessionOption{WithModel(echoToolModel("call-1")), WithTools(bigTool{size: size}), WithTranscript(&spillCtxJournal{})}, options...)
+	return committedResult(t, bigTool{size: size}, options...)
+}
+
+// committedResult runs one Run that calls tool, over a Journal that keeps what is
+// spilled, and returns the committed Tool Result Message.
+func committedResult(t *testing.T, tool models.Tool, options ...SessionOption) models.Message {
+	t.Helper()
+	options = append([]SessionOption{WithModel(echoToolModel("call-1")), WithTools(tool), WithTranscript(&spillCtxJournal{})}, options...)
 	session, err := NewSession(context.Background(), options...)
 	if err != nil {
 		t.Fatal(err)
@@ -78,6 +84,30 @@ func TestThePreviewFollowsTheReadBackPage(t *testing.T) {
 	}
 	if n := previewLen(preview); n < 0 || n > testPage {
 		t.Fatalf("the preview is %d bytes, more than the page of %d", n, testPage)
+	}
+}
+
+// jsonTool answers with a large JSON document and a picture.
+type jsonTool struct{ scriptedTool }
+
+func (*jsonTool) Execute(context.Context, models.ToolUse, models.ToolProgressFunc) (models.ToolResult, error) {
+	return models.ToolResult{Executed: true, Content: []models.ContentPart{
+		{Kind: models.ContentKindJSON, Text: `{"rows":"` + strings.Repeat("x", 3*testPage) + `"}`},
+		{Kind: models.ContentKindImage, Data: []byte("png"), MIMEType: "image/png"},
+	}}, nil
+}
+
+// JSON reaches the model as text, so a large one is spilled like text: its
+// start stays as the preview, and what is no text stays whole.
+func TestALargeJSONResultIsSpilled(t *testing.T) {
+	t.Parallel()
+	r := committedResult(t, &jsonTool{}, WithReadBack(testReadBack{testPage}))
+	if r.ToolResult.Spilled == nil || r.ToolResult.Spilled.Bytes != 3*testPage+len(`{"rows":""}`) {
+		t.Fatalf("spilled = %+v, want the whole document", r.ToolResult.Spilled)
+	}
+	content := r.Parts
+	if len(content) != 2 || content[0].Kind != models.ContentKindText || !strings.HasPrefix(content[0].Text, `{"rows":"xx`) || content[1].Kind != models.ContentKindImage {
+		t.Fatalf("content = %.200v, want a preview and the picture", content)
 	}
 }
 

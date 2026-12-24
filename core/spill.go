@@ -9,10 +9,11 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A Tool Result whose text is longer than one page is spilled: its full text
-// is stored in the Record as a tool_result_spilled Entry of its own, and the
-// Tool Result Message that goes in the Transcript, and so in every Context,
-// holds a preview and a ref. The model reads the rest with read_result.
+// A Tool Result whose text is longer than one page is spilled: its full text is
+// stored in the Record as a tool_result_spilled Entry of its own, and the Tool
+// Result Message that goes in the Transcript, and so in every Context, holds a
+// preview and a ref. The model reads the rest with read_result. JSON is text
+// here, as it is for the model.
 //
 // A Session spills only with a ReadBack installed (WithReadBack), so every ref
 // it writes has a reader; the ReadBack owns the page size, which the spill
@@ -20,16 +21,18 @@ import (
 // put read_result behind call, with WithPickSource; the preview then shows the
 // call the Model makes for it there.
 
-// spillBody is the text of a result as the spill stores it: its text Parts,
-// joined with a line break.
-func spillBody(content []models.ContentPart) string {
+// splitText splits a result into the body that a spill stores, its text and
+// JSON Parts joined with a line break, and the Parts that stay as they are.
+func splitText(content []models.ContentPart) (body string, rest []models.ContentPart) {
 	var texts []string
 	for _, part := range content {
-		if part.Kind == models.ContentKindText {
+		if part.Kind == models.ContentKindText || part.Kind == models.ContentKindJSON {
 			texts = append(texts, part.Text)
+		} else {
+			rest = append(rest, part)
 		}
 	}
-	return strings.Join(texts, "\n")
+	return strings.Join(texts, "\n"), rest
 }
 
 // spillPreview is what stays in the Context of a spilled result: the start of
@@ -108,12 +111,13 @@ func (s *Session) keepsSpilled() (keeps bool, failure *models.RuntimeError) {
 // PageBytes) out to the Record before it is committed, so the Message it becomes
 // is small. The full text is written as a ToolResultSpilled Entry first, so the
 // Message can record its position. It returns the result as the Transcript holds
-// it: a preview in place of the text, the Parts that are not text kept as they
-// were, and Spilled set.
+// it: a preview in place of the text, the other Parts as they were, and Spilled
+// set.
 func (t *turn) spill(toolID string, result models.ToolResult) (models.ToolResult, *models.RuntimeError) {
 	r, s := t.run, t.run.s
+	body, rest := splitText(result.Content)
 	// With no ReadBack nothing would read the body back.
-	if s.def.spillPage < 1 || textBytes(result.Content) <= s.def.spillPage {
+	if s.def.spillPage < 1 || len(body) <= s.def.spillPage {
 		return result, nil
 	}
 	if keeps, failure := s.keepsSpilled(); failure != nil || !keeps {
@@ -122,7 +126,6 @@ func (t *turn) spill(toolID string, result models.ToolResult) (models.ToolResult
 	// The Tool already ran: a canceled Run still stores its body.
 	ctx, cancel := finalContext(r.ctx)
 	defer cancel()
-	body := spillBody(result.Content)
 	if err := s.flush(ctx); err != nil {
 		return result, err
 	}
@@ -137,30 +140,7 @@ func (t *turn) spill(toolID string, result models.ToolResult) (models.ToolResult
 	name := ref.Result(string(result.CallID)).String()
 	tools := t.request.tools
 	preview := spillPreview(body, resultPages(tools, name, body, s.def.spillPage), min(int(s.def.limits.SpillPreviewBytes), s.def.spillPage), firstPageCall(tools, name))
-	result.Content = spilledContent(result.Content, preview)
+	result.Content = append(textContent(preview), rest...)
 	result.Spilled = &models.SpilledResult{Seq: seq, Bytes: len(body)}
 	return result, nil
-}
-
-// textBytes is the length of the text of the text Parts of parts.
-func textBytes(parts []models.ContentPart) int {
-	size := 0
-	for _, part := range parts {
-		if part.Kind == models.ContentKindText {
-			size += len(part.Text)
-		}
-	}
-	return size
-}
-
-// spilledContent is the content of a spilled result: the preview in place of
-// the text, then the Parts of parts that are not text, as they were.
-func spilledContent(parts []models.ContentPart, preview string) []models.ContentPart {
-	content := textContent(preview)
-	for _, part := range parts {
-		if part.Kind != models.ContentKindText {
-			content = append(content, part)
-		}
-	}
-	return content
 }
