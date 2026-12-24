@@ -216,12 +216,20 @@ func sentCallID(id models.ToolCallID, ids wireNames) models.ToolCallID {
 	return models.ToolCallID(ids.of(own))
 }
 
-// unpackedCallID is a call's ID, and the item ID that the first Sessions kept
-// after a "|" in it, where a call has a Signature for it now.
+// responsesCallItem is what the item ID of a function call begins with in the
+// Responses API.
+const responsesCallItem = "fc_"
+
+// unpackedCallID is a call's ID, and the item ID of the Responses API that the
+// first Sessions kept after a "|" in it, where a call has a Signature for it now.
+// Any other ID with a "|" is a provider's own, and whole.
 //
 // [CONTRACT] a Session saved before a call had a Signature may still hold such an ID; without this its history is refused.
 func unpackedCallID(packed models.ToolCallID) (id, item string) {
 	id, item, _ = strings.Cut(string(packed), "|")
+	if !strings.HasPrefix(item, responsesCallItem) {
+		return string(packed), ""
+	}
 	return id, item
 }
 

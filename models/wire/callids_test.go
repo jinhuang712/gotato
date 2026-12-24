@@ -15,6 +15,7 @@ var foreignIDs = []string{
 	"toolu_01A",
 	"functions.read:0", "functions_read_0",
 	"call_7|fc_7",
+	"echo|0", "echo|1",
 	"chatcmpl-tool-" + strings.Repeat("0123456789abcdef", 4),
 }
 
@@ -56,7 +57,7 @@ func TestTheCallIDsOfAnotherProviderAreSent(t *testing.T) {
 			t.Errorf("%s: a plain ID was changed: %q", api, calls)
 		}
 		if api == APIChatCompletions {
-			if calls[1] != foreignIDs[1] || calls[4] != foreignIDs[4] {
+			if !slices.Equal(calls[4:], foreignIDs[4:]) || calls[1] != foreignIDs[1] {
 				t.Errorf("chat: an ID was changed: %q", calls)
 			}
 			continue
