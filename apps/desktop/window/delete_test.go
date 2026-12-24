@@ -6,8 +6,8 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// A conversation whose delete is answered late is let go, and the person stays in
-// what they opened meanwhile, with the keyboard.
+// A conversation whose delete is answered late is let go, and the person stays
+// in what they opened meanwhile, with the keyboard.
 func TestADeleteAnsweredLateMovesNobody(t *testing.T) {
 	for where, c := range map[string]struct {
 		leave func(a *App)

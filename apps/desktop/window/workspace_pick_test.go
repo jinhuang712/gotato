@@ -302,8 +302,8 @@ func TestAFilesFolderInAWorkspace(t *testing.T) {
 	}
 }
 
-// A Workspace made late is the place of the new conversation it was made for, and
-// of no other that the person began meanwhile.
+// A Workspace made late is the place of the new conversation it was made for,
+// and of no other that the person began meanwhile.
 func TestAWorkspaceMadeLateIsNoPlaceOfAnother(t *testing.T) {
 	r := pickRig(t)
 	let := r.daemon.spaces.held()

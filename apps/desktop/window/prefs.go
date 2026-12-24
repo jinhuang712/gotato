@@ -83,8 +83,8 @@ const (
 	detailVerbose = "verbose"
 )
 
-// The values of Prefs.Theme, where the system's is the one its appearance has, and
-// of Prefs.TextSize.
+// The values of Prefs.Theme, where the system's is the one its appearance has,
+// and of Prefs.TextSize.
 const (
 	themeSystem = "system"
 	themeLight  = "light"

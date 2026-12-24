@@ -23,8 +23,8 @@ func TestParseSize(t *testing.T) {
 	}
 }
 
-// sizeRow is the Models page with the pointer on the row of Haiku 5.5, whose size
-// is a default with another suggested.
+// sizeRow is the Models page with the pointer on the row of Haiku 5.5, whose
+// size is a default with another suggested.
 func sizeRow(t *testing.T) *rig {
 	t.Helper()
 	r, _ := newModelsRig(t)

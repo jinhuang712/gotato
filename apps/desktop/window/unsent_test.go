@@ -222,8 +222,8 @@ func TestAProblemGoesAsThePersonGoesOn(t *testing.T) {
 	}
 }
 
-// Messages sent before the Daemon made the new conversation are messages of that
-// conversation, in the order they were sent.
+// Messages sent before the Daemon made the new conversation are messages of
+// that conversation, in the order they were sent.
 func TestMessagesSentBeforeTheConversationIsMade(t *testing.T) {
 	r := slowRig(t)
 	r.say("first", 0)
@@ -246,8 +246,8 @@ func TestMessagesSentBeforeTheConversationIsMade(t *testing.T) {
 	}
 }
 
-// When the Daemon does not make the conversation, every message sent to it comes
-// back, in order, and the next one asks for a conversation again.
+// When the Daemon does not make the conversation, every message sent to it
+// comes back, in order, and the next one asks for a conversation again.
 func TestAConversationNotMadeGivesItsMessagesBack(t *testing.T) {
 	r := slowRig(t)
 	r.say("first", 0)

@@ -120,8 +120,8 @@ func statedWords(size contract.SoftCeiling) string {
 	return ""
 }
 
-// saysSize reports whether text, as a person types it, says the size they stated,
-// or is empty as they stated none.
+// saysSize reports whether text, as a person types it, says the size they
+// stated, or is empty as they stated none.
 func saysSize(text string, size contract.SoftCeiling) bool {
 	tokens, ok := parseSize(text)
 	return text == statedWords(size) || ok && size.Stated && tokens > 0 && tokens == size.Tokens

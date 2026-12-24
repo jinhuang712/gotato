@@ -47,9 +47,9 @@ func TestOpenSessionBeforeTheCatalogArrives(t *testing.T) {
 	}
 }
 
-// The first catalog may come long after the window opened. One with no key opens
-// the page to connect a model over a new conversation, and moves nobody who
-// opened something else.
+// The first catalog may come long after the window opened. One with no key
+// opens the page to connect a model over a new conversation, and moves nobody
+// who opened something else.
 func TestTheFirstCatalogMovesNobody(t *testing.T) {
 	d := unconnectedDaemon()
 	r := &rig{t: t, daemon: d.fakeDaemon, posts: make(chan func(), 256)}

@@ -78,8 +78,8 @@ func (a *App) submit(backend Backend, kind, text string) {
 type unmade struct {
 	line
 
-	// id is the conversation's once it is made, and err why it is not. A call in
-	// the line may read them.
+	// id is the conversation's once it is made, and err why it is not. A call
+	// in the line may read them.
 	id  string
 	err error
 }
@@ -144,8 +144,8 @@ func (a *App) prompt(backend Backend, id, kind string, p contract.Prompt) {
 // line is what the person sends one conversation, which the Daemon takes in the
 // order they sent it. The zero line is empty.
 type line struct {
-	// lastSent is closed once the Daemon answered the last call of the line. It is
-	// nil before the first.
+	// lastSent is closed once the Daemon answered the last call of the line. It
+	// is nil before the first.
 	lastSent chan struct{}
 }
 

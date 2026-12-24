@@ -19,13 +19,14 @@ const tableNarrowest = 6
 // tableFrame is the width, in points, of a table's left and right border.
 const tableFrame = 2
 
-// fitTables returns what gives, for a size of the text, the widest a column of a
-// table in a reply may grow before its cells wrap, in whole ems, so that every
-// table of the reply fits the width col, the reply, has. whole gives the text of
-// the reply once all of it arrived, and "" until then: a reply that streams keeps
-// the theme's widest, as does one with no table or with no width yet, since a
-// table that is fitted anew is made anew. A binding that calls it follows the
-// text and the width. The columns are measured once for a text and a size.
+// fitTables returns what gives, for a size of the text, the widest a column of
+// a table in a reply may grow before its cells wrap, in whole ems, so that
+// every table of the reply fits the width col, the reply, has. whole gives the
+// text of the reply once all of it arrived, and "" until then: a reply that
+// streams keeps the theme's widest, as does one with no table or with no width
+// yet, since a table that is fitted anew is made anew. A binding that calls it
+// follows the text and the width. The columns are measured once for a text and
+// a size.
 func fitTables(col ui.Element, whole func() string, th *markdown.Theme) func(size float32) float32 {
 	room := col.Size()
 	var columns [][]float32

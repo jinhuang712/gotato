@@ -29,8 +29,8 @@ type suggestedRules struct {
 	refused *ui.Signal[refusedAnswer]
 }
 
-// refusedAnswer is why an answer to a suggestion was refused, which is said with
-// the suggestion of that ID and with no other.
+// refusedAnswer is why an answer to a suggestion was refused, which is said
+// with the suggestion of that ID and with no other.
 type refusedAnswer struct{ id, why string }
 
 // suggestionAnswer is the key of an answer on its way: one goes at a time.
@@ -124,8 +124,8 @@ func (r *suggestedRules) followSuggestion() {
 	ui.Watch(func() string { return r.suggestionNow().ID }, func(_, _ string) { r.shownAt = r.a.now() })
 }
 
-// problemWith is why the last answer to a suggestion was refused, and "" when it
-// was not. A binding that calls it follows the refusals.
+// problemWith is why the last answer to a suggestion was refused, and "" when
+// it was not. A binding that calls it follows the refusals.
 func (r *suggestedRules) problemWith(id string) string {
 	if refused := r.refused.Get(); refused.id == id {
 		return refused.why

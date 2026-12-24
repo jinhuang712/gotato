@@ -32,10 +32,10 @@ func (a *App) giveBack(m unsent) {
 }
 
 // takeUp puts a message that was not sent in the composer, files and all, over
-// what the person typed since, and reports whether it did. It leaves the keyboard
-// where it is, since a refusal may come while they type elsewhere. While they are in
-// another conversation, edit an earlier message or compose a word with an input
-// method it waits in a line of its own.
+// what the person typed since, and reports whether it did. It leaves the
+// keyboard where it is, since a refusal may come while they type elsewhere.
+// While they are in another conversation, edit an earlier message or compose a
+// word with an input method it waits in a line of its own.
 func (a *App) takeUp(m unsent) bool {
 	if a.convs.selected.Peek() != m.session || a.draft.back.Peek().edits || a.draft.composing() {
 		// [DATA-LOSS] the composer holds what the person types for another message, or a word that a change of the text would drop.

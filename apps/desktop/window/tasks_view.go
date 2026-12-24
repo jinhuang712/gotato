@@ -96,9 +96,9 @@ func (v *tasksView) openFull(id string) {
 	v.full.Set(id)
 }
 
-// shownFull is the task whose full log shows, and "" while the list does, which it
-// also does once the Daemon no longer lists that task. A binding that calls it
-// follows both.
+// shownFull is the task whose full log shows, and "" while the list does, which
+// it also does once the Daemon no longer lists that task. A binding that calls
+// it follows both.
 func (v *tasksView) shownFull() string {
 	id := v.full.Get()
 	if _, ok := v.task(id); !ok {

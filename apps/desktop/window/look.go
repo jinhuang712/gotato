@@ -250,8 +250,8 @@ func (l *look) theme(t *ui.Theme) *ui.Theme {
 	return t
 }
 
-// followTheme themes the window as the person chose, light or dark, or
-// as the system's appearance says, and again when the choice changes.
+// followTheme themes the window as the person chose, light or dark, or as the
+// system's appearance says, and again when the choice changes.
 func (a *App) followTheme() {
 	c := ui.Current()
 	c.SetThemes(lightTheme, darkTheme)

@@ -69,8 +69,8 @@ func (s *spaceState) closeButton() {
 }
 
 // skillsSection builds the skills of the Workspace and of its folders, without
-// the global ones. Each says where it comes from by a name the person knows, and
-// by no path.
+// the global ones. Each says where it comes from by a name the person knows,
+// and by no path.
 func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 	section("Skills", func() {
 		ui.Dynamic(func() {

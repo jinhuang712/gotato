@@ -408,15 +408,15 @@ func TestSnapshotSuggestedRuleCard(t *testing.T) {
 	draw("problem", size, "The rule could not be saved: the rule changed since.", change)
 }
 
-// answersLate has the fake Daemon hold its answers to the suggestions, and gives
-// what lets them go.
+// answersLate has the fake Daemon hold its answers to the suggestions, and
+// gives what lets them go.
 func (r *rig) answersLate() (let func()) {
 	r.daemon.rules.mu.Lock()
 	return r.daemon.rules.mu.Unlock
 }
 
-// A refusal that comes once the person turned to another suggestion is said with
-// the one it is about.
+// A refusal that comes once the person turned to another suggestion is said
+// with the one it is about.
 func TestALateRefusalStaysWithItsSuggestion(t *testing.T) {
 	r, rest := newSuggestRig(t)
 	r.daemon.rules.mu.Lock()

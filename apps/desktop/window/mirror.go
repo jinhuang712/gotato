@@ -96,8 +96,8 @@ func (m *mirror[T]) learn(edit func(T) T) {
 
 // change shows c at once and sends it, after the changes of the same thing that
 // wait, so that the last one the person made is the last the Daemon takes. then
-// runs once the Daemon answered, and takes why the change was refused to whoever
-// asked for it. What the Daemon says after it is read again either way.
+// runs once the Daemon answered, and takes why the change was refused to
+// whoever asked for it. What the Daemon says after it is read again either way.
 func (m *mirror[T]) change(c change[T], then func(err error)) {
 	c.answered = then
 	first := m.next(c.key) == nil

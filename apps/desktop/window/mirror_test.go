@@ -137,7 +137,8 @@ func TestAMirrorAsksAgainForWhatItLearned(t *testing.T) {
 }
 
 // Two changes of one thing reach the Daemon in the order they were made, the
-// second once the first was answered, and one of another thing waits for neither.
+// second once the first was answered, and one of another thing waits for
+// neither.
 func TestAMirrorSendsTheChangesOfOneThingInTurn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		r := newMirrorRig(t)

@@ -20,8 +20,8 @@ func TestDollarSigns(t *testing.T) {
 	}
 }
 
-// The default is one thing, so a second choice of it waits for the answer to the
-// first, whichever models they name.
+// The default is one thing, so a second choice of it waits for the answer to
+// the first, whichever models they name.
 func TestTheDefaultsChosenGoInTurn(t *testing.T) {
 	r, d := newModelsRig(t)
 	const first, second = "anthropic/claude-haiku-5-5", "deepseek/deepseek-flash"

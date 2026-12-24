@@ -113,8 +113,8 @@ type App struct {
 	// counts the times the person asked for one.
 	greetings deck
 	started   *ui.Signal[int]
-	// making is the new conversation the person is in, from its first message until
-	// the Daemon made it, and nil before that message.
+	// making is the new conversation the person is in, from its first message
+	// until the Daemon made it, and nil before that message.
 	making *unmade
 	// draft is the message the person writes, and workspace the directory a
 	// new conversation works in.

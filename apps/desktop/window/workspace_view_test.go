@@ -384,8 +384,8 @@ func TestTheComposerHasTheFocusOnceAViewCloses(t *testing.T) {
 	typed("after Settings", r)
 }
 
-// Two folders taken off in a row both go, though the Daemon has not answered the
-// first change when the second is made.
+// Two folders taken off in a row both go, though the Daemon has not answered
+// the first change when the second is made.
 func TestTwoFoldersRemovedInARow(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.app.spaces.open("boat")

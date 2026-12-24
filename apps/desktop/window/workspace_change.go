@@ -7,9 +7,10 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// change makes a change of a Workspace asked for in a part of its page. It shows
-// at once, and the next change is made from what shows. The list takes the
-// Workspace the Daemon answers with, and part says that failed could not be done.
+// change makes a change of a Workspace asked for in a part of its page. It
+// shows at once, and the next change is made from what shows. The list takes
+// the Workspace the Daemon answers with, and part says that failed could not be
+// done.
 func (s *spaceState) change(id string, to contract.ChangeWorkspace, part *form, failed string) {
 	part.asks()
 	var changed contract.WorkspaceInfo

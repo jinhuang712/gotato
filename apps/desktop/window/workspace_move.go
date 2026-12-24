@@ -25,8 +25,8 @@ func (s *spaceState) workIn(cv *conversation, dir string) {
 	}
 }
 
-// workLater is workIn for a folder that is known later, as the person chooses or
-// makes it: it is the place of the conversation that is open now. A new
+// workLater is workIn for a folder that is known later, as the person chooses
+// or makes it: it is the place of the conversation that is open now. A new
 // conversation the person began meanwhile has a place of its own.
 func (s *spaceState) workLater() func(dir string) {
 	cv, started := s.a.convs.current(), s.a.started.Peek()
