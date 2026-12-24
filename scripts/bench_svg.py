@@ -193,6 +193,14 @@ class Chart:
             x += width
         self.parts.append("</g>")
 
+    def open_bar(self, x, y, width):
+        """Draw a bar as an outline: its reading is not held against the others."""
+        line = (
+            f' stroke="{self.p["bar_part"]}" stroke-width="1.5" stroke-dasharray="4 3"'
+        )
+        box = Box(x + 0.75, y + 0.75, width - 1.5, BAR_HEIGHT - 1.5)
+        self.rect(box, "none", BAR_RADIUS, line)
+
     def ratio(self, right, y, label, width):
         """Write a multiplier in a badge whose right edge and baseline are given."""
         self.rect(Box(right - width, y - 16, width, 23), self.p["fill"])

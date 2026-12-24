@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 416" width="880" height="416" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
-<title id="t">Gotato Runtime, Daemon and model layer</title>
-<desc id="d">Reference service cold start: 5.56 ms, Process start to /healthz 200, median BenchmarkStartup · 2026-12-24; Idle Session in a Daemon: 0.018 MB, 33.9 MB at 10 Sessions, 35.7 at 110 Daemon RSS · 2026-12-24; Runtime CPU per Turn: 0.083–1.562 ms, 10 to 1,000 Messages in a Session 0.238 ms at 100 · 2026-12-19; Desktop binary: 34.8 MB, Signed, zero cgo, darwin/arm64 desktop-app.sh · 2026-12-24; Model layer alone: 7.0 MB / 0 deps, 12.1–28.1 µs per call, 4 wire APIs Stripped binary · 2026-12-24; Native Desktop frames: 120 FPS / 0.18 ms, Rate on a lit screen · 2026-12-08 CPU per scroll frame · 2026-12-24</desc>
+<title id="t">Gotato's runtime, Daemon and model layer</title>
+<desc id="d">Cold start of a service: 5.56 ms, From process start to a healthy answer Reference service · 2026-12-24; 12 Sessions at work in a Daemon: 39.0 MB, One process, 23.5 MB before they start Peak RSS, over HTTP · 2026-12-25; Runtime CPU per Turn: 0.116–1.470 ms, 10 to 1,000 Messages in a Session 0.269 ms at 100 · 2026-12-25; Desktop app, window and Daemon: 34.8 MB, One signed binary with no cgo darwin/arm64 · 2026-12-24; Program that only calls a model: 7.0 MB, 12.1–28.1 µs of its own per call Stripped, 0 dependencies · 2026-12-24; Frames of the native window: 120 FPS, 0.76 ms of CPU per streaming frame Lit screen · 2026-12-08</desc>
 <rect x="0.75" y="0.75" width="878.5" height="414.5" rx="8" fill="#ffffff" stroke="#e5e5e7" stroke-width="1.5"/>
 <rect x="45.23" y="27" width="5.03" height="5.03" rx="1.26" fill="#535353"/>
 <rect x="39.49" y="27" width="5.03" height="5.03" rx="1.26" fill="#535353"/>
@@ -15,42 +15,36 @@
 <rect x="50.97" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#232323"/>
 <rect x="50.97" y="44.23" width="5.03" height="5.03" rx="1.26" fill="#232323"/>
 <rect x="39.49" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#00add8"/>
-<text x="70" y="40" font-size="19" font-weight="600" fill="#1a1a1b" text-anchor="start">Gotato Runtime, Daemon and model layer</text>
-<text x="70" y="60" font-size="13" font-weight="400" fill="#63636a" text-anchor="start">Gotato's own readings · Apple M5 Pro, macOS arm64 · Go 1.27.5 · d3fbd25e (dates per tile)</text>
+<text x="70" y="40" font-size="19" font-weight="600" fill="#1a1a1b" text-anchor="start">Gotato's runtime, Daemon and model layer</text>
+<text x="70" y="60" font-size="13" font-weight="400" fill="#63636a" text-anchor="start">Gotato's own readings, beside no other product · Apple M5 Pro, macOS arm64 · Go 1.27.5</text>
 <rect x="28" y="88" width="264" height="142" rx="8" fill="#f3f3f5"/>
-<rect x="46" y="108" width="9" height="9" rx="2.25" fill="#00add8"/>
-<text x="63" y="117" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Reference service cold start</text>
+<text x="46" y="118" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Cold start of a service</text>
 <text x="46" y="162" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>5.56</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">ms</tspan></text>
-<text x="46" y="190" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">Process start to /healthz 200, median</text>
-<text x="46" y="209" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">BenchmarkStartup · 2026-12-24</text>
+<text x="46" y="190" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">From process start to a healthy answer</text>
+<text x="46" y="209" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">Reference service · 2026-12-24</text>
 <rect x="308" y="88" width="264" height="142" rx="8" fill="#f3f3f5"/>
-<rect x="326" y="108" width="9" height="9" rx="2.25" fill="#00add8"/>
-<text x="343" y="117" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Idle Session in a Daemon</text>
-<text x="326" y="162" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>0.018</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">MB</tspan></text>
-<text x="326" y="190" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">33.9 MB at 10 Sessions, 35.7 at 110</text>
-<text x="326" y="209" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">Daemon RSS · 2026-12-24</text>
+<text x="326" y="118" font-size="13" font-weight="600" fill="#535353" text-anchor="start">12 Sessions at work in a Daemon</text>
+<text x="326" y="162" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>39.0</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">MB</tspan></text>
+<text x="326" y="190" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">One process, 23.5 MB before they start</text>
+<text x="326" y="209" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">Peak RSS, over HTTP · 2026-12-25</text>
 <rect x="588" y="88" width="264" height="142" rx="8" fill="#f3f3f5"/>
-<rect x="606" y="108" width="9" height="9" rx="2.25" fill="#00add8"/>
-<text x="623" y="117" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Runtime CPU per Turn</text>
-<text x="606" y="162" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>0.083–1.562</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">ms</tspan></text>
+<text x="606" y="118" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Runtime CPU per Turn</text>
+<text x="606" y="162" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>0.116–1.470</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">ms</tspan></text>
 <text x="606" y="190" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">10 to 1,000 Messages in a Session</text>
-<text x="606" y="209" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">0.238 ms at 100 · 2026-12-19</text>
+<text x="606" y="209" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">0.269 ms at 100 · 2026-12-25</text>
 <rect x="28" y="246" width="264" height="142" rx="8" fill="#f3f3f5"/>
-<rect x="46" y="266" width="9" height="9" rx="2.25" fill="#00add8"/>
-<text x="63" y="275" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Desktop binary</text>
+<text x="46" y="276" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Desktop app, window and Daemon</text>
 <text x="46" y="320" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>34.8</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">MB</tspan></text>
-<text x="46" y="348" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">Signed, zero cgo, darwin/arm64</text>
-<text x="46" y="367" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">desktop-app.sh · 2026-12-24</text>
+<text x="46" y="348" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">One signed binary with no cgo</text>
+<text x="46" y="367" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">darwin/arm64 · 2026-12-24</text>
 <rect x="308" y="246" width="264" height="142" rx="8" fill="#f3f3f5"/>
-<rect x="326" y="266" width="9" height="9" rx="2.25" fill="#00add8"/>
-<text x="343" y="275" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Model layer alone</text>
-<text x="326" y="320" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>7.0</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">MB / 0 deps</tspan></text>
-<text x="326" y="348" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">12.1–28.1 µs per call, 4 wire APIs</text>
-<text x="326" y="367" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">Stripped binary · 2026-12-24</text>
+<text x="326" y="276" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Program that only calls a model</text>
+<text x="326" y="320" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>7.0</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">MB</tspan></text>
+<text x="326" y="348" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">12.1–28.1 µs of its own per call</text>
+<text x="326" y="367" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">Stripped, 0 dependencies · 2026-12-24</text>
 <rect x="588" y="246" width="264" height="142" rx="8" fill="#f3f3f5"/>
-<rect x="606" y="266" width="9" height="9" rx="2.25" fill="#00add8"/>
-<text x="623" y="275" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Native Desktop frames</text>
-<text x="606" y="320" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>120</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">FPS / 0.18 ms</tspan></text>
-<text x="606" y="348" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">Rate on a lit screen · 2026-12-08</text>
-<text x="606" y="367" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">CPU per scroll frame · 2026-12-24</text>
+<text x="606" y="276" font-size="13" font-weight="600" fill="#535353" text-anchor="start">Frames of the native window</text>
+<text x="606" y="320" font-size="29" font-weight="600" fill="#1a1a1b" text-anchor="start"><tspan>120</tspan><tspan dx="6" font-size="15" font-weight="600" fill="#535353">FPS</tspan></text>
+<text x="606" y="348" font-size="12.5" font-weight="400" fill="#535353" text-anchor="start">0.76 ms of CPU per streaming frame</text>
+<text x="606" y="367" font-size="12.5" font-weight="400" fill="#63636a" text-anchor="start">Lit screen · 2026-12-08</text>
 </svg>

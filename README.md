@@ -27,103 +27,126 @@ Durable by default, multi-instance safe without external locks, zero third-party
 <a id="readme-benchmarks"></a>
 ## Benchmarks
 
-Measured on Apple M5 Pro (`macOS arm64`, Go 1.27.5) on **2026-12-24** via `scripts/` (except Turn CPU on 2026-12-19 and lit-screen frames on 2026-12-08). Every live headless CLI run used the same model (`opencode-go/deepseek-v4.1-flash`). For interactive sorting, per-harness profiles, TUI ecosystem reference, and interactive architecture diagrams, see the **[Gotato site](https://jinhuang712.github.io/gotato/#benchmarks)** (backed by [`site/data/benchmarks.json`](site/data/benchmarks.json)).
+Read on one Apple M5 Pro (macOS arm64, Go 1.27.5). Desktop apps stand beside desktop apps, and headless commands beside headless commands. The [site](https://jinhuang712.github.io/gotato/#benchmarks) sorts each chart by any metric and shows every harness by itself.
 
 ### Desktop apps
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-desktop-dark.svg">
-  <img src="assets/bench-desktop.svg" alt="Desktop apps: idle memory footprint — Gotato Desktop 74.0 MB vs OpenCode Desktop 412.0 MB, PI-Desktop 720.3 MB, Claude Desktop 1,199.7 MB, Codex Desktop 1,459.3 MB">
+  <img src="assets/bench-desktop.svg" alt="Memory footprint of freshly opened desktop apps: Gotato Desktop 74.0 MB, OpenCode Desktop 412.0 MB, PI-Desktop 720.3 MB">
 </picture>
 
 <details>
-<summary>Full numbers &amp; methodology (Desktop apps &amp; native UI frames)</summary>
+<summary>Every number of the desktop apps</summary>
 
-60-second idle sample on macOS (`scripts/desktop-compare.sh apps`, 2026-12-24). Desktop apps are compared only against desktop apps:
+`scripts/bench-compare.py apps`, 60 s with no input, 2026-12-24.
 
-| App & Version | Stack | State | Processes | Memory Footprint | Resident (RSS) | Idle CPU |
-|---|---|---|---:|---:|---:|---:|
-| **Gotato Desktop** (`d3fbd25e`) | Pure Go / MyGo *(zero cgo)* | fresh | **2** | **74.0 MB** *(55 window + 19 Daemon)* | **153.1 MB** | **0.05%** |
-| OpenCode Desktop (`v2.6.7`) | Rust / Rune UI + Bun `opencode-cli` | fresh | **2** | 412.0 MB *(168 Rune UI + 244 CLI)* | 728.1 MB | 98.45%\* |
-| PI-Desktop (`v0.25.1`) | Electron + Rust host core | fresh | 12 | 720.3 MB | 1,506.7 MB | 0.28% |
-| Claude Desktop (`v20.1351.0`) | Electron | active day | 16 | 1,199.7 MB | 2,117.7 MB | 0.48% |
-| Codex Desktop (`ChatGPT.app v26.1218.51550`) | Codex Framework | active day | 21 | 1,459.3 MB | 2,039.4 MB | 0.32% |
+| App | Stack | State | Processes | Footprint | RSS | Idle CPU |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| **Gotato Desktop `8575c00a`** | Go, MyGo, no cgo | fresh | 2 | 74.0 MB | 153.1 MB | 0.05% |
+| OpenCode Desktop `v2.6.7` | Rust, Rune UI, Bun opencode-cli | fresh | 2 | 412.0 MB | 728.1 MB | 98.45% |
+| PI-Desktop `v0.25.1` | Electron, Rust host | fresh | 12 | 720.3 MB | 1,506.7 MB | 0.28% |
+| Claude Desktop `v20.1351.0` | Electron | in use | 16 | 1,199.7 MB | 2,117.7 MB | 0.48% |
+| Codex Desktop `v26.1218.51550` | ChatGPT.app, Chromium | in use | 21 | 1,459.3 MB | 2,039.4 MB | 0.32% |
 
-- **Native UI frame cost** on a 1,000-message conversation: **0.764 ms** median / **1.679 ms** p95 offscreen CPU work while streaming, **0.177 ms** median / **0.233 ms** p95 while scrolling, and **0 frames / 0 bindings** in 10 s when unfocused (`scripts/desktop-measure.sh`, 2026-12-24); **120 FPS** on a lit screen (**8.33 ms** streaming / **8.00 ms** scrolling median, `scripts/desktop-frames.sh`, 2026-12-08).
-- \*OpenCode Desktop `v2.6.7`'s Rune UI process (`OpenCode`) sustained ~100% of one CPU core over >2 min while idle; its `opencode-cli` sidecar was 0.0% CPU. Freshly opened apps (`Gotato Desktop`, `OpenCode Desktop`, `PI-Desktop`) were measured on an empty conversation; `Claude Desktop` and `Codex Desktop` were measured in their existing active-day state and are not strictly like-for-like.
+- A fresh app was just opened on an empty conversation. An app in use stood as it was during a working day, so its row is not like for like.
+- By part: Gotato Desktop is window 55 MB and Daemon 19 MB; OpenCode Desktop is Rune UI 168 MB and opencode-cli 244 MB.
+- OpenCode Desktop `v2.6.7`: its window process kept one CPU core busy for over 2 min with no input; its opencode-cli process read 0.0%.
 
 </details>
 
-### Headless CLI (1 task & 12 concurrent tasks)
+### Headless CLIs
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-cli-headless-dark.svg">
-  <img src="assets/bench-cli-headless.svg" alt="Headless CLIs: peak RSS of the same file-edit task — 1 task: Gotato 40.0 MB, Claude Code 149.6 MB, Pi CLI 156.6 MB, Codex CLI 159.3 MB, OpenCode CLI 518.3 MB; 12 concurrent tasks: Gotato 47.8 MB, Codex CLI 1,766.5 MB, Claude Code 1,766.8 MB, Pi CLI 1,935.6 MB, OpenCode CLI 2,022.2 MB">
+  <img src="assets/bench-cli-headless.svg" alt="Peak memory of headless CLIs, one task: Gotato 30.6 MB, Codex CLI 120.9 MB, Claude Code 134.9 MB, Pi CLI 152.4 MB, OpenCode CLI 426.0 MB. 12 tasks at once: Gotato 265.3 MB, Codex CLI 1,309.0 MB, Claude Code 1,616.4 MB, OpenCode CLI 1,747.6 MB, Pi CLI 1,833.5 MB">
 </picture>
 
 <details>
-<summary>Full numbers &amp; methodology (Headless CLI: 1 task &amp; 12 concurrent)</summary>
+<summary>Every number of the headless CLIs</summary>
 
-Identical file-edit task on `opencode-go/deepseek-v4.1-flash` (`scripts/desktop-compare.sh cli` & `dozen`, 2026-12-24). Single task is the median of 3 runs (15/15 passing); 12 concurrent starts tasks 0.25 s apart in one round per CLI (60/60 passing):
+Every harness ran the same file-edit task on `opencode-go/deepseek-v4.1-flash` through its own command, from an empty home with no personal settings. Each number is a median.
 
-| CLI & Version | Stack | 1 Task Peak RSS *(3 runs)* | Procs | Prompt Tokens *(cached / out)* | 1 Task Wall Time *(3 runs)* | 12 Concurrent Tasks *(Peak RSS · vs Gotato · Procs · Time · Setup)* |
-|---|---|---:|---:|---:|---:|---|
-| **Gotato** (`d3fbd25e`, `gotato`) | Go | **40.0 MB** *(40.0 / 41.4 / 39.0)* | **1** | 15,017 *(9,728 / 144)* | **6.19 s** *(6.62 / 6.09 / 6.19)* | **47.8 MB · 1× · 1 proc** · 10.69 s *(12 Sessions in 1 `gotato-desktop daemon`)* |
-| Claude Code (`2.1.357`, `claude -p`) | Bun native binary | 149.6 MB *(149.8 / 148.8 / 149.6)* | **1** | 36,760 *(24,832 / 245)* | 7.26 s *(7.63 / 6.84 / 7.26)* | 1,766.8 MB · 37.0× · 15 procs · 8.65 s *(12 clean processes)* |
-| Pi CLI (`1.11.0`, `pi --print`) | Node.js | 156.6 MB *(156.2 / 157.0 / 156.6)* | **1** | **7,745** *(4,864 / 142)* | 7.23 s *(7.23 / 6.62 / 8.51)* | 1,935.6 MB · 40.5× · 13 procs · **7.20 s** *(12 clean processes)* |
-| Codex CLI (`0.179.0`, `codex exec`) | Rust | 159.3 MB *(159.3 / 160.9 / 158.2)* | 6 | 26,417 *(21,504 / 269)* | 9.62 s *(11.13 / 8.34 / 9.62)* | 1,766.5 MB · 37.0× · 68 procs · 11.17 s *(12 clean processes)* |
-| OpenCode CLI (`v2.6.7`, `opencode run`) | Bun | 518.3 MB *(534.2 / 518.3 / 481.4)* | 2 | 34,446 *(22,784 / 216)* | 8.49 s *(8.49 / 8.44 / 14.40)* | 2,022.2 MB · 42.3× · 14 procs · 43.40 s *(1 `opencode serve` + 12 clients)* |
+**One task.** `scripts/bench-compare.py cli`, 2026-12-25. One file-edit task, median of 3 runs, 15 of 15 tasks passed.
 
-- **12-concurrent timing & process caveats**: Gotato's tasks went over HTTP to an already-running `gotato-desktop daemon` (timer starts after ready + 2 s settle; idle Daemon RSS was 33.4 MB; no client process). OpenCode CLI's 43.40 s wall time includes starting and stopping its private `opencode serve` plus its 12 `opencode run --server` clients. Process counts for Codex CLI, Claude Code, Pi CLI, and OpenCode CLI include 1 benchmark wrapper shell. RSS is summed across all processes of a CLI and sampled 10×/s.
+| CLI | Command | Peak RSS | Each, MB | Processes | Wall time | Each, s | Prompt tokens | Cached | Output |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Gotato `8575c00a`** | `gotato --temporary` | 30.6 MB | 30.5 / 30.6 / 30.8 | 1 | 6.01 s | 6.01 / 5.51 / 8.43 | 14,943 | 12,544 | 139 |
+| Codex CLI `0.179.0` | `codex exec` | 120.9 MB | 121.2 / 120.9 / 120.2 | 4 | 8.54 s | 8.54 / 10.99 / 7.71 | 25,792 | 24,576 | 292 |
+| Claude Code `2.1.357` | `claude -p` | 134.9 MB | 134.6 / 135.4 / 134.9 | 1 | 6.26 s | 6.26 / 6.30 / 5.45 | 36,364 | 24,576 | 189 |
+| Pi CLI `1.11.0` | `pi --print` | 152.4 MB | 152.4 / 153.3 / 152.2 | 2 | 9.14 s | 6.24 / 10.05 / 9.14 | 5,279 | 3,584 | 185 |
+| OpenCode CLI `v2.6.7` | `opencode run --standalone` | 426.0 MB | 434.8 / 426.0 / 425.1 | 2 | 7.24 s | 6.94 / 7.24 / 7.55 | 15,940 | 12,032 | 160 |
+
+**12 tasks at once.** `scripts/bench-compare.py dozen`, 2026-12-25. 12 file-edit tasks at once, median of 3 rounds, 180 of 180 tasks passed.
+
+| CLI | Setup | vs Gotato | Peak RSS | Each, MB | Processes | Wall time | Each, s | Refused, each |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Gotato `8575c00a`** | 12 clients of 1 Daemon | 1× | 265.3 MB | 264.0 / 265.3 / 266.5 | 13 | 10.28 s | 14.31 / 8.85 / 10.28 | 0 / 0 / 0 |
+| Codex CLI `0.179.0` | 12 commands | 4.9× | 1,309.0 MB | 1309.0 / 1329.5 / 1289.8 | 18 | 14.50 s | 57.38 / 14.28 / 14.50 | 4 / 0 / 0 |
+| Claude Code `2.1.357` | 12 commands | 6.1× | 1,616.4 MB | 1616.4 / 1608.0 / 1620.9 | 12 | 11.17 s | 11.17 / 13.65 / 8.94 | 0 / 0 / 0 |
+| OpenCode CLI `v2.6.7` | 12 clients of 1 server | 6.6× | 1,747.6 MB | 1743.9 / 1747.6 / 1750.4 | 13 | 9.31 s | 9.27 / 9.31 / 11.41 | 0 / 0 / 0 |
+| Pi CLI `1.11.0` | 12 commands | 6.9× | 1,833.5 MB | 1833.5 / 1791.8 / 1833.5 | 12 | 10.38 s | 8.27 / 28.06 / 10.38 | 0 / 1 / 0 |
+
+- The 12 starts are 0.25 s apart. Gotato's Daemon and OpenCode's server are up before the clock starts, and their memory counts.
+- RSS is summed over all processes of a CLI, ten times a second, so a page that two processes share counts twice.
+- Wall time holds the provider's answer time, which changes from minute to minute.
+- The provider also limits calls per minute, and a CLI that meets the limit waits. *Refused* counts the tasks of a round whose CLI reported the limit, so the wall time of such a round says little about the CLI.
 
 </details>
 
-### Runtime, Daemon & model layer
+### Terminal interfaces
+
+Gotato has none: it is a command and a native window. The other four are here for reference.
+
+<details>
+<summary>Every number of the terminal interfaces</summary>
+
+`scripts/bench-compare.py tui`, 2026-12-25. 20 s at rest on an open prompt, 120×40, with no model call.
+
+| TUI | Stack | Processes | Footprint | RSS | Idle CPU |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Claude Code TUI `2.1.357` | Bun native binary | 1 | 42.0 MB | 168.7 MB | 0.30% |
+| Pi TUI `1.11.0` | Node.js | 1 | 117.0 MB | 161.5 MB | 0.00% |
+| OpenCode TUI `v2.6.7` | Bun | 2 | 337.0 MB | 769.9 MB | 2.70% |
+| Codex TUI `0.179.0` | Rust | 3 | 448.0 MB | 605.0 MB | 0.00% |
+
+</details>
+
+### Gotato's runtime, Daemon and model layer
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/bench-runtime-dark.svg">
-  <img src="assets/bench-runtime.svg" alt="Gotato Runtime, Daemon and model layer — 5.56 ms cold start, 0.018 MB per idle Session, 0.083–1.562 ms Turn CPU, 34.8 MB Desktop binary, 7.0 MB standalone models, 120 FPS native frames">
+  <img src="assets/bench-runtime.svg" alt="Gotato alone: a service starts in 5.56 ms, 12 Sessions work in 39.0 MB, the desktop app is 34.8 MB">
 </picture>
 
 <details>
-<summary>Full numbers &amp; methodology (Runtime, Daemon, model layer &amp; TUI ecosystem reference)</summary>
+<summary>Every number of Gotato alone</summary>
 
-#### Gotato Runtime, Daemon & model layer
-
-| Metric | Reading | Source |
-|---|---|---|
-| Reference service cold start (`/healthz` 200) | **5.56 ms** median *(5.556 / 5.537 / 5.666 ms)* | `BenchmarkStartup` (2026-12-24) |
-| Daemon idle memory (alone) | **31.64 MB** RSS · **62.19 ms** ready | `scripts/desktop-measure.sh` (2026-12-24) |
-| Daemon idle memory (attached to Desktop / 1 idle Session) | **19.0 MB** footprint / **35.3 MB** RSS · **29.0 MB** / **45.5 MB** | `scripts/desktop-compare.sh` (2026-12-24) |
-| Marginal cost per idle Session in Daemon | **0.018 MB / Session** *(33.9 MB at 10 → 35.7 MB at 110; 0 MB after leases expire)* | `scripts/desktop-measure.sh` (2026-12-24) |
-| Gotato Desktop signed binary (`CGO_ENABLED=0`, darwin/arm64) | **34.8 MB** | `scripts/desktop-app.sh` (2026-12-24) |
-| Runtime CPU overhead per Turn (10 / 100 / 1,000 Messages) | **0.083 / 0.238 / 1.562 ms** | Runtime bench (2026-12-19) |
-| Standalone `models` stripped binary & wire overhead | **7.0 MB** *(0 external deps, 3 repo pkgs)* · Gemini **12.1 µs**, Anthropic **16.8 µs**, Chat **16.8 µs**, Responses **28.1 µs** | `scripts/models-measure.sh` (2026-12-24) |
-| Long-session durability | **2,000-Turn** workload + crash replay verified | Runtime workload suite |
-
-#### Interactive TUI ecosystem reference
-
-Gotato intentionally ships no TUI — it provides a headless CLI and a native Desktop app instead. The four terminal UIs are listed separately here as an ecosystem reference without mixing Gotato Daemon into the TUI comparison (`scripts/desktop-compare.sh tui`, clean 120×40 PTY, 0 model calls, 20 s idle sample, 2026-12-24):
-
-| TUI & Version | Stack | Processes | Memory Footprint | Resident (RSS) | Idle CPU |
-|---|---|---:|---:|---:|---:|
-| Codex TUI (`0.179.0`) | Rust | **1** | **24.0 MB** | **77.6 MB** | **0.00%** |
-| Claude Code TUI (`2.1.357`) | Bun native binary | **1** | 57.0 MB | 178.5 MB | 0.55% |
-| Pi TUI (`1.11.0`) | Node.js | **1** | 145.0 MB | 189.3 MB | **0.00%** |
-| OpenCode TUI (`v2.6.7`) | Bun | 2 | 319.0 MB | 693.7 MB | 2.85% |
+| What | Reading | From | Date |
+| --- | --- | --- | --- |
+| Cold start of the reference service | 5.56 ms | `go -C bench/refservice test -bench Startup` | 2026-12-24 |
+| Daemon at rest, alone | 31.6 MB RSS | `scripts/desktop-measure.sh` | 2026-12-24 |
+| Daemon start to first answer | 62 ms | `scripts/desktop-measure.sh` | 2026-12-24 |
+| Each further Session at rest | 0.018 MB | `scripts/desktop-measure.sh` | 2026-12-24 |
+| 12 Sessions at work in one Daemon, sent over HTTP | 39.0 MB peak RSS | `scripts/bench-compare.py daemon` | 2026-12-25 |
+| Runtime CPU per Turn at 10, 100, 1,000 Messages | 0.116, 0.269, 1.470 ms | `go run ./internal/cmd/gotato-workload` | 2026-12-25 |
+| Desktop app, one signed binary | 34.8 MB | `scripts/desktop-app.sh` | 2026-12-24 |
+| Program that only calls a model, stripped | 7.0 MB | `scripts/models-measure.sh` | 2026-12-24 |
+| The model layer's own time per call | Google Gemini 12.1 µs, Anthropic Messages 16.8 µs, OpenAI Chat Completions 16.8 µs, OpenAI Responses 28.1 µs | `scripts/models-measure.sh` | 2026-12-24 |
+| CPU per frame while a reply streams, 1,000 Messages | 0.764 ms, p95 1.679 ms | `scripts/desktop-measure.sh` | 2026-12-24 |
+| CPU per frame while 1,000 Messages scroll | 0.177 ms, p95 0.233 ms | `scripts/desktop-measure.sh` | 2026-12-24 |
+| Frames on a lit screen | 120 FPS | `scripts/desktop-frames.sh` | 2026-12-08 |
 
 </details>
 
 <a id="readme-quick-start"></a>
 ## Quick start
 
-Requires **Go 1.27.5+**.
+Gotato needs **Go 1.27.5** or newer.
 
-### Embed in Go
+### Embed an agent in Go
 
-```sh
-go get github.com/jinhuang712/gotato@v0.3.10
-```
+Save this as `main.go` in a new folder:
 
 ```go
 package main
@@ -131,6 +154,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/jinhuang712/gotato/core"
@@ -139,92 +163,130 @@ import (
 )
 
 func main() {
-	m, _ := wire.New(
-		wire.AnthropicMessages{}, // or wire.ChatCompletions{}, wire.Responses{}, wire.Gemini{}
+	answer, err := ask(context.Background(), "What is the weather in Shenzhen?")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(answer)
+}
+
+func ask(ctx context.Context, question string) (string, error) {
+	// Any provider or gateway that speaks one of the four APIs works:
+	// AnthropicMessages, ChatCompletions, Responses or Gemini.
+	model, err := wire.New(
+		wire.AnthropicMessages{},
 		wire.Connection{
 			Endpoint: "https://api.anthropic.com/v1/messages",
 			APIKey:   os.Getenv("ANTHROPIC_API_KEY"),
 		},
 		models.ModelConfig{
 			Name:  "claude-sonnet-5-5",
-			Facts: models.ModelFacts{Window: models.WindowTokens(200_000)},
+			Facts: models.ModelFacts{Window: models.WindowTokens(1_000_000)},
 		},
 	)
+	if err != nil {
+		return "", err
+	}
 
-	weather, _ := models.NewFuncTool("weather", "Returns the weather of a city.", func(_ context.Context, in struct {
-		City string `json:"city" description:"city to look up"`
-	}) (string, error) {
-		return "sunny in " + in.City, nil
-	})
+	weather, err := models.NewFuncTool("weather", "Returns the weather of a city.",
+		func(_ context.Context, in struct {
+			City string `json:"city" description:"city to look up"`
+		}) (string, error) {
+			return "sunny in " + in.City, nil
+		})
+	if err != nil {
+		return "", err
+	}
 
-	ctx := context.Background()
-	s, _ := core.NewSession(ctx,
-		core.WithModel(m),
+	session, err := core.NewSession(ctx,
+		core.WithModel(model),
 		core.WithInstruction("You are a helpful assistant."),
 		core.WithTools(weather),
 	)
-	defer s.Close(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer session.Close(ctx)
 
-	res, _ := s.Prompt(ctx, models.UserMessage("What is the weather in Shenzhen?"))
-	fmt.Println(models.TextOf(*res.FinalMessage))
+	result, err := session.Prompt(ctx, models.UserMessage(question))
+	if err != nil {
+		return "", err
+	}
+	return models.TextOf(*result.FinalMessage), nil
 }
 ```
 
-### Headless CLI (`gotato`)
+Then run it:
+
+```sh
+go mod init example.com/hello
+go get github.com/jinhuang712/gotato@v0.3.10
+go mod tidy
+ANTHROPIC_API_KEY=... go run .
+```
+
+### Run the headless command
+
+From a clone of this repository:
 
 ```sh
 go -C harness/cmd build -o ../../gotato ./gotato
-./gotato config providers sign-in chatgpt          # or pass an API key via stdin
+./gotato config providers sign-in chatgpt          # or: config providers key set PROVIDER < key.txt
 ./gotato "Explain the store fencing design"
 ./gotato --format json --continue "Add a test for it"
 ```
 
-### Native Desktop (`gotato-desktop`, macOS)
+### Run the desktop app (macOS)
 
 ```sh
 scripts/desktop-app.sh                             # builds apps/desktop/build/Gotato.app
-# or run directly from source:
-(cd apps/desktop && go run ./cmd/gotato-desktop)
+(cd apps/desktop && go run ./cmd/gotato-desktop)   # or runs it from source
 ```
 
 <a id="readme-architecture"></a>
 ## Architecture
 
-Gotato is organized into six composable layers. Lower layers never import higher layers (`core/layering_test.go` and per-module `boundary_test.go` enforce this mechanically):
+Six layers, each usable without the ones above it.
 
-- **Write-ahead durability**: Every Session is an append-only `Record` split into rebuild **Facts** and **Log** entries with **Checkpoints**. Model calls and tool groups persist before executing, streaming output checkpoints every 1s / 4 KiB, and crash recovery separates started-unknown tools from unstarted ones without blind replay.
-- **Multi-instance single-writer without external locks**: No etcd or Redis locks and no peer-to-peer coordination. Every `Append` checks a two-fence condition (Record Epoch + log head CAS) backed by an O(1) per-instance `Liveness` row. Idle Sessions become lock-free warm caches; misrouted in-flight controls single-hop forward via `Gotato-Writer`, and SSE streams follow writer moves with `Last-Event-ID` resume.
-- **Zero-dependency core**: `models` imports only the Go standard library; the root module (`core` + `runtime`) depends only on `models`.
-- **Shared-service harness**: One UI-free Daemon serves both `gotato` CLI and Desktop over HTTP/SSE, sharing a pluggable sandbox (`Executor` / `DisableShell`), RCU hot-reloaded rules & skills, a pooled MCP client, and flat-session multi-agent orchestration (`spawn`, `send`, `peek`, `control`, schedules).
-- **Native Go desktop**: Zero cgo and zero WebView — one Go binary renders every pixel natively with full CJK IME support.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/layers-dark.svg">
+  <img src="assets/layers.svg" alt="The six layers, from the model layer up to the desktop app. A program that calls a model takes the lowest one, and the desktop app takes all of them.">
+</picture>
+
+- **A crash loses no work.** Every step is written to your store before the next one begins, so another instance can go on after a crash. A tool that may have run is reported, and is never run again on its own.
+- **Many instances, one writer.** Any instance of your service can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
+- **Nothing to carry.** The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
+- **One harness for the command and the window.** A Daemon runs the tools, the rules, the MCP servers and the agents that start other agents. The command and the desktop app are clients of it.
+- **A native window.** The desktop app is one Go binary with no cgo and no web page in it.
+
+The [site](https://jinhuang712.github.io/gotato/#architecture) plays each mechanism step by step, crashes included.
 
 <a id="readme-modules"></a>
 ## Modules
 
-Take only the layer you need — nothing pulls in a layer above it.
+Take the layer you need. It never pulls in one above it.
 
-| Need | Module | What it holds | Docs |
-|---|---|---|---|
-| Model gateway alone | `models` | `Message`, `Model`, `Tool`, 4 wire APIs, catalog, provider builder, `wiretest` *(stdlib only)* | [specs/model.md](docs/models/specs/model.md) |
-| In-memory agent or durable multi-instance runtime | `.` *(root)* | `core` (Session, Loop, Context) + `runtime` (`record`, `compaction`, `store`, `profile`, `host`) | [docs/runtime/README.md](docs/runtime/README.md) |
-| HTTP + SSE server API | `adapters/http` | Standard `http.Handler` over `host.Runner` with SSE resume and single-hop writer forwarding | [specs/http.md](docs/runtime/specs/http.md) |
-| MCP tool servers | `adapters/mcp` | Exposes MCP server tools as a `ToolSet` | [specs/mcp.md](docs/runtime/specs/mcp.md) |
-| Hosted or local agent harness | `harness` | UI-free Daemon, Client, timeline, shared sandbox/MCP pool, RCU config, multi-agent orchestration | [docs/harness/README.md](docs/harness/README.md) |
-| Headless CLI | `harness/cmd` | Standalone `gotato` command | [docs/harness/README.md](docs/harness/README.md#harness-readme-run) |
-| Native desktop app | `apps/desktop` | Zero-cgo macOS window (`gotato-desktop`) over the harness | [apps/desktop/README.md](apps/desktop/README.md) |
-| Benchmarks & evaluation | `bench/refservice` · `eval` | Reference service benchmarks and `gotato-eval` pipeline | [specs/eval.md](docs/harness/specs/eval.md) |
+| You want to | Take | Read |
+|---|---|---|
+| Call a model | `models` | [Model layer](docs/models/specs/model.md) |
+| Run an agent inside a Go program, in memory or kept in your store | the root module: `core` and `runtime` | [Runtime](docs/runtime/README.md) |
+| Serve agents over HTTP and SSE | `adapters/http` | [HTTP API](docs/runtime/specs/http.md) |
+| Give an agent the tools of an MCP server | `adapters/mcp` | [MCP adapter](docs/runtime/specs/mcp.md) |
+| Run agents that work on a machine, through a Daemon | `harness` | [Harness](docs/harness/README.md) |
+| Work from a terminal or a script | `harness/cmd`: the command `gotato` | [Command](docs/harness/README.md#harness-readme-run) |
+| Work in a window on macOS | `apps/desktop` | [Desktop](apps/desktop/README.md) |
 
 <a id="readme-docs"></a>
 ## Docs
 
-| Doc | What it covers |
+Each module above names its own guide. These cover the whole repository.
+
+| Read | For |
 |---|---|
-| [docs/runtime/README.md](docs/runtime/README.md) | Gotato Runtime: install, layered architecture, specs, designs, and runbook |
-| [docs/harness/README.md](docs/harness/README.md) | Harness & CLI: running `gotato`, configuration, events, and evaluation |
-| [apps/desktop/README.md](apps/desktop/README.md) | Gotato Desktop: macOS install, CLI integration, architecture, and UI/UX spec |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute, run checks, and cut releases |
-| [AGENTS.md](AGENTS.md) | Repository rules, engineering workflow, and current project overview |
-| [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | Coding-agent skill for embedding Gotato Runtime in a Go project |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | How to contribute, run the checks and cut a release |
+| [AGENTS.md](AGENTS.md) | The rules of the repository and where the project stands |
+| [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | A skill that teaches a coding agent to embed Gotato in a Go project |
+| [docs/harness/specs/eval.md](docs/harness/specs/eval.md) | How agents are evaluated here |
 
 <a id="readme-license"></a>
 ## License

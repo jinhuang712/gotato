@@ -1,0 +1,137 @@
+"""Check how the benchmark scripts read, count and publish, with no harness."""
+
+import copy
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import bench_harness
+import bench_page
+import bench_proc
+
+FOLDER = Path(__file__).parent
+
+
+def script(name):
+    """Load a script whose name is no Python name."""
+    spec = importlib.util.spec_from_file_location("script", FOLDER / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+charts, compare = script("bench-charts"), script("bench-compare")
+
+
+def lines(*events):
+    """Write events as a harness prints them, one line of JSON each."""
+    return "\n".join(json.dumps(event) for event in events)
+
+
+class Tokens(unittest.TestCase):
+    """Every harness names its tokens in its own way; the prompt counts whole."""
+
+    def read(self, kind, log):
+        return tuple(kind.tokens(mock.Mock(), log))
+
+    def test_input_that_holds_the_cached_part(self):
+        usage = {"input_tokens": 9, "cache_read_tokens": 4, "output_tokens": 2}
+        log = json.dumps({"runs": [{"usage": usage}, {"usage": usage}]})
+        self.assertEqual(self.read(bench_harness.Gotato, log), (18, 8, 4))
+        usage = {"input_tokens": 9, "cached_input_tokens": 4, "output_tokens": 2}
+        log = lines(
+            {"type": "turn.started"}, {"type": "turn.completed", "usage": usage}
+        )
+        self.assertEqual(self.read(bench_harness.Codex, log), (9, 4, 2))
+
+    def test_input_that_leaves_the_cached_part_out(self):
+        usage = {
+            "input_tokens": 3,
+            "cache_read_input_tokens": 4,
+            "cache_creation_input_tokens": 1,
+            "output_tokens": 2,
+        }
+        log = json.dumps({"usage": usage})
+        self.assertEqual(self.read(bench_harness.Claude, log), (8, 4, 2))
+        tokens = {"input": 3, "output": 2, "cache": {"read": 4, "write": 1}}
+        log = lines({"type": "step_finish", "part": {"tokens": tokens}})
+        self.assertEqual(self.read(bench_harness.OpenCode, log), (8, 4, 2))
+        usage = {"input": 3, "cacheRead": 4, "cacheWrite": 1, "output": 2}
+        said = [{"role": "user"}, {"role": "assistant", "usage": usage}]
+        log = lines(*({"type": "message_end", "message": one} for one in said))
+        self.assertEqual(self.read(bench_harness.Pi, log), (8, 4, 2))
+
+
+class Reading(unittest.TestCase):
+    """What a reading counts."""
+
+    def test_a_service_that_left_its_command_counts(self):
+        listing = [
+            (10, 1, 1024, 1.0, "codex exec"),
+            (11, 10, 1024, 1.0, "helper"),
+            (12, 1, 2048, 1.0, "/tmp/home/codex/service"),
+            (13, 1, 4096, 1.0, "another program"),
+        ]
+        with mock.patch.object(bench_proc, "_listing", return_value=listing):
+            all_of_it = bench_proc.read_trees([10], "/tmp/home/codex")
+            its_tree = bench_proc.read_trees([10])
+        self.assertEqual((all_of_it.pids, all_of_it.rss_mb), ([10, 11, 12], 4))
+        self.assertEqual((its_tree.pids, its_tree.rss_mb), ([10, 11], 2))
+
+    def test_a_task_is_solved_and_refused(self):
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name)
+            self.assertFalse(compare.solved(folder))
+            (folder / "sorted.md").write_text("- alpha\n- beta\n- gamma\n")
+            self.assertFalse(compare.solved(folder))
+            (folder / "sorted.md").write_text("- gamma\n- beta\n- alpha\n")
+            self.assertTrue(compare.solved(folder))
+            log = folder / "one.log"
+            log.write_text('{"durationMs": 429}')
+            log.with_suffix(".err").write_text("")
+            self.assertFalse(compare.refused(log))
+            log.write_text("last status: 429 Too Many Requests")
+            self.assertTrue(compare.refused(log))
+
+
+class Publishing(unittest.TestCase):
+    """What the dataset, the page and the README take from a reading."""
+
+    def setUp(self):
+        self.data = json.loads(charts.DATA.read_text(encoding="utf-8"))
+
+    def test_take_keeps_the_median_and_every_round(self):
+        data = copy.deepcopy(self.data)
+        items = data["cli_dozen"]["items"]
+        rows = [
+            {"id": item["id"], "version": "v9", "peak_rss_mb": rss, "wall_s": 1.0}
+            | {"processes": 2, "passed": 12, "refused": rss // 300, "idle_rss_mb": 5}
+            for rss in (300, 100, 200)
+            for item in items
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "dozen.jsonl").write_text(lines(*rows))
+            charts.take(data, Path(folder))
+        own = items[0]
+        self.assertEqual((own["version"], own["peak_rss_mb"]), ("v9", 200))
+        self.assertEqual(own["runs_rss"], [300, 100, 200])
+        self.assertEqual(own["runs_refused"], [1, 0, 0])
+        self.assertEqual(data["cli_dozen"]["passed"], 12 * len(rows))
+        self.assertEqual(data["tui"], self.data["tui"])
+
+    def test_the_page_takes_the_code_of_the_readme(self):
+        page = charts.PAGE.read_text(encoding="utf-8")
+        readme = charts.README.read_text(encoding="utf-8")
+        changed = readme.replace("log.Fatal(err)", 'log.Fatal("<&>", err)')
+        filled = bench_page.filled(page, changed, self.data)
+        self.assertIn('log.Fatal("&lt;&amp;&gt;", err)', filled)
+        self.assertEqual(bench_page.filled(filled, readme, self.data), page)
+        with self.assertRaises(SystemExit):
+            bench_page.filled(page, readme.replace("```sh", "~~~sh", 1), self.data)
+
+
+if __name__ == "__main__":
+    unittest.main()

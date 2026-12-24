@@ -4,7 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gotato: Agent-as-a-Service in Pure Go</title>
-<meta name="description" content="Gotato is an agent runtime, a headless CLI and a native desktop app in pure Go. Benchmarks beside Claude Code, Codex, OpenCode and Pi, with every version, command and caveat.">
+<meta name="description" content="Gotato is an agent runtime, a headless CLI and a native desktop app in pure Go. Benchmarks beside Claude Code, Codex, OpenCode and Pi, with every version and command.">
+<link rel="canonical" href="https://jinhuang712.github.io/gotato/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jinhuang712.github.io/gotato/">
+<meta property="og:title" content="Gotato: Agent-as-a-Service in Pure Go">
+<meta property="og:description" content="An agent runtime you embed in a Go service, a headless CLI, and a native desktop app.">
+<meta property="og:image" content="https://jinhuang712.github.io/gotato/assets/social.png">
+<meta property="og:image:alt" content="The Gotato mark beside the words Agent-as-a-Service in Pure Go">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/gotato-icon.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
 <link rel="icon" href="assets/gotato-icon-dark.svg" type="image/svg+xml" media="(prefers-color-scheme: dark)">
@@ -25,14 +33,8 @@
 <header class="top">
   <div class="wrap top-row">
     <a class="brand" href="#main" aria-label="Gotato, back to the top">
-      <picture class="on-light">
-        <source media="(prefers-reduced-motion: reduce)" srcset="assets/gotato-logo-still.svg">
-        <img src="assets/gotato-logo.svg" alt="" width="130" height="36">
-      </picture>
-      <picture class="on-dark">
-        <source media="(prefers-reduced-motion: reduce)" srcset="assets/gotato-logo-dark-still.svg">
-        <img src="assets/gotato-logo-dark.svg" alt="" width="130" height="36">
-      </picture>
+      <img class="on-light" src="assets/gotato-logo-still.svg" alt="" width="130" height="36">
+      <img class="on-dark" src="assets/gotato-logo-dark-still.svg" alt="" width="130" height="36">
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#benchmarks">Benchmarks</a>
@@ -55,7 +57,7 @@
   <section class="hero wrap">
     <div class="hero-text">
       <h1><span class="whole">Agent-as-a-Service</span> in Pure Go</h1>
-      <p class="lead">An agent runtime you embed in a Go service, a headless CLI, and a native desktop app. Every Step is stored before the next one begins, any Instance can pick a Session up, and the core has no third-party dependency.</p>
+      <p class="lead">An agent runtime you embed in a Go service, a headless CLI, and a native desktop app. Every step is stored before the next one begins, any instance can pick a conversation up, and the core has no third-party dependency.</p>
       <p class="actions">
         <a class="button solid" href="#quick-start">Quick start</a>
         <a class="button" href="#benchmarks">See the benchmarks</a>
@@ -79,23 +81,23 @@
       <rect class="center" x="356" y="356" width="112" height="112" rx="28"/>
     </svg>
     <dl class="figures">
-      <div><dt>Gotato Desktop, window and Daemon</dt><dd><span data-figure="desktop">74</span> <small>MB</small></dd></div>
-      <div><dt>12 concurrent Sessions, peak RSS</dt><dd><span data-figure="dozen">47.8</span> <small>MB</small></dd></div>
-      <div><dt>Reference service cold start</dt><dd><span data-figure="start">5.56</span> <small>ms</small></dd></div>
+      <div><dt>Gotato Desktop just opened, window and Daemon</dt><dd><span data-figure="desktop">74</span> <small>MB</small></dd></div>
+      <div><dt>One Daemon with 12 Sessions at work</dt><dd><span data-figure="twelve">39.0</span> <small>MB</small></dd></div>
+      <div><dt>Cold start of a service</dt><dd><span data-figure="start">5.56</span> <small>ms</small></dd></div>
       <div><dt>Third-party dependencies in the core</dt><dd><span data-figure="deps">0</span></dd></div>
     </dl>
   </section>
 
   <section id="benchmarks" class="wrap">
     <h2>Benchmarks</h2>
-    <p class="intro">Desktop apps are compared with desktop apps, headless CLIs with headless CLIs, and TUIs with TUIs. Pick a metric to sort the chart by it. Lower is better in all of them.</p>
+    <p class="intro">Desktop apps stand beside desktop apps, headless commands beside headless commands, and terminal interfaces beside each other. Pick a metric to sort by. Lower is better in all of them.</p>
     <noscript><p class="note">The charts need JavaScript. The same readings are in <a href="data/benchmarks.json">benchmarks.json</a> and in the <a href="https://github.com/jinhuang712/gotato#readme">README</a>.</p></noscript>
     <div class="tabs" role="tablist" aria-label="Benchmark categories" data-tabs="bench">
       <button role="tab" id="tab-desktop" aria-controls="panel-desktop">Desktop apps</button>
       <button role="tab" id="tab-cli_single" aria-controls="panel-cli_single">Headless CLI, 1 task</button>
       <button role="tab" id="tab-cli_dozen" aria-controls="panel-cli_dozen">Headless CLI, 12 at once</button>
-      <button role="tab" id="tab-tui" aria-controls="panel-tui">Interactive TUI</button>
-      <button role="tab" id="tab-runtime" aria-controls="panel-runtime">Runtime and models</button>
+      <button role="tab" id="tab-tui" aria-controls="panel-tui">Terminal interfaces</button>
+      <button role="tab" id="tab-runtime" aria-controls="panel-runtime">Gotato alone</button>
     </div>
     <div class="panel" role="tabpanel" id="panel-desktop" aria-labelledby="tab-desktop" tabindex="0"></div>
     <div class="panel" role="tabpanel" id="panel-cli_single" aria-labelledby="tab-cli_single" tabindex="0"></div>
@@ -105,19 +107,19 @@
   </section>
 
   <section id="harnesses" class="wrap">
-    <h2>Every harness, measured honestly</h2>
-    <p class="intro">Each card lists what one harness ships, what it read in every mode it has, where it does well, and where its cost comes from.</p>
+    <h2>Harness by harness</h2>
+    <p class="intro">Each card holds what one harness read in every mode it has. The place under a reading counts from the lowest, which is the best.</p>
     <div class="cards" id="profiles"></div>
   </section>
 
   <section id="architecture" class="wrap">
     <h2>Architecture</h2>
-    <p class="intro">Four mechanisms let any Instance serve any Session with a plain database behind it. Pick a case under each diagram to see what happens in it.</p>
+    <p class="intro">Four mechanisms let any instance of your service work on any conversation, with a plain database behind it. Pick a case above a diagram to see what happens in it.</p>
     <div class="tabs" role="tablist" aria-label="Architecture diagrams" data-tabs="arch">
-      <button role="tab" id="tab-durability" aria-controls="panel-durability">1. Write-ahead durability</button>
-      <button role="tab" id="tab-fences" aria-controls="panel-fences">2. Two-fence single writer</button>
-      <button role="tab" id="tab-liveness" aria-controls="panel-liveness">3. O(1) liveness and takeover</button>
-      <button role="tab" id="tab-reroute" aria-controls="panel-reroute">4. Cross-Instance reroute</button>
+      <button role="tab" id="tab-durability" aria-controls="panel-durability">Every step is stored first</button>
+      <button role="tab" id="tab-fences" aria-controls="panel-fences">One writer at a time</button>
+      <button role="tab" id="tab-liveness" aria-controls="panel-liveness">A crash frees its Sessions</button>
+      <button role="tab" id="tab-reroute" aria-controls="panel-reroute">Any instance finds the writer</button>
     </div>
     <div class="panel" role="tabpanel" id="panel-durability" aria-labelledby="tab-durability" tabindex="0"></div>
     <div class="panel" role="tabpanel" id="panel-fences" aria-labelledby="tab-fences" tabindex="0"></div>
@@ -134,12 +136,13 @@
       <button role="tab" id="tab-mac" aria-controls="panel-mac">macOS Desktop</button>
     </div>
     <div class="panel" role="tabpanel" id="panel-sdk" aria-labelledby="tab-sdk" tabindex="0">
-      <div class="code"><button class="copy" type="button">Copy</button><pre><code>go get github.com/jinhuang712/gotato@v0.3.10</code></pre></div>
+      <p>Save this as <code>main.go</code> in a new folder:</p>
       <div class="code"><button class="copy" type="button">Copy</button><pre><code>package main
 
 import (
 	"context"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/jinhuang712/gotato/core"
@@ -148,48 +151,74 @@ import (
 )
 
 func main() {
-	m, _ := wire.New(
-		wire.AnthropicMessages{}, // or wire.ChatCompletions{}, wire.Responses{}, wire.Gemini{}
+	answer, err := ask(context.Background(), "What is the weather in Shenzhen?")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(answer)
+}
+
+func ask(ctx context.Context, question string) (string, error) {
+	// Any provider or gateway that speaks one of the four APIs works:
+	// AnthropicMessages, ChatCompletions, Responses or Gemini.
+	model, err := wire.New(
+		wire.AnthropicMessages{},
 		wire.Connection{
 			Endpoint: "https://api.anthropic.com/v1/messages",
 			APIKey:   os.Getenv("ANTHROPIC_API_KEY"),
 		},
 		models.ModelConfig{
 			Name:  "claude-sonnet-5-5",
-			Facts: models.ModelFacts{Window: models.WindowTokens(200_000)},
+			Facts: models.ModelFacts{Window: models.WindowTokens(1_000_000)},
 		},
 	)
+	if err != nil {
+		return "", err
+	}
 
-	weather, _ := models.NewFuncTool("weather", "Returns the weather of a city.", func(_ context.Context, in struct {
-		City string `json:"city" description:"city to look up"`
-	}) (string, error) {
-		return "sunny in " + in.City, nil
-	})
+	weather, err := models.NewFuncTool("weather", "Returns the weather of a city.",
+		func(_ context.Context, in struct {
+			City string `json:"city" description:"city to look up"`
+		}) (string, error) {
+			return "sunny in " + in.City, nil
+		})
+	if err != nil {
+		return "", err
+	}
 
-	ctx := context.Background()
-	s, _ := core.NewSession(ctx,
-		core.WithModel(m),
+	session, err := core.NewSession(ctx,
+		core.WithModel(model),
 		core.WithInstruction("You are a helpful assistant."),
 		core.WithTools(weather),
 	)
-	defer s.Close(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer session.Close(ctx)
 
-	res, _ := s.Prompt(ctx, models.UserMessage("What is the weather in Shenzhen?"))
-	fmt.Println(models.TextOf(*res.FinalMessage))
+	result, err := session.Prompt(ctx, models.UserMessage(question))
+	if err != nil {
+		return "", err
+	}
+	return models.TextOf(*result.FinalMessage), nil
 }</code></pre></div>
+      <p>Then run it:</p>
+      <div class="code"><button class="copy" type="button">Copy</button><pre><code>go mod init example.com/hello
+go get github.com/jinhuang712/gotato@v0.3.10
+go mod tidy
+ANTHROPIC_API_KEY=... go run .</code></pre></div>
     </div>
     <div class="panel" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli" tabindex="0">
       <p>From a clone of the repository:</p>
       <div class="code"><button class="copy" type="button">Copy</button><pre><code>go -C harness/cmd build -o ../../gotato ./gotato
-./gotato config providers sign-in chatgpt          # or pass an API key via stdin
+./gotato config providers sign-in chatgpt          # or: config providers key set PROVIDER &lt; key.txt
 ./gotato "Explain the store fencing design"
 ./gotato --format json --continue "Add a test for it"</code></pre></div>
     </div>
     <div class="panel" role="tabpanel" id="panel-mac" aria-labelledby="tab-mac" tabindex="0">
       <p>From a clone of the repository:</p>
       <div class="code"><button class="copy" type="button">Copy</button><pre><code>scripts/desktop-app.sh                             # builds apps/desktop/build/Gotato.app
-# or run directly from source:
-(cd apps/desktop &amp;&amp; go run ./cmd/gotato-desktop)</code></pre></div>
+(cd apps/desktop &amp;&amp; go run ./cmd/gotato-desktop)   # or runs it from source</code></pre></div>
     </div>
 
     <h3>Composable modules</h3>
@@ -212,7 +241,7 @@ func main() {
   </section>
 
   <section id="methodology" class="wrap">
-    <h2>Methodology and reproducibility</h2>
+    <h2>How it was measured</h2>
     <div id="method"></div>
   </section>
 </main>

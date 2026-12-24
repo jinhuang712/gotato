@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 498" width="880" height="498" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<title id="t">Take only the layers you need</title>
+<desc id="d">Model calls: Models; One agent: Models, Agent; Go service: Models, Agent, Runtime, Adapters; Command, server: Models, Agent, Runtime, Adapters, Harness; Desktop app: Models, Agent, Runtime, Adapters, Harness, Desktop app</desc>
+<rect x="0.75" y="0.75" width="878.5" height="496.5" rx="8" fill="#141417" stroke="#26262b" stroke-width="1.5"/>
+<rect x="45.23" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="39.49" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="33.74" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="28" y="32.74" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="28" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="28" y="44.23" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="33.74" y="49.97" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="39.49" y="49.97" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="45.23" y="49.97" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
+<rect x="45.23" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#fcfcfc"/>
+<rect x="50.97" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#fcfcfc"/>
+<rect x="50.97" y="44.23" width="5.03" height="5.03" rx="1.26" fill="#fcfcfc"/>
+<rect x="39.49" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#00add8"/>
+<text x="70" y="40" font-size="19" font-weight="600" fill="#f4f4f4" text-anchor="start">Take only the layers you need</text>
+<text x="70" y="60" font-size="13" font-weight="400" fill="#8a8a91" text-anchor="start">A layer imports only the ones below it, and tests keep it so</text>
+<rect x="28" y="128" width="462" height="48" rx="8" fill="#1d1d21"/>
+<text x="46" y="158" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Desktop app</text>
+<text x="164" y="149" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">A native window, drawn in Go</text>
+<text x="164" y="166" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">apps/desktop</text>
+<rect x="28" y="186" width="462" height="48" rx="8" fill="#1d1d21"/>
+<text x="46" y="216" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Harness</text>
+<text x="164" y="207" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">A Daemon, the gotato command, tools and rules</text>
+<text x="164" y="224" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">harness</text>
+<rect x="28" y="244" width="462" height="48" rx="8" fill="#1d1d21"/>
+<text x="46" y="274" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Adapters</text>
+<text x="164" y="265" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">An HTTP and SSE API, MCP tools</text>
+<text x="164" y="282" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">adapters/http, adapters/mcp</text>
+<rect x="28" y="302" width="462" height="48" rx="8" fill="#1d1d21"/>
+<text x="46" y="332" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Runtime</text>
+<text x="164" y="323" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">Sessions kept in your store, on many instances</text>
+<text x="164" y="340" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">runtime</text>
+<rect x="28" y="360" width="462" height="48" rx="8" fill="#1d1d21"/>
+<text x="46" y="390" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Agent</text>
+<text x="164" y="381" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">One agent in memory: the loop, tools, Context</text>
+<text x="164" y="398" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">core</text>
+<rect x="28" y="418" width="462" height="48" rx="8" fill="#1d1d21"/>
+<text x="46" y="448" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Models</text>
+<text x="164" y="439" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">Four wire APIs over the standard library alone</text>
+<text x="164" y="456" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">models</text>
+<text x="540" y="96" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">Model</text>
+<text x="540" y="112" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">calls</text>
+<rect x="530" y="142" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="530" y="200" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="530" y="258" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="530" y="316" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="530" y="374" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="530" y="432" width="20" height="20" rx="5" fill="#00add8"/>
+<text x="612" y="96" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">One</text>
+<text x="612" y="112" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">agent</text>
+<rect x="602" y="142" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="602" y="200" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="602" y="258" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="602" y="316" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="602" y="374" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="610" y="384" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="602" y="432" width="20" height="20" rx="5" fill="#00add8"/>
+<text x="684" y="96" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">Go</text>
+<text x="684" y="112" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">service</text>
+<rect x="674" y="142" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="674" y="200" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="674" y="258" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="682" y="268" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="674" y="316" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="682" y="326" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="674" y="374" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="682" y="384" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="674" y="432" width="20" height="20" rx="5" fill="#00add8"/>
+<text x="756" y="96" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">Command,</text>
+<text x="756" y="112" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">server</text>
+<rect x="746" y="142" width="20" height="20" rx="5" fill="#1d1d21"/>
+<rect x="746" y="200" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="754" y="210" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="746" y="258" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="754" y="268" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="746" y="316" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="754" y="326" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="746" y="374" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="754" y="384" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="746" y="432" width="20" height="20" rx="5" fill="#00add8"/>
+<text x="828" y="96" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">Desktop</text>
+<text x="828" y="112" font-size="12.5" font-weight="600" fill="#f4f4f4" text-anchor="middle">app</text>
+<rect x="818" y="142" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="826" y="152" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="818" y="200" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="826" y="210" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="818" y="258" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="826" y="268" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="818" y="316" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="826" y="326" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="818" y="374" width="20" height="20" rx="5" fill="#00add8"/>
+<rect x="826" y="384" width="4" height="58" rx="0" fill="#00add8"/>
+<rect x="818" y="432" width="20" height="20" rx="5" fill="#00add8"/>
+</svg>

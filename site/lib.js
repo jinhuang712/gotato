@@ -33,9 +33,16 @@ window.Gotato = (() => {
         document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
       }
     };
+    // A link that names a tab opens it, and a picked tab can be linked to.
+    const linked = () => buttons.find((button) => `#${button.id}` === location.hash);
+    const pick = (button) => {
+      show(button);
+      history.replaceState(null, "", `#${button.id}`);
+    };
+    addEventListener("hashchange", () => linked() && show(linked()));
     list.addEventListener("click", (event) => {
       const button = event.target.closest('[role="tab"]');
-      if (button) show(button);
+      if (button) pick(button);
     });
     list.addEventListener("keydown", (event) => {
       const at = buttons.indexOf(document.activeElement);
@@ -45,9 +52,9 @@ window.Gotato = (() => {
       const button = buttons[(to + buttons.length) % buttons.length];
       button.focus();
       button.scrollIntoView({ block: "nearest", inline: "nearest" });
-      show(button);
+      pick(button);
     });
-    show(buttons[0]);
+    show(linked() || buttons[0]);
   }
 
   // picker fills host with one button per choice and calls onPick with its id
@@ -74,6 +81,7 @@ window.Gotato = (() => {
   const PAD = 12; // px, from the edge of a chart to its text
   const NAMES = 218; // px, the least room for the names beside the bars
   const THICK = 20; // px, the height of a bar
+  const HEAD = 38; // px, the line above a group of rows
 
   const text = (x, y, content, cls = "", anchor = "start") => `<text x="${x}" y="${y}" class="${cls}" text-anchor="${anchor}">${esc(content)}</text>`;
   const fillOf = (row, part) => `${row.own ? "own" : "other"}${part ? "-part" : ""}`;
@@ -130,6 +138,7 @@ window.Gotato = (() => {
 
   function barOf(row, at, view) {
     const total = Math.max(view.scale(row.value), 2);
+    if (row.open) return `<rect class="open" x="${view.left + 0.75}" y="${at.bar + 0.75}" width="${total - 1.5}" height="${THICK - 1.5}" rx="${Math.min(5, total / 2)}"/>`;
     const widths = row.parts ? row.parts.map((part) => view.scale(part.mb)) : [total];
     let x = view.left;
     const pieces = widths.map((width, i) => {
@@ -165,17 +174,26 @@ window.Gotato = (() => {
 
   // barChart draws rows at the real width of host, so its text is never scaled.
   // A row is {name, value, label} and, when it has them, {sub, own, ratio,
-  // warn, parts, runs}.
+  // warn, parts, runs, group, open}. A new group has a line above it, and an
+  // open bar is an outline: its reading is not held against the others.
   function barChart(host, rows, title, grow) {
     const width = Math.floor(host.clientWidth);
     if (!width) return;
     const view = viewOf(host, rows, width);
     let y = 0;
+    let group;
+    const headOf = (row) => {
+      if (row.group === group) return "";
+      group = row.group;
+      y += HEAD;
+      return text(PAD, y - 13, group, "group");
+    };
     const body = rows.map((row) => {
+      const head = headOf(row);
       const shape = shapeOf(row, view.narrow);
       const at = { y, bar: y + shape.bar, height: shape.height };
       y += shape.height;
-      return `<g>${[groundOf, nameOf, barOf, legendOf, runsOf, valueOf].map((draw) => draw(row, at, view)).join("")}</g>`;
+      return `<g>${head}${[groundOf, nameOf, barOf, legendOf, runsOf, valueOf].map((draw) => draw(row, at, view)).join("")}</g>`;
     }).join("");
     const spoken = `${title}. ${rows.map((row) => `${row.name}: ${row.label}`).join("; ")}`;
     host.innerHTML = `<svg class="chart${grow ? " grow" : ""}" role="img" aria-label="${esc(spoken)}" width="${width}" height="${y}" viewBox="0 0 ${width} ${y}">${body}</svg>`;
@@ -218,5 +236,9 @@ window.Gotato = (() => {
     return `<div class="table-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><table><thead><tr><th scope="col">Harness</th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
   }
 
-  return { $, $$, esc, fixed, mb, sec, pct, int, times, tabs, picker, barChart, chart, table, byId };
+  // place is where an item's reading stands among others, 1 being the lowest.
+  // Equal readings share a place.
+  const place = (items, key, item) => 1 + items.filter((other) => other[key] < item[key]).length;
+
+  return { $, $$, esc, fixed, mb, sec, pct, int, times, tabs, picker, barChart, chart, table, byId, place };
 })();

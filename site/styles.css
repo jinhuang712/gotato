@@ -131,7 +131,7 @@ td .under { display: block; }
 .grid-g rect { fill: var(--mark); }
 .grid-g .center { fill: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
-  .grid-g .arc rect { animation: arc 1.5s linear infinite; }
+  .grid-g .arc rect { animation: arc 1.5s linear 3; }
 }
 @keyframes arc {
   0%, 100% { fill: var(--arc-high); }
@@ -182,10 +182,12 @@ h3 + .intro { margin-top: 6px; }
 .chart text { fill: var(--second); font-size: 13px; }
 .chart .name { fill: var(--ink); font-size: 14.5px; font-weight: 600; }
 .chart .value { fill: var(--ink); font-size: 14.5px; font-weight: 600; }
+.chart .group { font-weight: 600; }
 .chart .own { fill: var(--accent); }
 .chart .own-part { fill: var(--accent-deep); }
 .chart .other { fill: var(--bar); }
 .chart .other-part { fill: var(--bar-part); }
+.chart .open { fill: none; stroke: var(--bar-part); stroke-width: 1.5; stroke-dasharray: 4 3; }
 .chart .ground { fill: var(--accent-soft); }
 .chart .run { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
 @media (prefers-reduced-motion: no-preference) {
@@ -194,6 +196,8 @@ h3 + .intro { margin-top: 6px; }
 @keyframes grow { from { transform: scaleX(0); } }
 
 .table-scroll { overflow-x: auto; }
+/* The ground of Gotato's row reaches past the text, so all text of a card stands on one line. */
+.card .bars, .card .table-scroll { margin-inline: -12px; }
 
 tr.own > * { background: var(--accent-soft); }
 tr.own > :first-child { border-radius: var(--radius) 0 0 var(--radius); }
@@ -203,8 +207,8 @@ tr.own > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .tile { padding: 20px; border-radius: var(--radius); background: var(--fill); }
 .tile h4 { margin: 0; font-size: 0.92rem; font-weight: 600; color: var(--second); }
-.tile p { color: var(--second); font-size: 0.88rem; line-height: 1.5; }
-.tile .big { margin-block: 6px; color: var(--ink); font-size: 1.75rem; font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; }
+.tile p { margin-top: 6px; color: var(--second); font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere; }
+.tile .big { margin-block: 6px 8px; color: var(--ink); font-size: 1.75rem; font-weight: 650; letter-spacing: -0.025em; line-height: 1.2; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .modules { margin-top: 14px; }
 .modules th, .modules td, .commands th, .commands td { text-align: left; white-space: normal; }
@@ -215,24 +219,21 @@ tr.own > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
 /* Harness cards */
 .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 28px; }
 .profile h3 { font-size: 1.3rem; }
-.profile h4 { margin: 0 0 6px; font-size: 0.93rem; font-weight: 600; }
-.profile .ships { margin: 0; padding: 0; list-style: none; color: var(--second); font-size: 0.91rem; }
-.profile .ships b { color: var(--ink); font-weight: 600; }
-.profile .points { margin: 0; padding-left: 1.1em; color: var(--second); font-size: 0.93rem; }
-.profile .points li + li { margin-top: 5px; }
-.profile .points li::marker { color: var(--muted); }
-.profile table { font-size: 0.89rem; }
-.profile th, .profile td { padding: 6px 0 6px 12px; white-space: normal; vertical-align: baseline; }
-.profile th { padding-left: 0; font-weight: 400; color: var(--second); }
-.profile tbody th { color: var(--ink); }
-.profile tbody th small { display: inline; margin-left: 4px; }
+.profile .shape { margin-top: 8px; color: var(--second); font-size: 0.95rem; }
+.modes { display: grid; gap: 18px 32px; }
+.mode { padding-top: 16px; border-top: 1.5px solid var(--hairline); }
+.mode h4 { margin: 0; font-size: 0.95rem; font-weight: 600; }
+.mode p { color: var(--second); font-size: 0.86rem; line-height: 1.45; }
+.mode dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; margin: 10px 0 0; }
+.mode dt { color: var(--second); font-size: 0.84rem; }
+.mode dd { margin: 0; font-size: 1.12rem; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+.mode small { display: block; color: var(--second); font-size: 0.78rem; font-weight: 400; letter-spacing: 0; }
+.mode small.first { color: var(--ink); font-weight: 600; }
 .profile.own { grid-column: 1 / -1; border-color: var(--accent); }
-.profile.own .body { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 40px; }
-.profile .body > * + * { margin-top: 16px; }
-.profile.own .body > * { margin-top: 0; }
-.profile .body > div > * + h4 { margin-top: 16px; }
+.profile.own .modes { grid-template-columns: repeat(3, 1fr); }
+.profile.own .shape { max-width: 62em; }
 
-/* Closer rules than those of the harness cards */
+/* Rules that go before the general ones above */
 .tile .big small { color: var(--second); font-size: 0.92rem; font-weight: 600; letter-spacing: 0; }
 .modules th[scope="row"] { min-width: 170px; }
 .modules td:nth-child(3) { min-width: 260px; }
@@ -296,7 +297,7 @@ tr.own > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
   .hero { grid-template-columns: minmax(0, 1fr) 150px; gap: 40px 32px; padding-top: 56px; }
   .figures, .facts { grid-template-columns: 1fr 1fr; }
   .tiles { grid-template-columns: 1fr 1fr; }
-  .cards, .pair, .profile.own .body, .readout { grid-template-columns: 1fr; }
+  .cards, .pair, .profile.own .modes, .readout { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 600px) {
@@ -307,5 +308,7 @@ tr.own > :last-child { border-radius: 0 var(--radius) var(--radius) 0; }
   .figures dd { font-size: 1.85rem; }
   .tiles { grid-template-columns: 1fr; }
   .card { padding: 18px 16px; }
+  .mode dl { gap: 8px 10px; }
+  .mode dd { font-size: 1rem; }
   section[id] { padding-top: 56px; }
 }

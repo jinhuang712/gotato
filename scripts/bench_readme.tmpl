@@ -1,0 +1,75 @@
+Read on one $machine ($os, Go $go). Desktop apps stand beside desktop apps, and headless commands beside headless commands. The [site](https://jinhuang712.github.io/gotato/#benchmarks) sorts each chart by any metric and shows every harness by itself.
+
+### Desktop apps
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-desktop-dark.svg">
+  <img src="assets/bench-desktop.svg" alt="Memory footprint of freshly opened desktop apps: $desktop_alt">
+</picture>
+
+<details>
+<summary>Every number of the desktop apps</summary>
+
+`$desktop_command`, $desktop_conditions, $desktop_date.
+
+$desktop_table
+
+- A fresh app was just opened on an empty conversation. An app in use stood as it was during a working day, so its row is not like for like.
+- By part: $desktop_parts.
+- $desktop_note
+
+</details>
+
+### Headless CLIs
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-cli-headless-dark.svg">
+  <img src="assets/bench-cli-headless.svg" alt="Peak memory of headless CLIs, one task: $one_alt. 12 tasks at once: $many_alt">
+</picture>
+
+<details>
+<summary>Every number of the headless CLIs</summary>
+
+Every harness ran the same file-edit task on `$model` through its own command, from an empty home with no personal settings. Each number is a median.
+
+**One task.** `$one_command`, $one_date. $one_conditions, $one_passed.
+
+$one_table
+
+**12 tasks at once.** `$many_command`, $many_date. $many_conditions, $many_passed.
+
+$many_table
+
+- The 12 starts are $stagger s apart. Gotato's Daemon and OpenCode's server are up before the clock starts, and their memory counts.
+- RSS is summed over all processes of a CLI, ten times a second, so a page that two processes share counts twice.
+- Wall time holds the provider's answer time, which changes from minute to minute.
+- The provider also limits calls per minute, and a CLI that meets the limit waits. *Refused* counts the tasks of a round whose CLI reported the limit, so the wall time of such a round says little about the CLI.
+
+</details>
+
+### Terminal interfaces
+
+Gotato has none: it is a command and a native window. The other four are here for reference.
+
+<details>
+<summary>Every number of the terminal interfaces</summary>
+
+`$tui_command`, $tui_date. $tui_conditions.
+
+$tui_table
+
+</details>
+
+### Gotato's runtime, Daemon and model layer
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/bench-runtime-dark.svg">
+  <img src="assets/bench-runtime.svg" alt="Gotato alone: $runtime_alt">
+</picture>
+
+<details>
+<summary>Every number of Gotato alone</summary>
+
+$runtime_table
+
+</details>
