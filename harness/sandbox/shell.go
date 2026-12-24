@@ -31,7 +31,9 @@ type localShell struct {
 	// trackLimit is the most files of one folder whose changes a command
 	// tracks.
 	trackLimit int
-	tasks      taskTable
+	// logLimit is the most bytes the log of a background task takes.
+	logLimit int
+	tasks    taskTable
 }
 
 var (
@@ -42,7 +44,7 @@ var (
 )
 
 func newLocalShell(cfg Config) *localShell {
-	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, work: workOf(cfg), trackLimit: trackLimit}
+	return &localShell{shell: findShell(), commandDir: cfg.CommandDir, work: workOf(cfg), trackLimit: trackLimit, logLimit: maxSavedOutputBytes}
 }
 
 // findShell returns bash, or sh when no bash is found.
@@ -90,38 +92,40 @@ func (l *localShell) Run(ctx context.Context, req ExecRequest, out io.Writer) (E
 
 // StartBackground implements BackgroundExecutor. The task's output goes to a
 // log in the Scratchpad.
+//
+// [LIMITATION] the task prints to the Daemon, which writes the log: Close ends the task, and one that a killed Daemon leaves goes on without a log until its next line, which may end it.
 func (l *localShell) StartBackground(session models.SessionID, workspace, scratchpad, command string) (BackgroundStart, error) {
-	info, log, err := newTask(session, command, scratchpad)
+	info, log, err := l.newTask(session, command, scratchpad)
 	if err != nil {
 		return BackgroundStart{}, err
 	}
 	cmd := l.command(workspace, scratchpad, command)
 	cmd.Stdout, cmd.Stderr = log, log
 	group, err := processgroup.Start(cmd)
-	_ = log.Close()
-	if err == nil && !l.tasks.add(info, group) {
+	if err == nil {
+		if l.tasks.add(info, group, log) {
+			return startOf(info, group), nil
+		}
 		group.Stop()
+		group.Drain()
 		err = errClosed
 	}
-	if err != nil {
-		_ = os.Remove(info.Log)
-		return BackgroundStart{}, err
-	}
-	return startOf(info, group), nil
+	log.discard()
+	return BackgroundStart{}, err
 }
 
 // newTask returns a task of session with a fresh ID, and its log, which it
 // creates in scratchpad. A task whose log cannot be created names none.
-func newTask(session models.SessionID, command, scratchpad string) (contract.TaskInfo, *os.File, error) {
+func (l *localShell) newTask(session models.SessionID, command, scratchpad string) (contract.TaskInfo, *taskLog, error) {
 	random := make([]byte, taskIDBytes)
 	_, _ = rand.Read(random)
 	info := contract.TaskInfo{ID: "task-" + hex.EncodeToString(random), Session: string(session), Command: command, StartedAt: time.Now()}
-	log, err := os.Create(filepath.Join(scratchpad, info.ID+".log"))
+	file, err := os.Create(filepath.Join(scratchpad, info.ID+".log"))
 	if err != nil {
 		return info, nil, fmt.Errorf("create the task log: %w", err)
 	}
-	info.Log = log.Name()
-	return info, log, nil
+	info.Log = file.Name()
+	return info, &taskLog{file: file, limit: l.logLimit}, nil
 }
 
 // startOf is what the model is told of the task info, whose processes are group.

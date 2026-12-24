@@ -290,3 +290,43 @@ func TestBashFindsTheCommandDir(t *testing.T) {
 		t.Fatalf("text = %q", got)
 	}
 }
+
+// A task that prints without end fills its log up to the bound of a saved
+// output, whose last line then says so, and goes on: both one started as a task
+// and one that a command left behind.
+func TestATaskThatPrintsWithoutEndFillsNoDisk(t *testing.T) {
+	const limit = 1000
+	const printing = "i=0; while [ $i -lt 300 ]; do echo 0123456789; i=$((i+1)); done; : > done; sleep 60"
+	for name, args := range map[string]contract.BashArgs{
+		"started as a task": {Command: printing, Background: true},
+		"left behind":       {Command: "(until [ -e go ]; do sleep 0.05; done; " + printing + ") & :"},
+	} {
+		s, ws := newTestSandbox(t)
+		localShellOf(t, s).logLimit = limit
+		wantStatus(t, call(t, s, contract.ToolBash, args), models.ToolResultStatusOK)
+		writeFile(t, filepath.Join(ws, "go"), "")
+		testkit.Eventually(t, "all of it to be printed", func() bool { _, err := os.Stat(filepath.Join(ws, "done")); return err == nil })
+		task := s.Tasks()[0]
+		if !task.Running {
+			t.Errorf("%s: the task ended", name)
+		}
+		if err := s.StopTask(task.ID); err != nil {
+			t.Fatal(err)
+		}
+		const note = "\n[Output cut here: this log holds the first 1000 bytes, and what the task prints after them is dropped.]\n"
+		log := readFile(t, task.Log)
+		if kept, ok := strings.CutSuffix(log, note); !ok || kept != strings.Repeat("0123456789\n", 100)[:limit] {
+			t.Errorf("%s: the log has %d bytes and ends with %q", name, len(log), log[max(0, len(log)-len(note)):])
+		}
+	}
+}
+
+// What a task that ended printed is whole in its log.
+func TestTheLogOfATaskThatEndedIsWhole(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	wantStatus(t, call(t, s, contract.ToolBash, contract.BashArgs{Command: "head -c 3000000 /dev/zero; echo last", Background: true}), models.ToolResultStatusOK)
+	testkit.Eventually(t, "the task to end", func() bool { return s.Running() == 0 })
+	if log := readFile(t, s.Tasks()[0].Log); len(log) != 3_000_005 || !strings.HasSuffix(log, "last\n") {
+		t.Errorf("the log has %d bytes", len(log))
+	}
+}

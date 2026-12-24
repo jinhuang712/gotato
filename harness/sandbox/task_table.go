@@ -17,6 +17,8 @@ import (
 type task struct {
 	info  contract.TaskInfo
 	group *processgroup.Group
+	// log takes what the group prints. It is nil when none could be made.
+	log *taskLog
 	// settled is closed once info says how the task ended.
 	settled chan struct{}
 }
@@ -41,11 +43,11 @@ type taskTable struct {
 	stopping sync.WaitGroup
 }
 
-// add lists the running group as the task info and follows it to its end, or
-// reports false once the table is closed.
-func (tt *taskTable) add(info contract.TaskInfo, group *processgroup.Group) bool {
+// add lists the running group, which prints to log, as the task info and
+// follows it to its end, or reports false once the table is closed.
+func (tt *taskTable) add(info contract.TaskInfo, group *processgroup.Group, log *taskLog) bool {
 	info.PID, info.Running = group.PID(), true
-	t := &task{info: info, group: group, settled: make(chan struct{})}
+	t := &task{info: info, group: group, log: log, settled: make(chan struct{})}
 	tt.mu.Lock()
 	defer tt.mu.Unlock()
 	// [LIVENESS] a closed table stops nothing more, so a task it took now would outlive the Daemon.
@@ -57,11 +59,15 @@ func (tt *taskTable) add(info contract.TaskInfo, group *processgroup.Group) bool
 	return true
 }
 
-// settle waits until t ends, and records how.
+// settle waits until t ends and its log is whole, and records how it ended.
+// What a process outside the group of t prints after that is in no log.
 func (tt *taskTable) settle(t *task) {
 	<-t.group.Gone()
+	ended := time.Now()
+	t.group.Drain()
+	t.log.close()
 	tt.mu.Lock()
-	t.info.Running, t.info.EndedAt, t.info.ExitCode = false, time.Now(), t.group.ExitCode()
+	t.info.Running, t.info.EndedAt, t.info.ExitCode = false, ended, t.group.ExitCode()
 	tt.mu.Unlock()
 	close(t.settled)
 }

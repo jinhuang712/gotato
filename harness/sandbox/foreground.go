@@ -3,7 +3,6 @@ package sandbox
 import (
 	"context"
 	"io"
-	"os"
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/internal/processgroup"
@@ -97,20 +96,16 @@ func (f *foreground) settle(ctx context.Context) (ExecResult, error) {
 // log takes what they print from now on. It ends them, and returns nil, when the
 // Sandbox is closed.
 func (f *foreground) handOver() *BackgroundStart {
-	info, log, err := newTask(f.req.Session, f.req.Command, f.req.Scratchpad)
+	info, log, err := f.shell.newTask(f.req.Session, f.req.Command, f.req.Scratchpad)
 	info.StartedAt = f.started
 	if err != nil {
 		f.group.PrintTo(io.Discard)
 	} else {
 		f.group.PrintTo(log)
-		go func() {
-			<-f.group.Silent()
-			_ = log.Close()
-		}()
 	}
-	if !f.shell.tasks.add(info, f.group) {
+	if !f.shell.tasks.add(info, f.group, log) {
 		f.end()
-		_ = os.Remove(info.Log)
+		log.discard()
 		return nil
 	}
 	left := startOf(info, f.group)

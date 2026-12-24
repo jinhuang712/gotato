@@ -17,7 +17,8 @@ const (
 	// memoryOutputBytes is how much output is held in memory before all of it
 	// goes to a file.
 	memoryOutputBytes = 1 << 20
-	// maxSavedOutputBytes is the most of one command's output saved to disk.
+	// maxSavedOutputBytes is the most of the output of one command, or of one
+	// background task, saved to disk.
 	// [LIVENESS] a runaway command cannot fill the disk through its saved output.
 	maxSavedOutputBytes = 64 << 20
 	// outputPartBytes and outputPartLines are the most a cut output keeps of

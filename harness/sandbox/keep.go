@@ -22,6 +22,7 @@ const (
 	// maxKeptBytes is the most the files kept in one Session's Scratchpad take
 	// before the oldest are evicted.
 	// [LIVENESS] what a long Session keeps stays bounded on disk.
+	// [LIMITATION] the log of a background task has the bound of one saved output and is not counted here, since the task may still print to it.
 	maxKeptBytes = 256 << 20
 	// keptNameBytes is how much of the hash of its content names a kept file.
 	keptNameBytes = 8
