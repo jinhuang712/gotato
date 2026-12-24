@@ -2,7 +2,6 @@ package accounts
 
 import (
 	"context"
-	"errors"
 	"sync"
 
 	"github.com/jinhuang712/gotato/models"
@@ -15,7 +14,7 @@ import (
 type providerModel struct {
 	read func() *setup
 	// renew renews the sign-in with ChatGPT when its token is near its
-	// expiry.
+	// expiry, and fails when no token serves a request.
 	renew      func(ctx context.Context) error
 	id, effort string
 
@@ -80,13 +79,8 @@ func (m *providerModel) renewed(ctx context.Context) (*setup, error) {
 	if found, ok := s.find(m.id); !ok || found.Account.ID != provider.ChatGPT {
 		return s, nil
 	}
-	err := m.renew(ctx)
-	switch {
-	case err == nil:
-		return m.read(), nil
-	case errors.Is(err, errSignInAgain):
+	if err := m.renew(ctx); err != nil {
 		return nil, err
 	}
-	// [FAILURE-CLASS] a sign-in that cannot be renewed refuses the Run as one with no key, which says to sign in again.
-	return nil, errors.Join(errSignInAgain, err)
+	return m.read(), nil
 }

@@ -67,6 +67,16 @@ func (r *signInRecord) key() string {
 // expiry.
 func (r *signInRecord) due() bool { return time.Until(r.ExpiresAt) <= refreshBefore }
 
+// served is what a request with the access token of the record meets after its
+// renewal failed with err, nil when it did not fail: nothing while the token
+// lasts, else a failure that may pass.
+func (r *signInRecord) served(err error) error {
+	if err == nil || time.Now().Before(r.ExpiresAt) {
+		return nil
+	}
+	return &renewalFailure{cause: err}
+}
+
 // take puts a token answer into the record: the tokens, their expiry and the
 // scopes granted.
 func (r *signInRecord) take(t tokens, now time.Time) {

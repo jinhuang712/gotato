@@ -100,8 +100,11 @@ func (s *signIn) replace(stop context.CancelFunc) {
 	s.stop = stop
 }
 
-// renew renews the access token when it is due, and writes the file. A token
-// that another process renewed is used as it is.
+// renew sees to an access token that serves a request: it renews the one the
+// file holds when it is due, and writes the file. A token that another process
+// renewed is used as it is, and so is one that lasts though it could not be
+// renewed. The error is errSignInAgain when the person must sign in again, and
+// a renewalFailure when another try may succeed.
 //
 // [LIMITATION] two processes that renew at once can both send the same refresh token: the file's lock is not held over the network.
 func (s *signIn) renew(ctx context.Context) error {
@@ -118,7 +121,7 @@ func (s *signIn) renew(ctx context.Context) error {
 	}
 	got, refused := s.openAI.refresh(ctx, sent)
 	if refused != nil && !unusable(refused) {
-		return refused
+		return sent.served(refused)
 	}
 	_, err = s.file.change(func(r *signInRecord) {
 		switch {
@@ -131,5 +134,8 @@ func (s *signIn) renew(ctx context.Context) error {
 			r.take(got, time.Now())
 		}
 	})
-	return errors.Join(refused, err)
+	if refused != nil {
+		return errors.Join(errSignInAgain, refused, err)
+	}
+	return sent.served(err)
 }

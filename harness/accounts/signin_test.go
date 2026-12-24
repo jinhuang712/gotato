@@ -288,6 +288,43 @@ func TestARefusedRefreshSignsOut(t *testing.T) {
 	}
 }
 
+// A renewal that fails for now leaves the sign-in as it is: the token held
+// serves while it lasts, and after that the Run fails as one that may be tried
+// again.
+func TestARenewalThatFailsForNowKeepsTheSignIn(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		left  int
+		wants bool
+	}{
+		{"the token lasts", 60, true},
+		{"the token is over", -1, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newPlanRig(t)
+			r.signIn()
+			held := r.record()
+			held.ExpiresAt = time.Now().Add(time.Duration(tc.left) * time.Second)
+			keep(t, r.dir, held)
+			r.fake.Set(chatgpttest.Settings{RefreshError: "temporarily_unavailable"})
+			_, err := say(t, r.a.Model("chatgpt/"+chatgpttest.Model, ""))
+			if reached := len(r.fake.Seen()) == 1; reached != tc.wants || (err == nil) != tc.wants {
+				t.Fatalf("the request reached the model: %v, err = %v; want %v", reached, err, tc.wants)
+			}
+			passing, ok := errors.AsType[interface {
+				error
+				Retryable() bool
+			}](err)
+			if !tc.wants && (!ok || !passing.Retryable() || models.IsCode(err, contract.CodeNoKey)) {
+				t.Errorf("err = %v, want one that may be tried again and says nothing of a key", err)
+			}
+			if rec := r.record(); !rec.signedIn() || rec.RefreshToken != held.RefreshToken {
+				t.Errorf("record = %+v, want the sign-in kept", rec)
+			}
+		})
+	}
+}
+
 // A refresh reads the file again first, so a token another process renewed
 // is used as it is; and a refresh refused as spent reads it again and keeps
 // a newer token another process wrote meanwhile.
