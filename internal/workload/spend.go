@@ -61,6 +61,17 @@ func (s *spend) total() float64 {
 // passed reports whether the spend is past the cap.
 func (s *spend) passed() bool { return s != nil && s.total() > s.limit }
 
+// stopped is f, or the failure of a Run that the cap stopped once the spend is
+// past it.
+func (s *spend) stopped(f failure) failure {
+	if !s.passed() {
+		return f
+	}
+	f = newFailure(KindRun, CauseLimit, errMaxCost.Error())
+	f.Code = codeMaxCost
+	return f
+}
+
 // cappedModel refuses every call once the spend is past the cap. Calls that
 // already run are not cut short.
 type cappedModel struct {

@@ -2,8 +2,10 @@ package workload_test
 
 import (
 	"context"
+	"errors"
 	"math"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/internal/reftasks"
@@ -187,12 +189,56 @@ func TestFailedRunsAreAttributed(t *testing.T) {
 		t.Fatal(err)
 	}
 	failures := report.Tasks[0].Failures
-	if report.GotatoFailures != 0 || len(failures) != 2 {
+	// A play that lacks an answer says nothing of the model's, so its check
+	// adds no failure of the model.
+	if report.GotatoFailures != 0 || len(failures) != 1 {
 		t.Fatalf("report = %+v", report)
 	}
-	if failures[0].Kind != workload.KindCheck || failures[0].Cause != workload.CauseModel ||
-		failures[1].Kind != workload.KindRun || failures[1].Cause != workload.CauseProvider || failures[1].Code != models.CodeModelFailure {
+	if failures[0].Kind != workload.KindRun || failures[0].Cause != workload.CauseProvider || failures[0].Code != models.CodeModelFailure {
 		t.Fatalf("failures = %+v", failures)
+	}
+}
+
+// interruptedModel ends the workload's context in its call of the number at.
+type interruptedModel struct {
+	models.Model
+
+	calls     *atomic.Int64
+	at        int64
+	interrupt context.CancelFunc
+}
+
+func (m interruptedModel) Stream(ctx context.Context, request models.ModelRequest) (models.ModelStream, error) {
+	if m.calls.Add(1) == m.at {
+		m.interrupt()
+		return nil, ctx.Err()
+	}
+	return m.Model.Stream(ctx, request)
+}
+
+// An interrupted workload says that it was interrupted, reports the tasks it
+// had played whole, and blames nobody for the one that was cut.
+func TestAnInterruptedWorkloadReportsWhatItPlayed(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	var calls atomic.Int64
+	lookup, cut := reftasks.LookupTask(), reftasks.LookupTask()
+	cut.Name = "cut"
+	// The first task takes two calls, so the third is in the second task.
+	for _, task := range []*reftasks.Task{&lookup, &cut} {
+		task.Model = interruptedModel{Model: task.Model, calls: &calls, at: 3, interrupt: cancel}
+	}
+	report, err := workload.Run(ctx, workload.Config{}, []reftasks.Task{lookup, cut, reftasks.ConversationTask()})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("the workload ended with %v, want the context's error", err)
+	}
+	if len(report.Tasks) != 1 || report.Tasks[0].Passed != 1 || report.GotatoFailures != 0 {
+		t.Errorf("report = %+v, want the first task alone", report)
+	}
+	report, err = workload.Run(ctx, workload.Config{}, []reftasks.Task{reftasks.LookupTask()})
+	if !errors.Is(err, context.Canceled) || len(report.Tasks) != 0 {
+		t.Errorf("a workload canceled before its start gave %+v, %v", report, err)
 	}
 }
 

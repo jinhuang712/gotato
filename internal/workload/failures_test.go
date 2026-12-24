@@ -2,6 +2,7 @@ package workload
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -77,6 +78,20 @@ func TestRunFailureAttribution(t *testing.T) {
 	}
 	if f := runFailure(host.RunResponse{Result: core.RunResult{Status: core.RunStatusCompleted}}, nil); f != nil {
 		t.Fatalf("a completed Run is not a failure: %+v", f)
+	}
+}
+
+// A setup that the caller canceled is the caller's, and one that failed with
+// no code is the store's.
+func TestSetupFailureAttribution(t *testing.T) {
+	for err, want := range map[error]Cause{
+		models.ErrorOf(models.CodeCanceled, "canceled"): CauseCanceled,
+		models.ErrorOf(models.CodeNotFound, "gone"):     CauseStore,
+		errors.New("the disk is full"):                  CauseStore,
+	} {
+		if f := setupFailure(err); f.Kind != KindSetup || f.Cause != want {
+			t.Errorf("%v: %+v, want cause %s", err, f, want)
+		}
 	}
 }
 

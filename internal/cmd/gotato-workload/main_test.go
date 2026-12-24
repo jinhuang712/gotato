@@ -43,6 +43,17 @@ func TestFakeRunPrintsTheReport(t *testing.T) {
 	}
 }
 
+// An interrupt is no failure of a goal, so the command exits as on an error.
+func TestAnInterruptedRunExitsOnAnError(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var stdout, stderr strings.Builder
+	code := run(ctx, []string{"-tasks", "lookup"}, &stdout, &stderr, func(string) string { return "" })
+	if code != exitError || stdout.String() != "" || !strings.Contains(stderr.String(), "canceled") {
+		t.Errorf("exit %d, printed %q and %q", code, stdout.String(), stderr.String())
+	}
+}
+
 // The long_session tasks play 2,000 Turns, so they run only when named; the
 // reference workload does not hold them.
 func TestTheLongSessionTasksRunOnlyWhenNamed(t *testing.T) {

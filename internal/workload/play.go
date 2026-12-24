@@ -2,6 +2,7 @@ package workload
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -50,7 +51,7 @@ func playTask(ctx context.Context, runner *host.Runner, cfg Config, task reftask
 	}
 	s, err := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: task.Name, Messages: history})
 	if err != nil {
-		p.fail(newFailure(KindSetup, CauseStore, err.Error()))
+		p.fail(setupFailure(err))
 		return p
 	}
 	p.sessionID = s.ID
@@ -63,7 +64,7 @@ func playTask(ctx context.Context, runner *host.Runner, cfg Config, task reftask
 	// is in the Instance's session_loaded and session_saved.
 	storeEvents, err := subscribeStoreEvents(ctx, runner, s.ID)
 	if err != nil {
-		p.fail(newFailure(KindSetup, CauseStore, err.Error()))
+		p.fail(setupFailure(err))
 		return p
 	}
 	defer func() { _ = storeEvents.Close() }()
@@ -71,7 +72,8 @@ func playTask(ctx context.Context, runner *host.Runner, cfg Config, task reftask
 	p.readFinal(ctx, cfg.Store)
 	p.addToolFailures(calls)
 	if len(answers) < len(task.Prompts) {
-		// The cost cap stopped the play, so its answers say nothing.
+		// A Run failed, or the cost cap stopped the play, so its answers say
+		// nothing.
 		return p
 	}
 	if err := task.Check(answers); err != nil {
@@ -111,16 +113,11 @@ func (p *play) playPrompts(ctx context.Context, runner *host.Runner, storeEvents
 			p.pause(ctx, runner, task)
 		}
 		answer, f := p.playRun(ctx, runner, prompt, &o)
-		if f != nil && spend.passed() {
-			stopped := newFailure(KindRun, CauseLimit, errMaxCost.Error())
-			stopped.Code = codeMaxCost
-			p.fail(stopped)
-			break
+		if f == nil {
+			answers = append(answers, answer)
+		} else {
+			p.fail(spend.stopped(*f))
 		}
-		if f != nil {
-			p.fail(*f)
-		}
-		answers = append(answers, answer)
 		p.readStoreTimes(ctx, storeEvents)
 	}
 	return answers, o.calls
@@ -149,7 +146,7 @@ func (p *play) playRun(ctx context.Context, runner *host.Runner, prompt string, 
 func (p *play) readFinal(ctx context.Context, st store.Store) {
 	final, err := store.Open(ctx, st.Records, p.sessionID)
 	if err != nil {
-		p.fail(newFailure(KindSetup, CauseStore, "reading the Session back: "+err.Error()))
+		p.fail(setupFailure(fmt.Errorf("reading the Session back: %w", err)))
 		return
 	}
 	p.final = final

@@ -45,7 +45,8 @@ type Config struct {
 
 // Run plays every task and reports what it measured. A failed Run, tool call
 // or check is reported, not returned; Run returns an error only when it cannot
-// build a task's Runner.
+// build a task's Runner, and ctx's own once ctx ends. The report then holds the
+// tasks played before, and not the one that was cut, whose plays say nothing.
 func Run(ctx context.Context, cfg Config, tasks []reftasks.Task) (Report, error) {
 	cfg.Plays = max(cfg.Plays, 1)
 	cfg.Concurrency = max(cfg.Concurrency, 1)
@@ -54,18 +55,28 @@ func Run(ctx context.Context, cfg Config, tasks []reftasks.Task) (Report, error)
 	}
 	cfg.spend = newSpend(cfg.Price, cfg.MaxCostUSD)
 	report := newReport(cfg)
+	err := report.play(ctx, cfg, tasks)
+	report.SpentUSD, report.StoppedAtMaxCost = cfg.spend.total(), cfg.spend.passed()
+	return report, err
+}
+
+// play plays tasks in turn and adds each to the report, until the spend passes
+// its cap.
+func (r *Report) play(ctx context.Context, cfg Config, tasks []reftasks.Task) error {
 	for _, task := range tasks {
 		if cfg.spend.passed() {
-			break
+			return nil
 		}
-		taskReport, err := runTask(ctx, cfg, task)
+		played, err := runTask(ctx, cfg, task)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 		if err != nil {
-			return report, fmt.Errorf("workload: %s: %w", task.Name, err)
+			return fmt.Errorf("workload: %s: %w", task.Name, err)
 		}
-		report.addTask(taskReport)
+		r.addTask(played)
 	}
-	report.SpentUSD, report.StoppedAtMaxCost = cfg.spend.total(), cfg.spend.passed()
-	return report, nil
+	return nil
 }
 
 // newReport starts the report of a run of cfg.

@@ -83,6 +83,24 @@ func newFailure(kind Kind, cause Cause, message string) failure {
 	return failure{Kind: kind, Cause: cause, message: message}
 }
 
+// setupFailure attributes an error of the driver's own calls. One with no code
+// is the store's, which alone is behind them.
+func setupFailure(err error) failure {
+	f := newFailure(KindSetup, CauseStore, err.Error())
+	if f.Code = codeOf(err); f.Code != "" {
+		f.Cause = causeOf(f.Code)
+	}
+	return f
+}
+
+// codeOf is the code err states, or none.
+func codeOf(err error) models.ErrorCode {
+	if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
+		return typed.Code
+	}
+	return ""
+}
+
 // runFailure attributes a Run that did not complete, and returns nil for one
 // that did.
 func runFailure(result host.RunResponse, err error) *failure {
@@ -91,10 +109,7 @@ func runFailure(result host.RunResponse, err error) *failure {
 	case reported != nil:
 		f.Code, f.message = reported.Code, reported.Message
 	case err != nil:
-		f.message = err.Error()
-		if typed, ok := errors.AsType[*models.RuntimeError](err); ok {
-			f.Code = typed.Code
-		}
+		f.Code, f.message = codeOf(err), err.Error()
 	case result.Result.Status == core.RunStatusCompleted:
 		return nil
 	}

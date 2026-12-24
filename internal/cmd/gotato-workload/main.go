@@ -39,7 +39,8 @@
 //	gotato-workload -live -price 1,5,0.1,1.25 -max-cost 1 -tasks idle_return,idle_return_compacted -pause 6m
 //
 // -max-cost, in US dollars, stops the run before the next model call once the
-// calls so far cost more, and still prints the report.
+// calls so far cost more, and still prints the report. An interrupt prints the
+// report of the tasks played before it.
 //
 // -price is the model's price in US dollars per million tokens: input,
 // output, cache read and cache write. Keep the model and its price fixed from
@@ -47,7 +48,7 @@
 //
 // Exit codes: 0 when the report shows no failure caused by Gotato or the store
 // and no Turn whose Context differed from its inspection; 1 on an error, and
-// when -max-cost stopped the run; 2 on a usage error; 3 when one of those goals
+// when -max-cost or an interrupt stopped the run; 2 on a usage error; 3 when one of those goals
 // failed. With -recap-check, 0 means the model wrote a Recap and the share
 // answered after the compaction reached -min-share, and 3 means it did not.
 package main
@@ -277,6 +278,10 @@ func setLiveModel(cfg *workload.Config, path string, getenv func(string) string,
 func runTasks(ctx context.Context, cfg workload.Config, tasks []reftasks.Task, stdout, stderr io.Writer) int {
 	report, err := workload.Run(ctx, cfg, tasks)
 	if err != nil {
+		// The tasks played before were paid for, so they are printed.
+		if len(report.Tasks) > 0 {
+			printReport(stdout, stderr, report)
+		}
 		fmt.Fprintln(stderr, "gotato-workload:", err)
 		return exitError
 	}
