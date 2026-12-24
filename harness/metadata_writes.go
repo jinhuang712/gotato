@@ -24,7 +24,7 @@ func (h *Harness) change(id string, update map[string]string) error {
 // to the next one, or to the end of this Harness.
 func (h *Harness) keep(id string, update map[string]string) {
 	h.sessions.note(id, update)
-	defer h.storing.lock(id)()
+	defer h.storing.Lock(id)()
 	if f, held := h.sessions.factsOf(id); held {
 		update = f.unstored
 	}
@@ -44,7 +44,7 @@ func (h *Harness) storeAllLeft(ctx context.Context) error {
 }
 
 func (h *Harness) storeLeft(ctx context.Context, id string, f facts) error {
-	defer h.storing.lock(id)()
+	defer h.storing.Lock(id)()
 	// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
 	var left map[string]string
 	check := func(rec *record.Record) error {

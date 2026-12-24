@@ -145,12 +145,12 @@ func TestAPauseThatFailsStillEndsTheOneBefore(t *testing.T) {
 			p.pause(main)
 
 			hold, changing := personHold(main), &p.h.pauses.changing
-			unlock, failed := sync.OnceFunc(changing.lock(hold)), make(chan error, 1)
+			unlock, failed := sync.OnceFunc(changing.Lock(hold)), make(chan error, 1)
 			defer unlock()
 			ctx, leave := context.WithCancel(t.Context())
 			defer leave()
 			go func() { failed <- p.h.pauseDesk(ctx, main) }()
-			testkit.Eventually(t, "the pause to wait its turn", func() bool { return changing.users(hold) == 2 })
+			testkit.Eventually(t, "the pause to wait its turn", func() bool { return changing.Users(hold) == 2 })
 			p.open("main")
 			testkit.Eventually(t, "the first pause to be over", func() bool { return p.h.pauses.isClosing(hold) })
 			want := []string{"pause", "pause", "resume"}

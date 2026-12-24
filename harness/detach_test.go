@@ -235,20 +235,20 @@ func TestADetachAlsoStopsTheReportOfADeletedHelper(t *testing.T) {
 	child := d.spawn(parent, contract.SpawnArgs{Prompt: "hold", Mode: contract.SpawnModeNotify})
 	d.detach(parent, child)
 	turns := &d.h.reports.turns
-	unlock := turns.lock(child)
+	unlock := turns.Lock(child)
 	d.release()
 	d.ended(child)
-	testkit.Eventually(t, "the report to wait its turn", func() bool { return turns.users(child) == 2 })
+	testkit.Eventually(t, "the report to wait its turn", func() bool { return turns.Users(child) == 2 })
 	reconciled := make(chan struct{})
 	go func() { defer close(reconciled); d.h.deliverFound(child, parent, core.RunStatusCompleted, "late") }()
-	testkit.Eventually(t, "the second report to wait too", func() bool { return turns.users(child) == 3 })
+	testkit.Eventually(t, "the second report to wait too", func() bool { return turns.Users(child) == 3 })
 	d.remove(child)
 	unlock()
 	<-reconciled
 	testkit.Eventually(t, "the reports to be over", func() bool {
 		d.h.reports.mu.Lock()
 		defer d.h.reports.mu.Unlock()
-		return len(d.h.reports.of) == 0 && turns.users(child) == 0
+		return len(d.h.reports.of) == 0 && turns.Users(child) == 0
 	})
 	if got := d.callbacks(parent); len(got) != 0 {
 		t.Errorf("reports = %v, want none of a detached helper", got)

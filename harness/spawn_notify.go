@@ -20,7 +20,7 @@ func (h *Harness) deliver(one *report, status core.RunStatus, reply string) {
 		return
 	}
 	// [CONCURRENCY] the watch of the Run and a reconciliation both find it ended, so the second waits and sees what the first stored.
-	defer h.reports.turns.lock(one.helper)()
+	defer h.reports.turns.Lock(one.helper)()
 	if !h.reports.isDue(one) {
 		return
 	}

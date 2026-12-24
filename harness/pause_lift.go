@@ -15,7 +15,7 @@ import (
 // lift ends the pause name, and each Run it held goes on unless another holds
 // it too. It reports whether the pause was in force.
 func (h *Harness) lift(ctx context.Context, name string) (bool, error) {
-	defer h.pauses.changing.lock(name)()
+	defer h.pauses.changing.Lock(name)()
 	return h.liftLocked(ctx, name)
 }
 
@@ -37,7 +37,7 @@ func (h *Harness) liftLocked(ctx context.Context, name string) (bool, error) {
 // pause that was asked for since, or lifted, is not touched. One that cannot be
 // lifted now is tried again until it is.
 func (h *Harness) liftClosing(name string) bool {
-	defer h.pauses.changing.lock(name)()
+	defer h.pauses.changing.Lock(name)()
 	if !h.pauses.isClosing(name) {
 		return false
 	}
@@ -62,7 +62,7 @@ func (h *Harness) retryLift(name string) {
 // pause is lifted, or in force anew.
 func (h *Harness) liftedAtLast(name string) bool {
 	// [CONCURRENCY] held to the end, so a pause that takes this one over and fails has given it back by then.
-	defer h.pauses.changing.lock(name)()
+	defer h.pauses.changing.Lock(name)()
 	if h.pauses.isClosing(name) {
 		if _, err := h.liftLocked(h.ctx, name); err != nil {
 			return false

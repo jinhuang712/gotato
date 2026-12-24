@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/harness/internal/sessiondir"
 	"github.com/jinhuang712/gotato/harness/internal/tool"
 	"github.com/jinhuang712/gotato/models"
@@ -91,7 +92,7 @@ type Sandbox struct {
 	// starts lets background tasks start until Close.
 	starts startGate
 	// changing holds the files that write and edit change now.
-	changing pathLocks
+	changing keylock.Locks
 	// scratch is the Scratchpads, in the scratch directory.
 	scratch *sessiondir.Dirs
 }

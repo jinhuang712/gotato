@@ -163,7 +163,7 @@ func TestJoiningAPauseOfAnotherDaemonAsksAgain(t *testing.T) {
 	peers[0].pauses()
 	var waits atomic.Bool
 	peers[0].looked(func() {
-		if p.h.pauses.changing.users(name) > 0 {
+		if p.h.pauses.changing.Users(name) > 0 {
 			waits.Store(true)
 		}
 	})

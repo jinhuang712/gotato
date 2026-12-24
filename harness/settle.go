@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -22,7 +23,7 @@ const recoverRetry = time.Second
 // work that Close waits for.
 // [CONCURRENCY] Harness.settle holds sessions of one Session across the store I/O. The order is sessionLife, sessions, Harness.storing, sessionBook.mu, and nobody takes one with a later one held.
 type settler struct {
-	sessions keyedLocker
+	sessions keylock.Locks
 	// background counts the settle retries, the look at the other Daemons and
 	// the first sweep of the Scratchpads.
 	background sync.WaitGroup
@@ -49,7 +50,7 @@ func (h *Harness) settle(ctx context.Context, id string) {
 	if h.isSettled(id) || h.isAdmitted(id) {
 		return
 	}
-	defer h.settler.sessions.lock(id)()
+	defer h.settler.sessions.Lock(id)()
 	if h.isSettled(id) || h.isAdmitted(id) {
 		return
 	}
@@ -97,7 +98,7 @@ func (h *Harness) settleLater(id string) {
 // settleStep tries once more to settle a waiting Session, and reports whether
 // the wait is over.
 func (h *Harness) settleStep(id string) bool {
-	defer h.settler.sessions.lock(id)()
+	defer h.settler.sessions.Lock(id)()
 	done, err := h.settleNow(h.ctx, id)
 	if !done && !errors.Is(err, record.ErrNotFound) {
 		return false
@@ -133,7 +134,7 @@ func (h *Harness) settleNow(ctx context.Context, id string) (bool, error) {
 // local or remote human rename can never be overwritten.
 func (h *Harness) syncSettledTitle(ctx context.Context, id string) {
 	// [DATA-LOSS] the title the Agent reported in the Run left running was kept in the stopped Daemon's memory alone, so it is stored from the Record's Messages.
-	defer h.storing.lock(id)()
+	defer h.storing.Lock(id)()
 	if f, ok := h.sessions.factsOf(id); ok && f.byPerson {
 		return
 	}

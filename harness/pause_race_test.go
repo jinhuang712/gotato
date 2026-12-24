@@ -14,16 +14,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-// users is how many hold or wait for the lock of key.
-func (l *keyedLocker) users(key string) int {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if entry := l.locks[key]; entry != nil {
-		return entry.refs
-	}
-	return 0
-}
-
 // A Session is free for its next Run only once the pauses of the last are over,
 // so the end of one Run never forgets the pause of the next.
 func TestReAdmittedSessionKeepsItsOwnPause(t *testing.T) {
@@ -118,7 +108,7 @@ func TestAPauseAndADetachTakeTurns(t *testing.T) {
 			go play(c.first)
 			<-reading
 			go play(c.second)
-			testkit.Eventually(t, "the second to wait its turn", func() bool { return p.h.reports.turns.users(near) == 2 })
+			testkit.Eventually(t, "the second to wait its turn", func() bool { return p.h.reports.turns.Users(near) == 2 })
 			close(goOn)
 			if err := <-answers[c.first]; err != nil {
 				t.Errorf("%s = %v", c.first, err)

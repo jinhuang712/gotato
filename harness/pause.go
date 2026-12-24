@@ -89,7 +89,7 @@ func (m pauseMade) renewed() bool { return m.was == holdOverWithRoot }
 // none of them. With root idle it holds the helpers at work alone, and it fails
 // when there are none. One that fails is taken back when it was to be new.
 func (h *Harness) pause(ctx context.Context, name, root, owner string) (pauseMade, error) {
-	defer h.pauses.changing.lock(name)()
+	defer h.pauses.changing.Lock(name)()
 	return h.pauseLocked(ctx, name, root, owner)
 }
 

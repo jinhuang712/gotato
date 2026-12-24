@@ -51,7 +51,7 @@ type deskPause struct {
 // new of the pause is then taken back everywhere.
 // [LIMITATION] desk is of this Daemon alone: a pause sent here and a resume sent to another Daemon at the same moment can leave a part paused, which either of them settles when it is asked again.
 func (h *Harness) pauseDesk(ctx context.Context, root string) error {
-	defer h.pauses.desk.lock(root)()
+	defer h.pauses.desk.Lock(root)()
 	// [CONCURRENCY] keep Status.Paused quiet until every peer agrees, and pause a remote root last, so no peer can auto-join a pause that rolls back.
 	releasePending := h.pauses.holdPending(personHold(root))
 	defer releasePending()
@@ -149,7 +149,7 @@ type peerResume struct {
 // afresh so no helper that woke before root lifted can escape resume; one
 // failure does not keep the rest from going on.
 func (h *Harness) resumeDesk(ctx context.Context, root string) error {
-	defer h.pauses.desk.lock(root)()
+	defer h.pauses.desk.Lock(root)()
 	h.look(ctx)
 	rootSocket := h.runElsewhere(root).socket
 	var here error
@@ -208,7 +208,7 @@ func finishResumeDesk(here error, peers peerResume) error {
 // here, went idle: here, and what other Daemons hold of it.
 // [LIMITATION] a Daemon that is killed tells the others nothing, so what they hold for its root stays paused until a resume.
 func (h *Harness) leaveDesk(root string) {
-	defer h.pauses.desk.lock(root)()
+	defer h.pauses.desk.Lock(root)()
 	if !h.liftClosing(personHold(root)) {
 		return
 	}

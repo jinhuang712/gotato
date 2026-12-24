@@ -16,9 +16,9 @@ import (
 // nothing.
 func (h *Harness) detachHelper(ctx context.Context, parentID, childID string) error {
 	// [CONCURRENCY] a delivery holds this lock too, and takes the parent's sessionLife after it to wake it, so both take them in this order.
-	defer h.reports.turns.lock(childID)()
+	defer h.reports.turns.Lock(childID)()
 	// [DATA-LOSS] deleting the parent holds this lock from listing its helpers to deleting them, so none leaves in between and is deleted all the same.
-	defer h.sessionLife.lock(parentID)()
+	defer h.sessionLife.Lock(parentID)()
 	if err := h.checkDetach(ctx, parentID, childID); err != nil {
 		return err
 	}

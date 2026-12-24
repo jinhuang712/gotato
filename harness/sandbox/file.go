@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
+	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -40,7 +41,7 @@ type file struct {
 	// scratch is the Scratchpad when the file lies in it, or "".
 	scratch string
 	// changing holds the files that a call changes now, for all Sessions.
-	changing *pathLocks
+	changing *keylock.Locks
 }
 
 // file is the file that path names in a call of session, whose workspace is ws.
@@ -133,7 +134,7 @@ type change struct {
 func (f file) change(edit func(old string, err error) (now, failure string)) (change, string) {
 	path, err := atomicfile.Resolve(f.path)
 	if err == nil {
-		defer f.changing.lock(path)()
+		defer f.changing.Lock(path)()
 	}
 	var old []byte
 	var seen fs.FileInfo

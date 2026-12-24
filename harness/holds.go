@@ -6,6 +6,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -57,7 +58,7 @@ type pauses struct {
 	begun map[string]models.RunID
 	// changing lets one change of a pause at a time reach the Runner, which mu
 	// is not held for.
-	changing keyedLocker
+	changing keylock.Locks
 	// detaching are the helpers that are being made independent. No pause of the
 	// Session one leaves takes hold of it meanwhile.
 	detaching map[string]bool
@@ -69,7 +70,7 @@ type pauses struct {
 	// desk lets one change of a person's pause of a Session at a time reach this
 	// Daemon and the others. It is taken before changing, and never for a request
 	// that another Daemon sent.
-	desk  keyedLocker
+	desk  keylock.Locks
 	watch coalescer
 }
 

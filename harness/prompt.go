@@ -158,7 +158,7 @@ func (h *Harness) chooseModel(s setup, run *plannedRun, f facts) error {
 // Record epoch seen during plan and refreshes all authoritative Session facts
 // (workspace, versions, model) from the Store under the scope lock.
 func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (facts, error) {
-	unlock := h.sessionLife.lock(id)
+	unlock := h.sessionLife.Lock(id)
 	defer unlock()
 	f, err := h.readFacts(ctx, id)
 	if err != nil {

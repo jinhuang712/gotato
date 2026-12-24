@@ -282,7 +282,7 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 		"it is refused before it waits its turn": func(t *testing.T, c *deleteCluster) {
 			t.Helper()
 			c.claims(t)
-			unlock := sync.OnceFunc(c.other.h.sessionLife.lock(c.parent))
+			unlock := sync.OnceFunc(c.other.h.sessionLife.Lock(c.parent))
 			defer unlock()
 			select {
 			case got := <-c.deletes(t):
@@ -293,10 +293,10 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 		},
 		"the writer claims it while the delete waits": func(t *testing.T, c *deleteCluster) {
 			t.Helper()
-			unlock := sync.OnceFunc(c.other.h.sessionLife.lock(c.parent))
+			unlock := sync.OnceFunc(c.other.h.sessionLife.Lock(c.parent))
 			defer unlock()
 			answers := c.deletes(t)
-			testkit.Eventually(t, "the delete to wait its turn", func() bool { return c.other.h.sessionLife.users(c.parent) == 2 })
+			testkit.Eventually(t, "the delete to wait its turn", func() bool { return c.other.h.sessionLife.Users(c.parent) == 2 })
 			c.claims(t)
 			unlock()
 			c.notWriter(t, <-answers)

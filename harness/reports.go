@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -46,7 +47,7 @@ type report struct {
 // helper was detached or deleted, or another gave it.
 type reports struct {
 	// turns lets one delivery or detach of a helper go at a time.
-	turns keyedLocker
+	turns keylock.Locks
 
 	mu sync.Mutex
 	of map[string]*report

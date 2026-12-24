@@ -71,9 +71,9 @@ func TestLeavePausesKeepsAPauseThatCameSince(t *testing.T) {
 			p.calling("near")
 			p.pause(main)
 			name, changing := personHold(main), &p.h.pauses.changing
-			unlock := changing.lock(name)
+			unlock := changing.Lock(name)
 			p.open("main")
-			testkit.Eventually(t, "the lift to wait its turn", func() bool { return changing.users(name) == 2 })
+			testkit.Eventually(t, "the lift to wait its turn", func() bool { return changing.Users(name) == 2 })
 			ctx, leave := context.WithCancel(t.Context())
 			defer leave()
 			if fails {
@@ -84,7 +84,7 @@ func TestLeavePausesKeepsAPauseThatCameSince(t *testing.T) {
 			if fails != errors.Is(err, context.Canceled) || made.isNew == fails || !made.renewed() {
 				t.Fatalf("the new pause = %+v, %v", made, err)
 			}
-			testkit.Eventually(t, "the lift to be over", func() bool { return changing.users(name) == 0 })
+			testkit.Eventually(t, "the lift to be over", func() bool { return changing.Users(name) == 0 })
 			if fails {
 				if keys := p.heldBy(near); len(keys) != 0 {
 					t.Errorf("the helper is held by %q", keys)
@@ -165,7 +165,7 @@ func TestLeavePausesTriesAgainOnlyWhileThePauseIsOver(t *testing.T) {
 		return p.h.pauses.retrying[name]
 	}
 	testkit.Eventually(t, "the retry", retries)
-	unlock := p.h.pauses.changing.lock(name)
+	unlock := p.h.pauses.changing.Lock(name)
 	records.probe(downFor(""))
 	made, err := p.h.pauseLocked(t.Context(), name, main, "")
 	unlock()
@@ -204,7 +204,7 @@ func TestAFailedPauseLeavesTheAgentsPauseToItsOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer p.h.unreserve(main)
-	unlock := p.h.pauses.changing.lock(name)
+	unlock := p.h.pauses.changing.Lock(name)
 	defer unlock()
 	records.probe(downFor(""))
 	canceled, cancel := context.WithCancel(t.Context())

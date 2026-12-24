@@ -47,7 +47,7 @@ func (h *Harness) rename(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Harness) applyPersonTitle(id, title string) error {
-	defer h.storing.lock(id)()
+	defer h.storing.Lock(id)()
 	return h.change(id, map[string]string{
 		contract.SessionTitle:   title,
 		contract.SessionTitleBy: contract.TitleByPerson,

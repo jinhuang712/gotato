@@ -30,7 +30,7 @@ func (h *Harness) createSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if request.ID != "" {
-		defer h.sessionLife.lock(request.ID)()
+		defer h.sessionLife.Lock(request.ID)()
 	}
 	info, err := h.runner.CreateSession(r.Context(), host.CreateSessionRequest{
 		ID:       request.ID,

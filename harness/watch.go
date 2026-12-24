@@ -122,7 +122,7 @@ func (h *Harness) onSessionDeleted(id string, deletedAt time.Time) {
 	}
 	// [LIVENESS] beside the watch, which reads every Session: Config.Forget may be slow, and so may who makes a Session under the ID.
 	h.letters.Go(func() {
-		defer h.sessionLife.lock(id)()
+		defer h.sessionLife.Lock(id)()
 		if h.isMadeAnew(id, deletedAt) {
 			h.hub.send(contract.NoticeSessions)
 			return

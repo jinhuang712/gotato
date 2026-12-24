@@ -18,6 +18,7 @@ import (
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
@@ -216,12 +217,12 @@ type Harness struct {
 	// storing lets one write at a time store what is new of a Session, so an older
 	// title cannot overwrite a newer one, without blocking unrelated Sessions on
 	// store I/O.
-	storing keyedLocker
+	storing keylock.Locks
 	// letters are the goroutines that hand the post office a letter the
 	// watch found, store a title, or clean up after a deleted Session. Only the
 	// watch or request cleanup adds one, and Close waits once it is over.
 	letters        sync.WaitGroup
-	sessionLife    keyedLocker
+	sessionLife    keylock.Locks
 	fileSweeper    coalescer
 	scratchSweeper coalescer
 

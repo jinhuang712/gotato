@@ -62,7 +62,7 @@ func (h *Harness) applySessionWorkspace(ctx context.Context, id, target string) 
 		return contract.SessionInfo{}, err
 	}
 	defer unlockScope()
-	defer h.sessionLife.lock(id)()
+	defer h.sessionLife.Lock(id)()
 
 	if h.isAdmitted(id) {
 		return contract.SessionInfo{}, host.ErrBusy

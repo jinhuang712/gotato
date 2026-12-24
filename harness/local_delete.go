@@ -103,7 +103,7 @@ func (h *Harness) deleting(next http.HandlerFunc) http.HandlerFunc {
 			WriteError(w, err)
 			return
 		}
-		defer h.sessionLife.lock(id)()
+		defer h.sessionLife.Lock(id)()
 		// [CONCURRENCY] a request canceled while it waited for the last Run or for this lock changes no schedule and deletes nothing.
 		if err := r.Context().Err(); err != nil {
 			WriteError(w, err)
@@ -151,7 +151,7 @@ func (h *Harness) cleanUpDeleted(id string) {
 // forgetDeleted drops what is kept here of a Session that was deleted elsewhere,
 // at asked or later. Who deleted it stops its tasks and sweeps its folders.
 func (h *Harness) forgetDeleted(id string, asked time.Time) {
-	defer h.sessionLife.lock(id)()
+	defer h.sessionLife.Lock(id)()
 	if !h.isMadeAnew(id, asked) {
 		h.dropDeleted(id)
 	}

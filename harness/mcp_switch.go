@@ -62,7 +62,7 @@ func (h *Harness) setSessionMCPServer(w http.ResponseWriter, r *http.Request) {
 func (h *Harness) switchMCPServer(ctx context.Context, id string, request contract.SetSessionMCPServer) ([]string, error) {
 	h.settle(ctx, id)
 	// [CONCURRENCY] a Run that starts reads the facts under this lock, so it cannot put those from before the switch back.
-	defer h.sessionLife.lock(id)()
+	defer h.sessionLife.Lock(id)()
 	f, err := h.factsNow(ctx, id)
 	if err != nil {
 		return nil, err

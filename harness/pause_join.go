@@ -49,7 +49,7 @@ func (p holdPreparer) PrepareTurn(ctx context.Context, pending core.PendingTurn)
 // joinPause holds run, of the first Session of line, under the pause name while
 // that holds a Session of line.
 func (h *Harness) joinPause(ctx context.Context, name string, line []string, run models.RunID) error {
-	defer h.pauses.changing.lock(name)()
+	defer h.pauses.changing.Lock(name)()
 	// [CONCURRENCY] the pause may have been lifted before this had its turn, and would then never be again.
 	if !slices.Contains(h.pauses.over(line), name) {
 		return nil
@@ -62,7 +62,7 @@ func (h *Harness) joinPause(ctx context.Context, name string, line []string, run
 // here too, so its resume, and the end of root, reach this Daemon as any other.
 func (h *Harness) joinDesk(ctx context.Context, root, id string, run models.RunID) error {
 	name := personHold(root)
-	defer h.pauses.changing.lock(name)()
+	defer h.pauses.changing.Lock(name)()
 	// [CONCURRENCY] asked fresh under changing: a resume before the answer shows in it, a transient failure never confirms a stale cache, and a resume after waits for its turn.
 	paused, err := h.confirmPeerPaused(ctx, root)
 	if err != nil || !paused {

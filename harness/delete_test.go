@@ -203,16 +203,12 @@ func deleteCanceledWhileLocked(t *testing.T) {
 		_, ok := r.scheduled(info.ID)
 		return ok
 	}
-	unlock := sync.OnceFunc(r.h.sessionLife.lock(id))
+	unlock := sync.OnceFunc(r.h.sessionLife.Lock(id))
 	t.Cleanup(unlock)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	status := r.serveDelete(ctx, id)
-	testkit.Eventually(t, "the delete to wait for the lock", func() bool {
-		r.h.sessionLife.mu.Lock()
-		defer r.h.sessionLife.mu.Unlock()
-		return r.h.sessionLife.locks[id].refs == 2
-	})
+	testkit.Eventually(t, "the delete to wait for the lock", func() bool { return r.h.sessionLife.Users(id) == 2 })
 	cancel()
 	unlock()
 	answersCanceled(t, status)
