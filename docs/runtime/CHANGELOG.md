@@ -122,6 +122,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: The bound in bytes holds the kept tail only of a compaction that the bytes made due or that follows a refusal as too long. Any other keeps what the Cutter or `KeepMessages` says, large images too.
 - Fixed: A Trigger that failed is not asked again in the same Turn.
 - Fixed: A Session of a model whose facts say `ThinkingBinding` goes on after a compaction at a provider that cannot be asked to drop reasoning. The kept Messages lose their reasoning, as they do with `RoundReasoning`; they kept it, and the provider refused every later request.
+- Added: `Compactor.MaxTranscriptBytes` tells a compaction the byte limit of the transcript, for a Session built without a Runner whose `Limits` set another than the default. A Runner sets it from the Agent's `Limits`.
 
 <a id="runtime-changelog-go"></a>
 ### Go

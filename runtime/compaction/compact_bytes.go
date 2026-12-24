@@ -1,6 +1,7 @@
 package compaction
 
 import (
+	"cmp"
 	"encoding/base64"
 
 	"github.com/jinhuang712/gotato/core"
@@ -23,20 +24,9 @@ const (
 	tailBytesDivisor = 4
 )
 
-// boundedBy is c for a Session whose transcript is held to limit bytes; 0 is
-// the default.
-func boundedBy(c Compactor, limit uint64) Compactor {
-	c.transcriptBytes = limit
-	return c
-}
-
 // byteBound is the most bytes the Session's transcript may hold.
-// [LIMITATION] a Session built without a host.Runner does not say which bound its own Limits set, so a compaction then goes by the default.
 func (c Compactor) byteBound() uint64 {
-	if c.transcriptBytes == 0 {
-		return core.DefaultLimits().MaxTranscriptBytes
-	}
-	return c.transcriptBytes
+	return cmp.Or(c.MaxTranscriptBytes, core.DefaultLimits().MaxTranscriptBytes)
 }
 
 // pastBytes reports whether the Context r holds so much of the bound that a

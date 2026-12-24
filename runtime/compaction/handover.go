@@ -6,6 +6,5 @@ import "github.com/jinhuang712/gotato/internal/hostlink"
 // compaction sets them in internal/hostlink.
 func init() {
 	hostlink.DescribeCompaction = describe
-	hostlink.BoundCompactor = boundedBy
 	hostlink.SameRecord = sameRecord
 }

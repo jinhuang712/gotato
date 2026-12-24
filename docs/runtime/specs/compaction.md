@@ -197,7 +197,7 @@ soft   ┼ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ �
 
 An overflow is the provider saying no, so it can happen below the ceiling when the size estimate was low. A Turn compacts at most once, so if the retry is refused again the Run ends instead of looping. A merge that fails after a Segment was closed does not end it: the shorter request is sent. If the entire tail must stay, the Runtime can still merge the oldest Segments. It uses the smaller of the policy budget and any limit the refusal names, converted at the measured or saved token rate. The Segments have a budget of their own, and a Run's first Turn that finds them past it merges alone (`past_budget`).
 
-A transcript is also bounded in bytes (`Limits.MaxTranscriptBytes`), which images reach long before the window is full. Past half of the bound a Context is due as `past_ceiling`, and the kept tail takes at most a quarter of it, but never less than a Run's last Turn.
+A transcript is also bounded in bytes (`Limits.MaxTranscriptBytes`), which images reach long before the window is full. A Runner gives a compaction the Agent's bound, and a program that installs `AutoCompact` itself sets it as `Compactor.MaxTranscriptBytes`. Past half of the bound a Context is due as `past_ceiling`, and the kept tail takes at most a quarter of it, but never less than a Run's last Turn.
 
 The ceiling is the model's window less a reserve, unless the Agent sets its own. A negative ceiling turns the size trigger off, and with no window and no ceiling only an overflow compacts.
 

@@ -92,7 +92,6 @@ var (
 // same way.
 var (
 	describeCompaction = hostlink.DescribeCompaction.(func(*compaction.AutoCompactor, *record.Report, models.ModelRequest))
-	boundCompactor     = hostlink.BoundCompactor.(func(compaction.Compactor, uint64) compaction.Compactor)
 	sameRecord         = hostlink.SameRecord.(func(context.Context, compaction.EntryLog, string, string) (bool, error))
 )
 

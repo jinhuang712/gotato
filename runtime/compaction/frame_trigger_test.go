@@ -128,7 +128,7 @@ func TestATriggerThatFailedIsAskedOncePerTurn(t *testing.T) {
 		Parts: []models.ContentPart{{Kind: models.ContentKindImage, MIMEType: "image/png", Data: make([]byte, 600_000)}}}, 1)
 	asked := 0
 	broken := triggerFunc(func(compaction.TurnState) (core.CompactionWhy, bool) { asked++; panic("no trigger") })
-	auto := compaction.AutoCompact(f.rec, compaction.BoundedBy(compaction.Compactor{Trigger: broken}, 1<<20))
+	auto := compaction.AutoCompact(f.rec, compaction.Compactor{Trigger: broken, MaxTranscriptBytes: 1 << 20})
 	for _, overflow := range []bool{false, true} {
 		if prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "r1", Turn: 1, Overflow: overflow}); err != nil || prepared.Changed {
 			t.Fatalf("prepare = %+v, %v, want nothing to close", prepared, err)

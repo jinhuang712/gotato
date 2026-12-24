@@ -61,9 +61,12 @@ type Compactor struct {
 	// written keeps its words.
 	ThroughCall bool
 
-	// transcriptBytes is the bound of the Session's transcript, which
-	// host.Runner sets (boundedBy); 0 is the default one.
-	transcriptBytes uint64
+	// MaxTranscriptBytes is the bound of the Session's transcript
+	// (core.Limits.MaxTranscriptBytes), which a compaction keeps the Context
+	// from. 0 is the default bound. host.Runner sets it from the Agent's
+	// Limits, whatever the profile holds; a program that installs AutoCompact
+	// itself sets it as it sets the Limits.
+	MaxTranscriptBytes uint64
 }
 
 func (c Compactor) trigger() Trigger {

@@ -38,7 +38,7 @@ func TestTheBytesOfAContextAreTheFramesToHold(t *testing.T) {
 					Parts: []models.ContentPart{{Kind: models.ContentKindImage, MIMEType: "image/png", Data: make([]byte, 90_000)}}}, i)
 			}
 			f.user("next", "go on", 60)
-			auto := compaction.AutoCompact(f.rec, compaction.BoundedBy(compaction.Compactor{Trigger: tc.trigger, Cut: tc.cut}, 1<<20))
+			auto := compaction.AutoCompact(f.rec, compaction.Compactor{Trigger: tc.trigger, Cut: tc.cut, MaxTranscriptBytes: 1 << 20})
 			prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "next", Turn: 1, Overflow: tc.overflow})
 			if err != nil || prepared.Changed != tc.closes {
 				t.Fatalf("prepare = %+v, %v, want a compaction: %v", prepared, err, tc.closes)
@@ -65,7 +65,7 @@ func TestACompactionUnderTheBytesKeepsThePicturesOfItsTail(t *testing.T) {
 			asked.RunID, asked.Parts = "r2", append(asked.Parts, picture, picture, picture)
 			f.commit(asked, 3)
 			f.reply("r2", "the second is sharper", 4)
-			mustCompact(t, f.rec, compaction.BoundedBy(compaction.Compactor{}, 1<<20), cfg)
+			mustCompact(t, f.rec, compaction.Compactor{MaxTranscriptBytes: 1 << 20}, cfg)
 			if tail := f.rec.Tail(); len(tail) != 2 || len(tail[0].Parts) != 4 {
 				t.Errorf("the tail holds %d Messages, want the question with its pictures and the reply", len(tail))
 			}

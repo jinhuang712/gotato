@@ -19,8 +19,8 @@ import (
 // KeepMessages, MinTokens and a Recap writer, which like the Agent's gets the
 // Agent's model when it names none. When the Agent's Model is sent only the
 // current Round's reasoning (ModelFacts.RoundReasoning), or refuses reasoning
-// under another prefix (ModelFacts.ThinkingBinding), the kept Messages lose their
-// reasoning.
+// under another prefix (ModelFacts.ThinkingBinding), the kept Messages lose
+// their reasoning.
 //
 // A draining Runner refuses it with ErrDraining (not run): it would claim an
 // idle Session for the length of a compaction, after the Instance said it
@@ -104,8 +104,8 @@ const defaultSoftCeilingTokens = 400_000
 // facts: with the Model's window, when policy states none, and with a soft
 // ceiling, which is policy's own, else the Model's price tier, else 400K tokens
 // when the ceiling is higher, and without the reasoning that the Model's facts
-// say is not taken back. A service reads it to show at which size its
-// Sessions are compacted.
+// say is not taken back. A service reads it to show at which size its Sessions
+// are compacted.
 func CompactPolicyFor(policy compaction.CompactPolicy, facts models.ModelFacts) compaction.CompactPolicy {
 	policy.DropReasoning = policy.DropReasoning || facts.RoundReasoning || facts.ThinkingBinding
 	if policy.WindowTokens <= 0 {
@@ -126,8 +126,9 @@ func CompactPolicyFor(policy compaction.CompactPolicy, facts models.ModelFacts) 
 // the Agent's Sessions have the read tools.
 func compactorFor(agent profile.AgentProfile) compaction.Compactor {
 	compactor := agent.Compact
+	compactor.MaxTranscriptBytes = 0
 	if agent.Limits != nil {
-		compactor = boundCompactor(compactor, agent.Limits.MaxTranscriptBytes)
+		compactor.MaxTranscriptBytes = agent.Limits.MaxTranscriptBytes
 	}
 	compactor.ThroughCall = readsThroughCall(agent)
 	compactor.CompactPolicy = CompactPolicyFor(compactor.CompactPolicy, agent.Model.Config().Facts)
