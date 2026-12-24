@@ -1,10 +1,6 @@
 package harness
 
-import (
-	"net/http"
-
-	"github.com/jinhuang712/gotato/harness/contract"
-)
+import "net/http"
 
 // signIn answers POST RouteProviderSignIn: it starts the sign-in, which
 // goes on until the Daemon ends, and answers its URL at once.
@@ -24,7 +20,7 @@ func (h *Harness) signIn(w http.ResponseWriter, r *http.Request) {
 // the Clients when it connected the provider.
 func (h *Harness) signedIn(id string, seq int, err error) {
 	if h.signIns.end(id, seq, err) && err == nil {
-		h.hub.send(contract.NoticeCatalog)
+		h.tellCatalog()
 	}
 }
 

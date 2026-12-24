@@ -24,8 +24,10 @@ type Models interface {
 	Provider(id string) (contract.ProviderModels, bool)
 	// Choose finds the model of an ID on a connected provider: its whole ID,
 	// and the effort it is given, which is effort when it takes it and else
-	// its own. ok is false when no connected provider has it.
-	Choose(id, effort string) (model, chosen string, ok bool)
+	// its own. The model is empty when no connected provider has it. The error
+	// is the refusal of a Run while it is not known whether one has it, such as
+	// before a broken file of the person's was ever read.
+	Choose(id, effort string) (model, chosen string, err error)
 	// Model is the model of a whole ID and an effort.
 	Model(id, effort string) models.Model
 	// SoftCeiling is the soft ceiling the person states for the model of an

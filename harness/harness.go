@@ -12,7 +12,6 @@ import (
 	"net/http"
 	"path/filepath"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
@@ -192,7 +191,7 @@ type Harness struct {
 
 	watched chan struct{}
 
-	// sessions, signIns, registered, keySeen, localDeletes and settler are apart:
+	// sessions, signIns, registered, told, localDeletes and settler are apart:
 	// each guards itself.
 	// [CONCURRENCY] the mu of each is a leaf that takes no other. Only the lock of one Session in settler is held while sessionBook.mu is taken, never the other way round.
 
@@ -202,8 +201,8 @@ type Harness struct {
 	signIns signInBook
 	// registered are the profiles as they were last registered in profiles.
 	registered profileBook
-	// keySeen says whether the last look found a key (checkKey).
-	keySeen atomic.Bool
+	// told is what the Clients know of the person's models (seeCatalog).
+	told toldCatalog
 	// localDeletes are the deletes served here whose event the watch has yet
 	// to see.
 	localDeletes localDeletes
@@ -264,7 +263,7 @@ func New(cfg Config) (*Harness, error) {
 		return nil, err
 	}
 	setup := h.setup()
-	h.keySeen.Store(h.hasKey(setup))
+	h.told.takes(setup.Catalog)
 	if err := h.openStore(); err != nil {
 		return nil, err
 	}

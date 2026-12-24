@@ -64,7 +64,7 @@ func (h *Harness) addProvider(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	h.hub.send(contract.NoticeCatalog)
+	h.tellCatalog()
 	WriteJSON(w, http.StatusCreated, info)
 }
 
@@ -75,6 +75,6 @@ func (h *Harness) changed(w http.ResponseWriter, err error) {
 		WriteError(w, err)
 		return
 	}
-	h.hub.send(contract.NoticeCatalog)
+	h.tellCatalog()
 	w.WriteHeader(http.StatusNoContent)
 }

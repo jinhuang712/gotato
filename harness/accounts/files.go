@@ -15,26 +15,32 @@ import (
 )
 
 // files are the person's files in the configuration directory, and the
-// environment, which counts before the key file.
+// environment, which counts before the key file. Of a file that cannot be read,
+// such as one in the middle of an edit, what it said last stays.
 type files struct {
 	// dir is the directory. Empty has no file, and refuses every change.
 	dir    string
 	getenv func(string) string
+
+	// lastModels, lastKeys and lastSignIn are the readings of the files.
+	lastModels settingsfile.Kept[modelsReading]
+	lastKeys   settingsfile.Kept[map[string]string]
+	lastSignIn settingsfile.Kept[signInRecord]
 }
 
 // filesIn are the files of dir; a nil getenv is os.Getenv.
-func filesIn(dir string, getenv func(string) string) files {
+func filesIn(dir string, getenv func(string) string) *files {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	return files{dir: dir, getenv: getenv}
+	return &files{dir: dir, getenv: getenv}
 }
 
 // keys is the key file.
-func (f files) keys() settingsfile.File { return settingsfile.In(f.dir, contract.KeyFile) }
+func (f *files) keys() settingsfile.File { return settingsfile.In(f.dir, contract.KeyFile) }
 
 // models is the models file.
-func (f files) models() settingsfile.File { return settingsfile.In(f.dir, contract.ModelsFile) }
+func (f *files) models() settingsfile.File { return settingsfile.In(f.dir, contract.ModelsFile) }
 
 // stated is what the files say at one moment.
 type stated struct {
@@ -42,39 +48,61 @@ type stated struct {
 	keys     keys
 	// signIn is the sign-in with ChatGPT, nil with no directory to keep one in.
 	signIn *signInRecord
+	// unknown is why nothing is known of the settings, and unknownKeys why a
+	// key or a sign-in may be there that is not known. Each refuses what needs
+	// it, and is nil once its files were read.
+	unknown, unknownKeys error
 	// problems are what could not be read of the files.
 	problems []string
 }
 
-// read reads every file. One that cannot be read is a problem, and the rest
-// still counts.
-func (f files) read() stated {
-	doc, err := f.models().Read()
-	if err != nil {
-		return f.with(settings{}, err)
-	}
-	s, err := settingsOf(doc)
-	if err == nil {
-		err = unreadKey(doc)
-	}
-	if err != nil {
-		err = fmt.Errorf("%s: %w", f.models().Path(), err)
-	}
-	return f.with(s, err)
+// modelsReading is a reading of the models file.
+type modelsReading struct {
+	settings settings
+	// unread names what the file states and settings does not have, nil for
+	// nothing. The rest still counts.
+	unread error
 }
 
-// with is what the files say when the models file states s; unread is what
-// could not be read of it.
-func (f files) with(s settings, unread error) stated {
-	out := stated{settings: s, keys: keys{getenv: f.getenv}}
-	var keysErr, signInErr error
-	out.keys.file, keysErr = f.readKeys()
-	if f.dir != "" {
-		var signIn signInRecord
-		signIn, signInErr = signInFileIn(f.dir).read()
-		out.signIn = &signIn
+// read reads every file. One that cannot be read is a problem, and the rest
+// still counts.
+func (f *files) read() stated {
+	now := f.lastModels.Read(f.readModels)
+	out := f.with(now.Value.settings, cmp.Or(now.Problem, now.Value.unread))
+	out.unknown = now.Unknown
+	return out
+}
+
+// readModels reads the models file.
+func (f *files) readModels() (modelsReading, error) {
+	doc, err := f.models().Read()
+	if err != nil {
+		return modelsReading{}, err
 	}
-	for _, err := range []error{keysErr, unread, signInErr} {
+	named := func(err error) error { return fmt.Errorf("%s: %w", f.models().Path(), err) }
+	s, err := settingsOf(doc)
+	if err != nil {
+		return modelsReading{}, named(err)
+	}
+	out := modelsReading{settings: s}
+	if err := unreadKey(doc); err != nil {
+		out.unread = named(err)
+	}
+	return out, nil
+}
+
+// with is what the files say when the models file states s; problem is what is
+// wrong with that file.
+func (f *files) with(s settings, problem error) stated {
+	keyFile := f.lastKeys.Read(f.readKeys)
+	out := stated{settings: s, keys: keys{getenv: f.getenv, file: keyFile.Value}, unknownKeys: keyFile.Unknown}
+	var signInProblem error
+	if f.dir != "" {
+		signIn := f.lastSignIn.Read(signInFileIn(f.dir).read)
+		out.signIn, signInProblem = &signIn.Value, signIn.Problem
+		out.unknownKeys = cmp.Or(out.unknownKeys, signIn.Unknown)
+	}
+	for _, err := range []error{keyFile.Problem, problem, signInProblem} {
 		if err != nil {
 			out.problems = append(out.problems, err.Error())
 		}
@@ -82,8 +110,13 @@ func (f files) with(s settings, unread error) stated {
 	return out
 }
 
+// key is the value of a variable, in the environment or else in the key file.
+func (f *files) key(variable string) string {
+	return keys{getenv: f.getenv, file: f.lastKeys.Read(f.readKeys).Value}.of(variable)
+}
+
 // readKeys are the values of the variables the key file names.
-func (f files) readKeys() (map[string]string, error) {
+func (f *files) readKeys() (map[string]string, error) {
 	text, err := f.keys().Text()
 	if err != nil {
 		return nil, err

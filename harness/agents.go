@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -38,15 +40,19 @@ func (h *Harness) setup() setup { return setup{h.models.Catalog()} }
 // choose picks the model and effort of a Run: the Prompt's, else what the
 // Session used last, else the defaults. It refuses a model no connected
 // provider has, and an effort the Prompt names that the model does not
-// take; an effort it did not name becomes one the model takes.
+// take; an effort it did not name becomes one the model takes. While it is not
+// known what the person has, nothing is picked for them.
 func (h *Harness) choose(s setup, f facts, p contract.Prompt) (model, effort string, err error) {
 	id := cmp.Or(p.Model, f.model, s.DefaultModel)
-	if id == "" && h.cfg.Models != nil {
-		// Without Models the Harness has Config.NewModel, which takes an empty ID.
-		return "", "", errNoKey
+	model, effort, err = h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.DefaultEffort))
+	if err != nil {
+		return "", "", err
 	}
-	model, effort, ok := h.models.Choose(id, cmp.Or(p.Effort, f.effort, s.DefaultEffort))
-	if !ok {
+	// Without Models the Harness has Config.NewModel, which takes an empty ID.
+	if model == "" && h.cfg.Models != nil {
+		if id == "" || !h.hasKey(s) {
+			return "", "", errNoKey
+		}
 		return "", "", models.ErrorOf(models.CodeInvalidArgument, "harness: model "+id+" is not offered")
 	}
 	if p.Effort != "" && effort != p.Effort {
@@ -123,10 +129,8 @@ func (h *Harness) shownModel(model string) string {
 	if model == "" || strings.Contains(model, "/") {
 		return model
 	}
-	if whole, _, ok := h.models.Choose(model, ""); ok {
-		return whole
-	}
-	return model
+	whole, _, _ := h.models.Choose(model, "")
+	return cmp.Or(whole, model)
 }
 
 // ensureProfile registers the profile of a model and an effort the first time
@@ -261,13 +265,33 @@ func (h *Harness) buildModel(model, effort string) (models.Model, error) {
 // connected provider.
 func (h *Harness) hasKey(s setup) bool { return h.cfg.NewModel != nil || s.KeySet }
 
-// checkKey is hasKey, and tells the Clients that the catalog changed when it
-// finds a key that was missing, or misses one that was there.
-func (h *Harness) checkKey(s setup) bool {
-	has := h.hasKey(s)
-	// [CONCURRENCY] one swap reads and sets it, so of two requests that find the same change one tells the Clients.
-	if h.keySeen.Swap(has) != has {
+// toldCatalog is the person's models as the Clients were last told of them.
+type toldCatalog struct {
+	mu   sync.Mutex
+	last contract.Catalog
+}
+
+// takes keeps now, and reports whether it says something else than before.
+func (t *toldCatalog) takes(now contract.Catalog) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	// [CONCURRENCY] compared and kept in one step, so of two requests that find the same change one tells the Clients.
+	changed := !reflect.DeepEqual(t.last, now)
+	t.last = now
+	return changed
+}
+
+// seeCatalog tells the Clients that the catalog changed when s, a reading of
+// the person's models, says something else than they were told: a file was
+// changed by hand, or a sign-in ended.
+func (h *Harness) seeCatalog(s setup) {
+	if h.told.takes(s.Catalog) {
 		h.hub.send(contract.NoticeCatalog)
 	}
-	return has
+}
+
+// tellCatalog tells the Clients of a change of the catalog that was made here.
+func (h *Harness) tellCatalog() {
+	h.told.takes(h.setup().Catalog)
+	h.hub.send(contract.NoticeCatalog)
 }

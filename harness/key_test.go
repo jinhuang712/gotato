@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -122,6 +123,40 @@ func TestAChangedKeyIsUsedByTheNextRun(t *testing.T) {
 	}
 	if got := seen.all(); len(got) != 2 || got[0] != "first" || got[1] != "second" {
 		t.Errorf("the provider saw the keys %q, want first then second", got)
+	}
+}
+
+// A file changed by hand tells the Clients at the next Prompt, whatever other
+// provider is connected; what they were told already is not told again.
+func TestAKeyRemovedByHandIsTold(t *testing.T) {
+	t.Parallel()
+	r, dir := keyRig(t, &keys{})
+	writeFile(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\nDEEPSEEK_API_KEY=k\n")
+	r.catalogOf()
+	s := r.create(t.TempDir())
+	kinds := r.notices()
+	writeFile(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "anthropic/claude-haiku-5-5"}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s, want 202", status, code)
+	}
+	expect(t, kinds, contract.NoticeCatalog, "once a key is gone")
+	if r.h.told.takes(r.h.setup().Catalog) {
+		t.Error("the Clients were not told of the catalog as it is")
+	}
+}
+
+// A Prompt while the models file was never read well is refused with the file's
+// problem, though a key is there; the Daemon starts all the same.
+func TestAPromptOnABrokenModelsFileIsRefused(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFile(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
+	writeFile(t, dir, contract.ModelsFile, `{"default": `)
+	r := newRig(t, nil, func(cfg *testConfig) { cfg.NewModel, cfg.Getenv, cfg.GlobalDir = nil, testEnv{}.get, dir })
+	s := r.create(t.TempDir())
+	status, answer := r.raw(http.MethodPost, path(contract.RoutePrompt, s.ID), contract.Prompt{Text: "hi"})
+	if status != http.StatusBadRequest || !strings.Contains(string(answer), contract.ModelsFile) || !strings.Contains(string(answer), `"not_run":true`) {
+		t.Errorf("prompt = %d %s, want a refusal that names the file", status, answer)
 	}
 }
 

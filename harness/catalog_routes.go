@@ -21,15 +21,16 @@ func (h *Harness) refreshCatalog(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, &models.RuntimeError{Code: models.CodeModelFailure, Message: err.Error(), NotRun: true, Retryable: true})
 		return
 	}
-	h.hub.send(contract.NoticeCatalog)
+	h.tellCatalog()
 	WriteJSON(w, http.StatusOK, h.describe(r.URL.Query().Get("workspace")))
 }
 
 // describe is the Catalog of a workspace.
 func (h *Harness) describe(workspace string) contract.Catalog {
 	setup := h.setup()
+	h.seeCatalog(setup)
 	catalog := setup.Catalog
-	catalog.KeySet, catalog.Workspace = h.checkKey(setup), workspace
+	catalog.KeySet, catalog.Workspace = h.hasKey(setup), workspace
 	if h.cfg.Describe != nil {
 		var problems []string
 		catalog.Rules, catalog.Skills, problems = h.cfg.Describe(workspace)

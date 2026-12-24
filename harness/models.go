@@ -21,11 +21,11 @@ func (factoryModels) Provider(string) (contract.ProviderModels, bool) {
 	return contract.ProviderModels{}, false
 }
 
-func (factoryModels) Choose(id, effort string) (model, chosen string, ok bool) {
+func (factoryModels) Choose(id, effort string) (model, chosen string, err error) {
 	if strings.Contains(effort, contract.ProfileSeparator) {
-		return id, "", true
+		return id, "", nil
 	}
-	return id, effort, true
+	return id, effort, nil
 }
 
 // Model is never called: Harness builds every model via Config.NewModel.

@@ -233,9 +233,7 @@ func (h *Harness) plan(ctx context.Context, id string, p contract.Prompt) (plann
 		return plannedRun{}, errRememberDisabled
 	}
 	setup := h.setup()
-	if !h.checkKey(setup) {
-		return plannedRun{}, errNoKey
-	}
+	h.seeCatalog(setup)
 	h.settle(ctx, id)
 	f, err := h.readFacts(ctx, id)
 	if err != nil {

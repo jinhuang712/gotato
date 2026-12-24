@@ -36,7 +36,7 @@ type Config struct {
 // providers and choices as the files stand on each call, the models built
 // on them, and the changes of the files. It is safe for concurrent use.
 type Accounts struct {
-	files   files
+	files   *files
 	catalog *catalog.Store
 	signIn  *signIn
 }
@@ -95,13 +95,14 @@ func (a *Accounts) Provider(id string) (contract.ProviderModels, bool) {
 
 // Choose finds the model of an ID on a connected provider: its whole ID, and
 // the effort it is given, which is effort when it takes it and else its own.
-// ok is false when no connected provider has it.
-func (a *Accounts) Choose(id, effort string) (model, chosen string, ok bool) {
-	found, ok := a.read().connectedModel(id)
-	if !ok {
-		return "", "", false
+// The model is empty when no connected provider has it. The error is that of a
+// file of the person's that was never read, so whether one has it is not known.
+func (a *Accounts) Choose(id, effort string) (model, chosen string, err error) {
+	found, err := a.read().chosenModel(id)
+	if err != nil || found.ID == "" {
+		return "", "", err
 	}
-	return found.ID, found.EffortOr(effort), true
+	return found.ID, found.EffortOr(effort), nil
 }
 
 // Model is the model of a whole ID and an effort on its provider. It reads
@@ -127,10 +128,7 @@ func (a *Accounts) Scenarios() map[string]contract.Scenario { return a.read().se
 
 // Key is the key set in a variable of the environment or of the key file, or
 // "". A key file that cannot be read is a problem of the Catalog.
-func (a *Accounts) Key(variable string) string {
-	file, _ := a.files.readKeys()
-	return keys{getenv: a.files.getenv, file: file}.of(variable)
-}
+func (a *Accounts) Key(variable string) string { return a.files.key(variable) }
 
 // SignIn starts the sign-in of the provider of an ID, which only the ChatGPT
 // provider has, and returns the URL the person opens. The sign-in goes on in

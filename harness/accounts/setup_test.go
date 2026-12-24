@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
@@ -157,17 +158,79 @@ func TestAListOfUnconnectedModelsCountsAsNone(t *testing.T) {
 	}
 }
 
-// A models file that does not parse is a problem, and the keys still work.
+// A models file that never parsed is a problem, and the keys still work. Nobody
+// knows what the person chose, so nothing is chosen for them: no default, no
+// model offered, and a Run is refused with the name of the file.
 func TestABrokenModelsFileIsAProblem(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, contract.KeyFile, "DEEPSEEK_API_KEY=k\n")
 	write(t, dir, contract.ModelsFile, `{"default": `)
-	s := setupIn(testCatalog(), dir, env{}.get)
-	if len(s.problems) != 1 || !strings.Contains(s.problems[0], contract.ModelsFile) {
-		t.Errorf("problems = %q, want one naming %s", s.problems, contract.ModelsFile)
+	a := accountsIn(t, dir)
+	now := a.Catalog()
+	if len(now.Problems) != 1 || !strings.Contains(now.Problems[0], contract.ModelsFile) {
+		t.Errorf("problems = %q, want one naming %s", now.Problems, contract.ModelsFile)
 	}
-	if !s.connected() || s.chosen.Model != "deepseek/deepseek-flash" {
-		t.Errorf("with a broken models file: connected %v, default %+v", s.connected(), s.chosen)
+	if !now.KeySet || now.DefaultModel != "" || len(now.Models) != 0 {
+		t.Errorf("with a broken models file: connected %v, default %q, offered %v", now.KeySet, now.DefaultModel, ids(now.Models))
+	}
+	refused := func(err error) bool {
+		return models.IsCode(err, models.CodeInvalidArgument) && models.NotRun(err) && strings.Contains(err.Error(), contract.ModelsFile)
+	}
+	for _, id := range []string{"", "deepseek/deepseek-flash"} {
+		if _, _, err := a.Choose(id, ""); !refused(err) {
+			t.Errorf("Choose(%q) = %v, want a refusal that names the file", id, err)
+		}
+	}
+	if err := a.SetKey("deepseek", "made-up"); !refused(err) {
+		t.Errorf("SetKey = %v, want it refused: the file may name another variable", err)
+	}
+}
+
+// A models file in the middle of an edit takes nothing away: what it said last
+// stays, beside its problem, until it can be read again.
+func TestAModelsFileInTheMiddleOfAnEditKeepsWhatItSaid(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\nMY_KEY=k\n")
+	good := `{"default": {"model": "mine/m"}, "show": ["mine/m"], "soft_ceiling_tokens": {"mine/m": 9000},
+	  "scenarios": {"search": {"effort": "low"}},
+	  "providers": {"mine": {"wire": "openai-chat-completions", "endpoint": "https://mine.test", "key": "MY_KEY", "models": {"m": {}}}}}`
+	write(t, dir, contract.ModelsFile, good)
+	a := accountsIn(t, dir)
+	before := a.Catalog()
+	for name, broken := range map[string]string{"a comma after the end": good + ",", "a value of another form": `{"providers": "none"}`} {
+		write(t, dir, contract.ModelsFile, broken)
+		now := a.Catalog()
+		if len(now.Problems) != 1 || !strings.Contains(now.Problems[0], contract.ModelsFile) {
+			t.Errorf("%s: problems = %q, want one naming %s", name, now.Problems, contract.ModelsFile)
+		}
+		if now.DefaultModel != "mine/m" || !slices.Equal(ids(now.Models), ids(before.Models)) || a.SoftCeiling("mine/m") != 9000 || a.Scenarios()["search"].Effort != "low" {
+			t.Errorf("%s: default %q, offered %v, soft ceiling %d, scenarios %v", name, now.DefaultModel, ids(now.Models), a.SoftCeiling("mine/m"), a.Scenarios())
+		}
+		if model, _, err := a.Choose("mine/m", ""); model != "mine/m" || err != nil {
+			t.Errorf("%s: Choose = %q, %v", name, model, err)
+		}
+	}
+	write(t, dir, contract.ModelsFile, `{}`)
+	if now := a.Catalog(); len(now.Problems) != 0 || now.DefaultModel == "mine/m" {
+		t.Errorf("once mended: default %q, problems %q; want what the file says now", now.DefaultModel, now.Problems)
+	}
+}
+
+// A key file that was never read may hold any key, so a model whose provider
+// has none known is refused with the file's problem. One whose key is in the
+// environment needs no file.
+func TestAKeyFileThatIsNotReadIsNotOneWithoutKeys(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Mkdir(filepath.Join(dir, contract.KeyFile), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	a := accountsIn(t, dir)
+	a.files.getenv = env{"DEEPSEEK_API_KEY": "k"}.get
+	if model, _, err := a.Choose("deepseek/deepseek-flash", ""); model == "" || err != nil {
+		t.Errorf("a key of the environment: %q, %v", model, err)
+	}
+	if _, _, err := a.Choose("anthropic/a1", ""); !models.NotRun(err) || !strings.Contains(err.Error(), filepath.Join(dir, contract.KeyFile)) {
+		t.Errorf("a key that is not known: %v, want a refusal that names the file", err)
 	}
 }
 

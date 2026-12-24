@@ -16,7 +16,7 @@ func signInRig(t *testing.T) (*rig, *chatgpttest.Server) {
 	t.Helper()
 	fake := chatgpttest.New(t)
 	r := newRig(t, nil, func(c *testConfig) {
-		c.GlobalDir = t.TempDir()
+		c.NewModel, c.GlobalDir = nil, t.TempDir()
 		c.Getenv = testEnv{}.get
 		c.ChatGPT = accounts.ChatGPTConfig{Issuer: fake.Issuer(), API: fake.API(), Timeout: testkit.HangLimit}
 	})
@@ -94,5 +94,29 @@ func TestASignInThatFailsSaysWhy(t *testing.T) {
 	}
 	if status, _ := r.raw(http.MethodPost, path(contract.RouteProviderSignIn, "anthropic"), nil); status != http.StatusBadRequest {
 		t.Errorf("a sign-in to anthropic = %d, want 400", status)
+	}
+}
+
+// A sign-in that its provider ended is told to the Clients once the Run that
+// found it has failed, though another provider stays connected.
+func TestAnEndedSignInIsTold(t *testing.T) {
+	t.Parallel()
+	r, fake := signInRig(t)
+	writeFile(t, r.h.cfg.GlobalDir, contract.KeyFile, "DEEPSEEK_API_KEY=k\n")
+	fake.Set(chatgpttest.Settings{ExpiresIn: 1})
+	var started contract.SignIn
+	r.do(http.MethodPost, path(contract.RouteProviderSignIn, contract.ProviderChatGPT), nil, &started)
+	fake.Approve(started.URL, nil)
+	testkit.Eventually(t, "the sign-in to connect", func() bool { return r.providerOf(contract.ProviderChatGPT).Provider.Connected })
+	s := r.create(t.TempDir())
+	r.catalogOf()
+	kinds := r.notices()
+	fake.Set(chatgpttest.Settings{RefreshError: "invalid_grant"})
+	if status, code := r.prompt(s.ID, contract.Prompt{Text: "hi", Model: "chatgpt/" + chatgpttest.Model}); status != http.StatusAccepted {
+		t.Fatalf("prompt = %d %s, want 202", status, code)
+	}
+	expect(t, kinds, contract.NoticeCatalog, "once the Run failed")
+	if c := r.catalogOf(); !c.KeySet || r.providerOf(contract.ProviderChatGPT).Provider.Connected {
+		t.Errorf("after the sign-in ended: a key %v, and ChatGPT still connected", c.KeySet)
 	}
 }

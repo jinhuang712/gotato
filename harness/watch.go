@@ -85,8 +85,14 @@ func (h *Harness) seeRunEnd(id string, ended core.RunEnded) {
 	delete(h.titles, id)
 	h.noteStop(ended)
 	h.runEnded(id, ended.RunID)
-	if !h.isDraining() {
-		h.work.Go(func() { h.reconcilePendingNotifies(id) })
+	if h.isDraining() {
+		return
+	}
+	h.work.Go(func() { h.reconcilePendingNotifies(id) })
+	if ended.Status == core.RunStatusFailed {
+		// A Run can fail since its provider ended the person's sign-in, which
+		// the Clients still show.
+		h.work.Go(func() { h.seeCatalog(h.setup()) })
 	}
 }
 

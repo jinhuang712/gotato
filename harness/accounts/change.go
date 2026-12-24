@@ -81,10 +81,14 @@ func (a *Accounts) RemoveKey(id string) error {
 	})
 }
 
-// variablesOf are the variables that a key of the provider is read from, the one
-// that counts first in front, or the refusal of a provider that has none.
+// variablesOf are the variables that a key of the provider is read from, the
+// one that counts first in front, or the refusal of a provider that has none.
 func (a *Accounts) variablesOf(id string) ([]string, error) {
-	p, ok := a.read(id).provider(id)
+	s := a.read(id)
+	if s.unknown != nil {
+		return nil, s.unknown
+	}
+	p, ok := s.provider(id)
 	if !ok {
 		return nil, errNoProvider
 	}

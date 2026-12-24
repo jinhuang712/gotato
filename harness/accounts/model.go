@@ -51,7 +51,8 @@ func (m *providerModel) Stream(ctx context.Context, request models.ModelRequest)
 	if current.token == "" || !unauthorized(err) || m.signIn.spend(current.token) != nil {
 		return stream, err
 	}
-	// The API can end a token before its time, so the request goes once more with a renewed one. Nothing of a reply was read yet.
+	// The API can end a token before its time, so the request goes once more
+	// with a renewed one. Nothing of a reply was read yet.
 	if current, err = m.current(ctx); err != nil {
 		return nil, err
 	}
@@ -77,8 +78,11 @@ func (m *providerModel) current(ctx context.Context) (*builtModel, error) {
 	if err != nil {
 		return nil, err
 	}
-	found, ok := s.connectedModel(m.id)
-	if !ok {
+	found, err := s.chosenModel(m.id)
+	if err != nil {
+		return nil, err
+	}
+	if found.ID == "" {
 		// [CONTRACT] with no key a Session can still be created and listed; its profile needs a model, and a Prompt is refused before it reaches it.
 		return nil, errNoKey
 	}

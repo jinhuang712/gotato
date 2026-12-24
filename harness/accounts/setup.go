@@ -28,13 +28,15 @@ type setup struct {
 	// token is the access token of the sign-in with ChatGPT, "" without one.
 	token    string
 	problems []string
+	// unknown and unknownKeys are those of stated.
+	unknown, unknownKeys error
 }
 
 // newSetup puts what the person states over the catalog of src, whose models
 // it asks for only of the providers connected, added or named by also. api is
 // where the plan of ChatGPT is reached.
 func newSetup(src catalog.Source, st stated, api string, also ...string) *setup {
-	s := &setup{settings: st.settings, problems: st.problems}
+	s := &setup{settings: st.settings, problems: st.problems, unknown: st.unknown, unknownKeys: st.unknownKeys}
 	providers, err := providersOf(src, st, api, also)
 	if err != nil {
 		s.problems = append(s.problems, err.Error())
@@ -104,8 +106,11 @@ func providersOf(src catalog.Source, st stated, api string, also []string) (map[
 
 // choose sets chosen: the person's default, else the cheapest model offered,
 // with an effort the model takes. A choice of the person's that offers nothing
-// is a problem.
+// is a problem. A choice that is not known is not made for them.
 func (s *setup) choose() {
+	if s.unknown != nil {
+		return
+	}
 	if len(s.settings.Show) > 0 && len(s.shown()) == 0 && s.connected() {
 		s.problems = append(s.problems, contract.ModelsFile+": "+keyShow+" names only models of providers that are not connected, so the newest models of the connected ones are offered")
 	}
@@ -134,6 +139,20 @@ func (s *setup) find(id string) (provider.Found, bool) { return provider.Find(s.
 func (s *setup) connectedModel(id string) (provider.Found, bool) {
 	found, ok := s.find(id)
 	return found, ok && found.Account.Connected()
+}
+
+// chosenModel is connectedModel for a Run. It is empty when no connected
+// provider has the model, and an error when that is not known, or what the
+// person states of the model is not.
+func (s *setup) chosenModel(id string) (provider.Found, error) {
+	if s.unknown != nil {
+		return provider.Found{}, s.unknown
+	}
+	found, ok := s.connectedModel(id)
+	if !ok {
+		return provider.Found{}, s.unknownKeys
+	}
+	return found, nil
 }
 
 // offers reports whether a provider that is connected has the model of an ID.
@@ -166,8 +185,12 @@ func (s *setup) shown() []contract.ModelInfo {
 }
 
 // offered are the models the selector offers: the ones shown, else the newest
-// of each connected provider, newest first.
+// of each connected provider, newest first, and none while the person's choice
+// is not known.
 func (s *setup) offered() []contract.ModelInfo {
+	if s.unknown != nil {
+		return nil
+	}
 	out := s.shown()
 	if len(out) > 0 {
 		return out
