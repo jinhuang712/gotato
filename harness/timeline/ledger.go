@@ -81,9 +81,9 @@ type TurnUsage struct {
 	// Compacted says a compaction ended since the Turn before, whether or not
 	// a model wrote its Recap. It is false on the request of a compaction.
 	Compacted bool `json:"compacted,omitempty"`
-	// Request is the estimated size of the request. Nil is not known: a Record
-	// written before the parts of a request were kept has none. The value is
-	// never changed once set, so rows compare by it.
+	// Request is the estimated size of the request, nil until it is built and
+	// for the request of a compaction. The value is never changed once set, so
+	// rows compare by it.
 	Request *RequestTokens `json:"request,omitempty"`
 	// Failed reports whether this row is for a failed or canceled compaction request.
 	Failed bool `json:"failed,omitempty"`

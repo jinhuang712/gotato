@@ -23,21 +23,17 @@ func (c *ToolCall) Recap() string {
 // summary returns the one line a tool Item shows of its arguments.
 func summary(toolID string, args []byte) string {
 	var a struct {
-		Path    string   `json:"path"`
-		Command string   `json:"command"`
-		Name    string   `json:"name"`
-		Query   string   `json:"query"`
-		URL     string   `json:"url"`
-		Server  string   `json:"server"`
-		Names   []string `json:"names"`
-		Tool    string   `json:"tool"`
-		Prompt  string   `json:"prompt"`
-		To      string   `json:"to"`
-		Message string   `json:"message"`
-		Body    string   `json:"body"`
-		ID      string   `json:"id"`
-		Session string   `json:"session_id"`
-		Action  string   `json:"action"`
+		Path    string `json:"path"`
+		Command string `json:"command"`
+		Query   string `json:"query"`
+		URL     string `json:"url"`
+		Prompt  string `json:"prompt"`
+		To      string `json:"to"`
+		Message string `json:"message"`
+		Body    string `json:"body"`
+		ID      string `json:"id"`
+		Session string `json:"session_id"`
+		Action  string `json:"action"`
 	}
 	if json.Unmarshal(args, &a) != nil {
 		return ""
@@ -51,12 +47,6 @@ func summary(toolID string, args []byte) string {
 		return firstLine(a.Query)
 	case contract.ToolWebFetch:
 		return firstLine(a.URL)
-	case contract.ToolLoadSkill:
-		return a.Name
-	case contract.ToolMCPSearch:
-		return firstLine(cmp.Or(a.Server, a.Query, strings.Join(a.Names, ", ")))
-	case contract.ToolCallTool:
-		return a.Tool
 	case contract.ToolSpawn:
 		return firstLine(a.Prompt)
 	case contract.ToolSend:

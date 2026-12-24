@@ -222,8 +222,8 @@ func TestLedger(t *testing.T) {
 		call(t, "c4", contract.ToolEdit, contract.EditArgs{Path: "a.go"}),
 		call(t, "c5", contract.ToolRead, contract.ReadArgs{Path: "a.go"}),
 		call(t, "c6", contract.ToolBash, contract.BashArgs{Command: "npm run dev", Background: true}),
-		call(t, "c7", contract.ToolLoadSkill, map[string]string{"name": "go"}),
-		call(t, "c8", contract.ToolLoadSkill, map[string]string{"name": "go"}),
+		call(t, "c7", contract.SkillTool("go"), nil),
+		call(t, "c8", contract.SkillTool("go"), nil),
 		call(t, "c9", contract.ToolEdit, contract.EditArgs{Path: "c.go"}),
 		call(t, "c10", contract.ToolBash, contract.BashArgs{Command: "gofmt -w a.go; rm b.go; touch d.go"}),
 		call(t, "c11", contract.ToolView, contract.ViewArgs{Path: "e.png"}),
@@ -243,8 +243,8 @@ func TestLedger(t *testing.T) {
 	events = append(events, q.toolRun("c4", contract.ToolEdit, ok, "", meta(contract.MetaPath, "/w/a.go", contract.MetaAdded, "2", contract.MetaRemoved, "2"))...)
 	events = append(events, q.toolRun("c5", contract.ToolRead, ok, "", meta(contract.MetaPath, "/w/a.go"))...)
 	events = append(events, q.toolRun("c6", contract.ToolBash, ok, "", meta(contract.MetaTaskID, "t1", contract.MetaPID, "42", contract.MetaLog, "/tmp/t1.log"))...)
-	events = append(events, q.toolRun("c7", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
-	events = append(events, q.toolRun("c8", contract.ToolLoadSkill, ok, "", meta(contract.MetaSkill, "go"))...)
+	events = append(events, q.toolRun("c7", contract.SkillTool("go"), ok, "", meta(contract.MetaSkill, "go"))...)
+	events = append(events, q.toolRun("c8", contract.SkillTool("go"), ok, "", meta(contract.MetaSkill, "go"))...)
 	events = append(events, q.toolRun("c9", contract.ToolEdit, models.ToolResultStatusFailed, "", meta(contract.MetaPath, "/w/c.go", contract.MetaAdded, "1"))...)
 	changed := `[{"path":"/w/a.go"},{"path":"/w/b.go","deleted":true},{"path":"/w/d.go","created":true}]`
 	events = append(events, q.toolRun("c10", contract.ToolBash, ok, "", meta(contract.MetaExitCode, "0", contract.MetaChanged, changed))...)
@@ -301,11 +301,10 @@ func TestScratchpadFilesAreExcludedFromLedger(t *testing.T) {
 func TestLedgerNamesTheMCPServersUsed(t *testing.T) {
 	q := newSeq()
 	ids := []string{"docs.search", contract.ToolRead, "web.get", "docs.fetch", "git.log"}
-	calls := make([]models.ToolCall, len(ids)+1)
+	calls := make([]models.ToolCall, len(ids))
 	for i, id := range ids {
 		calls[i] = call(t, models.ToolCallID(fmt.Sprintf("c%d", i)), id, map[string]string{})
 	}
-	calls[len(ids)] = call(t, "c-proxy", contract.ToolCallTool, map[string]string{"tool": "ops.status"})
 	events := []core.Event{core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", calls...)}}
 	for i, id := range ids {
 		status := models.ToolResultStatusOK
@@ -314,9 +313,8 @@ func TestLedgerNamesTheMCPServersUsed(t *testing.T) {
 		}
 		events = append(events, q.toolRun(models.ToolCallID(fmt.Sprintf("c%d", i)), id, status, "", nil)...)
 	}
-	events = append(events, q.toolRun("c-proxy", contract.ToolCallTool, models.ToolResultStatusOK, "ok", nil)...)
-	if got := fold(events).Ledger().MCPServers; !slices.Equal(got, []string{"docs", "web", "ops"}) {
-		t.Errorf("MCP servers = %v, want [docs web ops]", got)
+	if got := fold(events).Ledger().MCPServers; !slices.Equal(got, []string{"docs", "web"}) {
+		t.Errorf("MCP servers = %v, want [docs web]", got)
 	}
 }
 

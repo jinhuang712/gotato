@@ -144,10 +144,10 @@ func (s *State) applySession(e core.Event) {
 		s.contents.startFrom(e.Segments, len(e.Messages))
 	case core.CompactionStarted:
 		s.replies.closeOpen(e.Time)
-		s.compaction.start(e.Time)
+		s.compaction.running = true
 	case core.CompactionFailed, core.SessionClaimed:
 		// One who claims the Session finds the writer before gone, and with it a compaction it had not ended.
-		s.compaction.stop()
+		s.compaction.running = false
 	case core.SegmentClosed:
 		s.compaction.closed = e.Segment
 		s.segmentClosed(e.Segment)
@@ -207,7 +207,7 @@ func (s *State) runStarted(e core.RunStarted) {
 
 func (s *State) runEnded(e core.RunEnded) {
 	s.replies.closeOpen(e.Time)
-	s.tools.runEnded(e.Status, e.Cause)
+	s.tools.runEnded(e.Status)
 	s.compaction.running = false
 	s.run.ID = e.RunID
 	s.run.Running = false

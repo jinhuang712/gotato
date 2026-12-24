@@ -114,8 +114,8 @@ func usageNumbers(u models.Usage) []string {
 	return []string{thousands(int(input.Fresh)), thousands(int(input.Read)), thousands(int(input.Written)), thousands(int(u.OutputTokens))}
 }
 
-// usageIdentity names the new input to the request. Older records may
-// have no input event, in which case only the model and timing are known.
+// usageIdentity names the new input to the request. A request that follows no
+// input has only its model and its timing.
 func usageIdentity(t timeline.TurnUsage, name string) (title, tip string) {
 	origin := t.Origin
 	if t.IsCompaction() {

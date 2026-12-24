@@ -76,16 +76,6 @@ func (b *fileBook) noteExtensions(c *ToolCall) {
 	if server, _, ok := contract.MCPToolOf(c.ToolID); ok {
 		b.once(&b.ledger.MCPServers, "mcp:", server)
 	}
-	if c.ToolID == contract.ToolCallTool {
-		var args struct {
-			Tool string `json:"tool"`
-		}
-		if json.Unmarshal(c.Args, &args) == nil {
-			if server, _, ok := contract.MCPToolOf(args.Tool); ok {
-				b.once(&b.ledger.MCPServers, "mcp:", server)
-			}
-		}
-	}
 }
 
 // noteWeb adds the page a web fetch read, or the words a web search was made

@@ -32,14 +32,9 @@ const (
 	ToolWebFetch = "web_fetch"
 	// ToolUpdateSession reports the Agent's semantic state.
 	ToolUpdateSession = "update_session"
-	// ToolLoadSkill is how a Client is shown a call that loads a skill
-	// (SkillOf). It was a tool of its own, and earlier conversations hold calls
-	// of it.
+	// ToolLoadSkill is how a Client is shown a call that loads a skill, whose
+	// tool has an ID of its own (SkillTool).
 	ToolLoadSkill = "load_skill"
-	// ToolMCPSearch and ToolCallTool are tools that earlier conversations hold
-	// calls of. pick and call took their place.
-	ToolMCPSearch = "mcp_search"
-	ToolCallTool  = "call_tool"
 )
 
 // SkillGroup opens the name of the tool that loads a skill. No MCP server may

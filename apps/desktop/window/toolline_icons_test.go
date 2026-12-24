@@ -83,7 +83,7 @@ func everyToolCase() []toolCase {
 		{contract.ToolView, map[string]string{"path": "notes/tool-icons.png"}, "done"},
 		{contract.ToolWebSearch, map[string]string{"query": "go svg stroke icons"}, "done"},
 		{contract.ToolWebFetch, map[string]string{"url": "https://go.dev/doc/"}, "done"},
-		{contract.ToolLoadSkill, map[string]string{"name": "review"}, "done"},
+		{contract.SkillTool("review"), nil, "done"},
 		{contract.ToolBash, map[string]string{"command": "sleep 60 && echo waited"}, "running"},
 		{contract.ToolBash, map[string]string{"command": "false"}, "failed"},
 		{"weather_lookup", nil, "done"},

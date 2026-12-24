@@ -91,11 +91,9 @@ func (item *Item) takeResult(e core.ToolResultCommitted) {
 }
 
 // runEnded ends the calls that have neither ended nor got a result when
-// their Run ends: no call of a Run that ended is still running. A call that
-// was running when its Run ended as interrupted is marked so: a Session settled
-// by an earlier version holds no result for it. A result stored after the Run's
-// end still says how its call ended.
-func (b *toolBook) runEnded(status core.RunStatus, cause models.ErrorCode) {
+// their Run ends: no call of a Run that ended is still running. A result stored
+// after the Run's end still says how its call ended.
+func (b *toolBook) runEnded(status core.RunStatus) {
 	clear(b.running)
 	state := ToolFailed
 	if status == core.RunStatusCanceled {
@@ -103,7 +101,6 @@ func (b *toolBook) runEnded(status core.RunStatus, cause models.ErrorCode) {
 	}
 	for id := range b.unended {
 		if item := b.items[id]; item != nil {
-			item.Tool.Interrupted = cause == contract.CauseInterrupted && item.Tool.State == ToolRunning
 			item.Tool.State, item.Tool.endedByRun = state, true
 		}
 	}

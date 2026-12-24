@@ -10,8 +10,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A compaction that ends after the Run it started in is timed from its start.
-func TestACompactionThatOutlivesItsRunIsTimed(t *testing.T) {
+// A Run that ended is not compacting, and the compaction it started shows once
+// it ends.
+func TestACompactionOutlivesItsRun(t *testing.T) {
 	q := newSeq()
 	s := fold([]core.Event{
 		core.RunStarted{Header: q.stored()},
@@ -23,9 +24,6 @@ func TestACompactionThatOutlivesItsRunIsTimed(t *testing.T) {
 	}
 	s.Apply(core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{}})
 	wantKinds(t, s, timeline.ItemCompaction)
-	if got := s.Items()[0].Elapsed; got != 2*tick {
-		t.Errorf("the compaction took %v, want %v", got, 2*tick)
-	}
 }
 
 // A compaction's item says the Recap the model wrote of what it closed, and
@@ -80,9 +78,8 @@ func TestCompactionStartedClosesOpenReply(t *testing.T) {
 	}
 }
 
-// CompactionEnded records Elapsed on the compaction Item (preferring
-// Compaction.ElapsedMS and falling back to timestamps for older Records) and
-// on its recap row in the usage ledger.
+// CompactionEnded says how long the compaction took, on its Item and on the row
+// of its Recap in the usage ledger.
 func TestCompactionItemRecordsElapsed(t *testing.T) {
 	q := newSeq()
 	usage := models.Usage{InputTokens: 1000, OutputTokens: 50}
@@ -90,8 +87,6 @@ func TestCompactionItemRecordsElapsed(t *testing.T) {
 		core.SessionCreated{Header: q.stored()},
 		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyPastSoftCeiling},
 		core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 1, ElapsedMS: 12500, RecapElapsedMS: 12100, RecapUsage: &usage}},
-		core.CompactionStarted{Header: q.stored(), Why: core.CompactionWhyOnDemand},
-		core.CompactionEnded{Header: q.stored(), Compaction: &core.Compaction{Segment: 2}},
 	})
 	var items []*timeline.Item
 	for _, it := range s.Items() {
@@ -99,14 +94,8 @@ func TestCompactionItemRecordsElapsed(t *testing.T) {
 			items = append(items, it)
 		}
 	}
-	if len(items) != 2 {
-		t.Fatalf("compaction items = %d, want 2", len(items))
-	}
-	if items[0].Elapsed != 12500*time.Millisecond {
-		t.Errorf("item 0 elapsed = %v, want 12.5s", items[0].Elapsed)
-	}
-	if items[1].Elapsed != tick {
-		t.Errorf("item 1 fallback elapsed = %v, want %v", items[1].Elapsed, tick)
+	if len(items) != 1 || items[0].Elapsed != 12500*time.Millisecond {
+		t.Fatalf("compaction items = %+v, want one that took 12.5s", items)
 	}
 	reqs := s.Requests()
 	if len(reqs) != 1 || reqs[0].Elapsed != 12500*time.Millisecond || reqs[0].ReplyElapsed != 12100*time.Millisecond {

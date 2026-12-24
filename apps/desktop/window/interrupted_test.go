@@ -12,8 +12,8 @@ import (
 )
 
 // crashedEvents are the Events of a Session whose Daemon was killed while
-// bash ran, as the next Daemon serves them: the Run ended as interrupted and
-// the call has no result.
+// bash ran, as the next Daemon serves them: the call has the result that says
+// nobody knows what it did, and the Run ended as interrupted.
 func crashedEvents(t *testing.T) []core.Event {
 	t.Helper()
 	head := func(n uint64) core.Header {
@@ -22,12 +22,14 @@ func crashedEvents(t *testing.T) []core.Event {
 		return h
 	}
 	bash := call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "sleep 60"})
+	lost := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusFailed, Code: contract.CauseInterrupted, Executed: true}
 	return []core.Event{
 		core.RunStarted{Header: head(1)},
 		core.MessageCommitted{Header: head(2), Message: models.UserMessage("wait a minute"), Source: "prompt"},
 		core.ReplyEnded{Header: head(3), Message: models.Message{ID: "m1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{bash}}},
 		core.ToolStarted{Header: head(4), MessageID: "m1", CallID: "c1", ToolID: contract.ToolBash},
-		core.RunEnded{Header: head(5), Status: core.RunStatusFailed, Cause: contract.CauseInterrupted},
+		core.ToolResultCommitted{Header: head(5), CallID: "c1", Status: lost.Status, Message: models.Message{ID: "t1", Role: models.RoleToolResult, ToolResult: &lost}},
+		core.RunEnded{Header: head(6), Status: core.RunStatusFailed, Cause: contract.CauseInterrupted},
 	}
 }
 

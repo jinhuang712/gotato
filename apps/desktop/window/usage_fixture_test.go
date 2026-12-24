@@ -74,17 +74,13 @@ func usageTools() []models.Tool {
 		p, _ := args["path"].(string)
 		return map[string]string{contract.MetaPath: p}
 	}
-	return []models.Tool{
+	tools := []models.Tool{
 		testkit.NewFakeTool(contract.ToolUpdateSession, "Noted."),
 		usageTool(contract.ToolEdit, func(args map[string]any) map[string]string {
 			p, _ := args["path"].(string)
 			return map[string]string{contract.MetaPath: p, contract.MetaAdded: "42", contract.MetaRemoved: "118"}
 		}),
 		usageTool(contract.ToolRead, path), usageTool(contract.ToolView, path),
-		usageTool(contract.ToolLoadSkill, func(args map[string]any) map[string]string {
-			name, _ := args["name"].(string)
-			return map[string]string{contract.MetaSkill: name}
-		}),
 		usageTool(contract.ToolWebFetch, func(args map[string]any) map[string]string {
 			for _, page := range usagePages {
 				if args["url"] == page[0] && page[1] != "" {
@@ -95,6 +91,12 @@ func usageTools() []models.Tool {
 		}),
 		usageTool(contract.ToolWebSearch, func(map[string]any) map[string]string { return nil }),
 	}
+	for _, name := range usageSkills {
+		tools = append(tools, usageTool(contract.SkillTool(name), func(map[string]any) map[string]string {
+			return map[string]string{contract.MetaSkill: name}
+		}))
+	}
+	return tools
 }
 
 // usageScripts are the model's requests: the first reads, views, loads and
@@ -114,7 +116,7 @@ func usageScripts(t *testing.T, reads []string, turns []usageTurn) []testkit.Scr
 		calls = append(calls, call(t, "v"+string(rune('a'+i)), contract.ToolView, contract.ViewArgs{Path: path}))
 	}
 	for i, name := range usageSkills {
-		calls = append(calls, call(t, "s"+string(rune('a'+i)), contract.ToolLoadSkill, map[string]string{"name": name}))
+		calls = append(calls, call(t, "s"+string(rune('a'+i)), contract.SkillTool(name), nil))
 	}
 	for i, words := range usageSearches {
 		calls = append(calls, call(t, "q"+string(rune('a'+i)), contract.ToolWebSearch, contract.WebSearchArgs{Query: words}))

@@ -265,11 +265,7 @@ func TestToolSummaries(t *testing.T) {
 		{contract.ToolBash, contract.BashArgs{Command: long}, strings.Repeat("é", timeline.MaxSummaryRunes)},
 		{contract.ToolWebSearch, contract.WebSearchArgs{Query: "potato\nprices"}, "potato"},
 		{contract.ToolWebFetch, contract.WebFetchArgs{URL: "https://example.org/a"}, "https://example.org/a"},
-		{contract.ToolLoadSkill, map[string]string{"name": "go"}, "go"},
 		{contract.SkillTool("go"), map[string]string{}, "go"},
-		{contract.ToolMCPSearch, map[string]string{"server": "ops"}, "ops"},
-		{contract.ToolMCPSearch, map[string]string{"query": "incident"}, "incident"},
-		{contract.ToolCallTool, map[string]string{"tool": "ops.status"}, "ops.status"},
 		{models.PickToolName, map[string]string{"query": "refund an order\nby its number"}, "refund an order"},
 		{contract.ToolRemember, contract.RememberArgs{ID: "owner", Body: "Write the owner first.\nAlways."}, "Write the owner first."},
 		{contract.ToolRemember, contract.RememberArgs{ID: "owner", Action: contract.ProposalActionDisable}, "owner"},
@@ -316,27 +312,6 @@ func TestAToolCallOfARunThatEndedIsNotRunning(t *testing.T) {
 		if started.State != timeline.ToolFailed || started.Metadata[contract.MetaExitCode] != "1" {
 			t.Fatalf("after its late result the call is %s with %v", started.State, started.Metadata)
 		}
-	}
-}
-
-// A call that was running when its Run ended as interrupted is marked
-// interrupted, and one that had not started is only failed.
-func TestACallOfAnInterruptedRunIsMarked(t *testing.T) {
-	q := newSeq()
-	s := fold([]core.Event{
-		core.RunStarted{Header: q.stored()},
-		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "",
-			call(t, "c1", contract.ToolBash, contract.BashArgs{Command: "sleep 60"}),
-			call(t, "c2", contract.ToolBash, contract.BashArgs{Command: "true"}))},
-		core.ToolStarted{Header: q.stored(), CallID: "c1", ToolID: contract.ToolBash},
-		core.RunEnded{Header: q.stored(), Status: core.RunStatusFailed, Cause: contract.CauseInterrupted},
-	})
-	started, waiting := s.Items()[0].Tool, s.Items()[1].Tool
-	if started.State != timeline.ToolFailed || !started.Interrupted {
-		t.Fatalf("the call that ran is %s, interrupted %v", started.State, started.Interrupted)
-	}
-	if waiting.State != timeline.ToolFailed || waiting.Interrupted {
-		t.Fatalf("the call that never started is %s, interrupted %v", waiting.State, waiting.Interrupted)
 	}
 }
 

@@ -63,7 +63,7 @@ func TestRequestPartsLandOnTheirTurn(t *testing.T) {
 		t.Errorf("a compaction's request holds parts: %+v %+v", rows[0], rows[1])
 	}
 	if rows[3].Request != nil {
-		t.Errorf("a Turn with no parts (a Record written before them) holds %+v", rows[3].Request)
+		t.Errorf("a Turn whose context_built says no parts holds %+v", rows[3].Request)
 	}
 	if !rows[2].StartedAt.Equal(at(10)) {
 		t.Errorf("turn 1 started its call at %v, want the last start, %v", rows[2].StartedAt, at(10))
