@@ -76,12 +76,7 @@ func (l *localShell) Run(ctx context.Context, req ExecRequest, out io.Writer) (E
 	if err != nil {
 		return ExecResult{}, err
 	}
-	timedOut, err := f.wait(ctx)
-	res := ExecResult{TimedOut: timedOut}
-	if err == nil && !timedOut {
-		res.ExitCode = f.group.ExitCode()
-		res.Left, err = f.settle(ctx)
-	}
+	res, err := f.wait(ctx)
 	if err != nil {
 		// [LIMITATION] the changed files are left out: the command may still be ending, and a walk of a large folder would not fit in the runtime's grace.
 		return ExecResult{}, err

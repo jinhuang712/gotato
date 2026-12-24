@@ -19,8 +19,9 @@ import (
 // search was stopped or answered.
 func TestACommandLeavesNothingBehind(t *testing.T) {
 	for name, command := range map[string]string{
-		"stopped":  "sleep 60 & echo $! > \"$QUERY\"; wait",
-		"answered": "sleep 60 >/dev/null 2>&1 & echo $! > \"$QUERY\"; echo found",
+		"stopped":                       "sleep 60 & echo $! > \"$QUERY\"; wait",
+		"answered":                      "sleep 60 >/dev/null 2>&1 & echo $! > \"$QUERY\"; echo found",
+		"answered with its output held": "sleep 60 & echo $! > \"$QUERY\"; echo found",
 	} {
 		pidFile := filepath.Join(t.TempDir(), "pid")
 		ctx, cancel := context.WithCancel(t.Context())
@@ -40,11 +41,19 @@ func TestACommandLeavesNothingBehind(t *testing.T) {
 		text, err := runCommand(ctx, command, pidFile)
 		<-started
 		cancel()
-		if name == "answered" && (text != "found" || err != nil) || name == "stopped" && !errors.Is(err, context.Canceled) {
+		if name != "stopped" && (text != "found" || err != nil) || name == "stopped" && !errors.Is(err, context.Canceled) {
 			t.Errorf("%s: runCommand = %q, %v", name, text, err)
 		}
 		t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
 		testkit.Eventually(t, "the child to end, "+name, func() bool { return errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) })
+	}
+}
+
+// A command that fails is told with its exit code and its own words.
+func TestACommandThatFailsSaysWhy(t *testing.T) {
+	text, err := runCommand(t.Context(), "echo found; echo no such service >&2; exit 3", "")
+	if text != "" || err == nil || err.Error() != "exit status 3 no such service" {
+		t.Errorf("runCommand = %q, %v", text, err)
 	}
 }
 

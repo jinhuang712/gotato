@@ -38,6 +38,10 @@ type ExecResult struct {
 	// Left is the background task that goes on with what the command left
 	// running, or nil when it left nothing.
 	Left *BackgroundStart
+	// Outside reports whether a process that left the command on purpose, such as
+	// a server in a session of its own, goes on. It is no task, and nothing it
+	// prints is kept.
+	Outside bool
 }
 
 // Executor runs the shell commands of the bash tool. The Sandbox has one of its

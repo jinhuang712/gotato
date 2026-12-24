@@ -78,7 +78,7 @@ func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress mode
 	meta := changedFilesMeta(res)
 	switch {
 	case res.TimedOut:
-		return tool.Failed(fmt.Sprintf("Timed out after %d s.\n%s", int(req.Timeout/time.Second), out.settle()), meta), nil
+		return tool.Failed(fmt.Sprintf("Timed out after %d s.\n%s", int(req.Timeout/time.Second), withOutside(out.settle(), res)), meta), nil
 	case err != nil:
 		return tool.Failed(fmt.Sprintf("Cannot run the command: %v.", err), meta), nil
 	}
@@ -88,7 +88,7 @@ func (s *Sandbox) runCommand(ctx context.Context, req ExecRequest, progress mode
 		maps.Copy(meta, res.Left.meta())
 		text = withLine(text, "[Still running as "+res.Left.text()+"]")
 	}
-	return tool.OK(text, meta), nil
+	return tool.OK(withOutside(text, res), meta), nil
 }
 
 // commandScratchpad returns the Scratchpad a command of session gets, which it
@@ -117,6 +117,15 @@ func withExitCode(text string, code int) string {
 		return text
 	}
 	return withLine(text, fmt.Sprintf("[exit code %d]", code))
+}
+
+// withOutside is text with a word on the process that goes on outside the
+// command, if one does.
+func withOutside(text string, res ExecResult) string {
+	if !res.Outside {
+		return text
+	}
+	return withLine(text, "[A process outside this command goes on, and nobody watches it.]")
 }
 
 // withLine is text with line after it, on a line of its own.

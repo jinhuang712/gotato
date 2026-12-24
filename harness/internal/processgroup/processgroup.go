@@ -3,6 +3,7 @@
 package processgroup
 
 import (
+	"io"
 	"os/exec"
 	"sync"
 	"syscall"
@@ -15,10 +16,19 @@ import (
 // it to.
 const killGrace = 2 * time.Second
 
+// StopLimit is the longest that Stop takes: both signals of it.
+const StopLimit = 2 * killGrace
+
+// drainGrace is how long the last words of a group that ended may take to come
+// through its pipes. They are there at once, unless a process outside the group
+// still holds a pipe.
+const drainGrace = time.Second
+
 // Group is a command that runs, with every process it started and left in its
 // group.
 type Group struct {
-	cmd *exec.Cmd
+	cmd     *exec.Cmd
+	printed *printed
 	// exited is closed once the command was waited for, whose error is then in
 	// err, and gone once no process of the group is left.
 	exited, gone chan struct{}
@@ -27,13 +37,20 @@ type Group struct {
 	stopping sync.Mutex
 }
 
-// Start starts cmd as the first of a group of its own, and waits for it.
+// Start starts cmd as the first of a group of its own, and waits for it. What the
+// group prints goes to the writers of cmd as it comes, until PrintTo names another.
 func Start(cmd *exec.Cmd) (*Group, error) {
-	cmd.SysProcAttr = attributes()
-	if err := cmd.Start(); err != nil {
+	printed, err := readPrinted(cmd)
+	if err != nil {
 		return nil, err
 	}
-	g := &Group{cmd: cmd, exited: make(chan struct{}), gone: make(chan struct{})}
+	cmd.SysProcAttr = attributes()
+	err = cmd.Start()
+	printed.started()
+	if err != nil {
+		return nil, err
+	}
+	g := &Group{cmd: cmd, printed: printed, exited: make(chan struct{}), gone: make(chan struct{})}
 	go func() {
 		g.err = cmd.Wait()
 		close(g.exited)
@@ -47,11 +64,39 @@ func Start(cmd *exec.Cmd) (*Group, error) {
 func (g *Group) PID() int { return g.cmd.Process.Pid }
 
 // Exited is closed once the command itself ended. Processes it started may go
-// on.
+// on, and what was printed may still be on its way (Silent).
 func (g *Group) Exited() <-chan struct{} { return g.exited }
 
 // Gone is closed once no process of the group is left.
 func (g *Group) Gone() <-chan struct{} { return g.gone }
+
+// Silent is closed once all that was printed is with its writer and nobody can
+// print any more, neither in the group nor outside it. A file that the command
+// writes to itself does not count.
+func (g *Group) Silent() <-chan struct{} { return g.printed.silent }
+
+// PrintTo gives what is printed from now on to another writer, and touches the
+// writers of the command no more.
+func (g *Group) PrintTo(to io.Writer) {
+	g.printed.mu.Lock()
+	defer g.printed.mu.Unlock()
+	g.printed.moved = to
+}
+
+// Drain reads the last words of a group that ended, and reports whether it is
+// silent. When it is not, a process outside the group still holds its output,
+// which is dropped from then on.
+func (g *Group) Drain() bool {
+	late := time.NewTimer(drainGrace)
+	defer late.Stop()
+	select {
+	case <-g.Silent():
+		return true
+	case <-late.C:
+		g.PrintTo(io.Discard)
+		return false
+	}
+}
 
 // Err is what the wait for the command that Exited gave, as exec.Cmd.Wait has it.
 func (g *Group) Err() error { return g.err }

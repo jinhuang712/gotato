@@ -20,76 +20,77 @@ type foreground struct {
 	req     ExecRequest
 	started time.Time
 	group   *processgroup.Group
-	printed *outlet
 }
 
 // start starts the command of req, which prints to out.
 func (l *localShell) start(req ExecRequest, out io.Writer) (*foreground, error) {
-	printed, pipe, err := newOutlet(out)
-	if err != nil {
-		return nil, err
-	}
 	cmd := l.command(req.Workspace, req.Scratchpad, req.Command)
-	cmd.Stdout, cmd.Stderr = pipe, pipe
+	cmd.Stdout, cmd.Stderr = out, out
 	started := time.Now()
 	group, err := processgroup.Start(cmd)
-	_ = pipe.Close()
 	if err != nil {
-		printed.close()
 		return nil, err
 	}
-	return &foreground{shell: l, req: req, started: started, group: group, printed: printed}, nil
+	return &foreground{shell: l, req: req, started: started, group: group}, nil
 }
 
-// end stops the command and reads what it still printed.
-func (f *foreground) end() {
-	f.group.Stop()
-	f.printed.drain()
+// end stops the command and reads what it still printed. It reports whether a
+// process that left the command goes on.
+func (f *foreground) end() (outside bool) {
+	ended := f.group.Stop()
+	silent := f.group.Drain()
+	return ended && !silent
 }
 
-// wait waits until the shell of the command exits or its timeout passes, which
-// it reports, or until ctx ends. A canceled command may still be ending when it
-// returns.
-func (f *foreground) wait(ctx context.Context) (timedOut bool, err error) {
+// endInBackground ends the canceled command while the call returns.
+func (f *foreground) endInBackground() {
+	f.shell.tasks.stopInBackground(func() { f.end() })
+}
+
+// wait waits until the command settled or its timeout passes, or until ctx ends.
+// A canceled command may still be ending when it returns.
+func (f *foreground) wait(ctx context.Context) (ExecResult, error) {
 	timer := time.NewTimer(f.req.Timeout)
 	defer timer.Stop()
 	select {
 	case <-f.group.Exited():
-		return false, nil
+		return f.settle(ctx)
 	case <-ctx.Done():
-		f.shell.tasks.stopInBackground(f.end)
-		return false, ctx.Err()
+		f.endInBackground()
+		return ExecResult{}, ctx.Err()
 	case <-timer.C:
-		f.end()
-		return true, nil
+		return ExecResult{TimedOut: true, Outside: f.end()}, nil
 	}
 }
 
 // settle waits until all that the shell started has ended with it, for endGrace
-// at most, and returns what goes on as a background task, or nil.
-func (f *foreground) settle(ctx context.Context) (*BackgroundStart, error) {
+// at most. What goes on in the group of the command is a background task then.
+func (f *foreground) settle(ctx context.Context) (ExecResult, error) {
+	res := ExecResult{ExitCode: f.group.ExitCode()}
 	timer := time.NewTimer(endGrace)
 	defer timer.Stop()
-	gone, ended := f.group.Gone(), f.printed.ended
-	for gone != nil || ended != nil {
+	gone, silent := f.group.Gone(), f.group.Silent()
+	for gone != nil || silent != nil {
 		select {
 		case <-gone:
 			gone = nil
-		case <-ended:
-			ended = nil
+		case <-silent:
+			silent = nil
 		case <-ctx.Done():
-			f.shell.tasks.stopInBackground(f.end)
-			return nil, ctx.Err()
+			f.endInBackground()
+			return ExecResult{}, ctx.Err()
 		case <-timer.C:
 			if gone != nil {
-				return f.handOver(), nil
+				res.Left = f.handOver()
+				return res, nil
 			}
-			// What still holds the output left the group of the command on purpose.
-			f.printed.close()
-			return nil, nil
+			// What still holds the output left the group of the command on purpose, so it is not ended.
+			f.group.PrintTo(io.Discard)
+			res.Outside = true
+			return res, nil
 		}
 	}
-	return nil, nil
+	return res, nil
 }
 
 // handOver makes the processes the shell left behind a background task, whose
@@ -99,11 +100,11 @@ func (f *foreground) handOver() *BackgroundStart {
 	info, log, err := newTask(f.req.Session, f.req.Command, f.req.Scratchpad)
 	info.StartedAt = f.started
 	if err != nil {
-		f.printed.turn(io.Discard)
+		f.group.PrintTo(io.Discard)
 	} else {
-		f.printed.turn(log)
+		f.group.PrintTo(log)
 		go func() {
-			<-f.printed.ended
+			<-f.group.Silent()
 			_ = log.Close()
 		}()
 	}
@@ -114,7 +115,7 @@ func (f *foreground) handOver() *BackgroundStart {
 	}
 	left := startOf(info, f.group)
 	select {
-	case <-f.printed.ended:
+	case <-f.group.Silent():
 		// They print elsewhere, so the log stays empty.
 		left.Log = ""
 	default:

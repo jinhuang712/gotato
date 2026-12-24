@@ -26,9 +26,6 @@ const (
 	maxAnswerBytes = 1 << 20
 	// commandBytes is the most of a command's output a search returns.
 	commandBytes = maxPages * excerptBytes
-	// commandWait is how long a command that was ended may hold its output
-	// open.
-	commandWait = 2 * time.Second
 	// queryEnv names the variable a command finds the query in.
 	queryEnv = "QUERY"
 )
@@ -172,8 +169,6 @@ func runCommand(ctx context.Context, command, query string) (string, error) {
 	// [SECURITY] the query reaches the command as a variable, never as a part of its text, so it runs nothing.
 	cmd := exec.Command("sh", "-c", command)
 	cmd.Env = append(os.Environ(), queryEnv+"="+query)
-	// [LIVENESS] a process that left the group of the command does not hold the search past commandWait.
-	cmd.WaitDelay = commandWait
 	var stdout, stderr start
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	group, err := processgroup.Start(cmd)
@@ -189,6 +184,8 @@ func runCommand(ctx context.Context, command, query string) (string, error) {
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
+	// A process that left the command on purpose goes on, and its output is no part of the answer.
+	group.Drain()
 	if err := group.Err(); err != nil {
 		return "", reason(err.Error()+" "+stderr.String(), "")
 	}

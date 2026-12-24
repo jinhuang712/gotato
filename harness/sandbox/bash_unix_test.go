@@ -124,6 +124,27 @@ func TestALeftProcessThatPrintsElsewhere(t *testing.T) {
 	waitGone(t, childPID(t, filepath.Join(ws, "child.pid")))
 }
 
+// A process that left the group of the command on purpose is nobody's task, and it
+// goes on: what it prints later does not end it.
+func TestAProcessOutsideTheCommandGoesOn(t *testing.T) {
+	const line = "[A process outside this command goes on, and nobody watches it.]"
+	// With job control each job of the shell gets a group of its own.
+	const server = "set -m; (echo started; : > ready; until [ -e go ]; do sleep 0.05; done; echo later; echo last; : > done) &" +
+		" until [ -e ready ]; do sleep 0.05; done"
+	for command, want := range map[string]string{
+		server:                             "started\n" + line,
+		server + "; set +m; exec sleep 60": "Timed out after 1 s.\nstarted\n" + line,
+	} {
+		s, ws := newTestSandbox(t)
+		r := call(t, s, contract.ToolBash, contract.BashArgs{Command: command, Timeout: 1})
+		if textOf(r) != want || len(s.Tasks()) != 0 {
+			t.Errorf("%q: the result is %q with %d tasks, want %q and none", command, textOf(r), len(s.Tasks()), want)
+		}
+		writeFile(t, filepath.Join(ws, "go"), "")
+		testkit.Eventually(t, "the process to print on and end by itself", func() bool { _, err := os.Stat(filepath.Join(ws, "done")); return err == nil })
+	}
+}
+
 // What ends with its shell, or right after it, is nobody's task, and all it
 // prints is in the result.
 func TestWhatEndsWithItsCommandIsNoTask(t *testing.T) {
