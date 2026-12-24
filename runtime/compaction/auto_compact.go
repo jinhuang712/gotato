@@ -28,8 +28,10 @@ type AutoCompactor struct {
 	compactor Compactor
 	// limits are the compactor's numbers in force.
 	limits limits
-	last   Result
-	runs   int
+	// last is the last compaction that closed a Segment, and runs counts the
+	// Turns that wrote one, a merge alone too.
+	last Result
+	runs int
 	// turn is the Turn being prepared.
 	turn turnKey
 	// started says a compaction or a merge started in turn (it emitted
@@ -187,6 +189,9 @@ func (a *AutoCompactor) merge(ctx context.Context, call compacting) (MergeResult
 	r := read(a.store)
 	merge, err := call.mergeOldest(ctx, r, r.rate.estimated(call.limits.budget))
 	a.started = merge.started()
+	if merge.Merged {
+		a.runs++
+	}
 	return merge, err
 }
 
@@ -248,7 +253,8 @@ func refusalLimit(refusal error) int {
 	return 0
 }
 
-// Last returns the most recent automatic compaction and how many happened.
+// Last returns the most recent automatic compaction that closed a Segment, and
+// how many Turns compacted: a merge alone is a compaction too, with no Result.
 func (a *AutoCompactor) Last() (Result, int) { return a.last, a.runs }
 
 // PendingFor reports whether the next Run compacts the Session before it sends

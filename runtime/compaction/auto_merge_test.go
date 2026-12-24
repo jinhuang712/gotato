@@ -308,6 +308,21 @@ func TestAnOverflowWithNothingToCloseStillMergesTheSegments(t *testing.T) {
 	}
 }
 
+// A merge alone is a compaction of the Run, as the Record's log has it.
+func TestAMergeAloneCountsAsACompaction(t *testing.T) {
+	t.Parallel()
+	f := segmentsFixture(t, 3, nil)
+	_, total := sizes(f.rec.Segments())
+	auto := compaction.AutoCompact(f.rec, compaction.Compactor{SegmentBudgetTokens: total - 100})
+	prepared, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: "next", Turn: 1})
+	if err != nil || !prepared.Changed {
+		t.Fatalf("prepare = %+v, %v, want the oldest Segments merged", prepared, err)
+	}
+	if _, runs := auto.Last(); runs != 1 {
+		t.Errorf("Last counts %d compactions after one merge", runs)
+	}
+}
+
 // A Turn compacts at most once: a Turn that merged at its start is not
 // compacted again by an overflow after it.
 func TestATurnThatMergedIsNotCompactedAgainOnAnOverflow(t *testing.T) {
