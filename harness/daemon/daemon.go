@@ -28,8 +28,13 @@ const (
 	maxIdleCheck = time.Second
 	// idleChecksPerGrace is how many looks at the leases fit in one Grace.
 	idleChecksPerGrace = 10
-	// stopTimeout bounds the drain and the shutdown of the server.
-	stopTimeout = 30 * time.Second
+	// drainTimeout bounds the drain of the Runs in flight.
+	drainTimeout = 30 * time.Second
+	// shutdownTimeout bounds how long the server waits for the answers under
+	// way: the drain ended every stream that is read.
+	shutdownTimeout = 2 * time.Second
+	// closeTimeout bounds what the harness still writes as it closes.
+	closeTimeout = 10 * time.Second
 	// readHeaderTimeout bounds how long a Client takes to send its headers.
 	readHeaderTimeout = 10 * time.Second
 	// dialTimeout bounds how long sweep waits for a Daemon to answer.
@@ -152,17 +157,34 @@ func (c *idleClock) over(now time.Time, leases contract.Leases) bool {
 	return now.Sub(c.since) >= c.grace
 }
 
-// stop drains the harness, shuts the server down and closes the harness.
+// stop drains the harness, shuts the server down and closes the harness. ctx has
+// ended, or ends nothing any more.
+//
+// [DATA-LOSS] each step has a time of its own, so a connection that does not end leaves the harness the time to store the last titles and to remove its Liveness row.
 func stop(ctx context.Context, h *harness.Harness, server *http.Server) error {
-	stopCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stopTimeout)
-	defer cancel()
-	drained := h.Drain(stopCtx)
-	shut := server.Shutdown(stopCtx)
-	if shut != nil {
-		// [LIVENESS] a connection that does not end cannot keep the Daemon.
-		shut = errors.Join(shut, server.Close())
+	ctx = context.WithoutCancel(ctx)
+	return errors.Join(
+		within(ctx, drainTimeout, h.Drain),
+		shut(ctx, server),
+		within(ctx, closeTimeout, h.Close),
+	)
+}
+
+// shut shuts the server down, and closes the connections that do not end.
+func shut(ctx context.Context, server *http.Server) error {
+	err := within(ctx, shutdownTimeout, server.Shutdown)
+	if err == nil {
+		return nil
 	}
-	return errors.Join(drained, shut, h.Close(stopCtx))
+	// [LIVENESS] a Client that reads nothing cannot keep the Daemon.
+	return fmt.Errorf("daemon: shut the server down: %w", errors.Join(err, server.Close()))
+}
+
+// within gives step a time of its own.
+func within(ctx context.Context, limit time.Duration, step func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	return step(ctx)
 }
 
 // sweep removes the sockets in runDir whose process is gone, or that nothing

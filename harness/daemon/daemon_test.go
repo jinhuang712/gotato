@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness"
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -220,5 +222,55 @@ func TestATooLongSocketPathSaysSo(t *testing.T) {
 	socket := contract.SocketPath(dir, os.Getpid())
 	if !strings.Contains(err.Error(), "too long") || !strings.Contains(err.Error(), strconv.Itoa(len(socket))) {
 		t.Errorf("the error is %q, want it to name the length %d", err, len(socket))
+	}
+}
+
+// A Client that asked for a stream and reads nothing of it leaves the harness
+// the time to close: its Liveness row, for which the next Daemon would wait, is
+// gone.
+func TestAStuckClientLeavesTheHarnessItsTimeToClose(t *testing.T) {
+	// A frame larger than the buffers of a socket waits for its reader.
+	model := testkit.NewFakeModel(testkit.Text(strings.Repeat("long ", 200_000)), testkit.Text("a title"))
+	data := t.TempDir()
+	h, err := harness.New(harness.Config{DataDir: data, NewModel: func(string, string) (models.Model, error) { return model, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := startIn(ctx, t, h, runDir(t))
+	c := client.New(client.Config{Socket: s.socket})
+	session, err := c.NewSession(ctx, contract.NewSession{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Prompt(ctx, session.ID, contract.Prompt{Text: "tell me all of it"}); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := net.Dial("unix", s.socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := fmt.Fprintf(conn, "GET /v1/sessions/%s/stream HTTP/1.1\r\nHost: daemon\r\n\r\n", session.ID); err != nil {
+		t.Fatal(err)
+	}
+	testkit.Eventually(t, "the Run to end", func() bool { return h.Leases().Runs == 0 })
+	rows := func() []string {
+		left, err := filepath.Glob(filepath.Join(data, contract.DataSessionsDir, "*", "harness-*.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return left
+	}
+	if len(rows()) != 1 {
+		t.Fatalf("the Liveness rows of a Daemon that runs are %q, want its own", rows())
+	}
+	cancel()
+	if err := <-s.done; err == nil || strings.Contains(err.Error(), "harness:") {
+		t.Errorf("Serve = %v, want the connection that did not end and nothing of the harness", err)
+	}
+	if left := rows(); len(left) != 0 {
+		t.Errorf("the Daemon left its Liveness row: %q", left)
 	}
 }
