@@ -1,12 +1,16 @@
 package harness
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -34,10 +38,23 @@ func newDetachDesk(t *testing.T) (a, b *detachRig) {
 		}
 		server := &http.Server{Handler: d.h.Handler(), ReadHeaderTimeout: testkit.HangLimit}
 		go func() { _ = server.Serve(listener) }()
-		t.Cleanup(func() { _ = server.Close() })
+		d.leaves = func() { _ = server.Close() }
+		t.Cleanup(d.leaves)
 		return d
 	}
 	return daemon("a", "b"), daemon("b", "a")
+}
+
+// close ends the Daemon as its process does: nobody reaches it any more, and then
+// its Runs are stopped.
+func (d *detachRig) close() {
+	d.t.Helper()
+	d.leaves()
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
+	defer cancel()
+	if err := d.h.Close(ctx); err != nil {
+		d.t.Fatal(err)
+	}
 }
 
 // works starts a Run of the Session that goes on until release.
@@ -97,5 +114,87 @@ func TestOnlyThePersonsRunTakesTheirStopBack(t *testing.T) {
 	r.completes(id, contract.Prompt{Text: "go on"}, 1)
 	if got := r.metadata(id)[contract.SessionHumanStopped]; got != "" {
 		t.Errorf("after the person's Run the store says %q", got)
+	}
+}
+
+// heartbeatOfATest has a Daemon that crashed count as alive for a moment only.
+const heartbeatOfATest = 2 * time.Second
+
+// crashed starts a Daemon on what the data directory dir held at this moment, as
+// after the one that writes there was killed.
+func crashed(t *testing.T, dir string) *detachRig {
+	t.Helper()
+	left := t.TempDir()
+	if err := os.CopyFS(left, os.DirFS(dir)); err != nil {
+		t.Fatal(err)
+	}
+	return newDetachRig(t, func(c *testConfig) { c.DataDir = left })
+}
+
+// The next Daemon ends the Run of a background helper that a killed one left, and
+// its parent hears of it, though nobody asks for either: also when the parent was
+// at work itself, with the report in its queue.
+func TestTheHelpersOfADaemonThatCrashedReport(t *testing.T) {
+	t.Parallel()
+	for name, leave := range map[string]func(d *detachRig, parent string) (helper string){
+		"the helper was at work": func(d *detachRig, parent string) string {
+			child := d.spawn(parent, contract.SpawnArgs{Prompt: "work\nhold", Mode: contract.SpawnModeNotify})
+			testkit.Eventually(d.t, "the helper's Run", func() bool { return d.h.sessions.runOf(child) != "" })
+			return child
+		},
+		"its report was in the queue": func(d *detachRig, parent string) string {
+			d.works(parent)
+			child := d.spawn(parent, contract.SpawnArgs{Prompt: "quick", Mode: contract.SpawnModeNotify})
+			testkit.Eventually(d.t, "the report", func() bool { return d.h.reports.waits(child) })
+			return child
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			d := newDetachRig(t, func(c *testConfig) {
+				c.DataDir = dir
+				c.Heartbeat = host.Heartbeat{TTL: heartbeatOfATest}
+			})
+			parent := d.create(t.TempDir()).ID
+			child := leave(d, parent)
+			next := crashed(t, dir)
+			testkit.Eventually(t, "the report", func() bool { return len(next.reported(parent)) > 0 })
+			if got := next.callbacks(parent); !slices.Equal(got, []string{child}) {
+				t.Errorf("the parent read the reports of %q, want that of %s", got, child)
+			}
+			testkit.Eventually(t, "the helper is marked", func() bool { return next.metadata(child)[contract.SessionNotified] == metadataTrue })
+			if got := next.runsEnded(child, core.RunStatusFailed) + next.runsEnded(child, core.RunStatusCompleted); got != 1 {
+				t.Errorf("%d Runs of the helper ended, want its one", got)
+			}
+		})
+	}
+}
+
+// A Daemon that ends beside another leaves the reports of its helpers to that one,
+// which needs no Run of the parent to give them, also when it was gone from the
+// desk before its Runs were over.
+func TestTheHelpersOfADaemonThatEndsReportInTheOther(t *testing.T) {
+	t.Parallel()
+	for name, lingers := range map[string]bool{"its Runs end with it": false, "its Runs end later": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			a, b := newDetachDesk(t)
+			parent := a.create(t.TempDir()).ID
+			child := a.spawn(parent, contract.SpawnArgs{Prompt: "work\nhold", Mode: contract.SpawnModeNotify})
+			testkit.Eventually(t, "the other to see it", func() bool { b.h.look(t.Context()); return b.h.runElsewhere(child).socket != "" })
+			if lingers {
+				a.leaves()
+				testkit.Eventually(t, "the other to wait for the Run", func() (waits bool) {
+					b.h.sessions.read(child, func(e *sessionEntry) { waits = e.waiting })
+					return waits
+				})
+			}
+			a.close()
+			testkit.Eventually(t, "the report", func() bool { return len(b.reported(parent)) > 0 })
+			if got := b.callbacks(parent); !slices.Equal(got, []string{child}) {
+				t.Errorf("the parent read the reports of %q, want that of %s", got, child)
+			}
+		})
 	}
 }

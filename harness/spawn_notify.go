@@ -113,40 +113,78 @@ func (h *Harness) markNotified(childID string) {
 	h.keep(childID, map[string]string{contract.SessionNotified: metadataTrue})
 }
 
-// reconcilePendingNotifies scans for completed notify children whose parent
-// matches parentID (or all parents when parentID is empty) and delivers any
-// that have not yet been marked notified.
+// reconcilePendingNotifies gives the Session parentID, or every Session when that
+// is empty, the reports it is still to get: one of each background helper whose
+// Run nobody runs any more, whichever Daemon ran it. That is looked at as this
+// Daemon starts, as a Run of the parent ends, and once another Daemon is gone.
 func (h *Harness) reconcilePendingNotifies(parentID string) {
 	if h.isDraining() {
 		return
 	}
+	// What another Daemon runs now is left to that one.
+	h.look(h.ctx)
 	for info, err := range h.allSessions(h.ctx) {
 		if err != nil {
 			// The next Run of the parent that ends, or the next Daemon, looks again.
 			log.Printf("harness: the reports that are still to deliver are not all known: %v", err)
 			return
 		}
-		h.maybeReconcileNotify(info, parentID)
+		if parentID == "" || readMetadata(info.Metadata).parent == parentID {
+			h.reportEnded(info)
+		}
 	}
 }
 
-func (h *Harness) maybeReconcileNotify(info record.Info, filterParent string) {
+// reportEnded gives the report of a background helper that was not given yet, once
+// its Run is over.
+func (h *Harness) reportEnded(info record.Info) {
 	helper := readMetadata(info.Metadata)
-	if helper.spawnMode != contract.SpawnModeNotify || helper.notified {
+	if helper.spawnMode != contract.SpawnModeNotify || helper.notified || helper.parent == "" {
 		return
 	}
-	parent := helper.parent
-	if parent == "" || (filterParent != "" && parent != filterParent) {
+	if h.isRunning(info.ID) || h.runElsewhere(helper.parent).socket != "" {
+		// The one that runs the parent looks for the report as that Run ends.
 		return
 	}
-	if info.LastRun == nil || h.isRunning(info.ID) {
-		return
+	if info.LastRun == nil {
+		if info = h.endLeftRun(info.ID); info.LastRun == nil {
+			return
+		}
 	}
+	// [LIVENESS] a Daemon that crashed may have left a Run of the parent too, which keeps it from being woken until that is settled (settledAtLast).
+	h.settle(h.ctx, helper.parent)
 	body := info.LastReply
 	if body == "" && info.LastRun.Error != "" {
 		body = fmt.Sprintf("Run ended with %s: %s", info.LastRun.Status, info.LastRun.Error)
 	}
-	h.deliverFound(info.ID, parent, info.LastRun.Status, body)
+	h.deliverFound(info.ID, helper.parent, info.LastRun.Status, body)
+}
+
+// endLeftRun ends the Run of a Session that nobody runs any more, and returns the
+// Session as it is then. It has no last Run while another Daemon runs it, or may
+// still do so by the store.
+func (h *Harness) endLeftRun(id string) record.Info {
+	if h.runElsewhere(id).socket != "" {
+		return record.Info{}
+	}
+	h.settle(h.ctx, id)
+	rec, err := h.openRecord(h.ctx, id)
+	if err != nil {
+		return record.Info{}
+	}
+	return rec.Info()
+}
+
+// settledAtLast gives the reports that waited for the last holder of the Session
+// to lapse: the Session's own, and those it is to get.
+func (h *Harness) settledAtLast(id string) {
+	h.reconcilePendingNotifies(id)
+	if h.isDraining() {
+		return
+	}
+	if rec, err := h.openRecord(h.ctx, id); err == nil {
+		h.reportEnded(rec.Info())
+	}
 }
 
 func trimCallbackBody(text string) string {

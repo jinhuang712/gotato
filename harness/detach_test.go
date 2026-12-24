@@ -27,6 +27,9 @@ type detachRig struct {
 	// clings has a value once a helper that clings runs, and one once it was
 	// stopped.
 	clings chan struct{}
+	// leaves closes the socket on which another Daemon reaches this one, when it
+	// has any.
+	leaves func()
 }
 
 func newDetachRig(t *testing.T, edit func(*testConfig)) *detachRig {

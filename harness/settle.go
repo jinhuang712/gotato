@@ -106,6 +106,9 @@ func (h *Harness) settleStep(id string) bool {
 		h.sessions.noteSettled(id)
 	}
 	h.sessions.endWait(id)
+	if done {
+		h.work.Go(func() { h.settledAtLast(id) })
+	}
 	return true
 }
 

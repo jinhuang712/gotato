@@ -26,6 +26,8 @@ type peers struct {
 	mu sync.Mutex
 	// at holds the Sessions that run in another Daemon, by ID.
 	at map[string]peerRun
+	// daemons are the sockets of the other Daemons, by the last look.
+	daemons map[string]bool
 	// tasks counts the background tasks that run in the other Daemons.
 	tasks int
 	// streams are the Session streams open here for Clients.
@@ -106,15 +108,15 @@ func (h *Harness) look(ctx context.Context) {
 	p.looking.Lock()
 	defer p.looking.Unlock()
 	p.mu.Lock()
-	before, tasksBefore := p.at, p.tasks
+	before, tasksBefore, daemonsBefore := p.at, p.tasks, p.daemons
 	p.mu.Unlock()
 	found := h.askPeers(ctx, before)
 	at, tasks := found.at, found.tasks
 	p.mu.Lock()
-	p.at, p.tasks = at, tasks
+	p.at, p.tasks, p.daemons = at, tasks, found.daemons
 	p.mu.Unlock()
 	h.sched.leftToYounger.Store(found.younger)
-	if found.any {
+	if len(found.daemons) > 0 {
 		// A schedule made in one Daemon runs in the younger one, which learns of it from the file alone.
 		h.sched.poke()
 	}
@@ -123,6 +125,7 @@ func (h *Harness) look(ctx context.Context) {
 			h.sessions.unsettle(id)
 		}
 	}
+	h.takeOverReports(daemonsBefore, found.daemons)
 	// Every look moves them, also one that changed nothing: a stream may have opened by the look before.
 	h.moveStreams()
 	if !maps.Equal(before, at) {
@@ -130,6 +133,17 @@ func (h *Harness) look(ctx context.Context) {
 	}
 	if tasks != tasksBefore {
 		h.hub.send(contract.NoticeTasks)
+	}
+}
+
+// takeOverReports gives the reports that a Daemon of before left, which is not
+// among now any more. One that is there gives those of its helpers itself.
+func (h *Harness) takeOverReports(before, now map[string]bool) {
+	for socket := range before {
+		if !now[socket] && !h.isDraining() {
+			h.work.Go(func() { h.reconcilePendingNotifies("") })
+			return
+		}
 	}
 }
 
