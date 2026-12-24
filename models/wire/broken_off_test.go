@@ -255,3 +255,34 @@ func TestACallCutOffBeforeItsNameIsLeftOut(t *testing.T) {
 		}
 	}
 }
+
+// A proxy may end an Anthropic reply with calls whose blocks it never closed.
+// Each is told in the order of its block, by the rule of every wire: a call that
+// cannot be named fails the reply, unless the output limit cut it off. A call
+// lost in silence would end the Run with an empty answer.
+func TestAnAnthropicCallWhoseBlockNeverClosesIsTold(t *testing.T) {
+	for name, tc := range map[string]struct {
+		first, stop string
+		calls       []string
+		fails       bool
+	}{
+		"both named":           {`"id":"c2","name":"read"`, "tool_use", []string{"c2", "c7"}, false},
+		"one without a name":   {`"id":"c2"`, "tool_use", nil, true},
+		"cut off by the limit": {`"id":"c2"`, "max_tokens", []string{"c7"}, false},
+	} {
+		events, _, err := decodeAll(t, newDecoderFor(APIAnthropicMessages), []string{
+			`{"type":"content_block_start","index":7,"content_block":{"type":"tool_use","id":"c7","name":"write"}}`,
+			`{"type":"content_block_start","index":2,"content_block":{"type":"tool_use",` + tc.first + `}}`,
+			`{"type":"message_delta","delta":{"stop_reason":"` + tc.stop + `"}}`, `{"type":"message_stop"}`,
+		})
+		var calls []string
+		for _, event := range events {
+			if event.Kind == models.ModelEventKindToolCall {
+				calls = append(calls, string(event.ToolCall.ID))
+			}
+		}
+		if models.IsCode(err, models.CodeModelProtocolFailure) != tc.fails || !slices.Equal(calls, tc.calls) {
+			t.Errorf("%s: calls = %v, err = %v, want %v", name, calls, err, tc.calls)
+		}
+	}
+}

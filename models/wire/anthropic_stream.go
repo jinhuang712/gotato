@@ -2,6 +2,8 @@ package wire
 
 import (
 	"cmp"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -171,11 +173,25 @@ func (d *anthropicDecoder) count(counts anthropicUsage) {
 	d.used(d.counts.usage())
 }
 
-// complete ends the reply.
+// complete ends the reply: the calls whose blocks were never closed, as a proxy
+// may leave them, and its stop.
 func (d *anthropicDecoder) complete() error {
 	stop, err := anthropicStops.read(d.stop)
 	if err != nil {
 		return err
+	}
+	for _, index := range slices.Sorted(maps.Keys(d.blocks)) {
+		block := d.blocks[index]
+		if block.kind != "tool_use" {
+			continue
+		}
+		told, err := isTold(block.id, block.name, stop)
+		if err != nil {
+			return err
+		}
+		if told {
+			d.finishBlock(block)
+		}
 	}
 	d.done(stop)
 	return nil
