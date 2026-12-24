@@ -23,7 +23,7 @@ type Named struct {
 
 // NamedFolder is one folder a named Workspace binds.
 type NamedFolder struct {
-	// Dir is its absolute path.
+	// Dir is its real path, by which a Tool names the files in it.
 	Dir string
 	// Missing is true when it is not there now.
 	Missing bool

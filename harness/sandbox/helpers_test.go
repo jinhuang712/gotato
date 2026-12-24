@@ -14,14 +14,25 @@ import (
 // testSession is the Session most tests run as.
 const testSession models.SessionID = "s1"
 
+// realDir returns a temporary folder by its real path, as a Session's workspace
+// is stored: that of macOS lies behind a link.
+func realDir(t *testing.T) string {
+	t.Helper()
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
 // newTestSandbox returns a Sandbox whose every Session works in one
 // temporary workspace, and that workspace.
 func newTestSandbox(t *testing.T) (*Sandbox, string) {
 	t.Helper()
-	ws := t.TempDir()
+	ws := realDir(t)
 	s, err := New(Config{
 		Workspace:  func(models.SessionID) (string, error) { return ws, nil },
-		ScratchDir: filepath.Join(t.TempDir(), "scratch"),
+		ScratchDir: filepath.Join(realDir(t), "scratch"),
 	})
 	if err != nil {
 		t.Fatalf("New: %v", err)

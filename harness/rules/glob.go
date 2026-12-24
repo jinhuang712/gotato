@@ -94,14 +94,6 @@ func MatchPathInRoots(r Rule, workRoots []string, targetPath string) bool {
 	}
 }
 
-// InRoots reports whether the file at path lies in one of workRoots.
-func InRoots(workRoots []string, path string) bool {
-	return slices.ContainsFunc(workRoots, func(root string) bool {
-		_, in := relWithin(root, path)
-		return root != "" && in
-	})
-}
-
 func matchGlobalPath(r Rule, workRoots []string, targetPath string) bool {
 	inAnyRoot := false
 	for _, root := range workRoots {

@@ -85,3 +85,33 @@ func TestAFileTooLargeToHoldIsRefused(t *testing.T) {
 	r := call(t, s, contract.ToolRead, contract.ReadArgs{Path: "big.log", Limit: 1})
 	wantStatus(t, r, models.ToolResultStatusOK)
 }
+
+// Whatever name a call has for a file, its result gives the one path that a
+// command gives it too, and speaks of the file in the words of the call.
+func TestAFileHasOnePathBehindEveryName(t *testing.T) {
+	s, ws := newTestSandbox(t)
+	kept := realDir(t)
+	for name, end := range map[string]string{"link": kept, "later": filepath.Join(kept, "later")} {
+		if err := os.Symlink(end, filepath.Join(ws, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		id   string
+		args any
+		says string
+		path string
+	}{
+		{contract.ToolWrite, contract.WriteArgs{Path: "link/new/a.txt", Content: "one\n"}, "Wrote link/new/a.txt", "new/a.txt"},
+		{contract.ToolEdit, contract.EditArgs{Path: "link/new/a.txt", OldText: "one", NewText: "two"}, "Edited link/new/a.txt", "new/a.txt"},
+		{contract.ToolRead, contract.ReadArgs{Path: "link/new/a.txt"}, "two", "new/a.txt"},
+		{contract.ToolWrite, contract.WriteArgs{Path: "later", Content: "x\n"}, "Wrote later", "later"},
+	} {
+		r := call(t, s, c.id, c.args)
+		wantStatus(t, r, models.ToolResultStatusOK)
+		wantContains(t, r, c.says)
+		if got, want := r.Metadata[contract.MetaPath], filepath.Join(kept, c.path); got != want {
+			t.Errorf("%s %v: path = %q, want %q", c.id, c.args, got, want)
+		}
+	}
+}

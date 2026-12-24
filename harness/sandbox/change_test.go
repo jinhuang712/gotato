@@ -103,7 +103,7 @@ func TestAReadOnlyFileIsNotChanged(t *testing.T) {
 
 // A path in the home folder is written as a shell takes it, for every file tool.
 func TestAPathInTheHomeFolder(t *testing.T) {
-	home := t.TempDir()
+	home := realDir(t)
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
 	s, ws := newTestSandbox(t)
@@ -123,8 +123,8 @@ func TestAPathInTheHomeFolder(t *testing.T) {
 	}
 }
 
-// A file too large to hold that changed while it was replaced stays as well: what
-// it is tells that, and not its text.
+// A file too large to hold that changed while it was replaced stays as well:
+// what it is tells that, and not its text.
 func TestAFileTooLargeToHoldThatChangedMeanwhileIsLeft(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "big.log")

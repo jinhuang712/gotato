@@ -106,7 +106,7 @@ func TestWriteAppends(t *testing.T) {
 // leaves it, or a symbolic link, succeeds and reports the absolute path.
 func TestWriteAnywhere(t *testing.T) {
 	s, ws := newTestSandbox(t)
-	outside := t.TempDir()
+	outside := realDir(t)
 	if err := os.Symlink(outside, filepath.Join(ws, "escape")); err != nil {
 		t.Fatal(err)
 	}
@@ -157,9 +157,9 @@ func TestWriteThroughLinkInside(t *testing.T) {
 	}
 }
 
-// A write that does not append needs nothing of the file it replaces, so one too
-// large to hold is replaced like any other. Nobody counted its lines, and the
-// result says no counts.
+// A write that does not append needs nothing of the file it replaces, so one
+// too large to hold is replaced like any other. Nobody counted its lines, and
+// the result says no counts.
 func TestWriteReplacesAFileTooLargeToHold(t *testing.T) {
 	s, ws := newTestSandbox(t)
 	path := filepath.Join(ws, "big.log")

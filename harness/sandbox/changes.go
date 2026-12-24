@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 )
 
 const (
@@ -32,7 +33,7 @@ type fileStamp struct {
 	sum *[sha256.Size]byte
 }
 
-// snapshot is the stamp of each regular file under a folder, by its path.
+// snapshot is the stamp of each regular file under a folder, by its real path.
 type snapshot map[string]fileStamp
 
 // skipDir reports whether a folder of this name holds what version control or a
@@ -86,35 +87,13 @@ func (b *hashBudget) hash(path string, size int64) *[sha256.Size]byte {
 	return sum
 }
 
-// folder is a folder whose files a command may change: the path the person
-// reaches it by, which names its files, and where that path leads, which is
-// walked and compared.
-type folder struct{ named, real string }
-
-// folderAt is the folder at path.
-func folderAt(path string) folder {
-	end, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		end = path
-	}
-	return folder{named: path, real: end}
-}
-
-// name is path, which lies in the folder, as the person reaches it.
-func (f folder) name(path string) string {
-	if f.named == f.real {
-		return path
-	}
-	return filepath.Join(f.named, strings.TrimPrefix(path, f.real))
-}
-
-// snapshot stamps each regular file of the folder, those of version control and
+// takeSnapshot stamps each regular file under dir, those of version control and
 // of caches left out, and hashes what the budget allows, so a file written
-// again with the same bytes is told from a changed one. It is nil when the
-// folder holds more than limit files.
-func (f folder) snapshot(limit int, budget hashBudget) snapshot {
+// again with the same bytes is told from a changed one. It is nil when dir holds
+// more than limit files.
+func takeSnapshot(dir string, limit int, budget hashBudget) snapshot {
 	files, full := snapshot{}, false
-	_ = filepath.WalkDir(f.real, func(path string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
 			return nil
@@ -129,7 +108,7 @@ func (f folder) snapshot(limit int, budget hashBudget) snapshot {
 			return filepath.SkipAll
 		}
 		if info, err := d.Info(); err == nil {
-			files[f.name(path)] = fileStamp{size: info.Size(), mod: info.ModTime().UnixNano(), sum: budget.hash(path, info.Size())}
+			files[path] = fileStamp{size: info.Size(), mod: info.ModTime().UnixNano(), sum: budget.hash(path, info.Size())}
 		}
 		return nil
 	})
@@ -172,7 +151,8 @@ func (s snapshot) changesTo(after snapshot) []contract.ChangedFile {
 
 // watch is what the folders of a command held before it ran.
 type watch struct {
-	folders []folder
+	// folders are real paths.
+	folders []string
 	limit   int
 	// before holds the snapshot of each folder, nil for one past the limit.
 	before []snapshot
@@ -181,10 +161,10 @@ type watch struct {
 // watchFolders takes the snapshots of folders before a command runs. Each has
 // limit files of its own, so one huge folder does not keep the others from
 // being tracked.
-func watchFolders(folders []folder, limit int) watch {
+func watchFolders(folders []string, limit int) watch {
 	w := watch{folders: folders, limit: limit}
-	for _, f := range folders {
-		w.before = append(w.before, f.snapshot(limit, hashBudget{files: maxHashFiles, bytes: hashBudgetBytes}))
+	for _, dir := range folders {
+		w.before = append(w.before, takeSnapshot(dir, limit, hashBudget{files: maxHashFiles, bytes: hashBudgetBytes}))
 	}
 	return w
 }
@@ -193,11 +173,11 @@ func watchFolders(folders []folder, limit int) watch {
 // since, sorted by path, in each folder that neither walk found past the limit.
 func (w watch) changed() []contract.ChangedFile {
 	var out []contract.ChangedFile
-	for i, f := range w.folders {
+	for i, dir := range w.folders {
 		if w.before[i] == nil {
 			continue
 		}
-		if after := f.snapshot(w.limit, hashBudget{}); after != nil {
+		if after := takeSnapshot(dir, w.limit, hashBudget{}); after != nil {
 			out = append(out, w.before[i].changesTo(after)...)
 		}
 	}
@@ -205,19 +185,19 @@ func (w watch) changed() []contract.ChangedFile {
 	return out
 }
 
-// distinctFolders returns the folders at paths, each once, and none that lies
-// inside another, so no file is walked twice.
-func distinctFolders(paths []string) []folder {
-	all := make([]folder, len(paths))
+// distinctFolders returns the real paths of the folders at paths, each once, and
+// none that lies inside another, so no file is walked twice.
+func distinctFolders(paths []string) []string {
+	all := make([]string, len(paths))
 	for i, path := range paths {
-		all[i] = folderAt(path)
+		all[i] = folder.Real(path)
 	}
-	var out []folder
-	for i, f := range all {
-		walked := slices.ContainsFunc(all[:i], func(o folder) bool { return holds(o.real, f.real) }) ||
-			slices.ContainsFunc(all[i+1:], func(o folder) bool { return o.real != f.real && holds(o.real, f.real) })
+	var out []string
+	for i, dir := range all {
+		walked := slices.ContainsFunc(all[:i], func(o string) bool { return holds(o, dir) }) ||
+			slices.ContainsFunc(all[i+1:], func(o string) bool { return o != dir && holds(o, dir) })
 		if !walked {
-			out = append(out, f)
+			out = append(out, dir)
 		}
 	}
 	return out

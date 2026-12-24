@@ -66,7 +66,8 @@ const SpillMark = "[Result cut: "
 // The keys of the facts a tool result carries in its Metadata. Code writes
 // them and a Client reads them, so no model token is spent on them.
 const (
-	// MetaPath is the absolute path a call read or changed.
+	// MetaPath is the real path of the file a call read or changed, whatever name
+	// the call has for it, so one file is one string here and in MetaChanged.
 	MetaPath = "path"
 	// MetaScratchpad is "true" when the path lies inside the calling Session's Scratchpad.
 	MetaScratchpad = "scratchpad"
@@ -100,7 +101,7 @@ const (
 )
 
 // ChangedFile is one file a command changed in the workspace, or in a folder a
-// named Workspace binds: its absolute path, and whether the command created or
+// named Workspace binds: its real path, and whether the command created or
 // deleted it. A command's change has no line counts, since the file's earlier
 // content was not kept.
 type ChangedFile struct {

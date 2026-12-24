@@ -86,8 +86,8 @@ func (l *localShell) Run(ctx context.Context, req ExecRequest, out io.Writer) (E
 }
 
 // watchedFolders are the folders to walk for a command in ws: the workspace and
-// the folders bound to it.
-func (l *localShell) watchedFolders(ws string) []folder {
+// the folders bound to it, by their real paths.
+func (l *localShell) watchedFolders(ws string) []string {
 	paths := []string{ws}
 	if l.folders != nil {
 		for _, dir := range l.folders(ws) {

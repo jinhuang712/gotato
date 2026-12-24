@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
+	"github.com/jinhuang712/gotato/harness/internal/folder"
 	"github.com/jinhuang712/gotato/harness/internal/keylock"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -46,6 +47,10 @@ func (e tooLargeError) Error() string {
 type file struct {
 	// path is absolute and cleaned, as the model named it.
 	path string
+	// real is where path leads, also when no file is there yet: the one name the
+	// file has for everyone but the model. lost is why path leads nowhere, or nil.
+	real string
+	lost error
 	// shown is how a result names it: relative to the workspace, or to the
 	// Scratchpad after its variable, or path itself.
 	shown string
@@ -58,6 +63,7 @@ type file struct {
 // file is the file that path names in a call of session, whose workspace is ws.
 func (s *Sandbox) file(session models.SessionID, ws, path string) file {
 	f := file{path: s.resolvePath(session, ws, path), changing: &s.changing}
+	f.real, f.lost = placeOf(f.path)
 	f.shown = f.path
 	if scratch, err := s.scratchpad(session); err == nil {
 		if rel, ok := below(scratch, f.path); ok {
@@ -71,10 +77,21 @@ func (s *Sandbox) file(session models.SessionID, ws, path string) file {
 	return f
 }
 
+// placeOf is the real path of the file that a write to path makes or changes, and
+// path itself with the reason when it leads nowhere, such as a link to itself.
+func placeOf(path string) (string, error) {
+	end, err := atomicfile.Resolve(path)
+	if err != nil {
+		return path, err
+	}
+	// The folders on the way may be links too while the file is not there yet.
+	return folder.Real(end), nil
+}
+
 // meta is the metadata every result about f carries. A file of the Scratchpad
 // is marked, so a Client does not count it to the person's work.
 func (f file) meta() map[string]string {
-	meta := map[string]string{contract.MetaPath: f.path}
+	meta := map[string]string{contract.MetaPath: f.real}
 	if f.scratch != "" {
 		meta[contract.MetaScratchpad] = "true"
 	}
@@ -146,21 +163,17 @@ type change struct {
 //
 // [DATA-LOSS] the Sessions of a Daemon work on the same files, so one waits until the change of another is made.
 func (f file) change(edit func(old string, err error) (now, failure string)) (change, string) {
-	path, err := atomicfile.Resolve(f.path)
+	old, seen, err := []byte(nil), fs.FileInfo(nil), f.lost
 	if err == nil {
-		defer f.changing.Lock(path)()
-	}
-	var old []byte
-	var seen fs.FileInfo
-	if err == nil {
-		old, seen, err = readWhole(path)
+		defer f.changing.Lock(f.real)()
+		old, seen, err = readWhole(f.real)
 	}
 	done := change{old: string(old), created: seen == nil, unread: seen != nil && err != nil}
 	var failure string
 	if done.now, failure = edit(done.old, err); failure != "" {
 		return change{}, failure
 	}
-	if err := replaceSeen(path, []byte(done.now), seen); err != nil {
+	if err := replaceSeen(f.real, []byte(done.now), seen); err != nil {
 		return change{}, fmt.Sprintf("Cannot write %s: %v.", f.shown, err)
 	}
 	return done, ""

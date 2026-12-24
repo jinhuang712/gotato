@@ -91,10 +91,10 @@ type bound struct {
 
 func newBound(t *testing.T, folders ...string) *bound {
 	t.Helper()
-	b := &bound{ws: t.TempDir(), folders: folders}
+	b := &bound{ws: realDir(t), folders: folders}
 	s, err := New(Config{
 		Workspace:  func(models.SessionID) (string, error) { return b.ws, nil },
-		ScratchDir: filepath.Join(t.TempDir(), "scratch"),
+		ScratchDir: filepath.Join(realDir(t), "scratch"),
 		Folders:    func(string) []string { return b.folders },
 	})
 	if err != nil {
@@ -124,7 +124,7 @@ func (b *bound) changed(t *testing.T, command string) []string {
 // Workspace's directory and in each folder, in the order of their paths; a
 // folder bound after one command counts at the next.
 func TestBashNamesTheFilesItChangedInTheBoundFolders(t *testing.T) {
-	one, two := t.TempDir(), t.TempDir()
+	one, two := realDir(t), realDir(t)
 	b := newBound(t, one)
 	got := b.changed(t, "echo a > '"+b.ws+"/own'; echo b > '"+one+"/new'; echo c > '"+two+"/untracked'")
 	want := []string{filepath.Join(b.ws, "own"), filepath.Join(one, "new")}
@@ -144,12 +144,12 @@ func TestBashNamesTheFilesItChangedInTheBoundFolders(t *testing.T) {
 // A folder inside the Workspace's directory or inside another bound folder,
 // and a folder named twice, are walked once, so a file is named once.
 func TestBashWalksAFolderOnce(t *testing.T) {
-	outer := t.TempDir()
+	outer := realDir(t)
 	inner := filepath.Join(outer, "inner")
 	writeFile(t, filepath.Join(inner, "keep"), "x")
 	b := newBound(t, inner, outer, outer)
 	watched := localShellOf(t, b.Sandbox).watchedFolders(b.ws)
-	if len(watched) != 2 || watched[0].named != b.ws || watched[1].named != outer {
+	if len(watched) != 2 || watched[0] != b.ws || watched[1] != outer {
 		t.Errorf("folders = %v, want the Workspace and the outer folder", watched)
 	}
 	if got := b.changed(t, "echo y > '"+inner+"/keep'"); !slices.Equal(got, []string{filepath.Join(inner, "keep")}) {
@@ -160,7 +160,7 @@ func TestBashWalksAFolderOnce(t *testing.T) {
 // Each folder has a limit of its own: one past it is not tracked, and the
 // others still are.
 func TestBashLimitsEachFolderOnItsOwn(t *testing.T) {
-	huge, small := t.TempDir(), t.TempDir()
+	huge, small := realDir(t), realDir(t)
 	for _, name := range []string{"a", "b", "c"} {
 		writeFile(t, filepath.Join(huge, name), "x")
 	}
@@ -192,17 +192,16 @@ func TestBashIgnoresPythonCacheAndNoOpEdits(t *testing.T) {
 }
 
 // A folder reached through a link is walked like any other, and its files are
-// named as the person reaches them. One bound by its own path as well counts
-// once.
+// named by where they are. One bound by its own path as well counts once.
 func TestBashNamesTheFilesOfAFolderBehindALink(t *testing.T) {
-	kept := t.TempDir()
+	kept := realDir(t)
 	b := newBound(t, kept)
 	link := filepath.Join(t.TempDir(), "link")
 	if err := os.Symlink(kept, link); err != nil {
 		t.Fatal(err)
 	}
 	b.ws = link
-	if got, want := b.changed(t, "echo x > new"), []string{filepath.Join(link, "new")}; !slices.Equal(got, want) {
+	if got, want := b.changed(t, "echo x > new"), []string{filepath.Join(kept, "new")}; !slices.Equal(got, want) {
 		t.Errorf("changed = %v, want %v", got, want)
 	}
 }
