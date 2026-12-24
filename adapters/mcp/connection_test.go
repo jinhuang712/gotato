@@ -14,6 +14,7 @@ import (
 	gmcp "github.com/jinhuang712/gotato/adapters/mcp"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -51,6 +52,58 @@ func TestACallThatMayHaveRunIsNotCalledUnsent(t *testing.T) {
 	_, err = toolNamed(t, tools, "echo").Execute(t.Context(), models.ToolUse{Arguments: []byte(`{}`)}, nil)
 	if text := publicText(t, err); strings.Contains(text, "did not take") || !strings.Contains(text, "may have run") {
 		t.Fatalf("public text = %q, want it to say the call may have run", text)
+	}
+}
+
+// A server that answers a call with a protocol error says why, and the model
+// reads it: it can mend its arguments.
+func TestTheModelReadsWhyAServerRefusedACall(t *testing.T) {
+	t.Parallel()
+	const why = "missing field path"
+	server := sdk.NewServer(&sdk.Implementation{Name: "fixture", Version: "1"}, nil)
+	server.AddTool(&sdk.Tool{Name: "strict", InputSchema: map[string]any{"type": "object"}},
+		func(context.Context, *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
+			return nil, &jsonrpc.Error{Code: jsonrpc.CodeInvalidParams, Message: why + strings.Repeat(" and more", 100)}
+		})
+	inner := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
+	httpServer := httptest.NewServer(inner)
+	t.Cleanup(func() { httpServer.CloseClientConnections(); httpServer.Close() })
+	for name, transport := range map[string]gmcp.Transport{"in memory": inMemory(t, server), "http": gmcp.StreamableHTTP(httpServer.URL)} {
+		tools, err := newSet(t, transport).Tools(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = toolNamed(t, tools, "strict").Execute(t.Context(), models.ToolUse{Arguments: []byte(`{}`)}, nil)
+		text := publicText(t, err)
+		if !strings.Contains(text, why) || strings.Contains(text, "may have run") || len(text) > 300 {
+			t.Errorf("%s: public text = %q, want the server's words, cut", name, text)
+		}
+	}
+}
+
+// An HTTP status is no answer of the server's to the call, and the SDK's words
+// for it name the address: the model reads neither.
+func TestARefusedPostIsNotQuoted(t *testing.T) {
+	t.Parallel()
+	server := newServer()
+	inner := sdk.NewStreamableHTTPHandler(func(*http.Request) *sdk.Server { return server }, nil)
+	httpServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		if bytes.Contains(body, []byte(`"tools/call"`)) {
+			http.Error(w, "busy", http.StatusServiceUnavailable)
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		inner.ServeHTTP(w, r)
+	}))
+	t.Cleanup(func() { httpServer.CloseClientConnections(); httpServer.Close() })
+	tools, err := newSet(t, gmcp.StreamableHTTP(httpServer.URL)).Tools(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = toolNamed(t, tools, "echo").Execute(t.Context(), models.ToolUse{Arguments: []byte(`{}`)}, nil)
+	if text := publicText(t, err); !strings.HasSuffix(text, "the call failed, and it may have run") {
+		t.Fatalf("public text = %q", text)
 	}
 }
 

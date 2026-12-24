@@ -9,6 +9,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -133,7 +134,7 @@ func (t *tool) trackProgress(params *sdk.CallToolParams, progress models.ToolPro
 // send the call again.
 type callError struct {
 	cause error
-	// [SECURITY] the SDK's error names URLs and hosts, so it stays the cause and the public text is fixed.
+	// [SECURITY] the SDK's error names URLs and hosts, so it stays the cause; the public text is fixed, or the server's own words.
 	public string
 	// unsent says that the server did not run the call and that it may be sent
 	// again.
@@ -160,10 +161,26 @@ func (t *tool) callFailure(err error) callError {
 	if errors.Is(err, sdk.ErrSessionMissing) {
 		return callError{cause: t.named(err), public: t.notTaken(), unsent: true}
 	}
-	return callError{
-		cause:  t.named(err),
-		public: fmt.Sprintf("mcp %s.%s: the call failed, and it may have run", t.set.name, t.name),
+	public := fmt.Sprintf("mcp %s.%s: the call failed, and it may have run", t.set.name, t.name)
+	if words := answered(err); words != "" {
+		public = fmt.Sprintf("mcp %s.%s: the server answered with an error: %s", t.set.name, t.name, words)
 	}
+	return callError{cause: t.named(err), public: public}
+}
+
+// codeRejected is the code by which the SDK marks a failure of its own
+// transport, in the type of a server's error.
+const codeRejected = -32005
+
+// answered is what a server said in place of a result, such as which argument is
+// wrong, or empty when no answer came. The model reads it like the content of a
+// failed result.
+func answered(err error) string {
+	answer, ok := errors.AsType[*jsonrpc.Error](err)
+	if !ok || gone(err) || answer.Code == codeRejected {
+		return ""
+	}
+	return shortText(answer.Message)
 }
 
 func (t *tool) named(err error) error {

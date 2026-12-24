@@ -23,10 +23,10 @@ import (
 
 // A cut at the byte limit must not split a rune: the text reaches the model.
 func TestFirstTextCutsOnARuneBoundary(t *testing.T) {
-	parts := []models.ContentPart{{Kind: models.ContentKindText, Text: "日本語"}}
-	got := gmcp.FirstText(parts, 4)
-	if !utf8.ValidString(got) || got != "日" {
-		t.Fatalf("FirstText = %q, want %q", got, "日")
+	parts := []models.ContentPart{{Kind: models.ContentKindText, Text: strings.Repeat("日", 100)}}
+	// 200 bytes hold 66 characters of three bytes, and two bytes of the next.
+	if got := gmcp.FirstText(parts); got != strings.Repeat("日", 66) {
+		t.Fatalf("FirstText = %q in %d bytes, valid %v", got, len(got), utf8.ValidString(got))
 	}
 }
 

@@ -41,7 +41,7 @@ func convertResult(result *sdk.CallToolResult) models.ToolResult {
 	out := models.ToolResult{Status: models.ToolResultStatusOK, Content: convertParts(result), Metadata: metaStrings(result.Meta)}
 	if result.IsError {
 		out.Status = models.ToolResultStatusFailed
-		out.SafeError = firstText(out.Content, safeErrorLimit)
+		out.SafeError = firstText(out.Content)
 		if out.SafeError == "" {
 			out.SafeError = "the MCP tool reported an error"
 		}
@@ -70,8 +70,15 @@ func convertParts(result *sdk.CallToolResult) []models.ContentPart {
 	return parts
 }
 
-// safeErrorLimit is the most bytes of a failed result's text that its SafeError holds.
+// safeErrorLimit is the most bytes of what a server says of a failure that go
+// into the text of an error.
 const safeErrorLimit = 200
+
+// shortText is said, trimmed and cut to safeErrorLimit.
+func shortText(said string) string {
+	said = strings.TrimSpace(said)
+	return said[:text.Cut(said, safeErrorLimit)]
+}
 
 // structuredPart is the JSON Part of result's structuredContent, or nil when
 // it has none or cannot be encoded.
@@ -188,12 +195,11 @@ func sameJSON(a, b string) bool {
 	return reflect.DeepEqual(left, right)
 }
 
-// firstText is the first text in parts, trimmed and cut to limit bytes, or empty.
-func firstText(parts []models.ContentPart, limit int) string {
+// firstText is the first text in parts, as shortText cuts it, or empty.
+func firstText(parts []models.ContentPart) string {
 	for _, part := range parts {
 		if part.Kind == models.ContentKindText && part.Text != "" {
-			trimmed := strings.TrimSpace(part.Text)
-			return trimmed[:text.Cut(trimmed, limit)]
+			return shortText(part.Text)
 		}
 	}
 	return ""
