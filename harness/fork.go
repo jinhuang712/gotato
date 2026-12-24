@@ -116,15 +116,30 @@ type forkTarget struct {
 	detach, historical   bool
 }
 
-func forkMetadata(f facts, target forkTarget) map[string]string {
-	metadata := map[string]string{}
-	maps.Copy(metadata, f.callers)
-	// [CONTRACT] A human-initiated fork starts as a clean top-level Session without inherited helper lineage or stop marks.
+// startOfFork is the metadata with which every fork of the Session id begins,
+// whoever makes it: over what a fork takes from the Record.
+func startOfFork(id string, f facts) map[string]string {
+	metadata := map[string]string{
+		contract.SessionForked: metadataTrue,
+		// [CONTRACT] the Messages above name the files in the folder of id.
+		contract.SessionFiles: f.filesOf(id),
+		// [CONTRACT] a historical fork has the servers that are off now, not those that were off then.
+		contract.SessionMCPOff: joinServers(f.mcpOff),
+	}
+	// [CONTRACT] what id was as a helper, its stop and its Run are not of the fork: a helper marked as one that reported would never report.
 	for key, without := range harnessKeys {
 		if without {
 			metadata[key] = ""
 		}
 	}
+	return metadata
+}
+
+// forkMetadata is the metadata of a fork that a person makes: a conversation of
+// its own.
+func forkMetadata(f facts, target forkTarget) map[string]string {
+	metadata := startOfFork(target.id, f)
+	maps.Copy(metadata, f.callers)
 	if target.title != "" {
 		metadata[contract.SessionTitle] = target.title
 		metadata[contract.SessionTitleBy] = contract.TitleByPerson
@@ -140,9 +155,6 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 		// [CONTRACT] historical forks inherit the parent's current binding (including empty when detached) rather than an obsolete pre-detach workspace.
 		metadata[contract.SessionWorkspace] = f.workspace
 	}
-	metadata[contract.SessionForked], metadata[contract.SessionFiles] = "true", f.filesOf(target.id)
-	// [CONTRACT] a historical fork has the servers that are off now, not those that were off then.
-	metadata[contract.SessionMCPOff] = joinServers(f.mcpOff)
 	return metadata
 }
 

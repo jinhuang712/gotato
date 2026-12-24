@@ -3,6 +3,7 @@ package harness
 import (
 	"net/http"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -226,5 +227,23 @@ func TestAForkAtMidRunWithWorkspaceAndTitle(t *testing.T) {
 	}
 	if grandchild.Workspace != otherDir {
 		t.Fatalf("nested fork workspace = %q, want parent B's %q", grandchild.Workspace, otherDir)
+	}
+}
+
+// A helper that is a fork is one of its own: the marks of the time in which its
+// parent was a helper itself are not its marks.
+func TestAForkedHelperHasNoMarkOfItsParent(t *testing.T) {
+	t.Parallel()
+	d := newDetachRig(t, nil)
+	top := d.create(t.TempDir()).ID
+	parent := d.spawn(top, contract.SpawnArgs{Prompt: "quick", Mode: contract.SpawnModeNotify, Output: contract.SpawnOutputNone})
+	testkit.Eventually(t, "its report", func() bool { return d.metadata(parent)[contract.SessionNotified] == metadataTrue })
+	testkit.Eventually(t, "both to rest", func() bool { return !d.h.isAdmitted(top) && !d.h.isAdmitted(parent) })
+	d.detach(top, parent)
+	d.completes(parent, contract.Prompt{Text: "a person"}, 2)
+	child := d.spawn(parent, contract.SpawnArgs{Prompt: "quick", Mode: contract.SpawnModeNotify, Context: contract.SpawnContextFork})
+	testkit.Eventually(t, "the report", func() bool { return slices.Contains(d.reported(parent), child) })
+	if got := d.metadata(child)[contract.SessionSpawnOutput]; got != "" {
+		t.Errorf("the output of the fork is %q, which its spawn did not ask for", got)
 	}
 }

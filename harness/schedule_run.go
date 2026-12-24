@@ -84,7 +84,7 @@ func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 		workspace: entry.Workspace, model: entry.Model, effort: entry.Effort,
 		spawnDepth: entry.SpawnDepth, mcpOff: slices.Clone(entry.MCPOff),
 	}
-	parent, err := h.facts(h.ctx, entry.ParentSession)
+	parent, err := h.factsNow(h.ctx, entry.ParentSession)
 	switch {
 	case entry.ParentSession == "":
 	case isNotFound(err):

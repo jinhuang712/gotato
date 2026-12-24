@@ -183,8 +183,8 @@ const (
 	retiredRememberTool = "remember_tool"
 )
 
-// harnessKeys are the metadata keys the Harness owns. One is true when a fork a
-// person makes starts without it, since it is of the Session as a helper, of a
+// harnessKeys are the metadata keys the Harness owns. One is true when a fork
+// starts without it (startOfFork), since it is of the Session as a helper, of a
 // stop, or of a Run.
 var harnessKeys = map[string]bool{
 	contract.SessionTitle:        false,

@@ -209,13 +209,10 @@ func (h *Harness) createSpawnedSession(ctx context.Context, req spawnLaunch) (re
 }
 
 func (h *Harness) forkSpawnedSession(ctx context.Context, req spawnLaunch, meta map[string]string) (record.Info, error) {
-	// [CONTRACT] Preserve the caller's attachment folder, which the messages above name.
-	meta[contract.SessionFiles] = req.caller.filesOf(req.callerID)
-	meta[contract.SessionForked] = "true"
 	forkReq := host.ForkRequest{
 		SessionID: req.callerID,
 		Clone:     req.plan.mode == contract.SpawnModeDetach,
-		Metadata:  meta,
+		Metadata:  joined(startOfFork(req.callerID, req.caller), meta),
 	}
 	if forkReq.Clone {
 		doc, err := h.runner.Record(ctx, req.callerID)
