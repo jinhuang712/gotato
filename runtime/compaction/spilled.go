@@ -2,15 +2,18 @@ package compaction
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"math"
-	"slices"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
+
+// isSpilled reports whether message stands for a Tool Result with a preview of
+// its text.
+func isSpilled(message models.Message) bool {
+	return message.ToolResult != nil && message.ToolResult.Spilled != nil
+}
 
 // SpilledBody returns the full text of a spilled result of rec: from the cache
 // of the live Record, or else read from the Entry at spilled.Seq in log, the
@@ -36,79 +39,6 @@ func SpilledBody(ctx context.Context, rec *record.Record, log EntryLog, spilled 
 	}
 	cacheSpill(rec, spilled.Seq, body)
 	return body, false, nil
-}
-
-// findSpilledOf finds the spilled result of a Tool call that a Segment of rec
-// closed over: in the Record's own log first, then in the log of each
-// source Session of its Segments, newest Segment first, within the Entries the
-// Segment covers (a fork inherits Segments whose Entries are its parent's). The
-// result names that Session in SessionID, so SpilledBody reads it there.
-func findSpilledOf(ctx context.Context, rec *record.Record, log EntryLog, call models.ToolCallID) (spilled models.SpilledResult, ok bool, err error) {
-	spilled, ok, err = findSpilled(ctx, log, rec.ID(), call, math.MaxUint64)
-	if err != nil || ok {
-		return spilled, ok, err
-	}
-	segments := rec.Segments()
-	for _, segment := range slices.Backward(segments) {
-		for _, original := range slices.Backward(unmerged(segment)) {
-			spilled, ok, err = findInSource(ctx, rec, log, original.Source, call)
-			if err != nil || ok {
-				return spilled, ok, err
-			}
-		}
-	}
-	return models.SpilledResult{}, false, nil
-}
-
-// findInSource finds the spilled result of call in the log of the Session that
-// source names, within the Entries it covers. ok is false, with no error, when
-// source is rec, is another Record now, or holds no such result.
-func findInSource(ctx context.Context, rec *record.Record, log EntryLog, source core.SegmentSource, call models.ToolCallID) (spilled models.SpilledResult, ok bool, err error) {
-	from := string(source.SessionID)
-	if from == "" || from == rec.ID() {
-		return models.SpilledResult{}, false, nil
-	}
-	if same, err := sameRecord(ctx, log, from, source.RecordEpoch); err != nil {
-		return models.SpilledResult{}, false, err
-	} else if !same {
-		return models.SpilledResult{}, false, nil
-	}
-	spilled, ok, err = findSpilled(ctx, log, from, call, source.ToNumber)
-	if err != nil && !errors.Is(err, record.ErrNotFound) {
-		return models.SpilledResult{}, false, err
-	}
-	if ok {
-		spilled.SessionID, spilled.RecordEpoch = source.SessionID, source.RecordEpoch
-		return spilled, true, nil
-	}
-	return models.SpilledResult{}, false, nil
-}
-
-// findSpilled searches the log of Record id for the latest spilled result of
-// call, among the Entries up to maxSeq that no
-// rewind had left behind by then.
-func findSpilled(ctx context.Context, log EntryLog, id string, call models.ToolCallID, maxSeq uint64) (spilled models.SpilledResult, ok bool, err error) {
-	entries, err := log.Log(ctx, id, 0, 0)
-	if err != nil {
-		return models.SpilledResult{}, false, err
-	}
-	history, err := historyAt(entries, id, maxSeq)
-	if err != nil {
-		return models.SpilledResult{}, false, err
-	}
-	for _, entry := range slices.Backward(history) {
-		if entry.Kind != core.EventKindToolResultSpilled {
-			continue
-		}
-		event, err := entry.Event(models.SessionID(id))
-		if err != nil {
-			return models.SpilledResult{}, false, err
-		}
-		if e, isSpilled := event.(core.ToolResultSpilled); isSpilled && e.CallID == call {
-			return models.SpilledResult{Seq: entry.Seq, Bytes: e.Bytes}, true, nil
-		}
-	}
-	return models.SpilledResult{}, false, nil
 }
 
 // readSpilled reads the body of the tool_result_spilled Entry at seq of Record

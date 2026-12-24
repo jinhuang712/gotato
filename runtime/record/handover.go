@@ -21,7 +21,6 @@ func init() {
 	recordlink.FromLoaded = fromLoaded
 
 	// How package compaction reads back what a Record keeps.
-	recordlink.HistoryAt = historyAt
 	recordlink.CommittedIn = committedIn
 	recordlink.CachedSpill = cachedSpill
 	recordlink.CacheSpill = cacheSpill

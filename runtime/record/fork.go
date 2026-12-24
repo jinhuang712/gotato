@@ -8,11 +8,11 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// forkedSpills returns messages with every spilled result that does not name a
-// Record yet naming parentID: the body is an Entry of the parent's log, and
-// the fork's own log does not hold it. The messages are copied when one
-// changes.
-func forkedSpills(messages []models.Message, parentID, parentEpoch string) []models.Message {
+// spillsOf returns messages of the Record id with every spilled result that does
+// not name a Record yet naming that one: the body is an Entry of its log, and
+// the log of a Record that inherits the messages does not hold it. The messages
+// are copied when one changes.
+func spillsOf(messages []models.Message, id, epoch string) []models.Message {
 	var out []models.Message
 	for i, message := range messages {
 		result := message.ToolResult
@@ -23,8 +23,8 @@ func forkedSpills(messages []models.Message, parentID, parentEpoch string) []mod
 			out = slices.Clone(messages)
 		}
 		spilled := *result.Spilled
-		spilled.SessionID = models.SessionID(parentID)
-		spilled.RecordEpoch = parentEpoch
+		spilled.SessionID = models.SessionID(id)
+		spilled.RecordEpoch = epoch
 		copied := *result
 		copied.Spilled = &spilled
 		out[i].ToolResult = &copied
@@ -51,7 +51,7 @@ func Fork(parent *Record, options ...Option) *Record {
 	parent.mu.RLock()
 	defer parent.mu.RUnlock()
 	child.parentID, child.parentSeq = parent.id, parent.log.head
-	child.messages = forkedSpills(cloneMessages(parent.messages), parent.id, parent.epoch)
+	child.messages = spillsOf(cloneMessages(parent.messages), parent.id, parent.epoch)
 	forked().reword(child.messages, parent.left.answers)
 	for _, cut := range parent.left.cutOff {
 		// No Entry of the fork holds the reply: its first one holds the Context whole.

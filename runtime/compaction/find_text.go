@@ -2,6 +2,7 @@ package compaction
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode"
@@ -27,8 +28,11 @@ func (r ReadBack) findText(ctx context.Context, in readSegmentInput) (string, er
 	numbers := []int{in.Segment}
 	if in.Segment == 0 {
 		segments, listed := r.segments()
+		if !listed {
+			return "", readErrorf("name a segment to search; this conversation does not list them")
+		}
 		numbers = numbersOf(segments)
-		if listed && len(numbers) == 0 {
+		if len(numbers) == 0 {
 			return "There are no closed segments in this conversation yet.", nil
 		}
 	}
@@ -73,10 +77,31 @@ func (r ReadBack) findInSegment(ctx context.Context, number int, want string) (l
 		return nil, false, err
 	}
 	messages, complete, err := r.readOriginals(ctx, number)
-	for _, message := range messages {
-		lines = append(lines, foundIn(number, message, want)...)
+	if err != nil {
+		return nil, false, err
 	}
-	return lines, complete, err
+	for _, message := range messages {
+		whole, err := r.whole(ctx, message)
+		if errors.Is(err, ErrRemoved) || errors.Is(err, ErrNoOriginal) {
+			// Its preview is left to search.
+			whole, complete = message, false
+		} else if err != nil {
+			return nil, false, readErrorf("segment %d could not be read", number)
+		}
+		lines = append(lines, foundIn(number, whole, want)...)
+	}
+	return lines, complete, nil
+}
+
+// whole is message with its full text, which a spill may have left a preview of.
+func (r ReadBack) whole(ctx context.Context, message models.Message) (models.Message, error) {
+	if !isSpilled(message) {
+		return message, nil
+	}
+	if reader, ok := r.Originals.(spillReader); ok {
+		return reader.whole(ctx, message)
+	}
+	return r.Originals.Ref(ctx, ref.Result(string(message.ToolResult.CallID)))
 }
 
 // foundIn returns the lines of a Message that hold want, which is in lower

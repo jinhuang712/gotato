@@ -53,13 +53,10 @@ var (
 // The calls of package compaction, as it reads back what a Record and its log
 // keep. Each is nil until record is loaded, and set by its init.
 var (
-	// HistoryAt is func([]record.Entry, string, uint64) ([]record.Entry,
-	// error): the Entries of Record id that are part of its history as it
-	// stood at the Seq given, without those a rewind had left behind by then.
-	HistoryAt any
-	// CommittedIn is func([]record.Entry, string, uint64) ([]models.Message,
-	// error): the Messages that the Entries up to the Seq committed, each
-	// once, without those a rewind had left behind by then.
+	// CommittedIn is func(entries []record.Entry, id, epoch string, end uint64)
+	// ([]models.Message, error): the Messages that the Entries of a Record up
+	// to the Seq committed, each once, without those a rewind had left behind by
+	// then. A spilled result among them names that Record.
 	CommittedIn any
 	// CachedSpill is func(*record.Record, uint64) (string, bool): the body of
 	// the spilled result at the Seq, from the cache of a live Record.

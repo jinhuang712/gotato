@@ -446,11 +446,7 @@ func TestARepeatedCallIDKeepsBothSpilledResults(t *testing.T) {
 		t.Fatalf("SpilledResults lists %v, want a result of each call", calls)
 	}
 	for i, call := range calls {
-		spilled, found, err := compaction.FindSpilledIn(t.Context(), f.store, "repeat", call)
-		if err != nil || !found || spilled != byCall[call] {
-			t.Fatalf("FindSpilled of %s = %+v, %v, %v, want %+v", call, spilled, found, err, byCall[call])
-		}
-		body, pruned, err := compaction.SpilledBody(t.Context(), rec, f.store, spilled)
+		body, pruned, err := compaction.SpilledBody(t.Context(), rec, f.store, byCall[call])
 		if err != nil || pruned || body != bodies[i] {
 			t.Fatalf("body of %s = %.20q, pruned %v, err %v; want %.20q", call, body, pruned, err, bodies[i])
 		}

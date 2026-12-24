@@ -21,11 +21,11 @@ func (noOriginalError) Error() string        { return ErrNoOriginal.Error() }
 func (noOriginalError) Is(target error) bool { return target == ErrNoOriginal }
 func (e noOriginalError) Hint() string       { return e.hint }
 
-// OriginalsOf is the Originals of a record.Record: a Tool Result that was
-// spilled is read from the live Record's cache or else from log, by the
-// position its Message records, and any other Message or Tool Result from the
-// Context, and then from the Entries each Segment closed over, newest Segment
-// first. log is the Store of the Record. It also lists the Record's Segments
+// OriginalsOf is the Originals of a record.Record: a Message or a Tool Result is
+// read from the Context, and then from the Entries each Segment closed over,
+// newest Segment first. The body of a spilled result is read where its Message
+// says it is, from the live Record's cache or else from log. log is the Store of
+// the Record. It also lists the Record's Segments
 // (Segments), so ReadBack offers read_segment only once it has one.
 func OriginalsOf(rec *record.Record, log EntryLog) Originals {
 	return recordOriginals{rec: rec, log: log}
@@ -73,38 +73,33 @@ func (o recordOriginals) resultWithCall(ctx context.Context, id models.ToolCallI
 	return result, nil
 }
 
+// result is the Tool Result of call, with its full text when it was spilled.
 func (o recordOriginals) result(ctx context.Context, call models.ToolCallID) (models.Message, error) {
-	_, byCall := o.rec.SpilledResults()
-	spilled, found := byCall[call]
-	if !found && len(o.rec.Segments()) > 0 {
-		// The Context no longer holds the Message of a call that a Segment
-		// closed over; its Entry is still in the log.
-		var err error
-		spilled, found, err = findSpilledOf(ctx, o.rec, o.log, call)
-		if err != nil && !errors.Is(err, record.ErrNotFound) {
-			return models.Message{}, err
-		}
+	found, err := o.find(ctx, func(m models.Message) bool { return m.ToolResult != nil && m.ToolResult.CallID == call })
+	if err != nil {
+		return models.Message{}, err
 	}
-	if !found {
-		// A result under one page is not spilled: it is read from the Record
-		// like a message.
-		return o.find(ctx, func(m models.Message) bool { return m.ToolResult != nil && m.ToolResult.CallID == call })
+	return o.whole(ctx, found)
+}
+
+// whole implements spillReader.
+func (o recordOriginals) whole(ctx context.Context, message models.Message) (models.Message, error) {
+	if !isSpilled(message) {
+		return message, nil
 	}
-	body, pruned, err := SpilledBody(ctx, o.rec, o.log, spilled)
-	if errors.Is(err, record.ErrNotFound) {
-		pruned, err = true, nil
+	body, pruned, err := SpilledBody(ctx, o.rec, o.log, *message.ToolResult.Spilled)
+	if pruned || errors.Is(err, record.ErrNotFound) {
+		return models.Message{}, ErrRemoved
 	}
 	if err != nil {
 		return models.Message{}, err
 	}
-	if pruned {
-		return models.Message{}, ErrRemoved
-	}
-	return models.Message{
-		Role:       models.RoleToolResult,
-		Parts:      []models.ContentPart{{Kind: models.ContentKindText, Text: body}},
-		ToolResult: &models.ToolResult{CallID: call, Status: models.ToolResultStatusOK},
-	}, nil
+	// The preview stands in place of the text; a Part of another kind was kept.
+	message = message.Clone()
+	message.Parts = slices.DeleteFunc(message.Parts, func(part models.ContentPart) bool { return part.Kind == models.ContentKindText })
+	message.Parts = slices.Insert(message.Parts, 0, models.ContentPart{Kind: models.ContentKindText, Text: body})
+	message.ToolResult.Spilled = nil
+	return message, nil
 }
 
 // find looks for the latest Message that match accepts: in the Context, which
@@ -146,13 +141,14 @@ func lastMatch(messages []models.Message, match func(models.Message) bool) (mode
 // committed reads the Messages of one Segment's range from the log. complete is
 // false when some are gone.
 func (o recordOriginals) committed(ctx context.Context, at core.MergedSegment) (messages []models.Message, complete bool, err error) {
-	id := cmp.Or(string(at.Source.SessionID), o.rec.ID())
-	same, err := sameRecord(ctx, o.log, id, at.Source.RecordEpoch)
+	source := at.Source
+	source.SessionID = cmp.Or(source.SessionID, models.SessionID(o.rec.ID()))
+	same, err := sameRecord(ctx, o.log, string(source.SessionID), source.RecordEpoch)
 	// [DATA-LOSS] a Record deleted and created again under the same ID must not be read as the history a fork inherited.
 	if err != nil || !same {
 		return nil, false, err
 	}
-	return committedMessages(ctx, o.log, id, at.Source.FromNumber, at.Source.ToNumber)
+	return committedMessages(ctx, o.log, source)
 }
 
 // Segment implements Originals.

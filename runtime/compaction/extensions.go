@@ -259,6 +259,15 @@ type segmentLister interface {
 	Segments() []core.Segment
 }
 
+// spillReader is what an Originals may do besides: read a spilled result from
+// the Message that stands for it, which says where its text is. Without it the
+// result is looked for by its ref.
+type spillReader interface {
+	// whole returns message, with its full text when it is a spilled result, or
+	// ErrRemoved when that text was pruned.
+	whole(ctx context.Context, message models.Message) (models.Message, error)
+}
+
 // EntryLog is the part of Records that reads a Record's log. Every Records is
 // one. One that also has the Load of Records says from the Header whether a
 // Record is still the one a reference names; without it, the first Entry is

@@ -3,7 +3,6 @@ package compaction
 import (
 	"cmp"
 	"context"
-	"math"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/internal/hostlink"
@@ -34,12 +33,6 @@ var (
 	// as the host does.
 	NewNotice = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)
 )
-
-// FindSpilledIn finds the spilled result of a Tool call in the log of Record id
-// alone, the latest one of that call ID.
-func FindSpilledIn(ctx context.Context, log EntryLog, id string, call models.ToolCallID) (models.SpilledResult, bool, error) {
-	return findSpilled(ctx, log, id, call, math.MaxUint64)
-}
 
 // ResultTool and SegmentTool are the tools of a ReadBack, whatever its
 // Originals lists.

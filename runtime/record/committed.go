@@ -5,9 +5,10 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// committedIn returns the Messages that the entries up to the number end
-// committed, each once, without those that a rewind had left behind by then.
-func committedIn(entries []Entry, id string, end uint64) (messages []models.Message, err error) {
+// committedIn returns the Messages that the entries of the Record id up to the
+// number end committed, each once, without those that a rewind had left behind
+// by then. A spilled result among them names that Record, which epoch belongs to.
+func committedIn(entries []Entry, id, epoch string, end uint64) (messages []models.Message, err error) {
 	history, err := historyAt(entries, id, end)
 	if err != nil {
 		return nil, err
@@ -25,7 +26,7 @@ func committedIn(entries []Entry, id string, end uint64) (messages []models.Mess
 		seen[message.ID] = true
 		messages = append(messages, message)
 	}
-	return messages, nil
+	return spillsOf(messages, id, epoch), nil
 }
 
 // messageOf returns the Message a commit Event carries.
