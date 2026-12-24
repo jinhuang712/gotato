@@ -25,7 +25,9 @@ const whyDraining = "draining"
 
 // following serves a Session's stream from the Instance that runs it, since
 // only that one has a reply as it is written. When the Session moves or the
-// proxy drains, the stream ends with a reconnect frame.
+// proxy drains, the stream ends with a reconnect frame. One that is read here goes
+// on through the drain: the runtime ends it after the last Event of its Run, with
+// the same advice.
 func (h *Harness) following(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !h.shouldFollowStream(r) {
@@ -34,7 +36,6 @@ func (h *Harness) following(next http.Handler) http.Handler {
 		}
 		ctx, move := context.WithCancel(r.Context())
 		defer move()
-		defer context.AfterFunc(h.streamCtx, move)()
 		inner := r.WithContext(ctx)
 		from := h.streamPlace(inner)
 		if from.isHere() || !h.passStream(w, inner, from, move) {
@@ -81,6 +82,8 @@ func (h *Harness) passStream(w http.ResponseWriter, r *http.Request, from place,
 		return handled
 	}
 	defer func() { _ = answer.Body.Close() }()
+	// The drain here waits for no Run that is read elsewhere.
+	defer context.AfterFunc(h.streamCtx, move)()
 	defer h.keepInPlace(r.PathValue("id"), from, move)()
 	passOn(w, answer)
 	return true
@@ -93,9 +96,6 @@ func (h *Harness) whyStreamEnded(outer, inner *http.Request, from place) string 
 	switch {
 	case h.streamCtx.Err() != nil && !from.isHere():
 		return whyDraining
-	case h.streamCtx.Err() != nil:
-		// The runtime told the Client.
-		return ""
 	case inner.Context().Err() != nil && outer.Context().Err() == nil:
 		return contract.WhyMoved
 	}
