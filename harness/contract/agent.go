@@ -273,6 +273,24 @@ func ParseAgentEnvelope(text string) (AgentEnvelope, bool) {
 	return env, true
 }
 
+// SenderText takes a message apart: its text as the sender wrote it, without
+// the lines and the frame the harness put around it, and the frame when framed.
+// The text of a message that holds files alone is their marks.
+func SenderText(message string) (text string, frame AgentEnvelope, framed bool) {
+	text, files := SplitAttachments(message)
+	if frame, framed = ParseAgentEnvelope(text); framed {
+		text = frame.Body
+	}
+	if text != "" {
+		return text, frame, framed
+	}
+	marks := make([]string, len(files))
+	for i, file := range files {
+		marks[i] = file.Mark()
+	}
+	return strings.Join(marks, " "), frame, framed
+}
+
 // known reports whether the harness frames messages of the kind.
 func (k AgentEnvelopeKind) known() bool {
 	return k == AgentEnvelopeMessage || k == AgentEnvelopeCallback || k == AgentEnvelopeSchedule

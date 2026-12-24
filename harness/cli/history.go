@@ -132,7 +132,8 @@ func (b *historyBuilder) commitMessage(e core.MessageCommitted) {
 	if b.open < 0 {
 		return
 	}
-	preview := clipPreview(models.TextOf(e.Message))
+	text, _, _ := contract.SenderText(models.TextOf(e.Message))
+	preview := clipPreview(text)
 	run := &b.runs[b.open]
 	if run.MessageID == "" {
 		run.MessageID = e.Message.ID

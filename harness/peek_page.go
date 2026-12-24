@@ -162,20 +162,10 @@ func peekMessage(m models.Message) peekEntry {
 	if m.Role != models.RoleUser {
 		return peekEntry{}
 	}
-	text, files := contract.SplitAttachments(models.TextOf(m))
+	text, frame, framed := contract.SenderText(models.TextOf(m))
 	entry := peekEntry{Role: contract.PeekRoleUser}
-	if envelope, ok := contract.ParseAgentEnvelope(text); ok {
-		text = envelope.Body
-		if envelope.Kind != contract.AgentEnvelopeSchedule {
-			entry.From, entry.Status = envelope.From, string(envelope.Status)
-		}
-	}
-	if text == "" {
-		marks := make([]string, len(files))
-		for i, file := range files {
-			marks[i] = file.Mark()
-		}
-		text = strings.Join(marks, " ")
+	if framed && frame.Kind != contract.AgentEnvelopeSchedule {
+		entry.From, entry.Status = frame.From, string(frame.Status)
 	}
 	entry.Text = withImages(text, m.Parts)
 	return entry

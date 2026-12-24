@@ -13,9 +13,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
+	"github.com/jinhuang712/gotato/models"
 )
 
 func sessionServer(t *testing.T, handler http.HandlerFunc) *client.Client {
@@ -341,5 +343,44 @@ func TestANameOfNoFolderIsAWrongUse(t *testing.T) {
 	}
 	if _, err := parseOptions([]string{"-C", gone, "hello"}); exitCode(err) != exitUsage {
 		t.Errorf("a prompt in no folder = %v, want a wrong use", err)
+	}
+}
+
+// session history shows a prompt as its sender wrote it: without the lines and
+// the frame that Gotato adds for the model.
+func TestSessionHistoryShowsThePromptAsWritten(t *testing.T) {
+	note := contract.JoinAttachments("look at [Image #1]", []contract.Attachment{{Label: "Image #1", Path: "/tmp/a.png", Note: "PNG, 1 KB"}})
+	bare := contract.JoinAttachments("", []contract.Attachment{{Label: "File #1", Path: "/tmp/a.txt", Note: "1 KB"}})
+	asked := contract.FormatAgentMessage("s-9", contract.SendExpectMustRespond, "check the tests")
+	c := sessionServer(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "event: stream\ndata: {\"record_epoch\":\"e\",\"head\":6}\n\n")
+		for i, text := range []string{note, bare, asked} {
+			run, at := models.RunID(fmt.Sprint("r", i)), uint64(2*i)
+			for _, e := range []core.Event{
+				core.RunStarted{RunID: run, Number: at + 1},
+				core.MessageCommitted{RunID: run, Number: at + 2, Message: models.UserMessage(text)},
+			} {
+				data, err := core.MarshalEvent(e)
+				if err != nil {
+					t.Error(err)
+				}
+				fmt.Fprintf(w, "event: %s\ndata: %s\n\n", e.Kind(), data)
+			}
+		}
+	})
+	history, err := answerOf[sessionHistory](t, c, nil, "session", "history", "s")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var prompts []string
+	for _, run := range history.Runs {
+		prompts = append(prompts, run.Prompt)
+		if len(run.Steps) != 1 || run.Steps[0].Preview != run.Prompt {
+			t.Errorf("the steps of %q = %+v", run.Prompt, run.Steps)
+		}
+	}
+	if want := []string{"look at [Image #1]", "[File #1]", "check the tests"}; !slices.Equal(prompts, want) {
+		t.Errorf("prompts = %q, want %q", prompts, want)
 	}
 }
