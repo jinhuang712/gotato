@@ -7,9 +7,16 @@ import (
 	"time"
 )
 
+// The parts of the session's end that the Speed view offers.
+const (
+	speedShort  = time.Minute
+	speedMiddle = 5 * time.Minute
+	speedLong   = 10 * time.Minute
+)
+
 // speedPresets are the choices of the time window: the last of the session, or
 // all of it.
-var speedPresets = []speedWindow{{last: time.Minute}, {last: 5 * time.Minute}, {last: 10 * time.Minute}, {}}
+var speedPresets = []speedWindow{{last: speedShort}, {last: speedMiddle}, {last: speedLong}, {}}
 
 // speedWindow is the part of the session the Speed view shows: the range the
 // person dragged, the last of it, or, when zero, all of it.
