@@ -26,16 +26,17 @@ func TestToolResultCloneIsolatesSignature(t *testing.T) {
 	}
 }
 
-// TextOf is what a message says: its text Parts. Reasoning is the model's
+// TextOf is what a message says: its text and JSON Parts. Reasoning is the model's
 // thinking and must not leak into a final answer, a summary, or a replayed
 // content field; ReasoningOf returns it separately.
-func TestTextOfExcludesReasoning(t *testing.T) {
+func TestTextOfIsTextAndJSONWithoutReasoning(t *testing.T) {
 	m := Message{Role: RoleAssistant, Parts: []ContentPart{
 		{Kind: ContentKindReasoning, Text: "let me think"},
 		{Kind: ContentKindText, Text: "the answer"},
 		{Kind: ContentKindReasoning, Text: " again"},
+		{Kind: ContentKindJSON, Text: `: {"n":1}`},
 	}}
-	if got := TextOf(m); got != "the answer" {
+	if got := TextOf(m); got != `the answer: {"n":1}` {
 		t.Fatalf("TextOf = %q", got)
 	}
 	if got := ReasoningOf(m); got != "let me think again" {

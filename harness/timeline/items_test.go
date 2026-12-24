@@ -141,6 +141,21 @@ func TestToolResultCommittedReadsCurrentAndLegacyContent(t *testing.T) {
 	}
 }
 
+// A result that is JSON alone, as an MCP server may answer, is text to read.
+func TestAResultThatIsJSONIsShown(t *testing.T) {
+	q := newSeq()
+	m := resultMsg("r1", "c1", models.ToolResultStatusOK, `{"n":1}`, nil)
+	m.ToolResult.Content[0].Kind = models.ContentKindJSON
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", call(t, "c1", "server.count", struct{}{}))},
+		core.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: models.ToolResultStatusOK, Message: m},
+	})
+	if items := s.Items(); len(items) != 1 || items[0].Text != `{"n":1}` {
+		t.Errorf("items = %+v, want the JSON as the result's text", items)
+	}
+}
+
 func TestToolOutputKeepsTail(t *testing.T) {
 	q := newSeq()
 	s := fold([]core.Event{

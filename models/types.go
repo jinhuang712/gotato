@@ -2,6 +2,7 @@ package models
 
 import (
 	"maps"
+	"slices"
 	"strings"
 )
 
@@ -121,19 +122,20 @@ func AssistantMessage(text string) Message {
 	return Message{Role: RoleAssistant, Parts: []ContentPart{{Kind: ContentKindText, Text: text}}}
 }
 
-// TextOf returns what a message says: its text Parts, in order. Reasoning is
-// not part of it; ReasoningOf returns that.
-func TextOf(m Message) string { return partsText(m, ContentKindText) }
+// TextOf returns what a message says: its text and JSON Parts, in order, since
+// JSON reaches a model as the text it is. Reasoning is not part of it;
+// ReasoningOf returns that.
+func TextOf(m Message) string { return partsText(m, ContentKindText, ContentKindJSON) }
 
 // ReasoningOf returns a message's reasoning Parts' text, in order: the
 // model's thinking, which a provider may require back (DeepSeek's
 // reasoning_content) but which is never the answer.
 func ReasoningOf(m Message) string { return partsText(m, ContentKindReasoning) }
 
-func partsText(m Message, kind ContentKind) string {
+func partsText(m Message, kinds ...ContentKind) string {
 	var b strings.Builder
 	for _, p := range m.Parts {
-		if p.Kind == kind {
+		if slices.Contains(kinds, p.Kind) {
 			b.WriteString(p.Text)
 		}
 	}
