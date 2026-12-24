@@ -287,7 +287,8 @@ func TestRunStreamSendsKeepaliveComments(t *testing.T) {
 		if !fr.comment {
 			continue
 		}
-		if comments++; comments == 2 {
+		comments++
+		if comments == 2 {
 			close(slow.gate)
 		}
 	}
