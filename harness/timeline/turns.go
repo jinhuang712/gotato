@@ -76,13 +76,23 @@ func (l *turnLog) apply(e core.Event, run Run) {
 		})
 	case core.TurnEnded:
 		if t := l.openTurn(); t != nil {
-			t.end(e)
+			endTurn(t, e)
 		}
 		l.clock = turnClock{open: -1}
 	case core.RunEnded:
 		l.clock = turnClock{open: -1}
 		l.nextOrigin = RequestOrigin{}
 	}
+}
+
+// endTurn takes into the row t what the end of its Turn says. The usage is that
+// of all its requests: when the replies told of less, one was replaced with no
+// Event of its own, and the speed, which is of one reply, is not known.
+func endTurn(t *TurnUsage, e core.TurnEnded) {
+	if told := t.Usage; told != (models.Usage{}) && told != e.Usage {
+		t.ReplyElapsed = 0
+	}
+	t.Usage, t.Elapsed = e.Usage, elapsedMS(e.ElapsedMS)
 }
 
 // start opens the row of a Turn. The inputs collected are its origin only when
