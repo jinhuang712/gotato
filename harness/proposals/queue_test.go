@@ -96,6 +96,38 @@ func TestACutOffApprovalIsAnsweredAsItWas(t *testing.T) {
 	}
 }
 
+// An approval that is sent again is answered as the one it was, whoever read the
+// queue in between, for as long as its rule says the same.
+func TestAnApprovalSentAgainIsAnsweredWhoeverReadBetween(t *testing.T) {
+	t.Parallel()
+	body, other := "Be very kind.", "Be brief."
+	globalDir := t.TempDir()
+	s := New(t.TempDir(), globalDir)
+	const slug = "manners"
+	p, _ := proposeGlobal(t, s, "", slug, "Be kind.")
+	cutOffApproval(t, s, p.ID, func(p *contract.RuleProposal) { p.Body = body })
+	dir := dirOf(t, rules.LayerGlobal, globalDir)
+	save(t, "the rule of the approval", dir, slug, rules.Rule{Required: true, Priority: rules.PriorityHigh, Enabled: true, Body: body})
+	if _, err := s.List(""); err != nil {
+		t.Fatal(err)
+	}
+	for _, again := range []contract.ApproveProposal{{}, {Body: &body}} {
+		got, err := s.Approve(p.ID, again)
+		if err != nil || got.Rule.Body != body || got.Proposal.Status != contract.ProposalStatusApproved {
+			t.Errorf("Approve again = %+v, %v, want what it was", got, err)
+		}
+	}
+	if _, err := s.Approve(p.ID, contract.ApproveProposal{Body: &other}); !errors.Is(err, ErrConflict) {
+		t.Errorf("Approve of another text = %v, want ErrConflict", err)
+	}
+	if _, err := dir.SetEnabled(slug, rules.AnyRevision, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Approve(p.ID, contract.ApproveProposal{}); !errors.Is(err, ErrConflict) {
+		t.Errorf("Approve once the rule says something else = %v, want ErrConflict", err)
+	}
+}
+
 // The oldest settled proposals go when there are too many, and a pending one
 // stays.
 func TestTheQueueKeepsWhatIsPending(t *testing.T) {

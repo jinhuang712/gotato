@@ -51,16 +51,6 @@ type queueDocument struct {
 type queue struct {
 	store   *Store
 	entries []queueEntry
-	// recovered are the approvals that were cut off after the rule was written,
-	// and that this read ended.
-	recovered map[string]recovery
-}
-
-// recovery is an approval that a read ended: what was proposed, and the rule that
-// was written.
-type recovery struct {
-	proposed contract.RuleProposal
-	rule     rules.Rule
 }
 
 // open reads the queue for use while its lock is held.
@@ -76,7 +66,7 @@ func (s *Store) open(use func(q *queue) error) error {
 	if err != nil {
 		return err
 	}
-	q := &queue{store: s, entries: entries, recovered: map[string]recovery{}}
+	q := &queue{store: s, entries: entries}
 	q.recover()
 	return use(q)
 }
@@ -143,20 +133,19 @@ func (q *queue) write() error {
 
 // recover ends the approvals that were cut off after their rule was written.
 func (q *queue) recover() {
+	recovered := false
 	for i := range q.entries {
 		entry := &q.entries[i]
 		if entry.Commit == nil {
 			continue
 		}
 		target := entry.Commit.Target
-		written, ok := q.store.written(target)
-		if !ok {
-			continue
+		if _, ok := q.store.written(target); ok {
+			entry.close(target, contract.ProposalStatusApproved)
+			recovered = true
 		}
-		q.recovered[entry.ID] = recovery{proposed: entry.RuleProposal, rule: written}
-		entry.close(target, contract.ProposalStatusApproved)
 	}
-	if len(q.recovered) > 0 {
+	if recovered {
 		// A write that fails loses nothing: the next read finds the same and ends it again.
 		_ = q.write()
 	}

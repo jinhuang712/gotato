@@ -11,35 +11,38 @@ import (
 
 // Approve writes the rule of a pending proposal, with the changes the person made
 // to it, and marks the proposal approved. A rule that is not as it was proposed
-// from is ErrConflict. An approval that was cut off after its rule was written is
-// answered as the one it was.
+// from is ErrConflict. An approval that is sent again, such as one that was cut
+// off before its answer, is answered as the one it was while its rule still says
+// the same.
 func (s *Store) Approve(id string, overrides contract.ApproveProposal) (contract.ApprovedProposal, error) {
 	var out contract.ApprovedProposal
-	err := s.open(func(q *queue) (err error) {
-		if done, ok := q.recovered[id]; ok {
-			out, err = q.repeated(id, done, overrides)
+	err := s.open(func(q *queue) error {
+		entry, err := q.find(id)
+		if err != nil {
 			return err
 		}
-		out, err = q.approve(id, overrides)
+		if entry.Status == contract.ProposalStatusApproved {
+			out, err = s.repeated(entry.RuleProposal, overrides)
+		} else {
+			out, err = q.approve(id, overrides)
+		}
 		return err
 	})
 	return out, err
 }
 
-// repeated answers an approval of the proposal id, whose earlier approval done
-// was cut off. It is refused when it asks for something else.
-func (q *queue) repeated(id string, done recovery, overrides contract.ApproveProposal) (contract.ApprovedProposal, error) {
-	entry, err := q.find(id)
-	if err != nil {
-		return contract.ApprovedProposal{}, err
+// repeated answers an approval of the proposal done, which is approved. It is
+// refused when it asks for something else, or the rule was changed since.
+func (s *Store) repeated(done contract.RuleProposal, overrides contract.ApproveProposal) (contract.ApprovedProposal, error) {
+	asked := done
+	if err := override(&asked, overrides); err != nil || asked.Scope != done.Scope || asked.Slug != done.Slug || !sameContent(ruleOf(asked), ruleOf(done)) {
+		return contract.ApprovedProposal{}, conflict("proposal %s was already committed with different overrides", done.ID)
 	}
-	asked := done.proposed
-	err = override(&asked, overrides)
-	same := err == nil && asked.Scope == entry.Scope && asked.Slug == entry.Slug && sameContent(ruleOf(asked), ruleOf(entry.RuleProposal))
-	if overrides != (contract.ApproveProposal{}) && !same {
-		return contract.ApprovedProposal{}, conflict("proposal %s was already committed with different overrides", id)
+	written, ok := s.written(done)
+	if !ok {
+		return contract.ApprovedProposal{}, conflict("proposal %s is already %s", done.ID, done.Status)
 	}
-	return contract.ApprovedProposal{Proposal: entry.RuleProposal, Rule: done.rule.Info()}, nil
+	return contract.ApprovedProposal{Proposal: done, Rule: written.Info()}, nil
 }
 
 func (q *queue) approve(id string, overrides contract.ApproveProposal) (contract.ApprovedProposal, error) {

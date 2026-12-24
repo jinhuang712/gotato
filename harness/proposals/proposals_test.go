@@ -88,8 +88,11 @@ func TestStoreEnqueueDedupApproveAndConflictDetection(t *testing.T) {
 	if err != nil || approved.Proposal.Status != contract.ProposalStatusApproved || approved.Rule.Body != editedBody {
 		t.Fatalf("Approve = %+v, err=%v", approved, err)
 	}
-	if _, err := reloaded.Approve(p1.ID, contract.ApproveProposal{}); !errors.Is(err, ErrConflict) {
-		t.Fatalf("second Approve err = %v, want ErrConflict", err)
+	if again, err := reloaded.Approve(p1.ID, contract.ApproveProposal{}); err != nil || again.Rule.Body != editedBody || !again.Proposal.UpdatedAt.Equal(approved.Proposal.UpdatedAt) {
+		t.Fatalf("second Approve = %+v, err=%v, want the first one", again, err)
+	}
+	if _, err := reloaded.Approve(p1.ID, contract.ApproveProposal{Body: &p1.Body}); !errors.Is(err, ErrConflict) {
+		t.Fatalf("second Approve of another text err = %v, want ErrConflict", err)
 	}
 
 	// Queue an update, modify disk concurrently -> Approve must return ErrConflict (409).
