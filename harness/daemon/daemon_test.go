@@ -274,3 +274,46 @@ func TestAStuckClientLeavesTheHarnessItsTimeToClose(t *testing.T) {
 		t.Errorf("the Daemon left its Liveness row: %q", left)
 	}
 }
+
+// A Daemon that ends keeps no connection of a Client, whose next request then
+// finds another Daemon, or a socket that is gone.
+func TestADaemonThatEndsKeepsNoConnection(t *testing.T) {
+	release := make(chan struct{})
+	model := testkit.ModelFunc(func(ctx context.Context, _ models.ModelRequest) (testkit.Script, error) {
+		select {
+		case <-release:
+		case <-ctx.Done():
+		}
+		return testkit.Text("done"), nil
+	})
+	h, err := harness.New(harness.Config{NewModel: func(string, string) (models.Model, error) { return model, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	s := startIn(ctx, t, h, runDir(t))
+	c := client.New(client.Config{Socket: s.socket})
+	session, err := c.NewSession(ctx, contract.NewSession{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Prompt(ctx, session.ID, contract.Prompt{Text: "hello"}); err != nil {
+		t.Fatal(err)
+	}
+	closes := func() bool {
+		response, err := s.client.Get("http://daemon" + contract.RouteStatus)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		return response.Close
+	}
+	if closes() {
+		t.Fatal("a Daemon that runs closes the connection after a request")
+	}
+	cancel()
+	testkit.Eventually(t, "the Daemon to close the connection after a request", closes)
+	close(release)
+	s.ended(t)
+}

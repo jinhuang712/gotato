@@ -163,6 +163,9 @@ func (c *idleClock) over(now time.Time, leases contract.Leases) bool {
 // [DATA-LOSS] each step has a time of its own, so a connection that does not end leaves the harness the time to store the last titles and to remove its Liveness row.
 func stop(ctx context.Context, h *harness.Harness, server *http.Server) error {
 	ctx = context.WithoutCancel(ctx)
+	// A connection that stays would bring the next request here too, where it is
+	// refused. A Client that has to connect looks for a Daemon that stays.
+	server.SetKeepAlivesEnabled(false)
 	return errors.Join(
 		within(ctx, drainTimeout, h.Drain),
 		shut(ctx, server),
