@@ -16,7 +16,7 @@
 <rect x="50.97" y="44.23" width="5.03" height="5.03" rx="1.26" fill="#fcfcfc"/>
 <rect x="39.49" y="38.49" width="5.03" height="5.03" rx="1.26" fill="#00add8"/>
 <text x="70" y="40" font-size="19" font-weight="600" fill="#f4f4f4" text-anchor="start">Gotato Runtime, Daemon and model layer</text>
-<text x="70" y="60" font-size="13" font-weight="400" fill="#8a8a91" text-anchor="start">Gotato's own readings at d3fbd25e · Apple M5 Pro, macOS arm64 · Go 1.27.5</text>
+<text x="70" y="60" font-size="13" font-weight="400" fill="#8a8a91" text-anchor="start">Gotato's own readings · Apple M5 Pro, macOS arm64 · Go 1.27.5 · d3fbd25e (dates per tile)</text>
 <rect x="28" y="88" width="264" height="142" rx="8" fill="#1d1d21"/>
 <rect x="46" y="108" width="9" height="9" rx="2.25" fill="#00add8"/>
 <text x="63" y="117" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="start">Reference service cold start</text>

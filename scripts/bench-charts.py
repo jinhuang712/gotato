@@ -94,12 +94,13 @@ def desktop_chart(data, palette):
         _app_label(c, y, item)
         _app_bar(c, y, item, APP_BAR / most)
         _app_readings(c, y + 40, item, items[0]["footprint_mb"])
+    noted = next(item for item in items if "note" in item)
     c.notes(
         end + 30,
         (
             (
-                "* OpenCode Desktop v2.6.7: its Rune UI process held about 100% of one "
-                "CPU core for over 2 min while idle.",
+                f"* {noted['name']} {noted['version']}: its Rune UI process held "
+                "about 100% of one CPU core for over 2 min while idle.",
                 DETAIL,
             ),
             (
@@ -174,11 +175,12 @@ class Panel(NamedTuple):
 
 
 class Column(NamedTuple):
-    """One reading of a CLI: where it ends, its key and how it is written."""
+    """One reading of a CLI: where it ends, its key, how it is written and its size."""
 
     x: int
     key: str
     show: Callable
+    size: int = 14
 
 
 def _seconds(value):
@@ -193,7 +195,7 @@ def cli_chart(data, palette):
     end = second + CLI_ROW * len(dozen["items"])
     c = Chart(
         palette,
-        end + 92,
+        end + 112,
         "Headless CLIs: peak memory of the same task",
         _cli_desc(single["items"], dozen["items"]),
     )
@@ -205,23 +207,25 @@ def cli_chart(data, palette):
     passed = f"{single['passed']} of {single['total']} runs passed"
     c.notes(first_end + 20, ((f"{single['conditions']} · {passed}", DETAIL),))
     _dozen_panel(c, Panel(dozen["items"], second, 236, "setup"))
+    dozen_passed = (
+        f"{dozen['passed']} of {dozen['total']} tasks passed across "
+        f"{len(dozen['items'])} CLIs"
+    )
     c.notes(
         end + 24,
         (
+            (f"{dozen['conditions']} · {dozen_passed}", DETAIL),
             (
-                f"{dozen['conditions']} · all 12 tasks passed on each of the 5 CLIs",
+                "Gotato's timer starts after its Daemon is up (HTTP, no client); "
+                "OpenCode's includes opencode serve start and stop",
                 DETAIL,
             ),
             (
-                "Gotato's tasks went to its Daemon over HTTP, so its reading holds no "
-                "client process",
+                "Non-Gotato process counts include 1 wrapper shell · "
+                "RSS is summed over all processes of a CLI",
                 DETAIL,
             ),
-            (
-                "Bold marks the lowest reading of a column · RSS is summed over all "
-                "processes of a CLI",
-                SOURCE,
-            ),
+            ("Bold marks the lowest reading in each column", SOURCE),
         ),
     )
     return c.render()
@@ -246,7 +250,7 @@ def _single_panel(c, panel):
     c.text(MARGIN, y, "1 task", NAME)
     c.columns(y, ((632, "Peak RSS"), (732, "Wall time"), (852, "Prompt tokens")))
     for y, item in _cli_rows(c, panel):
-        c.text(632, y, mb(item["peak_rss_mb"]), FIGURE)
+        _reading(c, y, panel, item, Column(632, "peak_rss_mb", mb, 15))
         _reading(c, y, panel, item, Column(732, "wall_s", _seconds))
         _reading(c, y, panel, item, Column(852, "prompt_tokens", "{:,}".format))
 
@@ -260,7 +264,7 @@ def _dozen_panel(c, panel):
     )
     base = panel.items[0]["peak_rss_mb"]
     for y, item in _cli_rows(c, panel):
-        c.text(604, y, mb(item["peak_rss_mb"]), FIGURE)
+        _reading(c, y, panel, item, Column(604, "peak_rss_mb", mb, 15))
         if _is_own(item):
             c.text(682 - 29, y, "1×", BASE_RATIO)
         else:
@@ -287,7 +291,11 @@ def _reading(c, y, panel, item, column):
     """Write one reading, in bold when it is the lowest of its column."""
     value = item[column.key]
     lowest = value == min(other[column.key] for other in panel.items)
-    face = Type(14, "ink", 600, "end") if lowest else Type(14, "second", 400, "end")
+    face = (
+        Type(column.size, "ink", 600, "end")
+        if lowest
+        else Type(column.size, "second", 400, "end")
+    )
     c.text(column.x, y, column.show(value), face)
 
 
@@ -321,8 +329,8 @@ def runtime_chart(data, palette):
         "; ".join(f"{t.label}: {t.value} {t.unit}, {t.line} {t.source}" for t in tiles),
     )
     c.header(
-        f"Gotato's own readings at {meta['commit']} · {meta['machine']}, {meta['os']} · "
-        f"Go {meta['go']}"
+        f"Gotato's own readings · {meta['machine']}, {meta['os']} · "
+        f"Go {meta['go']} · {meta['commit']} (dates per tile)"
     )
     for index, tile in enumerate(tiles):
         x = MARGIN + (index % 3) * (TILE_WIDTH + TILE_GAP)
@@ -375,7 +383,7 @@ def _product_tiles(runtime, frames):
             "Model layer alone",
             f"{models['stripped_mb']:.1f}",
             f"MB / {models['external_deps']} deps",
-            f"{min(calls)}–{max(calls)} µs per call, 4 wire APIs",
+            f"{min(calls)}–{max(calls)} µs per call, {len(models['wire_us'])} wire APIs",
             f"Stripped binary · {models['date']}",
         ),
         Tile(

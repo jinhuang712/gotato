@@ -77,7 +77,7 @@
           <div class="table-scroll" tabindex="0" role="region" aria-label="Frame times"><table>
             <thead><tr><th scope="col"></th><th scope="col">CPU per frame,<br>median</th><th scope="col">CPU per frame,<br>p95</th><th scope="col">Between frames,<br>median</th><th scope="col">Between frames,<br>p95</th></tr></thead>
             <tbody>${row("Streaming", "streaming_ms")}${row("Scrolling", "scrolling_ms")}</tbody></table></div>
-          <p class="note">CPU per frame is offscreen work, from ${script(offscreen.command)} on ${offscreen.date}. The time between frames was read on a lit screen, where the window ran at ${lit.fps} FPS, from ${script(lit.command)} on ${lit.date}. An idle window without focus drew ${offscreen.unfocused_idle.frames} frames and ran ${offscreen.unfocused_idle.bindings} bindings in ${offscreen.unfocused_idle.seconds} s.</p></div>`;
+          <p class="note">CPU per frame is offscreen work, from ${script(offscreen.command)} on ${esc(offscreen.date)}. The time between frames was read on a lit screen, where the window ran at ${int(lit.fps)} FPS, from ${script(lit.command)} on ${esc(lit.date)}. An idle window without focus drew ${int(offscreen.unfocused_idle.frames)} frames and ran ${int(offscreen.unfocused_idle.bindings)} bindings in ${int(offscreen.unfocused_idle.seconds)} s.</p></div>`;
       },
     },
     cli_single: {
@@ -118,8 +118,8 @@
         { label: "Passed", get: (i) => i.tasks_done, show: (v) => `${v} of ${dozen.tasks}` },
       ],
       notes: [
-        `Gotato's tasks went to its Daemon over HTTP, so its reading holds no client process. The Daemon read ${mb(byId("cli_dozen", "gotato").idle_rss_mb)} before the tasks began.`,
-        "OpenCode CLI ran as one private opencode serve with 12 opencode run --server clients. Codex CLI, Claude Code and Pi CLI ran as 12 separate commands.",
+        `Gotato's tasks went to its already-running gotato-desktop daemon over HTTP (timer starts after ready + 2 s settle, no client process). The Daemon read ${mb(byId("cli_dozen", "gotato").idle_rss_mb)} before the tasks began.`,
+        "OpenCode CLI ran one private opencode serve with 12 opencode run --server clients, and its wall time includes server start and stop. Codex CLI, Claude Code and Pi CLI ran 12 separate commands; all non-Gotato process counts include 1 benchmark wrapper shell.",
       ],
     },
     tui: {
@@ -145,7 +145,7 @@
     const parts = [`Bold marks the lowest reading of a column. From ${script(group.command)}.`];
     const unit = id === "cli_dozen" ? "tasks" : "runs";
     if (group.passed) parts.push(`${group.passed} of ${group.total} ${unit} passed.`);
-    if (id.startsWith("cli")) parts.push(`Every run used <code>${meta.model}</code>.`);
+    if (id.startsWith("cli")) parts.push(`Every run used <code>${esc(meta.model)}</code>.`);
     return parts.join(" ");
   }
 
@@ -178,7 +178,7 @@
     const panel = $(`#panel-${id}`);
     panel.innerHTML = `${view.lead || ""}
       <div class="card">
-        <div class="head"><div data-pick></div><p class="conditions">${esc(group.conditions)}, ${group.date}</p></div>
+        <div class="head"><div data-pick></div><p class="conditions">${esc(group.conditions)}, ${esc(group.date)}</p></div>
         <div data-bars></div>
         ${view.notes.map((note) => `<p class="note">${esc(note)}</p>`).join("")}
       </div>
@@ -209,27 +209,27 @@
     const tile = (title, value, unit, lines) => `<div class="tile"><h4>${title}</h4><p class="big">${value} <small>${unit}</small></p>${lines.map((line) => `<p>${line}</p>`).join("")}</div>`;
     const [few, , many] = turn.points;
     const memory = [
-      ["Alone, idle", daemon.idle_footprint_mb, daemon.idle_rss_mb, script(daemon.command)],
+      ["Alone, idle", null, daemon.idle_rss_mb, script(daemon.command)],
       ["Attached to Gotato Desktop, idle", daemon.with_desktop.footprint_mb, daemon.with_desktop.rss_mb, script(desktop.command)],
       ["With 1 idle Session", daemon.with_one_session.footprint_mb, daemon.with_one_session.rss_mb, script(tui.command)],
     ];
     $("#panel-runtime").innerHTML = `
       <p class="note">These are Gotato's own readings, with no other product beside them.</p>
       <div class="tiles">
-        ${tile("Reference service cold start", fixed(start.median_ms, 2), "ms", [`Process start to <code>/healthz</code> 200, median of ${start.runs_ms.map((n) => fixed(n, 3)).join(" / ")}`, `<code>${start.command}</code>, ${start.date}`])}
-        ${tile("One idle Session in a Daemon", fixed(daemon.per_idle_session_mb, 3), "MB", [`${mb(daemon.rss_at_10_mb)} at 10 Sessions, ${mb(daemon.rss_at_110_mb)} at 110. It returns to 0 MB once the leases expire.`, daemon.date])}
-        ${tile("Runtime CPU per Turn", `${fixed(few.ms, 3)}–${fixed(many.ms, 3)}`, "ms", [`${few.messages} to ${int(many.messages)} Messages in the Session`, turn.date])}
-        ${tile("Desktop binary", fixed(binary.mb, 1), "MB", [`Signed, zero cgo, ${binary.target}. Its Daemon is ready in ${fixed(daemon.ready_ms, 2)} ms.`, binary.date])}
-        ${tile("Model layer alone", fixed(models.stripped_mb, 1), `MB / ${models.external_deps} deps`, [`Stripped binary: ${models.repo_packages} packages of this repository, ${models.external_deps} from outside`, models.date])}
+        ${tile("Reference service cold start", fixed(start.median_ms, 2), "ms", [`Process start to <code>/healthz</code> 200, median of ${start.runs_ms.map((n) => fixed(n, 3)).join(" / ")}`, `<code>${esc(start.command)}</code>, ${esc(start.date)}`])}
+        ${tile("One idle Session in a Daemon", fixed(daemon.per_idle_session_mb, 3), "MB", [`${mb(daemon.rss_at_10_mb)} at 10 Sessions, ${mb(daemon.rss_at_110_mb)} at 110. It returns to 0 MB once the leases expire.`, esc(daemon.date)])}
+        ${tile("Runtime CPU per Turn", `${fixed(few.ms, 3)}–${fixed(many.ms, 3)}`, "ms", [`${int(few.messages)} to ${int(many.messages)} Messages in the Session`, esc(turn.date)])}
+        ${tile("Desktop binary", fixed(binary.mb, 1), "MB", [`Signed, zero cgo, ${esc(binary.target)}. Its Daemon is ready in ${fixed(daemon.ready_ms, 2)} ms.`, esc(binary.date)])}
+        ${tile("Model layer alone", fixed(models.stripped_mb, 1), `MB / ${int(models.external_deps)} deps`, [`Stripped binary: ${int(models.repo_packages)} packages of this repository, ${int(models.external_deps)} from outside`, esc(models.date)])}
         ${tile("Long Session", int(durability.turns), "Turns", ["The long-Session workload and its crash replay are verified."])}
       </div>
       <div class="pair">
-        <div class="card"><h3>Model layer: time of one call</h3><div data-wire></div><p class="note">The reply is replayed in memory, so this is the layer's own work with no network in it. From ${script(models.command)}, ${models.date}.</p></div>
-        <div class="card"><h3>Runtime CPU per Turn</h3><div data-turn></div><p class="note">The work Gotato adds to a Turn, by the number of Messages in the Session, ${turn.date}.</p></div>
+        <div class="card"><h3>Model layer: time of one call</h3><div data-wire></div><p class="note">The reply is replayed in memory, so this is the layer's own work with no network in it. From ${script(models.command)}, ${esc(models.date)}.</p></div>
+        <div class="card"><h3>Runtime CPU per Turn</h3><div data-turn></div><p class="note">The work Gotato adds to a Turn, by the number of Messages in the Session, ${esc(turn.date)}.</p></div>
       </div>
       <div class="card"><h3>Daemon memory by condition</h3>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Daemon memory"><table><thead><tr><th scope="col">Condition</th><th scope="col">Footprint</th><th scope="col">RSS</th><th scope="col" class="text">Script</th></tr></thead>
-        <tbody>${memory.map(([name, foot, rss, from]) => `<tr><th scope="row">${name}</th><td>${mb(foot)}</td><td>${mb(rss)}</td><td class="text">${from}</td></tr>`).join("")}</tbody></table></div></div>`;
+        <tbody>${memory.map(([name, foot, rss, from]) => `<tr><th scope="row">${name}</th><td>${foot === null ? "—" : mb(foot)}</td><td>${mb(rss)}</td><td class="text">${from}</td></tr>`).join("")}</tbody></table></div></div>`;
     const wire = $("[data-wire]");
     chart(wire, () => barChart(wire, models.wire_us.map((w) => ({ name: w.name, value: w.us, label: `${fixed(w.us, 1)} µs`, own: true })), "Time of one call"));
     const turns = $("[data-turn]");
@@ -260,21 +260,21 @@
   ];
   $("#method").innerHTML = `
     <dl class="facts">
-      <div><dt>Machine</dt><dd>${meta.machine}, ${meta.os}</dd></div>
-      <div><dt>Go</dt><dd>${meta.go}</dd></div>
-      <div><dt>Gotato commit</dt><dd>${meta.commit}</dd></div>
-      <div><dt>Model of every CLI run</dt><dd>${meta.model}</dd></div>
+      <div><dt>Machine</dt><dd>${esc(meta.machine)}, ${esc(meta.os)}</dd></div>
+      <div><dt>Go</dt><dd>${esc(meta.go)}</dd></div>
+      <div><dt>Gotato commit</dt><dd>${esc(meta.commit)}</dd></div>
+      <div><dt>Model of every CLI run</dt><dd>${esc(meta.model)}</dd></div>
     </dl>
     <div><h3>Run it yourself</h3>
       <div class="table-scroll" tabindex="0" role="region" aria-label="Commands"><table class="commands"><thead><tr><th scope="col">Command</th><th scope="col">What it reads</th></tr></thead><tbody>
-      ${COMMANDS.map(([command, what]) => `<tr><th scope="row">${script(command)}</th><td>${what}</td></tr>`).join("")}</tbody></table></div></div>
+      ${COMMANDS.map(([command, what]) => `<tr><th scope="row">${script(command)}</th><td>${esc(what)}</td></tr>`).join("")}</tbody></table></div></div>
     <div><h3>What to keep in mind</h3><ul class="caveats">
-      <li><b>One model.</b> Every headless CLI ran on <code>${meta.model}</code>, so a difference in tokens or time comes from the harness and from the provider's load at that moment. The TUI readings made no model call.</li>
-      <li><b>One machine.</b> All readings come from one ${meta.machine}. Expect other absolute numbers elsewhere.</li>
+      <li><b>One model.</b> Every headless CLI ran on <code>${esc(meta.model)}</code>, so a difference in tokens or time comes from the harness and from the provider's load at that moment. The TUI readings made no model call.</li>
+      <li><b>One machine.</b> All readings come from one ${esc(meta.machine)}. Expect other absolute numbers elsewhere.</li>
       <li><b>Two memory figures.</b> Footprint is what macOS charges to a process. RSS counts a page shared by several processes once for each of them, so a sum over many processes reads higher than the memory they use together. Peak RSS is sampled ten times a second.</li>
       <li><b>State of the desktop apps.</b> Gotato Desktop, OpenCode Desktop and PI-Desktop were freshly opened on an empty conversation. Claude Desktop and Codex Desktop were measured in their active-day state, so they are not strictly like for like with the other three.</li>
-      <li><b>12 at once.</b> The starts are ${fixed(dozen.stagger_s, 2)} s apart, and each CLI ran one round, so its wall time is a single reading. Gotato's Sessions were started over the HTTP API of its Daemon, and OpenCode CLI's reading includes its 12 clients.</li>
-      <li><b>Dates.</b> Readings are of ${meta.date}, except the Turn CPU (${runtime.turn_cpu.date}) and the lit-screen frames (${frames.lit_screen.date}).</li>
+      <li><b>12 at once.</b> Starts are ${fixed(dozen.stagger_s, 2)} s apart, one round per CLI. Gotato's timer starts after its already-running <code>gotato-desktop daemon</code> settles (HTTP, no client process). OpenCode CLI's wall time includes starting and stopping <code>opencode serve</code> plus 12 clients. Process counts for Codex CLI, Claude Code, Pi CLI and OpenCode CLI include 1 benchmark wrapper shell.</li>
+      <li><b>Dates.</b> Readings are of ${esc(meta.date)}, except the Turn CPU (${esc(runtime.turn_cpu.date)}) and the lit-screen frames (${esc(frames.lit_screen.date)}).</li>
     </ul></div>`;
 
   /* ---------- Copy buttons ---------- */

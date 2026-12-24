@@ -25,7 +25,7 @@ LIGHT = {
     "surface": "#ffffff",
     "ink": "#1a1a1b",
     "second": "#535353",
-    "muted": "#78787e",
+    "muted": "#63636a",
     "hairline": "#e5e5e7",
     "fill": "#f3f3f5",
     "bar": "#c7c7cc",

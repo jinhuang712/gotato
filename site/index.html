@@ -25,8 +25,14 @@
 <header class="top">
   <div class="wrap top-row">
     <a class="brand" href="#main" aria-label="Gotato, back to the top">
-      <img class="on-light" src="assets/gotato-logo.svg" alt="" width="130" height="36">
-      <img class="on-dark" src="assets/gotato-logo-dark.svg" alt="" width="130" height="36">
+      <picture class="on-light">
+        <source media="(prefers-reduced-motion: reduce)" srcset="assets/gotato-logo-still.svg">
+        <img src="assets/gotato-logo.svg" alt="" width="130" height="36">
+      </picture>
+      <picture class="on-dark">
+        <source media="(prefers-reduced-motion: reduce)" srcset="assets/gotato-logo-dark-still.svg">
+        <img src="assets/gotato-logo-dark.svg" alt="" width="130" height="36">
+      </picture>
     </a>
     <nav class="nav" aria-label="Sections">
       <a href="#benchmarks">Benchmarks</a>

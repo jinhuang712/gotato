@@ -198,7 +198,7 @@
       {
         "id": "gotato",
         "name": "Gotato",
-        "invocation": "gotato",
+        "invocation": "gotato-desktop daemon",
         "version": "d3fbd25e",
         "stack": "Go",
         "setup": "12 Sessions in 1 Daemon",
@@ -319,7 +319,6 @@
       "command": "scripts/desktop-measure.sh",
       "date": "2026-12-24",
       "idle_rss_mb": 31.64,
-      "idle_footprint_mb": 19.0,
       "ready_ms": 62.19,
       "per_idle_session_mb": 0.018,
       "rss_at_10_mb": 33.9,

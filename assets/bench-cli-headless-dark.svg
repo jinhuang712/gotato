@@ -1,7 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 828" width="880" height="828" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 848" width="880" height="848" role="img" aria-labelledby="t d" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif" style="font-variant-numeric:tabular-nums">
 <title id="t">Headless CLIs: peak memory of the same task</title>
 <desc id="d">One task: Gotato d3fbd25e: 40.0 MB, 6.19 s, 15,017 prompt tokens; Claude Code 2.1.357: 149.6 MB, 7.26 s, 36,760 prompt tokens; Pi CLI 1.11.0: 156.6 MB, 7.23 s, 7,745 prompt tokens; Codex CLI 0.179.0: 159.3 MB, 9.62 s, 26,417 prompt tokens; OpenCode CLI v2.6.7: 518.3 MB, 8.49 s, 34,446 prompt tokens. Twelve concurrent tasks: Gotato d3fbd25e: 47.8 MB, 1 processes, 10.69 s; Codex CLI 0.179.0: 1,766.5 MB, 68 processes, 11.17 s; Claude Code 2.1.357: 1,766.8 MB, 15 processes, 8.65 s; Pi CLI 1.11.0: 1,935.6 MB, 13 processes, 7.20 s; OpenCode CLI v2.6.7: 2,022.2 MB, 14 processes, 43.40 s</desc>
-<rect x="0.75" y="0.75" width="878.5" height="826.5" rx="8" fill="#141417" stroke="#26262b" stroke-width="1.5"/>
+<rect x="0.75" y="0.75" width="878.5" height="846.5" rx="8" fill="#141417" stroke="#26262b" stroke-width="1.5"/>
 <rect x="45.23" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
 <rect x="39.49" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
 <rect x="33.74" y="27" width="5.03" height="5.03" rx="1.26" fill="#dadada"/>
@@ -31,25 +31,25 @@
 <text x="28" y="203" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Claude Code</text>
 <text x="28" y="220" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">2.1.357 · claude -p</text>
 <rect x="262" y="196" width="78.51" height="20" rx="5" fill="#3e3e45"/>
-<text x="632" y="211" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">149.6 MB</text>
+<text x="632" y="211" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">149.6 MB</text>
 <text x="732" y="211" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">7.26 s</text>
 <text x="852" y="211" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">36,760</text>
 <text x="28" y="255" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Pi CLI</text>
 <text x="28" y="272" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">1.11.0 · pi --print</text>
 <rect x="262" y="248" width="82.18" height="20" rx="5" fill="#3e3e45"/>
-<text x="632" y="263" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">156.6 MB</text>
+<text x="632" y="263" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">156.6 MB</text>
 <text x="732" y="263" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">7.23 s</text>
 <text x="852" y="263" font-size="14" font-weight="600" fill="#f4f4f4" text-anchor="end">7,745</text>
 <text x="28" y="307" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Codex CLI</text>
 <text x="28" y="324" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">0.179.0 · codex exec</text>
 <rect x="262" y="300" width="83.6" height="20" rx="5" fill="#3e3e45"/>
-<text x="632" y="315" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">159.3 MB</text>
+<text x="632" y="315" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">159.3 MB</text>
 <text x="732" y="315" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">9.62 s</text>
 <text x="852" y="315" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">26,417</text>
 <text x="28" y="359" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">OpenCode CLI</text>
 <text x="28" y="376" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">v2.6.7 · opencode run</text>
 <rect x="262" y="352" width="272" height="20" rx="5" fill="#3e3e45"/>
-<text x="632" y="367" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">518.3 MB</text>
+<text x="632" y="367" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">518.3 MB</text>
 <text x="732" y="367" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">8.49 s</text>
 <text x="852" y="367" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">34,446</text>
 <text x="28" y="410" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">One file-edit task, median of 3 runs · 15 of 15 runs passed</text>
@@ -69,7 +69,7 @@
 <text x="28" y="549" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Codex CLI</text>
 <text x="28" y="566" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">0.179.0 · 12 clean processes</text>
 <rect x="262" y="542" width="206.16" height="20" rx="5" fill="#3e3e45"/>
-<text x="604" y="557" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">1,766.5 MB</text>
+<text x="604" y="557" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">1,766.5 MB</text>
 <rect x="624" y="541" width="58" height="23" rx="8" fill="#1d1d21"/>
 <text x="653" y="557" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">37.0×</text>
 <text x="764" y="557" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">68</text>
@@ -77,7 +77,7 @@
 <text x="28" y="601" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Claude Code</text>
 <text x="28" y="618" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">2.1.357 · 12 clean processes</text>
 <rect x="262" y="594" width="206.19" height="20" rx="5" fill="#3e3e45"/>
-<text x="604" y="609" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">1,766.8 MB</text>
+<text x="604" y="609" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">1,766.8 MB</text>
 <rect x="624" y="593" width="58" height="23" rx="8" fill="#1d1d21"/>
 <text x="653" y="609" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">37.0×</text>
 <text x="764" y="609" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">15</text>
@@ -85,7 +85,7 @@
 <text x="28" y="653" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">Pi CLI</text>
 <text x="28" y="670" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">1.11.0 · 12 clean processes</text>
 <rect x="262" y="646" width="225.89" height="20" rx="5" fill="#3e3e45"/>
-<text x="604" y="661" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">1,935.6 MB</text>
+<text x="604" y="661" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">1,935.6 MB</text>
 <rect x="624" y="645" width="58" height="23" rx="8" fill="#1d1d21"/>
 <text x="653" y="661" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">40.5×</text>
 <text x="764" y="661" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">13</text>
@@ -93,12 +93,13 @@
 <text x="28" y="705" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="start">OpenCode CLI</text>
 <text x="28" y="722" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">v2.6.7 · 1 server + 12 clients</text>
 <rect x="262" y="698" width="236" height="20" rx="5" fill="#3e3e45"/>
-<text x="604" y="713" font-size="15" font-weight="600" fill="#f4f4f4" text-anchor="end">2,022.2 MB</text>
+<text x="604" y="713" font-size="15" font-weight="400" fill="#c8c8cd" text-anchor="end">2,022.2 MB</text>
 <rect x="624" y="697" width="58" height="23" rx="8" fill="#1d1d21"/>
 <text x="653" y="713" font-size="13" font-weight="600" fill="#c8c8cd" text-anchor="middle">42.3×</text>
 <text x="764" y="713" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">14</text>
 <text x="852" y="713" font-size="14" font-weight="400" fill="#c8c8cd" text-anchor="end">43.40 s</text>
-<text x="28" y="760" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">12 file-edit tasks at once, one round per CLI · all 12 tasks passed on each of the 5 CLIs</text>
-<text x="28" y="780" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">Gotato's tasks went to its Daemon over HTTP, so its reading holds no client process</text>
-<text x="28" y="800" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">Bold marks the lowest reading of a column · RSS is summed over all processes of a CLI</text>
+<text x="28" y="760" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">12 file-edit tasks at once, one round per CLI · 60 of 60 tasks passed across 5 CLIs</text>
+<text x="28" y="780" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">Gotato's timer starts after its Daemon is up (HTTP, no client); OpenCode's includes opencode serve start and stop</text>
+<text x="28" y="800" font-size="12.5" font-weight="400" fill="#c8c8cd" text-anchor="start">Non-Gotato process counts include 1 wrapper shell · RSS is summed over all processes of a CLI</text>
+<text x="28" y="820" font-size="12.5" font-weight="400" fill="#8a8a91" text-anchor="start">Bold marks the lowest reading in each column</text>
 </svg>
