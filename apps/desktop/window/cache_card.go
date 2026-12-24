@@ -64,10 +64,10 @@ func cacheCard() cardKind {
 func (v *cardsView) cacheFace(card CardPref) {
 	switch {
 	case card.Size == cardMedium:
-		v.cacheHead(endsIcon)
+		v.cacheHead()
 		v.cacheKinds(mediumGrid, listOver)
 	case card.Size == cardLarge:
-		v.cacheHead(endsIcon)
+		v.cacheHead()
 		v.cacheWhole(v.placeGrid(cardCache))
 	case card.Place == placeComposer:
 		lineFaceWith(cacheTitle, func() {
@@ -116,9 +116,9 @@ func endsMark(e cacheEnd) *ui.SVG {
 
 // cacheHead builds the first line of a card of the cache: its title, and at its
 // end the time the cache lasts and the rate.
-func (v *cardsView) cacheHead(size float32) {
+func (v *cardsView) cacheHead() {
 	headLine(cacheTitle, func() {
-		v.endsFigure(size)
+		v.endsFigure(endsIcon)
 		v.rateFigure().Style(stressed)
 	})
 }
