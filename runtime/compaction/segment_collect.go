@@ -225,14 +225,17 @@ func lastPerGroup(messages []models.Message, groups []string) map[int]bool {
 // left out.
 func (c *collector) keptParts(message models.Message) []models.ContentPart {
 	size := textBytes(message.Parts)
-	if size <= c.limit*text.BytesPerToken {
-		return cutParts(message.Parts, size)
+	most := c.limit * text.BytesPerToken
+	if size <= most {
+		all, _ := splitParts(message.Parts, size, size)
+		return all
 	}
-	end := max(c.limit/foldEndDivisor, 1) * text.BytesPerToken
+	end := max(most/foldEndDivisor, 1)
 	folded := fmt.Sprintf("%d of the %d tokens of this message are folded here. %s returns it whole.",
 		text.TokensOf(size-2*end), text.TokensOf(size), c.readWhole(message.ID))
-	fold := taggedPart(core.TagSegment, numberAttr(c.number), folded)
-	return append(cutParts(message.Parts, end), withRef(fold, ref.Message(string(message.ID))), models.ContentPart{Kind: models.ContentKindText, Text: lastBytes(models.TextOf(message), end)})
+	fold := withRef(taggedPart(core.TagSegment, numberAttr(c.number), folded), ref.Message(string(message.ID)))
+	first, last := splitParts(message.Parts, end, size-end)
+	return slices.Concat(first, []models.ContentPart{fold}, last)
 }
 
 // readWhole writes the call that returns the Message id whole: by its ref, or
@@ -264,28 +267,30 @@ func textBytes(parts []models.ContentPart) int {
 	return total
 }
 
-// cutParts keeps the first budget bytes of the text of parts, with a
-// placeholder for an image or a file among them.
-func cutParts(parts []models.ContentPart, budget int) []models.ContentPart {
-	var out []models.ContentPart
-	used := 0
+// splitParts returns the text of parts up to the byte start, and that from the
+// byte from on, each in the Part it stood in, with a placeholder for every image
+// or file where it stood. Bytes are counted over the text of all the parts.
+func splitParts(parts []models.ContentPart, start, from int) (first, last []models.ContentPart) {
+	at := 0
 	for _, part := range parts {
 		switch {
 		case part.Kind == models.ContentKindReasoning:
-			continue
+		case !isText(part) && at <= start:
+			first = append(first, placeholder(part))
 		case !isText(part):
-			out = append(out, placeholder(part))
-			continue
-		case part.Text == "":
-			continue
+			last = append(last, placeholder(part))
+		default:
+			end := at + len(part.Text)
+			if kept := text.Prefix(part.Text, max(start-at, 0)); kept != "" {
+				first = append(first, models.ContentPart{Kind: part.Kind, Text: kept})
+			}
+			if kept := lastBytes(part.Text, max(end-from, 0)); kept != "" {
+				last = append(last, models.ContentPart{Kind: part.Kind, Text: kept})
+			}
+			at = end
 		}
-		if used+len(part.Text) > budget {
-			return append(out, models.ContentPart{Kind: part.Kind, Text: text.Prefix(part.Text, budget-used)})
-		}
-		used += len(part.Text)
-		out = append(out, models.ContentPart{Kind: part.Kind, Text: part.Text})
 	}
-	return out
+	return first, last
 }
 
 // callGroups returns the groups of tool calls of a Segment's closed Messages, in

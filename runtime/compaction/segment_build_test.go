@@ -1,6 +1,7 @@
 package compaction_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,9 +62,50 @@ func TestALongMessageIsFoldedBetweenItsStartAndItsEnd(t *testing.T) {
 	g.reply("r1", "a", 2)
 	g.user("r2", "next", 3)
 	g.reply("r2", "ok", 4)
-	mustCompact(t, g.rec, compaction.Compactor{Builder: compaction.CodeSegments{SegmentSettings: compaction.SegmentSettings{MessageTokens: 10}}}, compaction.CompactConfig{})
-	if text := dump(g.rec.Segments()[0].Messages); strings.Count(text, strings.Repeat("x", 4)+"\n") != 2 || strings.Contains(text, strings.Repeat("x", 5)) {
+	mustCompact(t, g.rec, compaction.Compactor{Builder: compaction.CodeSegments{MessageTokens: 10}}, compaction.CompactConfig{})
+	if text := dump(g.rec.Segments()[0].Messages); strings.Count(text, strings.Repeat("x", 5)+"\n") != 2 || strings.Contains(text, strings.Repeat("x", 6)) {
 		t.Errorf("a limit of 10 tokens kept %s", text)
+	}
+}
+
+// Folding a Message leaves out text alone: its images stay where they stood, and
+// its end is the end of its last text, whatever Part that is.
+func TestAFoldedMessageKeepsItsImagesAndItsEnd(t *testing.T) {
+	t.Parallel()
+	words := func(text string) models.ContentPart {
+		return models.ContentPart{Kind: models.ContentKindText, Text: text}
+	}
+	object := models.ContentPart{Kind: models.ContentKindJSON, Text: `{"rows":"` + strings.Repeat("r", 200) + `"}`}
+	image := models.ContentPart{Kind: models.ContentKindImage, MIMEType: "image/png", Data: []byte("png"), Metadata: map[string]string{"name": "shot.png"}}
+	const placeholder = "[image: shot.png, 3 bytes]"
+	for name, tc := range map[string]struct {
+		parts []models.ContentPart
+		limit int
+		want  []string
+	}{
+		"an image after the text":  {[]models.ContentPart{words(strings.Repeat("a", 200)), image}, 10, []string{"aaaaa", "FOLD", "aaaaa", placeholder}},
+		"an image before the text": {[]models.ContentPart{image, words(strings.Repeat("a", 200))}, 10, []string{placeholder, "aaaaa", "FOLD", "aaaaa"}},
+		"an image between two":     {[]models.ContentPart{words(strings.Repeat("a", 100)), image, words(strings.Repeat("b", 100))}, 10, []string{"aaaaa", "FOLD", placeholder, "bbbbb"}},
+		"JSON at the end":          {[]models.ContentPart{words("intro"), object}, 10, []string{"intro", "FOLD", `rrr"}`}},
+		"a limit of one token":     {[]models.ContentPart{words("abcdef")}, 1, []string{"a", "FOLD", "f"}},
+	} {
+		message := models.Message{ID: "m1", Role: models.RoleUser, Parts: tc.parts}
+		built, err := compaction.CodeSegments{MessageTokens: tc.limit}.Build([]models.Message{message}, compaction.SegmentInfo{Number: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, part := range built.Messages[0].Parts {
+			switch {
+			case strings.Contains(part.Text, "folded here"):
+				got = append(got, "FOLD")
+			case part.Metadata[core.MetaTag] == "":
+				got = append(got, part.Text)
+			}
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: kept %q, want %q", name, got, tc.want)
+		}
 	}
 }
 
