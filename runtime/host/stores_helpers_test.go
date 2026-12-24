@@ -41,8 +41,8 @@ func viewOf(t *testing.T, st store.Store, id string) *record.Record {
 	return rcd
 }
 
-// plant stores a Record as an earlier version, a migration or another process
-// would, bypassing the Runner, and returns its ID.
+// plant stores a Record as another process would, bypassing the Runner, and
+// returns its ID.
 func plant(t *testing.T, st store.Store, options ...record.Option) string {
 	t.Helper()
 	rcd := record.New(options...)

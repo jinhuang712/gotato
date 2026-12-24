@@ -59,8 +59,8 @@ func renderTopics(rows []models.ContentPart, numbers []int, topics []topic, widt
 }
 
 // savedTopics reads the index of a merged Segment back from its opening
-// Message, where buildMerged puts it. Older merges without
-// one contribute a single cue for their whole range.
+// Message, where buildMerged puts it. A merged Segment without one contributes a
+// single cue for its whole range.
 func savedTopics(s core.Segment) []topic {
 	if len(s.Merged) == 0 || len(s.Messages) == 0 {
 		return nil

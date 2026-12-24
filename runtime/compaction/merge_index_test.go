@@ -59,8 +59,8 @@ func TestTopicsKeepOriginalNumbersThroughMergesAndReload(t *testing.T) {
 	}
 }
 
-// A previous merge from an older Record has no saved topics. It can name
-// its entire range, including gaps, but cannot attribute a topic to one leaf.
+// A merged Segment with no saved topics is one row for its entire range,
+// including gaps, since its topic belongs to no one leaf.
 func TestTopicIndexGroupsOriginalNumbersUnderPressure(t *testing.T) {
 	t.Parallel()
 	segments := []core.Segment{
@@ -72,7 +72,7 @@ func TestTopicIndexGroupsOriginalNumbersUnderPressure(t *testing.T) {
 	all := compaction.SegmentIndex(segments, 1000)
 	if len(all) != 4 || !strings.Contains(all[0].Text, "n=\"1-2,4\">\nTopic: Orders") ||
 		!strings.Contains(all[1].Text, "Reconcile invoices") || !strings.Contains(all[2].Text, "refund") {
-		t.Fatalf("legacy, user, and tool topics: %v", all)
+		t.Fatalf("merged, user, and tool topics: %v", all)
 	}
 	groups := compaction.SegmentIndex(segments, 160)
 	if len(groups) != 2 || !strings.Contains(groups[0].Text, `n="1-2,4,6"`) ||

@@ -16,6 +16,8 @@ const SchemaVersion = 1
 // Document is the serializable form of a Record. Snapshot and FromDocument
 // convert to and from a Record.
 type Document struct {
+	// SchemaVersion is the version the Document has the form of. 0, as in one
+	// made by hand, is the current one.
 	SchemaVersion int    `json:"schema_version"`
 	ID            string `json:"id"`
 	ParentID      string `json:"parent_id,omitempty"`
@@ -42,8 +44,9 @@ type Document struct {
 	Seq uint64 `json:"seq,omitempty"`
 }
 
-// UnmarshalJSON reads the Events of a document by their kind, and drops the
-// ones it cannot read, such as those of an earlier version.
+// UnmarshalJSON reads the Events of a document by their kind. One of a kind this
+// version does not know, such as one a later version adds, is a
+// core.UnknownEvent.
 func (d *Document) UnmarshalJSON(data []byte) error {
 	type plain Document
 	aux := struct {
@@ -58,10 +61,7 @@ func (d *Document) UnmarshalJSON(data []byte) error {
 	for _, raw := range aux.Events {
 		event, err := core.UnmarshalEvent(raw)
 		if err != nil {
-			continue
-		}
-		if _, unknown := event.(core.UnknownEvent); unknown {
-			continue
+			return err
 		}
 		d.Events = append(d.Events, event)
 	}
@@ -100,10 +100,7 @@ func (s *Record) Snapshot() Document {
 // of, so each names that one. Its Events go on from the number of the last one
 // the Document holds.
 func FromDocument(doc Document) (*Record, error) {
-	if doc.SchemaVersion == 0 {
-		doc.SchemaVersion = SchemaVersion
-	}
-	if doc.SchemaVersion > SchemaVersion {
+	if doc.SchemaVersion != 0 && doc.SchemaVersion != SchemaVersion {
 		return nil, models.ErrorOf(models.CodeNotSupported, "unsupported schema_version")
 	}
 	if doc.ID == "" {

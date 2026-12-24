@@ -327,7 +327,7 @@ type ContextBuilt struct {
 	SystemBytes      int    `json:"system_bytes"`
 	Tools            int    `json:"tools"`
 	// Parts is the request part by part, each with its estimate in tokens
-	// (ContextPart). A Record written before they existed reads none.
+	// (ContextPart).
 	Parts    []ContextPart     `json:"parts,omitempty"`
 	Metadata map[string]string `json:"metadata,omitempty"`
 }

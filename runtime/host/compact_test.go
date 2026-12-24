@@ -13,7 +13,6 @@ import (
 	"github.com/jinhuang712/gotato/runtime/compaction"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/profile"
-	"github.com/jinhuang712/gotato/runtime/record"
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
@@ -68,11 +67,10 @@ func TestRunnerCompactTakesTheAgentsCompactionSettings(t *testing.T) {
 }
 
 // A model that says its window is compacted past the default ceiling, the
-// window less its reserve, with no ceiling set; the Agent's own ceiling wins,
-// and a ceiling stored in a Session's metadata is ignored.
+// window less its reserve, with no ceiling set; the Agent's own ceiling wins.
 func TestTheModelsWindowGivesTheDefaultCeiling(t *testing.T) {
 	t.Parallel()
-	runner, store := newRunner(t,
+	runner, _ := newRunner(t,
 		profile.AgentProfile{Name: "echo", Model: windowedEcho{window: 200_000}},
 		profile.AgentProfile{Name: "capped", Model: windowedEcho{window: 200_000}, Compact: compaction.Compactor{CompactPolicy: compaction.CompactPolicy{CeilingTokens: 9000}}})
 	ctx := context.Background()
@@ -89,12 +87,6 @@ func TestTheModelsWindowGivesTheDefaultCeiling(t *testing.T) {
 	}
 	if report, err = runner.Inspect(ctx, first.SessionID, host.InspectConfig{}); err != nil || report.CompactCeilingTokens != 9000 {
 		t.Fatalf("ceiling = %d, %v; want the Agent's 9000", report.CompactCeilingTokens, err)
-	}
-	// A Record of an earlier version may still carry a ceiling of its own; the
-	// Runner ignores it, and the window gives the ceiling.
-	old := plant(t, store, record.WithMetadata(map[string]string{metaAgentKey: "echo", metaCeilingKey: "100"}))
-	if report, err = runner.Inspect(ctx, old, host.InspectConfig{}); err != nil || report.CompactCeilingTokens != 180_000 {
-		t.Fatalf("ceiling = %d, %v; want 180000: a stored ceiling is ignored", report.CompactCeilingTokens, err)
 	}
 	// Without a window there is no ceiling.
 	plain, _ := newRunner(t, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})

@@ -10,9 +10,8 @@ import (
 
 // The refs a digest line keeps: at most digestMsgRefs of the Messages a Segment
 // kept and digestResultRefs of its tool results, in the order they come in the
-// Segment. A Segment that has none (one written before refs, or whose calls
-// were counted past the line cap) is named by its number, which read_segment
-// reads.
+// Segment. A Segment that has none, such as one whose calls were counted past the
+// line cap, is named by its number, which read_segment reads.
 const (
 	digestMsgRefs    = 4
 	digestResultRefs = 4

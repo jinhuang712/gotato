@@ -2,9 +2,7 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
@@ -129,26 +127,6 @@ func TestAnInvalidArgumentCarriesItsCode(t *testing.T) {
 	}
 	if result := onlyCommittedResult(t, agent); result.Code != models.CodeToolArgumentFailure {
 		t.Fatalf("code = %q, want %q", result.Code, models.CodeToolArgumentFailure)
-	}
-}
-
-// A Result stored before Code existed reads back with no Code, and a Result with
-// none writes no `code` field.
-func TestAToolResultWithoutACodeKeepsItsJSON(t *testing.T) {
-	t.Parallel()
-	var old models.ToolResult
-	if err := json.Unmarshal([]byte(`{"call_id":"c1","status":"failed","safe_error":"tool_resolution_failure: unknown tool \"x\"","executed":false}`), &old); err != nil {
-		t.Fatal(err)
-	}
-	if old.Code != "" {
-		t.Fatalf("code = %q, want none", old.Code)
-	}
-	raw, err := json.Marshal(old)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(raw), `"code"`) {
-		t.Fatalf("json = %s, want no code field", raw)
 	}
 }
 

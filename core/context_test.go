@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
@@ -99,32 +98,5 @@ func TestRenderBlocks(t *testing.T) {
 	want := "<resource lines=\"1-2\" path=\"a.md\">x</resource>\nbare"
 	if got != want {
 		t.Fatalf("got %q want %q", got, want)
-	}
-}
-
-// TestContextBuiltOldRecordReadsNoParts: a context_built written before the
-// parts existed still decodes, the five estimates it may hold are dropped, and
-// it reads no parts.
-func TestContextBuiltOldRecordReadsNoParts(t *testing.T) {
-	t.Parallel()
-	old := `{"kind":"context_built","messages":3,"source_messages":3,"selected_messages":3,"prefix_hash":"abcd",` +
-		`"prefix_messages":2,"system_bytes":10,"tools":1,"estimate_system_tokens":5,"estimate_history_tokens":9}`
-	event, err := UnmarshalEvent([]byte(old))
-	if err != nil {
-		t.Fatal(err)
-	}
-	built, ok := event.(ContextBuilt)
-	if !ok {
-		t.Fatalf("decoded %T", event)
-	}
-	if built.Messages != 3 || built.PrefixHash != "abcd" || built.Tools != 1 || built.Parts != nil {
-		t.Fatalf("old Event = %+v", built)
-	}
-	encoded, err := MarshalEvent(built)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(encoded), "estimate_") || strings.Contains(string(encoded), `"parts"`) {
-		t.Fatalf("encoded = %s", encoded)
 	}
 }

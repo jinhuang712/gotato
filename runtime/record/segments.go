@@ -71,10 +71,6 @@ func (b *segmentBook) list() []core.Segment {
 func (b *segmentBook) keepPositions(kept []core.MessagePosition) {
 	b.positions = map[models.MessageID]core.MessagePosition{}
 	for _, position := range kept {
-		if position.Number == 0 {
-			// A fork once stored what it inherited without a number.
-			position.Number = firstEntry
-		}
 		b.positions[position.ID] = position
 	}
 }
@@ -95,7 +91,7 @@ func (s *state) startTail() {
 // indexMessage notes where a Message was committed when event carries one.
 func (b *segmentBook) indexMessage(event core.Event, at time.Time) {
 	message, ok := messageOf(event)
-	if !ok || message.ID == "" {
+	if !ok {
 		return
 	}
 	b.positions[message.ID] = core.MessagePosition{ID: message.ID, Number: event.Head().Number, Time: at}

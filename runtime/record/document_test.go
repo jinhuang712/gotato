@@ -43,9 +43,9 @@ func TestLoadNormalizesAnOverfullDocument(t *testing.T) {
 	}
 }
 
-// A Document holds typed Events and reads them back by their kind; an Event of
-// a kind this version does not know, such as one a later version adds, is
-// dropped, not an error.
+// A Document holds typed Events and reads them back by their kind. An Event of a
+// kind this version does not know, such as one a later version adds, is kept as
+// it was read, and one that cannot be read is an error.
 func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	t.Parallel()
 	s := record.New()
@@ -68,8 +68,14 @@ func TestDocumentRoundTripsTypedEvents(t *testing.T) {
 	if err := json.Unmarshal(withFuture, &future); err != nil {
 		t.Fatal(err)
 	}
-	if kinds := testkit.KindsOf(future.Events); len(kinds) != 1 || kinds[0] != core.EventKindTurnStarted {
+	if kinds := testkit.KindsOf(future.Events); len(kinds) != 2 || kinds[0] != "from_the_future" || kinds[1] != core.EventKindTurnStarted {
 		t.Fatalf("future document events = %v", kinds)
+	}
+	if again, err := json.Marshal(future); err != nil || !strings.Contains(string(again), `{"kind":"from_the_future"}`) {
+		t.Fatalf("the document is written again as %s, %v", again, err)
+	}
+	if err := json.Unmarshal([]byte(`{"id":"x","events":[{"kind":"turn_started","time":7}]}`), &future); err == nil {
+		t.Fatal("a document with an Event that cannot be read was read")
 	}
 }
 
@@ -159,21 +165,6 @@ func TestRunIDSurvivesTheRecord(t *testing.T) {
 			back := throughJSON(t, reopened)
 			sameRunIDs(t, "document", back.Messages(), "run-a", "run-a", "run-b", "")
 		})
-	}
-}
-
-// A Message written before RunID existed has none, and loads without error.
-func TestMessageWithoutRunIDLoadsEmpty(t *testing.T) {
-	t.Parallel()
-	var message models.Message
-	if err := json.Unmarshal([]byte(`{"id":"m1","role":"user","parts":[{"kind":"text","text":"old"}]}`), &message); err != nil {
-		t.Fatal(err)
-	}
-	if message.RunID != "" {
-		t.Fatalf("RunID = %q, want empty", message.RunID)
-	}
-	if data, _ := json.Marshal(message); strings.Contains(string(data), "run_id") {
-		t.Fatalf("an empty RunID is written: %s", data)
 	}
 }
 

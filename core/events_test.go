@@ -68,17 +68,8 @@ func TestCompactionTokenRateJSON(t *testing.T) {
 
 func TestCompactionFailedRecapUsageJSON(t *testing.T) {
 	t.Parallel()
-	const legacy = `{"kind":"compaction_failed","time":"2026-10-18T00:00:00Z","why":"on_demand","cause":"canceled"}`
-	back, err := UnmarshalEvent([]byte(legacy))
-	if err != nil {
-		t.Fatal(err)
-	}
 	header := Header{Time: time.Date(2026, 10, 18, 0, 0, 0, 0, time.UTC)}
-	wantLegacy := CompactionFailed{Header: header, Why: CompactionWhyOnDemand, Cause: models.CodeCanceled}
-	if !reflect.DeepEqual(back, wantLegacy) {
-		t.Fatalf("legacy event = %+v, want %+v", back, wantLegacy)
-	}
-	failed := wantLegacy
+	failed := CompactionFailed{Header: header, Why: CompactionWhyOnDemand, Cause: models.CodeCanceled}
 	for _, usage := range []*models.Usage{nil, {InputTokens: 9, OutputTokens: 3, TotalTokens: 12, CacheReadTokens: 4}} {
 		failed.RecapUsage = usage
 		data, err := MarshalEvent(failed)
@@ -336,19 +327,10 @@ func eventKinds(file *ast.File) []string {
 	return out
 }
 
-// TestCompactionEndedRecapErrorTextJSON checks both new and existing Records.
+// The error text of a Recap is written when there is one, and reads back.
 func TestCompactionEndedRecapErrorTextJSON(t *testing.T) {
 	t.Parallel()
-	const legacy = `{"kind":"compaction_ended","time":"2026-10-18T00:00:00Z","compaction":{"recap":"none","recap_error":"model_failure"}}`
-	back, err := UnmarshalEvent([]byte(legacy))
-	if err != nil {
-		t.Fatal(err)
-	}
-	ended, ok := back.(CompactionEnded)
-	if !ok || ended.Compaction == nil || ended.Compaction.RecapError != "model_failure" || ended.Compaction.RecapErrorText != "" {
-		t.Fatalf("legacy event = %+v", back)
-	}
-
+	ended := CompactionEnded{Compaction: &Compaction{Recap: "none", RecapError: "model_failure"}}
 	for _, message := range []string{"", "HTTP 400: Request is missing x-opencode-session"} {
 		ended.Compaction.RecapErrorText = message
 		data, err := MarshalEvent(ended)

@@ -60,6 +60,8 @@ func TestRunDisposesOfTheLiveSession(t *testing.T) {
 	}
 }
 
+// An Agent has the instruction and the ceiling its profile says, whatever the
+// metadata of a Session holds under names like theirs.
 func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 	t.Parallel()
 	model := testkit.NewFakeModel(
@@ -71,13 +73,10 @@ func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 		profile.AgentProfile{Name: "tools", Model: model, Instruction: "spec instruction", Tools: []models.Tool{testkit.DemoEchoTool()}},
 	)
 	ctx := context.Background()
-	// A Session of an earlier version may still carry an instruction, a
-	// ceiling and a panel of its own; the Runner ignores them all.
 	id := plant(t, st, record.WithMetadata(map[string]string{
 		metaAgentKey:       "tools",
 		metaInstructionKey: "session instruction",
 		metaCeilingKey:     "1",
-		"gotato.panel":     "time",
 	}))
 	result, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "go"})
 	if err != nil {
@@ -92,11 +91,6 @@ func TestAnAgentOwnsItsInstructionAndAStoredSettingIsIgnored(t *testing.T) {
 	}
 	if len(request.Tools) != 3 || request.Tools[0].ID != testkit.DemoToolID || request.Tools[1].ID != "read_result" || request.Tools[2].ID != "read_segment" {
 		t.Fatalf("tools = %+v", request.Tools)
-	}
-	for _, message := range request.Messages {
-		if strings.Contains(models.TextOf(message), "<panel>") {
-			t.Fatalf("a request carries a panel: %+v", message)
-		}
 	}
 	stored, _ := store.View(ctx, st.Records, id)
 	if len(stored.Messages()) != 4 {

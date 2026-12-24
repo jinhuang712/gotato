@@ -233,8 +233,7 @@ type ToolResult struct {
 	// interrupted when the writer of the Session stopped before the call was
 	// answered. Core owns it: it is set where a failed call is settled and
 	// cleared on any result a Tool, a PostToolUse or a PreToolDecision produces.
-	// A Result written before this field existed has none, and a blocked call
-	// has none (its Status says so).
+	// A blocked call has none (its Status says so).
 	Code ErrorCode `json:"code,omitempty"`
 	// Executed reports whether the Tool's executor was started. Core owns it:
 	// a call that was blocked, rejected, or never started because the Run

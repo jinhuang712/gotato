@@ -124,8 +124,8 @@ func TestARefIntoPrunedEntriesReadsAsRemoved(t *testing.T) {
 	}
 }
 
-// A Segment written before refs has none, and still renders; a digest of it
-// names the Segment by its number only.
+// A Segment whose Messages carry no refs still renders, and a digest of it names
+// the Segment by its number only.
 func TestASegmentWithoutRefsStillRendersAndDigests(t *testing.T) {
 	t.Parallel()
 	old := core.Segment{Number: 1, Messages: []models.Message{
