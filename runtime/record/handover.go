@@ -27,7 +27,6 @@ func init() {
 
 	// What a host does with the log of a Session: it views, cuts and copies it.
 	hostlink.ViewRecord = view
-	hostlink.OpenRun = runningID
 	hostlink.EntriesBefore = entriesBefore
 	hostlink.EntriesAt = entriesAt
 	hostlink.Clone = clone

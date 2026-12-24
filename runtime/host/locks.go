@@ -35,6 +35,13 @@ func (l *sessionLocks) tryAcquire(id string) error {
 	return nil
 }
 
+// isHeld reports whether the Session is busy.
+func (l *sessionLocks) isHeld(id string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.locks[id] != nil
+}
+
 // acquire takes the lock for id. When the Session is busy it calls onWait, and
 // waits until the lock frees or ctx ends.
 func (l *sessionLocks) acquire(ctx context.Context, id string, onWait func()) error {

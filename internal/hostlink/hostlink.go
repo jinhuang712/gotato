@@ -218,9 +218,6 @@ var (
 	// ReportOf is func(core.ContextInspection) record.Report: the Report of
 	// the ContextInspection a live Session returns.
 	ReportOf any
-	// OpenRun is func(*record.Record) models.RunID: the Run that started and
-	// never ended on the Record, or empty when no Run is open.
-	OpenRun any
 )
 
 // MetadataStrategy is the key of core.ModelContext.Metadata under which a

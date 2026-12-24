@@ -94,8 +94,8 @@ func TestATitleReportedBeforeAKillIsStoredWhenTheSessionIsSettled(t *testing.T) 
 // A Session a stopped Daemon left in a tool call is settled when a Daemon
 // first reads it: the Run ends as interrupted, and the call that ran and the one
 // that never started each get one stored result, which says so. A second read,
-// and a new Daemon, write nothing more; a Session that ended cleanly is left as
-// it is.
+// and a new Daemon, write nothing more. A Session whose Run ended before its Daemon
+// stopped is only claimed and given back, once.
 func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -128,8 +128,8 @@ func TestAStoppedDaemonsSessionIsSettledOnce(t *testing.T) {
 	if n := r.runsEnded("crashed", core.RunStatusFailed); n != 1 {
 		t.Errorf("the interrupted Run ended %d times", n)
 	}
-	if n := len(r.storedOf("clean")); n != cleanBefore {
-		t.Errorf("the clean Session went from %d to %d Events", cleanBefore, n)
+	if left := r.storedOf("clean")[cleanBefore:]; len(left) != 2 || left[0].Kind() != core.EventKindSessionClaimed || left[1].Kind() != core.EventKindSessionReleased {
+		t.Errorf("the clean Session was given %v, want it claimed and released", left)
 	}
 
 	again := newRig(t, testkit.NewFakeModel(testkit.Text("ok")), func(c *testConfig) { c.DataDir = dir })

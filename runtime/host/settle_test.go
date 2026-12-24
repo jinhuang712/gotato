@@ -73,8 +73,8 @@ func seedCrashed(t *testing.T, st store.Store, spec crashedSeed) {
 	}
 }
 
-// Settle writes nothing (neither Records nor Liveness) when no Run is open,
-// including when a dead Instance left an unreleased Claim after a clean Run.
+// Settle writes nothing (neither Records nor Liveness) for a Session that
+// nobody holds.
 func TestSettleIdleSessionMakesNoWrites(t *testing.T) {
 	t.Parallel()
 	for _, kind := range storeKinds {
@@ -84,25 +84,13 @@ func TestSettleIdleSessionMakesNoWrites(t *testing.T) {
 			backing := open()
 
 			idleID := plant(t, backing, record.WithMetadata(map[string]string{metaAgentKey: "echo"}))
-			cleanHead := core.NewHeader("clean-unreleased", "run-1", 1)
-			seedCrashed(t, backing, crashedSeed{
-				id:       "clean-unreleased",
-				instance: "dead-pod",
-				agent:    "echo",
-				events: []core.Event{
-					core.RunStarted{Header: cleanHead},
-					core.RunEnded{Header: cleanHead, Status: core.RunStatusCompleted},
-				},
-			})
 
 			counted := &settleTallyStore{StoreParts: testkit.PartsOf(backing)}
 			runner := newRunnerOn(t, testkit.AsStore(counted), profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
 
-			for _, id := range []string{idleID, "clean-unreleased"} {
-				settled, err := runner.Settle(ctx, id)
-				if err != nil || settled {
-					t.Fatalf("Settle(%s) = (%v, %v), want (false, nil)", id, settled, err)
-				}
+			settled, err := runner.Settle(ctx, idleID)
+			if err != nil || settled {
+				t.Fatalf("Settle = (%v, %v), want (false, nil)", settled, err)
 			}
 			appends, beats := counted.counts()
 			if appends != 0 || beats != 0 {
@@ -112,6 +100,36 @@ func TestSettleIdleSessionMakesNoWrites(t *testing.T) {
 				t.Fatalf("WarmSessions = %d, want 0", runner.WarmSessions())
 			}
 		})
+	}
+}
+
+// An Instance that stopped between a Run and the one that was to follow it left
+// a message in the queue and its Claim. Settle drops the one and releases the
+// other, and ends no Run.
+func TestSettleEndsWhatADeadInstanceLeftBetweenTwoRuns(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	st := testkit.MemStore()
+	head := core.NewHeader("between", "run-1", 1)
+	seedCrashed(t, st, crashedSeed{id: "between", instance: "dead-pod", agent: "echo", events: []core.Event{
+		core.RunStarted{Header: head},
+		core.MessageCommitted{Header: head, Message: models.UserMessage("go"), Source: "prompt"},
+		core.MessageQueued{Header: head, MessageID: "left", Source: core.MessageSourceFollowUp},
+		core.RunEnded{Header: head, Status: core.RunStatusCompleted},
+	}})
+	runner := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})
+	if settled, err := runner.Settle(ctx, "between"); err != nil || !settled {
+		t.Fatalf("Settle = (%v, %v), want (true, nil)", settled, err)
+	}
+	if loaded, err := st.Records.Load(ctx, "between"); err != nil || testkit.Held(loaded) {
+		t.Errorf("after Settle = held(%v), %v, want it released", testkit.Held(loaded), err)
+	}
+	kinds := storedKinds(t, st, "between")
+	if count(kinds, core.EventKindMessageDropped) != 1 || count(kinds, core.EventKindRunEnded) != 1 {
+		t.Errorf("stored kinds = %v, want 1 message_dropped and the 1 run_ended of before", kinds)
+	}
+	if settled, err := runner.Settle(ctx, "between"); err != nil || settled {
+		t.Errorf("a second Settle = (%v, %v), want (false, nil)", settled, err)
 	}
 }
 

@@ -26,8 +26,7 @@ func (r *rig) completes(id string, p contract.Prompt, nth int) {
 }
 
 // A stopped Run whose Daemon was killed before it wrote the notice is told
-// by the next Daemon once, at the Session's first prompt and not before:
-// reading the Session writes nothing.
+// by the next Daemon once, at the Session's first prompt and not before.
 func TestAStopWhoseNoticeWasLostIsToldByTheNextDaemon(t *testing.T) {
 	t.Parallel()
 	const id = "killed"
@@ -38,10 +37,9 @@ func TestAStopWhoseNoticeWasLostIsToldByTheNextDaemon(t *testing.T) {
 		core.RunEnded{Header: head, Status: core.RunStatusCanceled})
 	model := testkit.NewFakeModel(testkit.Text("one"), testkit.Text("two"))
 	r := newRig(t, model, func(cfg *testConfig) { cfg.DataDir = dir })
-	before := len(r.storedOf(id))
 	r.do(http.MethodGet, path(contract.RuntimeRouteContext, id), nil, nil)
-	if after := len(r.storedOf(id)); after != before {
-		t.Errorf("reading the Session wrote %d Events", after-before)
+	if n := r.stopNotices(id); n != 0 {
+		t.Errorf("reading the Session wrote %d notices of the stopped Run", n)
 	}
 	r.completes(id, contract.Prompt{Text: "second"}, 1)
 	toldOnce(t, model)

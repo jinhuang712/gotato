@@ -87,7 +87,6 @@ var (
 	cloneRecord    = hostlink.Clone.(func([]record.Entry, string, []string) (*record.Record, error))
 	cloneRecordAt  = hostlink.CloneAt.(func([]record.Entry, string, []string) (*record.Record, error))
 	rewindRecord   = hostlink.Rewind.(func(*record.Record, []record.Entry, hostlink.RewindPoint, []string) (core.SessionRewound, error))
-	openRun        = hostlink.OpenRun.(func(*record.Record) models.RunID)
 )
 
 // describeCompaction is package compaction's account of the compaction of a
