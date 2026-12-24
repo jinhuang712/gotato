@@ -115,7 +115,6 @@ func TestASubagentOfUnknownCostIsCountedApart(t *testing.T) {
 		unpriced int
 	}{
 		{"on the trial's model", trace.SubagentUsage{Mode: "wait", Model: "p/m", Turns: 1, Usage: million}, new(1.0), 0},
-		{"of an older record that names no model", trace.SubagentUsage{Turns: 1, Usage: million}, new(1.0), 0},
 		{"on another model with prices", trace.SubagentUsage{Mode: "wait", Model: "p/big", Rates: own, Turns: 1, Usage: million}, new(2.0), 0},
 		{"on another model with none", trace.SubagentUsage{Mode: "wait", Model: "own/big", Turns: 1, Usage: million}, nil, 1},
 		{"in the background", trace.SubagentUsage{Mode: "notify", SessionID: "c1"}, nil, 1},

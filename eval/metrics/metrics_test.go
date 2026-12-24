@@ -80,19 +80,6 @@ func TestToolErrorsFollowsACallThatWasNotRead(t *testing.T) {
 	}
 }
 
-func TestToolErrorsMatchesCallToolDestination(t *testing.T) {
-	calls := []trace.Call{
-		{Tool: "call_tool", Request: 1, Status: trace.StatusFailed, Arguments: `{"tool":"files.read"}`},
-		{Tool: "call_tool", Request: 1, Status: trace.StatusFailed, Arguments: `{"tool":"files.write"}`},
-		{Tool: "call_tool", Request: 1, Status: trace.StatusFailed},
-		{Tool: "call_tool", Request: 2, Status: trace.StatusOK, Arguments: `{"tool":" files.read ","arguments":{"path":"b"}}`},
-		{Tool: "call_tool", Request: 2, Status: trace.StatusOK},
-	}
-	if errs, recovered := toolErrors(calls); errs != 3 || recovered != 1 {
-		t.Errorf("errors = %d, recovered = %d, want 3 errors and 1 recovery", errs, recovered)
-	}
-}
-
 // A Run that ended as completed with a failing check is a false completion;
 // a failed Run or a passing check is not.
 func TestFalseCompletion(t *testing.T) {
@@ -176,21 +163,5 @@ func TestSteadyCacheHitRateExcludesColdFirstRequest(t *testing.T) {
 	want := float64(10200) / float64(10600)
 	if got == nil || math.Abs(*got-want) > 1e-12 {
 		t.Fatalf("SteadyCacheHitRate = %v, want %v", got, want)
-	}
-}
-
-func TestToolErrorsRequiresTheSameDestinationWithLegacyCalls(t *testing.T) {
-	for _, indices := range [][2]int{{0, 0}, {0, 2}, {1, 0}} {
-		calls := []trace.Call{
-			{Tool: "call_tool", Request: indices[0], Status: trace.StatusFailed, Arguments: `{"tool":"files.read"}`},
-			{Tool: "call_tool", Request: indices[1], Status: trace.StatusOK, Arguments: `{"tool":"files.write"}`},
-		}
-		if _, n := toolErrors(calls); n != 0 {
-			t.Errorf("different targets at %v: got %d recoveries", indices, n)
-		}
-		calls[1].Arguments = calls[0].Arguments
-		if _, n := toolErrors(calls); n != 1 {
-			t.Errorf("matching targets at %v: got %d recoveries", indices, n)
-		}
 	}
 }

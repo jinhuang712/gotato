@@ -243,7 +243,7 @@ func toolErrors(calls []trace.Call) (errs, recovered int) {
 		request   int
 		unindexed bool
 	}
-	later := map[toolTarget]success{}
+	later := map[string]success{}
 	for _, c := range slices.Backward(calls) {
 		target, known := targetOf(c)
 		s := later[target]
@@ -264,33 +264,21 @@ func toolErrors(calls []trace.Call) (errs, recovered int) {
 	return errs, recovered
 }
 
-// retiredCallTool ran the tools of MCP servers in runs of earlier versions,
-// whose traces keep it as the tool of the call.
-const retiredCallTool = "call_tool"
-
-type toolTarget struct {
-	name, destination string
-}
-
-func targetOf(c trace.Call) (toolTarget, bool) {
-	key := toolTarget{name: c.Tool}
-	if c.Tool != models.CallToolName && c.Tool != retiredCallTool {
-		return key, true
+// targetOf is the tool that c called, itself or through call, and whether that
+// is known.
+func targetOf(c trace.Call) (tool string, known bool) {
+	if c.Tool != models.CallToolName {
+		return c.Tool, true
 	}
 	// [CONTRACT] a stripped call has no arguments to name the tool.
 	var args struct {
 		Name string `json:"name"`
-		Tool string `json:"tool"`
 	}
 	if json.Unmarshal([]byte(c.Arguments), &args) != nil {
-		return key, false
+		return c.Tool, false
 	}
-	if c.Tool == models.CallToolName {
-		named := strings.TrimSpace(args.Name)
-		return toolTarget{name: cmp.Or(named, c.Tool)}, named != ""
-	}
-	key.destination = strings.TrimSpace(args.Tool)
-	return key, key.destination != ""
+	named := strings.TrimSpace(args.Name)
+	return cmp.Or(named, c.Tool), named != ""
 }
 
 // countsOf takes each count of a task: the calls of its tool whose raw

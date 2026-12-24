@@ -65,17 +65,17 @@ func TestAFailedCompactionGivesAMarkWithWhy(t *testing.T) {
 	}
 }
 
-// Compaction marks record DurationMS and RecapDurationMS from Compaction fields
-// and fall back to event timestamps for older Records without ElapsedMS.
+// The mark of a compaction, failed ones too, says its trigger and how long it
+// and its Recap took.
 func TestCompactionMarksCarryDurations(t *testing.T) {
 	t0 := time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 	events := []core.Event{
 		core.CompactionStarted{Time: t0, Why: core.CompactionWhyPastSoftCeiling},
-		core.CompactionEnded{Time: t0.Add(15 * time.Second), Compaction: &core.Compaction{Segment: 1, ElapsedMS: 12800, RecapElapsedMS: 12400}},
+		core.CompactionEnded{Time: t0.Add(15 * time.Second), Why: core.CompactionWhyPastSoftCeiling, Compaction: &core.Compaction{Segment: 1, ElapsedMS: 12800, RecapElapsedMS: 12400}},
 		core.CompactionStarted{Time: t0.Add(20 * time.Second), Why: core.CompactionWhyOnDemand},
-		core.CompactionEnded{Time: t0.Add(22 * time.Second), Compaction: &core.Compaction{Segment: 2}},
+		core.CompactionEnded{Time: t0.Add(22 * time.Second), Why: core.CompactionWhyOnDemand, Compaction: &core.Compaction{Segment: 2, ElapsedMS: 1900}},
 		core.CompactionStarted{Time: t0.Add(30 * time.Second), Why: core.CompactionWhyPastBudget},
-		core.CompactionFailed{Time: t0.Add(31 * time.Second), Cause: models.CodeModelFailure, ElapsedMS: 950},
+		core.CompactionFailed{Time: t0.Add(31 * time.Second), Why: core.CompactionWhyPastBudget, Cause: models.CodeModelFailure, ElapsedMS: 950},
 	}
 	marks := parseGotato(events).Marks
 	if len(marks) != 3 {
@@ -84,7 +84,7 @@ func TestCompactionMarksCarryDurations(t *testing.T) {
 	if marks[0].DurationMS == nil || *marks[0].DurationMS != 12800 || marks[0].RecapDurationMS == nil || *marks[0].RecapDurationMS != 12400 {
 		t.Errorf("mark 0 = %+v", marks[0])
 	}
-	if marks[1].Why != string(core.CompactionWhyOnDemand) || marks[1].DurationMS == nil || *marks[1].DurationMS != 2000 || marks[1].RecapDurationMS != nil {
+	if marks[1].Why != string(core.CompactionWhyOnDemand) || marks[1].DurationMS == nil || *marks[1].DurationMS != 1900 || marks[1].RecapDurationMS != nil {
 		t.Errorf("mark 1 = %+v", marks[1])
 	}
 	if marks[2].Why != string(core.CompactionWhyPastBudget) || marks[2].DurationMS == nil || *marks[2].DurationMS != 950 {

@@ -2,7 +2,6 @@ package adapter
 
 import (
 	"bufio"
-	"cmp"
 	"fmt"
 	"os"
 	"strconv"
@@ -113,8 +112,6 @@ type parser struct {
 	// parts is the parts of the request of the Turn, from its context_built. A
 	// request that is sent again, since its reply broke off, has the same.
 	parts []trace.Part
-	// The start supplies timing and the trigger if the terminal Event omits them.
-	compactionStart core.CompactionStarted
 }
 
 // event takes one Event.
@@ -122,12 +119,10 @@ func (p *parser) event(event core.Event) {
 	switch e := event.(type) {
 	case core.RunStarted:
 		p.run(e.RunID)
-	case core.CompactionStarted:
-		p.compactionStart = e
 	case core.CompactionEnded:
-		p.mark(p.compactionMark(e))
+		p.mark(compactionMark(e))
 	case core.CompactionFailed:
-		p.mark(p.compactionFailedMark(e))
+		p.mark(compactionFailedMark(e))
 	case core.ToolResultSpilled:
 		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
 	case core.TurnStarted:
@@ -157,12 +152,12 @@ func (p *parser) event(event core.Event) {
 
 // compactionMark is the mark of a compaction that ended: the Segments it
 // merged, its durations, and the request that wrote its Recap.
-func (p *parser) compactionMark(e core.CompactionEnded) trace.Mark {
+func compactionMark(e core.CompactionEnded) trace.Mark {
 	c := e.Compaction
 	if c == nil {
-		return p.endCompaction(e.Why, e.Time, 0)
+		return trace.Mark{Kind: trace.MarkCompaction, Why: string(e.Why)}
 	}
-	m := p.endCompaction(e.Why, e.Time, c.ElapsedMS)
+	m := endCompaction(e.Why, c.ElapsedMS)
 	m.TokensBefore, m.TokensAfter = c.TokensBefore, c.TokensAfter
 	m.SuggestedBudgetTokens = c.SuggestedBudgetTokens
 	m.RecapError = c.RecapError
@@ -176,26 +171,17 @@ func (p *parser) compactionMark(e core.CompactionEnded) trace.Mark {
 
 // compactionFailedMark is the mark of a compaction that failed: why, and the
 // request that wrote the Recap it could not use.
-func (p *parser) compactionFailedMark(e core.CompactionFailed) trace.Mark {
-	m := p.endCompaction(e.Why, e.Time, e.ElapsedMS)
+func compactionFailedMark(e core.CompactionFailed) trace.Mark {
+	m := endCompaction(e.Why, e.ElapsedMS)
 	m.Kind, m.Cause, m.Error = trace.MarkCompactionFailed, string(e.Cause), e.Error
 	m.Recap = recapRequest(e.RecapUsage)
 	return m
 }
 
-// endCompaction is the mark of the compaction that ended at, with its trigger
-// and its duration, taken from its start where its end does not state them.
-func (p *parser) endCompaction(why core.CompactionWhy, at time.Time, elapsedMS float64) trace.Mark {
-	started := p.compactionStart
-	p.compactionStart = core.CompactionStarted{}
-	m := trace.Mark{Kind: trace.MarkCompaction, Why: string(cmp.Or(why, started.Why))}
-	switch {
-	case elapsedMS > 0:
-		m.DurationMS = &elapsedMS
-	case !started.Time.IsZero() && !at.Before(started.Time):
-		m.DurationMS = millisBetween(started.Time, at)
-	}
-	return m
+// endCompaction is the mark of a compaction, with its trigger and how long it
+// took.
+func endCompaction(why core.CompactionWhy, elapsedMS float64) trace.Mark {
+	return trace.Mark{Kind: trace.MarkCompaction, Why: string(why), DurationMS: &elapsedMS}
 }
 
 // recapRequest is the request that wrote a Recap, from its usage, or nil

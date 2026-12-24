@@ -40,7 +40,7 @@ func compactionSeconds(marks []trace.Mark) *float64 {
 }
 
 // CompactionTokensRemoved sums the signed changes in estimated message
-// tokens at closes and merges. An older trace without sizes has no reading.
+// tokens at closes and merges. It is absent when one of them says no sizes.
 func CompactionTokensRemoved(marks []trace.Mark) *int {
 	total, measured := 0, false
 	for _, m := range marks {

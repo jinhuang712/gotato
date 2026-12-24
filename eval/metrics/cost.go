@@ -151,7 +151,7 @@ func unpricedSubagents(tr trace.Trace) int {
 // subagentRates are the prices of the model u ran on: its own, or the trial's
 // when it ran on the trial's model, or nil when they are not known.
 func subagentRates(u trace.SubagentUsage, env trace.Env) *catalog.Rates {
-	if u.Rates == nil && (u.Model == "" || u.Model == env.Model) {
+	if u.Rates == nil && u.Model == env.Model {
 		return env.Rates
 	}
 	return u.Rates
