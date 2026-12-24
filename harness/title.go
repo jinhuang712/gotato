@@ -166,7 +166,7 @@ func titleOf(message string) string {
 // of. A title the person gave or the Agent reported stays.
 func (h *Harness) retitle(id, before, now string) {
 	was, title := titleOf(before), titleOf(now)
-	if f, _ := h.sessions.factsOf(id); !f.byPerson && len(f.unstored) == 0 && f.title == was {
+	if f, _ := h.sessions.factsOf(id); !f.byPerson && f.title == was {
 		h.sessions.note(id, map[string]string{contract.SessionTitle: title})
 	}
 }

@@ -185,8 +185,14 @@ func TestTheFirstTitleFollowsTheFirstMessage(t *testing.T) {
 	if got := title(); got != "by date" {
 		t.Errorf("the title is %q after the first message was replaced", got)
 	}
+	// What else waits to be stored says nothing of the title.
+	r.h.sessions.note(s.ID, map[string]string{contract.SessionSpawnDepth: "1"})
+	r.completes(s.ID, contract.Prompt{Text: "by length", Before: r.messageID(s.ID, "by date")}, 5)
+	if got := title(); got != "by length" {
+		t.Errorf("the title is %q after the first message was replaced again", got)
+	}
 	r.rename(s.ID, "by date")
-	r.completes(s.ID, contract.Prompt{Text: "by size", Before: r.messageID(s.ID, "by date")}, 5)
+	r.completes(s.ID, contract.Prompt{Text: "by size", Before: r.messageID(s.ID, "by length")}, 6)
 	if got := title(); got != "by date" {
 		t.Errorf("the title is %q, want the one the person gave", got)
 	}
