@@ -7,17 +7,17 @@ import (
 
 // namedWith tells the registry which workspace paths are named Workspaces,
 // and what each binds.
-func namedWith(store *workspaces.Store) func(string) (registry.Named, bool) {
-	return func(dir string) (registry.Named, bool) {
+func namedWith(store *workspaces.Store) func(string) (*registry.Named, error) {
+	return func(dir string) (*registry.Named, error) {
 		w, ok := store.Find(dir)
-		if !ok {
-			return registry.Named{}, false
+		if !ok || w.Unknown != nil {
+			return nil, w.Unknown
 		}
-		named := registry.Named{Name: w.Name, Home: store.Home(), Problems: w.Problems}
+		named := &registry.Named{Name: w.Name, Home: store.Home(), Problems: w.Problems}
 		for _, f := range w.Folders {
 			named.Folders = append(named.Folders, registry.NamedFolder{Dir: f.Dir, Missing: f.Missing})
 		}
-		return named, true
+		return named, nil
 	}
 }
 

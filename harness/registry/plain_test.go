@@ -40,8 +40,8 @@ func TestAPlainFolderKeepsItsInstructionByteForByte(t *testing.T) {
 	}
 	configs := map[string]Config{
 		"no function": {GlobalDir: l.global},
-		"a function that names none": {GlobalDir: l.global, Named: func(string) (Named, bool) {
-			return Named{Name: "Ignored", Folders: []NamedFolder{{Dir: l.global}}}, false
+		"a function that names none": {GlobalDir: l.global, Named: func(string) (*Named, error) {
+			return nil, nil
 		}},
 	}
 	for name, cfg := range configs {

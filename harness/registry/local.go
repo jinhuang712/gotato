@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
 	"github.com/jinhuang712/gotato/harness/rules"
+	"github.com/jinhuang712/gotato/models"
 )
 
 const (
@@ -32,7 +33,7 @@ var skippedDirs = map[string]bool{"node_modules": true, "vendor": true, "testdat
 // localSource describes a workspace by the files of this machine.
 type localSource struct {
 	globalDir string
-	named     func(workspace string) (Named, bool)
+	named     func(workspace string) (*Named, error)
 }
 
 // Load implements Source.
@@ -47,22 +48,38 @@ func (l localSource) Load(workspace string) (WorkspaceData, error) {
 	if workspace == "" {
 		return d, nil
 	}
-	info, err := os.Stat(workspace)
-	if err != nil {
+	if err := checkFolder(workspace); err != nil {
 		return WorkspaceData{}, err
-	}
-	// [CONTRACT] a workspace is a directory.
-	if !info.IsDir() {
-		return WorkspaceData{}, fmt.Errorf("%s is not a directory", workspace)
 	}
 	d.addFolder(rules.LayerWorkspace, l.tree(workspace))
 	d.Folders = d.filesBelow(workspace)
 	if l.named != nil {
-		if named, ok := l.named(workspace); ok {
-			d.addNamed(l, &named)
+		named, err := l.named(workspace)
+		if err != nil {
+			return WorkspaceData{}, err
+		}
+		if named != nil {
+			d.addNamed(l, named)
 		}
 	}
 	return d, nil
+}
+
+// checkFolder refuses a workspace that is no directory now, in words the person
+// can act on: a conversation can be moved to another folder.
+func checkFolder(workspace string) error {
+	info, err := os.Stat(workspace)
+	if err == nil && info.IsDir() {
+		return nil
+	}
+	why := "is not there"
+	if errors.Is(err, fs.ErrPermission) {
+		why = "cannot be opened"
+	}
+	// [CONTRACT] a workspace is a directory, and a Run is not started in one that is gone.
+	return &models.RuntimeError{
+		Code: models.CodeInvalidState, Message: "the folder " + workspace + " " + why + "; choose another one for this conversation", Cause: err, NotRun: true,
+	}
 }
 
 // tree is the folder dir. The person's own is their Global directory and what is

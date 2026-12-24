@@ -24,6 +24,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
+	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/harness/protocol"
 	"github.com/jinhuang712/gotato/harness/registry"
@@ -189,8 +190,8 @@ func (l *Local) newRuleServices(cfg Config, named *workspaces.Store) (harness.Ru
 }
 
 // Close closes the Harness, waits for a renewal of a sign-in that is under way,
-// closes the ToolProvider whose servers the Harness held, stops every background
-// task, and removes a temporary data directory.
+// closes the ToolProvider whose servers the Harness held, stops every
+// background task, and removes a temporary data directory.
 func (l *Local) Close(ctx context.Context) error {
 	return errors.Join(l.Harness.Close(ctx), l.account.Close(ctx), l.closeServices())
 }
@@ -364,7 +365,7 @@ func describeWith(reg *registry.Registry, outside *web.Web) func(string) ([]cont
 	return func(workspace string) ([]contract.RuleInfo, []contract.SkillInfo, []string) {
 		snap, err := reg.Current(workspace)
 		if err != nil {
-			return nil, nil, []string{err.Error()}
+			return nil, nil, []string{refusal.Text(err)}
 		}
 		ruleInfos := make([]contract.RuleInfo, len(snap.InstructionFiles))
 		for i, r := range snap.InstructionFiles {

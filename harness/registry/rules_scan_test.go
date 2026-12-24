@@ -26,8 +26,8 @@ func TestAtomicRulesScanAcrossLayersAndPreservedTimestampEdits(t *testing.T) {
 
 	reg := New(Config{
 		GlobalDir: l.global,
-		Named: func(string) (Named, bool) {
-			return Named{Name: "Project", Folders: []NamedFolder{{Dir: bound}}}, true
+		Named: func(string) (*Named, error) {
+			return &Named{Name: "Project", Folders: []NamedFolder{{Dir: bound}}}, nil
 		},
 	})
 	snap1 := current(t, reg, l.workspace)
@@ -126,8 +126,8 @@ func TestNamedWorkspaceMatchPathRulesUsesBoundRoots(t *testing.T) {
 
 	reg := New(Config{
 		GlobalDir: l.global,
-		Named: func(string) (Named, bool) {
-			return Named{Name: "Multi", Folders: []NamedFolder{{Dir: repoA}, {Dir: repoB}}}, true
+		Named: func(string) (*Named, error) {
+			return &Named{Name: "Multi", Folders: []NamedFolder{{Dir: repoA}, {Dir: repoB}}}, nil
 		},
 	})
 	snap := current(t, reg, l.workspace)

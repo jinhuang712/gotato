@@ -11,6 +11,7 @@
 package registry
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -24,10 +25,11 @@ type Config struct {
 	// Empty means no Global layer.
 	GlobalDir string
 	// Named gives the named Workspace whose directory a workspace path is, and
-	// false for a plain folder, when Source is nil. It is asked at each Pin,
-	// so a change of what a Workspace binds counts at the next Run. Nil means
-	// no workspace is named.
-	Named func(workspace string) (Named, bool)
+	// nil for a plain folder, when Source is nil. Its error says that the
+	// Workspace is not known, and refuses the Run. It is asked at each Pin, so
+	// a change of what a Workspace binds counts at the next Run. Nil means no
+	// workspace is named.
+	Named func(workspace string) (*Named, error)
 	// Source describes a workspace from an external store (such as a database).
 	// Nil reads the files under GlobalDir and in the workspace, which is then
 	// the real path of a directory.
@@ -171,6 +173,9 @@ func (r *Registry) Current(workspace string) (*Snapshot, error) {
 	data, err := r.source.Load(workspace)
 	if err != nil {
 		r.dropEmptyWorkspace(workspace, entry)
+		if _, refused := errors.AsType[*models.RuntimeError](err); refused {
+			return nil, err
+		}
 		return nil, fmt.Errorf("registry: load workspace %q: %w", workspace, err)
 	}
 	snap, stamp := entry.current.Load(), data.stamp()

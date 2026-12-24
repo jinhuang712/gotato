@@ -24,7 +24,7 @@ type localRules struct {
 func (r *localRules) List(workspace string) contract.AtomicRuleList {
 	snap, err := r.reg.Current(workspace)
 	if err != nil {
-		return contract.AtomicRuleList{Workspace: workspace, Rules: []contract.AtomicRuleInfo{}, Problems: []string{err.Error()}}
+		return contract.AtomicRuleList{Workspace: workspace, Rules: []contract.AtomicRuleInfo{}, Problems: []string{refusal.Text(err)}}
 	}
 	items := make([]contract.AtomicRuleInfo, len(snap.Rules))
 	for i, rule := range snap.Rules {

@@ -372,6 +372,29 @@ func TestAFolderIsAddedAndRemovedAlone(t *testing.T) {
 	}
 }
 
+// A workspace.json in the middle of an edit takes nothing away: the name and the
+// folders it said last stay beside its problem. With none said yet they are not
+// known, which is another thing than a Workspace that binds no folder.
+func TestAWorkspaceInTheMiddleOfAnEditKeepsWhatItSaid(t *testing.T) {
+	d := newDesk(t)
+	info := d.create(t, "Taxes", "/one")
+	for _, broken := range []string{`{"name": "Taxes", "folders": ["/one"]},`, `{"name": "Taxes", "folders": "/one"}`} {
+		d.write(t, info.ID, "workspace.json", broken)
+		w, err := d.Get(info.ID)
+		if err != nil || w.Name != "Taxes" || len(w.Folders) != 1 || len(w.Problems) != 1 || w.Unknown != nil {
+			t.Errorf("after %s: %+v, %v; want what the file said last and its problem", broken, w, err)
+		}
+		fresh := New(Config{GlobalDir: d.global, Home: d.home})
+		if w, err = fresh.Get(info.ID); err != nil || !errors.Is(w.Unknown, ErrInvalid) || !strings.Contains(w.Unknown.Error(), "workspace.json") || len(w.Problems) != 1 {
+			t.Errorf("a first reading of %s: %+v, %v; want a refusal that names the file", broken, w, err)
+		}
+	}
+	d.write(t, info.ID, "workspace.json", `{"name": "Taxes"}`)
+	if w, _ := d.Get(info.ID); len(w.Folders) != 0 || len(w.Problems) != 0 {
+		t.Errorf("once mended: %+v", w)
+	}
+}
+
 // Two Daemons that change one Workspace at once lose no change, and the text
 // around it stays as the person wrote it.
 func TestTwoStoresLoseNoChange(t *testing.T) {

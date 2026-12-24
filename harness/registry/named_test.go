@@ -30,7 +30,12 @@ func newNamed(t *testing.T) *named {
 		}
 	}
 	n.now = Named{Name: "Taxes", Home: "/home/sam", Folders: []NamedFolder{{Dir: n.one}, {Dir: n.two}}}
-	n.reg = New(Config{GlobalDir: n.global, Named: func(dir string) (Named, bool) { return n.now, dir == n.workspace }})
+	n.reg = New(Config{GlobalDir: n.global, Named: func(dir string) (*Named, error) {
+		if dir != n.workspace {
+			return nil, nil
+		}
+		return &n.now, nil
+	}})
 	return n
 }
 

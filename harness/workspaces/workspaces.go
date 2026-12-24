@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
@@ -41,11 +42,15 @@ type Config struct {
 // directory. It is safe for concurrent use.
 type Store struct {
 	root, home string
+
+	mu sync.Mutex
+	// last are the last good readings of each workspace.json, by ID.
+	last map[string]*settingsfile.Kept[*settingsfile.Document]
 }
 
 // New returns a Store over cfg.
 func New(cfg Config) *Store {
-	s := &Store{home: cfg.Home}
+	s := &Store{home: cfg.Home, last: map[string]*settingsfile.Kept[*settingsfile.Document]{}}
 	if s.home == "" {
 		s.home, _ = os.UserHomeDir()
 	}
@@ -74,6 +79,10 @@ type Workspace struct {
 	Folders []Folder
 	// Problems are what could not be read of its files.
 	Problems []string
+	// Unknown is why nothing is known of its name and its folders, the refusal
+	// of what works with them: its workspace.json cannot be read, and never
+	// was. It is nil once it was, and what the file said last then stays.
+	Unknown error
 }
 
 const (
@@ -129,21 +138,58 @@ func (s *Store) Scan() (list []Workspace, problems []string) {
 	return list, nil
 }
 
-// Get is the Workspace of an ID, with what is wrong with its workspace.json when
-// it cannot be read. A directory with no workspace.json, or one that is a link,
-// is no Workspace: ErrNotFound.
+// Get is the Workspace of an ID. A workspace.json that cannot be read, such as
+// one in the middle of an edit, is a problem beside what it said last. A
+// directory with no workspace.json, or one that is a link, is no Workspace:
+// ErrNotFound.
 func (s *Store) Get(id string) (Workspace, error) {
 	if !s.has(id) {
+		s.forget(id)
 		return Workspace{}, fail(ErrNotFound, "%q names no Workspace", id)
 	}
 	w := Workspace{ID: id, Name: id, Dir: filepath.Join(s.root, id)}
+	now := s.lastOf(id).Read(func() (*settingsfile.Document, error) { return s.readSettings(id) })
+	if now.Problem != nil {
+		w.Problems = []string{now.Problem.Error()}
+	}
+	if w.Unknown = now.Unknown; w.Unknown == nil {
+		s.fill(&w, now.Value)
+	}
+	return w, nil
+}
+
+// readSettings reads the workspace.json of an ID. One whose folders are no list
+// is not read either, since it does not say that the Workspace binds none.
+func (s *Store) readSettings(id string) (*settingsfile.Document, error) {
 	doc, err := s.settings(id).Read()
 	if err != nil {
-		w.Problems = []string{err.Error()}
-		return w, nil
+		return nil, err
 	}
-	s.fill(&w, doc)
-	return w, nil
+	var folders []json.RawMessage
+	if _, err := doc.Decode(&folders, keyFolders); err != nil {
+		return nil, fmt.Errorf("%s: %w", s.settings(id).Path(), err)
+	}
+	return doc, nil
+}
+
+// lastOf is the last good reading of the workspace.json of an ID.
+func (s *Store) lastOf(id string) *settingsfile.Kept[*settingsfile.Document] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.last[id]
+	if kept == nil {
+		kept = &settingsfile.Kept[*settingsfile.Document]{}
+		s.last[id] = kept
+	}
+	return kept
+}
+
+// forget drops the last reading of a Workspace that is gone, so that another of
+// its ID is not taken for it.
+func (s *Store) forget(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.last, id)
 }
 
 // has reports whether id names a Workspace.
@@ -179,7 +225,7 @@ func (s *Store) fill(w *Workspace, doc *settingsfile.Document) {
 	} else {
 		w.Problems = append(w.Problems, fmt.Sprintf("%s names no Workspace; its directory name stands in", contract.WorkspaceFile))
 	}
-	raw, problems := rawFolders(doc.Get(keyFolders))
+	raw, problems := rawFolders(doc)
 	folders, more := s.folderList(raw)
 	w.Folders, w.Problems = folders, append(append(w.Problems, problems...), more...)
 }
@@ -189,14 +235,10 @@ func oneLine(name string) string { return strings.Join(strings.Fields(name), " "
 
 // rawFolders reads the list of folders of a document, as written. What is not
 // text is named in problems and left out.
-func rawFolders(value json.RawMessage) (raw, problems []string) {
-	if value == nil {
-		return nil, nil
-	}
+func rawFolders(doc *settingsfile.Document) (raw, problems []string) {
 	var items []any
-	if err := json.Unmarshal(value, &items); err != nil {
-		return nil, []string{fmt.Sprintf("the folders in %s are not a list of paths", contract.WorkspaceFile)}
-	}
+	// The document was read with its folders a list, or none.
+	_, _ = doc.Decode(&items, keyFolders)
 	for _, item := range items {
 		if text, ok := item.(string); ok {
 			raw = append(raw, text)
