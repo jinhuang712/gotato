@@ -158,6 +158,7 @@ var definitionsChecks = []check[OpenDefinitions]{
 
 var livenessChecks = []check[livenessStore]{
 	{"Beat creates a Liveness row that Instance returns, and ttl 0 ends it", checkBeatCreatesRow},
+	{"Instance of an ID no Beat was made for is not alive, and no error", checkUnknownInstance},
 	{"Beat on a live row renews it and replaces the whole row", checkBeatRenews},
 	{"Beat with ttl 0 on a row that is not there is not an error", checkBeatEndsMissingRow},
 	{"an expired Liveness row is not alive, Beat on it is ErrExpired, and ttl 0 removes it", checkExpiry},
@@ -168,6 +169,7 @@ var livenessChecks = []check[livenessStore]{
 
 var listerChecks = []check[Open]{
 	{"List returns the last Info of each Record, newest update first", checkList},
+	{"List with no Limit is a page that starts with the Record updated last", checkListNoLimit},
 	{"List pages by Limit and Cursor, every Record once", checkListPaging},
 	{"List with a Cursor the store did not make is invalid_argument", checkListBadCursor},
 	{"List leaves out a deleted Record and keeps IDs that differ by case or Unicode form apart", checkListAfterDelete},

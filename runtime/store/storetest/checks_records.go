@@ -119,11 +119,9 @@ func checkInvalidID(ctx context.Context, open Open) error {
 // system or a collation may take for one.
 var lookalikes = []string{"Case", "case", "!case", "caf\u00e9", "cafe\u0301"}
 
-// checkIDCase checks that IDs differ by their characters alone: "Case" and
-// "case" are two Records whatever the case rules of a file system, and so are
-// the two spellings of one accented letter.
-func checkIDCase(ctx context.Context, open Open) error {
-	st := open()
+// createLookalikes creates a Record under each of the lookalikes, none of which
+// may be there because of one before it.
+func createLookalikes(ctx context.Context, st store.Records) error {
 	for _, id := range lookalikes {
 		if _, err := st.Load(ctx, id); !errors.Is(err, record.ErrNotFound) {
 			return failf("Load of %q before it exists returned %v, want ErrNotFound", id, err)
@@ -131,6 +129,17 @@ func checkIDCase(ctx context.Context, open Open) error {
 		if err := st.Create(ctx, id, []record.Entry{checkpoint(id)}, header(id, 1)); err != nil {
 			return fmt.Errorf("create %q: %w", id, err)
 		}
+	}
+	return nil
+}
+
+// checkIDCase checks that IDs differ by their characters alone: "Case" and
+// "case" are two Records whatever the case rules of a file system, and so are
+// the two spellings of one accented letter.
+func checkIDCase(ctx context.Context, open Open) error {
+	st := open()
+	if err := createLookalikes(ctx, st); err != nil {
+		return err
 	}
 	for _, id := range lookalikes {
 		log, err := open().Log(ctx, id, 0, 0)

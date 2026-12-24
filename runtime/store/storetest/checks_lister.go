@@ -45,9 +45,22 @@ func checkList(ctx context.Context, open Open) error {
 	if diff := differ("Info", list[0], last.Info); diff != "" {
 		return failf("List after an Append returned %s: List must return every field of the Info of the last write", diff)
 	}
-	first, err := lister.List(ctx, store.ListQuery{})
-	if err != nil || len(first.Infos) == 0 || first.Infos[0].ID != "older" {
-		return failf("List with no Limit returned %+v, %v, want a first page that starts with the Record updated last", first, err)
+	return nil
+}
+
+func checkListNoLimit(ctx context.Context, open Open) error {
+	st, lister, err := listerOf(open)
+	if err != nil {
+		return err
+	}
+	for second, id := range []string{"first", "last"} {
+		if err := createAt(ctx, st, id, second+1); err != nil {
+			return err
+		}
+	}
+	page, err := lister.List(ctx, store.ListQuery{})
+	if err != nil || len(page.Infos) == 0 || page.Infos[0].ID != "last" {
+		return failf("List with no Limit returned %+v, %v, want a page that starts with the Record updated last", page, err)
 	}
 	return nil
 }
@@ -105,10 +118,8 @@ func checkListAfterDelete(ctx context.Context, open Open) error {
 	if err != nil {
 		return err
 	}
-	for _, id := range lookalikes {
-		if err := createAt(ctx, st, id, 1); err != nil {
-			return err
-		}
+	if err := createLookalikes(ctx, st); err != nil {
+		return err
 	}
 	if err := st.Delete(ctx, "case"); err != nil {
 		return fmt.Errorf("delete: %w", err)

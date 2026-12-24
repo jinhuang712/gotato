@@ -28,6 +28,10 @@ func checkBeatCreatesRow(ctx context.Context, live livenessStore) error {
 	if state, err := live.open().Instance(ctx, "instance-a"); err != nil || state.Alive {
 		return failf("Instance after Beat with ttl 0 returned %+v, %v, want not alive: ttl 0 ends the row", state, err)
 	}
+	return nil
+}
+
+func checkUnknownInstance(ctx context.Context, live livenessStore) error {
 	if state, err := live.open().Instance(ctx, "never-seen"); err != nil || state.Alive {
 		return failf("Instance of an ID never seen returned %+v, %v, want not alive and no error", state, err)
 	}
