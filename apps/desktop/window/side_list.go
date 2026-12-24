@@ -31,7 +31,6 @@ func (b *sidebar) conversations() {
 	place := ui.NewScrollState()
 	list.TrackScroll(place)
 	fadeMore(list.Element, place, edgeFade)
-	b.fit.drawn = list.ContentHeight
 	b.fit.follow(list.Element, items, tick)
 	list.Style(style.Grow(1), style.MinHeight(0), style.Padding(0, sidePad), style.Gap(sideRowGap)).
 		ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: sidePad, ThumbWidth: sideThumbWidth}).

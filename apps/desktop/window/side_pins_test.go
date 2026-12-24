@@ -253,6 +253,64 @@ func TestADayFoldsByItsHeader(t *testing.T) {
 	}
 }
 
+// drawnSide is the sidebar of an App in a window of some height.
+type drawnSide struct {
+	*ui.Tester
+
+	t *testing.T
+	a *App
+	c *ui.Context
+}
+
+func drawSide(t *testing.T, a *App, height float32) *drawnSide {
+	t.Helper()
+	d := &drawnSide{t: t, a: a}
+	d.Tester = ui.NewTester(func() {
+		d.c = ui.Current()
+		a.View()
+	}, sideSnapWidth, height)
+	settle(d.Tester)
+	return d
+}
+
+// reckoned is how tall the list is reckoned to be at each step from the size
+// chosen down.
+func (d *drawnSide) reckoned() fitHeights {
+	list := d.a.side.order.list
+	return ui.Untrack(func() fitHeights {
+		return d.a.side.fit.heights(d.c, list.shown(), viewSize.value(d.a.prefs.Get()), list.tick)
+	})
+}
+
+// list is the box of the list, and lines how tall the lines that show in it are
+// together.
+func (d *drawnSide) list() (box ui.Rect, lines float32) {
+	d.t.Helper()
+	list, ok := d.AccessByRole(ui.RoleList, "")
+	if !ok {
+		d.t.Fatal("the sidebar shows no list")
+	}
+	top, end := list.Bounds.Y+list.Bounds.H, list.Bounds.Y
+	for _, line := range d.AccessAll() {
+		if line.Role == ui.RoleListItem && line.Bounds.H > 0 {
+			top, end = min(top, line.Bounds.Y), max(end, line.Bounds.Y+line.Bounds.H)
+		}
+	}
+	return list.Bounds, end - top
+}
+
+// scrolls reports whether the wheel over the list moves a text of it, which it
+// does while the list is taller than its room.
+func (d *drawnSide) scrolls(text string) bool {
+	d.t.Helper()
+	box, _ := d.list()
+	before, _ := d.Find(text)
+	d.Scroll(box.Center(), 0, box.H)
+	settle(d.Tester)
+	after, shows := d.Find(text)
+	return !shows || after != before
+}
+
 // How tall the list is reckoned to be is how tall it is drawn, at every size
 // and in every way to group, with pinned cards and with folded groups: the
 // fit rests on it.
@@ -260,13 +318,13 @@ func TestTheReckonedHeightIsTheDrawnOne(t *testing.T) {
 	for _, size := range sideSizes {
 		for _, g := range groupings {
 			a := cardApp(t, Prefs{SideSize: size.value, SideGroup: g.value, SideFit: true, Pinned: map[string]time.Time{"a2": fixedNow, "a5": fixedNow}})
-			tt := ui.NewTester(a.View, sideSnapWidth, 4000)
-			settle(tt)
-			in := a.side.fit.last
+			side := drawSide(t, a, 4000)
+			box, drawn := side.list()
 			if got := a.side.fit.folds(); got.others != foldOf(size.value) || got.pinned != foldOf(size.value) {
-				t.Errorf("%s by %s: in a room of %v the cards are drawn at %+v", size.value, g.value, in.room, got)
+				t.Errorf("%s by %s: in a room of %v the cards are drawn at %+v", size.value, g.value, box.H, got)
 			}
-			reckoned, drawn := in.heights.pinned[0]+in.heights.others[0], a.side.fit.drawn()
+			heights := side.reckoned()
+			reckoned := heights.pinned[0] + heights.others[0]
 			if d := reckoned - drawn; d > fitSlack || d < -fitSlack {
 				t.Errorf("%s by %s: the list is reckoned %v tall and drawn %v", size.value, g.value, reckoned, drawn)
 			}
@@ -280,18 +338,16 @@ func TestTheReckonedHeightIsTheDrawnOne(t *testing.T) {
 func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	p := Prefs{SideSize: sideFull, SideFit: true}
 	a := cardApp(t, p)
-	tt := ui.NewTester(a.View, sideSnapWidth, 4000)
-	settle(tt)
-	in := a.side.fit.last
-	full, quiet := in.heights.others[0], in.heights.others[1]
+	tall := drawSide(t, a, 4000)
+	full, quiet := tall.reckoned().others[0], tall.reckoned().others[1]
 	if quiet >= full {
 		t.Fatalf("with the idle cards folded the list is %v tall, and %v with none", quiet, full)
 	}
 	// The room the list has is the window's less what stands over and under it.
-	chrome := 4000 - in.room
+	box, _ := tall.list()
+	chrome := 4000 - box.H
 	a = cardApp(t, p)
-	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(full+quiet)/2)
-	settle(tt)
+	tt := drawSide(t, a, chrome+(full+quiet)/2)
 	if got, want := a.side.fit.folds().others, (cardFold{quiet: sideCompact, busy: sideFull}); got != want {
 		t.Errorf("in a room between the two the cards are drawn at %+v, want %+v", got, want)
 	}
@@ -301,15 +357,17 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 	if tt.HasText("写了三个版本") {
 		t.Errorf("an idle card kept its line: %q", tt.Texts())
 	}
-	if d := a.side.fit.drawn() - a.side.fit.last.room; d > fitSlack {
-		t.Errorf("the fitted list is %v taller than its room", d)
+	if tt.scrolls("3 of 5 · 核对金额和日期") {
+		t.Error("the fitted list is taller than its room")
 	}
 	p.SideFit = false
 	a = cardApp(t, p)
-	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(full+quiet)/2)
-	settle(tt)
+	tt = drawSide(t, a, chrome+(full+quiet)/2)
 	if got := a.side.fit.folds().others; got != foldOf(sideFull) || !tt.HasText("写了三个版本") {
 		t.Errorf("with shrink to fit off the cards are drawn at %+v: %q", got, tt.Texts())
+	}
+	if !tt.scrolls("3 of 5 · 核对金额和日期") {
+		t.Error("the list of every card at its size fits the room")
 	}
 }
 
@@ -318,23 +376,21 @@ func TestCardsShrinkToFitTheSidebar(t *testing.T) {
 func TestShrunkCardsGrowBackAfterAWhile(t *testing.T) {
 	p := Prefs{SideSize: sideFull, SideFit: true}
 	a := cardApp(t, p)
-	tt := ui.NewTester(a.View, sideSnapWidth, 4000)
-	settle(tt)
-	in := a.side.fit.last
-	chrome := 4000 - in.room
+	tall := drawSide(t, a, 4000)
+	heights := tall.reckoned()
+	box, _ := tall.list()
 	a = cardApp(t, p)
-	tt = ui.NewTester(a.View, sideSnapWidth, chrome+(in.heights.others[0]+in.heights.others[1])/2)
-	settle(tt)
+	tt := drawSide(t, a, 4000-box.H+(heights.others[0]+heights.others[1])/2)
 	if a.side.fit.folds().others == foldOf(sideFull) {
 		t.Fatal("the cards did not shrink")
 	}
 	a.convs.sessions.hear(a.convs.sessions.Peek()[:4])
-	settle(tt)
+	settle(tt.Tester)
 	if a.side.fit.folds().others == foldOf(sideFull) {
 		t.Error("the cards grew back at once")
 	}
 	tt.Advance(fitSettle)
-	settle(tt)
+	settle(tt.Tester)
 	if got := a.side.fit.folds().others; got != foldOf(sideFull) {
 		t.Errorf("%v after they shrank, with room again, the cards are drawn at %+v", fitSettle, got)
 	}

@@ -35,15 +35,11 @@ type fitting struct {
 	rest pause
 	// shaped is how tall each line of a card came out, by what it shows.
 	shaped map[cardLine]float32
-	// last is what the folds were last settled for, and drawn tells how tall
-	// the list's lines are together as they were last laid out.
-	last  fitInput
-	drawn func() float32
 }
 
 // newFitting returns a fit that has settled nothing.
 func newFitting(prefs *preferences, side *sidebar) fitting {
-	return fitting{prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), shaped: map[cardLine]float32{}, drawn: func() float32 { return 0 }}
+	return fitting{prefs: prefs, side: side, shown: ui.NewSignal(fitFolds{}), wake: ui.NewSignal(0), shaped: map[cardLine]float32{}}
 }
 
 // folds are the folds the cards are drawn at: every card at the chosen size,
@@ -98,7 +94,6 @@ func (f *fitting) follow(list ui.Element, items *ui.Memo[[]sideItem], tick *ui.S
 // may step up again.
 func (f *fitting) refit(c *ui.Context, in fitInput) {
 	f.rest.end()
-	f.last = in
 	if !in.on {
 		f.model = tieredFit{}
 		return
