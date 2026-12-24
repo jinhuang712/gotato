@@ -12,6 +12,30 @@ linters:
     - misspell
     - unconvert
     - revive
+    # A mistake the compiler lets through.
+    - asasalint
+    - bidichk
+    - bodyclose
+    - durationcheck
+    - errorlint
+    - fatcontext
+    - forcetypeassert
+    - gocheckcompilerdirectives
+    - iotamixing
+    - makezero
+    - predeclared
+    - reassign
+    - recvcheck
+    - wastedassign
+    # Code that does nothing, or that the standard library has a name for.
+    - copyloopvar
+    - intrange
+    - mirror
+    - nolintlint
+    - thelper
+    - unparam
+    - usestdlibvars
+    - usetesting
   settings:
     revive:
       # Every exported name has a doc comment that starts with its name.
@@ -24,8 +48,22 @@ linters:
         - fmt.Fprint
         - fmt.Fprintf
         - fmt.Fprintln
+    usetesting:
+      # The path of a socket must be shorter than that of t.TempDir.
+      os-mkdir-temp: false
   exclusions:
     generated: strict
+    rules:
+      # A test asserts by failing, a cast that fails included; it may ask for one
+      # very error, and the response of a recorder has nothing to close.
+      - linters: [errorlint]
+        path: (_test\.go|storetest/)
+      - linters: [forcetypeassert, bodyclose]
+        path: _test\.go
+      # What one layer hands another through these packages is untyped there. The
+      # package that uses it states the type as it loads, where a drift must panic.
+      - linters: [forcetypeassert]
+        source: (host|record)link\.
 
 formatters:
   enable:

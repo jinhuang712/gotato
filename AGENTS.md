@@ -224,7 +224,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
     | `[LIMITATION]` | A known gap left on purpose; the comment says why |
     | `[IMPORTANT]` | Only when no other tag fits; the comment says what breaks if it changes |
 
-    A guard with no tag is a candidate for deletion in review, and a tag whose reason no longer holds is stale. A change adds a guard only with a failing test that a supported use can trigger, and it reuses or replaces an existing mechanism before it adds a second one.
+    A guard with no tag is a candidate for deletion in review, and a tag whose reason no longer holds is stale. `core/guards_test.go` and its twins in `harness` and `apps/desktop` fail on a tag that is not of the list, and on a reason that is missing or leaves its line. A change adds a guard only with a failing test that a supported use can trigger, and it reuses or replaces an existing mechanism before it adds a second one.
 
 <a id="agents-evaluation-tiers-and-trigger"></a>
 ### Evaluation tiers and trigger policy
