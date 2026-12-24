@@ -18,11 +18,28 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The cut of a plain-text error body must not split a rune.
-func TestReadErrorBodyCutsOnARuneBoundary(t *testing.T) {
-	body := readErrorBody(strings.NewReader("a" + strings.Repeat("é", 400)))
-	if !utf8.ValidString(body.Message) || len(body.Message) > 512 {
-		t.Fatalf("Message has %d bytes, valid = %v", len(body.Message), utf8.ValidString(body.Message))
+// An Error keeps the start of a long text, wherever the provider told it and
+// with no character split, while the Classifier reads the whole.
+func TestALongTextIsCutWhereverItWasTold(t *testing.T) {
+	long := "a" + strings.Repeat("é", 2000)
+	overflow := long + " maximum context length is 8192 tokens"
+	for name, answer := range map[string]http.HandlerFunc{
+		"plain body":  refusing(http.StatusBadRequest, overflow),
+		"JSON body":   refusing(http.StatusBadRequest, `{"error":{"message":"`+overflow+`"}}`),
+		"in a stream": replying(t, `{"error":{"message":"`+overflow+`"}}`),
+	} {
+		url, _ := playing(t, answer)
+		stream, err := chatClientAt(t, url).Stream(context.Background(), hello())
+		if err == nil {
+			_, err = collectEvents(t, stream)
+		}
+		failure := asModelError(t, err)
+		if len(failure.Message) > maxErrorMessageBytes || !utf8.ValidString(failure.Message) || !strings.Contains(failure.Message, "aéé") {
+			t.Errorf("%s: the Message has %d bytes, valid %v", name, len(failure.Message), utf8.ValidString(failure.Message))
+		}
+		if !failure.Overflow || failure.ContextLimit() != 8192 {
+			t.Errorf("%s: overflow %v with limit %d, want what the end of the text says", name, failure.Overflow, failure.ContextLimit())
+		}
 	}
 }
 

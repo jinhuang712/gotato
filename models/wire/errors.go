@@ -32,7 +32,13 @@ type Error struct {
 
 // newError is the Error a Failure becomes under the Classifier's Verdict.
 func newError(failure Failure, verdict Verdict) *Error {
-	return &Error{StatusCode: failure.Status, retryable: verdict.Retryable, Message: planMessage(failure), cause: failure.Err, Overflow: verdict.Overflow, limit: verdict.Limit}
+	return &Error{StatusCode: failure.Status, retryable: verdict.Retryable, Message: errorText(planMessage(failure)), cause: failure.Err, Overflow: verdict.Overflow, limit: verdict.Limit}
+}
+
+// errorText is as much of a provider's text as an Error keeps. The cut may fall
+// inside a character, whose bytes are then dropped.
+func errorText(text string) string {
+	return strings.ToValidUTF8(text[:min(len(text), maxErrorMessageBytes)], "")
 }
 
 // ContextOverflow reports whether the request was refused for being too long.
@@ -85,10 +91,11 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("model: HTTP %d: %s", e.StatusCode, e.Message)
 }
 
-// The limits of an error body: the bytes read at most, and the bytes of its
-// text kept as the Message.
+// The limits of what a provider says of an error: the bytes read of a refusal's
+// body, and the bytes of a text kept as the Message, wherever it was told. The
+// Classifier sees the text before that cut.
 //
-// [LIVENESS] a refusal's body is read and kept in part only, however much of it a provider sends.
+// [LIVENESS] an error is read and kept in part only, however much of it a provider sends.
 const (
 	maxErrorBodyBytes    = 64 << 10
 	maxErrorMessageBytes = 512
@@ -145,8 +152,8 @@ func refusalOf(data []byte) Failure {
 	return item.Error.failure()
 }
 
-// readErrorBody is the Failure a refusal's body tells, with the start of the
-// body as its text when the body names none.
+// readErrorBody is the Failure a refusal's body tells, with the body as its text
+// when the body names none.
 func readErrorBody(body io.Reader) Failure {
 	// A body that cannot be read to its end still says what arrived.
 	data, _ := io.ReadAll(io.LimitReader(body, maxErrorBodyBytes))
@@ -155,9 +162,7 @@ func readErrorBody(body io.Reader) Failure {
 	}
 	refusal := refusalOf(data)
 	if refusal.Message == "" {
-		said := bytes.TrimSpace(data)
-		// The cut may fall inside a character, whose bytes are then dropped.
-		refusal.Message = strings.ToValidUTF8(string(said[:min(len(said), maxErrorMessageBytes)]), "")
+		refusal.Message = string(bytes.TrimSpace(data))
 	}
 	return refusal
 }
