@@ -34,6 +34,13 @@ func main() { log.Fatal("the model is not offered") }
 // commit and head in its working tree, with one task and one baseline.
 func changedRepo(t *testing.T, base, head string) repo {
 	t.Helper()
+	t.Setenv("GOPROXY", "off")
+	t.Setenv("GOFLAGS", "-buildvcs=false")
+	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
+	for _, who := range []string{"AUTHOR", "COMMITTER"} {
+		t.Setenv("GIT_"+who+"_NAME", "test")
+		t.Setenv("GIT_"+who+"_EMAIL", "test@example.test")
+	}
 	root := repo(t.TempDir())
 	write := func(text string, elements ...string) {
 		path := root.path(elements...)
@@ -69,13 +76,6 @@ func changedRepo(t *testing.T, base, head string) repo {
 // that gets no answer lets the change stand alone, and a change that gets none
 // is a failure.
 func TestChangedPlaysTheForkAndTheTree(t *testing.T) {
-	t.Setenv("GOPROXY", "off")
-	t.Setenv("GOFLAGS", "-buildvcs=false")
-	t.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
-	for _, who := range []string{"AUTHOR", "COMMITTER"} {
-		t.Setenv("GIT_"+who+"_NAME", "test")
-		t.Setenv("GIT_"+who+"_EMAIL", "test@example.test")
-	}
 	cases := []struct {
 		name, base, head string
 		says, fails      string
@@ -104,5 +104,19 @@ func TestChangedPlaysTheForkAndTheTree(t *testing.T) {
 				t.Errorf("a checkout is left: %s, %v", trees, err)
 			}
 		})
+	}
+}
+
+// changed refuses what run and list refuse of a task: a count with the name of
+// a reading of every trial.
+func TestChangedRefusesACountNamedForAReading(t *testing.T) {
+	root := changedRepo(t, answering, answering+"\n// changed\n")
+	spec := `{"id":"answer","limit_seconds":1,"prompts":["go"],"counts":[{"name":"requests","tool":"bash"}]}`
+	if err := os.WriteFile(root.path(tasksDir, "answer", "task.json"), []byte(spec), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(string(root))
+	if _, err := callEval(t, "changed", "-n", "--base", "main", "--task", "answer"); err == nil || !strings.Contains(err.Error(), "requests") {
+		t.Errorf("a count named for a reading gave %v", err)
 	}
 }

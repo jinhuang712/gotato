@@ -44,7 +44,7 @@ func (p *changePlan) prepare(ctx context.Context, f changedFlags, out io.Writer)
 	if p.fork, err = git(ctx, p.repo, "merge-base", base, "HEAD"); err != nil {
 		return err
 	}
-	all, err := task.LoadAll(p.repo.path(tasksDir))
+	all, err := new(taskFolders).load(p.repo)
 	if err != nil {
 		return err
 	}
