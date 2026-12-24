@@ -34,7 +34,7 @@ type Config struct {
 	Keep func(ctx context.Context, session models.SessionID, kind, ending string, content []byte) (contract.KeptFile, error)
 	// Transport sends the requests. Nil is http.DefaultTransport.
 	//
-	// [LIMITATION] web_fetch reads any address the Daemon reaches, those of its own network among them, which on a desk a command reaches too. A service that gives its Sessions no shell gives a Transport that refuses private addresses when it dials.
+	// [LIMITATION] web_fetch reads what the Daemon reaches, its own network too, as a command does. A service with no shell gives a Transport that dials no private address.
 	Transport http.RoundTripper
 }
 

@@ -17,20 +17,20 @@ type outlet struct {
 	ended chan struct{}
 }
 
-// newOutlet returns an outlet to the writer to, and the file to print to. The
-// caller closes the file once the command has it.
-func newOutlet(to io.Writer) (o *outlet, print *os.File, err error) {
-	read, print, err := os.Pipe()
+// newOutlet returns an outlet to the writer to, and the file that a command
+// prints to. The caller closes the file once the command has it.
+func newOutlet(to io.Writer) (*outlet, *os.File, error) {
+	read, write, err := os.Pipe()
 	if err != nil {
 		return nil, nil, err
 	}
-	o = &outlet{to: to, read: read, ended: make(chan struct{})}
+	o := &outlet{to: to, read: read, ended: make(chan struct{})}
 	go func() {
 		defer close(o.ended)
 		_, _ = io.Copy(o, read)
 		_ = read.Close()
 	}()
-	return o, print, nil
+	return o, write, nil
 }
 
 // Write hands on what was printed.

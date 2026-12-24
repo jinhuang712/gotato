@@ -29,26 +29,22 @@ func (t editTool) Execute(ctx context.Context, use models.ToolUse, _ models.Tool
 		return tool.Failed(failure, nil), nil
 	}
 	f := t.s.file(use.SessionID, ws, args.Path)
-	var old, updated string
-	var places int
-	_, failure = f.change(func(raw []byte, err error) ([]byte, string) {
-		if failure := notEditable(f, err); failure != "" {
-			return nil, failure
+	places := 0
+	done, failure := f.change(func(old string, err error) (now, failure string) {
+		if failure = notEditable(f, err); failure == "" {
+			now, places, failure = replace(old, f.shown, args)
 		}
-		var failure string
-		old = string(raw)
-		updated, places, failure = replace(old, f.shown, args)
-		return []byte(updated), failure
+		return now, failure
 	})
 	if failure != "" {
 		return tool.Failed(failure, f.meta()), nil
 	}
-	added, removed := lineCounts(old, updated)
+	added, removed := lineCounts(done.old, done.now)
 	text := fmt.Sprintf("Edited %s (+%d -%d)", f.shown, added, removed)
 	if places > 1 {
 		text = fmt.Sprintf("Edited %s at %d places (+%d -%d)", f.shown, places, added, removed)
 	}
-	if count := len(splitLines(old)); mostOf(removed, count) {
+	if count := len(splitLines(done.old)); mostOf(removed, count) {
 		text += fmt.Sprintf("\nThis edit replaced %d of the %d lines of %s. When most of a file changes, write sends the new file once, "+
 			"where edit sends the old lines and the new.", removed, count, f.shown)
 	}

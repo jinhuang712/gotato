@@ -25,15 +25,15 @@ type foreground struct {
 
 // start starts the command of req, which prints to out.
 func (l *localShell) start(req ExecRequest, out io.Writer) (*foreground, error) {
-	printed, print, err := newOutlet(out)
+	printed, pipe, err := newOutlet(out)
 	if err != nil {
 		return nil, err
 	}
 	cmd := l.command(req.Workspace, req.Scratchpad, req.Command)
-	cmd.Stdout, cmd.Stderr = print, print
+	cmd.Stdout, cmd.Stderr = pipe, pipe
 	started := time.Now()
 	group, err := processgroup.Start(cmd)
-	_ = print.Close()
+	_ = pipe.Close()
 	if err != nil {
 		printed.close()
 		return nil, err

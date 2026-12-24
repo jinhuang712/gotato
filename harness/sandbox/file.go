@@ -116,15 +116,21 @@ func readHead(path string, n int64) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(f, n))
 }
 
+// change is what a call made of a file: the text it held and the one it holds,
+// and whether the call created it.
+type change struct {
+	old, now string
+	created  bool
+}
+
 // change makes what edit returns the whole of the file, creating it and its
-// folder when they are missing and keeping the mode of a file that is there, and
-// reports whether it created the file, or why nothing changed. It is the only way
-// a tool changes a file. edit is given what the file holds, or why that cannot be
-// read, which is fs.ErrNotExist when it is not there yet. It returns a failure
-// for an err it cannot go on from.
+// folder when they are missing and keeping the mode of a file that is there, or
+// returns why nothing changed. It is the only way a tool changes a file. edit is
+// given what the file holds, or why that cannot be read, which is fs.ErrNotExist
+// when it is not there yet. It returns a failure for an err it cannot go on from.
 //
 // [DATA-LOSS] the Sessions of a Daemon work on the same files, so one waits until the change of another is made.
-func (f file) change(edit func(old []byte, err error) (content []byte, failure string)) (created bool, failure string) {
+func (f file) change(edit func(old string, err error) (now, failure string)) (change, string) {
 	path, err := atomicfile.Resolve(f.path)
 	if err == nil {
 		defer f.changing.lock(path)()
@@ -134,14 +140,15 @@ func (f file) change(edit func(old []byte, err error) (content []byte, failure s
 	if err == nil {
 		old, seen, err = readWhole(path)
 	}
-	content, failure := edit(old, err)
-	if failure != "" {
-		return false, failure
+	done := change{old: string(old), created: seen == nil}
+	var failure string
+	if done.now, failure = edit(done.old, err); failure != "" {
+		return change{}, failure
 	}
-	if err := replaceSeen(path, content, seen); err != nil {
-		return false, fmt.Sprintf("Cannot write %s: %v.", f.shown, err)
+	if err := replaceSeen(path, []byte(done.now), seen); err != nil {
+		return change{}, fmt.Sprintf("Cannot write %s: %v.", f.shown, err)
 	}
-	return seen == nil, ""
+	return done, ""
 }
 
 // readWhole returns what the file at path holds, and the file as it was when the

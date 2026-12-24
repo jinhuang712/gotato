@@ -56,14 +56,14 @@ func TestAFileThatChangedMeanwhileIsLeft(t *testing.T) {
 		if c.before != "" {
 			writeFile(t, path, c.before)
 		}
-		_, failure := s.file(testSession, ws, "f").change(func(old []byte, _ error) ([]byte, string) {
-			if string(old) != c.before {
+		_, failure := s.file(testSession, ws, "f").change(func(old string, _ error) (now, failure string) {
+			if old != c.before {
 				t.Errorf("%s: the edit is given %q", name, old)
 			}
 			if err := c.meanwhile(); err != nil {
 				t.Fatal(err)
 			}
-			return []byte("the tool's\n"), ""
+			return "the tool's\n", ""
 		})
 		if want := "Cannot write f: the file changed meanwhile; read it again."; failure != want {
 			t.Errorf("%s: failure = %q, want %q", name, failure, want)

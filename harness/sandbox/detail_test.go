@@ -110,10 +110,10 @@ Image 2, fine detail of image 1: left=88.8 top=94.9 right=95.2 bottom=99.2, sent
 // white: its black print is fine detail, and a JPEG of it is not black all over.
 func TestAClearBackgroundIsWhite(t *testing.T) {
 	t.Parallel()
-	onWhite := page(3000, 2000, image.Rect(2610, 1690, 2720, 1720))
+	onWhite := page(2000, 1500, image.Rect(1610, 1290, 1720, 1320))
 	bare := image.NewNRGBA(onWhite.Bounds())
-	for y := range 2000 {
-		for x := range 3000 {
+	for y := range 1500 {
+		for x := range 2000 {
 			if onWhite.RGBAAt(x, y).R == 0 {
 				bare.SetNRGBA(x, y, color.NRGBA{A: 255})
 			}
