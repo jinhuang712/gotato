@@ -85,13 +85,11 @@ func takesSystem(messages []models.Message, start, end int) bool {
 	return !slices.ContainsFunc(messages[start:end], func(notice models.Message) bool { return len(imagesOf(notice)) > 0 })
 }
 
-// anthropicBlocks is the content blocks a Message is sent as. The calls of a
-// reply come after its Parts, also one that the provider wrote between two of
-// them (models.Message.ToolCalls).
+// anthropicBlocks is the content blocks a Message is sent as.
 func anthropicBlocks(message models.Message, names wireNames) []anthropicBlock {
 	switch message.Role {
 	case models.RoleAssistant:
-		return append(anthropicContent(message.Parts), anthropicToolUses(message.ToolCalls, names)...)
+		return inOrder(message, anthropicContent, anthropicToolUses(message.ToolCalls, names))
 	case models.RoleToolResult:
 		return []anthropicBlock{anthropicToolResult(message)}
 	}

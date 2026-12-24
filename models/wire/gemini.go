@@ -118,7 +118,7 @@ func geminiContents(messages []models.Message, names wireNames) []geminiContent 
 			for _, call := range message.ToolCalls {
 				callNames[call.ID] = names.of(call.ToolID)
 			}
-			turn = geminiContent{Role: "model", Parts: geminiReplyParts(message, names)}
+			turn = geminiContent{Role: "model", Parts: inOrder(message, geminiReplyParts, geminiCalls(message.ToolCalls, names))}
 		case models.RoleToolResult:
 			name := cmp.Or(callNames[message.ToolResult.CallID], geminiUnknownTool)
 			turn = geminiContent{Role: "user", Parts: []geminiPart{geminiToolResult(message, name)}}
@@ -146,18 +146,17 @@ func geminiUserParts(parts []models.ContentPart) []geminiPart {
 	return out
 }
 
-// geminiReplyParts is a reply as its Parts in their order, and then its calls,
-// also one that the provider wrote between two Parts (models.Message.ToolCalls).
-func geminiReplyParts(message models.Message, names wireNames) []geminiPart {
-	var parts []geminiPart
-	for _, part := range message.Parts {
+// geminiReplyParts is what a model said and thought between two of its calls.
+func geminiReplyParts(parts []models.ContentPart) []geminiPart {
+	var out []geminiPart
+	for _, part := range parts {
 		if part.Kind == models.ContentKindReasoning {
-			parts = appendGeminiThought(parts, part.Signature)
+			out = appendGeminiThought(out, part.Signature)
 		} else {
-			parts = append(parts, geminiPart{Text: part.Text})
+			out = append(out, geminiPart{Text: part.Text})
 		}
 	}
-	return append(parts, geminiCalls(message.ToolCalls, names)...)
+	return out
 }
 
 // appendGeminiThought adds a thought as it came, or puts the signature of a

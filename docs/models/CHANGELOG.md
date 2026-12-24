@@ -72,5 +72,6 @@ What changed in the model layer, from the user's side, newest first. An entry is
 - Changed: A model whose stated output is as long as its window is asked for no length, except on the Anthropic wire, which needs one.
 - Changed: The catalog knows the image limits of a Claude model at every provider that serves it on the Anthropic wire.
 - Fixed: A caller that hears of no retry, such as the one that writes a Recap, is told what every attempt used and not what the last one did.
+- Fixed: A reply goes back to its provider in the order the model wrote it, on the Anthropic Messages, Responses and Gemini wires. A Part says how many calls came before it (`ContentPart.AfterCalls`, `after_calls`), so what a model thinks or says between two of its calls stays between them. Every call went back after every Part. A reply that a Record already holds has no such number and goes back as before.
 
 <!-- pmo-doc: 0.2.4 -->

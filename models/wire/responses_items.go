@@ -54,30 +54,35 @@ func (w responsesItems) output(message models.Message) any {
 	return w.content(message.Parts)
 }
 
-// reply is a reply as its Parts in their order, each a reasoning item or an
-// output message, and then its function calls. A call that the provider wrote
-// between two Parts so comes back after both (models.Message.ToolCalls).
+// reply is a reply as its reasoning items, its output messages and its function
+// calls.
 func (w responsesItems) reply(message models.Message) []any {
-	items := make([]any, 0, len(message.Parts)+len(message.ToolCalls))
-	// Text Parts of one phase beside each other are one output message, since
-	// the provider wrote them as one.
+	calls := make([]any, 0, len(message.ToolCalls))
+	for _, call := range message.ToolCalls {
+		calls = append(calls, responsesFunctionCall{
+			Type: "function_call", ID: callItemID(call.Signature), CallID: string(call.ID),
+			Name: w.names.of(call.ToolID), Arguments: string(call.Arguments),
+		})
+	}
+	return inOrder(message, responsesReplyItems, calls)
+}
+
+// responsesReplyItems is what a model thought and said between two of its
+// calls, as reasoning items and output messages. Text Parts of one phase beside
+// each other are one output message, since the provider wrote them as one.
+func responsesReplyItems(parts []models.ContentPart) []any {
+	items := make([]any, 0, len(parts))
 	var text strings.Builder
-	for i, part := range message.Parts {
+	for i, part := range parts {
 		if part.Kind == models.ContentKindReasoning {
 			items = append(items, json.RawMessage(part.Signature))
 			continue
 		}
 		text.WriteString(part.Text)
-		if next := i + 1; next == len(message.Parts) || message.Parts[next].Kind != part.Kind || message.Parts[next].Phase != part.Phase {
+		if next := i + 1; next == len(parts) || parts[next].Kind != part.Kind || parts[next].Phase != part.Phase {
 			items = append(items, responsesOutput(text.String(), part.Phase))
 			text.Reset()
 		}
-	}
-	for _, call := range message.ToolCalls {
-		items = append(items, responsesFunctionCall{
-			Type: "function_call", ID: callItemID(call.Signature), CallID: string(call.ID),
-			Name: w.names.of(call.ToolID), Arguments: string(call.Arguments),
-		})
 	}
 	return items
 }

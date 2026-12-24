@@ -66,6 +66,11 @@ type ContentPart struct {
 	// Part with the phase TextPhaseCommentary is a note the model wrote for
 	// the person and the provider takes back as reasoning.
 	Phase TextPhase `json:"phase,omitempty"`
+	// AfterCalls is how many of its reply's ToolCalls the Model had made when
+	// it wrote this Part. Zero is a Part before every call, as in a reply that
+	// speaks and then calls. A wire API that keeps the order sends the reply
+	// back in it.
+	AfterCalls int `json:"after_calls,omitempty"`
 }
 
 // TextPhase says what a piece of a reply is to the person who reads it: a word
@@ -98,8 +103,8 @@ type Message struct {
 	// Events.
 	Parts []ContentPart `json:"parts,omitempty"`
 	// ToolCalls are the calls of a reply, in the order the Model made them.
-	//
-	// [LIMITATION] nothing says where among the Parts a call stood, so a reply that thinks or speaks between two of its calls goes back to its provider with every call after every Part.
+	// A Part the Model wrote after one of them says so
+	// (ContentPart.AfterCalls).
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
 	// ToolResult holds the result of a Tool call. Once committed as a
 	// RoleToolResult Message, its Content is nil and the output lives in Parts.

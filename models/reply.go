@@ -31,9 +31,10 @@ type ReplyBuilder struct {
 // openBlock is the text or the reasoning that still receives deltas. Its Kind
 // is empty when there is none.
 type openBlock struct {
-	kind  ContentKind
-	phase TextPhase
-	text  strings.Builder
+	kind       ContentKind
+	phase      TextPhase
+	afterCalls int
+	text       strings.Builder
 }
 
 // NewReplyBuilder starts a reply whose Message takes its ID, RunID and Model
@@ -102,12 +103,13 @@ func (b *ReplyBuilder) Message() Message {
 // received so far, marked StopReasonCutOff, or no Message when no text
 // arrived. Reasoning and Tool calls are left out: a provider takes reasoning
 // back only whole and signed, and a Tool call that is never answered cannot
-// be sent. It carries no Usage.
+// be sent, so the texts around one are one text. It carries no Usage.
 func (b *ReplyBuilder) CutOff() Message {
 	received := b.Message()
 	var parts []ContentPart
 	for _, part := range received.Parts {
 		if part.Kind == ContentKindText {
+			part.AfterCalls = 0
 			parts = appendBlock(parts, part)
 		}
 	}
@@ -122,17 +124,24 @@ func (o *openBlock) appendTo(parts []ContentPart) []ContentPart {
 	if o.kind == "" {
 		return parts
 	}
-	return appendBlock(parts, ContentPart{Kind: o.kind, Text: o.text.String(), Phase: o.phase})
+	return appendBlock(parts, ContentPart{Kind: o.kind, Text: o.text.String(), Phase: o.phase, AfterCalls: o.afterCalls})
 }
 
 // appendBlock adds a block to parts. It joins the block before it when that is
-// of the same kind and phase and not signed, since the two are then one.
+// of the same kind and phase, with no call between them, and not signed, since
+// the two are then one.
 func appendBlock(parts []ContentPart, block ContentPart) []ContentPart {
-	if last := len(parts) - 1; last >= 0 && parts[last].Kind == block.Kind && parts[last].Phase == block.Phase && len(parts[last].Signature) == 0 {
+	if last := len(parts) - 1; last >= 0 && continues(block, parts[last]) {
 		parts[last].Text += block.Text
 		return parts
 	}
 	return append(parts, block)
+}
+
+// continues reports whether block goes on with the block before it.
+func continues(block, before ContentPart) bool {
+	return before.Kind == block.Kind && before.Phase == block.Phase &&
+		before.AfterCalls == block.AfterCalls && len(before.Signature) == 0
 }
 
 // closeBlock makes a Part of the open block, if there is one.
@@ -152,7 +161,7 @@ func (b *ReplyBuilder) addDelta(kind ContentKind, event ModelEvent) *RuntimeErro
 	}
 	if b.open.kind != kind || b.open.phase != event.Phase {
 		b.closeBlock()
-		b.open.kind, b.open.phase = kind, event.Phase
+		b.open.kind, b.open.phase, b.open.afterCalls = kind, event.Phase, len(b.message.ToolCalls)
 	}
 	b.open.text.WriteString(event.Text)
 	return nil
@@ -187,7 +196,9 @@ func (b *ReplyBuilder) sign(artifact []byte) *RuntimeError {
 		}
 	}
 	b.closeBlock()
-	b.message.Parts = append(b.message.Parts, ContentPart{Kind: ContentKindReasoning, Signature: artifact})
+	b.message.Parts = append(b.message.Parts, ContentPart{
+		Kind: ContentKindReasoning, Signature: artifact, AfterCalls: len(b.message.ToolCalls),
+	})
 	return nil
 }
 
@@ -203,6 +214,7 @@ func (b *ReplyBuilder) addToolCall(call *ToolCall) *RuntimeError {
 	if err := b.grow(len(call.ID) + len(call.ToolID) + len(call.Arguments) + len(call.Signature)); err != nil {
 		return err
 	}
+	b.closeBlock()
 	b.message.ToolCalls = append(b.message.ToolCalls, cloneToolCall(*call))
 	return nil
 }

@@ -228,3 +228,30 @@ func TestPhaseOfTellsCommentaryFromAnAnswer(t *testing.T) {
 		t.Error("a person's message has a phase")
 	}
 }
+
+// A Part says how many calls the Model had made before it, so a text that goes
+// on after a call is a Part of its own. A cut-off reply has no calls, and its
+// text is whole again.
+func TestAPartKnowsTheCallsBeforeIt(t *testing.T) {
+	reply := models.NewReplyBuilder(models.Message{ID: "m1"}, 0)
+	for _, event := range []models.ModelEvent{
+		{Kind: models.ModelEventKindTextDelta, Text: "one"},
+		{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "echo"}},
+		{Kind: models.ModelEventKindReasoningDone, ReasoningArtifact: []byte("signed")},
+		{Kind: models.ModelEventKindTextDelta, Text: " two"},
+	} {
+		if err := reply.Add(event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var places []int
+	for _, part := range reply.Message().Parts {
+		places = append(places, part.AfterCalls)
+	}
+	if want := []int{0, 1, 1}; !slices.Equal(places, want) {
+		t.Errorf("calls before each Part = %v, want %v", places, want)
+	}
+	if cut := reply.CutOff(); len(cut.Parts) != 1 || models.TextOf(cut) != "one two" {
+		t.Errorf("CutOff = %+v, want one text", cut.Parts)
+	}
+}

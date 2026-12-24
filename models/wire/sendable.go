@@ -173,6 +173,23 @@ func replyParts(parts []models.ContentPart, takes func(models.ContentPart) bool)
 	return withoutBlanks(out), nil
 }
 
+// inOrder is what a reply is sent as, in the order its model wrote it. parts
+// gives what the Parts between two calls are sent as, and calls holds one for
+// each call of the reply.
+func inOrder[T any](reply models.Message, parts func([]models.ContentPart) []T, calls []T) []T {
+	out := make([]T, 0, len(reply.Parts)+len(calls))
+	rest := reply.Parts
+	for made, call := range calls {
+		before := 0
+		for before < len(rest) && rest[before].AfterCalls <= made {
+			before++
+		}
+		out = append(append(out, parts(rest[:before])...), call)
+		rest = rest[before:]
+	}
+	return append(out, parts(rest)...)
+}
+
 // withoutBlanks is parts without the texts of white space alone. Neighbouring
 // texts of one phase are one text that came in pieces, so a blank one goes with
 // its neighbour, and white space between two words stays there.
@@ -190,8 +207,11 @@ func withoutBlanks(parts []models.ContentPart) []models.ContentPart {
 	return slices.DeleteFunc(out, isBlank)
 }
 
-// isOneText reports whether two neighbouring Parts are pieces of one text.
-func isOneText(a, b models.ContentPart) bool { return isText(a) && isText(b) && a.Phase == b.Phase }
+// isOneText reports whether two neighbouring Parts are pieces of one text, with
+// no call between them.
+func isOneText(a, b models.ContentPart) bool {
+	return isText(a) && isText(b) && a.Phase == b.Phase && a.AfterCalls == b.AfterCalls
+}
 
 // isBlank reports whether a Part is a text of white space alone.
 func isBlank(part models.ContentPart) bool {

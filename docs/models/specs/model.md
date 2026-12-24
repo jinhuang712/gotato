@@ -33,6 +33,8 @@ The reply is a Message put together event by event, and each delta is also sent 
 
 A delta carries the phase its provider gave it, `commentary` or `answer`, and so does the Part it ends up in (*Commentary and answer*). A phase that is worked out, because a tool call followed or none did, is `Message.PhaseOf` and is never stored, so only what a provider said goes back to it. Anthropic's notes are Parts of reasoning with the phase `commentary`, since the provider takes them back as the thinking blocks they came in.
 
+A Part also says how many of the reply's calls came before it (`ContentPart.AfterCalls`), so the reply keeps the order it was written in. The Anthropic Messages, Responses and Gemini wires send it back in that order. The Chat Completions wire cannot, since its message holds the text and the calls apart.
+
 <a id="models-spec-model-a-model-is-described"></a>
 ## A model is described once
 
