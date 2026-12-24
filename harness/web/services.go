@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/processgroup"
 	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
@@ -169,13 +170,26 @@ func (e entry) service() (service, error) {
 // runCommand runs a service of the person's own and returns what it printed.
 func runCommand(ctx context.Context, command, query string) (string, error) {
 	// [SECURITY] the query reaches the command as a variable, never as a part of its text, so it runs nothing.
-	cmd := exec.CommandContext(ctx, "sh", "-c", command)
+	cmd := exec.Command("sh", "-c", command)
 	cmd.Env = append(os.Environ(), queryEnv+"="+query)
-	// [LIVENESS] a process the command left behind does not hold the search past commandWait.
+	// [LIVENESS] a process that left the group of the command does not hold the search past commandWait.
 	cmd.WaitDelay = commandWait
-	var stdout, stderr strings.Builder
+	var stdout, stderr start
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
+	group, err := processgroup.Start(cmd)
+	if err != nil {
+		return "", reason(err.Error(), "")
+	}
+	select {
+	case <-group.Exited():
+	case <-ctx.Done():
+	}
+	// [LIVENESS] what the command started ends with the search it was for.
+	group.Kill()
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if err := group.Err(); err != nil {
 		return "", reason(err.Error()+" "+stderr.String(), "")
 	}
 	printed := strings.TrimSpace(stdout.String())
@@ -183,6 +197,18 @@ func runCommand(ctx context.Context, command, query string) (string, error) {
 		return "", errors.New("it printed nothing")
 	}
 	return cut(printed, commandBytes), nil
+}
+
+// start is the start of what a command prints, a little more than a result
+// returns of it. The rest is dropped.
+type start struct{ strings.Builder }
+
+// Write implements io.Writer.
+func (s *start) Write(p []byte) (int, error) {
+	// [LIVENESS] an endless output would fill the memory every Session shares.
+	room := max(0, commandBytes+1-s.Len())
+	_, _ = s.Builder.Write(p[:min(room, len(p))])
+	return len(p), nil
 }
 
 // callMCP calls the search tool of a service that ships and returns the text
