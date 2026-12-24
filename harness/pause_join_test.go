@@ -116,7 +116,7 @@ func TestAHelperJoinsAPauseOfAnotherDaemon(t *testing.T) {
 	free := p.helper(main, contract.SpawnModeDetach, "hello")
 	p.done(near, 1)
 	p.done(free, 1)
-	testkit.Eventually(t, "the report", func() bool { return !p.h.isAdmitted(main) })
+	testkit.Eventually(t, "the Run of the report", func() bool { return p.runsEnded(main, core.RunStatusCompleted) == 1 && !p.h.isAdmitted(main) })
 	peers[0].at(main)
 	peers[0].pauses(main)
 	p.h.look(t.Context())
