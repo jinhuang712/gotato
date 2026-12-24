@@ -18,6 +18,9 @@ const (
 	ceilingDefault    = "Default"
 )
 
+// noSize is what the page says of a text that is no size.
+const noSize = "Type a size such as 250k or 1M"
+
 // sizeCell builds where a model's conversations compact: the size the
 // person stated in the color of text, or the default muted; a box to type
 // one in while lit says the row is under the pointer or typed in, which
@@ -49,13 +52,16 @@ func (m *modelsView) sizeBox(id, name string, size func() contract.SoftCeiling, 
 		}
 	})
 	commit := func() {
-		text := strings.TrimSpace(draft.Peek())
-		if saysSize(text, ui.Untrack(size)) {
+		if now := ui.Untrack(size); saysSize(draft.Peek(), now) {
+			draft.Set(statedWords(now))
+			if m.form.problem.Peek() == noSize {
+				m.form.asks()
+			}
 			return
 		}
-		tokens, ok := parseSize(text)
+		tokens, ok := parseSize(draft.Peek())
 		if !ok {
-			m.mistyped("Type a size such as 250k or 1M")
+			m.mistyped(noSize)
 			return
 		}
 		m.setSize(id, tokens)
@@ -121,10 +127,23 @@ func statedWords(size contract.SoftCeiling) string {
 }
 
 // saysSize reports whether text, as a person types it, says the size they
-// stated, or is empty as they stated none.
+// stated, or the default as they stated none.
 func saysSize(text string, size contract.SoftCeiling) bool {
+	if size.Stated && size.Tokens == 0 {
+		// Their file turns the size off, which no number that parseSize reads says.
+		return strings.TrimSpace(text) == ceilingNearlyFull
+	}
 	tokens, ok := parseSize(text)
-	return text == statedWords(size) || ok && size.Stated && tokens > 0 && tokens == size.Tokens
+	return ok && tokens == statedTokens(size)
+}
+
+// statedTokens is the size the person stated, and 0 for none, which is the
+// default.
+func statedTokens(size contract.SoftCeiling) int {
+	if size.Stated {
+		return size.Tokens
+	}
+	return 0
 }
 
 // defaultWords is the placeholder of the box of a size: the default, which

@@ -91,3 +91,62 @@ func TestARefusedSizeIsStatedAgain(t *testing.T) {
 	r.tt.Key(0, ui.KeyEnter)
 	r.until("the size is asked for again", func() bool { return slices.Equal(r.stated(), []int{300_000, 300_000}) })
 }
+
+// A word for the default says the size in force while the person states none, so
+// the Daemon is asked for nothing, and one for a model whose size is stated asks
+// for the default once.
+func TestTheDefaultIsAskedForOnce(t *testing.T) {
+	r := sizeRow(t)
+	enter := func() {
+		r.tt.Key(0, ui.KeyEnter)
+		settle(r.tt)
+		r.tt.Key(0, ui.KeyEnter)
+		settle(r.tt)
+	}
+	r.typeSize("default")
+	enter()
+	r.typeSize("300k")
+	enter()
+	r.until("the size is stated", func() bool { return len(r.stated()) > 0 })
+	r.daemon.mu.Lock()
+	r.daemon.sizes = contract.SoftCeilings{Models: []contract.SoftCeiling{{Model: "anthropic/claude-haiku-5-5", Tokens: 300_000, Stated: true}}}
+	r.daemon.mu.Unlock()
+	r.app.sizes.ceilings.learn(func(contract.SoftCeilings) contract.SoftCeilings { return r.daemon.sizes })
+	settle(r.tt)
+	r.typeSize("Default")
+	enter()
+	r.until("the default is asked for", func() bool { return slices.Contains(r.stated(), 0) })
+	if got := r.stated(); !slices.Equal(got, []int{300_000, 0}) {
+		t.Errorf("the Daemon was asked to state %v", got)
+	}
+}
+
+// What the page says of a text that is no size goes once the person takes the
+// text back.
+func TestAMistypedSizeIsTakenBack(t *testing.T) {
+	r := sizeRow(t)
+	r.typeSize("abc")
+	r.tt.Key(0, ui.KeyEnter)
+	settle(r.tt)
+	if !r.shows("Type a size such as") {
+		t.Fatalf("the page says nothing of a text that is no size: %q", r.tt.Texts())
+	}
+	r.tt.Command("selectAll")
+	r.tt.Key(0, ui.KeyBackspace)
+	r.tt.Key(0, ui.KeyEnter)
+	settle(r.tt)
+	if r.shows("Type a size such as") {
+		t.Error("the page still says so")
+	}
+}
+
+// A size that the person's file turns off is given its default back by an empty
+// box, and left alone by the words the box holds.
+func TestASizeTurnedOff(t *testing.T) {
+	off := contract.SoftCeiling{Stated: true}
+	for text, says := range map[string]bool{"Nearly full": true, "": false, "default": false, "250k": false} {
+		if got := saysSize(text, off); got != says {
+			t.Errorf("%q says a size turned off: %v, want %v", text, got, says)
+		}
+	}
+}
