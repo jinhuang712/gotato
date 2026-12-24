@@ -317,7 +317,9 @@ func TestTheRefusalOfAnUnknownTaskSaysSoOnce(t *testing.T) {
 // A task that does not end is not said to be unknown.
 func TestATaskThatCannotBeStoppedIsNotUnknown(t *testing.T) {
 	t.Parallel()
-	r := newRig(t, testkit.NewFakeModel(), func(c *testConfig) { c.Tasks = &fakeTasks{stuck: errors.New("a process of t1 does not end")} })
+	r := newRig(t, testkit.NewFakeModel(), func(c *testConfig) {
+		c.Tasks = &fakeTasks{stop: func() error { return errors.New("a process of t1 does not end") }}
+	})
 	if code := r.do(http.MethodPost, path(contract.RouteStopTask, "t1"), nil, nil); code != http.StatusInternalServerError {
 		t.Errorf("stop of a task that does not end = %d, want 500", code)
 	}

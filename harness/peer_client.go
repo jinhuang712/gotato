@@ -14,11 +14,16 @@ import (
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/processgroup"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // askTimeout bounds how long another Daemon may take to answer a look.
 const askTimeout = time.Second
+
+// stopAskTimeout bounds how long another Daemon may take to stop a background
+// task. It answers once the processes of the task ended, or did not.
+const stopAskTimeout = processgroup.StopLimit + askTimeout
 
 // peerLook is what a look found: the Sessions and the count of background tasks
 // that run in the other Daemons, the sockets of those, and whether one is younger.
@@ -77,10 +82,22 @@ func statusOf(ctx context.Context, socket string) (contract.Status, error) {
 // ask sends the Daemon on socket a request that it answers for itself alone,
 // and decodes its answer into out, when out is not nil.
 func ask(ctx context.Context, socket, method, path string, out any) error {
-	// [LIVENESS] a Daemon that does not answer holds a look for askTimeout at most; a Client that goes away does not make it look gone.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), askTimeout)
+	return askWithin(ctx, askTimeout, socket, peerRequest{method: method, path: path, into: out})
+}
+
+// peerRequest is a request to another Daemon. Its answer is decoded into the
+// field into, when that is set.
+type peerRequest struct {
+	method, path string
+	into         any
+}
+
+// askWithin is ask for a request whose answer may take as long as within.
+func askWithin(ctx context.Context, within time.Duration, socket string, request peerRequest) error {
+	// [LIVENESS] a Daemon that does not answer holds the caller for within at most; a Client that goes away does not make it look gone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), within)
 	defer cancel()
-	_, err := exchange(ctx, socket, method, path, out)
+	_, err := exchange(ctx, socket, request.method, request.path, request.into)
 	return err
 }
 

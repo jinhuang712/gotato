@@ -1,7 +1,6 @@
 package harness
 
 import (
-	"cmp"
 	"context"
 	"net/http"
 	"os"
@@ -359,8 +358,8 @@ type fakeTasks struct {
 	total   int
 	// output answers TaskOutput; with none there is no task.
 	output func(id string, from int64, limit int) (contract.TaskOutput, error)
-	// stuck is why no task can be stopped; with none there is no task.
-	stuck error
+	// stop answers StopTask; with none there is no task.
+	stop func() error
 }
 
 // put sets how many tasks run and how many there are in all.
@@ -382,7 +381,22 @@ func (f *fakeTasks) Tasks() []contract.TaskInfo {
 	return make([]contract.TaskInfo, f.total)
 }
 
-func (f *fakeTasks) StopTask(string) error { return cmp.Or(f.stuck, error(errNoTask)) }
+func (f *fakeTasks) StopTask(string) error {
+	f.mu.Lock()
+	stop := f.stop
+	f.mu.Unlock()
+	if stop == nil {
+		return errNoTask
+	}
+	return stop()
+}
+
+// stopsWith sets what a stop does.
+func (f *fakeTasks) stopsWith(stop func() error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stop = stop
+}
 
 func (f *fakeTasks) TaskOutput(_ context.Context, id string, from int64, limit int) (contract.TaskOutput, error) {
 	if f.output == nil {

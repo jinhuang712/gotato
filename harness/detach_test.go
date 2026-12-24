@@ -30,6 +30,8 @@ type detachRig struct {
 	// leaves closes the socket on which another Daemon reaches this one, when it
 	// has any.
 	leaves func()
+	// tasks are the background tasks of a Daemon of a desk.
+	tasks *fakeTasks
 }
 
 func newDetachRig(t *testing.T, edit func(*testConfig)) *detachRig {

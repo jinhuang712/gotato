@@ -192,27 +192,27 @@ func (h *Harness) tasksElsewhere(ctx context.Context) []contract.TaskInfo {
 
 // stopTaskElsewhere stops a background task of another Daemon.
 func (h *Harness) stopTaskElsewhere(ctx context.Context, id string) error {
-	return h.askWhoHasTask(ctx, http.MethodPost, routeOf(contract.RouteStopTask, id), nil)
+	return h.askWhoHasTask(ctx, stopAskTimeout, peerRequest{method: http.MethodPost, path: routeOf(contract.RouteStopTask, id)})
 }
 
 // taskOutputElsewhere reads the output of a background task of another Daemon,
 // which path asks for.
 func (h *Harness) taskOutputElsewhere(ctx context.Context, path string) (contract.TaskOutput, error) {
 	var out contract.TaskOutput
-	err := h.askWhoHasTask(ctx, http.MethodGet, path, &out)
+	err := h.askWhoHasTask(ctx, askTimeout, peerRequest{method: http.MethodGet, path: path, into: &out})
 	return out, err
 }
 
 // askWhoHasTask sends a request for a background task to the other Daemons until
-// one has it, and reads its answer into into. It fails with errNoTask when none
-// has the task, and otherwise as the one that has it did.
-func (h *Harness) askWhoHasTask(ctx context.Context, method, path string, into any) error {
+// one has it, which may take as long as within to answer. It fails with errNoTask
+// when none has the task, and otherwise as the one that has it did.
+func (h *Harness) askWhoHasTask(ctx context.Context, within time.Duration, request peerRequest) error {
 	var failed error = errNoTask
 	if h.cfg.Peers == nil {
 		return failed
 	}
 	for _, socket := range h.cfg.Peers() {
-		err := ask(ctx, socket, method, path, into)
+		err := askWithin(ctx, within, socket, request)
 		if err == nil {
 			return nil
 		}

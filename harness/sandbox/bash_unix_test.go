@@ -173,8 +173,8 @@ func TestATaskThatDoesNotEndKeepsItsScratchpad(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := s.Tasks()[0].Log
-	if err := s.Forget(testSession); err == nil {
-		t.Error("Forget succeeded though a process of the task is left")
+	if err := s.Forget(testSession); !models.IsCode(err, models.CodeInvalidState) {
+		t.Errorf("Forget = %v though a process of the task is left, want it refused as invalid_state", err)
 	}
 	if _, err := os.Stat(log); err != nil || s.Running() != 1 {
 		t.Errorf("the log is gone (%v) or the task is, %d run", err, s.Running())

@@ -112,7 +112,7 @@ type TaskSource interface {
 	// Tasks lists every task, newest first.
 	Tasks() []contract.TaskInfo
 	// StopTask stops a task, or fails: with not_found when there is none of that
-	// ID, and otherwise when it does not end.
+	// ID, and with invalid_state when it does not end, in words for the person.
 	StopTask(id string) error
 	// TaskOutput reads what a task wrote, as contract.RouteTaskOutput says, or
 	// fails with not_found when there is none of that ID.

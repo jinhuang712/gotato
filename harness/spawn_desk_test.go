@@ -30,8 +30,10 @@ func newDetachDesk(t *testing.T) (a, b *detachRig) {
 	t.Cleanup(func() { _ = os.RemoveAll(run) })
 	dir := t.TempDir()
 	daemon := func(own, other string) *detachRig {
+		tasks := &fakeTasks{}
 		d := newDetachRig(t, func(c *testConfig) {
 			c.DataDir = dir
+			c.Tasks = tasks
 			c.Peers = func() []string { return []string{filepath.Join(run, other)} }
 		})
 		listener, err := net.Listen("unix", filepath.Join(run, own))
@@ -40,7 +42,7 @@ func newDetachDesk(t *testing.T) (a, b *detachRig) {
 		}
 		server := &http.Server{Handler: d.h.Handler(), ReadHeaderTimeout: testkit.HangLimit}
 		go func() { _ = server.Serve(listener) }()
-		d.leaves = func() { _ = server.Close() }
+		d.leaves, d.tasks = func() { _ = server.Close() }, tasks
 		t.Cleanup(d.leaves)
 		return d
 	}
