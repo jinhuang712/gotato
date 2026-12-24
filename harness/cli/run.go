@@ -137,7 +137,7 @@ func (inv invocation) sayProblems(ctx context.Context, c *client.Client, workspa
 	}
 	for _, problem := range catalog.Problems {
 		if inv.jsonErrors {
-			_ = json.NewEncoder(inv.notes).Encode(map[string]string{"kind": "warning", "message": problem})
+			_ = json.NewEncoder(inv.notes).Encode(map[string]string{"kind": "warning", "message": problem.String()})
 		} else {
 			fmt.Fprintln(inv.notes, "gotato:", problem)
 		}

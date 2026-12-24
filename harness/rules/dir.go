@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 )
 
 // Dir is the rules directory of one layer in one folder. The directory need not
@@ -65,19 +65,19 @@ func (d Dir) path() string { return filepath.Join(append([]string{d.source}, d.p
 
 // Files reads the rule files as they are. A file or a directory that cannot be
 // read is named in problems, and so is one that is a link.
-func (d Dir) Files() (files []File, problems []string) {
+func (d Dir) Files() (files []File, problems []contract.Problem) {
 	dir, err := d.open()
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
 	// [DATA-LOSS] an unreadable rules directory is named, so the person sees why its rules are missing.
 	if err != nil {
-		return nil, []string{refusal.Text(err)}
+		return nil, []contract.Problem{problem.Of(d.path(), err)}
 	}
 	defer dir.close()
 	names, err := dir.names()
 	if err != nil {
-		return nil, []string{refusal.Text(at(d.path(), err))}
+		return nil, []contract.Problem{problem.Of(d.path(), err)}
 	}
 	for _, slug := range names {
 		kept, err := dir.read(slug)
@@ -93,7 +93,7 @@ func (d Dir) Files() (files []File, problems []string) {
 
 // Scan reads the rules, in the order of Compare. One that cannot be read is
 // named in problems.
-func (d Dir) Scan() (found []Rule, problems []string) {
+func (d Dir) Scan() (found []Rule, problems []contract.Problem) {
 	files, problems := d.Files()
 	for _, file := range files {
 		r, err := file.Rule()

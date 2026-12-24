@@ -12,7 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A problem begins with the path it is about, names it once, and leaves out the
+// A problem holds the path it is about, names it nowhere else, and leaves out the
 // code, which is for a Client.
 func TestAProblemNamesItsFileOnce(t *testing.T) {
 	t.Parallel()
@@ -26,9 +26,8 @@ func TestAProblemNamesItsFileOnce(t *testing.T) {
 		t.Fatalf("Scan = %+v, %q", found, problems)
 	}
 	for _, problem := range problems {
-		file, _, _ := strings.Cut(problem, ": ")
-		if file != path && file != large || strings.Count(problem, file) != 1 || strings.Contains(problem, string(models.CodeInvalidArgument)) {
-			t.Errorf("problem %q", problem)
+		if problem.Path != path && problem.Path != large || strings.Contains(problem.Why, problem.Path) || strings.Contains(problem.Why, string(models.CodeInvalidArgument)) {
+			t.Errorf("problem %+v", problem)
 		}
 	}
 
@@ -37,7 +36,7 @@ func TestAProblemNamesItsFileOnce(t *testing.T) {
 	if err := os.Symlink(root, settings); err != nil {
 		t.Skipf("symlink unavailable: %v", err)
 	}
-	if _, problems := rulesOf(t, LayerWorkspace, linked).Files(); len(problems) != 1 || problems[0] != settings+": must not be a symlink" {
+	if _, problems := rulesOf(t, LayerWorkspace, linked).Files(); len(problems) != 1 || problems[0] != (contract.Problem{Path: settings, Why: "must not be a symlink"}) {
 		t.Errorf("a settings directory that is a link: %q", problems)
 	}
 }

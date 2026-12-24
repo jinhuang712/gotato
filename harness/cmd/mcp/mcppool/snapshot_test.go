@@ -31,7 +31,7 @@ type alternatingStore struct {
 	reads int
 }
 
-func (s *alternatingStore) Load() (map[string]contract.MCPServer, []string, error) {
+func (s *alternatingStore) Load() (map[string]contract.MCPServer, []contract.Problem, error) {
 	def := s.defs[s.reads%len(s.defs)]
 	s.reads++
 	return map[string]contract.MCPServer{def.Name: def}, nil, nil

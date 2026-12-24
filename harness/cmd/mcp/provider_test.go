@@ -55,7 +55,7 @@ func TestAnMCPToolKeepsItsEffectAndOrder(t *testing.T) {
 // oneServer is a Store of one definition that no route changes.
 type oneServer struct{ server contract.MCPServer }
 
-func (s oneServer) Load() (map[string]contract.MCPServer, []string, error) {
+func (s oneServer) Load() (map[string]contract.MCPServer, []contract.Problem, error) {
 	return map[string]contract.MCPServer{s.server.Name: s.server}, nil, nil
 }
 

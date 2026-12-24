@@ -3,7 +3,6 @@ package window
 import (
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -56,7 +55,7 @@ func (s *spaceState) fileRules(info *ui.Memo[contract.WorkspaceInfo]) {
 	some := func() bool { return len(places()) > 0 || s.a.rules.loadError.Get() != "" }
 	f := s.a.newForm()
 	ui.Column().Style(style.Margin(0, -rowEnd, 0, -rowStart), style.When(some, style.Margin(gapTight, -rowEnd, 0, -rowStart)), style.Gap(gapLoose)).Children(func() {
-		pageProblems([]*ui.Signal[string]{s.a.rules.loadError, f.problem}, func() []string { return nil })
+		pageProblems([]*ui.Signal[string]{s.a.rules.loadError, f.problem}, func() []contract.Problem { return nil })
 		ui.For(places, func(place contract.WorkspaceFolder) string { return place.Dir }, func(place contract.WorkspaceFolder) {
 			dir := place.Dir
 			ui.Column().Key("rules-of-" + dir).Children(func() {
@@ -82,42 +81,50 @@ func (s *spaceState) ruledFolder(dir string) {
 // brokenRules builds what is wrong in the rule files of the place dir, in red,
 // and tells the folder of each to a pointer that rests on it.
 func (s *spaceState) brokenRules(dir string) {
-	broken := func() []string { return brokenIn(s.a.rules.Get().Problems, dir) }
-	ui.For(broken, func(problem string) string { return problem }, func(problem string) {
-		full := fileProblem(problem)
-		ui.Text(brokenLine(full, dir)).Tooltip(s.a.rules.shortIn(full)).
+	broken := func() []contract.Problem { return brokenIn(s.a.rules.Get().Problems, dir) }
+	ui.For(broken, contract.Problem.String, func(problem contract.Problem) {
+		whole := contract.Problem{Path: s.a.short(problem.Path), Why: problem.Why}
+		ui.Text(brokenLine(problem, dir)).Tooltip(whole.String()).
 			Style(style.FontSize(sizeCaption), style.LineHeight(leading), style.TextColor(colors.bad), style.MaxLines(keptRuleLines), style.Padding(gapTight/2, rowEnd, gapTight/2, rowStart))
 	})
 }
 
 // brokenLine is a problem of the place dir as it stands under the name of that
 // place: a file goes by its name alone, and the place itself by none.
-func brokenLine(problem, dir string) string {
-	if reason, whole := strings.CutPrefix(problem, dir+": "); whole {
-		return sentence("The rules could not be read: " + reason)
+func brokenLine(problem contract.Problem, dir string) string {
+	if problem.Path == dir {
+		return sentence("The rules could not be read: " + problem.Why)
 	}
-	return sentence(strings.ReplaceAll(strings.ReplaceAll(problem, filepath.Join(dir, rulesFolder)+"/", ""), dir+"/", ""))
+	return sentence(problemUnder(problemUnder(problem, filepath.Join(dir, rulesFolder)), dir).String())
 }
 
-// brokenIn are the problems that name the rule files of the place dir, the folder
-// they are in, or dir itself as one that cannot be read, each once.
-func brokenIn(problems []string, dir string) []string {
-	var in []string
+// problemUnder is problem with its path as it is from the folder dir, when it is
+// one of something in dir.
+func problemUnder(problem contract.Problem, dir string) contract.Problem {
+	if rest, in := pathIn(dir, problem.Path); in && rest != "." {
+		problem.Path = rest
+	}
+	return problem
+}
+
+// pathIn is the way from the folder dir to path, and false when path is neither
+// dir nor in it.
+func pathIn(dir, path string) (string, bool) {
+	rest, err := filepath.Rel(dir, path)
+	return rest, err == nil && filepath.IsLocal(rest)
+}
+
+// brokenIn are the problems of the rule files of the place dir, of the folder they
+// are in, or of dir itself as one that cannot be read, each once.
+func brokenIn(problems []contract.Problem, dir string) []contract.Problem {
+	var in []contract.Problem
 	for _, problem := range problems {
-		// [IMPORTANT] The colon ends the name: a folder inside dir, or one whose name only starts the same, is another place.
-		ofPlace := strings.HasPrefix(problem, dir+": ") || namesPath(problem, filepath.Join(dir, filepath.Dir(rulesFolder)))
-		if ofPlace && !slices.Contains(in, problem) {
+		_, ofRules := pathIn(filepath.Join(dir, contract.FolderSettingsDir), problem.Path)
+		if (ofRules || problem.Path == dir) && !slices.Contains(in, problem) {
 			in = append(in, problem)
 		}
 	}
 	return in
-}
-
-// namesPath reports whether text names path or something in it, and not another
-// path that has the same letters in it.
-func namesPath(text, path string) bool {
-	before, after, found := strings.Cut(text, path)
-	return found && (before == "" || strings.HasSuffix(before, " ")) && (after == "" || strings.ContainsAny(after[:1], "/: "))
 }
 
 // ruledPlaces are the places of the Workspace w that have rules, or files of

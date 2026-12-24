@@ -49,7 +49,7 @@ func TestTheCatalogComesFromTheProvidersAndTheFiles(t *testing.T) {
 		t.Errorf("catalog = %s %s %q, want the file's default", c.DefaultModel, c.DefaultEffort, c.Problems)
 	}
 	writeFile(t, dir, contract.ModelsFile, `{`)
-	if c := r.catalogOf(); len(c.Problems) != 1 || !strings.Contains(c.Problems[0], contract.ModelsFile) || len(c.Models) != 4 {
+	if c := r.catalogOf(); len(c.Problems) != 1 || !strings.Contains(c.Problems[0].String(), contract.ModelsFile) || len(c.Models) != 4 {
 		t.Errorf("a broken models file gives problems %q and %d models", c.Problems, len(c.Models))
 	}
 }

@@ -12,7 +12,7 @@ type Store interface {
 	// servers, and the Pool goes on with those it has.
 	//
 	// [SECURITY] the person reads the problems but never the error, which can hold the address or the password of a database.
-	Load() (servers map[string]contract.MCPServer, problems []string, err error)
+	Load() (servers map[string]contract.MCPServer, problems []contract.Problem, err error)
 	// Put adds a definition, or replaces the one of its name whole.
 	Put(s contract.MCPServer) error
 	// Change changes the parts of a definition that c gives, and answers

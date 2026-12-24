@@ -3,6 +3,7 @@ package registry
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -35,11 +36,11 @@ func TestALinkOutOfAWorkspaceIsNotRead(t *testing.T) {
 	if len(snap.InstructionFiles) != 0 || len(snap.Skills) != 1 || snap.Skills[0].Name != "ours" || strings.Contains(rendered(snap), "secret") {
 		t.Errorf("a file outside is read: %+v and %+v", snap.InstructionFiles, snap.Skills)
 	}
-	want := []string{
-		filepath.Join(l.workspace, "AGENTS.md") + ": is a link that leads out of the folder, so it is not read",
-		filepath.Join(skills, "theirs", "SKILL.md") + ": is a link that leads out of the folder, so it is not read",
+	want := []contract.Problem{
+		{Path: filepath.Join(l.workspace, "AGENTS.md"), Why: errLeadsOut.Error()},
+		{Path: filepath.Join(skills, "theirs", "SKILL.md"), Why: errLeadsOut.Error()},
 	}
-	if len(snap.Problems) != 2 || snap.Problems[0] != want[0] || snap.Problems[1] != want[1] {
+	if !slices.Equal(snap.Problems, want) {
 		t.Errorf("problems = %q, want %q", snap.Problems, want)
 	}
 }

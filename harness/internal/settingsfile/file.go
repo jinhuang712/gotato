@@ -6,6 +6,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 )
 
 // File is one file of settings in the person's configuration directory.
@@ -30,7 +32,8 @@ func In(dir, name string) File {
 func (f File) Path() string { return f.path }
 
 // Read is what a file of JSON holds, nothing when it is not there. An error is
-// worded for the person: it names the file, and has no code.
+// worded for the person: it names the file, and has no code. The file and what is
+// wrong with it are apart in it, as a problem.FileError.
 func (f File) Read() (*Document, error) {
 	text, err := f.Text()
 	if err != nil {
@@ -46,7 +49,7 @@ func (f File) Text() ([]byte, error) {
 	}
 	text, err := os.ReadFile(f.path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("read %s: %w", f.path, err)
+		return nil, fmt.Errorf("read %s: %w", f.path, problem.FileError{Path: f.path, Err: err})
 	}
 	return text, nil
 }
@@ -55,7 +58,7 @@ func (f File) Text() ([]byte, error) {
 func (f File) parse(text []byte) (*Document, error) {
 	doc, err := parse(text)
 	if err != nil {
-		return nil, fmt.Errorf("%s does not parse: %w", f.path, err)
+		return nil, fmt.Errorf("%s %w", f.path, problem.FileError{Path: f.path, Err: fmt.Errorf("does not parse: %w", err)})
 	}
 	return doc, nil
 }

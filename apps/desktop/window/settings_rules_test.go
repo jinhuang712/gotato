@@ -239,15 +239,15 @@ func (r *rig) turn(name string) {
 
 // brokenSample is a broken rule file of every project, one of a folder and the
 // folder of another that is a link, as the Daemon lists them.
-func brokenSample() []string {
-	return []string{
-		"/Users/sam/.config/gotato/rules/tone.md: unclosed frontmatter",
-		workAlpha + "/.gotato/rules/deploy.md: is longer than 65536 bytes",
-		"/Users/sam/old/.gotato: must not be a symlink",
+func brokenSample() []contract.Problem {
+	return []contract.Problem{
+		{Path: "/Users/sam/.config/gotato/rules/tone.md", Why: "unclosed frontmatter"},
+		{Path: workAlpha + "/.gotato/rules/deploy.md", Why: "is longer than 65536 bytes"},
+		{Path: "/Users/sam/old/.gotato", Why: "must not be a symlink"},
 	}
 }
 
-const flawedFeature = "/Users/sam/.config/gotato/experimental.json: invalid JSON object"
+var flawedFeature = contract.Problem{Path: "/Users/sam/.config/gotato/experimental.json", Why: "invalid JSON object"}
 
 // The page names each broken file once with what is wrong with it, that of the
 // feature too, and says of no place that it has no rules while one is broken.
@@ -255,7 +255,7 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 	r := rulesRig(t, nil)
 	r.until("a page with no rule says so", func() bool { return r.shows("No rules yet") })
 	r.daemon.rules.mu.Lock()
-	r.daemon.rules.flawed = []string{flawedFeature}
+	r.daemon.rules.flawed = []contract.Problem{flawedFeature}
 	r.daemon.rules.mu.Unlock()
 	r.app.rules.reload()
 	r.until("the broken feature shows", func() bool { return r.shows("~/.config/gotato/experimental.json: invalid JSON object.") })
@@ -277,22 +277,33 @@ func TestTheRulesPageNamesBrokenFiles(t *testing.T) {
 	}
 }
 
-func TestAProblemOfAFileInWords(t *testing.T) {
-	for problem, want := range map[string]string{
-		"/a/.gotato/rules/x.md: unclosed frontmatter":                          "/a/.gotato/rules/x.md: unclosed frontmatter",
-		"/a/.gotato/rules/x.md: symlinked rule files are not allowed":          "/a/.gotato/rules/x.md: symlinked rule files are not allowed",
-		"/a/.gotato/rules/x.md: open /a/.gotato/rules/x.md: permission denied": "/a/.gotato/rules/x.md: permission denied",
-		"/a/.gotato/rules: permission denied":                                  "/a/.gotato/rules: permission denied",
-		"/a/.gotato: must not be a symlink":                                    "/a/.gotato: must not be a symlink",
+// A path is short on the page also when it holds a space or what parts a path
+// from its reason, and the reason stays as the Daemon gave it.
+func TestAPathOfAProblemIsShortWhateverItHolds(t *testing.T) {
+	r := rulesRig(t, nil)
+	r.daemon.rules.mu.Lock()
+	r.daemon.rules.broken = []contract.Problem{
+		{Path: "/Users/sam/My Notes/.gotato/rules/x.md", Why: "unclosed frontmatter"},
+		{Path: "/Users/sam/a: b/.gotato/rules/x.md", Why: "permission denied"},
+		{Path: "/Users/sam/a/.gotato", Why: "must not be a symlink"},
+		{Path: "/Users/samuel/.gotato", Why: "must not be a symlink"},
+		{Why: "the store is away"},
+	}
+	r.daemon.rules.mu.Unlock()
+	r.app.rules.reload()
+	r.until("the last problem shows", func() bool { return r.shows("the store is away.") })
+	for _, want := range []string{
+		"~/My Notes/.gotato/rules/x.md: unclosed frontmatter.", "~/a: b/.gotato/rules/x.md: permission denied.",
+		"~/a/.gotato: must not be a symlink.", "/Users/samuel/.gotato: must not be a symlink.", "the store is away.",
 	} {
-		if got := fileProblem(problem); got != want {
-			t.Errorf("%q = %q, want %q", problem, got, want)
+		if !slices.Contains(r.tt.Texts(), want) {
+			t.Errorf("the page does not show %q: %q", want, r.tt.Texts())
 		}
 	}
 }
 
 func TestSnapshotRules(t *testing.T) {
-	page := func(kept []contract.AtomicRuleInfo, broken ...string) *App {
+	page := func(kept []contract.AtomicRuleInfo, broken ...contract.Problem) *App {
 		a := settingsApp(pageRules, new([]string), new([]string))
 		a.spaces.list.hear(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{taxesSpace()}})
 		suggesting := contract.ExperimentalState{}
@@ -307,7 +318,7 @@ func TestSnapshotRules(t *testing.T) {
 	snap(t, "settings-rules-broken-narrow", 640, 480, page(keptSample(), brokenSample()...).View)
 	flawed := page(nil, brokenSample()...)
 	flawed.rules.learn(func(said rulesSaid) rulesSaid {
-		said.features.Problems = []string{flawedFeature}
+		said.features.Problems = []contract.Problem{flawedFeature}
 		return said
 	})
 	snap(t, "settings-rules-broken-only", snapWidth, snapHeight, flawed.View)

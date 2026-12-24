@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
 
@@ -36,7 +37,7 @@ func (s *Store) Get() contract.ExperimentalState {
 	}
 	doc, err := s.file.Read()
 	if err != nil {
-		return contract.ExperimentalState{Problems: []string{err.Error()}}
+		return contract.ExperimentalState{Problems: []contract.Problem{problem.Of(s.file.Path(), err)}}
 	}
 	return s.stateOf(doc)
 }
@@ -45,7 +46,7 @@ func (s *Store) Get() contract.ExperimentalState {
 // and a problem.
 func (s *Store) stateOf(doc *settingsfile.Document) (state contract.ExperimentalState) {
 	if _, err := doc.Decode(&state.Flags.Remember, keyRemember); err != nil {
-		state.Problems = []string{s.file.Path() + ": remember must be boolean"}
+		state.Problems = []contract.Problem{{Path: s.file.Path(), Why: "remember must be boolean"}}
 	}
 	return state
 }

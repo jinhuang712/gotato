@@ -3,7 +3,6 @@ package window
 import (
 	"path/filepath"
 	"slices"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -52,31 +51,16 @@ func (k *keptRules) rulesPage() {
 	})
 }
 
-// rulesProblems are what is wrong in the files the page shows, each once.
-func (k *keptRules) rulesProblems() []string {
-	var lines []string
+// rulesProblems are what is wrong in the files the page shows, each once and with
+// its path as short writes it.
+func (k *keptRules) rulesProblems() []contract.Problem {
+	var once []contract.Problem
 	for _, problem := range slices.Concat(k.Get().features.Problems, k.Get().Problems) {
-		if line := k.shortIn(fileProblem(problem)); !slices.Contains(lines, line) {
-			lines = append(lines, line)
+		if problem.Path = k.a.short(problem.Path); !slices.Contains(once, problem) {
+			once = append(once, problem)
 		}
 	}
-	return lines
-}
-
-// fileProblem is a problem of a file as the Daemon lists it, with the file
-// named once, before what is wrong with it.
-func fileProblem(problem string) string {
-	file, _, _ := strings.Cut(problem, ": ")
-	return problem[strings.LastIndex(problem, file):]
-}
-
-// shortIn is text with each path in it as short writes it.
-func (k *keptRules) shortIn(text string) string {
-	words := strings.Split(text, " ")
-	for i, word := range words {
-		words[i] = k.a.short(word)
-	}
-	return strings.Join(words, " ")
+	return once
 }
 
 // suggestRow builds the switch that lets the Agent suggest rules.

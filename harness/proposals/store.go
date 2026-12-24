@@ -6,7 +6,7 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 )
 
 // Store persists rule proposals under <DataDir>/rule_proposals.json (or in
@@ -39,7 +39,7 @@ func (s *Store) List(status string) (contract.RuleProposalList, error) {
 		return nil
 	})
 	if errors.Is(err, ErrInvalid) {
-		list.Problems = []string{refusal.Text(err)}
+		list.Problems = []contract.Problem{problem.Of(s.path(), err)}
 		return list, nil
 	}
 	slices.SortFunc(list.Proposals, func(a, b contract.RuleProposal) int {

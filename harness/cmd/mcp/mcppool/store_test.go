@@ -20,7 +20,7 @@ type memoryMCPStore struct {
 	loadErr error
 }
 
-func (s *memoryMCPStore) Load() (map[string]contract.MCPServer, []string, error) {
+func (s *memoryMCPStore) Load() (map[string]contract.MCPServer, []contract.Problem, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.loadErr != nil {
@@ -125,7 +125,7 @@ type aliasingMCPStore struct {
 	servers map[string]contract.MCPServer
 }
 
-func (s *aliasingMCPStore) Load() (map[string]contract.MCPServer, []string, error) {
+func (s *aliasingMCPStore) Load() (map[string]contract.MCPServer, []contract.Problem, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return maps.Clone(s.servers), nil, nil
@@ -221,10 +221,10 @@ func TestPoolStoreLoadFailurePreservesLiveServersAndSanitizesError(t *testing.T)
 		t.Fatalf("the outage changed the live servers: %d sets, was %d", len(during), len(before))
 	}
 	list := p.List()
-	if len(list.Servers) != 1 || len(list.Problems) != 1 || list.Problems[0] != "mcp store is unavailable" {
+	if len(list.Servers) != 1 || len(list.Problems) != 1 || list.Problems[0] != (contract.Problem{Why: "mcp store is unavailable"}) {
 		t.Fatalf("List during outage = %+v, want 1 kept server and sanitized problem", list)
 	}
-	if strings.Contains(strings.Join(list.Problems, " "), "topsecret") || strings.Contains(strings.Join(list.Problems, " "), "db.internal") {
+	if strings.Contains(list.Problems[0].Why, "topsecret") || strings.Contains(list.Problems[0].Why, "db.internal") {
 		t.Fatalf("List leaked raw backend error: %v", list.Problems)
 	}
 	if _, err := p.Put(contract.MCPServer{Name: "second", URL: srv.URL}); err == nil || errors.Is(err, ErrNotFound) {
@@ -248,7 +248,7 @@ func TestAPoolOverAStoreNamesNoFile(t *testing.T) {
 	if !errors.Is(err, ErrNotFound) || strings.Contains(err.Error(), contract.MCPFile) {
 		t.Errorf("Check = %v, want no such server and no file", err)
 	}
-	if list := p.List(); len(list.Problems) != 1 || strings.Contains(list.Problems[0], contract.MCPFile) || !strings.Contains(list.Problems[0], `"both"`) {
+	if list := p.List(); len(list.Problems) != 1 || strings.Contains(list.Problems[0].String(), contract.MCPFile) || !strings.Contains(list.Problems[0].Why, `"both"`) {
 		t.Errorf("problems = %q, want one that names the server and no file", list.Problems)
 	}
 }

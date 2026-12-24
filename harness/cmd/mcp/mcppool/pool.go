@@ -70,7 +70,7 @@ type Pool struct {
 
 	mu       sync.Mutex
 	defs     map[string]contract.MCPServer
-	problems []string
+	problems []contract.Problem
 	// read is set by the first read of the definitions, and untold by each
 	// later one that found another configuration, until the Clients are told or
 	// TakeChanged.
@@ -124,7 +124,7 @@ func (p *Pool) OnChange(changed func()) {
 // were.
 type definitions struct {
 	servers  map[string]contract.MCPServer
-	problems []string
+	problems []contract.Problem
 	err      error
 }
 
@@ -135,7 +135,7 @@ func (p *Pool) load() definitions {
 	if err != nil && len(problems) == 0 {
 		// [SECURITY] the error of a database can hold its address and its password; it goes to the log and not to the person.
 		log.Printf("mcppool: load mcp store: %v", err)
-		out.problems = []string{"mcp store is unavailable"}
+		out.problems = []contract.Problem{{Why: "mcp store is unavailable"}}
 	}
 	for _, name := range slices.Sorted(maps.Keys(kept)) {
 		label := fmt.Sprintf("the MCP server %q", name)
@@ -143,10 +143,12 @@ func (p *Pool) load() definitions {
 		s.Name = name
 		s, err := checked(s)
 		if err != nil {
-			out.problems = append(out.problems, label+": "+err.Error())
+			out.problems = append(out.problems, contract.Problem{Path: p.path, Why: label + ": " + err.Error()})
 			continue
 		}
-		out.problems = append(out.problems, credentialWarnings(label, s)...)
+		for _, warning := range credentialWarnings(label, s) {
+			out.problems = append(out.problems, contract.Problem{Path: p.path, Why: warning})
+		}
 		out.servers[name] = s
 	}
 	return out

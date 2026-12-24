@@ -103,7 +103,7 @@ func TestRulesOfEverywhereSayWhichFileIsBroken(t *testing.T) {
 		t.Fatalf("the problems are %q, want one of each broken file", list.Problems)
 	}
 	for _, path := range broken {
-		if !slices.ContainsFunc(list.Problems, func(p string) bool { return strings.HasPrefix(p, path+": ") }) {
+		if !slices.ContainsFunc(list.Problems, func(p contract.Problem) bool { return p.Path == path }) {
 			t.Errorf("the problems %q do not name %s", list.Problems, path)
 		}
 	}
@@ -121,7 +121,7 @@ func TestRulesOfEverywhereSayThatTheWorkspacesCannotBeRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Problems) != 1 || !strings.Contains(list.Problems[0], contract.WorkspacesDir) {
+	if len(list.Problems) != 1 || !strings.Contains(list.Problems[0].Path, contract.WorkspacesDir) {
 		t.Errorf("the problems are %q, want one that names the Workspaces", list.Problems)
 	}
 }

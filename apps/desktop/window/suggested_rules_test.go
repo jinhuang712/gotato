@@ -28,7 +28,7 @@ type fakeRules struct {
 	// kept are the rules of every place, broken what is wrong in their files and
 	// flawed in the one of the feature, and turned what the person switched.
 	kept           []contract.AtomicRuleInfo
-	broken, flawed []string
+	broken, flawed []contract.Problem
 	turned         []string
 	// gate, when a test sets it, holds each switch until it is closed.
 	gate chan struct{}

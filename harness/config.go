@@ -81,7 +81,7 @@ type Config struct {
 	Registry Registry
 	// Problems is what is wrong with the person's files beside those that
 	// Models and Registry read, for a Catalog. Nil is nothing.
-	Problems func() []string
+	Problems func() []contract.Problem
 	// Attachments persists and describes files carried by messages. When nil,
 	// Harness uses a local-disk store over FilesDir and DescribeFile.
 	Attachments AttachmentStore

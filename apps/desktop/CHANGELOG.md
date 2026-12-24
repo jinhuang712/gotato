@@ -168,6 +168,8 @@ A model that is connected while the window is open has its size in Settings and 
 
 `Default` in a size box asks once, and a mistyped size leaves the page once it is put right. The folder of a Workspace that you add or remove changes alone, so one that the Agent added meanwhile stays.
 
+The path of a broken file is short everywhere in Settings, also one with a space in it and that of `mcp.json`, and the view of a Workspace names a file by its place in the Workspace.
+
 <a id="desktop-changelog-inspection"></a>
 ### Inspection
 

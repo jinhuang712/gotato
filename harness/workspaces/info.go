@@ -1,9 +1,11 @@
 package workspaces
 
 import (
+	"path/filepath"
 	"slices"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 )
 
 // List answers GET RouteWorkspaces: every Workspace by name, with what could
@@ -39,7 +41,7 @@ func readInfo(w Workspace) contract.WorkspaceInfo {
 	rules, err := readRules(w.Dir)
 	info.Rules = rules
 	if err != nil {
-		info.Problems = append(slices.Clip(info.Problems), err.Error())
+		info.Problems = append(slices.Clip(info.Problems), problem.Of(filepath.Join(w.Dir, rulesFile), err))
 	}
 	return info
 }

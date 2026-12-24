@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
@@ -52,14 +53,15 @@ func (e fileEntry) server(name string) contract.MCPServer {
 
 // Load implements Store. An entry that cannot be read is a problem, and the
 // others still count.
-func (f fileStore) Load() (servers map[string]contract.MCPServer, problems []string, err error) {
+func (f fileStore) Load() (servers map[string]contract.MCPServer, problems []contract.Problem, err error) {
+	path := f.file.Path()
 	keys, entries, err := f.read()
 	if err != nil {
-		return nil, []string{err.Error()}, refusal.Of(ErrInvalid, "%v", err)
+		return nil, []contract.Problem{problem.Of(path, err)}, refusal.Of(ErrInvalid, "%v", err)
 	}
 	for _, key := range slices.Sorted(maps.Keys(keys)) {
 		if key != keyServers {
-			problems = append(problems, fmt.Sprintf("%s: the key %q is not read", contract.MCPFile, key))
+			problems = append(problems, contract.Problem{Path: path, Why: fmt.Sprintf("the key %q is not read", key)})
 		}
 	}
 	servers = make(map[string]contract.MCPServer, len(entries))
@@ -68,10 +70,10 @@ func (f fileStore) Load() (servers map[string]contract.MCPServer, problems []str
 		if err == nil {
 			servers[name] = entry.server(name)
 		} else {
-			unread = append(unread, err.Error())
+			unread = append(unread, err)
 		}
-		for _, problem := range unread {
-			problems = append(problems, fmt.Sprintf("%s: the server %q: %s", contract.MCPFile, name, problem))
+		for _, wrong := range unread {
+			problems = append(problems, contract.Problem{Path: path, Why: fmt.Sprintf("the server %q: %v", name, wrong)})
 		}
 	}
 	return servers, problems, nil
@@ -83,31 +85,34 @@ func (f fileStore) read() (keys, entries map[string]json.RawMessage, err error) 
 	if err != nil {
 		return nil, nil, err
 	}
+	named := func(err error) error {
+		return fmt.Errorf("%s: %w", contract.MCPFile, problem.FileError{Path: f.file.Path(), Err: err})
+	}
 	if _, err := doc.Decode(&keys); err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", contract.MCPFile, err)
+		return nil, nil, named(err)
 	}
 	if _, err := doc.Decode(&entries, keyServers); err != nil {
-		return nil, nil, fmt.Errorf("%s: %w", contract.MCPFile, err)
+		return nil, nil, named(err)
 	}
 	return keys, entries, nil
 }
 
-// readEntry reads one entry. An unknown key is a problem and the entry still
-// counts; with an error it does not.
-func readEntry(raw json.RawMessage) (entry fileEntry, problems []string, err error) {
+// readEntry reads one entry. An unknown key is named in unread and the entry
+// still counts; with an error it does not.
+func readEntry(raw json.RawMessage) (entry fileEntry, unread []error, err error) {
 	var keys map[string]json.RawMessage
 	if json.Unmarshal(raw, &keys) != nil {
 		return fileEntry{}, nil, errors.New("it is not an object")
 	}
 	for _, key := range slices.Sorted(maps.Keys(keys)) {
 		if !slices.Contains(entryKeys, key) {
-			problems = append(problems, fmt.Sprintf("the key %q is not read", key))
+			unread = append(unread, fmt.Errorf("the key %q is not read", key))
 		}
 	}
 	if err := json.Unmarshal(raw, &entry); err != nil {
-		return fileEntry{}, problems, fmt.Errorf("it cannot be read: %w", err)
+		return fileEntry{}, unread, fmt.Errorf("it cannot be read: %w", err)
 	}
-	return entry, problems, checkType(entry.Type, kindOf(entry.server("")))
+	return entry, unread, checkType(entry.Type, kindOf(entry.server("")))
 }
 
 // typeKinds are the values an entry's type may have, and the kind each says.

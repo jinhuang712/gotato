@@ -76,19 +76,19 @@ func (s *Store) spell(dir string) string {
 
 // folderList reads the folders of a list, each once: two spellings of one
 // folder, such as "~/Downloads", its absolute path and a link to it, are one.
-// What cannot be read is named in problems and left out.
-func (s *Store) folderList(raw []string) (list []Folder, problems []string) {
+// What cannot be read is named in wrong and left out.
+func (s *Store) folderList(raw []string) (list []Folder, wrong []error) {
 	for _, one := range raw {
 		f, err := s.folderOf(one)
 		if err != nil {
-			problems = append(problems, err.Error())
+			wrong = append(wrong, err)
 			continue
 		}
 		if !slices.ContainsFunc(list, func(other Folder) bool { return other.Dir == f.Dir }) {
 			list = append(list, f)
 		}
 	}
-	return list, problems
+	return list, wrong
 }
 
 // paths are the Path of each folder.

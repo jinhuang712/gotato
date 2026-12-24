@@ -23,7 +23,7 @@ type spaceChange struct {
 type fakeSpaces struct {
 	mu       sync.Mutex
 	list     []contract.WorkspaceInfo
-	problems []string
+	problems []contract.Problem
 	// skills are the skills a Catalog of a directory lists.
 	skills  map[string][]contract.SkillInfo
 	changes []spaceChange

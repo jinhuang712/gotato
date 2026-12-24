@@ -85,7 +85,7 @@ func TestDirRejectsSymlinkEscapes(t *testing.T) {
 	if len(found) != 0 {
 		t.Fatalf("found symlinked rule: %+v", found)
 	}
-	if len(problems) == 0 || !strings.Contains(problems[0], "symlink") {
+	if len(problems) == 0 || !strings.Contains(problems[0].Why, "symlink") {
 		t.Fatalf("expected symlink problem, got %v", problems)
 	}
 	_, err := rulesOf(t, LayerWorkspace, ws).Save("escape", AnyRevision, Rule{Required: true, Priority: PriorityNormal, Enabled: true, Body: "overwrite"})

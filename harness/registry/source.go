@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -43,7 +44,7 @@ type WorkspaceData struct {
 	// which the model reads itself before it works there.
 	Folders []string
 	// Problems are what could not be read.
-	Problems []string
+	Problems []contract.Problem
 }
 
 // Source describes the workspaces a Registry compiles.

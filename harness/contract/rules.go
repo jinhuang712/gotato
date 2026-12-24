@@ -35,7 +35,7 @@ type ExperimentalFlags struct {
 // ExperimentalState is the answer of GET and POST RouteExperimental.
 type ExperimentalState struct {
 	Flags    ExperimentalFlags `json:"flags"`
-	Problems []string          `json:"problems,omitempty"`
+	Problems []Problem         `json:"problems,omitempty"`
 }
 
 // SetExperimental is the body of POST RouteExperimental. Nil fields stay unchanged.
@@ -70,7 +70,7 @@ type AtomicRuleInfo struct {
 type AtomicRuleList struct {
 	Workspace string           `json:"workspace,omitempty"`
 	Rules     []AtomicRuleInfo `json:"rules"`
-	Problems  []string         `json:"problems,omitempty"`
+	Problems  []Problem        `json:"problems,omitempty"`
 }
 
 // SaveRule is the body of POST RouteRules for creating or updating one atomic rule.
@@ -137,7 +137,7 @@ type RuleProposal struct {
 // RuleProposalList is the answer of GET RouteRuleProposals.
 type RuleProposalList struct {
 	Proposals []RuleProposal `json:"proposals"`
-	Problems  []string       `json:"problems,omitempty"`
+	Problems  []Problem      `json:"problems,omitempty"`
 }
 
 // ApproveProposal carries optional user edits when approving a pending proposal.

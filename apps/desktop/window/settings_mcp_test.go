@@ -166,9 +166,9 @@ func TestTheMCPPageSaysHowEachServerStands(t *testing.T) {
 // right still show.
 func TestTheMCPPageSaysWhatIsWrongInTheFile(t *testing.T) {
 	list := mcpSample()
-	list.Problems = []string{`mcp.json: "old" has neither a command nor a url`}
+	list.Problems = []contract.Problem{{Path: list.Path, Why: `"old" has neither a command nor a url`}}
 	r := mcpRig(t, list)
-	if !r.tt.HasExactText(list.Problems[0]+".") || !r.tt.HasExactText("github") {
+	if !r.tt.HasExactText(`mcp.json: "old" has neither a command nor a url.`) || !r.tt.HasExactText("github") {
 		t.Errorf("the page shows %q", r.tt.Texts())
 	}
 }

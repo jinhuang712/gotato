@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
@@ -181,7 +182,7 @@ func (f *signInFile) change(edit func(*signInRecord)) (signInRecord, error) {
 func (f *signInFile) parse(text []byte) (signInRecord, error) {
 	var r signInRecord
 	if len(text) > 0 && json.Unmarshal(text, &r) != nil {
-		return signInRecord{}, fmt.Errorf("read %s: %w", f.file.Path(), errUnparsed)
+		return signInRecord{}, fmt.Errorf("read %s: %w", f.file.Path(), problem.FileError{Path: f.file.Path(), Err: errUnparsed})
 	}
 	return r, nil
 }

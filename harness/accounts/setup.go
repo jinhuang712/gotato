@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
 )
@@ -26,8 +27,10 @@ type setup struct {
 	// connected.
 	chosen choice
 	// token is the access token of the sign-in with ChatGPT, "" without one.
-	token    string
-	problems []string
+	token string
+	// problems and modelsFile are those of stated.
+	problems   []contract.Problem
+	modelsFile string
 	// unknown and unknownKeys are those of stated.
 	unknown, unknownKeys error
 }
@@ -36,15 +39,15 @@ type setup struct {
 // it asks for only of the providers connected, added or named by also. api is
 // where the plan of ChatGPT is reached.
 func newSetup(src catalog.Source, st stated, api string, also ...string) *setup {
-	s := &setup{settings: st.settings, problems: st.problems, unknown: st.unknown, unknownKeys: st.unknownKeys}
+	s := &setup{settings: st.settings, problems: st.problems, modelsFile: st.modelsFile, unknown: st.unknown, unknownKeys: st.unknownKeys}
 	providers, err := providersOf(src, st, api, also)
 	if err != nil {
-		s.problems = append(s.problems, err.Error())
+		s.problems = append(s.problems, problem.Of("", err))
 	}
 	for _, id := range slices.Sorted(maps.Keys(providers)) {
 		p := providers[id]
 		if !p.Wire.Known() || p.Endpoint == "" {
-			s.problems = append(s.problems, fmt.Sprintf("%s: the provider %s names no known wire and endpoint", contract.ModelsFile, id))
+			s.addFlawf("the provider %s names no known wire and endpoint", id)
 			continue
 		}
 		key := st.keys.of(p.Env...)
@@ -54,28 +57,31 @@ func newSetup(src catalog.Source, st stated, api string, also ...string) *setup 
 		}
 		s.providers = append(s.providers, provider.NewAccount(id, p, key))
 	}
-	s.problems = append(s.problems, st.settings.flaws()...)
+	s.addFlaws()
 	s.choose()
 	return s
 }
 
-// flaws are the problems of what the models file states of providers: a
+// addFlawf adds a problem of what the models file states.
+func (s *setup) addFlawf(format string, args ...any) {
+	s.problems = append(s.problems, contract.Problem{Path: s.modelsFile, Why: fmt.Sprintf(format, args...)})
+}
+
+// addFlaws adds the problems of what the models file states of providers: a
 // model with an unknown wire of its own, to which no Run can be sent, and a
 // key variable the key file cannot hold.
-func (s settings) flaws() []string {
-	var problems []string
-	for _, id := range slices.Sorted(maps.Keys(s.Providers)) {
-		stated := s.Providers[id]
+func (s *setup) addFlaws() {
+	for _, id := range slices.Sorted(maps.Keys(s.settings.Providers)) {
+		stated := s.settings.Providers[id]
 		if stated.Key != "" && checkVariable(stated.Key) != nil {
-			problems = append(problems, fmt.Sprintf("%s: the provider %s keeps its key under %q, which is not a variable's name", contract.ModelsFile, id, stated.Key))
+			s.addFlawf("the provider %s keeps its key under %q, which is not a variable's name", id, stated.Key)
 		}
 		for _, name := range slices.Sorted(maps.Keys(stated.Models)) {
 			if wire := stated.Models[name].Wire; wire != "" && !wire.Known() {
-				problems = append(problems, fmt.Sprintf("%s: the model %s/%s names no known wire", contract.ModelsFile, id, name))
+				s.addFlawf("the model %s/%s names no known wire", id, name)
 			}
 		}
 	}
-	return problems
 }
 
 // providersOf is every provider of src with the facts of the models file put
@@ -112,12 +118,12 @@ func (s *setup) choose() {
 		return
 	}
 	if len(s.settings.Show) > 0 && len(s.shown()) == 0 && s.connected() {
-		s.problems = append(s.problems, contract.ModelsFile+": "+keyShow+" names only models of providers that are not connected, so the newest models of the connected ones are offered")
+		s.addFlawf("%s names only models of providers that are not connected, so the newest models of the connected ones are offered", keyShow)
 	}
 	stated := s.settings.Default
 	found, ok := s.connectedModel(stated.Model)
 	if !ok && stated.Model != "" {
-		s.problems = append(s.problems, fmt.Sprintf("%s: the default model %s is not offered", contract.ModelsFile, stated.Model))
+		s.addFlawf("the default model %s is not offered", stated.Model)
 	}
 	if !ok {
 		found, ok = s.find(cheapest(s.offered()))

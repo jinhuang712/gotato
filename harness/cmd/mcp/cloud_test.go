@@ -27,7 +27,7 @@ type sharedServers struct {
 	servers map[string]contract.MCPServer
 }
 
-func (s *sharedServers) Load() (map[string]contract.MCPServer, []string, error) {
+func (s *sharedServers) Load() (map[string]contract.MCPServer, []contract.Problem, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return maps.Clone(s.servers), nil, nil

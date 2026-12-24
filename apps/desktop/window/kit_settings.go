@@ -6,6 +6,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The sizes of a page of Settings, in points.
@@ -197,13 +199,13 @@ func field(key string, value *ui.Signal[string], placeholder string) *ui.TextInp
 
 // pageProblems builds what the last calls of a page could not do, and what is
 // wrong in its files, in red.
-func pageProblems(failed []*ui.Signal[string], inFiles func() []string) {
+func pageProblems(failed []*ui.Signal[string], inFiles func() []contract.Problem) {
 	bad := s.Of(s.FontSize(sizeCaption), s.TextColor(colors.bad), s.MaxLines(2), s.Padding(0, rowEnd, gapLoose, rowStart))
 	for _, problem := range failed {
 		ui.Show(func() bool { return problem.Get() != "" }, func() { ui.Text(problem.Get).Style(bad) })
 	}
-	ui.For(inFiles, func(problem string) string { return problem }, func(problem string) {
-		ui.Text(sentence(problem)).Style(bad)
+	ui.For(inFiles, contract.Problem.String, func(problem contract.Problem) {
+		ui.Text(sentence(problem.String())).Style(bad)
 	})
 }
 

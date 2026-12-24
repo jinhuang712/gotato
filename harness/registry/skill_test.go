@@ -45,7 +45,7 @@ func TestASkillThatIsLeftOutIsAProblem(t *testing.T) {
 		"---\nname: a\ndescription: \"open\n---\nbody": "description: ",
 	} {
 		snap, got := skillOf(t, content)
-		if got.Name != "" || len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0], why) || !strings.Contains(snap.Problems[0], "SKILL.md: ") {
+		if got.Name != "" || len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0].Why, why) || filepath.Base(snap.Problems[0].Path) != "SKILL.md" {
 			t.Errorf("%q: skill %+v and the problems %q, want one with %q", content, got, snap.Problems, why)
 		}
 	}

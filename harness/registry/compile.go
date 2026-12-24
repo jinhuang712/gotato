@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -80,7 +82,7 @@ func (s *Snapshot) addRules(files []rules.File) {
 		rule, err := file.Rule()
 		// [DATA-LOSS] a rule that cannot be read is named, so the person sees why it does not hold.
 		if err != nil {
-			s.Problems = append(s.Problems, problemOf(file.Path, err))
+			s.Problems = append(s.Problems, file.Problem(err))
 			continue
 		}
 		s.Rules = append(s.Rules, rule)
@@ -104,12 +106,12 @@ func (s *Snapshot) addSkills(docs []SkillDoc) {
 	s.SkillVersions = map[string]string{}
 	for _, d := range docs {
 		if err := d.check(); err != nil {
-			s.Problems = append(s.Problems, problemOf(d.Path, err))
+			s.Problems = append(s.Problems, problem.Of(d.Path, err))
 			continue
 		}
 		if i := slices.IndexFunc(s.Skills, func(old Skill) bool { return old.Name == d.Name }); i >= 0 {
 			if old := s.Skills[i]; old.Layer == d.Layer {
-				s.Problems = append(s.Problems, fmt.Sprintf("%s: a skill named %q is already at %s", d.Path, d.Name, old.Path))
+				s.Problems = append(s.Problems, contract.Problem{Path: d.Path, Why: fmt.Sprintf("a skill named %q is already at %s", d.Name, old.Path)})
 			}
 			continue
 		}

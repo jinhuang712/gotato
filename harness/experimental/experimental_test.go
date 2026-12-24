@@ -83,14 +83,14 @@ func TestAProblemIsToldAfterAChangeToo(t *testing.T) {
 	}
 	s := New(dir)
 	state, err := s.Set(contract.SetExperimental{})
-	if err != nil || len(state.Problems) != 1 || !strings.HasPrefix(state.Problems[0], path+": remember ") {
+	if err != nil || len(state.Problems) != 1 || state.Problems[0].Path != path || !strings.HasPrefix(state.Problems[0].Why, "remember ") {
 		t.Errorf("Set = %+v, %v, want the problem of the flag", state, err)
 	}
 	for text, want := range map[string]string{"{": "unexpected end", "null": "null"} {
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if got := s.Get().Problems; len(got) != 1 || !strings.Contains(got[0], want) {
+		if got := s.Get().Problems; len(got) != 1 || !strings.Contains(got[0].String(), want) {
 			t.Errorf("the problems of %s are %q, want %q", text, got, want)
 		}
 	}

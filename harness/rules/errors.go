@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -28,7 +29,7 @@ func at(path string, err error) error {
 		return err
 	}
 	if errors.Is(err, ErrInvalid) {
-		return invalid("%s: %s", path, refusal.Text(err))
+		return problem.Refusal(ErrInvalid, path, err)
 	}
-	return fmt.Errorf("%s: %w", path, err)
+	return fmt.Errorf("%s: %w", path, problem.FileError{Path: path, Err: err})
 }

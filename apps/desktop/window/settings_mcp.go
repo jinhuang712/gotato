@@ -3,6 +3,7 @@ package window
 import (
 	"cmp"
 	"path/filepath"
+	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -71,5 +72,13 @@ func mcpDraft(file string) string {
 	return "Help me set up or change an MCP server in " + file + ". Ask what I want to connect or change first."
 }
 
-// problems are what is wrong in the files the servers are listed in.
-func (v *mcpView) problems() []string { return v.list.Get().Problems }
+// problems are what is wrong in the file the servers are listed in, which goes by
+// its name alone.
+func (v *mcpView) problems() []contract.Problem {
+	list := v.list.Get()
+	problems := slices.Clone(list.Problems)
+	for i, problem := range problems {
+		problems[i] = problemUnder(problem, filepath.Dir(list.Path))
+	}
+	return problems
+}

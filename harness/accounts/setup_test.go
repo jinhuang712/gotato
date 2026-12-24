@@ -153,7 +153,7 @@ func TestAListOfUnconnectedModelsCountsAsNone(t *testing.T) {
 	if got := ids(s.offered()); !slices.Equal(got, []string{"anthropic/a5", "anthropic/a4", "anthropic/a3", "anthropic/a2"}) || s.chosen.Model == "" {
 		t.Errorf("offered = %v, default %q; want the newest of the connected provider", got, s.chosen.Model)
 	}
-	if len(s.problems) != 1 || !strings.Contains(s.problems[0], "show") {
+	if len(s.problems) != 1 || !strings.Contains(s.problems[0].Why, "show") {
 		t.Errorf("problems = %q, want one of the list", s.problems)
 	}
 }
@@ -167,7 +167,7 @@ func TestABrokenModelsFileIsAProblem(t *testing.T) {
 	write(t, dir, contract.ModelsFile, `{"default": `)
 	a := accountsIn(t, dir)
 	now := a.Catalog()
-	if len(now.Problems) != 1 || !strings.Contains(now.Problems[0], contract.ModelsFile) {
+	if len(now.Problems) != 1 || !strings.Contains(now.Problems[0].Path, contract.ModelsFile) {
 		t.Errorf("problems = %q, want one naming %s", now.Problems, contract.ModelsFile)
 	}
 	if !now.KeySet || now.DefaultModel != "" || len(now.Models) != 0 {
@@ -200,7 +200,7 @@ func TestAModelsFileInTheMiddleOfAnEditKeepsWhatItSaid(t *testing.T) {
 	for name, broken := range map[string]string{"a comma after the end": good + ",", "a value of another form": `{"providers": "none"}`} {
 		write(t, dir, contract.ModelsFile, broken)
 		now := a.Catalog()
-		if len(now.Problems) != 1 || !strings.Contains(now.Problems[0], contract.ModelsFile) {
+		if len(now.Problems) != 1 || !strings.Contains(now.Problems[0].Path, contract.ModelsFile) {
 			t.Errorf("%s: problems = %q, want one naming %s", name, now.Problems, contract.ModelsFile)
 		}
 		if now.DefaultModel != "mine/m" || !slices.Equal(ids(now.Models), ids(before.Models)) || a.SoftCeiling("mine/m") != 9000 || a.Scenarios()["search"].Effort != "low" {
@@ -249,7 +249,7 @@ func TestAKeyTheModelsFileDoesNotStateIsAProblem(t *testing.T) {
 			write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
 			write(t, dir, contract.ModelsFile, tc.file)
 			s := setupIn(testCatalog(), dir, env{}.get)
-			if len(s.problems) != 1 || !strings.Contains(s.problems[0], contract.ModelsFile) || !strings.Contains(s.problems[0], `"`+tc.key+`"`) {
+			if len(s.problems) != 1 || s.problems[0].Path != filepath.Join(dir, contract.ModelsFile) || !strings.Contains(s.problems[0].Why, `"`+tc.key+`"`) {
 				t.Errorf("problems = %q, want one that names %s and the key %q", s.problems, contract.ModelsFile, tc.key)
 			}
 			if found, ok := s.find("anthropic/a1"); !ok || found.Window != 9000 {
@@ -267,7 +267,7 @@ func TestAModelOfTheModelsFileWithAnUnknownWireIsAProblem(t *testing.T) {
 	write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\n")
 	write(t, dir, contract.ModelsFile, `{"providers": {"anthropic": {"models": {"a1": {"wire": "openai"}, "a2": {"wire": "openai-responses"}}}}}`)
 	s := setupIn(testCatalog(), dir, env{}.get)
-	if len(s.problems) != 1 || !strings.Contains(s.problems[0], contract.ModelsFile) || !strings.Contains(s.problems[0], "anthropic/a1") {
+	if len(s.problems) != 1 || s.problems[0].Path != filepath.Join(dir, contract.ModelsFile) || !strings.Contains(s.problems[0].Why, "anthropic/a1") {
 		t.Errorf("problems = %q, want one that names %s and the model anthropic/a1", s.problems, contract.ModelsFile)
 	}
 }

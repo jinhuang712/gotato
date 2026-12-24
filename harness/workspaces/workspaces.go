@@ -25,6 +25,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 )
@@ -79,7 +80,7 @@ type Workspace struct {
 	Dir     string
 	Folders []Folder
 	// Problems are what could not be read of its files.
-	Problems []string
+	Problems []contract.Problem
 	// Unknown is why nothing is known of its name and its folders, the refusal
 	// of what works with them: its workspace.json cannot be read, and never
 	// was. It is nil once it was, and what the file said last then stays.
@@ -114,7 +115,7 @@ func (s *Store) Find(dir string) (Workspace, bool) {
 // Scan lists every Workspace by name. One whose workspace.json cannot be read
 // is listed too, with its problem, so it never hides the others; problems are
 // what keeps the directory itself from being read.
-func (s *Store) Scan() (list []Workspace, problems []string) {
+func (s *Store) Scan() (list []Workspace, problems []contract.Problem) {
 	if s.root == "" {
 		return nil, nil
 	}
@@ -123,7 +124,7 @@ func (s *Store) Scan() (list []Workspace, problems []string) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, []string{err.Error()}
+		return nil, []contract.Problem{problem.Of(s.root, err)}
 	}
 	for _, entry := range entries {
 		if !entry.IsDir() {
@@ -151,7 +152,7 @@ func (s *Store) Get(id string) (Workspace, error) {
 	w := Workspace{ID: id, Name: id, Dir: filepath.Join(s.root, id)}
 	now := s.lastOf(id).Read(func() (*settingsfile.Document, error) { return s.readSettings(id) })
 	if now.Problem != nil {
-		w.Problems = []string{now.Problem.Error()}
+		w.Problems = []contract.Problem{problem.Of(s.settings(id).Path(), now.Problem)}
 	}
 	if w.Unknown = now.Unknown; w.Unknown == nil {
 		s.fill(&w, now.Value)
@@ -168,7 +169,8 @@ func (s *Store) readSettings(id string) (*settingsfile.Document, error) {
 	}
 	var folders []json.RawMessage
 	if _, err := doc.Decode(&folders, keyFolders); err != nil {
-		return nil, fmt.Errorf("%s: %w", s.settings(id).Path(), err)
+		path := s.settings(id).Path()
+		return nil, fmt.Errorf("%s: %w", path, problem.FileError{Path: path, Err: err})
 	}
 	return doc, nil
 }
@@ -215,28 +217,33 @@ func (s *Store) settings(id string) settingsfile.File {
 
 // fill reads the name and the folders of a document into w.
 func (s *Store) fill(w *Workspace, doc *settingsfile.Document) {
+	path := s.settings(w.ID).Path()
+	wrong := func(err error) { w.Problems = append(w.Problems, problem.Of(path, err)) }
 	var name string
 	if raw := doc.Get(keyName); raw != nil {
 		if err := json.Unmarshal(raw, &name); err != nil {
-			w.Problems = append(w.Problems, fmt.Sprintf("the name in %s is not text", contract.WorkspaceFile))
+			wrong(errors.New("the name is not text"))
 		}
 	}
 	if name = oneLine(name); name != "" {
 		w.Name = name
 	} else {
-		w.Problems = append(w.Problems, fmt.Sprintf("%s names no Workspace; its directory name stands in", contract.WorkspaceFile))
+		wrong(errors.New("names no Workspace; its directory name stands in"))
 	}
-	raw, problems := rawFolders(doc)
-	folders, more := s.folderList(raw)
-	w.Folders, w.Problems = folders, append(append(w.Problems, problems...), more...)
+	raw, noText := rawFolders(doc)
+	folders, unread := s.folderList(raw)
+	w.Folders = folders
+	for _, err := range slices.Concat(noText, unread) {
+		wrong(err)
+	}
 }
 
 // oneLine is a name on one line, with its spaces single.
 func oneLine(name string) string { return strings.Join(strings.Fields(name), " ") }
 
 // rawFolders reads the list of folders of a document, as written. What is not
-// text is named in problems and left out.
-func rawFolders(doc *settingsfile.Document) (raw, problems []string) {
+// text is named in wrong and left out.
+func rawFolders(doc *settingsfile.Document) (raw []string, wrong []error) {
 	var items []any
 	// The document was read with its folders a list, or none.
 	_, _ = doc.Decode(&items, keyFolders)
@@ -244,8 +251,8 @@ func rawFolders(doc *settingsfile.Document) (raw, problems []string) {
 		if text, ok := item.(string); ok {
 			raw = append(raw, text)
 		} else {
-			problems = append(problems, fmt.Sprintf("a folder in %s is not text: %v", contract.WorkspaceFile, item))
+			wrong = append(wrong, fmt.Errorf("a folder is not text: %v", item))
 		}
 	}
-	return raw, problems
+	return raw, wrong
 }

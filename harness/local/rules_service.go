@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
@@ -24,7 +25,7 @@ type localRules struct {
 func (r *localRules) List(workspace string) contract.AtomicRuleList {
 	snap, err := r.reg.Current(workspace)
 	if err != nil {
-		return contract.AtomicRuleList{Workspace: workspace, Rules: []contract.AtomicRuleInfo{}, Problems: []string{refusal.Text(err)}}
+		return contract.AtomicRuleList{Workspace: workspace, Rules: []contract.AtomicRuleInfo{}, Problems: []contract.Problem{problem.Of("", err)}}
 	}
 	items := make([]contract.AtomicRuleInfo, len(snap.Rules))
 	for i, rule := range snap.Rules {
@@ -58,7 +59,7 @@ func (r *localRules) Everywhere(folders []string) contract.AtomicRuleList {
 
 // namedPlaces are the directories of the named Workspaces, then the folders they
 // bind.
-func (r *localRules) namedPlaces() (places, problems []string) {
+func (r *localRules) namedPlaces() (places []string, problems []contract.Problem) {
 	spaces, problems := r.named.Scan()
 	var bound []string
 	for _, w := range spaces {
@@ -72,7 +73,7 @@ func (r *localRules) namedPlaces() (places, problems []string) {
 func addRules(list *contract.AtomicRuleList, layer rules.Layer, folder string) {
 	dir, err := rules.DirOf(layer, folder)
 	if err != nil {
-		list.Problems = append(list.Problems, folder+": "+refusal.Text(err))
+		list.Problems = append(list.Problems, problem.Of(folder, err))
 		return
 	}
 	found, problems := dir.Scan()

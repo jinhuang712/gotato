@@ -13,6 +13,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
@@ -35,9 +36,9 @@ func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) 
 	if err != nil {
 		return contract.WorkspaceInfo{}, err
 	}
-	folders, problems := s.folderList(c.Folders)
-	if len(problems) > 0 {
-		return contract.WorkspaceInfo{}, refusal.Of(ErrInvalid, "%s", strings.Join(problems, "; "))
+	folders, wrong := s.folderList(c.Folders)
+	if len(wrong) > 0 {
+		return contract.WorkspaceInfo{}, refusal.Of(ErrInvalid, "%s", inOneLine(wrong))
 	}
 	id, err := s.makeDir(name)
 	if err != nil {
@@ -53,6 +54,15 @@ func (s *Store) Create(c contract.NewWorkspace) (contract.WorkspaceInfo, error) 
 		return contract.WorkspaceInfo{}, errors.Join(err, os.Remove(filepath.Join(s.root, id)))
 	}
 	return s.info(id)
+}
+
+// inOneLine is what each of errs says, on one line.
+func inOneLine(errs []error) string {
+	said := make([]string, len(errs))
+	for i, err := range errs {
+		said[i] = err.Error()
+	}
+	return strings.Join(said, "; ")
 }
 
 // cleanName is a name on one line, with its spaces single, or a refusal.
@@ -264,12 +274,12 @@ func readRules(dir string) (string, error) {
 		return "", nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("%s cannot be read: %w", path, err)
+		return "", fmt.Errorf("%s cannot be read: %w", path, problem.FileError{Path: path, Err: err})
 	}
 	defer func() { _ = f.Close() }()
 	text, err := promptfile.Read(f)
 	if err != nil {
-		return "", fmt.Errorf("%s cannot be read: %w", path, err)
+		return "", fmt.Errorf("%s cannot be read: %w", path, problem.FileError{Path: path, Err: err})
 	}
 	return text, nil
 }

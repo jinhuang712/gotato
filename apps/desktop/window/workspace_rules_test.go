@@ -383,12 +383,12 @@ func TestTheViewNamesTheBrokenRuleFilesOfItsPlaces(t *testing.T) {
 	r := spaceView(t, "taxes")
 	r.daemon.rules.mu.Lock()
 	r.daemon.rules.broken = append(brokenSample(),
-		taxesDir+"/.gotato/rules/euros.md: unclosed frontmatter",
-		"/Users/sam/Receipts/.gotato/rules/months.md: symlinked rule files are not allowed",
-		"/Users/sam/Downloads/.gotato: must not be a symlink",
-		"/Volumes/x/Users/sam/Receipts/.gotato/rules/far.md: unclosed frontmatter",
-		"/Volumes/Backup/Scans: open /Volumes/Backup/Scans: permission denied",
-		"/Volumes/Backup/Scans/old: open /Volumes/Backup/Scans/old: input/output error")
+		contract.Problem{Path: taxesDir + "/.gotato/rules/euros.md", Why: "unclosed frontmatter"},
+		contract.Problem{Path: "/Users/sam/Receipts/.gotato/rules/months.md", Why: "symlinked rule files are not allowed"},
+		contract.Problem{Path: "/Users/sam/Downloads/.gotato", Why: "must not be a symlink"},
+		contract.Problem{Path: "/Volumes/x/Users/sam/Receipts/.gotato/rules/far.md", Why: "unclosed frontmatter"},
+		contract.Problem{Path: "/Volumes/Backup/Scans", Why: "permission denied"},
+		contract.Problem{Path: "/Volumes/Backup/Scans/old", Why: "input/output error"})
 	r.daemon.rules.mu.Unlock()
 	r.app.noticed(contract.Notice{Kind: contract.NoticeRules})
 	r.until("the broken files show", func() bool { return r.shows("euros.md: unclosed frontmatter.") })
@@ -404,41 +404,46 @@ func TestTheViewNamesTheBrokenRuleFilesOfItsPlaces(t *testing.T) {
 	}
 }
 
-func TestAProblemNamesAPath(t *testing.T) {
-	const path = "/work/a/.gotato"
-	for text, want := range map[string]bool{
-		"/work/a/.gotato/rules/x.md: unclosed frontmatter": true,
-		"/work/a/.gotato: must not be":                     true,
-		"/work/a/.gotato: permission denied":               true,
-		"/work/a/b/.gotato/rules/x.md: unclosed":           false,
-		"/old/work/a/.gotato/rules/x.md: unclosed":         false,
-		"/work/a/.gotato-old/rules/x.md: unclosed":         false,
+// A problem is one of the place its path is in, and not of one it is only near:
+// of a folder that place is in, of one whose name starts the same, or of one whose
+// path holds the same letters. What its reason says does not count.
+func TestAProblemIsOfThePlaceItsPathIsIn(t *testing.T) {
+	const dir = "/work/a"
+	for path, want := range map[string]bool{
+		"/work/a":                         true,
+		"/work/a/.gotato":                 true,
+		"/work/a/.gotato/rules":           true,
+		"/work/a/.gotato/rules/x.md":      true,
+		"/work/a/.gotato/rules/x: y z.md": true,
+		"/work/a/b":                       false,
+		"/work/a/b/.gotato/rules/x.md":    false,
+		"/work/a b":                       false,
+		"/work/a-old":                     false,
+		"/work/a/.gotato-old/rules/x.md":  false,
+		"/old/work/a":                     false,
+		"/old/work/a/.gotato/rules/x.md":  false,
+		"/work/a/AGENTS.md":               false,
+		"/work":                           false,
+		"":                                false,
 	} {
-		if got := namesPath(text, path); got != want {
-			t.Errorf("%q names the folder: %v, want %v", text, got, want)
+		problem := contract.Problem{Path: path, Why: "open /work/a/.gotato: permission denied"}
+		if got := len(brokenIn([]contract.Problem{problem, problem}, dir)); got != 0 != want || got > 1 {
+			t.Errorf("a problem of %q counts %d times for the place, want it there: %v", path, got, want)
 		}
 	}
 }
 
-// A folder that cannot be read is a problem of its place, and not of the one it is
-// in or of one whose name starts the same.
-func TestAProblemNamesAPathThatCannotBeRead(t *testing.T) {
-	const dir = "/work/a"
-	for problem, want := range map[string]bool{
-		"/work/a: open /work/a: permission denied":         true,
-		"/work/a/.gotato/rules/x.md: unclosed":             true,
-		"/work/a/sub: open /work/a/sub: permission denied": false,
-		"/work/a b: open /work/a b: permission denied":     false,
-		"/work/a-old: open /work/a-old: permission denied": false,
-		"/old/work/a: open /old/work/a: permission denied": false,
-		"/work/a/sub/.gotato/rules/x.md: wrong":            false,
+// Under the name of its place a file goes by its own name, and the place by none.
+func TestABrokenFileGoesByItsNameUnderItsPlace(t *testing.T) {
+	for path, want := range map[string]string{
+		"/work/a b":                         "The rules could not be read: permission denied.",
+		"/work/a b/.gotato":                 ".gotato: permission denied.",
+		"/work/a b/.gotato/rules":           ".gotato/rules: permission denied.",
+		"/work/a b/.gotato/rules/x: y z.md": "x: y z.md: permission denied.",
+		"/work/a":                           "/work/a: permission denied.",
 	} {
-		if got := len(brokenIn([]string{problem, problem}, dir)); got != 0 != want || got > 1 {
-			t.Errorf("%q counts %d times for the place, want it there: %v", problem, got, want)
+		if got := brokenLine(contract.Problem{Path: path, Why: "permission denied"}, "/work/a b"); got != want {
+			t.Errorf("a problem of %q is told as %q, want %q", path, got, want)
 		}
-	}
-	full := fileProblem("/work/a: open /work/a: permission denied")
-	if got := brokenLine(full, dir); full != "/work/a: permission denied" || got != "The rules could not be read: permission denied." {
-		t.Errorf("the line says %q, and the pointer %q", got, full)
 	}
 }

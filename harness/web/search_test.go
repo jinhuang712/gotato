@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -192,8 +193,8 @@ func TestAWrongFileSendsNothing(t *testing.T) {
 		r := newRig(t)
 		r.file(content)
 		wants(t, r.call(contract.ToolWebSearch, search("x"), models.ToolResultStatusFailed), contract.WebFile)
-		if len(r.web.Problems()) == 0 {
-			t.Errorf("%s: no problem is named", content)
+		if wrong := r.web.Problems(); len(wrong) != 1 || filepath.Base(wrong[0].Path) != contract.WebFile || strings.Contains(wrong[0].Why, wrong[0].Path) {
+			t.Errorf("%s: the problems are %+v, want one of the file", content, wrong)
 		}
 	}
 	if problems := newRig(t).web.Problems(); len(problems) != 0 {

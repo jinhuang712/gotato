@@ -149,7 +149,7 @@ func TestSourceEnforcesSkillAndRuleLayerPrecedence(t *testing.T) {
 	if body, err := bodyOf(snap, "dup"); err != nil || body != "one" {
 		t.Errorf("dup body = %q (%v), want first global skill kept", body, err)
 	}
-	if len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0], `"dup"`) {
+	if len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0].Why, `"dup"`) {
 		t.Errorf("Problems = %v, want duplicate warning for dup", snap.Problems)
 	}
 }

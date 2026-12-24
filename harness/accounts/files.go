@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models/catalog"
 )
@@ -54,8 +55,10 @@ type stated struct {
 	// key or a sign-in may be there that is not known. Each refuses what needs
 	// it, and is nil once its files were read.
 	unknown, unknownKeys error
-	// problems are what could not be read of the files.
-	problems []string
+	// problems are what could not be read of the files, and modelsFile is the
+	// path of the models file, for what is wrong in it.
+	problems   []contract.Problem
+	modelsFile string
 }
 
 // modelsReading is a reading of the models file.
@@ -81,7 +84,8 @@ func (f *files) readModels() (modelsReading, error) {
 	if err != nil {
 		return modelsReading{}, err
 	}
-	named := func(err error) error { return fmt.Errorf("%s: %w", f.models().Path(), err) }
+	path := f.models().Path()
+	named := func(err error) error { return fmt.Errorf("%s: %w", path, problem.FileError{Path: path, Err: err}) }
 	s, err := settingsOf(doc)
 	if err != nil {
 		return modelsReading{}, named(err)
@@ -93,20 +97,23 @@ func (f *files) readModels() (modelsReading, error) {
 	return out, nil
 }
 
-// with is what the files say when the models file states s; problem is what is
+// with is what the files say when the models file states s; wrong is what is
 // wrong with that file.
-func (f *files) with(s settings, problem error) stated {
+func (f *files) with(s settings, wrong error) stated {
 	keyFile := f.lastKeys.Read(f.readKeys)
-	out := stated{settings: s, keys: keys{getenv: f.getenv, file: keyFile.Value}, unknownKeys: keyFile.Unknown}
+	out := stated{settings: s, keys: keys{getenv: f.getenv, file: keyFile.Value}, unknownKeys: keyFile.Unknown, modelsFile: f.models().Path()}
 	var signInProblem error
 	if f.dir != "" {
 		signIn := f.signIn.known()
 		out.signIn, signInProblem = &signIn.Value, signIn.Problem
 		out.unknownKeys = cmp.Or(out.unknownKeys, signIn.Unknown)
 	}
-	for _, err := range []error{keyFile.Problem, problem, signInProblem} {
-		if err != nil {
-			out.problems = append(out.problems, err.Error())
+	for _, read := range []struct {
+		path string
+		err  error
+	}{{f.keys().Path(), keyFile.Problem}, {f.models().Path(), wrong}, {f.signIn.file.Path(), signInProblem}} {
+		if read.err != nil {
+			out.problems = append(out.problems, problem.Of(read.path, read.err))
 		}
 	}
 	return out

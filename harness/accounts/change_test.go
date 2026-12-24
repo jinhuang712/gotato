@@ -337,7 +337,7 @@ func TestAKeyVariableIsOneAKeyCanBeWrittenTo(t *testing.T) {
 		t.Errorf("AddProvider = %v, want the variable refused", err)
 	}
 	write(t, dir, contract.ModelsFile, `{"providers": {"gw": {"key": "MY-KEY", "wire": "openai-chat-completions", "endpoint": "https://gw.test/v1"}}}`)
-	if got := a.Catalog().Problems; len(got) != 1 || !strings.Contains(got[0], `"MY-KEY"`) {
+	if got := a.Catalog().Problems; len(got) != 1 || !strings.Contains(got[0].Why, `"MY-KEY"`) {
 		t.Errorf("problems = %q, want one that names the variable", got)
 	}
 }

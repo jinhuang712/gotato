@@ -14,7 +14,7 @@ type Catalog struct {
 	Workspace     string      `json:"workspace,omitempty"`
 	Rules         []RuleInfo  `json:"rules,omitempty"`
 	Skills        []SkillInfo `json:"skills,omitempty"`
-	Problems      []string    `json:"problems,omitempty"`
+	Problems      []Problem   `json:"problems,omitempty"`
 }
 
 // ProviderInfo is one provider of models.

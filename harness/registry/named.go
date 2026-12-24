@@ -18,7 +18,7 @@ type Named struct {
 	// Folders are the bound folders, in the order the person gave them.
 	Folders []NamedFolder
 	// Problems are what could not be read of the Workspace's own files.
-	Problems []string
+	Problems []contract.Problem
 }
 
 // NamedFolder is one folder a named Workspace binds.

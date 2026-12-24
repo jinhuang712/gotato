@@ -58,14 +58,14 @@ type WorkspaceInfo struct {
 	Rules string `json:"rules"`
 	// Problems are the files of the Workspace that could not be read, and
 	// what is wrong in them.
-	Problems []string `json:"problems,omitempty"`
+	Problems []Problem `json:"problems,omitempty"`
 }
 
 // WorkspaceList is the answer of GET RouteWorkspaces, by name.
 type WorkspaceList struct {
 	Workspaces []WorkspaceInfo `json:"workspaces"`
 	// Problems are what keeps the list itself from being read.
-	Problems []string `json:"problems,omitempty"`
+	Problems []Problem `json:"problems,omitempty"`
 }
 
 // NewWorkspace is the body of POST RouteWorkspaces.

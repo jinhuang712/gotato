@@ -7,7 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
@@ -114,7 +114,7 @@ func (c runConfig) skillDescription(name string) string {
 func (h *Harness) listConfig(catalog *contract.Catalog) {
 	snap, err := h.cfg.Registry.Current(catalog.Workspace)
 	if err != nil {
-		catalog.Problems = append(catalog.Problems, refusal.Text(err))
+		catalog.Problems = append(catalog.Problems, problem.Of("", err))
 		return
 	}
 	for _, file := range snap.InstructionFiles {

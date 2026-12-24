@@ -3,6 +3,7 @@ package registry
 import (
 	"sync/atomic"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -71,7 +72,7 @@ type Snapshot struct {
 	// SkillVersions (by name) change with the text the model reads.
 	InstructionVersions, RuleVersions, PathRuleVersions, SkillVersions map[string]string
 	// Problems are what could not be read, or was left out.
-	Problems []string
+	Problems []contract.Problem
 	// Hash is the hex SHA-256 of Instruction and WorkspaceContext.
 	Hash string
 

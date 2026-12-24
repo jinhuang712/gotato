@@ -137,7 +137,7 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 	snapSpaceView(t, "ws-view-delete", size, a, nothing)
 	a = openedSpace()
 	w, _ := a.spaces.byID("taxes")
-	w.Problems = []string{"The folder list could not be read: invalid character"}
+	w.Problems = []contract.Problem{{Why: "The folder list could not be read: invalid character"}}
 	a.spaces.replace(w)
 	a.panes.now.Peek().space.renaming.problem.Set("A Workspace of that name exists.")
 	snapSpaceView(t, "ws-view-problems", size, a, nothing)
@@ -154,12 +154,12 @@ func TestSnapshotWorkspaceView(t *testing.T) {
 	}
 	a.rules.hear(rulesSaid{Rules: append(keptSample(), months)})
 	snapSpaceView(t, "ws-view-rules", size, a, nothing)
-	broken := []string{
-		taxesDir + "/.gotato/rules/letters.md: unclosed frontmatter",
-		"/Users/sam/Receipts/.gotato/rules/names-of-the-receipts.md: unknown frontmatter key \"prioritty\" at frontmatter line 3, " +
-			"expected one of description, required, priority, enabled and paths",
-		"/Users/sam/Downloads/.gotato: must not be a symlink",
-		"/Volumes/Backup/Scans: open /Volumes/Backup/Scans: permission denied",
+	broken := []contract.Problem{
+		{Path: taxesDir + "/.gotato/rules/letters.md", Why: "unclosed frontmatter"},
+		{Path: "/Users/sam/Receipts/.gotato/rules/names-of-the-receipts.md", Why: "unknown frontmatter key \"prioritty\" at frontmatter line 3, " +
+			"expected one of description, required, priority, enabled and paths"},
+		{Path: "/Users/sam/Downloads/.gotato", Why: "must not be a symlink"},
+		{Path: "/Volumes/Backup/Scans", Why: "permission denied"},
 	}
 	a = openedSpace()
 	a.rules.hear(rulesSaid{Rules: append(keptSample(), months), Problems: broken})

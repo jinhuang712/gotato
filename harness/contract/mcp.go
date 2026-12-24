@@ -138,7 +138,7 @@ type MCPServerList struct {
 	Servers []MCPServerInfo `json:"servers"`
 	// Problems are what is wrong in the file; the entries that are right
 	// still count.
-	Problems []string `json:"problems,omitempty"`
+	Problems []Problem `json:"problems,omitempty"`
 	// Path is the path of MCPFile; empty when the Daemon has no
 	// configuration directory.
 	Path string `json:"path,omitempty"`

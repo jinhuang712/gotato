@@ -2,7 +2,7 @@ package rules
 
 import (
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/refusal"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 )
 
 // File is a rule as it is kept: where it comes from, and its Markdown text. It
@@ -36,4 +36,4 @@ func (f File) Rule() (Rule, error) {
 }
 
 // Problem says why f is no rule, for the person whose file it is.
-func (f File) Problem(err error) string { return refusal.Text(at(f.Path, err)) }
+func (f File) Problem(err error) contract.Problem { return problem.Of(f.Path, err) }

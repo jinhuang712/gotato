@@ -39,7 +39,8 @@ func (s *spaceState) body(p *spacePage) {
 }
 
 // top builds the head of the view: the name and the close button, what
-// could not be read, and the button that starts a conversation here.
+// could not be read, each file by its name in the Workspace, and the button that
+// starts a conversation here.
 func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 	ui.Column().Style(style.Gap(gapTight)).Children(func() {
 		ui.Row().Style(style.Gap(gapLoose), style.Align(style.Start)).Children(func() {
@@ -50,8 +51,9 @@ func (s *spaceState) top(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
 			s.closeButton()
 		})
 		ui.Dynamic(func() {
-			for _, p := range info.Get().Problems {
-				ui.Text(sentence(p)).Style(style.FontSize(sizeUI), style.TextColor(colors.warn))
+			w := info.Get()
+			for _, problem := range w.Problems {
+				ui.Text(sentence(problemUnder(problem, w.Dir).String())).Style(style.FontSize(sizeUI), style.TextColor(colors.warn))
 			}
 		})
 		ui.Row().Style(style.Margin(gapTight, 0, 0, -padControl)).Children(func() {

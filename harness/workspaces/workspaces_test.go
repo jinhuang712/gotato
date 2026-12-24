@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/promptfile"
 )
 
 // desk is a Store over a temporary configuration directory and home folder.
@@ -157,7 +158,7 @@ func TestScanListsEveryWorkspaceByNameDespiteABrokenOne(t *testing.T) {
 		t.Fatalf("names = %v, want %v", names, want)
 	}
 	broken := list.Workspaces[1]
-	if len(broken.Problems) != 1 || !strings.Contains(broken.Problems[0], "does not parse") || broken.ID != "broken" {
+	if len(broken.Problems) != 1 || !strings.Contains(broken.Problems[0].Why, "does not parse") || broken.ID != "broken" {
 		t.Errorf("broken = %+v", broken)
 	}
 	if list.Workspaces[0].Folders == nil || list.Workspaces[0].Problems != nil {
@@ -358,5 +359,35 @@ func TestNoConfigurationDirectoryMeansNoWorkspaces(t *testing.T) {
 	}
 	if _, ok := s.Find("/anything"); ok {
 		t.Error("Find found a Workspace")
+	}
+}
+
+// What is wrong in the files of a Workspace says the file apart from the reason,
+// in full, and the reason does not name it again.
+func TestAProblemOfAWorkspaceHoldsItsFile(t *testing.T) {
+	d := newDesk(t)
+	info := d.create(t, "Taxes")
+	path := filepath.Join(info.Dir, contract.WorkspaceFile)
+	rules := filepath.Join(info.Dir, contract.InstructionsFile)
+	if err := os.WriteFile(rules, make([]byte, promptfile.MaxBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(`{"folders": [1, "not/whole"]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	want := []contract.Problem{
+		{Path: path, Why: "names no Workspace; its directory name stands in"},
+		{Path: path, Why: "a folder is not text: 1"},
+		{Path: path, Why: `the folder "not/whole" is not an absolute path, and does not start with ~/`},
+		{Path: rules, Why: "is longer than 262144 bytes"},
+	}
+	if got := d.List().Workspaces[0].Problems; !slices.Equal(got, want) {
+		t.Errorf("the problems are %+v, want %+v", got, want)
+	}
+	if err := os.WriteFile(path, []byte(`{"folders": `), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.List().Workspaces[0].Problems; got[0] != (contract.Problem{Path: path, Why: "does not parse: unexpected end of JSON input"}) {
+		t.Errorf("the problems of a file that does not parse are %+v", got)
 	}
 }

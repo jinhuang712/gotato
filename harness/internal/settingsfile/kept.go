@@ -1,6 +1,7 @@
 package settingsfile
 
 import (
+	"errors"
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
@@ -48,8 +49,8 @@ func (k *Kept[T]) Read(read func() (T, error)) Reading[T] {
 }
 
 // unknown is the refusal of what needs a file that no reading was good of.
-func unknown(problem error) error {
-	e := models.ErrorOf(ErrInvalid.Code, refusal.Text(problem)+"; fix it first")
-	e.Cause, e.NotRun = ErrInvalid, true
+func unknown(wrong error) error {
+	e := models.ErrorOf(ErrInvalid.Code, refusal.Text(wrong)+"; fix it first")
+	e.Cause, e.NotRun = errors.Join(ErrInvalid, wrong), true
 	return e
 }

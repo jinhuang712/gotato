@@ -38,7 +38,7 @@ func TestProblemsOfTheFile(t *testing.T) {
 		t.Errorf("servers = %v, want %v", names, want)
 	}
 	for _, word := range []string{`"other"`, `"cwd"`, "both", "neither", "bad.name", "wrong", "sse"} {
-		if !slices.ContainsFunc(list.Problems, func(p string) bool { return strings.Contains(p, word) }) {
+		if !slices.ContainsFunc(list.Problems, func(p contract.Problem) bool { return p.Path == list.Path && strings.Contains(p.Why, word) }) {
 			t.Errorf("no problem names %s: %q", word, list.Problems)
 		}
 	}
@@ -162,7 +162,7 @@ func TestCredentialsInPublicServerFields(t *testing.T) {
 				t.Fatalf("got %d live ToolSets, want 1", len(sets))
 			}
 			for _, warning := range list.Problems {
-				if strings.Contains(warning, secret) {
+				if strings.Contains(warning.String(), secret) {
 					t.Fatal("warning contains a credential value")
 				}
 			}
@@ -170,7 +170,7 @@ func TestCredentialsInPublicServerFields(t *testing.T) {
 				t.Fatalf("warnings = %q, want %d", list.Problems, len(tc.want))
 			}
 			for i, where := range tc.want {
-				warning := list.Problems[i]
+				warning := list.Problems[i].Why
 				for _, phrase := range []string{`server "example"`, where, "show " + exposure + " as written", "to " + moveTo} {
 					if !strings.Contains(warning, phrase) {
 						t.Errorf("warning %q should mention %q", warning, phrase)

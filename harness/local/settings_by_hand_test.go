@@ -80,6 +80,7 @@ func TestARunInAWorkspaceThatIsNotKnownIsRefused(t *testing.T) {
 	if err != nil || len(list.Workspaces) != 1 || len(list.Workspaces[0].Problems) != 1 {
 		t.Errorf("the list = %+v, %v, want the Workspace with its problem", list, err)
 	}
+	problemOfCatalog(t, s, dir, filepath.Join(list.Workspaces[0].Dir, contract.WorkspaceFile), "does not parse")
 }
 
 // A message to a conversation whose folder is gone says so and what helps.
@@ -97,8 +98,19 @@ func TestAPromptInAFolderThatIsGoneSaysSo(t *testing.T) {
 		t.Fatal(err)
 	}
 	refusedWith(t, s.client.Prompt(t.Context(), session.ID, contract.Prompt{Text: "hi"}), "the folder "+session.Workspace+" is not there", "choose another one")
+	problemOfCatalog(t, s, session.Workspace, session.Workspace, "is not there; choose another one for this conversation")
 	if _, err := s.client.SetSessionWorkspace(t.Context(), session.ID, contract.SetSessionWorkspace{Workspace: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
 	s.run(session.ID, "hi again", model, 1)
+}
+
+// problemOfCatalog checks that the Catalog of a workspace has one problem, of path,
+// whose reason begins with why.
+func problemOfCatalog(t *testing.T, s *served, workspace, path, why string) {
+	t.Helper()
+	catalog, err := s.client.Catalog(t.Context(), workspace)
+	if err != nil || len(catalog.Problems) != 1 || catalog.Problems[0].Path != path || !strings.HasPrefix(catalog.Problems[0].Why, why) {
+		t.Errorf("the Catalog of %s has the problems %+v, %v, want one of %s that says %q", workspace, catalog.Problems, err, path, why)
+	}
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -97,7 +98,7 @@ func TestNamedSkillsOfAFolderWin(t *testing.T) {
 	if flow, _ := skillNamed(snap, "flow"); flow.Description != "first folder" {
 		t.Errorf("flow comes from %q, want the first folder", flow.Description)
 	}
-	if len(snap.Problems) != 1 || !strings.Contains(snap.Problems[0], filepath.Join(n.two, ".gotato")) || !strings.Contains(snap.Problems[0], "flow") {
+	if len(snap.Problems) != 1 || !strings.HasPrefix(snap.Problems[0].Path, filepath.Join(n.two, ".gotato")) || !strings.Contains(snap.Problems[0].Why, "flow") {
 		t.Errorf("problems = %v, want the second folder's flow", snap.Problems)
 	}
 }
@@ -213,8 +214,9 @@ func TestNamedChangesCountAtTheNextPin(t *testing.T) {
 // What is wrong in the Workspace's own files is a problem of its snapshot.
 func TestNamedProblemsReachTheSnapshot(t *testing.T) {
 	n := newNamed(t)
-	n.now.Problems = []string{"workspace.json does not parse"}
-	if snap := n.snapshot(t); len(snap.Problems) != 1 || snap.Problems[0] != "workspace.json does not parse" {
+	wrong := contract.Problem{Path: filepath.Join(n.workspace, contract.WorkspaceFile), Why: "does not parse"}
+	n.now.Problems = []contract.Problem{wrong}
+	if snap := n.snapshot(t); len(snap.Problems) != 1 || snap.Problems[0] != wrong {
 		t.Errorf("problems = %v", snap.Problems)
 	}
 }

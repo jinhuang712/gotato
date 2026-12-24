@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -72,13 +73,14 @@ func checkFolder(workspace string) error {
 	if err == nil && info.IsDir() {
 		return nil
 	}
-	why := "is not there"
+	gone := "is not there"
 	if errors.Is(err, fs.ErrPermission) {
-		why = "cannot be opened"
+		gone = "cannot be opened"
 	}
+	why := problem.FileError{Path: workspace, Err: errors.New(gone + "; choose another one for this conversation")}
 	// [CONTRACT] a workspace is a directory, and a Run is not started in one that is gone.
 	return &models.RuntimeError{
-		Code: models.CodeInvalidState, Message: "the folder " + workspace + " " + why + "; choose another one for this conversation", Cause: err, NotRun: true,
+		Code: models.CodeInvalidState, Message: "the folder " + workspace + " " + why.Error(), Cause: errors.Join(why, err), NotRun: true,
 	}
 }
 
@@ -175,17 +177,7 @@ func (d *WorkspaceData) read(t tree, path string) (string, bool) {
 }
 
 func (d *WorkspaceData) addProblem(path string, err error) {
-	d.Problems = append(d.Problems, problemOf(path, err))
-}
-
-// problemOf says what is wrong with the file at path, which it names once.
-func problemOf(path string, err error) string {
-	var at *fs.PathError
-	// The path within a root is relative, and says less than path.
-	if errors.As(err, &at) && (at.Path == path || !filepath.IsAbs(at.Path)) {
-		err = at.Err
-	}
-	return fmt.Sprintf("%s: %v", path, err)
+	d.Problems = append(d.Problems, problem.Of(path, err))
 }
 
 // filesBelow lists the files of instructions in the folders below root, by their
@@ -223,8 +215,8 @@ func (d *WorkspaceData) filesBelow(root string) []string {
 // noteFull says once that not every file of instructions below is listed.
 func (d *WorkspaceData) noteFull(root string) {
 	full := fmt.Sprintf("more than %d folder rule files, only the first %d are listed", maxFolders, maxFolders)
-	if !slices.ContainsFunc(d.Problems, func(p string) bool { return strings.HasSuffix(p, full) }) {
-		d.Problems = append(d.Problems, root+": "+full)
+	if !slices.ContainsFunc(d.Problems, func(p contract.Problem) bool { return p.Why == full }) {
+		d.Problems = append(d.Problems, contract.Problem{Path: root, Why: full})
 	}
 }
 

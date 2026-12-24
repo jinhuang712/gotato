@@ -233,7 +233,7 @@ type alternatingStore struct {
 	reads int
 }
 
-func (s *alternatingStore) Load() (map[string]contract.MCPServer, []string, error) {
+func (s *alternatingStore) Load() (map[string]contract.MCPServer, []contract.Problem, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	def := s.defs[s.reads%len(s.defs)]

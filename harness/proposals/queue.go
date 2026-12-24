@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/rules"
 )
 
@@ -95,7 +96,7 @@ func (s *Store) read() ([]queueEntry, error) {
 		var err error
 		data, err = os.ReadFile(s.path())
 		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, unreadable(s.path(), err)
+			return nil, problem.Refusal(ErrInvalid, s.path(), err)
 		}
 	}
 	if data == nil {
@@ -103,15 +104,9 @@ func (s *Store) read() ([]queueEntry, error) {
 	}
 	var doc queueDocument
 	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil, unreadable(s.path(), fmt.Errorf("invalid JSON: %w", err))
+		return nil, problem.Refusal(ErrInvalid, s.path(), fmt.Errorf("invalid JSON: %w", err))
 	}
 	return doc.Proposals, nil
-}
-
-// unreadable refuses the file path of a queue, which it names first, as a problem
-// of a file is written.
-func unreadable(path string, err error) error {
-	return invalid("%s: %v", path, err)
 }
 
 func (q *queue) write() error {

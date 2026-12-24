@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/processgroup"
 	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
@@ -109,9 +110,9 @@ type entry struct {
 func (w *Web) file() string { return filepath.Join(w.cfg.Dir, contract.WebFile) }
 
 // Problems is what is wrong with the person's web file.
-func (w *Web) Problems() []string {
+func (w *Web) Problems() []contract.Problem {
 	if _, err := w.services(); err != nil {
-		return []string{err.Error()}
+		return []contract.Problem{problem.Of(w.file(), err)}
 	}
 	return nil
 }
@@ -126,13 +127,13 @@ func (w *Web) services() ([]service, error) {
 		return shipped, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", w.file(), err)
+		return nil, w.unread(err)
 	}
 	var s settings
 	strict := json.NewDecoder(bytes.NewReader(raw))
 	strict.DisallowUnknownFields()
 	if err := strict.Decode(&s); err != nil {
-		return nil, fmt.Errorf("read %s: %w", w.file(), err)
+		return nil, w.unread(err)
 	}
 	if s.Search == nil {
 		return shipped, nil
@@ -141,11 +142,16 @@ func (w *Web) services() ([]service, error) {
 	for _, e := range s.Search {
 		named, err := e.service()
 		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", w.file(), err)
+			return nil, w.unread(err)
 		}
 		services = append(services, named)
 	}
 	return services, nil
+}
+
+// unread is err of the person's web file, which it names.
+func (w *Web) unread(err error) error {
+	return fmt.Errorf("read %s: %w", w.file(), problem.FileError{Path: w.file(), Err: err})
 }
 
 // service is the service the entry names.

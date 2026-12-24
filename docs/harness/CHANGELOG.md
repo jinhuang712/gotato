@@ -318,6 +318,8 @@ A `chatgpt.json` that does not parse stops no Run that the last reading still se
 
 An MCP server that Gotato starts works in the person's home folder. It worked in the folder of whichever window or command had started the Daemon, so a server with a relative path worked by chance: give it a full path.
 
+Breaking HTTP change. `problems` of the catalog, the experimental settings, the rules, the proposals of rules, the MCP servers and the Workspaces is a list of objects. Before `["/home/you/.config/gotato/mcp.json: the key \"x\" is not read"]`, now `[{"path": "/home/you/.config/gotato/mcp.json", "why": "the key \"x\" is not read"}]`. `path` is the file or the folder in full, and is left out when the problem is of none. In Go it is `contract.Problem`, whose `String` is the line as it was, and every `Problems` of the harness holds it. A Client had to find the path in the text, and cut one with a colon in the wrong place.
+
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
 

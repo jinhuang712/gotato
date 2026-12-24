@@ -35,7 +35,7 @@ func TestAQueueThatCannotBeReadIsNotEmpty(t *testing.T) {
 	}
 	s := New(dataDir, t.TempDir())
 	list, err := s.List("")
-	if err != nil || list.Proposals == nil || len(list.Problems) != 1 || !strings.HasPrefix(list.Problems[0], path+": invalid JSON: ") {
+	if err != nil || list.Proposals == nil || len(list.Problems) != 1 || list.Problems[0].Path != path || !strings.HasPrefix(list.Problems[0].Why, "invalid JSON: ") {
 		t.Errorf("List = %+v, %v, want one problem that begins with the file", list, err)
 	}
 	_, got := s.Get("rp_1")

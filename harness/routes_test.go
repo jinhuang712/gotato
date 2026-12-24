@@ -24,11 +24,12 @@ import (
 func TestStatusCatalogAndTasks(t *testing.T) {
 	t.Parallel()
 	tasks := &fakeTasks{}
+	wrong := contract.Problem{Path: "/home/a file", Why: "is wrong"}
 	r := newRig(t, testkit.NewFakeModel(testkit.Text("done")), func(cfg *testConfig) {
 		cfg.Tasks = tasks
 		cfg.Socket = "/run/x.sock"
 		cfg.Registry = registry.New(registry.Config{})
-		cfg.Problems = func() []string { return []string{"a file is wrong"} }
+		cfg.Problems = func() []contract.Problem { return []contract.Problem{wrong} }
 	})
 	var status contract.Status
 	if code := r.do(http.MethodGet, contract.RouteStatus, nil, &status); code != http.StatusOK {
@@ -42,7 +43,7 @@ func TestStatusCatalogAndTasks(t *testing.T) {
 	writeFile(t, workspace, "AGENTS.md", "Answer briefly.")
 	r.do(http.MethodGet, contract.RouteCatalog+"?workspace="+url.QueryEscape(workspace), nil, &catalog)
 	if !catalog.KeySet || len(catalog.Models) == 0 || len(catalog.Providers) == 0 ||
-		catalog.Workspace != workspace || len(catalog.Rules) != 1 || !slices.Equal(catalog.Problems, []string{"a file is wrong"}) || catalog.DefaultModel == "" {
+		catalog.Workspace != workspace || len(catalog.Rules) != 1 || !slices.Equal(catalog.Problems, []contract.Problem{wrong}) || catalog.DefaultModel == "" {
 		t.Errorf("catalog = %+v", catalog)
 	}
 	var list contract.TaskList

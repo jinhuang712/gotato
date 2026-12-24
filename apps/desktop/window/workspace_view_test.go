@@ -75,7 +75,9 @@ func TestTheWorkspaceViewHoldsEveryPart(t *testing.T) {
 func TestAnEmptyWorkspaceSaysWhatToDo(t *testing.T) {
 	r := spaceSide(t)
 	r.app.ToggleSidebar()
-	r.daemon.spaces.set(func(f *fakeSpaces) { f.list[0].Problems = []string{"workspace.json: invalid character"} })
+	r.daemon.spaces.set(func(f *fakeSpaces) {
+		f.list[0].Problems = []contract.Problem{{Path: f.list[0].Dir + "/workspace.json", Why: "invalid character"}}
+	})
 	r.app.spaces.list.reload()
 	r.app.spaces.open("boat")
 	r.until("the view shows", func() bool { return r.shows("Folders") && r.shows("workspace.json: invalid character") })
