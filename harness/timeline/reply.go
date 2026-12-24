@@ -72,14 +72,35 @@ func (s *State) replyPartKept(e core.ReplyPartKept) {
 	}
 }
 
-// finishReply sets a reply's final text and reasoning from its Message, and
-// makes an Item for each of its tool calls.
-func (s *State) finishReply(m models.Message, model string, cutOff bool, at time.Time) {
-	r := s.replies.of(m.ID)
-	if reasoning := thinkingOf(m); reasoning != "" || r.thinking != nil {
-		item := s.thinkingItem(r, at)
-		item.Text = reasoning
+// replyEnded sets a reply's final text and reasoning from its Message, and the
+// model that wrote it.
+func (s *State) replyEnded(e core.ReplyEnded) {
+	r := s.replies.of(e.Message.ID)
+	if reasoning := thinkingOf(e.Message); reasoning != "" || r.thinking != nil {
+		s.thinkingItem(r, e.Time).Text = reasoning
 	}
+	s.finishReply(r, e.Message, e.Time)
+	if e.Model == "" {
+		return
+	}
+	for _, item := range r.items() {
+		item.Model = e.Model
+	}
+}
+
+// replyCutOff sets the text of a reply that ends where it was cut off. Its
+// Message leaves the reasoning out, so what was heard of it stays.
+func (s *State) replyCutOff(e core.ReplyCutOff) {
+	r := s.replies.of(e.Message.ID)
+	s.finishReply(r, e.Message, e.Time)
+	for _, p := range r.pieces {
+		p.item.CutOff = true
+	}
+}
+
+// finishReply sets what a reply says to the person from its Message, ends it,
+// and makes an Item for each of its tool calls.
+func (s *State) finishReply(r *reply, m models.Message, at time.Time) {
 	told := saidIn(m)
 	for len(r.pieces) < len(told) {
 		s.addPiece(r, told[len(r.pieces)].given, at)
@@ -89,13 +110,7 @@ func (s *State) finishReply(m models.Message, model string, cutOff bool, at time
 		if i < len(told) {
 			final = told[i]
 		}
-		p.item.Text, p.item.Phase, p.item.Labeled, p.item.CutOff = final.text, final.phase, final.given != "", cutOff
-	}
-	// A reply that was cut off names no model.
-	if model != "" {
-		for _, item := range r.items() {
-			item.Model = model
-		}
+		p.item.Text, p.item.Phase, p.item.Labeled = final.text, final.phase, final.given != ""
 	}
 	s.replies.end(r, at)
 	for _, c := range m.ToolCalls {

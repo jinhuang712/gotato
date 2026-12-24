@@ -200,6 +200,23 @@ func TestCutOffReply(t *testing.T) {
 	}
 }
 
+// The Message of a reply that was cut off holds no reasoning, since the model
+// is not given it again. The person keeps what they read of it.
+func TestACutOffReplyKeepsItsThinking(t *testing.T) {
+	q := newSeq()
+	s := fold([]core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
+		core.ReasoningDelta{Header: q.delta(), MessageID: "a1", Text: "I think about it"},
+		core.TextDelta{Header: q.delta(), MessageID: "a1", Text: "I will"},
+		core.ReplyCutOff{Header: q.stored(), Message: replyMsg("a1", "I will", "")},
+	})
+	wantKinds(t, s, timeline.ItemThinking, timeline.ItemReply)
+	if thinking := s.Items()[0]; thinking.Text != "I think about it" || thinking.Streaming {
+		t.Errorf("the thinking of a cut-off reply = %+v, want it whole and ended", thinking)
+	}
+}
+
 func TestNoticeCompactionAndRunEnd(t *testing.T) {
 	q := newSeq()
 	notice := models.Message{ID: "n1", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: "time_away"},

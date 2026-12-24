@@ -84,9 +84,9 @@ func (s *State) applyConversation(e core.Event) {
 	case core.ReplyPartKept:
 		s.replyPartKept(e)
 	case core.ReplyEnded:
-		s.finishReply(e.Message, e.Model, false, e.Time)
+		s.replyEnded(e)
 	case core.ReplyCutOff:
-		s.finishReply(e.Message, "", true, e.Time)
+		s.replyCutOff(e)
 	case core.ToolStarted:
 		s.run.ToolCalls++
 		s.tools.started(e)
