@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -310,5 +311,14 @@ func TestTheRefusalOfAnUnknownTaskSaysSoOnce(t *testing.T) {
 	var body errorBody
 	if err := json.NewDecoder(answer.Body).Decode(&body); err != nil || body.Message != errNoTask.Error() {
 		t.Errorf("the refusal says %q (%v), want %q", body.Message, err, errNoTask.Error())
+	}
+}
+
+// A task that does not end is not said to be unknown.
+func TestATaskThatCannotBeStoppedIsNotUnknown(t *testing.T) {
+	t.Parallel()
+	r := newRig(t, testkit.NewFakeModel(), func(c *testConfig) { c.Tasks = &fakeTasks{stuck: errors.New("a process of t1 does not end")} })
+	if code := r.do(http.MethodPost, path(contract.RouteStopTask, "t1"), nil, nil); code != http.StatusInternalServerError {
+		t.Errorf("stop of a task that does not end = %d, want 500", code)
 	}
 }

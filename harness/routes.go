@@ -146,9 +146,15 @@ func (h *Harness) tasks(w http.ResponseWriter, r *http.Request) {
 // another one of the desk.
 func (h *Harness) stopTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	stopped := h.cfg.Tasks != nil && h.cfg.Tasks.StopTask(id) == nil
-	if !stopped && (isForwarded(r) || !h.stopTaskElsewhere(r.Context(), id)) {
-		WriteError(w, errNoTask)
+	var err error = errNoTask
+	if h.cfg.Tasks != nil {
+		err = h.cfg.Tasks.StopTask(id)
+	}
+	if isNotFound(err) && !isForwarded(r) {
+		err = h.stopTaskElsewhere(r.Context(), id)
+	}
+	if err != nil {
+		WriteError(w, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, struct{}{})

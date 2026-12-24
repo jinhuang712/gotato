@@ -4,7 +4,6 @@ import (
 	"context"
 	"maps"
 	"net/http"
-	"slices"
 	"sync"
 	"time"
 
@@ -191,35 +190,37 @@ func (h *Harness) tasksElsewhere(ctx context.Context) []contract.TaskInfo {
 	return tasks
 }
 
-// stopTaskElsewhere stops a background task of another Daemon, and reports
-// whether one had it.
-func (h *Harness) stopTaskElsewhere(ctx context.Context, id string) bool {
-	if h.cfg.Peers == nil {
-		return false
-	}
-	return slices.ContainsFunc(h.cfg.Peers(), func(socket string) bool {
-		return ask(ctx, socket, http.MethodPost, routeOf(contract.RouteStopTask, id), nil) == nil
-	})
+// stopTaskElsewhere stops a background task of another Daemon.
+func (h *Harness) stopTaskElsewhere(ctx context.Context, id string) error {
+	return h.askWhoHasTask(ctx, http.MethodPost, routeOf(contract.RouteStopTask, id), nil)
 }
 
 // taskOutputElsewhere reads the output of a background task of another Daemon,
-// which path asks for. It fails with errNoTask when none has the task.
+// which path asks for.
 func (h *Harness) taskOutputElsewhere(ctx context.Context, path string) (contract.TaskOutput, error) {
+	var out contract.TaskOutput
+	err := h.askWhoHasTask(ctx, http.MethodGet, path, &out)
+	return out, err
+}
+
+// askWhoHasTask sends a request for a background task to the other Daemons until
+// one has it, and reads its answer into into. It fails with errNoTask when none
+// has the task, and otherwise as the one that has it did.
+func (h *Harness) askWhoHasTask(ctx context.Context, method, path string, into any) error {
 	var failed error = errNoTask
 	if h.cfg.Peers == nil {
-		return contract.TaskOutput{}, failed
+		return failed
 	}
 	for _, socket := range h.cfg.Peers() {
-		var out contract.TaskOutput
-		err := ask(ctx, socket, http.MethodGet, path, &out)
+		err := ask(ctx, socket, method, path, into)
 		if err == nil {
-			return out, nil
+			return nil
 		}
 		if !isGone(err) && !isNotFound(err) {
 			failed = err
 		}
 	}
-	return contract.TaskOutput{}, failed
+	return failed
 }
 
 // stopTasksOf stops the background tasks that a deleted Session left in other
@@ -227,7 +228,7 @@ func (h *Harness) taskOutputElsewhere(ctx context.Context, path string) (contrac
 func (h *Harness) stopTasksOf(ctx context.Context, session string) {
 	for _, task := range h.tasksElsewhere(ctx) {
 		if task.Session == session && task.Running {
-			h.stopTaskElsewhere(ctx, task.ID)
+			_ = h.stopTaskElsewhere(ctx, task.ID)
 		}
 	}
 }
