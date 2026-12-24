@@ -160,7 +160,7 @@ func TestRenamingAWorkspace(t *testing.T) {
 		t.Fatalf("a blank name was sent: %v", got)
 	}
 	edit("Taxes", "Income tax", func() { r.tt.Key(0, ui.KeyEnter) })
-	r.until("the name changes", func() bool { return r.shows("Income tax") })
+	r.until("the name changes", func() bool { return len(r.daemon.spaces.sent()) > 0 && r.shows("Income tax") })
 	got := r.daemon.spaces.sent()
 	if len(got) != 1 || got[0].change.Name == nil || *got[0].change.Name != "Income tax" || got[0].change.AddFolder != "" || got[0].change.RemoveFolder != "" || got[0].change.Rules != nil {
 		t.Fatalf("Enter sent %+v", got)
