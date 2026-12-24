@@ -90,6 +90,25 @@ func TestSchemaIgnoresAFormItDoesNotKnow(t *testing.T) {
 	}
 }
 
+// A value that its Schema lets be no object is not held to the members that an
+// object must have, which is how a provider asks for an optional member.
+func TestRequiredSaysNothingOfAValueThatIsNoObject(t *testing.T) {
+	t.Parallel()
+	for _, member := range []string{
+		`{"type":["object","null"],"properties":{"a":{}},"required":["a"]}`,
+		`{"anyOf":[{"type":"object"},{"type":"null"}],"required":["a"]}`,
+		`{"items":{"type":"string"},"required":["a"]}`,
+	} {
+		schema := []byte(`{"type":"object","properties":{"p":` + member + `},"required":["p"]}`)
+		if err := checkArguments(schema, []byte(`{"p":null}`)); err != nil {
+			t.Errorf("null for %s: %v", member, err)
+		}
+		if err := checkArguments(schema, []byte(`{"p":{}}`)); err == nil || err.Error() != "arguments.p.a is required" {
+			t.Errorf("an object without its member for %s: %v", member, err)
+		}
+	}
+}
+
 // A Schema is decoded once while its bytes stay, and again when they change.
 func TestSchemaIsKeptWhileItsBytesStay(t *testing.T) {
 	t.Parallel()

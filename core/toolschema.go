@@ -58,11 +58,9 @@ type schema struct {
 	Enum []any  // the value is one of these
 	// Properties are the declared members, by name.
 	Properties []property
-	// Required are the members that must be present. Not nil, even when empty,
-	// it says that the value is an object.
-	Required []string
-	Closed   bool    // additionalProperties is false: no undeclared member
-	Items    *schema // of each array element
+	Required   []string // the members an object must have
+	Closed     bool     // additionalProperties is false: no undeclared member
+	Items      *schema  // of each array element
 }
 
 // property is a declared member of an object.
@@ -82,12 +80,10 @@ func readSchema(declared map[string]any) *schema {
 	if items, ok := declared["items"].(map[string]any); ok {
 		s.Items = readSchema(items)
 	}
-	if required, ok := declared["required"].([]any); ok {
-		s.Required = make([]string, 0, len(required))
-		for _, entry := range required {
-			if name, ok := entry.(string); ok {
-				s.Required = append(s.Required, name)
-			}
+	required, _ := declared["required"].([]any)
+	for _, entry := range required {
+		if name, ok := entry.(string); ok {
+			s.Required = append(s.Required, name)
 		}
 	}
 	properties, _ := declared["properties"].(map[string]any)
@@ -112,12 +108,9 @@ func (s *schema) check(value any, path string) error {
 	case map[string]any:
 		return s.checkMembers(value, path)
 	case []any:
-		if s.Required == nil && s.Items != nil {
+		if s.Items != nil {
 			return s.Items.checkEach(value, path)
 		}
-	}
-	if s.Required != nil {
-		return fmt.Errorf("%s must be object", path)
 	}
 	return nil
 }
