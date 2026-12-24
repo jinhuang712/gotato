@@ -53,11 +53,11 @@ func (s *spawnStats) count(e core.Event) {
 			s.runStarted = true
 			s.latencyMS = millisSince(s.startedAt)
 		}
-	case core.ReplyEnded:
+	case core.TurnStarted:
 		s.turns++
+	case core.ReplyEnded:
 		s.addUsage(ev.Message.Usage)
 	case core.ReplyCutOff:
-		s.turns++
 		s.addUsage(ev.Message.Usage)
 	case core.ToolStarted:
 		s.toolCalls++

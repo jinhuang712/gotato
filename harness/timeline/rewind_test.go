@@ -31,10 +31,12 @@ func (k *talk) run(prompt string) {
 		core.MessageCommitted{Header: k.q.stored(), Message: userMsg(models.MessageID("u-"+prompt), prompt), Source: "prompt"},
 		core.ReplyEnded{Header: k.q.stored(), Message: replyMsg(models.MessageID("c-"+prompt), "", "", report)},
 		core.ToolResultCommitted{Header: k.q.stored(), CallID: id, Status: models.ToolResultStatusOK, Message: resultMsg(models.MessageID("r-"+prompt), id, models.ToolResultStatusOK, "ok", nil)},
+		core.TurnStarted{Header: k.q.stored()},
 		core.ReplyStarted{Header: k.q.stored(), MessageID: models.MessageID("a-" + prompt)},
 		core.TextDelta{Header: k.q.delta(), MessageID: models.MessageID("a-" + prompt), Text: "re: "},
 		core.ReplyEnded{Header: k.q.stored(), Message: replyMsg(models.MessageID("a-"+prompt), "re: "+prompt, "thought")},
-		core.RunEnded{Header: k.q.stored(), Status: core.RunStatusCompleted, Usage: models.Usage{TotalTokens: 1}},
+		core.TurnEnded{Header: k.q.stored(), Usage: models.Usage{TotalTokens: 1}},
+		core.RunEnded{Header: k.q.stored(), Status: core.RunStatusCompleted},
 	)
 }
 
@@ -112,7 +114,7 @@ func TestAStateGoesBackWithItsSession(t *testing.T) {
 				if got := s.Semantic().Status; got != last {
 					t.Errorf("%s: the status is %q, want %q", name, got, last)
 				}
-				if got := s.Usage().TotalTokens; got != tc.runs {
+				if got := timeline.Sum(s.Requests()).TotalTokens; got != tc.runs {
 					t.Errorf("%s: the usage counts %d Runs, want all %d", name, got, tc.runs)
 				}
 			}

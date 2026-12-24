@@ -18,12 +18,16 @@ type turnClock struct {
 	live    LiveSpeed
 	// calls is the committed reply's batch, before its results arrive.
 	calls []models.ToolCall
+	// cut is what the last reply used when it broke off, and void what the
+	// replies of the Turn used that another one replaced.
+	cut, void models.Usage
 }
 
 func (c *turnClock) startReply(t *TurnUsage, at time.Time) {
 	// A retried call starts its timing again.
 	c.replyAt, c.heard = at, false
 	c.live = LiveSpeed{Active: true}
+	c.void, c.cut = c.void.Add(c.cut), models.Usage{}
 	if t != nil {
 		t.StartedAt, t.FirstToken, t.ReplyElapsed = at, 0, 0
 	}
@@ -63,10 +67,14 @@ func (c *turnClock) finishReply(t *TurnUsage, e core.ReplyEnded) {
 	if onlyCalls(e.Message) {
 		c.hear(t, e.Time)
 	}
-	if t != nil && !c.replyAt.IsZero() && e.Time.After(c.replyAt) {
+	// The tokens of a Turn with a void reply are those of two calls, so its speed is not known.
+	if t != nil && c.void == (models.Usage{}) && !c.replyAt.IsZero() && e.Time.After(c.replyAt) {
 		t.ReplyElapsed = e.Time.Sub(c.replyAt)
 	}
 }
+
+// cutOff ends the live part of a reply that broke off.
+func (c *turnClock) cutOff(e core.ReplyCutOff) { c.live, c.cut = LiveSpeed{}, e.Message.Usage }
 
 // hear times the first output of the model call in flight.
 func (c *turnClock) hear(t *TurnUsage, at time.Time) {

@@ -21,7 +21,6 @@ type State struct {
 	run Run
 	// fresh says the Run in flight has committed no message yet.
 	fresh    bool
-	usage    models.Usage
 	context  Context
 	contents contentsBook
 	semantic Semantic
@@ -169,9 +168,6 @@ func (s *State) Semantic() Semantic {
 	return m
 }
 
-// Usage returns the sum of the usage of the Runs that ended.
-func (s *State) Usage() models.Usage { return s.usage }
-
 // Context returns what the last request held.
 func (s *State) Context() Context { return s.context }
 
@@ -210,7 +206,6 @@ func (s *State) runEnded(e core.RunEnded) {
 	s.run.Status = e.Status
 	s.run.Turns = int(e.Turns)
 	s.run.ToolCalls = int(e.ToolCalls)
-	s.usage = s.usage.Add(e.Usage)
 	if e.Status != core.RunStatusCompleted {
 		s.add(&Item{Kind: ItemRunEnd, At: e.Time, Status: e.Status, Cause: e.Cause, Error: e.Error},
 			"run_end:"+keyOf(string(e.RunID), e.Number))

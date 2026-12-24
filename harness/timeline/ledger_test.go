@@ -75,6 +75,34 @@ func TestLedgerRowsAndTotals(t *testing.T) {
 	}
 }
 
+// A Turn whose reply broke off and was sent for again used what both replies
+// did, and a reply that broke off for good is counted like any other. How fast
+// such a Turn was is not known, since that is of one reply.
+func TestATurnCountsTheReplyThatWasReplaced(t *testing.T) {
+	q := newSeq()
+	void := replyMsg("a1", "Hel", "")
+	void.Usage = firstUsage
+	whole := replyMsg("a2", "Hello", "")
+	whole.Usage = secondUsage
+	events := []core.Event{
+		core.RunStarted{Header: q.stored()},
+		core.TurnStarted{Header: q.stored()},
+		core.ReplyStarted{Header: q.stored(), MessageID: "a1"},
+		core.ModelRetried{Header: q.stored(), Attempt: 1},
+		core.ReplyCutOff{Header: q.stored(), Message: void, Cause: models.CodeModelFailure},
+		core.ReplyStarted{Header: q.stored(), MessageID: "a2"},
+		core.ReplyEnded{Header: q.stored(), Model: "model-a", Message: whole},
+		core.TurnEnded{Header: q.stored(), Usage: secondUsage, ElapsedMS: 4000},
+	}
+	both := firstUsage.Add(secondUsage)
+	for n, want := range map[int]models.Usage{5: firstUsage, 7: both, 8: both} {
+		turn := fold(events[:n]).Turns()[0]
+		if _, known := timeline.Speed(turn); turn.Usage != want || known {
+			t.Errorf("after %d events the Turn used %+v (speed known: %v), want %+v and no speed", n, turn.Usage, known, want)
+		}
+	}
+}
+
 // A replay of the stored Events, which carries no delta, gives the same rows,
 // with the first token of the Turn whose reply streamed in deltas unknown.
 func TestLedgerReplay(t *testing.T) {

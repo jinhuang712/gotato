@@ -59,11 +59,14 @@ func (l *turnLog) apply(e core.Event, run Run) {
 	case core.ReplyEnded:
 		l.clock.calls = e.Message.ToolCalls
 		if t := l.openTurn(); t != nil {
-			t.Model, t.Usage = e.Model, e.Message.Usage
+			t.Model, t.Usage = e.Model, l.clock.void.Add(e.Message.Usage)
 		}
 		l.clock.finishReply(l.openTurn(), e)
 	case core.ReplyCutOff:
-		l.clock.live = LiveSpeed{}
+		if t := l.openTurn(); t != nil {
+			t.Model, t.Usage = e.Message.Model, l.clock.void.Add(e.Message.Usage)
+		}
+		l.clock.cutOff(e)
 	case core.CompactionStarted:
 		l.clock.live = LiveSpeed{}
 	case core.CompactionFailed:
@@ -73,7 +76,7 @@ func (l *turnLog) apply(e core.Event, run Run) {
 		})
 	case core.TurnEnded:
 		if t := l.openTurn(); t != nil {
-			t.Usage, t.Elapsed = e.Usage, elapsedMS(e.ElapsedMS)
+			t.Usage, t.Elapsed = l.clock.void.Add(e.Usage), elapsedMS(e.ElapsedMS)
 		}
 		l.clock = turnClock{open: -1}
 	case core.RunEnded:

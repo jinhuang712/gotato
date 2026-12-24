@@ -110,9 +110,10 @@ func TestSpawnStatsIncludesCompactionRecapAndCutOffUsage(t *testing.T) {
 	t.Parallel()
 	stats := newSpawnStats(time.Now().Add(-5*time.Millisecond), nil)
 	stats.observe(core.RunStarted{})
-	stats.observe(core.ReplyCutOff{
-		Message: models.Message{Usage: models.Usage{InputTokens: 900, OutputTokens: 30, CacheReadTokens: 500}},
-	})
+	stats.observe(core.TurnStarted{})
+	// One Turn, whose first reply broke off and was sent for again.
+	stats.observe(core.ReplyCutOff{Message: models.Message{Usage: models.Usage{InputTokens: 900, CacheReadTokens: 500}}})
+	stats.observe(core.ReplyEnded{Message: models.Message{Usage: models.Usage{OutputTokens: 30}}})
 	stats.observe(core.CompactionEnded{
 		Compaction: &core.Compaction{
 			RecapUsage: &models.Usage{InputTokens: 2000, OutputTokens: 150, CacheWriteTokens: 100},

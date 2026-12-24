@@ -45,8 +45,8 @@ func TestPlainRun(t *testing.T) {
 	if run.ID != "run-1" || run.Running || run.Status != core.RunStatusCompleted || run.Turns != 1 || run.Activity != timeline.ActivityIdle {
 		t.Fatalf("run = %+v", run)
 	}
-	if s.Usage().OutputTokens != 2 {
-		t.Fatalf("usage = %+v", s.Usage())
+	if used := timeline.Sum(s.Requests()); used.OutputTokens != 2 {
+		t.Fatalf("usage = %+v", used)
 	}
 }
 

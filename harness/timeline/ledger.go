@@ -47,7 +47,8 @@ func (o *RequestOrigin) appendText(text string) {
 }
 
 // TurnUsage is what one model request of the conversation used: a Turn's, or
-// the one that wrote the Recap of a compaction.
+// the one that wrote the Recap of a compaction. A request that was sent again
+// after its reply broke off counts what both replies used.
 type TurnUsage struct {
 	// Number counts the Turns of the conversation from 1, across its Runs. It
 	// is 0 for the request of a compaction, which is not a Turn.
