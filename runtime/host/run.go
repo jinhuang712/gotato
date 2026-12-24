@@ -28,7 +28,7 @@ type RunRequest struct {
 	// and excludes TaskSpec. CreateSession opens the same Session without a Run.
 	Task string
 	// TaskSpec is a TaskSpec the request carries, run as Task is. It excludes
-	// Task. It must only narrow its AgentProfile (profile.TaskSpec.Narrow).
+	// Task. It must only narrow its AgentProfile (profile.Registry.Narrowed).
 	TaskSpec *profile.TaskSpec
 	// Prompt is the user input. It is required unless Continue is set.
 	Prompt string

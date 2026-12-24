@@ -124,19 +124,6 @@ func (c *Cache[V]) Put(id, agent string, value V, plan Plan[V]) *Entry[V] {
 	return entry
 }
 
-// Take removes the Session's copy, if there is one, and stops its timers. The
-// caller holds the Session lock, so no idle compaction is running on it.
-func (c *Cache[V]) Take(id string) *Entry[V] {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	entry := c.entries[id]
-	if entry == nil {
-		return nil
-	}
-	c.dropLocked(entry)
-	return entry
-}
-
 // Remove removes entry if it is still its Session's copy, and says so.
 func (c *Cache[V]) Remove(entry *Entry[V]) bool {
 	c.mu.Lock()

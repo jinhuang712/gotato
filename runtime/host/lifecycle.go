@@ -27,7 +27,7 @@ type CreateSessionRequest struct {
 	Task string
 	// TaskSpec is a TaskSpec the request carries, opened as Task is. It excludes
 	// Task and Agent. It must only narrow its AgentProfile
-	// (profile.TaskSpec.Narrow).
+	// (profile.Registry.Narrowed).
 	TaskSpec *profile.TaskSpec
 	// ID is the new Session's ID. Empty generates one. An ID that is taken fails
 	// with ErrSessionExists: the store's Create is the check, so two concurrent

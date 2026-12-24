@@ -28,7 +28,8 @@ type TaskSpec struct {
 	Background string
 	// Tools names the Go Tools the Task keeps, by Tool ID: a subset of the
 	// AgentProfile's Tools. Nil keeps them all, and an empty list keeps none.
-	// A Task that names Tools has no ToolSources, whose Tools cannot be named.
+	// A Task that names Tools has no ToolSources and no PickSources, whose
+	// Tools cannot be named.
 	Tools []string
 	// ToolSets names the ToolSets the Task keeps: a subset of the
 	// AgentProfile's. Nil keeps them all, and an empty list keeps none.

@@ -95,28 +95,24 @@ func TestIdleTimerIsArmedBeforeTheTTLOnly(t *testing.T) {
 	}
 }
 
-func TestTakeAndRemoveStopTheTimersAndMarkTheEntryDead(t *testing.T) {
+func TestRemoveStopsTheTimersAndMarksTheEntryDead(t *testing.T) {
 	c := clocktest.New(time.Unix(0, 0))
 	cache := New[any](c)
 	fired := false
 	plan := Plan[any]{TTL: time.Hour, OnExpire: func(*Entry[any]) { fired = true }}
 	entry := cache.Put("a", "agent", nil, plan)
-	if got := cache.Take("a"); got != entry || cache.Len() != 0 {
-		t.Fatalf("Take = %v", got)
+	if !cache.Remove(entry) || cache.Len() != 0 {
+		t.Fatal("Remove did not remove the cached copy")
 	}
 	c.Advance(2 * time.Hour)
 	if fired {
-		t.Fatal("the TTL of a taken copy fired")
+		t.Fatal("the TTL of a removed copy fired")
 	}
 	if _, _, ok := entry.BeginIdle(); ok {
 		t.Fatal("a dead entry began an idle compaction")
 	}
 	if cache.Remove(entry) {
 		t.Fatal("Remove of a copy that is not the cached one reported true")
-	}
-	again := cache.Put("a", "agent", nil, plan)
-	if !cache.Remove(again) || cache.Get("a") != nil {
-		t.Fatal("Remove did not remove the cached copy")
 	}
 }
 

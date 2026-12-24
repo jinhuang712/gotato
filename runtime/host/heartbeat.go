@@ -37,8 +37,8 @@ func (h Heartbeat) withDefaults() Heartbeat {
 	return h
 }
 
-// errHolderBusy reports, inside open, a Session running on another live
-// Instance.
+// errHolderBusy is how claimOnce tells claimStored of a Session running on
+// another live Instance.
 var errHolderBusy = errors.New("host: the session is running on another instance")
 
 // id returns the name this Runner writes with now.
