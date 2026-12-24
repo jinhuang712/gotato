@@ -84,7 +84,7 @@ func TestAChatGPTPlanRequestCarriesOnlyWhatThePlanTakes(t *testing.T) {
 // Without ChatGPTPlan the same request keeps its top-level tools and its
 // sampling fields.
 func TestAResponsesRequestWithoutThePlanIsUnchanged(t *testing.T) {
-	body, _, err := encodeResponsesRequest(modelOf(models.ModelFacts{}), planRequest())
+	body, _, err := Responses{}.encodeRequest(modelOf(models.ModelFacts{}), planRequest())
 	if err != nil {
 		t.Fatal(err)
 	}

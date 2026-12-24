@@ -59,38 +59,28 @@ func (w Responses) cacheKeyField() string {
 // prompt_cache_options. A retention of anything else sends no such field. It
 // sends Sampling's Temperature, MaxTokens, ReasoningEffort and ReasoningSummary.
 func (w Responses) Encode(call Call) (*Request, error) {
-	payload, names, err := responsesPayload(call.Model, call.Request)
-	if err != nil {
-		return nil, err
-	}
-	if w.ChatGPTPlan {
-		payload.forPlan()
-	}
-	body, err := marshalResponses(payload)
+	body, names, err := w.encodeRequest(call.Model, call.Request)
 	if err != nil {
 		return nil, err
 	}
 	return bearerRequest(call, body, w.cacheKeyField(), func() Decoder { return newResponsesDecoder(names) })
 }
 
-// encodeResponsesRequest is the JSON body of a call, with the names its
-// functions are sent by.
-func encodeResponsesRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
+// encodeRequest is the JSON body of a call, with the names its functions are
+// sent by.
+func (w Responses) encodeRequest(model models.ModelConfig, request models.ModelRequest) ([]byte, wireNames, error) {
 	payload, names, err := responsesPayload(model, request)
 	if err != nil {
 		return nil, wireNames{}, err
 	}
-	body, err := marshalResponses(payload)
-	return body, names, err
-}
-
-// marshalResponses is the JSON body of a request.
-func marshalResponses(payload *responsesRequest) ([]byte, error) {
+	if w.ChatGPTPlan {
+		payload.forPlan()
+	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, fmt.Errorf("model: encode Responses request: %w", err)
+		return nil, wireNames{}, fmt.Errorf("model: encode request: %w", err)
 	}
-	return body, nil
+	return body, names, nil
 }
 
 // responsesPayload is the request of a call, with the names its functions

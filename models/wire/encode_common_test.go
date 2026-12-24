@@ -180,7 +180,7 @@ func TestResponsesEncoderInventsNoInstructionOrVerbosity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, _, err := encodeResponsesRequest(client.Config(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
+	body, _, err := Responses{}.encodeRequest(client.Config(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}})
 	if err != nil {
 		t.Fatal(err)
 	}

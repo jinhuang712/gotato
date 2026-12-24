@@ -244,7 +244,7 @@ func cacheControls(t *testing.T, body string) []map[string]any {
 // wireEncoders encode a request as each wire does by default.
 var wireEncoders = map[apiKind]func(models.ModelConfig, models.ModelRequest) ([]byte, wireNames, error){
 	APIChatCompletions:   ChatCompletions{}.encodeRequest,
-	APIResponses:         encodeResponsesRequest,
+	APIResponses:         Responses{}.encodeRequest,
 	APIAnthropicMessages: encodeAnthropicRequest,
 	APIGemini:            encodeGeminiRequest,
 }

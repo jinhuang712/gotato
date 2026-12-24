@@ -97,7 +97,7 @@ func TestResponsesStreamNormalizesTextReasoningAndUsage(t *testing.T) {
 func TestResponsesReplaysReasoningArtifact(t *testing.T) {
 	artifact := []byte(`{"type":"reasoning","id":"rs_1","encrypted_content":"opaque"}`)
 	reasoned := models.Message{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Signature: artifact}}}
-	body, _, err := encodeResponsesRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{reasoned, models.UserMessage("next")}})
+	body, _, err := Responses{}.encodeRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{reasoned, models.UserMessage("next")}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestResponsesReplaysToolCallItemID(t *testing.T) {
 			tc.call.ToolID = "demo.echo"
 			tc.call.Arguments = []byte(`{"value":"x"}`)
 			result := models.ToolResult{CallID: tc.call.ID, Status: models.ToolResultStatusOK, Content: []models.ContentPart{{Kind: models.ContentKindText, Text: "done"}}}
-			body, _, err := encodeResponsesRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{
+			body, _, err := Responses{}.encodeRequest(gptTestModel, models.ModelRequest{Messages: []models.Message{
 				models.UserMessage("go"),
 				{Role: models.RoleAssistant, ToolCalls: []models.ToolCall{tc.call}},
 				{Role: models.RoleToolResult, ToolResult: &result},
