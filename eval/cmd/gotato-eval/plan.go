@@ -84,11 +84,9 @@ func newestBaseline(dir string) (*run, error) {
 	if len(files) == 0 {
 		return nil, fmt.Errorf("no baseline is kept in %s", dir)
 	}
-	runs := make([]*run, len(files))
-	for i, file := range files {
-		if runs[i], err = readRun(file); err != nil {
-			return nil, err
-		}
+	runs, err := readRuns(files)
+	if err != nil {
+		return nil, err
 	}
 	return slices.MaxFunc(runs, func(a, b *run) int { return a.lastPlayed().Compare(b.lastPlayed()) }), nil
 }

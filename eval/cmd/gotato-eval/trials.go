@@ -168,6 +168,18 @@ func readRun(path string) (*run, error) {
 	return &run{path: path, trials: trials}, nil
 }
 
+// readRuns reads back the runs at paths, in their order.
+func readRuns(paths []string) ([]*run, error) {
+	runs := make([]*run, len(paths))
+	for i, path := range paths {
+		var err error
+		if runs[i], err = readRun(path); err != nil {
+			return nil, err
+		}
+	}
+	return runs, nil
+}
+
 // readTrials reads the lines of a trials.jsonl.
 func readTrials(path string) ([]trial, error) {
 	f, err := os.Open(path)

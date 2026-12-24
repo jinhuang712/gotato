@@ -166,8 +166,7 @@ func loadMCPConfig(dir string) ([]byte, error) {
 	return raw, nil
 }
 
-// compileCounts compiles each count's pattern, and refuses a repeated name and
-// a status no call ends with, which would count nothing for ever.
+// compileCounts compiles each count, and refuses a repeated name.
 func compileCounts(counts []Count) error {
 	seen := map[string]bool{}
 	for i, c := range counts {
@@ -175,19 +174,27 @@ func compileCounts(counts []Count) error {
 			return fmt.Errorf("count %d: a count needs a name of its own", i+1)
 		}
 		seen[c.Name] = true
-		if c.Status != "" && !c.Status.Known() {
-			return fmt.Errorf("count %s: no call has the status %q", c.Name, c.Status)
-		}
-		if c.Args == "" {
-			continue
-		}
-		re, err := regexp.Compile(c.Args)
+		compiled, err := c.compiled()
 		if err != nil {
 			return fmt.Errorf("count %s: %w", c.Name, err)
 		}
-		counts[i].pattern = re
+		counts[i] = compiled
 	}
 	return nil
+}
+
+// compiled is c with its pattern. It refuses a status no call ends with, which
+// would count nothing for ever.
+func (c Count) compiled() (Count, error) {
+	if c.Status != "" && !c.Status.Known() {
+		return c, fmt.Errorf("no call has the status %q", c.Status)
+	}
+	if c.Args == "" {
+		return c, nil
+	}
+	pattern, err := regexp.Compile(c.Args)
+	c.pattern = pattern
+	return c, err
 }
 
 // MCPConfig returns the expanded mcp.json bytes for a task that supplies one, or nil.

@@ -83,24 +83,41 @@ func (h *heldRun) stop() {
 	}
 }
 
+// asksModel reports whether r is a request to the fixture's model, with its key.
+func asksModel(r *http.Request) bool {
+	return r.Method == http.MethodPost && !r.URL.IsAbs() && r.URL.Path == "/v1/messages" && r.Header.Get("x-api-key") == "isolated-eval"
+}
+
+// readModelRequest reads the body of a request to the model, and the JSON of the
+// messages in it.
+func readModelRequest(body io.Reader) (raw, messages []byte, err error) {
+	raw, err = io.ReadAll(io.LimitReader(body, cliModelBodyLimit))
+	if err != nil {
+		return nil, nil, err
+	}
+	var request struct {
+		Messages []any `json:"messages"`
+	}
+	if err := json.Unmarshal(raw, &request); err != nil {
+		return nil, nil, err
+	}
+	messages, err = json.Marshal(request.Messages)
+	return raw, messages, err
+}
+
 func (h *heldRun) serveModel(w http.ResponseWriter, r *http.Request) {
 	// Count even requests rejected before the wire recorder sees them.
 	h.attempts.Add(1)
 	// [SECURITY] The loopback fixture is also a deny-only forward proxy.
-	if r.Method != http.MethodPost || r.URL.IsAbs() || r.URL.Path != "/v1/messages" ||
-		r.Header.Get("x-api-key") != "isolated-eval" {
+	if !asksModel(r) {
 		http.Error(w, "fixture does not forward network requests", http.StatusForbidden)
 		return
 	}
-	raw, err := io.ReadAll(io.LimitReader(r.Body, cliModelBodyLimit))
-	var messages struct {
-		Messages []any `json:"messages"`
-	}
-	if err != nil || json.Unmarshal(raw, &messages) != nil {
+	raw, content, err := readModelRequest(r.Body)
+	if err != nil {
 		http.Error(w, "invalid fixture request", http.StatusBadRequest)
 		return
 	}
-	content, _ := json.Marshal(messages.Messages)
 	// [SECURITY] wiretest's tool and quirk directives may change what the model executes. This fixture only generates text.
 	if bytes.Contains(content, []byte("[quirk:")) || bytes.Contains(content, []byte("use-tool")) {
 		http.Error(w, "fixture accepts text prompts only", http.StatusBadRequest)

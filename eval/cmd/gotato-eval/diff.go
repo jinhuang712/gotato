@@ -26,14 +26,11 @@ const changedMark = "*"
 func bindDiff(fs *flag.FlagSet) action {
 	page := fs.String("html", "", "also write the curves of both runs to this HTML `file`")
 	return func(_ context.Context, operands []string, out io.Writer) error {
-		a, err := readRun(operands[0])
+		runs, err := readRuns(operands)
 		if err != nil {
 			return err
 		}
-		b, err := readRun(operands[1])
-		if err != nil {
-			return err
-		}
+		a, b := runs[0], runs[1]
 		if *page != "" {
 			if err := writeDiffPage(*page, a, b); err != nil {
 				return err
@@ -65,13 +62,8 @@ func printDiff(out io.Writer, a, b *run) error {
 	if err := w.Flush(); err != nil {
 		return err
 	}
-	for i, rep := range []runReport{repA, repB} {
-		for _, task := range rep.Tasks {
-			for _, failure := range failureLines(task.CompactionErrors) {
-				fmt.Fprintf(out, "%s %s: compactions failed %s\n", sideName(i), task.Task, failure)
-			}
-		}
-	}
+	printFailedCompactions(out, sideName(0), repA)
+	printFailedCompactions(out, sideName(1), repB)
 	printOneSided(out, sideName(0), missingFrom(repA, bTasks))
 	printOneSided(out, sideName(1), missingFrom(repB, tasksByID(repA)))
 	return nil
@@ -130,6 +122,16 @@ func missingFrom(rep runReport, others map[string]summary) []string {
 		}
 	}
 	return missing
+}
+
+// printFailedCompactions says for each task of a side why its compactions
+// failed.
+func printFailedCompactions(out io.Writer, side string, rep runReport) {
+	for _, s := range rep.Tasks {
+		for _, failure := range failureLines(s.CompactionErrors) {
+			fmt.Fprintf(out, "%s %s: compactions failed %s\n", side, s.Task, failure)
+		}
+	}
 }
 
 // printOneSided names the tasks on one side only.
