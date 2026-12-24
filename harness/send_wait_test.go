@@ -211,11 +211,7 @@ func TestSendWaitStoppedWithItsRunStillSaysItWasDelivered(t *testing.T) {
 	if status, code := g.prompt(caller, contract.Prompt{Text: "wait for " + peer}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	select {
-	case <-g.asked:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("the target never read the message")
-	}
+	testkit.Receive(t, "the target to read the message", g.asked)
 	if status := g.stop(caller); status/100 != 2 {
 		t.Fatalf("stop = %d", status)
 	}

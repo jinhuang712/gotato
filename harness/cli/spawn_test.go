@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // helperDelay keeps the background helper at work after its parent's first
@@ -62,7 +64,7 @@ func backgroundHelper(w http.ResponseWriter, r *http.Request) {
 // prints the reply the helper's report led to.
 func TestTheCommandWaitsForABackgroundHelper(t *testing.T) {
 	fakeProvider(t, backgroundHelper)
-	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	out, _, err := invoke(ctx, "", "--temporary", "what is the number?")
 	if err != nil {
@@ -77,7 +79,7 @@ func TestTheCommandWaitsForABackgroundHelper(t *testing.T) {
 // the Event lines hold the Run a report started, whole.
 func TestABatchWaitsForABackgroundHelperBeforeTheNextPrompt(t *testing.T) {
 	fakeProvider(t, backgroundHelper)
-	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	prompts := writePrompts(t, "what is the number?", "and twice that?")
 	out, _, err := invoke(ctx, "", "--temporary", "--json", "--prompts", prompts)

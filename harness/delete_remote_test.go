@@ -284,12 +284,8 @@ func TestARefusedDeleteLeavesWhatDependsOnTheSession(t *testing.T) {
 			c.claims(t)
 			unlock := sync.OnceFunc(c.other.h.sessionLife.Lock(c.parent))
 			defer unlock()
-			select {
-			case got := <-c.deletes(t):
-				c.notWriter(t, got)
-			case <-time.After(testkit.HangLimit):
-				t.Error("the delete waits for the Session's lock, though another Instance writes it")
-			}
+			got := testkit.Receive(t, "the delete to answer without the Session's lock, as another Instance writes it", c.deletes(t))
+			c.notWriter(t, got)
 		},
 		"the writer claims it while the delete waits": func(t *testing.T, c *deleteCluster) {
 			t.Helper()

@@ -52,11 +52,7 @@ func TestSetSessionWorkspaceValidationAndBusyGuard(t *testing.T) {
 	if code := r.do(http.MethodPost, "/daemon/v1/sessions/"+created.ID+"/prompt", contract.Prompt{Text: "hold"}, nil); code != http.StatusAccepted {
 		t.Fatalf("prompt status = %d", code)
 	}
-	select {
-	case <-started:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("timed out waiting for Run to start")
-	}
+	testkit.Receive(t, "the Run to start", started)
 	if code := r.do(http.MethodPost, "/daemon/v1/sessions/"+created.ID+"/workspace", contract.SetSessionWorkspace{Workspace: wsB}, nil); code != http.StatusConflict {
 		t.Fatalf("busy scope change status = %d, want 409", code)
 	}
@@ -116,11 +112,7 @@ func TestSetSessionWorkspaceWaitsForARunThatEnded(t *testing.T) {
 	if status, code := r.prompt(created.ID, contract.Prompt{Text: "go"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	select {
-	case <-ending:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("timed out waiting for the Run to end")
-	}
+	testkit.Receive(t, "the Run to end", ending)
 	time.AfterFunc(20*time.Millisecond, func() { close(letGo) })
 	target := t.TempDir()
 	var updated contract.SessionInfo

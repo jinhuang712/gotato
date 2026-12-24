@@ -191,22 +191,14 @@ func TestSettleConcurrentDifferentSessionsDoNotBlockEachOther(t *testing.T) {
 		defer close(doneA)
 		r.h.settle(t.Context(), "slow-a")
 	}()
-	select {
-	case <-blocked.entered:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("settle(slow-a) did not reach Load")
-	}
+	testkit.Receive(t, "settle(slow-a) to reach Load", blocked.entered)
 
 	doneB := make(chan struct{})
 	go func() {
 		defer close(doneB)
 		r.h.settle(t.Context(), "fast-b")
 	}()
-	select {
-	case <-doneB:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("settle(fast-b) blocked behind slow-a")
-	}
+	testkit.Receive(t, "settle(fast-b) to go past slow-a", doneB)
 	unlock()
 	<-doneA
 }

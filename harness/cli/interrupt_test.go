@@ -6,7 +6,8 @@ import (
 	"net/http"
 	"sync"
 	"testing"
-	"time"
+
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // holding is a fake provider's handler that tells when a request arrived and
@@ -57,18 +58,9 @@ func TestControlCStopsTheRun(t *testing.T) {
 		out, _, err := invoke(ctx, "", "--temporary", "--json", "wait for me")
 		done <- result{out, err}
 	}()
-	select {
-	case <-hold.arrived:
-	case <-time.After(waitLimit):
-		t.Fatal("the request never reached the provider")
-	}
+	testkit.Receive(t, "the request to reach the provider", hold.arrived)
 	interrupt()
-	var got result
-	select {
-	case got = <-done:
-	case <-time.After(waitLimit):
-		t.Fatal("the command did not return after the interrupt")
-	}
+	got := testkit.Receive(t, "the command to return after the interrupt", done)
 	if !errors.Is(got.err, errInterrupted) || exitCode(got.err) != 130 {
 		t.Fatalf("the error is %v with exit code %d, want the interrupt and 130", got.err, exitCode(got.err))
 	}
@@ -94,18 +86,10 @@ func TestControlCInTextPrintsNoAnswer(t *testing.T) {
 		out, _, err = invoke(ctx, "", "--temporary", "wait for me")
 		done <- err
 	}()
-	select {
-	case <-hold.arrived:
-	case <-time.After(waitLimit):
-		t.Fatal("the request never reached the provider")
-	}
+	testkit.Receive(t, "the request to reach the provider", hold.arrived)
 	interrupt()
-	select {
-	case err := <-done:
-		if !errors.Is(err, errInterrupted) || out != "" {
-			t.Errorf("error %v, printed %q, want the interrupt and nothing", err, out)
-		}
-	case <-time.After(waitLimit):
-		t.Fatal("the command did not return after the interrupt")
+	err := testkit.Receive(t, "the command to return after the interrupt", done)
+	if !errors.Is(err, errInterrupted) || out != "" {
+		t.Errorf("error %v, printed %q, want the interrupt and nothing", err, out)
 	}
 }

@@ -8,22 +8,16 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // endOf waits for the command to end, and is the error it ends with.
 func endOf(t *testing.T, done <-chan error) error {
 	t.Helper()
-	select {
-	case err := <-done:
-		return err
-	case <-time.After(waitLimit):
-		t.Fatal("the command still waits for a Run whose Daemon is gone")
-		return nil
-	}
+	return testkit.Receive(t, "the command to stop waiting for a Run whose Daemon is gone", done)
 }
 
 // A command whose Daemon is killed during its Run starts another, which ends
@@ -38,11 +32,7 @@ func TestAKilledDaemonEndsTheCommand(t *testing.T) {
 		_, _, err := invoke(t.Context(), "", "--model", model, "wait for me")
 		done <- err
 	}()
-	select {
-	case <-hold.arrived:
-	case <-time.After(waitLimit):
-		t.Fatal("the request never reached the provider")
-	}
+	testkit.Receive(t, "the request to reach the provider", hold.arrived)
 	sockets := contract.Sockets(local.DirsOf(home).Run)
 	if len(sockets) != 1 {
 		t.Fatalf("the sockets are %q, want that of the one Daemon", sockets)
@@ -74,11 +64,7 @@ func TestAHarnessThatIsGoneEndsTheCommand(t *testing.T) {
 		render := (&options{format: formatJSONL}).renderer(io.Discard)
 		done <- follow(context.WithoutCancel(t.Context()), c, session.ID, conversation{prompts: []string{"wait for me"}, model: model, render: render})
 	}()
-	select {
-	case <-hold.arrived:
-	case <-time.After(waitLimit):
-		t.Fatal("the request never reached the provider")
-	}
+	testkit.Receive(t, "the request to reach the provider", hold.arrived)
 	if err := closeHarness(); err != nil {
 		t.Fatal(err)
 	}

@@ -16,13 +16,15 @@ import (
 	"github.com/jinhuang712/gotato/harness/accounts/chatgpttest"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
+	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
 	"github.com/jinhuang712/gotato/models/provider"
 )
 
-// signInWait is how long a test waits for a sign-in to finish.
-const signInWait = 5 * time.Second
+// signInWait is the time limit of a sign-in that is to finish, so that only a
+// hang reaches it.
+const signInWait = testkit.HangLimit
 
 // planRig is Accounts on a configuration directory of its own, signed in
 // against a fake of OpenAI.
@@ -57,13 +59,7 @@ func (r *planRig) start() (string, <-chan error) {
 // outcome waits for a sign-in's outcome.
 func (r *planRig) outcome(done <-chan error) error {
 	r.t.Helper()
-	select {
-	case err := <-done:
-		return err
-	case <-time.After(signInWait):
-		r.t.Fatal("the sign-in did not finish")
-		return nil
-	}
+	return testkit.Receive(r.t, "the sign-in to finish", done)
 }
 
 // signIn signs in and approves, and fails the test unless it succeeds.

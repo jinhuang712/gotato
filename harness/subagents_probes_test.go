@@ -187,21 +187,12 @@ func runSingleInterruptProbe(t *testing.T) float64 {
 	peerIDMu.Lock()
 	peerID = tr.Metadata[contract.MetaSessionID]
 	peerIDMu.Unlock()
-	select {
-	case <-peerReady:
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for detached peer to start")
-	}
+	testkit.Receive(t, "the detached peer to start", peerReady)
 
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "fire-int"}); status != http.StatusAccepted {
 		t.Fatalf("fire prompt = %d %s", status, code)
 	}
-	var arrived time.Time
-	select {
-	case arrived = <-wakeup:
-	case <-time.After(5 * time.Second):
-		t.Fatal("timed out waiting for interrupted peer wakeup")
-	}
+	arrived := testkit.Receive(t, "the interrupted peer to wake", wakeup)
 	testkit.Eventually(t, "interrupt settles", func() bool { return r.h.Runner().ActiveRuns() == 0 })
 	return float64(arrived.Sub(time.Unix(0, sendStart.Load()))) / float64(time.Millisecond)
 }
@@ -261,7 +252,7 @@ func measureConcurrentFootprint(t *testing.T, sessions int) (heapKB, goroutines 
 	}
 	select {
 	case <-allReady:
-	case <-time.After(5 * time.Second):
+	case <-time.After(testkit.HangLimit):
 		t.Fatalf("only %d/%d children reached barrier", reached.Load(), sessions)
 	}
 	afterHeap, afterG := snapshotRuntime()

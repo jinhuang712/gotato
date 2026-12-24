@@ -13,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -22,9 +21,6 @@ import (
 
 // model is the model the tests ask for.
 const model = "anthropic/claude-haiku-5-5"
-
-// waitLimit bounds how long a test waits for something to happen.
-const waitLimit = 30 * time.Second
 
 // reply is a whole Anthropic Messages stream that says "pong".
 const reply = `event: message_start

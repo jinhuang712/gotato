@@ -3,10 +3,10 @@
 package sandbox
 
 import (
+	"fmt"
 	"path/filepath"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -30,12 +30,8 @@ func TestAPipeIsRefused(t *testing.T) {
 			r, _ := callWith(t, s, toolCall{id: id, args: args})
 			answered <- r
 		}()
-		select {
-		case r := <-answered:
-			wantStatus(t, r, models.ToolResultStatusFailed)
-			wantContains(t, r, "it is a pipe or a device")
-		case <-time.After(testkit.HangLimit):
-			t.Fatalf("%s waits on the pipe", id)
-		}
+		r := testkit.Receive(t, fmt.Sprintf("%s to answer without waiting on the pipe", id), answered)
+		wantStatus(t, r, models.ToolResultStatusFailed)
+		wantContains(t, r, "it is a pipe or a device")
 	}
 }

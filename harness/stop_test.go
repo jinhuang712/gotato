@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -118,11 +117,7 @@ func TestARunStoppedInAToolIsToldOnce(t *testing.T) {
 	if status, code := r.prompt(s.ID, contract.Prompt{Text: "first"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	select {
-	case <-running:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("the tool was not called")
-	}
+	testkit.Receive(t, "the tool to be called", running)
 	for range 3 {
 		r.stop(s.ID)
 	}

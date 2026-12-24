@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/registry"
@@ -125,15 +124,11 @@ func TestABackgroundSpawnSaysWhyItFailed(t *testing.T) {
 	if err != nil || res.Status != models.ToolResultStatusOK {
 		t.Fatalf("the spawn: %+v, %v", res, err)
 	}
-	select {
-	case text := <-told:
-		for _, want := range []string{"failed", "model call failed", "It ran on " + sonnet, "Set model and effort yourself"} {
-			if !strings.Contains(text, want) {
-				t.Errorf("the report omits %q:\n%s", want, text)
-			}
+	text := testkit.Receive(t, "the caller to be told", told)
+	for _, want := range []string{"failed", "model call failed", "It ran on " + sonnet, "Set model and effort yourself"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the report omits %q:\n%s", want, text)
 		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("the caller was told nothing")
 	}
 }
 

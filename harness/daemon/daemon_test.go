@@ -69,13 +69,9 @@ func startIn(ctx context.Context, t *testing.T, h *harness.Harness, dir string) 
 // ended waits for Serve to return and checks that it removed its socket.
 func (s started) ended(t *testing.T) {
 	t.Helper()
-	select {
-	case err := <-s.done:
-		if err != nil {
-			t.Errorf("Serve: %v", err)
-		}
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("the Daemon did not end")
+	err := testkit.Receive(t, "the Daemon to end", s.done)
+	if err != nil {
+		t.Errorf("Serve: %v", err)
 	}
 	if _, err := os.Stat(s.socket); !os.IsNotExist(err) {
 		t.Errorf("the socket is still there: %v", err)

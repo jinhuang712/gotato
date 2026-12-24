@@ -3,11 +3,11 @@ package harness
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -137,12 +137,7 @@ func TestAMessageReachesARunTheRuntimeStarted(t *testing.T) {
 				status, sent := r.send(s.ID, kind, "for the run in flight")
 				done <- reply{status, sent}
 			}()
-			var got reply
-			select {
-			case got = <-done:
-			case <-time.After(testkit.HangLimit):
-				t.Fatalf("the %s sent during the following run got no answer", kind)
-			}
+			got := testkit.Receive(t, fmt.Sprintf("an answer to the %s sent during the following run", kind), done)
 			if got.status != http.StatusAccepted || !got.sent.Queued || got.sent.MessageID == "" {
 				t.Fatalf("%s during the following run = %d %+v, want queued", kind, got.status, got.sent)
 			}

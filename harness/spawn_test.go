@@ -97,7 +97,7 @@ func waitBarrier(ctx context.Context, inFlight, peak *atomic.Int32, arrived chan
 	select {
 	case <-arrived:
 	case <-ctx.Done():
-	case <-time.After(2 * time.Second):
+	case <-time.After(testkit.HangLimit):
 	}
 }
 

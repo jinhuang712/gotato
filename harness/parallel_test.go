@@ -61,7 +61,7 @@ func (b *barrierTool) Execute(ctx context.Context, _ models.ToolUse, _ models.To
 		case <-b.arrived:
 		case <-ctx.Done():
 			return models.ToolResult{}, ctx.Err()
-		case <-time.After(2 * time.Second):
+		case <-time.After(testkit.HangLimit):
 			return failedToolResult("barrier timed out: tools did not overlap"), nil
 		}
 	} else {

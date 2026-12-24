@@ -11,7 +11,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
@@ -183,11 +182,7 @@ func (s *fakeServer) gated() *fakeServer {
 // waitAsked waits until a Run asks s, which is gated, for its tools.
 func (s *fakeServer) waitAsked(t *testing.T) {
 	t.Helper()
-	select {
-	case <-s.entered:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("no Run asked the server for its tools")
-	}
+	testkit.Receive(t, "a Run to ask the server for its tools", s.entered)
 }
 
 // servedTool is a tool as a server had it when it was listed, under the ID a

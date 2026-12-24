@@ -75,11 +75,7 @@ func newRememberRig(t *testing.T, state rememberState, replies ...func() (testki
 	if status, code := r.prompt(r.id, contract.Prompt{Text: "p1"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	select {
-	case <-called:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("timed out waiting for the first model call")
-	}
+	testkit.Receive(t, "the first model call", called)
 	return r
 }
 

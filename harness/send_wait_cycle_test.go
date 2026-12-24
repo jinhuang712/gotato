@@ -10,7 +10,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -111,13 +110,9 @@ func TestSendWaitRefusesACycleThroughASpawn(t *testing.T) {
 			}
 
 			tc.end(g, cancel)
-			select {
-			case res := <-spawned:
-				if res.Status != tc.want {
-					t.Errorf("spawn = %s %q, want %s", res.Status, res.SafeError, tc.want)
-				}
-			case <-time.After(testkit.HangLimit):
-				t.Fatal("the spawn never returned")
+			res := testkit.Receive(t, "the spawn to return", spawned)
+			if res.Status != tc.want {
+				t.Errorf("spawn = %s %q, want %s", res.Status, res.SafeError, tc.want)
 			}
 			// The caller is free again, so its child may ask it.
 			asked, done := g.ask(t.Context(), child, caller, "and you?")

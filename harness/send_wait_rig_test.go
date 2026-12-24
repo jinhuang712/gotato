@@ -122,13 +122,7 @@ func (g *sendGroup) ask(ctx context.Context, from, to, message string) (contract
 // result waits for the send call.
 func (g *sendGroup) result(done <-chan sendResult) sendResult {
 	g.t.Helper()
-	select {
-	case res := <-done:
-		return res
-	case <-time.After(testkit.HangLimit):
-		g.t.Fatal("the send never returned")
-		return sendResult{}
-	}
+	return testkit.Receive(g.t, "the send to return", done)
 }
 
 // refused fails the test unless the call was refused, at once, with a text that

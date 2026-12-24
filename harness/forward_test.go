@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
@@ -283,11 +282,7 @@ func TestForwardedStreamEndsOnProxyDrain(t *testing.T) {
 	if err := podB.Drain(drainCtx); err != nil {
 		t.Fatalf("podB Drain: %v", err)
 	}
-	select {
-	case <-done:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("forwarded SSE stream stayed open after proxy Drain")
-	}
+	testkit.Receive(t, "the forwarded SSE stream to close after the proxy's Drain", done)
 	_ = podA.client.Abort(ctx, s.ID)
 }
 

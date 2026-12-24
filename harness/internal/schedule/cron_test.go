@@ -117,13 +117,9 @@ func TestCronNextAfterTheClocksGoForward(t *testing.T) {
 				next, _ := sched.nextAfter(from)
 				answer <- next
 			}()
-			select {
-			case got := <-answer:
-				if !got.Equal(want) {
-					t.Errorf("next = %v, want %v", got, want)
-				}
-			case <-time.After(testkit.HangLimit):
-				t.Fatal("the search does not end")
+			got := testkit.Receive(t, "the search to end", answer)
+			if !got.Equal(want) {
+				t.Errorf("next = %v, want %v", got, want)
 			}
 		})
 	}

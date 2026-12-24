@@ -110,11 +110,7 @@ func TestATitleReportedDuringARunIsStoredImmediately(t *testing.T) {
 	if status, _ := r.prompt(s.ID, contract.Prompt{Text: "first words"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d", status)
 	}
-	select {
-	case <-waiting:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("the Run did not reach the second model call")
-	}
+	testkit.Receive(t, "the Run to reach the second model call", waiting)
 	testkit.Eventually(t, "the reported title in the stored Record", func() bool {
 		return r.metadata(s.ID)[contract.SessionTitle] == "Fix login"
 	})

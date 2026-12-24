@@ -49,16 +49,8 @@ func TestRemoteWatchersSharePollerAndSurviveTransientErrors(t *testing.T) {
 	}
 
 	state.Store(2)
-	select {
-	case <-ctx1.Done():
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("viewer 1 was not notified when writer moved")
-	}
-	select {
-	case <-ctx2.Done():
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("viewer 2 was not notified when writer moved")
-	}
+	testkit.Receive(t, "viewer 1 to hear that the writer moved", ctx1.Done())
+	testkit.Receive(t, "viewer 2 to hear that the writer moved", ctx2.Done())
 
 	unwatch1()
 	unwatch2()

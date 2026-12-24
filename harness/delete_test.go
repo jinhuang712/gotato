@@ -58,11 +58,7 @@ func endingRig(t *testing.T, edit func(*testConfig)) (r *rig, id string, release
 	if status, code := r.prompt(id, contract.Prompt{Text: "go"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
-	select {
-	case <-ending:
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("timed out waiting for the Run to end")
-	}
+	testkit.Receive(t, "the Run to end", ending)
 	return r, id, release
 }
 
@@ -82,13 +78,9 @@ func (r *rig) serveDelete(ctx context.Context, id string) <-chan int {
 // answersCanceled fails unless the handler of a canceled request returns with 408.
 func answersCanceled(t *testing.T, status <-chan int) {
 	t.Helper()
-	select {
-	case code := <-status:
-		if code != http.StatusRequestTimeout {
-			t.Fatalf("canceled delete = %d, want 408", code)
-		}
-	case <-time.After(testkit.HangLimit):
-		t.Fatal("timed out waiting for the canceled delete to return")
+	code := testkit.Receive(t, "the canceled delete to return", status)
+	if code != http.StatusRequestTimeout {
+		t.Fatalf("canceled delete = %d, want 408", code)
 	}
 }
 

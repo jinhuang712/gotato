@@ -2,7 +2,6 @@ package harness
 
 import (
 	"testing"
-	"time"
 
 	"github.com/jinhuang712/gotato/internal/testkit"
 )
@@ -38,12 +37,8 @@ func TestWatchPausingTellsWhichSessionsArePausing(t *testing.T) {
 	defer h.hub.leave(client)
 	told := func(what string) {
 		t.Helper()
-		select {
-		case <-client.wake:
-			_, _ = client.drain()
-		case <-time.After(testkit.HangLimit):
-			t.Fatalf("no notice of %s", what)
-		}
+		testkit.Receive(t, "a notice of "+what, client.wake)
+		_, _ = client.drain()
 	}
 	holds("a")
 	watched := make(chan struct{})

@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // keptSetup makes a short home, whose Unix socket paths fit the system's
@@ -37,7 +38,7 @@ func keptSetup(t *testing.T, provider http.Handler) string {
 // be gone.
 func stopDaemons(t *testing.T, home string) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), waitLimit)
+	ctx, cancel := context.WithTimeout(context.Background(), testkit.HangLimit)
 	defer cancel()
 	for _, socket := range contract.Sockets(local.DirsOf(home).Run) {
 		if err := client.New(client.Config{Socket: socket}).Shutdown(ctx); err != nil {
