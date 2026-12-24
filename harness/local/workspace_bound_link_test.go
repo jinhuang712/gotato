@@ -14,16 +14,16 @@ import (
 // conversation in the folder.
 func TestTheRulesOfAFolderBoundByALink(t *testing.T) {
 	t.Parallel()
-	real, link := t.TempDir(), filepath.Join(t.TempDir(), "link")
-	if err := os.Symlink(real, link); err != nil {
+	target, link := t.TempDir(), filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(target, link); err != nil {
 		t.Skipf("no links here: %v", err)
 	}
-	if err := os.MkdirAll(filepath.Join(real, ".gotato", "rules"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(target, ".gotato", "rules"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(real, ".gotato", "rules", "notes.md"), "---\npaths: [\"*.txt\"]\n---\nKeep notes short.\n")
-	write(t, filepath.Join(real, "note.txt"), "A note.\n")
-	for name, path := range map[string]string{"by the link": link, "by its real path": real} {
+	write(t, filepath.Join(target, ".gotato", "rules", "notes.md"), "---\npaths: [\"*.txt\"]\n---\nKeep notes short.\n")
+	write(t, filepath.Join(target, "note.txt"), "A note.\n")
+	for name, path := range map[string]string{"by the link": link, "by its real path": target} {
 		t.Run(name, func(t *testing.T) {
 			model := testkit.NewFakeModel(
 				testkit.ToolCalls(call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: filepath.Join(path, "note.txt")})),
@@ -44,7 +44,7 @@ func TestTheRulesOfAFolderBoundByALink(t *testing.T) {
 			if n := countNoticesContaining(model.Requests()[1], "<system:rules_activated>", "Keep notes short."); n != 1 {
 				t.Errorf("the rule reached the model %d times, want once", n)
 			}
-			if _, err := s.client.NewSession(t.Context(), contract.NewSession{Workspace: real}); err != nil {
+			if _, err := s.client.NewSession(t.Context(), contract.NewSession{Workspace: target}); err != nil {
 				t.Fatal(err)
 			}
 			list, err := s.client.RulesEverywhere(t.Context())

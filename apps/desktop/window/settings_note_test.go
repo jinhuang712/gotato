@@ -34,7 +34,8 @@ func TestAChangeOfSettingsIsNotedWhereItCounts(t *testing.T) {
 	a := New(Config{Home: "/home/sam"})
 	t.Cleanup(a.Close)
 	a.convs.sessions.hear(nil)
-	a.spaces.list.hear(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w", Dir: "/spaces/w", Folders: []contract.WorkspaceFolder{{Path: "~/shop", Dir: "/home/sam/shop"}, {Path: "/links/shop", Dir: "/work/shop"}}}}})
+	bound := []contract.WorkspaceFolder{{Path: "~/shop", Dir: "/home/sam/shop"}, {Path: "/links/shop", Dir: "/work/shop"}}
+	a.spaces.list.hear(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{{ID: "w", Dir: "/spaces/w", Folders: bound}}})
 	for name, c := range map[string]struct {
 		dir   string
 		holds bool

@@ -16,8 +16,8 @@ type Folder struct {
 	// Path is the folder as workspace.json keeps it: cleaned, and absolute or
 	// starting with "~/".
 	Path string
-	// Dir is its real path, by which its rules and the Sessions in it go, as far
-	// as it is there.
+	// Dir is its real path, by which its rules and the Sessions in it go, as
+	// far as it is there.
 	Dir string
 	// Missing is true when no directory is there now.
 	Missing bool
@@ -57,8 +57,8 @@ func (s *Store) folderOf(raw string) (Folder, error) {
 	if home {
 		f.Path = s.spell(dir)
 	}
-	if real, err := folder.Resolve(dir); err == nil {
-		f.Dir, f.Missing = real, false
+	if resolved, err := folder.Resolve(dir); err == nil {
+		f.Dir, f.Missing = resolved, false
 	} else {
 		f.Dir = folder.Real(dir)
 	}
@@ -75,8 +75,8 @@ func (s *Store) spell(dir string) string {
 }
 
 // folderList reads the folders of a list, each once: two spellings of one
-// folder, such as "~/Downloads", its absolute path and a link to it, are one. What cannot be
-// read is named in problems and left out.
+// folder, such as "~/Downloads", its absolute path and a link to it, are one.
+// What cannot be read is named in problems and left out.
 func (s *Store) folderList(raw []string) (list []Folder, problems []string) {
 	for _, one := range raw {
 		f, err := s.folderOf(one)

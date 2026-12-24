@@ -98,11 +98,11 @@ func (s *Snapshot) MatchPathRules(path string) []rules.Rule {
 }
 
 // inRoots is path as the globs of the rules count it. The work roots are real
-// paths, so a file that was named through a link to one goes by its real path; one
-// that lies in none keeps the path it was named by.
+// paths, so a file that was named through a link to one goes by its real path;
+// one that lies in none keeps the path it was named by.
 func (s *Snapshot) inRoots(path string) string {
-	if real := folder.Real(path); !rules.InRoots(s.workRoots, path) && rules.InRoots(s.workRoots, real) {
-		return real
+	if resolved := folder.Real(path); !rules.InRoots(s.workRoots, path) && rules.InRoots(s.workRoots, resolved) {
+		return resolved
 	}
 	return path
 }
