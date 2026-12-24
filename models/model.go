@@ -144,9 +144,12 @@ const (
 	// its ToolCall has the ID and the ToolID, and no Arguments yet. A Model may
 	// leave it out. ModelEventKindToolCall brings the call whole.
 	ModelEventKindToolCallOpened ModelEventKind = "tool_call_opened"
-	ModelEventKindToolCall       ModelEventKind = "tool_call"
-	ModelEventKindUsage          ModelEventKind = "usage"
-	ModelEventKindDone           ModelEventKind = "done"
+	// ModelEventKindToolCall brings a Tool call with its Arguments as the model
+	// wrote them, which is nothing or null for some calls that take none;
+	// ReplyBuilder makes those {}.
+	ModelEventKindToolCall ModelEventKind = "tool_call"
+	ModelEventKindUsage    ModelEventKind = "usage"
+	ModelEventKindDone     ModelEventKind = "done"
 )
 
 // ModelEvent is one piece of a reply: a delta of text or reasoning, a Tool

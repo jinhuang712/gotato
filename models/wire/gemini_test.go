@@ -205,7 +205,7 @@ func TestGeminiStopReasonsAndPromptBlock(t *testing.T) {
 	}
 }
 
-func TestGeminiUnsignedParallelCallsAndNullArgs(t *testing.T) {
+func TestGeminiSkipsTheSignatureOfUnsignedParallelCalls(t *testing.T) {
 	raw, _, err := encodeGeminiRequest(modelOf(models.ModelFacts{}), models.ModelRequest{
 		Tools: []models.ToolSpec{{ID: "echo"}},
 		Messages: []models.Message{
@@ -231,22 +231,5 @@ func TestGeminiUnsignedParallelCallsAndNullArgs(t *testing.T) {
 	parts := parsed.Contents[1].Parts
 	if len(parts) != 2 || parts[0].ThoughtSignature != geminiSkipThoughtSignature || parts[1].ThoughtSignature != "" {
 		t.Fatalf("unsigned parallel calls = %+v, want skip validator on first call only", parts)
-	}
-
-	dec := newGeminiDecoder(wireNames{})
-	events, done, err := decodeAll(t, dec, []string{
-		`{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"echo","args":null}}]},"finishReason":"STOP"}]}`,
-	})
-	if err != nil || !done {
-		t.Fatalf("decode null args: done=%v err=%v", done, err)
-	}
-	var callArgs []byte
-	for _, ev := range events {
-		if ev.Kind == models.ModelEventKindToolCall {
-			callArgs = ev.ToolCall.Arguments
-		}
-	}
-	if string(callArgs) != "{}" {
-		t.Fatalf("decoded args = %q, want {}", callArgs)
 	}
 }

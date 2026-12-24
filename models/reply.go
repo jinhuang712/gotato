@@ -217,30 +217,32 @@ func (b *ReplyBuilder) addDone(stop StopReason, usage Usage) *RuntimeError {
 	}
 	b.done = true
 	b.message.StopReason = cmp.Or(stop, StopReasonEndTurn)
-	switch last := len(b.message.ToolCalls) - 1; {
-	case last < 0:
-	case stop == StopReasonMaxTokens:
-		b.message.ToolCalls[last].Arguments = written(b.message.ToolCalls[last].Arguments)
-	default:
+	if len(b.message.ToolCalls) > 0 && stop != StopReasonMaxTokens {
 		b.message.StopReason = StopReasonToolCalls
 	}
+	b.settleArguments()
 	if usage != (Usage{}) {
 		b.message.Usage = usage
 	}
 	return nil
 }
 
-// written is the arguments of a call that the output limit may have cut off, or
-// nil for {}: a Model tells a call that was cut before the first of them like one
-// that takes none. A call with no arguments is refused, and the Model makes it
-// again.
+// settleArguments gives {} to each call for which the Model wrote no arguments,
+// or null: it takes none. The last call of a reply that the output limit cut off
+// has none instead. It is then refused, and the Model makes it again.
 //
-// [DATA-LOSS] the call would run on none of the arguments the Model was about to write.
-func written(arguments []byte) []byte {
-	if string(bytes.TrimSpace(arguments)) == "{}" {
-		return nil
+// [DATA-LOSS] the call would run on none of the arguments that the Model was about to write.
+func (b *ReplyBuilder) settleArguments() {
+	calls := b.message.ToolCalls
+	for i := range calls {
+		if written := string(bytes.TrimSpace(calls[i].Arguments)); written != "" && written != "null" {
+			continue
+		}
+		calls[i].Arguments = []byte("{}")
+		if b.message.StopReason == StopReasonMaxTokens && i == len(calls)-1 {
+			calls[i].Arguments = nil
+		}
 	}
-	return arguments
 }
 
 // grow adds n bytes to the reply and refuses the event that would make the

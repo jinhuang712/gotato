@@ -187,7 +187,13 @@ func (d *chatDecoder) complete() error {
 		return err
 	}
 	for _, call := range d.calls {
-		d.call(call.id, call.name, call.arguments, call.extra)
+		told, err := isTold(call.id, call.name, stop)
+		if err != nil {
+			return err
+		}
+		if told {
+			d.call(call.id, call.name, call.arguments, call.extra)
+		}
 	}
 	d.done(stop)
 	return nil

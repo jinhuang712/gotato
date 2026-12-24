@@ -61,21 +61,17 @@ func (d *responsesDecoder) deliver(call *responsesCall) {
 	d.call(call.callID, call.name, call.arguments, signature)
 }
 
-// deliverCalls adds the calls not yet delivered, in output order. One that the
-// output limit cut off before it was named is left out, since nobody can answer
-// it.
+// deliverCalls adds the calls not yet delivered, in output order.
 func (d *responsesDecoder) deliverCalls(stop models.StopReason) error {
 	for _, index := range slices.Sorted(maps.Keys(d.calls)) {
 		call := d.calls[index]
-		if !call.named() && stop == models.StopReasonMaxTokens {
-			continue
+		told, err := isTold(call.callID, call.name, stop)
+		if err != nil {
+			return err
 		}
-		if !call.named() {
-			// The model asked for a tool the stream cannot name. Ending the
-			// Turn as a final answer would hide that.
-			return protocolFailure("Responses function call at output index %d has no name or call_id", index)
+		if told {
+			d.deliver(call)
 		}
-		d.deliver(call)
 	}
 	return nil
 }

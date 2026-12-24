@@ -151,24 +151,35 @@ func TestADoneOfAnErrorIsRefused(t *testing.T) {
 	}
 }
 
-// The output limit may cut a call off before the first of its arguments, which
-// looks like a call that takes none. The last call of such a reply is left with
-// no arguments, so nobody runs it; the calls before it are whole.
-func TestTheLastCallOfACutReplyRunsOnNoEmptyArguments(t *testing.T) {
-	for stop, want := range map[models.StopReason]string{models.StopReasonMaxTokens: "", models.StopReasonToolCalls: "{}"} {
+// A call for which nothing or null was written takes no arguments. The output
+// limit may have cut the last call off before the first of them, so that one has
+// none then, and nobody runs it. A call with a written {} is whole.
+func TestACallWithNothingWrittenTakesNoArguments(t *testing.T) {
+	for _, tc := range []struct {
+		stop    models.StopReason
+		written string
+		want    string
+	}{
+		{models.StopReasonToolCalls, "", "{}"},
+		{models.StopReasonToolCalls, " null", "{}"},
+		{models.StopReasonMaxTokens, "", ""},
+		{models.StopReasonMaxTokens, "null", ""},
+		{models.StopReasonMaxTokens, "{}", "{}"},
+		{models.StopReasonMaxTokens, `{"path":"a`, `{"path":"a`},
+	} {
 		reply := models.NewReplyBuilder(models.Message{}, 0)
 		for _, event := range []models.ModelEvent{
-			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "echo", Arguments: []byte("{}")}},
-			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c2", ToolID: "echo", Arguments: []byte("{}")}},
-			{Kind: models.ModelEventKindDone, StopReason: stop},
+			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c1", ToolID: "echo"}},
+			{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{ID: "c2", ToolID: "echo", Arguments: []byte(tc.written)}},
+			{Kind: models.ModelEventKindDone, StopReason: tc.stop},
 		} {
 			if err := reply.Add(event); err != nil {
 				t.Fatal(err)
 			}
 		}
 		calls := reply.Message().ToolCalls
-		if string(calls[0].Arguments) != "{}" || string(calls[1].Arguments) != want {
-			t.Errorf("a stop of %q: arguments %q and %q, want {} and %q", stop, calls[0].Arguments, calls[1].Arguments, want)
+		if string(calls[0].Arguments) != "{}" || string(calls[1].Arguments) != tc.want {
+			t.Errorf("%q and a stop of %q: arguments %q and %q, want {} and %q", tc.written, tc.stop, calls[0].Arguments, calls[1].Arguments, tc.want)
 		}
 	}
 }

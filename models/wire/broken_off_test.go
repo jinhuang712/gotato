@@ -3,6 +3,7 @@ package wire
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -197,6 +198,60 @@ func TestACallTheOutputLimitCutOffIsToldAsItCame(t *testing.T) {
 		}
 		if len(told) != 1 || told[0] != "c1 "+cut {
 			t.Errorf("%s: calls = %q, want the one call as it came", api, told)
+		}
+	}
+}
+
+// A call that takes no arguments comes with nothing, with null or with {}, by
+// the provider, and it is a call with {} in the reply.
+func TestACallThatTakesNoArgumentsHasAnObject(t *testing.T) {
+	for api, frames := range map[apiKind][]string{
+		APIChatCompletions: {
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"now","arguments":""}},{"index":1,"id":"c2","function":{"name":"now","arguments":"{}"}}]}}]}`,
+			`{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`, `[DONE]`},
+		APIResponses: {
+			`{"type":"response.output_item.done","output_index":0,"item":{"type":"function_call","id":"fc_1","call_id":"c1","name":"now","arguments":""}}`,
+			`{"type":"response.completed","response":{"status":"completed"}}`},
+		APIAnthropicMessages: {
+			`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"c1","name":"now"}}`,
+			`{"type":"content_block_stop","index":0}`,
+			`{"type":"message_delta","delta":{"stop_reason":"tool_use"}}`, `{"type":"message_stop"}`},
+		APIGemini: {
+			`{"candidates":[{"content":{"parts":[{"functionCall":{"name":"now","args":null}},{"functionCall":{"name":"now"}}]},"finishReason":"STOP"}]}`},
+	} {
+		calls := replyOf(t, newDecoderFor(api), frames).ToolCalls
+		if len(calls) == 0 {
+			t.Errorf("%s: the reply has no call", api)
+		}
+		for _, call := range calls {
+			if string(call.Arguments) != "{}" {
+				t.Errorf("%s: the arguments of %s are %q, want {}", api, call.ID, call.Arguments)
+			}
+		}
+	}
+}
+
+// A call that the output limit cut off before it had an ID and a name is left
+// out, since nobody can answer it, and what came before it stays. In a whole
+// reply such a call is a failure of the protocol.
+func TestACallCutOffBeforeItsNameIsLeftOut(t *testing.T) {
+	for api, frames := range map[apiKind]struct {
+		reply      []string
+		cut, whole string
+	}{
+		APIChatCompletions: {
+			[]string{`{"choices":[{"delta":{"content":"par","tool_calls":[{"index":0,"id":"c1","function":{"arguments":""}}]}}]}`},
+			`{"choices":[{"delta":{},"finish_reason":"length"}]}`, `{"choices":[{"delta":{},"finish_reason":"tool_calls"}]}`},
+		APIResponses: {
+			[]string{`{"type":"response.output_text.delta","output_index":0,"delta":"par"}`, `{"type":"response.output_item.added","output_index":1,"item":{"type":"function_call","id":"fc_1"}}`},
+			`{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"}}}`, `{"type":"response.completed","response":{"status":"completed"}}`},
+	} {
+		reply := replyOf(t, newDecoderFor(api), append(slices.Clone(frames.reply), frames.cut))
+		if models.TextOf(reply) != "par" || len(reply.ToolCalls) != 0 || reply.StopReason != models.StopReasonMaxTokens {
+			t.Errorf("%s: the reply is %+v, want its text and no call", api, reply)
+		}
+		if _, _, err := decodeAll(t, newDecoderFor(api), append(slices.Clone(frames.reply), frames.whole)); !models.IsCode(err, models.CodeModelProtocolFailure) {
+			t.Errorf("%s: err = %v, want a model_protocol_failure", api, err)
 		}
 	}
 }

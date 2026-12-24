@@ -205,21 +205,6 @@ func TestClientStreamNormalizesTextAndUsage(t *testing.T) {
 	}
 }
 
-// A call to a Tool that takes no arguments may stream with empty arguments.
-// It must reach Core as {}, or Core fails it as invalid JSON and the Tool can
-// never run.
-func TestClientStreamDefaultsEmptyToolArguments(t *testing.T) {
-	stream := streamOf(t, ChatCompletions{}, toolsOf("now"), []string{
-		`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call-1","function":{"name":"now","arguments":""}}]},"finish_reason":"tool_calls"}]}`,
-		`[DONE]`,
-	})
-	wantOpened(t, stream, "now")
-	events, err := collectEvents(t, stream)
-	if err != nil || events[0].Kind != models.ModelEventKindToolCall || string(events[0].ToolCall.Arguments) != `{}` {
-		t.Fatalf("events = %+v, err = %v", events, err)
-	}
-}
-
 // Reasoning is omitted from requests to providers that never produced it,
 // so a strict provider sees no unknown field.
 func TestChatRequestOmitsEmptyReasoning(t *testing.T) {

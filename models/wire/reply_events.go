@@ -3,15 +3,14 @@ package wire
 import (
 	"cmp"
 	"encoding/json"
-	"strings"
 
 	"github.com/jinhuang712/gotato/models"
 )
 
 // replyEvents is what a Decoder says of a reply, as ModelEvents in order. It
-// holds what is the same for every wire API: our Tool IDs, the arguments of a
-// call that takes none, and how a reply ends. The decoder that embeds it keeps
-// only what its own protocol needs to be read.
+// holds what is the same for every wire API: our Tool IDs, what a reply used, and
+// how it ends. The decoder that embeds it keeps only what its own protocol needs
+// to be read.
 type replyEvents struct {
 	names    wireNames
 	model    string
@@ -51,18 +50,26 @@ func (r *replyEvents) opened(id, name string) {
 	r.add(models.ModelEvent{Kind: models.ModelEventKindToolCallOpened, ToolCall: &models.ToolCall{ID: models.ToolCallID(id), ToolID: r.names.toolID(name)}})
 }
 
-// call adds a call of the function name. Providers write the arguments of a
-// call that takes none as nothing, as null or as {}, and core takes only a JSON
-// object.
+// call adds a call of the function name, with its arguments as they were written.
 //
 // [LIMITATION] a call is added once no more of its arguments comes, never in pieces, because the Session runs a call only on arguments that are whole JSON.
 func (r *replyEvents) call(id, name, arguments string, signature []byte) {
-	if written := strings.TrimSpace(arguments); written == "" || written == "null" {
-		arguments = emptyJSONObject
-	}
 	r.add(models.ModelEvent{Kind: models.ModelEventKindToolCall, ToolCall: &models.ToolCall{
 		ID: models.ToolCallID(id), ToolID: r.names.toolID(name), Arguments: []byte(arguments), Signature: signature,
 	}})
+}
+
+// isTold reports whether a call that is not told when its reply ended for stop
+// can be: it needs an ID and a name. One that the output limit cut off before
+// it had both is left out, since nobody can answer it. In any other reply the
+// model asked for a tool that cannot be named, and to end the Turn as a final
+// answer would hide that.
+func isTold(id, name string, stop models.StopReason) (bool, error) {
+	named := id != "" && name != ""
+	if !named && stop != models.StopReasonMaxTokens {
+		return false, protocolFailure("the provider sent a function call with no name or no ID")
+	}
+	return named, nil
 }
 
 // used says what the reply has used so far. Whatever its provider counts, the
