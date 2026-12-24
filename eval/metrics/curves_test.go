@@ -9,9 +9,9 @@ import (
 	"github.com/jinhuang712/gotato/models/catalog"
 )
 
-// step is a request with its input, output, cache-read and cache-write
+// request is a request with its input, output, cache-read and cache-write
 // tokens, and the bytes of Tool Results that entered before it.
-func step(input, output, read, write uint64, results int) trace.Request {
+func request(input, output, read, write uint64, results int) trace.Request {
 	return trace.Request{
 		Usage:           &models.Usage{InputTokens: input, OutputTokens: output, CacheReadTokens: read, CacheWriteTokens: write},
 		ToolResultBytes: &results,
@@ -26,15 +26,15 @@ func near(got *float64, want float64) bool {
 // Growth is the last request's input less the first's over the steps
 // between; one request, or a first or last with no input, gives none.
 func TestContextGrowth(t *testing.T) {
-	three := []trace.Request{step(1000, 50, 0, 1000, 0), step(1500, 50, 1000, 500, 300), step(2200, 50, 1500, 700, 0)}
-	if g := contextGrowth(three); !near(g, 600) {
+	three := []trace.Request{request(1000, 50, 0, 1000, 0), request(1500, 50, 1000, 500, 300), request(2200, 50, 1500, 700, 0)}
+	if g := contextGrowth(trace.Trace{Requests: three}); !near(g, 600) {
 		t.Errorf("growth = %v, want 600", g)
 	}
-	if g := contextGrowth(three[:1]); g != nil {
+	if g := contextGrowth(trace.Trace{Requests: three[:1]}); g != nil {
 		t.Errorf("growth of one request = %v, want none", *g)
 	}
 	blind := []trace.Request{three[0], {}}
-	if g := contextGrowth(blind); g != nil {
+	if g := contextGrowth(trace.Trace{Requests: blind}); g != nil {
 		t.Errorf("growth with no last input = %v, want none", *g)
 	}
 }
@@ -44,10 +44,10 @@ func TestContextGrowth(t *testing.T) {
 // reported, give none.
 func TestCacheBreaks(t *testing.T) {
 	requests := []trace.Request{
-		step(1000, 10, 0, 1000, 0),
-		step(1200, 10, 1000, 200, 0), // read all the first held
-		step(1400, 10, 0, 1400, 0),   // a break: read 0 of 1,200
-		step(600, 10, 0, 600, 0),     // after a compaction: not a break
+		request(1000, 10, 0, 1000, 0),
+		request(1200, 10, 1000, 200, 0), // read all the first held
+		request(1400, 10, 0, 1400, 0),   // a break: read 0 of 1,200
+		request(600, 10, 0, 600, 0),     // after a compaction: not a break
 	}
 	marks := []trace.Mark{{Kind: trace.MarkLargeResult, Before: 2}, {Kind: trace.MarkCompaction, Before: 3}}
 	if n := cacheBreaks(trace.Trace{Requests: requests, Marks: marks}); n == nil || *n != 1 {
@@ -69,11 +69,11 @@ func TestCacheBreaks(t *testing.T) {
 // not grow count for neither side; absent tokens or no growth give none.
 func TestToolResultShare(t *testing.T) {
 	requests := []trace.Request{
-		step(1000, 100, 0, 0, 0),
-		step(1900, 50, 0, 0, 4000), // grew 900, of which 800 Tool Results
-		step(2000, 50, 0, 0, 0),    // grew 100: the reply and a prompt
-		step(800, 50, 0, 0, 0),     // after a compaction
-		step(1100, 50, 0, 0, 100),  // grew 300, of which 250 Tool Results
+		request(1000, 100, 0, 0, 0),
+		request(1900, 50, 0, 0, 4000), // grew 900, of which 800 Tool Results
+		request(2000, 50, 0, 0, 0),    // grew 100: the reply and a prompt
+		request(800, 50, 0, 0, 0),     // after a compaction
+		request(1100, 50, 0, 0, 100),  // grew 300, of which 250 Tool Results
 	}
 	tr := trace.Trace{Requests: requests, Marks: []trace.Mark{{Kind: trace.MarkCompaction, Before: 3}}}
 	if s := toolResultShare(tr); !near(s, 1050.0/1300) {
@@ -93,20 +93,19 @@ func TestToolResultShare(t *testing.T) {
 // does not report its tokens.
 func TestSpendAndCacheShare(t *testing.T) {
 	tr := trace.Trace{
-		Requests: []trace.Request{step(1000, 100, 0, 1000, 0), step(2000, 100, 1000, 1000, 0), {}},
+		Requests: []trace.Request{request(1000, 100, 0, 1000, 0), request(2000, 100, 1000, 1000, 0), {}},
 		Env:      trace.Env{Rates: &catalog.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5}},
 	}
-	if s := Spend(tr); s != nil {
-		t.Errorf("spend with a request that reports nothing = %v, want none", s)
-	}
-	tr.Requests = tr.Requests[:2]
 	s := Spend(tr)
 	first := (1000*1.25 + 100*5) / 1e6
 	second := first + (1000*0.1+1000*1.25+100*5)/1e6
-	if len(s) != 2 || !near(&s[0], first) || !near(&s[1], second) || !near(cost(tr), second) {
-		t.Errorf("spend = %v, want %v then %v", s, first, second)
+	if len(s) != 3 || !near(&s[2], second) || !near(&s[0], first) || !near(&s[1], second) || !near(cost(tr), second) {
+		t.Errorf("spend = %v, want %v then %v, and no more for the request that names no tokens", s, first, second)
 	}
-	shares := CacheShare(append(tr.Requests, trace.Request{}))
+	if s := Spend(trace.Trace{Requests: tr.Requests[2:], Env: tr.Env}); s != nil {
+		t.Errorf("spend with no tokens named = %v, want none", s)
+	}
+	shares := CacheShare(tr.Requests)
 	if shares[0] == nil || *shares[0] != 0 || !near(shares[1], 0.5) || shares[2] != nil {
 		t.Errorf("cache shares = %v", shares)
 	}
@@ -116,9 +115,9 @@ func TestSpendAndCacheShare(t *testing.T) {
 // each with the request its compaction came before, or with the last, and
 // the compactions are counted apart from the merges.
 func TestTheRecapsAreSpentAndTheCompactionsCounted(t *testing.T) {
-	recap := step(1000, 100, 1000, 0, 0)
+	recap := request(1000, 100, 1000, 0, 0)
 	tr := trace.Trace{
-		Requests: []trace.Request{step(1000, 100, 0, 1000, 0), step(2000, 100, 1000, 1000, 0)},
+		Requests: []trace.Request{request(1000, 100, 0, 1000, 0), request(2000, 100, 1000, 1000, 0)},
 		Marks: []trace.Mark{
 			{Kind: trace.MarkLargeResult, Before: 0},
 			{Kind: trace.MarkCompaction, Before: 1, Recap: &recap},

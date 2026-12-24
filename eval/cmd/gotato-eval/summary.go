@@ -60,6 +60,7 @@ var columns = []column{
 	{"tool_errors", "ERRORS", plain, func(t trial) *float64 { return number(t.Metrics.ToolErrors) }},
 	{"recovered_errors", "RECOVERED", plain, func(t trial) *float64 { return number(t.Metrics.RecoveredErrors) }},
 	{"cost_usd", "COST", cost, func(t trial) *float64 { return t.Metrics.CostUSD }},
+	{"unpriced_requests", "UNPRICED", plain, func(t trial) *float64 { return number(t.Metrics.UnpricedRequests) }},
 	{"score", "SCORE", percent, func(t trial) *float64 { return t.Metrics.Score }},
 	{"compactions", "COMPACTIONS", plain, func(t trial) *float64 { return number(t.Metrics.Compactions) }},
 	{"merges", "MERGES", plain, func(t trial) *float64 { return number(t.Metrics.Merges) }},

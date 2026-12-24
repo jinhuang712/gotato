@@ -42,12 +42,16 @@ type Result struct {
 	RecoveredErrors int `json:"recovered_errors"`
 	// Rereads counts the reads of lines the trial had read before.
 	Rereads int `json:"rereads"`
-	// CostUSD is the trial's cost in US dollars at the trace's rates.
+	// CostUSD is the trial's cost in US dollars at the trace's rates, as far as
+	// its requests tell.
 	CostUSD *float64 `json:"cost_usd,omitempty"`
+	// UnpricedRequests counts the requests that named no tokens, such as one
+	// whose reply was cut off, so CostUSD is less than what the trial spent.
+	UnpricedRequests int `json:"unpriced_requests,omitempty"`
 	// CacheHitRate is the share of prompt tokens read from the cache.
 	CacheHitRate *float64 `json:"cache_hit_rate,omitempty"`
-	// SteadyCacheHitRate is CacheHitRate over requests past the cold first
-	// request (requests[1:]), absent when fewer than two requests ran.
+	// SteadyCacheHitRate is CacheHitRate over the requests past the first,
+	// whose cache was cold.
 	SteadyCacheHitRate *float64 `json:"steady_cache_hit_rate,omitempty"`
 	// ContextGrowth is the prompt tokens added per request.
 	ContextGrowth *float64 `json:"context_growth,omitempty"`
@@ -120,9 +124,10 @@ func Of(tr trace.Trace, verdict Verdict, counts []task.Count) Result {
 		RecoveredErrors:    recovered,
 		Rereads:            rereads(tr.Calls),
 		CostUSD:            cost(tr),
+		UnpricedRequests:   unpricedRequests(tr),
 		CacheHitRate:       cacheHitRate(tr.Requests),
 		SteadyCacheHitRate: steadyCacheHitRate(tr.Requests),
-		ContextGrowth:      contextGrowth(tr.Requests),
+		ContextGrowth:      contextGrowth(tr),
 		CacheBreaks:        cacheBreaks(tr),
 		ToolResultShare:    toolResultShare(tr),
 		PeakContextTokens:  peakContextTokens(tr.Requests),

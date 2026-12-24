@@ -175,11 +175,18 @@ func (t trial) note() string {
 	if t.Metrics.CostUSD != nil {
 		spent = cost(*t.Metrics.CostUSD)
 	}
-	switch n := t.Metrics.UnpricedSubagents; {
-	case n == 1:
-		spent += " and 1 sub-agent of unknown cost"
-	case n > 1:
-		spent += fmt.Sprintf(" and %d sub-agents of unknown cost", n)
-	}
+	spent += unpriced(t.Metrics.UnpricedRequests, "request") + unpriced(t.Metrics.UnpricedSubagents, "sub-agent")
 	return fmt.Sprintf("%s  %s  %d calls%s", verdict, spent, t.Metrics.ToolCalls, said)
+}
+
+// unpriced says how many of a thing a trial's cost leaves out, or nothing when
+// it leaves out none.
+func unpriced(n int, thing string) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return " and 1 " + thing + " of unknown cost"
+	}
+	return fmt.Sprintf(" and %d %ss of unknown cost", n, thing)
 }

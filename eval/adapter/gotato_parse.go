@@ -206,9 +206,13 @@ func recapRequest(u *models.Usage) *trace.Request {
 }
 
 // usageOf is u in the trace's form, without the total, which is a sum of the
-// others.
+// others. It is nil for a request that named no tokens, such as one whose reply
+// was cut off.
 func usageOf(u models.Usage) *models.Usage {
 	u.TotalTokens = 0
+	if u == (models.Usage{}) {
+		return nil
+	}
 	return &u
 }
 

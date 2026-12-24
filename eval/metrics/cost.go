@@ -10,18 +10,19 @@ import (
 
 // cost is what the trial's requests cost in US dollars at the rates its trace
 // records, with the requests that wrote the Recaps of its compactions
-// (recapCost) and those of its sub-agents (subagentCost). It is absent when the
-// trace has no rates or a request does not report its tokens.
+// (recapCost) and those of its sub-agents (subagentCost). A request that names
+// no tokens is left out, and unpricedRequests counts it. It is absent when the
+// trace has no rates or none of its requests names its tokens.
 func cost(tr trace.Trace) *float64 {
 	if tr.Env.Rates == nil {
 		return nil
 	}
+	if len(tr.Requests) > 0 && !slices.ContainsFunc(tr.Requests, reported) {
+		return nil
+	}
 	total := 0.0
 	for _, r := range tr.Requests {
-		if r.Usage == nil {
-			return nil
-		}
-		total += tr.Env.Rates.Cost(*r.Usage)
+		total += costOfRequest(&r, *tr.Env.Rates)
 	}
 	for _, part := range []*float64{recapCost(tr), subagentCost(tr)} {
 		if part != nil {
@@ -31,9 +32,39 @@ func cost(tr trace.Trace) *float64 {
 	return &total
 }
 
+// reported reports whether r names its tokens.
+func reported(r trace.Request) bool { return r.Usage != nil }
+
+// costOfRequest is the cost of r, or 0 when there is none or it names no
+// tokens.
+func costOfRequest(r *trace.Request, rates catalog.Rates) float64 {
+	if r == nil || !reported(*r) {
+		return 0
+	}
+	return rates.Cost(*r.Usage)
+}
+
+// unpricedRequests counts the requests that cost leaves out, those that wrote a
+// Recap among them.
+func unpricedRequests(tr trace.Trace) int {
+	n := 0
+	for _, r := range tr.Requests {
+		if !reported(r) {
+			n++
+		}
+	}
+	for _, m := range tr.Marks {
+		if m.Recap != nil && !reported(*m.Recap) {
+			n++
+		}
+	}
+	return n
+}
+
 // Spend is the dollars spent up to and with each request, at the trace's
 // rates. A Recap is spent with the request its compaction came before, or with
-// the last when none came after, and a sub-agent's requests are left out. It is
+// the last when none came after, and a sub-agent's requests are left out, as is
+// one that names no tokens. It is
 // absent when the trial's cost is.
 func Spend(tr trace.Trace) []float64 {
 	if cost(tr) == nil || len(tr.Requests) == 0 {
@@ -41,12 +72,12 @@ func Spend(tr trace.Trace) []float64 {
 	}
 	recaps := make([]float64, len(tr.Requests))
 	for _, m := range tr.Marks {
-		recaps[min(max(m.Before, 0), len(recaps)-1)] += costOfRecap(m, *tr.Env.Rates)
+		recaps[min(max(m.Before, 0), len(recaps)-1)] += costOfRequest(m.Recap, *tr.Env.Rates)
 	}
 	out := make([]float64, len(tr.Requests))
 	total := 0.0
 	for i, r := range tr.Requests {
-		total += tr.Env.Rates.Cost(*r.Usage) + recaps[i]
+		total += costOfRequest(&r, *tr.Env.Rates) + recaps[i]
 		out[i] = total
 	}
 	return out
@@ -65,18 +96,9 @@ func recapCost(tr trace.Trace) *float64 {
 	}
 	total := 0.0
 	for _, m := range tr.Marks {
-		total += costOfRecap(m, *tr.Env.Rates)
+		total += costOfRequest(m.Recap, *tr.Env.Rates)
 	}
 	return &total
-}
-
-// costOfRecap is the cost of the request that wrote the Recap of m, or 0 for a
-// mark with none.
-func costOfRecap(m trace.Mark, rates catalog.Rates) float64 {
-	if m.Recap == nil || m.Recap.Usage == nil {
-		return 0
-	}
-	return rates.Cost(*m.Recap.Usage)
 }
 
 // subagentCost is the cost in US dollars of the spawned Sessions that told of

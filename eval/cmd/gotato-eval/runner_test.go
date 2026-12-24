@@ -217,7 +217,7 @@ func TestTheRunStopsAtItsMaxCost(t *testing.T) {
 	}
 }
 
-// The line of a trial says how many of its sub-agents its cost leaves out,
+// The line of a trial says how many requests and sub-agents its cost leaves out,
 // and of one that failed what its check said.
 func TestTheLineOfATrial(t *testing.T) {
 	cases := []struct {
@@ -227,6 +227,10 @@ func TestTheLineOfATrial(t *testing.T) {
 		{trial{Metrics: metrics.Result{Pass: true, CostUSD: new(0.01)}, CheckOutput: "score: 3/3"}, "pass  $0.0100  0 calls"},
 		{trial{Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedSubagents: 1}}, "pass  $0.0100 and 1 sub-agent of unknown cost  0 calls"},
 		{trial{Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedSubagents: 2}}, "pass  $0.0100 and 2 sub-agents of unknown cost  0 calls"},
+		{
+			trial{Metrics: metrics.Result{Pass: true, CostUSD: new(0.01), UnpricedRequests: 1, UnpricedSubagents: 1}},
+			"pass  $0.0100 and 1 request of unknown cost and 1 sub-agent of unknown cost  0 calls",
+		},
 		{trial{Metrics: metrics.Result{ToolCalls: 4}, CheckOutput: "FAIL: a.fee is 3\nscore: 1/2"}, "FAIL  cost not reported  4 calls  FAIL: a.fee is 3 score: 1/2"},
 		{trial{}, "FAIL  cost not reported  0 calls"},
 	}

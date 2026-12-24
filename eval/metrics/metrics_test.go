@@ -104,8 +104,8 @@ func TestFalseCompletion(t *testing.T) {
 }
 
 // A request whose prompt is past a tier's size is priced at that tier;
-// with no rates, or a request that does not report its tokens, the cost is
-// absent rather than 0.
+// a request that does not report its tokens is counted apart; with no rates, or
+// no request that reports its tokens, the cost is absent rather than 0.
 func TestCostTakesTiersAndIsAbsentWithoutData(t *testing.T) {
 	rates := &catalog.Rates{Input: 1, Output: 2, Tiers: []catalog.RateTier{{AboveTokens: 1000, Input: 10, Output: 20}}}
 	small := trace.Request{Usage: &models.Usage{InputTokens: 1000, OutputTokens: 10}}
@@ -119,8 +119,11 @@ func TestCostTakesTiersAndIsAbsentWithoutData(t *testing.T) {
 		t.Error("a cost with no rates")
 	}
 	tr.Requests = append(tr.Requests, trace.Request{})
-	if cost(tr) != nil {
-		t.Error("a cost with a request that reports no tokens")
+	if got := cost(tr); got == nil || math.Abs(*got-want) > 1e-12 || unpricedRequests(tr) != 1 {
+		t.Errorf("cost with a request that reports no tokens = %v and %d of unknown cost, want %v and 1", got, unpricedRequests(tr), want)
+	}
+	if cost(trace.Trace{Requests: tr.Requests[2:], Env: tr.Env}) != nil {
+		t.Error("a cost with no request that reports its tokens")
 	}
 	if cacheHitRate([]trace.Request{{}}) != nil {
 		t.Error("a cache hit rate with no tokens reported")
