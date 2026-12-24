@@ -107,37 +107,28 @@ func usedTurns(requests []timeline.TurnUsage) []int {
 	return used
 }
 
-// misses are the indexes of the Turns that read less from the cache than they
-// could. A Turn could read what the Turn before it cached, read and written,
-// as far as its own input goes; it missed when it read less than half of that.
-// The first Turn, and one that follows a Turn that cached nothing, never miss.
-// A conversation taken back to an earlier message sends a shorter request and
-// reads most of it, so it misses none.
-func misses(requests []timeline.TurnUsage, turns []int) []int {
-	var missed []int
-	for n := 1; n < len(turns); n++ {
-		before, turn := requests[turns[n-1]].Usage, requests[turns[n]].Usage
-		cached := before.CacheReadTokens + before.CacheWriteTokens
-		if cached > 0 && float64(turn.CacheReadTokens) < float64(min(cached, turn.InputTokens))*half {
-			missed = append(missed, turns[n])
-		}
-	}
-	return missed
+// missed reports whether a Turn read less from the cache than it could. It could
+// read what the Turn before it cached, read and written, as far as its own input
+// goes; it missed when it read less than half of that. The first Turn, and one
+// that follows a Turn that cached nothing, never miss. A conversation taken back
+// to an earlier message sends a shorter request and reads most of it, so it
+// misses none.
+func missed(before, turn models.Usage) bool {
+	cached := before.CacheReadTokens + before.CacheWriteTokens
+	return cached > 0 && float64(turn.CacheReadTokens) < float64(min(cached, turn.InputTokens))*half
 }
 
-// whyMissed says why the Turn at index i read less from the cache than it
-// could, from the first of these that holds: the model changed, a compaction
-// came between, the Turn came after the provider let the cache go, or the
-// instruction and the definitions of the Tools differ.
-func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) missWhy {
-	turn := requests[i]
-	before, compacted, ok := turnBefore(requests, i)
+// whyMissed says why the Turn at index i read less from the cache than the Turn
+// at index from, which it is measured against, let it. It is the first of these
+// that holds: the model changed, a compaction came between, the Turn came after
+// the provider let the cache go, or the instruction and the definitions of the
+// Tools differ.
+func (u *usage) whyMissed(requests []timeline.TurnUsage, from, i int) missWhy {
+	before, turn := requests[from], requests[i]
 	switch {
-	case !ok:
-		return whyUnknown
 	case differ(before.Asked, turn.Asked), differ(before.Model, turn.Model):
 		return whyModel
-	case compacted:
+	case slices.ContainsFunc(requests[from+1:i+1], compacts):
 		return whyCompact
 	case u.letGo(before, turn):
 		return whyIdle
@@ -149,20 +140,6 @@ func (u *usage) whyMissed(requests []timeline.TurnUsage, i int) missWhy {
 
 // differ reports whether two models are known and are not one.
 func differ(x, y string) bool { return x != "" && y != "" && x != y }
-
-// turnBefore is the Turn before the one at index i, if there is one, and
-// whether a compaction came between the two. The requests of compactions stand
-// before the Turn they were made for.
-func turnBefore(requests []timeline.TurnUsage, i int) (before timeline.TurnUsage, compacted, ok bool) {
-	compacted = requests[i].Compacted
-	for _, r := range slices.Backward(requests[:i]) {
-		if !r.IsCompaction() {
-			return r, compacted, true
-		}
-		compacted = compacted || compacts(r)
-	}
-	return timeline.TurnUsage{}, compacted, false
-}
 
 // letGo reports whether turn came later after before than its provider keeps
 // the cache. It did not when the time or the provider's limit is not known.

@@ -137,6 +137,9 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 	missed := func(model string, minutes float64, setup int) timeline.TurnUsage {
 		return withSetup(cachedTurn(turnSpec{number: 2, model: model, minutes: minutes, input: 10000, write: 10000}), setup)
 	}
+	unanswered := func(model string, compacted bool) timeline.TurnUsage {
+		return timeline.TurnUsage{Number: 2, Asked: model, StartedAt: start.Add(time.Minute), Compacted: compacted}
+	}
 	compacted := missed("p/alpha", 1, 100)
 	compacted.Compacted = true
 	for _, c := range []struct {
@@ -154,6 +157,10 @@ func TestCacheWhyTheLastMissHappened(t *testing.T) {
 		{"setup changed", []timeline.TurnUsage{before, missed("p/alpha", 1, 120)}, whySetup},
 		{"setup not known", []timeline.TurnUsage{before, cachedTurn(turnSpec{number: 2, model: "p/alpha", minutes: 1, input: 10000, write: 10000})}, whyUnknown},
 		{"nothing explains it", []timeline.TurnUsage{before, missed("p/alpha", 1, 100)}, whyUnknown},
+		// A request that was refused, or stopped before its reply, used nothing: the miss is explained by the Turn it is measured against.
+		{"the model changed before a refused request", []timeline.TurnUsage{before, unanswered("p/beta", false), missed("p/beta", 2, 100)}, whyModel},
+		{"idle too long before a refused request", []timeline.TurnUsage{before, unanswered("p/alpha", false), missed("p/alpha", 61, 100)}, whyIdle},
+		{"a compaction before a refused request", []timeline.TurnUsage{before, unanswered("p/alpha", true), missed("p/alpha", 2, 100)}, whyCompact},
 	} {
 		if got := cacheFactsOf(a, c.requests); got.misses != 1 || got.why != c.want {
 			t.Errorf("%s: %d misses because %q, want one because %q", c.name, got.misses, missSigns[got.why].name, missSigns[c.want].name)

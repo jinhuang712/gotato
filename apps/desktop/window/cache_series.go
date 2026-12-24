@@ -44,13 +44,15 @@ type cacheSeries struct {
 
 func (u *usage) cacheSeriesOf(requests []timeline.TurnUsage) *cacheSeries {
 	turns := usedTurns(requests)
-	missed := misses(requests, turns)
 	total := timeline.Sum(requests)
 	series := &cacheSeries{requests: requests, writes: total.CacheWriteTokens > 0, used: total.CacheReadTokens+total.CacheWriteTokens > 0}
 	for n, i := range turns {
 		r := cacheReply{turn: requests[i], tokens: tokensOf(requests[i].Usage), at: i}
-		if slices.Contains(missed, i) {
-			r.missed, r.why, r.before = true, u.whyMissed(requests, i), series.replies[n-1].rate()
+		if n > 0 {
+			before := series.replies[n-1]
+			if missed(before.turn.Usage, r.turn.Usage) {
+				r.missed, r.why, r.before = true, u.whyMissed(requests, before.at, i), before.rate()
+			}
 		}
 		series.replies = append(series.replies, r)
 	}
