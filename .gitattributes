@@ -48,5 +48,4 @@ docs/runtime/specs/session.md merge=pmo-doc
 docs/runtime/specs/store.md merge=pmo-doc
 docs/runtime/specs/testing.md merge=pmo-doc
 docs/runtime/specs/tools.md merge=pmo-doc
-internal/cmd/gotato/README.md merge=pmo-doc
 # pmo: end

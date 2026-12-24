@@ -134,7 +134,7 @@ Each deployment is a set of parts, and none carries a part above it.
 <a id="readme-modules"></a>
 ## Modules
 
-The repository holds ten Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they release together on one tested commit.
+The repository holds nine Go modules, each on the newest stable Go. The first five are the libraries a program imports, and they release together on one tested commit.
 
 | Module | What it is | Entry doc |
 |---|---|---|
@@ -146,7 +146,6 @@ The repository holds ten Go modules, each on the newest stable Go. The first fiv
 | `harness/cmd` | The headless command `gotato` and the optional MCP adapter shared with Desktop | [docs/harness/README.md](docs/harness/README.md) |
 | `apps/desktop` | The desktop app `gotato-desktop` | [apps/desktop/README.md](apps/desktop/README.md) |
 | `bench/refservice` | The reference service the runtime's goals measure | [bench/refservice/README.md](bench/refservice/README.md) |
-| `internal/cmd/gotato` | The maintainers' test CLI, with no contract | [internal/cmd/gotato/README.md](internal/cmd/gotato/README.md) |
 | `eval` | The evaluation pipeline and its command `gotato-eval`, with no contract | [docs/harness/specs/eval.md](docs/harness/specs/eval.md) |
 
 <a id="readme-docs"></a>
@@ -167,4 +166,4 @@ The repository holds ten Go modules, each on the newest stable Go. The first fiv
 
 Gotato is licensed under the [Apache License 2.0](LICENSE).
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

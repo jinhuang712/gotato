@@ -48,12 +48,12 @@ The module root holds the monorepo entry docs, `project.pmo`, and Go module file
 | `docs/runtime/` | Gotato Runtime docs: `README.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `DESIGNS.md`, `GLOSSARY.md`, `RUNBOOK.md`, `CHANGELOG.md`, `specs/` |
 | `docs/models/` | The model layer's docs: `CHANGELOG.md` and `specs/model.md`; its design rules, goals, features, issues, and decisions live in `pmo` |
 | `docs/harness/` | The harness's docs, in the same layout: `README.md`, `PROPOSAL.md`, `PHILOSOPHY.md`, `DESIGNS.md`, `GLOSSARY.md`, `CHANGELOG.md`, `specs/` (`ARCHITECTURE.md`, `configuration.md`, `eval.md`, `events-and-notices.md`) |
-| `scripts/` | `check.sh` runs every check, `check-changed.sh` runs it on the modules a branch touched, `linux-check.sh` runs it in a Linux container, `cli-scenario.sh` smoke-runs the test CLI, `desktop-app.sh` builds Gotato Desktop as a signed macOS `.app` bundle, `desktop-dmg.sh` packages `arm64`/`amd64` `.dmg` disk images and `SHA256SUMS.txt` (with optional Developer ID signing and Apple notarization), `desktop-icon.py` builds the 5x5 Grid G brand SVGs, `AppIcon.icon`, and macOS `.icns`, `desktop-catalog.sh` rebuilds the built-in catalog of models in `models/catalog` and refreshes provider logos via `desktop-logos.py`, `desktop-marks.py` builds the small font with the icons that stand in a message's text, `desktop-measure.sh` takes the app's measures, `desktop-frames.sh` reads the time between the frames of its real window on a lit screen, which needs the maintainer's leave, `desktop-compare.sh` reads its memory and time beside other agent tools, `models-measure.sh` takes the model layer's measures: the size of a program that only calls a model, and the time of one call, and `subagents-measure.sh` runs deterministic offline Tier-0 subagent probes (spawn latency, parallel fan-out speedup, interrupt wakeup, marginal heap/goroutines, Turn-1 shared prefix, and `output="none"` suppression) |
+| `scripts/` | `check.sh` runs every check, `check-changed.sh` runs it on the modules a branch touched, `linux-check.sh` runs it in a Linux container, `desktop-app.sh` builds Gotato Desktop as a signed macOS `.app` bundle, `desktop-dmg.sh` packages `arm64`/`amd64` `.dmg` disk images and `SHA256SUMS.txt` (with optional Developer ID signing and Apple notarization), `desktop-icon.py` builds the 5x5 Grid G brand SVGs, `AppIcon.icon`, and macOS `.icns`, `desktop-catalog.sh` rebuilds the built-in catalog of models in `models/catalog` and refreshes provider logos via `desktop-logos.py`, `desktop-marks.py` builds the small font with the icons that stand in a message's text, `desktop-measure.sh` takes the app's measures, `desktop-frames.sh` reads the time between the frames of its real window on a lit screen, which needs the maintainer's leave, `desktop-compare.sh` reads its memory and time beside other agent tools, `models-measure.sh` takes the model layer's measures: the size of a program that only calls a model, and the time of one call, and `subagents-measure.sh` runs deterministic offline Tier-0 subagent probes (spawn latency, parallel fan-out speedup, interrupt wakeup, marginal heap/goroutines, Turn-1 shared prefix, and `output="none"` suppression) |
 | `models/` | The model layer, a Go module of its own that imports nothing else of this repository: the vocabulary an agent and a model are written in (`models`: the Message, the Model and Tool interfaces, an error and its code, the reading of one reply), the bridge to a model over HTTP (`models/wire`), the catalog of providers (`models/catalog`), the building of a connection to one (`models/provider`), and a fake provider over HTTP for tests (`models/wiretest`) |
 | `core/`, `core/ref/` | The agent: the Loop and the live Session, in memory, and the form of a reference |
 | `runtime/record/`, `runtime/compaction/`, `runtime/store/`, `runtime/profile/`, `runtime/host/` | The runtime, which keeps a Session: its Record, its compaction and read-back, its saving, the definitions and the host (see *Hard architectural rules*) |
 | `runtime/store/storetest/` | The Store contract suite |
-| `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools, which nobody outside the repository can import (`testkit`, `wireplay`, `reftasks`, `workload`, `layercheck`, `journaltest`, and `cmd/` with the test CLI `gotato`, `gotato-workload`, `gotato-weight`, and `gatewayconf`) |
+| `internal/` | Shared packages (`text`, `hostlink`, `recordlink`), and our own test tools, which nobody outside the repository can import (`testkit`, `wireplay`, `reftasks`, `workload`, `layercheck`, `journaltest`, and `cmd/gotato-workload`) |
 | `adapters/http/`, `adapters/mcp/` | Adapters, each a Go module of its own |
 | `harness/` | The harness, a Go module of its own that carries no window: the Daemon and the routes it serves (`harness/contract`), the Client of them (`harness/client`), what a Client shows of a Session (`harness/timeline`), a person's providers and keys (`harness/accounts`), and the tools of a machine |
 | `harness/cmd/` | A separate Go module with the headless command `gotato` and the optional harness MCP adapter used by the command and Desktop |
@@ -63,7 +63,7 @@ The module root holds the monorepo entry docs, `project.pmo`, and Go module file
 | `skills/` | Coding-agent skills shipped in the repo (`skills/gotato/SKILL.md`) |
 | `notes/` | Work notes, ignored by Git and never committed |
 
-There are ten Go modules: `models`, the root (`.`), `adapters/http`, `adapters/mcp`, `harness`, `harness/cmd`, `internal/cmd/gotato`, `bench/refservice`, `apps/desktop`, and `eval`. CI checks each of them, and each needs the newest stable Go.
+There are nine Go modules: `models`, the root (`.`), `adapters/http`, `adapters/mcp`, `harness`, `harness/cmd`, `bench/refservice`, `apps/desktop`, and `eval`. CI checks each of them, and each needs the newest stable Go.
 
 <a id="agents-while-you-work"></a>
 ## While you work
@@ -115,7 +115,7 @@ There are ten Go modules: `models`, the root (`.`), `adapters/http`, `adapters/m
 - **Keep adapters outside the core.** `adapters/http` is the HTTP API over `host`, and `adapters/mcp` supplies an MCP server's tools as a `ToolSet`. Each is a Go module of its own with a `replace` to the root, and no core or runtime package imports one.
 - **Keep applications on top.** The harness and `apps/desktop` sit above the runtime, each in a Go module of its own. They import the root module (and any adapters they use) through `replace`, nothing imports the desktop app, and `harness/boundary_test.go` and `apps/desktop/boundary_test.go` keep them from importing `internal/`, apart from the test kit in a test file.
 - **UI lives in applications.** The runtime library and the harness have no human-facing surface of their own, so widgets, TUIs and desktop state live in applications such as `apps/desktop`.
-- **The internal Runtime CLI is a test tool.** `internal/cmd/gotato` is a thin client of the packages, and a Go module of its own because `serve` needs `adapters/http`. It carries no runtime logic, so a behavior it needs goes into a package first. The public `gotato` command lives in `harness/cli` and ships with Desktop. The internal command promises no contract: its flags, JSON fields and exit codes are not versioned.
+- **The runtime has no command.** A test drives its packages through the test kit, and the public `gotato` command lives in `harness/cli` and ships with Desktop.
 - **Prefer ordinary Go** over framework machinery: option functions, interfaces, channels and `context.Context`.
 
 <a id="agents-packages-and-layers"></a>
@@ -132,7 +132,7 @@ There are ten Go modules: `models`, the root (`.`), `adapters/http`, `adapters/m
 - **Keep the model bridge and the adapters beside the layers.** `models/wire`, `models/catalog`, `models/provider` and the adapters import down, and no layer imports them.
 - **Keep the layering test passing.** `core/layering_test.go` enforces all of this and holds the allowed imports.
 - **`internal/` holds two kinds of package.** The shared ones (`internal/text`, `internal/hostlink`, `internal/recordlink`) import the standard library only, and any shipped package may import them. Our test tools (`internal/testkit`, `internal/wireplay`, `internal/reftasks`, `internal/workload`, `internal/layercheck`, `internal/journaltest` and `internal/cmd/...`) are imported by no shipped package.
-- **Prefer the standard library.** Add a dependency only after checking that the standard library or a smaller solution falls short. The module `models` depends on nothing. The root module depends only on `models` and on `gopkg.in/yaml.v3`, which `internal/cmd/gatewayconf` (the test tools' gateway file) uses and no shipped package imports.
+- **Prefer the standard library.** Add a dependency only after checking that the standard library or a smaller solution falls short. The module `models` depends on nothing. The root module depends only on `models`.
 
 <a id="agents-keeping-it-small"></a>
 ## Keeping it small
@@ -165,13 +165,13 @@ Exported names follow one set of rules, so a reader can guess a name before look
 | A type or method is named as the glossary names the thing | a method that returns a `record.Record` is called `Record` |
 | A constant is prefixed with the name of its type | `RunStatusRunning`, `ToolEffectRead` |
 | A struct of settings is a `Config` or a `Policy`, never `Options`; a function type that configures is an `Option`, prefixed when a package has two | `CompactPolicy`, `store.WriterOption` |
-| `Load` reads from a store or a path, `Parse` from bytes, `From…` builds from a value in memory | `gatewayconf.Load(path)`, `record.FromDocument(doc)` |
+| `Load` reads from a store or a path, `Parse` from bytes, `From…` builds from a value in memory | `catalog.Parse(raw)`, `record.FromDocument(doc)` |
 | A boolean method is the adjective with no `Is`; a noun keeps `Is`, as the standard library does | `Retryable()`, `IsCheckpoint()` |
 | An Event type is a past participle; a stream piece is a `…Delta`, and `ToolProgress` is the one other noun | `RunStarted`, `TextDelta` |
 | A package's main type is built by a bare `New` | `host.New`, `wire.New` |
 | A package's sentinel errors live in its `errors.go`, in one `var` block, and its error codes there too; `core/errors_test.go` fails when one is declared elsewhere | `host.ErrBusy` and `host.CodeNotWriter` in `runtime/host/errors.go`, `models.CodeBusy` in `models/errors.go` |
 | A package's Extensions, the interfaces and function types a team implements to extend Gotato, are declared in its `extensions.go`; `core/extensions_test.go` lists the exported interfaces and function types that are not one, each with a reason | `store.Records` in `runtime/store/extensions.go`, `core.TurnStopper` in `core/extensions.go` |
-| A type that Gotato ships as an implementation of an Extension says so in its own file, with a declaration the compiler checks; `gotato-weight` then counts its methods of that Extension as implementations and not as calls | `var _ core.Transcript = (*Record)(nil)` in `runtime/record/record.go` |
+| A type that Gotato ships as an implementation of an Extension says so in its own file, with a declaration the compiler checks | `var _ core.Transcript = (*Record)(nil)` in `runtime/record/record.go` |
 | A package's Event types are declared in its `events.go`, and their kinds there or in `eventkinds.go`; `core/events_test.go` fails when one is declared elsewhere | `core.RunStarted` in `core/events.go`, `host.RunRejected` in `runtime/host/events.go` |
 | Every exported name has a doc comment that starts with its name, which the linter checks | `// RunStarted is published when a Run starts.` |
 | A field that holds a count names its unit: `Tokens`, `Messages` or `Bytes` | `TailTokens`, `KeepMessages`, `TokensBefore` |
@@ -195,7 +195,6 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | `ToolSet`, `Tool` or `ToolResult` | `adapters/mcp` too |
    | An adapter | `.` too, whose tests read the source of the adapters |
    | `adapters/mcp` | `harness/cmd` and `apps/desktop` too |
-   | The CLI, or a package it drives | `internal/cmd/gotato` too |
    | The reference service, or a package it embeds | `bench/refservice` too |
    | `core`, `runtime` or `adapters/http` changes, or the harness itself | `harness` too |
    | The harness | `harness/cmd` and `apps/desktop` too |
@@ -205,10 +204,9 @@ Exported names follow one set of rules, so a reader can guess a name before look
    The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets. CI runs the same script on each module, and there a skipped lint fails the run.
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.
 6. **Use fake and replay models** (`testkit.FakeModel`, `testkit.ReplayModel` in `internal/testkit`) for deterministic tests. Never make a unit test depend on a network provider or a credential. Use a fake only where a real model cannot run: a unit test, CI, or a failure a real model cannot be made to produce. A claim that something works rests on a run with a real model, and no fake-model test is added where such a run shows the same.
-7. **Use CLI integration tests** (`internal/cmd/gotato/cli_test.go`) as one way to test runtime behavior end to end, and assert on JSON, not on prose.
+7. **Test the runtime end to end through its public API,** `host.Runner` in-process or `adapters/http` for the HTTP contract, and assert on values and JSON, not on prose.
 8. **Update the documents when public behavior changes:** package doc comments, the feature's status in `pmo`, `README.md` examples, and `CHANGELOG.md` (*Unreleased*, with a before and after note for breaks).
-9. **Keep the CLI honest.** Update its tests and `internal/cmd/gotato/README.md` with it, and add no `CHANGELOG.md` entry for it, since it promises no contract.
-10. **Tag every guard.** A guard is code that exists only for a failure: a check, a recover, a fence, a retry or a fixed public text. Put a tag and its reason in the comment above it, in one line and with no history ("fixed in", "bug 12"): `// [SECURITY] a client cannot make the handler read a body past the cap.` The tag says what the guard protects, from this closed list:
+9. **Tag every guard.** A guard is code that exists only for a failure: a check, a recover, a fence, a retry or a fixed public text. Put a tag and its reason in the comment above it, in one line and with no history ("fixed in", "bug 12"): `// [SECURITY] a client cannot make the handler read a body past the cap.` The tag says what the guard protects, from this closed list:
 
     | Tag | Protects |
     |---|---|
@@ -256,15 +254,10 @@ The package `testkit` is `internal/testkit`: every module of this repository imp
 | a pre-populated Session Record | `testkit.NewRecord("q", "a", ...)` |
 | a Store in memory, or a double of one | `testkit.MemStore()`; a double embeds `testkit.StoreParts` and overrides what it changes, and `testkit.AsStore` makes a Store of it; `testkit.NewFailingStore(kind, err)` fails the writes that hold an Event of one kind |
 | a provider's wire API and its quirks over HTTP: a refusal as too long (before output and mid-stream), a cut stream, cached tokens, a reasoning replay, a mid-conversation `system` or `developer` message, a slow reply | `wiretest.New()` in `models/wiretest` behind `httptest.NewServer`; quirks by `[quirk:name]` in the last user text; `g.Requests()` records every request; in the module `models`, `go run ./wiretest/cmd/fakemodel` serves it on a port |
-| the echo and demo models used by the CLI and the reference service | `testkit.EchoModel`, `testkit.DemoModel`, `testkit.DemoEchoTool()` |
+| a model that echoes the prompt, and one that calls a demo tool when asked | `testkit.EchoModel`, `testkit.DemoModel`, `testkit.DemoEchoTool()` |
 | the reference workload's tasks, with their fake models and checks | `reftasks.ReferenceTasks()` in `internal/reftasks`; `reftasks.ToolSearchTask()` is the one whose tools are behind `call`, with `Task.Options` for its ToolSets; `reftasks.LongSession(reftasks.LongSessionConfig{Turns, PerRun, ResultBytes, Window, Recap})` builds a Session that compacts and merges, and `LongSessionTask()` is the 2,000-Turn task of the long-Session goal (`O4` in `pmo`), played only when named |
 | compare what two plays of a task said | `reftasks.Shape(messages)`, which leaves out their IDs, usage and model |
 | play tasks through a Runner and measure them (Runtime `eval` items in `pmo`) | `workload.Run` in `internal/workload`; `go run ./internal/cmd/gotato-workload` prints the report |
-
-<a id="agents-cli-scenario-loop"></a>
-## CLI scenario loop
-
-`scripts/cli-scenario.sh` is a smoke run of the test tool, to see the packages work end to end. It builds the CLI into `bin/`, creates a Session, runs a prompt with the demo model, reads the Events, inspects the Context and compacts it, and needs `jq`. Every step must exit 0, and each JSON step must print valid JSON. The exit codes of the tool are in `internal/cmd/gotato/README.md`.
 
 <a id="agents-definition-of-done"></a>
 ## Definition of done
@@ -272,7 +265,7 @@ The package `testkit` is `internal/testkit`: every module of this repository imp
 A change is not complete until:
 
 - `scripts/check.sh` passes for every module the change touched;
-- the affected behavior has actually been exercised, by a test or by a CLI scenario whose JSON you inspected;
+- the affected behavior has actually been exercised, by a test or by a run whose output you inspected;
 - `pmo` reflects the new state (feature/issue/bug/eval statuses updated via `pmo`, `CHANGELOG.md` updated via `pmo edit`, `pmo check` and `pmo render --check` clean);
 - the commit follows *Git flow* below.
 
@@ -362,7 +355,7 @@ A breaking change to the public Go API, the HTTP contract or the event kinds mus
 <a id="agents-generated-files-and-notes"></a>
 ### Generated files and notes
 
-- Do not commit build output, coverage files, `go.work`, `pmo.html`, `project.pmo.lock`, or local credentials (see `.gitignore`; `gateway.yaml` is ignored on purpose).
+- Do not commit build output, coverage files, `go.work`, `pmo.html`, `project.pmo.lock`, or local credentials (see `.gitignore`).
 - Work notes (inventories, decision logs, research, drafts) go in `notes/` at the repository root, which `.gitignore` ignores. They are never committed and no project document links to them, so a document records only the result.
 
 <a id="agents-before-committing"></a>

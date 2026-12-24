@@ -162,7 +162,7 @@ The MCP adapter supplies one MCP server as a tool set, with one connection share
 <a id="runtime-spec-architecture-testing"></a>
 ## Testing
 
-The test kit has fake and replay models, a fake tool and an Event recorder. It is ours: it lives under `internal/`, so no program outside this repository imports it, and no shipped package does. Beside it are the reference tasks, the workload runner and the test CLI. A fake provider over HTTP is shipped with the model bridge, as `models/wiretest`.
+The test kit has fake and replay models, a fake tool and an Event recorder. It is ours: it lives under `internal/`, so no program outside this repository imports it, and no shipped package does. Beside it are the reference tasks and the workload runner with its command. A fake provider over HTTP is shipped with the model bridge, as `models/wiretest`.
 
 - Folders: `internal/testkit/`, `models/wiretest/`, `internal/reftasks/`, `internal/workload/`, `internal/cmd/`.
 - Spec: [testing.md](testing.md).
@@ -207,4 +207,4 @@ The live Session is built again for each Run. Dropping it loses only a queued me
 - `apps/desktop/` is Gotato Desktop, the native window over the harness, a module of its own that nothing imports (`apps/desktop/boundary_test.go`).
 - `bench/refservice/` is the smallest service one would write around Gotato, used to measure the footprint.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

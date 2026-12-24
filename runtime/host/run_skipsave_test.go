@@ -9,8 +9,8 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// RunResult.Events, the CLI's "events" field, still counts the Events a Run
-// produced when it is not saved: those of its own stream.
+// RunResult.Events still counts the Events a Run produced when it is not saved:
+// those of its own stream.
 func TestSkipSaveRunReportsItsEvents(t *testing.T) {
 	t.Parallel()
 	runner, _ := newRunner(t)

@@ -69,7 +69,7 @@ gotato config mcp list
 
 The provider, model and MCP commands use the local Daemon. A running task keeps the settings it started with. Supply keys on standard input, for example `gotato config providers key set anthropic < "$KEY_FILE"`. The file should contain just the key. Use `gotato config mcp put` with a complete server definition on standard input to add or replace a server. Use `gotato config mcp off NAME` to turn one off while keeping its definition.
 
-Configuration queries write JSON to standard output. `gotato config providers sign-in chatgpt` prints the browser URL in the first JSON line. Leave it running until the next line reports the outcome. Exit status is 0 on success, 2 for invalid command arguments and 1 for other failures. The repository’s `internal/cmd/gotato` remains a test tool for maintainers.
+Configuration queries write JSON to standard output. `gotato config providers sign-in chatgpt` prints the browser URL in the first JSON line. Leave it running until the next line reports the outcome. Exit status is 0 on success, 2 for invalid command arguments and 1 for other failures.
 
 ### Switch between the terminal and the window
 
@@ -136,4 +136,4 @@ Start with `pmo summary --in desktop` (or `pmo dashboard`) to see open checkpoin
 
 Gotato is licensed under the [Apache License 2.0](../../LICENSE).
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.4 -->

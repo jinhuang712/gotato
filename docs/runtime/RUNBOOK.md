@@ -44,7 +44,6 @@ An instance is one copy of your service holding a `host.Runner`. It needs a Stor
 
 - **Probes.** `GET /healthz` is 200 while the process is up, also while it drains. `GET /readyz` is 200, or 503 while the instance drains or its liveness row lapsed; send traffic by it.
 - **Route by the session ID.** Hash the `session-id` header at your load balancer. It is routing and not correctness: a miss still works.
-- **The test CLI.** `gotato serve` has `--addr`, `--max-runs`, `--max-sessions`, `--queue`, `--warm-ttl`, `--drain-timeout` and `--advertise`. It is a test tool with no contract.
 
 <a id="runtime-runbook-stop-an-instance"></a>
 ### Stop an instance
@@ -80,37 +79,37 @@ An error carries two answers from the runtime, over HTTP as headers and in the b
 
 Send a request to another instance only when it is both not run and retryable, except `not_writer`, which goes to the address in the `Gotato-Writer` header. `Retry-After` is sent only when a Run found its Session busy on another instance, after the wait (5 seconds by default). The status follows the code, never the other way: a code has the same status on every route.
 
-This is the one table of every error code. "By cause" means the place that makes the error decides. The HTTP column is the status `adapters/http` gives, and the exit column is the test CLI's.
+This is the one table of every error code. "By cause" means the place that makes the error decides. The HTTP column is the status `adapters/http` gives.
 
-| Code | Not run | Retryable | HTTP | Exit | Produced by | Do |
-|---|---|---|---|---|---|---|
-| `invalid_argument` | by cause | no | 400 | 2 | the core and `host` for a malformed request; `record` for a bad Record, `store` for a bad ID | fix the request; a Session whose Agent is no longer registered answers it too, repair it with `agent` in the run body |
-| `invalid_state` | by cause | no | 409 | 1 | the core, `host`, `store` | read the message: the code is shared by several cases |
-| `busy` | yes | yes | 409 | 1 | `host` (a Session with a Run, here or on another instance); the core (a second Prompt) | retry after the Run ends |
-| `session_closed` | yes | no | 409 | 1 | the core, `host` messages | the Session is closed; start another |
-| `session_closing` | yes | no | 409 | 1 | the core, `host` messages | the Session is closing; start another |
-| `model_failure` | no | by cause | 500 | 1 | the core, from the Model | read `retryable`; the provider decides |
-| `context_overflow` | no | no | 422 | 1 | the core, from the Model | compact the Session; as a Run's result it answers 200 |
-| `model_protocol_failure` | no | no | 500 | 1 | the core, from the Model | a bug in the provider adapter |
-| `tool_resolution_failure` | no | no | 500 | 1 | the core, from a ToolSet | check the ToolSet |
-| `tool_argument_failure` | no | no | 500 | 1 | the core | the model sent bad arguments |
-| `tool_execution_failure` | no | no | 500 | 1 | the core, from a Tool | read the Tool's message |
-| `extension_failure` | no | no | 500 | 1 | the core, from a hook | check the extension |
-| `limit_exceeded` | by cause | by cause | 429 | 1 | `host` (`Limits{MaxActiveRuns}` or the service's own `Admitter`, not run and retryable; a full notice queue, not retryable); the core (a limit of a Run or a queue); `record` | when marked, retry on another instance; otherwise read the message |
-| `canceled` | no | no | 408 | 1 | the core, `host` | the caller left; as a Run's result it answers 200 |
-| `deadline_exceeded` | no | no | 504 | 1 | the core, `host` | the Run's deadline passed; as a Run's result it answers 200 |
-| `internal_invariant` | no | no | 500 | 1 | the core, `record` | a bug; keep the Session's Events and report it |
-| `not_supported` | no | no | 400 | 1 | `host`, `record`, `wire` | the Store or wire does not do this, or does not know a stored Record's kind or schema |
-| `already_exists` | no | no | 409 | 1 | `host` | the Session ID the caller chose is taken; choose another or read the Session that has it |
-| `conflict` | by cause | no | 409 | 1 | `store`, `host` | another writer wrote first, or this instance's row lapsed; read the Session again |
-| `store_failure` | by cause | yes | 503 | 1 | `store`, `host` | the store failed; a failed load or claim did not run, a failed write of a Run's step may have; a Run whose save failed answers 500, or 409 when another writer took the Session, with a generic message and the detail in the server log |
-| `overloaded` | yes | yes | 503 | 1 | `host` (`Bounds.MaxActiveSessions`) | retry on another instance; if every instance answers it, raise the limit or add instances |
-| `draining` | yes | yes | 503 | 1 | `host` | send the request to another instance; your load balancer should do it once `/readyz` answers 503 |
-| `not_found` | yes | no | 404 | 3 | `record`, `host` | the Session does not exist; do not retry |
-| `cannot_resume` | no | no | 409 | 1 | `host` (a stream) | start over with `after` 0; the body has the current `record_epoch` |
-| `not_writer` | yes | yes | 409 | 1 | `host` (a message, notice, abort or delete for a Session another instance writes) | go to the `Gotato-Writer` address, or enable forwarding |
+| Code | Not run | Retryable | HTTP | Produced by | Do |
+|---|---|---|---|---|---|
+| `invalid_argument` | by cause | no | 400 | the core and `host` for a malformed request; `record` for a bad Record, `store` for a bad ID | fix the request; a Session whose Agent is no longer registered answers it too, repair it with `agent` in the run body |
+| `invalid_state` | by cause | no | 409 | the core, `host`, `store` | read the message: the code is shared by several cases |
+| `busy` | yes | yes | 409 | `host` (a Session with a Run, here or on another instance); the core (a second Prompt) | retry after the Run ends |
+| `session_closed` | yes | no | 409 | the core, `host` messages | the Session is closed; start another |
+| `session_closing` | yes | no | 409 | the core, `host` messages | the Session is closing; start another |
+| `model_failure` | no | by cause | 500 | the core, from the Model | read `retryable`; the provider decides |
+| `context_overflow` | no | no | 422 | the core, from the Model | compact the Session; as a Run's result it answers 200 |
+| `model_protocol_failure` | no | no | 500 | the core, from the Model | a bug in the provider adapter |
+| `tool_resolution_failure` | no | no | 500 | the core, from a ToolSet | check the ToolSet |
+| `tool_argument_failure` | no | no | 500 | the core | the model sent bad arguments |
+| `tool_execution_failure` | no | no | 500 | the core, from a Tool | read the Tool's message |
+| `extension_failure` | no | no | 500 | the core, from a hook | check the extension |
+| `limit_exceeded` | by cause | by cause | 429 | `host` (`Limits{MaxActiveRuns}` or the service's own `Admitter`, not run and retryable; a full notice queue, not retryable); the core (a limit of a Run or a queue); `record` | when marked, retry on another instance; otherwise read the message |
+| `canceled` | no | no | 408 | the core, `host` | the caller left; as a Run's result it answers 200 |
+| `deadline_exceeded` | no | no | 504 | the core, `host` | the Run's deadline passed; as a Run's result it answers 200 |
+| `internal_invariant` | no | no | 500 | the core, `record` | a bug; keep the Session's Events and report it |
+| `not_supported` | no | no | 400 | `host`, `record`, `wire` | the Store or wire does not do this, or does not know a stored Record's kind or schema |
+| `already_exists` | no | no | 409 | `host` | the Session ID the caller chose is taken; choose another or read the Session that has it |
+| `conflict` | by cause | no | 409 | `store`, `host` | another writer wrote first, or this instance's row lapsed; read the Session again |
+| `store_failure` | by cause | yes | 503 | `store`, `host` | the store failed; a failed load or claim did not run, a failed write of a Run's step may have; a Run whose save failed answers 500, or 409 when another writer took the Session, with a generic message and the detail in the server log |
+| `overloaded` | yes | yes | 503 | `host` (`Bounds.MaxActiveSessions`) | retry on another instance; if every instance answers it, raise the limit or add instances |
+| `draining` | yes | yes | 503 | `host` | send the request to another instance; your load balancer should do it once `/readyz` answers 503 |
+| `not_found` | yes | no | 404 | `record`, `host` | the Session does not exist; do not retry |
+| `cannot_resume` | no | no | 409 | `host` (a stream) | start over with `after` 0; the body has the current `record_epoch` |
+| `not_writer` | yes | yes | 409 | `host` (a message, notice, abort or delete for a Session another instance writes) | go to the `Gotato-Writer` address, or enable forwarding |
 
-The HTTP layer adds two codes to a body: `body_too_large` (413, a body over 1 MiB by default, `WithMaxBody`) and `forward_failed` (502, a forward to the writer failed, so the request may have reached it). A 400 from the HTTP layer itself (bad JSON, an unknown field, a `session-id` header that disagrees) carries `invalid_argument`. The test CLI also exits 4 when a Run did not complete.
+The HTTP layer adds two codes to a body: `body_too_large` (413, a body over 1 MiB by default, `WithMaxBody`) and `forward_failed` (502, a forward to the writer failed, so the request may have reached it). A 400 from the HTTP layer itself (bad JSON, an unknown field, a `session-id` header that disagrees) carries `invalid_argument`.
 
 <a id="runtime-runbook-an-instance-is-draining"></a>
 ### An instance is draining
@@ -155,4 +154,4 @@ Your team owns who is on call and how they are paged. Gotato gives you what to w
 - **Look at:** Runs and Sessions in flight (`Runner.ActiveRuns`, `ActiveSessions`), `Runner.Draining` and `Runner.Lapsed`, and the instance Events of `Runner.SubscribeInstance` (`run_rejected`, `session_fenced`, `liveness_lapsed`, `store_write_failed`), which only Go code can read: forward them to your own logs.
 - **Escalate** to the maintainers when a code is `internal_invariant` or `model_protocol_failure`, or when a Record looks wrong. Send the Session's Events and the code.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

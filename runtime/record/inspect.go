@@ -14,10 +14,9 @@ import (
 //
 // A Report of a live Session is built by the Session itself, with the code its
 // Turns run, so it includes the ContextTransformer and MessageConverter
-// Extensions, the visible Tools and the model options; host.Runner.Inspect,
-// the CLI and the HTTP endpoints return that kind. A Report from
-// Inspect runs the ContextBuilder alone, and leaves zero the fields that only a
-// host fills.
+// Extensions, the visible Tools and the model options; host.Runner.Inspect and
+// the HTTP endpoints return that kind. A Report from Inspect runs the
+// ContextBuilder alone, and leaves zero the fields that only a host fills.
 type Report struct {
 	// SessionID is filled by a host alone.
 	SessionID        string `json:"session_id,omitempty"`

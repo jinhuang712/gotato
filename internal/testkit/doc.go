@@ -1,7 +1,7 @@
 // Package testkit provides deterministic doubles for testing Gotato without a
 // network provider: scripted, computed and replayed Models, a FakeTool that
 // records its uses, an EventRecorder over a Subscription, Session fixtures,
-// and the echo and demo Models that the CLI and the reference service use.
+// and the echo and demo Models.
 //
 // # Which fake do I use?
 //
@@ -14,7 +14,7 @@
 //	a model that streams slowly, to cut it mid-way    a FakeModel with Delay set
 //	a model that waits until the test lets it go      a FakeModel with Block set
 //	a model that fails                                a FakeModel with Err set
-//	a model that echoes the prompt (the CLI default)  EchoModel
+//	a model that echoes the prompt                    EchoModel
 //	a model that calls DemoEchoTool on "use-tool"     DemoModel
 //	a tool that returns a fixed result                NewFakeTool
 //	a tool that computes its result                   MustTool

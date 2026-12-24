@@ -26,7 +26,7 @@ cd "$root"
 # removed another checkout reports its files and cannot read their nolint.
 export GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint"
 
-all_modules=(models . adapters/http harness harness/cmd adapters/mcp internal/cmd/gotato bench/refservice apps/desktop eval)
+all_modules=(models . adapters/http harness harness/cmd adapters/mcp bench/refservice apps/desktop eval)
 
 lint_only=0
 if [ "${1:-}" = "--lint-only" ]; then

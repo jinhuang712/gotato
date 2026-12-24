@@ -8,7 +8,7 @@ A caller that gets an error has questions before it reads the code: what happene
 ## TL;DR
 
 - Every error a Gotato layer returns is a `RuntimeError`: a `Code`, plus two facts set by the place that made it, `NotRun` and `Retryable`.
-- A caller reads the two facts with `models.NotRun(err)` and `models.Retryable(err)`. HTTP and the CLI show the same answers and never work them out themselves.
+- A caller reads the two facts with `models.NotRun(err)` and `models.Retryable(err)`. HTTP shows the same answers and never works them out itself.
 - Text from a foreign error never reaches a client. It stays on `Cause`, and the message is a public one.
 
 <a id="runtime-spec-errors-what-an-error-holds"></a>
@@ -119,10 +119,10 @@ The table summarizes what happens, whether side effects occurred, and whether re
 | the writer dies | step in flight is lost | another instance continues | next instance recovers and settles |
 | a stream cannot resume (`cannot_resume`) | not run | start over at 0 | client restarts subscription |
 
-<a id="runtime-spec-errors-how-http-and-the-cli"></a>
-## How HTTP and the CLI translate
+<a id="runtime-spec-errors-how-http-translates"></a>
+## How HTTP translates
 
-Each surface keeps one table from code to its own form, and a test fails when a code is missing.
+The HTTP API keeps one table from code to status, and a test fails when a code is missing.
 
 ```text
  RuntimeError ──▶ HTTP   status from the code (one table)
@@ -131,11 +131,9 @@ Each surface keeps one table from code to its own form, and a test fails when a 
                          header  Gotato-Writer (not_writer only), Retry-After (from retry_after_ms,
                                  rounded up to seconds)
                          body    {code, message, not_run, retryable, writer?, record_epoch?}
-              ──▶ CLI    exit code from the code (one table)
-                         with --json: {error, exit_code, code, not_run, retryable}
 ```
 
-The message is the `Message` of the error, with what stands behind it in a refusal, such as the name that is unknown. The code has a field of its own, and what the error came through goes to the log. The status is a view of the code and decides nothing: whether a request ran and whether to retry are the runtime's words, copied to the headers and body. A load balancer reads the headers and does not need to know a single code. The CLI's exit codes belong to the test tool and carry no contract.
+The message is the `Message` of the error, with what stands behind it in a refusal, such as the name that is unknown. The code has a field of its own, and what the error came through goes to the log. The status is a view of the code and decides nothing: whether a request ran and whether to retry are the runtime's words, copied to the headers and body. A load balancer reads the headers and does not need to know a single code.
 
 <a id="runtime-spec-errors-foreign-text-stays"></a>
 ## Foreign text stays on the Cause

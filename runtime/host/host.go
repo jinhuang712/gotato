@@ -28,8 +28,7 @@
 //	})
 //	result, _ := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "hello"})
 //
-// Package adapters/http exposes a Runner over HTTP; the gotato CLI drives one
-// in-process. Both are thin.
+// Package adapters/http exposes a Runner over HTTP, and is thin.
 package host
 
 import (

@@ -23,13 +23,12 @@ jobs:
           - name: core
             cache: |
               models/go.mod
-              go.sum
+              go.mod
               adapters/http/go.mod
               adapters/mcp/go.sum
               bench/refservice/go.mod
-              internal/cmd/gotato/go.sum
               eval/go.mod
-            run: scripts/check.sh --lint-only models . adapters/http adapters/mcp bench/refservice internal/cmd/gotato eval && go test ./internal/workload -run '^TestALongSessionStaysWithinItsWindow$'
+            run: scripts/check.sh --lint-only models . adapters/http adapters/mcp bench/refservice eval && go test ./internal/workload -run '^TestALongSessionStaysWithinItsWindow$'
           - name: app
             cache: |
               harness/go.sum
@@ -81,28 +80,28 @@ jobs:
           - name: adapters-http-cut
             cache: |
               adapters/http/go.mod
-              go.sum
+              go.mod
             run: go -C adapters/http test -race ./... -run '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$'
-          - name: adapters-http + bench + gotato-cli
+          - name: adapters-http + bench
             cache: |
               adapters/http/go.mod
               bench/refservice/go.mod
-              go.sum
-            run: go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$' && go -C bench/refservice test -race ./... && go -C internal/cmd/gotato test -race ./...
+              go.mod
+            run: go -C adapters/http test -race ./... -skip '^TestStreamCutAtEveryEventResumesEqualToAnUncutOne$' && go -C bench/refservice test -race ./...
           - name: runtime-core
-            cache: go.sum
+            cache: go.mod
             run: go list ./... | grep -vE '^github\.com/jinhuang712/gotato/(runtime/(host|record|store)|internal/(workload|cmd/gotato-workload))(/|$)' | xargs go test -race
           - name: runtime-storage
-            cache: go.sum
+            cache: go.mod
             run: go test -race ./runtime/record ./runtime/store/... ./internal/cmd/gotato-workload
           - name: runtime-host
-            cache: go.sum
+            cache: go.mod
             run: go test -race ./runtime/host/...
           - name: runtime-workload-a
-            cache: go.sum
+            cache: go.mod
             run: go test -race ./internal/workload -run '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep)$'
           - name: runtime-workload-b
-            cache: go.sum
+            cache: go.mod
             run: go test -race ./internal/workload -skip '^Test(WireRequestOnlyGrowsAtItsEndAcrossCompactions|CrashAtEveryWriteRebuildsTheLastStep|ALongSessionStaysWithinItsWindow)$'
           - name: harness-core-a
             cache: harness/go.sum

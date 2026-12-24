@@ -60,7 +60,7 @@ The reference workload is a fixed set of tasks that the goals are measured on, e
 
 The tool search task uses an order that is still processing. It checks facts from the results, including the stock count and the reservation and address confirmation codes. Its tools are behind `call`: the scripted model finds them by a name, by words and by the name of a ToolSet. Report task checks separately from failed Runs and failed tool calls. A missing order in the error-recovery task is deliberate.
 
-A live run passes a real model and its price instead of the fakes. Three tasks are made for it alone: a long Session that compacts (`live_long_session`), and a user who comes back once the provider's cache is gone, with the idle compaction (`idle_return_compacted`) and without (`idle_return`). A live run costs money, so it runs on demand (`go run ./internal/cmd/gotato-workload -live`), never in CI, and stops before the next model call once the reported spend exceeds `-max-cost`. The payments check (`-recap-check`) uses the same limit for the conversation, the Recap and both rounds of questions together. Supply `-price` with the limit.
+A live run passes a real model and its price instead of the fakes. Three tasks are made for it alone: a long Session that compacts (`live_long_session`), and a user who comes back once the provider's cache is gone, with the idle compaction (`idle_return_compacted`) and without (`idle_return`). A live run costs money, so it runs on demand (`go run ./internal/cmd/gotato-workload -live provider/model`), never in CI, and stops before the next model call once the reported spend exceeds `-max-cost`. The payments check (`-recap-check`) uses the same limit for the conversation, the Recap and both rounds of questions together. The price is the catalog's. Supply `-price` for a model that has none there, or whose price has tiers.
 
 For an idle comparison, first check a short pause on the same endpoint. Compare the prefix the provider reads on return with the one it wrote before the pause. A shared system prefix can survive the log history. Check that the Recap read the warm history during the pause, then include its cost when comparing both paths. A wait alone does not establish expiry.
 
@@ -95,4 +95,4 @@ The reference service, `bench/refservice`, plays the same losses on separate pro
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guideline [A Session can be stopped and seen](../DESIGNS.md#a-session-can-be-stopped-and-seen), *Test kit*, and decisions *Gotato is a light library, tested with fake models, with a versioned contract* and *A conformance suite ships with the store contract*.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

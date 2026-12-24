@@ -16,7 +16,7 @@ A change to the Runtime passes one test first: would a Go service that embeds an
 <a id="contributing-set-up"></a>
 ## Set up
 
-The repository holds ten Go modules: `models`, `.` (the root), `adapters/http`, `adapters/mcp`, `harness`, `harness/cmd`, `apps/desktop`, `bench/refservice`, `internal/cmd/gotato` and `eval`. Each of them needs Go 1.27.5 or newer, and nothing else: the tests run with no network and no model provider.
+The repository holds nine Go modules: `models`, `.` (the root), `adapters/http`, `adapters/mcp`, `harness`, `harness/cmd`, `apps/desktop`, `bench/refservice` and `eval`. Each of them needs Go 1.27.5 or newer, and nothing else: the tests run with no network and no model provider.
 
 <a id="contributing-make-a-change"></a>
 ## Make a change
@@ -42,7 +42,7 @@ A version belongs to a module, never to a package: the packages of the root modu
 |---|---|
 | The 5 libraries a program imports: `models`, the root, `adapters/http`, `adapters/mcp`, `harness` | One tested commit, tagged together in dependency order. Each module keeps its own version line (Runtime on `0.3.x` toward `v0.4.0`; the other four starting at `v0.1.0`). A nested module's tag carries its path, such as `models/v0.1.0` |
 | `apps/desktop` | A version of its own, which names the app; its tag carries its path, such as `apps/desktop/v0.1.0` |
-| The test CLI, the benchmark | Not tagged, and not for `go get` |
+| The benchmark, the evaluation pipeline | Not tagged, and not for `go get` |
 
 - **A module of the train that did not change is tagged all the same.** Tagging all five on the same commit pins one tested pairing in every `go.mod`. A consumer who paired a new root with an older tag of an adapter would compile a pairing nobody tested, since Go gives every module the highest root that any of them asks for.
 - **Small iterations bump the patch number (`Z`)** on every library of the train together (for example `v0.3.10` with `v0.1.1`) while iterating toward a minor milestone such as Runtime `v0.4.0`.
@@ -50,7 +50,7 @@ A version belongs to a module, never to a package: the packages of the root modu
 
 No release script exists yet, so the steps for the train are manual.
 
-1. **Set every module's `require` of the train.** In the release commit, every `go.mod` that requires `models`, the root, an adapter or the harness names the new version of each. The libraries need it because a consumer ignores the `replace` that points at another module of this repository; the test CLI, the benchmark and `apps/desktop` need it because they import a library of the train, and `go build` stops with "updates to go.mod needed" while two versions differ.
+1. **Set every module's `require` of the train.** In the release commit, every `go.mod` that requires `models`, the root, an adapter or the harness names the new version of each. The libraries need it because a consumer ignores the `replace` that points at another module of this repository; the benchmark, `eval` and `apps/desktop` need it because they import a library of the train, and `go build` stops with "updates to go.mod needed" while two versions differ.
 2. **Wait for CI on the commit you tag.** Push `main`, and tag only once CI passes on it in every module: `scripts/check.sh` runs with your Go, and CI runs each module with the Go its `go.mod` names, the oldest it supports.
 3. **Push the tag of `models` first, then the root's,** since the root requires `models` and every other library requires the root at a release.
 4. **Push the tags of the 2 adapters, then the harness's,** on the same commit, since the harness requires `adapters/http`, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapters/mcp/@v/v0.1.0.info`.
@@ -65,4 +65,4 @@ Once the workspace Go dependencies and checks pass:
 2. **Package locally:** Run `scripts/desktop-dmg.sh --arch all --version <ver>` on macOS to generate both `.dmg` files and `SHA256SUMS.txt` under `apps/desktop/build/dist/`.
 3. **Optional Developer ID signing & Apple notarization:** By default builds are ad-hoc signed (`-`). Set `APPLE_SIGN_IDENTITY` (plus `APPLE_NOTARY_PROFILE`, `APPLE_API_KEY_*`, or `APPLE_ID` / `APPLE_TEAM_ID` / `APPLE_APP_PASSWORD` locally, or configure repository secrets `MACOS_CERT_P12_BASE64`, `MACOS_CERT_PASSWORD`, `APPLE_SIGN_IDENTITY`, `APPLE_ID`, `APPLE_TEAM_ID`, and `APPLE_APP_PASSWORD` in GitHub Actions) for hardened-runtime signing and Apple notarization.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->
