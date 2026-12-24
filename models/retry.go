@@ -34,6 +34,9 @@ func WithModelRetryReporter(ctx context.Context, report func(ModelRetry)) contex
 // request is sent again, and the new reply is the whole reply. So a Model that
 // retries after it has sent output sends the request again only when this
 // returns true, and a caller that hears nothing never gets a reply twice.
+//
+// Whoever hears the report counts what the void reply used. Nobody else can, so
+// a Model that is told false adds it to the Usage of the reply that follows.
 func ReportModelRetry(ctx context.Context, retry ModelRetry) bool {
 	if report, ok := ctx.Value(retryReporterKey{}).(func(ModelRetry)); ok {
 		report(retry)

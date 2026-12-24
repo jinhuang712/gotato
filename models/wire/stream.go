@@ -65,6 +65,7 @@ func (s *stream) Recv(ctx context.Context) (models.ModelEvent, error) {
 	}
 	event := s.queue[0]
 	s.queue = s.queue[1:]
+	event.Usage = s.call.counted(event.Usage)
 	if event.Kind != models.ModelEventKindUsage {
 		s.call.delivered = true
 	}

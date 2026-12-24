@@ -28,13 +28,26 @@ type call struct {
 	// resent is how often the request was sent again.
 	resent int
 	// delivered is set once output of the reply reached the caller. What a reply
-	// used is none: the next reply says it again.
+	// used is none: a caller takes the last count it is told.
 	delivered bool
+	// used is what the reply under way told it used, and unheard what replies
+	// before it did when nobody listened to the retry that replaced them.
+	used, unheard models.Usage
 }
 
 func newCall(ctx context.Context, client *Client, request *Request, header http.Header) *call {
 	inner, end := context.WithCancelCause(ctx)
 	return &call{client: client, request: request, header: header, outer: ctx, ctx: inner, end: end}
+}
+
+// counted is what the caller is told when the reply says it used usage: the
+// replaced replies it did not hear of are in it.
+func (c *call) counted(usage models.Usage) models.Usage {
+	if usage == (models.Usage{}) {
+		return usage
+	}
+	c.used = usage
+	return c.unheard.Add(usage)
 }
 
 // endWith ends the call when ctx ends, until release is called.
@@ -94,6 +107,10 @@ func (c *call) again(failure Failure) error {
 		// [DATA-LOSS] a reply sent again after some of it was delivered would repeat that output when nobody drops it.
 		return newError(failure, verdict)
 	}
+	if !heard {
+		c.unheard = c.unheard.Add(c.used)
+	}
+	c.used = models.Usage{}
 	timer := time.NewTimer(delay)
 	defer timer.Stop()
 	select {
