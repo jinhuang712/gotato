@@ -246,7 +246,7 @@ func TestATokenIsNotSentToAnotherServer(t *testing.T) {
 	defer other.Close()
 	issuer := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
 	defer issuer.Close()
-	s := newSignIn(ChatGPTConfig{Issuer: issuer.URL}, t.TempDir())
+	s := newSignIn(ChatGPTConfig{Issuer: issuer.URL}, signInFileIn(t.TempDir()))
 	_, err := s.openAI.refresh(t.Context(), signInRecord{ClientID: "c", RefreshToken: "r-1"})
 	if refused, ok := errors.AsType[*refusal](err); !ok || refused.status != http.StatusTemporaryRedirect || sent != "" {
 		t.Errorf("err = %v, the other server received %q; want the redirect refused", err, sent)

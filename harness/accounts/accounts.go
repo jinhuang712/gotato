@@ -43,11 +43,12 @@ type Accounts struct {
 
 // New returns the Accounts of cfg. It reads nothing yet.
 func New(cfg Config) *Accounts {
-	return &Accounts{
+	a := &Accounts{
 		files:   filesIn(cfg.Dir, cfg.Getenv),
 		catalog: catalog.NewStore(catalog.StoreConfig{Dir: cfg.CatalogDir, Source: cfg.CatalogSource}),
-		signIn:  newSignIn(cfg.ChatGPT, cfg.Dir),
 	}
+	a.signIn = newSignIn(cfg.ChatGPT, a.files.signIn)
+	return a
 }
 
 // read is the providers and the person's choices as their files stand, with

@@ -2,6 +2,7 @@ package accounts
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -71,11 +72,14 @@ func (r *signInRecord) due() bool { return time.Until(r.ExpiresAt) <= refreshBef
 // renewal failed with err, nil when it did not fail: nothing while the token
 // lasts, else a failure that may pass.
 func (r *signInRecord) served(err error) error {
-	if err == nil || time.Now().Before(r.ExpiresAt) {
+	if err == nil || r.lasts() {
 		return nil
 	}
 	return &renewalError{cause: err}
 }
+
+// lasts reports whether the access token is one that serves still.
+func (r *signInRecord) lasts() bool { return time.Now().Before(r.ExpiresAt) }
 
 // take puts a token answer into the record: the tokens, their expiry and the
 // scopes granted.
@@ -115,16 +119,27 @@ func (r *signInRecord) provider(api string, openai map[string]catalog.Model) cat
 	return p
 }
 
-// signInFile is chatGPTFile of a configuration directory.
-type signInFile struct{ file settingsfile.File }
+// errUnparsed is why a text of the file is no record.
+//
+// [SECURITY] the parse error could quote the file, which holds tokens.
+var errUnparsed = errors.New("it does not parse")
+
+// signInFile is chatGPTFile of a configuration directory, with what it said
+// last. The program alone writes it, and whole, so a text that does not parse
+// is nobody's edit and holds nothing to keep: what the file said last stands
+// for it, and the next change writes that in its place.
+type signInFile struct {
+	file settingsfile.File
+	last settingsfile.Kept[signInRecord]
+}
 
 // signInFileIn is the file of the sign-in in the configuration directory dir.
-func signInFileIn(dir string) signInFile {
-	return signInFile{file: settingsfile.In(dir, chatGPTFile)}
+func signInFileIn(dir string) *signInFile {
+	return &signInFile{file: settingsfile.In(dir, chatGPTFile)}
 }
 
 // read is the record as the file stands, an empty one when it is not there.
-func (f signInFile) read() (signInRecord, error) {
+func (f *signInFile) read() (signInRecord, error) {
 	text, err := f.file.Text()
 	if err != nil {
 		return signInRecord{}, err
@@ -132,14 +147,28 @@ func (f signInFile) read() (signInRecord, error) {
 	return f.parse(text)
 }
 
+// known is what is known of the record now.
+func (f *signInFile) known() settingsfile.Reading[signInRecord] { return f.last.Read(f.read) }
+
+// held is the record that a change would meet, which is what the file said last
+// when it does not parse. With an error, which says what is wrong with the
+// file, no change can be made, or nothing is known of the record.
+func (f *signInFile) held() (signInRecord, error) {
+	now := f.known()
+	if now.Unknown == nil && errors.Is(now.Problem, errUnparsed) {
+		return now.Value, nil
+	}
+	return now.Value, now.Problem
+}
+
 // change lets edit change the record, one change at a time among the processes
 // that share the directory, and returns the record written.
-func (f signInFile) change(edit func(*signInRecord)) (signInRecord, error) {
+func (f *signInFile) change(edit func(*signInRecord)) (signInRecord, error) {
 	var r signInRecord
 	err := f.file.Edit(func(text []byte) ([]byte, error) {
 		var err error
 		if r, err = f.parse(text); err != nil {
-			return nil, err
+			r = f.known().Value
 		}
 		edit(&r)
 		raw, err := json.MarshalIndent(r, "", "  ")
@@ -149,11 +178,10 @@ func (f signInFile) change(edit func(*signInRecord)) (signInRecord, error) {
 }
 
 // parse is the record that text holds.
-func (f signInFile) parse(text []byte) (signInRecord, error) {
+func (f *signInFile) parse(text []byte) (signInRecord, error) {
 	var r signInRecord
 	if len(text) > 0 && json.Unmarshal(text, &r) != nil {
-		// [SECURITY] the parse error could quote the file, which holds tokens.
-		return signInRecord{}, fmt.Errorf("read %s: it does not parse", f.file.Path())
+		return signInRecord{}, fmt.Errorf("read %s: %w", f.file.Path(), errUnparsed)
 	}
 	return r, nil
 }

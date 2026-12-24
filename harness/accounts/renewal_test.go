@@ -123,7 +123,7 @@ func TestARefreshUsesATokenAnotherProcessRenewed(t *testing.T) {
 		_, _ = io.WriteString(w, `{"error":"refresh_token_reused"}`)
 	}))
 	defer server.Close()
-	s := newSignIn(ChatGPTConfig{Issuer: server.URL, API: "https://api.test/v1"}, dir)
+	s := newSignIn(ChatGPTConfig{Issuer: server.URL, API: "https://api.test/v1"}, signInFileIn(dir))
 
 	keep(t, dir, renewed)
 	if err := s.renew(context.Background()); err != nil || asked != 0 {
@@ -161,7 +161,7 @@ func TestARenewalMeetsAChangeOfAnotherProcess(t *testing.T) {
 			}))
 			defer server.Close()
 			keep(t, dir, due)
-			if err := newSignIn(ChatGPTConfig{Issuer: server.URL}, dir).renew(t.Context()); err != nil {
+			if err := newSignIn(ChatGPTConfig{Issuer: server.URL}, signInFileIn(dir)).renew(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			rec, err := signInFileIn(dir).read()
@@ -188,7 +188,7 @@ func heldRenewal(t *testing.T) (s *signIn, asked <-chan struct{}, answer func())
 	t.Cleanup(answer)
 	dir := t.TempDir()
 	keep(t, dir, signInRecord{ClientID: "c", HostID: "h", AccessToken: "a-1", RefreshToken: "r-1", ExpiresAt: time.Now().Add(time.Minute)})
-	return newSignIn(ChatGPTConfig{Issuer: server.URL}, dir), asks, answer
+	return newSignIn(ChatGPTConfig{Issuer: server.URL}, signInFileIn(dir)), asks, answer
 }
 
 // A Run that is stopped while it waits for a renewal leaves at once, and the

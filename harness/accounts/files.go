@@ -22,10 +22,12 @@ type files struct {
 	dir    string
 	getenv func(string) string
 
-	// lastModels, lastKeys and lastSignIn are the readings of the files.
+	// lastModels and lastKeys are the readings of the files.
 	lastModels settingsfile.Kept[modelsReading]
 	lastKeys   settingsfile.Kept[map[string]string]
-	lastSignIn settingsfile.Kept[signInRecord]
+	// signIn is the file of the sign-in with ChatGPT, which keeps its own
+	// reading: a Run goes by the same one as the catalog.
+	signIn *signInFile
 }
 
 // filesIn are the files of dir; a nil getenv is os.Getenv.
@@ -33,7 +35,7 @@ func filesIn(dir string, getenv func(string) string) *files {
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	return &files{dir: dir, getenv: getenv}
+	return &files{dir: dir, getenv: getenv, signIn: signInFileIn(dir)}
 }
 
 // keys is the key file.
@@ -98,7 +100,7 @@ func (f *files) with(s settings, problem error) stated {
 	out := stated{settings: s, keys: keys{getenv: f.getenv, file: keyFile.Value}, unknownKeys: keyFile.Unknown}
 	var signInProblem error
 	if f.dir != "" {
-		signIn := f.lastSignIn.Read(signInFileIn(f.dir).read)
+		signIn := f.signIn.known()
 		out.signIn, signInProblem = &signIn.Value, signIn.Problem
 		out.unknownKeys = cmp.Or(out.unknownKeys, signIn.Unknown)
 	}

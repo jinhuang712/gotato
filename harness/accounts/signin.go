@@ -37,7 +37,7 @@ type ChatGPTConfig struct {
 // one its file holds.
 type signIn struct {
 	openAI  openAI
-	file    signInFile
+	file    *signInFile
 	timeout time.Duration
 
 	// mu guards what follows.
@@ -59,14 +59,14 @@ type renewal struct {
 	err  error
 }
 
-// newSignIn is the sign-in of cfg, kept in the configuration directory dir.
-func newSignIn(cfg ChatGPTConfig, dir string) *signIn {
+// newSignIn is the sign-in of cfg, kept in file.
+func newSignIn(cfg ChatGPTConfig, file *signInFile) *signIn {
 	return &signIn{
 		openAI: openAI{
 			issuer: strings.TrimRight(cmp.Or(cfg.Issuer, defaultIssuer), "/"),
 			api:    strings.TrimRight(cmp.Or(cfg.API, defaultAPI), "/"),
 		},
-		file:    signInFileIn(dir),
+		file:    file,
 		timeout: cmp.Or(cfg.Timeout, defaultSignInTimeout),
 	}
 }
@@ -113,11 +113,7 @@ func (s *signIn) replace(stop context.CancelFunc) {
 // longer than ctx. The error is errSignInAgain when the person must sign in
 // again, and a renewalError when another try may succeed.
 func (s *signIn) renew(ctx context.Context) error {
-	held, err := s.file.read()
-	if err != nil {
-		return err
-	}
-	if held.signedIn() && !held.due() {
+	if held := s.file.known().Value; held.signedIn() && !held.due() {
 		return nil
 	}
 	shared := s.renewal(ctx)
@@ -184,9 +180,12 @@ func (s *signIn) spend(access string) error {
 //
 // [LIMITATION] two processes that renew at once can both send the same refresh token: the file's lock is not held over the network.
 func (s *signIn) renewFile(ctx context.Context) error {
-	sent, err := s.file.read()
+	sent, err := s.file.held()
 	switch {
+	case err != nil && sent.lasts():
+		return nil
 	case err != nil:
+		// [DATA-LOSS] a refresh token is not spent for one that may find no file to stand in.
 		return err
 	case !sent.signedIn():
 		return errSignInAgain

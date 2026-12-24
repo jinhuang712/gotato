@@ -34,7 +34,7 @@ const (
 // writes.
 type attempt struct {
 	openAI openAI
-	file   signInFile
+	file   *signInFile
 	// known is the record the attempt began with: a returning sign-in uses its
 	// client and must be of its account.
 	known signInRecord
