@@ -175,7 +175,7 @@ func TestARefusedMessageKeepsWhatIsTyped(t *testing.T) {
 	r := newRig(t)
 	r.running()
 	r.tt.Type("the next one")
-	r.app.sent("s1", "refused", nil, errRefused)
+	r.app.sent("s1", contract.Prompt{Text: "refused"}, errRefused)
 	r.tt.Frame()
 	if got := r.app.draft.Peek(); got != "refused\n\nthe next one" {
 		t.Errorf("the composer holds %q", got)

@@ -12,11 +12,19 @@ import (
 
 // unsent is a message that the Daemon refused or that the person took out of
 // the queue, with why. session is the conversation it was for, and "" says a
-// new one, which was not made.
+// new one, which was not made. request is set for one that was sent and has no
+// answer, by which the stream may show yet that it arrived.
 type unsent struct {
 	session, text, why string
 	files              []contract.Attachment
+	request            string
 }
+
+// unsure reports whether the message may have arrived.
+func (m *unsent) unsure() bool { return m.request != "" }
+
+// unknownArrival begins what is said of a message that has no answer.
+const unknownArrival = "It is not known whether "
 
 // giveBack gives a refused message back to the person, with the reason over
 // the composer that takes it up.
@@ -29,6 +37,14 @@ func (a *App) giveBack(m unsent) {
 		problem = cv.problem
 	}
 	problem.Set(m.why)
+}
+
+// keepUnsure keeps a message in a line of its own that may have arrived, until the
+// stream shows that it did or the person takes it back.
+// [DATA-LOSS] it does not go into the composer, where Enter would send it a second time.
+func (a *App) keepUnsure(m unsent) {
+	m.why = unknownArrival + "the message arrived."
+	a.unsent.Update(func(all []unsent) []unsent { return append(slices.Clone(all), m) })
 }
 
 // takeUp puts a message that was not sent in the composer, files and all, over
@@ -82,7 +98,8 @@ func (a *App) unsentHere() []unsent {
 	return of("")
 }
 
-// unsentText says how many messages were refused, and why when it is one.
+// unsentText says how many messages were refused, and why when it is one, or that
+// it is not known whether they arrived.
 func (a *App) unsentText() string {
 	here := a.unsentHere()
 	if len(here) == 0 {
@@ -90,7 +107,13 @@ func (a *App) unsentText() string {
 	}
 	// elsewhere says the messages were for new conversations, and another shows.
 	elsewhere := here[0].session == "" && a.convs.selected.Get() != ""
+	sure := slices.ContainsFunc(here, func(m unsent) bool { return !m.unsure() })
+	unsure := slices.ContainsFunc(here, func(m unsent) bool { return m.unsure() })
 	switch {
+	case len(here) > 1 && unsure && !sure:
+		return unknownArrival + "these " + plural(len(here), "message") + " arrived."
+	case len(here) > 1 && unsure:
+		return plural(len(here), "message") + " were not sent, or may not have arrived."
 	case len(here) > 1 && elsewhere:
 		return plural(len(here), "message") + " of new conversations were not sent."
 	case len(here) > 1:

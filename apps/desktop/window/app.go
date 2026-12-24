@@ -78,7 +78,7 @@ type App struct {
 	// do.
 	problem *ui.Signal[string]
 	// unsent are the messages the Daemon refused while the person was
-	// elsewhere, in the order they were sent.
+	// elsewhere, and those that may not have arrived, in the order they were sent.
 	unsent *ui.Signal[[]unsent]
 
 	// catalog is what a new Run would be built from: the models, and whether
@@ -198,7 +198,7 @@ func New(cfg Config) *App {
 		workspace: ui.NewSignal(cfg.Workspace),
 		prefs:     newPreferences(cfg.PrefsPath),
 	}
-	a.convs = newConversations(d, a.linked)
+	a.convs = newConversations(d, newSubmissions(a.unsent), a.linked)
 	a.status = newMirror(d, always(Backend.Status), a.linked)
 	a.catalog = newModelCatalog(d, a.workspace, a.catalogAnswered)
 	a.popups = &popups{prefs: a.prefs}

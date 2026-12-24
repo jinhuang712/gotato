@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -44,6 +45,17 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("client: %d %s", e.Status, e.Message)
 	}
 	return fmt.Sprintf("client: %s: %s", e.Code, e.Message)
+}
+
+// NotRun reports whether err says that nothing came of the request: the Daemon says
+// so, or no Daemon was reached. After any other error, such as a connection that was
+// cut, the request may have been carried out.
+func NotRun(err error) bool {
+	if e, ok := errors.AsType[*Error](err); ok {
+		return e.NotRun
+	}
+	dial, ok := errors.AsType[*net.OpError](err)
+	return errors.Is(err, ErrStart) || ok && dial.Op == "dial"
 }
 
 // IsCode reports whether err is, or wraps, an *Error with the code.

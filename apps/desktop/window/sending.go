@@ -51,6 +51,7 @@ func (a *App) submit(backend Backend, kind, text string) {
 		a.handing.sent[sentKey(text)] = handedOver
 	}
 	prompt := contract.Prompt{Text: text, Model: a.picker.model(), Effort: a.picker.effort(), Attachments: files}
+	a.convs.sends.begin(a.convs.selected.Peek(), &prompt)
 	if back := a.draft.back.Peek(); cv != nil && back.key != "" {
 		a.draft.stayHere()
 		cv.place.sending = true
@@ -59,7 +60,7 @@ func (a *App) submit(backend Backend, kind, text string) {
 	}
 	if cv != nil && ui.Untrack(cv.run).Running {
 		cv.scrollToEnd()
-		cv.inOrder(func() { a.queue(backend, cv.id, contract.Message{Kind: kind, Text: text, Attachments: files}) })
+		cv.inOrder(func() { a.queue(backend, cv.id, asMessage(kind, prompt)) })
 		return
 	}
 	if cv == nil {
@@ -97,6 +98,7 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 			return
 		}
 		a.daemon.post(func() {
+			a.convs.sends.answered(p.RequestID)
 			delete(a.handing.sent, sentKey(p.Text))
 			a.giveBack(unsent{text: p.Text, files: p.Attachments, why: notSent(making.err)})
 		})
@@ -135,10 +137,16 @@ func (a *App) create(backend Backend) {
 func (a *App) prompt(backend Backend, id, kind string, p contract.Prompt) {
 	err := backend.Prompt(a.daemon.ctx, id, p)
 	if client.IsCode(err, string(models.CodeBusy)) {
-		a.queue(backend, id, contract.Message{Kind: kind, Text: p.Text, Attachments: p.Attachments})
+		a.queue(backend, id, asMessage(kind, p))
 		return
 	}
-	a.daemon.post(func() { a.sent(id, p.Text, p.Attachments, err) })
+	a.daemon.post(func() { a.sent(id, p, err) })
+}
+
+// asMessage is p as a message of a kind for the Run in flight. Should that be over,
+// the message starts one of its own, as p would.
+func asMessage(kind string, p contract.Prompt) contract.Message {
+	return contract.Message{Kind: kind, RequestID: p.RequestID, Text: p.Text, Model: p.Model, Effort: p.Effort, Attachments: p.Attachments}
 }
 
 // line is what the person sends one conversation, which the Daemon takes in the
@@ -178,22 +186,29 @@ func (a *App) queue(backend Backend, id string, m contract.Message) {
 	sent, err := backend.Send(a.daemon.ctx, id, m)
 	a.daemon.post(func() {
 		if cv := a.convs.byID[id]; cv != nil && err == nil && sent.Queued {
+			a.convs.sends.queued[models.MessageID(sent.MessageID)] = true
 			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), cmp.Or(sent.Text, m.Text))
 			cv.live.Notify()
 		}
-		a.sent(id, m.Text, m.Attachments, err)
+		a.sent(id, contract.Prompt{RequestID: m.RequestID, Text: m.Text, Attachments: m.Attachments}, err)
 	})
 }
 
-// sent records how a message went: a refused one goes back to the person.
-func (a *App) sent(id, text string, files []contract.Attachment, err error) {
-	cv := a.convs.byID[id]
+// sent records how a message went: a refused one goes back to the person, and one
+// that has no answer waits for the stream to show it.
+func (a *App) sent(id string, p contract.Prompt, err error) {
+	arrived := a.convs.sends.answered(p.RequestID)
+	cv, m := a.convs.byID[id], unsent{session: id, text: p.Text, files: p.Attachments}
 	switch {
 	case cv == nil:
-	case err == nil:
+	case err == nil || arrived:
 		a.handing.dropSent()
+	case client.NotRun(err):
+		m.why = a.refused(cv, p.Text, err)
+		a.giveBack(m)
 	default:
-		a.giveBack(unsent{session: id, text: text, files: files, why: a.refused(cv, text, err)})
+		m.request = p.RequestID
+		a.keepUnsure(m)
 	}
 }
 

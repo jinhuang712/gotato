@@ -115,6 +115,9 @@ func (cv *conversation) drain(f *feed) {
 	}
 	for _, e := range events {
 		state.Apply(e)
+		if start, ok := e.(core.RunStarted); ok {
+			cv.sends.runStarted(start)
+		}
 	}
 	if !anew {
 		ran = cv.happened(events)
@@ -135,14 +138,17 @@ func (cv *conversation) drain(f *feed) {
 }
 
 // happened follows what Events that are not a replay say beside the timeline: a
-// compaction that ended takes the refusal of an earlier one away. It reports
-// whether a Run started.
+// compaction that ended takes the refusal of an earlier one away, and a message
+// that a Run took may be one the Daemon gave no answer about. It reports whether a
+// Run started.
 func (cv *conversation) happened(events []core.Event) (ran bool) {
 	for _, e := range events {
-		switch e.Kind() {
-		case core.EventKindRunStarted:
+		switch e := e.(type) {
+		case core.RunStarted:
 			ran = true
-		case core.EventKindCompactionEnded:
+		case core.MessageCommitted:
+			cv.sends.committed(cv.id, e)
+		case core.CompactionEnded:
 			cv.clearRefusedCompaction()
 		}
 	}
@@ -180,7 +186,7 @@ func (c *conversations) followNow(id string) {
 	cv, ok := c.byID[id]
 	if !ok {
 		cv = newConversation(id, func() {})
-		cv.listed = func() bool { return c.listedRunning(id) }
+		cv.listed, cv.sends = func() bool { return c.listedRunning(id) }, c.sends
 		c.byID[id] = cv
 		bump(c.followed)
 	}

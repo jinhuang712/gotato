@@ -20,6 +20,8 @@ type conversation struct {
 	id string
 	// listed reports whether the list says that it runs.
 	listed func() bool
+	// sends are the messages sent from here whose arrival its Events may show.
+	sends *submissions
 	// stop ends the follow of its Events, and feed is what that follow
 	// delivers. feed is nil while the conversation is not followed: it is let go,
 	// or the follow ended with an error.
@@ -97,7 +99,7 @@ func newStreamPlace() *streamPlace {
 // newConversation returns the conversation of a Session with no Event yet.
 func newConversation(id string, stop context.CancelFunc) *conversation {
 	return &conversation{
-		line: &line{}, id: id, listed: func() bool { return false }, stop: stop,
+		line: &line{}, id: id, listed: func() bool { return false }, stop: stop, sends: newSubmissions(ui.NewSignalFunc[[]unsent](nil, nil)),
 		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false), unread: ui.NewSignal(""),
 		open: ui.NewSet[string](), held: map[string]bool{},
 		place:   newStreamPlace(),

@@ -14,8 +14,10 @@ import (
 const settleTick = 200 * time.Millisecond
 
 // helperRuns is what a printer knows of the background helpers its
-// conversation started, and of the Runs their reports started. A Run started
-// by a report names no request, unlike the Run of a prompt.
+// conversation started, and of the Runs their reports started. A Run started by a
+// report names no request, unlike the Run of what a person sends, which each
+// Client names.
+// [LIMITATION] a Run that follows with the messages the Run before it left names none either, so what another Client queued at the last moment is printed as the answer to a report.
 type helperRuns struct {
 	// started says a Run printed here started a background helper.
 	started bool

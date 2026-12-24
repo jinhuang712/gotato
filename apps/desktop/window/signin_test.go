@@ -193,7 +193,7 @@ func TestAStartWithAKeyStaysOnTheConversation(t *testing.T) {
 // the line that says what to do and no error of the Daemon's.
 func TestAMessageWithNothingConnectedComesBack(t *testing.T) {
 	d := unconnectedDaemon()
-	d.refuse = &client.Error{Code: contract.CodeNoKey, Message: "harness: no provider has a key"}
+	d.refuse = &client.Error{Code: contract.CodeNoKey, Message: "harness: no provider has a key", NotRun: true}
 	r := newSignInRig(t, d)
 	r.app.startNew()
 	r.tt.Frame()

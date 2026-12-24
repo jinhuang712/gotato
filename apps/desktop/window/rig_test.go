@@ -490,4 +490,4 @@ func (r *rig) past(want string) bool {
 }
 
 // errRefused is what the fake Daemon refuses a message with.
-var errRefused = &client.Error{Message: "the Session is busy"}
+var errRefused = &client.Error{Message: "the Session is busy", NotRun: true}

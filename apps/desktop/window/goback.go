@@ -5,6 +5,7 @@ import (
 
 	"github.com/jinhuang712/gotato/models"
 
+	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
@@ -39,11 +40,12 @@ func (a *App) promptBack(backend Backend, cv *conversation, p contract.Prompt, b
 	p.Before = string(back.before)
 	err := backend.Prompt(a.daemon.ctx, cv.id, p)
 	a.daemon.post(func() {
-		if err != nil && a.convs.selected.Peek() == cv.id && !ui.Untrack(a.draft.goesBack) && a.draft.Peek() == back.kept && !a.draft.composing() {
+		if client.NotRun(err) && a.convs.selected.Peek() == cv.id && !ui.Untrack(a.draft.goesBack) && a.draft.Peek() == back.kept && !a.draft.composing() {
+			a.convs.sends.answered(p.RequestID)
 			cv.problem.Set(a.refused(cv, p.Text, err))
 			a.draft.pickAgain(back, a.handing.adopt(p.Text, p.Attachments))
 			return
 		}
-		a.sent(cv.id, p.Text, p.Attachments, err)
+		a.sent(cv.id, p, err)
 	})
 }

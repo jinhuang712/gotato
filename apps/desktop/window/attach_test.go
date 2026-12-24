@@ -325,7 +325,7 @@ func TestARefusedMessageKeepsItsFiles(t *testing.T) {
 	files := r.carried(text)
 	r.app.draft.empty()
 	r.app.handing.dropSent()
-	r.app.sent("s1", said(text), files, errRefused)
+	r.app.sent("s1", contract.Prompt{Text: said(text), Attachments: files}, errRefused)
 	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
 		t.Errorf("after another message the composer shows %q", got)
 	}

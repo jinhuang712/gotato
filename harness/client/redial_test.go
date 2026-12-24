@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sync/atomic"
 	"testing"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // healthyAt serves /healthz on socket and returns a function that stops it
@@ -78,5 +80,31 @@ func TestAFailedRedialPausesBeforeTheNext(t *testing.T) {
 	}
 	if n := redials.Load(); n != 1 {
 		t.Fatalf("the Client redialed %d times within the pause, want 1", n)
+	}
+}
+
+// Nothing came of a request that reached no Daemon, or that the Daemon says did not
+// run. After a connection that was cut nobody knows.
+func TestARequestThatDidNotRun(t *testing.T) {
+	dir := shortDir(t)
+	cut := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer cut.Close()
+	noDaemon := newSocketClient(newSocketDialer(filepath.Join(dir, "gone.sock"), func(context.Context) (string, error) {
+		return "", errors.New("exited before it answered")
+	}))
+	for name, c := range map[string]struct {
+		err  error
+		want bool
+	}{
+		"no socket":      {New(Config{Socket: filepath.Join(dir, "none.sock")}).Prompt(t.Context(), "s", contract.Prompt{}), true},
+		"no new Daemon":  {noDaemon.Prompt(t.Context(), "s", contract.Prompt{}), true},
+		"cut":            {New(Config{BaseURL: cut.URL}).Prompt(t.Context(), "s", contract.Prompt{}), false},
+		"refused":        {&Error{NotRun: true}, true},
+		"no word on it":  {&Error{Code: "forward_failed"}, false},
+		"nothing failed": {nil, false},
+	} {
+		if (c.err == nil) != (name == "nothing failed") || NotRun(c.err) != c.want {
+			t.Errorf("%s: NotRun(%v) = %v, want %v", name, c.err, NotRun(c.err), c.want)
+		}
 	}
 }
