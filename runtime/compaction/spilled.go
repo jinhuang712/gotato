@@ -22,9 +22,9 @@ func isSpilled(message models.Message) bool {
 // when it prunes the log or deletes the parent. A body read is cached, within
 // the bytes of bodies a live Record keeps once they are stored.
 func SpilledBody(ctx context.Context, rec *record.Record, log EntryLog, spilled models.SpilledResult) (body string, pruned bool, err error) {
-	if from := string(spilled.SessionID); from != "" && from != rec.ID() {
-		// An Entry of another Record (a fork's parent): its position means
-		// nothing in this Record's cache.
+	if from := string(spilled.SessionID); from != "" && (from != rec.ID() || !ownEpoch(rec, spilled)) {
+		// An Entry of another Record (a fork's parent, or the one a Document
+		// was taken of): its position means nothing in this Record's cache.
 		if same, err := sameRecord(ctx, log, from, spilled.RecordEpoch); err != nil || !same {
 			return "", err == nil, err
 		}
@@ -39,6 +39,12 @@ func SpilledBody(ctx context.Context, rec *record.Record, log EntryLog, spilled 
 	}
 	cacheSpill(rec, spilled.Seq, body)
 	return body, false, nil
+}
+
+// ownEpoch reports whether spilled names no other epoch than rec's: a Record
+// made of a Document keeps the ID and has a log of its own.
+func ownEpoch(rec *record.Record, spilled models.SpilledResult) bool {
+	return spilled.RecordEpoch == "" || spilled.RecordEpoch == rec.RecordEpoch()
 }
 
 // readSpilled reads the body of the tool_result_spilled Entry at seq of Record

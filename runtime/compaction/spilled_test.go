@@ -120,3 +120,31 @@ func TestForkOfForkSpilledBodyKeepsTheSourceEpoch(t *testing.T) {
 		t.Fatalf("recreated root: body %q pruned %v err %v, want pruned", body, pruned, err)
 	}
 }
+
+// A Document names the Record whose log holds the body of a spilled result, so
+// the Record made of it does not take an Entry of its own for that body, even
+// under the same ID.
+func TestSpilledBodyOfADocumentIsNotReadFromTheNewLog(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	from := store.NewMemoryStore()
+	message := spilledHolder()
+	spillRecord(t, from, spill{id: "kept", body: "ORIGINAL BODY", holder: &message, padTo: 5})
+	source, err := store.Open(ctx, from, "kept")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := record.FromDocument(source.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref := *rec.Messages()[0].ToolResult.Spilled
+	other := store.NewMemoryStore()
+	spillRecord(t, other, spill{id: "kept", body: "ANOTHER BODY", padTo: 5})
+	if body, pruned, err := compaction.SpilledBody(ctx, rec, other, ref); err != nil || !pruned {
+		t.Errorf("from another log: body %q pruned %v err %v, want pruned", body, pruned, err)
+	}
+	if body, pruned, err := compaction.SpilledBody(ctx, rec, from, ref); err != nil || pruned || body != "ORIGINAL BODY" {
+		t.Errorf("from the log it was made from: body %q pruned %v err %v", body, pruned, err)
+	}
+}

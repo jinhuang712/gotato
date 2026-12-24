@@ -76,7 +76,7 @@ func storedWithoutIDs(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created := event.(core.SessionCreated)
+	created, _ := event.(core.SessionCreated)
 	created.Messages, created.Tail = history(), nil
 	if loaded.Entries[0].Data, err = json.Marshal(created); err != nil {
 		t.Fatal(err)
