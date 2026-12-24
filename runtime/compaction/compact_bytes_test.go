@@ -49,3 +49,26 @@ func TestTheBytesOfAContextAreTheFramesToHold(t *testing.T) {
 		})
 	}
 }
+
+// The bytes bound the tail only of a compaction that they made due. Any other
+// keeps what the Cutter and the caller say, pictures too.
+func TestACompactionUnderTheBytesKeepsThePicturesOfItsTail(t *testing.T) {
+	t.Parallel()
+	for name, cfg := range map[string]compaction.CompactConfig{"the default tail": {}, "two Messages": {KeepMessages: 2}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.user("r1", "an old question", 1)
+			f.reply("r1", "an old answer", 2)
+			picture := models.ContentPart{Kind: models.ContentKindImage, MIMEType: "image/png", Data: make([]byte, 90_000)}
+			asked := models.UserMessage("compare these three")
+			asked.RunID, asked.Parts = "r2", append(asked.Parts, picture, picture, picture)
+			f.commit(asked, 3)
+			f.reply("r2", "the second is sharper", 4)
+			mustCompact(t, f.rec, compaction.BoundedBy(compaction.Compactor{}, 1<<20), cfg)
+			if tail := f.rec.Tail(); len(tail) != 2 || len(tail[0].Parts) != 4 {
+				t.Errorf("the tail holds %d Messages, want the question with its pictures and the reply", len(tail))
+			}
+		})
+	}
+}

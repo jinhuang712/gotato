@@ -94,9 +94,9 @@ func (c compacting) skipped(r reading, reason CompactReason) Result {
 }
 
 // cutOf asks the Cutter where the tail starts and brings the answer within the
-// frame's rules: inside the stretch, where the tail fits in its bytes, at a
-// Turn boundary and, in the middle of a Run, no later than the Run's last Turn.
-// It is 0 when nothing is closed.
+// frame's rules: inside the stretch, where the tail fits in its bytes when they
+// are the reason, at a Turn boundary and, in the middle of a Run, no later than
+// the Run's last Turn. It is 0 when nothing is closed.
 func (c compacting) cutOf(r reading) (int, error) {
 	stretch := r.tail
 	info := CutInfo{WindowTokens: c.WindowTokens, CeilingTokens: c.limits.ceiling, TokenRate: max(float64(r.rate), 1), CurrentRun: c.currentRun}
@@ -108,7 +108,10 @@ func (c compacting) cutOf(r reading) (int, error) {
 	if raw < 0 || raw > len(stretch) {
 		return 0, fmt.Errorf("%w: the Cutter returned %d for a stretch of %d Messages", ErrBadPart, raw, len(stretch))
 	}
-	cut := turnCut(stretch, max(raw, c.tailWithinBytes(stretch)))
+	if c.refused != nil || c.pastBytes(r) {
+		raw = max(raw, c.tailWithinBytes(stretch))
+	}
+	cut := turnCut(stretch, raw)
 	if c.keepLastTurn {
 		cut = min(cut, lastTurnStart(stretch, c.inRun))
 	}

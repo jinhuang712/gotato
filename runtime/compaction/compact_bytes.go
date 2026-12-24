@@ -16,8 +16,10 @@ const (
 	// Turn adds, several results of up to 4 MB each, fits in the rest, and a
 	// provider's own bound on a request is 20 to 32 MB.
 	dueBytesDivisor = 2
-	// tailBytesDivisor holds the kept tail to a quarter of the bound, so that a
-	// compaction that was due for the bytes frees half of them at least.
+	// tailBytesDivisor holds the kept tail to a quarter of the bound when the
+	// bytes made the compaction due, or the provider refused the request, so
+	// that it frees half of them at least. Any other compaction starts under
+	// half of the bound, and its tail is the Cutter's.
 	tailBytesDivisor = 4
 )
 

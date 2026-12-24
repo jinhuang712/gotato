@@ -18,7 +18,8 @@ type CompactConfig struct {
 	// KeepMessages is the number of most recent Messages to keep in the tail,
 	// for this call: it replaces the Compactor's Cutter with
 	// TailBudget{KeepMessages: n}. The cut moves forward to a Turn boundary so
-	// a tool call keeps its result. 0 leaves the Cutter as it is.
+	// a tool call keeps its result, and further only for the bytes, as the
+	// Cutter's does. 0 leaves the Cutter as it is.
 	KeepMessages int
 	// MinTokens skips the compaction when the stretch since the last
 	// Checkpoint is estimated below it. 0 always compacts.

@@ -130,10 +130,12 @@ type CutInfo struct {
 // Cutter says where the kept tail starts. Cut returns the index in stretch,
 // the Messages since the last Checkpoint, of the first Message the tail
 // keeps: the Messages before it are closed into a Segment. 0 closes nothing.
-// The frame moves the index forward until the tail holds no more than a quarter
-// of the bytes of core.Limits.MaxTranscriptBytes, and to a Turn boundary, so a
-// tool call keeps its result, and back to keep a Run's last Turn; an index
-// outside the stretch fails the compaction. TailBudget is the default.
+// The frame moves the index forward to a Turn boundary, so a tool call keeps
+// its result, and back to keep a Run's last Turn. When the Context is past half
+// of the bytes of core.Limits.MaxTranscriptBytes, or the provider refused the
+// request as too long, it first moves it forward until the tail holds no more
+// than a quarter of them. An index outside the stretch fails the compaction.
+// TailBudget is the default.
 // [EXTENSION] a host decides how much of the recent conversation stays word for word.
 type Cutter interface {
 	Cut(stretch []models.Message, info CutInfo) int
