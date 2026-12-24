@@ -43,6 +43,7 @@ var fileLayer = map[string]int{
 	"settle.go":      layerRecord,
 	"spilled.go":     layerRecord,
 	"state.go":       layerRecord,
+	"step.go":        layerRecord,
 	"writing.go":     layerRecord,
 	// the Context
 	"inspect.go": layerFoundation,

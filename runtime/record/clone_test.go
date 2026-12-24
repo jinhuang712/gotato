@@ -45,6 +45,34 @@ func TestACutTakesTheWholeStep(t *testing.T) {
 	}
 }
 
+// A Session that goes back drops its notices and says where it went in one
+// step: a cut at any Entry of the step stands at its end, and the history from
+// before the step ends in front of it.
+func TestACutInARewindTakesTheWholeRewind(t *testing.T) {
+	t.Parallel()
+	dropped := func(why core.DropWhy) core.Event {
+		return core.MessageDropped{MessageID: "n", Source: core.MessageSourceNotice, Why: why}
+	}
+	var entries []Entry
+	for i, event := range []core.Event{
+		core.SessionCreated{}, core.TurnStarted{}, dropped(core.DropWhyRunEnded),
+		dropped(core.DropWhyRewound), dropped(core.DropWhyRewound), core.SessionRewound{},
+		dropped(core.DropWhyRewound), core.SessionRewound{},
+	} {
+		entry, err := entryOf(withNumber(event, uint64(i+1)), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, entry)
+	}
+	for at, wants := range map[uint64]int{2: 2, 3: 3, 4: 6, 5: 6, 6: 6, 7: 8} {
+		kept, err := entriesAt(entries, at)
+		if err != nil || len(kept) != wants {
+			t.Errorf("a cut at %d keeps %d Entries (%v), want %d", at, len(kept), err, wants)
+		}
+	}
+}
+
 // An Entry that cannot be read is an error with a code that keeps its cause,
 // also when it is the one after the cut.
 func TestAnUnreadableEntryKeepsItsCause(t *testing.T) {

@@ -21,7 +21,7 @@ func entriesBefore(entries []Entry, before models.MessageID) ([]Entry, error) {
 }
 
 // entriesAt returns the entries up to and including Entry at, and the rest of
-// the step that wrote it (stepEnd).
+// the step that wrote it (sameStep).
 func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
 	var head uint64
 	if len(entries) > 0 {
@@ -42,52 +42,19 @@ func entriesAt(entries []Entry, at uint64) ([]Entry, error) {
 }
 
 // stepEnd returns where the step that wrote entries[cut-1] ends, at cut or past
-// it. A Record writes some Entries together, and a cut between them would keep
-// a Session that never was: session_created with the Segments it lists, a
-// closed Segment with the compaction_ended that uses it, and a Cut-off reply
-// with the notice that tells the Model of it.
+// it: a cut inside a step would keep a Session that never was.
 func stepEnd(entries []Entry, cut int) (int, error) {
-	last, rest := entries[cut-1], entries[cut:]
-	switch last.Kind {
-	case core.EventKindSessionCreated, core.EventKindSegmentClosed:
-		return cut + segmentsLeft(rest), nil
-	case core.EventKindReplyCutOff:
-		if len(rest) == 0 {
-			return cut, nil
-		}
-		event, err := rest[0].Event("")
+	for cut < len(entries) {
+		more, err := sameStep(entries[cut-1], entries[cut])
 		if err != nil {
 			return 0, err
 		}
-		if tellsOfCutOff(event, last.Seq) {
-			return cut + 1, nil
+		if !more {
+			break
 		}
+		cut++
 	}
 	return cut, nil
-}
-
-// segmentsLeft is how many of entries go on with a step that closes Segments:
-// more Segments, and the compaction_ended that uses them.
-func segmentsLeft(entries []Entry) int {
-	n := slices.IndexFunc(entries, func(entry Entry) bool { return entry.Kind != core.EventKindSegmentClosed })
-	if n < 0 {
-		return len(entries)
-	}
-	if entries[n].Kind == core.EventKindCompactionEnded {
-		n++
-	}
-	return n
-}
-
-// tellsOfCutOff reports whether event commits the notice that the reply of
-// Entry reply was cut off.
-func tellsOfCutOff(event core.Event, reply uint64) bool {
-	committed, ok := event.(core.NoticeCommitted)
-	if !ok || committed.Message.Notice == nil {
-		return false
-	}
-	notice := committed.Message.Notice
-	return notice.Kind == core.NoticeReplyCutOff && notice.CausedBy == reply
 }
 
 // clone returns a Record that was never stored, with the ID id, whose log

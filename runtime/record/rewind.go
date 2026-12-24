@@ -72,7 +72,7 @@ func runEndOf(entries []Entry, sessionID string, id models.MessageID) (uint64, e
 		if entry.Seq <= end {
 			continue
 		}
-		if over, err := endsPart(entry, sessionID); over || err != nil {
+		if over, err := endsPart(entry); over || err != nil {
 			return end, err
 		}
 		end = entry.Seq
@@ -81,15 +81,12 @@ func runEndOf(entries []Entry, sessionID string, id models.MessageID) (uint64, e
 }
 
 // endsPart reports whether an Entry ends the part of the log that goes on from
-// one Run: another Run starts, or the Session goes back, which drops the
-// notices that waited right before its session_rewound.
-func endsPart(entry Entry, sessionID string) (bool, error) {
-	if entry.Kind != core.EventKindMessageDropped {
-		return entry.Kind == core.EventKindRunStarted || entry.Kind == core.EventKindSessionRewound, nil
+// one Run: another Run starts, or the Session goes back.
+func endsPart(entry Entry) (bool, error) {
+	if entry.Kind == core.EventKindRunStarted {
+		return true, nil
 	}
-	event, err := entry.Event(models.SessionID(sessionID))
-	dropped, ok := event.(core.MessageDropped)
-	return ok && dropped.Why == core.DropWhyRewound, err
+	return goesBack(entry)
 }
 
 // runStartOf returns the number of the last Entry before the Run that the user
