@@ -129,6 +129,7 @@ func TestCardTextHasNoSpaceBesideWideText(t *testing.T) {
 		"修好了：\nthe token。\n加了一个测试": "修好了：the token。加了一个测试",
 		"ok\n你好\nok":    "ok你好ok",
 		"done.\n🙂 next": "done. 🙂 next",
+		"테스트를 고치고\n파일을 저장했습니다. 끝": "테스트를 고치고 파일을 저장했습니다. 끝",
 	} {
 		if got := oneLine(in); got != want {
 			t.Errorf("oneLine(%q) = %q, want %q", in, got, want)

@@ -76,8 +76,11 @@ func spaced(chips string, before, after []rune) string {
 // between words, such as Chinese.
 const firstWide = 0x2E80
 
-// needsSpace reports whether a space parts a chip from r beside it.
-func needsSpace(r rune) bool { return !isSpace(r) && r < firstWide }
+// needsSpace reports whether a space parts a chip from r beside it. Korean stands
+// among the wide scripts and has spaces between its words.
+func needsSpace(r rune) bool {
+	return !isSpace(r) && (r < firstWide || unicode.Is(unicode.Hangul, r))
+}
 
 // isSpace reports whether r is a space of the text, and not the edge of a chip.
 func isSpace(r rune) bool { return unicode.IsSpace(r) && r != chipEdge }

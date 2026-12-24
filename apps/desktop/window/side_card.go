@@ -228,8 +228,8 @@ const cardTextMost = 600
 
 // oneLine is the start of a text of the model as a card writes it: without the
 // marks of its Markdown, and with one space for any white space, and none where
-// the white space stood beside Chinese, Japanese or Korean text, which no space
-// parts.
+// the white space stood beside Chinese or Japanese text, which no space parts.
+// Korean is written with a space between its words, and keeps them.
 func oneLine(md string) string {
 	if len(md) > cardTextMost {
 		md = strings.ToValidUTF8(md[:cardTextMost], "")
@@ -257,7 +257,7 @@ const (
 // isWide reports whether r is a character of a script written with no space
 // between words, or the punctuation that goes with one.
 func isWide(r rune) bool {
-	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Bopomofo) ||
+	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Bopomofo) ||
 		(r >= cjkPunctuationFrom && r <= cjkPunctuationTo) || (r >= fullWidthFrom && r <= fullWidthTo)
 }
 

@@ -122,7 +122,7 @@ func TestPastedImagesGoWithTheMessage(t *testing.T) {
 func TestAChipTakesTheSpaceItNeeds(t *testing.T) {
 	for typed, want := range map[string]string{
 		"see|this": "see [Image #1] this", "see |, this": "see [Image #1], this", "(|)": "([Image #1])",
-		"看看|这张": "看看[Image #1]这张", "，|": "，[Image #1]", "|": "[Image #1]",
+		"看看|这张": "看看[Image #1]这张", "，|": "，[Image #1]", "|": "[Image #1]", "파일|보기": "파일 [Image #1] 보기",
 	} {
 		r := newRig(t)
 		before, after, _ := strings.Cut(typed, "|")
