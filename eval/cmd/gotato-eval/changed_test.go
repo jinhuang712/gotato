@@ -34,7 +34,7 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "the spawn tool", files: []string{"harness/spawn.go"}, suites: []string{"delegation"}},
 		{name: "what spawn names and the tools beside it", files: []string{
 			"harness/scenarios.go", "harness/send.go", "harness/send_wait.go",
-			"harness/control.go", "harness/peek.go", "harness/contract/peek.go",
+			"harness/control.go", "harness/peek.go", "harness/contract/peek.go", "harness/orchtool.go",
 		}, suites: []string{"delegation"}},
 		{name: "the tools behind call", files: []string{
 			"core/pick.go", "core/callthrough.go", "internal/text/callthrough.go", "harness/offers.go", "harness/postoffice/tools.go",
@@ -47,6 +47,8 @@ func TestChooseByTheFilesTouched(t *testing.T) {
 		{name: "the rule files", files: []string{"harness/rules/order.go"}, suites: []string{"configuration"}},
 		{name: "a rule for some paths", files: []string{"harness/path_rules.go", "harness/postoffice/rules.go"}, suites: []string{"configuration"}},
 		{name: "the Context", files: []string{"core/context.go", "runtime/compaction/words.go", "runtime/record/settle.go", "harness/compacted.go"}, suites: []string{"context"}},
+		{name: "the texts of the core that a request holds", files: []string{"core/tags.go", "core/notice.go", "core/toolgroup.go"}, suites: []string{"context"}},
+		{name: "what asks for a Recap", files: []string{"internal/text/recapask.go"}, suites: []string{"context"}},
 		{name: "the letters of the harness", files: []string{"harness/postoffice/notices.go"}, suites: []string{"configuration", "context"}},
 		{name: "a task", files: []string{"eval/tasks/sort-downloads/check.py", "eval/tasks/sort-downloads/files/a.txt"}, tasks: []string{"sort-downloads"}},
 	}
@@ -85,25 +87,33 @@ func TestEveryPathOfTheTablesIsInTheTree(t *testing.T) {
 	}
 }
 
-// A file that writes a tool, or describes an argument of one, holds text the
+// A file that writes a tool or describes an argument of one, that names a
+// sentence for the model, or whose tool says why a call failed holds text the
 // model reads, so a change of it plays a task.
-func TestEveryTextOfAToolChoosesATask(t *testing.T) {
-	const root = "../../.."
-	toolText := regexp.MustCompile(` description:"|Description = "|models\.ToolSpec\{\n`)
+func TestEveryTextTheModelReadsChoosesATask(t *testing.T) {
+	const (
+		root = "../../.."
+		tool = ` description:"|Description = "|models\.ToolSpec\{\n`
+		// A constant of such a sentence is named for it, as cutOffText is.
+		sentence = `|(?:Text|Sentence) *= "[A-Z]`
+		// The core states the reasons of others here, and a tool its own.
+		refusal = `|SafeError: `
+	)
 	found := 0
-	for _, dir := range []string{"core", "harness", "adapters"} {
+	for dir, pattern := range map[string]string{"core": tool + sentence, "harness": tool + sentence + refusal, "adapters": tool + sentence + refusal} {
+		modelReads := regexp.MustCompile(pattern)
 		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return err
 			}
 			source, err := os.ReadFile(path)
-			if err != nil || !toolText.Match(source) {
+			if err != nil || !modelReads.Match(source) {
 				return err
 			}
 			found++
 			name, err := filepath.Rel(root, path)
 			if name = filepath.ToSlash(name); len(choose([]string{name}).files) == 0 {
-				t.Errorf("%s holds the text of a tool and chooses no task", name)
+				t.Errorf("%s holds text the model reads and chooses no task", name)
 			}
 			return err
 		})
@@ -112,7 +122,7 @@ func TestEveryTextOfAToolChoosesATask(t *testing.T) {
 		}
 	}
 	if found < 10 {
-		t.Errorf("found the text of a tool in %d files, want the sandbox, the web, the protocol and the harness's own", found)
+		t.Errorf("found text the model reads in %d files, want the sandbox, the web, the protocol and the harness's own", found)
 	}
 }
 

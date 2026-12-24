@@ -57,7 +57,7 @@ var triggers = []trigger{
 	// to a Session, read it and stop it.
 	{
 		paths: []string{
-			"harness/spawn", "harness/orch.go", "harness/contract/agent.go", "harness/scenarios.go",
+			"harness/spawn", "harness/orch", "harness/contract/agent.go", "harness/scenarios.go",
 			"harness/send", "harness/control.go", "harness/peek", "harness/contract/peek.go",
 		},
 		suites: []string{"delegation"},
@@ -74,11 +74,13 @@ var triggers = []trigger{
 		suites: []string{"configuration"},
 	},
 	// The Context, compaction and caching, with what the harness adds to a
-	// Segment and tells the model after it, and the results that settle the calls
-	// of a Run that stopped.
+	// Segment and tells the model after it; the sentence on the tags that ends the
+	// system part; the notices after a reply that was cut off; and the results that
+	// settle the calls of a Run that stopped.
 	{
 		paths: []string{
-			"core/context", "core/segment", "core/spill",
+			"core/context", "core/segment", "core/spill", "core/tags.go", "core/notice.go", "core/toolgroup.go",
+			"internal/text/recapask.go",
 			"runtime/compaction/", "runtime/record/segment", "runtime/record/settle",
 			"runtime/host/compact", "models/wire/cachekey",
 			"harness/compacted.go", "harness/postoffice/notices.go",
