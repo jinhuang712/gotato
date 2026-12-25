@@ -82,7 +82,6 @@ At rest for 60 s with no input, `scripts/bench-compare.py apps`, 2026-12-24:
 | --- | --- | --- | --- | ---: | ---: | ---: | ---: |
 | **Gotato Desktop** | 8575c00a | Go, MyGo, no cgo | just opened | 2 | **74.0 MB** | **153.1 MB** | **0.05%** |
 | OpenCode Desktop | v2.6.7 | Rust, Rune UI, Bun opencode-cli | just opened | 2 | 412.0 MB | 728.1 MB | 98.45% |
-| PI-Desktop | v0.25.1 | Electron, Rust host | just opened | 12 | 720.3 MB | 1,506.7 MB | 0.28% |
 | Claude Desktop | v20.1351.0 | Electron | in use | 16 | 1,199.7 MB | 2,117.7 MB | 0.48% |
 | Codex Desktop | v26.1218.51550 | ChatGPT.app, Chromium | in use | 21 | 1,459.3 MB | 2,039.4 MB | 0.32% |
 

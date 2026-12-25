@@ -83,6 +83,19 @@ class Reading(unittest.TestCase):
         self.assertEqual((all_of_it.pids, all_of_it.rss_mb), ([10, 11, 12], 4))
         self.assertEqual((its_tree.pids, its_tree.rss_mb), ([10, 11], 2))
 
+    def test_the_web_views_of_an_app_count_with_it(self):
+        service = "/System/Library/com.apple.WebKit.WebContent.xpc/WebContent"
+        listing = [
+            (10, 1, 1024, 1.0, "/Applications/One.app/Contents/MacOS/One"),
+            (11, 1, 2048, 1.0, service),
+            (12, 1, 4096, 1.0, service),
+        ]
+        with (
+            mock.patch.object(bench_proc, "_listing", return_value=listing),
+            mock.patch.object(bench_proc, "_app_of", side_effect={11: 10, 12: 99}.get),
+        ):
+            self.assertEqual(bench_proc.read_trees([10]).pids, [10, 11])
+
     def test_a_task_is_solved_and_refused(self):
         with tempfile.TemporaryDirectory() as name:
             folder = Path(name)

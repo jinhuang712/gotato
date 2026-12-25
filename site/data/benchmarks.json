@@ -58,17 +58,6 @@
         "idle_cpu_pct": 98.45
       },
       {
-        "id": "pi",
-        "name": "PI-Desktop",
-        "version": "v0.25.1",
-        "stack": "Electron, Rust host",
-        "state": "fresh",
-        "processes": 12,
-        "footprint_mb": 720.3,
-        "rss_mb": 1506.7,
-        "idle_cpu_pct": 0.28
-      },
-      {
         "id": "claude",
         "name": "Claude Desktop",
         "version": "v20.1351.0",

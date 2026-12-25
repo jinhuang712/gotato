@@ -66,7 +66,7 @@ BUSY = 0.5  # the load per CPU above which a reading waits
 APPS = {
     "gotato": (r"gotato-desktop$", None),
     "opencode": (r"/OpenCode\.app/Contents/MacOS/OpenCode$", "OpenCode"),
-    "pi": (r"/PI-Desktop\.app/Contents/MacOS/PI-Desktop$", "PI-Desktop"),
+    "pi": (r"/Pi Roam\.app/Contents/MacOS/Pi Roam$", "Pi Roam"),
     "claude": (r"/Claude\.app/Contents/MacOS/Claude$", "Claude"),
     "codex": (r"/ChatGPT\.app/Contents/MacOS/ChatGPT$", "ChatGPT"),
 }

@@ -5,6 +5,7 @@ of them are counted in the same way.
 """
 
 import contextlib
+import ctypes
 import os
 import re
 import signal
@@ -15,6 +16,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 SAMPLE_EVERY_S = 0.1
+WEB_VIEW = "com.apple.WebKit."  # in the path of each process of a web view
 MB_OF_UNIT = {"KB": 1 / 1024, "MB": 1, "GB": 1024}
 
 
@@ -48,11 +50,17 @@ def _listing():
             yield int(pid), int(parent), int(rss), _seconds(clock), "".join(command)
 
 
+def _app_of(pid):
+    """Name the app that macOS holds responsible for a process."""
+    return ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid(pid)
+
+
 def read_trees(roots, home=None):
     """Sum the processes under roots, and those that left them but run from home.
 
     A harness may start a service that outlives its command and has no parent.
-    An app of the person has no home here, so only its own tree counts.
+    An app of the person has no home here, so its own tree counts, and the
+    processes of its web views, which macOS starts for it outside the tree.
     """
     children, held, left = defaultdict(list), {}, list(roots)
     for pid, parent, rss, cpu, command in _listing():
@@ -60,6 +68,8 @@ def read_trees(roots, home=None):
         held[pid] = (rss, cpu)
         if home and str(home) in command:
             left.append(pid)
+        if WEB_VIEW in command:
+            children[_app_of(pid)].append(pid)
     pids = set()
     while left:
         pid = left.pop()
