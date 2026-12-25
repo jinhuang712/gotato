@@ -144,6 +144,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: `host.RunRejected.Why` is a `host.RunRejectedWhy` and `host.RunWaiting.Why` a `host.RunWaitingWhy`, each with a constant for every reason; each was a `string`. The JSON is the same.
 - Fixed: `profile.EncodeAgentProfile` returns `ErrNotData` for a profile with no `ModelName`; it wrote a document that no Catalog can read.
 - Breaking: The error of `mcp.ToolSet.Tools` leaves out the name of the ToolSet, which its caller has. Before `mcp notes: connect: …`, now `connect: …`. The error of a call names the tool, also when no connection was made for it: `mcp notes.search: connect: …`.
+- Fixed: The model reads why an MCP server refused a call, such as a missing argument, where it read that the call failed and may have run.
+- Fixed: The model reads that a call may have run when the server answered it with an error, unless the error says that the server refused the call; it read the server's words alone.
 
 <a id="runtime-changelog-monorepo"></a>
 ### Monorepo
@@ -218,6 +220,9 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `message_queued` and `message_rejected` name the request that sent the message (`request_id`), and a Run that follows with a message that an earlier Run left names that message's request in its `run_started`. The `RequestID` of `Runner.Send` was in the Record only when the message started a Run at once.
 - Breaking: Reading a `record.Document` from JSON returns an error for an Event it cannot decode and keeps one of an unknown kind as a `core.UnknownEvent`, where it dropped both in silence, and `record.FromDocument` refuses every `schema_version` but the current one, or 0 for a Document made by hand, where it took an older one.
 - Changed: A Record is read in its current form alone: a kept Message whose position was stored with the number 0 is no longer looked up in the first Entry.
+- Breaking: `notice_queued` holds the notice as `message`, the whole Message that `notice_committed` holds too, where it had `message_id`, `notice_kind`, `source` and `text`; `core.PendingNotice` holds it likewise. A notice that waited in a Record written before waits no more.
+- Breaking: `message_queued` holds the message as `message`, the whole Message that `message_committed` holds too, where it had its ID alone, as `message_id`; `core.MessageQueued.Message` was `MessageID`. Whoever reads the Events now knows what waits, and what was lost with a message that is dropped.
+- Added: `host.NoticeRequest.Parts` takes a notice in text Parts in place of `Text`, and what your service puts in the Metadata of one stays in the Record and in the Events, also through a fork and a way back, and never reaches the model.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store
@@ -417,9 +422,6 @@ Package names in the entries are as they were when each change was made, and the
 - Breaking: Nine Instance Events moved from `gotato` to `service` with their kinds (`RunRequested`, `RunWaiting`, `RunRejected`, `SessionFenced`, `LivenessLapsed`, `SessionDeleted`, `SessionLoaded`, `SessionSaved`, `StoreWriteFailed`), and `gotato.UnmarshalEvent` reads their JSON as an `UnknownEvent`.
 - Breaking: A stored Event is sent by the Writer that wrote it, so the publisher given to a `store.Writer` gets every Event the Writer writes, where a live Session sent its stored Events to its Feed itself.
 - Added: `message_dropped` has the why `commit_failed`, for the one message a Run took and could not commit.
-- Breaking: `notice_queued` holds the notice as `message`, the whole Message that `notice_committed` holds too, where it had `message_id`, `notice_kind`, `source` and `text`; `core.PendingNotice` holds it likewise. A notice that waited in a Record written before waits no more.
-- Breaking: `message_queued` holds the message as `message`, the whole Message that `message_committed` holds too, where it had its ID alone, as `message_id`; `core.MessageQueued.Message` was `MessageID`. Whoever reads the Events now knows what waits, and what was lost with a message that is dropped.
-- Added: `host.NoticeRequest.Parts` takes a notice in text Parts in place of `Text`, and what your service puts in the Metadata of one stays in the Record and in the Events, also through a fork and a way back, and never reaches the model.
 
 <a id="runtime-changelog-mcp-adapter"></a>
 ### MCP adapter
@@ -429,8 +431,6 @@ Package names in the entries are as they were when each change was made, and the
 - Added: `WithToolFilter(keep)` leaves a tool out, and `WithToolRename(rename)` changes the name the Model sees.
 - Added: `WithSequentialWrites()` marks every tool above `read` as `Sequential`.
 - Fixed: With `WithListCache`, a tool listing that fails no longer loses the server's `list_changed`, so the next resolution lists again.
-- Fixed: The model reads why an MCP server refused a call, such as a missing argument, where it read that the call failed and may have run.
-- Fixed: The model reads that a call may have run when the server answered it with an error, unless the error says that the server refused the call; it read the server's words alone.
 
 <a id="runtime-changelog-library"></a>
 ### Library
