@@ -235,7 +235,7 @@ The count of changed lines of a very large change takes a tenth of a second at m
 
 `view` shows an image with a clear background as on white, where a dark text on it was lost on black.
 
-Stopping a background task that does not end is an error that says so, and its Scratchpad stays; it was reported as stopped. The `Close`, `StopTask` and `ForgetSession` of a Go `BackgroundExecutor` say the same.
+Stopping a background task that does not end is an error that says so, and its Scratchpad stays; it was reported as stopped. On Linux a command and a background task end once none of their processes runs. Before, one that had ended counted until the first process of the system waited for it, so in a container whose first process does not, a finished task stayed listed as running and could not be stopped. The `Close`, `StopTask` and `ForgetSession` of a Go `BackgroundExecutor` say the same.
 
 `web_fetch` reads a page in UTF-8 that names no encoding, and counts its links from the address that the page names for them.
 

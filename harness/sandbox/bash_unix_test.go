@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -158,33 +157,6 @@ func TestWhatEndsWithItsCommandIsNoTask(t *testing.T) {
 		if textOf(r) != want || len(s.Tasks()) != 0 {
 			t.Errorf("%s: %q with %d tasks, want %q and none", command, textOf(r), len(s.Tasks()), want)
 		}
-	}
-}
-
-// A task that does not end is not said to have: it stays in the list, and the
-// Scratchpad it writes to stays with it.
-func TestATaskThatDoesNotEndKeepsItsScratchpad(t *testing.T) {
-	s, _ := newTestSandbox(t)
-	id := startTask(t, s, "sleep 60")
-	// A process that ended and was not waited for is still one of its group, and no signal takes it away.
-	unreaped := exec.Command("sleep", "60")
-	unreaped.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pgid: s.Tasks()[0].PID}
-	if err := unreaped.Start(); err != nil {
-		t.Fatal(err)
-	}
-	log := s.Tasks()[0].Log
-	if err := s.Forget(testSession); !models.IsCode(err, models.CodeInvalidState) {
-		t.Errorf("Forget = %v though a process of the task is left, want it refused as invalid_state", err)
-	}
-	if _, err := os.Stat(log); err != nil || s.Running() != 1 {
-		t.Errorf("the log is gone (%v) or the task is, %d run", err, s.Running())
-	}
-	_ = unreaped.Wait()
-	if err := s.StopTask(id); err != nil {
-		t.Errorf("StopTask once it can end: %v", err)
-	}
-	if err := s.Forget(testSession); err != nil || len(s.Tasks()) != 0 {
-		t.Errorf("Forget = %v with %d tasks left", err, len(s.Tasks()))
 	}
 }
 

@@ -3,7 +3,9 @@ package sandbox
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -75,4 +77,48 @@ func TestBackgroundTasksClose(t *testing.T) {
 	}
 	r := call(t, s, contract.ToolBash, contract.BashArgs{Command: "true", Background: true})
 	wantStatus(t, r, models.ToolResultStatusFailed)
+}
+
+// lasting are processes that no signal ends while held is set, such as those of
+// another person or in a call of the system that does not return.
+type lasting struct {
+	*processgroup.Group
+	held atomic.Bool
+}
+
+func (l *lasting) Stop() bool { return !l.held.Load() && l.Group.Stop() }
+
+// A task that does not end is not said to have: it stays in the list, and the
+// Scratchpad it writes to stays with it.
+func TestATaskThatDoesNotEndKeepsItsScratchpad(t *testing.T) {
+	s, _ := newTestSandbox(t)
+	scratch, err := s.MakeScratchpad(testSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	shell := s.backend.background.(*localShell)
+	info, log, err := shell.newTask(testSession, "sleep 60", scratch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	group, err := processgroup.Start(exec.Command("sleep", "60"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	processes := &lasting{Group: group}
+	processes.held.Store(true)
+	shell.tasks.add(info, processes, log)
+	if err := s.Forget(testSession); !models.IsCode(err, models.CodeInvalidState) {
+		t.Errorf("Forget = %v though a process of the task is left, want it refused as invalid_state", err)
+	}
+	if _, err := os.Stat(info.Log); err != nil || s.Running() != 1 {
+		t.Errorf("the log is gone (%v) or the task is, %d run", err, s.Running())
+	}
+	processes.held.Store(false)
+	if err := s.StopTask(info.ID); err != nil {
+		t.Errorf("StopTask once it can end: %v", err)
+	}
+	if err := s.Forget(testSession); err != nil || len(s.Tasks()) != 0 {
+		t.Errorf("Forget = %v with %d tasks left", err, len(s.Tasks()))
+	}
 }

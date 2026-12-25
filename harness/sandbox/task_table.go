@@ -8,15 +8,24 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/internal/processgroup"
 	"github.com/jinhuang712/gotato/models"
 )
+
+// processes are what runs of a task: a processgroup.Group, whose methods these
+// are, or in a test one that does not end.
+type processes interface {
+	PID() int
+	Stop() bool
+	Gone() <-chan struct{}
+	Drain() bool
+	ExitCode() int
+}
 
 // task is a background task of this machine with the processes behind it. It
 // lives as long as one of them does.
 type task struct {
 	info  contract.TaskInfo
-	group *processgroup.Group
+	group processes
 	// log takes what the group prints. It is nil when none could be made.
 	log *taskLog
 	// settled is closed once info says how the task ended.
@@ -45,7 +54,7 @@ type taskTable struct {
 
 // add lists the running group, which prints to log, as the task info and
 // follows it to its end, or reports false once the table is closed.
-func (tt *taskTable) add(info contract.TaskInfo, group *processgroup.Group, log *taskLog) bool {
+func (tt *taskTable) add(info contract.TaskInfo, group processes, log *taskLog) bool {
 	info.PID, info.Running = group.PID(), true
 	t := &task{info: info, group: group, log: log, settled: make(chan struct{})}
 	tt.mu.Lock()
