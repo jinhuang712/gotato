@@ -1,7 +1,6 @@
 package window
 
 import (
-	"cmp"
 	"context"
 	"strings"
 
@@ -183,13 +182,8 @@ func (l *line) takeTurn() (turn func() (done func())) {
 
 // queue queues a message for the Run in flight. It runs off the UI thread.
 func (a *App) queue(backend Backend, id string, m contract.Message) {
-	sent, err := backend.Send(a.daemon.ctx, id, m)
+	_, err := backend.Send(a.daemon.ctx, id, m)
 	a.daemon.post(func() {
-		if cv := a.convs.byID[id]; cv != nil && err == nil && sent.Queued {
-			a.convs.sends.queued[models.MessageID(sent.MessageID)] = true
-			cv.live.Peek().NoteQueued(models.MessageID(sent.MessageID), cmp.Or(sent.Text, m.Text))
-			cv.live.Notify()
-		}
 		a.sent(id, contract.Prompt{RequestID: m.RequestID, Text: m.Text, Attachments: m.Attachments}, err)
 	})
 }

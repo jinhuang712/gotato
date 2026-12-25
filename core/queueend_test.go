@@ -188,7 +188,7 @@ func TestLeftoverControlMessageIsDropped(t *testing.T) {
 	if queued == nil || dropped == nil {
 		t.Fatalf("queued %v, dropped %v in %v", queued, dropped, seen.kinds())
 	}
-	if dropped.MessageID != queued.MessageID || dropped.Source != MessageSourceFollowUp || dropped.Why != "run_ended" {
+	if dropped.MessageID != queued.Message.ID || dropped.Source != MessageSourceFollowUp || dropped.Why != "run_ended" {
 		t.Fatalf("MessageDropped = %+v for %+v", dropped, queued)
 	}
 	kinds := kindsOf(events)

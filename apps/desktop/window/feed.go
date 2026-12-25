@@ -97,9 +97,9 @@ func (f *feed) take() (events []core.Event, anew, ok bool) {
 	return events, anew, true
 }
 
-// freshTimeline drops what is tied to the old history, all but the texts of
-// the messages that wait or were dropped, which no Event brings back.
-// The caller publishes the new timeline once any replay is complete.
+// freshTimeline drops what is tied to the old history, all but what the person
+// was told of the messages that were dropped, which no Event brings back. The
+// caller publishes the new timeline once any replay is complete.
 func (cv *conversation) freshTimeline() *timeline.State {
 	cv.contextMessages = nil
 	cv.budget = segmentBudget{}
@@ -120,7 +120,10 @@ func (cv *conversation) drain(f *feed) {
 	for _, e := range events {
 		state.Apply(e)
 	}
-	cv.sends.runsStarted(events)
+	if anew {
+		state.PutAwayPast()
+	}
+	cv.sends.heard(events)
 	if !anew {
 		ran = cv.happened(events)
 	}
@@ -140,16 +143,13 @@ func (cv *conversation) drain(f *feed) {
 }
 
 // happened follows what Events that are not a replay say beside the timeline: a
-// compaction that ended takes the refusal of an earlier one away, and a message
-// that a Run took may be one the Daemon gave no answer about. It reports whether a
-// Run started.
+// compaction that ended takes the refusal of an earlier one away. It reports
+// whether a Run started.
 func (cv *conversation) happened(events []core.Event) (ran bool) {
 	for _, e := range events {
-		switch e := e.(type) {
+		switch e.(type) {
 		case core.RunStarted:
 			ran = true
-		case core.MessageCommitted:
-			cv.sends.committed(cv.id, e)
 		case core.CompactionEnded:
 			cv.clearRefusedCompaction()
 		}

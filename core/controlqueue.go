@@ -51,15 +51,14 @@ func newControl(message models.Message, source MessageSource) control {
 }
 
 // The Events of a message on its way through the queue. A notice has Events of
-// its own, which hold the whole Message, and this is the one place
-// that tells them apart.
+// its own, and this is the one place that tells them apart.
 
 // queued is the Event that says the message waits.
 func (c control) queued(header Header) Event {
 	if c.kind == kindNotice {
 		return NoticeQueued{Header: header, Message: c.message.Clone()}
 	}
-	return MessageQueued{Header: header, MessageID: c.message.ID, Source: c.source, RequestID: c.request}
+	return MessageQueued{Header: header, Message: c.message.Clone(), Source: c.source, RequestID: c.request}
 }
 
 // committed is the Event that says a Run committed the message, as message.

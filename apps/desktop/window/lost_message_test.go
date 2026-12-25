@@ -34,8 +34,8 @@ func newFollow(t *testing.T) (*follow, *conversation) {
 	cv := r.app.convs.byID["s1"]
 	r.until("the Run goes", func() bool { return cv.live.Peek().Run().Running })
 	r.say("my follow-up", ui.Cmd)
-	f.put(core.MessageQueued{Header: f.head(), MessageID: "q1", Source: core.MessageSourceFollowUp})
-	r.until("the message waits", func() bool { q := cv.live.Peek().Queue(); return len(q) == 1 && q[0].Text != "" })
+	f.put(waiting(f.head(), "q1", "my follow-up"))
+	r.until("the message waits", func() bool { return len(cv.live.Peek().Queue()) == 1 })
 	return f, cv
 }
 
@@ -91,7 +91,7 @@ func (r *rig) restored(want string) {
 }
 
 // A message that a task did not take comes back also once the person looked at
-// another conversation: no Event carries its text.
+// another conversation, and also when a task began since.
 func TestADroppedMessageOutlivesALookElsewhere(t *testing.T) {
 	t.Run("dropped, then looked away twice", func(t *testing.T) {
 		f, cv := newFollow(t)
@@ -123,9 +123,39 @@ func TestADroppedMessageOutlivesALookElsewhere(t *testing.T) {
 		f.leave()
 		f.stop()
 		f.until("s1 is let go", func() bool { return cv.feed == nil })
+		f.sent = append(f.sent, core.RunStarted{Header: f.head()})
 		f.back(cv)
 		f.restored("my follow-up")
 	})
+}
+
+// A window that opens a conversation for the first time gives back a message that
+// was dropped since the last task began, whoever sent it, and is silent about one
+// from before.
+func TestADroppedMessageOfAConversationJustOpened(t *testing.T) {
+	for name, since := range map[string]bool{"a task began since": true, "nothing began since": false} {
+		t.Run(name, func(t *testing.T) {
+			r := newRig(t)
+			r.daemon.held = make(chan Watcher, 1)
+			r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task"}})
+			r.app.open("s1")
+			f := &follow{rig: r, watcher: <-r.daemon.held}
+			f.put(waiting(f.head(), "q1", "from the command"))
+			f.stop()
+			if since {
+				f.put(core.RunStarted{Header: f.head()})
+				f.put(core.RunEnded{Header: f.head(), Status: core.RunStatusCompleted})
+			}
+			f.watcher.CaughtUp()
+			f.until("s1 is read", func() bool { return r.app.convs.byID["s1"].read.Peek() })
+			if got := f.shows("Restore draft"); got == since {
+				t.Fatalf("the window offers it back: %v", got)
+			}
+			if !since {
+				f.restored("from the command")
+			}
+		})
+	}
 }
 
 // earlier opens s1 and edits an earlier message of it, over a draft.

@@ -81,6 +81,16 @@ func (a Attachment) Number() int {
 // Mark is the Attachment as a text names it.
 func (a Attachment) Mark() string { return "[" + a.Label + "]" }
 
+// Marks are the marks of files, which stand for the text of a message that holds
+// files alone.
+func Marks(files []Attachment) string {
+	marks := make([]string, len(files))
+	for i, f := range files {
+		marks[i] = f.Mark()
+	}
+	return strings.Join(marks, " ")
+}
+
 // Plain is the Label as a person reads it, such as "Image 1".
 func (a Attachment) Plain() string { return strings.Replace(a.Label, "#", "", 1) }
 

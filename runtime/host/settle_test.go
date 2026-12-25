@@ -111,10 +111,12 @@ func TestSettleEndsWhatADeadInstanceLeftBetweenTwoRuns(t *testing.T) {
 	ctx := context.Background()
 	st := testkit.MemStore()
 	head := core.NewHeader("between", "run-1", 1)
+	left := models.UserMessage("and then")
+	left.ID = "left"
 	seedCrashed(t, st, crashedSeed{id: "between", instance: "dead-pod", agent: "echo", events: []core.Event{
 		core.RunStarted{Header: head},
 		core.MessageCommitted{Header: head, Message: models.UserMessage("go"), Source: "prompt"},
-		core.MessageQueued{Header: head, MessageID: "left", Source: core.MessageSourceFollowUp},
+		core.MessageQueued{Header: head, Message: left, Source: core.MessageSourceFollowUp},
 		core.RunEnded{Header: head, Status: core.RunStatusCompleted},
 	}})
 	runner := newRunnerOn(t, st, profile.AgentProfile{Name: "echo", Model: testkit.EchoModel{}})

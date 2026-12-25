@@ -2,6 +2,7 @@ package host_test
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 
@@ -73,7 +74,7 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 		for _, event := range events {
 			switch e := event.(type) {
 			case core.MessageQueued:
-				queued = append(queued, e.MessageID)
+				queued = append(queued, e.Message.ID)
 			case core.MessageCommitted:
 				ended[e.Message.ID] = true
 			case core.MessageDropped:
@@ -92,7 +93,7 @@ func TestEveryQueuedMessageIsCommittedOrDropped(t *testing.T) {
 // writer that took it dies before it commits, the Instance that takes the
 // Session over must say what became of it: message_dropped with the reason
 // writer_gone, so the Record never keeps an accepted message that nothing
-// resolves.
+// resolves. Its text can be read there, and the Context does not hold it.
 func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -135,7 +136,7 @@ func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 	for _, event := range events {
 		switch e := event.(type) {
 		case core.MessageQueued:
-			queued = queued || string(e.MessageID) == sent.MessageID
+			queued = queued || string(e.Message.ID) == sent.MessageID && models.TextOf(e.Message) == "steer"
 		case core.MessageCommitted:
 			resolved = resolved || string(e.Message.ID) == sent.MessageID
 		case core.MessageDropped:
@@ -152,5 +153,8 @@ func TestQueuedMessageOfADeadWriterIsDroppedOnTakeover(t *testing.T) {
 	}
 	if !resolved {
 		t.Fatal("the message_queued of a dead writer is never resolved: no message_committed, no message_dropped")
+	}
+	if slices.Contains(texts(viewOf(t, store, s.ID).Messages()), "steer") {
+		t.Error("a message that no Run committed is in the Context")
 	}
 }

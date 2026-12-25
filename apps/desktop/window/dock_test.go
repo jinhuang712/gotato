@@ -10,7 +10,7 @@ import (
 )
 
 // lostFor are messages that were dropped for whys.
-func lostFor(whys ...string) []timeline.Queued {
+func lostFor(whys ...core.DropWhy) []timeline.Queued {
 	lost := make([]timeline.Queued, len(whys))
 	for i, why := range whys {
 		lost[i].Why = why
@@ -21,9 +21,9 @@ func lostFor(whys ...string) []timeline.Queued {
 // A dropped queued message says why in the person's words, and never by the
 // runtime's reason code.
 func TestDroppedTextSpeaksPlainly(t *testing.T) {
-	for _, why := range []string{"run_ended", "commit_failed", "draining", "writer_failed", "writer_gone", "queue_full", "too_large", "run_failed", "session_closed", "rewound", "forked"} {
-		got := droppedText(lostFor(why))
-		if strings.Contains(got, why) || strings.Contains(got, strings.ReplaceAll(why, "_", " ")) {
+	for _, why := range []core.DropWhy{"run_ended", "commit_failed", "draining", "writer_failed", "writer_gone", "queue_full", "run_failed", "session_closed", "rewound", "forked"} {
+		got, code := droppedText(lostFor(why)), string(why)
+		if strings.Contains(got, code) || strings.Contains(got, strings.ReplaceAll(code, "_", " ")) {
 			t.Errorf("droppedText(%q) = %q, which shows the code", why, got)
 		}
 		if !strings.HasPrefix(got, "A queued message was not sent: ") || !strings.HasSuffix(got, ".") {

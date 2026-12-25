@@ -221,9 +221,6 @@ type Sent struct {
 	// Queued is true when a Run in flight took the message into its queue,
 	// and false when the message started a Run of its own.
 	Queued bool `json:"queued"`
-	// Text is a queued message as the model will read it, with the lines of
-	// its files.
-	Text string `json:"text,omitempty"`
 }
 
 // Withdrawn is the answer of DELETE RouteMessage.

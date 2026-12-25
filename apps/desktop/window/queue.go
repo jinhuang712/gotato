@@ -51,13 +51,9 @@ func takesBack(m timeline.Queued) bool { return string(m.Source) != contract.Mes
 // queueLine builds one queued message: its text and its queueEnd, and while it
 // waits its menu.
 func (a *App) queueLine(m timeline.Queued) {
-	text := contract.PlainMarks(m.Text, m.Files)
-	if text == "" {
-		text = "A message sent from another window"
-	}
 	line := ui.Row().Group().Style(s.Height(queueRow), s.Gap(queueApart))
 	line.Children(func() {
-		ui.Text(text).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		ui.Text(contract.PlainMarks(m.Text, m.Files)).Style(s.FontSize(sizeUI), s.TextColor(colors.text), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 		a.queueEnd(m)
 	})
 	if takesBack(m) {

@@ -131,7 +131,7 @@ func TestNothingWrittenMeanwhileHidesACompaction(t *testing.T) {
 	t.Parallel()
 	between := map[string]core.Event{
 		"nothing":          nil,
-		"a queued message": core.MessageQueued{MessageID: "steer-1", Source: core.MessageSourceSteer},
+		"a queued message": core.MessageQueued{Message: models.UserMessage("go on"), Source: core.MessageSourceSteer},
 		"a queued notice":  queuedNotice(postoffice.Letter{Kind: "other", Text: wording.Plain("hello")}),
 		"a metadata write": core.MetadataChanged{Key: contract.SessionTitle, Value: "a title"},
 	}

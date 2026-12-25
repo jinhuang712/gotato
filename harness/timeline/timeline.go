@@ -177,18 +177,18 @@ type Run struct {
 	Status core.RunStatus
 }
 
-// Queued is a message a Client sent that waits for its point in the Run, or
-// was dropped before it got there.
+// Queued is a message of the person that waits for its point in the Run, or was
+// dropped before it got there.
 type Queued struct {
 	ID     models.MessageID
 	Source core.MessageSource
-	// Text is the text NoteQueued gave, or empty, and Files the files handed
-	// over with it.
+	// Text is the message as the person wrote it, which is the marks of its files
+	// when it holds these alone, and Files the files handed over with it.
 	Text  string
 	Files []contract.Attachment
 	At    time.Time
-	// Why says why a dropped message was dropped or refused.
-	Why string
+	// Why says why a dropped message was dropped.
+	Why core.DropWhy
 }
 
 // Ledger is what the tool calls that ended ok did.

@@ -68,8 +68,8 @@ func TestAMessageCarriesFiles(t *testing.T) {
 	}
 }
 
-// A message queued during a Run carries its files too, and the answer tells
-// the Client the message as the model will read it.
+// A message queued during a Run carries its files too, as every Client that
+// follows the Session reads while it waits.
 func TestAQueuedMessageCarriesFiles(t *testing.T) {
 	t.Parallel()
 	model, release := blocked(testkit.Text("one"), testkit.Text("two"))
@@ -87,8 +87,9 @@ func TestAQueuedMessageCarriesFiles(t *testing.T) {
 	release()
 	testkit.Eventually(t, "the Run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 	text, files := lastSent(t, model)
-	if text != m.Text || len(files) != 1 || sent.Text != contract.JoinAttachments(text, files) {
-		t.Errorf("the model was sent %q with %+v, and the Client was told %q", text, files, sent.Text)
+	waited, held := r.waited(s.ID, sent.MessageID)
+	if text != m.Text || len(files) != 1 || contract.JoinAttachments(waited, held) != contract.JoinAttachments(text, files) {
+		t.Errorf("the model was sent %q with %+v, and %q with %+v waited", text, files, waited, held)
 	}
 }
 

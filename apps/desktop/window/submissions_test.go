@@ -91,28 +91,24 @@ func TestAMessageThatArrivedBeforeItsAnswerWasLost(t *testing.T) {
 	}
 }
 
-// A message that went into a queue starts no Run that could name it, and shows by
-// its text as a Run takes it. One with the same text that the Daemon did name is
-// not taken for it.
+// A message that went into a queue starts no Run that could name it, and the
+// stream says of it that it waits. One with the same text is not taken for it.
 func TestAQueuedMessageWithNoAnswer(t *testing.T) {
 	r := slowRig(t)
 	r.running()
 	r.say("go on", 0)
-	r.daemon.slow <- nil
-	r.until("the first is queued", func() bool { return r.app.convs.sends.queued["q1"] })
-	r.say("go on", 0)
 	r.daemon.slow <- errCut
 	r.until("the window does not know", func() bool { return r.shows(unknownLine) })
-	taken := func(n uint64, id models.MessageID) core.Event {
-		message := models.UserMessage("go on")
-		message.ID = id
-		return core.MessageCommitted{Header: headAt("run-1", n), Message: message, Source: core.MessageSourceSteer}
+	waits := func(n uint64, id models.MessageID, request string) core.Event {
+		queued := waiting(headAt("run-1", n), id, "go on")
+		queued.RequestID = request
+		return queued
 	}
-	r.feed(taken(2, "q1"))
+	r.feed(waits(2, "q1", "another request"))
 	if !r.shows(unknownLine) {
-		t.Error("the first message was taken for the second")
+		t.Error("another message was taken for this one")
 	}
-	r.feed(taken(3, "q2"))
+	r.feed(waits(3, "q2", r.lastRequest()))
 	settle(r.tt)
 	if r.shows(unknownLine) {
 		t.Error("the message arrived, and the window still does not know")

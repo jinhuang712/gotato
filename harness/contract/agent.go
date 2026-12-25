@@ -1,6 +1,7 @@
 package contract
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 )
@@ -295,14 +296,7 @@ func SenderText(message string) (text string, frame AgentEnvelope, framed bool) 
 	if frame, framed = ParseAgentEnvelope(text); framed {
 		text = frame.Body
 	}
-	if text != "" {
-		return text, frame, framed
-	}
-	marks := make([]string, len(files))
-	for i, file := range files {
-		marks[i] = file.Mark()
-	}
-	return strings.Join(marks, " "), frame, framed
+	return cmp.Or(text, Marks(files)), frame, framed
 }
 
 // known reports whether the harness frames messages of the kind.

@@ -12,6 +12,13 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
+// waiting is the Event that says a message of the person waits.
+func waiting(head core.Header, id models.MessageID, text string) core.MessageQueued {
+	message := models.UserMessage(text)
+	message.ID = id
+	return core.MessageQueued{Header: head, Message: message, Source: core.MessageSourceFollowUp}
+}
+
 // newQueue opens a conversation whose Run goes, with a message queued from
 // each source: q1, q2 and so on.
 func newQueue(t *testing.T, sources ...core.MessageSource) *talk {
@@ -20,8 +27,9 @@ func newQueue(t *testing.T, sources ...core.MessageSource) *talk {
 	k.asks("A task")
 	for i, source := range sources {
 		id := models.MessageID(fmt.Sprint("q", i+1))
-		k.app.convs.byID["s1"].live.Peek().NoteQueued(id, "text of "+string(id))
-		k.feed(core.MessageQueued{Header: k.head(), MessageID: id, Source: source})
+		queued := waiting(k.head(), id, "text of "+string(id))
+		queued.Source = source
+		k.feed(queued)
 	}
 	k.rest()
 	return k

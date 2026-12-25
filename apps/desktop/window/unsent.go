@@ -150,7 +150,7 @@ func severalUnsent(count string, sure, unsure, elsewhere bool) string {
 // composer as they came.
 func (a *App) givenBack() {
 	ui.Show(func() bool { return len(a.unsentHere()) > 0 }, func() {
-		a.lostLine("unsent", a.unsentText, func() bool { return true }, a.restoreUnsent, func() { a.dismissUnsent() })
+		a.lostLine("unsent", a.unsentText, a.restoreUnsent, func() { a.dismissUnsent() })
 	})
 }
 

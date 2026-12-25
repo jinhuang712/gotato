@@ -71,7 +71,7 @@ func TestTheFilesOfAMessageThatJoinsARunAreKeptOnce(t *testing.T) {
 	if status := r.do(http.MethodPost, path(contract.RouteMessages, id), m, &sent); status != http.StatusAccepted || !sent.Queued {
 		t.Fatalf("the message = %d %+v, want it queued", status, sent)
 	}
-	text, files := contract.SplitAttachments(sent.Text)
+	text, files := r.waited(id, sent.MessageID)
 	if text != m.Text || len(files) != 1 || files[0].Label != "File #1" || files[0].Path != "blob-1" || kept.Load() != 1 {
 		t.Errorf("the message is %q with %+v, kept %d times", text, files, kept.Load())
 	}

@@ -1,6 +1,7 @@
 package timeline_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -9,64 +10,111 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// waits is a message in the queue that no Client gave a text of, and lost one that
-// was dropped from it as its Run ended.
-func waits(q *seq, id models.MessageID) core.Event {
-	return core.MessageQueued{Header: q.stored(), MessageID: id, Source: core.MessageSourceSteer}
+// waits is a message in the queue, and lost one that was dropped from it for why.
+func waits(q *seq, id models.MessageID, text string) core.Event {
+	return core.MessageQueued{Header: q.stored(), Message: userMsg(id, text), Source: core.MessageSourceFollowUp}
 }
 
-func lost(q *seq, id models.MessageID) core.Event {
-	return core.MessageDropped{Header: q.stored(), MessageID: id, Source: core.MessageSourceSteer, Why: core.DropWhyRunEnded}
+func lost(q *seq, id models.MessageID, why core.DropWhy) core.Event {
+	return core.MessageDropped{Header: q.stored(), MessageID: id, Source: core.MessageSourceFollowUp, Why: why}
+}
+
+// wantTexts checks what messages say, in their order.
+func wantTexts(t *testing.T, when string, got []timeline.Queued, want ...string) {
+	t.Helper()
+	texts := make([]string, len(got))
+	for i, m := range got {
+		texts[i] = m.Text
+	}
+	if !slices.Equal(texts, want) {
+		t.Errorf("%s: %q, want %q", when, texts, want)
+	}
+}
+
+// A message waits until a Run takes it, it is dropped, or the person takes it
+// back. One that was refused never waited, and its sender has the refusal.
+func TestQueue(t *testing.T) {
+	q := newSeq()
+	s := fold([]core.Event{core.RunStarted{Header: q.stored()}, waits(q, "m1", "also do Y"), waits(q, "m2", "then Z"), waits(q, "m3", "and last")})
+	wantTexts(t, "three wait", s.Queue(), "also do Y", "then Z", "and last")
+	applyAll(s, []core.Event{
+		core.MessageCommitted{Header: q.stored(), Message: userMsg("m1", "also do Y"), Source: core.MessageSourceFollowUp},
+		lost(q, "m2", core.DropWhyRunEnded),
+		core.MessageRejected{Header: q.stored(), MessageID: "m4", Source: core.MessageSourceSteer, Why: core.RejectWhyQueueFull},
+	})
+	wantTexts(t, "one was taken and one dropped", s.Queue(), "and last")
+	wantTexts(t, "one was dropped", s.Dropped(), "then Z")
+	if why := s.Dropped()[0].Why; why != core.DropWhyRunEnded {
+		t.Errorf("it was dropped for %q", why)
+	}
+	s.Apply(lost(q, "m3", core.DropWhyWithdrawn))
+	wantTexts(t, "the last was taken back", s.Queue())
+	wantTexts(t, "the last was taken back", s.Dropped(), "then Z")
+	wantKinds(t, s, timeline.ItemUser)
+}
+
+// A message has its files while it waits, and once it was dropped, to be sent
+// again. One that holds files alone is said by their marks.
+func TestAMessageThatWaitsHasItsFiles(t *testing.T) {
+	q := newSeq()
+	file := []contract.Attachment{{Label: "File #1", Path: "/tmp/a.txt"}}
+	s := fold([]core.Event{waits(q, "m1", contract.JoinAttachments("read [File #1]", file)), waits(q, "m2", contract.JoinAttachments("", file))})
+	wantTexts(t, "both wait", s.Queue(), "read [File #1]", "[File #1]")
+	applyAll(s, []core.Event{lost(q, "m1", core.DropWhyRunEnded), lost(q, "m2", core.DropWhyRunEnded)})
+	for _, m := range s.Dropped() {
+		if len(m.Files) != 1 || m.Files[0].Path != "/tmp/a.txt" {
+			t.Errorf("%q has the files %+v", m.Text, m.Files)
+		}
+	}
 }
 
 // A message that another Agent sent, such as the report of a helper, is not among
-// those of the person: it neither waits, nor was dropped or refused.
+// those of the person: it neither waits, nor was dropped.
 func TestAMessageOfAnAgentIsNotOfThePerson(t *testing.T) {
 	q := newSeq()
-	helpers := contract.AgentRequestID("child")
-	reports := func(id models.MessageID) core.Event {
-		return core.MessageQueued{Header: q.stored(), MessageID: id, Source: core.MessageSourceSteer, RequestID: helpers}
-	}
-	s := fold([]core.Event{core.RunStarted{Header: q.stored()}, reports("m1"), waits(q, "m2"), reports("m3")})
-	if got := s.Queue(); len(got) != 1 || got[0].ID != "m2" {
-		t.Errorf("queue = %+v", got)
-	}
-	refused := core.MessageRejected{Header: q.stored(), MessageID: "m4", Source: core.MessageSourceSteer, Why: core.RejectWhyQueueFull, RequestID: helpers}
-	applyAll(s, []core.Event{lost(q, "m1"), refused})
-	if got := s.Dropped(); len(got) != 0 {
-		t.Errorf("dropped = %+v", got)
-	}
+	report := core.MessageQueued{Header: q.stored(), Message: userMsg("m1", "done"), Source: core.MessageSourceSteer, RequestID: contract.AgentRequestID("child")}
+	s := fold([]core.Event{report, waits(q, "m2", "mine")})
+	wantTexts(t, "both wait", s.Queue(), "mine")
+	s.Apply(lost(q, "m1", core.DropWhyRunEnded))
+	wantTexts(t, "the report was dropped", s.Dropped())
 }
 
-// The person hears once that a message did not go: one with a text stays until
-// they put it away, and one that this Client cannot give back is told of until the
-// next Run.
+// The person hears of a dropped message until they put it away, also when a Run
+// starts right after, and hears of it once.
 func TestADroppedMessageIsToldOnce(t *testing.T) {
 	q := newSeq()
-	events := []core.Event{core.RunStarted{Header: q.stored()}, waits(q, "mine"), waits(q, "theirs"), waits(q, "late"), lost(q, "mine"), lost(q, "theirs"), lost(q, "late")}
-	s := timeline.New()
-	s.NoteQueued("mine", "do Y")
-	applyAll(s, events)
-	if got := s.Dropped(); len(got) != 3 {
-		t.Fatalf("dropped = %+v", got)
-	}
-	next := core.RunStarted{Header: q.stored()}
-	s.Apply(next)
-	if got := s.Dropped(); len(got) != 1 || got[0].ID != "mine" {
-		t.Errorf("after the next Run began, dropped = %+v", got)
-	}
-	// The Daemon's answer with the text may come after all of it.
-	s.NoteQueued("late", "then Z")
-	if got := s.Dropped(); len(got) != 2 || got[1].Text != "then Z" {
-		t.Errorf("after the text came, dropped = %+v", got)
-	}
+	events := []core.Event{waits(q, "m1", "do Y"), lost(q, "m1", core.DropWhyRunFailed), core.RunStarted{Header: q.stored()}}
+	s := fold(events)
+	wantTexts(t, "after the next Run began", s.Dropped(), "do Y")
 	s.PutAwayDropped()
-	if got := s.Dropped(); len(got) != 0 {
-		t.Errorf("after they were put away, dropped = %+v", got)
-	}
+	wantTexts(t, "after it was put away", s.Dropped())
 	s = timeline.Renew(s)
-	applyAll(s, append(events, next, waits(q, "again"), lost(q, "again")))
-	if got := s.Dropped(); len(got) != 1 || got[0].ID != "again" {
-		t.Errorf("read again from the first Event on, dropped = %+v", got)
+	applyAll(s, append(events, waits(q, "m2", "do Z"), lost(q, "m2", core.DropWhyRunFailed)))
+	s.PutAwayPast()
+	wantTexts(t, "read again from the first Event on", s.Dropped(), "do Z")
+}
+
+// A Client that reads a conversation from the first Event on is told of what was
+// dropped since the last Run began, and of nothing before. A message that the
+// Client saw waiting or dropped is news to it however long ago that was.
+func TestWhatWasDroppedLongAgoIsNoNews(t *testing.T) {
+	q := newSeq()
+	seen := []core.Event{waits(q, "m1", "seen waiting"), waits(q, "m2", "seen dropped"), lost(q, "m2", core.DropWhyRunFailed)}
+	missed := []core.Event{
+		lost(q, "m1", core.DropWhyRunFailed), waits(q, "m3", "missed"), lost(q, "m3", core.DropWhyRunFailed),
+		core.RunStarted{Header: q.stored()}, waits(q, "m4", "new"), lost(q, "m4", core.DropWhyWriterGone),
 	}
+	all := slices.Concat(seen, missed)
+	first := fold(all)
+	first.PutAwayPast()
+	wantTexts(t, "opened for the first time", first.Dropped(), "new")
+
+	again := fold(seen)
+	for range 2 { // the stream may begin again before it said anything
+		again = timeline.Renew(again)
+		wantTexts(t, "nothing was read yet", append(again.Queue(), again.Dropped()...))
+	}
+	applyAll(again, all)
+	again.PutAwayPast()
+	wantTexts(t, "opened again", again.Dropped(), "seen dropped", "seen waiting", "new")
 }

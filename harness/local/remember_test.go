@@ -283,12 +283,11 @@ func TestRememberCanBeQueued(t *testing.T) {
 		t.Fatal("a /remember was queued while the feature is off")
 	}
 	s.setRemember(true)
-	sent, err := s.client.Send(ctx, session.ID, followUp)
-	if err != nil {
+	if _, err := s.client.Send(ctx, session.ID, followUp); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	if waits, _ := contract.SplitAttachments(sent.Text); waits != typed {
-		t.Fatalf("the queue shows %q, not what the person typed", waits)
+	if queue := s.shown(session.ID).Queue(); len(queue) != 1 || queue[0].Text != typed {
+		t.Fatalf("the queue shows %+v, not what the person typed", queue)
 	}
 	close(release)
 	testkit.Eventually(t, "the queued /remember is answered", func() bool { return s.local.Leases().Runs == 0 })

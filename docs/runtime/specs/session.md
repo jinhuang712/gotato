@@ -9,7 +9,7 @@ A conversation with an agent has to survive a crash, a deploy and a week of sile
 
 - An Agent is a definition and holds nothing; a Session is one conversation, and its Record in the Store is the truth. The live Session is a goroutine built over that Record for each Run.
 - A Run is made of Turns, and a Turn of Steps that are each written before the next one starts. Every Run ends exactly once, in one of five ways.
-- Steer, FollowUp and Interrupt reach a Run in flight, each at its own point. What is only queued in memory is lost if the Instance dies; what is written is not.
+- Steer, FollowUp and Interrupt reach a Run in flight, each at its own point. What is written survives the Instance; a message still queued when it dies reaches no Run, and the Record says so and holds it.
 - Each value has one owner and one typed way in. Any other way in is refused with `invalid_argument` before anything is written.
 
 <a id="runtime-spec-session-who-holds-what"></a>
@@ -212,7 +212,7 @@ Three ways to reach a Run in flight; they differ in where the Message lands.
  too late (after the last boundary) ─▶ kept for a following Run, or dropped (see below)
 ```
 
-Each message is written as queued before it can be committed, so the Record never shows a commit with no queueing. A message the Run took and could not commit goes back to its queue, in its place. A message ends in one of three ways, each with its Event: committed, refused before it was queued, or dropped after it was queued, and every drop names why:
+Each message is written as queued, whole, before it can be committed, so the Record never shows a commit with no queueing, and says of a message that no Run took what it was. A message the Run took and could not commit goes back to its queue, in its place. A message ends in one of three ways, each with its Event: committed, refused before it was queued, or dropped after it was queued, and every drop names why:
 
 | Why | When |
 |---|---|
@@ -255,8 +255,8 @@ The Record keeps the facts; the live Session keeps only what is cheap to rebuild
  │ metadata                    │      │ Steer / FollowUp / Notice queues │
  │ Claims, Checkpoints         │      │ Subscriptions and their Feed     │
  └─────────────────────────────┘      └──────────────────────────────────┘
-        a crash:   a Step in flight is lost;  a queued message is lost
-        (its message_queued stays in the Record with no closing Event)
+        a crash:   a Step in flight is lost;  a queued message reaches no Run
+        (its message_queued stays in the Record, and whoever takes the Session over closes it)
 ```
 
 The Session takes one Run at a time: a second Prompt gets `busy` at once. `Close` lets the Run in flight finish and drops what is still queued, each with a `message_dropped`. When a Run settles with messages still queued, the Runner starts a following Run with them on the same Instance, unless the Run was stopped, the Instance is draining, or the Writer failed. A Run that failed settles in this sense, and the first message of a following Run keeps the source it was queued under.

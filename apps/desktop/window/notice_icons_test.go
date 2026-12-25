@@ -86,7 +86,7 @@ func noticeDemoEvents(id string) []core.Event {
 			Messages: []models.Message{models.UserMessage("<recap n=\"1\">\nCompacted earlier test output.\n</recap>")},
 		}},
 		core.CompactionEnded{Header: head(), Why: core.CompactionWhyPastCeiling, Compaction: &core.Compaction{Segment: 1, TokensBefore: 312_000, TokensAfter: 48_000}},
-		core.MessageQueued{Header: head(), MessageID: "d1", Source: core.MessageSourceSteer},
+		waiting(head(), "d1", "Check dark mode contrast too"),
 		core.MessageDropped{Header: head(), MessageID: "d1", Source: core.MessageSourceSteer, Why: "run_ended"},
 		core.RunEnded{Header: head(), Status: core.RunStatusFailed, Cause: models.CodeModelFailure, Error: "rate_limit_exceeded: try again in 12s"},
 	}
@@ -98,7 +98,6 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 	a := sampleApp()
 	cv := newConversation("s1", func() {})
 	state := cv.live.Peek()
-	state.NoteQueued("d1", "Check dark mode contrast too")
 	for _, e := range noticeDemoEvents("s1") {
 		state.Apply(e)
 	}
@@ -153,9 +152,8 @@ func TestTipsAndNoticesRenderWithIcons(t *testing.T) {
 	head := core.NewHeader("s1", "run-2", 0)
 	head.Number = state.Head() + 1
 	state.Apply(core.RunStarted{Header: head})
-	state.NoteQueued("q1", "Also verify dark theme spacing")
 	head.Number++
-	state.Apply(core.MessageQueued{Header: head, MessageID: "q1", Source: core.MessageSourceFollowUp})
+	state.Apply(waiting(head, "q1", "Also verify dark theme spacing"))
 	cv.live.Notify()
 	tt.Frame()
 	texts := strings.Join(tt.Texts(), "\n")
@@ -209,7 +207,6 @@ func TestSnapshotNoticeIcons(t *testing.T) {
 	a := sampleApp()
 	cv := newConversation("s1", func() {})
 	state := cv.live.Peek()
-	state.NoteQueued("d1", "Check dark mode contrast too")
 	for _, e := range noticeDemoEvents("s1") {
 		state.Apply(e)
 	}

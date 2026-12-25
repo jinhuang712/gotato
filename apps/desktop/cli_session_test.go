@@ -244,7 +244,9 @@ type cliHistory struct {
 	Events []struct {
 		Kind    string `json:"kind"`
 		Run     string `json:"run_id"`
-		Message string `json:"message_id"`
+		Message struct {
+			ID string `json:"id"`
+		} `json:"message"`
 	} `json:"events"`
 }
 
@@ -285,7 +287,7 @@ func (d *cliDay) checkSharedRuns(first, last cliReceipt, message string) {
 	page := d.history(first.SessionID)
 	var steered string
 	for _, e := range page.Events {
-		if e.Kind == "message_queued" && e.Message == message {
+		if e.Kind == "message_queued" && e.Message.ID == message {
 			steered = e.Run
 		}
 	}

@@ -166,7 +166,7 @@ func sessionMessageOperation() operation {
 		path: "session message", form: "ID [--kind steer|follow_up|interrupt] [TEXT...]",
 		args:   []argument{required("ID"), {Name: "TEXT", Type: typeText, Count: countAny}},
 		flags:  func(f *flag.FlagSet) { f.Var(kinds, "kind", "message kind") },
-		effect: "send", out: object("queued message_id? text?"), example: `"$id" --kind steer 'Focus on tests'`,
+		effect: "send", out: object("queued message_id?"), example: `"$id" --kind steer 'Focus on tests'`,
 		summary: "Send an instruction to a session.",
 		note: "Put --kind before text. Steer at next turn (default), follow_up after the run, interrupt now. " +
 			"Idle: steer and follow_up start a run. Interrupt requires active work. A queued message can be withdrawn by message_id.",

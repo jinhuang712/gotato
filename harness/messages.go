@@ -52,7 +52,7 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 	if f, _ := h.sessions.factsOf(id); f.humanStopped {
 		h.keep(id, map[string]string{contract.SessionHumanStopped: ""})
 	}
-	return contract.Sent{MessageID: sent.messageID, Queued: true, Text: sent.text}, nil
+	return contract.Sent{MessageID: sent.messageID, Queued: true}, nil
 }
 
 // queuedBody is the text of a message as a Run in flight takes it: a /remember

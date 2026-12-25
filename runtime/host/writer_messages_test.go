@@ -59,7 +59,7 @@ func messageEvents(t *testing.T, st store.Store, id string) (queued, committed m
 	for _, event := range events {
 		switch e := event.(type) {
 		case core.MessageQueued:
-			queued[e.Source] = append(queued[e.Source], e.MessageID)
+			queued[e.Source] = append(queued[e.Source], e.Message.ID)
 		case core.MessageCommitted:
 			committed[e.Source] = append(committed[e.Source], e.Message.ID)
 		case core.MessageDropped:

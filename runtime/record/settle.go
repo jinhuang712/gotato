@@ -107,7 +107,7 @@ func (s *Record) settle(how settlement) {
 		s.tellCutOff(cut)
 	}
 	for _, queued := range left.queued {
-		s.commit(core.MessageDropped{Header: s.headerOf(queued.RunID), MessageID: queued.MessageID, Source: queued.Source, Why: how.why})
+		s.commit(core.MessageDropped{Header: s.headerOf(queued.RunID), MessageID: queued.Message.ID, Source: queued.Source, Why: how.why})
 	}
 	if running := s.totals.running; running != "" {
 		s.commit(core.RunEnded{Header: s.headerOf(running), Status: core.RunStatusFailed, Cause: codeInterrupted})

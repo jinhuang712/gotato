@@ -150,15 +150,8 @@ func TestMessagesQueueOrStartARun(t *testing.T) {
 	}
 	release()
 	testkit.Eventually(t, "the run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) >= 1 })
-	events, err := r.h.Runner().Events(t.Context(), s.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !slices.ContainsFunc(events, func(e core.Event) bool {
-		q, ok := e.(core.MessageQueued)
-		return ok && string(q.MessageID) == sent.MessageID
-	}) {
-		t.Errorf("no message_queued for %s", sent.MessageID)
+	if text, _ := r.waited(s.ID, sent.MessageID); text != more.Text {
+		t.Errorf("message_queued holds %q, want %q", text, more.Text)
 	}
 }
 

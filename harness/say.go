@@ -23,10 +23,10 @@ func (m *saying) mayStart() bool {
 }
 
 // delivery is what became of a message: a Run in flight has it in its queue as
-// messageID, in the words of text, or it started a Run.
+// messageID, or it started a Run.
 type delivery struct {
-	messageID, text string
-	started         *launchHandle
+	messageID string
+	started   *launchHandle
 }
 
 // say puts a message into the queue of the Session's Run in flight, or starts a
@@ -75,12 +75,11 @@ func (h *Harness) queue(ctx context.Context, id string, m *saying) (delivery, er
 	if err != nil {
 		return delivery{}, notRun(err)
 	}
-	text := m.files.join(body)
-	sent, err := h.runner.Send(ctx, host.MessageRequest{SessionID: id, Kind: m.kind, Text: text, RequestID: m.RequestID, QueueOnly: true})
+	sent, err := h.runner.Send(ctx, host.MessageRequest{SessionID: id, Kind: m.kind, Text: m.files.join(body), RequestID: m.RequestID, QueueOnly: true})
 	if errors.Is(err, host.ErrNoRun) {
 		err = notRun(err)
 	}
-	return delivery{messageID: sent.MessageID, text: text}, err
+	return delivery{messageID: sent.MessageID}, err
 }
 
 // sayFromAgent is say for a report or a message of the Session or the schedule

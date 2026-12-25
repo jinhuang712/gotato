@@ -128,15 +128,11 @@ func (s *State) applyRun(e core.Event) {
 func (s *State) applySession(e core.Event) {
 	switch e := e.(type) {
 	case core.MessageQueued:
-		s.mail.asked(e.MessageID, e.RequestID)
 		s.mail.queued(e)
 	case core.MessageCommitted:
 		s.messageCommitted(e)
 	case core.MessageDropped:
-		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
-	case core.MessageRejected:
-		s.mail.asked(e.MessageID, e.RequestID)
-		s.mail.drop(e.MessageID, e.Source, string(e.Why), e.Time)
+		s.mail.drop(e)
 	case core.NoticeCommitted:
 		s.noticeCommitted(e)
 	case core.SessionCreated:
@@ -222,7 +218,7 @@ func (s *State) runEnded(e core.RunEnded) {
 }
 
 func (s *State) messageCommitted(e core.MessageCommitted) {
-	s.mail.committed(e.Message.ID)
+	s.mail.take(e.Message.ID)
 	starts := s.fresh
 	s.fresh = false
 	if e.Message.Role != models.RoleUser {

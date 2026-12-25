@@ -440,7 +440,7 @@ func TestAFollowingRunThatCannotCommitItsFirstMessageDropsIt(t *testing.T) {
 		for _, event := range events {
 			switch e := event.(type) {
 			case core.MessageQueued:
-				open[e.MessageID]++
+				open[e.Message.ID]++
 			case core.MessageCommitted:
 				if open[e.Message.ID] > 0 {
 					open[e.Message.ID]--

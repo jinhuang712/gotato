@@ -186,8 +186,8 @@ func TestSteeredMessagesCarryTheirRun(t *testing.T) {
 }
 
 // A Steer and a FollowUp reach the Record as MessageQueued and then
-// MessageCommitted, with the source, the same Message ID, and the numbers of
-// the Record in order.
+// MessageCommitted, with the source, the same Message, and the numbers of the
+// Record in order.
 func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 	t.Parallel()
 	_, seen, _ := steeredRun(t)
@@ -218,7 +218,8 @@ func TestSteerAndFollowUpAreQueuedThenCommitted(t *testing.T) {
 			t.Fatalf("%s: MessageQueued (#%d at %d) must come before MessageCommitted (#%d at %d)",
 				want.source, queued.Number, queuedAt, committed.Number, committedAt)
 		}
-		if queued.MessageID == "" || queued.MessageID != committed.Message.ID || models.TextOf(committed.Message) != want.text {
+		if queued.Message.ID == "" || queued.Message.ID != committed.Message.ID ||
+			models.TextOf(queued.Message) != want.text || models.TextOf(committed.Message) != want.text {
 			t.Fatalf("%s: queued %+v, committed %+v", want.source, queued, committed)
 		}
 	}

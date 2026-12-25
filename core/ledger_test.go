@@ -28,8 +28,8 @@ func checkLedger(t *testing.T, events []Event) (open []models.MessageID) {
 	for _, event := range events {
 		switch e := event.(type) {
 		case MessageQueued:
-			state[e.MessageID] = "queued"
-			order = append(order, e.MessageID)
+			state[e.Message.ID] = "queued"
+			order = append(order, e.Message.ID)
 		case NoticeQueued:
 			state[e.Message.ID] = "queued"
 			order = append(order, e.Message.ID)

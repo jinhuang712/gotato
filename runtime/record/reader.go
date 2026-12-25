@@ -223,7 +223,7 @@ func (r *reader) foldLog(event core.Event) {
 }
 
 func (r *reader) unqueue(id models.MessageID) {
-	r.queued = slices.DeleteFunc(r.queued, func(queued core.MessageQueued) bool { return queued.MessageID == id })
+	r.queued = slices.DeleteFunc(r.queued, func(queued core.MessageQueued) bool { return queued.Message.ID == id })
 }
 
 // addPart collects a part of a reply that was streaming.

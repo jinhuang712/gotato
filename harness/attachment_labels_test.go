@@ -58,8 +58,7 @@ func TestTheDaemonNumbersTheFiles(t *testing.T) {
 	}
 }
 
-// Files that wait in the queue have their numbers too, and the answer says the
-// text as the model will read it.
+// Files that wait in the queue have their numbers too.
 func TestTheDaemonNumbersTheFilesOfTheQueue(t *testing.T) {
 	t.Parallel()
 	model, release := blocked(testkit.Text("one"), testkit.Text("two"), testkit.Text("three"))
@@ -76,9 +75,9 @@ func TestTheDaemonNumbersTheFilesOfTheQueue(t *testing.T) {
 		if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), m, &sent); status != http.StatusAccepted || !sent.Queued {
 			t.Fatalf("message = %d, %+v", status, sent)
 		}
-		text, files := contract.SplitAttachments(sent.Text)
+		text, files := r.waited(s.ID, sent.MessageID)
 		if text != "and ["+want+"]" || len(files) != 1 || files[0].Label != want || files[0].Path != at[i+1] {
-			t.Errorf("the Client was told %q with %+v, want the label %s", text, files, want)
+			t.Errorf("%q with %+v waits, want the label %s", text, files, want)
 		}
 	}
 	release()

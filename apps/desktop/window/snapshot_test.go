@@ -170,10 +170,9 @@ func TestSnapshotRunning(t *testing.T) {
 		return ok && started.ToolID == contract.ToolBash
 	})
 	state := cv.live.Peek()
-	state.NoteQueued("q1", "Also update the README")
 	head := core.NewHeader("s1", state.Run().ID, 0)
 	head.Number = state.Head() + 1
-	state.Apply(core.MessageQueued{Header: head, MessageID: "q1", Source: core.MessageSourceSteer})
+	state.Apply(waiting(head, "q1", "Also update the README"))
 	a.draft.write("and tell me what is still red")
 	snapRunning(t, "running", a)
 }
