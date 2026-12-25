@@ -62,7 +62,8 @@ func TestATitleThePersonGaveIsKept(t *testing.T) {
 	}
 }
 
-// A title given while a Run goes reaches the list and the store before it ends.
+// A title given while a Run goes reaches the list and the store before it ends,
+// also from a Daemon that ends once the Run has, as one that was upgraded does.
 func TestATitleGivenDuringARunIsStoredImmediately(t *testing.T) {
 	t.Parallel()
 	model, release := blocked(testkit.Text("done"))
@@ -73,15 +74,27 @@ func TestATitleGivenDuringARunIsStoredImmediately(t *testing.T) {
 		t.Fatalf("prompt = %d", status)
 	}
 	testkit.Eventually(t, "the blocked model call", func() bool { return model.Calls() == 1 })
-	if status := r.rename(s.ID, "Named while running"); status != http.StatusNoContent {
-		t.Fatalf("rename = %d, want 204", status)
+	named := func(title string) {
+		t.Helper()
+		if status := r.rename(s.ID, title); status != http.StatusNoContent {
+			t.Fatalf("rename to %q = %d, want 204", title, status)
+		}
+		if got := r.session(s.ID).Title; got != title {
+			t.Errorf("the title listed during the Run is %q, want %q", got, title)
+		}
+		if meta := r.metadata(s.ID); meta[contract.SessionTitle] != title || meta[contract.SessionTitleBy] != contract.TitleByPerson {
+			t.Errorf("the metadata stored during the Run is %v, want the title %q of the person", meta, title)
+		}
 	}
-	if got := r.session(s.ID).Title; got != "Named while running" {
-		t.Errorf("listed title during the run = %q", got)
-	}
-	meta := r.metadata(s.ID)
-	if meta[contract.SessionTitle] != "Named while running" || meta[contract.SessionTitleBy] != contract.TitleByPerson {
-		t.Fatalf("stored metadata during the Run = %v", meta)
+	named("Named while running")
+
+	drained := make(chan error, 1)
+	go func() { drained <- r.h.Drain(context.Background()) }()
+	testkit.Eventually(t, "the drain to begin", r.h.runner.Draining)
+	named("Named while the Daemon ends")
+	release()
+	if err := testkit.Receive(t, "the end of the drain", drained); err != nil {
+		t.Error(err)
 	}
 }
 

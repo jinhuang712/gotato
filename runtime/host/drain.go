@@ -37,8 +37,8 @@ func (r *Runner) stopAll() {
 //
 //  1. Draining reports true, so /readyz answers 503, and the Runner admits
 //     no new Run and takes no Session over from another Instance
-//     (ErrDraining); creating or forking a Session activates nothing, so it
-//     still works;
+//     (ErrDraining); creating or forking a Session, or writing the metadata of
+//     one it held last, activates nothing, so it still works;
 //  2. its Liveness row says draining, so every Instance can see it;
 //  3. every Run in flight finishes, is saved, and releases its Session; so
 //     does every Compact, Notice, SetToolActive and DeleteSession in flight.

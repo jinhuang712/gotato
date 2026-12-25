@@ -19,8 +19,9 @@ import (
 //
 // An empty map writes nothing and returns nil. A key under ReservedPrefix fails
 // the call with ErrReservedKey before anything is written. A draining Runner
-// refuses it with ErrDraining. A Session that does not exist returns a
-// not-found error.
+// writes what its Runs and the Sessions it held last still have to say until
+// Close, and refuses a Session that another Instance held last with
+// ErrDraining. A Session that does not exist returns a not-found error.
 func (r *Runner) SetMetadata(ctx context.Context, sessionID string, metadata map[string]string) error {
 	// [CONTRACT] a key under the Runner's prefix is refused before anything is written, as in a Run's Update.
 	if err := refuseReserved(metadata); err != nil {
@@ -28,9 +29,6 @@ func (r *Runner) SetMetadata(ctx context.Context, sessionID string, metadata map
 	}
 	if len(metadata) == 0 {
 		return nil
-	}
-	if r.Draining() {
-		return ErrDraining
 	}
 	handle, err := r.liveRun(ctx, sessionID)
 	if err != nil {

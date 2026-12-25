@@ -33,8 +33,8 @@ func (h *Harness) keep(id string, update map[string]string) {
 	}
 }
 
-// storeAllLeft writes what waits to be stored of every Session, once the Runner
-// is closed and holds none.
+// storeAllLeft tries once more to write what the store did not take of every
+// Session, once the Runner is closed and holds none.
 func (h *Harness) storeAllLeft(ctx context.Context) error {
 	var errs []error
 	for id, f := range h.sessions.unstored() {
@@ -45,7 +45,6 @@ func (h *Harness) storeAllLeft(ctx context.Context) error {
 
 func (h *Harness) storeLeft(ctx context.Context, id string, f facts) error {
 	defer h.storing.Lock(id)()
-	// [WORKAROUND] a draining Runner refuses metadata writes; remove this once it can save pending titles during shutdown.
 	var left map[string]string
 	check := func(rec *record.Record) error {
 		if left = f.leftFor(h.factsOfInfo(rec.Info())); len(left) == 0 {

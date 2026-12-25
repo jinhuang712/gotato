@@ -230,6 +230,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `host.RunRequest.PromptMetadata` and `host.MessageRequest.Metadata` keep what your service says about a prompt or a message, such as who sent it. It stands in the Metadata of the message's Part, in the Record and in the Events, and never reaches the model.
 - Fixed: A key under `gotato.` in the Metadata of a Part of `host.NoticeRequest` is refused with `ErrReservedKey`, as it is in all other metadata a caller gives; it was kept.
 - Added: `text_delta`, `reasoning_delta` and `reply_part_kept` say how many Tool calls the model had made in the reply before them (`AfterCalls`, `after_calls`), and a kept part ends where the model made a call. A client that follows the stream, or comes back in the middle of a reply, can put what the model says between two calls between them.
+- Changed: A draining Runner writes the metadata of a Session it held last until it closes, also during a Run it waits for; `Runner.SetMetadata` returned `host.ErrDraining`. It still does for a Session that another Instance held last.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store

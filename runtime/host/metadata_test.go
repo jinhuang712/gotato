@@ -287,7 +287,7 @@ func createMetadataSession(t *testing.T, runner *host.Runner) string {
 }
 
 // A reserved key is refused as a Run's Update refuses it, before anything is
-// written; a missing Session and a draining Runner are refused too.
+// written; a missing Session is refused too.
 func TestSetMetadataRefusals(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -306,12 +306,6 @@ func TestSetMetadataRefusals(t *testing.T) {
 	}
 	if err := runner.SetMetadata(ctx, "missing", map[string]string{"title": "Plans"}); !errors.Is(err, record.ErrNotFound) && !models.IsCode(err, models.CodeNotFound) {
 		t.Fatalf("SetMetadata of a missing Session = %v, want not found", err)
-	}
-	if err := runner.Drain(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := runner.SetMetadata(ctx, created.ID, map[string]string{"title": "Plans"}); !errors.Is(err, host.ErrDraining) {
-		t.Fatalf("SetMetadata on a draining Runner = %v, want ErrDraining", err)
 	}
 }
 
