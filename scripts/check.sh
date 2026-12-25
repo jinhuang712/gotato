@@ -2,10 +2,11 @@
 # Checks the Go modules of the repository the way CI does: gofmt, go build,
 # go vet, go test -race and golangci-lint.
 #
-# Usage: scripts/check.sh [--lint-only] [module-path ...]
+# Usage: scripts/check.sh [--lint-only | --test-only] [module-path ...]
 #   With no argument it checks every module; with paths (for example
 #   adapters/http) it checks only those. The root module is ".".
 #   --lint-only runs gofmt, go build, go vet, and golangci-lint (skipping go test -race).
+#   --test-only runs go test -race alone.
 #
 # On a machine with cores to spare it checks a few modules at the same time, and
 # deals the tests of the window's package out to a few processes. It prints the
@@ -28,11 +29,13 @@ export GOLANGCI_LINT_CACHE="$root/.cache/golangci-lint"
 
 all_modules=(models . adapters/http harness harness/cmd adapters/mcp bench/refservice apps/desktop eval)
 
-lint_only=0
-if [ "${1:-}" = "--lint-only" ]; then
-  lint_only=1
-  shift
-fi
+only=""
+case "${1:-}" in
+  --lint-only | --test-only)
+    only=$1
+    shift
+    ;;
+esac
 
 if [ "$#" -gt 0 ]; then
   modules=("$@")
@@ -52,8 +55,11 @@ cores=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)
 # for each. One on a CI runner.
 at_once=$((cores / 6 > 1 ? cores / 6 : 1))
 # How many processes share the tests of a package that runs them one by one.
-shares=$((cores / 3 > 1 ? cores / 3 : 1))
+shares=$((cores / 3 > 2 ? cores / 3 : 2))
 [ "$shares" -le 6 ] || shares=6
+# What the tests of one package may take. Go's 10 minutes are too few on a
+# machine of 3 or 4 cores.
+limit=30m
 
 logs=$(mktemp -d)
 trap 'rm -rf "${logs:?}"' EXIT
@@ -91,24 +97,21 @@ gofmt_clean() {
 # window runs its tests one by one, since its toolkit draws for one screen in a
 # process, so they are dealt out to a few processes.
 race_tests() {
-  local slow=""
-  [ "$1" = apps/desktop ] && slow=window
-  if [ -z "$slow" ] || [ "$shares" -eq 1 ]; then
-    # The package of the window takes more than the 10 minutes a package has by default on a machine of 4 cores.
-    go test -race -timeout 30m ./...
+  if [ "$1" != apps/desktop ]; then
+    go test -race -timeout "$limit" ./...
     return
   fi
-  local rc=0 pids="" pid i dir
+  local slow=window rc=0 pids="" pid i dir
   dir=$(mktemp -d "$logs/shares.XXXXXX")
   go test -race -c -o "$dir/tests" "./$slow" || return 1
   (cd "$slow" && "$dir/tests" -test.list .) | grep -E '^(Test|Example|Fuzz)' >"$dir/names"
   for ((i = 0; i < shares; i++)); do
     awk -v n="$shares" -v i="$i" 'NR % n == i' "$dir/names" | paste -sd'|' - | sed 's/.*/^(&)$/' >"$dir/pick.$i"
-    (cd "$slow" && exec "$dir/tests" -test.run "$(cat "$dir/pick.$i")" -test.timeout 10m) >"$dir/out.$i" 2>&1 &
+    (cd "$slow" && exec "$dir/tests" -test.run "$(cat "$dir/pick.$i")" -test.timeout "$limit") >"$dir/out.$i" 2>&1 &
     pids+=" $!"
   done
   # shellcheck disable=SC2046 # one package per word
-  go test -race $(go list ./... | grep -v "/$slow\$") || rc=1
+  go test -race -timeout "$limit" $(go list ./... | grep -v "/$slow\$") || rc=1
   for pid in $pids; do
     wait "$pid" || rc=1
   done
@@ -151,13 +154,17 @@ check_module() {
   local m=$1
   echo "== $m"
   cd "$m"
-  step "$m gofmt" gofmt_clean
-  step "$m go build" go build ./...
-  step "$m go vet" go vet ./...
-  if [ "$lint_only" -eq 0 ]; then
+  if [ "$only" != --test-only ]; then
+    step "$m gofmt" gofmt_clean
+    step "$m go build" go build ./...
+    step "$m go vet" go vet ./...
+  fi
+  if [ "$only" != --lint-only ]; then
     step "$m go test -race" race_tests "$m"
   fi
-  lint "$m"
+  if [ "$only" != --test-only ]; then
+    lint "$m"
+  fi
   return "$failed"
 }
 

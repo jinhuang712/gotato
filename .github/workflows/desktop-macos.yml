@@ -6,11 +6,13 @@ on:
     paths:
       - "apps/desktop/**"
       - "harness/**"
+      - "scripts/check.sh"
       - ".github/workflows/desktop-macos.yml"
   pull_request:
     paths:
       - "apps/desktop/**"
       - "harness/**"
+      - "scripts/check.sh"
       - ".github/workflows/desktop-macos.yml"
   workflow_dispatch:
 
@@ -37,4 +39,4 @@ jobs:
             go.sum
 
       - name: Test apps/desktop
-        run: go -C apps/desktop test -race ./...
+        run: scripts/check.sh --test-only apps/desktop
