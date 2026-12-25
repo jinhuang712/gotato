@@ -121,8 +121,8 @@ func (s *Record) settleClone(drop []string) {
 	how := forked()
 	s.settle(how)
 	for _, notice := range slices.Clone(s.notices) {
-		if slices.Contains(drop, notice.Kind) {
-			s.commit(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: how.why})
+		if slices.Contains(drop, notice.Message.Notice.Kind) {
+			s.commit(core.MessageDropped{Header: s.header(), MessageID: notice.Message.ID, Source: core.MessageSourceNotice, Why: how.why})
 		}
 	}
 }

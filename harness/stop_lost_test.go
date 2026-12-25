@@ -85,7 +85,7 @@ func TestAStopAlreadyToldIsNotToldAgainByTheNextDaemon(t *testing.T) {
 		core.RunStarted{Header: head},
 		core.MessageCommitted{Header: head, Message: models.UserMessage("first"), Source: "prompt"},
 		core.RunEnded{Header: head, Status: core.RunStatusCanceled},
-		core.NoticeQueued{Header: core.NewHeader(id, "", 0), MessageID: "n1", NoticeKind: stoppedKind, Source: models.NoticeSourceService, Text: stoppedText})
+		queuedNotice(id, stoppedKind, stoppedText))
 	model := testkit.NewFakeModel(testkit.Text("one"))
 	r := newRig(t, model, func(cfg *testConfig) { cfg.DataDir = dir })
 	r.completes(id, contract.Prompt{Text: "second"}, 1)

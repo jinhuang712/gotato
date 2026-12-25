@@ -21,14 +21,22 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
+// queuedNotice is the Event of a notice that waits with the text.
+func queuedNotice(session, kind, text string) core.NoticeQueued {
+	message := models.UserMessage(text)
+	message.ID, message.Role = "n1", models.RoleNotice
+	message.Notice = &models.NoticeInfo{Kind: kind, Source: models.NoticeSourceService}
+	return core.NoticeQueued{Header: core.NewHeader(models.SessionID(session), "", 0), Message: message}
+}
+
 // lettersOf returns the text of the notices of kind queued after the Event
 // numbered after, in order.
 func (r *rig) lettersOf(id, kind string, after uint64) []string {
 	r.t.Helper()
 	var out []string
 	for _, event := range r.storedOf(id) {
-		if e, ok := event.(core.NoticeQueued); ok && e.NoticeKind == kind && e.Number > after {
-			out = append(out, e.Text)
+		if e, ok := event.(core.NoticeQueued); ok && e.Message.Notice.Kind == kind && e.Number > after {
+			out = append(out, models.TextOf(e.Message))
 		}
 	}
 	return out
@@ -118,7 +126,7 @@ func TestNothingWrittenMeanwhileHidesACompaction(t *testing.T) {
 	between := map[string]core.Event{
 		"nothing":          nil,
 		"a queued message": core.MessageQueued{MessageID: "steer-1", Source: core.MessageSourceSteer},
-		"a queued notice":  core.NoticeQueued{MessageID: "notice-1", NoticeKind: "other", Source: models.NoticeSourceService, Text: "hello"},
+		"a queued notice":  queuedNotice("", "other", "hello"),
 		"a metadata write": core.MetadataChanged{Key: contract.SessionTitle, Value: "a title"},
 	}
 	// Segments 1 and 2 are closed and told of before each compaction.

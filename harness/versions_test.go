@@ -82,7 +82,7 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 		t.Fatal(err)
 	}
 	deltaText := configChange{before: before, now: given}.workspaceDelta()
-	pending := []core.PendingNotice{{Kind: postoffice.LetterWorkspaceContext, Text: deltaText}}
+	pending := []core.PendingNotice{{Message: queuedNotice("s1", postoffice.LetterWorkspaceContext, deltaText).Message}}
 	if !hasPendingLetter(pending, postoffice.WorkspaceContext("s1", deltaText)) {
 		t.Fatal("hasPendingLetter failed to recognize identical pending notice")
 	}

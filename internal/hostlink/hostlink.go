@@ -257,8 +257,8 @@ var (
 	// RequestBytes is func(models.ModelRequest) int: the bytes the model
 	// reads of a request's instruction and tool definitions.
 	RequestBytes any
-	// NewNotice is func(models.NoticeSource, string, string) models.Message: a
-	// notice Message of the source and kind, holding the text.
+	// NewNotice is func(models.NoticeSource, string, []models.ContentPart)
+	// models.Message: a notice Message of the source and kind, of these Parts.
 	NewNotice any
 	// CutOffNotice is func(models.Message, models.ErrorCode, bool)
 	// (models.Message, bool): the notice that follows a Cut-off reply and

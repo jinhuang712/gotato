@@ -162,7 +162,7 @@ func continueNotice(cut models.Message) models.Message {
 	if strings.TrimSpace(models.TextOf(cut)) != "" {
 		text = TruncatedContinuationMidText
 	}
-	return newNotice(models.NoticeSourceGotato, NoticeContinue, text)
+	return newNotice(models.NoticeSourceGotato, NoticeContinue, textContent(text))
 }
 
 // endToolTurn runs the Tool calls of a Turn's reply and ends the Turn: the Run

@@ -25,7 +25,7 @@ func TestANoticeBeingWrittenHoldsItsPlaceInTheQueue(t *testing.T) {
 		first <- err
 	}()
 	<-journal.writing // the first notice has passed the check and waits in its write
-	rest := s.inbox.refill([]control{newControl(newNotice(models.NoticeSourceService, "k", "other"), MessageSourceNotice)})
+	rest := s.inbox.refill([]control{newControl(newNotice(models.NoticeSourceService, "k", textContent("other")), MessageSourceNotice)})
 	close(journal.hold)
 	if err := <-first; err != nil {
 		t.Fatal(err)

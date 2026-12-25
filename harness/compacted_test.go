@@ -132,7 +132,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 	for _, ev := range r.storedOf(info.ID) {
 		switch e := ev.(type) {
 		case core.NoticeQueued:
-			if e.NoticeKind == postoffice.LetterSegmentClosed {
+			if e.Message.Notice.Kind == postoffice.LetterSegmentClosed {
 				queuedNum = e.Number
 			}
 		case core.NoticeCommitted:

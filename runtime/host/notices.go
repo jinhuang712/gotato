@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,7 +27,12 @@ type NoticeRequest struct {
 	// does not read it; its own kinds (core.NoticeContinue and the others)
 	// are reserved.
 	Kind string
+	// Text is what the model reads.
 	Text string
+	// Parts is Text in pieces, for a notice that a program reads too. Each is a
+	// text Part, and what you put in its Metadata stays in the Record and never
+	// reaches the model. A request holds Text or Parts, and not both.
+	Parts []models.ContentPart
 }
 
 // NoticeResult says that a notice was accepted.
@@ -84,7 +90,11 @@ func (request NoticeRequest) validate() error {
 		problem = "notice kind holds a character other than a letter, a digit, _ or -"
 	case core.ReservedNoticeKind(request.Kind):
 		problem = "notice kind " + request.Kind + " is reserved"
-	case strings.TrimSpace(request.Text) == "":
+	case request.Text != "" && len(request.Parts) > 0:
+		problem = "a notice takes text or parts, not both"
+	case slices.ContainsFunc(request.Parts, func(part models.ContentPart) bool { return part.Kind != models.ContentKindText }):
+		problem = "a notice takes text parts only"
+	case strings.TrimSpace(models.TextOf(request.message())) == "":
 		problem = "notice text is required"
 	default:
 		return nil
@@ -92,58 +102,66 @@ func (request NoticeRequest) validate() error {
 	return notRunError(models.ErrorOf(models.CodeInvalidArgument, problem))
 }
 
+// message is the notice as the Record keeps it, with no ID yet.
+func (request NoticeRequest) message() models.Message {
+	parts := request.Parts
+	if len(parts) == 0 {
+		parts = textParts(request.Text)
+	}
+	return newNotice(models.NoticeSourceService, request.Kind, parts).Clone()
+}
+
 // writeNotice queues the notice with the Run that is going on this Instance,
 // or else in the Record.
 func (r *Runner) writeNotice(ctx context.Context, request NoticeRequest) (uint64, models.MessageID, error) {
+	message := request.message()
+	message.ID = newMessageID()
 	handle, err := r.liveRun(ctx, request.SessionID)
 	if err != nil {
 		return 0, "", err
 	}
 	if handle != nil {
-		number, id, err := handle.notice(ctx, request.Kind, request.Text)
+		number, err := handle.notice(ctx, message)
 		if err == nil || !gone(err) {
-			return number, id, err
+			return number, message.ID, err
 		}
 		// The Run ended as the notice arrived: no Run is going.
 	}
 	if err := r.checkWriter(ctx, request.SessionID); err != nil {
 		return 0, "", err
 	}
-	return r.noticeBetweenRuns(ctx, request)
+	number, err := r.noticeBetweenRuns(ctx, request.SessionID, message)
+	return number, message.ID, err
 }
 
 // notice puts a notice in the live Session's queue, or fails with
 // invalid_state when the Run has no live Session any more.
-func (h *runHandle) notice(ctx context.Context, kind, text string) (uint64, models.MessageID, error) {
+func (h *runHandle) notice(ctx context.Context, message models.Message) (uint64, error) {
 	h.liveMu.Lock()
 	defer h.liveMu.Unlock()
 	if h.live == nil {
-		return 0, "", errRunOver
+		return 0, errRunOver
 	}
-	message := newNotice(models.NoticeSourceService, kind, text)
-	message.ID = newMessageID()
-	number, err := queueNotice(ctx, h.live, message)
-	return number, message.ID, err
+	return queueNotice(ctx, h.live, message)
 }
 
 // noticeBetweenRuns writes the notice_queued Event of a notice that finds no
 // Run going. The Record keeps it for the Session's next Run.
-func (r *Runner) noticeBetweenRuns(ctx context.Context, request NoticeRequest) (uint64, models.MessageID, error) {
+func (r *Runner) noticeBetweenRuns(ctx context.Context, id string, message models.Message) (uint64, error) {
 	var number uint64
-	id := newMessageID()
-	err := r.withClaim(ctx, request.SessionID, QueuePolicyWait, func(c *claimed) error {
+	err := r.withClaim(ctx, id, QueuePolicyWait, func(c *claimed) error {
 		limit, err := c.noticeLimit(ctx)
 		if err != nil {
 			return err
 		}
-		number, err = writeNoticeQueued(ctx, c.writer, request, id, limit)
+		number, err = writeNoticeQueued(ctx, c.writer, message, limit)
 		return err
 	})
 	if number == 0 {
-		return 0, "", err
+		return 0, err
 	}
 	// [CONTRACT] a notice that is stored reaches the model, also when the release after it failed: that is reported by its Event and repaired, and a caller told of it would send the notice again.
-	return number, id, nil
+	return number, nil
 }
 
 // noticeLimit is how many notices may wait in the Session: its Agent's limit,
@@ -161,14 +179,13 @@ func (c *claimed) noticeLimit(ctx context.Context) (int, error) {
 
 // writeNoticeQueued writes the notice_queued Event of a notice, unless the
 // Session already holds limit notices, and returns the Event's number.
-func writeNoticeQueued(ctx context.Context, writer *store.Writer, request NoticeRequest, id models.MessageID, limit int) (uint64, error) {
+func writeNoticeQueued(ctx context.Context, writer *store.Writer, message models.Message, limit int) (uint64, error) {
 	if len(writer.Record().PendingNotices()) >= limit {
 		return 0, notRunError(models.ErrorOf(models.CodeLimitExceeded, "the notice queue is full"))
 	}
 	// The Writer returns the Event with the number it stored it under.
 	written, err := writer.Write(ctx, []core.Event{core.NoticeQueued{
-		Header:    sessionHeader(request.SessionID),
-		MessageID: id, NoticeKind: request.Kind, Source: models.NoticeSourceService, Text: request.Text,
+		Header: sessionHeader(writer.Record().ID()), Message: message,
 	}})
 	for _, event := range written {
 		if queued, ok := event.(core.NoticeQueued); ok {
@@ -195,7 +212,11 @@ func (r *Runner) queueTimeAway(ctx context.Context, agent profile.AgentProfile, 
 	}
 	text := fmt.Sprintf("It has been %s since the last message. It is now %s.", away(now.Sub(last)), now.In(location).Format(time.RFC3339))
 	// [LIMITATION] a time_away notice that is refused is dropped: it is not worth failing the Run for.
-	_, _ = queueNotice(ctx, live, newNotice(models.NoticeSourceGotato, core.NoticeTimeAway, text))
+	_, _ = queueNotice(ctx, live, newNotice(models.NoticeSourceGotato, core.NoticeTimeAway, textParts(text)))
+}
+
+func textParts(text string) []models.ContentPart {
+	return []models.ContentPart{{Kind: models.ContentKindText, Text: text}}
 }
 
 // day is the length of a day, the largest unit away names.

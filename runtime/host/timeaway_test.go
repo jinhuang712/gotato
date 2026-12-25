@@ -158,10 +158,10 @@ func TestATimeAwayOfACrashedRunIsNotKept(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale := core.NoticeQueued{
-		Header: core.NewHeader(models.SessionID(s.ID), "", 0), MessageID: "stale", NoticeKind: core.NoticeTimeAway,
-		Source: models.NoticeSourceGotato, Text: "It has been 40 minutes since the last message. It is now stale.",
-	}
+	message := models.UserMessage("It has been 40 minutes since the last message. It is now stale.")
+	message.ID, message.Role = "stale", models.RoleNotice
+	message.Notice = &models.NoticeInfo{Kind: core.NoticeTimeAway, Source: models.NoticeSourceGotato}
+	stale := core.NoticeQueued{Header: core.NewHeader(models.SessionID(s.ID), "", 0), Message: message}
 	if _, err := dead.Write(ctx, []core.Event{stale}); err != nil {
 		t.Fatal(err)
 	}

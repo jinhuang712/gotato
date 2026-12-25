@@ -29,10 +29,14 @@ var (
 	EstimateTokens         = estimateTokens
 	RenderOriginals        = renderOriginals
 
-	// NewNotice is the core's notice Message, which compaction's tests build
-	// as the host does.
-	NewNotice = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)
+	newNotice = hostlink.NewNotice.(func(models.NoticeSource, string, []models.ContentPart) models.Message)
 )
+
+// NewNotice is the core's notice Message, which compaction's tests build as the
+// host does.
+func NewNotice(source models.NoticeSource, kind, text string) models.Message {
+	return newNotice(source, kind, models.UserMessage(text).Parts)
+}
 
 // ResultTool and SegmentTool are the tools of a ReadBack, whatever its
 // Originals lists.

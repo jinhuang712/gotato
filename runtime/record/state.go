@@ -68,7 +68,7 @@ func (s *state) restore(from checkpoint) {
 	s.segments.keepPositions(from.positions)
 	s.compactions = from.compactions
 	s.setMetadata(from.metadata)
-	s.notices = slices.Clone(from.notices)
+	s.notices = slices.DeleteFunc(slices.Clone(from.notices), func(p core.PendingNotice) bool { return !fromService(p.Message) })
 	s.totals.baseRuns = from.runs - len(s.totals.runs)
 	s.totals.usage = from.usage
 	s.totals.lastRunEnd = from.lastRunEnd.UTC()
@@ -136,7 +136,7 @@ func (s *state) fold(event core.Event) {
 		s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return e.Queued != 0 && p.Number == e.Queued })
 	case core.MessageDropped:
 		if e.Source == core.MessageSourceNotice {
-			s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return p.MessageID == e.MessageID })
+			s.notices = slices.DeleteFunc(s.notices, func(p core.PendingNotice) bool { return p.Message.ID == e.MessageID })
 		}
 	case core.MetadataChanged:
 		s.set(e.Key, e.Value)
@@ -147,10 +147,15 @@ func (s *state) fold(event core.Event) {
 // Gotato's own, such as time_away, is worked out afresh at each Run start, so
 // keeping one would only risk a stale or a duplicate.
 func (s *state) queueNotice(e core.NoticeQueued) {
-	if e.Source != models.NoticeSourceService {
-		return
+	if fromService(e.Message) {
+		s.notices = append(s.notices, core.PendingNotice{Message: e.Message, Number: e.Number})
 	}
-	s.notices = append(s.notices, core.PendingNotice{MessageID: e.MessageID, Kind: e.NoticeKind, Source: e.Source, Text: e.Text, Number: e.Number})
+}
+
+// fromService reports whether message is a notice of a service. A notice that
+// an earlier version stored has no Message, so it waits no more.
+func fromService(message models.Message) bool {
+	return message.Notice != nil && message.Notice.Source == models.NoticeSourceService
 }
 
 // tail copies the Messages after the Segments.

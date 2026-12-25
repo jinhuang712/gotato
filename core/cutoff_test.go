@@ -302,7 +302,7 @@ func TestForModelSendsACutOffReplyOnlyWithItsNotice(t *testing.T) {
 	if len(out) != 2 || models.TextOf(out[0]) != "q" || models.TextOf(out[1]) != "again" {
 		t.Fatalf("ForModel = %+v, want the cut-off reply left out", out)
 	}
-	told := newNotice(models.NoticeSourceGotato, NoticeReplyCutOff, "The reply above was cut off here.")
+	told := newNotice(models.NoticeSourceGotato, NoticeReplyCutOff, textContent("The reply above was cut off here."))
 	out = ForModel([]models.Message{models.UserMessage("q"), cut, told, models.UserMessage("again")})
 	if len(out) != 4 || out[1].Role != models.RoleAssistant || models.TextOf(out[1]) != "half" || out[1].StopReason != "" {
 		t.Fatalf("ForModel = %+v, want the cut-off reply sent before its notice", out)
@@ -311,7 +311,7 @@ func TestForModelSendsACutOffReplyOnlyWithItsNotice(t *testing.T) {
 		t.Fatalf("notice = %q, want %q", models.TextOf(out[2]), want)
 	}
 	// Another notice does not tell the cut.
-	other := newNotice(models.NoticeSourceService, "note", "something else")
+	other := newNotice(models.NoticeSourceService, "note", textContent("something else"))
 	if out = ForModel([]models.Message{models.UserMessage("q"), cut, other}); len(out) != 2 {
 		t.Fatalf("ForModel = %+v, want the cut-off reply left out before a notice of another kind", out)
 	}

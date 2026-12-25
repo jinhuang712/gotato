@@ -107,7 +107,7 @@ func (r *rewindRig) waiting() []string {
 	r.t.Helper()
 	var out []string
 	for _, pending := range viewOf(r.t, r.st, r.id).PendingNotices() {
-		out = append(out, pending.Text)
+		out = append(out, models.TextOf(pending.Message))
 	}
 	return out
 }

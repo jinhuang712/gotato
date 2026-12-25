@@ -28,12 +28,12 @@ func rewind(s *Record, entries []Entry, point hostlink.RewindPoint, drop []strin
 	if err != nil {
 		return core.SessionRewound{}, err
 	}
-	notices := slices.DeleteFunc(then.notices, func(notice core.PendingNotice) bool { return slices.Contains(drop, notice.Kind) })
+	notices := slices.DeleteFunc(then.notices, func(notice core.PendingNotice) bool { return slices.Contains(drop, notice.Message.Notice.Kind) })
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, notice := range s.notices {
-		if !slices.ContainsFunc(notices, func(kept core.PendingNotice) bool { return kept.MessageID == notice.MessageID }) {
-			s.queue(core.MessageDropped{Header: s.header(), MessageID: notice.MessageID, Source: core.MessageSourceNotice, Why: core.DropWhyRewound})
+		if !slices.ContainsFunc(notices, func(kept core.PendingNotice) bool { return kept.Message.ID == notice.Message.ID }) {
+			s.queue(core.MessageDropped{Header: s.header(), MessageID: notice.Message.ID, Source: core.MessageSourceNotice, Why: core.DropWhyRewound})
 		}
 	}
 	s.messages, s.segments.used, s.segments.positions, s.notices = then.messages, then.segments.used, then.segments.positions, notices

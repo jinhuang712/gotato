@@ -72,7 +72,7 @@ func (r *writingReplay) apply(event core.Event) {
 	case core.SessionCreated:
 		r.created(e)
 	case core.NoticeQueued:
-		r.queued(e.NoticeKind, e.Number, e.MessageID)
+		r.queued(e.Message, e.Number)
 	case core.MetadataChanged:
 		r.changed(e)
 	case core.NoticeCommitted:
@@ -101,9 +101,9 @@ func (r *writingReplay) created(e core.SessionCreated) {
 	}
 }
 
-func (r *writingReplay) queued(kind string, number uint64, id models.MessageID) {
-	if slices.Contains(postoffice.OfOneRun(), kind) {
-		r.untold[number] = id
+func (r *writingReplay) queued(notice models.Message, number uint64) {
+	if notice.Notice != nil && slices.Contains(postoffice.OfOneRun(), notice.Notice.Kind) {
+		r.untold[number] = notice.ID
 	}
 }
 
@@ -138,7 +138,7 @@ func (r *writingReplay) dropped(e core.MessageDropped) {
 func (r *writingReplay) rewound(e core.SessionRewound) {
 	clear(r.untold)
 	for _, n := range e.Notices {
-		r.queued(n.Kind, n.Number, n.MessageID)
+		r.queued(n.Message, n.Number)
 	}
 	r.now.versions, r.staged = "", ""
 	for _, m := range slices.Backward(e.Messages) {

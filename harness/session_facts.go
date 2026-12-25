@@ -197,7 +197,7 @@ func lostStop(rec *record.Record) models.RunID {
 		return ""
 	}
 	for _, waiting := range rec.PendingNotices() {
-		if waiting.Kind == postoffice.LetterRunStopped {
+		if waiting.Message.Notice.Kind == postoffice.LetterRunStopped {
 			return ""
 		}
 	}

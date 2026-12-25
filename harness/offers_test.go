@@ -144,7 +144,7 @@ func TestAWaitingNoticeOfToolsIsNotRepeated(t *testing.T) {
 	tool := stubTool{id: contract.ToolWebSearch}
 	letter, _ := postoffice.ToolsOffered("s1", postoffice.InternalOffers, nil, offersOf([]models.Tool{tool}))
 	seed(t, dir, "s1", core.RunStarted{Header: head}, core.RunEnded{Header: head, Status: core.RunStatusFailed},
-		core.NoticeQueued{Header: core.NewHeader("s1", "", 0), MessageID: "n1", NoticeKind: letter.Kind, Source: models.NoticeSourceService, Text: letter.Text})
+		queuedNotice("s1", letter.Kind, letter.Text))
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	r := newRig(t, model, func(c *testConfig) { c.DataDir, c.InternalTools = dir, []models.Tool{tool} })
 	r.completes("s1", contract.Prompt{Text: "go on"}, 1)

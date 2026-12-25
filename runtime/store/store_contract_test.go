@@ -99,7 +99,9 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 	ended := time.Date(2026, 10, 17, 1, 0, 0, 0, time.UTC)
 	runEnded := core.RunEnded{Header: core.NewHeader("", "run-0", 0), Status: core.RunStatusCompleted, Usage: usage}
 	runEnded.Time = ended
-	notice := core.NoticeQueued{Header: core.NewHeader("", "run-0", 0), MessageID: "n1", NoticeKind: "deploy", Source: models.NoticeSourceService, Text: "a deploy is under way"}
+	notice := core.NoticeQueued{Header: core.NewHeader("", "run-0", 0), Message: models.Message{
+		ID: "n1", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: "deploy", Source: models.NoticeSourceService},
+	}}
 	if _, err := writer.Write(ctx, []core.Event{core.RunStarted{Header: core.NewHeader("", "run-0", 0)}, notice, runEnded, core.RunStarted{Header: core.NewHeader("", "run-1", 0)}}); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +135,7 @@ func TestACheckpointInTheMiddleOfARunKeepsWhatCameBefore(t *testing.T) {
 	if info := rec.Info(); info.Runs != 2 || info.Usage != usage {
 		t.Fatalf("Info after the takeover = Runs %d, Usage %+v; want 2 Runs and %+v", info.Runs, info.Usage, usage)
 	}
-	if notices := rec.PendingNotices(); len(notices) != 1 || notices[0].MessageID != "n1" {
+	if notices := rec.PendingNotices(); len(notices) != 1 || notices[0].Message.ID != "n1" {
 		t.Fatalf("PendingNotices after the takeover = %+v, want n1", notices)
 	}
 	if !rec.LastRunEnd().After(ended) {

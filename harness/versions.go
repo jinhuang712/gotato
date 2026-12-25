@@ -91,7 +91,7 @@ func (h *Harness) sendOptionalLetters(ctx context.Context, pending []core.Pendin
 
 func hasPendingLetter(pending []core.PendingNotice, letter postoffice.Letter) bool {
 	for _, n := range pending {
-		if n.Kind == letter.Kind && n.Text == letter.Text {
+		if n.Message.Notice.Kind == letter.Kind && models.TextOf(n.Message) == letter.Text {
 			return true
 		}
 	}

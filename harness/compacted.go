@@ -226,7 +226,7 @@ func (h *Harness) sendClosed(ctx context.Context, id string, segment core.Segmen
 func isToldOf(events []core.Event, number int) bool {
 	return slices.ContainsFunc(events, func(event core.Event) bool {
 		queued, ok := event.(core.NoticeQueued)
-		return ok && postoffice.TellsOfSegment(queued.NoticeKind, queued.Text, number)
+		return ok && postoffice.TellsOfSegment(queued.Message, number)
 	})
 }
 

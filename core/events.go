@@ -521,17 +521,12 @@ type MessageCommitted struct {
 }
 
 // NoticeQueued is published when a notice from a service or an extension waits
-// for the next model call. Text is kept so that the notice can be rebuilt from
-// the Event.
+// for the next model call. It holds the whole Message, so the next Run on any
+// Instance can queue the notice again from the Event.
 type NoticeQueued struct {
 	Header
 
-	MessageID models.MessageID `json:"message_id"`
-	// NoticeKind is the notice's kind (Message.Notice.Kind); the Event's own
-	// kind is in `kind`.
-	NoticeKind string              `json:"notice_kind"`
-	Source     models.NoticeSource `json:"source"`
-	Text       string              `json:"text"`
+	Message models.Message `json:"message"`
 }
 
 // NoticeCommitted is published when a notice enters the Transcript, right
@@ -645,10 +640,7 @@ type CompactionStarted struct {
 // what a Record keeps of it, so the next Run on any instance can queue it
 // again (record.Record.PendingNotices).
 type PendingNotice struct {
-	MessageID models.MessageID    `json:"message_id"`
-	Kind      string              `json:"kind"`
-	Source    models.NoticeSource `json:"source"`
-	Text      string              `json:"text"`
+	Message models.Message `json:"message"`
 	// Number is the number of its notice_queued Event.
 	Number uint64 `json:"number"`
 }

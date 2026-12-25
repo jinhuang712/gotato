@@ -75,7 +75,7 @@ func cutOffNotice(cut models.Message, cause models.ErrorCode, asked bool) (model
 	case cause == models.CodeDeadlineExceeded:
 		told = cutOffDeadlineText
 	}
-	notice := newNotice(models.NoticeSourceGotato, NoticeReplyCutOff, told)
+	notice := newNotice(models.NoticeSourceGotato, NoticeReplyCutOff, textContent(told))
 	notice.RunID = cut.RunID
 	return notice, true
 }
@@ -96,18 +96,14 @@ func cutOffHidden(messages []models.Message, i int) bool {
 }
 
 // Queued returns the queue entry of the pending notice, for fillInbox.
-func (p PendingNotice) Queued() Queued {
-	message := newNotice(p.Source, p.Kind, p.Text)
-	message.ID = p.MessageID
-	return queuedNotice(message, p.Number)
-}
+func (p PendingNotice) Queued() Queued { return queuedNotice(p.Message.Clone(), p.Number) }
 
-// newNotice returns a notice Message holding text. The text is kept as it is;
+// newNotice returns a notice Message of parts. Their text is kept as it is, and
 // ForModel writes it into the request as <system:kind>text</system:kind>.
-func newNotice(source models.NoticeSource, kind, text string) models.Message {
+func newNotice(source models.NoticeSource, kind string, parts []models.ContentPart) models.Message {
 	return models.Message{
 		Role:   models.RoleNotice,
-		Parts:  textContent(text),
+		Parts:  parts,
 		Notice: &models.NoticeInfo{Kind: kind, Source: source},
 	}
 }
@@ -137,7 +133,7 @@ func (s *Session) Notice(ctx context.Context, kind, text string) (uint64, error)
 	if ReservedNoticeKind(kind) {
 		return 0, runtimeError(models.CodeInvalidArgument, "Notice", "notice kind "+kind+" is reserved", nil)
 	}
-	return s.queueNotice(ctx, newNotice(models.NoticeSourceService, kind, text))
+	return s.queueNotice(ctx, newNotice(models.NoticeSourceService, kind, textContent(text)))
 }
 
 // noticeError is why message cannot be queued as a notice, or nil: it needs

@@ -153,7 +153,11 @@ func (s *Record) header() core.Header {
 func (s *Record) PendingNotices() []core.PendingNotice {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return slices.Clone(s.notices)
+	waiting := slices.Clone(s.notices)
+	for i := range waiting {
+		waiting[i].Message = waiting[i].Message.Clone()
+	}
+	return waiting
 }
 
 // Compactions returns the compaction history.

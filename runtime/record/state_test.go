@@ -1,6 +1,7 @@
 package record
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 	"time"
@@ -21,7 +22,7 @@ func TestEveryCheckpointHoldsTheWholeState(t *testing.T) {
 		segments:    []int{1, 2},
 		compactions: []core.Compaction{{Segment: 1}},
 		metadata:    map[string]string{"title": "Draft"},
-		notices:     []core.PendingNotice{{MessageID: "n1"}},
+		notices:     []core.PendingNotice{{Message: models.Message{ID: "n1"}}},
 		runs:        4,
 		usage:       models.Usage{InputTokens: 7},
 		lastRunEnd:  at,
@@ -49,5 +50,20 @@ func TestEveryCheckpointHoldsTheWholeState(t *testing.T) {
 		if !ok || !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s gives back %+v, want %+v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// A notice that an earlier version stored has no Message, and none waits for it.
+func TestANoticeWithNoMessageDoesNotWait(t *testing.T) {
+	t.Parallel()
+	var queued core.NoticeQueued
+	if err := json.Unmarshal([]byte(`{"kind":"notice_queued","message_id":"n1","notice_kind":"deploy","source":"service","text":"under way"}`), &queued); err != nil {
+		t.Fatal(err)
+	}
+	var s state
+	s.fold(queued)
+	s.restore(checkpoint{notices: []core.PendingNotice{{Number: 3}}})
+	if len(s.notices) != 0 {
+		t.Errorf("notices that wait = %+v, want none", s.notices)
 	}
 }

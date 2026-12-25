@@ -126,8 +126,8 @@ func OfferSizes(messages []models.Message, pending []core.PendingNotice) map[str
 		}
 	}
 	for _, notice := range pending {
-		if notice.Kind == LetterToolsOffered {
-			add(notice.Text)
+		if tellsOfTools(notice.Message) {
+			add(models.TextOf(notice.Message))
 		}
 	}
 	return sizes

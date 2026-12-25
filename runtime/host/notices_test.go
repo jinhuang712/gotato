@@ -71,7 +71,7 @@ func TestANoticeReachesARunAtItsNextModelCall(t *testing.T) {
 	if len(queued) != 1 || len(committed) != 1 || queued[0].Number != notice.Number || committed[0].Queued != notice.Number {
 		t.Fatalf("notice_queued %+v, notice_committed %+v; the commit must name queue entry %d", queued, committed, notice.Number)
 	}
-	if queued[0].NoticeKind != "order_update" || queued[0].Source != models.NoticeSourceService || string(queued[0].MessageID) != notice.MessageID {
+	if said := queued[0].Message; said.Notice.Kind != "order_update" || said.Notice.Source != models.NoticeSourceService || string(said.ID) != notice.MessageID {
 		t.Fatalf("notice_queued = %+v", queued[0])
 	}
 }
@@ -130,6 +130,36 @@ func TestANoticeBetweenRunsWaitsForTheNextRun(t *testing.T) {
 	}
 }
 
+// What a service puts beside the words of a notice waits with it, also in a
+// fork, and is committed with it. The model reads the words alone.
+func TestANoticeKeepsWhatItSaysToAProgram(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	model := testkit.NewFakeModel(testkit.Text("ok"), testkit.Text("ok"))
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
+	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
+	fact := map[string]string{"order": "42"}
+	parts := []models.ContentPart{{Kind: models.ContentKindText, Text: "Order 42 "}, {Kind: models.ContentKindText, Text: "was delivered.", Metadata: fact}}
+	if _, err := runner.Notice(ctx, host.NoticeRequest{SessionID: s.ID, Kind: "order_update", Parts: parts}); err != nil {
+		t.Fatal(err)
+	}
+	fact["order"] = "changed since"
+	child, err := runner.Fork(ctx, host.ForkRequest{SessionID: s.ID, Clone: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, id := range []string{s.ID, child.ID} {
+		runOn(t, runner, id, "hello")
+		if got := texts(model.Requests()[i].Messages); !equal(got, []string{"user:hello", noticeText("order_update", "Order 42 was delivered.")}) {
+			t.Errorf("request %d = %v", i, got)
+		}
+		_, committed := noticeEvents(t, runner, id)
+		if len(committed) != 1 || len(committed[0].Message.Parts) != 2 || committed[0].Message.Parts[1].Metadata["order"] != "42" {
+			t.Errorf("Session %d committed %+v, want the fact as it was sent", i, committed)
+		}
+	}
+}
+
 func TestNoticeRefusals(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -141,6 +171,9 @@ func TestNoticeRefusals(t *testing.T) {
 		"reserved":   {SessionID: s.ID, Kind: core.NoticeTimeAway, Text: "t"},
 		"not a name": {SessionID: s.ID, Kind: "order update", Text: "t"},
 		"no text":    {SessionID: s.ID, Kind: "k", Text: " "},
+		"empty part": {SessionID: s.ID, Kind: "k", Parts: []models.ContentPart{{Kind: models.ContentKindText}}},
+		"an image":   {SessionID: s.ID, Kind: "k", Parts: []models.ContentPart{{Kind: models.ContentKindImage, Data: []byte("x")}}},
+		"both forms": {SessionID: s.ID, Kind: "k", Text: "t", Parts: models.UserMessage("t").Parts},
 	} {
 		if _, err := runner.Notice(ctx, request); !models.IsCode(err, models.CodeInvalidArgument) || !models.NotRun(err) {
 			t.Errorf("%s: Notice = %v, want invalid_argument, not run", name, err)

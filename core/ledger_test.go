@@ -31,8 +31,8 @@ func checkLedger(t *testing.T, events []Event) (open []models.MessageID) {
 			state[e.MessageID] = "queued"
 			order = append(order, e.MessageID)
 		case NoticeQueued:
-			state[e.MessageID] = "queued"
-			order = append(order, e.MessageID)
+			state[e.Message.ID] = "queued"
+			order = append(order, e.Message.ID)
 		case MessageCommitted:
 			closeOnce(e.Message.ID, "commit")
 		case NoticeCommitted:
@@ -208,7 +208,7 @@ func TestAFailedNoticeCommitKeepsTheNoticesBehindIt(t *testing.T) {
 			seen := recordAll(t, session)
 			texts := map[models.MessageID]string{}
 			for i := range notices {
-				message := newNotice(models.NoticeSourceService, "k", fmt.Sprintf("n%d", i))
+				message := newNotice(models.NoticeSourceService, "k", textContent(fmt.Sprintf("n%d", i)))
 				message.ID = models.MessageID(fmt.Sprintf("notice-%d", i))
 				texts[message.ID] = fmt.Sprintf("n%d", i)
 				if _, err := session.queueNotice(context.Background(), message); err != nil {

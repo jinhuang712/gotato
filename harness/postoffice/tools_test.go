@@ -94,7 +94,7 @@ func TestOfferSizes(t *testing.T) {
 		notice("other", `{"name":"no.tool"}`),
 		notice(LetterToolsOffered, changedToolsText+"\n"+two+"\n"+goneToolsText+"big.*"),
 	}
-	pending := []core.PendingNotice{{Kind: LetterToolsOffered, Text: `{"name":"late.echo"}`}, {Kind: "other", Text: `{"name":"no.tool"}`}}
+	pending := []core.PendingNotice{{Message: notice(LetterToolsOffered, `{"name":"late.echo"}`)}, {Message: notice("other", `{"name":"no.tool"}`)}}
 	want := map[string]int{"fix.echo": len(one+"\n") + len(two+"\n"), "big.*": len("- big has 90 tools"), "late.echo": len(`{"name":"late.echo"}`)}
 	if got := OfferSizes(messages, pending); !maps.Equal(got, want) {
 		t.Errorf("the sizes are %v, want %v", got, want)

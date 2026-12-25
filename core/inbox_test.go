@@ -95,7 +95,7 @@ func TestTheInboxIsReadiedForTheRunThatFollows(t *testing.T) {
 	}
 	limits.MaxSteerMessages, limits.MaxNotices = 1, 1
 	waits.limitTo(limits)
-	notice := newControl(newNotice(models.NoticeSourceService, "k", "n"), MessageSourceNotice)
+	notice := newControl(newNotice(models.NoticeSourceService, "k", textContent("n")), MessageSourceNotice)
 	if rest := waits.refill([]control{notice, notice}); len(rest) != 1 || rest[0].kind != kindNotice {
 		t.Fatalf("refill left out %+v, want the second notice", rest)
 	}

@@ -169,8 +169,13 @@ func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks 
 func closingOf(number int) string { return fmt.Sprintf("Segment %d closed. ", number) }
 
 // TellsOfSegment reports whether a notice is the letter of the Segment.
-func TellsOfSegment(kind, text string, number int) bool {
-	return kind == LetterSegmentClosed && strings.HasPrefix(text, closingOf(number))
+func TellsOfSegment(notice models.Message, number int) bool {
+	return isLetter(notice, LetterSegmentClosed) && strings.HasPrefix(models.TextOf(notice), closingOf(number))
+}
+
+// isLetter reports whether message is a notice of the kind.
+func isLetter(message models.Message, kind string) bool {
+	return message.Notice != nil && message.Notice.Kind == kind
 }
 
 // Table returns every kind of notice, in the order the table lists them.
@@ -294,7 +299,7 @@ const sessionRewoundText = "The conversation went back to this point, and what f
 // or straddled kept, since nothing was left changed, and when the same letter
 // already waits from an earlier time.
 func SessionRewound(sessionID string, kept uint64, waiting []core.PendingNotice, events []core.Event) (Letter, bool) {
-	waits := slices.ContainsFunc(waiting, func(n core.PendingNotice) bool { return n.Kind == LetterSessionRewound })
+	waits := slices.ContainsFunc(waiting, func(n core.PendingNotice) bool { return isLetter(n.Message, LetterSessionRewound) })
 	if waits || !toolRanAfter(events, kept) {
 		return Letter{}, false
 	}

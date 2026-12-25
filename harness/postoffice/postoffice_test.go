@@ -3,6 +3,7 @@ package postoffice_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
@@ -109,7 +110,7 @@ func TestSendHandsTheLetterOnAsWritten(t *testing.T) {
 		t.Fatalf("Send to a Session the runtime refuses: got %v, want the runtime's error", err)
 	}
 	want := host.NoticeRequest{SessionID: "s1", Kind: "k", Text: " as written "}
-	if len(got) != 2 || got[0] != want {
+	if len(got) != 2 || !reflect.DeepEqual(got[0], want) {
 		t.Fatalf("the runtime was handed %+v, want first %+v", got, want)
 	}
 }

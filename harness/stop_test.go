@@ -32,7 +32,7 @@ func (r *rig) stopNotices(id string) int {
 	r.t.Helper()
 	count := 0
 	for _, event := range r.storedOf(id) {
-		if queued, ok := event.(core.NoticeQueued); ok && queued.NoticeKind == stoppedKind {
+		if queued, ok := event.(core.NoticeQueued); ok && queued.Message.Notice.Kind == stoppedKind {
 			count++
 		}
 	}

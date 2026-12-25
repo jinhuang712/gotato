@@ -417,6 +417,8 @@ Package names in the entries are as they were when each change was made, and the
 - Breaking: Nine Instance Events moved from `gotato` to `service` with their kinds (`RunRequested`, `RunWaiting`, `RunRejected`, `SessionFenced`, `LivenessLapsed`, `SessionDeleted`, `SessionLoaded`, `SessionSaved`, `StoreWriteFailed`), and `gotato.UnmarshalEvent` reads their JSON as an `UnknownEvent`.
 - Breaking: A stored Event is sent by the Writer that wrote it, so the publisher given to a `store.Writer` gets every Event the Writer writes, where a live Session sent its stored Events to its Feed itself.
 - Added: `message_dropped` has the why `commit_failed`, for the one message a Run took and could not commit.
+- Breaking: `notice_queued` holds the notice as `message`, the whole Message that `notice_committed` holds too, where it had `message_id`, `notice_kind`, `source` and `text`; `core.PendingNotice` holds it likewise. A notice that waited in a Record written before waits no more.
+- Added: `host.NoticeRequest.Parts` takes a notice in text Parts in place of `Text`, and what your service puts in the Metadata of one stays in the Record and in the Events, also through a fork and a way back, and never reaches the model.
 
 <a id="runtime-changelog-mcp-adapter"></a>
 ### MCP adapter

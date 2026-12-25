@@ -162,16 +162,19 @@ func TestReasoningDeltaIsSentNotStored(t *testing.T) {
 
 // TestEventFieldsAreWrittenOneWay pins the JSON keys that name the same thing
 // the same way on every Event: a Tool is tool_id, a duration is a
-// number with its fraction, and a notice's label does not take the key the
-// Event's kind has.
+// number with its fraction, and a notice that waits is a whole Message, as one
+// that was committed is.
 func TestEventFieldsAreWrittenOneWay(t *testing.T) {
 	t.Parallel()
+	notice := newNotice(models.NoticeSourceService, "order_update", nil)
+	said := map[string]any{"role": "notice", "notice": map[string]any{"kind": "order_update", "source": "service"}}
 	events := []struct {
 		event Event
 		want  map[string]any
 		gone  []string
 	}{
-		{NoticeQueued{NoticeKind: "order_update"}, map[string]any{"kind": "notice_queued", "notice_kind": "order_update"}, []string{"label"}},
+		{NoticeQueued{Message: notice}, map[string]any{"kind": "notice_queued", "message": said}, []string{"notice_kind", "text"}},
+		{NoticeCommitted{Message: notice}, map[string]any{"kind": "notice_committed", "message": said}, nil},
 		{ToolEnded{}, map[string]any{"tool_id": ""}, nil},
 		{ToolResultSpilled{}, map[string]any{"tool_id": ""}, nil},
 		{TurnEnded{ElapsedMS: 1.25}, map[string]any{"elapsed_ms": 1.25}, nil},

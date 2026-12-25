@@ -98,4 +98,4 @@ var (
 
 // newNotice is the core's notice Message, handed over through
 // internal/hostlink in the same way and asserted here.
-var newNotice = hostlink.NewNotice.(func(models.NoticeSource, string, string) models.Message)
+var newNotice = hostlink.NewNotice.(func(models.NoticeSource, string, []models.ContentPart) models.Message)
