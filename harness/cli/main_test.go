@@ -42,6 +42,21 @@ func TestOnePromptPrintsTheAnswerAsText(t *testing.T) {
 	}
 }
 
+// A model may end its Run after its reasoning alone. The line that is printed is
+// empty then, and a note says why.
+func TestAnAnswerWithNoWordsIsToldOf(t *testing.T) {
+	fakeProvider(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		thought := strings.NewReplacer(`{"type":"text","text":""}`, `{"type":"thinking","thinking":""}`,
+			`{"type":"text_delta","text":"pong"}`, `{"type":"thinking_delta","thinking":"nothing to add"}`)
+		_, _ = thought.WriteString(w, reply)
+	})
+	out, notes, err := invoke(context.Background(), "", "--temporary", "--model", model, "ping")
+	if err != nil || out != "\n" || notes != "gotato: the model ended without a reply\n" {
+		t.Errorf("printed %q and said %q with error %v", out, notes, err)
+	}
+}
+
 // With --prompts, each Run of the conversation prints its answer, in order.
 func TestSeveralPromptsPrintOneAnswerEach(t *testing.T) {
 	fakeProvider(t, pong)

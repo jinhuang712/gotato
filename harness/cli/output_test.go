@@ -23,10 +23,12 @@ func renderEvents(t *testing.T, r renderer, events ...core.Event) {
 	}
 }
 
+func noWarning(string) {}
+
 func TestReceiptAfterFailedSecondRun(t *testing.T) {
 	var out bytes.Buffer
 	o := options{format: "json", temporary: true, output: filepath.Join(t.TempDir(), "answer")}
-	r, finish := o.outputFor(&out, "session")
+	r, finish := o.outputFor(&out, "session", noWarning)
 	renderEvents(t, r,
 		core.TextDelta{Text: "partial"},
 		core.ReplyEnded{Message: models.AssistantMessage("first")},
@@ -66,7 +68,7 @@ func TestJSONLWithLastMessage(t *testing.T) {
 	for _, o := range []options{{format: formatJSONL}, {format: formatJSONL, temporary: true}} {
 		var out, want bytes.Buffer
 		o.output = filepath.Join(t.TempDir(), "answer")
-		r, finish := o.outputFor(&out, "session")
+		r, finish := o.outputFor(&out, "session", noWarning)
 		for _, answer := range []string{"first", "last"} {
 			for _, event := range []core.Event{core.TextDelta{Text: answer}, core.RunEnded{Status: core.RunStatusCompleted}} {
 				line, err := core.MarshalEvent(event)
@@ -94,7 +96,7 @@ func TestFailedRunPreservesAnswerFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	r, finish := o.outputFor(&out, "session")
+	r, finish := o.outputFor(&out, "session", noWarning)
 	renderEvents(t, r, core.TextDelta{Text: "partial"}, core.RunEnded{Status: core.RunStatusCanceled})
 	if err := finish(errInterrupted); !errors.Is(err, errInterrupted) {
 		t.Fatal(err)
@@ -105,7 +107,7 @@ func TestFailedRunPreservesAnswerFile(t *testing.T) {
 func TestReceiptReportsFileFailure(t *testing.T) {
 	var out bytes.Buffer
 	o := options{format: "json", output: t.TempDir()}
-	r, finish := o.outputFor(&out, "session")
+	r, finish := o.outputFor(&out, "session", noWarning)
 	renderEvents(t, r, core.TextDelta{Text: "done"}, core.RunEnded{Status: core.RunStatusCompleted})
 	err := finish(nil)
 	if err == nil {
@@ -120,7 +122,7 @@ func TestReceiptReportsFileFailure(t *testing.T) {
 func TestReceiptDistinguishesTimeoutFromInterruption(t *testing.T) {
 	var out bytes.Buffer
 	o := options{format: "json"}
-	_, finish := o.outputFor(&out, "session")
+	_, finish := o.outputFor(&out, "session", noWarning)
 	err := finish(context.DeadlineExceeded)
 	var got receipt
 	if !errors.Is(err, context.DeadlineExceeded) || json.Unmarshal(out.Bytes(), &got) != nil || got.Status != core.RunStatusDeadlineExceeded {
@@ -130,7 +132,7 @@ func TestReceiptDistinguishesTimeoutFromInterruption(t *testing.T) {
 
 func TestInterruptKeepsItsCauseWhenCleanupTimesOut(t *testing.T) {
 	var out bytes.Buffer
-	_, finish := (&options{format: "json"}).outputFor(&out, "id")
+	_, finish := (&options{format: "json"}).outputFor(&out, "id", noWarning)
 	err := finish(errors.Join(errInterrupted, context.DeadlineExceeded))
 	var got receipt
 	if exitCode(err) != exitInterrupted || json.Unmarshal(out.Bytes(), &got) != nil || got.Status != core.RunStatusCanceled {

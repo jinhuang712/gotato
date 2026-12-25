@@ -403,6 +403,7 @@ Control+C exits 130 in every operation, such as a sign-in that is stopped; only 
 `gotato session history` shows a message as its sender wrote it, without the lines and the frame that the harness adds for the model.
 
 A command whose Daemon ends during its Run finds or starts another one and says how the Run ended, or ends with an error when there is none. It waited for good and said nothing.
+- Added: `gotato` notes on stderr that the model ended without a reply, when it prints an empty answer as text.
 
 <a id="harness-changelog-model"></a>
 ### Model

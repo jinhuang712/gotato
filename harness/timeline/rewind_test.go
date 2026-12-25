@@ -136,6 +136,9 @@ func TestAMessageSaysWhetherItStartedItsRun(t *testing.T) {
 	})
 	want := map[models.MessageID]bool{"a": true, "b": false, "c": true, "d": false}
 	for _, item := range s.Items() {
+		if item.Kind != timeline.ItemUser {
+			continue
+		}
 		if starts, ok := want[item.Message]; !ok || item.StartsRun != starts {
 			t.Errorf("message %q started its Run: %v, want %v", item.Message, item.StartsRun, starts)
 		}

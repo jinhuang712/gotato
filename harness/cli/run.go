@@ -89,7 +89,7 @@ func (inv invocation) follow(ctx context.Context, o *options) (err error) {
 	if err != nil {
 		return err
 	}
-	render, finish := o.outputFor(inv.out, session)
+	render, finish := o.outputFor(inv.out, session, inv.warn)
 	if o.title != "" && !o.fork {
 		if err := c.Rename(ctx, session, o.title); err != nil {
 			return finish(err)
@@ -136,10 +136,15 @@ func (inv invocation) sayProblems(ctx context.Context, c *client.Client, workspa
 		return
 	}
 	for _, problem := range catalog.Problems {
-		if inv.jsonErrors {
-			_ = json.NewEncoder(inv.notes).Encode(map[string]string{"kind": "warning", "message": problem.String()})
-		} else {
-			fmt.Fprintln(inv.notes, "gotato:", problem)
-		}
+		inv.warn(problem.String())
 	}
+}
+
+// warn writes to notes what does not fail the command, as one line.
+func (inv invocation) warn(message string) {
+	if inv.jsonErrors {
+		_ = json.NewEncoder(inv.notes).Encode(map[string]string{"kind": "warning", "message": message})
+		return
+	}
+	fmt.Fprintln(inv.notes, "gotato:", message)
 }

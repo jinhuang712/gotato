@@ -33,12 +33,16 @@ func noticeLine(it *timeline.Item) {
 	})
 }
 
-// runEndLine builds what is said when a Run did not complete: a quiet line for
-// a Run the person stopped, and a red block that says why one failed, with
-// what the provider answered.
+// runEndLine builds what is said of a Run that gave no answer: a quiet line for
+// one the person stopped and for one whose model said nothing, and a red block
+// that says why one failed, with what the provider answered.
 func runEndLine(it *timeline.Item) {
-	if it.Status == core.RunStatusCanceled {
+	switch it.Status {
+	case core.RunStatusCanceled:
 		rule("Stopped")
+		return
+	case core.RunStatusCompleted:
+		rule("Ended without a reply")
 		return
 	}
 	text := failureText(contract.LastRun{Status: string(it.Status), Error: string(it.Cause)})

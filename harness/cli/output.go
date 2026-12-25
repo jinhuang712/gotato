@@ -47,16 +47,18 @@ type runOutput struct {
 	reply     strings.Builder
 	completed bool
 	result    receipt
+	warn      func(message string)
 }
 
 func (o *options) renderer(out io.Writer) renderer {
-	r, _ := o.outputFor(out, "")
+	r, _ := o.outputFor(out, "", func(string) {})
 	return r
 }
 
 // outputFor returns the live renderer and the final write once the watch stops.
-func (o *options) outputFor(out io.Writer, session string) (renderer, func(error) error) {
-	r := &runOutput{out: out, format: o.format, path: o.output,
+// warn takes what a reader of the text alone would miss.
+func (o *options) outputFor(out io.Writer, session string, warn func(message string)) (renderer, func(error) error) {
+	r := &runOutput{out: out, format: o.format, path: o.output, warn: warn,
 		result: receipt{SessionID: session, Temporary: o.temporary, Runs: []runReceipt{}},
 	}
 	return r, r.finish
@@ -116,6 +118,9 @@ func (r *runOutput) end(e core.RunEnded) error {
 		})
 	default:
 		if completed {
+			if answer == "" {
+				r.warn("the model ended without a reply")
+			}
 			_, err := fmt.Fprintln(r.out, answer)
 			return err
 		}

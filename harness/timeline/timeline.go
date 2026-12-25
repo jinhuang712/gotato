@@ -90,8 +90,8 @@ type Item struct {
 	// Why says what a compaction Item was done for.
 	Why core.CompactionWhy
 	// Status and Cause say how a run_end Item's Run ended, and Error what its
-	// error said, such as a provider's answer. Only a Run that did not
-	// complete makes one.
+	// error said, such as a provider's answer. Only a Run that did not complete
+	// makes one, and one that completed with no word to the person.
 	Status core.RunStatus
 	Cause  models.ErrorCode
 	Error  string

@@ -2,6 +2,7 @@ package timeline
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -212,10 +213,30 @@ func (s *State) runEnded(e core.RunEnded) {
 	s.run.Status = e.Status
 	s.run.Turns = int(e.Turns)
 	s.run.ToolCalls = int(e.ToolCalls)
-	if e.Status != core.RunStatusCompleted {
+	if e.Status != core.RunStatusCompleted || s.unanswered() {
 		s.add(&Item{Kind: ItemRunEnd, At: e.Time, Status: e.Status, Cause: e.Cause, Error: e.Error},
 			"run_end:"+keyOf(string(e.RunID), e.Number))
 	}
+}
+
+// unanswered reports whether the model said nothing since the person wrote, in
+// a Run that ends.
+func (s *State) unanswered() bool {
+	for _, it := range slices.Backward(s.items) {
+		switch it.Kind {
+		case ItemUser:
+			if it.From == nil {
+				return true
+			}
+		case ItemReply:
+			if strings.TrimSpace(it.Text) != "" {
+				return false
+			}
+		case ItemRunEnd:
+			return false
+		}
+	}
+	return false
 }
 
 func (s *State) messageCommitted(e core.MessageCommitted) {
