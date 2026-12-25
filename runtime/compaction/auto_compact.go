@@ -213,20 +213,17 @@ func (a *AutoCompactor) compacting(pending core.PendingTurn, why core.Compaction
 	call := compacting{
 		Compactor: a.compactor, store: a.store, limits: a.limits, why: why,
 		keepLastTurn: true, inRun: pending.RunID, cacheKey: pending.Request.CacheKey,
+		context: pending.RequestFor,
 	}
 	if pending.Turn == 1 {
 		call.currentRun = pending.RunID
 	}
 	if !pending.Overflow && why != core.CompactionWhyOverflow {
-		// A Recap read from the request the Run is about to send is read from
-		// the provider's cache.
-		call.context = func(context.Context) (models.ModelRequest, error) { return pending.Request, nil }
 		return call
 	}
-	// That request is the one just refused, and a Recap is asked for with what
-	// fits of it. Its room is what the refusal leaves, so no Recap has a say in
-	// the budget.
-	call.refused = &pending.Request
+	// The room of a Recap is what the refusal leaves, so none has a say in the
+	// budget.
+	call.refused = true
 	call.limits.fixed = true
 	if limit := refusalLimit(pending.Refusal); pending.Overflow && limit > 0 {
 		call.limits.budget = min(call.limits.budget, limit)

@@ -85,9 +85,13 @@ func (t *turn) prepare(refused *models.RuntimeError) (changed bool, failure *mod
 		Transcript: r.s.history.transcript,
 		RunStart:   r.first,
 		Request:    t.request.request,
-		Overflow:   refused != nil,
-		Refusal:    asError(refused),
-		Flush:      func(ctx context.Context) error { return asError(r.s.flush(ctx)) },
+		RequestFor: func(ctx context.Context, messages []models.Message) (models.ModelRequest, error) {
+			built, failure := r.s.assembleTurn(ctx, r.id, r.turn, messages)
+			return built.request, asError(failure)
+		},
+		Overflow: refused != nil,
+		Refusal:  asError(refused),
+		Flush:    func(ctx context.Context) error { return asError(r.s.flush(ctx)) },
 	})
 	if failure != nil || !changed {
 		return false, failure
@@ -109,7 +113,10 @@ func (t *turn) prepare(refused *models.RuntimeError) (changed bool, failure *mod
 // build makes the request of the Turn from the Transcript as it stands.
 func (t *turn) build() (failure *models.RuntimeError) {
 	r := t.run
-	t.request, failure = r.s.assembleTurn(r.ctx, r.id, r.turn)
+	messages, failure := r.s.history.messages()
+	if failure == nil {
+		t.request, failure = r.s.assembleTurn(r.ctx, r.id, r.turn, messages)
+	}
 	return failure
 }
 

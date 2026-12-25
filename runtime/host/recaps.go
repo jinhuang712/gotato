@@ -34,37 +34,24 @@ type recapCall struct {
 	err    error
 }
 
-// recapAbout is what a Recap is about: the Segment it ends, the last Message
-// that closes and the Messages since the last Checkpoint, which the writer was
-// shown; or the Segments of a merge with their place in the log.
+// recapAbout is what a Recap is about: the Segment it ends and the last Message
+// that closes; or the Segments of a merge with their place in the log.
 type recapAbout struct {
 	segment int
-	shown   []models.MessageID
 	closed  models.MessageID
 	merged  []int
 	at      uint64
 }
 
-// serves says that a Recap about a can end what b asks for: the writer was
-// shown all that b closes, and the Session has not gone back since.
-func (a recapAbout) serves(b recapAbout) bool {
-	if a.segment != b.segment || !slices.Equal(a.merged, b.merged) || a.at != b.at {
-		return false
-	}
-	if len(a.merged) > 0 {
-		return true
-	}
-	// [DATA-LOSS] a Recap written before later Messages never stands for them.
-	return len(a.shown) > 0 && slices.Contains(a.shown, b.closed) && slices.Contains(b.shown, a.shown[len(a.shown)-1])
+// is says that a and b are the same.
+// [DATA-LOSS] a Recap of fewer Messages never stands for those that close.
+func (a recapAbout) is(b recapAbout) bool {
+	return a.segment == b.segment && a.closed == b.closed && a.at == b.at && slices.Equal(a.merged, b.merged)
 }
 
-// aboutSegment is what the Recap of request is about, in a Session with the
-// Messages stretch since its last Checkpoint.
-func aboutSegment(request compaction.RecapRequest, stretch []models.Message) recapAbout {
+// aboutSegment is what the Recap of request is about.
+func aboutSegment(request compaction.RecapRequest) recapAbout {
 	about := recapAbout{segment: request.Segment}
-	for _, message := range stretch {
-		about.shown = append(about.shown, message.ID)
-	}
 	if n := len(request.Closed); n > 0 {
 		about.closed = request.Closed[n-1].ID
 	}
@@ -82,7 +69,7 @@ func aboutMerge(segments []core.Segment) recapAbout {
 }
 
 // ask returns the answer of write for the Session id: that of the call under
-// way when it serves about, else of a new one. The call outlives ctx, and the
+// way when it is about the same, else of a new one. The call outlives ctx, and the
 // next ask or drop finds it.
 func (c *recaps) ask(ctx context.Context, id string, about recapAbout, write func(context.Context) (models.Message, error)) (models.Message, error) {
 	c.mu.Lock()
@@ -92,7 +79,7 @@ func (c *recaps) ask(ctx context.Context, id string, about recapAbout, write fun
 		return models.Message{}, err
 	}
 	call := c.calls[id]
-	if call == nil || !call.about.serves(about) {
+	if call == nil || !call.about.is(about) {
 		if call != nil {
 			call.cancel()
 		}
@@ -149,6 +136,17 @@ func (c *recaps) use(id string) (done func()) {
 	}
 }
 
+// closing is the last Message that the Recap under way for the Session id says
+// closes, empty when there is none.
+func (c *recaps) closing(id string) models.MessageID {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if call := c.calls[id]; call != nil {
+		return call.about.closed
+	}
+	return ""
+}
+
 // drop ends the Session's call, for which no compaction is due, unless somebody
 // uses the Session: that one drops it in turn.
 func (c *recaps) drop(id string) {
@@ -161,11 +159,13 @@ func (c *recaps) drop(id string) {
 }
 
 // carry returns compactor with a Recap writer whose call outlives a canceled
-// compaction of the Session rec keeps.
+// compaction of the Session rec keeps, and a Cutter that has the next compaction
+// close what that call is about.
 func (c *recaps) carry(compactor compaction.Compactor, rec *record.Record) compaction.Compactor {
 	if compactor.Recap == nil {
 		return compactor
 	}
+	compactor.Cut = carriedCut{Cutter: cutterOf(compactor), calls: c, rec: rec}
 	carried := carriedRecap{RecapWriter: compactor.Recap, calls: c, rec: rec}
 	compactor.Recap = carried
 	if merger, ok := carried.RecapWriter.(compaction.MergeRecapWriter); ok {
@@ -184,7 +184,7 @@ type carriedRecap struct {
 
 // WriteRecap implements compaction.RecapWriter.
 func (w carriedRecap) WriteRecap(ctx context.Context, request compaction.RecapRequest) (models.Message, error) {
-	return w.calls.ask(ctx, w.rec.ID(), aboutSegment(request, w.rec.Tail()), func(ctx context.Context) (models.Message, error) {
+	return w.calls.ask(ctx, w.rec.ID(), aboutSegment(request), func(ctx context.Context) (models.Message, error) {
 		return w.RecapWriter.WriteRecap(ctx, request)
 	})
 }
@@ -203,5 +203,33 @@ func (w carriedMerge) WriteMergeRecap(ctx context.Context, request compaction.Me
 	})
 }
 
+// carriedCut is a Cutter that cuts where the Recap under way ends, if there is
+// one, so the Segment that takes it closes what it tells.
+type carriedCut struct {
+	compaction.Cutter
+
+	calls *recaps
+	rec   *record.Record
+}
+
+// cutterOf is compactor's Cutter, or the default when it names none.
+func cutterOf(compactor compaction.Compactor) compaction.Cutter {
+	if compactor.Cut == nil {
+		return compaction.TailBudget{}
+	}
+	return compactor.Cut
+}
+
+// Cut implements compaction.Cutter.
+func (w carriedCut) Cut(stretch []models.Message, info compaction.CutInfo) int {
+	if closed := w.calls.closing(w.rec.ID()); closed != "" {
+		if i := slices.IndexFunc(stretch, func(m models.Message) bool { return m.ID == closed }); i >= 0 {
+			return i + 1
+		}
+	}
+	return w.Cutter.Cut(stretch, info)
+}
+
+var _ compaction.Cutter = carriedCut{}
 var _ compaction.RecapWriter = carriedRecap{}
 var _ compaction.MergeRecapWriter = carriedMerge{}

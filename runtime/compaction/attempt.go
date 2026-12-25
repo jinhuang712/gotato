@@ -3,6 +3,7 @@ package compaction
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 
@@ -116,21 +117,24 @@ func (a attempt) ask(ctx context.Context, writer RecapWriter, write func(context
 	return out, nil
 }
 
-// writeRecap asks the Compactor's writer for the Recap of the closed Messages.
-// next builds the request a model writes it after; nil means there is none.
-func (a attempt) writeRecap(ctx context.Context, closed []models.Message, next func(context.Context) (models.ModelRequest, error)) (recapOutcome, error) {
+// writeRecap asks the Compactor's writer for the Recap of the first cut Messages
+// of r's tail. The request a model writes it after ends with them, so the Recap
+// tells nothing of what stays, and a prompt that waits for its reply is not
+// answered in its place.
+func (a attempt) writeRecap(ctx context.Context, r reading, cut int) (recapOutcome, error) {
 	if a.Recap == nil {
 		return recapOutcome{name: recapNone}, nil
 	}
+	closed := r.tail[:cut]
 	from, _, _ := stamps(closed, a.store.Position)
 	request := RecapRequest{
 		Segment: a.store.NextSegment(), Closed: cloneAll(closed), From: from, Location: a.Location,
-		SegmentBudgetTokens: a.limits.advice(), afterRefusal: a.refused != nil,
+		SegmentBudgetTokens: a.limits.advice(), afterRefusal: a.refused,
 	}
 	suggested := 0
 	out, err := a.ask(ctx, a.Recap, func(ctx context.Context) (models.Message, error) {
-		if next != nil {
-			built, err := next(ctx)
+		if a.context != nil {
+			built, err := a.context(ctx, slices.Concat(flatten(r.segments), closed))
 			request.Context = &built
 			if err != nil {
 				return models.Message{}, err

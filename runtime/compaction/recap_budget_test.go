@@ -78,7 +78,7 @@ func TestAutoCompactionAppliesAdviceToOneCloseAndMerge(t *testing.T) {
 		}),
 	})
 	for _, run := range []models.RunID{"next", "later"} {
-		if _, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: run, Turn: 1, Request: models.ModelRequest{Messages: f.rec.Messages()}}); err != nil {
+		if _, err := auto.PrepareTurn(f.ctx, core.PendingTurn{RunID: run, Turn: 1, Request: models.ModelRequest{Messages: f.rec.Messages()}, RequestFor: f.contextOf(nil)}); err != nil {
 			t.Fatal(err)
 		}
 	}

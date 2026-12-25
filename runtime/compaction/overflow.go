@@ -2,19 +2,16 @@ package compaction
 
 import (
 	"context"
-	"slices"
 
-	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // closeRefused goes on with a, the attempt that began, and closes the first
 // target Messages of r's tail after the provider refused the request as too
-// long. It cuts the kept tail off that request, so that a Recap is asked for on
-// the cached prefix, and when the provider still refuses, moves the cut back
-// along Turn boundaries. What such a cut leaves of the target is closed next,
-// in chunks of the size that passed, so the tail after the target stays whole.
-// Only when no earlier Turn is left does the Segment go without a Recap.
+// long. When the provider refuses the request for their Recap too, it moves the
+// cut back along Turn boundaries. What such a cut leaves of the target is closed
+// next, in chunks of the size that passed, so the tail after the target stays
+// whole. Only when no earlier Turn is left does the Segment go without a Recap.
 func (c compacting) closeRefused(ctx context.Context, a attempt, r reading, target int) (Result, error) {
 	all := r.messages()
 	safe := 0
@@ -72,8 +69,7 @@ func smallerBudget(current, safe int) int {
 func (a attempt) retreat(ctx context.Context, r reading, start int) (int, recapOutcome, error) {
 	elapsed := 0.0
 	for cut := start; ; {
-		trimmed := trimRequest(*a.refused, slices.Concat(flatten(r.segments), r.tail[:cut]))
-		recap, err := a.writeRecap(ctx, r.tail[:cut], func(context.Context) (models.ModelRequest, error) { return trimmed, nil })
+		recap, err := a.writeRecap(ctx, r, cut)
 		if err != nil {
 			return 0, recapOutcome{}, err
 		}
@@ -118,31 +114,4 @@ func turnWithin(stretch []models.Message, last, budget int) int {
 		}
 	}
 	return best
-}
-
-// trimRequest builds a ModelRequest that keeps base's system prompt,
-// tools, cache key and sampling, but replaces its Messages with the model-ready
-// form of messages and adjusts any message cache breakpoint to the new end.
-func trimRequest(base models.ModelRequest, messages []models.Message) models.ModelRequest {
-	req := base
-	req.Messages = core.ForModel(messages)
-	req.CacheBreakpoints = trimBreakpoints(base.CacheBreakpoints, len(req.Messages))
-	return req
-}
-
-func trimBreakpoints(src []models.CacheBreakpoint, n int) []models.CacheBreakpoint {
-	if len(src) == 0 {
-		return nil
-	}
-	out := make([]models.CacheBreakpoint, 0, len(src))
-	for _, bp := range src {
-		if bp.After == models.CacheAnchorAfterMessage {
-			if n == 0 {
-				continue
-			}
-			bp.Index = n - 1
-		}
-		out = append(out, bp)
-	}
-	return out
 }

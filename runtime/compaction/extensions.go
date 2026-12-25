@@ -297,8 +297,8 @@ type RecapRequest struct {
 	// Location (UTC when nil).
 	From     time.Time
 	Location *time.Location
-	// Context is the request the next model call would send for the Session
-	// as it is now: the same instruction, tools, Messages and cache hints. A
+	// Context is the request a model call would send for the Session up to the
+	// last of Closed: the same instruction, tools, Messages and cache hints. A
 	// writer that asks a model builds its request from it, so the provider
 	// reads the prefix from its cache. Nil when the caller supplied none
 	// (compaction.WithRecapContext).
@@ -306,9 +306,8 @@ type RecapRequest struct {
 	// SegmentBudgetTokens is the automatic limit for all Segments together
 	// in provider tokens. Zero means the budget is fixed for this close.
 	SegmentBudgetTokens int
-	// afterRefusal says that the provider refused the request Context was cut
-	// from as too long. A writer that wraps a ModelRecap passes the RecapRequest
-	// on whole.
+	// afterRefusal says that the provider refused the Session's next request as
+	// too long. A writer that wraps a ModelRecap passes the RecapRequest on whole.
 	afterRefusal bool
 }
 

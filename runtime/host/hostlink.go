@@ -52,6 +52,7 @@ var (
 	publish         = hostlink.Publish.(func(*core.Feed, core.Event))
 	publishLabeled  = hostlink.PublishLabeled.(func(*core.Feed, core.Event, string))
 
+	requestFor           = hostlink.RequestFor.(func(*core.Session, context.Context, []models.Message) (models.ModelRequest, error))
 	queueNotice          = hostlink.QueueNotice.(func(context.Context, *core.Session, models.Message) (uint64, error))
 	subscribeVerify      = hostlink.SubscribeVerify.(func(func(context.Context) error) core.SubscribeOption)
 	subscribeLabelFilter = hostlink.SubscribeLabelFilter.(func(func(core.Event, string) bool) core.SubscribeOption)

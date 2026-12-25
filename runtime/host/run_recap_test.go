@@ -156,7 +156,9 @@ func TestTheModelsRecapIsOffUnlessTheAgentTurnsItOn(t *testing.T) {
 	}
 }
 
-func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T) {
+// An Agent turns the model's Recap on, and the request for it is the start of
+// the next call's, byte for byte, so the provider has it in its cache.
+func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheCachedPrefix(t *testing.T) {
 	t.Parallel()
 	model := recapModel()
 	agent := profile.AgentProfile{Name: "ops", Model: model, Instruction: "be brief", Compact: compaction.Compactor{Recap: compaction.ModelRecap{}}}
@@ -175,14 +177,18 @@ func TestAnAgentTurnsTheModelsRecapOnAndItAsksOnTheNextCallsContext(t *testing.T
 	if len(sent) != 1 {
 		t.Fatalf("asks = %d", len(sent))
 	}
-	n := len(before.Request.Messages)
-	prefix := sent[0]
-	prefix.Messages = prefix.Messages[:n]
-	prefix.Sampling.MaxTokens = before.Request.Sampling.MaxTokens
-	want, _ := json.Marshal(before.Request)
+	n := result.Compaction.ReplacedMessages
+	if len(sent[0].Messages) != n+1 || n >= len(before.Request.Messages) {
+		t.Fatalf("the Recap's request holds %d Messages for the %d that close of %d", len(sent[0].Messages), n, len(before.Request.Messages))
+	}
+	next, prefix := before.Request, sent[0]
+	next.Messages, prefix.Messages = next.Messages[:n], prefix.Messages[:n]
+	next.CacheBreakpoints[len(next.CacheBreakpoints)-1].Index = n - 1
+	prefix.Sampling.MaxTokens = next.Sampling.MaxTokens
+	want, _ := json.Marshal(next)
 	got, _ := json.Marshal(prefix)
-	if !bytes.Equal(want, got) || len(sent[0].Messages) != n+1 {
-		t.Fatalf("the Recap's request does not start with the next call's request:\n got %s\nwant %s", got, want)
+	if !bytes.Equal(want, got) {
+		t.Fatalf("the Recap's request is not the start of the next call's:\n got %s\nwant %s", got, want)
 	}
 	if sent[0].CacheKey == "" || sent[0].CacheKey != before.Request.CacheKey {
 		t.Errorf("cache key = %q, want %q", sent[0].CacheKey, before.Request.CacheKey)

@@ -129,6 +129,10 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: The request for a Recap is sent again when its reply breaks off, as that of a Turn is, and `model_retried` tells of each time it is sent again, with no Run; a cut reply cost the Segment its Recap, and a wait for a busy provider was told nowhere.
 - Changed: `recap_error_text` says why a reply is no Recap, such as that it has no heading `## What happened`. It said only that the reply is not a valid Recap.
 - Changed: A Recap is what the reply says under the five headings. A word before the first or a heading of the model's own is left out; either one cost the Segment its Recap, and a merge the whole merge.
+- Breaking: The request for a Recap ends with the last Message that closes, where it held the kept tail too, so a model no longer answers a prompt that waits in the place of the Recap. `RecapRequest.Context` is that request, and the func of `compaction.WithRecapContext` is given the Messages to build it for.
+- Added: `core.PendingTurn.RequestFor` builds the request the Turn would send if the Transcript held the given Messages.
+- Fixed: After a refusal as too long, the Recap is asked for on a request that the Agent's `ContextBuilder` and Extensions lay out. It was made of the stored Messages, so words that a team hides from the model were in it.
+- Changed: When a message cancels a compaction and its Run takes the Recap under way, it closes the Messages that Recap tells of. The cut could move past them.
 
 <a id="runtime-changelog-go"></a>
 ### Go

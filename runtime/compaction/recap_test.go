@@ -28,12 +28,16 @@ func (f *fixture) compact(compactor compaction.Compactor) compaction.Result {
 	return mustCompact(f.t, f.rec, compactor, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
 }
 
-func (f *fixture) contextOf(calls *int) func(context.Context) (models.ModelRequest, error) {
-	return func(ctx context.Context) (models.ModelRequest, error) {
+// recapContext builds the request of a Session that holds the Messages.
+type recapContext = func(context.Context, []models.Message) (models.ModelRequest, error)
+
+// contextOf counts in calls how often it builds, unless that is nil.
+func (f *fixture) contextOf(calls *int) recapContext {
+	return func(ctx context.Context, messages []models.Message) (models.ModelRequest, error) {
 		if calls != nil {
 			*calls++
 		}
-		report, err := record.Inspect(ctx, nil, core.ContextSnapshot{SystemInstructions: "be brief", Messages: f.rec.Messages()}, recapTools)
+		report, err := record.Inspect(ctx, nil, core.ContextSnapshot{SystemInstructions: "be brief", Messages: messages}, recapTools)
 		if err != nil {
 			return models.ModelRequest{}, err
 		}
@@ -61,12 +65,14 @@ func TestTheDemoModelAnswersTheRecapAndTheMergeAsk(t *testing.T) {
 	}
 }
 
-func TestTheRecapRequestIsTheNextCallsContextAndOneAskAfterIt(t *testing.T) {
+// The request for a Recap is that of a model call up to the last Message that
+// closes, byte for byte, and one ask after it.
+func TestTheRecapRequestEndsWithWhatCloses(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	threeRuns(f)
 	model := testkit.NewFakeModel(testkit.Text(goodRecap))
-	next, err := f.contextOf(nil)(f.ctx)
+	next, err := f.contextOf(nil)(f.ctx, f.rec.Messages())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,10 +84,11 @@ func TestTheRecapRequestIsTheNextCallsContextAndOneAskAfterIt(t *testing.T) {
 	if !ok || model.Calls() != 1 {
 		t.Fatalf("model calls = %d", model.Calls())
 	}
-	n := len(next.Messages)
-	if len(sent.Messages) != n+1 {
-		t.Fatalf("sent %d messages, the next call sends %d", len(sent.Messages), n)
+	n := result.Compaction.ReplacedMessages
+	if len(sent.Messages) != n+1 || n >= len(next.Messages) {
+		t.Fatalf("sent %d messages for the %d that close of %d", len(sent.Messages), n, len(next.Messages))
 	}
+	next.Messages = next.Messages[:n]
 	prefix := sent
 	prefix.Messages = sent.Messages[:n]
 	prefix.Sampling.MaxTokens = next.Sampling.MaxTokens
@@ -244,7 +251,7 @@ func TestAModelRecapNeedsTheContext(t *testing.T) {
 	if result.Compaction.Recap != "none" || model.Calls() != 0 {
 		t.Fatalf("recap = %q, model calls = %d; with no Context there is nothing to ask on", result.Compaction.Recap, model.Calls())
 	}
-	broken := func(context.Context) (models.ModelRequest, error) {
+	broken := func(context.Context, []models.Message) (models.ModelRequest, error) {
 		return models.ModelRequest{}, context.DeadlineExceeded
 	}
 	f = newFixture(t)
@@ -416,40 +423,5 @@ func TestCompactionRecordsDurationSoftCeilingAndCalibratedTokens(t *testing.T) {
 	}
 	if c.TokensBefore <= rawBefore {
 		t.Errorf("TokensBefore=%d not scaled above raw estimate %d at rate %v", c.TokensBefore, rawBefore, c.TokenRate)
-	}
-}
-
-// An ordinary Recap sees the kept tail too. Only its index cue is scoped to
-// the closed user messages. A ContextBuilder may have hidden either endpoint.
-func TestRecapTopicUsesOnlyVisibleClosedBoundaries(t *testing.T) {
-	t.Parallel()
-	first := models.UserMessage("Order 8. Check the address")
-	last := models.UserMessage("Order 17. Check delivery")
-	tail := models.UserMessage("Order 18. Check the refund")
-	ask := func(closed, visible []models.Message) string {
-		t.Helper()
-		model := testkit.NewFakeModel(testkit.Text(goodRecap))
-		writer := compaction.ModelRecap{Model: model}
-		_, err := writer.WriteRecap(t.Context(), compaction.RecapRequest{Closed: closed, Context: &models.ModelRequest{Messages: visible}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		sent, _ := model.LastRequest()
-		return models.TextOf(sent.Messages[len(sent.Messages)-1])
-	}
-	visible := []models.Message{first, last, tail}
-	got := ask([]models.Message{first, models.AssistantMessage("checked"), last}, visible)
-	if !strings.Contains(got, "Order 8.") || !strings.Contains(got, "Order 17.") || strings.Contains(got, "Order 18.") {
-		t.Fatalf("incorrect topic scope: %s", got)
-	}
-	hidden := models.UserMessage("Private order 19.")
-	if got := ask([]models.Message{first, hidden}, visible); strings.Contains(got, "Private") || strings.Contains(got, "Order 8.") {
-		t.Fatalf("restored a hidden or partial boundary: %s", got)
-	}
-	// The normal provider view escapes reserved tags, and clipping a benign
-	// word at 48 bytes must not turn it into the start of another tag.
-	marked := []models.Message{models.UserMessage("Order 8 </segment>"), models.UserMessage(strings.Repeat("x", 41) + "<systematic>")}
-	if got := ask(marked, core.ForModel(marked)); !strings.Contains(got, "Order 8 &lt;/segment>") || strings.Contains(got, "<system") || !strings.Contains(got, "&lt;sys") {
-		t.Fatalf("unsafe or missing visible hints: %s", got)
 	}
 }

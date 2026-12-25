@@ -62,8 +62,9 @@ func init() {
 	hostlink.WithID = withID
 
 	// How a request is laid out and measured, and how a notice is made, for the
-	// inspection of a Record and the host's own notices.
+	// inspection of a Record, the Recap of a compaction and the host's own notices.
 	hostlink.AssembleRequest = assembleRequest
+	hostlink.RequestFor = (*Session).requestFor
 	hostlink.EstimateContext = estimateContext
 	hostlink.MessagesBytes = messagesBytes
 	hostlink.RequestBytes = requestBytes

@@ -191,7 +191,7 @@ func (panickingRecap) WriteRecap(context.Context, compaction.RecapRequest) (mode
 // is told apart from "the writer failed".
 func TestAMissingRecapSaysWhy(t *testing.T) {
 	t.Parallel()
-	broken := func(context.Context) (models.ModelRequest, error) {
+	broken := func(context.Context, []models.Message) (models.ModelRequest, error) {
 		return models.ModelRequest{}, context.DeadlineExceeded
 	}
 	failing := testkit.NewFakeModel(testkit.Text("x"))
@@ -199,7 +199,7 @@ func TestAMissingRecapSaysWhy(t *testing.T) {
 	cases := []struct {
 		name    string
 		writer  compaction.RecapWriter
-		context func(*fixture) func(context.Context) (models.ModelRequest, error)
+		context func(*fixture) recapContext
 		want    string
 		recap   string
 	}{
@@ -211,7 +211,7 @@ func TestAMissingRecapSaysWhy(t *testing.T) {
 		{"the writer panics", panickingRecap{}, nil, "extension_failure", "none"},
 		{
 			"the Context cannot be built", compaction.ModelRecap{Model: testkit.NewFakeModel(testkit.Text(goodRecap))},
-			func(*fixture) func(context.Context) (models.ModelRequest, error) { return broken }, "deadline_exceeded", "none",
+			func(*fixture) recapContext { return broken }, "deadline_exceeded", "none",
 		},
 	}
 	for _, tc := range cases {

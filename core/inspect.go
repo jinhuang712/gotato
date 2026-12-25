@@ -32,6 +32,17 @@ type ContextInspection struct {
 // a Run. A ContextTransformer whose output depends on the Run or the Turn, or a
 // ToolSource that changes during a Run, makes a later Turn differ.
 func (s *Session) InspectContext(ctx context.Context) (ContextInspection, error) {
+	return s.inspect(ctx, s.history.messages)
+}
+
+// requestFor is the Request of InspectContext if the Transcript held messages.
+func (s *Session) requestFor(ctx context.Context, messages []models.Message) (models.ModelRequest, error) {
+	inspection, err := s.inspect(ctx, func() ([]models.Message, *models.RuntimeError) { return messages, nil })
+	return inspection.Request, err
+}
+
+// inspect is InspectContext for a Transcript that holds what read returns.
+func (s *Session) inspect(ctx context.Context, read func() ([]models.Message, *models.RuntimeError)) (ContextInspection, error) {
 	if err := ctx.Err(); err != nil {
 		return ContextInspection{}, runtimeError(codeForContext(err), "InspectContext", "context ended", err)
 	}
@@ -50,7 +61,11 @@ func (s *Session) InspectContext(ctx context.Context) (ContextInspection, error)
 			return ContextInspection{}, failure
 		}
 	}
-	next, failure := s.assembleTurn(ctx, "", 1)
+	messages, failure := read()
+	if failure != nil {
+		return ContextInspection{}, failure
+	}
+	next, failure := s.assembleTurn(ctx, "", 1, messages)
 	if failure != nil {
 		return ContextInspection{}, failure
 	}

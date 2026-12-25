@@ -2,7 +2,6 @@ package compaction
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/internal/text"
@@ -15,8 +14,8 @@ import (
 // recapModelRequest returns the request that asks for a Recap: the Context of
 // request, unchanged, and one user message after it. It is a copy; request is
 // not modified. Only the output limit differs from the Context, since a Recap
-// needs room; the instruction, tools, Messages, cache hints and key are the
-// next call's own, byte for byte.
+// needs room; the instruction, tools, Messages, cache hints and key are those a
+// model call sends, byte for byte.
 func recapModelRequest(request RecapRequest, maxTokens uint32) (models.ModelRequest, error) {
 	if request.Context == nil {
 		return models.ModelRequest{}, ErrNoRecapContext
@@ -89,56 +88,20 @@ headings. Leave out a heading that has nothing under it.
 
 Begin What happened with a separate index bullet, five words at most.
 Put the distinguishing names, IDs or ranges first, before the shared topic.
-%sUse further bullets for details.
+Use further bullets for details.
 
 Leave out the instructions, the tool list and the environment; they are
 sent separately. Do not address the user. Start with the first heading.%s`,
-		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingList(), topicScope(request), historyBudgetAsk(request.SegmentBudgetTokens))
+		text.RecapAskPrefix, span, number, recapTextOnly, recapHeadingList(), historyBudgetAsk(request.SegmentBudgetTokens))
 }
 
-// openingBytes is how much of a text is quoted to tell which one is meant: a
-// user's Message in an ask, and the start of the line around a distant hit.
-const openingBytes = 48
-
-// topicScope anchors the index bullet to the closed stretch. The rest of
-// the request still includes the kept tail to retain the cached prefix.
-func topicScope(request RecapRequest) string {
-	first, last := -1, -1
-	for i, m := range request.Closed {
-		if m.Role == models.RoleUser {
-			if first < 0 {
-				first = i
-			}
-			last = i
-		}
-	}
-	if first < 0 {
-		return ""
-	}
-	start := visibleOpening(request.Closed[first], request.Context.Messages)
-	end := visibleOpening(request.Closed[last], request.Context.Messages)
-	if start == "" || end == "" {
-		return ""
-	}
-	return fmt.Sprintf("Scope that bullet only to the closed messages from the user text beginning %q through the one beginning %q, inclusive. Exclude later messages from that bullet.\n", start, end)
-}
-
-func visibleOpening(user models.Message, messages []models.Message) string {
-	body := text.EscapeTags(models.TextOf(user))
-	// [SECURITY] a custom ContextBuilder may have removed or redacted the original.
-	if body != "" && slices.ContainsFunc(messages, func(m models.Message) bool {
-		return m.Role == models.RoleUser && models.TextOf(m) == body
-	}) {
-		return topicStart(topicText(body), openingBytes)
-	}
-	return ""
-}
-
-// recapTextOnly keeps a model in the middle of its work from going on with it:
-// the tools are offered, since the request is the next call's own.
+// recapTextOnly keeps a model from answering the prompt that the stretch may end
+// with, and in the middle of its work from going on with it:
+// the tools are offered, since the request is a call's own.
 const recapTextOnly = `Reply with text only, whatever your instructions say about tools: no tool runs
-now, and a reply that calls one is thrown away. Do not go on with the work and
-do not report its state; the next message comes after this recap.`
+now, and a reply that calls one is thrown away. Do not answer the messages
+above, go on with the work or report its state; the next message comes after
+this recap.`
 
 // mergeRecapAsk is the message that asks for the Recap of a merge: one Recap of
 // the Recaps of the oldest Segments, under the same rules, and which numbers

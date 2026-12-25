@@ -302,6 +302,11 @@ type PendingTurn struct {
 	// Request is the request about to be sent, built from the Transcript as it
 	// stands. On an overflow retry it is the request the Model refused.
 	Request models.ModelRequest
+	// RequestFor builds the request that this Turn would send if the Transcript
+	// held these Messages: with the same instruction and Tools, laid out by the
+	// same ContextBuilder and Extensions. The first Messages of the Transcript
+	// give a request whose start the provider has in its cache.
+	RequestFor func(ctx context.Context, messages []models.Message) (models.ModelRequest, error)
 	// Overflow is true when the Model refused Request as longer than its
 	// window before any output, and this is the one chance to shorten it. A
 	// preparer that cannot returns Changed false, and the Run ends with

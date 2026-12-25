@@ -8,28 +8,27 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// A Recap under way ends another compaction only when its writer was shown all
-// that one closes, and the Session still holds what the writer was shown.
+// A Recap under way ends another compaction only when that one closes the same
+// Messages, or merges the same Segments.
 func TestWhatARecapUnderWayServes(t *testing.T) {
 	t.Parallel()
-	call := recapAbout{segment: 2, shown: []models.MessageID{"a", "b", "c"}, closed: "b"}
+	call := recapAbout{segment: 2, closed: "b"}
 	merge := recapAbout{merged: []int{1, 2}, at: 40}
 	for _, tc := range []struct {
 		name     string
 		call, by recapAbout
 		want     bool
 	}{
-		{"a prompt came after it", call, recapAbout{segment: 2, shown: []models.MessageID{"a", "b", "c", "d"}, closed: "c"}, true},
-		{"a later message closes too", call, recapAbout{segment: 2, shown: []models.MessageID{"a", "b", "c", "d"}, closed: "d"}, false},
-		{"the Session went back", call, recapAbout{segment: 2, shown: []models.MessageID{"a", "b", "x"}, closed: "b"}, false},
-		{"another Segment", call, recapAbout{segment: 3, shown: call.shown, closed: "b"}, false},
+		{"the same Messages", call, recapAbout{segment: 2, closed: "b"}, true},
+		{"a later Message closes too", call, recapAbout{segment: 2, closed: "c"}, false},
+		{"another Segment", call, recapAbout{segment: 3, closed: "b"}, false},
 		{"the same merge", merge, recapAbout{merged: []int{1, 2}, at: 40}, true},
 		{"a merge of one more", merge, recapAbout{merged: []int{1, 2, 3}, at: 60}, false},
 		{"the same numbers after the Session went back", merge, recapAbout{merged: []int{1, 2}, at: 44}, false},
 		{"a Segment for a merge", call, merge, false},
 	} {
-		if got := tc.call.serves(tc.by); got != tc.want {
-			t.Errorf("%s: serves = %v, want %v", tc.name, got, tc.want)
+		if got := tc.call.is(tc.by); got != tc.want {
+			t.Errorf("%s: is = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }

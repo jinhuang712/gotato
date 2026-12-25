@@ -240,13 +240,18 @@ var (
 	SameRecord any
 )
 
-// The calls of the core that the inspection of a Record and the host's own
-// notices make. Each is nil until the core is loaded, and set by its init.
+// The calls of the core that the inspection of a Record, the Recap of a
+// compaction and the host's own notices make. Each is nil until the core is
+// loaded, and set by its init.
 var (
 	// AssembleRequest is func(core.ModelContext, []models.ToolSpec)
 	// (models.ModelRequest, string): the request a Session sends for a built
 	// Context and the visible Tools, with its prefix hash.
 	AssembleRequest any
+	// RequestFor is func(*core.Session, context.Context, []models.Message)
+	// (models.ModelRequest, error): the Request of the Session's InspectContext
+	// if its Transcript held the Messages.
+	RequestFor any
 	// EstimateContext is func(core.ModelContext, models.ModelRequest)
 	// []core.ContextPart: each part of the request built from a Context,
 	// with its estimate in tokens.

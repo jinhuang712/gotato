@@ -26,13 +26,13 @@ type compacting struct {
 	why core.CompactionWhy
 	// minTokens skips the compaction when the stretch is estimated below it.
 	minTokens int
-	// context builds the request the next model call would send for the
-	// Session as it is now, which a Recap written by a model sends as its
+	// context builds the request the next model call would send if the Session
+	// held the given Messages, which a Recap written by a model sends as its
 	// prefix. Without it, a ModelRecap fails and the Segment has no Recap.
-	context func(context.Context) (models.ModelRequest, error)
-	// refused is the request the provider refused as too long. A Recap is then
-	// asked for with that request cut to fit (closeRefused).
-	refused *models.ModelRequest
+	context func(context.Context, []models.Message) (models.ModelRequest, error)
+	// refused says that the provider refused the next request as too long. A
+	// Recap is then asked for of what fits (closeRefused).
+	refused bool
 	// keepLastTurn keeps at least the latest Turn of inRun in the tail,
 	// whatever the Cutter says: the Run's last reply and everything after it
 	// (its tool results, a notice, a steer, an interrupt), or on the Run's first
@@ -72,10 +72,10 @@ func (c compacting) run(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, a.fail(ctx, err, recapOutcome{})
 	}
-	if c.refused != nil && c.Recap != nil {
+	if c.refused && c.Recap != nil {
 		return c.closeRefused(ctx, a, r, cut)
 	}
-	recap, err := a.writeRecap(ctx, r.tail[:cut], c.context)
+	recap, err := a.writeRecap(ctx, r, cut)
 	if err != nil {
 		return Result{}, err
 	}
@@ -108,7 +108,7 @@ func (c compacting) cutOf(r reading) (int, error) {
 	if raw < 0 || raw > len(stretch) {
 		return 0, fmt.Errorf("%w: the Cutter returned %d for a stretch of %d Messages", ErrBadPart, raw, len(stretch))
 	}
-	if c.refused != nil || c.pastBytes(r) {
+	if c.refused || c.pastBytes(r) {
 		raw = max(raw, c.tailWithinBytes(stretch))
 	}
 	cut := turnCut(stretch, raw)

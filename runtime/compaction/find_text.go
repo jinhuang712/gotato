@@ -19,6 +19,9 @@ const (
 	foundLinesPerText = 5
 	// foundLineBytes is how much of a line a search shows, around what it found.
 	foundLineBytes = 300
+	// openingBytes is how much of the start of a line a search shows before a
+	// distant hit, to tell which line it is.
+	openingBytes = 48
 )
 
 // findText searches the originals of one Segment, or of every Segment the

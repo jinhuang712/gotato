@@ -182,19 +182,15 @@ type turnBuild struct {
 	tools *toolView
 }
 
-// assembleTurn builds the request that Turn turn of the Run runID sends for the
-// Transcript as it stands. The ContextBuilder decides what the Model sees now,
-// and the ContextTransformer and MessageConverter Extensions shape that view
-// further. Neither output is ever committed as the transcript: Session is what
-// happened, Context is what the Model sees now. The request is laid out for
+// assembleTurn builds the request that Turn turn of the Run runID sends for a
+// Transcript that holds messages. The ContextBuilder decides what the Model sees
+// now, and the ContextTransformer and MessageConverter Extensions shape that
+// view further. Neither output is ever committed as the transcript: Session is
+// what happened, Context is what the Model sees now. The request is laid out for
 // prompt caching: static system and tools first, the append-only history last.
 // A Turn and InspectContext both call it, so an inspection shows the bytes a
 // Turn sends.
-func (s *Session) assembleTurn(ctx context.Context, runID models.RunID, turn models.TurnNumber) (turnBuild, *models.RuntimeError) {
-	messages, failure := s.history.messages()
-	if failure != nil {
-		return turnBuild{}, failure
-	}
+func (s *Session) assembleTurn(ctx context.Context, runID models.RunID, turn models.TurnNumber, messages []models.Message) (turnBuild, *models.RuntimeError) {
 	snapshot := ContextSnapshot{
 		SessionID:          s.def.id,
 		RunID:              runID,

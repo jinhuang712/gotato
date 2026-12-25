@@ -33,11 +33,12 @@ type CompactConfig struct {
 type CompactOption func(*compacting)
 
 // WithRecapContext gives Compact the func that builds the request the next
-// model call would send for the Session as it is now, which a Recap written
-// by a model (ModelRecap) sends as its prefix, so the provider's cache is
-// read. host.Runner sets it. Without it, a ModelRecap fails and the
-// Segment has no Recap (Compaction.RecapError says so).
-func WithRecapContext(build func(context.Context) (models.ModelRequest, error)) CompactOption {
+// model call would send if the Session held the given Messages. Compact asks it
+// for the Context up to the last Message it closes, which a Recap written by a
+// model (ModelRecap) sends as its prefix, so the provider's cache is read.
+// host.Runner sets it. Without it, a ModelRecap fails and the Segment has no
+// Recap (Compaction.RecapError says so).
+func WithRecapContext(build func(context.Context, []models.Message) (models.ModelRequest, error)) CompactOption {
 	return func(c *compacting) { c.context = build }
 }
 

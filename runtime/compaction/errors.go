@@ -11,7 +11,7 @@ import (
 var (
 	// ErrNoRecapContext is what a ModelRecap returns when the compaction gave it
 	// no Context to build its request from.
-	ErrNoRecapContext = models.ErrorOf(models.CodeInvalidArgument, "ModelRecap needs the Context the next call would send (compaction.WithRecapContext)")
+	ErrNoRecapContext = models.ErrorOf(models.CodeInvalidArgument, "ModelRecap needs the Context of what it closes (compaction.WithRecapContext)")
 
 	// ErrNoRecapModel is what a ModelRecap returns, and Compact and the
 	// AutoCompactor refuse with, when it names no Model: outside a Runner,

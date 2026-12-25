@@ -73,12 +73,16 @@ func withAgentModel(writer compaction.RecapWriter, model models.Model) (out comp
 }
 
 // recapContext returns what a Recap written by a model sends as its prefix:
-// the request the Agent's next model call would send for the Session now,
-// as inspectNext reports it.
-func (r *Runner) recapContext(agent profile.AgentProfile, rec *record.Record) func(context.Context) (models.ModelRequest, error) {
-	return func(ctx context.Context) (models.ModelRequest, error) {
-		inspection, _, err := r.inspectNext(ctx, agent, rec, InspectConfig{})
-		return inspection.Request, err
+// the request the Agent's next model call would send if the Session rec holds
+// held the given Messages.
+func (r *Runner) recapContext(agent profile.AgentProfile, rec *record.Record) func(context.Context, []models.Message) (models.ModelRequest, error) {
+	return func(ctx context.Context, messages []models.Message) (models.ModelRequest, error) {
+		live, _, err := r.buildSession(ctx, agent, rec, buildConfig{})
+		if err != nil {
+			return models.ModelRequest{}, err
+		}
+		defer func() { _ = live.Close(context.Background()) }()
+		return requestFor(live, ctx, messages)
 	}
 }
 
