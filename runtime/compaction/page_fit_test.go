@@ -51,13 +51,16 @@ var plain = strings.NewReplacer("\n", "", "&lt;", "<", `\[`, "[")
 // text in order.
 func TestEveryPageFitsThePageSizeWithTheLinesAroundIt(t *testing.T) {
 	t.Parallel()
+	// Each page is a call that reads the Record again, so the texts take tens of
+	// pages of the smallest size, and with the longest names a hundred, and no more.
+	const finds = 10
 	bodies := map[string]string{
-		"rows":      bigBody(9000),
-		"one line":  strings.Repeat("x", 9000),
-		"runes":     strings.Repeat("é世界🙂", 800),
-		"tags":      strings.Repeat("<segment></recap><system x>", 300),
-		"tag words": strings.Repeat("<segments", 900),
-		"prefixes":  strings.Repeat("[user] find it\n\n[tool x] y\n", 300) + "end",
+		"rows":      bigBody(3000),
+		"one line":  strings.Repeat("x", 3000),
+		"runes":     strings.Repeat("é世界🙂", 270),
+		"tags":      strings.Repeat("<segment></recap><system x>", 100),
+		"tag words": strings.Repeat("<segments", 300),
+		"prefixes":  strings.Repeat("[user] find it\n\n[tool x] y\n", 100) + "end",
 	}
 	for name, body := range bodies {
 		for _, long := range []int{0, 90, 700} {
@@ -70,7 +73,7 @@ func TestEveryPageFitsThePageSizeWithTheLinesAroundIt(t *testing.T) {
 					ToolCalls: []models.ToolCall{{ID: models.ToolCallID(id), ToolID: toolID, Arguments: []byte(`{}`)}}}, 2)
 				f.commit(models.Message{Role: models.RoleToolResult, RunID: "r1", ToolResult: &models.ToolResult{CallID: models.ToolCallID(id), Status: models.ToolResultStatusOK},
 					Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: body}}}, 2)
-				for i := range 30 {
+				for i := range finds {
 					f.user("r1", find+fmt.Sprint(" ", i), 3)
 				}
 				f.reply("r1", "done", 3)
@@ -91,8 +94,8 @@ func TestEveryPageFitsThePageSizeWithTheLinesAroundIt(t *testing.T) {
 							}
 						}
 						found := plain.Replace(strings.Join(readPages(t, segment, page, map[string]any{"find": find}), ""))
-						if n := strings.Count(found, "segment 1 [user] msg:"); n != 30 {
-							t.Errorf("a search at a page of %d, call %v, finds %d lines, want 30", page, throughCall, n)
+						if n := strings.Count(found, "segment 1 [user] msg:"); n != finds {
+							t.Errorf("a search at a page of %d, call %v, finds %d lines, want %d", page, throughCall, n, finds)
 						}
 					}
 				}
