@@ -139,6 +139,10 @@ func TestContextReadingsFromSavedTraces(t *testing.T) {
 			t.Errorf("%s = %+v, want a single measurement of %g", key, v, want)
 		}
 	}
+	// One of the two trials closed a Segment without its Recap.
+	if v := got["failed_recaps"]; v.N != 2 || v.Min != 0 || v.Max != 1 {
+		t.Errorf("failed_recaps = %+v, want 0 and 1", v)
+	}
 }
 
 func TestReportShowsSubagentAndPeakContextColumns(t *testing.T) {

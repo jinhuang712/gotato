@@ -59,6 +59,19 @@ func CompactionTokensRemoved(marks []trace.Mark) *int {
 	return &total
 }
 
+// FailedRecaps counts the Segments that a compaction closed without the Recap it
+// asked for. The compaction itself went through, so no other reading says that
+// the next request holds less of the work than it could.
+func FailedRecaps(marks []trace.Mark) int {
+	n := 0
+	for _, m := range marks {
+		if m.Kind == trace.MarkCompaction && m.RecapError != "" {
+			n++
+		}
+	}
+	return n
+}
+
 // compactedSteps is the steps with a compaction mark between their two
 // requests.
 func compactedSteps(marks []trace.Mark) map[int]bool {

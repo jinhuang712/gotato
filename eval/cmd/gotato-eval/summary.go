@@ -80,8 +80,9 @@ var columns = []column{
 	{"unpriced_subagents", "SUB UNPRICED", plain, func(t trial) *float64 { return number(t.Metrics.UnpricedSubagents) }},
 	{"spawn_latency_ms", "SPAWN MS", oneDecimal, func(t trial) *float64 { return t.Metrics.SpawnLatencyMS }},
 	{"bytes_after_spawn", "BYTES AFTER SPAWN", rounded, func(t trial) *float64 { return optionalNumber(t.Metrics.BytesAfterSpawn) }},
-	// These two are read from the trace, so that a run from before they were
+	// These are read from the trace, so that a run from before they were
 	// readings has them too.
+	{"failed_recaps", "FAILED RECAPS", plain, func(t trial) *float64 { return number(metrics.FailedRecaps(t.Trace.Marks)) }},
 	{"tool_result_bytes", "RESULT BYTES", plain, func(t trial) *float64 { return optionalNumber(metrics.ToolResultBytes(t.Trace.Requests)) }},
 	{"compaction_tokens_removed", "TOKENS REMOVED", plain, func(t trial) *float64 { return optionalNumber(metrics.CompactionTokensRemoved(t.Trace.Marks)) }},
 }
