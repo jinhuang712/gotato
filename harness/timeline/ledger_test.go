@@ -228,7 +228,7 @@ func TestRequestsHoldFailedCompactions(t *testing.T) {
 	q := newSeq()
 	s := fold(usageRun(q))
 	q.run = ""
-	idle := core.CompactionFailed{Header: q.stored(), RecapUsage: &recapUsage, Cause: models.CodeCanceled}
+	idle := core.CompactionFailed{Header: q.stored(), RecapUsage: &recapUsage, ElapsedMS: 900, RecapElapsedMS: 800, Cause: models.CodeCanceled}
 	q.run = "run-2"
 	start := core.RunStarted{Header: q.stored()}
 	turn := core.TurnStarted{Header: q.stored()}
@@ -252,7 +252,7 @@ func TestRequestsHoldFailedCompactions(t *testing.T) {
 	})
 	requests, turns := s.Requests(), s.Turns()
 	want := []timeline.TurnUsage{
-		{Asked: "p/model-a", Usage: recapUsage, StartedAt: idle.Time, Failed: true, Cause: models.CodeCanceled},
+		{Asked: "p/model-a", Usage: recapUsage, StartedAt: idle.Time, Elapsed: 900 * time.Millisecond, ReplyElapsed: 800 * time.Millisecond, Failed: true, Cause: models.CodeCanceled},
 		{Run: "run-2", Asked: "q/model-b", Usage: recapUsage, StartedAt: failed.Time, Failed: true, Cause: models.CodeStoreFailure},
 		{Run: "run-2", Asked: "q/model-b", Usage: recapUsage, StartedAt: ended.Time},
 	}

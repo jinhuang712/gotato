@@ -115,6 +115,9 @@ func assertFailedRecapUsage(t *testing.T, events []core.Event, why core.Compacti
 	if failed.RecapUsage == nil || *failed.RecapUsage != usage {
 		t.Errorf("failure usage = %+v, want %+v", failed.RecapUsage, usage)
 	}
+	if failed.RecapElapsedMS <= 0 || failed.RecapElapsedMS > failed.ElapsedMS {
+		t.Errorf("the Recap took %v of the %v ms, want a part of them", failed.RecapElapsedMS, failed.ElapsedMS)
+	}
 }
 
 // TestCompactionFailureKeepsRecapUsage covers failures after the writer reports usage.

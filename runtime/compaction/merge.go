@@ -100,7 +100,7 @@ func (c compacting) mergeOldest(ctx context.Context, r reading, budget int) (Mer
 	}
 	a := c.begin()
 	if err != nil {
-		return result.failed(MergeReasonPickFailed, errorText(a.fail(err, nil))), nil
+		return result.failed(MergeReasonPickFailed, errorText(a.fail(err, recapOutcome{}))), nil
 	}
 	recap, err := a.mergeRecap(ctx, cloneSegments(r.segments[:count]))
 	if err != nil {
@@ -108,7 +108,7 @@ func (c compacting) mergeOldest(ctx context.Context, r reading, budget int) (Mer
 	}
 	result.RecapUsage = recap.usage
 	if recap.failure != "" {
-		a.failed(models.ErrorCode(recap.failure), recap.failureText, recap.usage)
+		a.failed(models.ErrorCode(recap.failure), recap.failureText, recap)
 		return result.failed(MergeReasonRecapFailed, recap.failureText), nil
 	}
 	return a.replaceOldest(r, count, recap, result), nil
@@ -182,7 +182,7 @@ func (a attempt) replaceOldest(r reading, count int, recap recapOutcome, result 
 		return err
 	})
 	if err != nil {
-		return result.failed(MergeReasonWriteFailed, errorText(a.fail(err, recap.usage)))
+		return result.failed(MergeReasonWriteFailed, errorText(a.fail(err, recap)))
 	}
 	result.Merged = true
 	result.Segment, result.Replaced, result.Recap = merged.Number, merged.Numbers(), recap.name

@@ -743,8 +743,10 @@ type CompactionFailed struct {
 	// compaction failed or was canceled, if the provider reported any.
 	RecapUsage *models.Usage `json:"recap_usage,omitempty"`
 	// ElapsedMS is how long the failed or canceled compaction ran before
-	// ending, in milliseconds.
-	ElapsedMS float64 `json:"elapsed_ms,omitempty"`
+	// ending, in milliseconds, and RecapElapsedMS the part of it that went to
+	// the call that wrote the Recap, as in a Compaction.
+	ElapsedMS      float64 `json:"elapsed_ms,omitempty"`
+	RecapElapsedMS float64 `json:"recap_elapsed_ms,omitempty"`
 }
 
 // SessionUnloaded is published when the Session leaves this Instance's memory,

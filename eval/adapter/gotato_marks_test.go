@@ -75,7 +75,7 @@ func TestCompactionMarksCarryDurations(t *testing.T) {
 		core.CompactionStarted{Time: t0.Add(20 * time.Second), Why: core.CompactionWhyOnDemand},
 		core.CompactionEnded{Time: t0.Add(22 * time.Second), Why: core.CompactionWhyOnDemand, Compaction: &core.Compaction{Segment: 2, ElapsedMS: 1900}},
 		core.CompactionStarted{Time: t0.Add(30 * time.Second), Why: core.CompactionWhyPastBudget},
-		core.CompactionFailed{Time: t0.Add(31 * time.Second), Why: core.CompactionWhyPastBudget, Cause: models.CodeModelFailure, ElapsedMS: 950},
+		core.CompactionFailed{Time: t0.Add(31 * time.Second), Why: core.CompactionWhyPastBudget, Cause: models.CodeModelFailure, ElapsedMS: 950, RecapElapsedMS: 900},
 	}
 	marks := parseGotato(events).Marks
 	if len(marks) != 3 {
@@ -87,7 +87,8 @@ func TestCompactionMarksCarryDurations(t *testing.T) {
 	if marks[1].Why != string(core.CompactionWhyOnDemand) || marks[1].DurationMS == nil || *marks[1].DurationMS != 1900 || marks[1].RecapDurationMS != nil {
 		t.Errorf("mark 1 = %+v", marks[1])
 	}
-	if marks[2].Why != string(core.CompactionWhyPastBudget) || marks[2].DurationMS == nil || *marks[2].DurationMS != 950 {
+	if marks[2].Why != string(core.CompactionWhyPastBudget) || marks[2].DurationMS == nil || *marks[2].DurationMS != 950 ||
+		marks[2].RecapDurationMS == nil || *marks[2].RecapDurationMS != 900 {
 		t.Errorf("mark 2 = %+v", marks[2])
 	}
 }

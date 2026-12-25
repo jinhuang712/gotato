@@ -157,31 +157,32 @@ func compactionMark(e core.CompactionEnded) trace.Mark {
 	if c == nil {
 		return trace.Mark{Kind: trace.MarkCompaction, Why: string(e.Why)}
 	}
-	m := endCompaction(e.Why, c.ElapsedMS)
+	m := endCompaction(e.Why, c.ElapsedMS, c.RecapElapsedMS)
 	m.TokensBefore, m.TokensAfter = c.TokensBefore, c.TokensAfter
 	m.SuggestedBudgetTokens = c.SuggestedBudgetTokens
 	m.RecapError = c.RecapError
 	m.Merged = len(c.Merged)
 	m.Recap = recapRequest(c.RecapUsage)
-	if c.RecapElapsedMS > 0 {
-		m.RecapDurationMS = new(c.RecapElapsedMS)
-	}
 	return m
 }
 
 // compactionFailedMark is the mark of a compaction that failed: why, and the
 // request that wrote the Recap it could not use.
 func compactionFailedMark(e core.CompactionFailed) trace.Mark {
-	m := endCompaction(e.Why, e.ElapsedMS)
+	m := endCompaction(e.Why, e.ElapsedMS, e.RecapElapsedMS)
 	m.Kind, m.Cause, m.Error = trace.MarkCompactionFailed, string(e.Cause), e.Error
 	m.Recap = recapRequest(e.RecapUsage)
 	return m
 }
 
 // endCompaction is the mark of a compaction, with its trigger and how long it
-// took.
-func endCompaction(why core.CompactionWhy, elapsedMS float64) trace.Mark {
-	return trace.Mark{Kind: trace.MarkCompaction, Why: string(why), DurationMS: &elapsedMS}
+// and its Recap took.
+func endCompaction(why core.CompactionWhy, elapsedMS, recapMS float64) trace.Mark {
+	m := trace.Mark{Kind: trace.MarkCompaction, Why: string(why), DurationMS: &elapsedMS}
+	if recapMS > 0 {
+		m.RecapDurationMS = &recapMS
+	}
+	return m
 }
 
 // recapRequest is the request that wrote a Recap, from its usage, or nil

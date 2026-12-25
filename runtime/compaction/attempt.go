@@ -25,17 +25,18 @@ func (c compacting) begin() attempt {
 	return attempt{compacting: c, at: time.Now()}
 }
 
-// fail ends the attempt, which err dropped, and returns err. usage is what its
-// Recap had cost.
-func (a attempt) fail(err error, usage *models.Usage) error {
-	a.failed(causeOf(err, models.CodeStoreFailure), errorText(err), usage)
+// fail ends the attempt, which err dropped, and returns err. recap is what came
+// of its Recap, the zero value before one was asked for.
+func (a attempt) fail(err error, recap recapOutcome) error {
+	a.failed(causeOf(err, models.CodeStoreFailure), errorText(err), recap)
 	return err
 }
 
 // failed ends the attempt with the cause and the public text of its failure.
-func (a attempt) failed(cause models.ErrorCode, text string, usage *models.Usage) {
+func (a attempt) failed(cause models.ErrorCode, text string, recap recapOutcome) {
 	a.store.Emit(core.CompactionFailed{
-		Header: sessionHeader(a.store), Why: a.why, Cause: cause, Error: text, RecapUsage: usage, ElapsedMS: millisSince(a.at),
+		Header: sessionHeader(a.store), Why: a.why, Cause: cause, Error: text,
+		RecapUsage: recap.usage, RecapElapsedMS: recap.elapsedMS, ElapsedMS: millisSince(a.at),
 	})
 }
 
@@ -95,7 +96,7 @@ func (a attempt) ask(ctx context.Context, writer RecapWriter, write func(context
 	}
 	out := recapOutcome{name: recapNone, usage: usagePtr(message.Usage), elapsedMS: millisSince(began)}
 	if canceled := ctx.Err(); canceled != nil {
-		return recapOutcome{}, a.fail(canceled, out.usage)
+		return recapOutcome{}, a.fail(canceled, out)
 	}
 	text := strings.TrimSpace(models.TextOf(message))
 	switch {

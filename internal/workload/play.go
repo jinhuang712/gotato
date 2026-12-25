@@ -207,7 +207,11 @@ func (o *playObserver) observe(event core.Event) {
 	case core.ToolEnded:
 		o.toolEnded(e)
 	case core.CompactionEnded:
-		o.compactionEnded(e)
+		if e.Compaction != nil {
+			o.recapWritten(e.Compaction.RecapElapsedMS)
+		}
+	case core.CompactionFailed:
+		o.recapWritten(e.RecapElapsedMS)
 	case core.TurnEnded:
 		o.turnEnded(e)
 	}
@@ -261,12 +265,9 @@ func (o *playObserver) toolEnded(e core.ToolEnded) {
 	}
 }
 
-// compactionEnded adds the time the model took to write a Recap.
-func (o *playObserver) compactionEnded(e core.CompactionEnded) {
-	if e.Compaction != nil {
-		o.play.stats.model += elapsed(e.Compaction.RecapElapsedMS)
-	}
-}
+// recapWritten adds the time the model took to write a Recap, one that came to
+// nothing too.
+func (o *playObserver) recapWritten(elapsedMS float64) { o.play.stats.model += elapsed(elapsedMS) }
 
 // turnEnded adds a Turn's input and cached tokens, from the second Turn on: a
 // play's first has nothing cached yet.

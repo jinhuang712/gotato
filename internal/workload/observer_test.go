@@ -29,8 +29,9 @@ func TestTheTimeOfARunIsCountedWhereItWasSpent(t *testing.T) {
 			events: []core.Event{
 				core.CompactionEnded{Header: at(40), Compaction: &core.Compaction{ElapsedMS: 35, RecapElapsedMS: 30}},
 				core.CompactionEnded{Header: at(50)},
+				core.CompactionFailed{Header: at(80), ElapsedMS: 25, RecapElapsedMS: 20},
 			},
-			model: 30 * time.Millisecond,
+			model: 50 * time.Millisecond,
 		},
 		"a reply sent again": {
 			events: []core.Event{

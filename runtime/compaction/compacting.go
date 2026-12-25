@@ -70,7 +70,7 @@ func (c compacting) run(ctx context.Context) (Result, error) {
 	}
 	a := c.begin()
 	if err != nil {
-		return Result{}, a.fail(err, nil)
+		return Result{}, a.fail(err, recapOutcome{})
 	}
 	if c.refused != nil && c.Recap != nil {
 		return c.closeRefused(ctx, a, r, cut)
@@ -136,7 +136,7 @@ func (a attempt) closeSegment(r reading, cut int, recap recapOutcome) (closing, 
 	budget := r.rate.estimated(cmp.Or(recap.suggestedBudgetTokens, a.limits.budget))
 	segment, err := a.segmentOf(closed, a.segmentInfo(closed, budget, recap.text))
 	if err != nil {
-		return closing{}, a.fail(err, recap.usage)
+		return closing{}, a.fail(err, recap)
 	}
 	after := slices.Concat(flatten(r.segments), segment.Messages, tail)
 	rec := a.compaction(r, after, recap)
@@ -147,7 +147,7 @@ func (a attempt) closeSegment(r reading, cut int, recap recapOutcome) (closing, 
 		return err
 	})
 	if err != nil {
-		return closing{}, a.fail(err, recap.usage)
+		return closing{}, a.fail(err, recap)
 	}
 	result := Result{
 		SessionID: a.store.ID(), Replaced: true, Compaction: &rec,

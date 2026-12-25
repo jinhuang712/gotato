@@ -72,7 +72,7 @@ func (l *turnLog) apply(e core.Event, run Run) {
 	case core.CompactionFailed:
 		l.recapUsed(recapRecord{
 			run: compactionRun(e.RunID, run), at: e.Time, usage: e.RecapUsage,
-			elapsed: elapsedMS(e.ElapsedMS), failed: true, cause: e.Cause,
+			elapsed: elapsedMS(e.ElapsedMS), replyElapsed: elapsedMS(e.RecapElapsedMS), failed: true, cause: e.Cause,
 		})
 	case core.TurnEnded:
 		if t := l.openTurn(); t != nil {
