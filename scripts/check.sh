@@ -94,7 +94,8 @@ race_tests() {
   local slow=""
   [ "$1" = apps/desktop ] && slow=window
   if [ -z "$slow" ] || [ "$shares" -eq 1 ]; then
-    go test -race ./...
+    # The package of the window takes more than the 10 minutes a package has by default on a machine of 4 cores.
+    go test -race -timeout 30m ./...
     return
   fi
   local rc=0 pids="" pid i dir
