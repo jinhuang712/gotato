@@ -86,6 +86,8 @@ func parseGotato(events []core.Event) trace.Trace {
 	for _, e := range events {
 		p.event(e)
 	}
+	// A process stopped at its limit leaves its last request without an end.
+	p.unanswered()
 	if p.tr.Calls == nil {
 		p.tr.Calls = []trace.Call{}
 	}
@@ -112,6 +114,8 @@ type parser struct {
 	// parts is the parts of the request of the Turn, from its context_built. A
 	// request that is sent again, since its reply broke off, has the same.
 	parts []trace.Part
+	// turn is the requests of the Turn under way.
+	turn turnRequests
 }
 
 // event takes one Event.
@@ -126,11 +130,12 @@ func (p *parser) event(event core.Event) {
 	case core.ToolResultSpilled:
 		p.mark(trace.Mark{Kind: trace.MarkLargeResult, Tool: e.ToolID, Bytes: e.Bytes})
 	case core.TurnStarted:
-		p.parts = nil
+		p.parts, p.turn = nil, turnRequests{first: len(p.tr.Requests)}
 	case core.ContextBuilt:
 		p.parts = partsOf(e.Parts)
 	case core.ReplyStarted:
-		p.starts[e.MessageID] = e.Time
+		p.unanswered()
+		p.starts[e.MessageID], p.turn.asked = e.Time, &e
 	case core.TextDelta:
 		p.stream(e.MessageID, e.Time)
 	case core.ReasoningDelta:
@@ -141,6 +146,8 @@ func (p *parser) event(event core.Event) {
 		p.reply(e.Header, e.Message)
 	case core.ReplyCutOff:
 		p.reply(e.Header, e.Message)
+	case core.TurnEnded:
+		p.turnEnded(e)
 	case core.ToolEnded:
 		p.toolEnded(e)
 	case core.ToolResultCommitted:
@@ -194,24 +201,6 @@ func recapRequest(u *models.Usage) *trace.Request {
 	return &trace.Request{Usage: usageOf(*u)}
 }
 
-// usageOf is u in the trace's form, without the total, which is a sum of the
-// others. It is nil for a request that named no tokens, such as one whose reply
-// was cut off.
-func usageOf(u models.Usage) *models.Usage {
-	u.TotalTokens = 0
-	if u == (models.Usage{}) {
-		return nil
-	}
-	return &u
-}
-
-// stream takes a piece of the reply id, sent at a time.
-func (p *parser) stream(id models.MessageID, at time.Time) {
-	if _, seen := p.streamed[id]; !seen {
-		p.streamed[id] = at
-	}
-}
-
 // run is the number of the Run id, numbering it next when it is new.
 func (p *parser) run(id models.RunID) int {
 	n, ok := p.runs[id]
@@ -226,46 +215,6 @@ func (p *parser) run(id models.RunID) int {
 func (p *parser) mark(m trace.Mark) {
 	m.Before = len(p.tr.Requests)
 	p.tr.Marks = append(p.tr.Marks, m)
-}
-
-// reply takes a reply that ended: one request, and the calls it made.
-func (p *parser) reply(h core.Header, m models.Message) {
-	results := p.resultBytes
-	p.resultBytes = 0
-	r := trace.Request{
-		Turn: int(h.Turn), Prompt: p.run(h.RunID), ToolResultBytes: &results,
-		Usage: usageOf(m.Usage), Parts: p.parts,
-	}
-	if start, ok := p.starts[m.ID]; ok {
-		r.DurationMS = millisBetween(start, h.Time)
-		if first, ok := p.streamed[m.ID]; ok {
-			r.FirstTokenMS = millisBetween(start, first)
-		}
-	}
-	p.tr.Requests = append(p.tr.Requests, r)
-	for _, c := range m.ToolCalls {
-		p.calls[c.ID] = len(p.tr.Calls)
-		p.tr.Calls = append(p.tr.Calls, trace.Call{
-			ID: string(c.ID), Tool: c.ToolID, Turn: int(h.Turn), Request: len(p.tr.Requests),
-			Arguments: string(c.Arguments), ArgumentBytes: len(c.Arguments),
-		})
-	}
-	if text := models.TextOf(m); text != "" {
-		p.tr.Final.Text = text
-	}
-}
-
-// partsOf is the parts of a context_built in the trace's form, each with
-// its group.
-func partsOf(parts []core.ContextPart) []trace.Part {
-	if len(parts) == 0 {
-		return nil
-	}
-	out := make([]trace.Part, len(parts))
-	for i, part := range parts {
-		out[i] = trace.Part{Group: trace.Group(part.Kind.Group()), Kind: string(part.Kind), Name: part.Name, Tokens: part.Tokens}
-	}
-	return out
 }
 
 // call returns the call of id, adding one of tool when no reply named it.

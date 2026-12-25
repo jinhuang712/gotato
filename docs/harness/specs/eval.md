@@ -148,7 +148,7 @@ A trace holds one entry per request, and a curve is one field of it against the 
 | Spend | dollars so far | the cost |
 | By part | the prompt tokens of the fixed, the mergeable and the closable parts, each group's share of the parts times the provider's count of the request | the largest closable part of the last request, by kind and Tool, with its share |
 
-A request that names no tokens, such as one whose reply was cut off and sent again, is passed over: the request before it and the one after it are neighbors, and `unpriced_requests` counts it beside the cost, which leaves it out.
+A reply that broke off before its first text has no Event of its own, so its request takes what the end of the Turn says beside the replies. A request that names no tokens is passed over: the request before it and the one after it are neighbors, and `unpriced_requests` counts it beside the cost, which leaves it out.
 
 `report --html` draws the curves of a run into one page, a line per trial, with a tick where a new prompt starts and the curves by part for an agent that tells its parts, and `diff --html` draws two runs on the same axes, a color per run. A curve needs length, so it is read on tasks of several prompts, which are in the suite `context`.
 
