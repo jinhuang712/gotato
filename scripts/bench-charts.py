@@ -36,7 +36,12 @@ LOGOS = (
     "gotato-logo-dark-still.svg",
 )
 # What an item keeps of every round, and the number of a reading it comes from.
-RUNS = {"runs_rss": "peak_rss_mb", "runs_s": "wall_s", "runs_refused": "refused"}
+RUNS = {
+    "runs_rss": "peak_rss_mb",
+    "runs_footprint": "footprint_mb",
+    "runs_s": "wall_s",
+    "runs_refused": "refused",
+}
 
 
 def outputs(data):

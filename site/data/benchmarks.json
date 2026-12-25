@@ -11,9 +11,9 @@
   "desktop": {
     "title": "Desktop apps",
     "command": "scripts/bench-compare.py apps",
-    "date": "2026-12-24",
+    "date": "2026-12-25",
     "sample_s": 60,
-    "conditions": "60 s with no input",
+    "conditions": "60 s with no input, median of 3 rounds",
     "items": [
       {
         "id": "gotato",
@@ -22,19 +22,14 @@
         "stack": "Go, MyGo, no cgo",
         "state": "fresh",
         "processes": 2,
-        "footprint_mb": 74.0,
-        "footprint_parts": [
-          {
-            "label": "window",
-            "mb": 55.0
-          },
-          {
-            "label": "Daemon",
-            "mb": 19.0
-          }
+        "footprint_mb": 86.0,
+        "runs_footprint": [
+          86.0,
+          73.0,
+          87.0
         ],
-        "rss_mb": 153.1,
-        "idle_cpu_pct": 0.05
+        "rss_mb": 164.4,
+        "idle_cpu_pct": 0.08
       },
       {
         "id": "opencode",
@@ -43,19 +38,30 @@
         "stack": "Rust, Rune UI, Bun opencode-cli",
         "state": "fresh",
         "processes": 2,
-        "footprint_mb": 412.0,
-        "footprint_parts": [
-          {
-            "label": "Rune UI",
-            "mb": 168.0
-          },
-          {
-            "label": "opencode-cli",
-            "mb": 244.0
-          }
+        "footprint_mb": 251.0,
+        "runs_footprint": [
+          253.0,
+          251.0,
+          238.0
         ],
-        "rss_mb": 728.1,
-        "idle_cpu_pct": 98.45
+        "rss_mb": 260.1,
+        "idle_cpu_pct": 0.0
+      },
+      {
+        "id": "pi",
+        "name": "Pi Roam",
+        "version": "v1.10.0",
+        "stack": "SwiftUI, WebKit, Node.js",
+        "state": "fresh",
+        "processes": 6,
+        "footprint_mb": 534.1,
+        "runs_footprint": [
+          534.1,
+          549.1,
+          533.0
+        ],
+        "rss_mb": 836.9,
+        "idle_cpu_pct": 0.12
       },
       {
         "id": "claude",
@@ -63,10 +69,15 @@
         "version": "v20.1351.0",
         "stack": "Electron",
         "state": "in use",
-        "processes": 16,
-        "footprint_mb": 1199.7,
-        "rss_mb": 2117.7,
-        "idle_cpu_pct": 0.48
+        "processes": 22,
+        "footprint_mb": 1650.7,
+        "runs_footprint": [
+          1802.8,
+          1650.7,
+          1436.2
+        ],
+        "rss_mb": 2804.0,
+        "idle_cpu_pct": 4.62
       },
       {
         "id": "codex",
@@ -74,10 +85,15 @@
         "version": "v26.1218.51550",
         "stack": "ChatGPT.app, Chromium",
         "state": "in use",
-        "processes": 21,
-        "footprint_mb": 1459.3,
-        "rss_mb": 2039.4,
-        "idle_cpu_pct": 0.32
+        "processes": 18,
+        "footprint_mb": 1353.4,
+        "runs_footprint": [
+          1354.4,
+          1353.4,
+          1350.4
+        ],
+        "rss_mb": 1961.8,
+        "idle_cpu_pct": 0.27
       }
     ],
     "frames": {
@@ -117,8 +133,7 @@
           "p95": 9.88
         }
       }
-    },
-    "note": "its window process kept one CPU core busy for over 2 minutes with no input, while its other process read 0.0%. This is one reading of one version."
+    }
   },
   "cli_single": {
     "title": "Headless CLI, 1 task",

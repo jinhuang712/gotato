@@ -50,8 +50,8 @@ class Tokens(NamedTuple):
 
 
 def code_version():
-    """Name the last commit that changed Gotato's code."""
-    code = ["*.go", "*go.mod", "*go.sum"]
+    """Name the last commit that changed Gotato's code, its tests aside."""
+    code = ["*.go", "*go.mod", "*go.sum", ":(exclude)*_test.go"]
     said = subprocess.run(
         ["git", "log", "-1", "--format=%h", "--abbrev=8", "--", *code],
         cwd=pathlib.Path(__file__).parent.parent,

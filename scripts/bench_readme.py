@@ -26,7 +26,6 @@ def section(data):
         "agents_date": dozen["date"],
         "app_memory": f"{by_memory(data['desktop'])[0]['footprint_mb']:.0f} MB",
         "app_date": data["desktop"]["date"],
-        "app_note": data["desktop"]["note"],
         "terminal_date": data["tui"]["date"],
         "one_task": _markdown(tables.one_task(data)),
         "twelve_tasks": _markdown(tables.twelve_tasks(data)),

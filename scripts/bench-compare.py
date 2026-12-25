@@ -9,7 +9,8 @@ home and works on one model, so none carries a person's own settings.
   dozen   12 of these commands at work at the same time
   daemon  12 Sessions of one Gotato Daemon, sent over HTTP with no command
   tui     each terminal interface at rest on its prompt, with no model call
-  apps    each desktop app that is running, as it is, over a sample
+  apps    desktop apps at rest: Gotato, OpenCode and Pi Roam opened in empty
+          homes, which shows their windows, and Claude and Codex as they run
 
 The rounds of cli and dozen take turns between the harnesses, so a slow
 minute of the provider does not fall on one of them alone. Each reading is
@@ -26,7 +27,6 @@ import json
 import logging
 import os
 import pathlib
-import plistlib
 import pty
 import re
 import select
@@ -38,6 +38,7 @@ import tempfile
 import termios
 import time
 
+import bench_apps
 from bench_harness import (
     MODEL,
     PROVIDER,
@@ -47,9 +48,8 @@ from bench_harness import (
     Gotato,
     OpenCode,
     Pi,
-    code_version,
 )
-from bench_proc import Peak, end_all, idle_readings, read_trees
+from bench_proc import Peak, Tree, end_all, idle_readings, read_trees
 
 LOG = logging.getLogger("bench")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -60,16 +60,7 @@ STAGGER_S = 0.25  # between two starts, so 12 at work are not 12 at one instant
 COOLDOWN_S = 60  # after each dozen, since the provider limits calls per minute
 SETTLE_S = 8  # before a program counts as at rest
 TUI_SAMPLE_S = 20
-APP_SAMPLE_S = 60
 BUSY = 0.5  # the load per CPU above which a reading waits
-
-APPS = {
-    "gotato": (r"gotato-desktop$", None),
-    "opencode": (r"/OpenCode\.app/Contents/MacOS/OpenCode$", "OpenCode"),
-    "pi": (r"/Pi Roam\.app/Contents/MacOS/Pi Roam$", "Pi Roam"),
-    "claude": (r"/Claude\.app/Contents/MacOS/Claude$", "Claude"),
-    "codex": (r"/ChatGPT\.app/Contents/MacOS/ChatGPT$", "ChatGPT"),
-}
 
 
 class Bench:
@@ -341,40 +332,23 @@ def tui(bench):
         try:
             terminal.run(SETTLE_S)
             bench.log(harness.id).write_bytes(terminal.said)
-            [reading] = idle_readings(
-                [terminal.process.pid], TUI_SAMPLE_S, harness.home, terminal.run
-            )
+            tree = Tree([terminal.process.pid], harness.home)
+            [reading] = idle_readings([tree], TUI_SAMPLE_S, terminal.run)
             bench.write(harness, load=load, **reading, on_prompt=terminal.takes_text())
         finally:
             terminal.close()
 
 
-def apps(out):
-    """Read the desktop apps that are running, all over the same sample."""
-    roots = {pid: name for name in APPS for pid in _app_roots(APPS[name][0])}
-    readings = idle_readings(roots, APP_SAMPLE_S)
+def apps(work, out):
+    """Read the desktop apps, which need no provider and no task."""
+    gotato = bench_apps.build(work)
     with (out / "apps.jsonl").open("w", encoding="utf-8") as kept:
-        for name, reading in zip(roots.values(), readings, strict=True):
-            line = {"id": name, "version": _app_version(APPS[name][1]), **reading}
-            LOG.info(json.dumps(line))
-            kept.write(json.dumps(line) + "\n")
-
-
-def _app_roots(pattern):
-    """List the processes of an app that no other process of it started."""
-    listing = subprocess.run(
-        ["ps", "-axo", "pid=,ppid=,args="], capture_output=True, text=True, check=True
-    ).stdout
-    lines = [line.split(None, 2) for line in listing.splitlines()]
-    found = {pid: up for pid, up, args in lines if re.search(pattern, args)}
-    return [int(pid) for pid, up in found.items() if up not in found]
-
-
-def _app_version(bundle):
-    if not bundle:
-        return code_version()
-    info = pathlib.Path(f"/Applications/{bundle}.app/Contents/Info.plist")
-    return "v" + plistlib.loads(info.read_bytes())["CFBundleShortVersionString"]
+        for number in range(1, ROUNDS + 1):
+            load = quiet()
+            for reading in bench_apps.one_round(gotato, work / f"round-{number}"):
+                line = json.dumps(reading | {"round": number, "load": load})
+                LOG.info(line)
+                kept.write(line + "\n")
 
 
 MODES = {"cli": cli, "dozen": dozen, "daemon": daemon, "tui": tui}
@@ -391,14 +365,13 @@ def main():
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    if mode == "apps":
-        apps(out)
-        return
     # A Unix socket has a short path, so the homes lie directly under /tmp.
     with tempfile.TemporaryDirectory(prefix="gotato-bench-", dir="/tmp") as work:
         try:
-            bench = Bench(pathlib.Path(work), out, mode)
-            MODES[mode](bench)
+            if mode == "apps":
+                apps(pathlib.Path(work), out)
+            else:
+                MODES[mode](Bench(pathlib.Path(work), out, mode))
         finally:
             end_all(work)
 

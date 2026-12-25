@@ -56,7 +56,6 @@ def _said(data):
         "model": escape(meta["model"]),
         "machine": f"{escape(meta['machine'])} with {escape(meta['os'])} and "
         f"Go {escape(meta['go'])}",
-        "note": f"{data['desktop']['note']}",
     }
 
 

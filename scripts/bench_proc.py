@@ -20,6 +20,13 @@ WEB_VIEW = "com.apple.WebKit."  # in the path of each process of a web view
 MB_OF_UNIT = {"KB": 1 / 1024, "MB": 1, "GB": 1024}
 
 
+class Tree(NamedTuple):
+    """The processes that count as one program: its first ones and its home."""
+
+    roots: list
+    home: object = None
+
+
 class Trees(NamedTuple):
     """What some processes and everything under them hold at one moment."""
 
@@ -50,6 +57,11 @@ def _listing():
             yield int(pid), int(parent), int(rss), _seconds(clock), "".join(command)
 
 
+def processes():
+    """List the pid, the parent and the command of every process."""
+    return [(pid, parent, command) for pid, parent, _, _, command in _listing()]
+
+
 def _app_of(pid):
     """Name the app that macOS holds responsible for a process."""
     return ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid(pid)
@@ -58,9 +70,9 @@ def _app_of(pid):
 def read_trees(roots, home=None):
     """Sum the processes under roots, and those that left them but run from home.
 
-    A harness may start a service that outlives its command and has no parent.
-    An app of the person has no home here, so its own tree counts, and the
-    processes of its web views, which macOS starts for it outside the tree.
+    A program may start a service that outlives it and has no parent. The web
+    views of an app count with it too, though macOS starts them outside its tree.
+    An app that a person runs has no home here, so a service it left is missed.
     """
     children, held, left = defaultdict(list), {}, list(roots)
     for pid, parent, rss, cpu, command in _listing():
@@ -136,11 +148,11 @@ class Peak:
         self._thread.join()
 
 
-def idle_readings(roots, seconds, home=None, wait=time.sleep):
+def idle_readings(trees, seconds, wait=time.sleep):
     """Read trees at rest over the same seconds: memory at the end, and CPU."""
-    before = [read_trees([root], home) for root in roots]
+    before = [read_trees(*tree) for tree in trees]
     wait(seconds)
-    after = [read_trees([root], home) for root in roots]
+    after = [read_trees(*tree) for tree in trees]
     return [
         {
             "processes": len(now.pids),
