@@ -36,17 +36,16 @@ func splitText(content []models.ContentPart) (body string, rest []models.Content
 }
 
 // spillPreview is what stays in the Context of a spilled result: the start of
-// the body, at most preview bytes, and a line that says how much was cut and
-// how to read the rest in pages pages, with firstPage, the call that reads the
-// first. The same body gives the same preview on every Instance.
-func spillPreview(body string, pages, preview int, firstPage string) string {
-	var b strings.Builder
-	b.WriteString(body[:text.Cut(body, preview)])
-	if !strings.HasSuffix(b.String(), "\n") {
-		b.WriteByte('\n')
+// the body, at most preview bytes, and after it the note, a line that says how
+// much was cut and how to read the rest in pages pages, with firstPage, the call
+// that reads the first. The same body gives the same preview on every Instance.
+func spillPreview(body string, pages, preview int, firstPage string) (kept, note string) {
+	kept = body[:text.Cut(body, preview)]
+	note = fmt.Sprintf("[Result cut: %s, %d pages. Read it page by page with %s; the preview is only the start of page 1.]", humanBytes(len(body)), pages, firstPage)
+	if !strings.HasSuffix(kept, "\n") {
+		note = "\n" + note
 	}
-	fmt.Fprintf(&b, "[Result cut: %s, %d pages. Read it page by page with %s; the preview is only the start of page 1.]", humanBytes(len(body)), pages, firstPage)
-	return b.String()
+	return kept, note
 }
 
 // resultPages is how many pages read_result makes of body under the ref name.
@@ -139,8 +138,8 @@ func (t *turn) spill(toolID string, result models.ToolResult) (models.ToolResult
 	}
 	name := ref.Result(string(result.CallID)).String()
 	tools := t.request.tools
-	preview := spillPreview(body, resultPages(tools, name, body, s.def.spillPage), min(int(s.def.limits.SpillPreviewBytes), s.def.spillPage), firstPageCall(tools, name))
-	result.Content = append(textContent(preview), rest...)
-	result.Spilled = &models.SpilledResult{Seq: seq, Bytes: len(body)}
+	kept, note := spillPreview(body, resultPages(tools, name, body, s.def.spillPage), min(int(s.def.limits.SpillPreviewBytes), s.def.spillPage), firstPageCall(tools, name))
+	result.Content = append(textContent(kept+note), rest...)
+	result.Spilled = &models.SpilledResult{Seq: seq, Bytes: len(body), NoteBytes: len(note)}
 	return result, nil
 }

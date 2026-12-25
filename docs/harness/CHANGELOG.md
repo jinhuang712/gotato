@@ -147,6 +147,8 @@ Breaking: what is stored is read in its current form alone. A conversation of an
 
 In Go, `contract.ToolMCPSearch` and `contract.ToolCallTool` are gone, and `softceiling.Read` takes the Events alone.
 
+A tool result that is too long to keep says itself where the note for the model begins. `timeline.ToolCall.Whole` is how many bytes such a result has in full, in place of `Spilled`, `timeline.ResultText` gives its start, and `contract.SpillMark` is gone. A result whose own text looks like that note is no longer cut there. The start of a result that was cut before this change is shown with the note.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 

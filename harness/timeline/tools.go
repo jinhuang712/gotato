@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"cmp"
 	"maps"
 	"time"
 	"unicode/utf8"
@@ -81,7 +82,7 @@ func (item *Item) takeResult(e core.ToolResultCommitted) {
 	if result == nil {
 		result = &models.ToolResult{Status: e.Status}
 	}
-	item.Text = resultText(e.Message)
+	item.Text, item.Tool.Whole = ResultText(e.Message)
 	item.Tool.Metadata = maps.Clone(result.Metadata)
 	if item.Tool.State == ToolPending || item.Tool.State == ToolRunning || item.Tool.endedByRun {
 		item.Tool.State = stateOf(e.Status)
@@ -133,12 +134,6 @@ func (b *toolBook) settle(id models.ToolCallID) {
 	delete(b.unended, id)
 }
 
-func (b *toolBook) spilled(e core.ToolResultSpilled) {
-	if item := b.items[e.CallID]; item != nil {
-		item.Tool.Spilled = true
-	}
-}
-
 func (b *toolBook) waitingSubagents() bool {
 	for id := range b.running {
 		if item := b.items[id]; item != nil && item.Tool != nil && item.Tool.ToolID == contract.ToolSpawn {
@@ -160,14 +155,19 @@ func stateOf(status models.ToolResultStatus) ToolState {
 	return ToolFailed
 }
 
-// resultText returns the text parts of a result, or its public failure text
-// when it has none.
-func resultText(m models.Message) string {
-	text := models.TextOf(m)
-	if text == "" && m.ToolResult != nil {
-		return m.ToolResult.SafeError
+// ResultText is what a tool returned, or the public text of its failure when it
+// returned none. Of a result that is too long to keep it is the start, and whole
+// is how many bytes the result has in full, which is 0 for one that is here.
+func ResultText(m models.Message) (text string, whole int) {
+	text = models.TextOf(m)
+	result := m.ToolResult
+	if result == nil {
+		return text, 0
 	}
-	return text
+	if cut := result.Spilled; cut != nil {
+		return text[:max(0, len(text)-cut.NoteBytes)], cut.Bytes
+	}
+	return cmp.Or(text, result.SafeError), 0
 }
 
 // tail returns the last limit bytes of text, cut at a character boundary.

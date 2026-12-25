@@ -177,16 +177,11 @@ func TestTheStreamMenus(t *testing.T) {
 	}
 }
 
-// A result too long to keep whole shows the part kept, and says how much
-// the whole was.
-func TestASpilledResultSaysHowMuchItWas(t *testing.T) {
-	it := &timeline.Item{Kind: timeline.ItemTool, Text: "line 1\nline 2\n[Result cut: 48 KiB, 2 pages. Read it page by page]",
-		Tool: &timeline.ToolCall{ToolID: contract.ToolBash, State: timeline.ToolOK, Spilled: true}}
-	if got := toolOutput(it); got != "line 1\nline 2" {
-		t.Errorf("the block shows %q", got)
-	}
-	if _, size := spillCut(it.Text); size != "48 KiB" {
-		t.Errorf("the size is %q", size)
+func TestTheLengthOfAText(t *testing.T) {
+	for bytes, want := range map[int]string{12: "1 KB", 48_200: "48 KB", 999_499: "999 KB", 999_500: "1 MB", 1_540_000: "1.5 MB"} {
+		if got := lengthText(bytes); got != want {
+			t.Errorf("lengthText(%d) = %q, want %q", bytes, got, want)
+		}
 	}
 }
 

@@ -99,8 +99,6 @@ func (s *State) applyConversation(e core.Event) {
 		s.tools.ended(e)
 	case core.ToolResultCommitted:
 		s.toolResultCommitted(e)
-	case core.ToolResultSpilled:
-		s.tools.spilled(e)
 	}
 }
 

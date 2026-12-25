@@ -156,18 +156,23 @@ func TestToolOutputKeepsTail(t *testing.T) {
 	}
 }
 
-func TestSpilledResult(t *testing.T) {
+// Of a result that is too long to keep, the person is shown its start and how
+// long it is, and not what the runtime tells the model of the rest.
+func TestAResultThatWasCut(t *testing.T) {
+	const kept, note = "line 1\n[Result cut: is what the log says]\n", "[Result cut: 98 KiB, 4 pages.]"
 	q := newSeq()
-	events := []core.Event{
+	message := models.Message{Role: models.RoleToolResult, Parts: models.UserMessage(kept + note).Parts, ToolResult: &models.ToolResult{
+		CallID: "c1", Status: models.ToolResultStatusOK, Spilled: &models.SpilledResult{Seq: 4, Bytes: 99999, NoteBytes: len(note)},
+	}}
+	s := fold([]core.Event{
 		core.RunStarted{Header: q.stored()},
 		core.ReplyEnded{Header: q.stored(), Message: replyMsg("a1", "", "", call(t, "c1", contract.ToolRead, contract.ReadArgs{Path: "big.log"}))},
 		core.ToolStarted{Header: q.stored(), CallID: "c1", ToolID: contract.ToolRead},
 		core.ToolEnded{Header: q.stored(), CallID: "c1", Status: models.ToolResultStatusOK},
-		core.ToolResultSpilled{Header: q.stored(), CallID: "c1", ToolID: contract.ToolRead, Bytes: 99999},
-	}
-	s := fold(events)
-	if !s.Items()[0].Tool.Spilled {
-		t.Fatal("tool not marked spilled")
+		core.ToolResultCommitted{Header: q.stored(), CallID: "c1", Status: models.ToolResultStatusOK, Message: message},
+	})
+	if item := s.Items()[0]; item.Text != kept || item.Tool.Whole != 99999 {
+		t.Errorf("the call shows %q of %d bytes, want %q of 99999", item.Text, item.Tool.Whole, kept)
 	}
 }
 

@@ -265,10 +265,10 @@ func TestPeekCutsLongTextAndStaysWithinAPage(t *testing.T) {
 // the peer can read.
 func TestPeekLeavesOutTheReferenceOfASpilledResult(t *testing.T) {
 	t.Parallel()
+	const note = "\n[Result cut: 88 KiB, 3 pages. Read it page by page with read_result(ref=\"result:big\", page=1).]"
 	page, _ := pageOf(t, numbered(t, answered(
-		models.ToolResult{CallID: "big", Status: models.ToolResultStatusOK, Spilled: &models.SpilledResult{Seq: 9, Bytes: 90000}},
-		textPart("the start\n[Result cut: 88 KiB, 3 pages. Read it page by page with read_result(ref=\"result:big\", page=1); the preview is only the start of page 1.]"))),
-		contract.PeekArgs{})
+		models.ToolResult{CallID: "big", Status: models.ToolResultStatusOK, Spilled: &models.SpilledResult{Seq: 9, Bytes: 90000, NoteBytes: len(note)}},
+		textPart("the start"+note))), contract.PeekArgs{})
 	wantTexts(t, "a spilled result", page, "the start\n[cut: the first 9 of 90000 bytes]")
 }
 

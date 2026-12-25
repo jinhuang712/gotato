@@ -162,32 +162,15 @@ func peekReply(m models.Message) peekEntry {
 }
 
 func peekResult(e core.ToolResultCommitted, call peekCall) peekEntry {
-	parts, result := e.Message.Parts, e.Message.ToolResult
 	entry := peekEntry{
 		Role: contract.PeekRoleToolResult, Status: string(e.Status),
 		Tool: cmp.Or(call.tool, "unknown"), CallSequence: call.sequence, CallNumber: call.number,
 	}
-	text := cmp.Or(resultPartsText(parts), result.SafeError)
-	if result.Spilled != nil {
-		// The last line names a reference that only the peer can read.
-		if start := strings.LastIndex(text, "\n"+contract.SpillMark); start >= 0 {
-			text = text[:start]
-		}
-		entry.bytes = result.Spilled.Bytes
-	}
-	entry.Text = withImages(text, parts)
+	// The note on a result that was cut names a reference that only the peer can read.
+	text, whole := timeline.ResultText(e.Message)
+	entry.bytes = whole
+	entry.Text = withImages(text, e.Message.Parts)
 	return entry
-}
-
-// resultPartsText is what a tool printed, which may be JSON.
-func resultPartsText(parts []models.ContentPart) string {
-	var texts []string
-	for _, part := range parts {
-		if part.Kind == models.ContentKindText || part.Kind == models.ContentKindJSON {
-			texts = append(texts, part.Text)
-		}
-	}
-	return strings.Join(texts, "\n")
 }
 
 // peekRunError is the end of a Run that did not complete, with the text its

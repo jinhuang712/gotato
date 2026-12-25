@@ -337,6 +337,9 @@ type SpilledResult struct {
 
 	Seq   uint64 `json:"seq"`
 	Bytes int    `json:"bytes"`
+	// NoteBytes is how much of the end of the Message's text tells the model how
+	// to read the rest. What stands before it is the start of the full text.
+	NoteBytes int `json:"note_bytes"`
 }
 
 // RecordRef names the Record that holds some Entries, and the epoch the

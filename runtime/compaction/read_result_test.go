@@ -276,10 +276,10 @@ func TestAPreviewIsCutOnARune(t *testing.T) {
 	t.Parallel()
 	f := newSpillFixture(t, "runes")
 	f.call("c1", strings.Repeat("é", compaction.DefaultPageBytes))
-	preview := models.TextOf(resultOf(t, f.writer.Record(), "c1"))
-	head, _, _ := strings.Cut(preview, "\n[Result cut")
-	if !strings.HasPrefix(preview, head) || len(head) > spillPreviewBytes || len(head)%2 != 0 {
-		t.Errorf("the preview is %d bytes: cut in the middle of a rune?", len(head))
+	message := resultOf(t, f.writer.Record(), "c1")
+	kept := models.TextOf(message)[:len(models.TextOf(message))-message.ToolResult.Spilled.NoteBytes]
+	if strings.Trim(kept, "é") != "" || len(kept) > spillPreviewBytes || len(kept)%len("é") != 0 {
+		t.Errorf("the preview is %d bytes, and ends with %q: cut in the middle of a rune?", len(kept), kept[max(0, len(kept)-8):])
 	}
 }
 

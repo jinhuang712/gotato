@@ -140,8 +140,9 @@ type ToolCall struct {
 	// Metadata are the facts the result carries.
 	Metadata map[string]string
 	Elapsed  time.Duration
-	// Spilled is set when the result was cut and is read in pages.
-	Spilled bool
+	// Whole is how many bytes the result has in full when the Item's Text holds
+	// its start alone, and 0 when it holds all of it.
+	Whole int
 	// Interrupted is set on a call that was running when the Instance that
 	// ran it stopped: whether it took effect is unknown.
 	Interrupted bool

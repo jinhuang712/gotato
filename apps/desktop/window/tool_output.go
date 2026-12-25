@@ -7,7 +7,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
@@ -26,46 +25,22 @@ func (a *App) toolBody(cv *conversation, it *timeline.Item) {
 	})
 	ui.Show(func() bool {
 		cv.state()
-		return it.Tool.Spilled
+		return it.Tool.Whole > 0
 	}, func() {
 		labelOf(func() string {
 			cv.state()
-			return spillNote(it.Text)
+			return "Showing the start of " + lengthText(it.Tool.Whole)
 		}).Style(s.Padding(gapTight, toolPad, 0, toolPad))
 	})
 }
 
 // toolOutput is what a tool call wrote or returned, as its block shows it:
-// its live output while it runs, and its result after. Of a result cut for
-// being too long it is the part kept.
+// its live output while it runs, and its result after. Of a result that is too
+// long to keep it is the start.
 func toolOutput(it *timeline.Item) string {
 	text := it.Text
 	if it.Tool.State == timeline.ToolRunning || text == "" {
 		text = it.Tool.Output
 	}
-	if it.Tool.Spilled {
-		text, _ = spillCut(text)
-	}
 	return strings.TrimRight(text, "\n")
-}
-
-// spillCut splits a cut result into the part kept and the size of the whole,
-// as the runtime writes it ("48 KiB"). A result with no such line is kept
-// whole, with no size.
-func spillCut(text string) (kept, size string) {
-	kept, after, found := strings.CutLast(text, contract.SpillMark)
-	if !found {
-		return text, ""
-	}
-	size, _, _ = strings.Cut(after, ",")
-	return kept, size
-}
-
-// spillNote is the quiet line under a result cut for being too long: how
-// much the whole result was, when it says.
-func spillNote(text string) string {
-	if _, size := spillCut(text); size != "" {
-		return "Showing the start of " + size
-	}
-	return "Showing the start of the result"
 }

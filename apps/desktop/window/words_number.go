@@ -160,6 +160,20 @@ func memoryText(bytes int64) string {
 	return trimmed(float64(bytes)/gigabyte, 1) + " GB"
 }
 
+// The units of the length of a text, in bytes, which are those of a file's size.
+const (
+	thousandBytes = 1_000
+	millionBytes  = 1_000_000
+)
+
+// lengthText writes how long a text is: 48 KB, 1.5 MB. The least it says is 1 KB.
+func lengthText(bytes int) string {
+	if v := math.Round(float64(bytes) / thousandBytes); v < millionBytes/thousandBytes {
+		return decimal(max(1, v), 0) + " KB"
+	}
+	return trimmed(float64(bytes)/millionBytes, 1) + " MB"
+}
+
 // rateText writes a count of tokens a second as thousands does, and nothing for
 // one that is not known. Its unit is perSecond.
 func rateText(rate float64) string {

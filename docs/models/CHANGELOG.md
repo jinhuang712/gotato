@@ -74,5 +74,6 @@ What changed in the model layer, from the user's side, newest first. An entry is
 - Changed: The catalog knows the image limits of a Claude model at every provider that serves it on the Anthropic wire.
 - Fixed: A caller that hears of no retry, such as the one that writes a Recap, is told what every attempt used and not what the last one did.
 - Fixed: A reply goes back to its provider in the order the model wrote it, on the Anthropic Messages, Responses and Gemini wires. A Part says how many calls came before it (`ContentPart.AfterCalls`, `after_calls`), so what a model thinks or says between two of its calls stays between them. Every call went back after every Part. A reply that a Record already holds has no such number and goes back as before.
+- Added: `SpilledResult.NoteBytes` is how much of the end of a Tool Result that was cut tells the model how to read the rest, so a program shows the start of the result without a search for that note in the text.
 
 <!-- pmo-doc: 0.2.4 -->

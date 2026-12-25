@@ -41,9 +41,9 @@ func committedResult(t *testing.T, tool models.Tool, options ...SessionOption) m
 	return models.Message{}
 }
 
-// previewLen is the length of the preview in the text of a spilled result: the
-// bytes before the line the core writes.
-func previewLen(text string) int { return strings.Index(text, "\n[Result cut:") }
+// previewLen is the length of the preview in a spilled result: the bytes before
+// the note the core writes.
+func previewLen(r models.Message) int { return len(models.TextOf(r)) - r.ToolResult.Spilled.NoteBytes }
 
 // A Session spills only with a ReadBack installed, so every ref has a reader.
 func TestNothingIsSpilledWithoutAReadBack(t *testing.T) {
@@ -82,7 +82,7 @@ func TestThePreviewFollowsTheReadBackPage(t *testing.T) {
 	if !strings.Contains(preview, "6 pages") || !strings.Contains(preview, `read_result(ref="result:call-1", page=1)`) {
 		t.Fatalf("preview ends %q", preview[max(len(preview)-200, 0):])
 	}
-	if n := previewLen(preview); n < 0 || n > testPage {
+	if n := previewLen(r); n > testPage {
 		t.Fatalf("the preview is %d bytes, more than the page of %d", n, testPage)
 	}
 }
@@ -116,13 +116,13 @@ func TestSpillPreviewBytesSetsThePreview(t *testing.T) {
 	t.Parallel()
 	r := runBig(t, 40<<10, WithReadBack(testReadBack{16 << 10}), WithLimits(Limits{SpillPreviewBytes: 100}))
 	preview := models.TextOf(r)
-	if n := previewLen(preview); n != 100 {
+	if n := previewLen(r); n != 100 {
 		t.Fatalf("preview of %d bytes, want 100", n)
 	}
 	if !strings.Contains(preview, "3 pages") {
 		t.Fatalf("preview ends %q", preview[100:])
 	}
-	if n := previewLen(models.TextOf(runBig(t, 40<<10, WithReadBack(testReadBack{16 << 10})))); n != int(DefaultLimits().SpillPreviewBytes) {
+	if n := previewLen(runBig(t, 40<<10, WithReadBack(testReadBack{16 << 10}))); n != int(DefaultLimits().SpillPreviewBytes) {
 		t.Fatalf("default preview of %d bytes, want %d", n, DefaultLimits().SpillPreviewBytes)
 	}
 }
@@ -178,7 +178,7 @@ func TestThePreviewShowsTheCallOfAReadToolBehindCall(t *testing.T) {
 		WithReadBack(testReadBack{testPage}), WithPickSource(&dynamicTestSource{tools: []models.Tool{readResultTool(t, &asked)}}))
 	play(t, agent, "go")
 	preview := textOfResult(resultOf(t, model, 1, "call-1"))
-	if n := previewLen(preview); n < 0 || n > testPage || !strings.Contains(preview, "3 pages") {
+	if n := strings.Index(preview, "\n[Result cut:"); n < 0 || n > testPage || !strings.Contains(preview, "3 pages") {
 		t.Fatalf("the preview is %d bytes and ends %q", n, preview[max(len(preview)-250, 0):])
 	}
 	model.scripts = append(model.scripts, through("read", shownCall(t, preview)), finalScript("read"))
