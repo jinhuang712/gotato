@@ -11,25 +11,26 @@ import (
 // Retry is the third layer of a Client: how often to send a request again,
 // for a request that was refused or never sent, and for a stream cut off.
 // What is worth sending again is the Classifier's to say (Verdict.Retryable);
-// Retry says how often and how long to wait.
+// Retry says how often and how long to wait. Every wait carries up to 25% of
+// jitter, so that callers a provider refused together do not come back together
+// and use up what it takes at once: also a wait the provider named, which is the
+// same for all of them.
 type Retry struct {
 	// Max is how many times a request is sent again after the first attempt.
 	// Zero turns retries off, and so does the zero Retry.
 	Max int
-	// Backoff is the first wait, which grows linearly with the attempt and
-	// carries up to 25% of jitter, so a fleet recovering from one outage does
-	// not retry in lockstep. A provider's Retry-After or retry-after-ms wins
-	// over it. With Max above 0, zero means DefaultRetry.Backoff.
+	// Backoff is the first wait, which grows linearly with the attempt. A
+	// provider's Retry-After or retry-after-ms wins over it. With Max above 0,
+	// zero means DefaultRetry.Backoff.
 	Backoff time.Duration
-	// MaxWait caps every wait, a provider's Retry-After included: a provider
-	// that asks for an hour does not hold a Run for one. With Max above 0, zero
-	// means DefaultRetry.MaxWait.
+	// MaxWait caps every wait before its jitter, a provider's Retry-After
+	// included: a provider that asks for an hour does not hold a Run for one.
+	// With Max above 0, zero means DefaultRetry.MaxWait.
 	MaxWait time.Duration
 }
 
 // DefaultRetry is the Retry a Client uses unless WithRetry says otherwise:
-// 2 retries, from 200 milliseconds, never waiting more than a minute. Treat
-// it as a constant.
+// 2 retries, from 200 milliseconds up to a minute. Treat it as a constant.
 var DefaultRetry = Retry{Max: 2, Backoff: 200 * time.Millisecond, MaxWait: time.Minute}
 
 // WithRetry sets the Client's Retry. WithRetry(Retry{}) turns retries off.
@@ -57,22 +58,22 @@ func (r Retry) checked() (Retry, error) {
 
 // wait is how long to wait before the request is sent again for the nth time,
 // from 1: the Backoff, which grows with n, or what the provider asked for in
-// header, never more than MaxWait.
+// header, no more than MaxWait, and the jitter on top.
 func (r Retry) wait(n int, header http.Header) time.Duration {
-	if delay, asked := retryAfter(header); asked {
-		return min(delay, r.MaxWait)
+	delay := r.MaxWait
+	if asked, ok := retryAfter(header); ok {
+		delay = min(asked, r.MaxWait)
+	} else if r.Backoff < r.MaxWait/time.Duration(n) {
+		delay = r.Backoff * time.Duration(n)
 	}
-	if r.Backoff > r.MaxWait/time.Duration(n) {
-		return r.MaxWait
-	}
-	return min(withJitter(r.Backoff*time.Duration(n)), r.MaxWait)
+	return withJitter(delay)
 }
 
-// jitterDivisor sets the most jitter a backoff takes: a quarter of it.
+// jitterDivisor sets the most jitter a wait takes: a quarter of it.
 const jitterDivisor = 4
 
-// withJitter adds up to 25% to a backoff so a fleet recovering from the same
-// outage does not retry in lockstep. The delay never shrinks below the base.
+// withJitter is delay with its jitter, which only adds to it: a caller that came
+// back before the time the provider named would be refused again.
 func withJitter(delay time.Duration) time.Duration {
 	return delay + rand.N(delay/jitterDivisor+1)
 }

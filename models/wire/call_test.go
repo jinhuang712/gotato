@@ -149,15 +149,15 @@ func TestEveryWireReportsARequestSentAgain(t *testing.T) {
 	}
 }
 
-// A request that could not be sent waits no longer than Retry.MaxWait before
-// it goes out again.
+// A request that could not be sent waits no longer than Retry.MaxWait and its
+// jitter before it goes out again.
 func TestTheWaitAfterATransportErrorIsCappedByMaxWait(t *testing.T) {
 	const most = 20 * time.Millisecond
 	url, _ := playing(t, hangingUp, answering)
 	ctx, heard := listening()
 	start := time.Now()
 	open(t, ctx, chatClientAt(t, url, WithRetry(Retry{Max: 1, Backoff: 2 * time.Second, MaxWait: most})), hello())
-	if len(*heard) != 1 || (*heard)[0].Wait > most || time.Since(start) > time.Second {
+	if len(*heard) != 1 || (*heard)[0].Wait > most+most/4 || time.Since(start) > time.Second {
 		t.Fatalf("heard %+v after %v, want one wait of at most %v", *heard, time.Since(start), most)
 	}
 }

@@ -126,25 +126,36 @@ func TestRetryAfterIsCappedByMaxWait(t *testing.T) {
 	}
 }
 
-// The wait is the backoff, which grows with the attempt, or a Retry-After,
-// and never more than MaxWait.
-func TestRetryWaitGrowsFromTheBackoffAndIsCapped(t *testing.T) {
-	client := chatClientAt(t, "http://127.0.0.1:1/chat", WithRetry(Retry{Max: 5, Backoff: 100 * time.Millisecond, MaxWait: 250 * time.Millisecond}))
-	// Jitter adds up to a quarter.
-	for attempt, base := range []time.Duration{100 * time.Millisecond, 200 * time.Millisecond} {
-		got := client.retry.wait(attempt+1, http.Header{})
-		if got < base || got > base+base/4 {
-			t.Errorf("attempt %d: wait %v, want %v to %v", attempt, got, base, base+base/4)
+// The wait is the backoff, which grows with the attempt, or a Retry-After, each
+// no more than MaxWait. Whatever it is, callers that were refused together do
+// not come back together: each waits up to a quarter longer.
+func TestAWaitIsCappedAndSpreadOut(t *testing.T) {
+	const callers = 100
+	retry := Retry{Max: 5, Backoff: 10 * time.Second, MaxWait: time.Minute}
+	asks := func(name, value string) http.Header { return http.Header{name: {value}} }
+	for name, c := range map[string]struct {
+		attempt int
+		header  http.Header
+		least   time.Duration
+	}{
+		"the backoff":                    {1, nil, 10 * time.Second},
+		"the backoff of the next":        {2, nil, 20 * time.Second},
+		"a backoff at the cap":           {10, nil, time.Minute},
+		"what the provider asks":         {4, asks("Retry-After", "43"), 43 * time.Second},
+		"what it asks in milliseconds":   {4, asks("Retry-After-Ms", "200"), 200 * time.Millisecond},
+		"what it asks when over the cap": {1, asks("Retry-After", "3600"), time.Minute},
+	} {
+		waits := map[time.Duration]bool{}
+		for range callers {
+			got := retry.wait(c.attempt, c.header)
+			if got < c.least || got > c.least+c.least/4 {
+				t.Errorf("%s: a wait of %v, want %v to %v", name, got, c.least, c.least+c.least/4)
+			}
+			waits[got] = true
 		}
-	}
-	if got := client.retry.wait(10, http.Header{}); got != 250*time.Millisecond {
-		t.Errorf("a long wait is capped at MaxWait: %v", got)
-	}
-	if got := client.retry.wait(1, http.Header{"Retry-After": {"1"}}); got != 250*time.Millisecond {
-		t.Errorf("Retry-After of 1s under a MaxWait of 250ms: %v", got)
-	}
-	if got := client.retry.wait(4, http.Header{"Retry-After-Ms": {"20"}}); got != 20*time.Millisecond {
-		t.Errorf("retry-after-ms wins over the backoff: %v", got)
+		if len(waits) < callers/2 {
+			t.Errorf("%s: %d callers came back at %d moments", name, callers, len(waits))
+		}
 	}
 }
 
