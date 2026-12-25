@@ -79,10 +79,6 @@ ONE_TASK, TWELVE_TASKS = (
     _both("同时 12 个", "12 at once"),
 )
 PROCESSES = ("个进程", "processes")
-JUST_OPENED = _both("刚打开", "Just opened")
-IN_USE = _both(
-    "已经用了一天，不能直接比较", "In use on a working day, so not like for like"
-)
 
 
 def _field(memory, label="", under=""):
@@ -127,18 +123,15 @@ def _agents(data):
 def _apps(data):
     items = by_memory(data["desktop"])
     base = items[0]["footprint_mb"]
-    shown = {"fresh": [], "in use": []}
+    rows = []
     for item in items:
         chinese, english = (f"{item['processes']} {word}" for word in PROCESSES)
-        if item["state"] == "fresh" and not is_own(item):
+        if not is_own(item):
             ratio = times(item["footprint_mb"], base)
             chinese, english = f"{ratio}，{chinese}", f"{ratio}, {english}"
         field = _field(item["footprint_mb"], under=_both(chinese, english))
-        shown[item["state"]].append(_row(item, [field]))
-    return "".join(
-        f'<p class="state">{title}</p><ol class="rows">{"".join(shown[state])}\n</ol>'
-        for title, state in ((JUST_OPENED, "fresh"), (IN_USE, "in use"))
-    )
+        rows.append(_row(item, [field]))
+    return f'<ol class="rows">{"".join(rows)}\n</ol>'
 
 
 def _layers():

@@ -13,22 +13,23 @@
     "command": "scripts/bench-compare.py apps",
     "date": "2026-12-25",
     "sample_s": 60,
-    "conditions": "60 s with no input, median of 3 rounds",
+    "conditions": "60 s with no input, median of 5 rounds",
     "items": [
       {
         "id": "gotato",
         "name": "Gotato Desktop",
-        "version": "8575c00a",
+        "version": "e40393c5",
         "stack": "Go, MyGo, no cgo",
-        "state": "fresh",
         "processes": 2,
-        "footprint_mb": 86.0,
+        "footprint_mb": 89.0,
         "runs_footprint": [
-          86.0,
-          73.0,
-          87.0
+          88.0,
+          89.0,
+          90.0,
+          89.0,
+          89.0
         ],
-        "rss_mb": 164.4,
+        "rss_mb": 169.0,
         "idle_cpu_pct": 0.08
       },
       {
@@ -36,64 +37,68 @@
         "name": "OpenCode Desktop",
         "version": "v2.6.7",
         "stack": "Rust, Rune UI, Bun opencode-cli",
-        "state": "fresh",
         "processes": 2,
-        "footprint_mb": 251.0,
+        "footprint_mb": 296.0,
         "runs_footprint": [
-          253.0,
-          251.0,
-          238.0
+          296.0,
+          314.0,
+          291.0,
+          300.0,
+          296.0
         ],
-        "rss_mb": 260.1,
-        "idle_cpu_pct": 0.0
+        "rss_mb": 560.4,
+        "idle_cpu_pct": 0.5
       },
       {
         "id": "pi",
         "name": "Pi Roam",
         "version": "v1.10.0",
         "stack": "SwiftUI, WebKit, Node.js",
-        "state": "fresh",
         "processes": 6,
-        "footprint_mb": 534.1,
+        "footprint_mb": 497.0,
         "runs_footprint": [
-          534.1,
-          549.1,
-          533.0
+          517.1,
+          497.0,
+          478.0,
+          494.0,
+          515.0
         ],
-        "rss_mb": 836.9,
-        "idle_cpu_pct": 0.12
+        "rss_mb": 781.1,
+        "idle_cpu_pct": 0.1
       },
       {
         "id": "claude",
         "name": "Claude Desktop",
         "version": "v20.1351.0",
         "stack": "Electron",
-        "state": "in use",
-        "processes": 22,
-        "footprint_mb": 1650.7,
+        "processes": 10,
+        "footprint_mb": 413.9,
         "runs_footprint": [
-          1802.8,
-          1650.7,
-          1436.2
+          433.1,
+          404.1,
+          406.0,
+          425.3,
+          413.9
         ],
-        "rss_mb": 2804.0,
-        "idle_cpu_pct": 4.62
+        "rss_mb": 1366.6,
+        "idle_cpu_pct": 0.53
       },
       {
         "id": "codex",
         "name": "Codex Desktop",
         "version": "v26.1218.51550",
         "stack": "ChatGPT.app, Chromium",
-        "state": "in use",
-        "processes": 18,
-        "footprint_mb": 1353.4,
+        "processes": 11,
+        "footprint_mb": 540.6,
         "runs_footprint": [
-          1354.4,
-          1353.4,
-          1350.4
+          542.8,
+          536.9,
+          534.9,
+          540.6,
+          549.9
         ],
-        "rss_mb": 1961.8,
-        "idle_cpu_pct": 0.27
+        "rss_mb": 1289.9,
+        "idle_cpu_pct": 0.38
       }
     ],
     "frames": {

@@ -104,13 +104,11 @@ COST = [
 
 def desktop(data):
     """Desktop apps at rest."""
-    state = {"fresh": "just opened", "in use": "in use"}
-    stood = Column("State", lambda item: state[item["state"]])
     processes, footprint, *rest = REST
     each = Column("Each, MB", _each("runs_footprint", 0))
-    columns = [*_named("App"), Column("Stack", _of("stack")), stood]
+    columns = [*_named("App"), Column("Stack", _of("stack"))]
     columns += [processes, footprint, each, *rest]
-    return _table(by_memory(data["desktop"]), columns, 4)
+    return _table(by_memory(data["desktop"]), columns, 3)
 
 
 def one_task(data):

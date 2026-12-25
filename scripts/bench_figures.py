@@ -154,38 +154,24 @@ APP_X = 214
 
 
 def desktop_figure(data, palette):
-    """Desktop apps beside desktop apps, those in use below a line of words."""
+    """Desktop apps beside desktop apps."""
     items = by_memory(data["desktop"])
-    fresh = [item for item in items if item["state"] == "fresh"]
-    used = [item for item in items if item["state"] != "fresh"]
+    base = items[0]["footprint_mb"]
     spoken = "; ".join(f"{item['name']} {mb(item['footprint_mb'])}" for item in items)
     f = Figure(
         palette,
-        HEAD * 2 + ROW * len(items) - 12,
+        HEAD + ROW * len(items) - 20,
         f"Memory of desktop apps at rest: {spoken}",
     )
+    f.text((APP_X, 20), "Just opened, on the first screen", HEAD_LINE)
     _legend(f, 20)
-    y = 0
-    for title, group in (
-        ("Just opened", fresh),
-        ("In use on a working day, so not like for like", used),
-    ):
-        f.text((APP_X, y + 20), title, HEAD_LINE)
-        y += HEAD
-        for item in group:
-            _name(f, y, item)
-            under = _under(item, fresh[0])
-            _amount(f, (APP_X, y), item, item["footprint_mb"], under)
-            y += ROW
-        y += 8
+    for index, item in enumerate(items):
+        y = HEAD + index * ROW
+        ratio = "" if is_own(item) else f"{times(item['footprint_mb'], base)}, "
+        under = f"{ratio}{item['processes']} processes"
+        _name(f, y, item)
+        _amount(f, (APP_X, y), item, item["footprint_mb"], under)
     return f.render()
-
-
-def _under(item, own):
-    count = f"{item['processes']} processes"
-    if is_own(item) or item["state"] != own["state"]:
-        return count
-    return f"{times(item['footprint_mb'], own['footprint_mb'])}, {count}"
 
 
 class Layer(NamedTuple):

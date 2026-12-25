@@ -9,11 +9,12 @@ home and works on one model, so none carries a person's own settings.
   dozen   12 of these commands at work at the same time
   daemon  12 Sessions of one Gotato Daemon, sent over HTTP with no command
   tui     each terminal interface at rest on its prompt, with no model call
-  apps    desktop apps at rest: Gotato, OpenCode and Pi Roam opened in empty
-          homes, which shows their windows, and Claude and Codex as they run
+  apps    five desktop apps at rest, opened together in empty homes. Their
+          windows come to the front of the screen, which must be unlocked
 
 The rounds of cli and dozen take turns between the harnesses, so a slow
-minute of the provider does not fall on one of them alone. Each reading is
+minute of the provider does not fall on one of them alone. The mode apps has a
+round for each app, which opens last in it and stays in front. Each reading is
 one line of JSON in <out-dir>/<mode>.jsonl, beside the log of its command.
 
 Usage: scripts/bench-compare.py cli|dozen|daemon|tui|apps [out-dir]
@@ -341,11 +342,11 @@ def tui(bench):
 
 def apps(work, out):
     """Read the desktop apps, which need no provider and no task."""
-    gotato = bench_apps.build(work)
-    with (out / "apps.jsonl").open("w", encoding="utf-8") as kept:
-        for number in range(1, ROUNDS + 1):
+    readings = out / "apps.jsonl"
+    with bench_apps.ready(work) as ready, readings.open("w") as kept:
+        for number in range(1, len(ready) + 1):
             load = quiet()
-            for reading in bench_apps.one_round(gotato, work / f"round-{number}"):
+            for reading in bench_apps.one_round(ready, number):
                 line = json.dumps(reading | {"round": number, "load": load})
                 LOG.info(line)
                 kept.write(line + "\n")

@@ -50,13 +50,14 @@ Gotato Desktop draws its own window in Go, with no web page in it. It rests at *
 
 <br>
 
-At rest for 60 s with no input, median of 3 rounds, `scripts/bench-compare.py apps`, $app_date:
+At rest for 60 s with no input, median of 5 rounds, `scripts/bench-compare.py apps`, $app_date:
 
 $desktop
 
-- *Just opened* means the first start in an empty home, with no account and no conversation. The three open together, settle for a minute, and are read over the next one.
+- Every app is in the same state: just opened in a home of its own, with no account and no conversation. It had started there once before, since a first start may download what it needs.
+- The five open together, settle for a minute, and are read over the next one. Each opens last, and so stays in front, in one of the five rounds.
+- On that screen Claude and Codex ask for an account, and the other three do not. An app that is signed in and holds conversations takes more, and none is read here.
 - Every process of an app counts, its web views too. Footprint is what macOS charges a process, and RSS counts a page that two processes share twice.
-- Claude and Codex were open for a day's work, and are read as they were.
 
 </details>
 

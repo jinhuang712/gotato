@@ -72,7 +72,7 @@ One task, `scripts/bench-compare.py cli`, 2026-12-25:
 
 ### Desktop apps
 
-Gotato Desktop draws its own window in Go, with no web page in it. It rests at **86 MB**, its window and its Daemon together.
+Gotato Desktop draws its own window in Go, with no web page in it. It rests at **89 MB**, its window and its Daemon together.
 
 <p>
 <picture>
@@ -93,19 +93,20 @@ Gotato Desktop draws its own window in Go, with no web page in it. It rests at *
 
 <br>
 
-At rest for 60 s with no input, median of 3 rounds, `scripts/bench-compare.py apps`, 2026-12-25:
+At rest for 60 s with no input, median of 5 rounds, `scripts/bench-compare.py apps`, 2026-12-25:
 
-| App | Version | Stack | State | Processes | Footprint | Each, MB | RSS | Idle CPU |
-| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| **Gotato Desktop** | 8575c00a | Go, MyGo, no cgo | just opened | 2 | **86.0 MB** | 86 / 73 / 87 | **164.4 MB** | 0.08% |
-| OpenCode Desktop | v2.6.7 | Rust, Rune UI, Bun opencode-cli | just opened | 2 | 251.0 MB | 253 / 251 / 238 | 260.1 MB | **0.00%** |
-| Pi Roam | v1.10.0 | SwiftUI, WebKit, Node.js | just opened | 6 | 534.1 MB | 534 / 549 / 533 | 836.9 MB | 0.12% |
-| Codex Desktop | v26.1218.51550 | ChatGPT.app, Chromium | in use | 18 | 1,353.4 MB | 1,354 / 1,353 / 1,350 | 1,961.8 MB | 0.27% |
-| Claude Desktop | v20.1351.0 | Electron | in use | 22 | 1,650.7 MB | 1,803 / 1,651 / 1,436 | 2,804.0 MB | 4.62% |
+| App | Version | Stack | Processes | Footprint | Each, MB | RSS | Idle CPU |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Gotato Desktop** | e40393c5 | Go, MyGo, no cgo | 2 | **89.0 MB** | 88 / 89 / 90 / 89 / 89 | **169.0 MB** | **0.08%** |
+| OpenCode Desktop | v2.6.7 | Rust, Rune UI, Bun opencode-cli | 2 | 296.0 MB | 296 / 314 / 291 / 300 / 296 | 560.4 MB | 0.50% |
+| Claude Desktop | v20.1351.0 | Electron | 10 | 413.9 MB | 433 / 404 / 406 / 425 / 414 | 1,366.6 MB | 0.53% |
+| Pi Roam | v1.10.0 | SwiftUI, WebKit, Node.js | 6 | 497.0 MB | 517 / 497 / 478 / 494 / 515 | 781.1 MB | 0.10% |
+| Codex Desktop | v26.1218.51550 | ChatGPT.app, Chromium | 11 | 540.6 MB | 543 / 537 / 535 / 541 / 550 | 1,289.9 MB | 0.38% |
 
-- *Just opened* means the first start in an empty home, with no account and no conversation. The three open together, settle for a minute, and are read over the next one.
+- Every app is in the same state: just opened in a home of its own, with no account and no conversation. It had started there once before, since a first start may download what it needs.
+- The five open together, settle for a minute, and are read over the next one. Each opens last, and so stays in front, in one of the five rounds.
+- On that screen Claude and Codex ask for an account, and the other three do not. An app that is signed in and holds conversations takes more, and none is read here.
 - Every process of an app counts, its web views too. Footprint is what macOS charges a process, and RSS counts a page that two processes share twice.
-- Claude and Codex were open for a day's work, and are read as they were.
 
 </details>
 
