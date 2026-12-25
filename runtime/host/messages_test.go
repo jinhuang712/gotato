@@ -50,6 +50,64 @@ func messageKinds(t *testing.T, runner *host.Runner, id string) []string {
 	return out
 }
 
+// What a service keeps with a prompt or a message is in the Record and in every
+// Event that holds the message, as it was sent. The model reads the words alone.
+func TestAMessageKeepsItsMetadata(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	model := newStagedModel(false, "first", "second", "third")
+	runner := messageRunner(t, testkit.MemStore(), "instance-a", "", model)
+	s, _ := runner.CreateSession(ctx, host.CreateSessionRequest{Agent: "echo"})
+
+	by := map[string]string{"by": "ann"}
+	done := make(chan error, 1)
+	go func() {
+		_, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Prompt: "hello", PromptMetadata: by})
+		done <- err
+	}()
+	waitCall(t, model, 0)
+	by["by"] = "changed since"
+	if result, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "metric", Metadata: map[string]string{"by": "bob"}}); err != nil || !result.Queued {
+		t.Fatalf("Send = %+v, %v; want queued", result, err)
+	}
+	close(model.release[0])
+	close(model.release[1])
+	if err := testkit.Receive(t, "the Run", done); err != nil {
+		t.Fatal(err)
+	}
+	close(model.release[2])
+	if result, err := runner.Send(ctx, host.MessageRequest{SessionID: s.ID, Text: "thanks", Metadata: map[string]string{"by": "cid"}}); err != nil || result.Queued {
+		t.Fatalf("Send = %+v, %v; want a Run of its own", result, err)
+	}
+
+	events, err := runner.Events(ctx, s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for _, event := range events {
+		switch e := event.(type) {
+		case core.MessageQueued:
+			kept = append(kept, "queued "+e.Message.Parts[0].Metadata["by"])
+		case core.MessageCommitted:
+			kept = append(kept, models.TextOf(e.Message)+" "+e.Message.Parts[0].Metadata["by"])
+		}
+	}
+	if want := []string{"hello ann", "queued bob", "metric bob", "thanks cid"}; !equal(kept, want) {
+		t.Errorf("the Events keep %q, want %q", kept, want)
+	}
+	for _, message := range model.request(2) {
+		for _, part := range message.Parts {
+			if part.Metadata != nil {
+				t.Errorf("the model was sent %v with %q", part.Metadata, part.Text)
+			}
+		}
+	}
+	if _, err := runner.Run(ctx, host.RunRequest{SessionID: s.ID, Continue: true, PromptMetadata: by}); !models.IsCode(err, models.CodeInvalidArgument) {
+		t.Errorf("Run = %v, want invalid_argument for the metadata of no prompt", err)
+	}
+}
+
 func TestSteerReachesTheRunAtItsNextTurn(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

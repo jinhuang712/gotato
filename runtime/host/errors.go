@@ -35,7 +35,7 @@ var (
 	// registered under. It is refused before anything is written, so it is not run.
 	ErrUnknownTask = notRunError(models.ErrorOf(models.CodeInvalidArgument, "unknown task"))
 
-	// ErrReservedKey is returned when a caller sets a Session metadata key under
+	// ErrReservedKey is returned when a caller sets a metadata key under
 	// ReservedPrefix ("gotato."): every call that takes metadata refuses it
 	// before anything is written, as invalid_argument (HTTP 400), and the error
 	// names the key. Those keys are the Runner's: the Agent changes only by

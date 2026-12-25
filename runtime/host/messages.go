@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"maps"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
@@ -39,6 +40,9 @@ type MessageRequest struct {
 	// Kind defaults to MessageKindSteer.
 	Kind MessageKind
 	Text string
+	// Metadata is what you keep with the message, as RunRequest.PromptMetadata
+	// is kept with a prompt.
+	Metadata map[string]string
 	// RequestID is the caller's own identifier of this request, echoed in
 	// MessageResult.RequestID. When the message starts a Run it is recorded in
 	// that Run's run_started Event, as RunRequest.RequestID is, also when an
@@ -113,7 +117,7 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 		return MessageResult{}, err
 	}
 	result := MessageResult{SessionID: request.SessionID, RequestID: request.RequestID}
-	message := models.UserMessage(request.Text)
+	message := userMessage(request.Text, request.Metadata)
 	message.ID = newMessageID()
 	queued, waited, err := r.queueToLiveRun(ctx, request, message)
 	if err != nil {
@@ -135,7 +139,7 @@ func (r *Runner) Send(ctx context.Context, request MessageRequest) (MessageResul
 		// The Run before it has ended, so a message that waited for that is not refused.
 		queue = QueuePolicyWait
 	}
-	run, err := r.execute(ctx, RunRequest{SessionID: request.SessionID, Prompt: request.Text, RequestID: request.RequestID}, nil, queue)
+	run, err := r.execute(ctx, RunRequest{SessionID: request.SessionID, Prompt: request.Text, PromptMetadata: request.Metadata, RequestID: request.RequestID}, nil, queue)
 	// A Run that was refused before it ran (a missing Session, a drain, a full
 	// Instance) has no response to give: Run stays nil.
 	if err == nil || run.SessionID != "" {
@@ -169,9 +173,16 @@ func (request MessageRequest) validate() error {
 	case strings.TrimSpace(request.Text) == "":
 		problem = "message text is required"
 	default:
-		return nil
+		return refuseReserved(request.Metadata)
 	}
 	return notRunError(models.ErrorOf(models.CodeInvalidArgument, problem))
+}
+
+// userMessage is a user Message of text that keeps metadata.
+func userMessage(text string, metadata map[string]string) models.Message {
+	message := models.UserMessage(text)
+	message.Parts[0].Metadata = maps.Clone(metadata)
+	return message
 }
 
 // queueToLiveRun hands the message to the Run in flight on this Instance and

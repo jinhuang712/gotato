@@ -223,6 +223,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Breaking: `notice_queued` holds the notice as `message`, the whole Message that `notice_committed` holds too, where it had `message_id`, `notice_kind`, `source` and `text`; `core.PendingNotice` holds it likewise. A notice that waited in a Record written before waits no more.
 - Breaking: `message_queued` holds the message as `message`, the whole Message that `message_committed` holds too, where it had its ID alone, as `message_id`; `core.MessageQueued.Message` was `MessageID`. Whoever reads the Events now knows what waits, and what was lost with a message that is dropped.
 - Added: `host.NoticeRequest.Parts` takes a notice in text Parts in place of `Text`, and what your service puts in the Metadata of one stays in the Record and in the Events, also through a fork and a way back, and never reaches the model.
+- Added: `host.RunRequest.PromptMetadata` and `host.MessageRequest.Metadata` keep what your service says about a prompt or a message, such as who sent it. It stands in the Metadata of the message's Part, in the Record and in the Events, and never reaches the model.
+- Fixed: A key under `gotato.` in the Metadata of a Part of `host.NoticeRequest` is refused with `ErrReservedKey`, as it is in all other metadata a caller gives; it was kept.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store

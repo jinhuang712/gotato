@@ -31,7 +31,8 @@ type NoticeRequest struct {
 	Text string
 	// Parts is Text in pieces, for a notice that a program reads too. Each is a
 	// text Part, and what you put in its Metadata stays in the Record and never
-	// reaches the model. A request holds Text or Parts, and not both.
+	// reaches the model. A key under ReservedPrefix fails the request with
+	// ErrReservedKey. A request holds Text or Parts, and not both.
 	Parts []models.ContentPart
 }
 
@@ -97,6 +98,11 @@ func (request NoticeRequest) validate() error {
 	case strings.TrimSpace(models.TextOf(request.message())) == "":
 		problem = "notice text is required"
 	default:
+		for _, part := range request.Parts {
+			if err := refuseReserved(part.Metadata); err != nil {
+				return err
+			}
+		}
 		return nil
 	}
 	return notRunError(models.ErrorOf(models.CodeInvalidArgument, problem))

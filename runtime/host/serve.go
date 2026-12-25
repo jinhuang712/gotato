@@ -224,7 +224,7 @@ func (st *runState) promptWithDeadline(ctx context.Context, live *core.Session) 
 	case st.follows:
 		return runNext(promptCtx, live)
 	default:
-		return live.Prompt(promptCtx, models.UserMessage(st.request.Prompt))
+		return live.Prompt(promptCtx, userMessage(st.request.Prompt, st.request.PromptMetadata))
 	}
 }
 

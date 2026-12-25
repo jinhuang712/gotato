@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 
@@ -112,6 +113,29 @@ func TestAReservedKeyIsRefusedByRunMetadataAndUpdate(t *testing.T) {
 	}
 	if got := storedMetadata(t, store, id)["tenant"]; got != "b" {
 		t.Fatalf("tenant = %q, want the Update's", got)
+	}
+}
+
+// What a caller keeps with a prompt, a message or a piece of a notice refuses
+// every reserved key too: one of them says that the Runner wrote the text, which
+// the model is then given as it stands.
+func TestAReservedKeyIsRefusedInWhatIsKeptWithAMessage(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	runner, store := newRunner(t, profile.AgentProfile{Name: "echo", Model: model})
+	ctx := context.Background()
+	id := plant(t, store, record.WithMetadata(map[string]string{metaAgentKey: "echo"}))
+	for _, key := range append(slices.Clone(reservedKeys), core.MetaTag) {
+		kept := map[string]string{"by": "a", key: "x"}
+		_, err := runner.Run(ctx, host.RunRequest{SessionID: id, Prompt: "hi", PromptMetadata: kept})
+		requireRefused(t, "Run.PromptMetadata", key, err)
+		_, err = runner.Send(ctx, host.MessageRequest{SessionID: id, Text: "hi", Metadata: kept})
+		requireRefused(t, "Send.Metadata", key, err)
+		_, err = runner.Notice(ctx, host.NoticeRequest{SessionID: id, Kind: "k", Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "hi", Metadata: kept}}})
+		requireRefused(t, "Notice.Parts", key, err)
+	}
+	if got := model.Requests(); len(got) != 0 {
+		t.Fatalf("a refused request reached the Model %d times", len(got))
 	}
 }
 

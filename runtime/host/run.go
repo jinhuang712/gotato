@@ -32,6 +32,11 @@ type RunRequest struct {
 	TaskSpec *profile.TaskSpec
 	// Prompt is the user input. It is required unless Continue is set.
 	Prompt string
+	// PromptMetadata is what you keep with the Prompt, such as who sent it. The
+	// Record and the Events hold it as the Metadata of the prompt's Part, and
+	// the model never reads it. A key under ReservedPrefix fails the request
+	// with ErrReservedKey.
+	PromptMetadata map[string]string
 	// Continue resumes the loop of a Session without a new Message. It takes
 	// no Prompt: a request with both is refused as invalid_argument, since the
 	// Prompt would otherwise be dropped without a word.
@@ -224,7 +229,7 @@ func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *
 // break a contract, before the Run is admitted.
 func (request RunRequest) validate() error {
 	switch asks := strings.TrimSpace(request.Prompt) != ""; {
-	case asks && request.Continue:
+	case request.Continue && (asks || len(request.PromptMetadata) > 0):
 		return models.ErrorOf(models.CodeInvalidArgument, "continue takes no prompt")
 	case !asks && !request.Continue:
 		return models.ErrorOf(models.CodeInvalidArgument, "prompt is required")
@@ -233,7 +238,7 @@ func (request RunRequest) validate() error {
 		return models.ErrorOf(models.CodeInvalidArgument, "a Run of a TaskSpec opens a new Session, so it takes no SessionID")
 	}
 	// [CONTRACT] a key under the Runner's prefix is refused, not dropped or overridden, before the Run is admitted or anything is written.
-	if err := refuseReserved(request.Metadata, request.Update); err != nil {
+	if err := refuseReserved(request.Metadata, request.Update, request.PromptMetadata); err != nil {
 		return err
 	}
 	// [CONTRACT] a client's negative timeout is refused, not read as no bound.
