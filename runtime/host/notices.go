@@ -91,6 +91,17 @@ func (request NoticeRequest) validate() error {
 		problem = "notice kind holds a character other than a letter, a digit, _ or -"
 	case core.ReservedNoticeKind(request.Kind):
 		problem = "notice kind " + request.Kind + " is reserved"
+	default:
+		return request.validateParts()
+	}
+	return notRunError(models.ErrorOf(models.CodeInvalidArgument, problem))
+}
+
+// validateParts refuses a request with no text, or with parts a notice does not
+// take.
+func (request NoticeRequest) validateParts() error {
+	var problem string
+	switch {
 	case request.Text != "" && len(request.Parts) > 0:
 		problem = "a notice takes text or parts, not both"
 	case slices.ContainsFunc(request.Parts, func(part models.ContentPart) bool { return part.Kind != models.ContentKindText }):

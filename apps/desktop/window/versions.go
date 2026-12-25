@@ -97,6 +97,6 @@ func (a *App) showVersion(v *streamView, from, to *timeline.Item) {
 func (a *App) toCurrent(v *streamView) {
 	a.draft.stayHere()
 	v.stay = v.cv.place.before
-	v.cv.version.Set("")
+	v.cv.leaveVersion()
 	a.draft.focus()
 }

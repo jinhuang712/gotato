@@ -228,11 +228,8 @@ func (r *Runner) admitAndServe(ctx context.Context, request RunRequest, stream *
 // validate refuses a request whose fields contradict each other or
 // break a contract, before the Run is admitted.
 func (request RunRequest) validate() error {
-	switch asks := strings.TrimSpace(request.Prompt) != ""; {
-	case request.Continue && (asks || len(request.PromptMetadata) > 0):
-		return models.ErrorOf(models.CodeInvalidArgument, "continue takes no prompt")
-	case !asks && !request.Continue:
-		return models.ErrorOf(models.CodeInvalidArgument, "prompt is required")
+	if err := request.validatePrompt(); err != nil {
+		return err
 	}
 	if request.SessionID != "" && (request.Task != "" || request.TaskSpec != nil) {
 		return models.ErrorOf(models.CodeInvalidArgument, "a Run of a TaskSpec opens a new Session, so it takes no SessionID")
@@ -244,6 +241,19 @@ func (request RunRequest) validate() error {
 	// [CONTRACT] a client's negative timeout is refused, not read as no bound.
 	if request.Timeout < 0 {
 		return models.ErrorOf(models.CodeInvalidArgument, "timeout must not be negative")
+	}
+	return nil
+}
+
+// validatePrompt refuses a request that neither asks nor continues, and one that
+// does both.
+func (request RunRequest) validatePrompt() error {
+	asks := strings.TrimSpace(request.Prompt) != ""
+	switch {
+	case !request.Continue && !asks:
+		return models.ErrorOf(models.CodeInvalidArgument, "prompt is required")
+	case request.Continue && (asks || len(request.PromptMetadata) > 0):
+		return models.ErrorOf(models.CodeInvalidArgument, "continue takes no prompt")
 	}
 	return nil
 }

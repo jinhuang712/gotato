@@ -113,34 +113,48 @@ func (cv *conversation) drain(f *feed) {
 	if !ok {
 		return
 	}
-	state, ran := cv.live.Peek(), false
 	if anew {
-		state = cv.freshTimeline()
-	}
-	for _, e := range events {
-		state.Apply(e)
-	}
-	if anew {
-		state.PutAwayPast()
-	}
-	cv.sends.heard(events)
-	if !anew {
-		ran = cv.happened(events)
-	}
-	// [CONCURRENCY] Publishing an empty timeline first would trigger a preview during an active Run.
-	if anew {
-		cv.live.Set(state)
-	}
-	if ran || state.Run().Running {
-		// The conversation goes on as it stands, wherever its message was sent.
-		cv.version.Set("")
-	}
-	if !anew && len(events) > 0 {
-		cv.live.Notify()
+		cv.startOver(events)
+	} else {
+		cv.goOn(events)
 	}
 	cv.unread.Set("")
 	cv.read.Set(true)
 }
+
+// startOver shows a history that was read anew, from its first Event.
+func (cv *conversation) startOver(history []core.Event) {
+	state := cv.freshTimeline()
+	for _, e := range history {
+		state.Apply(e)
+	}
+	state.PutAwayPast()
+	cv.sends.heard(history)
+	// [CONCURRENCY] Publishing an empty timeline first would trigger a preview during an active Run.
+	cv.live.Set(state)
+	if state.Run().Running {
+		cv.leaveVersion()
+	}
+}
+
+// goOn shows what happened since.
+func (cv *conversation) goOn(events []core.Event) {
+	state := cv.live.Peek()
+	for _, e := range events {
+		state.Apply(e)
+	}
+	cv.sends.heard(events)
+	if ran := cv.happened(events); ran || state.Run().Running {
+		cv.leaveVersion()
+	}
+	if len(events) > 0 {
+		cv.live.Notify()
+	}
+}
+
+// leaveVersion shows the conversation as it stands. A Run goes on with that,
+// wherever its message was sent.
+func (cv *conversation) leaveVersion() { cv.version.Set("") }
 
 // happened follows what Events that are not a replay say beside the timeline: a
 // compaction that ended takes the refusal of an earlier one away. It reports
