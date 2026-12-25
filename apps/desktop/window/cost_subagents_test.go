@@ -68,7 +68,7 @@ func TestTheCostOfTheSubAgents(t *testing.T) {
 
 func TestSnapshotCostHelpers(t *testing.T) {
 	a, cv := costViewApp(t, costRecord)
-	cv.helpers.Set(helperCostOf(someHelpers()))
+	helpersOf(a.daemon, cv).hear(helperCostOf(someHelpers()))
 	a.panes.showInspection(inspectionTarget{card: cardCost})
 	snap(t, "cost-helpers", costTestWidth, costTestHeight, a.View)
 }

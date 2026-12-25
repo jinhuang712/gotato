@@ -34,8 +34,8 @@ type conversation struct {
 	contextMessages *requestMessages
 	// budget is the segment budget the Context view read last.
 	budget segmentBudget
-	// helpers is what its sub-agents used, as the Cost view last read it.
-	helpers *ui.Signal[helperCost]
+	// helpers is what its sub-agents used, nil until its Cost view first opened.
+	helpers *mirror[helperCost]
 	// servers is the MCP servers as the conversation has them, nil until their
 	// page first opened.
 	servers *ownServers
@@ -103,7 +103,7 @@ func newConversation(id string, stop context.CancelFunc) *conversation {
 		live: ui.NewSignal(timeline.New()), read: ui.NewSignal(true), down: ui.NewSignal(false), unread: ui.NewSignal(""),
 		open: ui.NewSet[string](), held: map[string]bool{},
 		place:   newStreamPlace(),
-		version: ui.NewSignal(models.MessageID("")), oldSettings: ui.NewSignal(models.RunID("")), helpers: ui.NewSignal(helperCost{}),
+		version: ui.NewSignal(models.MessageID("")), oldSettings: ui.NewSignal(models.RunID("")),
 		problem: ui.NewSignal(""), refusedCompaction: ui.NewSignal(""),
 	}
 }

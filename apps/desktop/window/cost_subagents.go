@@ -34,26 +34,30 @@ func helperCostOf(helpers []contract.Helper) helperCost {
 	return sum
 }
 
+// helpersOf returns what the sub-agents of a conversation used as the Daemon last
+// said it, made the first time its Cost view opens.
+func helpersOf(d *daemon, cv *conversation) *mirror[helperCost] {
+	if cv.helpers == nil {
+		// [LIMITATION] what could not be read stays as it was, and is asked for again with the next request.
+		cv.helpers = newMirror(d, always(func(daemon Backend, ctx context.Context) (helperCost, error) {
+			helpers, err := daemon.Helpers(ctx, cv.id)
+			return helperCostOf(helpers), err
+		}), func(error) {})
+	}
+	return cv.helpers
+}
+
 // followHelpers reads what the sub-agents of a conversation used as the view
-// opens, at every request of the conversation and once its Run settled. The last
-// one known stands until the next arrives, and when that fails.
+// opens, at every request of the conversation and once its Run settled.
 func followHelpers(d *daemon, cv *conversation, requests func() int) {
-	var reading asking
-	ui.OnCleanup(reading.drop)
+	helpers := helpersOf(d, cv)
+	ui.OnCleanup(helpers.leave)
 	type moment struct {
 		requests int
 		running  bool
 	}
 	now := func() moment { return moment{requests(), cv.run().Running} }
-	ui.Watch(now, func(moment, moment) {
-		fetch(reading.next(d), func(daemon Backend, ctx context.Context) ([]contract.Helper, error) {
-			return daemon.Helpers(ctx, cv.id)
-		}, func(helpers []contract.Helper, err error) {
-			if err == nil {
-				cv.helpers.Set(helperCostOf(helpers))
-			}
-		})
-	})
+	ui.Watch(now, func(moment, moment) { helpers.reload() })
 }
 
 // helpersLine says what the sub-agents used, under how the total splits, and
