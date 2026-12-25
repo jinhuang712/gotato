@@ -1,6 +1,7 @@
 package desktop_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -101,23 +102,29 @@ func (d *day) opens(text string) {
 	d.tt.Frame()
 }
 
-// inOrder checks that the sidebar shows the texts from top to bottom.
+// inOrder waits until the sidebar shows the texts from top to bottom: the
+// Daemon tells the window its list a moment after a reply shows.
 func (d *day) inOrder(what string, want ...string) {
 	d.t.Helper()
-	at := float32(-1)
-	for _, text := range want {
-		y := float32(-1)
-		for _, info := range d.tt.AccessAll() {
-			if strings.Contains(info.Name, text) && info.Bounds.X < sideWidth && info.Bounds.Y > at {
-				y = info.Bounds.Y
-				break
+	d.pump(fmt.Sprintf("%s: %q from top to bottom", what, want), func() bool {
+		at := float32(-1)
+		for _, text := range want {
+			if at = d.nextInSidebar(text, at); at < 0 {
+				return false
 			}
 		}
-		if y < 0 {
-			d.t.Fatalf("%s: %q does not stand under what comes before it in %q; the window shows %q", what, text, want, d.tt.Texts())
+		return true
+	})
+}
+
+// nextInSidebar is how far down the sidebar text first stands under y, or -1.
+func (d *day) nextInSidebar(text string, y float32) float32 {
+	for _, info := range d.tt.AccessAll() {
+		if strings.Contains(info.Name, text) && info.Bounds.X < sideWidth && info.Bounds.Y > y {
+			return info.Bounds.Y
 		}
-		at = y
 	}
+	return -1
 }
 
 // A person makes a Workspace out of two folders. Its view lists the skill of

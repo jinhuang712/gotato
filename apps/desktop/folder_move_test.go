@@ -23,6 +23,7 @@ func (d *day) moves(from, to string) {
 		d.t.Fatalf("the header does not name %q: %q", from, texts)
 	}
 	d.click(texts[at])
+	d.pump("the folder "+to+" to be offered", func() bool { return d.tt.HasExactText(to) })
 	d.click(to)
 }
 
