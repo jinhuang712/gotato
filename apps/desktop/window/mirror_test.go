@@ -23,7 +23,7 @@ type mirrorRig struct {
 func newMirrorRig(t *testing.T, said ...string) *mirrorRig {
 	t.Helper()
 	r := &mirrorRig{t: t, posts: make(chan func(), 16), reads: make(chan []string), taken: map[string]chan error{}}
-	d := &daemon{backend: &fakeDaemon{}, ctx: t.Context(), post: func(fn func()) { r.posts <- fn }}
+	d := newDaemon(t.Context(), &fakeDaemon{}, func(fn func()) { r.posts <- fn })
 	r.mirror = newMirror(d, always(func(_ Backend, ctx context.Context) ([]string, error) {
 		if ctx.Err() != nil {
 			return []string{"late"}, nil

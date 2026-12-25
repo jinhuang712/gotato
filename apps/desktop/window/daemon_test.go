@@ -13,7 +13,7 @@ import (
 func TestAnswersComeThroughPost(t *testing.T) {
 	refused := errors.New("refused")
 	posts := make(chan func(), 1)
-	d := &daemon{backend: &fakeDaemon{}, ctx: t.Context(), post: func(fn func()) { posts <- fn }}
+	d := newDaemon(t.Context(), &fakeDaemon{}, func(fn func()) { posts <- fn })
 
 	var answer string
 	var problem error
@@ -46,7 +46,7 @@ func TestAnswersComeThroughPost(t *testing.T) {
 func TestAnAnswerAfterTheEndIsDropped(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	posts := make(chan func(), 1)
-	d := (&daemon{backend: &fakeDaemon{}, ctx: t.Context(), post: func(fn func()) { posts <- fn }}).within(ctx)
+	d := newDaemon(t.Context(), &fakeDaemon{}, func(fn func()) { posts <- fn }).within(ctx)
 	ended := false
 	fetch(d, func(_ Backend, ctx context.Context) (string, error) {
 		<-ctx.Done()

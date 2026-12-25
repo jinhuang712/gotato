@@ -105,21 +105,15 @@ func (d *rulesDraft) save() {
 	}, func(w contract.WorkspaceInfo, err error) { d.answered(text, w, err) })
 }
 
-// closeWait is the longest that closing the window waits for the Daemon to
-// save the rules.
-const closeWait = 2 * time.Second
-
 // keepRules saves the rules of every Workspace that the pause or a save under
-// way has not saved yet, and waits for it, as the window closes. What the Daemon
-// does not take, as in a conflict, is kept for the next time the window opens.
-func (s *spaceState) keepRules() {
+// way has not saved yet, and waits for it no longer than ctx, as the window
+// closes. What the Daemon does not take, as in a conflict, is kept for the next
+// time the window opens.
+func (s *spaceState) keepRules(ctx context.Context) {
 	backend, ok := s.a.daemon.reach()
 	if !ok {
 		return
 	}
-	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
-	ctx, cancel := context.WithTimeout(s.a.daemon.ctx, closeWait)
-	defer cancel()
 	before := s.a.prefs.Peek().RulesLeft
 	left := maps.Clone(before)
 	maps.DeleteFunc(left, func(id string, _ contract.ChangeRules) bool {

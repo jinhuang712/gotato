@@ -54,12 +54,12 @@ func (a *App) submit(backend Backend, kind, text string) {
 	if back := a.draft.back.Peek(); cv != nil && back.key != "" {
 		a.draft.stayHere()
 		cv.place.sending = true
-		cv.inOrder(func() { a.promptBack(backend, cv, prompt, back) })
+		a.daemon.inOrder(cv.line, func() { a.promptBack(backend, cv, prompt, back) })
 		return
 	}
 	if cv != nil && ui.Untrack(cv.run).Running {
 		cv.scrollToEnd()
-		cv.inOrder(func() { a.queue(backend, cv.id, asMessage(kind, prompt)) })
+		a.daemon.inOrder(cv.line, func() { a.queue(backend, cv.id, asMessage(kind, prompt)) })
 		return
 	}
 	if cv == nil {
@@ -68,7 +68,7 @@ func (a *App) submit(backend Backend, kind, text string) {
 	}
 	cv.place.sending = true
 	prompt.After = string(ui.Untrack(cv.shown).Last)
-	cv.inOrder(func() { a.prompt(backend, cv.id, kind, prompt) })
+	a.daemon.inOrder(cv.line, func() { a.prompt(backend, cv.id, kind, prompt) })
 }
 
 // unmade is a new conversation that the Daemon was asked for and has not made
@@ -91,7 +91,7 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 		a.create(backend)
 	}
 	making := a.making
-	making.inOrder(func() {
+	a.daemon.inOrder(&making.line, func() {
 		if making.err == nil {
 			a.prompt(backend, making.id, kind, p)
 			return
@@ -109,7 +109,7 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 func (a *App) create(backend Backend) {
 	making, workspace := &unmade{}, a.workspace.Peek()
 	a.making = making
-	making.inOrder(func() {
+	a.daemon.inOrder(&making.line, func() {
 		info, err := backend.NewSession(a.daemon.ctx, contract.NewSession{Workspace: workspace})
 		making.id, making.err = info.ID, err
 		a.daemon.post(func() {
@@ -146,38 +146,6 @@ func (a *App) prompt(backend Backend, id, kind string, p contract.Prompt) {
 // the message starts one of its own, as p would.
 func asMessage(kind string, p contract.Prompt) contract.Message {
 	return contract.Message{Kind: kind, RequestID: p.RequestID, Text: p.Text, Model: p.Model, Effort: p.Effort, Attachments: p.Attachments}
-}
-
-// line is what the person sends one conversation, which the Daemon takes in the
-// order they sent it. The zero line is empty.
-type line struct {
-	// lastSent is closed once the Daemon answered the last call of the line. It
-	// is nil before the first.
-	lastSent chan struct{}
-}
-
-// inOrder runs send, which sends a message of the conversation, off the UI
-// thread and after the Daemon answered the ones before it.
-func (l *line) inOrder(send func()) {
-	turn := l.takeTurn()
-	go func() {
-		defer turn()()
-		send()
-	}()
-}
-
-// takeTurn puts a call about the conversation in line behind those the person
-// made before it. The call waits for its turn off the UI thread, and what turn
-// gives lets the next one go.
-func (l *line) takeTurn() (turn func() (done func())) {
-	before, last := l.lastSent, make(chan struct{})
-	l.lastSent = last
-	return func() func() {
-		if before != nil {
-			<-before
-		}
-		return func() { close(last) }
-	}
 }
 
 // queue queues a message for the Run in flight. It runs off the UI thread.

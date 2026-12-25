@@ -186,7 +186,7 @@ func New(cfg Config) *App {
 		cfg.Problem = cmp.Or(cfg.Problem, err.Error())
 	}
 	ctx, stop := context.WithCancel(context.Background())
-	d := &daemon{backend: cfg.Backend, ctx: ctx, post: cfg.Post}
+	d := newDaemon(ctx, cfg.Backend, cfg.Post)
 	a := &App{
 		cfg:       cfg,
 		daemon:    d,
@@ -241,10 +241,14 @@ func (a *App) initViews() {
 	a.find = newFinder(a.prefs, a.draft.focus)
 }
 
-// Close saves the rules the person typed last and ends every call to the
-// Daemon. The Runs go on there. It is called once the window handles no more
-// input.
+// Close saves the rules the person typed last, has the Daemon take what else they
+// did last, and ends every call to it. The Runs go on there. It is called once
+// the window handles no more input.
 func (a *App) Close() {
-	a.spaces.keepRules()
+	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
+	ctx, cancel := context.WithTimeout(a.daemon.ctx, closeWait)
+	defer cancel()
+	a.spaces.keepRules(ctx)
+	a.daemon.finish(ctx)
 	a.stop()
 }

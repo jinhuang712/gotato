@@ -23,6 +23,8 @@ type mirror[T any] struct {
 	said    T
 	waiting []*change[T]
 	shown   *ui.Signal[T]
+	// lines holds the line of each key.
+	lines map[string]*line
 	// words counts how often the Daemon gave its word.
 	words *ui.Signal[int]
 	// reading is the question under way.
@@ -39,14 +41,12 @@ type change[T any] struct {
 	// the Daemon took the change.
 	show func(T) T
 	send func(daemon Backend, ctx context.Context) error
-	// answered takes why the change was refused, or nil, to whoever asked for it.
-	answered func(err error)
 }
 
 // newMirror returns a mirror of what the Daemon has not said yet.
 func newMirror[T any](d *daemon, question func() daemonCall[T], answered func(err error)) *mirror[T] {
 	var none T
-	return &mirror[T]{daemon: d, question: question, answered: answered, shown: ui.NewSignalFunc(none, nil), words: ui.NewSignal(0)}
+	return &mirror[T]{daemon: d, question: question, answered: answered, shown: ui.NewSignalFunc(none, nil), lines: map[string]*line{}, words: ui.NewSignal(0)}
 }
 
 // always is the question of a mirror that asks the same each time.
@@ -99,46 +99,39 @@ func (m *mirror[T]) learn(edit func(T) T) {
 // runs once the Daemon answered, and takes why the change was refused to
 // whoever asked for it. What the Daemon says after it is read again either way.
 func (m *mirror[T]) change(c change[T], then func(err error)) {
-	c.answered = then
-	first := m.next(c.key) == nil
-	m.waiting = append(m.waiting, &c)
+	waits := &c
+	m.waiting = append(m.waiting, waits)
 	m.lay()
-	if first {
-		m.send(&c)
-	}
-}
-
-// next is the first change of what key names that waits, or nil. The changes
-// with no key are of nothing in common, and none of them is next.
-func (m *mirror[T]) next(key string) *change[T] {
-	i := slices.IndexFunc(m.waiting, func(c *change[T]) bool { return c.key == key })
-	if key == "" || i < 0 {
-		return nil
-	}
-	return m.waiting[i]
-}
-
-// send has the Daemon make a change, and then the next one of the same thing.
-func (m *mirror[T]) send(c *change[T]) {
-	tell(m.daemon, c.send, func(err error) {
-		m.waiting = slices.DeleteFunc(m.waiting, func(w *change[T]) bool { return w == c })
+	tellInOrder(m.daemon, m.lineOf(c.key), c.send, func(err error) {
+		m.waiting = slices.DeleteFunc(m.waiting, func(w *change[T]) bool { return w == waits })
 		if err == nil && c.show != nil {
 			m.said = c.show(m.said)
 		}
 		m.lay()
-		if next := m.next(c.key); next != nil {
-			m.send(next)
-		}
-		c.answered(err)
+		then(err)
 		m.reload()
 	})
+}
+
+// lineOf is the line of the changes of what key names. The changes with no key
+// are of nothing in common, and each has a line to itself.
+func (m *mirror[T]) lineOf(key string) *line {
+	if key == "" {
+		return new(line)
+	}
+	l := m.lines[key]
+	if l == nil {
+		l = new(line)
+		m.lines[key] = l
+	}
+	return l
 }
 
 // waits reports whether a change of what key names is on its way. A binding that
 // calls it follows the mirror.
 func (m *mirror[T]) waits(key string) bool {
 	m.shown.Get()
-	return m.next(key) != nil
+	return slices.ContainsFunc(m.waiting, func(c *change[T]) bool { return key != "" && c.key == key })
 }
 
 // lay shows the Daemon's word with the changes that wait over it.

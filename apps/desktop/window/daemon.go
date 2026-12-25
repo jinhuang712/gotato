@@ -3,6 +3,7 @@ package window
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 )
 
@@ -21,11 +22,21 @@ type daemon struct {
 	// post runs a function on the UI thread and redraws. It also takes back
 	// what else the window waited for off that thread, such as a file dialog.
 	post func(fn func())
+	// underWay counts the changes that the Daemon has not answered.
+	underWay *sync.WaitGroup
+}
+
+// newDaemon is a Daemon asked through backend, nil when it did not start, whose
+// calls end with ctx.
+func newDaemon(ctx context.Context, backend Backend, post func(fn func())) *daemon {
+	return &daemon{backend: backend, ctx: ctx, post: post, underWay: new(sync.WaitGroup)}
 }
 
 // within is the same Daemon for calls that end with ctx.
 func (d *daemon) within(ctx context.Context) *daemon {
-	return &daemon{backend: d.backend, ctx: ctx, post: d.post}
+	same := *d
+	same.ctx = ctx
+	return &same
 }
 
 // reach hands out the Backend to what follows the Daemon or calls it in an
@@ -51,21 +62,31 @@ func fetch[T any](d *daemon, read daemonCall[T], then func(answer T, err error))
 }
 
 // ask is fetch for a change that has an answer.
-// [CONTRACT] a window with no Daemon opens and says so, and a change made in it is refused.
 func ask[T any](d *daemon, change daemonCall[T], then func(answer T, err error)) {
-	if _, ok := d.reach(); ok {
-		fetch(d, change, then)
-		return
-	}
-	go d.answer(func() {
-		var none T
-		then(none, errNoDaemon)
+	askInOrder(d, new(line), change, then)
+}
+
+// askInOrder is ask for a change that waits for those before it in l.
+func askInOrder[T any](d *daemon, l *line, change daemonCall[T], then func(answer T, err error)) {
+	d.inOrder(l, func() {
+		var answer T
+		err := errNoDaemon
+		// [CONTRACT] a window with no Daemon opens and says so, and a change made in it is refused.
+		if backend, ok := d.reach(); ok {
+			answer, err = change(backend, d.ctx)
+		}
+		d.answer(func() { then(answer, err) })
 	})
 }
 
 // tell is ask for a change that the Daemon only takes or refuses.
 func tell(d *daemon, change func(daemon Backend, ctx context.Context) error, then func(err error)) {
-	ask(d, func(daemon Backend, ctx context.Context) (struct{}, error) {
+	tellInOrder(d, new(line), change, then)
+}
+
+// tellInOrder is tell for a change that waits for those before it in l.
+func tellInOrder(d *daemon, l *line, change func(daemon Backend, ctx context.Context) error, then func(err error)) {
+	askInOrder(d, l, func(daemon Backend, ctx context.Context) (struct{}, error) {
 		return struct{}{}, change(daemon, ctx)
 	}, func(_ struct{}, err error) { then(err) })
 }

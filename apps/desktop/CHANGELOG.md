@@ -80,6 +80,8 @@ A conversation that another window or a command deleted is let go, with "The con
 
 What refuses a change is told whole. A reason with a colon in it was cut to what follows its last colon, so the problem of a file lost the name of the file.
 
+A message sent, or a setting changed, right before the window closes reaches the Daemon: closing waits for it, for two seconds at most. Closing ended every call, so a message was lost without a word, and so was a change that waited behind another one.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 

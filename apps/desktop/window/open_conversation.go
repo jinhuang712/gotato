@@ -111,7 +111,7 @@ func (a *App) remove(id string) {
 // stays in the composer.
 func (a *App) deletedElsewhere(id string) {
 	// A change of the person's own that is on its way may be the delete.
-	asked := a.convs.sessions.next(id) != nil
+	asked := ui.Untrack(func() bool { return a.convs.sessions.waits(id) })
 	if !a.forget(id) {
 		return
 	}
