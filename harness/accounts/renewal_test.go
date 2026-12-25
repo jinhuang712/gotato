@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -241,6 +242,35 @@ func TestARenewalIsSharedAndWaitedFor(t *testing.T) {
 		t.Error("two Runs renewed the sign-in twice")
 	}
 }
+
+// Two processes that need a renewal at once send the refresh token once: the
+// second waits for the first and uses what it wrote. A server refuses a refresh
+// token it has seen before, and may end the sign-in for it.
+func TestTwoProcessesRenewOnce(t *testing.T) {
+	first, asked, answer := heldRenewal(t)
+	second := newSignIn(ChatGPTConfig{Issuer: first.openAI.issuer}, signInFileIn(filepath.Dir(first.file.file.Path())))
+	outcomes := make(chan error, 2)
+	go func() { outcomes <- first.renew(t.Context()) }()
+	<-asked
+	go func() { outcomes <- second.renew(t.Context()) }()
+	select {
+	case <-asked:
+		t.Error("the refresh token was sent a second time")
+	case <-time.After(sentTwice):
+	}
+	answer()
+	for range cap(outcomes) {
+		if err := testkit.Receive(t, "a renewal to end", outcomes); err != nil {
+			t.Error(err)
+		}
+	}
+	if held, err := second.file.read(); err != nil || held.RefreshToken != "r-2" || len(asked) != 0 {
+		t.Errorf("the file holds %q, %v, after %d more renewals", held.RefreshToken, err, len(asked))
+	}
+}
+
+// sentTwice is how long a second process gets to send the refresh token too.
+const sentTwice = 200 * time.Millisecond
 
 // A token that the plan's API refuses before its time is renewed, and the
 // request goes once more; when the renewal is refused too, the person is told

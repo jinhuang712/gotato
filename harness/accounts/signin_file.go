@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/harness/internal/filelock"
 	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/internal/settingsfile"
 	"github.com/jinhuang712/gotato/models/catalog"
@@ -15,6 +17,13 @@ import (
 // chatGPTFile is the file of the configuration directory that holds the
 // sign-in with ChatGPT: its client, its tokens and the plan's models.
 const chatGPTFile = "chatgpt.json"
+
+// The process that holds the lock on renewalLock renews the sign-in. The lock of
+// the settings files is not held for it, since it lasts over a request.
+const (
+	renewalLock     = ".chatgpt-renewal.lock"
+	renewalLockMode = 0o600
+)
 
 const (
 	// chatGPTName is the name of the ChatGPT provider as the person reads it.
@@ -176,6 +185,14 @@ func (f *signInFile) change(edit func(*signInRecord)) (signInRecord, error) {
 		return append(raw, '\n'), err
 	})
 	return r, err
+}
+
+// holdRenewal waits until no other process renews the sign-in, and keeps the
+// others waiting until release.
+//
+// [DATA-LOSS] a refresh token rotates: a server that sees one twice may end the sign-in.
+func (f *signInFile) holdRenewal() (release func(), err error) {
+	return filelock.Acquire(filepath.Join(filepath.Dir(f.file.Path()), renewalLock), renewalLockMode)
 }
 
 // parse is the record that text holds.

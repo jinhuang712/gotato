@@ -345,6 +345,8 @@ Breaking HTTP change. `problems` of the catalog, the experimental settings, the 
 
 Breaking for a stored queue of rule proposals: an approval is kept in its proposal, with what the person changed of it, where a second copy stood beside it. A proposal without `enabled` turns its rule off, and an approval that a Daemon of an earlier version was writing as it stopped stays pending. In Go, `contract.RuleProposal.Enabled` is a bool.
 
+Two processes that renew the ChatGPT sign-in at the same moment, such as a window and a headless command, renew it once: the second waits and uses what the first wrote. Both sent the same refresh token, which a server may take for a stolen one, and the person had to sign in again.
+
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
 

@@ -175,22 +175,21 @@ func (s *signIn) spend(access string) error {
 }
 
 // renewFile renews the access token the file holds when it is due, and writes
-// the file. A token that another process renewed is used as it is, and so is
-// one that lasts though it could not be renewed.
-//
-// [LIMITATION] two processes that renew at once can both send the same refresh token: the file's lock is not held over the network.
+// the file. One process renews at a time: the next one waits, and uses what the
+// one before it wrote. A token that lasts is used though it could not be renewed.
 func (s *signIn) renewFile(ctx context.Context) error {
-	sent, err := s.file.held()
-	switch {
-	case err != nil && sent.lasts():
-		return nil
-	case err != nil:
-		// [DATA-LOSS] a refresh token is not spent for one that may find no file to stand in.
+	held, due, err := s.toRenew()
+	if !due {
 		return err
-	case !sent.signedIn():
-		return errSignInAgain
-	case !sent.due():
-		return nil
+	}
+	release, err := s.file.holdRenewal()
+	if err != nil {
+		return held.served(err)
+	}
+	defer release()
+	sent, due, err := s.toRenew()
+	if !due {
+		return err
 	}
 	got, refused := s.openAI.refresh(ctx, sent)
 	if refused != nil && !unusable(refused) {
@@ -199,13 +198,30 @@ func (s *signIn) renewFile(ctx context.Context) error {
 	return s.keepAnswer(sent, got, refused)
 }
 
+// toRenew is the record as the file holds it, and whether its access token is due
+// and can be renewed. When it is not, err says why nothing serves a request, and
+// is nil while the token does.
+func (s *signIn) toRenew() (held signInRecord, due bool, err error) {
+	held, err = s.file.held()
+	switch {
+	case err != nil && held.lasts():
+		return held, false, nil
+	case err != nil:
+		// [DATA-LOSS] a refresh token is not spent for one that may find no file to stand in.
+		return held, false, err
+	case !held.signedIn():
+		return held, false, errSignInAgain
+	}
+	return held, held.due(), nil
+}
+
 // keepAnswer writes what the refresh token of sent was answered with: the
 // tokens got, or refused, which signs the person out.
 func (s *signIn) keepAnswer(sent signInRecord, got tokens, refused error) error {
 	_, err := s.file.change(func(r *signInRecord) {
 		switch {
 		case r.signedIn() && r.RefreshToken != sent.RefreshToken:
-			// [DATA-LOSS] another process renewed the sign-in or signed in meanwhile; its tokens are kept.
+			// [DATA-LOSS] another process signed in meanwhile; its tokens are kept.
 			refused = nil
 		case refused != nil:
 			r.signOut()
