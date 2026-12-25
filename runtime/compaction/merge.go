@@ -157,9 +157,11 @@ func (a attempt) mergeRecap(ctx context.Context, replaced []core.Segment) (recap
 	}
 	return a.ask(ctx, writer, func(ctx context.Context) (models.Message, error) {
 		message, err := writer.WriteMergeRecap(ctx, MergeRequest{Segments: replaced, Location: a.Location, CacheKey: a.cacheKey})
-		if err == nil {
-			_, err = validateRecap(models.TextOf(message))
+		if err != nil {
+			return message, err
 		}
+		recap, err := recapOf(models.TextOf(message))
+		message.Parts = models.AssistantMessage(recap).Parts
 		return message, err
 	})
 }

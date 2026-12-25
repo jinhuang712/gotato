@@ -117,7 +117,7 @@ func recapIn(reply models.Message) (string, error) {
 	case models.StopReasonMaxTokens:
 		return "", badRecap("it was cut off at the output limit")
 	}
-	return validateRecap(models.TextOf(reply))
+	return recapOf(models.TextOf(reply))
 }
 
 // recapHeading returns the heading that line is, if it is one.
@@ -126,30 +126,26 @@ func recapHeading(line string) (string, bool) {
 	return strings.TrimSpace(rest), ok
 }
 
-// validateRecap checks a Recap's text: it starts with one of the five
-// headings, uses no other `## ` heading, and has `## What happened`. A heading
-// with nothing under it is fine. It returns the text trimmed.
-func validateRecap(reply string) (string, error) {
-	recap := strings.TrimSpace(reply)
-	first, _, _ := strings.Cut(recap, "\n")
-	if name, ok := recapHeading(first); !ok || !isRecapHeading(name) {
-		return "", badRecap("it does not start with one of the five headings")
-	}
-	happened := false
-	for line := range strings.SplitSeq(recap, "\n") {
-		name, ok := recapHeading(line)
-		if !ok {
-			continue
+// recapOf returns what a reply says under the five headings, which is the Recap.
+// A model may write a word before the first, or a heading of its own such as the
+// answer to a prompt it saw, and that is left out. A reply with no
+// `## What happened` holds no Recap.
+func recapOf(reply string) (string, error) {
+	var recap strings.Builder
+	inside, happened := false, false
+	for line := range strings.Lines(reply) {
+		if name, ok := recapHeading(line); ok {
+			inside = isRecapHeading(name)
+			happened = happened || name == headingHappened
 		}
-		if !isRecapHeading(name) {
-			return "", badRecap("it has a heading that is not one of the five")
+		if inside {
+			recap.WriteString(line)
 		}
-		happened = happened || name == headingHappened
 	}
 	if !happened {
 		return "", badRecap("it has no heading " + headingMark + headingHappened)
 	}
-	return recap, nil
+	return strings.TrimSpace(recap.String()), nil
 }
 
 func isRecapHeading(name string) bool {

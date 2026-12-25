@@ -99,12 +99,10 @@ func TestAMergeWhoseRecapFailsMergesNothing(t *testing.T) {
 	usage := models.Usage{InputTokens: 900, OutputTokens: 40, TotalTokens: 940}
 	text := repliesReporting(usage)
 	for name, script := range map[string]testkit.Script{
-		"calls a tool":            recapThenCall(usage),
-		"cut off at the limit":    text(goodRecap, models.StopReasonMaxTokens),
-		"does not start with one": text("Here is the recap.\n"+goodRecap, models.StopReasonEndTurn),
-		"another ## heading":      text(goodRecap+"## Summary\n- x\n", models.StopReasonEndTurn),
-		"no ## What happened":     text("## Key facts\n- x\n", models.StopReasonEndTurn),
-		"empty":                   text("  \n", models.StopReasonEndTurn),
+		"calls a tool":         recapThenCall(usage),
+		"cut off at the limit": text(goodRecap, models.StopReasonMaxTokens),
+		"no ## What happened":  text("## Key facts\n- x\n", models.StopReasonEndTurn),
+		"empty":                text("  \n", models.StopReasonEndTurn),
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := segmentsFixture(t, 4, numberedRecap{})

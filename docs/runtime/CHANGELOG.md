@@ -127,7 +127,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: `read_segment` shows a reply in the order the model wrote it. What it said between two calls stood before the first.
 - Fixed: `compaction_started` reaches whoever follows the Session as the compaction starts; it waited for the next write, which came when the compaction was over. `record.Record.Emit` has the Record's Writer write the Event at once; it queued it.
 - Fixed: The request for a Recap is sent again when its reply breaks off, as that of a Turn is, and `model_retried` tells of each time it is sent again, with no Run; a cut reply cost the Segment its Recap, and a wait for a busy provider was told nowhere.
-- Changed: `recap_error_text` says which rule of the form a Recap broke, such as a heading that is not one of the five. It said only that the reply is not a valid Recap.
+- Changed: `recap_error_text` says why a reply is no Recap, such as that it has no heading `## What happened`. It said only that the reply is not a valid Recap.
+- Changed: A Recap is what the reply says under the five headings. A word before the first or a heading of the model's own is left out; either one cost the Segment its Recap, and a merge the whole merge.
 
 <a id="runtime-changelog-go"></a>
 ### Go

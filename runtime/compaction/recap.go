@@ -17,9 +17,9 @@ const DefaultRecapMaxTokens = 8192
 // ModelRecap is the Agent's model writing the Recap. It sends the Context the
 // next call would send, so the provider's cache is read, followed by one plain
 // user message that asks for the Recap. That message is never stored. The
-// reply must follow the frame of a Recap: it starts with one of the five
-// headings, uses no other `## ` heading, and has `## What happened`. A Recap
-// from a model is a choice a team makes: no default turns it on.
+// Recap is what the reply says under the five headings, of which it must have
+// `## What happened`. A Recap from a model is a choice a team makes: no default
+// turns it on.
 type ModelRecap struct {
 	// Model writes the Recap. A Runner fills it with the Agent's model when
 	// it is nil.

@@ -14,7 +14,7 @@ import (
 var (
 	ReadSpilled = readSpilled
 
-	ValidateRecap = validateRecap
+	RecapOf = recapOf
 
 	MergeDigest            = mergeDigest
 	SegmentIndex           = segmentIndex

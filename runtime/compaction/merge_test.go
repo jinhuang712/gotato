@@ -94,7 +94,7 @@ func TestTheOldestSegmentsMergeDownToHalfTheBudget(t *testing.T) {
 	if first := models.TextOf(f.rec.Messages()[0]); !strings.HasPrefix(first, "<segment n=\""+label+"\"") {
 		t.Errorf("the Context opens with %q", first)
 	}
-	if _, err := compaction.ValidateRecap(segments[0].Recap); err != nil {
+	if _, err := compaction.RecapOf(segments[0].Recap); err != nil {
 		t.Errorf("the digest does not pass the Recap rules: %v", err)
 	}
 
@@ -206,7 +206,7 @@ func TestAMergeWithoutAModelWritesADigestByCode(t *testing.T) {
 			t.Errorf("the digest lacks %q:\n%s", want, digest)
 		}
 	}
-	if _, err := compaction.ValidateRecap(digest); err != nil {
+	if _, err := compaction.RecapOf(digest); err != nil {
 		t.Errorf("the digest does not pass the Recap rules: %v", err)
 	}
 	for i, other := range digests[1:] {

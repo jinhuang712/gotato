@@ -46,7 +46,7 @@ func (f *fixture) contextOf(calls *int) func(context.Context) (models.ModelReque
 }
 
 // The demo model answers both asks, the Recap of a stretch and the one Recap
-// of several, with a Recap that passes ValidateRecap: a merge answered as chat
+// of several, with a Recap that holds the headings: a merge answered as chat
 // would fail as recap_failed.
 func TestTheDemoModelAnswersTheRecapAndTheMergeAsk(t *testing.T) {
 	t.Parallel()
@@ -166,19 +166,17 @@ func TestEachFailureRuleLeavesTheSegmentWithoutARecap(t *testing.T) {
 	t.Parallel()
 	usage := models.Usage{InputTokens: 900, OutputTokens: 40, TotalTokens: 940}
 	text := repliesReporting(usage)
-	const start = "it does not start with one of the five headings"
+	const headless = "it has no heading ## What happened"
 	for name, tc := range map[string]struct {
 		script testkit.Script
 		why    string
 	}{
-		"calls a tool":             {recapThenCall(usage), "it called a tool"},
-		"cut off at the limit":     {text(goodRecap, models.StopReasonMaxTokens), "it was cut off at the output limit"},
-		"does not start with one":  {text("Here is the recap.\n"+goodRecap, models.StopReasonEndTurn), start},
-		"another ## heading":       {text(goodRecap+"## Summary\n- x\n", models.StopReasonEndTurn), "it has a heading that is not one of the five"},
-		"no ## What happened":      {text("## Key facts\n- x\n## Decisions\n- y\n", models.StopReasonEndTurn), "it has no heading ## What happened"},
-		"starts with a wrong head": {text("## Summary\n- x\n## What happened\n- y\n", models.StopReasonEndTurn), start},
-		"empty":                    {text("  \n", models.StopReasonEndTurn), start},
-		"a heading in lower case":  {text("## what happened\n- x\n", models.StopReasonEndTurn), start},
+		"calls a tool":            {recapThenCall(usage), "it called a tool"},
+		"cut off at the limit":    {text(goodRecap, models.StopReasonMaxTokens), "it was cut off at the output limit"},
+		"no ## What happened":     {text("## Key facts\n- x\n## Decisions\n- y\n", models.StopReasonEndTurn), headless},
+		"an answer and no Recap":  {text("Seven files.\n", models.StopReasonEndTurn), headless},
+		"empty":                   {text("  \n", models.StopReasonEndTurn), headless},
+		"a heading in lower case": {text("## what happened\n- x\n", models.StopReasonEndTurn), headless},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
@@ -213,8 +211,26 @@ func TestARecapMayLeaveAHeadingEmptyOrOut(t *testing.T) {
 		"## Key facts\n- A-1\n## What happened\n- x\n",
 		"\n\n## What happened\n- x\n### a sub heading is not a heading\n",
 	} {
-		if _, err := compaction.ValidateRecap(reply); err != nil {
-			t.Errorf("ValidateRecap(%q) = %v", reply, err)
+		if _, err := compaction.RecapOf(reply); err != nil {
+			t.Errorf("RecapOf(%q) = %v", reply, err)
+		}
+	}
+}
+
+// What a model writes besides the five headings is left out of the Recap, and
+// costs the Segment nothing: the answer to a prompt it saw, a word before the
+// first heading, a heading of its own.
+func TestARecapIsWhatStandsUnderTheHeadings(t *testing.T) {
+	t.Parallel()
+	const recap = "## What happened\n- renamed to_cents\n## Key facts\n- 7 tests"
+	for name, reply := range map[string]string{
+		"an answer first":        "The package models a shop.\n\n" + recap,
+		"its own heading first":  "## Answer\n- seven files\n" + recap,
+		"its own heading last":   recap + "\n## Answer\n- seven files\n",
+		"its own heading within": "## What happened\n- renamed to_cents\n## Answer\n- seven files\n## Key facts\n- 7 tests",
+	} {
+		if got, err := compaction.RecapOf(reply); err != nil || got != recap {
+			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
 }
