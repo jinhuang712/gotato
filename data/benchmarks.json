@@ -1,0 +1,545 @@
+{
+  "meta": {
+    "date": "2026-12-25",
+    "machine": "Apple M5 Pro",
+    "os": "macOS arm64",
+    "go": "1.27.5",
+    "model": "opencode-go/deepseek-v4.1-flash",
+    "repository": "https://github.com/jinhuang712/gotato",
+    "commit": "8575c00a"
+  },
+  "desktop": {
+    "title": "Desktop apps",
+    "command": "scripts/bench-compare.py apps",
+    "date": "2026-12-25",
+    "sample_s": 60,
+    "conditions": "60 s with no input, median of 3 rounds",
+    "items": [
+      {
+        "id": "gotato",
+        "name": "Gotato Desktop",
+        "version": "8575c00a",
+        "stack": "Go, MyGo, no cgo",
+        "state": "fresh",
+        "processes": 2,
+        "footprint_mb": 86.0,
+        "runs_footprint": [
+          86.0,
+          73.0,
+          87.0
+        ],
+        "rss_mb": 164.4,
+        "idle_cpu_pct": 0.08
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode Desktop",
+        "version": "v2.6.7",
+        "stack": "Rust, Rune UI, Bun opencode-cli",
+        "state": "fresh",
+        "processes": 2,
+        "footprint_mb": 251.0,
+        "runs_footprint": [
+          253.0,
+          251.0,
+          238.0
+        ],
+        "rss_mb": 260.1,
+        "idle_cpu_pct": 0.0
+      },
+      {
+        "id": "pi",
+        "name": "Pi Roam",
+        "version": "v1.10.0",
+        "stack": "SwiftUI, WebKit, Node.js",
+        "state": "fresh",
+        "processes": 6,
+        "footprint_mb": 534.1,
+        "runs_footprint": [
+          534.1,
+          549.1,
+          533.0
+        ],
+        "rss_mb": 836.9,
+        "idle_cpu_pct": 0.12
+      },
+      {
+        "id": "claude",
+        "name": "Claude Desktop",
+        "version": "v20.1351.0",
+        "stack": "Electron",
+        "state": "in use",
+        "processes": 22,
+        "footprint_mb": 1650.7,
+        "runs_footprint": [
+          1802.8,
+          1650.7,
+          1436.2
+        ],
+        "rss_mb": 2804.0,
+        "idle_cpu_pct": 4.62
+      },
+      {
+        "id": "codex",
+        "name": "Codex Desktop",
+        "version": "v26.1218.51550",
+        "stack": "ChatGPT.app, Chromium",
+        "state": "in use",
+        "processes": 18,
+        "footprint_mb": 1353.4,
+        "runs_footprint": [
+          1354.4,
+          1353.4,
+          1350.4
+        ],
+        "rss_mb": 1961.8,
+        "idle_cpu_pct": 0.27
+      }
+    ],
+    "frames": {
+      "conversation_messages": 1000,
+      "offscreen": {
+        "command": "scripts/desktop-measure.sh",
+        "date": "2026-12-24",
+        "streaming_ms": {
+          "median": 0.764,
+          "p95": 1.679
+        },
+        "scrolling_ms": {
+          "median": 0.177,
+          "p95": 0.233
+        },
+        "unfocused_idle": {
+          "seconds": 10,
+          "frames": 0,
+          "bindings": 0
+        },
+        "focused_idle": {
+          "seconds": 10,
+          "frames": 19,
+          "bindings": 0
+        }
+      },
+      "lit_screen": {
+        "command": "scripts/desktop-frames.sh",
+        "date": "2026-12-08",
+        "fps": 120,
+        "streaming_ms": {
+          "median": 8.33,
+          "p95": 8.96
+        },
+        "scrolling_ms": {
+          "median": 8.0,
+          "p95": 9.88
+        }
+      }
+    }
+  },
+  "cli_single": {
+    "title": "Headless CLI, 1 task",
+    "command": "scripts/bench-compare.py cli",
+    "date": "2026-12-25",
+    "conditions": "One file-edit task, median of 3 runs",
+    "runs": 3,
+    "passed": 15,
+    "total": 15,
+    "items": [
+      {
+        "id": "gotato",
+        "name": "Gotato",
+        "invocation": "gotato --temporary",
+        "version": "8575c00a",
+        "stack": "Go",
+        "peak_rss_mb": 30.6,
+        "processes": 1,
+        "prompt_tokens": 14943,
+        "cached_tokens": 12544,
+        "output_tokens": 139,
+        "wall_s": 6.01,
+        "runs_rss": [
+          30.5,
+          30.6,
+          30.8
+        ],
+        "runs_s": [
+          6.01,
+          5.51,
+          8.43
+        ]
+      },
+      {
+        "id": "claude",
+        "name": "Claude Code",
+        "invocation": "claude -p",
+        "version": "2.1.357",
+        "stack": "Bun native binary",
+        "peak_rss_mb": 134.9,
+        "processes": 1,
+        "prompt_tokens": 36364,
+        "cached_tokens": 24576,
+        "output_tokens": 189,
+        "wall_s": 6.26,
+        "runs_rss": [
+          134.6,
+          135.4,
+          134.9
+        ],
+        "runs_s": [
+          6.26,
+          6.3,
+          5.45
+        ]
+      },
+      {
+        "id": "pi",
+        "name": "Pi CLI",
+        "invocation": "pi --print",
+        "version": "1.11.0",
+        "stack": "Node.js",
+        "peak_rss_mb": 152.4,
+        "processes": 2,
+        "prompt_tokens": 5279,
+        "cached_tokens": 3584,
+        "output_tokens": 185,
+        "wall_s": 9.14,
+        "runs_rss": [
+          152.4,
+          153.3,
+          152.2
+        ],
+        "runs_s": [
+          6.24,
+          10.05,
+          9.14
+        ]
+      },
+      {
+        "id": "codex",
+        "name": "Codex CLI",
+        "invocation": "codex exec",
+        "version": "0.179.0",
+        "stack": "Rust",
+        "peak_rss_mb": 120.9,
+        "processes": 4,
+        "prompt_tokens": 25792,
+        "cached_tokens": 24576,
+        "output_tokens": 292,
+        "wall_s": 8.54,
+        "runs_rss": [
+          121.2,
+          120.9,
+          120.2
+        ],
+        "runs_s": [
+          8.54,
+          10.99,
+          7.71
+        ]
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode CLI",
+        "invocation": "opencode run --standalone",
+        "version": "v2.6.7",
+        "stack": "Bun",
+        "peak_rss_mb": 426.0,
+        "processes": 2,
+        "prompt_tokens": 15940,
+        "cached_tokens": 12032,
+        "output_tokens": 160,
+        "wall_s": 7.24,
+        "runs_rss": [
+          434.8,
+          426.0,
+          425.1
+        ],
+        "runs_s": [
+          6.94,
+          7.24,
+          7.55
+        ]
+      }
+    ]
+  },
+  "cli_dozen": {
+    "title": "Headless CLI, 12 tasks at once",
+    "command": "scripts/bench-compare.py dozen",
+    "date": "2026-12-25",
+    "conditions": "12 file-edit tasks at once, median of 3 rounds",
+    "stagger_s": 0.25,
+    "tasks": 12,
+    "passed": 180,
+    "total": 180,
+    "items": [
+      {
+        "id": "gotato",
+        "name": "Gotato",
+        "invocation": "gotato",
+        "version": "8575c00a",
+        "stack": "Go",
+        "setup": "12 clients of 1 Daemon",
+        "peak_rss_mb": 265.3,
+        "idle_rss_mb": 24.0,
+        "processes": 13,
+        "wall_s": 10.28,
+        "runs_rss": [
+          264.0,
+          265.3,
+          266.5
+        ],
+        "runs_s": [
+          14.31,
+          8.85,
+          10.28
+        ],
+        "runs_refused": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "codex",
+        "name": "Codex CLI",
+        "invocation": "codex exec",
+        "version": "0.179.0",
+        "stack": "Rust",
+        "setup": "12 commands",
+        "peak_rss_mb": 1309.0,
+        "processes": 18,
+        "wall_s": 14.5,
+        "runs_rss": [
+          1309.0,
+          1329.5,
+          1289.8
+        ],
+        "runs_s": [
+          57.38,
+          14.28,
+          14.5
+        ],
+        "runs_refused": [
+          4,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "claude",
+        "name": "Claude Code",
+        "invocation": "claude -p",
+        "version": "2.1.357",
+        "stack": "Bun native binary",
+        "setup": "12 commands",
+        "peak_rss_mb": 1616.4,
+        "processes": 12,
+        "wall_s": 11.17,
+        "runs_rss": [
+          1616.4,
+          1608.0,
+          1620.9
+        ],
+        "runs_s": [
+          11.17,
+          13.65,
+          8.94
+        ],
+        "runs_refused": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": "pi",
+        "name": "Pi CLI",
+        "invocation": "pi --print",
+        "version": "1.11.0",
+        "stack": "Node.js",
+        "setup": "12 commands",
+        "peak_rss_mb": 1833.5,
+        "processes": 12,
+        "wall_s": 10.38,
+        "runs_rss": [
+          1833.5,
+          1791.8,
+          1833.5
+        ],
+        "runs_s": [
+          8.27,
+          28.06,
+          10.38
+        ],
+        "runs_refused": [
+          0,
+          1,
+          0
+        ]
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode CLI",
+        "invocation": "opencode run --server",
+        "version": "v2.6.7",
+        "stack": "Bun",
+        "setup": "12 clients of 1 server",
+        "peak_rss_mb": 1747.6,
+        "processes": 13,
+        "wall_s": 9.31,
+        "runs_rss": [
+          1743.9,
+          1747.6,
+          1750.4
+        ],
+        "runs_s": [
+          9.27,
+          9.31,
+          11.41
+        ],
+        "idle_rss_mb": 186.8,
+        "runs_refused": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "rounds": 3
+  },
+  "tui": {
+    "title": "Terminal interfaces",
+    "command": "scripts/bench-compare.py tui",
+    "date": "2026-12-25",
+    "sample_s": 20,
+    "conditions": "20 s at rest on an open prompt, 120×40, with no model call",
+    "items": [
+      {
+        "id": "codex",
+        "name": "Codex TUI",
+        "version": "0.179.0",
+        "stack": "Rust",
+        "processes": 3,
+        "footprint_mb": 448.0,
+        "rss_mb": 605.0,
+        "idle_cpu_pct": 0.0
+      },
+      {
+        "id": "claude",
+        "name": "Claude Code TUI",
+        "version": "2.1.357",
+        "stack": "Bun native binary",
+        "processes": 1,
+        "footprint_mb": 42.0,
+        "rss_mb": 168.7,
+        "idle_cpu_pct": 0.3
+      },
+      {
+        "id": "pi",
+        "name": "Pi TUI",
+        "version": "1.11.0",
+        "stack": "Node.js",
+        "processes": 1,
+        "footprint_mb": 117.0,
+        "rss_mb": 161.5,
+        "idle_cpu_pct": 0.0
+      },
+      {
+        "id": "opencode",
+        "name": "OpenCode TUI",
+        "version": "v2.6.7",
+        "stack": "Bun",
+        "processes": 2,
+        "footprint_mb": 337.0,
+        "rss_mb": 769.9,
+        "idle_cpu_pct": 2.7
+      }
+    ]
+  },
+  "runtime": {
+    "title": "Gotato's runtime, Daemon and model layer",
+    "cold_start": {
+      "command": "go -C bench/refservice test -bench Startup",
+      "date": "2026-12-24",
+      "median_ms": 5.56,
+      "runs_ms": [
+        5.556,
+        5.537,
+        5.666
+      ]
+    },
+    "daemon": {
+      "command": "scripts/desktop-measure.sh",
+      "date": "2026-12-24",
+      "idle_rss_mb": 31.64,
+      "ready_ms": 62.19,
+      "per_idle_session_mb": 0.018,
+      "rss_at_10_mb": 33.9,
+      "rss_at_110_mb": 35.7,
+      "with_desktop": {
+        "footprint_mb": 19.0,
+        "rss_mb": 35.3
+      },
+      "twelve_sessions": {
+        "command": "scripts/bench-compare.py daemon",
+        "date": "2026-12-25",
+        "idle_rss_mb": 23.5,
+        "peak_rss_mb": 39.0,
+        "wall_s": 10.48,
+        "rounds": 3
+      }
+    },
+    "desktop_binary": {
+      "command": "scripts/desktop-app.sh",
+      "date": "2026-12-24",
+      "mb": 34.8,
+      "target": "darwin/arm64"
+    },
+    "turn_cpu": {
+      "command": "go run ./internal/cmd/gotato-workload",
+      "date": "2026-12-25",
+      "points": [
+        {
+          "messages": 10,
+          "ms": 0.116
+        },
+        {
+          "messages": 100,
+          "ms": 0.269
+        },
+        {
+          "messages": 1000,
+          "ms": 1.47
+        }
+      ]
+    },
+    "models": {
+      "command": "scripts/models-measure.sh",
+      "date": "2026-12-24",
+      "stripped_mb": 7.0,
+      "repo_packages": 3,
+      "external_deps": 0,
+      "wire_us": [
+        {
+          "id": "gemini",
+          "name": "Google Gemini",
+          "us": 12.1
+        },
+        {
+          "id": "messages",
+          "name": "Anthropic Messages",
+          "us": 16.8
+        },
+        {
+          "id": "chat",
+          "name": "OpenAI Chat Completions",
+          "us": 16.8
+        },
+        {
+          "id": "responses",
+          "name": "OpenAI Responses",
+          "us": 28.1
+        }
+      ]
+    }
+  }
+}
