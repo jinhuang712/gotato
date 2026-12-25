@@ -3,8 +3,10 @@ package harness
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,29 +171,32 @@ func TestASearchLooksInNoHelper(t *testing.T) {
 	}
 }
 
-// A search the Client gave up on keeps the text it read, and forgets none of
-// the Sessions it did not reach.
+// A search the Client gave up on keeps the text it read, reads no more, and
+// forgets none of the Sessions it did not reach. The first search of a Daemon
+// has nothing to forget.
 func TestASearchGivenUpOnKeepsWhatItRead(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
-	c := searchCache{texts: map[string]sessionText{"old": {updated: at}}}
-	ctx, cancel := context.WithCancel(context.Background())
-	read := func(_ context.Context, info contract.SessionInfo) (sessionText, error) {
-		if info.ID == "b" {
-			cancel()
-			return sessionText{}, errors.New("canceled")
+	for name, held := range map[string]map[string]sessionText{"the first": nil, "a later one": {"old": {updated: at}}} {
+		c := searchCache{texts: maps.Clone(held)}
+		ctx, cancel := context.WithCancel(context.Background())
+		var asked []string
+		got := c.read(ctx, []contract.SessionInfo{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}, {ID: "c", UpdatedAt: at}},
+			func(_ context.Context, info contract.SessionInfo) (sessionText, error) {
+				asked = append(asked, info.ID)
+				if info.ID == "b" {
+					cancel()
+					return sessionText{}, errors.New("canceled")
+				}
+				return sessionText{updated: info.UpdatedAt}, nil
+			})
+		if !slices.Equal(asked, []string{"a", "b"}) || !slices.Equal(slices.Collect(maps.Keys(got)), []string{"a"}) {
+			t.Errorf("%s: asked for %v and read %v, want a and b asked for and a read", name, asked, got)
 		}
-		return sessionText{updated: info.UpdatedAt}, nil
-	}
-	got := c.read(ctx, []contract.SessionInfo{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}}, read)
-	if _, ok := got["a"]; !ok || len(got) != 1 {
-		t.Errorf("read %v, want a alone", got)
-	}
-	if _, ok := c.texts["old"]; !ok {
-		t.Errorf("the cache forgot a Session the search did not reach: %v", c.texts)
-	}
-	if _, ok := c.texts["a"]; !ok {
-		t.Errorf("the cache did not keep what the search read: %v", c.texts)
+		want := slices.Sorted(maps.Keys(held))
+		if kept := slices.Sorted(maps.Keys(c.texts)); !slices.Equal(kept, append([]string{"a"}, want...)) {
+			t.Errorf("%s: the cache holds %v, want a and %v", name, kept, want)
+		}
 	}
 }
 
@@ -321,35 +326,18 @@ func TestCustomSearchAdapter(t *testing.T) {
 	r.searchBy("invoice", "invalid", http.StatusBadRequest)
 }
 
-// Canceling on a cold (nil) searchCache must not panic, and common single-rune
-// matches in a long repetitive text must run in linear time.
-func TestColdSearchCancelAndLinearLongMatch(t *testing.T) {
+// A text that holds a word very often is searched in time that grows with its
+// length, and not with its square.
+func TestASearchOfALongTextIsLinear(t *testing.T) {
 	t.Parallel()
-	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
-	var cold searchCache
-	ctx, cancel := context.WithCancel(context.Background())
-	reads := 0
-	got := cold.read(ctx, []contract.SessionInfo{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}, {ID: "c", UpdatedAt: at}}, func(_ context.Context, info contract.SessionInfo) (sessionText, error) {
-		reads++
-		if info.ID == "b" {
-			cancel()
-			return sessionText{}, errors.New("canceled")
-		}
-		return sessionText{updated: info.UpdatedAt}, nil
-	})
-	if reads != 2 || len(got) != 1 || len(cold.texts) != 1 {
-		t.Fatalf("cold cancel: reads=%d got=%d cached=%d, want 2, 1, 1", reads, len(got), len(cold.texts))
-	}
-
-	// Linear matching on 100k repetitions of a single-char match.
-	big := strings.Repeat("a ", 50_000) + "target."
-	start := time.Now()
-	s := sessionText{items: []itemText{{id: "i", text: big}}}
+	const words, patience = 50_000, 2 * time.Second
+	s := sessionText{items: []itemText{{id: "i", text: strings.Repeat("a ", words) + "target."}}}
+	began := time.Now()
 	found, ok := s.find(contract.SearchQuery{Text: "a target"}, "")
 	if !ok || len(found.Matches) != 1 {
-		t.Fatalf("big search = %+v, %t", found, ok)
+		t.Fatalf("found %+v, %t, want one match", found, ok)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("big search took %v (quadratic regression)", elapsed)
+	if took := time.Since(began); took > patience {
+		t.Errorf("the search took %v, want less than %v", took, patience)
 	}
 }
