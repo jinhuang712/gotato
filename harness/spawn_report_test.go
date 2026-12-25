@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -94,8 +95,8 @@ func (r *rig) reported(parent string) []string {
 		if !ok {
 			continue
 		}
-		if envelope, ok := contract.ParseAgentEnvelope(models.TextOf(e.Message)); ok && envelope.Kind == contract.AgentEnvelopeCallback {
-			ids = append(ids, envelope.From)
+		if from := wording.Read(e.Message).From; from != nil && from.Kind == contract.SenderHelper {
+			ids = append(ids, from.ID)
 		}
 	}
 	return ids

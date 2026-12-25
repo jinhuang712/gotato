@@ -20,42 +20,30 @@ func (h *Harness) prompt(w http.ResponseWriter, r *http.Request) {
 	}
 	id := r.PathValue("id")
 	h.personWrote(r.Context(), id)
-	if _, err := h.startRun(r.Context(), id, askedByPerson, request, nil); err != nil {
+	if _, err := h.startRun(r.Context(), id, byPerson(request), nil); err != nil {
 		WriteError(w, err)
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, struct{}{})
 }
 
-// asker is who a Run is started for.
-type asker int
-
-const (
-	// askedByAgent is another Session, by a spawn, a message or a report, or a
-	// schedule.
-	askedByAgent asker = iota
-	askedByPerson
-)
-
-// startRun starts a Run of the Session for by in a goroutine of the Harness, and
+// startRun starts a Run of the Session with p in a goroutine of the Harness, and
 // returns once it is admitted, or with the refusal, which says NotRun. onEvent
 // is given each of its Events, unless it is nil.
-func (h *Harness) startRun(ctx context.Context, id string, by asker, p contract.Prompt, onEvent func(core.Event)) (*launchHandle, error) {
-	said := spoken{Prompt: p}
-	handle, err := h.startSpoken(ctx, id, by, &said, onEvent)
-	h.freeLabels(id, &said, err)
+func (h *Harness) startRun(ctx context.Context, id string, p spoken, onEvent func(core.Event)) (*launchHandle, error) {
+	handle, err := h.startSpoken(ctx, id, &p, onEvent)
+	h.freeLabels(id, &p, err)
 	return handle, err
 }
 
 // startSpoken is startRun for a prompt whose files may be prepared already. On
 // a refusal they are the caller's still, to say again or to take back.
-func (h *Harness) startSpoken(ctx context.Context, id string, by asker, p *spoken, onEvent func(core.Event)) (*launchHandle, error) {
+func (h *Harness) startSpoken(ctx context.Context, id string, p *spoken, onEvent func(core.Event)) (*launchHandle, error) {
 	if h.isDraining() {
 		return nil, host.ErrDraining
 	}
 	run, err := h.plan(ctx, id, p)
 	if err == nil {
-		run.by = by
 		err = h.reserveOrWait(ctx, id)
 	}
 	if err != nil {
@@ -100,10 +88,6 @@ func (h *Harness) startReserved(ctx context.Context, id string, run plannedRun, 
 	// [CONCURRENCY] hold cross-Daemon scope ownership for the full runLease lifetime (including queued follow-ons).
 	held.add(func() { h.clearStoreScopeLease(id) })
 	held.add(release)
-	if run.rememberSlash {
-		text, attached := contract.SplitAttachments(run.prompt.Text)
-		run.prompt.Text = contract.JoinAttachments(rememberMessage(text, run.rememberNote, run.facts.workspace), attached)
-	}
 	versions, err := h.noteBefore(ctx, id, run)
 	if err != nil {
 		return nil, err
@@ -111,7 +95,8 @@ func (h *Harness) startReserved(ctx context.Context, id string, run plannedRun, 
 	// The facts were read before noteBefore, so a Segment that closed since, as when a compaction in the background ends now, is the Run's to tell of.
 	h.tellSegment(id, run.facts.segment)
 	update := h.runUpdate(id, run, versions)
-	request := host.RunRequest{SessionID: id, RequestID: run.prompt.RequestID, Agent: run.agent, Prompt: run.prompt.Text, Update: update}
+	text, kept := run.message.said().Written(run.message.lead, run.instructions())
+	request := host.RunRequest{SessionID: id, RequestID: run.message.RequestID, Agent: run.agent, Prompt: text, PromptMetadata: kept, Update: update}
 	handle, err := h.launch(request, held.handOver(), onEvent)
 	if err != nil {
 		return nil, err
@@ -129,7 +114,7 @@ func (h *Harness) refreshPlan(ctx context.Context, id string, run plannedRun) (p
 		return plannedRun{}, err
 	}
 	// [CONTRACT] a stop may have come since the Agent was found free to start the Session, and only its person takes it back.
-	if fresh.humanStopped && run.by != askedByPerson {
+	if fresh.humanStopped && run.message.from != nil {
 		return plannedRun{}, errStoppedByUser
 	}
 	if fresh.model != run.facts.model || fresh.effort != run.facts.effort {
@@ -169,7 +154,7 @@ func (h *Harness) pinRun(ctx context.Context, id string, run plannedRun) (releas
 // chooseModel gives run the model and the effort that its prompt names, that f
 // has, or that s has by default, and registers their Agent.
 func (h *Harness) chooseModel(s setup, run *plannedRun, f facts) error {
-	model, effort, err := h.choose(s, f, run.prompt)
+	model, effort, err := h.choose(s, f, run.message.Prompt)
 	if err != nil {
 		return err
 	}
@@ -203,7 +188,7 @@ func (h *Harness) verifyRunSession(ctx context.Context, id, wantEpoch string) (f
 }
 
 func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[string]string {
-	update := h.titleUpdate(id, run.prompt.Text)
+	update := h.titleUpdate(id, run.message.said())
 	if versions != "" {
 		update[contract.SessionVersions] = versions
 	}
@@ -221,14 +206,21 @@ func (h *Harness) runUpdate(id string, run plannedRun, versions string) map[stri
 }
 
 // plannedRun is what a Run is started with: the facts of its Session, the
-// prompt with the lines of its files, and the model with its Agent.
+// message, and the model with its Agent.
 type plannedRun struct {
-	by                   asker
 	facts                facts
-	prompt               contract.Prompt
+	message              *spoken
 	model, effort, agent string
 	rememberSlash        bool
 	rememberNote         string
+}
+
+// instructions is what the model reads after the message of the Run.
+func (r plannedRun) instructions() string {
+	if !r.rememberSlash {
+		return ""
+	}
+	return rememberInstructions(r.rememberNote, r.facts.workspace)
 }
 
 // plan reads what a Run of p needs, or refuses it. It reserves nothing, and
@@ -238,8 +230,7 @@ func (h *Harness) plan(ctx context.Context, id string, p *spoken) (plannedRun, e
 	if strings.TrimSpace(p.Text) == "" {
 		return plannedRun{}, models.ErrorOf(models.CodeInvalidArgument, "the prompt is blank")
 	}
-	rawText, _ := contract.SplitAttachments(p.Text)
-	note, remember := parseRememberSlash(rawText)
+	note, remember := p.remembers()
 	if remember && !h.rememberEnabled() {
 		return plannedRun{}, errRememberDisabled
 	}
@@ -250,13 +241,12 @@ func (h *Harness) plan(ctx context.Context, id string, p *spoken) (plannedRun, e
 	if err != nil {
 		return plannedRun{}, err
 	}
-	run := plannedRun{facts: f, prompt: p.Prompt, rememberSlash: remember, rememberNote: note}
+	run := plannedRun{facts: f, message: p, rememberSlash: remember, rememberNote: note}
 	if err := h.chooseModel(setup, &run, f); err != nil {
 		return plannedRun{}, err
 	}
 	if err := h.prepare(ctx, id, p); err != nil {
 		return plannedRun{}, err
 	}
-	run.prompt.Text = p.files.join(p.Text)
 	return run, nil
 }

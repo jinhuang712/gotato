@@ -150,7 +150,7 @@ func TestMessagesQueueOrStartARun(t *testing.T) {
 	}
 	release()
 	testkit.Eventually(t, "the run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) >= 1 })
-	if text, _ := r.waited(s.ID, sent.MessageID); text != more.Text {
+	if text := r.waited(s.ID, sent.MessageID).Words; text != more.Text {
 		t.Errorf("message_queued holds %q, want %q", text, more.Text)
 	}
 }

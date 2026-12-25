@@ -8,6 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/keylock"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -86,14 +87,6 @@ type handedOver struct {
 	labels map[string]string
 }
 
-// join returns the message of a text and its files, under the labels they got.
-func (o handedOver) join(text string) string {
-	if len(o.files) == 0 {
-		return text
-	}
-	return contract.JoinAttachments(contract.RenameMarks(text, o.labels), o.files)
-}
-
 // number gives the files of a message for the Session id labels that no other
 // file of the Session has.
 func (h *Harness) number(ctx context.Context, id string, files []contract.Attachment) (handedOver, error) {
@@ -120,10 +113,7 @@ func filesIn(events []core.Event) []contract.Attachment {
 	var files []contract.Attachment
 	take := func(messages ...models.Message) {
 		for _, message := range messages {
-			if message.Role == models.RoleUser {
-				_, named := contract.SplitAttachments(models.TextOf(message))
-				files = append(files, named...)
-			}
+			files = append(files, wording.FilesOf(message)...)
 		}
 	}
 	for _, event := range events {

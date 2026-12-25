@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -44,8 +45,8 @@ func validateMessage(m contract.Message) error {
 // sayFromPerson hands a message to the Session: to the Run in flight, or to one
 // of its own.
 func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Message) (contract.Sent, error) {
-	sent, err := h.say(ctx, id, saying{by: askedByPerson, kind: host.MessageKind(m.Kind),
-		RequestID: m.RequestID, Text: m.Text, Model: m.Model, Effort: m.Effort, Attachments: m.Attachments})
+	sent, err := h.say(ctx, id, saying{kind: host.MessageKind(m.Kind), spoken: byPerson(contract.Prompt{
+		RequestID: m.RequestID, Text: m.Text, Model: m.Model, Effort: m.Effort, Attachments: m.Attachments})})
 	if err != nil || sent.started != nil {
 		return contract.Sent{}, err
 	}
@@ -55,12 +56,12 @@ func (h *Harness) sayFromPerson(ctx context.Context, id string, m contract.Messa
 	return contract.Sent{MessageID: sent.messageID, Queued: true}, nil
 }
 
-// queuedBody is the text of a message as a Run in flight takes it: a /remember
-// is carried out by that Run, which was not started with it.
-func (h *Harness) queuedBody(ctx context.Context, id, text string) (string, error) {
-	note, isRemember := parseRememberSlash(text)
+// queuedInstructions is what the model reads after a message that a Run in flight
+// takes: a /remember is carried out by that Run, which was not started with it.
+func (h *Harness) queuedInstructions(ctx context.Context, id string, p *spoken) (string, error) {
+	note, isRemember := p.remembers()
 	if !isRemember {
-		return text, nil
+		return "", nil
 	}
 	if err := h.queuedRemember(ctx, id); err != nil {
 		return "", err
@@ -69,7 +70,7 @@ func (h *Harness) queuedBody(ctx context.Context, id, text string) (string, erro
 	if err != nil {
 		return "", err
 	}
-	return rememberMessage(text, note, workspace), nil
+	return rememberInstructions(note, workspace), nil
 }
 
 // withdraw answers DELETE RouteMessage.
@@ -79,5 +80,6 @@ func (h *Harness) withdraw(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, err)
 		return
 	}
-	WriteJSON(w, http.StatusOK, contract.Withdrawn{Text: models.TextOf(message)})
+	said := wording.Read(message)
+	WriteJSON(w, http.StatusOK, contract.Withdrawn{Text: said.Words, Attachments: said.Files})
 }

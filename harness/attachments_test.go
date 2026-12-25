@@ -7,12 +7,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -23,19 +25,24 @@ func keepsFiles(cfg *testConfig) { cfg.FilesDir = filepath.Join(cfg.DataDir, "at
 // pasted is a file with no path: the first bytes of a PNG, and more.
 func pasted(more string) []byte { return []byte("\x89PNG\r\n\x1a\n" + more) }
 
-// lastSent returns the files of the last message the model was sent.
-func lastSent(t *testing.T, model *testkit.FakeModel) (text string, files []contract.Attachment) {
-	t.Helper()
-	requests := model.Requests()
-	if len(requests) == 0 {
-		t.Fatal("the model was sent nothing")
-	}
-	for _, m := range requests[len(requests)-1].Messages {
-		if m.Role == models.RoleUser {
-			text, files = contract.SplitAttachments(models.TextOf(m))
+// lastSaid is the last message to the Session as its Record holds it. It fails
+// the test unless the model was sent the text of it last.
+func (r *rig) lastSaid(id string, model *testkit.FakeModel) wording.Said {
+	r.t.Helper()
+	var last models.Message
+	for _, event := range r.storedOf(id) {
+		if committed, ok := event.(core.MessageCommitted); ok {
+			last = committed.Message
 		}
 	}
-	return text, files
+	requests := model.Requests()
+	if len(requests) == 0 {
+		r.t.Fatal("the model was sent nothing")
+	}
+	if sent := lastUserText(requests[len(requests)-1]); sent != models.TextOf(last) {
+		r.t.Fatalf("the model was sent %q, and the Record holds %q", sent, models.TextOf(last))
+	}
+	return wording.Read(last)
 }
 
 // A file handed over reaches the model as its mark in the text and a line with
@@ -55,13 +62,17 @@ func TestAMessageCarriesFiles(t *testing.T) {
 		{Label: "Image #1", Data: shot}, {Label: "File #2", Path: own},
 	}}, 1)
 
-	text, files := lastSent(t, model)
-	if text != "[Image #1] Does [File #2] say so?" || len(files) != 2 || files[1].Path != own {
-		t.Fatalf("the model was sent %q with %+v", text, files)
+	said := r.lastSaid(s.ID, model)
+	if said.Words != "[Image #1] Does [File #2] say so?" || len(said.Files) != 2 || said.Files[1].Path != own {
+		t.Fatalf("the model was sent %+v", said)
 	}
-	kept, err := os.ReadFile(files[0].Path)
-	if err != nil || !bytes.Equal(kept, shot) || filepath.Ext(files[0].Path) != ".png" {
-		t.Errorf("the pasted image is kept at %s with %d bytes: %v", files[0].Path, len(kept), err)
+	path := said.Files[0].Path
+	if text := lastUserText(model.Requests()[0]); !strings.HasSuffix(text, "\n\n[Image #1]: "+path+" (file)\n[File #2]: "+own+" (file)") {
+		t.Errorf("the model read %q, want a line for each file", text)
+	}
+	kept, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(kept, shot) || filepath.Ext(path) != ".png" {
+		t.Errorf("the pasted image is kept at %s with %d bytes: %v", path, len(kept), err)
 	}
 	if title := r.session(s.ID).Title; title != "Image 1 Does File 2 say so?" {
 		t.Errorf("the conversation is titled %q, want no brackets", title)
@@ -86,10 +97,9 @@ func TestAQueuedMessageCarriesFiles(t *testing.T) {
 	}
 	release()
 	testkit.Eventually(t, "the Run to end", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	text, files := lastSent(t, model)
-	waited, held := r.waited(s.ID, sent.MessageID)
-	if text != m.Text || len(files) != 1 || contract.JoinAttachments(waited, held) != contract.JoinAttachments(text, files) {
-		t.Errorf("the model was sent %q with %+v, and %q with %+v waited", text, files, waited, held)
+	said, waited := r.lastSaid(s.ID, model), r.waited(s.ID, sent.MessageID)
+	if said.Words != m.Text || len(said.Files) != 1 || !reflect.DeepEqual(waited, said) {
+		t.Errorf("the model was sent %+v, and %+v waited", said, waited)
 	}
 }
 
@@ -137,8 +147,7 @@ func TestKeptFilesGoWithTheLastConversationThatNamesThem(t *testing.T) {
 	hand := func(id, data string, runs int) string {
 		t.Helper()
 		r.completes(id, contract.Prompt{Text: "see [Image #1]", Attachments: []contract.Attachment{{Label: "Image #1", Data: pasted(data)}}}, runs)
-		_, files := lastSent(t, model)
-		return files[0].Path
+		return r.lastSaid(id, model).Files[0].Path
 	}
 	remove := func(id string) {
 		t.Helper()
@@ -178,8 +187,7 @@ func TestAKeptFileHandedToAnotherConversationStaysWithIt(t *testing.T) {
 	hand := func(id string, file contract.Attachment, runs int) string {
 		t.Helper()
 		r.completes(id, contract.Prompt{Text: "see [Image #1]", Attachments: []contract.Attachment{file}}, runs)
-		_, files := lastSent(t, model)
-		return files[0].Path
+		return r.lastSaid(id, model).Files[0].Path
 	}
 	first, second := r.create(t.TempDir()), r.create(t.TempDir())
 	kept := hand(first.ID, contract.Attachment{Label: "Image #1", Data: pasted("a")}, 1)
@@ -273,9 +281,9 @@ func TestCustomAttachmentStore(t *testing.T) {
 		Attachments: []contract.Attachment{{Label: "Image #1", Data: pasted("cloud")}},
 	}, 1)
 
-	text, files := lastSent(t, model)
-	if text != "check [Image #1]" || len(files) != 1 || !strings.HasPrefix(files[0].Path, "s3://attachments/"+s.ID+"/") || files[0].Note != "blob 13 bytes" {
-		t.Fatalf("sent = %q %+v", text, files)
+	said := r.lastSaid(s.ID, model)
+	if said.Words != "check [Image #1]" || len(said.Files) != 1 || !strings.HasPrefix(said.Files[0].Path, "s3://attachments/"+s.ID+"/") || said.Files[0].Note != "blob 13 bytes" {
+		t.Fatalf("sent = %+v", said)
 	}
 	missing := contract.Prompt{
 		Text:        "bad [File #1]",
@@ -300,9 +308,8 @@ func TestCustomAttachmentStore(t *testing.T) {
 }
 
 // Mixed-case custom Session IDs map to distinct local attachment folders so
-// deleting one never removes the other's files on case-insensitive disks, and
-// custom Describe notes containing parentheses or newlines round-trip cleanly.
-func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
+// deleting one never removes the other's files on case-insensitive disks.
+func TestAttachmentFoldersOfIDsThatDifferInCase(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	st := newLocalAttachmentStore(dir, nil)
@@ -327,12 +334,20 @@ func TestAttachmentFolderEncodingAndNoteSanitization(t *testing.T) {
 	if _, err := os.Stat(pLower); err != nil {
 		t.Errorf("deleting Project removed project attachment: %v", err)
 	}
+}
 
-	note := sanitizeAttachmentNote("PDF (2 pages)\nsecond line")
-	joined := contract.JoinAttachments("look [File #1]", []contract.Attachment{{Label: "File #1", Path: "s3://b/doc.pdf", Note: note}})
-	text, files := contract.SplitAttachments(joined)
-	if text != "look [File #1]" || len(files) != 1 || files[0].Path != "s3://b/doc.pdf" || files[0].Note != "PDF [2 pages] second line" {
-		t.Fatalf("round-trip failed: text=%q files=%+v", text, files)
+// The note of a file is what DescribeFile says, on one line.
+func TestTheNoteOfAFileIsOneLine(t *testing.T) {
+	t.Parallel()
+	model := testkit.NewFakeModel(testkit.Text("ok"))
+	r := newRig(t, model, func(cfg *testConfig) {
+		keepsFiles(cfg)
+		cfg.DescribeFile = func(string) string { return " PDF (2 pages)\nsecond line " }
+	})
+	s := r.create(t.TempDir())
+	r.completes(s.ID, contract.Prompt{Text: "look [File #1]", Attachments: asFile("File #1", notes(t, "doc.pdf")[0])}, 1)
+	if said := r.lastSaid(s.ID, model); said.Words != "look [File #1]" || len(said.Files) != 1 || said.Files[0].Note != "PDF (2 pages) second line" {
+		t.Errorf("the model was sent %+v", said)
 	}
 }
 

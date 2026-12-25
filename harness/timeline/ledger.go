@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -26,19 +25,8 @@ type RequestOrigin struct {
 	Segment int
 }
 
-// Steers can be committed together. A file-only message contributes
-// its visible mark without replacing the other messages or leaking a path.
-func (o *RequestOrigin) addMessage(text string, files []contract.Attachment) {
-	if text == "" {
-		for _, file := range files {
-			o.appendText(file.Mark())
-		}
-		return
-	}
-	o.appendText(text)
-}
-
-func (o *RequestOrigin) appendText(text string) {
+// addMessage adds the words of a message, since Steers can be committed together.
+func (o *RequestOrigin) addMessage(text string) {
 	if o.Prompt != "" {
 		o.Prompt += "\n" + text
 	} else {

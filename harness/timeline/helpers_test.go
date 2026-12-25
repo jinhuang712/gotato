@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -50,8 +51,14 @@ func fold(events []core.Event) *timeline.State {
 }
 
 func userMsg(id models.MessageID, text string) models.Message {
+	return messageOf(id, wording.Said{Words: text})
+}
+
+// messageOf is a message as the Harness commits it.
+func messageOf(id models.MessageID, said wording.Said) models.Message {
+	text, metadata := said.Written("", "")
 	m := models.UserMessage(text)
-	m.ID = id
+	m.ID, m.Parts[0].Metadata = id, metadata
 	return m
 }
 

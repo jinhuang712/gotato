@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -132,8 +133,7 @@ func (b *historyBuilder) commitMessage(e core.MessageCommitted) {
 	if b.open < 0 {
 		return
 	}
-	text, _, _ := contract.SenderText(models.TextOf(e.Message))
-	preview := clipPreview(text)
+	preview := clipPreview(wording.Read(e.Message).Words)
 	run := &b.runs[b.open]
 	if run.MessageID == "" {
 		run.MessageID = e.Message.ID

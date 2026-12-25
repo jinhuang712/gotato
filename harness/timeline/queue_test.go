@@ -7,12 +7,18 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// waits is a message in the queue, and lost one that was dropped from it for why.
+// waits is a message of the person in the queue, waitsSaid any, and lost one that
+// was dropped from it for why.
 func waits(q *seq, id models.MessageID, text string) core.Event {
-	return core.MessageQueued{Header: q.stored(), Message: userMsg(id, text), Source: core.MessageSourceFollowUp}
+	return waitsSaid(q, id, wording.Said{Words: text})
+}
+
+func waitsSaid(q *seq, id models.MessageID, said wording.Said) core.Event {
+	return core.MessageQueued{Header: q.stored(), Message: messageOf(id, said), Source: core.MessageSourceFollowUp}
 }
 
 func lost(q *seq, id models.MessageID, why core.DropWhy) core.Event {
@@ -54,11 +60,11 @@ func TestQueue(t *testing.T) {
 }
 
 // A message has its files while it waits, and once it was dropped, to be sent
-// again. One that holds files alone is said by their marks.
+// again.
 func TestAMessageThatWaitsHasItsFiles(t *testing.T) {
 	q := newSeq()
 	file := []contract.Attachment{{Label: "File #1", Path: "/tmp/a.txt"}}
-	s := fold([]core.Event{waits(q, "m1", contract.JoinAttachments("read [File #1]", file)), waits(q, "m2", contract.JoinAttachments("", file))})
+	s := fold([]core.Event{waitsSaid(q, "m1", wording.Said{Words: "read [File #1]", Files: file}), waitsSaid(q, "m2", wording.Said{Words: "[File #1]", Files: file})})
 	wantTexts(t, "both wait", s.Queue(), "read [File #1]", "[File #1]")
 	applyAll(s, []core.Event{lost(q, "m1", core.DropWhyRunEnded), lost(q, "m2", core.DropWhyRunEnded)})
 	for _, m := range s.Dropped() {
@@ -72,7 +78,7 @@ func TestAMessageThatWaitsHasItsFiles(t *testing.T) {
 // those of the person: it neither waits, nor was dropped.
 func TestAMessageOfAnAgentIsNotOfThePerson(t *testing.T) {
 	q := newSeq()
-	report := core.MessageQueued{Header: q.stored(), Message: userMsg("m1", "done"), Source: core.MessageSourceSteer, RequestID: contract.AgentRequestID("child")}
+	report := waitsSaid(q, "m1", wording.Said{From: &contract.Sender{Kind: contract.SenderHelper, ID: "child", Status: "completed"}, Words: "done"})
 	s := fold([]core.Event{report, waits(q, "m2", "mine")})
 	wantTexts(t, "both wait", s.Queue(), "mine")
 	s.Apply(lost(q, "m1", core.DropWhyRunEnded))

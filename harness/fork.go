@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 	"github.com/jinhuang712/gotato/runtime/record"
@@ -162,11 +163,11 @@ func forkMetadata(f facts, target forkTarget) map[string]string {
 }
 
 // noteFork writes the notices of the first Run of a forked Session, which is
-// about to start on model with text, and returns the encoded versions the
+// about to start on model with a message, and returns the encoded versions the
 // Messages above were written with. The metadata was copied from the Run that
 // the fork left out, so who wrote what is read from the Record. A fork with
-// nothing above is named after text, as a new Session is.
-func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given string, err error) {
+// nothing above is named after the message, as a new Session is.
+func (h *Harness) noteFork(ctx context.Context, id, model string, message wording.Said) (given string, err error) {
 	doc, err := h.runner.Record(ctx, id)
 	if err != nil {
 		return "", err
@@ -176,7 +177,7 @@ func (h *Harness) noteFork(ctx context.Context, id, model, text string) (given s
 		return "", err
 	}
 	if len(doc.Messages) == 0 {
-		h.nameAfter(id, text)
+		h.nameAfter(id, message)
 	}
 	wrote, given := writtenAbove(doc.Messages, events)
 	if err := h.noteModelChange(ctx, id, wrote, model); err != nil {

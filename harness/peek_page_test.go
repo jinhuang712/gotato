@@ -96,7 +96,7 @@ func peekConversation(t *testing.T) []core.Event {
 	silent.Message.Parts = []models.ContentPart{thought}
 	return numbered(t,
 		core.RunStarted{Header: core.NewHeader("", "raw-run", 0)},
-		said(contract.FormatAgentMessage("origin-1", contract.SendExpectNotifyOnly, "look at a.go")),
+		saidBy("origin-1", "look at a.go"),
 		core.NoticeCommitted{Header: core.NewHeader("", "", 0), Message: models.Message{
 			Role:   models.RoleNotice,
 			Parts:  []models.ContentPart{textPart("notice-secret")},
@@ -285,7 +285,7 @@ func TestPeekCutsAnEntryThatIsLargerThanAPage(t *testing.T) {
 		"many calls":              replied("", calls...),
 		"text that JSON escapes":  replied(strings.Repeat("\x01", maxPeekBytes)),
 		"a tool of a long name":   replied("", models.ToolCall{ID: "1", ToolID: huge}),
-		"a sender of a long name": said("[agent_message from=" + huge + " expect=" + string(contract.SendExpectNotifyOnly) + "]\nhello"),
+		"a sender of a long name": saidBy(huge, "hello"),
 	} {
 		t.Run(what, func(t *testing.T) {
 			t.Parallel()

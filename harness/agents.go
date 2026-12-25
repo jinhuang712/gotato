@@ -77,8 +77,8 @@ func (h *Harness) noteBefore(ctx context.Context, id string, run plannedRun) (ve
 // written with.
 func (h *Harness) noteWhatCameBefore(ctx context.Context, id string, run plannedRun) (given string, err error) {
 	closed := h.sessions.takeClosed(id)
-	if run.prompt.Before != "" || run.prompt.After != "" {
-		return h.goBack(ctx, id, run.model, run.prompt)
+	if run.message.Before != "" || run.message.After != "" {
+		return h.goBack(ctx, id, run.model, run.message)
 	}
 	for _, segment := range closed {
 		// [LIMITATION] a letter that cannot be written is lost: the Recap and read_result still lead to the same facts.
@@ -86,7 +86,7 @@ func (h *Harness) noteWhatCameBefore(ctx context.Context, id string, run planned
 	}
 	h.noteLostStop(ctx, id, run.facts)
 	if run.facts.forked {
-		return h.noteFork(ctx, id, run.model, run.prompt.Text)
+		return h.noteFork(ctx, id, run.model, run.message.said())
 	}
 	// The replies above are of the model of the last Run, once there was one.
 	wrote := ""

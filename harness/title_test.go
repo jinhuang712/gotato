@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/protocol"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -206,7 +207,7 @@ func TestTheFirstTitleIsCutBetweenWords(t *testing.T) {
 		{strings.Repeat("é", titleRunes+1), strings.Repeat("é", titleRunes) + "…"},
 	}
 	for _, c := range cases {
-		if got := titleOf(c.text); got != c.want {
+		if got := titleOf(wording.Said{Words: c.text}); got != c.want {
 			t.Errorf("titleOf(%q) = %q, want %q", c.text, got, c.want)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/atomicfile"
 	"github.com/jinhuang712/gotato/harness/internal/sessiondir"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -32,15 +33,32 @@ var keptEndings = map[string]string{
 	"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp", "application/pdf": ".pdf",
 }
 
-// spoken is the prompt of a message, whose files are prepared once, whichever
-// way it goes first: into the queue of a Run, or as a Run of its own.
+// spoken is a message to a Session, whose files are prepared once, whichever way
+// it goes first: into the queue of a Run, or as a Run of its own.
 type spoken struct {
 	// Prompt is the message as it was sent. Its Attachments are those that are
 	// not prepared yet: all, or none.
 	contract.Prompt
 
+	// from is who sent it, and nil for the person.
+	from *contract.Sender
+	// lead is what the model is told before the message.
+	lead string
 	// files are the files that were prepared.
 	files handedOver
+}
+
+// byPerson is the message p of the person. One of files alone says their marks.
+func byPerson(p contract.Prompt) spoken {
+	if strings.TrimSpace(p.Text) == "" {
+		p.Text = contract.Marks(p.Attachments)
+	}
+	return spoken{Prompt: p}
+}
+
+// said is the message as the Session keeps it, once its files are prepared.
+func (p *spoken) said() wording.Said {
+	return wording.Said{From: p.from, Words: contract.RenameMarks(p.Text, p.files.labels), Files: p.files.files}
 }
 
 // prepare makes the files handed over with a message for the Session id ready
@@ -84,21 +102,13 @@ func (h *Harness) keepFile(ctx context.Context, folder string, file contract.Att
 		return file, err
 	}
 	file.Path, file.Data = ref, nil
-	// [CONTRACT] a path of two lines, an empty ref, or a label of another form could not be read back from the message.
+	// [CONTRACT] a path of two lines, an empty ref, or a label of another form does not tell the model where the file is.
 	if !file.Valid() || strings.TrimSpace(file.Path) == "" {
 		return file, models.ErrorOf(models.CodeInvalidArgument, fmt.Sprintf("cannot attach %q at %q", file.Label, file.Path))
 	}
 	note, err := h.cfg.Attachments.Describe(ctx, file.Path)
-	file.Note = sanitizeAttachmentNote(note)
+	file.Note = wording.OneLine(strings.TrimSpace(note))
 	return file, err
-}
-
-// sanitizeAttachmentNote makes a custom AttachmentStore's description safe for
-// contract.JoinAttachments and SplitAttachments, which delimit notes with
-// parentheses on a single line.
-func sanitizeAttachmentNote(note string) string {
-	note = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "(", "[", ")", "]").Replace(note)
-	return strings.TrimSpace(note)
 }
 
 // localAttachmentStore is the default AttachmentStore: a folder of this machine

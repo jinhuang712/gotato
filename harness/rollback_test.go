@@ -155,7 +155,7 @@ func (r *rollbackRig) starts(p contract.Prompt) (err error) {
 		}
 	}()
 	p.Attachments = []contract.Attachment{{Label: "File #1", Data: []byte("x")}}
-	_, err = r.h.startRun(r.t.Context(), r.id, askedByPerson, p, nil)
+	_, err = r.h.startRun(r.t.Context(), r.id, byPerson(p), nil)
 	return err
 }
 
@@ -229,7 +229,7 @@ var rollbackStages = []rollbackStage{
 		t.Helper()
 		r.unblock()
 		r.during = func() {
-			if _, err := r.h.startRun(t.Context(), r.id, askedByPerson, contract.Prompt{Text: "another prompt", Effort: "low"}, nil); err != nil {
+			if _, err := r.h.startRun(t.Context(), r.id, byPerson(contract.Prompt{Text: "another prompt", Effort: "low"}), nil); err != nil {
 				t.Error(err)
 			}
 			testkit.Eventually(t, "the other Run to end", func() bool { return !r.h.isAdmitted(r.id) })
@@ -263,7 +263,7 @@ var rollbackStages = []rollbackStage{
 	{"the Runner refuses", contract.Prompt{Text: "hi"}, func(t *testing.T, r *rollbackRig) func() {
 		t.Helper()
 		other := r.create(t.TempDir()).ID
-		if _, err := r.h.startRun(t.Context(), other, askedByPerson, contract.Prompt{Text: "work"}, nil); err != nil {
+		if _, err := r.h.startRun(t.Context(), other, byPerson(contract.Prompt{Text: "work"}), nil); err != nil {
 			t.Fatal(err)
 		}
 		r.mu.Lock()

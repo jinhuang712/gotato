@@ -63,7 +63,8 @@ func (h *Harness) runSpawn(ctx context.Context, use models.ToolUse, progress mod
 	if callerFacts.spawnDepth >= defaultMaxSpawnDepth {
 		return failedToolResult("Maximum spawn depth reached; complete this task directly."), nil
 	}
-	req := spawnLaunch{callerID: callerID, callID: string(use.CallID), group: group, caller: callerFacts, plan: plan}
+	from := contract.Sender{Kind: contract.SenderCaller, ID: callerID}
+	req := spawnLaunch{callerID: callerID, from: from, callID: string(use.CallID), group: group, caller: callerFacts, plan: plan}
 	if errMsg := h.placeSpawn(&req); errMsg != "" {
 		return failedToolResult(errMsg), nil
 	}
@@ -106,7 +107,9 @@ func offeredModels(own string, offered []contract.ModelInfo) string {
 
 // spawnLaunch is a spawn that nothing refuses so far.
 type spawnLaunch struct {
-	callerID  string
+	callerID string
+	// from is who gives the Session its task: the caller, or the schedule.
+	from      contract.Sender
 	callID    string
 	group     string
 	caller    facts
@@ -158,8 +161,8 @@ func notStarted(err error) models.ToolResult {
 // cannot start is deleted again, in every mode: it holds nothing of its own, and
 // nobody is told of it.
 func (h *Harness) startChild(ctx context.Context, childID string, req spawnLaunch, onEvent func(core.Event)) (*launchHandle, error) {
-	first := contract.Prompt{RequestID: contract.AgentRequestID(req.callerID), Text: req.prompt(), Model: req.model, Effort: req.effort}
-	handle, err := h.startRun(ctx, childID, askedByAgent, first, onEvent)
+	first := spoken{from: &req.from, lead: req.rules(), RequestID: contract.AgentRequestID(req.callerID), Text: req.plan.prompt, Model: req.model, Effort: req.effort}
+	handle, err := h.startRun(ctx, childID, first, onEvent)
 	if err != nil {
 		// [LIMITATION] one that the store does not delete now stays, as an empty Session.
 		_ = h.runner.DeleteSession(context.WithoutCancel(h.ctx), childID)

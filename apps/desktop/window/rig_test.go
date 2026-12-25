@@ -38,7 +38,7 @@ type fakeDaemon struct {
 	prompts     []contract.Prompt
 	messages    []contract.Message
 	withdrawn   []string
-	back        string // the text a message taken back has, when set
+	back        contract.Withdrawn // what a message taken back holds, when set
 	aborts      int
 	deleted     int
 	// deleteGate, when a test sets it, holds each delete until it is closed.
@@ -193,7 +193,7 @@ func (d *fakeDaemon) Withdraw(_ context.Context, _, message string) (contract.Wi
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.withdrawn = append(d.withdrawn, message)
-	return contract.Withdrawn{Text: cmp.Or(d.back, "text of "+message)}, d.refuse
+	return contract.Withdrawn{Text: cmp.Or(d.back.Text, "text of "+message), Attachments: d.back.Attachments}, d.refuse
 }
 
 func (d *fakeDaemon) Abort(context.Context, string) error {

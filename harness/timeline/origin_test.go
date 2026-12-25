@@ -9,15 +9,16 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
 func TestRequestOriginsFollowCommittedInputs(t *testing.T) {
 	q := newSeq()
 	head := func(turn models.TurnNumber) core.Header { return turnAt(turn, q.stored()) }
-	prompt := contract.JoinAttachments("Read @File #1.", []contract.Attachment{
+	prompt := wording.Said{Words: "Read @File #1.", Files: []contract.Attachment{
 		{Label: "File #1", Path: "/private/attachment.txt", Note: "text"},
-	})
+	}}
 	report := call(t, "report", contract.ToolUpdateSession, map[string]string{"title": "Private title"})
 	read := call(t, "read", contract.ToolRead, map[string]string{"path": "notes.txt", "tool_call_recap": "Inspect private notes"})
 	bash := call(t, "bash", contract.ToolBash, map[string]string{"command": "echo private-command"})
@@ -27,7 +28,7 @@ func TestRequestOriginsFollowCommittedInputs(t *testing.T) {
 	}
 	s := fold([]core.Event{
 		core.RunStarted{Header: head(0)},
-		core.MessageCommitted{Header: head(0), Message: userMsg("u1", prompt), Source: core.MessageSourcePrompt},
+		core.MessageCommitted{Header: head(0), Message: messageOf("u1", prompt), Source: core.MessageSourcePrompt},
 		core.TurnStarted{Header: head(1)},
 		core.ReplyStarted{Header: head(1), MessageID: "attempt1"},
 		core.ModelRetried{Header: head(1), Attempt: 1},
@@ -141,12 +142,12 @@ func TestRequestOriginIgnoresCallsFromAnEarlierRun(t *testing.T) {
 func TestRequestOriginIncludesQueuedMessagesTogether(t *testing.T) {
 	q := newSeq()
 	head := func() core.Header { return turnAt(1, q.stored()) }
-	file := contract.JoinAttachments("", []contract.Attachment{{Label: "File #1", Path: "/private/notes.txt", Note: "text"}})
+	file := wording.Said{Words: "[File #1]", Files: []contract.Attachment{{Label: "File #1", Path: "/private/notes.txt", Note: "text"}}}
 	s := fold([]core.Event{
 		core.RunStarted{Header: head()},
 		core.MessageCommitted{Header: head(), Message: userMsg("a", "Check the output"), Source: core.MessageSourceSteer},
 		core.MessageCommitted{Header: head(), Message: userMsg("b", "Use this file"), Source: core.MessageSourceSteer},
-		core.MessageCommitted{Header: head(), Message: userMsg("c", file), Source: core.MessageSourceSteer},
+		core.MessageCommitted{Header: head(), Message: messageOf("c", file), Source: core.MessageSourceSteer},
 		core.TurnStarted{Header: turnAt(2, q.stored())},
 	})
 	assertRequestOrigins(t, s, []timeline.RequestOrigin{{Prompt: "Check the output\nUse this file\n[File #1]"}})

@@ -7,9 +7,9 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// prompt is what the Run of the spawned Session is started with: its task, after
-// what it must know of being spawned.
-func (l spawnLaunch) prompt() string {
+// rules are what the model of a spawned Session is told before its task: what it
+// must know of being spawned.
+func (l spawnLaunch) rules() string {
 	var lines []string
 	if l.plan.ctxMode == contract.SpawnContextFork {
 		lines = append(lines, "Note: You are a forked session split off mid-turn from an active conversation. "+
@@ -19,7 +19,7 @@ func (l spawnLaunch) prompt() string {
 		lines = append(lines, fmt.Sprintf("Origin session: %s (you can communicate with it using send if needed).", l.callerID))
 	}
 	lines = append(lines, spawnDisciplineLine(l.plan.mode, l.plan.output))
-	return strings.Join(lines, "\n") + "\n\n" + l.plan.prompt
+	return strings.Join(lines, "\n") + "\n\n"
 }
 
 func spawnDisciplineLine(mode, output string) string {

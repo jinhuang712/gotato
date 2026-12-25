@@ -12,6 +12,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -144,12 +145,12 @@ func peekMessage(m models.Message) peekEntry {
 	if m.Role != models.RoleUser {
 		return peekEntry{}
 	}
-	text, frame, framed := contract.SenderText(models.TextOf(m))
+	said := wording.Read(m)
 	entry := peekEntry{Role: contract.PeekRoleUser}
-	if framed && frame.Kind != contract.AgentEnvelopeSchedule {
-		entry.From, entry.Status = frame.From, string(frame.Status)
+	if from := said.From; from != nil && from.Kind != contract.SenderSchedule {
+		entry.From, entry.Status = from.ID, string(from.Status)
 	}
-	entry.Text = withImages(text, m.Parts)
+	entry.Text = withImages(said.Words, m.Parts)
 	return entry
 }
 

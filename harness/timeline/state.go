@@ -6,6 +6,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -222,15 +223,11 @@ func (s *State) messageCommitted(e core.MessageCommitted) {
 	if e.Message.Role != models.RoleUser {
 		return
 	}
-	text, files := contract.SplitAttachments(models.TextOf(e.Message))
+	said := wording.Read(e.Message)
 	if s.run.Running && e.RunID == s.run.ID {
-		s.turns.nextOrigin.addMessage(text, files)
+		s.turns.nextOrigin.addMessage(said.Words)
 	}
-	var agent *contract.AgentEnvelope
-	if env, ok := contract.ParseAgentEnvelope(text); ok {
-		agent = &env
-	}
-	item := &Item{Kind: ItemUser, At: e.Time, Source: e.Source, Text: text, Files: files, Agent: agent, Message: e.Message.ID, StartsRun: starts}
+	item := &Item{Kind: ItemUser, At: e.Time, Source: e.Source, Text: said.Words, Files: said.Files, From: said.From, Message: e.Message.ID, StartsRun: starts}
 	if starts {
 		s.past.starts(item, s.items)
 	}

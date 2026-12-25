@@ -68,7 +68,7 @@ func (s *sendTestState) handleModel(t *testing.T, ctx context.Context, req model
 		signalOnce(s.peerSawQueue)
 		return testkit.Text("after-queue"), nil
 	case strings.Contains(user, "ask-reply") && !atResult:
-		origin := extractOriginFromEnvelope(user)
+		origin := originIn(user)
 		return testkit.ToolCalls(models.ToolCall{
 			ID: "reply-back", ToolID: contract.ToolSend,
 			Arguments: sendCallJSON(t, contract.SendArgs{To: origin, Message: "pong-from-peer", Expect: contract.SendExpectNotifyOnly}),
@@ -192,7 +192,7 @@ func TestSendFollowsUpOnAWaitSpawnByItsResultText(t *testing.T) {
 	const detail = "retry-budget-7"
 	spawnResult := regexp.MustCompile(`^\[spawn session=([^\s\]]+)\]\nhelper-report$`)
 	probe := testkit.NewFakeTool("helper_probe", detail)
-	replies := make(chan contract.AgentEnvelope, 1)
+	replies := make(chan framed, 1)
 	unaddressed := make(chan string, 1)
 	call := func(id models.ToolCallID, tool string, args any) (testkit.Script, error) {
 		raw, err := json.Marshal(args)
@@ -200,11 +200,11 @@ func TestSendFollowsUpOnAWaitSpawnByItsResultText(t *testing.T) {
 	}
 	r, _ := newFuncRig(t, func(_ context.Context, req models.ModelRequest) (testkit.Script, error) {
 		results := testkit.ToolResults(req)
-		envelope, framed := contract.ParseAgentEnvelope(lastUserText(req))
+		message, sent := framedIn(lastUserText(req))
 		isParent := strings.Contains(testkit.UserText(req), "ask-helper")
 		switch {
-		case isParent && framed:
-			replies <- envelope
+		case isParent && sent:
+			replies <- message
 			return testkit.Text("parent-done"), nil
 		case isParent && len(results) == 0:
 			return call("sp", contract.ToolSpawn, contract.SpawnArgs{Prompt: "helper-task"})
@@ -219,8 +219,8 @@ func TestSendFollowsUpOnAWaitSpawnByItsResultText(t *testing.T) {
 			return testkit.Text("parent-waiting"), nil
 		case lastIsToolResult(req):
 			return testkit.Text("helper-report"), nil
-		case framed:
-			return call("reply", contract.ToolSend, contract.SendArgs{To: envelope.From, Message: "probe said " + strings.Join(results, "|")})
+		case sent:
+			return call("reply", contract.ToolSend, contract.SendArgs{To: message.From, Message: "probe said " + strings.Join(results, "|")})
 		default:
 			return call("probe", "helper_probe", struct{}{})
 		}
@@ -259,13 +259,10 @@ func lastUserText(req models.ModelRequest) string {
 	return ""
 }
 
-func extractOriginFromEnvelope(text string) string {
-	for line := range strings.SplitSeq(text, "\n") {
-		if env, ok := contract.ParseAgentEnvelope(line + "\nbody"); ok && env.From != "" {
-			return env.From
-		}
-	}
-	return ""
+// originIn is who sent the message that text holds, and empty for the person.
+func originIn(text string) string {
+	message, _ := framedIn(text)
+	return message.From
 }
 
 func TestSendACLHumanStoppedAndAutoActivityCap(t *testing.T) {

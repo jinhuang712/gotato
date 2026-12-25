@@ -98,9 +98,8 @@ func (a *App) queueButtons(m timeline.Queued) {
 // editQueued takes a queued message back into the composer.
 func (a *App) editQueued(id models.MessageID) {
 	asked := a.stands()
-	a.withdraw(id, func(session, text string) {
-		m := unsent{session: session, why: "You took this message out of the queue."}
-		m.text, m.files = contract.SplitAttachments(text)
+	a.withdraw(id, func(session string, back contract.Withdrawn) {
+		m := unsent{session: session, why: "You took this message out of the queue.", text: back.Text, files: back.Attachments}
 		if a.takeUp(m) && a.stands() == asked {
 			a.draft.focus()
 		}
@@ -109,12 +108,12 @@ func (a *App) editQueued(id models.MessageID) {
 
 // removeQueued takes a queued message back for good.
 func (a *App) removeQueued(id models.MessageID) {
-	a.withdraw(id, func(_, _ string) {})
+	a.withdraw(id, func(string, contract.Withdrawn) {})
 }
 
 // withdraw takes a queued message of the open conversation back, and hands
-// the conversation and the text to then.
-func (a *App) withdraw(id models.MessageID, then func(session, text string)) {
+// the conversation and the message to then.
+func (a *App) withdraw(id models.MessageID, then func(session string, back contract.Withdrawn)) {
 	cv := a.convs.current()
 	if cv == nil {
 		return
@@ -124,7 +123,7 @@ func (a *App) withdraw(id models.MessageID, then func(session, text string)) {
 	}, func(back contract.Withdrawn, err error) {
 		switch {
 		case err == nil:
-			then(cv.id, back.Text)
+			then(cv.id, back)
 		case client.IsCode(err, string(models.CodeInvalidState)):
 			// The Agent took the message first, and the conversation shows it.
 		default:

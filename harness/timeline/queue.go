@@ -1,12 +1,11 @@
 package timeline
 
 import (
-	"cmp"
 	"maps"
 	"slices"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -89,11 +88,11 @@ func (m *mailbox) runStarted() {
 }
 
 func (m *mailbox) queued(e core.MessageQueued) {
-	if contract.ByAgent(e.RequestID) {
+	said := wording.Read(e.Message)
+	if said.From != nil {
 		return
 	}
-	text, files := contract.SplitAttachments(models.TextOf(e.Message))
-	m.queue = append(m.queue, Queued{ID: e.Message.ID, Source: e.Source, Text: cmp.Or(text, contract.Marks(files)), Files: files, At: e.Time})
+	m.queue = append(m.queue, Queued{ID: e.Message.ID, Source: e.Source, Text: said.Words, Files: said.Files, At: e.Time})
 }
 
 // take takes the message id out of the queue, and reports whether it was there.

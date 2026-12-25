@@ -11,6 +11,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/refusal"
 	"github.com/jinhuang712/gotato/harness/proposals"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -33,12 +34,17 @@ func parseRememberSlash(text string) (note string, ok bool) {
 	return strings.TrimSpace(rest), true
 }
 
-// rememberMessage returns the message of text, a /remember with its note, as
-// the model reads it: the person's words, then what they ask of it.
-func rememberMessage(text, note, workspace string) string {
-	return contract.JoinRemember(text, rememberInstructions(note, workspace))
+// remembers reports whether the message is a /remember, and returns its note.
+// Only the person's is one.
+func (p *spoken) remembers() (note string, ok bool) {
+	if p.from != nil {
+		return "", false
+	}
+	return parseRememberSlash(p.Text)
 }
 
+// rememberInstructions is what the model reads after a /remember with its note:
+// what the person asks of it.
 func rememberInstructions(note, workspace string) string {
 	var b strings.Builder
 	b.WriteString("The user invoked /remember to distill durable Gotato behavioral rules from this conversation.\n")
@@ -53,7 +59,7 @@ func rememberInstructions(note, workspace string) string {
 	b.WriteString("Review the conversation and existing rules already shown in context, then run remember with call for each distinct create, update, or disable rule change you recommend. ")
 	b.WriteString("Keep each rule concise, choose required (true for hard constraints, false for soft preferences), priority (high/normal/low), and optional paths globs only when file-specific. ")
 	b.WriteString("After that, briefly summarize the queued proposals for the user to approve.")
-	return b.String()
+	return "\n\n" + wording.LineBlock("remember_instructions", wording.Plain(b.String())).String()
 }
 
 // rememberEnabled reports whether the feature is on now. It reads a file, so no

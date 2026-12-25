@@ -51,9 +51,9 @@ func TestTheDaemonNumbersTheFiles(t *testing.T) {
 	} {
 		runs++
 		r.completes(s.ID, contract.Prompt{Text: c.said, Attachments: asFile(c.label, c.path)}, runs)
-		text, files := lastSent(t, model)
-		if want := contract.RenameMarks(c.said, map[string]string{c.label: c.want}); text != want || len(files) != 1 || files[0].Label != c.want || files[0].Path != c.path {
-			t.Errorf("%q with %s reached the model as %q with %+v, want %q", c.said, c.path, text, files, want)
+		said := r.lastSaid(s.ID, model)
+		if want := contract.RenameMarks(c.said, map[string]string{c.label: c.want}); said.Words != want || len(said.Files) != 1 || said.Files[0].Label != c.want || said.Files[0].Path != c.path {
+			t.Errorf("%q with %s reached the model as %+v, want %q", c.said, c.path, said, want)
 		}
 	}
 }
@@ -75,9 +75,9 @@ func TestTheDaemonNumbersTheFilesOfTheQueue(t *testing.T) {
 		if status := r.do(http.MethodPost, path(contract.RouteMessages, s.ID), m, &sent); status != http.StatusAccepted || !sent.Queued {
 			t.Fatalf("message = %d, %+v", status, sent)
 		}
-		text, files := r.waited(s.ID, sent.MessageID)
-		if text != "and ["+want+"]" || len(files) != 1 || files[0].Label != want || files[0].Path != at[i+1] {
-			t.Errorf("%q with %+v waits, want the label %s", text, files, want)
+		said := r.waited(s.ID, sent.MessageID)
+		if said.Words != "and ["+want+"]" || len(said.Files) != 1 || said.Files[0].Label != want || said.Files[0].Path != at[i+1] {
+			t.Errorf("%+v waits, want the label %s", said, want)
 		}
 	}
 	release()
@@ -140,8 +140,8 @@ func TestARefusedMessageGivesItsNumbersBack(t *testing.T) {
 				t.Fatalf("the second = %d", status)
 			}
 			testkit.Eventually(t, "the Run to end", func() bool { return r.runsEnded(id, core.RunStatusCompleted) == 1 })
-			if text, files := lastSent(t, model); text != "see [File #1]" || len(files) != 1 || files[0].Label != "File #1" || files[0].Path != at[1] {
-				t.Errorf("the model was sent %q with %+v, want the first number", text, files)
+			if said := r.lastSaid(id, model); said.Words != "see [File #1]" || len(said.Files) != 1 || said.Files[0].Label != "File #1" || said.Files[0].Path != at[1] {
+				t.Errorf("the model was sent %+v, want the first number", said)
 			}
 		})
 	}

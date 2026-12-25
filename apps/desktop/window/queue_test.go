@@ -107,7 +107,7 @@ func TestTheMenuOfAQueuedMessage(t *testing.T) {
 func TestAQueuedMessageComesBackWithItsFiles(t *testing.T) {
 	k := newQueue(t, core.MessageSourceSteer)
 	file := contract.Attachment{Label: "File #1", Path: "/tmp/a.txt", Note: "text, 1 KB"}
-	k.daemon.back = contract.JoinAttachments("read [File #1]", []contract.Attachment{file})
+	k.daemon.back = contract.Withdrawn{Text: "read [File #1]", Attachments: []contract.Attachment{file}}
 	k.pressOn("q1", "Edit")
 	k.until("the file is in the composer", func() bool {
 		got := k.carried(k.app.draft.Peek())

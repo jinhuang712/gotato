@@ -99,7 +99,7 @@ func TestSendWaitMatchesEachReplyToItsCall(t *testing.T) {
 	}
 
 	for _, reply := range []struct {
-		to   contract.AgentEnvelope
+		to   framed
 		done <-chan sendResult
 		text string
 	}{{second, secondDone, "two"}, {first, firstDone, "one"}} {

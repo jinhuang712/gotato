@@ -31,13 +31,14 @@ func (r streamRow) hasBar() bool {
 	return r.asks() || r.answers()
 }
 
-// userMessage builds the person's message, under where the conversation works
-// from there on when that is another place, with its bar: its time, Copy, and
-// for a message that started a Run, Edit, Rewind and Fork. The arrows between
-// its versions stand beside the bar.
+// userMessage builds a message to the Agent, under where the conversation works
+// from there on when that is another place, and under who sent it when that is not
+// the person, with its bar: its time, Copy, and for a message that started a Run,
+// Edit, Rewind and Fork. The arrows between its versions stand beside the bar.
 func (a *App) userMessage(v *streamView, it *timeline.Item) {
 	cv := v.cv
 	a.movedLine(cv, it)
+	a.senderLine(it)
 	ui.Row().Children(func() {
 		ui.Spacer()
 		ui.Column().Group().Style(s.Align(s.End), s.MinWidth(0)).Children(func() {

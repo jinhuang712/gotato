@@ -1,10 +1,6 @@
 package contract
 
-import (
-	"cmp"
-	"fmt"
-	"strings"
-)
+import "strings"
 
 // Tool IDs for multi-agent delegation and cross-session messaging.
 const (
@@ -211,123 +207,36 @@ func AgentRequestID(from string) string { return agentRequest + from }
 // ByAgent reports whether a request ID is one that AgentRequestID gives.
 func ByAgent(requestID string) bool { return strings.HasPrefix(requestID, agentRequest) }
 
-// AgentEnvelopeKind is what a message that the harness framed is.
-type AgentEnvelopeKind string
+// SenderKind is what sent a message that no person wrote.
+type SenderKind string
 
+// The senders of a message beside the person.
 const (
-	// AgentEnvelopeMessage is a send of another Session.
-	AgentEnvelopeMessage AgentEnvelopeKind = "agent_message"
-	// AgentEnvelopeCallback is the result of a background helper.
-	AgentEnvelopeCallback AgentEnvelopeKind = "spawn_callback"
-	// AgentEnvelopeSchedule is the prompt of a schedule.
-	AgentEnvelopeSchedule AgentEnvelopeKind = "scheduled_run"
+	// SenderAgent is another Session of the group, which called send.
+	SenderAgent SenderKind = "agent"
+	// SenderCaller is the Session that started this one, and the message is the
+	// task it gave.
+	SenderCaller SenderKind = "caller"
+	// SenderHelper is a helper in the background, and the message is its report.
+	SenderHelper SenderKind = "helper"
+	// SenderSchedule is a schedule, and the message is the task it was made with.
+	SenderSchedule SenderKind = "schedule"
 )
 
 // SpawnStatus is how the Run of a helper ended, in the runtime's words.
 type SpawnStatus string
 
-// AgentEnvelope is a message that the harness framed, read back.
-type AgentEnvelope struct {
-	Kind AgentEnvelopeKind
-	// From is the Session it comes from, or the schedule.
-	From string
-	// Expect is that of an AgentEnvelopeMessage.
-	Expect SendExpect
-	// ReplyTo is what a reply must name to reach the send call that waits for it.
-	ReplyTo string
-	// Status is that of an AgentEnvelopeCallback.
-	Status SpawnStatus
-	Body   string
-}
-
-// FormatAgentMessage is the text a model reads of a send whose caller does not
-// wait. A line of it says whether a reply is expected.
-func FormatAgentMessage(from string, expect SendExpect, body string) string {
-	hint := "Notification only — no reply back is needed."
-	if expect == SendExpectMustRespond {
-		hint = fmt.Sprintf("Reply expected — respond to %s using send(to=%q, message=...) when ready.", from, from)
-	}
-	return fmt.Sprintf("[agent_message from=%s expect=%s]\n(%s)\n\n%s", from, expect, hint, body)
-}
-
-// FormatAgentRequest formats the payload of a send whose caller waits for the
-// reply. It states the exact send call that reaches the caller: replyTo names
-// the waiting call.
-func FormatAgentRequest(from, replyTo, body string) string {
-	hint := fmt.Sprintf("Reply expected — %s is waiting. Respond using send(to=%q, reply_to=%q, message=...) as soon as you can.", from, from, replyTo)
-	return fmt.Sprintf("[agent_message from=%s expect=%s reply_to=%s]\n(%s)\n\n%s", from, SendExpectMustRespond, replyTo, hint, body)
-}
-
-// FormatSpawnCallback formats a completed background notify Session result for its caller.
-func FormatSpawnCallback(childID string, status SpawnStatus, body string) string {
-	return fmt.Sprintf("[spawn_callback session=%s status=%s]\n%s", childID, status, body)
-}
-
-// FormatScheduledPrompt formats a scheduled trigger prompt so the model knows it was triggered on schedule.
-func FormatScheduledPrompt(scheduleID, expr, prompt string) string {
-	return fmt.Sprintf("[scheduled_run schedule=%s expr=%q]\n%s", scheduleID, expr, prompt)
-}
-
-// ParseAgentEnvelope extracts an AgentEnvelope when text begins with a harness envelope header.
-func ParseAgentEnvelope(text string) (AgentEnvelope, bool) {
-	first, rest, ok := strings.Cut(text, "\n")
-	if !ok || !strings.HasPrefix(first, "[") || !strings.HasSuffix(first, "]") {
-		return AgentEnvelope{}, false
-	}
-	// The expression of a schedule may hold spaces and stands last; no reader needs it.
-	header, _, _ := strings.Cut(first[1:len(first)-1], " expr=")
-	fields := strings.Fields(header)
-	if len(fields) == 0 || !AgentEnvelopeKind(fields[0]).known() {
-		return AgentEnvelope{}, false
-	}
-	env := AgentEnvelope{Kind: AgentEnvelopeKind(fields[0]), Body: strings.TrimSpace(rest)}
-	parseEnvelopeFields(fields[1:], &env)
-	if env.Kind == AgentEnvelopeMessage {
-		env.Body = stripEnvelopeHint(env.Body)
-	}
-	return env, true
-}
-
-// SenderText takes a message apart: its text as the sender wrote it, without
-// the lines and the frame the harness put around it, and the frame when framed.
-// The text of a message that holds files alone is their marks.
-func SenderText(message string) (text string, frame AgentEnvelope, framed bool) {
-	text, files := SplitAttachments(message)
-	if frame, framed = ParseAgentEnvelope(text); framed {
-		text = frame.Body
-	}
-	return cmp.Or(text, Marks(files)), frame, framed
-}
-
-// known reports whether the harness frames messages of the kind.
-func (k AgentEnvelopeKind) known() bool {
-	return k == AgentEnvelopeMessage || k == AgentEnvelopeCallback || k == AgentEnvelopeSchedule
-}
-
-// parseEnvelopeFields reads the "key=value" fields of a header into env.
-func parseEnvelopeFields(fields []string, env *AgentEnvelope) {
-	for _, kv := range fields {
-		k, v, has := strings.Cut(kv, "=")
-		if !has {
-			continue
-		}
-		switch k {
-		case "from", "session", "schedule":
-			env.From = v
-		case "expect":
-			env.Expect = SendExpect(v)
-		case "reply_to":
-			env.ReplyTo = v
-		case "status":
-			env.Status = SpawnStatus(v)
-		}
-	}
-}
-
-// stripEnvelopeHint is body without the line to the model that starts it.
-func stripEnvelopeHint(body string) string {
-	if _, afterHint, has := strings.Cut(body, "\n\n"); has && strings.HasPrefix(body, "(") {
-		return strings.TrimSpace(afterHint)
-	}
-	return body
+// Sender is who sent a message that no person wrote.
+type Sender struct {
+	Kind SenderKind `json:"kind"`
+	// ID is the Session it comes from, or the schedule.
+	ID string `json:"id"`
+	// Expect is whether a SenderAgent asked for a reply, and ReplyTo what the
+	// reply must name when its send call waits for one.
+	Expect  SendExpect `json:"expect,omitempty"`
+	ReplyTo string     `json:"reply_to,omitempty"`
+	// Status is how the Run of a SenderHelper ended.
+	Status SpawnStatus `json:"status,omitempty"`
+	// Expr is when a SenderSchedule runs, as its caller wrote it.
+	Expr string `json:"expr,omitempty"`
 }

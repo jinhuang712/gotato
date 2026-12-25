@@ -71,9 +71,9 @@ func TestTheFilesOfAMessageThatJoinsARunAreKeptOnce(t *testing.T) {
 	if status := r.do(http.MethodPost, path(contract.RouteMessages, id), m, &sent); status != http.StatusAccepted || !sent.Queued {
 		t.Fatalf("the message = %d %+v, want it queued", status, sent)
 	}
-	text, files := r.waited(id, sent.MessageID)
-	if text != m.Text || len(files) != 1 || files[0].Label != "File #1" || files[0].Path != "blob-1" || kept.Load() != 1 {
-		t.Errorf("the message is %q with %+v, kept %d times", text, files, kept.Load())
+	said := r.waited(id, sent.MessageID)
+	if said.Words != m.Text || len(said.Files) != 1 || said.Files[0].Label != "File #1" || said.Files[0].Path != "blob-1" || kept.Load() != 1 {
+		t.Errorf("the message is %+v, kept %d times", said, kept.Load())
 	}
 	release()
 	testkit.Eventually(t, "the answer to both", func() bool { return len(model.Requests()) == 2 && !r.h.isAdmitted(id) })

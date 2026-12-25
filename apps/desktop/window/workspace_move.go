@@ -81,13 +81,17 @@ func (a *App) movedLine(cv *conversation, it *timeline.Item) {
 		cv.state()
 		return a.movedWords(it.Moved)
 	}, func(words string) {
-		if words == "" {
-			return
+		if words != "" {
+			noteOver("moved", a.spaces.places().icon(it.Moved.Folder), words)
 		}
-		ui.Row().Key("moved").Style(style.Justify(style.End), style.Gap(gapTight-1), style.Padding(0, gapTight/2, gapLoose, 0), style.TextColor(colors.text2)).Children(func() {
-			ui.Icon(a.spaces.places().icon(it.Moved.Folder)).Style(style.Width(toolIconSize), style.Height(toolIconSize), style.NoShrink(true))
-			ui.Text(words).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
-		})
+	})
+}
+
+// noteOver builds a quiet line over a message.
+func noteOver(key string, svg *ui.SVG, words string) {
+	ui.Row().Key(key).Style(style.Justify(style.End), style.Gap(gapTight-1), style.Padding(0, gapTight/2, gapLoose, 0), style.TextColor(colors.text2)).Children(func() {
+		ui.Icon(svg).Style(style.Width(toolIconSize), style.Height(toolIconSize), style.NoShrink(true))
+		ui.Text(words).Style(style.FontSize(sizeCaption), style.SingleLine(true), style.MinWidth(0))
 	})
 }
 

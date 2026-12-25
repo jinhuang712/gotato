@@ -21,7 +21,7 @@ type sendGroup struct {
 
 	ids []string
 	// asked holds each message that names a reply_to, once, as a model read it.
-	asked chan contract.AgentEnvelope
+	asked chan framed
 	// release lets go the models that hold a message with the body "hold", and
 	// fail breaks those that hold one with the body "break".
 	release, fail func()
@@ -29,19 +29,19 @@ type sendGroup struct {
 
 func newSendGroup(t *testing.T, size int) *sendGroup {
 	t.Helper()
-	g := &sendGroup{asked: make(chan contract.AgentEnvelope, 16)}
+	g := &sendGroup{asked: make(chan framed, 16)}
 	held, broken := make(chan struct{}), make(chan struct{})
 	g.release = sync.OnceFunc(func() { close(held) })
 	g.fail = sync.OnceFunc(func() { close(broken) })
 	var seen sync.Map
 	g.rig, _ = newFuncRig(t, func(ctx context.Context, req models.ModelRequest) (testkit.Script, error) {
 		for _, msg := range req.Messages {
-			envelope, framed := contract.ParseAgentEnvelope(models.TextOf(msg))
-			if !framed || envelope.ReplyTo == "" {
+			message, sent := framedOf(msg)
+			if !sent || message.ReplyTo == "" {
 				continue
 			}
-			if _, again := seen.LoadOrStore(envelope.ReplyTo, true); !again {
-				g.asked <- envelope
+			if _, again := seen.LoadOrStore(message.ReplyTo, true); !again {
+				g.asked <- message
 			}
 		}
 		user := lastUserText(req)
@@ -103,7 +103,7 @@ type sendResult struct {
 
 // ask starts a send in wait mode and returns, once the target's model has read
 // the message, that message and where the result will be.
-func (g *sendGroup) ask(ctx context.Context, from, to, message string) (contract.AgentEnvelope, <-chan sendResult) {
+func (g *sendGroup) ask(ctx context.Context, from, to, message string) (framed, <-chan sendResult) {
 	g.t.Helper()
 	done := make(chan sendResult, 1)
 	go func() {
@@ -111,11 +111,11 @@ func (g *sendGroup) ask(ctx context.Context, from, to, message string) (contract
 		done <- sendResult{res, text}
 	}()
 	select {
-	case envelope := <-g.asked:
-		return envelope, done
+	case message := <-g.asked:
+		return message, done
 	case <-time.After(testkit.HangLimit):
 		g.t.Fatalf("the target never read the message; %d sends returned", len(done))
-		return contract.AgentEnvelope{}, nil
+		return framed{}, nil
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"unicode"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/record"
 )
@@ -126,7 +127,7 @@ func (h *Harness) titleReported(id, title string) {
 // titleUpdate is the title a Run writes into the metadata first: the one the
 // Agent reported, or the first line of the first prompt when the Session has
 // none. It is empty, and never nil, when there is none to write.
-func (h *Harness) titleUpdate(id, text string) map[string]string {
+func (h *Harness) titleUpdate(id string, message wording.Said) map[string]string {
 	out := map[string]string{}
 	f, ok := h.sessions.factsOf(id)
 	if !ok {
@@ -135,7 +136,7 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 	if title, waits := f.unstored[contract.SessionTitle]; waits {
 		out[contract.SessionTitle] = title
 	} else if f.title == "" {
-		out[contract.SessionTitle] = titleOf(text)
+		out[contract.SessionTitle] = titleOf(message)
 	}
 	return out
 }
@@ -144,8 +145,8 @@ func (h *Harness) titleUpdate(id, text string) map[string]string {
 // two words to fit titleRunes, or at titleRunes when no space fits, with
 // titleMore after it when anything was left out. A file is named in it
 // as a person reads its mark, such as "Image 1".
-func titleOf(message string) string {
-	line, _, _ := strings.Cut(strings.TrimSpace(contract.PlainMarks(contract.SplitAttachments(message))), "\n")
+func titleOf(message wording.Said) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(contract.PlainMarks(message.Words, message.Files)), "\n")
 	line = strings.TrimSpace(line)
 	runes := []rune(line)
 	if len(runes) <= titleRunes {
@@ -164,15 +165,15 @@ func titleOf(message string) string {
 // retitle gives the Session the first line of now for its title when its
 // title is still the first line of before, the message now takes the place
 // of. A title the person gave or the Agent reported stays.
-func (h *Harness) retitle(id, before, now string) {
+func (h *Harness) retitle(id string, before, now wording.Said) {
 	was, title := titleOf(before), titleOf(now)
 	if f, _ := h.sessions.factsOf(id); !f.byPerson && f.title == was {
 		h.sessions.note(id, map[string]string{contract.SessionTitle: title})
 	}
 }
 
-// nameAfter gives the Session the first line of text for its title, unless the
-// person gave it one.
-func (h *Harness) nameAfter(id, text string) {
-	h.sessions.note(id, map[string]string{contract.SessionTitle: titleOf(text)})
+// nameAfter gives the Session the first line of a message for its title, unless
+// the person gave it one.
+func (h *Harness) nameAfter(id string, message wording.Said) {
+	h.sessions.note(id, map[string]string{contract.SessionTitle: titleOf(message)})
 }

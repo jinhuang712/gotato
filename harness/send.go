@@ -158,17 +158,16 @@ func (h *Harness) dispatchSend(ctx context.Context, callerID string, req validat
 	if !h.sessions.takeActivity(req.to) {
 		return failedToolResult(fmt.Sprintf("Target session %s reached the autonomous activity limit (%d) without human input.", req.to, maxAutoActivity)), nil
 	}
-	framed := contract.FormatAgentMessage(callerID, req.expect, req.message)
+	from := contract.Sender{Kind: contract.SenderAgent, ID: callerID, Expect: req.expect, ReplyTo: req.token}
 	meta := map[string]string{
 		contract.MetaTarget:   req.to,
 		contract.MetaDelivery: req.delivery,
 		contract.MetaExpect:   string(req.expect),
 	}
 	if req.token != "" {
-		framed = contract.FormatAgentRequest(callerID, req.token, req.message)
 		meta[contract.MetaReplyTo] = req.token
 	}
-	sent, err := h.sayFromAgent(ctx, req.to, callerID, req.kind, framed)
+	sent, err := h.sayFromAgent(ctx, req.to, from, req.kind, req.message)
 	if err != nil {
 		return failedToolResult(fmt.Sprintf("Failed to deliver to %s: %v", req.to, err)), nil
 	}

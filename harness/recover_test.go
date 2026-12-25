@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -54,15 +55,15 @@ func (r *rig) storedOf(id string) []core.Event {
 
 // waited is the message that was put into the queue of the Session's Run as id,
 // as the Event that says so holds it.
-func (r *rig) waited(session, id string) (text string, files []contract.Attachment) {
+func (r *rig) waited(session, id string) wording.Said {
 	r.t.Helper()
 	for _, event := range r.storedOf(session) {
 		if queued, ok := event.(core.MessageQueued); ok && string(queued.Message.ID) == id {
-			return contract.SplitAttachments(models.TextOf(queued.Message))
+			return wording.Read(queued.Message)
 		}
 	}
 	r.t.Fatalf("no message_queued for %q", id)
-	return "", nil
+	return wording.Said{}
 }
 
 // resultsOf returns the stored results of the Session's tool calls, by call.

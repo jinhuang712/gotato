@@ -19,6 +19,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -361,12 +362,20 @@ func TestASentImageKeepsItsPicture(t *testing.T) {
 	}
 }
 
+// messageOf is a message as the harness keeps it.
+func messageOf(said wording.Said) models.Message {
+	text, metadata := said.Written("", "")
+	m := models.UserMessage(text)
+	m.Parts[0].Metadata = metadata
+	return m
+}
+
 // committed is the first message of the person's as the Record holds it, after the
 // start of its Run.
 func committed(text string, files ...contract.Attachment) core.MessageCommitted {
 	head := core.NewHeader("s1", "run-1", 0)
 	head.Number = 2
-	m := models.UserMessage(contract.JoinAttachments(text, files))
+	m := messageOf(wording.Said{Words: text, Files: files})
 	m.ID = "m1"
 	return core.MessageCommitted{Header: head, Message: m, Source: core.MessageSourcePrompt}
 }

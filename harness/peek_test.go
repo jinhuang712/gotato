@@ -12,6 +12,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -104,6 +105,15 @@ func (l *peekLog) commit(events ...core.Event) uint64 {
 
 func said(text string) core.Event {
 	return core.MessageCommitted{Header: core.NewHeader("", "", 0), Source: core.MessageSourcePrompt, Message: models.UserMessage(text)}
+}
+
+// saidBy is a message that the Session from sent.
+func saidBy(from, words string) core.Event {
+	sender := contract.Sender{Kind: contract.SenderAgent, ID: from, Expect: contract.SendExpectNotifyOnly}
+	text, metadata := wording.Said{From: &sender, Words: words}.Written("", "")
+	message := models.UserMessage(text)
+	message.Parts[0].Metadata = metadata
+	return core.MessageCommitted{Header: core.NewHeader("", "", 0), Source: core.MessageSourceSteer, Message: message}
 }
 
 func replied(text string, calls ...models.ToolCall) core.ReplyEnded {

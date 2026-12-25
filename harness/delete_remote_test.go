@@ -74,7 +74,7 @@ func (n *clusterNode) stores(t *testing.T, metadata map[string]string) string {
 // runs starts a Run of the Session in the node, which goes on.
 func (n *clusterNode) runs(t *testing.T, id string) {
 	t.Helper()
-	if _, err := n.h.startRun(t.Context(), id, askedByPerson, contract.Prompt{Text: "work"}, nil); err != nil {
+	if _, err := n.h.startRun(t.Context(), id, byPerson(contract.Prompt{Text: "work"}), nil); err != nil {
 		t.Fatal(err)
 	}
 	testkit.Eventually(t, "the Run to go", func() bool { return n.h.isRunning(id) })

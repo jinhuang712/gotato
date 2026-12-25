@@ -34,7 +34,8 @@ func (h *Harness) deliver(one *report, status core.RunStatus, reply string) {
 	if status == core.RunStatusCompleted && helper.spawnOutput == contract.SpawnOutputNone {
 		body = "completed"
 	}
-	sent, err := h.sayFromAgent(h.ctx, one.parent, one.helper, host.MessageKindSteer, contract.FormatSpawnCallback(one.helper, contract.SpawnStatus(status), body))
+	from := contract.Sender{Kind: contract.SenderHelper, ID: one.helper, Status: contract.SpawnStatus(status)}
+	sent, err := h.sayFromAgent(h.ctx, one.parent, from, host.MessageKindSteer, body)
 	h.reportSent(one, models.MessageID(sent.messageID), err)
 }
 

@@ -5,8 +5,8 @@ import (
 	"fmt"
 
 	"github.com/jinhuang712/gotato/core"
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
@@ -17,7 +17,7 @@ import (
 // the tools changed since stays changed. It returns the encoded versions the
 // Messages above were written with (writtenAbove). The caller holds the
 // Session's reservation.
-func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Prompt) (given string, err error) {
+func (h *Harness) goBack(ctx context.Context, id, model string, p *spoken) (given string, err error) {
 	if err := h.closeStop(ctx, id); err != nil {
 		return "", err
 	}
@@ -33,7 +33,7 @@ func (h *Harness) goBack(ctx context.Context, id, model string, p contract.Promp
 		return "", err
 	}
 	if rewound.Before != "" {
-		h.retitle(id, models.TextOf(sentAs(events, rewound.Before).Message), p.Text)
+		h.retitle(id, wording.Read(sentAs(events, rewound.Before).Message), p.said())
 	}
 	wrote, given := writtenAbove(rewound.Messages, events)
 	if err := h.noteModelChange(ctx, id, wrote, model); err != nil {

@@ -49,9 +49,9 @@ type Item struct {
 	// Files are the files handed over with a user Item. Its Text names them by
 	// their marks, and leaves out the lines that tell the model their paths.
 	Files []contract.Attachment
-	// Agent is set when a user Item carries a harness-framed inter-session
-	// message, spawn completion callback, or scheduled trigger.
-	Agent *contract.AgentEnvelope
+	// From is who sent a user Item that is not the person's: another Session, by
+	// a message, a task or a report, or a schedule.
+	From *contract.Sender
 	// Text is what a user, thinking, reply or notice Item says, the result
 	// text of a tool Item, and the Recap the model wrote of what a compaction
 	// Item closed or merged, empty when it has none.

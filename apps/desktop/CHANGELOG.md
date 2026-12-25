@@ -84,6 +84,8 @@ A message sent, or a setting changed, right before the window closes reaches the
 
 A folder picked while the first message of a new conversation is on its way is the folder of that conversation. It went to the next new one.
 
+A message that no person wrote says who did in a quiet line over it, such as `Report of a sub-agent` or `Started by a schedule`, and holds the sender's words alone. Before, it showed the line that tells the model so, such as `[spawn_callback session=… status=completed]`. A line of that form that you paste is shown as you typed it.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 

@@ -5,7 +5,7 @@ import (
 	"image"
 	"image/png"
 	"path/filepath"
-	"strings"
+	"regexp"
 	"testing"
 
 	"github.com/egoist/mygo/transfer"
@@ -14,6 +14,10 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
 )
+
+// leaseMessage is the message of TestAPersonHandsOverAnImageAndAFile as the model
+// reads it, with the paths of its two files.
+var leaseMessage = regexp.MustCompile(`^请核对\[Image #1\]和\[File #2\]的金额。\n\n\[Image #1\]: (.+) \(.+\)\n\[File #2\]: (.+) \(.+\)\n?$`)
 
 // A person pastes a screenshot, drops a file and finishes the sentence
 // through an input method. Enter picks a candidate before it sends the
@@ -53,27 +57,28 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 	checkLease := func(reply string) string {
 		t.Helper()
 		call := d.asked()
-		text, files := contract.SplitAttachments(strings.TrimSuffix(testkit.UserText(call.ModelRequest), "\n"))
-		if text != "请核对[Image #1]和[File #2]的金额。" || len(files) != 2 ||
-			files[0].Label != "Image #1" || files[1].Label != "File #2" || files[1].Path != lease {
-			t.Fatalf("the model received %q with %+v", text, files)
+		text := testkit.UserText(call.ModelRequest)
+		read := leaseMessage.FindStringSubmatch(text)
+		if read == nil || read[2] != lease {
+			t.Fatalf("the model received %q", text)
 		}
+		picture := read[1]
 		call.wantHolds(t, "PNG image, 60×30 pixels", lease+" (TXT file, 18 bytes)")
 		call.reply <- testkit.ToolCalls(
-			toolCall(t, "picture", contract.ToolView, contract.ViewArgs{Path: files[0].Path}),
-			toolCall(t, "lease", contract.ToolRead, contract.ReadArgs{Path: files[1].Path}),
+			toolCall(t, "picture", contract.ToolView, contract.ViewArgs{Path: picture}),
+			toolCall(t, "lease", contract.ToolRead, contract.ReadArgs{Path: lease}),
 		)
 		result := d.asked()
-		result.wantHolds(t, files[0].Path+": PNG, 60×30 pixels", "The rent is 1,450.")
+		result.wantHolds(t, picture+": PNG, 60×30 pixels", "The rent is 1,450.")
 		// Check the labels on the tool rows before the reply folds them away.
 		d.until("Viewed\nImage 1", "Read\nFile 2", "Image 1, pasted", "File 2, lease.txt")
-		if d.shows(filepath.Base(files[0].Path)) {
+		if d.shows(filepath.Base(picture)) {
 			t.Errorf("the window shows the stored image name: %q", d.tt.Texts())
 		}
 		result.reply <- testkit.Text(reply)
 		d.until(reply)
 		d.over()
-		return files[0].Path
+		return picture
 	}
 	picture := checkLease("They match.")
 

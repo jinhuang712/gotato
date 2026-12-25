@@ -182,8 +182,8 @@ func TestAWaitingSendRunsThroughCall(t *testing.T) {
 		if lastIsToolResult(req) {
 			return testkit.Text("ok"), nil
 		}
-		if envelope, framed := contract.ParseAgentEnvelope(user); framed {
-			return testkit.ToolCalls(through(t, "reply", contract.ToolSend, contract.SendArgs{To: envelope.From, ReplyTo: envelope.ReplyTo, Message: "port 8080"})), nil
+		if message, sent := framedIn(user); sent {
+			return testkit.ToolCalls(through(t, "reply", contract.ToolSend, contract.SendArgs{To: message.From, ReplyTo: message.ReplyTo, Message: "port 8080"})), nil
 		}
 		switch {
 		case strings.Contains(user, "hand it over"):

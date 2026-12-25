@@ -225,7 +225,7 @@ type Sent struct {
 
 // Withdrawn is the answer of DELETE RouteMessage.
 type Withdrawn struct {
-	// Text is the message as the model would have read it, with the lines of
-	// its files.
-	Text string `json:"text"`
+	// Text is what the person wrote, and Attachments are the files it names.
+	Text        string       `json:"text"`
+	Attachments []Attachment `json:"attachments,omitempty"`
 }
