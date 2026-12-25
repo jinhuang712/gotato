@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 216" width="880" height="216" role="img" aria-label="A Session starts three sub-agents with tool calls and works on. Each of them is a Session of its own, and its report comes back as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<style>@media (prefers-reduced-motion:no-preference){@keyframes s0{0%,1.636%{opacity:0}2.727%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s1{0%,4.727%{opacity:0}5.818%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s2{0%,7.818%{opacity:0}8.909%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s3{0%,10.91%{opacity:0}12%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s4{0%,14%{opacity:0}15.09%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s5{0%,17.09%{opacity:0}18.18%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s6{0%,20.18%{opacity:0}21.27%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s7{0%,23.27%{opacity:0}24.36%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s8{0%,26.36%{opacity:0}27.45%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s9{0%,29.45%{opacity:0}30.55%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s10{0%,32.55%{opacity:0}33.64%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s11{0%,35.64%{opacity:0}36.73%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s12{0%,38.73%{opacity:0}39.82%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s13{0%,41.82%{opacity:0}42.91%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s14{0%,44.91%{opacity:0}46%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s15{0%,48%{opacity:0}49.09%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s16{0%,51.09%{opacity:0}52.18%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s17{0%,54.18%{opacity:0}55.27%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s18{0%,57.27%{opacity:0}58.36%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s19{0%,60.36%{opacity:0}61.45%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s20{0%,63.45%{opacity:0}64.55%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s21{0%,66.55%{opacity:0}67.64%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s22{0%,69.64%{opacity:0}70.73%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s23{0%,72.73%{opacity:0}73.82%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s24{0%,75.82%{opacity:0}76.91%,96.18%{opacity:1}97.27%,100%{opacity:0}}}</style>
+<text x="0" y="28" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Main agent</text>
+<rect x="176" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s0 11s linear infinite"/>
+<rect x="204" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s1 11s linear infinite"/>
+<rect x="232" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s2 11s linear infinite"/>
+<rect x="260" y="10" width="24" height="24" rx="6" fill="#fddd00" style="animation:s3 11s linear infinite"/>
+<rect x="288" y="10" width="24" height="24" rx="6" fill="#fddd00" style="animation:s4 11s linear infinite"/>
+<rect x="316" y="10" width="24" height="24" rx="6" fill="#fddd00" style="animation:s5 11s linear infinite"/>
+<rect x="344" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s6 11s linear infinite"/>
+<rect x="372" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s7 11s linear infinite"/>
+<rect x="400" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s8 11s linear infinite"/>
+<rect x="428" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s9 11s linear infinite"/>
+<rect x="456" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s10 11s linear infinite"/>
+<rect x="484" y="10" width="24" height="24" rx="6" fill="#00758d" style="animation:s11 11s linear infinite"/>
+<rect x="512" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s12 11s linear infinite"/>
+<rect x="540" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s13 11s linear infinite"/>
+<rect x="568" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s14 11s linear infinite"/>
+<rect x="596" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s15 11s linear infinite"/>
+<rect x="624" y="10" width="24" height="24" rx="6" fill="#00758d" style="animation:s16 11s linear infinite"/>
+<rect x="652" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s17 11s linear infinite"/>
+<rect x="680" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s18 11s linear infinite"/>
+<rect x="708" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s19 11s linear infinite"/>
+<rect x="736" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s20 11s linear infinite"/>
+<rect x="764" y="10" width="24" height="24" rx="6" fill="#00758d" style="animation:s21 11s linear infinite"/>
+<rect x="792" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s22 11s linear infinite"/>
+<rect x="820" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s23 11s linear infinite"/>
+<rect x="848" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s24 11s linear infinite"/>
+<text x="0" y="91" font-size="14" fill="#666666" text-anchor="start">Read the logs</text>
+<path d="M328.0 40V78.0q0 8 8 8H340.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s5 11s linear infinite"/>
+<rect x="344" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s6 11s linear infinite"/>
+<rect x="372" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s7 11s linear infinite"/>
+<rect x="400" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s8 11s linear infinite"/>
+<rect x="428" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s9 11s linear infinite"/>
+<path d="M458 86.0H488.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s11 11s linear infinite"/>
+<text x="508" y="91" font-size="13" fill="#000000" text-anchor="start" style="animation:s11 11s linear infinite">reports</text>
+<text x="0" y="137" font-size="14" fill="#666666" text-anchor="start">Find the callers</text>
+<path d="M300.0 40V124.0q0 8 8 8H312.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s4 11s linear infinite"/>
+<rect x="316" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s5 11s linear infinite"/>
+<rect x="344" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s6 11s linear infinite"/>
+<rect x="372" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s7 11s linear infinite"/>
+<rect x="400" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s8 11s linear infinite"/>
+<rect x="428" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s9 11s linear infinite"/>
+<rect x="456" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s10 11s linear infinite"/>
+<rect x="484" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s11 11s linear infinite"/>
+<rect x="512" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s12 11s linear infinite"/>
+<rect x="540" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s13 11s linear infinite"/>
+<rect x="568" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s14 11s linear infinite"/>
+<path d="M598 132.0H628.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s16 11s linear infinite"/>
+<text x="648" y="137" font-size="13" fill="#000000" text-anchor="start" style="animation:s16 11s linear infinite">reports</text>
+<text x="0" y="183" font-size="14" fill="#666666" text-anchor="start">Write the test</text>
+<path d="M272.0 40V170.0q0 8 8 8H284.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s3 11s linear infinite"/>
+<rect x="288" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s4 11s linear infinite"/>
+<rect x="316" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s5 11s linear infinite"/>
+<rect x="344" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s6 11s linear infinite"/>
+<rect x="372" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s7 11s linear infinite"/>
+<rect x="400" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s8 11s linear infinite"/>
+<rect x="428" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s9 11s linear infinite"/>
+<rect x="456" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s10 11s linear infinite"/>
+<rect x="484" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s11 11s linear infinite"/>
+<rect x="512" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s12 11s linear infinite"/>
+<rect x="540" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s13 11s linear infinite"/>
+<rect x="568" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s14 11s linear infinite"/>
+<rect x="596" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s15 11s linear infinite"/>
+<rect x="624" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s16 11s linear infinite"/>
+<rect x="652" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s17 11s linear infinite"/>
+<rect x="680" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s18 11s linear infinite"/>
+<rect x="708" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s19 11s linear infinite"/>
+<path d="M738 178.0H768.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s21 11s linear infinite"/>
+<text x="788" y="183" font-size="13" fill="#000000" text-anchor="start" style="animation:s21 11s linear infinite">reports</text>
+</svg>

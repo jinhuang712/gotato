@@ -16,15 +16,47 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-00ADD8?style=flat-square&labelColor=000)](LICENSE)
 [![Site](https://img.shields.io/badge/site-project.huangjin.online-00ADD8?style=flat-square&labelColor=000)](https://project.huangjin.online/gotato/)
 
+<p>
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/board-dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/board-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/board-dark.svg">
+  <img src="assets/board.svg" alt="12 conversations at work in one Daemon. Each goes on at its own pace, and a step turns blue once it is stored." width="880">
+</picture>
+</p>
+
+One Daemon works on 12 conversations here, each at its own pace. A step turns blue once it is stored.
+
 What we stand for:
 
 - **The same harness in the cloud and at your desk.** A Daemon runs the tools, the rules, the MCP servers and the agents that start other agents. The command `gotato` and the desktop app are clients of it.
 - **One language, one binary.** It is pure Go from the model call to the window, with no cgo and no web page. The first desktop release targets macOS.
-- **Durable on day 1.** Every step is in your store before the next one begins, so another instance can go on after a crash. A tool that may have run is reported, and is never run again on its own.
-- **Many instances, one writer.** Any instance can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
 - **Hot reload.** A changed rule, skill or tool counts at the next run, with no restart.
 - **Pluggable.** The model, the store, the tools and the Context are interfaces, with defaults you can replace.
-- **Light, and nearly free in parallel.** One more conversation starts no process: it is a goroutine while it works and a record while it waits. The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
+
+**Durable on day 1.** Every step is in your store before the next one begins, so another instance can go on after a crash. A tool that may have run is reported, and is never run again on its own.
+
+**Many instances, one writer.** Any instance can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
+
+<p>
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/handover-dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/handover-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/handover-dark.svg">
+  <img src="assets/handover.svg" alt="Instance A stops after step 47. Instance B claims the conversation and goes on at step 48. A late write of A is refused." width="880">
+</picture>
+</p>
+
+**Light, and nearly free in parallel.** One more conversation starts no process: it is a goroutine while it works and a record while it waits. The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
+
+<p>
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/spawn-dark-still.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/spawn-still.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/spawn-dark.svg">
+  <img src="assets/spawn.svg" alt="An agent starts three others with one tool call each and works on. Their reports come back as messages." width="880">
+</picture>
+</p>
 
 <a id="readme-benchmarks"></a>
 ## Benchmarks
@@ -259,12 +291,12 @@ scripts/desktop-app.sh                             # builds apps/desktop/build/G
 <a id="readme-architecture"></a>
 ## Layers
 
-Six layers, each usable without the ones above it. A column is something you can build, and its blue cells are the layers it takes.
+Five layers, each usable without the ones above it. What is filled is Gotato, and an outline is what you bring.
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/layers-dark.svg">
-  <img src="assets/layers.svg" alt="The six layers, from the model layer up to the desktop app. A program that calls a model takes the lowest one, and the desktop app takes all of them." width="880">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/fit-dark.svg">
+  <img src="assets/fit.svg" alt="Your Go service stands on the runtime, alone or through the adapters. The gotato command and the desktop app stand on the harness, and the harness stands on the runtime. The runtime stands on the model layer and your store." width="880">
 </picture>
 </p>
 

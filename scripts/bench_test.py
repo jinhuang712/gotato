@@ -3,6 +3,7 @@
 import copy
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +14,7 @@ import bench_page
 import bench_proc
 import bench_tables
 from bench_cells import cells
+from figure_ink import LIGHT
 
 FOLDER = Path(__file__).parent
 
@@ -173,10 +175,26 @@ class Publishing(unittest.TestCase):
         data = copy.deepcopy(self.data)
         data["runtime"]["daemon"]["twelve_sessions"]["peak_rss_mb"] = 4242
         filled = bench_page.filled(page, readme, data)
-        self.assertEqual(filled.count("4242 MB"), 2)
+        self.assertEqual(filled.count("4242 MB"), 4)
         for odd in ("agents-memory -->", "agents -->"):
             with self.assertRaises(SystemExit):
                 bench_page.filled(page.replace(odd, f"no-{odd}"), readme, self.data)
+
+    def test_a_figure_moves_only_for_a_reader_who_lets_it(self):
+        for name, draw in charts.DRAWN.items():
+            still = draw(LIGHT, still=True)
+            self.assertNotIn("animation", still, name)
+            moving = draw(LIGHT)
+            self.assertEqual(name in charts.STILL, "@keyframes" in moving, name)
+            if name in charts.STILL:
+                calm = moving.index("@media (prefers-reduced-motion:no-preference)")
+                self.assertLess(calm, moving.index("@keyframes"), name)
+
+    def test_no_two_figures_of_the_page_share_a_movement(self):
+        page = charts.PAGE.read_text(encoding="utf-8")
+        styles = (charts.ROOT / "site" / "styles.css").read_text(encoding="utf-8")
+        names = re.findall(r"@keyframes (\w+)", page + styles)
+        self.assertEqual(len(names), len(set(names)))
 
 
 if __name__ == "__main__":

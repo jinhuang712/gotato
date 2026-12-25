@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 236" width="880" height="236" role="img" aria-label="Instance A stops after step 47. Instance B claims the Session and goes on at step 48. A late write of A is refused." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<style>@media (prefers-reduced-motion:no-preference){@keyframes h0{0%,4%{fill:#ededed}5%,96.5%{fill:#00add8}97.5%,100%{fill:#ededed}}@keyframes h0n{0%,4%{opacity:0}5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h1{0%,9.167%{fill:#ededed}10.17%,96.5%{fill:#00add8}97.5%,100%{fill:#ededed}}@keyframes h1n{0%,9.167%{opacity:0}10.17%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h2{0%,14.33%{fill:#ededed}15.33%,96.5%{fill:#00add8}97.5%,100%{fill:#ededed}}@keyframes h2n{0%,14.33%{opacity:0}15.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h3{0%,19.5%{fill:#ededed}20.5%,96.5%{fill:#00add8}97.5%,100%{fill:#ededed}}@keyframes h3n{0%,19.5%{opacity:0}20.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h4{0%,37.33%{fill:#ededed}38.33%,96.5%{fill:#00758d}97.5%,100%{fill:#ededed}}@keyframes h4n{0%,37.33%{opacity:0}38.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h5{0%,42.5%{fill:#ededed}43.5%,96.5%{fill:#00758d}97.5%,100%{fill:#ededed}}@keyframes h5n{0%,42.5%{opacity:0}43.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h6{0%,47.67%{fill:#ededed}48.67%,96.5%{fill:#00758d}97.5%,100%{fill:#ededed}}@keyframes h6n{0%,47.67%{opacity:0}48.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h7{0%,52.83%{fill:#ededed}53.83%,96.5%{fill:#00758d}97.5%,100%{fill:#ededed}}@keyframes h7n{0%,52.83%{opacity:0}53.83%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h8{0%,58%{fill:#ededed}59%,96.5%{fill:#00758d}97.5%,100%{fill:#ededed}}@keyframes h8n{0%,58%{opacity:0}59%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes h9{0%,63.17%{fill:#ededed}64.17%,96.5%{fill:#00758d}97.5%,100%{fill:#ededed}}@keyframes h9n{0%,63.17%{opacity:0}64.17%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes ha{0%,24.67%{opacity:0}25.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hr{0%,57.33%{opacity:0}58.33%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hx{0%,61.5%{opacity:0}62.5%,96.5%{opacity:1}97.5%,100%{opacity:0}}@keyframes hb{0%,30.67%{opacity:0}31.67%,96.5%{opacity:1}97.5%,100%{opacity:0}}}</style>
+<text x="0" y="114" font-size="15" fill="#000000" font-weight="600" text-anchor="start">The Record</text>
+<text x="0" y="134" font-size="14" fill="#666666" text-anchor="start">in your store</text>
+<rect x="176" y="88" width="58" height="58" rx="14.5" fill="#00add8" style="animation:h0 12s linear infinite"/>
+<text x="205" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h0n 12s linear infinite">44</text>
+<rect x="246" y="88" width="58" height="58" rx="14.5" fill="#00add8" style="animation:h1 12s linear infinite"/>
+<text x="275" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h1n 12s linear infinite">45</text>
+<rect x="316" y="88" width="58" height="58" rx="14.5" fill="#00add8" style="animation:h2 12s linear infinite"/>
+<text x="345" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h2n 12s linear infinite">46</text>
+<rect x="386" y="88" width="58" height="58" rx="14.5" fill="#00add8" style="animation:h3 12s linear infinite"/>
+<text x="415" y="122" font-size="16" fill="#000000" font-weight="600" text-anchor="middle" style="animation:h3n 12s linear infinite">47</text>
+<rect x="456" y="88" width="58" height="58" rx="14.5" fill="#00758d" style="animation:h4 12s linear infinite"/>
+<text x="485" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h4n 12s linear infinite">48</text>
+<rect x="526" y="88" width="58" height="58" rx="14.5" fill="#00758d" style="animation:h5 12s linear infinite"/>
+<text x="555" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h5n 12s linear infinite">49</text>
+<rect x="596" y="88" width="58" height="58" rx="14.5" fill="#00758d" style="animation:h6 12s linear infinite"/>
+<text x="625" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h6n 12s linear infinite">50</text>
+<rect x="666" y="88" width="58" height="58" rx="14.5" fill="#00758d" style="animation:h7 12s linear infinite"/>
+<text x="695" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h7n 12s linear infinite">51</text>
+<rect x="736" y="88" width="58" height="58" rx="14.5" fill="#00758d" style="animation:h8 12s linear infinite"/>
+<text x="765" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h8n 12s linear infinite">52</text>
+<rect x="806" y="88" width="58" height="58" rx="14.5" fill="#00758d" style="animation:h9 12s linear infinite"/>
+<text x="835" y="122" font-size="16" fill="#ffffff" font-weight="600" text-anchor="middle" style="animation:h9n 12s linear infinite">53</text>
+<text x="0" y="39" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Instance A</text>
+<path d="M176 34H432" fill="none" stroke="#00add8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M438 27l14 14m0-14l-14 14" fill="none" stroke="#ce3262" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:ha 12s linear infinite"/>
+<text x="444" y="18" font-size="14" fill="#ce3262" text-anchor="middle" style="animation:ha 12s linear infinite">stops</text>
+<path d="M460 34H485.0V68" fill="none" stroke="#ce3262" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 6" style="animation:hr 12s linear infinite"/>
+<path d="M479.0 72h12" fill="none" stroke="#ce3262" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:hx 12s linear infinite"/>
+<text x="501" y="39" font-size="14" fill="#ce3262" text-anchor="start" style="animation:hx 12s linear infinite">A comes back to write 48: refused</text>
+<text x="0" y="211" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Instance B</text>
+<path d="M176 206H485.0V158M478.0 166l7-8 7 8" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:hb 12s linear infinite"/>
+<text x="501" y="211" font-size="14" fill="#666666" text-anchor="start" style="animation:hb 12s linear infinite">claims the Session and goes on at 48</text>
+</svg>

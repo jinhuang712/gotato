@@ -1,4 +1,4 @@
-"""Write the parts of the site's page that hold numbers or code.
+"""Write the parts of the site's page that hold numbers, figures or code.
 
 The page is written by hand but for the parts between <!-- made: name --> and
 <!-- /made -->. These come from the dataset, and the code of the quick start
@@ -10,32 +10,17 @@ import re
 from html import escape
 
 from bench_cells import HIGH, cells
-from bench_figures import LAYERS, USES, takes
+from bench_layers import table
 from bench_tables import by_memory, is_own, times
+from figure_board import board
+from figure_fit import fit
+from figure_handover import handover
+from figure_ink import PAGE, Words, both
+from figure_spawn import spawn
 
 UNIT = 16  # the pitch of a cell in the page's drawings, which it scales
-GROW_MS = 24  # for one column of cells, when a figure fills for the first time
-GUIDES = "https://github.com/jinhuang712/gotato/blob/main/"
+GROW_MS = 45  # for one column of cells, so a larger amount takes longer to fill
 PART = re.compile(r"(<!-- made: ([\w-]+) -->).*?(<!-- /made -->)", re.DOTALL)
-
-# The figures of the README hold the layers and their uses in English alone. This
-# is their Chinese: the name of a layer with what it adds, and for each use, by
-# the top layer it takes, its two short lines.
-LAYER_ZH = {
-    "Desktop app": ("桌面应用", "用 Go 绘制的 macOS 原生窗口"),
-    "Harness": ("Harness", "Daemon 与 gotato 命令，自带工具和规则"),
-    "Adapters": ("适配器", "HTTP 与 SSE 接口，以及 MCP 服务器的工具"),
-    "Runtime": ("运行时", "会话保存在你的存储里，可在多个实例上运行"),
-    "Agent": ("Agent", "内存中的一个 agent：循环、工具和上下文"),
-    "Models": ("模型层", "四种模型接口，只依赖标准库"),
-}
-USE_ZH = {
-    "Models": ("调用", "模型"),
-    "Agent": ("单个", "agent"),
-    "Adapters": ("Go", "服务"),
-    "Harness": ("命令行", "与服务"),
-    "Desktop app": ("桌面", "应用"),
-}
 
 
 def filled(page, readme, data):
@@ -43,7 +28,11 @@ def filled(page, readme, data):
     parts = {
         "agents": _agents(data),
         "desktop": _apps(data),
-        "layers": _layers(),
+        "layers": table(),
+        "board": board(PAGE),
+        "handover": handover(PAGE),
+        "spawn": spawn(PAGE),
+        "fit": fit(PAGE),
         **_said(data),
         **_quick_start(page, readme),
     }
@@ -69,16 +58,11 @@ def _said(data):
     }
 
 
-def _both(chinese, english):
-    """Say the same in both languages; the page shows the one a reader picked."""
-    return f'<span class="zh">{chinese}</span><span class="en">{english}</span>'
-
-
 ONE_TASK, TWELVE_TASKS = (
-    _both("1 个任务", "One task"),
-    _both("同时 12 个", "12 at once"),
+    both(Words("One task", "1 个任务")),
+    both(Words("12 at once", "同时 12 个")),
 )
-PROCESSES = ("个进程", "processes")
+PROCESSES = Words("processes", "个进程")
 
 
 def _field(memory, label="", under=""):
@@ -88,10 +72,9 @@ def _field(memory, label="", under=""):
     named = f'<span class="label">{label}</span>' if label else ""
     more = f"<small>{under}</small>" if under else ""
     return (
-        f'<div class="amount">{named}'
-        f'<svg viewBox="0 0 {wide} {high}" aria-hidden="true" style="--columns:'
-        f"{drawn.columns};animation-duration:{drawn.columns * GROW_MS}ms;"
-        f'animation-timing-function:steps({drawn.columns})"><path '
+        f'<div class="amount" style="--columns:{drawn.columns};'
+        f'--grow:{drawn.columns * GROW_MS}ms">{named}'
+        f'<svg viewBox="0 0 {wide} {high}" aria-hidden="true"><path '
         f'd="{drawn.path}" stroke-width="{drawn.stroke:g}"/></svg>'
         f"<p><b>{memory:,.0f} MB</b>{more}</p></div>"
     )
@@ -125,43 +108,13 @@ def _apps(data):
     base = items[0]["footprint_mb"]
     rows = []
     for item in items:
-        chinese, english = (f"{item['processes']} {word}" for word in PROCESSES)
+        under = Words(*(f"{item['processes']} {word}" for word in PROCESSES))
         if not is_own(item):
             ratio = times(item["footprint_mb"], base)
-            chinese, english = f"{ratio}，{chinese}", f"{ratio}, {english}"
-        field = _field(item["footprint_mb"], under=_both(chinese, english))
+            under = Words(f"{ratio}, {under.en}", f"{ratio}，{under.zh}")
+        field = _field(item["footprint_mb"], under=both(under))
         rows.append(_row(item, [field]))
     return f'<ol class="rows">{"".join(rows)}\n</ol>'
-
-
-def _layers():
-    heads = "".join(
-        f'<th scope="col">{_both("<br>".join(USE_ZH[top]), "<br>".join(use))}</th>'
-        for use, top in USES
-    )
-    rows = "".join(
-        f'\n<tr><th scope="row">{_layer(layer)}</th>'
-        + "".join(
-            f'<td class="{"on" if (on := takes(top, layer.name)) else "off"}">'
-            f'<i class="unseen">{_both("用到", "yes") if on else _both("不用", "no")}'
-            "</i></td>"
-            for _, top in USES
-        )
-        + "</tr>"
-        for layer in LAYERS
-    )
-    return (
-        '<table class="layers"><thead><tr><td></td>'
-        f"{heads}</tr></thead><tbody>{rows}\n</tbody></table>"
-    )
-
-
-def _layer(layer):
-    name, adds = LAYER_ZH[layer.name]
-    return (
-        f'<a class="layer" href="{GUIDES}{layer.guide}">{_both(name, layer.name)}</a>'
-        f"<p>{_both(adds, layer.adds)}</p><code>{layer.path}</code>"
-    )
 
 
 def _quick_start(page, readme):

@@ -1,5 +1,6 @@
-/* Gotato's site has one idea: the cell of the logo is a unit of memory. The
-   cells carry the color, and everything around them is black type on white. */
+/* Gotato's site has one idea: the cell of the logo is a unit, of memory or of an
+   agent's work. The cells carry the color, which is Go's own palette, and
+   everything around them is black type on white. */
 
 @font-face {
   font-family: Rubik;
@@ -17,6 +18,11 @@
   --empty: #ededed;
   --line: #dcdcdc;
   --own: #00add8;
+  --soft: #5dc9e2;
+  --faint: #b6e8f3;
+  --deep: #00758d;
+  --tool: #fddd00;
+  --stop: #ce3262;
   --pitch: 16px;
   --names: 176px;
   --sans: Rubik, -apple-system, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", "Noto Sans",
@@ -32,6 +38,8 @@
   --cell: #4a4a4a;
   --empty: #232323;
   --line: #333;
+  --deep: #007f99;
+  --stop: #ec5a86;
 }
 
 * { box-sizing: border-box; }
@@ -52,7 +60,7 @@ body {
 
 h1, h2, h3, h4, p, ol, ul, dl, dd { margin: 0; padding: 0; }
 h1, h2, h3, h4 { font-weight: 500; text-wrap: balance; }
-h1 { font-size: clamp(2rem, 9.6vw, 5.1rem); letter-spacing: -0.045em; line-height: 1; }
+h1 { font-size: clamp(2rem, 9.6vw, 3.95rem); letter-spacing: -0.045em; line-height: 1; }
 h1 span { white-space: nowrap; }
 h2 { font-size: clamp(1.9rem, 4.2vw, 3.1rem); letter-spacing: -0.035em; line-height: 1.08; }
 h3 { font-size: clamp(1.3rem, 2.4vw, 1.7rem); letter-spacing: -0.02em; line-height: 1.25; }
@@ -87,15 +95,17 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .icon-button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; }
 .icon-button:hover { background: var(--empty); }
 
-.hero { padding-block: 72px 0; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 520px; gap: 56px; align-items: center; padding-block: 56px 0; }
+.hero figure { margin: 0; }
+.hero figcaption { margin-top: 14px; color: var(--second); font-size: 0.95rem; }
 .lead { max-width: 34em; margin-top: 28px; font-size: 1.28rem; line-height: 1.45; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .button {
-  display: inline-block; padding: 13px 24px; border-radius: 12px; background: var(--ink); color: var(--ground);
+  display: inline-block; padding: 13px 24px; border-radius: 12px; background: var(--own); color: #000;
   font-weight: 500; text-decoration: none;
 }
 .button.plain { background: var(--empty); color: var(--ink); }
-.button:hover, .button.plain:hover { background: var(--own); color: #000; }
+.button:hover, .button.plain:hover { background: var(--tool); color: #000; }
 
 /* Sections */
 section[id] { padding-top: 148px; }
@@ -112,18 +122,17 @@ section[id] { padding-top: 148px; }
 .window { margin-top: 34px; line-height: 0; }
 .window img { width: 100%; height: auto; }
 
-/* The handover: blue is the Record that goes on, gray is what is over. */
-.scroll { overflow-x: auto; }
-.handover { display: block; width: 100%; min-width: 540px; max-width: 760px; height: auto; margin-top: 44px; font-family: var(--sans); }
-.handover text { fill: var(--second); font-size: 14px; }
-.handover .t { fill: var(--ink); font-size: 16px; font-weight: 500; }
-.handover path { fill: none; stroke: var(--second); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-.handover .late { stroke-dasharray: 1 6; }
-.handover .goes { stroke: var(--own); }
-.handover rect { fill: var(--cell); }
-.handover g text { fill: var(--ink); font-size: 15px; font-weight: 500; }
-.handover :is(.taken, .next) rect { fill: var(--own); }
-.handover :is(.taken, .next) text { fill: #000; }
+/* The figures, which scripts/figure_*.py draw. Those that move have a style of
+   their own, and stand still for a reader who asks for that. */
+figure svg, .scroll svg { display: block; width: 100%; height: auto; font-family: var(--sans); }
+.scroll { margin-top: 44px; overflow-x: auto; }
+.scroll svg { min-width: 760px; max-width: 880px; }
+.points + .scroll { margin-top: 64px; }
+.apart { margin-top: 72px; }
+.away, .away * { animation-play-state: paused !important; }
+[data-motion="off"] :is(.moves, .rows) * { animation: none !important; }
+[data-motion="off"] .when-moving, [data-motion="on"] .when-still { display: none; }
+@media (prefers-reduced-motion: reduce) { #motion { display: none; } }
 
 /* Amounts in cells */
 .rows { display: grid; gap: 34px; margin-top: 18px; list-style: none; }
@@ -143,11 +152,13 @@ section[id] { padding-top: 148px; }
 .rows + .note, div:has(> .rows) + .note { margin-top: 44px; }
 .note + .claim { margin-top: 110px; }
 
-/* The first figure fills once, every cell at the same pace. */
+/* An amount fills once, every cell at the same pace, and its number rides along. */
 @media (prefers-reduced-motion: no-preference) {
-  #agents .amount svg { animation: fill 1s both; }
+  .amount svg { animation: fill var(--grow) steps(var(--columns)) both; }
+  .amount p { animation: ride var(--grow) steps(var(--columns)) both; }
 }
 @keyframes fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ride { from { transform: translateX(calc(var(--columns) * var(--pitch) * -1)); } to { transform: none; } }
 
 /* Points and links */
 .points { display: grid; grid-template-columns: repeat(2, minmax(0, 34em)); gap: 30px 64px; margin-top: 52px; }
@@ -173,7 +184,10 @@ section[id] { padding-top: 148px; }
 .layers tbody td::before {
   content: ""; display: inline-block; width: 72px; height: 72px; border-radius: 25%; background: var(--empty); vertical-align: middle;
 }
-.layers tbody .on::before { background: var(--own); }
+.layers tbody .own::before { background: var(--own); }
+.layers tbody .soft::before { background: var(--soft); }
+.layers tbody .faint::before { background: var(--faint); }
+.layers tbody .deep::before { background: var(--deep); }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Code */
@@ -185,6 +199,9 @@ section[id] { padding-top: 148px; }
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; margin-top: 140px; padding-block: 0 56px; color: var(--second); font-size: 0.95rem; }
 
 @media (max-width: 1160px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 44px; }
+  .hero figure { max-width: 620px; }
+  h1 { font-size: clamp(2rem, 9.6vw, 5.1rem); }
   :root { --pitch: 1.24vw; --names: 150px; }
   .rows.two li, .heads { grid-template-columns: var(--names) 22vw 1fr; }
 }
@@ -196,6 +213,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
   .top nav { order: 1; width: 100%; gap: 4px 20px; font-size: 0.98rem; }
   .hero { padding-top: 40px; }
   .lead { font-size: 1.14rem; }
+  .hero svg text { font-size: 17px; }
   section[id], .hero + section { padding-top: 96px; }
   .heads { display: none; }
   .rows { gap: 38px; }
@@ -203,7 +221,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
   .rows li, .rows.two li { grid-template-columns: 1fr; gap: 14px; }
   .rows small { display: inline; margin-left: 8px; }
   .amount { flex-wrap: wrap; gap: 6px 10px; }
-  .amount p { order: 1; display: flex; align-items: baseline; margin-left: auto; }
+  .amount p { order: 1; display: flex; align-items: baseline; margin-left: auto; animation: none; }
   .amount svg { order: 2; margin-right: 100%; }
   .rows:not(.two) .amount p { margin-left: 0; }
   .two .label { display: block; }

@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 216" width="880" height="216" role="img" aria-label="A Session starts three sub-agents with tool calls and works on. Each of them is a Session of its own, and its report comes back as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<text x="0" y="28" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Main agent</text>
+<rect x="176" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="204" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="232" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="260" y="10" width="24" height="24" rx="6" fill="#fddd00"/>
+<rect x="288" y="10" width="24" height="24" rx="6" fill="#fddd00"/>
+<rect x="316" y="10" width="24" height="24" rx="6" fill="#fddd00"/>
+<rect x="344" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="372" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="400" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="428" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="456" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="484" y="10" width="24" height="24" rx="6" fill="#00758d"/>
+<rect x="512" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="540" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="568" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="596" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="624" y="10" width="24" height="24" rx="6" fill="#00758d"/>
+<rect x="652" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="680" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="708" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="736" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="764" y="10" width="24" height="24" rx="6" fill="#00758d"/>
+<rect x="792" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="820" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<rect x="848" y="10" width="24" height="24" rx="6" fill="#00add8"/>
+<text x="0" y="91" font-size="14" fill="#666666" text-anchor="start">Read the logs</text>
+<path d="M328.0 40V78.0q0 8 8 8H340.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="344" y="74" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="372" y="74" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="400" y="74" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="428" y="74" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<path d="M458 86.0H488.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="508" y="91" font-size="13" fill="#000000" text-anchor="start">reports</text>
+<text x="0" y="137" font-size="14" fill="#666666" text-anchor="start">Find the callers</text>
+<path d="M300.0 40V124.0q0 8 8 8H312.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="316" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="344" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="372" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="400" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="428" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="456" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="484" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="512" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="540" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="568" y="120" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<path d="M598 132.0H628.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="648" y="137" font-size="13" fill="#000000" text-anchor="start">reports</text>
+<text x="0" y="183" font-size="14" fill="#666666" text-anchor="start">Write the test</text>
+<path d="M272.0 40V170.0q0 8 8 8H284.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="288" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="316" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="344" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="372" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="400" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="428" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="456" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="484" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="512" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="540" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="568" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="596" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="624" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="652" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="680" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<rect x="708" y="166" width="24" height="24" rx="6" fill="#5dc9e2"/>
+<path d="M738 178.0H768.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="788" y="183" font-size="13" fill="#000000" text-anchor="start">reports</text>
+</svg>

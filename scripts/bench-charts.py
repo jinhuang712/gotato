@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Make everything that shows the benchmarks from one dataset.
+"""Make the figures of the README and of the site, and all that shows a reading.
 
-The dataset is site/data/benchmarks.json. From it come the README's figures in
-assets/, in a light and a dark variant, its section Benchmarks, whose text pmo
-keeps, and the readings on the site's page. The site takes its logos from
-assets/ and the code of its quick start from the README. A second run changes
-nothing.
+The readings are in site/data/benchmarks.json. From them come the README's
+figures of memory in assets/, in a light and a dark variant, its section
+Benchmarks, whose text pmo keeps, and the readings on the site's page. The
+figures that explain Gotato are drawn once and go to both. The site takes its
+logos from assets/ and the code of its quick start from the README. A second run
+changes nothing.
 
 Usage: scripts/bench-charts.py            write the figures and the parts of the page
        scripts/bench-charts.py --readme   print the section of the README, for pmo
@@ -20,7 +21,12 @@ import sys
 
 import bench_page
 import bench_readme
-from bench_figures import DARK, FIGURES, LIGHT
+from bench_figures import FIGURES
+from figure_board import board
+from figure_fit import fit
+from figure_handover import handover
+from figure_ink import DARK, LIGHT
+from figure_spawn import spawn
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA = ROOT / "site" / "data" / "benchmarks.json"
@@ -35,6 +41,9 @@ LOGOS = (
     "gotato-logo-still.svg",
     "gotato-logo-dark-still.svg",
 )
+# The figures that hold no reading. All but the last move, and have a still twin.
+DRAWN = {"board": board, "handover": handover, "spawn": spawn, "fit": fit}
+STILL = ("board", "handover", "spawn")
 # What an item keeps of every round, and the number of a reading it comes from.
 RUNS = {
     "runs_rss": "peak_rss_mb",
@@ -52,6 +61,11 @@ def outputs(data):
     for suffix, palette in (("", LIGHT), ("-dark", DARK)):
         for name, draw in FIGURES.items():
             yield ROOT / "assets" / f"{name}{suffix}.svg", draw(data, palette)
+        for name, draw in DRAWN.items():
+            yield ROOT / "assets" / f"{name}{suffix}.svg", draw(palette)
+        for name in STILL:
+            still = DRAWN[name](palette, still=True)
+            yield ROOT / "assets" / f"{name}{suffix}-still.svg", still
 
 
 def _read(path):

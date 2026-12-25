@@ -1,5 +1,5 @@
-// What a person can work on the page: the theme, the language, the tabs and the
-// copy buttons. It is a plain script, since a page opened from file:// cannot
+// What a person can work on the page: the theme, the language, the movement, the
+// tabs and the copy buttons. It is a plain script, since a page opened from file:// cannot
 // load modules.
 (() => {
   "use strict";
@@ -21,6 +21,8 @@
   /* ---------- Theme and language ---------- */
 
   const theme = document.getElementById("theme");
+  const motion = document.getElementById("motion");
+  const moves = () => root.dataset.motion !== "off";
   const languages = all("[data-set]");
 
   // mark tells a reader of the controls what each one does or holds now.
@@ -32,6 +34,9 @@
     for (const button of languages) {
       button.setAttribute("aria-pressed", button.dataset.set === root.dataset.l);
     }
+    motion.setAttribute("aria-label", moves()
+      ? say("停止动画", "Stop the animations")
+      : say("播放动画", "Play the animations"));
   }
 
   theme.addEventListener("click", () => {
@@ -48,6 +53,47 @@
     });
   }
   mark();
+
+  /* ---------- Movement ---------- */
+
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+  // count runs the number of an amount up while its cells fill.
+  function count(amount) {
+    const number = amount.querySelector("b");
+    const whole = number.textContent;
+    const last = Number(whole.replace(/[^\d]/g, ""));
+    const takes = parseFloat(getComputedStyle(amount).getPropertyValue("--grow"));
+    const begins = performance.now();
+    const step = (now) => {
+      const part = Math.min(1, (now - begins) / takes);
+      number.textContent = part < 1 && moves() ? `${Math.round(last * part).toLocaleString("en")} MB` : whole;
+      if (part < 1 && moves()) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+
+  // What moves does so only while it is seen. The amounts fill once, as a reader
+  // first comes to them.
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      target.classList.toggle("away", !isIntersecting);
+      if (isIntersecting && target.matches(".rows li")) {
+        seen.unobserve(target);
+        if (moves() && !calm.matches) all(".amount", target).forEach(count);
+      }
+    }
+  }, { threshold: 0.35 });
+  for (const each of all(".moves, .rows li")) {
+    each.classList.add("away");
+    seen.observe(each);
+  }
+
+  motion.addEventListener("click", () => {
+    root.dataset.motion = moves() ? "off" : "on";
+    keep("gotato-motion", root.dataset.motion);
+    mark();
+  });
 
   /* ---------- Tabs ---------- */
 
