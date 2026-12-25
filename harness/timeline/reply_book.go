@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"strings"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -48,12 +49,11 @@ func (b *replyBook) callOpened(e core.ToolCallOpened) {
 	if r.done {
 		return
 	}
-	r.called = true
+	r.callMade()
 	b.stream(r)
 	r.endThinking(e.Time)
 	for _, p := range r.pieces {
 		p.item.Streaming = false
-		p.item.Phase = r.phaseOf(p.given)
 	}
 }
 
@@ -78,7 +78,7 @@ func (b *replyBook) end(r *reply, at time.Time) {
 }
 
 // reply is one model reply being folded: its thinking Item, a reply Item for
-// each stretch of one phase, and the text its kept parts add up to.
+// each stretch of what it says, and the text its kept parts add up to.
 type reply struct {
 	id            models.MessageID
 	thinking      *Item
@@ -94,27 +94,73 @@ type reply struct {
 	done      bool
 }
 
-// piece is a reply Item and the phase its provider gave it, if any.
-type piece struct {
-	item  *Item
+// stretch tells one run of what a reply says to the person from the next: the
+// phase its provider gave it, if any, and how many of the reply's calls the model
+// had made before it.
+type stretch struct {
 	given models.TextPhase
+	calls int
 }
 
-// said is a stretch of what a reply says to the person: its text, the phase
-// its provider gave it, and what it is.
+// piece is a stretch of a reply and its Item.
+type piece struct {
+	stretch
+
+	item *Item
+}
+
+// said is a stretch of a reply and its text.
 type said struct {
-	text         string
-	given, phase models.TextPhase
+	stretch
+
+	text string
 }
 
-// labelLast gives the last piece the phase its provider named only after its text.
-func (r *reply) labelLast(phase models.TextPhase) {
+// tell adds text to what a reply said: to its last stretch, or as the next one.
+func tell(told []said, in stretch, text string) []said {
+	n := len(told)
+	switch {
+	case n > 0 && told[n-1].stretch == in:
+		told[n-1].text += text
+	case !blank(text):
+		told = append(told, said{stretch: in, text: text})
+	}
+	return told
+}
+
+// blank reports whether text begins no stretch: some models write an empty line
+// between two calls.
+func blank(text string) bool { return strings.TrimSpace(text) == "" }
+
+// labelLast gives the last piece the phase its provider named only after its
+// text, which stands where in says.
+func (r *reply) labelLast(in stretch) {
 	n := len(r.pieces)
-	if phase == "" || n == 0 || r.pieces[n-1].given != "" {
+	if in.given == "" || n == 0 || r.pieces[n-1].stretch != (stretch{calls: in.calls}) {
 		return
 	}
 	last := &r.pieces[n-1]
-	last.given, last.item.Phase, last.item.Labeled = phase, phase, true
+	last.given, last.item.Phase, last.item.Labeled = in.given, in.given, true
+}
+
+// callMade notes that the model began a call, which says what the texts before it
+// are.
+func (r *reply) callMade() {
+	r.called = true
+	for _, p := range r.pieces {
+		p.item.Phase = r.phaseOf(p.given)
+	}
+}
+
+// after is the first Item of what the reply says once its model had made more
+// than calls calls, or nil.
+func (r *reply) after(calls int) *Item {
+	for _, p := range r.pieces {
+		if p.calls > calls {
+			return p.item
+		}
+	}
+	return nil
 }
 
 // endThinking ends the reply's thinking as something follows it, and fixes how
@@ -149,13 +195,7 @@ func (r *reply) keep(e core.ReplyPartKept) {
 	} else {
 		r.keptReasoning += e.Reasoning
 	}
-	if text == "" {
-		return
-	}
-	if n := len(r.kept); n == 0 || r.kept[n-1].given != e.Phase {
-		r.kept = append(r.kept, said{given: e.Phase})
-	}
-	r.kept[len(r.kept)-1].text += text
+	r.kept = tell(r.kept, stretch{given: e.Phase, calls: e.AfterCalls}, text)
 }
 
 // items are the Items of the reply.

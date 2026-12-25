@@ -32,9 +32,10 @@ func newToolBook() toolBook {
 	}
 }
 
-// toolCalled makes the pending Item of one call a reply asked for. A call of
-// update_session makes none: its report waits for the tool to accept it.
-func (s *State) toolCalled(c models.ToolCall, at time.Time) {
+// toolCalled makes the pending Item of one call a reply asked for, right before
+// next, or at the end when next is nil. A call of update_session makes none: its
+// report waits for the tool to accept it.
+func (s *State) toolCalled(c models.ToolCall, at time.Time, next *Item) {
 	if c.ToolID == contract.ToolUpdateSession {
 		s.tools.reports[c.ID] = c.Arguments
 		return
@@ -49,7 +50,7 @@ func (s *State) toolCalled(c models.ToolCall, at time.Time) {
 	if skill, ok := contract.SkillOf(c.ToolID); ok {
 		item.Tool.ToolID, item.Tool.Summary = contract.ToolLoadSkill, skill
 	}
-	s.add(item, "tool:"+string(c.ID))
+	s.insertBefore(item, "tool:"+string(c.ID), next)
 	s.rules.byModel(item)
 	s.tools.items[c.ID] = item
 	s.tools.unended[c.ID] = true

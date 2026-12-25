@@ -20,6 +20,14 @@ func (s *State) insertBefore(item *Item, base string, next *Item) *Item {
 	return item
 }
 
+// remove takes item out of the conversation, as if it had never been made.
+func (s *State) remove(item *Item) {
+	is := func(it *Item) bool { return it == item }
+	s.items = slices.DeleteFunc(slices.Clone(s.items), is)
+	s.past.items = slices.DeleteFunc(slices.Clone(s.past.items), is)
+	delete(s.past.made, item)
+}
+
 // insertItem puts item right before next in items, or at their end.
 func insertItem(items []*Item, item, next *Item) []*Item {
 	i := -1

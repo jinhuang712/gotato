@@ -98,11 +98,14 @@ type assistantReader struct {
 	// reply builds the Message from the stream's events and stops a reply that
 	// never ends before it is larger than Limits.MaxMessageBytes.
 	reply *models.ReplyBuilder
+	// calls is how many Tool calls the Model has made in the reply.
+	calls int
 	// A streaming reply is stored in parts, every second or every few KiB, so
 	// a crash loses at most the last part of it. Without a store there is
 	// nothing to lose.
 	partText, partReasoning strings.Builder
 	partPhase               models.TextPhase
+	partCalls               int
 	partStarted             time.Time
 	// writeErr is the first failed write of a retry. The Model reports a retry
 	// from inside Recv, which has no error of the Session's to return, so read
@@ -157,16 +160,19 @@ func (r *assistantReader) apply(modelEvent models.ModelEvent) *models.RuntimeErr
 	switch modelEvent.Kind {
 	case models.ModelEventKindTextDelta:
 		if text != "" || phase != "" {
-			a.send(TextDelta{Header: r.run.deltaHeader(), MessageID: id, Text: text, Phase: phase})
+			a.send(TextDelta{Header: r.run.deltaHeader(), MessageID: id, Text: text, Phase: phase, AfterCalls: r.calls})
 		}
 	case models.ModelEventKindReasoningDelta:
 		if text != "" {
-			a.send(ReasoningDelta{Header: r.run.deltaHeader(), MessageID: id, Text: text, Phase: phase})
+			a.send(ReasoningDelta{Header: r.run.deltaHeader(), MessageID: id, Text: text, Phase: phase, AfterCalls: r.calls})
 		}
 	case models.ModelEventKindToolCallOpened:
 		if call := modelEvent.ToolCall; call != nil {
 			a.send(ToolCallOpened{Header: r.run.deltaHeader(), MessageID: id, CallID: call.ID, ToolID: call.ToolID})
 		}
+		return nil
+	case models.ModelEventKindToolCall:
+		r.calls++
 		return nil
 	default:
 		return nil
@@ -175,16 +181,16 @@ func (r *assistantReader) apply(modelEvent models.ModelEvent) *models.RuntimeErr
 }
 
 // keepPart adds the text of a delta to the pending part, after the part
-// before it is stored when the delta has another phase.
+// before it is stored when the delta has another phase or follows a Tool call.
 func (r *assistantReader) keepPart(delta models.ModelEvent) *models.RuntimeError {
 	if delta.Text == "" {
 		return nil
 	}
-	if delta.Phase != r.partPhase {
+	if delta.Phase != r.partPhase || r.calls != r.partCalls {
 		if err := r.writePart(0); err != nil {
 			return err
 		}
-		r.partPhase = delta.Phase
+		r.partPhase, r.partCalls = delta.Phase, r.calls
 	}
 	if delta.Kind == models.ModelEventKindTextDelta {
 		r.partText.WriteString(delta.Text)
@@ -205,7 +211,7 @@ func (r *assistantReader) writePart(enough int) *models.RuntimeError {
 	if size == 0 || (size < enough && time.Since(r.partStarted) < replyPartEvery) {
 		return nil
 	}
-	r.run.s.stage(ReplyPartKept{Header: r.run.header(), MessageID: r.id, Text: r.partText.String(), Reasoning: r.partReasoning.String(), Phase: r.partPhase})
+	r.run.s.stage(ReplyPartKept{Header: r.run.header(), MessageID: r.id, Text: r.partText.String(), Reasoning: r.partReasoning.String(), Phase: r.partPhase, AfterCalls: r.partCalls})
 	r.resetPart()
 	return r.run.flush()
 }
@@ -249,7 +255,7 @@ func (r *assistantReader) retried(retry models.ModelRetry) {
 
 // startReply begins the Message of a reply, with none of what came before.
 func (r *assistantReader) startReply(id models.MessageID, model string) {
-	r.id = id
+	r.id, r.calls = id, 0
 	r.reply = models.NewReplyBuilder(models.Message{ID: id, RunID: r.run.id, Model: model}, r.run.s.def.limits.MaxMessageBytes)
 	r.resetPart()
 }

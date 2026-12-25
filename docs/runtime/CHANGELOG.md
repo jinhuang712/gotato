@@ -124,6 +124,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Fixed: A Session of a model whose facts say `ThinkingBinding` goes on after a compaction at a provider that cannot be asked to drop reasoning. The kept Messages lose their reasoning, as they do with `RoundReasoning`; they kept it, and the provider refused every later request.
 - Added: `Compactor.MaxTranscriptBytes` tells a compaction the byte limit of the transcript, for a Session built without a Runner whose `Limits` set another than the default. A Runner sets it from the Agent's `Limits`.
 - Added: `compaction_failed` says how long the call that wrote the Recap took (`RecapElapsedMS`, `recap_elapsed_ms`), as a compaction that ended does. A report of where the time of a Run went counted it as Gotato's own.
+- Fixed: `read_segment` shows a reply in the order the model wrote it. What it said between two calls stood before the first.
 
 <a id="runtime-changelog-go"></a>
 ### Go
@@ -226,6 +227,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `host.NoticeRequest.Parts` takes a notice in text Parts in place of `Text`, and what your service puts in the Metadata of one stays in the Record and in the Events, also through a fork and a way back, and never reaches the model.
 - Added: `host.RunRequest.PromptMetadata` and `host.MessageRequest.Metadata` keep what your service says about a prompt or a message, such as who sent it. It stands in the Metadata of the message's Part, in the Record and in the Events, and never reaches the model.
 - Fixed: A key under `gotato.` in the Metadata of a Part of `host.NoticeRequest` is refused with `ErrReservedKey`, as it is in all other metadata a caller gives; it was kept.
+- Added: `text_delta`, `reasoning_delta` and `reply_part_kept` say how many Tool calls the model had made in the reply before them (`AfterCalls`, `after_calls`), and a kept part ends where the model made a call. A client that follows the stream, or comes back in the middle of a reply, can put what the model says between two calls between them.
 
 <a id="runtime-changelog-streams-and-the-file"></a>
 ### Streams and the file store

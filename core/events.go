@@ -368,6 +368,9 @@ type TextDelta struct {
 	// once the reply ended. A delta with a Phase and no Text gives the phase of
 	// the text before it.
 	Phase models.TextPhase `json:"phase,omitempty"`
+	// AfterCalls is how many Tool calls the model had made in the reply before
+	// this piece, as in models.ContentPart.
+	AfterCalls int `json:"after_calls,omitempty"`
 }
 
 // ReasoningDelta is published for a piece of the reply's reasoning. One with
@@ -379,6 +382,8 @@ type ReasoningDelta struct {
 	MessageID models.MessageID `json:"message_id"`
 	Text      string           `json:"text"`
 	Phase     models.TextPhase `json:"phase,omitempty"`
+	// AfterCalls is that of TextDelta.
+	AfterCalls int `json:"after_calls,omitempty"`
 }
 
 // ToolCallOpened is published when the model begins to write a Tool call, whose
@@ -406,15 +411,16 @@ type ReplyCutOff struct {
 
 // ReplyPartKept is published with the text and reasoning a streaming reply has
 // produced since the previous part, kept in the Record every second or few KiB
-// so that a crash loses at most the last part. Phase is the phase of its deltas:
-// a part ends where the phase changes.
+// so that a crash loses at most the last part. Phase and AfterCalls are those of
+// its deltas: a part ends where the phase changes and where the model made a call.
 type ReplyPartKept struct {
 	Header
 
-	MessageID models.MessageID `json:"message_id"`
-	Text      string           `json:"text,omitempty"`
-	Reasoning string           `json:"reasoning,omitempty"`
-	Phase     models.TextPhase `json:"phase,omitempty"`
+	MessageID  models.MessageID `json:"message_id"`
+	Text       string           `json:"text,omitempty"`
+	Reasoning  string           `json:"reasoning,omitempty"`
+	Phase      models.TextPhase `json:"phase,omitempty"`
+	AfterCalls int              `json:"after_calls,omitempty"`
 }
 
 // ModelRetried is published when the model bridge or the Loop calls the model

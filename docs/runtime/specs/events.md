@@ -54,7 +54,7 @@ The writer that numbers Events holds the span of the Run: it opens when `run_sta
 <a id="runtime-spec-events-what-a-reply-s-text"></a>
 ## What a reply's text is
 
-A `text_delta` and a `reasoning_delta` carry the phase the provider gave them, commentary or answer. A provider that gives none leaves a reader two facts: a `tool_call_opened` says the text before it was commentary, and a `reply_ended` with no Tool call says it was the answer. A `reply_part_kept` holds text of one phase, so a client that comes back in the middle of a reply knows the same. The core adds no guess of its own.
+A `text_delta` and a `reasoning_delta` carry the phase the provider gave them, commentary or answer. A provider that gives none leaves a reader two facts: a `tool_call_opened` says the text before it was commentary, and a `reply_ended` with no Tool call says it was the answer. Each also says how many Tool calls the model had made in the reply before it (`after_calls`), as a Part of the Message does, so what the model says between two calls stays between them. A `reply_part_kept` holds text of one phase that no call parts, so a client that comes back in the middle of a reply knows the same. The core adds no guess of its own.
 
 <a id="runtime-spec-events-written-then-sent"></a>
 ## Written, then sent
