@@ -78,6 +78,8 @@ func (a *App) submit(backend Backend, kind, text string) {
 type unmade struct {
 	line
 
+	// workspace is the folder it was asked for with.
+	workspace string
 	// id is the conversation's once it is made, and err why it is not. A call
 	// in the line may read them.
 	id  string
@@ -105,29 +107,38 @@ func (a *App) promptNew(backend Backend, kind string, p contract.Prompt) {
 }
 
 // create asks the Daemon for the Session of the new conversation the person is
-// in, which opens once it is made unless they went elsewhere.
+// in.
 func (a *App) create(backend Backend) {
-	making, workspace := &unmade{}, a.workspace.Peek()
+	making := &unmade{workspace: a.workspace.Peek()}
 	a.making = making
 	a.daemon.inOrder(&making.line, func() {
-		info, err := backend.NewSession(a.daemon.ctx, contract.NewSession{Workspace: workspace})
+		info, err := backend.NewSession(a.daemon.ctx, contract.NewSession{Workspace: making.workspace})
 		making.id, making.err = info.ID, err
-		a.daemon.post(func() {
-			here := a.making == making
-			if here {
-				a.making = nil
-			}
-			if err != nil {
-				return
-			}
-			a.convs.add(info)
-			a.convs.followNow(info.ID)
-			a.convs.byID[info.ID].line = &making.line
-			if here && a.convs.selected.Peek() == "" {
-				a.choose(info.ID)
-			}
-		})
+		a.daemon.post(func() { a.made(making, info) })
 	})
+}
+
+// made takes the Daemon's answer about a new conversation, which opens unless
+// the person went elsewhere.
+func (a *App) made(making *unmade, info contract.SessionInfo) {
+	here := a.making == making
+	if here {
+		a.making = nil
+	}
+	if making.err != nil {
+		return
+	}
+	a.convs.add(info)
+	a.convs.followNow(info.ID)
+	a.convs.byID[info.ID].line = &making.line
+	if !here || a.convs.selected.Peek() != "" {
+		return
+	}
+	a.choose(info.ID)
+	// A folder picked meanwhile is one for the conversation the person sees.
+	if picked := a.workspace.Peek(); picked != making.workspace {
+		a.spaces.workIn(a.convs.current(), picked)
+	}
 }
 
 // prompt starts a Run of the conversation. When one goes that the window has

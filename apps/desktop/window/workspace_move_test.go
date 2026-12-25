@@ -214,3 +214,31 @@ func TestAConversationMovesToAPlaceOfOnesOwn(t *testing.T) {
 		t.Errorf("the Daemon was asked for %+v, want %+v", got, want)
 	}
 }
+
+// A folder picked while the first message has its conversation made is the place
+// of that conversation, which is the one the person sees, also when the system's
+// dialog tells of it only later.
+func TestAFolderPickedWhileAConversationIsMade(t *testing.T) {
+	pick := func(r *rig) func(dir string) { return r.app.spaces.workLater() }
+	for name, act := range map[string]func(r *rig){
+		"before it is made": func(r *rig) {
+			pick(r)("/work/beta")
+			r.made()
+		},
+		"after it is made": func(r *rig) {
+			choose := pick(r)
+			r.made()
+			choose("/work/beta")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := slowRig(t)
+			r.say("first", 0)
+			act(r)
+			r.pump("the Daemon is asked", func() bool { return len(r.daemon.moves.list()) == 1 })
+			if got := r.daemon.moves.list()[0].Workspace; got != "/work/beta" {
+				t.Errorf("the conversation works in %q", got)
+			}
+		})
+	}
+}

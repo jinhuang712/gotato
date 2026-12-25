@@ -82,6 +82,8 @@ What refuses a change is told whole. A reason with a colon in it was cut to what
 
 A message sent, or a setting changed, right before the window closes reaches the Daemon: closing waits for it, for two seconds at most. Closing ended every call, so a message was lost without a word, and so was a change that waited behind another one.
 
+A folder picked while the first message of a new conversation is on its way is the folder of that conversation. It went to the next new one.
+
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
