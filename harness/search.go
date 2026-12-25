@@ -12,7 +12,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // The bounds of what a search answers.
@@ -76,22 +75,17 @@ func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contra
 	if h.cfg.Search != nil {
 		return h.cfg.Search(ctx, q)
 	}
-	look := h.newSessionLook()
-	infos, err := h.newest(ctx)
+	listed, err := h.listed(ctx)
 	if err != nil {
 		return contract.SearchResult{}, err
 	}
-	texts := h.found.read(ctx, infos, h.textOf)
+	texts := h.found.read(ctx, listed, h.textOf)
 	if ctx.Err() != nil {
 		return contract.SearchResult{}, ctx.Err()
 	}
 	result := contract.SearchResult{Sessions: []contract.SessionFound{}}
-	for _, info := range infos {
-		if ctx.Err() != nil {
-			return contract.SearchResult{}, ctx.Err()
-		}
-		session := h.sessionInfo(ctx, info, look)
-		if found, ok := texts[info.ID].find(q, session.Title); ok {
+	for _, session := range listed {
+		if found, ok := texts[session.ID].find(q, session.Title); ok {
 			found.Session = session
 			result.Sessions = append(result.Sessions, found)
 		}
@@ -99,14 +93,14 @@ func (h *Harness) runSearch(ctx context.Context, q contract.SearchQuery) (contra
 	return result, nil
 }
 
-// read returns the text of each Session of infos, read with textOf where the
+// read returns the text of each of sessions, read with textOf where the
 // cache holds none or an older one, and keeps those alone. A Session whose
 // text cannot be read is left out.
-func (c *searchCache) read(ctx context.Context, infos []record.Info, textOf func(context.Context, record.Info) (sessionText, error)) map[string]sessionText {
+func (c *searchCache) read(ctx context.Context, sessions []contract.SessionInfo, textOf func(context.Context, contract.SessionInfo) (sessionText, error)) map[string]sessionText {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	kept := make(map[string]sessionText, len(infos))
-	for _, info := range infos {
+	kept := make(map[string]sessionText, len(sessions))
+	for _, info := range sessions {
 		if ctx.Err() != nil {
 			break
 		}
@@ -135,7 +129,7 @@ func (c *searchCache) read(ctx context.Context, infos []record.Info, textOf func
 // textOf reads what the person and the Agent said in a Session from its
 // stored Events, folded as a Client folds them, so that a search finds what
 // the conversation shows and the item IDs a Client gives.
-func (h *Harness) textOf(ctx context.Context, info record.Info) (sessionText, error) {
+func (h *Harness) textOf(ctx context.Context, info contract.SessionInfo) (sessionText, error) {
 	events, err := h.runner.Events(ctx, info.ID)
 	if err != nil {
 		return sessionText{}, err

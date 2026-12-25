@@ -40,6 +40,8 @@ A prompt and a message to a running conversation carry files in `attachments`, e
 
 A message that waits for a Run can be taken back: `DELETE /daemon/v1/sessions/{id}/messages/{message}` answers with its text and its files, and the model never reads it. One the Run took already, or one that interrupts, answers 409. `harness/timeline` drops such a message from the queue without a word.
 
+A search looks in the 500 conversations the list shows, and `gotato rules list --everywhere` in the folders these work in. Before, the helpers a task spawned were counted among the 500, so after a task with many helpers an older conversation of the list was not searched, and what a helper wrote was found.
+
 `GET /daemon/v1/search?q=` finds the conversations whose title and text hold every word between them, with spaces parting the words and no regard to case, most recently updated first. The text is the person's messages and the replies, as a Client shows them, and not a tool's output, a thought or a notice. Each conversation found says how many times it holds a word, and gives the sentence holding the most of its words from each of its first 3 matching messages or replies, with the ID of that message in `harness/timeline` and who said it. `by=person` or `by=agent` looks only in what the person or the Agent said.
 
 The list of conversations says of each how its last Run ended, when, and the start of its last reply, in `last`, also after the Daemon that ran it is gone.

@@ -33,18 +33,17 @@ func (h *Harness) listRules(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, h.cfg.Rules.List(workspace))
 }
 
-// sessionFolders are the folders the newest Sessions work in, each once, that
+// sessionFolders are the folders the listed Sessions work in, each once, that
 // of the Session updated last first.
 func (h *Harness) sessionFolders(ctx context.Context) ([]string, error) {
-	asOf := h.sessions.changesSoFar()
-	infos, err := h.newest(ctx)
+	listed, err := h.listed(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var folders []string
-	for _, info := range infos {
-		if dir := h.sessions.view(info.ID, h.factsOfInfo(info), asOf).workspace; dir != "" && !slices.Contains(folders, dir) {
-			folders = append(folders, dir)
+	for _, session := range listed {
+		if session.Workspace != "" && !slices.Contains(folders, session.Workspace) {
+			folders = append(folders, session.Workspace)
 		}
 	}
 	return folders, nil

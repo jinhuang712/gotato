@@ -15,7 +15,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/timeline"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
-	"github.com/jinhuang712/gotato/runtime/record"
 )
 
 // searchFor asks the Daemon for text, said by anyone.
@@ -151,6 +150,25 @@ func TestASearchFindsTheVersionThatStands(t *testing.T) {
 	}
 }
 
+// A search looks in the conversations of the list alone: not in a helper,
+// whose text would take the place of a conversation the list holds.
+func TestASearchLooksInNoHelper(t *testing.T) {
+	t.Parallel()
+	helper := spawnOf(t, "sp", contract.SpawnArgs{Prompt: "find the refund"})
+	r := newRig(t, testkit.NewFakeModel(testkit.ToolCalls(helper), testkit.Text("The refund is late."), testkit.Text("It is late.")), nil)
+	s := r.create(t.TempDir())
+	r.ask(s.ID, "Where is the money?", 1)
+	if got := len(r.listAll().Sessions); got != 2 {
+		t.Fatalf("%d sessions with the helper, want 2", got)
+	}
+	if found := r.searchFor("refund").Sessions; len(found) != 0 {
+		t.Errorf("the text of a helper was found: %+v", found)
+	}
+	if found := r.searchFor("money").Sessions; len(found) != 1 || found[0].Session.ID != s.ID {
+		t.Errorf("found %+v, want the conversation", found)
+	}
+}
+
 // A search the Client gave up on keeps the text it read, and forgets none of
 // the Sessions it did not reach.
 func TestASearchGivenUpOnKeepsWhatItRead(t *testing.T) {
@@ -158,14 +176,14 @@ func TestASearchGivenUpOnKeepsWhatItRead(t *testing.T) {
 	at := time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)
 	c := searchCache{texts: map[string]sessionText{"old": {updated: at}}}
 	ctx, cancel := context.WithCancel(context.Background())
-	read := func(_ context.Context, info record.Info) (sessionText, error) {
+	read := func(_ context.Context, info contract.SessionInfo) (sessionText, error) {
 		if info.ID == "b" {
 			cancel()
 			return sessionText{}, errors.New("canceled")
 		}
 		return sessionText{updated: info.UpdatedAt}, nil
 	}
-	got := c.read(ctx, []record.Info{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}}, read)
+	got := c.read(ctx, []contract.SessionInfo{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}}, read)
 	if _, ok := got["a"]; !ok || len(got) != 1 {
 		t.Errorf("read %v, want a alone", got)
 	}
@@ -311,7 +329,7 @@ func TestColdSearchCancelAndLinearLongMatch(t *testing.T) {
 	var cold searchCache
 	ctx, cancel := context.WithCancel(context.Background())
 	reads := 0
-	got := cold.read(ctx, []record.Info{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}, {ID: "c", UpdatedAt: at}}, func(_ context.Context, info record.Info) (sessionText, error) {
+	got := cold.read(ctx, []contract.SessionInfo{{ID: "a", UpdatedAt: at}, {ID: "b", UpdatedAt: at}, {ID: "c", UpdatedAt: at}}, func(_ context.Context, info contract.SessionInfo) (sessionText, error) {
 		reads++
 		if info.ID == "b" {
 			cancel()

@@ -96,10 +96,18 @@ func lastOf(info record.Info) *contract.LastRun {
 	return &contract.LastRun{Status: string(run.Status), StartedAt: run.StartedAt, EndedAt: run.EndedAt, Reply: info.LastReply, Error: run.Error}
 }
 
-// newest lists the listLimit Sessions updated last.
+// newest reads the listLimit Sessions updated last, helpers among them: the
+// work a person had done, and not what the list shows (listed).
 func (h *Harness) newest(ctx context.Context) ([]record.Info, error) {
 	page, err := h.runner.Sessions(ctx, store.ListQuery{Limit: listLimit})
 	return page.Infos, err
+}
+
+// listed is the first page of the list a Client is given: the listLimit
+// conversations updated last, and no helper.
+func (h *Harness) listed(ctx context.Context) ([]contract.SessionInfo, error) {
+	list, err := h.collectSessionPage(ctx, sessionPageFilter{query: store.ListQuery{Limit: listLimit}})
+	return list.Sessions, err
 }
 
 // listSessions answers GET RouteSessions. By default inline wait and background
