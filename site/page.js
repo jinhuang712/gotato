@@ -1,37 +1,58 @@
-// What a person can work on the page: the theme, tabs and the copy buttons.
-// It is a plain script that sets window.Gotato for diagrams.js, since a page
-// opened from file:// cannot load modules.
-window.Gotato = (() => {
+// What a person can work on the page: the theme, the language, the tabs and the
+// copy buttons. It is a plain script, since a page opened from file:// cannot
+// load modules.
+(() => {
   "use strict";
 
-  const $ = (selector, root = document) => root.querySelector(selector);
-  const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
-
-  /* ---------- Theme ---------- */
-
-  const theme = $("#theme");
   const root = document.documentElement;
+  const all = (selector, within = document) => [...within.querySelectorAll(selector)];
+  const say = (chinese, english) => (root.dataset.l === "zh" ? chinese : english);
 
-  function setTheme(next) {
-    root.dataset.theme = next;
-    theme.setAttribute("aria-label", `Switch to the ${next === "dark" ? "light" : "dark"} theme`);
+  // keep saves a choice for the next visit. Storage may be off: the choice then
+  // lasts as long as the page.
+  function keep(name, value) {
+    try {
+      localStorage.setItem(name, value);
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+    }
+  }
+
+  /* ---------- Theme and language ---------- */
+
+  const theme = document.getElementById("theme");
+  const languages = all("[data-set]");
+
+  // mark tells a reader of the controls what each one does or holds now.
+  function mark() {
+    const dark = root.dataset.theme === "dark";
+    theme.setAttribute("aria-label", dark
+      ? say("切换到浅色", "Switch to the light theme")
+      : say("切换到深色", "Switch to the dark theme"));
+    for (const button of languages) {
+      button.setAttribute("aria-pressed", button.dataset.set === root.dataset.l);
+    }
   }
 
   theme.addEventListener("click", () => {
-    setTheme(root.dataset.theme === "dark" ? "light" : "dark");
-    try {
-      localStorage.setItem("gotato-theme", root.dataset.theme);
-    } catch (error) {
-      // Storage may be off: the choice then lasts as long as the page.
-      if (!(error instanceof DOMException)) throw error;
-    }
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    keep("gotato-theme", root.dataset.theme);
+    mark();
   });
-  setTheme(root.dataset.theme);
+  for (const button of languages) {
+    button.addEventListener("click", () => {
+      root.dataset.l = button.dataset.set;
+      root.lang = button.lang;
+      keep("lang", root.dataset.l);
+      mark();
+    });
+  }
+  mark();
 
   /* ---------- Tabs ---------- */
 
   function tabs(list) {
-    const buttons = $$('[role="tab"]', list);
+    const buttons = all('[role="tab"]', list);
     const show = (button) => {
       for (const other of buttons) {
         const on = other === button;
@@ -63,7 +84,7 @@ window.Gotato = (() => {
     });
     show(linked() || buttons[0]);
   }
-  for (const list of $$('[role="tablist"]')) tabs(list);
+  all('[role="tablist"]').forEach(tabs);
 
   /* ---------- Copy buttons ---------- */
 
@@ -82,18 +103,17 @@ window.Gotato = (() => {
 
   const SAID_FOR_MS = 1600; // how long a button says what it did
 
-  document.addEventListener("click", async (event) => {
-    const button = event.target.closest(".copy");
-    if (!button) return;
-    const code = $("code", button.parentElement);
-    if (await copied(code.textContent)) {
-      button.textContent = "Copied";
-    } else {
-      getSelection().selectAllChildren(code);
-      button.textContent = "Selected";
-    }
-    setTimeout(() => { button.textContent = "Copy"; }, SAID_FOR_MS);
-  });
-
-  return { $, $$ };
+  for (const button of all(".copy")) {
+    const words = [...button.childNodes];
+    const code = button.parentElement.querySelector("code");
+    button.addEventListener("click", async () => {
+      if (await copied(code.textContent)) {
+        button.textContent = say("已复制", "Copied");
+      } else {
+        getSelection().selectAllChildren(code);
+        button.textContent = say("已选中", "Selected");
+      }
+      setTimeout(() => button.replaceChildren(...words), SAID_FOR_MS);
+    });
+  }
 })();

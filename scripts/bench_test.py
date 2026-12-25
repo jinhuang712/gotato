@@ -167,6 +167,17 @@ class Publishing(unittest.TestCase):
         with self.assertRaises(SystemExit):
             bench_page.filled(page, readme.replace("```sh", "~~~sh", 1), self.data)
 
+    def test_a_number_stands_in_both_languages(self):
+        page = charts.PAGE.read_text(encoding="utf-8")
+        readme = charts.README.read_text(encoding="utf-8")
+        data = copy.deepcopy(self.data)
+        data["runtime"]["daemon"]["twelve_sessions"]["peak_rss_mb"] = 4242
+        filled = bench_page.filled(page, readme, data)
+        self.assertEqual(filled.count("4242 MB"), 2)
+        for odd in ("agents-memory -->", "agents -->"):
+            with self.assertRaises(SystemExit):
+                bench_page.filled(page.replace(odd, f"no-{odd}"), readme, self.data)
+
 
 if __name__ == "__main__":
     unittest.main()
