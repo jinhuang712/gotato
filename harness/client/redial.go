@@ -59,13 +59,17 @@ func (d *socketDialer) moveTo(to place) {
 	d.at = to
 }
 
+// moves reports whether another Daemon takes the place of one that ends. A Client
+// of one address, which has no dialer, stays with it.
+func (d *socketDialer) moves() bool { return d != nil && d.redial != nil }
+
 // leave has the next connection go to another Daemon than the one in use, which
 // said that it ends. When it was another one that ends, as one behind it, the
 // search finds the one in use again.
 func (d *socketDialer) leave() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.at.ends = d.redial != nil
+	d.at.ends = d.moves()
 }
 
 // dial connects to the Daemon in use, or to the one that replaces it.

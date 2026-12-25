@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -112,5 +113,35 @@ func TestARequestThatDidNotRun(t *testing.T) {
 		if (c.err == nil) != (name == "nothing failed") || NotRun(c.err) != c.want {
 			t.Errorf("%s: NotRun(%v) = %v, want %v", name, c.err, NotRun(c.err), c.want)
 		}
+	}
+}
+
+// A request that a Daemon refuses because it ends goes to the Daemon that takes
+// its place, with all that it said, and once: a second refusal is the answer.
+func TestARefusedRequestGoesToTheNextDaemon(t *testing.T) {
+	dir := shortDir(t)
+	first, second := filepath.Join(dir, "a.sock"), filepath.Join(dir, "b.sock")
+	serveUntil(t, first, endingDaemon())
+	took := make(chan contract.Prompt, 2)
+	next := http.NewServeMux()
+	next.HandleFunc("POST "+contract.RoutePrompt, func(_ http.ResponseWriter, r *http.Request) {
+		var p contract.Prompt
+		if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
+			t.Error(err)
+		}
+		took <- p
+	})
+	serveUntil(t, second, next)
+	c := newSocketClient(newSocketDialer(first, func(context.Context) (string, error) { return second, nil }))
+	if err := c.Prompt(t.Context(), "s1", contract.Prompt{Text: "go on"}); err != nil {
+		t.Fatalf("the prompt failed: %v", err)
+	}
+	if len(took) != 1 || (<-took).Text != "go on" {
+		t.Error("the next Daemon did not get the prompt")
+	}
+
+	stays := newSocketClient(newSocketDialer(first, func(context.Context) (string, error) { return first, nil }))
+	if err := stays.Prompt(t.Context(), "s1", contract.Prompt{}); !IsCode(err, contract.RuntimeCodeDraining) {
+		t.Errorf("a Daemon that goes on refusing answered %v", err)
 	}
 }

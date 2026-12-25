@@ -66,45 +66,32 @@ func TestWatchGivesUpWithNoDaemon(t *testing.T) {
 	}
 }
 
-// A Daemon that says it ends is left for another: by a refusal, or as the last
-// word of a stream. The next connection goes there, though the socket of the
-// first still answers.
+// A Daemon whose last word on a stream is that it ends is left for another. The
+// next connection goes there, though the socket of the first still answers.
 func TestADaemonThatEndsIsLeft(t *testing.T) {
-	for name, last := range map[string]func(c *Client) error{
-		"a refusal": func(c *Client) error {
-			return c.Prompt(t.Context(), "s", contract.Prompt{Text: "hello"})
-		},
-		"the end of a stream": func(c *Client) error {
-			stream, err := c.Stream(t.Context(), "s", Position{})
-			if err != nil {
-				return err
-			}
-			_, err = stream.Next(t.Context())
-			return err
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			dir := shortDir(t)
-			first, second := filepath.Join(dir, "a.sock"), filepath.Join(dir, "b.sock")
-			serveSocket(t, first, endingDaemon())
-			var redials atomic.Int32
-			c := newSocketClient(newSocketDialer(first, func(context.Context) (string, error) {
-				redials.Add(1)
-				healthyAt(t, second)
-				return second, nil
-			}))
-			if err := last(c); LossOf(err) != LossDaemon {
-				t.Fatalf("the Daemon that ends said %v", err)
-			}
-			for range 2 {
-				if !c.Healthy(t.Context()) {
-					t.Fatal("the Client stays with the Daemon that ends")
-				}
-			}
-			if n := redials.Load(); n != 1 {
-				t.Errorf("the Client looked %d times for another Daemon, want 1", n)
-			}
-		})
+	dir := shortDir(t)
+	first, second := filepath.Join(dir, "a.sock"), filepath.Join(dir, "b.sock")
+	serveSocket(t, first, endingDaemon())
+	var redials atomic.Int32
+	c := newSocketClient(newSocketDialer(first, func(context.Context) (string, error) {
+		redials.Add(1)
+		healthyAt(t, second)
+		return second, nil
+	}))
+	stream, err := c.Stream(t.Context(), "s", Position{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Next(t.Context()); LossOf(err) != LossDaemon {
+		t.Fatalf("the Daemon that ends said %v", err)
+	}
+	for range 2 {
+		if !c.Healthy(t.Context()) {
+			t.Fatal("the Client stays with the Daemon that ends")
+		}
+	}
+	if n := redials.Load(); n != 1 {
+		t.Errorf("the Client looked %d times for another Daemon, want 1", n)
 	}
 }
 

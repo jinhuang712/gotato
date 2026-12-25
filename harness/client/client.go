@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/sameorigin"
 )
 
@@ -158,24 +159,34 @@ func withQuery(path string, query url.Values) string {
 }
 
 // do sends one request with an optional JSON body through hc and returns the
-// answer when its status is 2xx; any other answer becomes an *Error.
+// answer when its status is 2xx; any other answer becomes an *Error. A request
+// that the Daemon refused because it ends is sent to the one that takes its place.
 func (c *Client) do(ctx context.Context, hc *http.Client, method, path string, body any) (*http.Response, error) {
-	var reader io.Reader
+	var data []byte
 	if body != nil {
-		data, err := json.Marshal(body)
-		if err != nil {
+		var err error
+		if data, err = json.Marshal(body); err != nil {
 			return nil, fmt.Errorf("client: encode the body of %s %s: %w", method, path, err)
 		}
-		reader = bytes.NewReader(data)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+path, reader)
+	resp, err := c.send(ctx, hc, method, path, data)
+	if IsCode(err, contract.RuntimeCodeDraining) && c.daemon.moves() {
+		return c.send(ctx, hc, method, path, data)
+	}
+	return resp, err
+}
+
+// send sends one request once, with the JSON of data as its body when there is
+// any.
+func (c *Client) send(ctx context.Context, hc *http.Client, method, path string, data []byte) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("client: build %s %s: %w", method, path, err)
 	}
 	for k, vals := range c.headers {
 		req.Header[k] = slices.Clone(vals)
 	}
-	if body != nil {
+	if data != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := hc.Do(req)

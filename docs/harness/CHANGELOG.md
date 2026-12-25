@@ -161,6 +161,8 @@ A message keeps who sent it and its files beside its words, and the harness and 
 
 Breaking Go and HTTP change. `timeline.Item.From`, a `contract.Sender`, takes the place of `Item.Agent`, and `Item.Text` is the words of the sender alone. The answer of `DELETE /daemon/v1/sessions/{id}/messages/{message}` has `attachments`, and its `text` is what the person wrote. `wording.Said` writes a message for the model, and `wording.Read` and `wording.FilesOf` read it back. The functions of `harness/contract` that joined and split the text of a message are gone, and so are `AgentEnvelope` and the functions around it.
 
+A request that a Daemon refuses because it ends goes to the Daemon that takes its place, by itself and once. A message sent during an upgrade came back as not sent, and only the next request went to the new Daemon.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 
