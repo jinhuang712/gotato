@@ -10,7 +10,9 @@ What changed in the model layer, from the user's side, newest first. An entry is
 <a id="models-changelog-model"></a>
 ### Model
 
-- Fixed: Callers that a provider refuses together do not come back together. The jitter of `wire.Retry` is on every wait, on top of `MaxWait`, where a wait that the provider named with `Retry-After`, and one at the cap, had none: 18 conversations on one key were told to wait for the same moment, came back within one second of it and were refused again.
+- Fixed: Callers that a provider refuses together do not come back together. The jitter of `wire.Retry` is on every wait, on top of the longest wait, where a wait that the provider named with `Retry-After`, and one at the cap, had none: 18 conversations on one key were told to wait for the same moment, came back within one second of it and were refused again.
+- Changed: A provider that asks for a longer wait than `wire.Retry.MaxWait` ends the call at once, with what it said. Before, the request went out again after `MaxWait`, only to be refused, until `Max` was used up.
+- Added: `provider.New` takes options of the wire, such as `wire.WithRetry`. A program that built its model from a catalog entry could not set them.
 - Breaking: The deferred forms of a provider are gone: `wire.DeferredForm`, the `Deferred` field of `wire.Responses` and `wire.AnthropicMessages`, `ModelRequest.LoadedTools` and `UnloadedTools`, `ToolResult.LoadedTools` and `models.CodeToolNotLoaded`. A program that wants more tools than a request declares gives the model their definitions as text and the tool `call`, on every wire alike.
 - Added: `ToolCall.Envelope` keeps what a model wrote around a call it made through the tool `call`, and `ToolCall.Written` gives the call as the model wrote it, which every wire sends back.
 - Fixed: A provider that refuses payment with HTTP 402 now stops the call even if its message mentions a rate limit. The bridge used to retry the same unpaid request.

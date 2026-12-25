@@ -23,9 +23,10 @@ type Retry struct {
 	// provider's Retry-After or retry-after-ms wins over it. With Max above 0,
 	// zero means DefaultRetry.Backoff.
 	Backoff time.Duration
-	// MaxWait caps every wait before its jitter, a provider's Retry-After
-	// included: a provider that asks for an hour does not hold a Run for one.
-	// With Max above 0, zero means DefaultRetry.MaxWait.
+	// MaxWait is the longest wait before its jitter. A provider that asks for a
+	// longer one, such as one whose allowance is spent for the day, ends the
+	// call at once: it would refuse the request that comes sooner too. With Max
+	// above 0, zero means DefaultRetry.MaxWait.
 	MaxWait time.Duration
 }
 
@@ -57,16 +58,20 @@ func (r Retry) checked() (Retry, error) {
 }
 
 // wait is how long to wait before the request is sent again for the nth time,
-// from 1: the Backoff, which grows with n, or what the provider asked for in
-// header, no more than MaxWait, and the jitter on top.
-func (r Retry) wait(n int, header http.Header) time.Duration {
-	delay := r.MaxWait
-	if asked, ok := retryAfter(header); ok {
-		delay = min(asked, r.MaxWait)
-	} else if r.Backoff < r.MaxWait/time.Duration(n) {
+// from 1: what the provider asked for in header, or the Backoff, which grows
+// with n up to MaxWait, and the jitter on top. It is not ok when the provider
+// asked for longer than MaxWait.
+func (r Retry) wait(n int, header http.Header) (delay time.Duration, ok bool) {
+	delay, asked := retryAfter(header)
+	switch {
+	case asked && delay > r.MaxWait:
+		return 0, false
+	case !asked && r.Backoff < r.MaxWait/time.Duration(n):
 		delay = r.Backoff * time.Duration(n)
+	case !asked:
+		delay = r.MaxWait
 	}
-	return withJitter(delay)
+	return withJitter(delay), true
 }
 
 // jitterDivisor sets the most jitter a wait takes: a quarter of it.

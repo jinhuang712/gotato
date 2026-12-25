@@ -118,6 +118,13 @@ func TestActivityMarksPaintWithoutLayingOut(t *testing.T) {
 		bytes.Equal(pixelsIn(before, stream), pixelsIn(tt.Image(), stream)) {
 		t.Error("Compacting should use the same animated mark and label position as Working")
 	}
+	s.cv.state().Apply(core.CompactionFailed{})
+	s.cv.state().Apply(core.ModelRetried{Attempt: 1, WaitMS: 43_000})
+	s.cv.live.Notify()
+	tt.Advance(125 * time.Millisecond)
+	if !tt.HasExactText(wordWaiting) || s.area(wordWaiting).Min.X != working.Min.X {
+		t.Error("a request the provider refused should say what the Run waits for, where Working stands")
+	}
 	s.active.Set(false)
 	tt.Advance(125 * time.Millisecond)
 	if !tt.HasExactText(cardSigns[cardDone].name) || tt.Timers() != 0 {

@@ -1,8 +1,10 @@
 package accounts
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -70,5 +72,30 @@ func TestAModelIsBuiltOnceWhileItsFactsStand(t *testing.T) {
 	}
 	if third == first {
 		t.Error("the model was not built again after the files stated that it takes images")
+	}
+}
+
+// A provider that takes no more requests for a while names a wait, more than
+// once when many conversations share its key. The Run waits for it, since one
+// that ended there would wait for a person to go on.
+func TestABusyProviderIsWaitedFor(t *testing.T) {
+	var asked atomic.Int32
+	fake := wiretest.New()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if asked.Add(1) <= resends {
+			w.Header().Set("Retry-After-Ms", "1")
+			http.Error(w, "slow down", http.StatusTooManyRequests)
+			return
+		}
+		fake.ServeHTTP(w, r)
+	}))
+	t.Cleanup(server.Close)
+	dir := t.TempDir()
+	write(t, dir, contract.KeyFile, "MY_KEY=k\n")
+	write(t, dir, contract.ModelsFile, `{"providers": {"mine": {"name": "Mine", "wire": "openai-chat-completions", "key": "MY_KEY",
+	  "endpoint": "`+server.URL+`/v1/chat/completions", "models": {"m": {"window": 200000}}}}}`)
+	m := New(Config{Dir: dir, Getenv: env{}.get, CatalogDir: t.TempDir()}).Model("mine/m", "")
+	if _, err := say(t, m); err != nil {
+		t.Errorf("the call ended after %d requests: %v", asked.Load(), err)
 	}
 }

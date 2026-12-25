@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -96,39 +97,26 @@ func TestRetryFieldsLeftZeroTakeTheDefaultsWhenRetrying(t *testing.T) {
 	}
 }
 
-// The provider's Retry-After never holds a Run longer than MaxWait.
-func TestRetryAfterIsCappedByMaxWait(t *testing.T) {
-	var calls atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if calls.Add(1) == 1 {
-			w.Header().Set("Retry-After", "3600")
-			http.Error(w, "slow down", http.StatusTooManyRequests)
-			return
-		}
-		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = w.Write([]byte(chatText("ok") + chatStop))
-	}))
-	defer server.Close()
-	client := chatClientAt(t, server.URL, WithRetry(Retry{Max: 1, Backoff: time.Millisecond, MaxWait: 30 * time.Millisecond}))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	start := time.Now()
-	stream, err := client.Stream(ctx, models.ModelRequest{})
-	if err != nil {
-		t.Fatal(err)
+// A provider that asks for a longer wait than MaxWait is told of at once, in its
+// own words: the Run is not held, and no request goes out that it would refuse.
+func TestAWaitPastMaxWaitEndsTheCall(t *testing.T) {
+	url, calls := playing(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Retry-After", "3600")
+		http.Error(w, `{"error":{"message":"The allowance is spent. Come back in an hour."}}`, http.StatusTooManyRequests)
+	}, answering)
+	ctx, heard := listening()
+	_, err := chatClientAt(t, url, WithRetry(Retry{Max: 3, MaxWait: time.Minute})).Stream(ctx, hello())
+	if failure := asModelError(t, err); !failure.Retryable() || !strings.Contains(failure.Error(), "The allowance is spent.") {
+		t.Errorf("err = %v, want what the provider said, and that a later call may succeed", err)
 	}
-	defer func() { _ = stream.Close() }()
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Fatalf("Retry-After: 3600 was waited out: %v", elapsed)
-	}
-	if calls.Load() != 2 {
-		t.Fatalf("attempts = %d, want 2", calls.Load())
+	if calls.Load() != 1 || len(*heard) != 0 {
+		t.Errorf("%d requests and %d reported again, want 1 and none", calls.Load(), len(*heard))
 	}
 }
 
-// The wait is the backoff, which grows with the attempt, or a Retry-After, each
-// no more than MaxWait. Whatever it is, callers that were refused together do
-// not come back together: each waits up to a quarter longer.
+// The wait is the backoff, which grows with the attempt up to MaxWait, or a
+// Retry-After. Whatever it is, callers that were refused together do not come
+// back together: each waits up to a quarter longer.
 func TestAWaitIsCappedAndSpreadOut(t *testing.T) {
 	const callers = 100
 	retry := Retry{Max: 5, Backoff: 10 * time.Second, MaxWait: time.Minute}
@@ -138,17 +126,17 @@ func TestAWaitIsCappedAndSpreadOut(t *testing.T) {
 		header  http.Header
 		least   time.Duration
 	}{
-		"the backoff":                    {1, nil, 10 * time.Second},
-		"the backoff of the next":        {2, nil, 20 * time.Second},
-		"a backoff at the cap":           {10, nil, time.Minute},
-		"what the provider asks":         {4, asks("Retry-After", "43"), 43 * time.Second},
-		"what it asks in milliseconds":   {4, asks("Retry-After-Ms", "200"), 200 * time.Millisecond},
-		"what it asks when over the cap": {1, asks("Retry-After", "3600"), time.Minute},
+		"the backoff":                  {1, nil, 10 * time.Second},
+		"the backoff of the next":      {2, nil, 20 * time.Second},
+		"a backoff at the cap":         {10, nil, time.Minute},
+		"what the provider asks":       {4, asks("Retry-After", "43"), 43 * time.Second},
+		"what it asks at the cap":      {1, asks("Retry-After", "60"), time.Minute},
+		"what it asks in milliseconds": {4, asks("Retry-After-Ms", "200"), 200 * time.Millisecond},
 	} {
 		waits := map[time.Duration]bool{}
 		for range callers {
-			got := retry.wait(c.attempt, c.header)
-			if got < c.least || got > c.least+c.least/4 {
+			got, ok := retry.wait(c.attempt, c.header)
+			if !ok || got < c.least || got > c.least+c.least/4 {
 				t.Errorf("%s: a wait of %v, want %v to %v", name, got, c.least, c.least+c.least/4)
 			}
 			waits[got] = true

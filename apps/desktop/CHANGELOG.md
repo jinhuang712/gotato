@@ -12,6 +12,8 @@
 <a id="desktop-changelog-conversation"></a>
 ### Conversation
 
+While a provider that is busy or down has the conversation wait, the live line says `Waiting for the provider` where it says `Working`, in the stream and in the sidebar. Before, nothing told a wait of a minute from a model that thinks.
+
 While any conversation runs, a blue square travels around the G in the Mac Dock. The running conversation keeps a blue center in the sidebar. A moving light beside Working or Compacting leaves the words still. Reduce Motion stops all three animations. A late reply to an older list request can no longer make a finished conversation look busy.
 
 A window (`gotato-desktop`) shows the list of conversations and the one that is open. You type a message and press Enter, and the reply streams in as Markdown, with the model's thinking as a line that unfolds. Shift+Enter breaks the line. While you choose a word with an input method, Enter leaves the draft and its attachments in place. Press Enter again after confirming the word to send the message.

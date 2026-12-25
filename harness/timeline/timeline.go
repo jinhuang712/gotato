@@ -158,9 +158,12 @@ type Activity string
 
 // The activities of a Run.
 const (
-	ActivityIdle             Activity = "idle"
-	ActivityCompacting       Activity = "compacting"
-	ActivityWaitingModel     Activity = "waiting_model"
+	ActivityIdle         Activity = "idle"
+	ActivityCompacting   Activity = "compacting"
+	ActivityWaitingModel Activity = "waiting_model"
+	// ActivityWaitingProvider is a request that the provider refused, or whose
+	// reply broke off, until the model answers the one that goes out again.
+	ActivityWaitingProvider  Activity = "waiting_provider"
 	ActivityStreamingReply   Activity = "streaming_reply"
 	ActivityRunningTool      Activity = "running_tool"
 	ActivityWaitingSubagents Activity = "waiting_subagents"

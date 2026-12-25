@@ -124,12 +124,7 @@ func (a *App) working(cv *conversation) {
 	ui.Row().Style(style.Height(toolRow), style.Gap(gapLoose)).Children(func() {
 		ui.Row().Style(style.Gap(gapTight), style.NoShrink(true)).Children(func() {
 			streamMark.element(workMark)
-			ui.Text(func() string {
-				if run().Activity == timeline.ActivityCompacting {
-					return wordCompacting
-				}
-				return wordWorking
-			}).Style(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
+			ui.Text(func() string { return workWord(run().Activity) }).Style(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
 		})
 		ui.Show(func() bool { return !run().StartedAt.IsZero() }, func() {
 			ui.Text(a.now.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.FontFeatures("tnum"))

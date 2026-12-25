@@ -12,6 +12,8 @@
 <a id="harness-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+A Run waits for a provider that is busy or down for longer: the harness sends a request again up to 5 times, after 1 s and more, or after the wait the provider names, up to 2 minutes. Before, a second refusal more ended the Run, as when several helpers on one key passed its limit of requests a minute. `timeline.ActivityWaitingProvider` says that a Run waits so.
+
 `Client.Pause` and `Client.Resume` hold and release work through the Daemon, fanning out across local desk Daemons (`Status.Paused` and `RunningSession.Pause`). `SessionInfo.Pause` distinguishes `pausing` from `paused` while `Running` stays true.
 
 A Run outlives an upgrade: the upgraded program starts a Daemon of its own for new and idle conversations, and the old Daemon finishes the Runs it has and then ends. Through either Daemon a Client sees and drives the Runs of the other, after an upgrade as when the window and `gotato` are used side by side: the list shows them as running, a reply arrives as it is written, a message and a Stop reach the Run, and background tasks are listed and stopped. Before, a conversation that ran in another Daemon looked idle, and a prompt for it was refused as busy. The Daemon's status lists the conversations it runs as `running`, and a conversation's stream that has to move ends with a `reconnect` event whose `why` is `moved`.

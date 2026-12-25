@@ -5,11 +5,23 @@ import (
 	"errors"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/provider"
 	"github.com/jinhuang712/gotato/models/wire"
 )
+
+// resends is how often the harness sends a request again: some fifteen seconds
+// of trying for a provider that is down, and as many waits as one that is busy
+// names.
+const resends = 5
+
+// patience is how the harness sends a request again that a provider refused or
+// did not answer. A Run that ends there waits for a person to go on, who may be
+// away, so it is more patient than a program that calls a model once
+// (wire.DefaultRetry). A person who does not want to wait stops the Run.
+var patience = wire.Retry{Max: resends, Backoff: time.Second, MaxWait: 2 * time.Minute}
 
 // providerModel is a model of a profile, which outlives changes of the
 // person's files. It builds the Model of the files as they stand when a
@@ -92,7 +104,7 @@ func (m *providerModel) current(ctx context.Context) (*builtModel, error) {
 	if m.built != nil && now == m.built.from {
 		return m.built, nil
 	}
-	built, err := provider.New(s.providers, found.ID, m.effort)
+	built, err := provider.New(s.providers, found.ID, m.effort, wire.WithRetry(patience))
 	if err != nil {
 		return nil, err
 	}

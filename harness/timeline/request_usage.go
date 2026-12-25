@@ -7,14 +7,18 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// RequestUsage follows what the last request to the model used, whose input is
-// the size of the Context as the provider counted it. The end of a Turn says
-// what all its requests used together (core.TurnEnded), so it is asked only
-// where the Turn had one request and no reply told.
+// RequestUsage follows the last request to the model: whether it goes out again,
+// and what it used, whose input is the size of the Context as the provider
+// counted it. The end of a Turn says what all its requests used together
+// (core.TurnEnded), so it is asked only where the Turn had one request and no
+// reply told.
 type RequestUsage struct {
 	used models.Usage
 	// again says the request under way was sent more than once.
 	again bool
+	// goesAgain says the request under way was refused, or its reply cut off, and
+	// goes out again after a wait. It holds until the model says something.
+	goesAgain bool
 }
 
 // Apply folds one Event.
@@ -23,9 +27,11 @@ func (r *RequestUsage) Apply(event core.Event) {
 	case core.TurnStarted, core.ContextBuilt:
 		*r = RequestUsage{}
 	case core.ModelRetried:
-		r.again = true
+		r.again, r.goesAgain = true, e.WaitMS > 0
+	case core.TextDelta, core.ReasoningDelta, core.ToolCallOpened, core.ReplyPartKept:
+		r.goesAgain = false
 	case core.ReplyEnded:
-		r.used = cmp.Or(e.Message.Usage, r.used)
+		r.used, r.goesAgain = cmp.Or(e.Message.Usage, r.used), false
 	case core.ReplyCutOff:
 		r.used = cmp.Or(e.Message.Usage, r.used)
 	case core.TurnEnded:

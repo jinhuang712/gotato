@@ -92,10 +92,8 @@ func liveOf(st *timeline.State, listed time.Time) liveFacts {
 // doingNow says what a Run does in a few words: the tool call that runs, that
 // the model thinks, or that it works.
 func doingNow(st *timeline.State) string {
-	items := st.Items()
-	switch st.Run().Activity {
-	case timeline.ActivityCompacting:
-		return wordCompacting
+	items, activity := st.Items(), st.Run().Activity
+	switch activity {
 	case timeline.ActivityRunningTool:
 		if at := lastFunc(items, toolRuns); at >= 0 {
 			return toolNow(items[at].Tool)
@@ -105,7 +103,7 @@ func doingNow(st *timeline.State) string {
 			return thoughtLabel(items[at])
 		}
 	}
-	return wordWorking
+	return workWord(activity)
 }
 
 // toolRuns reports whether an item is a tool call that runs.

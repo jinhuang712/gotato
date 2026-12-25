@@ -112,8 +112,9 @@ func Find(accounts []Account, id string) (Found, bool) {
 }
 
 // New returns the Model of a model ID of accounts and an effort, on its
-// provider's wire, endpoint and key.
-func New(accounts []Account, id, effort string) (models.Model, error) {
+// provider's wire, endpoint and key. The options set how that wire is used, such
+// as how often a request is sent again (wire.WithRetry).
+func New(accounts []Account, id, effort string, options ...wire.Option) (models.Model, error) {
 	found, ok := Find(accounts, id)
 	if !ok {
 		return nil, fmt.Errorf("provider: no provider has the model %s", id)
@@ -121,7 +122,7 @@ func New(accounts []Account, id, effort string) (models.Model, error) {
 	if !found.Account.Connected() {
 		return nil, ErrNotConnected
 	}
-	return found.build(effort)
+	return found.build(effort, options)
 }
 
 // Conn is what reaching a model takes: its wire, endpoint and key. Two
@@ -143,8 +144,8 @@ func (f Found) Conn() Conn {
 	}
 }
 
-// build is the Model of f at an effort.
-func (f Found) build(effort string) (models.Model, error) {
+// build is the Model of f at an effort, with options of its wire.
+func (f Found) build(effort string, options []wire.Option) (models.Model, error) {
 	conn := f.Conn()
 	var wireAPI wire.API
 	switch conn.Wire {
@@ -160,7 +161,7 @@ func (f Found) build(effort string) (models.Model, error) {
 	default:
 		return nil, fmt.Errorf("provider: the model %s names no known wire", f.ID)
 	}
-	return wire.New(wireAPI, wire.Connection{Endpoint: conn.Endpoint, APIKey: conn.key, CacheKeyHeader: conn.CacheKeyHeader}, f.Describe(effort))
+	return wire.New(wireAPI, wire.Connection{Endpoint: conn.Endpoint, APIKey: conn.key, CacheKeyHeader: conn.CacheKeyHeader}, f.Describe(effort), options...)
 }
 
 // geminiEndpoint is the URL of a model of the Gemini API, which has the model's

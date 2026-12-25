@@ -100,8 +100,11 @@ func (c *call) again(failure Failure) error {
 	if !verdict.Retryable || c.resent >= c.client.retry.Max {
 		return newError(failure, verdict)
 	}
+	delay, ok := c.client.retry.wait(c.resent+1, failure.Header)
+	if !ok {
+		return newError(failure, verdict)
+	}
 	c.resent++
-	delay := c.client.retry.wait(c.resent, failure.Header)
 	heard := models.ReportModelRetry(c.ctx, models.ModelRetry{Attempt: c.resent, Wait: delay, Error: retryReason(failure)})
 	if c.delivered && !heard {
 		// [DATA-LOSS] a reply sent again after some of it was delivered would repeat that output when nobody drops it.

@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/models/catalog"
+	"github.com/jinhuang712/gotato/models/wire"
 	"github.com/jinhuang712/gotato/models/wiretest"
 )
 
@@ -173,5 +175,25 @@ func TestOnlyAnthropicIsAskedToDropReasoning(t *testing.T) {
 		if beta := request.header.Get("anthropic-beta") != ""; asked != (id == anthropic) || beta != asked {
 			t.Errorf("%s: asked to drop reasoning %v, a beta header sent %v", id, asked, beta)
 		}
+	}
+}
+
+// The options of New reach the wire: a program that turns the retries off gets
+// the first refusal.
+func TestNewTakesTheOptionsOfTheWire(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Retry-After", "0")
+		http.Error(w, "busy", http.StatusServiceUnavailable)
+	}))
+	defer server.Close()
+	p := catalog.Provider{Wire: catalog.WireChatCompletions, Endpoint: server.URL, Models: map[string]catalog.Model{"m": {Window: 100000}}}
+	model, err := New([]Account{NewAccount("p", p, "key")}, "p/m", "", wire.WithRetry(wire.Retry{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := model.Stream(t.Context(), models.ModelRequest{Messages: []models.Message{models.UserMessage("hi")}}); err == nil || calls.Load() != 1 {
+		t.Errorf("%d requests and the error %v, want one that was refused", calls.Load(), err)
 	}
 }

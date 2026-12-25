@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/timeline"
 )
 
 // The window speaks to the person in their words, never in the runtime's:
@@ -43,7 +44,19 @@ func providerIn(model string) string {
 const (
 	wordWorking    = "Working"
 	wordCompacting = "Compacting"
+	wordWaiting    = "Waiting for the provider"
 )
+
+// workWord says what a Run does that says nothing else of itself.
+func workWord(doing timeline.Activity) string {
+	switch doing {
+	case timeline.ActivityCompacting:
+		return wordCompacting
+	case timeline.ActivityWaitingProvider:
+		return wordWaiting
+	}
+	return wordWorking
+}
 
 // queueNote says when a queued message is taken, for the ones that are not
 // taken at the next step.

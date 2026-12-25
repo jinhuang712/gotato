@@ -190,6 +190,8 @@ func (s *State) activity() Activity {
 		return ActivityRunningTool
 	case s.replies.streaming():
 		return ActivityStreamingReply
+	case s.request.goesAgain:
+		return ActivityWaitingProvider
 	}
 	return ActivityWaitingModel
 }
