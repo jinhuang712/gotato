@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -91,7 +92,7 @@ func (h *Harness) sendOptionalLetters(ctx context.Context, pending []core.Pendin
 
 func hasPendingLetter(pending []core.PendingNotice, letter postoffice.Letter) bool {
 	for _, n := range pending {
-		if n.Message.Notice.Kind == letter.Kind && models.TextOf(n.Message) == letter.Text {
+		if n.Message.Notice.Kind == letter.Kind && models.TextOf(n.Message) == letter.Text.String() {
 			return true
 		}
 	}
@@ -103,8 +104,8 @@ func planConfigLetters(id, given, encoded string, tail []models.Message, now run
 	baseline := lastFullWorkspaceContext(tail)
 	// A Session with no versions, such as a fork, may hold the context of
 	// another Workspace.
-	inherited := given == "" && baseline != now.context
-	needsContext := now.context != "" && (baseline == "" || inherited)
+	inherited := given == "" && baseline != now.context.String()
+	needsContext := len(now.context) > 0 && (baseline == "" || inherited)
 	if needsContext {
 		plan.required = append(plan.required, postoffice.WorkspaceContext(id, now.context))
 	}
@@ -144,8 +145,8 @@ func (c configChange) planRebased(plan *configPlan) {
 // planDelta adds what changed since the last Run, for a model that holds a whole
 // workspace context.
 func (c configChange) planDelta(plan *configPlan) {
-	if update := c.workspaceDelta(); update != "" {
-		plan.required = append(plan.required, postoffice.WorkspaceContext(c.id, update))
+	if parts := c.workspaceUpdate(); len(parts) > 0 {
+		plan.required = append(plan.required, postoffice.WorkspaceUpdate(c.id, parts...))
 	}
 	if letter, ok := c.ruleLetter(); ok {
 		plan.required = append(plan.required, letter)
@@ -202,7 +203,8 @@ func heldChange(kind postoffice.ChangeKind) postoffice.ChangeKind {
 func (c configChange) ruleLetter() (postoffice.Letter, bool) {
 	var files []postoffice.InstructionsChange
 	for path, kind := range changes(c.before.Rules, c.now.versions.Rules) {
-		files = append(files, postoffice.InstructionsChange{Path: path, Kind: kind, Content: c.now.instructions(path)})
+		file := c.now.instructions(path)
+		files = append(files, postoffice.InstructionsChange{Path: path, Kind: kind, Layer: file.Layer, Content: file.Text})
 	}
 	byKey := map[string]postoffice.RuleChange{}
 	for key, kind := range changes(c.before.AtomicRules, c.now.versions.AtomicRules) {
@@ -250,51 +252,39 @@ func (c configChange) pathRule(key string) (change postoffice.RuleChange, change
 	return postoffice.RuleChange{}, false
 }
 
-// workspaceDelta is what changed of the workspace context, or empty.
-func (c configChange) workspaceDelta() string {
+// workspaceUpdate is the parts of the workspace context that changed, or none.
+func (c configChange) workspaceUpdate() []wording.Text {
 	before, now := c.before, c.now.versions
-	var parts []string
-	if c.scopeChanged() && c.now.WorkspaceSection != "" {
+	var parts []wording.Text
+	if c.scopeChanged() && len(c.now.WorkspaceSection) > 0 {
 		parts = append(parts, c.now.WorkspaceSection)
 	}
 	if before.Folders != now.Folders {
-		parts = append(parts, folderBlockOrNone(c.now.FoldersText))
+		parts = append(parts, blockOrNone("folder_instructions", c.now.FoldersText))
 	}
 	if c.scopeChanged() && !maps.Equal(before.Skills, now.Skills) {
-		parts = append(parts, skillsBlockOrNone(c.now.SkillsText))
+		parts = append(parts, blockOrNone("skills", c.now.SkillsText))
 	}
-	if before.Scenarios != now.Scenarios && c.now.scenarios != "" {
+	if before.Scenarios != now.Scenarios && len(c.now.scenarios) > 0 {
 		parts = append(parts, c.now.scenarios)
 	}
-	if len(parts) == 0 {
-		return ""
-	}
-	// [CONTRACT] tag incremental deltas explicitly so compaction never mistakes a retained delta for a complete baseline.
-	return contract.WorkspaceDelta(parts)
+	return parts
 }
 
-func folderBlockOrNone(foldersText string) string {
-	if foldersText != "" {
-		return foldersText
+// blockOrNone is block, or that of tag that says there is nothing in it.
+func blockOrNone(tag string, block wording.Text) wording.Text {
+	if len(block) > 0 {
+		return block
 	}
-	return contract.LineBlock("folder_instructions", "None.")
-}
-
-func skillsBlockOrNone(skillsText string) string {
-	if skillsText != "" {
-		return skillsText
-	}
-	return contract.LineBlock("skills", "None.")
+	return wording.LineBlock(tag, wording.Plain("None."))
 }
 
 // lastFullWorkspaceContext is the text of the last whole workspace_context
 // notice of messages, or empty when they hold none or only deltas.
 func lastFullWorkspaceContext(messages []models.Message) string {
 	for _, m := range slices.Backward(messages) {
-		if m.Role == models.RoleNotice && m.Notice != nil && m.Notice.Kind == postoffice.LetterWorkspaceContext {
-			if text := models.TextOf(m); contract.IsFullWorkspaceContext(text) {
-				return text
-			}
+		if postoffice.WholeWorkspaceContext(m) {
+			return models.TextOf(m)
 		}
 	}
 	return ""

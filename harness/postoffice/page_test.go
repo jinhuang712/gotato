@@ -351,11 +351,11 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	}
 	offered := offeredTexts()
 	for name, text := range map[string]string{
-		"the notice session_rewound":                       rewound.Text,
-		"the notice run_stopped":                           stopped.Text,
+		"the notice session_rewound":                       rewound.Text.String(),
+		"the notice run_stopped":                           stopped.Text.String(),
 		"the notice continue, after a reply with no text":  core.TruncatedContinuationText,
 		"the notice continue, after a reply cut mid-text":  core.TruncatedContinuationMidText,
-		"the notice model_changed":                         changed.Text,
+		"the notice model_changed":                         changed.Text.String(),
 		"the notice rules_changed":                         rulesText("*the path*", "*added, changed or removed*"),
 		"the notice skill_changed":                         skillText(postoffice.SkillChange{Name: "*the name*", Kind: "*changed or removed*"}),
 		"the notice skill_changed (added)":                 skillText(postoffice.SkillChange{Name: "*the name*", Kind: postoffice.ChangeAdded, Description: "*the description*"}),
@@ -369,14 +369,19 @@ func TestThePageQuotesTheTextsAsTheyAre(t *testing.T) {
 	}
 }
 
+func firstLine(letter postoffice.Letter) string {
+	line, _, _ := strings.Cut(letter.Text.String(), "\n")
+	return line
+}
+
 func rulesText(path string, kind postoffice.ChangeKind) string {
 	letter, _ := postoffice.RulesChanged("s1", []postoffice.InstructionsChange{{Path: path, Kind: kind}}, nil)
-	return letter.Text
+	return firstLine(letter)
 }
 
 func skillText(change postoffice.SkillChange) string {
 	letter, _ := postoffice.SkillsChanged("s1", []postoffice.SkillChange{change})
-	return letter.Text
+	return firstLine(letter)
 }
 
 // offeredTexts are the words of a tools_offered notice before its definitions:
@@ -384,8 +389,7 @@ func skillText(change postoffice.SkillChange) string {
 func offeredTexts() [4]string {
 	first := func(scope postoffice.OfferScope, told map[string]string, now ...postoffice.Offer) string {
 		letter, _ := postoffice.ToolsOffered("s1", scope, told, now)
-		line, _, _ := strings.Cut(letter.Text, "\n")
-		return line
+		return firstLine(letter)
 	}
 	const old, mcp = "web_search", "*server*.*tool*"
 	return [4]string{

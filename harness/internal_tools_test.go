@@ -14,6 +14,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -151,7 +152,7 @@ func (r *rig) opensAlike(parent string, requests []models.ModelRequest) (ofParen
 		if !bytes.Equal(marshalTools(t, request.Tools), marshalTools(t, requests[0].Tools)) || request.SystemInstructions != requests[0].SystemInstructions {
 			t.Errorf("%s opens with other tools or another instruction than the first", what)
 		}
-		if got := slices.Sorted(maps.Keys(told(request))); !slices.Equal(got, slices.Sorted(slices.Values(subagentTools))) {
+		if got := slices.Sorted(maps.Keys(offertest.Told(request))); !slices.Equal(got, slices.Sorted(slices.Values(subagentTools))) {
 			t.Errorf("%s is told of the tools %q, want %q", what, got, subagentTools)
 		}
 		tools, err := r.h.subagentTools(models.SessionID(parent))
@@ -160,8 +161,8 @@ func (r *rig) opensAlike(parent string, requests []models.ModelRequest) (ofParen
 		}
 		for _, tool := range tools {
 			spec := tool.Spec()
-			if told(request)[spec.ID] != core.ToolDefinition(spec) || definitionsOf(request, spec.ID) != 1 {
-				t.Errorf("%s defines %s %d times, as %q", what, spec.ID, definitionsOf(request, spec.ID), told(request)[spec.ID])
+			if offertest.Told(request)[spec.ID] != core.ToolDefinition(spec) || definitionsOf(request, spec.ID) != 1 {
+				t.Errorf("%s defines %s %d times, as %q", what, spec.ID, definitionsOf(request, spec.ID), offertest.Told(request)[spec.ID])
 			}
 		}
 		if strings.Contains(testkit.UserText(request), "hand it over") {
@@ -225,7 +226,7 @@ func TestPickFindsSpawnAndSend(t *testing.T) {
 	s := r.create(t.TempDir())
 	r.completes(s.ID, contract.Prompt{Text: "who can help?"}, 1)
 	last, _ := model.LastRequest()
-	offered := told(last)
+	offered := offertest.Told(last)
 	for _, tool := range subagentTools {
 		if offered[tool] == "" {
 			t.Fatalf("the notice does not define %s", tool)
@@ -312,8 +313,8 @@ func TestASessionWithoutSubagentsReachesNeitherTool(t *testing.T) {
 		if !bytes.Equal(marshalTools(t, last.Tools), marshalTools(t, with.Tools)) {
 			t.Errorf("%s declares %q, want the same tools as a Session with subagents", name, toolNames(last.Tools))
 		}
-		if got := told(last); len(got) != 0 || offerNotices(last, went) != gone {
-			t.Errorf("%s is told of %v and %d times that they went, want nothing and %d", name, got, offerNotices(last, went), gone)
+		if got := offertest.Told(last); len(got) != 0 || offertest.Notices(last, went) != gone {
+			t.Errorf("%s is told of %v and %d times that they went, want nothing and %d", name, got, offertest.Notices(last, went), gone)
 		}
 		for call, query := range map[string]string{"find-": strings.Join(subagentTools, " "), "find-peek-": "peek", "find-control-": "control"} {
 			if got := toolResultText(last, models.ToolCallID(call+mark)); got != "Nothing matches: "+query+"." {
@@ -382,7 +383,7 @@ func TestACompactionDefinesSpawnAndSendOnce(t *testing.T) {
 			t.Errorf("%s declares %q, want the tools of the first request", what, toolNames(request.Tools))
 		}
 		for _, tool := range subagentTools {
-			if told(first)[tool] == "" || told(request)[tool] != told(first)[tool] || definitionsOf(request, tool) != 1 {
+			if offertest.Told(first)[tool] == "" || offertest.Told(request)[tool] != offertest.Told(first)[tool] || definitionsOf(request, tool) != 1 {
 				t.Errorf("%s defines %s %d times, want once and as before", what, tool, definitionsOf(request, tool))
 			}
 		}

@@ -28,9 +28,9 @@ func (r *Registry) compile(workspace, stamp string, data WorkspaceData) *Snapsho
 	snap.addRules(data.Rules)
 	snap.addSkills(data.Skills)
 	snap.render(data.Named, r.cfg.DefaultWorkspace)
-	snap.WorkspaceVersion = rules.VersionOf(snap.WorkspaceSection)
-	snap.FolderVersion = rules.VersionOf(snap.FoldersText)
-	encoded, _ := json.Marshal([]any{snap.Instruction, snap.WorkspaceContext})
+	snap.WorkspaceVersion = rules.VersionOf(snap.WorkspaceSection.String())
+	snap.FolderVersion = rules.VersionOf(snap.FoldersText.String())
+	encoded, _ := json.Marshal([]any{snap.Instruction, snap.WorkspaceContext.String()})
 	sum := sha256.Sum256(encoded)
 	snap.Hash = hex.EncodeToString(sum[:])
 	return snap

@@ -81,7 +81,7 @@ func TestAChangedRuleOrLoadedSkillIsToldOnce(t *testing.T) {
 	next("a rule and a loaded skill changed, and the Daemon", 4,
 		"<system:rules_changed>The rules in "+rules+" were changed during this conversation. "+
 			"The replies above were given the earlier rules, which said something else.\n"+
-			"<instructions path=\""+rules+"\">\nWrite every note in French.\n</instructions></system:rules_changed>",
+			"<instructions layer=\"workspace\" path=\""+rules+"\">Write every note in French.</instructions></system:rules_changed>",
 		"<system:skill_changed>The skill note was changed after you loaded it, so its text above is out of date.</system:skill_changed>")
 	next("nothing changed", 5)
 	if err := os.Remove(rules); err != nil {

@@ -5,13 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,7 +19,6 @@ import (
 	"github.com/jinhuang712/gotato/harness/cmd/mcp"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/local"
-	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -263,39 +259,4 @@ func resultOf(request models.ModelRequest, id models.ToolCallID) string {
 		}
 	}
 	return ""
-}
-
-// offersOpen begins a notice, as a request holds it, that tells of tools.
-const offersOpen = "<system:" + postoffice.LetterToolsOffered + ">"
-
-// serverTools names the tools of MCP servers a request tells its model of.
-func serverTools(request models.ModelRequest) []string {
-	const kind = postoffice.LetterToolsOffered
-	messages := slices.Clone(request.Messages)
-	for i, m := range messages {
-		text, ok := strings.CutPrefix(models.TextOf(m), offersOpen)
-		if m.Role != models.RoleNotice || !ok {
-			continue
-		}
-		messages[i] = models.Message{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: kind},
-			Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: strings.TrimSuffix(text, "</system:"+kind+">")}}}
-	}
-	var out []string
-	for _, name := range slices.Sorted(maps.Keys(postoffice.ToldOffers(messages))) {
-		if _, _, ok := contract.MCPToolOf(name); ok {
-			out = append(out, name)
-		}
-	}
-	return out
-}
-
-// offerNotices counts the notices of a request that tell of tools and hold part.
-func offerNotices(request models.ModelRequest, part string) int {
-	count := 0
-	for _, m := range request.Messages {
-		if text := models.TextOf(m); m.Role == models.RoleNotice && strings.HasPrefix(text, offersOpen) && strings.Contains(text, part) {
-			count++
-		}
-	}
-	return count
 }

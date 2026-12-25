@@ -32,6 +32,9 @@ const (
 	// sameOriginPackage is the one rule about redirects, which every HTTP
 	// client that sends a person's keys follows. It knows nothing of a Daemon.
 	sameOriginPackage = harnessModule + "/internal/sameorigin"
+	// wordingPackage writes the text a model reads, and reads the facts of a
+	// notice back, for the harness and a Client alike.
+	wordingPackage = harnessModule + "/wording"
 )
 
 // optionalModules are what the harness reaches through its ToolProvider port, so
@@ -57,7 +60,8 @@ var storeImporters = []string{
 // - no package of the harness may import apps/desktop or mygo;
 // - no package of the harness, tests included, may import what optionalModules lists;
 // - contract imports no package of this repository;
-// - client and timeline import, of the harness, only contract, and client sameOriginPackage;
+// - wording imports, of the harness, nothing;
+// - client and timeline import, of the harness, only contract, client sameOriginPackage too, and timeline wording;
 // - the runtime's store package is imported only by the files of storeImporters and by tests;
 // - the package harness itself, apart from its tests, may import neither models/catalog,
 // models/provider nor harness/accounts: it reaches models through the interface it declares.
@@ -69,11 +73,14 @@ func boundaryProblems(rel string, imports []string) []string {
 		if strings.HasPrefix(slash, "contract/") && hasPrefixOrEq(path, rootModule) {
 			problems = append(problems, rel+" imports "+path+"; contract imports no package of this repository")
 		}
+		if strings.HasPrefix(slash, "wording/") && hasPrefixOrEq(path, harnessModule) && path != wordingPackage {
+			problems = append(problems, rel+" imports "+path+"; a Client reads the facts of a notice with wording, so it carries no harness")
+		}
 		if strings.HasPrefix(slash, "client/") && hasPrefixOrEq(path, harnessModule) && path != harnessModule+"/contract" && path != sameOriginPackage {
 			problems = append(problems, rel+" imports "+path+"; client reaches the harness through the Daemon's routes only")
 		}
-		if strings.HasPrefix(slash, "timeline/") && hasPrefixOrEq(path, harnessModule) && path != harnessModule+"/contract" && path != harnessModule+"/timeline" {
-			problems = append(problems, rel+" imports "+path+"; timeline is a Client's, and reads the Events and the contract only")
+		if strings.HasPrefix(slash, "timeline/") && hasPrefixOrEq(path, harnessModule) && !slices.Contains([]string{harnessModule + "/contract", harnessModule + "/timeline", wordingPackage}, path) {
+			problems = append(problems, rel+" imports "+path+"; timeline is a Client's, and reads the Events, the contract and the facts of a notice only")
 		}
 		if hasPrefixOrEq(path, storeModule) && !strings.HasSuffix(slash, "_test.go") && !slices.Contains(storeImporters, slash) {
 			problems = append(problems, rel+" imports "+path+"; the harness reaches the runtime through host.Runner, and storeImporters is meant to shrink")

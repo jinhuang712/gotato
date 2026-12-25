@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/harness/internal/schedule"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -62,7 +63,7 @@ func TestAServerIsOffForOneSessionAlone(t *testing.T) {
 	expect := func(what, id string, nth int, want ...string) {
 		t.Helper()
 		r.completes(id, contract.Prompt{Text: what}, nth)
-		if got := serverTools(lastOfAll(model)); !slices.Equal(got, want) {
+		if got := offertest.OfServers(lastOfAll(model)); !slices.Equal(got, want) {
 			t.Errorf("%s: the model is told of %q, want %q", what, got, want)
 		}
 	}
@@ -75,7 +76,7 @@ func TestAServerIsOffForOneSessionAlone(t *testing.T) {
 	expect("on again", one.ID, 2, "fix.echo", "more.echo")
 	r.switchServer(one.ID, "more", true)
 	expect("off after it was told of", one.ID, 3, "fix.echo")
-	if got := offerNotices(lastOfAll(model), "no longer: more.echo"); got != 1 {
+	if got := offertest.Notices(lastOfAll(model), "no longer: more.echo"); got != 1 {
 		t.Errorf("the model was told %d times that more.echo went, want once", got)
 	}
 	servers := r.serversFor(one.ID)
@@ -116,10 +117,10 @@ func TestAServerIsSwitchedWhileARunGoes(t *testing.T) {
 	r.switchServer(id, "late", true)
 	r.completes(id, contract.Prompt{Text: "go"}, 1)
 	requests := model.Requests()
-	if got := serverTools(requests[0]); !slices.Equal(got, []string{"fix.echo"}) {
+	if got := offertest.OfServers(requests[0]); !slices.Equal(got, []string{"fix.echo"}) {
 		t.Errorf("the first Turn tells of %q", got)
 	}
-	if got := serverTools(requests[1]); !slices.Equal(got, []string{"late.echo"}) {
+	if got := offertest.OfServers(requests[1]); !slices.Equal(got, []string{"late.echo"}) {
 		t.Errorf("the Turn after the switch tells of %q", got)
 	}
 	last := requests[len(requests)-1]

@@ -245,12 +245,12 @@ func (s *State) messageCommitted(e core.MessageCommitted) {
 }
 
 func (s *State) noticeCommitted(e core.NoticeCommitted) {
-	kind, text := "", models.TextOf(e.Message)
+	kind := ""
 	if e.Message.Notice != nil {
 		kind = e.Message.Notice.Kind
 	}
-	if kind != contract.LetterToolsOffered && !s.ruleNotice(kind, text) {
-		s.add(&Item{Kind: ItemNotice, At: e.Time, Text: text, NoticeKind: kind}, "notice:"+keyOf(string(e.Message.ID), e.Number))
+	if kind != contract.LetterToolsOffered && !s.ruleNotice(kind, e.Message) {
+		s.add(&Item{Kind: ItemNotice, At: e.Time, Text: models.TextOf(e.Message), NoticeKind: kind}, "notice:"+keyOf(string(e.Message.ID), e.Number))
 	}
 }
 

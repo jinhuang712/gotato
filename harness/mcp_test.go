@@ -10,6 +10,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -31,7 +32,7 @@ func TestAToolOfAServerReachesEverySession(t *testing.T) {
 		session := r.create(t.TempDir())
 		r.completes(session.ID, contract.Prompt{Text: "echo " + string(id)}, 1)
 		requests := model.Requests()
-		if got := serverTools(requests[2*i]); !slices.Equal(got, []string{"fix.echo"}) {
+		if got := offertest.OfServers(requests[2*i]); !slices.Equal(got, []string{"fix.echo"}) {
 			t.Errorf("Turn 1 of %s tells of the tools %q, want fix.echo", id, got)
 		}
 		if got := toolResultText(requests[2*i+1], id); got != "echo: "+string(id) {
@@ -95,11 +96,11 @@ func TestFollowOnRunHoldsPinnedServers(t *testing.T) {
 		t.Error("the Harness keeps the servers of a Run that ended")
 	}
 	r.completes(s.ID, contract.Prompt{Text: "continue same session"}, 2)
-	if last := model.Requests()[3]; offerNotices(last, "no longer: fix.echo") != 1 || len(serverTools(last)) != 0 {
+	if last := model.Requests()[3]; offertest.Notices(last, "no longer: fix.echo") != 1 || len(offertest.OfServers(last)) != 0 {
 		t.Error("the next Run does not say that fix.echo went")
 	}
 	r.completes(r.create(t.TempDir()).ID, contract.Prompt{Text: "start fresh"}, 1)
-	if offerNotices(model.Requests()[4], "fix.echo") != 0 {
+	if offertest.Notices(model.Requests()[4], "fix.echo") != 0 {
 		t.Error("the fresh Session still offered fix.echo")
 	}
 	if got := len(provider.held()); got != 1 {
@@ -126,8 +127,8 @@ func TestASlowServerDoesNotDelayPromptAdmission(t *testing.T) {
 	}
 	close(slow.release)
 	testkit.Eventually(t, "the Run to complete after the server fails", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
-	if request, _ := model.LastRequest(); len(serverTools(request)) != 0 {
-		t.Errorf("the model was told of the tools %q of a server that failed", serverTools(request))
+	if request, _ := model.LastRequest(); len(offertest.OfServers(request)) != 0 {
+		t.Errorf("the model was told of the tools %q of a server that failed", offertest.OfServers(request))
 	}
 }
 
@@ -250,8 +251,8 @@ func TestAProviderWithNothingOnHoldsNothing(t *testing.T) {
 	if got := provider.readCount(); got != 1 {
 		t.Errorf("the admission read the servers %d times, want once", got)
 	}
-	if request, _ := model.LastRequest(); off.lists.Load() != 0 || len(serverTools(request)) != 0 {
-		t.Errorf("a server that is off was listed %d times and tells of %q", off.lists.Load(), serverTools(request))
+	if request, _ := model.LastRequest(); off.lists.Load() != 0 || len(offertest.OfServers(request)) != 0 {
+		t.Errorf("a server that is off was listed %d times and tells of %q", off.lists.Load(), offertest.OfServers(request))
 	}
 }
 

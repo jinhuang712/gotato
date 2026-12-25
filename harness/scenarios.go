@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 )
 
 // builtInScenarios are the kinds of work a Session is spawned for that the
@@ -99,12 +100,12 @@ func (l spawnLaunch) presetHint() string {
 
 // renderScenarios is the block that tells the model which scenarios there are,
 // what each presets, and the command whose help says how to change them.
-func renderScenarios(scenarios map[string]contract.Scenario) string {
+func renderScenarios(scenarios map[string]contract.Scenario) wording.Text {
 	var b strings.Builder
 	b.WriteString("Kinds of work to spawn a session for. Name one in spawn's scenario:")
 	for _, name := range slices.Sorted(maps.Keys(scenarios)) {
 		s := scenarios[name]
-		b.WriteString("\n- " + contract.Inline(name))
+		b.WriteString("\n- " + wording.Inline(name))
 		if preset := presetOf(s); preset != "" {
 			b.WriteString(" (" + preset + ")")
 		}
@@ -113,7 +114,7 @@ func renderScenarios(scenarios map[string]contract.Scenario) string {
 		}
 	}
 	b.WriteString("\nA scenario runs on your model and effort unless it presets others. gotato config scenarios --help shows how to change or add one.")
-	return contract.LineBlock("scenarios", b.String())
+	return wording.LineBlock("scenarios", wording.Plain(b.String()))
 }
 
 // presetOf names what a scenario presets, or nothing.

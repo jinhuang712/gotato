@@ -19,6 +19,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/cmd/mcp"
 	"github.com/jinhuang712/gotato/harness/cmd/mcp/mcppool"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -40,7 +41,7 @@ func TestAnMCPToolReachesEverySession(t *testing.T) {
 	for i, id := range ids {
 		d.run(d.session(), "echo "+string(id))
 		requests := model.Requests()
-		if got := serverTools(requests[2*i]); !slices.Equal(got, []string{"fix.echo"}) {
+		if got := offertest.OfServers(requests[2*i]); !slices.Equal(got, []string{"fix.echo"}) {
 			t.Errorf("Turn 1 of %s tells of the tools %q, want fix.echo", id, got)
 		}
 		if got := resultOf(requests[2*i+1], id); got != "echo: "+string(id) {
@@ -163,8 +164,8 @@ func TestAnUnreachableMCPServerDoesNotDelayPromptAdmission(t *testing.T) {
 	}
 	open()
 	completed(t, d.client, session)
-	if request, _ := model.LastRequest(); len(serverTools(request)) != 0 {
-		t.Errorf("the model was told of the tools %q of a server that failed", serverTools(request))
+	if request, _ := model.LastRequest(); len(offertest.OfServers(request)) != 0 {
+		t.Errorf("the model was told of the tools %q of a server that failed", offertest.OfServers(request))
 	}
 }
 
@@ -215,7 +216,7 @@ func TestEveryStateOfTheMCPFileCompletesARun(t *testing.T) {
 			d := openDesk(t, cfg)
 			d.run(d.session(), "hi")
 			request, _ := model.LastRequest()
-			if got := serverTools(request); !slices.Equal(got, tc.want) {
+			if got := offertest.OfServers(request); !slices.Equal(got, tc.want) {
 				t.Errorf("the model was told of the tools %q of servers, want %q", got, tc.want)
 			}
 		})
@@ -265,8 +266,8 @@ func TestAnAdmissionReadsTheMCPServersOnce(t *testing.T) {
 	session := d.session()
 	d.prompt(session, "first")
 	testkit.Eventually(t, "the model call", func() bool { return model.Calls() == 1 })
-	if request, _ := model.LastRequest(); !slices.Equal(serverTools(request), []string{"one.echo"}) || servers.count() != 1 {
-		t.Errorf("after %d reads the model was told of the tools %q, want those of one read", servers.count(), serverTools(request))
+	if request, _ := model.LastRequest(); !slices.Equal(offertest.OfServers(request), []string{"one.echo"}) || servers.count() != 1 {
+		t.Errorf("after %d reads the model was told of the tools %q, want those of one read", servers.count(), offertest.OfServers(request))
 	}
 	for what, text := range map[string]string{"blank": " ", "busy": "second"} {
 		if err := d.client.Prompt(t.Context(), session, contract.Prompt{Text: text}); err == nil {

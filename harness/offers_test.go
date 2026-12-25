@@ -13,6 +13,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -63,8 +64,8 @@ func TestAChangeOfServersOnlyAppends(t *testing.T) {
 	} {
 		provider.edit(step.servers)
 		r.completes(s.ID, contract.Prompt{Text: fmt.Sprintf("prompt %d", i)}, i+1)
-		if sent, _ := model.LastRequest(); !slices.Equal(serverTools(sent), step.told) {
-			t.Errorf("Run %d tells of the tools %q, want %q", i+1, serverTools(sent), step.told)
+		if sent, _ := model.LastRequest(); !slices.Equal(offertest.OfServers(sent), step.told) {
+			t.Errorf("Run %d tells of the tools %q, want %q", i+1, offertest.OfServers(sent), step.told)
 		}
 	}
 	requests := model.Requests()
@@ -78,7 +79,7 @@ func TestAChangeOfServersOnlyAppends(t *testing.T) {
 	if got := toolResultError(last, "gone"); got == "" || strings.HasPrefix(got, "echo:") {
 		t.Errorf("a call of a tool that went answered %q, want a failure", got)
 	}
-	if got := offerNotices(last, "no longer: fix.echo"); got != 1 {
+	if got := offertest.Notices(last, "no longer: fix.echo"); got != 1 {
 		t.Errorf("the model was told %d times that fix.echo went, want once", got)
 	}
 }
@@ -129,10 +130,10 @@ func TestTheNoticeNamesTheToolsThatCallFinds(t *testing.T) {
 		want = append(want, tool.Spec().ID)
 	}
 	slices.Sort(want)
-	if got := slices.Sorted(maps.Keys(told(request))); !slices.Equal(got, want) || !slices.Contains(got, contract.ToolWebSearch) {
+	if got := slices.Sorted(maps.Keys(offertest.Told(request))); !slices.Equal(got, want) || !slices.Contains(got, contract.ToolWebSearch) {
 		t.Errorf("the model is told of %q, and call finds %q", got, want)
 	}
-	if got := offerNotices(request, ""); got != 1 {
+	if got := offertest.Notices(request, ""); got != 1 {
 		t.Errorf("%d notices tell of them, want 1", got)
 	}
 }
@@ -144,13 +145,13 @@ func TestAWaitingNoticeOfToolsIsNotRepeated(t *testing.T) {
 	tool := stubTool{id: contract.ToolWebSearch}
 	letter, _ := postoffice.ToolsOffered("s1", postoffice.InternalOffers, nil, offersOf([]models.Tool{tool}))
 	seed(t, dir, "s1", core.RunStarted{Header: head}, core.RunEnded{Header: head, Status: core.RunStatusFailed},
-		queuedNotice("s1", letter.Kind, letter.Text))
+		queuedNotice(letter))
 	model := testkit.NewFakeModel(testkit.Text("done"))
 	r := newRig(t, model, func(c *testConfig) { c.DataDir, c.InternalTools = dir, []models.Tool{tool} })
 	r.completes("s1", contract.Prompt{Text: "go on"}, 1)
 	const line = `"name":"` + contract.ToolWebSearch + `"`
-	if sent, _ := model.LastRequest(); offerNotices(sent, line) != 1 {
-		t.Errorf("the request holds %d notices of the tool, want the one that waited", offerNotices(sent, line))
+	if sent, _ := model.LastRequest(); offertest.Notices(sent, line) != 1 {
+		t.Errorf("the request holds %d notices of the tool, want the one that waited", offertest.Notices(sent, line))
 	}
 }
 
@@ -168,8 +169,8 @@ func TestASpawnedSessionRunsAToolOfAServer(t *testing.T) {
 			s := r.create(t.TempDir())
 			r.completes(s.ID, contract.Prompt{Text: "hand it over"}, 1)
 			child := model.Requests()[2]
-			if got := toolResultText(child, "c1"); got != "echo: "+how || offerNotices(child, `"name":"fix.echo"`) != 1 {
-				t.Errorf("the call answered %q after %d notices, want its echo after 1", got, offerNotices(child, `"name":"fix.echo"`))
+			if got := toolResultText(child, "c1"); got != "echo: "+how || offertest.Notices(child, `"name":"fix.echo"`) != 1 {
+				t.Errorf("the call answered %q after %d notices, want its echo after 1", got, offertest.Notices(child, `"name":"fix.echo"`))
 			}
 		})
 	}
@@ -200,7 +201,7 @@ func TestAChangedDefinitionCountsAtTheNextRun(t *testing.T) {
 		t.Errorf("the servers were listed %d times by the first request and %d by the second of a Run", listed[0], listed[1])
 	}
 	for i, want := range []int{0, 0, 1, 1} {
-		if got := offerNotices(requests[i], "archive"); got != want {
+		if got := offertest.Notices(requests[i], "archive"); got != want {
 			t.Errorf("request %d tells %d times of the changed definition, want %d", i+1, got, want)
 		}
 	}
@@ -237,8 +238,8 @@ func TestACompactionTellsOfTheToolsAgain(t *testing.T) {
 			t.Error("the compaction changed the tools of the request")
 		}
 		for _, tool := range []string{"fix.echo", contract.ToolWebSearch} {
-			if told(after)[tool] != told(first)[tool] || offerNotices(after, `"name":"`+tool+`"`) != 1 {
-				t.Errorf("after the compaction the model is told %d times of %s, want once and as before", offerNotices(after, tool), tool)
+			if offertest.Told(after)[tool] != offertest.Told(first)[tool] || offertest.Notices(after, `"name":"`+tool+`"`) != 1 {
+				t.Errorf("after the compaction the model is told %d times of %s, want once and as before", offertest.Notices(after, tool), tool)
 			}
 		}
 		if got := toolResultText(last, "after"); got != "echo: still here" {
@@ -264,8 +265,8 @@ func TestACompactionTellsOfTheToolsAgain(t *testing.T) {
 		there, _ := mcpRig(t, servers, on)
 		there.completes(s.ID, contract.Prompt{Text: "third"}, 3)
 		there.completes(s.ID, contract.Prompt{Text: "fourth"}, 4)
-		if sent := lastOfAll(model); offerNotices(sent, `"name":"fix.echo"`) != 1 {
-			t.Errorf("two Runs after the compaction tell %d times of the tool, want once", offerNotices(sent, `"name":"fix.echo"`))
+		if sent := lastOfAll(model); offertest.Notices(sent, `"name":"fix.echo"`) != 1 {
+			t.Errorf("two Runs after the compaction tell %d times of the tool, want once", offertest.Notices(sent, `"name":"fix.echo"`))
 		}
 	})
 }
@@ -285,8 +286,8 @@ func TestTheToolsFollowTheConversation(t *testing.T) {
 		t.Helper()
 		sent := lastOfAll(model)
 		// Only the notices of servers count here: each of them names an echo tool.
-		if got := serverTools(sent); !slices.Equal(got, want) || offerNotices(sent, ".echo") != notices {
-			t.Errorf("%s: %d notices tell of %q, want %d and %q", what, offerNotices(sent, ".echo"), got, notices, want)
+		if got := offertest.OfServers(sent); !slices.Equal(got, want) || offertest.Notices(sent, ".echo") != notices {
+			t.Errorf("%s: %d notices tell of %q, want %d and %q", what, offertest.Notices(sent, ".echo"), got, notices, want)
 		}
 	}
 	old, added, other := newFakeServer(echoTool{}), newFakeServer(echoTool{}), newFakeServer(echoTool{})
@@ -327,8 +328,8 @@ func TestAnInternalToolRunsThroughCall(t *testing.T) {
 	if hasTool(requests[0].Tools, contract.ToolWebSearch) || !hasTool(requests[0].Tools, models.PickToolName) || !hasTool(requests[0].Tools, models.CallToolName) {
 		t.Errorf("the request declares %+v, want pick and call and not web_search", requests[0].Tools)
 	}
-	if offerNotices(requests[0], `call {"name": "web_search"`) != 1 || told(requests[0])[contract.ToolWebSearch] == "" {
-		t.Errorf("the first request does not tell of web_search: %v", told(requests[0]))
+	if offertest.Notices(requests[0], `call {"name": "web_search"`) != 1 || offertest.Told(requests[0])[contract.ToolWebSearch] == "" {
+		t.Errorf("the first request does not tell of web_search: %v", offertest.Told(requests[0]))
 	}
 	if got := toolResultText(requests[1], "c1"); got != "one page" {
 		t.Errorf("the call answered %q", got)

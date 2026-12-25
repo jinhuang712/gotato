@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/cmd/mcp"
 	"github.com/jinhuang712/gotato/harness/cmd/mcp/mcppool"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -100,7 +101,7 @@ func TestAServerComesAndGoesByTheRoutes(t *testing.T) {
 	}
 	d.run(session, "what is the word")
 	requests := model.Requests()
-	if got := serverTools(requests[1]); !slices.Equal(got, []string{"vault.word"}) {
+	if got := offertest.OfServers(requests[1]); !slices.Equal(got, []string{"vault.word"}) {
 		t.Errorf("the Run after the change is told of %q, want the new server's tool", got)
 	}
 	if got := resultOf(requests[2], "read"); !strings.Contains(got, vaultWord) {
@@ -113,10 +114,10 @@ func TestAServerComesAndGoesByTheRoutes(t *testing.T) {
 	d.run(session, "and now")
 	d.run(d.session(), "hello")
 	requests = model.Requests()
-	if got := offerNotices(requests[3], "no longer: vault.word"); got != 1 || len(serverTools(requests[3])) != 0 {
-		t.Errorf("the model was told %d times that the tool went, and has %q left", got, serverTools(requests[3]))
+	if got := offertest.Notices(requests[3], "no longer: vault.word"); got != 1 || len(offertest.OfServers(requests[3])) != 0 {
+		t.Errorf("the model was told %d times that the tool went, and has %q left", got, offertest.OfServers(requests[3]))
 	}
-	if got := offerNotices(requests[4], "vault"); got != 0 {
+	if got := offertest.Notices(requests[4], "vault"); got != 0 {
 		t.Errorf("a new Session was told %d times of a server that is off", got)
 	}
 	declared := asJSON(t, requests[0].Tools)
@@ -146,7 +147,7 @@ func TestAnMCPServerIsOffForOneSessionAlone(t *testing.T) {
 		t.Helper()
 		d.run(session, what)
 		requests := model.Requests()
-		if got := serverTools(requests[len(requests)-1]); !slices.Equal(got, want) {
+		if got := offertest.OfServers(requests[len(requests)-1]); !slices.Equal(got, want) {
 			t.Errorf("%s: the model is told of %q, want %q", what, got, want)
 		}
 		if got := echo.opened.Load(); got != connections {
@@ -197,8 +198,8 @@ func TestARestartKeepsTheMCPServersOfASession(t *testing.T) {
 	second.run(session, "two")
 	requests := model.Requests()
 	for i, request := range requests {
-		if got := serverTools(request); !slices.Equal(got, []string{"on.echo"}) || offerNotices(request, "on.echo") != 1 {
-			t.Errorf("request %d tells of %q in %d notices, want on.echo in one", i+1, got, offerNotices(request, "on.echo"))
+		if got := offertest.OfServers(request); !slices.Equal(got, []string{"on.echo"}) || offertest.Notices(request, "on.echo") != 1 {
+			t.Errorf("request %d tells of %q in %d notices, want on.echo in one", i+1, got, offertest.Notices(request, "on.echo"))
 		}
 	}
 	if got := resultOf(requests[2], "call"); got != "echo: again" {

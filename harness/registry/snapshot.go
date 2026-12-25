@@ -5,6 +5,7 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
+	"github.com/jinhuang712/gotato/harness/wording"
 )
 
 // InstructionsFile is one file of instructions a Session is given whole, such as
@@ -42,17 +43,17 @@ type Snapshot struct {
 	Instruction string
 	// WorkspaceSection is the rendered <workspace>...</workspace> block for
 	// this workspace.
-	WorkspaceSection string
+	WorkspaceSection wording.Text
 	// FoldersText is the rendered <folder_instructions>...</folder_instructions>
 	// block, or empty when no folder below has instructions.
-	FoldersText string
+	FoldersText wording.Text
 	// SkillsText is the rendered <skills>...</skills> block, or empty when no
 	// skills are available.
-	SkillsText string
+	SkillsText wording.Text
 	// WorkspaceContext is the full append-only Session context snapshot
 	// (<workspace>, <instructions>, <user_rules>, <folder_instructions>, and
 	// <skills>).
-	WorkspaceContext string
+	WorkspaceContext wording.Text
 	// InstructionFiles are the files of instructions, Global first.
 	InstructionFiles []InstructionsFile
 	// Rules are all rules, off and on, for some files and for all, in the order

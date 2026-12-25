@@ -10,7 +10,7 @@ import (
 )
 
 func letterMessage(letter Letter) models.Message {
-	return models.Message{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: letter.Kind}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: letter.Text}}}
+	return models.Message{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: letter.Kind}, Parts: letter.Text}
 }
 
 // Each letter brings the model from what the conversation told it to what is on
@@ -45,12 +45,12 @@ func TestToolsOfferedAppendsOnlyWhatDiffers(t *testing.T) {
 			t.Fatalf("%s: sent = %v, want %v: %s", step.name, sent, step.sent, letter.Text)
 		}
 		for _, want := range step.has {
-			if !strings.Contains(letter.Text, want) {
+			if !strings.Contains(letter.Text.String(), want) {
 				t.Errorf("%s lacks %q:\n%s", step.name, want, letter.Text)
 			}
 		}
 		for _, not := range step.lacks {
-			if strings.Contains(letter.Text, not) {
+			if strings.Contains(letter.Text.String(), not) {
 				t.Errorf("%s holds %q:\n%s", step.name, not, letter.Text)
 			}
 		}
@@ -87,16 +87,19 @@ func TestAToolWhoseNameHoldsACommaGoesOnce(t *testing.T) {
 // went too, and the notices that wait.
 func TestOfferSizes(t *testing.T) {
 	t.Parallel()
-	const one, two = `{"name":"fix.echo"}`, `{"name":"fix.echo","description":"new"}`
-	notice := func(kind, text string) models.Message { return letterMessage(Letter{Kind: kind, Text: text}) }
-	messages := []models.Message{
-		notice(LetterToolsOffered, externalToolsText+"\n"+one+"\n- big has 90 tools"),
-		notice("other", `{"name":"no.tool"}`),
-		notice(LetterToolsOffered, changedToolsText+"\n"+two+"\n"+goneToolsText+"big.*"),
+	one, two := Offer{Name: "fix.echo", Line: "1234"}, Offer{Name: "fix.echo", Line: "123456"}
+	big, late := GroupOffer("big", "has 90 tools"), Offer{Name: "late.echo", Line: "12"}
+	var messages []models.Message
+	for _, now := range [][]Offer{{one, big}, {two}, {two, late}} {
+		letter, sent := ToolsOffered("s", ExternalOffers, ToldOffers(messages), now)
+		if !sent {
+			t.Fatalf("no letter tells of %v", now)
+		}
+		messages = append(messages, letterMessage(letter))
 	}
-	pending := []core.PendingNotice{{Message: notice(LetterToolsOffered, `{"name":"late.echo"}`)}, {Message: notice("other", `{"name":"no.tool"}`)}}
-	want := map[string]int{"fix.echo": len(one+"\n") + len(two+"\n"), "big.*": len("- big has 90 tools"), "late.echo": len(`{"name":"late.echo"}`)}
-	if got := OfferSizes(messages, pending); !maps.Equal(got, want) {
+	waits := len(messages) - 1
+	want := map[string]int{"fix.echo": len(one.Line) + len(two.Line), "big.*": len(big.Line), "late.echo": len(late.Line)}
+	if got := OfferSizes(messages[:waits], []core.PendingNotice{{Message: messages[waits]}}); !maps.Equal(got, want) {
 		t.Errorf("the sizes are %v, want %v", got, want)
 	}
 }

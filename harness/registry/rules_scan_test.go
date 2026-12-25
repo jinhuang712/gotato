@@ -39,7 +39,7 @@ func TestAtomicRulesScanAcrossLayersAndPreservedTimestampEdits(t *testing.T) {
 	if len(snap1.RuleVersions) != 3 {
 		t.Fatalf("RuleVersions = %d, want 3", len(snap1.RuleVersions))
 	}
-	if strings.Contains(snap1.WorkspaceContext, "Must not degrade.") {
+	if strings.Contains(snap1.WorkspaceContext.String(), "Must not degrade.") {
 		t.Fatalf("invalid paths rule degraded into always-on:\n%s", snap1.WorkspaceContext)
 	}
 	if len(snap1.Problems) == 0 {
@@ -67,7 +67,7 @@ func TestAtomicRulesScanAcrossLayersAndPreservedTimestampEdits(t *testing.T) {
 	if snap2 == snap1 {
 		t.Fatal("expected snapshot rebuild on same-size edit with preserved mtime")
 	}
-	if !strings.Contains(snap2.WorkspaceContext, "Prefer Claude!!.") {
+	if !strings.Contains(snap2.WorkspaceContext.String(), "Prefer Claude!!.") {
 		t.Fatalf("updated atomic rule missing from WorkspaceContext:\n%s", snap2.WorkspaceContext)
 	}
 	// Verify second read without changes reuses cached snapshot (even with different clock).
@@ -100,10 +100,10 @@ func TestCustomSourceAtomicRulesAndFallbackStamp(t *testing.T) {
 	src := &mutableSource{data: data}
 	reg := New(Config{Source: src})
 	snap1 := current(t, reg, "ws:42")
-	if !strings.Contains(snap1.WorkspaceContext, "Never emit emoji.") {
+	if !strings.Contains(snap1.WorkspaceContext.String(), "Never emit emoji.") {
 		t.Fatalf("missing always-on atomic rule:\n%s", snap1.WorkspaceContext)
 	}
-	if strings.Contains(snap1.WorkspaceContext, "Run gofmt.") {
+	if strings.Contains(snap1.WorkspaceContext.String(), "Run gofmt.") {
 		t.Fatalf("path-scoped rule leaked into WorkspaceContext:\n%s", snap1.WorkspaceContext)
 	}
 	if len(snap1.PathRuleVersions) != 1 {
@@ -112,7 +112,7 @@ func TestCustomSourceAtomicRulesAndFallbackStamp(t *testing.T) {
 	// Mutating atomic rule content with empty caller Stamp must rebuild via fallback hash.
 	src.data.Rules[0].Content = "---\nrequired: true\npriority: high\n---\nZero emoji allowed.\n"
 	snap2 := current(t, reg, "ws:42")
-	if snap2 == snap1 || !strings.Contains(snap2.WorkspaceContext, "Zero emoji allowed.") {
+	if snap2 == snap1 || !strings.Contains(snap2.WorkspaceContext.String(), "Zero emoji allowed.") {
 		t.Fatalf("custom source atomic rule update not reflected:\n%s", snap2.WorkspaceContext)
 	}
 }

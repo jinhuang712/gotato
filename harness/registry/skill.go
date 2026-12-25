@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/frontmatter"
+	"github.com/jinhuang712/gotato/harness/wording"
 )
 
 // check is why the model could not be told of a skill, or nil.
@@ -42,7 +42,7 @@ func parseSkill(dir, content string) (SkillDoc, error) {
 		if err != nil {
 			return SkillDoc{}, fmt.Errorf("%s: %w", field.Name, err)
 		}
-		*into = contract.OneLine(text)
+		*into = wording.OneLine(text)
 	}
 	if d.Name == "" {
 		d.Name = dir

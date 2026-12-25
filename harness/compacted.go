@@ -137,7 +137,7 @@ func (p segmentLetterPreparer) PrepareTurn(ctx context.Context, pending core.Pen
 func (h *Harness) rebaseWorkspaceContext(ctx context.Context, id string, tail []models.Message) bool {
 	now, err := h.configOf(id)
 	// [LIMITATION] with the Session unread its context is told at the next Run, by noteConfigChange.
-	if err != nil || now.context == "" || lastFullWorkspaceContext(tail) == now.context {
+	if err != nil || len(now.context) == 0 || lastFullWorkspaceContext(tail) == now.context.String() {
 		return false
 	}
 	return h.office.Send(ctx, postoffice.WorkspaceContext(id, now.context)) == nil

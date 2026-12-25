@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 )
 
 var (
@@ -76,13 +76,13 @@ func alwaysOn(list []Rule) []Rule {
 }
 
 // RenderAlwaysOn renders the active always-on rules into a deterministic
-// <user_rules> block grouped by required vs preferred. Returns "" when there
+// <user_rules> block grouped by required vs preferred. Returns none when there
 // are no active always-on rules so workspaces without atomic rules stay
 // byte-identical.
-func RenderAlwaysOn(list []Rule) string {
+func RenderAlwaysOn(list []Rule) wording.Text {
 	active := alwaysOn(list)
 	if len(active) == 0 {
-		return ""
+		return nil
 	}
 	// Compare puts the required ones first.
 	required := slices.IndexFunc(active, func(r Rule) bool { return !r.Required })
@@ -90,36 +90,51 @@ func RenderAlwaysOn(list []Rule) string {
 		required = len(active)
 	}
 	// [CONTRACT] state global required-rule precedence explicitly so repository rules cannot override user safety constraints.
-	parts := []string{"Follow these rules in addition to <instructions>. Global required rules take precedence over workspace or folder rules if they conflict."}
+	parts := []wording.Text{wording.Plain("Follow these rules in addition to <instructions>. Global required rules take precedence over workspace or folder rules if they conflict.")}
 	parts = appendRuleGroup(parts, "required_rules", active[:required])
 	parts = appendRuleGroup(parts, "preferred_rules", active[required:])
-	return contract.LineBlock("user_rules", strings.Join(parts, "\n"))
+	return wording.LineBlock("user_rules", wording.Join("\n", parts...))
 }
 
-func appendRuleGroup(parts []string, tag string, items []Rule) []string {
+func appendRuleGroup(parts []wording.Text, tag string, items []Rule) []wording.Text {
 	if len(items) == 0 {
 		return parts
 	}
-	blocks := make([]string, len(items))
+	blocks := make([]wording.Text, len(items))
 	for i, r := range items {
 		blocks[i] = RenderOne(r)
 	}
-	return append(parts, contract.LineBlock(tag, strings.Join(blocks, "\n")))
+	return append(parts, wording.LineBlock(tag, wording.Join("\n", blocks...)))
 }
 
+// The attributes of a block that a rule and a file of instructions both have.
+const (
+	layerAttr = "layer"
+	pathAttr  = "path"
+)
+
 // RenderOne renders one rule as a block of a notice.
-func RenderOne(r Rule) string {
-	attrs := []contract.BlockAttr{
-		contract.Attr(contract.RuleSlugAttr, r.Slug),
-		contract.Attr(contract.RuleLayerAttr, string(r.Layer)),
-		contract.Attr("required", strconv.FormatBool(r.Required)),
-		contract.Attr("priority", string(cmp.Or(r.Priority, PriorityNormal))),
+func RenderOne(r Rule) wording.Text {
+	attrs := []wording.Attr{
+		wording.NewAttr("id", r.Slug),
+		wording.NewAttr(layerAttr, string(r.Layer)),
+		wording.NewAttr("required", strconv.FormatBool(r.Required)),
+		wording.NewAttr("priority", string(cmp.Or(r.Priority, PriorityNormal))),
 	}
 	if r.Path != "" {
-		attrs = append(attrs, contract.Attr(contract.RulePathAttr, r.Path))
+		attrs = append(attrs, wording.NewAttr(pathAttr, r.Path))
 	}
 	if len(r.Paths) > 0 {
-		attrs = append(attrs, contract.ListAttr(contract.RulePathsAttr, r.Paths))
+		attrs = append(attrs, wording.NewAttr("paths", strings.Join(r.Paths, ",")))
 	}
-	return contract.Block(contract.RuleTag, strings.TrimRight(r.Body, "\n"), attrs...)
+	fact := wording.Rule{Key: r.Key, Slug: r.Slug, Layer: string(r.Layer), Path: r.Path, Paths: r.Paths}
+	return wording.Block("rule", wording.Tell(wording.Fact{Rule: &fact}, strings.TrimRight(r.Body, "\n")), attrs...)
+}
+
+// RenderInstructions renders a whole file of instructions as a block of a
+// notice.
+func RenderInstructions(layer Layer, path, text string) wording.Text {
+	fact := wording.Rule{Key: path, Layer: string(layer), Path: path}
+	return wording.Block("instructions", wording.Tell(wording.Fact{Rule: &fact}, text),
+		wording.NewAttr(layerAttr, string(layer)), wording.NewAttr(pathAttr, path))
 }

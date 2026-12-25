@@ -59,9 +59,9 @@ func TestRegistryWithCustomSourceAndBaseInstruction(t *testing.T) {
 	if snap1.Instruction != customBase {
 		t.Errorf("Instruction = %q, want %q", snap1.Instruction, customBase)
 	}
-	if !strings.Contains(snap1.WorkspaceContext, "<workspace>\nlark:oc_42\n</workspace>") ||
-		!strings.Contains(snap1.WorkspaceContext, "Always be concise.") ||
-		!strings.Contains(snap1.WorkspaceContext, "triage: Triage customer alerts") {
+	if !strings.Contains(snap1.WorkspaceContext.String(), "<workspace>\nlark:oc_42\n</workspace>") ||
+		!strings.Contains(snap1.WorkspaceContext.String(), "Always be concise.") ||
+		!strings.Contains(snap1.WorkspaceContext.String(), "triage: Triage customer alerts") {
 		t.Errorf("WorkspaceContext = %q", snap1.WorkspaceContext)
 	}
 	body, err := bodyOf(snap1, "triage")

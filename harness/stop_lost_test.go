@@ -9,6 +9,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -85,7 +86,7 @@ func TestAStopAlreadyToldIsNotToldAgainByTheNextDaemon(t *testing.T) {
 		core.RunStarted{Header: head},
 		core.MessageCommitted{Header: head, Message: models.UserMessage("first"), Source: "prompt"},
 		core.RunEnded{Header: head, Status: core.RunStatusCanceled},
-		queuedNotice(id, stoppedKind, stoppedText))
+		queuedNotice(postoffice.Letter{SessionID: id, Kind: stoppedKind, Text: wording.Plain(stoppedText)}))
 	model := testkit.NewFakeModel(testkit.Text("one"))
 	r := newRig(t, model, func(cfg *testConfig) { cfg.DataDir = dir })
 	r.completes(id, contract.Prompt{Text: "second"}, 1)

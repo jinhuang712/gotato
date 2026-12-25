@@ -12,6 +12,7 @@ package postoffice
 import (
 	"context"
 
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
@@ -21,8 +22,8 @@ type Letter struct {
 	SessionID string
 	// Kind is the notice's kind, one of the table's.
 	Kind string
-	// Text is what the model reads.
-	Text string
+	// Text is what the model reads, with the facts it tells.
+	Text wording.Text
 }
 
 // Deliver hands a notice to the runtime, as host.Runner.Notice does.
@@ -41,6 +42,6 @@ func New(deliver Deliver) *Office {
 // Send hands letter to the runtime as written, and returns once the runtime
 // has it in the Session's Record.
 func (o *Office) Send(ctx context.Context, letter Letter) error {
-	_, err := o.deliver(ctx, host.NoticeRequest{SessionID: letter.SessionID, Kind: letter.Kind, Text: letter.Text})
+	_, err := o.deliver(ctx, host.NoticeRequest{SessionID: letter.SessionID, Kind: letter.Kind, Parts: letter.Text})
 	return err
 }

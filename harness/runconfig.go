@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/internal/problem"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -52,7 +53,7 @@ type runConfig struct {
 	versions versions
 	// scenarios is the block of the scenarios, and context the whole text a
 	// Session is told: that of the Snapshot, and the block.
-	scenarios, context string
+	scenarios, context wording.Text
 }
 
 // configOf is the configuration the Run of a Session holds.
@@ -65,30 +66,29 @@ func (h *Harness) configOf(id string) (runConfig, error) {
 		Scope: snap.Workspace, Workspace: snap.WorkspaceVersion, Folders: snap.FolderVersion, ContextHash: snap.Hash,
 		Rules: snap.InstructionVersions, AtomicRules: snap.RuleVersions, PathRules: snap.PathRuleVersions, Skills: snap.SkillVersions,
 	}}
-	if config.context == "" {
+	if len(config.context) == 0 {
 		return config, nil
 	}
 	if off, err := h.SubagentsDisabled(models.SessionID(id)); off || err != nil {
 		return config, err
 	}
 	config.scenarios = renderScenarios(h.scenarios())
-	sum := sha256.Sum256([]byte(config.scenarios))
+	sum := sha256.Sum256([]byte(config.scenarios.String()))
 	config.versions.Scenarios = hex.EncodeToString(sum[:scenarioVersionBytes])
-	config.context += "\n" + config.scenarios
+	config.context = wording.Join("\n", config.context, config.scenarios)
 	return config, nil
 }
 
 // scenarioVersionBytes is how much of the block's SHA-256 its version keeps.
 const scenarioVersionBytes = 6
 
-// instructions is what the file of instructions at path says.
-func (c runConfig) instructions(path string) string {
-	for _, file := range c.InstructionFiles {
-		if file.Path == path {
-			return file.Text
-		}
+// instructions is the file of instructions at path.
+func (c runConfig) instructions(path string) registry.InstructionsFile {
+	i := slices.IndexFunc(c.InstructionFiles, func(f registry.InstructionsFile) bool { return f.Path == path })
+	if i < 0 {
+		return registry.InstructionsFile{}
 	}
-	return ""
+	return c.InstructionFiles[i]
 }
 
 // rule is the rule of a key.

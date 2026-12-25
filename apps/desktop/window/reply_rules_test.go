@@ -14,14 +14,15 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
 // told is a notice the harness gives the model.
-func (k *talk) told(kind, text string) {
+func (k *talk) told(kind string, parts ...wording.Text) {
 	k.feed(core.NoticeCommitted{Header: k.head(), Message: models.Message{
 		ID: models.MessageID(fmt.Sprint("notice-", k.number)), Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: kind},
-		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
+		Parts: wording.Join("\n", parts...),
 	}})
 }
 
@@ -32,9 +33,9 @@ func (k *talk) answers(text string) {
 	k.rest()
 }
 
-// ruleIn writes a rule of a folder as the harness gives it to the model, and
-// its file.
-func ruleIn(t *testing.T, folder, slug, globs, text string) (block, path string) {
+// ruleIn writes a rule of a folder to its file, and gives it as the harness
+// tells the model of it.
+func ruleIn(t *testing.T, folder, slug, text string, globs ...string) (rule wording.Text, path string) {
 	t.Helper()
 	path = filepath.Join(folder, ".gotato", "rules", slug+".md")
 	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
@@ -43,15 +44,17 @@ func ruleIn(t *testing.T, folder, slug, globs, text string) (block, path string)
 	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	holds := ""
-	if globs != "" {
-		holds = fmt.Sprintf(" paths=%q", globs)
-	}
-	return fmt.Sprintf(`<rule id=%q layer="workspace" required="true" priority="normal" path=%q%s>%s</rule>`, slug, path, holds, text), path
+	fact := wording.Rule{Key: contract.RuleKey("workspace", folder, slug), Slug: slug, Layer: "workspace", Path: path, Paths: globs}
+	return wording.Tell(wording.Fact{Rule: &fact}, text), path
 }
 
-func inFolder(folder string, rules ...string) string {
-	return "<workspace>\n" + folder + "\n</workspace>\n\n<user_rules>\n" + strings.Join(rules, "\n") + "\n</user_rules>"
+// ruleGone says that a rule of a folder was removed.
+func ruleGone(folder, slug string) wording.Text {
+	return wording.Tell(wording.Fact{Rule: &wording.Rule{Key: contract.RuleKey("workspace", folder, slug), Gone: true}}, "It was removed.")
+}
+
+func worksIn(folder string) wording.Text {
+	return wording.Tell(wording.Fact{Place: &wording.Place{Folder: folder}}, folder)
 }
 
 // Each reply says what rules it was given: quietly while they are the same,
@@ -62,17 +65,17 @@ func TestAReplySaysWhatRulesItWasGiven(t *testing.T) {
 	k := newTalk(t)
 	k.app.opener.open = func(path string) { opened = append(opened, path) }
 	alpha, beta := filepath.Join(t.TempDir(), "alpha"), filepath.Join(t.TempDir(), "beta")
-	owner, ownerFile := ruleIn(t, alpha, "owner", "**/*.py", "Every `*.py` file names its **owner**.")
-	short, _ := ruleIn(t, alpha, "short", "", "Keep every reply short.")
+	owner, ownerFile := ruleIn(t, alpha, "owner", "Every `*.py` file names its **owner**.", "**/*.py")
+	short, _ := ruleIn(t, alpha, "short", "Keep every reply short.")
 
 	k.arrives("Start")
-	k.told(contract.LetterWorkspaceContext, inFolder(alpha, owner))
+	k.told(contract.LetterWorkspaceContext, worksIn(alpha), owner)
 	k.works(1)
 	k.answers("Started.")
 	k.wants("after the first reply", []string{"1 rule"}, []string{"Now working in alpha", "Rules changed"})
 
 	k.arrives("Shorter")
-	k.told(contract.LetterRulesChanged, "The rule short was added during this conversation.\n"+short)
+	k.told(contract.LetterRulesChanged, wording.Plain("The rule short was added during this conversation."), short)
 	k.answers("Fine.")
 	k.wants("after a new rule", []string{"1 new rule", "1 rule"}, []string{"The rule short was added"})
 	k.click("1 new rule")
@@ -87,8 +90,8 @@ func TestAReplySaysWhatRulesItWasGiven(t *testing.T) {
 	}
 
 	k.arrives("Go on there")
-	k.told(contract.LetterWorkspaceContext, "<workspace_delta>\n"+inFolder(beta)+"\n</workspace_delta>")
-	k.told(contract.LetterRulesChanged, "Multiple rules were updated during this conversation.\n"+contract.RemovedRules([]string{"workspace:" + alpha + ":owner", "workspace:" + alpha + ":short"}))
+	k.told(contract.LetterWorkspaceContext, wording.Tell(wording.Fact{Update: true}, "An update."), worksIn(beta))
+	k.told(contract.LetterRulesChanged, ruleGone(alpha, "owner"), ruleGone(alpha, "short"))
 	k.answers("Moved.")
 	if !k.shows("Now working in beta\nGo on there") {
 		t.Errorf("the message says no new folder: %q", k.tt.Texts())
@@ -104,9 +107,9 @@ func TestARuleWithNoFileIsNoButton(t *testing.T) {
 	k := newTalk(t)
 	k.app.opener.open = func(path string) { t.Errorf("opened %q", path) }
 	alpha := t.TempDir()
-	short, path := ruleIn(t, alpha, "short", "", "Keep every reply short.")
+	short, path := ruleIn(t, alpha, "short", "Keep every reply short.")
 	k.arrives("Start")
-	k.told(contract.LetterWorkspaceContext, inFolder(alpha, short))
+	k.told(contract.LetterWorkspaceContext, worksIn(alpha), short)
 	k.works(1)
 	k.answers("Started.")
 	if err := os.Remove(path); err != nil {

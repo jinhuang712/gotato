@@ -14,6 +14,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -271,7 +272,7 @@ func TestNoSubagentsSessionOmitsSpawnSendAndPeekTools(t *testing.T) {
 			if hasTool(req.Tools, tool) {
 				t.Errorf("%s declares %s, which runs behind call: %v", key, tool, toolNames(req.Tools))
 			}
-			if got := told(req)[tool] != ""; got != offered {
+			if got := offertest.Told(req)[tool] != ""; got != offered {
 				t.Errorf("%s is told of %s: %v, want %v", key, tool, got, offered)
 			}
 		}

@@ -8,13 +8,16 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/rules"
+	"github.com/jinhuang712/gotato/harness/wording"
 )
 
 // InstructionsChange is what happened to one file of instructions, such as an
-// AGENTS.md. Content is what it says now, empty when that is not known.
+// AGENTS.md. Layer and Content are what it is now, and empty for one that was
+// removed.
 type InstructionsChange struct {
 	Path    string
 	Kind    ChangeKind
+	Layer   rules.Layer
 	Content string
 }
 
@@ -36,32 +39,30 @@ const (
 // a notice.
 type ruleSentence struct {
 	// said is what happened, as "The rule x was changed".
-	said string
+	said wording.Text
+	// block gives the rule as it is now, and is empty for a removal.
+	block wording.Text
 	// gone ends a removal told in a list, and goneAlone is the sentence that ends
-	// one told alone. Both are empty for any other change.
+	// one told alone.
 	gone, goneAlone string
-	// block gives the rule as it is now, and may be empty.
-	block string
 }
 
-// alone is the sentence of the one change a notice tells of.
-func (s ruleSentence) alone() string {
-	text := s.said + contract.DuringConversation + " " + earlierRulesText
-	if s.goneAlone != "" {
-		text += " " + s.goneAlone
+// alone is the one change a notice tells of.
+func (s ruleSentence) alone() wording.Text {
+	end := " " + s.goneAlone
+	if len(s.block) > 0 {
+		end = "\n"
 	}
-	return text
+	return wording.Join("", s.said, wording.Plain(" during this conversation. "+earlierRulesText+end), s.block)
 }
 
 // listed is the change as a line of a list, with its block after it.
-func (s ruleSentence) listed() string {
-	switch {
-	case s.gone != "":
-		return "- " + s.said + s.gone
-	case s.block == "":
-		return "- " + s.said + "."
+func (s ruleSentence) listed() wording.Text {
+	end := s.gone
+	if len(s.block) > 0 {
+		end = ":\n"
 	}
-	return "- " + s.said + ":\n" + s.block
+	return wording.Join("", wording.Plain("- "), s.said, wording.Plain(end), s.block)
 }
 
 // RulesChanged builds the letter that tells the model of the Run about to start
@@ -70,55 +71,49 @@ func (s ruleSentence) listed() string {
 // and holds any number of changes, so the runtime's queue of notices never
 // overflows. It reports false when nothing changed.
 func RulesChanged(sessionID string, files []InstructionsChange, changed []RuleChange) (Letter, bool) {
-	now, removedKeys := orderRules(changed)
-	sentences := make([]ruleSentence, 0, len(files)+len(now))
+	sentences := make([]ruleSentence, 0, len(files)+len(changed))
 	for _, f := range orderFiles(files) {
 		sentences = append(sentences, instructionsSentence(f))
 	}
-	for _, r := range now {
+	for _, r := range orderRules(changed) {
 		sentences = append(sentences, oneRuleSentence(r))
 	}
-	if len(sentences) == 0 {
+	letter := Letter{SessionID: sessionID, Kind: LetterRulesChanged}
+	switch len(sentences) {
+	case 0:
 		return Letter{}, false
-	}
-	parts := []string{manyRulesText}
-	if len(sentences) == 1 {
-		parts[0] = sentences[0].alone()
-	}
-	// [SECURITY] the keys of the removed rules stand before the text of any rule, so no text can name one.
-	if len(removedKeys) > 0 {
-		parts = append(parts, contract.RemovedRules(removedKeys))
-	}
-	if len(sentences) == 1 && sentences[0].block != "" {
-		parts = append(parts, sentences[0].block)
-	}
-	if len(sentences) > 1 {
+	case 1:
+		letter.Text = sentences[0].alone()
+	default:
+		lines := []wording.Text{wording.Plain(manyRulesText)}
 		for _, s := range sentences {
-			parts = append(parts, s.listed())
+			lines = append(lines, s.listed())
 		}
+		letter.Text = wording.Join("\n", lines...)
 	}
-	return Letter{SessionID: sessionID, Kind: LetterRulesChanged, Text: strings.Join(parts, "\n")}, true
+	return letter, true
 }
 
 func instructionsSentence(f InstructionsChange) ruleSentence {
-	s := ruleSentence{said: contract.InstructionsChanged(f.Path, string(f.Kind))}
-	switch {
-	case f.Kind == ChangeRemoved:
-		s.gone, s.goneAlone = contract.InstructionsGone, "Those rules no longer apply."
-	case f.Content != "":
-		s.block = contract.LineBlock(contract.InstructionsTag, f.Content, contract.Attr(contract.RulePathAttr, f.Path))
+	said := "The rules in " + wording.Inline(f.Path) + " were " + string(f.Kind)
+	if f.Kind == ChangeRemoved {
+		return ruleSentence{said: tellGone(f.Path, said), gone: " and no longer apply.", goneAlone: "Those rules no longer apply."}
 	}
-	return s
+	return ruleSentence{said: wording.Plain(said), block: rules.RenderInstructions(f.Layer, f.Path, f.Content)}
 }
 
 func oneRuleSentence(r RuleChange) ruleSentence {
-	s := ruleSentence{said: "The rule " + ruleLabel(r) + " was " + string(r.Kind)}
+	said := "The rule " + ruleLabel(r) + " was " + string(r.Kind)
 	if r.Kind == ChangeRemoved {
-		s.gone, s.goneAlone = " and no longer applies.", "That rule no longer applies."
-	} else {
-		s.block = rules.RenderOne(r.Rule)
+		return ruleSentence{said: tellGone(r.Key, said), gone: " and no longer applies.", goneAlone: "That rule no longer applies."}
 	}
-	return s
+	return ruleSentence{said: wording.Plain(said), block: rules.RenderOne(r.Rule)}
+}
+
+// tellGone is the words that tell the rule or the file of instructions key is
+// there no more.
+func tellGone(key, words string) wording.Text {
+	return wording.Tell(wording.Fact{Rule: &wording.Rule{Key: key, Gone: true}}, words)
 }
 
 // ruleLabel names a rule by its slug, its layer and its file, or by what its key
@@ -128,7 +123,7 @@ func ruleLabel(r RuleChange) string {
 	if slug == "" {
 		name, ok := contract.ParseRuleKey(r.Key)
 		if !ok {
-			return contract.Inline(r.Key)
+			return wording.Inline(r.Key)
 		}
 		slug, layer = name.Slug, name.Layer
 	}
@@ -136,7 +131,7 @@ func ruleLabel(r RuleChange) string {
 	if r.Rule.Path != "" {
 		where += ", " + r.Rule.Path
 	}
-	return contract.Inline(fmt.Sprintf("%s (%s)", slug, where))
+	return wording.Inline(fmt.Sprintf("%s (%s)", slug, where))
 }
 
 func orderFiles(files []InstructionsChange) []InstructionsChange {
@@ -144,26 +139,20 @@ func orderFiles(files []InstructionsChange) []InstructionsChange {
 }
 
 // orderRules is changed with the rules that hold first, in the order of the
-// rules, and then those that were removed, by their keys, which it returns too.
-func orderRules(changed []RuleChange) (ordered []RuleChange, removedKeys []string) {
-	var removed []RuleChange
-	for _, r := range changed {
-		if r.Kind == ChangeRemoved {
-			removed = append(removed, r)
-		} else {
-			ordered = append(ordered, r)
+// rules, and then those that were removed, by their keys.
+func orderRules(changed []RuleChange) []RuleChange {
+	return slices.SortedFunc(slices.Values(changed), func(a, b RuleChange) int {
+		goneA, goneB := a.Kind == ChangeRemoved, b.Kind == ChangeRemoved
+		switch {
+		case goneA && goneB:
+			return cmp.Compare(a.Key, b.Key)
+		case goneA:
+			return 1
+		case goneB:
+			return -1
 		}
-	}
-	slices.SortFunc(ordered, func(a, b RuleChange) int {
 		return cmp.Or(rules.Compare(a.Rule, b.Rule), cmp.Compare(a.Key, b.Key))
 	})
-	slices.SortFunc(removed, func(a, b RuleChange) int { return cmp.Compare(a.Key, b.Key) })
-	for _, r := range removed {
-		if r.Key != "" {
-			removedKeys = append(removedKeys, r.Key)
-		}
-	}
-	return append(ordered, removed...), removedKeys
 }
 
 // RulesActivated builds the append-only notice that gives the rules for some
@@ -174,15 +163,11 @@ func RulesActivated(sessionID string, paths []string, matched []rules.Rule) Lett
 	rules.Sort(ordered)
 	shown := make([]string, len(paths))
 	for i, path := range paths {
-		shown[i] = contract.Inline(path)
+		shown[i] = wording.Inline(path)
 	}
-	lines := []string{"Path-scoped rules activated for " + strings.Join(shown, ", ") + ":"}
-	var keys []string
+	lines := []wording.Text{wording.Plain("Path-scoped rules activated for " + strings.Join(shown, ", ") + ":")}
 	for _, r := range ordered {
-		if r.Key != "" {
-			keys = append(keys, r.Key)
-		}
 		lines = append(lines, rules.RenderOne(r))
 	}
-	return Letter{SessionID: sessionID, Kind: LetterRulesActivated, Text: contract.ActivatedRules(keys, strings.Join(lines, "\n"))}
+	return Letter{SessionID: sessionID, Kind: LetterRulesActivated, Text: wording.Join("\n", lines...)}
 }

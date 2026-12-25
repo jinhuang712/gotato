@@ -142,7 +142,7 @@ func TestTheModelIsToldOfTheScenarios(t *testing.T) {
 		func(c *testConfig) {
 			c.GlobalDir = dir
 			c.Registry = holding(func(models.SessionID) *registry.Snapshot {
-				return &registry.Snapshot{WorkspaceVersion: "w", WorkspaceSection: "<workspace>\n/w\n</workspace>", WorkspaceContext: "<workspace>\n/w\n</workspace>"}
+				return &registry.Snapshot{WorkspaceVersion: "w", WorkspaceSection: placeText("/w"), WorkspaceContext: placeText("/w")}
 			})
 		})
 	runs := map[string]int{}

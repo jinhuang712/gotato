@@ -10,6 +10,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/harness/rules"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -177,29 +178,21 @@ func uniqueChronological(rev []string) []string {
 	return out
 }
 
-// activePathRuleKeys reconstructs the set of path-scoped rule keys currently
-// active in the uncompacted Context tail by replaying trusted rules_activated
-// and rules_changed notices chronologically.
+// activePathRuleKeys are the keys of the path-scoped rules that the uncompacted
+// Context tail gives, as its notices tell of them one after another.
 func activePathRuleKeys(tail []models.Message) map[string]bool {
 	active := map[string]bool{}
 	for _, m := range tail {
-		applyPathRuleLetter(active, m)
+		for fact := range wording.Facts(m) {
+			switch rule := fact.Rule; {
+			case rule == nil:
+			case rule.Gone || len(rule.Paths) == 0:
+				// A rule that holds for every file now is no path-scoped one any more.
+				delete(active, rule.Key)
+			default:
+				active[rule.Key] = true
+			}
+		}
 	}
 	return active
-}
-
-func applyPathRuleLetter(active map[string]bool, m models.Message) {
-	if m.Role != models.RoleNotice || m.Notice == nil {
-		return
-	}
-	switch m.Notice.Kind {
-	case postoffice.LetterRulesActivated:
-		for _, k := range contract.ActivatedRuleKeys(models.TextOf(m)) {
-			active[k] = true
-		}
-	case postoffice.LetterRulesChanged:
-		for _, k := range contract.RemovedRuleKeys(models.TextOf(m)) {
-			delete(active, k)
-		}
-	}
 }

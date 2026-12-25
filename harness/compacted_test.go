@@ -11,7 +11,9 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/registry"
+	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -29,7 +31,7 @@ func TestTheLetterOfAClosedSegmentNamesWhatWentOutOfSight(t *testing.T) {
 		t.Fatalf("letter = %+v, %v", letter, ok)
 	}
 	for _, want := range []string{"Segment 3 closed.", "Files changed in it.", "not shown any more: deploy.", "t1 (npm run dev), output in /tmp/t1.log."} {
-		if !strings.Contains(letter.Text, want) {
+		if !strings.Contains(letter.Text.String(), want) {
 			t.Errorf("the letter lacks %q: %s", want, letter.Text)
 		}
 	}
@@ -153,7 +155,7 @@ func TestSegmentClosedNoticeReachesFirstPostCompactionRequest(t *testing.T) {
 func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
 	t.Parallel()
 	ws := t.TempDir()
-	ctxText := "<workspace>\n" + ws + "\n</workspace>\n\n<instructions layer=\"workspace\" path=\"" + filepath.Join(ws, "AGENTS.md") + "\">Follow rule alpha.</instructions>"
+	ctxText := wording.Join("\n\n", placeText(ws), rules.RenderInstructions(rules.LayerWorkspace, filepath.Join(ws, "AGENTS.md"), "Follow rule alpha."))
 	model := &scriptedModel{steps: []any{
 		testkit.ToolCalls(models.ToolCall{ID: "c1", ToolID: contract.ToolWrite, Arguments: json.RawMessage(`{"path":"app.py"}`)}),
 		testkit.ToolCalls(models.ToolCall{ID: "c2", ToolID: contract.ToolRead, Arguments: json.RawMessage(`{"path":"app.py"}`)}),

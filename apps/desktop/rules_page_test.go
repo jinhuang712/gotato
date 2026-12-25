@@ -79,7 +79,7 @@ func TestAPersonTurnsARuleOffInAWorkspace(t *testing.T) {
 	d.click("Close")
 	d.say("Go on", 0, ui.KeyEnter)
 	next := d.asked()
-	next.wantHolds(t, `<removed_rules keys="`, "owner")
+	next.wantHolds(t, "The rule owner", "no longer applies.")
 	next.reply <- testkit.Text("Unsigned.")
 	d.until("Unsigned.", "Rules changed")
 	d.over()
@@ -115,7 +115,7 @@ func TestAPersonTurnsARuleOffInSettings(t *testing.T) {
 		return call
 	}
 	offered := `"name":"` + contract.ToolRemember + `"`
-	if call := answer("Start here", "Started.", "Ask before every push.", "Sign as data-team."); call.holds(`<removed_rules`) || call.holds(offered) {
+	if call := answer("Start here", "Started.", "Ask before every push.", "Sign as data-team."); call.holds("no longer applies.") || call.holds(offered) {
 		t.Error("a rule was taken back, or could be suggested, before a switch was turned")
 	}
 
@@ -135,7 +135,7 @@ func TestAPersonTurnsARuleOffInSettings(t *testing.T) {
 	d.tt.Key(0, ui.KeyEscape)
 	d.tt.Frame()
 
-	answer("Go on", "Unsigned.", `<removed_rules keys="`, "owner", offered)
+	answer("Go on", "Unsigned.", "The rule owner", "no longer applies.", offered)
 	d.until("Rules changed")
 	d.click("New conversation")
 	fresh := answer("Start again", "Fresh.", "Ask before every push.", offered)

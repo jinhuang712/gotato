@@ -104,8 +104,8 @@ func TestActivePathRuleKeysReplaysActivationAndRemoval(t *testing.T) {
 		t.Fatal("a removed rule built no letter")
 	}
 	tail := []models.Message{
-		{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: act.Kind}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: act.Text}}},
-		{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: rem.Kind}, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: rem.Text}}},
+		noticeOf(act),
+		noticeOf(rem),
 	}
 	got := activePathRuleKeys(tail)
 	if got[k1] || !got[k2] || len(got) != 1 {

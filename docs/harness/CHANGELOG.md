@@ -292,6 +292,15 @@ A folder has one name. A conversation keeps the real path of its folder, in the 
 
 The name of a folder, a file or a Workspace can no longer write a line of its own into what the model is told, and a Client reads back the path it stands for; a path with a quote, a backslash or an `&` was read wrong.
 
+A notice keeps the facts it tells beside its words, and the harness and a Client read these and no longer the words:
+
+- a rule for some files that was made to hold always is told as changed once; before, it was told again at every later change of the configuration;
+- a file of instructions for every project that is added while the conversation works in a named Workspace is listed as one for every project; before, it was listed as the Workspace's;
+- the model reads no more lines of keys: `<activated_rules keys=…>` and `<removed_rules keys=…>` are gone, `rules_changed` says of a file of instructions where it holds, and a path with an `&` stands as it is;
+- a conversation from before is told its workspace context and its tools once more at its next message, and its earlier replies list no rules.
+
+Breaking Go API change. The package `harness/wording` is new: `Text` is what a model reads in pieces, `Tell` writes a piece with its `Fact`, and `Facts` reads those of a notice. `postoffice.Letter.Text` and the texts of `registry.Snapshot` are a `wording.Text`, where they were strings, and `postoffice.InstructionsChange` has a `Layer`. An update of the workspace context is built with `postoffice.WorkspaceUpdate`. The functions of `harness/contract` that wrote and read the text of a letter are gone, and only the kinds of the letters and `RuleKey` stay there.
+
 Rules and skills are read by one reader of the lines between the two `---`:
 
 - a skill may have a description over several lines, a byte order mark, blank lines first, and a nested field called `name`; each was misread or lost the skill;

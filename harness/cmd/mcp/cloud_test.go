@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/cmd/mcp"
 	"github.com/jinhuang712/gotato/harness/cmd/mcp/mcppool"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/harness/sandbox"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -144,7 +145,7 @@ func TestPodsShareTheMCPServersOfAStore(t *testing.T) {
 	}
 	completed(t, podB, session.ID)
 	requests := second.Requests()
-	if got := serverTools(requests[0]); !slices.Equal(got, []string{"crm.lookup"}) {
+	if got := offertest.OfServers(requests[0]); !slices.Equal(got, []string{"crm.lookup"}) {
 		t.Errorf("on the second pod the model is told of %q, want the store's server", got)
 	}
 	if got := resultOf(requests[1], "two"); got != "ran: acct-2" || calls.Load() != 2 {

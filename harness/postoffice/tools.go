@@ -1,12 +1,12 @@
 package postoffice
 
 import (
-	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -19,7 +19,6 @@ const (
 	externalToolsText = "These tools come from MCP servers. Run one with call, by its name and with the arguments its definition asks for."
 	changedToolsText  = "The tools you run with call changed during this conversation. These are new or have a new definition:"
 	goneToolsText     = "Tools you can run with call no longer: "
-	nameSeparator     = ", "
 )
 
 // Offer is one thing a model reaches with call, as a notice tells of it: a tool
@@ -32,7 +31,7 @@ type Offer struct {
 }
 
 // GroupOffer is the Offer of a group whose tools the model looks up with pick.
-// about goes on from the name, which ends at the first space of the line.
+// about goes on from the name.
 func GroupOffer(name, about string) Offer {
 	return Offer{Name: name + GroupMark, Line: "- " + name + " " + about}
 }
@@ -58,7 +57,7 @@ func (s OfferScope) holds(name string) bool {
 // ToolsOffered builds the letter that brings a model from the offers of scope it
 // was told of to those of now. It reports false when nothing differs.
 func ToolsOffered(sessionID string, scope OfferScope, told map[string]string, now []Offer) (Letter, bool) {
-	var fresh, lines []string
+	var fresh, lines []wording.Text
 	gone := map[string]bool{}
 	for name := range told {
 		if scope.holds(name) {
@@ -69,20 +68,28 @@ func ToolsOffered(sessionID string, scope OfferScope, told map[string]string, no
 	for _, offer := range now {
 		delete(gone, offer.Name)
 		if told[offer.Name] != offer.Line {
-			fresh = append(fresh, offer.Line)
+			fresh = append(fresh, wording.Tell(wording.Fact{Tool: &wording.Tool{Name: offer.Name}}, offer.Line))
 		}
 	}
 	if len(fresh) == 0 && len(gone) == 0 {
 		return Letter{}, false
 	}
 	if len(fresh) > 0 {
-		lines = append(lines, openingOf(scope, known))
+		lines = append(lines, wording.Plain(openingOf(scope, known)))
 		lines = append(lines, fresh...)
 	}
 	if len(gone) > 0 {
-		lines = append(lines, goneToolsText+strings.Join(slices.Sorted(maps.Keys(gone)), nameSeparator))
+		lines = append(lines, goneLine(slices.Sorted(maps.Keys(gone))))
 	}
-	return Letter{SessionID: sessionID, Kind: LetterToolsOffered, Text: strings.Join(lines, "\n")}, true
+	return Letter{SessionID: sessionID, Kind: LetterToolsOffered, Text: wording.Join("\n", lines...)}, true
+}
+
+func goneLine(names []string) wording.Text {
+	told := make([]wording.Text, len(names))
+	for i, name := range names {
+		told[i] = wording.Tell(wording.Fact{Tool: &wording.Tool{Name: name, Gone: true}}, name)
+	}
+	return wording.Join("", wording.Plain(goneToolsText), wording.Join(", ", told...))
 }
 
 func openingOf(scope OfferScope, known bool) string {
@@ -101,8 +108,14 @@ func openingOf(scope OfferScope, known bool) string {
 func ToldOffers(messages []models.Message) map[string]string {
 	told := map[string]string{}
 	for _, message := range messages {
-		if tellsOfTools(message) {
-			readOffers(told, models.TextOf(message))
+		for fact, line := range wording.Facts(message) {
+			switch tool := fact.Tool; {
+			case tool == nil:
+			case tool.Gone:
+				delete(told, tool.Name)
+			default:
+				told[tool.Name] = line
+			}
 		}
 	}
 	return told
@@ -113,62 +126,18 @@ func ToldOffers(messages []models.Message) map[string]string {
 // stay where they are. pending are the notices that wait for the next request.
 func OfferSizes(messages []models.Message, pending []core.PendingNotice) map[string]int {
 	sizes := map[string]int{}
-	add := func(text string) {
-		for line := range strings.Lines(text) {
-			if name := offerOf(strings.TrimRight(line, "\n")); name != "" {
-				sizes[name] += len(line)
+	add := func(message models.Message) {
+		for fact, line := range wording.Facts(message) {
+			if fact.Tool != nil && !fact.Tool.Gone {
+				sizes[fact.Tool.Name] += len(line)
 			}
 		}
 	}
 	for _, message := range messages {
-		if tellsOfTools(message) {
-			add(models.TextOf(message))
-		}
+		add(message)
 	}
 	for _, notice := range pending {
-		if tellsOfTools(notice.Message) {
-			add(models.TextOf(notice.Message))
-		}
+		add(notice.Message)
 	}
 	return sizes
-}
-
-func tellsOfTools(message models.Message) bool {
-	return message.Role == models.RoleNotice && message.Notice != nil && message.Notice.Kind == LetterToolsOffered
-}
-
-func readOffers(told map[string]string, text string) {
-	for line := range strings.Lines(text) {
-		readOffer(told, strings.TrimRight(line, "\n"))
-	}
-}
-
-// readOffer applies one line of a notice to told.
-func readOffer(told map[string]string, line string) {
-	if names, gone := strings.CutPrefix(line, goneToolsText); gone {
-		// A name may hold the comma that stands between two, so the line is searched for names, not cut.
-		maps.DeleteFunc(told, func(name, _ string) bool {
-			return strings.Contains(nameSeparator+names+nameSeparator, nameSeparator+name+nameSeparator)
-		})
-		return
-	}
-	if name := offerOf(line); name != "" {
-		told[name] = line
-	}
-}
-
-// offerOf is the name of the offer a line of a notice tells of, and empty for
-// any other line.
-func offerOf(line string) string {
-	if group, ok := strings.CutPrefix(line, "- "); ok {
-		name, _, _ := strings.Cut(group, " ")
-		return name + GroupMark
-	}
-	var definition struct {
-		Name string `json:"name"`
-	}
-	if strings.HasPrefix(line, "{") && json.Unmarshal([]byte(line), &definition) == nil {
-		return definition.Name
-	}
-	return ""
 }

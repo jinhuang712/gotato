@@ -8,6 +8,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -162,15 +163,18 @@ func SegmentClosed(sessionID string, segment int, ledger timeline.Ledger, tasks 
 	if len(said) == 0 {
 		return Letter{}, false
 	}
-	return Letter{SessionID: sessionID, Kind: LetterSegmentClosed, Text: closingOf(segment) + strings.Join(said, " ")}, true
+	text := fmt.Sprintf("Segment %d closed. %s", segment, strings.Join(said, " "))
+	return Letter{SessionID: sessionID, Kind: LetterSegmentClosed, Text: wording.Tell(wording.Fact{Segment: segment}, text)}, true
 }
-
-// closingOf begins the letter of the Segment.
-func closingOf(number int) string { return fmt.Sprintf("Segment %d closed. ", number) }
 
 // TellsOfSegment reports whether a notice is the letter of the Segment.
 func TellsOfSegment(notice models.Message, number int) bool {
-	return isLetter(notice, LetterSegmentClosed) && strings.HasPrefix(models.TextOf(notice), closingOf(number))
+	for fact := range wording.Facts(notice) {
+		if fact.Segment == number {
+			return true
+		}
+	}
+	return false
 }
 
 // isLetter reports whether message is a notice of the kind.
@@ -215,13 +219,34 @@ func ModelChanged(sessionID, wrote, now string) (Letter, bool) {
 	text := "The model answering this conversation changed from " + wrote + " to " + now +
 		". The replies above were written by " + wrote + ", which was shown the results of its tool calls in full; " +
 		"a result may be shown differently now."
-	return Letter{SessionID: sessionID, Kind: LetterModelChanged, Text: text}, true
+	return Letter{SessionID: sessionID, Kind: LetterModelChanged, Text: wording.Plain(text)}, true
 }
 
 // WorkspaceContext builds the append-only Session context notice carrying the
 // workspace binding, rules, folder instructions, and skill catalog.
-func WorkspaceContext(sessionID, content string) Letter {
-	return Letter{SessionID: sessionID, Kind: LetterWorkspaceContext, Text: content}
+func WorkspaceContext(sessionID string, whole wording.Text) Letter {
+	return Letter{SessionID: sessionID, Kind: LetterWorkspaceContext, Text: whole}
+}
+
+// WorkspaceUpdate builds the notice that gives parts of the workspace context
+// anew, and not the whole.
+func WorkspaceUpdate(sessionID string, parts ...wording.Text) Letter {
+	// [CONTRACT] an update says that it is one, so nothing takes it for a whole workspace context.
+	text := wording.Join("\n", wording.Tell(wording.Fact{Update: true}, "<workspace_delta>"), wording.Join("\n\n", parts...), wording.Plain("</workspace_delta>"))
+	return Letter{SessionID: sessionID, Kind: LetterWorkspaceContext, Text: text}
+}
+
+// WholeWorkspaceContext reports whether message is a notice that gives all of
+// the workspace context, which names the place of the Session.
+func WholeWorkspaceContext(message models.Message) bool {
+	placed := false
+	for fact := range wording.Facts(message) {
+		if fact.Update {
+			return false
+		}
+		placed = placed || fact.Place != nil
+	}
+	return placed
 }
 
 // SkillChange is one change of the skills a model knows of: a skill that became
@@ -247,15 +272,15 @@ func SkillsChanged(sessionID string, changes []SkillChange) (Letter, bool) {
 			text += "\n- " + skillSentence(change)
 		}
 	}
-	return Letter{SessionID: sessionID, Kind: LetterSkillChanged, Text: text}, true
+	return Letter{SessionID: sessionID, Kind: LetterSkillChanged, Text: wording.Plain(text)}, true
 }
 
 func skillSentence(c SkillChange) string {
-	name := contract.OneLine(c.Name)
+	name := wording.OneLine(c.Name)
 	if c.Kind != ChangeAdded {
 		return "The skill " + name + " was " + string(c.Kind) + " after you loaded it, so its text above is out of date."
 	}
-	return "The skill " + name + " is now available: " + ended(contract.OneLine(c.Description)) +
+	return "The skill " + name + " is now available: " + ended(wording.OneLine(c.Description)) +
 		" Load it before you follow it, with call and no arguments, as " + contract.SkillTool(name) + "."
 }
 
@@ -282,7 +307,7 @@ func RunStopped(ended core.RunEnded) (Letter, bool) {
 	if ended.Status != core.RunStatusCanceled {
 		return Letter{}, false
 	}
-	return Letter{SessionID: string(ended.SessionID), Kind: LetterRunStopped, Text: runStoppedText}, true
+	return Letter{SessionID: string(ended.SessionID), Kind: LetterRunStopped, Text: wording.Plain(runStoppedText)}, true
 }
 
 // sessionRewoundText is what a model reads after the conversation went back:
@@ -303,7 +328,7 @@ func SessionRewound(sessionID string, kept uint64, waiting []core.PendingNotice,
 	if waits || !toolRanAfter(events, kept) {
 		return Letter{}, false
 	}
-	return Letter{SessionID: sessionID, Kind: LetterSessionRewound, Text: sessionRewoundText}, true
+	return Letter{SessionID: sessionID, Kind: LetterSessionRewound, Text: wording.Plain(sessionRewoundText)}, true
 }
 
 // toolRanAfter reports whether a tool ran after the Event kept: a call that

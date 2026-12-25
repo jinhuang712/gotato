@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 )
 
 // Named is a named Workspace as the registry reads it. A named Workspace is a
@@ -29,13 +30,15 @@ type NamedFolder struct {
 	Missing bool
 }
 
-// workspaceSection is the block of a named Workspace: where the work is, where
-// commands start, and what the directory dir is for.
-func workspaceSection(dir string, n *Named) string {
-	return contract.NamedPlace(n.Name, dir, workOf(n), contract.Inline(dir)+" holds only the Workspace's settings, which are "+
-		contract.WorkspaceFile+" (its name and folders), "+contract.InstructionsFile+" (its rules) and "+
-		contract.FolderSettingsDir+"/"+contract.SkillsDir+" (its skills). No file of the work belongs there. "+
-		"Change the settings only when the person asks; a change counts from the person's next message.")
+// aboutNamed says of a named Workspace where the work is, where commands start,
+// and what the directory dir is for.
+func aboutNamed(dir string, n *Named) string {
+	dir = wording.Inline(dir)
+	return workOf(n) + "\nCommands start in " + dir + ", so name files by absolute paths. " +
+		dir + " holds only the Workspace's settings, which are " +
+		contract.WorkspaceFile + " (its name and folders), " + contract.InstructionsFile + " (its rules) and " +
+		contract.FolderSettingsDir + "/" + contract.SkillsDir + " (its skills). No file of the work belongs there. " +
+		"Change the settings only when the person asks; a change counts from the person's next message."
 }
 
 // workOf says where the work of a named Workspace is.
@@ -43,13 +46,13 @@ func workOf(n *Named) string {
 	if len(n.Folders) == 0 {
 		none := "No folder is bound to it."
 		if n.Home != "" {
-			none += " A file the person should find goes into their home folder, " + contract.Inline(n.Home) + "."
+			none += " A file the person should find goes into their home folder, " + wording.Inline(n.Home) + "."
 		}
 		return none
 	}
 	lines := []string{"The work is in these folders:"}
 	for _, f := range n.Folders {
-		line := "- " + contract.Inline(f.Dir)
+		line := "- " + wording.Inline(f.Dir)
 		if f.Missing {
 			line += " (not there now)"
 		}

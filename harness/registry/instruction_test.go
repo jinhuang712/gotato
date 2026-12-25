@@ -14,7 +14,7 @@ func TestEmptyLayersGiveTheFixedInstruction(t *testing.T) {
 	snap := current(t, l.registry(), l.workspace)
 	wantGlobal := preamble + "\n\n" + collaborationSection + "\n\n" + toolsSection + "\n\n" + rulesSection + "\n\n" + environmentSection()
 	wantWorkspace := "<workspace>\n" + l.workspace + "\n</workspace>"
-	if snap.Instruction != wantGlobal || snap.WorkspaceContext != wantWorkspace {
+	if snap.Instruction != wantGlobal || snap.WorkspaceContext.String() != wantWorkspace {
 		t.Errorf("instruction =\n%s\nworkspace =\n%s\nwant\n%s\n---\n%s", snap.Instruction, snap.WorkspaceContext, wantGlobal, wantWorkspace)
 	}
 	if len(snap.InstructionFiles)+len(snap.Skills)+len(snap.Folders)+len(snap.Problems) != 0 {
@@ -101,7 +101,7 @@ func TestInstructionWithoutSubagentsOmitsCollaboration(t *testing.T) {
 // rendered combines the global instruction and the per-workspace session
 // context, matching the golden layout of a plain folder.
 func rendered(snap *Snapshot) string {
-	return snap.Instruction + "\n\n" + snap.WorkspaceContext
+	return snap.Instruction + "\n\n" + snap.WorkspaceContext.String()
 }
 
 // The ContextBuilder tells a Session of subagents only when it has them, with a

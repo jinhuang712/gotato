@@ -6,6 +6,8 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // RuleState says what became of a Rule since the reply before.
@@ -42,6 +44,8 @@ type Rule struct {
 	Text  string
 	State RuleState
 
+	// key is what the harness tells it from every other by.
+	key string
 	// at is the number of the Event that gave it.
 	at uint64
 	// closed says a compaction took it out of the Context.
@@ -86,74 +90,70 @@ func (w *ruleWatch) byModel(item *Item) {
 
 // ruleNotice folds in a notice that gives the model its rules or says where
 // it works. It reports whether kind is of one.
-func (s *State) ruleNotice(kind, text string) bool {
-	if !s.rules.notice(kind, text, s.head) {
+func (s *State) ruleNotice(kind string, message models.Message) bool {
+	switch kind {
+	case contract.LetterWorkspaceContext, contract.LetterRulesActivated, contract.LetterRulesChanged:
+	default:
 		return false
 	}
+	s.rules.notice(kind, message, s.head)
 	s.past.given = append(s.past.given, s.rules.given)
 	return true
 }
 
-// notice folds in the notice of the Event number, as ruleNotice says.
-func (w *ruleWatch) notice(kind, text string, number uint64) bool {
+// notice folds in the facts of a notice of the kind, that of the Event number.
+func (w *ruleWatch) notice(kind string, message models.Message, number uint64) {
 	next := given{number: number, rules: slices.Clone(w.given.rules), out: slices.Clone(w.given.out), place: w.given.place}
-	switch kind {
-	case contract.LetterWorkspaceContext:
-		w.moveTo(&next, text)
-		if rules, _ := rulesIn(text); !contract.IsWorkspaceDelta(text) {
-			w.giveAll(&next, rules)
+	var rules []Rule
+	// A workspace context gives all the rules that always hold, unless it is an update.
+	whole := kind == contract.LetterWorkspaceContext
+	for fact, text := range wording.Facts(message) {
+		switch {
+		case fact.Update:
+			whole = false
+		case fact.Place != nil:
+			w.moveTo(&next, Place(*fact.Place))
+		case fact.Rule == nil:
+		case fact.Rule.Gone:
+			w.drop(&next, slices.IndexFunc(next.rules, func(r Rule) bool { return r.key == fact.Rule.Key }))
+		default:
+			rules = append(rules, ruleOf(*fact.Rule, text))
 		}
-	case contract.LetterRulesActivated:
-		rules, _ := rulesIn(text)
-		w.give(&next, rules)
-	case contract.LetterRulesChanged:
-		rules, rest := rulesIn(text)
-		for _, key := range contract.RemovedRuleKeys(text) {
-			w.drop(&next, next.withKey(key))
-		}
-		for _, path := range contract.RemovedInstructions(rest) {
-			w.drop(&next, next.withPath(path))
-		}
-		w.give(&next, rules)
-	default:
-		return false
 	}
+	if whole {
+		w.dropOthers(&next, rules)
+	}
+	w.give(&next, rules)
 	w.given = next
-	return true
 }
 
-// moveTo notes the place text names, on the person's last message when it is
-// another than before.
-func (w *ruleWatch) moveTo(g *given, text string) {
-	folder, name, ok := contract.PlaceIn(text)
-	if !ok {
-		return
-	}
-	place := &Place{Folder: folder, Name: name}
+func ruleOf(fact wording.Rule, text string) Rule {
+	return Rule{key: fact.Key, Slug: fact.Slug, Layer: fact.Layer, Path: fact.Path, Paths: fact.Paths, Text: strings.TrimSpace(text)}
+}
+
+// moveTo notes that the Session works at place, on the person's last message
+// when it is another than before.
+func (w *ruleWatch) moveTo(g *given, place Place) {
 	if g.place != nil && g.place.Folder != place.Folder && w.asked != nil {
-		w.asked.Moved = place
+		w.asked.Moved = &place
 	}
-	g.place = place
+	g.place = &place
 }
 
-// giveAll gives rules, which are all that always hold now: another that did is
-// dropped.
-func (w *ruleWatch) giveAll(g *given, rules []Rule) {
+// dropOthers drops the rules that always held and are none of rules, which are
+// all that do now.
+func (w *ruleWatch) dropOthers(g *given, rules []Rule) {
 	for i, old := range slices.Backward(g.rules) {
 		if len(old.Paths) == 0 && !slices.ContainsFunc(rules, old.same) {
 			w.drop(g, i)
 		}
 	}
-	w.give(g, rules)
 }
 
 // give adds rules, or puts them in the place of what they were before.
 func (w *ruleWatch) give(g *given, rules []Rule) {
 	for _, r := range rules {
 		r.at = g.number
-		if r.Layer == "" {
-			r.Layer = layerOf(r.Path, g.place)
-		}
 		if i := slices.IndexFunc(g.rules, r.same); i >= 0 {
 			r.State = w.since(g.rules[i], r)
 			g.rules[i] = r
@@ -272,57 +272,4 @@ func (r Rule) same(o Rule) bool {
 		return r.Path == o.Path
 	}
 	return r.Slug == o.Slug && r.Layer == o.Layer
-}
-
-// withKey is the index of the rule a key names as "layer:source:slug", or -1.
-// The source is the folder its file is under: of two such files, the nearer
-// one is the source's own, and the other of a folder inside it.
-func (g *given) withKey(key string) int {
-	name, ok := contract.ParseRuleKey(key)
-	if !ok {
-		return -1
-	}
-	at := -1
-	for i, r := range g.rules {
-		if r.Slug != name.Slug || r.Layer != name.Layer || !isUnder(name.Source, r.Path) {
-			continue
-		}
-		if at < 0 || len(r.Path) < len(g.rules[at].Path) {
-			at = i
-		}
-	}
-	return at
-}
-
-// separators are those of a path on any system, since a Client may read a
-// Session of another machine.
-const separators = `/\`
-
-// isUnder reports whether the file at path may be one of source's: a source
-// that is no folder, as a store of rules names itself, is told by no path.
-func isUnder(source, path string) bool {
-	if path == "" || !strings.ContainsAny(source, separators) {
-		return true
-	}
-	rest, ok := strings.CutPrefix(path, strings.TrimRight(source, separators))
-	return ok && strings.IndexAny(rest, separators) == 0
-}
-
-// withPath is the index of the file of instructions at path, or -1.
-func (g *given) withPath(path string) int {
-	return slices.IndexFunc(g.rules, func(r Rule) bool { return r.Slug == "" && r.Path == path })
-}
-
-// layerOf is where a file of instructions holds that does not say so itself:
-// one in the Session's folder or over it belongs to the folder.
-// [LIMITATION] a file of a named Workspace may be in any folder it binds, so one for every Session that comes while the Session works there is taken for the Workspace's.
-func layerOf(path string, place *Place) string {
-	if place == nil || place.Folder == "" {
-		return contract.RuleScopeGlobal
-	}
-	end := strings.LastIndexAny(path, separators)
-	if place.Name != "" || end > 0 && isUnder(path[:end], place.Folder+separators[:1]) {
-		return contract.RuleScopeWorkspace
-	}
-	return contract.RuleScopeGlobal
 }

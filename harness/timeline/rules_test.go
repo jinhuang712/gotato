@@ -2,42 +2,57 @@ package timeline_test
 
 import (
 	"fmt"
+	"maps"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/timeline"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
-// The texts of the notices as the harness writes them. The package postoffice
-// tests that a State reads its letters.
-const (
-	inAlpha     = "<workspace>\n/w/alpha\n</workspace>"
-	toBeta      = "<workspace_delta>\n<workspace>\n/w/beta\n</workspace>\n</workspace_delta>"
-	ownerRule   = `<rule id="owner" layer="workspace" required="true" priority="normal" path="/w/alpha/.gotato/rules/owner.md" paths="**/*.py,**/*.pyi">Start with an owner line.</rule>`
-	shortRule   = `<rule id="short" layer="workspace" required="true" priority="normal" path="/w/alpha/.gotato/rules/short.md">Keep it short.</rule>`
-	shorterRule = `<rule id="short" layer="workspace" required="true" priority="normal" path="/w/alpha/.gotato/rules/short.md">Keep it shorter.</rule>`
-	emojiRule   = "<rule id=\"emoji\" layer=\"global\" required=\"true\" priority=\"high\" path=\"/g/rules/emoji.md\">\nNo emoji.\n\nNone at all.\n</rule>"
+// What a notice tells, as the harness writes it. The package postoffice tests
+// that its letters tell the same facts.
+var (
+	inAlpha     = worksIn("/w/alpha", "")
+	toBeta      = update(worksIn("/w/beta", ""))
+	ownerRule   = rule("owner", "Start with an owner line.", "**/*.py", "**/*.pyi")
+	shortRule   = rule("short", "Keep it short.")
+	shorterRule = rule("short", "Keep it shorter.")
+	emojiRule   = wording.Tell(wording.Fact{Rule: &wording.Rule{Key: "global:/g:emoji", Slug: "emoji", Layer: "global", Path: "/g/rules/emoji.md"}}, "No emoji.\n\nNone at all.\n")
 )
 
-func activated(rules ...string) string {
-	return contract.ActivatedRules(nil, "Path-scoped rules activated for /w/alpha/a.py:\n"+strings.Join(rules, "\n"))
+func worksIn(folder, name string) wording.Text {
+	return wording.Tell(wording.Fact{Place: &wording.Place{Folder: folder, Name: name}}, "A place.")
 }
 
-func changed(rule string) string {
-	return "The rule short (workspace, /w/alpha/.gotato/rules/short.md) was changed during this conversation.\n" + rule
+// rule gives a rule of the folder /w/alpha.
+func rule(slug, text string, paths ...string) wording.Text {
+	return ruleOf("workspace", "/w/alpha", slug, text, paths...)
 }
 
-func removed(keys ...string) string {
-	return "Multiple rules were updated during this conversation.\n" + contract.RemovedRules(keys)
+func ruleOf(layer, folder, slug, text string, paths ...string) wording.Text {
+	return wording.Tell(wording.Fact{Rule: &wording.Rule{
+		Key: contract.RuleKey(layer, folder, slug), Slug: slug, Layer: layer, Path: folder + "/.gotato/rules/" + slug + ".md", Paths: paths,
+	}}, text)
 }
 
-func withRules(rules ...string) string {
-	return inAlpha + "\n\n<user_rules>\nFollow these rules.\n<required_rules>\n" + strings.Join(rules, "\n") + "\n</required_rules>\n</user_rules>"
+// file gives a file of instructions.
+func file(layer, path, text string) wording.Text {
+	return wording.Tell(wording.Fact{Rule: &wording.Rule{Key: path, Layer: layer, Path: path}}, text)
 }
+
+func gone(key string) wording.Text {
+	return wording.Tell(wording.Fact{Rule: &wording.Rule{Key: key, Gone: true}}, "It was removed.")
+}
+
+func update(parts ...wording.Text) wording.Text {
+	return notice(append([]wording.Text{wording.Tell(wording.Fact{Update: true}, "An update.")}, parts...)...)
+}
+
+func notice(parts ...wording.Text) wording.Text { return wording.Join("\n", parts...) }
 
 // scoped plays Runs whose notices give the model rules.
 type scoped struct {
@@ -48,21 +63,27 @@ type scoped struct {
 
 func (k *scoped) add(events ...core.Event) { k.events = append(k.events, events...) }
 
-func (k *scoped) notice(kind, text string) {
+func (k *scoped) notice(kind string, text wording.Text) {
 	k.n++
 	k.add(core.NoticeCommitted{Header: k.q.stored(), Message: models.Message{
 		ID: models.MessageID(fmt.Sprintf("n%d", k.n)), Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: kind},
-		Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: text}},
+		Parts: text,
 	}})
 }
 
+// letter is a notice that comes with a message.
+type letter struct {
+	kind string
+	text wording.Text
+}
+
 // asks starts a Run with a message, after which its notices come.
-func (k *scoped) asks(text string, notices ...[2]string) {
+func (k *scoped) asks(text string, notices ...letter) {
 	k.q.run = models.RunID("run-" + text)
 	k.add(core.RunStarted{Header: k.q.stored()},
 		core.MessageCommitted{Header: k.q.stored(), Message: userMsg(models.MessageID("u-"+text), text), Source: core.MessageSourcePrompt})
 	for _, n := range notices {
-		k.notice(n[0], n[1])
+		k.notice(n.kind, n.text)
 	}
 }
 
@@ -115,18 +136,18 @@ const (
 // notice of rules is no item of the conversation.
 func TestAReplyHasTheRulesItWasGiven(t *testing.T) {
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, withRules(emojiRule)})
+	k.asks("1", letter{inContext, notice(inAlpha, emojiRule)})
 	k.says("one")
-	k.notice(activates, activated(ownerRule))
+	k.notice(activates, ownerRule)
 	k.says("two")
 	k.ends(core.RunStatusCompleted)
-	k.asks("2", [2]string{rulesChanged, changed(shortRule)})
+	k.asks("2", letter{rulesChanged, shortRule})
 	k.says("three")
 	k.ends(core.RunStatusCompleted)
-	k.asks("3", [2]string{rulesChanged, changed(shorterRule)})
+	k.asks("3", letter{rulesChanged, shorterRule})
 	k.says("four")
 	k.ends(core.RunStatusCompleted)
-	k.asks("4", [2]string{rulesChanged, removed(shortKey)})
+	k.asks("4", letter{rulesChanged, gone(shortKey)})
 	k.says("five")
 	k.ends(core.RunStatusCompleted)
 	k.asks("5")
@@ -154,28 +175,24 @@ func TestAReplyHasTheRulesItWasGiven(t *testing.T) {
 	}
 }
 
-// A file of instructions is one rule, whose text may hold anything, also what
-// looks like a rule.
+// A file of instructions is one rule, whose text may hold anything.
 func TestAFileOfInstructionsIsOneRule(t *testing.T) {
-	file := "# How to work\n\n" + shortRule + "\n- The rules in /w/alpha/AGENTS.md were removed and no longer apply."
+	const kind, ours = "/g/AGENTS.md", "/w/alpha/AGENTS.md"
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, inAlpha + "\n\n<instructions layer=\"global\" path=\"/g/AGENTS.md\">Be kind.</instructions>\n" +
-		"<instructions layer=\"workspace\" path=\"/w/alpha/AGENTS.md\">\n" + file + "\n</instructions>"})
+	k.asks("1", letter{inContext, notice(inAlpha, file("global", kind, "Be kind."), file("workspace", ours, "# How to work\n\n- Slowly."))})
 	k.says("one")
 	k.ends(core.RunStatusCompleted)
-	k.asks("2", [2]string{rulesChanged, "The rules in /w/alpha/AGENTS.md were removed during this conversation. " +
-		"The replies above were given the earlier rules, which said something else. Those rules no longer apply."})
+	k.asks("2", letter{rulesChanged, gone(ours)})
 	k.says("two")
 	k.ends(core.RunStatusCompleted)
-	k.asks("3", [2]string{rulesChanged, "Multiple rules were updated during this conversation.\n- The rules in /g/AGENTS.md were removed and no longer apply.\n" +
-		"- The rules in /w/alpha/AGENTS.md were added:\n<instructions path=\"/w/alpha/AGENTS.md\">\nBe quick.\n</instructions>"})
+	k.asks("3", letter{rulesChanged, notice(gone(kind), file("workspace", ours, "Be quick."))})
 	k.says("three")
 	s := fold(k.events)
 
-	wantGiven(t, s, "one", "/g/AGENTS.md", "/w/alpha/AGENTS.md")
-	wantGiven(t, s, "two", "/g/AGENTS.md", "/w/alpha/AGENTS.md dropped")
-	wantGiven(t, s, "three", "/g/AGENTS.md dropped", "/w/alpha/AGENTS.md new")
-	if got := s.Items()[1].Rules[1].Text; got != file {
+	wantGiven(t, s, "one", kind, ours)
+	wantGiven(t, s, "two", kind, ours+" dropped")
+	wantGiven(t, s, "three", kind+" dropped", ours+" new")
+	if got := s.Items()[1].Rules[1].Text; got != "# How to work\n\n- Slowly." {
 		t.Errorf("the file reads as %q", got)
 	}
 	last := s.Items()[len(s.Items())-1].Rules[1]
@@ -188,25 +205,22 @@ func TestAFileOfInstructionsIsOneRule(t *testing.T) {
 // message, and the rules of the folder before are left behind there.
 func TestAChangeOfFolderIsToldOnTheMessage(t *testing.T) {
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, withRules(emojiRule, shortRule)})
+	k.asks("1", letter{inContext, notice(inAlpha, emojiRule, shortRule)})
 	k.says("one")
 	k.ends(core.RunStatusCompleted)
-	k.asks("2", [2]string{inContext, toBeta}, [2]string{rulesChanged, removed(shortKey)})
+	k.asks("2", letter{inContext, toBeta}, letter{rulesChanged, gone(shortKey)})
 	k.says("two")
 	k.ends(core.RunStatusCompleted)
-	k.asks("3", [2]string{inContext, "<workspace_delta>\n<folder_instructions>\nNone.\n</folder_instructions>\n</workspace_delta>"})
+	k.asks("3", letter{inContext, update(wording.Plain("No folder below has instructions."))})
 	k.says("three")
 	k.ends(core.RunStatusCompleted)
-	k.asks("4", [2]string{inContext, "<workspace_delta>\n<workspace>\nWorkspace: Taxes &lt;2026&gt;\nThe work is in these folders:\n- /w/a\n" +
-		"Commands start in /g/ws/t1, so name files by absolute paths. More.\n</workspace>\n</workspace_delta>"})
+	k.asks("4", letter{inContext, update(worksIn("/g/ws/t1", "Taxes <2026>"))})
 	k.says("four")
 	k.ends(core.RunStatusCompleted)
-	k.asks("5", [2]string{inContext, "<workspace_delta>\n<workspace>\nWorkspace: Taxes\nThe work is in these folders:\n- /w/a\n" +
-		"Commands start in /g/ws/t1, so name files by absolute paths. More.\n</workspace>\n</workspace_delta>"})
+	k.asks("5", letter{inContext, update(worksIn("/g/ws/t1", "Taxes"))})
 	k.says("five")
 	k.ends(core.RunStatusCompleted)
-	k.asks("6", [2]string{inContext, "<workspace_delta>\n<workspace>\nUnbound conversation (no project folder or named Workspace assigned yet).\n" +
-		"Default working directory: /g/workspace\n</workspace>\n</workspace_delta>"})
+	k.asks("6", letter{inContext, update(worksIn("", ""))})
 	k.says("six")
 	s := fold(k.events)
 
@@ -228,7 +242,7 @@ func TestAChangeOfFolderIsToldOnTheMessage(t *testing.T) {
 // without being called new.
 func TestACompactionTakesOutARuleForSomeFiles(t *testing.T) {
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, withRules(shortRule)}, [2]string{activates, activated(ownerRule)})
+	k.asks("1", letter{inContext, notice(inAlpha, shortRule)}, letter{activates, ownerRule})
 	k.says("one")
 	k.ends(core.RunStatusCompleted)
 	k.asks("2")
@@ -237,12 +251,12 @@ func TestACompactionTakesOutARuleForSomeFiles(t *testing.T) {
 	k.add(core.CompactionStarted{Header: k.q.stored()},
 		core.SegmentClosed{Header: k.q.stored(), Segment: core.Segment{Number: 1, Source: core.SegmentSource{FromNumber: 1, ToNumber: end}}},
 		core.CompactionEnded{Header: k.q.stored(), Compaction: &core.Compaction{Segment: 1}})
-	k.notice(inContext, withRules(shortRule))
+	k.notice(inContext, notice(inAlpha, shortRule))
 	k.says("three")
 	k.ends(core.RunStatusCompleted)
 	k.asks("3")
 	k.says("four")
-	k.notice(activates, activated(ownerRule))
+	k.notice(activates, ownerRule)
 	k.says("five")
 	s := fold(k.events)
 
@@ -256,7 +270,7 @@ func TestACompactionTakesOutARuleForSomeFiles(t *testing.T) {
 // goes back to a point after the compaction.
 func TestGoingBackLeavesOutWhatACompactionTookOut(t *testing.T) {
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, withRules(shortRule)}, [2]string{activates, activated(ownerRule)})
+	k.asks("1", letter{inContext, notice(inAlpha, shortRule)}, letter{activates, ownerRule})
 	k.says("one")
 	k.add(core.SegmentClosed{Header: k.q.stored(), Segment: core.Segment{Number: 1, Source: core.SegmentSource{FromNumber: 1, ToNumber: k.q.number}}})
 	k.ends(core.RunStatusCompleted)
@@ -276,52 +290,46 @@ func TestGoingBackLeavesOutWhatACompactionTookOut(t *testing.T) {
 	wantGiven(t, s, "four", "short")
 }
 
-// A key names the rule of its own folder: not one of the same name in a folder
-// whose path starts the same, nor in a folder inside it.
+// Of two rules with one name in two folders, the one that was removed goes.
 func TestARemovedRuleIsTheOneOfItsFolder(t *testing.T) {
-	rule := func(folder string) string {
-		return fmt.Sprintf(`<rule id="style" layer="folder" required="true" priority="normal" path="%s/.gotato/rules/style.md">Style of %s.</rule>`, folder, folder)
-	}
-	for _, tc := range []struct {
-		name, source string
-		given        []string
-		dropped      string
-	}{
-		{"a path that starts the same", "/a/app", []string{rule("/a/app2"), rule("/a/app")}, "Style of /a/app."},
-		{"a folder inside it", "/a", []string{rule("/a/app"), rule("/a")}, "Style of /a."},
-		{"none of its folder", "/a/app", []string{rule("/a/app2")}, ""},
-		{"a store that is no folder", "policies", []string{rule("/a/app")}, "Style of /a/app."},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			k := &scoped{q: newSeq()}
-			k.asks("1", [2]string{inContext, withRules(tc.given...)})
-			k.says("one")
-			k.ends(core.RunStatusCompleted)
-			k.asks("2", [2]string{rulesChanged, removed("folder:" + tc.source + ":style")})
-			k.says("two")
-			items := fold(k.events).Items()
+	k := &scoped{q: newSeq()}
+	k.asks("1", letter{inContext, notice(inAlpha, ruleOf("folder", "/a/app", "style", "Inner."), ruleOf("folder", "/a", "style", "Outer."))})
+	k.says("one")
+	k.ends(core.RunStatusCompleted)
+	k.asks("2", letter{rulesChanged, notice(gone("folder:/a:style"), gone("folder:/b:style"))})
+	k.says("two")
+	items := fold(k.events).Items()
 
-			dropped := ""
-			for _, r := range items[len(items)-1].Rules {
-				if r.State == timeline.RuleDropped {
-					dropped += r.Text
-				}
-			}
-			if dropped != tc.dropped {
-				t.Errorf("the rule taken back is %q, want %q", dropped, tc.dropped)
-			}
-		})
+	states := map[string]timeline.RuleState{}
+	for _, r := range items[len(items)-1].Rules {
+		states[r.Text] = r.State
 	}
+	if want := (map[string]timeline.RuleState{"Inner.": timeline.RuleHeld, "Outer.": timeline.RuleDropped}); !maps.Equal(states, want) {
+		t.Errorf("the rules stand as %q, want %q", states, want)
+	}
+}
+
+// A rule whose file is reached another way, such as through a Workspace that
+// binds its folder, has another key and is the same rule.
+func TestARuleKeepsItsPlaceUnderAnotherKey(t *testing.T) {
+	k := &scoped{q: newSeq()}
+	k.asks("1", letter{inContext, notice(inAlpha, shortRule)})
+	k.says("one")
+	k.ends(core.RunStatusCompleted)
+	k.asks("2", letter{inContext, update(worksIn("/g/ws/t1", "Taxes"))},
+		letter{rulesChanged, notice(ruleOf("folder", "/w/alpha", "short", "Keep it short."), gone(shortKey))})
+	k.says("two")
+	wantGiven(t, fold(k.events), "two", "short")
 }
 
 // A Run that failed before it said anything told nobody of its rules, so the
 // next reply does.
 func TestARunThatSaidNothingLeavesItsRulesToTheNext(t *testing.T) {
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, withRules(emojiRule)})
+	k.asks("1", letter{inContext, notice(inAlpha, emojiRule)})
 	k.says("one")
 	k.ends(core.RunStatusCompleted)
-	k.asks("2", [2]string{rulesChanged, changed(shortRule)})
+	k.asks("2", letter{rulesChanged, shortRule})
 	k.ends(core.RunStatusFailed)
 	k.asks("3")
 	k.says("three")
@@ -331,18 +339,18 @@ func TestARunThatSaidNothingLeavesItsRulesToTheNext(t *testing.T) {
 // A Session that goes back is given the rules it had there.
 func TestGoingBackTakesTheRulesBack(t *testing.T) {
 	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, withRules(emojiRule, shortRule)})
+	k.asks("1", letter{inContext, notice(inAlpha, emojiRule, shortRule)})
 	k.says("one")
 	k.ends(core.RunStatusCompleted)
 	kept := k.q.number
-	k.asks("2", [2]string{inContext, toBeta}, [2]string{rulesChanged, removed(shortKey)})
+	k.asks("2", letter{inContext, toBeta}, letter{rulesChanged, gone(shortKey)})
 	k.says("two")
 	k.ends(core.RunStatusCompleted)
 	k.add(core.SessionRewound{Header: k.q.stored(), Before: "u-2", Kept: kept})
 	k.asks("3")
 	k.says("three")
 	k.ends(core.RunStatusCompleted)
-	k.asks("4", [2]string{inContext, toBeta}, [2]string{rulesChanged, removed(shortKey)})
+	k.asks("4", letter{inContext, toBeta}, letter{rulesChanged, gone(shortKey)})
 	k.says("four")
 	s := fold(k.events)
 
@@ -350,24 +358,5 @@ func TestGoingBackTakesTheRulesBack(t *testing.T) {
 	wantGiven(t, s, "four", "emoji", "short left")
 	if last := s.Items()[len(s.Items())-2]; last.Moved == nil || last.Moved.Folder != "/w/beta" {
 		t.Errorf("the message %q moved the Session to %+v", last.Text, last.Moved)
-	}
-}
-
-// A file of instructions of another system holds for its folder there.
-func TestAFileOfAnotherSystemBelongsToItsFolder(t *testing.T) {
-	k := &scoped{q: newSeq()}
-	k.asks("1", [2]string{inContext, "<workspace>\nC:\\w\n</workspace>"})
-	k.says("one")
-	k.ends(core.RunStatusCompleted)
-	k.asks("2", [2]string{rulesChanged, "The rules in C:\\w\\AGENTS.md were added during this conversation.\n<instructions path=\"C:\\w\\AGENTS.md\">\nText.\n</instructions>"})
-	k.says("two")
-	s := timeline.New()
-	for _, event := range k.events {
-		s.Apply(event)
-	}
-	items := s.Items()
-	rules := items[len(items)-1].Rules
-	if len(rules) != 1 || rules[0].Layer != contract.RuleScopeWorkspace {
-		t.Errorf("rules = %+v, want the one file, in the layer of the workspace", rules)
 	}
 }

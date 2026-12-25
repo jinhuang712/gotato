@@ -13,6 +13,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/harness/registry"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -41,7 +42,7 @@ func measureSharedPrefix(t *testing.T) (sharedBytes int, pct float64) {
 	}
 	opening := models.ModelRequest{Messages: child.Messages[:shared]}
 	for _, tool := range subagentTools {
-		if told(opening)[tool] == "" {
+		if offertest.Told(opening)[tool] == "" {
 			t.Fatalf("the %d opening messages a fresh child shares with its parent do not define %s", shared, tool)
 		}
 	}

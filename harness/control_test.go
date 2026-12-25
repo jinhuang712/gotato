@@ -11,6 +11,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -303,7 +304,7 @@ func TestControlIsOffWithSubagents(t *testing.T) {
 		}
 		r.completes(info.ID, contract.Prompt{Text: "hello"}, 1)
 		request, _ := model.LastRequest()
-		if defined := told(request)[contract.ToolControl] != ""; defined == off {
+		if defined := offertest.Told(request)[contract.ToolControl] != ""; defined == off {
 			t.Errorf("subagents off %v: the model is told of control: %v", off, defined)
 		}
 		if declared := toolNames(request.Tools); slices.Contains(declared, contract.ToolControl) {

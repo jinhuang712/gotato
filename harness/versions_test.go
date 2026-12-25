@@ -4,44 +4,57 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/registry"
+	"github.com/jinhuang712/gotato/harness/rules"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
-func TestAWorkspaceDeltaIsNoBaseline(t *testing.T) {
+func TestAWorkspaceUpdateIsNoBaseline(t *testing.T) {
 	t.Parallel()
-	const text = "<workspace>\n/wsB\n</workspace>"
-	now := runConfig{Snapshot: &registry.Snapshot{WorkspaceSection: text}, versions: versions{Workspace: "vB"}, context: text}
+	now := runConfig{Snapshot: &registry.Snapshot{WorkspaceSection: placeText("/wsB")}, versions: versions{Workspace: "vB"}, context: placeText("/wsB")}
 	given, _ := json.Marshal(versions{Workspace: "vA"})
 	encoded, _ := json.Marshal(now.versions)
-	tail := []models.Message{{
-		Role:   models.RoleNotice,
-		Notice: &models.NoticeInfo{Kind: postoffice.LetterWorkspaceContext},
-		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: "<workspace>\n/wsA\n</workspace>"}},
-	}}
-	plan := planConfigLetters("s1", string(given), string(encoded), tail, now)
+	whole := noticeOf(postoffice.WorkspaceContext("s1", placeText("/wsA")))
+	plan := planConfigLetters("s1", string(given), string(encoded), []models.Message{whole}, now)
 	if len(plan.required) != 1 || plan.required[0].Kind != postoffice.LetterWorkspaceContext {
 		t.Fatalf("required letters = %+v, want [workspace_context]", plan.required)
 	}
-	// The delta notice is explicitly tagged so compaction never mistakes it for
-	// a full baseline.
-	if !contract.IsWorkspaceDelta(plan.required[0].Text) {
-		t.Fatalf("delta notice is not marked as one:\n%s", plan.required[0].Text)
+	update := noticeOf(plan.required[0])
+	if got := lastFullWorkspaceContext([]models.Message{whole, update}); got != placeText("/wsA").String() {
+		t.Errorf("the whole context is read as %q, want that before the update", got)
 	}
-	deltaMsg := models.Message{
-		Role:   models.RoleNotice,
-		Notice: &models.NoticeInfo{Kind: postoffice.LetterWorkspaceContext},
-		Parts:  []models.ContentPart{{Kind: models.ContentKindText, Text: plan.required[0].Text}},
+	if got := lastFullWorkspaceContext([]models.Message{update}); got != "" {
+		t.Errorf("an update is taken for a whole context: %q", got)
 	}
-	if lastFullWorkspaceContext([]models.Message{deltaMsg}) != "" {
-		t.Fatal("lastFullWorkspaceContext mistook a workspace delta for a complete baseline")
+}
+
+// A rule for some files that holds for every file now is told as changed once,
+// although the letter that activated it stays in the Context.
+func TestAPromotedRuleIsToldOnce(t *testing.T) {
+	t.Parallel()
+	rule := rules.Rule{Key: contract.RuleKey("workspace", "/w", "go"), Slug: "go", Layer: rules.LayerWorkspace, Enabled: true, Body: "Use gofmt."}
+	scoped := rule
+	scoped.Paths = []string{"*.go"}
+	tail := []models.Message{noticeOf(postoffice.RulesActivated("s1", []string{"/w/a.go"}, []rules.Rule{scoped}))}
+	atomic := map[string]string{rule.Key: "v2"}
+	now := runConfig{Snapshot: &registry.Snapshot{Rules: []rules.Rule{rule}}, versions: versions{AtomicRules: atomic}}
+
+	change := configChange{id: "s1", tail: tail, before: versions{PathRules: map[string]string{rule.Key: "v1"}}, now: now}
+	letter, ok := change.ruleLetter()
+	if !ok || !strings.Contains(letter.Text.String(), "The rule go (workspace) was changed") {
+		t.Fatalf("the promoted rule is told as %q", letter.Text)
+	}
+	change.tail, change.before = append(tail, noticeOf(letter)), now.versions
+	if again, ok := change.ruleLetter(); ok {
+		t.Errorf("the rule is told again:\n%s", again.Text)
 	}
 }
 
@@ -61,8 +74,8 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 	}
 	now := &registry.Snapshot{
 		WorkspaceVersion: "vB",
-		WorkspaceSection: "<workspace>\n/wsB\n</workspace>",
-		WorkspaceContext: "<workspace>\n/wsB\n</workspace>",
+		WorkspaceSection: placeText("/wsB"),
+		WorkspaceContext: placeText("/wsB"),
 		SkillVersions:    map[string]string{"sk": "v2"},
 	}
 	givenBytes, _ := json.Marshal(before)
@@ -76,14 +89,13 @@ func TestNoteConfigChangeDeduplicatesPendingAndAdvancesRequiredWhenOptionalFails
 		sent = append(sent, req.Kind)
 		return host.NoticeResult{SessionID: req.SessionID}, nil
 	})
-	// Pre-populate a pending identical delta to verify deduplication on retry.
+	// Pre-populate a pending identical update to verify deduplication on retry.
 	given, err := r.h.configOf("s1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	deltaText := configChange{before: before, now: given}.workspaceDelta()
-	pending := []core.PendingNotice{{Message: queuedNotice("s1", postoffice.LetterWorkspaceContext, deltaText).Message}}
-	if !hasPendingLetter(pending, postoffice.WorkspaceContext("s1", deltaText)) {
+	update := postoffice.WorkspaceUpdate("s1", configChange{before: before, now: given}.workspaceUpdate()...)
+	if !hasPendingLetter([]core.PendingNotice{{Message: noticeOf(update)}}, update) {
 		t.Fatal("hasPendingLetter failed to recognize identical pending notice")
 	}
 	// Required notices succeed and the optional skill_changed fails.

@@ -14,6 +14,7 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/harness/registry"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/compaction"
@@ -21,12 +22,19 @@ import (
 	"github.com/jinhuang712/gotato/runtime/store"
 )
 
-// queuedNotice is the Event of a notice that waits with the text.
-func queuedNotice(session, kind, text string) core.NoticeQueued {
-	message := models.UserMessage(text)
-	message.ID, message.Role = "n1", models.RoleNotice
-	message.Notice = &models.NoticeInfo{Kind: kind, Source: models.NoticeSourceService}
-	return core.NoticeQueued{Header: core.NewHeader(models.SessionID(session), "", 0), Message: message}
+// noticeOf is the notice that a model gets of a letter.
+func noticeOf(letter postoffice.Letter) models.Message {
+	return models.Message{ID: "n1", Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: letter.Kind, Source: models.NoticeSourceService}, Parts: letter.Text}
+}
+
+// queuedNotice is the Event of a letter that waits.
+func queuedNotice(letter postoffice.Letter) core.NoticeQueued {
+	return core.NoticeQueued{Header: core.NewHeader(models.SessionID(letter.SessionID), "", 0), Message: noticeOf(letter)}
+}
+
+// placeText is the block of a Session that works in folder.
+func placeText(folder string) wording.Text {
+	return wording.LineBlock("workspace", wording.Tell(wording.Fact{Place: &wording.Place{Folder: folder}}, folder))
 }
 
 // lettersOf returns the text of the notices of kind queued after the Event
@@ -56,15 +64,13 @@ func (r *rig) toldOf(id string, after uint64) []string {
 
 // contextOnDisk is the workspace_context text a rig's Registry reads, which a
 // test changes as a person does who edits a rule.
-type contextOnDisk struct{ text atomic.Value }
+type contextOnDisk struct{ rule atomic.Value }
 
-func (c *contextOnDisk) write(rule string) {
-	c.text.Store("<workspace>\n/w\n</workspace>\n\n" + rule)
-}
+func (c *contextOnDisk) write(rule string) { c.rule.Store(rule) }
 
 func (c *contextOnDisk) held(models.SessionID) *registry.Snapshot {
-	text, _ := c.text.Load().(string)
-	return &registry.Snapshot{WorkspaceVersion: "w1", Hash: text, WorkspaceContext: text}
+	rule, _ := c.rule.Load().(string)
+	return &registry.Snapshot{WorkspaceVersion: "w1", Hash: rule, WorkspaceContext: wording.Join("\n\n", placeText("/w"), wording.Plain(rule))}
 }
 
 // compactingRig is a rig on model whose tools answer with enough bytes that a
@@ -126,7 +132,7 @@ func TestNothingWrittenMeanwhileHidesACompaction(t *testing.T) {
 	between := map[string]core.Event{
 		"nothing":          nil,
 		"a queued message": core.MessageQueued{MessageID: "steer-1", Source: core.MessageSourceSteer},
-		"a queued notice":  queuedNotice("", "other", "hello"),
+		"a queued notice":  queuedNotice(postoffice.Letter{Kind: "other", Text: wording.Plain("hello")}),
 		"a metadata write": core.MetadataChanged{Key: contract.SessionTitle, Value: "a title"},
 	}
 	// Segments 1 and 2 are closed and told of before each compaction.

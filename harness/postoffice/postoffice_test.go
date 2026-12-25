@@ -8,6 +8,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/postoffice"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/runtime/host"
 )
 
@@ -72,11 +73,11 @@ func TestModelChangedKeepsItsText(t *testing.T) {
 	want := postoffice.Letter{
 		SessionID: "s1",
 		Kind:      "model_changed",
-		Text: "The model answering this conversation changed from anthropic/claude-haiku-5-5 to openai/gpt-5.5. " +
+		Text: wording.Plain("The model answering this conversation changed from anthropic/claude-haiku-5-5 to openai/gpt-5.5. " +
 			"The replies above were written by anthropic/claude-haiku-5-5, which was shown the results of its tool calls in full; " +
-			"a result may be shown differently now.",
+			"a result may be shown differently now."),
 	}
-	if letter != want {
+	if !reflect.DeepEqual(letter, want) {
 		t.Fatalf("letter:\n got %+v\nwant %+v", letter, want)
 	}
 }
@@ -103,13 +104,14 @@ func TestSendHandsTheLetterOnAsWritten(t *testing.T) {
 		}
 		return host.NoticeResult{SessionID: request.SessionID, Number: 7}, nil
 	})
-	if err := office.Send(context.Background(), postoffice.Letter{SessionID: "s1", Kind: "k", Text: " as written "}); err != nil {
+	text := wording.Join(" ", wording.Plain(" as"), wording.Tell(wording.Fact{Segment: 3}, "written "))
+	if err := office.Send(context.Background(), postoffice.Letter{SessionID: "s1", Kind: "k", Text: text}); err != nil {
 		t.Fatalf("Send: %v", err)
 	}
-	if err := office.Send(context.Background(), postoffice.Letter{SessionID: "gone", Kind: "k", Text: "t"}); !errors.Is(err, refused) {
+	if err := office.Send(context.Background(), postoffice.Letter{SessionID: "gone", Kind: "k", Text: text}); !errors.Is(err, refused) {
 		t.Fatalf("Send to a Session the runtime refuses: got %v, want the runtime's error", err)
 	}
-	want := host.NoticeRequest{SessionID: "s1", Kind: "k", Text: " as written "}
+	want := host.NoticeRequest{SessionID: "s1", Kind: "k", Parts: text}
 	if len(got) != 2 || !reflect.DeepEqual(got[0], want) {
 		t.Fatalf("the runtime was handed %+v, want first %+v", got, want)
 	}
@@ -124,9 +126,9 @@ func TestRunStoppedIsForACanceledRunAlone(t *testing.T) {
 	want := postoffice.Letter{
 		SessionID: "s1",
 		Kind:      "run_stopped",
-		Text:      "The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part.",
+		Text:      wording.Plain("The last Run was stopped on request before it finished. A tool call that was running then may have taken effect in part."),
 	}
-	if !ok || letter != want {
+	if !ok || !reflect.DeepEqual(letter, want) {
 		t.Fatalf("a canceled Run:\n got %+v, %v\nwant %+v", letter, ok, want)
 	}
 	for _, status := range []core.RunStatus{core.RunStatusCompleted, core.RunStatusFailed, core.RunStatusDeadlineExceeded, core.RunStatusRunning} {

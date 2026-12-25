@@ -13,6 +13,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/experimental"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/harness/proposals"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -159,7 +160,7 @@ func assertRememberBlocked(t *testing.T, request models.ModelRequest, slug strin
 // offersRemember checks how often a request tells that remember came and went.
 func offersRemember(t *testing.T, what string, request models.ModelRequest, came, gone int) {
 	t.Helper()
-	if gotCame, gotGone := offerNotices(request, rememberDefined), offerNotices(request, rememberGone); gotCame != came || gotGone != gone {
+	if gotCame, gotGone := offertest.Notices(request, rememberDefined), offertest.Notices(request, rememberGone); gotCame != came || gotGone != gone {
 		t.Errorf("%s tells %d times of remember and %d times that it went, want %d and %d", what, gotCame, gotGone, came, gone)
 	}
 }

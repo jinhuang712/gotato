@@ -7,13 +7,11 @@ import (
 	"maps"
 	"net/http"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/harness/postoffice"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -68,44 +66,6 @@ func toolResultText(r models.ModelRequest, id models.ToolCallID) string {
 func through(t *testing.T, id models.ToolCallID, tool string, arguments any) models.ToolCall {
 	t.Helper()
 	return mcpCall(t, id, models.CallToolName, map[string]any{"name": tool, "parameters": arguments})
-}
-
-// told are the offers a request tells its model of, by name: the lines of the
-// tools_offered notices in it, the later over the earlier.
-func told(request models.ModelRequest) map[string]string {
-	const kind = postoffice.LetterToolsOffered
-	messages := slices.Clone(request.Messages)
-	for i, m := range messages {
-		text, ok := strings.CutPrefix(models.TextOf(m), "<system:"+kind+">")
-		if m.Role != models.RoleNotice || !ok {
-			continue
-		}
-		messages[i] = models.Message{Role: models.RoleNotice, Notice: &models.NoticeInfo{Kind: kind},
-			Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: strings.TrimSuffix(text, "</system:"+kind+">")}}}
-	}
-	return postoffice.ToldOffers(messages)
-}
-
-// serverTools names the tools of servers a request tells its model of.
-func serverTools(request models.ModelRequest) []string {
-	var out []string
-	for _, name := range slices.Sorted(maps.Keys(told(request))) {
-		if _, _, ok := contract.MCPToolOf(name); ok {
-			out = append(out, name)
-		}
-	}
-	return out
-}
-
-// offerNotices counts the notices of a request that tell of tools and hold part.
-func offerNotices(request models.ModelRequest, part string) int {
-	count := 0
-	for _, m := range request.Messages {
-		if text := models.TextOf(m); m.Role == models.RoleNotice && strings.HasPrefix(text, "<system:"+postoffice.LetterToolsOffered+">") && strings.Contains(text, part) {
-			count++
-		}
-	}
-	return count
 }
 
 // echoTool answers with the text it is given.

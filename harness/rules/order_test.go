@@ -14,7 +14,7 @@ func TestRenderAlwaysOnGroupsAndOrdersDeterministically(t *testing.T) {
 		{Slug: "scoped", Layer: LayerWorkspace, Source: "/ws", Path: "/ws/.gotato/rules/scoped.md", Required: true, Priority: PriorityHigh, Enabled: true, Paths: []string{"*.go"}, Body: "Scoped"},
 		{Slug: "deepseek", Layer: LayerWorkspace, Source: "/ws", Path: "/ws/.gotato/rules/deepseek.md", Required: false, Priority: PriorityNormal, Enabled: true, Body: "Prefer DeepSeek"},
 	}
-	got := RenderAlwaysOn(list)
+	got := RenderAlwaysOn(list).String()
 	if strings.Contains(got, "Disabled") || strings.Contains(got, "Scoped") {
 		t.Fatalf("disabled or path-scoped rule leaked into always-on:\n%s", got)
 	}
@@ -35,7 +35,7 @@ func TestRenderAlwaysOnReturnsEmptyWhenNoActiveAlwaysOnRules(t *testing.T) {
 		{Slug: "off", Layer: LayerGlobal, Enabled: false, Body: "ignored"},
 		{Slug: "scoped", Layer: LayerWorkspace, Enabled: true, Paths: []string{"*.go"}, Body: "scoped"},
 	}
-	if got := RenderAlwaysOn(list); got != "" {
+	if got := RenderAlwaysOn(list); len(got) > 0 {
 		t.Fatalf("RenderAlwaysOn = %q, want empty", got)
 	}
 }

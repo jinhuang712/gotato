@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/wording"
 	"github.com/jinhuang712/gotato/models"
 )
 
@@ -89,10 +89,15 @@ func bodyOf(snap *Snapshot, name string) (string, error) {
 	return skill.Body, nil
 }
 
-// blocksOf are the files of instructions as the model reads them.
-func blocksOf(snap *Snapshot) []contract.RuleBlock {
-	blocks, _ := contract.ReadRuleBlocks(snap.WorkspaceContext)
-	return blocks
+// toldFiles are the texts of the files of instructions that the model is given.
+func toldFiles(snap *Snapshot) []string {
+	var texts []string
+	for fact, text := range wording.Facts(models.Message{Notice: &models.NoticeInfo{}, Parts: snap.WorkspaceContext}) {
+		if fact.Rule != nil && fact.Rule.Slug == "" {
+			texts = append(texts, text)
+		}
+	}
+	return texts
 }
 
 // pinnedBy is the Snapshot a Session's Run holds, or nil.

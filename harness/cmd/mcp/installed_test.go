@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/harness/local"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
@@ -71,7 +72,7 @@ func TestAnInstalledMCPServerIsAddedToAConversation(t *testing.T) {
 	if got := resultOf(requests[3], "read-one"); !strings.Contains(got, "ochre-83") {
 		t.Errorf("the conversation read %q of the first file", got)
 	}
-	if got := serverTools(requests[4]); !slices.Contains(got, tool) {
+	if got := offertest.OfServers(requests[4]); !slices.Contains(got, tool) {
 		t.Errorf("a new Session is told of %q, want the server's tools by their definitions", got)
 	}
 	if got := resultOf(requests[5], "read-two"); !strings.Contains(got, "cerulean-52") {

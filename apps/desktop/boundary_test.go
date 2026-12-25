@@ -21,10 +21,14 @@ const (
 	testkitModule = rootModule + "/internal/testkit"
 )
 
+// clientPackages are the packages of the harness that a Client reads a Session
+// with, and that carry no harness.
+var clientPackages = []string{harnessModule + "/contract", harnessModule + "/client", harnessModule + "/timeline", harnessModule + "/wording"}
+
 // boundaryProblems reports any forbidden import found in a file of apps/desktop:
 // - no package under apps/desktop may import gotato's internal/ packages, with one
 // exception: a _test.go file may import internal/testkit, and nothing else under internal/;
-// - window imports, of the harness, only client, contract and timeline;
+// - window imports, of the harness, only client, contract, timeline and wording;
 // - only cmd/gotato-desktop and the test files of the module's root may import the other
 // packages of the harness (the package harness, daemon, local, ...);
 // - the runtime's store package is imported by tests only.
@@ -34,7 +38,7 @@ func boundaryProblems(rel string, imports []string) []string {
 	inWindow := strings.HasPrefix(slash, "window/")
 	wiring := strings.HasPrefix(slash, "cmd/gotato-desktop/") || (path.Dir(slash) == "." && strings.HasSuffix(slash, "_test.go"))
 	for _, path := range imports {
-		clientSide := path == harnessModule+"/contract" || path == harnessModule+"/client" || path == harnessModule+"/timeline"
+		clientSide := slices.Contains(clientPackages, path)
 		switch {
 		case !hasPrefixOrEq(path, harnessModule):
 		case inWindow && !clientSide:
@@ -59,8 +63,7 @@ func hasPrefixOrEq(path, prefix string) bool {
 
 // TestBoundaries enforces that apps/desktop imports only the public API of the
 // Gotato runtime (never internal/, apart from internal/testkit in a test) and
-// that its UI packages reach the harness through the client, the contract and
-// the timeline.
+// that its UI packages reach the harness through clientPackages.
 func TestBoundaries(t *testing.T) {
 	fset := token.NewFileSet()
 	eachGoFile(t, moduleRoot(t), func(rel, path string) error {

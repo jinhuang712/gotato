@@ -7,6 +7,7 @@ import (
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/offertest"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -68,7 +69,7 @@ func TestEveryStateOfTheServersCompletesARun(t *testing.T) {
 			s := r.create(t.TempDir())
 			r.completes(s.ID, contract.Prompt{Text: "hi"}, 1)
 			request, _ := model.LastRequest()
-			if got := serverTools(request); !slices.Equal(got, tc.want) {
+			if got := offertest.OfServers(request); !slices.Equal(got, tc.want) {
 				t.Errorf("the model was given the tools %q of servers, want %q", got, tc.want)
 			}
 		})
@@ -96,8 +97,8 @@ func TestARefusedPromptDuringAListingDropsNoTool(t *testing.T) {
 	close(slow.release)
 	testkit.Eventually(t, "run 1 done", func() bool { return r.runsEnded(s.ID, core.RunStatusCompleted) == 1 })
 
-	if sent, _ := model.LastRequest(); !slices.Equal(serverTools(sent), []string{"fix.lookup"}) {
-		t.Fatalf("the first Turn tells of the tools %q, want the listed one", serverTools(sent))
+	if sent, _ := model.LastRequest(); !slices.Equal(offertest.OfServers(sent), []string{"fix.lookup"}) {
+		t.Fatalf("the first Turn tells of the tools %q, want the listed one", offertest.OfServers(sent))
 	}
 }
 
@@ -131,8 +132,8 @@ func TestAStopDuringTheFirstListingKeepsNothing(t *testing.T) {
 				r = newRig(t, model, on)
 			}
 			r.completes(s.ID, contract.Prompt{Text: "again"}, 1)
-			if sent, _ := model.LastRequest(); !slices.Equal(serverTools(sent), []string{"fix.lookup"}) {
-				t.Errorf("the model was told of the tools %q, want the server's", serverTools(sent))
+			if sent, _ := model.LastRequest(); !slices.Equal(offertest.OfServers(sent), []string{"fix.lookup"}) {
+				t.Errorf("the model was told of the tools %q, want the server's", offertest.OfServers(sent))
 			}
 		})
 	}

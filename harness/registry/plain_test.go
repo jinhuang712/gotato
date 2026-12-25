@@ -56,7 +56,7 @@ func TestAPlainFolderKeepsABlockForABlankRuleFile(t *testing.T) {
 	l := newLayout(t)
 	writeFile(t, filepath.Join(l.workspace, "AGENTS.md"), "  \n")
 	snap := current(t, l.registry(), l.workspace)
-	if len(blocksOf(snap)) != 1 || len(snap.InstructionFiles) != 1 {
-		t.Errorf("blocks %d, rules %d, want 1 and 1", len(blocksOf(snap)), len(snap.InstructionFiles))
+	if len(toldFiles(snap)) != 1 || len(snap.InstructionFiles) != 1 {
+		t.Errorf("blocks %d, rules %d, want 1 and 1", len(toldFiles(snap)), len(snap.InstructionFiles))
 	}
 }
