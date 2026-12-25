@@ -221,3 +221,27 @@ func TestCompactionRebasesWorkspaceContextAndStripsStaleSnapshot(t *testing.T) {
 		t.Fatalf("follow-up request had %d workspace_context notices, want 1", wsNotices)
 	}
 }
+
+// A Daemon that is killed in the middle of a compaction between two Runs stores
+// no end of it. The next one settles the Session as a Client reads it, so no
+// Client shows a compaction that nobody makes any more.
+func TestACompactionThatAKilledDaemonLeftIsOver(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	seed(t, dir, "killed", core.CompactionStarted{Why: core.CompactionWhyOnDemand})
+	r := newRig(t, nil, func(c *testConfig) { c.DataDir = dir })
+	compacting := func() bool {
+		state := timeline.New()
+		for _, event := range r.storedOf("killed") {
+			state.Apply(event)
+		}
+		return state.Compacting()
+	}
+	if !compacting() {
+		t.Fatal("the store does not say that the killed Daemon compacted")
+	}
+	r.do(http.MethodGet, path(contract.RuntimeRouteContext, "killed"), nil, nil)
+	if compacting() {
+		t.Error("the Session still compacts after another Daemon read it")
+	}
+}
