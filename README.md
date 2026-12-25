@@ -14,7 +14,17 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/jinhuang712/gotato/ci.yml?branch=main&style=flat-square&label=CI&labelColor=000)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://img.shields.io/badge/Go-reference-00ADD8?style=flat-square&labelColor=000)](https://pkg.go.dev/github.com/jinhuang712/gotato)
 [![License](https://img.shields.io/badge/license-Apache--2.0-00ADD8?style=flat-square&labelColor=000)](LICENSE)
-[![Site](https://img.shields.io/badge/site-benchmarks-00ADD8?style=flat-square&labelColor=000)](https://jinhuang712.github.io/gotato/)
+[![Site](https://img.shields.io/badge/site-project.huangjin.online-00ADD8?style=flat-square&labelColor=000)](https://project.huangjin.online/gotato/)
+
+What we stand for:
+
+- **The same harness in the cloud and at your desk.** A Daemon runs the tools, the rules, the MCP servers and the agents that start other agents. The command `gotato` and the desktop app are clients of it.
+- **One language, one binary.** It is pure Go from the model call to the window, with no cgo and no web page. The first desktop release targets macOS.
+- **Durable on day 1.** Every step is in your store before the next one begins, so another instance can go on after a crash. A tool that may have run is reported, and is never run again on its own.
+- **Many instances, one writer.** Any instance can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
+- **Hot reload.** A changed rule, skill or tool counts at the next run, with no restart.
+- **Pluggable.** The model, the store, the tools and the Context are interfaces, with defaults you can replace.
+- **Light, and nearly free in parallel.** One more conversation starts no process: it is a goroutine while it works and a record while it waits. The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
 
 <a id="readme-benchmarks"></a>
 ## Benchmarks
@@ -139,7 +149,7 @@ At rest for 20 s on an open prompt, `scripts/bench-compare.py tui`, 2026-12-25:
 
 </details>
 
-All of it was read on one Apple M5 Pro with macOS arm64 and Go 1.27.5. The [site](https://jinhuang712.github.io/gotato/) shows the same figures larger.
+All of it was read on one Apple M5 Pro with macOS arm64 and Go 1.27.5. The [site](https://project.huangjin.online/gotato/) shows the same figures larger, in English and in Chinese.
 
 <a id="readme-quick-start"></a>
 ## Quick start
@@ -266,13 +276,6 @@ Six layers, each usable without the ones above it. A column is something you can
 | Run agents that work on a machine | `harness` | [Harness](docs/harness/README.md) |
 | Work from a terminal or a script | `harness/cmd`: the command `gotato` | [Command](docs/harness/README.md#harness-readme-run) |
 | Work in a window on macOS | `apps/desktop` | [Desktop](apps/desktop/README.md) |
-
-- **A crash loses no work.** Every step is in your store before the next one begins, so another instance can go on. A tool that may have run is reported, and is never run again on its own.
-- **Many instances, one writer.** Any instance can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
-- **Nothing to carry.** The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
-- **One harness for the command and the window.** A Daemon runs the tools, the rules, the MCP servers and the agents that start other agents. The command and the desktop app are clients of it.
-
-The [site](https://jinhuang712.github.io/gotato/#how) plays a crash, a takeover and a forwarded request step by step.
 
 <a id="readme-docs"></a>
 ## Docs

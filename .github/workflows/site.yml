@@ -1,0 +1,41 @@
+name: Site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "assets/**"
+      - "scripts/bench*"
+      - "scripts/site-publish.sh"
+      - "README.md"
+      - ".github/workflows/site.yml"
+  workflow_dispatch:
+
+# One at a time; one in progress finishes before the next begins.
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6.1.0
+
+      - name: check that the page and the figures are of the dataset
+        run: |
+          python3 scripts/bench_test.py
+          python3 scripts/bench-charts.py --check
+
+      - name: put the page on the branch site
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: scripts/site-publish.sh

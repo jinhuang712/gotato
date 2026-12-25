@@ -66,7 +66,6 @@ def _said(data):
         "machine": escape(meta["machine"]),
         "daemon-twelve": f"{daemon['twelve_sessions']['peak_rss_mb']:.0f} MB",
         "further-session": f"{daemon['per_idle_session_mb']:.3f} MB",
-        "go": ".".join(meta["go"].split(".")[:2]),
     }
 
 
@@ -177,8 +176,14 @@ def _quick_start(page, readme):
     blocks = re.findall(r"^```\w+\n(.*?)\n```$", start, re.DOTALL | re.MULTILINE)
     if len(blocks) != page.count("<!-- made: code-"):
         raise SystemExit(f"the README's quick start has {len(blocks)} blocks of code")
+    needed = re.search(r"\*\*Go ([\d.]+)\*\*", start)
+    if not needed:
+        raise SystemExit("the README's quick start names no version of Go")
     return {
-        f"code-{number}": f'<pre tabindex="0"><code>{escape(block, quote=False)}'
-        "</code></pre>"
-        for number, block in enumerate(blocks, 1)
+        "go": needed[1],
+        **{
+            f"code-{number}": f'<pre tabindex="0"><code>{escape(block, quote=False)}'
+            "</code></pre>"
+            for number, block in enumerate(blocks, 1)
+        },
     }
