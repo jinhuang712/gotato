@@ -155,18 +155,15 @@ func TestCutAfterReasoningIsRetried(t *testing.T) {
 	}
 }
 
-// A Recap is written outside a Session, so no one drops what a cut stream
-// already delivered: the Client does not send the request again, and the
-// Recap fails rather than join the cut text with a second reply.
-func TestARecapOverACutStreamFailsWithoutARestart(t *testing.T) {
-	for _, w := range fakeWires {
-		t.Run(w.name, func(t *testing.T) {
-			fake, client := newFake(t, w)
-			segment := core.Segment{Number: 1, Messages: []models.Message{models.UserMessage("a question [quirk:cut-after-text]")}}
-			message, err := compaction.ModelRecap{Model: client}.WriteMergeRecap(context.Background(), compaction.MergeRequest{Segments: []core.Segment{segment, segment}})
-			if err == nil || models.TextOf(message) != "" || len(fake.Requests()) != 1 {
-				t.Fatalf("text = %q, err = %v, %d requests", models.TextOf(message), err, len(fake.Requests()))
-			}
-		})
+// A Recap is written outside a Session, and its writer drops what a cut stream
+// had delivered as a Session does: the request is sent again, and the Recap is
+// the second reply alone.
+func TestARecapOverACutStreamIsAskedForAgain(t *testing.T) {
+	const whole = "## What happened\n- the whole of it"
+	client, calls := clientAnsweredBy(t, cutAfter(`{"content":"## What happened"}`), saying(`## What happened\n- the whole of it`))
+	segment := core.Segment{Number: 1, Messages: []models.Message{models.UserMessage("a question")}}
+	message, err := compaction.ModelRecap{Model: client}.WriteMergeRecap(context.Background(), compaction.MergeRequest{Segments: []core.Segment{segment, segment}})
+	if err != nil || models.TextOf(message) != whole || calls.Load() != 2 {
+		t.Fatalf("text = %q, err = %v after %d requests, want %q after 2", models.TextOf(message), err, calls.Load(), whole)
 	}
 }

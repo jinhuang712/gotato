@@ -40,6 +40,11 @@ func (a attempt) failed(ctx context.Context, cause models.ErrorCode, text string
 	})
 }
 
+// retried tells that the request for the attempt's Recap is sent again.
+func (a attempt) retried(ctx context.Context, retry models.ModelRetry) {
+	a.store.Emit(ctx, core.ModelRetried{Header: sessionHeader(a.store), Attempt: retry.Attempt, WaitMS: millis(retry.Wait), Error: retry.Error})
+}
+
 // compaction is the record of an attempt that changes the Context from r to
 // after. The caller adds what was closed or merged.
 func (a attempt) compaction(r reading, after []models.Message, recap recapOutcome) core.Compaction {
@@ -91,7 +96,8 @@ type recapOutcome struct {
 func (a attempt) ask(ctx context.Context, writer RecapWriter, write func(context.Context) (models.Message, error)) (recapOutcome, error) {
 	began := time.Now()
 	message, err := models.Message{}, error(nil)
-	if panicked := guardPanic("RecapWriter", func() { message, err = write(ctx) }); panicked != nil {
+	telling := withRetryTeller(ctx, func(retry models.ModelRetry) { a.retried(ctx, retry) })
+	if panicked := guardPanic("RecapWriter", func() { message, err = write(telling) }); panicked != nil {
 		message, err = models.Message{}, panicked
 	}
 	out := recapOutcome{name: recapNone, usage: usagePtr(message.Usage), elapsedMS: millisSince(began)}
@@ -144,9 +150,9 @@ func (a attempt) writeRecap(ctx context.Context, closed []models.Message, next f
 }
 
 // millisSince returns the milliseconds since began.
-func millisSince(began time.Time) float64 {
-	return float64(time.Since(began)) / float64(time.Millisecond)
-}
+func millisSince(began time.Time) float64 { return millis(time.Since(began)) }
+
+func millis(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
 
 func usagePtr(u models.Usage) *models.Usage {
 	if u == (models.Usage{}) {

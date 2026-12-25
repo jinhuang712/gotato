@@ -16,23 +16,30 @@ import (
 
 // complete sends request to model and reads the Recap from the reply. An error
 // comes with a Message that holds what the call used, as far as the model said.
+// It hears when the model sends the request again: the reply so far is void then,
+// and the compaction is told.
 func (m ModelRecap) complete(ctx context.Context, model models.Model, request models.ModelRequest) (models.Message, error) {
 	ctx, cancel := context.WithTimeout(ctx, m.timeout())
 	defer cancel()
+	reply, tell := newRecapReply(), retryTeller(ctx)
+	ctx = models.WithModelRetryReporter(ctx, func(retry models.ModelRetry) {
+		reply.startOver()
+		tell(retry)
+	})
 	stream, err := model.Stream(ctx, request)
 	if err != nil {
-		return models.Message{}, err
+		return models.Message{Role: models.RoleAssistant, Usage: reply.usage()}, err
 	}
 	if stream == nil {
 		return models.Message{}, errors.New("compaction: Model returned a nil stream")
 	}
 	defer func() { _ = stream.Close() }()
-	reply, err := readReply(ctx, stream)
-	message := models.Message{Role: models.RoleAssistant, Usage: reply.Usage}
+	err = reply.read(ctx, stream)
+	message := models.Message{Role: models.RoleAssistant, Usage: reply.usage()}
 	if err != nil {
 		return message, err
 	}
-	recap, err := recapIn(reply)
+	recap, err := recapIn(reply.Message())
 	if err != nil {
 		return message, err
 	}
@@ -40,23 +47,60 @@ func (m ModelRecap) complete(ctx context.Context, model models.Model, request mo
 	return message, nil
 }
 
-// readReply reads the reply of stream to its end. An error comes with what was
-// read until then.
-func readReply(ctx context.Context, stream models.ModelStream) (models.Message, error) {
-	reply := models.NewReplyBuilder(models.Message{}, core.DefaultLimits().MaxMessageBytes)
-	for !reply.Done() {
+// recapReply is the reply to the request for a Recap, as it comes in.
+type recapReply struct {
+	*models.ReplyBuilder
+
+	// void is what the replies used that broke off and were replaced.
+	void models.Usage
+}
+
+func newRecapReply() *recapReply { return &recapReply{ReplyBuilder: emptyReply()} }
+
+func emptyReply() *models.ReplyBuilder {
+	return models.NewReplyBuilder(models.Message{}, core.DefaultLimits().MaxMessageBytes)
+}
+
+// startOver drops what came of the reply: the next one is the whole reply.
+func (r *recapReply) startOver() { r.void, r.ReplyBuilder = r.usage(), emptyReply() }
+
+// usage is what every request for the Recap used, as far as the model said.
+func (r *recapReply) usage() models.Usage { return r.void.Add(r.Message().Usage) }
+
+// read reads the reply from stream to its end.
+func (r *recapReply) read(ctx context.Context, stream models.ModelStream) error {
+	for !r.Done() {
 		event, err := stream.Recv(ctx)
 		if errors.Is(err, io.EOF) {
-			err = errors.New("compaction: model stream ended before ModelEventKindDone")
+			return errors.New("compaction: model stream ended before ModelEventKindDone")
 		}
 		if err != nil {
-			return reply.Message(), err
+			return err
 		}
-		if err := reply.Add(event); err != nil {
-			return reply.Message(), err
+		if err := r.Add(event); err != nil {
+			return err
 		}
 	}
-	return reply.Message(), nil
+	return nil
+}
+
+type retryTellerKey struct{}
+
+// withRetryTeller returns a copy of ctx in which a ModelRecap tells the
+// compaction of each request it sends again. A writer of a team's own does not
+// know it: a reporter of models.WithModelRetryReporter would have the model send
+// a reply again that such a writer does not drop.
+func withRetryTeller(ctx context.Context, tell func(models.ModelRetry)) context.Context {
+	return context.WithValue(ctx, retryTellerKey{}, tell)
+}
+
+// retryTeller is what withRetryTeller put in ctx. A ModelRecap called outside a
+// compaction tells nobody.
+func retryTeller(ctx context.Context) func(models.ModelRetry) {
+	if tell, ok := ctx.Value(retryTellerKey{}).(func(models.ModelRetry)); ok {
+		return tell
+	}
+	return func(models.ModelRetry) {}
 }
 
 // recapIn returns the Recap that a whole reply holds.

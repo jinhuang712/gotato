@@ -132,6 +132,9 @@ func TestActivity(t *testing.T) {
 	step(core.CompactionStarted{Header: q.stored()}, timeline.ActivityCompacting)
 	step(core.CompactionFailed{Header: q.stored()}, timeline.ActivityWaitingModel)
 	step(core.CompactionStarted{Header: q.stored()}, timeline.ActivityCompacting)
+	recap := q.stored()
+	recap.RunID = ""
+	step(core.ModelRetried{Header: recap, Attempt: 1, WaitMS: 43_000}, timeline.ActivityCompacting)
 	step(core.CompactionEnded{Header: q.stored()}, timeline.ActivityWaitingModel)
 	step(core.TurnStarted{Header: q.stored()}, timeline.ActivityWaitingModel)
 	step(core.ReplyStarted{Header: q.stored(), MessageID: "a0"}, timeline.ActivityWaitingModel)

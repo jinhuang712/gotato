@@ -35,17 +35,15 @@ func (p *parser) request(h core.Header, usage models.Usage) trace.Request {
 }
 
 // sentAgain takes a request that is sent again after a wait. Neither the refusal
-// nor the wait is time the model took to answer.
+// nor the wait is time the model took to answer. One that names no Run is the
+// request for a Recap, whose time is the compaction's.
 func (p *parser) sentAgain(e core.ModelRetried) {
 	wait := waitOf(e)
-	p.turn.sent = e.Time.Add(wait)
-	if wait > 0 {
-		waited := wait.Seconds()
-		if before := p.tr.Process.WaitedSeconds; before != nil {
-			waited += *before
-		}
-		p.tr.Process.WaitedSeconds = &waited
+	p.waited(wait)
+	if e.RunID == "" {
+		return
 	}
+	p.turn.sent = e.Time.Add(wait)
 	if p.turn.asked == nil {
 		return
 	}
@@ -53,6 +51,18 @@ func (p *parser) sentAgain(e core.ModelRetried) {
 	if _, broke := p.streamed[p.turn.asked.MessageID]; !broke {
 		p.starts[p.turn.asked.MessageID] = p.turn.sent
 	}
+}
+
+// waited adds a wait to those of the trial.
+func (p *parser) waited(wait time.Duration) {
+	if wait <= 0 {
+		return
+	}
+	seconds := wait.Seconds()
+	if before := p.tr.Process.WaitedSeconds; before != nil {
+		seconds += *before
+	}
+	p.tr.Process.WaitedSeconds = &seconds
 }
 
 // later is the later of two times.

@@ -82,13 +82,20 @@ func newSession(t *testing.T, client *wire.Client, opts ...core.SessionOption) (
 // fake server has no quirk for.
 func answeredBy(t *testing.T, answers ...http.HandlerFunc) (*core.Session, *testkit.EventRecorder, *atomic.Int32) {
 	t.Helper()
-	var calls atomic.Int32
+	client, calls := clientAnsweredBy(t, answers...)
+	session, recorder := newSession(t, client)
+	return session, recorder, calls
+}
+
+// clientAnsweredBy is the chat model of answeredBy, without a Session.
+func clientAnsweredBy(t *testing.T, answers ...http.HandlerFunc) (*wire.Client, *atomic.Int32) {
+	t.Helper()
+	calls := &atomic.Int32{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		answers[min(int(calls.Add(1)), len(answers))-1](w, r)
 	}))
 	t.Cleanup(server.Close)
-	session, recorder := newSession(t, clientAt(t, chatWire, server.URL))
-	return session, recorder, &calls
+	return clientAt(t, chatWire, server.URL), calls
 }
 
 // refusing answers with a status and the provider's words.

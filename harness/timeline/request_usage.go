@@ -7,9 +7,9 @@ import (
 	"github.com/jinhuang712/gotato/models"
 )
 
-// RequestUsage follows the last request to the model: whether it goes out again,
-// and what it used, whose input is the size of the Context as the provider
-// counted it. The end of a Turn says what all its requests used together
+// RequestUsage follows the last request of a Turn to the model: whether it goes
+// out again, and what it used, whose input is the size of the Context as the
+// provider counted it. The end of a Turn says what all its requests used together
 // (core.TurnEnded), so it is asked only where the Turn had one request and no
 // reply told.
 type RequestUsage struct {
@@ -27,7 +27,10 @@ func (r *RequestUsage) Apply(event core.Event) {
 	case core.TurnStarted, core.ContextBuilt:
 		*r = RequestUsage{}
 	case core.ModelRetried:
-		r.again, r.goesAgain = true, e.WaitMS > 0
+		// One that names no Run is of the request for a Recap.
+		if e.RunID != "" {
+			r.again, r.goesAgain = true, e.WaitMS > 0
+		}
 	case core.TextDelta, core.ReasoningDelta, core.ToolCallOpened, core.ReplyPartKept:
 		r.goesAgain = false
 	case core.ReplyEnded:

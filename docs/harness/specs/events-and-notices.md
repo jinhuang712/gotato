@@ -71,7 +71,7 @@ The Record keeps these 12 kinds, and a rebuild does not read them.
 | `turn_ended` | a Turn ends, with its usage | nothing |
 | `context_built` | a Context is built, with its parts | nothing |
 | `reply_started` | a reply begins | nothing |
-| `model_retried` | a model request is sent again | nothing |
+| `model_retried` | a model request is sent again; one that names no Run is the request for a Recap | nothing |
 | `tool_ended` | a tool call ends, with its status and time | nothing; the result carries the status |
 | `tool_result_spilled` | the whole text of a large result is moved out of the Context | the start of the result and a line that says how to read the rest |
 | `message_rejected` | a message is refused | nothing |

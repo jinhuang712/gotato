@@ -145,7 +145,7 @@ One call has one owner, and the bridge's two layers share its `Retry`: a count o
 <a id="models-spec-model-a-stream-cut-after"></a>
 ## A stream cut after output
 
-A cut after output, or an error told after it, is sent again only when its caller listens for the retry, and the caller drops what it had; a Session is one such caller.
+A cut after output, or an error told after it, is sent again only when its caller listens for the retry, and the caller drops what it had. A Session is such a caller, and so is the Recap of a compaction.
 
 ```text
  reply_started A ─ text_delta ─ text_delta ─ ✂ cut

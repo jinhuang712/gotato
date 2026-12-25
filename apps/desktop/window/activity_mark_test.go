@@ -119,7 +119,7 @@ func TestActivityMarksPaintWithoutLayingOut(t *testing.T) {
 		t.Error("Compacting should use the same animated mark and label position as Working")
 	}
 	s.cv.state().Apply(core.CompactionFailed{})
-	s.cv.state().Apply(core.ModelRetried{Attempt: 1, WaitMS: 43_000})
+	s.cv.state().Apply(core.ModelRetried{RunID: "run", Attempt: 1, WaitMS: 43_000})
 	s.cv.live.Notify()
 	tt.Advance(125 * time.Millisecond)
 	if !tt.HasExactText(wordWaiting) || s.area(wordWaiting).Min.X != working.Min.X {

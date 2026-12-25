@@ -56,7 +56,7 @@ func waitOf(e core.ModelRetried) time.Duration {
 // the provider asks for is not the agent's time: it grows with the trials that
 // play at once, and says nothing of the agent.
 //
-// [LIMITATION] a conversation has no Event for the waits of its sub-agents and of its Recaps, so those count as the agent's time.
+// [LIMITATION] a conversation has no Event for the waits of its sub-agents, so those count as the agent's time.
 type agentClock struct {
 	timer *time.Timer
 	end   time.Time

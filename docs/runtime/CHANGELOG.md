@@ -126,6 +126,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `compaction_failed` says how long the call that wrote the Recap took (`RecapElapsedMS`, `recap_elapsed_ms`), as a compaction that ended does. A report of where the time of a Run went counted it as Gotato's own.
 - Fixed: `read_segment` shows a reply in the order the model wrote it. What it said between two calls stood before the first.
 - Fixed: `compaction_started` reaches whoever follows the Session as the compaction starts; it waited for the next write, which came when the compaction was over. `record.Record.Emit` has the Record's Writer write the Event at once; it queued it.
+- Fixed: The request for a Recap is sent again when its reply breaks off, as that of a Turn is, and `model_retried` tells of each time it is sent again, with no Run; a cut reply cost the Segment its Recap, and a wait for a busy provider was told nowhere.
 
 <a id="runtime-changelog-go"></a>
 ### Go

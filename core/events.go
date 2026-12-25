@@ -424,7 +424,8 @@ type ReplyPartKept struct {
 }
 
 // ModelRetried is published when the model bridge or the Loop calls the model
-// again.
+// again. One for the Recap of a compaction names no Run, like the other Events
+// of that compaction.
 type ModelRetried struct {
 	Header
 
