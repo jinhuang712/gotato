@@ -50,7 +50,8 @@ func TestAMessageIsWrittenForTheModelAndReadBack(t *testing.T) {
 		},
 		"a send that waits": {
 			said: wording.Said{From: &contract.Sender{Kind: contract.SenderAgent, ID: "s-1", Expect: contract.SendExpectMustRespond, ReplyTo: "T7"}, Words: "which port?"},
-			want: "[agent_message from=s-1 expect=must_respond reply_to=T7]\n(Reply expected — s-1 is waiting. Respond using send(to=\"s-1\", reply_to=\"T7\", message=...) as soon as you can.)\n\nwhich port?",
+			want: "[agent_message from=s-1 expect=must_respond reply_to=T7]\n(Reply expected — s-1 is waiting. " +
+				"Respond using send(to=\"s-1\", reply_to=\"T7\", message=...) as soon as you can.)\n\nwhich port?",
 		},
 		"a report": {
 			said: wording.Said{From: &contract.Sender{Kind: contract.SenderHelper, ID: "s-2", Status: "completed"}, Words: "found 3"},
@@ -130,7 +131,11 @@ func TestTheFilesOfJoinedMessages(t *testing.T) {
 // A message whose metadata does not fit its text is words alone.
 func TestAMessageThatWasChangedByHandIsWords(t *testing.T) {
 	t.Parallel()
-	for _, kept := range []string{`{"before":9}`, `{"after":9}`, `{"before":2,"after":2}`, `{"before":-1}`, `{"before":9223372036854775807,"after":1}`, `{"before":1,"after":9223372036854775807}`, `{"after":-1}`, `{"before":`, `[]`} {
+	for _, kept := range []string{
+		`{"before":9}`, `{"after":9}`, `{"before":2,"after":2}`, `{"before":-1}`, `{"after":-1}`,
+		`{"before":9223372036854775807,"after":1}`, `{"before":1,"after":9223372036854775807}`,
+		`{"before":`, `[]`,
+	} {
 		message := models.UserMessage("abc")
 		message.Parts[0].Metadata = map[string]string{"said": kept}
 		if got := wording.Read(message); got.Words != "abc" || got.From != nil {

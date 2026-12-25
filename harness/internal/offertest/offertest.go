@@ -5,6 +5,7 @@ package offertest
 
 import (
 	"encoding/json"
+	"iter"
 	"maps"
 	"slices"
 	"strings"
@@ -23,7 +24,7 @@ const (
 // later over the earlier. A group of tools has the name "group.*".
 func Told(request models.ModelRequest) map[string]string {
 	told := map[string]string{}
-	for text := range notices(request) {
+	for text := range noticeTexts(request) {
 		for line := range strings.Lines(strings.TrimSuffix(strings.TrimPrefix(text, noticeOpen), noticeClose)) {
 			read(told, strings.TrimSuffix(line, "\n"))
 		}
@@ -67,7 +68,7 @@ func OfServers(request models.ModelRequest) []string {
 // Notices counts the notices of request that tell of tools and hold part.
 func Notices(request models.ModelRequest, part string) int {
 	count := 0
-	for text := range notices(request) {
+	for text := range noticeTexts(request) {
 		if strings.Contains(text, part) {
 			count++
 		}
@@ -75,7 +76,8 @@ func Notices(request models.ModelRequest, part string) int {
 	return count
 }
 
-func notices(request models.ModelRequest) func(yield func(string) bool) {
+// noticeTexts are the notices of request that tell of tools.
+func noticeTexts(request models.ModelRequest) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		for _, m := range request.Messages {
 			if text := models.TextOf(m); m.Role == models.RoleNotice && strings.HasPrefix(text, noticeOpen) && !yield(text) {

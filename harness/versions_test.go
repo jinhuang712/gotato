@@ -52,7 +52,8 @@ func TestAPromotedRuleIsToldOnce(t *testing.T) {
 	if !ok || !strings.Contains(letter.Text.String(), "The rule go (workspace) was changed") {
 		t.Fatalf("the promoted rule is told as %q", letter.Text)
 	}
-	change.tail, change.before = append(tail, noticeOf(letter)), now.versions
+	change.tail = append(change.tail, noticeOf(letter))
+	change.before = now.versions
 	if again, ok := change.ruleLetter(); ok {
 		t.Errorf("the rule is told again:\n%s", again.Text)
 	}

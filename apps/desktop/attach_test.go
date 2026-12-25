@@ -19,6 +19,22 @@ import (
 // reads it, with the paths of its two files.
 var leaseMessage = regexp.MustCompile(`^请核对\[Image #1\]和\[File #2\]的金额。\n\n\[Image #1\]: (.+) \(.+\)\n\[File #2\]: (.+) \(.+\)\n?$`)
 
+// composes writes word through an input method that spells it as spelled. Enter
+// belongs to the input method until the word stands.
+func (d *day) composes(spelled, word string) {
+	d.t.Helper()
+	client := d.tt.TextInputState().Client
+	client.SetMarkedText(nil, spelled, ui.TextInputRange{Start: len(spelled), End: len(spelled)})
+	before, _ := client.MarkedRange()
+	d.tt.Key(0, ui.KeyEnter)
+	d.tt.Frame()
+	after, marked := client.MarkedRange()
+	if left, _ := client.TextForRange(after); !marked || after != before || left != spelled {
+		d.t.Fatalf("Enter left %q marked at %v, want %s at %v", left, after, spelled, before)
+	}
+	client.ReplaceText(nil, word)
+}
+
 // A person pastes a screenshot, drops a file and finishes the sentence
 // through an input method. Enter picks a candidate before it sends the
 // message. A fork keeps both files after the original conversation is deleted.
@@ -40,16 +56,7 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 		t.Fatal("the conversation takes no files")
 	}
 	d.tt.Type("的")
-	client := d.tt.TextInputState().Client
-	client.SetMarkedText(nil, "jine", ui.TextInputRange{Start: 4, End: 4})
-	before, _ := client.MarkedRange()
-	d.tt.Key(0, ui.KeyEnter)
-	d.tt.Frame()
-	after, marked := client.MarkedRange()
-	if word, _ := client.TextForRange(after); !marked || after != before || word != "jine" {
-		t.Fatalf("Enter left %q marked at %v, want jine at %v", word, after, before)
-	}
-	client.ReplaceText(nil, "金额")
+	d.composes("jine", "金额")
 	d.say("。", 0, ui.KeyEnter)
 
 	// Ask the same question in both conversations. Read the two files from
@@ -59,7 +66,7 @@ func TestAPersonHandsOverAnImageAndAFile(t *testing.T) {
 		call := d.asked()
 		text := testkit.UserText(call.ModelRequest)
 		read := leaseMessage.FindStringSubmatch(text)
-		if read == nil || read[2] != lease {
+		if len(read) == 0 || read[2] != lease {
 			t.Fatalf("the model received %q", text)
 		}
 		picture := read[1]

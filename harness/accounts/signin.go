@@ -212,7 +212,8 @@ func (s *signIn) toRenew() (held signInRecord, due bool, err error) {
 	case !held.signedIn():
 		return held, false, errSignInAgain
 	}
-	return held, held.due(), nil
+	due = held.due()
+	return held, due, nil
 }
 
 // keepAnswer writes what the refresh token of sent was answered with: the

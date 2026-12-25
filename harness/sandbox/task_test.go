@@ -83,6 +83,7 @@ func TestBackgroundTasksClose(t *testing.T) {
 // another person or in a call of the system that does not return.
 type lasting struct {
 	*processgroup.Group
+
 	held atomic.Bool
 }
 

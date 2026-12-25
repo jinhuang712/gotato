@@ -169,16 +169,15 @@ func (c *Client) do(ctx context.Context, hc *http.Client, method, path string, b
 			return nil, fmt.Errorf("client: encode the body of %s %s: %w", method, path, err)
 		}
 	}
-	resp, err := c.send(ctx, hc, method, path, data)
+	resp, err := c.once(ctx, hc, method, path, data)
 	if IsCode(err, contract.RuntimeCodeDraining) && c.daemon.moves() {
-		return c.send(ctx, hc, method, path, data)
+		return c.once(ctx, hc, method, path, data)
 	}
 	return resp, err
 }
 
-// send sends one request once, with the JSON of data as its body when there is
-// any.
-func (c *Client) send(ctx context.Context, hc *http.Client, method, path string, data []byte) (*http.Response, error) {
+// once sends one request, with the JSON of data as its body when there is any.
+func (c *Client) once(ctx context.Context, hc *http.Client, method, path string, data []byte) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("client: build %s %s: %w", method, path, err)
