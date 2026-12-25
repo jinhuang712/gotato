@@ -1,7 +1,8 @@
 package timeline
 
 import (
-	"strings"
+	"cmp"
+	"slices"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
@@ -51,9 +52,8 @@ func (b *replyBook) callOpened(e core.ToolCallOpened) {
 	}
 	r.callMade()
 	b.stream(r)
-	r.endThinking(e.Time)
-	for _, p := range r.pieces {
-		p.item.Streaming = false
+	for _, st := range r.steps {
+		st.end(e.Time)
 	}
 }
 
@@ -66,9 +66,8 @@ func (b *replyBook) closeOpen(at time.Time) {
 }
 
 func (b *replyBook) end(r *reply, at time.Time) {
-	r.endThinking(at)
-	for _, item := range r.items() {
-		item.Streaming = false
+	for _, st := range r.steps {
+		st.end(at)
 	}
 	r.streaming = false
 	r.done = true
@@ -77,16 +76,13 @@ func (b *replyBook) end(r *reply, at time.Time) {
 	}
 }
 
-// reply is one model reply being folded: its thinking Item, a reply Item for
-// each stretch of what it says, and the text its kept parts add up to.
+// reply is one model reply being folded: what the model wrote before its first
+// tool call and after each, as one step a call.
 type reply struct {
-	id            models.MessageID
-	thinking      *Item
-	pieces        []piece
-	started       time.Time
-	kept          []said
-	keptReasoning string
-	thought       bool
+	id      models.MessageID
+	started time.Time
+	// steps are those the reply wrote anything in, in their order.
+	steps []*step
 	// called says the model began a tool call, so a text with no phase of its
 	// own is commentary.
 	called    bool
@@ -94,89 +90,54 @@ type reply struct {
 	done      bool
 }
 
-// stretch tells one run of what a reply says to the person from the next: the
-// phase its provider gave it, if any, and how many of the reply's calls the model
-// had made before it.
-type stretch struct {
-	given models.TextPhase
-	calls int
-}
-
-// piece is a stretch of a reply and its Item.
-type piece struct {
-	stretch
-
-	item *Item
-}
-
-// said is a stretch of a reply and its text.
-type said struct {
-	stretch
-
-	text string
-}
-
-// tell adds text to what a reply said: to its last stretch, or as the next one.
-func tell(told []said, in stretch, text string) []said {
-	n := len(told)
-	switch {
-	case n > 0 && told[n-1].stretch == in:
-		told[n-1].text += text
-	case !blank(text):
-		told = append(told, said{stretch: in, text: text})
+// step returns the step after that many calls, made when it is named first.
+func (r *reply) step(calls int) *step {
+	i, ok := slices.BinarySearchFunc(r.steps, calls, func(st *step, calls int) int { return cmp.Compare(st.calls, calls) })
+	if !ok {
+		r.steps = slices.Insert(r.steps, i, &step{calls: calls})
 	}
-	return told
+	return r.steps[i]
 }
 
-// blank reports whether text begins no stretch: some models write an empty line
-// between two calls.
-func blank(text string) bool { return strings.TrimSpace(text) == "" }
-
-// labelLast gives the last piece the phase its provider named only after its
-// text, which stands where in says.
-func (r *reply) labelLast(in stretch) {
-	n := len(r.pieces)
-	if in.given == "" || n == 0 || r.pieces[n-1].stretch != (stretch{calls: in.calls}) {
-		return
+// writing returns the step after that many calls as the model writes it: the
+// steps before it ended.
+func (r *reply) writing(calls int, at time.Time) *step {
+	st := r.step(calls)
+	for _, before := range r.steps {
+		if before.calls < calls {
+			before.end(at)
+		}
 	}
-	last := &r.pieces[n-1]
-	last.given, last.item.Phase, last.item.Labeled = in.given, in.given, true
+	return st
+}
+
+// stepsOf makes a step for each place between the calls of m that holds a Part.
+func (r *reply) stepsOf(m models.Message) {
+	for _, p := range m.Parts {
+		r.step(p.AfterCalls)
+	}
 }
 
 // callMade notes that the model began a call, which says what the texts before it
 // are.
 func (r *reply) callMade() {
 	r.called = true
-	for _, p := range r.pieces {
-		p.item.Phase = r.phaseOf(p.given)
+	for _, st := range r.steps {
+		for _, p := range st.pieces {
+			p.item.Phase = r.phaseOf(p.given)
+		}
 	}
 }
 
-// after is the first Item of what the reply says once its model had made more
+// after is the first Item of what the reply wrote once its model had made more
 // than calls calls, or nil.
 func (r *reply) after(calls int) *Item {
-	for _, p := range r.pieces {
-		if p.calls > calls {
-			return p.item
+	for _, st := range r.steps {
+		if items := st.items(); st.calls > calls && len(items) > 0 {
+			return items[0]
 		}
 	}
 	return nil
-}
-
-// endThinking ends the reply's thinking as something follows it, and fixes how
-// long it thought, once.
-func (r *reply) endThinking(at time.Time) {
-	if r.thinking == nil {
-		return
-	}
-	r.thinking.Streaming = false
-	if r.thought {
-		return
-	}
-	r.thought = true
-	if !r.started.IsZero() {
-		r.thinking.Elapsed = at.Sub(r.started)
-	}
 }
 
 // phaseOf is what a text of the reply is as far as it is known now.
@@ -187,25 +148,11 @@ func (r *reply) phaseOf(given models.TextPhase) models.TextPhase {
 	return given
 }
 
-// keep adds a kept part to what the parts before it add up to.
-func (r *reply) keep(e core.ReplyPartKept) {
-	text := e.Text
-	if e.Phase == models.TextPhaseCommentary {
-		text = e.Reasoning + text
-	} else {
-		r.keptReasoning += e.Reasoning
-	}
-	r.kept = tell(r.kept, stretch{given: e.Phase, calls: e.AfterCalls}, text)
-}
-
 // items are the Items of the reply.
 func (r *reply) items() []*Item {
 	var out []*Item
-	if r.thinking != nil {
-		out = append(out, r.thinking)
-	}
-	for _, p := range r.pieces {
-		out = append(out, p.item)
+	for _, st := range r.steps {
+		out = append(out, st.items()...)
 	}
 	return out
 }

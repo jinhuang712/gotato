@@ -55,7 +55,7 @@ func TestWordsBetweenTwoCallsStandBetweenThem(t *testing.T) {
 	streamed, ended := betweenCalls(t, q)
 	live, again, fresh := fold(streamed), fold(storedOnly(streamed)), timeline.New()
 	for _, s := range []*timeline.State{live, again} {
-		wantTold(t, s, "reply commentary false First the log.", "reply commentary true Now the tests.")
+		wantTold(t, s, "reply commentary false First the log.", "reply commentary false Now the tests.")
 	}
 	want := []string{"reply:a1 First the log.", "tool:c1 ", "reply:a1#2 Now the tests.", "tool:c2 ", "tool:c3 "}
 	for name, s := range map[string]*timeline.State{"live": live, "reattached": again, "replayed": fresh} {

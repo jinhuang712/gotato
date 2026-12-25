@@ -171,7 +171,7 @@ Breaking Go and HTTP change. `timeline.Item.From`, a `contract.Sender`, takes th
 
 A request that a Daemon refuses because it ends goes to the Daemon that takes its place, by itself and once. A message sent during an upgrade came back as not sent, and only the next request went to the new Daemon.
 
-The timeline puts what a model says between two of its tool calls between them, whether the Client saw the reply as it streamed, joined in the middle or reads it later. All of it stood before the first call. The texts of a reply that was cut off are one Item, where an empty one could stay behind, and empty lines between two calls make none.
+The timeline puts what a model thinks and says between two of its tool calls between them, whether the Client saw the reply as it streamed, joined in the middle or reads it later. All of it stood before the first call. The texts of a reply that was cut off are one Item, where an empty one could stay behind, and the notes the person read in it stay, and empty lines between two calls make none.
 
 <a id="harness-changelog-tools"></a>
 ### Tools

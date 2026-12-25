@@ -6,8 +6,8 @@ import (
 )
 
 // add appends item to the conversation under an ID made from base.
-func (s *State) add(item *Item, base string) *Item {
-	return s.insertBefore(item, base, nil)
+func (s *State) add(item *Item, base string) {
+	s.insertBefore(item, base, nil)
 }
 
 // insertBefore puts item right before next in the conversation, or at the end
