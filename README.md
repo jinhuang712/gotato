@@ -62,7 +62,14 @@ One task, `scripts/bench-compare.py cli`, 2026-12-25:
 
 ### Desktop apps
 
-The desktop app rests at **74 MB**, its window and its Daemon together.
+Gotato Desktop draws its own window in Go, with no web page in it. It rests at **74 MB**, its window and its Daemon together.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/window-dark.webp">
+  <img src="assets/window.webp" alt="Gotato Desktop with a conversation in the middle, the list of conversations on its left, and the Context and the changed files on its right." width="880">
+</picture>
+</p>
 
 <p>
 <picture>
@@ -236,7 +243,7 @@ scripts/desktop-app.sh                             # builds apps/desktop/build/G
 ```
 
 <a id="readme-architecture"></a>
-## Architecture
+## Layers
 
 Six layers, each usable without the ones above it. A column is something you can build, and its blue cells are the layers it takes.
 
@@ -247,33 +254,25 @@ Six layers, each usable without the ones above it. A column is something you can
 </picture>
 </p>
 
-- **A crash loses no work.** Every step is written to your store before the next one begins, so another instance can go on after a crash. A tool that may have run is reported, and is never run again on its own.
-- **Many instances, one writer.** Any instance of your service can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
-- **Nothing to carry.** The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
-- **One harness for the command and the window.** A Daemon runs the tools, the rules, the MCP servers and the agents that start other agents. The command and the desktop app are clients of it.
-- **A native window.** The desktop app is one Go binary with no cgo and no web page in it, drawn with [MyGo](https://github.com/egoist/mygo).
-
-The [site](https://jinhuang712.github.io/gotato/#how) plays each mechanism step by step, crashes included.
-
-<a id="readme-modules"></a>
-## Modules
-
-Take the layer you need. It never pulls in one above it.
-
-| You want to | Take | Read |
+| You want to | Take | Guide |
 |---|---|---|
 | Call a model | `models` | [Model layer](docs/models/specs/model.md) |
-| Run an agent inside a Go program, in memory or kept in your store | the root module: `core` and `runtime` | [Runtime](docs/runtime/README.md) |
+| Run an agent in a Go program | the root module: `core` and `runtime` | [Runtime](docs/runtime/README.md) |
 | Serve agents over HTTP and SSE | `adapters/http` | [HTTP API](docs/runtime/specs/http.md) |
 | Give an agent the tools of an MCP server | `adapters/mcp` | [MCP adapter](docs/runtime/specs/mcp.md) |
-| Run agents that work on a machine, through a Daemon | `harness` | [Harness](docs/harness/README.md) |
+| Run agents that work on a machine | `harness` | [Harness](docs/harness/README.md) |
 | Work from a terminal or a script | `harness/cmd`: the command `gotato` | [Command](docs/harness/README.md#harness-readme-run) |
 | Work in a window on macOS | `apps/desktop` | [Desktop](apps/desktop/README.md) |
 
+- **A crash loses no work.** Every step is in your store before the next one begins, so another instance can go on. A tool that may have run is reported, and is never run again on its own.
+- **Many instances, one writer.** Any instance can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
+- **Nothing to carry.** The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
+- **One harness for the command and the window.** A Daemon runs the tools, the rules, the MCP servers and the agents that start other agents. The command and the desktop app are clients of it.
+
+The [site](https://jinhuang712.github.io/gotato/#how) plays a crash, a takeover and a forwarded request step by step.
+
 <a id="readme-docs"></a>
 ## Docs
-
-Each module above names its own guide. These cover the whole repository.
 
 | Read | For |
 |---|---|
@@ -281,6 +280,8 @@ Each module above names its own guide. These cover the whole repository.
 | [AGENTS.md](AGENTS.md) | The rules of the repository and where the project stands |
 | [skills/gotato/SKILL.md](skills/gotato/SKILL.md) | A skill that teaches a coding agent to embed Gotato in a Go project |
 | [docs/harness/specs/eval.md](docs/harness/specs/eval.md) | How agents are evaluated here |
+
+The window is drawn with [MyGo](https://github.com/egoist/mygo).
 
 <a id="readme-license"></a>
 ## License

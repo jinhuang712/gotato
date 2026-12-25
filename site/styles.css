@@ -115,6 +115,9 @@ tr :last-child { padding-right: 0; }
 summary { width: fit-content; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.2em; cursor: pointer; }
 summary:hover { text-decoration-color: var(--own); text-decoration-thickness: 2px; }
 
+.window { margin-top: 44px; line-height: 0; }
+.window img { width: 100%; height: auto; }
+
 /* Amounts in cells */
 .rows { display: grid; gap: 34px; margin-top: 18px; list-style: none; }
 .rows li { display: grid; grid-template-columns: var(--names) 1fr; align-items: center; }

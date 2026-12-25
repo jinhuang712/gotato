@@ -3,6 +3,7 @@
 
 # Go build output
 /bin/
+/gotato
 /dist/
 /apps/desktop/build/
 *.exe

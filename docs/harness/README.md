@@ -2,19 +2,14 @@
 
 # Harness
 
-> A general-purpose Go agent harness built as a service cluster: cheap enough to run by the dozen, the same at a desk and in the cloud, with a native desktop client as its first way in.
+The harness runs agents that work on a machine. One Daemon keeps their conversations, runs their tools, rules, skills and MCP servers, and lets one agent start others. The command `gotato` and [Gotato Desktop](../../apps/desktop/README.md) are clients of it, so a conversation started in one goes on in the other.
 
-The harness (`harness/`) is the agent harness inside the [Gotato](../../README.md) monorepo. Inside one Daemon, decoupled Go services provide shared sandbox execution (local host shell, pluggable remote `Executor`, or `DisableShell`), immutable rule and skill snapshots, a shared MCP server pool, and multi-agent orchestration (`spawn`, `send`, `peek`, `control` and schedules) over Gotato Runtime, with environment-agnostic store/attachment/forwarding ports for server deployments. A Session activates on demand as a goroutine while it works and rests as a compact record on disk while it waits. The harness carries no window: [Gotato Desktop](../../apps/desktop/README.md) is its first Client, and the headless command `gotato` is another.
-
-> [!NOTE]
-> The harness ships in its own Go module (starting at `harness/v0.1.0`, next patch `harness/v0.1.1`) with local desk assembly, Daemon-side multi-agent orchestration, and cloud-session / remote-execution service ports built; hosted server packaging and Desktop orchestration UI follow next. The feature tree and open gaps live in `pmo` (`pmo summary --in harness`).
-
----
+It is the Go module `harness` of [Gotato](../../README.md). It stands on [Gotato Runtime](../runtime/README.md) and carries no window. The [benchmarks](../../README.md#readme-benchmarks) show what it holds in memory beside other agent commands.
 
 <a id="harness-readme-run"></a>
 ## Run
 
-Build the standalone command from the repository root with `go -C harness/cmd build -o ../gotato ./gotato`. The Mac app also ships `gotato`, with window preferences and the option to open a Session in Desktop. Both use `harness/cli`. See [Desktop setup](../../apps/desktop/README.md#desktop-readme-run) for the bundled command.
+Build the standalone command from the repository root with `go -C harness/cmd build -o ../../gotato ./gotato`. The Mac app also ships `gotato`, with window preferences and the option to open a Session in Desktop. Both use `harness/cli`. See [Desktop setup](../../apps/desktop/README.md#desktop-readme-run) for the bundled command.
 
 ```sh
 gotato --help
@@ -67,29 +62,28 @@ Check the module from the repository root with `scripts/check.sh harness`.
 <a id="harness-readme-what-it-does"></a>
 ## What it does
 
-Features and their statuses are tracked in `pmo` (`pmo tree feature --in harness`):
+- **Many agents, one Daemon.** A Session is a goroutine while it works and a record on disk while it rests. All of them share the tools, the MCP servers and one snapshot of the rules and skills.
+- **Memory follows use.** A Session leaves memory after 30 or 60 idle minutes, as long as its provider keeps the prompt cache, and comes back when it is opened. The Daemon ends when no client, Run or background task needs it.
+- **Changes need no reload.** An edited skill, rule or MCP server counts from the next Run on. A Run keeps the ones it started with, so its prompt cache holds.
+- **Code states facts, the agent states intent.** Code counts files, processes, tokens and cost. The agent gives a title, a status and its progress.
+- **The same on a server.** The shell, the store, the attachments and the way to another instance are ports, so a service can bring its own or turn the shell off.
 
-- 🧩 **Logical service cluster**: Shared Sandbox execution (`read`, `write`, `edit`, `bash`, with pluggable `Executor` or `DisableShell`), RCU rule and skill snapshots, a shared MCP server pool, and Daemon-side multi-agent orchestration (`spawn`, `send`, `peek`, `control` and schedules) run in-process behind environment-agnostic server ports.
-- 🧊 **Automatic `Set Aside` & lease exit**: Sessions leave memory after 30 or 60 idle minutes, as long as their provider keeps the prompt cache, and the Daemon exits to `0 MB` when all leases drop.
-- 🔄 **Zero-reload RCU config**: Edited skills, rules, and MCP servers swap atomically between Runs with connection draining and zero mid-Run cache breaks.
-- 🧰 **Code facts vs agent intent**: Code maintains objective Lifecycle, Activity, resources, and costs; agents report only semantic `Title`, `Status`, and `Progress`.
+### Agents that work together
 
-An Agent can ask the Session that just reported back for a detail. It passes the Session ID in the default `spawn` result to `send(to=…, message=…, mode="wait")`. To inspect the work without asking for more, it can use `peek(session_id=…)` and continue with `peek(session_id=…, after=…, follow=true)`. Both tools stay inside the same collaboration group. To pause its own helper, the caller uses `control(session_id=…, action="pause")`. It can resume the same Run, terminate the Run or detach the Session.
-
----
+An agent starts another with `spawn`, writes to it with `send`, reads its work with `peek` and pauses, resumes or ends it with `control`. A report brings the Session ID of its helper, so the agent can ask it for a detail with `send(to=…, message=…, mode="wait")`, or read on with `peek(session_id=…, after=…, follow=true)`. These tools stay inside one group of Sessions.
 
 <a id="harness-readme-architecture"></a>
 ## Architecture
 
 ```text
-clients         native window (cmd/gotato-desktop) · headless runner (harness/cmd/gotato) · remote HTTPS
-                   │  HTTP/1.1 + JSON + SSE (per-PID Unix socket locally, HTTPS remotely)
-daemon cluster  Session & Orchestration · RCU Registry · MCP Pool · Shared Sandbox · Store · Model
-                   │  public API only; boundary_test.go forbids gotato/internal/
-Gotato runtime  the loop, Session, Record, Claim/Drain/NotWriter, Context compaction (../../)
+clients   the desktop window · the command gotato · a program of your own
+             │  HTTP, JSON and SSE over a Unix socket
+Daemon    Sessions and helpers · rules and skills · MCP servers · tools · store · models
+             │  the runtime's public API alone, which boundary_test.go keeps
+runtime   the loop, the Session, its Record, one writer, compaction
 ```
 
----
+A service can put the same routes behind a server of its own, and has to bring the sign-in with it. [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md) tells how they fit together.
 
 <a id="harness-readme-docs"></a>
 ## Docs
@@ -114,4 +108,4 @@ Start with `pmo summary --in harness` (or `pmo dashboard`) to see open checkpoin
 
 Gotato is licensed under the [Apache License 2.0](../../LICENSE).
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

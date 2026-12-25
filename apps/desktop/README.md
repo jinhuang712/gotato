@@ -2,25 +2,22 @@
 
 # Gotato Desktop
 
-<p align="center">
-  <picture>
-    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../../assets/gotato-logo-dark-still.svg">
-    <source media="(prefers-reduced-motion: reduce)" srcset="../../assets/gotato-logo-still.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="../../assets/gotato-logo-dark.svg">
-    <img src="../../assets/gotato-logo.svg" alt="Gotato" width="328">
-  </picture>
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../../assets/window-dark.webp">
+  <img src="../../assets/window.webp" alt="Gotato Desktop with a conversation in the middle, the list of conversations on its left, and the Context and the changed files on its right." width="880">
+</picture>
 </p>
 
-> A light, native agent for everyday work: hand it a bug to find, a folder to sort, a document to read, a report to write or a script to run. One Go binary draws its own window, with no webview.
+A light, native agent for everyday work: hand it a bug to find, a folder to sort, a document to read, a report to write or a script to run. One Go binary draws its own window, with no cgo and no web page in it.
 
-Gotato Desktop (`apps/desktop`) is the native desktop Client of the harness inside the [Gotato](../../README.md) monorepo, and the binary that starts the harness's local Daemon. The harness under it has documents of its own, in [../../docs/harness/README.md](../../docs/harness/README.md). The desktop window (`window/`) draws native UI with zero cgo and zero webview.
+The app is a client of the [harness](../../docs/harness/README.md) and starts its Daemon, so closing, crashing or updating the window loses no work.
 
 > [!NOTE]
-> A first cut of the app lives in this module, and nothing is released yet. It has run with a real model in a window on screen on macOS; its tests run offscreen on macOS and on Linux, and it has not run on Windows. The feature tree and open gaps live in `pmo` (`pmo summary --in desktop`).
->
-> The Agent changes files and runs commands without asking first, and the app cannot undo what it did. Keep a folder that matters in Git, or keep a copy of it.
+> Nothing is released yet. The app has run with a real model in a window on macOS. Its tests run offscreen on macOS and on Linux, and it has not run on Windows.
 
----
+> [!WARNING]
+> The agent changes files and runs commands without asking first, and the app cannot undo what it did. Keep a folder that matters in Git, or keep a copy of it.
 
 <a id="desktop-readme-run"></a>
 ## Run
@@ -31,7 +28,7 @@ An install for macOS ships as `.dmg` disk images; Windows and Linux packages fol
 
 Download the disk image matching your Mac from GitHub Releases (or build locally with `scripts/desktop-dmg.sh`):
 
-- **Apple Silicon (M1–M4):** `Gotato-<version>-darwin-arm64.dmg`
+- **Apple Silicon:** `Gotato-<version>-darwin-arm64.dmg`
 - **Intel:** `Gotato-<version>-darwin-amd64.dmg`
 
 Verify the download if desired (`shasum -a 256 -c SHA256SUMS.txt --ignore-missing`), open the `.dmg`, and drag **Gotato.app** into **Applications**.
@@ -106,12 +103,9 @@ The harness and the app are two Go modules, `harness/` and `apps/desktop/`. Chec
 <a id="desktop-readme-what-it-does"></a>
 ## What it does
 
-Features and their statuses are tracked in `pmo` (`pmo tree feature --in desktop`):
-
-- 🪶 **Work that outlives the window**: One Go binary opens the window and starts the agent's service in the background, so closing, crashing or updating the window loses no work (`Detach`, `Reattach`, and an upgrade in the middle of a Run).
-- 🖥️ **A native window**: Go draws every pixel: replies as they arrive, each step the agent takes, the controls to steer or stop it, and what the model sees and costs.
-
----
+- **Work outlives the window.** The agent runs in the Daemon. You can close the window, open it again or update it in the middle of a Run, and the conversation goes on.
+- **You see what the agent does.** Replies show as they arrive, with each step, the files it changed, and what the model sees and costs. You can steer or stop it at any moment.
+- **The terminal and the window share a conversation.** Start it in one and go on in the other.
 
 <a id="desktop-readme-docs"></a>
 ## Docs
