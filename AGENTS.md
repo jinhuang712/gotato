@@ -219,7 +219,7 @@ Exported names follow one set of rules, so a reader can guess a name before look
    | `harness/cmd`, or `apps/desktop` itself | `apps/desktop` too |
    | `models`, `core`, or `eval` itself | `eval` too |
 
-   The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets. CI runs the same script on each module, and there a skipped lint fails the run.
+   The script skips lint, with a note, when `golangci-lint` is missing or was built with an older Go than the module targets. CI runs the same script on each module, and there a skipped lint fails the run. `CCR_FORCE_BUNDLE=1 claude --cloud` in a worktree runs a check on a Linux machine of the maintainer's own Claude cloud. It uploads the repository with the commits that are not pushed, so ask the maintainer first. Readings of time and memory are taken on the maintainer's Mac alone.
 5. **Add regression tests for behavior changes.** A bug fix ships with a test that fails before the fix.
 6. **Use fake and replay models** (`testkit.FakeModel`, `testkit.ReplayModel` in `internal/testkit`) for deterministic tests. Never make a unit test depend on a network provider or a credential. Use a fake only where a real model cannot run: a unit test, CI, or a failure a real model cannot be made to produce. A claim that something works rests on a run with a real model, and no fake-model test is added where such a run shows the same.
 7. **Test the runtime end to end through its public API,** `host.Runner` in-process or `adapters/http` for the HTTP contract, and assert on values and JSON, not on prose.
