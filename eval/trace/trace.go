@@ -100,7 +100,8 @@ type Request struct {
 	// conversation since the request before, as the model reads them.
 	ToolResultBytes *int `json:"tool_result_bytes,omitempty"`
 	// FirstTokenMS is the time from the request to its first streamed text,
-	// reasoning or tool call.
+	// reasoning or tool call. One the provider refused and took later is timed
+	// from when it was sent last.
 	FirstTokenMS *float64 `json:"first_token_ms,omitempty"`
 	// DurationMS is the time from the request to the end of its reply.
 	DurationMS *float64 `json:"duration_ms,omitempty"`
@@ -244,10 +245,14 @@ const StatusCompleted = "completed"
 // Process is what the agent's process used.
 type Process struct {
 	WallSeconds *float64 `json:"wall_seconds,omitempty"`
+	// WaitedSeconds is the part of WallSeconds that the provider had the agent
+	// wait before it sent a request again, absent when it had no wait.
+	WaitedSeconds *float64 `json:"waited_seconds,omitempty"`
 	// PeakRSSBytes is the peak resident memory of the agent's process, from
 	// its rusage.
 	PeakRSSBytes *int64 `json:"peak_rss_bytes,omitempty"`
-	// TimedOut is set when the trial was stopped at its time limit.
+	// TimedOut is set when the trial was stopped at its time limit, in which
+	// WaitedSeconds do not count.
 	TimedOut bool `json:"timed_out,omitempty"`
 }
 

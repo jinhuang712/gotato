@@ -1,9 +1,6 @@
 package adapter
 
 import (
-	"bufio"
-	"fmt"
-	"os"
 	"strconv"
 	"time"
 
@@ -11,14 +8,6 @@ import (
 	"github.com/jinhuang712/gotato/eval/trace"
 	"github.com/jinhuang712/gotato/models"
 )
-
-// maxLine is the longest line of Events read, as a tool result or a reply
-// can be long.
-const maxLine = 64 << 20
-
-// firstLineBuffer is the size in bytes of the buffer the Events are first
-// read into, which grows up to maxLine for a longer line.
-const firstLineBuffer = 1 << 20
 
 // The keys of what a spawn reports in its Tool Result, copied from
 // harness/contract so that eval does not depend on the harness.
@@ -36,40 +25,6 @@ const (
 	metaCacheWriteTokens = "cache_write_tokens"
 	metaChildPeakTokens  = "child_peak_tokens"
 )
-
-// parseGotatoFile reads the Events gotato printed and turns them into a
-// trace.
-func parseGotatoFile(path string) (trace.Trace, error) {
-	events, err := readEvents(path)
-	if err != nil {
-		return trace.Trace{}, err
-	}
-	return parseGotato(events), nil
-}
-
-// readEvents reads a file of Events, one JSON line each.
-func readEvents(path string) ([]core.Event, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("adapter: %w", err)
-	}
-	defer func() { _ = f.Close() }()
-	var events []core.Event
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, firstLineBuffer), maxLine)
-	for sc.Scan() {
-		e, err := core.UnmarshalEvent(sc.Bytes())
-		// [LIMITATION] a process stopped at its limit may leave a cut last line; the Events before it still count.
-		if err != nil {
-			continue
-		}
-		events = append(events, e)
-	}
-	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("adapter: read %s: %w", path, err)
-	}
-	return events, nil
-}
 
 // parseGotato turns the Events of the Runs of one Session, as gotato
 // prints them, into a trace: a reply's end gives a request with its tokens,
@@ -100,7 +55,8 @@ func parseGotato(events []core.Event) trace.Trace {
 // parser builds a trace from Events.
 type parser struct {
 	tr trace.Trace
-	// starts is when each reply was requested, by its Message.
+	// starts is when the request of each reply was sent, by its Message; of one
+	// that was sent again, the last time.
 	starts map[models.MessageID]time.Time
 	// streamed is when each reply sent its first text, reasoning or tool call.
 	streamed map[models.MessageID]time.Time
@@ -135,7 +91,9 @@ func (p *parser) event(event core.Event) {
 		p.parts = partsOf(e.Parts)
 	case core.ReplyStarted:
 		p.unanswered()
-		p.starts[e.MessageID], p.turn.asked = e.Time, &e
+		p.starts[e.MessageID], p.turn.asked = later(e.Time, p.turn.sent), &e
+	case core.ModelRetried:
+		p.sentAgain(e)
 	case core.TextDelta:
 		p.stream(e.MessageID, e.Time)
 	case core.ReasoningDelta:

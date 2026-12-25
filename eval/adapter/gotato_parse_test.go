@@ -26,10 +26,7 @@ const eventsFixture = "testdata/many-edits.events.jsonl"
 // and the Run's end. A request whose reply streamed no text has no time to
 // first token, rather than 0.
 func TestARealTrialBecomesATrace(t *testing.T) {
-	tr, err := parseGotatoFile(eventsFixture)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := traceOf(t, eventsFixture)
 	if len(tr.Requests) != 4 {
 		t.Fatalf("requests = %d, want 4", len(tr.Requests))
 	}
@@ -125,10 +122,7 @@ func checkCalls(t *testing.T, calls []trace.Call) {
 // The trace of a real trial gives its readings: the cost at the trace's
 // rates, the cache hit rate, and the counts its task names.
 func TestARealTrialGivesItsReadings(t *testing.T) {
-	tr, err := parseGotatoFile(eventsFixture)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := traceOf(t, eventsFixture)
 	tr.Env.Rates = &catalog.Rates{Input: 1, CacheRead: 0.1, CacheWrite: 1.25, Output: 5}
 	manyEdits, err := task.Load(filepath.Join("..", "tasks", "many-edits"))
 	if err != nil {
@@ -165,10 +159,7 @@ func TestACutLastLineIsSkipped(t *testing.T) {
 	if err := os.WriteFile(cut, append(live, []byte(`{"kind":"text_de`)...), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	tr, err := parseGotatoFile(cut)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := traceOf(t, cut)
 	if len(tr.Requests) != 4 || len(tr.Calls) != 4 || tr.Final.Status != trace.StatusCompleted {
 		t.Errorf("trace from cut Events: %d requests, %d calls, final %q", len(tr.Requests), len(tr.Calls), tr.Final.Status)
 	}

@@ -37,7 +37,8 @@ type Task struct {
 	Purpose string `json:"purpose"`
 	// Suites are the tags a run picks tasks by, such as "smoke".
 	Suites []string `json:"suites"`
-	// LimitSeconds is the time a trial may take before it is stopped.
+	// LimitSeconds is the time an agent may take before its trial is stopped,
+	// without what the provider has it wait.
 	LimitSeconds int `json:"limit_seconds"`
 	// Prompts are sent in order to one conversation.
 	Prompts []string `json:"prompts"`

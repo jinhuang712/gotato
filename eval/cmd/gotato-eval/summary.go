@@ -53,6 +53,7 @@ type column struct {
 // list them.
 var columns = []column{
 	{"wall_seconds", "WALL S", oneDecimal, func(t trial) *float64 { return t.Metrics.WallSeconds }},
+	{"waited_seconds", "WAITED S", oneDecimal, func(t trial) *float64 { return t.Trace.Process.WaitedSeconds }},
 	{"requests", "REQUESTS", plain, func(t trial) *float64 { return number(t.Metrics.Requests) }},
 	{"tool_calls", "CALLS", plain, func(t trial) *float64 { return number(t.Metrics.ToolCalls) }},
 	{"wasted_calls", "WASTED", plain, func(t trial) *float64 { return number(t.Metrics.WastedCalls) }},

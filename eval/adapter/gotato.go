@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/eval/internal/program"
-	"github.com/jinhuang712/gotato/eval/trace"
 )
 
 // The raw output files of a gotato trial, and the prompts file it is given.
@@ -59,8 +58,9 @@ func BuildGotato(ctx context.Context, harnessDir, out string) (string, error) {
 }
 
 // Run implements Adapter. It keeps the Events gotato prints in
-// events.jsonl and reads the trace from them, and interrupts it at the limit,
-// killing it if it has not exited stopGrace later. What it left running ends
+// events.jsonl and reads the trace from them, and interrupts it once it has used
+// its limit, killing it if it has not exited stopGrace later. What the provider
+// has it wait is not in that time, as agentClock says. What it left running ends
 // with it, as program.Program says. A Job runs in a home of its own, but for one on a sign-in
 // (inTrialHome).
 func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
@@ -69,27 +69,30 @@ func (g *Gotato) Run(ctx context.Context, job Job) (Result, error) {
 		return Result{}, err
 	}
 	files := filesIn(outDir)
-	limited, cancel := context.WithTimeout(ctx, job.Limit)
-	defer cancel()
-	cmd, closeFiles, err := g.command(limited, job, files)
+	limited, stop := context.WithCancel(ctx)
+	defer stop()
+	cmd, err := g.command(limited, job, files.prompts)
 	if err != nil {
 		return Result{}, err
 	}
 	leave, err := inTrialHome(cmd.Cmd, job)
 	if err != nil {
-		return Result{}, errors.Join(err, closeFiles())
+		return Result{}, err
+	}
+	printed, closeFiles, err := printTo(files, cmd.Cmd)
+	if err != nil {
+		return Result{}, errors.Join(err, leave())
 	}
 	start := time.Now()
+	printed.clock = startClock(job.Limit, stop)
+	defer printed.clock.timer.Stop()
 	runErr := cmd.Run()
 	wall := time.Since(start).Seconds()
 	if err := errors.Join(closeFiles(), leave(), startFailure(cmd.Cmd, runErr), ctx.Err()); err != nil {
 		return Result{}, err
 	}
-	tr, err := parseGotatoFile(files.events)
-	if err != nil {
-		return Result{}, err
-	}
-	tr.Process = trace.Process{WallSeconds: &wall, PeakRSSBytes: peakRSS(cmd.ProcessState)}
+	tr := parseGotato(printed.events)
+	tr.Process.WallSeconds, tr.Process.PeakRSSBytes = &wall, peakRSS(cmd.ProcessState)
 	tr.Process.TimedOut = limited.Err() != nil
 	said, err := os.ReadFile(files.stderr)
 	return Result{Trace: tr, Stderr: string(said)}, err
@@ -107,23 +110,31 @@ func filesIn(dir string) trialFiles {
 	}
 }
 
-// command builds the gotato process of job, its prompts and its output in
-// files, and returns it with what closes those files.
-func (g *Gotato) command(ctx context.Context, job Job, files trialFiles) (cmd program.Program, closeFiles func() error, err error) {
-	prompts, err := json.Marshal(job.Prompts)
+// printTo has cmd print into files, and returns the log that takes its Events
+// with what closes those files.
+func printTo(files trialFiles, cmd *exec.Cmd) (printed *eventLog, closeFiles func() error, err error) {
+	events, err := os.Create(files.events)
 	if err != nil {
-		return cmd, nil, fmt.Errorf("adapter: %w", err)
-	}
-	if err := os.WriteFile(files.prompts, prompts, privateFileMode); err != nil {
-		return cmd, nil, fmt.Errorf("adapter: %w", err)
-	}
-	stdout, err := os.Create(files.events)
-	if err != nil {
-		return cmd, nil, fmt.Errorf("adapter: %w", err)
+		return nil, nil, fmt.Errorf("adapter: %w", err)
 	}
 	stderr, err := os.Create(files.stderr)
 	if err != nil {
-		return cmd, nil, errors.Join(fmt.Errorf("adapter: %w", err), stdout.Close())
+		return nil, nil, errors.Join(fmt.Errorf("adapter: %w", err), events.Close())
+	}
+	printed = &eventLog{file: events}
+	cmd.Stdout, cmd.Stderr = printed, stderr
+	return printed, func() error { return errors.Join(events.Close(), stderr.Close()) }, nil
+}
+
+// command builds the gotato process of job, whose prompts it writes to the file
+// at prompts.
+func (g *Gotato) command(ctx context.Context, job Job, prompts string) (program.Program, error) {
+	raw, err := json.Marshal(job.Prompts)
+	if err != nil {
+		return program.Program{}, fmt.Errorf("adapter: %w", err)
+	}
+	if err := os.WriteFile(prompts, raw, privateFileMode); err != nil {
+		return program.Program{}, fmt.Errorf("adapter: %w", err)
 	}
 	args := []string{"--temporary", "--json"}
 	if job.Model != "" {
@@ -135,10 +146,10 @@ func (g *Gotato) command(ctx context.Context, job Job, files trialFiles) (cmd pr
 	if g.NoSubagents {
 		args = append(args, "--no-subagents")
 	}
-	cmd = program.New(ctx, stopGrace, g.Binary, append(args, "--prompts", files.prompts)...)
-	cmd.Dir, cmd.Stdout, cmd.Stderr = job.Dir, stdout, stderr
+	cmd := program.New(ctx, stopGrace, g.Binary, append(args, "--prompts", prompts)...)
+	cmd.Dir = job.Dir
 	cmd.Env = cmd.Environ()
-	return cmd, func() error { return errors.Join(stdout.Close(), stderr.Close()) }, nil
+	return cmd, nil
 }
 
 // startFailure is err when the process could not be started, and nil when

@@ -37,7 +37,8 @@ type Job struct {
 	// is the agent's default.
 	Model  string
 	Effort string
-	// Limit is the time the agent may take.
+	// Limit is the time the agent may take, without what the provider has it
+	// wait before it takes a request.
 	Limit time.Duration
 	// SoftCeilingTokens is the size past which the conversation compacts
 	// when a Run ends; 0 keeps the agent's own. It needs a Model.

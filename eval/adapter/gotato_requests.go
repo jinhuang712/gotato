@@ -17,6 +17,8 @@ type turnRequests struct {
 	// asked is the reply_started of the reply that has not ended, nil when none
 	// is asked for.
 	asked *core.ReplyStarted
+	// sent is when a request is sent again, after the wait before it.
+	sent time.Time
 	// unanswered are the indexes of the requests whose reply has no Event.
 	unanswered []int
 }
@@ -30,6 +32,35 @@ func (p *parser) request(h core.Header, usage models.Usage) trace.Request {
 		Turn: int(h.Turn), Prompt: p.run(h.RunID), ToolResultBytes: &results,
 		Usage: usageOf(usage), Parts: p.parts,
 	}
+}
+
+// sentAgain takes a request that is sent again after a wait. Neither the refusal
+// nor the wait is time the model took to answer.
+func (p *parser) sentAgain(e core.ModelRetried) {
+	wait := waitOf(e)
+	p.turn.sent = e.Time.Add(wait)
+	if wait > 0 {
+		waited := wait.Seconds()
+		if before := p.tr.Process.WaitedSeconds; before != nil {
+			waited += *before
+		}
+		p.tr.Process.WaitedSeconds = &waited
+	}
+	if p.turn.asked == nil {
+		return
+	}
+	// A reply that broke off keeps its own time, and the next one starts anew.
+	if _, broke := p.streamed[p.turn.asked.MessageID]; !broke {
+		p.starts[p.turn.asked.MessageID] = p.turn.sent
+	}
+}
+
+// later is the later of two times.
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
 }
 
 // unanswered adds the request that waits for a reply, if one does, as one whose

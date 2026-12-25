@@ -3,6 +3,7 @@ package adapter
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
@@ -45,5 +46,37 @@ func TestARequestWithNoReplyIsCounted(t *testing.T) {
 		if !slices.Equal(inputs, c.inputs) {
 			t.Errorf("%s: the requests took %v tokens, want %v", name, inputs, c.inputs)
 		}
+	}
+}
+
+// A request the provider refused is timed from when it was sent last, since the
+// wait before that is not the time the model took. The trace holds the wait
+// apart. A reply that broke off keeps its own time.
+func TestAWaitIsNotInTheTimeOfARequest(t *testing.T) {
+	at := func(seconds int) core.Header {
+		return core.Header{RunID: "run", Turn: 1, Time: time.Unix(int64(seconds), 0)}
+	}
+	message := func(id models.MessageID) models.Message { return models.Message{ID: id} }
+	tr := parseGotato([]core.Event{
+		core.TurnStarted{Header: at(0)},
+		core.ReplyStarted{Header: at(0), MessageID: "a"},
+		core.ModelRetried{Header: at(1), Attempt: 1, WaitMS: 43_000},
+		core.ModelRetried{Header: at(45), Attempt: 2, WaitMS: 60_000},
+		core.TextDelta{Header: at(107), MessageID: "a", Text: "half a"},
+		core.ModelRetried{Header: at(108), Attempt: 3, WaitMS: 10_000},
+		core.ReplyCutOff{Header: at(108), Message: message("a")},
+		core.ReplyStarted{Header: at(108), MessageID: "b"},
+		core.TextDelta{Header: at(121), MessageID: "b", Text: "a whole one"},
+		core.ReplyEnded{Header: at(125), Message: message("b")},
+	})
+	var times []float64
+	for _, r := range tr.Requests {
+		times = append(times, *r.FirstTokenMS/1000, *r.DurationMS/1000)
+	}
+	if want := []float64{2, 3, 3, 7}; !slices.Equal(times, want) {
+		t.Errorf("the seconds to the first token and to the end are %v, want %v", times, want)
+	}
+	if waited := tr.Process.WaitedSeconds; waited == nil || *waited != 113 {
+		t.Errorf("the trial waited %v, want 113 s", waited)
 	}
 }

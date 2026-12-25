@@ -360,6 +360,9 @@ func TestATrialPastItsLimitIsMarked(t *testing.T) {
 	if !l.Trace.Process.TimedOut || l.Metrics.Pass {
 		t.Errorf("timed out %v, pass %v", l.Trace.Process.TimedOut, l.Metrics.Pass)
 	}
+	if note := l.note(); !strings.Contains(note, "stopped at its time limit") {
+		t.Errorf("the log says %q", note)
+	}
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("the trial took %s", took)
 	}

@@ -17,10 +17,7 @@ const promptsFixture = "testdata/ledger-in-steps.events.jsonl"
 // prompt it answers, in order and with none skipped, and the bytes of the
 // Tool Results that entered before it, which add up to the calls' results.
 func TestARunOfSeveralPromptsBecomesOneTrace(t *testing.T) {
-	tr, err := parseGotatoFile(promptsFixture)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tr := traceOf(t, promptsFixture)
 	if len(tr.Requests) != 35 || len(tr.Calls) != 55 || tr.Final.Status != trace.StatusCompleted {
 		t.Fatalf("%d requests, %d calls, final %q", len(tr.Requests), len(tr.Calls), tr.Final.Status)
 	}

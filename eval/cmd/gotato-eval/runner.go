@@ -175,8 +175,8 @@ func withoutPaths(output string, t task.Task, workspace string) string {
 	return strings.NewReplacer(workspace, "<workspace>", t.Dir(), "<task>").Replace(output)
 }
 
-// note is the line the log holds of a trial: its verdict, its cost, its calls
-// and, of one that failed, what the check said.
+// note is the line the log holds of a trial: its verdict, its cost, its calls,
+// whether it ran out of time and, of one that failed, what the check said.
 func (t trial) note() string {
 	verdict, said := "FAIL", ""
 	if t.Metrics.Pass {
@@ -189,7 +189,11 @@ func (t trial) note() string {
 		spent = cost(*t.Metrics.CostUSD)
 	}
 	spent += unpriced(t.Metrics.UnpricedRequests, "request") + unpriced(t.Metrics.UnpricedSubagents, "sub-agent")
-	return fmt.Sprintf("%s  %s  %d calls%s", verdict, spent, t.Metrics.ToolCalls, said)
+	stopped := ""
+	if t.Trace.Process.TimedOut {
+		stopped = ", stopped at its time limit"
+	}
+	return fmt.Sprintf("%s  %s  %d calls%s%s", verdict, spent, t.Metrics.ToolCalls, stopped, said)
 }
 
 // unpriced says how many of a thing a trial's cost leaves out, or nothing when
