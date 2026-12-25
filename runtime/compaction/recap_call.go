@@ -3,7 +3,6 @@ package compaction
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"strings"
 
@@ -103,13 +102,20 @@ func retryTeller(ctx context.Context) func(models.ModelRetry) {
 	return func(models.ModelRetry) {}
 }
 
+// badRecap is ErrBadRecap with the rule that a reply broke, which the record of
+// the compaction shows.
+// [SECURITY] why holds no word of the reply, since a client reads it.
+func badRecap(why string) error {
+	return &models.RuntimeError{Code: ErrBadRecap.Code, Message: ErrBadRecap.Message + ": " + why, Cause: ErrBadRecap}
+}
+
 // recapIn returns the Recap that a whole reply holds.
 func recapIn(reply models.Message) (string, error) {
 	switch reply.StopReason {
 	case models.StopReasonToolCalls:
-		return "", fmt.Errorf("%w: the reply called a tool", ErrBadRecap)
+		return "", badRecap("it called a tool")
 	case models.StopReasonMaxTokens:
-		return "", fmt.Errorf("%w: the reply was cut off at the output limit", ErrBadRecap)
+		return "", badRecap("it was cut off at the output limit")
 	}
 	return validateRecap(models.TextOf(reply))
 }
@@ -127,7 +133,7 @@ func validateRecap(reply string) (string, error) {
 	recap := strings.TrimSpace(reply)
 	first, _, _ := strings.Cut(recap, "\n")
 	if name, ok := recapHeading(first); !ok || !isRecapHeading(name) {
-		return "", fmt.Errorf("%w: it does not start with one of the five headings", ErrBadRecap)
+		return "", badRecap("it does not start with one of the five headings")
 	}
 	happened := false
 	for line := range strings.SplitSeq(recap, "\n") {
@@ -136,12 +142,12 @@ func validateRecap(reply string) (string, error) {
 			continue
 		}
 		if !isRecapHeading(name) {
-			return "", fmt.Errorf("%w: unknown heading %q", ErrBadRecap, name)
+			return "", badRecap("it has a heading that is not one of the five")
 		}
 		happened = happened || name == headingHappened
 	}
 	if !happened {
-		return "", fmt.Errorf("%w: no "+headingMark+headingHappened, ErrBadRecap)
+		return "", badRecap("it has no heading " + headingMark + headingHappened)
 	}
 	return recap, nil
 }

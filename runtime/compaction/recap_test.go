@@ -160,25 +160,30 @@ func TestAValidRecapLandsEscapedInsideTheRecapTag(t *testing.T) {
 	}
 }
 
+// A reply that breaks a rule of the frame costs the Segment its Recap, and the
+// compaction says which rule it was.
 func TestEachFailureRuleLeavesTheSegmentWithoutARecap(t *testing.T) {
 	t.Parallel()
 	usage := models.Usage{InputTokens: 900, OutputTokens: 40, TotalTokens: 940}
 	text := repliesReporting(usage)
-	cases := map[string]testkit.Script{
-		"calls a tool":             recapThenCall(usage),
-		"cut off at the limit":     text(goodRecap, models.StopReasonMaxTokens),
-		"does not start with one":  text("Here is the recap.\n"+goodRecap, models.StopReasonEndTurn),
-		"another ## heading":       text(goodRecap+"## Summary\n- x\n", models.StopReasonEndTurn),
-		"no ## What happened":      text("## Key facts\n- x\n## Decisions\n- y\n", models.StopReasonEndTurn),
-		"starts with a wrong head": text("## Summary\n- x\n## What happened\n- y\n", models.StopReasonEndTurn),
-		"empty":                    text("  \n", models.StopReasonEndTurn),
-		"a heading in lower case":  text("## what happened\n- x\n", models.StopReasonEndTurn),
-	}
-	for name, script := range cases {
+	const start = "it does not start with one of the five headings"
+	for name, tc := range map[string]struct {
+		script testkit.Script
+		why    string
+	}{
+		"calls a tool":             {recapThenCall(usage), "it called a tool"},
+		"cut off at the limit":     {text(goodRecap, models.StopReasonMaxTokens), "it was cut off at the output limit"},
+		"does not start with one":  {text("Here is the recap.\n"+goodRecap, models.StopReasonEndTurn), start},
+		"another ## heading":       {text(goodRecap+"## Summary\n- x\n", models.StopReasonEndTurn), "it has a heading that is not one of the five"},
+		"no ## What happened":      {text("## Key facts\n- x\n## Decisions\n- y\n", models.StopReasonEndTurn), "it has no heading ## What happened"},
+		"starts with a wrong head": {text("## Summary\n- x\n## What happened\n- y\n", models.StopReasonEndTurn), start},
+		"empty":                    {text("  \n", models.StopReasonEndTurn), start},
+		"a heading in lower case":  {text("## what happened\n- x\n", models.StopReasonEndTurn), start},
+	} {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 			threeRuns(f)
-			compactor := compaction.Compactor{Recap: compaction.ModelRecap{Model: testkit.NewFakeModel(script)}}
+			compactor := compaction.Compactor{Recap: compaction.ModelRecap{Model: testkit.NewFakeModel(tc.script)}}
 			result, err := compaction.Compact(f.ctx, f.rec, compactor, compaction.CompactConfig{}, compaction.WithRecapContext(f.contextOf(nil)))
 			if err != nil || !result.Replaced {
 				t.Fatalf("result = %+v, err = %v; a failed Recap must not fail the compaction", result, err)
@@ -192,6 +197,9 @@ func TestEachFailureRuleLeavesTheSegmentWithoutARecap(t *testing.T) {
 			}
 			if u := result.Compaction.RecapUsage; u == nil || u.InputTokens != 900 {
 				t.Errorf("RecapUsage = %+v, the model call was made and spent tokens", u)
+			}
+			if got, want := result.Compaction.RecapErrorText, compaction.ErrBadRecap.Message+": "+tc.why; got != want {
+				t.Errorf("the compaction says %q, want %q", got, want)
 			}
 		})
 	}
