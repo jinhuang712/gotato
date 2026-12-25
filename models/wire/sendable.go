@@ -181,16 +181,13 @@ func replyParts(parts []models.ContentPart, takes func(models.ContentPart) bool)
 // each call of the reply.
 func inOrder[T any](reply models.Message, parts func([]models.ContentPart) []T, calls []T) []T {
 	out := make([]T, 0, len(reply.Parts)+len(calls))
-	rest := reply.Parts
-	for made, call := range calls {
-		before := 0
-		for before < len(rest) && rest[before].AfterCalls <= made {
-			before++
+	for between, call := range reply.InOrder() {
+		out = append(out, parts(between)...)
+		if call != nil {
+			out, calls = append(out, calls[0]), calls[1:]
 		}
-		out = append(append(out, parts(rest[:before])...), call)
-		rest = rest[before:]
 	}
-	return append(out, parts(rest)...)
+	return out
 }
 
 // withoutBlanks is parts without the texts of white space alone. Neighbouring

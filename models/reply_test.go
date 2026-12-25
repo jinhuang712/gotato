@@ -2,6 +2,7 @@ package models_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jinhuang712/gotato/models"
@@ -253,5 +254,40 @@ func TestAPartKnowsTheCallsBeforeIt(t *testing.T) {
 	}
 	if cut := reply.CutOff(); len(cut.Parts) != 1 || models.TextOf(cut) != "one two" {
 		t.Errorf("CutOff = %+v, want one text", cut.Parts)
+	}
+}
+
+// A reader of a reply finds each call after the Parts before it, and the Parts
+// after the last call at the end. A reply that calls nothing is its Parts.
+func TestAReplyIsReadInOrder(t *testing.T) {
+	part := func(text string, calls int) models.ContentPart {
+		return models.ContentPart{Kind: models.ContentKindText, Text: text, AfterCalls: calls}
+	}
+	calls := []models.ToolCall{{ID: "c1"}, {ID: "c2"}, {ID: "c3"}}
+	for name, c := range map[string]struct {
+		message models.Message
+		want    string
+	}{
+		"parts between calls": {models.Message{Parts: []models.ContentPart{part("a", 0), part("b", 0), part("c", 2), part("d", 3)}, ToolCalls: calls}, "a b c1 c2 c c3 d"},
+		"calls alone":         {models.Message{ToolCalls: calls}, "c1 c2 c3"},
+		"no call":             {models.UserMessage("a"), "a"},
+		"nothing":             {models.Message{}, ""},
+		"a call left out":     {models.Message{Parts: []models.ContentPart{part("a", 0), part("b", 3)}, ToolCalls: calls[:1]}, "a c1 b"},
+	} {
+		var got []string
+		for parts, call := range c.message.InOrder() {
+			for _, p := range parts {
+				got = append(got, p.Text)
+			}
+			if call != nil {
+				got = append(got, string(call.ID))
+			}
+		}
+		if read := strings.Join(got, " "); read != c.want {
+			t.Errorf("%s: read %q, want %q", name, read, c.want)
+		}
+	}
+	for range (models.Message{Parts: []models.ContentPart{part("a", 0)}, ToolCalls: calls}).InOrder() {
+		break // a reader that stops is asked for no more
 	}
 }

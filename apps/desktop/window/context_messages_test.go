@@ -192,8 +192,8 @@ func (r *rig) clickMessageControl(label string) {
 func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
 	rows := contextMessageRows(record.Report{Request: models.ModelRequest{SystemInstructions: "  ", Messages: []models.Message{
 		models.UserMessage("<segment n=\"2\">Earlier work</segment>"),
-		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "Think"}},
-			ToolCalls: []models.ToolCall{{ID: "read-1", ToolID: "read", Arguments: []byte(`{"path":"work.go"}`)}}},
+		{Role: models.RoleAssistant, Parts: []models.ContentPart{{Kind: models.ContentKindReasoning, Text: "Think"}, {Kind: models.ContentKindText, Text: "Then the tests.", AfterCalls: 1}},
+			ToolCalls: []models.ToolCall{{ID: "read-1", ToolID: "read", Arguments: []byte(`{"path":"work.go"}`)}, {ID: "read-2", ToolID: "bash", Arguments: []byte(`{}`)}}},
 		{Role: models.RoleToolResult, ToolResult: &models.ToolResult{CallID: "read-1", Status: models.ToolResultStatusOK}, Parts: []models.ContentPart{
 			{Kind: models.ContentKindJSON, Text: `{"lines":4}`},
 			{Kind: models.ContentKindImage, MIMEType: "image/png", Data: []byte("binary")},
@@ -204,7 +204,7 @@ func TestContextMessageBodiesDescribeStructuredParts(t *testing.T) {
 	}}}, 0)
 	wantBodies := []string{
 		"<segment n=\"2\">Earlier work</segment>",
-		"Reasoning\nThink\nCall read({\"path\":\"work.go\"})",
+		"Reasoning\nThink\nCall read({\"path\":\"work.go\"})\nThen the tests.\nCall bash({})",
 		"Result read-1 · ok\n{\"lines\":4}\n[Image: image/png]",
 		"Result read-2 · failed\nfile unavailable",
 	}

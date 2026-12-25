@@ -1,6 +1,7 @@
 package models
 
 import (
+	"iter"
 	"maps"
 	"slices"
 	"strings"
@@ -165,6 +166,36 @@ func (m Message) PhaseOf(part ContentPart) TextPhase {
 		return TextPhaseCommentary
 	}
 	return TextPhaseAnswer
+}
+
+// InOrder yields what a reply holds in the order its Model wrote it: each Tool
+// call, after the Parts that stand before it, and at the end the Parts after the
+// last call, with a nil call. The Parts and the calls are those of m.
+func (m Message) InOrder() iter.Seq2[[]ContentPart, *ToolCall] {
+	return func(yield func([]ContentPart, *ToolCall) bool) {
+		rest := m.Parts
+		for i := range m.ToolCalls {
+			before := partsBefore(rest, i)
+			if !yield(rest[:before:before], &m.ToolCalls[i]) {
+				return
+			}
+			rest = rest[before:]
+		}
+		if len(rest) > 0 {
+			yield(rest, nil)
+		}
+	}
+}
+
+// partsBefore is how many of parts stand before the call that has calls before
+// it.
+func partsBefore(parts []ContentPart, calls int) int {
+	for i, p := range parts {
+		if p.AfterCalls > calls {
+			return i
+		}
+	}
+	return len(parts)
 }
 
 // Clone returns a deep copy of m: changing the copy's Parts, ToolCalls,

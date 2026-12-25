@@ -114,6 +114,28 @@ End of segment 1.`
 	}
 }
 
+// What the assistant said between two of its calls is read back between them.
+func TestReadSegmentKeepsTheOrderOfAReply(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	f.user("r1", "check both", 1)
+	f.commit(models.Message{Role: models.RoleAssistant, RunID: "r1", StopReason: models.StopReasonToolCalls,
+		Parts:     []models.ContentPart{{Kind: models.ContentKindText, Text: "First the log."}, {Kind: models.ContentKindText, Text: "Now the order.", AfterCalls: 1}},
+		ToolCalls: []models.ToolCall{{ID: "c1", ToolID: "logs.query", Arguments: []byte(`{}`)}, {ID: "c2", ToolID: "orders.get", Arguments: []byte(`{}`)}}}, 2)
+	for _, id := range []models.ToolCallID{"c1", "c2"} {
+		f.commit(models.Message{Role: models.RoleToolResult, RunID: "r1", ToolResult: &models.ToolResult{CallID: id, Status: models.ToolResultStatusOK},
+			Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "fine"}}}, 3)
+	}
+	f.reply("r1", "Both are fine.", 4)
+	f.user("r2", "thanks", 5)
+	f.reply("r2", "welcome", 6)
+	mustCompact(t, f.rec, compaction.Compactor{}, compaction.CompactConfig{})
+	out, err := readSegment(t, toolOf(t, f, f.rec, 0), `{"segment":1}`)
+	if want := "[assistant] First the log.\n[call logs.query] {}\n[assistant] Now the order.\n[call orders.get] {}\n"; err != nil || !strings.Contains(out, want) {
+		t.Errorf("read_segment(1):\n%s\n%v, want\n%s", out, err, want)
+	}
+}
+
 // A user cannot pass words off as the assistant's, or as the system's, in a
 // read_segment result: a line that starts with a prefix is escaped, and the
 // four tags are escaped, whoever wrote the line.

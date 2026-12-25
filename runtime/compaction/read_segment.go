@@ -209,17 +209,18 @@ func (o *originalLines) toolResult(message models.Message, callTool map[models.T
 	o.emit(label, toolResultText(message))
 }
 
-// message writes each Part with text under its role, then each tool call.
+// message writes each Part with text under its role, and each tool call where it
+// stands among them.
 func (o *originalLines) message(message models.Message) {
-	for _, part := range message.Parts {
-		body := textOfPart(part)
-		if body == "" {
-			continue
+	for parts, call := range message.InOrder() {
+		for _, part := range parts {
+			if body := textOfPart(part); body != "" {
+				o.emit("["+messageLabel(message, part)+"]", body)
+			}
 		}
-		o.emit("["+messageLabel(message, part)+"]", body)
-	}
-	for _, call := range message.ToolCalls {
-		o.emit("[call "+toolLabel(call.ToolID, string(call.ID))+"]", argsLine(call.Arguments))
+		if call != nil {
+			o.emit("[call "+toolLabel(call.ToolID, string(call.ID))+"]", argsLine(call.Arguments))
+		}
 	}
 }
 

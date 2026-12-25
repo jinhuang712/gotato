@@ -2,6 +2,7 @@ package window
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/jinhuang712/gotato/models"
@@ -30,22 +31,20 @@ func messageRole(role models.Role, text string) string {
 // messageBody is all a message tells the model, as text.
 func messageBody(m models.Message) string {
 	var lines []string
-	var safeError string
-	if r := m.ToolResult; r != nil {
-		lines = append(lines, fmt.Sprintf("Result %s · %s", r.CallID, r.Status))
-		safeError = r.SafeError
+	result := m.ToolResult
+	if result != nil {
+		lines = append(lines, fmt.Sprintf("Result %s · %s", result.CallID, result.Status))
 	}
-	for _, p := range m.Parts {
-		lines = append(lines, messagePart(p))
-		if p.Kind == models.ContentKindText && p.Text == safeError {
-			safeError = ""
+	for parts, call := range m.InOrder() {
+		for _, p := range parts {
+			lines = append(lines, messagePart(p))
+		}
+		if call != nil {
+			lines = append(lines, fmt.Sprintf("Call %s(%s)", call.ToolID, call.Arguments))
 		}
 	}
-	if safeError != "" {
-		lines = append(lines, safeError)
-	}
-	for _, call := range m.ToolCalls {
-		lines = append(lines, fmt.Sprintf("Call %s(%s)", call.ToolID, call.Arguments))
+	if result != nil && result.SafeError != "" && !slices.Contains(lines, result.SafeError) {
+		lines = append(lines, result.SafeError)
 	}
 	return strings.Join(lines, "\n")
 }
