@@ -173,6 +173,8 @@ A request that a Daemon refuses because it ends goes to the Daemon that takes it
 
 The timeline puts what a model thinks and says between two of its tool calls between them, whether the Client saw the reply as it streamed, joined in the middle or reads it later. All of it stood before the first call. The texts of a reply that was cut off are one Item, where an empty one could stay behind, and the notes the person read in it stay, and empty lines between two calls make none.
 
+A helper that another Daemon detached no longer reports to its parent. When this Daemon changed anything of the helper while it read the store, all it held of the helper won over what it read, the old report mode with it. Only what it changed itself after the read began wins now.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 

@@ -54,9 +54,9 @@ func holdsFacts(t *testing.T, c *sessionBook, ids []string, want ...string) {
 	}
 }
 
-// A read of the store keeps what waits to be stored of the same Record, and what
-// was changed here since it began. It takes nothing over from another Record,
-// and does not take the place of a newer one.
+// A read of the store keeps what waits to be stored of the same Record, and the
+// keys that were changed here since it began, and no other. It takes nothing over
+// from another Record, and does not take the place of a newer one.
 func TestSessionBookRemembersByRecordGeneration(t *testing.T) {
 	t.Parallel()
 	born := time.Now()
@@ -70,6 +70,7 @@ func TestSessionBookRemembersByRecordGeneration(t *testing.T) {
 	renamed := later.with(joined(later.stored, map[string]string{contract.SessionTitle: "Person", contract.SessionTitleBy: contract.TitleByPerson}), nil)
 	is := func(f facts) facts { f.ran, f.epoch = true, "e1"; return f }
 	otherEpoch := of(facts{createdAt: born, epoch: "e2", runs: 2}, "New")
+	detached := joined(later.stored, map[string]string{contract.SessionSpawnMode: contract.SpawnModeDetach})
 	newer, older := of(facts{createdAt: born.Add(time.Second)}, "New"), of(facts{createdAt: born.Add(-time.Second)}, "Older")
 	for _, c := range []struct {
 		what           string
@@ -78,7 +79,7 @@ func TestSessionBookRemembersByRecordGeneration(t *testing.T) {
 		returned, held facts
 	}{
 		{"a later read of the Record", later, false, is(later.with(later.stored, old.unstored)), is(later.with(later.stored, old.unstored))},
-		{"a read that began before a change", later, true, is(later.with(old.stored, old.unstored)), is(later.with(old.stored, old.unstored))},
+		{"a read that began before a change", later, true, is(later.with(detached, old.unstored)), is(later.with(detached, old.unstored))},
 		{
 			"a read after the person renamed", renamed, false,
 			is(renamed.with(renamed.stored, map[string]string{contract.SessionNotified: metadataTrue})),
@@ -92,7 +93,7 @@ func TestSessionBookRemembersByRecordGeneration(t *testing.T) {
 		book.reset("s", old)
 		asOf := book.changesSoFar()
 		if c.beforeChange {
-			book.changeFacts("s", func(*facts) {})
+			book.store("s", map[string]string{contract.SessionSpawnMode: contract.SpawnModeDetach})
 		}
 		returned := book.remember("s", c.read, asOf)
 		if !reflect.DeepEqual(returned, c.returned) {
@@ -181,6 +182,24 @@ func TestSessionBookKeepsAChangeOverEveryEarlierRead(t *testing.T) {
 	}
 	if got := book.remember("s", titled("Later"), book.changesSoFar()); got.title != "Later" {
 		t.Errorf("a read from after the change gives the title %q", got.title)
+	}
+}
+
+// Another Daemon may have detached a helper since it was read here. A read that
+// finds that stands, also when this Daemon stores something else of the helper
+// meanwhile.
+func TestSessionBookTakesWhatAnotherDaemonChanged(t *testing.T) {
+	t.Parallel()
+	mode := func(mode string) facts {
+		return facts{}.with(map[string]string{contract.SessionSpawnMode: mode}, nil)
+	}
+	book := newSessionBook()
+	book.reset("s", mode(contract.SpawnModeNotify))
+	asOf := book.changesSoFar()
+	book.store("s", map[string]string{contract.SessionTitle: "Mine"})
+	got := book.remember("s", mode(contract.SpawnModeDetach), asOf)
+	if got.spawnMode != contract.SpawnModeDetach || got.title != "Mine" {
+		t.Errorf("the helper is %q with the title %q, want it detached with the title given here", got.spawnMode, got.title)
 	}
 }
 

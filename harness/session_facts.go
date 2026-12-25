@@ -20,8 +20,10 @@ const maxHeldFacts = 4096
 type heldFacts struct {
 	facts
 
-	// changed is the number of the last change made here, or 0 with none.
-	changed uint64
+	// changed has the number of the last change made here to each key of stored
+	// that had one. A key without is as the last read had it, which another
+	// Daemon may have changed since.
+	changed map[string]uint64
 }
 
 // over is what read says of the Session, with what this Instance has yet to
@@ -30,14 +32,26 @@ func (held *heldFacts) over(read facts, asOf uint64) facts {
 	if !sameRecord(held.facts, read) {
 		return read
 	}
-	stored := read.stored
-	if held.changed > asOf {
+	since := map[string]string{}
+	for key, number := range held.changed {
 		// [CONCURRENCY] the read may have begun before the change and does not take it back: a helper would report twice, or wake the parent it was detached from.
-		stored = held.stored
+		if number > asOf {
+			since[key] = held.stored[key]
+		}
 	}
 	read.ran = read.ran || held.ran
 	read.epoch = cmp.Or(read.epoch, held.epoch)
-	return read.with(stored, held.unstored)
+	return read.with(joined(read.stored, since), held.unstored)
+}
+
+// number notes that the change of that number made here gave the keys of update.
+func (held *heldFacts) number(update map[string]string, change uint64) {
+	if held.changed == nil {
+		held.changed = make(map[string]uint64, len(update))
+	}
+	for key := range update {
+		held.changed[key] = change
+	}
 }
 
 // factsOf returns a copy of the facts held of a Session.
@@ -63,35 +77,37 @@ func (b *sessionBook) view(id string, read facts, asOf uint64) facts {
 	return read
 }
 
-// changeFacts changes the facts held of a Session with change, and does nothing
-// for a Session that has none.
+// changeFacts changes what is held of a Session, other than what the store has,
+// with change, and does nothing for a Session of which nothing is held.
 // [CONCURRENCY] change runs under mu: it takes no lock, reads and writes no store, and keeps no pointer to the facts.
 func (b *sessionBook) changeFacts(id string, change func(*facts)) {
 	b.read(id, func(e *sessionEntry) {
 		if e.facts != nil {
 			change(&e.facts.facts)
-			b.changes++
-			e.facts.changed = b.changes
 		}
 	})
 }
 
 // store notes that update is stored now.
-func (b *sessionBook) store(id string, update map[string]string) {
-	b.changeFacts(id, func(f *facts) { *f = f.with(joined(f.stored, update), f.unstored) })
-}
+func (b *sessionBook) store(id string, update map[string]string) { b.settle(id, update, nil) }
 
 // settle notes that update is stored now and answers waiting, what was yet to
 // be stored as update was made. What a key was given since then still waits.
 func (b *sessionBook) settle(id string, update, waiting map[string]string) {
-	b.changeFacts(id, func(f *facts) {
-		left := maps.Clone(f.unstored)
+	b.read(id, func(e *sessionEntry) {
+		held := e.facts
+		if held == nil {
+			return
+		}
+		left := maps.Clone(held.unstored)
 		maps.DeleteFunc(left, func(key, value string) bool {
 			_, stored := update[key]
 			answered, waited := waiting[key]
 			return stored && waited && value == answered
 		})
-		*f = f.with(joined(f.stored, update), left)
+		held.facts = held.with(joined(held.stored, update), left)
+		b.changes++
+		held.number(update, b.changes)
 	})
 }
 
