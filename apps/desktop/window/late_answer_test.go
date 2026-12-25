@@ -2,6 +2,7 @@ package window
 
 import (
 	"testing"
+	"testing/synctest"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 )
@@ -57,4 +58,27 @@ func TestAnOldListBringsNoTitleOrFolderBack(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Nor does a list of skills bring back one that a Workspace had before.
+func TestAnOldListBringsNoSkillBack(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		r := newLateRig(t, &fakeDaemon{})
+		has := func(skill string) {
+			r.daemon.spaces.set(func(f *fakeSpaces) {
+				f.skills = map[string][]contract.SkillInfo{taxesDir: {{Name: skill}}}
+			})
+		}
+		r.app.spaces.list.hear(contract.WorkspaceList{Workspaces: []contract.WorkspaceInfo{taxesSpace()}})
+		p := r.app.spaces.newPage("taxes")
+		has("old")
+		r.app.spaces.loadSkills(p)
+		synctest.Wait()
+		has("new")
+		r.app.spaces.loadSkills(p)
+		r.takeLastFirst()
+		if got := p.skills.Peek(); len(got) != 1 || got[0].Name != "new" {
+			t.Errorf("the view lists %+v", got)
+		}
+	})
 }

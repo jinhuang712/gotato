@@ -114,7 +114,7 @@ func openedSpace() *App {
 	w, _ := a.spaces.byID("taxes")
 	a.spaces.draftOf(w)
 	p := a.spaces.newPage("taxes")
-	p.skills.Set(snapSkills())
+	p.skills.hear(snapSkills())
 	a.panes.showSpace(p)
 	return a
 }

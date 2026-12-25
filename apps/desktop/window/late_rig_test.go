@@ -1,6 +1,9 @@
 package window
 
-import "testing"
+import (
+	"testing"
+	"testing/synctest"
+)
 
 // lateRig is an App whose lists the test asks for and whose answers it takes
 // when it wants, so that an answer can come late.
@@ -24,5 +27,23 @@ func (r *lateRig) take(done func() bool) {
 	r.t.Helper()
 	for !done() {
 		(<-r.posts)()
+	}
+}
+
+// takeLastFirst runs the answers there are from the last to the first, and those
+// that they lead to, until none comes. It runs in a synctest bubble.
+func (r *lateRig) takeLastFirst() {
+	for {
+		synctest.Wait()
+		there := make([]func(), len(r.posts))
+		if len(there) == 0 {
+			return
+		}
+		for i := range there {
+			there[len(there)-1-i] = <-r.posts
+		}
+		for _, take := range there {
+			take()
+		}
 	}
 }

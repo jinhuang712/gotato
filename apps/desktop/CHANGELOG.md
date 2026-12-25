@@ -147,6 +147,8 @@ The window reads its lists once the Daemon tells it of changes, so what changes 
 
 The sidebar and the other lists keep up while much happens at once. Each notice of the Daemon made the window drop the answer on its way and ask again, so with a slow answer a list stood still until the notices stopped, and a conversation kept the title `New conversation` after its Run had ended.
 
+The view of a Workspace shows the skills it has now. The answer of an earlier read could come last and stay.
+
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
 

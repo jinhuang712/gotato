@@ -3,6 +3,7 @@ package window
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -74,9 +75,10 @@ func (s *spaceState) closeButton() {
 // the global ones. Each says where it comes from by a name the person knows,
 // and by no path.
 func (s *spaceState) skillsSection(p *spacePage, info *ui.Memo[contract.WorkspaceInfo]) {
+	shown := ui.NewMemoFunc(p.skills.Get, slices.Equal[[]contract.SkillInfo])
 	section("Skills", func() {
 		ui.Dynamic(func() {
-			skills := p.skills.Get()
+			skills := shown.Get()
 			if len(skills) == 0 {
 				hint("No skills yet. Ask for one in a conversation here.")
 				return

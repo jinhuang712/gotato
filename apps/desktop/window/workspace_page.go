@@ -16,8 +16,9 @@ import (
 type spacePage struct {
 	// id is the ID of the Workspace, and "" for one that is yet to be made.
 	id string
-	// skills are the skills of the Workspace and of its folders.
-	skills *ui.Signal[[]contract.SkillInfo]
+	// skills are the skills of the Workspace and of its folders, without the
+	// global ones.
+	skills *mirror[[]contract.SkillInfo]
 	// naming says the name shows as a field, name is what the field holds, and
 	// selectName that the field selects it all as it takes the focus.
 	naming     *ui.Signal[bool]
@@ -38,7 +39,8 @@ type spacePage struct {
 func (s *spaceState) newPage(id string) *spacePage {
 	p := &spacePage{
 		id: id, naming: ui.NewSignal(false), name: ui.NewSignal(""), confirm: ui.NewSignal(false),
-		skills:  ui.NewSignalFunc([]contract.SkillInfo(nil), slices.Equal[[]contract.SkillInfo]),
+		// [LIMITATION] skills that could not be read stay as they were: the view asks for them again as it opens and as the list changes.
+		skills:  newMirror(s.a.daemon, s.skillsOf(id), func(error) {}),
 		folders: ui.NewSignalFunc([]string(nil), slices.Equal[[]string]),
 	}
 	for _, part := range []**form{&p.renaming, &p.binding, &p.deleting, &p.creating} {
@@ -77,21 +79,24 @@ func (s *spaceState) openNew() *spacePage {
 // askDelete has Delete wait for its second step.
 func (p *spacePage) askDelete() { p.confirm.Set(true) }
 
-// loadSkills asks for the skills of the Workspace of p and of its folders,
-// without the global ones.
-func (s *spaceState) loadSkills(p *spacePage) {
-	w, ok := s.byID(p.id)
-	if !ok {
-		return
-	}
-	fetch(s.a.daemon, func(daemon Backend, ctx context.Context) (contract.Catalog, error) {
-		return daemon.Catalog(ctx, w.Dir)
-	}, func(catalog contract.Catalog, err error) {
-		// [LIMITATION] skills that could not be read stay away: the view is asked for them again as it opens.
-		if err == nil {
-			p.skills.Set(slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == contract.RuleScopeGlobal }))
+// skillsOf asks for the skills of the Workspace id and of its folders, without
+// the global ones.
+func (s *spaceState) skillsOf(id string) func() daemonCall[[]contract.SkillInfo] {
+	return func() daemonCall[[]contract.SkillInfo] {
+		w, _ := s.byID(id)
+		return func(daemon Backend, ctx context.Context) ([]contract.SkillInfo, error) {
+			catalog, err := daemon.Catalog(ctx, w.Dir)
+			return slices.DeleteFunc(slices.Clone(catalog.Skills), func(sk contract.SkillInfo) bool { return sk.Layer == contract.RuleScopeGlobal }), err
 		}
-	})
+	}
+}
+
+// loadSkills asks again for the skills of the Workspace that p shows, once the
+// list has it.
+func (s *spaceState) loadSkills(p *spacePage) {
+	if _, ok := s.byID(p.id); ok {
+		p.skills.reload()
+	}
 }
 
 // failLine builds the reason the Daemon gave for refusing a change made in a
