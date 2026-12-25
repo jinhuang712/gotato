@@ -306,7 +306,7 @@ func TestModelsAreReadAgainWhenTheDaemonAnswers(t *testing.T) {
 	r.tt.Frame()
 	r.until("the page says so", func() bool { return r.shows("The models could not be read") })
 	d.locked(func() { d.unread = nil })
-	r.app.reload()
+	r.app.linked()
 	r.until("the models are read again", func() bool { return r.app.models.read() == 2 })
 	r.tt.Frame()
 	if !r.shows("Haiku 5.5") || r.shows("The models could not be read") {
@@ -329,7 +329,7 @@ func TestModelsThatFailLateAreReadAgain(t *testing.T) {
 	<-late
 	r.until("the page says so", func() bool { return r.shows("The models could not be read") })
 	d.locked(func() { d.unread = nil })
-	r.app.reload()
+	r.app.linked()
 	r.until("both providers are read again", func() bool { return r.app.models.read() == 2 })
 	close(late)
 	(<-r.posts)()

@@ -24,12 +24,14 @@ type daemon struct {
 	post func(fn func())
 	// underWay counts the changes that the Daemon has not answered.
 	underWay *sync.WaitGroup
+	// links counts how often the window connected to the Daemon.
+	links *int
 }
 
 // newDaemon is a Daemon asked through backend, nil when it did not start, whose
 // calls end with ctx.
 func newDaemon(ctx context.Context, backend Backend, post func(fn func())) *daemon {
-	return &daemon{backend: backend, ctx: ctx, post: post, underWay: new(sync.WaitGroup)}
+	return &daemon{backend: backend, ctx: ctx, post: post, underWay: new(sync.WaitGroup), links: new(int)}
 }
 
 // within is the same Daemon for calls that end with ctx.

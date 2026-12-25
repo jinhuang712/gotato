@@ -126,6 +126,38 @@ func TestAMirrorTakesNoOldAnswer(t *testing.T) {
 	r.wants("read after", "a", "x", "b")
 }
 
+// The Daemon may say that something changed while its answer is on the way. The
+// answer shows all the same, however often it says so, and it is asked once
+// more after.
+func TestAMirrorTakesTheAnswerThatAWordOvertook(t *testing.T) {
+	r := newMirrorRig(t, "a")
+	r.mirror.reload()
+	r.reads <- []string{"a", "b"}
+	r.mirror.reload()
+	r.mirror.reload()
+	(<-r.posts)()
+	r.wants("the answer under way", "a", "b")
+	r.read("a", "b", "c")
+	r.wants("read once more", "a", "b", "c")
+	if r.mirror.reading.waits() {
+		t.Error("the mirror asks a third time")
+	}
+}
+
+// A question put before the connection dropped may hang for good. Once the window
+// connects again, the next question goes at once and the old answer is no word.
+func TestAMirrorWaitsForNoAnswerOfALostConnection(t *testing.T) {
+	r := newMirrorRig(t, "a")
+	r.mirror.reload()
+	*r.mirror.daemon.links++
+	r.mirror.reload()
+	r.read("a", "b")
+	r.wants("the answer over the new connection", "a", "b")
+	if r.mirror.reading.waits() {
+		t.Error("the mirror still waits for the old answer")
+	}
+}
+
 // What another answer told is not lost to a read that was under way.
 func TestAMirrorAsksAgainForWhatItLearned(t *testing.T) {
 	r := newMirrorRig(t, "a")

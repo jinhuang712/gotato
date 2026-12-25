@@ -29,11 +29,9 @@ func TestAnOldCatalogOverwritesNoNewerOne(t *testing.T) {
 		}
 		return ""
 	}
-	r.app.workspace.Set("/one")
-	r.app.reload()
+	r.app.spaces.workIn(nil, "/one")
 	<-asked
-	r.app.workspace.Set("/two")
-	r.app.reload()
+	r.app.spaces.workIn(nil, "/two")
 	r.until("the catalog of the second folder", func() bool { return skill() == "two" })
 	close(gate)
 	<-answered

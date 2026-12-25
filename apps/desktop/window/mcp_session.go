@@ -64,8 +64,8 @@ func (v *mcpSession) follow() {
 	ui.OnCleanup(v.list.leave)
 	ui.Watch(v.changed.Get, func(uint64, uint64) { v.list.reload() })
 	v.daemon.within(ctx).every(mcpEvery, func() {
-		// [LIVENESS] a read makes the one before stale, so with a Daemon slower than mcpEvery no answer would ever count.
-		if !v.list.reading.waits() {
+		// An answer on its way is as new as the next would be.
+		if !v.list.comes() {
 			v.list.reload()
 		}
 	})

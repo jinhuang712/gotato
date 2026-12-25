@@ -302,24 +302,6 @@ func mcpPictured() contract.MCPServerList {
 	}}
 }
 
-// A late reply from opening Settings cannot undo a more recent refresh.
-func TestMCPRefreshKeepsTheNewerListing(t *testing.T) {
-	d := &fakeDaemon{}
-	posts := make(chan func(), 2)
-	a := New(Config{Backend: d, Post: func(f func()) { posts <- f }})
-	defer a.Close()
-	a.mcp.list.reload()
-	old := <-posts
-	d.mcp.list = mcpSample()
-	a.mcp.list.reload()
-	fresh := <-posts
-	fresh()
-	old()
-	if len(a.mcp.list.Peek().Servers) != 3 {
-		t.Fatal("a late read cleared the current listing")
-	}
-}
-
 func TestMCPIdleServerCanConnectWithoutEditingTheFile(t *testing.T) {
 	list := mcpSample()
 	list.Servers[0].State = contract.MCPStateIdle

@@ -27,8 +27,11 @@ type mirror[T any] struct {
 	lines map[string]*line
 	// words counts how often the Daemon gave its word.
 	words *ui.Signal[int]
-	// reading is the question under way.
+	// reading is the question under way, asked over the connection numbered link,
+	// and again says that something changed since.
 	reading asking
+	link    int
+	again   bool
 }
 
 // change is a change of what a mirror holds, on its way to the Daemon.
@@ -62,15 +65,37 @@ func (m *mirror[T]) Peek() T { return m.shown.Peek() }
 // follows the mirror.
 func (m *mirror[T]) heard() bool { return m.words.Get() > 0 }
 
-// reload asks the Daemon again. The question before it, if one is under way,
-// is dropped: its answer may be older than a change.
+// reload asks the Daemon again, since something may have changed there. A
+// question under way goes on, and the next follows its answer: that answer may
+// be older than the change, and is newer than what shows.
 func (m *mirror[T]) reload() {
+	// [LIVENESS] a question dropped at every word of a change is never answered while the words come faster than the answers.
+	if m.comes() {
+		m.again = true
+		return
+	}
+	m.ask()
+}
+
+// comes reports whether an answer is on its way.
+func (m *mirror[T]) comes() bool {
+	// [LIVENESS] a question put before the connection dropped may never be answered, and is not waited for.
+	return m.reading.waits() && m.link == *m.daemon.links
+}
+
+// ask asks the Daemon now. A question under way is dropped, for one who may not
+// take its answer: it was another question, or a change came after it.
+func (m *mirror[T]) ask() {
+	m.again, m.link = false, *m.daemon.links
 	fetch(m.reading.next(m.daemon), m.question(), func(said T, err error) {
 		m.reading.drop()
 		if err == nil {
 			m.hear(said)
 		}
 		m.answered(err)
+		if m.again {
+			m.ask()
+		}
 	})
 }
 
@@ -90,7 +115,7 @@ func (m *mirror[T]) learn(edit func(T) T) {
 	bump(m.words)
 	// [DATA-LOSS] an answer under way may not know yet what was learned.
 	if m.reading.waits() {
-		m.reload()
+		m.ask()
 	}
 }
 
@@ -109,7 +134,8 @@ func (m *mirror[T]) change(c change[T], then func(err error)) {
 		}
 		m.lay()
 		then(err)
-		m.reload()
+		// [DATA-LOSS] an answer under way may not know the change yet.
+		m.ask()
 	})
 }
 

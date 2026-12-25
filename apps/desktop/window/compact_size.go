@@ -72,7 +72,7 @@ func (c *compactSizes) follow() {
 // load asks the Daemon for the sizes, and may ask for suggestions.
 func (c *compactSizes) load() {
 	c.wanted, c.suggest = true, true
-	c.ceilings.reload()
+	c.ceilings.ask()
 }
 
 // catalogRead asks for the sizes of the models that the catalog now holds. It
@@ -87,7 +87,7 @@ func (c *compactSizes) catalogRead() {
 // look asks for the sizes in force when the Daemon never said them.
 func (c *compactSizes) look() {
 	c.wanted = true
-	if c.ceilings.words.Peek() == 0 && !c.ceilings.reading.waits() {
+	if c.ceilings.words.Peek() == 0 && !c.ceilings.comes() {
 		c.ceilings.reload()
 	}
 }

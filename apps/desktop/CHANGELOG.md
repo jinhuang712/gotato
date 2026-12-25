@@ -145,6 +145,8 @@ The `PATH` that the Agent's commands get from your login shell holds that path a
 
 The window reads its lists once the Daemon tells it of changes, so what changes while it connects shows. It says that the connection is up from that moment and no sooner.
 
+The sidebar and the other lists keep up while much happens at once. Each notice of the Daemon made the window drop the answer on its way and ask again, so with a slow answer a list stood still until the notices stopped, and a conversation kept the title `New conversation` after its Run had ended.
+
 <a id="desktop-changelog-configuration"></a>
 ### Configuration
 

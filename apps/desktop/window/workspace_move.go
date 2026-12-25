@@ -21,7 +21,7 @@ func (s *spaceState) workIn(cv *conversation, dir string) {
 		s.move(cv, dir)
 	case dir != s.a.workspace.Peek():
 		s.a.workspace.Set(dir)
-		s.a.reload()
+		s.a.catalog.ask()
 	}
 }
 

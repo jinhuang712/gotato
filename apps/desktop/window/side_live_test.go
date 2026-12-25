@@ -258,22 +258,3 @@ func TestDockFollowsAllRunningSessions(t *testing.T) {
 		t.Fatalf("Dock changes %v", changes)
 	}
 }
-
-// Finishing and starting a Run can both post a list before the UI handles
-// either. A late running result must not turn the Dock back on.
-func TestSessionRefreshCannotRestartFinishedMarks(t *testing.T) {
-	d := &fakeDaemon{listed: []contract.SessionInfo{{ID: "job", Running: true}}}
-	posted := make(chan func(), 1)
-	a := New(Config{Backend: d, Post: func(f func()) { posted <- f }})
-	t.Cleanup(a.Close)
-	a.convs.sessions.reload()
-	older := <-posted
-	d.listed[0].Running = false
-	a.convs.sessions.reload()
-	newer := <-posted
-	newer()
-	older()
-	if list := a.convs.sessions.Peek(); len(list) != 1 || list[0].Running {
-		t.Fatalf("stale session list after completion: %v", list)
-	}
-}

@@ -75,6 +75,7 @@ func (a *App) listen(backend Backend) {
 // shows of it. What was read sooner could have changed without a word.
 func (a *App) linked() {
 	a.link.Set(linkUp)
+	*a.daemon.links++
 	a.reload()
 	a.convs.followCut()
 }
