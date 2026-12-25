@@ -36,7 +36,7 @@ func seed(t *testing.T, dataDir, id string, events ...core.Event) {
 		t.Fatal(err)
 	}
 	for _, e := range events {
-		rec.Emit(e)
+		rec.Emit(t.Context(), e)
 	}
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
@@ -243,9 +243,9 @@ func TestCrashSettlementRunsThroughRunnerAndKeepsPersonTitle(t *testing.T) {
 	head := core.NewHeader("named", "run-1", 1)
 	title := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Agent Title"}`)}
 	result := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}
-	rec.Emit(core.RunStarted{Header: head})
-	rec.Emit(core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{title}}})
-	rec.Emit(core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
+	rec.Emit(t.Context(), core.RunStarted{Header: head})
+	rec.Emit(t.Context(), core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{title}}})
+	rec.Emit(t.Context(), core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
 		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "Noted."}}, ToolResult: &result}})
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
@@ -296,9 +296,9 @@ func TestSyncSettledTitleRefusesToOverwriteConcurrentHumanRename(t *testing.T) {
 	head := core.NewHeader("race-title", "run-1", 1)
 	call := models.ToolCall{ID: "c1", ToolID: contract.ToolUpdateSession, Arguments: []byte(`{"title":"Agent Title"}`)}
 	res := models.ToolResult{CallID: "c1", Status: models.ToolResultStatusOK}
-	rec.Emit(core.RunStarted{Header: head})
-	rec.Emit(core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{call}}})
-	rec.Emit(core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
+	rec.Emit(t.Context(), core.RunStarted{Header: head})
+	rec.Emit(t.Context(), core.ReplyEnded{Header: head, Message: models.Message{ID: "m1", RunID: "run-1", Role: models.RoleAssistant, ToolCalls: []models.ToolCall{call}}})
+	rec.Emit(t.Context(), core.ToolResultCommitted{Header: head, CallID: "c1", Status: models.ToolResultStatusOK,
 		Message: models.Message{ID: "m2", RunID: "run-1", Role: models.RoleToolResult, Parts: []models.ContentPart{{Kind: models.ContentKindText, Text: "ok"}}, ToolResult: &res}})
 	if err := w.Flush(ctx); err != nil {
 		t.Fatal(err)

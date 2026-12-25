@@ -48,16 +48,16 @@ The provider's prompt cache matches on a prefix, which is why a Segment is writt
 <a id="runtime-spec-compaction-one-compaction"></a>
 ## One compaction
 
-Steps run top to bottom, and only step 5 writes.
+Steps run top to bottom. All that a compaction changes is one write, in step 5. Its Events go out as they happen, so whoever follows the Session sees that a compaction runs while the Recap is written.
 
 ```text
  Loop / hook                  Recap model              Store
      │ 1 cut: the Cutter picks the kept tail              │
-     │ 2 compaction_started        │                      │
+     │ 2 compaction_started ────────────────────────────▶ │  told at once
      │ 3 ──── Recap request ─────▶ │                      │
      │   ◀── Recap, or an error ── │                      │
      │ 4 the Builder builds the Segment                   │
-     │ 5 segment_closed + Checkpoint ── one batch ──────▶ │  ◀ the only write
+     │ 5 segment_closed + Checkpoint ── one batch ──────▶ │  ◀ the only change
      │ 6 merge, if the Segments pass their budget         │
 ```
 

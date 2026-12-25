@@ -66,7 +66,7 @@ func seedCrashed(t *testing.T, st store.Store, spec crashedSeed) {
 		t.Fatal(err)
 	}
 	for _, e := range spec.events {
-		rec.Emit(e)
+		rec.Emit(t.Context(), e)
 	}
 	if err := w.Flush(ctx); err != nil {
 		t.Fatal(err)

@@ -23,13 +23,15 @@ package recordlink
 
 // The writer's calls. Each is nil until record is loaded, and set by its init.
 var (
-	// StartWriting is func(*record.Record, string): it readies a Record that
-	// was never stored for its first write, with a journal, and claims it for
-	// the instance as a new Session. The Record is busy until Release.
+	// StartWriting is func(*record.Record, string, func(context.Context)): it
+	// readies a Record that was never stored for its first write, with a journal,
+	// and claims it for the instance as a new Session. The Record is busy until
+	// Release. The function writes what the Record has queued.
 	StartWriting any
-	// TakeOver is func(*record.Record, string, core.ClaimWhy): it claims a
-	// loaded Record, or one that its writer released and kept in memory, for the
-	// instance, and settles what the last writer left.
+	// TakeOver is func(*record.Record, string, core.ClaimWhy,
+	// func(context.Context)): it claims a loaded Record, or one that its writer
+	// released and kept in memory, for the instance, and settles what the last
+	// writer left. The function is that of StartWriting.
 	TakeOver any
 	// Release is func(*record.Record): it queues a session_released Event
 	// when the Record is busy.

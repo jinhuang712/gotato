@@ -12,7 +12,8 @@ import (
 
 // Writer writes one Record's Entries to a Store, as the Instance that holds
 // the Record's Claim. Every change to the Record queues an Entry, and Flush
-// writes what is queued in one write.
+// writes what is queued in one write. An Event the Record is told to emit is
+// written at once.
 //
 // A Writer is also a core.Transcript and a core.Journal: given to a live
 // Session as its Transcript, it writes the Events of every step of a Run as
@@ -80,11 +81,11 @@ func CreateWriter(ctx context.Context, store Records, r *record.Record, instance
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	startWriting(r, instance)
+	w := newWriter(store, r, instance, config)
+	startWriting(r, instance, w.writeNow)
 	if config.idle {
 		release(r)
 	}
-	w := newWriter(store, r, instance, config)
 	if err := w.Flush(ctx); err != nil {
 		return nil, err
 	}
@@ -154,14 +155,14 @@ func claimWhyOf(rec *record.Record) core.ClaimWhy {
 // created again. The Writer has stopped then, and the Record must be loaded
 // again. Call Stale first to learn that of a warm copy without a write.
 func (w *Writer) claim(ctx context.Context, why core.ClaimWhy, publish func(core.Event)) error {
-	return w.begin(ctx, publish, func() { takeOver(w.rec, w.instance, why) })
+	return w.begin(ctx, publish, func() { takeOver(w.rec, w.instance, why, w.writeNow) })
 }
 
 // claimIdle is claim and Release in one write, for a change that takes no time:
 // the settling of what the last writer left.
 func (w *Writer) claimIdle(ctx context.Context, why core.ClaimWhy, publish func(core.Event)) error {
 	return w.begin(ctx, publish, func() {
-		takeOver(w.rec, w.instance, why)
+		takeOver(w.rec, w.instance, why, w.writeNow)
 		release(w.rec)
 	})
 }
@@ -257,6 +258,11 @@ func (w *Writer) Flush(ctx context.Context) error {
 	_, err := w.flushLocked(ctx)
 	return err
 }
+
+// writeNow is Flush for an Event of the Record that does not wait for the next
+// step (record.Record.Emit). A failure stops the Writer, so the next Flush
+// returns it.
+func (w *Writer) writeNow(ctx context.Context) { _ = w.Flush(ctx) }
 
 // flushLocked writes the Record's queued Events in one write and returns
 // them. The caller holds w.mu. Any failure stops the Writer.

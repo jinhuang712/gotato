@@ -12,6 +12,8 @@
 <a id="harness-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+A conversation says that it compacts while it does, also between two Turns of a Run. Before, a Client learned of the start and the end of a compaction together, when it was over.
+
 A Run waits for a provider that is busy or down for longer: the harness sends a request again up to 5 times, after 1 s and more, or after the wait the provider names, up to 2 minutes. Before, a second refusal more ended the Run, as when several helpers on one key passed its limit of requests a minute. `timeline.ActivityWaitingProvider` says that a Run waits so.
 
 `Client.Pause` and `Client.Resume` hold and release work through the Daemon, fanning out across local desk Daemons (`Status.Paused` and `RunningSession.Pause`). `SessionInfo.Pause` distinguishes `pausing` from `paused` while `Running` stays true.

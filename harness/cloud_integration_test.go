@@ -305,7 +305,7 @@ func verifyDeadPodSettlement(t *testing.T, shared store.Store, cliB *client.Clie
 	if err != nil {
 		t.Fatal(err)
 	}
-	crashed.Emit(core.RunStarted{Header: core.NewHeader("dead-pod-sess", "run-1", 1)})
+	crashed.Emit(t.Context(), core.RunStarted{Header: core.NewHeader("dead-pod-sess", "run-1", 1)})
 	if err := w.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}

@@ -37,7 +37,7 @@ func (c compacting) closeRefused(ctx context.Context, a attempt, r reading, targ
 		if done.Result, err = c.mergeAfter(ctx, r, done); err != nil {
 			return Result{}, err
 		}
-		a, r = c.begin(), r.again(c.store)
+		a, r = c.begin(ctx), r.again(c.store)
 	}
 	done.MessagesBefore, done.TokensBefore = len(all), r.tokens(all)
 	return c.mergeAfter(ctx, r, done)
@@ -54,7 +54,7 @@ func (a attempt) closeChunk(ctx context.Context, r reading, start, left int) (cl
 	if cut == 0 {
 		cut = left
 	}
-	return a.closeSegment(r, cut, recap)
+	return a.closeSegment(ctx, r, cut, recap)
 }
 
 // smallerBudget is the smaller of current, 0 for none, and safe.

@@ -125,6 +125,7 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Added: `Compactor.MaxTranscriptBytes` tells a compaction the byte limit of the transcript, for a Session built without a Runner whose `Limits` set another than the default. A Runner sets it from the Agent's `Limits`.
 - Added: `compaction_failed` says how long the call that wrote the Recap took (`RecapElapsedMS`, `recap_elapsed_ms`), as a compaction that ended does. A report of where the time of a Run went counted it as Gotato's own.
 - Fixed: `read_segment` shows a reply in the order the model wrote it. What it said between two calls stood before the first.
+- Fixed: `compaction_started` reaches whoever follows the Session as the compaction starts; it waited for the next write, which came when the compaction was over. `record.Record.Emit` has the Record's Writer write the Event at once; it queued it.
 
 <a id="runtime-changelog-go"></a>
 ### Go

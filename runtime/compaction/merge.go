@@ -98,9 +98,9 @@ func (c compacting) mergeOldest(ctx context.Context, r reading, budget int) (Mer
 		result.Reason = MergeReasonNothingToMerge
 		return result, nil
 	}
-	a := c.begin()
+	a := c.begin(ctx)
 	if err != nil {
-		return result.failed(MergeReasonPickFailed, errorText(a.fail(err, recapOutcome{}))), nil
+		return result.failed(MergeReasonPickFailed, errorText(a.fail(ctx, err, recapOutcome{}))), nil
 	}
 	recap, err := a.mergeRecap(ctx, cloneSegments(r.segments[:count]))
 	if err != nil {
@@ -108,10 +108,10 @@ func (c compacting) mergeOldest(ctx context.Context, r reading, budget int) (Mer
 	}
 	result.RecapUsage = recap.usage
 	if recap.failure != "" {
-		a.failed(models.ErrorCode(recap.failure), recap.failureText, recap)
+		a.failed(ctx, models.ErrorCode(recap.failure), recap.failureText, recap)
 		return result.failed(MergeReasonRecapFailed, recap.failureText), nil
 	}
-	return a.replaceOldest(r, count, recap, result), nil
+	return a.replaceOldest(ctx, r, count, recap, result), nil
 }
 
 // failed is m for a merge that reason stopped. text is the public text of the
@@ -167,7 +167,7 @@ func (a attempt) mergeRecap(ctx context.Context, replaced []core.Segment) (recap
 // replaceOldest builds the merged Segment from the first count Segments of r
 // and writes it with its Checkpoint. A write that fails leaves the Segments
 // unmerged and says so in the result.
-func (a attempt) replaceOldest(r reading, count int, recap recapOutcome, result MergeResult) MergeResult {
+func (a attempt) replaceOldest(ctx context.Context, r reading, count int, recap recapOutcome, result MergeResult) MergeResult {
 	replaced, left := r.segments[:count], r.segments[count:]
 	merged := a.buildMerged(a.store.NextSegment(), replaced, recap.text, result.BudgetTokens/mergedWordsDivisor)
 	tail := withoutUsage(r.tail)
@@ -182,7 +182,7 @@ func (a attempt) replaceOldest(r reading, count int, recap recapOutcome, result 
 		return err
 	})
 	if err != nil {
-		return result.failed(MergeReasonWriteFailed, errorText(a.fail(err, recap)))
+		return result.failed(MergeReasonWriteFailed, errorText(a.fail(ctx, err, recap)))
 	}
 	result.Merged = true
 	result.Segment, result.Replaced, result.Recap = merged.Number, merged.Numbers(), recap.name

@@ -47,11 +47,11 @@ func newFakeStore(messages ...models.Message) *fakeStore {
 	return f
 }
 
-func (f *fakeStore) ID() string               { return "fake" }
-func (f *fakeStore) Tail() []models.Message   { return compaction.CloneAll(f.tail) }
-func (f *fakeStore) NextSegment() int         { return f.maxSegment + 1 }
-func (f *fakeStore) Emit(event core.Event)    { f.events = append(f.events, event) }
-func (f *fakeStore) Segments() []core.Segment { return compaction.CloneSegments(f.segments) }
+func (f *fakeStore) ID() string                               { return "fake" }
+func (f *fakeStore) Tail() []models.Message                   { return compaction.CloneAll(f.tail) }
+func (f *fakeStore) NextSegment() int                         { return f.maxSegment + 1 }
+func (f *fakeStore) Emit(_ context.Context, event core.Event) { f.events = append(f.events, event) }
+func (f *fakeStore) Segments() []core.Segment                 { return compaction.CloneSegments(f.segments) }
 func (f *fakeStore) Position(id models.MessageID) (core.MessagePosition, bool) {
 	p, ok := f.positions[id]
 	return p, ok

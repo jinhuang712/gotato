@@ -74,7 +74,7 @@ func (a *AutoCompactor) PrepareTurn(ctx context.Context, pending core.PendingTur
 	if err != nil {
 		// The Turn does not ask the Trigger again.
 		a.settled = true
-		a.store.Emit(core.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err, models.CodeExtensionFailure)})
+		a.store.Emit(ctx, core.ExtensionFailed{Header: sessionHeader(a.store), Stage: "compaction_trigger", Code: causeOf(err, models.CodeExtensionFailure)})
 	}
 	if !due {
 		return core.TurnPrepared{}, nil

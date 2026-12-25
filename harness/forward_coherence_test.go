@@ -59,8 +59,8 @@ func TestMultiInstanceCacheCoherenceAndResettle(t *testing.T) {
 		t.Fatal(err)
 	}
 	head := core.NewHeader(models.SessionID(s.ID), "run-crash", 1)
-	writer.Record().Emit(core.RunStarted{Header: head})
-	writer.Record().Emit(core.MessageCommitted{Header: head, Message: models.UserMessage("boom"), Source: "prompt"})
+	writer.Record().Emit(t.Context(), core.RunStarted{Header: head})
+	writer.Record().Emit(t.Context(), core.MessageCommitted{Header: head, Message: models.UserMessage("boom"), Source: "prompt"})
 	if err := writer.Flush(ctx); err != nil {
 		t.Fatal(err)
 	}

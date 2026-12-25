@@ -12,6 +12,8 @@
 <a id="desktop-changelog-conversation"></a>
 ### Conversation
 
+The live line says `Compacting` from the moment a compaction starts. Before, the window learned of it when it was over, and said `Working` until then.
+
 While a provider that is busy or down has the conversation wait, the live line says `Waiting for the provider` where it says `Working`, in the stream and in the sidebar. Before, nothing told a wait of a minute from a model that thinks.
 
 While any conversation runs, a blue square travels around the G in the Mac Dock. The running conversation keeps a blue center in the sidebar. A moving light beside Working or Compacting leaves the words still. Reduce Motion stops all three animations. A late reply to an older list request can no longer make a finished conversation look busy.

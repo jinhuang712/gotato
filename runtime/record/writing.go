@@ -1,6 +1,10 @@
 package record
 
-import "github.com/jinhuang712/gotato/core"
+import (
+	"context"
+
+	"github.com/jinhuang712/gotato/core"
+)
 
 // The functions of this file are how a writer drives a Record: the store
 // package's Writer is their caller, through internal/recordlink (handover.go),
@@ -13,8 +17,8 @@ import "github.com/jinhuang712/gotato/core"
 // gives it a journal, so that the Record's state is its first Event
 // (session_created, a Checkpoint), and claims the Record for instance as a new
 // Session. A clone has its log already, and the Claim goes after it. The Record
-// is busy until release.
-func startWriting(s *Record, instance string) {
+// is busy until release. write is how the writer writes what is queued.
+func startWriting(s *Record, instance string, write func(context.Context)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.journal == nil {
@@ -24,6 +28,7 @@ func startWriting(s *Record, instance string) {
 		// The Claims a clone copied are part of its log, so its own takes the next Epoch.
 		s.log.claim.Instance = ""
 	}
+	s.journal.write = write
 	s.claimFor(instance, core.ClaimWhyNewSession)
 }
 
@@ -36,12 +41,14 @@ func startWriting(s *Record, instance string) {
 // Claim already writes it again: it takes the next position too, so when
 // another Instance claims the Record at the same moment, exactly one of the
 // two writes lands, and the other sees a conflict before it calls the model.
-func takeOver(s *Record, instance string, why core.ClaimWhy) {
+// write is how the writer writes what is queued.
+func takeOver(s *Record, instance string, why core.ClaimWhy, write func(context.Context)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.journal == nil {
 		s.journal = &journal{}
 	}
+	s.journal.write = write
 	s.claimFor(instance, why)
 	s.settle(writerGone())
 }

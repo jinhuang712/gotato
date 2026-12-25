@@ -1,6 +1,8 @@
 package record
 
 import (
+	"context"
+
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/models"
 )
@@ -26,6 +28,9 @@ type journal struct {
 	// instance names the Instance whose writes the Entries are.
 	instance string
 	pending  []core.Event
+	// write has the Record's writer write what is pending now, and not with its
+	// next step.
+	write func(context.Context)
 	// copied are the Entries of another Record that a clone's log starts with,
 	// until its first write takes them.
 	copied []Entry

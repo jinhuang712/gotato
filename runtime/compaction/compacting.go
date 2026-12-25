@@ -68,9 +68,9 @@ func (c compacting) run(ctx context.Context) (Result, error) {
 	if err == nil && cut <= 0 {
 		return c.skipped(r, CompactReasonNothingToClose), nil
 	}
-	a := c.begin()
+	a := c.begin(ctx)
 	if err != nil {
-		return Result{}, a.fail(err, recapOutcome{})
+		return Result{}, a.fail(ctx, err, recapOutcome{})
 	}
 	if c.refused != nil && c.Recap != nil {
 		return c.closeRefused(ctx, a, r, cut)
@@ -79,7 +79,7 @@ func (c compacting) run(ctx context.Context) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	done, err := a.closeSegment(r, cut, recap)
+	done, err := a.closeSegment(ctx, r, cut, recap)
 	if err != nil {
 		return Result{}, err
 	}
@@ -131,12 +131,12 @@ type closing struct {
 
 // closeSegment builds and writes the Segment of the first cut Messages of r's
 // tail, with recap.
-func (a attempt) closeSegment(r reading, cut int, recap recapOutcome) (closing, error) {
+func (a attempt) closeSegment(ctx context.Context, r reading, cut int, recap recapOutcome) (closing, error) {
 	closed, tail := r.tail[:cut], a.keptTail(r.tail[cut:])
 	budget := r.rate.estimated(cmp.Or(recap.suggestedBudgetTokens, a.limits.budget))
 	segment, err := a.segmentOf(closed, a.segmentInfo(closed, budget, recap.text))
 	if err != nil {
-		return closing{}, a.fail(err, recap)
+		return closing{}, a.fail(ctx, err, recap)
 	}
 	after := slices.Concat(flatten(r.segments), segment.Messages, tail)
 	rec := a.compaction(r, after, recap)
@@ -147,7 +147,7 @@ func (a attempt) closeSegment(r reading, cut int, recap recapOutcome) (closing, 
 		return err
 	})
 	if err != nil {
-		return closing{}, a.fail(err, recap)
+		return closing{}, a.fail(ctx, err, recap)
 	}
 	result := Result{
 		SessionID: a.store.ID(), Replaced: true, Compaction: &rec,

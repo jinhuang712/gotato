@@ -83,8 +83,8 @@ func TestInjectedSplitStoreAndHostOptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	head := core.NewHeader("crashed", "run-1", 1)
-	rec.Emit(core.RunStarted{Header: head})
-	rec.Emit(core.MessageCommitted{Header: head, Message: models.UserMessage("hi"), Source: "prompt"})
+	rec.Emit(t.Context(), core.RunStarted{Header: head})
+	rec.Emit(t.Context(), core.MessageCommitted{Header: head, Message: models.UserMessage("hi"), Source: "prompt"})
 	if err := writer.Flush(t.Context()); err != nil {
 		t.Fatal(err)
 	}

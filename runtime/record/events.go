@@ -84,14 +84,27 @@ func (s *Record) queue(event core.Event) {
 	}
 }
 
-// Emit queues a stored Event for the next write of the Record's Writer, such
-// as a CompactionStarted. It does nothing while the Record is not stored.
-func (s *Record) Emit(event core.Event) {
+// Emit has the Record's Writer write a stored Event at once, such as a
+// CompactionStarted, so that whoever follows the Session learns of a long step
+// while it lasts. The Store is given the values of ctx, such as who asks, and a
+// ctx that is canceled still writes. A write that fails stops the Writer, whose
+// next write returns the error. Emit does nothing while the Record is not stored.
+func (s *Record) Emit(ctx context.Context, event core.Event) {
+	if write := s.enqueue(event); write != nil {
+		write(ctx)
+	}
+}
+
+// enqueue queues event, and returns how the Record's writer writes it: a write
+// takes the Record's lock itself.
+func (s *Record) enqueue(event core.Event) (write func(context.Context)) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.journal != nil {
-		s.number(withSession(event, models.SessionID(s.id)))
+	if s.journal == nil {
+		return nil
 	}
+	s.number(withSession(event, models.SessionID(s.id)))
+	return s.journal.write
 }
 
 // EventsAfter implements core.EventSource from the Events the Record keeps

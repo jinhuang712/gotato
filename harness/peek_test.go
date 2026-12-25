@@ -95,7 +95,7 @@ func (p *peekRig) write(id, group string, events ...core.Event) *peekLog {
 func (l *peekLog) commit(events ...core.Event) uint64 {
 	l.t.Helper()
 	for _, event := range events {
-		l.rec.Emit(event)
+		l.rec.Emit(l.t.Context(), event)
 	}
 	if err := l.writer.Flush(context.Background()); err != nil {
 		l.t.Fatal(err)

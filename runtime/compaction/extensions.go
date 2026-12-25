@@ -48,9 +48,10 @@ type SegmentStore interface {
 	// Position says where and when a Message was committed since the last
 	// Checkpoint; ok is false for one it has no position for.
 	Position(id models.MessageID) (core.MessagePosition, bool)
-	// Emit publishes an Event about the Session (compaction_started and the
-	// rest).
-	Emit(event core.Event)
+	// Emit publishes an Event about the Session at once, so that it tells of a
+	// compaction while that lasts (compaction_started and the rest). ctx is that
+	// of the compaction, for the write the Event takes.
+	Emit(ctx context.Context, event core.Event)
 	// CloseSegment closes segment and, in the same batch, writes the
 	// Checkpoint whose Context is every Segment the Context holds, then
 	// segment, then tail.
