@@ -9,9 +9,9 @@
 </picture>
 </p>
 
-**Agent-as-a-Service in Pure Go**
+## Agent as a Service.<br>Subagents as a Tool Call.
 
-A lightweight agent stack, from Models and Runtime core to Harness and a native Desktop app built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt=""> MyGo</a>.
+Gotato is a lightweight agent stack in pure Go, from Models and the Runtime core to the Harness and a native Desktop built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt="">&nbsp;MyGo</a>.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jinhuang712/gotato/ci.yml?branch=main&style=flat-square&label=CI&labelColor=000)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://img.shields.io/badge/Go-reference-00ADD8?style=flat-square&labelColor=000)](https://pkg.go.dev/github.com/jinhuang712/gotato)
