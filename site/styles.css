@@ -262,7 +262,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
   :root { --pitch: calc((100vw - 40px) / 37); }
   .fine, .times { --pitch: calc((100vw - 40px) / 56); }
   .fine { --pitch: calc((100vw - 40px) / 84); }
-  .top { flex-wrap: wrap; }
+  .top { flex-wrap: wrap; column-gap: 8px; }
+  .brand { flex: 1; min-width: 0; }
+  .brand img { max-width: 100%; width: 144px; height: auto; }
   .top nav { order: 1; width: 100%; gap: 4px 20px; font-size: 0.98rem; }
   .lead { font-size: 1.14rem; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
