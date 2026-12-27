@@ -46,6 +46,8 @@ type lifting struct {
 	// tried the last one before the pointer let go.
 	cards *ui.Signal[[]CardPref]
 	tried []CardPref
+	// first is the card as it stood when it was picked up.
+	first CardPref
 	// box is where the card was picked up, or let go, at is the pointer, and
 	// grip where it holds the card, as a share of its width and in points from
 	// its top, once it moved.
@@ -112,6 +114,8 @@ func (l *lifting) cardSheet() {
 
 // pickUp lifts a card from where it stands.
 func (l *lifting) pickUp(name string) any {
+	// Before the card is up, which opens one that gave way to others.
+	l.first = ui.Untrack(func() CardPref { return l.view.standing(l.prefs.Get().card(name)) })
 	l.box = l.cells[name].LayoutBounds()
 	l.gripped, l.opened = false, false
 	l.way.Jump(0)
@@ -222,10 +226,10 @@ func (l *lifting) shownLift() ui.Rect {
 // liftedCard builds the card on the pointer, raised over the window. It keeps
 // the look it was picked up in, and takes that of its spot as it is let go.
 func (l *lifting) liftedCard() {
-	first := l.prefs.Peek().card(l.name.Peek())
+	first := l.first
 	look := func() CardPref {
 		if l.landing.Get() {
-			return l.prefs.Get().card(first.Name)
+			return l.view.standing(l.prefs.Get().card(first.Name))
 		}
 		return first
 	}

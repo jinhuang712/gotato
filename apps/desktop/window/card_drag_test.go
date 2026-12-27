@@ -104,6 +104,55 @@ func TestDragACardByItsList(t *testing.T) {
 	}
 }
 
+// A finished progress is carried as the line it was picked up as, and takes the
+// size it has where it lands: every step in the sidebar, one line over the
+// composer. The size the person gave it stays.
+func TestDragAFinishedProgress(t *testing.T) {
+	k := newTalk(t)
+	k.tt.Resize(snapWidth+overviewWidth, snapHeight)
+	k.asks("A task")
+	k.app.room.overviewShown.Set(true)
+	k.reports(4, 4)
+	r := &cardRig{t, k.app, k.tt}
+	// The card on the pointer and the one that is clear in its spot each say
+	// what they show.
+	says := func(when string, lines, lists int) {
+		t.Helper()
+		if gotLines, gotLists := r.count("All steps complete"), r.count("Step 1"); gotLines != lines || gotLists != lists {
+			t.Errorf("%s: %d lines and %d lists, want %d and %d", when, gotLines, gotLists, lines, lists)
+		}
+	}
+	over := ui.Point{X: snapWidth + overviewWidth/2, Y: overTalk.Y}
+	says("at rest", 1, 0)
+	r.hold("Progress card", overTalk)
+	says("carried over the conversation", 2, 0)
+	r.tt.Key(0, ui.KeyEscape)
+	r.tt.Advance(midway)
+	says("on its way back", 2, 0)
+	r.tt.Release(overTalk)
+	settle(r.tt)
+	r.rests(CardPref{cardContext, placeSidebar, cardLarge}, CardPref{cardProgress, placeComposer, cardLarge})
+
+	r.hold("Progress card", over)
+	says("carried over the sidebar", 1, 1)
+	r.tt.Release(over)
+	settle(r.tt)
+	says("in the sidebar", 0, 1)
+	r.hold("Progress card", overTalk)
+	says("carried from the sidebar", 1, 1)
+	r.tt.Release(overTalk)
+	r.tt.Advance(fadeTime + frameStep)
+	if r.app.lift.name.Peek() == "" {
+		t.Fatal("the card landed already")
+	}
+	says("landing over the composer", 2, 0)
+	settle(r.tt)
+	says("back over the composer", 1, 0)
+	if got, want := r.app.prefs.Peek().card(cardProgress), (CardPref{cardProgress, placeComposer, cardLarge}); got != want {
+		t.Errorf("the card is kept as %v, want %v", got, want)
+	}
+}
+
 // A card that passes over the conversation and comes back to the sidebar
 // keeps its size.
 func TestADragOverTheConversationAndBack(t *testing.T) {

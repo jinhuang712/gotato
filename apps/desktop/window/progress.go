@@ -59,7 +59,7 @@ func (v *cardsView) progressLine() float32 {
 		return textWidth(v.earlierCount(), sizeUI)
 	}
 	now := v.a.convs.plan()
-	return textWidth(now.inCard().Label, sizeUI) + gapLoose + textWidth(now.count().spaced(), sizeCaption)
+	return textWidth(now.inLine().Label, sizeUI) + gapLoose + textWidth(now.count().spaced(), sizeCaption)
 }
 
 // planCleared reports whether no plan stands in the open conversation and
@@ -99,7 +99,8 @@ func (v *cardsView) clearedFace(card CardPref) {
 }
 
 // progressFace builds what the card of the progress shows at its size. Over
-// the composer the small one says the step under way in place of its name.
+// the composer the small one says the step under way, or that all are done, in
+// place of its name.
 func (v *cardsView) progressFace(card CardPref) {
 	a := v.a
 	count := func() string { return a.convs.plan().count().spaced() }
@@ -109,10 +110,12 @@ func (v *cardsView) progressFace(card CardPref) {
 		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(v.steps)
 	case card.Size == cardMedium:
 		headLine(progressTitle, func() { figuresOf(count, colors.muted) })
-		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card) })
+		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card, plan.inCard) })
 	case card.Place == placeComposer:
-		ui.Row().Style(s.Height(s.Fill), s.Gap(gapLoose)).Children(func() {
-			v.stepUnderWay(card)
+		// The line is as high as the card comes to be, and so stays level with
+		// the card's mark while the card folds.
+		ui.Row().Style(s.Height(controlHeight-2*cardBorder), s.Gap(gapLoose)).Children(func() {
+			v.stepUnderWay(card, plan.inLine)
 			ui.Text(count).Style(s.FontSize(sizeCaption), s.TextColor(colors.muted), s.SingleLine(true), s.NoShrink(true), s.FontFeatures("tnum"))
 		})
 	default:
@@ -122,10 +125,10 @@ func (v *cardsView) progressFace(card CardPref) {
 	}
 }
 
-// stepUnderWay shows the step with its status mark unless the card already has a
-// mark on this line.
-func (v *cardsView) stepUnderWay(card CardPref) {
-	ui.DynamicOn(func() contract.Step { return v.a.convs.plan().inCard() }, func(st contract.Step) {
+// stepUnderWay shows the step that of reads in the plan, with its status mark
+// unless the card already has a mark on this line.
+func (v *cardsView) stepUnderWay(card CardPref, of func(plan) contract.Step) {
+	ui.DynamicOn(func() contract.Step { return of(v.a.convs.plan()) }, func(st contract.Step) {
 		look := stepLookOf(st)
 		if card.Size == cardMedium {
 			iconIn(look.mark, look.ink, iconSize)

@@ -122,6 +122,14 @@ func (p plan) inCard() contract.Step {
 	return p.steps[p.cardStep()]
 }
 
+// inLine is what the card says as one line: that step, or that all are done.
+func (p plan) inLine() contract.Step {
+	if p.state == planDone {
+		return contract.Step{Label: p.heading(), State: contract.StepDone}
+	}
+	return p.inCard()
+}
+
 func (p plan) count() outOf { return countOf(p.steps) }
 
 // countOf is how many of steps are done.

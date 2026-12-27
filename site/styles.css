@@ -279,7 +279,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 /* The app's own cards, drawn at their real proportions. --u is one point of the
    app, so every size below is the size in the app. */
 #cards {
-  --u: 1.15px;
+  --u: 1.15px; --list: calc(var(--u) * 164.552 + 2px);
   --app: #fff; --app-line: #dededf; --app-text: #1d1d1f; --app-label: #5f5f63; --app-dim: #67676b;
   --app-reply: #5f5f63; --app-command: #68686c; --app-bubble: #f0f0f1; --app-code: #f3f3f4; --app-field: #fff; --app-button: #e4e4e6;
   --app-plus: #3f7a34; --app-minus: #b8434b;
@@ -308,7 +308,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 #cards .defs { display: none; }
 
 #cards .stage {
-  display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 271); gap: calc(var(--u) * 8) calc(var(--u) * 26);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--u) * 271); gap: calc(var(--u) * 8) calc(var(--u) * 26);
   grid-template-areas: "talk context" "talk files" "metrics progress" "composer progress";
   grid-template-rows: auto 1fr auto max-content;
   padding: calc(var(--u) * 16) calc(var(--u) * 16) calc(var(--u) * 16) calc(var(--u) * 28);
@@ -356,7 +356,7 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 #cards .metric .small { margin: 0 calc(var(--u) * -2) 0 calc(var(--u) * 2); }
 #cards .metrics .cache { width: calc(var(--u) * 142); }
 #cards .metrics .speed { width: calc(var(--u) * 221); }
-#cards .progress { grid-area: progress; }
+#cards .progress { grid-area: progress; height: var(--list); min-width: 100%; }
 #cards .composer {
   grid-area: composer; align-self: start; padding: calc(var(--u) * 15) calc(var(--u) * 7) calc(var(--u) * 9) calc(var(--u) * 15);
   border: 1px solid var(--app-line); border-radius: calc(var(--u) * 16); background: var(--app-field);
@@ -373,19 +373,14 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 #cards .head { display: flex; align-items: center; gap: calc(var(--u) * 7); color: var(--app-label); }
 #cards .head b { color: var(--app-text); font-weight: 500; }
 #cards .head small { color: var(--app-dim); }
-#cards .context { grid-area: context; --talk: #6c93c0; --result: #b0748a; --tools: #b49660; --notice: #b39adc; --rules: #5a6697; }
-#cards .bar .talk-part { flex-grow: 118; }
-#cards .context .talk-part { background: var(--talk); }
-#cards .bar .result { flex-grow: 25; }
-#cards .context .result { background: var(--result); }
-#cards .bar .tools { flex-grow: 1.8; }
-#cards .context .tools { background: var(--tools); }
-#cards .bar .notice { flex-grow: .833; }
-#cards .context .notice { background: var(--notice); }
-#cards .bar .rules { flex-grow: .73; }
-#cards .context .rules { background: var(--rules); }
-#cards .bar { display: flex; gap: calc(var(--u) * 2); height: calc(var(--u) * 8); margin-top: calc(var(--u) * 11); }
-#cards .bar i { flex-basis: 0; border-radius: calc(var(--u) * 2); }
+#cards .context { grid-area: context; }
+#cards .context .talk-part { background: #6c93c0; }
+#cards .context .result { background: #b0748a; }
+#cards .context .tools { background: #b49660; }
+#cards .context .notice { background: #b39adc; }
+#cards .context .rules { background: #5a6697; }
+#cards .bar { display: grid; grid-template-columns: 118fr 25fr 1.8fr .833fr .73fr; gap: calc(var(--u) * 2); height: calc(var(--u) * 8); margin-top: calc(var(--u) * 11); }
+#cards .bar i { border-radius: calc(var(--u) * 2); }
 #cards .bar :is(.tools, .notice, .rules) { border-radius: calc(var(--u) * .5); }
 #cards .context ul { display: grid; grid-template-columns: 119fr 103fr; gap: calc(var(--u) * 4.4) calc(var(--u) * 16); margin-top: calc(var(--u) * 13); }
 #cards .context li { display: flex; align-items: center; color: var(--app-label); white-space: nowrap; }
@@ -410,9 +405,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 #cards .context .head small { margin-left: calc(var(--u) * -3); }
 
 #cards:has(#cards-progress:checked) .stage {
-  grid-template-areas: "talk context" "talk files" "progress metrics" "composer .";
+  grid-template-areas: "talk context" "talk files" "progress metrics" "composer metrics";
 }
-#cards:has(#cards-progress:checked) .metrics { display: grid; align-self: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#cards:has(#cards-progress:checked) .metrics { display: grid; align-self: start; align-content: start; height: var(--list); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #cards:has(#cards-progress:checked) .metric {
   display: grid; grid-template-columns: auto 1fr; gap: 2px 6px;
   width: auto; height: calc(var(--u) * 87); padding-block: calc(var(--u) * 8);
@@ -421,6 +416,35 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 #cards:has(#cards-progress:checked) .metric b { grid-column: 1 / -1; margin: 0; font-size: calc(var(--u) * 23); }
 #cards:has(#cards-progress:checked) .metric small { color: var(--app-label); font-size: calc(var(--u) * 11); }
 
+/* Above the composer, a finished list folds down to one line. The card hangs from
+   the bottom of its row, which ::before holds open, so nothing else moves. These
+   are transitions, so the fold plays once for each choice and never by itself. */
+#cards .progress .head { position: relative; white-space: nowrap; }
+#cards .progress .complete { position: absolute; opacity: 0; }
+#cards:has(#cards-progress:checked) .stage::before { content: ""; grid-area: progress; height: calc(var(--u) * 28); }
+#cards:has(#cards-progress:checked) .progress {
+  position: absolute; bottom: 0; left: 0; min-width: calc(var(--u) * 150); height: calc(var(--u) * 28);
+  padding: calc(var(--u) * 6.2 - 1px) calc(var(--u) * 11); border-radius: calc(var(--u) * 10); background: var(--app); overflow: hidden;
+}
+#cards:has(#cards-progress:checked) .progress .head > .i + span { position: absolute; left: calc(var(--u) * 21); opacity: 0; }
+#cards:has(#cards-progress:checked) .progress .complete { position: static; opacity: 1; }
+#cards:has(#cards-progress:checked) .progress small { padding-left: calc(var(--u) * 8); }
+#cards:has(#cards-progress:checked) .progress ul { width: 0; min-width: 100%; opacity: 0; visibility: hidden; }
+/* Cover the full text line behind the open list as it folds. */
+@media (min-width: 768px) {
+  #cards:has(#cards-progress:checked) .progress { box-shadow: 0 calc(var(--u) * -19.5) var(--app); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="off"]) #cards:has(#cards-progress:checked) .progress,
+  :root:not([data-motion="off"]) #cards:has(#cards-progress:checked) .progress :is(.head > span, ul) {
+    transition: 420ms cubic-bezier(.3, 0, .2, 1) 700ms;
+    transition-property: min-width, height, padding, border-radius, opacity, visibility;
+  }
+  /* One label leaves before the other comes. */
+  :root:not([data-motion="off"]) #cards:has(#cards-progress:checked) .progress .head > .i + span { transition-duration: 120ms; }
+  :root:not([data-motion="off"]) #cards:has(#cards-progress:checked) .progress .head > .complete { transition-duration: 300ms; transition-delay: 820ms; }
+}
+
 @media (max-width: 960px) {
   #cards { --u: 1px; }
   #cards .stage { column-gap: 16px; padding: 16px; }
@@ -428,6 +452,9 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 @media (max-width: 767px) {
   #cards .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "talk" "metrics" "composer" "context" "files" "progress"; }
   #cards:has(#cards-progress:checked) .stage { grid-template-areas: "talk" "progress" "composer" "context" "files" "metrics"; }
+  /* The room that the shorter cards below leave goes above the chip. */
+  #cards:has(#cards-progress:checked) .stage::before { height: calc(var(--list) - var(--u) * (87 - 28)); }
+  #cards:has(#cards-progress:checked) .metrics { height: auto; }
   #cards .files { height: 162px; }
   #cards .composer { margin-bottom: 10px; }
   #cards .place > span { flex-basis: 100%; }
@@ -442,4 +469,6 @@ footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8p
 }
 @media (max-width: 359px) {
   #cards .context ul { grid-template-columns: 1fr; }
+  #cards:not(:has(#cards-progress:checked)) .metrics { flex-direction: column; }
+  #cards:has(#cards-progress:checked) .stage::before { height: calc(var(--list) - var(--u) * (87 - 28 - 28 - 8)); }
 }

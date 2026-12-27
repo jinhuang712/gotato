@@ -486,6 +486,8 @@ On 2026-12-21 the maintainer approved [expanded Progress](prototype/screens/s4-p
 
 Open the same view from the [one-line card above the composer](prototype/explorations/progress.html?from=composer#combined). Keep the whole card clickable. Restore its size and placement, the draft and the reading position on collapse. The expanded header has only the collapse action.
 
+The one-line card also opens this view after the last step is done. Returning to the composer leaves that completed plan on one line. See *Fold completed Progress above the composer*.
+
 On 2026-12-21 the maintainer chose A + C for [plan history](prototype/explorations/progress.html#combined). This extends the current-step-first layout above. See *Keep earlier plans with session progress*.
 
 | History study | Verdict |
@@ -496,7 +498,7 @@ On 2026-12-21 the maintainer chose A + C for [plan history](prototype/exploratio
 
 The prototype uses sample plans. In the window, the timeline keeps the earlier plans of the conversation.
 
-**Proof**: 2026-12-22, offscreen. The window suite passed with -race: TestProgressCardSizes, TestProgressLineOpensAnywhere, TestExpandedProgressStates, TestExpandedProgressStopped, TestEarlierPlansUnderThePlan, TestProgressHistory, TestTheHistoryKeepsThePlace.
+**Proof**: Offscreen on macOS, 2026-12-28. TestAFinishedProgressOpensAndStaysInTheSidebar and TestDragAFinishedProgress cover opening and moving the folded line. TestProgressLineOpensAnywhere, TestExpandedProgressStates, TestExpandedProgressStopped, TestEarlierPlansUnderThePlan, TestProgressHistory and TestTheHistoryKeepsThePlace passed in the window suite with the race detector.
 
 **Files** (3):
 
@@ -504,10 +506,11 @@ The prototype uses sample plans. In the window, the timeline keeps the earlier p
 - [progress-view.html](<prototype/parts/progress-view.html>) (prototype)
 - [s4-progress.html](<prototype/screens/s4-progress.html>) (prototype)
 
-**Shaped by** (2):
+**Shaped by** (3):
 
 - Show the current step first in expanded Progress
 - Keep earlier plans with session progress
+- Fold completed Progress above the composer
 
 **Draws** (1):
 
@@ -1205,4 +1208,4 @@ The maintainer specified the [standalone Usage view](prototype/screens/s7-usage.
 - ✅ [S3 Active Run and queues](#screen-active-run) (inspect)
 - ✅ [S4 Full 3-pane workbench](#screen-workbench) (open-context)
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->
