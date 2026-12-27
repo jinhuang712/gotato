@@ -33,8 +33,8 @@ On $many_date, `scripts/bench-compare.py many` measured three rounds. Each colum
 
 $many
 
-- A local test server sent each session the same text at 50 fragments per second. No tools ran. We sampled CPU over 15 seconds while all replies streamed, then measured memory again five seconds after the streams ended.
-- Memory is the combined physical footprint of the harness processes. CPU is relative to one core.
+- A local test server sent each session the same text at 50 fragments per second. No tools ran. We sampled CPU for 15 seconds during streaming and measured memory again five seconds after the server finished sending.
+- Memory is the combined physical footprint of the harness processes. CPU is relative to one core. These runs recorded totals only. They cannot confirm that every process reported its footprint or that every client received the final fragment.
 
 </details>
 

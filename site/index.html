@@ -146,12 +146,16 @@
 </svg>
 <p class="unseen"><span class="zh">Gotato 有四个部分。桌面应用是窗口里的 harness，gotato 命令是终端里的 harness。Harness 是一个 Daemon，建立在运行时上。运行时由 core 和 runtime 组成，负责运行 agent，并把每个会话保存在你的存储里。模型层是同一进程内的模型 API 网关，支持四种协议，遇到服务商限流时退避重试。你的 Go 服务不需要 Daemon，可以直接使用运行时，也可以通过可选的 HTTP 和 MCP 适配器使用。</span><span class="en">Gotato has four parts. Desktop is the harness in an app window, and the gotato command is the harness in a terminal. Harness is one Daemon that stands on Runtime. Runtime, made of core and runtime, runs the agent and keeps every Session in your store. Models is a gateway to model APIs inside the same process. It speaks four protocols and retries with backoff when a provider limits the rate. Your Go service can use Runtime with no Daemon, directly or through the optional HTTP and MCP adapters.</span></p><!-- /made -->
       <nav class="layers" aria-label="Go modules">
-        <a class="native" href="https://github.com/jinhuang712/gotato/blob/main/apps/desktop/README.md"><b>Desktop</b><span class="zh">基于 MyGo 的原生应用</span><span class="en">A native app built with MyGo</span></a>
-        <a class="shared" href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md"><b>Harness</b><span class="zh">一个 Daemon 管理工具、规则、MCP 连接和子 Agent</span><span class="en">One daemon manages tools, rules, MCP connections and subagents</span></a>
-        <a class="loop" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md"><b>Runtime</b><span class="zh">驱动 Agent 循环、保存会话、压缩上下文</span><span class="en">Runs the agent loop, saves sessions and compacts context</span></a>
-        <a class="gateway" href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md"><b>Models</b><span class="zh">进程内的模型 API 网关，支持四种协议，遇到限流时退避重试</span><span class="en">An in-process API gateway for four protocols, with backoff and retries on rate limits</span></a>
+        <span class="embed"><span class="zh">Go 服务</span><span class="en">Go app</span></span>
+        <span class="terminal">CLI</span>
+        <a class="native" href="https://github.com/jinhuang712/gotato/blob/main/apps/desktop/README.md"><b>Desktop</b></a>
+        <a class="shared" href="https://github.com/jinhuang712/gotato/blob/main/docs/harness/README.md"><b>Harness</b><span class="zh">工具、规则、MCP</span><span class="en">Tools, rules, MCP</span></a>
+        <a class="loop" href="https://github.com/jinhuang712/gotato/blob/main/docs/runtime/README.md"><b>Runtime</b><span class="zh">Agent 循环和会话恢复</span><span class="en">Agent loop and session recovery</span></a>
+        <a class="gateway" href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md"><b>Models</b><span class="zh">模型 API 网关</span><span class="en">Model API gateway</span></a>
+        <span class="database"><span class="zh">你的存储</span><span class="en">Your store</span></span>
+        <span class="provider"><span class="zh">模型服务商</span><span class="en">Model provider</span></span>
       </nav>
-      <p class="note"><span class="zh">你的 Go 服务可以直接引入 Runtime，HTTP 和 MCP 适配器可选。</span><span class="en">Your Go service can import Runtime directly. The HTTP and MCP adapters are optional.</span></p>
+      <p class="note"><span class="zh">Go 服务可以直接引入 Runtime，按需接入 HTTP 和 MCP 适配器。</span><span class="en">Embed Runtime directly in a Go service. HTTP and MCP adapters are optional.</span></p>
     </div>
   </section>
 
@@ -207,355 +211,269 @@
 
   <section id="parallel" class="wrap">
     <h2>Subagents as a Tool Call</h2>
-    <p class="intro"><span class="zh">以添加通行密钥登录为例，主 Agent 逐次调用 <code>spawn</code>，将探索、实现和验证交给 12 个子 Agent。每批 4 个并行，结果都回到原会话。</span><span class="en">In this example, 12 subagents work in groups of four to add passkey sign-in. Each starts with one <code>spawn</code> call and reports back to the original session.</span></p>
+    <p class="intro"><span class="zh">主 Agent 通过一次 <code>spawn</code> 调用把任务交给一个子 Agent。默认的 <code>wait</code> 模式会把它的回复作为这次工具调用的结果返回。</span><span class="en">One <code>spawn</code> call gives one subagent a job. In the default <code>wait</code> mode, its reply is the tool result.</span></p>
 
     <div class="scroll" tabindex="0" role="region" aria-label="An agent and its sub-agents">
-      <!-- made: spawn --><svg viewBox="0 0 880 240" class="moves" aria-hidden="true">
-<style>@media (prefers-reduced-motion:no-preference){.spawn-cell{transform-box:fill-box;transform-origin:center}@keyframes spawn-main16{0%{fill:var(--tool);transform:scale(.8)}1.212%{fill:var(--tool);transform:scale(1.25)}3.535%{fill:var(--tool);transform:none}7.576%{fill:var(--tool);animation-timing-function:step-end}7.778%{fill:var(--own)}30.71%{fill:var(--own);transform:none}31.31%{fill:var(--deep);transform:scale(1.35)}34.85%{fill:var(--deep);transform:none}93.94%{fill:var(--deep)}96.97%{fill:var(--own);transform:none}99.8%{fill:var(--own);transform:scale(.8);animation-timing-function:step-end}100%{fill:var(--tool);transform:scale(.8)}}@keyframes spawn-work{0%{fill:var(--empty);transform:scale(.55)}1.212%{fill:var(--own);transform:scale(1.18)}5.051%{fill:var(--soft);transform:none}72.73%{fill:var(--soft);transform:none}76.77%{fill:var(--empty);transform:none}98.99%{fill:var(--empty);transform:none}100%{fill:var(--empty);transform:scale(.55)}}@keyframes spawn-down130{0%{transform:translateY(34.0px)}0.7576%{transform:translateY(37.2px)}1.515%{transform:translateY(45.8px)}2.273%{transform:translateY(58.5px)}3.03%{transform:translateY(74.0px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(107.5px)}5.303%{transform:translateY(123.0px)}6.061%{transform:translateY(135.7px)}6.818%{transform:translateY(144.3px)}7.576%{transform:translateY(147.5px)}0%{opacity:1}6.263%{opacity:1;animation-timing-function:step-end}6.465%{opacity:0}100%{opacity:0}}@keyframes spawn-down65{0%{transform:translateY(34.0px)}0.7576%{transform:translateY(37.2px)}1.515%{transform:translateY(45.8px)}2.273%{transform:translateY(58.5px)}3.03%{transform:translateY(74.0px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(107.5px)}5.303%{transform:translateY(123.0px)}6.061%{transform:translateY(135.7px)}6.818%{transform:translateY(144.3px)}7.576%{transform:translateY(147.5px)}0%{opacity:1}6.919%{opacity:1;animation-timing-function:step-end}7.121%{opacity:0}100%{opacity:0}}@keyframes spawn-down0{0%{transform:translateY(34.0px)}0.7576%{transform:translateY(37.2px)}1.515%{transform:translateY(45.8px)}2.273%{transform:translateY(58.5px)}3.03%{transform:translateY(74.0px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(107.5px)}5.303%{transform:translateY(123.0px)}6.061%{transform:translateY(135.7px)}6.818%{transform:translateY(144.3px)}7.576%{transform:translateY(147.5px)}0%{opacity:1}7.576%{opacity:1;animation-timing-function:step-end}7.778%{opacity:0}100%{opacity:0}}@keyframes spawn-up130{0%{transform:translateY(147.5px)}0.7576%{transform:translateY(144.3px)}1.515%{transform:translateY(135.7px)}2.273%{transform:translateY(123.0px)}3.03%{transform:translateY(107.5px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(74.0px)}5.303%{transform:translateY(58.5px)}6.061%{transform:translateY(45.8px)}6.818%{transform:translateY(37.2px)}7.576%{transform:translateY(34.0px)}0%{opacity:1}6.263%{opacity:1;animation-timing-function:step-end}6.465%{opacity:0}100%{opacity:0}}@keyframes spawn-up65{0%{transform:translateY(147.5px)}0.7576%{transform:translateY(144.3px)}1.515%{transform:translateY(135.7px)}2.273%{transform:translateY(123.0px)}3.03%{transform:translateY(107.5px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(74.0px)}5.303%{transform:translateY(58.5px)}6.061%{transform:translateY(45.8px)}6.818%{transform:translateY(37.2px)}7.576%{transform:translateY(34.0px)}0%{opacity:1}6.919%{opacity:1;animation-timing-function:step-end}7.121%{opacity:0}100%{opacity:0}}@keyframes spawn-up0{0%{transform:translateY(147.5px)}0.7576%{transform:translateY(144.3px)}1.515%{transform:translateY(135.7px)}2.273%{transform:translateY(123.0px)}3.03%{transform:translateY(107.5px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(74.0px)}5.303%{transform:translateY(58.5px)}6.061%{transform:translateY(45.8px)}6.818%{transform:translateY(37.2px)}7.576%{transform:translateY(34.0px)}0%{opacity:1}7.576%{opacity:1;animation-timing-function:step-end}7.778%{opacity:0}100%{opacity:0}}@keyframes spawn-main10{0%{fill:var(--tool);transform:scale(.8)}1.212%{fill:var(--tool);transform:scale(1.25)}3.535%{fill:var(--tool);transform:none}7.576%{fill:var(--tool);animation-timing-function:step-end}7.778%{fill:var(--own)}24.65%{fill:var(--own);transform:none}25.25%{fill:var(--deep);transform:scale(1.35)}28.79%{fill:var(--deep);transform:none}93.94%{fill:var(--deep)}96.97%{fill:var(--own);transform:none}99.8%{fill:var(--own);transform:scale(.8);animation-timing-function:step-end}100%{fill:var(--tool);transform:scale(.8)}}@keyframes spawn-main20{0%{fill:var(--tool);transform:scale(.8)}1.212%{fill:var(--tool);transform:scale(1.25)}3.535%{fill:var(--tool);transform:none}7.576%{fill:var(--tool);animation-timing-function:step-end}7.778%{fill:var(--own)}34.75%{fill:var(--own);transform:none}35.35%{fill:var(--deep);transform:scale(1.35)}38.89%{fill:var(--deep);transform:none}93.94%{fill:var(--deep)}96.97%{fill:var(--own);transform:none}99.8%{fill:var(--own);transform:scale(.8);animation-timing-function:step-end}100%{fill:var(--tool);transform:scale(.8)}}@keyframes spawn-main14{0%{fill:var(--tool);transform:scale(.8)}1.212%{fill:var(--tool);transform:scale(1.25)}3.535%{fill:var(--tool);transform:none}7.576%{fill:var(--tool);animation-timing-function:step-end}7.778%{fill:var(--own)}28.69%{fill:var(--own);transform:none}29.29%{fill:var(--deep);transform:scale(1.35)}32.83%{fill:var(--deep);transform:none}93.94%{fill:var(--deep)}96.97%{fill:var(--own);transform:none}99.8%{fill:var(--own);transform:scale(.8);animation-timing-function:step-end}100%{fill:var(--tool);transform:scale(.8)}}}</style>
-<text class="en" x="5" y="16" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">Main agent</text>
-<text class="zh" x="5" y="16" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="start">主 Agent</text>
-<text class="en" x="103" y="16" font-size="14" fill="var(--second)" text-anchor="start">Add passkey sign-in</text>
-<text class="zh" x="103" y="16" font-size="14" fill="var(--second)" text-anchor="start">添加通行密钥登录</text>
-<g data-stack="translate(-467 24)">
-<rect x="472" y="4" width="14" height="14" rx="3.5" fill="var(--tool)"/>
-<text class="en" x="493" y="16" font-size="13" fill="var(--ink)" text-anchor="start">12 calls, one per subagent</text>
-<text class="zh" x="493" y="16" font-size="13" fill="var(--ink)" text-anchor="start">12 次调用，每个子 Agent 一次</text>
+      <!-- made: spawn --><svg preserveAspectRatio="xMinYMin" viewBox="0 0 880 380" class="moves" aria-hidden="true">
+<style>@media (prefers-reduced-motion:no-preference){.spawn-cell{transform-box:fill-box;transform-origin:center}@keyframes spawn-wait{0%,2.5%{stroke-dashoffset:0}30.83%,100%{stroke-dashoffset:-72}}@keyframes spawn-wide-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(423px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(423px,0px)}}@keyframes spawn-wide-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(-345px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-345px,0px)}}@keyframes spawn-tall-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in}4.753%{opacity:1;transform:translate(236px,0px);animation-timing-function:ease-out}6.667%{opacity:1;transform:translate(236px,95px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(236px,95px)}}@keyframes spawn-tall-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in}1.034%{opacity:1;transform:translate(0px,29px);animation-timing-function:ease-out}6.667%{opacity:1;transform:translate(-158px,29px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-158px,29px)}}@keyframes spawn-call{0%,0.6667%{transform:none}1.667%,3.583%{transform:scale(1.35)}4.583%,100%{transform:none}}@keyframes spawn-fill110-170{0%,8.167%{fill:var(--cell);transform:none}9.167%,13.17%{fill:var(--own);transform:scale(1.2)}14.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill170-230{0%,13.17%{fill:var(--cell);transform:none}14.17%,18.17%{fill:var(--own);transform:scale(1.2)}19.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill230-290{0%,18.17%{fill:var(--cell);transform:none}19.17%,23.17%{fill:var(--own);transform:scale(1.2)}24.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-result{0%,29.83%{opacity:.25}30.83%,95.67%{opacity:1}96.67%,100%{opacity:.25}}@keyframes spawn-fill370-370{0%,29.83%{fill:var(--cell);transform:none}30.83%,95.67%{fill:var(--deep);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-call-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(36px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(36px,0px)}}@keyframes spawn-call-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(-36px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-36px,0px)}}@keyframes spawn-fill110-290{0%,8.167%{fill:var(--cell);transform:none}9.167%,23.17%{fill:var(--own);transform:scale(1.2)}24.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill130-250{0%,9.833%{fill:var(--cell);transform:none}10.83%,19.83%{fill:var(--own);transform:scale(1.2)}20.83%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill150-290{0%,11.5%{fill:var(--cell);transform:none}12.5%,23.17%{fill:var(--own);transform:scale(1.2)}24.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill170-270{0%,13.17%{fill:var(--cell);transform:none}14.17%,21.5%{fill:var(--own);transform:scale(1.2)}22.5%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill470-590{0%,38.17%{fill:var(--cell);transform:none}39.17%,48.17%{fill:var(--own);transform:scale(1.2)}49.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill490-650{0%,39.83%{fill:var(--cell);transform:none}40.83%,53.17%{fill:var(--own);transform:scale(1.2)}54.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill510-610{0%,41.5%{fill:var(--cell);transform:none}42.5%,49.83%{fill:var(--own);transform:scale(1.2)}50.83%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill530-650{0%,43.17%{fill:var(--cell);transform:none}44.17%,53.17%{fill:var(--own);transform:scale(1.2)}54.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill830-1010{0%,68.17%{fill:var(--cell);transform:none}69.17%,83.17%{fill:var(--own);transform:scale(1.2)}84.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill850-950{0%,69.83%{fill:var(--cell);transform:none}70.83%,78.17%{fill:var(--own);transform:scale(1.2)}79.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill870-1010{0%,71.5%{fill:var(--cell);transform:none}72.5%,83.17%{fill:var(--own);transform:scale(1.2)}84.17%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}@keyframes spawn-fill890-970{0%,73.17%{fill:var(--cell);transform:none}74.17%,79.83%{fill:var(--own);transform:scale(1.2)}80.83%,95.67%{fill:var(--soft);transform:none}96.67%,100%{fill:var(--cell);transform:none}}}</style>
+<g class="spawn-all">
+<g class="spawn-wide">
+<path d="M8 28V39" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 69V146" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 8" style="animation:spawn-wait 12s linear infinite"/>
+<path d="M8 173V192" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 52L531 52M525 47L531 52L525 57" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="40" font-size="16" fill="var(--second)" text-anchor="middle">prompt</text>
+<rect x="101" y="45" width="14" height="14" rx="7" fill="var(--tool)" opacity="1" transform="translate(328 0)" style="animation:spawn-wide-out 12s linear -11.7s infinite"/>
+<path d="M531 160L186 160M192 165L186 160L192 155" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="en" x="436" y="148" font-size="16" fill="var(--second)" text-anchor="middle">reply</text>
+<text class="zh" x="436" y="148" font-size="16" fill="var(--second)" text-anchor="middle">回复</text>
+<rect x="524" y="153" width="14" height="14" rx="7" fill="var(--deep)" opacity="1" transform="translate(-95 0)" style="animation:spawn-wide-back 12s linear -9.1s infinite"/>
 </g>
-<g data-stack="translate(-703 48)">
-<rect x="708" y="4" width="14" height="14" rx="3.5" fill="var(--deep)"/>
-<text class="en" x="729" y="16" font-size="13" fill="var(--ink)" text-anchor="start">12 results come back</text>
-<text class="zh" x="729" y="16" font-size="13" fill="var(--ink)" text-anchor="start">12 份结果发回</text>
+<g class="spawn-tall" display="none">
+<path d="M8 28V39" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 69V332" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 8" style="animation:spawn-wait 12s linear infinite"/>
+<path d="M8 359V378" fill="none" stroke="var(--own)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 52L344 52L344 147M339 141L344 147L349 141" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="226" y="40" font-size="16" fill="var(--second)" text-anchor="middle">prompt</text>
+<rect x="101" y="45" width="14" height="14" rx="7" fill="var(--tool)" opacity="1" transform="translate(118 0)" style="animation:spawn-tall-out 12s linear -11.7s infinite"/>
+<path d="M344 317L344 346L186 346M192 351L186 346L192 341" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text class="en" x="265" y="334" font-size="16" fill="var(--second)" text-anchor="middle">reply</text>
+<text class="zh" x="265" y="334" font-size="16" fill="var(--second)" text-anchor="middle">回复</text>
+<rect x="337" y="310" width="14" height="14" rx="7" fill="var(--deep)" opacity="1" transform="translate(-79 29)" style="animation:spawn-tall-back 12s linear -9.1s infinite"/>
 </g>
-<g data-stack="translate(0 48)">
-<path d="M37.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="5" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="28" y="34" width="19" height="19" rx="4.75" fill="var(--deep)" class="spawn-cell" style="animation:spawn-main16 9.9s linear -6.52s infinite"/>
-<rect x="51" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="29.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.77s infinite"/>
-<rect x="29.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.59222s infinite"/>
-<rect x="48.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.41444s infinite"/>
-<rect x="48.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.23667s infinite"/>
-<rect x="48.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.05889s infinite"/>
-<rect x="29.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.88111s infinite"/>
-<rect x="10.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.70333s infinite"/>
-<rect x="10.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.52556s infinite"/>
-<rect x="10.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.34778s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -6.39s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -6.455s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -6.52s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -4.04s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -4.105s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -4.17s infinite"/>
-<text class="en" x="37.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Auth code</text>
-<text class="zh" x="37.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">登录代码</text>
-<path d="M106.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="74" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="97" y="34" width="19" height="19" rx="4.75" fill="var(--deep)" class="spawn-cell" style="animation:spawn-main10 9.9s linear -6.3s infinite"/>
-<rect x="120" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="98.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.55s infinite"/>
-<rect x="98.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.43889s infinite"/>
-<rect x="117.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.32778s infinite"/>
-<rect x="117.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.21667s infinite"/>
-<rect x="117.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.10556s infinite"/>
-<rect x="98.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.99444s infinite"/>
-<rect x="79.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.88333s infinite"/>
-<rect x="79.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.77222s infinite"/>
-<rect x="79.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.66111s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -6.17s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -6.235s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -6.3s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -4.42s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -4.485s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -4.55s infinite"/>
-<text class="en" x="106.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Callers</text>
-<text class="zh" x="106.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">调用方</text>
-<path d="M175.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="143" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="166" y="34" width="19" height="19" rx="4.75" fill="var(--deep)" class="spawn-cell" style="animation:spawn-main20 9.9s linear -6.08s infinite"/>
-<rect x="189" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="167.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.33s infinite"/>
-<rect x="167.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.10778s infinite"/>
-<rect x="186.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.88556s infinite"/>
-<rect x="186.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.66333s infinite"/>
-<rect x="186.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.44111s infinite"/>
-<rect x="167.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.21889s infinite"/>
-<rect x="148.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.99667s infinite"/>
-<rect x="148.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.77444s infinite"/>
-<rect x="148.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.55222s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -5.95s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -6.015s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -6.08s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -3.2s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -3.265s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -3.33s infinite"/>
-<text class="en" x="175.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">API docs</text>
-<text class="zh" x="175.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">接口文档</text>
-<path d="M244.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="212" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="235" y="34" width="19" height="19" rx="4.75" fill="var(--deep)" class="spawn-cell" style="animation:spawn-main14 9.9s linear -5.86s infinite"/>
-<rect x="258" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="236.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.11s infinite"/>
-<rect x="236.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.95444s infinite"/>
-<rect x="255.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.79889s infinite"/>
-<rect x="255.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.64333s infinite"/>
-<rect x="255.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.48778s infinite"/>
-<rect x="236.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.33222s infinite"/>
-<rect x="217.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.17667s infinite"/>
-<rect x="217.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.02111s infinite"/>
-<rect x="217.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.86556s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -5.73s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -5.795s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -5.86s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -3.58s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -3.645s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -3.71s infinite"/>
-<text class="en" x="244.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Issues</text>
-<text class="zh" x="244.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">历史问题</text>
-<text class="en" x="141" y="229" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">Explore</text>
-<text class="zh" x="141" y="229" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">探索</text>
+<text class="en" x="0" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Main agent</text>
+<text class="zh" x="0" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">主 Agent</text>
+<text class="en" x="100" y="16" font-size="16" fill="var(--second)" text-anchor="start">Add passkey sign-in</text>
+<text class="zh" x="100" y="16" font-size="16" fill="var(--second)" text-anchor="start">添加通行密钥登录</text>
+<rect x="0" y="44" width="16" height="16" rx="4" fill="var(--tool)" class="spawn-cell" style="animation:spawn-call 12s linear infinite"/>
+<text x="30" y="58" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start" font-family="var(--mono)">spawn</text>
+<text x="30" y="84" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">prompt</text>
+<text class="en" x="102" y="84" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">&quot;Find passkey callers&quot;</text>
+<text class="zh" x="102" y="84" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">&quot;查找通行密钥的调用方&quot;</text>
+<text x="30" y="108" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">mode</text>
+<text x="102" y="108" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">&quot;wait&quot;</text>
+<text class="en" x="170" y="108" font-size="16" fill="var(--second)" text-anchor="start">default</text>
+<text class="zh" x="170" y="108" font-size="16" fill="var(--second)" text-anchor="start">默认</text>
+<g class="spawn-sub">
+<text class="en" x="540" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Subagent</text>
+<text class="zh" x="540" y="16" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">子 Agent</text>
+<text class="en" x="638" y="16" font-size="16" fill="var(--second)" text-anchor="start">separate session</text>
+<text class="zh" x="638" y="16" font-size="16" fill="var(--second)" text-anchor="start">独立会话</text>
+<rect x="540" y="30" width="328" height="152" rx="14" fill="var(--empty)"/>
+<path d="M568 52V160" fill="none" stroke="var(--soft)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="560" y="44" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill110-170 12s linear infinite"/>
+<text class="en" x="592" y="58" font-size="17" fill="var(--ink)" text-anchor="start">Search the code</text>
+<text class="zh" x="592" y="58" font-size="17" fill="var(--ink)" text-anchor="start">搜索代码</text>
+<rect x="560" y="98" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill170-230 12s linear infinite"/>
+<text class="en" x="592" y="112" font-size="17" fill="var(--ink)" text-anchor="start">Read each match</text>
+<text class="zh" x="592" y="112" font-size="17" fill="var(--ink)" text-anchor="start">阅读每处匹配</text>
+<rect x="560" y="152" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill230-290 12s linear infinite"/>
+<text class="en" x="592" y="166" font-size="17" fill="var(--ink)" text-anchor="start">Write the reply</text>
+<text class="zh" x="592" y="166" font-size="17" fill="var(--ink)" text-anchor="start">写出回复</text>
 </g>
-<rect x="281" y="34" width="19" height="19" rx="4.75" fill="var(--own)" class="spawn-join"/>
-<g data-stack="translate(-299 288)">
-<path d="M336.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="304" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="327" y="34" width="19" height="19" rx="4.75" fill="var(--deep)" class="spawn-cell" style="animation:spawn-main10 9.9s linear -3.62s infinite"/>
-<rect x="350" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="328.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.87s infinite"/>
-<rect x="328.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.75889s infinite"/>
-<rect x="347.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.64778s infinite"/>
-<rect x="347.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.53667s infinite"/>
-<rect x="347.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.42556s infinite"/>
-<rect x="328.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.31444s infinite"/>
-<rect x="309.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.20333s infinite"/>
-<rect x="309.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.09222s infinite"/>
-<rect x="309.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.98111s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -3.49s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -3.555s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -3.62s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -1.74s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -1.805s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -1.87s infinite"/>
-<text class="en" x="336.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Database</text>
-<text class="zh" x="336.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">数据库</text>
-<path d="M405.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="373" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="396" y="34" width="19" height="19" rx="4.75" fill="var(--own)" class="spawn-cell" style="animation:spawn-main20 9.9s linear -3.4s infinite"/>
-<rect x="419" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="397.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.65s infinite"/>
-<rect x="397.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.42778s infinite"/>
-<rect x="416.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.20556s infinite"/>
-<rect x="416.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.98333s infinite"/>
-<rect x="416.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.76111s infinite"/>
-<rect x="397.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.53889s infinite"/>
-<rect x="378.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.31667s infinite"/>
-<rect x="378.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.09444s infinite"/>
-<rect x="378.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.872222s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -3.27s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -3.335s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -3.4s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="1" transform="translate(0 59.5)" style="animation:spawn-up130 9.9s linear -0.52s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="1" transform="translate(0 48.1)" style="animation:spawn-up65 9.9s linear -0.585s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="1" transform="translate(0 39.5)" style="animation:spawn-up0 9.9s linear -0.65s infinite"/>
-<text class="en" x="405.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Server</text>
-<text class="zh" x="405.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">服务端</text>
-<path d="M474.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="442" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="465" y="34" width="19" height="19" rx="4.75" fill="var(--deep)" class="spawn-cell" style="animation:spawn-main16 9.9s linear -3.18s infinite"/>
-<rect x="488" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="466.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.43s infinite"/>
-<rect x="466.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.25222s infinite"/>
-<rect x="485.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.07444s infinite"/>
-<rect x="485.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.89667s infinite"/>
-<rect x="485.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.71889s infinite"/>
-<rect x="466.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.54111s infinite"/>
-<rect x="447.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.36333s infinite"/>
-<rect x="447.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.18556s infinite"/>
-<rect x="447.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.00778s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -3.05s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -3.115s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -3.18s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 35.4)" style="animation:spawn-up130 9.9s linear -0.7s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -0.765s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -0.83s infinite"/>
-<text class="en" x="474.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Web page</text>
-<text class="zh" x="474.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">网页</text>
-<path d="M543.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="511" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="534" y="34" width="19" height="19" rx="4.75" fill="var(--own)" class="spawn-cell" style="animation:spawn-main20 9.9s linear -2.96s infinite"/>
-<rect x="557" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="535.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.21s infinite"/>
-<rect x="535.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.98778s infinite"/>
-<rect x="554.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.76556s infinite"/>
-<rect x="554.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.54333s infinite"/>
-<rect x="554.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.32111s infinite"/>
-<rect x="535.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.09889s infinite"/>
-<rect x="516.5" y="168" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.876667s infinite"/>
-<rect x="516.5" y="149" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.654444s infinite"/>
-<rect x="516.5" y="130" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.432222s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -2.83s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -2.895s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -2.96s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="1" transform="translate(0 143.9)" style="animation:spawn-up130 9.9s linear -0.08s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="1" transform="translate(0 136.4)" style="animation:spawn-up65 9.9s linear -0.145s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="1" transform="translate(0 125.8)" style="animation:spawn-up0 9.9s linear -0.21s infinite"/>
-<text class="en" x="543.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Mobile</text>
-<text class="zh" x="543.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">移动端</text>
-<text class="en" x="440" y="229" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">Build</text>
-<text class="zh" x="440" y="229" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">实现</text>
+<g class="spawn-back">
+<rect x="0" y="152" width="16" height="16" rx="4" fill="var(--deep)" class="spawn-cell" style="animation:spawn-fill370-370 12s linear infinite"/>
+<g style="animation:spawn-result 12s linear infinite">
+<text class="en" x="30" y="166" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Found 3 callers</text>
+<text class="zh" x="30" y="166" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">找到 3 个调用方</text>
+<text class="en" x="30" y="189" font-size="16" fill="var(--second)" text-anchor="start">what this spawn returned</text>
+<text class="zh" x="30" y="189" font-size="16" fill="var(--second)" text-anchor="start">这次 spawn 的返回结果</text>
 </g>
-<rect x="580" y="34" width="19" height="19" rx="4.75" fill="var(--own)" class="spawn-join"/>
-<g data-stack="translate(-598 528)">
-<path d="M635.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="603" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="626" y="34" width="19" height="19" rx="4.75" fill="var(--tool)" class="spawn-cell" style="animation:spawn-main16 9.9s linear -0.72s infinite"/>
-<rect x="649" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="627.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.87s infinite"/>
-<rect x="627.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.69222s infinite"/>
-<rect x="646.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.51444s infinite"/>
-<rect x="646.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.33667s infinite"/>
-<rect x="646.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.15889s infinite"/>
-<rect x="627.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.98111s infinite"/>
-<rect x="608.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.80333s infinite"/>
-<rect x="608.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.62556s infinite"/>
-<rect x="608.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.44778s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="1" transform="translate(0 134.2)" style="animation:spawn-down130 9.9s linear -0.59s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="1" transform="translate(0 142.5)" style="animation:spawn-down65 9.9s linear -0.655s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="1" transform="translate(0 147.0)" style="animation:spawn-down0 9.9s linear -0.72s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -8.14s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -8.205s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -8.27s infinite"/>
-<text class="en" x="635.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Security</text>
-<text class="zh" x="635.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">安全审查</text>
-<path d="M704.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="672" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="695" y="34" width="19" height="19" rx="4.75" fill="var(--tool)" class="spawn-cell" style="animation:spawn-main10 9.9s linear -0.5s infinite"/>
-<rect x="718" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="696.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.65s infinite"/>
-<rect x="696.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.53889s infinite"/>
-<rect x="715.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.42778s infinite"/>
-<rect x="715.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.31667s infinite"/>
-<rect x="715.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.20556s infinite"/>
-<rect x="696.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.09444s infinite"/>
-<rect x="677.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.98333s infinite"/>
-<rect x="677.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.87222s infinite"/>
-<rect x="677.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.76111s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="1" transform="translate(0 89.6)" style="animation:spawn-down130 9.9s linear -0.37s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="1" transform="translate(0 104.3)" style="animation:spawn-down65 9.9s linear -0.435s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="1" transform="translate(0 118.1)" style="animation:spawn-down0 9.9s linear -0.5s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -8.52s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -8.585s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -8.65s infinite"/>
-<text class="en" x="704.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Unit tests</text>
-<text class="zh" x="704.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">单元测试</text>
-<path d="M773.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="741" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="764" y="34" width="19" height="19" rx="4.75" fill="var(--tool)" class="spawn-cell" style="animation:spawn-main20 9.9s linear -0.28s infinite"/>
-<rect x="787" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="765.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.43s infinite"/>
-<rect x="765.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.20778s infinite"/>
-<rect x="784.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.98556s infinite"/>
-<rect x="784.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.76333s infinite"/>
-<rect x="784.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.54111s infinite"/>
-<rect x="765.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.31889s infinite"/>
-<rect x="746.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.09667s infinite"/>
-<rect x="746.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -7.87444s infinite"/>
-<rect x="746.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -7.65222s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="1" transform="translate(0 45.8)" style="animation:spawn-down130 9.9s linear -0.15s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="1" transform="translate(0 56.6)" style="animation:spawn-down65 9.9s linear -0.215s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="1" transform="translate(0 69.6)" style="animation:spawn-down0 9.9s linear -0.28s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -7.3s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -7.365s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -7.43s infinite"/>
-<text class="en" x="773.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">UI tests</text>
-<text class="zh" x="773.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">界面测试</text>
-<path d="M842.5 60V123" fill="none" stroke="var(--empty)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="810" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="833" y="34" width="19" height="19" rx="4.75" fill="var(--tool)" class="spawn-cell" style="animation:spawn-main14 9.9s linear -0.06s infinite"/>
-<rect x="856" y="34" width="19" height="19" rx="4.75" fill="var(--own)"/>
-<rect x="834.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.21s infinite"/>
-<rect x="834.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.05444s infinite"/>
-<rect x="853.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.89889s infinite"/>
-<rect x="853.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.74333s infinite"/>
-<rect x="853.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.58778s infinite"/>
-<rect x="834.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.43222s infinite"/>
-<rect x="815.5" y="168" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.27667s infinite"/>
-<rect x="815.5" y="149" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.12111s infinite"/>
-<rect x="815.5" y="130" width="16" height="16" rx="4" fill="var(--empty)" class="spawn-cell" style="animation:spawn-work 9.9s linear -7.96556s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -9.83s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -9.895s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="var(--tool)" fill-opacity="1" opacity="1" transform="translate(0 36.1)" style="animation:spawn-down0 9.9s linear -0.06s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -7.68s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -7.745s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="var(--deep)" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -7.81s infinite"/>
-<text class="en" x="842.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">Docs</text>
-<text class="zh" x="842.5" y="204" font-size="13" fill="var(--second)" text-anchor="middle">文档</text>
-<text class="en" x="739" y="229" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">Check</text>
-<text class="zh" x="739" y="229" font-size="15" fill="var(--ink)" font-weight="600" text-anchor="middle">验证</text>
+</g>
+<g class="spawn-list">
+<text class="en" x="0" y="236" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">12 tasks, 12 spawn calls</text>
+<text class="zh" x="0" y="236" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">12 个任务，12 次 spawn</text>
+<text class="en" x="216" y="236" font-size="16" fill="var(--second)" text-anchor="start">one subagent each</text>
+<text class="zh" x="216" y="236" font-size="16" fill="var(--second)" text-anchor="start">每次一个子 Agent</text>
+</g>
+<g class="spawn-group spawn-group1">
+<g class="spawn-name">
+<text class="en" x="0" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Explore</text>
+<text class="zh" x="0" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">探索</text>
+</g>
+<text x="0" y="296" font-size="16" fill="var(--ink)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 290L94 290M88 285L94 290L88 295" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="285" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.7s infinite"/>
+<rect x="89" y="285" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.1s infinite"/>
+<rect x="101" y="282" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill110-290 12s linear infinite"/>
+<text class="en" x="125" y="296" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Passkey callers</text>
+<text class="zh" x="125" y="296" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">通行密钥调用方</text>
+<text x="0" y="322" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 316L94 316M88 311L94 316L88 321" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="311" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.5s infinite"/>
+<rect x="89" y="311" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.5s infinite"/>
+<rect x="101" y="308" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill130-250 12s linear infinite"/>
+<text class="en" x="125" y="322" font-size="17" fill="var(--ink)" text-anchor="start">Auth code</text>
+<text class="zh" x="125" y="322" font-size="17" fill="var(--ink)" text-anchor="start">登录代码</text>
+<text x="0" y="348" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 342L94 342M88 337L94 342L88 347" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="337" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.3s infinite"/>
+<rect x="89" y="337" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.1s infinite"/>
+<rect x="101" y="334" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill150-290 12s linear infinite"/>
+<text class="en" x="125" y="348" font-size="17" fill="var(--ink)" text-anchor="start">API docs</text>
+<text class="zh" x="125" y="348" font-size="17" fill="var(--ink)" text-anchor="start">接口文档</text>
+<text x="0" y="374" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M58 368L94 368M88 363L94 368L88 373" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="363" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.1s infinite"/>
+<rect x="89" y="363" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.3s infinite"/>
+<rect x="101" y="360" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill170-270 12s linear infinite"/>
+<text class="en" x="125" y="374" font-size="17" fill="var(--ink)" text-anchor="start">Past issues</text>
+<text class="zh" x="125" y="374" font-size="17" fill="var(--ink)" text-anchor="start">历史问题</text>
+</g>
+<g class="spawn-group spawn-group2">
+<g class="spawn-name">
+<text class="en" x="300" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Build</text>
+<text class="zh" x="300" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">实现</text>
+</g>
+<text x="300" y="296" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 290L394 290M388 285L394 290L388 295" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="285" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -8.1s infinite"/>
+<rect x="389" y="285" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -6.1s infinite"/>
+<rect x="401" y="282" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill470-590 12s linear infinite"/>
+<text class="en" x="425" y="296" font-size="17" fill="var(--ink)" text-anchor="start">Database</text>
+<text class="zh" x="425" y="296" font-size="17" fill="var(--ink)" text-anchor="start">数据库</text>
+<text x="300" y="322" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 316L394 316M388 311L394 316L388 321" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="311" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.9s infinite"/>
+<rect x="389" y="311" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.5s infinite"/>
+<rect x="401" y="308" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill490-650 12s linear infinite"/>
+<text class="en" x="425" y="322" font-size="17" fill="var(--ink)" text-anchor="start">Server</text>
+<text class="zh" x="425" y="322" font-size="17" fill="var(--ink)" text-anchor="start">服务端</text>
+<text x="300" y="348" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 342L394 342M388 337L394 342L388 347" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="337" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.7s infinite"/>
+<rect x="389" y="337" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.9s infinite"/>
+<rect x="401" y="334" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill510-610 12s linear infinite"/>
+<text class="en" x="425" y="348" font-size="17" fill="var(--ink)" text-anchor="start">Web page</text>
+<text class="zh" x="425" y="348" font-size="17" fill="var(--ink)" text-anchor="start">网页</text>
+<text x="300" y="374" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M358 368L394 368M388 363L394 368L388 373" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="363" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.5s infinite"/>
+<rect x="389" y="363" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.5s infinite"/>
+<rect x="401" y="360" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill530-650 12s linear infinite"/>
+<text class="en" x="425" y="374" font-size="17" fill="var(--ink)" text-anchor="start">Mobile app</text>
+<text class="zh" x="425" y="374" font-size="17" fill="var(--ink)" text-anchor="start">移动端</text>
+</g>
+<g class="spawn-group spawn-group3">
+<g class="spawn-name">
+<text class="en" x="600" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">Check</text>
+<text class="zh" x="600" y="268" font-size="17" fill="var(--ink)" font-weight="600" text-anchor="start">验证</text>
+</g>
+<text x="600" y="296" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 290L694 290M688 285L694 290L688 295" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="285" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.5s infinite"/>
+<rect x="689" y="285" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -1.9s infinite"/>
+<rect x="701" y="282" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill830-1010 12s linear infinite"/>
+<text class="en" x="725" y="296" font-size="17" fill="var(--ink)" text-anchor="start">Security</text>
+<text class="zh" x="725" y="296" font-size="17" fill="var(--ink)" text-anchor="start">安全审查</text>
+<text x="600" y="322" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 316L694 316M688 311L694 316L688 321" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="311" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.3s infinite"/>
+<rect x="689" y="311" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -2.5s infinite"/>
+<rect x="701" y="308" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill850-950 12s linear infinite"/>
+<text class="en" x="725" y="322" font-size="17" fill="var(--ink)" text-anchor="start">Unit tests</text>
+<text class="zh" x="725" y="322" font-size="17" fill="var(--ink)" text-anchor="start">单元测试</text>
+<text x="600" y="348" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 342L694 342M688 337L694 342L688 347" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="337" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.1s infinite"/>
+<rect x="689" y="337" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -1.9s infinite"/>
+<rect x="701" y="334" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill870-1010 12s linear infinite"/>
+<text class="en" x="725" y="348" font-size="17" fill="var(--ink)" text-anchor="start">UI tests</text>
+<text class="zh" x="725" y="348" font-size="17" fill="var(--ink)" text-anchor="start">界面测试</text>
+<text x="600" y="374" font-size="16" fill="var(--second)" text-anchor="start" font-family="var(--mono)">spawn</text>
+<path d="M658 368L694 368M688 363L694 368L688 373" fill="none" stroke="var(--cell)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="363" width="10" height="10" rx="5" fill="var(--tool)" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -3.9s infinite"/>
+<rect x="689" y="363" width="10" height="10" rx="5" fill="var(--deep)" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -2.3s infinite"/>
+<rect x="701" y="360" width="16" height="16" rx="4" fill="var(--soft)" class="spawn-cell" style="animation:spawn-fill890-970 12s linear infinite"/>
+<text class="en" x="725" y="374" font-size="17" fill="var(--ink)" text-anchor="start">Docs</text>
+<text class="zh" x="725" y="374" font-size="17" fill="var(--ink)" text-anchor="start">文档</text>
+</g>
 </g>
 </svg>
-<p class="unseen"><span class="zh">以通行密钥登录为例，主 Agent 分三批启动十二个子 Agent，每个一次工具调用。四个探索，四个实现，四个验证，同一批并行工作。每个子 Agent 都是同一个 Daemon 里独立的会话，完成后把结果作为消息发回主 Agent。</span><span class="en">To add passkey sign-in, a main agent starts twelve subagents in three waves, with one tool call for each. Four explore, four build and four check, side by side. Each is a Session of its own in the same Daemon, and its result comes back to the main agent as a message.</span></p><!-- /made -->
+<p class="unseen"><span class="zh">以添加通行密钥登录为例，主 Agent 调用工具 spawn，prompt 是“查找通行密钥的调用方”，mode 为默认的 wait。子 Agent 在独立会话里完成任务，回复“找到 3 个调用方”作为这次调用的结果返回主 Agent。整个工作有十二个任务，所以要调用十二次 spawn，每次对应一个子 Agent。探索：通行密钥调用方、登录代码、接口文档、历史问题。实现：数据库、服务端、网页、移动端。验证：安全审查、单元测试、界面测试、文档。</span><span class="en">To add passkey sign-in, the main agent calls the tool spawn with the prompt “Find passkey callers”. The mode is wait, the default. A subagent does the job in a Session of its own, and its reply, “Found 3 callers”, comes back to the main agent as the result of that same call. The whole job has twelve tasks, so it takes twelve spawn calls, one for each subagent. Explore: Passkey callers, Auth code, API docs, Past issues. Build: Database, Server, Web page, Mobile app. Check: Security, Unit tests, UI tests, Docs.</span></p><!-- /made -->
     </div>
-    <p class="note"><span class="zh">12 个子 Agent 各有自己的会话。要是都查同一个工单系统，它们可以共用一条 MCP 连接。</span><span class="en">Each subagent has its own session. If all 12 query the same issue tracker, they can share a single MCP connection.</span></p>
+    <p class="note"><span class="zh">图中的 12 个子 Agent 分三批工作，每批 4 个并行。每个都有独立会话，查询同一工单系统时可以共用一条 MCP 连接。</span><span class="en">The 12 subagents work in three groups of four. Each has its own session, but all 12 can share a single MCP connection to the issue tracker.</span></p>
+    <details>
+      <summary><span class="zh">查看这次 <code>call</code> 的参数</span><span class="en">See the arguments to <code>call</code></span></summary>
+      <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><pre><code>{
+  "name": "spawn",
+  "parameters": {
+    "prompt": "Find passkey callers",
+    "mode": "wait"
+  }
+}</code></pre></div>
+    </details>
   </section>
 
   <section id="handoff" class="wrap">
     <h2><span class="zh">各端共用同一个 Harness</span><span class="en">Shared Harness Across All Platforms</span></h2>
-    <p class="intro"><span class="zh">macOS 桌面应用和自带的 CLI 都能在同一会话里指挥 Agent。Harness 在本机后台运行，统一管理工具和规则，让多个会话复用 MCP 连接。</span><span class="en">Steer the same session from the macOS app or its bundled CLI. The harness runs as a local service, manages tools and rules, and shares MCP connections across sessions.</span></p>
-    <div class="ends" aria-hidden="true"><b><span class="zh">终端</span><span class="en">Terminal</span></b><b><span class="zh">会话</span><span class="en">Session</span></b><b><span class="zh">桌面应用</span><span class="en">Desktop</span></b></div>
-    <ol class="relay moves">
-      <li>
-        <div class="cli">
-          <p><span class="zh">从终端开始，在桌面打开同一会话</span><span class="en">Start a task and open it in Desktop</span></p>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --desktop <span>"Add a -slow flag to testreport"</span></code></div>
-        </div>
-        <div class="step first" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M3 12H37M75 12H109m-7-7 7 7-7 7"/></svg></div>
-        <div class="app">
-          <p><span class="zh">在桌面上给正在执行的任务补一条规则</span><span class="en">While the agent works, add a sorting rule in Desktop</span></p>
-          <p class="bubble">Sort ties by test name.</p>
-        </div>
-      </li>
-      <li>
-        <div class="cli">
-          <p><span class="zh">重启桌面应用，从另一终端打开原会话</span><span class="en">Restart Desktop, then reopen the session from another terminal</span></p>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session list <span>--dir .</span></code></div>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session open <var>ID</var></code></div>
-        </div>
-        <div class="step" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M75 12H109m-7-7 7 7-7 7"/></svg></div>
-        <div class="app">
-          <p><span class="zh">桌面重启时，Agent 继续在后台工作。回来就能看到最新进度，无需重发指令。</span><span class="en">The agent keeps working while Desktop restarts. Reopen the session to see what you missed.</span></p>
-        </div>
-      </li>
-      <li>
-        <div class="cli">
-          <p><span class="zh">任务结束后，从终端要求补个测试</span><span class="en">Once the task finishes, ask the CLI for a test</span></p>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --resume <var>ID</var> <span>"Add a test for ties"</span></code></div>
-        </div>
-        <div class="step last" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M3 12H37M75 12H109m-7-7 7 7-7 7"/></svg></div>
-        <div class="app">
-          <p><span class="zh">Agent 还记得你在桌面补充的排序规则</span><span class="en">The agent still has the sorting rule you gave it in Desktop</span></p>
-          <p class="bubble">Add a test for ties</p>
-        </div>
-      </li>
-    </ol>
-    <p class="note"><span class="zh">将 <code>ID</code> 替换为列表中的会话 ID。</span><span class="en">Replace <code>ID</code> with the session ID from the list.</span></p>
+    <p class="intro"><span class="zh">在终端开始，在桌面接着做。即使重启桌面应用，任务也会在后台继续。</span><span class="en">Start in the CLI. Steer the same task in Desktop. Restart the app and the agent keeps working.</span></p>
+    <figure class="thread">
+      <figcaption>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 11.5a4 4 0 0 1-4 4H9l-5 3v-3.6a4 4 0 0 1-2-3.4V6.7a4 4 0 0 1 4-4h7.5a4 4 0 0 1 4 4Z"/></svg>
+        <b>Build testreport CLI</b>
+        <span class="zh">会话示例</span><span class="en">Example session</span>
+      </figcaption>
+      <ol class="moves">
+        <li>
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 5 5-5 5m7 0h7"/></svg>CLI</b>
+          <div class="shell-line"><code>gotato --desktop "Add a -slow flag to testreport"</code></div>
+        </li>
+        <li>
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M7 3v14"/></svg>Desktop</b>
+          <p class="request">Sort ties by test name.</p>
+        </li>
+        <li class="ongoing">
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 10h4l3-7 4 14 3-7h4"/></svg>Harness</b>
+          <p><span class="zh">桌面应用正在重启，后台仍在跑测试</span><span class="en">Tests keep running while Desktop restarts</span><code>go test ./...</code></p>
+        </li>
+        <li>
+          <b><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M7 3v14"/></svg>Desktop</b>
+          <p><span class="zh">重新打开原会话就能看到结果</span><span class="en">Reopen the conversation to see the result</span><code><span aria-hidden="true">✓</span> TestSlowSortsTiesByName</code></p>
+        </li>
+      </ol>
+    </figure>
+    <p class="note"><span class="zh">macOS 应用与自带的 CLI 连接同一个本地服务。它统一管理工具和规则，让多个会话复用 MCP 连接。</span><span class="en">The macOS app and its bundled CLI share a local daemon. It manages tools and rules and shares MCP connections across sessions.</span></p>
+    <details>
+      <summary><span class="zh">从终端找回并继续这个会话</span><span class="en">Continue this session from the CLI</span></summary>
+      <p class="note"><span class="zh">先列出当前目录的会话。将后两条命令中的 <code>ID</code> 替换为会话 ID。第二条只打开会话，任务完成后再用第三条发消息。</span><span class="en">Replace <code>ID</code> with the session ID from the list. The second command opens it in Desktop. Send the last prompt once the task finishes.</span></p>
+      <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session list --dir .</code></div>
+      <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session open ID</code></div>
+      <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --resume ID "Add a test for empty input"</code></div>
+    </details>
   </section>
 
   <section class="wrap" id="gateway">
     <h2><span class="zh">进程内的模型 API 网关</span><span class="en">A model gateway in your Go process</span></h2>
-    <p class="intro"><span class="zh">单独引入 <a href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md"><code>models</code></a> 就能调用 Chat Completions、Responses、Anthropic Messages 和 Gemini。它只依赖 Go 标准库。</span><span class="en">Import <a href="https://github.com/jinhuang712/gotato/blob/main/docs/models/specs/model.md"><code>models</code></a> on its own for Chat Completions, Responses, Anthropic Messages and Gemini. The module depends only on the Go standard library.</span></p>
-    <div class="limits">
-      <div class="status-code"><code>HTTP</code><strong>429</strong></div>
-      <div class="cases">
-        <div class="case">
-          <div><b><span class="zh">临时限流</span><span class="en">Rate limited</span></b><code>retry-after-ms: 50</code></div>
-          <span class="route" aria-hidden="true"></span>
-          <div><b><span class="zh">等待后重试</span><span class="en">Wait and retry</span></b><span class="zh">至少等 50 毫秒再发送请求</span><span class="en">Send the next request after at least 50 ms</span></div>
+    <p class="intro"><span class="zh">只需引入 <a href="https://github.com/jinhuang712/gotato/blob/main/models"><code>models</code></a>，就能用同一个 Go 接口调用四种模型 API。这个模块只依赖标准库。</span><span class="en">Use <a href="https://github.com/jinhuang712/gotato/blob/main/models"><code>models</code></a> on its own. One Go interface speaks four model APIs using only the standard library.</span></p>
+    <div class="wire moves">
+      <div class="wire-source">
+        <div class="endpoint"><strong><span class="zh">你的 Go 服务</span><span class="en">Your Go app</span></strong><code>model.Stream(…)</code></div>
+        <div class="wire-path" aria-hidden="true"><i></i></div>
+        <div class="endpoint model-hub"><strong>Models</strong><span class="zh">协议转换 · 重试</span><span class="en">Translate · Retry</span></div>
+      </div>
+      <svg class="fan" viewBox="0 0 120 240" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 120H40Q60 120 60 100V50Q60 30 80 30H120 M0 120H40Q60 120 60 105T80 90H120 M0 120H40Q60 120 60 135T80 150H120 M0 120H40Q60 120 60 140V190Q60 210 80 210H120"/>
+        <path class="selected" d="M0 120H40Q60 120 60 100V50Q60 30 80 30H120"/>
+        <path class="packet" pathLength="100" d="M0 120H40Q60 120 60 100V50Q60 30 80 30H120"/>
+      </svg>
+      <ul class="apis">
+        <li>Chat Completions</li><li>Responses</li><li>Anthropic Messages</li><li>Gemini</li>
+      </ul>
+    </div>
+    <div class="retry-example">
+      <div class="retry-choice">
+        <code>HTTP 429</code>
+        <div class="tabs" role="tablist" aria-label="HTTP 429">
+          <button type="button" role="tab" id="rate" aria-controls="rate-path" aria-selected="true"><span class="zh">临时限流</span><span class="en">Rate limit</span></button>
+          <button type="button" role="tab" id="quota" aria-controls="quota-path" aria-selected="false" tabindex="-1"><span class="zh">额度耗尽</span><span class="en">Quota exhausted</span></button>
         </div>
-        <div class="case">
-          <div><b><span class="zh">额度耗尽</span><span class="en">Quota exhausted</span></b><code>insufficient_quota</code></div>
-          <span class="route" aria-hidden="true"></span>
-          <div><b><span class="zh">立即返回错误</span><span class="en">Return the error</span></b><span class="zh">保留服务商给出的原因，停止重试</span><span class="en">Keep the provider’s explanation</span></div>
-        </div>
+      </div>
+      <div class="policy moves" id="rate-path" role="tabpanel" aria-labelledby="rate">
+        <code>retry-after-ms: 50</code><span class="zh">至少等待 50 毫秒</span><span class="en">Wait at least 50 ms</span><strong><span class="zh">向原服务重试</span><span class="en">Retry the same API</span></strong>
+      </div>
+      <div class="policy moves" id="quota-path" role="tabpanel" aria-labelledby="quota" hidden>
+        <code>insufficient_quota</code><span class="zh">不再重试</span><span class="en">Skip retries</span><strong><span class="zh">返回错误</span><span class="en">Return the error</span></strong>
       </div>
     </div>
     <p class="note"><a href="https://github.com/jinhuang712/gotato/blob/main/models/wire/http_test.go"><span class="zh">查看这两个用例的 Go 测试</span><span class="en">See both examples in the Go tests</span></a></p>
@@ -591,7 +509,7 @@
 <li><h4>Claude Code<small>2.1.357</small></h4><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">1 个会话</span><span class="en">1 Session</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>37 MB</b><small><span class="zh">占一个 CPU 核心的 1.1%</span><span class="en">1.1% of a CPU core</span></small></p></div><div class="amount" style="--columns:19;--grow:427ms"><span class="label"><span class="zh">同时 50 个</span><span class="en">50 at once</span></span><svg viewBox="0 0 152 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v3.5h-3.5zM1.75 65.75h3.5v3.5h-3.5zM1.75 73.75h3.5v3.5h-3.5zM9.75 1.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5zM9.75 17.75h3.5v3.5h-3.5zM9.75 25.75h3.5v3.5h-3.5zM9.75 33.75h3.5v3.5h-3.5zM9.75 41.75h3.5v3.5h-3.5zM9.75 49.75h3.5v3.5h-3.5zM9.75 57.75h3.5v3.5h-3.5zM9.75 65.75h3.5v3.5h-3.5zM9.75 73.75h3.5v3.5h-3.5zM17.75 1.75h3.5v3.5h-3.5zM17.75 9.75h3.5v3.5h-3.5zM17.75 17.75h3.5v3.5h-3.5zM17.75 25.75h3.5v3.5h-3.5zM17.75 33.75h3.5v3.5h-3.5zM17.75 41.75h3.5v3.5h-3.5zM17.75 49.75h3.5v3.5h-3.5zM17.75 57.75h3.5v3.5h-3.5zM17.75 65.75h3.5v3.5h-3.5zM17.75 73.75h3.5v3.5h-3.5zM25.75 1.75h3.5v3.5h-3.5zM25.75 9.75h3.5v3.5h-3.5zM25.75 17.75h3.5v3.5h-3.5zM25.75 25.75h3.5v3.5h-3.5zM25.75 33.75h3.5v3.5h-3.5zM25.75 41.75h3.5v3.5h-3.5zM25.75 49.75h3.5v3.5h-3.5zM25.75 57.75h3.5v3.5h-3.5zM25.75 65.75h3.5v3.5h-3.5zM25.75 73.75h3.5v3.5h-3.5zM33.75 1.75h3.5v3.5h-3.5zM33.75 9.75h3.5v3.5h-3.5zM33.75 17.75h3.5v3.5h-3.5zM33.75 25.75h3.5v3.5h-3.5zM33.75 33.75h3.5v3.5h-3.5zM33.75 41.75h3.5v3.5h-3.5zM33.75 49.75h3.5v3.5h-3.5zM33.75 57.75h3.5v3.5h-3.5zM33.75 65.75h3.5v3.5h-3.5zM33.75 73.75h3.5v3.5h-3.5zM41.75 1.75h3.5v3.5h-3.5zM41.75 9.75h3.5v3.5h-3.5zM41.75 17.75h3.5v3.5h-3.5zM41.75 25.75h3.5v3.5h-3.5zM41.75 33.75h3.5v3.5h-3.5zM41.75 41.75h3.5v3.5h-3.5zM41.75 49.75h3.5v3.5h-3.5zM41.75 57.75h3.5v3.5h-3.5zM41.75 65.75h3.5v3.5h-3.5zM41.75 73.75h3.5v3.5h-3.5zM49.75 1.75h3.5v3.5h-3.5zM49.75 9.75h3.5v3.5h-3.5zM49.75 17.75h3.5v3.5h-3.5zM49.75 25.75h3.5v3.5h-3.5zM49.75 33.75h3.5v3.5h-3.5zM49.75 41.75h3.5v3.5h-3.5zM49.75 49.75h3.5v3.5h-3.5zM49.75 57.75h3.5v3.5h-3.5zM49.75 65.75h3.5v3.5h-3.5zM49.75 73.75h3.5v3.5h-3.5zM57.75 1.75h3.5v3.5h-3.5zM57.75 9.75h3.5v3.5h-3.5zM57.75 17.75h3.5v3.5h-3.5zM57.75 25.75h3.5v3.5h-3.5zM57.75 33.75h3.5v3.5h-3.5zM57.75 41.75h3.5v3.5h-3.5zM57.75 49.75h3.5v3.5h-3.5zM57.75 57.75h3.5v3.5h-3.5zM57.75 65.75h3.5v3.5h-3.5zM57.75 73.75h3.5v3.5h-3.5zM65.75 1.75h3.5v3.5h-3.5zM65.75 9.75h3.5v3.5h-3.5zM65.75 17.75h3.5v3.5h-3.5zM65.75 25.75h3.5v3.5h-3.5zM65.75 33.75h3.5v3.5h-3.5zM65.75 41.75h3.5v3.5h-3.5zM65.75 49.75h3.5v3.5h-3.5zM65.75 57.75h3.5v3.5h-3.5zM65.75 65.75h3.5v3.5h-3.5zM65.75 73.75h3.5v3.5h-3.5zM73.75 1.75h3.5v3.5h-3.5zM73.75 9.75h3.5v3.5h-3.5zM73.75 17.75h3.5v3.5h-3.5zM73.75 25.75h3.5v3.5h-3.5zM73.75 33.75h3.5v3.5h-3.5zM73.75 41.75h3.5v3.5h-3.5zM73.75 49.75h3.5v3.5h-3.5zM73.75 57.75h3.5v3.5h-3.5zM73.75 65.75h3.5v3.5h-3.5zM73.75 73.75h3.5v3.5h-3.5zM81.75 1.75h3.5v3.5h-3.5zM81.75 9.75h3.5v3.5h-3.5zM81.75 17.75h3.5v3.5h-3.5zM81.75 25.75h3.5v3.5h-3.5zM81.75 33.75h3.5v3.5h-3.5zM81.75 41.75h3.5v3.5h-3.5zM81.75 49.75h3.5v3.5h-3.5zM81.75 57.75h3.5v3.5h-3.5zM81.75 65.75h3.5v3.5h-3.5zM81.75 73.75h3.5v3.5h-3.5zM89.75 1.75h3.5v3.5h-3.5zM89.75 9.75h3.5v3.5h-3.5zM89.75 17.75h3.5v3.5h-3.5zM89.75 25.75h3.5v3.5h-3.5zM89.75 33.75h3.5v3.5h-3.5zM89.75 41.75h3.5v3.5h-3.5zM89.75 49.75h3.5v3.5h-3.5zM89.75 57.75h3.5v3.5h-3.5zM89.75 65.75h3.5v3.5h-3.5zM89.75 73.75h3.5v3.5h-3.5zM97.75 1.75h3.5v3.5h-3.5zM97.75 9.75h3.5v3.5h-3.5zM97.75 17.75h3.5v3.5h-3.5zM97.75 25.75h3.5v3.5h-3.5zM97.75 33.75h3.5v3.5h-3.5zM97.75 41.75h3.5v3.5h-3.5zM97.75 49.75h3.5v3.5h-3.5zM97.75 57.75h3.5v3.5h-3.5zM97.75 65.75h3.5v3.5h-3.5zM97.75 73.75h3.5v3.5h-3.5zM105.75 1.75h3.5v3.5h-3.5zM105.75 9.75h3.5v3.5h-3.5zM105.75 17.75h3.5v3.5h-3.5zM105.75 25.75h3.5v3.5h-3.5zM105.75 33.75h3.5v3.5h-3.5zM105.75 41.75h3.5v3.5h-3.5zM105.75 49.75h3.5v3.5h-3.5zM105.75 57.75h3.5v3.5h-3.5zM105.75 65.75h3.5v3.5h-3.5zM105.75 73.75h3.5v3.5h-3.5zM113.75 1.75h3.5v3.5h-3.5zM113.75 9.75h3.5v3.5h-3.5zM113.75 17.75h3.5v3.5h-3.5zM113.75 25.75h3.5v3.5h-3.5zM113.75 33.75h3.5v3.5h-3.5zM113.75 41.75h3.5v3.5h-3.5zM113.75 49.75h3.5v3.5h-3.5zM113.75 57.75h3.5v3.5h-3.5zM113.75 65.75h3.5v3.5h-3.5zM113.75 73.75h3.5v3.5h-3.5zM121.75 1.75h3.5v3.5h-3.5zM121.75 9.75h3.5v3.5h-3.5zM121.75 17.75h3.5v3.5h-3.5zM121.75 25.75h3.5v3.5h-3.5zM121.75 33.75h3.5v3.5h-3.5zM121.75 41.75h3.5v3.5h-3.5zM121.75 49.75h3.5v3.5h-3.5zM121.75 57.75h3.5v3.5h-3.5zM121.75 65.75h3.5v3.5h-3.5zM121.75 73.75h3.5v3.5h-3.5zM129.75 1.75h3.5v3.5h-3.5zM129.75 9.75h3.5v3.5h-3.5zM129.75 17.75h3.5v3.5h-3.5zM129.75 25.75h3.5v3.5h-3.5zM129.75 33.75h3.5v3.5h-3.5zM129.75 41.75h3.5v3.5h-3.5zM129.75 49.75h3.5v3.5h-3.5zM129.75 57.75h3.5v3.5h-3.5zM129.75 65.75h3.5v3.5h-3.5zM129.75 73.75h3.5v3.5h-3.5zM137.75 1.75h3.5v3.5h-3.5zM137.75 9.75h3.5v3.5h-3.5zM137.75 17.75h3.5v3.5h-3.5zM137.75 25.75h3.5v3.5h-3.5zM137.75 33.75h3.5v3.5h-3.5zM137.75 41.75h3.5v3.5h-3.5zM137.75 49.75h3.5v3.5h-3.5zM137.75 57.75h3.5v3.5h-3.5zM137.75 65.75h3.5v3.5h-3.5zM137.75 73.75h3.5v3.5h-3.5zM145.75 1.75h3.5v3.5h-3.5zM145.75 9.75h3.5v3.5h-3.5zM145.75 17.75h3.5v3.5h-3.5zM145.75 25.75h3.5v3.5h-3.5zM145.75 33.75h3.5v3.5h-3.5zM145.75 41.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>1,853 MB</b><small><span class="zh">占一个 CPU 核心的 55.4%</span><span class="en">55.4% of a CPU core</span></small></p></div></li>
 <li><h4>Pi CLI<small>1.11.0</small></h4><div class="amount" style="--columns:1;--grow:22ms"><span class="label"><span class="zh">1 个会话</span><span class="en">1 Session</span></span><svg viewBox="0 0 8 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>77 MB</b><small><span class="zh">占一个 CPU 核心的 2.5%</span><span class="en">2.5% of a CPU core</span></small></p></div><div class="amount" style="--columns:42;--grow:945ms"><span class="label"><span class="zh">同时 50 个</span><span class="en">50 at once</span></span><svg viewBox="0 0 336 80" aria-hidden="true"><path d="M1.75 1.75h3.5v3.5h-3.5zM1.75 9.75h3.5v3.5h-3.5zM1.75 17.75h3.5v3.5h-3.5zM1.75 25.75h3.5v3.5h-3.5zM1.75 33.75h3.5v3.5h-3.5zM1.75 41.75h3.5v3.5h-3.5zM1.75 49.75h3.5v3.5h-3.5zM1.75 57.75h3.5v3.5h-3.5zM1.75 65.75h3.5v3.5h-3.5zM1.75 73.75h3.5v3.5h-3.5zM9.75 1.75h3.5v3.5h-3.5zM9.75 9.75h3.5v3.5h-3.5zM9.75 17.75h3.5v3.5h-3.5zM9.75 25.75h3.5v3.5h-3.5zM9.75 33.75h3.5v3.5h-3.5zM9.75 41.75h3.5v3.5h-3.5zM9.75 49.75h3.5v3.5h-3.5zM9.75 57.75h3.5v3.5h-3.5zM9.75 65.75h3.5v3.5h-3.5zM9.75 73.75h3.5v3.5h-3.5zM17.75 1.75h3.5v3.5h-3.5zM17.75 9.75h3.5v3.5h-3.5zM17.75 17.75h3.5v3.5h-3.5zM17.75 25.75h3.5v3.5h-3.5zM17.75 33.75h3.5v3.5h-3.5zM17.75 41.75h3.5v3.5h-3.5zM17.75 49.75h3.5v3.5h-3.5zM17.75 57.75h3.5v3.5h-3.5zM17.75 65.75h3.5v3.5h-3.5zM17.75 73.75h3.5v3.5h-3.5zM25.75 1.75h3.5v3.5h-3.5zM25.75 9.75h3.5v3.5h-3.5zM25.75 17.75h3.5v3.5h-3.5zM25.75 25.75h3.5v3.5h-3.5zM25.75 33.75h3.5v3.5h-3.5zM25.75 41.75h3.5v3.5h-3.5zM25.75 49.75h3.5v3.5h-3.5zM25.75 57.75h3.5v3.5h-3.5zM25.75 65.75h3.5v3.5h-3.5zM25.75 73.75h3.5v3.5h-3.5zM33.75 1.75h3.5v3.5h-3.5zM33.75 9.75h3.5v3.5h-3.5zM33.75 17.75h3.5v3.5h-3.5zM33.75 25.75h3.5v3.5h-3.5zM33.75 33.75h3.5v3.5h-3.5zM33.75 41.75h3.5v3.5h-3.5zM33.75 49.75h3.5v3.5h-3.5zM33.75 57.75h3.5v3.5h-3.5zM33.75 65.75h3.5v3.5h-3.5zM33.75 73.75h3.5v3.5h-3.5zM41.75 1.75h3.5v3.5h-3.5zM41.75 9.75h3.5v3.5h-3.5zM41.75 17.75h3.5v3.5h-3.5zM41.75 25.75h3.5v3.5h-3.5zM41.75 33.75h3.5v3.5h-3.5zM41.75 41.75h3.5v3.5h-3.5zM41.75 49.75h3.5v3.5h-3.5zM41.75 57.75h3.5v3.5h-3.5zM41.75 65.75h3.5v3.5h-3.5zM41.75 73.75h3.5v3.5h-3.5zM49.75 1.75h3.5v3.5h-3.5zM49.75 9.75h3.5v3.5h-3.5zM49.75 17.75h3.5v3.5h-3.5zM49.75 25.75h3.5v3.5h-3.5zM49.75 33.75h3.5v3.5h-3.5zM49.75 41.75h3.5v3.5h-3.5zM49.75 49.75h3.5v3.5h-3.5zM49.75 57.75h3.5v3.5h-3.5zM49.75 65.75h3.5v3.5h-3.5zM49.75 73.75h3.5v3.5h-3.5zM57.75 1.75h3.5v3.5h-3.5zM57.75 9.75h3.5v3.5h-3.5zM57.75 17.75h3.5v3.5h-3.5zM57.75 25.75h3.5v3.5h-3.5zM57.75 33.75h3.5v3.5h-3.5zM57.75 41.75h3.5v3.5h-3.5zM57.75 49.75h3.5v3.5h-3.5zM57.75 57.75h3.5v3.5h-3.5zM57.75 65.75h3.5v3.5h-3.5zM57.75 73.75h3.5v3.5h-3.5zM65.75 1.75h3.5v3.5h-3.5zM65.75 9.75h3.5v3.5h-3.5zM65.75 17.75h3.5v3.5h-3.5zM65.75 25.75h3.5v3.5h-3.5zM65.75 33.75h3.5v3.5h-3.5zM65.75 41.75h3.5v3.5h-3.5zM65.75 49.75h3.5v3.5h-3.5zM65.75 57.75h3.5v3.5h-3.5zM65.75 65.75h3.5v3.5h-3.5zM65.75 73.75h3.5v3.5h-3.5zM73.75 1.75h3.5v3.5h-3.5zM73.75 9.75h3.5v3.5h-3.5zM73.75 17.75h3.5v3.5h-3.5zM73.75 25.75h3.5v3.5h-3.5zM73.75 33.75h3.5v3.5h-3.5zM73.75 41.75h3.5v3.5h-3.5zM73.75 49.75h3.5v3.5h-3.5zM73.75 57.75h3.5v3.5h-3.5zM73.75 65.75h3.5v3.5h-3.5zM73.75 73.75h3.5v3.5h-3.5zM81.75 1.75h3.5v3.5h-3.5zM81.75 9.75h3.5v3.5h-3.5zM81.75 17.75h3.5v3.5h-3.5zM81.75 25.75h3.5v3.5h-3.5zM81.75 33.75h3.5v3.5h-3.5zM81.75 41.75h3.5v3.5h-3.5zM81.75 49.75h3.5v3.5h-3.5zM81.75 57.75h3.5v3.5h-3.5zM81.75 65.75h3.5v3.5h-3.5zM81.75 73.75h3.5v3.5h-3.5zM89.75 1.75h3.5v3.5h-3.5zM89.75 9.75h3.5v3.5h-3.5zM89.75 17.75h3.5v3.5h-3.5zM89.75 25.75h3.5v3.5h-3.5zM89.75 33.75h3.5v3.5h-3.5zM89.75 41.75h3.5v3.5h-3.5zM89.75 49.75h3.5v3.5h-3.5zM89.75 57.75h3.5v3.5h-3.5zM89.75 65.75h3.5v3.5h-3.5zM89.75 73.75h3.5v3.5h-3.5zM97.75 1.75h3.5v3.5h-3.5zM97.75 9.75h3.5v3.5h-3.5zM97.75 17.75h3.5v3.5h-3.5zM97.75 25.75h3.5v3.5h-3.5zM97.75 33.75h3.5v3.5h-3.5zM97.75 41.75h3.5v3.5h-3.5zM97.75 49.75h3.5v3.5h-3.5zM97.75 57.75h3.5v3.5h-3.5zM97.75 65.75h3.5v3.5h-3.5zM97.75 73.75h3.5v3.5h-3.5zM105.75 1.75h3.5v3.5h-3.5zM105.75 9.75h3.5v3.5h-3.5zM105.75 17.75h3.5v3.5h-3.5zM105.75 25.75h3.5v3.5h-3.5zM105.75 33.75h3.5v3.5h-3.5zM105.75 41.75h3.5v3.5h-3.5zM105.75 49.75h3.5v3.5h-3.5zM105.75 57.75h3.5v3.5h-3.5zM105.75 65.75h3.5v3.5h-3.5zM105.75 73.75h3.5v3.5h-3.5zM113.75 1.75h3.5v3.5h-3.5zM113.75 9.75h3.5v3.5h-3.5zM113.75 17.75h3.5v3.5h-3.5zM113.75 25.75h3.5v3.5h-3.5zM113.75 33.75h3.5v3.5h-3.5zM113.75 41.75h3.5v3.5h-3.5zM113.75 49.75h3.5v3.5h-3.5zM113.75 57.75h3.5v3.5h-3.5zM113.75 65.75h3.5v3.5h-3.5zM113.75 73.75h3.5v3.5h-3.5zM121.75 1.75h3.5v3.5h-3.5zM121.75 9.75h3.5v3.5h-3.5zM121.75 17.75h3.5v3.5h-3.5zM121.75 25.75h3.5v3.5h-3.5zM121.75 33.75h3.5v3.5h-3.5zM121.75 41.75h3.5v3.5h-3.5zM121.75 49.75h3.5v3.5h-3.5zM121.75 57.75h3.5v3.5h-3.5zM121.75 65.75h3.5v3.5h-3.5zM121.75 73.75h3.5v3.5h-3.5zM129.75 1.75h3.5v3.5h-3.5zM129.75 9.75h3.5v3.5h-3.5zM129.75 17.75h3.5v3.5h-3.5zM129.75 25.75h3.5v3.5h-3.5zM129.75 33.75h3.5v3.5h-3.5zM129.75 41.75h3.5v3.5h-3.5zM129.75 49.75h3.5v3.5h-3.5zM129.75 57.75h3.5v3.5h-3.5zM129.75 65.75h3.5v3.5h-3.5zM129.75 73.75h3.5v3.5h-3.5zM137.75 1.75h3.5v3.5h-3.5zM137.75 9.75h3.5v3.5h-3.5zM137.75 17.75h3.5v3.5h-3.5zM137.75 25.75h3.5v3.5h-3.5zM137.75 33.75h3.5v3.5h-3.5zM137.75 41.75h3.5v3.5h-3.5zM137.75 49.75h3.5v3.5h-3.5zM137.75 57.75h3.5v3.5h-3.5zM137.75 65.75h3.5v3.5h-3.5zM137.75 73.75h3.5v3.5h-3.5zM145.75 1.75h3.5v3.5h-3.5zM145.75 9.75h3.5v3.5h-3.5zM145.75 17.75h3.5v3.5h-3.5zM145.75 25.75h3.5v3.5h-3.5zM145.75 33.75h3.5v3.5h-3.5zM145.75 41.75h3.5v3.5h-3.5zM145.75 49.75h3.5v3.5h-3.5zM145.75 57.75h3.5v3.5h-3.5zM145.75 65.75h3.5v3.5h-3.5zM145.75 73.75h3.5v3.5h-3.5zM153.75 1.75h3.5v3.5h-3.5zM153.75 9.75h3.5v3.5h-3.5zM153.75 17.75h3.5v3.5h-3.5zM153.75 25.75h3.5v3.5h-3.5zM153.75 33.75h3.5v3.5h-3.5zM153.75 41.75h3.5v3.5h-3.5zM153.75 49.75h3.5v3.5h-3.5zM153.75 57.75h3.5v3.5h-3.5zM153.75 65.75h3.5v3.5h-3.5zM153.75 73.75h3.5v3.5h-3.5zM161.75 1.75h3.5v3.5h-3.5zM161.75 9.75h3.5v3.5h-3.5zM161.75 17.75h3.5v3.5h-3.5zM161.75 25.75h3.5v3.5h-3.5zM161.75 33.75h3.5v3.5h-3.5zM161.75 41.75h3.5v3.5h-3.5zM161.75 49.75h3.5v3.5h-3.5zM161.75 57.75h3.5v3.5h-3.5zM161.75 65.75h3.5v3.5h-3.5zM161.75 73.75h3.5v3.5h-3.5zM169.75 1.75h3.5v3.5h-3.5zM169.75 9.75h3.5v3.5h-3.5zM169.75 17.75h3.5v3.5h-3.5zM169.75 25.75h3.5v3.5h-3.5zM169.75 33.75h3.5v3.5h-3.5zM169.75 41.75h3.5v3.5h-3.5zM169.75 49.75h3.5v3.5h-3.5zM169.75 57.75h3.5v3.5h-3.5zM169.75 65.75h3.5v3.5h-3.5zM169.75 73.75h3.5v3.5h-3.5zM177.75 1.75h3.5v3.5h-3.5zM177.75 9.75h3.5v3.5h-3.5zM177.75 17.75h3.5v3.5h-3.5zM177.75 25.75h3.5v3.5h-3.5zM177.75 33.75h3.5v3.5h-3.5zM177.75 41.75h3.5v3.5h-3.5zM177.75 49.75h3.5v3.5h-3.5zM177.75 57.75h3.5v3.5h-3.5zM177.75 65.75h3.5v3.5h-3.5zM177.75 73.75h3.5v3.5h-3.5zM185.75 1.75h3.5v3.5h-3.5zM185.75 9.75h3.5v3.5h-3.5zM185.75 17.75h3.5v3.5h-3.5zM185.75 25.75h3.5v3.5h-3.5zM185.75 33.75h3.5v3.5h-3.5zM185.75 41.75h3.5v3.5h-3.5zM185.75 49.75h3.5v3.5h-3.5zM185.75 57.75h3.5v3.5h-3.5zM185.75 65.75h3.5v3.5h-3.5zM185.75 73.75h3.5v3.5h-3.5zM193.75 1.75h3.5v3.5h-3.5zM193.75 9.75h3.5v3.5h-3.5zM193.75 17.75h3.5v3.5h-3.5zM193.75 25.75h3.5v3.5h-3.5zM193.75 33.75h3.5v3.5h-3.5zM193.75 41.75h3.5v3.5h-3.5zM193.75 49.75h3.5v3.5h-3.5zM193.75 57.75h3.5v3.5h-3.5zM193.75 65.75h3.5v3.5h-3.5zM193.75 73.75h3.5v3.5h-3.5zM201.75 1.75h3.5v3.5h-3.5zM201.75 9.75h3.5v3.5h-3.5zM201.75 17.75h3.5v3.5h-3.5zM201.75 25.75h3.5v3.5h-3.5zM201.75 33.75h3.5v3.5h-3.5zM201.75 41.75h3.5v3.5h-3.5zM201.75 49.75h3.5v3.5h-3.5zM201.75 57.75h3.5v3.5h-3.5zM201.75 65.75h3.5v3.5h-3.5zM201.75 73.75h3.5v3.5h-3.5zM209.75 1.75h3.5v3.5h-3.5zM209.75 9.75h3.5v3.5h-3.5zM209.75 17.75h3.5v3.5h-3.5zM209.75 25.75h3.5v3.5h-3.5zM209.75 33.75h3.5v3.5h-3.5zM209.75 41.75h3.5v3.5h-3.5zM209.75 49.75h3.5v3.5h-3.5zM209.75 57.75h3.5v3.5h-3.5zM209.75 65.75h3.5v3.5h-3.5zM209.75 73.75h3.5v3.5h-3.5zM217.75 1.75h3.5v3.5h-3.5zM217.75 9.75h3.5v3.5h-3.5zM217.75 17.75h3.5v3.5h-3.5zM217.75 25.75h3.5v3.5h-3.5zM217.75 33.75h3.5v3.5h-3.5zM217.75 41.75h3.5v3.5h-3.5zM217.75 49.75h3.5v3.5h-3.5zM217.75 57.75h3.5v3.5h-3.5zM217.75 65.75h3.5v3.5h-3.5zM217.75 73.75h3.5v3.5h-3.5zM225.75 1.75h3.5v3.5h-3.5zM225.75 9.75h3.5v3.5h-3.5zM225.75 17.75h3.5v3.5h-3.5zM225.75 25.75h3.5v3.5h-3.5zM225.75 33.75h3.5v3.5h-3.5zM225.75 41.75h3.5v3.5h-3.5zM225.75 49.75h3.5v3.5h-3.5zM225.75 57.75h3.5v3.5h-3.5zM225.75 65.75h3.5v3.5h-3.5zM225.75 73.75h3.5v3.5h-3.5zM233.75 1.75h3.5v3.5h-3.5zM233.75 9.75h3.5v3.5h-3.5zM233.75 17.75h3.5v3.5h-3.5zM233.75 25.75h3.5v3.5h-3.5zM233.75 33.75h3.5v3.5h-3.5zM233.75 41.75h3.5v3.5h-3.5zM233.75 49.75h3.5v3.5h-3.5zM233.75 57.75h3.5v3.5h-3.5zM233.75 65.75h3.5v3.5h-3.5zM233.75 73.75h3.5v3.5h-3.5zM241.75 1.75h3.5v3.5h-3.5zM241.75 9.75h3.5v3.5h-3.5zM241.75 17.75h3.5v3.5h-3.5zM241.75 25.75h3.5v3.5h-3.5zM241.75 33.75h3.5v3.5h-3.5zM241.75 41.75h3.5v3.5h-3.5zM241.75 49.75h3.5v3.5h-3.5zM241.75 57.75h3.5v3.5h-3.5zM241.75 65.75h3.5v3.5h-3.5zM241.75 73.75h3.5v3.5h-3.5zM249.75 1.75h3.5v3.5h-3.5zM249.75 9.75h3.5v3.5h-3.5zM249.75 17.75h3.5v3.5h-3.5zM249.75 25.75h3.5v3.5h-3.5zM249.75 33.75h3.5v3.5h-3.5zM249.75 41.75h3.5v3.5h-3.5zM249.75 49.75h3.5v3.5h-3.5zM249.75 57.75h3.5v3.5h-3.5zM249.75 65.75h3.5v3.5h-3.5zM249.75 73.75h3.5v3.5h-3.5zM257.75 1.75h3.5v3.5h-3.5zM257.75 9.75h3.5v3.5h-3.5zM257.75 17.75h3.5v3.5h-3.5zM257.75 25.75h3.5v3.5h-3.5zM257.75 33.75h3.5v3.5h-3.5zM257.75 41.75h3.5v3.5h-3.5zM257.75 49.75h3.5v3.5h-3.5zM257.75 57.75h3.5v3.5h-3.5zM257.75 65.75h3.5v3.5h-3.5zM257.75 73.75h3.5v3.5h-3.5zM265.75 1.75h3.5v3.5h-3.5zM265.75 9.75h3.5v3.5h-3.5zM265.75 17.75h3.5v3.5h-3.5zM265.75 25.75h3.5v3.5h-3.5zM265.75 33.75h3.5v3.5h-3.5zM265.75 41.75h3.5v3.5h-3.5zM265.75 49.75h3.5v3.5h-3.5zM265.75 57.75h3.5v3.5h-3.5zM265.75 65.75h3.5v3.5h-3.5zM265.75 73.75h3.5v3.5h-3.5zM273.75 1.75h3.5v3.5h-3.5zM273.75 9.75h3.5v3.5h-3.5zM273.75 17.75h3.5v3.5h-3.5zM273.75 25.75h3.5v3.5h-3.5zM273.75 33.75h3.5v3.5h-3.5zM273.75 41.75h3.5v3.5h-3.5zM273.75 49.75h3.5v3.5h-3.5zM273.75 57.75h3.5v3.5h-3.5zM273.75 65.75h3.5v3.5h-3.5zM273.75 73.75h3.5v3.5h-3.5zM281.75 1.75h3.5v3.5h-3.5zM281.75 9.75h3.5v3.5h-3.5zM281.75 17.75h3.5v3.5h-3.5zM281.75 25.75h3.5v3.5h-3.5zM281.75 33.75h3.5v3.5h-3.5zM281.75 41.75h3.5v3.5h-3.5zM281.75 49.75h3.5v3.5h-3.5zM281.75 57.75h3.5v3.5h-3.5zM281.75 65.75h3.5v3.5h-3.5zM281.75 73.75h3.5v3.5h-3.5zM289.75 1.75h3.5v3.5h-3.5zM289.75 9.75h3.5v3.5h-3.5zM289.75 17.75h3.5v3.5h-3.5zM289.75 25.75h3.5v3.5h-3.5zM289.75 33.75h3.5v3.5h-3.5zM289.75 41.75h3.5v3.5h-3.5zM289.75 49.75h3.5v3.5h-3.5zM289.75 57.75h3.5v3.5h-3.5zM289.75 65.75h3.5v3.5h-3.5zM289.75 73.75h3.5v3.5h-3.5zM297.75 1.75h3.5v3.5h-3.5zM297.75 9.75h3.5v3.5h-3.5zM297.75 17.75h3.5v3.5h-3.5zM297.75 25.75h3.5v3.5h-3.5zM297.75 33.75h3.5v3.5h-3.5zM297.75 41.75h3.5v3.5h-3.5zM297.75 49.75h3.5v3.5h-3.5zM297.75 57.75h3.5v3.5h-3.5zM297.75 65.75h3.5v3.5h-3.5zM297.75 73.75h3.5v3.5h-3.5zM305.75 1.75h3.5v3.5h-3.5zM305.75 9.75h3.5v3.5h-3.5zM305.75 17.75h3.5v3.5h-3.5zM305.75 25.75h3.5v3.5h-3.5zM305.75 33.75h3.5v3.5h-3.5zM305.75 41.75h3.5v3.5h-3.5zM305.75 49.75h3.5v3.5h-3.5zM305.75 57.75h3.5v3.5h-3.5zM305.75 65.75h3.5v3.5h-3.5zM305.75 73.75h3.5v3.5h-3.5zM313.75 1.75h3.5v3.5h-3.5zM313.75 9.75h3.5v3.5h-3.5zM313.75 17.75h3.5v3.5h-3.5zM313.75 25.75h3.5v3.5h-3.5zM313.75 33.75h3.5v3.5h-3.5zM313.75 41.75h3.5v3.5h-3.5zM313.75 49.75h3.5v3.5h-3.5zM313.75 57.75h3.5v3.5h-3.5zM313.75 65.75h3.5v3.5h-3.5zM313.75 73.75h3.5v3.5h-3.5zM321.75 1.75h3.5v3.5h-3.5zM321.75 9.75h3.5v3.5h-3.5zM321.75 17.75h3.5v3.5h-3.5zM321.75 25.75h3.5v3.5h-3.5zM321.75 33.75h3.5v3.5h-3.5zM321.75 41.75h3.5v3.5h-3.5zM321.75 49.75h3.5v3.5h-3.5zM321.75 57.75h3.5v3.5h-3.5zM321.75 65.75h3.5v3.5h-3.5zM321.75 73.75h3.5v3.5h-3.5zM329.75 1.75h3.5v3.5h-3.5zM329.75 9.75h3.5v3.5h-3.5zM329.75 17.75h3.5v3.5h-3.5zM329.75 25.75h3.5v3.5h-3.5zM329.75 33.75h3.5v3.5h-3.5zM329.75 41.75h3.5v0h-3.5z" stroke-width="3.5"/></svg><p><b>4,154 MB</b><small><span class="zh">占一个 CPU 核心的 90.9%</span><span class="en">90.9% of a CPU core</span></small></p></div></li>
 </ol><!-- /made -->
-    <p class="note"><span class="zh">CPU 为单核占比，采样 15 秒。内存为 macOS 统计的物理占用。两项均取三轮的中位数。</span><span class="en">CPU is a percentage of one core over 15 seconds. Memory is the macOS physical footprint. Both are medians of three rounds.</span></p>
+    <p class="note"><span class="zh">CPU 为单核占比，采样 15 秒。内存为 macOS 统计的物理占用。两项均取三轮的中位数。原始记录只保留了汇总值，无法逐一核对进程内存和客户端收包情况。</span><span class="en">CPU is a percentage of one core over 15 seconds. Memory is the macOS physical footprint. Both are medians of three rounds. The logs contain totals only, so individual process readings and final delivery to each client cannot be verified.</span></p>
     </div>
     <div role="tabpanel" id="panel-idle" aria-labelledby="idle" hidden>
     <p class="intro"><span class="zh">包含窗口和后台服务。五款应用分别在空目录中打开，均未登录，也没有历史会话。</span><span class="en">These figures include the window and background services. Each app opened with a fresh profile, no account and no conversation history.</span></p>
@@ -620,83 +538,207 @@
   </section>
 
   <section id="cards" class="wrap">
-    <h2><span class="zh">卡片布局</span><span class="en">Card layouts</span></h2>
-    <div class="place" role="radiogroup" aria-labelledby="cards-place">
-      <span id="cards-place"><span class="zh">输入框上方</span><span class="en">Above the composer</span></span>
-      <label><input type="radio" name="cards-place" id="cards-metrics" autocomplete="off" checked><span><span class="zh">缓存和速度</span><span class="en">Cache and Speed</span></span></label>
-      <label><input type="radio" name="cards-place" id="cards-progress" autocomplete="off"><span><span class="zh">进度</span><span class="en">Progress</span></span></label>
+    <h2 id="cards-title"><span class="zh">对话框上方的卡片</span><span class="en">Cards above the composer</span></h2>
+    <div class="tabs" role="tablist" aria-labelledby="cards-title">
+      <button type="button" role="tab" id="cards-tab-context" aria-controls="cards-context" aria-selected="true"><span class="zh">上下文</span><span class="en">Context</span></button>
+      <button type="button" role="tab" id="cards-tab-progress" aria-controls="cards-progress" aria-selected="false" tabindex="-1"><span class="zh">进度</span><span class="en">Progress</span></button>
+      <button type="button" role="tab" id="cards-tab-files" aria-controls="cards-files" aria-selected="false" tabindex="-1"><span class="zh">文件</span><span class="en">Files</span></button>
+      <button type="button" role="tab" id="cards-tab-tasks" aria-controls="cards-tasks" aria-selected="false" tabindex="-1"><span class="zh">后台任务</span><span class="en">Background</span></button>
+      <button type="button" role="tab" id="cards-tab-cost" aria-controls="cards-cost" aria-selected="false" tabindex="-1"><span class="zh">费用</span><span class="en">Cost</span></button>
+      <button type="button" role="tab" id="cards-tab-cache" aria-controls="cards-cache" aria-selected="false" tabindex="-1"><span class="zh">缓存</span><span class="en">Cache</span></button>
+      <button type="button" role="tab" id="cards-tab-speed" aria-controls="cards-speed" aria-selected="false" tabindex="-1"><span class="zh">速度</span><span class="en">Speed</span></button>
+      <button type="button" role="tab" id="cards-tab-extensions" aria-controls="cards-extensions" aria-selected="false" tabindex="-1"><span class="zh">扩展</span><span class="en">Extensions</span></button>
+      <button type="button" role="tab" id="cards-tab-sources" aria-controls="cards-sources" aria-selected="false" tabindex="-1"><span class="zh">来源</span><span class="en">Sources</span></button>
+      <button type="button" role="tab" id="cards-tab-mcp" aria-controls="cards-mcp" aria-selected="false" tabindex="-1">MCP</button>
     </div>
-    <figure>
-      <p class="unseen"><span class="zh">Gotato 界面局部。上下文：146k tokens，其中对话 118k、工具结果 25k、工具 1.8k、通知 833、指令 730。文件：19 个，增加 1k 行，删除 447 行。进度：5/5。缓存：96%。速度：204 tok/s，首个 token 用时 5.4 秒。</span><span class="en">Part of the Gotato window. Context: 146k tokens, of which conversation 118k, tool results 25k, tools 1.8k, notices 833, instructions 730. Files: 19, with 1k lines added and 447 removed. Progress: 5 of 5. Cache: 96%. Speed: 204 tok/s, with the first token after 5.4 seconds.</span></p>
-      <svg class="defs" aria-hidden="true">
-        <symbol id="cards-i-layers" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m8 1.8 6.2 3.1L8 8 1.8 4.9z"/><path d="M1.8 8 8 11.1 14.2 8M1.8 11.1 8 14.2l6.2-3.1"/></symbol>
-        <symbol id="cards-i-folder" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 12V4.2c0-.8.6-1.4 1.4-1.4h2.9l1.6 1.8h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z"/></symbol>
-        <symbol id="cards-i-list" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 4 1.3 1.3L5.3 2.7M1.5 11l1.3 1.3 2.5-2.6M8.3 4h6.2M8.3 11.3h6.2"/></symbol>
-        <symbol id="cards-i-cache" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="3.7" rx="5.7" ry="2.1"/><path d="M2.3 3.7v8.6c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1V3.7M2.3 6.6c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1M2.3 9.5c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1"/></symbol>
-        <symbol id="cards-i-speed" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.3 13.1a6.5 6.5 0 1 1 9.4 0M8.3 9.3l3-3.9"/><circle cx="8" cy="9.7" r="1.1" fill="currentColor"/></symbol>
-        <symbol id="cards-i-clock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.3V8l2.4 1.6"/></symbol>
-        <symbol id="cards-i-added" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="3"/><path d="M8 5v6M5 8h6"/></symbol>
-        <symbol id="cards-i-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="m5.3 8.2 1.9 1.9 3.5-3.9"/></symbol>
-        <symbol id="cards-i-prompt" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.8 4 3.7-4 3.7M8.3 12h5.7"/></symbol>
-        <symbol id="cards-i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v12M2 8h12"/></symbol>
-        <symbol id="cards-i-expand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 2.2h4v4M13.6 2.4 9.3 6.7M6.2 13.8h-4v-4M2.4 13.6l4.3-4.3"/></symbol>
-        <symbol id="cards-i-next" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3.5 4.5 4.5L6 12.5"/></symbol>
-      </svg>
-      <div class="stage" aria-hidden="true">
+    <svg class="defs" aria-hidden="true">
+      <symbol id="cards-i-layers" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m8 1.8 6.2 3.1L8 8 1.8 4.9z"/><path d="M1.8 8 8 11.1 14.2 8M1.8 11.1 8 14.2l6.2-3.1"/></symbol>
+      <symbol id="cards-i-list" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 4 1.3 1.3L5.3 2.7M1.5 11l1.3 1.3 2.5-2.6M8.3 4h6.2M8.3 11.3h6.2"/></symbol>
+      <symbol id="cards-i-folder" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 12V4.2c0-.8.6-1.4 1.4-1.4h2.9l1.6 1.8h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z"/></symbol>
+      <symbol id="cards-i-tasks" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="2.3" width="12.4" height="4.6" rx="1.6"/><rect x="1.8" y="9.1" width="12.4" height="4.6" rx="1.6"/><path d="M4.6 4.6h.01M4.6 11.4h.01"/></symbol>
+      <symbol id="cards-i-cost" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="M10 5.9c-.3-.7-1.1-1-2-1-1.1 0-2 .5-2 1.5 0 2.1 4.1 1 4.1 3.2 0 1-.9 1.5-2.1 1.5-1 0-1.8-.4-2.1-1.1M8 3.8v8.4"/></symbol>
+      <symbol id="cards-i-cache" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="3.7" rx="5.7" ry="2.1"/><path d="M2.3 3.7v8.6c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1V3.7M2.3 6.6c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1M2.3 9.5c0 1.2 2.5 2.1 5.7 2.1s5.7-.9 5.7-2.1"/></symbol>
+      <symbol id="cards-i-speed" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3.3 13.1a6.5 6.5 0 1 1 9.4 0M8.3 9.3l3-3.9"/><circle cx="8" cy="9.7" r="1.1" fill="currentColor"/></symbol>
+      <symbol id="cards-i-puzzle" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.6a1.7 1.7 0 0 1 3.4 0v.6h2.5c.5 0 .9.4.9.9v2.3h-.500a1.7 1.7 0 0 0 0 3.4h.500v2.3c0 .5-.4.9-.9.9H3.4a.9.9 0 0 1-.9-.9V5.1c0-.5.4-.9.9-.9H6z"/></symbol>
+      <symbol id="cards-i-globe" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="M1.9 8h12.2M8 1.7c4 4 4 8.6 0 12.6-4-4-4-8.6 0-12.6z"/></symbol>
+      <symbol id="cards-i-plug" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.7 1.8v3M10.3 1.8v3M3.5 4.8h9v2.7a4.5 4.5 0 0 1-9 0zM8 12v2.4"/></symbol>
+      <symbol id="cards-i-clock" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="M8 4.3V8l2.4 1.6"/></symbol>
+      <symbol id="cards-i-added" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1.8" y="1.8" width="12.4" height="12.4" rx="3"/><path d="M8 5v6M5 8h6"/></symbol>
+      <symbol id="cards-i-done" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><path d="m5.3 8.2 1.9 1.9 3.5-3.9"/></symbol>
+      <symbol id="cards-i-step" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.3"/><circle cx="8" cy="8" r="2.2" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="cards-i-prompt" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m2 3.8 4 3.7-4 3.7M8.3 12h5.7"/></symbol>
+      <symbol id="cards-i-plus" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v12M2 8h12"/></symbol>
+      <symbol id="cards-i-expand" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.8 2.2h4v4M13.6 2.4 9.3 6.7M6.2 13.8h-4v-4M2.4 13.6l4.3-4.3"/></symbol>
+    </svg>
+    <div class="deck">
+      <div class="scene" aria-hidden="true">
         <div class="talk">
-          <div class="ask">Add a -slow flag for the slowest tests. Sort ties by test name. Test both interleaved packages and tied timings using a small fixture. Show a sample.</div>
-          <div class="worked"><span class="zh">用时 1m 31s</span><span class="en">Worked for 1m 31s</span><svg class="i small"><use href="#cards-i-next"/></svg></div>
-          <div class="reply">Both tests pass. Full run and a real sample on the interleaved fixture packages…</div>
+          <div class="ask">Add a -slow flag. Sort ties by test name.</div>
           <div class="working">
             <svg class="i" viewBox="0 0 16 16"><path fill="#14748f" d="M3.5 0h2.5v3h-2.5z"/><path fill="#266c81" d="M6.5 0h3v3h-3z"/><path fill="#4a656e" d="M0 3.5h3v2.5h-3z"/><path class="lit" d="M6.5 6.5h3v3h-3zM10 6.5h2.5v3h-2.5z"/><path class="dim" d="M10 0h2.5v3h-2.5zM0 6.5h3v2.8h-3zM0 9.7h3v2.8h-3zM13 6.5h3v2.8h-3zM13 9.7h3v2.8h-3zM3.5 13h2.5v2.5h-2.5zM6.5 13h3v2.5h-3zM10 13h2.5v2.5h-2.5z"/></svg>
             <span><span class="zh">进行中</span><span class="en">Working</span></span><small>1m 34s</small>
           </div>
-          <div class="command"><svg class="i"><use href="#cards-i-prompt"/></svg><code>go test -count=1 ./... &amp;&amp; go build -o "$GOTATO_SCRATCHPAD/testreport" . &amp;&amp; cd…</code><small>4s</small></div>
-          <div class="answer">Done. <code>go test -count=1 ./...</code></div>
-          </div>
-        <div class="metrics">
-          <div class="metric cache"><svg class="i"><use href="#cards-i-cache"/></svg><span><span class="zh">缓存</span><span class="en">Cache</span></span><b>96%</b></div>
-          <div class="metric speed"><svg class="i"><use href="#cards-i-speed"/></svg><span><span class="zh">速度</span><span class="en">Speed</span></span><b>204 <small>tok/s</small></b><svg class="i small"><use href="#cards-i-clock"/></svg><span>5.4s</span></div>
+          <div class="command"><svg class="i"><use href="#cards-i-prompt"/></svg><code>go test -count=1 ./...</code><small>4s</small></div>
         </div>
         <div class="composer">
           <div><span><span class="zh">添加消息</span><span class="en">Add a message</span></span><svg class="i"><use href="#cards-i-expand"/></svg></div>
           <div><svg class="i"><use href="#cards-i-plus"/></svg><span>deepseek-v4.1-flash</span><i></i></div>
         </div>
-        <div class="card context">
-          <div class="head"><svg class="i"><use href="#cards-i-layers"/></svg><span><span class="zh">上下文</span><span class="en">Context</span></span><b>146k</b><small>tokens</small></div>
-          <div class="bar"><i class="talk-part"></i><i class="result"></i><i class="tools"></i><i class="notice"></i><i class="rules"></i></div>
-          <ul>
-            <li><i class="talk-part"></i><span><span class="zh">对话</span><span class="en">Conversation</span></span><b>118k</b></li>
-            <li><i class="result"></i><span><span class="zh">工具结果</span><span class="en">Tool results</span></span><b>25k</b></li>
-            <li><i class="tools"></i><span><span class="zh">工具</span><span class="en">Tools</span></span><b>1.8k</b></li>
-            <li><i class="notice"></i><span><span class="zh">通知</span><span class="en">Notices</span></span><b>833</b></li>
-            <li><i class="rules"></i><span><span class="zh">指令</span><span class="en">Instructions</span></span><b>730</b></li>
-          </ul>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-context" aria-labelledby="cards-tab-context">
+        <div class="slot">
+          <div class="card context">
+            <div class="head"><svg class="i"><use href="#cards-i-layers"/></svg><span><span class="zh">上下文</span><span class="en">Context</span></span><b>146k</b><small>tokens</small></div>
+            <div class="bar"><i class="talk-part"></i><i class="result"></i><i class="tools"></i><i class="notice"></i><i class="rules"></i></div>
+            <ul>
+              <li><i class="talk-part"></i><span><span class="zh">对话</span><span class="en">Conversation</span></span><b>118k</b></li>
+              <li><i class="result"></i><span><span class="zh">工具结果</span><span class="en">Tool results</span></span><b>25k</b></li>
+              <li><i class="tools"></i><span><span class="zh">工具</span><span class="en">Tools</span></span><b>1.8k</b></li>
+              <li><i class="notice"></i><span><span class="zh">通知</span><span class="en">Notices</span></span><b>833</b></li>
+              <li><i class="rules"></i><span><span class="zh">指令</span><span class="en">Instructions</span></span><b>730</b></li>
+            </ul>
+          </div>
         </div>
-        <div class="card files">
-          <div class="head"><svg class="i"><use href="#cards-i-folder"/></svg><span><span class="zh">文件</span><span class="en">Files</span></span><b>19</b><em>+1k</em><del>−447</del></div>
-          <ul>
-            <li><svg class="i"><use href="#cards-i-added"/></svg><b>basic_test.go</b><small>testreport/testdata/probe/basic</small></li>
-            <li><svg class="i"><use href="#cards-i-added"/></svg><b>buildfail.go</b><small>testreport/testdata/probe/buildfail</small></li>
-            <li><svg class="i"><use href="#cards-i-added"/></svg><b>depends_test.go</b><small>testreport/testdata/probe/depends</small></li>
-            <li><svg class="i"><use href="#cards-i-added"/></svg><b>go.mod</b><small>testreport/testdata/probe</small></li>
-            <li><svg class="i"><use href="#cards-i-added"/></svg><b>mainfail_test.go</b><small>testreport/testdata/probe/mainfail</small></li>
-            <li><svg class="i"><use href="#cards-i-added"/></svg><b>notests.go</b><small>testreport/testdata/probe/notests</small></li>
-          </ul>
-        </div>
-        <div class="card progress">
-          <div class="head"><svg class="i"><use href="#cards-i-list"/></svg><span><span class="zh">进度</span><span class="en">Progress</span></span><span class="complete"><span class="zh">全部步骤已完成</span><span class="en">All steps complete</span></span><small>5 / 5</small></div>
-          <ul>
-            <li><svg class="i"><use href="#cards-i-done"/></svg><s>Probe real go test -json output and…</s></li>
-            <li><svg class="i"><use href="#cards-i-done"/></svg><s>Write failing regression test for str…</s></li>
-            <li><svg class="i"><use href="#cards-i-done"/></svg><s>Implement streaming decoder (gre…</s></li>
-            <li><svg class="i"><use href="#cards-i-done"/></svg><s>Implement compact report writer a…</s></li>
-            <li><svg class="i"><use href="#cards-i-done"/></svg><s>Verify with go test ./... and on fixtur…</s></li>
-          </ul>
+        <div class="words">
+          <h3><span class="zh">上下文用在哪里</span><span class="en">Where the tokens go</span></h3>
+          <p><span class="zh">对话、工具结果和指令各占多少，一眼看清。</span><span class="en">See how much of the context goes to the conversation, tool results and instructions.</span></p>
         </div>
       </div>
-      <figcaption class="note"><span class="zh">同一次 testreport 编程会话的两种布局。速度卡片上的 5.4 秒是这次回复首个 token 的等待时间。</span><span class="en">Two layouts for the same testreport session. This reply took 5.4 seconds to reach the first token.</span></figcaption>
-    </figure>
+      <div role="tabpanel" tabindex="0" id="cards-progress" aria-labelledby="cards-tab-progress" hidden>
+        <div class="slot">
+          <div class="card progress">
+            <div class="head"><svg class="i"><use href="#cards-i-list"/></svg><span><span class="zh">进度</span><span class="en">Progress</span></span><small>4 / 5</small></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Probe real go test -json output</s></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Write a failing regression test</s></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Build the streaming decoder</s></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><s>Write the report formatter</s></li>
+              <li><svg class="i"><use href="#cards-i-step"/></svg><b>Run go test ./... on fixtures</b></li>
+            </ul>
+          </div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">做到哪一步</span><span class="en">What’s left to do</span></h3>
+          <p><span class="zh">最后一项勾选后，清单会自动收成一行。</span><span class="en">The checklist folds into one line when the last step is complete.</span></p>
+          <div class="metric"><svg class="i"><use href="#cards-i-done"/></svg><b><span class="zh">全部步骤已完成</span><span class="en">All steps complete</span></b><small>5 / 5</small></div>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-files" aria-labelledby="cards-tab-files" hidden>
+        <div class="slot">
+          <div class="card entries files">
+            <div class="head"><svg class="i"><use href="#cards-i-folder"/></svg><span><span class="zh">文件</span><span class="en">Files</span></span><b>19</b><em>+1k</em><del>−447</del></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>basic_test.go</b><small>testdata/probe/basic</small></li>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>buildfail.go</b><small>testdata/probe/buildfail</small></li>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>depends_test.go</b><small>testdata/probe/depends</small></li>
+              <li><svg class="i"><use href="#cards-i-added"/></svg><b>go.mod</b><small>testdata/probe</small></li>
+            </ul>
+          </div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">改了哪些文件</span><span class="en">Changes by file</span></h3>
+          <p><span class="zh">每个文件的位置，以及总共增删的行数。</span><span class="en">Check file paths and the total number of lines added and removed.</span></p>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-tasks" aria-labelledby="cards-tab-tasks" hidden>
+        <div class="slot">
+          <div class="card entries">
+            <div class="head"><svg class="i"><use href="#cards-i-tasks"/></svg><span><span class="zh">后台任务</span><span class="en">Background</span></span><small><span class="zh">2 个运行中</span><span class="en">2 running</span></small></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-prompt"/></svg><b>go test -race ./...</b><small><span class="zh">12s</span><span class="en">12s</span></small><span>1m 12s</span></li>
+              <li><svg class="i"><use href="#cards-i-step"/></svg><b>go build ./...</b><small><span class="zh">3s</span><span class="en">3s</span></small><span>48s</span></li>
+              <li><svg class="i"><use href="#cards-i-done"/></svg><b>go vet ./...</b><small><span class="zh">已完成</span><span class="en">Finished</span></small><span>6s</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">后台在跑什么</span><span class="en">Background jobs</span></h3>
+          <p><span class="zh">查看后台命令的状态和运行时间。</span><span class="en">Check which commands are running and for how long.</span></p>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-cost" aria-labelledby="cards-tab-cost" hidden>
+        <div class="slot">
+          <div class="metric"><svg class="i"><use href="#cards-i-cost"/></svg><span><span class="zh">费用</span><span class="en">Cost</span></span><b>$0.04</b></div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">花了多少</span><span class="en">Session cost</span></h3>
+          <p><span class="zh">发下一条消息之前，先看看这次会话的费用。</span><span class="en">Check the cost of the session before you send the next message.</span></p>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-cache" aria-labelledby="cards-tab-cache" hidden>
+        <div class="slot">
+          <div class="metric"><svg class="i"><use href="#cards-i-cache"/></svg><span><span class="zh">缓存</span><span class="en">Cache</span></span><b>96%</b></div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">多少输入来自缓存</span><span class="en">How much input was cached</span></h3>
+          <p><span class="zh">比例突然变低时，看看前面的内容是不是变了。</span><span class="en">If the share drops, look for a change earlier in the context.</span></p>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-speed" aria-labelledby="cards-tab-speed" hidden>
+        <div class="slot">
+          <div class="metric speed"><svg class="i"><use href="#cards-i-speed"/></svg><span><span class="zh">速度</span><span class="en">Speed</span></span><b>204 <small>tok/s</small></b><svg class="i small"><use href="#cards-i-clock"/></svg><span>5.4s</span></div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">回复有多快</span><span class="en">Response speed</span></h3>
+          <p><span class="zh">同时查看每秒输出速度与首个 token 的等待时间。</span><span class="en">See tokens per second and how long you waited for the first token.</span></p>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-extensions" aria-labelledby="cards-tab-extensions" hidden>
+        <div class="slot">
+          <div class="card entries">
+            <div class="head"><svg class="i"><use href="#cards-i-puzzle"/></svg><span><span class="zh">扩展</span><span class="en">Extensions</span></span><b>3</b></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-puzzle"/></svg><b>go-format</b><small><span class="zh">技能</span><span class="en">Skill</span></small></li>
+              <li><svg class="i"><use href="#cards-i-puzzle"/></svg><b>go-testing</b><small><span class="zh">技能</span><span class="en">Skill</span></small></li>
+              <li><svg class="i"><use href="#cards-i-puzzle"/></svg><b>code-review</b><small><span class="zh">技能</span><span class="en">Skill</span></small></li>
+            </ul>
+          </div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">本次会话用了哪些技能</span><span class="en">Skills used in this session</span></h3>
+          <p><span class="zh">查看 Agent 实际加载过的技能。</span><span class="en">See which skills the agent loaded as it worked.</span></p>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-sources" aria-labelledby="cards-tab-sources" hidden>
+        <div class="slot">
+          <div class="card entries">
+            <div class="head"><svg class="i"><use href="#cards-i-globe"/></svg><span><span class="zh">来源</span><span class="en">Sources</span></span><b>3</b></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-globe"/></svg><b>go command</b><small>pkg.go.dev</small></li>
+              <li><svg class="i"><use href="#cards-i-globe"/></svg><b>test2json command</b><small>pkg.go.dev</small></li>
+              <li><svg class="i"><use href="#cards-i-globe"/></svg><b>testing package</b><small>pkg.go.dev</small></li>
+            </ul>
+          </div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">回答参考了什么</span><span class="en">Check the sources</span></h3>
+          <p><span class="zh">读过的网页列在这里，方便回头核对。</span><span class="en">Go back to the pages the agent read and check its answer.</span></p>
+        </div>
+      </div>
+      <div role="tabpanel" tabindex="0" id="cards-mcp" aria-labelledby="cards-tab-mcp" hidden>
+        <div class="slot">
+          <div class="card entries">
+            <div class="head"><svg class="i"><use href="#cards-i-plug"/></svg><span><span class="zh">MCP 服务器</span><span class="en">MCP servers</span></span><b>2 / 3</b></div>
+            <ul>
+              <li><svg class="i"><use href="#cards-i-plug"/></svg><b>docs</b><small><span class="zh">4 个工具</span><span class="en">4 tools</span></small><span><span class="zh">已连接</span><span class="en">Connected</span></span></li>
+              <li><svg class="i"><use href="#cards-i-plug"/></svg><b>issues</b><small><span class="zh">7 个工具</span><span class="en">7 tools</span></small><span><span class="zh">已连接</span><span class="en">Connected</span></span></li>
+              <li><svg class="i"><use href="#cards-i-plug"/></svg><b>browser</b><small><span class="zh">0 个工具</span><span class="en">0 tools</span></small><span><span class="zh">未连接</span><span class="en">Disconnected</span></span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="words">
+          <h3><span class="zh">连上了哪些服务器</span><span class="en">Shared MCP servers</span></h3>
+          <p><span class="zh">每个 MCP 服务器的连接状态和工具数量。</span><span class="en">Check the connection and tool count for each server in this session.</span></p>
+        </div>
+      </div>
+      <div class="caption">
+        <span><span class="zh">示例会话 · testreport</span><span class="en">Example session · testreport</span></span>
+        <button type="button" id="cards-play" hidden>
+          <span class="pause"><span class="zh">暂停轮播</span><span class="en">Pause slideshow</span></span><span class="play"><span class="zh">自动轮播</span><span class="en">Play slideshow</span></span>
+          <svg class="i" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path class="pause" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/><path class="play" d="M4 2.2 13.5 8 4 13.8z"/></svg>
+        </button>
+      </div>
+    </div>
   </section>
 
   <section id="start" class="wrap">

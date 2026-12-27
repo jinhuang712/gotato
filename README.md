@@ -122,7 +122,7 @@ With 50 concurrent streams, the Gotato daemon used **42 MB** and **31.6% of one 
 
 On 2026-12-26, `scripts/bench-compare.py many` measured three rounds. Each column shows the median. The individual readings are for the 50-stream workload.
 
-| Harness | Version | It holds them in | 1 Session | 12 Sessions | 50 Sessions | 50 sessions, MB per round | CPU, 1 | CPU, 12 | CPU, 50 | 50 sessions, CPU per round (%) | 50 at rest |
+| Harness | Version | It holds them in | 1 Session | 12 Sessions | 50 Sessions | 50 sessions, MB per round | CPU, 1 | CPU, 12 | CPU, 50 | 50 sessions, CPU per round (%) | 50 after 5 s |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Gotato** | 184a5bd1 | one Daemon | **14.0 MB** | **21.0 MB** | **42.0 MB** | 42 / 42 / 42 | 1.4% | **8.1%** | **31.6%** | 31.6 / 26.0 / 33.0 | **38.0 MB** |
 | Codex CLI | 0.179.0 | one app server | 32.0 MB | 49.0 MB | 96.0 MB | 93 / 96 / 96 | 1.7% | 12.7% | 46.0% | 46.0 / 40.9 / 49.2 | 100.0 MB |
@@ -130,8 +130,8 @@ On 2026-12-26, `scripts/bench-compare.py many` measured three rounds. Each colum
 | Claude Code | 2.1.357 | one process for each Session | 37.0 MB | 444.0 MB | 1,853.0 MB | 1,856 / 1,853 / 1,853 | **1.1%** | 12.0% | 55.4% | 55.4 / 47.1 / 59.8 | 1,876.0 MB |
 | Pi CLI | 1.11.0 | one process for each Session | 77.0 MB | 955.0 MB | 4,154.0 MB | 4,154 / 4,148 / 4,159 | 2.5% | 27.1% | 90.9% | 90.9 / 88.7 / 119.1 | 3,228.0 MB |
 
-- A local test server sent each session the same text at 50 fragments per second. No tools ran. We sampled CPU over 15 seconds while all replies streamed, then measured memory again five seconds after the streams ended.
-- Memory is the combined physical footprint of the harness processes. CPU is relative to one core.
+- A local test server sent each session the same text at 50 fragments per second. No tools ran. We sampled CPU for 15 seconds during streaming and measured memory again five seconds after the server finished sending.
+- Memory is the combined physical footprint of the harness processes. CPU is relative to one core. These runs recorded totals only. They cannot confirm that every process reported its footprint or that every client received the final fragment.
 
 </details>
 

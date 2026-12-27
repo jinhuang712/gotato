@@ -74,20 +74,15 @@
     requestAnimationFrame(step);
   }
 
-  // Stack the three waves on phones so every call and return stays visible.
-  const spawn = document.querySelector("#parallel svg");
-  const wide = spawn.getAttribute("viewBox");
-  const phone = matchMedia("(max-width: 799px)");
-  function placeWaves() {
-    spawn.classList.toggle("stacked", phone.matches);
-    spawn.setAttribute("viewBox", phone.matches ? "0 0 282 768" : wide);
-    for (const group of all("[data-stack]", spawn)) {
-      if (phone.matches) group.setAttribute("transform", group.dataset.stack);
-      else group.removeAttribute("transform");
-    }
+  // A narrow screen puts the subagent between its prompt and its reply.
+  const trace = document.querySelector("#parallel svg");
+  const wide = trace.getAttribute("viewBox");
+  const phone = matchMedia("(max-width: 679px)");
+  function fitTrace() {
+    trace.setAttribute("viewBox", phone.matches ? "0 0 360 772" : wide);
   }
-  phone.addEventListener("change", placeWaves);
-  placeWaves();
+  phone.addEventListener("change", fitTrace);
+  fitTrace();
 
   // Load only the visible theme, and stop decoding while the reader is away.
   const movies = all(".window video");
@@ -208,6 +203,84 @@
 
   /* ---------- Tabs ---------- */
 
+  const SLIDE_MS = 5000;
+  const MIN_SWIPE_PX = 46;
+  const MIN_VISIBLE = .4;
+
+  function swipes(deck, move) {
+    let start;
+    deck.addEventListener("pointerdown", e => {
+      if (e.isPrimary && e.pointerType === "touch") start = e;
+    });
+    deck.addEventListener("pointercancel", () => { start = undefined; });
+    deck.addEventListener("pointerup", e => {
+      if (e.pointerId !== start?.pointerId) return;
+      const dx = start.clientX - e.clientX;
+      const dy = start.clientY - e.clientY;
+      start = undefined;
+      if (Math.abs(dx) > Math.max(MIN_SWIPE_PX, Math.abs(dy))) move(Math.sign(dx));
+    });
+  }
+
+  // Only a mouse can leave hover. A tap must not keep the slideshow suspended.
+  function hoverPause(elements, schedule) {
+    let hovering = false;
+    function hover(e) {
+      if (e.pointerType !== "mouse") return;
+      hovering = e.type === "pointerenter";
+      schedule();
+    }
+    for (const el of elements) {
+      el.addEventListener("pointerenter", hover);
+      el.addEventListener("pointerleave", hover);
+    }
+    return () => hovering;
+  }
+
+  // Automatic rotation never changes the URL or moves keyboard focus.
+  function carousel(list, buttons, show) {
+    const deck = document.querySelector("#cards .deck");
+    const play = document.getElementById("cards-play");
+    let visible = false;
+    let paused = false;
+    let timer;
+    const hovering = hoverPause([list, deck], schedule);
+    function next(step) {
+      const index = buttons.findIndex(b => b.getAttribute("aria-selected") === "true");
+      return buttons[(index + step + buttons.length) % buttons.length];
+    }
+    function schedule() {
+      clearTimeout(timer);
+      play.hidden = !moves() || calm.matches;
+      play.classList.toggle("paused", paused);
+      if (paused || play.hidden || !visible || document.hidden || zoom.open || (hovering() && !play.matches(":focus"))) return;
+      timer = setTimeout(() => {
+        show(next(1));
+        schedule();
+      }, SLIDE_MS);
+    }
+    function stop() {
+      paused = true;
+      schedule();
+    }
+    play.addEventListener("click", () => {
+      paused = !paused;
+      schedule();
+    });
+    list.addEventListener("focusin", stop);
+    deck.addEventListener("focusin", e => { if (e.target !== play) stop(); });
+    swipes(deck, step => next(step).click());
+    document.addEventListener("visibilitychange", schedule);
+    calm.addEventListener("change", schedule);
+    motion.addEventListener("click", schedule);
+    zoom.addEventListener("close", schedule);
+    new IntersectionObserver(entries => {
+      visible = entries.at(-1).intersectionRatio >= MIN_VISIBLE;
+      schedule();
+    }, { threshold: MIN_VISIBLE }).observe(deck);
+    return stop;
+  }
+
   function tabs(list) {
     const buttons = all('[role="tab"]', list);
     const show = (button) => {
@@ -220,11 +293,19 @@
     };
     // A link that names a tab opens it, and a picked tab can be linked to.
     const linked = () => buttons.find((button) => `#${button.id}` === location.hash);
+    const stopSlides = list.closest("#cards") ? carousel(list, buttons, show) : null;
     const pick = (button) => {
+      stopSlides?.();
       show(button);
-      history.replaceState(null, "", `#${button.id}`);
+      if (linked() === button) return;
+      try {
+        history.replaceState(null, "", `#${button.id}`);
+      } catch (error) {
+        // A local preview can forbid URL changes while the tabs still work.
+        if (error.name !== "SecurityError") throw error;
+      }
     };
-    addEventListener("hashchange", () => linked() && show(linked()));
+    addEventListener("hashchange", () => linked() && pick(linked()));
     list.addEventListener("click", (event) => {
       const button = event.target.closest('[role="tab"]');
       if (button) pick(button);
@@ -239,7 +320,8 @@
       button.scrollIntoView({ block: "nearest", inline: "nearest" });
       pick(button);
     });
-    show(linked() || buttons[0]);
+    if (linked()) pick(linked());
+    else show(buttons[0]);
   }
   all('[role="tablist"]').forEach(tabs);
 

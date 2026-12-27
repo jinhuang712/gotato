@@ -152,7 +152,7 @@ def many(data):
     columns.append(
         Column(f"{sizes[-1]} sessions, CPU per round (%)", _each("runs_cpu", 1))
     )
-    columns.append(Column(f"{sizes[-1]} at rest", _of("rest_mb", mb), "rest_mb"))
+    columns.append(Column(f"{sizes[-1]} after 5 s", _of("rest_mb", mb), "rest_mb"))
     return _table(items, columns, 3)
 
 

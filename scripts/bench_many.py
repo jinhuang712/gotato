@@ -81,10 +81,16 @@ def read_many(harness, folder, port, size):
         before = now()
         time.sleep(SAMPLE_S)
         after = now()
+        if not after.pids:
+            raise ValueError(f"{harness.id}: no process left during streaming")
         work = footprint_mb(after.pids)
         if replies(port) != (size, done):
             raise SystemExit(f"{harness.id}: a reply ended before the reading did")
         wait_for(lambda: replies(port) == (0, done + size))
+        # The provider numbers its replies from zero. Its last write can finish
+        # before the harness delivers that reply to its client.
+        expected = range(done, done + size)
+        wait_for(lambda: all(number in crowd.ear.ended for number in expected))
         time.sleep(SETTLE_S)
         rest = now()
         return {

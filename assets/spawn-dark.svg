@@ -1,254 +1,135 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240" role="img" aria-label="To add passkey sign-in, a main agent starts twelve subagents in three waves, with one tool call for each. Four explore, four build and four check, side by side. Each is a Session of its own in the same Daemon, and its result comes back to the main agent as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
-<style>@media (prefers-reduced-motion:no-preference){.spawn-cell{transform-box:fill-box;transform-origin:center}@keyframes spawn-main16{0%{fill:#fddd00;transform:scale(.8)}1.212%{fill:#fddd00;transform:scale(1.25)}3.535%{fill:#fddd00;transform:none}7.576%{fill:#fddd00;animation-timing-function:step-end}7.778%{fill:#00add8}30.71%{fill:#00add8;transform:none}31.31%{fill:#007f99;transform:scale(1.35)}34.85%{fill:#007f99;transform:none}93.94%{fill:#007f99}96.97%{fill:#00add8;transform:none}99.8%{fill:#00add8;transform:scale(.8);animation-timing-function:step-end}100%{fill:#fddd00;transform:scale(.8)}}@keyframes spawn-work{0%{fill:#262626;transform:scale(.55)}1.212%{fill:#00add8;transform:scale(1.18)}5.051%{fill:#5dc9e2;transform:none}72.73%{fill:#5dc9e2;transform:none}76.77%{fill:#262626;transform:none}98.99%{fill:#262626;transform:none}100%{fill:#262626;transform:scale(.55)}}@keyframes spawn-down130{0%{transform:translateY(34.0px)}0.7576%{transform:translateY(37.2px)}1.515%{transform:translateY(45.8px)}2.273%{transform:translateY(58.5px)}3.03%{transform:translateY(74.0px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(107.5px)}5.303%{transform:translateY(123.0px)}6.061%{transform:translateY(135.7px)}6.818%{transform:translateY(144.3px)}7.576%{transform:translateY(147.5px)}0%{opacity:1}6.263%{opacity:1;animation-timing-function:step-end}6.465%{opacity:0}100%{opacity:0}}@keyframes spawn-down65{0%{transform:translateY(34.0px)}0.7576%{transform:translateY(37.2px)}1.515%{transform:translateY(45.8px)}2.273%{transform:translateY(58.5px)}3.03%{transform:translateY(74.0px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(107.5px)}5.303%{transform:translateY(123.0px)}6.061%{transform:translateY(135.7px)}6.818%{transform:translateY(144.3px)}7.576%{transform:translateY(147.5px)}0%{opacity:1}6.919%{opacity:1;animation-timing-function:step-end}7.121%{opacity:0}100%{opacity:0}}@keyframes spawn-down0{0%{transform:translateY(34.0px)}0.7576%{transform:translateY(37.2px)}1.515%{transform:translateY(45.8px)}2.273%{transform:translateY(58.5px)}3.03%{transform:translateY(74.0px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(107.5px)}5.303%{transform:translateY(123.0px)}6.061%{transform:translateY(135.7px)}6.818%{transform:translateY(144.3px)}7.576%{transform:translateY(147.5px)}0%{opacity:1}7.576%{opacity:1;animation-timing-function:step-end}7.778%{opacity:0}100%{opacity:0}}@keyframes spawn-up130{0%{transform:translateY(147.5px)}0.7576%{transform:translateY(144.3px)}1.515%{transform:translateY(135.7px)}2.273%{transform:translateY(123.0px)}3.03%{transform:translateY(107.5px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(74.0px)}5.303%{transform:translateY(58.5px)}6.061%{transform:translateY(45.8px)}6.818%{transform:translateY(37.2px)}7.576%{transform:translateY(34.0px)}0%{opacity:1}6.263%{opacity:1;animation-timing-function:step-end}6.465%{opacity:0}100%{opacity:0}}@keyframes spawn-up65{0%{transform:translateY(147.5px)}0.7576%{transform:translateY(144.3px)}1.515%{transform:translateY(135.7px)}2.273%{transform:translateY(123.0px)}3.03%{transform:translateY(107.5px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(74.0px)}5.303%{transform:translateY(58.5px)}6.061%{transform:translateY(45.8px)}6.818%{transform:translateY(37.2px)}7.576%{transform:translateY(34.0px)}0%{opacity:1}6.919%{opacity:1;animation-timing-function:step-end}7.121%{opacity:0}100%{opacity:0}}@keyframes spawn-up0{0%{transform:translateY(147.5px)}0.7576%{transform:translateY(144.3px)}1.515%{transform:translateY(135.7px)}2.273%{transform:translateY(123.0px)}3.03%{transform:translateY(107.5px)}3.788%{transform:translateY(90.8px)}4.545%{transform:translateY(74.0px)}5.303%{transform:translateY(58.5px)}6.061%{transform:translateY(45.8px)}6.818%{transform:translateY(37.2px)}7.576%{transform:translateY(34.0px)}0%{opacity:1}7.576%{opacity:1;animation-timing-function:step-end}7.778%{opacity:0}100%{opacity:0}}@keyframes spawn-main10{0%{fill:#fddd00;transform:scale(.8)}1.212%{fill:#fddd00;transform:scale(1.25)}3.535%{fill:#fddd00;transform:none}7.576%{fill:#fddd00;animation-timing-function:step-end}7.778%{fill:#00add8}24.65%{fill:#00add8;transform:none}25.25%{fill:#007f99;transform:scale(1.35)}28.79%{fill:#007f99;transform:none}93.94%{fill:#007f99}96.97%{fill:#00add8;transform:none}99.8%{fill:#00add8;transform:scale(.8);animation-timing-function:step-end}100%{fill:#fddd00;transform:scale(.8)}}@keyframes spawn-main20{0%{fill:#fddd00;transform:scale(.8)}1.212%{fill:#fddd00;transform:scale(1.25)}3.535%{fill:#fddd00;transform:none}7.576%{fill:#fddd00;animation-timing-function:step-end}7.778%{fill:#00add8}34.75%{fill:#00add8;transform:none}35.35%{fill:#007f99;transform:scale(1.35)}38.89%{fill:#007f99;transform:none}93.94%{fill:#007f99}96.97%{fill:#00add8;transform:none}99.8%{fill:#00add8;transform:scale(.8);animation-timing-function:step-end}100%{fill:#fddd00;transform:scale(.8)}}@keyframes spawn-main14{0%{fill:#fddd00;transform:scale(.8)}1.212%{fill:#fddd00;transform:scale(1.25)}3.535%{fill:#fddd00;transform:none}7.576%{fill:#fddd00;animation-timing-function:step-end}7.778%{fill:#00add8}28.69%{fill:#00add8;transform:none}29.29%{fill:#007f99;transform:scale(1.35)}32.83%{fill:#007f99;transform:none}93.94%{fill:#007f99}96.97%{fill:#00add8;transform:none}99.8%{fill:#00add8;transform:scale(.8);animation-timing-function:step-end}100%{fill:#fddd00;transform:scale(.8)}}}</style>
-<text x="5" y="16" font-size="15" fill="#ffffff" font-weight="600" text-anchor="start">Main agent</text>
-<text x="103" y="16" font-size="14" fill="#9b9b9b" text-anchor="start">Add passkey sign-in</text>
-<rect x="472" y="4" width="14" height="14" rx="3.5" fill="#fddd00"/>
-<text x="493" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 calls, one per subagent</text>
-<rect x="708" y="4" width="14" height="14" rx="3.5" fill="#007f99"/>
-<text x="729" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 results come back</text>
-<path d="M37.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="5" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="28" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell" style="animation:spawn-main16 9.9s linear -6.52s infinite"/>
-<rect x="51" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="29.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.77s infinite"/>
-<rect x="29.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.59222s infinite"/>
-<rect x="48.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.41444s infinite"/>
-<rect x="48.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.23667s infinite"/>
-<rect x="48.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.05889s infinite"/>
-<rect x="29.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.88111s infinite"/>
-<rect x="10.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.70333s infinite"/>
-<rect x="10.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.52556s infinite"/>
-<rect x="10.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.34778s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -6.39s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -6.455s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -6.52s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -4.04s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -4.105s infinite"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -4.17s infinite"/>
-<text x="37.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Auth code</text>
-<path d="M106.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="74" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="97" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell" style="animation:spawn-main10 9.9s linear -6.3s infinite"/>
-<rect x="120" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="98.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.55s infinite"/>
-<rect x="98.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.43889s infinite"/>
-<rect x="117.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.32778s infinite"/>
-<rect x="117.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.21667s infinite"/>
-<rect x="117.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.10556s infinite"/>
-<rect x="98.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.99444s infinite"/>
-<rect x="79.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.88333s infinite"/>
-<rect x="79.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.77222s infinite"/>
-<rect x="79.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.66111s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -6.17s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -6.235s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -6.3s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -4.42s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -4.485s infinite"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -4.55s infinite"/>
-<text x="106.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Callers</text>
-<path d="M175.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="143" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="166" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell" style="animation:spawn-main20 9.9s linear -6.08s infinite"/>
-<rect x="189" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="167.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.33s infinite"/>
-<rect x="167.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.10778s infinite"/>
-<rect x="186.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.88556s infinite"/>
-<rect x="186.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.66333s infinite"/>
-<rect x="186.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.44111s infinite"/>
-<rect x="167.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.21889s infinite"/>
-<rect x="148.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.99667s infinite"/>
-<rect x="148.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.77444s infinite"/>
-<rect x="148.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.55222s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -5.95s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -6.015s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -6.08s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -3.2s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -3.265s infinite"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -3.33s infinite"/>
-<text x="175.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">API docs</text>
-<path d="M244.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="212" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="235" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell" style="animation:spawn-main14 9.9s linear -5.86s infinite"/>
-<rect x="258" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="236.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -5.11s infinite"/>
-<rect x="236.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.95444s infinite"/>
-<rect x="255.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.79889s infinite"/>
-<rect x="255.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.64333s infinite"/>
-<rect x="255.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.48778s infinite"/>
-<rect x="236.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.33222s infinite"/>
-<rect x="217.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.17667s infinite"/>
-<rect x="217.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -4.02111s infinite"/>
-<rect x="217.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -3.86556s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -5.73s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -5.795s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -5.86s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -3.58s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -3.645s infinite"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -3.71s infinite"/>
-<text x="244.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Issues</text>
-<text x="141" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Explore</text>
-<rect x="281" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-join"/>
-<path d="M336.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="304" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="327" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell" style="animation:spawn-main10 9.9s linear -3.62s infinite"/>
-<rect x="350" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="328.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.87s infinite"/>
-<rect x="328.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.75889s infinite"/>
-<rect x="347.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.64778s infinite"/>
-<rect x="347.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.53667s infinite"/>
-<rect x="347.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.42556s infinite"/>
-<rect x="328.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.31444s infinite"/>
-<rect x="309.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.20333s infinite"/>
-<rect x="309.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.09222s infinite"/>
-<rect x="309.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.98111s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -3.49s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -3.555s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -3.62s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -1.74s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -1.805s infinite"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -1.87s infinite"/>
-<text x="336.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Database</text>
-<path d="M405.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="373" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="396" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-cell" style="animation:spawn-main20 9.9s linear -3.4s infinite"/>
-<rect x="419" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="397.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.65s infinite"/>
-<rect x="397.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.42778s infinite"/>
-<rect x="416.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.20556s infinite"/>
-<rect x="416.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.98333s infinite"/>
-<rect x="416.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.76111s infinite"/>
-<rect x="397.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.53889s infinite"/>
-<rect x="378.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.31667s infinite"/>
-<rect x="378.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.09444s infinite"/>
-<rect x="378.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.872222s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -3.27s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -3.335s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -3.4s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="1" transform="translate(0 59.5)" style="animation:spawn-up130 9.9s linear -0.52s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="1" transform="translate(0 48.1)" style="animation:spawn-up65 9.9s linear -0.585s infinite"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="1" transform="translate(0 39.5)" style="animation:spawn-up0 9.9s linear -0.65s infinite"/>
-<text x="405.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Server</text>
-<path d="M474.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="442" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="465" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell" style="animation:spawn-main16 9.9s linear -3.18s infinite"/>
-<rect x="488" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="466.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.43s infinite"/>
-<rect x="466.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.25222s infinite"/>
-<rect x="485.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.07444s infinite"/>
-<rect x="485.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.89667s infinite"/>
-<rect x="485.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.71889s infinite"/>
-<rect x="466.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.54111s infinite"/>
-<rect x="447.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.36333s infinite"/>
-<rect x="447.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.18556s infinite"/>
-<rect x="447.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.00778s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -3.05s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -3.115s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -3.18s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 35.4)" style="animation:spawn-up130 9.9s linear -0.7s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -0.765s infinite"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -0.83s infinite"/>
-<text x="474.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Web page</text>
-<path d="M543.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="511" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="534" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-cell" style="animation:spawn-main20 9.9s linear -2.96s infinite"/>
-<rect x="557" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="535.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -2.21s infinite"/>
-<rect x="535.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.98778s infinite"/>
-<rect x="554.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.76556s infinite"/>
-<rect x="554.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.54333s infinite"/>
-<rect x="554.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.32111s infinite"/>
-<rect x="535.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -1.09889s infinite"/>
-<rect x="516.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.876667s infinite"/>
-<rect x="516.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.654444s infinite"/>
-<rect x="516.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-work 9.9s linear -0.432222s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -2.83s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -2.895s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down0 9.9s linear -2.96s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="1" transform="translate(0 143.9)" style="animation:spawn-up130 9.9s linear -0.08s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="1" transform="translate(0 136.4)" style="animation:spawn-up65 9.9s linear -0.145s infinite"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="1" transform="translate(0 125.8)" style="animation:spawn-up0 9.9s linear -0.21s infinite"/>
-<text x="543.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Mobile</text>
-<text x="440" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Build</text>
-<rect x="580" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-join"/>
-<path d="M635.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="603" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="626" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell" style="animation:spawn-main16 9.9s linear -0.72s infinite"/>
-<rect x="649" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="627.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.87s infinite"/>
-<rect x="627.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.69222s infinite"/>
-<rect x="646.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.51444s infinite"/>
-<rect x="646.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.33667s infinite"/>
-<rect x="646.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.15889s infinite"/>
-<rect x="627.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.98111s infinite"/>
-<rect x="608.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.80333s infinite"/>
-<rect x="608.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.62556s infinite"/>
-<rect x="608.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.44778s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 134.2)" style="animation:spawn-down130 9.9s linear -0.59s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 142.5)" style="animation:spawn-down65 9.9s linear -0.655s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 147.0)" style="animation:spawn-down0 9.9s linear -0.72s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -8.14s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -8.205s infinite"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -8.27s infinite"/>
-<text x="635.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Security</text>
-<path d="M704.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="672" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="695" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell" style="animation:spawn-main10 9.9s linear -0.5s infinite"/>
-<rect x="718" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="696.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.65s infinite"/>
-<rect x="696.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.53889s infinite"/>
-<rect x="715.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.42778s infinite"/>
-<rect x="715.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.31667s infinite"/>
-<rect x="715.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.20556s infinite"/>
-<rect x="696.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.09444s infinite"/>
-<rect x="677.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.98333s infinite"/>
-<rect x="677.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.87222s infinite"/>
-<rect x="677.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.76111s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 89.6)" style="animation:spawn-down130 9.9s linear -0.37s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 104.3)" style="animation:spawn-down65 9.9s linear -0.435s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 118.1)" style="animation:spawn-down0 9.9s linear -0.5s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -8.52s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -8.585s infinite"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -8.65s infinite"/>
-<text x="704.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Unit tests</text>
-<path d="M773.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="741" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="764" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell" style="animation:spawn-main20 9.9s linear -0.28s infinite"/>
-<rect x="787" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="765.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.43s infinite"/>
-<rect x="765.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.20778s infinite"/>
-<rect x="784.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.98556s infinite"/>
-<rect x="784.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.76333s infinite"/>
-<rect x="784.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.54111s infinite"/>
-<rect x="765.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.31889s infinite"/>
-<rect x="746.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.09667s infinite"/>
-<rect x="746.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -7.87444s infinite"/>
-<rect x="746.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -7.65222s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 45.8)" style="animation:spawn-down130 9.9s linear -0.15s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 56.6)" style="animation:spawn-down65 9.9s linear -0.215s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 69.6)" style="animation:spawn-down0 9.9s linear -0.28s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -7.3s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -7.365s infinite"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -7.43s infinite"/>
-<text x="773.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">UI tests</text>
-<path d="M842.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="810" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="833" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell" style="animation:spawn-main14 9.9s linear -0.06s infinite"/>
-<rect x="856" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="834.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.21s infinite"/>
-<rect x="834.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -9.05444s infinite"/>
-<rect x="853.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.89889s infinite"/>
-<rect x="853.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.74333s infinite"/>
-<rect x="853.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.58778s infinite"/>
-<rect x="834.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.43222s infinite"/>
-<rect x="815.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.27667s infinite"/>
-<rect x="815.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -8.12111s infinite"/>
-<rect x="815.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell" style="animation:spawn-work 9.9s linear -7.96556s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down130 9.9s linear -9.83s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)" style="animation:spawn-down65 9.9s linear -9.895s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 36.1)" style="animation:spawn-down0 9.9s linear -0.06s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up130 9.9s linear -7.68s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up65 9.9s linear -7.745s infinite"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)" style="animation:spawn-up0 9.9s linear -7.81s infinite"/>
-<text x="842.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Docs</text>
-<text x="739" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Check</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 380" width="880" height="380" role="img" aria-label="To add passkey sign-in, the main agent calls the tool spawn with the prompt “Find passkey callers”. The mode is wait, the default. A subagent does the job in a Session of its own, and its reply, “Found 3 callers”, comes back to the main agent as the result of that same call. The whole job has twelve tasks, so it takes twelve spawn calls, one for each subagent. Explore: Passkey callers, Auth code, API docs, Past issues. Build: Database, Server, Web page, Mobile app. Check: Security, Unit tests, UI tests, Docs." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<style>@media (prefers-reduced-motion:no-preference){.spawn-cell{transform-box:fill-box;transform-origin:center}@keyframes spawn-wait{0%,2.5%{stroke-dashoffset:0}30.83%,100%{stroke-dashoffset:-72}}@keyframes spawn-wide-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(423px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(423px,0px)}}@keyframes spawn-wide-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(-345px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-345px,0px)}}@keyframes spawn-call{0%,0.6667%{transform:none}1.667%,3.583%{transform:scale(1.35)}4.583%,100%{transform:none}}@keyframes spawn-fill110-170{0%,8.167%{fill:#4d4d4d;transform:none}9.167%,13.17%{fill:#00add8;transform:scale(1.2)}14.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill170-230{0%,13.17%{fill:#4d4d4d;transform:none}14.17%,18.17%{fill:#00add8;transform:scale(1.2)}19.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill230-290{0%,18.17%{fill:#4d4d4d;transform:none}19.17%,23.17%{fill:#00add8;transform:scale(1.2)}24.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-result{0%,29.83%{opacity:.25}30.83%,95.67%{opacity:1}96.67%,100%{opacity:.25}}@keyframes spawn-fill370-370{0%,29.83%{fill:#4d4d4d;transform:none}30.83%,95.67%{fill:#007f99;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-call-out{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(36px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(36px,0px)}}@keyframes spawn-call-back{0%{opacity:1;transform:translate(0px,0px);animation-timing-function:ease-in-out}6.667%{opacity:1;transform:translate(-36px,0px);animation-timing-function:step-end}7.083%,100%{opacity:0;transform:translate(-36px,0px)}}@keyframes spawn-fill110-290{0%,8.167%{fill:#4d4d4d;transform:none}9.167%,23.17%{fill:#00add8;transform:scale(1.2)}24.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill130-250{0%,9.833%{fill:#4d4d4d;transform:none}10.83%,19.83%{fill:#00add8;transform:scale(1.2)}20.83%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill150-290{0%,11.5%{fill:#4d4d4d;transform:none}12.5%,23.17%{fill:#00add8;transform:scale(1.2)}24.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill170-270{0%,13.17%{fill:#4d4d4d;transform:none}14.17%,21.5%{fill:#00add8;transform:scale(1.2)}22.5%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill470-590{0%,38.17%{fill:#4d4d4d;transform:none}39.17%,48.17%{fill:#00add8;transform:scale(1.2)}49.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill490-650{0%,39.83%{fill:#4d4d4d;transform:none}40.83%,53.17%{fill:#00add8;transform:scale(1.2)}54.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill510-610{0%,41.5%{fill:#4d4d4d;transform:none}42.5%,49.83%{fill:#00add8;transform:scale(1.2)}50.83%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill530-650{0%,43.17%{fill:#4d4d4d;transform:none}44.17%,53.17%{fill:#00add8;transform:scale(1.2)}54.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill830-1010{0%,68.17%{fill:#4d4d4d;transform:none}69.17%,83.17%{fill:#00add8;transform:scale(1.2)}84.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill850-950{0%,69.83%{fill:#4d4d4d;transform:none}70.83%,78.17%{fill:#00add8;transform:scale(1.2)}79.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill870-1010{0%,71.5%{fill:#4d4d4d;transform:none}72.5%,83.17%{fill:#00add8;transform:scale(1.2)}84.17%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}@keyframes spawn-fill890-970{0%,73.17%{fill:#4d4d4d;transform:none}74.17%,79.83%{fill:#00add8;transform:scale(1.2)}80.83%,95.67%{fill:#5dc9e2;transform:none}96.67%,100%{fill:#4d4d4d;transform:none}}}</style>
+<g class="spawn-all">
+<g class="spawn-wide">
+<path d="M8 28V39" fill="none" stroke="#00add8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 69V146" fill="none" stroke="#00add8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 8" style="animation:spawn-wait 12s linear infinite"/>
+<path d="M8 173V192" fill="none" stroke="#00add8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 52L531 52M525 47L531 52L525 57" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="40" font-size="16" fill="#9b9b9b" text-anchor="middle">prompt</text>
+<rect x="101" y="45" width="14" height="14" rx="7" fill="#fddd00" opacity="1" transform="translate(328 0)" style="animation:spawn-wide-out 12s linear -11.7s infinite"/>
+<path d="M531 160L186 160M192 165L186 160L192 155" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="148" font-size="16" fill="#9b9b9b" text-anchor="middle">reply</text>
+<rect x="524" y="153" width="14" height="14" rx="7" fill="#007f99" opacity="1" transform="translate(-95 0)" style="animation:spawn-wide-back 12s linear -9.1s infinite"/>
+</g>
+<text x="0" y="16" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Main agent</text>
+<text x="100" y="16" font-size="16" fill="#9b9b9b" text-anchor="start">Add passkey sign-in</text>
+<rect x="0" y="44" width="16" height="16" rx="4" fill="#fddd00" class="spawn-cell" style="animation:spawn-call 12s linear infinite"/>
+<text x="30" y="58" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<text x="30" y="84" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">prompt</text>
+<text x="102" y="84" font-size="16" fill="#ffffff" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">&quot;Find passkey callers&quot;</text>
+<text x="30" y="108" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">mode</text>
+<text x="102" y="108" font-size="16" fill="#ffffff" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">&quot;wait&quot;</text>
+<text x="170" y="108" font-size="16" fill="#9b9b9b" text-anchor="start">default</text>
+<g class="spawn-sub">
+<text x="540" y="16" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Subagent</text>
+<text x="638" y="16" font-size="16" fill="#9b9b9b" text-anchor="start">separate session</text>
+<rect x="540" y="30" width="328" height="152" rx="14" fill="#262626"/>
+<path d="M568 52V160" fill="none" stroke="#5dc9e2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="560" y="44" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill110-170 12s linear infinite"/>
+<text x="592" y="58" font-size="17" fill="#ffffff" text-anchor="start">Search the code</text>
+<rect x="560" y="98" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill170-230 12s linear infinite"/>
+<text x="592" y="112" font-size="17" fill="#ffffff" text-anchor="start">Read each match</text>
+<rect x="560" y="152" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill230-290 12s linear infinite"/>
+<text x="592" y="166" font-size="17" fill="#ffffff" text-anchor="start">Write the reply</text>
+</g>
+<g class="spawn-back">
+<rect x="0" y="152" width="16" height="16" rx="4" fill="#007f99" class="spawn-cell" style="animation:spawn-fill370-370 12s linear infinite"/>
+<g style="animation:spawn-result 12s linear infinite">
+<text x="30" y="166" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Found 3 callers</text>
+<text x="30" y="189" font-size="16" fill="#9b9b9b" text-anchor="start">what this spawn returned</text>
+</g>
+</g>
+<g class="spawn-list">
+<text x="0" y="236" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">12 tasks, 12 spawn calls</text>
+<text x="216" y="236" font-size="16" fill="#9b9b9b" text-anchor="start">one subagent each</text>
+</g>
+<g class="spawn-group spawn-group1">
+<g class="spawn-name">
+<text x="0" y="268" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Explore</text>
+</g>
+<text x="0" y="296" font-size="16" fill="#ffffff" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 290L94 290M88 285L94 290L88 295" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="285" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.7s infinite"/>
+<rect x="89" y="285" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.1s infinite"/>
+<rect x="101" y="282" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill110-290 12s linear infinite"/>
+<text x="125" y="296" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Passkey callers</text>
+<text x="0" y="322" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 316L94 316M88 311L94 316L88 321" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="311" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.5s infinite"/>
+<rect x="89" y="311" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.5s infinite"/>
+<rect x="101" y="308" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill130-250 12s linear infinite"/>
+<text x="125" y="322" font-size="17" fill="#ffffff" text-anchor="start">Auth code</text>
+<text x="0" y="348" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 342L94 342M88 337L94 342L88 347" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="337" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.3s infinite"/>
+<rect x="89" y="337" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.1s infinite"/>
+<rect x="101" y="334" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill150-290 12s linear infinite"/>
+<text x="125" y="348" font-size="17" fill="#ffffff" text-anchor="start">API docs</text>
+<text x="0" y="374" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 368L94 368M88 363L94 368L88 373" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="363" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -11.1s infinite"/>
+<rect x="89" y="363" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -9.3s infinite"/>
+<rect x="101" y="360" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill170-270 12s linear infinite"/>
+<text x="125" y="374" font-size="17" fill="#ffffff" text-anchor="start">Past issues</text>
+</g>
+<g class="spawn-group spawn-group2">
+<g class="spawn-name">
+<text x="300" y="268" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Build</text>
+</g>
+<text x="300" y="296" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 290L394 290M388 285L394 290L388 295" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="285" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -8.1s infinite"/>
+<rect x="389" y="285" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -6.1s infinite"/>
+<rect x="401" y="282" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill470-590 12s linear infinite"/>
+<text x="425" y="296" font-size="17" fill="#ffffff" text-anchor="start">Database</text>
+<text x="300" y="322" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 316L394 316M388 311L394 316L388 321" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="311" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.9s infinite"/>
+<rect x="389" y="311" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.5s infinite"/>
+<rect x="401" y="308" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill490-650 12s linear infinite"/>
+<text x="425" y="322" font-size="17" fill="#ffffff" text-anchor="start">Server</text>
+<text x="300" y="348" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 342L394 342M388 337L394 342L388 347" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="337" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.7s infinite"/>
+<rect x="389" y="337" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.9s infinite"/>
+<rect x="401" y="334" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill510-610 12s linear infinite"/>
+<text x="425" y="348" font-size="17" fill="#ffffff" text-anchor="start">Web page</text>
+<text x="300" y="374" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 368L394 368M388 363L394 368L388 373" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="363" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -7.5s infinite"/>
+<rect x="389" y="363" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -5.5s infinite"/>
+<rect x="401" y="360" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill530-650 12s linear infinite"/>
+<text x="425" y="374" font-size="17" fill="#ffffff" text-anchor="start">Mobile app</text>
+</g>
+<g class="spawn-group spawn-group3">
+<g class="spawn-name">
+<text x="600" y="268" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Check</text>
+</g>
+<text x="600" y="296" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 290L694 290M688 285L694 290L688 295" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="285" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.5s infinite"/>
+<rect x="689" y="285" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -1.9s infinite"/>
+<rect x="701" y="282" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill830-1010 12s linear infinite"/>
+<text x="725" y="296" font-size="17" fill="#ffffff" text-anchor="start">Security</text>
+<text x="600" y="322" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 316L694 316M688 311L694 316L688 321" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="311" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.3s infinite"/>
+<rect x="689" y="311" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -2.5s infinite"/>
+<rect x="701" y="308" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill850-950 12s linear infinite"/>
+<text x="725" y="322" font-size="17" fill="#ffffff" text-anchor="start">Unit tests</text>
+<text x="600" y="348" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 342L694 342M688 337L694 342L688 347" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="337" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -4.1s infinite"/>
+<rect x="689" y="337" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -1.9s infinite"/>
+<rect x="701" y="334" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill870-1010 12s linear infinite"/>
+<text x="725" y="348" font-size="17" fill="#ffffff" text-anchor="start">UI tests</text>
+<text x="600" y="374" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 368L694 368M688 363L694 368L688 373" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="363" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)" style="animation:spawn-call-out 12s linear -3.9s infinite"/>
+<rect x="689" y="363" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)" style="animation:spawn-call-back 12s linear -2.3s infinite"/>
+<rect x="701" y="360" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell" style="animation:spawn-fill890-970 12s linear infinite"/>
+<text x="725" y="374" font-size="17" fill="#ffffff" text-anchor="start">Docs</text>
+</g>
+</g>
 </svg>

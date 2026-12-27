@@ -17,7 +17,7 @@ from typing import NamedTuple
 
 SAMPLE_EVERY_S = 0.1
 WEB_VIEW = "com.apple.WebKit."  # in the path of each process of a web view
-MB_OF_UNIT = {"KB": 1 / 1024, "MB": 1, "GB": 1024}
+MB_OF_UNIT = {"B": 1 / 1024**2, "KB": 1 / 1024, "MB": 1, "GB": 1024}
 
 
 class Tree(NamedTuple):
@@ -108,9 +108,11 @@ def footprint_mb(pids):
     if not pids:
         return 0.0
     listing = subprocess.run(
-        ["footprint", *map(str, pids)], capture_output=True, text=True, check=False
+        ["footprint", *map(str, pids)], capture_output=True, text=True, check=True
     ).stdout
-    found = re.findall(r"phys_footprint: +([\d.]+) (KB|MB|GB)", listing)
+    found = re.findall(r"phys_footprint: +([\d.]+) (B|KB|MB|GB)", listing)
+    if len(found) != len(pids):
+        raise ValueError(f"footprint reported {len(found)} of {len(pids)} processes")
     return sum(float(value) * MB_OF_UNIT[unit] for value, unit in found)
 
 

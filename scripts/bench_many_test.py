@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -20,9 +21,44 @@ from unittest import mock
 import bench_crowds
 import bench_harness
 import bench_many
+import bench_proc
 import bench_provider
 from bench_ear import Ear
 from bench_harness import wait_for
+
+
+class Measurements(unittest.TestCase):
+    """Reject an incomplete sample instead of publishing a partial total."""
+
+    def test_every_process_must_have_a_footprint(self):
+        with mock.patch.object(subprocess, "run") as run:
+            run.return_value.stdout = "phys_footprint: 2 MB\nphys_footprint_peak: 3 MB"
+            with self.assertRaisesRegex(ValueError, "footprint"):
+                bench_proc.footprint_mb([42, 43])
+            run.return_value.stdout += "\nphys_footprint: 512 B"
+            self.assertEqual(bench_proc.footprint_mb([42, 43]), 2 + 512 / 1024**2)
+            self.assertTrue(run.call_args.kwargs["check"])
+
+    def test_server_completion_alone_does_not_count_as_delivery(self):
+        harness = mock.Mock(id="gotato")
+        crowd = mock.Mock(started=[])
+        crowd.ear.ended = {0: 1, 1: 2}  # A prior stream, and only one of this pair.
+        with (
+            mock.patch.dict(bench_many.CROWDS, gotato=lambda *_: crowd),
+            mock.patch.object(
+                bench_many, "read_trees", return_value=bench_proc.Trees([42], 1, 0)
+            ),
+            mock.patch.object(bench_many, "footprint_mb", return_value=1),
+            mock.patch.object(
+                bench_many, "replies", side_effect=[(0, 1), (2, 1), (2, 1), (0, 3)]
+            ),
+            mock.patch.object(bench_many, "SETTLE_S", 0),
+            mock.patch.object(bench_many, "SAMPLE_S", 0.001),
+            mock.patch.object(bench_harness, "READY_WITHIN_S", 0.1),
+            self.assertRaisesRegex(TimeoutError, "no answer"),
+        ):
+            bench_many.read_many(harness, None, 1, 2)
+        crowd.close.assert_called_once()
 
 
 class Immediate(unittest.IsolatedAsyncioTestCase):

@@ -1,253 +1,134 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240" role="img" aria-label="To add passkey sign-in, a main agent starts twelve subagents in three waves, with one tool call for each. Four explore, four build and four check, side by side. Each is a Session of its own in the same Daemon, and its result comes back to the main agent as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
-<text x="5" y="16" font-size="15" fill="#ffffff" font-weight="600" text-anchor="start">Main agent</text>
-<text x="103" y="16" font-size="14" fill="#9b9b9b" text-anchor="start">Add passkey sign-in</text>
-<rect x="472" y="4" width="14" height="14" rx="3.5" fill="#fddd00"/>
-<text x="493" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 calls, one per subagent</text>
-<rect x="708" y="4" width="14" height="14" rx="3.5" fill="#007f99"/>
-<text x="729" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 results come back</text>
-<path d="M37.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="5" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="28" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
-<rect x="51" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="29.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="29.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="48.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="48.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="48.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="29.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="10.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="10.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="10.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="37.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Auth code</text>
-<path d="M106.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="74" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="97" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
-<rect x="120" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="98.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="98.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="117.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="117.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="117.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="98.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="79.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="79.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="79.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="106.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Callers</text>
-<path d="M175.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="143" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="166" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
-<rect x="189" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="167.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="167.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="186.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="186.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="186.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="167.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="148.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="148.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="148.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="175.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">API docs</text>
-<path d="M244.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="212" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="235" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
-<rect x="258" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="236.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="236.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="255.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="255.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="255.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="236.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="217.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="217.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="217.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="244.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Issues</text>
-<text x="141" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Explore</text>
-<rect x="281" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-join"/>
-<path d="M336.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="304" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="327" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
-<rect x="350" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="328.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="328.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="347.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="347.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="347.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="328.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="309.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="309.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="309.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="336.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Database</text>
-<path d="M405.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="373" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="396" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-cell"/>
-<rect x="419" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="397.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="397.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="416.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="416.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="416.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="397.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="378.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="378.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="378.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="1" transform="translate(0 59.5)"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="1" transform="translate(0 48.1)"/>
-<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="1" transform="translate(0 39.5)"/>
-<text x="405.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Server</text>
-<path d="M474.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="442" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="465" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
-<rect x="488" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="466.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="466.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="485.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="485.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="485.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="466.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="447.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="447.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="447.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 35.4)"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="474.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Web page</text>
-<path d="M543.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="511" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="534" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-cell"/>
-<rect x="557" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="535.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="535.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="554.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="554.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="554.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="535.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="516.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="516.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="516.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="1" transform="translate(0 143.9)"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="1" transform="translate(0 136.4)"/>
-<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="1" transform="translate(0 125.8)"/>
-<text x="543.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Mobile</text>
-<text x="440" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Build</text>
-<rect x="580" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-join"/>
-<path d="M635.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="603" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="626" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
-<rect x="649" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="627.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="627.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="646.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="646.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="646.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="627.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="608.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="608.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="608.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 134.2)"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 142.5)"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 147.0)"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="635.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Security</text>
-<path d="M704.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="672" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="695" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
-<rect x="718" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="696.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="696.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="715.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="715.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="715.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="696.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="677.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="677.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="677.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 89.6)"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 104.3)"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 118.1)"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="704.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Unit tests</text>
-<path d="M773.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="741" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="764" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
-<rect x="787" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="765.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="765.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="784.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="784.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="784.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="765.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="746.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="746.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="746.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 45.8)"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 56.6)"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 69.6)"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="773.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">UI tests</text>
-<path d="M842.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="810" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="833" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
-<rect x="856" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
-<rect x="834.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="834.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="853.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="853.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="853.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="834.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="815.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="815.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="815.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 36.1)"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
-<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
-<text x="842.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Docs</text>
-<text x="739" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Check</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 380" width="880" height="380" role="img" aria-label="To add passkey sign-in, the main agent calls the tool spawn with the prompt “Find passkey callers”. The mode is wait, the default. A subagent does the job in a Session of its own, and its reply, “Found 3 callers”, comes back to the main agent as the result of that same call. The whole job has twelve tasks, so it takes twelve spawn calls, one for each subagent. Explore: Passkey callers, Auth code, API docs, Past issues. Build: Database, Server, Web page, Mobile app. Check: Security, Unit tests, UI tests, Docs." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<g class="spawn-all">
+<g class="spawn-wide">
+<path d="M8 28V39" fill="none" stroke="#00add8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 69V146" fill="none" stroke="#00add8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 8"/>
+<path d="M8 173V192" fill="none" stroke="#00add8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M108 52L531 52M525 47L531 52L525 57" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="40" font-size="16" fill="#9b9b9b" text-anchor="middle">prompt</text>
+<rect x="101" y="45" width="14" height="14" rx="7" fill="#fddd00" opacity="1" transform="translate(328 0)"/>
+<path d="M531 160L186 160M192 165L186 160L192 155" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="436" y="148" font-size="16" fill="#9b9b9b" text-anchor="middle">reply</text>
+<rect x="524" y="153" width="14" height="14" rx="7" fill="#007f99" opacity="1" transform="translate(-95 0)"/>
+</g>
+<text x="0" y="16" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Main agent</text>
+<text x="100" y="16" font-size="16" fill="#9b9b9b" text-anchor="start">Add passkey sign-in</text>
+<rect x="0" y="44" width="16" height="16" rx="4" fill="#fddd00" class="spawn-cell"/>
+<text x="30" y="58" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<text x="30" y="84" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">prompt</text>
+<text x="102" y="84" font-size="16" fill="#ffffff" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">&quot;Find passkey callers&quot;</text>
+<text x="30" y="108" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">mode</text>
+<text x="102" y="108" font-size="16" fill="#ffffff" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">&quot;wait&quot;</text>
+<text x="170" y="108" font-size="16" fill="#9b9b9b" text-anchor="start">default</text>
+<g class="spawn-sub">
+<text x="540" y="16" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Subagent</text>
+<text x="638" y="16" font-size="16" fill="#9b9b9b" text-anchor="start">separate session</text>
+<rect x="540" y="30" width="328" height="152" rx="14" fill="#262626"/>
+<path d="M568 52V160" fill="none" stroke="#5dc9e2" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="560" y="44" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="592" y="58" font-size="17" fill="#ffffff" text-anchor="start">Search the code</text>
+<rect x="560" y="98" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="592" y="112" font-size="17" fill="#ffffff" text-anchor="start">Read each match</text>
+<rect x="560" y="152" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="592" y="166" font-size="17" fill="#ffffff" text-anchor="start">Write the reply</text>
+</g>
+<g class="spawn-back">
+<rect x="0" y="152" width="16" height="16" rx="4" fill="#007f99" class="spawn-cell"/>
+<g>
+<text x="30" y="166" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Found 3 callers</text>
+<text x="30" y="189" font-size="16" fill="#9b9b9b" text-anchor="start">what this spawn returned</text>
+</g>
+</g>
+<g class="spawn-list">
+<text x="0" y="236" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">12 tasks, 12 spawn calls</text>
+<text x="216" y="236" font-size="16" fill="#9b9b9b" text-anchor="start">one subagent each</text>
+</g>
+<g class="spawn-group spawn-group1">
+<g class="spawn-name">
+<text x="0" y="268" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Explore</text>
+</g>
+<text x="0" y="296" font-size="16" fill="#ffffff" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 290L94 290M88 285L94 290L88 295" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="285" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="89" y="285" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="101" y="282" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="125" y="296" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Passkey callers</text>
+<text x="0" y="322" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 316L94 316M88 311L94 316L88 321" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="311" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="89" y="311" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="101" y="308" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="125" y="322" font-size="17" fill="#ffffff" text-anchor="start">Auth code</text>
+<text x="0" y="348" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 342L94 342M88 337L94 342L88 347" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="337" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="89" y="337" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="101" y="334" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="125" y="348" font-size="17" fill="#ffffff" text-anchor="start">API docs</text>
+<text x="0" y="374" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M58 368L94 368M88 363L94 368L88 373" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="53" y="363" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="89" y="363" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="101" y="360" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="125" y="374" font-size="17" fill="#ffffff" text-anchor="start">Past issues</text>
+</g>
+<g class="spawn-group spawn-group2">
+<g class="spawn-name">
+<text x="300" y="268" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Build</text>
+</g>
+<text x="300" y="296" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 290L394 290M388 285L394 290L388 295" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="285" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="389" y="285" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="401" y="282" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="425" y="296" font-size="17" fill="#ffffff" text-anchor="start">Database</text>
+<text x="300" y="322" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 316L394 316M388 311L394 316L388 321" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="311" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="389" y="311" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="401" y="308" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="425" y="322" font-size="17" fill="#ffffff" text-anchor="start">Server</text>
+<text x="300" y="348" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 342L394 342M388 337L394 342L388 347" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="337" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="389" y="337" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="401" y="334" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="425" y="348" font-size="17" fill="#ffffff" text-anchor="start">Web page</text>
+<text x="300" y="374" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M358 368L394 368M388 363L394 368L388 373" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="353" y="363" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="389" y="363" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="401" y="360" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="425" y="374" font-size="17" fill="#ffffff" text-anchor="start">Mobile app</text>
+</g>
+<g class="spawn-group spawn-group3">
+<g class="spawn-name">
+<text x="600" y="268" font-size="17" fill="#ffffff" font-weight="600" text-anchor="start">Check</text>
+</g>
+<text x="600" y="296" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 290L694 290M688 285L694 290L688 295" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="285" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="689" y="285" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="701" y="282" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="725" y="296" font-size="17" fill="#ffffff" text-anchor="start">Security</text>
+<text x="600" y="322" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 316L694 316M688 311L694 316L688 321" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="311" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="689" y="311" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="701" y="308" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="725" y="322" font-size="17" fill="#ffffff" text-anchor="start">Unit tests</text>
+<text x="600" y="348" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 342L694 342M688 337L694 342L688 347" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="337" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="689" y="337" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="701" y="334" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="725" y="348" font-size="17" fill="#ffffff" text-anchor="start">UI tests</text>
+<text x="600" y="374" font-size="16" fill="#9b9b9b" text-anchor="start" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">spawn</text>
+<path d="M658 368L694 368M688 363L694 368L688 373" fill="none" stroke="#4d4d4d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="653" y="363" width="10" height="10" rx="5" fill="#fddd00" opacity="1" transform="translate(0 0)"/>
+<rect x="689" y="363" width="10" height="10" rx="5" fill="#007f99" opacity="0" transform="translate(0 0)"/>
+<rect x="701" y="360" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<text x="725" y="374" font-size="17" fill="#ffffff" text-anchor="start">Docs</text>
+</g>
+</g>
 </svg>
