@@ -9,9 +9,9 @@
 </picture>
 </p>
 
-## Agent as a Service.<br>Subagents as a Tool Call.
+## Agent as a Service.<br>Subagents as a Tool Call.<br>Shared Harness Across All Platforms.
 
-Gotato is a lightweight agent stack in pure Go, from Models and the Runtime core to the Harness and a native Desktop built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt="">&nbsp;MyGo</a>.
+Gotato is a lightweight agent stack in pure Go, from Models and the Runtime core to the Harness and the native Desktop app for macOS built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt="">&nbsp;MyGo</a>.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jinhuang712/gotato/ci.yml?branch=main&style=flat-square&label=CI&labelColor=000)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://img.shields.io/badge/Go-reference-00ADD8?style=flat-square&labelColor=000)](https://pkg.go.dev/github.com/jinhuang712/gotato)
@@ -22,8 +22,8 @@ Gotato is a lightweight agent stack in pure Go, from Models and the Runtime core
 
 | Layer | What it gives you |
 | --- | --- |
-| [Desktop](apps/desktop/README.md) | A native macOS window to steer a task and inspect its tools, files and cost. |
-| [Harness](docs/harness/README.md) | A shared daemon for the CLI and Desktop. It runs tools, applies rules and connects to MCP servers. |
+| [Desktop](apps/desktop/README.md) | Start in the CLI and steer the same session in Desktop. Restart the app mid-task and the agent keeps working. |
+| [Harness](docs/harness/README.md) | Desktop and its bundled CLI share a local daemon. It manages tools and rules and reuses one connection per MCP server across sessions. |
 | [Runtime](docs/runtime/README.md) | An in-process agent loop in `core`, with storage, context compaction and recovery in `runtime`. |
 | [Models](docs/models/specs/model.md) | An in-process API gateway for four model protocols, with backoff and retries on rate limits. It uses only the Go standard library. |
 

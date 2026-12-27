@@ -78,7 +78,7 @@
           <video muted loop playsinline preload="none" data-src="assets/window-dark.mp4" aria-hidden="true"></video>
         </a>
       </div>
-      <div class="caption"><p><strong>One binary</strong> · <span class="zh">原生桌面、CLI 和后台服务</span><span class="en">Desktop, CLI and daemon</span></p>
+      <div class="caption"><p><strong>One binary</strong> · <a href="#handoff"><span class="zh">桌面与 CLI 共用一个后台服务</span><span class="en">Desktop and its CLI share one daemon</span></a></p>
         <button type="button" id="replay" hidden>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path class="pause" d="M4 2h3v12H4zM9 2h3v12H9z"/><path class="play" d="M3 2l11 6-11 6z"/></svg>
           <span class="pause"><span class="zh">暂停回放</span><span class="en">Pause replay</span></span>
@@ -495,7 +495,49 @@
 </svg>
 <p class="unseen"><span class="zh">以通行密钥登录为例，主 Agent 分三批启动十二个子 Agent，每个一次工具调用。四个探索，四个实现，四个验证，同一批并行工作。每个子 Agent 都是同一个 Daemon 里独立的会话，完成后把结果作为消息发回主 Agent。</span><span class="en">To add passkey sign-in, a main agent starts twelve subagents in three waves, with one tool call for each. Four explore, four build and four check, side by side. Each is a Session of its own in the same Daemon, and its result comes back to the main agent as a message.</span></p><!-- /made -->
     </div>
+    <p class="note"><span class="zh">12 个子 Agent 各有自己的会话。要是都查同一个工单系统，它们可以共用一条 MCP 连接。</span><span class="en">Each subagent has its own session. If all 12 query the same issue tracker, they can share a single MCP connection.</span></p>
+  </section>
 
+  <section id="handoff" class="wrap">
+    <h2><span class="zh">各端共用同一个 Harness</span><span class="en">Shared Harness Across All Platforms</span></h2>
+    <p class="intro"><span class="zh">macOS 桌面应用和自带的 CLI 都能在同一会话里指挥 Agent。Harness 在本机后台运行，统一管理工具和规则，让多个会话复用 MCP 连接。</span><span class="en">Steer the same session from the macOS app or its bundled CLI. The harness runs as a local service, manages tools and rules, and shares MCP connections across sessions.</span></p>
+    <div class="ends" aria-hidden="true"><b><span class="zh">终端</span><span class="en">Terminal</span></b><b><span class="zh">会话</span><span class="en">Session</span></b><b><span class="zh">桌面应用</span><span class="en">Desktop</span></b></div>
+    <ol class="relay moves">
+      <li>
+        <div class="cli">
+          <p><span class="zh">从终端开始，在桌面打开同一会话</span><span class="en">Start a task and open it in Desktop</span></p>
+          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --desktop <span>"Add a -slow flag to testreport"</span></code></div>
+        </div>
+        <div class="step first" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M3 12H37M75 12H109m-7-7 7 7-7 7"/></svg></div>
+        <div class="app">
+          <p><span class="zh">在桌面上给正在执行的任务补一条规则</span><span class="en">While the agent works, add a sorting rule in Desktop</span></p>
+          <p class="bubble">Sort ties by test name.</p>
+        </div>
+      </li>
+      <li>
+        <div class="cli">
+          <p><span class="zh">重启桌面应用，从另一终端打开原会话</span><span class="en">Restart Desktop, then reopen the session from another terminal</span></p>
+          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session list <span>--dir .</span></code></div>
+          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session open <var>ID</var></code></div>
+        </div>
+        <div class="step" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M75 12H109m-7-7 7 7-7 7"/></svg></div>
+        <div class="app">
+          <p><span class="zh">桌面重启时，Agent 继续在后台工作。回来就能看到最新进度，无需重发指令。</span><span class="en">The agent keeps working while Desktop restarts. Reopen the session to see what you missed.</span></p>
+        </div>
+      </li>
+      <li>
+        <div class="cli">
+          <p><span class="zh">任务结束后，从终端要求补个测试</span><span class="en">Once the task finishes, ask the CLI for a test</span></p>
+          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --resume <var>ID</var> <span>"Add a test for ties"</span></code></div>
+        </div>
+        <div class="step last" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M3 12H37M75 12H109m-7-7 7 7-7 7"/></svg></div>
+        <div class="app">
+          <p><span class="zh">Agent 还记得你在桌面补充的排序规则</span><span class="en">The agent still has the sorting rule you gave it in Desktop</span></p>
+          <p class="bubble">Add a test for ties</p>
+        </div>
+      </li>
+    </ol>
+    <p class="note"><span class="zh">将 <code>ID</code> 替换为列表中的会话 ID。</span><span class="en">Replace <code>ID</code> with the session ID from the list.</span></p>
   </section>
 
   <section class="wrap" id="gateway">
@@ -575,48 +617,6 @@
     <p class="note"><span class="zh">共 <!-- made: total -->195<!-- /made --> 个任务，<!-- made: passed -->195<!-- /made --> 个生成了正确文件。通过 HTTP 直接请求 Daemon 时，12 个会话的峰值为 <!-- made: daemon-twelve -->39 MB<!-- /made -->。</span><span class="en">Across all tools, <!-- made: passed -->195<!-- /made --> of <!-- made: total -->195<!-- /made --> tasks produced the correct file. With clients replaced by direct HTTP requests, 12 sessions in the Gotato daemon peaked at <!-- made: daemon-twelve -->39 MB<!-- /made -->.</span></p>
     </div>
     <p class="more"><a href="https://github.com/jinhuang712/gotato#benchmarks"><span class="zh">查看各版本、原始读数和测量方法</span><span class="en">Versions, readings and methodology</span></a></p>
-  </section>
-
-  <section id="handoff" class="wrap">
-    <h2><span class="zh">终端和桌面，共用一个会话</span><span class="en">One session, from CLI to Desktop</span></h2>
-    <p class="intro"><span class="zh">从终端发起任务，在桌面跟进。两边通过同一个后台服务读写同一段对话。</span><span class="en">Start a task in the terminal and follow it in Desktop. The same daemon keeps the session.</span></p>
-    <div class="ends" aria-hidden="true"><b><span class="zh">终端</span><span class="en">Terminal</span></b><b><span class="zh">会话</span><span class="en">Session</span></b><b><span class="zh">桌面应用</span><span class="en">Desktop</span></b></div>
-    <ol class="relay moves">
-      <li>
-        <div class="cli">
-          <p><span class="zh">开始任务，同时在桌面应用打开</span><span class="en">Start a task and open it in Desktop</span></p>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --desktop <span>"Add a -slow flag to testreport"</span></code></div>
-        </div>
-        <div class="step first" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M3 12H37M75 12H109m-7-7 7 7-7 7"/></svg></div>
-        <div class="app">
-          <p><span class="zh">桌面应用显示这段对话，终端同步跟进</span><span class="en">Desktop shows the conversation, and the terminal follows it</span></p>
-          <p class="bubble">Add a -slow flag to testreport</p>
-        </div>
-      </li>
-      <li>
-        <div class="cli">
-          <p><span class="zh">查到会话 ID，以后随时打开</span><span class="en">Find its ID and open it again later</span></p>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session list <span>--dir .</span></code></div>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato session open <var>ID</var></code></div>
-        </div>
-        <div class="step" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M75 12H109m-7-7 7 7-7 7"/></svg></div>
-        <div class="app">
-          <p><span class="zh">对话重新打开，不会再发一次提示词</span><span class="en">Open the conversation without repeating the prompt</span></p>
-        </div>
-      </li>
-      <li>
-        <div class="cli">
-          <p><span class="zh">会话空闲后，从终端继续</span><span class="en">Once it is idle, continue from the terminal</span></p>
-          <div class="run"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><code>gotato --resume <var>ID</var> <span>"Test tied timings"</span></code></div>
-        </div>
-        <div class="step last" aria-hidden="true"><i></i><svg viewBox="0 0 112 24"><path d="M3 12H37M75 12H109m-7-7 7 7-7 7"/></svg></div>
-        <div class="app">
-          <p><span class="zh">同一个会话继续进行</span><span class="en">Continue in the same conversation</span></p>
-          <p class="bubble">Test tied timings</p>
-        </div>
-      </li>
-    </ol>
-    <p class="note"><span class="zh">使用 macOS 应用自带的 <code>gotato</code>，将 <code>ID</code> 换成列表中的会话 ID。</span><span class="en">Use the <code>gotato</code> bundled with the macOS app. Replace <code>ID</code> with the session ID from the list.</span></p>
   </section>
 
   <section id="cards" class="wrap">

@@ -47,21 +47,22 @@
 #handoff .copy:hover { background: var(--own); color: #000; }
 
 /* The session: a whole number of cells in each row, whatever its height. */
-#handoff .step { position: relative; }
+#handoff .step { position: relative; --run: var(--own); }
 #handoff .step i {
   position: absolute; inset: 0 auto 0 calc(50% - 11px); width: 22px; background: linear-gradient(var(--run, transparent) 0 0) no-repeat var(--empty);
   -webkit-mask: var(--cells) 0 0 / 22px 28px round; mask: var(--cells) 0 0 / 22px 28px round;
   --cells: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 28' preserveAspectRatio='none'%3E%3Crect y='3' width='22' height='22' rx='5.5'/%3E%3C/svg%3E");
 }
-#handoff .first { --run: var(--own); }
 #handoff .last { --run: var(--deep); }
 #handoff .step svg { position: absolute; top: 50%; left: 0; width: 100%; translate: 0 -50%; fill: none; stroke: var(--run, var(--second)); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 
-/* It runs once, when a reader comes to it. */
+/* It runs once, when a reader comes to it. The first two rows are one run, so the
+   second fills as the first ends, and the next prompt starts as the second ends. */
 @media (prefers-reduced-motion: no-preference) {
-  #handoff .step i { animation: go 1.2s linear .3s backwards; }
+  #handoff .step i { animation: go .9s linear 1.2s backwards; }
+  #handoff .first i { animation-delay: .3s; }
   #handoff .bubble { animation: say .3s ease-out .3s backwards; }
-  #handoff li:last-child .step i { animation-delay: 2.1s; }
+  #handoff li:last-child .step i { animation-duration: 1.2s; animation-delay: 2.1s; }
   #handoff li:last-child .bubble { animation-delay: 2.1s; }
 }
 @keyframes go { from { background-size: 100% 0; } to { background-size: 100% 100%; } }
