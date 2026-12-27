@@ -74,6 +74,55 @@
     requestAnimationFrame(step);
   }
 
+  // Stack the three waves on phones so every call and return stays visible.
+  const spawn = document.querySelector("#parallel svg");
+  const wide = spawn.getAttribute("viewBox");
+  const phone = matchMedia("(max-width: 799px)");
+  function placeWaves() {
+    spawn.classList.toggle("stacked", phone.matches);
+    spawn.setAttribute("viewBox", phone.matches ? "0 0 282 768" : wide);
+    for (const group of all("[data-stack]", spawn)) {
+      if (phone.matches) group.setAttribute("transform", group.dataset.stack);
+      else group.removeAttribute("transform");
+    }
+  }
+  phone.addEventListener("change", placeWaves);
+  placeWaves();
+
+  // Load only the visible theme, and stop decoding while the reader is away.
+  const movies = all(".window video");
+  const replay = document.getElementById("replay");
+  replay.addEventListener("click", () => {
+    replay.classList.toggle("paused");
+    playback();
+  });
+  function playback() {
+    for (const video of movies) {
+      if (video.classList.contains("away") || document.hidden || zoom.open || calm.matches || !moves() || replay.classList.contains("paused")) {
+        video.pause();
+        continue;
+      }
+      if (!video.src) video.src = video.dataset.src;
+      video.play().catch((error) => {
+        if (!(error instanceof DOMException)) throw error;
+        // Low Power Mode can require a gesture even for a silent replay.
+        if (error.name === "NotAllowedError") {
+          replay.classList.add("paused");
+          replay.hidden = false;
+        }
+      });
+    }
+  }
+  for (const video of movies) {
+    video.addEventListener("playing", () => {
+      video.classList.add("playing");
+      replay.hidden = false;
+    });
+    video.addEventListener("error", () => { video.classList.remove("playing"); });
+  }
+  calm.addEventListener("change", playback);
+  document.addEventListener("visibilitychange", playback);
+
   // What moves does so only while it is seen. The amounts fill once, as a reader
   // first comes to them.
   const seen = new IntersectionObserver((entries) => {
@@ -84,8 +133,9 @@
         if (moves() && !calm.matches) all(".amount", target).forEach(count);
       }
     }
-  }, { threshold: 0.35 });
-  for (const each of all(".moves, .rows li")) {
+    if (entries.some(({ target }) => target.matches("video"))) playback();
+  });
+  for (const each of all(".moves, .rows li, .window video")) {
     each.classList.add("away");
     seen.observe(each);
   }
@@ -93,6 +143,7 @@
   motion.addEventListener("click", () => {
     root.dataset.motion = moves() ? "off" : "on";
     keep("gotato-motion", root.dataset.motion);
+    playback();
     mark();
   });
 
@@ -101,7 +152,7 @@
   // A click on the picture opens it larger, with the clicked point in the middle.
   // Without this, or with a key held, the link opens the picture itself.
   const zoom = document.createElement("dialog");
-  const large = new Image();
+  const large = document.createElement("canvas");
   const close = document.createElement("button");
   zoom.className = "zoom";
   close.type = "button";
@@ -113,10 +164,27 @@
   }));
   zoom.append(large, close);
   zoom.addEventListener("click", () => zoom.close());
+  zoom.addEventListener("close", () => {
+    large.width = 0;
+    playback();
+  });
+
+  // Zoom plain clicks and keyboard activation. Keep the original link for
+  // modified clicks, including the browser’s open-in-new-tab shortcut.
+  function isModified(event) {
+    return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+  }
+  function freezeFrame(link, picture) {
+    const video = link.querySelector("video.playing");
+    const frame = video && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA ? video : picture;
+    large.width = picture.naturalWidth;
+    large.height = picture.naturalHeight;
+    large.getContext("2d").drawImage(frame, 0, 0, large.width, large.height);
+  }
 
   for (const link of all(".window a")) {
     link.addEventListener("click", (event) => {
-      if (!zoom.showModal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!zoom.showModal || isModified(event)) return;
       const picture = link.querySelector("img");
       if (!picture.naturalWidth) return;
       event.preventDefault();
@@ -124,13 +192,12 @@
       // A key press has no point, and starts where a window is read from.
       const across = event.detail ? (event.clientX - room.left) / room.width : 0;
       const down = event.detail ? (event.clientY - room.top) / room.height : 0;
-      large.width = picture.naturalWidth;
-      large.height = picture.naturalHeight;
-      large.src = picture.currentSrc;
-      large.alt = picture.alt;
-      zoom.setAttribute("aria-label", picture.alt);
+      // Freeze the exact frame that was clicked, at its original resolution.
+      freezeFrame(link, picture);
+      zoom.setAttribute("aria-label", say("放大查看 Gotato 桌面", "Gotato Desktop close-up"));
       if (!zoom.isConnected) document.body.append(zoom);
       zoom.showModal();
+      playback();
       zoom.scrollTo({
         left: across * large.offsetWidth - zoom.clientWidth / 2,
         top: down * large.offsetHeight - zoom.clientHeight / 2,

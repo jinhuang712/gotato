@@ -253,8 +253,10 @@ class Publishing(unittest.TestCase):
 
     def test_no_two_figures_of_the_page_share_a_movement(self):
         page = charts.PAGE.read_text(encoding="utf-8")
-        styles = (charts.ROOT / "site" / "styles.css").read_text(encoding="utf-8")
-        names = re.findall(r"@keyframes (\w+)", page + styles)
+        styles = "\n".join(
+            css.read_text(encoding="utf-8") for css in charts.PAGE.parent.glob("*.css")
+        )
+        names = re.findall(r"@keyframes\s+([\w-]+)", page + styles)
         self.assertEqual(len(names), len(set(names)))
 
 

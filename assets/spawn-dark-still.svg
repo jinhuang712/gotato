@@ -1,116 +1,253 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 210" width="880" height="210" role="img" aria-label="To add passkey sign-in, a main agent starts twelve subagents in three waves, with one tool call for each. Four explore, four build and four check, side by side. Each is a Session of its own in the same Daemon, and its result comes back to the main agent as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
-<text x="0" y="16" font-size="15" fill="#ffffff" font-weight="600" text-anchor="start">Main agent</text>
-<text x="98" y="16" font-size="14" fill="#9b9b9b" text-anchor="start">Add passkey sign-in</text>
-<rect x="452" y="4" width="14" height="14" rx="3.5" fill="#fddd00"/>
-<text x="473" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 calls, one per subagent</text>
-<rect x="694" y="4" width="14" height="14" rx="3.5" fill="#007f99"/>
-<text x="715" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 results come back</text>
-<rect x="0" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="26" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="52" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="78" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="104" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="130" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="156" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="182" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="208" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="234" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="260" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="286" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="312" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="338" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="364" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="390" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="416" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="442" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="468" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="494" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="520" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="546" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="572" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="598" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="624" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="650" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="676" y="34" width="22" height="22" rx="5.5" fill="#fddd00"/>
-<rect x="702" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="728" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<rect x="754" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="780" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="806" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="832" y="34" width="22" height="22" rx="5.5" fill="#007f99"/>
-<rect x="858" y="34" width="22" height="22" rx="5.5" fill="#00add8"/>
-<path d="M11.0 61V189.0q0 6 6 6h4M37.0 61V70M63.0 61V70M89.0 61V70M11.0 70H89.0M11.0 117.0h10M11.0 143.0h10M11.0 169.0h10" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="27" y="94" font-size="15" fill="#ffffff" font-weight="600" text-anchor="start">Explore</text>
-<text x="27" y="122" font-size="14" fill="#9b9b9b" text-anchor="start">Auth code</text>
-<rect x="130" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="156" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M182.0 117.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="27" y="148" font-size="14" fill="#9b9b9b" text-anchor="start">Callers</text>
-<rect x="130" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="156" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="182" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M208.0 143.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="27" y="174" font-size="14" fill="#9b9b9b" text-anchor="start">API docs</text>
-<rect x="130" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="156" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="182" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="208" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M234.0 169.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="27" y="200" font-size="14" fill="#9b9b9b" text-anchor="start">Past issues</text>
-<rect x="130" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="156" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="182" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="208" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="234" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M260.0 195.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M297.0 61V189.0q0 6 6 6h4M323.0 61V70M349.0 61V70M375.0 61V70M297.0 70H375.0M297.0 117.0h10M297.0 143.0h10M297.0 169.0h10" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="313" y="94" font-size="15" fill="#ffffff" font-weight="600" text-anchor="start">Build</text>
-<text x="313" y="122" font-size="14" fill="#9b9b9b" text-anchor="start">Database</text>
-<rect x="416" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="442" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M468.0 117.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="313" y="148" font-size="14" fill="#9b9b9b" text-anchor="start">Server API</text>
-<rect x="416" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="442" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="468" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M494.0 143.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="313" y="174" font-size="14" fill="#9b9b9b" text-anchor="start">Web page</text>
-<rect x="416" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="442" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="468" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="494" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="520" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M546.0 169.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="313" y="200" font-size="14" fill="#9b9b9b" text-anchor="start">Mobile app</text>
-<rect x="416" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="442" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="468" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="494" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="520" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="546" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M572.0 195.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M609.0 61V189.0q0 6 6 6h4M635.0 61V70M661.0 61V70M687.0 61V70M609.0 70H687.0M609.0 117.0h10M609.0 143.0h10M609.0 169.0h10" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="625" y="94" font-size="15" fill="#ffffff" font-weight="600" text-anchor="start">Check</text>
-<text x="625" y="122" font-size="14" fill="#9b9b9b" text-anchor="start">Security</text>
-<rect x="702" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="728" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M754.0 117.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="625" y="148" font-size="14" fill="#9b9b9b" text-anchor="start">Unit tests</text>
-<rect x="702" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="728" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="754" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M780.0 143.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="625" y="174" font-size="14" fill="#9b9b9b" text-anchor="start">UI tests</text>
-<rect x="702" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="728" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="754" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="780" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M806.0 169.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="625" y="200" font-size="14" fill="#9b9b9b" text-anchor="start">Docs</text>
-<rect x="702" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="728" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="754" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="780" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<rect x="806" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2"/>
-<path d="M832.0 195.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#007f99" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240" role="img" aria-label="To add passkey sign-in, a main agent starts twelve subagents in three waves, with one tool call for each. Four explore, four build and four check, side by side. Each is a Session of its own in the same Daemon, and its result comes back to the main agent as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<text x="5" y="16" font-size="15" fill="#ffffff" font-weight="600" text-anchor="start">Main agent</text>
+<text x="103" y="16" font-size="14" fill="#9b9b9b" text-anchor="start">Add passkey sign-in</text>
+<rect x="472" y="4" width="14" height="14" rx="3.5" fill="#fddd00"/>
+<text x="493" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 calls, one per subagent</text>
+<rect x="708" y="4" width="14" height="14" rx="3.5" fill="#007f99"/>
+<text x="729" y="16" font-size="13" fill="#ffffff" text-anchor="start">12 results come back</text>
+<path d="M37.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="5" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="28" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
+<rect x="51" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="29.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="29.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="48.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="48.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="48.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="29.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="10.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="10.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="10.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="28" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="37.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Auth code</text>
+<path d="M106.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="74" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="97" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
+<rect x="120" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="98.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="98.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="117.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="117.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="117.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="98.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="79.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="79.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="79.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="97" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="106.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Callers</text>
+<path d="M175.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="143" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="166" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
+<rect x="189" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="167.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="167.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="186.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="186.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="186.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="167.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="148.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="148.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="148.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="166" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="175.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">API docs</text>
+<path d="M244.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="212" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="235" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
+<rect x="258" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="236.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="236.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="255.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="255.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="255.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="236.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="217.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="217.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="217.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="235" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="244.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Issues</text>
+<text x="141" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Explore</text>
+<rect x="281" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-join"/>
+<path d="M336.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="304" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="327" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
+<rect x="350" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="328.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="328.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="347.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="347.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="347.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="328.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="309.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="309.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="309.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="327" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="336.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Database</text>
+<path d="M405.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="373" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="396" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-cell"/>
+<rect x="419" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="397.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="397.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="416.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="416.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="416.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="397.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="378.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="378.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="378.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="1" transform="translate(0 59.5)"/>
+<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="1" transform="translate(0 48.1)"/>
+<rect x="396" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="1" transform="translate(0 39.5)"/>
+<text x="405.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Server</text>
+<path d="M474.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="442" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="465" y="34" width="19" height="19" rx="4.75" fill="#007f99" class="spawn-cell"/>
+<rect x="488" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="466.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="466.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="485.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="485.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="485.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="466.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="447.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="447.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="447.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 35.4)"/>
+<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="465" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="474.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Web page</text>
+<path d="M543.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="511" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="534" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-cell"/>
+<rect x="557" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="535.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="535.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="554.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="554.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="554.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="535.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="516.5" y="168" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="516.5" y="149" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="516.5" y="130" width="16" height="16" rx="4" fill="#5dc9e2" class="spawn-cell"/>
+<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="0" transform="translate(0 147.5)"/>
+<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="1" transform="translate(0 143.9)"/>
+<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="1" transform="translate(0 136.4)"/>
+<rect x="534" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="1" transform="translate(0 125.8)"/>
+<text x="543.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Mobile</text>
+<text x="440" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Build</text>
+<rect x="580" y="34" width="19" height="19" rx="4.75" fill="#00add8" class="spawn-join"/>
+<path d="M635.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="603" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="626" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
+<rect x="649" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="627.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="627.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="646.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="646.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="646.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="627.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="608.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="608.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="608.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 134.2)"/>
+<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 142.5)"/>
+<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 147.0)"/>
+<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="626" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="635.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Security</text>
+<path d="M704.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="672" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="695" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
+<rect x="718" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="696.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="696.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="715.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="715.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="715.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="696.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="677.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="677.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="677.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 89.6)"/>
+<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 104.3)"/>
+<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 118.1)"/>
+<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="695" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="704.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Unit tests</text>
+<path d="M773.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="741" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="764" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
+<rect x="787" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="765.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="765.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="784.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="784.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="784.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="765.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="746.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="746.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="746.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="1" transform="translate(0 45.8)"/>
+<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="1" transform="translate(0 56.6)"/>
+<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 69.6)"/>
+<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="764" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="773.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">UI tests</text>
+<path d="M842.5 60V123" fill="none" stroke="#262626" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="810" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="833" y="34" width="19" height="19" rx="4.75" fill="#fddd00" class="spawn-cell"/>
+<rect x="856" y="34" width="19" height="19" rx="4.75" fill="#00add8"/>
+<rect x="834.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="834.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="853.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="853.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="853.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="834.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="815.5" y="168" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="815.5" y="149" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="815.5" y="130" width="16" height="16" rx="4" fill="#262626" class="spawn-cell"/>
+<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.16" opacity="0" transform="translate(0 147.5)"/>
+<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="0.38" opacity="0" transform="translate(0 147.5)"/>
+<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#fddd00" fill-opacity="1" opacity="1" transform="translate(0 36.1)"/>
+<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.16" opacity="0" transform="translate(0 34.0)"/>
+<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="0.38" opacity="0" transform="translate(0 34.0)"/>
+<rect x="833" y="0" width="19" height="19" rx="4.75" fill="#007f99" fill-opacity="1" opacity="0" transform="translate(0 34.0)"/>
+<text x="842.5" y="204" font-size="13" fill="#9b9b9b" text-anchor="middle">Docs</text>
+<text x="739" y="229" font-size="15" fill="#ffffff" font-weight="600" text-anchor="middle">Check</text>
 </svg>
