@@ -9,34 +9,34 @@
 </picture>
 </p>
 
-**Agent-as-a-Service in Pure Go.** Put an agent inside your Go service, keep its conversations in your own store, and let any instance carry them on. The same harness comes as a command and as a native desktop app.
+**Agent-as-a-Service in Pure Go**
+
+A lightweight agent stack, from Models and Runtime core to Harness and a native Desktop app built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt=""> MyGo</a>.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jinhuang712/gotato/ci.yml?branch=main&style=flat-square&label=CI&labelColor=000)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://img.shields.io/badge/Go-reference-00ADD8?style=flat-square&labelColor=000)](https://pkg.go.dev/github.com/jinhuang712/gotato)
 [![License](https://img.shields.io/badge/license-Apache--2.0-00ADD8?style=flat-square&labelColor=000)](LICENSE)
 [![Site](https://img.shields.io/badge/site-project.huangjin.online-00ADD8?style=flat-square&labelColor=000)](https://project.huangjin.online/gotato/)
 
+[Architecture](#layers) · [Benchmarks](#benchmarks) · [Quick start](#quick-start)
+
+| Layer | What it gives you |
+| --- | --- |
+| [Desktop](apps/desktop/README.md) | A native macOS window to steer a task and inspect its tools, files and cost. |
+| [Harness](docs/harness/README.md) | A shared daemon for the CLI and Desktop. It runs tools, applies rules and connects to MCP servers. |
+| [Runtime](docs/runtime/README.md) | An in-process agent loop in `core`, with storage, context compaction and recovery in `runtime`. |
+| [Models](docs/models/specs/model.md) | An in-process API gateway for four model protocols, with backoff and retries on rate limits. It uses only the Go standard library. |
+
+**One binary.** The desktop executable includes the native window, CLI and daemon. Go draws the window without cgo or a webview.
+
 <p>
 <picture>
-  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/board-dark-still.svg">
-  <source media="(prefers-reduced-motion: reduce)" srcset="assets/board-still.svg">
-  <source media="(prefers-color-scheme: dark)" srcset="assets/board-dark.svg">
-  <img src="assets/board.svg" alt="12 conversations at work in one Daemon. Each goes on at its own pace, and a step turns blue once it is stored." width="880">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/window-dark.webp">
+  <img src="assets/window.webp" alt="Gotato Desktop building a Go test report tool. The conversation, context usage and file changes share one native window." width="880">
 </picture>
 </p>
 
-One Daemon works on 12 conversations here, each at its own pace. A step turns blue once it is stored.
-
-What we stand for:
-
-- **The same harness in the cloud and at your desk.** A Daemon runs the tools, the rules, the MCP servers and the agents that start other agents. The command `gotato` and the desktop app are clients of it.
-- **One language, one binary.** It is pure Go from the model call to the window, with no cgo and no web page. The first desktop release targets macOS.
-- **Hot reload.** A changed rule, skill or tool counts at the next run, with no restart.
-- **Pluggable.** The model, the store, the tools and the Context are interfaces, with defaults you can replace.
-
-**Durable on day 1.** Every step is in your store before the next one begins, so another instance can go on after a crash. A tool that may have run is reported, and is never run again on its own.
-
-**Many instances, one writer.** Any instance can take any conversation, and two never write to the same one. This needs no lock service: your store refuses a write from a writer that lost its place.
+**Agent as a Service.** Keep conversations in your own store. Each step is saved before the next begins. If an instance stops, another can resume the session. The store rejects late writes from the previous owner.
 
 <p>
 <picture>
@@ -47,19 +47,128 @@ What we stand for:
 </picture>
 </p>
 
-**Light, and nearly free in parallel.** One more conversation starts no process: it is a goroutine while it works and a record while it waits. The model layer needs the Go standard library alone, and the runtime adds no third-party package to it.
+**Subagents as a Tool Call.** Each `spawn` call delegates one task. In this example, 12 subagents explore, build and test passkey sign-in. They share one daemon and report back to the original session.
 
 <p>
 <picture>
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/spawn-dark-still.svg">
   <source media="(prefers-reduced-motion: reduce)" srcset="assets/spawn-still.svg">
   <source media="(prefers-color-scheme: dark)" srcset="assets/spawn-dark.svg">
-  <img src="assets/spawn.svg" alt="An agent starts three others with one tool call each and works on. Their reports come back as messages." width="880">
+  <img src="assets/spawn.svg" alt="A lead agent delegates twelve tasks in three groups. Each subagent reports back to the original session." width="880">
 </picture>
 </p>
 
+<a id="readme-architecture"></a>
+## Layers
+
+Desktop, Harness, Runtime and Models form the four layers of Gotato. Use any layer without the ones above it. The HTTP and MCP adapters are optional. Solid boxes show Gotato components. Outlines show the parts you supply.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/fit-dark.svg">
+  <img src="assets/fit.svg" alt="Your Go service stands on the runtime, alone or through the adapters. The gotato command and the desktop app stand on the harness, and the harness stands on the runtime. The runtime uses the Models API gateway and your own store." width="880">
+</picture>
+</p>
+
+| You want to | Take | Guide |
+|---|---|---|
+| Call a model | `models` | [Model layer](docs/models/specs/model.md) |
+| Run an agent in a Go program | `core` and `runtime` in the root module | [Runtime](docs/runtime/README.md) |
+| Serve agents over HTTP and SSE | `adapters/http` | [HTTP API](docs/runtime/specs/http.md) |
+| Give an agent the tools of an MCP server | `adapters/mcp` | [MCP adapter](docs/runtime/specs/mcp.md) |
+| Run agents that work on a machine | `harness` | [Harness](docs/harness/README.md) |
+| Work from a terminal or a script | the `gotato` command in `harness/cmd` | [Command](docs/harness/README.md#harness-readme-run) |
+| Work in a window on macOS | `apps/desktop` | [Desktop](apps/desktop/README.md) |
+
 <a id="readme-benchmarks"></a>
 ## Benchmarks
+
+### Command latency
+
+A single `gotato --temporary` command took **33.5 ms** from launch to exit. This includes the time for a local test server to send a short reply. Real tasks also depend on model inference, network latency and tool calls.
+
+<details>
+<summary>Elapsed and CPU time for each command</summary>
+
+<br>
+
+We ran each command once to warm it up, then took the median of 10 runs on 2026-12-26 with `scripts/bench-compare.py start`.
+
+| CLI | Version | Command | Elapsed | Elapsed per run (ms) | CPU time |
+| --- | --- | --- | ---: | ---: | ---: |
+| **Gotato** | 184a5bd1 | gotato --temporary | **33.5 ms** | 46 / 33 / 32 / 34 / 33 / 33 / 30 / 35 / 37 / 38 | **39.5 ms** |
+| Claude Code | 2.1.357 | claude -p | 96 ms | 91 / 97 / 96 / 92 / 100 / 96 / 84 / 92 / 97 / 99 | 119.5 ms |
+| Pi CLI | 1.11.0 | pi --print | 184.5 ms | 183 / 166 / 185 / 184 / 183 / 164 / 191 / 189 / 195 / 195 | 226 ms |
+| Codex CLI | 0.179.0 | codex exec | 714 ms | 717 / 998 / 563 / 830 / 528 / 601 / 717 / 562 / 1,022 / 711 | 101 ms |
+| OpenCode CLI | v2.6.7 | opencode run --standalone | 2,435 ms | 2,837 / 3,502 / 2,363 / 2,326 / 2,364 / 2,283 / 2,506 / 2,609 / 2,718 / 2,294 | 1,183.5 ms |
+
+</details>
+
+### Memory and CPU while streaming
+
+With 50 concurrent streams, the Gotato daemon used **42 MB** and **31.6% of one CPU core** on macOS. The other four harnesses used 96 to 4,154 MB. These measurements cover the background processes alone, with no desktop window open. Each square represents 10 MB.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/many-dark.svg">
+  <img src="assets/many.svg" alt="Memory and CPU of five harnesses with one Session at work and with 50. The table below holds every number." width="880">
+</picture>
+</p>
+
+<details>
+<summary>Resource use with 1, 12 and 50 concurrent streams</summary>
+
+<br>
+
+On 2026-12-26, `scripts/bench-compare.py many` measured three rounds. Each column shows the median. The individual readings are for the 50-stream workload.
+
+| Harness | Version | It holds them in | 1 Session | 12 Sessions | 50 Sessions | 50 sessions, MB per round | CPU, 1 | CPU, 12 | CPU, 50 | 50 sessions, CPU per round (%) | 50 at rest |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Gotato** | 184a5bd1 | one Daemon | **14.0 MB** | **21.0 MB** | **42.0 MB** | 42 / 42 / 42 | 1.4% | **8.1%** | **31.6%** | 31.6 / 26.0 / 33.0 | **38.0 MB** |
+| Codex CLI | 0.179.0 | one app server | 32.0 MB | 49.0 MB | 96.0 MB | 93 / 96 / 96 | 1.7% | 12.7% | 46.0% | 46.0 / 40.9 / 49.2 | 100.0 MB |
+| OpenCode CLI | v2.6.7 | one server | 237.0 MB | 213.0 MB | 274.0 MB | 274 / 270 / 304 | 4.2% | 14.1% | 33.8% | 33.8 / 33.3 / 36.7 | 266.0 MB |
+| Claude Code | 2.1.357 | one process for each Session | 37.0 MB | 444.0 MB | 1,853.0 MB | 1,856 / 1,853 / 1,853 | **1.1%** | 12.0% | 55.4% | 55.4 / 47.1 / 59.8 | 1,876.0 MB |
+| Pi CLI | 1.11.0 | one process for each Session | 77.0 MB | 955.0 MB | 4,154.0 MB | 4,154 / 4,148 / 4,159 | 2.5% | 27.1% | 90.9% | 90.9 / 88.7 / 119.1 | 3,228.0 MB |
+
+- A local test server sent each session the same text at 50 fragments per second. No tools ran. We sampled CPU over 15 seconds while all replies streamed, then measured memory again five seconds after the streams ended.
+- Memory is the combined physical footprint of the harness processes. CPU is relative to one core.
+
+</details>
+
+### Desktop apps
+
+At rest, the desktop window and its daemon used **89 MB** together. We measured each app with a fresh profile, before sign-in and with no conversations.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/desktop-dark.svg">
+  <img src="assets/desktop.svg" alt="Memory of five desktop apps at rest. The table below holds every number." width="880">
+</picture>
+</p>
+
+<details>
+<summary>Every reading of the desktop apps</summary>
+
+<br>
+
+At rest for 60 s with no input, median of 5 rounds, `scripts/bench-compare.py apps`, 2026-12-25:
+
+| App | Version | Stack | Processes | Footprint | Each, MB | RSS | Idle CPU |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Gotato Desktop** | e40393c5 | Go, MyGo, no cgo | 2 | **89.0 MB** | 88 / 89 / 90 / 89 / 89 | **169.0 MB** | **0.08%** |
+| OpenCode Desktop | v2.6.7 | Rust, Rune UI, Bun opencode-cli | 2 | 296.0 MB | 296 / 314 / 291 / 300 / 296 | 560.4 MB | 0.50% |
+| Claude Desktop | v20.1351.0 | Electron | 10 | 413.9 MB | 433 / 404 / 406 / 425 / 414 | 1,366.6 MB | 0.53% |
+| Pi Roam | v1.10.0 | SwiftUI, WebKit, Node.js | 6 | 497.0 MB | 517 / 497 / 478 / 494 / 515 | 781.1 MB | 0.10% |
+| Codex Desktop | v26.1218.51550 | ChatGPT.app, Chromium | 11 | 540.6 MB | 543 / 537 / 535 / 541 / 550 | 1,289.9 MB | 0.38% |
+
+- Every app is in the same state: just opened in a home of its own, with no account and no conversation. It had started there once before, since a first start may download what it needs.
+- The five open together, settle for a minute, and are read over the next one. Each opens last, and so stays in front, in one of the five rounds.
+- On that screen Claude and Codex ask for an account, and the other three do not. An app that is signed in and holds conversations takes more, and none is read here.
+- Every process of an app counts, its web views too. Footprint is what macOS charges a process, and RSS counts a page that two processes share twice.
+
+</details>
+
+### CLI file tasks
 
 12 agents at work take **265 MB** with Gotato, and 1,309 to 1,834 MB with four other agent commands. One cell is 10 MB of memory.
 
@@ -99,46 +208,6 @@ One task, `scripts/bench-compare.py cli`, 2026-12-25:
 
 - The 12 starts are a quarter of a second apart. Gotato's Daemon and OpenCode's server are up before the clock starts, and their memory counts. A page that two processes share counts twice.
 - The wall time holds the provider's answer time. The provider also limits calls per minute, and a command that meets the limit waits. *Refused* counts the tasks of each round whose command reported that, so the wall time of such a round says little about the command.
-
-</details>
-
-### Desktop apps
-
-Gotato Desktop draws its own window in Go, with no web page in it. It rests at **89 MB**, its window and its Daemon together.
-
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/window-dark.webp">
-  <img src="assets/window.webp" alt="Gotato Desktop with a conversation in the middle, the list of conversations on its left, and the Context and the changed files on its right." width="880">
-</picture>
-</p>
-
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/desktop-dark.svg">
-  <img src="assets/desktop.svg" alt="Memory of five desktop apps at rest. The table below holds every number." width="880">
-</picture>
-</p>
-
-<details>
-<summary>Every reading of the desktop apps</summary>
-
-<br>
-
-At rest for 60 s with no input, median of 5 rounds, `scripts/bench-compare.py apps`, 2026-12-25:
-
-| App | Version | Stack | Processes | Footprint | Each, MB | RSS | Idle CPU |
-| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| **Gotato Desktop** | e40393c5 | Go, MyGo, no cgo | 2 | **89.0 MB** | 88 / 89 / 90 / 89 / 89 | **169.0 MB** | **0.08%** |
-| OpenCode Desktop | v2.6.7 | Rust, Rune UI, Bun opencode-cli | 2 | 296.0 MB | 296 / 314 / 291 / 300 / 296 | 560.4 MB | 0.50% |
-| Claude Desktop | v20.1351.0 | Electron | 10 | 413.9 MB | 433 / 404 / 406 / 425 / 414 | 1,366.6 MB | 0.53% |
-| Pi Roam | v1.10.0 | SwiftUI, WebKit, Node.js | 6 | 497.0 MB | 517 / 497 / 478 / 494 / 515 | 781.1 MB | 0.10% |
-| Codex Desktop | v26.1218.51550 | ChatGPT.app, Chromium | 11 | 540.6 MB | 543 / 537 / 535 / 541 / 550 | 1,289.9 MB | 0.38% |
-
-- Every app is in the same state: just opened in a home of its own, with no account and no conversation. It had started there once before, since a first start may download what it needs.
-- The five open together, settle for a minute, and are read over the next one. Each opens last, and so stays in front, in one of the five rounds.
-- On that screen Claude and Codex ask for an account, and the other three do not. An app that is signed in and holds conversations takes more, and none is read here.
-- Every process of an app counts, its web views too. Footprint is what macOS charges a process, and RSS counts a page that two processes share twice.
 
 </details>
 
@@ -182,7 +251,7 @@ At rest for 20 s on an open prompt, `scripts/bench-compare.py tui`, 2026-12-25:
 
 </details>
 
-All of it was read on one Apple M5 Pro with macOS arm64 and Go 1.27.5. The [site](https://project.huangjin.online/gotato/) shows the same figures larger, in English and in Chinese.
+We ran these tests on an Apple M5 Pro with macOS arm64 and Go 1.27.5. See the [charts in English and Chinese](https://project.huangjin.online/gotato/).
 
 <a id="readme-quick-start"></a>
 ## Quick start
@@ -287,28 +356,6 @@ go -C harness/cmd build -o ../../gotato ./gotato
 scripts/desktop-app.sh                             # builds apps/desktop/build/Gotato.app
 (cd apps/desktop && go run ./cmd/gotato-desktop)   # or runs it from source
 ```
-
-<a id="readme-architecture"></a>
-## Layers
-
-Five layers, each usable without the ones above it. What is filled is Gotato, and an outline is what you bring.
-
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/fit-dark.svg">
-  <img src="assets/fit.svg" alt="Your Go service stands on the runtime, alone or through the adapters. The gotato command and the desktop app stand on the harness, and the harness stands on the runtime. The runtime stands on the model layer and your store." width="880">
-</picture>
-</p>
-
-| You want to | Take | Guide |
-|---|---|---|
-| Call a model | `models` | [Model layer](docs/models/specs/model.md) |
-| Run an agent in a Go program | the root module: `core` and `runtime` | [Runtime](docs/runtime/README.md) |
-| Serve agents over HTTP and SSE | `adapters/http` | [HTTP API](docs/runtime/specs/http.md) |
-| Give an agent the tools of an MCP server | `adapters/mcp` | [MCP adapter](docs/runtime/specs/mcp.md) |
-| Run agents that work on a machine | `harness` | [Harness](docs/harness/README.md) |
-| Work from a terminal or a script | `harness/cmd`: the command `gotato` | [Command](docs/harness/README.md#harness-readme-run) |
-| Work in a window on macOS | `apps/desktop` | [Desktop](apps/desktop/README.md) |
 
 <a id="readme-docs"></a>
 ## Docs

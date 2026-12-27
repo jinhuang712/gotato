@@ -8,6 +8,10 @@ home and works on one model, so none carries a person's own settings.
           harness: wall time, peak memory, processes and tokens
   dozen   12 of these commands at work at the same time
   daemon  12 Sessions of one Gotato Daemon, sent over HTTP with no command
+  many    1, 12 and 50 Sessions at work in the service of each harness, on a
+          provider of our own that gives all of them one reply at one pace
+  start   one prompt that the same provider answers at once: the command's own
+          time
   tui     each terminal interface at rest on its prompt, with no model call
   apps    five desktop apps at rest, opened together in empty homes. Their
           windows come to the front of the screen, which must be unlocked
@@ -17,29 +21,24 @@ minute of the provider does not fall on one of them alone. The mode apps has a
 round for each app, which opens last in it and stays in front. Each reading is
 one line of JSON in <out-dir>/<mode>.jsonl, beside the log of its command.
 
-Usage: scripts/bench-compare.py cli|dozen|daemon|tui|apps [out-dir]
+Usage: scripts/bench-compare.py cli|dozen|daemon|many|start|tui|apps [out-dir]
 """
 
 import argparse
 import contextlib
-import fcntl
 import http.client
 import json
 import logging
 import os
 import pathlib
-import pty
 import re
-import select
-import signal
 import socket
-import struct
 import subprocess
 import tempfile
-import termios
 import time
 
 import bench_apps
+import bench_many
 from bench_harness import (
     MODEL,
     PROVIDER,
@@ -51,11 +50,13 @@ from bench_harness import (
     Pi,
 )
 from bench_proc import Peak, Tree, end_all, idle_readings, read_trees
+from bench_terminal import Terminal
 
 LOG = logging.getLogger("bench")
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "notes" / "bench"
 ROUNDS = int(os.environ.get("GOTATO_BENCH_ROUNDS", "3"))
+STARTS = 10  # of each command, since one takes about a second
 TASKS = 12  # at the same time
 STAGGER_S = 0.25  # between two starts, so 12 at work are not 12 at one instant
 COOLDOWN_S = 60  # after each dozen, since the provider limits calls per minute
@@ -78,10 +79,12 @@ class Bench:
         build = ["go", "build", "-o", str(binary), "./gotato"]
         env = os.environ | {"CGO_ENABLED": "0"}
         subprocess.run(build, cwd=ROOT / "harness" / "cmd", env=env, check=True)
-        self.gotato = Gotato(homes, str(binary))
+        # The provider of these modes is our own, so none of them reads a real key.
+        key = "none" if mode in ("many", "start") else None
+        self.gotato = Gotato(homes, str(binary), key)
         self.harnesses = [
             self.gotato,
-            *(kind(homes) for kind in (Claude, Codex, OpenCode, Pi)),
+            *(kind(homes, key=key) for kind in (Claude, Codex, OpenCode, Pi)),
         ]
 
     def folder(self, name):
@@ -280,47 +283,30 @@ def daemon(bench):
         time.sleep(COOLDOWN_S)
 
 
-class Terminal:
-    """A program in a terminal of 120 by 40."""
+def many(bench):
+    """Read each harness with many Sessions at work, and with these at rest."""
+    folder = bench.folder("many")
+    with bench_many.provider() as port:
+        bench_many.last(port, bench_many.REPLY_S)
+        for number in range(1, ROUNDS + 1):
+            for size in bench_many.SIZES:
+                for harness in bench.harnesses:
+                    load = quiet()
+                    reading = bench_many.read_many(harness, folder, port, size)
+                    bench.write(harness, round=number, load=load, **reading)
 
-    def __init__(self, harness, folder):
-        """Open the harness's terminal interface in a folder."""
-        self.near, far = pty.openpty()
-        fcntl.ioctl(far, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 120, 0, 0))
-        command = harness.tui(str(folder))
-        self.process = subprocess.Popen(
-            command,
-            cwd=folder,
-            env=harness.env(),
-            stdin=far,
-            stdout=far,
-            stderr=far,
-            start_new_session=True,
-        )
-        os.close(far)
-        self.said = b""
 
-    def run(self, seconds):
-        """Let the program go on, and take what it draws."""
-        until = time.monotonic() + seconds
-        while (left := until - time.monotonic()) > 0:
-            if select.select([self.near], [], [], left)[0]:
-                self.said += os.read(self.near, 65536)
-
-    def takes_text(self):
-        """Type a word, and say whether it shows up: the prompt is open."""
-        self.said = b""
-        os.write(self.near, b"gotatoprobe")
-        self.run(2)
-        shown = re.sub(rb"\x1b\[[0-9;?<>=]*[A-Za-z]", b"", self.said)
-        return b"gotatoprobe" in shown
-
-    def close(self):
-        """End the program and everything it started."""
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(self.process.pid, signal.SIGKILL)
-        self.process.wait()
-        os.close(self.near)
+def quick(bench):
+    """Read a command whose reply comes at once; the first of each is not counted."""
+    folder = bench.folder("start")
+    with bench_many.provider() as port:
+        for harness in bench.harnesses:
+            bench_many.read_start(harness, folder, port)
+        for number in range(1, STARTS + 1):
+            for harness in bench.harnesses:
+                load = quiet()
+                reading = bench_many.read_start(harness, folder, port)
+                bench.write(harness, run=number, load=load, **reading)
 
 
 def tui(bench):
@@ -352,7 +338,14 @@ def apps(work, out):
                 kept.write(line + "\n")
 
 
-MODES = {"cli": cli, "dozen": dozen, "daemon": daemon, "tui": tui}
+MODES = {
+    "cli": cli,
+    "dozen": dozen,
+    "daemon": daemon,
+    "many": many,
+    "start": quick,
+    "tui": tui,
+}
 
 
 def main():

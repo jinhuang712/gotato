@@ -1,5 +1,5 @@
 // What a person can work on the page: the theme, the language, the movement, the
-// tabs and the copy buttons. It is a plain script, since a page opened from file:// cannot
+// picture of the window, the tabs and the copy buttons. It is a plain script, since a page opened from file:// cannot
 // load modules.
 (() => {
   "use strict";
@@ -62,12 +62,13 @@
   function count(amount) {
     const number = amount.querySelector("b");
     const whole = number.textContent;
-    const last = Number(whole.replace(/[^\d]/g, ""));
+    const last = parseFloat(whole.replaceAll(",", ""));
+    const unit = whole.replace(/^[\d,.]+/, "");
     const takes = parseFloat(getComputedStyle(amount).getPropertyValue("--grow"));
     const begins = performance.now();
     const step = (now) => {
-      const part = Math.min(1, (now - begins) / takes);
-      number.textContent = part < 1 && moves() ? `${Math.round(last * part).toLocaleString("en")} MB` : whole;
+      const part = Math.max(0, Math.min(1, (now - begins) / takes));
+      number.textContent = part < 1 && moves() ? `${Math.floor(last * part).toLocaleString("en")}${unit}` : whole;
       if (part < 1 && moves()) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -94,6 +95,49 @@
     keep("gotato-motion", root.dataset.motion);
     mark();
   });
+
+  /* ---------- The window, close up ---------- */
+
+  // A click on the picture opens it larger, with the clicked point in the middle.
+  // Without this, or with a key held, the link opens the picture itself.
+  const zoom = document.createElement("dialog");
+  const large = new Image();
+  const close = document.createElement("button");
+  zoom.className = "zoom";
+  close.type = "button";
+  close.append(...[["zh", "关闭"], ["en", "Close"]].map(([language, word]) => {
+    const said = document.createElement("span");
+    said.className = language;
+    said.textContent = word;
+    return said;
+  }));
+  zoom.append(large, close);
+  zoom.addEventListener("click", () => zoom.close());
+
+  for (const link of all(".window a")) {
+    link.addEventListener("click", (event) => {
+      if (!zoom.showModal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const picture = link.querySelector("img");
+      if (!picture.naturalWidth) return;
+      event.preventDefault();
+      const room = picture.getBoundingClientRect();
+      // A key press has no point, and starts where a window is read from.
+      const across = event.detail ? (event.clientX - room.left) / room.width : 0;
+      const down = event.detail ? (event.clientY - room.top) / room.height : 0;
+      large.width = picture.naturalWidth;
+      large.height = picture.naturalHeight;
+      large.src = picture.currentSrc;
+      large.alt = picture.alt;
+      zoom.setAttribute("aria-label", picture.alt);
+      if (!zoom.isConnected) document.body.append(zoom);
+      zoom.showModal();
+      zoom.scrollTo({
+        left: across * large.offsetWidth - zoom.clientWidth / 2,
+        top: down * large.offsetHeight - zoom.clientHeight / 2,
+        behavior: "instant",
+      });
+    });
+  }
 
   /* ---------- Tabs ---------- */
 

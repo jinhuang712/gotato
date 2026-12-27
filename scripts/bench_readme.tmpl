@@ -1,3 +1,72 @@
+### Command latency
+
+A single `gotato --temporary` command took **$start_time** from launch to exit. This includes the time for a local test server to send a short reply. Real tasks also depend on model inference, network latency and tool calls.
+
+<details>
+<summary>Elapsed and CPU time for each command</summary>
+
+<br>
+
+We ran each command once to warm it up, then took the median of 10 runs on $start_date with `scripts/bench-compare.py start`.
+
+$start
+
+</details>
+
+### Memory and CPU while streaming
+
+With $many_sessions concurrent streams, the Gotato daemon used **$many_memory** and **$many_cpu of one CPU core** on macOS. The other four harnesses used $many_least to $many_most. These measurements cover the background processes alone, with no desktop window open. Each square represents 10 MB.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/many-dark.svg">
+  <img src="assets/many.svg" alt="Memory and CPU of five harnesses with one Session at work and with $many_sessions. The table below holds every number." width="880">
+</picture>
+</p>
+
+<details>
+<summary>Resource use with 1, 12 and 50 concurrent streams</summary>
+
+<br>
+
+On $many_date, `scripts/bench-compare.py many` measured three rounds. Each column shows the median. The individual readings are for the $many_sessions-stream workload.
+
+$many
+
+- A local test server sent each session the same text at 50 fragments per second. No tools ran. We sampled CPU over 15 seconds while all replies streamed, then measured memory again five seconds after the streams ended.
+- Memory is the combined physical footprint of the harness processes. CPU is relative to one core.
+
+</details>
+
+### Desktop apps
+
+At rest, the desktop window and its daemon used **$app_memory** together. We measured each app with a fresh profile, before sign-in and with no conversations.
+
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/desktop-dark.svg">
+  <img src="assets/desktop.svg" alt="Memory of five desktop apps at rest. The table below holds every number." width="880">
+</picture>
+</p>
+
+<details>
+<summary>Every reading of the desktop apps</summary>
+
+<br>
+
+At rest for 60 s with no input, median of 5 rounds, `scripts/bench-compare.py apps`, $app_date:
+
+$desktop
+
+- Every app is in the same state: just opened in a home of its own, with no account and no conversation. It had started there once before, since a first start may download what it needs.
+- The five open together, settle for a minute, and are read over the next one. Each opens last, and so stays in front, in one of the five rounds.
+- On that screen Claude and Codex ask for an account, and the other three do not. An app that is signed in and holds conversations takes more, and none is read here.
+- Every process of an app counts, its web views too. Footprint is what macOS charges a process, and RSS counts a page that two processes share twice.
+
+</details>
+
+### CLI file tasks
+
 12 agents at work take **$agents_memory** with Gotato, and $agents_least to $agents_most with four other agent commands. One cell is 10 MB of memory.
 
 <p>
@@ -27,40 +96,6 @@ $twelve_tasks
 
 </details>
 
-### Desktop apps
-
-Gotato Desktop draws its own window in Go, with no web page in it. It rests at **$app_memory**, its window and its Daemon together.
-
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/window-dark.webp">
-  <img src="assets/window.webp" alt="Gotato Desktop with a conversation in the middle, the list of conversations on its left, and the Context and the changed files on its right." width="880">
-</picture>
-</p>
-
-<p>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/desktop-dark.svg">
-  <img src="assets/desktop.svg" alt="Memory of five desktop apps at rest. The table below holds every number." width="880">
-</picture>
-</p>
-
-<details>
-<summary>Every reading of the desktop apps</summary>
-
-<br>
-
-At rest for 60 s with no input, median of 5 rounds, `scripts/bench-compare.py apps`, $app_date:
-
-$desktop
-
-- Every app is in the same state: just opened in a home of its own, with no account and no conversation. It had started there once before, since a first start may download what it needs.
-- The five open together, settle for a minute, and are read over the next one. Each opens last, and so stays in front, in one of the five rounds.
-- On that screen Claude and Codex ask for an account, and the other three do not. An app that is signed in and holds conversations takes more, and none is read here.
-- Every process of an app counts, its web views too. Footprint is what macOS charges a process, and RSS counts a page that two processes share twice.
-
-</details>
-
 ### More readings
 
 <details>
@@ -83,4 +118,4 @@ $alone
 
 </details>
 
-All of it was read on one $machine with $os and Go $go. The [site](https://project.huangjin.online/gotato/) shows the same figures larger, in English and in Chinese.
+We ran these tests on an $machine with $os and Go $go. See the [charts in English and Chinese](https://project.huangjin.online/gotato/).

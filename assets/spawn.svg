@@ -1,71 +1,117 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 216" width="880" height="216" role="img" aria-label="A Session starts three sub-agents with tool calls and works on. Each of them is a Session of its own, and its report comes back as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
-<style>@media (prefers-reduced-motion:no-preference){@keyframes s0{0%,1.636%{opacity:0}2.727%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s1{0%,4.727%{opacity:0}5.818%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s2{0%,7.818%{opacity:0}8.909%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s3{0%,10.91%{opacity:0}12%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s4{0%,14%{opacity:0}15.09%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s5{0%,17.09%{opacity:0}18.18%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s6{0%,20.18%{opacity:0}21.27%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s7{0%,23.27%{opacity:0}24.36%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s8{0%,26.36%{opacity:0}27.45%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s9{0%,29.45%{opacity:0}30.55%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s10{0%,32.55%{opacity:0}33.64%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s11{0%,35.64%{opacity:0}36.73%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s12{0%,38.73%{opacity:0}39.82%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s13{0%,41.82%{opacity:0}42.91%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s14{0%,44.91%{opacity:0}46%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s15{0%,48%{opacity:0}49.09%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s16{0%,51.09%{opacity:0}52.18%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s17{0%,54.18%{opacity:0}55.27%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s18{0%,57.27%{opacity:0}58.36%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s19{0%,60.36%{opacity:0}61.45%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s20{0%,63.45%{opacity:0}64.55%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s21{0%,66.55%{opacity:0}67.64%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s22{0%,69.64%{opacity:0}70.73%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s23{0%,72.73%{opacity:0}73.82%,96.18%{opacity:1}97.27%,100%{opacity:0}}@keyframes s24{0%,75.82%{opacity:0}76.91%,96.18%{opacity:1}97.27%,100%{opacity:0}}}</style>
-<text x="0" y="28" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Main agent</text>
-<rect x="176" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s0 11s linear infinite"/>
-<rect x="204" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s1 11s linear infinite"/>
-<rect x="232" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s2 11s linear infinite"/>
-<rect x="260" y="10" width="24" height="24" rx="6" fill="#fddd00" style="animation:s3 11s linear infinite"/>
-<rect x="288" y="10" width="24" height="24" rx="6" fill="#fddd00" style="animation:s4 11s linear infinite"/>
-<rect x="316" y="10" width="24" height="24" rx="6" fill="#fddd00" style="animation:s5 11s linear infinite"/>
-<rect x="344" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s6 11s linear infinite"/>
-<rect x="372" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s7 11s linear infinite"/>
-<rect x="400" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s8 11s linear infinite"/>
-<rect x="428" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s9 11s linear infinite"/>
-<rect x="456" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s10 11s linear infinite"/>
-<rect x="484" y="10" width="24" height="24" rx="6" fill="#00758d" style="animation:s11 11s linear infinite"/>
-<rect x="512" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s12 11s linear infinite"/>
-<rect x="540" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s13 11s linear infinite"/>
-<rect x="568" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s14 11s linear infinite"/>
-<rect x="596" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s15 11s linear infinite"/>
-<rect x="624" y="10" width="24" height="24" rx="6" fill="#00758d" style="animation:s16 11s linear infinite"/>
-<rect x="652" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s17 11s linear infinite"/>
-<rect x="680" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s18 11s linear infinite"/>
-<rect x="708" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s19 11s linear infinite"/>
-<rect x="736" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s20 11s linear infinite"/>
-<rect x="764" y="10" width="24" height="24" rx="6" fill="#00758d" style="animation:s21 11s linear infinite"/>
-<rect x="792" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s22 11s linear infinite"/>
-<rect x="820" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s23 11s linear infinite"/>
-<rect x="848" y="10" width="24" height="24" rx="6" fill="#00add8" style="animation:s24 11s linear infinite"/>
-<text x="0" y="91" font-size="14" fill="#666666" text-anchor="start">Read the logs</text>
-<path d="M328.0 40V78.0q0 8 8 8H340.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s5 11s linear infinite"/>
-<rect x="344" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s6 11s linear infinite"/>
-<rect x="372" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s7 11s linear infinite"/>
-<rect x="400" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s8 11s linear infinite"/>
-<rect x="428" y="74" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s9 11s linear infinite"/>
-<path d="M458 86.0H488.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s11 11s linear infinite"/>
-<text x="508" y="91" font-size="13" fill="#000000" text-anchor="start" style="animation:s11 11s linear infinite">reports</text>
-<text x="0" y="137" font-size="14" fill="#666666" text-anchor="start">Find the callers</text>
-<path d="M300.0 40V124.0q0 8 8 8H312.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s4 11s linear infinite"/>
-<rect x="316" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s5 11s linear infinite"/>
-<rect x="344" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s6 11s linear infinite"/>
-<rect x="372" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s7 11s linear infinite"/>
-<rect x="400" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s8 11s linear infinite"/>
-<rect x="428" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s9 11s linear infinite"/>
-<rect x="456" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s10 11s linear infinite"/>
-<rect x="484" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s11 11s linear infinite"/>
-<rect x="512" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s12 11s linear infinite"/>
-<rect x="540" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s13 11s linear infinite"/>
-<rect x="568" y="120" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s14 11s linear infinite"/>
-<path d="M598 132.0H628.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s16 11s linear infinite"/>
-<text x="648" y="137" font-size="13" fill="#000000" text-anchor="start" style="animation:s16 11s linear infinite">reports</text>
-<text x="0" y="183" font-size="14" fill="#666666" text-anchor="start">Write the test</text>
-<path d="M272.0 40V170.0q0 8 8 8H284.0" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s3 11s linear infinite"/>
-<rect x="288" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s4 11s linear infinite"/>
-<rect x="316" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s5 11s linear infinite"/>
-<rect x="344" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s6 11s linear infinite"/>
-<rect x="372" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s7 11s linear infinite"/>
-<rect x="400" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s8 11s linear infinite"/>
-<rect x="428" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s9 11s linear infinite"/>
-<rect x="456" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s10 11s linear infinite"/>
-<rect x="484" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s11 11s linear infinite"/>
-<rect x="512" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s12 11s linear infinite"/>
-<rect x="540" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s13 11s linear infinite"/>
-<rect x="568" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s14 11s linear infinite"/>
-<rect x="596" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s15 11s linear infinite"/>
-<rect x="624" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s16 11s linear infinite"/>
-<rect x="652" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s17 11s linear infinite"/>
-<rect x="680" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s18 11s linear infinite"/>
-<rect x="708" y="166" width="24" height="24" rx="6" fill="#5dc9e2" style="animation:s19 11s linear infinite"/>
-<path d="M738 178.0H768.0q8 0 8-8V40m-6 7l6-7 6 7" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s21 11s linear infinite"/>
-<text x="788" y="183" font-size="13" fill="#000000" text-anchor="start" style="animation:s21 11s linear infinite">reports</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 210" width="880" height="210" role="img" aria-label="To add passkey sign-in, a main agent starts twelve subagents in three waves, with one tool call for each. Four explore, four build and four check, side by side. Each is a Session of its own in the same Daemon, and its result comes back to the main agent as a message." font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
+<style>@media (prefers-reduced-motion:no-preference){@keyframes s0{0%,16.64%{opacity:1}17.6%,19.04%{opacity:.22}20%,100%{opacity:1}}@keyframes s1{0%,16.64%{opacity:1}17.6%,21.2%{opacity:.22}22.16%,100%{opacity:1}}@keyframes s2{0%,16.64%{opacity:1}17.6%,23.36%{opacity:.22}24.32%,100%{opacity:1}}@keyframes s3{0%,16.64%{opacity:1}17.6%,25.52%{opacity:.22}26.48%,100%{opacity:1}}@keyframes s4{0%,16.64%{opacity:1}17.6%,27.68%{opacity:.22}28.64%,100%{opacity:1}}@keyframes s5{0%,16.64%{opacity:1}17.6%,29.84%{opacity:.22}30.8%,100%{opacity:1}}@keyframes s6{0%,16.64%{opacity:1}17.6%,32%{opacity:.22}32.96%,100%{opacity:1}}@keyframes s7{0%,16.64%{opacity:1}17.6%,34.16%{opacity:.22}35.12%,100%{opacity:1}}@keyframes s8{0%,16.64%{opacity:1}17.6%,36.32%{opacity:.22}37.28%,100%{opacity:1}}@keyframes s9{0%,16.64%{opacity:1}17.6%,38.48%{opacity:.22}39.44%,100%{opacity:1}}@keyframes s10{0%,16.64%{opacity:1}17.6%,40.64%{opacity:.22}41.6%,100%{opacity:1}}@keyframes s11{0%,16.64%{opacity:1}17.6%,42.8%{opacity:.22}43.76%,100%{opacity:1}}@keyframes s12{0%,16.64%{opacity:1}17.6%,44.96%{opacity:.22}45.92%,100%{opacity:1}}@keyframes s13{0%,16.64%{opacity:1}17.6%,47.12%{opacity:.22}48.08%,100%{opacity:1}}@keyframes s14{0%,16.64%{opacity:1}17.6%,49.28%{opacity:.22}50.24%,100%{opacity:1}}@keyframes s15{0%,16.64%{opacity:1}17.6%,51.44%{opacity:.22}52.4%,100%{opacity:1}}@keyframes s16{0%,16.64%{opacity:1}17.6%,53.6%{opacity:.22}54.56%,100%{opacity:1}}@keyframes s17{0%,16.64%{opacity:1}17.6%,55.76%{opacity:.22}56.72%,100%{opacity:1}}@keyframes s18{0%,16.64%{opacity:1}17.6%,57.92%{opacity:.22}58.88%,100%{opacity:1}}@keyframes s19{0%,16.64%{opacity:1}17.6%,60.08%{opacity:.22}61.04%,100%{opacity:1}}@keyframes s20{0%,16.64%{opacity:1}17.6%,62.24%{opacity:.22}63.2%,100%{opacity:1}}@keyframes s21{0%,16.64%{opacity:1}17.6%,64.4%{opacity:.22}65.36%,100%{opacity:1}}@keyframes s22{0%,16.64%{opacity:1}17.6%,66.56%{opacity:.22}67.52%,100%{opacity:1}}@keyframes s23{0%,16.64%{opacity:1}17.6%,68.72%{opacity:.22}69.68%,100%{opacity:1}}@keyframes s24{0%,16.64%{opacity:1}17.6%,70.88%{opacity:.22}71.84%,100%{opacity:1}}@keyframes s25{0%,16.64%{opacity:1}17.6%,73.04%{opacity:.22}74%,100%{opacity:1}}@keyframes s26{0%,16.64%{opacity:1}17.6%,75.2%{opacity:.22}76.16%,100%{opacity:1}}@keyframes s27{0%,16.64%{opacity:1}17.6%,77.36%{opacity:.22}78.32%,100%{opacity:1}}@keyframes s28{0%,16.64%{opacity:1}17.6%,79.52%{opacity:.22}80.48%,100%{opacity:1}}@keyframes s29{0%,16.64%{opacity:1}17.6%,81.68%{opacity:.22}82.64%,100%{opacity:1}}@keyframes s30{0%,16.64%{opacity:1}17.6%,83.84%{opacity:.22}84.8%,100%{opacity:1}}@keyframes s31{0%,16.64%{opacity:1}17.6%,86%{opacity:.22}86.96%,100%{opacity:1}}@keyframes s32{0%,16.64%{opacity:1}17.6%,88.16%{opacity:.22}89.12%,100%{opacity:1}}@keyframes s33{0%,16.64%{opacity:1}17.6%,90.32%{opacity:.22}91.28%,100%{opacity:1}}}</style>
+<text x="0" y="16" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Main agent</text>
+<text x="98" y="16" font-size="14" fill="#666666" text-anchor="start">Add passkey sign-in</text>
+<rect x="452" y="4" width="14" height="14" rx="3.5" fill="#fddd00"/>
+<text x="473" y="16" font-size="13" fill="#000000" text-anchor="start">12 calls, one per subagent</text>
+<rect x="694" y="4" width="14" height="14" rx="3.5" fill="#00758d"/>
+<text x="715" y="16" font-size="13" fill="#000000" text-anchor="start">12 results come back</text>
+<rect x="0" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s0 12.5s linear infinite"/>
+<rect x="26" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s1 12.5s linear infinite"/>
+<rect x="52" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s2 12.5s linear infinite"/>
+<rect x="78" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s3 12.5s linear infinite"/>
+<rect x="104" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s4 12.5s linear infinite"/>
+<rect x="130" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s5 12.5s linear infinite"/>
+<rect x="156" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s6 12.5s linear infinite"/>
+<rect x="182" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s7 12.5s linear infinite"/>
+<rect x="208" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s8 12.5s linear infinite"/>
+<rect x="234" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s9 12.5s linear infinite"/>
+<rect x="260" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s10 12.5s linear infinite"/>
+<rect x="286" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s11 12.5s linear infinite"/>
+<rect x="312" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s12 12.5s linear infinite"/>
+<rect x="338" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s13 12.5s linear infinite"/>
+<rect x="364" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s14 12.5s linear infinite"/>
+<rect x="390" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s15 12.5s linear infinite"/>
+<rect x="416" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s16 12.5s linear infinite"/>
+<rect x="442" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s17 12.5s linear infinite"/>
+<rect x="468" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s18 12.5s linear infinite"/>
+<rect x="494" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s19 12.5s linear infinite"/>
+<rect x="520" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s20 12.5s linear infinite"/>
+<rect x="546" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s21 12.5s linear infinite"/>
+<rect x="572" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s22 12.5s linear infinite"/>
+<rect x="598" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s23 12.5s linear infinite"/>
+<rect x="624" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s24 12.5s linear infinite"/>
+<rect x="650" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s25 12.5s linear infinite"/>
+<rect x="676" y="34" width="22" height="22" rx="5.5" fill="#fddd00" style="animation:s26 12.5s linear infinite"/>
+<rect x="702" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s27 12.5s linear infinite"/>
+<rect x="728" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s28 12.5s linear infinite"/>
+<rect x="754" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s29 12.5s linear infinite"/>
+<rect x="780" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s30 12.5s linear infinite"/>
+<rect x="806" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s31 12.5s linear infinite"/>
+<rect x="832" y="34" width="22" height="22" rx="5.5" fill="#00758d" style="animation:s32 12.5s linear infinite"/>
+<rect x="858" y="34" width="22" height="22" rx="5.5" fill="#00add8" style="animation:s33 12.5s linear infinite"/>
+<path d="M11.0 61V189.0q0 6 6 6h4M37.0 61V70M63.0 61V70M89.0 61V70M11.0 70H89.0M11.0 117.0h10M11.0 143.0h10M11.0 169.0h10" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s3 12.5s linear infinite"/>
+<text x="27" y="94" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Explore</text>
+<text x="27" y="122" font-size="14" fill="#666666" text-anchor="start">Auth code</text>
+<rect x="130" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s5 12.5s linear infinite"/>
+<rect x="156" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s6 12.5s linear infinite"/>
+<path d="M182.0 117.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s7 12.5s linear infinite"/>
+<text x="27" y="148" font-size="14" fill="#666666" text-anchor="start">Callers</text>
+<rect x="130" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s5 12.5s linear infinite"/>
+<rect x="156" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s6 12.5s linear infinite"/>
+<rect x="182" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s7 12.5s linear infinite"/>
+<path d="M208.0 143.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s8 12.5s linear infinite"/>
+<text x="27" y="174" font-size="14" fill="#666666" text-anchor="start">API docs</text>
+<rect x="130" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s5 12.5s linear infinite"/>
+<rect x="156" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s6 12.5s linear infinite"/>
+<rect x="182" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s7 12.5s linear infinite"/>
+<rect x="208" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s8 12.5s linear infinite"/>
+<path d="M234.0 169.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s9 12.5s linear infinite"/>
+<text x="27" y="200" font-size="14" fill="#666666" text-anchor="start">Past issues</text>
+<rect x="130" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s5 12.5s linear infinite"/>
+<rect x="156" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s6 12.5s linear infinite"/>
+<rect x="182" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s7 12.5s linear infinite"/>
+<rect x="208" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s8 12.5s linear infinite"/>
+<rect x="234" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s9 12.5s linear infinite"/>
+<path d="M260.0 195.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s10 12.5s linear infinite"/>
+<path d="M297.0 61V189.0q0 6 6 6h4M323.0 61V70M349.0 61V70M375.0 61V70M297.0 70H375.0M297.0 117.0h10M297.0 143.0h10M297.0 169.0h10" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s14 12.5s linear infinite"/>
+<text x="313" y="94" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Build</text>
+<text x="313" y="122" font-size="14" fill="#666666" text-anchor="start">Database</text>
+<rect x="416" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s16 12.5s linear infinite"/>
+<rect x="442" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s17 12.5s linear infinite"/>
+<path d="M468.0 117.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s18 12.5s linear infinite"/>
+<text x="313" y="148" font-size="14" fill="#666666" text-anchor="start">Server API</text>
+<rect x="416" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s16 12.5s linear infinite"/>
+<rect x="442" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s17 12.5s linear infinite"/>
+<rect x="468" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s18 12.5s linear infinite"/>
+<path d="M494.0 143.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s19 12.5s linear infinite"/>
+<text x="313" y="174" font-size="14" fill="#666666" text-anchor="start">Web page</text>
+<rect x="416" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s16 12.5s linear infinite"/>
+<rect x="442" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s17 12.5s linear infinite"/>
+<rect x="468" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s18 12.5s linear infinite"/>
+<rect x="494" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s19 12.5s linear infinite"/>
+<rect x="520" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s20 12.5s linear infinite"/>
+<path d="M546.0 169.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s21 12.5s linear infinite"/>
+<text x="313" y="200" font-size="14" fill="#666666" text-anchor="start">Mobile app</text>
+<rect x="416" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s16 12.5s linear infinite"/>
+<rect x="442" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s17 12.5s linear infinite"/>
+<rect x="468" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s18 12.5s linear infinite"/>
+<rect x="494" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s19 12.5s linear infinite"/>
+<rect x="520" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s20 12.5s linear infinite"/>
+<rect x="546" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s21 12.5s linear infinite"/>
+<path d="M572.0 195.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s22 12.5s linear infinite"/>
+<path d="M609.0 61V189.0q0 6 6 6h4M635.0 61V70M661.0 61V70M687.0 61V70M609.0 70H687.0M609.0 117.0h10M609.0 143.0h10M609.0 169.0h10" fill="none" stroke="#fddd00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s26 12.5s linear infinite"/>
+<text x="625" y="94" font-size="15" fill="#000000" font-weight="600" text-anchor="start">Check</text>
+<text x="625" y="122" font-size="14" fill="#666666" text-anchor="start">Security</text>
+<rect x="702" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s27 12.5s linear infinite"/>
+<rect x="728" y="106" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s28 12.5s linear infinite"/>
+<path d="M754.0 117.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s29 12.5s linear infinite"/>
+<text x="625" y="148" font-size="14" fill="#666666" text-anchor="start">Unit tests</text>
+<rect x="702" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s27 12.5s linear infinite"/>
+<rect x="728" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s28 12.5s linear infinite"/>
+<rect x="754" y="132" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s29 12.5s linear infinite"/>
+<path d="M780.0 143.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s30 12.5s linear infinite"/>
+<text x="625" y="174" font-size="14" fill="#666666" text-anchor="start">UI tests</text>
+<rect x="702" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s27 12.5s linear infinite"/>
+<rect x="728" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s28 12.5s linear infinite"/>
+<rect x="754" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s29 12.5s linear infinite"/>
+<rect x="780" y="158" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s30 12.5s linear infinite"/>
+<path d="M806.0 169.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s31 12.5s linear infinite"/>
+<text x="625" y="200" font-size="14" fill="#666666" text-anchor="start">Docs</text>
+<rect x="702" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s27 12.5s linear infinite"/>
+<rect x="728" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s28 12.5s linear infinite"/>
+<rect x="754" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s29 12.5s linear infinite"/>
+<rect x="780" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s30 12.5s linear infinite"/>
+<rect x="806" y="184" width="22" height="22" rx="5.5" fill="#5dc9e2" style="animation:s31 12.5s linear infinite"/>
+<path d="M832.0 195.0h4.0q7 0 7-7V61m-5 6l5-6 5 6" fill="none" stroke="#00758d" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="animation:s32 12.5s linear infinite"/>
 </svg>

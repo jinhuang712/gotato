@@ -31,6 +31,7 @@ jobs:
       - name: check that the page and the figures are of the dataset
         run: |
           python3 scripts/bench_test.py
+          python3 scripts/bench_many_test.py
           python3 scripts/bench-charts.py --check
 
       - name: put the page on the branch site

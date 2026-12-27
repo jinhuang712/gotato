@@ -36,6 +36,11 @@ def is_own(item):
     return item["id"] == "gotato"
 
 
+def gotato(group):
+    """Give the item of Gotato in a group, wherever its readings place it."""
+    return next(item for item in group["items"] if is_own(item))
+
+
 def by_memory(group):
     """Order the items of a group by the memory it compares."""
     key = "peak_rss_mb" if "peak_rss_mb" in group["items"][0] else "footprint_mb"
@@ -111,6 +116,72 @@ def desktop(data):
     return _table(by_memory(data["desktop"]), columns, 3)
 
 
+def at_most(item):
+    """Give what a harness reads with the most Sessions."""
+    return item["points"][-1]
+
+
+def by_sessions(data):
+    """Order the harnesses by their memory with the most Sessions."""
+    return sorted(data["many"]["items"], key=lambda item: at_most(item)["footprint_mb"])
+
+
+def core(value):
+    """Write a share of one CPU core that a harness at work takes."""
+    return f"{value:.1f}%"
+
+
+def many(data):
+    """Many Sessions at work in each harness."""
+    items = [
+        {**item, **at_most(item)}
+        | {f"mb_{p['sessions']}": p["footprint_mb"] for p in item["points"]}
+        | {f"cpu_{p['sessions']}": p["cpu_pct"] for p in item["points"]}
+        for item in by_sessions(data)
+    ]
+    sizes = [point["sessions"] for point in data["many"]["items"][0]["points"]]
+    said = {size: f"{size} Session{'s' if size > 1 else ''}" for size in sizes}
+    columns = [*_named("Harness"), Column("It holds them in", _of("how"))]
+    for size in sizes:
+        columns.append(Column(said[size], _of(f"mb_{size}", mb), f"mb_{size}"))
+    columns.append(
+        Column(f"{sizes[-1]} sessions, MB per round", _each("runs_footprint", 0))
+    )
+    for size in sizes:
+        columns.append(Column(f"CPU, {size}", _of(f"cpu_{size}", core), f"cpu_{size}"))
+    columns.append(
+        Column(f"{sizes[-1]} sessions, CPU per round (%)", _each("runs_cpu", 1))
+    )
+    columns.append(Column(f"{sizes[-1]} at rest", _of("rest_mb", mb), "rest_mb"))
+    return _table(items, columns, 3)
+
+
+def milliseconds(value):
+    """Write a short time, with the half that a median of two readings may have."""
+    return f"{value * 1000:,.1f}".removesuffix(".0") + " ms"
+
+
+def by_start(data):
+    """Order the commands by their own time."""
+    return sorted(data["start"]["items"], key=lambda item: item["wall_s"])
+
+
+def start(data):
+    """Set out the own time of each command."""
+    runs = Column(
+        "Elapsed per run (ms)",
+        lambda item: " / ".join(f"{s * 1000:,.0f}" for s in item["runs_s"]),
+    )
+    columns = [
+        *_named("CLI"),
+        Column("Command", _of("invocation")),
+        Column("Elapsed", _of("wall_s", milliseconds), "wall_s"),
+        runs,
+        Column("CPU time", _of("cpu_s", milliseconds), "cpu_s"),
+    ]
+    return _table(by_start(data), columns, 3)
+
+
 def one_task(data):
     """One task through each command."""
     tokens = [
@@ -126,7 +197,7 @@ def one_task(data):
 def twelve_tasks(data):
     """12 tasks at once through each command."""
     items = by_memory(data["cli_dozen"])
-    base = next(item for item in items if is_own(item))["peak_rss_mb"]
+    base = gotato(data["cli_dozen"])["peak_rss_mb"]
     ratio = Column("vs Gotato", lambda item: times(item["peak_rss_mb"], base))
     refused = Column("Refused, each", _each("runs_refused", 0))
     columns = [*_named("CLI"), Column("Setup", _of("setup")), ratio, *COST, refused]

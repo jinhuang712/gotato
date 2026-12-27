@@ -8,12 +8,17 @@ figures that explain Gotato are drawn once and go to both. The site takes its
 logos from assets/ and the code of its quick start from the README. A second run
 changes nothing.
 
+The groups many and start are published whole or not at all. Until each
+harness in them has a version and every round, --take is the only mode that works.
+
 Usage: scripts/bench-charts.py            write the figures and the parts of the page
        scripts/bench-charts.py --readme   print the section of the README, for pmo
        scripts/bench-charts.py --check    fail when one of them is out of date
        scripts/bench-charts.py --take DIR put the readings of bench-compare.py in it
 """
 
+import collections
+import itertools
 import json
 import pathlib
 import statistics
@@ -22,7 +27,6 @@ import sys
 import bench_page
 import bench_readme
 from bench_figures import FIGURES
-from figure_board import board
 from figure_fit import fit
 from figure_handover import handover
 from figure_ink import DARK, LIGHT
@@ -33,23 +37,36 @@ DATA = ROOT / "site" / "data" / "benchmarks.json"
 README = ROOT / "README.md"
 PAGE = ROOT / "site" / "index.html"
 # The group of the dataset that each mode of bench-compare.py reads.
-GROUPS = {"cli": "cli_single", "dozen": "cli_dozen", "tui": "tui", "apps": "desktop"}
+GROUPS = {
+    "cli": "cli_single",
+    "dozen": "cli_dozen",
+    "tui": "tui",
+    "apps": "desktop",
+}
 # The logos of the site, which serves its own folder alone.
 LOGOS = (
+    "mygo.svg",
+    "mygo.LICENSE",
     "gotato-icon.svg",
     "gotato-icon-dark.svg",
     "gotato-logo-still.svg",
     "gotato-logo-dark-still.svg",
 )
 # The figures that hold no reading. All but the last move, and have a still twin.
-DRAWN = {"board": board, "handover": handover, "spawn": spawn, "fit": fit}
-STILL = ("board", "handover", "spawn")
+DRAWN = {"handover": handover, "spawn": spawn, "fit": fit}
+STILL = ("handover", "spawn")
 # What an item keeps of every round, and the number of a reading it comes from.
 RUNS = {
     "runs_rss": "peak_rss_mb",
     "runs_footprint": "footprint_mb",
     "runs_s": "wall_s",
     "runs_refused": "refused",
+    "runs_cpu": "cpu_pct",
+}
+# The groups that are published whole or not at all, and what they keep of a round.
+WHOLE = {
+    "many": ("runs_footprint", "runs_cpu"),
+    "start": ("runs_s",),
 }
 
 
@@ -84,12 +101,51 @@ def stale(data):
     return [str(path.relative_to(ROOT)) for path in old]
 
 
+def refuse_gaps(data):
+    """Stop when a group that is published whole does not hold every round."""
+    gaps = [
+        f"{name}: {item['name']} {gap}"
+        for name, kept in WHOLE.items()
+        for item in data[name]["items"]
+        if (gap := _gap(data[name], item, kept))
+    ]
+    if gaps:
+        ask = "measure these again, then run scripts/bench-charts.py --take DIR:"
+        raise SystemExit("\n".join([ask, *gaps]))
+
+
+def _gap(group, item, kept):
+    """Say why the readings of an item cannot be published, or nothing."""
+    if item.get("version", "") in ("", "preview"):
+        return "has no measured version"
+    first = group["items"][0]
+    if _sizes(item) != sorted(set(_sizes(first))):
+        return f"does not have each size of {first['name']} once, in order"
+    middle = _between if "runs_s" in kept else statistics.median_high
+    for point in item.get("points", [item]):
+        for runs in kept:
+            read = point.get(runs, [])
+            if len(read) != group["rounds"]:
+                return f"has {len(read)} of {group['rounds']} rounds in {runs}"
+            if point[RUNS[runs]] != middle(read):
+                return f"has a {RUNS[runs]} that is not the median of {runs}"
+    return None
+
+
+def _sizes(item):
+    return [point["sessions"] for point in item.get("points", [])]
+
+
 def take(data, folder):
     """Put the medians of the readings in folder into the dataset."""
     for mode, name in GROUPS.items():
         readings = folder / f"{mode}.jsonl"
         if readings.exists():
             _take_group(data[name], _rows(readings))
+    if (many := folder / "many.jsonl").exists():
+        _take_many(data["many"], _rows(many))
+    if (start := folder / "start.jsonl").exists():
+        _take_start(data["start"], _rows(start))
     alone = folder / "daemon.jsonl"
     if alone.exists():
         rows = _rows(alone)
@@ -106,19 +162,80 @@ def _take_group(group, rows):
         own = [row for row in rows if row["id"] == item["id"]]
         if not own:
             raise SystemExit(f"no reading of {item['name']}")
-        item.update(_medians(own, item.keys() & own[0].keys() - {"id", "version"}))
+        _take_item(item, own)
         item["version"] = own[0]["version"]
-        for runs in RUNS.keys() & item.keys():
-            item[runs] = [row[RUNS[runs]] for row in own]
     if "passed" in group:
         group["passed"] = sum(row["passed"] for row in rows)
 
 
-def _medians(rows, keys):
+def _take_item(item, rows):
+    """Put the median of the rows into an item, and what each of them read."""
+    item.update(_medians(rows, item.keys() & rows[0].keys() - {"id", "version"}))
+    for runs in RUNS.keys() & item.keys():
+        item[runs] = [row[RUNS[runs]] for row in rows]
+
+
+def _own(group, item, rows):
+    """Return the rows of an item, which are all of one version."""
+    own = [row for row in rows if row["id"] == item["id"]]
+    if not own:
+        raise SystemExit(f"no reading of {item['name']}")
+    versions = sorted({row["version"] for row in own})
+    if len(versions) > 1:
+        _refuse(group, item, f"has readings of versions {', '.join(versions)}")
+    return own
+
+
+def _each_once(group, item, rows, keys, wanted):
+    """Return the rows in the order of wanted, without omissions or duplicates."""
+    at = [tuple(map(row.get, keys)) for row in rows]
+    found, counts = dict(zip(at, rows, strict=True)), collections.Counter(at)
+    for one in [*wanted, *found]:
+        if counts[one] != (due := int(one in wanted)):
+            named = ", ".join(map("{} {}".format, keys, one))
+            why = f"has {counts[one]} usable readings of {named}, not {due}"
+            _refuse(group, item, why)
+    return [found[one] for one in wanted]
+
+
+def _refuse(group, item, why):
+    again = f"run {group['command']} again with an empty folder"
+    raise SystemExit(f"{item['name']} {why}; {again}")
+
+
+def _numbers(group):
+    return range(1, group["rounds"] + 1)
+
+
+def _take_many(group, rows):
+    """Take the readings of each harness, which has one for each size."""
+    for item in group["items"]:
+        wanted = list(itertools.product(_numbers(group), _sizes(item)))
+        own = _own(group, item, rows)
+        own = _each_once(group, item, own, ("round", "sessions"), wanted)
+        item.update(version=own[0]["version"], how=own[0]["how"])
+        for point in item["points"]:
+            size = point["sessions"]
+            _take_item(point, [row for row in own if row["sessions"] == size])
+
+
+def _take_start(group, rows):
+    """Take the readings of each command, which has one for each run."""
+    wanted = [(run,) for run in _numbers(group)]
+    for item in group["items"]:
+        own = _each_once(group, item, _own(group, item, rows), ("run",), wanted)
+        item.update(_medians(own, ("wall_s", "cpu_s"), _between))
+        item.update(version=own[0]["version"], runs_s=[row["wall_s"] for row in own])
+
+
+def _between(times):
+    """Take the median of times read to 1 ms, which may lie between two of them."""
+    return round(statistics.median(times), 4)
+
+
+def _medians(rows, keys, middle=statistics.median_high):
     """Take the middle of each number, whole when every reading is whole."""
-    return {
-        key: statistics.median_high(row[key] for row in rows) for key in sorted(keys)
-    }
+    return {key: middle(row[key] for row in rows) for key in sorted(keys)}
 
 
 def main():
@@ -126,11 +243,14 @@ def main():
     data = json.loads(_read(DATA))
     match sys.argv[1:]:
         case []:
+            refuse_gaps(data)
             for path, content in outputs(data):
                 path.write_text(content, encoding="utf-8")
         case ["--readme"]:
+            refuse_gaps(data)
             sys.stdout.write(bench_readme.section(data) + "\n")
         case ["--check"]:
+            refuse_gaps(data)
             if old := stale(data):
                 raise SystemExit(f"run scripts/bench-charts.py: {', '.join(old)}")
         case ["--take", folder]:

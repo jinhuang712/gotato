@@ -95,14 +95,14 @@ class Harness:
 
     id = ""
 
-    def __init__(self, homes, program=None):
-        """Give the harness a home of its own under homes."""
+    def __init__(self, homes, program=None, key=None):
+        """Give the harness a home of its own under homes, and a provider's key."""
         self.program = program or shutil.which(self.id)
         if not self.program:
             raise SystemExit(f"{self.id} is not on the PATH")
         self.home = homes / self.id
         self.home.mkdir()
-        self.key = provider_key()
+        self.key = key or provider_key()
 
     def version(self):
         """Ask the program for its version."""
@@ -172,9 +172,7 @@ class Gotato(Harness):
 
     def socket(self):
         """Wait for the Daemon's socket, and return its path."""
-        return wait_for(
-            lambda: next((self.home / ".gotato" / "run").glob("*.sock"), None)
-        )
+        return daemon_socket(self.home)
 
     @contextlib.contextmanager
     def server(self, log):
@@ -323,6 +321,11 @@ def wait_for(found):
             return answer
         time.sleep(0.05)
     raise TimeoutError(f"no answer within {READY_WITHIN_S} s")
+
+
+def daemon_socket(home):
+    """Wait for the socket of the Gotato Daemon of a home, and return its path."""
+    return wait_for(lambda: next((home / ".gotato" / "run").glob("*.sock"), None))
 
 
 def _url_in(log):
