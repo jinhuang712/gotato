@@ -153,7 +153,7 @@ Breaking HTTP change. The `message` of an error answer holds the reason alone. B
 
 Breaking: what is stored is read in its current form alone. A conversation of an earlier version still opens and goes on, and what it stored in another form shows blank:
 
-- a call that a stopped Daemon left with no result shows as failed, and no longer as interrupted;
+- a started call in a Run that an older Daemon already closed without a result shows as failed. On takeover of an open Run, the runtime stores an `interrupted` answer and the timeline can distinguish a started call from one that never ran;
 - a compaction that did not say how long it took shows no time;
 - a call of `mcp_search`, `call_tool` or `load_skill` shows no line of what it was for;
 - a conversation whose model names no provider is listed under that name;
@@ -198,7 +198,7 @@ Breaking: Session Scratchpad and attachment folders now use only the encoded Ses
 
 `harness/sandbox` now supports pluggable shell execution (`Executor`, optional `BackgroundExecutor`, `OutputSpiller`, and `io.Closer`) and `DisableShell` so deployments can omit shell tools or delegate commands to remote sandboxes without local `ScratchDir` or host subprocesses (dropping `bash` hints and macOS `sips` conversion when `DisableShell` is set, while keeping desktop tool specs byte-identical). Background and foreground process groups now stay tracked until descendants exit and escalate to `SIGKILL` cleanly without signaling reused PIDs. `harness/web` now allows omitting `Scratchpad` for diskless `web_fetch` truncation or supplying a custom `Spill` sink.
 
-Breaking Go API change. The optional adapter in `harness/cmd/mcp` replaces `harness.MCPServers` and `harness/mcppool`. Pass a `ToolProvider` in `harness.Config` or `local.Config` in place of `Config.MCP` or automatic local setup. `local.ServeDaemon` takes the provider between the directories and the log. The standalone and Desktop commands mount the adapter through `cli.Command.NewToolProvider`. The harness module and its tests no longer depend on the MCP SDK.
+Breaking Go API change. The optional adapter in `harness/cmd/mcp` replaces `harness.MCPServers` and `harness/mcppool`. Pass a `ToolProvider` in `harness.Config` or `local.Config` in place of `Config.MCP` or automatic local setup. `local.ServeDaemon` takes the provider between the directories and the log. The standalone and Desktop commands mount the adapter through `cli.Command.NewToolProvider`. The harness module and its tests no longer depend on the MCP SDK. `harness/cmd` is a separate module. The `harness` library tag does not include the `gotato` command or its optional MCP adapter. Build them from the matching checkout.
 
 A detached schedule now keeps its parent conversation's disabled MCP servers after the parent is deleted, including across Daemon restarts. `NoticeMCPServers` now also announces when an MCP server connects, fails, changes its listed tools, stops while idle, or when a server check discovers a configuration edit (leaving read-only listing silent and caller-canceled listings from marking a server failed).
 
