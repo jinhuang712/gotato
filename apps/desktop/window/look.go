@@ -68,12 +68,12 @@ const (
 	alphaStateLight = 0.10
 	alphaStateDark  = 0.13
 	// alphaFound and alphaFoundNow are the ground of a match of the find
-	// field and of its current match, in the amber of warn, in each
-	// appearance.
-	alphaFoundLight    = 0.16
-	alphaFoundNowLight = 0.34
-	alphaFoundDark     = 0.20
-	alphaFoundNowDark  = 0.40
+	// field and of its current match, in an amber of its own in each
+	// appearance: weak enough for every color of code to be read on it.
+	alphaFoundLight    = 0.20
+	alphaFoundNowLight = 0.40
+	alphaFoundDark     = 0.14
+	alphaFoundNowDark  = 0.23
 )
 
 // look is the colors every view draws with. The window is one ground: the
@@ -121,7 +121,10 @@ func lightLook() *look {
 	l.solid, l.onSolid = s.Hex("#1a1a1b"), s.Hex("#ffffff")
 	l.glint = s.Hex("#ffffff").Alpha(0)
 	l.warn = s.Hex("#7e6639")
-	l.found, l.foundNow = l.warn.Alpha(alphaFoundLight), l.warn.Alpha(alphaFoundNowLight)
+	// Warn is dark, and grays what lies under small text: a mark is a lighter
+	// shade of its hue.
+	amber := s.Hex("#e6c78c")
+	l.found, l.foundNow = amber.Alpha(alphaFoundLight), amber.Alpha(alphaFoundNowLight)
 	// Small text needs a darker shade than the grounds, which it would gray.
 	l.running, l.ok, l.bad = s.Hex("#4b6889"), s.Hex("#4b7041"), s.Hex("#a34a4f")
 	l.runningSoft, l.okSoft, l.badSoft = s.Hex("#517094").Alpha(alphaStateLight), s.Hex("#55804a").Alpha(alphaStateLight), s.Hex("#b2565b").Alpha(alphaStateLight)
@@ -144,7 +147,9 @@ func darkLook() *look {
 	l.solid, l.onSolid = s.Hex("#f2f2f2"), s.Hex("#111111")
 	l.glint = s.Hex("#ffffff").Alpha(alphaGlint)
 	l.warn = s.Hex("#c9ac7e")
-	l.found, l.foundNow = l.warn.Alpha(alphaFoundDark), l.warn.Alpha(alphaFoundNowDark)
+	// Warn is pale, and looks gray where it is weak: a mark is a deeper amber.
+	amber := s.Hex("#c98a1e")
+	l.found, l.foundNow = amber.Alpha(alphaFoundDark), amber.Alpha(alphaFoundNowDark)
 	l.running, l.ok, l.bad = s.Hex("#96b4d9"), s.Hex("#9cbf93"), s.Hex("#dc8d92")
 	l.runningSoft, l.okSoft, l.badSoft = l.running.Alpha(alphaStateDark), l.ok.Alpha(alphaStateDark), l.bad.Alpha(alphaStateDark)
 	l.parts = [partCount]s.Color{

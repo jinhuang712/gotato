@@ -14,7 +14,7 @@ import (
 )
 
 // This file draws what an unfolded call returned at the verbose level, as a
-// code editor shows a file, its code in the one ink of the replies' code
+// code editor shows a file, its code in the colors of the replies' code
 // blocks.
 
 // editorLines is the most lines of a result an unfolded call shows at the
