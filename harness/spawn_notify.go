@@ -34,7 +34,6 @@ func (h *Harness) deliver(one *report, status core.RunStatus, reply string) {
 		return
 	}
 	// [CONCURRENCY] two Daemons can find the same report, so only one checks the mark and attempts delivery at a time.
-	// A queued report is marked later, when the parent reads it.
 	defer unlock()
 	helper := h.reporterFacts(one.helper)
 	switch {
