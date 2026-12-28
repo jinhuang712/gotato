@@ -20,6 +20,7 @@ var cliCommands = map[string]func(cliCall) bool{
 	"daemon":    cliRefused,
 	"rules":     cliRefused,
 	"run":       cliRefused,
+	"schedule":  cliAllowedList,
 	"session":   cliAllowedSession,
 	"status":    cliAllowedAlone,
 	"task":      cliAllowedList,
@@ -68,7 +69,8 @@ func cliAllowedHelp(args []string) bool {
 		switch strings.Join(help[:len(help)-1], " ") {
 		case "session", "session list", "session show", "session events", "session context", "session message",
 			"config", "config list", "config get", "config set", "config reset",
-			"config models", "config providers", "config mcp", "status", "version", "workspace", "task":
+			"config models", "config providers", "config mcp", "status", "version", "workspace", "task",
+			"schedule", "schedule list", "schedule cancel":
 			return true
 		}
 	}

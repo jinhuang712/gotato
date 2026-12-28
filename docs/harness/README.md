@@ -27,7 +27,7 @@ Supply API keys through stdin with `gotato config providers key set PROVIDER < k
 
 Start with `gotato --help` for a build-specific index. Use `gotato session message --help` or `gotato help session message --json` for a single operation. The root JSON catalog (`gotato --help --json`) describes prompt options, input and output, and lists management commands. Leaf JSON includes arguments, defaults, effects, examples and the fields to read back. `io.stdout.selectors: []` means the operation has a fixed output format. Management queries such as `gotato session list` already return JSON. Invalid usage points to the nearest help topic and may give a safe `suggest_argv` without the executable.
 
-Put flags before prompt words. For literal switch-like text use `gotato -- "task" --flag` or stdin. The first word selects management when it is `session`, `config`, `task`, `workspace`, `status`, `version`, `help` or the service entry point `daemon`. Use `gotato -- "session"` for literal text. A bare terminal invocation prints help. Pipe a prompt, use a single `-`, or pass `--prompt-file FILE`. For several prompts in order, pass a JSON array of strings with `--prompts FILE`. Both file flags accept `-` for stdin. Repeat `-f PATH` to attach files, images or folders to the first prompt. `-C DIR` sets the base for relative paths.
+Put flags before prompt words. For literal switch-like text use `gotato -- "task" --flag` or stdin. The first word selects management when it is `session`, `config`, `task`, `schedule`, `workspace`, `status`, `version`, `help` or the service entry point `daemon`. Use `gotato -- "session"` for literal text. A bare terminal invocation prints help. Pipe a prompt, use a single `-`, or pass `--prompt-file FILE`. For several prompts in order, pass a JSON array of strings with `--prompts FILE`. Both file flags accept `-` for stdin. Repeat `-f PATH` to attach files, images or folders to the first prompt. `-C DIR` sets the base for relative paths.
 
 ### Resume or steer
 
@@ -46,6 +46,12 @@ To pause work in progress, use `gotato session pause ID` and check `gotato sessi
 An idle conversation created by either client accepts `--resume ID` (`-r`) from any directory. `--continue` (`-c`) selects the newest top-level session in the chosen directory. Use `gotato session history ID` to list runs and entry numbers, then fork at an entry (`--at SEQ`, including mid-Run steps) or before a message (`--before MSG`) with either `gotato session fork` or `--resume ID --fork`. A fork copies history and shares files by default; pass `--cd DIR` (`-C`, with `--resume` or `session fork`) to set the forked session's workspace and `--title TEXT` to name the fork. A temporary session (`--temporary`) is gone when the process exits. The bundled build can add `--desktop` to a persistent prompt. `gotato session open ID` shows existing work without submitting a message.
 
 For a busy session, use `gotato session message "$id" --kind steer "Focus on tests"` at the next turn or `--kind follow_up` at settlement. Both start work if idle. `--kind interrupt` requires an active run. Inspect `queued` and the optional `message_id` before withdrawing an instruction. Read history with `gotato session events "$id" --limit 20`. Page with the last event number in `--after` while the record epoch stays the same.
+
+### Manage schedules
+
+Run `gotato schedule list` to see the schedule IDs, next runs and last results. Use `gotato schedule cancel ID` to remove a schedule. A run already in progress continues. Stop that run separately with `gotato session stop SESSION_ID`.
+
+A temporary conversation ends with the command. If it still has active schedules or running detached sessions, the command prints a warning on stderr. Omit `--temporary` to keep them running.
 
 ### Consume output
 

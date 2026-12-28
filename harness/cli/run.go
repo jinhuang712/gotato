@@ -83,12 +83,7 @@ func (inv invocation) follow(ctx context.Context, o *options) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() {
-		if o.temporary {
-			inv.sayDropped(ctx, c)
-		}
-		err = errors.Join(err, closeHarness())
-	}()
+	defer func() { err = errors.Join(err, closeHarness()) }()
 	inv.sayProblems(ctx, c, o.workspace)
 	session, after, err := sessionFor(ctx, c, o)
 	if err != nil {
@@ -118,14 +113,21 @@ func (inv invocation) follow(ctx context.Context, o *options) (err error) {
 // open reaches the harness the options ask for: the Daemon, or a harness of
 // this process that keeps nothing. The function it returns closes what open
 // started.
-func (cmd Command) open(ctx context.Context, o *options) (*client.Client, func() error, error) {
+func (inv invocation) open(ctx context.Context, o *options) (*client.Client, func() error, error) {
 	if o.temporary {
 		home, err := homeDir()
 		if err != nil {
 			return nil, nil, err
 		}
 		global := local.DirsOf(home).Global
-		return serve(local.Config{GlobalDir: global, ToolProvider: cmd.toolProvider(global)})
+		c, closeHarness, err := serve(local.Config{GlobalDir: global, ToolProvider: inv.toolProvider(global)})
+		if err != nil {
+			return nil, nil, err
+		}
+		return c, func() error {
+			inv.sayDropped(ctx, c)
+			return closeHarness()
+		}, nil
 	}
 	c, err := connect(ctx)
 	return c, func() error { return nil }, err

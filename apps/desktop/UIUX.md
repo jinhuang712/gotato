@@ -27,8 +27,8 @@ UI and UX
 │   └── 🟨 3.7 State: Composer and sub-agent — State machine for attachment handling, edits/rewinds, forks, and sub-agent navigation.  [state-composer-and-sub-agent]
 ├── ✅ 4 S4 Full 3-pane workbench — Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.  [screen-workbench]
 │   ├── ✅ 4.1 Speed card (tok/s and TTFT) — Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.  [part-speed-card]
-│   ├── 🟨 4.2 State: Client-Daemon lifecycle — State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.  [state-client-daemon]
-│   └── 🟨 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
+│   ├── ✅ 4.2 State: Client-Daemon lifecycle — State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.  [state-client-daemon]
+│   └── ✅ 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
 ├── ✅ 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.  [screen-settings]
 │   ├── ✅ 6.1 Settings: Models and providers — Providers and models page with catalog discovery, API key/sign-in setup, compaction thresholds, and defaults.  [screen-settings-models]
@@ -422,7 +422,7 @@ A moving G beside live work, still tool icons, ProgressCard, QueueBar and interr
 
 **Covered by** (3):
 
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state
+- ✅ Close or upgrade the window mid-Run and reattach without losing state
 - ✅ First start: connect a model and send the first prompt
 - ✅ Everyday coding: attach files, steer, interrupt, or rewind a Run
 
@@ -725,7 +725,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 
 **Covered by** (5):
 
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state
+- ✅ Close or upgrade the window mid-Run and reattach without losing state
 - ⬜ Launch a quick isolated Session for a side question
 - ✅ Inspect what the model sees: context parts, compactions, cost, cache, and speed
 - ✅ Connect MCP servers and tweak appearance without restarting active Runs
@@ -810,9 +810,11 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 <a id="state-client-daemon"></a>
 ### 4.2 State: Client-Daemon lifecycle
 
-`state-client-daemon` · 🟨 building · P2 · state
+`state-client-daemon` · ✅ verified · P2 · state
 
 State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.
+
+**Proof**: 2026-12-28, TestAClientKeepsTheDaemon, TestServeAnswersAndEndsWhenIdle, TestADrainEndsAStreamAfterItsRun, TestReattachMidReply and TestAnUpgradeLeavesTheRunToTheOldDaemon passed under the race detector. The upgrade uses two real local Daemons and an offscreen window.
 
 **Files** (1):
 
@@ -824,14 +826,16 @@ State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle
 
 **Covered by** (1):
 
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state
+- ✅ Close or upgrade the window mid-Run and reattach without losing state
 
 <a id="state-session-lifecycle"></a>
 ### 4.3 State: Session lifecycle and Set Aside
 
-`state-session-lifecycle` · 🟨 building · P2 · state
+`state-session-lifecycle` · ✅ verified · P2 · state
 
 State machine for Session residency, automatic Set Aside, and lazy disk reload.
+
+**Proof**: 2026-12-28, TestAnIdleSessionLeavesMemoryAndComesBackWhole and TestSessionsAreKeptAcrossRestarts passed under the race detector. They verify idle eviction, transcript restoration, and reopening after restarting the service.
 
 **Files** (1):
 
@@ -843,7 +847,7 @@ State machine for Session residency, automatic Set Aside, and lazy disk reload.
 
 **Covered by** (1):
 
-- 🟨 Close or upgrade the window mid-Run and reattach without losing state
+- ✅ Close or upgrade the window mid-Run and reattach without losing state
 
 ---
 

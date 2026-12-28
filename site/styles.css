@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* The words stand over the window, which has the whole width: it is what there is to see. */
 .slogans { font-size: clamp(1.1rem, 3.4vw, 1.62rem); font-weight: 500; line-height: 1.34; letter-spacing: -.025em; }
 .slogans a { display: block; width: fit-content; text-decoration: none; }
-.slogans a:hover { text-decoration: underline; text-decoration-color: var(--own); }
+.slogans a:where(:hover) { text-decoration: underline; text-decoration-color: var(--own); }
 .slogans h1 { margin-bottom: .22em; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 30rem); gap: 48px 64px; align-items: center; padding-block: 48px 0; }
 #desktop { grid-column: 1 / -1; min-width: 0; }

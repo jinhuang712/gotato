@@ -398,6 +398,8 @@ Prompt input accepts arguments, pipes, files, attachments and batches. Preview w
 
 `gotato config scenarios list`, `set NAME` and `remove NAME` read and change what a conversation spawned for a kind of work runs on. `set` keeps what its flags do not name.
 
+Use `gotato schedule list` to inspect schedules and `gotato schedule cancel ID` to cancel future runs. The command now reserves the first word `schedule`. Use `gotato -- schedule a meeting` to send those words as a prompt. A temporary conversation warns on stderr about active schedules and detached sessions that will stop on exit.
+
 The command waits for the background helpers its conversation started with `spawn` and `mode="notify"`, and prints the Runs their reports lead to; the next prompt of a batch waits as well. Before, it exited at the end of the first Run and the reports were lost. `SessionInfo` has `helpers`, the count of reports still on their way to a conversation. A detached conversation and a schedule are not waited for.
 
 A Run that does not complete says why: the event that ends it carries what its error said, as `error`, and the command's own error repeats it, so a request a provider refused shows the provider's answer. Before, both gave the code `model_failure` alone.

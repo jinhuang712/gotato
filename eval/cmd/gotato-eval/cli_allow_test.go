@@ -9,6 +9,7 @@ func TestCLIAdmission(t *testing.T) {
 		{"--json-errors", "session", "list", "--json"},
 		{"--help", "config", "providers", "sign-in"},
 		{"session", "list", "--dir", "."},
+		{"schedule", "list"}, {"schedule", "cancel", "--help"},
 		{"--format=json", "-o", "answer.txt", "write the receipt"},
 		{"--prompt-file", "-"},
 		{"--", "--desktop"}, // literal prompt text
@@ -36,6 +37,7 @@ func TestCLIAdmission(t *testing.T) {
 		{"run", "--desktop", "hello"},
 		{"rules", "delete", "no-emoji", "--scope", "workspace", "--dir", "/outside"},
 		{"rules", "list"},
+		{"schedule", "cancel", "id"}, {"schedule", "cancel", "id", "--help"},
 		{"--json", "rules"},
 		{"a-later-command", "delete", "it"},
 		{"hello", "--model", "anthropic/haiku"},
