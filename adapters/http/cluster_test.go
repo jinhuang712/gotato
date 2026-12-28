@@ -42,6 +42,8 @@ type killStore struct {
 	store.Liveness
 
 	dead atomic.Bool
+	// beating is held during a renewal, and while the member dies.
+	beating sync.Mutex
 }
 
 func (s *killStore) store() store.Store { return store.Store{Records: s, Liveness: s} }
@@ -82,10 +84,28 @@ func (s *killStore) Log(ctx context.Context, id string, after uint64, limit int)
 }
 
 func (s *killStore) Beat(ctx context.Context, row store.InstanceRow, ttl time.Duration) error {
+	s.beating.Lock()
+	defer s.beating.Unlock()
 	if err := s.alive(); err != nil {
 		return err
 	}
 	return s.Liveness.Beat(ctx, row, ttl)
+}
+
+// die ends the member: every call fails from now on, and the Liveness row of
+// instance, its name, is left as the last renewal of a dead process leaves it:
+// alive for a while, and then expired by the store's clock.
+func (s *killStore) die(instance string) error {
+	// [CONCURRENCY] a renewal on its way ends first, so it cannot make the dead member's row live for its whole TTL again.
+	s.beating.Lock()
+	defer s.beating.Unlock()
+	s.dead.Store(true)
+	err := s.Liveness.Beat(context.Background(), store.InstanceRow{ID: instance}, deadRowTTL)
+	// [LIVENESS] a row that expired already is as dead as the takeover needs it.
+	if errors.Is(err, store.ErrExpired) {
+		return nil
+	}
+	return err
 }
 
 // member is one Runner behind its own HTTP server.
@@ -109,22 +129,15 @@ type cluster struct {
 	mu        sync.Mutex
 }
 
-// clusterLiveness keeps every member's row alive through a late renewal.
-// victimLiveness is for the member a test kills, whose row must expire for
-// another member to take its Sessions over.
-var (
-	clusterLiveness = host.Heartbeat{TTL: 5 * time.Second, Wait: 5 * time.Second}
-	victimLiveness  = host.Heartbeat{TTL: 300 * time.Millisecond, Wait: 5 * time.Second}
-)
+// clusterLiveness keeps every member's row alive through a late renewal, the
+// one a test kills among them: until then it serves as the others do. A Runner
+// refuses a write once its last renewal is older than 4/5 of the TTL, which a
+// loaded machine reaches with 5 seconds. No test waits for this TTL to pass.
+var clusterLiveness = host.Heartbeat{TTL: time.Minute, Wait: 5 * time.Second}
 
-// lastIsVictim gives the last of n instances the short Liveness TTL.
-func lastIsVictim(n int) func(i int, cfg *host.Config) {
-	return func(i int, cfg *host.Config) {
-		if i == n-1 {
-			cfg.Heartbeat = victimLiveness
-		}
-	}
-}
+// deadRowTTL is how long the row of a killed member is still alive: the others
+// wait for it to expire before they take its Sessions over.
+const deadRowTTL = 300 * time.Millisecond
 
 // newCluster starts n instances over one new store, each serving every task as
 // an Agent, and the hashing proxy in front of them.
@@ -199,11 +212,15 @@ func (c *cluster) coin() bool {
 	return c.random.IntN(2) == 0
 }
 
-// kill makes a member die: its store fails every call, and its server stops
-// answering. The proxy learns it by the refused connection.
+// kill makes a member die: its store fails every call, its row is about to
+// expire, and its server stops answering. The proxy learns it by the refused
+// connection.
 func (c *cluster) kill(in *member) {
+	c.t.Helper()
 	in.killed.Store(true)
-	in.store.dead.Store(true)
+	if err := in.store.die(in.name); err != nil {
+		c.t.Fatal(err)
+	}
 	// Stop accepting first, so a request that dials now is refused, as the
 	// proxy retries, and not accepted and then reset.
 	_ = in.server.Listener.Close()

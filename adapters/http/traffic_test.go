@@ -123,7 +123,7 @@ func TestConcurrentMessagesToOneSessionAreNeverInterleaved(t *testing.T) {
 func TestKilledInstanceMidTrafficLosesOnlyTheStepInFlight(t *testing.T) {
 	model := &holdModel{gate: make(chan struct{}), started: make(chan struct{}, 1)}
 	task := reftasks.Task{Name: "echo", Model: model, Prompts: []string{"x"}}
-	c := newCluster(t, 3, []reftasks.Task{task}, 11, lastIsVictim(3))
+	c := newCluster(t, 3, []reftasks.Task{task}, 11)
 	openAtEnd(t, model.gate)
 	victim := c.instances[2]
 	// A Session that hashes to the victim: the proxy will clusterSend it there first.
@@ -158,7 +158,7 @@ func TestKilledInstanceMidTrafficLosesOnlyTheStepInFlight(t *testing.T) {
 	go func() {
 		lost <- clusterSend(t, victim.server.URL, clusterCall{http.MethodPost, "/v1/sessions/" + target + "/runs", map[string]any{"prompt": "hold"}, target})
 	}()
-	<-model.started
+	testkit.Receive(t, "the held Run to start", model.started)
 	c.kill(victim)
 	if r := <-lost; r.status == http.StatusOK {
 		t.Fatalf("the Run the victim was holding answered 200: %s", r.body)

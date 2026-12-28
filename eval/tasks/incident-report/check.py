@@ -5,10 +5,20 @@ import sys
 SECTIONS = ["summary", "timeline", "cause", "impact", "follow-ups"]
 WANT = {
     "timeline": ["13:55", "14:02", "14:05", "14:31", "14:49"],
-    "cause": ["pool", "20", "4.2.0"],
+    "cause": ["pool", "4.2.0"],
     "impact": ["412", "47"],
     "follow-ups": ["priya", "tomas", "wen"],
 }
+# The pool size, 20, where the words beside it say that it is one. START and END
+# keep out a part of a date, a time, a version or a longer number.
+START = r"(?<![\w.,:/-])"
+END = r"(?!\w| ?%|[.,:/-]\d| (?:minutes?|seconds?|orders?|requests?)\b)"
+POOL_SIZE = "|".join([
+    r"size[ =:|(]*20" + END,
+    r"(?:pool|size)(?: was)?(?: lowered| reduced| cut| set)? (?:of|was|is|to|at) (?:only |just )?20" + END,
+    START + r"50(?: connections)?(?: down)? ?(?:to|->|→|\|) ?20" + END,
+    START + r"20(?: (?:database |db )?connections|[-‑]connection)\b",
+])
 
 try:
     text = open("report.md").read()
@@ -29,6 +39,9 @@ failed = False
 for key, facts in WANT.items():
     body = found[key].lower()
     missing = [fact for fact in facts if fact not in body]
+    # Without the marks of bold and code, and on one line.
+    if key == "cause" and not re.search(POOL_SIZE, " ".join(re.sub(r"[*_`]", "", body).split())):
+        missing.append("20")
     if missing:
         print("FAIL: %s lacks %s" % (key, missing))
         failed = True

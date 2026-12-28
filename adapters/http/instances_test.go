@@ -155,11 +155,7 @@ func TestRandomInstancesGiveWhatOneInstanceGives(t *testing.T) {
 	tasks := reftasks.ReferenceTasks()
 	for _, kill := range []bool{false, true} {
 		t.Run(fmt.Sprintf("killed=%v", kill), func(t *testing.T) {
-			var adjust []func(i int, cfg *host.Config)
-			if kill {
-				adjust = append(adjust, lastIsVictim(3))
-			}
-			c := newCluster(t, 3, tasks, 17, adjust...)
+			c := newCluster(t, 3, tasks, 17)
 			const perTask = 2
 			var plans []sessionPlan
 			for _, task := range tasks {
