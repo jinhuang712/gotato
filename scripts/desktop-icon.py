@@ -304,14 +304,14 @@ def share_card() -> str:
     """Use the same headline and supporting lines as the project page."""
     lines = slogans((ROOT / "README.md").read_text(encoding="utf-8"))
     supporting = "".join(
-        f'<text x="108" y="{360 + row * 60}">{escape(line)}</text>'
+        f'<text x="108" y="{346 + row * 52}">{escape(line)}</text>'
         for row, line in enumerate(lines[1:])
     )
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">'
         f'<rect width="1200" height="630" fill="{DARK["bottom"]}"/>'
         f'<g transform="translate(94 60) scale(1.46)">{logo(DARK, still=True)}</g>'
-        f'<g font-family="Helvetica Neue" font-size="47" fill="{DARK["ring"]}">'
+        f'<g font-family="Helvetica Neue" font-size="43" fill="{DARK["ring"]}">'
         f'<text x="104" y="282" font-size="78" font-weight="bold" '
         f'fill="{DARK["wordmark"]}">{escape(lines[0])}</text>'
         f"{supporting}</g></svg>"

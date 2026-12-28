@@ -9,7 +9,7 @@
 </picture>
 </p>
 
-## Agent as a Service.<br>Subagents as a Tool Call.<br>Durable on Day One.<br>One Harness. Every Platform.<br>One Language. One Binary.
+## Agent as a Service.<br>Shared Resources as a Service.<br>Subagents as a Tool Call.<br>Durable on Day One.<br>One Harness, Every Platform.<br>One Language. One Binary.
 
 Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a shared Harness and a native macOS Desktop built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt="">&nbsp;MyGo</a>.
 
@@ -36,7 +36,7 @@ Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a sh
 </picture>
 </p>
 
-**One Harness. Every Platform.** The same Go harness runs headless on a server and behind Desktop on macOS. On your Mac, start a task with the [bundled CLI](apps/desktop/README.md#switch-between-the-terminal-and-the-window) and steer it from the window.
+**One Harness, Every Platform.** The same Go harness runs headless on a server and behind Desktop on macOS. On your Mac, start a task with the [bundled CLI](apps/desktop/README.md#switch-between-the-terminal-and-the-window) and steer it from the window.
 
 **Durable on Day One.** Keep conversations in your own store. Each step is saved before the next begins. If an instance stops, another can resume the session. The store rejects late writes from the previous owner.
 
@@ -49,7 +49,9 @@ Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a sh
 </picture>
 </p>
 
-**Subagents as a Tool Call.** Each `spawn` call delegates one task. In this example, 12 subagents explore, build and test passkey sign-in. They share one daemon and report back to the original session.
+**Shared Resources as a Service.** The harness runs new sessions in the same Go process. Each session keeps its own history and builds its own context. Sessions share tool services and the sandbox, and can reuse a single MCP connection to the same server.
+
+**Subagents as a Tool Call.** Each `spawn` call gives one task to a subagent in a separate session. By default, the subagent’s final reply becomes the tool result. Here, 12 subagents work in three groups to add passkey sign-in.
 
 <p>
 <picture>

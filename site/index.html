@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- made: brand-meta --><title>Gotato · Agent as a Service.</title>
 <meta property="og:title" content="Gotato · Agent as a Service.">
-<meta property="og:description" content="Subagents as a Tool Call. Durable on Day One. One Harness. Every Platform. One Language. One Binary.">
-<meta property="og:image:alt" content="Gotato. Agent as a Service. Subagents as a Tool Call. Durable on Day One. One Harness. Every Platform. One Language. One Binary."><!-- /made -->
+<meta property="og:description" content="Shared Resources as a Service. Subagents as a Tool Call. Durable on Day One. One Harness, Every Platform. One Language. One Binary.">
+<meta property="og:image:alt" content="Gotato. Agent as a Service. Shared Resources as a Service. Subagents as a Tool Call. Durable on Day One. One Harness, Every Platform. One Language. One Binary."><!-- /made -->
 <meta name="description" content="从模型调用到原生桌面，一套轻量的纯 Go Agent 栈。">
 <link rel="canonical" href="https://project.huangjin.online/gotato/">
 <meta property="og:type" content="website">
@@ -64,9 +64,10 @@
   <section class="hero wrap">
     <div class="slogans" lang="en">
       <h1><!-- made: service -->Agent as a Service.<!-- /made --></h1>
+      <a href="#resources"><!-- made: resources -->Shared Resources as a Service.<!-- /made --></a>
       <a href="#parallel"><!-- made: subagents -->Subagents as a Tool Call.<!-- /made --></a>
       <a href="#how"><!-- made: durable -->Durable on Day One.<!-- /made --></a>
-      <a href="#handoff"><!-- made: harness -->One Harness. Every Platform.<!-- /made --></a>
+      <a href="#handoff"><!-- made: harness -->One Harness, Every Platform.<!-- /made --></a>
       <a href="#desktop"><!-- made: binary -->One Language. One Binary.<!-- /made --></a>
     </div>
     <div class="pitch">
@@ -215,9 +216,15 @@
     </div>
   </section>
 
+  <section id="resources" class="wrap">
+    <h2 lang="en"><!-- made: resources -->Shared Resources as a Service.<!-- /made --></h2>
+    <p class="intro"><span class="zh">新会话在已有的 Go 进程里运行。每个会话独立保存记录、构建上下文，工具服务和沙箱由 Harness 统一管理。</span><span class="en">New sessions run in the same Go process. Each session keeps its own history and builds its own context. The harness manages tool services and the sandbox across sessions.</span></p>
+    <p class="intro"><span class="zh">例如，12 个会话查询同一个工单系统时，可以共用一条 MCP 连接。</span><span class="en">For example, 12 sessions can query the same issue tracker over one MCP connection.</span></p>
+  </section>
+
   <section id="parallel" class="wrap">
     <h2 lang="en"><!-- made: subagents -->Subagents as a Tool Call.<!-- /made --></h2>
-    <p class="intro"><span class="zh">主 Agent 通过一次 <code>spawn</code> 调用把任务交给一个子 Agent。默认的 <code>wait</code> 模式会把它的回复作为这次工具调用的结果返回。</span><span class="en">One <code>spawn</code> call gives one subagent a job. In the default <code>wait</code> mode, its reply is the tool result.</span></p>
+    <p class="intro"><span class="zh">主 Agent 调用一次 <code>spawn</code>，就能把一个任务交给独立会话中的子 Agent。默认的 <code>wait</code> 模式会把子 Agent 的最终回复作为工具结果返回。</span><span class="en">Each <code>spawn</code> call gives one task to a subagent in a separate session. In the default <code>wait</code> mode, the subagent’s final reply becomes the tool result.</span></p>
 
     <div class="scroll" tabindex="0" role="region" aria-label="An agent and its sub-agents">
       <!-- made: spawn --><svg preserveAspectRatio="xMinYMin" viewBox="0 0 880 380" class="moves" aria-hidden="true">
@@ -398,7 +405,7 @@
 </svg>
 <p class="unseen"><span class="zh">以添加通行密钥登录为例，主 Agent 调用工具 spawn，prompt 是“查找通行密钥的调用方”，mode 为默认的 wait。子 Agent 在独立会话里完成任务，回复“找到 3 个调用方”作为这次调用的结果返回主 Agent。整个工作有十二个任务，所以要调用十二次 spawn，每次对应一个子 Agent。探索：通行密钥调用方、登录代码、接口文档、历史问题。实现：数据库、服务端、网页、移动端。验证：安全审查、单元测试、界面测试、文档。</span><span class="en">To add passkey sign-in, the main agent calls the tool spawn with the prompt “Find passkey callers”. The mode is wait, the default. A subagent does the job in a Session of its own, and its reply, “Found 3 callers”, comes back to the main agent as the result of that same call. The whole job has twelve tasks, so it takes twelve spawn calls, one for each subagent. Explore: Passkey callers, Auth code, API docs, Past issues. Build: Database, Server, Web page, Mobile app. Check: Security, Unit tests, UI tests, Docs.</span></p><!-- /made -->
     </div>
-    <p class="note"><span class="zh">图中的 12 个子 Agent 分三批工作，每批 4 个并行。每个都有独立会话，查询同一工单系统时可以共用一条 MCP 连接。</span><span class="en">The 12 subagents work in three groups of four. Each has its own session, but all 12 can share a single MCP connection to the issue tracker.</span></p>
+    <p class="note"><span class="zh">图中，主 Agent 为通行密钥登录功能分派了 12 个任务，分三批执行，每批 4 个子 Agent 并行工作。</span><span class="en">Here, the main agent delegates 12 tasks to add passkey sign-in. Four subagents work in parallel in each of three batches.</span></p>
     <details>
       <summary><span class="zh">查看这次 <code>call</code> 的参数</span><span class="en">See the arguments to <code>call</code></span></summary>
       <div class="code"><button class="copy" type="button"><span class="zh">复制</span><span class="en">Copy</span></button><pre><code>{
@@ -412,7 +419,7 @@
   </section>
 
   <section id="handoff" class="wrap">
-    <h2 lang="en"><!-- made: harness -->One Harness. Every Platform.<!-- /made --></h2>
+    <h2 lang="en"><!-- made: harness -->One Harness, Every Platform.<!-- /made --></h2>
     <p class="intro"><span class="zh">服务器上的命令行和 Mac 上的桌面应用都用同一套 Go Harness。在 Mac 上，从终端发起任务，重启桌面应用时任务照常运行。</span><span class="en">The same Go harness powers the CLI on a server and Desktop on macOS. On your Mac, start in the CLI, switch to Desktop and restart the app while the agent keeps working.</span></p>
     <figure class="thread">
       <figcaption>

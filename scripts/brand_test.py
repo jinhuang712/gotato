@@ -18,8 +18,11 @@ class BrandTests(unittest.TestCase):
         hero = page.split('<div class="slogans"', 1)[1].split("</div>", 1)[0]
         headline = ET.fromstring("<div" + hero + "</div>")
         self.assertEqual([node.text for node in headline], lines)
-        for line in lines[1:]:
+        for link, line in zip(headline[1:], lines[1:], strict=True):
             self.assertIn(f"**{line}**", readme)
+            target = link.attrib["href"].removeprefix("#")
+            section = page.partition(f'id="{target}"')[2].partition("</section>")[0]
+            self.assertIn(line, section)
         icon = runpy.run_path(str(ROOT / "scripts/desktop-icon.py"))
         card = ET.fromstring(icon["share_card"]())
         self.assertEqual([text.text for text in card.findall(".//{*}text")], lines)

@@ -2,7 +2,7 @@
 
 from html import escape
 
-TOPICS = ("service", "subagents", "durable", "harness", "binary")
+TOPICS = ("service", "resources", "subagents", "durable", "harness", "binary")
 
 
 def slogans(readme):
@@ -10,7 +10,9 @@ def slogans(readme):
     heading = readme.partition("\n## ")[2].partition("\n")[0]
     lines = [line.strip() for line in heading.split("<br>")]
     if len(lines) != len(TOPICS) or not all(lines):
-        raise ValueError("expected five slogans separated by <br> in the README")
+        raise ValueError(
+            f"expected {len(TOPICS)} slogans separated by <br> in the README"
+        )
     return lines
 
 
