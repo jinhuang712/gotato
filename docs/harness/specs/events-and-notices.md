@@ -168,8 +168,8 @@ Some facts reach the model as the text of a result and not as a notice, because 
 
 | When | Text |
 |---|---|
-| the Instance stopped while the call ran | "The instance running this tool stopped before the tool finished. Whether the tool took effect is unknown." |
-| the Instance stopped before the call started | "This tool call was not run: the instance stopped before it started." |
+| the call had a start but no recorded result at recovery | "No result was recorded for this tool call. Whether the tool took effect is unknown." |
+| the call had no start or result at recovery | "This tool call was not run." |
 | the result was too large to keep in the Context | "[Result cut: *size*, *n* pages. Read it page by page with `call {"name":"read_result","parameters":{"ref":"…","page":1}}`; the preview is only the start of page 1.]" |
 | a stop of the Run was asked for while the call ran | "This tool call was stopped on request before it finished. It may have taken effect in part.", and after it what the tool returned, such as what a command had printed |
 | a deadline of the Run passed while the call ran | "This tool call was stopped by a time limit before it finished. It may have taken effect in part.", and after it the same |

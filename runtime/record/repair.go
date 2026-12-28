@@ -25,7 +25,7 @@ func lastToolCallIndex(messages []models.Message) int {
 
 // repair answers, in memory, every Tool call that has no result. A Run whose
 // writer stopped leaves such calls behind, and a provider refuses a request
-// with an unanswered call. A call that started is reported as stopped with an
+// with an unanswered call. A call that started is reported as having an
 // unknown outcome, and one that never started as not run. A load writes nothing
 // for them. last are the answers at the end of whole: a writer can make those
 // facts, since what it appends to the log comes right after their call.

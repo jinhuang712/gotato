@@ -69,7 +69,7 @@ A Checkpoint stands in for everything before it, so a load starts at the last on
           the Cut-off replies with their notice, the dropped queue, the end of the Run
 ```
 
-A load writes nothing. The Instance that takes the Session over writes the answers with the code `interrupted`, so the read-back tools find in the log what the model was shown. The Checkpoint names its Segments by number and does not copy them. A Claim is a Fact, and `host.md` covers how it makes one Writer.
+A load writes nothing. The Instance that takes the Session over writes the answers with the code `interrupted`, so the read-back tools find in the log what the model was shown. These answers and the end of the open Run are written together. A recorded start means the Tool may have run. Recovery never retries it. A Run already ended by an older writer stays as written. Missing answers for such a Run exist in memory alone and may be unavailable after compaction. The Checkpoint names its Segments by number and does not copy them. A Claim is a Fact, and `host.md` covers how it makes one Writer.
 
 <a id="runtime-spec-record-a-taskspec-in-the"></a>
 ## A TaskSpec in the Record
@@ -110,7 +110,7 @@ A Fork is a new Record that starts from a point in another Record's log, and it 
               … session_claimed, session_released        ← one Create; the fork starts idle
 ```
 
-A Segment keeps its number and names the parent as its Source, with the parent's epoch, so the original Messages are read from the parent's log. Nothing of the parent written after position 58 reaches the fork. A Tool call of the parent's Run that had no result yet is answered in the fork as not finished at the time of the fork, since the parent's writer may be alive and about to answer it, and a reply that was streaming is kept as a Cut-off reply with its notice.
+A Segment keeps its number and names the parent as its Source, with the parent's epoch, so the original Messages are read from the parent's log. Nothing of the parent written after position 58 reaches the fork. If a Tool call started but no result was stored by the time of the fork, the fork says that its effect is unknown. A call that had yet to start is marked as such. A reply that was streaming is kept as a Cut-off reply with its notice.
 
 A clone copies the log up to that point instead, and every Entry keeps its number, so the pointers of the Segments and the spilled results hold in the copy as they are.
 

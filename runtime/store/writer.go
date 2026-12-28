@@ -95,11 +95,12 @@ func CreateWriter(ctx context.Context, store Records, r *record.Record, instance
 // OpenWriter loads a Record from its facts and returns a Writer for it, held
 // by instance, and marks the Record busy until Release. When the Record's last
 // Claim names another Instance, it claims the Record with the next Epoch, and a
-// Run that started and never ended is ended as interrupted. When instance holds
-// the Claim already, it writes the Claim again, with the same Epoch. Either is
-// written before OpenWriter returns, so a writer that held the Record before
-// can no longer write to it, and an Instance that opens it at the same moment
-// gets a conflict.
+// Run that started and never ended is ended as interrupted. That same write
+// stores the answers for the open Run's unanswered Tool calls. No Tool is
+// retried. When instance holds the Claim already, it writes the Claim again,
+// with the same Epoch. OpenWriter writes the Claim before returning. The
+// previous writer can no longer write, and an Instance that tries to claim
+// the same Record at the same moment gets a conflict.
 func OpenWriter(ctx context.Context, store Records, id, instance string, options ...WriterOption) (*Writer, error) {
 	w, err := loadWriter(ctx, store, id, instance, options...)
 	if err != nil {

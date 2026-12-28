@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -255,9 +254,9 @@ func TestCompactOfASessionRunningElsewhereAnswersBusy(t *testing.T) {
 	}
 }
 
-// A Fork taken while a Run is going on a live Instance copies what the Record
-// holds; it must not carry the tool result "the instance running this tool
-// stopped", which is true only of a Record whose writer is gone.
+// A Fork taken while a Run is going on a live Instance answers the open call as
+// one with no result recorded at the fork. The parent goes on, and stores the
+// result of the Tool itself.
 func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -296,13 +295,31 @@ func TestForkMidRunDoesNotCarryAFalseStoppedToolResult(t *testing.T) {
 	if err := <-result; err != nil {
 		t.Fatal(err)
 	}
-	forked, err := b.Record(ctx, child.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, message := range forked.Messages {
-		if text := models.TextOf(message); strings.Contains(text, "stopped before the tool finished") {
-			t.Fatalf("the Fork carries a false tool result: %q", text)
+	// resultOf is the one result that a Session holds for call-1.
+	resultOf := func(id string) (models.Message, models.ToolResult) {
+		t.Helper()
+		held, err := b.Record(ctx, id)
+		if err != nil {
+			t.Fatal(err)
 		}
+		var found []models.Message
+		for _, message := range held.Messages {
+			if message.ToolResult != nil && message.ToolResult.CallID == "call-1" {
+				found = append(found, message)
+			}
+		}
+		if len(found) != 1 {
+			t.Fatalf("Session %s holds the results %+v for call-1, want one", id, found)
+		}
+		return found[0], *found[0].ToolResult
+	}
+	const want = "No result was recorded for this tool call when the Session was forked. Whether the tool took effect is unknown."
+	// [CONTRACT] the Fork says what its log held, not that the parent stopped, since the parent is alive.
+	if message, result := resultOf(child.ID); result.Status != models.ToolResultStatusFailed || result.Code != "interrupted" || !result.Executed ||
+		result.SafeError != want || models.TextOf(message) != want {
+		t.Errorf("the Fork answers call-1 with %+v, reading %q; want %q", result, models.TextOf(message), want)
+	}
+	if message, result := resultOf(s.ID); result.Status != models.ToolResultStatusOK || models.TextOf(message) != "done" {
+		t.Errorf("the parent holds %+v, reading %q; want the result of the Tool", result, models.TextOf(message))
 	}
 }

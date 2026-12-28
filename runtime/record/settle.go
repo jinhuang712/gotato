@@ -24,19 +24,21 @@ type unsettled struct {
 // messages are dropped for, and what the results of its Tool calls read.
 type settlement struct {
 	why core.DropWhy
-	// stopped answers a call that had started, and notRun one that had not.
+	// stopped answers a call that started and has no result, and notRun one that
+	// never started.
 	stopped, notRun string
 }
 
 const (
-	// StoppedToolResult answers a call that started and never finished.
-	StoppedToolResult = "The instance running this tool stopped before the tool finished. Whether the tool took effect is unknown."
+	// StoppedToolResult answers a call that started and has no result in the log.
+	// [CONTRACT] it does not say that the tool never finished, since a tool can finish and its result not be stored.
+	StoppedToolResult = "No result was recorded for this tool call. Whether the tool took effect is unknown."
 	// notRunToolResult answers a call that never started.
-	notRunToolResult = "This tool call was not run: the instance stopped before it started."
+	notRunToolResult = "This tool call was not run."
 
 	// forkedToolResult and forkedNotRunToolResult answer the same two calls in
 	// a fork: the writer of the parent may be alive and about to answer them.
-	forkedToolResult       = "This tool had not finished when the Session was forked. Whether it took effect is unknown."
+	forkedToolResult       = "No result was recorded for this tool call when the Session was forked. Whether the tool took effect is unknown."
 	forkedNotRunToolResult = "This tool call had not started when the Session was forked."
 )
 
