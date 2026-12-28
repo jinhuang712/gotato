@@ -1,6 +1,8 @@
 package harness
 
 import (
+	"context"
+	"errors"
 	"net/http"
 	"testing"
 
@@ -118,5 +120,71 @@ func TestAnEndedSignInIsTold(t *testing.T) {
 	expect(t, kinds, contract.NoticeCatalog, "once the Run failed")
 	if c := r.catalogOf(); !c.KeySet || r.providerOf(contract.ProviderChatGPT).Provider.Connected {
 		t.Errorf("after the sign-in ended: a key %v, and ChatGPT still connected", c.KeySet)
+	}
+}
+
+// stubSignIns are Models that start a sign-in as a test says, and do no more.
+type stubSignIns struct {
+	factoryModels
+
+	start func(finished func(error)) (string, error)
+}
+
+func (s *stubSignIns) SignIn(_ context.Context, _ string, finished func(error)) (string, error) {
+	return s.start(finished)
+}
+
+// A sign-in that fails to start says so, and the one before it still ends as it
+// does, during that start or after it.
+func TestAFailedStartLeavesTheSignInBeforeIt(t *testing.T) {
+	t.Parallel()
+	const url = "https://sign.in"
+	pending := contract.SignIn{State: contract.SignInPending, URL: url}
+	connected := contract.SignIn{State: contract.SignInConnected, URL: url}
+	failed := contract.SignIn{State: contract.SignInFailed, URL: url, Message: "declined"}
+	for _, tc := range []struct {
+		name string
+		// during says that the first sign-in ends while the second starts.
+		during  bool
+		outcome error
+		want    contract.SignIn
+	}{
+		{"declined during the start", true, errors.New("declined"), failed},
+		{"connected during the start", true, nil, connected},
+		{"declined after the start", false, errors.New("declined"), failed},
+		{"connected after the start", false, nil, connected},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			var finish func(error)
+			stub := &stubSignIns{start: func(finished func(error)) (string, error) {
+				finish = finished
+				return url, nil
+			}}
+			r := newRig(t, nil, func(c *testConfig) { c.Models = stub })
+			route := path(contract.RouteProviderSignIn, contract.ProviderChatGPT)
+			var first contract.SignIn
+			if status := r.do(http.MethodPost, route, nil, &first); status != http.StatusOK || first != pending {
+				t.Fatalf("the first sign-in = %d %+v, want 200 and %+v", status, first, pending)
+			}
+			stub.start = func(func(error)) (string, error) {
+				if tc.during {
+					finish(tc.outcome)
+				}
+				return "", errors.New("no port is free")
+			}
+			if status, body := r.raw(http.MethodPost, route, nil); status != http.StatusInternalServerError {
+				t.Errorf("the second sign-in = %d %s, want 500", status, body)
+			}
+			if !tc.during {
+				if status, s := r.signInState(); status != http.StatusOK || s != pending {
+					t.Errorf("state after the failed start = %d %+v, want 200 and %+v", status, s, pending)
+				}
+				finish(tc.outcome)
+			}
+			if status, s := r.signInState(); status != http.StatusOK || s != tc.want {
+				t.Errorf("state = %d %+v, want 200 and %+v", status, s, tc.want)
+			}
+		})
 	}
 }

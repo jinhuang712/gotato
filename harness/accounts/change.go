@@ -20,6 +20,10 @@ const (
 	keyProviders    = "providers"
 	keySoftCeilings = "soft_ceiling_tokens"
 	keyScenarios    = "scenarios"
+
+	// The keys of the default.
+	keyModel  = "model"
+	keyEffort = "effort"
 )
 
 // change lets edit change the models file. edit is given the setup of the text
@@ -204,7 +208,8 @@ func mayHide(now *setup, model string, left []string) error {
 }
 
 // SetDefault makes a model the default of a new conversation, with the
-// default's effort when the model takes it, and shows it in the composer.
+// default's effort when the model takes it, and shows it in the composer. What
+// else the person wrote in the default stays.
 func (a *Accounts) SetDefault(model string) error {
 	return a.change(model, func(now *setup, doc *settingsfile.Document) error {
 		found, err := now.known(model)
@@ -216,7 +221,15 @@ func (a *Accounts) SetDefault(model string) error {
 				return err
 			}
 		}
-		return doc.Set(choice{Model: found.ID, Effort: found.EffortOr(now.chosen.Effort)}, keyDefault)
+		if err := doc.Set(found.ID, keyDefault, keyModel); err != nil {
+			return err
+		}
+		effort := found.EffortOr(now.chosen.Effort)
+		if effort == "" {
+			doc.Delete(keyDefault, keyEffort)
+			return nil
+		}
+		return doc.Set(effort, keyDefault, keyEffort)
 	})
 }
 

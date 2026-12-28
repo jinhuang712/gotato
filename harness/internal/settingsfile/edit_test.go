@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jinhuang712/gotato/harness/internal/filelock"
+	"github.com/jinhuang712/gotato/internal/testkit"
 )
 
 // heldFor is how long a test watches a writer that must wait.
@@ -195,5 +196,128 @@ func TestAnEditThatChangesNothingWritesNothing(t *testing.T) {
 	}
 	if after, err := os.Stat(path); err != nil || !os.SameFile(before, after) {
 		t.Errorf("the file was replaced: %v", err)
+	}
+}
+
+// linked is the File at path, made a link to target, or a skip of the test where
+// the system lets nobody make one.
+func linked(t *testing.T, target, path string) File {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, path); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	return at(path)
+}
+
+// Two paths to one file are changed one at a time, by links or not, also when no
+// file is there yet, and the link stays.
+func TestPathsToOneFileAreChangedInTurn(t *testing.T) {
+	t.Parallel()
+	for name, other := range map[string]func(t *testing.T, root, kept string) File{
+		"another link": func(t *testing.T, root, kept string) File {
+			t.Helper()
+			return linked(t, kept, filepath.Join(root, "other", "file"))
+		},
+		"the file itself":            func(_ *testing.T, _, kept string) File { return at(kept) },
+		"the file below a directory": func(_ *testing.T, root, _ string) File { return In(root, filepath.Join("kept", "file")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			root := t.TempDir()
+			kept := filepath.Join(root, "kept", "file")
+			if err := os.Mkdir(filepath.Dir(kept), dirMode); err != nil {
+				t.Fatal(err)
+			}
+			link, other := linked(t, kept, filepath.Join(root, "link", "file")), other(t, root, kept)
+			began, done := make(chan struct{}), make(chan error, 1)
+			err := link.Edit(func([]byte) ([]byte, error) {
+				go func() {
+					done <- other.Edit(func(text []byte) ([]byte, error) { close(began); return append(text, " second"...), nil })
+				}()
+				select {
+				case <-began:
+					t.Error("the second change began in the middle of the first")
+				case <-time.After(heldFor):
+				}
+				return []byte("first"), nil
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := testkit.Receive(t, "the second change", done); err != nil {
+				t.Fatal(err)
+			}
+			if raw, err := os.ReadFile(kept); err != nil || string(raw) != "first second" {
+				t.Errorf("file = %q, %v, want both changes", raw, err)
+			}
+			if target, err := os.Readlink(link.Path()); err != nil || target != kept {
+				t.Errorf("the link leads to %q, %v, want %q", target, err, kept)
+			}
+		})
+	}
+}
+
+// A link that leads to no place for a file refuses an edit, and can still be set
+// aside.
+func TestALinkThatLeadsNowhereCanBeSetAside(t *testing.T) {
+	t.Parallel()
+	for name, target := range map[string]string{"a missing directory": filepath.Join("missing", "file"), "itself": "file"} {
+		dir := t.TempDir()
+		f := linked(t, target, filepath.Join(dir, "file"))
+		if err := f.Edit(to("new")); err == nil {
+			t.Errorf("a link to %s was edited", name)
+		}
+		if err := f.SetAside("aside"); err != nil {
+			t.Errorf("SetAside of a link to %s = %v", name, err)
+		}
+		if got, err := os.Readlink(filepath.Join(dir, "aside")); err != nil || got != target {
+			t.Errorf("the link to %s leads to %q, %v", name, got, err)
+		}
+	}
+}
+
+// A directory that takes no lock is locked by one file in the cache, whatever
+// path leads there. Any other error of the lock is returned, and so is that of a
+// cache that is not there.
+func TestACachedLockStandsInForADirectoryThatTakesNone(t *testing.T) {
+	inCache := func(cache string) {
+		for _, name := range []string{"HOME", "XDG_CACHE_HOME", "LocalAppData"} {
+			t.Setenv(name, cache)
+		}
+	}
+	lock := func(dir string, why error) (func(), error) {
+		return lockTarget(dir, func(d *os.File) (func(), error) { return nil, errors.Join(d.Close(), why) })
+	}
+	inCache(t.TempDir())
+	dir := t.TempDir()
+	file, err := cachedLock(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{dir, linked(t, dir, filepath.Join(t.TempDir(), "link")).Path()} {
+		release, err := lock(path, errors.ErrUnsupported)
+		if err != nil {
+			t.Fatal(err)
+		}
+		peer, err := filelock.TryAcquire(file, fileMode)
+		release()
+		if err != nil || peer != nil {
+			t.Errorf("a peer took the lock of %s while it was held: %v, %v", path, peer != nil, err)
+		}
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 0 {
+		t.Errorf("the directory holds %v, %v, want nothing", entries, err)
+	}
+	if runtime.GOOS != "windows" {
+		if _, err := lock(dir, fs.ErrPermission); !errors.Is(err, fs.ErrPermission) {
+			t.Errorf("a lock that is refused = %v, want its error", err)
+		}
+	}
+	inCache("")
+	if _, err := lock(dir, errors.ErrUnsupported); err == nil {
+		t.Error("with no cache the change went on with no lock")
 	}
 }

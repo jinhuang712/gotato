@@ -74,6 +74,28 @@ func TestSignInBookForgetsASignInThatDidNotStart(t *testing.T) {
 	}
 }
 
+// A sign-in that fails while newer ones start is told as failed once the last of
+// them failed to start, and as pending until then.
+func TestSignInBookTellsAFailureOnceNoneIsStarting(t *testing.T) {
+	t.Parallel()
+	book := newSignInBook()
+	open := book.start("p")
+	book.opened("p", open, "url")
+	book.start("p")
+	book.start("p")
+	if book.end("p", open, errors.New("denied")) {
+		t.Error("the open sign-in counted while a newer one could have stopped it")
+	}
+	book.notOpened("p")
+	if s, _ := book.state("p"); s != (contract.SignIn{State: contract.SignInPending, URL: "url"}) {
+		t.Errorf("while a newer one starts = %+v, want pending", s)
+	}
+	book.notOpened("p")
+	if s, _ := book.state("p"); s != (contract.SignIn{State: contract.SignInFailed, URL: "url", Message: "denied"}) {
+		t.Errorf("once none is starting = %+v, want the failure", s)
+	}
+}
+
 // A sign-in that ends before its URL is kept stays ended, and the next one
 // starts as pending again.
 func TestSignInBookKeepsAnOutcomeThatCameBeforeTheURL(t *testing.T) {

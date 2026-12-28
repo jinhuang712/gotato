@@ -219,6 +219,31 @@ func TestTheDefaultModelStaysShown(t *testing.T) {
 	}
 }
 
+// A new default changes the model and the effort alone: what else the person
+// wrote there stays as written, and an effort the model does not take goes.
+func TestSetDefaultKeepsTheKeysBesideIt(t *testing.T) {
+	for _, tc := range []struct{ model, want string }{
+		{"anthropic/a4", `{"note": "a & b",  "model":"anthropic/a4", "effort": "low", "n" : [1,2]}`},
+		{"deepseek/deepseek-flash", `{"note": "a & b",  "model":"deepseek/deepseek-flash", "n" : [1,2]}`},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			dir := t.TempDir()
+			a := accountsIn(t, dir)
+			write(t, dir, contract.KeyFile, "ANTHROPIC_API_KEY=k\nDEEPSEEK_API_KEY=k\n")
+			file := func(stated string) string {
+				return `{"show": ["anthropic/a5","anthropic/a4", "deepseek/deepseek-flash"], "default": ` + stated + "}\n"
+			}
+			write(t, dir, contract.ModelsFile, file(`{"note": "a & b",  "model":"anthropic/a5", "effort": "low", "n" : [1,2]}`))
+			if err := a.SetDefault(tc.model); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := read(t, dir, contract.ModelsFile), file(tc.want); got != want {
+				t.Errorf("models file:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
+
 // A models file that does not parse is never written over.
 func TestABrokenModelsFileIsKept(t *testing.T) {
 	dir := t.TempDir()
