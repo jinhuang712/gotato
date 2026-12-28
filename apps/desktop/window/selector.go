@@ -9,10 +9,11 @@ import (
 
 // The sizes of the model selector, in points.
 const (
-	// selectorWidth is the width of the selector's panel, and providerWidth the
-	// most room the provider's name takes in the model's button: a longer name is
-	// cut.
+	// selectorWidth is the width of the selector's panel, selectorTall the
+	// tallest its rows get before they scroll, and providerWidth the most room
+	// the provider's name takes in the model's button: a longer name is cut.
 	selectorWidth = 340
+	selectorTall  = 360
 	providerWidth = 120
 )
 
@@ -58,9 +59,9 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 		p.modelOpen.Set(!p.modelOpen.Peek())
 	})
 	p.popups.popover(b, p.modelOpen, func(panel ui.Element) {
-		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(selectorWidth), panelMotion).
+		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Width(selectorWidth), panelMotion).
 			FocusGroup(ui.Vertical)
-		p.modelRows()
+		scrolling(selectorTall, p.modelRows).Style(style.Padding(panelPad))
 	})
 }
 

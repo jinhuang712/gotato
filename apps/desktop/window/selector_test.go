@@ -1,6 +1,7 @@
 package window
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/egoist/mygo/style"
@@ -218,4 +219,58 @@ func TestNextStepLeavesRoomForThePlanModel(t *testing.T) {
 	r.tt.Resize(rigWidth, rigHeight)
 	settle(r.tt)
 	findIn(t, r.tt, lineOnPlan)
+}
+
+// offerMany gives the window more models than fit in it, 12 of each of three
+// providers, with the last in use.
+func (r *rig) offerMany() {
+	c := r.app.catalog.Peek()
+	c.Models = nil
+	for _, provider := range []string{"Alpha", "Beta", "Gamma"} {
+		for i := range 12 {
+			name := fmt.Sprintf("%s model %02d", provider, i+1)
+			c.Models = append(c.Models, contract.ModelInfo{ID: provider + "/" + name, Name: name, Provider: provider})
+		}
+	}
+	c.DefaultModel = c.Models[len(c.Models)-1].ID
+	r.app.catalog.hear(c)
+	r.tt.Frame()
+}
+
+// More models than the window has room for scroll inside the panel, which
+// stays in the window: over the composer of a conversation and under that of a
+// new one. It opens on the model in use, however far down that is, and the
+// first is a key away.
+func TestTheModelPanelScrollsInsideTheWindow(t *testing.T) {
+	for _, height := range []float32{rigHeight, shortHeight} {
+		for _, running := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%v high, running %v", height, running), func(t *testing.T) {
+				r := newRig(t)
+				if running {
+					r.running()
+				}
+				r.tt.Resize(rigWidth, height)
+				r.offerMany()
+				settle(r.tt)
+				inView := func(name string) {
+					t.Helper()
+					settle(r.tt)
+					if at := findIn(t, r.tt, name); at.Y < 0 || at.Y+at.H > height {
+						t.Errorf("%s stands at %v, outside a window %v high", name, at, height)
+					}
+				}
+				r.openModels()
+				inView("Gamma model 11")
+				r.tt.Key(0, ui.KeyHome)
+				inView("Alpha model 01")
+				if err := r.tt.Click("Alpha model 01"); err != nil {
+					t.Fatal(err)
+				}
+				settle(r.tt)
+				if got := r.app.picker.modelLabel().name; got != "Alpha model 01" {
+					t.Errorf("the click picked %q", got)
+				}
+			})
+		}
+	}
 }

@@ -275,7 +275,7 @@ Other proposals include a quick Session (`⌘K`), opening the configuration fold
 <a id="desktop-spec-uiux-inline-popover"></a>
 ### Inline Popover & Dropdown Menus (7)
 
-1. **`ModelSelector` popover:** Models by name, grouped by configured providers + `"Applies from next Run"` footer note when mid-Run.
+1. **`ModelSelector` popover:** Models by name, grouped by configured providers + `"Applies from next Run"` footer note when mid-Run. It is at most `360pt` high and never higher than the room the window leaves; a longer list scrolls, fades toward an end with more, and opens on the model in use. The panel of the folders does the same from `480pt`.
 2. **`EffortSelector` menu:** The efforts the chosen model takes, least first (`Low` / `Medium` / `High` / `Extra high` / `Max`), each a row with a check mark on the one in use.
 3. **`+` in the Composer:** opens the system's file dialog, with no menu between. A folder is dropped or pasted, and an image pasted with `⌘V`. Insert Workspace File (`@` fuzzy search) is not built.
 4. **Overview cards** use the rounded inspection window described in `S7`. MCP servers opens the servers of the conversation.

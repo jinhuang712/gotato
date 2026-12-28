@@ -11,10 +11,12 @@ import (
 )
 
 // The sizes of the panel that picks where a conversation works, in points: its
-// width, how many plain folders it lists, how wide a row's name is before its
-// path, and the room between it and its button.
+// width, the tallest its rows get before they scroll, how many plain folders it
+// lists, how wide a row's name is before its path, and the room between it and
+// its button.
 const (
 	placeWidth     = 340
+	placeTall      = 480
 	placeRecent    = 5
 	placeNameWidth = 150
 	placeGap       = 4
@@ -56,8 +58,8 @@ func (s *spaceState) placePanel(b ui.Element, side ui.Side) {
 	closeWithButton(s.pickOpen)
 	b.OnClick(func() { s.pickOpen.Set(!s.pickOpen.Peek()) })
 	s.a.popups.popover(b, s.pickOpen, func(panel ui.Element) {
-		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Padding(panelPad), style.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
-		ui.Dynamic(s.placeRows)
+		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Width(placeWidth), panelMotion).FocusGroup(ui.Vertical)
+		scrolling(placeTall, func() { ui.Dynamic(s.placeRows) }).Style(style.Padding(panelPad))
 	}, ui.Placement{Side: side, Align: style.Start, Offset: placeGap})
 }
 

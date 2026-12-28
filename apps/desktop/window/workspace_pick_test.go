@@ -318,3 +318,26 @@ func TestAWorkspaceMadeLateIsNoPlaceOfAnother(t *testing.T) {
 		t.Errorf("the new conversation is to work in %q", got)
 	}
 }
+
+// More Workspaces than the window has room for scroll inside the panel, whose
+// last row is a key away.
+func TestThePickerScrollsInsideTheWindow(t *testing.T) {
+	var many []contract.WorkspaceInfo
+	for i := range 30 {
+		many = append(many, contract.WorkspaceInfo{ID: fmt.Sprint("w", i), Name: fmt.Sprint("Space ", i), Dir: fmt.Sprint("/Users/sam/space", i)})
+	}
+	r := newRigSpaces(t, nil, many)
+	r.app.ToggleSidebar()
+	settle(r.tt)
+	r.openPicker("~")
+	r.tt.Key(0, ui.KeyHome)
+	settle(r.tt)
+	if at := findIn(t, r.tt, "Space 0"); at.Y < 0 || at.Y+at.H > rigHeight {
+		t.Errorf("the first Workspace stands at %v, outside the window", at)
+	}
+	r.tt.Key(0, ui.KeyEnd)
+	settle(r.tt)
+	if at := findIn(t, r.tt, "New Workspace…"); at.Y < 0 || at.Y+at.H > rigHeight {
+		t.Errorf("the last row stands at %v, outside the window", at)
+	}
+}

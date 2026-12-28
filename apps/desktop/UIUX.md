@@ -287,9 +287,10 @@ The conversation header follows the [selected menu design](prototype/exploration
 
 **Proof**: 2026-12-20, offscreen. TestTheEffortMenuTakesTheKeys, TestTheModelPanelTakesTheKeys, TestNextStepAndItsMenu and TestThePickerTakesTheKeys passed with the race detector in three runs. TestHeaderForkAndSessionID and TestHeaderWhileRunningStillCopiesID passed offscreen on 2026-12-20. TestMenuIconColumn and TestMenuDangerColor passed offscreen on 2026-12-20, including disabled and re-enabled actions in both appearances.
 
-**Files** (2):
+**Files** (3):
 
 - [menu-icons.html](<prototype/explorations/menu-icons.html>) (exploration)
+- [model-search.html](<prototype/explorations/model-search.html>) (exploration)
 - [popovers.html](<prototype/menus/popovers.html>) (prototype)
 
 **Delivered by** (1):
@@ -300,6 +301,10 @@ The conversation header follows the [selected menu design](prototype/exploration
 
 - ✅ Composer
 - ✅ Model and provider
+
+**Relates** (1):
+
+- ⬜ Search the models in the composer
 
 **Used in** (3):
 
