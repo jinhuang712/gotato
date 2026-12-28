@@ -2,9 +2,9 @@
 
 # bench/refservice
 
-The reference service that measures Runtime goals (`pmo list --kind eval --in runtime`) for `B8: Memory per task`, `B10: Startup time`, and `C1: Footprint`: the smallest program a team would write to embed Gotato in its own Go service. It is a nested Go module, so the root `go test ./...` does not build it; it requires the root module and `adapters/http` (a module of its own), both by `replace`.
+This service measures the cost of embedding [Gotato Runtime](../../docs/runtime/README.md) behind an HTTP API. It includes the root module and `adapters/http` through local `replace` directives. It runs without the Harness, CLI or Desktop. Its startup, binary size and memory figures describe this Go service alone.
 
-Each measure has one command, run from the repository root:
+The benchmarks cover `B8: Memory per task`, `B10: Startup time` and `C1: Footprint` (`pmo list --kind eval --in runtime`). Run them from the repository root. The reference service is a nested module outside the root `go test ./...`.
 
 | Measure | Command |
 |---|---|
@@ -15,3 +15,5 @@ Each measure has one command, run from the repository root:
 `cluster_test.go` runs the service as several processes over one file store, behind a balancer of its own, for `O6: One owner across instances`. On SIGTERM the service lets the Runs in flight finish, sends their answers and then leaves.
 
 The benchmark reports `ms/start`, from process start to the first 200 from `/healthz`. `footprint.sh` prints one JSON object with module counts, binary size, Go version and platform. `memory.sh` starts the stripped binary on a free port and prints one JSON object with its resident memory idle and after 200 `GET /healthz` and 200 `POST /v1/sessions`, in KB and MB.
+
+<!-- pmo-doc: 0.2.4 -->

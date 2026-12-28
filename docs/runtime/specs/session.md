@@ -2,12 +2,14 @@
 
 # Session
 
-A conversation with an agent has to survive a crash, a deploy and a week of silence, and it has to accept a new message while a Run is still going. An Agent says how to run, a Session is the conversation that runs it, and a Run is one request to that Session, written to the Session's Record as it happens. This is the spec of the `core` layer of the [map](ARCHITECTURE.md): the live Session and its Loop. The host that builds one for each Run is in `host.md`, and the definitions it builds from in `profile.md`. A default limit is a constant of `core/limits.go`, and its doc comment is its home.
+An Agent defines how to work. A Session holds one conversation, and a Run handles a request in that Session. The `core` package runs the loop in memory. The [host](host.md) builds the live Session from an [AgentProfile](profile.md) and connects it to a [Record](record.md) for persistence.
+
+This page covers `core` in the [architecture map](ARCHITECTURE.md). The comments in `core/limits.go` define the default limits.
 
 <a id="runtime-spec-session-tl-dr"></a>
 ## TL;DR
 
-- An Agent is a definition and holds nothing; a Session is one conversation, and its Record in the Store is the truth. The live Session is a goroutine built over that Record for each Run.
+- An Agent is a definition. A Session is one conversation. For each Run the host builds the live Session from its Record and runs the loop in process.
 - A Run is made of Turns, and a Turn of Steps that are each written before the next one starts. Every Run ends exactly once, in one of five ways.
 - Steer, FollowUp and Interrupt reach a Run in flight, each at its own point. What is written survives the Instance; a message still queued when it dies reaches no Run, and the Record says so and holds it.
 - Each value has one owner and one typed way in. Any other way in is refused with `invalid_argument` before anything is written.
@@ -35,7 +37,7 @@ The Agent is shared by many Sessions, so it can hold no conversation. The live S
 <a id="runtime-spec-session-a-session-is-built"></a>
 ## A Session is built from parts
 
-The live Session is one package and one goroutine, built from parts that each do one job (*The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*).
+A live Session runs its loop in the calling process. One Run at a time can hold its admission token. The parts below separate the work of that Run from concurrent commands and Event delivery (*The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API*).
 
 ```text
  Session

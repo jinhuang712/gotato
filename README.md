@@ -22,10 +22,10 @@ Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a sh
 
 | Layer | What it gives you |
 | --- | --- |
-| [Desktop](apps/desktop/README.md) | Inspect file changes and tool calls in a native window. Restart Desktop mid-task and the agent keeps working. |
-| [Harness](docs/harness/README.md) | Desktop and its bundled CLI share a local daemon. It manages tools and rules and reuses one connection per MCP server across sessions. |
+| [Desktop](apps/desktop/README.md) | Inspect file changes and tool calls in a native window. Reopen the window to follow a task still running in the daemon. |
+| [Harness](docs/harness/README.md) | Desktop and its bundled CLI share a local daemon. It manages tools and rules and pools MCP connections across sessions. |
 | [Runtime](docs/runtime/README.md) | An in-process agent loop in `core`, with storage, context compaction and recovery in `runtime`. |
-| [Models](docs/models/specs/model.md) | An in-process API gateway for four model protocols, with backoff and retries on rate limits. It uses only the Go standard library. |
+| [Models](docs/models/specs/model.md) | An in-process API gateway for four model protocols, with backoff and retries for temporary rate limits. It uses only the Go standard library. |
 
 **One Language. One Binary.** The macOS app ships the native window, CLI and daemon in one executable. Go draws the window without cgo or a webview.
 
@@ -38,7 +38,9 @@ Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a sh
 
 **One Harness, Every Platform.** The same Go harness runs headless on a server and behind Desktop on macOS. On your Mac, start a task with the [bundled CLI](apps/desktop/README.md#switch-between-the-terminal-and-the-window) and steer it from the window.
 
-**Durable on Day One.** Keep conversations in your own store. Each step is saved before the next begins. If an instance stops, another can resume the session. The store rejects late writes from the previous owner.
+**Agent as a Service.** Embed [Gotato Runtime](docs/runtime/README.md) in your Go service. Give each conversation a session ID so your callers can send a message now and follow up later.
+
+**Durable on Day One.** With a persistent store, each step is saved before the next begins. Another instance can claim the session and continue from its saved history. The store rejects late writes from the previous owner.
 
 <p>
 <picture>
@@ -49,7 +51,7 @@ Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a sh
 </picture>
 </p>
 
-**Shared Resources as a Service.** The harness runs new sessions in the same Go process. Each session keeps its own history and builds its own context. Sessions share tool services and the sandbox, and can reuse a single MCP connection to the same server.
+**Shared Resources as a Service.** A new session keeps its own history and builds its own context. The [Harness](docs/harness/README.md) lets it reuse the daemon’s tool services, sandbox and matching MCP connections. That makes delegation lightweight. Each subagent needs a session, with no separate agent process to start.
 
 **Subagents as a Tool Call.** Each `spawn` call gives one task to a subagent in a separate session. By default, the subagent’s final reply becomes the tool result. Here, 12 subagents work in three groups to add passkey sign-in.
 

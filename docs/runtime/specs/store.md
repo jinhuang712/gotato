@@ -2,7 +2,9 @@
 
 # The Store
 
-A Session has to outlive its Instance: the process can stop between two Steps, and any other Instance must be able to pick the Session up. The Store is where it lives, and Gotato asks very little of it, so that a plain SQL or document database, or a directory of files, can keep the contract. This spec is the `store` layer of the [map](ARCHITECTURE.md). The Record itself, the log that is saved, is in `record.md`, and the package `record` does not know how it is saved. A size or a time named here without its number is a constant of the package `store`, and its doc comment is its home.
+A Store saves the [Record](record.md) for each Session and checks which writer may append. Choose a persistent Store to keep conversations across process restarts. Multiple Instances need access to the same Store to hand a Session from one writer to another. An in-memory Store keeps the same contract for the life of the process.
+
+This page covers `store` in the [architecture map](ARCHITECTURE.md). The Record is independent of its storage format. Package constants and their comments give the default sizes and timeouts.
 
 <a id="runtime-spec-store-tl-dr"></a>
 ## TL;DR

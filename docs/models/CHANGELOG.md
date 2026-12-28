@@ -7,6 +7,8 @@ What changed in the model layer, from the user's side, newest first. An entry is
 <a id="models-changelog-unreleased"></a>
 ## Unreleased
 
+The [Models guide](specs/model.md) now explains how to use the standalone model API gateway and how it handles rate limits and exhausted quotas.
+
 <a id="models-changelog-model"></a>
 ### Model
 

@@ -2,9 +2,11 @@
 
 # Gotato Runtime
 
-Gotato Runtime is the minimal Go library (`github.com/jinhuang712/gotato`, its standalone `github.com/jinhuang712/gotato/models` module, and its optional `adapters/http` and `adapters/mcp` modules) that runs purpose-built agents inside your Go services, on many instances at once.
+**Agent as a Service.** Embed Gotato Runtime in your Go service. Your API accepts a message and a Session ID. Runtime loads that conversation, runs the agent and records the result. You choose the model, tools and Store. The [Harness](../harness/README.md) is optional.
 
-Between messages, a Session is its Record in your Store: an append-only log that any instance can load and continue. The `models` module depends only on the Go standard library, and `core` adds no external dependencies beyond `models`.
+**Durable on Day One.** Each Session has an append-only Record. With a shared persistent Store, a later request can reach another instance and continue from the last saved step. Only the current writer can append to the Record. The in-memory Store lasts for the life of the process.
+
+Use `core` alone for an in-memory loop. The standalone [Models](../models/specs/model.md) module depends only on the Go standard library. The HTTP and MCP adapters are separate modules.
 
 <a id="runtime-readme-install"></a>
 ## Install
@@ -33,7 +35,7 @@ For multi-instance hosting, build a `runtime/host.Runner` over a `runtime/store.
 <a id="runtime-readme-architecture"></a>
 ## Architecture
 
-A request reaches any Instance of your service. Instances never communicate directly: they coordinate through your Store, and each layer imports only the layers below it.
+Any Instance can receive a request. The shared Store decides which Instance may write the Session. The [HTTP adapter](specs/http.md) can optionally forward a request to the current Writer. The diagram shows the default deployment.
 
 ```text
  callers ──▶ your load balancer ──▶ Instance A │ Instance B │ Instance C     no arrows between Instances
@@ -86,4 +88,4 @@ Start with `pmo summary --in runtime` for current status and open work, [PROPOSA
 | [../../AGENTS.md](../../AGENTS.md) | repository rules and workflow |
 | [../../CONTRIBUTING.md](../../CONTRIBUTING.md) | how to contribute and cut releases |
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

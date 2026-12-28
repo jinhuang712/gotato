@@ -7,6 +7,8 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+The [Desktop guide](README.md) now explains how to open a conversation from the bundled CLI and what continues when the window or Daemon restarts.
+
 ---
 
 <a id="desktop-changelog-conversation"></a>

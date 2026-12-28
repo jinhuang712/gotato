@@ -2,7 +2,7 @@
 
 # Glossary
 
-One name for each thing in Gotato, with its meaning. A term also lists the words we do not use for it (**Not**) and the name the code uses (**In code**), when it has them. The code and the documents use the same names; a name under **In code** is a Go name you can search for. Names from before the layered refactor are in the last table, for a reader of the changelog.
+These names describe Gotato Runtime, the library that runs Sessions inside a Go service. The [Harness glossary](../harness/GLOSSARY.md) covers the Daemon, subagents and shared tool services. Each entry gives the meaning, alternative terms to avoid (**Not**) and the searchable Go name (**In code**) where applicable. The last table maps older names from the changelog.
 
 <a id="runtime-glossary-where-to-start"></a>
 ## Where to start
@@ -177,7 +177,7 @@ Each package declares its Extensions in `extensions.go`; [specs/ARCHITECTURE.md]
 | **Advertised address** | An address an Instance puts in its Liveness row, an optional setting: where a caller can reach that Instance's own endpoint. It is what Not writer names. Gotato reads it and never connects to it.<br>**Not:** service discovery, membership<br>**In code:** `host.Config.Address`, `store.InstanceRow.Address` |
 | **Load balancer** | The router in front of your Instances. It sends every request for one Session to one Instance by hashing its `session-id`. It belongs to your infrastructure, not to Gotato.<br>**Not:** gateway |
 | **Cloud agent** | An Agent whose Sessions live in your own cluster and are called like any other service. |
-| **Agent-as-a-Service** | Gotato's mission: any service can easily become an agent, and the agent becomes the cloud service itself. Callers start and talk to Sessions like any other API, inside your own infrastructure. |
+| **Agent as a Service** | A service runs an agent through its own API. Callers identify a conversation by Session ID. The service embeds Runtime and supplies a Store so a later request can continue from the saved Record. |
 
 <a id="runtime-glossary-names-you-may-meet-in"></a>
 ## Names you may meet in older text

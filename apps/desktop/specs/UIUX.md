@@ -4,7 +4,7 @@
 
 > **Status:** Complete handoff baseline (2026-11-29). `window/` holds a first cut of `S1` to `S4`, `S6` and `S7`, and the app was opened on screen with a real model on 2026-11-30; `S5` is not built, and `S6` has no page of skills or plugins yet. This spec defines all screens (`S1`–`S7`), components, queues (`Steer` + `FollowUp`), `Context Profile`, the Config pages, OS/popover/right-click menus, and 7 state machines guiding `prototype/` and the window's checkpoints `CP5`–`CP12`. `S1` and `S2` are locked since 2026-12-08, at the [sizes below](#desktop-spec-uiux-typography-theme-and); the other 5 screens are a direction, and each is settled with its checkpoint.
 
-Gotato Desktop renders pure-Go native UI with MyGo (`github.com/egoist/mygo/ui`) — zero cgo and zero webview ([One zero-cgo binary and a native window](../DESIGNS.md#one-zero-cgo-binary-and-a-native-window)). All agent execution lives in the background Daemon cluster over HTTP/SSE ([../../../docs/harness/specs/ARCHITECTURE.md](../../../docs/harness/specs/ARCHITECTURE.md)).
+[MyGo](https://mygo.run/) (`github.com/egoist/mygo/ui`) draws the native window in pure Go without cgo or a webview ([One zero-cgo binary and a native window](../DESIGNS.md#one-zero-cgo-binary-and-a-native-window)). The window and bundled CLI follow the same Session over HTTP and server-sent events. The [background Daemon](../../../docs/harness/specs/ARCHITECTURE.md) owns execution.
 
 <a id="desktop-spec-uiux-contents"></a>
 ## Contents

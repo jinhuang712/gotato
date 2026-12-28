@@ -27,7 +27,7 @@ UI and UX
 │   └── 🟨 3.7 State: Composer and sub-agent — State machine for attachment handling, edits/rewinds, forks, and sub-agent navigation.  [state-composer-and-sub-agent]
 ├── ✅ 4 S4 Full 3-pane workbench — Three-pane workbench: grouped/pinned Session sidebar, centered conversation stream, and draggable Overview cards.  [screen-workbench]
 │   ├── ✅ 4.1 Speed card (tok/s and TTFT) — Independent Speed overview card showing latest/average/peak tok/s, sparkline, and TTFT.  [part-speed-card]
-│   ├── ✅ 4.2 State: Client-Daemon lifecycle — State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.  [state-client-daemon]
+│   ├── ✅ 4.2 State: Client-Daemon lifecycle — Desktop and its bundled CLI share a local Harness. The window can reconnect to an active Run. During upgrades the old Daemon finishes its Runs and exits when idle.  [state-client-daemon]
 │   └── ✅ 4.3 State: Session lifecycle and Set Aside — State machine for Session residency, automatic Set Aside, and lazy disk reload.  [state-session-lifecycle]
 ├── 💭 5 S5 Quick Session launcher — Lightweight Command-K launcher for an isolated side Session (post-v0.1.0).  [screen-quick-session]
 ├── ✅ 6 S6 Settings and config pages — Two-column Settings replacing sidebar and center pane across Models, MCP servers, Rules, Appearance, Keymap, and About.  [screen-settings]
@@ -847,7 +847,7 @@ Independent `Speed` card in the right Overview sidebar showing output throughput
 
 `state-client-daemon` · ✅ verified · P2 · state
 
-State machine for local Daemon auto-spawn, SSE reattach, upgrade drain, and idle exit.
+Desktop and its bundled CLI share a local Harness. The window can reconnect to an active Run. During upgrades the old Daemon finishes its Runs and exits when idle.
 
 **Proof**: 2026-12-28, TestAClientKeepsTheDaemon, TestServeAnswersAndEndsWhenIdle, TestADrainEndsAStreamAfterItsRun, TestReattachMidReply and TestAnUpgradeLeavesTheRunToTheOldDaemon passed under the race detector. The upgrade uses two real local Daemons and an offscreen window.
 

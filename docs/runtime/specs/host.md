@@ -2,7 +2,9 @@
 
 # Host
 
-A service runs as many Instances behind a Load balancer, and any of them may get any request. Two of them must never write the same Session at once, an Instance may die in the middle of a Run, and a deploy should lose no work. Gotato solves this with the Store alone: no Instance holds anything the others cannot read. This is the spec of the `host` layer of the [map](ARCHITECTURE.md): the Runner that claims Sessions, keeps the Instance's row, holds warm copies and drains. The conditional write it relies on is in `store.md`, and the live Session it builds for each Run is in `session.md`. The default of every setting of the host is listed for operators in [RUNBOOK.md](../RUNBOOK.md).
+The Runner hosts Sessions inside a Go service. Multiple Instances can share a Store. One Instance at a time holds the Claim to write a Session’s Record. A new writer can take over after the old Claim expires or is released. A conversation can continue even when the last Run ended as interrupted.
+
+This page covers `host` in the [architecture map](ARCHITECTURE.md), including admission, Claims, warm copies and draining. See [Store](store.md) for conditional writes, [Session](session.md) for the live loop and the [runbook](../RUNBOOK.md) for operator settings.
 
 <a id="runtime-spec-host-tl-dr"></a>
 ## TL;DR

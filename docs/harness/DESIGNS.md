@@ -23,13 +23,13 @@ Designs
 
 `the-client-never-owns-execution`
 
-All tools, skills, rules, shared sandboxes, MCP connections, and Session orchestration live inside the module `harness/` and run inside the Daemon, completely free of `window/` and MyGo imports. The native desktop window, the headless runner, and remote clients all observe and control Sessions over one shared HTTP and server-sent-event contract, allowing instant Detach and seamless Reattach across restarts or upgrades.
+The Harness manages tools, skills, rules, the sandbox, MCP connections and Session orchestration in the Daemon. The CLI and the native window follow and control Sessions through the same HTTP and server-sent event contract. Restarting the Client leaves work running in the Daemon. Recovering from a Daemon failure uses the saved Record.
 
 It costs running and managing a local client–daemon transport even when a single laptop runs both halves.
 
 **Ask:** If a Client crashes, closes, or upgrades right now, do active Runs keep going uninterrupted and reattach cleanly?
 
-- **Stance:** [1. Is a harness an app or a service cluster?](PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
+- **Stance:** [1. What do Sessions share?](PHILOSOPHY.md#harness-philosophy-1-is-a-harness-an-app)
 - **Decisions:** *A headless command and no terminal UI* headless runner and no TUI; *One Go module until someone outside imports the harness* one Go module; *Client–Daemon separation with single-binary self-spawn* client–daemon separation and self-spawn.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md).
 
@@ -111,13 +111,13 @@ Legacy guideline: `3`.
 
 `everything-is-a-shared-service`
 
-Rather than giving each Session an isolated process and private tool copies, the Harness composes six decoupled logical Go services: Session and Orchestration, Service Registry, MCP Pool, Shared Sandbox and Execution, Store, and Model Gateway. Concurrent Sessions and delegated sub-agents run on goroutines in one local Daemon over shared MCP connections and one shared sandbox, coordinating asynchronously across flat Sessions via metadata and completion notices while preserving clean boundaries for multi-node cloud deployment.
+The Harness groups Session orchestration, the registry, the MCP pool, sandbox execution, storage and model access in one local Daemon. A new Session or subagent keeps its own history and builds its own Context. It can reuse the same tool services and matching MCP connections. A tool may itself start a process.
 
 It costs shared fate inside one Daemon process and strict discipline to avoid polluting shared services with session-specific mutable state.
 
-**Ask:** Does starting another Session or sub-agent reuse the shared sandbox, shared MCP pool, and shared orchestration layer without spawning processes?
+**Ask:** Does starting another Session or subagent reuse the shared sandbox, shared MCP pool, and shared orchestration layer without starting a separate agent process?
 
-- **Stance:** [1. Is a harness an app or a service cluster?](PHILOSOPHY.md#1-is-a-harness-an-app-or-a-service-cluster)
+- **Stance:** [1. What do Sessions share?](PHILOSOPHY.md#harness-philosophy-1-is-a-harness-an-app)
 - **Decisions:** *Microservice-cluster harness with RCU registry and shared layers* microservice-cluster harness and shared layers.
 - **How it works:** [ARCHITECTURE.md](specs/ARCHITECTURE.md#ownership-split-and-logical-services).
 
@@ -229,4 +229,4 @@ It costs a command for each setting, and the Agent has to find the command: a pr
 - **Decisions:** *Use one gotato command for work and configuration* one command for work and configuration.
 - **How it works:** [configuration.md](specs/configuration.md).
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

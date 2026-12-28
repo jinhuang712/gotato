@@ -5,13 +5,17 @@ description: Add an agent to a Go service with Gotato (github.com/jinhuang712/go
 
 # Using Gotato from a Go project
 
-Gotato is a minimal, synchronous Go library. An **Agent** is a definition (model, instruction, tools, limits). A **Session** is one conversation running it. Its **Record** is saved in a **Store**, so any pod can load it. Read the guide for the task; do not guess an API from memory.
+Gotato is a pure Go agent stack. Use Models alone to call a provider, or embed Runtime to run an agent behind your service’s API. The Harness adds shared tools, MCP connections and subagent orchestration. Its CLI and native macOS Desktop are optional for a Go service.
+
+An **Agent** defines a model, instructions, tools and limits. A **Session** runs one conversation. With a persistent **Store**, another instance can claim the Session and continue from its saved **Record**. Read the guide for the task before choosing an API.
 
 ## Pick the task
 
 | You want | Read |
 |---|---|
-| add the module & minimal usage | `docs/runtime/README.md` (requires Go 1.27.5+, pin release tags such as `@v0.4.0`, never `@main`) |
+| add the module & minimal usage | `docs/runtime/README.md` (requires Go 1.27.5+, pin the published version of each module) |
+| call a model without an agent | `docs/models/specs/model.md` |
+| use the shared Harness or its native Client | `docs/harness/README.md`, `apps/desktop/README.md` |
 | one in-process agent, a tool, Events | `docs/runtime/specs/session.md`, `docs/runtime/specs/events.md` |
 | many pods, a Store, shutdown | `docs/runtime/specs/host.md`, `bench/refservice/README.md` |
 | an HTTP API you can curl | `docs/runtime/specs/http.md` (`adapters/http`, a module of its own) |
@@ -35,7 +39,7 @@ Gotato is a minimal, synchronous Go library. An **Agent** is a definition (model
 - `Runner.CreateSession(ctx, host.CreateSessionRequest{...})`, `Fork(ctx, host.ForkRequest{...})`, and `Record` return values (`record.Info`, `record.Info`, `record.Document`); there is no `Runner.Store()`.
 - A wrapper `models.Model` must implement `Unwrap() models.Model`, or the context window, price tier, and cache hints are lost.
 - On shutdown: `Drain`, then `Shutdown` the HTTP server, then `Runner.Close`.
-- Errors are `*models.RuntimeError` with a `models.ErrorCode`. `models.NotRun(err)` means nothing happened, so resend elsewhere; `models.Retryable(err)` means it ran and a later retry may work. HTTP carries both as `Gotato-Not-Run` and `Gotato-Retryable`.
+- Errors are `*models.RuntimeError` with a `models.ErrorCode`. `models.NotRun(err)` means nothing happened, so resend elsewhere; `models.Retryable(err)` means a later retry may work. Check `NotRun` separately before resending a request with side effects. HTTP carries both as `Gotato-Not-Run` and `Gotato-Retryable`.
 - Forwarding between pods is off by default; `httpapi.WithForwarding(client, allow)` (`httpapi` is `github.com/jinhuang712/gotato/adapters/http`) needs an allow function for writer addresses.
 - Run `storetest.RunRecords` and `storetest.RunLiveness` (package `runtime/store/storetest`) on any `store.Records` and `store.Liveness` you write (and `storetest.RunLister` on a `store.Lister`). The Entry, Header, Info and Loaded such a store returns are `runtime/record` types.
 

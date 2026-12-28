@@ -2,7 +2,7 @@
 
 # Architecture
 
-Gotato is a Go library that runs agent Sessions inside your service, on as many copies of it as you run. This page is the map: the parts, what each does, how they connect and where each lives. How a part works inside is in its own spec, and the feature tree lives in `pmo`.
+Gotato Runtime runs an agent inside your Go service. Start with `core` for a live Session. Add `runtime/host` and a persistent Store to keep its Record across restarts. The [Models gateway](../../models/specs/model.md) also works on its own. This map shows how the packages fit together.
 
 ```text
             callers: your service's code · a bot · a job · another service
@@ -46,7 +46,7 @@ Gotato is a Go library that runs agent Sessions inside your service, on as many 
 
 The five boxes from `host` down to `record` are the folders under `runtime/`.
 
-The instances of your service never talk to each other. They meet only in your store, which keeps every Session as a log, so whichever instance gets a request can load the Session and go on. Your load balancer routes, and Gotato builds no network of its own.
+Instances coordinate through the Store. An Instance must claim a Session before it can append to its Record. If another Instance holds the Claim, the caller can route the request to that Writer. The [HTTP adapter](http.md) supports optional forwarding.
 
 <a id="runtime-spec-architecture-the-layers"></a>
 ## The layers

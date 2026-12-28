@@ -2,7 +2,9 @@
 
 # Model
 
-An agent is only as steady as the call to its model, and that call crosses a network Gotato does not control. Providers shed load, cut streams, refuse long requests and word the same failure in different ways. The Model Extension keeps all of that outside the core, which sees one small interface and one kind of error answer. This spec is the `models/wire` part of the [map](../../runtime/specs/ARCHITECTURE.md): a package of the module `models`, which imports nothing of the runtime. A default wait or count is a value of the package `wire`, and its doc comment is its home.
+[Gotato Models](../../../README.md) is an in-process API gateway for model calls. A Go program can import `models` on its own. The module depends only on the Go standard library and needs no Daemon. One Model interface covers Chat Completions, Responses, Anthropic Messages and Gemini.
+
+The `models/wire` package translates requests, streaming replies and provider errors. It can back off and retry a temporary rate limit while returning a quota error to the caller. The package comments define the default waits and retry counts. The [architecture map](../../runtime/specs/ARCHITECTURE.md) shows how Runtime uses the same interface.
 
 <a id="models-spec-model-tl-dr"></a>
 ## TL;DR

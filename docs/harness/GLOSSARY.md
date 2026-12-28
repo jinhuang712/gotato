@@ -4,11 +4,11 @@
 
 The harness uses the runtime's terms as [../runtime/GLOSSARY.md](../runtime/GLOSSARY.md) defines them, 11 of them: Agent · Session · Run · Turn · Context · Segment · Record · Notice · Steer · Interrupt · warm Session.
 
-The harness has 18 terms of its own:
+These terms describe the Harness and its Clients.
 
 - **Daemon**: The process that hosts the Harness's logical services and serves its routes. On a desk it is one background process (`cmd/gotato-desktop daemon`, or `gotato daemon` for the headless command) on a per-PID Unix domain socket (`~/.gotato/run/daemon-<pid>.sock`), started by a Client and ended when all leases expire. The window and the CLI from one bundle use the same Daemon. Different builds can coexist during an upgrade.
   - Not: worker process · background service installed in launchd.
-- **Harness**: The decoupled logical microservice cluster between Client entry points and Gotato Runtime holding tools, sandbox execution, skills, rules, MCP pools, and orchestration.
+- **Harness**: The headless Go service built on Gotato Runtime. It manages Sessions, tools, rules, skills, sandbox execution and MCP connections for its Clients.
   - It has no window.
   - In code: the module `harness/`, at the repository root.
   - Not: backend · core.
@@ -34,7 +34,7 @@ The harness has 18 terms of its own:
 - **Service Registry**: The RCU snapshot catalog (`atomic.Pointer`) managing active skills, rules, and MCP definitions with per-Run reference counting and Connection Draining.
 - **Shared Sandbox**: The harness execution service owning workspace file boundaries, `read`/`write`/`edit`/`bash` execution, background tasks, and resource/changed-file ledgers across Sessions.
 - **Shared Orchestration**: The harness service coordinating `host.Runner`, multi-agent spawning, cross-session messaging, and the reports of background helpers as user messages the harness frames, over flat Runtime Sessions.
-- **Sub-agent**: An ordinary `core.Session` spawned for a delegated task with clean isolated Context and lineage stored in `Session.Metadata` (never a Runtime type).
+- **Subagent**: An agent working in another Session created by `spawn`. It can start fresh or inherit history from the caller. The Harness keeps lineage in `Session.Metadata`. For immediate work, the default `wait` mode returns the reply as the caller’s tool result.
   - Not: ChildAgent · WorkerAgent.
 - **Lifecycle**: Code-derived objective Session state (`created` · `idle` · `running` · `draining` · `set_aside` · `deleted`, paired with `last_run_outcome`).
 - **Activity**: Code-derived real-time execution state within a running Session (`idle` · `compacting` · `waiting_model` · `waiting_provider` · `streaming_reply` · `running_tool` · `waiting_subagents`). In code it is `timeline.Activity`, in `harness/timeline`.

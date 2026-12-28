@@ -2,7 +2,7 @@
 
 # Harness — Architecture
 
-The harness is a decoupled Daemon (the module `harness`, at the repository root), apart from every Client such as the native window (the module `apps/desktop`), and built on top of [Gotato Runtime](../../runtime/specs/ARCHITECTURE.md). Everything an Agent needs executes inside the Daemon; the native window, headless command, and remote clients speak HTTP + JSON + SSE to that same logical cluster (*Client–Daemon separation with single-binary self-spawn*, *Microservice-cluster harness with RCU registry and shared layers*).
+The Harness runs Sessions for the CLI and Desktop. Both Clients use HTTP, JSON and server-sent events to talk to the Daemon. On a workstation its services share one Go process. The Harness calls [Gotato Runtime](../../runtime/specs/ARCHITECTURE.md) through its public API (*Client–Daemon separation with single-binary self-spawn*, *Microservice-cluster harness with RCU registry and shared layers*).
 
 <a id="harness-spec-architecture-where-the"></a>
 ## Where the harness runs
@@ -18,23 +18,23 @@ The table shows the harness as a service and the two places it is meant to run, 
 <a id="harness-spec-architecture-component-map"></a>
 ## Component map
 
+The diagram shows the local deployment. The Desktop build includes both Clients. A headless build runs without a window.
+
 ```text
-  clients                 cmd/gotato-desktop (window/)     cmd/gotato (text/JSON/JSONL)  Remote HTTPS clients
-                                │                                  │                          │
-  transport                     └──────────────────────────────────┴──────────────────────────┘
-                                HTTP/1.1 + JSON + SSE (after_seq) via adapters/http
-                                Local: ~/.gotato/run/daemon-<pid>.sock (0600) · Remote: HTTPS + auth
-                                                                   │
-  daemon cluster          cmd/gotato-desktop daemon ──► harness/ (in-process logical services locally;
-                            ├── Session & Orchestration Service   multi-service ready in cloud)
-                            ├── Service Registry (RCU atomic.Pointer + RefCount Connection Draining)
-                            ├── Optional MCP adapter (harness/cmd/mcp via adapters/mcp)
-                            ├── Shared Sandbox / Execution Service (read, write, edit, bash, view, bg tasks)
-                            ├── Store Service (Record persistence, Liveness, Claim/Epoch, snapshots)
-                            └── Model Gateway (model bridge)
-                                                                   │
-  public API boundary                                              ▼  (checked by harness/boundary_test.go)
-                          Gotato Runtime (models, core, runtime/{record,store,profile,host}, adapters/http, adapters/mcp)
+  Clients              Desktop window              gotato CLI
+                               │                       │
+                               └───────────┬───────────┘
+                                  HTTP + JSON + SSE
+                             ~/.gotato/run/daemon-<pid>.sock
+                                           │
+  Harness Daemon       ┌───────────────────┴───────────────────────┐
+                       │ Session orchestration, registry, sandbox  │
+                       │ Shared MCP pool (optional), tools, Store  │
+                       └───────────────────┬───────────────────────┘
+                                           │ public Go API
+  Gotato Runtime       host.Runner → Session → Record and Context
+                                           │ Model interface
+  Models               wire protocol → provider
 ```
 
 `cmd/gotato-desktop` opens the window as a Client that finds the Daemon or starts it, and `cmd/gotato-desktop daemon` runs the Daemon (*A Client derives a Session's state from its stream*). `cmd/gotato` is a Client the same way, with `gotato daemon` as its Daemon, and with `--temporary` it runs the service in its own process instead. The table lists the packages of `harness` and its optional adapter; the packages of the window are in [the app's architecture](../../../apps/desktop/specs/ARCHITECTURE.md). `gotato` is built from the nested module `harness/cmd`, and `cmd/gotato-desktop` from `apps/desktop`.
@@ -80,12 +80,14 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 
 | Layer / Service | Location | Owns | Must not own |
 |---|---|---|---|
-| **Entry points** | `cmd/gotato-desktop/`, `harness/cmd/gotato/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, the command's flags, text and JSONL output | Business logic, tool loops, state machines |
+| **Entry points** | `apps/desktop/cmd/gotato-desktop/`, `harness/cmd/gotato/` | Client startup, Daemon self-spawn (`os.Executable()` with `Setsid: true` when no Daemon socket answers), `daemon` mode, the command's flags, text and JSONL output | Business logic, tool loops, state machines |
 | **Session & Orchestration Service** | `harness/` | `host.Runner` admission, multi-agent `spawn`/`send`/`peek`/`control`, collaboration groups and orchestration metadata (`Session.Metadata`), completion callbacks and the messages of peers, persisted `after`/`every`/`cron` Scheduler, Objective State Machine, the Agent's Semantic State as reported, lease manager | `window/` or MyGo imports; UI layout state; Runtime internal shortcuts |
 | **Service Registry and optional MCP adapter** | `harness/registry`, `harness/cmd/mcp` | Workspace snapshots, per-Run tool selection, shared connections and their release | Direct UI updates or changes to an in-flight Run's prefix |
 | **Shared Sandbox / Execution Service** | `harness/` | Shared workspace execution for minimal env tools (`read`, `write`, `edit`, `bash`) and `view`, background tasks, changed-file & read-file ledger | Dedicated `search` tool; per-tool approval prompts |
-| **Store Service & Model Gateway** | `harness/`, `harness/accounts` | File store (later SQLite if needed), `Liveness`, `Claim`/`Epoch`, `adapters/http` SSE transport, a person's keys and choices over the providers of `models` | UI-specific state; custom runtime forks; knowledge of a provider |
-| **Gotato Runtime** | the modules `models`, the root and `adapters/*` | Loop, `Session`, `Record`, Context builder, Compaction, `host.Runner` Claim/Drain/`NotWriter`, HTTP/SSE adapter, MCP adapter | `Subagent` / `Progress` types, coding tools, UI views |
+| **Storage and accounts** | `harness/`, `harness/accounts` | Store selection, local files, provider keys and model choices | UI state or wire protocol implementations |
+| **Gotato Runtime** | `core`, `runtime/` | Loop, Session, Record, Context, compaction and writer Claims | Subagent roles, coding tools or UI views |
+| **Models** | `models/` | Model interface, provider protocols, streams and retry policies | Session lifecycle or tool execution |
+| **Optional adapters** | `adapters/http`, `adapters/mcp` | HTTP and SSE over the host, MCP tools as a ToolSet | Client layout or Session orchestration |
 
 <a id="harness-spec-architecture-daemon"></a>
 ## Daemon lifecycle, upgrades, and thermodynamics
@@ -93,23 +95,23 @@ Two constraints from [DESIGNS.md](../DESIGNS.md) and the layers of the repositor
 The steps describe the Daemon on a desk, the one deployment built so far.
 
 1. **Single-binary self-spawn (`005`):** When the user launches `gotato-desktop`, the UI Client scans `~/.gotato/run/daemon-*.sock` for a healthy Daemon matching its binary version. If none exists, it spawns `os.Executable() daemon` in a detached process session (`Setsid: true`), waits for socket readiness, and connects over Unix domain socket (`0600`). The Daemon works in the person's home folder, since it serves every Client.
-2. **Detach and Reattach:** Closing, restarting, or crashing a Client only closes its connection. Active Runs and sub-agents keep executing inside the Daemon and persist every event with monotonic sequence numbers. Reattaching opens an SSE subscription (`after_seq`) and restores streamed + settled state seamlessly. A Client that loses its Daemon sorts the loss: a broken connection is tried again, a Daemon that ends or ended is replaced by another one, and a Session that is gone is let go.
+2. **Detach and reattach.** Closing Desktop drops its connection. The Daemon keeps running the task. When the window reconnects, it can read stored Events since `after_seq` and follow live work. An explicit Stop or Ctrl-C in the CLI asks the Daemon to abort the Run. A Daemon crash interrupts the Run, and a new Daemon can reopen the saved conversation.
 3. **Zero-downtime local upgrade:** Upgrading `gotato-desktop` lets the new UI Client spawn a new-version Daemon immediately on a fresh `daemon-<newpid>.sock` serving all new and idle Sessions from shared disk `Store`. The old Daemon is asked nothing: it finishes its Runs and ends with its last lease. A window that stayed open during the upgrade looks for the Daemon of the program that is on disk by then. The packaged CLI and window share a Daemon. Two Daemons can coexist when clients run different builds, and `harness/peers.go` makes them one to a Client:
    - Each Daemon lists the Sessions it runs in its status, with the title each shows, and asks the others for theirs once a second and before a request that names a Session. That request holds no lease, so two Daemons never keep each other alive.
    - A request for a Session that runs in another Daemon is forwarded to its socket with the header `Gotato-Forwarded`, and one that carries the header is served where it arrives.
    - A Session's stream is read where the Session runs. When that changes, the stream ends with a `reconnect` frame whose `why` is `moved`, and the Client opens it again at once after its last stored Event.
    - A Run reads its Session's model, rules and title from the store as it starts, since another Daemon may have changed them.
    - A Session that another Daemon stopped running is settled again when it is next read, so a Run that a killed Daemon left is ended as interrupted, and a message it left in the queue is dropped.
-4. **Thermodynamic eviction (`Set Aside`) and lease exit:** An idle Session leaves memory (`Set Aside` — 0 goroutines, 0 retained RAM, full Record intact on disk) once it has been idle as long as its provider keeps the prompt cache, 60 or 30 minutes (*Idle Sessions leave memory*). The Daemon itself tracks active leases (connected Client, active Run/sub-agent, running background task, or active listener/scheduler) and exits cleanly to `0 MB` after a short grace window once every lease expires.
+4. **Idle Sessions and Daemon exit.** The Daemon releases an idle Session’s live state after the configured idle interval and keeps its Record on disk (`Set Aside`, *Idle Sessions leave memory*). Clients, active Runs, background tasks, listeners and scheduled work can keep the Daemon alive. After the last lease expires, the Daemon exits following a short grace period.
 
 <a id="harness-spec-architecture-rcu-hot-reload"></a>
 ## RCU hot reload, state model, and crash recovery
 
-1. **RCU Service Registry (`006`):** Configuration on disk (Global/Workspace/Folder layers) compiles into an immutable `CatalogSnapshot` published through `atomic.Pointer[CatalogSnapshot]`. Each Run calls `Acquire()` on start and `Release()` on settle, keeping its system instructions, skills, and MCP tools identical across every Turn so provider prompt caches hold. Edits on disk diff against the active snapshot, reuse untouched MCP server connections, swap in the updated snapshot atomically for subsequent Runs, and drain/close retired MCP clients once the previous snapshot's reference count drops to zero.
+1. **RCU Service Registry (`006`):** Configuration on disk (Global/Workspace/Folder layers) compiles into an immutable `CatalogSnapshot` published through `atomic.Pointer[CatalogSnapshot]`. Each Run calls `Acquire()` on start and `Release()` on settle, keeping its system instructions, skills, and MCP tools identical across Turns to help the provider reuse a cached prefix. Edits on disk diff against the active snapshot, reuse untouched MCP server connections, swap in the updated snapshot atomically for subsequent Runs, and drain/close retired MCP clients once the previous snapshot's reference count drops to zero.
 2. **Objective code state vs Agent semantic state (`006`):**
    - **Code State Machine (0 token cost, always authoritative):** `Lifecycle` (`created`, `idle`, `running`, `draining`, `set_aside`, `deleted` + `last_run_outcome`), live `Activity` (`idle`, `compacting`, `waiting_model`, `waiting_provider`, `streaming_reply`, `running_tool`, `waiting_subagents`), `Changed files` / `Files` / `Skills` / `MCP servers` / `Sub-agents` / `Background tasks`, and exact `tokens`/`cost`/`latency` telemetry.
    - **Agent Semantic State (`update_session`):** Optional unified tool reporting `Title`, `Status`, and `Progress` (`steps: [{label, state: pending|in_progress|done|blocked}]` with percentages computed by code). Trivial turns skip it; a report counts once the tool accepted it, and code changes none of it when Runs stop or fail. The harness writes the Title to Session metadata during the Run. The Record and Session stream carry that write as `metadata_changed`.
-3. **Multi-agent orchestration (`006`, *Sub-agents as lightweight tool calls*):** `spawn` creates ordinary `core.Session` instances. Membership and lineage live in `Session.Metadata`. Within a collaboration group, `send` delivers messages and `peek` reads committed history. Only the caller that owns a helper can use `control` on it. The Daemon matches a waiting `send` to a single explicit reply and returns it as the tool result. Spawned Sessions start either fresh or forked from the caller's history and prompt cache (`wait`, `notify`, `detach`, or scheduled via `after`/`every`/`cron`), and inter-session messages and completion callbacks enter as user messages that keep who sent them (`timeline.Item.From`).
+3. **Multi-agent orchestration (`006`, *Sub-agents as lightweight tool calls*).** The model uses `call` to invoke `spawn`. The Harness creates an ordinary Session and records lineage in `Session.Metadata`. The `context` argument chooses a fresh start (`fresh`) or a copy of the caller’s history (`fork`). For an immediate task, `mode` controls delivery. The default `wait` returns the reply as the tool result, `notify` reports completion later and `detach` leaves the Session independent. Scheduled tasks use `after`, `every` or `cron` and default to `notify`. They cannot use `wait`. Within a group, `send` delivers messages and `peek` reads committed history. A waiting `send` returns one explicit reply. Only the caller that owns a helper can use `control` on it. Messages and completion callbacks carry their source in `timeline.Item.From`.
 4. **Crash recovery boundary (`006`):** A planned stop drains to Safe Points, and an upgrade leaves a Run to finish. Unexpected `SIGKILL` or power loss leaves an uncommitted mid-tool boundary: on recovery, code ends the Run as interrupted and the harness stores no result for a dangling `ToolCallStarted`; the runtime answers it as the Session is taken over, noting unknown external side effects, and recovery judgment goes back to the model rather than to a blind automatic tool replay (*An interrupted call is left to the model, and the harness writes no result for it*).
 
 <a id="harness-spec-session-control"></a>

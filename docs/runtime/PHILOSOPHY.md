@@ -2,13 +2,9 @@
 
 # Philosophy
 
-Agents are moving off developers' machines and into the systems they serve. The work they do there is not new. What is new is how little it takes: a loop around a capable model now does work that used to need a graph framework, and most of that work needs tools and data, not a machine.
+**Agent as a Service.** A caller can come back to a conversation long after the process that answered its first message has exited. Gotato Runtime keeps each Session small enough to embed in a Go service and lets the service choose where its Record lives.
 
-> Agents can handle sophisticated tasks, but their implementation is often straightforward. They are typically just LLMs using tools based on environmental feedback in a loop.
->
-> — Erik S. and Barry Zhang, *Building effective agents*, Anthropic, 2024
-
-Gotato Runtime is built for that kind of agent: purpose-built, running inside an ordinary service, and light enough to have many of. This page is the runtime's, and "Gotato" in it means the runtime. It asks four questions about that world and answers each one, reasoned for the cloud. Gotato's harness and its desktop app are a general agent on a person's machine, with the person present, and their own philosophy weighs the same questions there.
+This document uses “Gotato” for Runtime. It explains what belongs in the loop, how a Session can survive a restart and what it costs to keep many conversations available. The [Harness](../harness/PHILOSOPHY.md) explains how Sessions share tools. [Desktop](../../apps/desktop/PHILOSOPHY.md) covers the native Client.
 
 <a id="runtime-philosophy-1-what-actually"></a>
 ## 1. What actually changed?
@@ -105,7 +101,7 @@ The gap shows in time as well. A cloud session outlives the instance that serves
 **What it costs.** A purpose-built agent does less than a general one, and teams spend their care on the tools they give it. Teams may also keep adding tools until the agent is general again, and then it needs people again. Splitting it into smaller agents may be the answer. It also gives up the agent that repairs a production system itself: the repair waits for the service or a person. This is the stance we are least sure of.
 
 <a id="runtime-philosophy-4-where-is-agent-as-a"></a>
-## 4. Where is Agent-as-a-Service going?
+## 4. Where is Agent as a Service going?
 
 **Agent services will scale with the number of users, not with the number of sandboxes.**
 
@@ -148,3 +144,5 @@ Every quote was compared with the original. Web pages were downloaded and their 
 - OpenAI. *A practical guide to building agents*. 2025. https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf
 - Yichao "Peak" Ji. *Context Engineering for AI Agents: Lessons from Building Manus*. Manus, 2025-07-18. https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus
 - Anthropic. *Hosting the Agent SDK*. https://code.claude.com/docs/en/agent-sdk/hosting
+
+<!-- pmo-doc: 0.2.4 -->

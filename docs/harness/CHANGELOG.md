@@ -7,6 +7,8 @@
 <a id="harness-changelog-unreleased"></a>
 ## Unreleased
 
+The [Harness guide](README.md) now describes which resources Sessions share and how a `spawn` call returns a subagent’s reply.
+
 ---
 
 <a id="harness-changelog-sessions-and-the"></a>

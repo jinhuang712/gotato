@@ -2,7 +2,9 @@
 
 # Errors
 
-A caller that gets an error has questions before it reads the code: what happened, did anything run, and may I try again. In a service with many Instances the second one matters most, because it decides whether the same request can go to another Instance without running twice. Gotato answers all three in the error itself, where the error is made, and every surface only translates. This spec follows one thread through the layers of the [map](ARCHITECTURE.md): the core defines the codes, the host adds five, and the adapters translate them.
+A service deciding whether to retry needs two independent facts. `NotRun` reports that nothing with side effects happened. `Retryable` says another attempt may succeed. A retryable error alone cannot tell you whether a tool already changed a file or sent a request.
+
+The [architecture map](ARCHITECTURE.md) shows where errors cross boundaries. Models defines the shared error vocabulary, the host adds codes for its own operations and adapters translate errors for callers.
 
 <a id="runtime-spec-errors-tl-dr"></a>
 ## TL;DR

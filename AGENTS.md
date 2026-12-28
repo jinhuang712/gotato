@@ -2,7 +2,7 @@
 
 # AGENTS.md: how to work in Gotato
 
-Gotato is a monorepo holding four aligned product lines: **the model layer** (the module `models`, which a program that calls a model takes alone), **Gotato Runtime** (a minimal, synchronous, Go-native agent runtime library: the root module with `core` and `runtime`, and `adapters/*`), **the harness** (the agent harness and its `gotato` command under `harness`, which carries no window and runs on a desk or on a server) and **Gotato Desktop** (the native desktop app under `apps/desktop`, a Client of the harness). This file is the single repository-wide rulebook for every coding agent and contributor.
+[Gotato](README.md) is a lightweight, pure Go agent stack. **Models** (`models`) is a standalone model API gateway. **Gotato Runtime** (`core` and `runtime`, with optional `adapters/*`) runs agents inside a Go service and persists Sessions through a Store. **The Harness** (`harness`) runs as a headless service and shares tools and MCP connections across Sessions. **Gotato Desktop** (`apps/desktop`) is its native macOS Client. This file is the single repository-wide rulebook for every coding agent and contributor.
 
 Every runtime change passes the questions in *Keeping it small*; what fails them belongs to an application built on Gotato (the harness, `apps/desktop`) or to the service around it.
 
@@ -19,7 +19,7 @@ When a window is new or was compacted, follow this fast path before touching any
 <a id="project-overview"></a>
 ## Project overview
 
-Gotato lets a Go service run an agent and keep its conversation across restarts. You can use the model layer alone, embed the runtime, or use the harness through a command or a native window. The first desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
+A Go program can call Models directly or embed Runtime and keep conversations across restarts with a persistent Store. For an agent that works on a machine, the Harness runs in the background. Desktop and its bundled CLI use the same Daemon to follow and control a Session. The first Desktop release targets a full day of work on macOS, from a first message to reopening the same conversation the next day.
 
 The immediate focus is **missing Desktop interactions**. Find highlights matches inside long replies. Each card of the Overview opens a page that explains its figure, and a conversation can turn off an MCP server for itself. Run control comes next. The unified Gotato CLI has its own joint checkpoint. The CLI and Desktop must follow and control the same conversation through one harness. Check each change as it lands and run the broader workflows together in Eval. Give the integrated window a final polish before the macOS release checks.
 

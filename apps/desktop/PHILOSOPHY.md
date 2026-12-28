@@ -2,15 +2,13 @@
 
 # Philosophy
 
-The window is one client of the harness, and the stances of the harness hold for it. This document answers the one first-principles question that is the window's own.
+Desktop and the bundled CLI are two Clients of the [same Harness](../../docs/harness/PHILOSOPHY.md). The Daemon keeps the Session running while the window is closed. Desktop owns how the work looks and how you interact with it.
 
 <a id="desktop-philosophy-5-how-native-must-the"></a>
 ## 5. How native must the desktop client be?
 
-**Native all the way: one zero-cgo Go binary draws its own window, with no browser engine to fall back on.**
+**One Language. One Binary.** A single Go executable can open the native macOS window, run the CLI or start the background Daemon. The window uses [MyGo](https://mygo.run/) to draw text, code, cards and controls without cgo or a webview.
 
-Every desktop agent app that keeps an embedded webview ends up putting complex rendering — rich Markdown, code blocks, cross-paragraph selection, smooth virtualized lists — back inside Chromium or WebKit. That restores the gigabyte memory footprint and multi-process sprawl we built Gotato Desktop to leave behind.
+**The trade-off.** A webview would provide text layout and selection. Drawing the interface in Go means we own the behavior of long replies, code highlighting, selection across paragraphs and Chinese input composition. We fix those interactions in `window/` or upstream in MyGo and check them in the native window.
 
-**The other side.** The UI toolkit (MyGo) is young, and native text selection, syntax highlighting, and Chinese input-method composition are genuinely hard to build without a DOM. Keeping a webview fallback inside hard views would ship a polished screen months sooner.
-
-**What it costs.** When a native widget, scroll path, or input-method case fails its check, there is no browser escape hatch; we fix it in `window/` or upstream in MyGo until it passes, even if a window checkpoint waits.
+<!-- pmo-doc: 0.2.4 -->

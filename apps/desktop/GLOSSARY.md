@@ -12,7 +12,7 @@ These terms describe the desktop window.
 - **Panel card**: A card in the right sidebar. It comes in small, medium and large sizes.
 - **Composer card**: A full-width card above the input. Progress keeps this width when it folds to its header.
 - **Composer tag**: A compact item in the row above the input. Tags share a row below the Composer cards.
-- **Gotato Desktop**: The native desktop app under `apps/desktop`: the window, and the binary that starts the harness's Daemon on a desk.
+- **Gotato Desktop**: The native macOS app in `apps/desktop`. Its executable runs the window, bundled CLI and Daemon in different modes. The window and CLI are Clients of the same Harness.
 - **Window**: The desktop Client's part that renders native UI, subscribes to Daemon HTTP + SSE streams, and sends user input.
   - In code: `window/`.
   - Not: front end · GUI.

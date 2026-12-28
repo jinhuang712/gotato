@@ -9,12 +9,12 @@
 </picture>
 </p>
 
-A light, native agent for everyday work: hand it a bug to find, a folder to sort, a document to read, a report to write or a script to run. One Go binary draws its own window, with no cgo and no web page in it.
+**One Language. One Binary.** Gotato Desktop puts the native macOS window, the `gotato` CLI and the background Daemon in one pure Go executable. [MyGo](https://mygo.run/) draws the window without cgo or a webview.
 
-The app is a client of the [harness](../../docs/harness/README.md) and starts its Daemon, so closing, crashing or updating the window loses no work.
+Start a task in the terminal, inspect the changes in Desktop and close the window while the tests run. The [Harness](../../docs/harness/README.md) keeps working in a separate process. Reopen the same conversation to see the results.
 
 > [!NOTE]
-> Nothing is released yet. The app has run with a real model in a window on macOS. Its tests run offscreen on macOS and on Linux, and it has not run on Windows.
+> Desktop is in development for its first release on macOS. The app has run with a real model on macOS. Its tests run offscreen on macOS and Linux. Windows has not been tested.
 
 > [!WARNING]
 > The agent changes files and runs commands without asking first, and the app cannot undo what it did. Keep a folder that matters in Git, or keep a copy of it.
@@ -22,16 +22,16 @@ The app is a client of the [harness](../../docs/harness/README.md) and starts it
 <a id="desktop-readme-run"></a>
 ## Run
 
-An install for macOS ships as `.dmg` disk images; Windows and Linux packages follow later.
+For a local macOS build, follow [Build from source](#build-from-source). The app includes the command-line tools.
 
 ### Install on macOS
 
-Download the disk image matching your Mac from GitHub Releases (or build locally with `scripts/desktop-dmg.sh`):
+Use `scripts/desktop-dmg.sh` to build a disk image. Choose the file for your Mac.
 
 - **Apple Silicon:** `Gotato-<version>-darwin-arm64.dmg`
 - **Intel:** `Gotato-<version>-darwin-amd64.dmg`
 
-Verify the download if desired (`shasum -a 256 -c SHA256SUMS.txt --ignore-missing`), open the `.dmg`, and drag **Gotato.app** into **Applications**.
+Verify the disk image if desired (`shasum -a 256 -c SHA256SUMS.txt --ignore-missing`), open the `.dmg`, and drag **Gotato.app** into **Applications**.
 
 > [!NOTE]
 > **First open (ad-hoc signed builds):** Releases built without an Apple Developer ID signature are ad-hoc signed rather than Apple-notarized, so macOS Gatekeeper may block the first launch from Finder. Double-click **Gotato.app** once, click **Done** (or **OK**), then open **System Settings → Privacy & Security** and click **Open Anyway** — or run:
@@ -70,7 +70,9 @@ Configuration queries write JSON to standard output. `gotato config providers si
 
 ### Switch between the terminal and the window
 
-Run `gotato session list --dir .` to find a conversation created in Desktop. Check the ID and `running` state before sending anything. Use `gotato --resume ID --desktop "Continue"` to show the same conversation in the window while the terminal follows the reply.
+**One Harness, Every Platform.** Desktop and its bundled CLI connect to the same Daemon for the same home and build. The standalone headless command uses the same Harness, with window commands available only in the Desktop build.
+
+Find a conversation with `gotato session list --dir .`. To view it without sending a message, use `gotato session open ID`. To continue an idle conversation and follow the reply in both places, use `gotato --resume ID --desktop "Continue"`.
 
 ```sh
 result=$(gotato --desktop --format json "Read the project and outline the next change")
@@ -96,16 +98,16 @@ scripts/desktop-dmg.sh --arch all     # packages arm64 + amd64 .dmg installers a
 
 At its first start the app opens on Settings → Models: continue with ChatGPT, or add a provider's key. The key is kept as a line in `~/.config/gotato/env`, under the provider's own variable, such as `ANTHROPIC_API_KEY=...`, and a developer may write that line by hand (an app opened from the Finder does not see a shell's variables). The file is read again for each prompt, so nothing restarts after an edit. `~/.config/gotato/models.json` is optional and names the default model, the models to offer and any provider of your own; [Configuration](../../docs/harness/specs/configuration.md) describes it.
 
-The harness and the app are two Go modules, `harness/` and `apps/desktop/`. Check both from the repository root with `scripts/check.sh harness apps/desktop`.
+Check the Harness, the headless command and Desktop from the repository root with `scripts/check.sh harness harness/cmd apps/desktop`.
 
 ---
 
 <a id="desktop-readme-what-it-does"></a>
 ## What it does
 
-- **Work outlives the window.** The agent runs in the Daemon. You can close the window, open it again or update it in the middle of a Run, and the conversation goes on.
-- **You see what the agent does.** Replies show as they arrive, with each step, the files it changed, and what the model sees and costs. You can steer or stop it at any moment.
-- **The terminal and the window share a conversation.** Start it in one and go on in the other.
+- **Work outlives the window.** Close or restart Desktop while a task runs. The Daemon can finish the Run and the window can reconnect. If the Daemon itself crashes, the saved conversation remains and the Run is marked interrupted. Check the last tool’s effects before continuing.
+- **Follow the work.** Watch replies stream in, inspect changed files and tool calls, and steer the next step from the window or the CLI.
+- **Choose tools per conversation.** Sessions can share an MCP connection. Turning a server off in one conversation leaves it available to the others.
 
 <a id="desktop-readme-docs"></a>
 ## Docs

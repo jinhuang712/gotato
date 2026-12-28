@@ -2,27 +2,25 @@
 
 # Philosophy
 
-Agents on desktops are weighed down by habits borrowed from browser apps and terminal scripts: one heavy process per session, UI tied directly to execution, manual archive cleanup to reclaim RAM, and reload commands whenever config changes. When a harness runs as a lean Go service cluster behind a pure client window, every one of those habits disappears. This document answers six first-principles questions about how the harness should be built; the fifth of the seven, how native a desktop client must be, is answered with the window.
+The Harness owns execution. A Client can come and go during a Run, and several Sessions can use one tool service. The questions below explain the trade-offs behind those choices. [Desktop](../../apps/desktop/PHILOSOPHY.md) covers the native window.
 
 <a id="harness-philosophy-1-is-a-harness-an-app"></a>
-## 1. Is a harness an app or a service cluster?
+## 1. What do Sessions share?
 
-**A harness is a decoupled cluster of services, and the native window is only one client into it.**
+**Shared Resources as a Service.** The Harness is a background service. Its registry, MCP connection pool, execution sandbox and Session orchestration run together in one local Daemon. The native window and the CLI are Clients.
 
-Traditional agent tools merge execution and interface into one process and spawn fresh MCP servers per conversation. That decision silently dictates everything else: slow startup, reluctance to run small one-off tasks, lost work whenever a window crashes or updates, and one harness for a laptop beside a completely different one on servers.
+The useful distinction is what each new Session needs of its own.
 
-We separate client from daemon and divide the harness into clear logical services: orchestration over flat Sessions, configuration registry, shared MCP pool, shared execution sandbox, durable store, and model gateway. On a workstation, all six run in one background daemon over plain Go interfaces at function-call speed; in a server cluster, those same boundaries scale across machines over HTTP.
+| Lifetime | What belongs there |
+|---|---|
+| Client | The current view and its connection to the Daemon |
+| Daemon | Tool services, sandbox, registry and pooled MCP connections |
+| Session | Its Record, scratchpad and choice of enabled tools |
+| Run | A pinned configuration snapshot and work in progress |
 
-| Aspect | App-shaped harness | Service-cluster harness |
-|---|---|---|
-| One more Session | New process and duplicated MCP tools | One goroutine and metadata over shared pools |
-| Window crash or upgrade | Running tasks cut short mid-flight | Client detaches and reattaches; old daemon finishes its Runs |
-| Multi-agent work | Ad-hoc subprocesses or blocking waits | Flat Sessions sharing sandbox, MCP connections, and orchestration wakeups |
-| Desk vs cloud | Separate tools with diverging behavior | Identical HTTP contract and harness semantics everywhere |
+Delegating a small job reuses the running Daemon. The subagent builds its own Context. It can use the existing execution services and return an answer without copying the tool log into the caller’s conversation.
 
-**The other side.** A monolithic single process is simpler at first: no socket discovery, no daemon leases, no two daemons side by side after an upgrade, and no cross-process stream recovery. Meanwhile, naming six logical services risks inviting distributed machinery long before a second node exists.
-
-**What it costs.** We accept the engineering discipline of a real client–daemon protocol from v0.1, while refusing premature distributed plumbing: locally everything stays in one Go daemon over ordinary interfaces until real server workloads demand network splits.
+**What it costs.** The Client has to find the Daemon, renew its lease and reconnect to the event stream. A Daemon failure can interrupt several Runs at once. Their saved Records let a later Run continue the conversation, but the effects of an interrupted command can be unknown.
 
 <a id="harness-philosophy-2-who-manages-memory"></a>
 ## 2. Who manages memory, configuration, and lifecycle?
@@ -31,9 +29,9 @@ We separate client from daemon and divide the harness into clear logical service
 
 Asking users to mark threads archived to save memory confuses two unrelated things: whether a task is finished for the human, and whether live structs should stay in RAM. Asking users to run reload commands after editing a skill or MCP server treats an internal synchronization bug as user interface.
 
-Memory reclamation follows idle time and active leases. Once a Session has been idle as long as its provider keeps the prompt cache, the daemon releases it from memory while keeping its complete Record durable on disk (`Set Aside`). Opening that conversation again reloads it invisibly, and its next request is the same, so a provider's prompt cache loses nothing by it. On a desk, when no connected client, active run, sub-agent, or background task holds a lease, the daemon itself exits cleanly to zero memory.
+Memory reclamation follows idle time and active leases. Once a Session has been idle as long as its provider keeps the prompt cache, the daemon releases it from memory while keeping its complete Record durable on disk (`Set Aside`). Opening that conversation again reloads it invisibly, and the provider decides whether the next request hits its cache. On a desk, when no connected client, active run, sub-agent, or background task holds a lease, the daemon itself exits cleanly to zero memory.
 
-Configuration updates follow the same non-disruptive rule. Every active Run pins an immutable snapshot of skills, rules, and MCP tools from start to finish so provider prompt caches never break mid-flight and running tools keep their connections. Disk edits diff cleanly against the current snapshot, reuse unchanged MCP servers, publish the next snapshot for future Runs, and close retired connections only after active readers drain.
+Configuration updates follow the same non-disruptive rule. Every active Run pins an immutable snapshot of skills, rules, and MCP tools from start to finish so a configuration edit cannot replace the tools partway through a Run. Disk edits diff cleanly against the current snapshot, reuse unchanged MCP servers, publish the next snapshot for future Runs, and close retired connections only after active readers drain.
 
 **The other side.** Explicit manual controls ("Unload now", `/reload`) are predictable, trivial to debug, and never surprise someone watching an idle timer or a background socket.
 
@@ -92,3 +90,5 @@ So evaluation lives outside both Runtime and the desktop app as a shared, budget
 **The other side.** Running curated real-model tasks by intuition as issues appear avoids building and maintaining benchmark fixtures, pricing tables, and competitor adapters.
 
 **What it costs.** Maintaining an honest multi-tier benchmark suite alongside feature work slows early experimentation slightly so later changes stay grounded in measured numbers rather than guesswork.
+
+<!-- pmo-doc: 0.2.4 -->

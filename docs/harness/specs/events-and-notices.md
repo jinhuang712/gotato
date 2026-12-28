@@ -2,7 +2,9 @@
 
 # Events and notices
 
-Every kind of Event the runtime publishes, every kind of notice a model is sent, and what of each Event reaches the model. How Events are numbered, written and streamed is in the runtime's [specs/events.md](../../runtime/specs/events.md), and how a Context is built in its [specs/context.md](../../runtime/specs/context.md).
+A Client follows the Events of a Session. The model sees the Context built for its next Turn, including the Notices the Harness sends it. For example, `spawn` in `wait` mode returns a tool result, while `notify` lets the caller continue and receive a completion Notice later.
+
+This page lists which Events reach the model. Runtime defines [how Events are numbered, written and streamed](../../runtime/specs/events.md) and [how Context is built](../../runtime/specs/context.md).
 
 <a id="harness-spec-events-and-notices-tl-dr"></a>
 ## TL;DR

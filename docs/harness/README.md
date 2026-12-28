@@ -2,9 +2,13 @@
 
 # Harness
 
-The harness runs agents that work on a machine. One Daemon keeps their conversations, runs their tools, rules, skills and MCP servers, and lets one agent start others. The command `gotato` and [Gotato Desktop](../../apps/desktop/README.md) are clients of it, so a conversation started in one goes on in the other.
+**One Harness, Every Platform.** Run `gotato` headless on a server or use [Gotato Desktop](../../apps/desktop/README.md) on macOS. Both use the same Go module, `harness`, built on [Gotato Runtime](../runtime/README.md). On a Mac, the bundled CLI and the window can follow the same Session through one local Daemon.
 
-It is the Go module `harness` of [Gotato](../../README.md). It stands on [Gotato Runtime](../runtime/README.md) and carries no window. The [benchmarks](../../README.md#readme-benchmarks) show what it holds in memory beside other agent commands.
+**Shared Resources as a Service.** Opening a Session gives it its own history, Context and scratchpad. The Daemon manages the sandbox and tool services. Sessions using the same MCP server configuration can reuse a connection. Opening another Session starts no separate agent process. Tools such as shell commands can still start processes of their own.
+
+**Subagents as a Tool Call.** An agent delegates a task by calling `spawn`. The Daemon starts another Session in the same process. For an immediate task, the default `wait` mode brings the final reply back as the tool result in the calling Session. Model calls and tool work still count toward the cost of the task.
+
+The [offline probes](../../scripts/subagents-measure.sh) measure startup and memory per subagent. The [benchmarks](../../README.md#readme-benchmarks) compare tools under the same workload.
 
 <a id="harness-readme-run"></a>
 ## Run
@@ -68,15 +72,17 @@ Check the module from the repository root with `scripts/check.sh harness`.
 <a id="harness-readme-what-it-does"></a>
 ## What it does
 
-- **Many agents, one Daemon.** A Session is a goroutine while it works and a record on disk while it rests. All of them share the tools, the MCP servers and one snapshot of the rules and skills.
+- **Separate conversations.** Each Session builds its own Context from its Record. A Run pins a snapshot of rules and skills. A Session can turn off an MCP server while another keeps using it.
 - **Memory follows use.** A Session leaves memory after 30 or 60 idle minutes, as long as its provider keeps the prompt cache, and comes back when it is opened. The Daemon ends when no client, Run or background task needs it.
-- **Changes need no reload.** An edited skill, rule or MCP server counts from the next Run on. A Run keeps the ones it started with, so its prompt cache holds.
+- **Changes take effect between Runs.** The next Run picks up edits to skills, rules and MCP configuration. A Run in progress keeps its snapshot.
 - **Code states facts, the agent states intent.** Code counts files, processes, tokens and cost. The agent gives a title, a status and its progress.
 - **The same on a server.** The shell, the store, the attachments and the way to another instance are ports, so a service can bring its own or turn the shell off.
 
 ### Agents that work together
 
-An agent starts another with `spawn`, writes to it with `send`, reads its work with `peek` and pauses, resumes or ends it with `control`. A report brings the Session ID of its helper, so the agent can ask it for a detail with `send(to=…, message=…, mode="wait")`, or read on with `peek(session_id=…, after=…, follow=true)`. These tools stay inside one group of Sessions.
+Through `call`, an agent can `spawn` a subagent, `send` it a message, `peek` at its work or `control` its execution. A report brings the Session ID of its helper, so the agent can ask it for a detail with `send(to=…, message=…, mode="wait")`, or read on with `peek(session_id=…, after=…, follow=true)`. These tools stay inside one group of Sessions.
+
+By default, a subagent starts with a fresh conversation in the caller’s workspace. A `fork` copies the conversation history into a new Session. Either way, each Session has its own scratchpad. Files in the same workspace remain shared. Scheduled tasks default to `notify` and report back later.
 
 <a id="harness-readme-architecture"></a>
 ## Architecture
@@ -100,7 +106,7 @@ Start with `pmo summary --in harness` (or `pmo dashboard`) to see open checkpoin
 - [PHILOSOPHY.md](PHILOSOPHY.md): The stances it is built on.
 - [DESIGNS.md](DESIGNS.md): The guidelines every design must meet.
 - [GLOSSARY.md](GLOSSARY.md): What its words mean.
-- [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md): How the Clients, the Daemon cluster, and Gotato Runtime fit together.
+- [specs/ARCHITECTURE.md](specs/ARCHITECTURE.md): How the Clients, the Daemon, and Gotato Runtime fit together.
 - [specs/configuration.md](specs/configuration.md): Provider keys, `models.json`, `mcp.json`, `web.json`, rules, skills, and workspaces.
 - [specs/eval.md](specs/eval.md): How the evaluation pipeline in `/eval/` runs a task, the 6-dimension / 40-metric catalog, and the 4 execution tiers.
 - [specs/events-and-notices.md](specs/events-and-notices.md): Every kind of Event and of notice, and what of each Event reaches the model.

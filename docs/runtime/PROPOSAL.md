@@ -2,23 +2,18 @@
 
 # Gotato — Proposal
 
-> **Agent-as-a-Service.** Ultimately, any service can easily become an agent. The agent becomes the cloud service itself.
+> **Agent as a Service.**
 >
-> Gotato Runtime is the Go library that does this inside the services you already run: stable, efficient and ready to use.
+> Give callers a Session ID. They can ask a question now and return to the same conversation after your service restarts.
 
-This is the proposal of Gotato Runtime, the library the rest of Gotato is built on, and in it "Gotato" means the runtime. The harness and the desktop app above it have a proposal of their own.
+Gotato Runtime is the Go library you embed to do this. In this proposal, “Gotato” means Runtime. The [Harness and Desktop proposal](../harness/PROPOSAL.md) covers the service that manages tools on a machine and the native Client that connects to it.
 
 <a id="runtime-proposal-in-short"></a>
 ## In short
 
-A Go service that answers customers about their orders meets a question its rules cannot settle: a double charge, a canceled flight, a refund outside the policy. A model with three tools could settle it by looking up the order, reading the policy and answering. The agent stacks on offer arrive in another language, bring a machine for each conversation and keep the conversation in one process, while the service runs on many pods that come and go.
+A customer asks about a charge on an order. Your service looks up the order and checks the policy. The customer returns tomorrow with a follow-up. The first request and the follow-up may reach different instances of your service.
 
-Gotato runs purpose-built agents inside the Go services you already operate. It does one thing: it makes the agent session small, efficient and safe to run on many pods. A purpose-built agent looks things up, decides and answers, and for that a cloud-hosted full session with a machine for each conversation is a waste of resources. A session needs two parts:
-
-- a **loop** that calls the model and the tools it asks for;
-- a **runtime** around the loop that keeps the conversation's state in your store and lets it go when it is idle.
-
-> **A Gotato Session is a minimal agentic loop and a runtime.**
+Gotato Runtime runs the agent loop inside your Go process. An Agent defines the model, instructions and tools. Each Session records one conversation. With a persistent Store, the next instance can load that conversation by ID and continue it. An idle conversation can stay in storage until someone needs it again.
 
 <a id="runtime-proposal-why-it-should-exist"></a>
 ## Why it should exist
@@ -116,7 +111,7 @@ before                               now
 <a id="runtime-proposal-the-idea"></a>
 ## The idea
 
-Gotato keeps each conversation as a record in your store and runs it as a small loop on whichever pod gets the next message.
+**Durable on Day One.** Gotato writes each step to a Session’s Record. A service instance claims the Record before it runs the next request. The Store accepts writes only from the current writer.
 
 It splits an agent in two. An **Agent** is a definition, written once. A **Session** is one conversation that runs it:
 
@@ -131,23 +126,24 @@ Session    one conversation: a loop and a runtime
 
 Two more terms are used below. A **Turn** is one model call and the tools it asked for. A **Runner** is the part of your service that hosts Sessions.
 
-Between messages, a Session is its record in your store: a log that only grows, one step at a time. A pod keeps it in memory while it is in use and lets it go once it has been idle for a set time. The conversation stays in your store, so any pod can load it again and continue.
+Between messages, a Session is its record in your store: a log that only grows, one step at a time. A pod keeps it in memory while it is in use and lets it go once it has been idle for a set time. The conversation stays in your store, so another pod can claim it and continue.
 
 A Session needs no process, shell or sandbox of its own. A Go service hosts Sessions the way it serves any other request.
 
 <a id="runtime-proposal-where-gotato-fits"></a>
 ## Where Gotato fits
 
-Several good options exist for building agents, and each makes a different choice. Gotato's choice is the smallest library that still runs on many pods.
+Start with the part your application needs.
 
-| Option | What it offers | What Gotato does instead |
-|---|---|---|
-| Lab harness libraries, such as the Claude Agent SDK | the full coding-agent harness in Python or TypeScript, with one subprocess per session | a Session is a goroutine while it works and a record in your store while it waits |
-| Lab-hosted agents, such as Claude Managed Agents and the OpenAI Agents API | the loop run for you, with the session kept on their side | the loop runs inside your service, with any provider |
-| Go composition frameworks, such as Eino | components and graphs to assemble, with conversation storage left to the application | one loop with Sessions built in |
-| Batteries-included Go toolkits, such as Google ADK for Go | agents, workflows, sub-agents, A2A, database sessions and a REST server | one loop and one Session |
+| Your application needs | Import or run |
+|---|---|
+| A model API gateway in your Go process | [Models](../models/specs/model.md) alone |
+| A loop that calls a model and executes tools in memory | `core` |
+| Conversations that survive restarts | `runtime/host` and a persistent [Store](specs/store.md) |
+| HTTP access or MCP tools | The optional [HTTP](specs/http.md) or [MCP](specs/mcp.md) adapter |
+| A ready-made service that shares resources across Sessions | The [Harness](../harness/README.md), with its CLI or the native [Desktop](../../apps/desktop/README.md) |
 
-The footprint follows from that choice. A program that imports each library's agent, runner, session store and HTTP server, and does nothing else, builds with Gotato from a small fraction of the modules and packages that Google ADK for Go needs, into a smaller binary; the runtime evaluation goals in `pmo` keep the measurement and its date.
+The [reference service](../../bench/refservice/README.md) measures startup, memory and binary size for an embedded Runtime with an HTTP API.
 
 <a id="runtime-proposal-what-we-want"></a>
 ## What we want
@@ -189,7 +185,7 @@ you:     store · model provider · tools · MCP servers · auth · telemetry
 <a id="runtime-proposal-its-model-layer-stands"></a>
 ### Its model layer stands alone
 
-The part that talks to a model is of use to a program that runs no agent, so it is a layer of its own at the bottom.
+The [Models module](../models/specs/model.md) is a standalone API gateway in the calling Go process. A program can use its model protocols, streaming replies and retry policies without an agent loop.
 
 - **Taken by itself:** the model layer is a Go module that depends on the standard library and on nothing else of Gotato, so a program that only calls a model takes it alone.
 - **A small vocabulary:** a Message, a Model, a Tool, an error with its code and the reading of one reply are what such a program learns.
@@ -248,4 +244,4 @@ These are what the runtime leaves out, so that a service pays for nothing it doe
 - kagent, *Go vs Python runtime* — https://kagent.dev/blog/go-vs-python-runtime
 - Katelyn Lesse, *The new set of problems for engineers to solve* — https://x.com/katelyn_lesse/status/2114542280535318557
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.4 -->

@@ -2,7 +2,9 @@
 
 # MCP adapter
 
-A team that already runs tools as MCP servers should not wrap each one in Go. The MCP adapter turns one server into one tool set of the core, so its tools reach a Session through the same catalog, Effect cap and checks as any other tool. It builds tools only, on the official MCP Go SDK, and it is a Go module of its own, so a service without MCP carries none of it. It is the `adapters/mcp/` part of the [map](ARCHITECTURE.md).
+The optional `adapters/mcp` module uses the MCP Go SDK to turn one server’s tools into a ToolSet. The same catalog, Effect cap and checks apply to [tools](tools.md) written in Go and tools reached over MCP.
+
+A Go service can use this adapter on its own. The [Harness](../../harness/specs/ARCHITECTURE.md) adds connection pooling across Sessions and per-Session tool selection. See the [architecture map](ARCHITECTURE.md) for the module boundary.
 
 <a id="runtime-spec-mcp-one-server-one-tool-set"></a>
 ## One server, one tool set, one connection

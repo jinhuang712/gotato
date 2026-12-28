@@ -2,7 +2,9 @@
 
 # Testing
 
-An agent that calls a paid model over a network is hard to test: the answers change, the calls cost money, and the failures that matter, a cut stream or a dead instance, rarely happen on demand. Gotato's tests run with no network and no provider, on fakes that answer the same way every time and fail on purpose. Two parts ship, the fake provider over HTTP and the conformance suite of the store; the rest are Gotato's own tools under `internal/`, which no program outside this repository can import. It is the testing part of the [map](ARCHITECTURE.md).
+Test the agent loop in memory, then test persistence and writer handoff against the Store that will hold your Sessions. A scripted model can reproduce a cut stream or a failure between steps without calling an external provider. Use a real provider to validate provider behavior.
+
+Two test packages ship for applications, `models/wiretest` for an HTTP model endpoint and `runtime/store/storetest` for Store conformance. The repository’s `internal/` helpers are private. See the [architecture map](ARCHITECTURE.md).
 
 <a id="runtime-spec-testing-three-levels-of"></a>
 ## Three levels of fake

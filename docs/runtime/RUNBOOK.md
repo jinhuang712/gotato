@@ -2,9 +2,9 @@
 
 # Gotato — Runbook
 
-For the person keeping a service built on Gotato running. Gotato is a library and sends no alerts of its own, so this runbook starts from what you see: a status, a code, a header or an Event. Your team owns the paging and the on-call rota.
+Use this runbook to operate a Go service that embeds Gotato Runtime. For a failed request, check whether a Run started before retrying. For an interrupted Run, inspect the saved Record and check any external tool effects. Your service owns alerting and on-call procedures.
 
-This is a first version. No team has run Gotato in production yet, so it holds what the code does today, read from the code on 2026-11-03. It has not been verified by an incident. Add a row when a real one needs it.
+The original procedures were derived from the code on 2026-11-03. They have not been verified in a production incident. Add a row when a real one needs it.
 
 **What you see**
 

@@ -2,7 +2,9 @@
 
 # The evaluation pipeline
 
-`/eval/` is a Go module of its own that runs a small set of tasks through an agent with a real model and says what happened, in numbers that can be compared from one change to the next. It gives clues for the next iteration of the harness, and it is not a public benchmark. What it measures is the 6-dimension, 40-metric, 4-tier evaluation framework below.
+The `eval` module runs tasks against a real model to compare changes to the Harness. Task time includes model calls and tool work. To measure the local cost of starting a subagent in an existing Daemon, use the [offline subagent probes](../../../scripts/subagents-measure.sh). The [public benchmarks](../../../README.md#readme-benchmarks) describe their own workloads.
+
+The evaluation framework below groups 40 metrics into six dimensions and four tiers.
 
 <a id="harness-spec-eval-at-a-glance"></a>
 ## At a glance

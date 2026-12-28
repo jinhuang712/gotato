@@ -2,7 +2,9 @@
 
 # Events
 
-A Run does many things, and a caller wants to watch them: a UI that shows the reply, a bot that waits for the answer, a service that measures itself. Gotato reports every Step as an Event, one Go type for each kind. A stored Event is also an Entry of the Record, so a client that leaves and comes back can read exactly what it missed. This spec follows one thread through the layers of the [map](ARCHITECTURE.md): the core makes and sends Events, the Writer in `store` writes them, the host adds the Instance's own, and the HTTP adapter streams them.
+Clients can follow a Run while it works and reconnect to read stored Events later. A stored Event is an Entry in the Session’s [Record](record.md). Only stored Events are available for replay from that Record.
+
+In the [architecture map](ARCHITECTURE.md), `core` produces Events, the Writer in `store` persists Entries and the host adds Instance events. The [HTTP adapter](http.md) streams them to clients.
 
 <a id="runtime-spec-events-tl-dr"></a>
 ## TL;DR

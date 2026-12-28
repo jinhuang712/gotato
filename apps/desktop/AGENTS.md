@@ -2,7 +2,9 @@
 
 # AGENTS.md (`apps/desktop` and `harness`)
 
-The harness and Gotato Desktop are two Go modules: the harness with its `gotato` headless command, at `harness/` in the repository root, and the native desktop app, here. The reference docs of the app live here, those of the harness live in [../../docs/harness/](../../docs/harness/README.md), and the roadmap, features, goals, issues, discussions, and decisions for both live in `pmo` (`harness` and `desktop`). Repository-wide rules, doc conventions, status marks, guard tags, and git flow live in [../../AGENTS.md](../../AGENTS.md).
+Gotato Desktop is the native macOS Client of the [Harness](../../docs/harness/README.md). The `apps/desktop` module builds the window and bundles the CLI and Daemon in one executable. The `harness` module owns the shared service and CLI implementation. The separate `harness/cmd` module builds the standalone headless command.
+
+The app’s reference documents live here. See [the Harness guide](../../docs/harness/README.md) for the shared service and `pmo` for the roadmap, features, goals, issues, discussions and decisions in `harness` and `desktop`. [Repository rules](../../AGENTS.md) cover document conventions, status marks, guard tags and Git flow.
 
 <a id="desktop-agents-start-here"></a>
 ## Start here

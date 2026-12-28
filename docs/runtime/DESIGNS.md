@@ -27,7 +27,7 @@ Designs
 
 `the-store-is-the-only-truth`
 
-A Session's Record in the store is the one copy of what happened. A step counts only once it is written there, and the live Session, the Context, the bytes of each request and the Events a client reads are all derived from it. Two Instances, or one Instance a week later, derive the same thing from the same Record, so a live Session can be dropped and rebuilt at any moment. The store keeps the original, and a change that a request needs is made when the request is built. A library user who runs a Session with no store gives this up knowingly.
+A step counts once the Writer appends it to the Session’s Record. A persistent Store lets another Instance rebuild the Session from the same committed history. Keep the original in the Record and make changes for a model request when building its Context. An in-memory Store cannot carry history across a process restart. Effects outside the Store, such as a tool changing a file, may already have happened even if their result was never committed.
 
 It costs a write before each step counts, and a store that keeps the contract of conditional writes.
 
@@ -179,7 +179,7 @@ Legacy guideline: `5`.
 
 `stay-inside-the-boundary`
 
-Gotato is a library inside your service. Routing, authentication, databases, telemetry and user interfaces are all needed, and your service already has them. Gotato does its own job well and leaves Extensions for theirs, and a transport such as HTTP is an optional adapter beside the layers and not part of them. Where *Keep subtracting* asks whether something is needed at all, this guideline asks whose job it is: routing is needed, it is just not Gotato's.
+Gotato Runtime is a library inside your service. Routing, authentication, databases, telemetry and user interfaces are all needed, and your service already has them. Gotato does its own job well and leaves Extensions for theirs, and a transport such as HTTP is an optional adapter beside the layers and not part of them. Where *Keep subtracting* asks whether something is needed at all, this guideline asks whose job it is: routing is needed, it is just not Gotato's.
 
 It costs the batteries: a team supplies its own store, telemetry, authentication and clients, and Gotato keeps the Extensions for them stable.
 
@@ -288,7 +288,7 @@ Legacy guideline: `9`.
 
 `each-layer-does-one-job-and-each-default`
 
-Gotato is a library, and a library is used in ways its authors did not foresee. So each layer does one job and knows only the layer below it: the packages run from the host through the definitions, the store and the Record down to the core, each importing only those below it, and a test fails when one does not. A definition is not mixed with runtime policy, a model's facts are not mixed with the connection to it, and a transport's shapes are not mixed with the runtime's.
+Gotato Runtime is a library, and a library is used in ways its authors did not foresee. So each layer does one job and knows only the layer below it: the packages run from the host through the definitions, the store and the Record down to the core, each importing only those below it, and a test fails when one does not. A definition is not mixed with runtime policy, a model's facts are not mixed with the connection to it, and a transport's shapes are not mixed with the runtime's.
 
 Wherever Gotato decides something for its user, such as where a definition comes from, when to compact, which wire API to speak or how to authenticate, the decision is a default behind a small interface. The user can replace it without forking Gotato or reimplementing the layer around it. A default may be held in code or loaded from a store, and both go through the same Extension.
 
@@ -365,4 +365,4 @@ Legacy guideline: `12`.
 - Gotato is a light library, tested with fake models, with a versioned contract
 - The Runner and the Session are built from parts with one job each, and host plumbing leaves the public API
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

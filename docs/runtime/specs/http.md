@@ -2,7 +2,9 @@
 
 # HTTP API
 
-A bot, a job or another service should reach a Session like any other API, with no Go code of its own. The HTTP API is a protocol adapter over the host: every route maps onto one host call, the host's errors become statuses and headers, and Events become server-sent events. It adds no Agent semantics, and it is a Go module of its own, so a service that does not serve HTTP carries none of it. It is the `adapters/http/` part of the [map](ARCHITECTURE.md).
+The optional `adapters/http` module exposes a [Runner](host.md) through HTTP. A caller can start a Session, send messages by Session ID and follow [Events](events.md) over a server-sent event stream. A watch stream can disconnect and resume. Dropping the request that started a Run cancels it. The [Harness](../../harness/specs/ARCHITECTURE.md) keeps that work in its Daemon when a window disconnects.
+
+Routes translate host calls and [errors](errors.md) into HTTP responses. A Go program can call the Runner directly without importing this adapter. See the [architecture map](ARCHITECTURE.md).
 
 <a id="runtime-spec-http-one-handler-over-one"></a>
 ## One handler over one host

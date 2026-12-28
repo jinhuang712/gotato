@@ -2,7 +2,9 @@
 
 # Contributing
 
-Gotato is a monorepo holding **the model layer** (`docs/models/`: the module `models`), **Gotato Runtime** (`docs/runtime/`: the root module with `core` and `runtime`, and the adapters `adapters/http` and `adapters/mcp`), **the harness** (`docs/harness/`: the agent harness in `harness/`) and **Gotato Desktop** (`apps/desktop/`: the native desktop app). A change is welcome when it keeps each product line small, respects module boundaries, and keeps the contracts intact. For how to use Gotato, see [README.md](README.md) and [docs/runtime/README.md](docs/runtime/README.md); for current priorities, open `pmo` (`pmo summary` or `pmo dashboard`).
+Choose the layer that owns the change. [Models](docs/models/specs/model.md) connects Go programs to model APIs. [Runtime](docs/runtime/README.md) runs an agent in process and saves its Sessions. The [Harness](docs/harness/README.md) manages tools, MCP connections and Sessions for the CLI and [Desktop](apps/desktop/README.md). The native window belongs to Desktop. Keep each layer usable without the ones above it.
+
+The [root README](README.md) is the source for the six product slogans. The product guides explain the ones they implement. When the wording changes, update the relevant guides, regenerate the site and share card, and run `python3 scripts/brand_test.py`. See `pmo summary` or `pmo dashboard` for current priorities.
 
 <a id="contributing-before-you-start"></a>
 ## Before you start

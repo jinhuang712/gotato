@@ -2,7 +2,7 @@
 
 # Context
 
-The model never reads the Transcript directly. On every Turn Gotato builds a Context, the model's view of the Session, and sends that. The aim is a request that only grows at its end, so the provider's prompt cache keeps hitting, and that the model can always reach what was left out, through a tool. The Context is built in the package `core`, from the Transcript, which in a service is a Record (`record.md`, `compaction.md`). This spec is a thread through those two layers of the [map](ARCHITECTURE.md).
+Each Session builds its own Context, even when many Sessions share a model and tools. On every Turn, `core` constructs the model’s view from the Transcript. A stable prefix can help a provider reuse cached input. Read-back tools let the model retrieve earlier details from the [Record](record.md) after [compaction](compaction.md). This page connects those layers of the [architecture map](ARCHITECTURE.md).
 
 <a id="runtime-spec-context-tl-dr"></a>
 ## TL;DR
@@ -138,4 +138,4 @@ An inspection builds the request the next Turn would send, through steps 1 to 5 
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [A request only grows at its end](../DESIGNS.md#a-request-only-grows-at-its-end) and [The Context is a bounded view](../DESIGNS.md#the-context-is-a-bounded-view), *Context* and *Large results*, and decisions *The estimate sizes what the model reads, and the provider's count sizes the rest*, *The request is laid out for the provider's cache, and a change is appended*, *The Context is a value built every Turn, which a team can replace and inspect*, *Reasoning goes back for the current Round where the provider allows it*, *A notice is a Message of its own kind, kept in the Record*, *A Segment is written once, and a Checkpoint points to it*, *A large Tool Result is spilled into the Record, and read in pages* and *Compaction and read-back are a fixed frame that keeps the guarantees, around parts a user can replace*.
 
-<!-- pmo-doc: 0.2.3 -->
+<!-- pmo-doc: 0.2.4 -->

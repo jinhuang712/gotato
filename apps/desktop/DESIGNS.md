@@ -17,7 +17,7 @@ Designs
 
 `one-zero-cgo-binary-and-a-native-window`
 
-Gotato Desktop builds as a single zero-cgo executable whose default mode launches the native MyGo window Client (with no webview, HTML, or JavaScript) and spawns itself as the background Daemon when no local Daemon answers. Headless runner entry points share the exact same Go module without linking UI dependencies, keeping one codebase and one toolchain across platforms while fixing any failing text, selection, or IME behavior natively in Go.
+Gotato Desktop builds as a single zero-cgo executable. It can run the native MyGo window, the bundled CLI or the background Daemon. The window starts the Daemon in a separate process when needed. The standalone headless command uses the same Harness and CLI packages without importing the window. The window draws its interface in Go without HTML, JavaScript or a webview.
 
 It costs owning every rich-text layout, code block, selection range, and Chinese input-method quirk directly in Go rather than delegating to a browser engine.
 
@@ -60,4 +60,4 @@ Once the owner picks or remixes an option in the browser, archive the options (`
 
 - **Workflow:** [prototype/](prototype/README.md) and [specs/UIUX.md](specs/UIUX.md).
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.4 -->

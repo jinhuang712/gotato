@@ -2,7 +2,9 @@
 
 # The Record
 
-A Session has to outlive its Instance, so Gotato keeps what happened in a Record, one Entry at a time, and never rewrites an Entry. The Session in memory is rebuilt from the Record, and nothing else holds the truth. This spec is the `record` layer of the [map](ARCHITECTURE.md). Where the log is saved, and what keeps two writers apart, is in `store.md`; compaction and the read-back tools, which are in the same package, are in `compaction.md`.
+The Record is the append-only history of one Session. Runtime rebuilds the live Session from committed Entries. The Record can outlive the process when a persistent [Store](store.md) saves it. A missing tool result leaves the external effect of that call uncertain.
+
+This page covers `record` in the [architecture map](ARCHITECTURE.md). The Store checks writer ownership. [Compaction](compaction.md) describes how to summarize older history and read it back.
 
 <a id="runtime-spec-record-tl-dr"></a>
 ## TL;DR

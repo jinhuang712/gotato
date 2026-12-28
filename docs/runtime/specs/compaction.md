@@ -2,7 +2,9 @@
 
 # Compaction
 
-A Session grows with every Turn, and the model can read only so much. Compaction closes the old Messages into a Segment, a compact copy that stays on the Record, so the Context holds the Segments and the newest Messages. This spec is the `compaction` layer of the [map](ARCHITECTURE.md), with the form of a reference in `core/ref`. A default number is a constant of the package `record`, or of `host` for the idle timer and the soft ceiling, and its doc comment is its home.
+A Session’s history can grow beyond the model’s context window. Compaction groups earlier Messages into Segments and keeps recent Messages in view. The [Record](record.md) retains the history so a later Run can retrieve details without resending the full conversation.
+
+This page covers `compaction` in the [architecture map](ARCHITECTURE.md). References live in `core/ref`. The comments on constants in `record` and `host` define defaults, including the idle timer and soft ceiling.
 
 <a id="runtime-spec-compaction-tl-dr"></a>
 ## TL;DR

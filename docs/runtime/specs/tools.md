@@ -2,7 +2,9 @@
 
 # Tools
 
-An agent acts through tools, and a service may have hundreds of them: your own functions, and every tool of every MCP server it connects. Each tool definition is read on every request, and each can do harm. Gotato decides which tools the model sees, keeps the tool list of a request the same bytes so the cache stays warm, and runs each call so that its result is written whole or not at all. This spec follows one thread through the layers of the [map](ARCHITECTURE.md): the core holds the registry, the search and the calls, and `record` holds the read-back tools. The MCP adapter has a spec of its own, `mcp.md`. A size or a count named here without its number is a constant of `core` or `record`, and its doc comment is its home.
+A service can share tool implementations across Sessions. Each Run exposes a specific set of tools to the model and records the results of its own calls. A stable set of definitions helps a provider reuse cached input. A tool can change external state before its result reaches the Record.
+
+In the [architecture map](ARCHITECTURE.md), `core` owns the registry, search and calls. The `record` package provides read-back tools. The [MCP adapter](mcp.md) adds tools from a server. Comments on constants in `core` and `record` give the default sizes and counts.
 
 <a id="runtime-spec-tools-tl-dr"></a>
 ## TL;DR

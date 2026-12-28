@@ -2,7 +2,7 @@
 
 # Prototypes
 
-This directory holds the prototype of the window as static HTML pages, one subject per page, used to compare and lock native UI layouts before `window/` is built under [UIUX.md](../specs/UIUX.md).
+These static HTML pages compare layouts for the native macOS window described in [UIUX.md](../specs/UIUX.md). The shipping interface is drawn in Go with [MyGo](https://mygo.run/).
 
 > [!IMPORTANT]
 > Nothing in `prototype/` is ever imported, bundled, or loaded in a webview by `cmd/gotato-desktop` (decision `002` in `pmo`). The pages are HTML only so that text lays itself out as it will in the window; they are strictly design references.

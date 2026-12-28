@@ -7,6 +7,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 <a id="runtime-changelog-unreleased"></a>
 ## Unreleased
 
+The [Runtime guide](README.md) now explains which Store to use for conversations that need to survive a restart.
+
 <a id="runtime-changelog-layers"></a>
 ### Layers
 

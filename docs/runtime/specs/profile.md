@@ -2,7 +2,9 @@
 
 # Profiles
 
-A service runs more than one kind of agent, and some jobs come back every day. The model, the instruction, the tools and the bounds of each should be written once, found by name from any Instance, and changeable without a deploy when the service wants that. Package `profile` holds these definitions and the Registry that serves them. It is the `profile` layer of the [map](ARCHITECTURE.md): the host asks it, and the core runs without it.
+An AgentProfile defines a model, instructions, tools and limits once for many Sessions. Each Session keeps its own conversation. A TaskSpec names work that a service can run again. The Registry makes these definitions available to the [host](host.md) by name.
+
+This page covers `profile` in the [architecture map](ARCHITECTURE.md). The in-memory `core` loop can also run without a Registry.
 
 <a id="runtime-spec-profile-tl-dr"></a>
 ## TL;DR
@@ -100,4 +102,4 @@ The Record's copy, and not the registered spec, builds the Session afterwards, s
 
 [ARCHITECTURE.md](ARCHITECTURE.md), the guidelines [What an Agent may do is read from its definition](../DESIGNS.md#what-an-agent-may-do-is-read-from-its) and [Each layer does one job, and each default can be replaced](../DESIGNS.md#each-layer-does-one-job-and-each-default), *Agent profiles and tasks*, and decisions *An Agent profile and a task spec are registered inline or from a store*, *A Session is opened for a TaskSpec when it is created*, *A value a layer owns is set only through that layer, and any other way is refused*, *Only the Agent sets the Effect cap* and *Each package is one layer, named for its job*.
 
-<!-- pmo-doc: 0.1.11 -->
+<!-- pmo-doc: 0.2.4 -->
