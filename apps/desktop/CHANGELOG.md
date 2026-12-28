@@ -7,6 +7,8 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+The gotato wordmark below the window controls now ends in a blue dot. The letters and dot line up with the G and stay still while it animates.
+
 The [Desktop guide](README.md) now explains how to open a conversation from the bundled CLI and what continues when the window or Daemon restarts.
 
 ---

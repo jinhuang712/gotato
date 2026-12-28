@@ -1,6 +1,7 @@
 """Check the grid shared by the README, the app and its running Dock icon."""
 
 import importlib.util
+import re
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -48,6 +49,29 @@ class DesktopIconTests(unittest.TestCase):
             still = art.logo(mode, still=True)
             self.assertNotIn("animation", still)
             self.assertEqual(len(ET.fromstring(still).findall(".//{*}rect")), 13)
+
+    def test_wordmark_baseline(self) -> None:
+        for mode in (art.LIGHT, art.DARK):
+            for still in (True, False):
+                svg = ET.fromstring(art.logo(mode, still=still))
+                grid, word, stop = svg
+                # Compare the ink, including the circular letter's stroke.
+                _, top, scale, _, dy = map(
+                    float, re.findall(r"-?[\d.]+", grid.attrib["transform"])
+                )
+                hook = top + scale * (art.cell_box(3, 4)[1] + art.CELL + dy)
+                left, center = map(
+                    float, re.findall(r"-?[\d.]+", word.attrib["transform"])
+                )
+                o = word.findall("{*}circle")[-1]
+                radius = float(o.attrib["r"]) + float(word.attrib["stroke-width"]) / 2
+                self.assertEqual(center + float(o.attrib["cy"]) + radius, hook)
+                self.assertEqual(stop.tag, "{http://www.w3.org/2000/svg}circle")
+                x, r = float(stop.attrib["cx"]), float(stop.attrib["r"])
+                self.assertGreater(x - r, left + float(o.attrib["cx"]) + radius)
+                self.assertLessEqual(x + r, float(svg.attrib["width"]))
+                self.assertEqual(float(stop.attrib["cy"]) + r, hook)
+                self.assertEqual(stop.attrib["fill"], art.BLUE)
 
     def test_icon_composer_manifest_has_dual_appearances(self) -> None:
         manifest = art._icon_composer_manifest()

@@ -12,8 +12,9 @@ const (
 	// brandDrop pads the bottom of the brand row, so that the brand stands
 	// nearer the title bar than the actions.
 	brandDrop = 8
-	// The wordmark's box has the 3:1 shape of its view box.
-	wordmarkWidth  = 54
+	// The wordmark's box has the 7:2 shape of its view box, in whole points,
+	// so that rounding to pixels never scales the letters.
+	wordmarkWidth  = 63
 	wordmarkHeight = 18
 
 	markPeriod  = 1500 * time.Millisecond
@@ -39,16 +40,19 @@ var (
 	twinHook  = style.LightDark(style.Hex("#535353"), style.Hex("#dadada"))
 )
 
-// wordmark uses the lettering from scripts/desktop-icon.py. Its view box
-// aligns the first letter with the action labels underneath.
-var wordmark = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="107 10 240 80">
+// wordmark uses the lettering and the blue period from scripts/desktop-icon.py.
+// Its view box aligns the first letter with the action labels underneath, and
+// the foot of each o and of the period with that of the last square in the
+// fourth row of the G.
+var wordmark = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="107 11 280 80">
 <g transform="translate(115 48)" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/>
 <circle cx="64" cy="0" r="16"/>
 <path d="M98-28V5Q98 18 110 15M90-15H109"/>
 <circle cx="137" cy="0" r="16"/><path d="M153-16V16"/>
 <path d="M173-28V5Q173 18 185 15M165-15H184"/>
-<circle cx="211" cy="0" r="16"/></g></svg>`))
+<circle cx="211" cy="0" r="16"/></g>
+<circle cx="359" cy="61.75" r="7" fill="#00add8"/></svg>`))
 
 func twinStrength(phase float64, cell int) float32 {
 	const halfLap = float64(len(markCells) / 2)
@@ -67,7 +71,8 @@ func (b *sidebar) brand() {
 			}
 			ui.Box().Label("Gotato").Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true)).Draw(draw)
 		})
-		ui.Icon(wordmark).Style(style.Width(wordmarkWidth), style.Height(wordmarkHeight), style.NoShrink(true), style.TextColor(colors.text))
+		// An Icon would paint the period in the color of the letters.
+		ui.Image(wordmark).Style(style.Width(wordmarkWidth), style.Height(wordmarkHeight), style.NoShrink(true), style.TextColor(colors.text))
 	})
 }
 

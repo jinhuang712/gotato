@@ -4,12 +4,12 @@
 
 .side { flex: none; width: 236px; background: var(--chrome); display: flex; flex-direction: column; }
 .side .new { margin: 12px; }
-.side .brand { --logo: url("../../../../site/assets/gotato-logo-still.svg"); width: 25px; height: 28px; margin-left: 13px; background: var(--logo) left center / 90px 25px no-repeat; }
+.side .brand { --logo: url("../../../../site/assets/gotato-logo-still.svg"); width: 25px; height: 28px; margin-left: 13px; background: var(--logo) 1.25px center / 90px 25px no-repeat; }
 [data-theme="dark"] .side .brand { --logo: url("../../../../site/assets/gotato-logo-dark-still.svg"); }
-.side .brand.wordmark { flex: none; width: 78px; margin-left: 18px; padding-bottom: 8px; display: flex; align-items: center; gap: 8px; background: none; }
+.side .brand.wordmark { flex: none; width: 82px; margin-left: 18px; padding-bottom: 8px; display: flex; align-items: center; gap: 8px; background: none; }
 .side .wordmark::before, .side .wordmark::after { content: ""; height: 18px; }
-.side .wordmark::before { width: 15px; background: var(--logo) -2px center / 69px auto no-repeat; }
-.side .wordmark::after { width: 54px; background: var(--logo) -24.5px center / 81px auto no-repeat; }
+.side .wordmark::before { width: 15px; background: var(--logo) -1px center / 69px auto no-repeat; }
+.side .wordmark::after { width: 59px; background: var(--logo) -21.5px -3px / 81px auto no-repeat; }
 .side .brand + .new { margin-block: 0; }
 .side .active-run { width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 50%; display: grid; place-items: center; color: var(--part-2); }
 .side .active-run::before { content: ""; background: currentColor; width: 5px; height: 5px; border-radius: 50%; }

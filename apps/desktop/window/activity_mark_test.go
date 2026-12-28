@@ -122,6 +122,55 @@ func (s *markScene) inkIn(x0, y0, x1, y1 float32) ui.Rect {
 		W: float32(ink.Dx()) / markScale, H: float32(ink.Dy()) / markScale}
 }
 
+// The last o and the round blue period after it stand on the lower edge of
+// the G's rightmost column, which ends in its fourth row, to the pixel.
+func TestBrandStandsOnOneBaseline(t *testing.T) {
+	s := newMarkScene(t)
+	logo := boxOf(t, s.tt, logoLabel)
+	blue := color.RGBA{G: 0xad, B: 0xd8, A: 0xff}
+	const (
+		cell    = logoSide / markColumns
+		unit    = float32(wordmarkHeight) / 80
+		labelX  = sidePad + rowPad + iconSize + gapLoose
+		oX      = labelX + (115+211-107)*unit
+		periodX = oX + 33*unit
+	)
+	for _, dark := range []bool{false, true} {
+		for _, scale := range []float32{1, 2} {
+			s.tt.SetDark(dark)
+			s.tt.SetScale(scale)
+			settle(s.tt)
+			img := s.tt.Image()
+			ground := img.RGBAAt(int(sidePad*scale), int(headerHeight*scale))
+			// ink is the box of what is drawn between two columns, in pixels.
+			ink := func(x0, x1 float32) image.Rectangle {
+				var box image.Rectangle
+				for y := int(headerHeight * scale); y < int((headerHeight+controlHeight)*scale); y++ {
+					for x := int(x0 * scale); x < int(x1*scale); x++ {
+						if img.RGBAAt(x, y) != ground {
+							box = box.Union(image.Rect(x, y, x+1, y+1))
+						}
+					}
+				}
+				return box
+			}
+			hook := ink(logo.X+logo.W-cell, logo.X+logo.W)
+			o, period := ink(oX-1, oX+1), ink(periodX-2, periodX+3)
+			if o.Max.Y != hook.Max.Y || period.Max.Y != hook.Max.Y {
+				t.Errorf("dark %v at %gx: the last o ends at %d and the period at %d, want both at %d with the hook",
+					dark, scale, o.Max.Y, period.Max.Y, hook.Max.Y)
+			}
+			// The letters follow the theme even though the period stays blue.
+			if stroke := img.RGBAAt(int(oX*scale), o.Max.Y-2); (stroke.R > 127) != dark {
+				t.Errorf("dark %v at %gx: unexpected letter color %v on %v", dark, scale, stroke, ground)
+			}
+			if got := img.RGBAAt(int(periodX*scale), period.Max.Y-period.Dy()/2); got != blue || period.Dx() != period.Dy() {
+				t.Errorf("dark %v at %gx: the period is %v at %v, want it round and %v", dark, scale, got, period, blue)
+			}
+		}
+	}
+}
+
 // The logo has the column of the action icons and the wordmark that of their
 // labels, on one line that is nearer the title bar than the actions.
 func TestBrandLinesUpWithTheActions(t *testing.T) {
