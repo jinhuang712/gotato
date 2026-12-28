@@ -701,13 +701,14 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 | C, two columns | Keep the groups and stack Running above Finished at every width. |
 | Single column | Chosen. Show the latest line until the card opens. Each open card follows its own output and offers Full log. |
 
-The maintainer chose one G below the window controls at the upper left on 2026-12-28. It belongs to the [workbench](prototype/screens/s4-workbench.html?size=1280x800). A running conversation uses the same small ring in the list and in a folded group.
+The maintainer chose the G and the gotato wordmark below the window controls on 2026-12-28. It belongs to the [workbench](prototype/screens/s4-workbench.html?size=1280x800). A running conversation uses the same small ring in the list and in a folded group.
 
 | [Sidebar mark](prototype/explorations/sidebar-brand.html) | Verdict |
 | --- | --- |
-| A, left aligned | Chosen. Keep a single mark above New conversation, aligned with its icon. |
-| B, wordmark | Adds a name where the symbol is sufficient. |
-| C, centered | Leaves the column of action icons. |
+| A, G alone | An isolated G above the action icons looks like a button without a label. |
+| B, wordmark | Chosen. Align the G and the name with the icon and label of New conversation. Leave extra space below the pair inside the same row. |
+| C, under the middle light | The G falls between the icon and label columns. |
+| D, in the title bar | Puts the mark among the window controls. |
 
 **Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own.
 

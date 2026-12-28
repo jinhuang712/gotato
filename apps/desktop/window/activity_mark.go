@@ -9,18 +9,20 @@ import (
 )
 
 const (
-	brandSize   = 20
+	// brandDrop pads the bottom of the brand row, so that the brand stands
+	// nearer the title bar than the actions.
+	brandDrop = 8
+	// The wordmark's box has the 3:1 shape of its view box.
+	wordmarkWidth  = 54
+	wordmarkHeight = 18
+
 	markPeriod  = 1500 * time.Millisecond
 	markFrame   = markPeriod / 18
 	markGapCell = 1
 
-	// The 5×5 grid has an 8-unit inset on a 640-unit drawing surface.
-	markSize   = 640
-	markCell   = 112
-	markCorner = 28
-	markInset  = 8
-	markPitch  = 128
-	arcPower   = 1.65
+	markColumns     = 5
+	markCornerRatio = 0.25
+	arcPower        = 1.65
 )
 
 var markCells = [...]struct{ x, y float32 }{
@@ -37,6 +39,17 @@ var (
 	twinHook  = style.LightDark(style.Hex("#535353"), style.Hex("#dadada"))
 )
 
+// wordmark uses the lettering from scripts/desktop-icon.py. Its view box
+// aligns the first letter with the action labels underneath.
+var wordmark = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="107 10 240 80">
+<g transform="translate(115 48)" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/>
+<circle cx="64" cy="0" r="16"/>
+<path d="M98-28V5Q98 18 110 15M90-15H109"/>
+<circle cx="137" cy="0" r="16"/><path d="M153-16V16"/>
+<path d="M173-28V5Q173 18 185 15M165-15H184"/>
+<circle cx="211" cy="0" r="16"/></g></svg>`))
+
 func twinStrength(phase float64, cell int) float32 {
 	const halfLap = float64(len(markCells) / 2)
 	angle := 2 * math.Pi * (phase - float64(cell)/halfLap)
@@ -44,26 +57,28 @@ func twinStrength(phase float64, cell int) float32 {
 	return float32(math.Pow(wave, arcPower))
 }
 
-// brand centers the mark over the action icons, below the title bar.
+// brand aligns the G and wordmark with the action icons and their labels.
 func (b *sidebar) brand() {
-	const inset = rowPad + (iconSize-brandSize)/2
-	ui.Row().Style(style.Height(controlHeight), style.Padding(0, inset), style.NoShrink(true)).Children(func() {
+	ui.Row().Style(style.Height(controlHeight), style.Padding(0, rowPad, brandDrop, rowPad), style.Gap(gapLoose), style.NoShrink(true)).Children(func() {
 		ui.DynamicOn(b.a.anyRunning, func(running bool) {
 			draw := drawIdleMark
 			if running {
 				draw = drawRunningMark
 			}
-			ui.Box().Label("Gotato").Style(style.Width(brandSize), style.Height(brandSize)).Draw(draw)
+			ui.Box().Label("Gotato").Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true)).Draw(draw)
 		})
+		ui.Icon(wordmark).Style(style.Width(wordmarkWidth), style.Height(wordmarkHeight), style.NoShrink(true), style.TextColor(colors.text))
 	})
 }
 
 // markGrid draws the two center cells and returns the brush for the rim.
 func markGrid(p *ui.Painter, r ui.Rect, hook style.Color) func(float32, float32, style.Color) {
-	unit := r.W / markSize
-	cellSize := markCell * unit
+	// A fractional gap rounds away between the 3 pt cells on a Retina screen.
+	// Leave one physical pixel between them at both 1× and 2×.
+	pitch := r.W / markColumns
+	cellSize := pitch - 1/p.Scale()
 	fill := func(x, y float32, ink style.Color) {
-		p.Fill(ui.Rect{X: r.X + (markInset+markPitch*x)*unit, Y: r.Y + (markInset+markPitch*y)*unit, W: cellSize, H: cellSize}, ink, markCorner*unit)
+		p.Fill(ui.Rect{X: r.X + pitch*x, Y: r.Y + pitch*y, W: cellSize, H: cellSize}, ink, cellSize*markCornerRatio)
 	}
 	const center = 2
 	fill(center, center, markBlue)

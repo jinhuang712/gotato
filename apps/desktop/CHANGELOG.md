@@ -18,7 +18,7 @@ The live line says `Compacting` from the moment a compaction starts. Before, the
 
 While a provider that is busy or down has the conversation wait, the live line says `Waiting for the provider` where it says `Working`, in the stream and in the sidebar. Before, nothing told a wait of a minute from a model that thinks.
 
-The conversation now shows `Working for 1m 34s` above a thin divider. The elapsed time updates once a second and the header no longer shows the animated G. The conversation sidebar now has a single Gotato mark below the window controls. It moves while any conversation runs. A small ring marks each running conversation, including in folded groups. The Dock keeps its animation. Reduce Motion stops both animations. A late reply to an older list request can no longer make a finished conversation look busy.
+The conversation now shows `Working for 1m 34s` above a thin divider. The elapsed time updates once a second and the header no longer shows the animated G. The conversation sidebar now has a single G and the gotato wordmark below the window controls. Only the G moves while a conversation runs. A small ring marks each running conversation, including in folded groups. The Dock keeps its animation. Reduce Motion stops both animations. A late reply to an older list request can no longer make a finished conversation look busy.
 
 A window (`gotato-desktop`) shows the list of conversations and the one that is open. You type a message and press Enter, and the reply streams in as Markdown, with the model's thinking as a line that unfolds. Shift+Enter breaks the line. While you choose a word with an input method, Enter leaves the draft and its attachments in place. Press Enter again after confirming the word to send the message.
 

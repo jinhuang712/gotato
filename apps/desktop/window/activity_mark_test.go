@@ -20,7 +20,7 @@ const (
 	// logoLabel and logoSide are the name of the sidebar's one logo and its
 	// side, in points.
 	logoLabel = "Gotato"
-	logoSide  = 20
+	logoSide  = 15
 	// markStep is long enough for the logo to reach another of its frames.
 	markStep = 125 * time.Millisecond
 )
@@ -104,6 +104,70 @@ func (s *markScene) inkAt(x, y float32) color.RGBA {
 	return s.tt.Image().RGBAAt(int(x*markScale), int(y*markScale))
 }
 
+// inkIn is the box of what is drawn over the ground of a part of the window,
+// whose top left corner has to be bare.
+func (s *markScene) inkIn(x0, y0, x1, y1 float32) ui.Rect {
+	img := s.tt.Image()
+	part := image.Rect(int(x0*markScale), int(y0*markScale), int(x1*markScale), int(y1*markScale))
+	ground := img.RGBAAt(part.Min.X, part.Min.Y)
+	var ink image.Rectangle
+	for y := part.Min.Y; y < part.Max.Y; y++ {
+		for x := part.Min.X; x < part.Max.X; x++ {
+			if at := img.RGBAAt(x, y); max(at.G, ground.G)-min(at.G, ground.G) > 30 {
+				ink = ink.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	return ui.Rect{X: float32(ink.Min.X) / markScale, Y: float32(ink.Min.Y) / markScale,
+		W: float32(ink.Dx()) / markScale, H: float32(ink.Dy()) / markScale}
+}
+
+// The logo has the column of the action icons and the wordmark that of their
+// labels, on one line that is nearer the title bar than the actions.
+func TestBrandLinesUpWithTheActions(t *testing.T) {
+	s := newMarkScene(t)
+	const labelX = sidePad + rowPad + iconSize + gapLoose
+	logo, next := boxOf(s.t, s.tt, logoLabel), boxOf(s.t, s.tt, "New conversation")
+	for _, dark := range []bool{false, true} {
+		s.tt.SetDark(dark)
+		settle(s.tt)
+		word := s.inkIn(labelX-gapLoose/2, headerHeight, labelX+2*wordmarkWidth, headerHeight+controlHeight)
+		label := s.inkIn(labelX-gapLoose/2, next.Y, labelX+wordmarkWidth, next.Y+next.H)
+		if off := word.X - label.X; off < -1 || off > 1 || word.X < labelX || word.X+word.W > labelX+wordmarkWidth {
+			t.Errorf("dark %v: the wordmark at %v should start with the label at %v", dark, word, label)
+		}
+		if off := word.Y + word.H/2 - logo.Y - logo.H/2; off < -1 || off > 1 {
+			t.Errorf("dark %v: the wordmark at %v is not on the line of the logo at %v", dark, word, logo)
+		}
+	}
+	if above, below := logo.Y-headerHeight, next.Y-logo.Y-logo.H; below-above < brandDrop {
+		t.Errorf("the logo has %v pt over it and %v pt under it, want at least %v pt more under it", above, below, brandDrop)
+	}
+}
+
+// A background pixel must separate the three top cells even at 1×.
+func TestLogoKeepsItsGrid(t *testing.T) {
+	s := newMarkScene(t)
+	for _, scale := range []float32{1, 2} {
+		s.tt.SetScale(scale)
+		settle(s.tt)
+		at, img := boxOf(t, s.tt, logoLabel), s.tt.Image()
+		x, y := int(at.X*scale), int((at.Y+1.5)*scale)
+		ground := img.RGBAAt(x, y)
+		cells, inside := 0, false
+		for i := range int(at.W * scale) {
+			on := img.RGBAAt(x+i, y) != ground
+			if on && !inside {
+				cells++
+			}
+			inside = on
+		}
+		if cells != 3 {
+			t.Errorf("at %gx got %d cells in top row, want 3", scale, cells)
+		}
+	}
+}
+
 // The logo is the one thing of the sidebar that moves while conversations
 // run, and it moves by painting alone.
 func TestActivityMarksPaintWithoutLayingOut(t *testing.T) {
@@ -124,8 +188,8 @@ func TestActivityMarksFollowEveryRun(t *testing.T) {
 	home := boxOf(s.t, s.tt, logoLabel)
 	const iconCenter = sidePad + rowPad + iconSize/2.0
 	center := home.X + home.W/2
-	if center < iconCenter-1 || center > iconCenter+1 || home.W != logoSide || home.H != logoSide {
-		t.Errorf("the logo at %v should be a %v pt square above the action icons", home, logoSide)
+	if center < iconCenter-0.5 || center > iconCenter+0.5 || home.W != logoSide || home.H != logoSide {
+		t.Errorf("the logo at %v should be a %v pt square in the column of the action icons", home, logoSide)
 	}
 	if next := boxOf(s.t, s.tt, "New conversation"); home.Y < headerHeight || home.Y+home.H > next.Y {
 		t.Errorf("the logo at %v is not between the drag strip and New conversation at %v", home, next)

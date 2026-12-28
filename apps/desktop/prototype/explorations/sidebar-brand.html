@@ -6,15 +6,17 @@
 <title>Sidebar mark · Gotato Desktop</title>
 <link rel="stylesheet" href="../assets/proto.css">
 <style>
-  .sheet { flex-flow: row wrap; justify-content: center; }
-  .side { border-radius: var(--radius-block); border: 1px solid var(--border-strong); padding-bottom: 16px; }
-  .side .lights { padding: 16px; }
+  .sheet { flex-flow: row wrap; justify-content: center; max-width: 1180px; }
+  .side { border-radius: var(--radius-block); border: 1px solid var(--border-strong); padding-bottom: 16px; position: relative; }
+  .side .lights { padding: 19px 19px 11px; gap: 9px; }
+  .side .lights i { width: 14px; height: 14px; }
   .lights i:first-child { background: #ff5f57; }
   .lights i:nth-child(2) { background: #ffbd2e; }
   .lights i:last-child { background: #28c840; }
-  .side .wordmark { width: 90px; }
-  .side .centered { margin-inline: auto; }
-  .side p { display: flex; gap: 9px; align-items: center; padding: 6px 18px; margin: 0; }
+  .side .centered { margin-left: 36.5px; }
+  .side .inset { position: absolute; top: 8px; right: 12px; }
+  .side p { display: flex; gap: 8px; align-items: center; padding: 6px 18px; margin: 0; }
+  .side p span { width: 15px; text-align: center; }
   .side .actions { padding-bottom: 14px; }
 </style>
 </head>
@@ -36,29 +38,40 @@
       <aside class="side">
         <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
         <div class="brand" role="img" aria-label="Gotato"></div>
-        <p>＋ New conversation</p><p class="actions">⌕ Search</p>
+        <p><span>＋</span>New conversation</p><p class="actions"><span>⌕</span>Search</p>
         <h2>gotato</h2>
         <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
         <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
       </aside>
     </section>
     <section class="specimen">
-      <div class="caption"><b>B</b> · Wordmark</div>
+      <div class="caption"><b>B</b> · Wordmark · Selected</div>
       <aside class="side">
         <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
         <div class="brand wordmark" role="img" aria-label="Gotato"></div>
-        <p>＋ New conversation</p><p class="actions">⌕ Search</p>
+        <p><span>＋</span>New conversation</p><p class="actions"><span>⌕</span>Search</p>
         <h2>gotato</h2>
         <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
         <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
       </aside>
     </section>
     <section class="specimen">
-      <div class="caption"><b>C</b> · Centered</div>
+      <div class="caption"><b>C</b> · Under the middle light</div>
       <aside class="side">
         <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
         <div class="brand centered" role="img" aria-label="Gotato"></div>
-        <p>＋ New conversation</p><p class="actions">⌕ Search</p>
+        <p><span>＋</span>New conversation</p><p class="actions"><span>⌕</span>Search</p>
+        <h2>gotato</h2>
+        <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
+        <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
+      </aside>
+    </section>
+    <section class="specimen">
+      <div class="caption"><b>D</b> · In the title bar</div>
+      <aside class="side">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="brand inset" role="img" aria-label="Gotato"></div>
+        <p><span>＋</span>New conversation</p><p class="actions"><span>⌕</span>Search</p>
         <h2>gotato</h2>
         <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
         <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>

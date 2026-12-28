@@ -10,6 +10,7 @@ What changed in the model layer, from the user's side, newest first. An entry is
 <a id="models-changelog-model"></a>
 ### Model
 
+- The built-in catalog now lists DeepSeek V4.1 Flash 1214 for DeepSeek, OpenCode and OpenCode Go under the same model IDs.
 - Fixed: Callers that a provider refuses together do not come back together. The jitter of `wire.Retry` is on every wait, on top of the longest wait, where a wait that the provider named with `Retry-After`, and one at the cap, had none: 18 conversations on one key were told to wait for the same moment, came back within one second of it and were refused again.
 - Changed: A provider that asks for a longer wait than `wire.Retry.MaxWait` ends the call at once, with what it said. Before, the request went out again after `MaxWait`, only to be refused, until `Max` was used up.
 - Added: `provider.New` takes options of the wire, such as `wire.WithRetry`. A program that built its model from a catalog entry could not set them.
