@@ -61,9 +61,8 @@ func TestRulesAreSavedAfterAPause(t *testing.T) {
 	if c := got[0].change.Rules; c == nil || c.From != want.from || c.Text != want.text || got[0].change.Name != nil || got[0].change.AddFolder != "" || got[0].change.RemoveFolder != "" {
 		t.Errorf("the change is %+v, want rules from %q to %q", got[0].change, want.from, want.text)
 	}
-	if r.daemon.spaces.taxRules() != want.text {
-		t.Errorf("the file holds %q", r.daemon.spaces.taxRules())
-	}
+	// [CONCURRENCY] the fake records the request before it updates the file.
+	r.until("the file is saved", func() bool { return r.daemon.spaces.taxRules() == want.text })
 }
 
 // Leaving the field saves at once, and so does closing the view.
