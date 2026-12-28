@@ -4,6 +4,11 @@
 
 .side { flex: none; width: 236px; background: var(--chrome); display: flex; flex-direction: column; }
 .side .new { margin: 12px; }
+.side .brand { width: 25px; height: 28px; margin-left: 13px; background: url("../../../../site/assets/gotato-logo-still.svg") left center / 90px 25px no-repeat; }
+[data-theme="dark"] .side .brand { background-image: url("../../../../site/assets/gotato-logo-dark-still.svg"); }
+.side .brand + .new { margin-block: 0; }
+.side .active-run { width: 12px; height: 12px; border: 1.5px solid currentColor; border-radius: 50%; display: grid; place-items: center; color: var(--part-2); }
+.side .active-run::before { content: ""; background: currentColor; width: 5px; height: 5px; border-radius: 50%; }
 .side .new .btn { width: 100%; height: 32px; justify-content: flex-start; background: transparent; }
 .side h2 { font-size: var(--size-caption); font-weight: 400; color: var(--muted); padding: 2px 16px 6px; }
 .side .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px; }

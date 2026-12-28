@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidebar mark · Gotato Desktop</title>
+<link rel="stylesheet" href="../assets/proto.css">
+<style>
+  .sheet { flex-flow: row wrap; justify-content: center; }
+  .side { border-radius: var(--radius-block); border: 1px solid var(--border-strong); padding-bottom: 16px; }
+  .side .lights { padding: 16px; }
+  .lights i:first-child { background: #ff5f57; }
+  .lights i:nth-child(2) { background: #ffbd2e; }
+  .lights i:last-child { background: #28c840; }
+  .side .wordmark { width: 90px; }
+  .side .centered { margin-inline: auto; }
+  .side p { display: flex; gap: 9px; align-items: center; padding: 6px 18px; margin: 0; }
+  .side .actions { padding-bottom: 14px; }
+</style>
+</head>
+<body>
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../screens/s4-workbench.html?size=1280x800">Workbench</a>
+  <span class="name">Sidebar mark</span><span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+</nav>
+<main class="desk">
+  <div class="sheet">
+    <section class="specimen">
+      <div class="caption"><b>A</b> · Left aligned</div>
+      <aside class="side">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="brand" role="img" aria-label="Gotato"></div>
+        <p>＋ New conversation</p><p class="actions">⌕ Search</p>
+        <h2>gotato</h2>
+        <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
+        <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
+      </aside>
+    </section>
+    <section class="specimen">
+      <div class="caption"><b>B</b> · Wordmark</div>
+      <aside class="side">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="brand wordmark" role="img" aria-label="Gotato"></div>
+        <p>＋ New conversation</p><p class="actions">⌕ Search</p>
+        <h2>gotato</h2>
+        <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
+        <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
+      </aside>
+    </section>
+    <section class="specimen">
+      <div class="caption"><b>C</b> · Centered</div>
+      <aside class="side">
+        <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+        <div class="brand centered" role="img" aria-label="Gotato"></div>
+        <p>＋ New conversation</p><p class="actions">⌕ Search</p>
+        <h2>gotato</h2>
+        <p><i class="active-run" aria-label="Running"></i>Build testreport CLI</p>
+        <p><i class="active-run" aria-label="Running"></i>Check the race tests</p>
+      </aside>
+    </section>
+    <div class="caption">The mark stays in place when the list is empty. With Reduce Motion it stays still even during a run.</div>
+  </div>
+</main>
+<script src="../assets/proto.js"></script>
+</body>
+</html>

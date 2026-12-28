@@ -86,7 +86,7 @@ func TestAWaitingRunBuildsOnlyForItsSeconds(t *testing.T) {
 // caretBlink is how long the toolkit's caret shows and hides in a blink.
 const caretBlink = 530 * time.Millisecond
 
-// An idle window only paints: the mark of the running conversation in the
+// An idle window only paints: the shared activity mark in the
 // sidebar at each step of its motion, and with the keyboard the caret at
 // each blink. It makes no element, and runs no binding but those paints,
 // which the tester counts among the bindings.

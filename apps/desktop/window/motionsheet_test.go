@@ -144,7 +144,7 @@ var sceneSays = map[string][2]string{
 	"outline-panel":   {"The outline", "Opens and closes."},
 	"greeting":        {"The greeting is typed", "The line a new conversation opens with."},
 	"segment-thumb":   {"A segmented control's thumb", "Slides to the way clicked."},
-	"side-mark-pulse": {"A running conversation's mark", "Two moving arcs loop every 1.5 seconds while the Run goes."},
+	"side-mark-pulse": {"The sidebar mark", "The G above New conversation moves while any conversation runs."},
 	"side-card-fade":  {"A sidebar card's ground", "Fades to the color of its new state."},
 }
 

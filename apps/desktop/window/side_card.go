@@ -45,8 +45,7 @@ const (
 	cardStates
 )
 
-// cardSigns are the signs of the states, whose marks are drawn and not icons
-// (see stateMark), and the ground of a card in each: an idle one has none.
+// cardSigns gives each state its name, mark color and background.
 var cardSigns = [cardStates]struct {
 	sign
 

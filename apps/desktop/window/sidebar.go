@@ -49,6 +49,7 @@ func (b *sidebar) sidebar(bar ui.Reader[ui.TitleBar]) {
 		ui.Box().Style(style.Height(func() style.Length { return style.Px(max(bar.Get().Height, headerHeight)) }), style.NoShrink(true)).DragWindow()
 		ui.Show(a.panes.on(paneSettings), a.settingsSide, func() {
 			ui.Column().Style(style.Padding(0, sidePad, sidePad, sidePad), style.NoShrink(true)).Children(func() {
+				b.brand()
 				ui.Row().Style(style.Gap(sideGap)).Children(func() {
 					sideAction("new", iconCompose, "New conversation").Style(style.Grow(1), style.MinWidth(0)).OnClick(a.startNew)
 					b.viewButton()

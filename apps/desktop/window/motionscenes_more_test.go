@@ -233,10 +233,10 @@ func sideTalks(first contract.SessionInfo) (*App, *ui.Tester) {
 	return a, tt
 }
 
-// sideMarkPulseScene shows the moving arcs of a running conversation.
+// sideMarkPulseScene shows the shared mark below the window controls.
 func sideMarkPulseScene(*testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	_, tt := sideTalks(contract.SessionInfo{Running: true})
-	return tt, ui.Rect{Y: 100, W: sidebarWidth + 1, H: 110}, func(func(int)) {}
+	return tt, ui.Rect{W: sidebarWidth + 1, H: 156}, func(func(int)) {}
 }
 
 // sideCardFadeScene changes the state of a conversation from idle to done,

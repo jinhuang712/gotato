@@ -9,6 +9,7 @@ import (
 )
 
 const (
+	brandSize   = 20
 	markPeriod  = 1500 * time.Millisecond
 	markFrame   = markPeriod / 18
 	markGapCell = 1
@@ -27,11 +28,12 @@ var markCells = [...]struct{ x, y float32 }{
 	{0, 2}, {0, 3}, {1, 4}, {2, 4}, {3, 4}, {4, 3},
 }
 
-// The animated grid belongs to the running conversation in the sidebar.
+// The sidebar shows a single grid regardless of how many conversations run.
 var (
 	markBlue  = style.Hex("#00add8")
 	twinTrack = style.LightDark(style.Hex("#c7c7c7"), style.Hex("#535353"))
 	twinTrail = style.LightDark(style.Hex("#1b1b1b"), style.Hex("#fcfcfc"))
+	markHook  = style.LightDark(style.Hex("#232323"), style.Hex("#fcfcfc"))
 	twinHook  = style.LightDark(style.Hex("#535353"), style.Hex("#dadada"))
 )
 
@@ -42,15 +44,22 @@ func twinStrength(phase float64, cell int) float32 {
 	return float32(math.Pow(wave, arcPower))
 }
 
-func drawRunningMark(p *ui.Painter, r ui.Rect) {
-	var phase float64
-	if !p.ReduceMotion() {
-		now := p.Now()
-		phase = float64(now.Sub(now.Truncate(markPeriod))) / float64(markPeriod)
-		// [LIVENESS] Every visible mark uses the same paint clock and frame boundaries.
-		p.RepaintAfter(now.Truncate(markFrame).Add(markFrame).Sub(now))
-	}
+// brand centers the mark over the action icons, below the title bar.
+func (b *sidebar) brand() {
+	const inset = rowPad + (iconSize-brandSize)/2
+	ui.Row().Style(style.Height(controlHeight), style.Padding(0, inset), style.NoShrink(true)).Children(func() {
+		ui.DynamicOn(b.a.anyRunning, func(running bool) {
+			draw := drawIdleMark
+			if running {
+				draw = drawRunningMark
+			}
+			ui.Box().Label("Gotato").Style(style.Width(brandSize), style.Height(brandSize)).Draw(draw)
+		})
+	})
+}
 
+// markGrid draws the two center cells and returns the brush for the rim.
+func markGrid(p *ui.Painter, r ui.Rect, hook style.Color) func(float32, float32, style.Color) {
 	unit := r.W / markSize
 	cellSize := markCell * unit
 	fill := func(x, y float32, ink style.Color) {
@@ -58,7 +67,35 @@ func drawRunningMark(p *ui.Painter, r ui.Rect) {
 	}
 	const center = 2
 	fill(center, center, markBlue)
-	fill(center+1, center, twinHook)
+	fill(center+1, center, hook)
+	return fill
+}
+
+// drawIdleMark uses the same contrasting hook as the still wordmark.
+func drawIdleMark(p *ui.Painter, r ui.Rect) {
+	fill := markGrid(p, r, markHook)
+	for i, cell := range markCells {
+		if i == markGapCell {
+			continue
+		}
+		ink := twinHook
+		if i == 0 || i == len(markCells)-1 {
+			ink = markHook
+		}
+		fill(cell.x, cell.y, ink)
+	}
+}
+
+func drawRunningMark(p *ui.Painter, r ui.Rect) {
+	if p.ReduceMotion() {
+		drawIdleMark(p, r)
+		return
+	}
+	now := p.Now()
+	phase := float64(now.Sub(now.Truncate(markPeriod))) / float64(markPeriod)
+	p.RepaintAfter(now.Truncate(markFrame).Add(markFrame).Sub(now))
+
+	fill := markGrid(p, r, twinHook)
 	for i, cell := range markCells {
 		if i == markGapCell {
 			continue

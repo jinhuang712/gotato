@@ -17,7 +17,7 @@ UI and UX
 │   ├── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 │   ├── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
 │   └── ✅ 2.7 The folder of a conversation — The folder under the title, and the panel that picks another.  [part-folder-of-a-conversation]
-├── ✅ 3 S3 Active Run and queues — A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
+├── ✅ 3 S3 Active Run and queues — Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── ✅ 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── ✅ 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
 │   ├── ✅ 3.3 QueueBar, RunControls and SendModeMenu — Stop stays on the right while a task runs. A draft adds Next step and its send menu on the left.  [part-queue-and-send-menu]
@@ -398,7 +398,7 @@ To show the folder in Finder now takes two clicks where it took one. The states 
 
 `screen-active-run` · ✅ verified · P1 · screen
 
-A moving G beside live work, still tool icons, ProgressCard, QueueBar and interruption controls.
+Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressCard, QueueBar and interruption controls.
 
 **Proof**: 2026-12-22, offscreen. The window suite passed with -race, 829 tests and 4 skipped, and the four tests of a Run in flight passed against a real Daemon.
 
@@ -573,7 +573,7 @@ The maintainer chose B on 2026-12-20. Compare the same draft in the three layout
 
 State machine for streaming text, reasoning, and active tool call indicators.
 
-The maintainer requested a [text-only live header](prototype/states/3-live-activity.html) on 2026-12-28. Place a single hairline directly below it. Keep the animated mark on the running conversation in the sidebar.
+The maintainer requested a [text-only live header](prototype/states/3-live-activity.html) on 2026-12-28. Place a single hairline directly below it. The conversation sidebar has one animated mark below the window controls. Running rows have still rings.
 
 | [Working time](prototype/explorations/working-line.html) | Verdict |
 | --- | --- |
@@ -701,9 +701,17 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 | C, two columns | Keep the groups and stack Running above Finished at every width. |
 | Single column | Chosen. Show the latest line until the card opens. Each open card follows its own output and offers Full log. |
 
+The maintainer chose one G below the window controls at the upper left on 2026-12-28. It belongs to the [workbench](prototype/screens/s4-workbench.html?size=1280x800). A running conversation uses the same small ring in the list and in a folded group.
+
+| [Sidebar mark](prototype/explorations/sidebar-brand.html) | Verdict |
+| --- | --- |
+| A, left aligned | Chosen. Keep a single mark above New conversation, aligned with its icon. |
+| B, wordmark | Adds a name where the symbol is sufficient. |
+| C, centered | Leaves the column of action icons. |
+
 **Proof**: 2026-12-22, offscreen. TestAPersonArrangesTheWindow, against a real Daemon: a card dragged over the composer, a pin, a new title and the grouping stand the same in a new window. TestTheSidePanesTakeTurns: Stop stays in reach at 640 x 480 and wider with either side pane. TestInspectionShowsWhatTheModelGot and the checkpoint Inspection cover the expanded cards. A lit screen belongs to the release checks. The zoom that still hides Stop is a bug of its own.
 
-**Files** (16):
+**Files** (17):
 
 - [background.html](<prototype/explorations/background.html>) (exploration)
 - [cache.html](<prototype/explorations/cache.html>) (exploration)
@@ -714,6 +722,7 @@ On 2026-12-21 the maintainer approved [Background tasks](prototype/screens/s4-ba
 - [mcp-cards.html](<prototype/explorations/mcp-cards.html>) (exploration)
 - [mcp-flat.html](<prototype/explorations/mcp-flat.html>) (exploration)
 - [mcp-servers.html](<prototype/explorations/mcp-servers.html>) (exploration)
+- [sidebar-brand.html](<prototype/explorations/sidebar-brand.html>) (exploration)
 - [s4-background.html](<prototype/screens/s4-background.html>) (prototype)
 - [s4-cache.html](<prototype/screens/s4-cache.html>) (prototype)
 - [s4-changed-files.html](<prototype/screens/s4-changed-files.html>) (prototype)
@@ -920,7 +929,7 @@ The [first grid comparison](prototype/explorations/app-logo.html) established th
 | 07 | Dock | The moving opening and blue trail are easy to catch at a glance. |
 | 10 | Terminal | A discrete step works with text cells. |
 | 11 | Live header | Retired on 2026-12-28. [Working time](prototype/explorations/working-line.html) takes its place. |
-| 12 | Running conversation | A fixed blue center keeps the small mark stable beside the title. |
+| 12 | Conversation sidebar | Since 2026-12-28, [one G](prototype/explorations/sidebar-brand.html) moves above New conversation. Each running row has a still ring. |
 
 The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 

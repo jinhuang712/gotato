@@ -11,123 +11,222 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/core"
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// markScale is the scale the running mark is drawn at.
-const markScale = 2
+const (
+	// markScale is the scale the marks are drawn at.
+	markScale = 2
+	// logoLabel and logoSide are the name of the sidebar's one logo and its
+	// side, in points.
+	logoLabel = "Gotato"
+	logoSide  = 20
+	// markStep is long enough for the logo to reach another of its frames.
+	markStep = 125 * time.Millisecond
+)
 
-// markScene is the live header and running sidebar mark, offscreen. active
-// ends the work, which leaves the mark of a done card alone.
+// markScene is the whole window, offscreen, with two conversations of one
+// folder in its sidebar.
 type markScene struct {
-	t      *testing.T
-	cv     *conversation
-	active *ui.Signal[bool]
-	tt     *ui.Tester
+	t  *testing.T
+	a  *App
+	tt *ui.Tester
 }
 
 func newMarkScene(t *testing.T) *markScene {
 	t.Helper()
-	a := App{}
-	cv := newConversation("s1", func() {})
-	cv.state().Apply(core.RunStarted{})
-	active := ui.NewSignal(true)
-	tt := ui.NewTesterWith(func() {
-		ui.Current().SetThemes(lightTheme, darkTheme)
-		ui.Column().Children(func() {
-			ui.Show(active.Get, func() {
-				a.working(cv)
-				stateMark(cardRunning)
-			}, func() { stateMark(cardDone) })
-		})
-	}, 160, 48, ui.TesterOptions{Now: time.Unix(0, 0)})
-	tt.SetScale(markScale)
-	return &markScene{t: t, cv: cv, active: active, tt: tt}
+	a := sideApp(nil, tracking())
+	s := &markScene{t: t, a: a}
+	s.tt = ui.NewTesterWith(a.View, sideSnapWidth, sideSnapHeight, ui.TesterOptions{Now: time.Unix(0, 0)})
+	s.tt.SetScale(markScale)
+	s.tt.SetFocused(false)
+	s.run(false, false)
+	return s
 }
 
-// area is the pixels of the picture that the element of the label covers.
-func (s *markScene) area(label string) image.Rectangle {
+// markTitles are the titles of the scene's conversations.
+var markTitles = [2]string{"Sort the invoices", "Fix the login page"}
+
+// run lists the two conversations with their current states.
+func (s *markScene) run(running ...bool) {
+	var list []contract.SessionInfo
+	for i, title := range markTitles {
+		list = append(list, contract.SessionInfo{ID: title, Title: title, Workspace: s.a.workspace.Peek(),
+			UpdatedAt: fixedNow.Add(-time.Duration(i+1) * time.Hour), Running: running[i]})
+	}
+	s.a.convs.sessions.hear(list)
+	settle(s.tt)
+}
+
+// moved moves the clock on and returns the part of the sidebar that changed,
+// in pixels, which is empty while everything holds still.
+func (s *markScene) moved() image.Rectangle {
+	before := s.tt.Image()
+	s.tt.Advance(markStep)
+	after := s.tt.Image()
+	var changed image.Rectangle
+	for y := range sideSnapHeight * markScale {
+		from, to := before.PixOffset(0, y), before.PixOffset(sidebarWidth*markScale, y)
+		if bytes.Equal(before.Pix[from:to], after.Pix[from:to]) {
+			continue
+		}
+		for x := range sidebarWidth * markScale {
+			if before.RGBAAt(x, y) != after.RGBAAt(x, y) {
+				changed = changed.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	return changed
+}
+
+// onlyLogoMoves checks that the logo moves and nothing else of the sidebar.
+func (s *markScene) onlyLogoMoves(when string) {
 	s.t.Helper()
-	at, ok := s.tt.Find(label)
-	if !ok {
-		s.t.Fatalf("missing %q", label)
+	at := boxOf(s.t, s.tt, logoLabel)
+	logo := image.Rect(int(at.X*markScale), int(at.Y*markScale), int((at.X+at.W)*markScale), int((at.Y+at.H)*markScale))
+	if got := s.moved(); got.Empty() || !got.In(logo) {
+		s.t.Errorf("%s: %v changed, want a part of the logo at %v", when, got, logo)
 	}
-	return image.Rect(int(at.X*markScale), int(at.Y*markScale), int((at.X+at.W)*markScale), int((at.Y+at.H)*markScale))
 }
 
-// pixelsIn are the pixels of a part of a picture, row after row.
-func pixelsIn(img *image.RGBA, rect image.Rectangle) []byte {
-	var pixels []byte
-	for y := rect.Min.Y; y < rect.Max.Y; y++ {
-		pixels = append(pixels, img.Pix[img.PixOffset(rect.Min.X, y):img.PixOffset(rect.Max.X, y)]...)
-	}
-	return pixels
-}
-
-// holdsStill checks the sidebar mark with reduced motion: a still frame in each
-// theme. It leaves the dark theme on and the motion reduced.
-func (s *markScene) holdsStill(twin image.Rectangle) {
+// holdsStill checks that nothing of the sidebar moves.
+func (s *markScene) holdsStill(when string) {
 	s.t.Helper()
-	s.tt.SetReduceMotion(true)
-	s.tt.Advance(125 * time.Millisecond)
-	still := s.tt.Image()
-	cyan := color.RGBA{R: 0x00, G: 0xad, B: 0xd8, A: 0xff}
-	if got := still.RGBAAt(twin.Min.X+14, twin.Min.Y+14); got != cyan {
-		s.t.Errorf("Twin center = %v, want %v", got, cyan)
-	}
-	s.tt.Advance(125 * time.Millisecond)
-	if s.tt.Timers() != 0 || !bytes.Equal(still.Pix, s.tt.Image().Pix) {
-		s.t.Error("reduced motion should hold a still frame without scheduling a repaint")
-	}
-	s.tt.SetDark(true)
-	if bytes.Equal(pixelsIn(still, twin), pixelsIn(s.tt.Image(), twin)) {
-		s.t.Error("the sidebar mark should follow the live theme")
+	before := s.tt.Stats()
+	s.tt.Advance(2 * markStep)
+	if frames := s.tt.Stats().Frames - before.Frames; frames != 0 {
+		s.t.Errorf("%s: drew %d frames while idle", when, frames)
 	}
 }
 
+// inkAt is the color drawn at a point of the window.
+func (s *markScene) inkAt(x, y float32) color.RGBA {
+	return s.tt.Image().RGBAAt(int(x*markScale), int(y*markScale))
+}
+
+// The logo is the one thing of the sidebar that moves while conversations
+// run, and it moves by painting alone.
 func TestActivityMarksPaintWithoutLayingOut(t *testing.T) {
 	s := newMarkScene(t)
-	tt := s.tt
-	stream := image.Rect(0, 0, tt.Image().Bounds().Dx(), toolRow*markScale)
-	// The Run has no timestamp. A fabricated zero would imply it just began.
-	if texts := tt.Texts(); !slices.Equal(texts, []string{wordWorking, cardSigns[cardRunning].name}) {
-		t.Errorf("without a start time: %q", texts)
-	}
-	working := s.area(wordWorking)
-	twin := s.area(cardSigns[cardRunning].name)
-	if working.Min.X != 0 || twin.Dx() != headIcon*markScale || twin.Dy() != headIcon*markScale {
-		t.Fatalf("expected a flush Working label and a full-size Running mark, got %v and %v", working, twin)
-	}
-	first, stats := tt.Image(), tt.Stats()
-	tt.Advance(125 * time.Millisecond)
-	second, later := tt.Image(), tt.Stats()
-	if bytes.Equal(pixelsIn(first, twin), pixelsIn(second, twin)) {
-		t.Error("the sidebar mark should move")
-	}
-	if !bytes.Equal(pixelsIn(first, stream), pixelsIn(second, stream)) {
-		t.Error("the header changed while the sidebar mark moved")
-	}
+	s.run(true, true)
+	stats := s.tt.Stats()
+	s.onlyLogoMoves("two Runs")
+	later := s.tt.Stats()
 	if later.Measured != stats.Measured || later.Arranged != stats.Arranged || later.Made != stats.Made || later.Bindings != stats.Bindings {
 		t.Errorf("motion ran layout or bindings: %+v -> %+v", stats, later)
 	}
-	s.holdsStill(twin)
+}
 
-	tt.SetReduceMotion(false)
-	s.cv.state().Apply(core.CompactionStarted{})
-	s.cv.live.Notify()
-	tt.Advance(125 * time.Millisecond)
-	if !tt.HasExactText(wordCompacting) || s.area(wordCompacting).Min.X != working.Min.X {
-		t.Error("Compacting should use the same label position as Working")
+// One logo stands over New conversation, at one place however many
+// conversations run, and rests once the last of them ends.
+func TestActivityMarksFollowEveryRun(t *testing.T) {
+	s := newMarkScene(t)
+	home := boxOf(s.t, s.tt, logoLabel)
+	const iconCenter = sidePad + rowPad + iconSize/2.0
+	center := home.X + home.W/2
+	if center < iconCenter-1 || center > iconCenter+1 || home.W != logoSide || home.H != logoSide {
+		t.Errorf("the logo at %v should be a %v pt square above the action icons", home, logoSide)
 	}
-	s.cv.state().Apply(core.CompactionFailed{})
-	s.cv.state().Apply(core.ModelRetried{RunID: "run", Attempt: 1, WaitMS: 43_000})
-	s.cv.live.Notify()
-	tt.Advance(125 * time.Millisecond)
-	if !tt.HasExactText(wordWaiting) || s.area(wordWaiting).Min.X != working.Min.X {
-		t.Error("a request the provider refused should say what the Run waits for, where Working stands")
+	if next := boxOf(s.t, s.tt, "New conversation"); home.Y < headerHeight || home.Y+home.H > next.Y {
+		t.Errorf("the logo at %v is not between the drag strip and New conversation at %v", home, next)
 	}
-	s.active.Set(false)
-	tt.Advance(125 * time.Millisecond)
-	if !tt.HasExactText(cardSigns[cardDone].name) || tt.Timers() != 0 {
-		t.Error("the completion mark should replace active work and leave no repaint pending")
+	s.holdsStill("no Run yet")
+	for _, step := range []struct {
+		name          string
+		first, second bool
+		marks         int
+	}{
+		{"one Run", true, false, 1},
+		{"two Runs", true, true, 2},
+		{"the first Run ended", false, true, 1},
+		{"the last Run ended", false, false, 0},
+	} {
+		s.run(step.first, step.second)
+		if n := countText(s.tt.Texts(), logoLabel); n != 1 || boxOf(s.t, s.tt, logoLabel) != home {
+			t.Errorf("%s: %d logos, the first at %v, want one at %v", step.name, n, boxOf(s.t, s.tt, logoLabel), home)
+		}
+		if n := countText(s.tt.Texts(), cardSigns[cardRunning].name); n != step.marks {
+			t.Errorf("%s: %d running marks, want %d", step.name, n, step.marks)
+		}
+		if step.marks == 0 {
+			s.holdsStill(step.name)
+			continue
+		}
+		s.onlyLogoMoves(step.name)
+	}
+}
+
+// The mark of each Run is a still icon in the running ink, on its row and on
+// the line of its folded folder, and less motion stills the logo too.
+func TestActivityMarksInEachLook(t *testing.T) {
+	s := newMarkScene(t)
+	s.run(true, true)
+	running := cardSigns[cardRunning].name
+	for _, look := range []struct {
+		name string
+		dark bool
+		ink  color.RGBA
+	}{
+		{"light", false, color.RGBA{R: 0x4b, G: 0x68, B: 0x89, A: 0xff}},
+		{"dark", true, color.RGBA{R: 0x96, G: 0xb4, B: 0xd9, A: 0xff}},
+	} {
+		s.tt.SetDark(look.dark)
+		settle(s.tt)
+		for _, title := range markTitles {
+			at := boxOf(s.t, s.tt, title)
+			if got := s.inkAt(at.X-headGap-headIcon/2, at.Y+at.H/2); got != look.ink {
+				t.Errorf("%s: the mark of %q is %v in its middle, want %v", look.name, title, got, look.ink)
+			}
+		}
+		for _, folded := range []bool{false, true} {
+			if folded {
+				s.a.side.toggleFold(s.a.workspace.Peek())
+				settle(s.tt)
+			}
+			mark := boxOf(s.t, s.tt, running)
+			if n := countText(s.tt.Texts(), running); n != len(markTitles) || mark.W != headIcon || mark.H != headIcon {
+				t.Errorf("%s, folded %v: %d running marks, the first %v, want two of %v", look.name, folded, n, mark, headIcon)
+			}
+			if got := s.inkAt(mark.X+mark.W/2, mark.Y+mark.H/2); got != look.ink {
+				t.Errorf("%s, folded %v: the mark is %v in its middle, want %v", look.name, folded, got, look.ink)
+			}
+			s.onlyLogoMoves(look.name)
+			s.tt.SetReduceMotion(true)
+			settle(s.tt)
+			s.holdsStill(look.name + " with less motion")
+			s.tt.SetReduceMotion(false)
+			settle(s.tt)
+		}
+		s.a.side.toggleFold(s.a.workspace.Peek())
+		settle(s.tt)
+	}
+}
+
+// The line of a Run names what it does at one place, sets no timer without a
+// start time, and says none: a made-up zero would imply that it just began.
+func TestActivityMarksLeaveWorkingAlone(t *testing.T) {
+	a := App{}
+	cv := newConversation("s1", func() {})
+	cv.state().Apply(core.RunStarted{})
+	tt := ui.NewTester(func() { a.working(cv) }, 160, 48)
+	for _, step := range []struct {
+		word   string
+		events []core.Event
+	}{
+		{wordWorking, nil},
+		{wordCompacting, []core.Event{core.CompactionStarted{}}},
+		{wordWaiting, []core.Event{core.CompactionFailed{}, core.ModelRetried{RunID: "run", Attempt: 1, WaitMS: 43_000}}},
+	} {
+		for _, e := range step.events {
+			cv.state().Apply(e)
+		}
+		cv.live.Notify()
+		tt.Advance(markStep)
+		if texts := tt.Texts(); !slices.Equal(texts, []string{step.word}) {
+			t.Errorf("without a start time the line says %q, want %q alone", texts, step.word)
+		}
+		if at, _ := tt.Find(step.word); at.X != 0 || tt.Timers() != 0 {
+			t.Errorf("%s stands at %v with %d timers, want the line's start and none", step.word, at, tt.Timers())
+		}
 	}
 }

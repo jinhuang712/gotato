@@ -310,7 +310,7 @@ func launchMark() {
 // iconTick is the tick in the mark of a result that is new.
 var iconTick = icon(`<path d="m4.6 8.3 2.3 2.3 4.5-4.9"/>`)
 
-// stateMark builds the mark of a state: moving arcs, a tick or a dot,
+// stateMark builds the mark of a state: a ring, a tick or a dot,
 // each with the state's word, so that color alone never tells it. An idle card
 // has none.
 func stateMark(state cardState) {
@@ -318,7 +318,7 @@ func stateMark(state cardState) {
 	ink := cardSigns[state].ink
 	switch state {
 	case cardRunning:
-		mark = ui.Box().Style(s.Width(headIcon), s.Height(headIcon), s.NoShrink(true)).Draw(drawRunningMark)
+		mark = ui.Icon(iconNow).Style(s.Width(headIcon), s.Height(headIcon), s.NoShrink(true), s.TextColor(ink))
 	case cardDone:
 		mark = ui.Box().Style(s.Width(tickRound), s.Height(tickRound), s.Radius(tickRadius), s.Background(ink), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Icon(iconTick).Style(s.Width(tickSize), s.Height(tickSize), s.TextColor(colors.chrome))
