@@ -25,8 +25,12 @@ func (h *Harness) deliver(one *report, status core.RunStatus, reply string) {
 		return
 	}
 	helper := h.reporterFacts(one.helper)
-	if helper.notified || helper.spawnMode == contract.SpawnModeDetach || !h.mayReport(one.parent, helper) {
+	switch {
+	case helper.notified || helper.spawnMode == contract.SpawnModeDetach:
 		h.reports.release(one)
+		return
+	case !h.mayReport(one.parent, helper):
+		h.reports.owe(one)
 		return
 	}
 	h.reports.hand(one, status, reply)
@@ -92,11 +96,11 @@ func (h *Harness) reportSent(one *report, message models.MessageID, err error) {
 		return
 	case fate == messageRead:
 		h.markNotified(one.helper)
-	case h.isRunning(one.parent):
-		// A full queue took no more, or dropped it: the end of the parent's Run sends it again.
-		return
+		h.reports.release(one)
+	case !h.isRunning(one.parent):
+		h.reports.owe(one)
 	}
-	h.reports.release(one)
+	// A full queue took no more, or dropped it: the end of the parent's Run sends it again.
 }
 
 // reporterFacts are the facts of a helper that is about to report, as stored.
@@ -114,25 +118,76 @@ func (h *Harness) markNotified(childID string) {
 	h.keep(childID, map[string]string{contract.SessionNotified: metadataTrue})
 }
 
+// giveUnread gives the Session parentID, one of whose Runs ended, the reports
+// that did not reach it. This Daemon knows them all when it has looked at every
+// Session and nobody else runs a helper. A look that failed is made good here,
+// for every Session, so that the next Run that ends needs none. What is known
+// here is given also when the look did not come across it.
+func (h *Harness) giveUnread(parentID string) {
+	if h.isDraining() {
+		return
+	}
+	left, complete := h.reports.unread(parentID)
+	if !complete || h.shared || h.peers.any() {
+		lookFor := parentID
+		if !complete {
+			lookFor = ""
+		}
+		h.reconcilePendingNotifies(lookFor)
+		// [DATA-LOSS] a helper written to between two pages of a shared store is in neither, so a look that came to its end may have passed over one that is owed.
+		left, _ = h.reports.unread(parentID)
+	}
+	for _, one := range left {
+		h.retryReport(one)
+	}
+}
+
+// retryReport checks the helper's current record before retrying delivery.
+// Another Daemon may already have delivered it or detached the helper.
+func (h *Harness) retryReport(one *report) {
+	if h.isDraining() || h.isRunning(one.helper) {
+		return
+	}
+	rec, err := h.openRecord(h.ctx, one.helper)
+	switch {
+	case isNotFound(err):
+		h.reports.release(one)
+	case err != nil:
+		// The next Run of the parent will retry.
+		log.Printf("harness: the report of session %s is not known: %v", one.helper, err)
+	case !readMetadata(rec.Metadata()).owesReport():
+		h.reports.release(one)
+	default:
+		h.reportEnded(rec.Info())
+	}
+}
+
 // reconcilePendingNotifies gives the Session parentID, or every Session when that
 // is empty, the reports it is still to get: one of each background helper whose
-// Run nobody runs any more, whichever Daemon ran it. That is looked at as this
-// Daemon starts, as a Run of the parent ends, and once another Daemon is gone.
+// Run nobody runs any more, whichever Daemon ran it. It looks at every Session,
+// as this Daemon starts and once another Daemon is gone.
 func (h *Harness) reconcilePendingNotifies(parentID string) {
 	if h.isDraining() {
 		return
 	}
 	// What another Daemon runs now is left to that one.
 	h.look(h.ctx)
+	gone := h.reports.goneSoFar()
 	for info, err := range h.allSessions(h.ctx) {
 		if err != nil {
-			// The next Run of the parent that ends, or the next Daemon, looks again.
+			// The next Run that ends, or the next Daemon, looks again.
 			log.Printf("harness: the reports that are still to deliver are not all known: %v", err)
 			return
 		}
-		if parentID == "" || readMetadata(info.Metadata).parent == parentID {
+		switch helper := readMetadata(info.Metadata); {
+		case !helper.owesReport():
+			h.reports.settled(info.ID)
+		case parentID == "" || helper.parent == parentID:
 			h.reportEnded(info)
 		}
+	}
+	if parentID == "" {
+		h.reports.lookedFor(gone)
 	}
 }
 
@@ -140,9 +195,11 @@ func (h *Harness) reconcilePendingNotifies(parentID string) {
 // its Run is over.
 func (h *Harness) reportEnded(info record.Info) {
 	helper := readMetadata(info.Metadata)
-	if helper.spawnMode != contract.SpawnModeNotify || helper.notified || helper.parent == "" {
+	if !helper.owesReport() {
 		return
 	}
+	// [DATA-LOSS] one that cannot be given now, as its helper is at work or cannot be read, stays owed: a Run that ends later asks for those held here alone.
+	h.reports.take(info.ID, helper.parent)
 	if h.isRunning(info.ID) || h.runElsewhere(helper.parent).socket != "" {
 		// The one that runs the parent looks for the report as that Run ends.
 		return

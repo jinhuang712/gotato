@@ -274,6 +274,7 @@ type subscribeConfig struct {
 	hasAfter bool
 	buffer   int
 	filter   func(Event) bool
+	noDeltas bool
 	labeled  func(Event, string) bool
 	until    func(Event) bool
 	tail     time.Duration
@@ -312,6 +313,13 @@ func subscribeVerify(check func(context.Context) error) SubscribeOption {
 // stops being buffered. The default is 256.
 func SubscribeBuffer(n int) SubscribeOption {
 	return func(c *subscribeConfig) { c.buffer = n }
+}
+
+// SubscribeNoDeltas skips events of class EventClassDelta before calling the
+// subscription's filter. A watcher of many Sessions can follow their lifecycles
+// without processing each piece of a streaming reply.
+func SubscribeNoDeltas() SubscribeOption {
+	return func(c *subscribeConfig) { c.noDeltas = true }
 }
 
 // SubscribeFilter keeps only the Events for which keep returns true. It runs

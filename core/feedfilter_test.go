@@ -45,6 +45,30 @@ func TestSubscribeFilterIsNotCalledConcurrently(t *testing.T) {
 	wg.Wait()
 }
 
+func TestSubscribeNoDeltasSkipsTheFilterForStreamingEvents(t *testing.T) {
+	t.Parallel()
+	feed := newInstanceFeed()
+	var seen []EventClass
+	sub, err := feed.Subscribe(t.Context(), SubscribeBuffer(1), SubscribeNoDeltas(),
+		SubscribeFilter(func(e Event) bool {
+			seen = append(seen, e.Class())
+			return true
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sub.Close() }()
+	for _, e := range []Event{TextDelta{}, ReasoningDelta{}, ToolCallOpened{}, ToolProgress{}, storedEvent(1)} {
+		feed.publish(e)
+	}
+	if !reflect.DeepEqual(seen, []EventClass{EventClassStored}) {
+		t.Fatalf("filter saw %v, want only the stored event", seen)
+	}
+	if e, err := sub.Next(t.Context()); err != nil || e.Head().Number != 1 {
+		t.Fatalf("next event = %v, %v, want stored event 1", e, err)
+	}
+}
+
 // A filter may close its own Subscription: it runs outside the Feed's lock.
 func TestFilterMayCloseItsSubscription(t *testing.T) {
 	t.Parallel()

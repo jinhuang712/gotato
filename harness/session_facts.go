@@ -24,6 +24,10 @@ type heldFacts struct {
 	// that had one. A key without is as the last read had it, which another
 	// Daemon may have changed since.
 	changed map[string]uint64
+
+	// noted is what was noted here since the Run during was reserved, by key.
+	noted  map[string]string
+	during *inFlight
 }
 
 // over is what read says of the Session, with what this Instance has yet to
@@ -52,6 +56,15 @@ func (held *heldFacts) number(update map[string]string, change uint64) {
 	for key := range update {
 		held.changed[key] = change
 	}
+}
+
+// notedIn is what was noted here since run was reserved, and nothing without a
+// run.
+func (held *heldFacts) notedIn(run *inFlight) map[string]string {
+	if run == nil || held.during != run {
+		return nil
+	}
+	return held.noted
 }
 
 // factsOf returns a copy of the facts held of a Session.
@@ -92,7 +105,9 @@ func (b *sessionBook) changeFacts(id string, change func(*facts)) {
 func (b *sessionBook) store(id string, update map[string]string) { b.settle(id, update, nil) }
 
 // settle notes that update is stored now and answers waiting, what was yet to
-// be stored as update was made. What a key was given since then still waits.
+// be stored as update was made. What a key was given since then still waits, and
+// so does what it was given during the Run in flight, whose start may store
+// update after that.
 func (b *sessionBook) settle(id string, update, waiting map[string]string) {
 	b.read(id, func(e *sessionEntry) {
 		held := e.facts
@@ -101,19 +116,40 @@ func (b *sessionBook) settle(id string, update, waiting map[string]string) {
 		}
 		left := maps.Clone(held.unstored)
 		maps.DeleteFunc(left, func(key, value string) bool {
-			_, stored := update[key]
+			now, stored := update[key]
 			answered, waited := waiting[key]
-			return stored && waited && value == answered
+			return stored && (value == now || waited && value == answered)
 		})
+		for key, value := range held.notedIn(e.inFlight) {
+			// [CONCURRENCY] the Run that takes a stop back is noted once it started, and a stop of that Run may have come before: a report would wake the Session it stopped.
+			if now, stored := update[key]; stored && now != value {
+				left = joined(left, map[string]string{key: value})
+			}
+		}
 		held.facts = held.with(joined(held.stored, update), left)
 		b.changes++
 		held.number(update, b.changes)
 	})
 }
 
-// note takes update for so, though no write has stored it yet.
+// note takes update for so, though no write has stored it yet. What the store has
+// already waits for no write, unless another value did.
 func (b *sessionBook) note(id string, update map[string]string) {
-	b.changeFacts(id, func(f *facts) { *f = f.with(f.stored, joined(f.unstored, update)) })
+	b.read(id, func(e *sessionEntry) {
+		held := e.facts
+		if held == nil {
+			return
+		}
+		left := joined(held.unstored, update)
+		for key, value := range update {
+			// [CONCURRENCY] the write of the value before may be under way, and would store a stop for good that was taken back meanwhile.
+			if _, waited := held.unstored[key]; !waited && value == held.stored[key] {
+				delete(left, key)
+			}
+		}
+		held.facts = held.with(held.stored, left)
+		held.noted, held.during = joined(held.notedIn(e.inFlight), update), e.inFlight
+	})
 }
 
 // remember holds the facts read from the store under what this Instance changed
@@ -131,7 +167,7 @@ func (b *sessionBook) remember(id string, read facts, asOf uint64) (merged facts
 		case !isOlderRecord(read, held.facts):
 			merged = held.over(read, asOf)
 			// [CONCURRENCY] a read that began before a change made here is still to come, so the change keeps its number.
-			e.facts = &heldFacts{facts: merged, changed: held.changed}
+			held.facts = merged
 		}
 	})
 	b.pruneLocked(id)

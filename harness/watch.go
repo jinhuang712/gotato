@@ -17,7 +17,7 @@ const watchBuffer = 1024
 // tool accepted, a Segment closed, a Session created or deleted, and a title
 // stored.
 func (h *Harness) watch() error {
-	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer), core.SubscribeFilter(h.watches))
+	sub, err := h.runner.SubscribeInstance(h.ctx, core.SubscribeBuffer(watchBuffer), core.SubscribeNoDeltas(), core.SubscribeFilter(h.watches))
 	if err != nil {
 		close(h.watched)
 		return fmt.Errorf("harness: watch the sessions: %w", err)
@@ -88,7 +88,7 @@ func (h *Harness) seeRunEnd(id string, ended core.RunEnded) {
 	if h.isDraining() {
 		return
 	}
-	h.work.Go(func() { h.reconcilePendingNotifies(id) })
+	h.work.Go(func() { h.giveUnread(id) })
 	if ended.Status == core.RunStatusFailed {
 		// A Run can fail since its provider ended the person's sign-in, which
 		// the Clients still show.
@@ -113,7 +113,7 @@ func (h *Harness) reconcileSkipped() {
 	// [LIVENESS] a report whose Message left the queue unseen would count as waiting for good; one of a Session that runs is sent again at its Run's end.
 	for _, parent := range h.reports.doubt() {
 		if !h.isRunning(parent) && !h.isDraining() {
-			h.work.Go(func() { h.reconcilePendingNotifies(parent) })
+			h.work.Go(func() { h.giveUnread(parent) })
 		}
 	}
 	h.hub.send(contract.NoticeSessions)

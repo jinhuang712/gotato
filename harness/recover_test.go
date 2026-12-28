@@ -25,20 +25,32 @@ import (
 // releases the Session.
 func seed(t *testing.T, dataDir, id string, events ...core.Event) {
 	t.Helper()
-	ctx := context.Background()
 	files, err := store.NewFileStore(filepath.Join(dataDir, "sessions"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec := record.New(record.WithID(id), record.WithMetadata(map[string]string{contract.SessionWorkspace: t.TempDir()}))
-	writer, err := store.CreateWriter(ctx, files, rec, "stopped")
+	writes(t, seedIn(t, files, id, nil), events...)
+}
+
+// seedIn makes a Session in records for an Instance that is gone, with metadata
+// beside the workspace, and returns its writer.
+func seedIn(t *testing.T, records store.Records, id string, metadata map[string]string) *store.Writer {
+	t.Helper()
+	rec := record.New(record.WithID(id), record.WithMetadata(joined(metadata, map[string]string{contract.SessionWorkspace: t.TempDir()})))
+	writer, err := store.CreateWriter(context.Background(), records, rec, "stopped")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return writer
+}
+
+// writes stores events through writer, which keeps the Session.
+func writes(t *testing.T, writer *store.Writer, events ...core.Event) {
+	t.Helper()
 	for _, e := range events {
-		rec.Emit(t.Context(), e)
+		writer.Record().Emit(t.Context(), e)
 	}
-	if err := writer.Flush(ctx); err != nil {
+	if err := writer.Flush(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 }

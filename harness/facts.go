@@ -107,6 +107,12 @@ func (m sessionMetadata) filesOf(id string) string { return cmp.Or(m.files, id) 
 // that depends on it.
 func (m sessionMetadata) isHelper() bool { return m.parent != "" && isHelperMode(m.spawnMode) }
 
+// owesReport reports whether the Session is a background helper whose parent has
+// not read how it ended.
+func (m sessionMetadata) owesReport() bool {
+	return m.parent != "" && m.spawnMode == contract.SpawnModeNotify && !m.notified
+}
+
 // isHelperOf reports whether the Session is a helper of parent.
 func (m sessionMetadata) isHelperOf(parent string) bool { return m.isHelper() && m.parent == parent }
 
@@ -120,13 +126,14 @@ func (m sessionMetadata) titleMetadata(title string) map[string]string {
 	return update
 }
 
-// with is f with other metadata. What is stored already does not count as
-// unstored, nor does a title the Agent gave once the person gave one.
+// with is f with other metadata. A title the Agent gave does not count as
+// unstored once the person gave one. That the store has a value by now takes
+// nothing off either, as only a write does (sessionBook.settle).
 func (f facts) with(stored, unstored map[string]string) facts {
 	left := maps.Clone(unstored)
-	maps.DeleteFunc(left, func(key, value string) bool {
-		return value == stored[key] || key == contract.SessionTitle && stored[contract.SessionTitleBy] == contract.TitleByPerson
-	})
+	if stored[contract.SessionTitleBy] == contract.TitleByPerson {
+		delete(left, contract.SessionTitle)
+	}
 	f.stored, f.unstored = stored, left
 	f.sessionMetadata = readMetadata(joined(stored, left))
 	return f

@@ -175,6 +175,12 @@ The timeline puts what a model thinks and says between two of its tool calls bet
 
 A helper that another Daemon detached no longer reports to its parent. When this Daemon changed anything of the helper while it read the store, all it held of the helper won over what it read, the old report mode with it. Only what it changed itself after the read began wins now.
 
+The command starts its Daemon with `GOMAXPROCS` of at least four unless you set it explicitly. Embedding the Daemon preserves the host program’s setting. The watch now skips streaming fragments before they reach its filter.
+
+A Daemon on its own tracks pending helper reports in memory. It can now finish a Run without listing every stored Session. It still checks the store at startup, when another Daemon leaves, and while several Daemons share the store.
+
+A helper’s report can now reach its parent even if a concurrent update moved it between pages of a shared store. A stop also keeps its place when a new prompt and a pending metadata write overlap. Previously a cleared stop could reappear, or a fresh stop could be lost.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 

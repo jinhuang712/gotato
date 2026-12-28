@@ -916,7 +916,7 @@ The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.
 
 **Draws** (2):
 
-- 🟨 Configuration
+- ✅ Configuration
 - ✅ Settings view
 
 **Covered by** (2):

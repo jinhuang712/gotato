@@ -48,7 +48,7 @@ func lookEntries(from, to uint64) []record.Entry {
 
 func lookHeader(epoch string) record.Header {
 	at := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
-	return record.Header{Epoch: epoch, Info: record.Info{ID: "r", CreatedAt: at, UpdatedAt: at}}
+	return record.Header{Epoch: epoch, Info: record.Info{ID: "r", CreatedAt: at, UpdatedAt: at, Metadata: map[string]string{"title": "r"}}}
 }
 
 // appendLook writes two Entries after a position.
@@ -107,4 +107,121 @@ func TestFileStoreLookSeesAnotherProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	look(t, reader, 6, 2)
+}
+
+// listed lists the one Record and fails the test unless it has messages
+// Messages. It then changes the page, which must not reach a later listing.
+func listed(t *testing.T, st *store.FileStore, messages int) {
+	t.Helper()
+	page, err := st.List(context.Background(), store.ListQuery{})
+	if err != nil || len(page.Infos) != 1 || page.Infos[0].Messages != messages || page.Infos[0].Metadata["title"] != "r" {
+		t.Fatalf("the list holds %+v (%v), want one Record of %d Messages", page.Infos, err, messages)
+	}
+	page.Infos[0].Metadata["title"] = "changed by the caller"
+}
+
+// closeWrites closes both files of the Record to reading.
+func closeWrites(t *testing.T, dir string) {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "r", "*", "*.json"))
+	if err != nil || len(files) != 2 {
+		t.Fatalf("the Record has the files %v (%v), want 2", files, err)
+	}
+	for _, file := range files {
+		if err := os.Chmod(file, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A listing reads a Record again only once it was written: it answers with every
+// file of the Record closed.
+func TestFileStoreListsWithoutReadingAgain(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	dir, writer, reader := lookStores(t)
+	listed(t, reader, 0)
+	closeWrites(t, dir)
+	listed(t, reader, 0)
+	listed(t, writer, 0)
+
+	header := lookHeader("e1")
+	header.Info.Messages = 7
+	if err := writer.Append(ctx, "r", 4, lookEntries(5, 6), header); err != nil {
+		t.Fatal(err)
+	}
+	listed(t, writer, 7)
+	listed(t, reader, 7)
+	if err := writer.Delete(ctx, "r"); err != nil {
+		t.Fatal(err)
+	}
+	// The new Record ends where the old one did, in a write that begins where
+	// the old one's last did, so only its epoch tells them apart.
+	header = lookHeader("e2")
+	if err := writer.Create(ctx, "r", lookEntries(1, 4), header); err != nil {
+		t.Fatal(err)
+	}
+	header.Info.Messages = 9
+	if err := writer.Append(ctx, "r", 4, lookEntries(5, 6), header); err != nil {
+		t.Fatal(err)
+	}
+	listed(t, reader, 9)
+}
+
+// A Log between two listings leaves the second one nothing to read, wherever
+// the Log begins and whether or not it reaches the end.
+func TestFileStoreListsWithoutReadingAgainAfterALog(t *testing.T) {
+	t.Parallel()
+	for name, log := range map[string]struct {
+		after uint64
+		limit int
+		want  int
+	}{
+		"whole":        {after: 0, want: 4},
+		"last write":   {after: 2, want: 2},
+		"past the end": {after: 9, want: 0},
+		"truncated":    {after: 0, limit: 1, want: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, _, reader := lookStores(t)
+			listed(t, reader, 0)
+			entries, err := reader.Log(context.Background(), "r", log.after, log.limit)
+			if err != nil || len(entries) != log.want {
+				t.Fatalf("the Log holds %d Entries (%v), want %d", len(entries), err, log.want)
+			}
+			closeWrites(t, dir)
+			listed(t, reader, 0)
+		})
+	}
+}
+
+// A listing forgets the Records that another process deleted, so a process that
+// only lists does not hold one for every Record there ever was.
+func TestFileStoreListForgetsWhatAnotherProcessDeleted(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	_, writer, reader := lookStores(t)
+	if err := writer.Create(ctx, "gone", lookEntries(1, 2), lookHeader("e2")); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := reader.List(ctx, store.ListQuery{}); err != nil || len(page.Infos) != 2 {
+		t.Fatalf("the list holds %+v (%v), want 2 Records", page.Infos, err)
+	}
+	if err := writer.Delete(ctx, "gone"); err != nil {
+		t.Fatal(err)
+	}
+	listed(t, reader, 0)
+	if heads := store.CachedHeads(reader); heads != 1 {
+		t.Fatalf("the store remembers %d Records, want the 1 that is left", heads)
+	}
+	if err := writer.Delete(ctx, "r"); err != nil {
+		t.Fatal(err)
+	}
+	if page, err := reader.List(ctx, store.ListQuery{}); err != nil || len(page.Infos) != 0 {
+		t.Fatalf("the list holds %+v (%v) after the Record is gone", page.Infos, err)
+	}
+	if heads := store.CachedHeads(reader); heads != 0 {
+		t.Fatalf("the store remembers %d Records, want none", heads)
+	}
 }

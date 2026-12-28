@@ -1,12 +1,18 @@
 package store
 
-import "sync"
+import (
+	"maps"
+	"sync"
+
+	"github.com/jinhuang712/gotato/runtime/record"
+)
 
 // lastWrites holds the last write that a FileStore saw of each Record, so that
-// an Append and a look past the end need no list of the Record's writes. Its
-// zero value is ready to use.
+// an Append and a look past the end need no list of the Record's writes, and a
+// listing reads only the Records that were written since. Its zero value is
+// ready to use.
 //
-// [LIMITATION] an ID stays until this process deletes its Record; that is a few hundred bytes for each, and dropping any is safe.
+// [LIMITATION] an ID whose Record another process deleted stays until the next List; that is about a kilobyte for each, and dropping any is safe.
 type lastWrites struct {
 	mu   sync.Mutex
 	byID map[string]lastWrite
@@ -24,6 +30,16 @@ func (w *lastWrites) keep(id string, last lastWrite) {
 	if w.byID == nil {
 		w.byID = map[string]lastWrite{}
 	}
+	if seen := w.byID[id]; seen.log == last.log {
+		// [CONCURRENCY] a slow read can end after a later write was seen, and a log only grows, so the later one stays.
+		if seen.last > last.last {
+			return
+		}
+		// A Log sees no Info, and this is the same write, so what is known of it stays.
+		if seen.last == last.last && last.info == nil {
+			return
+		}
+	}
 	w.byID[id] = last
 }
 
@@ -31,6 +47,13 @@ func (w *lastWrites) drop(id string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	delete(w.byID, id)
+}
+
+// dropOthers drops every Record whose ID is not in ids.
+func (w *lastWrites) dropOthers(ids map[string]bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	maps.DeleteFunc(w.byID, func(id string, _ lastWrite) bool { return !ids[id] })
 }
 
 // lastWrite is what this process last saw of a Record's last write: the log it
@@ -41,11 +64,24 @@ func (w *lastWrites) drop(id string) {
 type lastWrite struct {
 	log         recordLog
 	first, last uint64
+	// info is the Record's Info as of the write, and nil when this process did
+	// not see it.
+	info *record.Info
 }
 
 // lastOf is batch as the last write of log.
 func lastOf(log recordLog, batch fileBatch) lastWrite {
-	return lastWrite{log: log, first: batch.first(), last: batch.last()}
+	info := cloneInfo(batch.Header.Info)
+	return lastWrite{log: log, first: batch.first(), last: batch.last(), info: &info}
+}
+
+// current returns the Record's Info when it is known and nothing was written
+// since.
+func (l lastWrite) current() (info record.Info, ok bool) {
+	if l.info == nil || !l.endsAt(l.last) {
+		return record.Info{}, false
+	}
+	return cloneInfo(*l.info), true
 }
 
 // stands reports whether the write is still in its log.

@@ -263,10 +263,11 @@ func (f *FileStore) Log(ctx context.Context, id string, after uint64, limit int)
 }
 
 // List implements Lister: a page of the Records, the most recently updated
-// first, of defaultListLimit when the query names no Limit. It reads the last
-// write of every Record, as it has no index to page by. A Record that is gone
-// when its turn comes is left out; the ones that cannot be read fail the
-// listing together.
+// first, of defaultListLimit when the query names no Limit. It has no index to
+// page by, so it looks at every Record, and reads the last write of those that
+// were written since this process saw them last. A Record that is gone when its
+// turn comes is left out; the ones that cannot be read fail the listing
+// together.
 func (f *FileStore) List(ctx context.Context, q ListQuery) (ListPage, error) {
 	if err := ctx.Err(); err != nil {
 		return ListPage{}, err
@@ -276,6 +277,7 @@ func (f *FileStore) List(ctx context.Context, q ListQuery) (ListPage, error) {
 		return ListPage{}, err
 	}
 	infos := make([]record.Info, 0, len(names))
+	listed := make(map[string]bool, len(names))
 	var unreadable []error
 	for _, name := range names {
 		id, ok := idOf(name.Name())
@@ -289,25 +291,34 @@ func (f *FileStore) List(ctx context.Context, q ListQuery) (ListPage, error) {
 			unreadable = append(unreadable, fmt.Errorf("%s: %w", id, err))
 		default:
 			infos = append(infos, info)
+			listed[id] = true
 		}
 	}
+	f.ends.dropOthers(listed) // another process may have deleted them
 	if len(unreadable) > 0 {
 		return ListPage{}, fmt.Errorf("store: %d unreadable session(s): %w", len(unreadable), errors.Join(unreadable...))
 	}
 	return pageOf(infos, q)
 }
 
-// info reads a Record's Info from the Header of its last write alone.
+// info returns a Record's Info: what this process saw of it while that is
+// current, or else what the Header of its last write says.
 func (f *FileStore) info(id string) (record.Info, error) {
+	if info, ok := f.ends.of(id).current(); ok {
+		return info, nil
+	}
 	log, firsts, err := f.open(id)
 	if err != nil {
 		return record.Info{}, err
 	}
+	first := firsts[len(firsts)-1]
 	var last infoBatch
-	if err := log.read(firsts[len(firsts)-1], &last); err != nil {
+	if err := log.read(first, &last); err != nil {
 		return record.Info{}, err
 	}
-	return last.Header.Info, nil
+	info := last.Header.Info
+	f.ends.keep(id, lastWrite{log: log, first: first, last: first + uint64(last.size()) - 1, info: &info})
+	return cloneInfo(info), nil
 }
 
 // Delete implements Records. The Record's directory is renamed away first, so

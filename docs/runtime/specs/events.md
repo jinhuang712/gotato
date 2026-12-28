@@ -92,7 +92,7 @@ The number counts the whole Record, not one Run, so two Instances give the same 
 <a id="runtime-spec-events-feed-and"></a>
 ## Feed and Subscription
 
-A Feed fans each Event out to Subscriptions, and publishing never blocks.
+A Feed fans each Event out to Subscriptions. A slow reader cannot block a publisher. A subscription filter runs synchronously, one call at a time. A watcher that needs only complete messages and lifecycle events can pass `core.SubscribeNoDeltas()` to skip all `EventClassDelta` events before filtering.
 
 ```text
  Writer (stored)  ┐

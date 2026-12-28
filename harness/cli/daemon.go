@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
@@ -18,6 +20,22 @@ const daemonWord = "daemon"
 // logFile is the name of the Daemon's log in the logs folder.
 const logFile = "daemon.log"
 
+const envProcs = "GOMAXPROCS"
+
+// Small machines can stall unrelated streams while the Daemon writes a
+// Session to disk. Four execution slots reduced that delay on a one-CPU host.
+const leastProcs = 4
+
+// raiseProcs is for the standalone Daemon only. Honor an explicit override.
+func raiseProcs() {
+	if chosen, err := strconv.Atoi(os.Getenv(envProcs)); err == nil && chosen > 0 {
+		return
+	}
+	if runtime.GOMAXPROCS(0) < leastProcs {
+		runtime.GOMAXPROCS(leastProcs)
+	}
+}
+
 // isDaemon reports whether args ask for the Daemon: the word daemon alone.
 func isDaemon(args []string) bool {
 	return len(args) == 1 && args[0] == daemonWord
@@ -28,6 +46,7 @@ func isDaemon(args []string) bool {
 // `<this program> daemon` when it finds none of this build, and names the
 // folder of its socket in the environment.
 func (cmd Command) runDaemon() error {
+	raiseProcs()
 	home, err := homeDir()
 	if err != nil {
 		return err

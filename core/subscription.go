@@ -93,6 +93,10 @@ func callbackFailure(err error) error {
 // is held: the filter runs first, with no lock at all. A filter that panics
 // ends this subscription.
 func (s *subscription) offer(event Event, label string) {
+	// Deltas have no stored position, so skipping one never moves the cursor.
+	if s.noDeltas && event.Class() == EventClassDelta {
+		return
+	}
 	select {
 	case <-s.done:
 		return

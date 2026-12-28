@@ -257,6 +257,8 @@ What changed in Gotato, from the user's side, newest first. An entry is one sent
 - Changed: `store.CheckID` refuses an ID of blanks, so `Runner.Fork` refuses one as `Runner.CreateSession` did.
 - Changed: The conformance suite asks a store for more of what the Extensions state: `invalid_argument` for a write with no Entries, for a Record that does not start with a Checkpoint and for a Cursor the store did not make, and a TTL of 0 that removes an expired Liveness row.
 - Changed: `SubscribeTail` on a Session's Feed without `SubscribeAfter` is refused with `invalid_argument`; such a stream had no number to look on from and said nothing of what another Instance wrote.
+- Added: `core.SubscribeNoDeltas` skips streaming fragments before they reach the filter or queue. Calls to a subscription’s filter still run one at a time.
+- Changed: `FileStore.List` reuses the last known header for each unchanged Session. It checks for writes and deletions by other processes before returning a copy.
 
 <a id="runtime-changelog-http-api"></a>
 ### HTTP API

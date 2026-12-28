@@ -44,6 +44,13 @@ type peerRun struct {
 	byPerson bool
 }
 
+// any reports whether another Daemon is there, by the last look.
+func (p *peers) any() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return len(p.daemons) > 0
+}
+
 // clearPaused forgets that the Daemon at socket shows root as paused by a person.
 func (p *peers) clearPaused(root, socket string) {
 	p.mu.Lock()
@@ -140,6 +147,7 @@ func (h *Harness) look(ctx context.Context) {
 func (h *Harness) takeOverReports(before, now map[string]bool) {
 	for socket := range before {
 		if !now[socket] && !h.isDraining() {
+			h.reports.daemonWent()
 			h.work.Go(func() { h.reconcilePendingNotifies("") })
 			return
 		}

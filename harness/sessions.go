@@ -6,6 +6,7 @@ import (
 	"errors"
 	"iter"
 	"maps"
+	"math"
 	"net/http"
 	"slices"
 	"strconv"
@@ -160,11 +161,16 @@ func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilt
 	return list, nil
 }
 
-// allSessions visits every stored Session, across pages. A page that cannot be
-// read ends the walk with its error, so nobody takes a part for the whole.
+// allSessions visits every stored Session: those of a desk in one page, and those
+// of a shared store across pages. A page that cannot be read ends the walk with
+// its error, so nobody takes a part for the whole.
 func (h *Harness) allSessions(ctx context.Context) iter.Seq2[record.Info, error] {
 	return func(yield func(record.Info, error) bool) {
 		query := store.ListQuery{Limit: listLimit}
+		if !h.shared {
+			// [DATA-LOSS] a Session written between two pages may be in neither, and the store of a desk looks at all of them for each page anyway.
+			query.Limit = math.MaxInt
+		}
 		for more := true; more; more = query.Cursor != "" {
 			page, err := h.runner.Sessions(ctx, query)
 			if err != nil {

@@ -12,6 +12,10 @@ import (
 // does: the stop may have been made in another Daemon.
 func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 	f, err := h.factsNow(ctx, id)
+	if err == nil && f.humanStopped {
+		// [LIVENESS] the person's Run stores that it takes the stop back, and may end before that is noted here (admitted): a report withheld then would wait for one more Run.
+		f, err = h.readFacts(ctx, id)
+	}
 	return f.humanStopped, err
 }
 
