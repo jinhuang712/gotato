@@ -115,9 +115,11 @@ func fitLine(cards []CardPref, sizes []ui.Size, room float32) {
 // stepLeast is the least width of the progress in the line of small cards.
 const stepLeast = 120
 
-// speaks reports whether a card has something to say of the open conversation.
+// speaks reports whether a card has something to say of the open conversation,
+// or always shows.
 func (v *cardsView) speaks(name string) bool {
-	return v.a.convs.current() != nil && cardOf(name).speaks(v.a)
+	kind := cardOf(name)
+	return kind.always() || v.a.convs.current() != nil && kind.speaks(v.a)
 }
 
 // cardSize is how large a card is in a place of the given width.

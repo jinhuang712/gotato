@@ -80,7 +80,9 @@ func (e cacheEnd) words() string {
 
 // cacheFacts are what the large card of the cache says besides the kinds of
 // input: how many Turns missed, why the last one did, and what the cache saved.
+// used says that a request used the cache, without which there are none.
 type cacheFacts struct {
+	used   bool
 	misses int
 	why    missWhy
 	saved  saving
@@ -88,7 +90,10 @@ type cacheFacts struct {
 
 // facts are those of the range, whose requests saved so much.
 func (s *cacheShown) facts(saved saving) cacheFacts {
-	facts := cacheFacts{misses: len(s.missed), saved: saved}
+	if !s.used {
+		return cacheFacts{}
+	}
+	facts := cacheFacts{used: true, misses: len(s.missed), saved: saved}
 	if facts.misses > 0 {
 		facts.why = s.missed[facts.misses-1].why
 	}

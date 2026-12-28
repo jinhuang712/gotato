@@ -66,9 +66,12 @@ type cardKind struct {
 	// says otherwise.
 	place, size string
 	// speaks reports whether it has something to say of the open conversation. A
-	// binding that calls it follows what the card reads.
+	// binding that calls it follows what the card reads. nil is a card that always
+	// shows, also in a new conversation with no Session yet, with notKnown in place
+	// of what was not measured.
 	speaks func(a *App) bool
-	// body builds what it shows at its size.
+	// body builds what it shows at its size. cv is nil while there is no Session,
+	// which only a card that always shows is asked for.
 	body func(a *App, cv *conversation, card CardPref)
 	// tall is the height of what it shows under its title when it is medium or
 	// large and as wide as wide, and line the width of what it says over the
@@ -78,6 +81,9 @@ type cardKind struct {
 	// page is what a click on it opens.
 	page cardPage
 }
+
+// always reports whether the card shows whatever there is to say.
+func (k cardKind) always() bool { return k.speaks == nil }
 
 // keptDeck is what cardDeck made at its first call.
 var keptDeck struct {

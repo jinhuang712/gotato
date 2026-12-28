@@ -49,17 +49,23 @@ func (p *contextPage) capacity() {
 	})
 }
 
-// capacityHeadline builds what the last request held, and how full the window is.
+// capacityHeadline builds what the last request held, and how full the window
+// is, or notKnown before there is a request.
 func capacityHeadline(now contextNow) {
+	held := now.ctx.TotalTokens > 0
 	ui.Row().Style(s.Gap(gapTight)).Children(func() {
-		ui.Text(fineThousands(now.ctx.TotalTokens)).Style(leadFigure)
+		lead := notKnown
+		if held {
+			lead = fineThousands(now.ctx.TotalTokens)
+		}
+		ui.Text(lead).Style(leadFigure)
 		unit := "tokens"
 		if now.window > 0 {
 			unit = "/ " + fineThousands(now.window) + " tokens"
 		}
 		ui.Text(unit).Style(s.FontSize(headingSize), s.TextColor(colors.text2))
 		ui.Spacer()
-		if now.window > 0 {
+		if held && now.window > 0 {
 			ui.Text(shareText(now.share())).Style(s.FontSize(contextShare), s.FontWeight(weightMedium), s.TextColor(fullInk(now.share(), colors.text)))
 		}
 	})

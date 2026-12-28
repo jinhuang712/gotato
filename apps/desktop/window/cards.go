@@ -121,7 +121,7 @@ type cardMatch struct{ conv, name string }
 // cardCell builds a card where it stands: a click opens its details, a right
 // click the menu of its size and its place, a drag takes it elsewhere, and its
 // corner resizes it. It has the window's ground, so that a card passes over
-// another and not through it.
+// another and not through it. Before there is a Session it only shows.
 func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 	spot := lastSpot(name, spots)
 	cell := ui.Box().Key("cell-"+name).Group().Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(colors.canvas), s.Enter(s.Opacity(0)),
@@ -134,6 +134,11 @@ func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 			return s.Of(s.Left(at.box.X), s.Top(at.box.Y), wide, s.Height(at.box.H))
 		}), s.Dynamic(v.cardMoves(name)))
 	v.a.lift.cells[name] = cell
+	card := ui.NewMemo(func() CardPref { return spot.Get().card })
+	if v.a.convs.current() == nil {
+		cell.IgnoreInput(true).Children(func() { v.cardShown(ui.Box(), card) })
+		return
+	}
 	cell.Children(func() {
 		// The toolkit draws a copy of what is dragged under the pointer, which
 		// is this box: it is clear while the window draws the card itself.
@@ -144,7 +149,6 @@ func (v *cardsView) cardCell(name string, spots ui.Reader[[]cardSpot]) {
 			}
 		})
 		inside.DragFrom(func() any { return v.a.lift.pickUp(name) }).Children(func() {
-			card := ui.NewMemo(func() CardPref { return spot.Get().card })
 			v.cardButton(card)
 			ui.Show(func() bool { return !v.smallOnly(card.Get()) }, func() { v.a.lift.cardCorner(card) })
 		})
@@ -185,12 +189,17 @@ func (v *cardsView) cardMoves(name string) func() s.Attr {
 
 // cardButton builds what a card shows and what opens from it.
 func (v *cardsView) cardButton(card ui.Reader[CardPref]) {
-	now := card.Peek()
-	b := ui.ButtonBase().Key("card-"+now.Name).Label(cardOf(now.Name).title+" card").Style(s.Width(s.Fill), s.Height(s.Fill), s.Radius(radiusControl),
-		s.When(func() bool { return v.onRow.Get() == "" }, ground))
-	b.Children(func() { ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, v.cardInside) })
+	b := v.cardShown(ui.ButtonBase(), card).Style(s.Radius(radiusControl), s.When(func() bool { return v.onRow.Get() == "" }, ground))
 	v.a.popups.contextMenu(b, func(m *letterMenu) { v.cardMenu(m, card.Peek()) })
-	b.OnClick(func() { v.openCard(now.Name) })
+	b.OnClick(func() { v.openCard(card.Peek().Name) })
+}
+
+// cardShown builds what a card shows in the element that stands for it.
+func (v *cardsView) cardShown(el ui.Element, card ui.Reader[CardPref]) ui.Element {
+	name := card.Peek().Name
+	return el.Key("card-"+name).Label(cardOf(name).title+" card").Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.DynamicOn(func() CardPref { return lookOf(card.Get()) }, v.cardInside)
+	})
 }
 
 // openCard opens what a click on a card leads to.

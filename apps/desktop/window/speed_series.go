@@ -107,6 +107,17 @@ func (s *speedSeries) curve() []speedPoint {
 	return points
 }
 
+// firstToken is the time to the first token of the last reply it is known of,
+// or 0.
+func (s *speedSeries) firstToken() time.Duration {
+	for _, r := range slices.Backward(s.samples) {
+		if r.turn.FirstToken > 0 {
+			return r.turn.FirstToken
+		}
+	}
+	return 0
+}
+
 // session is the time from the first request to the end of the last reply.
 func (s *speedSeries) session() timeRange {
 	if len(s.samples) == 0 {

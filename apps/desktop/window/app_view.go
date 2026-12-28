@@ -37,7 +37,7 @@ func (a *App) View() {
 			ui.DynamicOn(a.panes.now.Get, a.paneView)
 		})
 		ui.Show(a.room.overviewMounted, func() {
-			ui.DynamicOn(a.convs.currentID, func(id string) { a.overview(a.convs.byID[id]) })
+			ui.DynamicOn(a.convs.currentID, func(string) { a.overview() })
 		})
 	})
 	ui.Watch(a.convs.selected.Get, func(_, before string) {

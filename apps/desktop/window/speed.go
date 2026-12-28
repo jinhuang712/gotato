@@ -23,8 +23,8 @@ type speedPoint struct {
 	output     uint64
 }
 
-// speedReading is the latest throughput and time to first token, estimated
-// while a reply streams. The zero value is that nothing was measured.
+// speedReading is the latest throughput and time to first token, both of one
+// reply, estimated while it streams. Either is 0 while it is not known.
 type speedReading struct {
 	rate       float64
 	firstToken time.Duration
@@ -66,7 +66,14 @@ func (u *usage) followSpeed() {
 		}
 		return timeline.LiveSpeed{}
 	})
-	u.speedNow = ui.NewMemo(func() speedReading { return speedNow(live.Get(), u.speedCurve.Get()) })
+	u.speedNow = ui.NewMemo(func() speedReading {
+		now := speedNow(live.Get(), u.speedCurve.Get())
+		if now.rate == 0 {
+			// No reply has a speed that this time could be taken to belong to.
+			now.firstToken = u.speed.Get().firstToken()
+		}
+		return now
+	})
 }
 
 // number writes a reading the same way at every size, marked with a tilde while
@@ -77,6 +84,15 @@ func (r speedReading) number() string {
 		return "~" + n
 	}
 	return n
+}
+
+// figure is number and its unit apart, or notKnown for a reading that is not
+// known.
+func (r speedReading) figure() (figure, unit string) {
+	if n := r.number(); n != "" {
+		return n, perSecond
+	}
+	return notKnown, ""
 }
 
 // words are number with its unit.

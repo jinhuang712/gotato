@@ -7,6 +7,8 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
+Context, Cache and Speed stay in place as you switch conversations. A dash means there is no reading yet. A cache hit rate of `0%` means the model wrote to the cache without reading from it.
+
 The gotato wordmark below the window controls now ends in a blue dot. The letters are larger. The tops of the t’s and the bottoms of the o’s line up with the top and bottom of the grid. Only the G animates.
 
 The [Desktop guide](README.md) now explains how to open a conversation from the bundled CLI and what continues when the window or Daemon restarts.

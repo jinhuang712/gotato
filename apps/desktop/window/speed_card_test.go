@@ -21,8 +21,9 @@ func TestSpeedCardSettlesWithoutPricingOrCache(t *testing.T) {
 	r.feed(core.TurnStarted{Header: head(0)})
 	r.feed(core.ReplyStarted{Header: head(0), MessageID: "reply"})
 	r.feed(core.TextDelta{Header: head(2 * time.Second), MessageID: "reply", Text: strings.Repeat("a", 32)})
-	if r.shows("Speed card") {
-		t.Fatal("the first delta showed a speed card before any decode time")
+	card := &cardRig{t, r.app, r.tt}
+	if !r.shows("Speed card") || !card.shows(notKnown) || r.shows("tok/s") {
+		t.Fatalf("the first delta showed a speed before any decode time: %q", r.tt.Texts())
 	}
 	r.feed(core.TextDelta{Header: head(2200 * time.Millisecond), MessageID: "reply", Text: strings.Repeat("b", 32)})
 	if !r.shows("Speed card") || !r.shows("~80 tok/s") {
@@ -31,7 +32,7 @@ func TestSpeedCardSettlesWithoutPricingOrCache(t *testing.T) {
 	message := models.AssistantMessage("Done.")
 	message.ID, message.Usage.OutputTokens = "reply", 136
 	r.feed(core.ReplyEnded{Header: head(4 * time.Second), Model: "unpriced", Message: message})
-	if !r.shows("68 tok/s") || r.shows("~80 tok/s") || r.shows("Cost card") || r.shows("Cache card") {
+	if !r.shows("68 tok/s") || r.shows("~80 tok/s") || r.shows("Cost card") || card.shows(notKnown) {
 		t.Fatalf("the finished reply did not show 68 tok/s independently: %q", r.tt.Texts())
 	}
 	r.feed(core.TurnEnded{Header: head(5 * time.Second), Usage: message.Usage})

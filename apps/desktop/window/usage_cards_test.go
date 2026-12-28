@@ -120,8 +120,8 @@ func TestALayoutWithAnUnknownCard(t *testing.T) {
 }
 
 // A card shows once the conversation has something to say of it: the cost when
-// every model has rates, the cache once a request used it, and the files, the
-// extensions and the sources once there is one.
+// every model has rates, and the files, the extensions and the sources once there
+// is one. The cache and the speed show from the start.
 func TestUsageCardsShowWhenTheyHaveSomethingToSay(t *testing.T) {
 	r := newCardRig(t)
 	for name, want := range map[string]bool{"Cost card": true, "Cache card": true, "Speed card": true, "Files card": true, "Extensions card": false, "Sources card": false} {
@@ -133,9 +133,14 @@ func TestUsageCardsShowWhenTheyHaveSomethingToSay(t *testing.T) {
 	a.convs.byID["s1"] = newConversation("s1", func() {})
 	a.convs.selected.Set("s1")
 	bare := rigOf(t, a)
-	for name := range usageLabels {
-		if _, ok := bare.tt.Find(usageLabels[name]); ok {
-			t.Errorf("a conversation that used nothing shows %s", usageLabels[name])
+	for name, label := range usageLabels {
+		// The cache and the speed always show, with a dash for now.
+		reading := name == cardCache || name == cardSpeed
+		if _, ok := bare.tt.Find(label); ok != reading {
+			t.Errorf("a conversation that used nothing shows %s: %v, want %v", label, ok, reading)
+		}
+		if reading && !slices.Contains(bare.cardTexts(label), notKnown) {
+			t.Errorf("a conversation that used nothing has %s say %q", label, bare.cardTexts(label))
 		}
 	}
 	unpriced := usageRig(t)

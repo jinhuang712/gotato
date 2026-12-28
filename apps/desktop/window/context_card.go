@@ -3,6 +3,7 @@ package window
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -34,7 +35,8 @@ const (
 )
 
 // contextNow is what the card of the Context shows: what the last request
-// held, and the tokens the model takes, 0 when they are not known.
+// held, nothing before there is one, and the tokens the model takes, 0 when they
+// are not known.
 type contextNow struct {
 	ctx    timeline.Context
 	window int
@@ -68,9 +70,12 @@ func fullInk(used float64, calm s.Color) s.Color {
 	}
 }
 
-// figure is how full the window is and what of, "12%" and "/ 400k", or the
-// tokens alone when the window is not known.
+// figure is how full the window is and what of, "12%" and "/ 400k", the tokens
+// alone when the window is not known, or notKnown before there is a request.
 func (n contextNow) figure() (figure, of string) {
+	if n.ctx.TotalTokens == 0 {
+		return notKnown, ""
+	}
 	if n.window == 0 {
 		return thousands(n.ctx.TotalTokens), "tokens"
 	}
@@ -81,7 +86,7 @@ func (n contextNow) figure() (figure, of string) {
 // shows under its title.
 func (v *cardsView) contextBody(c CardPref) float32 {
 	body := float32(cardBarOver + cardBar)
-	if held := len(heldParts(v.a.convs.current().state().Context())); c.Size == cardLarge && held > 0 {
+	if held := len(heldParts(lastContext(v.a.convs.current()))); c.Size == cardLarge && held > 0 {
 		body += cardBarUnder + float32((held+partColumns-1)/partColumns)*cardPart
 	}
 	return body
@@ -89,8 +94,8 @@ func (v *cardsView) contextBody(c CardPref) float32 {
 
 // contextWidth is the width of what the small card over the composer says.
 func (v *cardsView) contextWidth() float32 {
-	figure, of := contextNow{v.a.convs.current().state().Context(), v.a.picker.windowTokens()}.figure()
-	return textWidth(contextTitle, sizeCaption) + gapLoose + textWidth(figure+" "+of, sizeCaption)
+	figure, of := contextNow{lastContext(v.a.convs.current()), v.a.picker.windowTokens()}.figure()
+	return textWidth(contextTitle, sizeCaption) + gapLoose + textWidth(strings.TrimSpace(figure+" "+of), sizeCaption)
 }
 
 // contextTitle names the card of the model's Context.
@@ -102,7 +107,6 @@ const contextTitle = "Context"
 func contextCard() cardKind {
 	return cardKind{
 		name: cardContext, title: contextTitle, icon: iconLayers, place: placeSidebar, size: cardLarge,
-		speaks: func(*App) bool { return true },
 		body: func(a *App, cv *conversation, card CardPref) {
 			ctx := contextOf(cv)
 			ui.DynamicOn(func() contextNow { return contextNow{ctx.Get(), a.picker.windowTokens()} }, func(now contextNow) {
@@ -127,7 +131,11 @@ func contextFace(card CardPref, now contextNow) {
 		return
 	}
 	full := func() {
-		ui.Spans([]ui.Span{{Text: figure, Style: s.TextColor(ink)}, {Text: " " + of, Style: s.TextColor(colors.muted)}}).
+		spans := []ui.Span{{Text: figure, Style: s.TextColor(ink)}}
+		if of != "" {
+			spans = append(spans, ui.Span{Text: " " + of, Style: s.TextColor(colors.muted)})
+		}
+		ui.Spans(spans).
 			Style(s.FontSize(sizeCaption), s.SingleLine(true), s.FontFeatures("tnum"))
 	}
 	if card.Size == cardSmall {

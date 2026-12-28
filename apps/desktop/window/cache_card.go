@@ -42,12 +42,12 @@ var iconCache = icon(`<ellipse cx="8" cy="4.5" rx="5.2" ry="2.2"/><path d="M2.8 
 
 // cacheCard is the card of the prompt cache: the share of the input it read, and
 // how long it still lasts. From the medium size on it says how the input split,
-// and in the large one the curves of the last Turns and the misses. A click
-// opens the Cache view.
+// and in the large one the curves of the last Turns and the misses. Until a
+// request uses the cache, all of these are notKnown. A click opens the Cache
+// view.
 func cacheCard() cardKind {
 	return cardKind{
 		name: cardCache, title: cacheTitle, icon: iconCache, place: placeSidebar, size: cardSmall,
-		speaks: func(a *App) bool { return a.usage.cache.Get().used },
 		body: func(a *App, _ *conversation, card CardPref) {
 			ui.Show(a.panes.on(paneBody), a.usage.followCountdown)
 			a.cards.cacheFace(card)
@@ -81,7 +81,13 @@ func (v *cardsView) cacheFace(card CardPref) {
 }
 
 // hitRate is the share of the input the cache read.
-func (v *cardsView) hitRate() string { return shareText(v.a.usage.tokens.Get().share(tokenHit)) }
+func (v *cardsView) hitRate() string {
+	tokens := v.a.usage.tokens.Get()
+	if !tokens.cached() {
+		return notKnown
+	}
+	return shareText(tokens.share(tokenHit))
+}
 
 func (v *cardsView) rateFigure() ui.Element { return figuresOf(v.hitRate, colors.text) }
 
@@ -129,7 +135,10 @@ func (v *cardsView) cacheKinds(g grid, over float32) {
 	ui.DynamicOn(v.a.usage.tokens.Get, func(tokens tokenCounts) {
 		rows := make([]tableRow, inputKinds)
 		for kind := range inputKinds {
-			rows[kind] = tableRow{mark: swatch(tokenSigns[kind].ink), name: tokenSigns[kind].name, share: shareText(tokens.share(kind)), value: thousands(int(tokens[kind]))}
+			rows[kind] = tableRow{mark: swatch(tokenSigns[kind].ink), name: tokenSigns[kind].name, value: notKnown}
+			if tokens.cached() {
+				rows[kind].share, rows[kind].value = shareText(tokens.share(kind)), thousands(int(tokens[kind]))
+			}
 		}
 		table(g.look(rows), over, rows)
 	})
@@ -140,9 +149,11 @@ func (v *cardsView) cacheKinds(g grid, over float32) {
 // that is not known and a cost that is not known are left out.
 func (v *cardsView) cacheFacts(g grid, over float32) {
 	ui.DynamicOn(v.a.usage.facts.Get, func(f cacheFacts) {
-		rows := []tableRow{
-			{mark: glyph(iconMisses), name: "Misses", value: grouped(f.misses)},
+		misses := notKnown
+		if f.used {
+			misses = grouped(f.misses)
 		}
+		rows := []tableRow{{mark: glyph(iconMisses), name: "Misses", value: misses}}
 		if f.why != whyUnknown {
 			rows = append(rows, tableRow{mark: glyph(iconLastMiss), name: "Last miss", value: missSigns[f.why].name})
 		}

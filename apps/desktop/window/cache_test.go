@@ -49,7 +49,7 @@ func cacheFactsOf(a *App, requests []timeline.TurnUsage) cacheFacts {
 	return a.usage.cacheSeriesOf(requests).within(0).facts(a.usage.saved(requests))
 }
 
-// A provider that reports no cache has no card.
+// A provider that reports no cache gives the card no reading.
 func TestCacheIsNothingWhileNoRequestUsedTheCache(t *testing.T) {
 	a := costApp()
 	for name, requests := range map[string][]timeline.TurnUsage{

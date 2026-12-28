@@ -67,6 +67,9 @@ func (v *speedView) step(by int) {
 	v.cursor.pin(v.plot.Peek().step(v.pick.Peek(), by))
 }
 
+// unmeasured reports whether no reply of the conversation ended yet.
+func (v *speedView) unmeasured() bool { return len(v.series.Get().samples) == 0 }
+
 // empty reports whether no reply started in the window.
 func (v *speedView) empty() bool { return len(v.shown.Get().replies()) == 0 }
 

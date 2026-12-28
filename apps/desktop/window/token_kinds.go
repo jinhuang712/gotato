@@ -41,6 +41,10 @@ func tokensOf(u models.Usage) tokenCounts {
 // input is all the tokens sent.
 func (c tokenCounts) input() uint64 { return c[tokenHit] + c[tokenWrite] + c[tokenFresh] }
 
+// cached reports whether any of the input was read from the cache or written to
+// it. A provider that says neither has no cache to measure.
+func (c tokenCounts) cached() bool { return c[tokenHit]+c[tokenWrite] > 0 }
+
 // share is the part of the input that a kind of it is, between 0 and 1.
 func (c tokenCounts) share(kind tokenKind) float64 {
 	if c.input() == 0 {

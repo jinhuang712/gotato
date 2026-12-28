@@ -22,10 +22,18 @@ var (
 	iconChevronBack = icon(`<path d="M10 3 5 8l5 5"/>`)
 )
 
-// contextOf is the Context of the conversation's last request. What reads
-// it runs again only when the Context changes, not on every Event.
+// contextOf is the Context of the conversation's last request, and the zero one
+// for no conversation. What reads it runs again only when the Context changes,
+// not on every Event.
 func contextOf(cv *conversation) *ui.Memo[timeline.Context] {
-	return ui.NewMemo(func() timeline.Context { return cv.state().Context() })
+	return ui.NewMemo(func() timeline.Context { return lastContext(cv) })
+}
+
+func lastContext(cv *conversation) timeline.Context {
+	if cv == nil {
+		return timeline.Context{}
+	}
+	return cv.state().Context()
 }
 
 // contextPage is the state of the expanded Context, which starts anew each time

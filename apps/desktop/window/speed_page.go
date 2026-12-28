@@ -1,6 +1,8 @@
 package window
 
 import (
+	"cmp"
+
 	"github.com/egoist/mygo/ui"
 
 	s "github.com/egoist/mygo/style"
@@ -32,12 +34,17 @@ func (v *speedView) page() {
 }
 
 func (v *speedView) main(layout ui.Reader[trendLayout]) {
-	v.controls(layout)
-	ui.Show(v.period.Get, v.periodPanel)
-	ui.Show(v.notes.Get, notesPanel)
-	ui.Show(v.empty, v.emptyRange, func() {
-		v.charts(layout)
-		ui.DynamicOn(layout.Get, v.totals)
+	ui.Show(v.unmeasured, func() {
+		ui.Show(v.notes.Get, notesPanel)
+		trendNothing(iconSpeed, "No replies yet", func() string { return "The speed shows once a reply in this conversation ends." }, nil)
+	}, func() {
+		v.controls(layout)
+		ui.Show(v.period.Get, v.periodPanel)
+		ui.Show(v.notes.Get, notesPanel)
+		ui.Show(v.empty, v.emptyRange, func() {
+			v.charts(layout)
+			ui.DynamicOn(layout.Get, v.totals)
+		})
 	})
 }
 
@@ -107,7 +114,7 @@ func (v *speedView) totals(l trendLayout) {
 	trendFigures(l, func(each s.Attr) {
 		trendFigure(named(iconChat, "Replies"), of(func(w *speedShown) string { return grouped(len(w.replies())) }), unit("")).Style(each)
 		trendFigure(named(iconPeak, "Peak speed"), of(func(w *speedShown) string { return metricText(speedRate, w.peak) }), unit(perSecond)).Style(each)
-		trendFigure(named(iconOutput, "Total output"), of(func(w *speedShown) string { return grouped(int(w.output)) }), unit("tokens")).Style(each)
+		trendFigure(named(iconOutput, "Total output"), of(func(w *speedShown) string { return cmp.Or(outputText(w.output), notKnown) }), unit("tokens")).Style(each)
 		trendFigure(v.gapButton, of(func(w *speedShown) string { return grouped(len(w.pauses())) }), of((*speedShown).pausedText)).Style(each)
 	})
 }

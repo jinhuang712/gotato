@@ -45,7 +45,7 @@ type cacheSeries struct {
 func (u *usage) cacheSeriesOf(requests []timeline.TurnUsage) *cacheSeries {
 	turns := usedTurns(requests)
 	total := timeline.Sum(requests)
-	series := &cacheSeries{requests: requests, writes: total.CacheWriteTokens > 0, used: total.CacheReadTokens+total.CacheWriteTokens > 0}
+	series := &cacheSeries{requests: requests, writes: total.CacheWriteTokens > 0, used: tokensOf(total).cached()}
 	for n, i := range turns {
 		r := cacheReply{turn: requests[i], tokens: tokensOf(requests[i].Usage), at: i}
 		if n > 0 {
@@ -59,8 +59,12 @@ func (u *usage) cacheSeriesOf(requests []timeline.TurnUsage) *cacheSeries {
 	return series
 }
 
-// curve is how the input of the last replies split, oldest first.
+// curve is how the input of the last replies split, oldest first, and nothing
+// while no request used the cache.
 func (s *cacheSeries) curve() []tokenCounts {
+	if !s.used {
+		return nil
+	}
 	var out []tokenCounts
 	for _, r := range s.replies[max(len(s.replies)-curveTurns, 0):] {
 		out = append(out, r.tokens)

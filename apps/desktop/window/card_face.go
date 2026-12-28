@@ -38,11 +38,12 @@ func cardPad(card CardPref) s.Attr {
 }
 
 // cardInside builds what a card of the open conversation shows, inside its
-// edge.
+// edge, or what one that always shows has before there is any.
 func (v *cardsView) cardInside(card CardPref) {
 	ui.Column().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Width(s.Fill), s.Height(s.Fill), cardPad(card), cardFades).Children(func() {
-		if cv := v.a.convs.current(); cv != nil {
-			cardOf(card.Name).body(v.a, cv, card)
+		kind := cardOf(card.Name)
+		if cv := v.a.convs.current(); cv != nil || kind.always() {
+			kind.body(v.a, cv, card)
 			cardControls(card)
 		}
 	})

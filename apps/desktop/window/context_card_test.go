@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -229,8 +230,8 @@ func TestAMediumCardOverTheComposerIsOneLine(t *testing.T) {
 	}
 }
 
-// A model whose window is not known has its tokens written alone, and a
-// share is written of the window it is of.
+// A model whose window is not known has its tokens written alone, a share is
+// written of the window it is of, and no request is a dash alone.
 func TestContextFigure(t *testing.T) {
 	for _, c := range []struct {
 		tokens, window int
@@ -238,12 +239,13 @@ func TestContextFigure(t *testing.T) {
 	}{
 		{48_000, 400_000, "12% / 400k"},
 		{300, 400_000, "<1% / 400k"},
-		{0, 1_000_000, "0% / 1M"},
+		{0, 1_000_000, notKnown},
+		{0, 0, notKnown},
 		{48_000, 0, "48k tokens"},
 		{300_000, 200_000, "150% / 200k"},
 	} {
 		figure, of := contextNow{timeline.Context{TotalTokens: c.tokens}, c.window}.figure()
-		if got := figure + " " + of; got != c.want {
+		if got := strings.TrimSpace(figure + " " + of); got != c.want {
 			t.Errorf("%d of %d reads %q, want %q", c.tokens, c.window, got, c.want)
 		}
 	}
