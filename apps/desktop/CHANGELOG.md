@@ -7,7 +7,7 @@
 <a id="desktop-changelog-unreleased"></a>
 ## Unreleased
 
-The gotato wordmark below the window controls now ends in a blue dot. Both o’s and the dot align with the bottom of the grid. Only the G animates.
+The gotato wordmark below the window controls now ends in a blue dot. The letters are larger. The tops of the t’s and the bottoms of the o’s line up with the top and bottom of the grid. Only the G animates.
 
 The [Desktop guide](README.md) now explains how to open a conversation from the bundled CLI and what continues when the window or Daemon restarts.
 

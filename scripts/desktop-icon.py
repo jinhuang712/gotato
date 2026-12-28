@@ -250,21 +250,22 @@ def logo(mode: dict[str, str], *, still: bool = False) -> str:
         if still
         else arcs(mode)
     )
-    # The bottom row, the outer stroke of each o and the dot end at y=79.
-    # Leave room below for the descender of the lowercase g.
+    # From the round cap of the t to the foot of the o, including the stroke.
+    letter_height = 28 + 16 + 9.5
+    grid_scale = letter_height / (4 * PITCH + CELL)
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 100" width="360" height="100" role="img" aria-label="gotato">'
-        + '<g transform="translate(5 1) scale(.125) translate(-100 -100)">'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 333 92.5" width="360" height="100" role="img" aria-label="gotato">'
+        + f'<g transform="translate(4.5 10.5) scale({grid_scale}) translate(-100 -100)">'
         + dots
         + "</g>"
-        f'<g transform="translate(104 58.25)" fill="none" stroke="{mode["wordmark"]}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">'
+        f'<g transform="translate(78.5 43.25)" fill="none" stroke="{mode["wordmark"]}" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">'
         '<circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/>'
         '<circle cx="64" cy="0" r="16"/>'
         '<path d="M98-28V5Q98 18 110 15M90-15H109"/>'
         '<circle cx="137" cy="0" r="16"/><path d="M153-16V16"/>'
         '<path d="M173-28V5Q173 18 185 15M165-15H184"/>'
         '<circle cx="211" cy="0" r="16"/></g>'
-        f'<circle cx="348" cy="72" r="7" fill="{BLUE}"/></svg>\n'
+        f'<circle cx="322.5" cy="57" r="7" fill="{BLUE}"/></svg>\n'
     )
 
 

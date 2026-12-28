@@ -67,13 +67,19 @@ class DesktopIconTests(unittest.TestCase):
                 left, center = map(
                     float, re.findall(r"-?[\d.]+", word.attrib["transform"])
                 )
+                # Both t stems start at the same height, with round caps.
+                for stem in (word[3], word[6]):
+                    y = float(re.match(r"M[0-9]+(-[0-9]+)", stem.attrib["d"])[1])
+                    self.assertEqual(
+                        center + y - float(word.attrib["stroke-width"]) / 2, top
+                    )
                 o = word.findall("{*}circle")[-1]
                 radius = float(o.attrib["r"]) + float(word.attrib["stroke-width"]) / 2
                 self.assertEqual(center + float(o.attrib["cy"]) + radius, baseline)
                 self.assertEqual(stop.tag, "{http://www.w3.org/2000/svg}circle")
                 x, r = float(stop.attrib["cx"]), float(stop.attrib["r"])
                 self.assertGreater(x - r, left + float(o.attrib["cx"]) + radius)
-                self.assertLessEqual(x + r, float(svg.attrib["width"]))
+                self.assertLessEqual(x + r, float(svg.attrib["viewBox"].split()[2]))
                 self.assertEqual(float(stop.attrib["cy"]) + r, baseline)
                 self.assertEqual(stop.attrib["fill"], art.BLUE)
 

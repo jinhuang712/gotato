@@ -14,8 +14,8 @@ const (
 	brandDrop = 8
 	// The wordmark's box has the 7:2 shape of its view box, in whole points,
 	// so that rounding to pixels never scales the letters.
-	wordmarkWidth  = 63
-	wordmarkHeight = 18
+	wordmarkWidth  = 70
+	wordmarkHeight = 20
 
 	markPeriod  = 1500 * time.Millisecond
 	markFrame   = markPeriod / 18
@@ -42,7 +42,7 @@ var (
 
 // wordmark uses the lettering and the blue period from scripts/desktop-icon.py.
 // Its view box aligns the first letter with the action labels underneath.
-var wordmark = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="107 11 280 80">
+var wordmark = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="107.75 13 262.5 75">
 <g transform="translate(115 48)" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/>
 <circle cx="64" cy="0" r="16"/>
@@ -60,10 +60,10 @@ func twinStrength(phase float64, cell int) float32 {
 }
 
 // brand aligns the G and wordmark with the action icons and their labels.
-// The two o's and the dot sit level with the bottom row of the G.
+// The G spans the height of the t, from its cap to the foot of the o's.
 func (b *sidebar) brand() {
 	// In a centered row each one-sided margin moves the image half as far.
-	const gridLift, wordDrop = 2, 1 // points
+	const gridLift = 2 // points
 	ui.Row().Style(style.Height(controlHeight), style.Padding(0, rowPad, brandDrop, rowPad), style.Gap(gapLoose), style.NoShrink(true)).Children(func() {
 		ui.DynamicOn(b.a.anyRunning, func(running bool) {
 			draw := drawIdleMark
@@ -73,7 +73,7 @@ func (b *sidebar) brand() {
 			ui.Box().Label("Gotato").Style(style.Width(iconSize), style.Height(iconSize), style.Margin(0, 0, 2*gridLift, 0), style.NoShrink(true)).Draw(draw)
 		})
 		// An Icon would paint the period in the color of the letters.
-		ui.Image(wordmark).Style(style.Width(wordmarkWidth), style.Height(wordmarkHeight), style.Margin(2*wordDrop, 0, 0, 0), style.NoShrink(true), style.TextColor(colors.text))
+		ui.Image(wordmark).Style(style.Width(wordmarkWidth), style.Height(wordmarkHeight), style.NoShrink(true), style.TextColor(colors.text))
 	})
 }
 

@@ -129,10 +129,11 @@ func TestBrandStandsOnOneBaseline(t *testing.T) {
 	logo := boxOf(t, s.tt, logoLabel)
 	blue := color.RGBA{G: 0xad, B: 0xd8, A: 0xff}
 	const (
-		unit    = float32(wordmarkHeight) / 80
+		unit    = float32(wordmarkHeight) / 75
 		labelX  = sidePad + rowPad + iconSize + gapLoose
-		firstX  = labelX + (115+64-107)*unit
-		oX      = labelX + (115+211-107)*unit
+		origin  = labelX + (115-107.75)*unit
+		firstX  = origin + 64*unit
+		oX      = origin + 211*unit
 		periodX = oX + 33*unit
 	)
 	for _, dark := range []bool{false, true} {
@@ -155,6 +156,14 @@ func TestBrandStandsOnOneBaseline(t *testing.T) {
 				return box
 			}
 			grid := ink(logo.X, logo.X+logo.W)
+			// Use the solid part of each round cap. At 1× its antialiased
+			// fringe extends into the pixel above the grid.
+			for _, stem := range []float32{98, 173} {
+				x, top := int((origin+stem*unit)*scale), grid.Min.Y
+				if (img.RGBAAt(x, top).R > 127) != dark || (img.RGBAAt(x, top-1).R > 127) == dark {
+					t.Errorf("dark %v at %gx: the t at %d should start at %d with the G", dark, scale, x, top)
+				}
+			}
 			first, last := ink(firstX-1, firstX+1), ink(oX-1, oX+1)
 			period := ink(periodX-2, periodX+3)
 			if first.Max.Y != grid.Max.Y || last.Max.Y != grid.Max.Y || period.Max.Y != grid.Max.Y {
