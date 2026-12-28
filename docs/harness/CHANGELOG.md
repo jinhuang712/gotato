@@ -185,6 +185,10 @@ A helper’s report can now reach its parent even if a concurrent update moved i
 
 A new prompt can no longer get cancelled by a stop meant for the preceding Run. While the stop is finishing, the same Session answers busy. A caller can retry after the stop finishes. Unrelated Sessions can still start.
 
+Breaking Go API change. `contract.ToolMCPSearch` and `contract.ToolCallTool` are gone, replaced by `pick` and `call`; `harness/timeline` no longer summarizes the retired `mcp_search`, `call_tool`, and `load_skill` tools or infers interrupted tool state from `run_ended` when a closing result is absent.
+
+Breaking: Session Scratchpad and attachment folders now use only the encoded Session ID (unencoded legacy folders for IDs with uppercase letters are treated as orphans on sweep), and the retired internal metadata keys `mcp_tools`, `remember_tool`, and `agent_message` are no longer stripped from caller metadata in Session listings.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 

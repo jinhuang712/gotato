@@ -136,6 +136,7 @@ The [Runtime guide](README.md) now explains which Store to use for conversations
 - Added: `core.PendingTurn.RequestFor` builds the request the Turn would send if the Transcript held the given Messages.
 - Fixed: After a refusal as too long, the Recap is asked for on a request that the Agent's `ContextBuilder` and Extensions lay out. It was made of the stored Messages, so words that a team hides from the model were in it.
 - Changed: When a message cancels a compaction and its Run takes the Recap under way, it closes the Messages that Recap tells of. The cut could move past them.
+- Breaking: `core.Compaction.RecapError` no longer emits `"skipped_overflow"`; a `RecapWriter` that lacks a Context fails with `invalid_argument` on overflow compactions as on any other compaction.
 
 <a id="runtime-changelog-go"></a>
 ### Go
@@ -261,6 +262,7 @@ The [Runtime guide](README.md) now explains which Store to use for conversations
 - Changed: `SubscribeTail` on a Session's Feed without `SubscribeAfter` is refused with `invalid_argument`; such a stream had no number to look on from and said nothing of what another Instance wrote.
 - Added: `core.SubscribeNoDeltas` skips streaming fragments before they reach the filter or queue. Calls to a subscription’s filter still run one at a time.
 - Changed: `FileStore.List` reuses the last known header for each unchanged Session. It checks for writes and deletions by other processes before returning a copy.
+- Breaking: `record.Document.UnmarshalJSON` returns an error for an Event it cannot decode and keeps an unknown Event kind as `core.UnknownEvent`, `record.FromDocument` refuses any non-zero `SchemaVersion` other than the current one, and stored Message positions keep their written Entry number without promoting `0` to the first Entry; earlier versions dropped unreadable or unknown Events and accepted older schema versions.
 
 <a id="runtime-changelog-http-api"></a>
 ### HTTP API
