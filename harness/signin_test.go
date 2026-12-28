@@ -2,8 +2,11 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
+	"sync"
 	"testing"
 
 	"github.com/jinhuang712/gotato/harness/accounts"
@@ -187,4 +190,69 @@ func TestAFailedStartLeavesTheSignInBeforeIt(t *testing.T) {
 			}
 		})
 	}
+}
+
+// serveSignIn starts a sign-in with a provider in the handler itself, and sends
+// the answer once the handler returned.
+func (r *rig) serveSignIn(id string) <-chan contract.SignIn {
+	answer := make(chan contract.SignIn, 1)
+	request := httptest.NewRequest(http.MethodPost, path(contract.RouteProviderSignIn, id), http.NoBody)
+	go func() {
+		recorder := httptest.NewRecorder()
+		r.h.Handler().ServeHTTP(recorder, request)
+		var s contract.SignIn
+		_ = json.Unmarshal(recorder.Body.Bytes(), &s)
+		answer <- s
+	}()
+	return answer
+}
+
+// Of two sign-ins of a provider that start at once, the one numbered last opens
+// last, so the one that stays open is the one that counts. Another provider's
+// does not wait for them.
+func TestSignInsThatStartAtOnceOpenInTheirOrder(t *testing.T) {
+	t.Parallel()
+	const older, newer, apart = "https://sign.in/older", "https://sign.in/newer", "https://sign.in/apart"
+	entered, release := make(chan struct{}), make(chan struct{})
+	finish := func(error) {}
+	// opens stops the sign-in under way, as Accounts does, and leaves its own open.
+	opens := func(url string, finished func(error)) string {
+		finish(errors.New("stopped by another sign-in"))
+		finish = finished
+		return url
+	}
+	stub := &stubSignIns{start: func(finished func(error)) (string, error) {
+		close(entered)
+		<-release
+		return opens(older, finished), nil
+	}}
+	r := newRig(t, nil, func(c *testConfig) { c.Models = stub })
+	open := sync.OnceFunc(func() { close(release) })
+	t.Cleanup(open)
+
+	first := r.serveSignIn(contract.ProviderChatGPT)
+	testkit.Receive(t, "the first sign-in to start", entered)
+	stub.start = func(func(error)) (string, error) { return apart, nil }
+	if s := testkit.Receive(t, "the sign-in of another provider", r.serveSignIn("another")); s.URL != apart {
+		t.Fatalf("the sign-in of another provider = %+v, want %s", s, apart)
+	}
+	stub.start = func(finished func(error)) (string, error) { return opens(newer, finished), nil }
+	second := r.serveSignIn(contract.ProviderChatGPT)
+	testkit.Eventually(t, "the second sign-in to wait its turn or to open", func() bool {
+		_, opened := r.h.signIns.state(contract.ProviderChatGPT)
+		return opened || r.h.signIns.opening.Users(contract.ProviderChatGPT) == 2
+	})
+	open()
+	if s := testkit.Receive(t, "the first sign-in", first); s != (contract.SignIn{State: contract.SignInPending, URL: older}) {
+		t.Errorf("the first sign-in = %+v, want %s, pending", s, older)
+	}
+	if s := testkit.Receive(t, "the second sign-in", second); s != (contract.SignIn{State: contract.SignInPending, URL: newer}) {
+		t.Errorf("the second sign-in = %+v, want %s, pending", s, newer)
+	}
+	kinds := r.notices()
+	finish(nil)
+	if _, s := r.signInState(); s != (contract.SignIn{State: contract.SignInConnected, URL: newer}) {
+		t.Fatalf("state once the open sign-in connected = %+v, want %s, connected", s, newer)
+	}
+	expect(t, kinds, contract.NoticeCatalog, "once the open sign-in connected")
 }

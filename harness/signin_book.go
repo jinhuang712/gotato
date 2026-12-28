@@ -4,12 +4,16 @@ import (
 	"sync"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/keylock"
 )
 
 // signInBook holds the last sign-in of each provider. It numbers the sign-ins
 // of a provider, so that an older one that ends later changes nothing.
 // [CONCURRENCY] mu is a leaf: no other lock is taken and nothing is called while it is held.
 type signInBook struct {
+	// opening lets one sign-in of a provider at a time take its number and open.
+	// It is taken before mu, and never for an outcome.
+	opening    keylock.Locks
 	mu         sync.Mutex
 	byProvider map[string]providerSignIns
 }
