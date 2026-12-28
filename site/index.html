@@ -3,15 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Gotato: Agent-as-a-Service in Pure Go</title>
+<!-- made: brand-meta --><title>Gotato · Agent as a Service.</title>
+<meta property="og:title" content="Gotato · Agent as a Service.">
+<meta property="og:description" content="Subagents as a Tool Call. Durable on Day One. One Harness. Every Platform. One Language. One Binary.">
+<meta property="og:image:alt" content="Gotato. Agent as a Service. Subagents as a Tool Call. Durable on Day One. One Harness. Every Platform. One Language. One Binary."><!-- /made -->
 <meta name="description" content="从模型调用到原生桌面，一套轻量的纯 Go Agent 栈。">
 <link rel="canonical" href="https://project.huangjin.online/gotato/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://project.huangjin.online/gotato/">
-<meta property="og:title" content="Gotato: Agent-as-a-Service in Pure Go">
-<meta property="og:description" content="从模型调用到原生桌面，一套轻量的纯 Go Agent 栈。">
 <meta property="og:image" content="https://project.huangjin.online/gotato/assets/social.png">
-<meta property="og:image:alt" content="The Gotato mark beside the words Agent-as-a-Service in Pure Go">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="assets/gotato-icon.svg" type="image/svg+xml" media="(prefers-color-scheme: light)">
@@ -62,9 +62,15 @@
 
 <main id="main">
   <section class="hero wrap">
-    <h1><span>Agent-as-a-Service</span> <br>in Pure Go</h1>
+    <div class="slogans" lang="en">
+      <h1><!-- made: service -->Agent as a Service.<!-- /made --></h1>
+      <a href="#parallel"><!-- made: subagents -->Subagents as a Tool Call.<!-- /made --></a>
+      <a href="#how"><!-- made: durable -->Durable on Day One.<!-- /made --></a>
+      <a href="#handoff"><!-- made: harness -->One Harness. Every Platform.<!-- /made --></a>
+      <a href="#desktop"><!-- made: binary -->One Language. One Binary.<!-- /made --></a>
+    </div>
     <div class="pitch">
-      <p class="lead"><span class="zh">从 Models、Runtime 核心、Harness 到基于 <a class="mygo" href="https://mygo.run/"><img src="assets/mygo.svg" alt="" width="20" height="20">MyGo</a> 的原生桌面，Gotato 用纯 Go 实现了一套轻量的 Agent 栈。</span><span class="en">Gotato is a lightweight agent stack, from Models and Runtime core to Harness and a native Desktop built with <a class="mygo" href="https://mygo.run/"><img src="assets/mygo.svg" alt="" width="20" height="20">MyGo</a>.</span></p>
+      <p class="lead"><span class="zh">Gotato 是一套轻量的纯 Go Agent 栈，包含 Models、Runtime 核心、共享的 Harness 和基于 <a class="mygo" href="https://mygo.run/"><img src="assets/mygo.svg" alt="" width="20" height="20">MyGo</a> 的原生 macOS 桌面应用。</span><span class="en">Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a shared Harness and a native macOS Desktop built with <a class="mygo" href="https://mygo.run/"><img src="assets/mygo.svg" alt="" width="20" height="20">MyGo</a>.</span></p>
       <p class="actions"><a class="button" href="#layers"><span class="zh">查看四层架构</span><span class="en">Explore the stack</span></a><a class="button plain" href="#efficient"><span class="zh">性能实测</span><span class="en">Benchmarks</span></a></p>
     </div>
     <div id="desktop">
@@ -78,7 +84,7 @@
           <video muted loop playsinline preload="none" data-src="assets/window-dark.mp4" aria-hidden="true"></video>
         </a>
       </div>
-      <div class="caption"><p><strong>One binary</strong> · <a href="#handoff"><span class="zh">桌面与 CLI 共用一个后台服务</span><span class="en">Desktop and its CLI share one daemon</span></a></p>
+      <div class="caption"><p><strong lang="en"><!-- made: binary -->One Language. One Binary.<!-- /made --></strong> · <a href="#handoff"><span class="zh">桌面与 CLI 共用一个后台服务</span><span class="en">Desktop and its CLI share one daemon</span></a></p>
         <button type="button" id="replay" hidden>
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path class="pause" d="M4 2h3v12H4zM9 2h3v12H9z"/><path class="play" d="M3 2l11 6-11 6z"/></svg>
           <span class="pause"><span class="zh">暂停回放</span><span class="en">Pause replay</span></span>
@@ -89,7 +95,7 @@
   </section>
 
   <section id="layers" class="wrap">
-    <h2><span class="zh">四层，按需使用</span><span class="en">Four layers. Use what you need.</span></h2>
+    <h2><span class="zh">四层，按需使用</span><span class="en">Four layers of Gotato</span></h2>
     <div class="map">
       <!-- made: fit --><svg viewBox="0 0 880 494" aria-hidden="true">
 <path d="M60 85V217m-6-7l6 7 6-7" fill="none" stroke="var(--second)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -160,7 +166,7 @@
   </section>
 
   <section id="how" class="wrap">
-    <h2><span class="zh">让服务接续会话</span><span class="en">Agent as a Service</span></h2>
+    <h2 lang="en"><!-- made: durable -->Durable on Day One.<!-- /made --></h2>
     <p class="intro"><span class="zh">Runtime 把每一步写进你的存储。实例 A 停在第 47 步，实例 B 从第 48 步接手。</span><span class="en">The Runtime saves each step to your store. If instance A stops after step 47, instance B can resume at step 48.</span></p>
     <div class="scroll" tabindex="0" role="region" aria-label="A Session on two instances">
       <!-- made: handover --><svg viewBox="0 0 880 236" class="moves" aria-hidden="true">
@@ -210,7 +216,7 @@
   </section>
 
   <section id="parallel" class="wrap">
-    <h2>Subagents as a Tool Call</h2>
+    <h2 lang="en"><!-- made: subagents -->Subagents as a Tool Call.<!-- /made --></h2>
     <p class="intro"><span class="zh">主 Agent 通过一次 <code>spawn</code> 调用把任务交给一个子 Agent。默认的 <code>wait</code> 模式会把它的回复作为这次工具调用的结果返回。</span><span class="en">One <code>spawn</code> call gives one subagent a job. In the default <code>wait</code> mode, its reply is the tool result.</span></p>
 
     <div class="scroll" tabindex="0" role="region" aria-label="An agent and its sub-agents">
@@ -406,8 +412,8 @@
   </section>
 
   <section id="handoff" class="wrap">
-    <h2><span class="zh">各端共用同一个 Harness</span><span class="en">Shared Harness Across All Platforms</span></h2>
-    <p class="intro"><span class="zh">在终端开始，在桌面接着做。即使重启桌面应用，任务也会在后台继续。</span><span class="en">Start in the CLI. Steer the same task in Desktop. Restart the app and the agent keeps working.</span></p>
+    <h2 lang="en"><!-- made: harness -->One Harness. Every Platform.<!-- /made --></h2>
+    <p class="intro"><span class="zh">服务器上的命令行和 Mac 上的桌面应用都用同一套 Go Harness。在 Mac 上，从终端发起任务，重启桌面应用时任务照常运行。</span><span class="en">The same Go harness powers the CLI on a server and Desktop on macOS. On your Mac, start in the CLI, switch to Desktop and restart the app while the agent keeps working.</span></p>
     <figure class="thread">
       <figcaption>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 11.5a4 4 0 0 1-4 4H9l-5 3v-3.6a4 4 0 0 1-2-3.4V6.7a4 4 0 0 1 4-4h7.5a4 4 0 0 1 4 4Z"/></svg>
@@ -480,7 +486,7 @@
   </section>
 
   <section id="efficient" class="wrap">
-    <h2><span class="zh">一个可执行文件，占用小，响应快</span><span class="en">One binary. Small footprint. Fast CLI.</span></h2>
+    <h2><span class="zh">内存、CPU 与命令耗时</span><span class="en">Memory, CPU and command latency</span></h2>
     <p class="intro"><span class="zh">均在同一台 <!-- made: machine -->Apple M5 Pro<!-- /made --> 上测得。四项测试的负载和统计口径不同，不宜互相比较。</span><span class="en">All measured on one <!-- made: machine -->Apple M5 Pro<!-- /made -->. Compare results within each chart. The workload and method vary by test.</span></p>
     <div class="stats" role="tablist" aria-label="Benchmarks">
       <button type="button" role="tab" id="time" aria-controls="panel-time" aria-selected="true"><span class="zh"><b><!-- made: own-time -->33.5 ms<!-- /made --></b> 一次命令，从启动到退出</span><span class="en"><b><!-- made: own-time -->33.5 ms<!-- /made --></b> One command, launch to exit</span></button>

@@ -1,8 +1,8 @@
 """Write the parts of the site's page that hold numbers, figures or code.
 
 The page is written by hand but for the parts between <!-- made: name --> and
-<!-- /made -->. These come from the dataset, and the code of the quick start
-comes from the README, so a reader of either copies code that was tried once.
+<!-- /made -->. The readings come from the dataset. The slogans and the code
+of the quick start come from the README.
 A part may stand on the page more than once, as a number does in both languages.
 """
 
@@ -10,6 +10,7 @@ import re
 from html import escape
 from typing import NamedTuple
 
+import brand
 from bench_cells import HIGH, cells
 from bench_tables import (
     at_most,
@@ -43,6 +44,7 @@ def filled(page, readme, data):
         "handover": handover(PAGE),
         "spawn": spawn(PAGE),
         "fit": fit(PAGE),
+        **brand.site_text(readme),
         **_said(data),
         **_quick_start(page, readme),
     }

@@ -5,8 +5,8 @@ The readings are in site/data/benchmarks.json. From them come the README's
 figures of memory in assets/, in a light and a dark variant, its section
 Benchmarks, whose text pmo keeps, and the readings on the site's page. The
 figures that explain Gotato are drawn once and go to both. The site takes its
-logos from assets/ and the code of its quick start from the README. A second run
-changes nothing.
+logos from assets/ and its slogans and quick start from the README. A second
+run changes nothing.
 
 The groups many and start are published whole or not at all. Until each
 harness in them has a version and every round, --take is the only mode that works.

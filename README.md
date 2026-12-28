@@ -9,9 +9,9 @@
 </picture>
 </p>
 
-## Agent as a Service.<br>Subagents as a Tool Call.<br>Shared Harness Across All Platforms.
+## Agent as a Service.<br>Subagents as a Tool Call.<br>Durable on Day One.<br>One Harness. Every Platform.<br>One Language. One Binary.
 
-Gotato is a lightweight agent stack in pure Go, from Models and the Runtime core to the Harness and the native Desktop app for macOS built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt="">&nbsp;MyGo</a>.
+Gotato is a lightweight, pure Go agent stack with Models, the Runtime core, a shared Harness and a native macOS Desktop built with <a href="https://mygo.run/"><img src="assets/mygo.svg" width="16" height="16" alt="">&nbsp;MyGo</a>.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/jinhuang712/gotato/ci.yml?branch=main&style=flat-square&label=CI&labelColor=000)](https://github.com/jinhuang712/gotato/actions/workflows/ci.yml)
 [![Go Reference](https://img.shields.io/badge/Go-reference-00ADD8?style=flat-square&labelColor=000)](https://pkg.go.dev/github.com/jinhuang712/gotato)
@@ -22,12 +22,12 @@ Gotato is a lightweight agent stack in pure Go, from Models and the Runtime core
 
 | Layer | What it gives you |
 | --- | --- |
-| [Desktop](apps/desktop/README.md) | Start in the CLI and steer the same session in Desktop. Restart the app mid-task and the agent keeps working. |
+| [Desktop](apps/desktop/README.md) | Inspect file changes and tool calls in a native window. Restart Desktop mid-task and the agent keeps working. |
 | [Harness](docs/harness/README.md) | Desktop and its bundled CLI share a local daemon. It manages tools and rules and reuses one connection per MCP server across sessions. |
 | [Runtime](docs/runtime/README.md) | An in-process agent loop in `core`, with storage, context compaction and recovery in `runtime`. |
 | [Models](docs/models/specs/model.md) | An in-process API gateway for four model protocols, with backoff and retries on rate limits. It uses only the Go standard library. |
 
-**One binary.** The desktop executable includes the native window, CLI and daemon. Go draws the window without cgo or a webview.
+**One Language. One Binary.** The macOS app ships the native window, CLI and daemon in one executable. Go draws the window without cgo or a webview.
 
 <p>
 <picture>
@@ -36,7 +36,9 @@ Gotato is a lightweight agent stack in pure Go, from Models and the Runtime core
 </picture>
 </p>
 
-**Agent as a Service.** Keep conversations in your own store. Each step is saved before the next begins. If an instance stops, another can resume the session. The store rejects late writes from the previous owner.
+**One Harness. Every Platform.** The same Go harness runs headless on a server and behind Desktop on macOS. On your Mac, start a task with the [bundled CLI](apps/desktop/README.md#switch-between-the-terminal-and-the-window) and steer it from the window.
+
+**Durable on Day One.** Keep conversations in your own store. Each step is saved before the next begins. If an instance stops, another can resume the session. The store rejects late writes from the previous owner.
 
 <p>
 <picture>

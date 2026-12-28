@@ -7,12 +7,16 @@ Coordinates are (row, column) on the 824-unit face of a 1024-unit icon.
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import shutil
 import subprocess
 import tempfile
+from html import escape
 from pathlib import Path
+
+from brand import slogans
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
@@ -297,13 +301,20 @@ def macos_canvas_svg(mode: dict[str, str], head: int | None = None) -> str:
 
 
 def share_card() -> str:
-    """Draw the picture that a link to the site shows."""
+    """Use the same headline and supporting lines as the project page."""
+    lines = slogans((ROOT / "README.md").read_text(encoding="utf-8"))
+    supporting = "".join(
+        f'<text x="108" y="{360 + row * 60}">{escape(line)}</text>'
+        for row, line in enumerate(lines[1:])
+    )
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">'
         f'<rect width="1200" height="630" fill="{DARK["bottom"]}"/>'
-        f'<g transform="translate(150 170) scale(2.5)">{logo(DARK, still=True)}</g>'
-        f'<text x="172" y="492" font-family="Helvetica Neue" font-size="50" '
-        f'fill="{DARK["ring"]}">Agent-as-a-Service in Pure Go</text></svg>'
+        f'<g transform="translate(94 60) scale(1.46)">{logo(DARK, still=True)}</g>'
+        f'<g font-family="Helvetica Neue" font-size="47" fill="{DARK["ring"]}">'
+        f'<text x="104" y="282" font-size="78" font-weight="bold" '
+        f'fill="{DARK["wordmark"]}">{escape(lines[0])}</text>'
+        f"{supporting}</g></svg>"
     )
 
 
@@ -342,7 +353,12 @@ def build_icons() -> Path:
 
 
 if __name__ == "__main__":
-    write_brand_svgs()
-    write_icon_composer_bundle()
-    build_icons()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--share-only", action="store_true", help="redraw only the site link preview"
+    )
+    if not parser.parse_args().share_only:
+        write_brand_svgs()
+        write_icon_composer_bundle()
+        build_icons()
     render(share_card(), 1200, SHARE_CARD)
