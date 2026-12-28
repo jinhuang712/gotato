@@ -210,7 +210,7 @@
   function swipes(deck, move) {
     let start;
     deck.addEventListener("pointerdown", e => {
-      if (e.isPrimary && e.pointerType === "touch") start = e;
+      if (e.isPrimary && e.pointerType === "touch" && !e.target.closest("button")) start = e;
     });
     deck.addEventListener("pointercancel", () => { start = undefined; });
     deck.addEventListener("pointerup", e => {
@@ -235,6 +235,92 @@
       el.addEventListener("pointerleave", hover);
     }
     return () => hovering;
+  }
+
+  // Fill the remaining space with other cards from this session. The small
+  // tiles come in pairs, including the selected card if it occupies half a row.
+  function companions(scene, cards, active) {
+    function example(name, size) {
+      const card = cards.get(name).cloneNode(true);
+      card.setAttribute("aria-hidden", "true");
+      card.dataset.size = size;
+      return card;
+    }
+
+    const rail = scene.querySelector(".rail");
+    const dock = scene.querySelector(".dock");
+    const small = rail.firstElementChild?.dataset.size === "small";
+    const fullRow = rail.childElementCount && !small;
+    if (!dock.childElementCount) {
+      dock.append(example(active === "cards-progress" ? "cards-cost" : "cards-progress", "small"));
+    }
+    const pair = ["cards-cache", "cards-speed", "cards-cost"].filter(name => name !== active);
+    rail.append(example(pair[0], "small"));
+    if (!small) rail.append(example(pair[1], "small"));
+    rail.append(example(active === "cards-context" ? "cards-mcp" : "cards-context", fullRow ? "medium" : "large"));
+    if (!fullRow) rail.append(example(active === "cards-files" ? "cards-extensions" : "cards-files", "medium"));
+  }
+
+  // A new slide enters from below. When the same card moves, start at its
+  // previous position instead, with the upper left corner as the anchor.
+  function animateCard(card, before) {
+    const after = card.getBoundingClientRect();
+    const start = before ? {
+      transform: `translate(${before.x - after.x}px, ${before.y - after.y}px) scale(${before.width / after.width}, ${before.height / after.height})`,
+    } : { transform: "translateY(6px)", opacity: .35 };
+    card.animate([start, { transform: "none", opacity: 1 }], { duration: 270, easing: "ease-out" });
+  }
+
+  // The ten tab panels share one window. Manual position and size choices
+  // carry across tabs until the reader restarts the slideshow.
+  function cardWindow(deck) {
+    const scene = document.getElementById("cards-window").content.firstElementChild;
+    const cards = new Map(all('[role="tabpanel"]', deck).map(panel =>
+      [panel.id, panel.querySelector(".card")]));
+    const controls = deck.querySelector(".layout-controls");
+    let active;
+    let place;
+    let size;
+    let custom = false;
+
+    function layout(before) {
+      // Desktop converts a medium card to one line above the composer.
+      if (place === "composer" && size === "medium") size = "small";
+      for (const button of all("button", controls)) {
+        button.disabled = place === "composer" && button.dataset.size === "medium";
+        button.setAttribute("aria-pressed", button.dataset.place === place || button.dataset.size === size);
+      }
+      const card = cards.get(active);
+      card.dataset.size = size;
+      scene.dataset.place = place;
+      scene.querySelector(".rail").replaceChildren();
+      scene.querySelector(".dock").replaceChildren();
+      scene.querySelector(place === "sidebar" ? ".rail" : ".dock").append(card);
+      companions(scene, cards, active);
+      if (moves() && !calm.matches) animateCard(card, before);
+    }
+
+    deck.querySelector("#cards-play").addEventListener("click", () => { custom = false; });
+    controls.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button || button.disabled || button.getAttribute("aria-pressed") === "true") return;
+      const card = cards.get(active);
+      const before = card.getBoundingClientRect();
+      custom = true;
+      place = button.dataset.place || place;
+      size = button.dataset.size || size;
+      layout(before);
+    });
+
+    return tab => {
+      active = tab.getAttribute("aria-controls");
+      if (!custom) {
+        place = tab.dataset.place || "sidebar";
+        size = tab.dataset.size || "large";
+      }
+      document.getElementById(active).querySelector(".slot").append(scene);
+      layout();
+    };
   }
 
   // Automatic rotation never changes the URL or moves keyboard focus.
@@ -265,10 +351,16 @@
     }
     play.addEventListener("click", () => {
       paused = !paused;
+      // Safari leaves focus on the previous control after a pointer click.
+      if (!paused) {
+        play.focus({ preventScroll: true });
+        if (!visible) deck.scrollIntoView({ block: "center" });
+      }
       schedule();
     });
     list.addEventListener("focusin", stop);
     deck.addEventListener("focusin", e => { if (e.target !== play) stop(); });
+    deck.querySelector(".layout-controls").addEventListener("click", stop);
     swipes(deck, step => next(step).click());
     document.addEventListener("visibilitychange", schedule);
     calm.addEventListener("change", schedule);
@@ -283,6 +375,7 @@
 
   function tabs(list) {
     const buttons = all('[role="tab"]', list);
+    const preview = list.closest("#cards") ? cardWindow(document.querySelector("#cards .deck")) : null;
     const show = (button) => {
       for (const other of buttons) {
         const on = other === button;
@@ -290,10 +383,11 @@
         other.tabIndex = on ? 0 : -1;
         document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
       }
+      preview?.(button);
     };
     // A link that names a tab opens it, and a picked tab can be linked to.
     const linked = () => buttons.find((button) => `#${button.id}` === location.hash);
-    const stopSlides = list.closest("#cards") ? carousel(list, buttons, show) : null;
+    const stopSlides = preview ? carousel(list, buttons, show) : null;
     const pick = (button) => {
       stopSlides?.();
       show(button);
@@ -317,7 +411,7 @@
       event.preventDefault();
       const button = buttons[(to + buttons.length) % buttons.length];
       button.focus();
-      button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      button.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
       pick(button);
     });
     if (linked()) pick(linked());
