@@ -38,12 +38,13 @@ The repository holds nine Go modules: `models`, `.` (the root), `adapters/http`,
 <a id="contributing-cut-a-release"></a>
 ## Cut a release
 
-A version belongs to a module, never to a package: the packages of the root module (`core`, `core/ref`, `runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`) share the root's version, and the packages of `models` share its. The modules release in three ways.
+A version belongs to a module, never to a package: the packages of the root module (`core`, `core/ref`, `runtime/record`, `runtime/compaction`, `runtime/store`, `runtime/profile`, `runtime/host`) share the root's version, and the packages of `models` share its. The modules release in four ways.
 
 | Modules | How they are versioned |
 |---|---|
 | The 5 libraries a program imports: `models`, the root, `adapters/http`, `adapters/mcp`, `harness` | One tested commit, tagged together in dependency order. Each module keeps its own version line (Runtime on `0.3.x` toward `v0.4.0`; the other four starting at `v0.1.0`). A nested module's tag carries its path, such as `models/v0.1.0` |
 | `apps/desktop` | A version of its own, which names the app; its tag carries its path, such as `apps/desktop/v0.1.0` |
+| `harness/cmd` (the standalone `gotato` command and optional MCP adapter) | Built from source at the commit it ships with (and bundled into Desktop); not tagged as a separately versioned library yet |
 | The benchmark, the evaluation pipeline | Not tagged, and not for `go get` |
 
 - **A module of the train that did not change is tagged all the same.** Tagging all five on the same commit pins one tested pairing in every `go.mod`. A consumer who paired a new root with an older tag of an adapter would compile a pairing nobody tested, since Go gives every module the highest root that any of them asks for.
@@ -52,7 +53,7 @@ A version belongs to a module, never to a package: the packages of the root modu
 
 No release script exists yet, so the steps for the train are manual.
 
-1. **Set every module's `require` of the train.** In the release commit, every `go.mod` that requires `models`, the root, an adapter or the harness names the new version of each. The libraries need it because a consumer ignores the `replace` that points at another module of this repository; the benchmark, `eval` and `apps/desktop` need it because they import a library of the train, and `go build` stops with "updates to go.mod needed" while two versions differ.
+1. **Set every module's `require` of the train.** In the release commit, every `go.mod` that requires `models`, the root, an adapter or the harness names the new version of each. The libraries need it because a consumer ignores the `replace` that points at another module of this repository; the benchmark, `eval`, `harness/cmd` and `apps/desktop` need it because they import a library of the train, and `go build` stops with "updates to go.mod needed" while two versions differ.
 2. **Wait for CI on the commit you tag.** Push `main`, and tag only once CI passes on it in every module: `scripts/check.sh` runs with your Go, and CI runs each module with the Go its `go.mod` names, the oldest it supports.
 3. **Push the tag of `models` first, then the root's,** since the root requires `models` and every other library requires the root at a release.
 4. **Push the tags of the 2 adapters, then the harness's,** on the same commit, since the harness requires `adapters/http`, and warm the proxy with a `.info` request for each tag, such as `curl https://proxy.golang.org/github.com/<owner>/gotato/adapters/mcp/@v/v0.1.0.info`.
