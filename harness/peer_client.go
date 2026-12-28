@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	httpapi "github.com/jinhuang712/gotato/adapters/http"
@@ -27,12 +28,11 @@ const stopAskTimeout = processgroup.StopLimit + askTimeout
 
 // peerLook is what a look found: the Sessions and the count of background tasks
 // that run in the other Daemons, the sockets of those, those nobody listens on,
-// whether anybody at all answers on one, and whether one Daemon is younger.
+// and whether one Daemon is younger.
 type peerLook struct {
 	at      map[string]peerRun
 	daemons map[string]bool
 	dead    map[string]bool
-	answers bool
 	tasks   int
 	younger bool
 }
@@ -43,7 +43,6 @@ func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) peerL
 	found := peerLook{at: map[string]peerRun{}, daemons: map[string]bool{}, dead: map[string]bool{}}
 	for _, socket := range h.cfg.Peers() {
 		status, err := statusOf(ctx, socket)
-		found.answers = found.answers || !isGone(err)
 		switch {
 		case isGone(err):
 			found.dead[socket] = true
@@ -64,6 +63,35 @@ func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) peerL
 		}
 	}
 	return found
+}
+
+// goneParam is the parameter of RouteStatus with which a Daemon that asks for the
+// last time says that it is gone. It has the data directory of that one. An older
+// Daemon answers as it does without it.
+const goneParam = "gone"
+
+// sayGone tells the other Daemons that the Runs of this one are over, so that one
+// that never saw it looks for the reports they left. Nobody has to hear it.
+func (h *Harness) sayGone(ctx context.Context) {
+	if h.cfg.Peers == nil {
+		return
+	}
+	// [LIVENESS] all are told at once, in one askTimeout and the time of the caller, so one that is silent holds up neither the end nor the others.
+	ctx, cancel := context.WithTimeout(ctx, askTimeout)
+	defer cancel()
+	path := contract.RouteStatus + "?" + url.Values{goneParam: {h.cfg.DataDir}}.Encode()
+	var told sync.WaitGroup
+	for _, socket := range h.cfg.Peers() {
+		told.Go(func() { _, _ = exchange(ctx, socket, http.MethodGet, path, nil) })
+	}
+	told.Wait()
+}
+
+// saysGone reports whether r is what a Daemon on the data directory dir says in
+// sayGone.
+func saysGone(r *http.Request, dir string) bool {
+	said := r.URL.Query()
+	return isForwarded(r) && said.Has(goneParam) && said.Get(goneParam) == dir
 }
 
 // runsOn returns the part of at that runs in the Daemon on socket.

@@ -111,11 +111,11 @@ func (h *Harness) withSessionProfile(next http.Handler) http.Handler {
 	})
 }
 
-// status answers GET RouteStatus. Of the Clients only another Daemon asks as one
-// that forwards.
+// status answers GET RouteStatus, with which another Daemon may also say that it is
+// gone.
 func (h *Harness) status(w http.ResponseWriter, r *http.Request) {
-	if isForwarded(r) {
-		h.peers.visit()
+	if saysGone(r, h.cfg.DataDir) {
+		h.peers.heardGone()
 	}
 	WriteJSON(w, http.StatusOK, contract.Status{
 		PID:        os.Getpid(),

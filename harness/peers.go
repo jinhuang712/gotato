@@ -28,9 +28,8 @@ type peers struct {
 	// daemons are the sockets of the other Daemons, by the last look, and dead those
 	// that nobody listened on. Both are nil before the first look.
 	daemons, dead map[string]bool
-	// visited is when a Daemon that no look has found asked this one what it runs, and
-	// zero without one.
-	visited time.Time
+	// left says that a Daemon said it is gone since the last look (sayGone).
+	left bool
 	// tasks counts the background tasks that run in the other Daemons.
 	tasks int
 	// streams are the Session streams open here for Clients.
@@ -48,27 +47,23 @@ type peerRun struct {
 	byPerson bool
 }
 
-// visitLapse is how long after its last question a Daemon that no look has found
-// counts as gone. One that is there asks at each of its own looks.
-const visitLapse = 2 * lookEvery
-
-// visit notes that another Daemon asked this one what it runs.
-func (p *peers) visit() {
+// heardGone notes that another Daemon said it is gone. The next look acts on it:
+// [CONCURRENCY] the request that says so may come as Close waits for h.work, so it starts nothing there itself.
+func (p *peers) heardGone() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.visited = time.Now()
+	p.left = true
 }
 
 // take keeps what a look found in place of what the last one did, and returns the
 // Daemons that were there since the last one, by socket: those that it found, and
 // one that came after it and is gone again. That one left a dead socket when it was
-// killed. When it ended by itself, all that tells of it is that it asked this Daemon
-// what it runs, as each does once it starts, and it has no socket here.
-// [LIMITATION] beside another Daemon that asks too, one that ended by itself unseen is not told apart. What it left is found as a Run of the parent ends.
+// killed. When it ended by itself it said so, and has no socket here.
+// [LIMITATION] one that ended unseen and did not get through to this Daemon is not noticed. What it left is found at the next look at every Session.
 func (p *peers) take(found peerLook) (were map[string]bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	first, alone := p.daemons == nil, len(p.daemons) == 0 && !found.answers
+	first := p.daemons == nil
 	were = map[string]bool{}
 	maps.Copy(were, p.daemons)
 	for socket := range found.dead {
@@ -77,13 +72,11 @@ func (p *peers) take(found peerLook) (were map[string]bool) {
 			were[socket] = true
 		}
 	}
-	lapsed := !p.visited.IsZero() && time.Since(p.visited) >= visitLapse
-	if lapsed && alone && len(were) == 0 {
+	if p.left {
+		// [DATA-LOSS] also one that a look found: its Runs may have ended after its socket was gone, and the look for reports at that time.
 		were[""] = true
 	}
-	if lapsed || !alone || len(were) > 0 {
-		p.visited = time.Time{}
-	}
+	p.left = false
 	p.at, p.tasks, p.daemons, p.dead = found.at, found.tasks, found.daemons, found.dead
 	return were
 }

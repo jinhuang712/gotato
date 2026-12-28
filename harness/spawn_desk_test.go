@@ -202,6 +202,9 @@ func TestTheHelpersOfADaemonThatEndsReportInTheOther(t *testing.T) {
 				})
 			}
 			a.close()
+			// It was seen, and says that it is gone: two looks for the one report.
+			b.h.look(t.Context())
+			b.lookedAround()
 			testkit.Eventually(t, "the report", func() bool { return len(b.reported(parent)) > 0 })
 			if got := b.callbacks(parent); !slices.Equal(got, []string{child}) {
 				t.Errorf("the parent read the reports of %q, want that of %s", got, child)

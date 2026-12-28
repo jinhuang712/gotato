@@ -2,8 +2,6 @@ package harness
 
 import (
 	"context"
-	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -173,40 +171,55 @@ func (r *rig) looksAtNoSessions(sessions *listedStore) {
 }
 
 // A Daemon that came and ended as it should between two looks leaves no trace but
-// that it asked this one what it runs. Its helper reports here all the same, once.
+// its own word that it is gone. Its helper reports here all the same, once, also
+// while another Daemon stays.
 func TestTheHelperOfADaemonThatCameAndWentUnseenReports(t *testing.T) {
 	t.Parallel()
-	// A socket's path has a limit that t.TempDir passes.
-	run, err := os.MkdirTemp("/tmp", "gu")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.RemoveAll(run) })
-	sessions := newListedStore()
-	daemon := func(other string) *detachRig {
-		return newDetachRig(t, func(c *testConfig) {
-			sessions.use(c)
-			c.Peers = func() []string { return []string{filepath.Join(run, other)} }
+	for name, others := range map[string][]string{"alone": nil, "beside a third Daemon": {"third"}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// A socket's path has a limit that t.TempDir passes.
+			run, err := os.MkdirTemp("/tmp", "gu")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(run) })
+			sessions := newListedStore()
+			daemon := func(names ...string) *detachRig {
+				sockets := make([]string, len(names))
+				for i, name := range names {
+					sockets[i] = filepath.Join(run, name)
+				}
+				return newDetachRig(t, func(c *testConfig) {
+					sessions.use(c)
+					c.Peers = func() []string { return sockets }
+				})
+			}
+			for _, name := range others {
+				serveOn(t, filepath.Join(run, name), &deskPeer{runs: "other", answer: runsNothing})
+			}
+			stays := daemon(append([]string{"unseen"}, others...)...)
+			serveOn(t, filepath.Join(run, "stays"), stays.h.Handler())
+			stays.lookedAround()
+
+			unseen := daemon("stays")
+			unseen.lookedAround()
+			parent := unseen.create(t.TempDir()).ID
+			child := unseen.spawn(parent, contract.SpawnArgs{Prompt: "work\nhold", Mode: contract.SpawnModeNotify})
+			// The spawn returns once its Run is admitted, and one that never began has nothing to report.
+			testkit.Eventually(t, "the helper's Run to be stored", func() bool {
+				return slices.ContainsFunc(unseen.storedOf(child), func(e core.Event) bool { _, began := e.(core.RunStarted); return began })
+			})
+			unseen.closes()
+			if got := stays.runsEnded(child, core.RunStatusCanceled); got != 1 {
+				t.Fatalf("%d Runs of the helper were canceled, want its one", got)
+			}
+			stays.h.look(t.Context())
+			testkit.Eventually(t, "the report", func() bool { return len(stays.reported(parent)) > 0 })
+			stays.looksAtNoSessions(sessions)
+			if got := stays.callbacks(parent); !slices.Equal(got, []string{child}) {
+				t.Errorf("the parent read the reports of %q, want that of %s", got, child)
+			}
 		})
 	}
-	stays := daemon("unseen")
-	listener, err := net.Listen("unix", filepath.Join(run, "stays"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	server := &http.Server{Handler: stays.h.Handler(), ReadHeaderTimeout: testkit.HangLimit}
-	go func() { _ = server.Serve(listener) }()
-	t.Cleanup(func() { _ = server.Close() })
-	stays.lookedAround()
-
-	unseen := daemon("stays")
-	unseen.lookedAround()
-	parent := unseen.create(t.TempDir()).ID
-	child := unseen.spawn(parent, contract.SpawnArgs{Prompt: "work\nhold", Mode: contract.SpawnModeNotify})
-	unseen.closes()
-	testkit.Eventually(t, "the report", func() bool { return len(stays.reported(parent)) > 0 })
-	if got := stays.callbacks(parent); !slices.Equal(got, []string{child}) {
-		t.Errorf("the parent read the reports of %q, want that of %s", got, child)
-	}
-	stays.looksAtNoSessions(sessions)
 }

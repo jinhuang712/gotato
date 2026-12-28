@@ -39,7 +39,8 @@ func (h *Harness) beginDrain() {
 }
 
 // Close stops every Run left (including follow-on Runs), the watch of the
-// Sessions, and the Runner. A second Close returns what the first did.
+// Sessions, and the Runner, and tells the other Daemons. A second Close returns
+// what the first did.
 func (h *Harness) Close(ctx context.Context) error {
 	h.closeOnce.Do(func() {
 		h.beginDrain()
@@ -57,6 +58,8 @@ func (h *Harness) Close(ctx context.Context) error {
 			}
 		}
 		h.closeErr = errors.Join(waitErr, h.runner.Close(ctx), h.storeAllLeft(ctx))
+		// [DATA-LOSS] who hears it looks for reports once, so it is said when the store has all that this Daemon leaves.
+		h.sayGone(ctx)
 		if h.forwards() && h.cfg.Forward.Client == nil {
 			h.forwardClient.CloseIdleConnections()
 		}

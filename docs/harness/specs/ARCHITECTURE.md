@@ -139,6 +139,8 @@ The Daemon removes dependent helpers and cancels notify schedules after the runt
 
 After the parent is gone the Daemon gives helper cleanup up to 15 seconds, even when the Client disconnects. The response confirms the parent deletion. Cleanup failures go to the log. Notify schedules in another private schedule file check for the parent when they fire and cancel themselves if it is gone. This does not synchronize the last set of disabled servers to a private detached schedule on another Instance.
 
+A local Daemon that closes tells its peers once the Runner has stopped, within the caller's deadline and one second at most for all peers together. The next peer check looks for undelivered reports from Daemons using the same data directory. A newly discovered dead socket can also trigger that check. If an unseen Daemon exits and the signal cannot be delivered, a report can wait until the next full check of stored Sessions.
+
 <a id="harness-spec-architecture-testing"></a>
 ## Testing architecture
 
