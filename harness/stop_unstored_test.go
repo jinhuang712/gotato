@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	httpapi "github.com/jinhuang712/gotato/adapters/http"
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/internal/testkit"
@@ -136,4 +137,34 @@ func TestAStopOutlivesTheClientThatAskedForIt(t *testing.T) {
 	testkit.Receive(t, "the stop to be served", served)
 	testkit.Eventually(t, "the Run to end", func() bool { return r.runsEnded(id, core.RunStatusCanceled) == 1 })
 	r.holdsStopped(id, "after the Client left")
+}
+
+// A repeated stop keeps a change of writer or a deletion visible to the Client.
+// A stop owed to a Session that went away must not follow its ID into a new one.
+func TestAStopRetryAfterTheSessionMovesOrGoes(t *testing.T) {
+	t.Parallel()
+	for _, gone := range []bool{false, true} {
+		c := newDeleteCluster(t, false)
+		h := c.other.h
+		if _, err := h.facts(t.Context(), c.parent); err != nil {
+			t.Fatal(err)
+		}
+		h.sessions.note(c.parent, map[string]string{contract.SessionHumanStopped: metadataTrue})
+		if !h.sessions.owesStop(c.parent) {
+			t.Fatal("no pending stop")
+		}
+		if !gone {
+			c.claims(t)
+		} else if err := c.writer.h.runner.DeleteSession(t.Context(), c.parent); err != nil {
+			t.Fatal(err)
+		}
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, path(contract.RuntimeRouteAbort, c.parent), nil)
+		request.Header.Set(httpapi.ForwardedHeader, "true")
+		got := testkit.Receive(t, "the stop retry", c.asks(request))
+		if !gone {
+			c.notWriter(t, got)
+		} else if got.status != http.StatusNotFound || h.sessions.owesStop(c.parent) {
+			t.Errorf("after deletion got %d, pending stop %t", got.status, h.sessions.owesStop(c.parent))
+		}
+	}
 }

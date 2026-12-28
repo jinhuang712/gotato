@@ -52,16 +52,29 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 		defer cancel()
 		err = h.stopWork(ctx, id, errStoppedAtStart)
 	}
-	noRun := errors.Is(err, host.ErrNoRun)
-	switch {
-	case unstored != nil && (err == nil || noRun), noted && models.IsCode(err, models.CodeStoreFailure):
-		WriteError(w, stopNotStored(errors.Join(unstored, err)))
-		return
-	case err != nil && (!owed || !noRun):
-		WriteError(w, err)
+	if owed && isNotFound(unstored) && isNotFound(err) && !h.isAdmitted(id) {
+		// [OWNERSHIP] both the write and the stop found the Session gone, so its pending stop must not reach a later Session with this ID.
+		h.sessions.forget(id)
+	}
+	if failure := stopFailure(unstored, err, noted, owed); failure != nil {
+		WriteError(w, failure)
 		return
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
+}
+
+// stopFailure tells the Client what failed. A repeated stop can finish storing
+// the earlier one even when the Run has already ended.
+func stopFailure(unstored, err error, noted, owed bool) error {
+	noRun := errors.Is(err, host.ErrNoRun)
+	switch {
+	case unstored != nil && (err == nil || noRun), noted && models.IsCode(err, models.CodeStoreFailure):
+		return stopNotStored(errors.Join(unstored, err))
+	case owed && noRun:
+		return nil
+	default:
+		return err
+	}
 }
 
 // stopNotStored is the answer to a stop that the store did not take, for cause.
