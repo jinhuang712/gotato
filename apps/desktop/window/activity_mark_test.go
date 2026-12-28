@@ -122,16 +122,16 @@ func (s *markScene) inkIn(x0, y0, x1, y1 float32) ui.Rect {
 		W: float32(ink.Dx()) / markScale, H: float32(ink.Dy()) / markScale}
 }
 
-// The last o and the round blue period after it stand on the lower edge of
-// the G's rightmost column, which ends in its fourth row, to the pixel.
+// Measure the whole G, including the three squares in its bottom row.
+// Only the lowercase g descends below the G, the two o's and the period.
 func TestBrandStandsOnOneBaseline(t *testing.T) {
 	s := newMarkScene(t)
 	logo := boxOf(t, s.tt, logoLabel)
 	blue := color.RGBA{G: 0xad, B: 0xd8, A: 0xff}
 	const (
-		cell    = logoSide / markColumns
 		unit    = float32(wordmarkHeight) / 80
 		labelX  = sidePad + rowPad + iconSize + gapLoose
+		firstX  = labelX + (115+64-107)*unit
 		oX      = labelX + (115+211-107)*unit
 		periodX = oX + 33*unit
 	)
@@ -154,14 +154,15 @@ func TestBrandStandsOnOneBaseline(t *testing.T) {
 				}
 				return box
 			}
-			hook := ink(logo.X+logo.W-cell, logo.X+logo.W)
-			o, period := ink(oX-1, oX+1), ink(periodX-2, periodX+3)
-			if o.Max.Y != hook.Max.Y || period.Max.Y != hook.Max.Y {
-				t.Errorf("dark %v at %gx: the last o ends at %d and the period at %d, want both at %d with the hook",
-					dark, scale, o.Max.Y, period.Max.Y, hook.Max.Y)
+			grid := ink(logo.X, logo.X+logo.W)
+			first, last := ink(firstX-1, firstX+1), ink(oX-1, oX+1)
+			period := ink(periodX-2, periodX+3)
+			if first.Max.Y != grid.Max.Y || last.Max.Y != grid.Max.Y || period.Max.Y != grid.Max.Y {
+				t.Errorf("dark %v at %gx: the two o's and period end at %d, %d, %d, want %d at the bottom of the G",
+					dark, scale, first.Max.Y, last.Max.Y, period.Max.Y, grid.Max.Y)
 			}
 			// The letters follow the theme even though the period stays blue.
-			if stroke := img.RGBAAt(int(oX*scale), o.Max.Y-2); (stroke.R > 127) != dark {
+			if stroke := img.RGBAAt(int(oX*scale), last.Max.Y-2); (stroke.R > 127) != dark {
 				t.Errorf("dark %v at %gx: unexpected letter color %v on %v", dark, scale, stroke, ground)
 			}
 			if got := img.RGBAAt(int(periodX*scale), period.Max.Y-period.Dy()/2); got != blue || period.Dx() != period.Dy() {
@@ -185,8 +186,8 @@ func TestBrandLinesUpWithTheActions(t *testing.T) {
 		if off := word.X - label.X; off < -1 || off > 1 || word.X < labelX || word.X+word.W > labelX+wordmarkWidth {
 			t.Errorf("dark %v: the wordmark at %v should start with the label at %v", dark, word, label)
 		}
-		if off := word.Y + word.H/2 - logo.Y - logo.H/2; off < -1 || off > 1 {
-			t.Errorf("dark %v: the wordmark at %v is not on the line of the logo at %v", dark, word, logo)
+		if word.Y+word.H <= logo.Y+logo.H || word.Y+word.H >= next.Y {
+			t.Errorf("dark %v: the g in %v should extend below %v and stop above %v", dark, word, logo, next)
 		}
 	}
 	if above, below := logo.Y-headerHeight, next.Y-logo.Y-logo.H; below-above < brandDrop {

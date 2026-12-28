@@ -41,9 +41,7 @@ var (
 )
 
 // wordmark uses the lettering and the blue period from scripts/desktop-icon.py.
-// Its view box aligns the first letter with the action labels underneath, and
-// the foot of each o and of the period with that of the last square in the
-// fourth row of the G.
+// Its view box aligns the first letter with the action labels underneath.
 var wordmark = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="107 11 280 80">
 <g transform="translate(115 48)" fill="none" stroke="currentColor" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="16" cy="0" r="16"/><path d="M32-16V16C32 33 18 39 3 31"/>
@@ -62,17 +60,20 @@ func twinStrength(phase float64, cell int) float32 {
 }
 
 // brand aligns the G and wordmark with the action icons and their labels.
+// The two o's and the dot sit level with the bottom row of the G.
 func (b *sidebar) brand() {
+	// In a centered row each one-sided margin moves the image half as far.
+	const gridLift, wordDrop = 2, 1 // points
 	ui.Row().Style(style.Height(controlHeight), style.Padding(0, rowPad, brandDrop, rowPad), style.Gap(gapLoose), style.NoShrink(true)).Children(func() {
 		ui.DynamicOn(b.a.anyRunning, func(running bool) {
 			draw := drawIdleMark
 			if running {
 				draw = drawRunningMark
 			}
-			ui.Box().Label("Gotato").Style(style.Width(iconSize), style.Height(iconSize), style.NoShrink(true)).Draw(draw)
+			ui.Box().Label("Gotato").Style(style.Width(iconSize), style.Height(iconSize), style.Margin(0, 0, 2*gridLift, 0), style.NoShrink(true)).Draw(draw)
 		})
 		// An Icon would paint the period in the color of the letters.
-		ui.Image(wordmark).Style(style.Width(wordmarkWidth), style.Height(wordmarkHeight), style.NoShrink(true), style.TextColor(colors.text))
+		ui.Image(wordmark).Style(style.Width(wordmarkWidth), style.Height(wordmarkHeight), style.Margin(2*wordDrop, 0, 0, 0), style.NoShrink(true), style.TextColor(colors.text))
 	})
 }
 

@@ -59,18 +59,22 @@ class DesktopIconTests(unittest.TestCase):
                 _, top, scale, _, dy = map(
                     float, re.findall(r"-?[\d.]+", grid.attrib["transform"])
                 )
-                hook = top + scale * (art.cell_box(3, 4)[1] + art.CELL + dy)
+                bottom = max(
+                    float(cell.attrib["y"]) + float(cell.attrib["height"])
+                    for cell in grid.findall(".//{*}rect")
+                )
+                baseline = top + scale * (bottom + dy)
                 left, center = map(
                     float, re.findall(r"-?[\d.]+", word.attrib["transform"])
                 )
                 o = word.findall("{*}circle")[-1]
                 radius = float(o.attrib["r"]) + float(word.attrib["stroke-width"]) / 2
-                self.assertEqual(center + float(o.attrib["cy"]) + radius, hook)
+                self.assertEqual(center + float(o.attrib["cy"]) + radius, baseline)
                 self.assertEqual(stop.tag, "{http://www.w3.org/2000/svg}circle")
                 x, r = float(stop.attrib["cx"]), float(stop.attrib["r"])
                 self.assertGreater(x - r, left + float(o.attrib["cx"]) + radius)
                 self.assertLessEqual(x + r, float(svg.attrib["width"]))
-                self.assertEqual(float(stop.attrib["cy"]) + r, hook)
+                self.assertEqual(float(stop.attrib["cy"]) + r, baseline)
                 self.assertEqual(stop.attrib["fill"], art.BLUE)
 
     def test_icon_composer_manifest_has_dual_appearances(self) -> None:
