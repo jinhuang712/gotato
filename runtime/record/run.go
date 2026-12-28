@@ -36,13 +36,15 @@ type runTotals struct {
 // count is how many Runs the Record has had, read or not.
 func (t *runTotals) count() int { return t.baseRuns + len(t.runs) }
 
-// forgetOpen makes the open Run history: it is counted, and its record, when
+// forgetOpen makes the imported Run history: it is counted, and its record, when
 // there is one, is dropped. One that has none is counted in baseRuns already.
-func (t *runTotals) forgetOpen() {
+func (t *runTotals) forgetOpen(imported models.RunID) {
 	held := len(t.runs)
-	t.runs = slices.DeleteFunc(t.runs, func(run RunInfo) bool { return run.RunID == t.running && run.Status == core.RunStatusRunning })
+	t.runs = slices.DeleteFunc(t.runs, func(run RunInfo) bool { return run.RunID == imported && run.Status == core.RunStatusRunning })
 	t.baseRuns += held - len(t.runs)
-	t.running = ""
+	if t.running == imported {
+		t.running = ""
+	}
 }
 
 func runStarted(e core.RunStarted) RunInfo {

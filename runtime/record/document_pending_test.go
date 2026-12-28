@@ -307,3 +307,19 @@ func TestStoringARecordKeepsItsOwnRunOpen(t *testing.T) {
 		}
 	}
 }
+
+// A Run begun after import belongs to this Record. Only the imported Run
+// becomes history when the log starts.
+func TestStoringAnImportKeepsTheNewRunAloneOpen(t *testing.T) {
+	t.Parallel()
+	source := record.New()
+	leaveOpen(t, source)
+	rec := throughJSON(t, source)
+	write(t, rec, core.RunStarted{Header: core.NewHeader("", "new", 0)})
+	if _, err := store.CreateWriter(t.Context(), store.NewMemoryStore(), rec, "here"); err != nil {
+		t.Fatal(err)
+	}
+	if got := rec.Snapshot(); got.Running != "new" || got.EarlierRuns != 1 || len(got.Runs) != 1 || got.Runs[0].RunID != "new" {
+		t.Errorf("open = %q, history = %d, runs = %+v", got.Running, got.EarlierRuns, got.Runs)
+	}
+}

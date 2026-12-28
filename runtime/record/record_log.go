@@ -55,9 +55,9 @@ func (s *Record) startLog(instance string) {
 	for _, number := range s.segments.used {
 		s.number(core.SegmentClosed{Header: s.header(), Segment: s.segments.closed[number].Clone()})
 	}
-	if s.importedRun != "" && s.importedRun == s.totals.running {
+	if s.importedRun != "" {
 		// [CONTRACT] a Run of another log is not open in this one, or a Checkpoint or the next claim would write it as one that was.
-		s.totals.forgetOpen()
+		s.totals.forgetOpen(s.importedRun)
 	}
 	s.importedRun = ""
 	waiting := s.notices

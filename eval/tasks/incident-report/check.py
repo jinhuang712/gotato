@@ -13,11 +13,12 @@ WANT = {
 # keep out a part of a date, a time, a version or a longer number.
 START = r"(?<![\w.,:/-])"
 END = r"(?!\w| ?%|[.,:/-]\d| (?:minutes?|seconds?|orders?|requests?)\b)"
+QUALIFIER = r"(?:only |just |a maximum of )?"
 POOL_SIZE = "|".join([
     r"size[ =:|(]*20" + END,
-    r"(?:pool|size)(?: was)?(?: lowered| reduced| cut| set)? (?:of|was|is|to|at) (?:only |just )?20" + END,
-    START + r"50(?: connections)?(?: down)? ?(?:to|->|→|\|) ?20" + END,
-    START + r"20(?: (?:database |db )?connections|[-‑]connection)\b",
+    r"(?:pool|size)(?: was)?(?: lowered| reduced| cut| set)? (?:of|was|is|to|at) " + QUALIFIER + "20" + END,
+    START + r"50(?: connections)?(?: down)? ?(?:to|->|→|\|) ?" + QUALIFIER + "20" + END,
+    START + r"20(?: (?:database |db )?connections| slots|[-‑]connection)\b",
 ])
 
 try:

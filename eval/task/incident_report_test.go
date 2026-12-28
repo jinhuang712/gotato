@@ -32,6 +32,9 @@ func TestIncidentReportWantsThePoolSize(t *testing.T) {
 	const missing = "FAIL: cause lacks ['20']"
 	for name, tc := range map[string]struct{ cause, want string }{
 		"from 50 to 20":   {"On 2026-03-14 v4.2.0 lowered the pool size from 50 to 20.", "OK"},
+		"only 20":         {"In v4.2.0 the pool went from 50 to only 20.", "OK"},
+		"maximum":         {"In v4.2.0 the pool went from 50 to a maximum of 20.", "OK"},
+		"slots":           {"v4.2.0 left the pool with 20 slots.", "OK"},
 		"pool cut to 20":  {"v4.2.0 cut the pool to 20, so orders failed.", "OK"},
 		"pool of 20":      {"v4.2.0 left a pool of 20, too few for the load.", "OK"},
 		"log line":        {"After v4.2.0: `db pool exhausted (size=20, waiting=37)`.", "OK"},
