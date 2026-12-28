@@ -53,7 +53,7 @@ func TestSpawnWaitParallelAndProgress(t *testing.T) {
 
 	ws := t.TempDir()
 	parent := r.create(ws)
-	progress := collectSpawnProgress(t, r, parent.ID)
+	progress := collectToolProgress(t, r, parent.ID)
 	if status, code := r.prompt(parent.ID, contract.Prompt{Text: "parent-go"}); status != http.StatusAccepted {
 		t.Fatalf("prompt = %d %s", status, code)
 	}
@@ -102,7 +102,7 @@ func waitBarrier(ctx context.Context, inFlight, peak *atomic.Int32, arrived chan
 	}
 }
 
-func collectSpawnProgress(t *testing.T, r *rig, sessionID string) func() string {
+func collectToolProgress(t *testing.T, r *rig, sessionID string) func() string {
 	t.Helper()
 	sub, err := r.h.Runner().SubscribeInstance(t.Context(), core.SubscribeBuffer(256))
 	if err != nil {

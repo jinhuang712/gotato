@@ -65,8 +65,9 @@ func (r *rig) providerOf(id string) contract.ProviderModels {
 func captureLog(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	var buf bytes.Buffer
+	previous := log.Writer()
 	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	t.Cleanup(func() { log.SetOutput(previous) })
 	return &buf
 }
 
@@ -74,7 +75,7 @@ func captureLog(t *testing.T) *bytes.Buffer {
 // file's other lines and its mode; removing it disconnects the provider.
 // No answer and no log line holds the key.
 func TestAKeySavedThroughTheDaemon(t *testing.T) {
-	t.Parallel()
+	// [CONCURRENCY] Capturing the process log must not overlap other tests that write to it.
 	logged := captureLog(t)
 	r, dir := keyRig(t, &keys{})
 	writeFile(t, dir, contract.KeyFile, "# mine\nOTHER_KEY=x\n")
