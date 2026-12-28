@@ -2,9 +2,13 @@ package harness
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
+	"github.com/jinhuang712/gotato/runtime/host"
 )
 
 // isHumanStopped reports whether a person stopped the Session and wrote nothing
@@ -20,11 +24,18 @@ func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 }
 
 // abortSession answers POST RuntimeRouteAbort in place of the runtime, which
-// knows no Run that is only reserved here, and records the person's stop.
+// knows no Run that is only reserved here, and records the person's stop. It
+// answers a success only once the store has the stop. One that the store did not
+// take ends the work all the same and holds here, and the person may repeat it
+// with no Run left to end, until something they write takes it back.
 func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 	id, refused := r.PathValue("id"), false
 	defer h.sessions.beginAbort(id)()
-	if h.isAdmitted(id) {
+	// [CONCURRENCY] asked once no Run can be reserved any more, so what the person wrote since the last stop has taken that back.
+	owed := h.sessions.owesStop(id)
+	noted := owed || h.isAdmitted(id)
+	var unstored, err error
+	if noted {
 		// [LIVENESS] The Run that would reply ends here, so its askers do not sit out the timeout.
 		h.waits.abandon(id, "that session was stopped by the user")
 		// [CONTRACT] Record human stop before aborting so RunEnded reconciliation cannot auto-wake the Session.
@@ -32,16 +43,33 @@ func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
 		h.sessions.note(id, stop)
 		// [CONCURRENCY] a Run that is only reserved is refused before the stop is stored, or it could start after that and store that the last stop is over.
 		refused = h.sessions.noteStop(id, errStoppedAtStart)
-		h.flushPending(id, stop)
+		unstored = h.flushPending(id, stop)
 	}
 	h.settle(r.Context(), id)
 	if !refused {
-		if err := h.stopWork(r.Context(), id, errStoppedAtStart); err != nil {
-			WriteError(w, err)
-			return
-		}
+		// [LIVENESS] a Client that went away while the stop was stored does not leave the Run going.
+		ctx, cancel := detached(r.Context())
+		defer cancel()
+		err = h.stopWork(ctx, id, errStoppedAtStart)
+	}
+	noRun := errors.Is(err, host.ErrNoRun)
+	switch {
+	case unstored != nil && (err == nil || noRun), noted && models.IsCode(err, models.CodeStoreFailure):
+		WriteError(w, stopNotStored(errors.Join(unstored, err)))
+		return
+	case err != nil && (!owed || !noRun):
+		WriteError(w, err)
+		return
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
+}
+
+// stopNotStored is the answer to a stop that the store did not take, for cause.
+func stopNotStored(cause error) error {
+	failure := models.ErrorOf(models.CodeStoreFailure, "the store failed as the stop was made, which is to be repeated")
+	failure.Retryable = true
+	// [FAILURE-CLASS] the cause is told as text: its own marks, such as not_run, would say that nothing was stopped.
+	return fmt.Errorf("%w: %s", failure, cause.Error())
 }
 
 // personWrote lets a Session act on its own again, and those that go with it, as

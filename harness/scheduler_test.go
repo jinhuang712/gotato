@@ -255,12 +255,18 @@ func TestKeepMCPOffWritesOnlyWhatChanges(t *testing.T) {
 	if err := os.Chtimes(s.book.Path, old, old); err != nil {
 		t.Fatal(err)
 	}
-	s.keepMCPOff("p", []string{"fix"})
-	s.keepMCPOff("none", []string{"more"})
+	keep := func(parent string, off ...string) {
+		t.Helper()
+		if err := s.keepMCPOff(parent, off); err != nil {
+			t.Fatal(err)
+		}
+	}
+	keep("p", "fix")
+	keep("none", "more")
 	if info, err := os.Stat(s.book.Path); err != nil || !info.ModTime().Equal(old) {
 		t.Errorf("the file was written with nothing changed: %v", err)
 	}
-	s.keepMCPOff("p", []string{"late", "more"})
+	keep("p", "late", "more")
 	stored, err := s.book.Read()
 	if err != nil {
 		t.Fatal(err)
@@ -289,7 +295,9 @@ func TestAFiringCopiedBeforeTheDeleteHasWhatTheDeleteKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	copied := *items[info.ID]
-	s.keepMCPOff("gone", []string{"late", "more"})
+	if err := s.keepMCPOff("gone", []string{"late", "more"}); err != nil {
+		t.Fatal(err)
+	}
 	fires := func() []string {
 		t.Helper()
 		launch, err := r.h.scheduledLaunch(copied)

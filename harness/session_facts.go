@@ -287,6 +287,14 @@ func (b *sessionBook) pruneLocked(keepID string) {
 	}
 }
 
+// owesStop reports whether a person's stop of the Session waits to be stored.
+func (b *sessionBook) owesStop(id string) (owed bool) {
+	b.read(id, func(e *sessionEntry) {
+		owed = e.facts != nil && e.facts.unstored[contract.SessionHumanStopped] == metadataTrue
+	})
+	return owed
+}
+
 // unstored returns, by Session, the facts that no write has stored whole.
 func (b *sessionBook) unstored() map[string]facts {
 	b.mu.Lock()

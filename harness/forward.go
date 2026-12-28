@@ -153,9 +153,14 @@ func (h *Harness) remoteWriterAddress(ctx context.Context, id string) (string, e
 
 // writeNotWriter answers 409 not_writer as the runtime's HTTP API does.
 func writeNotWriter(w http.ResponseWriter, address string) {
-	WriteError(w, &models.RuntimeError{
-		Code: host.CodeNotWriter, Message: "another instance is writing this session", NotRun: true, Retryable: true,
+	WriteError(w, notWriter(address, "another instance is writing this session"))
+}
+
+// notWriter refuses a request that the Instance at address has to serve, for why.
+func notWriter(address, why string) *models.RuntimeError {
+	return &models.RuntimeError{
+		Code: host.CodeNotWriter, Message: why, NotRun: true, Retryable: true,
 		// [CONTRACT] host.WriterOf reads the address of the writer here.
 		Details: map[string]string{"writer": address},
-	})
+	}
 }

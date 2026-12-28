@@ -25,8 +25,12 @@ type peers struct {
 	mu sync.Mutex
 	// at holds the Sessions that run in another Daemon, by ID.
 	at map[string]peerRun
-	// daemons are the sockets of the other Daemons, by the last look.
-	daemons map[string]bool
+	// daemons are the sockets of the other Daemons, by the last look, and dead those
+	// that nobody listened on. Both are nil before the first look.
+	daemons, dead map[string]bool
+	// visited is when a Daemon that no look has found asked this one what it runs, and
+	// zero without one.
+	visited time.Time
 	// tasks counts the background tasks that run in the other Daemons.
 	tasks int
 	// streams are the Session streams open here for Clients.
@@ -42,6 +46,46 @@ type peerRun struct {
 	// byPerson says a person paused it with the helpers it depends on
 	// (contract.Status.Paused).
 	byPerson bool
+}
+
+// visitLapse is how long after its last question a Daemon that no look has found
+// counts as gone. One that is there asks at each of its own looks.
+const visitLapse = 2 * lookEvery
+
+// visit notes that another Daemon asked this one what it runs.
+func (p *peers) visit() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.visited = time.Now()
+}
+
+// take keeps what a look found in place of what the last one did, and returns the
+// Daemons that were there since the last one, by socket: those that it found, and
+// one that came after it and is gone again. That one left a dead socket when it was
+// killed. When it ended by itself, all that tells of it is that it asked this Daemon
+// what it runs, as each does once it starts, and it has no socket here.
+// [LIMITATION] beside another Daemon that asks too, one that ended by itself unseen is not told apart. What it left is found as a Run of the parent ends.
+func (p *peers) take(found peerLook) (were map[string]bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	first, alone := p.daemons == nil, len(p.daemons) == 0 && !found.answers
+	were = map[string]bool{}
+	maps.Copy(were, p.daemons)
+	for socket := range found.dead {
+		// The look for reports that this Daemon starts with comes after its first look at the others.
+		if !first && !p.dead[socket] {
+			were[socket] = true
+		}
+	}
+	lapsed := !p.visited.IsZero() && time.Since(p.visited) >= visitLapse
+	if lapsed && alone && len(were) == 0 {
+		were[""] = true
+	}
+	if lapsed || !alone || len(were) > 0 {
+		p.visited = time.Time{}
+	}
+	p.at, p.tasks, p.daemons, p.dead = found.at, found.tasks, found.daemons, found.dead
+	return were
 }
 
 // any reports whether another Daemon is there, by the last look.
@@ -114,13 +158,11 @@ func (h *Harness) look(ctx context.Context) {
 	p.looking.Lock()
 	defer p.looking.Unlock()
 	p.mu.Lock()
-	before, tasksBefore, daemonsBefore := p.at, p.tasks, p.daemons
+	before, tasksBefore := p.at, p.tasks
 	p.mu.Unlock()
 	found := h.askPeers(ctx, before)
 	at, tasks := found.at, found.tasks
-	p.mu.Lock()
-	p.at, p.tasks, p.daemons = at, tasks, found.daemons
-	p.mu.Unlock()
+	were := p.take(found)
 	h.sched.leftToYounger.Store(found.younger)
 	if len(found.daemons) > 0 {
 		// A schedule made in one Daemon runs in the younger one, which learns of it from the file alone.
@@ -131,7 +173,7 @@ func (h *Harness) look(ctx context.Context) {
 			h.sessions.unsettle(id)
 		}
 	}
-	h.takeOverReports(daemonsBefore, found.daemons)
+	h.takeOverReports(were, found.daemons)
 	// Every look moves them, also one that changed nothing: a stream may have opened by the look before.
 	h.moveStreams()
 	if !maps.Equal(before, at) {

@@ -111,8 +111,12 @@ func (h *Harness) withSessionProfile(next http.Handler) http.Handler {
 	})
 }
 
-// status answers GET RouteStatus.
-func (h *Harness) status(w http.ResponseWriter, _ *http.Request) {
+// status answers GET RouteStatus. Of the Clients only another Daemon asks as one
+// that forwards.
+func (h *Harness) status(w http.ResponseWriter, r *http.Request) {
+	if isForwarded(r) {
+		h.peers.visit()
+	}
 	WriteJSON(w, http.StatusOK, contract.Status{
 		PID:        os.Getpid(),
 		Version:    h.cfg.Version,

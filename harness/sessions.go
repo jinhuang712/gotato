@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/models"
@@ -161,29 +162,72 @@ func (h *Harness) collectSessionPage(ctx context.Context, filter sessionPageFilt
 	return list, nil
 }
 
+// maxListWalks bounds how often allSessions goes back to the head of a list that
+// was written to meanwhile.
+const maxListWalks = 5
+
+// errListMoves ends a look at every Session that found no moment to end at.
+var errListMoves = errors.New("harness: the sessions are written to faster than they are listed")
+
 // allSessions visits every stored Session: those of a desk in one page, and those
 // of a shared store across pages. A page that cannot be read ends the walk with
 // its error, so nobody takes a part for the whole.
+//
+// A Session that is written to between two pages moves to the head of the list and
+// may be on neither page, so the head is read again, down to where it stood as the
+// walk began. A Session may thus come twice, the second time as it is by then.
+// [LIMITATION] the head goes by the clocks of those who write: a Session that an Instance whose clock is behind wrote to is passed over when it lands below the page that is read again, and so is one that is written to in both of two walks, first at the very time of the head.
 func (h *Harness) allSessions(ctx context.Context) iter.Seq2[record.Info, error] {
 	return func(yield func(record.Info, error) bool) {
-		query := store.ListQuery{Limit: listLimit}
+		limit := listLimit
 		if !h.shared {
-			// [DATA-LOSS] a Session written between two pages may be in neither, and the store of a desk looks at all of them for each page anyway.
-			query.Limit = math.MaxInt
+			// The store of a desk looks at all of them for each page anyway.
+			limit = math.MaxInt
 		}
-		for more := true; more; more = query.Cursor != "" {
-			page, err := h.runner.Sessions(ctx, query)
-			if err != nil {
-				yield(record.Info{}, err)
+		var since time.Time
+		for range maxListWalks {
+			newest, pages, over := h.walkSessions(ctx, limit, since, yield)
+			// One page is the list at one moment. More of them are settled when nothing was written to since the walk before began, which read as far down.
+			if over || pages == 1 || !since.IsZero() && !newest.After(since) {
 				return
 			}
-			stopped := slices.ContainsFunc(page.Infos, func(info record.Info) bool { return !yield(info, nil) })
-			if stopped {
-				return
-			}
-			query.Cursor = page.Next
+			since = newest
 		}
+		// [LIVENESS] a list that never stands still is not walked for good.
+		yield(record.Info{}, errListMoves)
 	}
+}
+
+// walkSessions visits the pages of the list from its head to the one that holds a
+// Session last written to before since, or to the end. It returns when the Session
+// at the head was written to and how many pages there were, and reports over when
+// a page could not be read, which yield was told, or yield wants no more.
+func (h *Harness) walkSessions(ctx context.Context, limit int, since time.Time, yield func(record.Info, error) bool) (newest time.Time, pages int, over bool) {
+	query := store.ListQuery{Limit: limit}
+	for {
+		page, err := h.runner.Sessions(ctx, query)
+		if err != nil {
+			yield(record.Info{}, err)
+			return newest, pages, true
+		}
+		pages++
+		if pages == 1 && len(page.Infos) > 0 {
+			newest = page.Infos[0].UpdatedAt
+		}
+		if slices.ContainsFunc(page.Infos, func(info record.Info) bool { return !yield(info, nil) }) {
+			return newest, pages, true
+		}
+		if endOfWalk(page, since) {
+			return newest, pages, false
+		}
+		query.Cursor = page.Next
+	}
+}
+
+// endOfWalk reports whether the list ended or this page has passed the
+// previous head. Read through ties so a move at the same time is visible.
+func endOfWalk(page store.ListPage, since time.Time) bool {
+	return page.Next == "" || len(page.Infos) > 0 && page.Infos[len(page.Infos)-1].UpdatedAt.Before(since)
 }
 
 func parseListQuery(r *http.Request) (store.ListQuery, error) {

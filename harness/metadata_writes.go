@@ -25,20 +25,22 @@ func (h *Harness) change(id string, update map[string]string) error {
 // left that came up meanwhile.
 func (h *Harness) keep(id string, update map[string]string) {
 	h.sessions.note(id, update)
-	h.flushPending(id, update)
+	_ = h.flushPending(id, update)
 }
 
-// flushPending persists the latest pending values. The supplied update is the
-// fallback for a Session whose facts have not been loaded.
-func (h *Harness) flushPending(id string, update map[string]string) {
+// flushPending persists the latest pending values, or says why the store did not
+// take them. The supplied update is the fallback for a Session whose facts have
+// not been loaded.
+func (h *Harness) flushPending(id string, update map[string]string) error {
 	defer h.storing.Lock(id)()
 	for update = h.sessions.startWrite(id, update); len(update) > 0; update = h.sessions.startWrite(id, nil) {
 		err := h.writeMetadata(id, update)
 		h.sessions.endWrite(id, update, err)
 		if err != nil {
-			return
+			return err
 		}
 	}
+	return nil
 }
 
 // storeAllLeft tries once more to write what the store did not take of every

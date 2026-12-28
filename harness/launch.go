@@ -174,7 +174,7 @@ func (l *launchTask) run() {
 func (h *Harness) admitted(id string, run plannedRun, update map[string]string) {
 	if h.sessions.settle(id, joined(update, map[string]string{contract.SessionAgent: run.agent}), run.facts.unstored) {
 		// [DATA-LOSS] the Run may have finished its last flush before its admission was observed.
-		h.work.Go(func() { h.flushPending(id, nil) })
+		h.work.Go(func() { _ = h.flushPending(id, nil) })
 	}
 	h.sessions.changeFacts(id, func(f *facts) { f.ran = true })
 	h.hub.send(contract.NoticeSessions)

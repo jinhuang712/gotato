@@ -75,9 +75,16 @@ func (h *Harness) helpersUnder(ctx context.Context, id string) ([]record.Info, e
 		if err != nil {
 			return nil, err
 		}
-		if helper := readMetadata(info.Metadata); helper.isHelper() {
-			children[helper.parent] = append(children[helper.parent], info)
+		helper := readMetadata(info.Metadata)
+		if helper.parent == "" {
+			continue
 		}
+		// One that comes twice counts as it was the last time, and may have been detached since.
+		siblings := slices.DeleteFunc(children[helper.parent], func(known record.Info) bool { return known.ID == info.ID })
+		if helper.isHelper() {
+			siblings = append(siblings, info)
+		}
+		children[helper.parent] = siblings
 	}
 	var found []record.Info
 	for next := []string{id}; len(next) > 0; next = next[1:] {

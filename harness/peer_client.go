@@ -26,10 +26,13 @@ const askTimeout = time.Second
 const stopAskTimeout = processgroup.StopLimit + askTimeout
 
 // peerLook is what a look found: the Sessions and the count of background tasks
-// that run in the other Daemons, the sockets of those, and whether one is younger.
+// that run in the other Daemons, the sockets of those, those nobody listens on,
+// whether anybody at all answers on one, and whether one Daemon is younger.
 type peerLook struct {
 	at      map[string]peerRun
 	daemons map[string]bool
+	dead    map[string]bool
+	answers bool
 	tasks   int
 	younger bool
 }
@@ -37,10 +40,13 @@ type peerLook struct {
 // askPeers asks each other Daemon what it runs. before is what the last look
 // found.
 func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) peerLook {
-	found := peerLook{at: map[string]peerRun{}, daemons: map[string]bool{}}
+	found := peerLook{at: map[string]peerRun{}, daemons: map[string]bool{}, dead: map[string]bool{}}
 	for _, socket := range h.cfg.Peers() {
 		status, err := statusOf(ctx, socket)
+		found.answers = found.answers || !isGone(err)
 		switch {
+		case isGone(err):
+			found.dead[socket] = true
 		case err == nil && status.DataDir == h.cfg.DataDir:
 			found.daemons[socket] = true
 			found.younger = found.younger || !status.Draining && status.StartedAt.After(h.started)
@@ -51,7 +57,7 @@ func (h *Harness) askPeers(ctx context.Context, before map[string]peerRun) peerL
 					byPerson: slices.Contains(status.Paused, session.ID),
 				}
 			}
-		case err != nil && !isGone(err):
+		case err != nil:
 			found.daemons[socket] = true
 			// [LIVENESS] a Daemon that is slow once keeps its Sessions, so their streams do not move back and forth.
 			maps.Copy(found.at, runsOn(before, socket))

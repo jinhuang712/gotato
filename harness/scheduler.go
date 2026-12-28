@@ -174,8 +174,8 @@ func (s *scheduler) cancelForParent(parentID string) {
 
 // keepMCPOff gives the schedules that outlive the Session parentID the MCP
 // servers that are off for it. No Client sees them, so it sends no notice.
-func (s *scheduler) keepMCPOff(parentID string, off []string) {
-	s.edit("the schedules of "+parentID+" do not know its MCP servers", func(items schedule.Items) (changed bool) {
+func (s *scheduler) keepMCPOff(parentID string, off []string) error {
+	return s.book.Change(func(items schedule.Items) (changed bool) {
 		for _, item := range items {
 			if item.ParentSession != parentID || item.Mode == contract.SpawnModeNotify || slices.Equal(item.MCPOff, off) {
 				continue

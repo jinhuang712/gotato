@@ -134,7 +134,7 @@ func (h *Harness) giveUnread(parentID string) {
 			lookFor = ""
 		}
 		h.reconcilePendingNotifies(lookFor)
-		// [DATA-LOSS] a helper written to between two pages of a shared store is in neither, so a look that came to its end may have passed over one that is owed.
+		// [DATA-LOSS] a look at a shared store that came to its end may have passed over one that is owed (allSessions).
 		left, _ = h.reports.unread(parentID)
 	}
 	for _, one := range left {

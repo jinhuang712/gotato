@@ -1,7 +1,9 @@
 package harness
 
 import (
+	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"time"
 
@@ -38,12 +40,22 @@ func (h *Harness) scheduleSpawn(req spawnLaunch) models.ToolResult {
 	return textToolResult(text, map[string]string{contract.MetaScheduleID: info.ID, contract.MetaSpawnMode: info.Mode})
 }
 
+// errNobodyToNotify refuses a tick of a schedule that reports to a Session that is
+// gone.
+var errNobodyToNotify = errors.New("harness: the session that the schedule reports to is gone")
+
 // runScheduled runs one tick of a schedule, for which the caller holds a slot.
 func (h *Harness) runScheduled(entry schedule.Entry) {
 	childID, handle, err := h.launchScheduled(entry)
 	switch {
 	case err == nil:
 		h.awaitScheduledOutcome(entry, childID, handle)
+		return
+	case errors.Is(err, errNobodyToNotify):
+		// [OWNERSHIP] an Instance that keeps its schedules for itself hears of no delete made elsewhere, so the schedule is canceled here as that delete would have.
+		if err := h.sched.cancel(entry.ID); err != nil && !isNotFound(err) {
+			log.Printf("harness: the schedule %s of a session that is gone stays: %v", entry.ID, err)
+		}
 		return
 	case h.isDraining():
 		h.sched.giveBack(entry)
@@ -72,15 +84,33 @@ func (h *Harness) launchScheduled(entry schedule.Entry) (childID string, handle 
 	if err != nil {
 		return "", nil, err
 	}
+	// [CONCURRENCY] a delete looks for helpers again once the parent is gone, so it finds this one, or this one finds the parent gone.
+	if err := h.checkNotified(entry); err != nil {
+		_ = h.runner.DeleteSession(h.ctx, child.ID)
+		return "", nil, err
+	}
 	if handle, err = h.startChild(h.ctx, child.ID, req, nil); err != nil {
 		return "", nil, err
 	}
 	return child.ID, handle, nil
 }
 
+// checkNotified fails with errNobodyToNotify when the Session that the schedule
+// reports to is gone, and as the store does when it does not tell.
+func (h *Harness) checkNotified(entry schedule.Entry) error {
+	if entry.Mode != contract.SpawnModeNotify || entry.ParentSession == "" {
+		return nil
+	}
+	_, err := h.openRecord(h.ctx, entry.ParentSession)
+	if isNotFound(err) {
+		return errNobodyToNotify
+	}
+	return err
+}
+
 // scheduledLaunch is the spawn of a tick, with what its parent has now. It fails
-// when that cannot be read, and takes what the entry kept once the parent is
-// gone.
+// when that cannot be read. Once the parent is gone it takes what the entry kept,
+// and fails with errNobodyToNotify for one that reports to it.
 func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 	ctxMode := contract.SpawnContextFresh
 	caller := facts{
@@ -90,6 +120,8 @@ func (h *Harness) scheduledLaunch(entry schedule.Entry) (spawnLaunch, error) {
 	parent, err := h.factsNow(h.ctx, entry.ParentSession)
 	switch {
 	case entry.ParentSession == "":
+	case isNotFound(err) && entry.Mode == contract.SpawnModeNotify:
+		return spawnLaunch{}, errNobodyToNotify
 	case isNotFound(err):
 		// [CONCURRENCY] a delete after entry was copied gave the schedule the parent's last switches before the parent went.
 		if caller.mcpOff, err = h.sched.keptMCPOff(entry); err != nil {
