@@ -109,6 +109,38 @@ func TestEveryKindDecodesToItsType(t *testing.T) {
 	}
 }
 
+// A message_queued that v0.3.10 stored names its message by a message_id of its
+// own. The ID is read into the Message, unless the Message has one, and an
+// Event is written with the Message alone.
+func TestAQueuedMessageKeepsItsIDFromAnEarlierVersion(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, data string
+		want       models.Message
+	}{
+		{"legacy", `{"kind":"message_queued","number":4,"run_id":"r1","message_id":"m1","source":"steer"}`, models.Message{ID: "m1"}},
+		{"current", `{"kind":"message_queued","number":4,"run_id":"r1","message":{"id":"m2","role":"user"},"source":"steer"}`, models.Message{ID: "m2", Role: models.RoleUser}},
+		{"both", `{"kind":"message_queued","number":4,"run_id":"r1","message_id":"m1","message":{"id":"m2","role":"user"},"source":"steer"}`, models.Message{ID: "m2", Role: models.RoleUser}},
+	} {
+		event, err := UnmarshalEvent([]byte(tc.data))
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		header := Header{Number: 4, RunID: "r1"}
+		want := MessageQueued{Header: header, Message: tc.want, Source: MessageSourceSteer}
+		if !reflect.DeepEqual(event, Event(want)) {
+			t.Errorf("%s: event = %#v, want %#v", tc.name, event, want)
+		}
+		again, err := MarshalEvent(event)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if strings.Contains(string(again), `"message_id"`) || !strings.Contains(string(again), `"message":{"id":"`+string(tc.want.ID)+`"`) {
+			t.Errorf("%s: written again as %s, want the Message alone", tc.name, again)
+		}
+	}
+}
+
 // A kind this version does not know is kept, not refused.
 func TestUnknownKindIsKept(t *testing.T) {
 	t.Parallel()

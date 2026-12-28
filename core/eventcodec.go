@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
+	"github.com/jinhuang712/gotato/models"
 )
 
 // MarshalEvent encodes any Event as one flat JSON object whose "kind" names its
@@ -48,6 +50,25 @@ func decodeAs[E Event](data []byte) (Event, error) {
 	var event E
 	if err := json.Unmarshal(data, &event); err != nil {
 		return nil, fmt.Errorf("gotato: decode Event: %w", err)
+	}
+	return event, nil
+}
+
+// decodeMessageQueued decodes a MessageQueued. v0.3.10 stored the ID of the
+// message in a message_id of its own, and no Message.
+func decodeMessageQueued(data []byte) (Event, error) {
+	var stored struct {
+		MessageQueued
+
+		MessageID models.MessageID `json:"message_id"`
+	}
+	if err := json.Unmarshal(data, &stored); err != nil {
+		return nil, fmt.Errorf("gotato: decode Event: %w", err)
+	}
+	event := stored.MessageQueued
+	// [DATA-LOSS] a queued message without its ID never pairs with its message_committed, so a takeover reports a delivered message as dropped.
+	if event.Message.ID == "" {
+		event.Message.ID = stored.MessageID
 	}
 	return event, nil
 }

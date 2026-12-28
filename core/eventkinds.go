@@ -509,7 +509,7 @@ var eventDecoders = map[EventKind]func([]byte) (Event, error){
 	EventKindToolProgress:        decodeAs[ToolProgress],
 	EventKindToolResultCommitted: decodeAs[ToolResultCommitted],
 	EventKindToolResultSpilled:   decodeAs[ToolResultSpilled],
-	EventKindMessageQueued:       decodeAs[MessageQueued],
+	EventKindMessageQueued:       decodeMessageQueued,
 	EventKindMessageCommitted:    decodeAs[MessageCommitted],
 	EventKindMessageDropped:      decodeAs[MessageDropped],
 	EventKindNoticeQueued:        decodeAs[NoticeQueued],
