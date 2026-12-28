@@ -12,16 +12,16 @@ import (
 // menuLabels are the labels of the entries of the menu that shows, as
 // assistive technology reads them, in their order; nil while no menu shows.
 func menuLabels(tt *ui.Tester) []string {
-	nodes := tt.Access().Nodes
+	nodes := tt.AccessAll()
 	var out []string
-	for at, node := range nodes {
+	for _, node := range nodes {
 		if node.Role != ui.RoleMenu {
 			continue
 		}
 		out = []string{}
 		for _, child := range nodes {
-			if child.Parent == at && (child.Role == ui.RoleMenuItem || child.Role == ui.RoleMenuItemRadio) {
-				out = append(out, child.Label)
+			if child.ParentID == node.ID && (child.Role == ui.RoleMenuItem || child.Role == ui.RoleMenuItemRadio) {
+				out = append(out, child.Name)
 			}
 		}
 	}
@@ -86,11 +86,11 @@ func TestEveryMenuHasOneLetterForEachEntry(t *testing.T) {
 func TestTheSizesOfACardAreRadioEntries(t *testing.T) {
 	tt := sceneNamed(t, "file").open(t)
 	var radios, checked []string
-	for _, node := range tt.Access().Nodes {
+	for _, node := range tt.AccessAll() {
 		if node.Role == ui.RoleMenuItemRadio {
-			radios = append(radios, node.Label)
-			if tt.Checked(node.Label) {
-				checked = append(checked, node.Label)
+			radios = append(radios, node.Name)
+			if tt.Checked(node.Name) {
+				checked = append(checked, node.Name)
 			}
 		}
 	}

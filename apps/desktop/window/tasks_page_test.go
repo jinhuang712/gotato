@@ -451,9 +451,9 @@ func TestAFullLogFadesWhereItGoesOn(t *testing.T) {
 	p.clicks("Full log")
 	p.waits("the last row")
 	var box ui.Rect
-	for _, n := range p.tt.Access().Nodes {
-		if r := n.Bounds; n.Label == "Output" && float32(r.H) > box.H {
-			box = ui.Rect{X: float32(r.X), Y: float32(r.Y), W: float32(r.W), H: float32(r.H)}
+	for _, a := range p.tt.AccessAll() {
+		if a.Name == "Output" && a.UnclippedBounds.H > box.H {
+			box = a.UnclippedBounds
 		}
 	}
 	// ink is how far the text stands out from its ground over one row from y.

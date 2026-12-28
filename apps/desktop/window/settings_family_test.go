@@ -10,17 +10,17 @@ func TestTheFirstHeadingsOfSettingsStandAlike(t *testing.T) {
 		t.Helper()
 		r.app.panes.showPage(page)
 		settle(r.tt)
-		var title float64
-		for _, info := range r.tt.Access().Nodes {
-			if title == 0 && info.Label == name && info.Bounds.X > 200 {
-				title = info.Bounds.Y + info.Bounds.H
+		var title float32
+		for _, info := range r.tt.AccessAll() {
+			if at := info.UnclippedBounds; title == 0 && info.Name == name && at.X > 200 {
+				title = at.Y + at.H
 			}
 		}
 		box, ok := r.tt.Find(head)
 		if !ok || title == 0 {
 			t.Fatalf("no %q under %q in %q", head, name, r.tt.Texts())
 		}
-		return box.Y - float32(title)
+		return box.Y - title
 	}
 	models, keys := gap(pageModels, "Models", "Providers"), gap(pageKeymap, "Keymap", "Composer")
 	if models != keys {

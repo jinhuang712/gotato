@@ -232,13 +232,14 @@ func TestTheMoreMenuLinesUpWithItsButton(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Frame()
-	var button, panel float64
-	for _, node := range r.tt.Access().Nodes {
+	var button, panel float32
+	for _, node := range r.tt.AccessAll() {
+		end := node.UnclippedBounds.X + node.UnclippedBounds.W
 		switch {
 		case node.Role == ui.RoleMenu:
-			panel = node.Bounds.X + node.Bounds.W
-		case node.Label == "More":
-			button = node.Bounds.X + node.Bounds.W
+			panel = end
+		case node.Name == "More":
+			button = end
 		}
 	}
 	if button == 0 || panel != button {
