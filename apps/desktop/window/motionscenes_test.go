@@ -18,7 +18,6 @@ func coreScenes() []scene {
 		{name: "reply-streams", make: replyStreamsScene},
 		{name: "card-arrives", make: cardArrivesScene},
 		{name: "brief-roll", make: briefRollScene},
-		{name: "live-pulse", make: livePulseScene, lasts: markPeriod},
 		{name: "sidebar", make: sidebarScene},
 		{name: "composer-moves", make: composerMovesScene},
 		{name: "button", make: buttonScene},
@@ -122,17 +121,6 @@ func briefRollScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
 	ring := workRing(t, r.tt)
 	cut := ui.Rect{X: float32(ring.Min.X / snapScale), Y: float32(ring.Min.Y / snapScale), W: float32(ring.Dx() / snapScale), H: float32(ring.Dy() / snapScale)}
 	return r.tt, cut, func(func(int)) { r.playUntil(startedCall("c4")) }
-}
-
-// livePulseScene is the live line of a Run that just started.
-func livePulseScene(t *testing.T) (*ui.Tester, ui.Rect, func(func(int))) {
-	t.Helper()
-	r := newRig(t)
-	r.alone()
-	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
-	r.running()
-	settle(r.tt)
-	return r.tt, streamCut, func(func(int)) {}
 }
 
 // sidebarScene hides the sidebar and brings it back.

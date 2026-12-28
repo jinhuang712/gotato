@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"time"
 
 	"github.com/egoist/mygo/style"
@@ -13,8 +14,7 @@ import (
 const (
 	// workGap is the room between two lines of work.
 	workGap = 2
-	// partedTall is how thick the hairline between the work and the reply
-	// under it is, and partedOver the room over it.
+	// The live header and the end of a fold use the same hairline.
 	partedTall = 1
 	partedOver = 2 * workGap
 )
@@ -51,7 +51,12 @@ func (a *App) workFold(v *streamView, key string, row func() streamRow) {
 	rolls := func() bool { return live() && a.detail() == detailBrief && !cv.open.Has(key) }
 	open := func() bool { return (live() && !rolls()) || cv.open.Has(key) }
 	cv.fold(key, open, func(shown *ui.Animated) {
-		ui.Show(live, func() { a.workingLine(cv, key, shown) }, func() {
+		ui.Show(live, func() {
+			// Draw inside the header so the rule takes no height from the conversation.
+			ui.Column().Style(style.Height(toolRow), style.BorderWidth(0, 0, partedTall, 0), style.BorderColor(colors.line)).Children(func() {
+				a.workingLine(cv, key, shown)
+			})
+		}, func() {
 			a.besideRules(row, func() { workedLine(cv, key, row, shown) })
 		})
 		a.briefLine(v, key, row)
@@ -117,17 +122,24 @@ func (a *App) workingLine(cv *conversation, key string, shown *ui.Animated) {
 	}, func() { a.working(cv) })
 }
 
-// working builds the line over live work: the Run goes on, and the line
-// says for how long.
+// working keeps the elapsed time beside the status. It measures the whole
+// Run, including time spent compacting or waiting for the provider.
 func (a *App) working(cv *conversation) {
-	run := cv.run
-	ui.Row().Style(style.Height(toolRow), style.Gap(gapLoose)).Children(func() {
-		ui.Row().Style(style.Gap(gapTight), style.NoShrink(true)).Children(func() {
-			streamMark.element(workMark)
-			ui.Text(func() string { return workWord(run().Activity) }).Style(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
-		})
-		ui.Show(func() bool { return !run().StartedAt.IsZero() }, func() {
-			ui.Text(a.now.ticking(func() time.Time { return run().StartedAt })).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.SingleLine(true), style.FontFeatures("tnum"))
+	status := func() string { return workWord(cv.run().Activity) }
+	started := func() time.Time { return cv.run().StartedAt }
+	text := style.Of(style.FontSize(sizeUI), style.TextColor(colors.text2), style.SingleLine(true))
+	ui.Row().Style(style.Height(toolRow), style.Gap(2*workGap)).Children(func() {
+		ui.Text(status).Style(text, style.NoShrink(true))
+		ui.Show(func() bool { return !started().IsZero() }, func() {
+			elapsed := a.now.ticking(started)
+			working := func() bool { return status() == wordWorking }
+			ui.Text(func() string {
+				duration := cmp.Or(elapsed(), "0s")
+				if working() {
+					return "for " + duration
+				}
+				return "· " + duration
+			}).Style(text, style.FontFeatures("tnum"), style.When(func() bool { return !working() }, style.TextColor(colors.muted)))
 		})
 	})
 }

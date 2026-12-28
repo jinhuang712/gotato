@@ -573,10 +573,21 @@ The maintainer chose B on 2026-12-20. Compare the same draft in the three layout
 
 State machine for streaming text, reasoning, and active tool call indicators.
 
-**Proof**: 2026-12-22, offscreen with -race: TestTheWorkSitsUnderWorkingAndFoldsToWorked, TestTheLiveLinePulsesWithoutMakingElements, TestARunningToolLineKeepsStill. TestAnInterruptKeepsWhatWasDone shows the cut reply of a real Run.
+The maintainer requested a [text-only live header](prototype/states/3-live-activity.html) on 2026-12-28. Place a single hairline directly below it. Keep the animated mark on the running conversation in the sidebar.
 
-**Files** (1):
+| [Working time](prototype/explorations/working-line.html) | Verdict |
+| --- | --- |
+| A, inline | Chosen. Read `Working for 1m 34s` as one phrase. |
+| B, opposite edges | The time sits too far from the status in a wide conversation. |
+| C, caption | Small muted digits make elapsed time harder to scan. |
 
+Show `Working` alone until the start time is available. Keep the brief view’s chevron and its click target.
+
+**Proof**: On macOS, TestLiveWorkingTime checks elapsed seconds, minute rollover and stable element count. TestTheWorkSitsUnderWorkingAndFoldsToWorked checks a single hairline in Brief, Default and Verbose. TestActivityMarksPaintWithoutLayingOut checks the static header and moving sidebar mark. TestWorkingUnfoldsBriefLiveWork covers the clickable header. Offscreen, 2026-12-28.
+
+**Files** (2):
+
+- [working-line.html](<prototype/explorations/working-line.html>) (exploration)
 - [3-live-activity.html](<prototype/states/3-live-activity.html>) (prototype)
 
 <a id="state-queues"></a>
@@ -908,7 +919,7 @@ The [first grid comparison](prototype/explorations/app-logo.html) established th
 | A, B, C | A, the dotted G | Empty corners keep the mark light. Joined strokes and the denser pixel grid obscure the individual cells. |
 | 07 | Dock | The moving opening and blue trail are easy to catch at a glance. |
 | 10 | Terminal | A discrete step works with text cells. |
-| 11 | Working | Light passes smoothly between neighbors beside the elapsed time. |
+| 11 | Live header | Retired on 2026-12-28. [Working time](prototype/explorations/working-line.html) takes its place. |
 | 12 | Running conversation | A fixed blue center keeps the small mark stable beside the title. |
 
 The idle mark and the motion share *Gotato app icon and brand mark: 5x5 Grid G*.

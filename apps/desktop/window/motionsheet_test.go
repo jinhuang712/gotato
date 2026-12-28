@@ -129,7 +129,6 @@ var sceneSays = map[string][2]string{
 	"reply-streams":   {"A reply streams", "Words show as they arrive, with no fade."},
 	"card-arrives":    {"The progress card arrives", "The first call brings the card over the composer, a spring of 420 ms; the message stays."},
 	"brief-roll":      {"Brief work rolls to the next call", "One line under Working rolls up in 200 ms."},
-	"live-pulse":      {"The Working mark", "A blue trail loops every 1.5 seconds while the Run goes."},
 	"sidebar":         {"The sidebar slides", "Hidden and brought back."},
 	"composer-moves":  {"The composer moves to the foot", "The first message of a new conversation."},
 	"button":          {"A button under the pointer", "Hover, press, release, leave."},

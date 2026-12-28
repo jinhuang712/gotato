@@ -115,8 +115,8 @@
 #cards .talk { flex: 1; container: chat / size; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding-bottom: 10px; }
 #cards .ask { align-self: flex-end; max-width: 86%; border-radius: 15px; padding: 9px 13px; background: var(--app-bubble); color: var(--app-text); }
 #cards .talk p { color: var(--app-text); }
-#cards .working, #cards .command { display: flex; gap: 8px; align-items: center; }
-#cards .command { margin-top: -8px; }
+#cards .working { padding-bottom: 8px; border-bottom: 1px solid var(--app-line); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#cards .command { display: flex; gap: 8px; align-items: center; margin-top: -8px; }
 @container chat (height < 192px) { #cards .ask { display: none; } }
 @container chat (height < 116px) { #cards .talk p { display: none; } }
 @container chat (height < 56px) { #cards .working { display: none; } }

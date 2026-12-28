@@ -202,7 +202,8 @@ func TestAMessageKeepsItsPlaceAsACardGrowsOverTheComposer(t *testing.T) {
 			break
 		}
 	}
-	for frame := range pulseSteps * 4 {
+	const cardFrames = 40
+	for frame := range cardFrames {
 		r.tt.Advance(time.Second / 60)
 		stays(fmt.Sprintf("frame %d", frame))
 	}
@@ -248,41 +249,6 @@ func TestAFoldOpensOverItsTime(t *testing.T) {
 		t.Errorf("the work closed with the reply at %v, not %v", got, closed)
 	}
 }
-
-// The live line of a Run pulses without making an element: a second of it
-// creates no node, and the line still changes from step to step.
-func TestTheLiveLinePulsesWithoutMakingElements(t *testing.T) {
-	r := newRig(t)
-	r.alone()
-	r.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s1", Title: "A task", Running: true}})
-	r.running()
-	word, ok := r.tt.Find("Working")
-	if !ok {
-		t.Fatalf("the window does not show the live line: %q", r.tt.Texts())
-	}
-	before, looks := r.tt.Stats(), 0
-	last := rows(r.tt, word.Y, word.Y+word.H)
-	for range pulseSteps {
-		r.tt.Advance(time.Second / pulseSteps)
-		now := rows(r.tt, word.Y, word.Y+word.H)
-		if !same(now, last) {
-			looks++
-		}
-		last = now
-	}
-	after := r.tt.Stats()
-	t.Logf("a second of the live line: %d frames, %d nodes made, %d bindings run, %d of %d steps changed it",
-		after.Frames-before.Frames, after.Made-before.Made, after.Bindings-before.Bindings, looks, pulseSteps)
-	if after.Made != before.Made {
-		t.Errorf("a second of the live line made %d nodes", after.Made-before.Made)
-	}
-	if looks < pulseSteps/2 {
-		t.Errorf("the live line changed in %d of %d steps", looks, pulseSteps)
-	}
-}
-
-// pulseSteps is how many steps a second of the live line is looked at in.
-const pulseSteps = 10
 
 // Hiding the sidebar slides it away over its time: midway the header's
 // first button is between where it was and where it goes, and the same

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"image"
 	"image/color"
+	"slices"
 	"testing"
 	"time"
 
@@ -12,10 +13,10 @@ import (
 	"github.com/jinhuang712/gotato/core"
 )
 
-// markScale is the scale the marks are drawn at, so that their motion shows.
+// markScale is the scale the running mark is drawn at.
 const markScale = 2
 
-// markScene is the live marks of a Run beside one another, offscreen. active
+// markScene is the live header and running sidebar mark, offscreen. active
 // ends the work, which leaves the mark of a done card alone.
 type markScene struct {
 	t      *testing.T
@@ -62,17 +63,14 @@ func pixelsIn(img *image.RGBA, rect image.Rectangle) []byte {
 	return pixels
 }
 
-// holdsStill checks the marks with reduced motion: a still frame in each
+// holdsStill checks the sidebar mark with reduced motion: a still frame in each
 // theme. It leaves the dark theme on and the motion reduced.
-func (s *markScene) holdsStill(stream, twin image.Rectangle) {
+func (s *markScene) holdsStill(twin image.Rectangle) {
 	s.t.Helper()
 	s.tt.SetReduceMotion(true)
 	s.tt.Advance(125 * time.Millisecond)
 	still := s.tt.Image()
 	cyan := color.RGBA{R: 0x00, G: 0xad, B: 0xd8, A: 0xff}
-	if got := still.RGBAAt(28, 22); got != cyan {
-		s.t.Errorf("reduced-motion Stream peak = %v, want %v", got, cyan)
-	}
 	if got := still.RGBAAt(twin.Min.X+14, twin.Min.Y+14); got != cyan {
 		s.t.Errorf("Twin center = %v, want %v", got, cyan)
 	}
@@ -81,42 +79,44 @@ func (s *markScene) holdsStill(stream, twin image.Rectangle) {
 		s.t.Error("reduced motion should hold a still frame without scheduling a repaint")
 	}
 	s.tt.SetDark(true)
-	if bytes.Equal(pixelsIn(still, stream), pixelsIn(s.tt.Image(), stream)) || bytes.Equal(pixelsIn(still, twin), pixelsIn(s.tt.Image(), twin)) {
-		s.t.Error("both still marks should follow the live theme")
+	if bytes.Equal(pixelsIn(still, twin), pixelsIn(s.tt.Image(), twin)) {
+		s.t.Error("the sidebar mark should follow the live theme")
 	}
 }
 
 func TestActivityMarksPaintWithoutLayingOut(t *testing.T) {
 	s := newMarkScene(t)
 	tt := s.tt
-	stream := image.Rect(0, 0, 16*markScale, toolRow*markScale)
+	stream := image.Rect(0, 0, tt.Image().Bounds().Dx(), toolRow*markScale)
+	// The Run has no timestamp. A fabricated zero would imply it just began.
+	if texts := tt.Texts(); !slices.Equal(texts, []string{wordWorking, cardSigns[cardRunning].name}) {
+		t.Errorf("without a start time: %q", texts)
+	}
 	working := s.area(wordWorking)
 	twin := s.area(cardSigns[cardRunning].name)
-	if working.Min.X < stream.Max.X || twin.Dx() != headIcon*markScale || twin.Dy() != headIcon*markScale {
-		t.Fatalf("expected a mark before Working and a full-size Running mark, got %v and %v", working, twin)
+	if working.Min.X != 0 || twin.Dx() != headIcon*markScale || twin.Dy() != headIcon*markScale {
+		t.Fatalf("expected a flush Working label and a full-size Running mark, got %v and %v", working, twin)
 	}
 	first, stats := tt.Image(), tt.Stats()
 	tt.Advance(125 * time.Millisecond)
 	second, later := tt.Image(), tt.Stats()
-	if bytes.Equal(pixelsIn(first, stream), pixelsIn(second, stream)) || bytes.Equal(pixelsIn(first, twin), pixelsIn(second, twin)) {
-		t.Error("both marks should move")
+	if bytes.Equal(pixelsIn(first, twin), pixelsIn(second, twin)) {
+		t.Error("the sidebar mark should move")
 	}
-	if !bytes.Equal(pixelsIn(first, working), pixelsIn(second, working)) {
-		t.Error("the Working text changed while the marks moved")
+	if !bytes.Equal(pixelsIn(first, stream), pixelsIn(second, stream)) {
+		t.Error("the header changed while the sidebar mark moved")
 	}
 	if later.Measured != stats.Measured || later.Arranged != stats.Arranged || later.Made != stats.Made || later.Bindings != stats.Bindings {
 		t.Errorf("motion ran layout or bindings: %+v -> %+v", stats, later)
 	}
-	s.holdsStill(stream, twin)
+	s.holdsStill(twin)
 
 	tt.SetReduceMotion(false)
-	before := tt.Image()
 	s.cv.state().Apply(core.CompactionStarted{})
 	s.cv.live.Notify()
 	tt.Advance(125 * time.Millisecond)
-	if !tt.HasExactText(wordCompacting) || s.area(wordCompacting).Min.X != working.Min.X ||
-		bytes.Equal(pixelsIn(before, stream), pixelsIn(tt.Image(), stream)) {
-		t.Error("Compacting should use the same animated mark and label position as Working")
+	if !tt.HasExactText(wordCompacting) || s.area(wordCompacting).Min.X != working.Min.X {
+		t.Error("Compacting should use the same label position as Working")
 	}
 	s.cv.state().Apply(core.CompactionFailed{})
 	s.cv.state().Apply(core.ModelRetried{RunID: "run", Attempt: 1, WaitMS: 43_000})

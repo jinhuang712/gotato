@@ -162,6 +162,7 @@ func TestSnapshotToolIcons(t *testing.T) {
 // pulses: a second of it changes nothing of its icon, or of the plug and the
 // name of a tool with no icon.
 func TestARunningToolLineKeepsStill(t *testing.T) {
+	const pulseSteps = 10
 	a, _ := toolsConversation(t, []toolCase{
 		{contract.ToolBash, map[string]string{"command": "sleep 9"}, "running"},
 		{"weather_lookup", nil, "running"},

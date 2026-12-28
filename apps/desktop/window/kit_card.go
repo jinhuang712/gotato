@@ -318,7 +318,7 @@ func stateMark(state cardState) {
 	ink := cardSigns[state].ink
 	switch state {
 	case cardRunning:
-		mark = twinMark.element(headIcon)
+		mark = ui.Box().Style(s.Width(headIcon), s.Height(headIcon), s.NoShrink(true)).Draw(drawRunningMark)
 	case cardDone:
 		mark = ui.Box().Style(s.Width(tickRound), s.Height(tickRound), s.Radius(tickRadius), s.Background(ink), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			ui.Icon(iconTick).Style(s.Width(tickSize), s.Height(tickSize), s.TextColor(colors.chrome))

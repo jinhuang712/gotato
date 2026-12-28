@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Working time · Gotato Desktop</title>
+<link rel="stylesheet" href="../assets/proto.css">
+<style>
+  .sheet { --sheet: 722px; }
+  .sample { font-size: var(--size-ui); color: var(--text-2); }
+  .sample header { display: flex; gap: 4px; align-items: center; border-bottom: 1px solid var(--border); padding: 3px 0 7px; font-variant-numeric: tabular-nums; }
+  .sample code { font: var(--size-code) var(--font-mono); color: var(--muted); }
+  .edge { justify-content: space-between; }
+  .tint { color: var(--muted); font-size: var(--size-caption); }
+</style>
+</head>
+<body>
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../states/3-live-activity.html">Live activity</a>
+  <span class="name">Working time</span><span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+</nav>
+<main class="desk">
+  <div class="sheet">
+    <section class="specimen">
+      <div class="caption"><b>A · Inline.</b> Keep the elapsed time with the status.</div>
+      <div class="sample"><header>Working for 1m 34s</header><code>›_ go test -race ./window/...</code></div>
+    </section>
+    <section class="specimen">
+      <div class="caption"><b>B · Opposite edges.</b> Align the time with the right edge.</div>
+      <div class="sample"><header class="edge">Working <span>1m 34s</span></header><code>›_ go test -race ./window/...</code></div>
+    </section>
+    <section class="specimen">
+      <div class="caption"><b>C · Caption.</b> Give the duration less emphasis.</div>
+      <div class="sample"><header>Working <span class="tint">for 1m 34s</span></header><code>›_ go test -race ./window/...</code></div>
+    </section>
+    <section class="specimen">
+      <div class="caption"><b>No start time yet.</b> Keep the status visible.</div>
+      <div class="sample"><header>Working</header></div>
+    </section>
+  </div>
+</main>
+<script src="../assets/proto.js"></script>
+</body>
+</html>
