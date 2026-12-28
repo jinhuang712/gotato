@@ -389,7 +389,7 @@ Breaking for a stored queue of rule proposals: an approval is kept in its propos
 
 Two processes that renew the ChatGPT sign-in at the same moment, such as a window and a headless command, renew it once: the second waits and uses what the first wrote. Both sent the same refresh token, which a server may take for a stolen one, and the person had to sign in again.
 
-When a second sign-in fails to start, the first still shows its outcome. A failure of the first while the second was starting could leave it pending indefinitely.
+When a second sign-in fails to start, the first still shows its outcome. A failure of the first while the second was starting could leave it pending indefinitely. Two successful starts for one provider also open in order, so the URL still live is the one whose outcome the Client sees. Other providers start independently.
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
