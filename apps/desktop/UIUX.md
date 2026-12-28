@@ -17,7 +17,7 @@ UI and UX
 │   ├── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 │   ├── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
 │   ├── ✅ 2.7 The folder of a conversation — The folder under the title, and the panel that picks another.  [part-folder-of-a-conversation]
-│   └── 📐 2.8 Code colors in replies and reads  [part-code-colors]
+│   └── ✅ 2.8 Code colors in replies and reads  [part-code-colors]
 ├── ✅ 3 S3 Active Run and queues — Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── ✅ 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── ✅ 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
@@ -402,7 +402,7 @@ To show the folder in Finder now takes two clicks where it took one. The states 
 <a id="part-code-colors"></a>
 ### 2.8 Code colors in replies and reads
 
-`part-code-colors` · 📐 specced · part
+`part-code-colors` · ✅ verified · part
 
 The same code uses the same colors in a Markdown fence and in an expanded file read. The maintainer chose A on 2026-12-29.
 
@@ -411,6 +411,8 @@ The same code uses the same colors in a Markdown fence and in an expanded file r
 | A | Purple keywords, blue functions, teal strings and ochre numbers | Selected |
 | B | Green keywords, brown strings and numbers, neutral functions | Not selected |
 | C | Red keywords and indigo strings | Not selected |
+
+**Proof**: 2026-12-29. The maintainer picked A. Inspected native offscreen renderings for 37 languages in light and dark, for the same samples in a reply and an expanded read. Unknown and unnamed languages stay neutral. Search marks were checked in actual rendered replies.
 
 **Files** (2):
 
@@ -423,7 +425,7 @@ The same code uses the same colors in a Markdown fence and in an expanded file r
 
 **Draws** (1):
 
-- 🟨 Code colors by language
+- ✅ Code colors by language
 
 ---
 

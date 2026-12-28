@@ -18,6 +18,8 @@ The [Desktop guide](README.md) now explains how to open a conversation from the 
 <a id="desktop-changelog-conversation"></a>
 ### Conversation
 
+Replies and expanded file reads now share syntax colors in light and dark mode for 37 languages. Code in an unknown or unnamed language keeps the normal text color. Search still marks matches in amber, with enough contrast to read code under the current match.
+
 When the last step finishes, the Progress Composer card now folds to a full-width header. Click anywhere on it to review the plan. New work brings the checklist back. A Composer tag stays compact and a Panel card keeps its sidebar size. The card menus use these same names.
 
 The live line says `Compacting` from the moment a compaction starts. Before, the window learned of it when it was over, and said `Working` until then.
@@ -113,7 +115,7 @@ The window is a Client. A background process, the Daemon (`gotato-desktop daemon
 
 Updating the app ends no Run: the new window shows what the old Daemon still works on, and steers and stops it. A Run started with `gotato` shows in the window the same way.
 
-A window whose Daemon did not start says so, and Settings and every pane still open. When the Daemon dies without warning, the window finds or starts another within seconds and goes on with it, and what was typed stays in the composer. A tool call the dead Daemon left without a result is shown as interrupted and gets no stored result: nothing runs it again, and at the next message the Agent is told that the call stopped and that its effect is unknown.
+A window whose Daemon did not start says so, and Settings and every pane still open. When the Daemon dies without warning, the window finds or starts another within seconds and goes on with it, and what was typed stays in the composer. When the next Daemon takes over an open Run, the runtime saves an interrupted result for each unanswered call. The Agent learns whether the call never ran or its effect is unknown. There is no automatic retry. Older Runs already closed without a result stay as written.
 
 `gotato-desktop` with an argument it does not know prints its usage and opens no window.
 
