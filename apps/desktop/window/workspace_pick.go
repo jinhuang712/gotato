@@ -96,7 +96,7 @@ func (s *spaceState) offered(picked string) (spaces, folders []pickRow) {
 
 // placeRows builds the rows of the panel: the Workspaces and the folders, the
 // two ways to make a choice of one's own, and the way to the place in use,
-// each group under a line. The row of the place in use takes the focus as the
+// each group under some room. The row of the place in use takes the focus as the
 // panel opens. No place is offered while a Run goes, which keeps its folder.
 func (s *spaceState) placeRows() {
 	picked := s.a.here()
@@ -108,7 +108,7 @@ func (s *spaceState) placeRows() {
 	focus := slices.IndexFunc(all, func(p pickRow) bool { return p.dir == picked })
 	for i, p := range all {
 		if i == len(spaces) && i > 0 {
-			panelRule()
+			panelRoom()
 		}
 		p.picked = p.dir == picked
 		row := placeRow("place-"+p.dir, p)
@@ -117,7 +117,7 @@ func (s *spaceState) placeRows() {
 		}
 		row.Disabled(s.a.convs.running).OnClick(func() { s.pickPlace(p.dir) })
 	}
-	panelRule()
+	panelRoom()
 	s.placeActions()
 	s.placeVisit(picked)
 }
@@ -149,7 +149,7 @@ func (s *spaceState) placeVisit(dir string) {
 	if dir == "" || visit == nil {
 		return
 	}
-	panelRule()
+	panelRoom()
 	placeRow("visit", row).OnClick(func() {
 		s.pickOpen.Set(false)
 		visit(dir)

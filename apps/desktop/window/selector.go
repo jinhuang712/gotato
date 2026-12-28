@@ -59,9 +59,8 @@ func (p *modelPicker) modelButton(showProvider func() bool) {
 		p.modelOpen.Set(!p.modelOpen.Peek())
 	})
 	p.popups.popover(b, p.modelOpen, func(panel ui.Element) {
-		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Width(selectorWidth), panelMotion).
-			FocusGroup(ui.Vertical)
-		scrolling(selectorTall, p.modelRows).Style(style.Padding(panelPad))
+		floating(panel, radiusPanel).Style(style.Margin(panelGap, 0), style.Width(selectorWidth), panelMotion)
+		p.fillPanel(panel)
 	})
 }
 
@@ -72,55 +71,20 @@ func footerButton(key string, open *ui.Signal[bool]) ui.Element {
 		style.Padding(0, padControl, 0, padControl), style.When(open, style.Background(colors.fill)), ground)
 }
 
-// modelEntry is one row of the selector: a model, and the name of its
-// provider when the row opens the provider's group. after says the group
+// modelEntry is one row of the selector: a model and its name, and the name of
+// its provider when the row opens the provider's group. after says the group
 // comes after the models of another provider.
 type modelEntry struct {
 	model contract.ModelInfo
+	name  string
 	group string
 	after bool
 }
 
-// modelEntries are the selector's rows: each model offered, grouped under
-// the name of its provider when more than one provider offers them.
-func (p *modelPicker) modelEntries() []modelEntry {
-	offered := p.catalog.Get().Models
-	grouped, provider := providersOffered(offered) > 1, ""
-	entries := make([]modelEntry, 0, len(offered))
-	for _, m := range offered {
-		e := modelEntry{model: m}
-		if grouped && m.Provider != provider {
-			e.group, e.after = m.Provider, provider != ""
-			provider = m.Provider
-		}
-		entries = append(entries, e)
-	}
-	return entries
-}
-
-// modelRows builds a row for each model offered, under the name of its
-// provider when more than one provider offers them. The row of the model in
-// use takes the focus as the panel opens.
-func (p *modelPicker) modelRows() {
-	ui.For(p.modelEntries, func(e modelEntry) string { return e.model.ID }, func(e modelEntry) {
-		if e.group != "" {
-			over := float32(panelPad / 2)
-			if e.after {
-				over += panelPad
-			}
-			providerLabel(e.group, over)
-		}
-		id := e.model.ID
-		inUse := func() bool { return p.model() == id }
-		row := menuChoice("model-"+id, ui.Untrack(func() string { return p.catalog.name(id) }), inUse)
-		if ui.Untrack(inUse) {
-			row.AutoFocus()
-		}
-		row.OnClick(func() {
-			p.pickedModel.Set(id)
-			p.modelOpen.Set(false)
-		})
-	})
+// pick makes the next Run use a model, and closes the panel.
+func (p *modelPicker) pick(id string) {
+	p.pickedModel.Set(id)
+	p.modelOpen.Set(false)
 }
 
 // providersOffered counts the providers of the models offered.

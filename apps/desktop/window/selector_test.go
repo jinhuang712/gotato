@@ -239,8 +239,8 @@ func (r *rig) offerMany() {
 
 // More models than the window has room for scroll inside the panel, which
 // stays in the window: over the composer of a conversation and under that of a
-// new one. It opens on the model in use, however far down that is, and the
-// first is a key away.
+// new one. It opens on the model in use, however far down that is, and
+// the arrows reach the first.
 func TestTheModelPanelScrollsInsideTheWindow(t *testing.T) {
 	for _, height := range []float32{rigHeight, shortHeight} {
 		for _, running := range []bool{false, true} {
@@ -261,7 +261,9 @@ func TestTheModelPanelScrollsInsideTheWindow(t *testing.T) {
 				}
 				r.openModels()
 				inView("Gamma model 11")
-				r.tt.Key(0, ui.KeyHome)
+				for range r.app.catalog.Peek().Models {
+					r.tt.Key(0, ui.KeyUp)
+				}
 				inView("Alpha model 01")
 				if err := r.tt.Click("Alpha model 01"); err != nil {
 					t.Fatal(err)
@@ -272,5 +274,91 @@ func TestTheModelPanelScrollsInsideTheWindow(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// The field at the top of the panel has the focus as it opens. What is typed
+// leaves the models whose name and provider hold every word of it, and Enter
+// picks the first. The panel forgets the search as it closes.
+func TestTheModelPanelFindsAModel(t *testing.T) {
+	r := newRig(t)
+	r.offerMany()
+	r.openModels()
+	r.tt.Type("03 bet")
+	settle(r.tt)
+	if !r.shows("Beta model 03") || r.shows("Beta model 04") || r.shows("Alpha") {
+		t.Fatalf("the search shows %q, want Beta model 03 alone", r.tt.Texts())
+	}
+	r.tt.Key(0, ui.KeyEnter)
+	r.typingAfter("a model found was picked")
+	if got := r.app.picker.modelLabel().name; got != "Beta model 03" || r.app.picker.modelOpen.Peek() {
+		t.Errorf("Enter picked %q and left the panel open %v", got, r.app.picker.modelOpen.Peek())
+	}
+	r.openModels()
+	if !r.shows("Alpha model 01") {
+		t.Errorf("the panel opened again on the last search: %q", r.tt.Texts())
+	}
+}
+
+// Enter in a panel just opened keeps the model in use, also after a space, which
+// looks for nothing.
+func TestEnterKeepsTheModelInUse(t *testing.T) {
+	r := newRig(t)
+	r.offerMany()
+	r.openModels()
+	r.tt.Type(" ")
+	r.tt.Key(0, ui.KeyEnter)
+	settle(r.tt)
+	if got := r.app.picker.modelLabel().name; got != "Gamma model 12" || r.app.picker.modelOpen.Peek() {
+		t.Errorf("Enter picked %q and left the panel open %v", got, r.app.picker.modelOpen.Peek())
+	}
+}
+
+// A search that finds nothing says so, and Enter then picks nothing. Escape
+// empties the field first, and closes the panel next, and stops no Run.
+func TestAModelSearchThatFindsNothing(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.offerMany()
+	r.openModels()
+	r.tt.Type("delta")
+	r.tt.Key(0, ui.KeyEnter)
+	settle(r.tt)
+	if !r.shows("No model matches “delta”.") || !r.app.picker.modelOpen.Peek() {
+		t.Fatalf("the panel shows %q, open %v", r.tt.Texts(), r.app.picker.modelOpen.Peek())
+	}
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	if !r.shows("Gamma model 11") || !r.app.picker.modelOpen.Peek() {
+		t.Fatalf("Escape left %q, open %v, want every model again", r.tt.Texts(), r.app.picker.modelOpen.Peek())
+	}
+	r.tt.Key(0, ui.KeyEscape)
+	settle(r.tt)
+	if r.app.picker.modelOpen.Peek() || r.daemon.count(func() int { return r.daemon.aborts }) != 0 {
+		t.Error("the second Escape left the panel open or stopped the Run")
+	}
+}
+
+// Over the composer of a conversation the panel stands on its button, so it
+// keeps its height as the search leaves fewer models: the field the person
+// types in stays where it is.
+func TestTheModelSearchStaysInPlace(t *testing.T) {
+	r := newRig(t)
+	r.running()
+	r.offerMany()
+	r.openModels()
+	field := func() ui.Rect {
+		t.Helper()
+		settle(r.tt)
+		at, ok := r.tt.AccessNamed("Search the models")
+		if !ok {
+			t.Fatalf("the panel has no field: %q", r.tt.Texts())
+		}
+		return at.Bounds
+	}
+	before := field()
+	r.tt.Type("beta 03")
+	if after := field(); after != before {
+		t.Errorf("the field went from %v to %v", before, after)
 	}
 }

@@ -133,7 +133,7 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 				entryIcon(iconChat, colors.text2)
 				ui.Column().Style(style.Grow(1), style.MinWidth(0)).Children(func() {
 					ui.Row().Style(style.Gap(gapLoose)).Children(func() {
-						markedText(titleOf(f.Session), text).Style(style.FontSize(sizeUI), style.FontWeight(weightMedium), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
+						markedText(titleOf(f.Session), text, placeMark).Style(style.FontSize(sizeUI), style.FontWeight(weightMedium), style.SingleLine(true), style.Grow(1), style.MinWidth(0))
 						ui.Text(age(s.a.now().Sub(f.Session.UpdatedAt))).Style(style.FontSize(sizeCaption), style.TextColor(colors.muted), style.NoShrink(true), style.FontFeatures("tnum"))
 					})
 					s.entryPlace(f.Session)
@@ -145,7 +145,7 @@ func (s *searching) entry(f contract.SessionFound, text string) {
 				OnClick(func() { s.openFound(f.Session.ID, m.Item) }).
 				Children(func() {
 					entryIcon(saidIcon(m.By), colors.muted)
-					markedText(m.Text, text).Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(colors.text2), style.MaxLines(2))
+					markedText(m.Text, text, placeMark).Style(style.Grow(1), style.MinWidth(0), style.FontSize(sizeUI), style.TextColor(colors.text2), style.MaxLines(2))
 				})
 		}
 		if more := f.Count - len(f.Matches); more > 0 && len(f.Matches) > 0 {
@@ -189,15 +189,19 @@ func saidIcon(by string) *ui.SVG {
 	return nil
 }
 
-// markedText builds text with each place that holds a word of find marked: in the
-// text's own color, a little heavier, on the ground of a selected row.
-func markedText(text, find string) ui.Element {
+// placeMark is how a place that holds the text looks: in the text's own color,
+// a little heavier, on the ground of a selected row.
+var placeMark = style.Of(style.TextColor(colors.text), style.FontWeight(markWeight), style.Background(colors.fill2), style.Radius(markRadius), style.Padding(0, markPad))
+
+// markedText builds text with each place that holds a word of find in the look
+// of mark.
+func markedText(text, find string, mark style.Attr) ui.Element {
 	runs := markedRuns(text, contract.SearchWords(find)...)
 	spans := make([]ui.Span, len(runs))
 	for i, r := range runs {
 		spans[i] = ui.Span{Text: r.text}
 		if r.marked {
-			spans[i].Style = style.Of(style.TextColor(colors.text), style.FontWeight(markWeight), style.Background(colors.fill2), style.Radius(markRadius), style.Padding(0, markPad))
+			spans[i].Style = mark
 		}
 	}
 	return ui.Spans(spans)

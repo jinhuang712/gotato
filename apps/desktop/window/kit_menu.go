@@ -59,9 +59,10 @@ func providerLabel(name string, over float32) {
 	label(name).Key("provider-" + name).Style(s.Padding(over, menuPad, panelPad/2, menuPad))
 }
 
-// panelRule builds the line between two groups of a panel's rows.
-func panelRule() {
-	ui.Box().Style(s.Height(1), s.Margin(panelPad, 0), s.Background(colors.line))
+// panelRoom builds the room between two groups of a panel's rows, which no line
+// parts.
+func panelRoom() {
+	ui.Box().Style(s.Height(2*panelPad), s.NoShrink(true))
 }
 
 // panelMotion is how a panel opens from its button and closes back into
