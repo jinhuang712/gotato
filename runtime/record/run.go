@@ -17,7 +17,7 @@ const lastReplyBytes = 1000
 type runTotals struct {
 	// runs are the Runs the Record has read or run. baseRuns counts the Runs
 	// of a Record loaded from its last Checkpoint whose Run records are before
-	// it and were not read.
+	// it and were not read, and the open Run of a Document (forgetOpen).
 	runs     []RunInfo
 	baseRuns int
 	// running is the Run that started and has not ended.
@@ -35,6 +35,15 @@ type runTotals struct {
 
 // count is how many Runs the Record has had, read or not.
 func (t *runTotals) count() int { return t.baseRuns + len(t.runs) }
+
+// forgetOpen makes the open Run history: it is counted, and its record, when
+// there is one, is dropped. One that has none is counted in baseRuns already.
+func (t *runTotals) forgetOpen() {
+	held := len(t.runs)
+	t.runs = slices.DeleteFunc(t.runs, func(run RunInfo) bool { return run.RunID == t.running && run.Status == core.RunStatusRunning })
+	t.baseRuns += held - len(t.runs)
+	t.running = ""
+}
 
 func runStarted(e core.RunStarted) RunInfo {
 	return RunInfo{RunID: e.RunID, Status: core.RunStatusRunning, StartedAt: e.Time.UTC(), RequestID: e.RequestID}

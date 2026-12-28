@@ -28,8 +28,8 @@ type Document struct {
 	// ParentSeq is the position of the parent's log the Record was forked at.
 	ParentSeq uint64           `json:"parent_seq,omitempty"`
 	Messages  []models.Message `json:"messages"`
-	// EarlierRuns counts the Runs that ended before the Checkpoint the Record
-	// was loaded from, whose Run records are not in Runs.
+	// EarlierRuns counts the Runs whose Run records are not in Runs, such as
+	// those from before the Checkpoint the Record was loaded from.
 	EarlierRuns int               `json:"earlier_runs,omitempty"`
 	Runs        []RunInfo         `json:"runs,omitempty"`
 	Events      []core.Event      `json:"events,omitempty"`
@@ -39,6 +39,12 @@ type Document struct {
 	// Segments are the Segments the Messages start with (Record.Segments);
 	// their rendered Messages are the first of Messages.
 	Segments []core.Segment `json:"segments,omitempty"`
+	// Running is the Run that had started and not ended, if any. It is what the
+	// Record held, and asks for no work: nothing goes on with that Run.
+	Running models.RunID `json:"running,omitempty"`
+	// Notices are the notices of a service that were queued and neither
+	// committed nor dropped (Record.PendingNotices).
+	Notices []core.PendingNotice `json:"notices,omitempty"`
 	// Seq is the position of the last Entry the store held when this
 	// Document was read; 0 for a Record never stored.
 	Seq uint64 `json:"seq,omitempty"`
@@ -88,6 +94,8 @@ func (s *Record) Snapshot() Document {
 		Compactions:   slices.Clone(s.compactions),
 		Metadata:      maps.Clone(s.metadata),
 		Segments:      s.segments.list(),
+		Running:       s.totals.running,
+		Notices:       cloneNotices(s.notices),
 		Seq:           s.log.head,
 	}
 }
@@ -98,7 +106,8 @@ func (s *Record) Snapshot() Document {
 // into the Record made from its Document. What its Segments closed, and the
 // body of a spilled result, are in the log of the Record the Document was taken
 // of, so each names that one. Its Events go on from the number of the last one
-// the Document holds.
+// the Document holds, or of its last notice that waits. An open Run is kept as
+// open until the Record is stored: its new log does not hold that Run.
 func FromDocument(doc Document) (*Record, error) {
 	if doc.SchemaVersion != 0 && doc.SchemaVersion != SchemaVersion {
 		return nil, models.ErrorOf(models.CodeNotSupported, "unsupported schema_version")
@@ -127,13 +136,19 @@ func FromDocument(doc Document) (*Record, error) {
 	s.startTail()
 	s.compactions = slices.Clone(doc.Compactions)
 	s.setMetadata(maps.Clone(doc.Metadata))
-	s.totals = runTotals{runs: slices.Clone(doc.Runs), baseRuns: doc.EarlierRuns, usage: doc.Usage}
+	s.totals = runTotals{runs: slices.Clone(doc.Runs), baseRuns: doc.EarlierRuns, usage: doc.Usage, running: doc.Running}
+	s.importedRun = doc.Running
 	for _, run := range s.totals.runs {
 		s.noteEnd(run)
 	}
 	for _, event := range doc.Events {
 		s.window.retain(event)
 		s.log.last = max(s.log.last, event.Head().Number)
+	}
+	s.keepNotices(doc.Notices)
+	for _, notice := range s.notices {
+		// [DATA-LOSS] a notice is committed by its number, so a later one with the same number would take it along.
+		s.log.last = max(s.log.last, notice.Number)
 	}
 	return s, nil
 }

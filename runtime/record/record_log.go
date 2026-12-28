@@ -38,7 +38,10 @@ type journal struct {
 
 // startLog gives a Record that was never stored its journal, with its state as
 // the first Event, session_created, a Checkpoint. The Segments the Context
-// starts with are stored once, each as its own Entry after it.
+// starts with are stored once, each as its own Entry after it, and then the
+// notices that wait are queued again, under their numbers in this log. The open
+// Run of a Document is not of this log, so it is open no more; it is still
+// counted. A Run of the Record's own goes on.
 func (s *Record) startLog(instance string) {
 	s.journal = &journal{instance: instance}
 	s.window.clear()
@@ -51,6 +54,17 @@ func (s *Record) startLog(instance string) {
 	s.number(s.checkpoint().created(created))
 	for _, number := range s.segments.used {
 		s.number(core.SegmentClosed{Header: s.header(), Segment: s.segments.closed[number].Clone()})
+	}
+	if s.importedRun != "" && s.importedRun == s.totals.running {
+		// [CONTRACT] a Run of another log is not open in this one, or a Checkpoint or the next claim would write it as one that was.
+		s.totals.forgetOpen()
+	}
+	s.importedRun = ""
+	waiting := s.notices
+	s.notices = nil
+	for _, notice := range waiting {
+		// [DATA-LOSS] the numbers start again here, and a notice under its old one is in no Entry and could be taken for another.
+		s.commit(core.NoticeQueued{Header: s.header(), Message: notice.Message.Clone()})
 	}
 }
 

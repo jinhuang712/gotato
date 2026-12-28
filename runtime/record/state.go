@@ -68,7 +68,7 @@ func (s *state) restore(from checkpoint) {
 	s.segments.keepPositions(from.positions)
 	s.compactions = from.compactions
 	s.setMetadata(from.metadata)
-	s.notices = slices.DeleteFunc(slices.Clone(from.notices), func(p core.PendingNotice) bool { return !fromService(p.Message) })
+	s.keepNotices(from.notices)
 	s.totals.baseRuns = from.runs - len(s.totals.runs)
 	s.totals.usage = from.usage
 	s.totals.lastRunEnd = from.lastRunEnd.UTC()
@@ -98,7 +98,8 @@ func checkpointOf(event core.Event) (from checkpoint, ok bool) {
 }
 
 // created is e, the first Entry of a Record, with the state c. No Run goes and
-// no notice waits then, so the Event has no field for either.
+// no notice waits then, so the Event has no field for either: startLog queues
+// the notices that wait after it.
 func (c checkpoint) created(e core.SessionCreated) core.SessionCreated {
 	e.Messages, e.Tail, e.Segments, e.Compactions, e.Metadata = c.tail, c.positions, c.segments, c.compactions, c.metadata
 	e.Runs, e.Usage, e.LastRunEnd = c.runs, c.usage, c.lastRunEnd
@@ -150,6 +151,11 @@ func (s *state) queueNotice(e core.NoticeQueued) {
 	if fromService(e.Message) {
 		s.notices = append(s.notices, core.PendingNotice{Message: e.Message, Number: e.Number})
 	}
+}
+
+// keepNotices takes on copies of those of notices that a service sent.
+func (s *state) keepNotices(notices []core.PendingNotice) {
+	s.notices = slices.DeleteFunc(cloneNotices(notices), func(p core.PendingNotice) bool { return !fromService(p.Message) })
 }
 
 // fromService reports whether message is a notice of a service. A notice that
@@ -210,6 +216,14 @@ func cloneMessages(messages []models.Message) []models.Message {
 	out := make([]models.Message, len(messages))
 	for i, message := range messages {
 		out[i] = message.Clone()
+	}
+	return out
+}
+
+func cloneNotices(notices []core.PendingNotice) []core.PendingNotice {
+	out := slices.Clone(notices)
+	for i := range out {
+		out[i].Message = out[i].Message.Clone()
 	}
 	return out
 }

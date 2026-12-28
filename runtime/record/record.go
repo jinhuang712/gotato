@@ -42,6 +42,9 @@ type Record struct {
 	// left is what the last writer left open, until the next one settles it.
 	left   unsettled
 	window eventWindow
+	// importedRun is the open Run a Document brought (FromDocument), until the
+	// Record's own log starts. It went in another log.
+	importedRun models.RunID
 
 	// spilled caches the bodies of spilled results this live Record wrote or
 	// read, by the Entry's position; see spilled.go.
@@ -153,11 +156,7 @@ func (s *Record) header() core.Header {
 func (s *Record) PendingNotices() []core.PendingNotice {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	waiting := slices.Clone(s.notices)
-	for i := range waiting {
-		waiting[i].Message = waiting[i].Message.Clone()
-	}
-	return waiting
+	return cloneNotices(s.notices)
 }
 
 // Compactions returns the compaction history.
