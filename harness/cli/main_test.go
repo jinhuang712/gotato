@@ -15,6 +15,7 @@ import (
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
 	"github.com/jinhuang712/gotato/harness/internal/folder"
+	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // TestMain runs the Daemon when the test binary is started with the one
@@ -24,9 +25,29 @@ func TestMain(m *testing.M) {
 	if isDaemon(os.Args[1:]) {
 		os.Exit((Command{}).Execute(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 	}
+	// [SECURITY] an unknown command may be a prompt. Only a test that supplies its own home may start a Daemon or find provider credentials.
+	keys := []string{"HOME", "USERPROFILE"}
+	for _, provider := range catalog.Embedded().Providers {
+		keys = append(keys, provider.Env...)
+	}
+	for _, key := range keys {
+		if err := os.Unsetenv(key); err != nil {
+			panic(err)
+		}
+	}
 	// The conversations of a folder are told by its real path, and on macOS a temporary folder is under a link.
 	_ = os.Setenv("TMPDIR", folder.Real(os.TempDir()))
 	m.Run()
+}
+
+func TestCLIRequiresExplicitTestCredentialsAndHome(t *testing.T) {
+	t.Parallel()
+	if _, ok := os.LookupEnv("ANTHROPIC_API_KEY"); ok {
+		t.Fatal("CLI tests inherited a provider key")
+	}
+	if _, err := homeDir(); err == nil {
+		t.Fatal("CLI tests inherited a usable home without setting up a fixture")
+	}
 }
 
 // By default one prompt prints the final answer of its Run as text and a

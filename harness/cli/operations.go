@@ -13,7 +13,7 @@ import (
 func (cmd Command) operations() []operation {
 	ops := slices.Concat(
 		[]operation{versionOperation(), statusOperation()},
-		workspaceOperations(), taskOperations(),
+		workspaceOperations(), taskOperations(), scheduleOperations(),
 		providerOperations(), modelOperations(), mcpOperations(), scenarioOperations(), []operation{experimentalOperation()},
 		ruleOperations(), proposalOperations(),
 		sessionOperations(),

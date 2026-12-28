@@ -16,7 +16,6 @@ import (
 
 	"github.com/jinhuang712/gotato/harness/client"
 	"github.com/jinhuang712/gotato/harness/contract"
-	"github.com/jinhuang712/gotato/models/catalog"
 )
 
 // model is the model the tests ask for.
@@ -56,11 +55,6 @@ func fakeProviderIn(t *testing.T, handler http.HandlerFunc, home string) {
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
 	t.Setenv("HOME", home)
-	for _, p := range catalog.Embedded().Providers {
-		for _, name := range p.Env {
-			t.Setenv(name, "")
-		}
-	}
 	t.Setenv("ANTHROPIC_API_KEY", "test-key")
 
 	dir := filepath.Join(home, ".config", "gotato")

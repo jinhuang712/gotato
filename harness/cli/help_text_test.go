@@ -24,7 +24,7 @@ func TestHelpWidthsAndForms(t *testing.T) {
 		}
 		topics := []string{
 			"", "session", "rules", "rules proposals", "config", "config models",
-			"config providers", "config mcp", "config scenarios", "task", "workspace",
+			"config providers", "config mcp", "config scenarios", "task", "schedule", "workspace",
 		}
 		for _, op := range cmd.operations() {
 			topics = append(topics, op.path)

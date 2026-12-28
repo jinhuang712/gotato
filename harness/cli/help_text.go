@@ -106,7 +106,7 @@ func (m *manual) members(group string) []string {
 // indexGroups are the groups with a row of their own in the index, those used
 // most first. Any other is a word in the row of the group it is in, so that no
 // group is left out and the index fits a terminal of 24 lines.
-var indexGroups = []string{"session", "workspace", "rules", "task", "config", "config models", "config providers", "config mcp"}
+var indexGroups = []string{"session", "workspace", "rules", "task", "schedule", "config", "config models", "config providers", "config mcp"}
 
 func (m *manual) index(h *helpText) {
 	h.row("", "usage: "+runUsage+"   ("+m.Build+")")
@@ -127,6 +127,5 @@ func (m *manual) index(h *helpText) {
 		h.row(g, strings.Join(names, " "))
 	}
 	h.row("status", "check daemon state / version shows build metadata")
-	h.WriteByte('\n')
 	h.row("errors", "Queries emit JSON. Put --json-errors first for JSONL on stderr.")
 }

@@ -39,6 +39,7 @@ func TestAWrongUseStartsNoDaemon(t *testing.T) {
 		"config models soft-ceiling m many", "config models soft-ceiling m", "config models soft-ceiling --suggest m 1",
 		"config mcp tool maybe s t", "config providers key drop p", "config experimental set remember maybe",
 		"config experimental set", "config scenarios set x --bogus", "task stop one two", "status --bad",
+		"schedule list extra", "schedule cancel one two", "schedule cancel --all", "schedule stop one", "schedule a call",
 	} {
 		refused(strings.Fields(args)...)
 	}
@@ -76,7 +77,7 @@ func TestEveryQueryAdvisesOnItsOutput(t *testing.T) {
 	t.Setenv("HOME", "")
 	for _, args := range []string{
 		"session history secret --json", "config experimental --json", "config scenarios list --json", "rules list --json",
-		"rules show secret --yaml", "rules proposals list --markdown", "config models list --json",
+		"rules show secret --yaml", "rules proposals list --markdown", "config models list --json", "schedule list --json",
 	} {
 		var out, notes bytes.Buffer
 		code := (Command{}).Execute(strings.Fields(args), strings.NewReader(""), &out, &notes)

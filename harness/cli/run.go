@@ -83,7 +83,12 @@ func (inv invocation) follow(ctx context.Context, o *options) (err error) {
 	if err != nil {
 		return err
 	}
-	defer func() { err = errors.Join(err, closeHarness()) }()
+	defer func() {
+		if o.temporary {
+			inv.sayDropped(ctx, c)
+		}
+		err = errors.Join(err, closeHarness())
+	}()
 	inv.sayProblems(ctx, c, o.workspace)
 	session, after, err := sessionFor(ctx, c, o)
 	if err != nil {

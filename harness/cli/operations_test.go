@@ -14,6 +14,7 @@ func TestManagementOutputContracts(t *testing.T) {
 		{"config get", "json", "value"},
 		{"config providers sign-in", "jsonl", "object"},
 		{"task list", "json", "array"},
+		{"schedule list", "json", "array"},
 		{"session history", "json", "object"},
 		{"session events", "json", "object"},
 	} {
