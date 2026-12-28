@@ -20,6 +20,10 @@ This page covers `record` in the [architecture map](ARCHITECTURE.md). The Store 
 
 `record.Record` is the in-memory form of one Session's log, and the one a live Session commits to. Every change queues an Entry, and a Writer (in `store.md`) writes the queued Entries as one batch. A Record has an identity as a log, its Record epoch, chosen when it is created, so a number means the same Event only within one epoch. `Snapshot` gives a `Document`, a copy with no way to write, for export and tests.
 
+A `Document` carries the ID of an open Run in `running` and the service notices still waiting in `notices`. Both fields are optional. `FromDocument` restores them even if the Events have left the window. It gives the Record a new epoch and no Claim. It starts no work. An older Document without those fields supplies neither fact.
+
+When `store.CreateWriter` starts a new log from that Record, the source Run counts as history. The new log neither starts it nor declares how it ended. The first write queues the waiting service notices in order under the new log's own Event numbers.
+
 <a id="runtime-spec-record-facts-and-log"></a>
 ## Facts and log entries
 
