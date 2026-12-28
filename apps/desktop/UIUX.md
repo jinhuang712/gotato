@@ -484,9 +484,15 @@ On 2026-12-21 the maintainer approved [expanded Progress](prototype/screens/s4-p
 | B, current step first | Chosen. Show the current work and what comes next. Fold completed work on demand. |
 | C, progress ring beside the list | The summary separates the current activity from the step it describes. |
 
-Open the same view from the [one-line card above the composer](prototype/explorations/progress.html?from=composer#combined). Keep the whole card clickable. Restore its size and placement, the draft and the reading position on collapse. The expanded header has only the collapse action.
+Open the same view from the [Composer tag](prototype/explorations/progress.html?from=composer#combined). Keep the whole card clickable. Restore its size and placement, the draft and the reading position on collapse. The expanded header has only the collapse action.
 
-The one-line card also opens this view after the last step is done. Returning to the composer leaves that completed plan on one line. See *Fold completed Progress above the composer*.
+The maintainer chose a [folded Composer card](prototype/parts/progress-view.html#finished) on 2026-12-28. Only the height changes. Open the plan from any point on the folded card and return to the same width. See *Fold completed Progress above the composer*.
+
+| [Completion study](prototype/explorations/progress-completion.html) | Verdict |
+| --- | --- |
+| A, Composer tag | Keep this form for a chosen tag or a window short on space. |
+| B, fold to the header | Chosen. The edges and count stay in place as the list closes. |
+| C, last step | Repeats a finished task and takes a second line. |
 
 On 2026-12-21 the maintainer chose A + C for [plan history](prototype/explorations/progress.html#combined). This extends the current-step-first layout above. See *Keep earlier plans with session progress*.
 
@@ -498,10 +504,11 @@ On 2026-12-21 the maintainer chose A + C for [plan history](prototype/exploratio
 
 The prototype uses sample plans. In the window, the timeline keeps the earlier plans of the conversation.
 
-**Proof**: Offscreen on macOS, 2026-12-28. TestAFinishedProgressOpensAndStaysInTheSidebar and TestDragAFinishedProgress cover opening and moving the folded line. TestProgressLineOpensAnywhere, TestExpandedProgressStates, TestExpandedProgressStopped, TestEarlierPlansUnderThePlan, TestProgressHistory and TestTheHistoryKeepsThePlace passed in the window suite with the race detector.
+**Proof**: Offscreen on macOS, 2026-12-28. TestAFinishedProgressOpensAndStaysInTheSidebar checked clicks across the full header, including the grip, and Panel card sizes. TestDragAFinishedProgress covered moves between the input and side panel. TestProgressLineOpensAnywhere and TestAClearedPlanKeepsItsHistory cover Composer tags and access to history.
 
-**Files** (3):
+**Files** (4):
 
+- [progress-completion.html](<prototype/explorations/progress-completion.html>) (exploration)
 - [progress.html](<prototype/explorations/progress.html>) (exploration)
 - [progress-view.html](<prototype/parts/progress-view.html>) (prototype)
 - [s4-progress.html](<prototype/screens/s4-progress.html>) (prototype)

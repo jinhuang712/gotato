@@ -118,8 +118,13 @@ func smallGaps(total, kinds int) (gap, apart float32) {
 // headLine builds the first line of a card: its title, and at its end what tail
 // builds.
 func headLine(title string, tail func()) {
+	headLineOf(func() string { return title }, tail)
+}
+
+// headLineOf is headLine with a title that follows what title reads.
+func headLineOf(title func() string, tail func()) {
 	ui.Row().Style(s.Height(cardHead), s.NoShrink(true), s.Gap(kindApart), cardHeading).Children(func() {
-		figures(title, colors.text2)
+		figuresOf(title, colors.text2)
 		ui.Spacer()
 		tail()
 	})

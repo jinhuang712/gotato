@@ -102,7 +102,7 @@ func TestInspectionRowActionsStayWithItem(t *testing.T) {
 			t.Fatal(err)
 		}
 		settle(r.tt)
-		if !r.shows(item.action) || r.shows("Move over the composer") || r.shows("Medium") {
+		if !r.shows(item.action) || r.shows("Show as composer card") || r.shows("Show as composer tag") || r.shows("Medium") {
 			t.Errorf("%s menu should show row actions without hidden card controls", item.card)
 		}
 		if err := r.tt.Click(item.action); err != nil {

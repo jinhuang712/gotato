@@ -47,7 +47,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [screens/s2-conversation.html](screens/s2-conversation.html) | S2 Conversation shell | Messages, Markdown, selection and the composer | `CP5, CP7` | wireframe |
 | [screens/s3-active-run.html](screens/s3-active-run.html) | S3 Active Run and queues | The conversation while a Run is in flight | `CP8` | wireframe |
 | [screens/s4-workbench.html](screens/s4-workbench.html) | S4 Workbench with Overview | Sidebar, conversation and the Overview pane. [MCP card sizes and status icons](explorations/mcp-cards.html) · [Expanded card layouts](explorations/expanded-cards.html) | `CP9, CP10` | wireframe |
-| [screens/s4-progress.html](screens/s4-progress.html) | Progress | Current work and earlier plans. [Layouts](explorations/progress.html), [history studies](explorations/progress.html#inline) and [composer entry](explorations/progress.html?from=composer#combined) | `CP8` | wireframe |
+| [screens/s4-progress.html](screens/s4-progress.html) | Progress | Current work and earlier plans. [Layouts](explorations/progress.html), [history studies](explorations/progress.html#inline), [composer entry](explorations/progress.html?from=composer#combined) and [completion](explorations/progress-completion.html#fold) | `CP8` | wireframe |
 | [screens/s4-changed-files.html](screens/s4-changed-files.html) | Changed files | Recorded edits and the working tree. [Comparison](explorations/changed-files.html) | `CP10` | wireframe |
 | [screens/s4-background.html](screens/s4-background.html) | Background tasks | Running and finished tasks with independent output streams. [Three studies](explorations/background.html) and [composer entry](explorations/background.html?from=composer#single) | `CP10` | wireframe |
 | [screens/s5-quick-session.html](screens/s5-quick-session.html) | S5 Quick Session launcher | A small isolated Session started in one step | `CP9` | wireframe |
@@ -71,7 +71,7 @@ Each table lists the pages of one folder. A page is one of two kinds: a `wirefra
 | [parts/composer.html](parts/composer.html) | ComposerInput | Its 6 states and [long draft options](explorations/long-draft.html) | `CP7, CP8` | wireframe |
 | [parts/tool-call-card.html](parts/tool-call-card.html) | ToolCallCard | Collapsed, expanded, failed, spilled, running | `CP8` | wireframe |
 | [parts/stream-notices.html](parts/stream-notices.html) | Stream notices | Thinking, a cut-off reply, notices, compaction, how a Run ends | `CP5, CP8` | wireframe |
-| [parts/progress-view.html](parts/progress-view.html) | ProgressView | Active, blocked, reconciled, settled | `CP8` | wireframe |
+| [parts/progress-view.html](parts/progress-view.html) | ProgressView | Active, blocked, reconciled and [completed](parts/progress-view.html#finished) | `CP8` | wireframe |
 | [parts/queue-and-send-menu.html](parts/queue-and-send-menu.html) | QueueBar, RunControls and SendModeMenu | Queued, full, dropped, and the controls of a Run ([compare layouts](explorations/composer-send.html)) | `CP8` | wireframe |
 
 <a id="desktop-prototype-readme-menus"></a>
@@ -116,4 +116,4 @@ Two marks appear on the pages of `menus/`, `parts/` and `screens/`: `◇` is an 
 2. Review and lock final layout proportions and details back into [specs/UIUX.md](../specs/UIUX.md).
 3. Implement natively in `window/` with MyGo and verify via offscreen tests (`ui.Tester`), state transition tests, and `MYGO_FRAME_STATS` (`M5`, `M6`).
 
-<!-- pmo-doc: 0.2.1 -->
+<!-- pmo-doc: 0.2.4 -->

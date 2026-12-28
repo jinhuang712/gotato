@@ -23,7 +23,8 @@ const progressTitle = "Progress"
 
 // progressCard is the card of the Agent's progress: how many steps are
 // done, from the medium size on the step under way, and in the large one
-// every step. A click opens the steps with their whole text.
+// every step. Over the composer the large one is its header alone once every
+// step is done. A click opens the steps with their whole text.
 func progressCard() cardKind {
 	return cardKind{
 		name: cardProgress, title: progressTitle, icon: iconChecklist, place: placeComposer, size: cardLarge,
@@ -43,9 +44,19 @@ func progressCard() cardKind {
 	}
 }
 
+// headerOnly reports whether a card is the large progress over the composer with
+// every step done, which shows its header and no steps. A binding that calls it
+// follows the plan.
+func (v *cardsView) headerOnly(c CardPref) bool {
+	return c.Name == cardProgress && c.Place == placeComposer && c.Size == cardLarge && v.a.convs.plan().state == planDone
+}
+
 // progressBody is the height of what a medium or large card of the progress
 // shows under its title.
 func (v *cardsView) progressBody(c CardPref) float32 {
+	if v.headerOnly(c) {
+		return 0
+	}
 	steps := 1
 	if c.Size == cardLarge {
 		steps = min(len(v.a.convs.plan().steps), stepsShown)
@@ -106,8 +117,16 @@ func (v *cardsView) progressFace(card CardPref) {
 	count := func() string { return a.convs.plan().count().spaced() }
 	switch {
 	case card.Size == cardLarge:
-		headLine(progressTitle, func() { figuresOf(count, colors.muted) })
-		ui.Column().Style(s.Margin(stepsOver, 0, 0, 0)).Children(v.steps)
+		done := ui.NewMemo(func() bool { return v.headerOnly(card) })
+		headLineOf(func() string {
+			if done.Get() {
+				return a.convs.plan().heading()
+			}
+			return progressTitle
+		}, func() { figuresOf(count, colors.muted) })
+		ui.Show(func() bool { return !done.Get() }, func() {
+			ui.Column().Style(s.Margin(stepsOver, 0, 0, 0), cardFades).Children(v.steps)
+		})
 	case card.Size == cardMedium:
 		headLine(progressTitle, func() { figuresOf(count, colors.muted) })
 		ui.Row().Style(s.Height(stepRow), s.Margin(stepsOver, 0, 0, 0), s.Gap(gapLoose)).Children(func() { v.stepUnderWay(card, plan.inCard) })

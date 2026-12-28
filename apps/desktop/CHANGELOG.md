@@ -12,7 +12,7 @@
 <a id="desktop-changelog-conversation"></a>
 ### Conversation
 
-When the last step is done, Progress above the composer now folds to one line. Click it to see the full checklist. New work brings back your chosen size. The sidebar stays as you left it.
+When the last step finishes, the Progress Composer card now folds to a full-width header. Click anywhere on it to review the plan. New work brings the checklist back. A Composer tag stays compact and a Panel card keeps its sidebar size. The card menus use these same names.
 
 The live line says `Compacting` from the moment a compaction starts. Before, the window learned of it when it was over, and said `Working` until then.
 

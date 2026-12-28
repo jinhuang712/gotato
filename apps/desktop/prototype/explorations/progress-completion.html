@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Completing a plan · Gotato Desktop</title>
+<link rel="stylesheet" href="../assets/proto.css">
+<style>
+  .sheet { --sheet: 722px; }
+  .plan { border: 1px solid var(--border-strong); border-radius: var(--radius-control); padding: 10px 12px; font: var(--size-ui)/16px var(--font-ui); color: var(--text-2); }
+  .plan header { display: flex; gap: 8px; align-items: center; }
+  .plan small { margin-left: auto; font-size: var(--size-caption); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .plan p { margin: 8px 0 0; }
+  .plan s { color: var(--muted); }
+  .tag { width: fit-content; padding: 5px 10px; }
+</style>
+</head>
+<body>
+<nav class="proto-bar" aria-label="Prototype">
+  <a href="../index.html">Index</a>
+  <a href="../parts/progress-view.html#finished">Progress</a>
+  <span class="name">Completing a plan</span><span class="spacer"></span>
+  <span class="switch" role="group" aria-label="Theme">
+    <button type="button" data-theme-set="system">System</button>
+    <button type="button" data-theme-set="light">Light</button>
+    <button type="button" data-theme-set="dark">Dark</button>
+  </span>
+</nav>
+<main class="desk">
+  <div class="sheet">
+    <section class="specimen">
+      <div class="caption"><b>Before.</b> The last test is running.</div>
+      <div class="plan">
+        <header>☑ Progress <small>2 / 3</small></header>
+        <p><s>Read the test fixtures</s></p><p><s>Sort slow tests by duration</s></p><p>Run go test ./...</p>
+      </div>
+    </section>
+    <section class="specimen" id="tag">
+      <div class="caption"><b>A · Composer tag.</b> Fits alongside other tags.</div>
+      <div class="plan tag"><header>☑ All steps complete <small>3 / 3</small></header></div>
+    </section>
+    <section class="specimen" id="fold">
+      <div class="caption"><b>B · Fold the Composer card.</b> Keep both edges and the count in place.</div>
+      <div class="plan"><header>☑ All steps complete <small>3 / 3</small></header></div>
+    </section>
+    <section class="specimen" id="last">
+      <div class="caption"><b>C · Keep the last step.</b> The second line names the work that just finished.</div>
+      <div class="plan"><header>☑ Progress <small>3 / 3</small></header><p><s>Run go test ./...</s></p></div>
+    </section>
+    <section class="specimen">
+      <div class="caption"><b>Cleared.</b> A separate tag links to earlier plans. With no history this space disappears.</div>
+      <div class="plan tag">☑ 2 earlier plans</div>
+    </section>
+  </div>
+</main>
+<script src="../assets/proto.js"></script>
+</body>
+</html>

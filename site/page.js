@@ -204,6 +204,8 @@
   /* ---------- Tabs ---------- */
 
   const SLIDE_MS = 5000;
+  const STEP_MS = 1800; // into its slide, the slideshow completes the last step
+  const REPLAY_MS = 1000; // how long a replay shows the step before it completes
   const MIN_SWIPE_PX = 46;
   const MIN_VISIBLE = .4;
 
@@ -215,8 +217,7 @@
     deck.addEventListener("pointercancel", () => { start = undefined; });
     deck.addEventListener("pointerup", e => {
       if (e.pointerId !== start?.pointerId) return;
-      const dx = start.clientX - e.clientX;
-      const dy = start.clientY - e.clientY;
+      const dx = start.clientX - e.clientX, dy = start.clientY - e.clientY;
       start = undefined;
       if (Math.abs(dx) > Math.max(MIN_SWIPE_PX, Math.abs(dy))) move(Math.sign(dx));
     });
@@ -251,9 +252,7 @@
     const dock = scene.querySelector(".dock");
     const small = rail.firstElementChild?.dataset.size === "small";
     const fullRow = rail.childElementCount && !small;
-    if (!dock.childElementCount) {
-      dock.append(example(active === "cards-progress" ? "cards-cost" : "cards-progress", "small"));
-    }
+    if (!dock.childElementCount) dock.append(example(active === "cards-progress" ? "cards-cost" : "cards-progress", "small"));
     const pair = ["cards-cache", "cards-speed", "cards-cost"].filter(name => name !== active);
     rail.append(example(pair[0], "small"));
     if (!small) rail.append(example(pair[1], "small"));
@@ -271,25 +270,46 @@
     card.animate([start, { transform: "none", opacity: 1 }], { duration: 270, easing: "ease-out" });
   }
 
-  // The ten tab panels share one window. Manual position and size choices
-  // carry across tabs until the reader restarts the slideshow.
+  // On replay, show the last pending step briefly before folding again.
+  function lastStep(deck) {
+    const panel = deck.querySelector("#cards-progress");
+    let timer;
+    const complete = () => panel.classList.add("done");
+    panel.querySelector(".finish").addEventListener("click", () => {
+      clearTimeout(timer);
+      if (!panel.classList.toggle("done")) timer = setTimeout(complete, REPLAY_MS);
+    });
+    return {
+      complete,
+      reset() {
+        clearTimeout(timer);
+        panel.classList.remove("done");
+      },
+    };
+  }
+
+  // A button without a place sizes the panel card, so it is off for the others.
+  function markForm(controls, place, size) {
+    for (const button of all("button", controls)) {
+      const { place: to = "sidebar", size: as = size } = button.dataset;
+      button.disabled = !button.dataset.place && place === "composer";
+      button.setAttribute("aria-pressed", to === place && as === size);
+    }
+  }
+
+  // The ten tab panels share one window. Manual form and size choices carry
+  // across tabs until the reader restarts the slideshow.
   function cardWindow(deck) {
     const scene = document.getElementById("cards-window").content.firstElementChild;
     const cards = new Map(all('[role="tabpanel"]', deck).map(panel =>
       [panel.id, panel.querySelector(".card")]));
     const controls = deck.querySelector(".layout-controls");
-    let active;
-    let place;
-    let size;
+    const step = lastStep(deck);
+    let active, place, size;
     let custom = false;
 
     function layout(before) {
-      // Desktop converts a medium card to one line above the composer.
-      if (place === "composer" && size === "medium") size = "small";
-      for (const button of all("button", controls)) {
-        button.disabled = place === "composer" && button.dataset.size === "medium";
-        button.setAttribute("aria-pressed", button.dataset.place === place || button.dataset.size === size);
-      }
+      markForm(controls, place, size);
       const card = cards.get(active);
       card.dataset.size = size;
       scene.dataset.place = place;
@@ -304,46 +324,48 @@
     controls.addEventListener("click", event => {
       const button = event.target.closest("button");
       if (!button || button.disabled || button.getAttribute("aria-pressed") === "true") return;
-      const card = cards.get(active);
-      const before = card.getBoundingClientRect();
+      const before = cards.get(active).getBoundingClientRect();
       custom = true;
       place = button.dataset.place || place;
       size = button.dataset.size || size;
       layout(before);
     });
 
-    return tab => {
+    function open(tab) {
       active = tab.getAttribute("aria-controls");
       if (!custom) {
         place = tab.dataset.place || "sidebar";
         size = tab.dataset.size || "large";
       }
+      step.reset();
       document.getElementById(active).querySelector(".slot").append(scene);
       layout();
-    };
+    }
+    return { open, completeStep: step.complete };
   }
 
   // Automatic rotation never changes the URL or moves keyboard focus.
-  function carousel(list, buttons, show) {
+  function carousel(list, buttons, show, completeStep) {
     const deck = document.querySelector("#cards .deck");
     const play = document.getElementById("cards-play");
-    let visible = false;
-    let paused = false;
-    let timer;
+    let visible = false, paused = false;
+    let timers = [];
     const hovering = hoverPause([list, deck], schedule);
     function next(step) {
       const index = buttons.findIndex(b => b.getAttribute("aria-selected") === "true");
       return buttons[(index + step + buttons.length) % buttons.length];
     }
     function schedule() {
-      clearTimeout(timer);
+      timers.forEach(clearTimeout);
       play.hidden = !moves() || calm.matches;
       play.classList.toggle("paused", paused);
       if (paused || play.hidden || !visible || document.hidden || zoom.open || (hovering() && !play.matches(":focus"))) return;
-      timer = setTimeout(() => {
-        show(next(1));
-        schedule();
-      }, SLIDE_MS);
+      timers = [setTimeout(advance, SLIDE_MS)];
+      if (!document.getElementById("cards-progress").hidden) timers.push(setTimeout(completeStep, STEP_MS));
+    }
+    function advance() {
+      show(next(1));
+      schedule();
     }
     function stop() {
       paused = true;
@@ -360,7 +382,7 @@
     });
     list.addEventListener("focusin", stop);
     deck.addEventListener("focusin", e => { if (e.target !== play) stop(); });
-    deck.querySelector(".layout-controls").addEventListener("click", stop);
+    for (const el of all(".layout-controls, .finish", deck)) el.addEventListener("click", stop);
     swipes(deck, step => next(step).click());
     document.addEventListener("visibilitychange", schedule);
     calm.addEventListener("change", schedule);
@@ -383,11 +405,11 @@
         other.tabIndex = on ? 0 : -1;
         document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
       }
-      preview?.(button);
+      preview?.open(button);
     };
     // A link that names a tab opens it, and a picked tab can be linked to.
     const linked = () => buttons.find((button) => `#${button.id}` === location.hash);
-    const stopSlides = preview ? carousel(list, buttons, show) : null;
+    const stopSlides = preview ? carousel(list, buttons, show, preview.completeStep) : null;
     const pick = (button) => {
       stopSlides?.();
       show(button);

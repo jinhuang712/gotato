@@ -53,9 +53,10 @@ func (v *cardsView) cardInside(card CardPref) {
 var cardFades = s.Of(s.Enter(s.Opacity(0)), s.Exit(s.Opacity(0)), ui.Animate(&ui.Transition{Animation: fadeMotion, Opacity: true}))
 
 // lookOf is the card as its look has it: a large card looks the same in both
-// places, so that nothing in it changes on the way.
+// places, so that nothing in it changes on the way. The progress keeps its
+// place, since a finished one is its header alone over the composer.
 func lookOf(card CardPref) CardPref {
-	if card.Size != cardSmall {
+	if card.Size != cardSmall && card.Name != cardProgress {
 		card.Place = ""
 	}
 	return card

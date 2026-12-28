@@ -78,7 +78,7 @@ var (
 	moreEntries         = []string{"Rename R", "Fork F", "Copy as Markdown M", "Copy Session ID I", "Export as Markdown… E", "Open Context O", "Compact now C", "Delete D"}
 	conversationEntries = []string{"Rename R", "Pin P", "Fork F", "Copy Session ID I", "Delete D"}
 	// cardEntries are those of a card that stands large in the sidebar.
-	cardEntries = []string{"Small S", "Medium M", "Large L", "Move over the composer V"}
+	cardEntries = []string{"Small S", "Medium M", "Large L", "Show as composer card V"}
 )
 
 // menuScenes are the menus of the window, with every entry that each can have.
@@ -103,7 +103,7 @@ func menuScenes() []menuScene {
 			entries: []string{"Expand E", "Copy command C", "Copy input I", "Copy output U"}},
 
 		{name: "progress", window: sampledWindow, at: "Progress card",
-			entries: []string{"Copy checklist C", "Small S", "Large L", "Move to the sidebar V"}},
+			entries: []string{"Copy checklist C", "Composer tag S", "Composer card L", "Show as panel card V"}},
 		{name: "card", window: cardWindow, at: "Context card", entries: cardEntries},
 		{name: "file", window: filesWindow, at: "costs.csv, spreadsheets",
 			entries: slices.Concat([]string{"Copy path C", "Reveal in Finder F"}, cardEntries)},

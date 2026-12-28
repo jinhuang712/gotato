@@ -2,6 +2,7 @@ package window
 
 import (
 	"slices"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -207,14 +208,27 @@ func (v *cardsView) cardMenu(m *letterMenu, card CardPref) {
 		m.Separator()
 	}
 	for _, size := range cardSizes[card.Place] {
-		m.Item(sizeNames[size], sizeKeys[size]).Radio(card.Size == size).Disabled(v.smallOnly(card)).OnClick(func() {
+		m.Item(cardSizeLabel(card.Place, size), sizeKeys[size]).Radio(card.Size == size).Disabled(v.smallOnly(card)).OnClick(func() {
 			v.setCard(CardPref{Name: card.Name, Place: card.Place, Size: size})
 		})
 	}
 	m.Separator()
 	if card.Place == placeComposer {
-		m.Item("Move to the sidebar", ui.KeyV).Icon(iconOverview).OnClick(func() { v.setCard(v.a.prefs.Peek().card(card.Name).in(placeSidebar)) })
+		m.Item("Show as panel card", ui.KeyV).Icon(iconOverview).OnClick(func() { v.setCard(v.a.prefs.Peek().card(card.Name).in(placeSidebar)) })
 	} else {
-		m.Item("Move over the composer", ui.KeyV).OnClick(func() { v.setCard(card.in(placeComposer)) })
+		target := card.in(placeComposer)
+		label := cardSizeLabel(target.Place, target.Size)
+		m.Item("Show as "+strings.ToLower(label), ui.KeyV).OnClick(func() { v.setCard(target) })
 	}
+}
+
+// cardSizeLabel names the three panel sizes and the two forms above the composer.
+func cardSizeLabel(place, size string) string {
+	if place == placeSidebar {
+		return sizeNames[size]
+	}
+	if size == cardSmall {
+		return "Composer tag"
+	}
+	return "Composer card"
 }

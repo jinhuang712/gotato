@@ -85,10 +85,15 @@ func TestALongProgressScrolls(t *testing.T) {
 	}
 }
 
-// Over the composer the progress folds to one line as its last step is done,
-// while the Run still goes, and opens again with new steps. It moves there as a
-// card that the person resizes does, and keeps the size they gave it.
-func TestAFinishedProgressFoldsToOneLine(t *testing.T) {
+// headerTall is the height of the large progress over the composer with every
+// step done: its first line and the room around it.
+const headerTall = 2*cardBorder + 2*cardPadY + cardHead
+
+// Over the composer the large progress folds to its header as its last step is
+// done, while the Run still goes, and opens again with new steps. Only its height
+// moves, as that of a card the person resizes does: both its sides stay where
+// they are, and so does the size it was given.
+func TestAFinishedProgressFoldsToItsHeader(t *testing.T) {
 	const steps, all = 4, "All steps complete"
 	for _, less := range []bool{false, true} {
 		k := newTalk(t)
@@ -97,8 +102,17 @@ func TestAFinishedProgressFoldsToOneLine(t *testing.T) {
 		k.asks("A task")
 		k.reports(steps, steps-1)
 		kept := k.app.prefs.Peek().card(cardProgress)
+		start := edgeOf(t, k.tt, "Progress card")
+		if field := k.app.lift.fields[placeComposer].LayoutBounds(); start.X != field.X || start.W != field.W {
+			t.Fatalf("the open card stands at %v in %v", start, field)
+		}
 		tall := func() (card, field float32) {
-			return edgeOf(t, k.tt, "Progress card").H, k.app.lift.fields[placeComposer].LayoutBounds().H
+			t.Helper()
+			box := edgeOf(t, k.tt, "Progress card")
+			if box.X != start.X || box.W != start.W {
+				t.Errorf("less motion %v: the card is %v wide at %v, want %v at %v", less, box.W, box.X, start.W, start.X)
+			}
+			return box.H, k.app.lift.fields[placeComposer].LayoutBounds().H
 		}
 		open, room := tall()
 		// goes checks that a report takes the card and its place from one height
@@ -119,25 +133,28 @@ func TestAFinishedProgressFoldsToOneLine(t *testing.T) {
 			}
 			k.rest()
 			if done == steps && (at-level() > 1 || level()-at > 1) {
-				t.Errorf("%s, less motion %v: the line stands %v under the top of the card midway, want %v", when, less, at, level())
+				t.Errorf("%s, less motion %v: the title stands %v under the top of the card midway, want %v", when, less, at, level())
 			}
 			if card, field = tall(); card != to || field != fieldTo {
 				t.Errorf("%s, less motion %v: the card is %v high in %v, want %v in %v", when, less, card, field, to, fieldTo)
 			}
 		}
-		line := float32(controlHeight)
-		goes("done", steps, open, line, room, line+overviewGap)
+		goes("done", steps, open, headerTall, room, headerTall+overviewGap)
 		if !k.app.convs.byID["s1"].run().Running {
 			t.Fatal("the Run ended")
 		}
-		if !k.shows(all) || !k.shows("4 / 4") || k.names("Step 4") {
-			t.Errorf("the line says %q", k.tt.Texts())
+		if !k.shows(all) || !k.shows("4 / 4") || k.names(progressTitle) || k.names("Step 4") {
+			t.Errorf("the header says %q", k.tt.Texts())
+		}
+		title, count := boxOf(t, k.tt, all), boxOf(t, k.tt, "4 / 4")
+		if left, right := title.X-start.X, start.X+start.W-(count.X+count.W); left != cardBorder+cardPadX+cardIconSlot || right != cardBorder+cardPadX {
+			t.Errorf("the title stands %v from the left and the count %v from the right", left, right)
 		}
 		if got := k.app.prefs.Peek().card(cardProgress); got != kept {
 			t.Errorf("the finished plan changed the card from %v to %v", kept, got)
 		}
-		goes("reopened", 1, line, open, line+overviewGap, room)
-		if k.shows(all) || !k.names("Step 4") {
+		goes("reopened", 1, headerTall, open, headerTall+overviewGap, room)
+		if k.shows(all) || !k.names(progressTitle) || !k.names("Step 4") {
 			t.Errorf("with steps to do the card says %q", k.tt.Texts())
 		}
 	}
@@ -147,20 +164,37 @@ func TestAFinishedProgressFoldsToOneLine(t *testing.T) {
 // sidebar names a step after its number.
 func (k *talk) names(label string) bool { return slices.Contains(k.tt.Texts(), label) }
 
-// The line of a finished plan opens the whole progress, and in the sidebar the
-// card keeps its size and its steps.
+// boxOf is where a text stands.
+func boxOf(t *testing.T, tt *ui.Tester, text string) ui.Rect {
+	t.Helper()
+	box, ok := tt.Find(text)
+	if !ok {
+		t.Fatalf("no %q: %q", text, tt.Texts())
+	}
+	return box
+}
+
+// The header of a finished plan opens the whole progress from side to side, its
+// grip included, and in the sidebar the card keeps its size and its steps.
 func TestAFinishedProgressOpensAndStaysInTheSidebar(t *testing.T) {
 	k := newTalk(t)
 	k.tt.Resize(snapWidth+overviewWidth, snapHeight)
 	k.asks("A task")
 	k.reports(3, 3)
 	box := edgeOf(t, k.tt, "Progress card")
-	k.tt.ClickAt(ui.Point{X: box.X + box.W - cornerSize/2, Y: box.Y + box.H/2})
-	settle(k.tt)
-	if !k.names("Step 3") || !k.shows("Collapse to card") {
-		t.Errorf("the line opened %q", k.tt.Texts())
+	const in = 3
+	for _, at := range []ui.Point{
+		{X: box.X + in, Y: box.Y + box.H/2}, {X: box.X + box.W/2, Y: box.Y + box.H - in},
+		{X: box.X + box.W - in, Y: box.Y + in}, {X: box.X + box.W - cornerSize/2, Y: box.Y + box.H - cornerSize/2},
+	} {
+		k.tt.ClickAt(at)
+		settle(k.tt)
+		if !k.names("Step 3") || !k.shows("Collapse to card") {
+			t.Errorf("a click at %v of %v opened %q", at, box, k.tt.Texts())
+		}
+		k.app.panes.close()
+		settle(k.tt)
 	}
-	k.app.panes.close()
 	for size, says := range map[string]string{cardLarge: "Step 1", cardMedium: "Step 3"} {
 		k.app.cards.setCard(CardPref{Name: cardProgress, Place: placeSidebar, Size: size})
 		settle(k.tt)
@@ -170,7 +204,58 @@ func TestAFinishedProgressOpensAndStaysInTheSidebar(t *testing.T) {
 	}
 }
 
-// A finished plan takes no room from the other cards over the composer, which
+// A finished progress is one line only where the person made it small or the
+// window is low, and its header still resizes to that line and back.
+func TestAFinishedProgressIsSmallOnlyWhenAsked(t *testing.T) {
+	k := newTalk(t)
+	k.tt.Resize(snapWidth, snapHeight)
+	k.asks("A task")
+	k.reports(3, 3)
+	is := func(when string, tall float32, size string) {
+		t.Helper()
+		k.rest()
+		if box := edgeOf(t, k.tt, "Progress card"); box.H != tall || !k.shows("All steps complete") || !k.shows("3 / 3") {
+			t.Errorf("%s: the card stands at %v, want it %v high: %q", when, box, tall, k.tt.Texts())
+		}
+		if got := k.app.prefs.Peek().card(cardProgress).Size; got != size {
+			t.Errorf("%s: the card is kept %s, want %s", when, got, size)
+		}
+	}
+	pull := func(by float32) {
+		box := edgeOf(t, k.tt, "Progress card")
+		grip := ui.Point{X: box.X + box.W - cornerSize/2, Y: box.Y + box.H - cornerSize/2}
+		k.tt.Drag(grip, ui.Point{X: grip.X + by, Y: grip.Y + by})
+	}
+	is("done", headerTall, cardLarge)
+	k.tt.Resize(snapWidth, roomLow-1)
+	is("in a low window", controlHeight, cardLarge)
+	k.tt.Resize(snapWidth, snapHeight)
+	is("with room again", headerTall, cardLarge)
+	pull(-cornerSize)
+	is("pulled in", controlHeight, cardSmall)
+	pull(cornerSize)
+	is("pulled out", headerTall, cardLarge)
+}
+
+// The card under a finished progress moves up with its lower edge, and keeps its
+// size and its left side.
+func TestAFinishedProgressMovesTheCardUnderIt(t *testing.T) {
+	k := newTalk(t)
+	k.tt.Resize(snapWidth, snapHeight)
+	k.asks("A task")
+	k.app.cards.setCard(CardPref{Name: cardContext, Place: placeComposer, Size: cardSmall})
+	k.reports(4, 3)
+	was := edgeOf(t, k.tt, "Context card")
+	for _, done := range []int{4, 1} {
+		k.reports(4, done)
+		over, under := edgeOf(t, k.tt, "Progress card"), edgeOf(t, k.tt, "Context card")
+		if under.Y != over.Y+over.H+overviewGap || under.X != was.X || under.W != was.W || under.H != was.H {
+			t.Errorf("with %d done the Context stands at %v under %v, and stood at %v", done, under, over, was)
+		}
+	}
+}
+
+// A finished plan leaves its room to the other cards over the composer, which
 // open as it folds and give way again with new steps.
 func TestAFinishedProgressLeavesItsRoom(t *testing.T) {
 	k := newTalk(t)

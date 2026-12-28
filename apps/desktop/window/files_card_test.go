@@ -263,7 +263,7 @@ func TestTheMenuOfAChangedFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		settle(r.tt)
-		if !r.shows("View diff") || !r.shows("Copy path") || !r.shows("Medium") || !r.shows("Move over the composer") || r.shows("Reveal in Finder") != there {
+		if !r.shows("View diff") || !r.shows("Copy path") || !r.shows("Medium") || !r.shows("Show as composer card") || r.shows("Reveal in Finder") != there {
 			t.Errorf("the menu of %s offers %q", label, r.tt.Texts())
 		}
 		r.tt.Key(0, ui.KeyEscape)

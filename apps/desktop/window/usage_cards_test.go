@@ -309,7 +309,7 @@ func TestUsageCardsHaveTheCardMenu(t *testing.T) {
 			t.Fatalf("%s: %v", name, err)
 		}
 		r.tt.Frame()
-		if !r.shows("Small") || !r.shows("Medium") || !r.shows("Large") || !r.shows("Move over the composer") {
+		if !r.shows("Small") || !r.shows("Medium") || !r.shows("Large") || !r.shows("Show as composer tag") {
 			t.Errorf("the menu of %s offers %q", name, r.tt.Texts())
 		}
 		r.tt.Key(0, ui.KeyEscape)

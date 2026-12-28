@@ -104,8 +104,8 @@ func TestDragACardByItsList(t *testing.T) {
 	}
 }
 
-// A finished progress is carried as the line it was picked up as, and takes the
-// size it has where it lands: every step in the sidebar, one line over the
+// A finished progress is carried as the header it was picked up as, and takes the
+// look it has where it lands: every step in the sidebar, its header over the
 // composer. The size the person gave it stays.
 func TestDragAFinishedProgress(t *testing.T) {
 	k := newTalk(t)
@@ -116,11 +116,15 @@ func TestDragAFinishedProgress(t *testing.T) {
 	r := &cardRig{t, k.app, k.tt}
 	// The card on the pointer and the one that is clear in its spot each say
 	// what they show.
-	says := func(when string, lines, lists int) {
+	says := func(when string, headers, lists int) {
 		t.Helper()
-		if gotLines, gotLists := r.count("All steps complete"), r.count("Step 1"); gotLines != lines || gotLists != lists {
-			t.Errorf("%s: %d lines and %d lists, want %d and %d", when, gotLines, gotLists, lines, lists)
+		if gotHeaders, gotLists := r.count("All steps complete"), r.count("Step 1"); gotHeaders != headers || gotLists != lists {
+			t.Errorf("%s: %d headers and %d lists, want %d and %d", when, gotHeaders, gotLists, headers, lists)
 		}
+	}
+	start := r.cardBox("Progress card")
+	if field := k.app.lift.fields[placeComposer].LayoutBounds(); start.H != headerTall || start.W != field.W {
+		t.Errorf("the finished card stands at %v in %v", start, field)
 	}
 	over := ui.Point{X: snapWidth + overviewWidth/2, Y: overTalk.Y}
 	says("at rest", 1, 0)
@@ -148,9 +152,37 @@ func TestDragAFinishedProgress(t *testing.T) {
 	says("landing over the composer", 2, 0)
 	settle(r.tt)
 	says("back over the composer", 1, 0)
+	if got := r.cardBox("Progress card"); got != start {
+		t.Errorf("back over the composer the card stands at %v, want %v", got, start)
+	}
 	if got, want := r.app.prefs.Peek().card(cardProgress), (CardPref{cardProgress, placeComposer, cardLarge}); got != want {
 		t.Errorf("the card is kept as %v, want %v", got, want)
 	}
+}
+
+// A progress with steps to do looks the same in both places, so that nothing in
+// the card on the pointer changes as it lands in the other one.
+func TestAProgressLandsAsItIsCarried(t *testing.T) {
+	k := newTalk(t)
+	k.tt.Resize(snapWidth+overviewWidth, snapHeight)
+	k.asks("A task")
+	k.app.room.overviewShown.Set(true)
+	k.reports(4, 1)
+	r := &cardRig{t, k.app, k.tt}
+	over := ui.Point{X: snapWidth + overviewWidth/2, Y: overTalk.Y}
+	r.hold("Progress card", over)
+	look := func() CardPref { return ui.Untrack(func() CardPref { return r.app.lift.lookFrom(r.app.lift.first) }) }
+	carried := look()
+	r.tt.Release(over)
+	r.tt.Advance(frameStep)
+	if !r.app.lift.landing.Peek() {
+		t.Fatal("the card is not on its way down")
+	}
+	if got := look(); got != carried {
+		t.Errorf("the card lands as %v, and was carried as %v", got, carried)
+	}
+	settle(r.tt)
+	r.rests(CardPref{cardContext, placeSidebar, cardLarge}, CardPref{cardProgress, placeSidebar, cardLarge})
 }
 
 // A card that passes over the conversation and comes back to the sidebar

@@ -63,7 +63,8 @@
   .shell-line { font-size: .94rem; padding: 10px; }
 }
 
-/* One tab per card, with the two places it can occupy in the same window. */
+/* One tab per card, with the three forms it can take in the same window. Only a
+   panel card has sizes. */
 #cards .tabs { gap: 2px clamp(12px, 2vw, 32px); margin-top: 22px; padding-block: 3px; }
 #cards .tabs button { flex: none; font-size: clamp(.89rem, 2vw, 1.02rem); padding: 8px 0; scroll-margin-top: 74px; }
 #cards .defs { display: none; }
@@ -72,7 +73,7 @@
 #cards [role="group"] { display: flex; padding: 3px; border-radius: 11px; background: var(--empty); }
 #cards [role="group"] button {
   display: flex; align-items: center; justify-content: center; gap: 7px; border: 0; border-radius: 8px;
-  padding: 7px 14px; background: none; font-size: .93rem; color: var(--second); line-height: 1.4;
+  padding: 7px 14px; background: none; font-size: .93rem; color: var(--second); line-height: 1.4; white-space: nowrap;
 }
 #cards [role="group"] button:hover { color: var(--ink); }
 #cards [role="group"] button:disabled { opacity: .45; cursor: default; color: var(--second); }
@@ -83,6 +84,12 @@
 #cards .words { margin-top: 20px; min-height: 70px; }
 #cards .words h3 { font-size: 1.2rem; }
 #cards .words p { margin-top: 4px; color: var(--second); font-size: 1rem; text-wrap: pretty; }
+#cards-progress .words { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; align-items: center; column-gap: 16px; }
+#cards .finish {
+  grid-area: 1 / 2 / 3; min-width: 11em; border: 0; border-radius: 9px; padding: 7px 14px; background: var(--own); color: #000;
+  font-size: .93rem; font-weight: 500; line-height: 1.4; white-space: nowrap;
+}
+#cards .finish:hover { background: var(--tool); }
 #cards .caption { font-size: .88rem; }
 #cards-play { background: none; border: none; color: var(--ink); padding: 8px 0; }
 #cards-play .i { vertical-align: middle; }
@@ -167,6 +174,7 @@
 #cards .speed[data-size="medium"] { display: flex; flex-direction: column; }
 #cards .speed .summary { order: 1; }
 #cards .dock .stats-card ul { gap: 4px; }
+#cards .dock .progress[data-size="large"] ul { max-height: 8.6em; overflow: hidden; }
 #cards [data-size="large"] .summary, #cards .stats-card[data-size="medium"] :is(.details, .curve, .bar),
 #cards [data-size="medium"]:is(.context, .entries:not(.tasks)) ul:not(.summary),
 #cards .progress[data-size="medium"] li:not(:last-child), #cards .tasks[data-size="medium"] li small,
@@ -180,10 +188,17 @@
 #cards .dock [data-size="small"] .head { gap: 8px; }
 #cards .dock [data-size="small"] .step { display: block; }
 #cards .dock .mcp[data-size="small"] .suffix, #cards .rail .mcp .counts .i,
-#cards .dock .progress[data-size="small"] .head > span:not(.step),
+#cards .dock .progress[data-size="small"] .head > span:not(.step, .outcome),
 #cards .dock .entries:not(.mcp)[data-size="small"] b { display: none; }
 #cards .dock [data-size="large"] { font-size: 14px; }
 #cards .dock .stats-card[data-size="large"] { font-size: 13px; }
+
+/* The last step is pending or finished in every form of the card. Above the
+   composer the heading reports the outcome, and the wide card folds its list
+   away from the height of five lines. */
+#cards .done .pending, #cards [role="tabpanel"]:not(.done) .finished, #cards .rail .outcome,
+#cards .done .dock .progress .head > span:not(.outcome) { display: none; }
+#cards .done .dock .progress[data-size="large"] ul { max-height: 0; margin-top: 0; opacity: 0; visibility: hidden; }
 
 @container (min-width: 520px) {
   #cards .dock .entries:not(.mcp) ul { grid-template-columns: 1fr 1fr; }
@@ -194,11 +209,14 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-motion="on"] #cards .words { animation: cardSlide .32s ease-out; }
+  [data-motion="on"] #cards .dock .progress ul { transition: .36s ease-in-out; transition-property: max-height, margin-top, opacity, visibility; }
+  [data-motion="on"] #cards .done .dock .progress ul { transition-delay: .3s; }
 }
 @keyframes cardSlide { from { transform: translateY(6px); opacity: .35; } }
 @media (max-width: 800px) {
   #cards .conversation { padding-inline: 14px; }
   #cards [role="group"] button { padding-inline: 11px; }
+  #cards .layout-controls .rest { position: absolute; clip-path: inset(50%); }
   #cards .words { min-height: 82px; }
 }
 @media (max-width: 610px) {
@@ -209,10 +227,14 @@
   #cards .scene[data-place="sidebar"] .command code { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   #cards .scene[data-place="composer"] { grid-template-columns: minmax(0, 1fr); }
   #cards .scene[data-place="composer"] .rail { display: none; }
-  #cards .layout-controls .rest { position: absolute; clip-path: inset(50%); }
   #cards [role="group"] button { min-width: 34px; padding-inline: 8px; font-size: .86rem; }
 }
 @media (max-width: 535px) {
+  #cards .layout-controls { row-gap: 6px; }
+  #cards [role="group"] { width: 100%; }
+  #cards [role="group"] button { flex-grow: 1; }
+  #cards-progress .words p { grid-column: 1 / -1; }
+  #cards .finish { grid-row: 1; }
   #cards .scene[data-place="sidebar"] .conversation { display: none; }
   #cards .scene[data-place="sidebar"] .rail { grid-column: 2; }
   #cards .scene[data-place="sidebar"] { grid-template-columns: minmax(0, 1fr) min(100%, 340px); background: var(--app-code); }
@@ -221,17 +243,13 @@
 @media (max-width: 450px) {
   #cards .tabs { gap: 0 14px; margin-top: 12px; }
   #cards .tabs button { padding-block: 5px; }
-  #cards .layout-controls { row-gap: 6px; }
   #cards .layout-controls svg { display: none; }
   #cards .caption { font-size: .8rem; gap: 2px 8px; }
   #cards .rail { padding-inline: 10px; }
   #cards .words { min-height: 108px; }
 }
 @media (max-width: 375px) {
-  #cards .layout-controls { justify-content: center; }
-  #cards .layout-controls .rest { position: static; clip-path: none; }
-  #cards [role="group"] { width: 100%; }
-  #cards [role="group"] button { flex-grow: 1; }
+  #cards [role="group"] button { padding-inline: 4px; }
   #cards .rail { padding-inline: 7px; }
   #cards .context ul { font-size: 11px; column-gap: 8px; }
 }

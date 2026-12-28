@@ -23,7 +23,7 @@ func (v *cardsView) keepCards(cards []CardPref, name string) {
 
 // folded reports whether a card stands at its small size, whatever size the
 // person gave it: over the composer for want of room, and the progress for want
-// of a plan or, over the composer, of steps to do.
+// of a plan.
 func (v *cardsView) folded(c CardPref) bool {
 	return v.smallOnly(c) || c.Place == placeComposer && v.isSqueezed(c.Name)
 }
@@ -40,7 +40,7 @@ func (v *cardsView) standing(c CardPref) CardPref {
 // smallOnly reports whether a card has no other size than the small one for
 // now. One that only gave way to others has, and opens when the person asks.
 func (v *cardsView) smallOnly(c CardPref) bool {
-	if c.Name == cardProgress && (v.a.convs.planCleared() || c.Place == placeComposer && v.a.convs.plan().state == planDone) {
+	if c.Name == cardProgress && v.a.convs.planCleared() {
 		return true
 	}
 	return c.Place == placeComposer && v.a.room.low()

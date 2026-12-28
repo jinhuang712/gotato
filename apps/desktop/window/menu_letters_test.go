@@ -117,7 +117,7 @@ func TestMenuIconColumn(t *testing.T) {
 	}{
 		{"more", []string{"Rename", "Fork", "Export as Markdown…", "Open Context", "Delete"}},
 		{"tool", []string{"Expand", "Copy command"}},
-		{"progress", []string{"Copy checklist", "Large", "Move to the sidebar"}},
+		{"progress", []string{"Copy checklist", "Composer card", "Show as panel card"}},
 		{"task", []string{"Open log", "Copy command", "Stop", "Large"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

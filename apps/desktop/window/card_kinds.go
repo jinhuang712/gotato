@@ -7,14 +7,14 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// The places a card stands in: the right sidebar, and over the composer.
+// Panel cards live in the right sidebar. Composer cards and tags sit above the input.
 const (
 	placeSidebar  = "sidebar"
 	placeComposer = "composer"
 )
 
-// The sizes of a card: one figure, the figure with its picture, and all the
-// card has to say.
+// Panel cards use all three sizes. Above the composer, the saved small
+// size means a Composer tag, and the large size means a full-width Composer card.
 const (
 	cardSmall  = "small"
 	cardMedium = "medium"
@@ -31,7 +31,7 @@ var (
 	}
 )
 
-// sizeNames are the sizes in the words of a card's menu, and sizeKeys the keys
+// sizeNames are the panel card labels, and sizeKeys the keys
 // that choose them there.
 var (
 	sizeNames = map[string]string{cardSmall: "Small", cardMedium: "Medium", cardLarge: "Large"}

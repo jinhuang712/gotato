@@ -223,16 +223,23 @@ func (l *lifting) shownLift() ui.Rect {
 	return ui.Rect{X: mix(from.X, to.X, way), Y: mix(from.Y, to.Y, way), W: mix(from.W, to.W, way), H: mix(from.H, to.H, way)}
 }
 
+// lookFrom is the look of the card on the pointer, which was picked up as first.
+// One that looks the same in both places keeps its look as it lands.
+func (l *lifting) lookFrom(first CardPref) CardPref {
+	if !l.landing.Get() {
+		return lookOf(first)
+	}
+	now := l.view.standing(l.prefs.Get().card(first.Name))
+	if now.Size == first.Size && now.Size != cardSmall && !l.view.headerOnly(now) && !l.view.headerOnly(first) {
+		return lookOf(first)
+	}
+	return lookOf(now)
+}
+
 // liftedCard builds the card on the pointer, raised over the window. It keeps
 // the look it was picked up in, and takes that of its spot as it is let go.
 func (l *lifting) liftedCard() {
 	first := l.first
-	look := func() CardPref {
-		if l.landing.Get() {
-			return l.view.standing(l.prefs.Get().card(first.Name))
-		}
-		return first
-	}
 	ui.Box().IgnoreInput(true).Style(s.Position(s.Absolute), cardEdge, s.Overflow(s.Clip), s.Background(colors.raised),
 		s.When(func() bool { return !l.landing.Get() }, liftShadow), s.Enter(s.Shadow(s.BoxShadow{})),
 		ui.Animate(&ui.Transition{Animation: foldMotion, Shadow: true}),
@@ -240,7 +247,7 @@ func (l *lifting) liftedCard() {
 			box := l.shownLift()
 			return s.Of(s.Left(box.X), s.Top(box.Y), s.Width(box.W), s.Height(box.H))
 		})).Children(func() {
-		ui.DynamicOn(func() CardPref { return lookOf(look()) }, l.view.cardInside)
+		ui.DynamicOn(func() CardPref { return l.lookFrom(first) }, l.view.cardInside)
 	})
 }
 

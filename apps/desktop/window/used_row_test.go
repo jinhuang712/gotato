@@ -37,7 +37,7 @@ func TestTheMenuOfAUsedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	settle(r.tt)
-	if !r.shows("Copy path") || !r.shows("Reveal in Finder") || !r.shows("Medium") || !r.shows("Move over the composer") {
+	if !r.shows("Copy path") || !r.shows("Reveal in Finder") || !r.shows("Medium") || !r.shows("Show as composer card") {
 		t.Fatalf("the menu offers %q", r.tt.Texts())
 	}
 	if err := r.tt.Click("Copy path"); err != nil {

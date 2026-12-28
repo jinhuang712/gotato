@@ -126,7 +126,7 @@ func TestContextCardMeasures(t *testing.T) {
 func TestContextCardMenu(t *testing.T) {
 	r := newCardRig(t)
 	r.pick("Medium")
-	r.pick("Move over the composer")
+	r.pick("Show as composer tag")
 	want := []CardPref{
 		{cardContext, placeComposer, cardSmall}, {cardProgress, placeComposer, cardLarge},
 		{cardFiles, placeSidebar, cardLarge}, {cardTasks, placeSidebar, cardLarge},
@@ -140,14 +140,14 @@ func TestContextCardMenu(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.tt.Frame()
-	if r.shows("Medium") || !r.shows("Large") {
+	if r.shows("Medium") || !r.shows("Composer card") || !r.tt.Checked("Composer tag") {
 		t.Errorf("the menu over the composer offers %q", r.tt.Texts())
 	}
 	r.tt.Key(0, ui.KeyEscape)
 	settle(r.tt)
 	r.app.room.overviewShown.Set(false)
 	settle(r.tt)
-	r.pick("Move to the sidebar")
+	r.pick("Show as panel card")
 	if !r.app.room.overviewShown.Peek() {
 		t.Error("the card went to a sidebar that does not show")
 	}

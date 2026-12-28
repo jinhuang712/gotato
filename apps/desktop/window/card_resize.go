@@ -68,7 +68,7 @@ func (l *lifting) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) fu
 		if ev.Kind == ui.PointerPress {
 			press, initial = ev.Window, now.Size
 		}
-		if clickedLine(ev, press, now) {
+		if l.view.oneLine(now) && clicked(ev, press) {
 			l.view.openCard(now.Name)
 		}
 		if ev.Kind != ui.PointerMove || l.view.smallOnly(now) {
@@ -83,11 +83,15 @@ func (l *lifting) cornerDrag(card ui.Reader[CardPref], held *ui.Signal[bool]) fu
 	}
 }
 
-// clickedLine reports whether the grip of a one-line card over the composer was
-// clicked and not dragged: the card is one button, its grip included.
-func clickedLine(ev ui.PointerEvent, press ui.Point, card CardPref) bool {
-	line := card.Size == cardSmall && card.Place == placeComposer
-	return line && ev.Kind == ui.PointerRelease && ev.Button == 0 && squareApart(press, ev.Window) < cornerSlop*cornerSlop
+// oneLine reports whether a card over the composer is one line, small or its
+// header alone: it is one button, its grip included.
+func (v *cardsView) oneLine(card CardPref) bool {
+	return card.Size == cardSmall && card.Place == placeComposer || v.headerOnly(card)
+}
+
+// clicked reports whether the grip was clicked and not dragged.
+func clicked(ev ui.PointerEvent, press ui.Point) bool {
+	return ev.Kind == ui.PointerRelease && ev.Button == 0 && squareApart(press, ev.Window) < cornerSlop*cornerSlop
 }
 
 // composerDragSize is the size a card over the composer takes after a drag of
