@@ -181,6 +181,8 @@ A Daemon on its own tracks pending helper reports in memory. It can now finish a
 
 A helper’s report can now reach its parent even if a concurrent update moved it between pages of a shared store. A stop also keeps its place when a new prompt and a pending metadata write overlap. Previously a cleared stop could reappear, or a fresh stop could be lost.
 
+A new prompt can no longer get cancelled by a stop meant for the preceding Run. While the stop is finishing, the same Session answers busy. A caller can retry after the stop finishes. Unrelated Sessions can still start.
+
 <a id="harness-changelog-tools"></a>
 ### Tools
 

@@ -25,14 +25,22 @@ type heldFacts struct {
 	// Daemon may have changed since.
 	changed map[string]uint64
 
-	// noted is what was noted here since the Run during was reserved, by key.
-	noted  map[string]string
-	during *inFlight
+	// noted is what was noted here since the last Run, during, was reserved, and
+	// wrote what the writes of startWrite that ended since then stored, or may
+	// have, by key.
+	noted, wrote map[string]string
+	during       *inFlight
+
+	// writing is what a write that startWrite began stores, less the keys that
+	// something else stored since, and nil without one.
+	writing map[string]string
+	// touched numbers the last note and the last end of such a write.
+	touched uint64
 }
 
 // over is what read says of the Session, with what this Instance has yet to
-// store. asOf is changesSoFar from before the read.
-func (held *heldFacts) over(read facts, asOf uint64) facts {
+// store. asOf is changesSoFar from before the read, and run what is in flight.
+func (held *heldFacts) over(read facts, asOf uint64, run *inFlight) facts {
 	if !sameRecord(held.facts, read) {
 		return read
 	}
@@ -45,7 +53,12 @@ func (held *heldFacts) over(read facts, asOf uint64) facts {
 	}
 	read.ran = read.ran || held.ran
 	read.epoch = cmp.Or(read.epoch, held.epoch)
-	return read.with(joined(read.stored, since), held.unstored)
+	read = read.with(joined(read.stored, since), held.unstored)
+	if run == nil && held.writing == nil && asOf >= held.touched {
+		// [DATA-LOSS] a write that failed may have landed, and would be made again over what another Daemon changed since. While one is under way, or a Run starts, the store has not had the last word.
+		maps.DeleteFunc(read.unstored, func(key, value string) bool { return value == read.stored[key] })
+	}
+	return read
 }
 
 // number notes that the change of that number made here gave the keys of update.
@@ -58,13 +71,12 @@ func (held *heldFacts) number(update map[string]string, change uint64) {
 	}
 }
 
-// notedIn is what was noted here since run was reserved, and nothing without a
-// run.
-func (held *heldFacts) notedIn(run *inFlight) map[string]string {
-	if run == nil || held.during != run {
-		return nil
+// enter has noted and wrote begin anew with a Run that was reserved since. Each
+// reads the facts before it starts.
+func (held *heldFacts) enter(run *inFlight) {
+	if run != nil && held.during != run {
+		held.noted, held.wrote, held.during = nil, nil, run
 	}
-	return held.noted
 }
 
 // factsOf returns a copy of the facts held of a Session.
@@ -84,7 +96,7 @@ func (b *sessionBook) factsOf(id string) (f facts, ok bool) {
 func (b *sessionBook) view(id string, read facts, asOf uint64) facts {
 	b.read(id, func(e *sessionEntry) {
 		if e.facts != nil {
-			read = e.facts.over(read, asOf)
+			read = e.facts.over(read, asOf, e.inFlight)
 		}
 	})
 	return read
@@ -102,38 +114,110 @@ func (b *sessionBook) changeFacts(id string, change func(*facts)) {
 }
 
 // store notes that update is stored now.
-func (b *sessionBook) store(id string, update map[string]string) { b.settle(id, update, nil) }
+func (b *sessionBook) store(id string, update map[string]string) {
+	b.read(id, func(e *sessionEntry) {
+		if e.facts != nil {
+			b.storeLocked(e.facts, update, nil)
+		}
+	})
+}
 
-// settle notes that update is stored now and answers waiting, what was yet to
-// be stored as update was made. What a key was given since then still waits, and
-// so does what it was given during the Run in flight, whose start may store
-// update after that.
-func (b *sessionBook) settle(id string, update, waiting map[string]string) {
+// settle records the Run's admission and reports whether a concurrent
+// change needs another write, even if the Run has already ended.
+func (b *sessionBook) settle(id string, update, waiting map[string]string) (retry bool) {
 	b.read(id, func(e *sessionEntry) {
 		held := e.facts
 		if held == nil {
 			return
 		}
-		left := maps.Clone(held.unstored)
-		maps.DeleteFunc(left, func(key, value string) bool {
-			now, stored := update[key]
-			answered, waited := waiting[key]
-			return stored && (value == now || waited && value == answered)
-		})
-		for key, value := range held.notedIn(e.inFlight) {
-			// [CONCURRENCY] the Run that takes a stop back is noted once it started, and a stop of that Run may have come before: a report would wake the Session it stopped.
-			if now, stored := update[key]; stored && now != value {
-				left = joined(left, map[string]string{key: value})
+		b.storeLocked(held, update, waiting)
+		held.enter(e.inFlight)
+		if again := held.afterAdmission(update); len(again) > 0 {
+			held.facts = held.with(held.stored, joined(held.unstored, again))
+			retry = true
+		}
+	})
+	return retry
+}
+
+// afterAdmission picks the final value of keys written both by the Run's
+// start and by a concurrent metadata change.
+func (held *heldFacts) afterAdmission(update map[string]string) map[string]string {
+	again := map[string]string{}
+	for key, value := range update {
+		// [CONCURRENCY] a late write can restore an old stop after the Run cleared it.
+		if written, ok := held.wrote[key]; ok && written != value {
+			again[key] = value
+		}
+		// [CONCURRENCY] a new stop of this Run takes precedence over its initial clear.
+		if noted, ok := held.noted[key]; ok && noted != value {
+			again[key] = noted
+		}
+	}
+	return again
+}
+
+// storeLocked notes that update is stored now, and that it answers waiting. The
+// caller holds mu.
+func (b *sessionBook) storeLocked(held *heldFacts, update, waiting map[string]string) {
+	left := maps.Clone(held.unstored)
+	maps.DeleteFunc(left, func(key, value string) bool {
+		now, stored := update[key]
+		answered, waited := waiting[key]
+		return stored && (value == now || waited && value == answered)
+	})
+	for key := range update {
+		delete(held.writing, key)
+	}
+	held.facts = held.with(joined(held.stored, update), left)
+	b.changes++
+	held.number(update, b.changes)
+}
+
+// startWrite returns what of the Session is yet to be stored, for a write of it
+// that begins and that endWrite ends, or update when nothing is held of it. One
+// such write of a Session goes at a time.
+func (b *sessionBook) startWrite(id string, update map[string]string) map[string]string {
+	b.read(id, func(e *sessionEntry) {
+		if held := e.facts; held != nil {
+			update = held.unstored
+			if len(update) > 0 {
+				held.writing = maps.Clone(update)
 			}
 		}
-		held.facts = held.with(joined(held.stored, update), left)
+	})
+	return update
+}
+
+// endWrite notes that the write of what startWrite returned ended with err.
+func (b *sessionBook) endWrite(id string, written map[string]string, err error) {
+	b.read(id, func(e *sessionEntry) {
+		held := e.facts
+		if held == nil {
+			return
+		}
+		now, again := joined(held.stored, held.unstored), map[string]string{}
+		for key := range written {
+			// [CONCURRENCY] a Run that started meanwhile stored the key too, and either may have come last, so what holds is stored once more: a stop that the Run took back would be there for good.
+			if _, last := held.writing[key]; !last && held.writing != nil {
+				again[key] = now[key]
+			}
+		}
+		held.writing = nil
+		held.enter(e.inFlight)
+		held.wrote = joined(held.wrote, written)
+		if err == nil {
+			b.storeLocked(held, written, nil)
+		}
+		held.facts = held.with(held.stored, joined(held.unstored, again))
 		b.changes++
-		held.number(update, b.changes)
+		held.touched = b.changes
 	})
 }
 
 // note takes update for so, though no write has stored it yet. What the store has
-// already waits for no write, unless another value did.
+// already waits for no write, unless another value did, or a Run in flight may
+// take it back.
 func (b *sessionBook) note(id string, update map[string]string) {
 	b.read(id, func(e *sessionEntry) {
 		held := e.facts
@@ -142,13 +226,18 @@ func (b *sessionBook) note(id string, update map[string]string) {
 		}
 		left := joined(held.unstored, update)
 		for key, value := range update {
-			// [CONCURRENCY] the write of the value before may be under way, and would store a stop for good that was taken back meanwhile.
-			if _, waited := held.unstored[key]; !waited && value == held.stored[key] {
+			// [CONCURRENCY] the write of the value before may be under way, and would store a stop for good that was taken back meanwhile. A Run that starts may be about to store that the last stop is over, and the new one would be forgotten.
+			_, waited := held.unstored[key]
+			takenBack := key == contract.SessionHumanStopped && e.inFlight != nil
+			if !waited && !takenBack && value == held.stored[key] {
 				delete(left, key)
 			}
 		}
 		held.facts = held.with(held.stored, left)
-		held.noted, held.during = joined(held.notedIn(e.inFlight), update), e.inFlight
+		held.enter(e.inFlight)
+		held.noted = joined(held.noted, update)
+		b.changes++
+		held.touched = b.changes
 	})
 }
 
@@ -165,7 +254,8 @@ func (b *sessionBook) remember(id string, read facts, asOf uint64) (merged facts
 		case held == nil:
 			e.facts = &heldFacts{facts: read}
 		case !isOlderRecord(read, held.facts):
-			merged = held.over(read, asOf)
+			held.enter(e.inFlight)
+			merged = held.over(read, asOf, e.inFlight)
 			// [CONCURRENCY] a read that began before a change made here is still to come, so the change keeps its number.
 			held.facts = merged
 		}
@@ -183,14 +273,14 @@ func (b *sessionBook) changesSoFar() uint64 {
 }
 
 // pruneLocked drops facts until no more than maxHeldFacts are held. It keeps those
-// of keepID, those with something yet to be stored, and those of a Session with a
-// Run in flight. The caller holds mu.
+// of keepID, those with something yet to be stored or being written, and those of
+// a Session with a Run in flight. The caller holds mu.
 func (b *sessionBook) pruneLocked(keepID string) {
 	for id, entry := range b.entries {
 		if b.held <= maxHeldFacts {
 			return
 		}
-		if id == keepID || entry.facts == nil || len(entry.facts.unstored) > 0 || entry.inFlight != nil {
+		if id == keepID || entry.facts == nil || len(entry.facts.unstored) > 0 || entry.facts.writing != nil || entry.inFlight != nil {
 			continue
 		}
 		b.editLocked(id, func(e *sessionEntry) { e.facts = nil })

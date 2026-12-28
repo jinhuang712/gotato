@@ -120,6 +120,13 @@ func (b *sessionBook) idsOf(match func(*sessionEntry) bool) []string {
 	return ids
 }
 
+// beginAbort keeps the next Run out until this stop has finished. No lock
+// is held while persisting the stop or asking the Runner to cancel.
+func (b *sessionBook) beginAbort(id string) func() {
+	b.edit(id, func(e *sessionEntry) { e.aborts++ })
+	return func() { b.edit(id, func(e *sessionEntry) { e.aborts-- }) }
+}
+
 // reserve admits a Run of the Session, or refuses it. The reservation counts for
 // wait until done.
 func (b *sessionBook) reserve(id string) (refusal error) {
@@ -129,6 +136,11 @@ func (b *sessionBook) reserve(id string) (refusal error) {
 		return host.ErrDraining
 	}
 	b.editLocked(id, func(e *sessionEntry) {
+		// [CONCURRENCY] a stop still writing the previous Run's metadata must not cancel a new Run.
+		if e.aborts > 0 {
+			refusal = host.ErrBusy
+			return
+		}
 		if e.inFlight != nil {
 			refusal = errRunInFlight
 			return

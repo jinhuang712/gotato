@@ -32,6 +32,8 @@ type sessionEntry struct {
 	facts *heldFacts
 	// inFlight is nil while the Session is free.
 	inFlight *inFlight
+	// aborts counts stop requests that still address this Session.
+	aborts int
 	// scope is closed once the Run or the change of the workspace that owns the
 	// scope of the Session here lets go of it, and nil while nobody does.
 	scope chan struct{}
@@ -67,7 +69,7 @@ type aloneTime struct {
 }
 
 func (e *sessionEntry) isEmpty() bool {
-	return e.facts == nil && e.inFlight == nil && e.scope == nil && e.left.isEmpty() &&
+	return e.facts == nil && e.inFlight == nil && e.aborts == 0 && e.scope == nil && e.left.isEmpty() &&
 		e.alone == (aloneTime{}) && !e.settled && !e.waiting
 }
 
@@ -131,5 +133,5 @@ func (b *sessionBook) reset(id string, f facts) {
 
 // running is the entry with what is under way alone.
 func (e *sessionEntry) running() sessionEntry {
-	return sessionEntry{inFlight: e.inFlight, scope: e.scope, waiting: e.waiting}
+	return sessionEntry{inFlight: e.inFlight, aborts: e.aborts, scope: e.scope, waiting: e.waiting}
 }

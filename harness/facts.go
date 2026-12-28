@@ -128,7 +128,7 @@ func (m sessionMetadata) titleMetadata(title string) map[string]string {
 
 // with is f with other metadata. A title the Agent gave does not count as
 // unstored once the person gave one. That the store has a value by now takes
-// nothing off either, as only a write does (sessionBook.settle).
+// nothing off here (heldFacts.over, sessionBook.settle).
 func (f facts) with(stored, unstored map[string]string) facts {
 	left := maps.Clone(unstored)
 	if stored[contract.SessionTitleBy] == contract.TitleByPerson {

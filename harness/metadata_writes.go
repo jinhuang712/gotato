@@ -21,15 +21,23 @@ func (h *Harness) change(id string, update map[string]string) error {
 }
 
 // keep takes update for so at once, and stores it. A write that fails leaves it
-// to the next one, or to the end of this Harness.
+// to the next one, or to the end of this Harness. It goes on until nothing is
+// left that came up meanwhile.
 func (h *Harness) keep(id string, update map[string]string) {
 	h.sessions.note(id, update)
+	h.flushPending(id, update)
+}
+
+// flushPending persists the latest pending values. The supplied update is the
+// fallback for a Session whose facts have not been loaded.
+func (h *Harness) flushPending(id string, update map[string]string) {
 	defer h.storing.Lock(id)()
-	if f, held := h.sessions.factsOf(id); held {
-		update = f.unstored
-	}
-	if len(update) > 0 {
-		_ = h.change(id, update)
+	for update = h.sessions.startWrite(id, update); len(update) > 0; update = h.sessions.startWrite(id, nil) {
+		err := h.writeMetadata(id, update)
+		h.sessions.endWrite(id, update, err)
+		if err != nil {
+			return
+		}
 	}
 }
 

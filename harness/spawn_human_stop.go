@@ -22,17 +22,24 @@ func (h *Harness) isHumanStopped(ctx context.Context, id string) (bool, error) {
 // abortSession answers POST RuntimeRouteAbort in place of the runtime, which
 // knows no Run that is only reserved here, and records the person's stop.
 func (h *Harness) abortSession(w http.ResponseWriter, r *http.Request) {
-	id := r.PathValue("id")
+	id, refused := r.PathValue("id"), false
+	defer h.sessions.beginAbort(id)()
 	if h.isAdmitted(id) {
 		// [LIVENESS] The Run that would reply ends here, so its askers do not sit out the timeout.
 		h.waits.abandon(id, "that session was stopped by the user")
 		// [CONTRACT] Record human stop before aborting so RunEnded reconciliation cannot auto-wake the Session.
-		h.keep(id, map[string]string{contract.SessionHumanStopped: metadataTrue})
+		stop := map[string]string{contract.SessionHumanStopped: metadataTrue}
+		h.sessions.note(id, stop)
+		// [CONCURRENCY] a Run that is only reserved is refused before the stop is stored, or it could start after that and store that the last stop is over.
+		refused = h.sessions.noteStop(id, errStoppedAtStart)
+		h.flushPending(id, stop)
 	}
 	h.settle(r.Context(), id)
-	if err := h.stopWork(r.Context(), id, errStoppedAtStart); err != nil {
-		WriteError(w, err)
-		return
+	if !refused {
+		if err := h.stopWork(r.Context(), id, errStoppedAtStart); err != nil {
+			WriteError(w, err)
+			return
+		}
 	}
 	WriteJSON(w, http.StatusAccepted, map[string]string{"session_id": id, "status": "abort_requested"})
 }

@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"reflect"
@@ -182,6 +183,88 @@ func TestSessionBookKeepsAChangeOverEveryEarlierRead(t *testing.T) {
 	}
 	if got := book.remember("s", titled("Later"), book.changesSoFar()); got.title != "Later" {
 		t.Errorf("a read from after the change gives the title %q", got.title)
+	}
+}
+
+// A read answers what waits only when the store had the last word: it began after
+// the note and after the last write, and no write or Run is under way.
+func TestSessionBookTakesAReadForAWriteOnlyOnceNoneIsUnderWay(t *testing.T) {
+	t.Parallel()
+	stop := map[string]string{contract.SessionHumanStopped: metadataTrue}
+	stopped := facts{}.with(stop, nil)
+	for what, c := range map[string]struct {
+		during func(b *sessionBook)
+		waits  bool
+	}{
+		"nothing is under way":       {func(*sessionBook) {}, false},
+		"a write goes":               {func(b *sessionBook) { b.startWrite("s", nil) }, true},
+		"a write failed before":      {func(b *sessionBook) { b.endWrite("s", b.startWrite("s", nil), errors.New("lost")) }, false},
+		"a Run goes":                 {func(b *sessionBook) { b.edit("s", func(e *sessionEntry) { e.inFlight = &inFlight{} }) }, true},
+		"the read began before this": {nil, true},
+	} {
+		book := newSessionBook()
+		book.reset("s", facts{}.with(nil, nil))
+		asOf := book.changesSoFar()
+		book.note("s", stop)
+		if c.during != nil {
+			c.during(&book)
+			asOf = book.changesSoFar()
+		}
+		got := book.remember("s", stopped, asOf)
+		if _, waits := got.unstored[contract.SessionHumanStopped]; waits != c.waits || !got.humanStopped {
+			t.Errorf("%s: the stop waits = %v, and holds = %v, want %v and true", what, waits, got.humanStopped, c.waits)
+		}
+	}
+}
+
+// The late write of a stop may end after a Run stored that the stop is over, and
+// before that is noted here. Which came last is not known, so what holds is stored
+// once more, unless the write ended before the Run was reserved.
+func TestSessionBookStoresTheStartOfARunOverALateWrite(t *testing.T) {
+	t.Parallel()
+	stop, over := map[string]string{contract.SessionHumanStopped: metadataTrue}, map[string]string{contract.SessionHumanStopped: ""}
+	for name, c := range map[string]struct {
+		early, isOver, again bool
+		err                  error
+		waits                map[string]string
+	}{
+		"it ended before the Run":        {early: true},
+		"it ended as the Run goes":       {waits: over},
+		"it ended once the Run was over": {isOver: true, waits: over},
+		"it failed and may have landed":  {err: errors.New("lost"), waits: over},
+		"the Run was stopped too":        {again: true, waits: stop},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			book := newSessionBook()
+			book.reset("s", facts{}.with(nil, nil))
+			book.note("s", stop)
+			writes := func() { book.endWrite("s", book.startWrite("s", nil), c.err) }
+			if c.early {
+				writes()
+			}
+			if err := book.reserve("s"); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(book.done)
+			held, _ := book.factsOf("s")
+			planned := book.remember("s", facts{}.with(held.stored, nil), book.changesSoFar())
+			if c.isOver {
+				book.endAdmission("s")
+			}
+			if !c.early {
+				writes()
+			}
+			if c.again {
+				book.note("s", stop)
+			}
+			if retry := book.settle("s", over, planned.unstored); retry != (len(c.waits) > 0) {
+				t.Errorf("admission requested a retry = %v, pending values = %v", retry, c.waits)
+			}
+			if held, _ := book.factsOf("s"); !maps.Equal(held.unstored, c.waits) || held.humanStopped != c.again {
+				t.Errorf("%v waits, and the Session is stopped = %v, want %v and %v", held.unstored, held.humanStopped, c.waits, c.again)
+			}
+		})
 	}
 }
 
