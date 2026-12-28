@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code colors · Gotato Desktop</title>
+<style>
+body { margin: 0; background: #f1f1ef; color: #1a1a1b; font: 14px -apple-system, sans-serif }
+main { margin: 40px auto; max-width: 720px; padding: 0 18px }
+a { color: inherit }
+h1 { font-size: 22px }
+h2 { font-size: 14px; margin: 0 0 15px }
+section { padding: 22px; margin: 18px 0; border-radius: 14px; background: white; --fill: #f5f5f5; --edge: #ddd }
+.dark { background: #1e1e1f; color: #ededed; --fill: #282829; --edge: #39393a }
+pre, .path { margin: 0; font: 12px/1.62 ui-monospace, Menlo, monospace; overflow: auto; padding: 8px 12px }
+.reply pre { background: var(--fill); border-radius: 14px; padding: 14px; font-size: 12.5px }
+.read { margin-top: 20px; border: 1px solid var(--edge); border-radius: 7px }
+.path { border-bottom: 1px solid var(--edge) }
+i { display: inline-block; font-style: normal; opacity: .55; margin-right: 12px; user-select: none }
+</style>
+<main>
+<a href="../index.html">Index</a> · <a href="../explorations/code-colors.html">Compare three palettes</a>
+<h1>Code colors in a reply and an expanded read</h1>
+<section class="light"><h2>Light</h2>
+<div class="reply">
+<pre><span style="color:#60676b">// Return only sessions ready to resume.</span>
+<span style="color:#77429c"><b>func</b></span><span style="color:#1a1a1b"> </span><span style="color:#2358a3">ready</span><span style="color:#525962">(</span><span style="color:#1a1a1b">s</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">Session</span><span style="color:#525962">,</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">limit</span><span style="color:#1a1a1b"> </span><span style="color:#0a6164">int</span><span style="color:#525962">)</span><span style="color:#1a1a1b"> </span><span style="color:#0a6164">bool</span><span style="color:#1a1a1b"> </span><span style="color:#525962">{</span>
+<span style="color:#1a1a1b">    </span><span style="color:#77429c"><b>return</b></span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">s</span><span style="color:#525962">.</span><span style="color:#324d74">Name</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">!=</span><span style="color:#1a1a1b"> </span><span style="color:#146747">&quot;draft&quot;</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">&amp;&amp;</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">s</span><span style="color:#525962">.</span><span style="color:#324d74">Turns</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">&lt;</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">limit</span>
+<span style="color:#525962">}</span>
+<span style="color:#77429c"><b>const</b></span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">MaxTurns</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">=</span><span style="color:#1a1a1b"> </span><span style="color:#944917">32</span></pre></div>
+<div class="read"><div class="path">session.go</div>
+<pre><i>41</i><span style="color:#60676b">// Return only sessions ready to resume.</span>
+<i>42</i><span style="color:#77429c"><b>func</b></span><span style="color:#1a1a1b"> </span><span style="color:#2358a3">ready</span><span style="color:#525962">(</span><span style="color:#1a1a1b">s</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">Session</span><span style="color:#525962">,</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">limit</span><span style="color:#1a1a1b"> </span><span style="color:#0a6164">int</span><span style="color:#525962">)</span><span style="color:#1a1a1b"> </span><span style="color:#0a6164">bool</span><span style="color:#1a1a1b"> </span><span style="color:#525962">{</span>
+<i>43</i><span style="color:#1a1a1b">    </span><span style="color:#77429c"><b>return</b></span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">s</span><span style="color:#525962">.</span><span style="color:#324d74">Name</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">!=</span><span style="color:#1a1a1b"> </span><span style="color:#146747">&quot;draft&quot;</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">&amp;&amp;</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">s</span><span style="color:#525962">.</span><span style="color:#324d74">Turns</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">&lt;</span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">limit</span>
+<i>44</i><span style="color:#525962">}</span>
+<i>45</i><span style="color:#77429c"><b>const</b></span><span style="color:#1a1a1b"> </span><span style="color:#1a1a1b">MaxTurns</span><span style="color:#1a1a1b"> </span><span style="color:#56367e">=</span><span style="color:#1a1a1b"> </span><span style="color:#944917">32</span></pre></div>
+</section>
+<section class="dark"><h2>Dark</h2>
+<div class="reply">
+<pre><span style="color:#abb0b7">// Return only sessions ready to resume.</span>
+<span style="color:#c89df6"><b>func</b></span><span style="color:#ededed"> </span><span style="color:#8bbaff">ready</span><span style="color:#bdc3cb">(</span><span style="color:#ededed">s</span><span style="color:#ededed"> </span><span style="color:#ededed">Session</span><span style="color:#bdc3cb">,</span><span style="color:#ededed"> </span><span style="color:#ededed">limit</span><span style="color:#ededed"> </span><span style="color:#89cfd1">int</span><span style="color:#bdc3cb">)</span><span style="color:#ededed"> </span><span style="color:#89cfd1">bool</span><span style="color:#ededed"> </span><span style="color:#bdc3cb">{</span>
+<span style="color:#ededed">    </span><span style="color:#c89df6"><b>return</b></span><span style="color:#ededed"> </span><span style="color:#ededed">s</span><span style="color:#bdc3cb">.</span><span style="color:#b0c8eb">Name</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">!=</span><span style="color:#ededed"> </span><span style="color:#8bccab">&quot;draft&quot;</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">&amp;&amp;</span><span style="color:#ededed"> </span><span style="color:#ededed">s</span><span style="color:#bdc3cb">.</span><span style="color:#b0c8eb">Turns</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">&lt;</span><span style="color:#ededed"> </span><span style="color:#ededed">limit</span>
+<span style="color:#bdc3cb">}</span>
+<span style="color:#c89df6"><b>const</b></span><span style="color:#ededed"> </span><span style="color:#ededed">MaxTurns</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">=</span><span style="color:#ededed"> </span><span style="color:#f1af78">32</span></pre></div>
+<div class="read"><div class="path">session.go</div>
+<pre><i>41</i><span style="color:#abb0b7">// Return only sessions ready to resume.</span>
+<i>42</i><span style="color:#c89df6"><b>func</b></span><span style="color:#ededed"> </span><span style="color:#8bbaff">ready</span><span style="color:#bdc3cb">(</span><span style="color:#ededed">s</span><span style="color:#ededed"> </span><span style="color:#ededed">Session</span><span style="color:#bdc3cb">,</span><span style="color:#ededed"> </span><span style="color:#ededed">limit</span><span style="color:#ededed"> </span><span style="color:#89cfd1">int</span><span style="color:#bdc3cb">)</span><span style="color:#ededed"> </span><span style="color:#89cfd1">bool</span><span style="color:#ededed"> </span><span style="color:#bdc3cb">{</span>
+<i>43</i><span style="color:#ededed">    </span><span style="color:#c89df6"><b>return</b></span><span style="color:#ededed"> </span><span style="color:#ededed">s</span><span style="color:#bdc3cb">.</span><span style="color:#b0c8eb">Name</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">!=</span><span style="color:#ededed"> </span><span style="color:#8bccab">&quot;draft&quot;</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">&amp;&amp;</span><span style="color:#ededed"> </span><span style="color:#ededed">s</span><span style="color:#bdc3cb">.</span><span style="color:#b0c8eb">Turns</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">&lt;</span><span style="color:#ededed"> </span><span style="color:#ededed">limit</span>
+<i>44</i><span style="color:#bdc3cb">}</span>
+<i>45</i><span style="color:#c89df6"><b>const</b></span><span style="color:#ededed"> </span><span style="color:#ededed">MaxTurns</span><span style="color:#ededed"> </span><span style="color:#c4a9ea">=</span><span style="color:#ededed"> </span><span style="color:#f1af78">32</span></pre></div>
+</section>
+</main>
+</html>

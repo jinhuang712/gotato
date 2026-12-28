@@ -16,7 +16,8 @@ UI and UX
 │   ├── ✅ 2.4 Inline popovers — Inline popovers for the conversation header, models, efforts, send mode, folder and workspace picker.  [menu-popovers]
 │   ├── 🟨 2.5 OS menu bar — Native File, Edit, View, Session and Help commands follow the visible conversation and its Run. The macOS menu itself awaits the release check.  [menu-os-menu-bar]
 │   ├── ✅ 2.6 Rules in the conversation — The rules at the end of a reply's line of work with their list, the line over a message sent from another folder, and the card of a suggested rule.  [part-rules]
-│   └── ✅ 2.7 The folder of a conversation — The folder under the title, and the panel that picks another.  [part-folder-of-a-conversation]
+│   ├── ✅ 2.7 The folder of a conversation — The folder under the title, and the panel that picks another.  [part-folder-of-a-conversation]
+│   └── 📐 2.8 Code colors in replies and reads  [part-code-colors]
 ├── ✅ 3 S3 Active Run and queues — Elapsed time above live work, a shared sidebar mark, still tool icons, ProgressCard, QueueBar and interruption controls.  [screen-active-run]
 │   ├── ✅ 3.1 ToolCallLine and output drawer — Tool calls unfold to show their output. Their menu toggles the fold and copies input and available output. The viewer for the rest of a long result follows v0.1.0.  [part-tool-call-card]
 │   ├── ✅ 3.2 ProgressCard — Expand the current step and checklist, then review earlier plans from this conversation.  [part-progress-view]
@@ -397,6 +398,32 @@ To show the folder in Finder now takes two clicks where it took one. The states 
 **Draws** (1):
 
 - ✅ Change the folder of a conversation
+
+<a id="part-code-colors"></a>
+### 2.8 Code colors in replies and reads
+
+`part-code-colors` · 📐 specced · part
+
+The same code uses the same colors in a Markdown fence and in an expanded file read. The maintainer chose A on 2026-12-29.
+
+| Option | Distinction | Verdict |
+|---|---|---|
+| A | Purple keywords, blue functions, teal strings and ochre numbers | Selected |
+| B | Green keywords, brown strings and numbers, neutral functions | Not selected |
+| C | Red keywords and indigo strings | Not selected |
+
+**Files** (2):
+
+- [code-colors.html](<prototype/explorations/code-colors.html>) (exploration)
+- [code-colors.html](<prototype/parts/code-colors.html>) (prototype)
+
+**Shaped by** (1):
+
+- Use a separate light and dark palette for code
+
+**Draws** (1):
+
+- 🟨 Code colors by language
 
 ---
 
