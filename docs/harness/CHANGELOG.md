@@ -14,6 +14,10 @@ The [Harness guide](README.md) now describes which resources Sessions share and 
 <a id="harness-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+A stop whose write failed used to look successful. The Daemon now reports the storage failure and accepts a repeat on that Daemon after the Run ends. Deleting a parent removes dependent work only after the runtime confirms the delete. The Daemon can reach helpers on allowed peers and skips a scheduled notification if its parent is gone.
+
+A helper's completion report can now reach an idle parent after a short-lived local Daemon exits or the helper moves between pages of a shared Session list.
+
 A conversation can be renamed while the Daemon that runs it ends, as the old one does after an upgrade. Before, the rename was refused with `draining` until the Run was over, and a title the Agent gave was stored as the Daemon closed.
 
 A conversation says that it compacts while it does, also between two Turns of a Run. Before, a Client learned of the start and the end of a compaction together, when it was over.

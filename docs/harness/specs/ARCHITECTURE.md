@@ -133,6 +133,12 @@ A Client calls `POST /daemon/v1/sessions/{id}/pause` or `POST /daemon/v1/session
 
 The `control(session_id, action)` tool runs behind `pick`/`call` alongside `spawn`, `send` and `peek`, and acts on the caller's own dependent Session. The actions are `pause`, `resume`, `terminate` and `detach`. Termination uses Abort and keeps the Session. Detach keeps its ID, history and collaboration group, stops future completion reports to the parent and makes the Session independent of parent deletion. An inline helper still awaited by its caller must finish first. A fork that needs the parent's stored Segments or large results stays attached. To give that work a copy of its history from the start, use `spawn(context="fork", mode="detach", …)`.
 
+A human stop during admission or a Run gets a 202 once the Daemon has stored the stop. When that write fails, the Daemon still tries to stop the work and returns a retryable storage error. A Client can repeat the stop on the same Daemon after the Run ends. A later message from the person takes the stop back. A crash before a successful write can lose it.
+
+The Daemon removes dependent helpers and cancels notify schedules after the runtime deletes their parent. A rejected delete leaves those dependents in place. A remote helper can be reached through a local peer or an allowed forwarding address. A known writer outside that policy prevents the delete. A detached Session stays independent. If the Daemon cannot save a parent's disabled servers for detached schedules, it refuses the delete.
+
+After the parent is gone the Daemon gives helper cleanup up to 15 seconds, even when the Client disconnects. The response confirms the parent deletion. Cleanup failures go to the log. Notify schedules in another private schedule file check for the parent when they fire and cancel themselves if it is gone. This does not synchronize the last set of disabled servers to a private detached schedule on another Instance.
+
 <a id="harness-spec-architecture-testing"></a>
 ## Testing architecture
 
