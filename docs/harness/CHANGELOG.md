@@ -16,7 +16,7 @@ The [Harness guide](README.md) now describes which resources Sessions share and 
 
 A stop whose write failed used to look successful. The Daemon now reports the storage failure and accepts a repeat on that Daemon after the Run ends. Deleting a parent removes dependent work only after the runtime confirms the delete. The Daemon can reach helpers on allowed peers and skips a scheduled notification if its parent is gone.
 
-A helper's completion report can now reach an idle parent after a short-lived local Daemon exits or the helper moves between pages of a shared Session list.
+A helper's completion report can now reach an idle parent after a short-lived local Daemon exits or the helper moves between pages of a shared Session list. Two local Daemons taking over at the same time now coordinate before delivering a report to an idle parent.
 
 A conversation can be renamed while the Daemon that runs it ends, as the old one does after an upgrade. Before, the rename was refused with `draining` until the Run was over, and a title the Agent gave was stored as the Daemon closed.
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -219,6 +220,9 @@ func TestTheEndOfADaemonKeepsTheReportOfABackgroundHelper(t *testing.T) {
 	}
 	next, _ := newFuncRig(t, func(context.Context, models.ModelRequest) (testkit.Script, error) { return testkit.Text("ok"), nil }, onDir)
 	s.heard(next)
+	if files, err := filepath.Glob(filepath.Join(dir, scopeLockDir, "report-*")); err != nil || len(files) != 0 {
+		t.Errorf("a Daemon that knows no other has the locks %q, %v", files, err)
+	}
 }
 
 // The reports of helpers that end together reach the parent each once, also

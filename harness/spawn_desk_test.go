@@ -9,11 +9,14 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jinhuang712/gotato/core"
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/harness/internal/fsname"
 	"github.com/jinhuang712/gotato/internal/testkit"
 	"github.com/jinhuang712/gotato/models"
 	"github.com/jinhuang712/gotato/runtime/host"
@@ -29,24 +32,30 @@ func newDetachDesk(t *testing.T) (a, b *detachRig) {
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(run) })
 	dir := t.TempDir()
-	daemon := func(own, other string) *detachRig {
-		tasks := &fakeTasks{}
-		d := newDetachRig(t, func(c *testConfig) {
-			c.DataDir = dir
-			c.Tasks = tasks
-			c.Peers = func() []string { return []string{filepath.Join(run, other)} }
-		})
-		listener, err := net.Listen("unix", filepath.Join(run, own))
-		if err != nil {
-			t.Fatal(err)
-		}
-		server := &http.Server{Handler: d.h.Handler(), ReadHeaderTimeout: testkit.HangLimit}
-		go func() { _ = server.Serve(listener) }()
-		d.leaves, d.tasks = func() { _ = server.Close() }, tasks
-		t.Cleanup(d.leaves)
-		return d
+	return newDeskDaemon(t, dir, run, "a", nil, "b"), newDeskDaemon(t, dir, run, "b", nil, "a")
+}
+
+// newDeskDaemon is a Daemon on the data directory dir, on the socket own in run,
+// that knows the others there.
+func newDeskDaemon(t *testing.T, dir, run, own string, pins Registry, others ...string) *detachRig {
+	t.Helper()
+	for i, other := range others {
+		others[i] = filepath.Join(run, other)
 	}
-	return daemon("a", "b"), daemon("b", "a")
+	tasks := &fakeTasks{}
+	d := newDetachRig(t, func(c *testConfig) {
+		c.DataDir, c.Tasks, c.Registry = dir, tasks, pins
+		c.Peers = func() []string { return others }
+	})
+	listener, err := net.Listen("unix", filepath.Join(run, own))
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &http.Server{Handler: d.h.Handler(), ReadHeaderTimeout: testkit.HangLimit}
+	go func() { _ = server.Serve(listener) }()
+	d.leaves, d.tasks = func() { _ = server.Close() }, tasks
+	t.Cleanup(d.leaves)
+	return d
 }
 
 // close ends the Daemon as its process does: nobody reaches it any more, and then
@@ -208,6 +217,85 @@ func TestTheHelpersOfADaemonThatEndsReportInTheOther(t *testing.T) {
 			testkit.Eventually(t, "the report", func() bool { return len(b.reported(parent)) > 0 })
 			if got := b.callbacks(parent); !slices.Equal(got, []string{child}) {
 				t.Errorf("the parent read the reports of %q, want that of %s", got, child)
+			}
+		})
+	}
+}
+
+// Two Daemons that stay both find the report of a third that went. While one gives
+// it the other neither waits nor gives it too, and keeps it: it is read once, also
+// when the first one could not give it after all.
+func TestTwoDaemonsThatStayGiveAReportOnce(t *testing.T) {
+	t.Parallel()
+	for name, failure := range map[string]error{"the first gives it": nil, "the first cannot": errors.New("no pin")} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			// A socket's path has a limit that t.TempDir passes.
+			run, err := os.MkdirTemp("/tmp", "gt")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.RemoveAll(run) })
+			dir := t.TempDir()
+			var parent atomic.Pointer[string]
+			var held atomic.Bool
+			giving, proceed := make(chan string, 1), make(chan struct{})
+			// The first Run of the parent is that of its report, and is held as it starts.
+			holds := func(own string) Registry {
+				return pinsWith(func(session models.SessionID, _ string) (func(), error) {
+					if id := parent.Load(); id == nil || *id != string(session) || !held.CompareAndSwap(false, true) {
+						return nil, nil
+					}
+					giving <- own
+					<-proceed
+					return nil, failure
+				})
+			}
+			stay := map[string]*detachRig{
+				"a": newDeskDaemon(t, dir, run, "a", holds("a"), "b", "went"),
+				"b": newDeskDaemon(t, dir, run, "b", holds("b"), "a", "went"),
+			}
+			went := newDeskDaemon(t, dir, run, "went", nil, "a", "b")
+			goOn := sync.OnceFunc(func() { close(proceed) })
+			t.Cleanup(goOn)
+			id := went.create(t.TempDir()).ID
+			parent.Store(&id)
+			child := went.spawn(id, contract.SpawnArgs{Prompt: "work\nhold", Mode: contract.SpawnModeNotify})
+			testkit.Eventually(t, "the helper's Run to be stored", func() bool {
+				return slices.ContainsFunc(went.storedOf(child), func(e core.Event) bool { _, began := e.(core.RunStarted); return began })
+			})
+			went.close()
+
+			first := testkit.Receive(t, "one to give the report", giving)
+			other := map[string]string{"a": "b", "b": "a"}[first]
+			// The other looked before the first began, so it takes the parent to be at rest.
+			tried := make(chan struct{})
+			go func() {
+				defer close(tried)
+				stay[other].h.deliverFound(child, id, core.RunStatusCanceled, "stopped")
+			}()
+			testkit.Eventually(t, "the other to come to the report", func() bool {
+				select {
+				case <-tried:
+					return true
+				default:
+					return stay[other].h.reports.pending(id) > 0
+				}
+			})
+			if !stay[other].owed(child) {
+				t.Error("the other gives the report that the first is giving, want it kept")
+			}
+			goOn()
+			testkit.Receive(t, "the other to be done with the report", tried)
+			stay[first].lookedAround()
+			stay[other].h.reconcilePendingNotifies("")
+			testkit.Eventually(t, "the helper is marked", func() bool { return stay[first].metadata(child)[contract.SessionNotified] == metadataTrue })
+			stay[first].callbacks(id)
+			if got := stay[other].callbacks(id); !slices.Equal(got, []string{child}) {
+				t.Errorf("the parent read the reports of %q, want that of %s once", got, child)
+			}
+			if _, err := os.Stat(filepath.Join(dir, scopeLockDir, "report-"+fsname.Encode(child)+".lock")); err != nil {
+				t.Errorf("the lock of the report: %v", err)
 			}
 		})
 	}

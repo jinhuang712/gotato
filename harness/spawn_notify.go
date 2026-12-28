@@ -24,6 +24,17 @@ func (h *Harness) deliver(one *report, status core.RunStatus, reply string) {
 	if !h.reports.isDue(one) {
 		return
 	}
+	unlock, err := h.lockReport(one.helper)
+	if err != nil {
+		log.Printf("harness: the report of session %s is not given now: %v", one.helper, err)
+	}
+	if unlock == nil {
+		// [DATA-LOSS] the Daemon that has the lock may fail to give the report, so it stays owed here.
+		h.reports.owe(one)
+		return
+	}
+	// [CONCURRENCY] two Daemons find the report of a third that went at one time, so the lock is held from the read of the mark until it is stored.
+	defer unlock()
 	helper := h.reporterFacts(one.helper)
 	switch {
 	case helper.notified || helper.spawnMode == contract.SpawnModeDetach:

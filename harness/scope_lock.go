@@ -66,21 +66,37 @@ func (h *Harness) lockScopeFile(id string, unlockHere func()) (unlock func(), er
 	if h.cfg.DataDir == "" {
 		return unlockHere, nil
 	}
-	dir := filepath.Join(h.cfg.DataDir, scopeLockDir)
-	if err := os.MkdirAll(dir, scopeLockDirMode); err != nil {
-		unlockHere()
-		return nil, fmt.Errorf("harness: create scope lock dir: %w", err)
-	}
-	unlockFile, err := filelock.TryAcquire(filepath.Join(dir, "scope-"+fsname.Encode(id)+".lock"), scopeLockFileMode)
+	unlockFile, err := h.tryLockFile("scope", id)
 	if err != nil || unlockFile == nil {
 		unlockHere()
-		if err != nil {
-			err = fmt.Errorf("harness: take the scope lock: %w", err)
-		}
 		return nil, err
 	}
 	return func() {
 		unlockFile()
 		unlockHere()
 	}, nil
+}
+
+// lockReport keeps the report of a helper from the other Daemons of the desk while
+// this one gives it. It does not wait: with no error it returns nothing when
+// another Daemon gives the report now.
+func (h *Harness) lockReport(helper string) (unlock func(), err error) {
+	if h.cfg.DataDir == "" || h.cfg.Peers == nil {
+		return func() {}, nil
+	}
+	return h.tryLockFile("report", helper)
+}
+
+// tryLockFile takes the lock of a Session for what, which the Daemons on the same
+// DataDir share. With no error it returns nothing when another one has it.
+func (h *Harness) tryLockFile(what, id string) (unlock func(), err error) {
+	dir := filepath.Join(h.cfg.DataDir, scopeLockDir)
+	if err := os.MkdirAll(dir, scopeLockDirMode); err != nil {
+		return nil, fmt.Errorf("harness: create %s lock dir: %w", what, err)
+	}
+	unlock, err = filelock.TryAcquire(filepath.Join(dir, what+"-"+fsname.Encode(id)+".lock"), scopeLockFileMode)
+	if err != nil {
+		return nil, fmt.Errorf("harness: take the %s lock: %w", what, err)
+	}
+	return unlock, nil
 }
