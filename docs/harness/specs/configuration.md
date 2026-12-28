@@ -4,6 +4,8 @@
 
 The harness takes a person's keys, model choices, MCP servers, web search services, rules, skills, and named Workspaces from plain files on disk. The Daemon reads the files on admission and swaps compiled snapshots atomically between Runs via RCU (`atomic.Pointer[CatalogSnapshot]`), with no reload command and no file watcher.
 
+When Gotato edits a settings file, it locks the configuration root and then the directory where it will replace the file. Two roots that link to the same file can therefore share it. On Windows and file systems without directory locking, writers must share the same user cache. A lock file for each target directory stays in `gotato/settings-locks` there. If Gotato cannot take the locks it reports the error and leaves the file alone.
+
 A Run pins its snapshot. Sessions can reuse a connection to the same configured MCP server while choosing different sets of tools. Disabling a server for one Session leaves it available to others. See [how the registry releases connections](ARCHITECTURE.md#harness-spec-architecture-rcu-hot-reload).
 
 <a id="harness-spec-configuration-tl-dr"></a>
