@@ -6,12 +6,26 @@ on:
     paths:
       - "apps/desktop/**"
       - "harness/**"
+      - "models/**"
+      - "core/**"
+      - "runtime/**"
+      - "adapters/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
       - "scripts/check.sh"
       - ".github/workflows/desktop-macos.yml"
   pull_request:
     paths:
       - "apps/desktop/**"
       - "harness/**"
+      - "models/**"
+      - "core/**"
+      - "runtime/**"
+      - "adapters/**"
+      - "internal/**"
+      - "go.mod"
+      - "go.sum"
       - "scripts/check.sh"
       - ".github/workflows/desktop-macos.yml"
   workflow_dispatch:
@@ -35,7 +49,9 @@ jobs:
           go-version-file: apps/desktop/go.mod
           cache-dependency-path: |
             apps/desktop/go.sum
+            harness/cmd/go.sum
             harness/go.sum
+            adapters/mcp/go.sum
             go.sum
 
       - name: Test apps/desktop
