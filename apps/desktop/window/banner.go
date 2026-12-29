@@ -53,7 +53,9 @@ func lineBlock(line *ui.Memo[bannerLine]) {
 // lineBlockWith builds a height-bounded bannerLine with an optional dismiss button.
 func lineBlockWith(line *ui.Memo[bannerLine], maxHeight func() float32, dismiss func()) {
 	ui.Show(func() bool { return line.Get().text != "" }, func() {
-		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Start), s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(colors.text2), s.Background(colors.fill),
+		hasDismiss := func() bool { return dismiss != nil && line.Get().dismissible }
+		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center), s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(colors.text2), s.Background(colors.fill),
+			s.When(hasDismiss, s.Padding(gapTight, gapTight, gapTight, blockPad)),
 			s.When(func() bool { return line.Get().bad }, s.TextColor(colors.bad), s.Background(colors.badSoft))).
 			Children(func() {
 				ui.Show(func() bool { return line.Get().bad }, lineIcon(iconAlert), lineIcon(iconReconnect))
@@ -61,8 +63,8 @@ func lineBlockWith(line *ui.Memo[bannerLine], maxHeight func() float32, dismiss 
 					ui.Text(func() string { return line.Get().text }).Selectable().Style(s.FontSize(sizeCaption))
 				})
 				if dismiss != nil {
-					ui.Show(func() bool { return line.Get().dismissible }, func() {
-						rowButton("dismiss-banner", iconClose, "Dismiss").Style(s.NoShrink(true)).OnClick(dismiss)
+					ui.Show(hasDismiss, func() {
+						iconButton("dismiss-banner", iconClose, "Dismiss").Style(s.NoShrink(true)).OnClick(dismiss)
 					})
 				}
 			})
@@ -72,7 +74,7 @@ func lineBlockWith(line *ui.Memo[bannerLine], maxHeight func() float32, dismiss 
 // lineIcon builds the icon before a bannerLine, in the color of its text.
 func lineIcon(svg *ui.SVG) func() {
 	return func() {
-		ui.Icon(svg).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true), s.AlignSelf(s.Start))
+		ui.Icon(svg).Style(s.Width(toolIconSize), s.Height(toolIconSize), s.NoShrink(true))
 	}
 }
 

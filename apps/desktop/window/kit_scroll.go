@@ -62,15 +62,10 @@ func maskEnds(list ui.Element, height, reach, over, under float32) {
 	}}})
 }
 
-// outputBlock builds a filled block of text in the code font that follows
-// what text reads, can be selected, and scrolls once it is taller than
-// toolBodyMax.
-func outputBlock(text func() string) {
-	outputBlockLive(text, nil)
-}
-
-// outputBlockLive is outputBlock that follows the bottom edge while live
-// reports true and the reader has not scrolled up.
+// outputBlockLive builds a filled block of text in the code font that follows
+// what text reads, can be selected, scrolls once it is taller than toolBodyMax,
+// and follows the bottom edge while live reports true and the reader has not
+// scrolled up.
 func outputBlockLive(text func() string, live func() bool) {
 	view := ui.ScrollView().Style(s.MaxHeight(toolBodyMax), s.Radius(radiusBlock), s.Background(colors.fill))
 	if live != nil {
