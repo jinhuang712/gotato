@@ -26,6 +26,8 @@ The [Desktop guide](README.md) now explains how to open a conversation from the 
 <a id="desktop-changelog-conversation"></a>
 ### Conversation
 
+Stacked notices, error banners, and queued messages now scroll within bounded heights so Stop stays reachable at up to 200% zoom while keeping composer cards above the queue. Stop shows `Stopping` immediately without sending duplicate aborts. Refused messages preserve the caret across multiple returns, pasted-image thumbnails bind by queued message ID across out-of-order commits, withdrawals, and drops, Find scrolls directly to matched tool calls and mid-run notices inside folded work blocks, live tool output follows the bottom until you scroll up, and the Files diff view caches per-edit diffs.
+
 If a tool finished successfully but its result was never recorded, its line and the Markdown export now say `result unavailable`. Previously the line could imply that output was available and a file read could display the recovery message as code.
 
 Replies and expanded file reads now share syntax colors in light and dark mode for 37 languages. Code in an unknown or unnamed language keeps the normal text color. Search still marks matches in amber, with enough contrast to read code under the current match.
@@ -115,6 +117,8 @@ What the model thinks and says between two tool calls stands between them. It st
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+When the Daemon fails to start as the window opens, Gotato Desktop shows a dismissible startup banner and reconnects automatically via `client.ConnectLazy` once a Daemon answers. The workspace picker preserves keyboard focus across unrelated session and workspace updates, and reactive place icons eliminate MyGo signal warnings during live use.
+
 The bundled `gotato` command now runs prompts as well as managing preferences. `gotato --desktop` shows the same Session in the terminal and the native window. Open an existing one with `gotato session open ID`, steer it with `gotato session message ID`, or resume it with `gotato --resume ID`. The terminal and window share a Daemon for this build. Directory filtering and continuation now match Desktop folders reached through symbolic links.
 
 The macOS Session menu renames, forks, stops and compacts the open conversation. File exports Markdown. Edit copies the conversation as Markdown, pastes clipboard text as a quote in the draft and finds text in the conversation. View jumps to the latest message and expands or collapses tool outputs. Help opens the shortcut reference or the Daemon’s log folder.
@@ -195,6 +199,8 @@ Settings → Rules now hides `No rules yet` while broken rule files are listed, 
 ---
 
 The page of the models follows the Daemon while it is open: a refresh of the catalog and a change made with the command show at once. A default or a switch that is refused goes back.
+
+An unreadable `window.json` now surfaces a dismissible warning while keeping preference changes in memory without overwriting the file. File-open and preference-save failures surface inside Settings as well as over the composer, existing read-only key files open cleanly, and failed API key saves retain the masked draft while ignoring stale completions after canceling or switching providers.
 
 Preferences that are a link stay a link, and the file it leads to is the one that changes. The link was replaced, and that file kept its old text.
 

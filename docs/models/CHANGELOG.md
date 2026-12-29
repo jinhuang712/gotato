@@ -12,6 +12,7 @@ The [Models guide](specs/model.md) now explains how to use the standalone model 
 <a id="models-changelog-model"></a>
 ### Model
 
+- Added: `wire.WithStreamIdleTimeout` bounds stalled HTTP response streams (default 5 minutes) by canceling the attempt context when no chunk arrives, with single-close response body safety.
 - The built-in catalog now lists DeepSeek V4.1 Flash 1214 for DeepSeek, OpenCode and OpenCode Go under the same model IDs.
 - Fixed: Callers that a provider refuses together do not come back together. The jitter of `wire.Retry` is on every wait, on top of the longest wait, where a wait that the provider named with `Retry-After`, and one at the cap, had none: 18 conversations on one key were told to wait for the same moment, came back within one second of it and were refused again.
 - Changed: A provider that asks for a longer wait than `wire.Retry.MaxWait` ends the call at once, with what it said. Before, the request went out again after `MaxWait`, only to be refused, until `Max` was used up.

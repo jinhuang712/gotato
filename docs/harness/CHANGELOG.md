@@ -14,6 +14,8 @@ The [Harness guide](README.md) now describes which resources Sessions share and 
 <a id="harness-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+Runs now stop repeated identical tool calls that fail preflight checks after five consecutive batches (`CodeLimitExceeded`). Concurrent cold starts serialize through `start.lock` with persisted startup metadata so separate processes share one Daemon. Peer discovery runs in parallel with silent-peer backoff and live ownership precedence, and `POST /daemon/v1/sessions/{id}/runs/{run}/abort` (`Client.AbortRun`) aborts only the named Run atomically.
+
 A tool that ended successfully but lost its result keeps its execution status. The timeline marks the unavailable result and no longer builds a diff from stale content. A later Session update and a tool call that reuse the same ID now keep separate outcomes.
 
 A stop whose write failed used to look successful. The Daemon now reports the storage failure and accepts a repeat on that Daemon after the Run ends. Deleting a parent removes dependent work only after the runtime confirms the delete. The Daemon can reach helpers on allowed peers and skips a scheduled notification if its parent is gone.
@@ -197,6 +199,8 @@ Breaking: Session Scratchpad and attachment folders now use only the encoded Ses
 
 <a id="harness-changelog-tools"></a>
 ### Tools
+
+`harness/sandbox` preserves leading carriage returns during CRLF edits, sanitizes terminal escape sequences and NUL bytes in tool output, quotes shell hints, and respects the process umask when creating new files. Shared MCP servers now enforce a configurable call idle timeout (default 5 minutes, reset on progress notifications), apply connect-timeout backoff, bound stdio shutdown waits, capture stderr tails, and scrub configured, argument, URL, and inherited credentials across overlapping spans.
 
 `harness/sandbox` now supports pluggable shell execution (`Executor`, optional `BackgroundExecutor`, `OutputSpiller`, and `io.Closer`) and `DisableShell` so deployments can omit shell tools or delegate commands to remote sandboxes without local `ScratchDir` or host subprocesses (dropping `bash` hints and macOS `sips` conversion when `DisableShell` is set, while keeping desktop tool specs byte-identical). Background and foreground process groups now stay tracked until descendants exit and escalate to `SIGKILL` cleanly without signaling reused PIDs. `harness/web` now allows omitting `Scratchpad` for diskless `web_fetch` truncation or supplying a custom `Spill` sink.
 
@@ -399,6 +403,8 @@ When a second sign-in fails to start, the first still shows its outcome. A failu
 
 <a id="harness-changelog-headless-command"></a>
 ### Headless command
+
+Interrupting `gotato` during prompt admission or `--timeout` now waits briefly for a late Run start and aborts only its own Run without disturbing another Client's or helper's Run. Missing API key errors now point to `gotato config providers key set <provider>`, subcommand typos, `--json=false`, missing `-o` parent directories, and `nohup` `SIGHUP` are handled cleanly, and session listing caps pagination at 5,000 sessions.
 
 Eval now waits for a task's first trial or comparison pair before repeating it. Both sides share the budget and use separate estimates. The check includes the next trial, those running and the cost already spent. Trials can still cost more than estimated.
 
