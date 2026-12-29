@@ -22,8 +22,10 @@ type conversation struct {
 	listed func() bool
 	// sends are the messages sent from here whose arrival its Events may show.
 	sends *submissions
-	// onDropped is called when a queued message is dropped from this conversation.
-	onDropped func(session, text string)
+	// onQueued links a queued request to its MessageID, and onDropped clears a
+	// dropped queued message's pending attachment entry.
+	onQueued  func(request string, message models.MessageID)
+	onDropped func(message models.MessageID)
 	// stop ends the follow of its Events, and feed is what that follow
 	// delivers. feed is nil while the conversation is not followed: it is let go,
 	// or the follow ended with an error.

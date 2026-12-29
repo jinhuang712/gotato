@@ -38,8 +38,9 @@ type Config struct {
 	// PickFolder asks the person for a folder, starting at from, and may
 	// block. Nil leaves the folder of a new conversation as it is.
 	PickFolder func(from string) (dir string, ok bool)
-	// Problem is what went wrong before the window opened, such as a Daemon
-	// that did not start. The window shows it over the composer.
+	// Problem is what went wrong before the window opened, such as an unreadable
+	// preferences file or a missing font. Recoverable Daemon startup failures use
+	// StartProblem instead.
 	Problem string
 	// StartProblem is why the initial Daemon connection failed when launching
 	// with a lazy backend. It clears automatically once the Daemon answers.
@@ -240,7 +241,8 @@ func (a *App) initViews() {
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
-	a.convs.onDropped = a.handing.discardSentText
+	a.convs.onQueued = a.handing.bindMessage
+	a.convs.onDropped = a.handing.discardSentByMessage
 	a.picker = newModelPicker(a.convs, a.catalog, a.popups)
 	a.compose = newComposerView(a)
 	a.thumbs = newThumbs(a.daemon.ctx, a.cfg.Preview, a.daemon.post)
@@ -272,4 +274,13 @@ func (a *App) Close() {
 // Must be called on the UI thread.
 func (a *App) ShowProblem(msg string) {
 	a.problem.Set(msg)
+}
+
+// clearProblem clears a.problem only when it is not hidden beneath an active
+// Daemon startProblem banner, so startup warnings such as corrupt preferences
+// are never erased before the person can see them.
+func (a *App) clearProblem() {
+	if a.startProblem.Peek() == "" {
+		a.problem.Set("")
+	}
 }

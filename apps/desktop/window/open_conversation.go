@@ -32,7 +32,7 @@ func (a *App) open(id string) {
 // choose makes a conversation the one the window shows, under Settings or
 // whatever else is in its place, and follows it.
 func (a *App) choose(id string) {
-	a.problem.Set("")
+	a.clearProblem()
 	a.picker.forget()
 	a.convs.followNow(id)
 	a.convs.selected.Set(id)
@@ -66,7 +66,7 @@ func (a *App) startNew() {
 func (a *App) letGoOpen() {
 	bump(a.started)
 	a.making = nil
-	a.problem.Set("")
+	a.clearProblem()
 	a.convs.selected.Set("")
 	a.picker.forget()
 }

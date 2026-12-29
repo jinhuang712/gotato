@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // conversations is the Sessions the Daemon lists, the one that is open, and
@@ -29,8 +30,10 @@ type conversations struct {
 	// deleted is called for a conversation that is followed and that the Daemon
 	// has no more.
 	deleted func(id string)
-	// onDropped is called when a queued message is dropped from a conversation.
-	onDropped func(session, text string)
+	// onQueued links a queued request to its MessageID, and onDropped clears a
+	// dropped queued message's pending attachment entry.
+	onQueued  func(request string, message models.MessageID)
+	onDropped func(message models.MessageID)
 }
 
 // newConversations returns the conversations before the Daemon listed any.

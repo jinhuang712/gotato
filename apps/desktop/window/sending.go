@@ -39,7 +39,7 @@ func (a *App) send(kind string) {
 // its Session, a message during a Run is queued as kind, and any other
 // starts a Run, in place of an earlier message when the person picked one.
 func (a *App) submit(backend Backend, kind, text string) {
-	a.problem.Set("")
+	a.clearProblem()
 	cv := a.convs.currentPeek()
 	if cv != nil {
 		cv.problem.Set("")

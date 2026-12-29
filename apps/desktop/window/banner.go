@@ -33,7 +33,11 @@ type bannerLine struct {
 // blocks nothing.
 func (a *App) banner() {
 	line := ui.NewMemo(func() bannerLine { return a.bannerText(a.convs.current()) })
-	lineBlockWith(line, a.dismissBanner)
+	maxH := func() float32 {
+		// Fit inside the notices viewport so the centered Dismiss button stays visible.
+		return min(bannerMaxHeight, max(20, a.dockNoticesCap()-2*gapTight))
+	}
+	lineBlockWith(line, maxH, a.dismissBanner)
 }
 
 // dismissBanner clears the active dismissible error banner.
@@ -51,11 +55,11 @@ func (a *App) dismissBanner() {
 
 // lineBlock builds a bannerLine as a block with its icon, while it has a text.
 func lineBlock(line *ui.Memo[bannerLine]) {
-	lineBlockWith(line, nil)
+	lineBlockWith(line, func() float32 { return bannerMaxHeight }, nil)
 }
 
 // lineBlockWith builds a height-bounded bannerLine with an optional dismiss button.
-func lineBlockWith(line *ui.Memo[bannerLine], dismiss func()) {
+func lineBlockWith(line *ui.Memo[bannerLine], maxHeight func() float32, dismiss func()) {
 	ui.Show(func() bool { return line.Get().text != "" }, func() {
 		hasDismiss := func() bool { return dismiss != nil && line.Get().dismissible }
 		ui.Row().Style(s.Gap(gapLoose), s.Align(s.Center), s.Padding(noticePadY, blockPad), s.Radius(radiusBlock), s.TextColor(colors.text2), s.Background(colors.fill),
@@ -63,7 +67,7 @@ func lineBlockWith(line *ui.Memo[bannerLine], dismiss func()) {
 			s.When(func() bool { return line.Get().bad }, s.TextColor(colors.bad), s.Background(colors.badSoft))).
 			Children(func() {
 				ui.Show(func() bool { return line.Get().bad }, lineIcon(iconAlert), lineIcon(iconReconnect))
-				ui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.MaxHeight(bannerMaxHeight)).Children(func() {
+				ui.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Dynamic(func() s.Attr { return s.MaxHeight(maxHeight()) })).Children(func() {
 					ui.Text(func() string { return line.Get().text }).Selectable().Style(s.FontSize(sizeCaption))
 				})
 				if dismiss != nil {

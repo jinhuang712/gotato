@@ -23,9 +23,6 @@ func (c *conversations) dropped() []timeline.Queued {
 // clearDropped puts the dropped messages of the open conversation away.
 func (a *App) clearDropped() {
 	if cv := a.convs.currentPeek(); cv != nil {
-		for _, q := range cv.live.Peek().Dropped() {
-			a.handing.discardSentText(cv.id, q.Text)
-		}
 		cv.live.Peek().PutAwayDropped()
 		cv.live.Notify()
 	}

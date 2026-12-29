@@ -33,16 +33,20 @@ func (c *conversations) queued() []timeline.Queued {
 }
 
 // queueBlock builds the messages that wait for the Run: one line each, cut to
-// one line of text, in a block of their own on the composer. Their text starts
-// where that of the message being typed does.
+// one line of text, in a block of their own directly over the composer. Their
+// text starts where that of the message being typed does.
 func (a *App) queueBlock() {
 	ui.Show(func() bool { return len(a.convs.queued()) > 0 }, func() {
-		block().Style(s.Padding(0, composerPadSide, blockFoot-queueTrim, composerPadSide)).Children(func() {
+		block().Style(
+			s.Padding(0, composerPadSide, blockFoot-queueTrim, composerPadSide),
+			s.Overflow(s.Clip),
+			s.Dynamic(func() s.Attr { return s.MaxHeight(a.dockQueueCap()) }),
+		).Children(func() {
 			ui.Row().Style(s.Height(blockHead-queueTrim), s.Gap(gapTight)).Children(func() {
 				iconIn(iconQueue, colors.text2, toolIconSize)
 				ui.Text("Queued").Style(s.FontSize(sizeUI), s.TextColor(colors.text2))
 			})
-			ui.ScrollView().Style(s.MaxHeight(queueMaxRows * queueRow)).Children(func() {
+			ui.ScrollView().Style(s.Dynamic(func() s.Attr { return s.MaxHeight(a.dockQueueListCap()) })).Children(func() {
 				ui.Column().Children(func() {
 					ui.For(a.convs.queued, func(m timeline.Queued) string { return string(m.ID) }, a.queueLine)
 				})
@@ -130,7 +134,7 @@ func (a *App) withdraw(id models.MessageID, then func(session string, back contr
 	}, func(back contract.Withdrawn, err error) {
 		switch {
 		case err == nil:
-			a.handing.discardSentText(cv.id, back.Text)
+			a.handing.discardSentByMessage(id)
 			then(cv.id, back)
 		case client.IsCode(err, string(models.CodeInvalidState)):
 			// The Agent took the message first, and the conversation shows it.

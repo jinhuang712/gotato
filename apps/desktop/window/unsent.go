@@ -171,6 +171,9 @@ func (a *App) restoreUnsent() {
 func (a *App) dismissUnsent() []unsent {
 	here := ui.Untrack(a.unsentHere)
 	if len(here) > 0 {
+		for _, m := range here {
+			a.handing.discardSentByRequest(m.request)
+		}
 		a.unsent.Set(slices.DeleteFunc(slices.Clone(a.unsent.Peek()), func(m unsent) bool { return m.session == here[0].session }))
 	}
 	return here

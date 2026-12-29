@@ -74,7 +74,24 @@ func (a *App) settings(page settingsPage) {
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 		settingsScroll(func() {
 			a.pageTitle(page)
+			a.settingsProblem()
 			settingsPages[page].build(a)
+		})
+	})
+}
+
+// settingsProblem shows window-level problems (such as open-file or settings
+// save errors) inside Settings while Settings covers the dock banner.
+func (a *App) settingsProblem() {
+	line := ui.NewMemo(func() bannerLine {
+		if msg := a.problem.Get(); msg != "" {
+			return bannerLine{text: msg, bad: true, dismissible: true}
+		}
+		return bannerLine{}
+	})
+	ui.Show(func() bool { return line.Get().text != "" }, func() {
+		ui.Box().Style(s.Margin(0, 0, gapLoose, 0)).Children(func() {
+			lineBlockWith(line, func() float32 { return bannerMaxHeight }, func() { a.problem.Set("") })
 		})
 	})
 }

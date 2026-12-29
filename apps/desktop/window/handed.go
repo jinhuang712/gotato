@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/jinhuang712/gotato/harness/contract"
+	"github.com/jinhuang712/gotato/models"
 )
 
 // handed is a file the person hands over, with the key its picture is kept
@@ -60,6 +61,7 @@ const maxSentEntries = 64
 
 type sentEntry struct {
 	request string
+	message models.MessageID
 	session string
 	text    string
 	files   []handed
@@ -133,7 +135,21 @@ func (h *handing) assignSession(requests []string, session string) {
 	}
 }
 
-// discardSentByRequest removes the pending attachment entry for a refused request.
+// bindMessage links a pending request to its queued MessageID so out-of-order
+// commits, withdrawals, and drops target the exact submission.
+func (h *handing) bindMessage(request string, message models.MessageID) {
+	if request == "" || message == "" {
+		return
+	}
+	for i := range h.sent {
+		if h.sent[i].request == request {
+			h.sent[i].message = message
+			return
+		}
+	}
+}
+
+// discardSentByRequest removes the pending attachment entry for a refused or dismissed request.
 func (h *handing) discardSentByRequest(request string) {
 	if request == "" {
 		return
@@ -141,13 +157,12 @@ func (h *handing) discardSentByRequest(request string) {
 	h.sent = slices.DeleteFunc(h.sent, func(e sentEntry) bool { return e.request == request })
 }
 
-// discardSentText removes the oldest pending attachment entry matching session and text.
-func (h *handing) discardSentText(session, text string) {
-	norm := sentKey(text)
-	at := slices.IndexFunc(h.sent, func(e sentEntry) bool { return e.session == session && e.text == norm })
-	if at >= 0 {
-		h.sent = slices.Delete(h.sent, at, at+1)
+// discardSentByMessage removes the pending attachment entry for a withdrawn or dropped message.
+func (h *handing) discardSentByMessage(message models.MessageID) {
+	if message == "" {
+		return
 	}
+	h.sent = slices.DeleteFunc(h.sent, func(e sentEntry) bool { return e.message == message })
 }
 
 // discardSession drops any pending attachment entries belonging to a deleted session.
@@ -158,9 +173,16 @@ func (h *handing) discardSession(session string) {
 	h.sent = slices.DeleteFunc(h.sent, func(e sentEntry) bool { return e.session == session })
 }
 
-func (h *handing) popSent(session, text string) ([]handed, bool) {
+func (h *handing) popSent(session string, message models.MessageID, text string) ([]handed, bool) {
+	if message != "" {
+		if at := slices.IndexFunc(h.sent, func(e sentEntry) bool { return e.message == message }); at >= 0 {
+			files := h.sent[at].files
+			h.sent = slices.Delete(h.sent, at, at+1)
+			return files, true
+		}
+	}
 	norm := sentKey(text)
-	at := slices.IndexFunc(h.sent, func(e sentEntry) bool { return e.session == session && e.text == norm })
+	at := slices.IndexFunc(h.sent, func(e sentEntry) bool { return e.message == "" && e.session == session && e.text == norm })
 	if at < 0 {
 		return nil, false
 	}
@@ -169,19 +191,28 @@ func (h *handing) popSent(session, text string) ([]handed, bool) {
 	return files, true
 }
 
-// arrival is how a message comes into the conversation: one with files that
-// was just sent from here fades in, as its files leave the composer, and any
-// other is there. A pasted image, which has a path only once it was sent,
-// keeps the picture it had.
-func (h *handing) arrival(session, text string, files []handed) s.Attr {
-	before, ok := h.popSent(session, text)
+// claimThumbs matches an arriving message to its pending attachment entry and
+// transfers any cached draft thumbnails to the saved attachment keys.
+func (h *handing) claimThumbs(session string, message models.MessageID, text string, files []handed) bool {
+	before, ok := h.popSent(session, message, text)
 	if !ok {
-		return s.Attr{}
+		return false
 	}
 	for i, f := range files {
 		if i < len(before) {
 			h.thumbs.rename(before[i].key, f.key)
 		}
+	}
+	return true
+}
+
+// arrival is how a message comes into the conversation: one with files that
+// was just sent from here fades in, as its files leave the composer, and any
+// other is there. A pasted image, which has a path only once it was sent,
+// keeps the picture it had.
+func (h *handing) arrival(session string, message models.MessageID, text string, files []handed) s.Attr {
+	if !h.claimThumbs(session, message, text, files) {
+		return s.Attr{}
 	}
 	shown := ui.NewAnimated(0, fadeMotion)
 	shown.Set(1)

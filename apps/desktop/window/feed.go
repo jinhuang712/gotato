@@ -116,12 +116,7 @@ func (cv *conversation) drain(f *feed) {
 	if anew {
 		cv.startOver(events)
 	} else {
-		dropped := cv.goOn(events)
-		if cv.onDropped != nil {
-			for _, q := range dropped {
-				cv.onDropped(cv.id, q.Text)
-			}
-		}
+		cv.goOn(events)
 	}
 	cv.unread.Set("")
 	cv.read.Set(true)
@@ -135,6 +130,7 @@ func (cv *conversation) startOver(history []core.Event) {
 	}
 	state.PutAwayPast()
 	cv.sends.heard(history)
+	cv.trackQueuedMessages(history)
 	// [CONCURRENCY] Publishing an empty timeline first would trigger a preview during an active Run.
 	cv.live.Set(state)
 	if state.Run().Running {
@@ -142,26 +138,37 @@ func (cv *conversation) startOver(history []core.Event) {
 	}
 }
 
-// goOn shows what happened since, returning any queued messages dropped in
-// this batch.
-func (cv *conversation) goOn(events []core.Event) []timeline.Queued {
+// goOn shows what happened since.
+func (cv *conversation) goOn(events []core.Event) {
 	state := cv.live.Peek()
-	droppedBefore := len(state.Dropped())
 	for _, e := range events {
 		state.Apply(e)
 	}
 	cv.sends.heard(events)
+	cv.trackQueuedMessages(events)
 	if ran := cv.happened(events); ran || state.Run().Running {
 		cv.leaveVersion()
 	}
 	if len(events) > 0 {
 		cv.live.Notify()
 	}
-	dropped := state.Dropped()
-	if len(dropped) > droppedBefore {
-		return dropped[droppedBefore:]
+}
+
+// trackQueuedMessages links queued requests to MessageIDs and removes dropped
+// entries idempotently across both live batches and reconnect replays.
+func (cv *conversation) trackQueuedMessages(events []core.Event) {
+	for _, e := range events {
+		switch e := e.(type) {
+		case core.MessageQueued:
+			if cv.onQueued != nil {
+				cv.onQueued(e.RequestID, e.Message.ID)
+			}
+		case core.MessageDropped:
+			if cv.onDropped != nil {
+				cv.onDropped(e.MessageID)
+			}
+		}
 	}
-	return nil
 }
 
 // leaveVersion shows the conversation as it stands. A Run goes on with that,
@@ -214,7 +221,7 @@ func (c *conversations) followNow(id string) {
 	cv, ok := c.byID[id]
 	if !ok {
 		cv = newConversation(id, func() {})
-		cv.listed, cv.sends, cv.onDropped = func() bool { return c.listedRunning(id) }, c.sends, c.onDropped
+		cv.listed, cv.sends, cv.onQueued, cv.onDropped = func() bool { return c.listedRunning(id) }, c.sends, c.onQueued, c.onDropped
 		c.byID[id] = cv
 		bump(c.followed)
 	}

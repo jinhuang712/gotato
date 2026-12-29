@@ -17,10 +17,15 @@ const (
 	// noticePadY is the room over and under a line of text over the composer,
 	// which makes it as high as one with a button.
 	noticePadY = 13
+	// queueChrome is the non-row vertical height of the queue block.
+	queueChrome = (blockHead - queueTrim) + (blockFoot - queueTrim)
+	// minNoticeBand keeps a one-line dismissible banner reachable when both
+	// notices and queued messages share a short window.
+	minNoticeBand = 44
 )
 
-// hasDockNotices reports whether any non-card notice or queue block over the
-// composer currently has content to show.
+// hasDockNotices reports whether any notice block above the composer cards
+// currently has content to show.
 func (a *App) hasDockNotices() bool {
 	if a.bannerText(a.convs.current()).text != "" {
 		return true
@@ -28,7 +33,7 @@ func (a *App) hasDockNotices() bool {
 	if a.models.unconnected() && a.link.Get() == linkUp {
 		return true
 	}
-	if len(a.convs.dropped()) > 0 || len(a.unsentHere()) > 0 || len(a.convs.queued()) > 0 {
+	if len(a.convs.dropped()) > 0 || len(a.unsentHere()) > 0 {
 		return true
 	}
 	if _, ok := a.sizes.hinted(); ok {
@@ -37,21 +42,48 @@ func (a *App) hasDockNotices() bool {
 	return a.suggested.suggestionNow().ID != ""
 }
 
-// dockNoticesCap returns the max height of the combined notice and queue scroll
-// area over the composer so stacked blocks never push Stop off-screen.
-func (a *App) dockNoticesCap() float32 {
+// dockBudget splits the vertical room above the composer between notices
+// (above composer cards) and the queue block (directly above the composer).
+func (a *App) dockBudget() (noticesCap, queueCap float32) {
 	folderH := float32(dockMore)
 	if a.convs.current() == nil {
 		folderH = controlHeight
 	}
-	return a.room.dockNoticesCap(a.compose.cardChrome.Get(), a.cards.composerHeight.Get(), folderH)
+	avail := a.room.dockNoticesCap(a.compose.cardChrome.Get(), a.cards.composerHeight.Get(), folderH)
+	hasNotices := a.hasDockNotices()
+	queuedN := len(a.convs.queued())
+	queueWant := min(float32(queueMaxRows*queueRow), float32(queuedN)*queueRow) + queueChrome
+	if queuedN == 0 {
+		return avail, 0
+	}
+	if !hasNotices {
+		return 0, min(queueWant, avail)
+	}
+	budget := max(0, avail-gapLoose)
+	if budget >= queueWant+minNoticeBand {
+		return budget - queueWant, queueWant
+	}
+	noticesCap = min(budget, max(minNoticeBand, budget/2))
+	return noticesCap, max(0, budget-noticesCap)
 }
 
-// dockBlocks builds what sits over the composer: a banner when something is
-// wrong, the way to connect a model while none is, the messages that were
-// dropped or refused, a suggested size, the rules the Agent suggests, the cards
-// that stand there, and the messages that wait. Each shows while it has
-// something to show, in the open conversation.
+func (a *App) dockNoticesCap() float32 {
+	notices, _ := a.dockBudget()
+	return notices
+}
+
+func (a *App) dockQueueCap() float32 {
+	_, queue := a.dockBudget()
+	return queue
+}
+
+func (a *App) dockQueueListCap() float32 {
+	return min(float32(queueMaxRows*queueRow), max(0, a.dockQueueCap()-queueChrome))
+}
+
+// dockBlocks builds what sits over the composer in spec order: bounded notices
+// (banner, connect, dropped, unsent, size hint, rule suggestions), the cards
+// over the composer, and the bounded queue directly over the composer.
 func (a *App) dockBlocks() {
 	a.suggested.followSuggestion()
 	ui.Show(a.hasDockNotices, func() {
@@ -63,9 +95,9 @@ func (a *App) dockBlocks() {
 				a.givenBack()
 				a.sizeHint()
 				a.suggested.ruleCard()
-				a.queueBlock()
 			})
 		})
 	})
 	a.cards.cardsIn(placeComposer)
+	a.queueBlock()
 }

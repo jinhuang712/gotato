@@ -194,6 +194,9 @@ func TestCorruptPrefsSurvivesInitialDaemonStartFailure(t *testing.T) {
 	if !r.shows("The Daemon did not start: exit status 1") {
 		t.Fatalf("expected startup problem banner first, saw %q", r.tt.Texts())
 	}
+	// Starting a new conversation while startProblem covers a.problem must not erase the unseen corrupt prefs warning.
+	r.app.startNew()
+	settle(r.tt)
 	d.opens()
 	r.pump("recovered session list", func() bool { return len(r.app.convs.sessions.Peek()) == 1 })
 	if !r.shows("Window settings could not be read") {
