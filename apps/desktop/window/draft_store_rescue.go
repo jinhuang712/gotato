@@ -48,10 +48,12 @@ func matchedRemoved(diskItem persistedDraft, removed []persistedDraft, used []bo
 }
 
 // isImageTrimOf reports whether diskItem is the same rescue entry as rem
-// (ignoring a stale dead owner's PendingPID) with zero or more pasted image
-// attachments and their marks trimmed by the aggregate disk budget.
+// (ignoring a stale dead owner's PendingPID, or a pending refusal's session
+// detaching to "") with zero or more pasted image attachments and their marks
+// trimmed by the aggregate disk budget.
 func isImageTrimOf(diskItem, rem persistedDraft) bool {
-	if diskItem.ID != rem.ID || diskItem.Session != rem.Session || diskItem.Why != rem.Why || !diskItem.UpdatedAt.Equal(rem.UpdatedAt) {
+	sameSession := diskItem.Session == rem.Session || (strings.HasPrefix(diskItem.ID, "pending:") && (diskItem.Session == "" || rem.Session == ""))
+	if diskItem.ID != rem.ID || !sameSession || diskItem.Why != rem.Why || !diskItem.UpdatedAt.Equal(rem.UpdatedAt) {
 		return false
 	}
 	stripped, ok := trimmedImageMarks(diskItem.Files, rem.Files)

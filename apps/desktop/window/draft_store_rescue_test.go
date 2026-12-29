@@ -682,7 +682,7 @@ func TestDraftStoreEvictionAndBackgroundUnsentRescue(t *testing.T) {
 	})
 }
 
-func TestDraftStoreRevisionMergeOfflineDeleteAndPendingDismissal(t *testing.T) {
+func TestDraftStoreRevisionMergeAndOfflineDelete(t *testing.T) {
 	t.Run("older disk rescue never overwrites newer evicted live draft", func(t *testing.T) {
 		dir := t.TempDir()
 		prefsPath := filepath.Join(dir, "window.json")
@@ -700,12 +700,20 @@ func TestDraftStoreRevisionMergeOfflineDeleteAndPendingDismissal(t *testing.T) {
 		rB.app.open("s2")
 		rB.until("s2 read", func() bool { return rB.app.convs.byID["s2"].read.Peek() })
 
-		// Peer A rescues an older copy (t0) and evicts s1 from disk Drafts.
+		// Peer A evicts s1 from disk Drafts and writes an older rescue copy (t0) first.
 		if _, err := updateDraftsFile(draftsPath, draftDelta{
-			deleted:      map[string]persistedDraft{"s1": {Text: "newer live draft in B", UpdatedAt: t1}},
+			deleted: map[string]persistedDraft{"s1": {Text: "newer live draft in B", UpdatedAt: t1}},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := updateDraftsFile(draftsPath, draftDelta{
 			rescuedAdded: []persistedDraft{{ID: "deleted:s1", Text: "older rescue from A", UpdatedAt: t0}},
 		}); err != nil {
 			t.Fatal(err)
+		}
+		beforeB, ok, err := readDraftsFile(draftsPath)
+		if err != nil || !ok || len(beforeB.Rescued) != 1 || beforeB.Rescued[0].Text != "older rescue from A" {
+			t.Fatalf("expected older disk rescue seeded before B deletion, got %+v (ok=%v err=%v)", beforeB.Rescued, ok, err)
 		}
 
 		// Build B hears s1 deleted: its newer t1 draft must upgrade disk, never be downgraded to A's t0 copy.
@@ -755,7 +763,9 @@ func TestDraftStoreRevisionMergeOfflineDeleteAndPendingDismissal(t *testing.T) {
 		})
 		a2.Close()
 	})
+}
 
+func TestDraftStorePendingDismissalAcrossBuilds(t *testing.T) {
 	t.Run("delayed deletion does not resurrect a refused pending prompt dismissed by another build", func(t *testing.T) {
 		dir := t.TempDir()
 		prefsPath := filepath.Join(dir, "window.json")
@@ -790,6 +800,31 @@ func TestDraftStoreRevisionMergeOfflineDeleteAndPendingDismissal(t *testing.T) {
 		reloaded := newDraftStore(draftsPath, nil)
 		if len(reloaded.initialRescued) != 0 {
 			t.Fatalf("delayed deletion resurrected dismissed pending prompt on disk: %+v", reloaded.initialRescued)
+		}
+
+		// Reverse ordering: B detaches s1 -> "" first, then A dismisses its original s1 copy.
+		rSeed2 := newDraftRig(t, prefsPath, sessions)
+		rSeed2.app.open("s1")
+		rSeed2.until("seed2 s1 read", func() bool { return rSeed2.app.convs.byID["s1"].read.Peek() })
+		rSeed2.app.open("s2")
+		rSeed2.until("seed2 s2 read", func() bool { return rSeed2.app.convs.byID["s2"].read.Peek() })
+		rSeed2.app.sent("s1", contract.Prompt{RequestID: "req-rev", Text: "refused reverse"}, errRefused)
+		rSeed2.app.Close()
+
+		rRevA := newDraftRig(t, prefsPath, sessions)
+		rRevB := newDraftRig(t, prefsPath, sessions)
+		rRevB.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+		settle(rRevB.tt)
+		rRevA.app.open("s1")
+		rRevA.until("revA s1 read", func() bool { return rRevA.app.convs.byID["s1"].read.Peek() })
+		rRevA.clickNamed("Dismiss")
+		settle(rRevA.tt)
+		rRevA.app.Close()
+		rRevB.app.Close()
+
+		reloadedRev := newDraftStore(draftsPath, nil)
+		if len(reloadedRev.initialRescued) != 0 {
+			t.Fatalf("reverse-order dismissal left detached pending prompt on disk: %+v", reloadedRev.initialRescued)
 		}
 	})
 }
