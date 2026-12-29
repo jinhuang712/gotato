@@ -191,4 +191,11 @@ func TestPipedStdinRespectsTimeoutAndCancel(t *testing.T) {
 	if err != nil || got != "stop now" {
 		t.Fatalf("promptExplicit with open pipe = %q (%v), want %q", got, err, "stop now")
 	}
+
+	// Bare `--` opts out of stdin and fails with usage error rather than reading piped content.
+	var bareOut, bareErr bytes.Buffer
+	code = (Command{}).Execute([]string{"--dry-run", "--"}, strings.NewReader("private piped data"), &bareOut, &bareErr)
+	if code != exitUsage || !strings.Contains(bareErr.String(), "no prompt given") {
+		t.Fatalf("bare `--` with stdin returned code=%d out=%q err=%q, want usage error", code, bareOut.String(), bareErr.String())
+	}
 }

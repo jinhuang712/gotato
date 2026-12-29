@@ -91,6 +91,9 @@ type unmade struct {
 	err error
 	// requests tracks submissions sent before the new Session ID was assigned.
 	requests []string
+	// followUp holds a draft typed in "" after sending before the person started
+	// another new conversation while NewSession was still in flight.
+	followUp savedDraft
 }
 
 // promptNew sends a message to the new conversation the person is in, which its
@@ -134,6 +137,13 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 		a.making = nil
 	}
 	if making.err != nil {
+		if !making.followUp.empty() {
+			a.giveBack(unsent{
+				text:  said(making.followUp.text),
+				files: attachments(namedIn(making.followUp.text, making.followUp.files)),
+				why:   notSent(making.err),
+			})
+		}
 		return
 	}
 	a.handing.assignSession(making.requests, info.ID)
@@ -141,6 +151,9 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	a.convs.followNow(info.ID)
 	a.convs.byID[info.ID].line = &making.line
 	if !here {
+		if !making.followUp.empty() {
+			a.drafts.putStored(info.ID, making.followUp, a.draft, &a.handing)
+		}
 		return
 	}
 	if a.convs.selected.Peek() != "" {

@@ -1,12 +1,7 @@
 package window
 
 import (
-	"bytes"
-	"cmp"
-	"encoding/json"
-	"fmt"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -56,21 +51,25 @@ type persistedDraft struct {
 type persistedDrafts struct {
 	Version int                       `json:"version"`
 	Drafts  map[string]persistedDraft `json:"drafts,omitempty"`
+	Rescued []persistedDraft          `json:"rescued,omitempty"`
 }
 
 // draftStore isolates unsent drafts per conversation ("" for a new conversation)
 // and persists them to drafts.json across app restarts.
 type draftStore struct {
-	path        string
-	now         func() time.Time
-	active      string
-	bySession   map[string]savedDraft
-	corrupt     bool
-	loadProblem string
-	onError     func(string)
-	lastErr     string
-	hadFile     bool
-	lastWritten []byte
+	path           string
+	now            func() time.Time
+	active         string
+	bySession      map[string]savedDraft
+	synced         map[string]persistedDraft
+	syncedRescued  []persistedDraft
+	initialRescued []unsent
+	rescued        func() []unsent
+	corrupt        bool
+	loadProblem    string
+	onError        func(string)
+	lastErr        string
+	hadFile        bool
 }
 
 func draftsPathOf(prefsPath string) string {
@@ -84,56 +83,38 @@ func newDraftStore(path string, now func() time.Time) *draftStore {
 	if now == nil {
 		now = time.Now
 	}
-	ds := &draftStore{path: path, now: now, bySession: map[string]savedDraft{}}
+	ds := &draftStore{path: path, now: now, bySession: map[string]savedDraft{}, synced: map[string]persistedDraft{}}
 	if path == "" {
 		return ds
 	}
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return ds
-	}
+	saved, ok, err := readDraftsFile(path)
 	if err != nil {
-		// [FAILURE-CLASS] Unreadable drafts file falls back to memory without overwriting it.
+		// [FAILURE-CLASS] Unreadable, corrupt, or newer drafts.json falls back to memory without overwriting it.
 		ds.corrupt = true
 		ds.loadProblem = problemOf("Unsent drafts could not be read; keeping drafts in memory without changing the file", err)
 		return ds
 	}
-	var saved persistedDrafts
-	if err := json.Unmarshal(data, &saved); err != nil {
-		// [FAILURE-CLASS] Corrupt drafts.json falls back to memory without overwriting it.
-		ds.corrupt = true
-		ds.loadProblem = problemOf("Unsent drafts could not be read; keeping drafts in memory without changing the file", err)
-		return ds
-	}
-	if saved.Version != 0 && saved.Version != draftsVersion {
-		// [FAILURE-CLASS] Newer drafts.json schema falls back to memory without overwriting it.
-		ds.corrupt = true
-		ds.loadProblem = problemOf("Unsent drafts could not be read; keeping drafts in memory without changing the file", fmt.Errorf("unsupported version %d", saved.Version))
+	if !ok {
 		return ds
 	}
 	ds.hadFile = true
-	ds.lastWritten = data
-	for id, pd := range saved.Drafts {
-		if entry := fromPersistedDraft(pd); !entry.empty() {
-			ds.bySession[id] = entry
-		}
-	}
+	ds.hydratePersisted(saved)
 	return ds
 }
 
-func fromPersistedDraft(pd persistedDraft) savedDraft {
-	files := map[string]handed{}
-	for _, f := range pd.Files {
-		if !f.Valid() {
-			continue
+func (ds *draftStore) hydratePersisted(saved persistedDrafts) {
+	for id, pd := range saved.Drafts {
+		if entry := fromPersistedDraft(pd); !entry.empty() {
+			ds.bySession[id] = entry
+			ds.synced[id] = pd
 		}
-		files[f.Label] = handed{Attachment: f, key: keyOf(f)}
 	}
-	text := written(pd.Text, files)
-	if len(files) == 0 {
-		files = nil
+	for _, pd := range saved.Rescued {
+		if m, ok := unsentFromPersisted(pd); ok {
+			ds.initialRescued = append(ds.initialRescued, m)
+			ds.syncedRescued = append(ds.syncedRescued, pd)
+		}
 	}
-	return savedDraft{text: text, files: files, updated: pd.UpdatedAt}
 }
 
 // loadInitial restores any persisted draft for a new conversation on startup.
@@ -217,6 +198,30 @@ func (ds *draftStore) promote(nextID string, d *draft, h *handing) {
 	ds.flush(d, h)
 }
 
+// promoteReset reassigns the active composer draft to nextID and resets editor
+// undo history so Cmd+Z in a newly forked conversation cannot recover discarded
+// source-conversation text.
+func (ds *draftStore) promoteReset(nextID string, d *draft, h *handing) {
+	if nextID == ds.active {
+		return
+	}
+	cur := ds.snapshot(d, h)
+	cur.back = goingBack{}
+	delete(ds.bySession, ds.active)
+	ds.active = nextID
+	ds.apply(cur, d, h)
+	ds.flush(d, h)
+}
+
+// putStored saves a previously captured non-active draft under id and flushes.
+func (ds *draftStore) putStored(id string, entry savedDraft, d *draft, h *handing) {
+	if id == "" || id == ds.active || entry.empty() {
+		return
+	}
+	ds.bySession[id] = entry
+	ds.flush(d, h)
+}
+
 // moveStored moves a saved non-active draft from one conversation key to
 // another (e.g. a follow-up typed in a new conversation before switching away
 // while its Session was still being created).
@@ -274,16 +279,15 @@ func (ds *draftStore) storedIDs() []string {
 	return ids
 }
 
-// take removes and returns a non-active conversation's saved draft, flushing
-// the updated drafts file so deleted conversations do not leave orphan keys.
-func (ds *draftStore) take(id string, d *draft, h *handing) (savedDraft, bool) {
+// take removes and returns a non-active conversation's saved draft without
+// flushing; callers that transfer it into rescued state flush once afterwards.
+func (ds *draftStore) take(id string) (savedDraft, bool) {
 	entry, ok := ds.bySession[id]
 	if !ok || entry.empty() {
 		delete(ds.bySession, id)
 		return savedDraft{}, false
 	}
 	delete(ds.bySession, id)
-	ds.flush(d, h)
 	return entry, true
 }
 
@@ -326,25 +330,21 @@ func (ds *draftStore) watch(d *draft, h *handing) {
 	}, nil)
 }
 
-// flush persists all non-empty drafts atomically when changes occurred.
+// flush merges local draft changes atomically under a file lock when modified.
 func (ds *draftStore) flush(d *draft, h *handing) {
 	ds.recordActive(d, h)
 	if ds.path == "" || ds.corrupt {
 		return
 	}
-	payload := ds.encodePersisted()
-	if len(payload.Drafts) == 0 && !ds.hadFile {
+	local := ds.encodePersisted()
+	if len(local.Drafts) == 0 && len(local.Rescued) == 0 && !ds.hadFile {
 		return
 	}
-	data, err := json.MarshalIndent(payload, "", "  ")
-	if err != nil {
+	delta := computeDraftDelta(local, ds.synced, ds.syncedRescued)
+	if delta.empty() {
 		return
 	}
-	data = append(data, '\n')
-	if bytes.Equal(data, ds.lastWritten) {
-		return
-	}
-	if err := writeDraftsFile(ds.path, data); err != nil {
+	if err := updateDraftsFile(ds.path, delta); err != nil {
 		msg := problemOf("Unsent drafts could not be saved", err)
 		if ds.onError != nil && msg != ds.lastErr {
 			ds.lastErr = msg
@@ -354,103 +354,9 @@ func (ds *draftStore) flush(d *draft, h *handing) {
 	}
 	ds.lastErr = ""
 	ds.hadFile = true
-	ds.lastWritten = data
-}
-
-type keyedDraft struct {
-	id    string
-	entry savedDraft
-}
-
-func (ds *draftStore) recentDrafts() []keyedDraft {
-	list := make([]keyedDraft, 0, len(ds.bySession))
-	for id, entry := range ds.bySession {
-		if !entry.empty() {
-			list = append(list, keyedDraft{id: id, entry: entry})
-		}
+	ds.synced = local.Drafts
+	if ds.synced == nil {
+		ds.synced = map[string]persistedDraft{}
 	}
-	slices.SortFunc(list, func(a, b keyedDraft) int {
-		if c := b.entry.updated.Compare(a.entry.updated); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.id, b.id)
-	})
-	if len(list) > maxSavedDrafts {
-		list = list[:maxSavedDrafts]
-	}
-	return list
-}
-
-func (ds *draftStore) encodePersisted() persistedDrafts {
-	out := persistedDrafts{Version: draftsVersion}
-	imgBudget := maxPersistedTotalBytes
-	for _, item := range ds.recentDrafts() {
-		if pd, ok := toPersistedDraft(item.entry, &imgBudget); ok {
-			if out.Drafts == nil {
-				out.Drafts = map[string]persistedDraft{}
-			}
-			out.Drafts[item.id] = pd
-		}
-	}
-	return out
-}
-
-func toPersistedDraft(s savedDraft, imgBudget *int) (persistedDraft, bool) {
-	raw := s.text
-	if s.back.edits {
-		raw = s.back.kept
-	}
-	if strings.TrimSpace(raw) == "" {
-		return persistedDraft{}, false
-	}
-	var kept []contract.Attachment
-	dropped := map[string]bool{}
-	for _, f := range namedIn(raw, s.files) {
-		switch {
-		case f.Path != "":
-			kept = append(kept, contract.Attachment{Label: f.Label, Path: f.Path})
-		case len(f.Data) > 0 && len(f.Data) <= maxPersistedImageBytes && *imgBudget >= len(f.Data):
-			*imgBudget -= len(f.Data)
-			kept = append(kept, contract.Attachment{Label: f.Label, Data: slices.Clone(f.Data)})
-		default:
-			dropped[f.Label] = true
-		}
-	}
-	text := said(raw)
-	for label := range dropped {
-		text = strings.ReplaceAll(text, (contract.Attachment{Label: label}).Mark(), "")
-	}
-	if strings.TrimSpace(text) == "" && len(kept) == 0 {
-		return persistedDraft{}, false
-	}
-	return persistedDraft{Text: text, Files: kept, UpdatedAt: s.updated}, true
-}
-
-func writeDraftsFile(path string, data []byte) error {
-	path, err := prefsTarget(path)
-	if err != nil {
-		return fmt.Errorf("find drafts file: %w", err)
-	}
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".*")
-	if err != nil {
-		return err
-	}
-	_ = tmp.Chmod(draftsFileMode)
-	_, err = tmp.Write(data)
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err == nil {
-		err = os.Rename(tmp.Name(), path)
-	}
-	// [DATA-LOSS] A failed write leaves the old drafts file whole and no temporary file behind.
-	if err != nil {
-		_ = os.Remove(tmp.Name())
-		return err
-	}
-	return nil
+	ds.syncedRescued = local.Rescued
 }

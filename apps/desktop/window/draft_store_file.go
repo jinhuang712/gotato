@@ -1,0 +1,347 @@
+package window
+
+import (
+	"bytes"
+	"cmp"
+	"encoding/json"
+	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/jinhuang712/gotato/harness/contract"
+)
+
+func readDraftsFile(path string) (persistedDrafts, bool, error) {
+	data, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return persistedDrafts{}, false, nil
+	}
+	if err != nil {
+		return persistedDrafts{}, false, err
+	}
+	var saved persistedDrafts
+	if err := json.Unmarshal(data, &saved); err != nil {
+		return persistedDrafts{}, false, err
+	}
+	if saved.Version != 0 && saved.Version != draftsVersion {
+		return persistedDrafts{}, false, fmt.Errorf("unsupported version %d", saved.Version)
+	}
+	return saved, true, nil
+}
+
+func unsentFromPersisted(pd persistedDraft) (unsent, bool) {
+	var files []contract.Attachment
+	for _, f := range pd.Files {
+		if f.Valid() {
+			files = append(files, f)
+		}
+	}
+	if strings.TrimSpace(pd.Text) == "" && len(files) == 0 {
+		return unsent{}, false
+	}
+	return unsent{text: pd.Text, files: files, why: deletedDraftWhy}, true
+}
+
+func fromPersistedDraft(pd persistedDraft) savedDraft {
+	files := map[string]handed{}
+	for _, f := range pd.Files {
+		if !f.Valid() {
+			continue
+		}
+		files[f.Label] = handed{Attachment: f, key: keyOf(f)}
+	}
+	text := written(pd.Text, files)
+	if len(files) == 0 {
+		files = nil
+	}
+	return savedDraft{text: text, files: files, updated: pd.UpdatedAt}
+}
+
+type keyedDraft struct {
+	id    string
+	entry savedDraft
+}
+
+func (ds *draftStore) recentDrafts() []keyedDraft {
+	list := make([]keyedDraft, 0, len(ds.bySession))
+	for id, entry := range ds.bySession {
+		if !entry.empty() {
+			list = append(list, keyedDraft{id: id, entry: entry})
+		}
+	}
+	slices.SortFunc(list, func(a, b keyedDraft) int {
+		if c := b.entry.updated.Compare(a.entry.updated); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.id, b.id)
+	})
+	if len(list) > maxSavedDrafts {
+		list = list[:maxSavedDrafts]
+	}
+	return list
+}
+
+func (ds *draftStore) encodePersisted() persistedDrafts {
+	out := persistedDrafts{Version: draftsVersion}
+	imgBudget := maxPersistedTotalBytes
+	for _, item := range ds.recentDrafts() {
+		if pd, ok := toPersistedDraft(item.entry, &imgBudget); ok {
+			if out.Drafts == nil {
+				out.Drafts = map[string]persistedDraft{}
+			}
+			out.Drafts[item.id] = pd
+		}
+	}
+	out.Rescued = ds.encodeRescued(&imgBudget)
+	return out
+}
+
+func (ds *draftStore) encodeRescued(imgBudget *int) []persistedDraft {
+	if ds.rescued == nil {
+		return nil
+	}
+	var out []persistedDraft
+	for _, m := range ds.rescued() {
+		if pd, ok := boundPersistedEntry(persistedDraft{Text: m.text, Files: m.files}, imgBudget); ok {
+			out = append(out, pd)
+		}
+	}
+	return out
+}
+
+func toPersistedDraft(s savedDraft, imgBudget *int) (persistedDraft, bool) {
+	raw := s.text
+	if s.back.edits {
+		raw = s.back.kept
+	}
+	if strings.TrimSpace(raw) == "" {
+		return persistedDraft{}, false
+	}
+	var files []contract.Attachment
+	for _, f := range namedIn(raw, s.files) {
+		files = append(files, f.Attachment)
+	}
+	return boundPersistedEntry(persistedDraft{Text: said(raw), Files: files, UpdatedAt: s.updated}, imgBudget)
+}
+
+type draftDelta struct {
+	changed        map[string]persistedDraft
+	deleted        map[string]bool
+	rescuedAdded   []persistedDraft
+	rescuedRemoved []persistedDraft
+}
+
+func (d draftDelta) empty() bool {
+	return len(d.changed) == 0 && len(d.deleted) == 0 && len(d.rescuedAdded) == 0 && len(d.rescuedRemoved) == 0
+}
+
+func computeDraftDelta(local persistedDrafts, synced map[string]persistedDraft, syncedRescued []persistedDraft) draftDelta {
+	return draftDelta{
+		changed:        changedPersistedDrafts(local.Drafts, synced),
+		deleted:        deletedPersistedDrafts(local.Drafts, synced),
+		rescuedAdded:   diffPersistedSlice(local.Rescued, syncedRescued),
+		rescuedRemoved: diffPersistedSlice(syncedRescued, local.Rescued),
+	}
+}
+
+func changedPersistedDrafts(local, synced map[string]persistedDraft) map[string]persistedDraft {
+	var changed map[string]persistedDraft
+	for id, pd := range local {
+		if prev, ok := synced[id]; !ok || !samePersistedDraft(prev, pd) {
+			if changed == nil {
+				changed = map[string]persistedDraft{}
+			}
+			changed[id] = pd
+		}
+	}
+	return changed
+}
+
+func deletedPersistedDrafts(local, synced map[string]persistedDraft) map[string]bool {
+	var deleted map[string]bool
+	for id := range synced {
+		if _, ok := local[id]; !ok {
+			if deleted == nil {
+				deleted = map[string]bool{}
+			}
+			deleted[id] = true
+		}
+	}
+	return deleted
+}
+
+func samePersistedDraft(a, b persistedDraft) bool {
+	if a.Text != b.Text || !a.UpdatedAt.Equal(b.UpdatedAt) || len(a.Files) != len(b.Files) {
+		return false
+	}
+	for i := range a.Files {
+		fa, fb := a.Files[i], b.Files[i]
+		if fa.Label != fb.Label || fa.Path != fb.Path || !bytes.Equal(fa.Data, fb.Data) {
+			return false
+		}
+	}
+	return true
+}
+
+func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
+	var out []persistedDraft
+	used := make([]bool, len(against))
+	for _, item := range have {
+		matched := false
+		for i, other := range against {
+			if !used[i] && samePersistedDraft(item, other) {
+				used[i] = true
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
+	kept := diffPersistedSlice(disk, removed)
+	return append(kept, added...)
+}
+
+// updateDraftsFile locks path.lock, merges delta onto the current drafts.json
+// on disk so concurrent Desktop builds cannot clobber each other's drafts,
+// re-applies the LRU and aggregate image bounds, and renames atomically.
+func updateDraftsFile(path string, delta draftDelta) error {
+	target, err := prefsTarget(path)
+	if err != nil {
+		return fmt.Errorf("find drafts file: %w", err)
+	}
+	dir := filepath.Dir(target)
+	if err := os.MkdirAll(dir, prefsDirMode); err != nil {
+		return err
+	}
+	lockFile, err := os.OpenFile(target+".lock", os.O_RDWR|os.O_CREATE, prefsLockMode)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lockFile.Close() }()
+	// [CONCURRENCY] Serialize concurrent Desktop builds sharing drafts.json.
+	if err := lockPrefs(lockFile); err != nil {
+		return err
+	}
+	merged, err := loadAndMergeDrafts(target, delta)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(merged, "", "  ")
+	if err != nil {
+		return err
+	}
+	return writeDraftsFile(target, append(data, '\n'))
+}
+
+func loadAndMergeDrafts(target string, delta draftDelta) (persistedDrafts, error) {
+	disk, ok, err := readDraftsFile(target)
+	if err != nil {
+		return persistedDrafts{}, err
+	}
+	drafts := map[string]persistedDraft{}
+	if ok {
+		maps.Copy(drafts, disk.Drafts)
+	}
+	for id := range delta.deleted {
+		delete(drafts, id)
+	}
+	maps.Copy(drafts, delta.changed)
+	rescued := mergeRescuedSlices(disk.Rescued, delta.rescuedAdded, delta.rescuedRemoved)
+	return boundPersistedDrafts(drafts, rescued), nil
+}
+
+type keyedPersisted struct {
+	id string
+	pd persistedDraft
+}
+
+func sortPersistedDrafts(drafts map[string]persistedDraft) []keyedPersisted {
+	list := make([]keyedPersisted, 0, len(drafts))
+	for id, pd := range drafts {
+		list = append(list, keyedPersisted{id: id, pd: pd})
+	}
+	slices.SortFunc(list, func(a, b keyedPersisted) int {
+		if c := b.pd.UpdatedAt.Compare(a.pd.UpdatedAt); c != 0 {
+			return c
+		}
+		return cmp.Compare(a.id, b.id)
+	})
+	if len(list) > maxSavedDrafts {
+		list = list[:maxSavedDrafts]
+	}
+	return list
+}
+
+func boundPersistedDrafts(drafts map[string]persistedDraft, rescued []persistedDraft) persistedDrafts {
+	out := persistedDrafts{Version: draftsVersion}
+	imgBudget := maxPersistedTotalBytes
+	for _, item := range sortPersistedDrafts(drafts) {
+		if bounded, ok := boundPersistedEntry(item.pd, &imgBudget); ok {
+			if out.Drafts == nil {
+				out.Drafts = map[string]persistedDraft{}
+			}
+			out.Drafts[item.id] = bounded
+		}
+	}
+	for _, pd := range rescued {
+		if bounded, ok := boundPersistedEntry(pd, &imgBudget); ok {
+			out.Rescued = append(out.Rescued, bounded)
+		}
+	}
+	return out
+}
+
+func boundPersistedEntry(pd persistedDraft, imgBudget *int) (persistedDraft, bool) {
+	var kept []contract.Attachment
+	text := pd.Text
+	for _, f := range pd.Files {
+		switch {
+		case f.Path != "":
+			kept = append(kept, contract.Attachment{Label: f.Label, Path: f.Path})
+		case len(f.Data) > 0 && len(f.Data) <= maxPersistedImageBytes && *imgBudget >= len(f.Data):
+			*imgBudget -= len(f.Data)
+			kept = append(kept, contract.Attachment{Label: f.Label, Data: slices.Clone(f.Data)})
+		default:
+			text = stripAttachmentMark(text, f.Label)
+		}
+	}
+	if len(kept) == 0 && strings.TrimSpace(text) == "" {
+		return persistedDraft{}, false
+	}
+	return persistedDraft{Text: text, Files: kept, UpdatedAt: pd.UpdatedAt}, true
+}
+
+func stripAttachmentMark(text, label string) string {
+	return strings.ReplaceAll(text, (contract.Attachment{Label: label}).Mark(), "")
+}
+
+func writeDraftsFile(target string, data []byte) error {
+	dir := filepath.Dir(target)
+	tmp, err := os.CreateTemp(dir, filepath.Base(target)+".*")
+	if err != nil {
+		return err
+	}
+	_ = tmp.Chmod(draftsFileMode)
+	_, err = tmp.Write(data)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), target)
+	}
+	// [DATA-LOSS] A failed write leaves the old drafts file whole and no temporary file behind.
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+		return err
+	}
+	return nil
+}

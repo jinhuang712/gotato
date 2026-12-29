@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"context"
 	"image"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -250,6 +251,7 @@ func (a *App) initViews() {
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
 	a.drafts = newDraftStore(draftsPathOf(a.cfg.PrefsPath), a.now)
+	a.drafts.rescued = a.rescuedUnsent
 	a.drafts.onError = func(msg string) {
 		if a.windowProblem.Peek() == "" {
 			a.windowProblem.Set(msg)
@@ -259,6 +261,9 @@ func (a *App) initViews() {
 		a.windowProblem.Set(a.drafts.loadProblem)
 	}
 	a.drafts.loadInitial(a.draft, &a.handing)
+	if len(a.drafts.initialRescued) > 0 {
+		a.unsent.Set(slices.Clone(a.drafts.initialRescued))
+	}
 	a.convs.onQueued = a.handing.bindMessage
 	a.convs.onDropped = a.handing.discardSentByMessage
 	a.picker = newModelPicker(a.convs, a.catalog, a.popups)

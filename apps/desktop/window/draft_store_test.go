@@ -593,3 +593,125 @@ func TestDraftStoreNoFalseRescueForUnlistedOrPreListDrafts(t *testing.T) {
 		t.Fatalf("helper-1 draft = %q, want %q", got, "keep helper")
 	}
 }
+
+func TestDraftStoreRescuedDraftSurvivesRestart(t *testing.T) {
+	dir := t.TempDir()
+	prefsPath := filepath.Join(dir, "window.json")
+	notePath := filepath.Join(dir, "keep.txt")
+	if err := os.WriteFile(notePath, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	sessions := []contract.SessionInfo{{ID: "s1", Title: "Alpha"}, {ID: "s2", Title: "Beta"}}
+
+	r1 := newDraftRig(t, prefsPath, sessions)
+	r1.app.open("s1")
+	r1.until("s1 is read", func() bool { return r1.app.convs.byID["s1"].read.Peek() })
+	r1.app.handing.handPaths([]string{notePath})
+	r1.pasteImage(pngOf(t, 4, 4, teal))
+	r1.tt.Type("rescue across restart")
+	r1.app.open("s2")
+	r1.until("s2 is read", func() bool { return r1.app.convs.byID["s2"].read.Peek() })
+	r1.app.convs.sessions.hear([]contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+	settle(r1.tt)
+	if !r1.shows(deletedDraftWhy) {
+		t.Fatalf("expected rescue banner before restart, got %q", r1.tt.Texts())
+	}
+	// Quit WITHOUT restoring or dismissing.
+	r1.app.Close()
+
+	// Fresh App must still offer the rescued draft with text and attachments intact.
+	r2 := newDraftRig(t, prefsPath, []contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+	if !r2.shows(deletedDraftWhy) {
+		t.Fatalf("rescued draft lost after restart: %q", r2.tt.Texts())
+	}
+	r2.clickNamed("Restore draft")
+	settle(r2.tt)
+	if got, want := said(r2.app.draft.Peek()), "[File #1] [Image #2]rescue across restart"; got != want {
+		t.Fatalf("restored text = %q, want %q", got, want)
+	}
+	if got := r2.tiles(); !slices.Equal(got, []string{"File #1", "Image #2"}) {
+		t.Fatalf("restored tiles = %q, want [File #1 Image #2]", got)
+	}
+	r2.app.Close()
+
+	// Restarting after restoration must not re-show the rescue banner.
+	r3 := newDraftRig(t, prefsPath, []contract.SessionInfo{{ID: "s2", Title: "Beta"}})
+	if r3.shows(deletedDraftWhy) {
+		t.Fatal("rescued banner reappeared after already restored")
+	}
+}
+
+func TestDraftStoreConcurrentBuildsMergeSafely(t *testing.T) {
+	path := filepath.Join(t.TempDir(), draftsFile)
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+
+	// Open two independent stores before either writes (simulating two Desktop builds).
+	storeA := newDraftStore(path, func() time.Time { return now })
+	storeB := newDraftStore(path, func() time.Time { return now.Add(time.Second) })
+	dA, dB := newDraft(), newDraft()
+	hA, hB := newHanding(dA, nil, nil, nil), newHanding(dB, nil, nil, nil)
+
+	storeA.active = "s1"
+	dA.words.Set("draft from build A")
+	storeA.flush(dA, &hA)
+
+	storeB.active = "s2"
+	dB.words.Set("draft from build B")
+	storeB.flush(dB, &hB)
+
+	// Build A updates s1 again; s2 from build B must survive.
+	dA.words.Set("draft from build A v2")
+	storeA.flush(dA, &hA)
+
+	reloaded := newDraftStore(path, nil)
+	if got := reloaded.bySession["s1"].text; got != "draft from build A v2" {
+		t.Fatalf("s1 = %q, want %q", got, "draft from build A v2")
+	}
+	if got := reloaded.bySession["s2"].text; got != "draft from build B" {
+		t.Fatalf("s2 = %q, want %q", got, "draft from build B")
+	}
+}
+
+func TestDraftStoreStartNewBeforeMadeAndForkUndoReset(t *testing.T) {
+	t.Run("startNew before made keeps follow-up with created session", func(t *testing.T) {
+		r := slowRig(t)
+		r.say("first", 0)
+		r.tt.Type("follow-up for first")
+		r.app.startNew()
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "" {
+			t.Fatalf("second new conversation inherited follow-up %q", got)
+		}
+		r.tt.Type("second new conv")
+		r.made()
+		settle(r.tt)
+		if r.app.convs.selected.Peek() != "" || r.app.draft.Peek() != "second new conv" {
+			t.Fatalf("second new conv disrupted: selected=%q draft=%q", r.app.convs.selected.Peek(), r.app.draft.Peek())
+		}
+		r.app.open("s1")
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "follow-up for first" {
+			t.Fatalf("s1 missed follow-up after startNew: got %q, want %q", got, "follow-up for first")
+		}
+	})
+
+	t.Run("fork preserves draft while resetting source undo history", func(t *testing.T) {
+		r := sampledRig(t)
+		r.tt.Type("discarded source")
+		r.tt.Advance(2 * time.Second)
+		r.app.draft.write("keep for fork")
+		settle(r.tt)
+		r.pick("More")
+		r.tt.Key(0, ui.KeyF)
+		r.until("fork opens", func() bool { return r.app.convs.selected.Peek() == "s1-fork" })
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "keep for fork" {
+			t.Fatalf("fork draft = %q, want %q", got, "keep for fork")
+		}
+		r.tt.Key(ui.Cmd, ui.KeyZ)
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "keep for fork" {
+			t.Fatalf("Cmd+Z in fork recovered source text %q", got)
+		}
+	})
+}

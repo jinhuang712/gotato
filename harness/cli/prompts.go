@@ -94,7 +94,10 @@ func (t typed) prompt(stdin io.Reader) (string, error) {
 // inherited open pipe when message text is already given.
 func (t typed) promptExplicit(ctx context.Context, stdin io.Reader) (string, error) {
 	prompt := strings.TrimSpace(strings.Join(t.words, " "))
-	if len(t.words) == 0 || !t.literal && prompt == "-" {
+	if t.literal {
+		return prompt, checkPrompt(prompt)
+	}
+	if len(t.words) == 0 || prompt == "-" {
 		return promptIn(ctx, "-", stdin)
 	}
 	return prompt, checkPrompt(prompt)
@@ -104,14 +107,14 @@ func (t typed) promptExplicit(ctx context.Context, stdin io.Reader) (string, err
 // "-", or both joined when words are given alongside piped standard input.
 func (t typed) promptCombined(ctx context.Context, stdin io.Reader, warn func(string)) (string, error) {
 	prompt := strings.TrimSpace(strings.Join(t.words, " "))
-	if len(t.words) == 0 || !t.literal && prompt == "-" {
+	if t.literal {
+		return prompt, checkPrompt(prompt)
+	}
+	if len(t.words) == 0 || prompt == "-" {
 		return promptIn(ctx, "-", stdin)
 	}
 	if err := checkPrompt(prompt); err != nil {
 		return "", err
-	}
-	if t.literal {
-		return prompt, nil
 	}
 	piped, err := readPipedPrompt(ctx, stdin, warn)
 	if err != nil {

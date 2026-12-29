@@ -179,6 +179,18 @@ func (a *App) restoreUnsent() {
 	a.draft.focus()
 }
 
+// rescuedUnsent returns pending rescued drafts from deleted background
+// conversations so draftStore keeps them persisted until restored or dismissed.
+func (a *App) rescuedUnsent() []unsent {
+	var out []unsent
+	for _, m := range a.unsent.Peek() {
+		if m.why == deletedDraftWhy {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // dismissUnsent puts the refused messages that show away, and returns them.
 func (a *App) dismissUnsent() []unsent {
 	here := ui.Untrack(a.unsentHere)
@@ -187,6 +199,7 @@ func (a *App) dismissUnsent() []unsent {
 			a.handing.discardSentByRequest(m.request)
 		}
 		a.unsent.Set(slices.DeleteFunc(slices.Clone(a.unsent.Peek()), func(m unsent) bool { return m.session == here[0].session }))
+		a.drafts.flush(a.draft, &a.handing)
 	}
 	return here
 }

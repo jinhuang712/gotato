@@ -71,6 +71,12 @@ func (a *App) startNew() {
 // Settings or whatever else the person looks at, and leaves the keyboard alone.
 func (a *App) letGoOpen() {
 	bump(a.started)
+	if a.making != nil && a.convs.selected.Peek() == "" {
+		if cur := a.drafts.snapshot(a.draft, &a.handing); !cur.empty() {
+			a.making.followUp = cur
+			a.drafts.drop("", a.draft, &a.handing)
+		}
+	}
 	a.making = nil
 	a.problem.Set("")
 	a.drafts.switchTo("", a.draft, &a.handing)
@@ -118,11 +124,12 @@ func (a *App) remove(id string) {
 }
 
 // rescueDeletedDraft moves an unsent draft from a background conversation
-// deleted elsewhere into the Restore draft queue so it is neither dropped
-// silently nor stranded in drafts.json.
+// deleted elsewhere into the Restore draft queue and persists it until the
+// person restores or dismisses it.
 func (a *App) rescueDeletedDraft(id string) {
-	entry, ok := a.drafts.take(id, a.draft, &a.handing)
+	entry, ok := a.drafts.take(id)
 	if !ok || strings.TrimSpace(entry.text) == "" {
+		a.drafts.flush(a.draft, &a.handing)
 		return
 	}
 	// [DATA-LOSS] Preserve an unsent draft from a conversation deleted by another Client.
@@ -133,6 +140,7 @@ func (a *App) rescueDeletedDraft(id string) {
 			why:   deletedDraftWhy,
 		})
 	})
+	a.drafts.flush(a.draft, &a.handing)
 }
 
 // rescueMissingDrafts rescues saved drafts belonging to idle conversations that
