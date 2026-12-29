@@ -695,6 +695,30 @@ func TestDraftStoreStartNewBeforeMadeAndForkUndoReset(t *testing.T) {
 		}
 	})
 
+	t.Run("intermediate switch before startNew still keeps follow-up with created session", func(t *testing.T) {
+		r := slowRig(t)
+		r.say("first", 0)
+		r.tt.Type("follow-up via s2")
+		r.app.open("s2")
+		settle(r.tt)
+		r.app.startNew()
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "" {
+			t.Fatalf("new conversation inherited follow-up after intermediate switch: %q", got)
+		}
+		r.tt.Type("fresh new draft")
+		r.made()
+		settle(r.tt)
+		if r.app.convs.selected.Peek() != "" || r.app.draft.Peek() != "fresh new draft" {
+			t.Fatalf("new conv state disrupted: selected=%q draft=%q", r.app.convs.selected.Peek(), r.app.draft.Peek())
+		}
+		r.app.open("s1")
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "follow-up via s2" {
+			t.Fatalf("s1 missed follow-up after intermediate switch: got %q, want %q", got, "follow-up via s2")
+		}
+	})
+
 	t.Run("fork preserves draft while resetting source undo history", func(t *testing.T) {
 		r := sampledRig(t)
 		r.tt.Type("discarded source")
@@ -714,4 +738,74 @@ func TestDraftStoreStartNewBeforeMadeAndForkUndoReset(t *testing.T) {
 			t.Fatalf("Cmd+Z in fork recovered source text %q", got)
 		}
 	})
+}
+
+func TestDraftStoreConcurrentLRUUpdatePreservesNewerDraft(t *testing.T) {
+	path := filepath.Join(t.TempDir(), draftsFile)
+	base := time.Date(2026, 12, 29, 10, 0, 0, 0, time.UTC)
+
+	seed := newDraftStore(path, func() time.Time { return base })
+	dSeed := newDraft()
+	hSeed := newHanding(dSeed, nil, nil, nil)
+	seed.active = "active-empty"
+	for i := range maxSavedDrafts {
+		id := fmt.Sprintf("s-%03d", i)
+		seed.bySession[id] = savedDraft{text: "orig " + id, updated: base.Add(time.Duration(i) * time.Second)}
+	}
+	seed.flush(dSeed, &hSeed)
+
+	// Open two concurrent stores before either edits; A refreshes oldest s-000, B adds 101st s-100.
+	nowA := base.Add(200 * time.Second)
+	nowB := base.Add(150 * time.Second)
+	storeA := newDraftStore(path, func() time.Time { return nowA })
+	storeB := newDraftStore(path, func() time.Time { return nowB })
+	dA, dB := newDraft(), newDraft()
+	hA, hB := newHanding(dA, nil, nil, nil), newHanding(dB, nil, nil, nil)
+
+	storeA.active = "s-000"
+	dA.words.Set("refreshed oldest by A")
+	storeA.flush(dA, &hA)
+
+	storeB.active = "s-100"
+	dB.words.Set("new 101st by B")
+	storeB.flush(dB, &hB)
+
+	reloaded := newDraftStore(path, nil)
+	if len(reloaded.bySession) != maxSavedDrafts {
+		t.Fatalf("reloaded %d drafts, want %d", len(reloaded.bySession), maxSavedDrafts)
+	}
+	if got := reloaded.bySession["s-000"].text; got != "refreshed oldest by A" {
+		t.Fatalf("A's newly updated s-000 was falsely evicted: got %q", got)
+	}
+	if got := reloaded.bySession["s-100"].text; got != "new 101st by B" {
+		t.Fatalf("B's s-100 missing: got %q", got)
+	}
+	if _, evicted := reloaded.bySession["s-001"]; evicted {
+		t.Error("expected true oldest s-001 to be evicted at 100-draft cap")
+	}
+}
+
+func TestDraftStorePendingFollowUpSurvivesQuitWhileCreating(t *testing.T) {
+	dir := t.TempDir()
+	prefsPath := filepath.Join(dir, "window.json")
+
+	r1 := newDraftRig(t, prefsPath, nil)
+	r1.daemon.slow = make(chan error, 4)
+	r1.say("first", 0)
+	r1.tt.Type("pending follow-up across quit")
+	r1.app.startNew()
+	settle(r1.tt)
+	// Quit while NewSession is still blocked; unblock channel after Close to clean up goroutine.
+	r1.app.Close()
+	close(r1.daemon.slow)
+
+	r2 := newDraftRig(t, prefsPath, nil)
+	if !r2.shows(deletedDraftWhy) {
+		t.Fatalf("expected persisted follow-up rescue banner on restart, got %q", r2.tt.Texts())
+	}
+	r2.clickNamed("Restore draft")
+	settle(r2.tt)
+	if got := r2.app.draft.Peek(); got != "pending follow-up across quit" {
+		t.Fatalf("restored follow-up = %q, want %q", got, "pending follow-up across quit")
+	}
 }

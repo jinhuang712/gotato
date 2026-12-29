@@ -71,17 +71,38 @@ func (a *App) startNew() {
 // Settings or whatever else the person looks at, and leaves the keyboard alone.
 func (a *App) letGoOpen() {
 	bump(a.started)
-	if a.making != nil && a.convs.selected.Peek() == "" {
-		if cur := a.drafts.snapshot(a.draft, &a.handing); !cur.empty() {
-			a.making.followUp = cur
-			a.drafts.drop("", a.draft, &a.handing)
-		}
-	}
+	a.detachMakingFollowUp()
 	a.making = nil
 	a.problem.Set("")
 	a.drafts.switchTo("", a.draft, &a.handing)
 	a.convs.selected.Set("")
 	a.picker.forget()
+}
+
+// detachMakingFollowUp preserves any follow-up typed for an in-flight new
+// Session (whether still active in "" or stored when switching to another
+// conversation) onto a.making and persists it until NewSession finishes.
+func (a *App) detachMakingFollowUp() {
+	if a.making == nil {
+		return
+	}
+	if a.convs.selected.Peek() == "" {
+		cur := a.drafts.snapshot(a.draft, &a.handing)
+		if cur.empty() {
+			return
+		}
+		a.making.followUp = cur
+		a.pendingMaking = append(a.pendingMaking, a.making)
+		a.drafts.drop("", a.draft, &a.handing)
+		return
+	}
+	taken, ok := a.drafts.take("")
+	if !ok || taken.empty() {
+		return
+	}
+	a.making.followUp = taken
+	a.pendingMaking = append(a.pendingMaking, a.making)
+	a.drafts.flush(a.draft, &a.handing)
 }
 
 // askAgent opens a new conversation whose composer asks the Agent for what

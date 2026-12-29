@@ -2,6 +2,7 @@ package window
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -132,6 +133,7 @@ func (a *App) create(backend Backend) {
 // made takes the Daemon's answer about a new conversation, which opens unless
 // the person went elsewhere.
 func (a *App) made(making *unmade, info contract.SessionInfo) {
+	a.pendingMaking = slices.DeleteFunc(a.pendingMaking, func(m *unmade) bool { return m == making })
 	here := a.making == making
 	if here {
 		a.making = nil
@@ -143,6 +145,7 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 				files: attachments(namedIn(making.followUp.text, making.followUp.files)),
 				why:   notSent(making.err),
 			})
+			a.drafts.flush(a.draft, &a.handing)
 		}
 		return
 	}

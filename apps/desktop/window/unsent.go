@@ -180,12 +180,22 @@ func (a *App) restoreUnsent() {
 }
 
 // rescuedUnsent returns pending rescued drafts from deleted background
-// conversations so draftStore keeps them persisted until restored or dismissed.
+// conversations and detached in-flight new-conversation follow-ups so
+// draftStore keeps them persisted until restored, assigned, or dismissed.
 func (a *App) rescuedUnsent() []unsent {
 	var out []unsent
 	for _, m := range a.unsent.Peek() {
 		if m.why == deletedDraftWhy {
 			out = append(out, m)
+		}
+	}
+	for _, mk := range a.pendingMaking {
+		if !mk.followUp.empty() {
+			out = append(out, unsent{
+				text:  said(mk.followUp.text),
+				files: attachments(namedIn(mk.followUp.text, mk.followUp.files)),
+				why:   deletedDraftWhy,
+			})
 		}
 	}
 	return out

@@ -128,8 +128,10 @@ type App struct {
 	greetings deck
 	started   *ui.Signal[int]
 	// making is the new conversation the person is in, from its first message
-	// until the Daemon made it, and nil before that message.
-	making *unmade
+	// until the Daemon made it, and pendingMaking keeps detached creations whose
+	// follow-up drafts must stay persisted until NewSession answers.
+	making        *unmade
+	pendingMaking []*unmade
 	// draft is the message the person writes, drafts isolates and persists
 	// drafts per conversation, and workspace the directory a new conversation works in.
 	draft     *draft

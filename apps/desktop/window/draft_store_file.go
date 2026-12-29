@@ -60,59 +60,34 @@ func fromPersistedDraft(pd persistedDraft) savedDraft {
 	return savedDraft{text: text, files: files, updated: pd.UpdatedAt}
 }
 
-type keyedDraft struct {
-	id    string
-	entry savedDraft
-}
-
-func (ds *draftStore) recentDrafts() []keyedDraft {
-	list := make([]keyedDraft, 0, len(ds.bySession))
-	for id, entry := range ds.bySession {
-		if !entry.empty() {
-			list = append(list, keyedDraft{id: id, entry: entry})
-		}
-	}
-	slices.SortFunc(list, func(a, b keyedDraft) int {
-		if c := b.entry.updated.Compare(a.entry.updated); c != 0 {
-			return c
-		}
-		return cmp.Compare(a.id, b.id)
-	})
-	if len(list) > maxSavedDrafts {
-		list = list[:maxSavedDrafts]
-	}
-	return list
-}
-
 func (ds *draftStore) encodePersisted() persistedDrafts {
 	out := persistedDrafts{Version: draftsVersion}
-	imgBudget := maxPersistedTotalBytes
-	for _, item := range ds.recentDrafts() {
-		if pd, ok := toPersistedDraft(item.entry, &imgBudget); ok {
+	for id, entry := range ds.bySession {
+		if pd, ok := encodeDraftEntry(entry); ok {
 			if out.Drafts == nil {
 				out.Drafts = map[string]persistedDraft{}
 			}
-			out.Drafts[item.id] = pd
+			out.Drafts[id] = pd
 		}
 	}
-	out.Rescued = ds.encodeRescued(&imgBudget)
+	out.Rescued = ds.encodeRescued()
 	return out
 }
 
-func (ds *draftStore) encodeRescued(imgBudget *int) []persistedDraft {
+func (ds *draftStore) encodeRescued() []persistedDraft {
 	if ds.rescued == nil {
 		return nil
 	}
 	var out []persistedDraft
 	for _, m := range ds.rescued() {
-		if pd, ok := boundPersistedEntry(persistedDraft{Text: m.text, Files: m.files}, imgBudget); ok {
+		if pd, ok := boundPersistedEntry(persistedDraft{Text: m.text, Files: m.files}, nil); ok {
 			out = append(out, pd)
 		}
 	}
 	return out
 }
 
-func toPersistedDraft(s savedDraft, imgBudget *int) (persistedDraft, bool) {
+func encodeDraftEntry(s savedDraft) (persistedDraft, bool) {
 	raw := s.text
 	if s.back.edits {
 		raw = s.back.kept
@@ -124,7 +99,7 @@ func toPersistedDraft(s savedDraft, imgBudget *int) (persistedDraft, bool) {
 	for _, f := range namedIn(raw, s.files) {
 		files = append(files, f.Attachment)
 	}
-	return boundPersistedEntry(persistedDraft{Text: said(raw), Files: files, UpdatedAt: s.updated}, imgBudget)
+	return boundPersistedEntry(persistedDraft{Text: said(raw), Files: files, UpdatedAt: s.updated}, nil)
 }
 
 type draftDelta struct {
@@ -207,7 +182,12 @@ func diffPersistedSlice(have, against []persistedDraft) []persistedDraft {
 
 func mergeRescuedSlices(disk, added, removed []persistedDraft) []persistedDraft {
 	kept := diffPersistedSlice(disk, removed)
-	return append(kept, added...)
+	for _, item := range added {
+		if !slices.ContainsFunc(kept, func(other persistedDraft) bool { return samePersistedDraft(item, other) }) {
+			kept = append(kept, item)
+		}
+	}
+	return kept
 }
 
 // updateDraftsFile locks path.lock, merges delta onto the current drafts.json
@@ -307,8 +287,10 @@ func boundPersistedEntry(pd persistedDraft, imgBudget *int) (persistedDraft, boo
 		switch {
 		case f.Path != "":
 			kept = append(kept, contract.Attachment{Label: f.Label, Path: f.Path})
-		case len(f.Data) > 0 && len(f.Data) <= maxPersistedImageBytes && *imgBudget >= len(f.Data):
-			*imgBudget -= len(f.Data)
+		case len(f.Data) > 0 && len(f.Data) <= maxPersistedImageBytes && (imgBudget == nil || *imgBudget >= len(f.Data)):
+			if imgBudget != nil {
+				*imgBudget -= len(f.Data)
+			}
 			kept = append(kept, contract.Attachment{Label: f.Label, Data: slices.Clone(f.Data)})
 		default:
 			text = stripAttachmentMark(text, f.Label)
