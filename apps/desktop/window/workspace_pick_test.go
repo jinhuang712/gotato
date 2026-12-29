@@ -37,14 +37,14 @@ func (r *rig) openPicker(button string) {
 // choose one's own; the button names the Workspace once one is picked.
 func TestThePickerListsWorkspacesAndFolders(t *testing.T) {
 	r := pickRig(t)
-	r.openPicker("~")
+	r.openPicker(noFolder)
 	texts := r.tt.Texts()
-	want := []string{"Boat", "Garden", "Taxes", "Home", "~", "beta", "~/beta", "alpha", "~/alpha", noFolder, "Choose folder…", "New Workspace…"}
+	want := []string{"Boat", "Garden", "Taxes", "beta", "~/beta", "alpha", "~/alpha", noFolder, "Choose folder…", "New Workspace…"}
 	at := slices.Index(texts, "Boat")
 	if at < 0 || !slices.Equal(texts[at:], want) {
 		t.Fatalf("the panel shows %q, want %q", texts, want)
 	}
-	if !r.tt.Focused("Home") {
+	if !r.tt.Focused(noFolder) {
 		t.Error("the row of the folder in use does not have the focus")
 	}
 	if err := r.tt.Click("Taxes"); err != nil {
@@ -77,6 +77,8 @@ func TestThePickerListsWorkspacesAndFolders(t *testing.T) {
 // and hands the focus back to the composer.
 func TestThePickerTakesTheKeys(t *testing.T) {
 	r := pickRig(t)
+	r.app.workspace.Set(r.app.cfg.Home)
+	settle(r.tt)
 	r.openPicker("~")
 	r.tt.Key(0, ui.KeyDown)
 	r.tt.Key(0, ui.KeyDown)
@@ -113,7 +115,7 @@ func TestChooseFolderOpensTheDialog(t *testing.T) {
 		return "/Users/sam/Other", true
 	}
 	r.tt.Frame()
-	r.openPicker("~")
+	r.openPicker(noFolder)
 	if err := r.tt.Click("Choose folder…"); err != nil {
 		t.Fatal(err)
 	}
@@ -139,7 +141,7 @@ func TestThePickerListsThe5LastFolders(t *testing.T) {
 	r := newRigSpaces(t, many, spaceSpaces())
 	r.app.ToggleSidebar()
 	settle(r.tt)
-	r.openPicker("~")
+	r.openPicker(noFolder)
 	var folders []string
 	for _, w := range r.tt.Texts() {
 		if len(w) > 3 && w[:3] == "dir" {
@@ -218,6 +220,7 @@ func TestMakingAWorkspace(t *testing.T) {
 // view drops the draft.
 func TestTheDraftOfAWorkspace(t *testing.T) {
 	r := pickRig(t)
+	r.app.workspace.Set(r.app.cfg.Home)
 	r.app.spaces.openNew()
 	settle(r.tt)
 	if !r.shows("No folders yet") {
@@ -329,7 +332,7 @@ func TestThePickerScrollsInsideTheWindow(t *testing.T) {
 	r := newRigSpaces(t, nil, many)
 	r.app.ToggleSidebar()
 	settle(r.tt)
-	r.openPicker("~")
+	r.openPicker(noFolder)
 	r.tt.Key(0, ui.KeyHome)
 	settle(r.tt)
 	if at := findIn(t, r.tt, "Space 0"); at.Y < 0 || at.Y+at.H > rigHeight {

@@ -1,6 +1,7 @@
 package window
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/egoist/mygo/style"
@@ -69,9 +70,10 @@ func notMoved(err error) string {
 }
 
 // pickFolder lets the person choose the folder the conversation works in
-// with the system's dialog.
+// with the system's dialog. With no folder selected, the dialog opens at Home.
 func (s *spaceState) pickFolder() {
-	s.askFolder(ui.Untrack(func() string { return s.a.workspaceOf(s.a.convs.currentPeek()) }), s.workLater())
+	from := ui.Untrack(func() string { return s.a.workspaceOf(s.a.convs.currentPeek()) })
+	s.askFolder(cmp.Or(from, s.a.cfg.Home), s.workLater())
 }
 
 // movedLine builds the quiet line over a message of the person that says where

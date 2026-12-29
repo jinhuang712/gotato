@@ -123,6 +123,8 @@ What the model thinks and says between two tool calls stands between them. It st
 <a id="desktop-changelog-sessions-and-the"></a>
 ### Sessions and the Daemon
 
+Desktop opens with `No folder` selected. Previously it searched your home folder for project instructions while loading the model list, which could trigger a series of macOS permission prompts after a rebuild.
+
 When the Daemon fails to start as the window opens, Gotato Desktop shows a dismissible startup banner and reconnects automatically via `client.ConnectLazy` once a Daemon answers. The workspace picker preserves keyboard focus across unrelated session and workspace updates, and reactive place icons eliminate MyGo signal warnings during live use.
 
 The bundled `gotato` command now runs prompts as well as managing preferences. `gotato --desktop` shows the same Session in the terminal and the native window. Open an existing one with `gotato session open ID`, steer it with `gotato session message ID`, or resume it with `gotato --resume ID`. The terminal and window share a Daemon for this build. Directory filtering and continuation now match Desktop folders reached through symbolic links.

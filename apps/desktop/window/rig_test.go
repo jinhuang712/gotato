@@ -113,7 +113,7 @@ func (d *fakeDaemon) Catalog(_ context.Context, dir string) (contract.Catalog, e
 	skills := slices.Clone(d.spaces.skills[dir])
 	d.spaces.mu.Unlock()
 	return contract.Catalog{
-		KeySet: d.keySet, DefaultModel: "model-a", DefaultEffort: "high", Skills: skills,
+		Workspace: dir, KeySet: d.keySet, DefaultModel: "model-a", DefaultEffort: "high", Skills: skills,
 		Models: []contract.ModelInfo{{ID: "model-a", WindowTokens: 1000, Efforts: []string{"low", "high"}}, {ID: "model-b"}},
 	}, nil
 }

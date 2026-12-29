@@ -101,6 +101,7 @@ func TestAConversationWorksInNoFolder(t *testing.T) {
 	if got := r.app.folder(); got != noFolder {
 		t.Errorf("the header says %q", got)
 	}
+	r.app.workspace.Set(alphaDir)
 	r.app.startNewIn("")
 	settle(r.tt)
 	r.say("Think with me", 0)

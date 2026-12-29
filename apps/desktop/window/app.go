@@ -35,7 +35,8 @@ type Config struct {
 	// Home is the person's home directory, which a path is shown relative to.
 	Home string
 	// Workspace is the folder a new conversation works in until the person
-	// picks another. Empty is Home.
+	// picks another. Empty starts without a folder so that loading the catalog
+	// does not scan the home directory for project instructions.
 	Workspace string
 	// Now is the clock ages are counted from. Nil is time.Now.
 	Now func() time.Time
@@ -196,9 +197,6 @@ const (
 func New(cfg Config) *App {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
-	}
-	if cfg.Workspace == "" {
-		cfg.Workspace = cfg.Home
 	}
 	if err := addMarksFont(); err != nil {
 		cfg.Problem = cmp.Or(cfg.Problem, err.Error())

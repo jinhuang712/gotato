@@ -106,6 +106,7 @@ Check the Harness, the headless command and Desktop from the repository root wit
 ## What it does
 
 - **Work outlives the window.** Close or restart Desktop while a task runs. The Daemon can finish the Run and the window can reconnect. If the Daemon itself crashes, the saved conversation remains and the Run is marked interrupted. Check the last tool’s effects before continuing.
+- **Choose a folder.** Desktop starts with `No folder` selected. Files and commands use `~/.gotato/workspace` by default. Choose a project under the composer or change it under the conversation title. Existing conversations keep their folders.
 - **Follow the work.** Watch replies stream in, inspect changed files and tool calls, and steer the next step from the window or the CLI.
 - **Choose tools per conversation.** Sessions can share an MCP connection. Turning a server off in one conversation leaves it available to the others.
 

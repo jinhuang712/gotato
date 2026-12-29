@@ -18,11 +18,15 @@ import (
 // the composer names and starts a Run with the model the composer shows.
 func TestEnterStartsARunInANewConversation(t *testing.T) {
 	r := newRig(t)
+	// A folder here would make the Daemon search it for project instructions on launch.
+	if got := r.app.catalog.Peek().Workspace; got != "" {
+		t.Errorf("the initial catalog was requested for %q, want no folder", got)
+	}
 	r.say("hello", 0)
 	r.until("the prompt reaches the Daemon", func() bool {
 		return r.daemon.count(func() int { return len(r.daemon.prompts) }) == 1 && r.app.convs.selected.Peek() != ""
 	})
-	if got := r.daemon.created[0].Workspace; got != "/Users/sam" {
+	if got := r.daemon.created[0].Workspace; got != "" {
 		t.Errorf("the Session was created in %q", got)
 	}
 	if got := r.daemon.prompts[0]; got.Text != "hello" || got.Model != "model-a" || got.Effort != "high" {
