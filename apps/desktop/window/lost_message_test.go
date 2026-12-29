@@ -204,7 +204,12 @@ func TestAMessageNotSentWaitsForTheEdit(t *testing.T) {
 		r.app.unsent.Set([]unsent{{text: "refused", why: "Why it was."}})
 		settle(r.tt)
 		waits(t, r)
-		r.restored("refused\n\na draft")
+		r.restored("refused")
+		r.app.open("s1")
+		settle(r.tt)
+		if got := r.app.draft.Peek(); got != "a draft" {
+			t.Errorf("s1 lost its draft: got %q, want %q", got, "a draft")
+		}
 	})
 	t.Run("refused during the edit", func(t *testing.T) {
 		r := newRig(t)
@@ -284,12 +289,26 @@ func TestAskingTheAgentKeepsTheDraft(t *testing.T) {
 			}
 			ask()
 			got := r.app.draft.Peek()
-			if !strings.HasPrefix(got, c.text) || !strings.HasSuffix(got, "\n\na draft") {
+			if !strings.HasPrefix(got, c.text) {
 				t.Errorf("page %d, editing %v: the composer holds %q", c.page, editing, got)
+			}
+			if editing {
+				if got != c.text && !strings.HasPrefix(got, c.text) || strings.HasSuffix(got, "\n\na draft") {
+					t.Errorf("page %d, editing %v: leaked s1 draft into new conversation: %q", c.page, editing, got)
+				}
+			} else if !strings.HasSuffix(got, "\n\na draft") {
+				t.Errorf("page %d, editing %v: lost new-conversation draft: %q", c.page, editing, got)
 			}
 			ask()
 			if again := r.app.draft.Peek(); again != got {
 				t.Errorf("page %d, editing %v: asked again, the composer holds %q", c.page, editing, again)
+			}
+			if editing {
+				r.app.open("s1")
+				settle(r.tt)
+				if s1Draft := r.app.draft.Peek(); s1Draft != "a draft" {
+					t.Errorf("page %d: s1 lost its draft after askAgent: got %q", c.page, s1Draft)
+				}
 			}
 		}
 	}

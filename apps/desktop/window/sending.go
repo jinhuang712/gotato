@@ -33,6 +33,7 @@ func (a *App) send(kind string) {
 	a.draft.empty()
 	a.draft.focus()
 	a.submit(backend, kind, text)
+	a.drafts.flush(a.draft, &a.handing)
 }
 
 // submit sends one message: the first message of a new conversation creates
@@ -142,6 +143,7 @@ func (a *App) made(making *unmade, info contract.SessionInfo) {
 	if !here || a.convs.selected.Peek() != "" {
 		return
 	}
+	a.drafts.promote(info.ID, a.draft, &a.handing)
 	a.choose(info.ID)
 	// A folder picked meanwhile is one for the conversation the person sees.
 	if picked := a.workspace.Peek(); picked != making.workspace {

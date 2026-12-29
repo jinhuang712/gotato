@@ -152,6 +152,7 @@ func (c *composerView) composerCard(dock ui.Reader[ui.Size]) {
 	card := ui.Column().Style(s.Padding(composerPadTop, composerPadSide-padControl, composerPadFoot, composerPadSide-padControl), s.Gap(gapLoose))
 	floating(card, radiusComposer)
 	c.focusAfterPanels()
+	c.a.drafts.watch(c.a.draft, &c.a.handing)
 	size := card.Size()
 	card.Children(func() {
 		ui.Show(c.a.draft.goesBack, c.backLine)

@@ -97,11 +97,16 @@ func TestAFirstMessageRefusedWhileElsewhere(t *testing.T) {
 	}
 	r.clickNamed("Restore draft")
 	settle(r.tt)
-	if r.app.convs.selected.Peek() != "" || r.app.draft.Peek() != "first\n\nfor another task" {
+	if r.app.convs.selected.Peek() != "" || r.app.draft.Peek() != "first" {
 		t.Errorf("the window shows %q, and the composer holds %q", r.app.convs.selected.Peek(), r.app.draft.Peek())
 	}
 	if r.shows("not sent") {
 		t.Error("the line stays after the message came back")
+	}
+	r.app.open("s2")
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "for another task" {
+		t.Errorf("s2 lost its draft: got %q, want %q", got, "for another task")
 	}
 }
 
@@ -129,7 +134,7 @@ func TestAMessageRefusedWhileElsewhere(t *testing.T) {
 	r.until("the conversation says so", func() bool { return r.shows("2 messages were not sent") })
 	r.clickNamed("Restore draft")
 	settle(r.tt)
-	if got, want := said(r.app.draft.Peek()), "[Image #1]look at this\n\nand then this\n\nfor another task"; got != want {
+	if got, want := said(r.app.draft.Peek()), "[Image #1]look at this\n\nand then this"; got != want {
 		t.Errorf("the composer holds %q, want %q", got, want)
 	}
 	if got := r.tiles(); !slices.Equal(got, []string{"Image #1"}) {
@@ -137,6 +142,11 @@ func TestAMessageRefusedWhileElsewhere(t *testing.T) {
 	}
 	if r.shows("not sent") {
 		t.Error("the line stays after the messages came back")
+	}
+	r.app.open("s2")
+	settle(r.tt)
+	if got := r.app.draft.Peek(); got != "for another task" {
+		t.Errorf("s2 lost its draft: got %q, want %q", got, "for another task")
 	}
 }
 

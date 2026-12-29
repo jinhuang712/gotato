@@ -51,6 +51,9 @@ type Config struct {
 	// PrefsPath is the file the person's Prefs are kept in. Empty keeps them
 	// in memory only.
 	PrefsPath string
+	// DraftsPath overrides where unsent per-conversation drafts are persisted.
+	// When empty and PrefsPath is set, drafts.json sits beside PrefsPath.
+	DraftsPath string
 	// OpenPath opens a file or a folder in the app the system picks for it,
 	// and Reveal shows it in Finder. Nil hides the actions that call them.
 	OpenPath func(path string)
@@ -127,9 +130,10 @@ type App struct {
 	// making is the new conversation the person is in, from its first message
 	// until the Daemon made it, and nil before that message.
 	making *unmade
-	// draft is the message the person writes, and workspace the directory a
-	// new conversation works in.
+	// draft is the message the person writes, drafts isolates and persists
+	// drafts per conversation, and workspace the directory a new conversation works in.
 	draft     *draft
+	drafts    *draftStore
 	workspace *ui.Signal[string]
 	// handing is the files of the draft, and thumbs the pictures of files.
 	handing handing
@@ -245,6 +249,8 @@ func (a *App) initViews() {
 	a.rules = newKeptRules(a)
 	a.suggested = newSuggestedRules(a)
 	a.handing = newHanding(a.draft, a.convs, &a.thumbs, a.opener)
+	a.drafts = newDraftStore(draftsPathOf(a.cfg), a.now)
+	a.drafts.loadInitial(a.draft, &a.handing)
 	a.convs.onQueued = a.handing.bindMessage
 	a.convs.onDropped = a.handing.discardSentByMessage
 	a.picker = newModelPicker(a.convs, a.catalog, a.popups)
@@ -262,16 +268,24 @@ func (a *App) initViews() {
 	a.find = newFinder(a.prefs, a.draft.focus)
 }
 
-// Close saves the rules the person typed last, has the Daemon take what else they
-// did last, and ends every call to it. The Runs go on there. It is called once
-// the window handles no more input.
+// Close saves unsent drafts and the rules the person typed last, has the Daemon
+// take what else they did last, and ends every call to it. The Runs go on there.
+// It is called once the window handles no more input.
 func (a *App) Close() {
+	a.FlushDrafts()
 	// [LIVENESS] a Daemon that does not answer cannot keep the window from closing.
 	ctx, cancel := context.WithTimeout(a.daemon.ctx, closeWait)
 	defer cancel()
 	a.spaces.keepRules(ctx)
 	a.daemon.finish(ctx)
 	a.stop()
+}
+
+// FlushDrafts writes any modified unsent conversation drafts to disk.
+func (a *App) FlushDrafts() {
+	if a.drafts != nil {
+		a.drafts.flush(a.draft, &a.handing)
+	}
 }
 
 // ShowProblem displays a dismissible window-level problem message (such as a

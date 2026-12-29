@@ -3,6 +3,7 @@ package window
 import (
 	"math"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui"
 
@@ -94,6 +95,17 @@ func (d *draft) writePreservingCaret(text string) {
 // empty leaves the composer blank once its text is taken for a message. It is no
 // edit of the person's, so nothing brings a message back that was sent.
 func (d *draft) empty() { d.words.Set("") }
+
+// load switches the composer to another conversation's draft without pushing
+// onto the previous conversation's undo stack.
+func (d *draft) load(text string, back goingBack) {
+	d.back.Set(back)
+	d.words.Set(text)
+	if d.field != nil {
+		n := utf8.RuneCountInString(text)
+		d.field.SetTextSelection(n, n)
+	}
+}
 
 // insert puts words in place of the selection as one undoable edit. words is
 // given the text on both sides of it.

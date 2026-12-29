@@ -11,19 +11,19 @@ import (
 	"github.com/jinhuang712/gotato/harness/contract"
 )
 
-// A draft goes with the person from one conversation to another, and is sent with
-// the numbers it has, since the Daemon numbers a file anew whose number the
-// conversation gave another. One that comes back has the next number in the draft,
-// so that the composer and the conversation name no two files alike.
+// A draft is sent with the numbers it has, since the Daemon numbers a file anew
+// whose number the conversation gave another. One that comes back has the next
+// number in the draft, so that the composer and the conversation name no two
+// files alike.
 func TestAFileIsSentWithTheNumberItHas(t *testing.T) {
 	r := newRig(t)
 	dir := t.TempDir()
 	path := func(name string) string { return filepath.Join(dir, name) }
+	r.running()
 	r.app.handing.handPaths([]string{path("new.png"), path("notes.txt")})
 	r.tt.Frame()
 	r.tt.Type(" and [Image #1]")
 	r.wantDraft("[Image #1] [File #2] and [Image #1]")
-	r.running()
 	r.feed(committed("[Image #1]", contract.Attachment{Label: "Image #1", Path: path("old.png")}))
 	r.wantDraft("[Image #1] [File #2] and [Image #1]")
 	r.refuse(errRefused)

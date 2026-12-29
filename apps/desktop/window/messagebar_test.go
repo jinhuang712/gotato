@@ -161,7 +161,7 @@ func TestRewindSendsTheNextMessageInPlace(t *testing.T) {
 }
 
 // A pick is taken back by Escape, by Cancel and by opening another
-// conversation, and the composer then holds what it held before.
+// conversation, and the conversation's composer holds what it held before.
 func TestAPickIsTakenBack(t *testing.T) {
 	for name, leave := range map[string]func(*rig){
 		"Escape": func(r *rig) { r.tt.Key(0, ui.KeyEscape) },
@@ -176,6 +176,13 @@ func TestAPickIsTakenBack(t *testing.T) {
 			r.act("first question", "Edit")
 			leave(r)
 			r.tt.Frame()
+			if name == "leave" {
+				if got := r.app.draft.Peek(); got != "" || r.app.draft.back.Peek() != (goingBack{}) {
+					t.Fatalf("new conversation composer holds %q, with the pick %+v", got, r.app.draft.back.Peek())
+				}
+				r.app.open("s1")
+				r.tt.Frame()
+			}
 			if got := r.app.draft.Peek(); got != "half a thought" || r.app.draft.back.Peek() != (goingBack{}) {
 				t.Errorf("the composer holds %q, with the pick %+v", got, r.app.draft.back.Peek())
 			}

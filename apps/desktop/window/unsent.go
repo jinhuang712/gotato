@@ -157,6 +157,9 @@ func (a *App) givenBack() {
 // restoreUnsent puts the refused messages back into the composer, in the
 // order they were sent, over what the person is typing.
 func (a *App) restoreUnsent() {
+	if a.draft.back.Peek().edits || a.draft.composing() {
+		return
+	}
 	back := a.dismissUnsent()
 	if len(back) > 0 && back[0].session != a.convs.selected.Peek() {
 		a.startNew()

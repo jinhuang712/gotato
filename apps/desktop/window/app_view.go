@@ -41,7 +41,6 @@ func (a *App) View() {
 		})
 	})
 	ui.Watch(a.convs.selected.Get, func(_, before string) {
-		a.draft.stayHere()
 		a.convs.letGo(before)
 	})
 	ui.Watch(a.panes.shown, func(now, was paneKind) {

@@ -38,6 +38,7 @@ func (a *App) open(id string) {
 func (a *App) choose(id string) {
 	a.problem.Set("")
 	a.picker.forget()
+	a.drafts.switchTo(id, a.draft, &a.handing)
 	a.convs.followNow(id)
 	a.convs.selected.Set(id)
 }
@@ -71,16 +72,18 @@ func (a *App) letGoOpen() {
 	bump(a.started)
 	a.making = nil
 	a.problem.Set("")
+	a.drafts.switchTo("", a.draft, &a.handing)
 	a.convs.selected.Set("")
 	a.picker.forget()
 }
 
 // askAgent opens a new conversation whose composer asks the Agent for what
-// text says, over what the person is typing.
+// text says, over what the new conversation already holds while keeping other
+// conversations' drafts isolated.
 func (a *App) askAgent(text string) {
+	a.startNew()
 	a.draft.stayHere()
 	typed := a.draft.Peek()
-	a.startNew()
 	// A second press finds the text of the first.
 	if !strings.HasPrefix(typed, text) {
 		a.draft.write(over(text, typed))
@@ -99,6 +102,7 @@ func (a *App) remove(id string) {
 			a.problem.Set(problemOf("The conversation could not be deleted", err))
 			return
 		}
+		a.drafts.drop(id, a.draft, &a.handing)
 		if !a.forget(id) {
 			return
 		}
@@ -117,6 +121,7 @@ func (a *App) deletedElsewhere(id string) {
 	// A change of the person's own that is on its way may be the delete.
 	asked := ui.Untrack(func() bool { return a.convs.sessions.waits(id) })
 	if !a.forget(id) {
+		a.drafts.drop(id, a.draft, &a.handing)
 		return
 	}
 	if a.draft.back.Peek().edits {
@@ -125,6 +130,8 @@ func (a *App) deletedElsewhere(id string) {
 		a.draft.stayHere()
 		a.draft.write(over(changed, a.draft.Peek()))
 	}
+	// [DATA-LOSS] Preserve what the person was typing in the deleted conversation onto the new conversation composer.
+	a.drafts.promotePreserve("", a.draft, &a.handing)
 	a.leaveDeleted()
 	if !asked {
 		a.problem.Set(lineDeleted)
