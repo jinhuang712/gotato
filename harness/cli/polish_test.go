@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -138,5 +139,30 @@ func TestBrokenMCPFileWarnsOnTemporaryRun(t *testing.T) {
 	}
 	if !strings.Contains(notes.String(), "mcp.json") || !strings.Contains(notes.String(), "invalid character") {
 		t.Fatalf("stderr = %q, want mcp.json warning", notes.String())
+	}
+}
+
+func TestPipedStdinCombinesWithPromptWordsAndIgnoresCharDevice(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _ = w.WriteString("  extra piped input\n")
+	_ = w.Close()
+	defer func() { _ = r.Close() }()
+
+	got, err := (typed{words: []string{"summarize", "this"}}).prompt(r)
+	if err != nil || got != "summarize this\n\nextra piped input" {
+		t.Fatalf("pipe + words = %q (%v), want combined prompt", got, err)
+	}
+
+	devNull, err := os.Open(os.DevNull)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = devNull.Close() }()
+	got, err = (typed{words: []string{"only", "words"}}).prompt(devNull)
+	if err != nil || got != "only words" {
+		t.Fatalf("char device + words = %q (%v), want only words", got, err)
 	}
 }

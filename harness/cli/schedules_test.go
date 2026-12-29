@@ -172,7 +172,7 @@ func TestTemporaryWarnsOfWhatEndsWithIt(t *testing.T) {
 			fakeProvider(t, spawning(t, tc.spawn, pong))
 			var out, notes bytes.Buffer
 			args := slices.Concat([]string{"--temporary"}, tc.args, []string{"start it"})
-			if code := (Command{}).Execute(args, failingReader{}, &out, &notes); code != exitOK {
+			if code := (Command{}).Execute(args, strings.NewReader(""), &out, &notes); code != exitOK {
 				t.Fatalf("exited %d: %s", code, &notes)
 			}
 			if notes.String() != tc.notes {
@@ -186,7 +186,7 @@ func TestTemporaryWarnsOfWhatEndsWithIt(t *testing.T) {
 func TestTemporaryWarnsInJSONWithJSONErrors(t *testing.T) {
 	fakeProvider(t, spawning(t, `{"prompt":"later","every":"1h","mode":"detach"}`, pong))
 	var out, notes bytes.Buffer
-	if code := (Command{}).Execute([]string{"--json-errors", "--temporary", "start it"}, failingReader{}, &out, &notes); code != exitOK {
+	if code := (Command{}).Execute([]string{"--json-errors", "--temporary", "start it"}, strings.NewReader(""), &out, &notes); code != exitOK {
 		t.Fatalf("exited %d: %s", code, &notes)
 	}
 	var got map[string]string

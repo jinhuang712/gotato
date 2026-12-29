@@ -73,14 +73,43 @@ func promptsOf(o *options, stdin io.Reader) (prompts []string, err error) {
 	return prompts, nil
 }
 
-// prompt is the text, or what standard input holds when there is no word, or a
-// "-" that is not meant as it stands.
+// prompt is the text, standard input when there is no word or bare "-", or
+// both joined when words are given alongside piped standard input.
 func (t typed) prompt(stdin io.Reader) (string, error) {
 	prompt := strings.TrimSpace(strings.Join(t.words, " "))
 	if len(t.words) == 0 || !t.literal && prompt == "-" {
 		return promptIn("-", stdin)
 	}
-	return prompt, checkPrompt(prompt)
+	if err := checkPrompt(prompt); err != nil {
+		return "", err
+	}
+	if t.literal {
+		return prompt, nil
+	}
+	piped, err := readPipedPrompt(stdin)
+	if err != nil {
+		return "", err
+	}
+	if piped != "" {
+		prompt = prompt + "\n\n" + piped
+	}
+	return prompt, nil
+}
+
+func readPipedPrompt(stdin io.Reader) (string, error) {
+	if stdin == nil {
+		return "", nil
+	}
+	if f, ok := stdin.(*os.File); ok {
+		if info, err := f.Stat(); err == nil && info.Mode()&os.ModeCharDevice != 0 {
+			return "", nil
+		}
+	}
+	raw, err := promptBytes("-", stdin)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(raw)), nil
 }
 
 func checkPrompt(prompt string) error {

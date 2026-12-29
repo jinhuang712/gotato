@@ -113,8 +113,8 @@ func TestOnePromptPrintsTheRunAsJSONLines(t *testing.T) {
 	}
 }
 
-// The words of the command line are the prompt, joined by spaces, and with no
-// words the prompt is what standard input holds, trimmed.
+// The words of the command line are the prompt, joined by spaces; with no
+// words the prompt is standard input, and when both are supplied they are combined.
 func TestThePromptIsTheWordsOrStandardInput(t *testing.T) {
 	cases := []struct {
 		name  string
@@ -122,8 +122,9 @@ func TestThePromptIsTheWordsOrStandardInput(t *testing.T) {
 		args  []string
 		want  string
 	}{
-		{"words", "unused", []string{"say", "hello", "there"}, "say hello there"},
+		{"words", "", []string{"say", "hello", "there"}, "say hello there"},
 		{"standard input", "  what is up\n\n", nil, "what is up"},
+		{"words and standard input", "  diff body\n", []string{"review", "this"}, `review this\n\ndiff body`},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
