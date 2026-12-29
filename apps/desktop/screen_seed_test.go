@@ -138,18 +138,23 @@ func sessionOf(t *testing.T, c *client.Client, session string) contract.SessionI
 	return contract.SessionInfo{}
 }
 
-// settled waits until the Session runs nothing and holds messages Messages
-// or more, looking every poll.
-func settled(t *testing.T, c *client.Client, session string, messages int, poll time.Duration) {
+// screenAnswered recognizes the fake provider's echo of this prompt.
+// [CONTRACT] notices also count as Messages, so an earlier Run can already have reached the expected count.
+func screenAnswered(s contract.SessionInfo, prompt int) bool {
+	return !s.Running && s.Last != nil && s.Last.Status == "completed" && strings.Contains(s.Last.Reply, screenMark(prompt))
+}
+
+// waitForScreenReply waits for the Run that answered the numbered prompt.
+func waitForScreenReply(t *testing.T, c *client.Client, session string, prompt int, poll time.Duration) {
 	t.Helper()
 	deadline := time.Now().Add(screenWait)
 	for {
 		s := sessionOf(t, c, session)
-		if !s.Running && s.Messages >= messages {
+		if screenAnswered(s, prompt) {
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the Session holds %d Messages (running %v), want %d and no Run", s.Messages, s.Running, messages)
+			t.Fatalf("no reply to prompt %d (running %v, last Run %+v)", prompt, s.Running, s.Last)
 		}
 		time.Sleep(poll)
 	}
@@ -168,7 +173,7 @@ func seedConversation(t *testing.T, c *client.Client, workspace string) string {
 		if err := c.Prompt(ctx, s.ID, contract.Prompt{Text: screenText(i)}); err != nil {
 			t.Fatalf("prompt %d: %v", i, err)
 		}
-		settled(t, c, s.ID, 2*(i+1), measurePoll)
+		waitForScreenReply(t, c, s.ID, i, measurePoll)
 	}
 	if err := c.Rename(ctx, s.ID, screenTitle); err != nil {
 		t.Fatalf("name the Session: %v", err)

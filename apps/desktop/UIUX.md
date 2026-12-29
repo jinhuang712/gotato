@@ -324,7 +324,7 @@ Native File, Edit, View, Session and Help commands follow the visible conversati
 
 The [native menu bar](specs/UIUX.md#desktop-spec-uiux-os-top-menu-bar) reuses the conversation's existing actions. Check the keyboard equivalents in the actual macOS menu during the release pass, including while the composer has marked text.
 
-**Proof**: TestMenuBarSession, TestMenuBarRunning, TestMenuBarDoesNotRetargetAClick, TestMenuBarQuoteWhileComposing, TestMenuBarQuoteAndFind, TestMenuBarToolFolds, TestMenuBarJump, TestMenuBarNativeShortcuts and TestMenuBarHelpAndExport passed offscreen on 2026-12-20. Real AppKit routing remains a release check.
+**Proof**: TestMenuBarSession, TestMenuBarRunning, TestMenuBarDoesNotRetargetAClick, TestMenuBarQuoteWhileComposing, TestMenuBarQuoteAndFind, TestMenuBarToolFolds, TestMenuBarJump, TestMenuBarNativeShortcuts and TestMenuBarHelpAndExport passed offscreen on 2026-12-20. Real AppKit routing remains a release check. 2026-12-29. The native window accepted the menu actions for Find, Search, expand and collapse all tools, Overview, Zoom In, Actual Size and Jump to Bottom via the MyGo automation plugin. The recorded view also responded to injected Command-F and Shift-Command-F. These checks do not exercise physical menu shortcuts with marked text.
 
 **Files** (1):
 

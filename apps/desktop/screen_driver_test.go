@@ -311,7 +311,7 @@ func (w *screenWindow) stream(c *client.Client, model *pacedModel, session strin
 	model.pace.Store(int64(screenPace))
 	from := time.Now()
 	w.input(map[string]any{"type": "key", "key": "Enter"})
-	settled(w.t, c, session, 2*(screenPrompts+1), screenPoll)
+	waitForScreenReply(w.t, c, session, screenPrompts, screenPoll)
 	to := time.Now()
 	model.pace.Store(0)
 	w.idle()

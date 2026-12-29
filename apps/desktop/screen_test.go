@@ -90,10 +90,10 @@ func TestScreenFrameIntervals(t *testing.T) {
 	messages := 2 * (screenPrompts + 1)
 	writeMeasures(t, "screen", slices.Concat(
 		streamed.measures("stream_frames", "Frames while a reply streams", fmt.Sprintf(
-			"a reply of %d bytes streams into a conversation of %d Messages from the fake provider, with %s after each event",
+			"the fake provider streams an echo of a %d-byte prompt into a conversation of %d user and assistant messages, with %s after each event",
 			len(screenReply()), 2*screenPrompts, screenPace)),
 		scrolled.measures("scroll_frames", "Frames while a long conversation scrolls", fmt.Sprintf(
-			"a conversation of %d Messages scrolls from its end to its start, a wheel event of %d DIPs every %s",
+			"a conversation of %d user and assistant messages scrolls from its end to its start, a wheel event of %d DIPs every %s",
 			messages, screenWheelStep, screenWheelEvery)),
 	))
 }

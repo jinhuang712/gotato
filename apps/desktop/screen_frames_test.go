@@ -3,6 +3,8 @@ package desktop_test
 import (
 	"testing"
 	"time"
+
+	"github.com/jinhuang712/gotato/harness/contract"
 )
 
 // The lines the screen test reads, as the toolkit logs a frame a screen
@@ -57,5 +59,19 @@ func TestPassOfReadsIntervalsAndWork(t *testing.T) {
 	}
 	if got := percentile([]float64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 100}, screenP95); got != 19 {
 		t.Errorf("the 95th percentile of twenty samples = %v, want the nineteenth", got)
+	}
+}
+
+// Two notices make the count reach the old threshold before the next send.
+func TestScreenWaitsForTheNumberedReply(t *testing.T) {
+	s := contract.SessionInfo{Messages: 2*screenPrompts + 2, Last: &contract.LastRun{
+		Status: "completed", Reply: "fake: " + screenText(screenPrompts-1),
+	}}
+	if screenAnswered(s, screenPrompts) {
+		t.Fatal("the previous reply ended the measurement")
+	}
+	s.Last.Reply = "fake: " + screenReply()
+	if !screenAnswered(s, screenPrompts) {
+		t.Fatal("the numbered reply did not end the measurement")
 	}
 }
